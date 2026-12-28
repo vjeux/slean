@@ -198,6 +198,11 @@ impl Slean {
         }
         env.sort();
         let toolchain_id = toolchain_id(&bin)?;
+        let mut k = KeyBuilder::new("slean");
+        k.hash(toolchain_id);
+        for (key, v) in &env {
+            k.str(key).str(v);
+        }
         // (`slean 1.12.0`, or `slean dev (<commit>)`; asked for help, AddressSanitizer names its flags first)
         let asked = std::process::Command::new(&bin)
             .arg("--slean-version")
@@ -209,15 +214,6 @@ impl Slean {
             .is_ok_and(|o| String::from_utf8_lossy(&o.stderr).contains("AddressSanitizer"));
         if traces {
             whole_toolchain(&bin)?;
-        }
-        if sanitizer {
-            let (k, v) = ON_ITS_OWN_STACK;
-            env.push((k.into(), v.into()));
-        }
-        let mut k = KeyBuilder::new("slean");
-        k.hash(toolchain_id);
-        for (key, v) in &env {
-            k.str(key).str(v);
         }
         Ok(Slean {
             traces,
@@ -296,11 +292,6 @@ pub const ENV_SLOTS: usize = 24;
 /// sharing off here while they were on for users, no comparison saw either give a stale result
 /// (Dec 21).
 pub const PARITY_DEFAULTS: &[(&str, &str)] = &[("SLEAN_CDN", "0")];
-
-/// What a build with AddressSanitizer gets: its local variables lie on the thread's own stack. AddressSanitizer puts them elsewhere by itself,
-/// on a stack of its own in the heap (`detect_stack_use_after_return`), and `slean_os::end_stack_below` goes by where one lies: on Dec 28 it gave back
-/// everything between the two, other threads' memory among it, in the sanitizer's build alone. (Off again once that asks for the stack's place otherwise.)
-pub const ON_ITS_OWN_STACK: (&str, &str) = ("ASAN_OPTIONS", "detect_stack_use_after_return=0");
 
 /// The padding variables a side with `own` variables of its own gets (at least 0).
 pub fn padding_slots(own: usize) -> usize {
