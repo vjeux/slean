@@ -14,7 +14,7 @@ use crate::image::Ptr;
 use crate::term::TermsSink;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_term::decl::{self, ExportDecl};
-use slean_term::{ExprId, ExprView, Frozen, NameId, NameView, Store, Terms};
+use slean_term::{ExprId, Frozen, NameId, NameView, RestsOn, Store, Terms};
 
 /// The counts of a file in 32 bits, as a store has them; its names and terms are the store's already.
 struct Counts;
@@ -38,46 +38,6 @@ impl decl::Parts<NameId, ExprId, u64> for Counts {
 /// A decoded constant as the kernel takes it.
 pub fn to_kernel(c: ConstantInfo<NameId, ExprId>) -> Result<decl::ConstantInfo> {
     c.map(&mut Counts)
-}
-
-/// The constants an expression refers to (`visited` is a scratch set).
-pub fn collect_consts(
-    t: &impl Terms,
-    e: ExprId,
-    visited: &mut FxHashSet<u32>,
-    out: &mut FxHashSet<NameId>,
-) {
-    let mut stack = vec![e];
-    while let Some(e) = stack.pop() {
-        if !visited.insert(e.0) {
-            continue;
-        }
-        match t.expr_view(e) {
-            ExprView::Const(n, _) => {
-                out.insert(n);
-            }
-            ExprView::App(f, a) => {
-                stack.push(f);
-                stack.push(a);
-            }
-            ExprView::Lam(_, ty, b, _) | ExprView::Pi(_, ty, b, _) => {
-                stack.push(ty);
-                stack.push(b);
-            }
-            ExprView::Let(_, ty, v, b, _) => {
-                stack.push(ty);
-                stack.push(v);
-                stack.push(b);
-            }
-            ExprView::MData(_, b) => stack.push(b),
-            ExprView::Proj(s, _, b) => {
-                // A projection needs its structure.
-                out.insert(s);
-                stack.push(b);
-            }
-            _ => {}
-        }
-    }
 }
 
 /// A record before ordering: its constants (by index in the module) and what it refers to.
@@ -321,6 +281,7 @@ pub fn order_decls(
     }
 
     // Per module: records, then a depth-first order by same-module references.
+    let rests_on = RestsOn::new(&mut store.local());
     let per_module: Vec<Vec<ExportDecl>> =
         slean_base::concurrency::par_map(infos.len(), |mi| -> Result<Vec<ExportDecl>> {
             let cs = &infos[mi];
@@ -490,10 +451,7 @@ pub fn order_decls(
                 let has_its_own = has_its_own || !replayed(&unit.decl);
                 let mut own: FxHashSet<NameId> = FxHashSet::default();
                 for &ci in &unit.members {
-                    // (a theorem's value left out is no term)
-                    for e in kernel[ci].exprs().filter(|&e| e != ExprId::NONE) {
-                        collect_consts(store, e, &mut visited, &mut refs);
-                    }
+                    rests_on.of(store, &kernel[ci], &mut visited, &mut refs);
                     outside_refs(mi, ci, &mut refs);
                     own.extend(has_its_own.then(|| kernel[ci].name()));
                     // Members of an unsafe or partial mutual block see each other. (A safe definition's `all` says nothing of what
@@ -583,10 +541,7 @@ pub fn order_decls(
 
     let mut decls = Vec::new();
     let mut module_of = Vec::new();
-    for (mi, mut ds) in per_module.into_iter().enumerate() {
-        // Quotient constants: `Quot` first (they come from one module, whose order puts their
-        // dependencies before them, but the kernel wants `Quot` before the other three).
-        order_quot(&mut ds);
+    for (mi, ds) in per_module.into_iter().enumerate() {
         module_of.extend(std::iter::repeat_n(mi as u32, ds.len()));
         decls.extend(ds);
     }
@@ -595,22 +550,6 @@ pub fn order_decls(
         module_of,
         duplicates,
     })
-}
-
-/// Move `Quot` right before the first of `Quot.mk`, `Quot.lift`, `Quot.ind`.
-fn order_quot(decls: &mut [ExportDecl]) {
-    let is_quot = |d: &ExportDecl, k: decl::QuotKind| matches!(d, ExportDecl::Constant(decl::ConstantInfo::Quot(q)) if q.kind == k);
-    let Some(ty) = decls.iter().position(|d| is_quot(d, decl::QuotKind::Type)) else {
-        return;
-    };
-    let first = decls.iter().position(|d| {
-        matches!(d, ExportDecl::Constant(decl::ConstantInfo::Quot(q)) if q.kind != decl::QuotKind::Type)
-    });
-    if let Some(f) = first
-        && f < ty
-    {
-        decls[f..=ty].rotate_right(1);
-    }
 }
 
 #[cfg(test)]
@@ -709,10 +648,10 @@ mod tests {
         }
     }
 
-    /// spec 014 FR16: `order_quot` must only reorder within the module that declares the quotient
-    /// constants; rotating across modules desynchronizes `decls` and `module_of`.
+    /// spec 014 FR16: a module's quotient constants come in the order in which the kernel wants them, whatever their types name, and each record keeps
+    /// its module, also where `Quot` is in a later one (GitHub #66).
     #[test]
-    fn order_quot_stays_within_module_and_preserves_module_of() {
+    fn quotient_constants_stay_in_their_modules() {
         let store = Store::new();
         let mut b = store.builder();
         let prop = b.mk_sort(slean_term::LevelId::ZERO);

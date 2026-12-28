@@ -30,7 +30,7 @@ use slean_olean::image::Image;
 use slean_olean::module::ModuleData;
 use slean_pack::held::Found;
 use slean_term::decl::{ConstantInfo, ExportDecl};
-use slean_term::{ExprId, ExprView, Frozen, NameId, NatValue, Terms};
+use slean_term::{ExprId, Frozen, NameId, RestsOn, Terms, names_in};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -226,6 +226,7 @@ pub fn check(
         named,
         index,
     } = decoded_before(&from, &checked)?;
+    let rests_on = RestsOn::new(&mut store.local());
     let name = |n: NameId| store.name_to_string(n);
     let module = |m: u32| mods[m as usize].name.to_string();
     let unseen = |decls: &[ExportDecl], module_of: &[u32], k: usize, n: NameId, from: u32| {
@@ -301,6 +302,7 @@ pub fn check(
     let owners = Arc::new(owners);
     let reach = Arc::new(reach);
     let sight = Arc::new(Sight {
+        rests_on,
         owners: owners.clone(),
         reach: reach.clone(),
         prelude,
@@ -914,7 +916,7 @@ impl slean_kernel::TheoremValues for ProofsAsked {
             return Ok(e);
         }
         let mut refs = FxHashSet::default();
-        let lit = term_refs(&*local, e, &mut FxHashSet::default(), &mut refs);
+        let lit = names_in(&*local, e, &mut FxHashSet::default(), &mut refs);
         if lit && !self.prelude.is_some_and(|q| self.reach.sees(m, q)) {
             return Err("a literal outside Init.Prelude's reach".into());
         }
@@ -1077,7 +1079,8 @@ fn decoded_before(from: &Files, checked: &[bool]) -> Result<Before, No> {
             first.entry(c.name).or_insert((m as u32, i as u32));
         }
     }
-    // The checked modules' constants, and which of the others' they name: by their module and their place there.
+    // The checked modules' constants, and which of the others' they rest on: by their module and their place there.
+    let rests_on = RestsOn::new(&mut store.builder());
     let all = checked.iter().all(|c| *c);
     let wanted = names
         .iter()
@@ -1104,10 +1107,8 @@ fn decoded_before(from: &Files, checked: &[bool]) -> Result<Before, No> {
             }
             let (mut visited, mut refs) = (FxHashSet::default(), FxHashSet::default());
             for (c, named) in &its {
-                refs.extend(c.related().chain(named.iter().flatten()));
-                for e in terms_of(c) {
-                    term_refs(b, e, &mut visited, &mut refs);
-                }
+                refs.extend(named.iter().flatten());
+                rests_on.of(b, c, &mut visited, &mut refs);
             }
             for n in &refs {
                 if let Some(&(m, i)) = first.get(n) {
@@ -1166,20 +1167,17 @@ fn decoded_before(from: &Files, checked: &[bool]) -> Result<Before, No> {
 
 /// Which constants the environment of each module holds.
 struct Sight {
+    rests_on: RestsOn,
     owners: Arc<Owners>,
     reach: Arc<Reach>,
     prelude: Option<u32>,
 }
 
 impl Sight {
-    /// `k`, a constant of module `m` whose terms are `t`'s, if all that it names is in the module's environment: else why it isn't taken.
+    /// `k`, a constant of module `m` whose terms are `t`'s, if all that it rests on is in the module's environment: else why it isn't taken.
     fn sees(&self, t: &impl Terms, m: u32, k: ConstantInfo) -> Result<ConstantInfo, String> {
-        let mut refs: FxHashSet<NameId> = k.related().copied().collect();
-        let mut visited = FxHashSet::default();
-        let mut lit = false;
-        for e in terms_of(&k) {
-            lit |= term_refs(t, e, &mut visited, &mut refs);
-        }
+        let (mut visited, mut refs) = (FxHashSet::default(), FxHashSet::default());
+        let lit = self.rests_on.of(t, &k, &mut visited, &mut refs);
         if lit && !self.prelude.is_some_and(|q| self.reach.sees(m, q)) {
             return Err("a literal outside Init.Prelude's reach".into());
         }
@@ -1229,11 +1227,6 @@ impl slean_kernel::EnvLoader for ClosureLoader {
         let k = self.from.constant_for(local, at)?;
         self.sight.sees(&*local, m, k).map(Some)
     }
-}
-
-/// A constant's terms, without a value that is left out.
-fn terms_of(c: &ConstantInfo) -> impl Iterator<Item = ExprId> {
-    c.exprs().filter(|&e| e != ExprId::NONE)
 }
 
 /// The copies the reference checks besides the first ones, which the first check covers: with
@@ -1306,6 +1299,7 @@ fn each_after_what_it_names(
     targets: Option<&[bool]>,
 ) -> Result<(), No> {
     type At = (u32, u32);
+    let rests_on = RestsOn::new(&mut store.local());
     let of = |(m, i): At| &infos[m as usize][i as usize];
     let proof = |(m, i): At| {
         proof_refs[m as usize]
@@ -1343,10 +1337,8 @@ fn each_after_what_it_names(
         // order: any will do, one circle is as good as another
         while let Some(&c) = all.get(k) {
             k += 1;
-            let mut names: FxHashSet<NameId> = of(c).related().copied().chain(proof(c)).collect();
-            for e in terms_of(of(c)) {
-                term_refs(store, e, &mut visited, &mut names);
-            }
+            let mut names: FxHashSet<NameId> = proof(c).collect();
+            rests_on.of(store, of(c), &mut visited, &mut names);
             visited.clear();
             all.extend(
                 names
@@ -1385,53 +1377,7 @@ fn each_after_what_it_names(
         .map_or(Ok(()), Err)
 }
 
-/// Adds the constants `e` names to `out` (a projection names its structure; `visited` is
-/// scratch), as slean-olean's `collect_consts`; returns whether `e` holds a literal.
-fn term_refs(
-    t: &impl Terms,
-    e: ExprId,
-    visited: &mut FxHashSet<u32>,
-    out: &mut FxHashSet<NameId>,
-) -> bool {
-    let mut lit = false;
-    let mut stack = vec![e];
-    while let Some(e) = stack.pop() {
-        if !visited.insert(e.0) {
-            continue;
-        }
-        match t.expr_view(e) {
-            ExprView::Const(n, _) => {
-                out.insert(n);
-            }
-            ExprView::App(f, a) => {
-                stack.push(f);
-                stack.push(a);
-            }
-            ExprView::Lam(_, ty, b, _) | ExprView::Pi(_, ty, b, _) => {
-                stack.push(ty);
-                stack.push(b);
-            }
-            ExprView::Let(_, ty, v, b, _) => {
-                stack.push(ty);
-                stack.push(v);
-                stack.push(b);
-            }
-            ExprView::MData(_, b) => stack.push(b),
-            ExprView::Proj(s, _, b) => {
-                out.insert(s);
-                stack.push(b);
-            }
-            ExprView::Nat(NatValue::Small(_))
-            | ExprView::Nat(NatValue::Big(_))
-            | ExprView::Str(_) => lit = true,
-            _ => {}
-        }
-    }
-    lit
-}
-
-/// Every record (of `only`, or all) refers only to constants its module's environment holds, in its terms or as what
-/// belongs with it (an inductive type's constructors: [`ConstantInfo::related`]),
+/// Every record (of `only`, or all) rests only on constants its module's environment holds ([`RestsOn`]),
 /// and a theorem several modules declare does so from each of them: all its terms when the
 /// copies have one proof, its type otherwise (`Err((record, constant, module))`). A record
 /// that holds a literal needs `Init.Prelude` (module `prelude`), which declares what the
@@ -1448,6 +1394,7 @@ fn visibility(
     prelude: Option<u32>,
     only: Option<&[usize]>,
 ) -> Result<(), (usize, NameId, u32)> {
+    let rests_on = RestsOn::new(&mut store.local());
     let all: Vec<usize>;
     let ks = match only {
         Some(ks) => ks,
@@ -1467,26 +1414,15 @@ fn visibility(
     slean_base::concurrency::par_map_init_with_mem(
         ks.len(),
         0,
-        || {
-            (
-                Vec::<ExprId>::new(),
-                FxHashSet::<u32>::default(),
-                FxHashSet::<NameId>::default(),
-            )
-        },
+        || (FxHashSet::<u32>::default(), FxHashSet::<NameId>::default()),
         |state, j| {
-            let (terms, visited, refs) = state;
+            let (visited, refs) = state;
             let k = ks[j];
             let d = &decls[k];
-            terms.clear();
             refs.clear();
-            for c in &d.constants() {
-                terms.extend(terms_of(c));
-                refs.extend(c.related());
-            }
             let mut lit = false;
-            for &e in terms.iter() {
-                lit |= term_refs(store, e, visited, refs);
+            for c in &d.constants() {
+                lit |= rests_on.of(store, c, visited, refs);
             }
             visited.clear();
             if let Some(n) = blocked(refs, lit, module_of[k]) {
@@ -1497,7 +1433,7 @@ fn visibility(
             {
                 if !copies.same_proof {
                     refs.clear();
-                    lit = term_refs(store, c.cval().ty, visited, refs);
+                    lit = names_in(store, c.cval().ty, visited, refs);
                     visited.clear();
                 }
                 for &(m, _) in &copies.at {
@@ -1518,7 +1454,7 @@ fn visibility(
 mod tests {
     use super::*;
     use slean_term::decl::{AxiomVal, ConstantVal, DefinitionSafety, DefinitionVal, TheoremVal};
-    use slean_term::{LevelView, Store, TermsMut};
+    use slean_term::{ExprView, LevelView, NatValue, Store, TermsMut};
 
     /// spec 014 FR16: a module's environment holds its imports' constants, transitively, and
     /// not a module it does not import.

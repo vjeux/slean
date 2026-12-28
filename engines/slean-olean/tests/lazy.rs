@@ -1,13 +1,13 @@
 //! spec 014 FR16: `closure_infos_lazy` leaves the theorems' proofs out of the store, and the
 //! constants a left-out proof refers to (`Decoder::const_refs`, read from the image without
 //! decoding the proof, for `order_decls`) are the constants its decoded term refers to
-//! (`collect_consts`).
+//! (`names_in`).
 
 use slean_base::hash::table::FxHashSet;
 use slean_base::name;
 use slean_olean::closure::{in_library, open_closure};
-use slean_olean::decls::{closure_infos, closure_infos_lazy, collect_consts};
-use slean_term::{ExprId, Terms};
+use slean_olean::decls::{closure_infos, closure_infos_lazy};
+use slean_term::{ExprId, Terms, names_in};
 use std::path::PathBuf;
 
 fn sysroot() -> PathBuf {
@@ -33,7 +33,7 @@ fn left_out_proofs_refer_to_their_decoded_constants() {
                 .value()
                 .expect("a theorem has a value");
             let mut decoded = FxHashSet::default();
-            collect_consts(&full.store, value, &mut FxHashSet::default(), &mut decoded);
+            names_in(&full.store, value, &mut FxHashSet::default(), &mut decoded);
             let decoded: FxHashSet<String> = decoded
                 .into_iter()
                 .map(|n| full.store.name_to_string(n))

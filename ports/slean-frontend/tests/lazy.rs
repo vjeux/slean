@@ -354,8 +354,8 @@ def thm (n : Name) (value : Expr) (type := mkConst ``False) : ConstantInfo :=
   .thmInfo { name := n, levelParams := [], type, value, all := [n] }
 
 /-- Writes the module `m` with `imports`: `ds` as the kernel adds them, and `cs` as they are. -/
-def make (m : Name) (imports : List Name) (cs : List ConstantInfo) (ds : List Declaration := []) : CoreM Unit := do
-  let env ← importModules ((`Init.Prelude :: imports).map ({ module := · })).toArray {}
+def make (m : Name) (imports : List Name) (cs : List ConstantInfo) (ds : List Declaration := []) (prelude := true) : CoreM Unit := do
+  let env ← importModules (((if prelude then [`Init.Prelude] else []) ++ imports).map ({ module := · })).toArray {}
   let k ← ds.foldlM (fun k d => ofExceptKernelException (k.addDecl {} d)) (env.setMainModule m).toKernelEnv
   let k := cs.foldl Lean.Kernel.Environment.add k
   writeModule (Lean.Environment.setCheckedSync env k |>.setMainModule m) (m.toString ++ ".olean")
@@ -766,6 +766,99 @@ fn no_check_goes_on_with_what_was_refused() {
         assert_eq!(next().0, [None; 3]);
     }
     asks.join().expect("asked");
+}
+
+/// A program's end ([`MAKE`]): the modules of GitHub #66, by nom4dsoul. `QA` has a constant that says it's `Quot.mk`, `QC` has `Quot`, and `QB`, which
+/// comes between them, a wrong theorem; `M0` and `M1` have what `QD` has, too. None of them imports `Init.Prelude`.
+const QUOTIENTS: &str = r#"
+  let prop := mkSort 0
+  let bare (m : Name) (imports : List Name) (cs : List ConstantInfo) (ds : List Declaration := []) := make m imports cs ds (prelude := false)
+  let to (x a b : Expr) := .forallE `x x (.forallE `y a b .default) .default
+  let right (n : Name) := thm n (.lam `P prop (.lam `h (.bvar 0) (.bvar 0) .default) .default) (to prop (.bvar 0) (.bvar 1))
+  let u := Level.param `u
+  let sort := mkSort u
+  let eq (a b c : Expr) := mkApp3 (mkConst `Eq [u]) a b c
+  let equality : Declaration := .inductDecl [`u] 2 [{
+    name := `Eq
+    type := .forallE `α sort (to (.bvar 0) (.bvar 1) prop) .implicit
+    ctors := [{ name := `Eq.refl, type := .forallE `α sort (.forallE `a (.bvar 0) (eq (.bvar 1) (.bvar 0) (.bvar 0)) .default) .implicit }] }] false
+  let quot : ConstantInfo := .quotInfo {
+    name := `Quot, levelParams := [`u], kind := .type
+    type := .forallE `α sort (.forallE `r (to (.bvar 0) (.bvar 1) prop) sort .default) .implicit }
+  -- the package's constants as the kernel makes them, whole and split; with an `Eq`, without one, or with one that they see in another module
+  let with_ ← ofExceptKernelException ((← importModules #[] {}).toKernelEnv.addDecl {} equality)
+  let with_ ← ofExceptKernelException (with_.addDecl {} .quotDecl)
+  let of (n : Name) : CoreM ConstantInfo := match with_.find? n with | some c => pure c | none => throwError "no {n}"
+  let (q, mk, lift, ind) := (← of `Quot, ← of `Quot.mk, ← of `Quot.lift, ← of `Quot.ind)
+  bare `Whole [] [ind, lift, mk, q] [equality]
+  bare `EqOnly [] [right `e] [equality]
+  bare `NoEq [] [q]
+  bare `NoEqMk [] [q, mk]
+  bare `NoEqAll [] [q, mk, lift, ind]
+  bare `Mk [] [mk] [equality]
+  bare `Over [`EqOnly] [right `o]
+  bare `MFalse [] [] [.inductDecl [] 0 [{ name := `MyFalse, type := prop, ctors := [] }] false]
+  bare `QA [] [.quotInfo { name := `FakeQuotMk, levelParams := [], type := prop, kind := .ctor }] [equality]
+  bare `M0 [] [right `shared1]
+  bare `QB [`MFalse] [thm `boom (c `MyFalse) (c `MyFalse)]
+  bare `M1 [`MFalse] [right `shared2]
+  bare `QC [] [quot]
+  bare `QD [`QA, `M0, `QB, `M1, `QC] [right `shared1, right `shared2]
+"#;
+
+/// spec 014 FR16: whatever else is checked with it, no module's wrong theorem goes unseen. (GitHub #66: the constants between `Quot.mk` and `Quot`
+/// counted for the module after their own, and a module that nobody asks about isn't checked.)
+#[test]
+fn no_constant_counts_for_another_module() {
+    let all = ["MFalse", "QA", "M0", "QB", "M1", "QC", "QD"];
+    let Some(made) = Made::by(QUOTIENTS, &all) else {
+        return;
+    };
+    let [wrong, _] = made.refused(&["MFalse", "M0", "QB", "M1", "QC", "QD"], false);
+    assert_eq!(wrong, ["QB", "QC"]);
+    // Official Lean checks each by itself. (`QA`'s forged constant it passes over, and slean doesn't: DIFFERENCES.md.)
+    let refused = |targets: &[&str]| {
+        let said = made.says(targets, false);
+        assert!(!said.contains(&Some(true)), "{targets:?}: {said:?}");
+    };
+    let mut orders = vec![vec![]];
+    for m in ["QA", "QB", "QC", "QD", "M1"] {
+        for order in orders.clone() {
+            for at in 0..=order.len() {
+                let mut with = order.clone();
+                with.insert(at, m);
+                orders.push(with);
+            }
+        }
+    }
+    for order in orders.iter().filter(|o| o.contains(&"QB")) {
+        refused(order);
+    }
+}
+
+/// spec 014 FR16: a module's quotient constants need an `Eq` that the module sees, though none of them but `Quot.lift` names it: the kernel asks for
+/// it, and beside a module that has one it found that.
+#[test]
+fn quotient_constants_need_an_eq_of_their_module() {
+    let modules = [
+        "Whole", "EqOnly", "NoEq", "NoEqMk", "NoEqAll", "Mk", "Over", "MFalse", "QA", "M0", "QB",
+        "M1", "QC", "QD",
+    ];
+    let Some(made) = Made::by(QUOTIENTS, &modules) else {
+        return;
+    };
+    let all = ["Whole", "EqOnly", "NoEq", "NoEqMk", "NoEqAll", "Over"];
+    let [wrong, _] = made.refused(&all, false);
+    assert_eq!(wrong, ["NoEq", "NoEqMk", "NoEqAll"]);
+    assert_eq!(made.refused(&all, true)[0], wrong);
+    for bad in wrong {
+        for beside in ["EqOnly", "Whole", "Over", "Mk"] {
+            for targets in [[bad, beside], [beside, bad]] {
+                let said = made.says(&targets, false);
+                assert!(!said.contains(&Some(true)), "{targets:?}: {said:?}");
+            }
+        }
+    }
 }
 
 /// A program's end ([`MAKE`]): `T` rests on what `A` says of `used`, and neither on that one's proof nor on what else `A` has.

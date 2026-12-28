@@ -132,6 +132,70 @@ impl EnvLoader for Copying<'_> {
 
 type Verdict = Result<(), (Failure, String)>;
 
+/// spec 014 FR16: what a constant rests on ([`slean_term::RestsOn`]) has all that a check of it comes to from it alone: of each declaration of two
+/// exports, an inductive type's and the quotient package's among them, the first constants that the kernel asks its loader for are named there, or by
+/// one that is. So whoever asks whether a module sees them has asked for all.
+#[test]
+fn a_constant_rests_on_what_its_check_asks_for() {
+    use slean_base::hash::table::FxHashSet;
+    let all = [AND, include_str!("data/quot-package.ndjson")];
+    let mut quotients = 0;
+    for text in all {
+        let ex = slean_olean::ndjson::read_bytes(text.as_bytes(), 1).expect("read the export");
+        let full = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
+        let rests_on = slean_term::RestsOn::new(&mut ex.store.local());
+        let of = |c: &ConstantInfo| {
+            let mut names = FxHashSet::default();
+            rests_on.of(&ex.store, c, &mut FxHashSet::default(), &mut names);
+            names
+        };
+        for (k, d) in ex.decls.iter().enumerate() {
+            let own = d.constants();
+            let mut env = Env::new();
+            own.iter().for_each(|c| _ = env.add(c.clone(), k as u32));
+            let loading = Loading::new(Copying {
+                env: &full,
+                asked: RefCell::new(Vec::new()),
+                refuse: None,
+                fail: None,
+                lazy: false,
+                values: RefCell::new(Vec::new()),
+            });
+            let mut w = Worker::<true, false, Copying>::with_loader(
+                &ex.store,
+                &env,
+                Buffers::new(),
+                &loading,
+            );
+            w.set_stack_room(64 << 20);
+            _ = w.check(&ex.decls, k);
+            // What it rests on, and what that rests on in turn.
+            let mut rests: FxHashSet<NameId> = own.iter().flat_map(of).collect();
+            let direct = rests.clone();
+            let mut todo: Vec<NameId> = rests.iter().copied().collect();
+            while let Some(n) = todo.pop() {
+                let its = full.get(n).map(|e| of(e.info)).unwrap_or_default();
+                todo.extend(its.into_iter().filter(|n| rests.insert(*n)));
+            }
+            let asked = loading.loader().asked.borrow();
+            let there = asked.iter().filter(|n| full.get(**n).is_some());
+            let name = |n: &NameId| ex.store.name_to_string(*n);
+            let mut more =
+                there.filter(|n| !rests.contains(n) && !own.iter().any(|c| c.name() == **n));
+            assert_eq!(more.next().map(name), None, "{}", name(&own[0].name()));
+            if matches!(own[0], ConstantInfo::Quot(_)) {
+                quotients += 1;
+                assert!(
+                    direct.iter().any(|n| name(n) == "Eq"),
+                    "{}",
+                    name(&own[0].name())
+                );
+            }
+        }
+    }
+    assert_eq!(quotients, 4);
+}
+
 /// The verdicts on the export's declarations (with `blocks`, its inductive blocks and quotient
 /// package too, which its block checker checks): with every constant in the environment, and
 /// with only the declaration's own there and the others from a loader (`refuse` and `fail` as

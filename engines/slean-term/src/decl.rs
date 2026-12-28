@@ -594,6 +594,89 @@ impl<N, E, C> ExportDecl<N, E, C> {
 mod tests {
     use super::*;
 
+    /// spec 014 FR16: whoever goes through a constant's terms has all of them: its type, its value, and the right-hand side of each of a recursor's
+    /// rules, which a file can have as it likes. (The structures are taken apart field by field, as below.)
+    #[test]
+    fn every_term_in_a_constant_is_there() {
+        let next = std::cell::Cell::new(0);
+        let term = || {
+            next.set(next.get() + 1);
+            next.get()
+        };
+        let cval = || ConstantVal {
+            name: (),
+            level_params: vec![()],
+            ty: term(),
+        };
+        let constants: Vec<ConstantInfo<(), u32, ()>> = vec![
+            ConstantInfo::Axiom(AxiomVal {
+                cval: cval(),
+                is_unsafe: false,
+            }),
+            ConstantInfo::Defn(DefinitionVal {
+                cval: cval(),
+                value: term(),
+                hints: ReducibilityHints::Opaque,
+                safety: DefinitionSafety::Safe,
+                all: vec![()],
+            }),
+            ConstantInfo::Thm(TheoremVal {
+                cval: cval(),
+                value: term(),
+                all: vec![()],
+            }),
+            ConstantInfo::Opaque(OpaqueVal {
+                cval: cval(),
+                value: term(),
+                is_unsafe: false,
+                all: vec![()],
+            }),
+            ConstantInfo::Quot(QuotVal {
+                cval: cval(),
+                kind: QuotKind::Type,
+            }),
+            ConstantInfo::Induct(InductiveVal {
+                cval: cval(),
+                num_params: (),
+                num_indices: (),
+                all: vec![()],
+                ctors: vec![()],
+                num_nested: (),
+                is_rec: false,
+                is_unsafe: false,
+                is_reflexive: false,
+            }),
+            ConstantInfo::Ctor(ConstructorVal {
+                cval: cval(),
+                induct: (),
+                cidx: (),
+                num_params: (),
+                num_fields: (),
+                is_unsafe: false,
+            }),
+            ConstantInfo::Rec(RecursorVal {
+                cval: cval(),
+                all: vec![()],
+                num_params: (),
+                num_indices: (),
+                num_motives: (),
+                num_minors: (),
+                rules: (0..3)
+                    .map(|_| RecursorRule {
+                        ctor: (),
+                        nfields: (),
+                        rhs: term(),
+                    })
+                    .collect(),
+                k: false,
+                is_unsafe: false,
+            }),
+        ];
+        let mut all: Vec<u32> = constants.iter().flat_map(ConstantInfo::exprs).collect();
+        all.sort_unstable();
+        assert_eq!(all, (1..=next.get()).collect::<Vec<u32>>());
+    }
+
     /// spec 014 FR16: whoever looks at a constant's names has all of them. What the kernel follows from a constant to others
     /// besides its terms is what [`ConstantInfo::related`] names; and every other name in it is its own, a universe
     /// parameter's or a definition's block's. (The structures are taken apart field by field: one that gets another field isn't,
