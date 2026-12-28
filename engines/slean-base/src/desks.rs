@@ -7,6 +7,7 @@
 //! - [`later`], [`after`]: begun as soon as somebody is free, and fetched later ([`Later::get`]). Whoever fetches one that nobody has begun does it himself.
 //! - [`promised`]: over as soon as anybody says so ([`Says::is`]): the end of a child, of a download, of a run whose thread was lost.
 //! - [`rests`]: a wait for anything else, said anywhere in the middle of a piece, on any thread. Another thread works meanwhile.
+//! - [`without_a_place`]: what's done ahead of whoever needs it, and may never end. It computes beside all others and holds up nobody.
 //! - [`outside`]: a thread of its own, with a name and a reason, for what isn't work: it waits for something outside of the process, for all its life.
 //!
 //! Nobody says how many threads, how small a piece may be, or how long to wait.
@@ -2415,6 +2416,13 @@ pub fn rests<R>(f: impl FnOnce() -> R) -> R {
     f()
 }
 
+/// `f`, which computes ahead of whoever needs it, and may take any time or never end (a check of the kernel's): beside all that have places, and not in the place of one. So whatever needs a
+/// thread or helps goes on as if this weren't there, but for the processors that the system shares out. (With a place in its hand it would hold up what somebody waits for: for good, where
+/// it has no end.) The desks don't count these: whoever begins them sees to it that there are no more than processors with nothing to do.
+pub fn without_a_place<R>(f: impl FnOnce() -> R) -> R {
+    rests(f)
+}
+
 /// `f`, which works beside others for as long as that takes (a module's session), on a thread that has one place for that: the one that it has already, as one of the desks' at
 /// work or having said this before, and else one more. (With two of them, and one thread, it rested with one and kept the other, and nobody came.) Who only looked so far, resting, works
 /// now, and rests again after it.
@@ -3380,6 +3388,51 @@ mod tests {
                 rests(std::thread::yield_now);
             }
             assert_eq!(*lock(&ORDER), [2, 3, 1]);
+        });
+    }
+
+    /// spec 010 FR116: what's done without a place holds up nobody, however many there are of it and though it never ends: with one place besides the caller's, and three of these on it one
+    /// after the other, whatever needs a thread gets it, and `each` has its help.
+    #[test]
+    fn what_has_no_place_holds_up_nobody() {
+        alone("what_has_no_place_holds_up_nobody", || {
+            crate::concurrency::set_budget(2);
+            let (is_over, there) = (
+                Arc::new(AtomicBool::new(false)),
+                Arc::new(AtomicUsize::new(0)),
+            );
+            let endless = [0; 3].map(|_| {
+                let (is_over, there) = (is_over.clone(), there.clone());
+                later(Kind::default().ahead(), move || {
+                    without_a_place(|| {
+                        there.fetch_add(1, Ordering::SeqCst);
+                        while !is_over.load(Ordering::SeqCst) {
+                            std::thread::yield_now();
+                        }
+                    });
+                })
+            });
+            let from = Instant::now();
+            let waits = |is_so: &dyn Fn() -> bool| {
+                while !is_so() {
+                    assert!(from.elapsed() < Duration::from_secs(60), "it never comes");
+                    std::thread::yield_now();
+                }
+            };
+            waits(&|| there.load(Ordering::SeqCst) == 3);
+            assert_eq!(places().count, 0, "they have none");
+            let needs = [0; 8].map(|_| later(Kind::default(), || ()));
+            waits(&|| needs.iter().all(Later::is_over));
+            let who = || std::thread::current().id();
+            let both_there = std::sync::Barrier::new(2);
+            let at_it = each(2, |_| {
+                both_there.wait();
+                who()
+            });
+            assert!(at_it.contains(&who()) && at_it[0] != at_it[1]);
+            assert!(endless.iter().all(|one| !one.is_over()));
+            is_over.store(true, Ordering::SeqCst);
+            endless.into_iter().for_each(Later::get);
         });
     }
 

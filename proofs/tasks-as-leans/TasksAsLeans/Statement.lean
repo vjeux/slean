@@ -16,8 +16,10 @@ against, and `cargo xtask proof-check` turns red when one of them changes. `Main
 * tasks of more than one program in a process: several modules at a time, Lake's own beside them, and those that a session leaves behind when it ends;
 * the event loop (timers, sockets), whose thread leaves a `sync` task to another one in slean;
 * a system that refuses a thread, and `LEAN_NUM_THREADS=0`, with which there's no task manager;
-* the workers beyond `LEAN_NUM_THREADS` that slean allows while its own code waits in a task (spec 010 FR47): a compiled program has them only where it runs Lean's own elaborator, whose
-  checks by the kernel wait so;
+* tasks that slean's own code makes beside the program's: official Lean's manager would count each as one more at work, and a program that comes to its end there could stand still. There are none in a compiled program, also where it runs Lean's own elaborator:
+  whoever checks a theorem ahead of its turn is no task (spec 014 FR107);
+* the workers beyond `LEAN_NUM_THREADS` that slean allows while its own code waits in a task (spec 010 FR47): Lake's alone, and that of a task that loads a library while
+  several runs share the process;
 * the order in which processors see what others have written;
 * which thread a task runs on. A program can see that: `IO.getTID` says it, and what a task sets with `IO.setStdout` stays with its worker for the next one;
 * when something is freed: a dropped task's value may hold the last reference to a promise, which has its value by that;
