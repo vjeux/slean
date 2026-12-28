@@ -20,15 +20,20 @@ Not here: that the walk ends (Lake's is a `partial def`; ours takes as many step
 
 | here | in the code | as read |
 |---|---|---|
-| `flatStep` | `ports/slean-lake/src/build/below.rs` `trans_import_arts` | `a6888f02` |
-| `pushes` | `ports/slean-lake/src/build/below.rs` `Walk::enqueue` | `cc56b162` |
+| `flatStep`, but for the map | `ports/slean-lake/src/build/below.rs` `visit_below` | `458c0037` |
+| `flatStep`'s map: `putAll` | `ports/slean-lake/src/build/below.rs` `trans_import_arts` | `40ee511d` |
+| `firsts` | `ports/slean-lake/src/build/below.rs` `packs_below` | `58484d7f` |
+| the same: the pack of a module's files | `ports/slean-lake/src/build/below.rs` `Below::rows` | `26861395` |
+| `pushes` | `ports/slean-lake/src/build/below.rs` `Walk::enqueue` | `bd5a3119` |
 | `said`, `kept_is_right` | `ports/slean-lake/src/build/below.rs` `Walk::said` | `bd77996d` |
 | `World.server`, `World.isPrivate`, `Known.there` | `ports/slean-lake/src/build/below.rs` `parts_of` | `83e92138` |
-| `number`: of modules | `ports/slean-lake/src/build/below.rs` `Table::number` | `c94ba692` |
+| `number`: of modules | `ports/slean-lake/src/build/below.rs` `Table::number` | `45654545` |
 | `number`: of names | `ports/slean-lake/src/build/below.rs` `Numbers::name` | `f36237f0` |
 | `numbered` | `ports/slean-lake/src/build/below.rs` `Table::imports` | `fdcaa560` |
 | the table is one build's | `ports/slean-lake/src/build/fetch.rs` `kept_in` | `795d7f73` |
-| which jobs are asked | `ports/slean-lake/src/build/module_imports.rs` `trans_import_arts` | `7d6d66af` |
+| which jobs are asked | `ports/slean-lake/src/build/module_imports.rs` `from_here` | `8e86e005` |
+| what the setup's walk begins with | `ports/slean-lake/src/build/module_imports.rs` `module_setup` | `d4e75e60` |
+| the same, without a setup | `ports/slean-lake/src/build/module_imports.rs` `packs_below` | `06252db6` |
 -/
 
 namespace WalkBelow
@@ -60,7 +65,7 @@ structure World (Mod Name X Arts Err Line : Type) where
   name : Mod → Name
   /-- The job `input`'s imports, once it's done. -/
   imports : Mod → Said Err Line (List (Import Mod X))
-  /-- The job `exportInfo`'s `arts` and `allArts`, once it's done. -/
+  /-- The job `metaExportInfo`'s `arts` and `allArts`, once it's done. -/
   files : Mod → Said Err Line (Arts × Arts)
   /-- The modules that come with one that nobody builds. -/
   brought : X → Said Err Line (List Mod)
@@ -99,6 +104,7 @@ def pushes {M : Type} (brought : X → Said Err Line (List M)) (nonModule all ne
 
 structure Lake (Mod Name Arts Line : Type) where
   s : Name → Option Arts
+  allVisited : Name → Bool
   metaVisited : Name → Bool
   q : List (Entry Mod)
   log : List Line
@@ -109,17 +115,19 @@ variable [DecidableEq Name] (w : World Mod Name X Arts Err Line) (nonModule : Bo
 /-- The rest of `walk`, where the module is new or gets wider. -/
 def lakeVisit (l : Lake Mod Name Arts Line) (e : Entry Mod) (q : List (Entry Mod)) : Except Err (Lake Mod Name Arts Line) :=
   let n := w.name e.m
+  let allVisited := if e.all then set l.allVisited n true else l.allVisited
+  let metaVisited := if e.needsMeta then set l.metaVisited n true else l.metaVisited
+  let wantAll := allVisited n || (l.s n).any w.isPrivate
   match w.files e.m with
   | .error x => .error x
   | .ok ((plain, all), lines) =>
-    let s := set l.s n (some (if e.all then all else plain))
-    let metaVisited := if e.all || e.needsMeta then set l.metaVisited n true else l.metaVisited
+    let s := set l.s n (some (if wantAll then all else plain))
     match w.imports e.m with
     | .error x => .error x
     | .ok (is, more) =>
       match pushes w.brought nonModule e.all e.needsMeta is q (l.log ++ lines ++ more) with
       | .error x => .error x
-      | .ok (q, log) => .ok { s, metaVisited, q, log }
+      | .ok (q, log) => .ok { s, allVisited, metaVisited, q, log }
 
 /-- `walk`: one turn of it. -/
 def lakeStep (l : Lake Mod Name Arts Line) : Except Err (Lake Mod Name Arts Line) :=
@@ -127,21 +135,22 @@ def lakeStep (l : Lake Mod Name Arts Line) : Except Err (Lake Mod Name Arts Line
   | [] => .ok l
   | e :: q =>
     let n := w.name e.m
+    let doAll := e.all && !l.allVisited n
+    let doMeta := e.needsMeta && !l.metaVisited n
     match l.s n with
-    | some arts =>
-      let needsMeta := e.needsMeta && !l.metaVisited n
-      if (e.all || needsMeta) && w.server arts && !w.isPrivate arts then lakeVisit w nonModule l e q else .ok { l with q }
+    | some arts => if w.server arts && (doAll || doMeta) then lakeVisit w nonModule l e q else .ok { l with q }
     | none => lakeVisit w nonModule l e q
 
 end
 
 /-! ## Ours -/
 
-/-- `THERE`, `SERVER`, `PRIVATE`, `META_VISITED`. -/
+/-- `THERE`, `SERVER`, `PRIVATE`, `ALL_VISITED`, `META_VISITED`. -/
 structure Known where
   there : Bool
   server : Bool
   isPrivate : Bool
+  all : Bool
   needsMeta : Bool
 
 structure Flat (Name Arts Line : Type) where
@@ -190,15 +199,17 @@ def flatStep (t t' : Table X Arts) (f : Flat Name Arts Line) : Except Err (Flat 
   | e :: q =>
     let name := w.name (mod e.m)
     let k := f.known (nameNum name)
-    let widens := e.all || (e.needsMeta && !k.needsMeta)
-    if k.there && !((k.server && !k.isPrivate) && widens) then .ok { f with q }
+    let widens := (e.all && !k.all) || (e.needsMeta && !k.needsMeta)
+    if k.there && !(k.server && widens) then .ok { f with q }
     else
-      let needsMeta := k.needsMeta || (e.all || e.needsMeta)
+      let all := k.all || e.all
+      let needsMeta := k.needsMeta || e.needsMeta
+      let wantAll := all || k.isPrivate
       match said (t.files e.m) (w.files (mod e.m)) with
       | .error x => .error x
       | .ok (files, lines) =>
-        let arts := if e.all then files.2 else files.1
-        let known := set f.known (nameNum name) ⟨true, w.server arts, w.isPrivate arts, needsMeta⟩
+        let arts := if wantAll then files.2 else files.1
+        let known := set f.known (nameNum name) ⟨true, w.server arts, w.isPrivate arts, all, needsMeta⟩
         let s := set f.s name (some arts)
         match said (t'.imports e.m) (numbered (Import.map num) (w.imports (mod e.m))) with
         | .error x => .error x
@@ -218,7 +229,7 @@ structure Same (l : Lake Mod Name Arts Line) (f : Flat Name Arts Line) : Prop wh
   q : f.q = l.q.map (Entry.map num)
   log : f.log = l.log
   known : ∀ n, f.known (nameNum n) =
-    ⟨(l.s n).isSome, (l.s n).any w.server, (l.s n).any w.isPrivate, l.metaVisited n⟩
+    ⟨(l.s n).isSome, (l.s n).any w.server, (l.s n).any w.isPrivate, l.allVisited n, l.metaVisited n⟩
 
 /-- Both at the same state, or at the same error. -/
 def Together : Except Err (Lake Mod Name Arts Line) → Except Err (Flat Name Arts Line) → Prop
@@ -295,8 +306,8 @@ private theorem known_set (h : Numbered num mod nameNum) (k : Nat → Known) (n 
 /-- The turn where a module is new or gets wider, with the tables as any other thread has left them. -/
 private theorem visit_same (h : Numbered num mod nameNum) (nonModule : Bool) {t t' : Table X Arts} (r : Right w num mod t) (r' : Right w num mod t')
     {l : Lake Mod Name Arts Line} {f : Flat Name Arts Line} (same : Same w num nameNum l f) (e : Entry Mod) (q : List (Entry Mod)) (hq : l.q = e :: q)
-    (go : ¬ ((l.s (w.name e.m)).isSome && !(((l.s (w.name e.m)).any w.server && !(l.s (w.name e.m)).any w.isPrivate) &&
-      (e.all || (e.needsMeta && !l.metaVisited (w.name e.m))))) = true) :
+    (go : ¬ ((l.s (w.name e.m)).isSome && !((l.s (w.name e.m)).any w.server &&
+      ((e.all && !l.allVisited (w.name e.m)) || (e.needsMeta && !l.metaVisited (w.name e.m))))) = true) :
     Together w num nameNum (lakeVisit w nonModule l e q) (flatStep w num mod nameNum nonModule t t' f) := by
   have fq : f.q = e.map num :: q.map (Entry.map num) := by rw [same.q, hq]; rfl
   unfold flatStep
@@ -323,19 +334,18 @@ private theorem visit_same (h : Numbered num mod nameNum) (nonModule : Bool) {t 
       | error x => simp [numbered, Together]
       | ok c =>
         obtain ⟨q', log'⟩ := c
-        have visited (a : Bool) (v : Name → Bool) (m n : Name) : (if a then set v n true else v) m = if m = n then v n || a else v m := by
+        have both (a b : Bool) (v : Name → Bool) (m n : Name) : (if a then set v n true else v) m = if m = n then v n || a else v m := by
           cases a <;> by_cases e : m = n <;> simp [set, e]
+        have wants : ((if e.all then set l.allVisited (w.name e.m) true else l.allVisited) (w.name e.m) || (l.s (w.name e.m)).any w.isPrivate) =
+            (l.allVisited (w.name e.m) || e.all || (l.s (w.name e.m)).any w.isPrivate) := by rw [both _ true]; simp
         simp only [numbered, Together]
         refine ⟨?_, rfl, rfl, fun n => ?_⟩
-        · simp only [same.s]; rfl
+        · simp only [same.s, wants]
         · dsimp only
-          rw [known_set h, visited]
+          rw [known_set h, wants, both _ true, both _ true]
           by_cases x : n = w.name e.m
-          · subst x; simp only [set, ↓reduceIte, Option.isSome_some, Option.any_some]; rfl
+          · subst x; simp [set]
           · simp [set, x, same.known]
-
-/-- Lake asks what's asked of a module before what the module has, ours the other way round. -/
-private theorem turned (a b c : Bool) : (a && b && !c) = ((b && !c) && a) := by cases a <;> cases b <;> cases c <;> rfl
 
 /-- **A turn of ours does what a turn of Lake's does.** -/
 theorem step_same (h : Numbered num mod nameNum) (nonModule : Bool) {t t' : Table X Arts} (r : Right w num mod t) (r' : Right w num mod t')
@@ -346,8 +356,8 @@ theorem step_same (h : Numbered num mod nameNum) (nonModule : Bool) {t t' : Tabl
     have fq : f.q = [] := by rw [same.q, hq]; rfl
     simp only [lakeStep, hq, flatStep, fq, Together]; exact same
   | cons e q =>
-    by_cases go : ((l.s (w.name e.m)).isSome && !(((l.s (w.name e.m)).any w.server && !(l.s (w.name e.m)).any w.isPrivate) &&
-      (e.all || (e.needsMeta && !l.metaVisited (w.name e.m))))) = true
+    by_cases go : ((l.s (w.name e.m)).isSome && !((l.s (w.name e.m)).any w.server &&
+      ((e.all && !l.allVisited (w.name e.m)) || (e.needsMeta && !l.metaVisited (w.name e.m))))) = true
     · have fq : f.q = e.map num :: q.map (Entry.map num) := by rw [same.q, hq]; rfl
       have ours : flatStep w num mod nameNum nonModule t t' f = .ok { f with q := q.map (Entry.map num) } := by
         unfold flatStep; rw [fq]; simp only [Entry.map, h.back, same.known]; rw [ite_eq_left go]
@@ -356,10 +366,9 @@ theorem step_same (h : Numbered num mod nameNum) (nonModule : Bool) {t t' : Tabl
       | none => rw [hs] at go; simp at go
       | some arts =>
         rw [hs] at go
-        have no : ((e.all || (e.needsMeta && !l.metaVisited (w.name e.m))) && w.server arts && !w.isPrivate arts) = false := by
-          rw [turned]
+        have no : (w.server arts && ((e.all && !l.allVisited (w.name e.m)) || (e.needsMeta && !l.metaVisited (w.name e.m)))) = false := by
           simp only [Option.isSome_some, Option.any_some, Bool.true_and] at go
-          cases h : ((w.server arts && !w.isPrivate arts) && (e.all || (e.needsMeta && !l.metaVisited (w.name e.m))))
+          cases h : (w.server arts && ((e.all && !l.allVisited (w.name e.m)) || (e.needsMeta && !l.metaVisited (w.name e.m))))
           · rfl
           · rw [h] at go; cases go
         simp only [lakeStep, hq, hs, no, Bool.false_eq_true, ↓reduceIte, Together]
@@ -369,10 +378,9 @@ theorem step_same (h : Numbered num mod nameNum) (nonModule : Bool) {t t' : Tabl
       | none => simpa only [lakeStep, hq, hs] using this
       | some arts =>
         rw [hs] at go
-        have yes : ((e.all || (e.needsMeta && !l.metaVisited (w.name e.m))) && w.server arts && !w.isPrivate arts) = true := by
-          rw [turned]
+        have yes : (w.server arts && ((e.all && !l.allVisited (w.name e.m)) || (e.needsMeta && !l.metaVisited (w.name e.m)))) = true := by
           simp only [Option.isSome_some, Option.any_some, Bool.true_and] at go
-          cases h : ((w.server arts && !w.isPrivate arts) && (e.all || (e.needsMeta && !l.metaVisited (w.name e.m))))
+          cases h : (w.server arts && ((e.all && !l.allVisited (w.name e.m)) || (e.needsMeta && !l.metaVisited (w.name e.m))))
           · rw [h] at go; exact absurd rfl go
           · rfl
         simpa only [lakeStep, hq, hs, yes, ↓reduceIte] using this
@@ -425,9 +433,66 @@ theorem same_end (h : Numbered num mod nameNum) (nonModule : Bool) (seen : Nat �
 omit [DecidableEq Name] in
 /-- Both begin at the same state: `directArts`, nobody visited, and the direct imports' own imports on the stack, which `pushes` puts there in both. -/
 theorem same_start (directArts : Name → Option Arts) (q : List (Entry Mod)) (log : List Line) (known : Nat → Known)
-    (k : ∀ n, known (nameNum n) = ⟨(directArts n).isSome, (directArts n).any w.server, (directArts n).any w.isPrivate, false⟩) :
-    Same w num nameNum ⟨directArts, fun _ => false, q, log⟩ ⟨directArts, known, q.map (Entry.map num), log⟩ :=
+    (k : ∀ n, known (nameNum n) = ⟨(directArts n).isSome, (directArts n).any w.server, (directArts n).any w.isPrivate, false, false⟩) :
+    Same w num nameNum ⟨directArts, fun _ => false, fun _ => false, q, log⟩ ⟨directArts, known, q.map (Entry.map num), log⟩ :=
   ⟨rfl, rfl, rfl, k⟩
+
+/-! ## The packs alone (spec 043 FR34)
+
+Whether a module stays as it is, though one below it changed, is asked with the packs that its setup would name, and without that setup: the walk is the same
+one (`visit_below`), and what it puts is listed in place of a map. -/
+
+/-- The map once each of `ps` was put into it, in order: what `trans_import_arts` does with what the walk gives it. -/
+def putAll {V : Type} (s : Name → Option V) (ps : List (Name × V)) : Name → Option V := ps.foldl (fun s p => set s p.1 (some p.2)) s
+
+/-- Of each name the first in `ps`, but for those `seen`: `packs_below`, which goes from the last to the first. -/
+def firsts {V : Type} (seen : List Name) : List (Name × V) → List (Name × V)
+  | [] => []
+  | p :: ps => if p.1 ∈ seen then firsts seen ps else p :: firsts (p.1 :: seen) ps
+
+theorem putAll_eq {V : Type} (ps : List (Name × V)) : ∀ (s : Name → Option V) (n : Name),
+    putAll s ps n = ((ps.reverse.find? (·.1 = n)).map (·.2)).or (s n) := by
+  induction ps with
+  | nil => intro s n; simp [putAll]
+  | cons p ps ih =>
+    intro s n
+    have : putAll s (p :: ps) = putAll (set s p.1 (some p.2)) ps := rfl
+    rw [this, ih, List.reverse_cons, List.find?_append]
+    cases h : ps.reverse.find? (·.1 = n) with
+    | some q => simp
+    | none =>
+      by_cases e : p.1 = n
+      · subst e; simp [set]
+      · have e' : n ≠ p.1 := fun x => e x.symm
+        simp [set, e, e']
+
+theorem mem_firsts {V : Type} : ∀ (ps : List (Name × V)) (seen : List Name) (n : Name) (v : V),
+    (n, v) ∈ firsts seen ps ↔ n ∉ seen ∧ (ps.find? (·.1 = n)).map (·.2) = some v
+  | [], seen, n, v => by simp [firsts]
+  | p :: ps, seen, n, v => by
+    unfold firsts
+    split
+    · next h =>
+      rw [mem_firsts ps seen n v]
+      by_cases e : p.1 = n
+      · subst e; simp [h]
+      · simp [e]
+    · next h =>
+      rw [List.mem_cons, mem_firsts ps (p.1 :: seen) n v]
+      by_cases e : p.1 = n
+      · subst e
+        simp only [List.mem_cons, not_true_eq_false, false_and, or_false, h, not_false_eq_true, decide_true, List.find?_cons_of_pos, Option.map_some,
+          Option.some.injEq, true_and]
+        exact ⟨fun q => (congrArg Prod.snd q).symm, fun q => by rw [← q]⟩
+      · have : n ≠ p.1 := fun x => e x.symm
+        have : (n, v) ≠ p := fun x => e (by rw [← x])
+        simp [*]
+
+/-- **They're those that the setup names, each once:** the direct imports' files (`direct`, as the map lists them), and over them what the walk puts (`ps`). -/
+theorem packs_are_the_map {V : Type} (direct ps : List (Name × V)) (n : Name) (v : V) :
+    (n, v) ∈ firsts [] (direct ++ ps).reverse ↔ putAll (putAll (fun _ => none) direct) ps n = some v := by
+  rw [mem_firsts, putAll_eq, putAll_eq, List.reverse_append, List.find?_append]
+  cases h : ps.reverse.find? (·.1 = n) <;> simp
 
 /-! ## The numbers -/
 
@@ -480,9 +545,9 @@ def lines {T : Type} (log : T → List String) : Except Unit T → List String
 
 /-- A table that keeps what a job said, though that logged a line: the next module's build doesn't say it. -/
 theorem a_line_is_lost :
-    lines Lake.log (lakeStep logs false ⟨fun _ => none, fun _ => false, [⟨0, false, false⟩], []⟩) = ["a warning"] ∧
+    lines Lake.log (lakeStep logs false ⟨fun _ => none, fun _ => false, fun _ => false, [⟨0, false, false⟩], []⟩) = ["a warning"] ∧
     lines Flat.log (flatStep logs id id id false ⟨fun _ => none, fun _ => some (false, false)⟩ ⟨fun _ => none, fun _ => none⟩
-      ⟨fun _ => none, fun _ => ⟨false, false, false, false⟩, [⟨0, false, false⟩], []⟩) = [] := by
+      ⟨fun _ => none, fun _ => ⟨false, false, false, false, false⟩, [⟨0, false, false⟩], []⟩) = [] := by
   decide
 
 /-- Two packages, `false` and `true`, each with a module of the name `0`; its files are the package's. -/
@@ -500,9 +565,9 @@ def filesOf {T : Type} (s : T → Nat → Option Bool) : Except Unit T → Optio
 
 /-- Numbers by the name alone: whoever asked first decides whose files the module of that name has. -/
 theorem another_package_s_files :
-    filesOf Lake.s (lakeStep two false ⟨fun _ => none, fun _ => false, [⟨true, false, false⟩], []⟩) = some true ∧
+    filesOf Lake.s (lakeStep two false ⟨fun _ => none, fun _ => false, fun _ => false, [⟨true, false, false⟩], []⟩) = some true ∧
     filesOf Flat.s (flatStep two (fun _ => 0) (fun _ => true) id false ⟨fun _ => none, fun _ => some (false, false)⟩ ⟨fun _ => none, fun _ => none⟩
-      ⟨fun _ => none, fun _ => ⟨false, false, false, false⟩, [⟨0, false, false⟩], []⟩) = some false := by
+      ⟨fun _ => none, fun _ => ⟨false, false, false, false, false⟩, [⟨0, false, false⟩], []⟩) = some false := by
   decide
 
 end Controls
@@ -513,6 +578,7 @@ end WalkBelow
 #print axioms WalkBelow.runs_are_the_same
 #print axioms WalkBelow.same_end
 #print axioms WalkBelow.same_start
+#print axioms WalkBelow.packs_are_the_map
 #print axioms WalkBelow.nothing_is_right
 #print axioms WalkBelow.kept_is_right
 #print axioms WalkBelow.number_tells

@@ -439,7 +439,6 @@ pub fn get_global_symbol_priorities(
 }
 
 /// `ext.isEMatchTheorem declName` (tactic-meta track).
-#[lean_obj::lean_export("Lean.Meta.Grind.Extension.isEMatchTheorem", boxed, red_arg(x0 borrowed, x1, x3 borrowed, void), red_arg_boxed)]
 pub fn extension_is_e_match_theorem(
     m: &mut lean_types::monad::CoreM<'_>,
     ext: &lean_obj::Obj,

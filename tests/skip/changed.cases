@@ -1,0 +1,326 @@
+What a module below says otherwise: a proof, a statement, a definition, one that is gone (spec 043 FR34).
+
+--! case a proof that the last module doesn't ask for
+--! kept
+--! file A.lean
+theorem a (n : Nat) : n + 0 = n := by simp
+theorem b (n : Nat) : 0 + n = n := by simp
+--! file B.lean
+import A
+theorem c (n : Nat) : n + 0 = n := a n
+--! then
+--! file A.lean
+theorem a (n : Nat) : n + 0 = n := by simp
+theorem b (n : Nat) : 0 + n = n := Nat.zero_add n
+
+--! case a proof of a theorem that the last module uses: its file says which axioms its own theorems have
+--! runs
+--! file A.lean
+theorem a (n : Nat) : n + 0 = n := by simp
+--! file B.lean
+import A
+theorem c (n : Nat) : n + 0 = n := a n
+--! then
+--! file A.lean
+theorem a (n : Nat) : n + 0 = n := rfl
+
+--! case the axioms of a proof that the last module asks for
+--! runs
+--! file A.lean
+theorem a (n : Nat) : n + 0 = n := rfl
+theorem b (n : Nat) : n + 0 = n := a n
+--! file B.lean
+import A
+#print axioms b
+--! then
+--! file A.lean
+theorem a (n : Nat) : n + 0 = n := by simpa using propext Iff.rfl ▸ rfl
+theorem b (n : Nat) : n + 0 = n := a n
+
+--! case a definition that the last module doesn't ask for
+--! kept
+--! file A.lean
+def one : Nat := 1
+def two : Nat := 2
+--! file B.lean
+import A
+example : one = 1 := rfl
+--! then
+--! file A.lean
+def one : Nat := 1
+def two : Nat := 3
+
+--! case the body of a definition that the last module unfolds
+--! runs
+--! file A.lean
+def one : Nat := 1
+--! file B.lean
+import A
+#eval one
+example : one = one := by unfold one; rfl
+--! then
+--! file A.lean
+def one : Nat := 2
+
+--! case a definition's type
+--! runs
+--! file A.lean
+def one : Nat := 1
+--! file B.lean
+import A
+#check one
+--! then
+--! file A.lean
+def one : Int := 1
+
+--! case a definition that's gone
+--! runs
+--! file A.lean
+def one : Nat := 1
+def two : Nat := 2
+--! file B.lean
+import A
+#check two
+--! then
+--! file A.lean
+def one : Nat := 1
+
+--! case a definition that's gone, and nobody asked for it
+--! kept
+--! file A.lean
+def one : Nat := 1
+def two : Nat := 2
+--! file B.lean
+import A
+#check one
+--! then
+--! file A.lean
+def one : Nat := 1
+
+--! case a definition's name is another
+--! kept
+--! file A.lean
+def one : Nat := 1
+def two : Nat := 2
+--! file B.lean
+import A
+#check one
+--! then
+--! file A.lean
+def one : Nat := 1
+def zwei : Nat := 2
+
+--! case a definition is there now that the last module asked for in vain, in the place of another one
+--! runs
+--! file A.lean
+def two : Nat := 2
+--! file B.lean
+import A
+#check zwei
+--! then
+--! file A.lean
+def zwei : Nat := 2
+
+--! case a definition of the last module's name is gone
+--! runs
+--! file A.lean
+def one : Nat := 1
+--! file B.lean
+import A
+def one : Nat := 1
+--! then
+--! file A.lean
+def two : Nat := 1
+
+--! case the doc string of one that the last module shows
+--! runs
+--! file A.lean
+/-- One. -/
+def one : Nat := 1
+--! file B.lean
+import A
+import Lean
+run_cmd Lean.logInfo m!"{← Lean.findDocString? (← Lean.getEnv) `one}"
+--! then
+--! file A.lean
+/-- Eins. -/
+def one : Nat := 1
+
+--! case a definition below another module: the code that the last one runs
+--! runs
+--! file A.lean
+def one (n : Nat) : Nat := n + 1
+--! file M.lean
+import A
+def two (n : Nat) : Nat := one (one n)
+--! file B.lean
+import M
+#eval two 5
+--! then
+--! file A.lean
+def one (n : Nat) : Nat := n + 2
+
+--! case a tactic's code, by a function two modules below
+--! runs
+--! file A.lean
+def limit (n : Nat) : Nat := n * 2
+--! file M.lean
+import A
+import Lean
+open Lean Elab Tactic
+def says (n : Nat) : String := s!"limit {limit n}"
+elab "tells" : tactic => do logInfo (says 3)
+--! file N.lean
+import M
+macro "goes" : tactic => `(tactic| (tells; trivial))
+--! file B.lean
+import N
+example : True := by goes
+--! then
+--! file A.lean
+def limit (n : Nat) : Nat := n * 3
+
+--! case a tactic's code, and a function that it doesn't come to
+--! kept
+--! file A.lean
+def limit (n : Nat) : Nat := n * 2
+def other (n : Nat) : Nat := n * 2
+--! file M.lean
+import A
+import Lean
+open Lean Elab Tactic
+def says (n : Nat) : String := s!"limit {limit n}"
+elab "tells" : tactic => do logInfo (says 3)
+--! file B.lean
+import M
+example : True := by tells; trivial
+--! then
+--! file A.lean
+def limit (n : Nat) : Nat := n * 2
+def other (n : Nat) : Nat := n * 3
+
+--! case a tactic's code that runs often, by a function two modules below
+--! runs
+--! file A.lean
+def step (n : Nat) : Nat := n * 2 % 1000003
+--! file M.lean
+import A
+import Lean
+open Lean Elab Tactic
+partial def go (n k : Nat) : Nat := if k = 0 then n else go (step (n + k)) (k - 1)
+elab "tells" : tactic => do logInfo s!"{go 1 200000}"
+--! file B.lean
+import M
+example : True := by tells; trivial
+--! then
+--! file A.lean
+def step (n : Nat) : Nat := n * 3 % 1000003
+
+--! case a tactic's code closes over a function two modules below
+--! runs
+--! file A.lean
+def step (n : Nat) : Nat := n * 2
+--! file M.lean
+import A
+import Lean
+open Lean Elab Tactic
+def all (l : List Nat) : List Nat := l.map step
+elab "tells" : tactic => do logInfo s!"{all [1, 2, 3]}"
+--! file B.lean
+import M
+example : True := by tells; trivial
+--! then
+--! file A.lean
+def step (n : Nat) : Nat := n * 3
+
+--! case an instance that the code of the last module uses
+--! runs
+--! file A.lean
+structure P where
+  x : Nat
+instance : ToString P := ⟨fun p => s!"({p.x})"⟩
+--! file B.lean
+import A
+#eval toString (P.mk 3)
+--! then
+--! file A.lean
+structure P where
+  x : Nat
+instance : ToString P := ⟨fun p => s!"[{p.x}]"⟩
+
+--! case a constructor more
+--! runs
+--! file A.lean
+inductive T where
+  | a | b
+--! file B.lean
+import A
+example (t : T) : t = .a ∨ t = .b := by cases t <;> simp
+--! then
+--! file A.lean
+inductive T where
+  | a | b | c
+
+--! case a constructor more of a type that the last module doesn't ask for
+--! needn't
+--! file A.lean
+inductive T where
+  | a | b
+inductive S where
+  | a | b
+--! file B.lean
+import A
+example (t : T) : t = .a ∨ t = .b := by cases t <;> simp
+--! then
+--! file A.lean
+inductive T where
+  | a | b
+inductive S where
+  | a | b | c
+
+--! case a matcher of a definition that the last module unfolds
+--! runs
+--! file A.lean
+def f : Nat → Nat
+  | 0 => 1
+  | n + 1 => n
+--! file B.lean
+import A
+example (n : Nat) : f (n + 1) = n := by simp [f]
+theorem z : f 0 = 1 := by simp [f]
+--! then
+--! file A.lean
+def f : Nat → Nat
+  | 0 => 1
+  | n + 2 => n
+  | n + 1 => n
+
+--! case an edit in the middle: what's below it stands elsewhere, and nobody asks where
+--! kept
+--! file A.lean
+theorem a (n : Nat) : n + 0 = n := by simp
+theorem b (n : Nat) : 0 + n = n := by simp
+--! file B.lean
+import A
+theorem c (n : Nat) : 0 + n = n := b n
+--! then
+--! file A.lean
+theorem a' (n : Nat) : n + 0 = n := by
+  simp
+
+theorem b (n : Nat) : 0 + n = n := by simp
+
+--! case the value of a constant that a program reads
+--! runs
+--! file A.lean
+theorem a (n : Nat) : n + 0 = n := rfl
+--! file B.lean
+import A
+import Lean
+open Lean
+run_cmd do
+  let some (.thmInfo c) := (← getEnv).find? `a | throwError "none"
+  logInfo m!"{c.value}"
+--! then
+--! file A.lean
+theorem a (n : Nat) : n + 0 = n := Nat.add_zero n

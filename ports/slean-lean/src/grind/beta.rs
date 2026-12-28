@@ -4,7 +4,6 @@
 //! Safe code over lean-types handles; entries from
 //! export!.
 
-use crate::data::vocab::expr::app_fn;
 use crate::grind::handles::{Res, get_enode, grind, meta, trace_goal};
 use crate::grind::meta_calls::mk_eq;
 use crate::m;
@@ -36,7 +35,6 @@ pub fn fold_eqc<A>(
 }
 
 /// `getEqcLambdas root`: the lambdas of `root`'s equivalence class.
-#[lean_obj::lean_export("Lean.Meta.Grind.getEqcLambdas", boxed)]
 pub fn get_eqc_lambdas(g: &mut GoalM<'_>, root: &ENode) -> Res<LArray<Expr>> {
     if !root.has_lambdas() {
         return Ok(LArray::from_vec(Vec::new()));
@@ -50,26 +48,8 @@ pub fn get_eqc_lambdas(g: &mut GoalM<'_>, root: &ENode) -> Res<LArray<Expr>> {
     Ok(LArray::from_vec(lams))
 }
 
-/// `getFnRoots e`: the roots of the functions applied in `e`'s equivalence class.
-#[lean_obj::lean_export("Lean.Meta.Grind.getFnRoots", boxed)]
-pub fn get_fn_roots(g: &mut GoalM<'_>, e: Expr) -> Res<LArray<Expr>> {
-    let fns = fold_eqc(g, &e, Vec::new(), |g, n, mut fns: Vec<Expr>| {
-        let f = app_fn(n.self_()).clone();
-        let root = crate::grind::goal_types::get_root_q(g, &f)?
-            .get()
-            .cloned()
-            .unwrap_or(f);
-        if !fns.iter().any(|x| x.ptr_eq(&root)) {
-            fns.push(root);
-        }
-        Ok(fns)
-    })?;
-    Ok(LArray::from_vec(fns))
-}
-
 /// `propagateBetaEqs lams f args`: `f args = lam args` for each `lam` (stopping at the
 /// generation bound).
-#[lean_obj::lean_export("Lean.Meta.Grind.propagateBetaEqs", lends = [2], boxed)]
 pub fn propagate_beta_eqs(
     g: &mut GoalM<'_>,
     lams: &LArray<Expr>,
@@ -141,7 +121,6 @@ fn is_propagate_beta_target(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
 }
 
 /// `propagateBetaForNewApp e`: beta-reduction for the lambdas of each prefix's class.
-#[lean_obj::lean_export("Lean.Meta.Grind.propagateBetaForNewApp", boxed)]
 pub fn propagate_beta_for_new_app(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     if !is_propagate_beta_target(g, &e)? {
         return Ok(());

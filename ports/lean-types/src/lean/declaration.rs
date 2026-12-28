@@ -191,11 +191,41 @@ pub enum ReducibilityHints {
 
 #[lean_obj::lean_struct("Lean.TheoremVal")]
 #[derive(LeanBEq, LeanInhabited)]
+#[lean(raw = to_constant_val)]
+#[lean(raw = value)]
+#[lean(raw = all)]
 #[lean(default = <TheoremVal as TheoremValApi>::mk(<ConstantVal as crate::derive::Inhabited>::default_value(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::List<crate::init::prelude::Name> as crate::ListApi<_>>::cons(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::List<crate::init::prelude::Name> as crate::ListApi<_>>::nil())))]
 pub struct TheoremVal {
     to_constant_val: ConstantVal,
-    value: crate::lean::expr::Expr,
+    /// The proof, for who only hands it on: whoever looks into it takes [`TheoremProof::value`].
+    #[lean("value")]
+    value_unrecorded: crate::lean::expr::Expr,
     all: crate::List<crate::init::prelude::Name>,
+}
+
+/// A theorem's proof, for who looks into it. An import's can be another one after an edit that changes nothing for who only goes by what the theorem states, so a
+/// run notes whose it looked into (spec 043 FR34).
+pub trait TheoremProof {
+    /// `v.value`.
+    fn value(&self) -> &crate::lean::expr::Expr;
+    /// Somebody looks into the proof, or has all of the constant.
+    fn is_looked_into(&self);
+}
+
+impl TheoremProof for TheoremVal {
+    fn value(&self) -> &crate::lean::expr::Expr {
+        self.is_looked_into();
+        self.value_unrecorded()
+    }
+
+    /// (Of the file's own theorems, too: nobody has to know which one it is.)
+    fn is_looked_into(&self) {
+        use lean_obj::Value as _;
+        if slean_rt::observe::asks() {
+            let name = self.to_constant_val().name();
+            slean_rt::observe::looks_into_a_proof(crate::computed::name_hash(name.as_obj()));
+        }
+    }
 }
 
 /// The kind markers of this module's types (`lean_obj::Kind`).

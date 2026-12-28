@@ -1726,18 +1726,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// Declares that the current thread's stack has `bytes` of room left.
     pub fn set_stack_room(&mut self, bytes: usize) {
-        let marker = 0u8;
-        let base = std::hint::black_box(&marker) as *const u8 as usize;
-        self.stack_floor = base.saturating_sub(bytes.saturating_sub(STACK_MARGIN).max(1 << 20));
+        let room = bytes.saturating_sub(STACK_MARGIN).max(1 << 20);
+        self.stack_floor = slean_base::stack::here().saturating_sub(room);
     }
 
     #[inline(always)]
     pub(super) fn guard(&self) -> R<()> {
-        // The address of a local of the caller's frame (`guard` is inlined) says where the
-        // stack is; nothing is written there.
-        let marker = 0u8;
-        let sp = &marker as *const u8 as usize;
-        if sp < self.stack_floor {
+        if slean_base::stack::here() < self.stack_floor {
             return at_limit(Limit::Stack);
         }
         Ok(())

@@ -3,6 +3,7 @@
 
 #![forbid(unsafe_code)]
 
+use crate::build::native_slean::{Names, Of};
 use crate::build::trace;
 use crate::util::elog::{Failed, Log};
 use lean_obj::{LString, Obj, Value};
@@ -61,11 +62,11 @@ impl Brings {
 /// is there.
 ///
 /// An error where the file is of an earlier build of the workspace: nothing keeps it up to date, and a build from nothing
-/// wouldn't have it. And where it imports the root of an executable that several packages have: it doesn't say which.
+/// wouldn't have it. And where it imports the root of an executable that several packages have: it doesn't say which. `names`: of the build that asks.
 pub(crate) fn brought_by(
     module: &Name,
     importer: &str,
-    ws: &Obj,
+    (ws, names): (&Obj, &Names),
     log: &mut Log,
 ) -> Result<Brings, Failed> {
     use crate::config::config_target as targets;
@@ -113,7 +114,9 @@ pub(crate) fn brought_by(
         let there = there.map_err(|e| log.error(&e))?;
         // (spec 017 FR88: that's the one that the importer's trace names)
         let id = there.pack().map(|p| p.content_id());
-        let id = id.inspect(|id| crate::build::native_slean::named(file, *id));
+        if let Some(id) = id {
+            names.name(file, Some(id), Of::Package);
+        }
         let id = id.map(|id| slean_base::hash::hex(&id));
         brings.files.push((file.to_owned(), id));
         let (_, imports) = there.imports().map_err(|e| log.error(&e))?;
@@ -159,7 +162,7 @@ impl Below {
         &mut self,
         module: &Name,
         importer: impl FnOnce() -> String,
-        ws: &Obj,
+        (ws, names): (&Obj, &Names),
         log: &mut Obj,
     ) -> Result<Vec<Obj>, Obj> {
         use crate::config::config_target::{is_known_as_leans, workspace_find_imported};
@@ -168,7 +171,7 @@ impl Below {
             return Ok(Vec::new());
         }
         let mut l = Log::of(std::mem::replace(log, Obj::boxed(0)));
-        let brings = match brought_by(module, &importer(), ws, &mut l) {
+        let brings = match brought_by(module, &importer(), (ws, names), &mut l) {
             Ok(brings) => brings,
             Err(e) => return Err(l.finish(Err(e))),
         };

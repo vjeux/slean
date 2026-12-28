@@ -562,15 +562,6 @@ fn results_obj(
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Meta.LibrarySearch.libSearchFindDecls", boxed)]
-    pub fn lib_search_find_decls(
-        m: &mut MetaM<'_>,
-        ty: Expr,
-    ) -> MetaResult<LArray<Prod<Name, lean_types::Boxed<DeclMod>>>> {
-        crate::tactic::init_ports();
-        super::lib_search_find_decls(m, ty)
-    }
-
     #[allow(clippy::too_many_arguments)]
     #[lean_obj::lean_export("Lean.Meta.LibrarySearch.librarySearch", boxed)]
     pub fn library_search(

@@ -1,24 +1,21 @@
-//! spec 043 FR34: what a module has more after it was built again.
+//! spec 043 FR34: of which names a module says something else after it was built again.
 //!
-//! After an edit a module above runs again, unless the edit only added names and the record of its last run has none of
-//! them (`proofs/AddedNames.lean`: `kept`). That an edit only added is asked here, of the two packs ([`compare`]): the
-//! old one's rows are in the new one, each saying the same, but for where declarations stand; what the new one has
-//! besides is told by name ([`Added`]: the proof's `New`). Whatever else differs is [`Changed::Otherwise`], after which
-//! every module above runs: what one got from a table that's read as a whole, from a header or by the order of the
-//! imports isn't the answer for a name.
+//! After an edit a module above runs again, unless the record of its last run has none of these names (`proofs/ChangedNames.lean`: `kept`). What they
+//! are is asked here, of the two packs ([`steps`]): the names for which one has a row that the other hasn't, or another one ([`Changed`]). Whatever else differs is an error, after which every module above runs: what one got from a table that's read as a whole, from a header
+//! or by the order of the imports isn't the answer for a name.
 
 use crate::adapter::{Error, PartInfo, part_infos};
-use crate::format::{ConstRow, NONE, Ref};
+use crate::format::{ConstRow, NONE, Ref, const_kind};
 use crate::merge::{Map, thaw_pack_tables};
 use crate::raw::{Consts, Error as PackError, Lists, Pack, Values};
 use crate::tables::{ListTable, ValueTable};
 use crate::terms::TermTables;
 use slean_base::hash::string_hash;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
-use slean_base::in_vain::{EACH_MODULE, Record};
 use slean_base::name;
-use slean_base::names::{NameLit, Part};
+use slean_base::names::{Name, NameLit, Part};
 use slean_base::part::Part as FilePart;
+use slean_base::record::{EACH_MODULE, Id, Record};
 use slean_olean::{Image, ModuleData};
 use slean_term::Store;
 use std::collections::{BTreeMap, BTreeSet};
@@ -29,68 +26,107 @@ type Result<T> = std::result::Result<T, Error>;
 /// Names, by the hash that Lean gives them (`Name.hash`), which is what they're compared by; the text is for people.
 pub type Names = BTreeMap<u64, String>;
 
-/// What a module has more than before.
+/// Of what a module says something else than before: more, something else, or nothing any more.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Added {
-    /// The names of which it says something now, and said nothing before: constants, functions and helpers, or what a
-    /// table has an entry for.
+pub struct Changed {
+    /// The names of constants, functions and helpers, or of what a table has an entry for.
     pub names: Names,
-    /// What those end in, by `String.hash`.
+    /// Those of them by which code that names them runs otherwise: that are there or gone, or whose code is another.
+    pub codes: BTreeSet<u64>,
+    /// The theorems that have another proof, and else are as they were: who only uses one is told nothing else.
+    pub proofs: Names,
+    /// What `names` end in, by `String.hash`. (Two names can share a hash, and end otherwise.)
     pub ends: BTreeSet<u64>,
-    /// The namespaces that it didn't have, or that it shows to more.
+    /// The namespaces that it has and hadn't or the other way round, or that it shows to others.
     pub spaces: Names,
     /// The declarations that stand elsewhere in the source.
     pub moved: Names,
-    /// The tables that have an entry more, by their names.
+    /// The tables that have other entries, by their names.
     pub tables: Names,
 }
 
-/// How a module's new files differ from its old ones.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Changed {
-    /// They have more, and else say the same.
-    Adds(Added),
-    /// Otherwise: what was seen first.
-    Otherwise(String),
+/// What a module above sees of one: which of its files it's given.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum View {
+    /// Of one of the module system what it shows to everybody, and its code (`import`).
+    Plain,
+    /// All of them (`import all`, and whoever isn't in the module system).
+    All,
 }
 
-impl Added {
-    /// The module `new` has a row more for `name`, `own` in its pack. Whether that wasn't among the names that it had
-    /// `before`: a row more of one that was says something of that.
-    fn name(
-        &mut self,
-        new: &Side<'_>,
-        before: &FxHashSet<u32>,
-        name: u32,
-        own: u32,
-    ) -> Result<bool> {
-        let is_new = !before.contains(&name);
-        let name = new.terms.kept_name(own)?;
+impl View {
+    pub const EACH: [View; 2] = [View::Plain, View::All];
+
+    /// The files that it has. (`lean` opens the server's with the private one alone: `ImportArtifacts.oleanParts`.)
+    pub fn files(self) -> &'static [FilePart] {
+        match self {
+            View::Plain => &[FilePart::Olean, FilePart::IrSig, FilePart::Ir],
+            View::All => &FilePart::LEVELS,
+        }
+    }
+
+    fn has(self, part: &PartInfo) -> bool {
+        FilePart::of_level(part.level).is_some_and(|file| self.files().contains(&file))
+    }
+}
+
+impl Changed {
+    /// The module says something else of `name`.
+    fn name(&mut self, name: &Name, code: bool) {
+        let hash = name.lean_hash();
+        if code {
+            self.codes.insert(hash);
+        }
         // (a number at the end is no word that anybody could ask for)
         let end = name.last().and_then(Part::as_bytes);
         self.ends.extend(end.map(string_hash));
-        self.names.insert(name.lean_hash(), name.to_string());
-        Ok(is_new)
+        self.names.insert(hash, name.to_string());
+    }
+
+    /// Takes out all that `later` has, too.
+    pub(crate) fn without(&mut self, later: &Changed) {
+        let Changed {
+            names,
+            codes,
+            proofs,
+            ends,
+            spaces,
+            moved,
+            tables,
+        } = later;
+        let each = [
+            (&mut self.names, names),
+            (&mut self.proofs, proofs),
+            (&mut self.spaces, spaces),
+            (&mut self.moved, moved),
+            (&mut self.tables, tables),
+        ];
+        for (its, later) in each {
+            its.retain(|hash, _| !later.contains_key(hash));
+        }
+        self.codes.retain(|hash| !codes.contains(hash));
+        self.ends.retain(|end| !ends.contains(end));
     }
 
     /// What the record `r` of a module above has of it, if anything: that module's answer may be another one now, so it
-    /// runs again. (`proofs/AddedNames.lean`: `Untouched`, for each question that's `noted`.) `module` is this module's
+    /// runs again. (`proofs/ChangedNames.lean`: `Untouched`, for each question that's `noted`.) `module` is this module's
     /// name, by its hash.
-    pub fn asked_in(&self, r: &Record, module: u64) -> Option<String> {
-        let one_of = |what: &str, names: &Names, asked: &BTreeSet<u64>| {
-            let hit = names.iter().find(|(h, _)| asked.contains(h));
+    pub fn asked_in(&self, r: &Record<Id>, module: u64) -> Option<String> {
+        let one_of = |what: &str, names: &Names, asked: &BTreeSet<Id>| {
+            let hit = names.iter().find(|(h, _)| asked.contains(&Id::of(**h)));
             hit.map(|(_, name)| format!("{what} {name}"))
         };
-        let end = || self.ends.iter().find(|h| r.ends.contains(h));
-        let given =
-            |t: &u64| r.tables.contains(&(*t, module)) || r.tables.contains(&(*t, EACH_MODULE));
-        let whole = r.whole.first().map(|why| why.to_string());
-        whole
-            .or_else(|| one_of("the name", &self.names, &r.names))
+        let end = || self.ends.iter().find(|h| r.ends.contains(&Id::of(**h)));
+        let given = |t: &u64| {
+            let of = |module: u64| r.tables.contains(&(Id::of(*t), Id::of(module)));
+            of(module) || of(EACH_MODULE)
+        };
+        (one_of("the name", &self.names, &r.names))
+            .or_else(|| one_of("the function", &self.names, &r.codes))
+            .or_else(|| one_of("the proof of", &self.proofs, &r.proofs))
             .or_else(|| one_of("the namespace", &self.spaces, &r.spaces))
             .or_else(|| one_of("the place of", &self.moved, &r.places))
-            .or_else(|| one_of("the place of", &self.names, &r.places))
-            .or_else(|| end().map(|_| "the names that end as a new one does".to_string()))
+            .or_else(|| end().map(|_| "the names that end as one of these does".to_string()))
             .or_else(|| {
                 let table = self.tables.iter().find(|(t, _)| given(t));
                 table.map(|(_, name)| format!("all of the table {name}"))
@@ -98,22 +134,44 @@ impl Added {
     }
 }
 
-/// Why a module has to run again, whose last run left the record `r`, if it has to. `below`: the modules that it loads
-/// and that changed, each by its name's hash and with how; `elsewhere(name, i)`: whether it loads another module than
-/// the one at place `i` of `below` that has the name now, or had it before. (`proofs/AddedNames.lean`: `why`, `kept`.)
+/// Why a module has to run again, whose pack keeps `r` of its last run's record, if it has to. `below`: the modules that it loads and that changed, each by its
+/// name's hash and with how, more than once if it changed several times; `elsewhere(name, i)`: whether it loads another module than the one at place
+/// `i` of `below` that has the name now, or had it before; `comes_to(given, changed)`: whether one of the functions `given` comes to one of `changed` in
+/// the modules that it loads ([`crate::calls`]), if anybody can say; the run was given functions of the packages', too, which aren't among `given`.
+/// (`proofs/ChangedNames.lean`: `again`, `kept_by_lake`.)
 pub fn why_again<'a>(
-    r: &Record,
-    below: impl IntoIterator<Item = (u64, &'a Changed)>,
+    r: &Record<Id>,
+    below: impl IntoIterator<Item = (u64, std::result::Result<&'a Changed, &'a String>)>,
     elsewhere: impl Fn(u64, usize) -> bool,
+    comes_to: impl FnOnce(&BTreeSet<Id>, &BTreeSet<u64>) -> Option<bool>,
 ) -> Option<String> {
-    let mut below = below.into_iter().enumerate();
-    below.find_map(|(i, (module, how))| match how {
-        Changed::Otherwise(what) => Some(format!("not only added to: {what}")),
-        Changed::Adds(a) => a.asked_in(r, module).or_else(|| {
-            let twice = a.names.iter().find(|(h, _)| elsewhere(**h, i));
-            twice.map(|(_, name)| format!("two modules have {name}"))
-        }),
-    })
+    if let Some(why) = r.whole.first() {
+        return Some(why.to_string());
+    }
+    let mut codes = BTreeSet::new();
+    for (i, (module, how)) in below.into_iter().enumerate() {
+        let changed = match how {
+            Err(what) => return Some(format!("not only by names: {what}")),
+            Ok(changed) => changed,
+        };
+        if let Some(why) = changed.asked_in(r, module) {
+            return Some(why);
+        }
+        if let Some((_, name)) = changed.names.iter().find(|(h, _)| elsewhere(**h, i)) {
+            return Some(format!("two modules have {name}"));
+        }
+        codes.extend(&changed.codes);
+    }
+    if codes.is_empty() {
+        return None;
+    }
+    match comes_to(&r.codes, &codes) {
+        Some(false) => None,
+        Some(true) => {
+            Some("a function that it was given comes to one that's otherwise".to_string())
+        }
+        None => Some("nobody knows what the functions come to that it was given".to_string()),
+    }
 }
 
 /// Where an entry of a table has the declaration that it's about.
@@ -143,6 +201,8 @@ impl Key {
 pub enum As {
     /// Something that's asked of the module that has the name.
     Entry,
+    /// The same: its code.
+    Code,
     /// Where it stands in the source: the one thing that may be otherwise for a name that was there.
     Place,
     /// That it's a namespace, which it can be without being anything else.
@@ -155,7 +215,7 @@ pub enum As {
 #[rustfmt::skip]
 pub const BY_NAME: &[(NameLit, Key, As)] = &[
     // `IR.findEnvDecl`
-    (name!("Lean.IR.declMapExt"), Key::First, As::Entry),
+    (name!("Lean.IR.declMapExt"), Key::First, As::Code),
     // `TagDeclarationExtension.isTagged`
     (name!("Lean.protectedExt"), Key::Own, As::Entry),
     (name!("Lean.auxRecExt"), Key::Own, As::Entry),
@@ -339,38 +399,20 @@ impl Side<'_> {
         Ok(Some(all))
     }
 
-    /// Which of `list` the table `t` is.
+    /// Which of `list` the table is that this pack calls `table`.
     fn which<'l, T>(
         &self,
-        t: &Row<u32>,
+        table: u32,
         list: &'l [T],
         name: impl Fn(&T) -> NameLit,
     ) -> Result<Option<&'l T>> {
-        let is = self.terms.kept_name(t.own)?;
+        let is = self.terms.kept_name(table)?;
         Ok(list.iter().find(|x| name(x).is(is.parts())))
-    }
-
-    /// Every name of which the module says something, in whichever of its parts: its constants, functions and helpers,
-    /// and what a table that answers by name has an entry for. `None` where an entry of one is about no name.
-    fn all_names(&self) -> Result<Option<FxHashSet<u32>>> {
-        let mut all = FxHashSet::default();
-        for part in &self.parts {
-            all.extend(self.constants(part)?.iter().map(|r| r.name));
-            all.extend(self.functions(part)?.iter().map(|r| r.name));
-            for t in self.tables(part)? {
-                if let Some((_, key, As::Entry)) = self.which(&t, BY_NAME, |t| t.0)? {
-                    let Some(entries) = self.entries(t.says, *key)? else {
-                        return Ok(None);
-                    };
-                    all.extend(entries.iter().map(|r| r.name));
-                }
-            }
-        }
-        Ok(Some(all))
     }
 }
 
-/// The names of which each module of `pack` says something, by their hashes: [`Side::all_names`] of each.
+/// The names of which each module of `pack` says something, by their hashes, in whichever of its parts: its constants,
+/// functions and helpers, and what a table that answers by name has an entry for.
 pub fn names_in(pack: &Pack) -> Result<Vec<Vec<u64>>> {
     let bad = |what| Error::Pack(PackError::Truncated(what));
     let (terms, values) = (TermTables::of(pack)?, pack.values()?);
@@ -394,7 +436,9 @@ pub fn names_in(pack: &Pack) -> Result<Vec<Vec<u64>>> {
                 return Err(bad("a table"));
             };
             let name = terms.kept_name(name)?;
-            let is_it = |t: &&(NameLit, Key, As)| t.0.is(name.parts()) && t.2 == As::Entry;
+            let is_it = |t: &&(NameLit, Key, As)| {
+                t.0.is(name.parts()) && matches!(t.2, As::Entry | As::Code)
+            };
             let Some((_, key, _)) = BY_NAME.iter().find(is_it) else {
                 continue;
             };
@@ -420,6 +464,21 @@ pub fn names_in(pack: &Pack) -> Result<Vec<Vec<u64>>> {
     Ok(all)
 }
 
+/// The functions of `pack`'s modules that aren't in the module system, helpers among them, by their hashes, in order. (Such a module has their code in its one
+/// file, and the pack's index of functions, [`crate::index::IrIndex`], has those of the others alone.)
+pub fn functions_beside(pack: &Pack) -> Result<Vec<u64>> {
+    let (terms, lists) = (TermTables::of(pack)?, pack.lists()?);
+    let mut all = Vec::new();
+    for part in part_infos(pack)?.iter().filter(|part| !part.is_module) {
+        for name in lists.get(part.extra)? {
+            all.push(terms.name(name)?.hash());
+        }
+    }
+    all.sort_unstable();
+    all.dedup();
+    Ok(all)
+}
+
 /// The same of a module that stock Lean wrote, `olean` and the files beside it.
 pub fn names_in_olean(olean: &Path) -> Result<Vec<u64>> {
     let mut images = vec![Image::open_module(olean)?];
@@ -438,7 +497,7 @@ pub fn names_in_olean(olean: &Path) -> Result<Vec<u64>> {
                 .copied()
                 .collect();
             for (table, key, kind) in BY_NAME {
-                if *kind != As::Entry {
+                if !matches!(kind, As::Entry | As::Code) {
                     continue;
                 }
                 if let Some(entries) = m.entries_of(&img, *table)? {
@@ -460,50 +519,68 @@ pub fn names_in_olean(olean: &Path) -> Result<Vec<u64>> {
     Ok(all)
 }
 
-/// The rows of `new` for names that `old` has none for, where each of `old`'s is there, the `same` as before; else a
-/// name of which that isn't so, or that has two rows. (`proofs/AddedNames.lean`: `Adds`.)
+/// How the rows `new` differ from `old`, each for a name.
+struct Differ<'a, T> {
+    /// Those for names that `old` has none for.
+    more: Vec<&'a Row<T>>,
+    /// Those that aren't the `same` as before.
+    other: Vec<&'a Row<T>>,
+    /// `old`'s for names that `new` has none for.
+    gone: Vec<&'a Row<T>>,
+}
+
+/// How the rows `new` differ from `old`; a name that has two of either, if there's one. (`proofs/ChangedNames.lean`: `differ`.)
 ///
 /// Not asked: whether they're in the same order. Who sees that went through all of them, and its record says so. (Lean
 /// keeps a module's constants in a hash map, which puts a few of the old ones otherwise as it grows.)
-fn more<'a, T>(
+fn differ<'a, T>(
     (was, old): (&Side<'_>, &'a [Row<T>]),
     (is, new): (&Side<'_>, &'a [Row<T>]),
     mut same: impl FnMut(&Row<T>, &Row<T>) -> bool,
-) -> Result<std::result::Result<Vec<&'a Row<T>>, String>> {
+) -> Result<std::result::Result<Differ<'a, T>, String>> {
     let mut left = FxHashMap::default();
     for y in old {
         if left.insert(y.name, y).is_some() {
             return Ok(Err(was.named(y.own)?.1));
         }
     }
-    let (mut seen, mut more) = (FxHashSet::default(), Vec::new());
+    let mut seen = FxHashSet::default();
+    let (mut more, mut other) = (Vec::new(), Vec::new());
     for x in new {
-        let had = left.remove(&x.name);
-        if !seen.insert(x.name) || had.is_some_and(|y| !same(y, x)) {
+        if !seen.insert(x.name) {
             return Ok(Err(is.named(x.own)?.1));
         }
-        if had.is_none() {
-            more.push(x);
+        match left.remove(&x.name) {
+            None => more.push(x),
+            Some(y) if !same(y, x) => other.push(x),
+            Some(_) => {}
         }
     }
-    let gone = old.iter().find(|y| left.contains_key(&y.name));
-    Ok(match gone {
-        Some(y) => Err(was.named(y.own)?.1),
-        None => Ok(more),
-    })
+    let gone = old.iter().filter(|y| left.contains_key(&y.name)).collect();
+    Ok(Ok(Differ { more, other, gone }))
 }
 
-/// Whether the module of the pack `new` has only got more than it had in `old`, its pack before it was built again.
-pub fn compare(old: &Pack, new: &Pack) -> Result<Changed> {
+/// How the module of the pack `new` differs from what it was in `old`, as one that sees all of it has it ([`steps`]).
+pub fn compare(old: &Pack, new: &Pack) -> Result<std::result::Result<Changed, String>> {
+    let [_, all] = steps(old, new)?;
+    Ok(all)
+}
+
+/// How the module of the pack `new` differs from what it was in `old`, its pack before it was built again, as each
+/// [`View::EACH`] has it; an error where more is otherwise than what it says of names, or nobody can tell.
+pub fn steps(old: &Pack, new: &Pack) -> Result<[std::result::Result<Changed, String>; 2]> {
+    let each = |how: std::result::Result<Changed, &str>| {
+        let how = how.map_err(str::to_string);
+        Ok([how.clone(), how])
+    };
     if old.content_id == new.content_id {
-        return Ok(Changed::Adds(Added::default()));
+        return each(Ok(Changed::default()));
     }
-    let otherwise = |why: &str| Ok(Changed::Otherwise(why.to_string()));
     if old.modules()?.len() != 1 || new.modules()?.len() != 1 {
-        return otherwise("a pack of several modules");
+        return each(Err("a pack of several modules"));
     }
     if (old.profile, old.toolchain) != (new.profile, new.toolchain) {
-        return otherwise("another Lean's");
+        return each(Err("another Lean's"));
     }
     let store = Store::new();
     let mut b = store.builder();
@@ -522,10 +599,27 @@ pub fn compare(old: &Pack, new: &Pack) -> Result<Changed> {
             map: thaw_pack_tables(p, ids, &mut values, &mut lists, 0, 0, scratch.0, scratch.1)?,
         })
     };
-    let (old, new) = (side(old)?, side(new)?);
+    let (mut old, mut new) = (side(old)?, side(new)?);
     if old.map.name(old.module)? != new.map.name(new.module)? {
-        return otherwise("its name");
+        return each(Err("its name"));
     }
+    let all = step(&old, &new)?;
+    for side in [&mut old, &mut new] {
+        side.parts.retain(|part| View::Plain.has(part));
+    }
+    Ok([step(&old, &new)?, all])
+}
+
+/// All that the row `says` of a theorem but its proof ([`Side::constants`]); none for another constant's, of which nobody asks for a part.
+fn statement(says: &[u32; 7]) -> Option<[u32; 6]> {
+    let [kind, flags, level, level_params, ty, _, extra] = *says;
+    let is_theorem = kind == u32::from(const_kind::THM);
+    is_theorem.then_some([kind, flags, level, level_params, ty, extra])
+}
+
+/// How what `new` has of a module differs from what `old` has of it.
+fn step(old: &Side<'_>, new: &Side<'_>) -> Result<std::result::Result<Changed, String>> {
+    let otherwise = |why: &str| Ok(Err(why.to_string()));
     // (where a part would lie in memory goes by its size)
     let head = |side: &Side<'_>| -> Result<Vec<_>> {
         let part = |p: &PartInfo| {
@@ -553,74 +647,95 @@ pub fn compare(old: &Pack, new: &Pack) -> Result<Changed> {
         };
         side.parts.iter().map(part).collect()
     };
-    if head(&old)? != head(&new)? {
+    if head(old)? != head(new)? {
         return otherwise("its header or its imports");
     }
-    let mut added = Added::default();
-    let Some(before) = old.all_names()? else {
-        return otherwise("an entry about no name, in a table that answers by name");
-    };
-    for (was, is) in old.parts.iter().zip(&new.parts) {
-        let (a, z) = (old.constants(was)?, new.constants(is)?);
-        let consts = more((&old, &a), (&new, &z), |x, y| x.says == y.says)?;
-        let (a, z) = (old.functions(was)?, new.functions(is)?);
-        let functions = more((&old, &a), (&new, &z), |_, _| true)?;
-        let (consts, functions) = match (consts, functions) {
-            (Err(name), _) | (_, Err(name)) => return otherwise(&name),
-            (Ok(consts), Ok(functions)) => (consts, functions),
+    let mut is = Changed::default();
+    for (was, part) in old.parts.iter().zip(&new.parts) {
+        let (a, z) = (old.constants(was)?, new.constants(part)?);
+        let mut consts = match differ((old, &a), (new, &z), |x, y| x.says == y.says)? {
+            Err(name) => return otherwise(&name),
+            Ok(consts) => consts,
         };
-        let consts = consts.iter().map(|r| (r.name, r.own));
-        for (name, own) in consts.chain(functions.iter().map(|r| (r.name, r.own))) {
-            if !added.name(&new, &before, name, own)? {
-                return otherwise(&new.named(own)?.1);
+        // (of a theorem that only has another proof, that's told)
+        let stated: FxHashMap<u32, _> = (a.iter().map(|x| (x.name, statement(&x.says)))).collect();
+        let is_as_stated = |z: &&Row<[u32; 7]>| {
+            let is = statement(&z.says);
+            is.is_some() && stated.get(&z.name) == Some(&is)
+        };
+        let (proofs, other): (Vec<_>, Vec<_>) = consts.other.into_iter().partition(is_as_stated);
+        consts.other = other;
+        for theorem in proofs {
+            is.proofs.extend([new.named(theorem.own)?]);
+        }
+        let (a, z) = (old.functions(was)?, new.functions(part)?);
+        let functions = differ((old, &a), (new, &z), |_, _| true)?;
+        let functions = match functions {
+            Err(name) => return otherwise(&name),
+            Ok(functions) => functions,
+        };
+        // (each by its name, and whether code that names it runs otherwise: whether a constant is there says which module has the name)
+        type Named = Vec<(u32, bool)>;
+        let of = |rows: &[&Row<[u32; 7]>], code| -> Named {
+            rows.iter().map(|r| (r.own, code)).collect()
+        };
+        let its = |rows: &[&Row<()>]| -> Named { rows.iter().map(|r| (r.own, true)).collect() };
+        let there = [
+            of(&consts.more, true),
+            of(&consts.other, false),
+            its(&functions.more),
+        ]
+        .concat();
+        let gone = [of(&consts.gone, true), its(&functions.gone)].concat();
+        for (side, names) in [(new, there), (old, gone)] {
+            for (name, code) in names {
+                is.name(&side.terms.kept_name(name)?, code);
             }
         }
-        let (a, z) = (old.tables(was)?, new.tables(is)?);
-        // (one that had no entry isn't there)
-        if let Err(table) = more((&old, &a), (&new, &z), |_, _| true)? {
-            return otherwise(&table);
-        }
-        for t in &z {
-            let had = a.iter().find(|x| x.name == t.name);
-            let shared = had.map(|x| old.map.value(x.says)).transpose()?;
-            if shared == Some(new.map.value(t.says)?) {
+        let (a, z) = (old.tables(was)?, new.tables(part)?);
+        // (one that has no entry isn't there)
+        let tables = match differ((old, &a), (new, &z), |_, _| true)? {
+            Err(table) => return otherwise(&table),
+            Ok(tables) => tables,
+        };
+        let there = z.iter().map(|t| (new, t.own, t.name, Some(t.says)));
+        let gone = tables.gone.iter().map(|t| (old, t.own, t.name, None));
+        for (side, own, id, z) in there.chain(gone) {
+            let had = a.iter().find(|x| x.name == id).map(|x| x.says);
+            let shared = had.map(|x| old.map.value(x)).transpose()?;
+            if shared == z.map(|z| new.map.value(z)).transpose()? {
                 continue;
             }
-            let (hash, table) = new.named(t.own)?;
-            added.tables.insert(hash, table.clone());
-            if new.which(t, ITS_OWN, |n| *n)?.is_some() {
+            let (hash, table) = side.named(own)?;
+            is.tables.insert(hash, table.clone());
+            if side.which(own, ITS_OWN, |n| *n)?.is_some() {
                 continue;
             }
-            let Some((_, key, kind)) = new.which(t, BY_NAME, |t| t.0)? else {
+            let Some((_, key, kind)) = side.which(own, BY_NAME, |t| t.0)? else {
                 return otherwise(&table);
             };
-            let had = had.map_or(Ok(Some(Vec::new())), |x| old.entries(x.says, *key))?;
-            let (Some(a), Some(z)) = (had, new.entries(t.says, *key)?) else {
+            let entries = |side: &Side<'_>, t: Option<u32>| {
+                t.map_or(Ok(Some(Vec::new())), |t| side.entries(t, *key))
+            };
+            let (Some(a), Some(z)) = (entries(old, had)?, entries(new, z)?) else {
                 return otherwise(&table);
             };
-            let mut elsewhere = Vec::new();
-            let same = |x: &Row<Ref>, y: &Row<Ref>| {
-                let is = x.says == y.says;
-                if !is && *kind == As::Place {
-                    elsewhere.push(y.own);
-                }
-                is || *kind == As::Place
-            };
-            let more = match more((&old, &a), (&new, &z), same)? {
+            let differ = match differ((old, &a), (new, &z), |x, y| x.says == y.says)? {
                 Err(name) => return otherwise(&format!("{table}: {name}")),
-                Ok(more) => more,
+                Ok(differ) => differ,
             };
-            for own in elsewhere {
-                added.moved.extend([new.named(own)?]);
-            }
-            for r in more {
-                if *kind == As::Namespace {
-                    added.spaces.extend([new.named(r.own)?]);
-                } else if !added.name(&new, &before, r.name, r.own)? {
-                    return otherwise(&format!("{table}: {}", new.named(r.own)?.1));
+            let there = (differ.more.iter().chain(&differ.other)).map(|r| (new, r.own));
+            let gone = differ.gone.iter().map(|r| (old, r.own));
+            for (side, name) in there.chain(gone) {
+                match kind {
+                    As::Entry | As::Code => {
+                        is.name(&side.terms.kept_name(name)?, *kind == As::Code);
+                    }
+                    As::Place => is.moved.extend([side.named(name)?]),
+                    As::Namespace => is.spaces.extend([side.named(name)?]),
                 }
             }
         }
     }
-    Ok(Changed::Adds(added))
+    Ok(Ok(is))
 }

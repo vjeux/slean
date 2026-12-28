@@ -1,0 +1,54 @@
+Twelve files of one build with the same import, during which three extensions' functions write into references of an `initialize`: one what it finds
+in the environment, one an entry into a list, and one a function that nobody has called yet. Each file reads all three. (slean's files share an import:
+one of them called these functions, and each of the others found its own references as `initialize` had left them, spec 044 FR17.)
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Adv"]
+
+[[lean_lib]]
+name = "Base"
+globs = ["Base.+"]
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+--! file Base/Refs.lean
+import Lean
+open Lean
+def g (n : Nat) : Nat := n + 1
+
+initialize found : IO.Ref String ← IO.mkRef "nothing"
+initialize added : IO.Ref (List String) ← IO.mkRef ["first"]
+initialize later : IO.Ref (Thunk String) ← IO.mkRef (Thunk.pure "nobody")
+--! file Base/Ext.lean
+import Base.Refs
+open Lean
+
+/-- An extension whose functions do `atImport`, and nothing else. -/
+def doing (name : Name) (atImport : ImportM Unit) : IO (PersistentEnvExtension Nat Nat (List Nat)) :=
+  registerPersistentEnvExtension {
+    name
+    mkInitial := return []
+    addImportedFn := fun _ => do atImport; return []
+    addEntryFn := fun s n => n :: s
+    exportEntriesFn := fun s => s.toArray }
+
+def valueOf (env : Environment) (n : Name) : String := toString ((env.find? n).bind (·.value?))
+
+initialize finds : PersistentEnvExtension Nat Nat (List Nat) ← doing `finds do found.set (valueOf (← read).env `g)
+initialize adds : PersistentEnvExtension Nat Nat (List Nat) ← doing `adds do added.modify (·.concat "second")
+initialize puts : PersistentEnvExtension Nat Nat (List Nat) ← doing `puts do
+  let env := (← read).env
+  later.set (Thunk.mk fun _ => valueOf env `g)
+--! files 12 Adv/F#.lean
+import Base.Ext
+open Lean
+run_cmd
+  added.modify (·.concat "file #")
+  logInfo m!"{← found.get} {← added.get} {(← later.get).get}"
+--! probe
+import Base.Ext
+run_cmd Lean.logInfo m!"{← found.get} {← added.get} {(← later.get).get}"
+--! step the function says something else
+--! edit Base/Refs.lean: n + 1 ==> n + 2

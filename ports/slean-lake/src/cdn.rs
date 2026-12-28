@@ -12,7 +12,7 @@
 use crate::toolchain::Release;
 use slean_base::desks::{Kind, Later, later, promised};
 use slean_base::layout::{Layout, Workspace, in_lake_dir};
-use slean_pack::cdn::install::expected;
+use slean_pack::cdn::install::{Mode, expected};
 use std::path::Path;
 
 /// spec 035 FR16, spec 031 FR84: before slean-lake's `lake build`, `exe` and `test` build, once
@@ -41,7 +41,8 @@ pub fn fill_root(ws: Workspace, release: &Release) -> Filling {
     // Without a prefetch that found the channel's object for these revisions, the install runs
     // here, before the build.
     let Some(names) = prefetch_installs() else {
-        fill_if(missing, "dependency packages never built", &ws, release);
+        // (what doesn't come is built, and who waits at a terminal has been told: FR5)
+        let _ = fill_if(missing, For::Build, &ws, release);
         return Filling(None);
     };
     // The build directories of the packages the object goes into: the build waits for anything inside
@@ -63,9 +64,8 @@ pub fn fill_root(ws: Workspace, release: &Release) -> Filling {
     Filling(Some(begun(move || {
         let _gate = gate;
         // The install's own reads never wait for it.
-        let installed = slean_base::fsgate::exempt(|| {
-            fill_if(missing, "dependency packages never built", &ws, &release)
-        });
+        let installed = slean_base::fsgate::exempt(|| fill_if(missing, For::Build, &ws, &release));
+        let installed = installed.is_ok();
         for d in &made {
             let _ = std::fs::remove_dir(d);
         }
@@ -389,7 +389,7 @@ pub fn prefetch(dir: &Path) -> Prefetching {
         };
         // spec 035 FR21: the install's own work, which the build's readers wait for.
         let got = slean_base::fsgate::exempt(|| {
-            stage_from_channel(&base, &ws, &release, &pins, |entry| {
+            stage_from_channel(For::Build, &base, &ws, &release, &pins, |entry| {
                 says.is(Some(
                     entry.packages.iter().map(|p| p.name.clone()).collect(),
                 ));
@@ -443,6 +443,7 @@ fn channel_of(release: &Release) -> slean_pack::cdn::Channel {
 /// channel serves this toolchain one, and their install staged as each arrives
 /// (`slean_pack::cdn::install::fetch_stage`); `found` is told of the object before it is fetched.
 fn stage_from_channel(
+    who: For,
     base: &str,
     ws: &Workspace,
     release: &Release,
@@ -467,7 +468,7 @@ fn stage_from_channel(
     })?;
     found(entry);
     let mode = mode_of(release);
-    notice_fetch(base, &fetcher, entry, mode);
+    notice_fetch(who, base, &fetcher, entry, mode);
     Ok(slean_pack::cdn::install::fetch_stage(
         &fetcher, entry, ws, mode,
     )?)
@@ -476,11 +477,167 @@ fn stage_from_channel(
 /// spec 035 FR22, spec 017 FR45: a native build (slean-lake's rule, `slean_files::from_env_for`)
 /// gets the object as the package pack of the packages it holds; otherwise
 /// (`SLEAN_PACK=0`) its modules' `.olean` files.
-fn mode_of(release: &Release) -> slean_pack::cdn::install::Mode {
+fn mode_of(release: &Release) -> Mode {
     if crate::slean_files::from_env_for(&release.toolchain) {
-        slean_pack::cdn::install::Mode::Pack
+        Mode::Pack
     } else {
-        slean_pack::cdn::install::Mode::Hydrate
+        Mode::Hydrate
+    }
+}
+
+/// Who needs what the channel has, for the two lines that a terminal gets (spec 035 FR17).
+#[derive(Clone, Copy)]
+enum For {
+    /// A build, which compiles what doesn't come.
+    Build,
+    /// A package's post-update hooks, which download it themselves then ([`before_hooks`]).
+    Hooks,
+    /// `lake exe cache get`, whose own program runs then ([`instead_of_cache_get`]).
+    CacheGet,
+}
+
+impl For {
+    /// What comes of it without the CDN.
+    fn without(self) -> &'static str {
+        match self {
+            For::Build => "`lake build --no-cdn` or SLEAN_CDN=0 builds it instead",
+            For::Hooks => "with `--no-cdn` or SLEAN_CDN=0 its own hook downloads it instead",
+            For::CacheGet => "SLEAN_CDN=0 runs its own program instead",
+        }
+    }
+
+    /// What's done now that nothing came.
+    fn goes_on(self) -> &'static str {
+        match self {
+            For::Build => "building locally (`lake build --no-cdn` or SLEAN_CDN=0 skips the CDN)",
+            For::Hooks => {
+                "running the package's own hook (`--no-cdn` or SLEAN_CDN=0 skips the CDN)"
+            }
+            For::CacheGet => "running the package's own program (SLEAN_CDN=0 skips the CDN)",
+        }
+    }
+}
+
+/// The package whose post-update hook downloads all its `.olean` files, and the variable, with what it has to say, by which a user tells it not to.
+const MATHLIB: &str = "mathlib";
+const NO_CACHE_ON_UPDATE: (&str, &str) = ("MATHLIB_NO_CACHE_ON_UPDATE", "1");
+
+/// spec 035 FR53: `run`, the post-update hooks of `package` in the workspace `ws` (Lake's objects). Where the channel has Mathlib for the revisions that the
+/// manifest pins now, slean has that, or brings it first, as a build would, and tells Mathlib's hook that nothing is to be downloaded
+/// ([`NO_CACHE_ON_UPDATE`]): nobody else hears of it, no program that the hook starts either. In any other case it runs as in stock Lake: where the user has
+/// said something themselves, fetching is off or fails, or the build is to have `.olean` files.
+pub fn before_hooks<R>(ws: &lean_obj::Obj, package: &lean_obj::Obj, run: impl FnOnce() -> R) -> R {
+    let (variable, says) = NO_CACHE_ON_UPDATE;
+    let is_there = || {
+        let ws = crate::config::workspace::layouts(ws);
+        let release = Release::of_workspace(&ws.dir)?;
+        let asks = channel_is_on(&release) && mode_of(&release) == Mode::Pack;
+        let there = match asks {
+            true => bring(MATHLIB, true, For::Hooks, &ws, &release)?,
+            false => None,
+        };
+        Ok::<bool, String>(there.is_some_and(|there| there.others.is_empty()))
+    };
+    let is_there = || {
+        is_there().unwrap_or_else(|e| {
+            slean_pack::cdn::log(&format!("slean-cdn: before {MATHLIB}'s own hook: {e}"));
+            false
+        })
+    };
+    let is_asked = crate::config::package::layout(package).name == MATHLIB
+        && slean_base::env::any(variable.as_ref()).is_none();
+    match is_asked && is_there() {
+        true => slean_base::env::telling(variable, says, run),
+        false => run(),
+    }
+}
+
+/// What a workspace has now of an object of the channel's ([`bring`]).
+struct There {
+    /// Whether some of its packages came just now.
+    brought: bool,
+    /// Those of its packages of which some module is something else than what the object holds: built here, by stock Lake, or of other revisions.
+    others: Vec<String>,
+}
+
+/// Has the packages of the channel's object with the dependency `name`, for the revisions that `ws` pins now, brought into `ws` where nothing was ever built of
+/// them; with `whole` only where all the others are the object's already, so that all of it is there or nothing. `None` where the channel has no such object.
+fn bring(
+    name: &str,
+    whole: bool,
+    who: For,
+    ws: &Workspace,
+    release: &Release,
+) -> Result<Option<There>, String> {
+    let pins = slean_pack::cdn::install::pins(&ws.dir)?;
+    let base = slean_pack::cdn::install::base_url(&channel_of(release));
+    let Some(base) = base.filter(|_| pins.iter().any(|p| p.name == name)) else {
+        return Ok(None);
+    };
+    let index = slean_pack::cdn::Fetcher::new(&base)?.fetch_index()?;
+    let has = |e: &slean_pack::cdn::Entry, name: &str| e.packages.iter().any(|p| p.name == name);
+    let entry = index.for_pins(&pins).filter(|e| has(e, name));
+    let Some(entry) = entry.filter(|_| index.serves(&release.githash)) else {
+        return Ok(None);
+    };
+    // (a pack stays where it is when the manifest changes, so one that's there may be of other revisions; and what somebody built since is read in its place)
+    let another_s = |p: &&&Layout| !slean_pack::held::is_as_installed(&p.lib, &entry.content_id);
+    let (missing, there): (Vec<_>, Vec<_>) = others(ws)
+        .filter(|p| has(entry, &p.name))
+        .partition(|p| never_built(&p.build) && p.takes_an_install());
+    let names = |of: &[&Layout]| -> Vec<String> {
+        let names = of.iter().filter(another_s).map(|p| p.name.clone());
+        names.collect()
+    };
+    let mut others = names(&there);
+    let brought = !missing.is_empty() && (!whole || others.is_empty());
+    if brought {
+        fill_if(missing.len(), who, ws, release)?;
+        // (`.olean` files have nothing by which they're known)
+        if mode_of(release) == Mode::Pack {
+            others.extend(names(&missing));
+        }
+    }
+    Ok(Some(There { brought, others }))
+}
+
+/// spec 035 FR55: `lake exe cache get`, of Mathlib's own program, in the workspace `ws` (Lake's object), done without it: what it's run for is Mathlib compiled, and
+/// that comes from the channel, as for a build. What the user is told then, or why it isn't done so.
+///
+/// `it_works`: whether the program itself could do it. It can't where the project's `lean-toolchain` names slean, since it compares that file with Mathlib's,
+/// letter for letter. Where it can, it's the better one for what `.olean` files are there, whosoever, and where the build is to have such files.
+pub fn instead_of_cache_get(ws: &lean_obj::Obj, it_works: bool) -> Result<String, String> {
+    let ws = crate::config::workspace::layouts(ws);
+    let release = Release::of_workspace(&ws.dir)?;
+    let base = slean_pack::cdn::install::base_url(&channel_of(&release));
+    let Some(base) = base.filter(|_| channel_is_on(&release)) else {
+        return Err("slean's CDN is switched off".to_string());
+    };
+    if it_works && mode_of(&release) != Mode::Pack {
+        return Err("the build is to have `.olean` files".to_string());
+    }
+    let there = bring(MATHLIB, it_works, For::CacheGet, &ws, &release);
+    let there = there.map_err(|e| why_not(&base, &e))?;
+    let Some(There { brought, others }) = there else {
+        return Err("slean's CDN has no Mathlib for this revision".to_string());
+    };
+    if others.is_empty() {
+        let when = if brought { "now" } else { "already" };
+        let or = match it_works {
+            true => " (`SLEAN_CDN=0 lake exe cache get` brings Lean's own `.olean` files)",
+            false => "",
+        };
+        return Ok(format!("Mathlib is here {when}, from slean's CDN{or}"));
+    }
+    let named = others.join(", ");
+    match it_works {
+        true => Err(format!(
+            "there's something else than slean's CDN has of {named}"
+        )),
+        false => Ok(format!(
+            "here before, built or downloaded, and left as they are: {named} (`lake clean {}`, then this command, has them from slean's CDN)",
+            others.join(" ")
+        )),
     }
 }
 
@@ -488,13 +645,14 @@ fn mode_of(release: &Release) -> slean_pack::cdn::install::Mode {
 /// the cache already: its size and its Lake files', but those an object holding them installs
 /// without (spec 035 FR23).
 fn notice_fetch(
+    who: For,
     base: &str,
     fetcher: &slean_pack::cdn::Fetcher,
     entry: &slean_pack::cdn::Entry,
-    mode: slean_pack::cdn::install::Mode,
+    mode: Mode,
 ) {
     if !fetcher.object_path(entry).exists() {
-        let alone = mode == slean_pack::cdn::install::Mode::Pack && entry.lake_files_in_pack;
+        let alone = mode == Mode::Pack && entry.lake_files_in_pack;
         let lake = if alone {
             0
         } else {
@@ -502,9 +660,10 @@ fn notice_fetch(
         };
         let bytes = entry.object().size + lake;
         slean_pack::cdn::notice(&format!(
-            "slean: fetching the prebuilt {} ({} MiB) from {base} (`lake build --no-cdn` or SLEAN_CDN=0 builds it instead)",
+            "slean: fetching the prebuilt {} ({} MiB) from {base} ({})",
             entry.project,
-            bytes >> 20
+            bytes >> 20,
+            who.without()
         ));
     }
 }
@@ -514,23 +673,25 @@ pub fn disable() {
     DISABLED.store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
-fn fill_if(unbuilt: usize, what: &str, ws: &Workspace, release: &Release) -> bool {
+/// Brings what the channel has for the `unbuilt` packages of `ws`, so that all of it is in its place now, or says why not.
+fn fill_if(unbuilt: usize, who: For, ws: &Workspace, release: &Release) -> Result<(), String> {
     if unbuilt == 0 || DISABLED.load(std::sync::atomic::Ordering::Relaxed) {
-        return false;
+        return Err("nothing is asked for".to_string());
     }
     // The channel this toolchain reads (FR2, FR22): its Lean, this slean's pack revision.
     let channel = channel_of(release);
     // `SLEAN_CDN` (FR4, on by default): unset, empty or `1` the official repository; `0`, `off` or
     // `false` off; else a channel release URL.
     let Some(base) = slean_pack::cdn::install::base_url(&channel) else {
-        return false;
+        return Err("nothing is asked for".to_string());
     };
     // FR9: a prefetch of the same assets finishes first (one download of each).
     let fetched = fetched();
     // spec 031 FR106: an install is in no plan.
     crate::plan::unrecordable("the CDN install");
     let key = toolchain_key(release);
-    match fill_from(&base, ws, release, fetched) {
+    let what = "dependency packages never built";
+    match fill_from(who, &base, ws, release, fetched) {
         Ok(done) => {
             record_check(ws, &key, Check::Heard);
             slean_pack::cdn::log(&format!(
@@ -540,7 +701,7 @@ fn fill_if(unbuilt: usize, what: &str, ws: &Workspace, release: &Release) -> boo
                 done.written,
                 done.kept
             ));
-            done.written > 0
+            Ok(())
         }
         Err(FillError {
             message: e,
@@ -554,26 +715,31 @@ fn fill_if(unbuilt: usize, what: &str, ws: &Workspace, release: &Release) -> boo
                 *MISSED.lock().unwrap_or_else(|e| e.into_inner()) = Some((ws.clone(), key));
             }
             if !checked {
-                slean_pack::cdn::notice(&not_used(&base, &e));
+                slean_pack::cdn::notice(&not_used(who, &base, &e));
             }
             slean_pack::cdn::log(&format!(
                 "slean-cdn: {}: {unbuilt} {what}; not using {base}: {e}",
                 ws.dir.display()
             ));
-            false
+            Err(e)
         }
     }
 }
 
 /// spec 035 FR17: what a terminal is told when nothing could be had from `base`, by the error `e`: one line, whatever curl said.
-fn not_used(base: &str, e: &str) -> String {
-    let why = match slean_pack::cdn::unreachable(e) {
-        true => "cannot be reached".to_owned(),
-        false => format!("can't be used: {}", e.lines().next().unwrap_or_default()),
-    };
-    format!(
-        "slean: {base} {why}; building locally (`lake build --no-cdn` or SLEAN_CDN=0 skips the CDN)"
-    )
+fn not_used(who: For, base: &str, e: &str) -> String {
+    format!("slean: {}; {}", why_not(base, e), who.goes_on())
+}
+
+/// Why nothing could be had from `base`, by the error `e`.
+fn why_not(base: &str, e: &str) -> String {
+    match slean_pack::cdn::unreachable(e) {
+        true => format!("{base} cannot be reached"),
+        false => format!(
+            "{base} can't be used: {}",
+            e.lines().next().unwrap_or_default()
+        ),
+    }
 }
 
 /// Why nothing was installed: the message, and whether the channel's index was read for the
@@ -596,6 +762,7 @@ impl From<String> for FillError {
 /// The install from the channel: what the prefetch staged, or its failure (spec 035 FR39: not asked for a
 /// second time), when it was for the packages as they are now; else fetched here.
 fn fill_from(
+    who: For,
     base: &str,
     ws: &Workspace,
     release: &Release,
@@ -606,7 +773,7 @@ fn fill_from(
         fetched.filter(|(then, got)| *then == pins && got.as_ref().map_or(true, |s| s.is_for(ws)));
     let staged = match fetched {
         Some((_, got)) => got,
-        None => stage_from_channel(base, ws, release, &pins, |_| ()),
+        None => stage_from_channel(who, base, ws, release, &pins, |_| ()),
     };
     Ok(staged?.commit()?)
 }
@@ -645,7 +812,10 @@ mod tests {
                 ),
             ),
         ] {
-            assert_eq!(not_used(at, &e), format!("slean: {at} {why}{end}"));
+            assert_eq!(
+                not_used(For::Build, at, &e),
+                format!("slean: {at} {why}{end}")
+            );
         }
     }
 

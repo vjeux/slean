@@ -237,7 +237,7 @@ theorem b : True := trivial
 theorem a2 : True := trivial
 
 --! case a program's own table with what it made itself: a structure of a module's data's shape
---! needn't
+--! kept
 --! file A.lean
 theorem a : True := trivial
 --! file E.lean

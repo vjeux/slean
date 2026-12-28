@@ -44,7 +44,9 @@ pub fn check_artifacts_exist(m: Obj, is_module: bool) -> bool {
             if let slean_pack::held::Held::Own(own) = &held {
                 return is_module && crate::build::module_imports::code_apart(own);
             }
-            let parts = crate::build::native_slean::part_hashes(&m, &held, true);
+            // (which parts it has is asked here: no trace names it by this)
+            let names = crate::build::native_slean::Names::default();
+            let parts = crate::build::native_slean::part_hashes(&names, &m, &held, true);
             is_module && parts.is_ok_and(|p| !p.contains_key(&Part::IrSig))
         };
         let of_leanir = [md::ir_sig_file, md::ir_file, md::c_file];

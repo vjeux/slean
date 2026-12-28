@@ -234,13 +234,23 @@ impl Here {
     /// Those of the directory's modules that are what this pack holds of them: no file has what somebody has built since
     /// ([`own_by`]).
     pub fn modules(&self, view: &impl View) -> Result<Vec<Name>, adapter::Error> {
-        let dir = self.path.parent().unwrap_or(Path::new(""));
-        let olean = |module: &Name| modname::path(dir, module, Part::Olean);
+        Ok(self.all()?.filter(|m| self.is_said_here(m, view)).collect())
+    }
+
+    /// Whether each of them is.
+    pub(crate) fn is_whole(&self, view: &impl View) -> Result<bool, adapter::Error> {
+        Ok(self.all()?.all(|m| self.is_said_here(&m, view)))
+    }
+
+    /// The directory's modules.
+    fn all(&self) -> Result<impl Iterator<Item = Name>, adapter::Error> {
         let names = (0..).zip(adapter::module_names(&self.pack)?);
-        let ours = names.filter(|(row, _)| self.has(*row)).map(|(_, m)| m);
-        Ok(ours
-            .filter(|m| own_by(&olean(m), view) == Own::Unsaid)
-            .collect())
+        Ok(names.filter(|(row, _)| self.has(*row)).map(|(_, m)| m))
+    }
+
+    fn is_said_here(&self, module: &Name, view: &impl View) -> bool {
+        let dir = self.path.parent().unwrap_or(Path::new(""));
+        own_by(&modname::path(dir, module, Part::Olean), view) == Own::Unsaid
     }
 
     /// Whether it's Lean's own library.
@@ -294,6 +304,15 @@ pub fn packages(view: &impl View, dir: &Path) -> impl Iterator<Item = Result<Her
                 (ours && view.is(&path) == Is::Package).then_some(Err(e))
             }
         }
+    })
+}
+
+/// Whether the modules of the package whose directory of modules is `dir` are, each of them, what an install of the pack whose content id begins with `id`, in
+/// hexadecimal, brought: that pack is there, and nothing beside it that's read in its place ([`own_by`]).
+pub fn is_as_installed(dir: &Path, id: &str) -> bool {
+    packages(&Now, dir).flatten().any(|here| {
+        let is_it = || slean_base::hash::hex(&here.pack.content_id).starts_with(id);
+        !here.is_lean_s_own() && is_it() && here.is_whole(&Now).unwrap_or(false)
     })
 }
 

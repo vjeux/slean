@@ -737,6 +737,7 @@ pub use crate::lean::declaration::QuotValApi as _;
 pub use crate::lean::declaration::RecursorRuleApi as _;
 pub use crate::lean::declaration::RecursorValApi as _;
 pub use crate::lean::declaration::ReducibilityHintsApi as _;
+pub use crate::lean::declaration::TheoremProof as _;
 pub use crate::lean::declaration::TheoremValApi as _;
 pub use crate::lean::deprecated_module::DeprecatedModuleEntryApi as _;
 pub use crate::lean::doc_string::add::VersoDocResultApi as _;

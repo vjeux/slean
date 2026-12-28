@@ -62,7 +62,7 @@ pub fn install() {
 
 /// The C entry points of the IR interpreter that `slean` links: slean-ir-capi's, in place of Lean's
 /// `ir_interpreter.cpp`. A reference from code the binary runs keeps them in the link.
-fn interpreter_entry_points() -> [*const (); 12] {
+fn interpreter_entry_points() -> [*const (); 13] {
     slean_ir_capi::entry_points()
 }
 

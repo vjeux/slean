@@ -29,7 +29,10 @@
 
 #![forbid(unsafe_code)]
 
+use super::moves_on::{Next, still_named};
 use crate::config::module::join;
+use crate::util::{proc, version};
+use std::path::Path;
 
 /// Lake's `/` on paths (`Lake.joinRelative`, the scoped `Div FilePath` instance every Lake
 /// module sees): either side `.` gives the other, else `FilePath.join`.
@@ -91,8 +94,6 @@ lean_obj::import! {
     fn pkg_fixed_toolchain(pkg: &Obj) -> u8 = "l_Lake_Package_fixedToolchain";
     /// `Lake.Env.noToolchainVars`
     fn env_no_toolchain_vars(env: Obj) -> Obj = "l_Lake_Env_noToolchainVars";
-    /// `Lake.ToolchainVer.ofDir?`
-    fn toolchain_of_dir(dir: FilePath) -> Result<Obj, IoError> = "l_Lake_ToolchainVer_ofDir_x3f";
     /// `Lake.ToolchainVer.decLe`
     fn toolchain_dec_le(a: &Obj, b: &Obj) -> u8 = "l_Lake_ToolchainVer_decLe";
     /// `Lake.ToolchainVer.decLt`
@@ -806,12 +807,13 @@ struct ToolchainState {
     fixed: bool,
 }
 
-/// `Lake.Workspace.updateToolchain ws rootDeps`.
+/// `Lake.Workspace.updateToolchain ws rootDeps`. A release of slean's counts as the Lean that it's made for, and whoever runs this with slean goes on with slean
+/// (spec 031 FR145, [`Next`]).
 fn update_ws_toolchain(lg: &Logger, ws: &Obj, root_deps: &[Obj]) -> Lio<()> {
     let root = ws_root(ws);
     let root_toolchain_file = path(&join_rel(&path_str(field(&root, 4)), "lean-toolchain"));
-    let root_tc = lg.io(toolchain_of_dir(ws_dir(ws)))?;
-    let root_tc = opt(&root_tc).cloned();
+    let named = lg.io(version::name_in_dir(&ws_dir(ws)))?;
+    let root_tc = named.as_deref().map(version::taken_as);
     let mut s = ToolchainState {
         src: pkg_base_name(&root).clone(),
         tc: root_tc.clone(),
@@ -823,10 +825,10 @@ fn update_ws_toolchain(lg: &Logger, ws: &Obj, root_deps: &[Obj]) -> Lio<()> {
             &path_str(ws_dir(ws).as_obj()),
             &path_str(mat_rel_pkg_dir(dep)),
         ));
-        let dep_tc = lg.io(toolchain_of_dir(dir))?;
-        let Some(dep_tc) = opt(&dep_tc).cloned() else {
+        let Some(dep_tc) = lg.io(version::name_in_dir(&dir))? else {
             continue;
         };
+        let dep_tc = version::taken_as(&dep_tc);
         let dep_name = mat_name(dep).clone();
         let dep_fixed = mat_fixed_toolchain(dep);
         let Some(tc) = s.tc.clone() else {
@@ -883,12 +885,19 @@ fn update_ws_toolchain(lg: &Logger, ws: &Obj, root_deps: &[Obj]) -> Lio<()> {
             lg.info("toolchain not updated; already up-to-date");
             return Ok(());
         }
-        let tc_str = tc_string(tc);
-        lg.info(&format!("updating toolchain to '{tc_str}'"));
+        let own = slean_base::releases::own_number();
+        let next = Next::of(named.as_deref(), &tc_string(tc), own.as_deref());
+        lg.info(&format!("updating toolchain to '{}'", next.file));
         lg.io(slean_init::system::init::system::io::write_file(
             &root_toolchain_file,
-            &LString::new(&tc_str),
+            &LString::new(&next.file),
         ))?;
+        if let Some(says) = &next.says {
+            lg.info(says);
+        }
+        let Some(runs) = next.runs else {
+            return Ok(());
+        };
         let Some(lake_args) = opt(field(ws, 3)).cloned() else {
             lg.info("cannot auto-restart; you will need to manually restart Lake");
             return lg
@@ -907,16 +916,18 @@ fn update_ws_toolchain(lg: &Logger, ws: &Obj, root_deps: &[Obj]) -> Lio<()> {
                 .map(|_| ());
         };
         lg.info("restarting Lake via Elan");
-        let mut args: Vec<LString> = ["run", "--install", &tc_str, "lake"]
+        let elan = path_str(field(&elan_install, 1));
+        let mut args: Vec<LString> = ["run", "--install", &runs, "lake"]
             .iter()
             .map(|s| LString::new(s))
             .collect();
         args.extend(LArray::<LString>::cast_ref(&lake_args).iter().cloned());
+        let started_as = LString::cast_ref(field(&lake_env, 19)).clone();
         let env = env_no_toolchain_vars(lake_env);
         let stdio = stdio_default();
         let spawn = SpawnArgs::mk(
             stdio,
-            LString::new(&path_str(field(&elan_install, 1))),
+            LString::new(&elan),
             LArray::from_vec(args),
             LOption::none(),
             LArray::from_obj(env),
@@ -928,6 +939,20 @@ fn update_ws_toolchain(lg: &Logger, ws: &Obj, root_deps: &[Obj]) -> Lio<()> {
             &stdio_default(),
             &child,
         ))?;
+        // (without its answer there's nothing to say of overrides)
+        let list = ["override", "list"].map(String::from);
+        let overrides = proc::capture_proc_q(proc::spawn_args(&elan, &list, None, vec![]));
+        let dir = path_str(ws_dir(ws).as_obj());
+        let still = still_named(
+            Path::new(&dir),
+            overrides.get().map_or("", LString::as_str),
+            named.as_deref(),
+            started_as.as_str(),
+            &runs,
+        );
+        if let Some(still) = still {
+            lg.warning(&still);
+        }
         lg.io(lean_types::externs::init::system::io::exit::<Obj>(
             code as u8,
         ))
@@ -1077,15 +1102,18 @@ fn run_post_update_hooks(lg: &Logger, pkg: &Obj, ctx: &Obj) -> Lio<()> {
         "{}: running post-update hooks",
         pkg_pretty_name(pkg)
     ));
-    for hook in hooks.iter() {
-        // `hook.get.fn pkg : LakeT LogIO PUnit` (`PostUpdateFn`), applied to the context, an
-        // empty log and the world, lifted into `LoggerIO` (`ELogT.replayLog`).
-        let f = Closure::from_obj(hook.clone());
-        let empty_log = LArray::<Obj>::new().into_obj();
-        let r = f.into_apply(vec![pkg.clone(), ctx.clone(), empty_log, Obj::boxed(0)]);
-        lg.replay(r)?;
-    }
-    Ok(())
+    // spec 035 FR53: what they would download may come from slean's channel instead
+    crate::cdn::before_hooks(ctx, pkg, || {
+        for hook in hooks.iter() {
+            // `hook.get.fn pkg : LakeT LogIO PUnit` (`PostUpdateFn`), applied to the context, an
+            // empty log and the world, lifted into `LoggerIO` (`ELogT.replayLog`).
+            let f = Closure::from_obj(hook.clone());
+            let empty_log = LArray::<Obj>::new().into_obj();
+            let r = f.into_apply(vec![pkg.clone(), ctx.clone(), empty_log, Obj::boxed(0)]);
+            lg.replay(r)?;
+        }
+        Ok(())
+    })
 }
 
 /// `Lake.Workspace.updateAndMaterialize ws toUpdate leanOpts updateToolchain`: updates the

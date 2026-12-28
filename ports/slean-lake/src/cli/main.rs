@@ -1625,7 +1625,15 @@ fn lake_exe_cmd(c: &mut Cli) -> R<()> {
     let config = c.load_config()?;
     let ws = c.load_workspace(config)?;
     let exe = cli_ex(parse_exe_target_spec(&ws, exe_spec))?;
-    let filling = cdn_fill(&opts, &ws);
+    let is_cache = is_mathlibs_cache(&exe);
+    if is_cache && is_got_from_the_cdn(&ws, &args)? {
+        return exit(0);
+    }
+    // (that program is asked for what the CDN has: it needn't come twice)
+    let filling = match is_cache {
+        true => None,
+        false => cdn_fill(&opts, &ws),
+    };
     let exe_file = run_build(&ws, lean_exe_fetch_pap(exe), build_config(&opts))?;
     // The executable runs on the packages installed.
     drop(filling);
@@ -1634,6 +1642,43 @@ fn lake_exe_cmd(c: &mut Cli) -> R<()> {
     let cmd = FilePath::cast_ref(&exe_file).to_string().clone();
     let rc = io(lake_env(cmd, args.into_obj(), &ctx))?;
     exit(rc)
+}
+
+/// spec 035 FR55: whether the executable `exe` is Mathlib's program `cache`, and Mathlib is a dependency here.
+fn is_mathlibs_cache(exe: &Obj) -> bool {
+    let package = field(exe, 0);
+    let program = Name::cast_ref(field(exe, 1)).to_string();
+    let is_own = field(package, 0).unbox() == Some(0);
+    let package = crate::config::package::layout(package).name;
+    !is_own && (&*package, &*program) == ("mathlib", "cache")
+}
+
+/// spec 035 FR55: whether `lake exe cache` with these `args` has been done without that program: `get` alone, where the CDN has what it's for
+/// ([`crate::cdn::instead_of_cache_get`]). In a project whose `lean-toolchain` names slean the program ends with an error, and the user is told before how it works.
+fn is_got_from_the_cdn(ws: &Obj, args: &LArray<LString>) -> R<bool> {
+    let args: Vec<&str> = args.iter().map(LString::as_str).collect();
+    let named = io(crate::util::version::name_in_dir(
+        &crate::config::workspace::dir(ws),
+    ))?;
+    let named = named.unwrap_or_default();
+    let slean = slean_base::releases::Release::of_toolchain(&named);
+    let why = match args[..] {
+        ["get"] => match crate::cdn::instead_of_cache_get(ws, slean.is_none()) {
+            Ok(said) => return println(&format!("slean: {said}")).map(|()| true),
+            Err(why) => format!("{why}; "),
+        },
+        // (these are for its files, and nothing else will do)
+        ["get" | "get!" | "get-", ..] => String::new(),
+        _ => return Ok(false),
+    };
+    if let Some(slean) = slean {
+        log_warning(&format!(
+            "{why}Mathlib's own program works with `{}` in `lean-toolchain` and `ELAN_TOOLCHAIN={}`",
+            slean_base::releases::official(slean.lean),
+            slean.toolchain()
+        ));
+    }
+    Ok(false)
 }
 
 /// `Lake.lake.lean` (private): a Lean file elaborated in the workspace's context.
@@ -2621,10 +2666,9 @@ fn lake_cache_put_cmd(c: &mut Cli) -> R<()> {
             .cloned()
             .unwrap_or_else(|| CACHE_PLATFORM_SYSTEM.get().clone());
         let platform = cache_platform(&pkg, platform);
-        // `lakeEnv.cacheToolchain` (field 19)
         let toolchain = opt(field(&opts, lo::TOOLCHAIN))
             .cloned()
-            .unwrap_or_else(|| field(&lake_env, 19).clone());
+            .unwrap_or_else(|| crate::config::workspace::cache_toolchain_of(&lake_env));
         let toolchain = cache_toolchain(&pkg, toolchain);
         let service = compute_upload_service(opt(field(&opts, lo::SERVICE)), &lake_env, &lake_cfg)?;
         let rev = compute_package_rev(c, FilePath::cast_ref(field(&pkg, 4)))?;
@@ -2858,8 +2902,6 @@ fn lake_cache_put_staged_cmd(c: &mut Cli) -> R<()> {
 lean_obj::import! {
     /// `Lake.Workspace.defaultCacheService`
     fn ws_default_cache_service(ws: &Obj) -> Obj = "l_Lake_Workspace_defaultCacheService";
-    /// `Lake.Workspace.cacheToolchain`
-    fn ws_cache_toolchain(ws: &Obj) -> Obj = "l_Lake_Workspace_cacheToolchain";
     /// `Lake.CacheService.name?`
     fn cache_service_name_q(service: &Obj) -> Obj = "l_Lake_CacheService_name_x3f";
     /// `Lake.CacheService.isReservoir`
@@ -3127,7 +3169,7 @@ fn lake_cache_get_cmd(c: &mut Cli) -> R<()> {
             .unwrap_or_else(|| CACHE_PLATFORM_SYSTEM.get().clone());
         let toolchain = opt(field(&opts, lo::TOOLCHAIN))
             .cloned()
-            .unwrap_or_else(|| ws_cache_toolchain(&ws));
+            .unwrap_or_else(|| crate::config::workspace::own_cache_toolchain(&ws));
         let service = if let Some(s) = opt(field(&opts, lo::SERVICE)) {
             match find_service_or_msg(&ws, lstr(s)) {
                 Ok(s) => s,

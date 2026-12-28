@@ -17,7 +17,6 @@ names! {
 }
 
 /// `isCastLikeDeclName declName`.
-#[lean_obj::lean_export("Lean.Meta.Grind.isCastLikeDeclName", boxed)]
 pub fn is_cast_like_decl_name(decl_name: &Name) -> bool {
     [
         OF_SEMIRING_TO_Q.get(),
@@ -31,13 +30,11 @@ pub fn is_cast_like_decl_name(decl_name: &Name) -> bool {
 }
 
 /// `isCastLikeFn f`: `f` is a constant whose name is cast-like.
-#[lean_obj::lean_export("Lean.Meta.Grind.isCastLikeFn", boxed)]
 pub fn is_cast_like_fn(f: &Expr) -> bool {
     matches!(f.view(), ExprView::Const { decl_name, .. } if is_cast_like_decl_name(decl_name))
 }
 
 /// `isCastLikeApp e`: `isCastLikeFn e.getAppFn`.
-#[lean_obj::lean_export("Lean.Meta.Grind.isCastLikeApp", boxed)]
 pub fn is_cast_like_app(e: &Expr) -> bool {
     let mut f = e;
     while let ExprView::App { r#fn, .. } = f.view() {

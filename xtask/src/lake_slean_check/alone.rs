@@ -86,6 +86,72 @@ def main : IO Unit := do
   IO.println s!"{env.constants.fold (fun n _ _ => n + 1) 0} constants\n{shown}\n{same} {extended}"
 "#,
     ),
+    // what the program compiles itself, called so often that slean makes machine code of it: a loop that calls a closure at each step (spec 015
+    // FR15). By the environment alone, since such a program has no function that an interpreter could find by a name. (Red first: that code found
+    // no `lean_apply_1`, and the program ended.)
+    (
+        "calls",
+        r#"import Lean
+open Lean
+unsafe def main : IO Unit := do
+  searchPathRef.set ["/modules"]
+  let env ← importModules #[{ module := `Init.Prelude }] {}
+  let nat := mkConst ``Nat
+  let list := mkApp (mkConst ``List [0]) nat
+  let nn := mkForall `x .default nat nat
+  -- loop (f : Nat → Nat) (i : Nat) (l : List Nat) : Nat := match l with | [] => i | x :: t => loop f (f i) t
+  let binders := #[(`f, nn), (`i, nat), (`l, list)]
+  let type := binders.foldr (fun (n, t) r => mkForall n .default t r) nat
+  let body := mkAppN (mkConst ``List.casesOn [1, 0]) #[nat, mkLambda `l .default list nat, .bvar 0, .bvar 1,
+    mkLambda `x .default nat (mkLambda `t .default list (mkApp3 (mkConst `loop) (.bvar 4) (mkApp (.bvar 4) (.bvar 3)) (.bvar 0)))]
+  let value := binders.foldr (fun (n, t) r => mkLambda n .default t r) body
+  let decl := Declaration.mutualDefnDecl [{ name := `loop, levelParams := [], type, value, hints := .opaque, safety := .unsafe }]
+  let go : CoreM Unit := do
+    addDecl decl
+    compileDecl decl
+    let run ← evalConst ((Nat → Nat) → Nat → List Nat → Nat) `loop
+    let l := List.replicate 100 1
+    let mut n := 0
+    for _ in [0:20000] do n := run (· + 1) n l
+    IO.println s!"{n}"
+  let _ ← go.toIO { fileName := "", fileMap := default } { env }
+"#,
+    ),
+    // and one that writes into arrays of bytes and of numbers, though it never gets there. (Up to Lean 4.34 another function copies a shared one than since,
+    // and a program found none there.)
+    (
+        "writes",
+        r#"import Lean
+open Lean
+unsafe def test (α ε : Type) (arr elem set : Name) (a : α) (v : ε) (size : α → Nat) : IO Unit := do
+  let env ← importModules #[{ module := `Init.Data.ByteArray.Basic }, { module := `Init.Data.FloatArray.Basic }] {}
+  let unit := mkConst ``Unit
+  let list := mkApp (mkConst ``List [0]) unit
+  let array := mkConst arr
+  let args (a l : Expr) := mkAppN (mkConst `loop) #[.bvar 6, a, .bvar 4, .bvar 3, l]
+  let binders := #[(`b, mkConst ``Bool), (`a, array), (`i, mkConst ``Nat), (`v, mkConst elem), (`l, list)]
+  let type := binders.foldr (fun (n, t) r => mkForall n .default t r) array
+  let again := mkApp4 (mkConst ``Bool.casesOn [1]) (mkLambda `b .default (mkConst ``Bool) array) (.bvar 6)
+    (args (.bvar 5) (.bvar 0)) (args (mkApp3 (mkConst set) (.bvar 5) (.bvar 4) (.bvar 3)) (.bvar 0))
+  let body := mkAppN (mkConst ``List.casesOn [1, 0]) #[unit, mkLambda `l .default list array, .bvar 0, .bvar 3,
+    mkLambda `x .default unit (mkLambda `t .default list again)]
+  let value := binders.foldr (fun (n, t) r => mkLambda n .default t r) body
+  let decl := Declaration.mutualDefnDecl [{ name := `loop, levelParams := [], type, value, hints := .opaque, safety := .unsafe }]
+  let go : CoreM Unit := do
+    addDecl decl
+    compileDecl decl
+    let run ← evalConst (Bool → α → Nat → ε → List Unit → α) `loop
+    let l := List.replicate 100 ()
+    let mut a := a
+    for _ in [0:20000] do a := run false a 0 v l
+    IO.println s!"{arr}: {size a}"
+  let _ ← go.toIO { fileName := "", fileMap := default } { env }
+unsafe def main : IO Unit := do
+  searchPathRef.set ["/modules"]
+  test ByteArray UInt8 ``ByteArray ``UInt8 ``ByteArray.set! (ByteArray.mk #[1, 2, 3]) 7 ByteArray.size
+  test FloatArray Float ``FloatArray ``Float ``FloatArray.set! (FloatArray.mk #[1, 2]) 7 FloatArray.size
+"#,
+    ),
     // closures in a constant, an `initialize` that adds to a table of the program's own, an exported function that C calls
     (
         "keeps",
@@ -141,9 +207,11 @@ fn package(ws: &Path) -> Result<(), String> {
     write(&ws.join("lakefile.toml"), &lakefile)
 }
 
-/// A box: a directory that's to be a program's whole file system, with the C library of this machine and a module of stock Lean's.
+/// A box: a directory that's to be a program's whole file system, with the C library of this machine and stock Lean's `Init`.
 struct OneBox {
     root: PathBuf,
+    /// The modules of `Init`, stock Lean's own on both sides: the box has them as `/modules/Init`.
+    init: PathBuf,
 }
 
 /// What a program of slean's may ask a machine for (spec 035 FR51).
@@ -159,7 +227,7 @@ const THE_C_LIBRARYS: &[&str] = &[
 impl OneBox {
     fn new(root: PathBuf) -> Result<OneBox, String> {
         let _ = std::fs::remove_dir_all(&root);
-        for dir in ["lib64", "tmp", "proc", "dev"] {
+        for dir in ["lib64", "tmp", "proc", "dev", "modules/Init"] {
             let dir = root.join(dir);
             std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         }
@@ -181,17 +249,8 @@ impl OneBox {
             std::fs::create_dir_all(&its).map_err(|e| format!("{}: {e}", its.display()))?;
             std::fs::copy(&from, its.join(library)).map_err(|e| format!("{from}: {e}"))?;
         }
-        // (what the program `reads`: the module of stock Lean's, on both sides)
-        let library = crate::util::lean_sysroot()?.join("lib/lean/Init");
-        let modules = root.join("modules/Init");
-        std::fs::create_dir_all(&modules).map_err(|e| format!("{}: {e}", modules.display()))?;
-        for extension in ["olean", "olean.server", "olean.private"] {
-            let file = format!("Prelude.{extension}");
-            let from = library.join(&file);
-            std::fs::copy(&from, modules.join(&file))
-                .map_err(|e| format!("{}: {e}", from.display()))?;
-        }
-        Ok(OneBox { root })
+        let init = crate::util::lean_sysroot()?.join("lib/lean/Init");
+        Ok(OneBox { root, init })
     }
 
     /// What `program` says and how it ends, with `args`, alone in the box.
@@ -200,10 +259,12 @@ impl OneBox {
         std::fs::copy(program, &there).map_err(|e| format!("{}: {e}", program.display()))?;
         // (a user may do so in a name space of users: no privilege is needed. Each machine has the two devices.)
         const ALONE: &str = "mount --bind /dev/urandom $0/dev/urandom && mount --bind /dev/null $0/dev/null && \
-                             exec unshare --root=$0 /program \"$@\"";
+                             mount --bind \"$1\" $0/modules/Init && shift && exec unshare --root=$0 /program \"$@\"";
         let mut run = Command::new("unshare");
         run.args(["--user", "--map-root-user", "--mount", "--pid", "--fork"]);
-        run.args(["sh", "-c", ALONE]).arg(&self.root).args(args);
+        run.args(["sh", "-c", ALONE])
+            .args([&self.root, &self.init])
+            .args(args);
         // (a backtrace has addresses in it)
         run.env_clear()
             .env("PATH", "/usr/bin:/bin")

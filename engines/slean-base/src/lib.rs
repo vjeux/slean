@@ -34,8 +34,6 @@ pub mod fsgate;
 pub mod hash;
 /// spec 001 FR5: which of the engine's numbers are heartbeats.
 pub mod heartbeats;
-/// spec 043 FR34: what a module's run asked its imports in vain.
-pub mod in_vain;
 /// spec 002 FR41: JSON as Lean reads and writes it.
 pub mod install;
 pub mod json;
@@ -75,7 +73,11 @@ pub mod quote;
 pub mod random;
 /// Lean's `Rat` (spec 027 FR81).
 pub mod rational;
+/// spec 043 FR34: what a module's run asked its imports.
+pub mod record;
 pub mod regions;
+/// spec 031 FR145: slean's releases as toolchains.
+pub mod releases;
 pub mod replace;
 /// spec 035 FR10: the response files of the C compiler's driver.
 pub mod response;

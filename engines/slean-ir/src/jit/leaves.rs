@@ -9,6 +9,7 @@ use cranelift_codegen::ir::{self, InstBuilder as _, types};
 
 use super::small::NatDef;
 use super::{Translator, ops};
+use crate::abi::Runtime::*;
 use crate::code::{FxMap, FxSet};
 use crate::types::{Arg, FnBody, Instr, Terminal, VarId};
 
@@ -210,7 +211,7 @@ impl Translator<'_, '_> {
             },
             |t| {
                 let two = [types::I64; 2];
-                let left = t.call_c("lean_nat_big_mod", &[a, d], &two, types::I64);
+                let left = t.call_c(lean_nat_big_mod, &[a, d], &two, types::I64);
                 let rest = t.b.ins().iconst(types::I64, of.rest as i64);
                 let rest = t.box_usize_small(rest);
                 t.b.ins().icmp(IntCC::Equal, left, rest)

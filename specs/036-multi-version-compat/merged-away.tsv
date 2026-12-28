@@ -1,1 +1,16 @@
-before	95b952c6f3d1d612c1a572bfedc9e7761fba528b
+before	bb61713b9df17c875e3f0c688aafabbc6509970b
+proofs/AddedNames.lean	-	68f4d6b92b10	meant: `proofs/ChangedNames.lean` is in its place now (`main`'s 9c165b8913, 6191c29312, fa3bb1241b), with this version's rows
+tests/lean/grind/heartbeats_of_each_step.lean	-	10d2de9d50ae	meant: `tests/unit/grind_heartbeats.rs` asks this version's official Lean itself now (`main`'s 9a2842b9e4), so nobody writes its counts down
+engines/slean-ir/src/jit/mod.rs	JIT_RUNTIME_IMPORTS	0806096e2cae	meant: the runtime's functions are one list now (`main`'s cbcb15b642), and `lean_copy_byte_array` and `lean_copy_float_array` stand there (`abi.rs`: `of_the_runtime!`)
+engines/slean-ir/src/jit/mod.rs	JIT_RUNTIME_IMPORTS	ee8795c0a478	meant: the runtime's functions are one list now (`main`'s cbcb15b642), and `lean_copy_byte_array` and `lean_copy_float_array` stand there (`abi.rs`: `of_the_runtime!`)
+engines/slean-ir/src/jit/mod.rs	JIT_RUNTIME_IMPORTS	958ef64da5df	meant: the runtime's functions are one list now (`main`'s cbcb15b642), and `lean_copy_byte_array` and `lean_copy_float_array` stand there (`abi.rs`: `of_the_runtime!`)
+ports/slean-ir-capi/src/runtime.rs	set_heartbeats	0a22042b50c4	meant: the runtime's functions are one list now (`main`'s cbcb15b642), and `lean_copy_byte_array` and `lean_copy_float_array` stand there (`abi.rs`: `of_the_runtime!`)
+ports/slean-lake/src/build/below.rs	trans_import_arts	c9d9f79a13e6	meant: the same field of this version's `ModuleExportInfo`, taken a line above now, since it's asked for twice (`main`'s 9c165b8913)
+ports/slean-lean/src/grind/arith/comm_ring/ring_id.rs	mk_ring	435e12038aa4	meant: only programs could call this by its name, and none does (`main`'s 88fb1f1f70, bd60e1f895): the attribute of `getCommRingId?` alone; the functions here are as they were
+ports/slean-lean/src/grind/arith/comm_ring/ring_id.rs	get_comm_semiring_id_q	837cf5027271	meant: only programs could call this by its name, and none does (`main`'s 88fb1f1f70, bd60e1f895): the attribute alone
+ports/slean-lean/src/grind/arith/comm_ring/ring_id.rs	get_comm_semiring_id	3c147799a74b	meant: only programs could call this by its name, and none does (`main`'s 88fb1f1f70, bd60e1f895): the attribute alone
+ports/slean-lean/src/grind/arith/comm_ring/types.rs	poly_derivation_p	66905331e8d9	meant: only programs could call this by its name, and none does (`main`'s 88fb1f1f70, bd60e1f895): `PolyDerivation.p`; what stands there now is the function behind it, this version's own
+ports/slean-lean/src/grind/arith/linear/model.rs	get_assignment_q	e2f4819f11d2	meant: only programs could call this by its name, and none does (`main`'s 88fb1f1f70, bd60e1f895): `getAssignment?` of the linear solver
+ports/slean-lean/src/grind/order/struct_id.rs	-	bb66a3e74f41	meant: only programs could call this by its name, and none does (`main`'s 88fb1f1f70, bd60e1f895): the attribute of `getStructId?` alone
+ports/slean-lean/src/grind/pp.rs	goal_diag_to_message_data	043051831fa2	meant: only programs could call this by its name, and none does (`main`'s 88fb1f1f70, bd60e1f895): the attribute of `goalToMessageData` alone
+ports/slean-lean/src/grind/pp.rs	entry_goal_diag_to_message_data	6ad922dea331	meant: only programs could call this by its name, and none does (`main`'s 88fb1f1f70, bd60e1f895): the entry of `goalDiagToMessageData`

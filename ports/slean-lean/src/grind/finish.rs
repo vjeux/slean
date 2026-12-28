@@ -164,7 +164,6 @@ pub fn mk_finish(max_iterations: Nat) -> Result<Obj, lean_types::init::system::i
 
 /// `Grind.solve goal`: `none` when the `finish` action closes every subgoal, else the first
 /// subgoal left (or `goal`).
-#[lean_obj::lean_export("Lean.Meta.Grind.solve", boxed)]
 pub fn solve(m: &mut GrindM<'_>, goal: Goal) -> Res<LOption<Goal>> {
     let a = lift_io(m, mk_finish(Nat::small(10000)))?;
     let r = action_run(m, goal.clone(), &a)?;

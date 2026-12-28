@@ -716,7 +716,6 @@ pub fn mk_aux_theorem(
 
 /// `mkAuxDefinitionFor name value zetaDelta compile logCompileErrors`: `mkAuxDefinition` at the
 /// value's inferred type, head-beta reduced.
-#[lean_obj::lean_export("Lean.Meta.mkAuxDefinitionFor", lends = [0, 1], boxed)]
 pub fn mk_aux_definition_for(
     m: &mut MetaM<'_>,
     name: &Name,
@@ -789,7 +788,6 @@ pub mod exports {
         super::mk_binding(is_lambda, &decls, b)
     }
     /// `Closure.mkLambda decls b`.
-    #[lean_obj::lean_export("Lean.Meta.Closure.mkLambda", boxed)]
     pub fn mk_lambda_e(
         decls: lean_obj::LArray<lean_types::lean::local_context::LocalDecl>,
         b: &Expr,

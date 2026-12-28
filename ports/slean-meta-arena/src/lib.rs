@@ -59,7 +59,7 @@ mod unmade;
 
 pub use unmade::Below;
 
-pub use checker::{CRef, Checker, Counted, Counts, Overlay, Session};
+pub use checker::{CRef, Checker, Counted, Counts, Overlay, Own, Session};
 pub use ctx::{ReduceCtx, Setting};
 pub use error::{R, Stop, Throw};
 pub use facts::{Facts, Rules};

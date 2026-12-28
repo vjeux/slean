@@ -3062,7 +3062,7 @@ fn added_theorems(
     use lean_types::OptionApi as _;
     use lean_types::containers::ListView;
     use lean_types::lean::declaration::{
-        ConstantInfoView, ConstantValApi as _, TheoremValApi as _,
+        ConstantInfoView, ConstantValApi as _, TheoremProof as _, TheoremValApi as _,
     };
     use lean_types::lean::environment::{
         AsyncConstApi as _, AsyncConstantInfoApi as _, AsyncConstsApi as _,

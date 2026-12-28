@@ -42,8 +42,8 @@ struct Base {
     registry: Digest,
     /// What the tables held in its maker's session that its extensions began with.
     tables: Tables,
-    /// What its import asked in vain (spec 043 FR34): so has every session that takes it.
-    asked: std::sync::Arc<slean_base::in_vain::Record>,
+    /// What its import asked (spec 043 FR34): so has every session that takes it.
+    asked: std::sync::Arc<asked::SoFar>,
     /// What [`facts`] needs, read in the maker session, and its result once a session first
     /// takes the base (a base never taken costs no walk).
     lazy: std::sync::Arc<Lazy>,
@@ -131,8 +131,8 @@ pub(crate) fn begin_import() {
 }
 
 /// FR17: `f`, a function of an extension that an import calls (`mkInitial`, `addImportedFn`). A session that takes a
-/// base doesn't call it, so an import for which one reached outside Lean (it printed, say) or made a task
-/// is no base ([`offer`]). `whose` names it for the log.
+/// base doesn't call it, so an import for which one did more than give a state ([`acting`]) is no base ([`offer`]).
+/// `whose` names it for the log.
 pub(crate) fn extension_function<R>(whose: impl Fn() -> String, f: impl FnOnce() -> R) -> R {
     let (r, acted) = acting(f);
     if acted {
@@ -141,11 +141,14 @@ pub(crate) fn extension_function<R>(whose: impl Fn() -> String, f: impl FnOnce()
     r
 }
 
-/// `f`, and whether it reached outside Lean or made a task.
+/// `f`, and whether it did more than give a value: it reached outside Lean (it printed, say), made a task, or wrote into a
+/// reference that it didn't make itself, which each session has its own of. (A module's initializers, whose writes are
+/// watched already, run in each session: what they write is no reason.)
 pub(crate) fn acting<R>(f: impl FnOnce() -> R) -> (R, bool) {
     let before = lean_obj::session::acts();
-    let r = f();
-    (r, lean_obj::session::acts() != before)
+    let (r, did) = lean_obj::init_watch::at_each_import(f);
+    let writes = did.wrote || did.registered;
+    (r, writes || lean_obj::session::acts() != before)
 }
 
 /// The import this thread makes is no base for what `whose` did: an extension's function
@@ -560,6 +563,8 @@ fn take_base(
         return Ok(Took::Declined);
     };
     let t0 = std::time::Instant::now();
+    // (before any program of this run looks into what the maker's were given: an initializer, or an extension's function that makes its state again)
+    asked::as_well(&had_asked);
     // `withImporting`: options and extensions register only while importing.
     let act = lean_obj::closure::Closure::from_fn_with(
         vec![env.clone().into_obj(), opts.clone().into_obj()],
@@ -593,7 +598,6 @@ fn take_base(
         return Ok(Took::Declined);
     }
     let env = refreshed(env, &refresh, opts)?;
-    asked::as_well(&had_asked);
     slean_base::logln!(
         "env-loader",
         "base taken {} (initializers and slots {} ms){}",
@@ -688,7 +692,7 @@ pub struct Prefix {
     lazy: std::sync::Arc<Lazy>,
     registry: Digest,
     pub(crate) tables: Tables,
-    asked: std::sync::Arc<slean_base::in_vain::Record>,
+    asked: std::sync::Arc<asked::SoFar>,
 }
 
 /// FR21: the base with the most modules that are the first of the import `s`'s, in its order,
@@ -752,6 +756,8 @@ pub fn run_base_initializers(
         return Ok(false);
     }
     let t0 = std::time::Instant::now();
+    // (as in [`take_base`])
+    asked::as_well(&p.asked);
     crate::compiler_ir::compiler::init_attr::run_init_attrs(p.env.clone(), opts.clone())?;
     slean_base::logln!(
         "env-loader",
@@ -776,7 +782,6 @@ pub fn refresh_extended(
     opts: &lean_types::lean::data::options::Options,
 ) -> Result<LeanEnvironment, IoError> {
     let slots = walked(p.key, &p.env, &p.lazy).unwrap_or_default();
-    asked::as_well(&p.asked);
     refreshed(env, &slots, opts)
 }
 

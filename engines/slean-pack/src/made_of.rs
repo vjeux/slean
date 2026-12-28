@@ -1,9 +1,11 @@
 //! spec 017 FR88: what a module's `lean` made it of, told to the Lake that runs it, in a file beside the module's new pack: the text of
-//! its source, its setup file, and the packs that it imported. Another `lake build`, or an editor, may put others in their places at any
-//! time.
+//! its source, its setup file, the packs that it imported, and what it asked them for (spec 043 FR34). Another `lake build`, or an editor,
+//! may put others in their places at any time.
 
 use crate::raw::Key;
 use slean_base::hash::Digest;
+use slean_base::record::Record;
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
 /// What stands for a pack's path in the list: a package has thousands of modules, and each says all that it read.
@@ -43,6 +45,8 @@ pub struct MadeOf {
     pub given: Given,
     /// Each pack that was imported: what stands for its path, and its content id.
     pub packs: Vec<(Place, [u8; 32])>,
+    /// spec 043 FR34: what its run asked for, if it wrote that down.
+    pub asked: Option<Record>,
 }
 
 /// The ending of the file that says it, in the place of the pack's `.part`.
@@ -63,11 +67,19 @@ pub fn write<'a>(
     all.extend(given.setup);
     // (a pack has several regions, a package's one for each of its modules)
     let mut seen = slean_base::hash::table::FxHashSet::default();
-    for (path, key) in packs.filter(|(_, key)| seen.insert(*key)) {
+    let rows: Vec<_> = packs.filter(|(_, key)| seen.insert(*key)).collect();
+    all.extend((rows.len() as u64).to_le_bytes());
+    for (path, key) in rows {
         all.extend(place(path.as_ref()));
         all.extend(key.content_id());
     }
     std::fs::write(beside(made), all)
+}
+
+/// Says of the pack `made`, too, of which [`write`] has said the rest, what its module's run asked for.
+pub fn write_asked(made: &Path, record: &Record) -> std::io::Result<()> {
+    let mut of = std::fs::File::options().append(true).open(beside(made))?;
+    of.write_all(&record.to_bytes())
 }
 
 /// What's said of the pack `made`. An error where nothing is.
@@ -76,8 +88,16 @@ pub fn read(made: &Path) -> std::io::Result<MadeOf> {
     let bad = || std::io::Error::from(std::io::ErrorKind::InvalidData);
     let (source, rest) = bytes.split_first_chunk::<8>().ok_or_else(bad)?;
     let (setup, rest) = rest.split_first_chunk::<32>().ok_or_else(bad)?;
-    let (rows, []) = rest.as_chunks::<48>() else {
+    let (many, rest) = rest.split_first_chunk::<8>().ok_or_else(bad)?;
+    let many = usize::try_from(u64::from_le_bytes(*many)).ok();
+    let rows = many.and_then(|many| rest.split_at_checked(many.checked_mul(48)?));
+    let (rows, asked) = rows.ok_or_else(bad)?;
+    let (rows, []) = rows.as_chunks::<48>() else {
         return Err(bad());
+    };
+    let asked = match asked {
+        [] => None,
+        asked => Some(Record::from_bytes(asked).ok_or_else(bad)?),
     };
     let row = |row: &[u8; 48]| {
         let (place, id) = (row.first_chunk(), row.last_chunk());
@@ -86,7 +106,11 @@ pub fn read(made: &Path) -> std::io::Result<MadeOf> {
     let (source, setup) = (u64::from_le_bytes(*source), *setup);
     let given = Given { source, setup };
     let packs = rows.iter().map(row).collect();
-    Ok(MadeOf { given, packs })
+    Ok(MadeOf {
+        given,
+        packs,
+        asked,
+    })
 }
 
 /// Removes the pack `made` and what's said of it, where they are there still.
@@ -100,7 +124,7 @@ pub fn remove(made: &Path) {
 const LEFT: std::time::Duration = std::time::Duration::from_secs(3600);
 
 /// Whether `name` is one that a pack, or what's said of it, has only while it's made.
-fn is_in_the_making(name: &str) -> bool {
+pub fn is_in_the_making(name: &str) -> bool {
     let of = name.strip_suffix(OF).map(|start| format!("{start}.part"));
     let of_pack = slean_base::replace::is_for(of.as_deref().unwrap_or(name));
     of_pack.is_some_and(|file| slean_base::part::Part::Slean.is(file.as_ref()))
@@ -190,8 +214,19 @@ mod tests {
         write(&made, given, std::iter::empty()).unwrap();
         let said = read(&made).unwrap();
         assert!(said.given == given && said.packs.is_empty());
+        assert_eq!(said.asked, None);
         let all = std::fs::read(beside(&made)).unwrap();
         std::fs::write(beside(&made), &all[..39]).unwrap();
+        assert!(read(&made).is_err());
+        std::fs::write(beside(&made), &all).unwrap();
+        let record = Record {
+            names: [7].into(),
+            ..Record::default()
+        };
+        write_asked(&made, &record).unwrap();
+        assert_eq!(read(&made).unwrap().asked, Some(record));
+        let all = std::fs::read(beside(&made)).unwrap();
+        std::fs::write(beside(&made), &all[..all.len() - 1]).unwrap();
         assert!(read(&made).is_err());
         remove(&made);
         assert!(!beside(&made).exists());

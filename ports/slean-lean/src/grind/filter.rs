@@ -18,7 +18,6 @@ names! { EQ = "Eq"; }
 
 /// `getGen e`: `e`'s generation, or the larger of an equality's sides' when `e` is not
 /// internalized.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Filter.0.Lean.Meta.Grind.getGen", boxed, red_arg(x0, x1 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn get_gen(g: &mut GoalM<'_>, e: Expr) -> Res<Nat> {
     if crate::grind::goal_types::already_internalized(g, &e)? {
         return crate::grind::goal_types::get_generation(g, &e);
@@ -43,7 +42,6 @@ fn is_fvar_of(e: &Expr, id: &FVarId) -> bool {
 }
 
 /// `Filter.eval filter e`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Filter.eval", lends = [0], boxed, red_arg(x0, x1, x2 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn filter_eval(g: &mut GoalM<'_>, filter: &Filter, e: Expr) -> Res<bool> {
     match filter.view() {
         FilterView::True => Ok(true),
@@ -58,10 +56,4 @@ pub fn filter_eval(g: &mut GoalM<'_>, filter: &Filter, e: Expr) -> Res<bool> {
             Ok(r.unbox() == Some(1))
         }
     }
-}
-
-/// `Filter.eval.go e filter`'s C entry signature (the `where` helper, `e` captured first).
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Filter.0.Lean.Meta.Grind.Filter.eval.go", boxed, red_arg(x0, x1, x2 borrowed, x9 borrowed, void), red_arg_boxed)]
-pub fn entry_filter_eval_go(g: &mut GoalM<'_>, e: Expr, filter: Filter) -> Res<bool> {
-    filter_eval(g, &filter, e)
 }

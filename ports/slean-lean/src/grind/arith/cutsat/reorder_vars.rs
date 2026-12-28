@@ -7,7 +7,7 @@
 use super::dvd_cnstr;
 use super::eq_cnstr::diseq_assert;
 use super::inv::check_invariants;
-use super::known::{Diseq, Dvd, Known, Le};
+use super::known::{Diseq, Dvd, Le};
 use super::le_cnstr;
 use super::store::{change, read};
 use super::util::{get, modify, vars};
@@ -16,17 +16,13 @@ use crate::data::panic::elem;
 use crate::grind::handles::{Res, trace};
 use crate::m;
 use lean_obj::closure::Closure;
-use lean_obj::{LArray, Nat, Obj, Value};
+use lean_obj::{LArray, Nat, Value};
 use lean_types::List;
-use lean_types::init::data::int::linear::{Poly as LPoly, PolyView};
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
 use lean_types::lean::meta::tactic::grind::arith::cutsat::reorder_vars::{VarInfo, VarInfoApi};
-use lean_types::lean::meta::tactic::grind::arith::cutsat::types::{
-    DiseqCnstr, DvdCnstr, EqCnstr, LeCnstr,
-};
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;
@@ -112,13 +108,11 @@ fn collect_var_info(g: &mut GoalM<'_>) -> Res<Vec<Info>> {
 }
 
 /// `cost₁ info`: `max dvd (min lower upper)`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.cost₁", boxed)]
 pub fn cost1(info: &VarInfo) -> Nat {
     Info::of(info).cost1().into()
 }
 
 /// `cost₂ info`: `max dvd (max lower upper)`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.cost₂", boxed)]
 pub fn cost2(info: &VarInfo) -> Nat {
     Info::of(info).cost2().into()
 }
@@ -154,53 +148,6 @@ fn renamed(old2new: &LArray<Nat>, x: &Nat) -> Nat {
 /// The same, of a variable of a polynomial's.
 fn new_name(old2new: &LArray<Nat>) -> impl Fn(&Natural) -> Natural {
     |x| (&elem(old2new.as_slice(), x.cut(), || Nat::small(0))).into()
-}
-
-/// `Poly.reorder p old2new`.
-#[lean_obj::lean_export("Int.Internal.Linear.Poly.reorder", boxed)]
-pub fn poly_reorder(p: LPoly, old2new: &LArray<Nat>) -> LPoly {
-    let mut mons = Vec::new();
-    let mut q = &p;
-    let k = loop {
-        match q.view() {
-            PolyView::Num { k } => break k.clone(),
-            PolyView::Add {
-                k: a,
-                v: x,
-                p: rest,
-            } => {
-                mons.push((a.clone(), renamed(old2new, x)));
-                q = rest;
-            }
-        }
-    };
-    mons.into_iter()
-        .rev()
-        .fold(LPoly::num(k), |acc, (a, x)| LPoly::add(a, x, acc))
-}
-
-/// `DvdCnstr.reorder c old2new`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.DvdCnstr.reorder", boxed)]
-pub fn dvd_reorder(c: DvdCnstr, old2new: &LArray<Nat>) -> DvdCnstr {
-    Known::on_dvd(&c, |c| dvd_norm(reordered(&c, new_name(old2new))))
-}
-
-/// `EqCnstr.reorder c old2new`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.EqCnstr.reorder", boxed)]
-pub fn eq_reorder(c: EqCnstr, old2new: &LArray<Nat>) -> EqCnstr {
-    Known::on_eq(&c, |c| norm(reordered(&c, new_name(old2new))))
-}
-
-/// `LeCnstr.reorder c old2new`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.LeCnstr.reorder", boxed)]
-pub fn le_reorder(c: LeCnstr, old2new: &LArray<Nat>) -> LeCnstr {
-    Known::on_le(&c, |c| le_norm(reordered(&c, new_name(old2new))))
-}
-
-/// `DiseqCnstr.reorder c old2new`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.DiseqCnstr.reorder", boxed)]
-pub fn diseq_reorder(c: DiseqCnstr, old2new: &LArray<Nat>) -> DiseqCnstr {
-    Known::on_diseq(&c, |c| norm(reordered(&c, new_name(old2new))))
 }
 
 /// `reorderVarMap m new2old` for a known element type.
@@ -259,7 +206,6 @@ fn nat_list_msg(v: &[usize]) -> lean_types::lean::message::MessageData {
 
 /// `reorderVars`: the variables renamed by `cmp`'s order, at most once (`vars'` keeps the order
 /// before it for the proofs).
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.reorderVars", boxed)]
 pub fn reorder_vars(g: &mut GoalM<'_>) -> Res<()> {
     let s = get(g)?;
     if PersistentArrayExt::size(vars(&s)).is_zero() {
@@ -334,58 +280,4 @@ pub fn reorder_vars(g: &mut GoalM<'_>) -> Res<()> {
         Ok(m!("old2new: ", nat_list_msg(&old2new)))
     })?;
     check_invariants(g)
-}
-
-/// `reorderVarMap m new2old`'s C entry signature (`[Inhabited α]` as its default value):
-/// `m.get! j` for each `j` of `new2old`, whose place goes by `tailOff` and never by `size`: a
-/// `PersistentArray` whose fields contradict each other (only a program makes one) answers as in
-/// Lean.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.reorderVarMap", erased = [0], red_arg(x1, x2, x3))]
-pub fn entry_reorder_var_map(
-    inst: lean_types::init::prelude::Inhabited<Obj>,
-    m: Obj,
-    new2old: LArray<Nat>,
-) -> Obj {
-    let m = PersistentArray::<Obj>::cast_ref(&m);
-    let r = new2old
-        .iter()
-        .fold(PersistentArray::<Obj>::empty(), |r, j| {
-            r.push(crate::data::data::persistent_array::get_bang(&inst, m, j))
-        });
-    r.into_obj()
-}
-
-/// `reorderDiseqSplits m old2new`: the decision variables of disequality splits keyed by the
-/// reordered polynomials (`for (p, h) in m`, in the map's fold order).
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.reorderDiseqSplits", boxed)]
-pub fn entry_reorder_diseq_splits(m: &Obj, old2new: LArray<Nat>) -> Obj {
-    type M = lean_types::lean::data::persistent_hash_map::PersistentHashMap<
-        LPoly,
-        lean_types::lean::expr::FVarId,
-    >;
-    let old2new = &old2new;
-    let entries = slean_rt::containers::phash_map::raw::foldl(m, Vec::new(), |mut acc, k, v| {
-        acc.push((
-            LPoly::from_obj(k.clone()),
-            lean_types::lean::expr::FVarId::from_obj(v.clone()),
-        ));
-        acc
-    });
-    entries
-        .into_iter()
-        .fold(
-            lean_obj::retype::<_, M>(crate::data::data::persistent_hash_map::empty(
-                lean_obj::retype_ref(slean_init::lean_globals::init::data::int::linear::INST_B_EQ_POLY.get()),
-                lean_obj::retype_ref(crate::lean_globals::lean::meta::tactic::grind::arith::cutsat::types::INST_HASHABLE_POLY_LEAN.get()),
-            )),
-            |acc: M, (p, h)| {
-            crate::data::data::persistent_hash_map::insert(
-                slean_init::lean_globals::init::data::int::linear::INST_B_EQ_POLY.get().clone(),
-                crate::lean_globals::lean::meta::tactic::grind::arith::cutsat::types::INST_HASHABLE_POLY_LEAN.get().clone(),
-                acc,
-                poly_reorder(p, old2new),
-                h,
-            )
-        })
-        .into_obj()
 }

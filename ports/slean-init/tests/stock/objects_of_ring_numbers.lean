@@ -7,7 +7,7 @@ characteristic is scaled with the coefficients.) Of some operations the first ru
 -/
 open Lean.Grind.CommRing
 
-/-- `f ()`, made where this stands: a call that may have an effect isn't moved behind the counter's second reading, as Lean 4.34.1's compiler does with `f ()` itself. -/
+/-- `f ()`, made where this stands: a call that may have an effect isn't moved behind the counter's second reading, as the compiler of Lean 4.33.1 and 4.34.1 does with `f ()` itself. -/
 @[noinline] def made {α : Type} (f : Unit → α) : IO α := return f ()
 
 /-- What `f` takes in heartbeats, and whoever calls it. (Compiled code can make something for the first call alone, so the least of two.) -/

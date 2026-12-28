@@ -590,8 +590,6 @@ mod initialize {
         fn to_upper_camel_case(name: Obj) -> Obj = "l_Lake_toUpperCamelCase";
         /// `Lake.stringToLegalOrSimpleName`
         fn string_to_legal_or_simple_name(s: LString) -> Obj = "l_Lake_stringToLegalOrSimpleName";
-        /// `Lake.ToolchainVer.ofString`
-        fn toolchain_of_string(s: LString) -> Obj = "l_Lake_ToolchainVer_ofString";
         /// `Lake.GitRepo.insideWorkTree`
         fn inside_work_tree(repo: FilePath) -> u8 = "l_Lake_GitRepo_insideWorkTree";
         /// `Lake.GitRepo.quietInit` (LogIO)
@@ -739,7 +737,7 @@ mod initialize {
         };
         let toolchain = LString::cast_ref(ctor(env).field(19)).clone();
         // `ToolchainVer.release ver` (its computed `toString` is the first field).
-        let tv = toolchain_of_string(toolchain.clone());
+        let tv = crate::util::version::taken_as(toolchain.as_str());
         let lean_ver = match tv.ctor() {
             Some(c) if c.tag() == 0 => LOption::<Obj>::some(c.field(1).clone()).into_obj(),
             _ => LOption::<Obj>::none().into_obj(),

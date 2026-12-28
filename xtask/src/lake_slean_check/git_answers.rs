@@ -6,6 +6,9 @@ use slean_oracle::toolchain::users_command;
 use std::path::Path;
 use std::process::Command;
 
+/// How many of [`KINDS`], from the first on, a plan answers for once nothing has changed.
+const ANSWERED: usize = 2;
+
 /// The kinds of repository Lake finds as a package's: a name, how it is cloned (`None`: a linked worktree
 /// of another clone), and what is done with it then.
 type Kind = (
@@ -16,6 +19,15 @@ type Kind = (
 
 const KINDS: &[Kind] = &[
     ("as Lake clones it", Some(&[]), &[]),
+    // (as many have one for their pictures or databases, in a configuration for all their repositories)
+    (
+        "a program that shows how files differ while none does",
+        Some(&[]),
+        &[
+            &["config", "diff.db.textconv", "false"],
+            &["config", "diff.external", "false"],
+        ],
+    ),
     (
         "packed references",
         Some(&[]),
@@ -256,8 +268,8 @@ fn one_changes_another(
     Ok(out)
 }
 
-/// Builds the same workspace with stock Lake and slean for each of [`KINDS`]: what differs, and a package
-/// as Lake clones it whose third build no plan answered; and [`one_changes_another`].
+/// Builds the same workspace with stock Lake and slean for each of [`KINDS`]: what differs, and one of the first
+/// [`ANSWERED`] whose third build no plan answered; and [`one_changes_another`].
 pub(super) fn wrong(
     root: &Path,
     lake: &Path,
@@ -305,7 +317,8 @@ pub(super) fn wrong(
                 ));
             }
         }
-        if name == KINDS[0].0 && !said[1][2].1 {
+        let is_answered = KINDS[..ANSWERED].iter().any(|k| k.0 == name);
+        if is_answered && !said[1][2].1 {
             wrong.push(format!(
                 "{name}: the third build, nothing changed, ran again"
             ));

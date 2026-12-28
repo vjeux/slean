@@ -61,10 +61,6 @@ fn nat_type() -> Expr {
 }
 
 /// `isIntNatENode n` (private): `n`'s term is an `Int` or a `Nat` (at default transparency).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Model.0.Lean.Meta.Grind.Arith.Cutsat.isIntNatENode",
-    boxed
-)]
 pub fn is_int_nat_enode(m: &mut MetaM<'_>, n: ENode) -> Res<bool> {
     m.with_transparency(TransparencyMode::Default, |m| {
         let ty = infer_type(m, n.self_().clone())?;
@@ -77,7 +73,6 @@ pub fn is_int_nat_enode(m: &mut MetaM<'_>, n: ENode) -> Res<bool> {
 
 /// `getAssignment? goal e`: `e`'s value: cutsat's assignment of its class's root, else the
 /// root's integer or natural literal.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.getAssignment?", boxed)]
 pub fn get_assignment_q(m: &mut MetaM<'_>, goal: &Goal, e: Expr) -> Res<LOption<Rat>> {
     let root = crate::grind::goal_types::goal_get_root(m, goal, e)?;
     let node = crate::grind::goal_types::goal_get_enode(m, goal, root)?;
@@ -260,19 +255,10 @@ pub fn eq_assignment(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<bool> {
     )
 }
 
-/// `natCastToInt?`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Model.0.Lean.Meta.Grind.Arith.Cutsat.natCastToInt?"
-)]
-pub fn entry_nat_cast_to_int_q(e: Expr) -> LOption<Expr> {
-    LOption::from_option(nat_cast_to_int(&e))
-}
-
 names! { CLS_LIA_MODEL = "grind.lia.model"; }
 
 /// `mkModel goal`: a model of cutsat's constraints (the assignment over the roots of `Int` / `Nat`
 /// type, then the `natCast` and `toInt` terms), finalized and traced.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.mkModel", boxed)]
 pub fn mk_model(
     m: &mut MetaM<'_>,
     goal: &Goal,
@@ -316,11 +302,6 @@ pub fn mk_model(
 
 /// `getCutsatAssignment? goal node` (private): cutsat's assignment of the root `node`'s term
 /// (the solver state read from the goal, `getStateCore`).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Model.0.Lean.Meta.Grind.Arith.Cutsat.getCutsatAssignment?",
-    io,
-    boxed
-)]
 pub fn get_cutsat_assignment_q(goal: &Goal, node: &ENode) -> Result<LOption<Rat>, IoError> {
     use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
     use lean_types::lean::meta::tactic::grind::types::SolverExtension;

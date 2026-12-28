@@ -1892,6 +1892,10 @@ impl Env for FileEnv {
         }
     }
 
+    fn is_fixed(&self, code: &Code) -> Option<bool> {
+        Some(crate::fixed::is_fixed(self, code))
+    }
+
     fn extern_boxed(&self, code: &Code) -> Option<usize> {
         let me = self.me.get().and_then(|w| w.upgrade())?;
         crate::jit::compile_extern_boxed(me, code)

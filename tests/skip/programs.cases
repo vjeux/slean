@@ -1581,3 +1581,72 @@ run_cmd liftCoreM do
 --! then
 --! more 40 A.lean
 theorem n# (x : Nat) : x + # = x + # := rfl
+
+--! case a program's own structure with the shape of a module's data
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+structure Five where
+  a : Array Nat
+  b : Array Nat
+  c : Array Nat
+  d : Array Nat
+  e : Array Nat
+  last : Bool
+@[noinline] def grown (x : Five) (n : Nat) : Five :=
+  { x with b := x.b.push n, c := x.c.push x.b.size, e := x.e.push x.d.size, last := !x.last }
+run_cmd
+  let mut x : Five := ⟨#[], #[], #[], #[1], #[], false⟩
+  for i in [0:1000] do x := grown x i
+  logInfo m!"{x.b.size} {x.c.foldl (· + ·) 0} {x.d} {x.e.size} {x.last}"
+--! then
+--! more A.lean
+theorem n (x : Nat) : x + 0 = x := rfl
+
+--! case a function deep below one that a tactic runs, which nobody sees who only imports that: olean/db's, for a package's pack
+--! runs
+--! file A.lean
+module
+public def g (n : Nat) : Nat := n + 1
+--! file M.lean
+module
+public import A
+@[noinline] public def f1 (n : Nat) : Nat := g (g n)
+@[noinline] public def f2 (n : Nat) : Nat := f1 n + 0
+@[noinline] public def f3 (n : Nat) : Nat := f2 n + 0
+@[noinline] public def f (n : Nat) : Nat := f3 n + 0
+--! file B.lean
+import M
+import Lean
+open Lean Elab Tactic
+elab "tells" : tactic => do logInfo m!"it says {f 5}"
+example : True := by tells; trivial
+--! then
+--! file A.lean
+module
+public def g (n : Nat) : Nat := n + 2
+
+--! case a function that another one calls, whose own module isn't built again: perf-daemon's, for one process that builds twice
+--! runs
+--! file M.lean
+module
+public def g (n : Nat) : Nat := n + 10
+--! file U.lean
+module
+import M
+public def f (n : Nat) : Nat := g n
+--! file T.lean
+module
+public meta import Lean
+public meta import U
+open Lean Elab Term
+elab "what_f_says" : term => return mkNatLit (f 1)
+public def x : Nat := what_f_says
+--! then
+--! file M.lean
+module
+public def g (n : Nat) : Nat := n + 20
