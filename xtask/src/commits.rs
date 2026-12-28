@@ -11,14 +11,12 @@ use crate::git::run as git;
 /// What is wrong with the commits `base..tip`, all of it: a difference from stock Lean that nobody approved (spec 004
 /// FR80), a limit of `perf/` raised without a cause (spec 040 FR130), a bug's fix without a `Sweep:` line (spec 006 FR14), one of the kernel's that doesn't say whether it fixes
 /// soundness (spec 035 FR35), a file that a build left (spec 004 FR83), a name that the public repository must not have
-/// (FR72). A machine without a list of those can't look for them, and says so: `land` has to have one.
-pub(crate) fn check(dir: &Path, base: &str, tip: &str) -> Result<(), String> {
+/// (FR72). A machine without a list of those can't look for them, and says so: `land` has to have one. The messages of what `main` has already, for
+/// commits on a Lean version's branch, were asked for when it landed there, and nobody can change one any more ([`new_ones`]).
+pub(crate) fn check(dir: &Path, base: &str, tip: &str, main: Option<&str>) -> Result<(), String> {
     let mut wrong: Vec<String> = Vec::new();
-    let range = format!("{base}..{tip}");
-    let log = asked(
-        dir,
-        &["log", "--no-merges", "--format=%h%x1f%B%x1e", &range],
-    )?;
+    let format = ["--no-merges", "--format=%h%x1f%B%x1e"];
+    let log = new_ones(dir, base, tip, main, &format)?;
     let mut commits = Vec::new();
     let mut of_the_kernel = Vec::new();
     for (sha, message) in log
@@ -62,12 +60,12 @@ pub(crate) fn check(dir: &Path, base: &str, tip: &str) -> Result<(), String> {
         ));
     }
     match refused_terms() {
-        Ok(_) => wrong.extend(refuse(dir, base, tip).err()),
+        Ok(_) => wrong.extend(refuse(dir, base, tip, &[]).err()),
         Err(why) => {
             eprintln!(
                 "NOT CHECKED for names that the public repository must not have: {why}. `land` looks for them."
             );
-            wrong.extend(but_for_the_names(dir, base, tip)?);
+            wrong.extend(but_for_the_names(dir, base, tip, &[])?);
         }
     }
     all_of(wrong)
@@ -82,19 +80,24 @@ fn all_of(wrong: Vec<String>) -> Result<(), String> {
 }
 
 /// What the commits `base..tip` must not have, whatever names are refused: a difference that nobody approved, a limit raised without a cause,
-/// a file that a build left.
-fn but_for_the_names(dir: &Path, base: &str, tip: &str) -> Result<Vec<String>, String> {
-    let mut wrong: Vec<String> = unapproved(dir, base, tip).into_iter().collect();
+/// a file that a build left. `approved`: [`unapproved`]'s.
+fn but_for_the_names(
+    dir: &Path,
+    base: &str,
+    tip: &str,
+    approved: &[String],
+) -> Result<Vec<String>, String> {
+    let mut wrong: Vec<String> = unapproved(dir, base, tip, approved).into_iter().collect();
     wrong.extend(crate::limits::raised_without_a_word(dir, base, tip));
     wrong.extend(outputs(dir, base, tip)?);
     Ok(wrong)
 }
 
 /// Refuses the commits `base..tip` when they add a refused name, by its places, a file that a build left, or a difference
-/// that nobody approved, or raise a limit without a cause, and when this machine has no list of the names.
-pub(crate) fn refuse(dir: &Path, base: &str, tip: &str) -> Result<(), String> {
+/// that nobody approved, or raise a limit without a cause, and when this machine has no list of the names. `approved`: [`unapproved`]'s.
+pub(crate) fn refuse(dir: &Path, base: &str, tip: &str, approved: &[String]) -> Result<(), String> {
     let terms = refused_terms()?;
-    let mut wrong = but_for_the_names(dir, base, tip)?;
+    let mut wrong = but_for_the_names(dir, base, tip, approved)?;
     let at = range_deny_hits(dir, base, tip, &[], &terms)?;
     if !at.is_empty() {
         wrong.push(format!(
@@ -219,7 +222,13 @@ pub(crate) fn unread(
     main: Option<&str>,
 ) -> Result<Option<String>, String> {
     let format = "--format=%x1e%H%x1f%B%x1f";
-    let log = new_ones(dir, base, tip, main, &[format, "--name-only"])?;
+    let log = new_ones(
+        dir,
+        base,
+        tip,
+        main,
+        &["--no-merges", format, "--name-only"],
+    )?;
     let unread = log.split('\x1e').filter_map(|record| {
         let mut parts = record.splitn(3, '\x1f');
         let (commit, message, files) = (parts.next()?, parts.next()?, parts.next()?);
@@ -256,11 +265,12 @@ fn new_ones(
         main.map(|m| format!("^{m}")),
     ];
     let range = range.iter().flatten().map(String::as_str);
-    let all = ["log", "--no-merges"]
-        .into_iter()
-        .chain(args.iter().copied());
+    let all = std::iter::once("log").chain(args.iter().copied());
     asked(dir, &all.chain(range).collect::<Vec<_>>())
 }
+
+/// Who approves a difference from stock Lean.
+const APPROVERS: [&str; 2] = ["coordinator", "vjeux"];
 
 /// Who reads commits and approves differences: whoever else a message names is unknown, and the commit doesn't land until they stand here.
 const READERS: [&str; 26] = [
@@ -431,6 +441,9 @@ fn reader_at(words: &[String], i: usize) -> Option<&'static str> {
 /// name put into the message would change it). A word for `main`'s with other lines around isn't enough for such a one, nor one for a commit that
 /// changes another of several places with the same lines ([`places`]), and the word of who approved
 /// its difference is no reader's. Whose the commit is nobody can tell from it: all of them have one author, so whoever lands is told who read it.
+///
+/// And there an approver's own word is enough for a difference, too, a merge's as well, whatever the message says of it ([`Words::approved`]): of the
+/// very commit, by one of [`APPROVERS`], and one that says so, `approved` first ([`is_approval`]), as the coordinator reads commits, too.
 pub(crate) fn words(
     dir: &Path,
     base: &str,
@@ -472,26 +485,40 @@ pub(crate) fn words(
     };
     let mains: Vec<Option<String>> = said.iter().map(|(c, ..)| lines(c)).collect();
     let mut all = Words::default();
-    for commit in new_ones(dir, base, tip, main, &["--format=%H"])?.lines() {
-        let message = asked(dir, &["log", "-1", "--format=%B", commit])?;
+    let message_of = |commit: &str| asked(dir, &["log", "-1", "--format=%B", commit]);
+    let approvers = |message: &str| -> Vec<String> {
+        let said = message.lines().filter_map(|l| l.strip_prefix(APPROVED));
+        let who = said.filter_map(|l| l.split([',', ':']).next());
+        who.map(|who| who.trim().to_string()).collect()
+    };
+    if main.is_some() {
+        for commit in new_ones(dir, base, tip, main, &["--format=%H"])?.lines() {
+            let mut of_it = said.iter().filter(|(c, ..)| commit.starts_with(c));
+            let Some((_, who, when)) =
+                of_it.find(|(_, who, when)| APPROVERS.contains(who) && is_approval(when))
+            else {
+                continue;
+            };
+            all.approved.push(commit.to_string());
+            if !approvers(&message_of(commit)?).iter().any(|a| a == who) {
+                all.notes.push(format!(
+                    "{}: `{who}` told of its difference: {when}",
+                    &commit[..12]
+                ));
+            }
+        }
+    }
+    for commit in new_ones(dir, base, tip, main, &["--no-merges", "--format=%H"])?.lines() {
+        let message = message_of(commit)?;
         let (own, own_lines) = (change(dir, commit)?, lines_alone(dir, commit)?);
-        let approved = message.lines().filter_map(|l| l.strip_prefix(APPROVED));
-        let approved: Vec<String> = approved
-            .map(|l| {
-                l.split([',', ':'])
-                    .next()
-                    .unwrap_or_default()
-                    .trim()
-                    .to_string()
-            })
-            .collect();
+        let approved = approvers(&message);
         let named = readers(&message).map_err(|e| format!("{}: {e}", &commit[..12]))?;
         let short = &commit[..12];
         let is_theirs =
             |((c, ..), theirs): &Said| commit.starts_with(c) || theirs.as_ref() == Some(&own);
         if named.is_empty() && main.is_some() {
-            let reads = |((_, who, _), _): &Said| {
-                READERS.contains(who) && !approved.iter().any(|a| a == who)
+            let reads = |((_, who, when), _): &Said| {
+                READERS.contains(who) && !approved.iter().any(|a| a == who) && !is_approval(when)
             };
             // (its own hash says which change it is; another's says so with the place that it changes)
             let its = places(dir, commit)?;
@@ -513,7 +540,9 @@ pub(crate) fn words(
             }
         }
         let named = named.into_iter().map(|r| (r.to_string(), "read it"));
-        let approved = approved.into_iter().map(|a| (a, "approved its difference"));
+        let is_told = all.approved.iter().any(|c| c == commit);
+        let approved = approved.into_iter().filter(|_| !is_told);
+        let approved = approved.map(|a| (a, "approved its difference"));
         for (who, what) in named.chain(approved) {
             let by = |s: &Said| s.0.1 == who;
             if said.iter().zip(&changes).any(|s| by(&s) && is_theirs(&s)) {
@@ -542,6 +571,14 @@ pub(crate) struct Words {
     pub notes: Vec<String>,
     /// The commits for a Lean version's branch that name nobody, and that somebody has read by their own word.
     pub told: Vec<String>,
+    /// Those whose difference one of [`APPROVERS`] has approved by their own word.
+    pub approved: Vec<String>,
+}
+
+/// Whether a word that somebody told whoever lands is an approval, by how it begins.
+fn is_approval(when: &str) -> bool {
+    let rest = when.trim_start().strip_prefix("approved");
+    rest.is_some_and(|rest| !rest.starts_with(|c: char| c.is_alphanumeric()))
 }
 
 /// Whether `c` is a commit's hash, or its beginning: what `git show` takes besides is a branch, which has another commit tomorrow.
@@ -1029,13 +1066,14 @@ const APPROVED: &str = "Difference-Approved: ";
 
 /// spec 004 FR80: what is wrong when a commit of `base..tip` adds a line to DIFFERENCES.md and its
 /// message does not say that the difference is approved ([`APPROVED`]); taking lines out needs no word. A merge adds the
-/// lines that none of its parents has, two versions of one line put together among them.
-pub(crate) fn unapproved(dir: &Path, base: &str, tip: &str) -> Option<String> {
+/// lines that none of its parents has, two versions of one line put together among them. `told`: the commits whose approver has told whoever lands
+/// of them ([`Words::approved`]).
+pub(crate) fn unapproved(dir: &Path, base: &str, tip: &str, told: &[String]) -> Option<String> {
     let range = format!("{base}..{tip}");
     let args = [
         "log",
         "--cc",
-        "--format=%x1e%h%x1f%P%x1f%B%x1f",
+        "--format=%x1e%H%x1f%P%x1f%B%x1f",
         &range,
         "--",
         "DIFFERENCES.md",
@@ -1058,7 +1096,8 @@ pub(crate) fn unapproved(dir: &Path, base: &str, tip: &str) -> Option<String> {
                 l.strip_prefix(APPROVED)
                     .is_some_and(|w| !w.trim().is_empty())
             };
-            (adds && !message.lines().any(word)).then_some(commit)
+            let is_told = told.iter().any(|t| t == commit);
+            (adds && !is_told && !message.lines().any(word)).then_some(&commit[..12])
         })
         .collect();
     (!without.is_empty()).then(|| {
@@ -1161,17 +1200,17 @@ pub(crate) mod tests {
                 "{e}"
             )
         };
-        named(check(&w, "origin/main", "HEAD").unwrap_err());
-        named(land(&w, "main", &[]).unwrap_err());
-        named(land(&w, "lean-4.0.0", &[]).unwrap_err());
+        named(check(&w, "origin/main", "HEAD", None).unwrap_err());
+        named(land(&w, "main", &[], &[]).unwrap_err());
+        named(land(&w, "lean-4.0.0", &[], &[]).unwrap_err());
         assert_eq!((r.at("main"), r.at("lean-4.0.0")), (main, version));
 
         let clean = "faster\n\nTimed on a quiet machine. Read by oracle.";
         git(&w, &["commit", "-q", "--amend", "-m", clean]);
         let tip = git(&w, &["rev-parse", "HEAD"]);
-        check(&w, "origin/main", "HEAD").unwrap();
-        assert_eq!(land(&w, "lean-4.0.0", &[]).as_ref(), Ok(&tip));
-        assert_eq!(land(&w, "main", &[]).as_ref(), Ok(&tip));
+        check(&w, "origin/main", "HEAD", None).unwrap();
+        assert_eq!(land(&w, "lean-4.0.0", &[], &[]).as_ref(), Ok(&tip));
+        assert_eq!(land(&w, "main", &[], &[]).as_ref(), Ok(&tip));
         assert_eq!((r.at("main"), r.at("lean-4.0.0")), (tip.clone(), tip));
     }
 
@@ -1182,23 +1221,23 @@ pub(crate) mod tests {
         let r = Repo::new("bytes");
         let w = r.dir();
         r.commit("c.txt", "c\n", "a commit");
-        assert!(refuse(&w, "HEAD~1", "HEAD").is_ok());
+        assert!(refuse(&w, "HEAD~1", "HEAD", &[]).is_ok());
         let gone = "0123456789012345678901234567890123456789";
         for (base, tip) in [(gone, "HEAD"), ("HEAD~1", gone)] {
-            let e = refuse(&w, base, tip).unwrap_err();
+            let e = refuse(&w, base, tip, &[]).unwrap_err();
             assert!(e.starts_with("git "), "{e}");
             assert!(e.contains("nvalid revision range"), "{e}");
         }
         std::fs::write(w.join("a.bin"), b"bytes\0\xff/srv/quiet/A.lean").unwrap();
         git(&w, &["add", "-A"]);
         git(&w, &["commit", "-q", "-m", "a build's file"]);
-        assert!(refuse(&w, "HEAD~1", "HEAD").is_ok());
+        assert!(refuse(&w, "HEAD~1", "HEAD", &[]).is_ok());
         let mut bytes = b"bytes\0\xff/srv/".to_vec();
         bytes.extend(TEST_TERM.to_uppercase().bytes());
         std::fs::write(w.join("b.bin"), bytes).unwrap();
         git(&w, &["add", "-A"]);
         git(&w, &["commit", "-q", "-m", "another"]);
-        let e = refuse(&w, "HEAD~1", "HEAD").unwrap_err();
+        let e = refuse(&w, "HEAD~1", "HEAD", &[]).unwrap_err();
         assert!(e.contains("changed file #1, a binary one"), "{e}");
     }
 
@@ -1214,8 +1253,8 @@ pub(crate) mod tests {
             std::fs::write(at, "x\n").unwrap();
             git(&w, &["add", "-f", file]);
             git(&w, &["commit", "-q", "-m", "one more file"]);
-            let pushed = refuse(&w, "HEAD~1", "HEAD");
-            let own = check(&w, "HEAD~1", "HEAD");
+            let pushed = refuse(&w, "HEAD~1", "HEAD", &[]);
+            let own = check(&w, "HEAD~1", "HEAD", None);
             assert_eq!(pushed.is_err(), own.is_err(), "{file}");
             git(&w, &["reset", "-q", "--hard", "HEAD~1"]);
             pushed.map_err(|e| assert!(e.contains(file), "{e}"))
@@ -1253,17 +1292,17 @@ pub(crate) mod tests {
         let w = r.dir();
         r.commit("c.txt", "c\n", "one");
         r.commit("d.txt", "d\n", "two");
-        assert!(refuse(&w, "HEAD~2", "HEAD").is_ok());
+        assert!(refuse(&w, "HEAD~2", "HEAD", &[]).is_ok());
         r.commit("c.txt", &format!("on {TEST_TERM}\n"), "three");
         r.commit("c.txt", "c\n", "four");
-        let e = refuse(&w, "HEAD~4", "HEAD").unwrap_err();
+        let e = refuse(&w, "HEAD~4", "HEAD", &[]).unwrap_err();
         assert!(e.contains("c.txt:1 in "), "{e}");
-        assert!(refuse(&w, "HEAD~4", "HEAD~2").is_ok());
+        assert!(refuse(&w, "HEAD~4", "HEAD~2", &[]).is_ok());
         git(&w, &["reset", "-q", "--hard", "HEAD~2"]);
         r.commit("A.olean", "x\n", "three");
         git(&w, &["rm", "-q", "A.olean"]);
         git(&w, &["commit", "-q", "-m", "four"]);
-        let e = refuse(&w, "HEAD~4", "HEAD").unwrap_err();
+        let e = refuse(&w, "HEAD~4", "HEAD", &[]).unwrap_err();
         assert!(e.contains("A.olean"), "{e}");
     }
 
@@ -1274,7 +1313,7 @@ pub(crate) mod tests {
     fn a_merges_own_changes_are_looked_at() {
         let r = Repo::new("merge");
         let w = r.dir();
-        let both = |base: &str| [check(&w, base, "HEAD"), refuse(&w, base, "HEAD")];
+        let both = |base: &str| [check(&w, base, "HEAD", None), refuse(&w, base, "HEAD", &[])];
         r.commit(
             "DIFFERENCES.md",
             "one\ntwo\n",
@@ -1289,7 +1328,7 @@ pub(crate) mod tests {
             );
         }
         assert!(
-            land(&w, "main", &[])
+            land(&w, "main", &[], &[])
                 .unwrap_err()
                 .contains("Difference-Approved")
         );
@@ -1333,7 +1372,7 @@ pub(crate) mod tests {
         std::fs::write(w.join("DIFFERENCES.md"), "one\ntwo, theirs and ours\n").unwrap();
         git(&w, &["add", "."]);
         git(&w, &["commit", "-q", "-m", "a merge"]);
-        assert!(refuse(&w, &base, "HEAD").is_err());
+        assert!(refuse(&w, &base, "HEAD", &[]).is_err());
         git(
             &w,
             &[
@@ -1345,6 +1384,25 @@ pub(crate) mod tests {
             ],
         );
         assert_eq!(both(&base), [Ok(()), Ok(())]);
+    }
+
+    /// spec 004 FR80, spec 006 FR14: `pre-push` asks a version's commits for what their messages lack, and not once more those that `main` has.
+    #[test]
+    fn what_main_has_is_not_asked_again_beside_a_version() {
+        let r = Repo::new("mains-messages");
+        let w = r.dir();
+        let base = git(&w, &["rev-parse", "HEAD"]);
+        r.commit("c.txt", "c\n", "fix a crash");
+        let main = git(&w, &["rev-parse", "HEAD"]);
+        let asked = |main| check(&w, &base, "HEAD", main);
+        assert!(asked(None).unwrap_err().contains("without a `Sweep:"));
+        assert_eq!(asked(Some(&main)), Ok(()));
+        r.commit("d.txt", "d\n", "fix another crash");
+        let own = asked(Some(&main)).unwrap_err();
+        assert!(
+            own.contains("another crash") && !own.contains("fix a crash"),
+            "{own}"
+        );
     }
 
     /// spec 004 FR80: a commit that adds a line to DIFFERENCES.md names who approved it and when, or
@@ -1365,7 +1423,7 @@ pub(crate) mod tests {
             git(&["add", "-A"]);
             git(&["commit", "-q", "-m", message]);
         };
-        let last = || super::unapproved(&dir, "HEAD~1", "HEAD");
+        let last = || super::unapproved(&dir, "HEAD~1", "HEAD", &[]);
         git(&["init", "-q", "."]);
         commit("DIFFERENCES.md", "one\n", "first");
         commit("DIFFERENCES.md", "one\ntwo\n", "two differ");
@@ -1386,7 +1444,7 @@ pub(crate) mod tests {
         assert_eq!(last(), None);
         commit("other.md", "x\n", "other");
         assert_eq!(last(), None);
-        assert!(super::unapproved(&dir, "HEAD~5", "HEAD").is_some());
+        assert!(super::unapproved(&dir, "HEAD~5", "HEAD", &[]).is_some());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

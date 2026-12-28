@@ -525,6 +525,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let ok = || println!("pre-push: OK, {ahead} commit(s) ({head}) on {base} {at}");
     let asked = &Asked::default();
     let before = &git(&["rev-parse", base])?;
+    // (beside a Lean version's branch)
+    let main = (base != "origin/main").then_some("origin/main");
     let documentation = changed.iter().all(|f| crate::commits::is_doc_path(f));
     // spec 004: a Lean module swapped by two crates defines its exports twice (a link error
     // in any binary holding both; Dec 10: 6343478a's slean-data block for Lean.Meta.Tactic.Grind.Extension,
@@ -546,7 +548,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         ),
         (
             "the commits' messages and names",
-            whole(|| crate::commits::check(root, before, "HEAD")),
+            whole(|| crate::commits::check(root, before, "HEAD", main)),
         ),
         (
             "spec-check",
