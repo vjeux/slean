@@ -319,7 +319,9 @@ pub(crate) const TABLE: Table = &[
     ("incr-check --edits", Full(Lake, 1, Merge)),
     (
         "skip-cases --toolchain {toolchain} --stock {stock}",
-        Full(Lake, 1, Cycle),
+        No(
+            "`SLEAN_DEBUG=asked` doesn't know Lean 4.37's tables by module yet, and nothing goes by its records: no build and no edit",
+        ),
     ),
     // Of the edits whose later commands stay as they were, those that a wrong note of what a command read shows first: no other check before a
     // landing sees an answer that's right and comes late.
