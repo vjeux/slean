@@ -4,13 +4,27 @@
 
 use super::known::{Given, RingDiseq, RingEqn, RingIneq};
 use super::linear_m::{get_struct, with_ring_m};
-use super::ring_poly::{RingPoly, power};
+use crate::grind::arith::comm_ring::safe_poly::find_inv_numeral_var;
 use crate::grind::handles::Res;
+use lean_types::init::grind::ring::comm_solver::Expr as RingExpr;
 use lean_types::monad::LinearM;
 use lean_types::prelude::*;
+use slean_base::number::{Integer, Natural};
+use slean_base::ring::{Modulo, Poly as RingPoly};
 use slean_base::sync::Arc;
+use slean_init::tactics::init::grind::ring::comm_solver::{cancel_var, poly_of, power_of_int};
 use slean_meta_arena::grind::linear::cnstr::{RingDiseqCnstr, RingEqCnstr, RingIneqCnstr, RingWhy};
 use slean_meta_arena::grind::shared::shared;
+
+/// `val ^ n`
+pub(super) fn power(val: &Integer, n: &Natural) -> Integer {
+    power_of_int(val, &lean_obj::Nat::from(n))
+}
+
+/// `(lhs.sub rhs).toPoly`
+pub(super) fn difference(lhs: &RingExpr, rhs: &RingExpr) -> RingPoly {
+    poly_of(&RingExpr::sub(lhs.clone(), rhs.clone()), true, Modulo(None))
+}
 
 /// `cleanupDenominators' c getPoly updateCnstr`: in a field of characteristic zero, each variable
 /// with an inverted numeral is cancelled by multiplying through by the numeral's power.
@@ -26,9 +40,10 @@ fn cleanup<C>(
         return Ok(c);
     }
     with_ring_m(m, |r| {
-        while let Some((val, x)) = poly(&c).inverse(r)? {
-            let n = poly(&c).degree_of(&x);
-            let p = poly(&c).times(&power(&val, &n)).cancel(&val, &x);
+        while let Some((val, x)) = find_inv_numeral_var(r, poly(&c))? {
+            let n = poly(&c).max_degree_of(&x);
+            let p = poly(&c).mul_const(&power(&val, &n), Modulo(None));
+            let p = cancel_var(&val, &x, &p);
             let why = RingWhy::CancelDen(Arc::clone(&c), val, x, n);
             c = shared(made(&c, p, why));
         }

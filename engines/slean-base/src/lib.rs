@@ -77,6 +77,8 @@ pub mod regions;
 pub mod replace;
 /// spec 035 FR10: the response files of the C compiler's driver.
 pub mod response;
+/// The monomials and polynomials of `grind`'s ring solver (spec 027 FR82).
+pub mod ring;
 pub mod scoped;
 /// spec 003 FR28: a number that nothing else of the process has.
 pub mod serial;

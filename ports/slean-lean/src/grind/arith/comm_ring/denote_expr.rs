@@ -11,18 +11,16 @@ use super::functions::{
     app, cl, get_add_fn, get_int_cast_fn, get_mul_fn, get_nat_cast_fn, get_neg_fn, get_pow_fn,
     get_sub_fn,
 };
-use crate::grind::arith::comm_ring::types::poly_derivation_p;
 use crate::grind::handles::Res;
 use lean_obj::{Int, Nat, Value};
-use lean_types::init::grind::ring::comm_solver::{
-    Expr as RingExpr, ExprView, Mon, MonView, Poly, PolyView, Power,
-};
+use lean_types::init::grind::ring::comm_solver::{Expr as RingExpr, ExprView};
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::expr::Expr;
-use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
-    DiseqCnstr, EqCnstr, RingApi as _,
-};
+use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::RingApi as _;
 use lean_types::prelude::*;
+use slean_base::number::{Integer, Natural};
+use slean_base::ring::{Mon, Poly, Term};
+use slean_init::tactics::init::grind::ring::comm_solver::number;
 
 names! {
     OF_NAT = "OfNat";
@@ -56,85 +54,58 @@ pub fn denote_num<'a, A: RingOps<'a>>(d: &mut A, k: &Int) -> Res<Expr> {
     }
 }
 
-/// `Power.denoteExpr pw`: the ring variable `x`, raised to `k` unless `k = 1`.
-pub fn denote_power<'a, A: RingOps<'a>>(d: &mut A, pw: &Power) -> Res<Expr> {
+/// `{ x, k }.denoteExpr`: the ring variable `x`, raised to `k` unless `k = 1`.
+fn denote_power<'a, A: RingOps<'a>>(d: &mut A, (x, k): &(Natural, Natural)) -> Res<Expr> {
     let ring = d.get_ring()?;
-    let x = vars_get_bang(PersistentArray::<Expr>::cast_ref(ring.vars()), pw.x());
-    if pw.k() == &Nat::small(1) {
+    let vars = PersistentArray::<Expr>::cast_ref(ring.vars());
+    let x = vars_get_bang(vars, &Nat::from(x));
+    if *k == Natural::ONE {
         return Ok(x);
     }
-    Ok(app(
-        get_pow_fn(d)?,
-        &[&x, &crate::data::vocab::expr::mk_nat_lit(pw.k().clone())],
-    ))
+    let k = crate::data::vocab::expr::mk_nat_lit(number(k));
+    Ok(app(get_pow_fn(d)?, &[&x, &k]))
 }
 
-/// `Mon.denoteExpr mn`.
-pub fn denote_mon<'a, A: RingOps<'a>>(d: &mut A, mn: &Mon) -> Res<Expr> {
-    match mn.view() {
-        MonView::Unit => denote_num(d, &Int::from_i64(1)),
-        MonView::Mult { p, m } => {
-            let mut acc = denote_power(d, p)?;
-            let mut cur = m.clone();
-            loop {
-                let next = match cur.view() {
-                    MonView::Unit => return Ok(acc),
-                    MonView::Mult { p, m } => {
-                        let f = get_mul_fn(d)?;
-                        let pe = denote_power(d, p)?;
-                        acc = app(f, &[&acc, &pe]);
-                        m.clone()
-                    }
-                    MonView::_Phantom(..) => unreachable!(),
-                };
-                cur = next;
-            }
-        }
-        MonView::_Phantom(..) => unreachable!(),
+/// `m.denoteExpr`
+pub fn denote_mon<'a, A: RingOps<'a>>(d: &mut A, m: &Mon) -> Res<Expr> {
+    let powers = m.powers();
+    let Some((first, rest)) = powers.split_first() else {
+        return denote_num(d, &Int::from_i64(1));
+    };
+    let mut acc = denote_power(d, first)?;
+    for power in rest {
+        let f = get_mul_fn(d)?;
+        acc = app(f, &[&acc, &denote_power(d, power)?]);
     }
+    Ok(acc)
 }
 
-/// `Poly.denoteExpr.denoteTerm k mn`.
-fn denote_term<'a, A: RingOps<'a>>(d: &mut A, k: &Int, mn: &Mon) -> Res<Expr> {
-    if k == &Int::from_i64(1) {
-        return denote_mon(d, mn);
+/// `Poly.denoteExpr.denoteTerm k m`.
+fn denote_term<'a, A: RingOps<'a>>(d: &mut A, (k, m): &Term) -> Res<Expr> {
+    if *k == Integer::ONE {
+        return denote_mon(d, m);
     }
     let f = get_mul_fn(d)?;
-    let ke = denote_num(d, k)?;
-    let me = denote_mon(d, mn)?;
-    Ok(app(f, &[&ke, &me]))
+    let k = denote_num(d, &number(k))?;
+    Ok(app(f, &[&k, &denote_mon(d, m)?]))
 }
 
-/// `Poly.denoteExpr p`.
+/// `p.denoteExpr`
 pub fn denote_poly<'a, A: RingOps<'a>>(d: &mut A, p: &Poly) -> Res<Expr> {
-    match p.view() {
-        PolyView::Num { k } => denote_num(d, k),
-        PolyView::Add { k, v, p } => {
-            let mut acc = denote_term(d, k, v)?;
-            let mut cur = p.clone();
-            loop {
-                let next = match cur.view() {
-                    PolyView::Num { k } => {
-                        if k == &Int::from_i64(0) {
-                            return Ok(acc);
-                        }
-                        let f = get_add_fn(d)?;
-                        let ke = denote_num(d, k)?;
-                        return Ok(app(f, &[&acc, &ke]));
-                    }
-                    PolyView::Add { k, v, p } => {
-                        let f = get_add_fn(d)?;
-                        let t = denote_term(d, k, v)?;
-                        acc = app(f, &[&acc, &t]);
-                        p.clone()
-                    }
-                    PolyView::_Phantom(..) => unreachable!(),
-                };
-                cur = next;
-            }
-        }
-        PolyView::_Phantom(..) => unreachable!(),
+    let last = number(p.constant());
+    let Some((first, rest)) = p.terms().split_first() else {
+        return denote_num(d, &last);
+    };
+    let mut acc = denote_term(d, first)?;
+    for term in rest {
+        let f = get_add_fn(d)?;
+        acc = app(f, &[&acc, &denote_term(d, term)?]);
     }
+    if !p.constant().is_zero() {
+        let f = get_add_fn(d)?;
+        acc = app(f, &[&acc, &denote_num(d, &last)?]);
+    }
+    Ok(acc)
 }
 
 /// `denoteExprCore getVar e` (private).
@@ -230,25 +201,14 @@ fn mk_eq<'a, A: RingOps<'a>>(d: &mut A, a: Expr, b: Expr) -> Res<Expr> {
     Ok(Expr::app(Expr::app(Expr::app(c, r.r#type().clone()), a), b))
 }
 
-/// `EqCnstr.denoteExpr c`: `c.p = 0`.
-pub fn eq_cnstr_denote_expr<'a, A: RingOps<'a>>(d: &mut A, c: &EqCnstr) -> Res<Expr> {
-    let p = denote_poly(d, c.p())?;
+/// `c.denoteExpr` of an equation whose polynomial is `p`: `p = 0`.
+pub fn denote_eq<'a, A: RingOps<'a>>(d: &mut A, p: &Poly) -> Res<Expr> {
+    let p = denote_poly(d, p)?;
     let zero = denote_num(d, &Int::from_i64(0))?;
     mk_eq(d, p, zero)
 }
 
-/// `PolyDerivation.denoteExpr d`: its polynomial's.
-pub fn poly_derivation_denote_expr<'a, A: RingOps<'a>>(
-    d: &mut A,
-    pd: &lean_types::lean::meta::tactic::grind::arith::comm_ring::types::PolyDerivation,
-) -> Res<Expr> {
-    denote_poly(d, &poly_derivation_p(pd))
-}
-
-/// `DiseqCnstr.denoteExpr c`: `¬ c.d.p = 0`.
-pub fn diseq_cnstr_denote_expr<'a, A: RingOps<'a>>(d: &mut A, c: &DiseqCnstr) -> Res<Expr> {
-    let p = poly_derivation_denote_expr(d, c.d())?;
-    let zero = denote_num(d, &Int::from_i64(0))?;
-    let eq = mk_eq(d, p, zero)?;
-    Ok(crate::data::vocab::expr3::mk_not(eq))
+/// `c.denoteExpr` of a disequality whose polynomial is `p`: `¬ p = 0`.
+pub fn denote_diseq<'a, A: RingOps<'a>>(d: &mut A, p: &Poly) -> Res<Expr> {
+    Ok(crate::data::vocab::expr3::mk_not(denote_eq(d, p)?))
 }

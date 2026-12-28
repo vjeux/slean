@@ -10,12 +10,13 @@ use crate::sym::arith::functions::{
 };
 use crate::sym::arith::monad::ArithM;
 use lean_obj::{Int, Nat};
-use lean_types::init::grind::ring::comm_solver::{
-    Expr as RingExpr, ExprView, Mon, MonView, Poly, PolyView, Power,
-};
+use lean_types::init::grind::ring::comm_solver::{Expr as RingExpr, ExprView};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
 use lean_types::prelude::*;
+use slean_base::number::{Integer, Natural};
+use slean_base::ring::{Mon as Monomial, Poly as Polynomial, Term};
+use slean_init::tactics::init::grind::ring::comm_solver::number;
 
 type Res<T> = Result<T, Exception>;
 
@@ -58,84 +59,56 @@ pub fn denote_num<'a, A: ArithM<'a>>(d: &mut A, k: &Int) -> Res<Expr> {
     }
 }
 
-/// `denotePower pw`.
-pub fn denote_power<'a, A: ArithM<'a>>(d: &mut A, pw: &Power) -> Res<Expr> {
-    let x = d.get_var(pw.x())?;
-    if pw.k() == &Nat::small(1) {
+/// `denotePower { x, k }`.
+fn denote_power<'a, A: ArithM<'a>>(d: &mut A, (x, k): &(Natural, Natural)) -> Res<Expr> {
+    let x = d.get_var(&Nat::from(x))?;
+    if *k == Natural::ONE {
         return Ok(x);
     }
-    Ok(app(
-        get_pow_fn(d)?,
-        &[&x, &crate::data::vocab::expr::mk_nat_lit(pw.k().clone())],
-    ))
+    let k = crate::data::vocab::expr::mk_nat_lit(number(k));
+    Ok(app(get_pow_fn(d)?, &[&x, &k]))
 }
 
-/// `denoteMon mn`.
-pub fn denote_mon<'a, A: ArithM<'a>>(d: &mut A, mn: &Mon) -> Res<Expr> {
-    match mn.view() {
-        MonView::Unit => denote_num(d, &Int::from_i64(1)),
-        MonView::Mult { p, m } => {
-            let mut acc = denote_power(d, p)?;
-            let mut cur = m.clone();
-            loop {
-                let next = match cur.view() {
-                    MonView::Unit => return Ok(acc),
-                    MonView::Mult { p, m } => {
-                        let f = get_mul_fn(d)?;
-                        let pe = denote_power(d, p)?;
-                        acc = app(f, &[&acc, &pe]);
-                        m.clone()
-                    }
-                    MonView::_Phantom(..) => unreachable!(),
-                };
-                cur = next;
-            }
-        }
-        MonView::_Phantom(..) => unreachable!(),
+/// `denoteMon m`.
+pub fn denote_mon<'a, A: ArithM<'a>>(d: &mut A, m: &Monomial) -> Res<Expr> {
+    let powers = m.powers();
+    let Some((first, rest)) = powers.split_first() else {
+        return denote_num(d, &Int::from_i64(1));
+    };
+    let mut acc = denote_power(d, first)?;
+    for power in rest {
+        let f = get_mul_fn(d)?;
+        acc = app(f, &[&acc, &denote_power(d, power)?]);
     }
+    Ok(acc)
 }
 
-/// `denotePoly.denoteTerm k mn`.
-fn denote_term<'a, A: ArithM<'a>>(d: &mut A, k: &Int, mn: &Mon) -> Res<Expr> {
-    if k == &Int::from_i64(1) {
-        return denote_mon(d, mn);
+/// `denotePoly.denoteTerm k m`.
+fn denote_term<'a, A: ArithM<'a>>(d: &mut A, (k, m): &Term) -> Res<Expr> {
+    if *k == Integer::ONE {
+        return denote_mon(d, m);
     }
     let f = get_mul_fn(d)?;
-    let ke = denote_num(d, k)?;
-    let me = denote_mon(d, mn)?;
-    Ok(app(f, &[&ke, &me]))
+    let k = denote_num(d, &number(k))?;
+    Ok(app(f, &[&k, &denote_mon(d, m)?]))
 }
 
 /// `denotePoly p`.
-pub fn denote_poly<'a, A: ArithM<'a>>(d: &mut A, p: &Poly) -> Res<Expr> {
-    match p.view() {
-        PolyView::Num { k } => denote_num(d, k),
-        PolyView::Add { k, v, p } => {
-            let mut acc = denote_term(d, k, v)?;
-            let mut cur = p.clone();
-            loop {
-                let next = match cur.view() {
-                    PolyView::Num { k } => {
-                        if k == &Int::from_i64(0) {
-                            return Ok(acc);
-                        }
-                        let f = get_add_fn(d)?;
-                        let ke = denote_num(d, k)?;
-                        return Ok(app(f, &[&acc, &ke]));
-                    }
-                    PolyView::Add { k, v, p } => {
-                        let f = get_add_fn(d)?;
-                        let t = denote_term(d, k, v)?;
-                        acc = app(f, &[&acc, &t]);
-                        p.clone()
-                    }
-                    PolyView::_Phantom(..) => unreachable!(),
-                };
-                cur = next;
-            }
-        }
-        PolyView::_Phantom(..) => unreachable!(),
+pub fn denote_poly<'a, A: ArithM<'a>>(d: &mut A, p: &Polynomial) -> Res<Expr> {
+    let last = number(p.constant());
+    let Some((first, rest)) = p.terms().split_first() else {
+        return denote_num(d, &last);
+    };
+    let mut acc = denote_term(d, first)?;
+    for term in rest {
+        let f = get_add_fn(d)?;
+        acc = app(f, &[&acc, &denote_term(d, term)?]);
     }
+    if !p.constant().is_zero() {
+        let f = get_add_fn(d)?;
+        acc = app(f, &[&acc, &denote_num(d, &last)?]);
+    }
+    Ok(acc)
 }
 
 /// `denoteRingExprCore getVarExpr e` (private), the variables given by `var`.
@@ -220,6 +193,7 @@ pub mod dict {
     use crate::sym::arith::functions::dict::{D, F, Kind, getter};
     use lean_obj::closure::Closure;
     use lean_obj::{LArray, Obj, Value};
+    use lean_types::init::grind::ring::comm_solver::{Mon, MonView, Poly, PolyView, Power};
     use lean_types::lean::meta::sym::arith::types::Ring;
 
     fn int_of(o: &Obj) -> Int {

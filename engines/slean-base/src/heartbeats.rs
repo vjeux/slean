@@ -14,16 +14,33 @@ use std::cell::Cell;
 thread_local! {
     /// The objects that Lean would have made of this thread's numbers since [`start_again`].
     static MADE: Cell<u64> = const { Cell::new(0) };
+    /// The cells of its chains, such as a polynomial's terms, since then ([`cells`]).
+    static CELLS: Cell<u64> = const { Cell::new(0) };
 }
 
-/// How many objects Lean would have made of this thread's numbers since [`start_again`].
+/// How many objects Lean would have made of this thread's numbers and chains since [`start_again`].
 pub fn made() -> u64 {
-    MADE.get()
+    MADE.get().wrapping_add(CELLS.get())
 }
 
 /// Counts from 0 again: what there was is in the count of whoever calls this.
 pub fn start_again() {
     MADE.set(0);
+    CELLS.set(0);
+}
+
+/// Lean makes `n` cells of a chain here, whose links stand in one block in the engine.
+#[inline]
+pub fn cells(n: usize) {
+    CELLS.set(CELLS.get().wrapping_add(n as u64));
+}
+
+/// `f`, whose arguments nobody else holds in Lean: its compiled code writes over their cells, so it makes none. (Its numbers count.)
+pub fn in_place<T>(f: impl FnOnce() -> T) -> T {
+    let before = CELLS.get();
+    let made = f();
+    CELLS.set(before);
+    made
 }
 
 #[inline]

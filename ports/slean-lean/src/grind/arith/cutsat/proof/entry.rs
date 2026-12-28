@@ -3,8 +3,10 @@
 
 use super::*;
 use lean_types::Boxed;
+use lean_types::init::grind::ring::comm_solver::Poly as LRingPoly;
 use lean_types::lean::meta::tactic::grind::arith::cutsat::proof::{ContextApi, State, StateApi};
 use lean_types::lean_std::data::hash_map::basic::HashMap;
+use slean_init::tactics::init::grind::ring::comm_solver::{lean_poly as lean_ring_poly, terms_of};
 use slean_rt::containers::HashMapExt as _;
 use slean_rt::containers::hash_map::raw;
 use slean_rt::containers::key::KeyOps;
@@ -22,6 +24,15 @@ impl Declared for Natural {
     }
     fn lean(&self) -> Obj {
         Nat::from(self).into_obj()
+    }
+}
+
+impl Declared for RingPoly {
+    fn of(o: &Obj) -> Self {
+        terms_of(LRingPoly::cast_ref(o))
+    }
+    fn lean(&self) -> Obj {
+        lean_ring_poly(self).into_obj()
     }
 }
 
@@ -48,7 +59,6 @@ macro_rules! declared_objects {
 }
 declared_objects! {
     Term: LinExpr;
-    RingPoly: lean_types::init::grind::ring::comm_solver::Poly;
     RingTerm: RingExpr;
 }
 

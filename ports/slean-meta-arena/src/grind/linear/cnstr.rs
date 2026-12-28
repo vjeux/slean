@@ -10,13 +10,8 @@ use crate::grind::shared::shared;
 use slean_base::heartbeats::{as_int, int, nat_abs};
 use slean_base::linarith::{Poly, combine_multiples};
 use slean_base::number::{Integer, Natural};
+use slean_base::ring::Poly as RingPoly;
 use slean_base::sync::Arc;
-
-/// What a constraint is given by, and the polynomials of its ring.
-pub trait Givens {
-    /// A polynomial of a ring's.
-    type RingPoly;
-}
 
 /// An inequality, as whoever names it has it.
 pub type IneqRef<G> = Arc<IneqCnstr<G>>;
@@ -32,7 +27,7 @@ pub type RingEqRef<G> = Arc<RingEqCnstr<G>>;
 pub type RingDiseqRef<G> = Arc<RingDiseqCnstr<G>>;
 
 /// `IneqCnstr`: `p ≤ 0`, or `p < 0` where it's `strict`.
-pub struct IneqCnstr<G: Givens> {
+pub struct IneqCnstr<G> {
     /// `p`
     pub p: Poly,
     /// `strict`
@@ -42,7 +37,7 @@ pub struct IneqCnstr<G: Givens> {
 }
 
 /// `IneqCnstrProof`
-pub enum IneqWhy<G: Givens> {
+pub enum IneqWhy<G> {
     /// `core`, `notCore`, `coreOfNat`, `notCoreOfNat`, `dec`, `ofEq`, `ofEqOfNat`: what the caller says.
     Given(G),
     /// `ring c lhs`
@@ -64,7 +59,7 @@ pub enum IneqWhy<G: Givens> {
 }
 
 /// `EqCnstr`: `p = 0`
-pub struct EqCnstr<G: Givens> {
+pub struct EqCnstr<G> {
     /// `p`
     pub p: Poly,
     /// `h`
@@ -72,7 +67,7 @@ pub struct EqCnstr<G: Givens> {
 }
 
 /// `EqCnstrProof`
-pub enum EqWhy<G: Givens> {
+pub enum EqWhy<G> {
     /// `core`, `coreCommRing`, `coreOfNat`: what the caller says.
     Given(G),
     /// `neg c`
@@ -86,7 +81,7 @@ pub enum EqWhy<G: Givens> {
 }
 
 /// `DiseqCnstr`: `p ≠ 0`
-pub struct DiseqCnstr<G: Givens> {
+pub struct DiseqCnstr<G> {
     /// `p`
     pub p: Poly,
     /// `h`
@@ -94,7 +89,7 @@ pub struct DiseqCnstr<G: Givens> {
 }
 
 /// `DiseqCnstrProof`
-pub enum DiseqWhy<G: Givens> {
+pub enum DiseqWhy<G> {
     /// `core`, `coreOfNat`: what the caller says.
     Given(G),
     /// `ring c lhs`
@@ -112,7 +107,7 @@ pub enum DiseqWhy<G: Givens> {
 }
 
 /// `UnsatProof`: a constraint without variables that doesn't hold.
-pub enum Unsat<G: Givens> {
+pub enum Unsat<G> {
     /// `diseq c`
     Diseq(DiseqRef<G>),
     /// `lt c`
@@ -120,9 +115,9 @@ pub enum Unsat<G: Givens> {
 }
 
 /// `RingIneqCnstr`: a ring's `p ≤ 0` or `p < 0`, before it's linear.
-pub struct RingIneqCnstr<G: Givens> {
+pub struct RingIneqCnstr<G> {
     /// `p`
-    pub p: G::RingPoly,
+    pub p: RingPoly,
     /// `strict`
     pub strict: bool,
     /// `h`
@@ -130,17 +125,17 @@ pub struct RingIneqCnstr<G: Givens> {
 }
 
 /// `RingEqCnstr`: a ring's `p = 0`.
-pub struct RingEqCnstr<G: Givens> {
+pub struct RingEqCnstr<G> {
     /// `p`
-    pub p: G::RingPoly,
+    pub p: RingPoly,
     /// `h`
     pub why: RingWhy<G, RingEqCnstr<G>>,
 }
 
 /// `RingDiseqCnstr`: a ring's `p ≠ 0`.
-pub struct RingDiseqCnstr<G: Givens> {
+pub struct RingDiseqCnstr<G> {
     /// `p`
-    pub p: G::RingPoly,
+    pub p: RingPoly,
     /// `h`
     pub why: RingWhy<G, RingDiseqCnstr<G>>,
 }
@@ -173,7 +168,7 @@ impl<G, C> RingWhy<G, C> {
     }
 }
 
-impl<G: Givens> Clone for Unsat<G> {
+impl<G> Clone for Unsat<G> {
     fn clone(&self) -> Self {
         match self {
             Unsat::Diseq(c) => Unsat::Diseq(Arc::clone(c)),
@@ -182,7 +177,7 @@ impl<G: Givens> Clone for Unsat<G> {
     }
 }
 
-impl<G: Givens> Unsat<G> {
+impl<G> Unsat<G> {
     /// The constraint.
     pub fn cnstr(&self) -> Cnstr<G> {
         match self {
@@ -193,7 +188,7 @@ impl<G: Givens> Unsat<G> {
 }
 
 /// A constraint of any of the six kinds.
-pub enum Cnstr<G: Givens> {
+pub enum Cnstr<G> {
     /// `IneqCnstr`
     Ineq(IneqRef<G>),
     /// `EqCnstr`
@@ -208,7 +203,7 @@ pub enum Cnstr<G: Givens> {
     RingDiseq(RingDiseqRef<G>),
 }
 
-impl<G: Givens> Clone for Cnstr<G> {
+impl<G> Clone for Cnstr<G> {
     fn clone(&self) -> Self {
         match self {
             Cnstr::Ineq(c) => Cnstr::Ineq(Arc::clone(c)),
@@ -221,7 +216,7 @@ impl<G: Givens> Clone for Cnstr<G> {
     }
 }
 
-impl<G: Givens> Names for Cnstr<G> {
+impl<G> Names for Cnstr<G> {
     fn at(&self) -> usize {
         match self {
             Cnstr::Ineq(c) => Arc::as_ptr(c).addr(),
@@ -270,17 +265,7 @@ impl<G: Givens> Names for Cnstr<G> {
     }
 }
 
-impl<G: Givens> Cnstr<G> {
-    /// A ring's polynomial, where it's a constraint of a ring's.
-    pub fn ring_poly(&self) -> Option<&G::RingPoly> {
-        match self {
-            Cnstr::RingIneq(c) => Some(&c.p),
-            Cnstr::RingEq(c) => Some(&c.p),
-            Cnstr::RingDiseq(c) => Some(&c.p),
-            _ => None,
-        }
-    }
-
+impl<G> Cnstr<G> {
     /// What its proof has of the caller's.
     pub fn given(&self) -> Option<&G> {
         match self {
@@ -306,7 +291,7 @@ impl<G: Givens> Cnstr<G> {
     }
 }
 
-impl<G: Givens> IneqWhy<G> {
+impl<G> IneqWhy<G> {
     fn named(&self) -> [Option<Cnstr<G>>; 2] {
         let ineq = |c: &IneqRef<G>| Some(Cnstr::Ineq(Arc::clone(c)));
         match self {
@@ -321,7 +306,7 @@ impl<G: Givens> IneqWhy<G> {
     }
 }
 
-impl<G: Givens> EqWhy<G> {
+impl<G> EqWhy<G> {
     fn named(&self) -> [Option<Cnstr<G>>; 2] {
         let eq = |c: &EqRef<G>| Some(Cnstr::Eq(Arc::clone(c)));
         match self {
@@ -332,7 +317,7 @@ impl<G: Givens> EqWhy<G> {
     }
 }
 
-impl<G: Givens> DiseqWhy<G> {
+impl<G> DiseqWhy<G> {
     fn named(&self) -> [Option<Cnstr<G>>; 2] {
         let diseq = |c: &DiseqRef<G>| Some(Cnstr::Diseq(Arc::clone(c)));
         match self {
@@ -348,7 +333,7 @@ impl<G: Givens> DiseqWhy<G> {
 
 macro_rules! taken_apart {
     ($($kind:ident: $gone:expr, $named:expr;)*) => { $(
-        impl<G: Givens> Drop for $kind<G> {
+        impl<G> Drop for $kind<G> {
             fn drop(&mut self) {
                 let why = std::mem::replace(&mut self.why, $gone);
                 let named = $named(&why);
@@ -370,7 +355,7 @@ taken_apart! {
 
 /// `c₁` and `c₂`, a lower and an upper bound of one variable, without it (`resolveLowerUpperConflict`); the one without a term, where one
 /// has none.
-pub fn resolved<G: Givens>(c1: &IneqRef<G>, c2: &IneqRef<G>) -> Result<IneqRef<G>, IneqRef<G>> {
+pub fn resolved<G>(c1: &IneqRef<G>, c2: &IneqRef<G>) -> Result<IneqRef<G>, IneqRef<G>> {
     let (a1, _, p1) = c1.p.split().ok_or_else(|| Arc::clone(c1))?;
     let (a2, _, p2) = c2.p.split().ok_or_else(|| Arc::clone(c2))?;
     let size = |a: &Integer| Integer::from(as_int(nat_abs(a)).clone());
@@ -383,7 +368,7 @@ pub fn resolved<G: Givens>(c1: &IneqRef<G>, c2: &IneqRef<G>) -> Result<IneqRef<G
 }
 
 /// `c₂` without `x`, whose coefficient in it is `b`, by the equation `c₁`, where it's `a`, above 0 (`IneqCnstr.applyEq`).
-pub fn ineq_without<G: Givens>(
+pub fn ineq_without<G>(
     a: &Natural,
     x: &Natural,
     c1: &EqRef<G>,
@@ -400,7 +385,7 @@ pub fn ineq_without<G: Givens>(
 }
 
 /// `c₂` without `x`, whose coefficient in it is `a`, by the equation `c₁` (`Poly.substVar`, `EqCnstr.applySubsts`).
-pub fn eq_without<G: Givens>(a: &Integer, x: &Natural, c1: &EqRef<G>, c2: &EqRef<G>) -> EqRef<G> {
+pub fn eq_without<G>(a: &Integer, x: &Natural, c1: &EqRef<G>, c2: &EqRef<G>) -> EqRef<G> {
     let (a, b) = (int(-a), c1.p.coeff(x));
     let (p, q) = (c1.p.terms(), c2.p.terms());
     shared(EqCnstr {
@@ -411,7 +396,7 @@ pub fn eq_without<G: Givens>(a: &Integer, x: &Natural, c1: &EqRef<G>, c2: &EqRef
 
 /// `c₂` without the variable whose coefficient in it is `b` and `a` in the equation `c₁`; `None` where `a` doesn't divide `b` and the module
 /// may have a multiple of something that's 0 (`DiseqCnstr.applyEq?`).
-pub fn diseq_without<G: Givens>(
+pub fn diseq_without<G>(
     a: &Integer,
     c1: &EqRef<G>,
     b: &Integer,
@@ -435,21 +420,21 @@ pub fn diseq_without<G: Givens>(
 }
 
 /// `-c`
-pub fn eq_negated<G: Givens>(c: EqRef<G>) -> EqRef<G> {
+pub fn eq_negated<G>(c: EqRef<G>) -> EqRef<G> {
     let p = c.p.mul(&-Integer::ONE);
     let why = EqWhy::Neg(c);
     shared(EqCnstr { p, why })
 }
 
 /// `-c`
-pub fn diseq_negated<G: Givens>(c: DiseqRef<G>) -> DiseqRef<G> {
+pub fn diseq_negated<G>(c: DiseqRef<G>) -> DiseqRef<G> {
     let p = c.p.mul(&-Integer::ONE);
     let why = DiseqWhy::Neg(c);
     shared(DiseqCnstr { p, why })
 }
 
 /// `c` divided by the greatest common divisor of its coefficients.
-pub fn eq_divided<G: Givens>(c: EqRef<G>) -> EqRef<G> {
+pub fn eq_divided<G>(c: EqRef<G>) -> EqRef<G> {
     let k = c.p.gcd_coeffs();
     if k == Natural::ONE {
         return c;
@@ -463,10 +448,6 @@ pub fn eq_divided<G: Givens>(c: EqRef<G>) -> EqRef<G> {
 mod tests {
     use super::*;
     use crate::grind::named::each;
-
-    impl Givens for Arc<u32> {
-        type RingPoly = ();
-    }
 
     /// spec 027 FR81: a proof of a million steps is freed without a deep stack, one that others name stays, and each fact in it is met once.
     #[test]

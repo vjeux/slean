@@ -12,7 +12,6 @@
 //! What Lean's code puts in a field and a run of `grind` doesn't (a term in `exprs` that has no node)
 //! stays there: [`fill`] only adds, changes and removes entries of its own.
 
-use crate::grind::ac::store;
 use crate::grind::egraph_store::{Apps, EGraphSlot, HeadIndexKey, root_with, store_in, with_store};
 use crate::grind::goal_types::{GoalStateMut, em_field, gs_field};
 use crate::grind::internalize::HeadIndexOps;
@@ -117,27 +116,8 @@ fn edit(goal: Goal, f: impl FnOnce(&mut GoalStateMut)) -> Goal {
     Goal::from_obj(o)
 }
 
-/// `goal` with its AC solver's state changed by `f`, if that has one for it.
-fn with_ac(goal: Goal, f: impl FnOnce(&Obj) -> Option<Obj>) -> Goal {
-    let states = goal.to_goal_state().sstates();
-    let id = super::ac::util::ext_id().min(states.len());
-    let Some(state) = states.get(id).and_then(f) else {
-        return goal;
-    };
-    edit(goal, |gs| {
-        gs.modify_field(
-            gs_field::SSTATES,
-            |s| s.sstates().as_obj(),
-            |a| LArray::<Obj>::from_obj(a).set(id, state).into_obj(),
-        );
-    })
-}
-
 /// `goal` with every Lean field as Lean's `grind` would have it.
 pub(crate) fn fill(goal: Goal) -> Goal {
-    let goal = with_ac(goal, |s| {
-        store::is_behind(s).then(|| store::fill(s.clone()))
-    });
     match store_in(goal.to_goal_state().enode_map()) {
         Some(s) if s.is_behind() || s.solvers_are_behind() => {}
         _ => return goal,
@@ -161,7 +141,6 @@ pub(crate) fn fill(goal: Goal) -> Goal {
 pub(crate) fn take_up(goal: Goal) -> Goal {
     let check = states::crosses_always();
     let goal = if check { fill(goal) } else { goal };
-    let goal = with_ac(goal, |s| store::take_up(s, check));
     let gs = goal.to_goal_state();
     let kept = store_in(gs.enode_map()).filter(|s| s.holds(gs));
     if let Some(kept) = kept
@@ -182,7 +161,8 @@ pub(crate) fn take_up(goal: Goal) -> Goal {
     // (each solver's constraints are what they were, or are made of its fields when somebody asks)
     if let Some(of) = store_in(gs.enode_map()) {
         (made.order, made.linear) = (of.order.clone(), of.linear.clone());
-        made.cutsat = of.cutsat.clone();
+        (made.cutsat, made.ring) = (of.cutsat.clone(), of.ring.clone());
+        made.ac = of.ac.clone();
         made.take_solvers_up(gs.sstates().as_slice());
     }
     if let Some(kept) = kept {
@@ -329,26 +309,38 @@ impl EGraphSlot {
 
     /// Whether a solver has something that its fields haven't.
     fn solvers_are_behind(&self) -> bool {
-        self.order.is_behind() || self.linear.is_behind() || self.cutsat.is_behind()
+        self.order.is_behind()
+            || self.ac.is_behind()
+            || self.linear.is_behind()
+            || self.cutsat.is_behind()
+            || self.ring.is_behind()
     }
 
     /// Whether the solvers' fields in `gs` are as the store left them.
     fn solvers_hold(&self, s: &[Obj]) -> bool {
-        self.order.holds(order_in(s)) && self.linear.holds(s) && self.cutsat.holds(s)
+        self.order.holds(order_in(s))
+            && self.ac.holds(s)
+            && self.linear.holds(s)
+            && self.cutsat.holds(s)
+            && self.ring.holds(s)
     }
 
     /// Forgets what Lean's code changed of the solvers' fields.
     fn take_solvers_up(&mut self, states: &[Obj]) {
         self.order.take_up(order_in(states));
+        self.ac.take_up(states);
         self.linear.take_up(states);
         self.cutsat.take_up(states);
+        self.ring.take_up(states);
     }
 
     /// The solvers' fields, brought up to the store.
     fn fill_solvers(&mut self, gs: &mut GoalStateMut) {
         self.fill_order(gs);
+        self.ac.fill(gs);
         self.linear.fill(gs);
         self.cutsat.fill(gs);
+        self.ring.fill(gs);
     }
 
     /// The order solver's fields, brought up to the store.

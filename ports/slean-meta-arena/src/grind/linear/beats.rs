@@ -3,7 +3,7 @@
 //! of Lean's objects beside, terms and sets of variables, counts by itself, and so does each number that's an object in Lean:
 //! [`slean_base::heartbeats`].)
 
-use super::cnstr::{DiseqRef, Givens, IneqRef};
+use super::cnstr::{DiseqRef, IneqRef};
 
 /// `Poly.eval?`, `satisfied`: of `n` terms.
 pub fn eval(n: usize) -> usize {
@@ -49,13 +49,13 @@ pub const SEARCH: usize = 8;
 pub const ROUND: usize = 11;
 
 /// `getBestLower?` or `getBestUpper?`, of these.
-pub fn bounds<'a, G: Givens + 'a>(all: impl Iterator<Item = &'a IneqRef<G>>) -> usize {
+pub fn bounds<'a, G: 'a>(all: impl Iterator<Item = &'a IneqRef<G>>) -> usize {
     let each = all.map(|c| 2 + eval(c.p.len().saturating_sub(1)));
     5 + each.sum::<usize>()
 }
 
 /// `getDiseqValues`, of these.
-pub fn left_out<'a, G: Givens + 'a>(all: impl Iterator<Item = &'a DiseqRef<G>>) -> usize {
+pub fn left_out<'a, G: 'a>(all: impl Iterator<Item = &'a DiseqRef<G>>) -> usize {
     let each = all.map(|c| 3 + eval(c.p.len().saturating_sub(1)));
     5 + each.sum::<usize>()
 }
