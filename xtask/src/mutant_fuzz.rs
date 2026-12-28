@@ -959,6 +959,12 @@ const KNOWN: &[(&str, Known)] = &[
         "string_imp.lean",
         Known::Slow("4294967296 written for 10 at 114"),
     ),
+    // Difference-Approved: coordinator, Dec 28 2026. `Substring.Raw.dropRight` of 4294967296: each step reads a text, and in the editor each read is told
+    // to the server (0.08 µs a step). Stock Lean is through after some 10 s; as a file both take 8.
+    (
+        "string_imp2.lean",
+        Known::Slow("4294967296 written for 4 at 1841; '\\t' inserted at 1484"),
+    ),
 ];
 
 /// Lines that slean says beyond the reference's on one edit of one test, and that are known: the test's file, a part of its text that only that edit
