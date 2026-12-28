@@ -802,9 +802,12 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     let st = if !has_leanchecker {
         None
     } else {
+        // (only a build with AddressSanitizer reads it)
+        let (of_sanitizer, says) = slean_oracle::slean::ON_ITS_OWN_STACK;
         Some(
             slean_oracle::toolchain::users_command(bin.join(&lc_name))
                 .arg("Init.Data.Nat.Basic")
+                .env(of_sanitizer, says)
                 .env(
                     "PATH",
                     std::env::join_paths(paths).map_err(|e| e.to_string())?,
