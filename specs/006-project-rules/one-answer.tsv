@@ -515,7 +515,7 @@ number-cut	ports/slean-lean/src/tactic_do/vc_gen/rule_construction.rs	4
 number-cut	ports/slean-lean/src/tactic_do/vc_gen/solve.rs	4
 number-cut	ports/slean-lean/src/tactic_do/vc_gen/util.rs	1
 number-cut	ports/slean-lean/src/tactic_meta/elab/tactic/auto_try.rs	1
-number-cut	ports/slean-lean/src/tactic_meta/elab/tactic/try.rs	4
+number-cut	ports/slean-lean/src/tactic_meta/elab/tactic/try.rs	1
 number-cut	ports/slean-lean/src/tactic_meta/grind_elab/ext_startup.rs	1
 number-cut	ports/slean-lean/src/tactic_meta/meta/tactic/cbv/cbv_simproc.rs	1
 number-cut	ports/slean-lean/src/tactic_meta/meta/tactic/cbv/control_flow.rs	2
@@ -620,7 +620,6 @@ number-end	ports/slean-lean/src/env/scoped_env_extension/derived.rs	2
 number-end	ports/slean-lean/src/grind/arith/comm_ring/proof.rs	1
 number-end	ports/slean-lean/src/grind/arith/linear/proof.rs	1
 number-end	ports/slean-lean/src/grind/e_match_diagnostics.rs	1
-number-end	ports/slean-lean/src/grind/theorems/derived.rs	1
 number-end	ports/slean-lean/src/meta/generic/derived.rs	1
 number-end	ports/slean-lean/src/meta/k_expr_map/derived.rs	1
 number-end	ports/slean-lean/src/meta/lazy_discr_tree.rs	3
