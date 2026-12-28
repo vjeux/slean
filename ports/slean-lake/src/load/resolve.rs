@@ -1078,15 +1078,18 @@ fn run_post_update_hooks(lg: &Logger, pkg: &Obj, ctx: &Obj) -> Lio<()> {
         "{}: running post-update hooks",
         pkg_pretty_name(pkg)
     ));
-    for hook in hooks.iter() {
-        // `hook.get.fn pkg : LakeT LogIO PUnit` (`PostUpdateFn`), applied to the context, an
-        // empty log and the world, lifted into `LoggerIO` (`ELogT.replayLog`).
-        let f = Closure::from_obj(hook.clone());
-        let empty_log = LArray::<Obj>::new().into_obj();
-        let r = f.into_apply(vec![pkg.clone(), ctx.clone(), empty_log, Obj::boxed(0)]);
-        lg.replay(r)?;
-    }
-    Ok(())
+    // spec 035 FR53: what they would download may come from slean's channel instead
+    crate::cdn::before_hooks(ctx, pkg, || {
+        for hook in hooks.iter() {
+            // `hook.get.fn pkg : LakeT LogIO PUnit` (`PostUpdateFn`), applied to the context, an
+            // empty log and the world, lifted into `LoggerIO` (`ELogT.replayLog`).
+            let f = Closure::from_obj(hook.clone());
+            let empty_log = LArray::<Obj>::new().into_obj();
+            let r = f.into_apply(vec![pkg.clone(), ctx.clone(), empty_log, Obj::boxed(0)]);
+            lg.replay(r)?;
+        }
+        Ok(())
+    })
 }
 
 /// `Lake.Workspace.updateAndMaterialize ws toUpdate leanOpts updateToolchain`: updates the

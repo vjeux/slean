@@ -5,6 +5,7 @@
 
 pub(super) mod another_slean;
 pub(super) mod own_directories;
+pub(super) mod update_hook;
 
 use super::{command_in, comparable, copy_tree, git, run_in, write};
 use std::collections::BTreeMap;

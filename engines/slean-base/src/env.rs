@@ -110,6 +110,9 @@ pub fn temp_dir() -> PathBuf {
 /// A variable that a program names (`IO.getEnv`), or a file of slean's: what the run was given, else what the process
 /// has. One of slean's own is a [`Var`].
 pub fn any(name: &std::ffi::OsStr) -> Option<OsString> {
+    if let Some((_, value)) = TOLD.with_borrow(|t| t.filter(|(told, _)| name == *told)) {
+        return Some(value.into());
+    }
     let own = name
         .to_str()
         .and_then(|n| OF_THE_RUN.get().and_then(|ask| ask(n)));
@@ -117,6 +120,18 @@ pub fn any(name: &std::ffi::OsStr) -> Option<OsString> {
         Some(value) => value.map(OsString::from),
         None => of_the_process(name),
     }
+}
+
+thread_local! {
+    /// What this thread's code finds one variable set to, whatever the run has ([`telling`]).
+    static TOLD: std::cell::RefCell<Option<(&'static str, &'static str)>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Runs `f`, a program's code, which finds the variable `name` set to `value` where it asks by [`any`]. Nobody else does: no other thread, and no program that
+/// it starts.
+pub fn telling<R>(name: &'static str, value: &'static str, f: impl FnOnce() -> R) -> R {
+    let _told = crate::scoped::replace(&TOLD, Some((name, value)));
+    f()
 }
 
 /// What the process has the variable `name` set to, whatever the run was given: for what the system or another program
@@ -894,6 +909,30 @@ mod tests {
         assert_eq!(LEAN_PATH.text().as_deref(), Some("/lib"));
         assert_eq!(any("LEAN_PATH".as_ref()), Some("/lib".into()));
         assert!(!LEAN_NUM_THREADS.is_set());
+    }
+
+    /// spec 035 FR53: code that's told of a variable finds what it's told, whatever the run or the process has, as long as it runs and on its own thread
+    /// alone; a program that's started meanwhile isn't told.
+    #[test]
+    fn code_that_is_told_of_a_variable_finds_that() {
+        let ask = |name: &str| any(name.as_ref());
+        let before = ask("PATH");
+        assert!(before.is_some() && ask("OF_NOBODY").is_none());
+        telling("OF_NOBODY", "1", || {
+            assert_eq!(
+                (ask("OF_NOBODY"), ask("PATH")),
+                (Some("1".into()), before.clone())
+            );
+            let asks = || any("OF_NOBODY".as_ref());
+            assert_eq!(crate::sync::scope(|s| s.spawn(asks).join().unwrap()), None);
+            assert_eq!(of_the_process("OF_NOBODY".as_ref()), None);
+            telling("PATH", "2", || assert_eq!(ask("PATH"), Some("2".into())));
+            assert_eq!(
+                (ask("OF_NOBODY"), ask("PATH")),
+                (Some("1".into()), before.clone())
+            );
+        });
+        assert_eq!((ask("OF_NOBODY"), ask("PATH")), (None, before));
     }
 
     /// spec 044 FR12: a run that is given another value for what is settled for the process can't be one of its own:

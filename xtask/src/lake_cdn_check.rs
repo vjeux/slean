@@ -44,6 +44,8 @@ pub const USAGE: &str = "  lake-cdn-check [--slean BIN] [--reference LAKE]
       A server that gives a file of the channel wrong, old, cut off, late or not at all, builds that
       download at once and builds killed meanwhile leave every build right (FR39). Nor does it matter where
       the workspace or the dependency says it keeps its files (spec 031 FR135).
+      `lake update` brings a package called `mathlib` from the channel and tells its post-update hook alone not to download it, where the channel
+      has what the manifest pins; else the hook hears of nothing (FR53).
       BIN is a slean toolchain's lake (default target/slean-toolchain/bin/lake), LAKE Lean's
       (default $LEAN_SYSROOT/bin/lake).
 ";
@@ -861,6 +863,17 @@ pub fn run(args: &Args) -> Result<(), String> {
         "15. directories of a package's own     {}",
         if wrong.is_empty() {
             "from the channel where the package sets none, else compiled, as stock Lake's"
+        } else {
+            "WRONG"
+        }
+    );
+    failures.extend(wrong);
+    // 18. `lake update` where a package's own hook would download it (spec 035 FR53): see [`downloads::update_hook`].
+    let wrong = downloads::update_hook::wrong(&setting)?;
+    println!(
+        "18. lake update, and Mathlib's hook    {}",
+        if wrong.is_empty() {
+            "it comes from the channel and the hook is told, else as stock Lake's"
         } else {
             "WRONG"
         }

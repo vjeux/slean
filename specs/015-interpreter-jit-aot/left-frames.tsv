@@ -60,6 +60,7 @@ slean-base	panic	CATCHING	thread-local	noted	put back
 slean-base	panic	SHELL	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-base	panic	SINK	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-base	printed	NOTED	thread-local	noted	put back
+slean-base	env	TOLD	thread-local	undone	replaced for the extent of a call (`slean_base::scoped::replace`)
 slean-base	scoped	IF_LEFT	thread-local	undone	the list of what is to be done itself
 slean-base	stack	CUT	thread-local	undone	a second stack's own, put back by `second_stack::evaluate`
 slean-base	stack	END	thread-local	undone	a second stack's own, put back by `second_stack::evaluate`

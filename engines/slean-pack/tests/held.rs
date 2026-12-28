@@ -220,6 +220,23 @@ fn an_installed_pack_stands_for_the_modules_of_its_directory_s_package() {
             assert_eq!(is, has.contains(&below.into()), "{name} in {dir:?}");
         }
     }
+    // Whether each of them is what the pack holds: none is once there's a file of its own, whoever's it is, but for those of another package's.
+    let id = slean_base::hash::hex(&Pack::of_bytes(raw.clone()).unwrap().content_id);
+    let is_whole = |package: &str| held::is_as_installed(&lib(package), &id[..32]);
+    assert!(is_whole("a") && is_whole("b"));
+    assert!(!held::is_as_installed(&lib("a"), &"0".repeat(32)) && !is_whole("no such package"));
+    for own in ["A/M.olean", "A/M.slean", "A.olean"] {
+        let file = lib("a").join(own);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, "").unwrap();
+        assert!(!is_whole("a") && is_whole("b"), "{own}");
+        std::fs::remove_file(&file).unwrap();
+        assert!(is_whole("a"), "{own}");
+    }
+    std::fs::create_dir_all(lib("a").join("B")).unwrap();
+    std::fs::write(lib("a").join("B/M.olean"), "").unwrap();
+    assert!(is_whole("a"));
+    std::fs::remove_dir_all(lib("a").join("B")).unwrap();
     // (a number has the files that the text of it has, and a string that is no text none that a pack stands for)
     let n = [lib("n")];
     let is_there = |module: &[names::Part<'_>]| {

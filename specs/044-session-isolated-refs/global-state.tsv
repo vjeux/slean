@@ -20,6 +20,7 @@ slean-base	env	LOG	static	immutable	what the process has `SLEAN_LOG` set to, rea
 slean-base	env	OFF	static	immutable	what the process has `SLEAN_OFF` set to, read once (spec 007 FR13): a run that is given another value gets a process of its own (spec 044 FR12)
 slean-base	env	TUNE	static	immutable	what the process has `SLEAN_TUNE` set to, read once (spec 007 FR13): a run that is given another value gets a process of its own (spec 044 FR12)
 slean-base	env	DEBUG	static	immutable	what the process has `SLEAN_DEBUG` set to, read once (spec 007 FR13): a run that is given another value gets a process of its own (spec 044 FR12)
+slean-base	env	TOLD	thread-local	thread	what one piece of code finds one variable set to while it runs on this thread (spec 035 FR53): put back when it returns or is left
 slean-base	env::rechecking	ON	once	immutable	slean's own debug, log or tuning switch (`SLEAN_DEBUG=recheck`): read once from the process environment
 slean-base	olean_only	O	once	immutable	a setting read once from the process environment or configuration, before any session
 slean-base	printed	NOTED	thread-local	thread	the proof-term cache keys this thread stored inside the isolated actions it is running (spec 017 FR48), each action's dropped when it ends: plain bytes, no Lean object
