@@ -1,3 +1,4 @@
+import Lean.Meta.DiscrTree.Util
 import Lean.Meta.Tactic.Simp.SimpTheorems
 /-! # A lemma that takes out another one leaves the trees as they are
 
