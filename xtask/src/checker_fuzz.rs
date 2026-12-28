@@ -12,10 +12,10 @@
 
 use rayon::prelude::*;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::time::{Duration, Instant};
 
 use slean_oracle::asked::Cases;
+use slean_oracle::process::{self, Exit, Spec};
 use slean_oracle::toolchain::users_command;
 
 /// How many groups a run makes when it is not told.
@@ -24,6 +24,10 @@ const CASES: usize = 200;
 const CHUNK: u64 = 10;
 /// Past it a checker that has not answered is taken to never answer.
 const LIMIT: Duration = Duration::from_secs(120);
+/// And one that is asked, past this much memory (KiB): modules that nobody has checked can make a checker grow until the machine has no more (Dec 28).
+/// It decides about no answer that there is: a question that has one takes half a GiB at most. (Who writes the modules may have what the oracle gives
+/// any program.)
+const MEMORY: u64 = 2 << 20;
 /// How many questions that are answered otherwise are shown.
 const SHOWN: usize = 10;
 
@@ -122,11 +126,19 @@ enum Answer {
     No(String),
     /// It crashed: how.
     None(String),
-    /// It didn't end in time.
+    /// It had none by the end of its time or of its memory: which.
     Late(String),
 }
 
 impl Answer {
+    /// That of a program that ended so.
+    fn at(exit: &Exit, said: &str) -> Answer {
+        match exit.limit() {
+            true => Answer::Late(exit.to_string()),
+            false => Answer::of(exit.code(), said),
+        }
+    }
+
     fn of(code: Option<i32>, said: &str) -> Answer {
         let panics = said.lines().any(|l| l.starts_with("PANIC at "));
         let said = said.trim().lines().take(3).collect::<Vec<_>>().join(" / ");
@@ -220,31 +232,40 @@ fn verdict(q: &Question, stock: &Answer, slean: &Answer) -> Verdict {
     }
 }
 
-/// `program` of the toolchain that has `lean`, its own `bin` first in `PATH`: stock Lean's `leanchecker` runs the `lean` that it finds there.
-fn beside(lean: &Path, program: &str) -> Command {
-    let mut cmd = users_command(&lean.with_file_name(program));
+/// `program` of the toolchain that has `lean`, its own `bin` first in `PATH`: stock Lean's `leanchecker` runs the `lean` that it finds there. It has
+/// [`LIMIT`], and all that it started ends with it.
+fn beside(lean: &Path, program: &str, dir: &Path) -> Spec {
+    let cmd = users_command(lean.with_file_name(program));
+    let mut spec = Spec::new(cmd.get_program(), dir).timeout(LIMIT);
+    spec.env = cmd
+        .get_envs()
+        .map(|(k, v)| (k.into(), v.map(Into::into)))
+        .collect();
     let bin = lean.parent().map(Path::to_path_buf);
     let rest = std::env::var_os("PATH").unwrap_or_default();
     let dirs = bin.into_iter().chain(std::env::split_paths(&rest));
-    cmd.env("PATH", std::env::join_paths(dirs).unwrap_or_default());
-    cmd
+    spec.env("PATH", std::env::join_paths(dirs).unwrap_or_default())
+}
+
+/// How `spec` ends, and what it says, which goes through the file `log`.
+fn end_of(spec: &Spec, log: &Path) -> Result<(Exit, String), String> {
+    let exit = process::run(spec, log)?.exit;
+    let said = std::fs::read(log).map_err(|e| format!("{}: {e}", log.display()))?;
+    let _ = std::fs::remove_file(log);
+    Ok((exit, String::from_utf8_lossy(&said).into_owned()))
 }
 
 /// Has stock Lean write modules to `dir`, by the program `file` with `args`.
 fn write(stock: &Path, file: &Path, dir: &Path, args: &[u64]) -> Result<(), String> {
-    let mut cmd = beside(stock, "lean");
-    cmd.arg("--run").arg(file).arg(dir);
-    cmd.args(args.iter().map(u64::to_string));
-    let out = crate::ide_smoke::output_within(cmd, LIMIT)?;
-    if out.status.success() {
-        return Ok(());
+    let spec = beside(stock, "lean", dir).arg("--run").arg(file).arg(dir);
+    let spec = spec.args(args.iter().map(u64::to_string));
+    let first = args.first().copied().unwrap_or_default();
+    let stem = file.file_stem().unwrap_or_default().display();
+    let (exit, said) = end_of(&spec, &dir.join(format!("{stem}-{first}.log")))?;
+    match exit {
+        Exit::Code(0) => Ok(()),
+        _ => Err(format!("{} {args:?}: {exit}: {said}", file.display())),
     }
-    let said = String::from_utf8_lossy(&out.stderr);
-    Err(format!(
-        "{} {args:?}: {}: {said}",
-        file.display(),
-        out.status
-    ))
 }
 
 /// What's asked of `group`, whose modules stock Lean wrote to `dir`; they're put into slean's other two forms.
@@ -303,7 +324,8 @@ pub fn run(
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
 
-    let room = || slean_oracle::room::at_once(512 * slean_oracle::room::MIB, 32);
+    // (any of them can grow to its limit, and by a GiB more until somebody looks: that's twice a second)
+    let room = || slean_oracle::room::at_once((MEMORY << 10) + slean_oracle::room::GIB, 32);
     let jobs = jobs.unwrap_or_else(room);
     let pool = rayon::ThreadPoolBuilder::new()
         .num_threads(jobs)
@@ -337,55 +359,62 @@ pub fn run(
         questions.extend(its?);
     }
     let random = questions.len();
-    let mut questions: Vec<(Question, Form)> = (questions.into_iter().enumerate())
-        .map(|(i, q)| (q, Form::of(i)))
+    // Each with the forms in which slean is asked: stock Lean is asked once.
+    let mut questions: Vec<(Question, Vec<Form>)> = (questions.into_iter().enumerate())
+        .map(|(i, q)| (q, vec![Form::of(i)]))
         .collect();
-    let over = over?;
-    for form in Form::ALL {
-        questions.extend(over.iter().map(|q| (q.clone(), form)));
-    }
+    questions.extend(over?.into_iter().map(|q| (q, Form::ALL.to_vec())));
+    let all: usize = questions.iter().map(|(_, forms)| forms.len()).sum();
     println!(
         "checker-fuzz: {random} questions about {count} groups, {} over an import that's wrong, {jobs} at once",
-        questions.len() - random
+        all - random
     );
-    let ask = |lean: &Path, q: &Question, form: Form| {
+    let ask = |lean: &Path,
+               (number, q): (usize, &Question),
+               form: Form,
+               who: &str|
+     -> Result<Answer, String> {
         let (program, args) = q.command();
-        let mut cmd = beside(lean, program);
-        cmd.args(args)
-            .current_dir(&dir)
-            .env("LEAN_PATH", form.path(&dir, &q.group));
-        match crate::ide_smoke::output_within(cmd, LIMIT) {
-            Ok(o) => {
-                let said = [o.stdout, o.stderr].concat();
-                Answer::of(o.status.code(), &String::from_utf8_lossy(&said))
-            }
-            Err(e) => Answer::Late(e),
-        }
+        let spec = beside(lean, program, &dir).args(args);
+        let mut spec = spec.env("LEAN_PATH", form.path(&dir, &q.group));
+        spec.max_rss_kb = MEMORY;
+        let (exit, said) = end_of(&spec, &dir.join(format!("{number}-{who}-{form:?}.log")))?;
+        Ok(Answer::at(&exit, &said))
     };
-    let found: Vec<(Answer, Verdict)> = pool.install(|| {
-        questions
-            .par_iter()
-            .map(|(q, form)| {
-                // (now and then stock Lean's ends by a signal, and gives the same question an answer the next time)
-                let a = match ask(&stock.lean, q, Form::Files) {
-                    Answer::None(_) => ask(&stock.lean, q, Form::Files),
-                    a => a,
-                };
-                let b = ask(&slean.lean, q, *form);
-                let verdict = verdict(q, &a, &b);
-                (a, verdict)
-            })
-            .collect()
+    let found: Result<Vec<(Answer, Vec<Verdict>)>, String> = pool.install(|| {
+        let its = questions.par_iter().enumerate();
+        its.map(|(i, (q, forms))| {
+            // (now and then stock Lean's ends by a signal, and gives the same question an answer the next time)
+            let a = match ask(&stock.lean, (i, q), Form::Files, "stock")? {
+                Answer::None(_) => ask(&stock.lean, (i, q), Form::Files, "stock")?,
+                a => a,
+            };
+            let each = |form: &Form| {
+                let b = ask(&slean.lean, (i, q), *form, "slean")?;
+                Ok(verdict(q, &a, &b))
+            };
+            let verdicts: Result<Vec<_>, String> = forms.iter().map(each).collect();
+            Ok((a, verdicts?))
+        })
+        .collect()
     });
+    let found = found?;
 
     let mut key = slean_oracle::hash::KeyBuilder::new("checker-fuzz");
     key.u64(first).u64(count);
     key.file(&groups)?.file(&over_imports)?;
     let mut said = Cases::new(key.finish());
-    let is_yes = |(a, _): &&(Answer, Verdict)| *a == Answer::Yes;
-    let accepted = found.iter().filter(is_yes).count();
+    let is_yes = |(a, _): &&(Answer, Vec<Verdict>)| *a == Answer::Yes;
+    let accepted: usize = found.iter().filter(is_yes).map(|(_, v)| v.len()).sum();
     let mut known = std::collections::BTreeMap::<&str, usize>::new();
-    for ((q, form), (_, verdict)) in questions.iter().zip(&found) {
+    let each = questions
+        .iter()
+        .zip(&found)
+        .flat_map(|((q, forms), (_, v))| {
+            let each = forms.iter().zip(v);
+            each.map(move |(form, verdict)| (q, form, verdict))
+        });
+    for (q, form, verdict) in each {
         let name = format!("{} ({form:?})", q.name());
         match verdict {
             Verdict::Right => {}
@@ -411,7 +440,7 @@ pub fn run(
     }
     println!(
         "{count} groups, {} questions: stock Lean's says yes to {accepted}, {} are answered otherwise, {} left out",
-        questions.len(),
+        all,
         said.wrong.len(),
         said.left_out.len()
     );
@@ -510,6 +539,42 @@ mod tests {
             assert!(matches!(asked(&Answer::Yes, &twice), Verdict::Known(_)));
             assert!(is_wrong(asked(&twice, &Answer::Yes)));
         }
+    }
+
+    /// spec 040 FR134: past its time or its memory a checker has given no answer, whatever it had said by then: official Lean's leaves the question
+    /// out, and slean's is wrong.
+    #[test]
+    fn who_is_ended_by_a_limit_has_given_no_answer() {
+        let q = Question::of("W51", "W51M1\t").unwrap();
+        for exit in [Exit::Memory, Exit::Timeout, Exit::Deadlock] {
+            let ended = Answer::at(&exit, "uncaught exception: no");
+            assert_eq!(ended, Answer::Late(exit.to_string()));
+            for slean in [Answer::Yes, Answer::No("no".into())] {
+                assert!(matches!(verdict(&q, &ended, &slean), Verdict::LeftOut(_)));
+            }
+            for stock in [Answer::Yes, Answer::No("no".into())] {
+                assert!(matches!(verdict(&q, &stock, &ended), Verdict::Wrong(_)));
+            }
+        }
+        assert_eq!(Answer::at(&Exit::Code(0), ""), Answer::Yes);
+        assert!(matches!(Answer::at(&Exit::Signal(11), ""), Answer::None(_)));
+    }
+
+    /// spec 040 FR134: a program that grows without an end is ended, with what it started, and that's no answer.
+    #[test]
+    fn a_program_that_grows_is_ended() {
+        let dir = std::env::temp_dir().join(format!("checker-fuzz-grows-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // (`leanchecker` runs a `lean`, and that's the one that grows)
+        let grows = "sh -c 'x=$(head -c 60000000 /dev/zero | tr \"\\000\" x); sleep 4; true'; true";
+        let mut spec = Spec::new("sh", &dir).args(["-c", grows]).timeout(LIMIT);
+        spec.max_rss_kb = 40 << 10;
+        let (exit, said) = end_of(&spec, &dir.join("log")).unwrap();
+        assert_eq!(
+            Answer::at(&exit, &said),
+            Answer::Late(Exit::Memory.to_string())
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// spec 040 FR134: a crash is no refusal.
