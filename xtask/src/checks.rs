@@ -996,34 +996,35 @@ fn changed(root: &Path, base: &str, commit: &str) -> Result<String, String> {
     crate::git::out(root, &["diff", "--name-only", "--no-renames", base, commit])
 }
 
-/// spec 004 FR79: how many seconds each check of a landing's took (Dec 27 2026, 192 processors, with the machine's other checks beside it). A landing's
+/// spec 004 FR79: how many seconds each check of a landing's took, on 160 to 176 processors with the machine's other checks beside it: what three of four
+/// were through in, of the 20 landings of Dec 28, 2026. A landing's
 /// checks take less than [`AT_MOST`] seconds by the clock, all together, on [`MACHINES`] machines side by side ([`planned`]): a check comes in
 /// only for another one that goes to the cycle, which asks all of them on `main` all the time. (vjeux, Dec 27: "I SPECIFICALLY asked that the
 /// checks be less than 5 minutes. We have the cycle in the background that does bigger checks and bisects.")
 const SECONDS: &[(&str, u64)] = &[
-    ("oracle slean-tests", 142),
-    ("oracle ir-fuzz", 97),
-    ("lints", 145),
-    ("rt-tests", 85),
-    ("oracle meta-fuzz", 74),
+    ("oracle slean-tests", 174),
+    ("oracle ir-fuzz", 122),
+    ("lints", 150),
+    ("rt-tests", 139),
+    ("oracle meta-fuzz", 103),
     ("byname-check", 9),
-    ("lake-tests-check", 60),
-    ("own-files-check", 40),
-    ("incr-check --edits", 40),
-    ("oracle elab-fuzz", 26),
-    ("grammar-gen", 23),
-    ("oracle soundness-corpus --filter tests/soundness/lean/", 20),
+    ("lake-tests-check", 50),
+    ("own-files-check", 56),
+    ("incr-check --edits", 106),
+    ("oracle elab-fuzz", 17),
+    ("grammar-gen", 26),
+    ("oracle soundness-corpus --filter tests/soundness/lean/", 50),
     ("oracle soundness-corpus --exclude tests/", 14),
-    ("selftests", 9),
-    ("lake-catalog-check", 7),
-    ("lake-custom-check", 7),
-    ("lsp-replay --versions --root", 6),
-    ("lsp-replay --versions --modules", 3),
-    ("lake-archive-check", 5),
-    ("oracle soundness-fuzz", 5),
+    ("selftests", 28),
+    ("lake-catalog-check", 40),
+    ("lake-custom-check", 18),
+    ("lsp-replay --versions --root", 9),
+    ("lsp-replay --versions --modules", 7),
+    ("lake-archive-check", 15),
+    ("oracle soundness-fuzz", 7),
     ("unsafe-report", 3),
-    ("concurrency-check", 3),
-    ("global-state", 3),
+    ("concurrency-check", 5),
+    ("global-state", 5),
     ("lossy-check", 2),
     ("env-check", 2),
     ("import-doors", 3),
@@ -1031,7 +1032,7 @@ const SECONDS: &[(&str, u64)] = &[
     ("one-answer", 1),
     ("stock-names", 1),
     ("c-functions", 1),
-    ("proof-check --ties", 4),
+    ("proof-check --ties", 6),
     // (where numbers change; 75 for the five families of numbers alone)
     ("oracle kernel-fuzz", 90),
     ("oracle export-fuzz", 30),
@@ -1041,6 +1042,7 @@ const SECONDS: &[(&str, u64)] = &[
     ("oracle registers", 200),
     // (of six crates that the commits change, compiled while the toolchain is being built)
     ("crate-tests", 165),
+    ("crate-tests xtask", 35),
     // (all of them: several are checked at once)
     ("proof-check", 60),
 ];
@@ -1245,10 +1247,11 @@ fn of_a_landing<'a>(
     asked
 }
 
-/// How long `row` takes in a landing, by [`SECONDS`].
+/// How long `row` takes in a landing, by the line of [`SECONDS`] that has most of its words.
 fn seconds(row: &str) -> u64 {
     let of = SECONDS.iter().filter(|(first, _)| begins(row, first));
-    of.map(|(_, s)| *s).max().unwrap_or(AT_MOST)
+    let own = of.max_by_key(|(first, _)| first.len());
+    own.map_or(AT_MOST, |(_, s)| *s)
 }
 
 /// How many machines `rows` need to be through in less than [`AT_MOST`] seconds: [`MACHINES`], or as many more as the tests of the crates ask for. (Dec 28:
@@ -2155,7 +2158,7 @@ pub(crate) fn no_cores() {
 
 /// spec 040 FR118: what the checks hold at most, in GiB, all of a check's processes together, on 176 processors: the first line whose text
 /// is in the check's own holds for it, and a check without one holds [`LITTLE`]. Each check says at its end what it held ([`Found::gib`]).
-const HOLD: [(&str, u64); 45] = [
+const HOLD: [(&str, u64); 47] = [
     (
         "oracle slean-tests --strict --no-latest --slean {lean} --slean-env SLEAN_DEBUG=recheck",
         64,
@@ -2168,7 +2171,8 @@ const HOLD: [(&str, u64); 45] = [
     ),
     ("oracle elab-fuzz", 48),
     ("oracle match-fuzz", 128),
-    ("oracle meta-fuzz", 48),
+    ("oracle meta-fuzz", 54),
+    ("oracle ir-fuzz", 22),
     ("oracle goal-fuzz", 128),
     ("oracle soundness-corpus", 20),
     ("--filter .scenario", 180),
@@ -2202,6 +2206,7 @@ const HOLD: [(&str, u64); 45] = [
     // (sixteen of its files at once)
     ("incr-check --edits", 32),
     ("lsp-diff", 48),
+    ("lsp-replay --versions --modules", 36),
     ("oracle lean-bench", 24),
     ("corpus run", 150),
     ("mathlib-edit-check", 48),
@@ -3100,19 +3105,26 @@ pub(crate) mod tests {
         }
     }
 
-    /// spec 004 FR79: a landing's checks take less than five minutes by the clock on four machines, whatever it changes, by what each took: a row that
-    /// comes in has another one go out. (A row without its seconds counts as all five minutes.)
+    /// spec 004 FR79: a landing's checks take less than five minutes by the clock on four machines, whatever kind of file it changes, by what each took: a
+    /// row that comes in has another one go out. (A row without its seconds counts as all five minutes.)
     #[test]
     fn a_landing_takes_less_than_five_minutes() {
         let places = super::CAN_TURN_RED.iter().map(|p| p.within[0].to_string());
         let mut of_a_kind: Vec<Vec<String>> = places.map(|file| vec![file + "x/y.lean"]).collect();
         of_a_kind.push(vec!["ports/slean-lean/src/a.rs".into()]);
+        // (all of them at once, as no landing has been: on one machine more)
         of_a_kind.push(of_a_kind.concat());
         for files in of_a_kind {
             let asked = super::of_a_landing(files.iter().map(String::as_str), |_| true);
             assert!(!asked.is_empty(), "{files:?}");
-            let machines = super::planned(&asked, super::MACHINES);
-            assert_eq!(machines.len(), super::MACHINES);
+            let n = super::machines_for(&asked);
+            assert_eq!(
+                n,
+                super::MACHINES + usize::from(files.len() > 1),
+                "{files:?}"
+            );
+            let machines = super::planned(&asked, n);
+            assert_eq!(machines.len(), n);
             let rows: usize = machines.iter().map(|(_, rows)| rows.len()).sum();
             assert_eq!(rows, asked.len(), "each on one machine");
             for (secs, rows) in machines {
@@ -3121,8 +3133,10 @@ pub(crate) mod tests {
         }
         // each line of the seconds is of a check there is, and each check of a landing's has one
         for (first, _) in super::SECONDS {
+            // (one that names crates is of the row that asks some)
+            let row = super::parted(first).map_or(*first, |(of, _)| of);
             assert!(
-                !super::of_words(first).is_empty(),
+                !super::of_words(row).is_empty(),
                 "{first}: no row begins so"
             );
         }
@@ -3133,6 +3147,10 @@ pub(crate) mod tests {
             );
         }
         assert_eq!(super::seconds("a check that is new"), super::AT_MOST);
+        // (by the line that says most of it: one crate alone, and the proofs' tables alone, aren't what all of them take)
+        let of = |row: &str| super::seconds(row);
+        assert!(of("crate-tests xtask") < of("crate-tests slean-lean xtask"));
+        assert!(of("proof-check --ties") < of("proof-check --lean {stock}/bin/lean proofs/A.lean"));
         // a change of twenty crates needs more machines, and no more than that; what takes too long by itself isn't helped by any
         let twenty: Vec<String> = (0..20)
             .map(|i| format!("ports/slean-{i}/src/a.rs"))
