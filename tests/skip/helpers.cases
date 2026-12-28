@@ -134,8 +134,10 @@ theorem Ii.zork : True := trivial
 theorem Jj.zork : True := trivial
 theorem Kk.zork : True := trivial
 theorem Ll.zork : True := trivial
---! file B.lean
+--! file Az.lean
 import A
+--! file B.lean
+import Az
 set_option doc.verso true
 /--
 error: Unknown constant `zork`
@@ -157,5 +159,7 @@ Hint: Insert a fully-qualified name:
 #guard_msgs in
 /-- See {name}`zork` for it. -/ theorem b : True := trivial
 --! then
---! more 40000 A.lean
+--! more 20000 A.lean
 axiom f# : True
+--! more 20000 Az.lean
+axiom fz# : True
