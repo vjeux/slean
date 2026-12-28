@@ -6,8 +6,8 @@
 //! that was unfolded, though the two terms are equal. The engine has one term for both and can't tell. Everything else that `Sym` and `cbv`
 //! ask of `Meta` goes through the table, so nobody else needs this, and `Meta`'s other reductions are the engine's ([`crate::meta::whnf`]).
 //!
-//! Types and `isDefEq` are asked of `Meta` as Lean's code asks them. Under `SLEAN_DEBUG=recheck` the engine is asked beside it. (Below
-//! default transparency a closed term's `whnf` is `Meta`'s kept one, which the engine may have filed: then its parts are the engine's.)
+//! Types and `isDefEq` are asked of `Meta` as Lean's code asks them, but that doesn't move `Core`'s entry for a constant's last levels; and
+//! below default transparency a closed term's kept `whnf` can be the engine's. Under `SLEAN_DEBUG=recheck` the engine is asked beside it.
 
 use crate::core::rt::core_m::CoreOps as _;
 use crate::core::rt::monad_env::{get_const_info, get_const_info_ctor, throw_unknown_constant};
