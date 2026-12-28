@@ -120,7 +120,7 @@ fn check_cache_of<C: ArenaCtx>(
         }
         let m = chk.meter();
         let r = chk.noting_depth(k)?;
-        if !chk.st.expr(r).has_mvar() {
+        if !chk.st.expr(r).has_mvar() && !chk.asked_for_instances(&m) {
             let answer = chk.answer(&m, r, chk.effects_since(&m).1, 0, Unkeyed::All);
             chk.facts.keep(Asked::Type, key, answer, false);
         }

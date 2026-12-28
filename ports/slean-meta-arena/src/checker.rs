@@ -993,6 +993,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         if let Some(key) = key
             && keeps
             && self.mvar_reads == m.mvar_reads
+            && !self.asked_for_instances(&m)
         {
             let again = self.effects_since(&m).1;
             let answer = self.answer(&m, r, again, frames, Unkeyed::Options);
@@ -1268,6 +1269,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         }
         let names = self.names_hold(&m);
         match (key, state) {
+            _ if !closed && self.asked_for_instances(&m) => {}
             (Some(key), _) if closed => self.facts.keep(Asked::Whnf, key, answer, metas),
             (Some(key), _) if self.mvar_reads == m.mvar_reads => {
                 self.facts.keep_in(Asked::Whnf, key, answer, names);

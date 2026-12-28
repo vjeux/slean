@@ -814,6 +814,17 @@ impl LazyLeanTiers {
         }
     }
 
+    /// The same in a new `Meta.State` under the options `opts`: nothing was searched for there but what the environment knows.
+    pub(super) fn new(opts: &lean_types::lean::data::options::Options) -> Self {
+        Self {
+            transient: crate::meta::basic_state::empty_synth_instance_cache(),
+            synth_pending_depth: lean_obj::Nat::small(0),
+            option_flags: crate::env::core_m::option_flags_of_options(opts),
+            tracing: false,
+            exporting: false,
+        }
+    }
+
     pub(crate) fn materialize(
         self,
         env: &lean_types::lean::environment::LeanEnvironment,
@@ -856,6 +867,18 @@ pub(crate) struct SynthSeed {
 }
 
 impl SynthSeed {
+    /// For a question under the options `opts`, with Meta's cache as it finds it.
+    pub(super) fn new(
+        opts: &lean_types::lean::data::options::Options,
+        cache: LazyLeanTiers,
+    ) -> Box<SynthSeed> {
+        Box::new(SynthSeed {
+            opts: synth_options(opts),
+            lean: None,
+            lazy_lean: Some(cache),
+        })
+    }
+
     /// The question goes on in the environment `env`, which code of Lean's it called left: Meta's
     /// entries are checked against it from here on, as `findCachedResult?` checks them against the
     /// current one.

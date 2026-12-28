@@ -18,6 +18,7 @@
 
 use crate::Checker;
 use crate::R;
+use crate::ctx::UnkeyedReads;
 use crate::mk_binding::{mk_forall_fvars, mk_lambda_fvars};
 use crate::trace::{self, Class, Event, Piece};
 use crate::{ArenaCtx, Lctx, MCtx, MVarKind, Snap, Transparency, eqv_key_of, inst};
@@ -410,6 +411,7 @@ fn add_local_instance<C: ArenaCtx>(chk: &mut Checker<'_, C>, x: ExprId, class: O
 /// The local instances at the current position (`getLocalInstances`), in order: each class and
 /// variable.
 pub fn local_instances<C: SynthHost>(chk: &mut Checker<'_, C>) -> Vec<(NameId, ExprId)> {
+    chk.ctx.note_unkeyed(UnkeyedReads::INSTANCES);
     let base = chk.ctx.mctx().base_lctx.clone();
     let mut insts = Vec::new();
     if !base.bare() {
