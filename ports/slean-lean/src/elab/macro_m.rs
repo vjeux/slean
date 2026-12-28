@@ -7,8 +7,8 @@
 
 use lean_obj::{LString, Nat, Value};
 use lean_types::init::prelude::{
-    Context, ContextApi, Exception as MacroException, ExceptionApi, ExceptionView, Name,
-    Result as EResult, ResultApi, ResultView, State, StateApi, Syntax,
+    Context, ContextApi, Exception as MacroException, ExceptionApi, Name, Result as EResult,
+    ResultApi, ResultView, State, StateApi, Syntax,
 };
 
 /// A `MacroM` computation's result before its state is attached.
@@ -126,11 +126,6 @@ impl MacroM {
     pub fn throw_error<T>(&self, msg: &str) -> MResult<T> {
         self.throw_error_at(&self.r#ref(), msg)
     }
-}
-
-/// Whether a macro exception is `unsupportedSyntax`.
-pub fn is_unsupported(e: &MacroException) -> bool {
-    matches!(e.view(), ExceptionView::UnsupportedSyntax)
 }
 
 #[allow(dead_code)]
