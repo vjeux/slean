@@ -438,7 +438,7 @@ fn closure_decls_refer_backwards() {
             }
         }
     };
-    for d in &input.decls {
+    for d in &input.decls[..] {
         let mut own: HashSet<NameId> = HashSet::new();
         let mut refs: HashSet<NameId> = HashSet::new();
         let mut infos: Vec<K> = Vec::new();

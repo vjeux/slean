@@ -377,6 +377,11 @@ struct Made {
 
 impl Made {
     fn by(program: &str, modules: &[&str]) -> Option<Made> {
+        Made::of(&[MAKE, program].concat(), "", modules)
+    }
+
+    /// By a whole program, which writes the modules into the directory `to` of the one it runs in.
+    fn of(program: &str, to: &str, modules: &[&str]) -> Option<Made> {
         let stock = slean_test_env::stock_lean()?;
         let first = modules.first().expect("a module");
         let dir = std::env::temp_dir().join(format!("slean-lchk-{first}-{}", std::process::id()));
@@ -394,9 +399,13 @@ impl Made {
             dir,
             held,
         };
-        std::fs::write(made.dir.join("Make.lean"), [MAKE, program].concat()).expect("the program");
+        std::fs::write(made.dir.join("Make.lean"), program).expect("the program");
         let (right, said) = made.official("lean", &["Make.lean"]);
         assert!(right, "{said}");
+        for m in modules.iter().filter(|_| !to.is_empty()) {
+            let [from, here] = [to, ""].map(|d| made.dir.join(d).join(format!("{m}.olean")));
+            std::fs::rename(from, here).expect("a module that the program wrote");
+        }
         let [here, there] = [&made.dir, &lib].map(|d| slean_olean::closure::in_library(d));
         let names: Vec<Name> = modules.iter().map(Made::name).collect();
         let closure = slean_olean::closure::open_closure(&|m| here(m).or_else(|| there(m)), &names)
@@ -768,13 +777,13 @@ fn no_check_goes_on_with_what_was_refused() {
     asks.join().expect("asked");
 }
 
-/// A program's end ([`MAKE`]): the modules of GitHub #66, by nom4dsoul. `QA` has a constant that says it's `Quot.mk`, `QC` has `Quot`, and `QB`, which
-/// comes between them, a wrong theorem; `M0` and `M1` have what `QD` has, too. None of them imports `Init.Prelude`.
+/// A program's end ([`MAKE`]): the quotient package's constants as the kernel makes them, whole and split; with an `Eq`, without one, or with one
+/// that they see in another module. None of the modules imports `Init.Prelude`.
 const QUOTIENTS: &str = r#"
   let prop := mkSort 0
   let bare (m : Name) (imports : List Name) (cs : List ConstantInfo) (ds : List Declaration := []) := make m imports cs ds (prelude := false)
   let to (x a b : Expr) := .forallE `x x (.forallE `y a b .default) .default
-  let right (n : Name) := thm n (.lam `P prop (.lam `h (.bvar 0) (.bvar 0) .default) .default) (to prop (.bvar 0) (.bvar 1))
+  let fine (n : Name) := thm n (.lam `P prop (.lam `h (.bvar 0) (.bvar 0) .default) .default) (to prop (.bvar 0) (.bvar 1))
   let u := Level.param `u
   let sort := mkSort u
   let eq (a b c : Expr) := mkApp3 (mkConst `Eq [u]) a b c
@@ -782,57 +791,59 @@ const QUOTIENTS: &str = r#"
     name := `Eq
     type := .forallE `α sort (to (.bvar 0) (.bvar 1) prop) .implicit
     ctors := [{ name := `Eq.refl, type := .forallE `α sort (.forallE `a (.bvar 0) (eq (.bvar 1) (.bvar 0) (.bvar 0)) .default) .implicit }] }] false
-  let quot : ConstantInfo := .quotInfo {
-    name := `Quot, levelParams := [`u], kind := .type
-    type := .forallE `α sort (.forallE `r (to (.bvar 0) (.bvar 1) prop) sort .default) .implicit }
-  -- the package's constants as the kernel makes them, whole and split; with an `Eq`, without one, or with one that they see in another module
   let with_ ← ofExceptKernelException ((← importModules #[] {}).toKernelEnv.addDecl {} equality)
   let with_ ← ofExceptKernelException (with_.addDecl {} .quotDecl)
   let of (n : Name) : CoreM ConstantInfo := match with_.find? n with | some c => pure c | none => throwError "no {n}"
   let (q, mk, lift, ind) := (← of `Quot, ← of `Quot.mk, ← of `Quot.lift, ← of `Quot.ind)
   bare `Whole [] [ind, lift, mk, q] [equality]
-  bare `EqOnly [] [right `e] [equality]
+  bare `EqOnly [] [fine `e] [equality]
   bare `NoEq [] [q]
   bare `NoEqMk [] [q, mk]
   bare `NoEqAll [] [q, mk, lift, ind]
   bare `Mk [] [mk] [equality]
-  bare `Over [`EqOnly] [right `o]
-  bare `MFalse [] [] [.inductDecl [] 0 [{ name := `MyFalse, type := prop, ctors := [] }] false]
-  bare `QA [] [.quotInfo { name := `FakeQuotMk, levelParams := [], type := prop, kind := .ctor }] [equality]
-  bare `M0 [] [right `shared1]
-  bare `QB [`MFalse] [thm `boom (c `MyFalse) (c `MyFalse)]
-  bare `M1 [`MFalse] [right `shared2]
-  bare `QC [] [quot]
-  bare `QD [`QA, `M0, `QB, `M1, `QC] [right `shared1, right `shared2]
+  bare `Over [`EqOnly] [fine `o]
 "#;
 
-/// spec 014 FR16: whatever else is checked with it, no module's wrong theorem goes unseen. (GitHub #66: the constants between `Quot.mk` and `Quot`
-/// counted for the module after their own, and a module that nobody asks about isn't checked.)
+/// spec 014 FR16: whatever else is checked with it, no module's wrong constant goes unseen. (GitHub #66, by nom4dsoul, whose two files these are, as
+/// they wrote them. `QA` has a constant that says it's `Quot.mk`, and `QC` has `Quot`: those between them counted for the module behind their own. So the
+/// wrong theorem of `QB` was a module's that nobody asked about; or `QB` was looked at with another module's imports, which have what it lacks.)
 #[test]
 fn no_constant_counts_for_another_module() {
-    let all = ["MFalse", "QA", "M0", "QB", "M1", "QC", "QD"];
-    let Some(made) = Made::by(QUOTIENTS, &all) else {
-        return;
-    };
-    let [wrong, _] = made.refused(&["MFalse", "M0", "QB", "M1", "QC", "QD"], false);
-    assert_eq!(wrong, ["QB", "QC"]);
-    // Official Lean checks each by itself. (`QA`'s forged constant it passes over, and slean doesn't: DIFFERENCES.md.)
-    let refused = |targets: &[&str]| {
-        let said = made.says(targets, false);
-        assert!(!said.contains(&Some(true)), "{targets:?}: {said:?}");
-    };
-    let mut orders = vec![vec![]];
-    for m in ["QA", "QB", "QC", "QD", "M1"] {
-        for order in orders.clone() {
-            for at in 0..=order.len() {
-                let mut with = order.clone();
-                with.insert(at, m);
-                orders.push(with);
+    let files = [
+        (
+            include_str!("issue_66/another_modules_constant.lean"),
+            "quot_skip_repro",
+            &["MFalse", "QA", "M0", "QB", "M1", "QC", "QD"][..],
+        ),
+        (
+            include_str!("issue_66/another_modules_imports.lean"),
+            "quot_vis_repro",
+            &["QA", "M0", "QB", "M1", "QC", "QD"],
+        ),
+    ];
+    for (program, to, all) in files {
+        let Some(made) = Made::of(program, to, all) else {
+            return;
+        };
+        // (`QA`'s forged constant official Lean passes over, and slean doesn't: DIFFERENCES.md.)
+        let others: Vec<&str> = all.iter().copied().filter(|m| *m != "QA").collect();
+        let [wrong, _] = made.refused(&others, false);
+        assert_eq!(wrong, ["QB", "QC"]);
+        // Official Lean checks each by itself: with `QB` among them none is right.
+        let mut orders = vec![vec![]];
+        for m in ["QA", "QB", "QC", "QD", "M1"] {
+            for order in orders.clone() {
+                for at in 0..=order.len() {
+                    let mut with = order.clone();
+                    with.insert(at, m);
+                    orders.push(with);
+                }
             }
         }
-    }
-    for order in orders.iter().filter(|o| o.contains(&"QB")) {
-        refused(order);
+        for order in orders.iter().filter(|o| o.contains(&"QB")) {
+            let said = made.says(order, false);
+            assert!(!said.contains(&Some(true)), "{order:?}: {said:?}");
+        }
     }
 }
 
@@ -840,10 +851,7 @@ fn no_constant_counts_for_another_module() {
 /// it, and beside a module that has one it found that.
 #[test]
 fn quotient_constants_need_an_eq_of_their_module() {
-    let modules = [
-        "Whole", "EqOnly", "NoEq", "NoEqMk", "NoEqAll", "Mk", "Over", "MFalse", "QA", "M0", "QB",
-        "M1", "QC", "QD",
-    ];
+    let modules = ["Whole", "EqOnly", "NoEq", "NoEqMk", "NoEqAll", "Mk", "Over"];
     let Some(made) = Made::by(QUOTIENTS, &modules) else {
         return;
     };

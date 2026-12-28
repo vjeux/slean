@@ -25,7 +25,7 @@ use slean_base::name;
 use slean_base::names;
 use slean_lean::env::pack_read::find_module;
 use slean_olean::closure::{ClosureModule, imports_of};
-use slean_olean::decls::{OrderedDecls, lazy_exprs_estimate, order_decls, replayed};
+use slean_olean::decls::{DeclsOfModules, lazy_exprs_estimate, order_decls, replayed};
 use slean_olean::image::Image;
 use slean_olean::module::ModuleData;
 use slean_pack::held::Found;
@@ -229,7 +229,8 @@ pub fn check(
     let rests_on = RestsOn::new(&mut store.local());
     let name = |n: NameId| store.name_to_string(n);
     let module = |m: u32| mods[m as usize].name.to_string();
-    let unseen = |decls: &[ExportDecl], module_of: &[u32], k: usize, n: NameId, from: u32| {
+    let unseen = |decls: &DeclsOfModules, k: usize, n: NameId, from: u32| {
+        let (d, m) = decls.at(k);
         let what = if n == NameId::ANONYMOUS {
             "a literal (whose type is Init.Prelude's)".to_string()
         } else {
@@ -237,8 +238,8 @@ pub fn check(
         };
         format!(
             "{} (in {}) refers to {what}, which the environment of {} does not hold",
-            record_name(&store, &decls[k]),
-            module(module_of[k]),
+            record_name(&store, d),
+            module(m),
             module(from)
         )
     };
@@ -354,30 +355,32 @@ pub fn check(
         );
     };
     let unordered = |e| format!("ordering the declarations: {e}");
-    let OrderedDecls {
-        decls, module_of, ..
-    } = order_decls(&store, &infos, &proofs, &has_order).map_err(unordered)?;
+    let ordered = order_decls(&store, &infos, &proofs, &has_order).map_err(unordered)?;
+    let decls = ordered.decls;
     if !fresh {
-        let seen = visibility(&store, &decls, &module_of, &owners, &reach, prelude, None);
-        note(seen.map_err(|(k, n, from)| No::Unknown(unseen(&decls, &module_of, k, n, from))))?;
+        let seen = visibility(&store, &decls, &owners, &reach, prelude, None);
+        note(seen.map_err(|(k, n, from)| No::Unknown(unseen(&decls, k, n, from))))?;
     }
     // What `Replay` checks. (It passes over what's unsafe or partial, and so must this: such a one may name itself, and a check that unfolds it
     // never end. What names one and isn't such itself is refused for that.)
-    let only: Vec<usize> = (0..decls.len())
-        .filter(|&k| {
-            fresh
-                || is_target[module_of[k] as usize]
-                || matches!(&decls[k], ExportDecl::Constant(c) if first_too.contains(&c.name()))
-        })
-        .filter(|&k| replayed(&decls[k]))
+    let is_checked = |d: &ExportDecl, m: u32| {
+        let first = |c: &ConstantInfo| first_too.contains(&c.name());
+        fresh || is_target[m as usize] || matches!(d, ExportDecl::Constant(c) if first(c))
+    };
+    let only: Vec<usize> = (0..)
+        .zip(decls.with_modules())
+        .filter(|(_, (d, m))| is_checked(d, *m) && replayed(d))
+        .map(|(k, _)| k)
         .collect();
     let mut records = only.len();
     let prepare = t0.elapsed();
     let t1 = Instant::now();
-    let rejected = |module_of: &[u32], errors: &[slean_kernel::CheckError]| {
-        let module = |e: &slean_kernel::CheckError| {
-            let m = module_of.get(e.decl).copied();
-            m.map_or_else(String::new, |m| module(m))
+    let rejected = |decls: &DeclsOfModules, errors: &[slean_kernel::CheckError]| {
+        // (a run that didn't check all of them says so of none)
+        let is_one = |e: &slean_kernel::CheckError| e.decl < decls.len();
+        let module = |e: &slean_kernel::CheckError| match is_one(e) {
+            true => module(decls.at(e.decl).1),
+            false => String::new(),
         };
         // (A constant that isn't there yet may come: here each has its place among those of all modules, where Lean adds what a constant
         // names before it.)
@@ -440,7 +443,7 @@ pub fn check(
         }
     };
     let errors = check(&decls, only, Vec::new()).map_err(|e| format!("the environment: {e}"))?;
-    note(rejected(&module_of, &errors))?;
+    note(rejected(&decls, &errors))?;
     // (a later pass has them in its environment, too, and doesn't check them)
     let its = |e: &slean_kernel::CheckError| decls.get(e.decl).map(record_names);
     let not_accepted: FxHashSet<NameId> = errors.iter().filter_map(its).flatten().collect();
@@ -468,15 +471,14 @@ pub fn check(
             .enumerate()
             .map(|(m, is)| is.iter().map(|&i| infos[m][i as usize].clone()).collect())
             .collect();
-        let OrderedDecls {
-            decls, module_of, ..
-        } = order_decls(
+        let ordered = order_decls(
             &store,
             &left,
             &|m, k, out| proofs(m, kept[m as usize][k] as usize, out),
             &has_order,
         )
         .map_err(unordered)?;
+        let decls = ordered.decls;
         let only: Vec<usize> = (0..decls.len())
             .filter(|&k| {
                 matches!(&decls[k], ExportDecl::Constant(c) if drop_before.contains_key(&c.name()))
@@ -484,8 +486,8 @@ pub fn check(
             .collect();
         if !fresh {
             let these = Some(&only[..]);
-            let seen = visibility(&store, &decls, &module_of, &owners, &reach, prelude, these);
-            note(seen.map_err(|(k, n, from)| No::Unknown(unseen(&decls, &module_of, k, n, from))))?;
+            let seen = visibility(&store, &decls, &owners, &reach, prelude, these);
+            note(seen.map_err(|(k, n, from)| No::Unknown(unseen(&decls, k, n, from))))?;
         }
         records += only.len();
         let is_one = |k: &usize| {
@@ -498,7 +500,7 @@ pub fn check(
             false => (0..decls.len()).filter(is_one).collect(),
         };
         let errors = check(&decls, only, not).map_err(|e| format!("the environment: {e}"))?;
-        note(rejected(&module_of, &errors))?;
+        note(rejected(&decls, &errors))?;
     }
     if let Some(no) = unknown {
         return Err(no);
@@ -1387,8 +1389,7 @@ fn each_after_what_it_names(
 /// closure, its module's imports or not.
 fn visibility(
     store: &Frozen,
-    decls: &[ExportDecl],
-    module_of: &[u32],
+    decls: &DeclsOfModules,
     owners: &Owners,
     reach: &Reach,
     prelude: Option<u32>,
@@ -1418,15 +1419,15 @@ fn visibility(
         |state, j| {
             let (visited, refs) = state;
             let k = ks[j];
-            let d = &decls[k];
+            let (d, module) = decls.at(k);
             refs.clear();
             let mut lit = false;
             for c in &d.constants() {
                 lit |= rests_on.of(store, c, visited, refs);
             }
             visited.clear();
-            if let Some(n) = blocked(refs, lit, module_of[k]) {
-                return Err((k, n, module_of[k]));
+            if let Some(n) = blocked(refs, lit, module) {
+                return Err((k, n, module));
             }
             if let ExportDecl::Constant(c @ ConstantInfo::Thm(_)) = d
                 && let Some(copies) = owners.copies.get(&c.name())
@@ -1455,6 +1456,15 @@ mod tests {
     use super::*;
     use slean_term::decl::{AxiomVal, ConstantVal, DefinitionSafety, DefinitionVal, TheoremVal};
     use slean_term::{ExprView, LevelView, NatValue, Store, TermsMut};
+
+    /// Records, each with its module.
+    fn of_modules(all: impl IntoIterator<Item = (u32, ExportDecl)>) -> DeclsOfModules {
+        let mut decls = DeclsOfModules::default();
+        for (m, d) in all {
+            decls.extend(m, vec![d]);
+        }
+        decls
+    }
 
     /// spec 014 FR16: a module's environment holds its imports' constants, transitively, and
     /// not a module it does not import.
@@ -1620,8 +1630,8 @@ mod tests {
             let mut infos = vec![vec![], vec![], vec![]];
             infos[m as usize].push(thm(t, prop, lit));
             let owners = Owners::of(&store, &infos, |_, _, _| String::new()).unwrap();
-            let decls = vec![ExportDecl::Constant(thm(t, prop, lit))];
-            let r = visibility(&store, &decls, &[m], &owners, &reach, Some(0), None);
+            let decls = of_modules([(m, ExportDecl::Constant(thm(t, prop, lit)))]);
+            let r = visibility(&store, &decls, &owners, &reach, Some(0), None);
             assert_eq!(r.is_ok(), ok, "module {m}");
             if let Err((_, n, _)) = r {
                 assert_eq!(n, NameId::ANONYMOUS);
@@ -1647,11 +1657,9 @@ mod tests {
         for (proof, ok) in [(k.a.1, true), (k.b.1, false)] {
             let infos = infos(proof);
             let owners = Owners::of(&k.store, &infos, |_, _, _| String::new()).unwrap();
-            let decls: Vec<ExportDecl> = infos
-                .iter()
-                .map(|cs| ExportDecl::Constant(cs[0].clone()))
-                .collect();
-            let r = visibility(&k.store, &decls, &[0, 1, 2], &owners, &reach, None, None);
+            let one = |cs: &Vec<ConstantInfo>| ExportDecl::Constant(cs[0].clone());
+            let decls = of_modules((0..).zip(infos.iter().map(one)));
+            let r = visibility(&k.store, &decls, &owners, &reach, None, None);
             assert_eq!(r.is_ok(), ok, "proof {proof:?}");
             if let Err((rec, n, from)) = r {
                 assert_eq!((rec, n, from), (2, k.b.0, 2));
@@ -1690,9 +1698,9 @@ mod tests {
                 vec![thm(t, prop, proof)],
             ];
             let owners = Owners::of(&store, &infos, |_, _, _| String::new()).unwrap();
-            let decls = vec![ExportDecl::Constant(infos[1][0].clone())];
+            let decls = of_modules([(1, ExportDecl::Constant(infos[1][0].clone()))]);
             let reach = Reach::new(&[vec![], vec![]]).unwrap();
-            let r = visibility(&store, &decls, &[1], &owners, &reach, None, None);
+            let r = visibility(&store, &decls, &owners, &reach, None, None);
             assert_eq!(r, Err((0, first, 1)), "back: {back}");
         }
     }
