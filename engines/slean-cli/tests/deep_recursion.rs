@@ -112,3 +112,22 @@ fn a_recursion_too_deep_for_the_stack_ends_as_in_stock_lean() {
     }
     assert_eq!(deep, 6);
 }
+
+/// spec 010 FR103: no command of a file is elaborated inside of the one before it, however many there are: what that one was given would stay
+/// on the stack, and in memory, to the end of the file. (Until Dec 28, 2026 a stack of 2 MB was enough for 2,400 commands.)
+#[test]
+fn a_file_of_many_commands_takes_no_more_of_the_stack() {
+    let Some(toolchain) = slean_test_env::slean_toolchain() else {
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!("slean-many-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let dir = Dir(dir);
+    let many = (0..4000).map(|i| format!("axiom a{i} : True\n"));
+    std::fs::write(dir.0.join("Many.lean"), many.collect::<String>()).unwrap();
+    let mut lean = slean_test_env::slean_tool(&toolchain, "lean");
+    lean.args(["--tstack=2048", "-j2", "Many.lean"])
+        .current_dir(&dir.0);
+    lean.env("SLEAN_INTERNAL_CRASHES", dir.0.join("crashes.txt"));
+    assert_eq!(ends(lean), (Some(0), String::new(), String::new()));
+}

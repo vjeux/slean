@@ -249,10 +249,8 @@ const CHUNK: usize = 1 << WINDOW_LOG;
 /// stored length (u32 each) and how it is stored, then the chunks' stored bytes in order.
 const CHUNKS: u8 = 2;
 
-/// What a compressor at the release level holds: tables of about 100 MB, so that one per thread of
-/// a many-core machine took the core's encode to a 7.7 GB peak (spec 010 FR58: as many compress at
-/// once as the memory's room holds; a decompressor holds next to nothing: decoding runs on every
-/// thread).
+/// What a compressor at the release level holds: tables of about 100 MB, so that one for each thread of a many-core machine took the core's encode
+/// to a 7.7 GB peak. (A decompressor holds next to nothing.)
 const COMPRESSOR_BYTES: u64 = 100 << 20;
 
 /// One chunk compressed at `level`, or kept as it is when zstd does not make it smaller.
@@ -290,10 +288,16 @@ fn pack_sections(sections: &[Vec<Vec<u8>>], level: i32) -> Result<Vec<Vec<u8>>> 
             }
         }
     }
-    let mut done = slean_base::concurrency::par_map_with_mem(jobs.len(), COMPRESSOR_BYTES, |k| {
-        let (i, j, ref r) = jobs[k];
-        compress_one(&sections[i][j][r.clone()], level)
-    })
+    let kind = slean_base::desks::Kind::until_the_purse_holds(COMPRESSOR_BYTES);
+    let mut done = slean_base::desks::each_of(
+        kind,
+        jobs.len(),
+        || (),
+        |(), k| {
+            let (i, j, ref r) = jobs[k];
+            compress_one(&sections[i][j][r.clone()], level)
+        },
+    )
     .into_iter();
     let mut out = Vec::with_capacity(sections.len());
     for streams in sections {
@@ -484,7 +488,7 @@ fn unpack_sections(pack: &Pack) -> Result<Vec<Vec<Vec<u8>>>> {
             }
         }
     }
-    let done = slean_base::concurrency::par_map(jobs.len(), |k| {
+    let done = slean_base::desks::each(jobs.len(), |k| {
         let (how, ref src, ref dst) = jobs[k];
         let dst = dst.lock().expect("a job").take().expect("each job once");
         decompress_into(how, &bytes[src.clone()], dst)
@@ -1339,7 +1343,7 @@ fn expr_takes(t: u8) -> ([u8; 8], u8, u8) {
 fn varint_offsets(b: &[u8], at: &[usize], what: &str) -> Result<Vec<usize>> {
     const BLOCK: usize = 1 << 20;
     let blocks: Vec<&[u8]> = b.chunks(BLOCK).collect();
-    let ends = slean_base::concurrency::par_map(blocks.len(), |k| {
+    let ends = slean_base::desks::each(blocks.len(), |k| {
         blocks[k].iter().filter(|&&c| c & 0x80 == 0).count()
     });
     // `before[k]`: the varints ended before block `k`.
@@ -1397,8 +1401,7 @@ impl<'s> ExprStreams<'s> {
             return Err(corrupt("exprs: tags"));
         }
         let bytes = [selfr, name, level, list, strs, nat, mdata, fvar];
-        let words =
-            slean_base::concurrency::par_map(8, |k| plane_words(&bytes[k][..], EXPR_PLANES[k]));
+        let words = slean_base::desks::each(8, |k| plane_words(&bytes[k][..], EXPR_PLANES[k]));
         let mut planes: [Vec<u32>; 8] = Default::default();
         for (k, w) in words.into_iter().enumerate() {
             planes[k] = w?;
@@ -1420,7 +1423,7 @@ impl<'s> ExprStreams<'s> {
     fn chunks(&self, size: usize) -> Result<(Vec<ExprChunk>, Vec<usize>, Vec<usize>)> {
         let n = self.tags.len();
         let parts: Vec<&[u8]> = self.tags.chunks(size).collect();
-        let takes = slean_base::concurrency::par_map(parts.len(), |c| {
+        let takes = slean_base::desks::each(parts.len(), |c| {
             let mut t = ExprChunk::default();
             for &tag in parts[c] {
                 let (w, scal, hole) = expr_takes(tag);
@@ -1995,8 +1998,7 @@ where
         });
         let scalars = find(K::ValueScalars).map(|si| pack.sections[si].logical);
         let sections = &pack.sections;
-        // spec 010 FR58: on a helper the process's budget lends, else one after the other.
-        let (valued, derived) = slean_base::concurrency::join(
+        let (valued, derived) = slean_base::desks::both(
             move || -> Result<()> {
                 let Some((vi, ri, (vs, rs), (vo, ro))) = values else {
                     return Ok(());
@@ -2253,7 +2255,7 @@ fn derive(
             rest_entries = etail;
             parts.push(slean_base::sync::Mutex::new(Some((part, es))));
         }
-        let read = slean_base::concurrency::par_map(parts.len(), |c| -> Result<u64> {
+        let read = slean_base::desks::each(parts.len(), |c| -> Result<u64> {
             let (part, es) = parts[c]
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
@@ -2358,7 +2360,7 @@ fn derive(
                 rows: rows_out,
                 hole,
             };
-            slean_base::concurrency::par_map(chunks.len(), |c| {
+            slean_base::desks::each(chunks.len(), |c| {
                 chunks[c]
                     .iter()
                     .map(|&i| env.build_row(view_of(env.rows, i as usize)))
@@ -2381,7 +2383,7 @@ fn derive(
             .into_iter()
             .map(slean_base::sync::Mutex::new)
             .collect();
-        slean_base::concurrency::par_map(chunks.len(), |c| {
+        slean_base::desks::each(chunks.len(), |c| {
             let (part, first) = parts[c]
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
@@ -2430,7 +2432,7 @@ fn touch_pages(b: &mut [u8]) {
         .chunks_mut(64 << 20)
         .map(|c| slean_base::sync::Mutex::new(Some(c)))
         .collect();
-    slean_base::concurrency::par_map(parts.len(), |k| {
+    slean_base::desks::each(parts.len(), |k| {
         let part = parts[k]
             .lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -2487,13 +2489,12 @@ fn depths(
         }
         any
     };
-    let (mut changed, refs): (Vec<bool>, Vec<Vec<u64>>) =
-        slean_base::concurrency::par_map(parts, |k| {
-            let mut refs = vec![0u64; words];
-            (take(k, Some(&mut refs)), refs)
-        })
-        .into_iter()
-        .unzip();
+    let (mut changed, refs): (Vec<bool>, Vec<Vec<u64>>) = slean_base::desks::each(parts, |k| {
+        let mut refs = vec![0u64; words];
+        (take(k, Some(&mut refs)), refs)
+    })
+    .into_iter()
+    .unzip();
     loop {
         let dirty: Vec<bool> = refs
             .iter()
@@ -2502,7 +2503,7 @@ fn depths(
         if !dirty.contains(&true) {
             break;
         }
-        changed = slean_base::concurrency::par_map(parts, |k| dirty[k] && take(k, None));
+        changed = slean_base::desks::each(parts, |k| dirty[k] && take(k, None));
     }
     depth.into_iter().map(AtomicU32::into_inner).collect()
 }

@@ -12,6 +12,7 @@
 //!   statted or listed is one its plan observes (slean's cache root, the kernel's files and shared
 //!   libraries excepted), and every byte it printed is one the plan replays.
 
+use crate::corpus::prepare::cow_copy;
 use crate::util::Args;
 use slean_oracle::toolchain::users_command;
 use std::collections::BTreeSet;
@@ -125,8 +126,8 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             file: file.clone(),
             log: scratch.join("plan.log"),
         };
-        copy(ws, &ctx.s)?;
-        copy(ws, &ctx.t)?;
+        cow_copy(ws, &ctx.s)?;
+        cow_copy(ws, &ctx.t)?;
         println!("== {} ({file})", ws.display());
         let mut f = matrix(&ctx);
         if args.has("strace") {
@@ -183,20 +184,6 @@ impl Run {
     }
     fn saved(&self) -> bool {
         self.plan.iter().any(|l| l.starts_with("saved"))
-    }
-}
-
-fn copy(from: &Path, to: &Path) -> Result<(), String> {
-    let st = Command::new("cp")
-        .args(["-a", "--reflink=auto"])
-        .arg(from)
-        .arg(to)
-        .status()
-        .map_err(|e| format!("cp: {e}"))?;
-    if st.success() {
-        Ok(())
-    } else {
-        Err(format!("cp -a {} {}: {st}", from.display(), to.display()))
     }
 }
 

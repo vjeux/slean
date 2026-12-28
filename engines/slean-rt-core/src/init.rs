@@ -21,6 +21,7 @@ pub unsafe extern "C-unwind" fn lean_initialize_runtime_module() {
     // SAFETY: once, at runtime initialization, before any Lean code runs.
     unsafe { crate::io::initialize_io() };
     crate::stack_overflow::initialize_stack_overflow();
+    crate::session::desks_know_the_runtime();
     // spec 010 FR35: `SLEAN_LOG=rc-census`
     crate::rc_census::init();
     crate::heap_sites::init();
@@ -157,6 +158,19 @@ pub(crate) fn on_lean_stack() -> bool {
     LEAN_STACK.get() != 0
 }
 
+/// spec 010 FR116: how large a stack a run finds that one of slean's own threads does as a piece of work.
+pub(crate) fn a_runs_stack() -> usize {
+    stack_size()
+}
+
+/// spec 010 FR116: `f`, a whole run, on one of slean's own threads, which keeps as much stack for it as Lean's threads have.
+pub(crate) fn on_a_runs_stack<R>(f: impl FnOnce() -> R) -> R {
+    let before = LEAN_STACK.replace(stack_size());
+    let r = f();
+    LEAN_STACK.set(before);
+    r
+}
+
 /// spec 010 FR21: whether the calling thread is one of Lean's with less stack than Lean's threads get, as there was no
 /// room for more when it started, and another would get twice as much now.
 pub(crate) fn would_get_more_stack() -> bool {
@@ -182,12 +196,13 @@ const WAITS_MS: [u64; 7] = [1, 3, 10, 30, 100, 300, 1000];
 /// spec 010 FR21: `start` a thread with the stack that its code expects, or its `share` of what there is, or as much of it as
 /// there is room for. The system gives one error for a stack that it has no room for and for a thread that it can't
 /// start now (a container's limit, a machine short of memory). Where there is `room`, only a moment is missing: a
-/// thread that got a smaller stack for that would keep it for as long as it runs.
+/// thread that got a smaller stack for that would keep it for as long as it runs. (Unless one of slean's threads that sleeps has that much, `of_one`.)
 fn with_stack<T>(
     share: impl Fn() -> usize,
     mut start: impl FnMut(usize) -> std::io::Result<T>,
     room: impl Fn(usize) -> bool,
     waits_for: impl Fn(std::time::Duration) -> bool,
+    of_one: impl Fn() -> Option<usize>,
 ) -> std::io::Result<T> {
     let mut waits = WAITS_MS.into_iter();
     let mut size = share();
@@ -195,6 +210,13 @@ fn with_stack<T>(
         match start(size) {
             Err(_) if size > MIN_FALLBACK_STACK_SIZE && !room(size) => {
                 size = (size / 2).max(MIN_FALLBACK_STACK_SIZE);
+            }
+            // (it's threads that there's no room for. One of slean's own that sleeps would do it, with the stack that it has: spec 010 FR116)
+            Err(_)
+                if let Some(less) =
+                    of_one().filter(|n| (MIN_FALLBACK_STACK_SIZE..size).contains(n)) =>
+            {
+                size = less;
             }
             Err(e) => match waits.next().map(std::time::Duration::from_millis) {
                 Some(d) if waits_for(d) => size = share(),
@@ -224,8 +246,7 @@ where
     spawn_lean_thread_in(name, crate::session::current(), f)
 }
 
-/// [`spawn_lean_thread`] running with no session bound (for long-lived runner pools such as
-/// `slean-lake`'s `lake-lean-*` workers, which explicitly bind each job's session).
+/// [`spawn_lean_thread`] running with no session bound (the event loop's, which binds each callback's own).
 pub fn spawn_lean_thread_unbound<T, F>(
     name: Option<&str>,
     f: F,
@@ -346,19 +367,24 @@ where
     };
     let share = || slean_base::stack::share_of(full, parts).max(full.min(MIN_FALLBACK_STACK_SIZE));
     let room = slean_base::stack::has_room_for;
-    with_stack(share, start, room, |d| {
-        if waits {
-            std::thread::sleep(d);
-        }
-        waits
-    })
+    with_stack(
+        share,
+        start,
+        room,
+        |d| {
+            if waits {
+                std::thread::sleep(d);
+            }
+            waits
+        },
+        slean_base::desks::stack_of_one,
+    )
 }
 
 fn set_thread_stack_size(sz: usize) {
-    THREAD_STACK_SIZE.store(
-        sz.wrapping_add(slean_base::stack::MARGIN),
-        Ordering::Relaxed,
-    );
+    let size = sz.wrapping_add(slean_base::stack::MARGIN);
+    THREAD_STACK_SIZE.store(size, Ordering::Relaxed);
+    slean_base::stack::leans_is(size);
 }
 
 /// What Lean code asked for in a process that runs no session ([`lean_internal_set_thread_stack_size`]), 0 where it didn't.
@@ -377,7 +403,8 @@ pub fn lean_internal_set_thread_stack_size(sz: usize) {
         None => {
             ASKED_STACK.store(size, Ordering::Relaxed);
             // (a worker that starts later has that much, too, and none has less for it)
-            THREAD_STACK_SIZE.fetch_max(size, Ordering::Relaxed);
+            let before = THREAD_STACK_SIZE.fetch_max(size, Ordering::Relaxed);
+            slean_base::stack::leans_is(before.max(size));
         }
         Some(run) => run.ask_for_stack(size),
     }
@@ -730,14 +757,14 @@ mod stack_tests {
         use std::cell::RefCell;
         const GIB: usize = 1 << 30;
         /// The sizes asked for, in MiB, with the waits between them, in ms and negative; the last size is the
-        /// thread's, or none.
-        fn asked(no_room_from: usize, refused: usize) -> (Vec<i64>, bool) {
+        /// thread's, or none. `of_one`: the stack of one that sleeps, which takes the place of a refused thread that asks for no more.
+        fn asked_beside(no_room_from: usize, refused: usize, of_one: usize) -> (Vec<i64>, bool) {
             let seen = RefCell::new(Vec::new());
             let tries = std::cell::Cell::new(0);
             let start = |size: usize| {
                 seen.borrow_mut().push((size >> 20) as i64);
                 tries.set(tries.get() + 1);
-                match size >= no_room_from || tries.get() <= refused {
+                match size > of_one && (size >= no_room_from || tries.get() <= refused) {
                     true => Err(std::io::ErrorKind::WouldBlock.into()),
                     false => Ok(()),
                 }
@@ -747,9 +774,11 @@ mod stack_tests {
                 true
             };
             let room = |size| size < no_room_from;
-            let got = super::with_stack(|| GIB, start, room, wait).is_ok();
+            let of_one = || (of_one > 0).then_some(of_one);
+            let got = super::with_stack(|| GIB, start, room, wait, of_one).is_ok();
             (seen.into_inner(), got)
         }
+        let asked = |no_room_from, refused| asked_beside(no_room_from, refused, 0);
         let nowhere = usize::MAX;
         assert_eq!(asked(nowhere, 0), (vec![1024], true));
         assert_eq!(asked(nowhere, 2), (vec![1024, -1, 1024, -3, 1024], true));
@@ -762,6 +791,11 @@ mod stack_tests {
         assert!(!got && all.iter().filter(|&&n| n == 8).count() == super::WAITS_MS.len() + 1);
         let (all, got) = asked(nowhere, 100);
         assert_eq!((all.len(), got), (2 * super::WAITS_MS.len() + 1, false));
+        // (one that sleeps has 64 MiB: he does it where there are no more threads, and also where there's no room for more stack; and none that has less than any gets)
+        let at = |no_room_from| asked_beside(no_room_from, 100, 64 << 20);
+        assert_eq!(at(nowhere), (vec![1024, 64], true));
+        assert_eq!(at(GIB / 4), (vec![1024, 512, 256, 128, 64], true));
+        assert_eq!(asked_beside(nowhere, 1, 1 << 20).0, [1024, -1, 1024]);
     }
 
     /// spec 044 FR28: a thread `spawn_lean_thread` starts is on Lean's stack, so a shell it runs

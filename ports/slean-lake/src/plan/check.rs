@@ -138,10 +138,9 @@ fn files_hold(plan: &Plan) -> Result<(), String> {
     let (files, start) = (&plan.files[..], plan.start);
     let failed = AtomicBool::new(false);
     let why: Mutex<Option<String>> = Mutex::new(None);
-    // spec 010 FR58: a file an item, on the threads the process's budget lends.
     {
         let (failed, why) = (&failed, &why);
-        slean_base::concurrency::par_for(files.len(), |k| {
+        slean_base::desks::each(files.len(), |k| {
             let f = &files[k];
             if failed.load(Ordering::Relaxed) {
                 return;

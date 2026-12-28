@@ -3,8 +3,7 @@
 
 A process of slean's whose program has returned waits until its tasks have run, and Lake until its modules have, but not until a
 thread has freed what it holds. So nobody joins the threads any more: under a lock it's noted of each that it has left its work for
-good (the task manager's workers) or that it isn't at work (Lake's threads, which free what a module left after its end), and the end
-goes by those counts. This file proves for any number of threads and tasks, and any order of their steps, from the moment on that
+good (the task manager's workers), and of each place that Lake has for a module what's at it, and the end goes by those counts. This file proves for any number of threads and tasks, and any order of their steps, from the moment on that
 the end has begun, what has run when that's over, and that it comes to an end if the tasks do.
 
 **The task manager's threads** (`Workers`). Once the end has begun Lean's runtime makes no worker any more, and each of its workers
@@ -18,14 +17,19 @@ let go though tasks are queued, for these are for the workers of Lean's whose ta
   (`what_is_left_came_too_late`);
 * until then one of the threads has something to do (`a_worker_goes_on`).
 
-**Lake's threads** (`Lake`). Once none is at work and nothing is queued, or nobody is left who would take it, no module starts
-(`no_module_starts`); until then one of them has something to do (`a_thread_goes_on`). What's queued later, by code that goes on
-beside, runs if somebody is left to take it: so it was with joined threads.
+**Lake's modules** (`Lake`) are pieces of work (spec 010 FR116), as many as it has places for them: each does the first module that waits, frees what
+modules left, and gives its place to the next one that waits. Once each place is given back, or at the process's end none is at a module and none waits,
+no module starts (`no_module_starts`); until then one of the pieces has something to do, for a thread of slean's or for whoever waits
+(`a_piece_goes_on`). What waits still when it's over was handed in after the last place had been given back, by code that goes on beside
+(`what_is_left_came_too_late`). And whoever waits for the end doesn't sleep beside it (`nobody_sleeps_beside_the_end`), though they let go of the lock
+between the question and the sleep, to do what nobody comes for: they sleep only if nothing was said to be over since, and what's counted for that is
+each time that somebody says so. Counted by the ended modules alone, the last place could be given back there, and they'd have slept for good
+(`bug_modules_alone_are_counted`).
 
 A step is what a thread does with the lock held; for one of the task manager's that has asked or sleeps, whoever has the lock does it
 (spec 010 FR107). The tasks here are of one session: when a process ends that has run modules, theirs have ended, or nobody waits for
 what's left of them (`shutdown`, `left_over`). Those with a thread of their own aren't here: the end waits for them after this, by
-their number. One of Lake's threads whose module the system refused a thread (spec 031 FR144) is at work until that module has run
+their number. One of Lake's pieces whose module the system refused a thread (spec 031 FR144) is at work until that module has run
 again: it waits for a slot meanwhile, which another one's end gives it.
 
 What the hold of the lock in which the end begins leaves is taken as given (`Workers.Start`): that each settled task has a thread
@@ -45,8 +49,13 @@ ended), and that all of Lean's workers have a task if any is still queued, since
 | no thread starts once the end has begun, | `engines/slean-rt-core/src/task.rs` `TaskManager::spawn_worker` | `60759cbf` |
 | but in the hold of the lock in which it does: these are among the threads here | `engines/slean-rt-core/src/task.rs` `TaskManager::starts_worker` | `9e2299db` |
 | `Workers.Start.threads`; the end goes by `past` | `engines/slean-rt-core/src/task.rs` `TaskManager::shutdown` | `c103253e` |
-| `Lake.takes`, `ends`, `leaves`, `spawned` being `looks + works` | `ports/slean-lake/src/build/lake_workers.rs` `worker_loop` | `a5860985` |
-| `Lake.Over`: the end goes by it | `ports/slean-lake/src/build/lake_workers.rs` `wait_for_modules` | `2ed7dda2` |
+| `Lake.hands_in`: a module takes a place with it, if one is free and the end hasn't begun | `ports/slean-lake/src/build/lake_workers.rs` `enqueue` | `2529f90b` |
+| `Lake.takes`: the first that waits is taken off the list and counted in one hold of the lock | `ports/slean-lake/src/build/lake_workers.rs` `at_one` | `7e2439dd` |
+| `Lake.ends`: a module has ended, and that's told | `ports/slean-lake/src/build/lake_workers.rs` `AtWork::drop` | `50493e9f` |
+| `Lake.leaves`: the place goes to the next one, or is given back where none waits, and that's told | `ports/slean-lake/src/build/lake_workers.rs` `OnesPlace::drop` | `478c6981` |
+| the next one's piece lies in the queue, and that's told | `ports/slean-lake/src/build/lake_workers.rs` `begins_one` | `aae39c3f` |
+| what's told is counted | `ports/slean-lake/src/build/lake_workers.rs` `State::tells` | `8b7fdf0f` |
+| `Lake.Over`: the end goes by it, and sleeps only if nothing was told since it looked | `ports/slean-lake/src/build/lake_workers.rs` `wait_for_all` | `fa40f7ad` |
 -/
 
 namespace EndWithoutFreeing
@@ -193,55 +202,136 @@ end Workers
 
 namespace Lake
 
-/-- The threads, by what they do, and the queued modules. -/
+/-- What the thread does that waits for the build's end. -/
+inductive End where
+  /-- It has the lock, and asks whether it's over. -/
+  | asks
+  /-- It wasn't, when `said` was this. It has let go of the lock, and does what nobody comes for. -/
+  | looks (said : Nat)
+  | sleeps
+  | isOver
+deriving DecidableEq
+
+/-- The modules that wait for a place, and the places that are taken, by what's at each. -/
 structure State where
-  queued : Nat
-  /-- Those that look at the queue next, wait there or for a slot, or free something before they come back to it. -/
-  looks : Nat
-  /-- Those that run a module. -/
+  waiting : Nat
+  /-- A piece of work that's to do the first of those that wait. -/
+  laid : Nat
+  /-- It's at a module. -/
   works : Nat
-  /-- Those that have left for good. -/
-  past : Nat
+  /-- Its module has ended, or there was none left for it: it frees what one left, and then gives its place away. -/
+  frees : Nat
+  /-- How often one of them has said that something is over (`State::ended`). -/
+  said : Nat := 0
+  waits : End := .asks
+  /-- How many modules were handed in since no place is taken any more. (For the theorems: the code doesn't count them.) -/
+  late : Nat := 0
 
-/-- What one of these threads does once the end has begun: none starts any more. -/
-inductive Own : State → State → Prop where
-  | takes {s} (l : 0 < s.looks) (q : 0 < s.queued) :
-      Own s { s with looks := s.looks - 1, works := s.works + 1, queued := s.queued - 1 }
-  -- its module is done, and what waited for that is queued
+def State.places (s : State) : Nat := s.laid + s.works + s.frees
+
+/-- What the end goes by: each place is given back. Where the process ends with it (`isDone`, spec 044 FR53), one that only frees isn't waited for. -/
+def Over (isDone : Bool) (s : State) : Prop := s.places = 0 ∨ isDone = true ∧ s.works = 0 ∧ s.waiting = 0
+
+/-- What the end rests on; it can be left out (`bug_modules_alone_are_counted`). -/
+structure Rules where
+  /-- What's counted is each time that somebody tells the one who waits, not the ended modules alone. -/
+  countsPlaces : Bool := true
+
+/-- One of them says that something is over: whoever waits for that looks again. -/
+def State.says (s : State) (isCounted : Bool) : State :=
+  { s with said := if isCounted then s.said + 1 else s.said, waits := if s.waits = .sleeps then .asks else s.waits }
+
+/-- One step of a piece's once the end has begun: a thread of the desks does it, or whoever waits. -/
+inductive Own (r : Rules) : State → State → Prop where
+  | takes {s} (l : 0 < s.laid) (q : 0 < s.waiting) :
+      Own r s { s with laid := s.laid - 1, works := s.works + 1, waiting := s.waiting - 1 }
+  | findsNone {s} (l : 0 < s.laid) (q : s.waiting = 0) : Own r s { s with laid := s.laid - 1, frees := s.frees + 1 }
+  /-- Its module is done, and `kept` that waited for that are handed in. -/
   | ends {s} (w : 0 < s.works) (kept : Nat) :
-      Own s { s with works := s.works - 1, looks := s.looks + 1, queued := s.queued + kept }
-  | leaves {s} (l : 0 < s.looks) (q : s.queued = 0) : Own s { s with looks := s.looks - 1, past := s.past + 1 }
+      Own r s ({ s with works := s.works - 1, frees := s.frees + 1, waiting := s.waiting + kept }.says true)
+  /-- Its place goes to the next module that waits, in a piece of its own. -/
+  | goesOn {s} (f : 0 < s.frees) (q : 0 < s.waiting) :
+      Own r s ({ s with frees := s.frees - 1, laid := s.laid + 1 }.says r.countsPlaces)
+  | gives {s} (f : 0 < s.frees) (q : s.waiting = 0) : Own r s ({ s with frees := s.frees - 1 }.says r.countsPlaces)
 
-/-- What happens: one of them does something, or somebody queues a module. -/
-inductive Step : State → State → Prop where
-  | own {s s'} (t : Own s s') : Step s s'
-  | queue {s} : Step s { s with queued := s.queued + 1 }
+/-- What happens: one of the pieces goes on, or the one that waits, or somebody hands in a module. (No place is taken for that any more.) -/
+inductive Step (r : Rules) (isDone : Bool) : State → State → Prop where
+  | own {s s'} (t : Own r s s') : Step r isDone s s'
+  | isOver {s} (a : s.waits = .asks) (o : Over isDone s) : Step r isDone s { s with waits := .isOver }
+  | looks {s} (a : s.waits = .asks) (o : ¬ Over isDone s) : Step r isDone s { s with waits := .looks s.said }
+  | asksAgain {s} (n : Nat) (a : s.waits = .looks n) (h : s.said ≠ n) : Step r isDone s { s with waits := .asks }
+  | sleeps {s} (a : s.waits = .looks s.said) : Step r isDone s { s with waits := .sleeps }
+  | handsIn {s} : Step r isDone s { s with waiting := s.waiting + 1, late := if s.places = 0 then s.late + 1 else s.late }
 
-inductive Reachable (s₀ : State) : State → Prop where
-  | start : Reachable s₀ s₀
-  | step {s s'} (h : Reachable s₀ s) (t : Step s s') : Reachable s₀ s'
+/-- From where the end begins: with a module that waits there's a place taken (`enqueue`). -/
+inductive Reachable (r : Rules) (isDone : Bool) (s₀ : State) : State → Prop where
+  | start (h : s₀.waits = .asks) (its : 0 < s₀.waiting → 0 < s₀.places) (late : s₀.late = 0) : Reachable r isDone s₀ s₀
+  | step {s s'} (h : Reachable r isDone s₀ s) (t : Step r isDone s s') : Reachable r isDone s₀ s'
 
-/-- What the end of a build goes by: nobody is at work, and nothing is queued or nobody is left. -/
-def Over (s : State) : Prop := s.works = 0 ∧ (s.queued = 0 ∨ s.looks = 0)
+/-- **Theorem.** Once it's over no module starts, whatever the pieces do, unless somebody hands one in. -/
+theorem no_module_starts {r : Rules} {isDone : Bool} {s s' : State} (over : Over isDone s) (t : Own r s s') : Over isDone s' ∧ s'.works = 0 := by
+  cases t <;> simp only [Over, State.places, State.says] at over ⊢ <;> grind
 
-/-- **Theorem.** Then no module starts, whatever Lake's threads do, unless somebody queues one that one of them takes. -/
-theorem no_module_starts {s s' : State} (over : Over s) (t : Own s s') : Over s' := by
-  cases t <;> simp only [Over] at over ⊢ <;> omega
-
-/-- **Theorem.** Until then one of them has something to do. -/
-theorem a_thread_goes_on {s : State} (more : ¬ Over s) : ∃ s', Own s s' := by
-  simp only [Over] at more
+/-- **Theorem.** Until then one of the pieces has something to do. -/
+theorem a_piece_goes_on {r : Rules} {isDone : Bool} {s : State} (more : ¬ Over isDone s) : ∃ s', Own r s s' := by
+  simp only [Over, State.places, not_or] at more
   by_cases w : 0 < s.works
   · exact ⟨_, .ends w 0⟩
-  · exact ⟨_, .takes (by omega) (by omega)⟩
+  · by_cases l : 0 < s.laid
+    · by_cases q : 0 < s.waiting
+      · exact ⟨_, .takes l q⟩
+      · exact ⟨_, .findsNone l (by omega)⟩
+    · by_cases q : 0 < s.waiting
+      · exact ⟨_, .goesOn (by omega) q⟩
+      · exact ⟨_, .gives (by omega) (by omega)⟩
 
-/-- **Control.** An empty queue isn't enough: a module still runs. -/
-theorem bug_an_empty_queue_alone : ∃ s₀ s, Reachable s₀ s ∧ s₀.works = 0 ∧ s.queued = 0 ∧ s.works = 1 :=
-  ⟨⟨1, 1, 0, 0⟩, _, .step .start (.own (.takes (by decide) (by decide))), rfl, rfl, rfl⟩
+/-- **Theorem.** What waits still when it's over was handed in after the last place had been given back; everything else has run. -/
+theorem what_is_left_came_too_late {r : Rules} {isDone : Bool} {s₀ s : State} (h : Reachable r isDone s₀ s) (over : Over isDone s) :
+    s.works = 0 ∧ s.waiting = s.late := by
+  have its : (0 < s.places → s.late = 0) ∧ (s.places = 0 → s.waiting = s.late) := by
+    clear over
+    induction h with
+    | start _ its late => exact ⟨fun _ => late, fun p => by omega⟩
+    | step _ t ih =>
+      cases t with
+      | own t => cases t <;> simp only [State.places, State.says] at ih ⊢ <;> grind
+      | _ => simp only [State.places] at ih ⊢ <;> grind
+  simp only [Over, State.places] at over its
+  grind
 
-/-- **Control.** Nor may it be asked for where nobody is left: something queued then stays, and nobody has anything to do. -/
-theorem bug_nobody_is_left : ∃ s₀ s, Reachable s₀ s ∧ s.queued ≠ 0 ∧ s.works = 0 ∧ ¬ ∃ s', Own s s' := by
-  refine ⟨⟨0, 1, 0, 0⟩, _, .step (.step .start (.own (.leaves (by decide) rfl))) .queue, by decide, rfl, ?_⟩
+/-- Whoever waits has been told of each end since it asked, or is told. -/
+theorem told {isDone : Bool} {s₀ s : State} (h : Reachable {} isDone s₀ s) :
+    (s.waits = .sleeps → ¬ Over isDone s) ∧ (∀ n, s.waits = .looks n → n ≤ s.said ∧ (n = s.said → ¬ Over isDone s)) := by
+  induction h with
+  | start h _ _ => simp [h]
+  | step _ t ih =>
+    cases t with
+    | own t => cases t <;> simp only [Over, State.places, State.says] at ih ⊢ <;> grind
+    | looks a o => simp only [Over, State.places] at ih o ⊢; grind
+    | _ => simp only [Over, State.places] at ih ⊢ <;> grind
+
+/-- **Theorem.** Whoever waits for the end doesn't sleep once it's there. -/
+theorem nobody_sleeps_beside_the_end {isDone : Bool} {s₀ s : State} (h : Reachable {} isDone s₀ s) (sleeps : s.waits = .sleeps) :
+    ¬ Over isDone s := (told h).1 sleeps
+
+/-- **Control.** That no module waits isn't enough: one still runs. -/
+theorem bug_an_empty_queue_alone : ∃ s₀ s, Reachable {} true s₀ s ∧ s₀.works = 0 ∧ s.waiting = 0 ∧ s.works = 1 :=
+  ⟨⟨1, 1, 0, 0, 0, .asks, 0⟩, _, .step (.start rfl (by decide) rfl) (.own (.takes (by decide) (by decide))), rfl, rfl, rfl⟩
+
+/-- **Control.** Nor that none is at work: one that waits has a place, and starts. -/
+theorem bug_nobody_at_work_alone : ∃ s₀ s, Reachable {} true s₀ s ∧ s₀.works = 0 ∧ s₀.frees = 1 ∧ s.works = 1 :=
+  ⟨⟨1, 0, 0, 1, 0, .asks, 0⟩, _,
+    .step (.step (.start rfl (by decide) rfl) (.own (.goesOn (by decide) (by decide)))) (.own (.takes (by decide) (by decide))), rfl, rfl, rfl⟩
+
+/-- **Control.** Where the ended modules alone are counted, the last place is given back between the question and the sleep, and it's over for good
+with one asleep who waits for it. -/
+theorem bug_modules_alone_are_counted : ∃ s₀ s, Reachable { countsPlaces := false } false s₀ s ∧ Over false s ∧ s.waits = .sleeps ∧
+    ¬ ∃ s', Own { countsPlaces := false } s s' := by
+  have h := Reachable.start (r := { countsPlaces := false }) (isDone := false) (s₀ := ⟨0, 0, 0, 1, 0, .asks, 0⟩) rfl (by decide) rfl
+  have h := h.step (.looks rfl (by simp [Over, State.places]))
+  have h := h.step (.own (.gives (by decide) rfl))
+  have h := h.step (.sleeps rfl)
+  refine ⟨_, _, h, .inl rfl, rfl, ?_⟩
   rintro ⟨_, t⟩
   cases t <;> contradiction
 
@@ -256,8 +346,11 @@ end Lake
 #print axioms Workers.bug_a_settled_task_has_no_thread
 #print axioms Workers.one_leaves_though_something_is_queued
 #print axioms Lake.no_module_starts
-#print axioms Lake.a_thread_goes_on
+#print axioms Lake.a_piece_goes_on
+#print axioms Lake.what_is_left_came_too_late
+#print axioms Lake.nobody_sleeps_beside_the_end
 #print axioms Lake.bug_an_empty_queue_alone
-#print axioms Lake.bug_nobody_is_left
+#print axioms Lake.bug_nobody_at_work_alone
+#print axioms Lake.bug_modules_alone_are_counted
 
 end EndWithoutFreeing

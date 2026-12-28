@@ -1,0 +1,12 @@
+name = "desks-old-values"
+defaultTargets = ["DesksOldValues"]
+
+# What a search has to show, what a thread may read, and the desks. (Compiled before it's asked: interpreted, the search takes minutes.)
+[[lean_lib]]
+name = "Search"
+globs = ["Search", "Search.+"]
+precompileModules = true
+
+# What's asked, and what a yes means.
+[[lean_lib]]
+name = "DesksOldValues"

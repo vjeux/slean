@@ -80,6 +80,15 @@ fn end() -> ! {
     std::process::abort()
 }
 
+/// The run that the calling thread works for was ended by another thread of it, which stays where it is: this one does, too, without a word (spec 044 FR10). (Where
+/// there's no such run, in a test, it's a panic.)
+pub fn ends_with_its_run(why: &str) -> ! {
+    if let Some(s) = SESSION_END.get() {
+        (s.aborts)();
+    }
+    panic!("{why}")
+}
+
 /// [`abort`], after `message` and a line break on standard error.
 #[cold]
 pub fn abort_with(message: &str) -> ! {

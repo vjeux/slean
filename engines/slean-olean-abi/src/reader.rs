@@ -277,7 +277,7 @@ pub fn reading_for<R>(since: u64, mut walk: impl FnMut() -> R) -> R {
         return found;
     }
     drop(found);
-    slean_base::concurrency::par_for(left.files.len(), |i| {
+    slean_base::desks::each(left.files.len(), |i| {
         let _import = ReadsFor::new(since);
         left.files[i].ask();
     });
@@ -560,7 +560,7 @@ fn shared_or_turn(path: &str, key: u128, deps: &[RegionView]) -> Result<Loaded, 
         match READING.begin(key) {
             // (another's turn may have ended since the region was looked for)
             Ok(turn) => return shared_read(path, key, deps).ok_or(turn),
-            Err(others) => others.wait(None),
+            Err(others) => slean_base::desks::rests(|| others.wait(None)),
         }
     }
 }
@@ -605,7 +605,7 @@ pub fn first_changed(
     let n = by_digest.len();
     let from = CHECKS.fetch_add(1, Relaxed).wrapping_mul(0x9e37_79b9) % n.max(1);
     let (first, since) = (AtomicUsize::new(usize::MAX), IMPORT.get());
-    slean_base::concurrency::par_for(n, |k| {
+    slean_base::desks::each(n, |k| {
         let _import = ReadsFor::new(since);
         let (i, key, r) = &by_digest[(from + k) % n];
         if *i < first.load(Relaxed) && !same_digest(&regions[*i].0, *key, r) {

@@ -701,7 +701,7 @@ fn each<T: Send>(
         (ir_name(Name::cast_ref(field(m, 1))), (data, ir))
     };
     let files: Vec<_> = modules.iter().zip(arts.iter()).map(files).collect();
-    let said = slean_base::concurrency::par_map(files.len(), |i| {
+    let said = slean_base::desks::each(files.len(), |i| {
         let (name, files) = files[i].clone();
         of(i, name, files)
     });

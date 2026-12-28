@@ -16,7 +16,6 @@ memmap2 = { workspace = true }
 xxhash-rust = { workspace = true, features = ["xxh3"] }
 blake3 = { workspace = true }
 hashbrown = { workspace = true }
-rayon = { workspace = true }
 # slean-leantar
 serde = { workspace = true, features = ["derive"] }
 # slean-leantar

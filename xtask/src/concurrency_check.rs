@@ -1,10 +1,8 @@
-//! `cargo xtask concurrency-check` (spec 010 FR58): no crate names a thread count of its own:
-//! every one comes from slean-base's `concurrency` (the process's one budget, its pool, and for
-//! memory-heavy work its memory's room), which work tells only how much it has. Refused outside
-//! slean-base: the processor count (`std::thread::available_parallelism`), a thread pool of a
-//! crate's own (rayon's `ThreadPoolBuilder`), a `const …_THREADS`, a cap or a clamp on the budget
-//! (`budget().min(…)`, `budget().clamp(…)`), and a literal count of helpers asked
-//! (`acquire_for_work(8, …)`). Pre-push runs it.
+//! `cargo xtask concurrency-check` (spec 010 FR58, FR116): work is shared out by slean-base's `desks` and by nothing else, and no crate names a number of threads.
+//! Refused outside slean-base: a thread (`thread::spawn`, `Builder`, `sync::scope`), but for the places in [`THREADS`], which are to go or say why they stay; the
+//! processor count (`std::thread::available_parallelism`), a thread pool of a crate's own (rayon's `ThreadPoolBuilder`), a `const …_THREADS`, a cap or a clamp on
+//! the number of threads (`budget().min(…)`, `budget().clamp(…)`), a literal count of helpers asked (`acquire_for_work(8)`), and a bound by the memory that there
+//! is at some moment (`Kind::until_the_purse_holds`), but in [`BY_MEMORY`]. Pre-push runs it.
 //!
 //! xtask and slean-oracle, which start processes and no threads of slean's, go by the memory, too (spec 040 FR118): how many run at once
 //! comes from slean-oracle's `room`. The processor count is refused there but for the places in [`BY_PROCESSORS`], each with its reason.
@@ -31,8 +29,114 @@ const LEFT_OUT_CRATES: &[&str] = &["lean-abi", "slean-base", "slean-oracle", "sl
 /// settings are read as the process starts (noting a wait could allocate).
 const ALLOWED_STD_LOCKS: &[&str] = &[
     "engines/slean-base/src/sync.rs",
+    // (below slean-base: a test's)
+    "engines/slean-os/src/lend.rs",
     "engines/slean-rt-core/src/alloc.rs",
 ];
+
+/// spec 010 FR116: the files that start threads by themselves, how many places in each, and why. This list only gets shorter: whatever is work goes onto
+/// the desks (`slean_base::desks`, whose head says how), and what waits for something outside of the process for all its life is `desks::outside`. The word in capitals
+/// says whose turn it is, or that it stays.
+const THREADS: &[(&str, usize, &str)] = &[
+    (
+        "engines/slean-cadical/src/app.rs",
+        1,
+        "TACTICS: the solver's own program",
+    ),
+    (
+        "engines/slean-driver/src/cadical_search.rs",
+        3,
+        "TACTICS: the search and its watcher",
+    ),
+    (
+        "engines/slean-ir/src/jit/aot.rs",
+        1,
+        "PERF-JIT: a module's functions",
+    ),
+    (
+        "engines/slean-kernel/src/nbe/run.rs",
+        6,
+        "PERF-KERNEL: an export's declarations",
+    ),
+    (
+        "engines/slean-olean/src/ndjson/read.rs",
+        1,
+        "PERF-KERNEL: an export's blocks",
+    ),
+    (
+        "engines/slean-olean/src/prevalidate.rs",
+        1,
+        "OLEAN/DB: files that an import will read",
+    ),
+    (
+        "engines/slean-rt-core/src/ended.rs",
+        1,
+        "RUNTIME: what an ended session leaves",
+    ),
+    (
+        "engines/slean-rt-core/src/init.rs",
+        1,
+        "STAYS: Lean's own threads (dedicated tasks, a run's)",
+    ),
+    (
+        "engines/slean-rt-core/src/own_pid.rs",
+        1,
+        "STAYS: looks after another process",
+    ),
+    (
+        "engines/slean-rt-core/src/runs_linux.rs",
+        1,
+        "STAYS: ends a run whose process is over",
+    ),
+    (
+        "engines/slean-rt-core/src/uv/dns.rs",
+        1,
+        "RUNTIME: the system's names, a call that waits",
+    ),
+    (
+        "engines/slean-rt-core/src/uv/system.rs",
+        1,
+        "STAYS: a thread's priority is asked on it",
+    ),
+    (
+        "engines/slean-rt-core/src/stop.rs",
+        2,
+        "STAYS: they end the process where all others wait",
+    ),
+    (
+        "engines/slean-snapshot/src/lsp.rs",
+        1,
+        "PERF-SNAPSHOT: a reader of the input",
+    ),
+    (
+        "engines/slean-term/src/bulk.rs",
+        3,
+        "PERF-KERNEL: an export's tables",
+    ),
+    (
+        "ports/slean-kernel-lean/src/stack.rs",
+        3,
+        "KERNEL-PERF: a check with a deeper stack than its thread's",
+    ),
+    (
+        "ports/slean-lake/src/build/signals.rs",
+        1,
+        "STAYS: waits for Ctrl-C",
+    ),
+    (
+        "ports/slean-lean/src/env/parallel_import.rs",
+        1,
+        "OLEAN/DB: an import's extensions",
+    ),
+    (
+        "ports/slean-lean/src/grind/egraph_store.rs",
+        1,
+        "TACTICS: lets go of a state",
+    ),
+];
+
+/// spec 010 FR116: the files where threads are bounded by the memory of the moment, until the purse is there.
+const BY_MEMORY: &[&str] = &["engines/slean-pack/src/compact.rs"];
 
 /// The crates that start threads by std: slean-base's `thread` is made of it, and slean-os is below that.
 const STD_THREADS: &[&str] = &["engines/slean-base/src/thread.rs", "engines/slean-os/src/"];
@@ -191,6 +295,38 @@ fn std_threads(text: &str) -> Vec<(usize, &'static str)> {
     out
 }
 
+/// How many places in `text` start threads of slean's by themselves, but for its modules of tests.
+fn own_threads(text: &str) -> usize {
+    let mut code = String::new();
+    let mut lines = text.lines().peekable();
+    while let Some(line) = lines.next() {
+        if line.starts_with("#[cfg(test)") || line.starts_with("#[cfg(all(test,") {
+            while lines.next_if(|l| l.starts_with("#[")).is_some() {}
+            // (a function for tests alone hides nothing, and code may come behind a module of tests, too)
+            let is_a_module = |l: &&str| l.split(' ').take(2).any(|word| word == "mod");
+            if let Some(first) = lines.next_if(is_a_module)
+                && !first.ends_with(['}', ';'])
+            {
+                while lines.next_if(|l| *l != "}").is_some() {}
+            }
+        }
+        code.push_str(line);
+        code.push('\n');
+    }
+    let starts = |l: &&str| {
+        let l = l.split("//").next().unwrap_or("");
+        [
+            "thread::spawn(",
+            "thread::Builder::new",
+            "sync::scope(",
+            "spawn_scoped(",
+        ]
+        .iter()
+        .any(|s| l.contains(s))
+    };
+    code.lines().filter(starts).count()
+}
+
 /// Each use of std's locks and one-time initializers in `text`'s code: its line and its name.
 fn std_locks(text: &str) -> Vec<(usize, String)> {
     const LOCKS: &[&str] = &[
@@ -288,15 +424,15 @@ fn refused(text: &str) -> Vec<(usize, String)> {
     }
     find_all(
         "ThreadPoolBuilder",
-        "use slean_base::concurrency::{par_map, spread, join} or start_pool()",
+        "use slean_base::desks::{each, both, steps, later}",
     );
     find_all(
         "budget().min(",
-        "say how much work there is (par_map(n, f), capacity(items, bytes)), not a cap",
+        "hand the work in (desks::each(n, f)), without a cap",
     );
     find_all(
         "budget().clamp(",
-        "say how much work there is (par_map(n, f), capacity(items, bytes)), not a clamp",
+        "hand the work in (desks::each(n, f)), without a clamp",
     );
     // A literal count of helpers asked.
     let mut from = 0;
@@ -393,6 +529,21 @@ pub fn check(root: &Path) -> Result<usize, String> {
         for (line, why) in refused(&text) {
             errors.push(format!("{rel}:{line}: {why}"));
         }
+        let is_a_test = f.file_name().is_some_and(|n| n == "tests.rs");
+        let there = if is_a_test { 0 } else { own_threads(&text) };
+        let listed = THREADS.iter().find(|(f, ..)| *f == rel);
+        let may = listed.map_or(0, |(_, n, _)| *n);
+        if there != may && !rel.starts_with("xtask/") {
+            errors.push(format!(
+                "{rel}: starts threads in {there} place(s), and THREADS has {may}: hand the work in (slean_base::desks, spec 010 FR116); or, where one is gone, \
+                 take it off the list"
+            ));
+        }
+        if text.contains("until_the_purse_holds(") && !BY_MEMORY.contains(&rel.as_str()) {
+            errors.push(format!(
+                "{rel}: Kind::until_the_purse_holds is a guess that nobody new may make (spec 010 FR116)"
+            ));
+        }
     }
     errors.extend(by_processors(root));
     if errors.is_empty() {
@@ -444,7 +595,7 @@ mod tests {
                     const DECODE_THREADS: usize = 32;\n\
                     let t = slean_base::concurrency::budget()\n    .min(4);\n\
                     let u = budget().clamp(1, 8);\n\
-                    let p = acquire_for_work(64, 0);\n";
+                    let p = acquire_for_work(64);\n";
         let r = refused(text);
         let lines: Vec<usize> = r.iter().map(|(l, _)| *l).collect();
         assert_eq!(lines, vec![2, 3, 4, 5, 7, 8], "{r:?}");
@@ -455,10 +606,27 @@ mod tests {
         let lines: Vec<usize> = refused(text).iter().map(|(l, _)| *l).collect();
         assert_eq!(lines, vec![1, 2]);
         let fine = "let n = slean_base::concurrency::budget();\n\
-                    let p = acquire_for_work(jobs.len() + 1, 0);\n\
-                    let v = par_map(chunks.len(), |k| k);\n\
+                    let p = acquire_for_work(jobs.len() + 1);\n\
+                    let v = each(chunks.len(), |k| k);\n\
                     const COMPRESSOR_BYTES: u64 = 100 << 20;\n";
         assert!(refused(fine).is_empty(), "{:?}", refused(fine));
+    }
+
+    /// spec 010 FR116: each place that starts a thread by itself is seen, but for a file's tests and its comments.
+    #[test]
+    fn a_thread_of_a_file_s_own_is_seen() {
+        let text = "// slean_base::thread::spawn(f)\n\
+                    let a = slean_base::thread::spawn(f);\n\
+                    slean_base::sync::scope(|s| {\n\
+                        slean_base::thread::Builder::new()\n\
+                            .spawn_scoped(s, f);\n\
+                    });\n\
+                    #[cfg(test)]\n\
+                    mod tests { fn t() { std::thread::spawn(f); } }\n";
+        assert_eq!(own_threads(text), 4);
+        assert_eq!(own_threads("slean_base::desks::each(4, f);\n"), 0);
+        let further_down = "#[cfg(test)]\nfn f() {}\nfn g() {\n    slean_base::thread::spawn(h);\n}\n#[cfg(all(test, unix))]\n#[allow(unused)]\nmod tests {\n    slean_base::thread::spawn(h);\n}\nfn i() {\n    slean_base::thread::spawn(h);\n}\n";
+        assert_eq!(own_threads(further_down), 2);
     }
 
     /// spec 040 FR118: a command of xtask's or of the oracle's that starts as many as there are processors is refused, and a place that was

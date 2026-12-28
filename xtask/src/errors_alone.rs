@@ -622,7 +622,7 @@ mod tests {
         std::fs::create_dir_all(d.join("bin")).unwrap();
         std::fs::write(d.join("slean-profile.txt"), "release\n").unwrap();
         // (a `lake` that builds nothing and succeeds)
-        std::os::unix::fs::symlink("/bin/true", d.join("bin/lake")).unwrap();
+        slean_test_env::script(&d.join("bin/lake"), "#!/bin/sh\nexit 0\n");
         let why = check(&d, &d, &d.join("work")).unwrap_err();
         std::fs::remove_dir_all(&d).unwrap();
         assert!(why.contains("ended with Some(0)"), "{why}");

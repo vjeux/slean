@@ -21,8 +21,15 @@ pub(crate) struct Left {
     pub(crate) objects: Vec<usize>,
     /// What its locals keep.
     pub(crate) locals: HashMap<usize, Arc<dyn Any + Send + Sync>>,
-    /// spec 044 FR58: the workers that ran something of it: what's freed here lies in their heaps.
-    pub(crate) workers: BTreeSet<usize>,
+    /// spec 044 FR58: the threads that ran something of it: what's freed here lies in their heaps.
+    pub(crate) workers: RanOn,
+}
+
+/// spec 044 FR58: who did something of a run: the task manager's workers, by number, and the threads of the desks (spec 010 FR116).
+#[derive(Clone, Default)]
+pub(crate) struct RanOn {
+    pub(crate) of_tasks: BTreeSet<usize>,
+    pub(crate) of_desks: BTreeSet<slean_base::desks::Told>,
 }
 
 /// spec 044 FR58: a run, as those have it who remember some of it: itself until it's over, and each worker of the task manager that ran something of
@@ -47,7 +54,8 @@ impl Share {
         all.id = all.id.or(left.id);
         all.objects.extend(left.objects);
         all.locals.extend(left.locals);
-        all.workers.extend(left.workers);
+        all.workers.of_tasks.extend(left.workers.of_tasks);
+        all.workers.of_desks.extend(left.workers.of_desks);
     }
 }
 
@@ -69,7 +77,8 @@ impl Left {
         if let (Some(forget), Some(id)) = (FORGET.get(), self.id) {
             forget(id);
         }
-        crate::task::tell_workers(&self.workers, crate::task::GIVES_BACK);
+        crate::task::tell_workers(&self.workers.of_tasks, crate::task::GIVES_BACK);
+        self.workers.of_desks.iter().for_each(|t| t.lets_go());
     }
 }
 
@@ -128,7 +137,7 @@ pub fn free_elsewhere(what: Arc<dyn Any + Send + Sync>) {
         id: None,
         objects: Vec::new(),
         locals: HashMap::from([(0, what)]),
-        workers: BTreeSet::new(),
+        workers: RanOn::default(),
     });
 }
 

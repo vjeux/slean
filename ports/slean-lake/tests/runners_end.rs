@@ -31,6 +31,49 @@ fn module() {
     RAN.fetch_add(1, Ordering::SeqCst);
 }
 
+/// spec 044 FR53, spec 010 FR116: a build's end that isn't the process's waits for all, and a place that's given back while the end looks what else it could do wakes it, a hundred
+/// times. (A process of its own: `frees` is another one's here.)
+#[test]
+fn the_end_of_a_build_sees_the_last_place() {
+    const ALONE: &str = "SLEAN_TEST_ALONE";
+    if std::env::var_os(ALONE).is_none() {
+        let mut c = std::process::Command::new(std::env::current_exe().unwrap());
+        c.args(["--exact", "the_end_of_a_build_sees_the_last_place"]);
+        let out = c.env(ALONE, "1").output().unwrap();
+        assert!(out.status.success(), "{out:?}");
+        return;
+    }
+    static BEGINS: AtomicBool = AtomicBool::new(false);
+    static AT: AtomicUsize = AtomicUsize::new(0);
+    /// A module's memory takes until the end has begun, and a little more or less.
+    fn as_the_end_begins() -> bool {
+        AT.fetch_add(1, Ordering::SeqCst);
+        while !BEGINS.load(Ordering::SeqCst) {
+            std::hint::spin_loop();
+        }
+        for _ in 0..AT.load(Ordering::SeqCst) * 40 {
+            std::hint::spin_loop();
+        }
+        false
+    }
+    set_in_process_runner(|_, _, _, _| None, as_the_end_begins);
+    let (tell, told) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        for n in 1..=100 {
+            enqueue_lean_job(0, || ());
+            while AT.load(Ordering::SeqCst) < n {
+                std::thread::yield_now();
+            }
+            BEGINS.store(true, Ordering::SeqCst);
+            shutdown();
+            BEGINS.store(false, Ordering::SeqCst);
+        }
+        tell.send(()).unwrap();
+    });
+    told.recv_timeout(Duration::from_secs(20))
+        .expect("the end sleeps beside a build that's over");
+}
+
 /// spec 044 FR53: one module has ended and its thread frees what it left, and another one runs: the build's end waits for that one.
 /// What code that goes on beside one that exits queues then still runs where a thread comes back for it, and the end doesn't wait
 /// for it where none is left.

@@ -6869,6 +6869,19 @@ fn step_88(check: &Check) -> Result<(), String> {
         },
         Err(e) => exit_wrong.push(e),
     }
+    // With one thread for everything (spec 010 FR116): the one that reads the requests isn't at work, so another one comes for them. It said "ready", and nothing after that.
+    let one_thread = [&olean_env[..], &[("LEAN_NUM_THREADS", "1")]].concat();
+    match lake_worker_session(&lake, &lean, &ex, &one_thread, &[one("Next"), one("Next")]) {
+        Ok(answers)
+            if answers.iter().all(
+                |a| matches!(a, WorkerAnswer::Ran { exit: 0, stdout, .. } if stdout.contains("42")),
+            ) && answers.len() == 2 => {}
+        Ok(answers) => exit_wrong.push(format!(
+            "{} answers with one thread, not two right ones",
+            answers.len()
+        )),
+        Err(e) => exit_wrong.push(format!("with one thread: {e}")),
+    }
     step(
         88,
         "a module's exit ends its session only (spec 044 FR10)",

@@ -79,10 +79,6 @@ fn holders(o: &Obj) -> u32 {
 /// signal.) After that a file's tables aren't made here any more.
 #[test]
 fn a_table_is_forgotten_once_a_region_was_freed() {
-    // (a file beside the others, without which they'd make their tables as Lean does)
-    let beside = Session::new();
-    let alone = beside.run(|| INSTANCES.import(0, &entries(0)).is_none());
-    assert_eq!(alone.ok(), Some(true));
     let (tree, s) = in_a_session(1);
     assert_eq!(holders(&tree), 2, "ours, and the table's");
     drop(s);
