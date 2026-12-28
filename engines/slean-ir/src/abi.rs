@@ -90,6 +90,18 @@ runtime_fns! {
         lean_uint64_of_big_nat(a: Obj) -> u64;
         lean_float_of_nat(a: Obj) -> f64;
         lean_float32_of_nat(a: Obj) -> f32;
+        lean_nat_big_add(a: Obj, b: Obj) -> Obj;
+        lean_nat_big_sub(a: Obj, b: Obj) -> Obj;
+        lean_nat_big_mul(a: Obj, b: Obj) -> Obj;
+        lean_nat_overflow_mul(a: usize, b: usize) -> Obj;
+        lean_nat_big_eq(a: Obj, b: Obj) -> bool;
+        lean_nat_big_le(a: Obj, b: Obj) -> bool;
+        lean_nat_big_lt(a: Obj, b: Obj) -> bool;
+        lean_copy_expand_array_nonlinear(a: Obj, expand: bool) -> Obj;
+        lean_array_get_panic(default: Obj) -> Obj;
+        lean_array_set_panic(a: Obj, v: Obj) -> Obj;
+        lean_array_push(a: Obj, v: Obj) -> Obj;
+        lean_string_eq_cold(s: Obj, t: Obj) -> bool;
         lean_io_result_show_error(r: Obj);
         lean_mk_io_user_error(s: Obj) -> Obj;
         lean_compacted_region_read(fname: Obj, deps: Obj, w: Obj) -> Obj;

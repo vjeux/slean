@@ -23,6 +23,8 @@ use lean_types::lean::language::basic::{SnapshotTask, SnapshotTree};
 use lean_types::lean::language::lean::types::{
     CommandParsedSnapshot, HeaderParsedSnapshot, HeaderProcessedSnapshot,
 };
+use lean_types::lean::server::requests::ControlApi;
+
 use lean_types::lean::message::MessageLog;
 use lean_types::lean::server::file_worker::utils::{EditableDocument, EditableDocumentApi};
 use lean_types::lean::server::requests::{Control, ControlView};

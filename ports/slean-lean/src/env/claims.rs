@@ -20,8 +20,7 @@ use lean_obj::{Shared, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::declaration::{ConstantInfo, Declaration, DeclarationView};
 use lean_types::lean::environment::{
-    KernelEnvironment, KernelEnvironmentApi as _, LeanEnvironment, LeanEnvironmentApi as _,
-    RealizationContextApi as _,
+    KernelEnvironment, LeanEnvironment, RealizationContextApi as _,
 };
 use lean_types::prelude::*;
 use slean_base::names::NameLit;

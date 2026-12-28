@@ -8,7 +8,7 @@ use lean_obj::{Int, LString, Nat, Obj};
 use lean_types::init::data::rat::basic::Rat;
 use lean_types::init::prelude::Fin;
 use lean_types::lean::expr::{Expr, ExprView, LiteralView};
-use lean_types::lean::meta::sym::lit_values::{BitVecValue, FinValue};
+use lean_types::lean::meta::sym::lit_values::{BitVecValue, FinValue, FinValueApi};
 use lean_types::prelude::*;
 use lean_types::{Boxed, Option as LOption};
 

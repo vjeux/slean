@@ -39,6 +39,7 @@ use lean_types::lean::local_context::{LocalDecl, LocalDeclView};
 use lean_types::lean::meta::sym::offset::{Offset, OffsetView};
 use lean_types::lean::meta::sym::pattern::{MatchUnifyResult, Pattern};
 use lean_types::lean::meta::sym::sym_m::{ProofInstArgInfo, ProofInstInfo};
+use lean_types::lean::metavar_context::LevelMetavarDeclApi;
 use lean_types::monad::{MetaM, SymM};
 use lean_types::prelude::*;
 use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt};

@@ -9,7 +9,7 @@ use crate::tactic::runtime::TacticResult;
 use crate::tactic::syntax;
 use lean_obj::{LArray, Nat};
 use lean_types::List;
-use lean_types::init::prelude::{Syntax, TSyntax, TSyntaxApi};
+use lean_types::init::prelude::{Syntax, TSyntax};
 use lean_types::lean::elab::tactic::location::{Location, LocationView};
 use lean_types::lean::expr::FVarId;
 use lean_types::lean::meta::tactic::simp::types::{

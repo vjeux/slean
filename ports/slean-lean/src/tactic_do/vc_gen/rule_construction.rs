@@ -23,10 +23,9 @@ use lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::{
     FrameBackwardRule, FrameBackwardRuleApi, FrameProc, FrameProcApi,
 };
 use lean_types::lean::elab::tactic::r#do::internal::vc_gen::wp_app::{WPApp, WPAppApi};
-use lean_types::lean::expr::{Expr, ExprApi, ExprView};
-use lean_types::lean::meta::basic::{AbstractMVarsResult, AbstractMVarsResultApi};
+use lean_types::lean::expr::{Expr, ExprView};
+use lean_types::lean::meta::basic::AbstractMVarsResult;
 use lean_types::lean::meta::sym::apply::{BackwardRule, BackwardRuleApi};
-use lean_types::lean::meta::sym::pattern::PatternApi;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};

@@ -8,6 +8,7 @@
 
 use crate::Fp;
 use lean_types::init::prelude::Name;
+use slean_base::regions::Kept;
 
 /// The database's fingerprint of a `Name` ([`crate::name_parts_fp`]), memoized per thread (a name never changes; with
 /// `SLEAN_DEBUG=record-names` each name is hashed again, so that its text is registered).
@@ -90,7 +91,9 @@ fn with_walk<R>(budget: usize, f: impl FnOnce(&mut lean_obj::graph::Walk) -> R) 
         Ok(mut slot) => {
             let walk = slot.get_or_insert_with(fresh);
             walk.reset(budget);
-            f(walk)
+            let r = f(walk);
+            walk.is_over();
+            r
         }
         Err(_) => f(&mut fresh()),
     })
@@ -166,8 +169,9 @@ pub fn set_state_fn(f: StateFn) {
 
 thread_local! {
     /// The states before the current command frame's first typed write of each extension, on
-    /// the thread that runs the command: (frame depth, extension, state index, state).
-    static STATES_BEFORE: std::cell::RefCell<Vec<(usize, Fp, usize, lean_obj::Obj)>> =
+    /// the thread that runs the command: (frame depth, extension, state index, state). Such a state can be one of an environment that the
+    /// command imports and frees again (spec 003 FR17).
+    static STATES_BEFORE: std::cell::RefCell<Vec<(usize, Fp, usize, Kept<lean_obj::Obj>)>> =
         const { std::cell::RefCell::new(Vec::new()) };
 }
 
@@ -187,9 +191,17 @@ pub fn write_state(ext: Fp, idx: usize, before: lean_obj::Obj) {
         && !crate::frame_wrote(ext)
     {
         let depth = crate::frame_depth();
-        STATES_BEFORE.with(|s| s.borrow_mut().push((depth, ext, idx, before)));
+        STATES_BEFORE.with(|s| s.borrow_mut().push((depth, ext, idx, Kept::new(before))));
     }
     crate::write_ext(ext);
+}
+
+/// Whether `state` is a thunk that has its value.
+fn is_asked(state: &lean_obj::Obj) -> bool {
+    matches!(
+        lean_obj::graph::node(state),
+        lean_obj::graph::Node::Thunk(Some(_))
+    )
 }
 
 /// The net no-op check of the states kept for the frame at `depth` that just finished:
@@ -202,7 +214,7 @@ pub fn drop_noop_states(
     depth: usize,
     env: &lean_obj::Obj,
 ) -> usize {
-    let kept: Vec<(usize, Fp, usize, lean_obj::Obj)> = STATES_BEFORE.with(|s| {
+    let kept: Vec<(usize, Fp, usize, Kept<lean_obj::Obj>)> = STATES_BEFORE.with(|s| {
         let mut s = s.borrow_mut();
         let (mine, rest): (Vec<_>, Vec<_>) = s.drain(..).partition(|e| e.0 >= depth);
         *s = rest;
@@ -212,9 +224,21 @@ pub fn drop_noop_states(
         return 0;
     };
     let mut noop = Vec::new();
-    for (_, ext, idx, before) in kept {
-        let diff = state_at(env, idx)
-            .and_then(|after| with_walk(STATE_BUDGET, |w| w.diff(&after, &before)));
+    for (_, ext, idx, mut before) in kept {
+        let after = state_at(env, idx);
+        // Where the state before is a thunk that has been asked, so is the one after, as a walk does it: that runs the program's code, for
+        // which no free may have to wait.
+        let was_asked = slean_base::regions::reading(|| before.get().is_some_and(is_asked));
+        if let Some(after) = after.as_ref().filter(|_| was_asked)
+            && lean_obj::graph::thunk_closure_shared(after).is_some()
+        {
+            <lean_obj::LThunk<lean_obj::Obj> as lean_obj::Value>::cast_ref(after).get();
+        }
+        // (one of an environment that's freed since can't be compared any more: its write stays. A free on another thread waits.)
+        let diff = slean_base::regions::reading(|| {
+            let (after, before) = (after?, before.get()?);
+            with_walk(STATE_BUDGET, |w| w.diff(&after, before))
+        });
         match diff {
             Some(None) => noop.push(ext),
             Some(Some(d)) => {

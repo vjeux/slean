@@ -10,7 +10,7 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::ir::basic::{
     Alt, AltApi as _, AltView, Arg, ArgView, CtorInfo, CtorInfoApi as _, Decl, DeclView, Expr,
     ExprView, FnBody, FnBodyView, IRType, IRTypeView, JoinPointId, LitVal, LitValView, Param,
-    ParamApi as _, VarId,
+    VarId,
 };
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::prelude::*;

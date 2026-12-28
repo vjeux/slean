@@ -6,7 +6,7 @@
 use lean_obj::Nat;
 use lean_types::List;
 use lean_types::init::prelude::Name;
-use lean_types::lean::declaration::{self as obj, *};
+use lean_types::lean::declaration::{self as obj, ConstantInfoApi, QuotValApi, RecursorRuleApi, *};
 use lean_types::lean::expr::Expr;
 use lean_types::prelude::*;
 use slean_term::decl;

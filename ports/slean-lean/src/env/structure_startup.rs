@@ -4,13 +4,13 @@
 
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LeanLazy, Obj, Value};
+use lean_types::Prod;
 use lean_types::init::prelude::Name;
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
-use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
-use lean_types::lean::structure::{StructureInfo, StructureInfoApi as _};
+use lean_types::lean::environment::OLeanEntries;
+use lean_types::lean::structure::StructureInfo;
 use lean_types::prelude::*;
-use lean_types::{Prod, ProdApi};
 use slean_rt::containers::PersistentHashMapExt;
 use slean_rt::containers::name::quick_cmp;
 

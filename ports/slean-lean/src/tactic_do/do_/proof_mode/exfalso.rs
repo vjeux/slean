@@ -15,7 +15,6 @@ use crate::tactic_do::do_::proof_mode::m_goal::{
 use crate::tactic_do::util::{app_c1, meta};
 use lean_types::List;
 use lean_types::init::prelude::{Name, Syntax};
-use lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::MGoalApi;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::level::Level;
 use lean_types::monad::TacticM;

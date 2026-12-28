@@ -116,12 +116,15 @@ pub fn make(library: &Library<'_>, out: &std::path::Path) -> Result<Made, String
             .into_owned();
         members_of(&name, bytes, &mut members).map_err(|e| format!("{}: {e}", file.display()))?;
     }
+    let (_, first) = members.first().ok_or("a library of no object files")?;
+    let processor =
+        Processor::of(File(first).half(0x12)?).ok_or("a library for another processor")?;
     let objects = par_map(members.len(), |i| {
         let (name, bytes) = &members[i];
-        read(name, bytes).map_err(|e| format!("{name}: {e}"))
+        read(name, bytes, processor).map_err(|e| format!("{name}: {e}"))
     });
     let objects = objects.into_iter().collect::<Result<Vec<_>, String>>()?;
-    let whole = Whole::of(&objects, library)?;
+    let whole = Whole::of(&objects, library, processor)?;
     whole.write(library, out)
 }
 
@@ -277,9 +280,9 @@ impl<'a> File<'a> {
 }
 
 /// Reads one object file.
-fn read<'a>(name: &str, data: &'a [u8]) -> Result<Object<'a>, String> {
+fn read<'a>(name: &str, data: &'a [u8], of: Processor) -> Result<Object<'a>, String> {
     let file = File(data);
-    if data.get(4..6) != Some(&[2, 1]) || file.half(0x12)? != elf::EM_X86_64 {
+    if data.get(4..6) != Some(&[2, 1]) || file.half(0x12)? != of.number() {
         return Err("not an object file of this processor's".into());
     }
     let (headers, names) = file.headers()?;
@@ -417,6 +420,7 @@ struct Part<'a> {
 
 /// All that's in the library.
 struct Whole<'a> {
+    processor: Processor,
     parts: Vec<Part<'a>>,
     names: Vec<(&'a [u8], bool)>,
     commons: Vec<Unwinding>,
@@ -430,9 +434,14 @@ struct Whole<'a> {
 }
 
 impl<'a> Whole<'a> {
-    fn of(objects: &'a [Object<'a>], library: &'a Library<'_>) -> Result<Whole<'a>, String> {
+    fn of(
+        objects: &'a [Object<'a>],
+        library: &'a Library<'_>,
+        processor: Processor,
+    ) -> Result<Whole<'a>, String> {
         // The parts' numbers, by object and section.
         let mut whole = Whole {
+            processor,
             parts: Vec::new(),
             names: Vec::new(),
             commons: Vec::new(),
@@ -648,6 +657,31 @@ impl<'a> Whole<'a> {
             return Ok(plain);
         }
         match raw.how {
+            // ARM's processors have the address in two instructions: adrp x, :got:f is adrp x, f
+            R_AARCH64_ADR_GOT_PAGE => Ok(Ref {
+                how: R_AARCH64_ADR_PREL_PG_HI21,
+                ..plain
+            }),
+            // and ldr y, [x, :got_lo12:f] is add y, x, :lo12:f. (Whatever has a page of the table's reads this name's place there, and that's
+            // done anew at each: so all are, or the library isn't made.)
+            R_AARCH64_LD64_GOT_LO12_NC => {
+                let here = raw.at as usize..raw.at as usize + 4;
+                let word = bytes
+                    .get(here.clone())
+                    .ok_or("a relocation beyond its section")?;
+                let word = u32::from_le_bytes(word.try_into().expect("four"));
+                let (load, from, into) = (word & 0xffc0_0000, word >> 5 & 31, word & 31);
+                // (the number 31 is another register for the two)
+                if load != 0xf940_0000 || from == 31 || into == 31 {
+                    return Err(format!("{word:#x} reads the linker's table"));
+                }
+                let add = 0x9100_0000 | from << 5 | into;
+                bytes.to_mut()[here].copy_from_slice(&add.to_le_bytes());
+                Ok(Ref {
+                    how: R_AARCH64_ADD_ABS_LO12_NC,
+                    ..plain
+                })
+            }
             R_X86_64_PLT32 => Ok(of(raw.at, raw.plus + at)),
             R_X86_64_GOTPCREL | R_X86_64_GOTPCRELX | R_X86_64_REX_GOTPCRELX => {
                 let here = raw.at as usize;
@@ -687,7 +721,25 @@ impl<'a> Whole<'a> {
             | R_X86_64_DTPOFF64
             | R_X86_64_GOTTPOFF
             | R_X86_64_GOTPC32_TLSDESC
-            | R_X86_64_TLSDESC_CALL => Ok(plain),
+            | R_X86_64_TLSDESC_CALL
+            | R_AARCH64_ABS64
+            | R_AARCH64_PREL64
+            | R_AARCH64_PREL32
+            | R_AARCH64_ADR_PREL_PG_HI21
+            | R_AARCH64_ADD_ABS_LO12_NC
+            | R_AARCH64_LDST8_ABS_LO12_NC
+            | R_AARCH64_LDST16_ABS_LO12_NC
+            | R_AARCH64_LDST32_ABS_LO12_NC
+            | R_AARCH64_LDST64_ABS_LO12_NC
+            | R_AARCH64_LDST128_ABS_LO12_NC
+            | R_AARCH64_JUMP26
+            | R_AARCH64_CALL26
+            | R_AARCH64_TLSIE_ADR_GOTTPREL_PAGE21
+            | R_AARCH64_TLSIE_LD64_GOTTPREL_LO12_NC
+            | R_AARCH64_TLSDESC_ADR_PAGE21
+            | R_AARCH64_TLSDESC_LD64_LO12
+            | R_AARCH64_TLSDESC_ADD_LO12
+            | R_AARCH64_TLSDESC_CALL => Ok(plain),
             how => Err(format!("a relocation of the sort {how}")),
         }
     }
@@ -945,6 +997,7 @@ impl<'a> Whole<'a> {
             .map(|(_, n)| n)
             .collect();
         Ok(Whole {
+            processor: self.processor,
             parts: kept,
             names,
             commons,
@@ -1005,6 +1058,7 @@ impl<'a> Whole<'a> {
         });
         let made = made.into_iter().collect::<Result<Vec<_>, String>>()?;
         let mut index = Vec::new();
+        put(&mut index, u64::from(self.processor.number()));
         put(&mut index, u64::from(counts.parts));
         put(&mut index, u64::from(counts.names));
         for (name, weak) in &self.names {

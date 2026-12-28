@@ -12,16 +12,12 @@ use crate::tactic::syntax;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::List;
-use lean_types::init::prelude::{Name, Syntax, TSyntax, TSyntaxApi};
+use lean_types::init::prelude::{Name, Syntax, TSyntax};
 use lean_types::lean::elab::tactic::simp::{DischargeWrapper, MkSimpContextResultApi};
 use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
 use lean_types::lean::meta::hint::DiffGranularity;
-use lean_types::lean::meta::tactic::simp::types::{
-    Context as SimpContext, Simprocs, Stats, StatsApi,
-};
-use lean_types::lean::meta::try_this::{
-    Suggestion, SuggestionApi, SuggestionText, SuggestionTextApi,
-};
+use lean_types::lean::meta::tactic::simp::types::{Context as SimpContext, Simprocs, Stats};
+use lean_types::lean::meta::try_this::{Suggestion, SuggestionText};
 use lean_types::monad::{MetaM, TacticM};
 use lean_types::prelude::*;
 

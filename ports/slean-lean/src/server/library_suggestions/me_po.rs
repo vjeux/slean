@@ -7,7 +7,7 @@ use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::declaration::ConstantInfo;
 use lean_types::lean::exception::Exception;
-use lean_types::lean::library_suggestions::basic::{Config, Suggestion};
+use lean_types::lean::library_suggestions::basic::{Config, ConfigApi, Suggestion, SuggestionApi};
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::{CoreM, MetaM};
@@ -95,6 +95,7 @@ fn mepo_core(
     let mut accepted: Vec<Suggestion> = Vec::new();
     // `for (n, ci) in env.constants`: `map₁`, then `map₂` (v4.36's `SMap` and v4.37's `ConstMap`, whose
     // `map₁` holds the imported constants in tries).
+    slean_rt::containers::asked::everything("library suggestions");
     let constants =
         crate::env::environment::constants_up_to(&env, slean_record::ConstPart::Interface);
     let all: Vec<(Name, ConstantInfo)> = {

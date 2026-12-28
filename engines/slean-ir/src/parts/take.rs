@@ -31,6 +31,7 @@ struct Frame {
 
 /// The library, opened.
 pub struct Parts<'a> {
+    processor: Processor,
     file: &'a [u8],
     counts: Counts,
     names: Vec<(&'a [u8], bool)>,
@@ -99,6 +100,7 @@ impl Library {
     /// What it has.
     pub fn parts(&self) -> Parts<'_> {
         let mut from = Bytes(&self.index);
+        let processor = Processor::of(from.get() as u16).expect("as it was made");
         let counts = Counts {
             parts: from.small(),
             names: from.small(),
@@ -153,6 +155,7 @@ impl Library {
         });
         let parts = parts.collect();
         Parts {
+            processor,
             file: &self.file,
             counts,
             names,
@@ -285,21 +288,20 @@ impl<'a> Parts<'a> {
                     *begin = place;
                 }
                 // (no processor goes on into what's between two functions)
-                let between = if head.kind == Kind::Text { 0xcc } else { 0 };
-                data.resize((place - *begin) as usize, between);
+                data.resize((place - *begin) as usize, self.between(head.kind));
                 data.extend_from_slice(its);
             }
             for r in &refs_ {
                 let at = place + u64::from(r.at);
-                if let (To::Part(to), elf::R_X86_64_PC32) = (r.to, r.how)
+                if let To::Part(to) = r.to
                     && self.parts[to as usize].kind == head.kind
                 {
-                    // Both lie in one section: that's done here.
+                    // Both lie in one section: what goes by the distance is done here.
                     let far = places[to as usize] as i64 + r.plus - at as i64;
-                    let far = i32::try_from(far).map_err(|_| "a program of 2 GB")?;
                     let here = (at - *begin) as usize;
-                    data[here..here + 4].copy_from_slice(&far.to_le_bytes());
-                    continue;
+                    if by_distance(r.how, far, &mut data[here..])? {
+                        continue;
+                    }
                 }
                 relocations.push(self.relocation(at, r, places));
             }
@@ -313,6 +315,14 @@ impl<'a> Parts<'a> {
                 .extend(unwinding.into_iter().map(|u| (number, u)));
         }
         Ok(out)
+    }
+
+    /// What's between two parts of the kind `kind`.
+    fn between(&self, kind: Kind) -> u8 {
+        match kind {
+            Kind::Text => self.processor.between(),
+            _ => 0,
+        }
     }
 
     /// The reference `r`, which is at `at` in its section.
@@ -334,8 +344,17 @@ impl<'a> Parts<'a> {
                         let of = place.wrapping_add_signed(r.plus + 4);
                         (Symbol::Thread(kind, of), -4)
                     }
-                    // (a call belongs to the reference before it, and has the same symbol)
-                    (Kind::TData | Kind::TBss, R_X86_64_TLSDESC_CALL) => {
+                    // (a call belongs to the reference before it, and has the same symbol. All of ARM's have the variable's own place.)
+                    (
+                        Kind::TData | Kind::TBss,
+                        R_X86_64_TLSDESC_CALL
+                        | R_AARCH64_TLSIE_ADR_GOTTPREL_PAGE21
+                        | R_AARCH64_TLSIE_LD64_GOTTPREL_LO12_NC
+                        | R_AARCH64_TLSDESC_ADR_PAGE21
+                        | R_AARCH64_TLSDESC_LD64_LO12
+                        | R_AARCH64_TLSDESC_ADD_LO12
+                        | R_AARCH64_TLSDESC_CALL,
+                    ) => {
                         let of = place.wrapping_add_signed(r.plus);
                         (Symbol::Thread(kind, of), 0)
                     }
@@ -351,6 +370,28 @@ impl<'a> Parts<'a> {
         let how = r.how;
         Relocation { at, how, to, plus }
     }
+}
+
+/// Writes into `bytes` a reference of the sort `how` to what's `far` from there, if that goes by the distance alone: whether it does.
+fn by_distance(how: u32, far: i64, bytes: &mut [u8]) -> Result<bool, String> {
+    let word = match how {
+        elf::R_X86_64_PC32 | elf::R_AARCH64_PREL32 => {
+            i32::try_from(far).map_err(|_| "a program of 2 GB")? as u32
+        }
+        elf::R_AARCH64_CALL26 | elf::R_AARCH64_JUMP26 => {
+            if far.unsigned_abs() >= A_CALL {
+                let what = "this program uses more than 128 MB of Lean's instructions, and a call on ARM goes no further";
+                return Err(format!(
+                    "{what}: with `supportInterpreter = true` it runs on the toolchain's library"
+                ));
+            }
+            let call = u32::from_le_bytes(*bytes.first_chunk().expect("an instruction"));
+            call & 0xfc00_0000 | (far >> 2) as u32 & 0x03ff_ffff
+        }
+        _ => return Ok(false),
+    };
+    bytes[..4].copy_from_slice(&word.to_le_bytes());
+    Ok(true)
 }
 
 /// The object file, before it's written.
@@ -420,6 +461,16 @@ impl Object<'_> {
         put(b"", 0, SHN_UNDEF, 0, 0);
         for kind in KINDS {
             put(b"", info(STB_LOCAL, STT_SECTION), section(kind), 0, 0);
+        }
+        if self.index.processor == Processor::Arm {
+            // (ARM's linkers ask where a section has instructions, and where data: they work around a processor's mistake)
+            put(
+                b"$x",
+                info(STB_LOCAL, STT_NOTYPE),
+                section(Kind::Text),
+                0,
+                0,
+            );
         }
         for (at, size, name) in self.read.iter().flat_map(|t| &t.functions) {
             let sort = info(STB_LOCAL, STT_FUNC);
@@ -523,7 +574,7 @@ impl Object<'_> {
                 continue;
             }
             let mut written = 0;
-            let between = |far: u64| vec![if kind == Kind::Text { 0xcc } else { 0 }; far as usize];
+            let between = |far: u64| vec![self.index.between(kind); far as usize];
             for (begin, bytes, _) in self.read.iter().map(|t| &t.sections[kind as usize]) {
                 if !bytes.is_empty() {
                     out.write_all(&between(begin - written))?;
@@ -633,7 +684,7 @@ impl Object<'_> {
         let mut first = Vec::with_capacity(64);
         first.extend_from_slice(b"\x7fELF\x02\x01\x01\0\0\0\0\0\0\0\0\0");
         first.extend_from_slice(&ET_REL.to_le_bytes());
-        first.extend_from_slice(&EM_X86_64.to_le_bytes());
+        first.extend_from_slice(&self.index.processor.number().to_le_bytes());
         first.extend_from_slice(&1u32.to_le_bytes());
         first.extend_from_slice(&[0; 16]);
         first.extend_from_slice(&table.to_le_bytes());

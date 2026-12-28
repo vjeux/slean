@@ -4,6 +4,7 @@
 //!
 //! Safe code over lean-types handles; its C entries are
 //! generated (by its `#[lean_export]` attributes).
+use crate::grind::util::apps;
 use lean_obj::{Int, Nat};
 use lean_types::List;
 use lean_types::init::grind::ring::comm_solver::{
@@ -70,10 +71,6 @@ names! {
 /// `mkConst n` (no universe levels).
 fn konst(n: &Name) -> Expr {
     Expr::r#const(n.clone(), List::nil())
-}
-
-fn apps(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
-    args.into_iter().fold(f, Expr::app)
 }
 
 /// `toExpr n` for `n : Nat`: `mkNatLit n`.

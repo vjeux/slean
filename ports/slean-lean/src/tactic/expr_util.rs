@@ -4,7 +4,7 @@
 //! function that only acts on free variables).
 
 use lean_obj::PtrMap;
-use lean_types::lean::expr::{Expr, ExprApi, ExprView, FVarId};
+use lean_types::lean::expr::{Expr, ExprView, FVarId};
 use lean_types::prelude::*;
 
 /// `e.isAtomic`.

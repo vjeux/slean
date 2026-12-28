@@ -7,13 +7,13 @@
 use super::dup_namespace::run_command_action;
 use crate::core::rt::names::name;
 use lean_obj::{LArray, LString, Nat, Obj};
-use lean_types::init::prelude::{Name, PosRawApi as _, Syntax, SyntaxView};
+use lean_types::init::prelude::{Name, Syntax, SyntaxView};
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::elab::info_tree::types::{Info, InfoTree, InfoTreeView, InfoView};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::linter::init::LinterOptions;
 use lean_types::lean::message::MessageData;
-use lean_types::lean::syntax::{Range, RangeApi as _};
+use lean_types::lean::syntax::Range;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::CommandM;
 use lean_types::prelude::*;

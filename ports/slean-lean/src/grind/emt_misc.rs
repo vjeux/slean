@@ -14,9 +14,9 @@ use lean_obj::{LArray, Value};
 use lean_types::List;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::message::{MessageData, MessageDataApi};
+use lean_types::lean::message::MessageData;
 use lean_types::lean::meta::tactic::grind::extension::{
-    EMatchTheorem, EMatchTheoremApi, EMatchTheoremKind, ExtensionState, ExtensionStateApi,
+    EMatchTheorem, EMatchTheoremKind, ExtensionState,
 };
 use lean_types::lean::meta::tactic::grind::theorems::{Origin, Theorems};
 use lean_types::monad::{CoreM, MetaM};

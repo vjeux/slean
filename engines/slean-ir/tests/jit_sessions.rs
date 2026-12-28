@@ -589,7 +589,7 @@ fn module(name: &str, version: usize, imports: &[&str]) -> SeenModule {
     SeenModule {
         name: id(name),
         version: Some([version; 2].map(ReadFrom::Object).into()),
-        imports: imports.iter().map(|m| id(m)).collect(),
+        imports: imports.iter().map(|m| id(m).into()).collect(),
         taken: Vec::new(),
         also: Vec::new(),
         library: 0,

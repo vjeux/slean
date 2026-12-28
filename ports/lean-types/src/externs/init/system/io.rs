@@ -35,8 +35,6 @@ lean_obj::import! {
     pub fn remove_dir(a0: &lean_types::init::system::file_path::FilePath) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "lean_io_remove_dir";
     /// `System.FilePath.symlinkMetadata`
     pub fn symlink_metadata(a0: &lean_types::init::system::file_path::FilePath) -> core::result::Result<lean_types::init::system::io::Metadata, lean_types::init::system::io_error::Error> = "lean_io_symlink_metadata";
-    /// `IO.getNumHeartbeats`
-    pub fn get_num_heartbeats() -> lean_obj::Nat = "lean_io_get_num_heartbeats";
     /// `IO.Process.forceExit`
     pub fn force_exit<T0: lean_obj::Value>(a1: u8) -> core::result::Result<T0, lean_types::init::system::io_error::Error> = "lean_io_force_exit";
     /// `IO.getStdout`
@@ -111,4 +109,10 @@ lean_obj::import! {
     pub fn rewind(h0: &lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "lean_io_prim_handle_rewind";
     /// `IO.FS.createDir`
     pub fn create_dir(a0: &lean_types::init::system::file_path::FilePath) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "lean_io_create_dir";
+}
+
+/// `IO.getNumHeartbeats`, for slean's own code. (The C function of the name is Lean code's: a run says that a program
+/// was given the count, spec 043 FR34.)
+pub fn get_num_heartbeats() -> lean_obj::Nat {
+    lean_obj::Nat::from_u64(lean_obj::heartbeats())
 }

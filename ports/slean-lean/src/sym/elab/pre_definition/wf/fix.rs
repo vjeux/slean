@@ -16,7 +16,6 @@ use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId, MVarId};
-use lean_types::lean::meta::r#match::matcher_app::basic::MatcherAppApi;
 use lean_types::monad::{MetaM, TermM};
 use lean_types::prelude::*;
 use std::collections::HashMap;

@@ -6,10 +6,8 @@
 
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
-use lean_types::init::prelude::{
-    PosRaw, PosRawApi, SourceInfo, SourceInfoApi, SubstringRaw, SubstringRawApi, Syntax, SyntaxApi,
-};
-use lean_types::lean::exception::{Exception, ExceptionApi};
+use lean_types::init::prelude::{PosRaw, SourceInfo, SubstringRaw, Syntax};
+use lean_types::lean::exception::Exception;
 use lean_types::prelude::*;
 
 // ----- Hand-written single-method instances: a one-field class is its method -----

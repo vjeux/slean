@@ -6,15 +6,15 @@
 
 use crate::meta::basic::{MetaM, MetaOps, TransparencyMode};
 use crate::meta::imports::{self as lean, MetaResult};
+use lean_types::lean::meta::basic::ExprConfigCacheKeyApi;
 
 use crate::core::rt::message::indent_expr;
 use crate::core::rt::views::*;
 use crate::m;
 use crate::meta::form::MetaObjects;
 use slean_leanobj::form::{Kept, Objects, Term};
-use slean_meta_arena::Throw;
 use slean_meta_arena::defeq::LB;
-use slean_meta_arena::typing;
+use slean_meta_arena::{Throw, typing};
 use slean_term::form::instantiate::instantiate_beta_rev;
 
 pub use lean_types::lean::data::l_bool::LBool;

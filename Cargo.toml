@@ -97,6 +97,7 @@ panic = "unwind"
 [profile.gate.package]
 # (a unit for each module: put together to 256, an edit has its neighbours compiled, too)
 slean-lean = { codegen-units = 4096 }
+slean-lean-capi = { codegen-units = 4096 }
 # What `lean` spends its time in and an edit of slean-lean's doesn't touch: one unit each, which keeps what they inline.
 lean-obj = { codegen-units = 1, incremental = false }
 slean-base = { codegen-units = 1, incremental = false }

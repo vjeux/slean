@@ -14,7 +14,6 @@ use lean_obj::{Int, Nat, Value};
 use lean_types::Option as LOption;
 use lean_types::init::data::int::linear::{Poly, PolyView};
 use lean_types::lean::data::persistent_array::PersistentArray;
-use lean_types::lean::meta::sym::expr_ptr::ExprPtrApi;
 use lean_types::lean::meta::tactic::grind::arith::cutsat::types::{DiseqCnstr, DvdCnstr, LeCnstr};
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;

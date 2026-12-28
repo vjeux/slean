@@ -6,13 +6,11 @@
 #![forbid(unsafe_code)]
 
 use lean_obj::Nat;
-use lean_types::init::prelude::{Name, NameApi, NameView};
+use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::core_m::StateApi as CoreStateApi;
 use lean_types::lean::declaration::ConstantInfoView;
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::structure::{
-    StructureFieldInfoApi, StructureInfoApi, StructureParentInfoApi,
-};
+use lean_types::lean::structure::StructureParentInfoApi;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 
@@ -121,8 +119,8 @@ pub fn parent_proj_q(m: &mut MetaM<'_>, explicit: bool, e: &Expr) -> R<Option<Na
 /// Port entries of `Lean.PrettyPrinter.Delaborator.FieldNotation`, with abi-gen's signatures.
 pub mod entries {
     use super::*;
+    use lean_types::Boxed;
     use lean_types::containers::Prod;
-    use lean_types::{Boxed, BoxedApi};
 
     type Info = Prod<Name, Prod<Nat, Prod<Boxed<bool>, Prod<Boxed<bool>, Boxed<bool>>>>>;
 

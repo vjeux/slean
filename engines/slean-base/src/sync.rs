@@ -136,7 +136,8 @@ impl Slot {
     fn get(&self) -> Option<usize> {
         if self.0.get().is_none() && FREE.load(Ordering::Relaxed) != 0 {
             let slot = (0..SLOTS).find(|&i| {
-                !TAKEN[i].load(Ordering::Relaxed) && !TAKEN[i].swap(true, Ordering::Relaxed)
+                // (after the 0 that the thread before left there: that one would else come over what this one notes)
+                !TAKEN[i].load(Ordering::Relaxed) && !TAKEN[i].swap(true, Ordering::Acquire)
             });
             if slot.is_some() {
                 FREE.fetch_sub(1, Ordering::Relaxed);
@@ -152,7 +153,7 @@ impl Drop for Slot {
         if let Some(i) = self.0.get() {
             WAITS[i].store(0, Ordering::Relaxed);
             FREE.fetch_add(1, Ordering::Relaxed);
-            TAKEN[i].store(false, Ordering::Relaxed);
+            TAKEN[i].store(false, Ordering::Release);
         }
     }
 }

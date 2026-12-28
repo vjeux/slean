@@ -10,7 +10,9 @@ use lean_obj::{HashEq, Nat, Value};
 use lean_types::init::prelude::{Name, Result as EResult};
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::expr::{Expr, ExprView, kinds as expr_kinds};
-use lean_types::lean::meta::sym::alpha_share_common::{AlphaShareCommonState, Context, SymState};
+use lean_types::lean::meta::sym::alpha_share_common::{
+    AlphaShareCommonState, Context, ContextApi, SymState, SymStateApi,
+};
 use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::prelude::*;

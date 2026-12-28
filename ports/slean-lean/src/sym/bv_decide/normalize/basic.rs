@@ -18,8 +18,7 @@ use lean_types::lean::expr::Expr;
 
 use crate::core::rt::message::{MessageData, of_expr, of_str};
 use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
-    Hyp, HypApi, HypSource, HypSourceView, MatchKind, MatchKindView, PreProcessContext,
-    PreProcessContextApi, PreProcessStateApi, Target, TargetView,
+    Hyp, HypSource, HypSourceView, MatchKind, MatchKindView, PreProcessContext, Target, TargetView,
 };
 use lean_types::monad::{PreProcessM, SymM};
 use lean_types::prelude::*;

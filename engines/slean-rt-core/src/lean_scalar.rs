@@ -7,92 +7,6 @@ uint_of_nat! {
     lean_uint32_of_nat, lean_uint32_of_big_nat: u32,
 }
 
-macro_rules! uint_ops {
-    ($t:ty, $bits:expr, $of_nat:ident, $of_nat_mk:ident, $to_nat:ident,
-     $add:ident, $sub:ident, $mul:ident, $div:ident, $mod_:ident, $land:ident, $lor:ident, $xor:ident,
-     $shl:ident, $shr:ident, $compl:ident, $neg:ident, $log2:ident, $eq:ident, $lt:ident, $le:ident) => {
-        /// # Safety
-        /// `a` is an owned `Nat`, released here.
-        #[inline(always)]
-        pub unsafe fn $of_nat_mk(a: lean_obj_arg) -> $t {
-            unsafe {
-                let r = $of_nat(a);
-                lean_dec(a);
-                r
-            }
-        }
-        /// # Safety
-        /// The runtime's allocator is set up (a big number allocates).
-        #[inline(always)]
-        pub unsafe fn $to_nat(a: $t) -> lean_obj_res {
-            lean_usize_to_nat(a as usize)
-        }
-        #[inline(always)]
-        pub fn $add(a1: $t, a2: $t) -> $t {
-            a1.wrapping_add(a2)
-        }
-        #[inline(always)]
-        pub fn $sub(a1: $t, a2: $t) -> $t {
-            a1.wrapping_sub(a2)
-        }
-        #[inline(always)]
-        pub fn $mul(a1: $t, a2: $t) -> $t {
-            a1.wrapping_mul(a2)
-        }
-        #[inline(always)]
-        pub fn $div(a1: $t, a2: $t) -> $t {
-            if a2 == 0 { 0 } else { a1 / a2 }
-        }
-        #[inline(always)]
-        pub fn $mod_(a1: $t, a2: $t) -> $t {
-            if a2 == 0 { a1 } else { a1 % a2 }
-        }
-        #[inline(always)]
-        pub fn $land(a: $t, b: $t) -> $t {
-            a & b
-        }
-        #[inline(always)]
-        pub fn $lor(a: $t, b: $t) -> $t {
-            a | b
-        }
-        #[inline(always)]
-        pub fn $xor(a: $t, b: $t) -> $t {
-            a ^ b
-        }
-        #[inline(always)]
-        pub fn $shl(a: $t, b: $t) -> $t {
-            a << (b % $bits)
-        }
-        #[inline(always)]
-        pub fn $shr(a: $t, b: $t) -> $t {
-            a >> (b % $bits)
-        }
-        #[inline(always)]
-        pub fn $compl(a: $t) -> $t {
-            !a
-        }
-        #[inline(always)]
-        pub fn $neg(a: $t) -> $t {
-            a.wrapping_neg()
-        }
-        #[inline(always)]
-        pub fn $log2(a: $t) -> $t {
-            if a == 0 { 0 } else { (<$t>::BITS - 1 - a.leading_zeros()) as $t }
-        }
-        #[inline(always)]
-        pub fn $eq(a1: $t, a2: $t) -> u8 {
-            (a1 == a2) as u8
-        }
-        #[inline(always)]
-        pub fn $lt(a1: $t, a2: $t) -> u8 {
-            (a1 < a2) as u8
-        }
-        #[inline(always)]
-        pub fn $le(a1: $t, a2: $t) -> u8 {
-            (a1 <= a2) as u8
-        }
-    };
-}
 uint_ops!(u8, 8, lean_uint8_of_nat, lean_uint8_of_nat_mk, lean_uint8_to_nat,
     lean_uint8_add, lean_uint8_sub, lean_uint8_mul, lean_uint8_div, lean_uint8_mod, lean_uint8_land,
     lean_uint8_lor, lean_uint8_xor, lean_uint8_shift_left, lean_uint8_shift_right, lean_uint8_complement,
@@ -105,11 +19,3 @@ uint_ops!(u32, 32, lean_uint32_of_nat, lean_uint32_of_nat_mk, lean_uint32_to_nat
     lean_uint32_add, lean_uint32_sub, lean_uint32_mul, lean_uint32_div, lean_uint32_mod, lean_uint32_land,
     lean_uint32_lor, lean_uint32_xor, lean_uint32_shift_left, lean_uint32_shift_right, lean_uint32_complement,
     lean_uint32_neg, lean_uint32_log2, lean_uint32_dec_eq, lean_uint32_dec_lt, lean_uint32_dec_le);
-uint_ops!(u64, 64, lean_uint64_of_nat, lean_uint64_of_nat_mk, lean_uint64_to_nat_core,
-    lean_uint64_add, lean_uint64_sub, lean_uint64_mul, lean_uint64_div, lean_uint64_mod, lean_uint64_land,
-    lean_uint64_lor, lean_uint64_xor, lean_uint64_shift_left, lean_uint64_shift_right, lean_uint64_complement,
-    lean_uint64_neg, lean_uint64_log2, lean_uint64_dec_eq, lean_uint64_dec_lt, lean_uint64_dec_le);
-uint_ops!(usize, 64, lean_usize_of_nat, lean_usize_of_nat_mk, lean_usize_to_nat_core,
-    lean_usize_add, lean_usize_sub, lean_usize_mul, lean_usize_div, lean_usize_mod, lean_usize_land,
-    lean_usize_lor, lean_usize_xor, lean_usize_shift_left, lean_usize_shift_right, lean_usize_complement,
-    lean_usize_neg, lean_usize_log2, lean_usize_dec_eq, lean_usize_dec_lt, lean_usize_dec_le);

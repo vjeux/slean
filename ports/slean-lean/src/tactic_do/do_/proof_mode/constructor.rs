@@ -13,7 +13,6 @@ use crate::tactic_do::do_::proof_mode::m_goal::{mgoal_to_expr, parse_mgoal_q, wi
 use crate::tactic_do::util::{app_c1, meta};
 use lean_types::List;
 use lean_types::init::prelude::{Name, Syntax};
-use lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::MGoalApi;
 use lean_types::lean::expr::{ExprView, MVarId};
 use lean_types::monad::{MetaM, TacticM};
 use lean_types::prelude::*;

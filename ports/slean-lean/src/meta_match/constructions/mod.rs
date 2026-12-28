@@ -18,8 +18,8 @@ use crate::meta_match::util::*;
 use lean_types::List;
 use lean_types::init::prelude::Name;
 use lean_types::lean::declaration::{
-    ConstantInfoView, ConstantVal, ConstantValApi, ConstructorVal, Declaration, DefinitionSafety,
-    DefinitionVal, DefinitionValApi, InductiveVal, RecursorVal, ReducibilityHints,
+    ConstantInfoView, ConstantVal, ConstructorVal, Declaration, DefinitionSafety, DefinitionVal,
+    InductiveVal, RecursorVal, ReducibilityHints,
 };
 use lean_types::lean::environment::Exception as KernelException;
 use lean_types::lean::expr::Expr;

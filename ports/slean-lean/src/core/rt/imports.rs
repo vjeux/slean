@@ -53,10 +53,14 @@ fn heartbeats_over(init: &Nat, max: &Nat) -> bool {
     if max.is_zero() {
         return false;
     }
-    match (init.to_u64(), max.to_u64()) {
+    let over = match (init.to_u64(), max.to_u64()) {
         (Some(init), Some(max)) => slean_leanobj::abi::heartbeats().saturating_sub(init) > max,
         _ => Nat::sub(&Nat::from_u64(slean_leanobj::abi::heartbeats()), init) > *max,
+    };
+    if over {
+        slean_rt::containers::asked::met_the_limit();
     }
+    over
 }
 
 /// `throwMaxHeartbeat (.mkSimple moduleName) optionName max`.

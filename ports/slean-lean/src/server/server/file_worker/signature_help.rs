@@ -42,7 +42,7 @@ pub fn is_position_in_line_comment(text: FileMap, pos: &PosRaw) -> bool {
 
 use lean_types::init::prelude::{Syntax, SyntaxView};
 use lean_types::lean::data::lsp::language_features::{
-    SignatureHelpContext, SignatureHelpTriggerKind,
+    SignatureHelpContext, SignatureHelpContextApi, SignatureHelpTriggerKind,
 };
 use lean_types::lean::server::file_worker::signature_help::SearchControl;
 use lean_types::{Boxed, Prod};
@@ -153,7 +153,11 @@ pub fn determine_candidate_kind(
 
 pub mod search {
     //! `determineSignatureHelp` and `findSignatureHelp?`.
+
     use crate::server::server::file_worker::request_handling::handlers::*;
+    use lean_types::lean::data::lsp::language_features::{
+        SignatureHelpApi, SignatureInformationApi,
+    };
 
     /// `determineSignatureHelp tree appStx`: the signature of the application whose `TermInfo` has
     /// the same range (with trailing whitespace) as `appStx`.

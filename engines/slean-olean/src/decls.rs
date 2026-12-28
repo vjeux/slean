@@ -14,7 +14,7 @@ use crate::image::Ptr;
 use crate::term::TermsSink;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_term::decl::{self, ExportDecl};
-use slean_term::{ExprId, ExprView, Frozen, NameId, NameView, Store, Terms};
+use slean_term::{ExprId, Frozen, NameId, NameView, RestsOn, Store, Terms};
 
 /// The counts of a file in 32 bits, as a store has them; its names and terms are the store's already.
 struct Counts;
@@ -38,46 +38,6 @@ impl decl::Parts<NameId, ExprId, u64> for Counts {
 /// A decoded constant as the kernel takes it.
 pub fn to_kernel(c: ConstantInfo<NameId, ExprId>) -> Result<decl::ConstantInfo> {
     c.map(&mut Counts)
-}
-
-/// The constants an expression refers to (`visited` is a scratch set).
-pub fn collect_consts(
-    t: &impl Terms,
-    e: ExprId,
-    visited: &mut FxHashSet<u32>,
-    out: &mut FxHashSet<NameId>,
-) {
-    let mut stack = vec![e];
-    while let Some(e) = stack.pop() {
-        if !visited.insert(e.0) {
-            continue;
-        }
-        match t.expr_view(e) {
-            ExprView::Const(n, _) => {
-                out.insert(n);
-            }
-            ExprView::App(f, a) => {
-                stack.push(f);
-                stack.push(a);
-            }
-            ExprView::Lam(_, ty, b, _) | ExprView::Pi(_, ty, b, _) => {
-                stack.push(ty);
-                stack.push(b);
-            }
-            ExprView::Let(_, ty, v, b, _) => {
-                stack.push(ty);
-                stack.push(v);
-                stack.push(b);
-            }
-            ExprView::MData(_, b) => stack.push(b),
-            ExprView::Proj(s, _, b) => {
-                // A projection needs its structure.
-                out.insert(s);
-                stack.push(b);
-            }
-            _ => {}
-        }
-    }
 }
 
 /// A record before ordering: its constants (by index in the module) and what it refers to.
@@ -144,18 +104,7 @@ pub fn closure_infos(closure: &[ClosureModule]) -> Result<ClosureInfos> {
     })
 }
 
-/// [`closure_infos`] with every theorem's proof left out of the store ([`ClosureInfos::proofs`]),
-/// but those of the theorems whose name several constants of the closure declare: their copies
-/// keep their proofs, so that a caller can compare them.
-pub fn closure_infos_lazy(closure: &[ClosureModule]) -> Result<ClosureInfos> {
-    let store = Store::new();
-    store.reserve_exprs(lazy_exprs_estimate(closure));
-    closure_infos_lazy_in(store, closure, &FxHashSet::default())
-}
-
-/// What [`closure_infos_lazy`] reserves for the expressions of `closure` (as in
-/// `closure_infos`: an over-estimate, now without most proofs), for a caller of
-/// [`closure_infos_lazy_in`].
+/// How many expressions [`closure_infos_lazy`] makes room for at the most: an over-estimate, as in `closure_infos`, now without most proofs.
 pub fn lazy_exprs_estimate(closure: &[ClosureModule]) -> u32 {
     let bytes: usize = closure
         .iter()
@@ -165,15 +114,12 @@ pub fn lazy_exprs_estimate(closure: &[ClosureModule]) -> u32 {
     u32::try_from(bytes / 32).unwrap_or(u32::MAX)
 }
 
-/// [`closure_infos_lazy`] into `store`, which may hold terms already (spec 014 FR16: the
-/// constants of a package pack's modules of the same closure, decoded first, leanchecker's fast
-/// path); `declared_elsewhere` names the constants declared outside `closure`, whose copies here
-/// keep their proofs as those of a name several modules of `closure` declare.
-pub fn closure_infos_lazy_in(
-    store: Store,
-    closure: &[ClosureModule],
-    declared_elsewhere: &FxHashSet<NameId>,
-) -> Result<ClosureInfos> {
+/// [`closure_infos`] with every theorem's proof left out of the store ([`ClosureInfos::proofs`]),
+/// but those of the theorems whose name several constants of the closure declare: their copies
+/// keep their proofs, so that a caller can compare them.
+pub fn closure_infos_lazy(closure: &[ClosureModule]) -> Result<ClosureInfos> {
+    let store = Store::new();
+    store.reserve_exprs(lazy_exprs_estimate(closure));
     /// A module's constants, and the proofs left out: the constant's place among them and where its proof lies.
     type Lazy = (Vec<decl::ConstantInfo>, Vec<(u32, Ptr)>);
     // spec 010 FR58: on the threads the process's budget lends as the decoding gains from them.
@@ -210,7 +156,7 @@ pub fn closure_infos_lazy_in(
     }
     let shared: FxHashSet<NameId> = seen
         .into_iter()
-        .filter(|&(n, k)| k > 1 || declared_elsewhere.contains(&n))
+        .filter(|&(_, k)| k > 1)
         .map(|(n, _)| n)
         .collect();
     // The shared names' copies get their proofs; the other proofs, the constants they refer to
@@ -288,17 +234,35 @@ pub struct OrderedDecls {
     pub duplicates: Vec<(NameId, u32)>,
 }
 
+/// Whether Lean's `Replay` checks what `d` declares, or a part of it: nothing that is unsafe or partial.
+pub fn replayed(d: &ExportDecl) -> bool {
+    match d {
+        ExportDecl::Constant(decl::ConstantInfo::Defn(d)) => {
+            d.safety == decl::DefinitionSafety::Safe
+        }
+        ExportDecl::Constant(c) => !c.is_unsafe(),
+        ExportDecl::Inductive { types, ctors, recs } => {
+            types.iter().any(|t| !t.is_unsafe)
+                || ctors.iter().any(|c| !c.is_unsafe)
+                || recs.iter().any(|r| !r.is_unsafe)
+        }
+    }
+}
+
 /// Groups the constants of the modules (`infos[m]`: module `m`'s, modules in import order)
 /// into declaration records (inductive blocks with their constructors and recursors, quotient
 /// constants one by one), in an order where each refers only to earlier ones: modules in
 /// order, each module's records depth-first by references. The constants' terms are in
 /// `store`, except a theorem value that is `ExprId::NONE` (a proof left in its `.olean` file,
 /// spec 014 FR26): `outside_refs(m, i, out)` adds to `out` the constants the terms of
-/// constant `i` of module `m` that are not in `store` refer to.
+/// constant `i` of module `m` that are not in `store` refer to. Records that lead to one another, or one that leads to itself, are
+/// an error where `has_order` says of their module that there's an order; elsewhere they come as they are met, and so do those
+/// that are unsafe or partial ([`replayed`]): these may name one another.
 pub fn order_decls(
     store: &Frozen,
     infos: &[Vec<decl::ConstantInfo>],
     outside_refs: &(dyn Fn(u32, usize, &mut FxHashSet<NameId>) + Sync),
+    has_order: &(dyn Fn(u32) -> bool + Sync),
 ) -> Result<OrderedDecls> {
     // The first occurrence of each name wins, as in Lean (a later copy may only replace it if
     // it subsumes it, and then the two have alpha-equivalent types).
@@ -317,6 +281,7 @@ pub fn order_decls(
     }
 
     // Per module: records, then a depth-first order by same-module references.
+    let rests_on = RestsOn::new(&mut store.local());
     let per_module: Vec<Vec<ExportDecl>> =
         slean_base::concurrency::par_map(infos.len(), |mi| -> Result<Vec<ExportDecl>> {
             let cs = &infos[mi];
@@ -479,16 +444,16 @@ pub fn order_decls(
             // Same-module references of each unit.
             let mut visited = FxHashSet::default();
             let mut deps: Vec<Vec<usize>> = Vec::with_capacity(units.len());
-            for (u, unit) in units.iter().enumerate() {
+            for unit in &units {
                 let mut refs = FxHashSet::default();
+                // (a safe constant that names itself is a circle)
+                let has_its_own = matches!(unit.decl, ExportDecl::Inductive { .. });
+                let has_its_own = has_its_own || !replayed(&unit.decl);
                 let mut own: FxHashSet<NameId> = FxHashSet::default();
                 for &ci in &unit.members {
-                    // (a theorem's value left out is no term)
-                    for e in kernel[ci].exprs().filter(|&e| e != ExprId::NONE) {
-                        collect_consts(store, e, &mut visited, &mut refs);
-                    }
+                    rests_on.of(store, &kernel[ci], &mut visited, &mut refs);
                     outside_refs(mi, ci, &mut refs);
-                    own.insert(kernel[ci].name());
+                    own.extend(has_its_own.then(|| kernel[ci].name()));
                     // Members of an unsafe or partial mutual block see each other. (A safe definition's `all` says nothing of what
                     // it may name: a program writes there what it likes.)
                     if let decl::ConstantInfo::Defn(d) = &kernel[ci]
@@ -503,7 +468,7 @@ pub fn order_decls(
                     .filter(|n| !own.contains(n))
                     .filter_map(|n| local_index.get(n))
                     .map(|&ci| unit_of[ci])
-                    .filter(|&d| d != u && d != usize::MAX)
+                    .filter(|&d| d != usize::MAX)
                     .collect();
                 ds.sort_unstable();
                 ds.dedup();
@@ -550,7 +515,7 @@ pub fn order_decls(
                                 state[d] = 1;
                                 stack.push((d, 0));
                             }
-                            1 => {
+                            1 if has_order(mi) && replayed(&units[d].decl) => {
                                 return Err(corrupt(format!(
                                     "reference cycle through {}",
                                     store.name_to_string(kernel[units[d].members[0]].name())
@@ -580,30 +545,11 @@ pub fn order_decls(
         module_of.extend(std::iter::repeat_n(mi as u32, ds.len()));
         decls.extend(ds);
     }
-    // Quotient constants: `Quot` first (they come from one module, whose order puts their
-    // dependencies before them, but the kernel wants `Quot` before the other three).
-    order_quot(&mut decls);
     Ok(OrderedDecls {
         decls,
         module_of,
         duplicates,
     })
-}
-
-/// Move `Quot` right before the first of `Quot.mk`, `Quot.lift`, `Quot.ind`.
-fn order_quot(decls: &mut [ExportDecl]) {
-    let is_quot = |d: &ExportDecl, k: decl::QuotKind| matches!(d, ExportDecl::Constant(decl::ConstantInfo::Quot(q)) if q.kind == k);
-    let Some(ty) = decls.iter().position(|d| is_quot(d, decl::QuotKind::Type)) else {
-        return;
-    };
-    let first = decls.iter().position(|d| {
-        matches!(d, ExportDecl::Constant(decl::ConstantInfo::Quot(q)) if q.kind != decl::QuotKind::Type)
-    });
-    if let Some(f) = first
-        && f < ty
-    {
-        decls[f..=ty].rotate_right(1);
-    }
 }
 
 #[cfg(test)]
@@ -643,7 +589,7 @@ mod tests {
         let store = store.freeze();
         let said = |cs: [&decl::ConstantInfo; 2]| {
             let module = vec![cs.map(Clone::clone).to_vec()];
-            match order_decls(&store, &module, &|_, _, _| {}) {
+            match order_decls(&store, &module, &|_, _, _| {}, &|_| true) {
                 Ok(_) => "right".to_string(),
                 Err(e) => e.to_string(),
             }
@@ -658,7 +604,7 @@ mod tests {
     }
 
     /// spec 014 FR16: a circle is found whatever a safe definition says of its block: `d := p` with `p := d` is one, also where
-    /// `d` has `p` in its `all`. The members of an unsafe block may name one another.
+    /// `d` has `p` in its `all`, and so is `d := d`. Unsafe and partial definitions may name themselves and one another.
     #[test]
     fn a_safe_definition_has_no_block() {
         use slean_term::TermsMut;
@@ -681,11 +627,94 @@ mod tests {
             })
         };
         let store = store.freeze();
-        let is_right = |safety| {
-            let module = [vec![defn(d, is_p, safety), defn(p, is_d, safety)]];
-            order_decls(&store, &module, &|_, _, _| {}).is_ok()
+        let is_right = |module: Vec<decl::ConstantInfo>| {
+            order_decls(&store, &[module], &|_, _, _| {}, &|_| true).is_ok()
         };
-        assert!(!is_right(decl::DefinitionSafety::Safe));
-        assert!(is_right(decl::DefinitionSafety::Unsafe));
+        use decl::DefinitionSafety::{Partial, Safe, Unsafe};
+        assert!(!is_right(vec![defn(d, is_p, Safe), defn(p, is_d, Safe)]));
+        assert!(is_right(vec![defn(d, is_p, Unsafe), defn(p, is_d, Unsafe)]));
+        // One that names itself, and two that name one another and are of no common block.
+        assert!(!is_right(vec![defn(d, is_d, Safe)]));
+        for safety in [Unsafe, Partial] {
+            let alone = |name, value| match defn(name, value, safety) {
+                decl::ConstantInfo::Defn(mut of) => {
+                    of.all = vec![name];
+                    decl::ConstantInfo::Defn(of)
+                }
+                _ => unreachable!("a definition"),
+            };
+            assert!(is_right(vec![alone(d, is_d)]));
+            assert!(is_right(vec![alone(d, is_p), alone(p, is_d)]));
+        }
+    }
+
+    /// spec 014 FR16: a module's quotient constants come in the order in which the kernel wants them, whatever their types name, and each record keeps
+    /// its module, also where `Quot` is in a later one (GitHub #66).
+    #[test]
+    fn quotient_constants_stay_in_their_modules() {
+        let store = Store::new();
+        let mut b = store.builder();
+        let prop = b.mk_sort(slean_term::LevelId::ZERO);
+        let [q_mk, q_ty, boom, other] =
+            ["Quot.mk", "Quot", "boom", "other"].map(|n| b.mk_name_from_dotted(n));
+        let quot = |name, kind| {
+            decl::ConstantInfo::Quot(decl::QuotVal {
+                cval: decl::ConstantVal {
+                    name,
+                    level_params: Vec::new(),
+                    ty: prop,
+                },
+                kind,
+            })
+        };
+        let thm = |name| {
+            decl::ConstantInfo::Thm(decl::TheoremVal {
+                cval: decl::ConstantVal {
+                    name,
+                    level_params: Vec::new(),
+                    ty: prop,
+                },
+                value: prop,
+                all: vec![name],
+            })
+        };
+        let store = store.freeze();
+
+        // Cross-module: `Quot.mk` in module 0, `boom` in module 1, `other` in module 2,
+        // `Quot` in module 3. Every declaration must keep its owning module in `module_of`.
+        let modules = [
+            vec![quot(q_mk, decl::QuotKind::Ctor)],
+            vec![thm(boom)],
+            vec![thm(other)],
+            vec![quot(q_ty, decl::QuotKind::Type)],
+        ];
+        let ordered = order_decls(&store, &modules, &|_, _, _| {}, &|_| true).unwrap();
+        let got: Vec<(NameId, u32)> = ordered
+            .decls
+            .iter()
+            .zip(&ordered.module_of)
+            .map(|(d, &m)| match d {
+                ExportDecl::Constant(c) => (c.name(), m),
+                _ => panic!("unexpected export decl"),
+            })
+            .collect();
+        assert_eq!(got, vec![(q_mk, 0), (boom, 1), (other, 2), (q_ty, 3)]);
+
+        // Intra-module: `Quot` still moves before `Quot.mk` within the same module.
+        let same_module = [vec![
+            quot(q_mk, decl::QuotKind::Ctor),
+            quot(q_ty, decl::QuotKind::Type),
+        ]];
+        let ordered = order_decls(&store, &same_module, &|_, _, _| {}, &|_| true).unwrap();
+        let names: Vec<(NameId, u32)> = ordered
+            .decls
+            .iter()
+            .zip(&ordered.module_of)
+            .map(|(d, &m)| match d {
+                ExportDecl::Constant(c) => (c.name(), m),
+                _ => panic!("unexpected export decl"),
+            })
+            .collect();
+        assert_eq!(names, vec![(q_ty, 0), (q_mk, 0)]);
     }
 }

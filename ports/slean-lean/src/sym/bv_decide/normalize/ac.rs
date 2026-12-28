@@ -16,7 +16,7 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::level::Level;
-use lean_types::lean::meta::sym::simp::simp_m::{Result as R, ResultApi};
+use lean_types::lean::meta::sym::simp::simp_m::Result as R;
 use lean_types::monad::{MetaM, SimpM};
 use lean_types::prelude::*;
 use std::collections::BTreeMap;

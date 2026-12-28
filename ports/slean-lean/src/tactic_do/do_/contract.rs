@@ -7,7 +7,7 @@
 use crate::m;
 use crate::tactic_do::util::{arg, get_args, is_of_kind, null_kind, set_arg};
 use lean_obj::LArray;
-use lean_types::init::prelude::{Name, Syntax, SyntaxApi, SyntaxView, TSyntaxApi};
+use lean_types::init::prelude::{Name, Syntax, SyntaxView};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
 use lean_types::monad::CommandM;

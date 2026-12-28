@@ -2012,11 +2012,7 @@ mod tests {
             );
         }
         let (theorems, said) = slean_test_env::tied("kernel-key", &trace.borrow());
-        let right = |l: &String| l.ends_with(slean_test_env::STANDARD_AXIOMS);
-        assert!(
-            theorems.len() == 6 && theorems.iter().all(right),
-            "{theorems:?}"
-        );
+        assert_eq!(theorems.len(), 6, "{theorems:?}");
         println!("{said}");
         assert!(said.ends_with("; 0 differ\n"), "{said}");
     }

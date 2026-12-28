@@ -19,10 +19,10 @@ use lean_types::List;
 use lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::{
     BackwardRulesApi, ContextApi,
 };
-use lean_types::lean::expr::{BinderInfo, Expr, ExprApi, ExprView, FVarId, MVarId};
-use lean_types::lean::level::{Level, LevelApi};
+use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId, MVarId};
+use lean_types::lean::level::Level;
 use lean_types::lean::local_context::LocalDeclView;
-use lean_types::lean::message::{MessageData, MessageDataApi};
+use lean_types::lean::message::MessageData;
 use lean_types::lean::meta::sym::apply::{ApplyResultView, BackwardRule};
 use lean_types::monad::{SymM, VCGenM};
 use lean_types::prelude::*;

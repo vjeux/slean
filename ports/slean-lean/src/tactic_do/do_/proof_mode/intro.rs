@@ -23,8 +23,8 @@ use crate::tactic_do::util::{
 };
 use lean_types::List;
 use lean_types::init::prelude::{Name, Syntax};
-use lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::{Hyp, HypApi, MGoal, MGoalApi};
-use lean_types::lean::expr::{Expr, ExprApi, ExprView};
+use lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::{Hyp, MGoal};
+use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::{MetaM, TacticM};
 use lean_types::prelude::*;
 

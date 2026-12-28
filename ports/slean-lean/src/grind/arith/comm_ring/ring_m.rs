@@ -14,7 +14,7 @@ use lean_obj::{LArray, Nat, Value};
 use lean_types::init::grind::ring::comm_solver::Poly;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::Expr;
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
     CommRing, CommRingApi as _, EqCnstr, RingApi as _, State,
 };

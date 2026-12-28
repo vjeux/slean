@@ -9,9 +9,7 @@ use crate::meta_match::util::*;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::lean::expr::{Expr, ExprView, FVarId};
-use lean_types::lean::meta::basic::ContextApi;
-use lean_types::lean::meta::r#match::matcher_info::{AltParamInfo, AltParamInfoApi};
-use lean_types::lean::metavar_context::LocalInstanceApi;
+use lean_types::lean::meta::r#match::matcher_info::AltParamInfo;
 use lean_types::prelude::*;
 
 names! { UNIT_UNIT = "Unit.unit"; }

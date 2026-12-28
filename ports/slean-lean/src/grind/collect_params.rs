@@ -8,7 +8,7 @@
 use crate::grind::handles::Res;
 use lean_obj::{LArray, LString, Nat};
 use lean_types::List;
-use lean_types::init::prelude::{Name, SourceInfo, Syntax, SyntaxApi, SyntaxView, TSyntax};
+use lean_types::init::prelude::{Name, SourceInfo, Syntax, SyntaxView, TSyntax};
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
 

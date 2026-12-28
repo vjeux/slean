@@ -1027,3 +1027,60 @@ fn a_tactic_s_constants_are_looked_for_in_each_part_once() {
     assert_eq!(used, ["Nat", "Nat.add", "Nat.zero", "True.intro"], "{a}");
     assert_eq!(r.end().0, Some(0));
 }
+
+/// spec 004 FR26: with files called `repl` and `verify-batch` in the directory, which `lean repl` and `lean verify-batch` compile, the processes that slean
+/// starts for these commands are still theirs: the REPL answers, by itself and through a server, and so does a batch.
+#[cfg(unix)]
+#[test]
+fn files_called_as_commands_are_in_no_workers_way() {
+    let Some(toolchain) = slean_test_env::slean_toolchain() else {
+        return;
+    };
+    let dir = Dir::new("called-as-commands");
+    for name in ["repl", "verify-batch"] {
+        let text = format!("#eval \"the file {name}\"\n");
+        std::fs::write(dir.0.join(name), text).unwrap();
+        let mut lean = slean_tool(&toolchain, "lean");
+        let out = lean.arg(name).current_dir(&dir.0).output().unwrap();
+        // (as official Lean prints it: files_called_as_commands.scenario)
+        let said = String::from_utf8_lossy(&out.stdout).into_owned();
+        assert_eq!(said, format!("\"the file {name}\"\n"));
+    }
+    let define = json!({"cmd": "def x := 1"});
+    let mut own = Repl::start(&toolchain, None, &dir.0);
+    assert_eq!(own.ask(define.clone()), json!({"env": 0}));
+    assert_eq!(own.end(), (Some(0), String::new()));
+
+    let sock = dir.0.join("server.sock");
+    let server = slean_tool(&toolchain, "repl")
+        .args(["--serve", sock.to_str().unwrap()])
+        .current_dir(&dir.0)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let _server = Server(server);
+    let started = std::time::Instant::now();
+    while !sock.exists() {
+        assert!(started.elapsed().as_secs() < 60, "no server after a minute");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    let mut served = Repl::start(&toolchain, Some(&sock), &dir.0);
+    assert_eq!(served.ask(define), json!({"env": 0}));
+    assert_eq!(served.end().0, Some(0));
+
+    // (`slean verify-batch`: `lean`'s would be the file)
+    let batch = dir.0.join("batch.jsonl");
+    let file = json!({"id": "a", "code": "theorem t : 1 + 1 = 2 := rfl"});
+    std::fs::write(&batch, format!("{file}\n")).unwrap();
+    let mut slean = slean_tool(&toolchain, "lean");
+    std::os::unix::process::CommandExt::arg0(&mut slean, "slean");
+    let out = slean
+        .args(["verify-batch", batch.to_str().unwrap()])
+        .current_dir(&dir.0)
+        .output()
+        .unwrap();
+    let answer: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert!(ok(&answer), "{answer}");
+}

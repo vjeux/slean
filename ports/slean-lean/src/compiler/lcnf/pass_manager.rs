@@ -7,7 +7,7 @@ use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::compiler_m::Phase;
 use lean_types::lean::compiler::lcnf::pass_manager::{
-    Pass, PassApi as _, PassInstaller, PassInstallerApi as _, PassManager, PassManagerApi as _,
+    Pass, PassInstaller, PassInstallerApi as _, PassManager, PassManagerApi as _,
 };
 use lean_types::lean::exception::Exception;
 use lean_types::monad::{CoreFamily, CoreM};

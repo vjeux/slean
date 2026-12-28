@@ -132,6 +132,70 @@ impl EnvLoader for Copying<'_> {
 
 type Verdict = Result<(), (Failure, String)>;
 
+/// spec 014 FR16: what a constant rests on ([`slean_term::RestsOn`]) has all that a check of it comes to from it alone: of each declaration of two
+/// exports, an inductive type's and the quotient package's among them, the first constants that the kernel asks its loader for are named there, or by
+/// one that is. So whoever asks whether a module sees them has asked for all.
+#[test]
+fn a_constant_rests_on_what_its_check_asks_for() {
+    use slean_base::hash::table::FxHashSet;
+    let all = [AND, include_str!("data/quot-package.ndjson")];
+    let mut quotients = 0;
+    for text in all {
+        let ex = slean_olean::ndjson::read_bytes(text.as_bytes(), 1).expect("read the export");
+        let full = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
+        let rests_on = slean_term::RestsOn::new(&mut ex.store.local());
+        let of = |c: &ConstantInfo| {
+            let mut names = FxHashSet::default();
+            rests_on.of(&ex.store, c, &mut FxHashSet::default(), &mut names);
+            names
+        };
+        for (k, d) in ex.decls.iter().enumerate() {
+            let own = d.constants();
+            let mut env = Env::new();
+            own.iter().for_each(|c| _ = env.add(c.clone(), k as u32));
+            let loading = Loading::new(Copying {
+                env: &full,
+                asked: RefCell::new(Vec::new()),
+                refuse: None,
+                fail: None,
+                lazy: false,
+                values: RefCell::new(Vec::new()),
+            });
+            let mut w = Worker::<true, false, Copying>::with_loader(
+                &ex.store,
+                &env,
+                Buffers::new(),
+                &loading,
+            );
+            w.set_stack_room(64 << 20);
+            _ = w.check(&ex.decls, k);
+            // What it rests on, and what that rests on in turn.
+            let mut rests: FxHashSet<NameId> = own.iter().flat_map(of).collect();
+            let direct = rests.clone();
+            let mut todo: Vec<NameId> = rests.iter().copied().collect();
+            while let Some(n) = todo.pop() {
+                let its = full.get(n).map(|e| of(e.info)).unwrap_or_default();
+                todo.extend(its.into_iter().filter(|n| rests.insert(*n)));
+            }
+            let asked = loading.loader().asked.borrow();
+            let there = asked.iter().filter(|n| full.get(**n).is_some());
+            let name = |n: &NameId| ex.store.name_to_string(*n);
+            let mut more =
+                there.filter(|n| !rests.contains(n) && !own.iter().any(|c| c.name() == **n));
+            assert_eq!(more.next().map(name), None, "{}", name(&own[0].name()));
+            if matches!(own[0], ConstantInfo::Quot(_)) {
+                quotients += 1;
+                assert!(
+                    direct.iter().any(|n| name(n) == "Eq"),
+                    "{}",
+                    name(&own[0].name())
+                );
+            }
+        }
+    }
+    assert_eq!(quotients, 4);
+}
+
 /// The verdicts on the export's declarations (with `blocks`, its inductive blocks and quotient
 /// package too, which its block checker checks): with every constant in the environment, and
 /// with only the declaration's own there and the others from a loader (`refuse` and `fail` as
@@ -1432,5 +1496,97 @@ fn add_inductive_whnf_preserves_mdata_through_proj_quot_and_deep_delta() {
             has_mdata(w.block_terms(), rec.cval().ty),
             "{label}: generated RecursorVal.ty lost MData annotation during BlockTc::whnf"
         );
+    }
+}
+
+/// Gives the two constants `T : Prop` and `t : T`, and says at its end how many it gave.
+struct Counting<'c> {
+    constants: [ConstantInfo; 2],
+    gave: std::cell::Cell<usize>,
+    said: &'c std::sync::Mutex<Vec<usize>>,
+}
+
+impl EnvLoader for Counting<'_> {
+    fn load(&self, name: NameId, _: &mut Local<'_>) -> Result<Option<ConstantInfo>, String> {
+        let c = self.constants.iter().find(|c| c.name() == name).cloned();
+        self.gave.set(self.gave.get() + usize::from(c.is_some()));
+        Ok(c)
+    }
+}
+
+impl Drop for Counting<'_> {
+    fn drop(&mut self) {
+        self.said.lock().unwrap().push(self.gave.get());
+    }
+}
+
+/// spec 014 FR15, FR17: what a check loads goes with it, however many checks a run's worker has before it: no loader gives
+/// constants to two of them. And every check is made once.
+#[test]
+fn what_a_check_loads_goes_with_it() {
+    use slean_term::decl::{AxiomVal, ConstantVal, TheoremVal};
+    let store = slean_term::Store::new();
+    let mut b = store.builder();
+    let prop = b.mk_sort(slean_term::LevelId::ZERO);
+    let [of_t, t, wrong] = ["T", "t", "wrong"].map(|n| b.mk_name_from_dotted(n));
+    let [ty, value] = [of_t, t].map(|n| b.mk_const(n, slean_term::LevelsId::EMPTY));
+    let axiom = |name, ty| {
+        ConstantInfo::Axiom(AxiomVal {
+            cval: ConstantVal {
+                name,
+                level_params: vec![],
+                ty,
+            },
+            is_unsafe: false,
+        })
+    };
+    let constants = [axiom(of_t, prop), axiom(t, ty)];
+    const CHECKS: usize = 300;
+    let mut decls: Vec<ExportDecl> = (0..CHECKS)
+        .map(|i| {
+            let name = b.mk_name_from_dotted(&format!("T.x{i}"));
+            ExportDecl::Constant(ConstantInfo::Thm(TheoremVal {
+                cval: ConstantVal {
+                    name,
+                    level_params: vec![],
+                    ty,
+                },
+                value,
+                all: vec![name],
+            }))
+        })
+        .collect();
+    // (the last one says that `T` is in `T`, and names nothing else)
+    if let Some(ExportDecl::Constant(ConstantInfo::Thm(last))) = decls.last_mut() {
+        (last.cval.name, last.value) = (wrong, ty);
+    }
+    let store = store.freeze();
+    for threads in [1, 3] {
+        let said = std::sync::Mutex::new(Vec::new());
+        let make = || Counting {
+            constants: constants.clone(),
+            gave: 0.into(),
+            said: &said,
+        };
+        let none = Default::default();
+        let errors = slean_kernel::kcheck::olean_check::check_records_loading(
+            &store,
+            &decls,
+            (0..CHECKS).collect(),
+            threads,
+            &none,
+            None,
+            Vec::new(),
+            Some(&make),
+        );
+        let errors = errors.expect("the environment");
+        let wrong: Vec<&str> = errors.iter().map(|e| e.name.as_str()).collect();
+        assert_eq!(wrong, ["wrong"]);
+        let mut said = said.into_inner().unwrap();
+        said.sort_unstable();
+        // (a thread's last loader is there when no check is left)
+        said.retain(|&n| n > 0);
+        assert_eq!(said.len(), CHECKS);
+        assert_eq!((said[0], said[1], said[CHECKS - 1]), (1, 2, 2), "{said:?}");
     }
 }

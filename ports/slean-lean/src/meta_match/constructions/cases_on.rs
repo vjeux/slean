@@ -3,7 +3,6 @@
 
 use super::*;
 use crate::core::rt::trace::{default_trace_result, with_trace_node};
-use lean_types::lean::declaration::{ConstantValApi, InductiveValApi};
 
 names! { MK_CASES_ON = "Meta.mkCasesOn"; }
 

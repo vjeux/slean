@@ -140,6 +140,12 @@ const READS: &[(&str, Must, &str)] = &[
         Match,
         "return toString (← UV.System.osTmpdir)",
     ),
+    // (what a pack of slean's stands for, spec 017 FR45, is in no directory that a plan could look at again)
+    (
+        "a directory of Lean's own library",
+        MatchStill,
+        "do let of := ((← IO.appDir).parent.getD \"\") / \"lib\" / \"lean\" / \"Init\"; return toString [(← of.readDir).size, (← of.walkDir).size]",
+    ),
     ("standard input", Match, "do (← IO.getStdin).getLine"),
     (
         "whether standard input is a terminal",

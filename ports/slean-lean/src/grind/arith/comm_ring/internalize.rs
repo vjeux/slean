@@ -22,6 +22,7 @@ use crate::core::rt::message::of_text;
 use crate::grind::arith::util::is_int_module_virtual_parent;
 use crate::grind::handles::{Res, config, meta, trace_goal};
 use crate::grind::meta_calls::{mk_eq, mk_expected_prop_hint};
+use crate::grind::util::apps;
 use crate::m;
 use crate::sym::expr_match::safe::app_args;
 use lean_obj::{Int, Nat, Value};
@@ -30,7 +31,7 @@ use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
 use lean_types::lean::expr::Expr;
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
     CommRingApi as _, CommSemiringApi as _, RingApi as _, SemiringApi as _,
 };
@@ -68,10 +69,6 @@ names! {
 
 fn goal<'b, 'a>(m: &'b mut RingM<'a>) -> &'b mut GoalM<'a> {
     m.inner_mut()
-}
-
-fn apps(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
-    args.into_iter().fold(f, Expr::app)
 }
 
 fn cnst(n: &lean_types::init::prelude::Name, u: &lean_types::lean::level::Level) -> Expr {

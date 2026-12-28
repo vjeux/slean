@@ -3,6 +3,8 @@
 //!
 //! - the schoolbook's ([`school`]), and half of it for a square ([`square`]);
 //! - Karatsuba's ([`karatsuba`]) from [`KARATSUBA`] limbs on: three products of half the length;
+//! - for two numbers of one length of 6 to 32 limbs, and squares of 9 to 32, a function for each length ([`of_length`], [`square_of_length`]), by the one or
+//!   the other: the compiler knows where each of its loops ends, and Karatsuba's is the faster one from [`HALVES`] and [`SQUARE_HALVES`] limbs on;
 //! - Toom and Cook's ([`toom3`]) from [`TOOM3`] on: five of a third of the length, at GMP's points (the
 //!   order of the last steps is M. Bodrato's, "Towards Optimal Toom-Cook Multiplication for
 //!   Univariate and Multivariate Polynomials in Characteristic 2 and 0", 2007);
@@ -19,27 +21,29 @@ use super::toom::{
     LESS, MINUS, combined, exact, sign, toom8_room, toom32, toom32_room, toom42, toom43,
     toom43_room, toom44, toom44_room, toom53, toom54, toom63, toom66, toom66_room,
 };
-use super::{add_at, add_to, difference, fft, sub_from, sum};
+use super::{add_at, add_to, difference, fft, row, row_up, sub_from, sum};
+use core::hint::select_unpredictable;
 
 // The limits are set by measuring, as GMP's `tuneup` sets its own: the time of every way that can take a pair of lengths, for each length to 440 limbs and
 // for lengths 1% apart from there to 3,400, with the shorter number of each hundredth of the longer one's length that can matter; then the limits whose choices
 // lose least; then all of it again, with those limits at work in the products that the ways ask for, until they stay. (A way is at its best where its
 // parts split evenly further down, so the ways' times cross many times about each limit, by some hundredths.)
 
-/// From this many limbs of the shorter number on, a product is Karatsuba's, and a square.
+/// From this many limbs of the shorter number on, a product is Karatsuba's. (Two numbers of one length are from [`HALVES`] on, a square from
+/// [`SQUARE_HALVES`].)
 const KARATSUBA: usize = 24;
-const KARATSUBA_SQUARE: usize = 40;
 
 /// From this many limbs of the shorter number on, a product of numbers of about one length is Toom and Cook's ([`toom3`]), and a square.
-const TOOM3: usize = 110;
-const TOOM3_SQUARE: usize = 126;
+const TOOM3: usize = 130;
+const TOOM3_SQUARE: usize = 132;
 
 /// From this many limbs of the shorter number on, a product of numbers of about one length is Toom and Cook's in four pieces ([`toom44`]), and a square.
-const TOOM4: usize = 550;
+const TOOM4: usize = 650;
+const TOOM4_SQUARE: usize = 380;
 
-/// From this many limbs of the shorter number on, a product of numbers of about one length is Toom and Cook's in six pieces ([`toom66`]), and a square.
-const TOOM6: usize = 740;
-const TOOM6_SQUARE: usize = 860;
+/// From this many limbs of the shorter number on, a product of numbers of about one length is Toom and Cook's in six pieces ([`toom66`]). (A square isn't: the
+/// transform is the faster way from where on it would be.)
+const TOOM6: usize = 900;
 
 /// From this many limbs of the shorter number on, a product of a longer number in four parts and this one in two ([`toom42`]) is taken where the shorter one
 /// has at most half of the longer one's limbs and at least 45% of them; and from so many on where it has at least 40%. A longer one goes by pieces.
@@ -105,7 +109,8 @@ pub(super) fn add_mul<const W: usize>(r: &mut [u64], a: &[u64], x: &[u64; W]) ->
 }
 
 /// `r = |a - b|` of the length of `r`, that of `a`, for a `b` no longer: whether `a` is below `b`. The order is found from the highest limbs, and then one
-/// difference is taken, in that order.
+/// difference is taken, in that order. (Nobody can foresee which one it is: the processor chooses the operands, and doesn't guess the way.)
+#[inline(always)]
 pub(super) fn distance(r: &mut [u64], a: &[u64], b: &[u64]) -> bool {
     let (low, high) = a.split_at(b.len());
     let below = high.iter().all(|&x| x == 0)
@@ -115,13 +120,10 @@ pub(super) fn distance(r: &mut [u64], a: &[u64], b: &[u64]) -> bool {
             .zip(b.iter().rev())
             .find(|(x, y)| x != y)
             .is_some_and(|(x, y)| x < y);
-    if below {
-        let (r, zeros) = r.split_at_mut(b.len());
-        difference(r, b, low);
-        zeros.fill(0);
-    } else {
-        difference(r, a, b);
-    }
+    let (x, y) = select_unpredictable(below, (b, low), (low, b));
+    let (r, r_high) = r.split_at_mut(b.len());
+    let borrow = row(r, x, y, u64::borrowing_sub);
+    row_up(r_high, high, borrow, u64::overflowing_sub);
     below
 }
 
@@ -129,26 +131,124 @@ pub(super) fn distance(r: &mut [u64], a: &[u64], b: &[u64]) -> bool {
 #[inline(always)]
 pub(super) fn of_one_length(r: &mut [u64], a: &[u64], b: &[u64]) {
     match core::ptr::eq(a, b) {
-        true if matches!(a.len(), 6 | 7) => square_rows(r, a),
+        // (`Nat.powMod`, whose squares each wait for the one before, takes 3 to 10% less time with these two than with the ways below)
+        true if a.len() == 2 && few::<false>(r, a, b) => {}
+        true if a.len() == 6 => square::<3>(r, a),
         true if few_squared(r, a) => {}
-        // (up to seven limbs in one loop; from there on rows of four are faster)
-        false if a.len() <= 7 && few::<false>(r, a, b) => {}
-        _ => school(r, a, b),
+        true if square_by_length(r, a) => {}
+        // (up to five limbs in one loop: rows of a length that the compiler knows are no faster there)
+        false if a.len() < 6 && few::<false>(r, a, b) => {}
+        false if by_known_length(r, a, b) => {}
+        _ => by_rows(r, a, b),
     }
 }
 
-/// `r = a·b`, for `r` as long as both together, and `a` no shorter than `b`: [`ROWS`] limbs of `b` at a time.
+/// `r = a·b`, for `r` as long as both together, and `a` no shorter than `b`: [`ROWS`] limbs of `b` at a time, and first those that it has beside whole rows.
+#[inline(always)]
 fn school(r: &mut [u64], a: &[u64], b: &[u64]) {
-    let (first, more) = b.split_at(b.len().min(ROWS));
-    few::<false>(&mut r[..a.len() + first.len()], a, first);
-    for (i, b) in more.chunks(ROWS).enumerate() {
-        let r = &mut r[ROWS * (i + 1)..];
-        few::<true>(&mut r[..a.len() + b.len()], a, b);
+    let Some(others) = b.len().checked_sub(1) else {
+        return r.fill(0);
+    };
+    let (n, k) = (a.len(), 1 + others % ROWS);
+    let (first, rows) = b.split_at(k);
+    few::<false>(&mut r[..n + k], a, first);
+    for (i, b) in rows.as_chunks::<ROWS>().0.iter().enumerate() {
+        let at = k + ROWS * i;
+        by_hand::<ROWS, true>(&mut r[at..at + n + ROWS], b, a);
     }
 }
 
-/// So many limbs of the shorter number make a row of [`by_hand`] at most.
+/// [`school`] for lengths that nobody knows before.
+#[inline(never)]
+fn by_rows(r: &mut [u64], a: &[u64], b: &[u64]) {
+    school(r, a, b);
+}
+
+/// So many limbs of the shorter number make a row of [`by_hand`] in the schoolbook's product.
 const ROWS: usize = 4;
+
+/// The product of two numbers of `N` limbs, which the compiler knows: no loop asks where it ends. Up to [`HALVES`] by the schoolbook, and by halves from there
+/// on, `H` limbs and the others.
+#[inline(never)]
+fn of_length<const N: usize, const H: usize>(r: &mut [u64], a: &[u64], b: &[u64]) {
+    let (r, a, b) = (&mut r[..2 * N], &a[..N], &b[..N]);
+    if N < HALVES {
+        return school(r, a, b);
+    }
+    let mut middle = [[0; H]; 2];
+    karatsuba(r, a, b, false, middle.as_flattened_mut(), |r, a, b| {
+        if !by_known_length(r, a, b) {
+            school(r, a, b);
+        }
+    });
+}
+
+/// From this many limbs on a product of two numbers of one length that the compiler knows is Karatsuba's.
+const HALVES: usize = 12;
+
+/// `r = a·b` by [`of_length`] for two numbers of one length that has one; false for others.
+#[inline(always)]
+fn by_known_length(r: &mut [u64], a: &[u64], b: &[u64]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    macro_rules! lengths {
+        ($($n:literal)*) => {
+            match a.len() {
+                $($n => of_length::<$n, { ($n + 1) / 2 }>(r, a, b),)*
+                _ => return false,
+            }
+        };
+    }
+    lengths!(6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32);
+    true
+}
+
+/// The square of a number of `N` limbs, which the compiler knows, as [`of_length`] has a product: by [`square`], and by halves from [`SQUARE_HALVES`] on.
+#[inline(never)]
+fn square_of_length<const N: usize, const H: usize>(r: &mut [u64], a: &[u64]) {
+    let (r, a) = (&mut r[..2 * N], &a[..N]);
+    if N < SQUARE_HALVES {
+        return square::<4>(r, a);
+    }
+    let mut middle = [[0; H]; 2];
+    karatsuba(r, a, a, true, middle.as_flattened_mut(), |r, a, _| {
+        if !square_by_length(r, a) {
+            by_rows(r, a, a);
+        }
+    });
+}
+
+/// From this many limbs on a square is Karatsuba's.
+const SQUARE_HALVES: usize = 24;
+
+/// `r = a·a` for up to twice the longest `a` that has a function for its length ([`square_of_length`]); false for longer ones.
+#[inline(always)]
+fn square_by_length(r: &mut [u64], a: &[u64]) -> bool {
+    macro_rules! lengths {
+        ($($n:literal)*) => {
+            match a.len() {
+                $($n => square_of_length::<$n, { ($n + 1) / 2 }>(r, a),)*
+                33..=64 => square_by_halves(r, a),
+                _ => return false,
+            }
+        };
+    }
+    lengths!(9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32);
+    true
+}
+
+/// A square by halves that have a function for their length each.
+#[inline(never)]
+fn square_by_halves(r: &mut [u64], a: &[u64]) {
+    let mut middle = [0; 64];
+    let middle = &mut middle[..2 * a.len().div_ceil(2)];
+    karatsuba(r, a, a, true, middle, |r, a, _| {
+        if !square_by_length(r, a) {
+            by_rows(r, a, a);
+        }
+    });
+}
 
 /// Below this many limbs nobody asks whether [`sparse`] is the faster way.
 const LONG: usize = 32;
@@ -173,40 +273,80 @@ fn sparse(r: &mut [u64], a: &[u64], b: &[u64]) {
     }
 }
 
-/// `r = a·a`, for `r` twice as long as `a`: the products of two different limbs once, doubled, and each limb's square. The products of two different limbs
-/// go four limbs at a time: their products with all limbs above them by [`by_hand`] first, of every four, and then those of the four with each other.
-fn square(r: &mut [u64], a: &[u64]) {
-    let n = a.len();
-    r.fill(0);
-    let (fours, rest) = a.as_chunks::<4>();
-    for (i, x) in fours.iter().enumerate() {
-        let above = &a[4 * i + 4..];
-        if !above.is_empty() {
-            by_hand::<4, true>(&mut r[8 * i + 4..n + 4 * i + 4], x, above);
-        }
+/// `r = a·a`, for `r` twice as long as `a`: the products of two different limbs once, doubled, and each limb's square ([`doubled`]). The products of two
+/// different limbs go by pieces of `a` ([`piece`]), `K` limbs at a time and then what's left. (With what's left first, 13 to 15 limbs took 10% more time.)
+#[inline(always)]
+fn square<const K: usize>(r: &mut [u64], a: &[u64]) {
+    let Some((x, mut above)) = a.split_first_chunk::<K>() else {
+        return school(r, a, a);
+    };
+    piece::<K, false>(r, x, above);
+    let mut at = K;
+    while let Some((x, rest)) = above.split_first_chunk::<K>() {
+        piece::<K, true>(&mut r[2 * at..], x, rest);
+        (at, above) = (at + K, rest);
     }
-    for (i, x) in fours.iter().enumerate() {
-        let mut cross = [0; 8];
-        add_row::<3>(&mut cross, x[0], x[1..].first_chunk().unwrap());
-        add_row::<2>(&mut cross[2..], x[1], x[2..].first_chunk().unwrap());
-        add_row::<1>(&mut cross[4..], x[2], x[3..].first_chunk().unwrap());
-        add_to(&mut r[8 * i + 1..], &cross[..6]);
-    }
-    let at = 2 * (n - rest.len()) + 1;
-    match *rest {
-        [x, y] => {
-            let (low, high) = x.carrying_mul(y, 0);
-            add_to(&mut r[at..], &[low, high]);
-        }
-        [x, y, z] => {
-            let mut cross = [0; 4];
-            add_row::<2>(&mut cross, x, &[y, z]);
-            add_row::<1>(&mut cross[2..], y, &[z]);
-            add_to(&mut r[at..], &cross);
-        }
+    let left = &mut r[2 * at..];
+    match above.len() {
+        1 => piece::<1, true>(left, above.first_chunk().unwrap(), &[]),
+        2 => piece::<2, true>(left, above.first_chunk().unwrap(), &[]),
+        3 => piece::<3, true>(left, above.first_chunk().unwrap(), &[]),
         _ => {}
     }
     doubled(r, a);
+}
+
+/// The products of the piece `x` of a number, each once: of its limbs with each other ([`pairs`]) and with all limbs `above` them, on top of what the
+/// pieces before it have there for `MORE`. `r` begins at the place of its lowest limb's own square.
+#[inline(always)]
+fn piece<const K: usize, const MORE: bool>(r: &mut [u64], x: &[u64; K], above: &[u64]) {
+    let (own, r) = r[..2 * K + above.len()]
+        .split_first_chunk_mut::<K>()
+        .unwrap();
+    if !MORE {
+        own.fill(0);
+    }
+    let mut sum = [0; K];
+    pairs(own, &mut sum, x);
+    by_hand_on::<K, MORE>(r, x, above, sum);
+}
+
+/// The products of each two limbs of `x`, once, on top of what `low` has: into `low` and, above it, into `high`, which is 0 before.
+#[inline(always)]
+fn pairs<const K: usize>(low: &mut [u64; K], high: &mut [u64; K], x: &[u64; K]) {
+    for i in 0..K {
+        let mut up = 0;
+        for j in i + 1..K {
+            let sum = match i + j < K {
+                true => &mut low[i + j],
+                false => &mut high[i + j - K],
+            };
+            (*sum, up) = x[i].carrying_mul_add(x[j], *sum, up);
+        }
+        high[i] = up;
+    }
+}
+
+/// [`square`] for up to eight limbs, which stay in registers until all of it is done; false for others.
+#[inline(always)]
+fn few_squared(r: &mut [u64], a: &[u64]) -> bool {
+    macro_rules! lengths {
+        ($($n:literal)*) => {
+            match a.len() {
+                $($n => {
+                    let a: &[u64; $n] = a.first_chunk().unwrap();
+                    let mut t = [[0; $n]; 2];
+                    let [low, high] = &mut t;
+                    pairs(low, high, a);
+                    doubled(t.as_flattened_mut(), a);
+                    r[..2 * $n].copy_from_slice(t.as_flattened());
+                })*
+                _ => return false,
+            }
+        };
+    }
+    lengths!(1 2 3 4 5 6 7 8);
+    true
 }
 
 /// `r = 2·r` and the square of each limb of `a`, for `r` twice as long as `a`: the last pass of a square, where `r` has the products of two different
@@ -223,34 +363,6 @@ fn doubled(r: &mut [u64], a: &[u64]) {
     }
 }
 
-/// `r = a·a`, for `r` twice as long as `a`, in rows of [`add_mul`]: the products of each four limbs with each other and with all limbs above them, those
-/// of each limb above the last four with the limbs above it, and [`doubled`]. [`of_one_length`] takes it for 6 and 7 limbs. In `Nat.powMod` each square
-/// waits for the one before, and so this one takes 5% less time than [`few_squared`] at 6 limbs (29.7 ns instead of 31.4) and 4% at 7. A square that
-/// nothing waits for takes 9% more (26.4 instead of 24.1).
-#[inline(always)]
-fn square_rows(r: &mut [u64], a: &[u64]) {
-    r.fill(0);
-    let (fours, ones) = a.as_chunks::<4>();
-    let mut at = 0;
-    for x in fours {
-        // the four limbs with each other, then with all above them
-        let mut own = [0; 6];
-        [own[3]] = add_mul(&mut own[..3], &x[1..], &[x[0]]);
-        [own[4]] = add_mul(&mut own[2..4], &x[2..], &[x[1]]);
-        [own[5]] = add_mul(&mut own[4..5], &x[3..], &[x[2]]);
-        let (own_at, end) = (2 * at + 1, at + a.len());
-        at += 4;
-        let above = add_mul(&mut r[2 * at - 4..end], &a[at..], x);
-        r[end..end + 4].copy_from_slice(&above);
-        add_to(&mut r[own_at..], &own);
-    }
-    for (i, &x) in ones.iter().enumerate() {
-        let (at, end) = (2 * (at + i) + 1, at + i + a.len());
-        [r[end]] = add_mul(&mut r[at..end], &ones[i + 1..], &[x]);
-    }
-    doubled(r, a);
-}
-
 /// How much scratch [`multiply`] needs for numbers of which the longer one has `n` limbs and the shorter at least half of that, or for twice the shorter
 /// one's length: what each step takes, the most of the ways that it may take at that length, and what the longest products that it makes need, which
 /// are Karatsuba's halves.
@@ -261,10 +373,10 @@ fn scratch(mut n: usize) -> usize {
         if n >= TOOM3.min(TOOM3_SQUARE) {
             step = step.max(9 * (n.div_ceil(3) + 1));
         }
-        if n >= TOOM4 {
+        if n >= TOOM4.min(TOOM4_SQUARE) {
             step = step.max(toom44_room(n));
         }
-        if n >= TOOM6.min(TOOM6_SQUARE) {
+        if n >= TOOM6 {
             step = step.max(toom66_room(n));
         }
         if n >= TOOM32 {
@@ -313,9 +425,18 @@ pub(super) fn short_product(a: &[u64], b: &[u64]) -> Vec<u64> {
 /// high ones of those before them, and then the sum with the rows before.
 #[inline(always)]
 fn by_hand<const N: usize, const MORE: bool>(r: &mut [u64], a: &[u64; N], b: &[u64]) {
+    by_hand_on::<N, MORE>(r, a, b, [0; N]);
+}
+
+/// [`by_hand`] on top of `sum`, too, which is what the rows so far have from the limb of the next one on.
+#[inline(always)]
+fn by_hand_on<const N: usize, const MORE: bool>(
+    r: &mut [u64],
+    a: &[u64; N],
+    b: &[u64],
+    mut sum: [u64; N],
+) {
     let (r, high) = r.split_at_mut(b.len());
-    // (what the rows so far have from the limb of the next one on)
-    let mut sum = [0; N];
     for (r, &y) in r.iter_mut().zip(b) {
         let products = a.map(|x| x.carrying_mul(y, 0));
         let mut row = [0; N];
@@ -336,7 +457,7 @@ fn by_hand<const N: usize, const MORE: bool>(r: &mut [u64], a: &[u64; N], b: &[u
     }
 }
 
-/// [`by_hand`] for a `b` of up to [`ROWS`] limbs, whose products with one limb of `a` are a row; false for others.
+/// [`by_hand`] for a `b` of up to eight limbs, whose products with one limb of `a` are a row; false for others.
 #[inline(always)]
 fn few<const MORE: bool>(r: &mut [u64], a: &[u64], b: &[u64]) -> bool {
     match b.len() {
@@ -357,87 +478,6 @@ fn few<const MORE: bool>(r: &mut [u64], a: &[u64], b: &[u64]) -> bool {
     true
 }
 
-/// `sum += x·y·β^0`, of the limbs that the rows before have there: `sum` has one limb more than `y`, 0 so far.
-#[inline(always)]
-fn add_row<const K: usize>(sum: &mut [u64], x: u64, y: &[u64; K]) {
-    let products = y.map(|y| x.carrying_mul(y, 0));
-    let mut row = [products[0].0; K];
-    let mut above = false;
-    for i in 1..K {
-        (row[i], above) = products[i].0.carrying_add(products[i - 1].1, above);
-    }
-    let top = products[K - 1].1 + u64::from(above);
-    above = false;
-    for i in 0..K {
-        (sum[i], above) = row[i].carrying_add(sum[i], above);
-    }
-    sum[K] = top + u64::from(above);
-}
-
-/// `r = a·a` in the way of [`by_hand`], for an `a` of `$n` limbs: the products of two different limbs once, in rows of `$k`, doubled, and each limb's
-/// square.
-macro_rules! square_by_hand {
-    ($($name:ident $n:literal: $($k:literal)*;)*) => {$(
-        #[inline(always)]
-        fn $name(r: &mut [u64; 2 * $n], a: &[u64; $n]) {
-            // (`cross[i]` is the limb `i + 1` of these products)
-            let mut cross = [0; 2 * $n];
-            let mut i = 0;
-            $(
-                add_row::<$k>(&mut cross[2 * i..], a[i], a[i + 1..].first_chunk().unwrap());
-                i += 1;
-            )*
-            let _ = i;
-            let (mut below, mut carry) = (0, false);
-            for i in 0..$n {
-                let (low, high) = a[i].carrying_mul(a[i], 0);
-                let (x, y) = (if i == 0 { 0 } else { cross[2 * i - 1] }, cross[2 * i]);
-                (r[2 * i], carry) = (x << 1 | below).carrying_add(low, carry);
-                (r[2 * i + 1], carry) = (y << 1 | x >> 63).carrying_add(high, carry);
-                below = y >> 63;
-            }
-        }
-    )*}
-}
-
-square_by_hand! {
-    square2 2: 1;
-    square3 3: 2 1;
-    square4 4: 3 2 1;
-    square5 5: 4 3 2 1;
-    square6 6: 5 4 3 2 1;
-    square7 7: 6 5 4 3 2 1;
-    square8 8: 7 6 5 4 3 2 1;
-    square9 9: 8 7 6 5 4 3 2 1;
-    square10 10: 9 8 7 6 5 4 3 2 1;
-    square11 11: 10 9 8 7 6 5 4 3 2 1;
-    square12 12: 11 10 9 8 7 6 5 4 3 2 1;
-}
-
-/// `$name(r, a)` for the length of `a`, or `$other`.
-macro_rules! by_length {
-    ($r:ident, $a:ident: $($n:literal $name:ident),*; $other:expr) => {
-        match $a.len() {
-            $($n => $name($r.first_chunk_mut().unwrap(), $a.first_chunk().unwrap()),)*
-            _ => return $other,
-        }
-    };
-}
-
-/// [`few`] for a square, up to twelve limbs.
-#[inline(always)]
-fn few_squared(r: &mut [u64], a: &[u64]) -> bool {
-    by_length!(r, a: 2 square2, 3 square3, 4 square4, 5 square5, 6 square6, 7 square7, 8 square8; some_squared(r, a));
-    true
-}
-
-/// [`few_squared`] for more than eight limbs (out of line: the shorter ones have a frame of their own), and one.
-#[inline(never)]
-fn some_squared(r: &mut [u64], a: &[u64]) -> bool {
-    by_length!(r, a: 9 square9, 10 square10, 11 square11, 12 square12; a.len() == 1 && few::<false>(r, a, a));
-    true
-}
-
 /// `r = a·b` for `r` as long as both together, and `a` no shorter than `b`.
 pub(super) fn product_into(r: &mut [u64], a: &[u64], b: &[u64]) {
     if fft::takes(a, b) {
@@ -449,32 +489,37 @@ pub(super) fn product_into(r: &mut [u64], a: &[u64], b: &[u64]) {
 /// [`product_into`] without a transform.
 #[inline]
 fn write_short_product(r: &mut [u64], a: &[u64], b: &[u64]) {
-    match *b {
-        [y] => times_limb(r, a, y),
+    match b.len() {
+        1 => times_limb(r, a, b[0]),
+        _ if core::ptr::eq(a, b) => write_square(r, a),
+        // (from six limbs on: the shorter products don't pay for the question)
+        6.. if by_known_length(r, a, b) => {}
         _ => write_by_length(r, a, b),
     }
+}
+
+/// [`write_short_product`] for a square.
+#[inline(never)]
+fn write_square(r: &mut [u64], a: &[u64]) {
+    if few_squared(r, a) || square_by_length(r, a) {
+        return;
+    }
+    let mut t = vec![0; scratch(a.len())];
+    multiply(r, a, a, &mut t);
 }
 
 /// [`write_short_product`] for a `b` of two limbs or more, by the way for its length. (A function of its own: the loops of the shortest products need every
 /// register that there is, and the loop for one limb beside them took one: products by 2 and 3 limbs then took 3 to 9% more time.)
 #[inline(never)]
 fn write_by_length(r: &mut [u64], a: &[u64], b: &[u64]) {
-    let same = core::ptr::eq(a, b);
-    if same && few_squared(r, a) {
-        return;
-    }
     if a.len() >= LONG && is_sparse(a, b) {
         return sparse(r, a, b);
     }
     if few::<false>(r, a, b) {
         return;
     }
-    if b.len() < KARATSUBA && !same {
-        return school(r, a, b);
-    }
-    // (a square that takes no scratch)
-    if same && a.len() < KARATSUBA_SQUARE {
-        return square(r, a);
+    if b.len() < KARATSUBA {
+        return by_rows(r, a, b);
     }
     let mut t = vec![0; scratch(a.len().min(2 * b.len()))];
     multiply(r, a, b, &mut t);
@@ -495,10 +540,13 @@ fn times_limb(r: &mut [u64], a: &[u64], y: u64) {
 /// `r = a·b`, for `r` as long as both together, `a` no shorter than `b`, and [`scratch`] `t`.
 #[inline(never)]
 pub(super) fn multiply(r: &mut [u64], a: &[u64], b: &[u64], t: &mut [u64]) {
-    if core::ptr::eq(a, b) && a.len() < KARATSUBA_SQUARE {
-        square(r, a);
+    if match core::ptr::eq(a, b) {
+        true => square_by_length(r, a),
+        false => by_known_length(r, a, b),
+    } {
+        // (that was all)
     } else if b.len() < KARATSUBA {
-        school(r, a, b);
+        by_rows(r, a, b);
     } else {
         in_parts(r, a, b, t);
     }
@@ -521,10 +569,10 @@ fn in_parts(r: &mut [u64], a: &[u64], b: &[u64], t: &mut [u64]) {
     } else if m > 3 * n.div_ceil(4) {
         // about one length, most often: as many parts of the one as of the other
         if m < if same { TOOM3_SQUARE } else { TOOM3 } {
-            karatsuba(r, a, b, t);
-        } else if m < TOOM4 {
+            by_halves(r, a, b, t);
+        } else if m < if same { TOOM4_SQUARE } else { TOOM4 } {
             toom3(r, a, b, t);
-        } else if m < if same { TOOM6_SQUARE } else { TOOM6 } || m <= 5 * n.div_ceil(6) {
+        } else if same || m < TOOM6 || m <= 5 * n.div_ceil(6) {
             toom44(r, a, b, t);
         } else {
             toom66(r, a, b, t);
@@ -555,12 +603,12 @@ fn in_parts(r: &mut [u64], a: &[u64], b: &[u64], t: &mut [u64]) {
     } else if m <= 2 * n.div_ceil(3) {
         match m >= TOOM32 && 2 * m >= n + 14 {
             true => toom32(r, a, b, t),
-            false => karatsuba(r, a, b, t),
+            false => by_halves(r, a, b, t),
         }
     } else {
         match m >= TOOM43 {
             true => toom43(r, a, b, t),
-            false => karatsuba(r, a, b, t),
+            false => by_halves(r, a, b, t),
         }
     }
 }
@@ -587,27 +635,34 @@ fn by_pieces(r: &mut [u64], a: &[u64], b: &[u64], t: &mut [u64]) {
 /// [`multiply`] by the products of the low halves, of the high halves, and of the halves' differences, for a `b` with a high half (GMP's manual,
 /// "Karatsuba Multiplication"): the low half's product and the high half's are where they go, and the middle term is added with the sum of the first one's
 /// high half and the second one's low half taken once (5 additions of a half's length where there would be 6).
-fn karatsuba(r: &mut [u64], a: &[u64], b: &[u64], t: &mut [u64]) {
+#[inline(always)]
+fn karatsuba(
+    r: &mut [u64],
+    a: &[u64],
+    b: &[u64],
+    same: bool,
+    middle: &mut [u64],
+    mut multiply: impl FnMut(&mut [u64], &[u64], &[u64]),
+) {
     let h = a.len().div_ceil(2);
     let ((a0, a1), (b0, b1)) = (a.split_at(h), b.split_at(h));
-    let (middle, t) = t.split_at_mut(2 * h);
     // whether the product of the differences is below 0
     let below = {
         let (x, rest) = r.split_at_mut(h);
         let below = distance(x, a0, a1);
-        if core::ptr::eq(a, b) {
-            multiply(middle, x, x, t);
+        if same {
+            multiply(middle, x, x);
             false
         } else {
             let y = &mut rest[..h];
             let below = below != distance(y, b0, b1);
-            multiply(middle, x, y, t);
+            multiply(middle, x, y);
             below
         }
     };
     let (r0, r2) = r.split_at_mut(2 * h);
-    multiply(r0, a0, b0, t);
-    multiply(r2, a1, b1, t);
+    multiply(r0, a0, b0);
+    multiply(r2, a1, b1);
     // r0 = l0 + h0·β^h, r2 = l2 + h2·β^h; the product is l0 + (t + l0)·β^h + (t + h2)·β^2h + h2·β^3h ± middle·β^h, for t = h0 + l2
     let (l0, rest) = r.split_at_mut(h);
     let (h0, rest) = rest.split_at_mut(h);
@@ -623,6 +678,14 @@ fn karatsuba(r: &mut [u64], a: &[u64], b: &[u64], t: &mut [u64]) {
         true => add_to(&mut r[h..], middle),
         false => sub_from(&mut r[h..], middle),
     };
+}
+
+/// [`multiply`] by [`karatsuba`], with scratch for the middle product and for what the three ask for themselves.
+#[inline(never)]
+fn by_halves(r: &mut [u64], a: &[u64], b: &[u64], t: &mut [u64]) {
+    let (middle, t) = t.split_at_mut(2 * a.len().div_ceil(2));
+    let same = core::ptr::eq(a, b);
+    karatsuba(r, a, b, same, middle, |r, a, b| multiply(r, a, b, t));
 }
 
 /// The values at 1, −1 and 2 of `a0 + a1·x + a2·x²`, for parts `a0` and `a1` of `k` limbs and `a2` of at most `k`, of `k + 1` limbs each, the one at −1 as its
@@ -724,9 +787,10 @@ pub(super) fn by_school(a: &[u64], b: &[u64]) -> Vec<u64> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{add_mag, negate, shl_mag, sub_mag};
+    use super::super::{add_mag, cmp_mag, negate, norm, shl_mag, sub_mag};
     use super::*;
     use crate::random::Random;
+    use core::cmp::Ordering::Less;
 
     /// A magnitude of `n` limbs: random, or with long runs of zeros and of ones.
     fn some_mag(r: &mut Random, n: usize) -> Vec<u64> {
@@ -758,17 +822,22 @@ mod tests {
     fn products_are_the_schoolbooks() {
         let mut rng = Random::new(0x9216_d5d9_8979_fb1b);
         let edges = [
+            6,
+            HALVES,
+            32,
             KARATSUBA,
             2 * KARATSUBA,
-            KARATSUBA_SQUARE,
+            SQUARE_HALVES,
+            33,
+            65,
             TOOM3,
             TOOM3_SQUARE,
             2 * TOOM3,
             3 * TOOM3,
+            TOOM4_SQUARE,
             TOOM4,
             4 * TOOM4 / 3,
             TOOM6,
-            TOOM6_SQUARE,
             6 * TOOM6 / 5,
             2 * TOOM42,
             20 * TOOM42 / 9,
@@ -927,28 +996,102 @@ mod tests {
         }
     }
 
-    /// spec 010 FR2: products and squares of two numbers of one length that the caller knows, by the way that `Nat.powMod` takes, and the square in rows
-    /// at every length, are what the definition gives (each limb of one times each limb of the other, in 128 bits), over limbs that weren't 0.
+    /// spec 010 FR2: products of two numbers of one length, and squares, by the way that `Nat.powMod` takes, by every number's own and as a longer one's part,
+    /// are what the definition gives (each limb of one times each limb of the other, in 128 bits), over limbs that weren't 0: at every length that has a
+    /// function of its own, and past the last one. Numbers whose halves are alike are among them, and those with one half of zeros.
     #[test]
     fn products_of_one_length_are_by_definition() {
         let mut rng = Random::new(0x2f3c_66a1_90d7_be45);
-        for n in 1..=20 {
-            for k in 0..40 {
-                let mut number = || match k {
-                    0 => vec![u64::MAX; n],
-                    _ => some_mag(&mut rng, n),
+        for n in 1..=70 {
+            for k in 0..if n <= 34 { 40 } else { 12 } {
+                let mut number = || {
+                    let mut x = some_mag(&mut rng, n);
+                    let h = n.div_ceil(2);
+                    match k {
+                        0 => x.fill(u64::MAX),
+                        // (the lower half and the higher one: equal, a limb apart, and the one or the other of zeros alone)
+                        1 | 2 => x.copy_within(..n - h, h),
+                        3 => x[..h].fill(0),
+                        4 => x[h..].fill(0),
+                        _ => {}
+                    }
+                    if k == 2 {
+                        x[h / 2] ^= 1;
+                    }
+                    x
                 };
                 let (a, b) = (number(), number());
+                let right = by_definition(&a, &b);
                 let mut r = vec![0x5555_5555_5555_5555; 2 * n];
                 of_one_length(&mut r, &a, &b);
-                assert!(r == by_definition(&a, &b), "{n} limbs");
+                assert!(r == right, "{n} limbs");
+                r.fill(0x5555_5555_5555_5555);
+                write_short_product(&mut r, &a, &b);
+                assert!(r == right, "{n} limbs, as every number");
+                let mut room = vec![0x5555_5555_5555_5555; scratch(n)];
+                r.fill(0x5555_5555_5555_5555);
+                multiply(&mut r, &a, &b, &mut room);
+                assert!(r == right, "{n} limbs, as a longer one's part");
                 let square = by_definition(&a, &a);
                 r.fill(0x5555_5555_5555_5555);
                 of_one_length(&mut r, &a, &a);
                 assert!(r == square, "{n} limbs squared");
                 r.fill(0x5555_5555_5555_5555);
-                square_rows(&mut r, &a);
-                assert!(r == square, "{n} limbs squared in rows");
+                write_short_product(&mut r, &a, &a);
+                assert!(r == square, "{n} limbs squared, as every number");
+                r.fill(0x5555_5555_5555_5555);
+                multiply(&mut r, &a, &a, &mut room);
+                assert!(r == square, "{n} limbs squared, as a longer one's part");
+            }
+        }
+    }
+
+    /// spec 010 FR2: the schoolbook's product, with what the shorter number has beside whole rows first, is what the definition gives: for every shorter
+    /// length up to 18 limbs, none among them.
+    #[test]
+    fn products_by_rows_are_by_definition() {
+        let mut rng = Random::new(0x71c8_02de_5b39_4a6f);
+        for m in 0..=18 {
+            for n in [m, m + 1, m + 5, 2 * m + 3, 40] {
+                for _ in 0..8 {
+                    let (a, b) = (some_mag(&mut rng, n), some_mag(&mut rng, m));
+                    let mut r = vec![0x5555_5555_5555_5555; n + m];
+                    by_rows(&mut r, &a, &b);
+                    assert!(r == by_definition(&a, &b), "{n} by {m} limbs");
+                }
+            }
+        }
+    }
+
+    /// spec 010 FR2: how far two numbers are apart, and which one is below: the longer one is below only where its limbs above the other one are 0, and then
+    /// they're 0 in the answer; and it borrows from them where it has some.
+    #[test]
+    fn numbers_apart_go_by_their_order() {
+        let mut rng = Random::new(0x5d0c_93b7_1ea4_6f28);
+        for n in 1..=12 {
+            for m in 1..=n {
+                for k in 0..60 {
+                    let mut a = some_mag(&mut rng, n);
+                    let mut b = some_mag(&mut rng, m);
+                    if k % 3 > 0 {
+                        // (the longer one no longer by its value, and by a limb the larger one, the smaller one, or neither)
+                        a[m..].fill(0);
+                        a[..m].copy_from_slice(&b);
+                        a[k % m] = a[k % m].wrapping_add([0, 1, u64::MAX][k / 3 % 3]);
+                    }
+                    if k % 5 == 0 {
+                        b[m - 1] = 0;
+                    }
+                    let (x, y) = (norm(&a), norm(&b));
+                    let right = match cmp_mag(x, y) {
+                        Less => sub_mag(y, x),
+                        _ => sub_mag(x, y),
+                    };
+                    let mut r = vec![0x5555_5555_5555_5555; n];
+                    let below = distance(&mut r, &a, &b);
+                    assert_eq!(below, cmp_mag(x, y) == Less, "{n} and {m} limbs");
+                    assert_eq!(norm(&r), right, "{n} and {m} limbs");
+                }
             }
         }
     }

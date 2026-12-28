@@ -23,7 +23,7 @@ use lean_types::lean::declaration::{
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
 use lean_types::lean::level::Level;
 use lean_types::prelude::*;
-use slean_rt::containers::SMapExt as _;
+use slean_rt::containers::const_map::ConstMapExt as _;
 
 // The persistent names `initialize_constructions_util` and `initialize_constants` create (C++ builds
 // them at initialization, outside any heartbeat budget; `LeanLazy` builds them on first use under a

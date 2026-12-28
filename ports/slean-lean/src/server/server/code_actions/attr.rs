@@ -11,7 +11,7 @@ use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::init::prelude::{ExceptView, Name};
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::data::options::Options;
-use lean_types::lean::environment::{Context as ImportContext, ContextApi as _, LeanEnvironment};
+use lean_types::lean::environment::{Context as ImportContext, LeanEnvironment};
 use lean_types::lean::server::code_actions::attr::{
     CommandCodeActions, CommandCodeActionsApi as _,
 };

@@ -1,8 +1,7 @@
 //! `Lean.Meta.Tactic.Intro` (`Lean/Meta/Tactic/Intro.lean`): introducing binders of a goal as
 //! hypotheses (`intro`, `introN`, `intros`, `intro1P`, ...).
 
-use crate::data::vocab::expr::fvar_id_bang as fvar_id_of;
-use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
+use crate::data::vocab::expr::{fvar_id_bang as fvar_id_of, mvar_id_bang as mvar_id_of};
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
@@ -15,9 +14,9 @@ use lean_obj::LeanStatic;
 use lean_types::List;
 use lean_types::containers::ListView;
 use lean_types::init::prelude::{Name, NameView};
-use lean_types::lean::expr::{BinderInfo, Expr, ExprApi, ExprView, FVarId, MVarId};
+use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId, MVarId};
 use lean_types::lean::local_context::LocalContext;
-use lean_types::lean::message::{MessageData, MessageDataApi};
+use lean_types::lean::message::MessageData;
 use lean_types::prelude::*;
 
 static NAME_INTRO_N: LeanStatic<Name> = LeanStatic::new();
@@ -398,8 +397,7 @@ pub fn intros(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<(Vec<FVarId>, M
 /// Exported entry points (Lean's ABI shapes; generated exports call these).
 pub mod exports {
     use super::*;
-    use lean_obj::LArray;
-    use lean_obj::Nat;
+    use lean_obj::{LArray, Nat};
     use lean_types::Prod;
     #[allow(unused_imports)]
     use lean_types::prelude::*;

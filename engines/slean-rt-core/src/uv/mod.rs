@@ -22,6 +22,16 @@ pub mod udp_ev;
 use crate::lean::*;
 use core::ffi::c_int;
 
+/// Whether the external object `o` is a handle of the event loop's.
+///
+/// # Safety
+/// `o` is an external object, live or just dead.
+pub(crate) unsafe fn is_the_loop_s(o: *mut lean_object) -> bool {
+    let its = unsafe { lean_get_external_class(o) } as usize;
+    let all = [&timer::CLASS, &tcp::CLASS, &udp::CLASS, &signal::CLASS];
+    all.iter().any(|class| class.get() == Some(&its))
+}
+
 /// libuv error codes used directly (all others are `-errno`).
 pub const UV_ENOBUFS: c_int = -libc::ENOBUFS;
 pub const UV_ENOENT: c_int = -libc::ENOENT;
@@ -38,9 +48,13 @@ pub(crate) fn uv_errno() -> c_int {
     -crate::io::errno()
 }
 
+/// The `IO.Error` of the libuv error `code` (a negated `errno`), about no file.
+pub(crate) fn uv_error(code: c_int) -> lean_obj_res {
+    crate::frame::Owned::uv_error(code, None).into_raw()
+}
+
 pub(crate) fn io_result_mk_uv_error(err: c_int) -> lean_obj_res {
-    // SAFETY: the decoded error is a fresh object (no file name: null), passed on owned.
-    unsafe { lean_io_result_mk_error(crate::io::lean_decode_uv_error(err, core::ptr::null_mut())) }
+    crate::frame::Owned::io_uv_error(err, None).into_raw()
 }
 
 /// A promise the loop thread resolves and releases: its reference count must be atomic.
@@ -102,10 +116,7 @@ pub(crate) unsafe fn resolve_with_code(status: c_int, promise: b_lean_obj_arg) {
         let res = if status == 0 {
             mk_except_ok(lean_box(0))
         } else {
-            mk_except_err(crate::io::lean_decode_uv_error(
-                status,
-                core::ptr::null_mut(),
-            ))
+            mk_except_err(uv_error(status))
         };
         promise_resolve(res, promise);
     }

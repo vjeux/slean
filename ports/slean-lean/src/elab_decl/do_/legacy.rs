@@ -20,7 +20,7 @@ use lean_types::lean::message::MessageData;
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::monad::{MetaM, TermM};
 use lean_types::prelude::*;
-use lean_types::{List, ListApi, Option as LOption, OptionApi};
+use lean_types::{List, Option as LOption};
 use slean_base::names::NameLit;
 use slean_rt::containers::TreeMapExt;
 

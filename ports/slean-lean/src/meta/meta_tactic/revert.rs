@@ -1,6 +1,7 @@
 //! `Lean.Meta.Tactic.Revert` (`Lean/Meta/Tactic/Revert.lean`): moving hypotheses back into the
 //! goal.
 
+use crate::data::vocab::expr::app_fn;
 use crate::data::vocab::expr::fvar_id_bang as fvar_id_of;
 use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::m;
@@ -11,7 +12,7 @@ use crate::meta::tactic_util::{check_not_assigned, get_tag, set_tag, throw_error
 use crate::tactic::calls;
 use lean_obj::LeanStatic;
 use lean_types::init::prelude::Name;
-use lean_types::lean::expr::{Expr, ExprApi, ExprView, FVarId, MVarId};
+use lean_types::lean::expr::{Expr, ExprApi, FVarId, MVarId};
 use lean_types::lean::local_context::{LocalDecl, LocalDeclKind, LocalDeclView};
 use lean_types::lean::metavar_context::MetavarKind;
 
@@ -101,15 +102,6 @@ pub fn revert(
         set_tag(m, &new_g, tag);
         Ok((reverted.iter().map(fvar_id_of).collect(), new_g))
     })
-}
-
-/// `e.getAppFn`.
-fn app_fn(e: &Expr) -> &Expr {
-    let mut f = e;
-    while let ExprView::App { r#fn, .. } = f.view() {
-        f = r#fn;
-    }
-    f
 }
 
 /// The free variables of the local declarations from position `start` on.

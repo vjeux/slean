@@ -17,8 +17,8 @@ use crate::meta::tactic_util::{
 use crate::tactic::calls;
 use lean_obj::{LString, LeanStatic};
 use lean_types::List;
-use lean_types::init::prelude::{Name, NameApi};
-use lean_types::lean::expr::{BinderInfo, Expr, ExprApi, ExprView, FVarId, MVarId};
+use lean_types::init::prelude::Name;
+use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId, MVarId};
 use lean_types::lean::local_context::{LocalDecl, LocalDeclView};
 use lean_types::lean::message::MessageData;
 use lean_types::prelude::*;

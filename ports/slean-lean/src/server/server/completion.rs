@@ -12,11 +12,9 @@ pub mod synthetic_completion;
 
 use lean_obj::{LArray, LString, Nat};
 use lean_types::Prod;
-use lean_types::init::prelude::{Except, ExceptApi as _, ExceptView, PosRaw, Syntax};
+use lean_types::init::prelude::{Except, ExceptView, PosRaw, Syntax};
 use lean_types::init::system::io_error::Error as IoError;
-use lean_types::lean::data::lsp::basic_aux::{
-    Position, PositionApi as _, Range as LspRange, RangeApi as _,
-};
+use lean_types::lean::data::lsp::basic_aux::{Position, Range as LspRange};
 use lean_types::lean::data::lsp::capabilities::ClientCapabilities;
 use lean_types::lean::data::lsp::language_features::{
     InsertReplaceEdit, InsertReplaceEditApi as _, ResolvableCompletionItem,
@@ -24,9 +22,7 @@ use lean_types::lean::data::lsp::language_features::{
 };
 use lean_types::lean::data::position::FileMap;
 use lean_types::lean::elab::info_tree::types::{CompletionInfoView, InfoTree};
-use lean_types::lean::server::completion::completion_utils::{
-    ContextualizedCompletionInfo, ContextualizedCompletionInfoApi as _,
-};
+use lean_types::lean::server::completion::completion_utils::ContextualizedCompletionInfo;
 use lean_types::lean::server::request_cancellation::{
     RequestCancellation, RequestCancellationToken,
 };

@@ -16,7 +16,7 @@ some moment: every change of it is atomic, and who reads that the last one let g
 
 The cells are looked at from the last one that was made to the first, map after map. A cell leads to earlier ones of its map only, as each new one is
 put in front of its list (`fill`; `NamesInCommon.lean` has what the lists are). So whoever has a cell that wasn't looked at yet gets to none that
-was. If somebody has one, nothing goes, and all are looked at again when the next import of the process is made.
+was. If somebody has one, nothing goes, and all are looked at again when the next session of the process ends, or the next one imports.
 
 What lies in the pages goes at no other time: nobody frees or changes a cell or an array by itself, since that takes the only reference to it. The
 pages have one to each array, so nobody ever has the only one there; and the only one to a cell is in its list, where nobody writes who hasn't got the
@@ -28,9 +28,9 @@ here.
 | `Step.look` | `engines/slean-olean-abi/src/import.rs` `Together::nobody_has_a_cell` | `754c8167` |
 | nobody has an array | `engines/slean-olean-abi/src/import.rs` `Together::no_map_has_them` | `1fae2d86` |
 | `State.count` | `engines/slean-olean-abi/src/import.rs` `references` | `f99b9369` |
-| what goes, and when | `engines/slean-olean-abi/src/import.rs` `Together::let_go` | `caaa1276` |
+| what goes, and when | `engines/slean-olean-abi/src/import.rs` `let_go_of_maps` | `95016d78` |
 | the same: back to the system | `engines/slean-rt-core/src/alloc.rs` `Pages::free` | `3842c321` |
-| the pages' own reference to each array | `engines/slean-olean-abi/src/import.rs` `build_maps` | `8723a43f` |
+| the pages' own reference to each array | `engines/slean-olean-abi/src/import.rs` `build_maps` | `a3df5741` |
 | `behind`: a cell leads to earlier ones | `engines/slean-olean-abi/src/import.rs` `fill` | `02bb0e59` |
 | the same: cells one behind the other | `engines/slean-olean-abi/src/import.rs` `Cells::next` | `f815d9e5` |
 -/

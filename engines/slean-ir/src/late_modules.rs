@@ -15,19 +15,20 @@
 //! without where the program hasn't got it. A constant of the module is in the same object, and code that's in the program asks for it by a
 //! name that isn't weak: where the module isn't there the link fails, as with official Lean's object, and no constant is read as zero.
 
-use crate::code::{FxMap, FxSet};
+use crate::code::{FnId, FxMap, FxSet, Listed, name_of};
 use crate::ground::{self, Grounds};
 use crate::name::Name;
 use crate::types::*;
+use std::collections::VecDeque;
 use std::sync::Arc;
 
 /// The modules that a module is compiled with, as [`read_unset`] asks for them.
 pub trait Imports {
-    /// What the module `m` imports, each with whether that's a `meta` import; nothing where that isn't known. A module that's compiled
-    /// doesn't have all that its imports have: with `look`, the files say it.
-    fn of(&self, m: &Name, look: bool) -> Option<Vec<(Name, bool)>>;
+    /// Tells `each` what the module `m` imports; `false` where that isn't known. A module that's compiled doesn't have all that its imports
+    /// have: with `look`, the files say it.
+    fn of(&self, m: FnId, look: bool, each: &mut dyn FnMut(Listed)) -> bool;
     /// The import that declares `f`.
-    fn module_of(&self, f: &Name) -> Option<Name>;
+    fn module_of(&self, f: &Name) -> Option<FnId>;
     /// The code of `f`, an import's or the module's own.
     fn decl(&self, f: &Name) -> Option<Arc<Decl>>;
     /// Whether an initializer gives the constant `c` its value (`[init]`).
@@ -112,11 +113,11 @@ impl Own<'_> {
 }
 
 /// A module's constants, as [`Grounds`] asks for them.
-struct Constants<'a, I: ?Sized>(&'a I, &'a Name);
+struct Constants<'a, I: ?Sized>(&'a I, FnId);
 
 impl<I: Imports + ?Sized> ground::Code for Constants<'_, I> {
     fn constant(&mut self, c: &Name) -> Option<Arc<Decl>> {
-        let is_its = self.0.module_of(c).as_ref() == Some(self.1);
+        let is_its = self.0.module_of(c) == Some(self.1);
         (is_its && !self.0.is_set(c)).then(|| self.0.decl(c))?
     }
     fn closes(&mut self, _: &Name) -> bool {
@@ -133,38 +134,101 @@ impl<I: Imports + ?Sized> ground::Code for Constants<'_, I> {
 /// depends on: each initializes what it needs itself.
 pub fn read_unset(
     imports: &(impl Imports + ?Sized),
-    plain: impl Iterator<Item = Name>,
+    plain: impl Iterator<Item = FnId>,
     own: &Own<'_>,
 ) -> Vec<Name> {
     let used = own.used(imports);
+    let mut begin = Begin::with(imports, plain);
+    let late = unset(imports, &mut begin, &used);
+    if late.is_empty() {
+        return late;
+    }
     // (what's behind the modules that this one doesn't know is looked for on disk, and only where something is left without it)
-    let mut begin: FxSet<Name> = FxSet::default();
-    let mut todo: Vec<Name> = plain.collect();
-    let mut late = Vec::new();
-    for look in [false, true] {
-        let mut unknown = Vec::new();
-        while let Some(m) = todo.pop() {
-            match imports.of(&m, look) {
-                Some(of) if begin.insert(m.clone()) => {
-                    todo.extend(of.into_iter().filter(|(_, meta)| !meta).map(|(m, _)| m));
-                }
-                Some(_) => {}
-                None => unknown.push(m),
-            }
-        }
-        todo = unknown;
-        late = unset(imports, &begin, &used);
-        if late.is_empty() {
-            break;
+    begin.look();
+    unset(imports, &mut begin, &used)
+}
+
+/// The modules that are initialized by themselves as a program begins: those that a module imports without `meta`, and those that they do, as far as
+/// it's known what each imports. They're gone through, the nearest first, until the one that somebody asks for is met: of the thousands that
+/// a file of Mathlib has, code uses few.
+struct Begin<'a, I: ?Sized> {
+    imports: &'a I,
+    /// Whether the files are asked, too ([`Imports::of`]).
+    look: bool,
+    met: FxMap<FnId, Met>,
+    /// Those that wait, and some that don't any more.
+    todo: VecDeque<FnId>,
+    /// Those of which nothing says what they import.
+    unknown: Vec<FnId>,
+}
+
+/// What's known of a module that's initialized by itself.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Met {
+    /// Nobody asked yet what it imports.
+    Waits,
+    /// What it imports without `meta` is met.
+    Known,
+    /// Nothing says what it imports.
+    Unknown,
+}
+
+impl<'a, I: Imports + ?Sized> Begin<'a, I> {
+    fn with(imports: &'a I, plain: impl Iterator<Item = FnId>) -> Self {
+        let todo: VecDeque<FnId> = plain.collect();
+        Begin {
+            imports,
+            look: false,
+            met: todo.iter().map(|m| (*m, Met::Waits)).collect(),
+            todo,
+            unknown: Vec::new(),
         }
     }
-    late
+
+    /// Whether the module `m` is one of them.
+    fn has(&mut self, m: FnId) -> bool {
+        loop {
+            let next = match self.met.get(&m) {
+                Some(Met::Known) => return true,
+                Some(Met::Unknown) => return false,
+                Some(Met::Waits) => m,
+                None => match self.todo.pop_front() {
+                    Some(next) => next,
+                    None => return false,
+                },
+            };
+            if self.met[&next] == Met::Waits {
+                let (met, todo) = (&mut self.met, &mut self.todo);
+                let is_known = self.imports.of(next, self.look, &mut |i| {
+                    if !i.meta && !met.contains_key(&i.module) {
+                        met.insert(i.module, Met::Waits);
+                        todo.push_back(i.module);
+                    }
+                });
+                let is = match is_known {
+                    true => Met::Known,
+                    false => Met::Unknown,
+                };
+                met.insert(next, is);
+                self.unknown.extend((!is_known).then_some(next));
+            }
+        }
+    }
+
+    /// From now on the files are asked for what isn't known.
+    fn look(&mut self) {
+        self.look = true;
+        for m in self.unknown.drain(..) {
+            self.met.insert(m, Met::Waits);
+            self.todo.push_back(m);
+        }
+    }
 }
 
 /// [`read_unset`] where the modules `begin` are those that are initialized by themselves.
-fn unset(imports: &(impl Imports + ?Sized), begin: &FxSet<Name>, used: &Used) -> Vec<Name> {
-    let mut late: FxSet<Name> = FxSet::default();
-    let mut grounds: FxMap<Name, Grounds> = FxMap::default();
+fn unset<I: Imports + ?Sized>(imports: &I, begin: &mut Begin<'_, I>, used: &Used) -> Vec<Name> {
+    let mut late: FxSet<FnId> = FxSet::default();
+    let mut grounds: FxMap<FnId, Grounds> = FxMap::default();
     walk(
         imports,
         begin,
@@ -182,19 +246,19 @@ fn unset(imports: &(impl Imports + ?Sized), begin: &FxSet<Name>, used: &Used) ->
         is_object,
         (&mut grounds, &mut late),
     );
-    let mut late: Vec<Name> = late.into_iter().collect();
+    let mut late: Vec<Name> = late.into_iter().map(|m| name_of(m).clone()).collect();
     late.sort_by_cached_key(Name::to_string);
     late
 }
 
 /// Adds to `late` the modules of which code that uses `used` reads a constant that nothing sets and that `counts`. The modules `begin` have
 /// what their functions read, but for those that are there for `meta` code alone: these a module leaves to whoever takes one.
-fn walk(
-    imports: &(impl Imports + ?Sized),
-    begin: &FxSet<Name>,
+fn walk<I: Imports + ?Sized>(
+    imports: &I,
+    begin: &mut Begin<'_, I>,
     used: &[Name],
     counts: impl Fn(&Decl) -> bool,
-    (grounds, late): (&mut FxMap<Name, Grounds>, &mut FxSet<Name>),
+    (grounds, late): (&mut FxMap<FnId, Grounds>, &mut FxSet<FnId>),
 ) {
     let mut met: FxSet<Name> = FxSet::default();
     let mut todo = used.to_vec();
@@ -205,7 +269,7 @@ fn walk(
         let Some(m) = imports.module_of(&f) else {
             continue;
         };
-        let begins = begin.contains(&m);
+        let begins = begin.has(m);
         let left_to_us = || {
             is_for_meta(&f, &|f| imports.is_meta(f), &|f| imports.is_declared(f))
                 && !is_computed(imports, &f)
@@ -220,8 +284,8 @@ fn walk(
                 if params.is_empty() && !imports.is_closed_term(&f) =>
             {
                 !is_zero(d) && {
-                    let grounds = grounds.entry(m.clone()).or_default();
-                    let is = grounds.of(&f, &mut Constants(imports, &m));
+                    let grounds = grounds.entry(m).or_default();
+                    let is = grounds.of(&f, &mut Constants(imports, m));
                     !is.is_some_and(|g| g.in_c)
                 }
             }
@@ -268,20 +332,33 @@ mod tests {
         Name::from_dotted(n)
     }
 
+    fn id(n: &str) -> FnId {
+        crate::code::intern(&name(n))
+    }
+
     impl Imports for All {
-        fn of(&self, m: &Name, look: bool) -> Option<Vec<(Name, bool)>> {
-            let at = self.of.iter().position(|of| name(of.0) == *m)?;
+        fn of(&self, m: FnId, look: bool, each: &mut dyn FnMut(Listed)) -> bool {
+            let at = self.of.iter().position(|of| id(of.0) == m);
+            let Some(at) = at else { return false };
             if at >= self.of.len() - self.hidden {
                 self.looked.set(self.looked.get() + usize::from(look));
-                look.then_some(())?;
+                if !look {
+                    return false;
+                }
             }
             let of = self.of[at].1.iter();
-            Some(of.map(|(m, meta)| (name(m), *meta)).collect())
+            of.for_each(|&(m, meta)| {
+                each(Listed {
+                    module: id(m),
+                    meta,
+                })
+            });
+            true
         }
-        fn module_of(&self, f: &Name) -> Option<Name> {
+        fn module_of(&self, f: &Name) -> Option<FnId> {
             let mut of = self.of.iter();
             let of = of.find(|of| of.2.iter().any(|d| d.name() == f));
-            of.map(|of| name(of.0))
+            of.map(|of| id(of.0))
         }
         fn decl(&self, f: &Name) -> Option<Arc<Decl>> {
             let mut of = self.of.iter().flat_map(|of| &of.2);
@@ -394,7 +471,7 @@ mod tests {
                 is_meta: &|_| false,
                 is_declared: &|_| true,
             };
-            let of = read_unset(&all, [name("Plain")].into_iter(), &own);
+            let of = read_unset(&all, [id("Plain")].into_iter(), &own);
             (
                 of.iter().map(Name::to_string).collect::<Vec<_>>().join(" "),
                 all.looked.get(),
@@ -414,6 +491,73 @@ mod tests {
         assert_eq!(late("text", 1), (String::new(), 0));
         assert_eq!(late("below", 1), (String::new(), 1));
         assert_eq!(late("size", 1), ("Limits".to_string(), 1));
+    }
+
+    /// spec 023 FR120: of the modules behind a file those are asked what they import that are nearer than the one whose code it uses, and no other; which
+    /// module begins is as the whole walk says it, whatever was asked before.
+    #[test]
+    fn a_module_is_met_the_nearest_first() {
+        // each imports the one behind it, and every third one two behind it by `meta`
+        const FAR: usize = 40;
+        struct Chain(std::cell::Cell<usize>);
+        fn at(n: usize) -> FnId {
+            id(&format!("Chain.M{n}"))
+        }
+        impl Imports for Chain {
+            fn of(&self, m: FnId, _: bool, each: &mut dyn FnMut(Listed)) -> bool {
+                let Some(n) = (0..FAR).find(|n| at(*n) == m) else {
+                    return false;
+                };
+                self.0.set(self.0.get() + 1);
+                if n + 1 < FAR && n != 30 {
+                    each(at(n + 1).into());
+                }
+                if n % 3 == 0 && n + 2 < FAR {
+                    let (module, meta) = (at(n + 2), true);
+                    each(Listed { module, meta });
+                }
+                true
+            }
+            fn module_of(&self, f: &Name) -> Option<FnId> {
+                Some(crate::code::intern(&f.prefix()))
+            }
+            fn decl(&self, _: &Name) -> Option<Arc<Decl>> {
+                None
+            }
+            fn is_set(&self, _: &Name) -> bool {
+                true
+            }
+            fn is_closed_term(&self, _: &Name) -> bool {
+                false
+            }
+            fn is_leans(&self, _: &Name) -> bool {
+                false
+            }
+            fn is_meta(&self, _: &Name) -> bool {
+                false
+            }
+            fn is_declared(&self, _: &Name) -> bool {
+                true
+            }
+        }
+        let late = |used: &[usize]| {
+            let chain = Chain(Default::default());
+            let used = used.iter().map(|n| name(&format!("Chain.M{n}.c")));
+            let own = Own {
+                uses: vec![(name("main"), used.collect())],
+                is_meta: &|_| false,
+                is_declared: &|_| true,
+            };
+            let late = read_unset(&chain, [at(0)].into_iter(), &own);
+            let late: Vec<_> = late.iter().map(Name::to_string).collect();
+            (late.join(" "), chain.0.get())
+        };
+        assert_eq!(late(&[]), (String::new(), 0));
+        assert_eq!(late(&[0]), (String::new(), 1));
+        assert_eq!(late(&[7, 5, 5, 0]), (String::new(), 8));
+        // (30 imports 32 by `meta` alone, and nothing the 31st)
+        assert_eq!(late(&[12, 32]), ("Chain.M32".to_string(), 31));
+        assert_eq!(late(&[31, 35]), ("Chain.M31 Chain.M35".to_string(), 31));
     }
 
     /// spec 023 FR120: what only `meta` code comes to asks for no module: neither a copy that the compiler made for it, nor what it made for
@@ -502,7 +646,7 @@ mod tests {
                 is_meta: &|_| false,
                 is_declared: &|_| true,
             };
-            let late = read_unset(&imports, [name("Tactics")].into_iter(), &own);
+            let late = read_unset(&imports, [id("Tactics")].into_iter(), &own);
             late.iter().map(Name::to_string).collect::<Vec<_>>()
         };
         for used in [walk, "meta.total", "meta.hands._redArg"] {

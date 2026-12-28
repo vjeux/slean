@@ -9,7 +9,6 @@ use crate::tactic_meta::grind_elab::basic::{
 use crate::tactic_meta::grind_elab::runtime::Res;
 use lean_types::List;
 use lean_types::init::prelude::Syntax;
-use lean_types::lean::meta::tactic::grind::types::GoalApi;
 use lean_types::monad::GrindTacticM;
 use lean_types::prelude::*;
 

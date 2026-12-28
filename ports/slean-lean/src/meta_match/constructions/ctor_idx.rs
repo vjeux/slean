@@ -2,8 +2,6 @@
 //! index of the constructor a value of an inductive type is built with.
 
 use super::*;
-use lean_types::lean::declaration::{ConstantValApi, ConstructorValApi, InductiveValApi};
-use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironmentApi as _};
 use lean_types::lean::level::Level;
 
 names! {

@@ -5,7 +5,7 @@
 #![forbid(unsafe_code)]
 
 use lean_obj::LArray;
-use lean_types::lean::message::{MessageData, MessageDataApi, MessageDataView};
+use lean_types::lean::message::{MessageData, MessageDataView};
 
 /// `noContext msg` (private): `msg` without its `withContext` wrappers, kept below the other
 /// structural constructors.
@@ -38,8 +38,8 @@ pub fn no_context(msg: &MessageData) -> MessageData {
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value as _, graph};
 use lean_types::init::data::format::basic::Format;
-use lean_types::init::prelude::{Name, NameApi, Syntax, TSyntax};
-use lean_types::lean::hygiene::{NameSanitizerState, NameSanitizerStateApi};
+use lean_types::init::prelude::{Name, Syntax, TSyntax};
+use lean_types::lean::hygiene::NameSanitizerState;
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
 

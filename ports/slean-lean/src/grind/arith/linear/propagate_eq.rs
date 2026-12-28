@@ -20,6 +20,7 @@ use super::var::{
 };
 use crate::core::rt::message::of_text;
 use crate::data::panic::persistent_elem;
+use crate::grind::arith::linear::ineq_cnstr::ring_reify;
 use crate::grind::handles::{Res, panic_goal, trace, with_inc_rec_depth};
 use crate::m;
 use lean_obj::monad::MonadHandle;
@@ -30,14 +31,14 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::data::l_bool::LBool;
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::expr::Expr;
-use lean_types::lean::meta::tactic::grind::arith::comm_ring::ring_m::Context as RingContext;
 use lean_types::lean::meta::tactic::grind::arith::linear::of_nat_module::Context as NatContext;
 use lean_types::lean::meta::tactic::grind::arith::linear::types::{
-    DiseqCnstr, DiseqCnstrProof, EqCnstr, EqCnstrProof, IneqCnstr, IneqCnstrProof, RingDiseqCnstr,
-    RingDiseqCnstrProof, RingEqCnstr, RingEqCnstrProof, Struct, UnsatProof,
+    DiseqCnstr, DiseqCnstrProof, EqCnstr, EqCnstrProof, EqCnstrProofApi, IneqCnstr, IneqCnstrProof,
+    RingDiseqCnstr, RingDiseqCnstrApi, RingDiseqCnstrProof, RingDiseqCnstrProofApi, RingEqCnstr,
+    RingEqCnstrApi, RingEqCnstrProof, RingEqCnstrProofApi, Struct, UnsatProof, UnsatProofApi,
 };
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
-use lean_types::monad::{GoalM, LinearM, OfNatModuleM, RingM};
+use lean_types::monad::{GoalM, LinearM, OfNatModuleM};
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 use slean_init::tactics::init::grind::ordered::linarith::{coeff, combine, expr_norm, mul};
@@ -171,21 +172,6 @@ pub fn in_same_struct_q(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<LOption<Na
         return Ok(LOption::none());
     }
     Ok(LOption::some(s1))
-}
-
-/// `withRingM <| CommRing.reify? e (skipVar := false)`.
-fn ring_reify(m: &mut LinearM<'_>, e: Expr) -> Res<Option<RingExpr>> {
-    let s = get_struct(m)?;
-    let Some(ring_id) = s.ring_id_q().get().cloned() else {
-        return crate::grind::arith::linear::linear_m::entry_throw_not_comm_ring(m).map(|_| None);
-    };
-    let ctx = RingContext::mk(ring_id, false);
-    let mut r = RingM::new(&ctx, m.inner_mut().reborrow());
-    Ok(
-        crate::grind::arith::comm_ring::reify::reify_q(&mut r, e, false, Nat::small(0))?
-            .get()
-            .cloned(),
-    )
 }
 
 /// `reify? e (skipVar := false) (← getGeneration of)`.

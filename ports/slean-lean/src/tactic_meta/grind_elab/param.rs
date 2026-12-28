@@ -18,16 +18,15 @@ use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::containers::ListView;
 use lean_types::init::prelude::{ExceptView, Name, Syntax, TSyntax};
 use lean_types::lean::data::persistent_array::PersistentArray;
-use lean_types::lean::environment::{AsyncConstantInfoApi, ConstantKind};
+use lean_types::lean::environment::ConstantKind;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::ExprView;
-use lean_types::lean::meta::tactic::grind::attr::AttrKind;
+use lean_types::lean::meta::tactic::grind::attr::{AttrKind, AttrKindApi};
 use lean_types::lean::meta::tactic::grind::extension::{
-    EMatchTheorem, EMatchTheoremApi, EMatchTheoremKind, EMatchTheoremKindApi,
-    EMatchTheoremKindView, ExtensionState, ExtensionStateApi, SymbolPriorities,
+    EMatchTheorem, EMatchTheoremKind, EMatchTheoremKindView, ExtensionState, SymbolPriorities,
 };
 use lean_types::lean::meta::tactic::grind::main::{Params, ParamsApi};
-use lean_types::lean::meta::tactic::grind::theorems::{Origin, OriginApi};
+use lean_types::lean::meta::tactic::grind::theorems::Origin;
 use lean_types::monad::{CoreM, GrindM, MetaM};
 use lean_types::prelude::*;
 use slean_rt::containers::PersistentArrayExt;

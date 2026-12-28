@@ -14,16 +14,20 @@ use lean_obj::{LArray, Nat, Obj, Shared, Value};
 use lean_types::init::prelude::PosRaw;
 use lean_types::lean::data::lsp::basic_aux::Position;
 use lean_types::lean::data::lsp::language_features::{
-    SemanticTokenType, SemanticTokens, SemanticTokensParams, SemanticTokensRangeParams,
+    SemanticTokenType, SemanticTokens, SemanticTokensApi, SemanticTokensParams,
+    SemanticTokensRangeParams, SemanticTokensRangeParamsApi,
 };
 use lean_types::lean::data::lsp::text_sync::DidChangeTextDocumentParams;
 use lean_types::lean::data::position::FileMap;
 use lean_types::lean::server::async_list::AsyncList;
 use lean_types::lean::server::file_worker::semantic_highlighting::{
-    AbsoluteLspSemanticToken as Tok, LeanSemanticToken, SemanticTokensState,
+    AbsoluteLspSemanticToken as Tok, AbsoluteLspSemanticTokenApi, LeanSemanticToken,
+    LeanSemanticTokenApi, SemanticTokensState,
 };
 use lean_types::lean::server::file_worker::utils::EditableDocument;
-use lean_types::lean::server::requests::{LspResponse, RequestContext, RequestError};
+use lean_types::lean::server::requests::{
+    LspResponse, LspResponseApi, RequestContext, RequestError,
+};
 use lean_types::lean::server::server_task::ServerTask;
 use lean_types::lean::server::snapshots::Snapshot;
 use lean_types::prelude::*;

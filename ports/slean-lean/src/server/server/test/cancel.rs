@@ -94,7 +94,7 @@ pub fn resolve_sync_promise(label: LString) -> Obj {
 
 use lean_types::init::prelude::{Syntax, TSyntax};
 use lean_types::init::system::io_error::Error as IoError;
-use lean_types::lean::exception::{Exception, ExceptionApi};
+use lean_types::lean::exception::Exception;
 use lean_types::monad::{CoreM, TacticM};
 
 type TResult<T> = Result<T, Exception>;

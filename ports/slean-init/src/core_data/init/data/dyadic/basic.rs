@@ -3,8 +3,7 @@
 
 use crate::arith::num::int_pow;
 use lean_obj::{Int, Nat, Obj, Value};
-use lean_types::init::data::dyadic::basic::Dyadic;
-use lean_types::prelude::*;
+use lean_types::init::data::dyadic::basic::{Dyadic, DyadicApi};
 
 /// `n * 2^d`.
 fn shl(n: &Int, d: &Nat) -> Int {

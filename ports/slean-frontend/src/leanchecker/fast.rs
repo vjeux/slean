@@ -5,8 +5,8 @@
 //! kernel (`replayFromImports`, `Lean.Kernel.Environment.replay`, lean4 `src/Lean/Replay.lean`),
 //! or with `--fresh` replays every constant of the one target's closure into an empty
 //! environment (`replayFromFresh`). Here the closure of the targets is opened once
-//! (slean-olean), with `--fresh` decoded whole and without it only the targets' modules
-//! ([`closure_infos_targets`]: the other constants are decoded when a check first names one,
+//! (slean-olean, and [`super::pack`] for what lies in packs), with `--fresh` all of its constants are decoded and without it only
+//! the targets' and those that they name ([`decoded_before`]: the other constants are decoded when a check first names one,
 //! [`ClosureLoader`]), and the declarations the reference would check are checked in parallel by
 //! slean's evaluation-based kernel (slean-kcheck).
 //!
@@ -16,7 +16,7 @@
 //! caller replays as the reference does, so a failure, its message included, is
 //! the reference's own; but a declaration refused here stays refused, whatever the replay says ([`No`]).
 
-use super::pack::Package;
+use super::pack::{Decoded, Package, Proof, Row, once};
 use lean_obj::LString;
 use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
 use lean_types::{List, ListApi as _};
@@ -25,16 +25,15 @@ use slean_base::name;
 use slean_base::names;
 use slean_lean::env::pack_read::find_module;
 use slean_olean::closure::{ClosureModule, imports_of};
-use slean_olean::decls::{
-    ClosureInfos, OrderedDecls, closure_infos_lazy_in, lazy_exprs_estimate, order_decls,
-};
+use slean_olean::decls::{OrderedDecls, lazy_exprs_estimate, order_decls, replayed};
 use slean_olean::image::Image;
 use slean_olean::module::ModuleData;
 use slean_pack::held::Found;
 use slean_term::decl::{ConstantInfo, ExportDecl};
-use slean_term::{ExprId, ExprView, Frozen, NameId, NatValue, Terms};
-use std::path::PathBuf;
+use slean_term::{ExprId, Frozen, NameId, RestsOn, Terms, names_in};
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 /// `SLEAN_LOG=leanchecker`: what the fast path did (spec 007 FR4).
@@ -56,8 +55,8 @@ pub struct Checked {
     /// The fast kernel's checks.
     pub check: Duration,
     /// The constants of the closure decoded before the checks, of all its constants: every one
-    /// with `--fresh`; without, the targets' and the copies of the theorems several modules
-    /// declare, the others when a check names one.
+    /// with `--fresh`; without, the targets', those that they name and the copies of the theorems
+    /// several modules declare, the others when a check names one.
     pub decoded: (usize, usize),
 }
 
@@ -115,8 +114,9 @@ impl From<String> for No {
 /// - with `fresh`: the closure holds `Init.Prelude`.
 ///
 /// A theorem's proof is decoded only when a check needs it (its own check, or one that unfolds
-/// it), and then, without `fresh`, compared as the records' terms are ([`OleanProofs`]); the
-/// copies of a theorem several modules declare keep their proofs, for their comparison.
+/// it), whether its module lies in `.olean` files or in a pack, and then, without `fresh`, compared as the
+/// records' terms are ([`ProofsAsked`]); the copies of a theorem several modules declare keep their proofs, for
+/// their comparison.
 pub fn check(
     search: &[PathBuf],
     targets: &[names::Name],
@@ -133,10 +133,9 @@ pub fn check(
     let Mixed {
         mods,
         closure,
-        packages: mut packs,
+        packages: packs,
         unread,
     } = open_mixed(&sp, targets, fresh)?;
-    let closure = Arc::new(closure);
     let index: FxHashMap<&names::Name, u32> = mods
         .iter()
         .enumerate()
@@ -212,98 +211,22 @@ pub fn check(
         .iter()
         .position(|m| m.name == name!("Init.Prelude").into())
         .map(|p| p as u32);
-    // The closure's module of each image, and the image of each module (`u32::MAX`: none, its
-    // package pack holds it).
-    let olean_at: Vec<u32> = mods
-        .iter()
-        .enumerate()
-        .filter(|(_, m)| matches!(m.held, Held::Olean(_)))
-        .map(|(i, _)| i as u32)
-        .collect();
-    let olean_of: Arc<Vec<u32>> = Arc::new(
-        mods.iter()
-            .map(|m| match m.held {
-                Held::Olean(k) => k as u32,
-                Held::Pack(..) => u32::MAX,
-            })
-            .collect(),
-    );
-    let olean_target: Vec<bool> = olean_at.iter().map(|&m| is_target[m as usize]).collect();
-
-    // Without `fresh`, the proofs of the imports' theorems are decoded only if a check unfolds one
-    // ([`OleanProofs`]), and of the other modules only what the targets' checks name
-    // ([`ClosureLoader`]). A pack's modules are decoded whole, before the images: the first pack's
-    // names and levels take the store's first ids, as its rows name them, and the other packs' get
-    // the ids the store gives them ([`Package::thaw_mapped`]).
-    let (
-        ClosureInfos {
-            store,
-            infos,
-            proofs,
-            proof_refs,
-        },
+    // A theorem's proof is decoded when a check needs it ([`ProofsAsked`]), and without `fresh` of the modules that aren't checked only
+    // what the targets name, and what a check names beyond that when it does ([`ClosureLoader`]).
+    let from = Arc::new(Files {
+        held: mods.iter().map(|m| m.held).collect(),
+        closure,
+        packs,
+    });
+    let checked: Vec<bool> = is_target.iter().map(|t| fresh || *t).collect();
+    let Before {
+        store,
+        infos,
+        proof_refs,
+        named,
         index,
-    ) = (|| -> Result<_, String> {
-        let store = slean_term::Store::new();
-        let estimate = lazy_exprs_estimate(&closure);
-        // The infos of the modules packs hold, in the closure's order.
-        let mut pack_infos: Vec<Vec<ConstantInfo>> = Vec::new();
-        let mut declared: FxHashSet<NameId> = FxHashSet::default();
-        if packs.is_empty() {
-            store.reserve_exprs(estimate);
-        } else {
-            // Each pack's rows, in the closure's order.
-            let mut rows_of: Vec<Vec<u32>> = vec![Vec::new(); packs.len()];
-            for m in mods.iter() {
-                if let Held::Pack(p, row) = m.held {
-                    rows_of[p].push(row);
-                }
-            }
-            packs[0].thaw_side(&mut store.builder())?;
-            // spec 010 FR58: the other packs, and then every pack's modules, on the threads the
-            // process's budget lends. A workspace of modules' own `.slean` files has a pack for
-            // each module, each of one row, which a pack's own decoding cannot share out: the
-            // 23,617 of OpenAI's BSD workspace were mapped and decoded one after another, on one
-            // core, for minutes (its `.olean` files: 41.6 s on 174 threads).
-            let maps = slean_base::concurrency::par_map_init_with_mem(
-                packs.len() - 1,
-                0,
-                || store.builder(),
-                |b, i| packs[i + 1].thaw_mapped(b),
-            );
-            for (pkg, map) in packs[1..].iter_mut().zip(maps) {
-                pkg.set_map(map?);
-            }
-            let exprs = packs
-                .iter()
-                .fold(estimate, |n, pkg| n.saturating_add(pkg.exprs()));
-            store.reserve_exprs(exprs);
-            let mut decoded: Vec<std::vec::IntoIter<Vec<ConstantInfo>>> =
-                slean_base::concurrency::par_map(packs.len(), |p| {
-                    packs[p].decode(&store, &rows_of[p]).map(Vec::into_iter)
-                })
-                .into_iter()
-                .collect::<Result<_, String>>()?;
-            for m in mods.iter() {
-                if let Held::Pack(p, _) = m.held {
-                    pack_infos.push(decoded[p].next().ok_or("a pack module's infos")?);
-                }
-            }
-            declared.extend(pack_infos.iter().flatten().map(ConstantInfo::name));
-        }
-        let (images, index) = if fresh {
-            (
-                closure_infos_lazy_in(store, &closure, &declared)
-                    .map_err(|e| format!("decoding the closure: {e}"))?,
-                None,
-            )
-        } else {
-            let (infos, index) = closure_infos_targets(store, &closure, &olean_target, &declared)
-                .map_err(|e| format!("decoding the closure: {e}"))?;
-            (infos, Some(index))
-        };
-        Ok(merge(&mods, images, pack_infos, index))
-    })()?;
+    } = decoded_before(&from, &checked)?;
+    let rests_on = RestsOn::new(&mut store.local());
     let name = |n: NameId| store.name_to_string(n);
     let module = |m: u32| mods[m as usize].name.to_string();
     let unseen = |decls: &[ExportDecl], module_of: &[u32], k: usize, n: NameId, from: u32| {
@@ -319,20 +242,9 @@ pub fn check(
             module(from)
         )
     };
-    // A package pack's modules are decoded whole: their constants are all counted as decoded.
     let decoded = (
-        infos.iter().map(Vec::len).sum::<usize>(),
-        match &index {
-            Some(index) => mods
-                .iter()
-                .enumerate()
-                .map(|(m, module)| match module.held {
-                    Held::Olean(_) => index.names[m].len(),
-                    Held::Pack(..) => infos[m].len(),
-                })
-                .sum(),
-            None => infos.iter().map(Vec::len).sum(),
-        },
+        infos.iter().map(Vec::len).sum::<usize>() + named.iter().map(Vec::len).sum::<usize>(),
+        index.names.iter().map(Vec::len).sum(),
     );
     let mut owners = Owners::of(&store, &infos, |n, m, first| {
         format!(
@@ -344,10 +256,8 @@ pub fn check(
     })
     .map_err(No::Unknown)?;
     // The constants not decoded (the loader's): each name's module, for [`Owners::visible`].
-    if let Some(index) = &index {
-        for (&n, &(m, _)) in &index.first {
-            owners.first.entry(n).or_insert((m, u32::MAX));
-        }
+    for (&n, &(m, _)) in &index.first {
+        owners.first.entry(n).or_insert((m, u32::MAX));
     }
     if !fresh {
         for (t, _) in is_target.iter().enumerate().filter(|(_, t)| **t) {
@@ -377,40 +287,47 @@ pub fn check(
         .collect();
     let (extra, first_too) = extra_copies(&owners, &reach, &is_target, fresh);
     let targets = (!fresh).then_some(&is_target[..]);
-    each_after_what_it_names(&store, &infos, &proof_refs, &owners, &reach, targets)?;
+    // Why the replay has to answer, the first reason. The checks go on all the same: what the kernel refuses is refused.
+    let mut unknown: Option<No> = None;
+    let mut note = |said: Result<(), No>| match said {
+        Err(no @ No::Unknown(_)) => {
+            unknown.get_or_insert(no);
+            Ok(())
+        }
+        said => said,
+    };
+    let in_order = each_after_what_it_names(&store, &infos, &proof_refs, &owners, &reach, targets);
+    note(in_order)?;
     let opaque = Arc::new(opaque);
     let owners = Arc::new(owners);
     let reach = Arc::new(reach);
+    let sight = Arc::new(Sight {
+        rests_on,
+        owners: owners.clone(),
+        reach: reach.clone(),
+        prelude,
+    });
+    let named = slean_base::concurrency::par_map(named.len(), |m| {
+        let its = named[m].iter();
+        let said = its.map(|(n, c)| (*n, c.clone().and_then(|c| sight.sees(&store, m as u32, c))));
+        said.collect::<Vec<_>>()
+    });
+    let named: Arc<FxHashMap<_, _>> = Arc::new(named.into_iter().flatten().collect());
+    let index = Arc::new(index);
     let values = Some({
-        let mut at: FxHashMap<NameId, (u32, slean_olean::Ptr)> = FxHashMap::default();
-        match &index {
-            // Every theorem of the closure the targets' checks may unfold, the copy the
-            // environment holds: the loader leaves the imports' proofs out.
-            Some(index) => {
-                for (m, cs) in index.names.iter().enumerate() {
-                    for (i, &(n, _, _, proof)) in cs.iter().enumerate() {
-                        if let Some(p) = proof
-                            && index.first.get(&n) == Some(&(m as u32, i as u32))
-                        {
-                            at.insert(n, (m as u32, p));
-                        }
-                    }
-                }
-            }
-            None => {
-                for (m, ps) in proofs.iter().enumerate() {
-                    for &(i, p) in ps {
-                        let n = infos[m][i as usize].name();
-                        if owners.first.get(&n) == Some(&(m as u32, i)) {
-                            at.insert(n, (m as u32, p));
-                        }
-                    }
+        // Every theorem of the closure that a check may unfold, the copy that the environment holds.
+        let mut at: FxHashMap<NameId, (u32, At)> = FxHashMap::default();
+        for (m, cs) in index.names.iter().enumerate() {
+            for (i, c) in cs.iter().enumerate() {
+                if let Some(p) = c.proof
+                    && index.first.get(&c.name) == Some(&(m as u32, i as u32))
+                {
+                    at.insert(c.name, (m as u32, p));
                 }
             }
         }
-        slean_kernel::TheoremSource(Arc::new(OleanProofs {
-            closure: closure.clone(),
-            olean_of: olean_of.clone(),
+        slean_kernel::TheoremSource(Arc::new(ProofsAsked {
+            from: from.clone(),
             at,
             opaque: opaque.clone(),
             owners: owners.clone(),
@@ -420,81 +337,95 @@ pub fn check(
         }))
     });
 
+    // What is checked is added one after the other, so there's an order. Of an import that isn't checked nobody asks for one; nor, with
+    // `fresh`, of a module that has theorems by other proofs than the last ones, which are those that Lean adds
+    // ([`each_after_what_it_names`]): what isn't there yet, the kernel says.
+    let mut others = vec![false; mods.len()];
+    for c in owners.copies.values().filter(|c| fresh && !c.same_proof) {
+        c.at.iter().for_each(|&(m, _)| others[m as usize] = true);
+    }
+    let has_order = |m: u32| (fresh || is_target[m as usize]) && !others[m as usize];
+    let proofs = |m: u32, i: usize, out: &mut FxHashSet<NameId>| {
+        out.extend(
+            proof_refs[m as usize]
+                .get(&(i as u32))
+                .into_iter()
+                .flatten(),
+        );
+    };
+    let unordered = |e| format!("ordering the declarations: {e}");
     let OrderedDecls {
         decls, module_of, ..
-    } = order_decls(&store, &infos, &|m, i, out| {
-        if let Some(rs) = proof_refs[m as usize].get(&(i as u32)) {
-            out.extend(rs.iter().copied());
-        }
-    })
-    .map_err(|e| format!("ordering the declarations: {e}"))?;
+    } = order_decls(&store, &infos, &proofs, &has_order).map_err(unordered)?;
     if !fresh {
-        visibility(&store, &decls, &module_of, &owners, &reach, prelude, None)
-            .map_err(|(k, n, from)| No::Unknown(unseen(&decls, &module_of, k, n, from)))?;
+        let seen = visibility(&store, &decls, &module_of, &owners, &reach, prelude, None);
+        note(seen.map_err(|(k, n, from)| No::Unknown(unseen(&decls, &module_of, k, n, from))))?;
     }
+    // What `Replay` checks. (It passes over what's unsafe or partial, and so must this: such a one may name itself, and a check that unfolds it
+    // never end. What names one and isn't such itself is refused for that.)
     let only: Vec<usize> = (0..decls.len())
         .filter(|&k| {
             fresh
                 || is_target[module_of[k] as usize]
                 || matches!(&decls[k], ExportDecl::Constant(c) if first_too.contains(&c.name()))
         })
+        .filter(|&k| replayed(&decls[k]))
         .collect();
     let mut records = only.len();
     let prepare = t0.elapsed();
     let t1 = Instant::now();
-    let rejected =
-        |decls: &[ExportDecl], module_of: &[u32], errors: &[slean_kernel::CheckError]| {
-            let module = |e: &slean_kernel::CheckError| {
-                let m = module_of.get(e.decl).copied();
-                m.map_or_else(String::new, |m| module(m))
-            };
-            // (`Replay` passes over what is unsafe or partial)
-            let refused = |e: &&slean_kernel::CheckError| {
-                e.error.failure() != slean_kernel::Failure::Decline
-                    && decls.get(e.decl).is_some_and(replayed)
-            };
-            match (errors.iter().find(refused), errors.first()) {
-                (Some(e), _) => Err(No::Refused {
-                    module: Some(module(e)),
-                    why: format!(
-                        "while checking declaration '{}':\n(kernel) {}",
-                        e.name, e.error
-                    ),
-                }),
-                (None, Some(e)) => Err(No::Unknown(
-                    format!(
-                        "the fast kernel does not accept {} (in {}): {}",
-                        e.name,
-                        module(e),
-                        e.error
-                    )
-                    .replace('\n', " "),
-                )),
-                (None, None) => Ok(()),
-            }
+    let rejected = |module_of: &[u32], errors: &[slean_kernel::CheckError]| {
+        let module = |e: &slean_kernel::CheckError| {
+            let m = module_of.get(e.decl).copied();
+            m.map_or_else(String::new, |m| module(m))
         };
+        // (A constant that isn't there yet may come: here each has its place among those of all modules, where Lean adds what a constant
+        // names before it.)
+        let refused = |e: &&slean_kernel::CheckError| {
+            e.error.failure() != slean_kernel::Failure::Decline
+                && e.error.kind() != Some(slean_kernel::Kind::UnknownConstant)
+        };
+        match (errors.iter().find(refused), errors.first()) {
+            (Some(e), _) => Err(No::Refused {
+                module: Some(module(e)),
+                why: format!(
+                    "while checking declaration '{}':\n(kernel) {}",
+                    e.name, e.error
+                ),
+            }),
+            (None, Some(e)) => Err(No::Unknown(
+                format!(
+                    "the fast kernel does not accept {} (in {}): {}",
+                    e.name,
+                    module(e),
+                    e.error
+                )
+                .replace('\n', " "),
+            )),
+            (None, None) => Ok(()),
+        }
+    };
     // The fast kernel's verdicts on records `only` of `decls`: without `fresh`, the constants the
-    // records do not declare come from the closure's images when a check names one.
-    let check = |decls: &[ExportDecl], only: Vec<usize>| match &index {
-        None => slean_kernel::kcheck::olean_check::check_records(
+    // records do not declare come from the closure's images and packs when a check names one.
+    let check = |decls: &[ExportDecl], only: Vec<usize>, not: Vec<usize>| match fresh {
+        true => slean_kernel::kcheck::olean_check::check_records(
             &store,
             decls,
             only,
             threads,
             &opaque,
             values.clone(),
+            not,
         ),
-        Some(index) => {
+        false => {
             let held: Arc<FxHashSet<NameId>> =
                 Arc::new(decls.iter().flat_map(record_names).collect());
             let make = || ClosureLoader {
-                closure: closure.clone(),
-                olean_of: olean_of.clone(),
+                from: from.clone(),
                 index: index.clone(),
+                named: named.clone(),
                 held: held.clone(),
-                owners: owners.clone(),
-                reach: reach.clone(),
-                prelude,
+                sight: sight.clone(),
             };
             slean_kernel::kcheck::olean_check::check_records_loading(
                 &store,
@@ -503,12 +434,16 @@ pub fn check(
                 threads,
                 &opaque,
                 values.clone(),
+                not,
                 Some(&make),
             )
         }
     };
-    let errors = check(&decls, only).map_err(|e| format!("the environment: {e}"))?;
-    rejected(&decls, &module_of, &errors)?;
+    let errors = check(&decls, only, Vec::new()).map_err(|e| format!("the environment: {e}"))?;
+    note(rejected(&module_of, &errors))?;
+    // (a later pass has them in its environment, too, and doesn't check them)
+    let its = |e: &slean_kernel::CheckError| decls.get(e.decl).map(record_names);
+    let not_accepted: FxHashSet<NameId> = errors.iter().filter_map(its).flatten().collect();
     drop(decls);
     // Each later pass checks one more copy of some theorems: the copies before it are left out,
     // so that it is the record of its name.
@@ -535,33 +470,38 @@ pub fn check(
             .collect();
         let OrderedDecls {
             decls, module_of, ..
-        } = order_decls(&store, &left, &|m, k, out| {
-            let i = kept[m as usize][k];
-            if let Some(rs) = proof_refs[m as usize].get(&i) {
-                out.extend(rs.iter().copied());
-            }
-        })
-        .map_err(|e| format!("ordering the declarations: {e}"))?;
+        } = order_decls(
+            &store,
+            &left,
+            &|m, k, out| proofs(m, kept[m as usize][k] as usize, out),
+            &has_order,
+        )
+        .map_err(unordered)?;
         let only: Vec<usize> = (0..decls.len())
             .filter(|&k| {
                 matches!(&decls[k], ExportDecl::Constant(c) if drop_before.contains_key(&c.name()))
             })
             .collect();
         if !fresh {
-            visibility(
-                &store,
-                &decls,
-                &module_of,
-                &owners,
-                &reach,
-                prelude,
-                Some(&only),
-            )
-            .map_err(|(k, n, from)| No::Unknown(unseen(&decls, &module_of, k, n, from)))?;
+            let these = Some(&only[..]);
+            let seen = visibility(&store, &decls, &module_of, &owners, &reach, prelude, these);
+            note(seen.map_err(|(k, n, from)| No::Unknown(unseen(&decls, &module_of, k, n, from))))?;
         }
         records += only.len();
-        let errors = check(&decls, only).map_err(|e| format!("the environment: {e}"))?;
-        rejected(&decls, &module_of, &errors)?;
+        let is_one = |k: &usize| {
+            record_names(&decls[*k])
+                .iter()
+                .any(|n| not_accepted.contains(n))
+        };
+        let not = match not_accepted.is_empty() {
+            true => Vec::new(),
+            false => (0..decls.len()).filter(is_one).collect(),
+        };
+        let errors = check(&decls, only, not).map_err(|e| format!("the environment: {e}"))?;
+        note(rejected(&module_of, &errors))?;
+    }
+    if let Some(no) = unknown {
+        return Err(no);
     }
     let same = owners.copies.values().filter(|c| c.same_proof).count();
     Ok(Checked {
@@ -580,6 +520,64 @@ pub fn check(
 enum Held {
     Olean(usize),
     Pack(usize, u32),
+}
+
+/// What the closure's modules are read from.
+struct Files {
+    closure: Vec<ClosureModule>,
+    packs: Vec<Package>,
+    /// Where each module is.
+    held: Vec<Held>,
+}
+
+/// Where a constant lies, or a theorem's proof: an object of an image, or the constant's row in a pack.
+#[derive(Clone, Copy)]
+enum At {
+    Object(usize, slean_olean::Ptr),
+    Row(usize, u32),
+}
+
+impl Files {
+    /// The file that has module `m`.
+    fn path(&self, m: usize) -> &Path {
+        match self.held[m] {
+            Held::Olean(image) => &self.closure[image].path,
+            Held::Pack(p, _) => &self.packs[p].path,
+        }
+    }
+
+    /// The constant at `at` for one check, into its overlay, a theorem without its proof (`ExprId::NONE`).
+    fn constant_for(
+        &self,
+        local: &mut slean_term::Local<'_>,
+        at: At,
+    ) -> Result<ConstantInfo, String> {
+        let (image, c) = match at {
+            At::Row(pack, row) => return self.packs[pack].constant_for(local, row),
+            At::Object(image, c) => (&self.closure[image].image, c),
+        };
+        let mut sink = slean_olean::term::TermsSink(local);
+        let mut dec = slean_olean::decode::Decoder::new(image, &mut sink);
+        let (ci, proof) = dec.constant_opts(c, false).map_err(|e| e.to_string())?;
+        let mut k = slean_olean::decls::to_kernel(ci).map_err(|e| e.to_string())?;
+        if proof.is_some()
+            && let ConstantInfo::Thm(t) = &mut k
+        {
+            t.value = ExprId::NONE;
+        }
+        Ok(k)
+    }
+
+    /// The proof at `at` for one check, into its overlay.
+    fn proof_for(&self, local: &mut slean_term::Local<'_>, at: At) -> Result<ExprId, String> {
+        let (image, p) = match at {
+            At::Row(pack, row) => return self.packs[pack].proof_for(local, row),
+            At::Object(image, p) => (&self.closure[image].image, p),
+        };
+        let mut sink = slean_olean::term::TermsSink(local);
+        let mut dec = slean_olean::decode::Decoder::new(image, &mut sink);
+        dec.expr(p).map_err(|e| e.to_string())
+    }
 }
 
 /// A module of the closure.
@@ -714,81 +712,6 @@ fn open_module(
     Ok((module(Held::Olean(usize::MAX), imports), Some(of)))
 }
 
-/// The infos of the closure's modules: the images' (`images`, in the order of
-/// [`Mixed::closure`], and their `index` without `fresh`) and the package pack's (`pack`, in the
-/// order of its modules in `mods`), each at its module.
-fn merge(
-    mods: &[Module],
-    images: ClosureInfos,
-    pack: Vec<Vec<ConstantInfo>>,
-    index: Option<Index>,
-) -> (ClosureInfos, Option<Arc<Index>>) {
-    let ClosureInfos {
-        store,
-        infos,
-        proofs,
-        proof_refs,
-    } = images;
-    let n = mods.len();
-    let mut all_infos: Vec<Vec<ConstantInfo>> = Vec::with_capacity(n);
-    let mut all_proofs = Vec::with_capacity(n);
-    let mut all_refs = Vec::with_capacity(n);
-    let mut images = infos.into_iter().zip(proofs).zip(proof_refs);
-    let mut pack = pack.into_iter();
-    // The module of each image, for the index.
-    let mut at: Vec<u32> = Vec::new();
-    for (m, module) in mods.iter().enumerate() {
-        match module.held {
-            Held::Olean(_) => {
-                let ((i, p), r) = images.next().expect("an image's infos");
-                all_infos.push(i);
-                all_proofs.push(p);
-                all_refs.push(r);
-                at.push(m as u32);
-            }
-            Held::Pack(..) => {
-                all_infos.push(pack.next().expect("a pack module's infos"));
-                all_proofs.push(Vec::new());
-                all_refs.push(FxHashMap::default());
-            }
-        }
-    }
-    let index = index.map(|Index { names, first }| {
-        let mut by_module: Vec<Vec<_>> = (0..n).map(|_| Vec::new()).collect();
-        for (k, cs) in names.into_iter().enumerate() {
-            by_module[at[k] as usize] = cs;
-        }
-        Arc::new(Index {
-            names: by_module,
-            first: first
-                .into_iter()
-                .map(|(name, (k, i))| (name, (at[k as usize], i)))
-                .collect(),
-        })
-    });
-    (
-        ClosureInfos {
-            store,
-            infos: all_infos,
-            proofs: all_proofs,
-            proof_refs: all_refs,
-        },
-        index,
-    )
-}
-
-/// The image of module `m` of the closure.
-fn image_of<'a>(
-    closure: &'a [ClosureModule],
-    olean_of: &[u32],
-    m: u32,
-) -> Result<&'a Image, String> {
-    match olean_of.get(m as usize) {
-        Some(&k) if k != u32::MAX => Ok(&closure[k as usize].image),
-        _ => Err("a module a pack holds".into()),
-    }
-}
-
 /// The names a record declares.
 fn record_names(d: &ExportDecl) -> Vec<NameId> {
     match d {
@@ -809,21 +732,6 @@ fn record_name(store: &Frozen, d: &ExportDecl) -> String {
         ExportDecl::Inductive { types, .. } => types
             .first()
             .map_or_else(String::new, |t| store.name_to_string(t.cval.name)),
-    }
-}
-
-/// Whether `Replay` checks what `d` declares, or a part of it: nothing that is unsafe or partial.
-fn replayed(d: &ExportDecl) -> bool {
-    match d {
-        ExportDecl::Constant(ConstantInfo::Defn(d)) => {
-            d.safety == slean_term::decl::DefinitionSafety::Safe
-        }
-        ExportDecl::Constant(c) => !c.is_unsafe(),
-        ExportDecl::Inductive { types, ctors, recs } => {
-            types.iter().any(|t| !t.is_unsafe)
-                || ctors.iter().any(|c| !c.is_unsafe)
-                || recs.iter().any(|r| !r.is_unsafe)
-        }
     }
 }
 
@@ -981,16 +889,14 @@ impl Owners {
 }
 
 /// The proofs of the closure's theorems, which are not decoded up front: each is decoded from its
-/// module's image when a check needs it (its theorem's own check, or one that unfolds it), into
+/// module's image or pack when a check needs it (its theorem's own check, or one that unfolds it), into
 /// the overlay of the checker that needs it (spec 014 FR12). A proof must refer only to constants its module's environment holds,
 /// as the records' terms do ([`visibility`]); a theorem held without a value (copies with
 /// different proofs) has none here either.
-struct OleanProofs {
-    closure: Arc<Vec<ClosureModule>>,
-    /// Each module's image in `closure` (`u32::MAX`: none).
-    olean_of: Arc<Vec<u32>>,
-    /// Each such theorem's module and proof object, by name.
-    at: FxHashMap<NameId, (u32, slean_olean::Ptr)>,
+struct ProofsAsked {
+    from: Arc<Files>,
+    /// Each such theorem's module, and where its proof lies, by name.
+    at: FxHashMap<NameId, (u32, At)>,
     opaque: Arc<FxHashSet<NameId>>,
     owners: Arc<Owners>,
     reach: Arc<Reach>,
@@ -999,23 +905,18 @@ struct OleanProofs {
     fresh: bool,
 }
 
-impl slean_kernel::TheoremValues for OleanProofs {
+impl slean_kernel::TheoremValues for ProofsAsked {
     fn value(&self, name: NameId, local: &mut slean_term::Local<'_>) -> Result<ExprId, String> {
         if self.opaque.contains(&name) {
             return Err("its copies have different proofs".into());
         }
         let &(m, p) = self.at.get(&name).ok_or("no proof of that name")?;
-        let image = image_of(&self.closure, &self.olean_of, m)?;
-        let e = {
-            let mut sink = slean_olean::term::TermsSink(&mut *local);
-            let mut dec = slean_olean::decode::Decoder::new(image, &mut sink);
-            dec.expr(p).map_err(|e| e.to_string())?
-        };
+        let e = self.from.proof_for(local, p)?;
         if self.fresh {
             return Ok(e);
         }
         let mut refs = FxHashSet::default();
-        let lit = term_refs(&*local, e, &mut FxHashSet::default(), &mut refs);
+        let lit = names_in(&*local, e, &mut FxHashSet::default(), &mut refs);
         if lit && !self.prelude.is_some_and(|q| self.reach.sees(m, q)) {
             return Err("a literal outside Init.Prelude's reach".into());
         }
@@ -1029,164 +930,282 @@ impl slean_kernel::TheoremValues for OleanProofs {
     }
 }
 
-/// spec 014 FR16: without `--fresh`, the closure's constants by name, read from the modules'
-/// images without decoding their terms: a target's checks decode only the constants they name
-/// ([`ClosureLoader`]), not the whole closure up front.
+/// spec 014 FR16: the closure's constants by name, read from the modules' images and packs without decoding their terms: without `--fresh`,
+/// a target's checks decode only the constants they need ([`decoded_before`], [`ClosureLoader`]), not the whole closure up front.
 struct Index {
-    /// Per module, per constant (in its `constants` order): its name, its kind (slean-olean's
-    /// `tag`), its `ConstantInfo` object and, for a theorem, its proof's.
-    names: Vec<Vec<(NameId, u8, slean_olean::Ptr, Option<slean_olean::Ptr>)>>,
+    /// Per module, its constants, in its `constants` order.
+    names: Vec<Vec<Named>>,
     /// Each name's first constant (module, index in `names`), in module order.
     first: FxHashMap<NameId, (u32, u32)>,
 }
 
-/// spec 014 FR16: without `--fresh`, [`closure_infos_lazy`] for the targets only: the closure's
-/// names ([`Index`]), every constant of a target module decoded (its theorems' proofs left out,
-/// as there) and, of the other modules, only the copies of a name several modules declare (with
-/// their proofs, for [`Owners`] to compare them); `infos[m]` holds module `m`'s decoded
-/// constants in their order, `proofs` and `proof_refs` index them.
-fn closure_infos_targets(
-    store: slean_term::Store,
-    closure: &[ClosureModule],
-    is_target: &[bool],
-    declared_elsewhere: &FxHashSet<NameId>,
-) -> Result<(ClosureInfos, Index), String> {
-    use slean_olean::decode::{Decoder, tag};
-    use slean_olean::term::TermsSink;
-    // The names, kinds and objects of every constant.
-    let names: Vec<Vec<(NameId, u8, slean_olean::Ptr, Option<slean_olean::Ptr>)>> =
-        slean_base::concurrency::par_map_init_with_mem(
-            closure.len(),
-            0,
-            || store.builder(),
-            |b, mi| -> Result<Vec<_>, String> {
-                let m = &closure[mi];
-                let img = &m.image;
-                let mut sink = TermsSink(b);
-                let mut dec = Decoder::new(img, &mut sink);
-                let read = |dec: &mut Decoder<'_, _>, c: slean_olean::Ptr| {
-                    let ci = img.ctor(c, "a ConstantInfo")?;
-                    let v = img.ctor(ci.field(0)?, "a ConstantInfo value")?;
-                    let cv = img.ctor(v.field(0)?, "a ConstantVal")?;
-                    let name = dec.name(cv.field(0)?)?;
-                    let proof = if ci.tag() == tag::THM {
-                        Some(v.field(1)?)
-                    } else {
-                        None
-                    };
-                    Ok::<_, slean_olean::Error>((name, ci.tag(), c, proof))
-                };
-                m.data
-                    .constants
-                    .iter()
-                    .map(|&c| read(&mut dec, c).map_err(|e| e.in_file(&m.path).to_string()))
-                    .collect()
-            },
-        )
-        .into_iter()
-        .collect::<Result<_, String>>()?;
-    let mut first: FxHashMap<NameId, (u32, u32)> = FxHashMap::default();
-    let mut shared: FxHashSet<NameId> = FxHashSet::default();
-    for (m, cs) in names.iter().enumerate() {
-        for (i, &(n, ..)) in cs.iter().enumerate() {
-            if first.contains_key(&n) || declared_elsewhere.contains(&n) {
-                shared.insert(n);
-            }
-            first.entry(n).or_insert((m as u32, i as u32));
+/// A constant of the closure: its name, where it lies, and where its proof does if it's a theorem.
+struct Named {
+    name: NameId,
+    at: At,
+    proof: Option<At>,
+}
+
+/// The constants of module `m`, in its `constants` order: their names put into the store that `b` fills.
+fn named(from: &Files, b: &mut slean_term::Builder<'_>, m: usize) -> Result<Vec<Named>, String> {
+    let image = match from.held[m] {
+        Held::Olean(image) => image,
+        Held::Pack(p, row) => {
+            let all = from.packs[p].constants(b, row)?;
+            let named = |c: Row| Named {
+                name: c.name,
+                at: At::Row(p, c.row),
+                proof: c.is_theorem.then_some(At::Row(p, c.row)),
+            };
+            return Ok(all.into_iter().map(named).collect());
         }
-    }
-    // The constants decoded: a target's, and every copy of a shared name, with its proof.
-    #[allow(clippy::type_complexity)]
-    let decoded: Vec<(
-        Vec<slean_olean::decode::ConstantInfo<NameId, ExprId>>,
-        Vec<(u32, slean_olean::Ptr)>,
-        FxHashMap<u32, Vec<NameId>>,
-    )> = slean_base::concurrency::par_map_init_with_mem(
-        closure.len(),
-        0,
-        || store.builder(),
-        |b, k| -> Result<_, String> {
-            let (m, cs, target) = (&closure[k], &names[k], is_target[k]);
-            let mut sink = TermsSink(b);
-            let mut dec = Decoder::new(&m.image, &mut sink);
-            let mut out = Vec::new();
-            let mut left_out = Vec::new();
-            let mut refs: FxHashMap<u32, Vec<NameId>> = FxHashMap::default();
-            let mut visited = FxHashSet::default();
-            for &(n, _, c, _) in cs {
-                let copy = shared.contains(&n);
-                if !target && !copy {
-                    continue;
-                }
-                let (ci, proof) = dec
-                    .constant_opts(c, copy)
-                    .map_err(|e| e.in_file(&m.path).to_string())?;
-                let i = out.len() as u32;
-                if let Some(p) = proof {
-                    // The constants the proof names, for `order_decls`.
-                    let mut rs = Vec::new();
-                    visited.clear();
-                    dec.const_refs(p, &mut visited, &mut rs)
-                        .map_err(|e| e.in_file(&m.path).to_string())?;
-                    // order: the numbers themselves, each once
-                    rs.sort_unstable_by_key(|n: &NameId| n.0);
-                    rs.dedup();
-                    refs.insert(i, rs);
-                    left_out.push((i, p));
-                }
-                out.push(ci);
+    };
+    let m = &from.closure[image];
+    let img = &m.image;
+    let mut sink = slean_olean::term::TermsSink(b);
+    let mut dec = slean_olean::decode::Decoder::new(img, &mut sink);
+    let mut read = |c: slean_olean::Ptr| {
+        let ci = img.ctor(c, "a ConstantInfo")?;
+        let v = img.ctor(ci.field(0)?, "a ConstantInfo value")?;
+        let cv = img.ctor(v.field(0)?, "a ConstantVal")?;
+        let name = dec.name(cv.field(0)?)?;
+        let proof = match ci.tag() {
+            slean_olean::decode::tag::THM => Some(At::Object(image, v.field(1)?)),
+            _ => None,
+        };
+        let at = At::Object(image, c);
+        Ok::<_, slean_olean::Error>(Named { name, at, proof })
+    };
+    let all = m.data.constants.iter().map(|&c| read(c));
+    all.collect::<Result<_, _>>()
+        .map_err(|e| e.in_file(&m.path).to_string())
+}
+
+/// The constants `these` of module `m`, put into the store that `b` fills, each with what's made of its proof if it's a theorem.
+fn decoded(
+    from: &Files,
+    b: &mut slean_term::Builder<'_>,
+    m: usize,
+    these: impl Iterator<Item = (At, Proof)>,
+) -> Result<Vec<Result<Decoded, String>>, String> {
+    let image = match from.held[m] {
+        Held::Olean(image) => image,
+        Held::Pack(p, _) => {
+            let row = |(at, proof)| match at {
+                At::Row(_, row) => (row, proof),
+                At::Object(..) => unreachable!("a module's constants lie where it does"),
+            };
+            return from.packs[p].decoded(b, these.map(row));
+        }
+    };
+    let m = &from.closure[image];
+    let mut sink = slean_olean::term::TermsSink(b);
+    let mut dec = slean_olean::decode::Decoder::new(&m.image, &mut sink);
+    let mut visited = FxHashSet::default();
+    let mut one = |at, proof| {
+        let At::Object(_, c) = at else {
+            unreachable!("a module's constants lie where it does");
+        };
+        let (ci, left) = dec.constant_opts(c, proof == Proof::Here)?;
+        let mut k = slean_olean::decls::to_kernel(ci)?;
+        let mut named = None;
+        if let Some(p) = left {
+            if proof == Proof::Named {
+                let mut names = Vec::new();
+                visited.clear();
+                dec.const_refs(p, &mut visited, &mut names)?;
+                named = Some(once(names));
             }
-            Ok((out, left_out, refs))
-        },
-    )
-    .into_iter()
-    .collect::<Result<_, String>>()?;
-    let store = store.freeze();
-    let mut infos = Vec::with_capacity(decoded.len());
-    let mut proofs = Vec::with_capacity(decoded.len());
-    let mut proof_refs = Vec::with_capacity(decoded.len());
-    for (cs, left_out, refs) in decoded {
-        let mut ks: Vec<ConstantInfo> = cs
-            .into_iter()
-            .map(slean_olean::decls::to_kernel)
-            .collect::<Result<_, _>>()
-            .map_err(|e| e.to_string())?;
-        for &(i, _) in &left_out {
-            if let ConstantInfo::Thm(t) = &mut ks[i as usize] {
+            if let ConstantInfo::Thm(t) = &mut k {
                 t.value = ExprId::NONE;
             }
         }
-        infos.push(ks);
-        proofs.push(left_out);
-        proof_refs.push(refs);
-    }
-    Ok((
-        ClosureInfos {
-            store,
-            infos,
-            proofs,
-            proof_refs,
-        },
-        Index { names, first },
-    ))
+        Ok((k, named))
+    };
+    let said = |e: slean_olean::Error| e.in_file(&m.path).to_string();
+    let one = |(at, proof)| one(at, proof).map_err(said);
+    Ok(these.map(one).collect())
 }
 
-/// spec 014 FR16: without `--fresh`, the constants of the closure a target's checks name that
-/// its environment does not hold (the closure's other modules': the targets' imports), decoded
-/// from their modules' images into the checker's overlay when a check first names one, the
-/// copy the environment of the closure holds (the first, [`Index::first`]), its theorem's proof
-/// left out ([`OleanProofs`] has it). As every record's terms ([`visibility`]), what a loaded
-/// constant names must be in its module's environment: else the check declines.
-struct ClosureLoader {
-    closure: Arc<Vec<ClosureModule>>,
-    /// Each module's image in `closure` (`u32::MAX`: none).
-    olean_of: Arc<Vec<u32>>,
-    index: Arc<Index>,
-    /// The names the environment's records declare: never loaded.
-    held: Arc<FxHashSet<NameId>>,
+/// What of the closure is decoded before the checks ([`decoded_before`]).
+struct Before {
+    store: Frozen,
+    /// Per module, those of its constants that the environment holds, in their order: of a checked module all, a theorem without its proof
+    /// (`ExprId::NONE`); of the others the copies of what several modules declare.
+    infos: Vec<Vec<ConstantInfo>>,
+    /// Per module that is checked, the constants that each proof left out names, by the theorem's place in `infos`.
+    proof_refs: Vec<FxHashMap<u32, Vec<NameId>>>,
+    /// Per module that isn't, its constants that a checked one names, without their proofs, or why one can't be read: what [`ClosureLoader`]
+    /// gives to each check that asks for them.
+    named: Vec<Vec<(NameId, Result<ConstantInfo, String>)>>,
+    index: Index,
+}
+
+/// spec 014 FR16: the closure's names ([`Index`]), every constant of a module that is `checked`, and of the others those that a checked one names
+/// and the copies of a name several modules declare, with their proofs, for [`Owners`] to compare them.
+fn decoded_before(from: &Files, checked: &[bool]) -> Result<Before, No> {
+    let store = slean_term::Store::new();
+    let exprs = from.packs.iter().map(Package::exprs);
+    store.reserve_exprs(exprs.fold(lazy_exprs_estimate(&from.closure), u32::saturating_add));
+    // spec 010 FR58: on the threads the process's budget lends as the decoding gains from them.
+    let n = from.held.len();
+    let names = slean_base::concurrency::par_map_init_with_mem(
+        n,
+        0,
+        || store.builder(),
+        |b, m| {
+            let its = named(from, b, m)?;
+            // spec 014 FR90 (of `.olean` files [`agrees`] has asked it)
+            let mut once = FxHashSet::default();
+            match its.iter().find(|c| checked[m] && !once.insert(c.name)) {
+                Some(c) => {
+                    let (path, name) = (from.path(m).display(), b.name_to_string(c.name));
+                    Err(No::Altered(format!(
+                        "{path}: the constant {name} is listed twice"
+                    )))
+                }
+                None => Ok(its),
+            }
+        },
+    );
+    let names: Vec<Vec<Named>> = names.into_iter().collect::<Result<_, No>>()?;
+    let mut first: FxHashMap<NameId, (u32, u32)> = FxHashMap::default();
+    let mut shared: FxHashSet<NameId> = FxHashSet::default();
+    for (m, cs) in names.iter().enumerate() {
+        for (i, c) in cs.iter().enumerate() {
+            if first.contains_key(&c.name) {
+                shared.insert(c.name);
+            }
+            first.entry(c.name).or_insert((m as u32, i as u32));
+        }
+    }
+    // The checked modules' constants, and which of the others' they rest on: by their module and their place there.
+    let rests_on = RestsOn::new(&mut store.builder());
+    let all = checked.iter().all(|c| *c);
+    let wanted = names
+        .iter()
+        .map(|cs| cs.iter().map(|_| AtomicBool::new(false)));
+    let wanted: Vec<Vec<AtomicBool>> = wanted.map(Iterator::collect).collect();
+    let its = slean_base::concurrency::par_map_init_with_mem(
+        n,
+        0,
+        || store.builder(),
+        |b, m| -> Result<Vec<Decoded>, String> {
+            if !checked[m] {
+                return Ok(Vec::new());
+            }
+            let proof = |c: &Named| match shared.contains(&c.name) {
+                true => Proof::Here,
+                false => Proof::Named,
+            };
+            let these = names[m].iter().map(|c| (c.at, proof(c)));
+            let its: Vec<Decoded> = decoded(from, b, m, these)?
+                .into_iter()
+                .collect::<Result<_, _>>()?;
+            if all {
+                return Ok(its);
+            }
+            let (mut visited, mut refs) = (FxHashSet::default(), FxHashSet::default());
+            for (c, named) in &its {
+                refs.extend(named.iter().flatten());
+                rests_on.of(b, c, &mut visited, &mut refs);
+            }
+            for n in &refs {
+                if let Some(&(m, i)) = first.get(n) {
+                    wanted[m as usize][i as usize].store(true, Ordering::Relaxed);
+                }
+            }
+            Ok(its)
+        },
+    );
+    type Others = (Vec<Decoded>, Vec<(NameId, Result<ConstantInfo, String>)>);
+    let others = slean_base::concurrency::par_map_init_with_mem(
+        n,
+        0,
+        || store.builder(),
+        |b, m| -> Result<Others, String> {
+            if checked[m] {
+                return Ok(Others::default());
+            }
+            let (copies, others): (Vec<_>, Vec<_>) = names[m]
+                .iter()
+                .zip(&wanted[m])
+                .map(|(c, wanted)| (c, wanted.load(Ordering::Relaxed)))
+                .filter(|(c, wanted)| *wanted || shared.contains(&c.name))
+                .map(|(c, _)| c)
+                .partition(|c| shared.contains(&c.name));
+            let here = copies.iter().map(|c| (c.at, Proof::Here));
+            let left = others.iter().map(|c| (c.at, Proof::Left));
+            let copies = decoded(from, b, m, here)?
+                .into_iter()
+                .collect::<Result<_, _>>()?;
+            let left = decoded(from, b, m, left)?
+                .into_iter()
+                .map(|c| c.map(|(c, _)| c));
+            Ok((copies, others.iter().map(|c| c.name).zip(left).collect()))
+        },
+    );
+    let (mut infos, mut proof_refs, mut named) = (Vec::new(), Vec::new(), Vec::new());
+    for (its, others) in its.into_iter().zip(others) {
+        let (mut its, (copies, others)) = (its?, others?);
+        its.extend(copies);
+        let refs = (0..)
+            .zip(&mut its)
+            .filter_map(|(i, (_, named))| Some((i, named.take()?)));
+        proof_refs.push(refs.collect());
+        infos.push(its.into_iter().map(|(c, _)| c).collect());
+        named.push(others);
+    }
+    Ok(Before {
+        store: store.freeze(),
+        infos,
+        proof_refs,
+        named,
+        index: Index { names, first },
+    })
+}
+
+/// Which constants the environment of each module holds.
+struct Sight {
+    rests_on: RestsOn,
     owners: Arc<Owners>,
     reach: Arc<Reach>,
     prelude: Option<u32>,
+}
+
+impl Sight {
+    /// `k`, a constant of module `m` whose terms are `t`'s, if all that it rests on is in the module's environment: else why it isn't taken.
+    fn sees(&self, t: &impl Terms, m: u32, k: ConstantInfo) -> Result<ConstantInfo, String> {
+        let (mut visited, mut refs) = (FxHashSet::default(), FxHashSet::default());
+        let lit = self.rests_on.of(t, &k, &mut visited, &mut refs);
+        if lit && !self.prelude.is_some_and(|q| self.reach.sees(m, q)) {
+            return Err("a literal outside Init.Prelude's reach".into());
+        }
+        if refs
+            .iter()
+            .any(|&n| !self.owners.visible(&self.reach, m, n))
+        {
+            return Err("a constant its module's environment does not hold".into());
+        }
+        Ok(k)
+    }
+}
+
+/// spec 014 FR16: without `--fresh`, the constants of the closure a target's checks name that
+/// its environment does not hold (the closure's other modules': the targets' imports): those that
+/// a target names itself, decoded before the checks, and any other from its module's image or
+/// pack into the checker's overlay when a check first names it. It's the copy the environment of
+/// the closure holds (the first, [`Index::first`]), its theorem's proof left out ([`ProofsAsked`]
+/// has it). As every record's terms ([`visibility`]), what a loaded constant names must be in its
+/// module's environment: else the check declines.
+struct ClosureLoader {
+    from: Arc<Files>,
+    index: Arc<Index>,
+    /// What [`ClosureLoader::load`] says of the constants that a target names, whichever check asks.
+    named: Arc<FxHashMap<NameId, Result<ConstantInfo, String>>>,
+    /// The names the environment's records declare: never loaded.
+    held: Arc<FxHashSet<NameId>>,
+    sight: Arc<Sight>,
 }
 
 impl slean_kernel::EnvLoader for ClosureLoader {
@@ -1198,44 +1217,16 @@ impl slean_kernel::EnvLoader for ClosureLoader {
         if self.held.contains(&name) {
             return Ok(None);
         }
+        if let Some(said) = self.named.get(&name) {
+            return said.clone().map(Some);
+        }
         let Some(&(m, i)) = self.index.first.get(&name) else {
             return Ok(None);
         };
-        let (_, _, c, _) = self.index.names[m as usize][i as usize];
-        let image = image_of(&self.closure, &self.olean_of, m)?;
-        let (ci, proof) = {
-            let mut sink = slean_olean::term::TermsSink(&mut *local);
-            let mut dec = slean_olean::decode::Decoder::new(image, &mut sink);
-            dec.constant_opts(c, false).map_err(|e| e.to_string())?
-        };
-        let mut k = slean_olean::decls::to_kernel(ci).map_err(|e| e.to_string())?;
-        if proof.is_some()
-            && let ConstantInfo::Thm(t) = &mut k
-        {
-            t.value = ExprId::NONE;
-        }
-        let mut refs = FxHashSet::default();
-        let mut visited = FxHashSet::default();
-        let mut lit = false;
-        for e in terms_of(&k) {
-            lit |= term_refs(&*local, e, &mut visited, &mut refs);
-        }
-        if lit && !self.prelude.is_some_and(|q| self.reach.sees(m, q)) {
-            return Err("a literal outside Init.Prelude's reach".into());
-        }
-        if refs
-            .iter()
-            .any(|&n| !self.owners.visible(&self.reach, m, n))
-        {
-            return Err("a constant its module's environment does not hold".into());
-        }
-        Ok(Some(k))
+        let at = self.index.names[m as usize][i as usize].at;
+        let k = self.from.constant_for(local, at)?;
+        self.sight.sees(&*local, m, k).map(Some)
     }
-}
-
-/// A constant's terms, without a value that is left out.
-fn terms_of(c: &ConstantInfo) -> impl Iterator<Item = ExprId> {
-    c.exprs().filter(|&e| e != ExprId::NONE)
 }
 
 /// The copies the reference checks besides the first ones, which the first check covers: with
@@ -1308,6 +1299,7 @@ fn each_after_what_it_names(
     targets: Option<&[bool]>,
 ) -> Result<(), No> {
     type At = (u32, u32);
+    let rests_on = RestsOn::new(&mut store.local());
     let of = |(m, i): At| &infos[m as usize][i as usize];
     let proof = |(m, i): At| {
         proof_refs[m as usize]
@@ -1318,22 +1310,19 @@ fn each_after_what_it_names(
     };
     let in_order = |these: &[At]| {
         let own: Vec<ConstantInfo> = these.iter().map(|&c| of(c).clone()).collect();
-        let mut names = FxHashSet::default();
+        let mut unknown = None;
         for (c, &(m, i)) in own.iter().zip(these) {
-            let unknown =
-                |what: &str| No::Unknown(format!("{} {what}", store.name_to_string(c.name())));
-            if !names.insert(c.name()) {
-                return Err(unknown("is there twice in one module"));
-            }
             let left_out = matches!(c, ConstantInfo::Thm(t) if t.value == ExprId::NONE);
             if left_out && !proof_refs[m as usize].contains_key(&i) {
-                return Err(unknown("has a proof of which nobody says what it names"));
+                let name = store.name_to_string(c.name());
+                let what = "has a proof of which nobody says what it names";
+                unknown.get_or_insert_with(|| No::Unknown(format!("{name} {what}")));
             }
         }
         let proofs = |_, k: usize, out: &mut FxHashSet<NameId>| out.extend(proof(these[k]));
-        let ordered = order_decls(store, &[own], &proofs);
         let circle = |e| format!("ordering what a module declares by itself: {e}");
-        ordered.map(|_| ()).map_err(|e| No::from(circle(e)))
+        order_decls(store, &[own], &proofs, &|_| true).map_err(|e| No::from(circle(e)))?;
+        unknown.map_or(Ok(()), Err)
     };
     let Some(is_target) = targets else {
         let last = |n: NameId| match owners.copies.get(&n) {
@@ -1348,10 +1337,8 @@ fn each_after_what_it_names(
         // order: any will do, one circle is as good as another
         while let Some(&c) = all.get(k) {
             k += 1;
-            let mut names: FxHashSet<NameId> = of(c).related().copied().chain(proof(c)).collect();
-            for e in terms_of(of(c)) {
-                term_refs(store, e, &mut visited, &mut names);
-            }
+            let mut names: FxHashSet<NameId> = proof(c).collect();
+            rests_on.of(store, of(c), &mut visited, &mut names);
             visited.clear();
             all.extend(
                 names
@@ -1380,55 +1367,17 @@ fn each_after_what_it_names(
         let these = these.filter(|(_, c)| !an_import_has(c.name()));
         in_order(&these.map(|(i, _)| (m, i)).collect::<Vec<_>>())
     });
-    own.into_iter().collect()
+    // (one module's circle before what can't be said of another)
+    let why = own.into_iter().filter_map(Result::err);
+    let (unknown, circles): (Vec<No>, Vec<No>) = why.partition(|no| matches!(no, No::Unknown(_)));
+    circles
+        .into_iter()
+        .chain(unknown)
+        .next()
+        .map_or(Ok(()), Err)
 }
 
-/// Adds the constants `e` names to `out` (a projection names its structure; `visited` is
-/// scratch), as slean-olean's `collect_consts`; returns whether `e` holds a literal.
-fn term_refs(
-    t: &impl Terms,
-    e: ExprId,
-    visited: &mut FxHashSet<u32>,
-    out: &mut FxHashSet<NameId>,
-) -> bool {
-    let mut lit = false;
-    let mut stack = vec![e];
-    while let Some(e) = stack.pop() {
-        if !visited.insert(e.0) {
-            continue;
-        }
-        match t.expr_view(e) {
-            ExprView::Const(n, _) => {
-                out.insert(n);
-            }
-            ExprView::App(f, a) => {
-                stack.push(f);
-                stack.push(a);
-            }
-            ExprView::Lam(_, ty, b, _) | ExprView::Pi(_, ty, b, _) => {
-                stack.push(ty);
-                stack.push(b);
-            }
-            ExprView::Let(_, ty, v, b, _) => {
-                stack.push(ty);
-                stack.push(v);
-                stack.push(b);
-            }
-            ExprView::MData(_, b) => stack.push(b),
-            ExprView::Proj(s, _, b) => {
-                out.insert(s);
-                stack.push(b);
-            }
-            ExprView::Nat(NatValue::Small(_))
-            | ExprView::Nat(NatValue::Big(_))
-            | ExprView::Str(_) => lit = true,
-            _ => {}
-        }
-    }
-    lit
-}
-
-/// Every record (of `only`, or all) refers only to constants its module's environment holds,
+/// Every record (of `only`, or all) rests only on constants its module's environment holds ([`RestsOn`]),
 /// and a theorem several modules declare does so from each of them: all its terms when the
 /// copies have one proof, its type otherwise (`Err((record, constant, module))`). A record
 /// that holds a literal needs `Init.Prelude` (module `prelude`), which declares what the
@@ -1445,6 +1394,7 @@ fn visibility(
     prelude: Option<u32>,
     only: Option<&[usize]>,
 ) -> Result<(), (usize, NameId, u32)> {
+    let rests_on = RestsOn::new(&mut store.local());
     let all: Vec<usize>;
     let ks = match only {
         Some(ks) => ks,
@@ -1464,23 +1414,15 @@ fn visibility(
     slean_base::concurrency::par_map_init_with_mem(
         ks.len(),
         0,
-        || {
-            (
-                Vec::<ExprId>::new(),
-                FxHashSet::<u32>::default(),
-                FxHashSet::<NameId>::default(),
-            )
-        },
+        || (FxHashSet::<u32>::default(), FxHashSet::<NameId>::default()),
         |state, j| {
-            let (terms, visited, refs) = state;
+            let (visited, refs) = state;
             let k = ks[j];
             let d = &decls[k];
-            terms.clear();
             refs.clear();
-            d.constants().iter().for_each(|c| terms.extend(terms_of(c)));
             let mut lit = false;
-            for &e in terms.iter() {
-                lit |= term_refs(store, e, visited, refs);
+            for c in &d.constants() {
+                lit |= rests_on.of(store, c, visited, refs);
             }
             visited.clear();
             if let Some(n) = blocked(refs, lit, module_of[k]) {
@@ -1491,7 +1433,7 @@ fn visibility(
             {
                 if !copies.same_proof {
                     refs.clear();
-                    lit = term_refs(store, c.cval().ty, visited, refs);
+                    lit = names_in(store, c.cval().ty, visited, refs);
                     visited.clear();
                 }
                 for &(m, _) in &copies.at {
@@ -1512,7 +1454,7 @@ fn visibility(
 mod tests {
     use super::*;
     use slean_term::decl::{AxiomVal, ConstantVal, DefinitionSafety, DefinitionVal, TheoremVal};
-    use slean_term::{LevelView, Store, TermsMut};
+    use slean_term::{ExprView, LevelView, NatValue, Store, TermsMut};
 
     /// spec 014 FR16: a module's environment holds its imports' constants, transitively, and
     /// not a module it does not import.

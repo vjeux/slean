@@ -9,10 +9,8 @@ use crate::core::rt::views::ExprExt as _;
 use crate::meta::basic::MetaOps as _;
 use lean_obj::{LArray, LString};
 use lean_types::init::prelude::{Name, NameView};
-use lean_types::lean::compiler::lcnf::basic::{
-    CodeView, Decl, DeclApi as _, DeclValue, FunDeclApi as _, Param, ParamApi as _, Signature,
-    SignatureApi as _,
-};
+use lean_types::lean::compiler::extern_attr::ExternAttrDataApi;
+use lean_types::lean::compiler::lcnf::basic::{CodeView, Decl, DeclValue, Param, Signature};
 use lean_types::lean::declaration::{ConstantInfo, ConstantInfoView};
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::exception::Exception;
@@ -109,7 +107,9 @@ fn has_a_proof(env: &LeanEnvironment, f: &Name) -> bool {
     let module = crate::env::environment::module_idx_for(env, f);
     let of_f = |part: &str| {
         let part = Name::str(Name::anonymous(), LString::new(part));
-        slean_init::core_data::init::prelude::name_append(f.clone(), part)
+        let of = slean_init::core_data::init::prelude::name_append(f.clone(), part);
+        slean_rt::containers::asked::nobody_has(&of);
+        of
     };
     let calls_itself = |g: &Name| match &module {
         Some(m) => is_recursive_definition_in(env, m, g),
@@ -128,10 +128,9 @@ fn has_a_proof(env: &LeanEnvironment, f: &Name) -> bool {
     // (Of a `mutual` block only the first function has `_mutual` beside it. Functions whose code comes to each other are of one block.)
     let part = Name::str(Name::anonymous(), LString::new("_mutual"));
     let is_first = |g: &Name| {
-        calls_itself(&slean_init::core_data::init::prelude::name_append(
-            g.clone(),
-            part.clone(),
-        ))
+        let of = slean_init::core_data::init::prelude::name_append(g.clone(), part.clone());
+        slean_rt::containers::asked::nobody_has(&of);
+        calls_itself(&of)
     };
     let comes_to = |from: &Name| {
         let mut all: Vec<Name> = Vec::new();

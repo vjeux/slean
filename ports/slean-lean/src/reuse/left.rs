@@ -14,9 +14,9 @@ use lean_types::lean::elab::command::scope::{Scope, ScopeView};
 use lean_types::lean::elab::command::{State as CmdState, StateView};
 use lean_types::lean::elab::info_tree::types::InfoStateView;
 use lean_types::lean::environment::{
-    AsyncConst, AsyncConstView, AsyncConstantInfoView, AsyncConsts, AsyncConstsView, ConstantKind,
-    EnvExtension, KernelEnvironment, KernelEnvironmentView, LeanEnvironment, LeanEnvironmentView,
-    RealizationContext, RealizationContextView,
+    AsyncConst, AsyncConstApi, AsyncConstView, AsyncConstantInfoView, AsyncConsts, AsyncConstsView,
+    ConstantKind, EnvExtension, KernelEnvironment, KernelEnvironmentView, LeanEnvironment,
+    LeanEnvironmentView, RealizationContext, RealizationContextView,
 };
 use lean_types::lean::parser::module::{ModuleParserState, ModuleParserStateView};
 use lean_types::lean_std::data::tree_map::basic::TreeMap;

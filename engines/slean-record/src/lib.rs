@@ -797,9 +797,10 @@ enum CommandReads {
 
 /// A command's syntax, held while its frame is open or collected: a command elaborated again, even
 /// to the same text at the same position, is parsed again into a syntax of its own, so the syntax's
-/// identity names one elaboration of the command (held, so that no later syntax takes its address).
+/// identity names one elaboration of the command (held, so that no later syntax takes its address). Its names may lie in a region
+/// that the command freed, so that a [`Kept`](slean_base::regions::Kept) lets go of it.
 #[cfg(feature = "keyed")]
-type StxKeep = Option<lean_obj::Shared<lean_obj::Obj>>;
+type StxKeep = Option<slean_base::regions::Kept<lean_obj::Shared<lean_obj::Obj>>>;
 #[cfg(not(feature = "keyed"))]
 type StxKeep = ();
 
@@ -812,7 +813,7 @@ impl CollectedCommand {
             pos,
             syntax: syntax_fp_of(stx),
             reads: CommandReads::Given(rec),
-            stx: Some(lean_obj::Shared::new(stx.clone())),
+            stx: keep_syntax(stx),
         }
     }
 
@@ -838,18 +839,33 @@ impl CollectedCommand {
     /// own, and a version cancelled midway left a frame missing the reads it never made).
     #[cfg(feature = "keyed")]
     pub fn is_for(&self, stx: &lean_obj::Obj) -> bool {
-        self.stx.as_ref().is_some_and(|s| s.get().ptr_eq(stx))
+        is_syntax(&self.stx, stx)
     }
 
     /// Whether nothing but this frame holds the command's syntax any more: the snapshot that held
     /// it is gone (a cancelled version's, an earlier version's not reused), so no version can ask
-    /// for this frame.
+    /// for this frame. (So, too, once a region was freed: nothing is read of the syntax then, and a version that isn't done with it
+    /// elaborates the command again.)
     #[cfg(feature = "keyed")]
     pub fn orphaned(&self) -> bool {
         self.stx
             .as_ref()
-            .is_some_and(|s| s.get().is_likely_unshared())
+            .is_some_and(|s| s.current().is_none_or(|s| s.get().is_likely_unshared()))
     }
+}
+
+/// `stx`, held from now on.
+#[cfg(feature = "keyed")]
+fn keep_syntax(stx: &lean_obj::Obj) -> StxKeep {
+    let held = lean_obj::Shared::new(stx.clone());
+    Some(slean_base::regions::Kept::new(held))
+}
+
+/// Whether `kept` is the very object `stx`. (Nothing is read of either.)
+#[cfg(feature = "keyed")]
+fn is_syntax(kept: &StxKeep, stx: &lean_obj::Obj) -> bool {
+    let kept = kept.as_ref().and_then(slean_base::regions::Kept::held);
+    kept.is_some_and(|s| s.get().ptr_eq(stx))
 }
 
 /// Collects every command's frame (spec 031 FR99): each command elaborated from now on records
@@ -895,8 +911,7 @@ pub fn parsing<T>(parse: impl FnOnce() -> T) -> (T, Option<Frame>) {
 #[cfg(feature = "keyed")]
 pub fn parsed(stx: &lean_obj::Obj, frame: Option<Frame>) {
     if let Some(frame) = frame {
-        let stx = Some(lean_obj::Shared::new(stx.clone()));
-        PARSED.with(|p| p.push((stx, frame)));
+        PARSED.with(|p| p.push((keep_syntax(stx), frame)));
     }
 }
 
@@ -904,10 +919,8 @@ pub fn parsed(stx: &lean_obj::Obj, frame: Option<Frame>) {
 fn begin_command(stx: &StxKeep) {
     #[cfg(feature = "keyed")]
     {
-        let same = |(s, _): &(StxKeep, Frame)| match (s, stx) {
-            (Some(s), Some(stx)) => s.get().ptr_eq(stx.get()),
-            _ => false,
-        };
+        let stx = stx.as_ref().and_then(slean_base::regions::Kept::held);
+        let same = |(s, _): &(StxKeep, Frame)| stx.is_some_and(|stx| is_syntax(s, stx.get()));
         let of_parse = PARSED.with(|p| p.iter().position(same).map(|i| p.swap_remove(i).1));
         if let Some(frame) = of_parse {
             frame.0.lock().unwrap().thread = Some(std::thread::current().id());
@@ -928,8 +941,8 @@ pub fn begin_linters(
     stx: &lean_obj::Obj,
     from: impl FnOnce() -> Arc<dyn std::any::Any + Send + Sync>,
 ) -> bool {
-    let is = |s: &StxKeep| s.as_ref().is_some_and(|s| s.get().ptr_eq(stx));
-    if !collecting() || !COMMANDS.with(|c| c.borrow().last().is_some_and(|(_, s)| is(s))) {
+    let is = |(_, s): &(Fp, StxKeep)| is_syntax(s, stx);
+    if !collecting() || !COMMANDS.with(|c| c.borrow().last().is_some_and(is)) {
         return false;
     }
     let Some(command) = current_frame() else {
@@ -1939,11 +1952,9 @@ pub unsafe extern "C" fn slean_record_command_begin(
         #[cfg(feature = "keyed")]
         let keep: StxKeep = {
             let slot = stx as *mut lean_obj::ffi::lean_object;
-            // SAFETY: as above; the clone takes a reference of its own (multi-threaded: a collected
+            // SAFETY: as above; what's kept is a reference of its own (multi-threaded: a collected
             // command goes to whichever thread reads the stash).
-            Some(lean_obj::Shared::new(
-                unsafe { lean_obj::ffi::borrow::<lean_obj::Obj>(&slot) }.clone(),
-            ))
+            keep_syntax(unsafe { lean_obj::ffi::borrow::<lean_obj::Obj>(&slot) })
         };
         #[cfg(not(feature = "keyed"))]
         let keep: StxKeep = ();
@@ -2653,7 +2664,7 @@ mod tests {
         let equal = LString::new("theorem t : True := trivial").into_obj();
         push_frame();
         let frame = CURRENT.with(|c| c.borrow_mut().pop()).expect("pushed");
-        collected(0, 1, frame, Some(lean_obj::Shared::new(stx.clone())));
+        collected(0, 1, frame, keep_syntax(&stx));
         let cmds = take_collected();
         assert_eq!(cmds.len(), 1);
         assert!(cmds[0].is_for(&stx));
@@ -2695,15 +2706,12 @@ mod tests {
         let (stx, inner) = (atom("t"), atom("u"));
         let option = |name| Read::Option { name };
         let command = |stx: &Obj, f: &dyn Fn()| -> Arc<Recording> {
-            COMMANDS.with(|c| {
-                c.borrow_mut()
-                    .push((1, Some(lean_obj::Shared::new(stx.clone()))))
-            });
+            COMMANDS.with(|c| c.borrow_mut().push((1, keep_syntax(stx))));
             push_frame();
             f();
             let frame = CURRENT.with(|c| c.borrow_mut().pop()).expect("pushed");
             COMMANDS.with(|c| c.borrow_mut().pop());
-            collected(0, 1, frame, Some(lean_obj::Shared::new(stx.clone())));
+            collected(0, 1, frame, keep_syntax(stx));
             let c = take_collected().pop().expect("collected");
             assert!(c.settled());
             c.recording()
@@ -2763,7 +2771,7 @@ mod tests {
         parsed(&one, parsing(|| read(1)).1);
         parsed(&other, parsing(|| read(2)).1);
         let reads = |stx: &Obj| {
-            begin_command(&Some(lean_obj::Shared::new(stx.clone())));
+            begin_command(&keep_syntax(stx));
             read(3);
             pop_frame().expect("begun").reads
         };

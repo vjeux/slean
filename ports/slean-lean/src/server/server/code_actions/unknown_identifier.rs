@@ -10,22 +10,21 @@ use lean_obj::closure::Closure;
 use lean_obj::{LArray, Value};
 use lean_types::List;
 use lean_types::init::prelude::{Name, Syntax};
-use lean_types::lean::data::lsp::basic::{TextEdit, TextEditApi as _};
+use lean_types::lean::data::lsp::basic::{
+    PartialResultParamsApi, TextDocumentEditApi, TextEdit, TextEditApi as _,
+    WorkDoneProgressParamsApi,
+};
 use lean_types::lean::data::lsp::internal::{
-    LeanModuleQuery, LeanModuleQueryApi as _, OpenNamespace, OpenNamespaceApi as _,
+    LeanIdentifierApi, LeanModuleQuery, LeanModuleQueryApi as _, LeanQueryModuleParamsApi,
+    OpenNamespace, OpenNamespaceApi as _,
 };
 use lean_types::lean::data::open_decl::{OpenDecl, OpenDeclView};
-use lean_types::lean::elab::info_tree::types::{
-    CommandContextInfoApi as _, ContextInfo, ContextInfoApi as _,
-};
+use lean_types::lean::elab::info_tree::types::ContextInfo;
 use lean_types::lean::server::code_actions::unknown_identifier::{
     Insertion, InsertionApi as _, Query, QueryApi as _,
 };
-use lean_types::lean::server::file_worker::utils::{
-    EditableDocument, EditableDocumentApi as _, EditableDocumentCoreApi as _,
-};
-use lean_types::lean::server::utils::DocumentMetaApi as _;
-use lean_types::lean::syntax::{Range, RangeApi as _};
+use lean_types::lean::server::file_worker::utils::EditableDocument;
+use lean_types::lean::syntax::Range;
 use lean_types::prelude::*;
 use std::cmp::Ordering;
 

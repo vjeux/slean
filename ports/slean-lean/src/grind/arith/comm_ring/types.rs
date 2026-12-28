@@ -15,10 +15,16 @@ use crate::grind::handles::Res;
 use lean_obj::monad::{MonadHandle, ReaderLayer};
 use lean_obj::{Nat, Value};
 use lean_types::init::grind::ring::comm_solver::Poly;
-use lean_types::lean::meta::tactic::grind::arith::comm_ring::non_comm_ring_m::Context as NonCommRingContext;
-use lean_types::lean::meta::tactic::grind::arith::comm_ring::non_comm_semiring_m::Context as NonCommSemiringContext;
+use lean_types::lean::meta::tactic::grind::arith::comm_ring::non_comm_ring_m::{
+    Context as NonCommRingContext, ContextApi as _,
+};
+use lean_types::lean::meta::tactic::grind::arith::comm_ring::non_comm_semiring_m::{
+    Context as NonCommSemiringContext, ContextApi as _,
+};
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::ring_m::Context as RingContext;
-use lean_types::lean::meta::tactic::grind::arith::comm_ring::semiring_m::Context as SemiringContext;
+use lean_types::lean::meta::tactic::grind::arith::comm_ring::semiring_m::{
+    Context as SemiringContext, ContextApi as _,
+};
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
     EqCnstr, PolyDerivation, PolyDerivationView,
 };
@@ -178,7 +184,7 @@ pub mod defaults {
     use lean_types::init::grind::ring::comm_solver::{Expr as RingExpr, Poly};
     use lean_types::lean::expr::Expr;
     use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
-        EqCnstr, EqCnstrApi, EqCnstrProof, EqCnstrProofApi,
+        EqCnstr, EqCnstrProof, EqCnstrProofApi,
     };
     use lean_types::prelude::*;
 

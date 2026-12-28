@@ -19,6 +19,8 @@ use slean_init as _;
 use slean_cadical as _;
 #[cfg(test)]
 use slean_ir_capi as _;
+#[cfg(test)]
+use slean_lean_capi as _;
 
 #[cfg(test)]
 mod link_tests {

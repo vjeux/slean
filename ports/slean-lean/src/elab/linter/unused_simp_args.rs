@@ -9,7 +9,7 @@ use crate::elab::linter::rt_helpers::get_linter_options;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::Syntax;
 use lean_types::lean::exception::Exception;
-use lean_types::lean::message::{MessageData, MessageDataApi};
+use lean_types::lean::message::MessageData;
 use lean_types::monad::CommandM;
 use lean_types::prelude::*;
 

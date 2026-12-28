@@ -12,10 +12,7 @@ use lean_obj::LArray;
 use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
-use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
-    Hyp, HypApi, HypSource, HypSourceApi, PreProcessStateApi, TargetView,
-};
-use lean_types::lean::meta::tactic::grind::types::ENodeApi;
+use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{Hyp, HypSource, TargetView};
 use lean_types::monad::{GoalM, PreProcessM, SymM};
 use lean_types::prelude::*;
 

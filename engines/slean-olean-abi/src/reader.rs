@@ -826,6 +826,27 @@ fn elsewhere(size: usize, base: u64) -> Option<(*mut u8, Where)> {
     (!p.is_null()).then_some((p, Where::Heap))
 }
 
+/// spec 003 FR17: whether a region that a program frees can't be read any more (`SLEAN_DEBUG=freed-gone`).
+fn freed_are_gone() -> bool {
+    slean_base::debug("freed-gone")
+}
+
+/// The program is done with the region of `size` bytes at `buffer`: nothing can be read there any more, where [`freed_are_gone`]. (One on the
+/// heap, which shares its pages, stays as it is.)
+///
+/// # Safety
+/// A region that a read gave, which nobody else was given.
+pub(crate) unsafe fn close_freed(buffer: usize, size: usize) {
+    #[cfg(unix)]
+    if freed_are_gone() && buffer.is_multiple_of(slean_os::page_size()) {
+        // SAFETY: whole pages, of a mapping of this region alone: the caller's contract.
+        let done = unsafe { slean_olean::archive::close(buffer as *mut u8, size) };
+        done.expect("a freed region is still readable");
+    }
+    #[cfg(not(unix))]
+    let _ = (buffer, size);
+}
+
 /// Frees the bytes of a region refused by its read ([`finish`]), which nothing refers to.
 ///
 /// # Safety
@@ -879,7 +900,7 @@ pub unsafe fn read_file_with(
 ) -> Result<Loaded, String> {
     // spec 011 FR32: an unchanged file a read of this process loaded as data is that read's region
     // (snapshots with closures are read each time)
-    let shareable = !policy.allow_code;
+    let shareable = !policy.allow_code && !freed_are_gone();
     let key = slean_olean::archive::path_key(path.as_bytes());
     // (this thread's turn lasts until the region is noted, or refused)
     let _turn = match shareable.then(|| shared_or_turn(path, key, &deps)) {
@@ -1098,7 +1119,8 @@ pub unsafe fn read_bytes_with(
     deps: Vec<RegionView>,
     policy: Policy,
 ) -> Result<Loaded, String> {
-    let source = (!policy.allow_code).then(|| Source::Bytes(slean_base::hash::digest(bytes)));
+    let shareable = !policy.allow_code && !freed_are_gone();
+    let source = shareable.then(|| Source::Bytes(slean_base::hash::digest(bytes)));
     let key = slean_olean::archive::path_key(path.as_bytes());
     if let Some(source) = source {
         let t = shared().read().unwrap_or_else(|e| e.into_inner());

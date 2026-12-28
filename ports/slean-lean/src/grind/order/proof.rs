@@ -14,7 +14,7 @@ use lean_types::List;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::tactic::grind::order::types::{
-    ProofInfo, Struct, StructApi as _, Weight,
+    ProofInfo, ProofInfoApi, Struct, StructApi as _, Weight, WeightApi,
 };
 use lean_types::monad::OrderM;
 use lean_types::prelude::*;

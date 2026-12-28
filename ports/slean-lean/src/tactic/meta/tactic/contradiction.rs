@@ -16,14 +16,10 @@ use crate::tactic::meta::tactic::util::{check_not_assigned, get_type, throw_tact
 use crate::tactic::names;
 use lean_obj::closure::Closure;
 use lean_obj::{LeanStatic, Obj, Value};
-use lean_types::expr_data::ExprDataApi;
 use lean_types::init::prelude::Name;
-use lean_types::lean::declaration::InductiveValApi;
-use lean_types::lean::expr::{Expr, ExprApi, ExprView, FVarId, MVarId};
+use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
 use lean_types::lean::local_context::LocalDecl;
-use lean_types::lean::meta::tactic::cases::CasesSubgoalApi;
-use lean_types::lean::meta::tactic::contradiction::{Config, ConfigApi};
-use lean_types::lean::meta::tactic::induction::InductionSubgoalApi;
+use lean_types::lean::meta::tactic::contradiction::Config;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 

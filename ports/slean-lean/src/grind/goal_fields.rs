@@ -23,10 +23,11 @@ use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::head_index::HeadIndex;
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi as _};
+use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
+
 use lean_types::lean::meta::tactic::grind::types::{
-    EMatchDiagSource, EMatchStateApi as _, ENode, ENodeApi as _, Goal, GoalApi as _, GoalState,
-    GoalStateApi, ParentSet, ParentSetApi as _, PreInstance, PreInstanceApi as _,
+    EMatchDiagSource, ENode, Goal, GoalState, GoalStateApi, ParentSet, PreInstance,
+    PreInstanceApi as _,
 };
 use lean_types::prelude::*;
 use slean_meta_arena::grind::NodeId;

@@ -13,16 +13,14 @@ use crate::meta::imports::MetaResult;
 use crate::tactic::runtime::{TacticCtxOps, TacticOps, TacticResult};
 use lean_obj::{LArray, LString};
 use lean_types::init::core::{Sum, SumView};
-use lean_types::init::prelude::{Syntax, TSyntax, TSyntaxApi};
+use lean_types::init::prelude::{Syntax, TSyntax};
 use lean_types::lean::elab::term::term_elab_m::{ContextApi as TermContextApi, TacticSavedState};
 use lean_types::lean::expr::Expr;
 use lean_types::lean::message::MessageData;
 use lean_types::lean::meta::hint::{
     DiffGranularity, Suggestion as HintSuggestion, SuggestionApi as HintSuggestionApi,
 };
-use lean_types::lean::meta::try_this::{
-    Suggestion, SuggestionApi, SuggestionText, SuggestionTextApi,
-};
+use lean_types::lean::meta::try_this::{Suggestion, SuggestionText};
 use lean_types::monad::{CoreM, MetaM, TacticM};
 use lean_types::prelude::*;
 

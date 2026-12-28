@@ -19,6 +19,7 @@ use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::compacted_region::CompactedRegion;
 use lean_types::lean::environment::ModuleData;
 use slean_base::part::Part;
+use slean_pack::adapter::InLibrary;
 use slean_pack::held::{Found, Held};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -27,26 +28,56 @@ use std::path::{Path, PathBuf};
 /// program linked against slean's `libleanshared`).
 pub fn install_pack_hooks() {
     slean_rt::io::set_virtual_file_hook(virtual_file);
-    slean_rt::io::set_virtual_bytes_hook(|path| Some(hash_file(path)?.0));
+    slean_rt::io::set_virtual_bytes_hook(|path| match hash_file(path) {
+        Some((text, _)) => Some(text),
+        None => library_ilean(&absolute(path)?),
+    });
+    slean_rt::io::set_virtual_names_hook(names_in_library);
+}
+
+/// slean-rt's virtual names hook: what `readDir` finds in a directory of Lean's own library, whose modules a pack holds
+/// (`slean_pack::adapter::in_library`, spec 017 FR45), beside what's there.
+fn names_in_library(path: &[u8]) -> Option<Vec<(String, bool)>> {
+    match slean_pack::adapter::in_library(&absolute(path)?)?.1 {
+        InLibrary::Directory(names) => Some(names),
+        InLibrary::File => None,
+    }
+}
+
+/// The `.ilean` at `path` that Lean's own library has in its pack, as stock Lean's release has it.
+fn library_ilean(path: &Path) -> Option<Vec<u8>> {
+    if !Part::Ilean.is(path) {
+        return None;
+    }
+    slean_pack::adapter::in_library(path)?;
+    slean_pack::ilean::get(path)
 }
 
 /// slean-rt's virtual file hook: `IO.FS.realPath` and `IO.FS.metadata` of a module part file the
 /// file system lacks that a pack holds now, the module's own or a package's
 /// (`slean_pack::adapter::held_part_pack`, spec 017 FR45, FR54): a regular file of size 0 (the pack
 /// keeps no part file's bytes) with the pack's modification time. So too of the `.hash` files Lake
-/// leaves beside the parts ([`hash_file`]).
-fn virtual_file(path: &[u8], _need_size: bool) -> Option<slean_rt::io::VirtualFile> {
-    let (size, (mtime_sec, mtime_nsec)) = match hash_file(path) {
-        Some((text, mtime)) => (text.len() as u64, mtime),
+/// leaves beside the parts ([`hash_file`]), and of the rest of what Lean's own library has: its `.ilean` files, of
+/// their size, and its directories ([`names_in_library`]).
+fn virtual_file(path: &[u8], need_size: bool) -> Option<slean_rt::io::VirtualFile> {
+    let (size, (mtime_sec, mtime_nsec), is_dir) = match hash_file(path) {
+        Some((text, mtime)) => (text.len() as u64, mtime, false),
         None => {
-            let pack = slean_pack::adapter::held_part_pack(&absolute(path)?)?;
-            (0, modified(&pack)?)
+            let path = absolute(path)?;
+            let (pack, is) = match slean_pack::adapter::held_part_pack(&path) {
+                Some(pack) => (pack, InLibrary::File),
+                None => slean_pack::adapter::in_library(&path)?,
+            };
+            let text = need_size.then(|| library_ilean(&path)).flatten();
+            let size = text.map_or(0, |text| text.len() as u64);
+            (size, modified(&pack)?, is != InLibrary::File)
         }
     };
     Some(slean_rt::io::VirtualFile {
         size,
         mtime_sec,
         mtime_nsec,
+        is_dir,
     })
 }
 

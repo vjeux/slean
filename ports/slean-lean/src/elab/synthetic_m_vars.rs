@@ -6,13 +6,13 @@ use crate::elab::port_util::text;
 use crate::elab::term::term_elab_m::{ErrorIs, elab_term_aux, with_ref};
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
+use lean_types::List;
 use lean_types::init::prelude::Syntax;
-use lean_types::lean::elab::term::term_elab_m::SyntheticMVarKindView;
+use lean_types::lean::elab::term::term_elab_m::{SyntheticMVarDeclApi, SyntheticMVarKindView};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, MVarId};
 use lean_types::monad::TermM;
 use lean_types::prelude::*;
-use lean_types::{List, ListApi, OptionApi};
 
 type TermResult<T> = Result<T, Exception>;
 
@@ -540,7 +540,7 @@ pub fn synthesize_using_default(m: &mut TermM<'_>) -> TermResult<bool> {
 
 /// `resumeElabTerm stx expectedType? errToSorry`: `stx` elaborated again (without catching
 /// postponement), turning errors into `sorry` only if both the context and `errToSorry` allow it.
-#[lean_obj::lean_export("_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.resumeElabTerm", boxed, given(error = ErrorIs::Read))]
+#[lean_obj::lean_export("_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.resumeElabTerm", boxed, given(error = slean_lean::elab::term::term_elab_m::ErrorIs::Read))]
 pub fn resume_elab_term(
     m: &mut TermM<'_>,
     stx: Syntax,

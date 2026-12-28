@@ -2,6 +2,8 @@
 
 use lean_obj::{LString, Obj, Value};
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
+use lean_types::lean::data::lsp::internal::{ImportInfoApi, LocationApi, RefInfoApi};
+use lean_types::lean::server::references::IleanApi;
 use lean_types::prelude::*;
 
 /// A `TreeMap`'s entries, in order.

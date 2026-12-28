@@ -8,12 +8,12 @@
 use crate::grind::handles::{Res, sym};
 use crate::grind::meta_calls::get_level;
 use crate::grind::meta_calls::{infer_type, is_def_eq, whnf};
+use crate::grind::util::apps;
 use lean_obj::Value;
-use lean_types::expr_data::ExprDataApi;
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
 use lean_types::monad::{GoalM, GrindM, MetaM};
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
@@ -142,10 +142,6 @@ fn bin_args(e: &Expr) -> (Expr, Expr) {
         unreachable!("getBinOp found a binary application");
     };
     (a.clone(), b.clone())
-}
-
-fn apps(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
-    args.into_iter().fold(f, Expr::app)
 }
 
 /// `propagateReflCmp e`: `op a b = .eq` once `a = b`.

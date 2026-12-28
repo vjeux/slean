@@ -84,7 +84,7 @@ fn session(stream: &ReplStream) -> Result<End, String> {
     let exe = std::env::current_exe().map_err(|e| said("its executable", e))?;
     let mut worker = Command::new(exe);
     worker
-        .args(["repl", "--worker"])
+        .args([crate::COMMAND, "repl", "--worker"])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());

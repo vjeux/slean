@@ -17,13 +17,11 @@ use lean_obj::{LString, Obj, Value};
 use lean_types::init::prelude::{
     MacroScopesView, Name, NameView, PreresolvedView, Syntax, SyntaxView,
 };
-use lean_types::lean::core_m::{ColdApi as _, ContextApi as _, StateApi as _};
 use lean_types::lean::data::open_decl::OpenDecl;
 use lean_types::lean::data::options::Options;
-use lean_types::lean::data::persistent_array::PersistentArrayApi as _;
-use lean_types::lean::environment::{LeanEnvironment, LeanEnvironmentApi as _};
+use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::expr::Expr;
-use lean_types::lean::local_context::{LocalContext, LocalContextApi as _, LocalDecl};
+use lean_types::lean::local_context::{LocalContext, LocalDecl};
 use lean_types::lean::message::MessageData;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};

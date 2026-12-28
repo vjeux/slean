@@ -21,7 +21,7 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_array::{PersistentArray, PersistentArrayApi};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::Expr;
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
 use lean_types::lean::meta::tactic::grind::arith::cutsat::types::{
     DvdCnstr, EqCnstr, LeCnstr, State,
 };

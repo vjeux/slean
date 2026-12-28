@@ -209,6 +209,19 @@ pub unsafe fn let_write(ptr: *mut u8, len: usize, may: bool) -> std::io::Result<
     }
 }
 
+/// Nothing can read the `len` bytes at `ptr` any more, mapped by [`map_at`], which stay taken: for tests, where a program freed them.
+///
+/// # Safety
+/// `ptr` and `len` came from one [`map_at`] call, and whoever reads there may end the process.
+#[cfg(unix)]
+pub unsafe fn close(ptr: *mut u8, len: usize) -> std::io::Result<()> {
+    // SAFETY: the whole of one private mapping of ours.
+    match unsafe { libc::mprotect(ptr as *mut libc::c_void, len, libc::PROT_NONE) } {
+        0 => Ok(()),
+        _ => Err(std::io::Error::last_os_error()),
+    }
+}
+
 /// Releases a region mapped by [`map_at`].
 ///
 /// # Safety

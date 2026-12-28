@@ -14,15 +14,15 @@ use crate::elab_decl::quote::Q;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LeanLazy, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax, TSyntax};
-use lean_types::lean::elab::r#do::basic::{ContextApi, DoElemCont, DoElemContApi, MonadInfoApi};
+use lean_types::lean::elab::r#do::basic::DoElemCont;
 use lean_types::lean::elab::r#match::{Discr, DiscrApi};
 use lean_types::lean::elab::match_alt_view::{MatchAltView, MatchAltViewApi};
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::message::MessageData;
-use lean_types::lean::meta::r#match::basic::{AltLHS, AltLHSApi};
+use lean_types::lean::meta::r#match::basic::AltLHS;
 use lean_types::monad::TermM;
 use lean_types::prelude::*;
-use lean_types::{List, ListApi, Option as LOption, OptionApi, Prod};
+use lean_types::{List, Option as LOption, Prod};
 
 static K_MATCH_DISCR: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "matchDiscr"]));

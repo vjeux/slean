@@ -6,15 +6,12 @@ use crate::data::data::persistent_array as parr;
 use crate::data::monad::Dict;
 use lean_obj::closure::Closure;
 use lean_obj::{Nat, Obj, Value};
-use lean_types::expr_data::ExprDataApi;
+use lean_types::init::prelude::Inhabited;
 use lean_types::init::prelude::Name;
-use lean_types::init::prelude::{Inhabited, InhabitedApi};
-use lean_types::lean::data::persistent_array::{PersistentArray, PersistentArrayApi};
+use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::{BinderInfo, Expr, FVarId};
-use lean_types::lean::local_context::{
-    LocalContext, LocalContextApi, LocalDecl, LocalDeclApi, LocalDeclKind, LocalDeclView,
-};
+use lean_types::lean::local_context::{LocalContext, LocalDecl, LocalDeclKind, LocalDeclView};
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::prelude::*;
 use slean_base::hash::table::FxHashSet;

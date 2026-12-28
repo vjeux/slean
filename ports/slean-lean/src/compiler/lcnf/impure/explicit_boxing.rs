@@ -10,17 +10,16 @@ use crate::compiler::lcnf::impure::lcnf_m::{
 use crate::compiler_ir::compiler::extern_attr::is_extern;
 use crate::core::rt::core_m::CoreOps;
 use lean_obj::{LArray, LString, Nat, Value};
-use lean_types::init::prelude::{Name, NameApi, NameView};
+use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::compiler::lcnf::basic::{
-    AltApi, AltView, Arg, ArgView, Cases, CasesApi, Code, CodeApi, CodeView, Decl, DeclApi,
-    DeclValue, DeclValueApi, DeclValueView, LetDecl, LetDeclApi, LetValue, LetValueApi,
-    LetValueView, LitValueView, Param, ParamApi, Purity, Signature, SignatureApi,
+    AltView, Arg, ArgView, Cases, Code, CodeView, Decl, DeclValue, DeclValueView, LetDecl,
+    LetValue, LetValueView, LitValueView, Param, Purity, Signature,
 };
 use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::{Expr, ExprApi, FVarId};
+use lean_types::lean::expr::{Expr, FVarId};
 use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
-use lean_types::{List, ListApi, Option as LOption, OptionApi};
+use lean_types::{List, Option as LOption};
 
 type Res<T> = Result<T, Exception>;
 const IMPURE: u8 = Purity::Impure as u8;

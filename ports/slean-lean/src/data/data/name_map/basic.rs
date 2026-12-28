@@ -5,7 +5,7 @@
 use super::super::name::{is_prefix_of, is_suffix_of};
 use super::super::s_set;
 use lean_obj::{Obj, Value};
-use lean_types::init::prelude::{MacroScopesView, MacroScopesViewApi, Name};
+use lean_types::init::prelude::{MacroScopesView, Name};
 use lean_types::lean_std::data::hash_set::basic::HashSet;
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;

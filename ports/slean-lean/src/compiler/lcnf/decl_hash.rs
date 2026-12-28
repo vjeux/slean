@@ -3,10 +3,7 @@
 //! (`hashCode`, `hashAlt`, the derived `Hashable` instances of `DeclValue`, `Signature`, `Decl`).
 
 use lean_obj::{LArray, Nat};
-use lean_types::lean::compiler::lcnf::basic::{
-    Alt, AltView, Arg, CasesApi as _, Code, CodeView, FunDeclApi as _, LetDeclApi as _, Param,
-    ParamApi as _,
-};
+use lean_types::lean::compiler::lcnf::basic::{Alt, AltView, Arg, Code, CodeView, Param};
 use lean_types::lean::expr::{Expr, FVarId};
 use lean_types::prelude::*;
 use slean_base::hash::mix_hash;

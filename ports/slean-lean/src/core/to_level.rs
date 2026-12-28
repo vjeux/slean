@@ -3,7 +3,7 @@
 //! `toLevel` field (the `univ` field is a proof, erased).
 
 use lean_types::lean::level::Level;
-use lean_types::lean::to_level::ToLevel;
+use lean_types::lean::to_level::{ToLevel, ToLevelApi};
 use lean_types::prelude::*;
 
 /// `instance : ToLevel.{0} where toLevel := .zero`

@@ -8,6 +8,7 @@
 //!
 //! Safe code over lean-types handles; entries from export!.
 
+use crate::data::vocab::expr::app_fn;
 use crate::data::vocab::expr::{app_arg_bang, app_fn_bang};
 use crate::grind::e_match_theorem::{
     ground_pattern_q, is_eq_bwd_pattern, is_gen_pattern_q, is_offset_or_gen_pattern,
@@ -24,10 +25,10 @@ use lean_obj::{LArray, LString, Nat, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::meta::tactic::grind::e_match::{
-    Choice, ChoiceApi, Cnstr, CnstrApi, CnstrView, Context, ContextApi, SearchState, SearchStateApi,
+    Choice, ChoiceApi, Cnstr, CnstrApi, CnstrView, Context, SearchState, SearchStateApi,
 };
 use lean_types::lean::meta::tactic::grind::e_match_theorem::{GenPatternInfo, GenPatternInfoApi};
-use lean_types::lean::meta::tactic::grind::extension::{EMatchTheorem, EMatchTheoremApi};
+use lean_types::lean::meta::tactic::grind::extension::EMatchTheorem;
 use lean_types::lean::meta::tactic::grind::theorems::OriginView;
 use lean_types::lean::meta::tactic::grind::types::ENode;
 use lean_types::monad::{EMatchM, GoalM};
@@ -181,14 +182,6 @@ pub fn unassign(c: Choice, bidx: &Nat) -> Choice {
         a.make_mut().set(i, unassigned());
         a
     })
-}
-
-fn app_fn(e: &Expr) -> &Expr {
-    let mut f = e;
-    while let ExprView::App { r#fn, .. } = f.view() {
-        f = r#fn;
-    }
-    f
 }
 
 fn app_num_args(e: &Expr) -> usize {

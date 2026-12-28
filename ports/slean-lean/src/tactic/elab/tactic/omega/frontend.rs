@@ -9,7 +9,7 @@ use crate::tactic::meta::tactic::util;
 use crate::tactic::{calls, runtime};
 use lean_obj::closure::Closure;
 use lean_obj::{Nat, Obj, Value};
-use lean_types::init::meta::defs::OmegaConfig;
+use lean_types::init::meta::defs::{OmegaConfig, OmegaConfigApi};
 use lean_types::init::prelude::{Inhabited, Name, Syntax};
 use lean_types::lean::elab::tactic::omega::core::{Problem, ProblemApi as _};
 use lean_types::lean::elab::tactic::omega::frontend::{MetaProblem, MetaProblemApi as _};

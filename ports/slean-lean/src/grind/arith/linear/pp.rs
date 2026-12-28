@@ -7,15 +7,10 @@
 use crate::grind::handles::Res;
 use crate::grind::main_result::trace_node;
 use crate::m;
-use lean_types::ProdApi;
-use lean_types::init::data::rat::basic::{Rat, RatApi};
+use lean_types::init::data::rat::basic::Rat;
 use lean_types::lean::message::MessageData;
-use lean_types::lean::meta::tactic::grind::arith::linear::types::{
-    State, StateApi, Struct, StructApi,
-};
-use lean_types::lean::meta::tactic::grind::types::{
-    Goal, GoalApi, GoalStateApi, SolverExtensionApi,
-};
+use lean_types::lean::meta::tactic::grind::arith::linear::types::{State, Struct};
+use lean_types::lean::meta::tactic::grind::types::Goal;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 

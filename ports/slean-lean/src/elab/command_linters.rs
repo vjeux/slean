@@ -16,10 +16,8 @@ use lean_types::Boxed;
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::init::system::promise::Promise;
 use lean_types::lean::data::options::Options;
-use lean_types::lean::data::persistent_array::{PersistentArray, PersistentArrayApi};
-use lean_types::lean::elab::command::{
-    Linter, LinterApi, ModuleLinter, ModuleLinterApi, State, StateApi,
-};
+use lean_types::lean::data::persistent_array::PersistentArray;
+use lean_types::lean::elab::command::{Linter, LinterApi, ModuleLinter, ModuleLinterApi, State};
 // Stateful linters arrived in v4.34, code-quality entries in v4.35 (Lean/Elab/Command.lean).
 
 use lean_types::lean::elab::command::{
@@ -27,12 +25,12 @@ use lean_types::lean::elab::command::{
 };
 
 use crate::core::rt::log::LogM as _;
-use crate::core::rt::trace::TraceResultKind;
+use crate::core::rt::trace::{TraceResultKind, now};
 use crate::elab::port_util::text;
-use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi, InfoTree, InfoTreeView};
-use lean_types::lean::exception::{Exception, ExceptionApi, ExceptionView};
-use lean_types::lean::message::{MessageData, MessageDataApi, TraceData, TraceDataApi};
-use lean_types::lean::util::trace::{TraceElem, TraceElemApi, TraceStateApi};
+use lean_types::lean::elab::info_tree::types::{InfoState, InfoTree, InfoTreeView};
+use lean_types::lean::exception::{Exception, ExceptionView};
+use lean_types::lean::message::{MessageData, TraceData};
+use lean_types::lean::util::trace::TraceElem;
 use lean_types::monad::{CommandFamily, CommandM};
 use lean_types::prelude::*;
 
@@ -93,19 +91,6 @@ pub(crate) fn is_tracing_enabled_for(opts: &Options, cls: &Name) -> bool {
     .expect("inheritedTraceOptions is a reference")
     .get();
     crate::data::util::trace::check_trace_option(&Value::from_obj(inherited), opts, cls.clone())
-}
-
-fn now(opts: &Options) -> f64 {
-    if crate::data::data::options::get(
-        opts,
-        crate::lean_globals::lean::util::trace::TRACE_PROFILER_USE_HEARTBEATS.get(),
-    ) {
-        crate::core::rt::imports::get_num_heartbeats()
-            .to_small()
-            .unwrap_or(usize::MAX) as f64
-    } else {
-        crate::core::rt::imports::mono_nanos_now() as f64 / 1_000_000_000.0
-    }
 }
 
 /// `addMessageContext msg` (`addMessageContextPartial`).

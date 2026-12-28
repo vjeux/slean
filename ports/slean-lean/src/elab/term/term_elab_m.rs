@@ -5,11 +5,11 @@
 use crate::elab::port_util::text;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, LeanLazy, Obj, Value};
-use lean_types::init::prelude::{Name, Syntax, TSyntax, TSyntaxApi};
-use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+use lean_types::init::prelude::{Name, Syntax, TSyntax};
+use lean_types::lean::elab::auto_bound::AutoBoundImplicitContextApi;
 use lean_types::lean::elab::term::term_elab_m::{
-    Context as TermContext, ContextApi, LetRecToLift, LevelMVarErrorInfo, LevelMVarErrorInfoApi,
-    MVarErrorInfo, MVarErrorInfoApi, MVarErrorKind, MVarErrorKindApi, TermStateApi,
+    Context as TermContext, LetRecToLift, LevelMVarErrorInfo, LevelMVarErrorInfoApi, MVarErrorInfo,
+    MVarErrorInfoApi, MVarErrorKind, MVarErrorKindApi,
 };
 use lean_types::lean::elab::term::term_elab_m::{
     SavedContext, SavedContextApi, SyntheticMVarDecl, SyntheticMVarDeclApi, SyntheticMVarKindView,
@@ -17,11 +17,10 @@ use lean_types::lean::elab::term::term_elab_m::{
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView, MVarId};
 use lean_types::lean::message::MessageData;
-use lean_types::lean::meta::basic::{ContextApi as _, StateApi as _};
 use lean_types::lean::metavar_context::MetavarDecl;
 use lean_types::monad::TermM;
 use lean_types::prelude::*;
-use lean_types::{List, ListApi, Option as LOption};
+use lean_types::{List, Option as LOption};
 use slean_base::names::NameLit;
 
 type TermResult<T> = Result<T, Exception>;
@@ -1486,7 +1485,7 @@ fn lookup_direct_term_elab(closure_addr: usize) -> Option<DirectElab> {
     })
 }
 
-#[lean_obj::lean_export("_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.elabUsingElabFnsAux", boxed, given(error = ErrorIs::Read))]
+#[lean_obj::lean_export("_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.elabUsingElabFnsAux", boxed, given(error = slean_lean::elab::term::term_elab_m::ErrorIs::Read))]
 pub fn elab_using_elab_fns_aux(
     m: &mut TermM<'_>,
     s: lean_types::lean::elab::term::term_elab_m::TermSavedState,
@@ -4921,7 +4920,7 @@ static ELABORATOR_STR: lean_obj::LeanLazy<LString> =
 /// `elabTermAux expectedType? catchExPostpone implicitLambda stx` (private in Lean): one step of
 /// term elaboration in a fresh macro scope: a macro expanded (and its result elaborated), an
 /// implicit lambda introduced, the elaboration postponed, or the term elaborators tried.
-#[lean_obj::lean_export("_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.elabTermAux", boxed, given(error = ErrorIs::Read))]
+#[lean_obj::lean_export("_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.elabTermAux", boxed, given(error = slean_lean::elab::term::term_elab_m::ErrorIs::Read))]
 pub fn elab_term_aux(
     m: &mut TermM<'_>,
     expected_type_q: LOption<Expr>,

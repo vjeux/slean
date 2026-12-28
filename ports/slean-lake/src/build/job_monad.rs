@@ -1178,22 +1178,10 @@ pub fn input_dir(
         let pkg = LOption::<Obj>::cast_ref(&args[1]);
         let store = Store::cast_ref(&args[3]);
         let mut m = JobM::of(&args[0], pkg, &args[2], store, &args[4], args[5].clone());
-        // `walkDir`'s default `enter`: every directory.
-        let enter = Closure::from_fn(2, |_| lean_obj::closure::est_out(Ok(Obj::boxed(1))));
         let r = (|| {
-            let all = m.log.io(slean_init::system::init::system::io::walk_dir(
-                p.get().clone(),
-                enter.into_obj(),
-            ))?;
+            let mut ps = m.log.io(crate::util::io::files_below(p.get()))?;
             let f = Closure::cast_ref(filter.get());
-            let mut ps: Vec<FilePath> = all
-                .iter()
-                .filter(|q| {
-                    !slean_init::system::init::system::io::is_dir(q)
-                        && f.apply1((*q).clone().into_obj()).unbox() == Some(1)
-                })
-                .cloned()
-                .collect();
+            ps.retain(|q| f.apply1(q.clone().into_obj()).unbox() == Some(1));
             slean_base::sort::qsort(&mut ps, |a, b| {
                 a.to_string().as_bytes() < b.to_string().as_bytes()
             });

@@ -13,7 +13,7 @@ use lean_types::init::prelude::{Inhabited, Monad, MonadLiftT, MonadLiftTApi, Nam
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::data::declaration_range::DeclarationRanges;
 use lean_types::lean::env_extension::MapDeclarationExtension;
-use lean_types::lean::environment::{LeanEnvironment, MonadEnv, MonadEnvApi, OLeanLevel};
+use lean_types::lean::environment::{LeanEnvironment, MonadEnv, OLeanLevel};
 use lean_types::prelude::*;
 use slean_rt::containers::name::quick_cmp;
 

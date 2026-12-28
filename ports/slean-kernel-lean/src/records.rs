@@ -19,10 +19,8 @@ use lean_obj::session::SessionLocal;
 use lean_obj::{Nat, Obj, Shared};
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
-use lean_types::lean::declaration::ConstantInfo;
-use lean_types::lean::environment::{
-    EnvironmentHeader, KernelEnvironment, KernelEnvironmentApi as _,
-};
+use lean_types::lean::declaration::{ConstantInfo, QuotValApi};
+use lean_types::lean::environment::{EnvironmentHeader, KernelEnvironment};
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::prelude::*;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
@@ -281,7 +279,10 @@ impl Import {
     /// Which of its modules the constant `n` is of, by what the import said, and where that one's data lies. (Of two that have it the first, as in
     /// Lean.)
     pub(crate) fn module_of(&self, n: &Name) -> Option<(usize, usize)> {
-        let at = self.modules.get().get(n)?;
+        let Some(at) = self.modules.get().get(n) else {
+            slean_rt::containers::asked::nobody_has(n);
+            return None;
+        };
         let at = usize::try_from(at.to_u64()?).ok()?;
         Some((at, self.read.modules.get(at)?.data))
     }
@@ -455,7 +456,7 @@ pub(crate) mod tests {
     use super::*;
     use lean_obj::{LString, Nat, Value as _};
     use lean_types::List;
-    use lean_types::lean::declaration::{AxiomVal, ConstantVal};
+    use lean_types::lean::declaration::{AxiomVal, ConstantInfoApi, ConstantVal};
     use lean_types::lean::expr::Expr;
     use lean_types::lean::level::Level;
 

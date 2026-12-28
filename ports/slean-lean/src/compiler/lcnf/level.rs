@@ -7,9 +7,8 @@ use crate::compiler::lcnf::basic::alt_code;
 use lean_obj::{LArray, LString, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{
-    AltView, Arg, ArgView, CasesApi as _, Code, CodeView, Decl, DeclApi as _, DeclValue,
-    DeclValueView, FunDeclApi as _, LetDeclApi as _, LetValue, LetValueView, Param, ParamApi as _,
-    SignatureApi as _,
+    AltView, Arg, ArgView, Code, CodeView, Decl, DeclValue, DeclValueView, LetValue, LetValueView,
+    Param,
 };
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::level::{Level, LevelView};

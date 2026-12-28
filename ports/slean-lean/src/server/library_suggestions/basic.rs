@@ -10,6 +10,7 @@ use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
+use lean_types::lean::library_suggestions::basic::{ConfigApi, SuggestionApi};
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;

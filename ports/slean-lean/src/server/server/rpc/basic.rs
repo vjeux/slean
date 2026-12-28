@@ -11,16 +11,16 @@ use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::dynamic::TypeName;
-use lean_types::init::prelude::{BEq, Except, ExceptApi, ExceptView, Hashable};
-use lean_types::lean::data::json::basic::{Json, JsonApi};
+use lean_types::init::prelude::{BEq, Except, ExceptView, Hashable};
+use lean_types::lean::data::json::basic::Json;
 use lean_types::lean::data::json::from_to_json::basic::{FromJson, ToJson};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::server::rpc::basic::{
-    ReferencedObject, ReferencedObjectApi, RpcEncodable, RpcEncodableApi, RpcObjectStore,
-    RpcObjectStoreApi, RpcWireFormat, WithRpcRef, WithRpcRefApi,
+    ReferencedObject, ReferencedObjectApi, RpcEncodable, RpcObjectStore, RpcObjectStoreApi,
+    RpcWireFormat, WithRpcRef, WithRpcRefApi,
 };
 use lean_types::prelude::*;
-use lean_types::{Boxed, BoxedApi, Option as LOption, OptionApi, Prod, ProdApi};
+use lean_types::{Boxed, Option as LOption, Prod};
 
 type AliveRefs = PersistentHashMap<Boxed<usize>, ReferencedObject>;
 type RefsById = PersistentHashMap<Boxed<usize>, Boxed<usize>>;

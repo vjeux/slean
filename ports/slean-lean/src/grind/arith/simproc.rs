@@ -11,7 +11,7 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::level::Level;
 use lean_types::lean::meta::tactic::simp::types::Step;
-use lean_types::lean::meta::transform::{TransformStep, TransformStepApi};
+use lean_types::lean::meta::transform::TransformStep;
 use lean_types::monad::{MetaM, MetaSimpM};
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};

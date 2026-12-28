@@ -4,14 +4,12 @@
 use lean_obj::Nat;
 use lean_types::List;
 use lean_types::init::data::ord::basic::Ordering as LOrdering;
-use lean_types::init::prelude::{Name, NameApi};
+use lean_types::init::prelude::Name;
 use lean_types::lean::declaration::{
-    AxiomVal, AxiomValApi, ConstantInfo, ConstantInfoView, ConstantVal, ConstantValApi,
-    ConstructorVal, ConstructorValApi, Declaration, DeclarationApi, DeclarationView,
-    DefinitionSafety, DefinitionVal, DefinitionValApi, InductiveType, InductiveTypeApi,
-    InductiveVal, InductiveValApi, OpaqueVal, OpaqueValApi, QuotKind, QuotVal, QuotValApi,
-    RecursorRule, RecursorVal, RecursorValApi, ReducibilityHints, ReducibilityHintsApi,
-    ReducibilityHintsView, TheoremVal, TheoremValApi,
+    AxiomVal, ConstantInfo, ConstantInfoView, ConstantVal, ConstructorVal, Declaration,
+    DeclarationView, DefinitionSafety, DefinitionVal, InductiveType, InductiveVal, OpaqueVal,
+    QuotKind, QuotVal, RecursorRule, RecursorVal, ReducibilityHints, ReducibilityHintsView,
+    TheoremVal,
 };
 use lean_types::lean::expr::Expr;
 use lean_types::prelude::*;

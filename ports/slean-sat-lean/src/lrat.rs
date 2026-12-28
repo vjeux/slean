@@ -166,6 +166,7 @@ pub fn verify_cert(cnf: CNF<LNat>, cert: &LString) -> bool {
 
 #[cfg(test)]
 mod tests {
+
     use super::*;
 
     fn cnf(clauses: &[&[(u64, bool)]]) -> CNF<LNat> {

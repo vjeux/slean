@@ -8,10 +8,10 @@ use crate::data::data::json_from_to::{
 };
 use lean_obj::{LArray, LString, Nat, Value as _};
 use lean_types::derive::JsonRt;
-use lean_types::init::prelude::{ExceptView, Name, NameApi};
+use lean_types::init::prelude::{ExceptView, Name};
 use lean_types::lean::data::json::basic::{Json, JsonNumber};
 use lean_types::prelude::*;
-use lean_types::{List, Prod, ProdApi};
+use lean_types::{List, Prod};
 
 type LOption<T> = lean_types::Option<T>;
 

@@ -11,11 +11,10 @@ use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::level::Level;
 use lean_types::lean::meta::sym::alpha_share_common::{
-    AlphaKey, AlphaShareCommonState, AlphaShareCommonStateApi as _, Context as ShareCtx,
-    ContextApi as _,
+    AlphaKey, AlphaShareCommonState, Context as ShareCtx, ContextApi as _,
 };
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi as _};
-use lean_types::lean::meta::sym::sym_m::{CanonState, SymState, SymStateApi as _};
+use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
+use lean_types::lean::meta::sym::sym_m::{CanonState, CanonStateApi, SymState};
 use lean_types::lean_std::data::hash_map::basic::HashMap as LeanHashMap;
 use lean_types::monad::SymM;
 use lean_types::prelude::*;

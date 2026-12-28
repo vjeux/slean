@@ -11,7 +11,6 @@ use crate::tactic::meta::tactic::util::{get_type, throw_error};
 use lean_obj::{LArray, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, FVarId, MVarId};
-use lean_types::lean::meta::tactic::simp::types::ResultApi;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 

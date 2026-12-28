@@ -4,7 +4,7 @@
 
 use lean_obj::{Obj, Value};
 use lean_types::init::prelude::{Inhabited, InhabitedApi, Name};
-use lean_types::lean::compiler::c_simp_attr::{Entry, State, StateApi};
+use lean_types::lean::compiler::c_simp_attr::{Entry, EntryApi, State, StateApi};
 use lean_types::lean::data::s_map::SMap;
 use lean_types::lean::environment::{EnvExtensionApi, LeanEnvironment, PersistentEnvExtensionApi};
 use lean_types::lean::scoped_env_extension::{ScopedEnvExtension, ScopedEnvExtensionApi};

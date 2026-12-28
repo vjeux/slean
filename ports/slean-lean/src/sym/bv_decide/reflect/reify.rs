@@ -20,11 +20,11 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::level::Level;
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
-use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{Hyp, HypApi};
+use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
+use lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp;
 use lean_types::lean::meta::tactic::bv_decide::reflect::basic::{
     ReifiedBVExpr, ReifiedBVExprApi, ReifiedBVLogical, ReifiedBVLogicalApi, ReifiedBVPred,
-    ReifiedBVPredApi, SatAtBVLogical, SatAtBVLogicalApi, StateApi,
+    ReifiedBVPredApi, SatAtBVLogical, StateApi,
 };
 use lean_types::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::{
     BoolExpr, BoolExprApi, Gate,

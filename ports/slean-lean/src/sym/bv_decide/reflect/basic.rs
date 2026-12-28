@@ -249,7 +249,7 @@ pub(crate) fn reify_core<'b, 'a>(m: &'b mut ReifyM<'a>) -> &'b mut lean_types::m
 
 // ----- M's atom table
 
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
 use lean_types::lean::meta::tactic::bv_decide::reflect::basic::{Atom, AtomApi, StateApi};
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use slean_rt::containers::HashMapExt;

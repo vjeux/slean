@@ -13,12 +13,10 @@ use crate::tactic::calls;
 use crate::tactic::meta::tactic::util::throw_error;
 use crate::tactic::names;
 use lean_obj::{LArray, LeanStatic, Nat};
-use lean_types::expr_data::ExprDataApi;
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::l_option::LOptionView;
-use lean_types::lean::expr::{Expr, ExprApi, ExprView, LiteralView};
-use lean_types::lean::meta::coe_attr::CoeFnInfoApi;
-use lean_types::lean::meta::tactic::simp::types::{Result as SimpResult, ResultApi};
+use lean_types::lean::expr::{Expr, ExprView, LiteralView};
+use lean_types::lean::meta::tactic::simp::types::Result as SimpResult;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 

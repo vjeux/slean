@@ -17,10 +17,9 @@ use lean_types::List;
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::options::Options;
 use lean_types::lean::elab::tactic::r#do::attr::{
-    DoSpecAttrSpecTheorem, DoSpecAttrSpecTheoremApi, DoSpecAttrSpecTheorems,
-    DoSpecAttrSpecTheoremsApi,
+    DoSpecAttrSpecTheorem, DoSpecAttrSpecTheorems, DoSpecAttrSpecTheoremsApi,
 };
-use lean_types::lean::expr::{Expr, ExprApi};
+use lean_types::lean::expr::Expr;
 use lean_types::lean::message::MessageData;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;

@@ -202,7 +202,8 @@ pub mod macro_entries {
 // def_eval_config_item (Builtins.lean: mkEvalConfigItemView, elabDefEvalConfigItemCmd)
 
 use lean_types::lean::elab::config_eval::derive_eval_config_item::{
-    EvalConfigItemHandler, EvalConfigItemHandlerKind, EvalConfigItemView,
+    EvalConfigItemHandler, EvalConfigItemHandlerApi, EvalConfigItemHandlerKind, EvalConfigItemView,
+    EvalConfigItemViewApi,
 };
 
 lean_obj::import! {
@@ -472,7 +473,7 @@ pub mod binder_entries {
 
 use crate::elab::macro_m::{MResult, MacroM};
 use crate::elab::quot::Quot;
-use lean_types::init::prelude::{Preresolved, PreresolvedApi};
+use lean_types::init::prelude::Preresolved;
 
 /// The namespaces open at `Lean/Elab/ConfigEval/Builtins.lean`'s quotations (their
 /// `hygieneInfo`).

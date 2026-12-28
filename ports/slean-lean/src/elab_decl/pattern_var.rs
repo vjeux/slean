@@ -6,8 +6,8 @@
 use crate::elab_decl::util::*;
 use lean_obj::monad::MonadHandle;
 use lean_obj::{LArray, LString, Nat, Value};
-use lean_types::init::prelude::{Name, Syntax, TSyntax, TSyntaxApi};
-use lean_types::lean::declaration::{ConstantInfoView, ConstructorValApi};
+use lean_types::init::prelude::{Name, Syntax, TSyntax};
+use lean_types::lean::declaration::ConstantInfoView;
 use lean_types::lean::elab::arg::{Arg, ArgView, NamedArg, NamedArgApi};
 use lean_types::lean::elab::match_alt_view::{MatchAltView, MatchAltViewApi};
 use lean_types::lean::elab::pattern_var::{Context, ContextApi, State, StateApi};
@@ -15,7 +15,7 @@ use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
 use lean_types::lean::local_context::LocalDecl;
 use lean_types::monad::{CollectPatternVarsM, TermM};
 use lean_types::prelude::*;
-use lean_types::{Boxed, BoxedApi, List, Option as LOption, Prod, ProdApi};
+use lean_types::{Boxed, List, Option as LOption, Prod};
 
 names! { ELAB_MATCH = "Elab.match"; }
 
@@ -1089,6 +1089,7 @@ pub(crate) fn throw_ctor_expected_t<T>(m: &mut M<'_>, ident: LOption<Syntax>) ->
             return throw_error(m, message());
         }
         let env = m.inner().inner().inner().with_state(|s| s.env().clone());
+        slean_rt::containers::asked::all_ending_as(&name);
         let consts =
             crate::env::environment::constants_up_to(&env, slean_record::ConstPart::Exists);
         let mut candidates: Vec<Name> = Vec::new();

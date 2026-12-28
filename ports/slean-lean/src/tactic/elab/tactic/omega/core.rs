@@ -11,14 +11,14 @@ use lean_obj::closure::Closure;
 use lean_obj::{Int, LArray, LString, Obj, Value};
 use lean_types::init::omega::constraint::{Constraint, ConstraintApi as _};
 use lean_types::init::omega::linear_combo::{LinearCombo, LinearComboApi as _};
-use lean_types::init::prelude::{SourceInfo, SourceInfoApi as _, Syntax, SyntaxApi as _};
+use lean_types::init::prelude::{SourceInfo, Syntax};
 use lean_types::lean::elab::tactic::omega::core::{
     Fact, FactApi as _, FourierMotzkinData, FourierMotzkinDataApi as _, Justification,
     JustificationView as J, Problem, ProblemApi as _,
 };
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
-use lean_types::lean::to_expr::{ToExpr, ToExprApi as _};
+use lean_types::lean::to_expr::ToExpr;
 use lean_types::monad::OmegaM;
 use lean_types::prelude::*;
 use lean_types::{List, Prod};

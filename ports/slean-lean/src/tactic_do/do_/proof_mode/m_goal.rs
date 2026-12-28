@@ -20,15 +20,14 @@ use crate::tactic_do::util::{
     has_macro_scopes, instantiate1, is_app_of_arity, meta, mk_const1, panic_at, succ,
 };
 use lean_obj::{LArray, Nat};
-use lean_types::init::prelude::{Name, NameApi, Syntax};
-use lean_types::lean::data::kv_map::{DataValue, DataValueApi, DataValueView, KVMap, KVMapApi};
+use lean_types::init::prelude::{Name, Syntax};
+use lean_types::lean::data::kv_map::{DataValue, DataValueView, KVMap};
 use lean_types::lean::elab::info_tree::types::{
-    ElabInfo, ElabInfoApi, Info, InfoApi, PartialTermInfo, PartialTermInfoApi, TermInfo,
-    TermInfoApi,
+    ElabInfo, Info, PartialTermInfo, PartialTermInfoApi, TermInfo,
 };
-use lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::{Hyp, HypApi, MGoal, MGoalApi};
+use lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::{Hyp, MGoal};
 use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::{BinderInfo, Expr, ExprApi, ExprView, FVarId, FVarIdApi, MVarId};
+use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId, MVarId};
 use lean_types::lean::level::Level;
 use lean_types::lean::local_context::LocalContext;
 use lean_types::monad::{CoreM, MetaM, TacticM};
@@ -609,7 +608,7 @@ pub fn empty_hyp_name() -> Name {
 pub mod exports {
     use super::*;
     use lean_types::Option as LOption;
-    use lean_types::init::prelude::{TSyntax, TSyntaxApi};
+    use lean_types::init::prelude::TSyntax;
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.parseHyp?")]
     pub fn parse_hyp_q(e: Expr) -> LOption<Hyp> {

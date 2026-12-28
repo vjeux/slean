@@ -9,7 +9,7 @@ use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax};
-use lean_types::init::system::io_error::{Error as IoError, ErrorApi};
+use lean_types::init::system::io_error::Error as IoError;
 
 use crate::core::rt::core_m::{CoreM, CoreOps, CoreResult};
 use crate::core::rt::message::{indent_d, of_name, of_str};

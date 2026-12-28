@@ -12,6 +12,7 @@ use crate::grind::handles::{Res, grind, meta, report_issue, trace_goal};
 use crate::grind::meta_calls::infer_type;
 use crate::grind::meta_calls::mk_eq_refl;
 use crate::grind::meta_calls::{get_level, is_prop};
+use crate::grind::util::apps;
 use crate::m;
 use crate::simp::builtin_simprocs::own;
 use crate::simp::runtime::SimpOps as _;
@@ -52,10 +53,6 @@ names! {
 
 fn c(n: &Name) -> Expr {
     Expr::r#const(n.clone(), List::nil())
-}
-
-fn apps(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
-    args.into_iter().fold(f, Expr::app)
 }
 
 fn mk_not(p: Expr) -> Expr {

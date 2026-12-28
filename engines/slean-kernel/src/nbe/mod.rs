@@ -1910,30 +1910,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     #[cold]
     fn find_builtins(&mut self) -> crate::builtins::Builtins {
         let n = self.names.clone();
-        let mut names = vec![
-            n.nat,
-            n.nat_zero,
-            n.nat_succ,
-            n.bool_,
-            n.bool_false,
-            n.bool_true,
-            n.string,
-            n.string_of_list,
-            n.string_of_byte_array,
-            n.byte_array,
-            n.byte_array_mk,
-            n.byte_array_is_valid_utf8,
-            n.byte_array_is_valid_utf8_intro,
-            n.nat_pred,
-            n.char_,
-            n.char_of_nat,
-            n.list,
-            n.list_nil,
-            n.list_cons,
-        ];
-        names.extend(crate::builtins::nat_ops(&n));
         let mut found: FxHashMap<NameId, ConstantInfo> = FxHashMap::default();
-        for c in names {
+        for c in crate::builtins::asked_for(&n) {
             // A constant the loader cannot bring is not a built-in.
             if self.ensure_const(c).is_ok()
                 && let Some(ci) = self.decl_any(c)

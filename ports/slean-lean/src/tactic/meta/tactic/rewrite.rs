@@ -17,7 +17,7 @@ use lean_types::List;
 use lean_types::init::meta::defs::Config as RewriteConfig;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{BinderInfo, Expr, MVarId};
-use lean_types::lean::meta::tactic::rewrite::{RewriteResult, RewriteResultApi};
+use lean_types::lean::meta::tactic::rewrite::RewriteResult;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 

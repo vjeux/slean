@@ -12,7 +12,7 @@ use crate::elab::print::cat;
 use lean_obj::{LString, Nat};
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::exception::Exception;
-use lean_types::lean::message::{MessageData, MessageDataApi};
+use lean_types::lean::message::MessageData;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 

@@ -39,8 +39,8 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::data::kv_map::{DataValue as LDataValue, DataValueView, KVMap as LKVMap};
 use lean_types::lean::declaration::{
     ConstantInfo as LInfo, ConstantInfoView as LInfoView, ConstantVal as LConstantVal,
-    Declaration as LDecl, DeclarationView as LDeclView, DefinitionSafety as LSafety,
-    DefinitionVal as LDefn,
+    ConstructorApi, Declaration as LDecl, DeclarationView as LDeclView,
+    DefinitionSafety as LSafety, DefinitionVal as LDefn, InductiveTypeApi,
 };
 use lean_types::lean::expr::{Expr, ExprView as LExprView};
 use lean_types::lean::level::Level;
@@ -51,6 +51,7 @@ type SharedObj = lean_obj::Shared<Obj>;
 use crate::codec::{self, Carry};
 use slean_base::hash::Digest;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
+use slean_base::regions;
 use slean_base::sync::{Mutex, OnceLock};
 use slean_kernel::fingerprint::{Fingerprint, Fingerprints};
 use slean_kernel::{KernelError, Limit};
@@ -345,7 +346,9 @@ fn decide_cached(env: &Environment, d: &LDecl) -> (R<Environment>, Decided) {
         ),
         // spec 014 FR31: the fast kernel's rejection is the verdict, reported from its check.
         Verdict::Reject(m) => {
-            let lean = REJECTION.with(|r| r.borrow_mut().take());
+            let lean = REJECTION
+                .with(|r| r.borrow_mut().take())
+                .and_then(regions::Kept::into_held);
             let why = match changed_since(env, d) {
                 Some(why) => crate::exception::other(env, &why),
                 None => rejection(env, d, &m, lean),
@@ -494,7 +497,12 @@ pub(crate) fn yes(env: &Environment, d: &LDecl) -> Option<(Vec<Read>, Option<Arc
 /// Whether this thread's heartbeats are at the current scope's limit or past it: a check of Lean's
 /// kernel would stop at its first step.
 fn heartbeats_spent() -> bool {
-    crate::interrupt::heartbeat_budget().is_some_and(|max| crate::interrupt::ticks() >= max)
+    let spent =
+        crate::interrupt::heartbeat_budget().is_some_and(|max| crate::interrupt::ticks() >= max);
+    if spent {
+        slean_rt::containers::asked::met_the_limit();
+    }
+    spent
 }
 
 /// Unfolding counts by constant of `st`, with Lean's names. (They go into a map.)
@@ -2064,7 +2072,7 @@ thread_local! {
     static UNSUPPORTED: std::cell::Cell<Option<&'static str>> = const { std::cell::Cell::new(None) };
     /// The current check's rejection as Lean's exception, its terms encoded while the check's own
     /// terms are there (spec 014 FR31): `Some` when the kernel gave its kind.
-    static REJECTION: std::cell::RefCell<Option<Box<crate::exception::KernelError>>> = const { std::cell::RefCell::new(None) };
+    static REJECTION: std::cell::RefCell<Option<regions::Kept<Box<crate::exception::KernelError>>>> = const { std::cell::RefCell::new(None) };
 }
 
 /// spec 014 FR15: the stores of the constants decoded so far, shared by the threads that check: a
@@ -2395,7 +2403,7 @@ fn check_with<P: cache_access::CachePolicy>(
                     {
                         let parts = (FxHashMap::default(), &known.kvt, &own_kvs);
                         let lean = encode_rejection(env, Some(d), w.terms(), rej, parts, None, &fvars);
-                        REJECTION.with(|r| *r.borrow_mut() = lean);
+                        REJECTION.with(|r| *r.borrow_mut() = lean.map(regions::Kept::new));
                     }
                     (r, Some(w.into_buffers()), None)
     };
@@ -3965,6 +3973,7 @@ fn limit_exception(l: Limit) -> Box<crate::exception::KernelError> {
     use crate::exception::KernelError as K;
     Box::new(match l {
         Limit::Steps => {
+            slean_rt::containers::asked::met_the_limit();
             if let Some(max) = crate::interrupt::heartbeat_budget() {
                 crate::interrupt::set_ticks(crate::interrupt::ticks().max(max));
             }

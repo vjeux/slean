@@ -4,9 +4,9 @@
 
 use crate::tactic::calls;
 use lean_types::List;
-use lean_types::lean::data::assoc_list::{AssocList, AssocListApi, AssocListView};
-use lean_types::lean::expr::{Expr, ExprApi, FVarId};
-use lean_types::lean::local_context::{LocalDecl, LocalDeclApi, LocalDeclView};
+use lean_types::lean::data::assoc_list::{AssocList, AssocListView};
+use lean_types::lean::expr::{Expr, FVarId};
+use lean_types::lean::local_context::{LocalDecl, LocalDeclView};
 use lean_types::lean::meta::tactic::f_var_subst::{FVarSubst, FVarSubstApi};
 use lean_types::prelude::*;
 

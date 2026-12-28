@@ -2,13 +2,11 @@
 //! the (old) compiler passes.
 
 use lean_obj::{LArray, LString, Nat};
-use lean_types::init::prelude::{Except, ExceptApi, Name, NameApi, NameView};
-use lean_types::lean::declaration::{
-    AxiomValApi, ConstantValApi, Declaration, DeclarationView, DefinitionValApi, OpaqueValApi,
-};
-use lean_types::lean::environment::{AsyncConstantInfoApi, ConstantKind, LeanEnvironment};
+use lean_types::Option as LOption;
+use lean_types::init::prelude::{Except, Name, NameView};
+use lean_types::lean::declaration::{Declaration, DeclarationView};
+use lean_types::lean::environment::{ConstantKind, LeanEnvironment};
 use lean_types::prelude::*;
-use lean_types::{Option as LOption, OptionApi};
 
 /// `Lean.Compiler.mkEagerLambdaLiftingName`: `n._elambda_<idx>`.
 #[lean_obj::lean_export("Lean.Compiler.mkEagerLambdaLiftingName")]

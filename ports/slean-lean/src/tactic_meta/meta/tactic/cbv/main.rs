@@ -22,8 +22,7 @@ use lean_types::lean::level::Level;
 use lean_types::lean::message::MessageData;
 use lean_types::lean::meta::sym::simp::eval_ground::{EvalStepConfig, EvalStepConfigApi};
 use lean_types::lean::meta::sym::simp::simp_m::{
-    Config as SimpConfig, ConfigApi as SimpConfigApi, Methods, MethodsApi, Result as SResult,
-    ResultView,
+    Config as SimpConfig, ConfigApi as SimpConfigApi, Methods, Result as SResult, ResultView,
 };
 use lean_types::lean::meta::sym::sym_m::{ConfigApi as SymConfigApi, ContextApi as SymContextApi};
 use lean_types::lean::meta::tactic::cbv::cbv_simproc::{CbvSimprocs, CbvSimprocsApi};
@@ -1108,7 +1107,7 @@ pub mod exports {
 pub mod option_globals {
     use lean_obj::{LString, Nat};
     use lean_types::init::prelude::Name;
-    use lean_types::lean::data::options::{Option as LeanOption, OptionApi as _};
+    use lean_types::lean::data::options::Option as LeanOption;
     use lean_types::prelude::*;
 
     fn name2(a: &str, b: &str) -> Name {

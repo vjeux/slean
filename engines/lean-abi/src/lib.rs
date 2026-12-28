@@ -13,9 +13,16 @@
 #![forbid(unsafe_code)]
 
 pub mod derived;
+pub mod entries;
+pub mod export;
 pub mod import;
 pub mod lake_config;
 pub mod layout;
+pub mod lean_export;
+pub mod mbe;
+pub mod module_table;
+pub mod roots;
+pub mod scan;
 
 use proc_macro2::{Span, TokenStream};
 use quote::{format_ident, quote};

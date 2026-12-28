@@ -27,12 +27,11 @@ use crate::meta::transform::ExprStructEq;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LeanStatic, Obj, Value};
 use lean_types::containers::ListView;
-use lean_types::expr_data::ExprDataApi;
 use lean_types::init::meta_types::{
     ExtractLetsConfig, ExtractLetsConfigApi, LiftLetsConfig, LiftLetsConfigApi,
 };
 use lean_types::init::prelude::{Name, NameView};
-use lean_types::lean::expr::{BinderInfo, Expr, ExprApi, ExprView, FVarId, MVarId};
+use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId, MVarId};
 use lean_types::lean::local_context::{LocalDecl, LocalDeclKind, LocalDeclView};
 use lean_types::lean::message::MessageData;
 use lean_types::prelude::*;

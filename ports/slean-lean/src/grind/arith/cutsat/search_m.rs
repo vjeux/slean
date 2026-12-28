@@ -9,7 +9,9 @@ use crate::grind::handles::{Res, config};
 use lean_obj::Nat;
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::expr::FVarId;
-use lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::{Case, CaseKind};
+use lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::{
+    Case, CaseApi, CaseKind, StateApi,
+};
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::{GoalM, SearchM};
 use lean_types::prelude::*;

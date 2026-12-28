@@ -11,16 +11,15 @@ use crate::core::rt::names::name as name_of;
 use crate::core::rt::names::name;
 use lean_obj::closure::Closure;
 use lean_obj::{Int, LArray, LString, Nat, Obj, Value};
-use lean_types::init::data::format::basic::{FlattenBehavior, Format, FormatApi, FormatView};
+use lean_types::init::data::format::basic::{FlattenBehavior, Format, FormatView};
 use lean_types::init::prelude::{
     Name, PosRaw, SourceInfo, SourceInfoView, SubstringRaw, Syntax, SyntaxView,
 };
-use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
 use lean_types::lean::exception::{Exception, ExceptionView};
 use lean_types::lean::pretty_printer::formatter::{
     ContextApi as _, FormatterState, FormatterStateApi,
 };
-use lean_types::lean::syntax::{Traverser, TraverserApi};
+use lean_types::lean::syntax::Traverser;
 use lean_types::monad::FormatterM;
 use lean_types::prelude::*;
 use slean_base::chars::{is_whitespace, trim_ascii_end, trim_ascii_start};
@@ -842,7 +841,7 @@ pub fn visit_atom(m: &mut FormatterM<'_>, k: Name) -> FResult<Obj> {
 // ---------------------------------------------------------------------------------------------
 // Symbols
 
-use lean_types::lean::message::{MessageData, MessageDataApi};
+use lean_types::lean::message::MessageData;
 
 /// `throwBacktrack`.
 pub fn throw_backtrack<T>() -> FResult<T> {

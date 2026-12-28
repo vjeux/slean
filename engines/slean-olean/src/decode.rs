@@ -571,7 +571,7 @@ impl<'a, S: TermSink> Decoder<'a, S> {
         Ok(self.exprs[&p.0])
     }
 
-    /// The constants the expression at `p` refers to, as `collect_consts` finds them in a decoded
+    /// The constants the expression at `p` refers to, as `slean_term::names_in` finds them in a decoded
     /// term (a projection's structure included), without decoding the expression: only the
     /// names of its constants (`visited`: a scratch set of objects).
     pub fn const_refs(

@@ -7,7 +7,7 @@ use lean_types::init::prelude::Name;
 use lean_types::init::system::cancel_token::CancelToken;
 use lean_types::lean::data::options::Options;
 use lean_types::lean::declaration::Declaration;
-use lean_types::lean::environment::{Exception, LeanEnvironment};
+use lean_types::lean::environment::{Exception, ExceptionApi, LeanEnvironment};
 
 type LOption<T> = lean_types::Option<T>;
 type Except<E, A> = lean_types::init::prelude::Except<E, A>;

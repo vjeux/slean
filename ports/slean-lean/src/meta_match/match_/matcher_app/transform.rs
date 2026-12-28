@@ -11,9 +11,7 @@ use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::level::Level;
-use lean_types::lean::meta::basic::ContextApi;
-use lean_types::lean::meta::r#match::matcher_app::basic::{MatcherApp, MatcherAppApi};
-use lean_types::lean::meta::r#match::matcher_info::MatcherInfoApi;
+use lean_types::lean::meta::r#match::matcher_app::basic::MatcherApp;
 use lean_types::prelude::*;
 
 names! {

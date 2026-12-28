@@ -18,6 +18,7 @@ use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::prelude::*;
 use lean_types::{List, Prod};
+use slean_rt::containers::asked;
 use slean_rt::containers::{TreeMapExt, TreeSetExt, name::quick_cmp};
 use std::cmp::Ordering;
 
@@ -195,6 +196,19 @@ pub fn simple_get_entries(
     s.fst().clone()
 }
 
+/// `SimplePersistentEnvExtension.getState ext env asyncMode asyncDecl`, for Lean code. (slean's own asks
+/// [`simple_state_ref`], and says itself what it asks the state for.)
+#[lean_obj::lean_export("Lean.SimplePersistentEnvExtension.getState", erased = [0, 1], lends = [4, 6], boxed, red_arg(x2, x3 borrowed, x4, x5 borrowed, x6), red_arg_boxed)]
+pub fn simple_get_state(
+    inst: Inhabited<Obj>,
+    ext: &Obj,
+    environment: &LeanEnvironment,
+    mode: &AsyncMode,
+    decl: &Name,
+) -> Obj {
+    crate::env::environment::given_state(lean_obj::Value::cast_ref(ext));
+    simple_state_ref(inst, ext, environment, mode, decl)
+}
 /// spec 031 FR99: `SimplePersistentEnvExtension.getState` for a caller that reads the state at the
 /// declaration `decl` only (a map keyed by declaration names, as `Match.Extension.getMatcherInfo?`
 /// reads it): recorded as a read of that key, not of the whole state.
@@ -212,8 +226,7 @@ pub fn simple_get_state_keyed(
 }
 /// `SimplePersistentEnvExtension.getState` on a borrowed environment (see
 /// `environment::persistent_state_ref`).
-#[lean_obj::lean_export("Lean.SimplePersistentEnvExtension.getState", erased = [0, 1], lends = [4, 6], boxed, red_arg(x2, x3 borrowed, x4, x5 borrowed, x6), red_arg_boxed)]
-pub fn simple_state_ref(
+pub(crate) fn simple_state_ref(
     inst: Inhabited<Obj>,
     ext: &Obj,
     environment: &LeanEnvironment,
@@ -476,6 +489,13 @@ pub fn map_find<T: lean_obj::Value>(
     )
 }
 
+/// Whether `ext` says where declarations stand (`declRangeExt`, or a copy of it), which an edit changes that adds one
+/// above them.
+fn is_places(ext: &MapDeclarationExtension<Obj>) -> bool {
+    let places = crate::lean_globals::lean::declaration_range::DECL_RANGE_EXT.get();
+    crate::env::environment::is_table(ext.to_persistent_env_extension(), places.as_obj())
+}
+
 /// [`map_find`] for Rust callers, the environment and the name borrowed: `f` gets the value found,
 /// lent, and nothing is cloned or allocated on the way (as [`is_tagged_ref`]).
 pub fn map_find_with<R>(
@@ -499,9 +519,14 @@ pub fn map_find_with<R>(
             );
             f(TreeMap::<Name, Obj>::cast_ref(&s).get(quick_cmp, decl))
         }
-        Some(m) => f(map_entry(ext, environment, &m, level, decl)
-            .as_ref()
-            .map(|e| e.snd())),
+        Some(m) => {
+            // (where one of the run's own stands is no question to its imports)
+            if asked::on() && is_places(ext) {
+                asked::place_of(decl);
+            }
+            let entry = map_entry(ext, environment, &m, level, decl);
+            f(entry.as_ref().map(|e| e.snd()))
+        }
     }
 }
 

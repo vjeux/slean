@@ -5,14 +5,11 @@
 use crate::core::rt::message::{format_text, of_format, of_text_string};
 use crate::core::rt::trace::{default_trace_result, trace, with_trace_node};
 use lean_obj::{LString, Value};
-use lean_types::init::data::format::basic::{Format, FormatApi};
-use lean_types::lean::core_m::{ColdApi, ContextApi};
+use lean_types::init::data::format::basic::Format;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::language::basic::{
-    DiagnosticsApi, ReportingRange, ReportingRangeApi, ReportingRangeView, SnapshotApi,
-    SnapshotTaskApi, SnapshotTree, SnapshotTreeApi,
+    ReportingRange, ReportingRangeApi, ReportingRangeView, SnapshotTree,
 };
-use lean_types::lean::syntax::RangeApi;
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
 

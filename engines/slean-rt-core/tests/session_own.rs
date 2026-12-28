@@ -773,6 +773,30 @@ fn what_a_task_sets_of_its_thread_stays_in_its_session() {
     );
 }
 
+/// spec 044 FR8: a run that has its process to itself, as a file of `verify-batch` has, gives it the priority that it asks for, as stock Lean's `lean` does: the
+/// system's own, which others see. (It was told so, and the system wasn't.)
+#[cfg(unix)]
+#[test]
+fn a_run_alone_in_its_process_gives_it_its_priority() {
+    in_a_child("a_run_alone_in_its_process_gives_it_its_priority", || {
+        let id = std::process::id();
+        // SAFETY: asks the system for a number.
+        let now = || unsafe { libc::getpriority(libc::PRIO_PROCESS, id as libc::id_t) };
+        let asks = (now() + 3).min(19);
+        session::Session::new()
+            .run(|| {
+                // SAFETY: two numbers; an owned `IO` result, released.
+                unsafe {
+                    let done = uv::system::lean_uv_os_setpriority(u64::from(id), i64::from(asks));
+                    assert!(lean_io_result_is_ok(done));
+                    lean_dec(done);
+                }
+            })
+            .unwrap();
+        assert_eq!(now(), asks);
+    });
+}
+
 /// spec 044 FR49: a run that shares a process is its child, as Lake's process has started it in stock Lean's
 /// build. Its priority is its own, by the id it was told too, and it is refused a signal to wait for,
 /// whose handler would be every run's.

@@ -8,7 +8,6 @@ type Res<T> = Result<T, lean_types::lean::exception::Exception>;
 use crate::core::rt::trace::TraceM;
 use lean_obj::{LString, Value};
 use lean_types::init::prelude::Name;
-use lean_types::lean::core_m::{ColdApi, ContextApi, StateApi};
 use lean_types::lean::message::MessageData;
 use lean_types::prelude::*;
 

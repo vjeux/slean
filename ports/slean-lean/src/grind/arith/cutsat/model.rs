@@ -18,6 +18,7 @@ use lean_types::init::data::rat::basic::Rat;
 use lean_types::init::meta_types::TransparencyMode;
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::expr::{Expr, ExprView};
+use lean_types::lean::meta::tactic::grind::arith::cutsat::to_int_info::ToIntTermInfoApi;
 use lean_types::lean::meta::tactic::grind::types::{ENode, Goal};
 use lean_types::monad::{GoalM, MetaM};
 use lean_types::prelude::*;

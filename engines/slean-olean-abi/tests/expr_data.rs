@@ -4,6 +4,7 @@
 
 // spec 004 FR54: Lean's CaDiCaL bindings, which slean-lean calls.
 use slean_cadical as _;
+use slean_lean_capi as _;
 use slean_olean_abi::externs::lean_compacted_region_read;
 use slean_rt::lean::*;
 use std::ffi::CStr;

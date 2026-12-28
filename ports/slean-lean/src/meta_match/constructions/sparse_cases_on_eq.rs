@@ -3,11 +3,9 @@
 
 use super::*;
 use crate::meta::expr_match::safe::app_args;
-use lean_types::lean::declaration::{ConstantValApi, TheoremVal, TheoremValApi};
+use lean_types::lean::declaration::TheoremVal;
 use lean_types::lean::level::Level;
 use lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnInfoApi;
-use lean_types::lean::meta::tactic::cases::CasesSubgoalApi;
-use lean_types::lean::meta::tactic::induction::InductionSubgoalApi;
 
 names! {
     NAT = "Nat";

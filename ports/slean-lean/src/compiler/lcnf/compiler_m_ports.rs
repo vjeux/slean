@@ -10,10 +10,10 @@ use crate::core::rt::core_m::CoreOps;
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{
-    Arg, Code, CodeDecl, CodeDeclView, Decl, DeclApi as _, DeclValueView, FunDecl, FunDeclApi as _,
-    LetDecl, LetDeclApi as _, LetValue, Param, ParamApi as _, Purity, SignatureApi as _,
+    Arg, Code, CodeDecl, CodeDeclView, Decl, DeclValueView, FunDecl, LetDecl, LetValue, Param,
+    Purity,
 };
-use lean_types::lean::compiler::lcnf::compiler_m::{ContextApi as _, Phase};
+use lean_types::lean::compiler::lcnf::compiler_m::Phase;
 use lean_types::lean::compiler::lcnf::config_options::ConfigOptions;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, FVarId};

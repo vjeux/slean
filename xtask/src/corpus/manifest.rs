@@ -73,6 +73,10 @@ pub struct Package {
     /// Its lakefile turns Lean's profiler on: the profiler's lines, which are other ones in each run, aren't compared (FR129).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub profiler: bool,
+    /// Tests of the project's own that `lake test` doesn't know, each as its arguments after `lake env` with blanks between: they run in the built
+    /// workspace, eight at once, and what each says is compared (FR135).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tests: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notes: Option<String>,
 }
@@ -161,6 +165,15 @@ pub fn validate(m: &Manifest) -> Result<(), String> {
             return Err(format!("{}: listed twice", p.name));
         }
         p.env_pairs()?;
+        // (each has a file of its own for what it says)
+        let named: std::collections::BTreeSet<String> =
+            p.tests.iter().map(|t| sanitize(t)).collect();
+        if p.tests.iter().any(|t| t.trim().is_empty()) || named.len() < p.tests.len() {
+            return Err(format!(
+                "{}: a test of its without a command, or one twice",
+                p.name
+            ));
+        }
     }
     Ok(())
 }
@@ -296,6 +309,18 @@ mod tests {
                 .contains("40-hex")
         );
         assert!(ok(vec![pkg("a/b", "main", gh)]).is_err());
+        // (a test of its own has a command, and is there once)
+        let tests = |tests: &[&str]| {
+            let tests = tests.iter().map(|t| t.to_string()).collect();
+            ok(vec![Package {
+                tests,
+                ..pkg("a/b", REV, gh)
+            }])
+            .is_ok()
+        };
+        assert!(tests(&["lean --run A.lean", "lean --run B.lean"]));
+        assert!(!tests(&["lean --run A.lean", "lean --run A.lean"]));
+        assert!(!tests(&[""]));
         assert!(
             ok(vec![pkg("a/b", REV, "https://intern.example.net/x")])
                 .unwrap_err()

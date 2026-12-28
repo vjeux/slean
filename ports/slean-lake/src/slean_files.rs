@@ -25,6 +25,20 @@ pub fn from_env_for(toolchain: &Toolchain) -> bool {
     from_env() && toolchain.is_own()
 }
 
+/// Whether Lake read `--olean` among its options in this process.
+static OLEAN_ASKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// spec 017 FR45: `lake --olean` is `SLEAN_PACK=0 lake`. Where Lake reads the option in a run that isn't one under that variable, the run ends, and
+/// `lake`'s `main` (slean-driver), which asks [`olean_asked`], runs the same command again under it.
+pub fn ask_for_olean() {
+    OLEAN_ASKED.store(true, std::sync::atomic::Ordering::SeqCst);
+}
+
+/// Whether this command is to run again under `SLEAN_PACK=0` ([`ask_for_olean`]).
+pub fn olean_asked() -> bool {
+    OLEAN_ASKED.load(std::sync::atomic::Ordering::SeqCst)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

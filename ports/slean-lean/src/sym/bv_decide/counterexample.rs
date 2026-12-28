@@ -10,14 +10,17 @@
 use crate::core::rt::message::{MessageData, of_str};
 use crate::meta::basic::MetaOps;
 use lean_obj::{HashEq, Int, LArray, Nat, Obj, Value};
-use lean_types::init::prelude::{BitVec, BitVecApi, Fin, FinApi, Name};
+use lean_types::init::prelude::{BitVec, Fin, Name};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::meta::tactic::bv_decide::counterexample::CounterExample;
+use lean_types::lean::meta::tactic::bv_decide::counterexample::{
+    CounterExample, CounterExampleApi,
+};
 use lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp;
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::lean_std::data::hash_set::basic::HashSet;
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
+
 use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{
     BVBit, BVBitApi, PackedBitVec, PackedBitVecApi,
 };

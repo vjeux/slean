@@ -4,11 +4,11 @@
 
 use lean_obj::{Nat, Value as _};
 use lean_types::init::prelude::Name;
-use lean_types::lean::core_m::{DeclNameGenerator, DeclNameGeneratorApi};
+use lean_types::lean::core_m::DeclNameGenerator;
 use lean_types::lean::data::options::Options;
 use lean_types::lean::exception::{Exception, ExceptionView};
 use lean_types::prelude::*;
-use lean_types::{List, Prod, ProdApi};
+use lean_types::{List, Prod};
 
 /// `DeclNameGenerator.ofPrefix namePrefix`.
 #[lean_obj::lean_export("Lean.DeclNameGenerator.ofPrefix")]

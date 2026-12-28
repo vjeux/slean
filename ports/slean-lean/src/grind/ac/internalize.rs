@@ -11,11 +11,11 @@ use super::util::{
 use crate::grind::handles::{Res, config, trace};
 use crate::m;
 use lean_obj::{Nat, Value};
-use lean_types::init::grind::ac::{Expr as AcExpr, ExprView as AcExprView};
+use lean_types::init::grind::ac::{Expr as AcExpr, ExprApi, ExprView as AcExprView};
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
 use lean_types::lean::meta::tactic::grind::ac::types::Struct;
 use lean_types::monad::{ACM, GoalM};
 use lean_types::prelude::*;

@@ -9,18 +9,14 @@ use crate::env::environment::{contains, contains_off_branch, contains_on_branch}
 use crate::data::data::name::{is_atomic, is_prefix_of};
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, LeanLazy, Obj, Value};
-use lean_types::init::prelude::{
-    Inhabited, InhabitedApi, MacroScopesView, MacroScopesViewApi, Name, NameApi, NameView,
-};
+use lean_types::init::prelude::{Inhabited, MacroScopesView, Name, NameView};
 use lean_types::lean::data::open_decl::{OpenDecl, OpenDeclView};
 use lean_types::lean::data::options::Options;
 use lean_types::lean::data::s_map::SMap;
-use lean_types::lean::environment::{
-    EnvExtension, EnvExtensionApi, LeanEnvironment, PersistentEnvExtension,
-    PersistentEnvExtensionApi,
-};
+use lean_types::lean::environment::{EnvExtension, LeanEnvironment, PersistentEnvExtension};
+use lean_types::lean::resolve_name::MonadResolveNameApi;
 use lean_types::prelude::*;
-use lean_types::{List, Prod, ProdApi};
+use lean_types::{List, Prod};
 use slean_base::hash::table::FxHashMap;
 use slean_rt::containers::SMapExt;
 
@@ -473,12 +469,7 @@ fn with_global_name_memo<R>(f: impl FnOnce(&mut Vec<GlobalNameMemo>) -> R) -> R 
 /// scopes it resolved names in (each session of a `lake build` worker left its module's, spec 044
 /// OQ2).
 fn release_global_name_memo() {
-    let old = GLOBAL_NAME_MEMO
-        .try_with_fresh(|m| m.try_borrow_mut().ok().map(|mut m| m.take()))
-        .ok()
-        .flatten();
-    // released outside the borrow (`take` forgot a stale memo)
-    drop(old);
+    let _ = GLOBAL_NAME_MEMO.try_with(slean_base::session_cache::SessionCache::clear);
 }
 
 /// `ResolveName.resolveGlobalName env opts ns openDecls id`, computed.
@@ -637,9 +628,7 @@ slean_base::session_cache! {
 
 /// spec 010 FR24: releases this thread's [`REV_ALIASES`] as a task manager's worker goes idle.
 fn release_rev_aliases() {
-    let old = REV_ALIASES.try_with_fresh(|r| r.try_borrow_mut().ok().map(|mut r| r.take()));
-    // (outside the borrow)
-    drop(old);
+    let _ = REV_ALIASES.try_with(slean_base::session_cache::SessionCache::clear);
 }
 
 /// `getRevAliases env e`: the aliases whose targets contain `e`, as `SMap.fold` comes to them (the
@@ -771,10 +760,10 @@ pub mod exports {
 /// dictionaries), as the compiled code builds them.
 pub mod reserved {
     use super::*;
-    use lean_types::init::prelude::{ApplicativeApi, BindApi, Monad, MonadApi, PureApi};
-    use lean_types::lean::environment::{MonadEnv, MonadEnvApi};
+    use lean_types::init::prelude::Monad;
+    use lean_types::lean::environment::MonadEnv;
     use lean_types::lean::exception::MonadError;
-    use lean_types::lean::message::{MessageData, MessageDataApi};
+    use lean_types::lean::message::MessageData;
 
     lean_obj::import! {
         pap fn ensure_lam_0_pap(reserved: Obj, pure: Obj, inst_monad: Obj, inst_error: Obj, decl: Obj) -> Closure = "l_Lean_ensureReservedNameAvailable___redArg___lam__0" / 6;
@@ -859,12 +848,8 @@ pub mod reserved {
 /// closure of its compiled lambda, exported from here.
 pub mod namespaces {
     use super::*;
-    use lean_types::ListApi;
-    use lean_types::init::prelude::{
-        ApplicativeApi, BindApi, Monad, MonadApi, MonadRefApi, PreresolvedView, PureApi, Syntax,
-        SyntaxView,
-    };
-    use lean_types::lean::environment::{MonadEnv, MonadEnvApi};
+    use lean_types::init::prelude::{Monad, MonadRefApi, PreresolvedView, Syntax, SyntaxView};
+    use lean_types::lean::environment::MonadEnv;
     use lean_types::lean::exception::{MonadError, MonadErrorApi};
     use lean_types::lean::message::MessageData;
     use lean_types::lean::resolve_name::MonadResolveName;
@@ -1146,9 +1131,9 @@ pub mod namespaces {
 /// its compiled lambda, exported from here.
 pub mod global {
     use super::*;
-    use lean_types::init::prelude::{ApplicativeApi, BindApi, Monad, MonadApi, PureApi};
+    use lean_types::init::prelude::Monad;
     use lean_types::lean::data::options::MonadOptions;
-    use lean_types::lean::environment::{MonadEnv, MonadEnvApi};
+    use lean_types::lean::environment::MonadEnv;
     use lean_types::lean::message::MessageData;
 
     lean_obj::global! {
@@ -1264,7 +1249,7 @@ pub mod global {
     /// The exported lambdas.
     pub mod lambdas {
         use super::*;
-        use lean_types::lean::resolve_name::{MonadResolveName, MonadResolveNameApi};
+        use lean_types::lean::resolve_name::MonadResolveName;
 
         /// `checkPrivateInPublic`'s test and warning.
         #[allow(clippy::too_many_arguments)]
@@ -1546,9 +1531,7 @@ pub mod global {
 /// as the compiled code builds them.
 pub mod consts {
     use super::*;
-    use lean_types::init::prelude::{
-        ApplicativeApi, BindApi, Monad, MonadApi, MonadRefApi, PureApi, Syntax,
-    };
+    use lean_types::init::prelude::{Monad, MonadRefApi, Syntax};
     use lean_types::lean::environment::MonadEnv;
     use lean_types::lean::exception::{MonadError, MonadErrorApi};
     use lean_types::lean::message::MessageData;
@@ -1850,10 +1833,7 @@ pub mod consts {
 /// (Lean/ResolveName.lean, over the caller's dictionaries), as the compiled code builds them.
 pub mod const_stx {
     use super::*;
-    use lean_types::init::prelude::{
-        ApplicativeApi, BindApi, Monad, MonadApi, MonadRefApi, PreresolvedView, PureApi, Syntax,
-        SyntaxView,
-    };
+    use lean_types::init::prelude::{Monad, MonadRefApi, PreresolvedView, Syntax, SyntaxView};
     use lean_types::lean::environment::MonadEnv;
     use lean_types::lean::exception::{MonadError, MonadErrorApi};
     use lean_types::lean::message::MessageData;
@@ -2010,9 +1990,9 @@ pub mod const_stx {
 /// `instMonadResolveNameOfMonadLift`, as the compiled code builds them.
 pub mod inaccessible {
     use super::*;
-    use lean_types::init::prelude::{ApplicativeApi, BindApi, Monad, MonadApi, PureApi};
+    use lean_types::init::prelude::Monad;
     use lean_types::lean::data::options::MonadOptions;
-    use lean_types::lean::environment::{MonadEnv, MonadEnvApi};
+    use lean_types::lean::environment::MonadEnv;
     use lean_types::lean::log::MonadLog;
     use lean_types::lean::message::AddMessageContext;
 
@@ -2214,9 +2194,7 @@ pub mod local_name {
 
     use super::*;
     use crate::data::vocab::local_context as ld;
-    use lean_types::init::prelude::{
-        ApplicativeApi, BindApi, MacroScopesView, MacroScopesViewApi, Monad, MonadApi, PureApi,
-    };
+    use lean_types::init::prelude::{MacroScopesView, Monad};
     use lean_types::lean::data::options::MonadOptions;
     use lean_types::lean::environment::MonadEnv;
     use lean_types::lean::local_context::{LocalContext, LocalDecl};
@@ -2821,9 +2799,7 @@ pub mod local_name {
 /// with the same results.
 pub mod unresolve {
     use super::*;
-    use lean_types::init::prelude::{
-        ApplicativeApi, BindApi, MacroScopesView, MacroScopesViewApi, Monad, MonadApi, PureApi,
-    };
+    use lean_types::init::prelude::{MacroScopesView, Monad};
     use lean_types::lean::data::options::MonadOptions;
     use lean_types::lean::environment::MonadEnv;
     use lean_types::lean::log::MonadLog;

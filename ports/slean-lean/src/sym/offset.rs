@@ -9,7 +9,7 @@ use lean_obj::{Nat, Obj};
 use lean_types::Option as LOption;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::meta::sym::offset::{Offset, OffsetView};
+use lean_types::lean::meta::sym::offset::{Offset, OffsetApi, OffsetView};
 use lean_types::prelude::*;
 
 names! {

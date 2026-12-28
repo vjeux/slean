@@ -1,0 +1,3676 @@
+Edits that only add, by perf-kernel's reading of spec 043 FR34 (Dec 27).
+
+--! case how large A's file is
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let env ← getEnv
+  let i := (env.getModuleIdx? `A).get!.toNat
+  logInfo m!"{(env.header.regions.map (·.size.toNat)).foldl (· + ·) 0} {i}"
+--! then
+--! more 40 A.lean
+theorem n# (x : Nat) : x + # = x + # := rfl
+
+--! case how large A's file is, evaluated
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  for r in (← getEnv).header.regions do
+    if r.filePath.toString.endsWith "A.olean" then logInfo m!"{r.size}"
+--! then
+--! more 40 A.lean
+theorem n# (x : Nat) : x + # = x + # := rfl
+
+--! case a region's base address by a pattern
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  for r in (← getEnv).header.regions do
+    match r with
+    | {size, filePath, ..} => if filePath.toString.endsWith "A.olean" then logInfo m!"{size > 0}"
+--! then
+--! more 40 A.lean
+theorem n# (x : Nat) : x + # = x + # := rfl
+
+--! case map₁ taken by the getter as a function value
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+@[noinline] def app (f : ConstMap → Std.HashMap Name ConstantInfo) (c : ConstMap) : Nat := (f c).size
+run_cmd logInfo m!"{app SMap.map₁ (← getEnv).constants}"
+--! then
+--! more A.lean
+theorem n (x : Nat) : x + 0 = x := rfl
+
+--! case a module's names by the getter as a function value
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+@[noinline] def app (f : ModuleData → Array Name) (d : ModuleData) : Nat := (f d).size
+run_cmd logInfo m!"{(← getEnv).header.moduleData.map (app ModuleData.constNames) |>.foldl (· + ·) 0}"
+--! then
+--! more A.lean
+theorem n (x : Nat) : x + 0 = x := rfl
+
+--! case Array.map with the getter itself
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd logInfo m!"{((← getEnv).header.moduleData.map ModuleData.constNames).foldl (fun n a => n + a.size) 0}"
+--! then
+--! more A.lean
+theorem n (x : Nat) : x + 0 = x := rfl
+
+--! case extra names of a module
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd logInfo m!"{((← getEnv).header.moduleData.map ModuleData.extraConstNames).foldl (fun n a => n + a.size) 0}"
+--! then
+--! more A.lean
+def n (l : List Nat) := l.map (· * 3)
+
+--! case an initializer that reads the environment's variable
+--! kept
+--! file P.lean
+import Lean
+open Lean
+initialize what : IO.Ref (Option String) ← do IO.mkRef (← IO.getEnv "HOME")
+--! file A.lean
+import P
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Elab Command
+run_cmd logInfo m!"{(← what.get).isSome}"
+--! then
+--! more A.lean
+theorem n (x : Nat) : x + 0 = x := rfl
+
+--! case constants iterated by `iter`
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd logInfo m!"{(← getEnv).constants.map₁.iter.length}"
+--! then
+--! more A.lean
+theorem n (x : Nat) : x + 0 = x := rfl
+
+--! case a name asked by a program with the thread's memo
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let env ← getEnv
+  let ts := (List.range 40).map fun _ => Task.spawn fun _ => (env.find? `nn).isSome
+  logInfo m!"{ts.map (·.get)}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case the file by its path of the search path
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let sp ← searchPathRef.get
+  let some f ← sp.findWithExt "olean" `A | logInfo m!"none"
+  logInfo m!"{(← f.metadata).byteSize}"
+--! then
+--! more 40 A.lean
+theorem n# (x : Nat) : x + # = x + # := rfl
+
+--! case unsafeCast of the environment
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+unsafe structure Fake where
+  base : NonScalar
+  rest : NonScalar
+unsafe structure FakeV where
+  priv : Kernel.Environment
+  pub : Kernel.Environment
+unsafe def f (e : Environment) : Nat :=
+  let x : Fake := unsafeCast e
+  let v : FakeV := unsafeCast x.base
+  let ⟨_, m, _⟩ := v.priv.constants
+  m.size
+@[implemented_by f] opaque f1 (e : Environment) : Nat
+run_cmd logInfo m!"{f1 (← getEnv)}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case a hash map of the imports taken into a pair first
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let env ← getEnv
+  let p := (env.constants, 1)
+  let ⟨⟨_, m, _⟩, _⟩ := p
+  logInfo m!"{m.size}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case the map given to a function that is compiled
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+@[noinline] def cnt (c : ConstMap) : Nat := match c with | ⟨_, m, _⟩ => m.size
+run_cmd do
+  let mut s := 0
+  for _ in [0:20000] do s := s + (if cnt (← getEnv).constants > 0 then 1 else 0)
+  logInfo m!"{cnt (← getEnv).constants}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case a name looked for in the map that a pattern gave
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let ⟨_, m, _⟩ := (← getEnv).constants
+  logInfo m!"{m.contains `nn}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case a name looked for in the map, get?
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let ⟨_, m, _⟩ := (← getEnv).constants
+  logInfo m!"{(m.get? `nn).isSome} {(m[`nn]?).isSome} {m.getD `nn default |>.name}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case the raw buckets of the map
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let ⟨_, m, _⟩ := (← getEnv).constants
+  logInfo m!"{m.inner.inner.buckets.size} {m.inner.inner.size}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case the raw size after a round through Id
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let m := (← getEnv).toKernelEnv.constants.map₁
+  let k := m.inner.inner
+  logInfo m!"{k.size}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case const2ModIdx: a name in it
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let m := (← getEnv).toKernelEnv.const2ModIdx
+  logInfo m!"{m.contains `nn}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case all states of extensions by toKernelEnv
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+open private Kernel.Environment.extensions in
+run_cmd do
+  logInfo m!"{(← getEnv).toKernelEnv.extensions.size}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case a reserved name of a new one
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd liftTermElabM do
+  logInfo m!"{(← getEnv).containsOnBranch `nn.eq_1} {isReservedName (← getEnv) `nn.eq_1}"
+--! then
+--! more A.lean
+def nn (x : Nat) : Nat := x + 1
+
+--! case realizeGlobalConst of a new one
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd liftTermElabM do
+  try logInfo m!"{← realizeGlobalConst (mkIdent `nn.eq_1)}" catch _ => logInfo "no"
+--! then
+--! more A.lean
+def nn (x : Nat) : Nat := x + 1
+
+--! case an autobound implicit that gets a meaning
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+theorem bb (x : nn) : x = x := rfl
+#print bb
+--! then
+--! more A.lean
+abbrev nn := Nat
+
+--! case open of a namespace that is new
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+namespace NN
+theorem y : True := trivial
+end NN
+open NN in
+#check y
+open NN
+#check x
+--! then
+--! more A.lean
+theorem NN.x : True := trivial
+
+--! case a new name shadows one behind an open
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+open Nat in
+#check succ_le
+--! then
+--! more A.lean
+theorem succ_le : True := trivial
+
+--! case a new name that is longer, with a namespace
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+namespace Foo
+def u := g []
+#print u
+end Foo
+--! then
+--! more A.lean
+def Foo.g (l : List Nat) : Nat := l.length + 1
+
+--! case an instance found by name search
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+example : Inhabited Nat := inferInstance
+#check (default : Nat)
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case dot notation finds a new function
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+def v (l : List Nat) := l.zzz
+--! then
+--! more A.lean
+def List.zzz (l : List Nat) : Nat := l.length
+
+--! case dot notation finds a new function, tried
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+#check_failure ([1] : List Nat).zzz
+--! then
+--! more A.lean
+def List.zzz (l : List Nat) : Nat := l.length
+
+--! case a message lists names that end in a word
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+#check_failure ([1] : List Nat).zzz
+--! then
+--! more A.lean
+def Array.zzz (l : Array Nat) : Nat := l.size
+
+--! case a tactic by exact?
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+example (a b : Nat) (h : a ≤ b) : a ≤ b + g [] := by exact?
+--! then
+--! more A.lean
+theorem nn (a b : Nat) (h : a ≤ b) : a ≤ b + g [] := by simp [g]; exact h
+
+--! case decide on a new thing
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+example : (3 : Nat) < 5 := by decide
+example : g [1,2] = 2 := by decide
+example : g [1,2] = 2 := by native_decide
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case #eval of an expression
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+#eval g [1,2,3]
+#eval (g [1,2,3], "x")
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case deriving handlers
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+structure S where
+  a : Nat
+  b : List Nat
+  deriving Repr, BEq, Hashable, DecidableEq, Inhabited, Ord
+#eval ({a := 1, b := [2]} : S)
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case deriving where the instance name is taken
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+structure S where
+  a : Nat
+  deriving Repr
+#eval ({a := 1} : S)
+#check instReprS
+--! then
+--! more A.lean
+def instReprS : Nat := 1
+
+--! case where the instance name is made up from a new name
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+instance : ToString (List Unit) := ⟨fun _ => "u"⟩
+#eval toString [()]
+run_cmd do
+  let ns := (← getEnv).constants.map₂.toList.map (·.1) |>.filter (fun n => !n.isInternal)
+  logInfo m!"{ns.length} {ns.any (·.toString.endsWith "1")}"
+--! then
+--! more A.lean
+def instToStringListUnit : Nat := 1
+
+--! case mutual and well founded, with helpers
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+mutual
+def ev : Nat → Bool | 0 => true | n+1 => od n
+def od : Nat → Bool | 0 => false | n+1 => ev n
+end
+def cc (n : Nat) : Nat := if n < 2 then n else cc (n / 2) + cc (n - 1)
+termination_by n
+#print axioms cc
+#eval cc 9
+theorem x1 : ev 0 = true := by simp [ev]
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case a helper that is taken: cc._unary
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+def cc (n m : Nat) : Nat := if n < 2 then m else cc (n / 2) (m + 1)
+termination_by n
+#print axioms cc
+#eval cc 9 1
+--! then
+--! more A.lean
+theorem cc._unary : True := trivial
+
+--! case a helper that is taken: cc.match_1
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+def cc : List Nat → Nat | [] => 0 | [a] => a | _ => 3
+#eval cc [1]
+#print cc
+--! then
+--! more A.lean
+theorem cc.match_1 : True := trivial
+
+--! case a helper that is taken: x1._simp_1
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+@[simp] theorem x1 (n : Nat) : g [n] = 1 := rfl
+example : g [3] = 1 := by simp
+run_cmd do
+  let ns := (← getEnv).constants.map₂.toList.map (·.1)
+  logInfo m!"{ns.length}"
+--! then
+--! more A.lean
+theorem x1._simp_1 : True := trivial
+
+--! case the count of auxiliary names
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+example : g [1] = 1 ∧ True := by constructor <;> first | rfl | trivial
+theorem x2 : g [1] = 1 ∧ (∀ n : Nat, n = n) := ⟨rfl, fun _ => rfl⟩
+#print x2
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case how many files the imports have, by regions
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd logInfo m!"{(← getEnv).header.regions.size}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case regions through the kernel environment
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let h := (← getEnv).toKernelEnv.header
+  let mut s := 0
+  for r in h.regions do if r.filePath.toString.endsWith "A.olean" then s := s + r.size.toNat
+  logInfo m!"{s}"
+--! then
+--! more A.lean
+theorem n0 (x : Nat) : x + 0 = x + 0 := rfl
+theorem n1 (x : Nat) : x + 1 = x + 1 := rfl
+theorem n2 (x : Nat) : x + 2 = x + 2 := rfl
+theorem n3 (x : Nat) : x + 3 = x + 3 := rfl
+theorem n4 (x : Nat) : x + 4 = x + 4 := rfl
+theorem n5 (x : Nat) : x + 5 = x + 5 := rfl
+theorem n6 (x : Nat) : x + 6 = x + 6 := rfl
+theorem n7 (x : Nat) : x + 7 = x + 7 := rfl
+theorem n8 (x : Nat) : x + 8 = x + 8 := rfl
+theorem n9 (x : Nat) : x + 9 = x + 9 := rfl
+theorem n10 (x : Nat) : x + 10 = x + 10 := rfl
+theorem n11 (x : Nat) : x + 11 = x + 11 := rfl
+theorem n12 (x : Nat) : x + 12 = x + 12 := rfl
+theorem n13 (x : Nat) : x + 13 = x + 13 := rfl
+theorem n14 (x : Nat) : x + 14 = x + 14 := rfl
+theorem n15 (x : Nat) : x + 15 = x + 15 := rfl
+theorem n16 (x : Nat) : x + 16 = x + 16 := rfl
+theorem n17 (x : Nat) : x + 17 = x + 17 := rfl
+theorem n18 (x : Nat) : x + 18 = x + 18 := rfl
+theorem n19 (x : Nat) : x + 19 = x + 19 := rfl
+theorem n20 (x : Nat) : x + 20 = x + 20 := rfl
+theorem n21 (x : Nat) : x + 21 = x + 21 := rfl
+theorem n22 (x : Nat) : x + 22 = x + 22 := rfl
+theorem n23 (x : Nat) : x + 23 = x + 23 := rfl
+theorem n24 (x : Nat) : x + 24 = x + 24 := rfl
+theorem n25 (x : Nat) : x + 25 = x + 25 := rfl
+theorem n26 (x : Nat) : x + 26 = x + 26 := rfl
+theorem n27 (x : Nat) : x + 27 = x + 27 := rfl
+theorem n28 (x : Nat) : x + 28 = x + 28 := rfl
+theorem n29 (x : Nat) : x + 29 = x + 29 := rfl
+theorem n30 (x : Nat) : x + 30 = x + 30 := rfl
+theorem n31 (x : Nat) : x + 31 = x + 31 := rfl
+theorem n32 (x : Nat) : x + 32 = x + 32 := rfl
+theorem n33 (x : Nat) : x + 33 = x + 33 := rfl
+theorem n34 (x : Nat) : x + 34 = x + 34 := rfl
+theorem n35 (x : Nat) : x + 35 = x + 35 := rfl
+theorem n36 (x : Nat) : x + 36 = x + 36 := rfl
+theorem n37 (x : Nat) : x + 37 = x + 37 := rfl
+theorem n38 (x : Nat) : x + 38 = x + 38 := rfl
+theorem n39 (x : Nat) : x + 39 = x + 39 := rfl
+
+--! case regions of readModuleData
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let f ← findOLean `A
+  let (d, r) ← readModuleData f
+  logInfo m!"{d.constNames.size} {r.size}"
+--! then
+--! more A.lean
+theorem n0 (x : Nat) : x + 0 = x + 0 := rfl
+theorem n1 (x : Nat) : x + 1 = x + 1 := rfl
+theorem n2 (x : Nat) : x + 2 = x + 2 := rfl
+theorem n3 (x : Nat) : x + 3 = x + 3 := rfl
+theorem n4 (x : Nat) : x + 4 = x + 4 := rfl
+theorem n5 (x : Nat) : x + 5 = x + 5 := rfl
+theorem n6 (x : Nat) : x + 6 = x + 6 := rfl
+theorem n7 (x : Nat) : x + 7 = x + 7 := rfl
+theorem n8 (x : Nat) : x + 8 = x + 8 := rfl
+theorem n9 (x : Nat) : x + 9 = x + 9 := rfl
+theorem n10 (x : Nat) : x + 10 = x + 10 := rfl
+theorem n11 (x : Nat) : x + 11 = x + 11 := rfl
+theorem n12 (x : Nat) : x + 12 = x + 12 := rfl
+theorem n13 (x : Nat) : x + 13 = x + 13 := rfl
+theorem n14 (x : Nat) : x + 14 = x + 14 := rfl
+theorem n15 (x : Nat) : x + 15 = x + 15 := rfl
+theorem n16 (x : Nat) : x + 16 = x + 16 := rfl
+theorem n17 (x : Nat) : x + 17 = x + 17 := rfl
+theorem n18 (x : Nat) : x + 18 = x + 18 := rfl
+theorem n19 (x : Nat) : x + 19 = x + 19 := rfl
+theorem n20 (x : Nat) : x + 20 = x + 20 := rfl
+theorem n21 (x : Nat) : x + 21 = x + 21 := rfl
+theorem n22 (x : Nat) : x + 22 = x + 22 := rfl
+theorem n23 (x : Nat) : x + 23 = x + 23 := rfl
+theorem n24 (x : Nat) : x + 24 = x + 24 := rfl
+theorem n25 (x : Nat) : x + 25 = x + 25 := rfl
+theorem n26 (x : Nat) : x + 26 = x + 26 := rfl
+theorem n27 (x : Nat) : x + 27 = x + 27 := rfl
+theorem n28 (x : Nat) : x + 28 = x + 28 := rfl
+theorem n29 (x : Nat) : x + 29 = x + 29 := rfl
+theorem n30 (x : Nat) : x + 30 = x + 30 := rfl
+theorem n31 (x : Nat) : x + 31 = x + 31 := rfl
+theorem n32 (x : Nat) : x + 32 = x + 32 := rfl
+theorem n33 (x : Nat) : x + 33 = x + 33 := rfl
+theorem n34 (x : Nat) : x + 34 = x + 34 := rfl
+theorem n35 (x : Nat) : x + 35 = x + 35 := rfl
+theorem n36 (x : Nat) : x + 36 = x + 36 := rfl
+theorem n37 (x : Nat) : x + 37 = x + 37 := rfl
+theorem n38 (x : Nat) : x + 38 = x + 38 := rfl
+theorem n39 (x : Nat) : x + 39 = x + 39 := rfl
+
+--! case readModuleDataParts: how large the file is
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let f : System.FilePath := ((← IO.getEnv "LEAN_PATH").getD "") / "A.olean"
+  let ps ← readModuleDataParts #[f]
+  logInfo m!"{ps.map (·.2.size)}"
+--! then
+--! more A.lean
+theorem n0 (x : Nat) : x + 0 = x + 0 := rfl
+theorem n1 (x : Nat) : x + 1 = x + 1 := rfl
+theorem n2 (x : Nat) : x + 2 = x + 2 := rfl
+theorem n3 (x : Nat) : x + 3 = x + 3 := rfl
+theorem n4 (x : Nat) : x + 4 = x + 4 := rfl
+theorem n5 (x : Nat) : x + 5 = x + 5 := rfl
+theorem n6 (x : Nat) : x + 6 = x + 6 := rfl
+theorem n7 (x : Nat) : x + 7 = x + 7 := rfl
+theorem n8 (x : Nat) : x + 8 = x + 8 := rfl
+theorem n9 (x : Nat) : x + 9 = x + 9 := rfl
+theorem n10 (x : Nat) : x + 10 = x + 10 := rfl
+theorem n11 (x : Nat) : x + 11 = x + 11 := rfl
+theorem n12 (x : Nat) : x + 12 = x + 12 := rfl
+theorem n13 (x : Nat) : x + 13 = x + 13 := rfl
+theorem n14 (x : Nat) : x + 14 = x + 14 := rfl
+theorem n15 (x : Nat) : x + 15 = x + 15 := rfl
+theorem n16 (x : Nat) : x + 16 = x + 16 := rfl
+theorem n17 (x : Nat) : x + 17 = x + 17 := rfl
+theorem n18 (x : Nat) : x + 18 = x + 18 := rfl
+theorem n19 (x : Nat) : x + 19 = x + 19 := rfl
+theorem n20 (x : Nat) : x + 20 = x + 20 := rfl
+theorem n21 (x : Nat) : x + 21 = x + 21 := rfl
+theorem n22 (x : Nat) : x + 22 = x + 22 := rfl
+theorem n23 (x : Nat) : x + 23 = x + 23 := rfl
+theorem n24 (x : Nat) : x + 24 = x + 24 := rfl
+theorem n25 (x : Nat) : x + 25 = x + 25 := rfl
+theorem n26 (x : Nat) : x + 26 = x + 26 := rfl
+theorem n27 (x : Nat) : x + 27 = x + 27 := rfl
+theorem n28 (x : Nat) : x + 28 = x + 28 := rfl
+theorem n29 (x : Nat) : x + 29 = x + 29 := rfl
+theorem n30 (x : Nat) : x + 30 = x + 30 := rfl
+theorem n31 (x : Nat) : x + 31 = x + 31 := rfl
+theorem n32 (x : Nat) : x + 32 = x + 32 := rfl
+theorem n33 (x : Nat) : x + 33 = x + 33 := rfl
+theorem n34 (x : Nat) : x + 34 = x + 34 := rfl
+theorem n35 (x : Nat) : x + 35 = x + 35 := rfl
+theorem n36 (x : Nat) : x + 36 = x + 36 := rfl
+theorem n37 (x : Nat) : x + 37 = x + 37 := rfl
+theorem n38 (x : Nat) : x + 38 = x + 38 := rfl
+theorem n39 (x : Nat) : x + 39 = x + 39 := rfl
+
+--! case readModuleDataParts: how many names
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let f : System.FilePath := ((← IO.getEnv "LEAN_PATH").getD "") / "A.olean"
+  let ps ← readModuleDataParts #[f]
+  logInfo m!"{ps.map (·.1.constNames.size)}"
+--! then
+--! more A.lean
+theorem n0 (x : Nat) : x + 0 = x + 0 := rfl
+theorem n1 (x : Nat) : x + 1 = x + 1 := rfl
+theorem n2 (x : Nat) : x + 2 = x + 2 := rfl
+theorem n3 (x : Nat) : x + 3 = x + 3 := rfl
+theorem n4 (x : Nat) : x + 4 = x + 4 := rfl
+theorem n5 (x : Nat) : x + 5 = x + 5 := rfl
+theorem n6 (x : Nat) : x + 6 = x + 6 := rfl
+theorem n7 (x : Nat) : x + 7 = x + 7 := rfl
+theorem n8 (x : Nat) : x + 8 = x + 8 := rfl
+theorem n9 (x : Nat) : x + 9 = x + 9 := rfl
+theorem n10 (x : Nat) : x + 10 = x + 10 := rfl
+theorem n11 (x : Nat) : x + 11 = x + 11 := rfl
+theorem n12 (x : Nat) : x + 12 = x + 12 := rfl
+theorem n13 (x : Nat) : x + 13 = x + 13 := rfl
+theorem n14 (x : Nat) : x + 14 = x + 14 := rfl
+theorem n15 (x : Nat) : x + 15 = x + 15 := rfl
+theorem n16 (x : Nat) : x + 16 = x + 16 := rfl
+theorem n17 (x : Nat) : x + 17 = x + 17 := rfl
+theorem n18 (x : Nat) : x + 18 = x + 18 := rfl
+theorem n19 (x : Nat) : x + 19 = x + 19 := rfl
+theorem n20 (x : Nat) : x + 20 = x + 20 := rfl
+theorem n21 (x : Nat) : x + 21 = x + 21 := rfl
+theorem n22 (x : Nat) : x + 22 = x + 22 := rfl
+theorem n23 (x : Nat) : x + 23 = x + 23 := rfl
+theorem n24 (x : Nat) : x + 24 = x + 24 := rfl
+theorem n25 (x : Nat) : x + 25 = x + 25 := rfl
+theorem n26 (x : Nat) : x + 26 = x + 26 := rfl
+theorem n27 (x : Nat) : x + 27 = x + 27 := rfl
+theorem n28 (x : Nat) : x + 28 = x + 28 := rfl
+theorem n29 (x : Nat) : x + 29 = x + 29 := rfl
+theorem n30 (x : Nat) : x + 30 = x + 30 := rfl
+theorem n31 (x : Nat) : x + 31 = x + 31 := rfl
+theorem n32 (x : Nat) : x + 32 = x + 32 := rfl
+theorem n33 (x : Nat) : x + 33 = x + 33 := rfl
+theorem n34 (x : Nat) : x + 34 = x + 34 := rfl
+theorem n35 (x : Nat) : x + 35 = x + 35 := rfl
+theorem n36 (x : Nat) : x + 36 = x + 36 := rfl
+theorem n37 (x : Nat) : x + 37 = x + 37 := rfl
+theorem n38 (x : Nat) : x + 38 = x + 38 := rfl
+theorem n39 (x : Nat) : x + 39 = x + 39 := rfl
+
+--! case readModuleDataParts: the entries of a table
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let f : System.FilePath := ((← IO.getEnv "LEAN_PATH").getD "") / "A.olean"
+  let ps ← readModuleDataParts #[f]
+  logInfo m!"{ps.map (·.1.entries.map (·.2.size))}"
+--! then
+--! more A.lean
+theorem n0 (x : Nat) : x + 0 = x + 0 := rfl
+theorem n1 (x : Nat) : x + 1 = x + 1 := rfl
+theorem n2 (x : Nat) : x + 2 = x + 2 := rfl
+theorem n3 (x : Nat) : x + 3 = x + 3 := rfl
+theorem n4 (x : Nat) : x + 4 = x + 4 := rfl
+theorem n5 (x : Nat) : x + 5 = x + 5 := rfl
+theorem n6 (x : Nat) : x + 6 = x + 6 := rfl
+theorem n7 (x : Nat) : x + 7 = x + 7 := rfl
+theorem n8 (x : Nat) : x + 8 = x + 8 := rfl
+theorem n9 (x : Nat) : x + 9 = x + 9 := rfl
+theorem n10 (x : Nat) : x + 10 = x + 10 := rfl
+theorem n11 (x : Nat) : x + 11 = x + 11 := rfl
+theorem n12 (x : Nat) : x + 12 = x + 12 := rfl
+theorem n13 (x : Nat) : x + 13 = x + 13 := rfl
+theorem n14 (x : Nat) : x + 14 = x + 14 := rfl
+theorem n15 (x : Nat) : x + 15 = x + 15 := rfl
+theorem n16 (x : Nat) : x + 16 = x + 16 := rfl
+theorem n17 (x : Nat) : x + 17 = x + 17 := rfl
+theorem n18 (x : Nat) : x + 18 = x + 18 := rfl
+theorem n19 (x : Nat) : x + 19 = x + 19 := rfl
+theorem n20 (x : Nat) : x + 20 = x + 20 := rfl
+theorem n21 (x : Nat) : x + 21 = x + 21 := rfl
+theorem n22 (x : Nat) : x + 22 = x + 22 := rfl
+theorem n23 (x : Nat) : x + 23 = x + 23 := rfl
+theorem n24 (x : Nat) : x + 24 = x + 24 := rfl
+theorem n25 (x : Nat) : x + 25 = x + 25 := rfl
+theorem n26 (x : Nat) : x + 26 = x + 26 := rfl
+theorem n27 (x : Nat) : x + 27 = x + 27 := rfl
+theorem n28 (x : Nat) : x + 28 = x + 28 := rfl
+theorem n29 (x : Nat) : x + 29 = x + 29 := rfl
+theorem n30 (x : Nat) : x + 30 = x + 30 := rfl
+theorem n31 (x : Nat) : x + 31 = x + 31 := rfl
+theorem n32 (x : Nat) : x + 32 = x + 32 := rfl
+theorem n33 (x : Nat) : x + 33 = x + 33 := rfl
+theorem n34 (x : Nat) : x + 34 = x + 34 := rfl
+theorem n35 (x : Nat) : x + 35 = x + 35 := rfl
+theorem n36 (x : Nat) : x + 36 = x + 36 := rfl
+theorem n37 (x : Nat) : x + 37 = x + 37 := rfl
+theorem n38 (x : Nat) : x + 38 = x + 38 := rfl
+theorem n39 (x : Nat) : x + 39 = x + 39 := rfl
+
+--! case readModuleData: how large the file is
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let f : System.FilePath := ((← IO.getEnv "LEAN_PATH").getD "") / "A.olean"
+  let ps ← readModuleData f
+  logInfo m!"{ps.2.size}"
+--! then
+--! more A.lean
+theorem n0 (x : Nat) : x + 0 = x + 0 := rfl
+theorem n1 (x : Nat) : x + 1 = x + 1 := rfl
+theorem n2 (x : Nat) : x + 2 = x + 2 := rfl
+theorem n3 (x : Nat) : x + 3 = x + 3 := rfl
+theorem n4 (x : Nat) : x + 4 = x + 4 := rfl
+theorem n5 (x : Nat) : x + 5 = x + 5 := rfl
+theorem n6 (x : Nat) : x + 6 = x + 6 := rfl
+theorem n7 (x : Nat) : x + 7 = x + 7 := rfl
+theorem n8 (x : Nat) : x + 8 = x + 8 := rfl
+theorem n9 (x : Nat) : x + 9 = x + 9 := rfl
+theorem n10 (x : Nat) : x + 10 = x + 10 := rfl
+theorem n11 (x : Nat) : x + 11 = x + 11 := rfl
+theorem n12 (x : Nat) : x + 12 = x + 12 := rfl
+theorem n13 (x : Nat) : x + 13 = x + 13 := rfl
+theorem n14 (x : Nat) : x + 14 = x + 14 := rfl
+theorem n15 (x : Nat) : x + 15 = x + 15 := rfl
+theorem n16 (x : Nat) : x + 16 = x + 16 := rfl
+theorem n17 (x : Nat) : x + 17 = x + 17 := rfl
+theorem n18 (x : Nat) : x + 18 = x + 18 := rfl
+theorem n19 (x : Nat) : x + 19 = x + 19 := rfl
+theorem n20 (x : Nat) : x + 20 = x + 20 := rfl
+theorem n21 (x : Nat) : x + 21 = x + 21 := rfl
+theorem n22 (x : Nat) : x + 22 = x + 22 := rfl
+theorem n23 (x : Nat) : x + 23 = x + 23 := rfl
+theorem n24 (x : Nat) : x + 24 = x + 24 := rfl
+theorem n25 (x : Nat) : x + 25 = x + 25 := rfl
+theorem n26 (x : Nat) : x + 26 = x + 26 := rfl
+theorem n27 (x : Nat) : x + 27 = x + 27 := rfl
+theorem n28 (x : Nat) : x + 28 = x + 28 := rfl
+theorem n29 (x : Nat) : x + 29 = x + 29 := rfl
+theorem n30 (x : Nat) : x + 30 = x + 30 := rfl
+theorem n31 (x : Nat) : x + 31 = x + 31 := rfl
+theorem n32 (x : Nat) : x + 32 = x + 32 := rfl
+theorem n33 (x : Nat) : x + 33 = x + 33 := rfl
+theorem n34 (x : Nat) : x + 34 = x + 34 := rfl
+theorem n35 (x : Nat) : x + 35 = x + 35 := rfl
+theorem n36 (x : Nat) : x + 36 = x + 36 := rfl
+theorem n37 (x : Nat) : x + 37 = x + 37 := rfl
+theorem n38 (x : Nat) : x + 38 = x + 38 := rfl
+theorem n39 (x : Nat) : x + 39 = x + 39 := rfl
+
+--! case CompactedRegion.read: how large the file is
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+unsafe def rd (f : System.FilePath) : IO Nat := do
+  let (_, r) ← CompactedRegion.read (α := ModuleData) f #[]
+  return r.size.toNat
+@[implemented_by rd] opaque rd1 (f : System.FilePath) : IO Nat
+run_cmd do
+  let f : System.FilePath := ((← IO.getEnv "LEAN_PATH").getD "") / "A.olean"
+  logInfo m!"{← rd1 f}"
+--! then
+--! more A.lean
+theorem n0 (x : Nat) : x + 0 = x + 0 := rfl
+theorem n1 (x : Nat) : x + 1 = x + 1 := rfl
+theorem n2 (x : Nat) : x + 2 = x + 2 := rfl
+theorem n3 (x : Nat) : x + 3 = x + 3 := rfl
+theorem n4 (x : Nat) : x + 4 = x + 4 := rfl
+theorem n5 (x : Nat) : x + 5 = x + 5 := rfl
+theorem n6 (x : Nat) : x + 6 = x + 6 := rfl
+theorem n7 (x : Nat) : x + 7 = x + 7 := rfl
+theorem n8 (x : Nat) : x + 8 = x + 8 := rfl
+theorem n9 (x : Nat) : x + 9 = x + 9 := rfl
+theorem n10 (x : Nat) : x + 10 = x + 10 := rfl
+theorem n11 (x : Nat) : x + 11 = x + 11 := rfl
+theorem n12 (x : Nat) : x + 12 = x + 12 := rfl
+theorem n13 (x : Nat) : x + 13 = x + 13 := rfl
+theorem n14 (x : Nat) : x + 14 = x + 14 := rfl
+theorem n15 (x : Nat) : x + 15 = x + 15 := rfl
+theorem n16 (x : Nat) : x + 16 = x + 16 := rfl
+theorem n17 (x : Nat) : x + 17 = x + 17 := rfl
+theorem n18 (x : Nat) : x + 18 = x + 18 := rfl
+theorem n19 (x : Nat) : x + 19 = x + 19 := rfl
+theorem n20 (x : Nat) : x + 20 = x + 20 := rfl
+theorem n21 (x : Nat) : x + 21 = x + 21 := rfl
+theorem n22 (x : Nat) : x + 22 = x + 22 := rfl
+theorem n23 (x : Nat) : x + 23 = x + 23 := rfl
+theorem n24 (x : Nat) : x + 24 = x + 24 := rfl
+theorem n25 (x : Nat) : x + 25 = x + 25 := rfl
+theorem n26 (x : Nat) : x + 26 = x + 26 := rfl
+theorem n27 (x : Nat) : x + 27 = x + 27 := rfl
+theorem n28 (x : Nat) : x + 28 = x + 28 := rfl
+theorem n29 (x : Nat) : x + 29 = x + 29 := rfl
+theorem n30 (x : Nat) : x + 30 = x + 30 := rfl
+theorem n31 (x : Nat) : x + 31 = x + 31 := rfl
+theorem n32 (x : Nat) : x + 32 = x + 32 := rfl
+theorem n33 (x : Nat) : x + 33 = x + 33 := rfl
+theorem n34 (x : Nat) : x + 34 = x + 34 := rfl
+theorem n35 (x : Nat) : x + 35 = x + 35 := rfl
+theorem n36 (x : Nat) : x + 36 = x + 36 := rfl
+theorem n37 (x : Nat) : x + 37 = x + 37 := rfl
+theorem n38 (x : Nat) : x + 38 = x + 38 := rfl
+theorem n39 (x : Nat) : x + 39 = x + 39 := rfl
+
+--! case importModules anew: how large the file is
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let e ← importModules #[{module := `A}] {}
+  logInfo m!"{(e.header.regions.foldl (fun s r => s + r.size.toNat) 0) % 1000003}"
+--! then
+--! more A.lean
+theorem n0 (x : Nat) : x + 0 = x + 0 := rfl
+theorem n1 (x : Nat) : x + 1 = x + 1 := rfl
+theorem n2 (x : Nat) : x + 2 = x + 2 := rfl
+theorem n3 (x : Nat) : x + 3 = x + 3 := rfl
+theorem n4 (x : Nat) : x + 4 = x + 4 := rfl
+theorem n5 (x : Nat) : x + 5 = x + 5 := rfl
+theorem n6 (x : Nat) : x + 6 = x + 6 := rfl
+theorem n7 (x : Nat) : x + 7 = x + 7 := rfl
+theorem n8 (x : Nat) : x + 8 = x + 8 := rfl
+theorem n9 (x : Nat) : x + 9 = x + 9 := rfl
+theorem n10 (x : Nat) : x + 10 = x + 10 := rfl
+theorem n11 (x : Nat) : x + 11 = x + 11 := rfl
+theorem n12 (x : Nat) : x + 12 = x + 12 := rfl
+theorem n13 (x : Nat) : x + 13 = x + 13 := rfl
+theorem n14 (x : Nat) : x + 14 = x + 14 := rfl
+theorem n15 (x : Nat) : x + 15 = x + 15 := rfl
+theorem n16 (x : Nat) : x + 16 = x + 16 := rfl
+theorem n17 (x : Nat) : x + 17 = x + 17 := rfl
+theorem n18 (x : Nat) : x + 18 = x + 18 := rfl
+theorem n19 (x : Nat) : x + 19 = x + 19 := rfl
+theorem n20 (x : Nat) : x + 20 = x + 20 := rfl
+theorem n21 (x : Nat) : x + 21 = x + 21 := rfl
+theorem n22 (x : Nat) : x + 22 = x + 22 := rfl
+theorem n23 (x : Nat) : x + 23 = x + 23 := rfl
+theorem n24 (x : Nat) : x + 24 = x + 24 := rfl
+theorem n25 (x : Nat) : x + 25 = x + 25 := rfl
+theorem n26 (x : Nat) : x + 26 = x + 26 := rfl
+theorem n27 (x : Nat) : x + 27 = x + 27 := rfl
+theorem n28 (x : Nat) : x + 28 = x + 28 := rfl
+theorem n29 (x : Nat) : x + 29 = x + 29 := rfl
+theorem n30 (x : Nat) : x + 30 = x + 30 := rfl
+theorem n31 (x : Nat) : x + 31 = x + 31 := rfl
+theorem n32 (x : Nat) : x + 32 = x + 32 := rfl
+theorem n33 (x : Nat) : x + 33 = x + 33 := rfl
+theorem n34 (x : Nat) : x + 34 = x + 34 := rfl
+theorem n35 (x : Nat) : x + 35 = x + 35 := rfl
+theorem n36 (x : Nat) : x + 36 = x + 36 := rfl
+theorem n37 (x : Nat) : x + 37 = x + 37 := rfl
+theorem n38 (x : Nat) : x + 38 = x + 38 := rfl
+theorem n39 (x : Nat) : x + 39 = x + 39 := rfl
+
+--! case importModules anew: a name
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let e ← importModules #[{module := `A}] {}
+  logInfo m!"{(e.find? `n3).isSome}"
+--! then
+--! more A.lean
+theorem n0 (x : Nat) : x + 0 = x + 0 := rfl
+theorem n1 (x : Nat) : x + 1 = x + 1 := rfl
+theorem n2 (x : Nat) : x + 2 = x + 2 := rfl
+theorem n3 (x : Nat) : x + 3 = x + 3 := rfl
+theorem n4 (x : Nat) : x + 4 = x + 4 := rfl
+theorem n5 (x : Nat) : x + 5 = x + 5 := rfl
+theorem n6 (x : Nat) : x + 6 = x + 6 := rfl
+theorem n7 (x : Nat) : x + 7 = x + 7 := rfl
+theorem n8 (x : Nat) : x + 8 = x + 8 := rfl
+theorem n9 (x : Nat) : x + 9 = x + 9 := rfl
+theorem n10 (x : Nat) : x + 10 = x + 10 := rfl
+theorem n11 (x : Nat) : x + 11 = x + 11 := rfl
+theorem n12 (x : Nat) : x + 12 = x + 12 := rfl
+theorem n13 (x : Nat) : x + 13 = x + 13 := rfl
+theorem n14 (x : Nat) : x + 14 = x + 14 := rfl
+theorem n15 (x : Nat) : x + 15 = x + 15 := rfl
+theorem n16 (x : Nat) : x + 16 = x + 16 := rfl
+theorem n17 (x : Nat) : x + 17 = x + 17 := rfl
+theorem n18 (x : Nat) : x + 18 = x + 18 := rfl
+theorem n19 (x : Nat) : x + 19 = x + 19 := rfl
+theorem n20 (x : Nat) : x + 20 = x + 20 := rfl
+theorem n21 (x : Nat) : x + 21 = x + 21 := rfl
+theorem n22 (x : Nat) : x + 22 = x + 22 := rfl
+theorem n23 (x : Nat) : x + 23 = x + 23 := rfl
+theorem n24 (x : Nat) : x + 24 = x + 24 := rfl
+theorem n25 (x : Nat) : x + 25 = x + 25 := rfl
+theorem n26 (x : Nat) : x + 26 = x + 26 := rfl
+theorem n27 (x : Nat) : x + 27 = x + 27 := rfl
+theorem n28 (x : Nat) : x + 28 = x + 28 := rfl
+theorem n29 (x : Nat) : x + 29 = x + 29 := rfl
+theorem n30 (x : Nat) : x + 30 = x + 30 := rfl
+theorem n31 (x : Nat) : x + 31 = x + 31 := rfl
+theorem n32 (x : Nat) : x + 32 = x + 32 := rfl
+theorem n33 (x : Nat) : x + 33 = x + 33 := rfl
+theorem n34 (x : Nat) : x + 34 = x + 34 := rfl
+theorem n35 (x : Nat) : x + 35 = x + 35 := rfl
+theorem n36 (x : Nat) : x + 36 = x + 36 := rfl
+theorem n37 (x : Nat) : x + 37 = x + 37 := rfl
+theorem n38 (x : Nat) : x + 38 = x + 38 := rfl
+theorem n39 (x : Nat) : x + 39 = x + 39 := rfl
+
+--! case the file read as bytes
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let f : System.FilePath := ((← IO.getEnv "LEAN_PATH").getD "") / "A.olean"
+  logInfo m!"{(← IO.FS.readBinFile f).size}"
+--! then
+--! more A.lean
+theorem n0 (x : Nat) : x + 0 = x + 0 := rfl
+theorem n1 (x : Nat) : x + 1 = x + 1 := rfl
+theorem n2 (x : Nat) : x + 2 = x + 2 := rfl
+theorem n3 (x : Nat) : x + 3 = x + 3 := rfl
+theorem n4 (x : Nat) : x + 4 = x + 4 := rfl
+theorem n5 (x : Nat) : x + 5 = x + 5 := rfl
+theorem n6 (x : Nat) : x + 6 = x + 6 := rfl
+theorem n7 (x : Nat) : x + 7 = x + 7 := rfl
+theorem n8 (x : Nat) : x + 8 = x + 8 := rfl
+theorem n9 (x : Nat) : x + 9 = x + 9 := rfl
+theorem n10 (x : Nat) : x + 10 = x + 10 := rfl
+theorem n11 (x : Nat) : x + 11 = x + 11 := rfl
+theorem n12 (x : Nat) : x + 12 = x + 12 := rfl
+theorem n13 (x : Nat) : x + 13 = x + 13 := rfl
+theorem n14 (x : Nat) : x + 14 = x + 14 := rfl
+theorem n15 (x : Nat) : x + 15 = x + 15 := rfl
+theorem n16 (x : Nat) : x + 16 = x + 16 := rfl
+theorem n17 (x : Nat) : x + 17 = x + 17 := rfl
+theorem n18 (x : Nat) : x + 18 = x + 18 := rfl
+theorem n19 (x : Nat) : x + 19 = x + 19 := rfl
+theorem n20 (x : Nat) : x + 20 = x + 20 := rfl
+theorem n21 (x : Nat) : x + 21 = x + 21 := rfl
+theorem n22 (x : Nat) : x + 22 = x + 22 := rfl
+theorem n23 (x : Nat) : x + 23 = x + 23 := rfl
+theorem n24 (x : Nat) : x + 24 = x + 24 := rfl
+theorem n25 (x : Nat) : x + 25 = x + 25 := rfl
+theorem n26 (x : Nat) : x + 26 = x + 26 := rfl
+theorem n27 (x : Nat) : x + 27 = x + 27 := rfl
+theorem n28 (x : Nat) : x + 28 = x + 28 := rfl
+theorem n29 (x : Nat) : x + 29 = x + 29 := rfl
+theorem n30 (x : Nat) : x + 30 = x + 30 := rfl
+theorem n31 (x : Nat) : x + 31 = x + 31 := rfl
+theorem n32 (x : Nat) : x + 32 = x + 32 := rfl
+theorem n33 (x : Nat) : x + 33 = x + 33 := rfl
+theorem n34 (x : Nat) : x + 34 = x + 34 := rfl
+theorem n35 (x : Nat) : x + 35 = x + 35 := rfl
+theorem n36 (x : Nat) : x + 36 = x + 36 := rfl
+theorem n37 (x : Nat) : x + 37 = x + 37 := rfl
+theorem n38 (x : Nat) : x + 38 = x + 38 := rfl
+theorem n39 (x : Nat) : x + 39 = x + 39 := rfl
+
+--! case the file asked if there
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let f : System.FilePath := ((← IO.getEnv "LEAN_PATH").getD "") / "A.olean"
+  logInfo m!"{← f.pathExists}"
+--! then
+--! more A.lean
+theorem n0 (x : Nat) : x + 0 = x + 0 := rfl
+theorem n1 (x : Nat) : x + 1 = x + 1 := rfl
+theorem n2 (x : Nat) : x + 2 = x + 2 := rfl
+theorem n3 (x : Nat) : x + 3 = x + 3 := rfl
+theorem n4 (x : Nat) : x + 4 = x + 4 := rfl
+theorem n5 (x : Nat) : x + 5 = x + 5 := rfl
+theorem n6 (x : Nat) : x + 6 = x + 6 := rfl
+theorem n7 (x : Nat) : x + 7 = x + 7 := rfl
+theorem n8 (x : Nat) : x + 8 = x + 8 := rfl
+theorem n9 (x : Nat) : x + 9 = x + 9 := rfl
+theorem n10 (x : Nat) : x + 10 = x + 10 := rfl
+theorem n11 (x : Nat) : x + 11 = x + 11 := rfl
+theorem n12 (x : Nat) : x + 12 = x + 12 := rfl
+theorem n13 (x : Nat) : x + 13 = x + 13 := rfl
+theorem n14 (x : Nat) : x + 14 = x + 14 := rfl
+theorem n15 (x : Nat) : x + 15 = x + 15 := rfl
+theorem n16 (x : Nat) : x + 16 = x + 16 := rfl
+theorem n17 (x : Nat) : x + 17 = x + 17 := rfl
+theorem n18 (x : Nat) : x + 18 = x + 18 := rfl
+theorem n19 (x : Nat) : x + 19 = x + 19 := rfl
+theorem n20 (x : Nat) : x + 20 = x + 20 := rfl
+theorem n21 (x : Nat) : x + 21 = x + 21 := rfl
+theorem n22 (x : Nat) : x + 22 = x + 22 := rfl
+theorem n23 (x : Nat) : x + 23 = x + 23 := rfl
+theorem n24 (x : Nat) : x + 24 = x + 24 := rfl
+theorem n25 (x : Nat) : x + 25 = x + 25 := rfl
+theorem n26 (x : Nat) : x + 26 = x + 26 := rfl
+theorem n27 (x : Nat) : x + 27 = x + 27 := rfl
+theorem n28 (x : Nat) : x + 28 = x + 28 := rfl
+theorem n29 (x : Nat) : x + 29 = x + 29 := rfl
+theorem n30 (x : Nat) : x + 30 = x + 30 := rfl
+theorem n31 (x : Nat) : x + 31 = x + 31 := rfl
+theorem n32 (x : Nat) : x + 32 = x + 32 := rfl
+theorem n33 (x : Nat) : x + 33 = x + 33 := rfl
+theorem n34 (x : Nat) : x + 34 = x + 34 := rfl
+theorem n35 (x : Nat) : x + 35 = x + 35 := rfl
+theorem n36 (x : Nat) : x + 36 = x + 36 := rfl
+theorem n37 (x : Nat) : x + 37 = x + 37 := rfl
+theorem n38 (x : Nat) : x + 38 = x + 38 := rfl
+theorem n39 (x : Nat) : x + 39 = x + 39 := rfl
+
+--! case the trace file of A asked for in vain
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let d : System.FilePath := ((← IO.getEnv "LEAN_PATH").getD "") / "A.nothing"
+  logInfo m!"{← d.pathExists}"
+--! then
+--! more A.lean
+theorem n0 (x : Nat) : x + 0 = x + 0 := rfl
+theorem n1 (x : Nat) : x + 1 = x + 1 := rfl
+theorem n2 (x : Nat) : x + 2 = x + 2 := rfl
+theorem n3 (x : Nat) : x + 3 = x + 3 := rfl
+theorem n4 (x : Nat) : x + 4 = x + 4 := rfl
+theorem n5 (x : Nat) : x + 5 = x + 5 := rfl
+theorem n6 (x : Nat) : x + 6 = x + 6 := rfl
+theorem n7 (x : Nat) : x + 7 = x + 7 := rfl
+theorem n8 (x : Nat) : x + 8 = x + 8 := rfl
+theorem n9 (x : Nat) : x + 9 = x + 9 := rfl
+theorem n10 (x : Nat) : x + 10 = x + 10 := rfl
+theorem n11 (x : Nat) : x + 11 = x + 11 := rfl
+theorem n12 (x : Nat) : x + 12 = x + 12 := rfl
+theorem n13 (x : Nat) : x + 13 = x + 13 := rfl
+theorem n14 (x : Nat) : x + 14 = x + 14 := rfl
+theorem n15 (x : Nat) : x + 15 = x + 15 := rfl
+theorem n16 (x : Nat) : x + 16 = x + 16 := rfl
+theorem n17 (x : Nat) : x + 17 = x + 17 := rfl
+theorem n18 (x : Nat) : x + 18 = x + 18 := rfl
+theorem n19 (x : Nat) : x + 19 = x + 19 := rfl
+theorem n20 (x : Nat) : x + 20 = x + 20 := rfl
+theorem n21 (x : Nat) : x + 21 = x + 21 := rfl
+theorem n22 (x : Nat) : x + 22 = x + 22 := rfl
+theorem n23 (x : Nat) : x + 23 = x + 23 := rfl
+theorem n24 (x : Nat) : x + 24 = x + 24 := rfl
+theorem n25 (x : Nat) : x + 25 = x + 25 := rfl
+theorem n26 (x : Nat) : x + 26 = x + 26 := rfl
+theorem n27 (x : Nat) : x + 27 = x + 27 := rfl
+theorem n28 (x : Nat) : x + 28 = x + 28 := rfl
+theorem n29 (x : Nat) : x + 29 = x + 29 := rfl
+theorem n30 (x : Nat) : x + 30 = x + 30 := rfl
+theorem n31 (x : Nat) : x + 31 = x + 31 := rfl
+theorem n32 (x : Nat) : x + 32 = x + 32 := rfl
+theorem n33 (x : Nat) : x + 33 = x + 33 := rfl
+theorem n34 (x : Nat) : x + 34 = x + 34 := rfl
+theorem n35 (x : Nat) : x + 35 = x + 35 := rfl
+theorem n36 (x : Nat) : x + 36 = x + 36 := rfl
+theorem n37 (x : Nat) : x + 37 = x + 37 := rfl
+theorem n38 (x : Nat) : x + 38 = x + 38 := rfl
+theorem n39 (x : Nat) : x + 39 = x + 39 := rfl
+
+--! case include_str of A
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+def s : String := include_str "A.lean"
+run_cmd logInfo m!"{s.length}"
+--! then
+--! more A.lean
+theorem n0 (x : Nat) : x + 0 = x + 0 := rfl
+theorem n1 (x : Nat) : x + 1 = x + 1 := rfl
+theorem n2 (x : Nat) : x + 2 = x + 2 := rfl
+theorem n3 (x : Nat) : x + 3 = x + 3 := rfl
+theorem n4 (x : Nat) : x + 4 = x + 4 := rfl
+theorem n5 (x : Nat) : x + 5 = x + 5 := rfl
+theorem n6 (x : Nat) : x + 6 = x + 6 := rfl
+theorem n7 (x : Nat) : x + 7 = x + 7 := rfl
+theorem n8 (x : Nat) : x + 8 = x + 8 := rfl
+theorem n9 (x : Nat) : x + 9 = x + 9 := rfl
+theorem n10 (x : Nat) : x + 10 = x + 10 := rfl
+theorem n11 (x : Nat) : x + 11 = x + 11 := rfl
+theorem n12 (x : Nat) : x + 12 = x + 12 := rfl
+theorem n13 (x : Nat) : x + 13 = x + 13 := rfl
+theorem n14 (x : Nat) : x + 14 = x + 14 := rfl
+theorem n15 (x : Nat) : x + 15 = x + 15 := rfl
+theorem n16 (x : Nat) : x + 16 = x + 16 := rfl
+theorem n17 (x : Nat) : x + 17 = x + 17 := rfl
+theorem n18 (x : Nat) : x + 18 = x + 18 := rfl
+theorem n19 (x : Nat) : x + 19 = x + 19 := rfl
+theorem n20 (x : Nat) : x + 20 = x + 20 := rfl
+theorem n21 (x : Nat) : x + 21 = x + 21 := rfl
+theorem n22 (x : Nat) : x + 22 = x + 22 := rfl
+theorem n23 (x : Nat) : x + 23 = x + 23 := rfl
+theorem n24 (x : Nat) : x + 24 = x + 24 := rfl
+theorem n25 (x : Nat) : x + 25 = x + 25 := rfl
+theorem n26 (x : Nat) : x + 26 = x + 26 := rfl
+theorem n27 (x : Nat) : x + 27 = x + 27 := rfl
+theorem n28 (x : Nat) : x + 28 = x + 28 := rfl
+theorem n29 (x : Nat) : x + 29 = x + 29 := rfl
+theorem n30 (x : Nat) : x + 30 = x + 30 := rfl
+theorem n31 (x : Nat) : x + 31 = x + 31 := rfl
+theorem n32 (x : Nat) : x + 32 = x + 32 := rfl
+theorem n33 (x : Nat) : x + 33 = x + 33 := rfl
+theorem n34 (x : Nat) : x + 34 = x + 34 := rfl
+theorem n35 (x : Nat) : x + 35 = x + 35 := rfl
+theorem n36 (x : Nat) : x + 36 = x + 36 := rfl
+theorem n37 (x : Nat) : x + 37 = x + 37 := rfl
+theorem n38 (x : Nat) : x + 38 = x + 38 := rfl
+theorem n39 (x : Nat) : x + 39 = x + 39 := rfl
+
+--! case SMap.contains by code for any type
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+def look {α β} [BEq α] [Hashable α] (m : SMap α β) (a : α) : Bool := m.contains a
+run_cmd logInfo m!"{look (← getEnv).constants `nn}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case SMap.find? by code for any type
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+def look {α β} [BEq α] [Hashable α] (m : SMap α β) (a : α) : Bool := (m.find? a).isSome
+run_cmd logInfo m!"{look (← getEnv).constants `nn}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case SMap.find?' by code for any type
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+def look {α β} [BEq α] [Hashable α] (m : SMap α β) (a : α) : Bool := (m.find?' a).isSome
+run_cmd logInfo m!"{look (← getEnv).constants `nn}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case SMap.findD by code for any type
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+def look {α β} [BEq α] [Hashable α] (m : SMap α β) (a : α) (b : β) : β := m.findD a b
+run_cmd do
+  let e ← getEnv
+  logInfo m!"{(look e.constants `nn (e.find? `Nat).get!).name}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case SMap.find! by code for any type
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+def look {α β} [BEq α] [Hashable α] [Inhabited β] (m : SMap α β) (a : α) : β := if m.contains a then m.find! a else default
+run_cmd do
+  let e ← getEnv
+  logInfo m!"{(look e.constants `nn).name}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case SMap.fold by code for any type
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+@[noinline] def cnt {α β} [BEq α] [Hashable α] (m : SMap α β) (f : Nat → α → β → Nat) : Nat := m.fold f 0
+run_cmd logInfo m!"{cnt (← getEnv).constants fun n _ _ => n + 1}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case SMap.toList by code for any type
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+@[noinline] def cnt {α β} [BEq α] [Hashable α] (m : SMap α β) : Nat := m.toList.length
+run_cmd logInfo m!"{cnt (← getEnv).constants}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case SMap.numBuckets by code for any type
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+@[noinline] def cnt {α β} [BEq α] [Hashable α] (m : SMap α β) : Nat := m.numBuckets
+run_cmd logInfo m!"{cnt (← getEnv).constants}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case SMap.forM by code for any type
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+@[noinline] def cnt {α β} [BEq α] [Hashable α] (m : SMap α β) (r : IO.Ref Nat) : IO Unit := m.forM fun _ _ => r.modify (· + 1)
+run_cmd do
+  let r ← IO.mkRef 0
+  cnt (← getEnv).constants r
+  logInfo m!"{← r.get}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case SMap.foldM by code for any type
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+@[noinline] def cnt {α β} [BEq α] [Hashable α] (m : SMap α β) : IO Nat := m.foldM (fun n _ _ => pure (n + 1)) 0
+run_cmd do
+  logInfo m!"{← cnt (← getEnv).constants}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case SMap.insert, then looked through by code for any type
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+def look {α β} [BEq α] [Hashable α] (m : SMap α β) (a : α) : Bool := m.contains a
+run_cmd do
+  let e ← getEnv
+  let m := e.constants.insert `zz (e.find? `Nat).get!
+  logInfo m!"{look m `nn} {look m `zz}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case SMap.switch, then looked through by code for any type
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+def look {α β} [BEq α] [Hashable α] (m : SMap α β) (a : α) : Bool := m.contains a
+run_cmd do
+  let e ← getEnv
+  logInfo m!"{look e.constants.switch `nn}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case ConstMap of toKernelEnv, looked through by code for any type
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+def look {α β} [BEq α] [Hashable α] (m : SMap α β) (a : α) : Bool := m.contains a
+run_cmd logInfo m!"{look (← getEnv).toKernelEnv.constants `nn}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case the environment of a declaration's error
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+def look {α β} [BEq α] [Hashable α] (m : SMap α β) (a : α) : Bool := m.contains a
+run_cmd liftCoreM do
+  let env ← getEnv
+  match env.addDeclCore (0 : USize) (0 : USize) (.thmDecl {name := `zz, levelParams := [], type := mkConst ``True, value := mkConst ``False}) none with
+  | .error (.declTypeMismatch e ..) => logInfo m!"{look e.constants `nn}"
+  | .error (.unknownConstant e ..) => logInfo m!"u{look e.constants `nn}"
+  | .error _ => logInfo m!"another"
+  | .ok _ => logInfo m!"ok"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case a message that lists the names that end in a word: field notation
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+structure S where
+  a : Nat
+#check_failure fun (s : S) => s.zzzq
+#check_failure (fun x => x.zzzq)
+--! then
+--! more A.lean
+def Array.zzzq (l : Array Nat) : Nat := l.size
+
+--! case ctor expected, a list of names
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+#check_failure (fun (x : Nat) => match x with | zzzq 1 => 1 | _ => 2)
+--! then
+--! more A.lean
+inductive Foo | zzzq (n : Nat)
+
+--! case the limit of heartbeats, in the kernel
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+set_option maxHeartbeats 200 in
+theorem big : (List.range 2000).foldl (· + ·) 0 = 1999000 := by decide
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case the limit of heartbeats, in type inference
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+set_option maxHeartbeats 50 in
+example : ∀ a b c d : Nat, a + b + c + d = d + c + b + a := by intros; simp [Nat.add_comm, Nat.add_left_comm, Nat.add_assoc]
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case display of the environment's statistics
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  (← getEnv).displayStats
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case the modules of all names
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd logInfo m!"{(← getEnv).const2ModIdx.size}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case module IR entries
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let env ← getEnv
+  let i := (env.getModuleIdx? `A).get!
+  logInfo m!"{(IR.declMapExt.getModuleIREntries env i).size}"
+--! then
+--! more A.lean
+def nn (x : Nat) : Nat := x + 7
+
+--! case module entries of declMapExt
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let env ← getEnv
+  let i := (env.getModuleIdx? `A).get!
+  logInfo m!"{(IR.declMapExt.getModuleEntries env i).size}"
+--! then
+--! more A.lean
+def nn (x : Nat) : Nat := x + 7
+
+--! case a function's code by the interpreter, of a name that has none
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd logInfo m!"{(IR.findEnvDecl (← getEnv) `nn).isSome} {(IR.findEnvDecl (← getEnv) `nn._boxed).isSome}"
+--! then
+--! more A.lean
+def nn (x : UInt8) : UInt8 := x + 7
+
+--! case a function that got a boxed version by an implemented_by
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+@[implemented_by g] def gg (l : List Nat) : Nat := l.length
+#eval gg [1,2]
+#eval (gg, g).1 [1]
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case library suggestions
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+example (a b : Nat) (h : a ≤ b) : a ≤ b + g [] := by
+  try suggestions
+  simp [g]; omega
+--! then
+--! more A.lean
+theorem nn (a b : Nat) (h : a ≤ b) : a ≤ b + g [] := by simp [g]; exact h
+
+--! case getMaxHeight
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd logInfo m!"{getMaxHeight (← getEnv) (mkConst `g)}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case env linters
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let ds ← liftCoreM Lean.Linter.EnvLinter.getAllDecls
+  logInfo m!"{ds.size}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case getDeclsInPackage
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let ds ← liftCoreM (Lean.Linter.EnvLinter.getDeclsInPackage `A)
+  logInfo m!"{ds.size}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case stage 1 again, one more, looked through
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+def look {α β} [BEq α] [Hashable α] (m : SMap α β) (a : α) : Bool := m.contains a
+run_cmd do
+  let e ← getEnv
+  let c := e.constants
+  let m : ConstMap := ({ c with stage₁ := true }).insert `zz (e.find? `Nat).get!
+  logInfo m!"{look m `nn} {look m `zz}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case the first map alone, one more, looked through
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let e ← getEnv
+  let m := e.constants.map₁.insert `zz (e.find? `Nat).get!
+  logInfo m!"{m.contains `nn} {m.contains `zz}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case fromHashMap of the first map, looked through
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+def look {α β} [BEq α] [Hashable α] (m : SMap α β) (a : α) : Bool := m.contains a
+run_cmd do
+  let e ← getEnv
+  let m := SMap.fromHashMap e.constants.map₁
+  logInfo m!"{look m `nn}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case a map filled from the constants
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let e ← getEnv
+  let m : NameSet := e.constants.fold (fun s n _ => s.insert n) {}
+  logInfo m!"{m.contains `nn}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case the environment of the kernel's error
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+def look {α β} [BEq α] [Hashable α] (m : SMap α β) (a : α) : Bool := m.contains a
+run_cmd liftCoreM do
+  let env ← getEnv
+  match env.addDeclCore (0 : USize) (0 : USize) (.thmDecl {name := `zz, levelParams := [], type := mkConst ``True, value := mkConst ``Nat.zero}) none with
+  | .error (.declTypeMismatch e _ _) => logInfo m!"{look e.constants `nn}"
+  | .error (.unknownConstant e _) => logInfo m!"{look e.constants `nn}"
+  | .error _ => logInfo m!"another"
+  | .ok _ => logInfo m!"ok"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case the environment that addDecl gives back
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+def look {α β} [BEq α] [Hashable α] (m : SMap α β) (a : α) : Bool := m.contains a
+run_cmd liftCoreM do
+  let env ← getEnv
+  match env.addDeclCore (0 : USize) (0 : USize) (.thmDecl {name := `zz, levelParams := [], type := mkConst ``True, value := mkConst ``True.intro}) none with
+  | .error _ => logInfo m!"another"
+  | .ok e => logInfo m!"{look e.constants `nn} {look e.constants `zz}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case Kernel.Environment.addDecl's
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+def look {α β} [BEq α] [Hashable α] (m : SMap α β) (a : α) : Bool := m.contains a
+run_cmd liftCoreM do
+  let env := (← getEnv).toKernelEnv
+  match env.addDecl {} (.thmDecl {name := `zz, levelParams := [], type := mkConst ``True, value := mkConst ``True.intro}) with
+  | .error _ => logInfo m!"another"
+  | .ok e => logInfo m!"{(e.find? `nn).isSome} {(e.find? `zz).isSome}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case a constant is declared whose name the edit takes: not in this trial
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd logInfo m!"{(← getEnv).header.regions.size}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case namespaces changed by modifyState
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+unsafe def nsImpl : CoreM (PersistentEnvExtension Name Name NameSSet) := evalConst _ (mkPrivateNameCore `Lean.Namespace `Lean.namespacesExt)
+@[implemented_by nsImpl] opaque ns : CoreM (PersistentEnvExtension Name Name NameSSet)
+run_cmd liftCoreM do
+  let ext ← ns
+  let r ← IO.mkRef false
+  modifyEnv fun e => ext.modifyState e fun s => if s.contains `NN then s.insert `Yes else s
+  logInfo m!"{(← getEnv).isNamespace `Yes}"
+--! then
+--! more A.lean
+theorem NN.x : True := trivial
+
+--! case namespaces: getState of all
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+unsafe def nsImpl : CoreM (PersistentEnvExtension Name Name NameSSet) := evalConst _ (mkPrivateNameCore `Lean.Namespace `Lean.namespacesExt)
+@[implemented_by nsImpl] opaque ns : CoreM (PersistentEnvExtension Name Name NameSSet)
+run_cmd liftCoreM do
+  logInfo m!"{((← ns).getState (← getEnv)).contains `NN}"
+--! then
+--! more A.lean
+theorem NN.x : True := trivial
+
+--! case setState of the namespaces' own state on another environment
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+unsafe def nsImpl : CoreM (PersistentEnvExtension Name Name NameSSet) := evalConst _ (mkPrivateNameCore `Lean.Namespace `Lean.namespacesExt)
+@[implemented_by nsImpl] opaque ns : CoreM (PersistentEnvExtension Name Name NameSSet)
+run_cmd liftCoreM do
+  let ext ← ns
+  let e := ext.toEnvExtension.modifyState (← getEnv) fun s => s
+  logInfo m!"{e.isNamespace `NN}"
+--! then
+--! more A.lean
+theorem NN.x : True := trivial
+
+--! case exact? finds it
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+example (x : Nat) : g [x] = 1 + 0 * x := by exact?
+--! then
+--! more A.lean
+theorem nn (x : Nat) : g [x] = 1 + 0 * x := by simp [g]
+
+--! case apply? lists it
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+example (x : Nat) : g [x] = 1 + 0 * x := by apply?
+--! then
+--! more A.lean
+theorem nn (x : Nat) : g [x] = 1 + 0 * x := by simp [g]
+
+--! case rw? lists it
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+example (x : Nat) : g [x] + 0 * x = 1 := by rw?
+--! then
+--! more A.lean
+theorem nn (x : Nat) : g [x] + 0 * x = 1 := by simp [g]
+
+--! case grind with a new lemma that nobody marks
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+example (x : Nat) : g [x] = 1 := by grind [g]
+example (x y : Nat) (h : x = y) : g [x] = g [y] := by grind
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case simp? names what it used
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+example (x : Nat) : g [x] = 1 := by simp? [g]
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case a definition compiled that calls a new-named helper
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+def h (n : Nat) : Nat := Id.run do
+  let mut s := 0
+  for i in [0:n] do s := s + i
+  return s
+#eval h 10
+run_cmd logInfo m!"{(IR.getDecls (← getEnv)).map (·.name)}"
+--! then
+--! more A.lean
+def h._lam_0 (n : Nat) : Nat := n
+
+--! case #print axioms of what uses A
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+theorem u : g [] = 0 := rfl
+#print axioms u
+#print axioms g
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case #where, #synth, #reduce, #check
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+structure P where
+  x : Nat
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+#where
+#synth Inhabited Nat
+#reduce g [1]
+#check g
+#print g
+#print P
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case #help and lists of options
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+set_option maxRecDepth 1000 in
+#check g
+open Nat List in
+#check succ
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case hover-like: where a new thing stands
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let r ← findDeclarationRanges? `g
+  logInfo m!"{r.isSome}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case SMap.contains as a value
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+@[noinline] def app (f : ConstMap → Name → Bool) (c : ConstMap) (n : Name) : Bool := f c n
+run_cmd logInfo m!"{app (@SMap.contains Name ConstantInfo _ _) (← getEnv).constants `nn}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case SMap.find? as a value
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+@[noinline] def app (f : ConstMap → Name → Option ConstantInfo) (c : ConstMap) (n : Name) : Bool := (f c n).isSome
+run_cmd logInfo m!"{app (@SMap.find? Name ConstantInfo _ _) (← getEnv).constants `nn}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case SMap.toList as a value
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+@[noinline] def app (f : ConstMap → List (Name × ConstantInfo)) (c : ConstMap) : Nat := (f c).length
+run_cmd logInfo m!"{app (@SMap.toList Name ConstantInfo _ _) (← getEnv).constants}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case SMap.numBuckets as a value
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+@[noinline] def app (f : ConstMap → Nat) (c : ConstMap) : Nat := f c
+run_cmd logInfo m!"{app (@SMap.numBuckets Name ConstantInfo _ _) (← getEnv).constants}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case SMap.fold as a value
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+@[noinline] def app (f : (Nat → Name → ConstantInfo → Nat) → Nat → ConstMap → Nat) (c : ConstMap) : Nat := f (fun n _ _ => n + 1) 0 c
+run_cmd logInfo m!"{app (@SMap.fold Name ConstantInfo _ _ Nat) (← getEnv).constants}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case SMap.forM as a value
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+@[noinline] def app (f : ConstMap → (Name → ConstantInfo → IO PUnit) → IO PUnit) (c : ConstMap) : IO Nat := do
+  let r ← IO.mkRef 0
+  f c fun _ _ => r.modify (· + 1)
+  r.get
+run_cmd logInfo m!"{← app (@SMap.forM Name ConstantInfo _ _ IO _) (← getEnv).constants}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case the limit of heartbeats, by the kernel alone
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+set_option maxHeartbeats 50 in
+set_option maxRecDepth 100000 in
+theorem big : (List.range 3000).foldl (· + ·) 0 = 4498500 := by decide +kernel
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case a constructor by its last word, of a type without instances
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+#check_failure (fun (x : Nat) => match x with | zzzq 1 => 1 | _ => 2)
+--! then
+--! more A.lean
+set_option genSizeOf false in
+set_option genInjectivity false in
+inductive Foo | zzzq (n : Nat)
+
+--! case the environment's statistics on the standard output
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  (← getEnv).displayStats
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case const2ModIdx as a value
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+@[noinline] def app (f : Kernel.Environment → Std.HashMap Name ModuleIdx) (e : Kernel.Environment) : Nat := (f e).size
+run_cmd logInfo m!"{app Kernel.Environment.const2ModIdx (← getEnv).toKernelEnv}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case constants as a value
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+@[noinline] def app (f : Kernel.Environment → ConstMap) (e : Kernel.Environment) : Bool := (f e).contains `nn
+run_cmd logInfo m!"{app Kernel.Environment.constants (← getEnv).toKernelEnv}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case Environment.constants as a value
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+@[noinline] def app (f : Environment → ConstMap) (e : Environment) : Bool := (f e).contains `nn
+run_cmd logInfo m!"{app Environment.constants (← getEnv)}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case header.regions as a value
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+@[noinline] def app (f : EnvironmentHeader → Array CompactedRegion) (e : EnvironmentHeader) : Nat := (f e).foldl (fun s r => s + r.size.toNat) 0
+run_cmd logInfo m!"{app EnvironmentHeader.regions (← getEnv).header % 1000003}"
+--! then
+--! more A.lean
+theorem n0 (x : Nat) : x + 0 = x + 0 := rfl
+theorem n1 (x : Nat) : x + 1 = x + 1 := rfl
+theorem n2 (x : Nat) : x + 2 = x + 2 := rfl
+theorem n3 (x : Nat) : x + 3 = x + 3 := rfl
+theorem n4 (x : Nat) : x + 4 = x + 4 := rfl
+theorem n5 (x : Nat) : x + 5 = x + 5 := rfl
+theorem n6 (x : Nat) : x + 6 = x + 6 := rfl
+theorem n7 (x : Nat) : x + 7 = x + 7 := rfl
+theorem n8 (x : Nat) : x + 8 = x + 8 := rfl
+theorem n9 (x : Nat) : x + 9 = x + 9 := rfl
+theorem n10 (x : Nat) : x + 10 = x + 10 := rfl
+theorem n11 (x : Nat) : x + 11 = x + 11 := rfl
+theorem n12 (x : Nat) : x + 12 = x + 12 := rfl
+theorem n13 (x : Nat) : x + 13 = x + 13 := rfl
+theorem n14 (x : Nat) : x + 14 = x + 14 := rfl
+theorem n15 (x : Nat) : x + 15 = x + 15 := rfl
+theorem n16 (x : Nat) : x + 16 = x + 16 := rfl
+theorem n17 (x : Nat) : x + 17 = x + 17 := rfl
+theorem n18 (x : Nat) : x + 18 = x + 18 := rfl
+theorem n19 (x : Nat) : x + 19 = x + 19 := rfl
+theorem n20 (x : Nat) : x + 20 = x + 20 := rfl
+theorem n21 (x : Nat) : x + 21 = x + 21 := rfl
+theorem n22 (x : Nat) : x + 22 = x + 22 := rfl
+theorem n23 (x : Nat) : x + 23 = x + 23 := rfl
+theorem n24 (x : Nat) : x + 24 = x + 24 := rfl
+theorem n25 (x : Nat) : x + 25 = x + 25 := rfl
+theorem n26 (x : Nat) : x + 26 = x + 26 := rfl
+theorem n27 (x : Nat) : x + 27 = x + 27 := rfl
+theorem n28 (x : Nat) : x + 28 = x + 28 := rfl
+theorem n29 (x : Nat) : x + 29 = x + 29 := rfl
+theorem n30 (x : Nat) : x + 30 = x + 30 := rfl
+theorem n31 (x : Nat) : x + 31 = x + 31 := rfl
+theorem n32 (x : Nat) : x + 32 = x + 32 := rfl
+theorem n33 (x : Nat) : x + 33 = x + 33 := rfl
+theorem n34 (x : Nat) : x + 34 = x + 34 := rfl
+theorem n35 (x : Nat) : x + 35 = x + 35 := rfl
+theorem n36 (x : Nat) : x + 36 = x + 36 := rfl
+theorem n37 (x : Nat) : x + 37 = x + 37 := rfl
+theorem n38 (x : Nat) : x + 38 = x + 38 := rfl
+theorem n39 (x : Nat) : x + 39 = x + 39 := rfl
+
+--! case moduleData as a value
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+@[noinline] def app (f : ModuleData → Array ConstantInfo) (d : ModuleData) : Nat := (f d).size
+run_cmd logInfo m!"{((← getEnv).header.moduleData.map (app ModuleData.constants)).foldl (· + ·) 0}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case a verso doc string that names something
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+set_option doc.verso true
+/-- See {name}`zzzq`. -/
+def dd : Nat := 1
+--! then
+--! more A.lean
+def QQ.zzzq (n : Nat) : Nat := n
+
+--! case a verso doc string whose name is there once
+--! runs
+--! file A.lean
+def QQ.gq (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+set_option doc.verso true
+/-- See {name}`gq`. -/
+def dd : Nat := 1
+--! then
+--! more A.lean
+def RR.gq (n : Nat) : Nat := n
+
+--! case a child process that lists the directory
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let d := ((← IO.getEnv "LEAN_PATH").getD "")
+  let o ← IO.Process.output {cmd := "sh", args := #["-c", s!"cat {d}/A.lean | wc -c"]}
+  logInfo m!"{o.stdout}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case a task started by one command and read by another
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd logInfo m!"x"
+run_cmd do
+  let env ← getEnv
+  let t ← IO.asTask (pure (env.contains `nn))
+  match ← IO.wait t with | .ok b => logInfo m!"{b}" | .error _ => logInfo "e"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case a table of A's own
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd logInfo m!"{(← getEnv).allImportedModuleNames.size}"
+run_cmd do
+  let env ← getEnv
+  let i := (env.getModuleIdx? `A).get!
+  logInfo m!"{(protectedExt.getModuleEntries env i).size}"
+--! then
+--! more A.lean
+protected theorem NN.nn : True := trivial
+
+--! case a constant called by code: its _unsafe_rec
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+def h (n : Nat) : Nat := g [n]
+#eval h 5
+--! then
+--! more A.lean
+def g._unsafe_rec (l : List Nat) : Nat := 7
+
+--! case a constant called by code: its _unsafe_rec, unsafe
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+def h (n : Nat) : Nat := g [n]
+#eval h 5
+--! then
+--! more A.lean
+unsafe def g._unsafe_rec (l : List Nat) : Nat := 7
+
+--! case a constant called by code: its _sunfold
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+def h (n : Nat) : Nat := g [n]
+#eval h 5
+run_cmd logInfo m!"{(← getEnv).contains `g._sunfold}"
+--! then
+--! more A.lean
+def g._sunfold (l : List Nat) : Nat := 7
+
+--! case the kernel asks for a constant that isn't there
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd liftCoreM do
+  match (← getEnv).addDeclCore (0 : USize) (0 : USize) (.thmDecl {name := `zz, levelParams := [], type := mkConst ``True, value := mkConst `nn}) none with
+  | .error e => logInfo m!"{← (e.toMessageData {}).toString}"
+  | .ok _ => logInfo m!"ok"
+--! then
+--! more A.lean
+theorem nn : True := trivial
+
+--! case the kernel asks for a constant that isn't there, inside a term
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd liftCoreM do
+  let v := mkApp4 (mkConst ``And.intro) (mkConst ``True) (mkConst ``True) (mkConst ``True.intro) (mkConst `nn)
+  match (← getEnv).addDeclCore (0 : USize) (0 : USize) (.thmDecl {name := `zz, levelParams := [], type := mkApp2 (mkConst ``And) (mkConst ``True) (mkConst ``True), value := v}) none with
+  | .error e => logInfo m!"{← (e.toMessageData {}).toString}"
+  | .ok _ => logInfo m!"ok"
+--! then
+--! more A.lean
+theorem nn : True := trivial
+
+--! case the kernel's check of a type by a program: Kernel.whnf of what isn't there
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd liftCoreM do
+  let r := Kernel.whnf (← getEnv) {} (mkConst `nn)
+  match r with | .ok e => logInfo m!"{e}" | .error e => logInfo m!"{← (e.toMessageData {}).toString}"
+--! then
+--! more A.lean
+def nn : Nat := 3
+
+--! case the kernel's isDefEq of what isn't there
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd liftCoreM do
+  match Kernel.isDefEq (← getEnv) {} (mkConst `nn) (mkNatLit 3) with | .ok e => logInfo m!"{e}" | .error e => logInfo m!"{← (e.toMessageData {}).toString}"
+--! then
+--! more A.lean
+def nn : Nat := 3
+
+--! case the kernel out of time
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd liftTermElabM do
+  let l ← Term.elabTerm (← `((List.range 3000).foldl (fun (a b : Nat) => a + b) 0)) (some (mkConst ``Nat))
+  Term.synthesizeSyntheticMVarsNoPostponing
+  let l ← instantiateMVars l
+  let t := mkApp3 (mkConst ``Eq [1]) (mkConst ``Nat) l (mkRawNatLit 4498500)
+  let v := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Nat) l
+  match (← getEnv).addDeclCore (300 : USize) (0 : USize) (.thmDecl {name := `zz, levelParams := [], type := t, value := v}) none with
+  | .error e => logInfo m!"{← (e.toMessageData {}).toString}"
+  | .ok _ => logInfo m!"ok"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case two functions of one name: a lambda's that is declared
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+@[noinline] def ap (f : Nat → Nat) (n : Nat) : Nat := f n
+def k (l : List Nat) : Nat := ap (fun x => x + l.length) 3
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+def h (l : List Nat) : List Nat := l.map (fun x => x + g l)
+#eval h [1,2]
+run_cmd logInfo m!"{(IR.findEnvDecl (← getEnv) `k._lam_0).isSome}"
+#eval k [3]
+--! then
+--! more A.lean
+def nn (x : Nat) : Nat := ap (fun y => y + x) 4
+
+--! case a table's state: a map of all modules
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let env ← getEnv
+  logInfo m!"{(Lean.regularInitAttr.getParam? env `nn).isSome} {(Lean.builtinInitAttr.getParam? env `nn).isSome}"
+--! then
+--! more A.lean
+initialize nn : IO.Ref Nat ← IO.mkRef 0
+
+--! case an init that isn't there: getInitFnNameFor?
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let env ← getEnv
+  logInfo m!"{getInitFnNameFor? env `g} {isIOUnitInitFn env `g} {(getInitFnNameFor? env `nn).isSome}"
+--! then
+--! more A.lean
+initialize nn : IO.Ref Nat ← IO.mkRef 0
+
+--! case isIOUnitInitFn of an anonymous one
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let env ← getEnv
+  logInfo m!"{isIOUnitInitFn env `nn}"
+--! then
+--! more A.lean
+@[init] def nn : IO Unit := pure ()
+
+--! case a matcher that isn't there: getMatcherInfo? alone
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd liftCoreM do
+  logInfo m!"{(← Meta.getMatcherInfo? `nn.match_1).isSome}"
+--! then
+--! more A.lean
+def nn (o : Option Nat) : Nat := match o with | some x => x | none => 0
+
+--! case a matcher that isn't there: Match.Extension.getMatcherInfo?
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  logInfo m!"{(Meta.Match.Extension.getMatcherInfo? (← getEnv) `nn.match_1).isSome}"
+--! then
+--! more A.lean
+def nn (o : Option Nat) : Nat := match o with | some x => x | none => 0
+
+--! case a matcher in a term: isMatcherCore
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  logInfo m!"{isMatcherCore (← getEnv) `nn.match_1}"
+--! then
+--! more A.lean
+def nn (o : Option Nat) : Nat := match o with | some x => x | none => 0
+
+--! case a meta attribute: isMarkedMeta of what isn't there
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let e ← getEnv
+  logInfo m!"{isMarkedMeta e `nn} {isMarkedMeta e `g}"
+--! then
+--! more A.lean
+meta def nn : Nat := 1
+
+--! case findOLean of a module that isn't there
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  logInfo m!"{← (← findOLean `A).pathExists}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case the count of constants by numConsts of --stats
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd logInfo m!"{(← getEnv).header.moduleNames.size} {(← getEnv).constants.map₁.size}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case completion
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd liftTermElabM do
+  let c := (← getEnv).constants.fold (fun (n : Nat) c _ => if (`nn).isPrefixOf c then n + 1 else n) 0
+  logInfo m!"{c}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case #eval of what a taken instance changes
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+instance : Inhabited Nat := ⟨5⟩
+#eval (default : Nat)
+--! then
+--! more A.lean
+instance (priority := 10000) nn : Inhabited Nat := ⟨9⟩
+
+--! case a deriving handler's name that is taken
+--! runs
+--! file A.lean
+structure P where
+  x : Nat
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+deriving instance BEq for P
+#check instBEqP
+--! then
+--! more A.lean
+def instBEqP : Nat := 1
+
+--! case an auto-bound name that is there now
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+set_option relaxedAutoImplicit true
+set_option autoImplicit true
+example (h : zq) : zq := h
+--! then
+--! more A.lean
+def zq : Prop := True
+
+--! case a name that opens: export
+--! runs
+--! file A.lean
+namespace M
+def zq : Prop := False
+end M
+--! file B.lean
+import A
+open M
+example : zq := by trivial
+--! then
+--! more A.lean
+namespace M2
+theorem zq : True := trivial
+end M2
+export M2 (zq)
+
+--! case an alias to what is there: export into a namespace of its own
+--! runs
+--! file A.lean
+namespace M
+def yy := 1
+end M
+theorem zq : True := trivial
+--! file B.lean
+import A
+open M in
+example : True := zq
+--! then
+--! more A.lean
+namespace M2
+theorem zq : True := trivial
+end M2
+namespace M
+export M2 (zq)
+end M
+#check M.zq
+
+--! case a universe or option name
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+set_option pp.all true in
+#check g
+universe nn
+#check Type nn
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case a notation's token that A now has
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+example (nn : Nat) : nn = nn := rfl
+--! then
+--! more A.lean
+notation "nn" => 5
+
+--! case dot notation on a type whose namespace is new
+--! runs
+--! file A.lean
+structure P where
+  x : Nat
+--! file B.lean
+import A
+example (p : P) : True := p.nn
+--! then
+--! more A.lean
+theorem P.nn (_ : P) : True := trivial
+
+--! case inherited dot notation: a parent's new method
+--! runs
+--! file A.lean
+structure P where
+  x : Nat
+structure Q extends P where
+  y : Nat
+--! file B.lean
+import A
+example (p : Q) : True := p.nn
+--! then
+--! more A.lean
+theorem P.nn (_ : P) : True := trivial
+
+--! case inherited dot notation: a nearer one is there now
+--! runs
+--! file A.lean
+axiom ax : True
+def g := 1
+structure P where
+  x : Nat
+structure Q extends P where
+  y : Nat
+theorem P.nn (_ : P) : True := trivial
+--! file B.lean
+import A
+example (p : Q) : True := p.nn
+#print axioms g
+--! then
+--! more A.lean
+theorem Q.nn (_ : Q) : True := ax
+
+--! case an instance found by a new default
+--! runs
+--! file A.lean
+structure P where
+  x : Nat
+instance : Inhabited P := ⟨⟨1⟩⟩
+--! file B.lean
+import A
+#eval (default : P).x
+--! then
+--! more A.lean
+instance : Inhabited P := ⟨⟨2⟩⟩
+
+--! case a coercion that is there now
+--! runs
+--! file A.lean
+structure P where
+  x : Nat
+--! file B.lean
+import A
+example (p : P) : Nat := p
+--! then
+--! more A.lean
+instance : Coe P Nat := ⟨P.x⟩
+
+--! case decide by a new instance
+--! runs
+--! file A.lean
+def W : Prop := True
+--! file B.lean
+import A
+example : W := by decide
+--! then
+--! more A.lean
+instance : Decidable W := .isTrue trivial
+
+--! case a program's table, whose function sees all modules
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file P.lean
+import Lean
+import A
+open Lean
+initialize myExt : PersistentEnvExtension Name Name (List Name × Nat) ← registerPersistentEnvExtension {
+  name := `myExt
+  mkInitial := return ([], 0)
+  addImportedFn := fun as => return ([], as.size)
+  addEntryFn := fun (l, k) n => (n :: l, k)
+  exportEntriesFn := fun (l, _) => l.toArray }
+--! file B.lean
+import P
+open Lean Elab Command
+run_cmd logInfo m!"{decide ((myExt.getState (← getEnv)).2 > 0)}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case a program's table, whose function asks for a name
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file P.lean
+import Lean
+import A
+open Lean
+initialize myExt : PersistentEnvExtension Name Name (List Name × Nat) ← registerPersistentEnvExtension {
+  name := `myExt
+  mkInitial := return ([], 0)
+  addImportedFn := fun _ => do return ([], if (← read).env.contains `nn then 1 else 0)
+  addEntryFn := fun (l, k) n => (n :: l, k)
+  exportEntriesFn := fun (l, _) => l.toArray }
+--! file B.lean
+import P
+open Lean Elab Command
+run_cmd logInfo m!"{(myExt.getState (← getEnv)).2}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case a program's table, whose function counts the constants
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file P.lean
+import Lean
+import A
+open Lean
+initialize myExt : PersistentEnvExtension Name Name (List Name × Nat) ← registerPersistentEnvExtension {
+  name := `myExt
+  mkInitial := return ([], 0)
+  addImportedFn := fun _ => do return ([], (← read).env.header.moduleData.foldl (fun s d => s + d.constNames.size) 0)
+  addEntryFn := fun (l, k) n => (n :: l, k)
+  exportEntriesFn := fun (l, _) => l.toArray }
+--! file B.lean
+import P
+open Lean Elab Command
+run_cmd logInfo m!"{(myExt.getState (← getEnv)).2}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case an import's initialize reads A's source
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file P.lean
+import Lean
+import A
+open Lean
+initialize myRef : IO.Ref Nat ← do
+  let d := ((← IO.getEnv "LEAN_PATH").getD "")
+  let s ← try IO.FS.readFile (System.FilePath.mk d / "A.lean") catch _ => pure ""
+  IO.mkRef s.length
+--! file B.lean
+import P
+open Lean Elab Command
+run_cmd logInfo m!"{← myRef.get}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case a command of an import that asks
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file P.lean
+import Lean
+import A
+open Lean Elab Command
+syntax "ask" : command
+elab_rules : command
+  | `(ask) => do logInfo m!"{(← getEnv).contains `nn}"
+--! file B.lean
+import P
+ask
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case a simproc of an import that asks
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file P.lean
+import Lean
+import A
+open Lean Meta Simp
+simproc askP (True ∧ _) := fun _ => do
+  if (← getEnv).contains `nn then return .visit {expr := mkConst ``False} else return .continue
+--! file B.lean
+import P
+example : True ∧ True := by
+  simp [askP]
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case a linter of an import that counts
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file P.lean
+import Lean
+import A
+open Lean Elab Command
+initialize addLinter {name := `cnt, run := fun _ => do logInfo m!"{(← getEnv).contains `nn}"}
+--! file B.lean
+import P
+def q := 1
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case a private one of the name that an error names
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+#check_failure zzq
+--! then
+--! more A.lean
+private def zzq := 1
+
+--! case a private one of the name that an error names, dot notation
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+#check_failure g.zzq
+#check_failure List.zzq
+--! then
+--! more A.lean
+private def List.zzq := 1
+
+--! case an import more, whose name is asked
+--! runs
+--! file Z.lean
+def zzq := 1
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+#check_failure zzq
+--! then
+--! file A.lean
+import Z
+def g (l : List Nat) : Nat := l.length
+
+--! case an import more, whose instance is asked
+--! runs
+--! file Z.lean
+instance : Inhabited Nat := ⟨7⟩
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+#eval (default : Nat)
+--! then
+--! file A.lean
+import Z
+def g (l : List Nat) : Nat := l.length
+
+--! case a scoped instance that is open
+--! runs
+--! file A.lean
+namespace M
+def yy := 1
+end M
+--! file B.lean
+import A
+open M
+#eval (default : Nat)
+--! then
+--! more A.lean
+namespace M
+scoped instance : Inhabited Nat := ⟨7⟩
+end M
+
+--! case an attribute on an old name
+--! runs
+--! file A.lean
+@[irreducible] def g (l : List Nat) : Nat := l.length
+theorem gg : g [] = 0 := by unfold g; rfl
+--! file B.lean
+import A
+example : g [] = 0 := by simp
+--! then
+--! more A.lean
+attribute [simp] gg
+
+--! case an old one deprecated
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+#eval g [1]
+--! then
+--! more A.lean
+attribute [deprecated Nat (since := "2026-01-01")] g
+
+--! case an old one with a simp lemma for its unfolding: eqns
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+example (x : Nat) : g [x] = 1 := by simp only [g, List.length_cons, List.length_nil]
+#check_failure g.eq_1x
+--! then
+--! more A.lean
+theorem g.eq_1x : g [] = 0 := rfl
+
+--! case the equation lemma of an old one, made by A now
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+example (x : Nat) : g [x] = 1 := by simp only [g, List.length_cons, List.length_nil]
+--! then
+--! more A.lean
+theorem uu : g [] = 0 := by simp only [g, List.length_nil]
+
+--! case the equation lemma of an old one, asked by its name
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd logInfo m!"{(← getEnv).contains `g.eq_1}"
+#check g.eq_1
+--! then
+--! more A.lean
+theorem uu : g [] = 0 := by simp only [g, List.length_nil]
+
+--! case a matcher of A's that B could share
+--! kept
+--! file A.lean
+def f (n : Nat) : Nat := n
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+def h (o : Option Nat) : Nat := match o with | some x => x | none => 0
+run_cmd logInfo m!"{(← getEnv).contains `h.match_1}"
+--! then
+--! more A.lean
+def nn (o : Option Nat) : Nat := match o with | some x => x | none => 0
+
+--! case a matcher of A's own that B shares
+--! kept
+--! file A.lean
+def f (o : Option Nat) : Nat := match o with | some x => x | none => 0
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+def h (o : Option Nat) : Nat := match o with | some x => x | none => 0
+run_cmd logInfo m!"{(← getEnv).contains `h.match_1}"
+--! then
+--! more A.lean
+def nn (o : Option Nat) : Nat := match o with | some x => x | none => 1
+
+--! case an auxiliary lemma of A's that B could share
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+def h (n : Nat) : Fin (n+1) := ⟨n, by omega⟩
+run_cmd logInfo m!"{((← getEnv).find? `h).get!.value!}"
+--! then
+--! more A.lean
+def nn (n : Nat) : Fin (n+1) := ⟨n, by omega⟩
+
+--! case Lean.SMap.numBuckets itself
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+@[noinline] def look (b : BEq Name) (h : Hashable Name) (c : ConstMap) : Nat := @SMap.numBuckets Name ConstantInfo b h c
+run_cmd logInfo m!"{look inferInstance inferInstance (← getEnv).constants}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case the kernel out of time: whnf
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd liftTermElabM do
+  let l ← Term.elabTerm (← `((List.range 3000).foldl (fun (a b : Nat) => a + b) 0)) (some (mkConst ``Nat))
+  Term.synthesizeSyntheticMVarsNoPostponing
+  let l ← instantiateMVars l
+  match Kernel.whnf (← getEnv) {} l with
+  | .error e => logInfo m!"{← (e.toMessageData {}).toString}"
+  | .ok e => logInfo m!"{e}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case getModuleEntries by a program: another table of A's
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let env ← getEnv
+  let i := (env.getModuleIdx? `A).get!
+  logInfo m!"{(Lean.protectedExt.getModuleEntries env i).size}"
+--! then
+--! more A.lean
+protected theorem NN.nn : True := trivial
+
+--! case Lean.SMap.numBuckets itself
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+@[noinline] def look (b : BEq Name) (h : Hashable Name) (c : ConstMap) : Nat := @SMap.numBuckets Name ConstantInfo b h c
+run_cmd logInfo m!"{look inferInstance inferInstance (← getEnv).constants}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case the kernel out of time while a command's limit is caught
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd liftTermElabM do
+  let l ← Term.elabTerm (← `((List.range 3000).foldl (fun (a b : Nat) => a + b) 0)) (some (mkConst ``Nat))
+  Term.synthesizeSyntheticMVarsNoPostponing
+  let l ← instantiateMVars l
+  let t := mkApp3 (mkConst ``Eq [1]) (mkConst ``Nat) l (mkRawNatLit 4498500)
+  let v := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Nat) l
+  let r ← withCurrHeartbeats <| withOptions (fun o => o.setNat `maxHeartbeats 1) do
+    try addDecl (.thmDecl {name := `zz, levelParams := [], type := t, value := v}); pure "ok" catch e => e.toMessageData.toString
+  logInfo m!"{r}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case addEntry by a program that looks at the state after it
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+unsafe def nsImpl : CoreM (PersistentEnvExtension Name Name NameSSet) := evalConst _ (mkPrivateNameCore `Lean.Namespace `Lean.namespacesExt)
+@[implemented_by nsImpl] opaque ns : CoreM (PersistentEnvExtension Name Name NameSSet)
+run_cmd liftCoreM do
+  let ext ← ns
+  let e := ext.addEntry (← getEnv) `Zed
+  logInfo m!"{(ext.getState e).contains `NN}"
+--! then
+--! more A.lean
+theorem NN.x : True := trivial
+
+--! case a program's own addEntryFn, put into Lean's table
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+unsafe def nsImpl : CoreM (PersistentEnvExtension Name Name NameSSet) := evalConst _ (mkPrivateNameCore `Lean.Namespace `Lean.namespacesExt)
+@[implemented_by nsImpl] opaque ns : CoreM (PersistentEnvExtension Name Name NameSSet)
+run_cmd liftCoreM do
+  let ext := { (← ns) with addEntryFn := fun (s : NameSSet) (n : Name) => if s.contains `NN then s.insert `Yes else s.insert n }
+  let e := ext.addEntry (← getEnv) `Zed
+  logInfo m!"{Environment.isNamespace e `Yes}"
+--! then
+--! more A.lean
+theorem NN.x : True := trivial
+
+--! case modifyState of Lean's table by a program
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+unsafe def nsImpl : CoreM (PersistentEnvExtension Name Name NameSSet) := evalConst _ (mkPrivateNameCore `Lean.Namespace `Lean.namespacesExt)
+@[implemented_by nsImpl] opaque ns : CoreM (PersistentEnvExtension Name Name NameSSet)
+run_cmd liftCoreM do
+  let ext ← ns
+  let e := ext.modifyState (← getEnv) fun s => if s.contains `NN then s.insert `Yes else s
+  logInfo m!"{Environment.isNamespace e `Yes}"
+--! then
+--! more A.lean
+theorem NN.x : True := trivial
+
+--! case modifyState of the plain extension in Lean's table by a program
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+unsafe def nsImpl : CoreM (PersistentEnvExtension Name Name NameSSet) := evalConst _ (mkPrivateNameCore `Lean.Namespace `Lean.namespacesExt)
+@[implemented_by nsImpl] opaque ns : CoreM (PersistentEnvExtension Name Name NameSSet)
+run_cmd liftCoreM do
+  let ext ← ns
+  let e := ext.toEnvExtension.modifyState (← getEnv) fun s => if s.state.contains `NN then { s with state := s.state.insert `Yes } else s
+  logInfo m!"{Environment.isNamespace e `Yes}"
+--! then
+--! more A.lean
+theorem NN.x : True := trivial
+
+--! case Lean.SMap.contains itself
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+@[nospecialize, noinline] def look {α β} [BEq α] [Hashable α] (m : SMap α β) (a : α) : Bool := m.contains a
+run_cmd do
+  let c := (← getEnv).constants
+  logInfo m!"{look c `nn}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case Lean.SMap.find? itself
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+@[nospecialize, noinline] def look {α β} [BEq α] [Hashable α] (m : SMap α β) (a : α) : Bool := (m.find? a).isSome
+run_cmd do
+  let c := (← getEnv).constants
+  logInfo m!"{look c `nn}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case Lean.SMap.find?' itself
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+@[nospecialize, noinline] def look {α β} [BEq α] [Hashable α] (m : SMap α β) (a : α) : Bool := (m.find?' a).isSome
+run_cmd do
+  let c := (← getEnv).constants
+  logInfo m!"{look c `nn}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case Lean.SMap.findD itself
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+@[nospecialize, noinline] def look {α β} [BEq α] [Hashable α] (m : SMap α β) (a : α) (b : β) : β := m.findD a b
+run_cmd do
+  let c := (← getEnv).constants
+  logInfo m!"{(look c `nn (c.find? `Nat).get!).name}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case Lean.SMap.numBuckets itself
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+@[nospecialize, noinline] def look {α β} [BEq α] [Hashable α] (m : SMap α β) : Nat := m.numBuckets
+run_cmd do
+  let c := (← getEnv).constants
+  logInfo m!"{look c}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case Lean.SMap.toList itself
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+@[nospecialize, noinline] def look {α β} [BEq α] [Hashable α] (m : SMap α β) : Nat := m.toList.length
+run_cmd do
+  let c := (← getEnv).constants
+  logInfo m!"{look c}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case Lean.SMap.fold itself
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+@[nospecialize, noinline] def look {α β} [BEq α] [Hashable α] (m : SMap α β) : Nat := m.fold (fun n _ _ => n + 1) 0
+run_cmd do
+  let c := (← getEnv).constants
+  logInfo m!"{look c}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case Lean.SMap.foldM itself
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+@[nospecialize, noinline] def look {α β} [BEq α] [Hashable α] (m : SMap α β) : IO Nat := m.foldM (fun n _ _ => pure (n + 1)) 0
+run_cmd do
+  let c := (← getEnv).constants
+  logInfo m!"{← look c}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case Lean.SMap.forM itself
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+@[nospecialize, noinline] def look {α β} [BEq α] [Hashable α] (m : SMap α β) (r : IO.Ref Nat) : IO Unit := m.forM (fun _ _ => r.modify (· + 1))
+run_cmd do
+  let c := (← getEnv).constants
+  let r ← IO.mkRef 0
+  look c r
+  logInfo m!"{← r.get}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case Lean.SMap.insert, then contains itself
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+@[nospecialize, noinline] def look {α β} [BEq α] [Hashable α] (m : SMap α β) (a a2 : α) (b : β) : Bool := (m.insert a2 b).contains a
+run_cmd do
+  let c := (← getEnv).constants
+  logInfo m!"{look c `nn `zz (c.find? `Nat).get!}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case Lean.SMap.switch, then contains itself
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+@[nospecialize, noinline] def look {α β} [BEq α] [Hashable α] (m : SMap α β) (a : α) : Bool := m.switch.contains a
+run_cmd do
+  let c := (← getEnv).constants
+  logInfo m!"{look c `nn}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case the first map, looked through by Std.HashMap's own
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+@[nospecialize, noinline] def look {α β} [BEq α] [Hashable α] (m : Std.HashMap α β) (a : α) : Bool := m.contains a
+run_cmd do
+  let c := (← getEnv).constants
+  logInfo m!"{look c.map₁ `nn}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case the first map, all by Std.HashMap's own
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+@[nospecialize, noinline] def look {α β} [BEq α] [Hashable α] (m : Std.HashMap α β) : Nat := m.toList.length
+run_cmd do
+  let c := (← getEnv).constants
+  logInfo m!"{look c.map₁}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case a map as a whole in a structure of the program's
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+structure Box where
+  c : ConstMap
+@[nospecialize, noinline] def look {α β} [BEq α] [Hashable α] (m : SMap α β) (a : α) : Bool := m.contains a
+run_cmd do
+  let b : Box := ⟨(← getEnv).constants⟩
+  logInfo m!"{look b.c `nn}"
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case a map kept in a reference by one command, asked by the next
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+@[nospecialize, noinline] def look {α β} [BEq α] [Hashable α] (m : SMap α β) (a : α) : Bool := m.contains a
+elab "keep" : command => do
+  let c := (← getEnv).constants
+  modifyEnv fun e => e
+  logInfo m!"{look c `nn}"
+keep
+--! then
+--! more A.lean
+theorem nn (x : Nat) : x + 0 = x := rfl
+
+--! case PersistentEnvExtension.modifyState itself, not inlined
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+unsafe def nsImpl : CoreM (PersistentEnvExtension Name Name NameSSet) := evalConst _ (mkPrivateNameCore `Lean.Namespace `Lean.namespacesExt)
+@[implemented_by nsImpl] opaque ns : CoreM (PersistentEnvExtension Name Name NameSSet)
+@[noinline, nospecialize] def md {α β σ} [Inhabited σ] (e : PersistentEnvExtension α β σ) (env : Environment) (f : σ → σ) : Environment := e.modifyState env f
+run_cmd liftCoreM do
+  let e := md (← ns) (← getEnv) fun s => if s.contains `NN then s.insert `Yes else s
+  logInfo m!"{Environment.isNamespace e `Yes}"
+--! then
+--! more A.lean
+theorem NN.x : True := trivial
+
+--! case EnvExtension.modifyState itself, not inlined
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+unsafe def nsImpl : CoreM (PersistentEnvExtension Name Name NameSSet) := evalConst _ (mkPrivateNameCore `Lean.Namespace `Lean.namespacesExt)
+@[implemented_by nsImpl] opaque ns : CoreM (PersistentEnvExtension Name Name NameSSet)
+@[noinline, nospecialize] def md {σ} [Inhabited σ] (e : EnvExtension σ) (env : Environment) (f : σ → σ) : Environment := e.modifyState env f
+run_cmd liftCoreM do
+  let e := md (← ns).toEnvExtension (← getEnv) fun s => if s.state.contains `NN then { s with state := s.state.insert `Yes } else s
+  logInfo m!"{Environment.isNamespace e `Yes}"
+--! then
+--! more A.lean
+theorem NN.x : True := trivial
+
+--! case PersistentEnvExtension.addEntry itself with a program's function
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+unsafe def nsImpl : CoreM (PersistentEnvExtension Name Name NameSSet) := evalConst _ (mkPrivateNameCore `Lean.Namespace `Lean.namespacesExt)
+@[implemented_by nsImpl] opaque ns : CoreM (PersistentEnvExtension Name Name NameSSet)
+@[noinline, nospecialize] def ad {α β σ} [Inhabited σ] (e : PersistentEnvExtension α β σ) (env : Environment) (b : β) : Environment := e.addEntry env b
+run_cmd liftCoreM do
+  let ext := { (← ns) with addEntryFn := fun (s : NameSSet) (n : Name) => if s.contains `NN then s.insert `Yes else s.insert n }
+  let e := ad ext (← getEnv) `Zed
+  logInfo m!"{Environment.isNamespace e `Yes}"
+--! then
+--! more A.lean
+theorem NN.x : True := trivial

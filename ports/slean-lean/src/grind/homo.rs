@@ -12,6 +12,7 @@ use lean_obj::{Nat, Obj, Value};
 use lean_types::Prod;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
+use lean_types::lean::meta::tactic::grind::homo::HomoPredTheoremApi;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::prelude::*;
 

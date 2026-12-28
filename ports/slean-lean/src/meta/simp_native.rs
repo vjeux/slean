@@ -5,9 +5,12 @@
 
 use super::*;
 use lean_types::lean::meta::discr_tree::types::{DiscrTree, Key};
-use lean_types::lean::meta::tactic::simp::simp_theorems::{Origin, SimpTheorem, SimpTheorems};
+use lean_types::lean::meta::tactic::simp::simp_theorems::{
+    Origin, OriginApi, SimpTheorem, SimpTheoremApi, SimpTheorems, SimpTheoremsApi,
+};
 use lean_types::lean::meta::tactic::simp::types::{
-    Context as SimpContext, Methods, Result as SimpResult, SimprocEntry, Simprocs,
+    Context as SimpContext, ContextApi, Methods, Result as SimpResult, SimprocEntry,
+    SimprocEntryApi, SimprocOLeanEntryApi, Simprocs, SimprocsApi,
 };
 use slean_meta_arena::simp::{OriginRef, SimpCand, SimpConfig, SimpHost, SimpThm, ThmRef};
 

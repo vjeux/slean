@@ -10,7 +10,7 @@ use crate::elab::quot::{arg, args, is_of_kind, name};
 use lean_obj::{LString, Obj, Value};
 use lean_types::init::prelude::{Name, NameView, Syntax};
 use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::{Expr, ExprApi as _};
+use lean_types::lean::expr::Expr;
 use lean_types::monad::TermM;
 use lean_types::prelude::*;
 

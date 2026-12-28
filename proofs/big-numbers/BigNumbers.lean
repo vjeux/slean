@@ -208,7 +208,9 @@ functions and hold them to the code (`cargo xtask proof-check`, spec 003 FR35). 
 #print axioms BigNumbers.rowAsWritten_eq
 #print axioms BigNumbers.byHand_right
 #print axioms BigNumbers.schoolFrom_right
-#print axioms BigNumbers.squareHand_right
+#print axioms BigNumbers.school_right
+#print axioms BigNumbers.pairs_right
+#print axioms BigNumbers.squareFew_right
 #print axioms BigNumbers.mulMag_right
 #print axioms BigNumbers.signedStep_right
 #print axioms BigNumbers.signedLoop_right
@@ -220,13 +222,14 @@ functions and hold them to the code (`cargo xtask proof-check`, spec 003 FR35). 
 #print axioms BigNumbers.gcdMag_lehmer
 #print axioms BigNumbers.addMul_right
 #print axioms BigNumbers.sparse_right
-#print axioms BigNumbers.squareFours_right
+#print axioms BigNumbers.piecesFrom_right
+#print axioms BigNumbers.squarePieces_right
 #print axioms BigNumbers.distance_right
 #print axioms BigNumbers.karatsuba_right
+#print axioms BigNumbers.ofLength_right
 #print axioms BigNumbers.byPieces_right
 #print axioms BigNumbers.multiply_right
 #print axioms BigNumbers.mulMag_multiply_right
-#print axioms BigNumbers.squareRows_right
 #print axioms BigNumbers.ofOneLength_right
 #print axioms BigNumbers.combined_right
 #print axioms BigNumbers.exact_right

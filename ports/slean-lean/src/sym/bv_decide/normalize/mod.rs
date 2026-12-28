@@ -21,10 +21,9 @@ pub mod type_analysis;
 
 use lean_types::lean::exception::Exception;
 use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
-    Pass, PreProcessContextApi, PreProcessStateApi, Target, TargetApi, TargetView,
+    Pass, Target, TargetApi, TargetView,
 };
 use lean_types::lean::meta::tactic::grind::types::{ActionResult, ActionResultView};
-use lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfigApi;
 use lean_types::monad::PreProcessM;
 use lean_types::prelude::*;
 

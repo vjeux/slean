@@ -19,13 +19,12 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::MVarId;
 use lean_types::lean::message::MessageData;
 use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
-    Hyp, HypApi, PreProcessContext, PreProcessContextApi, PreProcessState, PreProcessStateApi,
-    Target, TargetApi,
+    Hyp, PreProcessContext, PreProcessContextApi, PreProcessState, Target,
 };
-use lean_types::lean::meta::tactic::bv_decide::tactic_context::{TacticContext, TacticContextApi};
-use lean_types::lean_std::tactic::bv_decide::syntax::{
-    BVDecideConfig, BVDecideConfigApi, SolverMode,
-};
+use lean_types::lean::meta::tactic::bv_decide::tactic_context::TacticContext;
+
+use lean_types::lean_std::tactic::bv_decide::syntax::{BVDecideConfig, SolverMode};
+
 use lean_types::monad::{CoreM, GrindFamily, MetaFamily, MetaM, PreProcessFamily, TacticM, TermM};
 use lean_types::prelude::*;
 use slean_base::names::NameLit;

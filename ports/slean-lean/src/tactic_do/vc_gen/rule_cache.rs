@@ -20,7 +20,6 @@ use lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::{Lattice
 use lean_types::lean::elab::tactic::r#do::internal::vc_gen::wp_app::{WPApp, WPAppApi};
 use lean_types::lean::elab::tactic::r#do::vc_gen::split::{SplitInfo, SplitInfoView};
 use lean_types::lean::expr::Expr;
-use lean_types::lean::meta::r#match::matcher_app::basic::MatcherAppApi;
 use lean_types::lean::meta::sym::apply::BackwardRule;
 use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
 use lean_types::monad::VCGenM;

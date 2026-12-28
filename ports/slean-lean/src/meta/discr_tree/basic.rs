@@ -170,6 +170,7 @@ pub fn key_format(k: &Key) -> lean_types::init::data::format::basic::Format {
 /// to `Obj`), for the generated exports (by its `#[lean_export]` attributes).
 pub mod exports {
 
+    use lean_types::lean::meta::discr_tree::types::TrieApi;
     /// `Trie.format t` with the values' `ToFormat` dictionary (a one-field class: the
     /// function itself).
     fn trie_format(tofmt: &Obj, t: &Trie<Obj>) -> lean_types::init::data::format::basic::Format {

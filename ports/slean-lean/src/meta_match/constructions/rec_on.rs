@@ -2,7 +2,6 @@
 //! with the motive and major premise first.
 
 use super::*;
-use lean_types::lean::declaration::{ConstantValApi, RecursorValApi};
 
 /// `mkRecOn n`: declares `n.recOn`.
 #[lean_obj::lean_export("Lean.mkRecOn", lends = [0], boxed)]

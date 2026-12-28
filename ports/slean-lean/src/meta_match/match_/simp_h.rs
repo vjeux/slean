@@ -6,7 +6,7 @@ use crate::meta::basic::{MetaM, MetaOps, TransparencyMode};
 use crate::meta_match::util::*;
 use lean_obj::{LArray, Nat};
 use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
-use lean_types::lean::meta::tactic::contradiction::{Config, ConfigApi};
+use lean_types::lean::meta::tactic::contradiction::Config;
 use lean_types::lean::meta::tactic::f_var_subst::FVarSubst;
 use lean_types::lean::meta::tactic::injection::{InjectionResultView, InjectionsResultView};
 use lean_types::lean_std::data::tree_set::basic::TreeSet;

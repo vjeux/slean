@@ -9,14 +9,14 @@ use crate::elab::port_util::text;
 use crate::elab::term::term_elab_m as tem;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax};
-use lean_types::lean::elab::arg::{Arg, ArgApi};
+use lean_types::lean::elab::arg::Arg;
 use lean_types::lean::elab::extra::{AnalyzeResultApi, BinOpKind, Tree, TreeApi, TreeView};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::message::{MessageData, MessageDataApi};
+use lean_types::lean::message::MessageData;
 use lean_types::monad::{MetaM, TermFamily, TermM};
 use lean_types::prelude::*;
-use lean_types::{List, ListApi, Option as LOption, OptionApi};
+use lean_types::{List, Option as LOption};
 
 type Result<T> = core::result::Result<T, Exception>;
 

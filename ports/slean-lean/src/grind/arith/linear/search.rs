@@ -338,14 +338,11 @@ fn _z() -> Rat {
 // ---------------------------------------------------------------------------------------------
 
 use lean_obj::monad::{MonadHandle, StateLayer};
-use lean_types::lean::expr::{FVarId, FVarIdApi};
+use lean_types::lean::expr::FVarId;
 use lean_types::lean::meta::tactic::grind::arith::linear::search_m::{
     Case, CaseApi, State as SearchState, StateApi as SearchStateApi,
 };
-use lean_types::lean::meta::tactic::grind::arith::linear::types::{
-    DiseqCnstrApi, DiseqCnstrProof, DiseqCnstrProofApi, EqCnstrApi, IneqCnstrApi,
-    IneqCnstrProofApi, StructApi, UnsatProof,
-};
+use lean_types::lean::meta::tactic::grind::arith::linear::types::{DiseqCnstrProof, UnsatProof};
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::LinearSearchM;
 use slean_rt::containers::TreeSetExt;

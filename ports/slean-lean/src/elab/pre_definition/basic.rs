@@ -6,16 +6,14 @@
 
 use crate::elab::options::name_of;
 use lean_obj::{LArray, LString, Obj, Value};
-use lean_types::init::prelude::{InhabitedApi, Name};
-use lean_types::lean::elab::decl_modifiers::ModifiersApi;
+use lean_types::List;
+use lean_types::init::prelude::Name;
 use lean_types::lean::elab::def_view::DefKind;
-use lean_types::lean::elab::pre_definition::basic::{PreDefinition, PreDefinitionApi};
+use lean_types::lean::elab::pre_definition::basic::PreDefinition;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::util::collect_level_params::StateApi as _;
 use lean_types::monad::{CoreFamily, CoreM, MetaM, TermM};
 use lean_types::prelude::*;
-use lean_types::{List, OptionApi};
 
 type Result<T> = core::result::Result<T, Exception>;
 
@@ -255,9 +253,8 @@ use lean_types::Prod;
 use lean_types::init::prelude::Syntax;
 use lean_types::lean::attributes::AttributeApplicationTime;
 use lean_types::lean::declaration::{
-    AxiomVal, AxiomValApi, ConstantVal, ConstantValApi, Declaration, DeclarationApi,
-    DefinitionSafety, DefinitionVal, DefinitionValApi, OpaqueVal, OpaqueValApi, ReducibilityHints,
-    ReducibilityHintsApi, TheoremVal, TheoremValApi,
+    AxiomVal, ConstantVal, Declaration, DefinitionSafety, DefinitionVal, OpaqueVal,
+    ReducibilityHints, TheoremVal,
 };
 use lean_types::lean::elab::decl_modifiers::ComputeKind;
 use lean_types::lean::local_context::LocalContext;
