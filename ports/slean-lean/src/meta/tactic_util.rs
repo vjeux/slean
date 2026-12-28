@@ -14,9 +14,9 @@ use lean_obj::LeanLazy;
 use lean_types::List;
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::{Expr, ExprApi, ExprView, FVarId, MVarId};
+use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
 use lean_types::lean::local_context::{LocalDecl, LocalDeclView};
-use lean_types::lean::message::{MessageData, MessageDataApi, MessageDataView};
+use lean_types::lean::message::{MessageData, MessageDataView};
 use lean_types::prelude::*;
 
 // The module's closed terms, built on first use.
@@ -450,9 +450,7 @@ mod calls {
     use crate::meta::imports::MetaResult;
     use lean_obj::{LArray, Value};
     use lean_types::init::prelude::Name;
-    use lean_types::lean::data::persistent_array::{PersistentArrayNode, PersistentArrayNodeView};
     use lean_types::lean::expr::{Expr, MVarId};
-    use lean_types::lean::local_context::{LocalContext, LocalContextApi, LocalDecl};
     use lean_types::lean::message::MessageData;
     use lean_types::lean::metavar_context::{MetavarContext, MetavarKind};
     use lean_types::prelude::*;
@@ -461,24 +459,7 @@ mod calls {
         LArray::from_vec(xs.to_vec())
     }
 
-    /// The local context's declarations, in order (`lctx.decls`' `some` entries).
-    pub fn lctx_decls(lctx: &LocalContext) -> Vec<LocalDecl> {
-        fn node(n: &PersistentArrayNode<lean_types::Option<LocalDecl>>, out: &mut Vec<LocalDecl>) {
-            match n.view() {
-                PersistentArrayNodeView::Node { cs } => cs.iter().for_each(|c| node(c, out)),
-                PersistentArrayNodeView::Leaf { vs } => leaves(vs, out),
-                _ => unreachable!(),
-            }
-        }
-        fn leaves(vs: &LArray<lean_types::Option<LocalDecl>>, out: &mut Vec<LocalDecl>) {
-            out.extend(vs.iter().filter_map(|d| d.get().cloned()));
-        }
-        let decls = lctx.decls();
-        let mut out = Vec::new();
-        node(decls.root(), &mut out);
-        leaves(decls.tail(), &mut out);
-        out
-    }
+    pub use crate::tactic::calls::lctx_decls;
 
     /// `isProp e`.
     pub fn is_prop(m: &mut MetaM<'_>, e: Expr) -> MetaResult<bool> {

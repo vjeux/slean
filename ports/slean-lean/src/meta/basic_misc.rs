@@ -10,12 +10,11 @@ use crate::meta::basic::{MetaM, MetaOps as _};
 use crate::meta::imports::MetaResult;
 use lean_obj::{LArray, LString, Nat};
 use lean_types::init::prelude::Name;
-use lean_types::lean::core_m::RecordedDepsApi as _;
-use lean_types::lean::core_m::StateApi as _;
-use lean_types::lean::declaration::{ConstantInfoView, InductiveVal, InductiveValApi as _};
+use lean_types::lean::core_m::{RecordedDepsApi as _, StateApi as _};
+use lean_types::lean::declaration::{ConstantInfo, ConstantInfoView, InductiveVal};
 use lean_types::lean::expr::{Expr, ExprView, FVarId};
 use lean_types::lean::local_context::LocalDecl;
-use lean_types::lean::meta::basic::{ConfigWithKeyApi as _, ContextApi as _, State, StateApi as _};
+use lean_types::lean::meta::basic::State;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::prelude::*;
 use slean_rt::containers::TreeSetExt as _;
@@ -199,8 +198,6 @@ pub fn get_param_names(m: &mut MetaM<'_>, decl_name: &Name) -> MetaResult<Vec<Na
 
 // ---------------------------------------------------------------------------------------------
 // Class tests and transparency-dependent constant lookups
-
-use lean_types::lean::declaration::ConstantInfo;
 
 fn transparency(m: &MetaM<'_>) -> lean_types::init::meta_types::TransparencyMode {
     use lean_types::lean::meta::basic::ConfigApi as _;

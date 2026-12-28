@@ -12,9 +12,9 @@ use lean_types::List;
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::level::{Level, LevelApi, LevelMVarId, LevelView};
+use lean_types::lean::level::{Level, LevelMVarId, LevelView};
 use lean_types::lean::metavar_context::{
-    MetavarContext, MetavarContextApi, UnivMVarParamResult, UnivMVarParamResultApi,
+    MetavarContext, UnivMVarParamResult, UnivMVarParamResultApi,
 };
 use lean_types::prelude::*;
 use slean_rt::containers::PersistentHashMapExt;

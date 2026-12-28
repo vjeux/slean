@@ -11,19 +11,35 @@ use crate::server::server::snapshots::{snapshot_end_pos, snapshot_info_tree_unfo
 use crate::server::support;
 use lean_obj::closure::est_out;
 use lean_obj::{LArray, Nat, Obj, Shared, Value};
+use lean_types::init::data::string::defs::SliceApi;
+use lean_types::init::data::string::defs::SlicePosApi;
+use lean_types::init::data::string::subslice::SubsliceApi;
 use lean_types::init::prelude::PosRaw;
 use lean_types::lean::data::lsp::basic_aux::Position;
+use lean_types::lean::data::lsp::language_features::SemanticTokenModifiersApi;
 use lean_types::lean::data::lsp::language_features::{
-    SemanticTokenType, SemanticTokens, SemanticTokensParams, SemanticTokensRangeParams,
+    SemanticTokenType, SemanticTokens, SemanticTokensApi, SemanticTokensParams,
+    SemanticTokensRangeParams, SemanticTokensRangeParamsApi,
 };
 use lean_types::lean::data::lsp::text_sync::DidChangeTextDocumentParams;
+use lean_types::lean::data::markdown::block::FenceInfoApi;
+use lean_types::lean::data::markdown::block::VerbatimLineApi;
+use lean_types::lean::data::markdown::inline::InlineCodeContentApi;
+use lean_types::lean::data::markdown::inline::LinkDestinationApi;
+use lean_types::lean::data::markdown::inline::LinkTitleApi;
+use lean_types::lean::data::markdown::inline::RefDefApi;
+use lean_types::lean::data::markdown::lines::LinesApi;
 use lean_types::lean::data::position::FileMap;
 use lean_types::lean::server::async_list::AsyncList;
+use lean_types::lean::server::file_worker::semantic_highlighting::HandleOverlapStateApi;
 use lean_types::lean::server::file_worker::semantic_highlighting::{
-    AbsoluteLspSemanticToken as Tok, HandleOverlapState, LeanSemanticToken, SemanticTokensState,
+    AbsoluteLspSemanticToken as Tok, AbsoluteLspSemanticTokenApi, HandleOverlapState,
+    LeanSemanticToken, LeanSemanticTokenApi, SemanticTokensState,
 };
 use lean_types::lean::server::file_worker::utils::EditableDocument;
-use lean_types::lean::server::requests::{LspResponse, RequestContext, RequestError};
+use lean_types::lean::server::requests::{
+    LspResponse, LspResponseApi, RequestContext, RequestError,
+};
 use lean_types::lean::server::server_task::ServerTask;
 use lean_types::lean::server::snapshots::Snapshot;
 use lean_types::prelude::*;

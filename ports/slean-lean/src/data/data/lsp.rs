@@ -6,28 +6,27 @@
 //! too; derived instances are lean-derive's.
 
 use lean_obj::{LArray, LString, Nat, Value};
-use lean_types::lean::data::declaration_range::{
-    DeclarationRange, DeclarationRangeApi, DeclarationRanges, DeclarationRangesApi,
-};
+use lean_types::lean::data::declaration_range::{DeclarationRange, DeclarationRanges};
 use lean_types::lean::data::lsp::basic::{
     DocumentChange, DocumentChangeApi, TextDocumentEdit, TextDocumentEditApi, TextEdit,
     VersionedTextDocumentIdentifier, WorkspaceEdit, WorkspaceEditApi,
 };
-use lean_types::lean::data::lsp::basic_aux::{Position, PositionApi, Range, RangeApi};
+use lean_types::lean::data::lsp::basic_aux::{Position, Range};
 use lean_types::lean::data::lsp::capabilities::{
     ClientCapabilities, ClientCapabilitiesApi, LeanClientCapabilitiesApi,
 };
 use lean_types::lean::data::lsp::diagnostics::{
-    DiagnosticWith, DiagnosticWithApi, PublishDiagnosticsParams, PublishDiagnosticsParamsApi,
+    DiagnosticWith, PublishDiagnosticsParams, PublishDiagnosticsParamsApi,
 };
 use lean_types::lean::data::lsp::internal::{
-    DeclInfo, DeclInfoApi, Location as RefLocation, LocationApi as RefLocationApi, RefIdent,
-    RefIdentApi, RefIdentView,
+    DeclInfo, DeclInfoApi, ImportInfoApi, Location as RefLocation, LocationApi as RefLocationApi,
+    RefIdent, RefIdentApi, RefIdentView, RefInfoApi,
 };
 
+use lean_types::Boxed;
+use lean_types::lean::server::references::IleanApi;
 use lean_types::lean::server::rpc::basic::RpcWireFormat;
 use lean_types::prelude::*;
-use lean_types::{Boxed, BoxedApi};
 
 type LOption<T> = lean_types::Option<T>;
 

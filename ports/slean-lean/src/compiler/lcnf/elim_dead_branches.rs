@@ -1942,6 +1942,7 @@ pub mod entries {
     use lean_obj::Obj;
     use lean_obj::Value as _;
     use lean_types::init::data::format::basic::Format;
+    use lean_types::lean::environment::WriteLogApi;
 
     use lean_types::lean::environment::PersistentEnvExtension;
     use lean_types::{Option as LOption, Prod};

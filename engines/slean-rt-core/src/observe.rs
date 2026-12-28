@@ -14,6 +14,79 @@ pub enum Effect<'a> {
     Other,
 }
 
+/// Who writes down what a run asked (slean-rt's `asked`, spec 043 FR34): what Lean code reached outside Lean, where
+/// that says what it was, and that it was given the count of heartbeats, which is the process's.
+#[derive(Clone, Copy)]
+pub struct Asked {
+    pub outside: fn(Option<&Event<'_>>),
+    pub counted: fn(),
+}
+
+static ASKED: slean_base::sync::OnceLock<Asked> = slean_base::sync::OnceLock::new();
+
+/// Sets who is told ([`Asked`]).
+pub fn set_asked(asked: Asked) {
+    let _ = ASKED.set(asked);
+}
+
+/// Who hears of an object all of whose fields somebody reads at once (slean-ir's `field_reads`, spec 043 FR34).
+#[derive(Clone, Copy)]
+pub struct Whole {
+    /// Whether anybody would hear of it. Any thread may ask, and nothing comes of it.
+    pub is_told: unsafe fn(crate::lean::b_lean_obj_arg) -> bool,
+    /// Tells of it.
+    pub read: unsafe fn(crate::lean::b_lean_obj_arg),
+}
+
+static WHOLE: slean_base::sync::OnceLock<Whole> = slean_base::sync::OnceLock::new();
+
+/// Sets who hears of it.
+///
+/// # Safety
+/// Both functions are right for every live constructor's object all of whose fields hold what's live.
+pub unsafe fn set_whole(whole: Whole) {
+    let _ = WHOLE.set(whole);
+}
+
+/// spec 043 FR34: a function that goes through objects whatever they are, and copies them, compares them or writes them
+/// into a file, is at the constructor's object `o`. Lean's code tells of a field that it reads where somebody watches
+/// that. Here nobody asks for one, and all of them go along.
+///
+/// # Safety
+/// `o` is a live constructor's object, all of whose fields hold what's live.
+#[inline(always)]
+pub unsafe fn goes_through(o: crate::lean::b_lean_obj_arg) {
+    if let Some(whole) = WHOLE.get() {
+        // SAFETY: the caller's word.
+        unsafe { (whole.read)(o) }
+    }
+}
+
+/// Whether [`goes_through`] would tell anybody of `o`: for a thread that works for whoever goes through it, and whose own
+/// word would be nobody's.
+///
+/// # Safety
+/// As [`goes_through`]'s.
+#[inline(always)]
+pub unsafe fn is_told_of(o: crate::lean::b_lean_obj_arg) -> bool {
+    // SAFETY: the caller's word.
+    WHOLE
+        .get()
+        .is_some_and(|whole| unsafe { (whole.is_told)(o) })
+}
+
+/// Whether anybody hears what a function of the runtime saw ([`Outside::is`]).
+pub(crate) fn is_heard() -> bool {
+    slean_base::observe::on() || ASKED.get().is_some()
+}
+
+/// Lean code is given the count of heartbeats.
+pub(crate) fn counted() {
+    if let Some(asked) = ASKED.get() {
+        (asked.counted)();
+    }
+}
+
 /// spec 043 FR3: called whenever Lean code reaches anything outside Lean: slean-lean
 /// records it as a read of the command being elaborated, whose result, or what it leaves outside,
 /// then depends on more than its text and imports (`include_str`'s file, an `input_dir` a `#eval`
@@ -71,14 +144,21 @@ pub fn reads(what: Reads) {
 /// function that says it hands the observation over ([`Outside::is`]), or knows that an earlier one
 /// covers it ([`Outside::known`]). One that says nothing drops this value, and that is what the plan
 /// hears: something of which nothing is known, after which no answer is given again. (Unless slean's own
-/// code called the function, and knows: [`own`].)
+/// code called the function, and knows: [`own`], [`for_lean`].)
 pub struct Outside(&'static core::panic::Location<'static>);
 
 impl Outside {
     /// It is `event`, which a plan holds.
     pub fn is<'a>(self, event: impl FnOnce() -> Event<'a>) {
-        if slean_base::observe::on() {
-            slean_base::observe::emit(&event());
+        let asked = ASKED.get().filter(|_| OWN.get() != Own::Slean);
+        if slean_base::observe::on() || asked.is_some() {
+            let event = event();
+            if slean_base::observe::on() {
+                slean_base::observe::emit(&event);
+            }
+            if let Some(asked) = asked {
+                (asked.outside)(Some(&event));
+            }
         }
         self.known();
     }
@@ -90,17 +170,36 @@ impl Outside {
     }
 }
 
+/// The plan hears of something at `at` of which nothing is known.
+fn unknown(at: &'static core::panic::Location<'static>) {
+    if slean_base::observe::on() && OWN.get() == Own::No {
+        slean_base::observe::emit(&Event::Unknown { at });
+    }
+}
+
 impl Drop for Outside {
     fn drop(&mut self) {
-        if slean_base::observe::on() && !OWN.get() {
-            slean_base::observe::emit(&Event::Unknown { at: self.0 });
+        unknown(self.0);
+        if let Some(asked) = ASKED.get().filter(|_| OWN.get() == Own::No) {
+            (asked.outside)(None);
         }
     }
 }
 
+/// Whose call this thread's one of a function of the runtime is.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+enum Own {
+    /// Lean code's.
+    #[default]
+    No,
+    /// slean's, for the Lean code that called it ([`for_lean`]).
+    ForLean,
+    /// slean's ([`own`]).
+    Slean,
+}
+
 thread_local! {
-    /// slean's own code called the function of the runtime this thread runs ([`own`]).
-    static OWN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static OWN: std::cell::Cell<Own> = const { std::cell::Cell::new(Own::No) };
 }
 
 slean_base::noted! {
@@ -109,22 +208,32 @@ slean_base::noted! {
 
 /// spec 031 FR106: `f`, one call that slean's own code makes of a function of the runtime, which runs no
 /// Lean code. What the function says it saw is an input of a build as ever; what it does not say is
-/// none, for the code that calls it knows what it is: a lock Lake holds for itself, the time a file was
-/// last read, which comes with its metadata and nobody looks at (reading the file moves it).
+/// none, for the code that calls it knows what it is: a lock Lake holds for itself, the files that an import reads.
+/// (None of it is a question of the module that is elaborated, spec 043 FR34: what it imports is compared by itself.)
 pub fn own<T>(f: impl FnOnce() -> T) -> T {
-    struct Restore(bool);
+    as_the_call_of(Own::Slean, f)
+}
+
+/// The same for the Lean code that called slean's: what the function says it saw, that code saw. What it does not say,
+/// nobody sees: the time a file was last read, which comes with its metadata (reading the file moves it).
+pub fn for_lean<T>(f: impl FnOnce() -> T) -> T {
+    as_the_call_of(Own::ForLean, f)
+}
+
+fn as_the_call_of<T>(whose: Own, f: impl FnOnce() -> T) -> T {
+    struct Restore(Own);
     impl Drop for Restore {
         fn drop(&mut self) {
             OWN.set(self.0);
         }
     }
-    let _restore = Restore(OWN.replace(true));
+    let _restore = Restore(OWN.replace(whose));
     f()
 }
 
 /// The time `path` was last read was given to the caller, with the rest of its metadata.
 pub(crate) fn accessed(path: &[u8], follow: bool, at: (i64, i64)) {
-    if slean_base::observe::on() && !OWN.get() {
+    if slean_base::observe::on() && OWN.get() == Own::No {
         slean_base::observe::emit(&Event::Accessed { path, follow, at });
     }
 }
@@ -146,7 +255,7 @@ pub fn outside() -> Outside {
 /// compares addresses to skip work, which changes no result.)
 #[track_caller]
 pub fn address() {
-    drop(Outside(core::panic::Location::caller()));
+    unknown(core::panic::Location::caller());
 }
 
 /// A file opened for reading, or a directory listed (`path` as Lean code gave it).

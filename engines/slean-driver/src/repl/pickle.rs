@@ -13,12 +13,10 @@ use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::init::system::file_path::FilePath;
 use lean_types::init::system::io_error::Error as IoError;
+use lean_types::lean::const_map::ConstMapApi;
 use lean_types::lean::core_m::RecordedDepsApi as _;
 use lean_types::lean::data::open_decl::OpenDeclView;
-use lean_types::lean::declaration::{
-    ConstantInfo, ConstantInfoView, DefinitionSafety, DefinitionValApi as _,
-};
-use lean_types::lean::elab::command::scope::ScopeApi as _;
+use lean_types::lean::declaration::{ConstantInfo, ConstantInfoView, DefinitionSafety};
 use lean_types::lean::elab::command::{Context as CommandContext, ContextApi as _, StateApi as _};
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::prelude::*;
@@ -62,7 +60,7 @@ pub fn default_command_context() -> CommandContext {
 
 /// `env.constants.map₂`: the constants added on top of the imports.
 fn constants_map2(env: &LeanEnvironment) -> Obj {
-    slean_lean::env::environment::constants(env.clone())
+    slean_lean::env::environment::all_constants(env.clone())
         .map2()
         .clone()
 }

@@ -178,13 +178,13 @@ impl<T: Value> IntoConfigValue for &LArray<T> {
 
 /// An enumeration's value as a Lean object (`box(n)`).
 pub fn box_scalar<T: crate::BoxedScalar>(v: T) -> Obj {
-    use crate::prelude::*;
+    use crate::every_api::*;
     crate::Boxed::new(v).into_obj()
 }
 
 /// An enumeration's value from a Lean object.
 pub fn unbox_scalar<T: crate::BoxedScalar>(v: Obj) -> T {
-    use crate::prelude::*;
+    use crate::every_api::*;
     crate::Boxed::<T>::from_obj(v).get()
 }
 

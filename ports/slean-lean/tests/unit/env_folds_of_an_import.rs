@@ -28,7 +28,8 @@ fn folds_in(of: &Path) -> BTreeMap<String, (u64, u64)> {
 
 /// spec 002 FR34: the state that an import makes for an extension, entry by entry, is changed in place as in stock Lean, so it takes no more
 /// objects. (Until Dec 27 `grind`'s theorems took two and a half times as many, the classes more than four times: a port held a second reference
-/// to what it changed, so that each entry copied the way to its place, and for a class all buckets of two maps.)
+/// to what it changed, so that each entry copied the way to its place, and for a class all buckets of two maps.) What the parsers among the
+/// entries allocate while they're evaluated is left out: that's another matter, and slean takes twice as much there.
 #[test]
 fn an_import_makes_no_more_objects_than_stock_leans() {
     let toolchains = slean_test_env::stock_lean().zip(slean_test_env::slean_toolchain());
@@ -43,7 +44,6 @@ fn an_import_makes_no_more_objects_than_stock_leans() {
         .filter_map(|(name, &(entries, leans))| {
             let &(ours_entries, objects) = ours.get(name).unwrap_or_else(|| panic!("no {name}"));
             assert_eq!(ours_entries, entries, "{name}");
-            // (the parsers are made on the way, by functions of Lean's in one and by ports of them in the other: 8% more)
             let may = leans + leans / 10 + 16;
             (objects > may)
                 .then(|| format!("{name}: {objects} for {entries} entries, stock Lean {leans}"))

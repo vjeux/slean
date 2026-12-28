@@ -15,8 +15,8 @@ use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::basic::{
-    Cache, CacheApi as _, ConfigWithKeyApi as _, ContextApi as _, Diagnostics, DiagnosticsApi as _,
-    InfoCacheKey, InfoCacheKeyApi as _, PostponedEntry, State, StateApi as _,
+    Cache, CacheApi as _, Config, ConfigWithKey, Diagnostics, DiagnosticsApi as _, InfoCacheKey,
+    InfoCacheKeyApi as _, PostponedEntry, SavedState, SavedStateApi as _, State, StateApi as _,
 };
 use lean_types::prelude::*;
 use slean_meta_arena::Counted;
@@ -45,14 +45,17 @@ pub fn reset_synth_instance_cache(m: &mut MetaM<'_>) {
         s.with_env(env)
     });
 
-    // `{}` of the cache's `synthInstance` field: an empty map up to v4.36, a `SynthInstanceCache`
-    // structure (`raw`, `shared`) in v4.37, so it is read off the compiled `default : Cache`. An empty
-    // map there crashed compiled `findCachedResult?` after `#eval`'s Repr-deriving retry.
-    let empty = crate::lean_globals::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT // spec 036 FR4 (v4.37 empty cache)
+    modify_cache(m, |c| c.with_synth_instance(empty_synth_instance_cache()));
+}
+
+/// `{}` of the cache's `synthInstance` field: an empty map up to v4.36, a `SynthInstanceCache`
+/// structure (`raw`, `shared`) in v4.37, so it is read off the compiled `default : Cache`. An empty
+/// map there crashed compiled `findCachedResult?` after `#eval`'s Repr-deriving retry.
+pub(super) fn empty_synth_instance_cache() -> crate::meta::synth_instance::cache::Cache {
+    crate::lean_globals::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT // spec 036 FR4 (v4.37 empty cache)
         .get()
         .synth_instance()
-        .clone();
-    modify_cache(m, |c| c.with_synth_instance(empty));
+        .clone()
 }
 
 /// `modifyDiag f`: only when diagnostics are enabled.
@@ -162,8 +165,6 @@ pub fn mk_info_cache_key(
 
 // ---------------------------------------------------------------------------------------------
 // Saved states
-
-use lean_types::lean::meta::basic::SavedState;
 
 /// `saveState`: `{ core := ← Core.saveState, meta := ← get }`.
 #[lean_obj::lean_export("Lean.Meta.saveState", boxed, red_arg(x1 borrowed, x3 borrowed, void), red_arg_boxed)]
@@ -317,7 +318,6 @@ pub fn unfold_cache_find(
 // Configuration keys
 
 use lean_types::init::meta_types::TransparencyMode;
-use lean_types::lean::meta::basic::{Config, ConfigWithKey};
 
 /// `Config.toKey c`: the configuration's flags packed into a `UInt64`.
 #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.Config.toKey", boxed)]

@@ -14,9 +14,9 @@ use lean_types::Prod;
 use lean_types::init::prelude::{BEq, Name};
 use lean_types::lean::data::assoc_list::{AssocList, AssocListView};
 use lean_types::lean::expr::{Expr, ExprView};
-#[allow(unused_imports)]
-use lean_types::lean::meta::discr_tree::types::TrieView;
 use lean_types::lean::meta::discr_tree::types::{DiscrTree, Key, KeyView, Trie};
+#[allow(unused_imports)]
+use lean_types::lean::meta::discr_tree::types::{KeyApi, TrieView};
 use lean_types::lean::meta::sym::pattern::Pattern;
 use lean_types::lean::meta::sym::sym_m::{ProofInstArgInfo, ProofInstInfo};
 use lean_types::lean::metavar_context::MetavarContext;

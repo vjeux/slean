@@ -7,9 +7,9 @@ use lean_obj::{Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
-use lean_types::lean::environment::{AsyncBranch, AsyncMode, AsyncModeApi, LeanEnvironment};
+use lean_types::lean::environment::{AsyncBranch, AsyncMode, LeanEnvironment};
 use lean_types::lean::meta::r#match::match_eqs_ext::{
-    MatchEqns, MatchEqnsApi, MatchEqnsExtState, MatchEqnsExtStateApi,
+    MatchEqns, MatchEqnsExtState, MatchEqnsExtStateApi,
 };
 use lean_types::prelude::*;
 
@@ -65,6 +65,7 @@ pub fn is_match_eqn_theorem(env: &LeanEnvironment, decl_name: &Name) -> bool {
 /// The compiled entries.
 pub mod exports {
     use super::*;
+    use lean_types::lean::environment::WriteLogApi;
 
     #[lean_obj::lean_export("Lean.Meta.Match.MatchEqns.size", boxed)]
     pub fn size(e: &MatchEqns) -> Nat {

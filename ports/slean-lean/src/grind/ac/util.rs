@@ -7,6 +7,7 @@
 //! export!.
 
 use super::store::{self, Constraints};
+use crate::data::vocab::expr::app_fn;
 use crate::grind::handles::{self, Res, config, grind_ctx, meta, sym, throw_error, trace};
 use crate::grind::meta_calls::get_level;
 use crate::grind::meta_calls::{infer_type, is_def_eq, whnf};
@@ -18,10 +19,10 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
 use lean_types::lean::meta::tactic::grind::ac::types::{State, Struct};
-use lean_types::lean::meta::tactic::grind::ac::util::Context;
-use lean_types::lean::meta::tactic::grind::types::{Goal, GoalApi as _, GoalStateApi as _};
+use lean_types::lean::meta::tactic::grind::ac::util::{Context, ContextApi};
+use lean_types::lean::meta::tactic::grind::types::Goal;
 use lean_types::monad::{ACM, GoalM};
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
@@ -196,14 +197,6 @@ fn app_num_args(e: &Expr) -> usize {
         f = r#fn;
     }
     n
-}
-
-fn app_fn(e: &Expr) -> &Expr {
-    let mut f = e;
-    while let ExprView::App { r#fn, .. } = f.view() {
-        f = r#fn;
-    }
-    f
 }
 
 /// `isArithOpInOtherModules op f` (private): `+`, `*`, `-`, `/`, `^` over a (semi)ring the ring

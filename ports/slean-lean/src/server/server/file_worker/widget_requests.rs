@@ -3,7 +3,9 @@
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::PosRaw;
-use lean_types::lean::server::file_worker::widget_requests::TaggedTextHighlightState;
+use lean_types::lean::server::file_worker::widget_requests::{
+    TaggedTextHighlightState, TaggedTextHighlightStateApi,
+};
 use lean_types::lean::widget::tagged_text::TaggedText;
 use lean_types::prelude::*;
 use lean_types::{Option as LOption, Prod};
@@ -218,7 +220,9 @@ pub fn advance_tagged_text_highlight_state(
 
 pub mod popups {
     //! `makePopup`, `lazyTraceChildrenToInteractive` and `highlightMatches`.
+
     use crate::server::server::file_worker::request_handling::handlers::*;
+    use lean_types::lean::server::file_worker::widget_requests::InfoPopupApi;
 
     /// `makePopup i`: the hover popup of a subexpression's elaboration info (type, explicit form,
     /// docstring), run now as a finished task.
@@ -416,9 +420,7 @@ pub mod popups {
         requests::request_m_pure_task(body.into_obj(), rc)
     }
 
-    pub(crate) use lean_types::lean::message::{
-        MessageData, MessageDataContext, NamingContext, NamingContextApi,
-    };
+    pub(crate) use lean_types::lean::message::{MessageData, MessageDataContext, NamingContext};
     // ---------------------------------------------------------------------------------------------
     // The highlighting of `highlightMatches` (meta-match's share of WidgetRequests.lean).
 

@@ -56,7 +56,6 @@ pub mod builtin;
 pub mod closure;
 pub mod containers;
 pub mod cst;
-pub mod dynsym;
 pub mod except;
 pub mod external;
 pub mod ffi;
@@ -91,6 +90,11 @@ pub use ptrmap::{PtrMap, PtrSet};
 pub use sarray::{LByteArray, LFloat32Array, LFloatArray, LScalarArray};
 pub use statics::{LeanLazy, LeanLazyWith, LeanStatic};
 pub use threads::{CELLS_PER_PAGE, Persistent, PersistentCell, PersistentTable, Shared};
+
+/// This thread's count of heartbeats.
+pub fn heartbeats() -> u64 {
+    slean_rt::alloc::get_num_heartbeats()
+}
 
 /// Charges `n` heartbeats (Rust-native state at the Lean source's allocation points, never more
 /// than Lean).

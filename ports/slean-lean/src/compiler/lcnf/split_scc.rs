@@ -5,9 +5,7 @@ use crate::compiler::lcnf::compiler_m::CompilerTrace;
 use crate::compiler::lcnf::toposort::{code_for_each, let_called_const};
 use lean_obj::LString;
 use lean_types::init::prelude::Name;
-use lean_types::lean::compiler::lcnf::basic::{
-    Decl, DeclApi as _, DeclValueView, SignatureApi as _,
-};
+use lean_types::lean::compiler::lcnf::basic::{Decl, DeclValueView};
 use lean_types::lean::exception::Exception;
 use lean_types::lean_std::data::hash_set::basic::HashSet as LeanHashSet;
 use lean_types::monad::CompilerM;

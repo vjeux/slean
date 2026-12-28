@@ -6,10 +6,10 @@ use super::message::{indent_d, of_format};
 use super::message_format::message_lazy;
 use lean_obj::closure::Closure;
 use lean_obj::{LString, LeanLazy, Nat, Obj, Value};
-use lean_types::init::data::format::basic::{Format, FormatApi};
+use lean_types::init::data::format::basic::Format;
 use lean_types::lean::data::pp_context::PPContext;
 use lean_types::lean::expr::Expr;
-use lean_types::lean::message::{MessageData, MessageDataApi};
+use lean_types::lean::message::MessageData;
 use lean_types::lean::metavar_context::MetavarContext;
 use lean_types::prelude::*;
 
@@ -152,14 +152,11 @@ pub fn inline_expr_trailing_within(e: Expr, max: Nat) -> MessageData {
 pub mod hover {
     use super::*;
     use lean_types::init::prelude::{Monad, Name, Syntax};
-    use lean_types::lean::elab::info_tree::types::{
-        DelabTermInfo, DelabTermInfoApi, ElabInfo, ElabInfoApi, Info, InfoApi, TermInfo,
-        TermInfoApi,
-    };
-    use lean_types::lean::environment::{MonadEnv, MonadEnvApi};
+    use lean_types::lean::elab::info_tree::types::{DelabTermInfo, ElabInfo, Info, TermInfo};
+    use lean_types::lean::environment::MonadEnv;
     use lean_types::lean::local_context::{LocalContext, MonadLCtx, MonadLCtxApi};
     use lean_types::lean::metavar_context::{MonadMCtx, MonadMCtxApi};
-    use lean_types::lean::util::pp_ext::{FormatWithInfos, FormatWithInfosApi};
+    use lean_types::lean::util::pp_ext::FormatWithInfos;
     use lean_types::lean_std::data::tree_map::basic::TreeMap;
     use slean_rt::containers::TreeMapExt;
 
@@ -387,9 +384,7 @@ pub mod hover {
 /// Small definitions of Lean/Message.lean.
 pub mod misc {
     use super::*;
-    use lean_types::lean::message::{
-        BaseMessage, BaseMessageApi, MessageLog, MessageLogApi, TraceData, TraceDataApi,
-    };
+    use lean_types::lean::message::{BaseMessage, MessageLog, TraceData};
 
     /// `msg.kind`: `msg.data.kind`.
     #[lean_obj::lean_export("Lean.Message.kind", boxed)]
@@ -760,7 +755,6 @@ pub mod param_insts {
     /// The instances' lambdas.
     pub mod lambdas {
         use super::*;
-        use lean_types::ListApi;
 
         #[lean_obj::lean_export("Lean.instToMessageDataList._redArg._lam_0")]
         pub fn list_lam_0(inst: Obj, xs: Obj) -> Obj {
@@ -801,7 +795,7 @@ pub mod param_insts {
 /// has that user name.
 pub mod user_name {
     use super::*;
-    use lean_types::init::prelude::{ApplicativeApi, BindApi, Monad, MonadApi, Name, PureApi};
+    use lean_types::init::prelude::{Monad, Name};
     use lean_types::lean::local_context::{LocalContext, MonadLCtx, MonadLCtxApi};
 
     lean_obj::import! {
@@ -911,10 +905,10 @@ pub mod misc2 {
 /// `kind`.
 pub mod to_json {
     use super::*;
-    use lean_types::lean::data::json::basic::{Json, JsonApi};
-    use lean_types::lean::message::{BaseMessage, BaseMessageApi};
+    use lean_types::lean::data::json::basic::Json;
+    use lean_types::lean::message::BaseMessage;
     type Message = BaseMessage<MessageData>;
-    use lean_types::{List, ListApi, Prod, ProdApi};
+    use lean_types::{List, Prod};
 
     fn pair(k: &str, v: Json) -> Prod<LString, Json> {
         Prod::new(LString::new(k), v)

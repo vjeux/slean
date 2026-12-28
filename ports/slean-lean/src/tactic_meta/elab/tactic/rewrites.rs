@@ -11,7 +11,6 @@ use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, FVarId, MVarId};
-use lean_types::lean::meta::tactic::rewrite::RewriteResultApi as _;
 use lean_types::lean::meta::tactic::rewrites::{
     RewriteResult, RewriteResultApi as _, SideConditions,
 };

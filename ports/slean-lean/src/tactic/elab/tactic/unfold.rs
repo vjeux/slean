@@ -12,7 +12,7 @@ use lean_obj::LeanStatic;
 use lean_types::List;
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::elab::tactic::location::Location;
-use lean_types::lean::expr::{Expr, ExprApi, ExprView, FVarId};
+use lean_types::lean::expr::{Expr, ExprView, FVarId};
 use lean_types::monad::{MetaM, TacticM};
 use lean_types::prelude::*;
 

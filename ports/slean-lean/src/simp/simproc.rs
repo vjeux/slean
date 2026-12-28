@@ -4,6 +4,7 @@
 
 use crate::core::rt::trace::{add_trace, is_tracing_enabled_for};
 use crate::core::rt::views::*;
+use crate::elab_decl::util::run_meta_default;
 use crate::m;
 use crate::simp::main::with_simp_index_config;
 use crate::simp::runtime::*;
@@ -11,11 +12,12 @@ use crate::simp::types::{self as st, R};
 use lean_obj::{LArray, Obj, Value};
 use lean_types::init::core::SumView;
 use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
+use lean_types::lean::environment::WriteLogApi;
 use lean_types::lean::meta::discr_tree::types::DiscrTree;
 use lean_types::lean::meta::tactic::simp::types::{
     SimprocEntry, SimprocEntryApi, SimprocOLeanEntryApi, Simprocs, SimprocsApi, StepView,
 };
-use lean_types::lean::meta::transform::{TransformStep, TransformStepApi, TransformStepView};
+use lean_types::lean::meta::transform::{TransformStep, TransformStepView};
 use slean_rt::containers::PersistentHashSetExt;
 
 names! {
@@ -419,7 +421,7 @@ fn user_error<T>(msg: String) -> IoRes<T> {
 /// ones: by that function, not by the entry's name, which can be put on any procedure
 /// (`Simprocs.addCore`; spec 002 FR38).
 pub(crate) fn own_simproc(proc: &Proc) -> Option<slean_meta_arena::simp::simproc::OwnSimproc> {
-    use lean_obj::builtin::{BuiltinData, decl_closure, entries};
+    use lean_obj::builtin::Declared;
     use lean_obj::graph::{Node, node};
     use slean_meta_arena::simp::simproc::OwnSimproc;
     static OWN: crate::sync::OnceLock<slean_base::hash::table::FxHashMap<usize, OwnSimproc>> =
@@ -429,14 +431,13 @@ pub(crate) fn own_simproc(proc: &Proc) -> Option<slean_meta_arena::simp::simproc
         _ => None,
     };
     let own = OWN.get_or_init(|| {
-        let of = |e: &lean_obj::builtin::BuiltinEntry| match &e.data {
-            BuiltinData::SimprocDecl { boxed, arity, .. } => {
-                let own = OwnSimproc::of(e.decl)?;
-                Some((function(decl_closure(boxed, *arity).as_obj())?, own))
-            }
-            _ => None,
+        let of = |(decl, value): (&str, Declared)| {
+            let own = OwnSimproc::of(decl)?;
+            Some((function(&value.value())?, own))
         };
-        entries().iter().filter_map(of).collect()
+        crate::core::rt::builtin::simprocs()
+            .filter_map(of)
+            .collect()
     });
     own.get(&function(proc.as_obj().ctor()?.field(0))?).copied()
 }
@@ -1297,25 +1298,6 @@ pub fn register_simproc_attr(
     .expect("simprocExtensionMapRef: an IO.Ref")
     .modify(|map| map.insert(attr_name, ext.clone()));
     Ok(ext)
-}
-
-/// `MetaM.run' x` from `CoreM` on Meta.Context/State `{}` (their derived `Inhabited` values).
-fn run_meta_default<T>(
-    core: &mut lean_types::monad::CoreM<'_>,
-    f: impl FnOnce(&mut lean_types::monad::MetaM<'_>) -> R<T>,
-) -> R<T> {
-    use lean_obj::monad::MonadHandle as _;
-    let ctx = crate::lean_globals::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
-        .get()
-        .clone();
-    let st = crate::lean_globals::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
-        .get()
-        .clone();
-    let (r, _) = lean_obj::monad::Layer::run(&ctx, st, core.reborrow(), |m2| {
-        let mut m3 = m2.reborrow();
-        f(&mut m3)
-    });
-    r
 }
 
 names! {

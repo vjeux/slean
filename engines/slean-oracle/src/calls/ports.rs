@@ -201,6 +201,7 @@ pub fn check_ports(
         ));
     }
     let known = parse_list(PORTS_LIST.file, PORTS_LIST.text)?;
+    let one = opts.call.as_deref().map(named).transpose()?;
     let dir = work.join("ports");
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let id = slean.id.hex();
@@ -229,6 +230,12 @@ pub fn check_ports(
         let all = listed(&program, &list, &modules, opts.rerun)?;
         let (mut names, _) = parse_names(&all, &opts.filter);
         names.retain(|n| ports.contains(n));
+        if let Some((ty, f, n)) = one {
+            if planted(f) || names.iter().any(|name| name == f) {
+                return one_call(&program, &dir, (ty, f, n), opts);
+            }
+            continue;
+        }
         all_names.push_str(&all);
         found += names.len();
         if names.is_empty() && !opts.filter.is_empty() {
@@ -297,7 +304,7 @@ pub fn check_ports(
     crate::run::some_are_asked(
         "function (a module's name is no part of its own)",
         found,
-        &opts.filter,
+        one.map_or(&opts.filter, |(_, f, _)| f),
     )?;
     let elsewhere = not_called(&all_names, ports, found, &opts.filter);
     let Sum {
@@ -886,6 +893,34 @@ fn ask(
     (ty, opts): (&str, &Options),
     (how, limits): (&str, Limits),
 ) -> Result<(Reader, Vec<End>), String> {
+    let (wrote, ended) = crowd(program, dir, names, (ty, opts), (how, limits), "")?;
+    let mut ran = Reader::default();
+    for text in &wrote {
+        for l in text.lines() {
+            if let Some((f, call)) = another_s(&ran, l) {
+                return Err(format!(
+                    "{}: a call of another function where {f} is asked, so two programs wrote it: {call}",
+                    program.display()
+                ));
+            }
+            ran.line(l);
+        }
+        ran.at = None;
+    }
+    let ends = parse_ends(&ended, names);
+    take_ends(&mut ran, &ends);
+    Ok((ran, ends))
+}
+
+/// The programs of [`ask`], which make no call that `skip` names: what each of them wrote, and how those ended that didn't come to their end.
+fn crowd(
+    program: &Spec,
+    dir: &Path,
+    names: &[String],
+    (ty, opts): (&str, &Options),
+    (how, limits): (&str, Limits),
+    skip: &str,
+) -> Result<(Vec<String>, String), String> {
     // (its own directory: another run may be at the same)
     let dir = dir.join(format!(
         "{}-{how}-{}",
@@ -900,7 +935,7 @@ fn ask(
         Ok(p.display().to_string())
     };
     let list = write("names", names.join("\n") + "\n")?;
-    let skip = write("skip", String::new())?;
+    let skip = write("skip", skip.into())?;
     let room = opts.jobs.now(names.len());
     let (jobs, calls, seed) = (room.at_once, opts.calls, opts.seed);
     let (seconds, megabytes) = (limits.time.as_secs(), limits.memory_kb / 1024);
@@ -924,28 +959,17 @@ fn ask(
             o.exit
         ));
     }
-    let mut ran = Reader::default();
-    for k in 0..jobs {
-        let p = dir.join(format!("out.{k}"));
+    let read = |name: String| {
+        let p = dir.join(name);
         // (what a function prints itself need not be text)
         let text = std::fs::read(&p).map_err(|e| format!("{}: {e}", p.display()))?;
-        for l in String::from_utf8_lossy(&text).lines() {
-            if let Some((f, call)) = another_s(&ran, l) {
-                return Err(format!(
-                    "{}: a call of another function where {f} is asked, so two programs wrote it: {call}",
-                    p.display()
-                ));
-            }
-            ran.line(l);
-        }
-        ran.at = None;
-    }
-    let ended = dir.join("ended");
-    let ended = std::fs::read_to_string(&ended).map_err(|e| format!("{}: {e}", ended.display()))?;
-    let ends = parse_ends(&ended, names);
-    take_ends(&mut ran, &ends);
+        Ok::<_, String>(String::from_utf8_lossy(&text).into_owned())
+    };
+    let wrote = (0..jobs).map(|k| read(format!("out.{k}")));
+    let wrote = wrote.collect::<Result<_, _>>()?;
+    let ended = read("ended".into())?;
     let _ = std::fs::remove_dir_all(&dir);
-    Ok((ran, ends))
+    Ok((wrote, ended))
 }
 
 /// Where the line `l` is a call of another function than the one that `ran` is at: that one, and the call.
@@ -1027,40 +1051,222 @@ fn alone(
             stopped,
         })
     };
-    let next = std::sync::atomic::AtomicUsize::new(0);
-    let done = std::sync::Mutex::new(Ran {
+    let ran = many(opts.jobs, names.len(), |i| one(i, &names[i]));
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut all = Ran {
         ran: Reader::default(),
         unanswered: 0,
         late: vec![],
         stopped: vec![],
-    });
-    let failed = std::sync::Mutex::new(None);
+    };
+    for r in ran? {
+        all.ran.join(r.ran);
+        all.unanswered += r.unanswered;
+        all.late.extend(r.late);
+        all.stopped.extend(r.stopped);
+    }
+    Ok(all)
+}
+
+/// What `ask` gives for each number below `n`, in their order, [`ALONE_AT_ONCE`] at once at most.
+fn many<T: Send>(
+    jobs: crate::room::AtOnce,
+    n: usize,
+    ask: impl Fn(usize) -> Result<T, String> + Sync,
+) -> Result<Vec<T>, String> {
+    let room = jobs.now(n);
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let done = std::sync::Mutex::new(BTreeMap::new());
     std::thread::scope(|s| {
-        for _ in 0..opts.jobs.now(names.len()).at_once.min(ALONE_AT_ONCE) {
+        for _ in 0..room.at_once.min(ALONE_AT_ONCE) {
             s.spawn(|| {
-                while let Some((i, f)) = {
-                    let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    names.get(i).map(|f| (i, f))
-                } {
-                    match one(i, f) {
-                        Ok(r) => {
-                            let mut done = done.lock().unwrap();
-                            done.ran.join(r.ran);
-                            done.unanswered += r.unanswered;
-                            done.late.extend(r.late);
-                            done.stopped.extend(r.stopped);
-                        }
-                        Err(e) => *failed.lock().unwrap() = Some(e),
-                    }
+                while let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+                    && i < n
+                {
+                    let said = ask(i);
+                    done.lock().unwrap().insert(i, said);
                 }
             });
         }
     });
-    let _ = std::fs::remove_dir_all(&dir);
-    if let Some(e) = failed.into_inner().unwrap() {
-        return Err(e);
+    done.into_inner().unwrap().into_values().collect()
+}
+
+/// A call as a difference names it, `[TYPE] FUNCTION #N`, whatever stands behind that.
+fn named(call: &str) -> Result<(&str, &str, usize), String> {
+    let parts = || {
+        let (ty, rest) = call.trim().strip_prefix('[')?.split_once("] ")?;
+        // (a part of a name in `«…»` may have anything in it)
+        let outside = |at: &usize| {
+            let count = |c: char| rest[..*at].matches(c).count();
+            count('«') == count('»')
+        };
+        let at = rest.match_indices(" #").map(|(at, _)| at).find(outside)?;
+        let n = rest[at + 2..].split(|c: char| !c.is_ascii_digit()).next()?;
+        Some((ty, &rest[..at], n.parse().ok()?))
+    };
+    parts().ok_or_else(|| {
+        format!("--call {call}: a call as a difference names it, such as `[close Nat] Nat.add #82`")
+    })
+}
+
+/// How many programs of each kind [`one_call`] asks.
+const PROGRAMS: usize = 60;
+
+/// One call, asked by [`PROGRAMS`] programs with threads, as [`alone`] has them, and as many without, as [`ask`] has them: how often Lean's code and the
+/// function give which answer, each asked first. An error if the function gives one that this code gives in none of them, or none in a program where this code
+/// gives one. (An answer can go by the time or by an address, and what waits for a task gives another one in a program without threads: from one program with
+/// one answer nobody can say which it is.)
+fn one_call(
+    program: &Spec,
+    dir: &Path,
+    (ty, f, n): (&str, &str, usize),
+    opts: &Options,
+) -> Result<String, String> {
+    let call = (f.to_string(), n);
+    let own = dir.join(format!("{}-one", std::process::id()));
+    std::fs::create_dir_all(&own).map_err(|e| format!("{}: {e}", own.display()))?;
+    let threads = ALONE_THREADS.to_string();
+    let with = (program.clone().arg(format!("-j{threads}"))).env("LEAN_NUM_THREADS", threads);
+    let asked = Asked {
+        how: "whole",
+        ty,
+        calls: opts.calls,
+        seed: opts.seed,
+    };
+    let with = many(opts.jobs, PROGRAMS, |i| {
+        let (only, names) = (BTreeSet::from([(0, n)]), [call.0.clone()]);
+        let calls = Calls::Only(&only);
+        let ran = super::call(
+            &with,
+            &own,
+            &i.to_string(),
+            asked,
+            &names,
+            calls,
+            ALONE_LIMITS,
+        )?;
+        Ok(ran.0)
+    });
+    let _ = std::fs::remove_dir_all(&own);
+    let names = vec![call.0.clone(); PROGRAMS];
+    let only: String = (0..PROGRAMS).map(|i| format!("only {i} {n}\n")).collect();
+    let (wrote, _) = crowd(
+        program,
+        dir,
+        &names,
+        (ty, opts),
+        ("whole", ALONE_LIMITS),
+        &only,
+    )?;
+    let without = wrote.iter().flat_map(|text| each_question(text)).collect();
+    let ran = [("with threads", with?), ("without", without)];
+    // (one that ended in the call is asked no more, and the one after it has none to make)
+    let said = ran.each_ref().map(|(how, ran)| {
+        let said = ran.iter().filter_map(|ran| first_answers(ran, &call));
+        (*how, said.collect::<Vec<_>>())
+    });
+    let Some((args, _)) = said.iter().find_map(|(_, said)| said.first()) else {
+        let left_out = ran.iter().flat_map(|(_, ran)| ran);
+        let why = left_out.filter_map(|ran| ran.code.left_out.get(f)).next();
+        let why = why.map_or("it has no such call", String::as_str);
+        return Err(format!("[{ty}] {f} #{n}: not asked: {why}"));
+    };
+    let of = |who: usize| {
+        let said = said.iter().flat_map(|(_, said)| said);
+        said.map(move |(_, its)| its[who].as_str())
+    };
+    let mut answers: Vec<&str> = Vec::new();
+    for answer in of(0).chain(of(1)) {
+        if !answers.contains(&answer) {
+            answers.push(answer);
+        }
     }
-    Ok(done.into_inner().unwrap())
+    let number = |answer: &str| 1 + answers.iter().position(|a| *a == answer).unwrap_or(0);
+    let mut out = format!("[{ty}] {args}\n");
+    for (how, said) in &said {
+        let times = |who: usize| {
+            let mut times: BTreeMap<usize, usize> = BTreeMap::new();
+            for (_, its) in said {
+                *times.entry(number(&its[who])).or_default() += 1;
+            }
+            let times = times
+                .iter()
+                .map(|(k, times)| format!("answer {k} {times} times"));
+            times.collect::<Vec<_>>().join(", ")
+        };
+        let (n, code, its) = (said.len(), times(0), times(1));
+        out += &format!("{n} programs {how}: Lean's code {code}; the Rust {its}\n");
+    }
+    for (k, answer) in answers.iter().enumerate() {
+        out += &format!(
+            "answer {}: {}\n",
+            k + 1,
+            from_where_it_differs(answers[0], answer)
+        );
+    }
+    // (what it prints beside is no part of it; and an end of Lean's code, which waits for a task where there are no threads, excuses none of the function's)
+    let alone = |answer: &str| answer.split(PRINTS).next().unwrap_or("").to_string();
+    let code: BTreeSet<String> = of(0).map(alone).collect();
+    let pairs = said.iter().flat_map(|(_, said)| said).map(|(_, its)| its);
+    let is_wrong = |[code_s, its]: &&[String; 2]| match NO_ANSWERS.contains(&its.as_str()) {
+        true => !NO_ANSWERS.contains(&code_s.as_str()),
+        false => !code.contains(&alone(its)),
+    };
+    match pairs.filter(is_wrong).map(|[_, its]| its).next() {
+        None => Ok(format!(
+            "{out}Each answer of the Rust's is one that Lean's code gives, too."
+        )),
+        Some(its) => Err(format!(
+            "{out}Lean's code gives another one than answer {}.",
+            number(its)
+        )),
+    }
+}
+
+/// What stands for an answer that there isn't: the process ended, or nothing came in time.
+const NO_ANSWERS: [&str; 2] = ["none: the process ended", "none in time"];
+
+/// `answer`, but of one that begins as `first` does for long only what follows that, and where it stands.
+fn from_where_it_differs(first: &str, answer: &str) -> String {
+    const LIKE: usize = 200;
+    let same = first
+        .chars()
+        .zip(answer.chars())
+        .take_while(|(a, b)| a == b)
+        .count();
+    if first == answer || same < LIKE {
+        return answer.to_string();
+    }
+    let rest: String = answer.chars().skip(same - LIKE / 4).collect();
+    format!("as answer 1 up to character {same}: …{rest}")
+}
+
+/// What a program of [`crowd`]'s wrote, for each function that it was asked for by itself.
+fn each_question(wrote: &str) -> Vec<Reader> {
+    let mut all: Vec<Reader> = Vec::new();
+    for l in wrote.lines() {
+        if l.starts_with("= ") {
+            all.push(Reader::default());
+        }
+        if let Some(ran) = all.last_mut() {
+            ran.line(l);
+        }
+    }
+    all
+}
+
+/// The arguments of `call`, and what Lean's code and the function said when each was asked first, if this program made the call.
+fn first_answers(ran: &Reader, call: &(String, usize)) -> Option<(String, [String; 2])> {
+    let ((args, code), (_, its)) = (ran.code.calls.get(call)?, ran.side.calls.get(call)?);
+    let text = |said: &Said| match said {
+        Said::Answer(a) => as_it_was_said(a).to_string(),
+        // (that Lean's code gave the function's answer another time is what these many programs are to say)
+        Said::Varies => ran.said_first.get(call).cloned().unwrap_or_default(),
+        Said::Ended | Said::EndedAt(_) => NO_ANSWERS[0].to_string(),
+        Said::Silent => NO_ANSWERS[1].to_string(),
+    };
+    Some((args.clone(), [text(code), text(its)]))
 }
 
 /// What the reason says of functions any of whose calls may differ now and then: the answer goes by how long something takes, or the difference is known and a run
@@ -1221,6 +1427,35 @@ fn not_compared(known: &List<'_>, left_out: &BTreeMap<String, String>) -> String
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 040 FR126: a call as a difference names it is asked by itself, and of each program what the two said first counts, whatever it says of the
+    /// call after that.
+    #[test]
+    fn one_call_is_asked_as_a_difference_names_it() {
+        let is = Ok(("close Nat", "A.«b #1».f", 82));
+        assert_eq!(named("[close Nat] A.«b #1».f #82 (3) (4)"), is);
+        assert_eq!(named(" [hand Nat] f #0"), Ok(("hand Nat", "f", 0)));
+        for no in ["f #1", "[Nat] f", "[Nat] f #x", ""] {
+            assert!(named(no).is_err(), "{no}");
+        }
+        let two = "\n= 3\tA.f\n> 7\tA.f #7 (1)\n: 7\tone\n< 7\ttwo\n* 7\tA.f #7 (1)\n\
+                   = 9\tA.f\n> 7\tA.f #7 (1)\n: 7\tone\n< 7\ttwo\n< 7\t(another time as Lean's code) two\n\
+                   = 10\tA.f\n> 7\tA.f #7 (1)\n: 7\tone\n\
+                   = 11\tA.f\n! 11\tno value: X\n";
+        let ran = each_question(two);
+        let of = |i: usize| first_answers(&ran[i], &("A.f".to_string(), 7));
+        let said =
+            |a: &str, b: &str| Some(("A.f #7 (1)".to_string(), [a.to_string(), b.to_string()]));
+        assert_eq!(ran.len(), 4);
+        assert_eq!([of(0), of(1)], [said("one", "two"), said("one", "two")]);
+        assert_eq!(of(2), said("one", "none: the process ended"));
+        assert_eq!(of(3), None);
+        let long = "x".repeat(300);
+        let other = from_where_it_differs(&format!("{long}a"), &format!("{long}bc"));
+        let like = format!("as answer 1 up to character 300: …{}bc", "x".repeat(50));
+        assert_eq!(other, like);
+        assert_eq!(from_where_it_differs("a", "ab"), "ab");
+    }
 
     /// spec 040 FR126: a function on the list whose answers go by an address is excused where Lean's code gives several answers, and nowhere else.
     #[test]

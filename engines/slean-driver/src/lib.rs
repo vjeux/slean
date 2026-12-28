@@ -114,20 +114,40 @@ fn started_as_repl(args: &[std::ffi::OsString]) -> bool {
         .is_some_and(|p| slean_rt::io::tool_named(p, &["repl"]).is_some())
 }
 
+/// spec 004 FR26: the first argument of a process that slean starts for one of its own commands (`repl`'s and `verify-batch`'s workers), before the
+/// command, which no file's name is taken for then ([`names_a_file`]).
+pub(crate) const COMMAND: &str = "--slean-command";
+
+/// spec 004 FR26: whether `word`, the first argument of `program`, is a file's name and not one of slean's commands: with a file called `build` in the
+/// current directory, `lean build` compiles it, as official Lean does. (There's no `slean` of official Lean's: its first word is a command always.)
+fn names_a_file(program: &std::ffi::OsStr, word: &str) -> bool {
+    slean_rt::io::tool_named(program, &["slean"]).is_none()
+        && !word.starts_with('-')
+        && std::path::Path::new(word).is_file()
+}
+
 /// spec 035 FR10: what a program linked against slean's `libleanshared` needs of [`main`]'s setup
-/// before Lean runs in it (the runtime's initializer calls it through the library's export
-/// `slean_library_setup`): the module lookups of a natively held core, the panic hook, and what every process that runs
-/// Lean code sets up (FR33). Once per process, and not in slean's own binary, which exports this too: [`main`] did it all.
+/// before Lean runs in it (the runtime's initializer calls it, `slean_library_setup`): the module lookups of a natively held core, the
+/// panic hook, and what every process that runs Lean code sets up (FR33). Once per process, and not in slean's own binary, which has this
+/// too: [`main`] did it all.
 pub fn library_setup() {
-    static ONCE: slean_base::sync::Once = slean_base::sync::Once::new();
-    if SLEAN_BINARY.load(std::sync::atomic::Ordering::SeqCst) {
-        return;
+    if !SLEAN_BINARY.load(std::sync::atomic::Ordering::SeqCst) {
+        set_up_a_program(slean_frontend::set_up);
     }
+}
+
+/// spec 035 FR51: [`library_setup`] of a program that slean's library is linked into: nothing is referred to that it doesn't use.
+pub fn program_setup() {
+    set_up_a_program(slean_frontend::install);
+}
+
+fn set_up_a_program(frontend: fn()) {
+    static ONCE: slean_base::sync::Once = slean_base::sync::Once::new();
     ONCE.call_once(|| {
         slean_lean::env::native_slean::install_pack_hooks();
         slean_base::panic::install_hook();
         slean_lean::compiler_ir::compiler::name_demangling::install_backtrace_demangler();
-        slean_frontend::set_up();
+        frontend();
         slean_base::natives::note_initializers();
         // The program's own code.
         slean_base::natives::note_foreign_code();
@@ -236,7 +256,7 @@ fn run() -> i32 {
         return code;
     }
     slean_base::panic::install_hook();
-    let args: Vec<std::ffi::OsString> = std::env::args_os().collect();
+    let mut args: Vec<std::ffi::OsString> = std::env::args_os().collect();
     let version = env!("CARGO_PKG_VERSION");
     // lean-patches/0070's command hooks, which Lean's compiled code (later on the link line) calls.
     std::hint::black_box(slean_record::entry_points());
@@ -251,7 +271,14 @@ fn run() -> i32 {
             .collect();
         return repl::main(&rest);
     }
-    match args.get(1).and_then(|a| a.to_str()) {
+    // The first word may be a command of slean's, and is no command where official Lean would compile a file of that name; one that slean itself starts
+    // a process for is.
+    let of_slean = args.get(1).is_some_and(|a| a == COMMAND);
+    if of_slean {
+        args.remove(1);
+    }
+    let word = args.get(1).and_then(|a| a.to_str());
+    match word.filter(|word| of_slean || !names_a_file(&args[0], word)) {
         Some("--slean-version") => {
             println!("slean {}", release_version(version));
             // spec 017 FR83: whoever wonders why one machine takes more memory than another finds it here
@@ -260,6 +287,8 @@ fn run() -> i32 {
                 let when =
                     when.unwrap_or_else(|| "Lean's library is in `.olean` files".to_string());
                 println!("types and values in imported modules: {when}");
+                // spec 004 FR94: of two programs that are timed beside each other
+                println!("built: {}", env!("HOW_IT_IS_BUILT"));
             }
             return 0;
         }
@@ -322,7 +351,6 @@ fn run() -> i32 {
             let rest: Vec<String> = args[2..]
                 .iter()
                 .map(|a| a.to_string_lossy().into_owned())
-                .filter(|a| a != "--")
                 .collect();
             return build_cli::serve(&rest);
         }
@@ -349,7 +377,6 @@ fn run() -> i32 {
         println!("unsupported");
         return 0;
     }
-    let args = proof_cache_flag(args);
     // spec 017 FR47: what the run read of regions (SLEAN_LOG=region-stats),
     // written as the process exits: Lean's shell ends with `IO.Process.exit`.
     if slean_base::log("region-stats").is_some() {
@@ -370,19 +397,6 @@ fn run() -> i32 {
             "this build of slean {version} does not link Lean's frontend; build it with `cargo xtask stdlib` and SLEAN_INTERNAL_LINK_ARGS (see ports/slean-frontend/README.md)"
         )),
     }
-}
-
-/// spec 017 DEC-8: `--no-proof-cache` turns the proof-term cache off (slean-elab's `proof_cache`,
-/// on by default) and leaves the command line: Lean's own option parsing never sees it (a lake worker
-/// declines a run with it: the cache is the process's, spec 044 FR23).
-pub(crate) fn proof_cache_flag<S: AsRef<std::ffi::OsStr>>(args: Vec<S>) -> Vec<S> {
-    if !args.iter().any(|a| a.as_ref() == "--no-proof-cache") {
-        return args;
-    }
-    slean_lean::elab::proof_cache::disable();
-    args.into_iter()
-        .filter(|a| a.as_ref() != "--no-proof-cache")
-        .collect()
 }
 
 /// Makes recording frames follow tasks (slean-record's hooks on slean-rt's task manager); with
@@ -437,6 +451,33 @@ fn version_named(release: Option<&str>, build: Option<&str>, crate_version: &str
 
 #[cfg(test)]
 mod version_tests {
+    /// spec 004 FR94: the profile that the program is of, by its own name (cargo tells a build script `release` for all that are built on it), what that
+    /// has, the features and the compiler. (This test's own: `cargo test` builds with `dev`, whose directory is `debug`.)
+    #[test]
+    fn the_program_says_how_it_was_built() {
+        let says = env!("HOW_IT_IS_BUILT");
+        let [profile, options, features, rustc] = says.split("; ").collect::<Vec<_>>()[..] else {
+            panic!("{says}");
+        };
+        let exe = std::env::current_exe().unwrap();
+        let profile = profile.strip_prefix("profile ").expect(says);
+        let (named, has) = profile.split_once(' ').expect(says);
+        assert!(exe.iter().any(|dir| dir == named), "{says}: {exe:?}");
+        // (after it, what the environment sets for the profile)
+        let digest = has.split(' ').next().unwrap();
+        assert_eq!(digest.len(), 8, "{says}");
+        assert!(u32::from_str_radix(digest, 16).is_ok(), "{says}");
+        let runtime = features.contains("slean_runtime");
+        assert!(features.starts_with("features "), "{says}");
+        assert_eq!(runtime, cfg!(feature = "slean-runtime"), "{says}");
+        assert!(options.starts_with("options "), "{says}");
+        assert!(
+            !says.contains('/') && !options.contains("slean_no_crosscheck"),
+            "{says}"
+        );
+        assert!(rustc.starts_with("rustc "), "{says}");
+    }
+
     /// spec 035 FR32: `--slean-version` names the release (GitHub #5: `slean 0.0.0`), a checkout's
     /// build its commit, and the crate's version only when the toolchain says nothing.
     #[test]
@@ -456,6 +497,31 @@ mod version_tests {
             "0.0.0"
         );
         assert_eq!(super::version_named(None, None, "0.0.0"), "0.0.0");
+    }
+}
+
+#[cfg(test)]
+mod command_name_tests {
+    /// spec 004 FR26: a file called as one of slean's commands is what `lean` is asked to compile; a directory of that name, or nothing, leaves the
+    /// command, and `slean` has its commands always.
+    #[test]
+    fn a_file_called_as_a_command_is_a_file() {
+        let dir = std::env::temp_dir().join(format!("slean-command-names-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("serve")).unwrap();
+        std::fs::write(dir.join("build"), "#eval 1").unwrap();
+        let named = |program: &str, word: &str| {
+            super::names_a_file(program.as_ref(), dir.join(word).to_str().unwrap())
+        };
+        let found = [
+            named("lean", "build"),
+            named("/t/bin/lean", "build"),
+            named("/t/bin/slean", "build"),
+            named("lean", "serve"),
+            named("lean", "repl"),
+            super::names_a_file("lean".as_ref(), "--slean-version"),
+        ];
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(found, [true, true, false, false, false, false]);
     }
 }
 

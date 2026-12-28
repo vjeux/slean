@@ -5,7 +5,7 @@
 use crate::pp::delab_basic::{delab, get_expr, with_app_arg, with_app_fn, with_mdata_expr};
 use crate::tactic_do::do_::proof_mode::m_goal::{parse_and_q, parse_empty_hyp_q, parse_hyp_q};
 use lean_obj::{LArray, LString, Nat};
-use lean_types::init::prelude::{Name, SourceInfo, Syntax, SyntaxApi, TSyntax, TSyntaxApi};
+use lean_types::init::prelude::{Name, SourceInfo, Syntax, TSyntax};
 use lean_types::lean::core_m::ContextApi as CoreContextApi;
 use lean_types::lean::exception::Exception;
 use lean_types::lean_std::data::tree_map::basic::TreeMap;

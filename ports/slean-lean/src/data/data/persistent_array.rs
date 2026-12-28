@@ -5,10 +5,10 @@
 use crate::data::monad::Dict;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
-use lean_types::init::core::ForInStep;
+use lean_types::init::core::{ForInStep, ForInStepApi};
 use lean_types::init::prelude::{Inhabited, Monad};
 use lean_types::lean::data::persistent_array::{
-    PersistentArray, PersistentArrayApi, PersistentArrayNode, Stats, StatsApi,
+    PersistentArray, PersistentArrayNode, Stats, StatsApi,
 };
 use lean_types::prelude::*;
 use lean_types::{List, Prod};

@@ -9,18 +9,15 @@ use crate::meta::imports::MetaResult;
 use lean_obj::Nat;
 use lean_types::Prod;
 use lean_types::init::prelude::Name;
-use lean_types::lean::elab::tactic::r#do::attr::{
-    VCGenSpecAttrSpecTheorem, VCGenSpecAttrSpecTheoremApi,
-};
+use lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorem;
 use lean_types::lean::elab::tactic::r#do::vc_gen::split::{SplitInfo, SplitInfoView};
 use lean_types::lean::elab::tactic::vc_gen::context::StateApi;
 use lean_types::lean::elab::tactic::vc_gen::frame_proc::{
     FrameBackwardRule, FrameBackwardRuleApi, FrameProc,
 };
 use lean_types::lean::elab::tactic::vc_gen::lattice_op::{LatticeOp, LatticeOpApi};
-use lean_types::lean::elab::tactic::vc_gen::wp_app::{WPApp, WPAppApi};
+use lean_types::lean::elab::tactic::vc_gen::wp_app::WPApp;
 use lean_types::lean::expr::Expr;
-use lean_types::lean::meta::r#match::matcher_app::basic::MatcherAppApi;
 use lean_types::lean::meta::sym::apply::BackwardRule;
 use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
 use lean_types::monad::VCGenM;

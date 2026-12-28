@@ -15,6 +15,9 @@ pub struct LiveGraph<'a> {
     pub replacements: &'a Replacements,
     /// How many references to pack-built objects it wrote ([`PACK_REF_HOOK`]).
     pub pack_refs: &'a std::cell::Cell<u64>,
+    /// The data of the module whose file is written, by its address: whoever hears of an object that a function goes
+    /// through hears of all that this holds, and not of itself (`slean_rt::observe::goes_through`). `None` for other files.
+    pub module: Option<usize>,
 }
 
 /// spec 017 FR54: the mark of a region word that refers to an object a pack's row builds (a
@@ -262,7 +265,7 @@ fn held_once(id: usize) -> bool {
 /// The objects as several threads read them at once, while the one that asked for the file waits for them (spec 017 FR85). None of them is
 /// written meanwhile: a count is one atomic word, and a thunk's or a task's value stays once it's there. What asks one of this module's hooks
 /// or runs a program's code is left to the one thread: an empty array that may stand for entries, an external object, a closure, a thunk or a
-/// task without its value. So is what can change: a cell, a promise.
+/// task without its value; and so is an object of which somebody hears (spec 043 FR34). So is what can change: a cell, a promise.
 struct SeenByAll;
 
 impl Shared for SeenByAll {
@@ -305,6 +308,8 @@ impl Shared for SeenByAll {
         // SAFETY: a live object, reachable from the root being compacted.
         unsafe {
             Ok(match lean_ptr_tag(o) {
+                // (who hears of it asks for whom this thread works)
+                0..=LeanMaxCtorTag if slean_rt::observe::is_told_of(o) => None,
                 LeanThunk => {
                     there((*lean_to_thunk(o)).m_value.load(Ordering::Acquire)).map(Node::Thunk)
                 }
@@ -341,6 +346,9 @@ impl ObjGraph for LiveGraph<'_> {
         // compactor only reads it.
         unsafe {
             let tag = lean_ptr_tag(o);
+            if tag <= LeanMaxCtorTag && self.module.is_some_and(|module| module != id) {
+                slean_rt::observe::goes_through(o);
+            }
             if let Some(node) = plain_node(o, tag, |c| Some(self.child(c)))? {
                 return Ok(node);
             }

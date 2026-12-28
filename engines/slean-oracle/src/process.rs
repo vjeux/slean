@@ -630,6 +630,14 @@ impl Spec {
         self
     }
 
+    /// What the program will be given as its variable `name`.
+    pub fn variable(&self, name: &std::ffi::OsStr) -> Option<OsString> {
+        match self.env.iter().rfind(|(k, _)| k == name) {
+            Some((_, own)) => own.clone(),
+            None => slean_base::env::of_the_process(name),
+        }
+    }
+
     /// The command line, for messages.
     pub fn display(&self) -> String {
         let mut s = self.program.display().to_string();
@@ -1323,9 +1331,10 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("slean-oracle-mem-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         // The program itself, or a child of what is started, as under `perf stat`.
-        // (`true` last: a shell becomes its last command.)
-        let large = "x=$(head -c 60000000 /dev/zero | tr '\\0' x); sleep 4; true";
-        let child = format!("sh -c \"{large}\"; true");
+        // (`true` last: a shell becomes its last command. In '…' the child itself reads what it holds: in "…" the shell around it did, for as
+        // long as it took to start none, as nobody can be given so much; with dash that's over before anybody looks.)
+        let large = r#"x=$(head -c 60000000 /dev/zero | tr "\000" x); sleep 4; true"#;
+        let child = format!("sh -c '{large}'; true");
         for (args, perf) in [(large, false), (&child, false), (large, perf_here())] {
             let run = |limit_kb: u64| {
                 let mut spec = Spec::new("sh", &dir)

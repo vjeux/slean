@@ -46,6 +46,9 @@ pub mod lean_export;
 #[allow(clippy::all, non_camel_case_types, non_snake_case, unused_imports)]
 pub mod lean_std;
 // spec 016: the layout tests of the modules moved to `#[lean_struct]`/`#[lean_enum]`.
+// (what no derive calls today, one may tomorrow)
+#[allow(unused_imports)]
+mod every_api;
 #[cfg(test)]
 mod macro_abi_tests;
 pub mod monad;

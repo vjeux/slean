@@ -11,7 +11,9 @@ use super::var::mk_var;
 use crate::core::rt::message::indent_expr;
 use crate::grind::handles::{Res, config, meta, report_issue, sym, throw_error};
 use crate::grind::meta_calls::is_def_eq_d;
+use crate::grind::util::apps;
 use crate::m;
+use crate::meta_match::util::is_app_of_arity;
 use crate::sym::arith::insts::{
     entry_get_is_char_inst_q as get_is_char_inst_q,
     entry_mk_is_linear_order_inst_q as mk_is_linear_order_inst_q,
@@ -29,7 +31,7 @@ use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::level::Level;
 use lean_types::lean::message::MessageData;
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::ring_m::Context as RingContext;
 use lean_types::lean::meta::tactic::grind::arith::linear::types::{
     DiseqCnstr, DiseqCnstrProof, EqCnstr, IneqCnstr, IneqCnstrProof, NatStruct, State, Struct,
@@ -105,10 +107,6 @@ names! {
 
 fn c(n: &Name, us: Vec<Level>) -> Expr {
     Expr::r#const(n.clone(), List::from_vec(us))
-}
-
-fn apps(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
-    args.into_iter().fold(f, Expr::app)
 }
 
 fn zero_lvl() -> Level {
@@ -514,16 +512,6 @@ pub fn get_hs_mul_int_fn_q(g: &mut GoalM<'_>, u: Level, ty: Expr) -> Res<LOption
 #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.getHSMulNatFn?", boxed, red_arg(x0, x1, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn get_hs_mul_nat_fn_q(g: &mut GoalM<'_>, u: Level, ty: Expr) -> Res<LOption<Expr>> {
     smul_fn_q(g, u, ty, nat_type())
-}
-
-fn is_app_of_arity(e: &Expr, n: &Name, arity: usize) -> bool {
-    let mut f = e;
-    let mut k = 0;
-    while let ExprView::App { r#fn, .. } = f.view() {
-        f = r#fn;
-        k += 1;
-    }
-    k == arity && matches!(f.view(), ExprView::Const { decl_name, .. } if decl_name == n)
 }
 
 fn app_fn_arg(e: &Expr) -> (Expr, Expr) {

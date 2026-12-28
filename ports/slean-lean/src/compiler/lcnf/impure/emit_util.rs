@@ -6,6 +6,7 @@ use crate::compiler_ir::compiler::init_attr::{
 };
 use crate::core::rt::core_m::CoreOps;
 use lean_obj::{LArray, Obj};
+use lean_types::Prod;
 use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{
     Code, CodeView, Decl, DeclValueView, LetValueView, Signature,
@@ -16,7 +17,6 @@ use lean_types::lean::setup::IRPhases;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
-use lean_types::{OptionApi, Prod, ProdApi};
 use slean_rt::containers::TreeSetExt;
 use slean_rt::containers::name::quick_cmp;
 

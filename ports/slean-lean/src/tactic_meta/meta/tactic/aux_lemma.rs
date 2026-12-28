@@ -7,12 +7,9 @@ use crate::core::rt::core_m::CoreOps as _;
 use lean_obj::{Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::declaration::{
-    ConstantVal, ConstantValApi as _, Declaration, DeclarationApi as _, DefinitionSafety,
-    DefinitionVal, DefinitionValApi as _, ReducibilityHints, ReducibilityHintsApi as _, TheoremVal,
-    TheoremValApi as _,
+    ConstantVal, Declaration, DefinitionSafety, DefinitionVal, ReducibilityHints, TheoremVal,
 };
 use lean_types::lean::environment::WriteLogApi as _;
-use lean_types::lean::environment::{EnvExtensionApi as _, LeanEnvironmentApi as _};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::tactic::aux_lemma::{

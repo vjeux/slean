@@ -2,8 +2,9 @@
 //! read back through checked views; a wrong shape panics instead of reading out of bounds.
 
 use lean_obj::{LArray, LString, Lean, Nat, Obj, Value};
-use lean_types::init::prelude::{SourceInfo, Syntax, SyntaxView};
+use lean_types::init::prelude::{LEApi, SourceInfo, Syntax, SyntaxView};
 use lean_types::lean::data::position::Position;
+use lean_types::lean::server::test::runner::GetGoToLocationParamsApi;
 use lean_types::prelude::*;
 use lean_types::{Boxed, List, Option, Prod};
 // The runtime's big-number C entries, which lean-obj's `Nat` calls, linked into the test binary.

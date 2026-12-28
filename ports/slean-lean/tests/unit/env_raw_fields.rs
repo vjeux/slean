@@ -4,7 +4,7 @@ use lean_obj::closure::Closure;
 use lean_obj::{Kind, LArray, LString, LTask, Nat, Obj, Value as _};
 use lean_types::init::prelude::{Name, NameApi as _};
 use lean_types::lean::environment::kinds;
-use slean_lean::env::raw_fields::{Shape, before_read, watched};
+use slean_lean::env::raw_fields::{For, Shape, before_read, watched};
 use slean_rt::lean::Held;
 
 fn number(n: usize) -> Obj {
@@ -64,7 +64,7 @@ fn structures() -> Vec<Obj> {
     vec![
         a::<kinds::LeanEnvironment>(&[two]),
         kernel,
-        a::<kinds::AsyncConst>(&[constant]),
+        a::<kinds::AsyncConst>(&[constant, number(0), task()]),
         a::<kinds::ModuleData>(&[number(0), number(0), number(0), number(0), array(&[])]),
         a::<parser::InputContext>(&[text(), text(), map.clone(), number(6)]),
         a::<Context>(&[text(), map.clone(), number(0), number(5)]),
@@ -137,7 +137,10 @@ fn is_noted((number, field): (u32, u32), o: &Obj) -> bool {
 #[test]
 fn what_a_structure_is_known_by_is_what_is_asked_of_it() {
     let (structures, others) = (structures(), others());
-    let all: Vec<_> = [false, true].into_iter().flat_map(watched).collect();
+    let all: Vec<_> = [For::All, For::Recording]
+        .into_iter()
+        .flat_map(watched)
+        .collect();
     assert_eq!(all.len(), 42);
     // `irBaseExts`, `serverBaseExts` and `entries`: something is built, and nothing noted
     let silent = [1, 2, 4];

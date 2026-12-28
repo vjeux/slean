@@ -7,14 +7,14 @@
 
 use crate::elab::quot::Quot;
 use lean_obj::{LArray, LString, Nat, Value};
-use lean_types::init::prelude::{Name, Preresolved, PreresolvedApi, Syntax, TSyntax};
-use lean_types::lean::declaration::{ConstantValApi, InductiveVal, InductiveValApi};
+use lean_types::List;
+use lean_types::init::prelude::{Name, Preresolved, Syntax, TSyntax};
+use lean_types::lean::declaration::InductiveVal;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
-use lean_types::lean::message::{MessageData, MessageDataApi};
+use lean_types::lean::message::MessageData;
 use lean_types::monad::TermM;
 use lean_types::prelude::*;
-use lean_types::{List, ListApi};
 
 use crate::server::support::name;
 

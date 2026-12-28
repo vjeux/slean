@@ -9,7 +9,7 @@ use crate::meta::expr_match::safe::app_args;
 use lean_obj::LArray;
 use lean_types::Option as LOption;
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::meta::tactic::simp::types::{Result as SResult, ResultApi, Step, StepApi};
+use lean_types::lean::meta::tactic::simp::types::{Result as SResult, Step};
 use lean_types::monad::{MetaM, MetaSimpM};
 use lean_types::prelude::*;
 

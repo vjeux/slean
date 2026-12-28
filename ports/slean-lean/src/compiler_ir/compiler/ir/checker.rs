@@ -18,11 +18,10 @@ use crate::core::rt::core_m::CoreOps;
 use lean_obj::{LArray, Nat, Obj};
 use lean_types::lean::compiler::ir::basic::{
     Arg, ArgView, Decl, DeclView, Expr, ExprView, FnBody, FnBodyView, IRType, IRTypeView,
-    JoinPointId, LitValView, Param, VarId,
+    JoinPointId, LitValView, Param, ParamApi, VarId,
 };
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CoreM;
-use lean_types::prelude::*;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
 
 type Res<T> = Result<T, Exception>;

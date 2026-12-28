@@ -32,16 +32,19 @@ use lean_types::lean::data::persistent_array::{PersistentArray, PersistentArrayA
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::FVarId;
 use lean_types::lean::message::MessageData;
+use lean_types::lean::meta::tactic::grind::arith::cutsat::search::BoundApi;
+use lean_types::lean::meta::tactic::grind::arith::cutsat::search::DvdSolutionResultApi;
 use lean_types::lean::meta::tactic::grind::arith::cutsat::search::{
-    Bound, DvdSolution, DvdSolutionResult, DvdSolutionResultView, FindIntValResult,
-    FindIntValResultView,
+    Bound, DvdSolution, DvdSolutionApi, DvdSolutionResult, DvdSolutionResultView, FindIntValResult,
+    FindIntValResultApi, FindIntValResultView,
 };
 use lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::{
-    Case, CaseKind, CaseKindView,
+    Case, CaseApi, CaseKind, CaseKindApi, CaseKindView, StateApi,
 };
 use lean_types::lean::meta::tactic::grind::arith::cutsat::types::{
-    CooperSplit, CooperSplitPred, CooperSplitProof, DiseqCnstr, DiseqCnstrProof, DvdCnstr,
-    DvdCnstrProof, EqCnstr, LeCnstr, LeCnstrProof, State, UnsatProof,
+    CooperSplit, CooperSplitApi, CooperSplitPred, CooperSplitProof, CooperSplitProofApi,
+    DiseqCnstr, DiseqCnstrProof, DiseqCnstrProofApi, DvdCnstr, DvdCnstrProof, EqCnstr, LeCnstr,
+    LeCnstrProof, State, UnsatProof,
 };
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::{GoalM, SearchM};

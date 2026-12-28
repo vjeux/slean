@@ -10,6 +10,7 @@ use crate::elab::quot::{arg, get_id, is_of_kind, matches_null, name, quote_name}
 use lean_types::init::prelude::{
     Context, Exception as MacroException, Name, Result as EResult, State, Syntax,
 };
+use lean_types::lean::environment::WriteLogApi;
 
 fn term(k: &str) -> Name {
     name(&["Lean", "Parser", "Term", k])

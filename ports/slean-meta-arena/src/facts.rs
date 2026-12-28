@@ -162,10 +162,12 @@ pub(crate) struct Took {
 }
 
 impl Took {
+    /// What was read.
+    const READS: u32 = UnkeyedReads::ANY | UnkeyedReads::INSTANCES;
     /// It emptied `isDefEq`'s caches ([`Effects::emptied`]).
-    const EMPTIED: u32 = 1 << 29;
+    const EMPTIED: u32 = 1 << 28;
     /// What there is room for below that and what was read.
-    const MOST_NAMES: u32 = !(UnkeyedReads::ANY | Self::EMPTIED);
+    const MOST_NAMES: u32 = !(Self::READS | Self::EMPTIED);
 
     /// Nothing: an answer of Meta's cache, which read who knows what.
     const FROM_META: Took = Took {
@@ -201,7 +203,7 @@ impl Took {
 
     #[inline(always)]
     fn reads(self) -> u32 {
-        self.names & UnkeyedReads::ANY
+        self.names & Self::READS
     }
 
     #[inline(always)]
@@ -351,12 +353,18 @@ impl<C: ReduceCtx> Checker<'_, C> {
         let rests = match unkeyed {
             Unkeyed::Options => UnkeyedReads::OPTION,
             Unkeyed::All => UnkeyedReads::ANY,
-        };
+        } | UnkeyedReads::INSTANCES;
         let whole = self.effects_since(m).0 == again && again.names <= Took::MOST_NAMES.into();
         match (reads & rests, whole) {
             (0, true) => Answer::Fact(Fact(value, took)),
             _ => Answer::Read(Read(value, took)),
         }
+    }
+
+    /// Whether an instance was searched for since `m`. What was found then is right for the local instances that were there, which no
+    /// key says, so an answer that Meta doesn't keep isn't kept here either: below the next binder there can be another one.
+    pub(crate) fn asked_for_instances(&self, m: &Meter) -> bool {
+        self.ctx.unkeyed_reads().since(m.unkeyed) & UnkeyedReads::INSTANCES != 0
     }
 
     /// Meta's caches have what was worked out since `m` from here on: a computation around it that's done again finds it there, and
@@ -385,6 +393,15 @@ impl<C: ReduceCtx> Checker<'_, C> {
         };
         let all = now.since(then);
         (all, all.since(kept.since(kept_then)))
+    }
+
+    /// Whether a recomputation takes the names that [`Checker::effects_since`] says. Something that Meta's caches keep can have
+    /// been worked out inside the computation since `m` and have emptied `isDefEq`'s caches there: what they had was then found
+    /// once more. From now on it's known and empties nothing, so the next computation takes fewer names, and that one's answer
+    /// is the one to keep.
+    pub(crate) fn takes_the_same_again(&self, m: &Meter) -> bool {
+        let (all, again) = self.effects_since(m);
+        all.emptied == again.emptied
     }
 
     /// A kept answer is used that took `took`: what it read is noted, and where Lean works it out again, its
@@ -861,6 +878,8 @@ mod tests {
             UnkeyedReads::OPTION,
             UnkeyedReads::UNFOLD,
             UnkeyedReads::ANY,
+            UnkeyedReads::INSTANCES,
+            UnkeyedReads::ANY | UnkeyedReads::INSTANCES,
         ];
         let names = [0, 1, NAMES - 1, NAMES, NAMES + 1, u64::MAX];
         let beats = [0, 1, u64::from(u32::MAX) + 1, BEATS, BEATS + 1, u64::MAX];

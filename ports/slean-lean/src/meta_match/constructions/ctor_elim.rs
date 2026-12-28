@@ -6,7 +6,6 @@ use super::*;
 use crate::data::panic::elem;
 use crate::m;
 use lean_obj::LString;
-use lean_types::lean::declaration::{ConstantValApi, InductiveValApi};
 use lean_types::lean::level::{Level, LevelView};
 
 names! {

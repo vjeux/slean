@@ -243,6 +243,11 @@ impl Here {
             .collect())
     }
 
+    /// Whether it's Lean's own library.
+    pub fn is_lean_s_own(&self) -> bool {
+        self.package.is_empty()
+    }
+
     fn has(&self, row: u32) -> bool {
         self.pack.package_of(row) == Ok(&self.package)
     }

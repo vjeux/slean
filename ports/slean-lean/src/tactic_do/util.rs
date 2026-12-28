@@ -5,8 +5,8 @@
 pub use crate::data::vocab::expr::mvar_id_bang;
 use lean_obj::{LArray, LString, Nat};
 use lean_types::List;
-use lean_types::init::prelude::{Name, NameApi, Syntax, SyntaxView};
-use lean_types::lean::expr::{Expr, ExprApi, ExprView};
+use lean_types::init::prelude::{Name, Syntax, SyntaxView};
+use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::level::Level;
 use lean_types::monad::{MetaM, TacticM};
 use lean_types::prelude::*;

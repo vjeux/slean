@@ -14,7 +14,8 @@ use lean_obj::Nat;
 use lean_types::Option as LOption;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::tactic::grind::types::{
-    ENode, Goal, SolverExtension, SolverTerms, SolverTermsView, ToProcessElement,
+    ENode, Goal, SolverExtension, SolverTerms, SolverTermsApi, SolverTermsView, ToProcessElement,
+    ToProcessElementApi,
 };
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;

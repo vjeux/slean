@@ -7,16 +7,17 @@
 use crate::meta::basic::{LocalDeclExt, MetaOps};
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Value};
+use lean_types::Boxed;
 use lean_types::init::meta_types::TransparencyMode;
 use lean_types::init::prelude::Name;
 use lean_types::init::prelude::NameApi as _;
+use lean_types::lean::const_map::ConstMapApi;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
-use lean_types::lean::library_suggestions::basic::ArgKind;
+use lean_types::lean::library_suggestions::basic::{ArgKind, ConfigApi, SuggestionApi};
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
-use lean_types::{Boxed, BoxedApi};
 use slean_rt::containers::TreeSetExt as _;
 use std::collections::{HashMap, HashSet};
 
@@ -660,7 +661,9 @@ pub fn random(
     // tries' order.
     let consts: Vec<Name> = {
         use lean_types::lean::const_map::ConstMapApi as _;
-        let consts = crate::env::environment::constants(env.clone());
+        slean_rt::containers::asked::everything("library suggestions");
+        let consts =
+            crate::env::environment::constants_up_to(&env, slean_record::ConstPart::Exists);
         slean_rt::containers::const_trie::fold(consts.map1().as_obj(), Vec::new(), |mut v, n, _| {
             v.push(n.clone());
             v

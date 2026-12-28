@@ -6,20 +6,17 @@ use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::m;
 use crate::meta::basic::{MetaOps, TransparencyMode};
 use crate::meta::imports::MetaResult;
-use crate::meta::meta_tactic::fvar_subst;
-use crate::meta::meta_tactic::{intro, revert};
+use crate::meta::meta_tactic::{fvar_subst, intro, revert};
 use crate::meta::tactic_util::{
     check_not_assigned, get_tag, get_type, mk_fresh_expr_synthetic_opaque_mvar, throw_tactic_ex,
 };
-use crate::tactic::calls;
-use crate::tactic::names;
+use crate::tactic::{calls, names};
 use lean_obj::LeanStatic;
-use lean_types::expr_data::ExprDataApi;
-use lean_types::init::meta_types::{Occurrences, OccurrencesApi};
+use lean_types::init::meta_types::Occurrences;
 use lean_types::init::prelude::Name;
-use lean_types::lean::expr::{BinderInfo, Expr, ExprApi, FVarId, MVarId};
+use lean_types::lean::expr::{BinderInfo, Expr, FVarId, MVarId};
 use lean_types::lean::meta::tactic::f_var_subst::FVarSubst;
-use lean_types::lean::meta::tactic::generalize::{GeneralizeArg, GeneralizeArgApi};
+use lean_types::lean::meta::tactic::generalize::GeneralizeArg;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 

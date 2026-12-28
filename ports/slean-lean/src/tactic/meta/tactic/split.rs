@@ -26,14 +26,11 @@ use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
 use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::{Expr, ExprApi, ExprView, FVarId, MVarId};
-use lean_types::lean::message::MessageDataApi;
-use lean_types::lean::meta::r#match::match_eqs_ext::{MatchEqns, MatchEqnsApi};
-use lean_types::lean::meta::r#match::matcher_app::basic::{MatcherApp, MatcherAppApi};
-use lean_types::lean::meta::r#match::matcher_info::{AltParamInfoApi, MatcherInfoApi};
-use lean_types::lean::meta::tactic::cases::ByCasesSubgoalApi;
+use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
+use lean_types::lean::meta::r#match::match_eqs_ext::MatchEqns;
+use lean_types::lean::meta::r#match::matcher_app::basic::MatcherApp;
 use lean_types::lean::meta::tactic::f_var_subst::FVarSubst;
-use lean_types::lean::meta::tactic::generalize::{GeneralizeArg, GeneralizeArgApi};
+use lean_types::lean::meta::tactic::generalize::GeneralizeArg;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 

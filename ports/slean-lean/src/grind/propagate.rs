@@ -6,9 +6,12 @@
 //! Safe code over lean-types handles and slean-meta's `MetaOps`;
 //! entries from export!.
 
+use crate::data::vocab::expr::app_fn;
 use crate::data::vocab::expr_consts::inst_inhabited_expr;
 use crate::grind::handles::{Res, get_enode, meta, sym};
 use crate::grind::meta_calls::{mk_eq, mk_eq_refl};
+use crate::grind::util::apps;
+use crate::meta_match::util::get_app_args as app_args;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::LArray;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
@@ -98,10 +101,6 @@ fn cu(n: &lean_types::init::prelude::Name, us: List<Level>) -> Expr {
     Expr::r#const(n.clone(), us)
 }
 
-fn apps(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
-    args.into_iter().fold(f, Expr::app)
-}
-
 /// `let_expr F a₁ … aₙ := e` (annotations cleaned up first).
 fn args_of<const N: usize>(e: &Expr, f: &lean_types::init::prelude::Name) -> Option<[Expr; N]> {
     let (head, args) = spine(e);
@@ -115,25 +114,6 @@ fn head_levels(e: &Expr) -> List<Level> {
         ExprView::Const { us, .. } => us.clone(),
         _ => List::nil(),
     }
-}
-
-fn app_fn(e: &Expr) -> &Expr {
-    let mut f = e;
-    while let ExprView::App { r#fn, .. } = f.view() {
-        f = r#fn;
-    }
-    f
-}
-
-fn app_args(e: &Expr) -> Vec<Expr> {
-    let mut args = Vec::new();
-    let mut f = e;
-    while let ExprView::App { r#fn, arg } = f.view() {
-        args.push(arg.clone());
-        f = r#fn;
-    }
-    args.reverse();
-    args
 }
 
 fn is_const_of(e: &Expr, n: &lean_types::init::prelude::Name) -> bool {

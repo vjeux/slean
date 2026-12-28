@@ -11,8 +11,12 @@ use lean_obj::closure::Closure;
 use lean_obj::{Nat, Obj};
 use lean_types::init::data::string::defs::Slice;
 use lean_types::init::data::string::subslice::Subslice;
+use lean_types::init::data::string::subslice::SubsliceApi;
+use lean_types::lean::data::markdown::block::ColumnsApi;
+use lean_types::lean::data::markdown::block::VerbatimLineApi;
 use lean_types::lean::data::markdown::block::{Columns, VerbatimLine};
 use lean_types::lean::data::markdown::parser::cursor::Cursor;
+use lean_types::lean::data::markdown::parser::cursor::CursorApi;
 use lean_types::prelude::*;
 use lean_types::{Boxed, Prod};
 

@@ -10,7 +10,9 @@ use lean_obj::closure::Closure;
 use lean_obj::{Nat, Obj, Value};
 use lean_types::init::prelude::{Name, PosRaw, SourceInfoView, Syntax};
 use lean_types::lean::elab::info_tree::types::{ContextInfo, Info, InfoTree, InfoTreeView};
-use lean_types::lean::server::code_actions::provider::{FindTacticResult, FindTacticResultView};
+use lean_types::lean::server::code_actions::provider::{
+    FindTacticResult, FindTacticResultApi, FindTacticResultView,
+};
 use lean_types::lean::syntax::Range;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};

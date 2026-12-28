@@ -16,14 +16,12 @@ use lean_obj::LString;
 use lean_types::List;
 use lean_types::init::prelude::NameApi as _;
 use lean_types::init::prelude::{Name, Syntax};
-use lean_types::lean::declaration::{ConstantInfo, ConstantValApi as _};
-use lean_types::lean::environment::{
-    AsyncConstantInfo, EnvironmentHeaderApi, LeanEnvironment, LeanEnvironmentApi,
-};
+use lean_types::lean::declaration::ConstantInfo;
+use lean_types::lean::environment::{AsyncConstantInfo, LeanEnvironment};
 use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::{Expr, ExprApi as _};
-use lean_types::lean::level::{Level, LevelApi as _};
-use lean_types::lean::message::{MessageData, MessageDataApi as _, MessageDataContext};
+use lean_types::lean::expr::Expr;
+use lean_types::lean::level::Level;
+use lean_types::lean::message::{MessageData, MessageDataContext};
 use lean_types::prelude::*;
 
 /// `throwError msg`: an error at the current reference, through the monad's

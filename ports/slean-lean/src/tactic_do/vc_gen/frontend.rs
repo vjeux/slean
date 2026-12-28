@@ -11,6 +11,7 @@ use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
 use crate::tactic_do::util::{app_q4, consume_mdata, get_app_args, get_app_fn, is_const_of};
 use lean_types::lean::expr::{Expr, ExprView};
+use lean_types::lean::linter::deprecated::DeprecationHintApi;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 
@@ -1364,11 +1365,6 @@ pub fn parse_args(
 }
 
 /// `evalSymVCGen`: the `vcgen` step inside `sym => …` blocks.
-#[lean_obj::builtin_grind_tactic(
-    "Lean.Parser.Tactic.Grind.vcgen",
-    decl = "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.evalSymVCGen",
-    lean_src = "Lean/Elab/Tactic/VCGen/Frontend.lean:426"
-)]
 pub fn eval_sym_vcgen(
     t: &mut lean_types::monad::GrindTacticM<'_>,
     stx: &lean_types::init::prelude::Syntax,

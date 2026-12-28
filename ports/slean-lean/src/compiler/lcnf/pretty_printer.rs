@@ -10,10 +10,8 @@ use lean_types::Boxed;
 use lean_types::init::data::format::basic::Format;
 use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{
-    Alt, AltView, Arg, ArgView, CasesApi as _, Code, CodeView, CtorInfo, CtorInfoApi as _, Decl,
-    DeclApi as _, DeclValue, DeclValueView, FunDecl, FunDeclApi as _, LetDecl, LetDeclApi as _,
-    LetValue, LetValueView, LitValue, LitValueView, Param, ParamApi as _, Purity,
-    SignatureApi as _,
+    Alt, AltView, Arg, ArgView, Code, CodeView, CtorInfo, Decl, DeclValue, DeclValueView, FunDecl,
+    LetDecl, LetValue, LetValueView, LitValue, LitValueView, Param, Purity,
 };
 use lean_types::lean::data::options::Option as LeanOption;
 use lean_types::lean::exception::Exception;

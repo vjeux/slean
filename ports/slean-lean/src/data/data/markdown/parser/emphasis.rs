@@ -14,10 +14,19 @@ use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::Prod;
 use lean_types::init::data::string::defs::{Slice, SlicePos};
 use lean_types::init::data::string::subslice::Subslice;
+use lean_types::init::data::string::subslice::SubsliceApi;
 use lean_types::init::data::vector::basic::Vector;
+use lean_types::init::data::vector::basic::VectorApi;
 use lean_types::init::prelude::Inhabited;
+use lean_types::lean::data::markdown::inline::InlineApi;
+use lean_types::lean::data::markdown::inline::MathContentApi;
 use lean_types::lean::data::markdown::inline::{Inline, InlineView};
 use lean_types::lean::data::markdown::inline_cursor::InlineContext;
+use lean_types::lean::data::markdown::inline_cursor::InlineContextApi;
+use lean_types::lean::data::markdown::parser::emphasis::DelimSequenceApi;
+use lean_types::lean::data::markdown::parser::emphasis::DelimiterMatchStateApi;
+use lean_types::lean::data::markdown::parser::emphasis::InlineTokApi;
+use lean_types::lean::data::markdown::parser::emphasis::OpenerFrameApi;
 use lean_types::lean::data::markdown::parser::emphasis::{
     DelimSequence, DelimiterMatchState, InlineTok, InlineTokView, OpenerFrame,
 };
@@ -537,7 +546,7 @@ pub fn push_tok_text_export(
     "_private.Lean.Data.Markdown.Parser.Emphasis.0.Lean.Markdown.delimiterSubslice",
     boxed
 )]
-fn delimiter_subslice(s: &Slice, p: SlicePos, n: Nat) -> Subslice {
+pub fn delimiter_subslice(s: &Slice, p: SlicePos, n: Nat) -> Subslice {
     let b = slice_bytes(s);
     let end = nextn(b, pos_offset(&p), &n);
     Subslice::mk(p, pos_at(end))
@@ -550,7 +559,7 @@ fn delimiter_subslice(s: &Slice, p: SlicePos, n: Nat) -> Subslice {
     red_arg(x1 borrowed),
     red_arg_boxed
 )]
-fn bottom_key_export(_s: &Slice, seq: &DelimSequence) -> Nat {
+pub fn bottom_key_export(_s: &Slice, seq: &DelimSequence) -> Nat {
     Nat::small(bottom_key(&Seq::of(seq)))
 }
 
@@ -561,7 +570,7 @@ fn bottom_key_export(_s: &Slice, seq: &DelimSequence) -> Nat {
     red_arg(void),
     red_arg_boxed
 )]
-fn delimiter_match_state_empty(_s: &Slice) -> DelimiterMatchState {
+pub fn delimiter_match_state_empty(_s: &Slice) -> DelimiterMatchState {
     DState::empty().to_lean()
 }
 
@@ -570,7 +579,7 @@ fn delimiter_match_state_empty(_s: &Slice) -> DelimiterMatchState {
     "_private.Lean.Data.Markdown.Parser.Emphasis.0.Lean.Markdown.coalesceText",
     boxed
 )]
-fn coalesce_text_export(s: &Slice, inlines: &LArray<Inline>) -> LArray<Inline> {
+pub fn coalesce_text_export(s: &Slice, inlines: &LArray<Inline>) -> LArray<Inline> {
     LArray::from_vec(coalesce_text(s, inlines.as_slice()))
 }
 
@@ -590,7 +599,7 @@ fn unit() -> Obj {
     boxed,
     red_arg(x1, x3)
 )]
-fn emit_export(
+pub fn emit_export(
     _s: &Slice,
     inl: Inline,
     _ctx: &InlineContext,
@@ -609,7 +618,7 @@ fn emit_export(
     red_arg_boxed
 )]
 #[allow(clippy::too_many_arguments)]
-fn open_delimiter_export(
+pub fn open_delimiter_export(
     s: &Slice,
     ch: char,
     start_pos: SlicePos,
@@ -637,7 +646,7 @@ fn open_delimiter_export(
     boxed,
     red_arg(x2)
 )]
-fn abandon_opener_export(
+pub fn abandon_opener_export(
     _s: &Slice,
     _ctx: &InlineContext,
     st: DelimiterMatchState,
@@ -654,7 +663,7 @@ fn abandon_opener_export(
     red_arg(x0 borrowed, x1 borrowed, x2, x3, x5),
     red_arg_boxed
 )]
-fn close_matched_export(
+pub fn close_matched_export(
     s: &Slice,
     match_len: &Nat,
     open_delim: Subslice,
@@ -674,7 +683,7 @@ fn close_matched_export(
     red_arg(x0 borrowed, x2),
     red_arg_boxed
 )]
-fn finalize_emphasis_export(
+pub fn finalize_emphasis_export(
     s: &Slice,
     _ctx: &InlineContext,
     st: DelimiterMatchState,
@@ -691,7 +700,7 @@ fn finalize_emphasis_export(
     red_arg(x1 borrowed, x2 borrowed, x3 borrowed),
     red_arg_boxed
 )]
-fn find_matching_opener_export(
+pub fn find_matching_opener_export(
     _s: &Slice,
     stack: &LArray<OpenerFrame>,
     seq: &DelimSequence,
@@ -706,7 +715,7 @@ fn find_matching_opener_export(
     "_private.Lean.Data.Markdown.Parser.Emphasis.0.Lean.Markdown.processDelimSequence",
     boxed
 )]
-fn process_delim_sequence_export(
+pub fn process_delim_sequence_export(
     s: &Slice,
     seq: DelimSequence,
     _ctx: &InlineContext,
@@ -722,7 +731,7 @@ fn process_delim_sequence_export(
     "_private.Lean.Data.Markdown.Parser.Emphasis.0.Lean.Markdown.processMathSequence",
     boxed
 )]
-fn process_math_sequence_export(
+pub fn process_math_sequence_export(
     s: &Slice,
     seq: DelimSequence,
     ctx: &InlineContext,
@@ -764,7 +773,7 @@ pub fn inst_inhabited_opener_frame_default(_s: &Slice) -> OpenerFrame {
     red_arg(void),
     red_arg_boxed
 )]
-fn inst_inhabited_opener_frame(s: &Slice) -> Inhabited<OpenerFrame> {
+pub fn inst_inhabited_opener_frame(s: &Slice) -> Inhabited<OpenerFrame> {
     Inhabited::mk(inst_inhabited_opener_frame_default(s))
 }
 

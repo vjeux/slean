@@ -12,7 +12,7 @@ use crate::server::support;
 use crate::server::widget::interactive_diagnostic::interactive_diagnostic_to_diagnostic;
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, LString, Nat, Obj, Shared, Value};
-use lean_types::init::prelude::{Except, ExceptApi};
+use lean_types::init::prelude::Except;
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::data::lsp::basic::VersionedTextDocumentIdentifier;
 use lean_types::lean::data::lsp::diagnostics::DiagnosticWith;
@@ -20,15 +20,16 @@ use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::language::lean::types::{CommandParsedSnapshot, HeaderParsedSnapshot};
 use lean_types::lean::server::async_list::{AsyncList, AsyncListApi};
 use lean_types::lean::server::file_worker::utils::{
-    DiagnosticsState, EditableDocument, EditableDocumentCore, RpcSession,
+    DiagnosticsState, DiagnosticsStateApi, EditableDocument, EditableDocumentCore, RpcSession,
+    RpcSessionApi,
 };
-use lean_types::lean::server::rpc::basic::{RpcObjectStore, RpcWireFormat};
+use lean_types::lean::server::rpc::basic::{RpcObjectStore, RpcObjectStoreApi, RpcWireFormat};
 use lean_types::lean::server::server_task::ServerTask;
 use lean_types::lean::server::snapshots::Snapshot;
 use lean_types::lean::server::utils::DocumentMeta;
 use lean_types::lean::widget::interactive_diagnostic::MsgEmbed;
 use lean_types::lean::widget::tagged_text::TaggedText;
-use lean_types::lean_std::sync::mutex::Mutex;
+use lean_types::lean_std::sync::mutex::{Mutex, MutexApi};
 use lean_types::prelude::*;
 use lean_types::{Boxed, Option as LOption, Prod};
 use slean_rt::containers::persistent_array::PersistentArrayExt;

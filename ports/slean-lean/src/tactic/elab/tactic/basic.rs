@@ -14,11 +14,12 @@ use lean_obj::{LArray, LeanStatic, Nat};
 use lean_types::List;
 use lean_types::containers::ListView;
 use lean_types::init::prelude::{Name, NameView, Syntax, SyntaxView};
-use lean_types::lean::data::kv_map::{KVMap, KVMapApi};
-use lean_types::lean::exception::{Exception, ExceptionApi};
+use lean_types::lean::data::kv_map::KVMap;
+use lean_types::lean::elab::term::term_elab_m::TacticStateApi;
+use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, MVarId};
 use lean_types::lean::message::MessageData;
-use lean_types::lean::metavar_context::{MetavarDecl, MetavarDeclApi};
+use lean_types::lean::metavar_context::MetavarDecl;
 use lean_types::monad::{MetaM, TacticM};
 use lean_types::prelude::*;
 

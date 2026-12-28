@@ -1,8 +1,10 @@
 //! spec 035 FR10: how a program that Lean's compiler compiled links against slean's toolchain
 //! (Lake's `compileExe`, leanc, `slean build`'s executables). Lean's static linker flags, slean's
 //! on Linux, link it on Lean's `Init` and `Std` over slean's runtime (`libslean_rt_static.a`): a
-//! self-contained executable. A program that needs more of Lean links against slean's `libleanshared`
-//! instead, which holds Lean, Lake and the process's one runtime: one whose objects import Lean or Lake
+//! self-contained executable. A program that needs more of Lean gets the parts of slean's library that it uses, in one object file made for
+//! this link (spec 035 FR51: [`crate::parts`]); or, where the toolchain has none in parts, or something outside of the program asks for
+//! Lean's functions by their names, it links against slean's `libleanshared`
+//! instead, which holds Lean, Lake and the process's one runtime. That's one whose objects import Lean or Lake
 //! (they call a module initializer `initialize_Lean…` or `initialize_Lake…` none of them defines, or
 //! `lean_initialize`), one whose C, in an object or in a library, calls a function of Lean's modules by its
 //! symbol, and one with a library that is linked against `libleanshared` itself. Lean's
@@ -127,6 +129,8 @@ struct Change {
     not_static: bool,
     /// What comes after its arguments.
     more: Vec<String>,
+    /// Whether that has slean's own code in it, which calls an unwinder (spec 035 FR45).
+    unwinds: bool,
 }
 
 impl Change {
@@ -149,6 +153,13 @@ fn with_files<S: Into<String> + Clone>(args: &mut Vec<String>, more: &[S]) {
     args.extend(more.iter().cloned().map(Into::into));
 }
 
+/// Whether the library that `-l` names `name` is one of C's, which Lean's own flags name.
+fn is_of_c(name: &str) -> bool {
+    let flags = crate::leanc::LEANC_STATIC_LINKER_FLAGS.split(' ');
+    let mut libraries = flags.filter_map(|flag| flag.strip_prefix("-l"));
+    libraries.any(|library| library == name)
+}
+
 /// spec 035 FR46: whether a program may have a `main` though none of the files that its link reads defines one: a library of the system's
 /// does (gtest has one), or what a file defines can't be seen (gcc's `-flto` leaves an object without its names).
 fn may_have_a_main(cc: &str, link: &Link, loaded: &[Loaded]) -> Result<bool, String> {
@@ -166,12 +177,7 @@ fn may_have_a_main(cc: &str, link: &Link, loaded: &[Loaded]) -> Result<bool, Str
         return Ok(true);
     }
     // (the C library's own have none, and some of those are scripts of the linker's)
-    let of_c = |name: &str| {
-        crate::leanc::LEANC_STATIC_LINKER_FLAGS
-            .split(' ')
-            .any(|flag| flag.strip_prefix("-l") == Some(name))
-    };
-    for library in link.elsewhere.iter().filter(|l| !of_c(&l.name)) {
+    for library in link.elsewhere.iter().filter(|l| !is_of_c(&l.name)) {
         let mut found = None;
         for file in &library.files {
             if found.is_none() {
@@ -199,10 +205,11 @@ fn leanexport(lib_dir: &Path, made: &mut Option<Made>) -> Result<Option<String>,
 }
 
 /// What the link `args` (the C compiler driver's, its response files read) of a program has to say other than it does: nothing,
-/// unless it carries slean's static flags and the program needs what the libraries they name lack; then it's on
+/// unless it carries slean's static flags and the program needs what the libraries they name lack; then it gets an object with the parts
+/// of slean's library that it uses (spec 035 FR51, in a directory of this link's, `made`), or it's on
 /// `libleanshared` (found with the `-L` that names the toolchain's `lib/lean`, which the executable
-/// keeps as its run path), with the program's shim when it calls functions the
-/// library lacks: on Linux within the program, whose link gets the objects (in a directory of this link's, `made`), and else beside
+/// keeps as its run path). Either way with the program's shim when it calls functions the
+/// library lacks: on Linux within the program, whose link gets the objects, and else beside
 /// the output. An executable linked against `libleanshared` by its own flags (`leanc
 /// -leanshared`, Lean's compile tests) gets the shim it needs too.
 fn change(
@@ -216,6 +223,7 @@ fn change(
     let Symbols {
         undefined,
         asked,
+        weak,
         defined,
         taken,
         own,
@@ -263,9 +271,10 @@ fn change(
         }
     }
     // (a library may ask for other libraries' functions too, which the loader finds)
-    let asked = asked.difference(&defined).filter(|s| !lib.contains(*s));
+    let asked: BTreeSet<String> = asked.difference(&defined).cloned().collect();
+    let beyond = asked.iter().filter(|s| !lib.contains(*s));
     needed.extend(crate::jit::shim::of_leans(
-        &asked.cloned().collect(),
+        &beyond.cloned().collect(),
         search,
     )?);
     let modules = crate::jit::shim::defined_twice(&needed, taken.iter(), search)?;
@@ -290,6 +299,41 @@ fn change(
     let exe = Command::read(args).output();
     let what = exe.display().to_string();
     let mut more = Vec::new();
+    // spec 035 FR51: a program that nothing outside of it asks for Lean's functions by name has what it uses of slean's library within it.
+    let library = match static_flags && !on_lean && !exports(args) {
+        true => crate::parts::take::Library::of(lib_dir)?,
+        false => None,
+    };
+    if let Some(library) = library {
+        let parts = library.parts();
+        let dir = Made::of(made)?;
+        let mut wanted: BTreeSet<String> = needed.iter().cloned().collect();
+        if lacks {
+            let has = |s: &str| parts.gives(s) || defined.contains(s);
+            let dir = dir.join("shim");
+            let shim = crate::jit::shim::within_a_program(&needed, &what, search, &has, &dir)?;
+            for object in &shim {
+                if let Loaded::Object(unit) = load(object) {
+                    wanted.extend(unit.undefined);
+                    wanted.extend(unit.weak);
+                }
+            }
+            more.extend(shim.iter().map(|object| object.display().to_string()));
+        }
+        // (what a shared library asks for the linker gives it, once the program has it. And what's used where it's there is there, as in a
+        // program on the library: nobody would miss it as it's linked.)
+        wanted.extend(asked);
+        wanted.extend(weak);
+        wanted.retain(|name| parts.gives(name) && !defined.contains(name));
+        let object = dir.join("lean.o");
+        parts.take(&wanted, &object)?;
+        more.push(object.display().to_string());
+        return Ok(Some(Change {
+            not_static: true,
+            more,
+            unwinds: true,
+        }));
+    }
     // (before the library: some compilers' linkers leave out one that nothing before it needs)
     if lacks && WITHIN {
         let dir = Made::of(made)?.join("shim");
@@ -349,6 +393,7 @@ fn change(
     Ok(Some(Change {
         not_static: static_flags,
         more,
+        unwinds: false,
     }))
 }
 
@@ -439,6 +484,21 @@ pub fn copy_shims(program: &Path, dir: &Path) -> Result<(), String> {
 /// archive member that has Lean's. Nothing in Lean's library calls them, and slean's calls its own. (What Lean's own code calls would
 /// be the program's there with stock Lean, and wouldn't with slean: such a link is an error.)
 const A_PROGRAMS_OWN: [&str; 2] = ["lean_initialize", "lean_main"];
+
+/// Whether the link `args` makes a program that gives names of its own to the libraries that it loads, and to whoever looks them up in it, as
+/// Lake's `supportInterpreter` has it do.
+fn exports(args: &[String]) -> bool {
+    let words = args.iter().flat_map(|a| match a.strip_prefix("-Wl,") {
+        Some(options) => options.split(',').collect(),
+        None => vec![a.as_str()],
+    });
+    let options = ["export-dynamic", "dynamic-list", "version-script"];
+    words.into_iter().any(|word| {
+        let long = word.trim_start_matches('-');
+        ["-rdynamic", "-E"].contains(&word)
+            || word.starts_with('-') && options.iter().any(|o| long.starts_with(o))
+    })
+}
 
 /// spec 015 FR80: what slean's object code calls where it is there and Lean's runtime lacks, by weak
 /// references: no function of a program's or a library's may take the name.
@@ -737,13 +797,17 @@ pub fn planned<E>(
     }
     let output = library.then(|| command.output());
     let owed = owed::Owed::of(cc, &of_objects, (&link, &loaded, &symbols), output)?;
-    let own = unwinder::Own::of(&link, &loaded, &symbols);
+    let mut own = unwinder::Own::of(&link, &loaded, &symbols);
     let change = match library {
         true => None,
         false => change(&of_objects, &lib_dir, (&link, &loaded, symbols), &mut made)?,
     };
     owed.put_into(&mut linked, &lib_dir);
+    let in_parts = change.as_ref().is_some_and(|c| c.unwinds);
     let args_now = change.map_or(linked.clone(), |c| c.of(&linked));
+    if !library && (in_parts || args_now.iter().any(|a| a == STATIC_MARK)) {
+        own.with_sleans(cc, owed.has_a_library())?;
+    }
     let planned = Planned {
         args: args_now.clone(),
         from_a_file: all != args,
@@ -1106,6 +1170,8 @@ fn linked_on_lean(path: &Path) -> bool {
 struct Unit {
     /// What it needs, but for a weak reference, which neither pulls an archive member in nor needs an answer.
     undefined: BTreeSet<String>,
+    /// Those: what it uses where it's there.
+    weak: BTreeSet<String>,
     /// What it defines, weak and common definitions included: either satisfies a need, and an archive member
     /// with one is pulled in for it.
     defined: BTreeSet<String>,
@@ -1143,6 +1209,8 @@ struct Symbols {
     undefined: BTreeSet<String>,
     /// What its shared libraries need.
     asked: BTreeSet<String>,
+    /// What all of them use where it's there, by weak references.
+    weak: BTreeSet<String>,
     /// What all of them define.
     defined: BTreeSet<String>,
     /// What the object files and archive members that are named by their files define.
@@ -1175,6 +1243,7 @@ impl Symbols {
             &mut self.undefined
         };
         needs.extend(unit.undefined.iter().cloned());
+        self.weak.extend(unit.weak.iter().cloned());
         self.unresolved.extend(
             unit.undefined
                 .iter()
@@ -1209,9 +1278,11 @@ fn unit(data: &[u8]) -> Option<(Unit, bool)> {
             _ => name,
         };
         if s.is_undefined() {
-            if !s.is_weak() {
-                unit.undefined.insert(name.to_string());
-            }
+            let needs = match s.is_weak() {
+                true => &mut unit.weak,
+                false => &mut unit.undefined,
+            };
+            needs.insert(name.to_string());
         } else {
             unit.defined.insert(name.to_string());
             if !s.is_weak() {
@@ -1855,6 +1926,30 @@ mod tests {
         );
     }
 
+    /// spec 035 FR51: a program that gives its names to others is on slean's library, however its link says so; one that doesn't has its own
+    /// part of it.
+    #[test]
+    fn a_link_says_that_its_program_gives_names() {
+        for says_it in [
+            "-rdynamic",
+            "-Wl,-E",
+            "-Wl,--gc-sections,-export-dynamic",
+            "-Wl,--export-dynamic-symbol=f",
+            "-Wl,--dynamic-list=names",
+            "-Wl,--version-script=names",
+        ] {
+            assert!(exports(&strs(&["-o", "p", says_it])), "{says_it}");
+        }
+        for not in [
+            "-Wl,-e,main",
+            "-lexport-dynamic",
+            "export-dynamic.o",
+            "-E.o",
+        ] {
+            assert!(!exports(&strs(&["-o", "p", not])), "{not}");
+        }
+    }
+
     /// spec 035 FR10, FR41: links without slean's static flags, or without the toolchain's `lib/lean`
     /// among the `-L` directories, run as they are; the toolchain's `lib/lean` is found in either
     /// `-L` form, and is the one with slean's library in it.
@@ -2168,10 +2263,14 @@ mod tests {
 /// toolchain's own `ld.lld` (beside its C compiler `cc`) runs it, as its clang runs it on Linux
 /// (what `clang -###` prints): a position-independent executable over the sysroot's C start files
 /// (`Scrt1.o`, `crti.o`, `crtn.o`) and the compiler runtime's (`crtbegin`, `crtend`, builtins),
-/// all the toolchain's. `None` for a link it does not know (another system or architecture, a
-/// shared library, a flag outside these, no `--sysroot`, a toolchain without `ld.lld` or those
-/// files), which the C compiler links.
-pub fn lld_link(cc: &Path, args: &[String]) -> Option<Vec<String>> {
+/// all the toolchain's; and `env`'s `LIBRARY_PATH`. `None` for a link it does not know (another
+/// system or architecture, a shared library, a flag outside these, no `--sysroot`, a toolchain
+/// without `ld.lld` or those files), which the C compiler links.
+pub fn lld_link(
+    cc: &Path,
+    args: &[String],
+    env: &dyn Fn(&str) -> Option<String>,
+) -> Option<Vec<String>> {
     let (emulation, loader) = match (std::env::consts::OS, std::env::consts::ARCH) {
         ("linux", "x86_64") => ("elf_x86_64", "/lib64/ld-linux-x86-64.so.2"),
         ("linux", "aarch64") => ("aarch64linux", "/lib/ld-linux-aarch64.so.1"),
@@ -2249,6 +2348,13 @@ pub fn lld_link(cc: &Path, args: &[String]) -> Option<Vec<String>> {
     argv.extend(dirs.iter().map(|d| format!("-L{d}")));
     argv.push(format!("-L{}", s(&rt)));
     argv.push(format!("-L{}", s(&lib)));
+    // The user's own directories come last, an empty one of a list being the link's.
+    if let Some(theirs) = env("LIBRARY_PATH").filter(|dirs| !dirs.is_empty()) {
+        let dirs = theirs
+            .split(':')
+            .map(|d| if d.is_empty() { "." } else { d });
+        argv.extend(dirs.map(|d| format!("-L{d}")));
+    }
     argv.extend(inputs);
     argv.push(builtins.clone());
     if pthread {

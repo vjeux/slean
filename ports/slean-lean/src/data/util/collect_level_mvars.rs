@@ -3,7 +3,7 @@
 
 use lean_obj::{LArray, Value};
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::level::{Level, LevelApi, LevelMVarId as LMVarId, LevelView};
+use lean_types::lean::level::{Level, LevelMVarId as LMVarId, LevelView};
 use lean_types::lean::util::collect_level_m_vars::{State, StateApi};
 use lean_types::lean_std::data::hash_set::basic::HashSet;
 use lean_types::prelude::*;

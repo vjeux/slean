@@ -982,6 +982,12 @@ fn build(args: &Args) -> Result<(), String> {
         let stripped = out.join(crate::shared_lib::soname());
         strip_binary(&shared, &stripped)?;
         crate::shared_lib::replace_stock_libs(&stage, &stripped, rt)?;
+        // spec 035 FR51: and in parts, for programs that run without it
+        if crate::whole_library::has_parts(platform) {
+            let parts = lib.join(slean_ir::parts::FILE);
+            let to = stage.join("lib/lean").join(slean_ir::parts::FILE);
+            std::fs::copy(&parts, &to).map_err(|e| format!("{}: {e}", parts.display()))?;
+        }
         std::fs::remove_file(&stripped).map_err(|e| format!("{}: {e}", stripped.display()))?;
     } else if platform == Platform::Windows && tag.lean == LEAN_VERSION {
         // spec 035 FR11: slean's static runtime, so that the Windows release links native executables
@@ -2309,6 +2315,9 @@ fn check_unpacked_with(
     if matches!(platform, Platform::Linux | Platform::LinuxAarch64) {
         glibc_is_portable(dir)?;
     }
+    if crate::whole_library::has_parts(platform) {
+        crate::whole_library::check_parts(dir)?;
+    }
     // spec 015 FR94: and the programs built with it on every CPU of x86-64.
     if platform == Platform::Linux {
         crate::any_cpu::check_library(dir)?;
@@ -2430,9 +2439,21 @@ root = "Main"
 /// argument is one of the specializations Lean's own modules made, which the shim provides).
 const SMOKE_META_MAIN: &str = "import Lean\nopen Lean\n\ndef main : IO Unit := do\n  initSearchPath (← findSysroot)\n  let env ← importModules #[{module := `Init.Prelude}] {}\n  IO.println s!\"slean smoke meta exe {(env.find? ``Nat.add).isSome}\"\n";
 
-/// The smoke checks' `lakefile.lean` workspace: a library, its lakefile elaborated by Lean.
-const SMOKE_LAKEFILE_LEAN: &str =
-    "import Lake\nopen Lake DSL\n\npackage smokelean\n\n@[default_target]\nlean_lib SmokeLean\n";
+/// The smoke checks' `lakefile.lean` workspace, its lakefile elaborated by Lean: a library, and a target that starts `lean` by its name, as a package's own
+/// targets start programs. (Lake keeps such a process by its number, which a `Child` has in another place on Windows.)
+const SMOKE_LAKEFILE_LEAN: &str = r#"import Lake
+open Lake DSL
+
+package smokelean
+
+@[default_target]
+lean_lib SmokeLean
+
+@[default_target]
+target byName _pkg : Unit := Job.async do
+  let said ← captureProc { cmd := "lean", args := #["--version"] }
+  logInfo s!"slean smoke by name: {said}"
+"#;
 
 /// `Smoke.lean` of `proj`: defines both `Smoke.answer` (for the native executable) and
 /// `@[noinline] def Smoke.jitLoop` (imported by [`SMOKE_RUNTIME_LEAN`] so its IR is loaded from a
@@ -2913,7 +2934,7 @@ fn smoke(
             bin_tool("lake"),
             vec!["build"],
             projl.as_path(),
-            vec![],
+            vec!["slean smoke by name: Lean (version".into()],
             vec![],
             None,
         ),
@@ -2942,7 +2963,7 @@ fn smoke(
             ),
             (
                 "smoke executable importing Lean",
-                exem,
+                exem.clone(),
                 vec![],
                 projm.as_path(),
                 vec!["slean smoke meta exe true".into()],
@@ -3099,6 +3120,10 @@ fn smoke(
         for step in steps {
             run_step(step, &mut out)?;
         }
+        if crate::whole_library::has_parts(made_for()) {
+            needs_no_library_of_leans(&exem)?;
+            out.push("ok: that executable needs no library of slean's".into());
+        }
         proves_in_a_file(started(&bin_tool("cadical"), &[], &elab), &elab)?;
         out.push("ok: cadical (a binary proof in a file, byte for byte)".into());
         // spec 035 FR5: the language server, as an editor starts it.
@@ -3173,6 +3198,36 @@ fn smoke(
         .map_err(|e| with_passed(&out, e))?;
     out.push("ok: a C program with a Lean library in it, linked against libleanshared by its names alone".into());
     Ok(out)
+}
+
+/// spec 035 FR51: that `program` has all that it uses of Lean within it: it names no library but C's.
+fn needs_no_library_of_leans(program: &Path) -> Result<(), String> {
+    use object::Object as _;
+    let failed = |e: String| format!("{}: {e}", program.display());
+    let data = std::fs::read(program).map_err(|e| failed(e.to_string()))?;
+    let file = object::File::parse(&*data).map_err(|e| failed(e.to_string()))?;
+    let libraries = file.import_libraries().map_err(|e| failed(e.to_string()))?;
+    let named =
+        libraries.filter_map(|l| Some(String::from_utf8_lossy(l.ok()?.name()).into_owned()));
+    // (a program with a shared C++ library of its own has gcc's unwinder beside it; this one has neither)
+    let of_c = [
+        "libc.",
+        "libm.",
+        "libdl.",
+        "librt.",
+        "libpthread.",
+        "ld-linux",
+    ];
+    let others: Vec<String> = named
+        .filter(|l| !of_c.iter().any(|c| l.starts_with(c)))
+        .collect();
+    match others.is_empty() {
+        true => Ok(()),
+        false => Err(failed(format!(
+            "spec 035 FR51: it needs {}",
+            others.join(", ")
+        ))),
+    }
 }
 
 /// spec 035 FR50: a C program that a Lean library is linked into, by a C compiler that knows nothing of Lean and is told of the toolchain's shared
@@ -4487,6 +4542,7 @@ fn publish(args: &Args) -> Result<(), String> {
         // what it fixes.
         let main = main()?;
         crate::release_gate::soundness_covered(&root, &main, &tag.name(), &commit)?;
+        crate::rebuilds::cut(&root, &commit, tag.version)?;
         say_what_came_since(&commit)?;
         if let Some(n) = notes.as_deref() {
             crate::release_gate::notes_backed(&root, &main, &tag.name(), &commit, n)?;

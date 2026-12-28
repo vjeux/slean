@@ -8,24 +8,13 @@ use super::snapshots::ProofSnapshot;
 use super::{State, Uncaught, jnat, jobj, jstr};
 use lean_obj::monad::{Layer, MonadHandle as _};
 use lean_obj::{LArray, Nat};
-use lean_types::expr_data::ExprDataApi as _;
 use lean_types::init::prelude::{Name, Syntax};
-use lean_types::lean::core_m::{ColdApi as _, ContextApi as _, StateApi as _};
-use lean_types::lean::data::json::basic::{Json, JsonApi};
-use lean_types::lean::declaration::{
-    ConstantValApi as _, DeclarationApi as _, DefinitionSafety, DefinitionValApi as _,
-    ReducibilityHintsApi as _,
-};
-use lean_types::lean::elab::info_tree::types::{
-    CommandContextInfo, CommandContextInfoApi as _, InfoStateApi as _, InfoTree, InfoTreeApi as _,
-    PartialContextInfoApi as _,
-};
+use lean_types::lean::data::json::basic::Json;
+use lean_types::lean::declaration::DefinitionSafety;
+use lean_types::lean::elab::info_tree::types::{CommandContextInfo, InfoTree};
 use lean_types::lean::exception::{Exception, ExceptionView};
-use lean_types::lean::expr::{Expr, ExprApi as _};
-use lean_types::lean::internal_exception_id::InternalExceptionIdApi as _;
-use lean_types::lean::local_context::LocalContextApi as _;
-use lean_types::lean::meta::basic::StateApi as _;
-use lean_types::lean::util::trace::{TraceElemApi as _, TraceStateApi as _};
+use lean_types::lean::expr::Expr;
+use lean_types::lean::util::trace::TraceElemApi as _;
 use lean_types::prelude::*;
 use slean_lean::meta::basic::MetaOps as _;
 

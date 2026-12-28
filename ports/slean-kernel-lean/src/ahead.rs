@@ -936,7 +936,7 @@ mod tests {
     use crate::records::tests::a_record;
     use lean_types::init::prelude::Name;
     use lean_types::lean::declaration::{ConstantVal, TheoremVal};
-    use lean_types::lean::environment::Diagnostics;
+    use lean_types::lean::environment::{Diagnostics, DiagnosticsApi};
     use lean_types::lean::expr::{Expr, ExprView};
     use lean_types::lean::level::Level;
     use lean_types::prelude::*;

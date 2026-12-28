@@ -6,6 +6,7 @@
 
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Obj, Value};
+use lean_types::Prod;
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::attributes::AttributeKind;
@@ -17,7 +18,6 @@ use lean_types::lean::server::code_actions::attr::{
 };
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
-use lean_types::{Prod, ProdApi};
 
 type CoreResult<T> = Result<T, Exception>;
 

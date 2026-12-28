@@ -15,8 +15,8 @@ use lean_types::init::grind::ac::Expr as AcExpr;
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::tactic::grind::ac::types::{
-    DiseqCnstr as LDiseq, DiseqCnstrProof, DiseqCnstrProofView, EqCnstr as LEq, EqCnstrProof,
-    EqCnstrProofView, State, Struct,
+    DiseqCnstr as LDiseq, DiseqCnstrApi, DiseqCnstrProof, DiseqCnstrProofApi, DiseqCnstrProofView,
+    EqCnstr as LEq, EqCnstrApi, EqCnstrProof, EqCnstrProofApi, EqCnstrProofView, State, Struct,
 };
 use lean_types::prelude::*;
 use slean_base::ac::Seq;

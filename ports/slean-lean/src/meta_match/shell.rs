@@ -11,14 +11,13 @@ use crate::data::data::options as opts_api;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
-use lean_types::init::system::file_path::{FilePath, FilePathApi};
+use lean_types::init::system::file_path::FilePath;
 use lean_types::init::system::io_error::Error as IoError;
-use lean_types::lean::core_m::ColdApi as _;
-use lean_types::lean::core_m::ContextApi as _;
-use lean_types::lean::core_m::RecordedDepsApi as _;
-use lean_types::lean::core_m::StateApi as _;
-use lean_types::lean::data::kv_map::{DataValue, DataValueApi};
-use lean_types::lean::data::options::{OptionApi, Options};
+use lean_types::lean::core_m::{
+    ColdApi as _, ContextApi as _, RecordedDepsApi as _, StateApi as _,
+};
+use lean_types::lean::data::kv_map::DataValue;
+use lean_types::lean::data::options::Options;
 use lean_types::lean::shell::{ShellComponent, ShellOptions, ShellOptionsApi};
 use lean_types::prelude::*;
 
@@ -372,6 +371,14 @@ fn process_core(
     opt_arg: LOption<LString>,
 ) -> Result<ShellOptions, u32> {
     match opt {
+        // spec 017 FR48: slean's --no-proof-cache. Only the shell knows which arguments
+        // are options and which are values or belong to a program run with --run.
+        'X' => {
+            crate::elab::proof_cache::disable();
+            // (a file's worker of the language server is a process of its own)
+            let forwarded = forward(&opts, "--no-proof-cache".to_string());
+            return Ok(opts.with_forwarded_args(forwarded));
+        }
         'e' => {
             // undocumented
             sh::set_exit_on_panic(true);

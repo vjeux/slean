@@ -11,11 +11,19 @@ use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::data::string::defs::Slice;
 use lean_types::init::data::string::subslice::Subslice;
 use lean_types::init::prelude::Inhabited;
+use lean_types::lean::data::markdown::block::RawApi;
 use lean_types::lean::data::markdown::block::{Columns, FenceInfo, ListKind, Raw, VerbatimLine};
 use lean_types::lean::data::markdown::lines::Lines;
+use lean_types::lean::data::markdown::parser::block_zipper::BlockZipperApi;
+use lean_types::lean::data::markdown::parser::block_zipper::OpenContainerApi;
+use lean_types::lean::data::markdown::parser::block_zipper::OpenLeafApi;
+use lean_types::lean::data::markdown::parser::block_zipper::ZipperFrameApi;
 use lean_types::lean::data::markdown::parser::block_zipper::{
     BlockZipper, OpenContainer, OpenLeaf, ZipperFrame,
 };
+use lean_types::lean::data::markdown::parser::children::ChildrenApi;
+use lean_types::lean::data::markdown::parser::children::ClosedItemApi;
+use lean_types::lean::data::markdown::parser::children::OpenListApi;
 use lean_types::lean::data::markdown::parser::children::{Children, ClosedItem, OpenList};
 use lean_types::prelude::*;
 use lean_types::{Option as LOption, OptionApi, Prod, ProdApi};

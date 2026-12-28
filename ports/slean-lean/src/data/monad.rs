@@ -11,8 +11,8 @@
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Obj, Value};
 use lean_types::Prod;
-use lean_types::init::core::{ForInStep, ForInStepView, Sum, SumView};
-use lean_types::init::prelude::{Except, ExceptView, Monad};
+use lean_types::init::core::{ForInStep, ForInStepApi, ForInStepView, Sum, SumView};
+use lean_types::init::prelude::{Except, ExceptView, Monad, SeqRightApi};
 use lean_types::prelude::*;
 use slean_init::core_data::init::data::array::basic::array_for_in_prime_unsafe;
 

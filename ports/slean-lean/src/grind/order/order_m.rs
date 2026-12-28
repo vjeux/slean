@@ -16,16 +16,18 @@ use lean_types::lean::data::assoc_list::AssocList;
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::Expr;
+use lean_types::lean::meta::tactic::grind::order::types::CnstrApi;
+use lean_types::lean::meta::tactic::grind::order::types::WeightApi;
 use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt};
 
 pub use lean_types::lean::meta::sym::arith::types::Order as CompatOrder;
 
 use crate::core::rt::message::indent_expr;
 use crate::m;
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
-use lean_types::lean::meta::tactic::grind::order::order_m::Context;
+use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
+use lean_types::lean::meta::tactic::grind::order::order_m::{Context, ContextApi};
 use lean_types::lean::meta::tactic::grind::order::types::{
-    Cnstr, ProofInfo, State, Struct, Weight,
+    Cnstr, ProofInfo, State, StateApi, Struct, StructApi, Weight,
 };
 use lean_types::monad::{GoalM, OrderM};
 use lean_types::prelude::*;

@@ -11,6 +11,8 @@ use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::meta::tactic::grind::extension::{ExtensionState, ExtensionStateApi as _};
 use lean_types::lean::meta::tactic::grind::main::{Params, ParamsApi as _};
+use lean_types::lean::meta::tactic::grind::propagator_attr::BuiltinPropagatorsApi;
+use lean_types::lean::meta::tactic::grind::types::MethodsApi;
 use lean_types::monad::MetaM;
 use slean_rt::containers::persistent_array::PersistentArrayExt as _;
 

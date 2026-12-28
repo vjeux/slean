@@ -6,7 +6,7 @@ use crate::core::rt::monad_env::get_const_info;
 use lean_obj::{LArray, LString, Nat};
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::data::kv_map::KVMap;
-use lean_types::lean::declaration::{ConstantInfoView, ConstructorValApi as _};
+use lean_types::lean::declaration::ConstantInfoView;
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;

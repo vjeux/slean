@@ -8,7 +8,7 @@ use crate::compiler::lcnf::compiler_m::find_param;
 use lean_obj::LArray;
 use lean_types::lean::compiler::lcnf::basic::{
     AltView, Arg, ArgView, Code, CodeDecl, CodeDeclView, CodeView, FunDecl, LetValue, LetValueView,
-    Param, ParamApi, Purity,
+    Param, Purity,
 };
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView, FVarId};

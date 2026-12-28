@@ -22,8 +22,9 @@ A release MUST NEVER be the moment broken stdlib builds, broken Windows compiles
 
 1. **Each version's commit is fixed,** and nothing gets on it afterwards. A commit that changes costs its version everything that has been made of it. Record the **full 40-character SHA** of each: `git rev-parse`. So a commit gets on a version's branch only once its reader has said yes, and with its last message: one that's amended there is another commit, and all that was begun of it is for nothing.
 2. **What has to hold at these commits:**
+   - **Everything that would keep a commit off its branch is known hours before the cut:** in a checkout of each version's head, `cargo xtask land --words FILE --branch lean-<version> --ask` says all of it at once and pushes nothing (spec 004 FR79). (1.25.0's landings met one after the other at their last step, an hour in all.)
    - The full check (Track E). For a release, `cargo xtask full-check --release` also runs fifteen checks that no landing and no round on `main` asks: memcheck and ThreadSanitizer among them, the kernel's rules broken one by one, and the papers.
-   - **What users built before is built again (spec 017 FR73):** the commit that is cut has `release X.Y.Z` as the last line of `engines/slean-base/rebuilds.txt` (`release cut` refuses another). A release after any `Soundness-Fix:` or `Correctness-Fix:` has another number than the last one, and so reads another CDN channel, as it does after a bump of `cdn::REVISION`.
+   - **What users built before is built again (spec 017 FR73):** the commit that is cut has `release X.Y.Z` as the last line of `engines/slean-base/rebuilds.txt` (`release cut` and `release publish --draft` refuse another). A release after any `Soundness-Fix:` or `Correctness-Fix:` has another number than the last one, and so reads another CDN channel, as it does after a bump of `cdn::REVISION`.
    - **An upgrade needs no cleaning (spec 031 FR134):** on each version's branch, with its toolchain and the release before unpacked in `$OLDER`, `cargo xtask lake-upgrade --older "$OLDER" --lean-src <Lean's sources>` finds no difference between a project built by the release before and one built from nothing. What it does find is repaired, or the notes ask for it.
    - **The checks that hold a number or a list of their own are right on each version's branch before its commit is fixed,** not after: `oracle lcnf --slean`, `oracle registers`, `oracle options`, `oracle depths`, `oracle meta-fuzz`, `oracle ports`, `crate-tests` and `lake-precompile-check`. What `main` changed moves them on each Lean version by another amount; one after the other they take less than an hour on one machine. In 1.22.0 they ran after the cut, and up to twelve of a version's checks count from a commit above the release's (Track E), nearly all for this.
    - **Before the cut, the public projects that link programs, precompile or have targets of their own are built with `main`, beside the last release:** what only `main` fails stops the cut.
@@ -159,4 +160,11 @@ GitHub runs the release workflows and nothing else (`FR37`): `release cut` dispa
      --screenshot="slean-${REL}@2x.png" "file://$PWD/assets/release-card/card.html"    # 3200x1800
    ```
    Look at both pictures beside the last release's, then commit the changed card.
+
+   Change the website with it: in `site/index.html`, between its two comments, the version, the four rows, and below them how they were measured and the numbers of builds and projects; and the picture for previews with `magick "slean-${REL}.png" -strip +dither -colors 64 PNG8:site/assets/card.png`. Look at the page in a narrow and in a wide window, commit it, and publish the contents of `site/` to the branch `gh-pages`, from which GitHub serves https://vjeux.github.io/slean/:
+   ```bash
+   git fetch origin gh-pages
+   git push origin "$(git commit-tree HEAD:site -p FETCH_HEAD -m "slean ${REL}")":refs/heads/gh-pages
+   ```
+   That's one commit on top of `gh-pages`. Wait until every file is served as it lies in `site/`, which takes a minute or two, and ask each of the page's links once.
 6. **A release is finished** when its pages are public with all five platforms and none says any more that something follows, installing it was tried from outside, the README has its numbers, the image is made, and the issues it fixes are answered. Until then it stays on the list of open work.

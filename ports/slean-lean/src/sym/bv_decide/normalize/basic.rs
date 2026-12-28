@@ -17,12 +17,12 @@ use lean_types::lean::expr::Expr;
 
 use crate::core::rt::message::{MessageData, of_expr, of_str};
 use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
-    DSimpCacheId, MatchKind, MatchKindView, Mode, ModeView, PreProcessContext,
-    PreProcessContextApi, PreProcessStateApi, SimpCacheId, Target, TargetView,
+    DSimpCacheId, MatchKind, MatchKindView, Mode, ModeView, PreProcessContext, SimpCacheId, Target,
+    TargetView,
 };
 use lean_types::lean::meta::tactic::bv_decide::normalize::hyp::{Hyp, HypApi};
 use lean_types::lean::meta::tactic::grind::bv_decide::types::{Caches, CachesApi};
-use lean_types::lean_std::tactic::bv_decide::syntax::{BVDecideConfig, BVDecideConfigApi};
+use lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfig;
 use lean_types::monad::{PreProcessM, SymM};
 use lean_types::prelude::*;
 

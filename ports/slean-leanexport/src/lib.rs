@@ -13,6 +13,8 @@
 // spec 004 FR54: the unit tests link Lean's CaDiCaL bindings, which slean-lean calls.
 #[cfg(test)]
 use slean_cadical as _;
+#[cfg(test)]
+use slean_lean_capi as _;
 
 pub mod basic;
 pub mod constant;

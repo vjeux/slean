@@ -14,17 +14,16 @@ use crate::core::rt::core_m::CoreOps as _;
 use crate::core::rt::message::of_str;
 use crate::env::environment as env_of;
 use lean_types::init::prelude::Name;
-use lean_types::lean::compiler::extern_attr::{ExternAttrData, ExternEntry};
+use lean_types::lean::compiler::extern_attr::{
+    ExternAttrData, ExternAttrDataApi, ExternEntry, ExternEntryApi,
+};
 use lean_types::lean::compiler::lcnf::basic::{
     AltView, Code, CodeView, Decl, DeclValue, DeclValueView, LetValueView, Param,
 };
 use lean_types::lean::data::options::Options;
-use lean_types::lean::environment::{
-    EffectiveImportApi as _, EnvironmentHeaderApi as _, LeanEnvironment, ModuleDataApi as _,
-};
+use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::setup::ImportApi as _;
 use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
 use slean_base::hash::table::{FxHashMap, FxHashSet};

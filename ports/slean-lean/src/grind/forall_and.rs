@@ -7,10 +7,10 @@
 
 use crate::grind::handles::Res;
 use crate::grind::meta_calls::get_level;
+use crate::grind::util::apps;
 use crate::meta::basic::MetaOps;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::{LArray, Nat};
-use lean_types::expr_data::ExprDataApi;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
 use lean_types::lean::level::Level;
 use lean_types::monad::MetaM;
@@ -26,10 +26,6 @@ names! {
 
 fn konst(n: &lean_types::init::prelude::Name, us: Vec<Level>) -> Expr {
     Expr::r#const(n.clone(), List::from_vec(us))
-}
-
-fn apps(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
-    args.into_iter().fold(f, Expr::app)
 }
 
 /// `hasDepBinder e`: some binder of the `∀` telescope is dependent.

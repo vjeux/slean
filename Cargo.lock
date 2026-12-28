@@ -693,6 +693,7 @@ version = "0.0.0"
 dependencies = [
  "proc-macro2",
  "quote",
+ "rayon",
  "slean-base",
  "syn",
 ]
@@ -1109,6 +1110,7 @@ dependencies = [
  "slean-kernel",
  "slean-kernel-lean",
  "slean-lean",
+ "slean-lean-capi",
  "slean-leanobj",
  "slean-olean",
  "slean-olean-abi",
@@ -1184,6 +1186,7 @@ dependencies = [
  "slean-test-env",
  "smallvec",
  "windows-sys 0.61.2",
+ "zstd",
 ]
 
 [[package]]
@@ -1197,6 +1200,7 @@ dependencies = [
  "slean-init",
  "slean-ir",
  "slean-lean",
+ "slean-lean-capi",
  "slean-olean",
  "slean-olean-abi",
  "slean-os",
@@ -1259,6 +1263,7 @@ dependencies = [
  "slean-ir-capi",
  "slean-kernel-lean",
  "slean-lean",
+ "slean-lean-capi",
  "slean-leanexport",
  "slean-leanobj",
  "slean-olean",
@@ -1302,6 +1307,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "slean-lean-capi"
+version = "0.0.0"
+dependencies = [
+ "lean-abi",
+ "lean-obj",
+ "lean-types",
+ "slean-lean",
+ "slean-rt",
+]
+
+[[package]]
 name = "slean-leanexport"
 version = "0.0.0"
 dependencies = [
@@ -1312,6 +1328,7 @@ dependencies = [
  "slean-init",
  "slean-ir",
  "slean-lean",
+ "slean-lean-capi",
  "slean-leanobj",
  "slean-olean",
  "slean-rt",
@@ -1374,6 +1391,7 @@ dependencies = [
  "slean-cadical",
  "slean-init",
  "slean-lean",
+ "slean-lean-capi",
  "slean-leanobj",
  "slean-olean",
  "slean-os",
@@ -1461,6 +1479,7 @@ dependencies = [
  "lean-types",
  "libc",
  "slean-base",
+ "slean-rt",
  "slean-rt-core",
  "slean-term",
  "slean-test-env",

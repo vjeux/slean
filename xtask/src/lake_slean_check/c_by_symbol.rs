@@ -47,7 +47,7 @@ const PLACES: [(&str, &str); 3] = [
 ];
 
 /// The archive controls: programs that use one member of an archive whose other member calls a function that
-/// slean's library lacks. The first two must need no toolchain; the third puts every member in, and the fourth is thin.
+/// slean's library lacks. The first two must have nothing of Lean's; the third puts every member in, and the fourth is thin.
 const ARCHIVES: [&str; 4] = [
     "archive_named",
     "archive_lib",
@@ -160,31 +160,32 @@ fn package(ws: &Path) -> Result<Vec<String>, String> {
     Ok(programs)
 }
 
-/// The libraries of Lean's and slean's that a program needs to start.
-fn lean_libraries(program: &Path) -> Vec<String> {
+/// What every program has in its functions' names that has a part of slean's library within it (spec 035 FR51): the crate by which the
+/// library's runtime runs the modules' initializers. The runtime by itself, which a program without Lean gets, doesn't have it. (Not the name of
+/// a function: `--lto` can put any into its caller.)
+const WITHIN: &str = "slean_leanobj";
+
+/// What a program has of Lean's: the libraries of Lean's and slean's that it needs to start, and [`WITHIN`].
+fn of_leans(program: &Path) -> Vec<String> {
     use object::Object as _;
-    let Ok(file) = std::fs::File::open(program) else {
+    let Ok(data) = std::fs::read(program) else {
         return Vec::new();
     };
-    let cache = object::read::ReadCache::new(file);
-    let Ok(file) = object::File::parse(&cache) else {
+    let Ok(file) = object::File::parse(&*data) else {
         return Vec::new();
     };
-    let Ok(libraries) = file.import_libraries() else {
-        return Vec::new();
-    };
-    libraries
-        .filter_map(|l| l.ok())
-        .map(|l| {
-            let name = String::from_utf8_lossy(l.name()).into_owned();
-            name.rsplit(['/', '\\']).next().unwrap_or(&name).to_string()
-        })
-        .filter(|n| n.contains("leanshared") || n.starts_with("SleanExeShim"))
-        .collect()
+    let libraries = file.import_libraries().into_iter().flatten();
+    let named = libraries.filter_map(|l| l.ok()).map(|l| {
+        let name = String::from_utf8_lossy(l.name()).into_owned();
+        name.rsplit(['/', '\\']).next().unwrap_or(&name).to_string()
+    });
+    let within = (data.windows(WITHIN.len())).any(|w| w == WITHIN.as_bytes());
+    let named = named.filter(|n| n.contains("leanshared") || n.starts_with("SleanExeShim"));
+    named.chain(within.then(|| WITHIN.to_string())).collect()
 }
 
 /// What is wrong with the programs: how each one's build and run differ from stock Lean's, and whether the archive
-/// controls need a toolchain.
+/// controls have something of Lean's.
 pub(super) fn wrong(
     scratch: &Path,
     lake: &Path,
@@ -225,7 +226,7 @@ pub(super) fn wrong(
             let exe = ws
                 .join(".lake/build/bin")
                 .join(format!("{p}{}", std::env::consts::EXE_SUFFIX));
-            each.push((p.clone(), linker, ran, lean_libraries(&exe)));
+            each.push((p.clone(), linker, ran, of_leans(&exe)));
         }
         sides.push(each);
     }
@@ -245,22 +246,22 @@ pub(super) fn wrong(
         .map(|(a, b)| format!("{b:?}; stock Lean {a:?}"))
         .collect();
     for (side, each) in [("stock", stock), ("slean", slean)] {
-        for (p, _, _, libraries) in each
+        for (p, _, _, has) in each
             .iter()
             .filter(|(p, ..)| ARCHIVES[..2].contains(&p.as_str()))
         {
-            if !libraries.is_empty() {
+            if !has.is_empty() {
                 wrong.push(format!(
-                    "{p}, {side}: it needs {libraries:?}, though nothing in it uses Lean"
+                    "{p}, {side}: it has {has:?}, though nothing in it uses Lean"
                 ));
             }
         }
     }
     for program in ["archive_whole", "archive_thin"] {
         let each = slean.iter().find(|(p, ..)| p == program);
-        if each.is_some_and(|(_, _, _, libraries)| libraries.is_empty()) {
+        if each.is_some_and(|(_, _, _, has)| has.is_empty()) {
             wrong.push(format!(
-                "{program}, slean: a member that calls Lean is in it, yet it needs no library of Lean's: {each:?}"
+                "{program}, slean: a member that calls Lean is in it, yet it has nothing of Lean's: {each:?}"
             ));
         }
     }

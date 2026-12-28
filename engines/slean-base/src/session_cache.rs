@@ -22,6 +22,7 @@
 //! through [`SessionCache::fresh`]. `cargo xtask global-state` checks that no `thread_local!`
 //! keeps a session's values.
 
+use crate::regions::released;
 use std::cell::{Cell, RefCell};
 
 thread_local! {
@@ -49,9 +50,12 @@ pub fn follow(id: u64) {
 pub fn start_over() {
     // A copy of the list: a value one reset drops may use another cache, which then registers.
     let clearers = CACHE_CLEARERS.with(|c| c.borrow().clone());
-    for clear in clearers {
-        clear();
-    }
+    // (each asks for its own values' sake once more, which costs nothing in here)
+    crate::regions::letting_go(crate::regions::generation(), |_| {
+        for clear in clearers {
+            clear();
+        }
+    });
 }
 
 /// The epoch of this thread's caches ([`CACHE_OWNER`]).
@@ -79,14 +83,9 @@ pub trait CacheCell: 'static {
     /// Puts `fresh`'s value in place of the cell's, dropping the old one outside any borrow, or
     /// forgetting it; `false` when the cell is borrowed (it is then left as it is).
     fn reset(&self, fresh: Self, forget: bool) -> bool;
-}
 
-/// Drops `old`, or forgets it.
-fn let_go<T>(old: T, forget: bool) {
-    match forget {
-        true => std::mem::forget(old),
-        false => drop(old),
-    }
+    /// Whether the value goes with its thread.
+    const GOES: bool = true;
 }
 
 impl<T: 'static> CacheCell for RefCell<T> {
@@ -96,14 +95,14 @@ impl<T: 'static> CacheCell for RefCell<T> {
         };
         let old = std::mem::replace(&mut *v, fresh.into_inner());
         drop(v);
-        let_go(old, forget);
+        released(old, !forget);
         true
     }
 }
 
 impl<T: 'static> CacheCell for Cell<T> {
     fn reset(&self, fresh: Self, forget: bool) -> bool {
-        let_go(self.replace(fresh.into_inner()), forget);
+        released(self.replace(fresh.into_inner()), !forget);
         true
     }
 }
@@ -114,6 +113,8 @@ impl<T: 'static> CacheCell for std::mem::ManuallyDrop<RefCell<T>> {
     fn reset(&self, fresh: Self, forget: bool) -> bool {
         (**self).reset(std::mem::ManuallyDrop::into_inner(fresh), forget)
     }
+
+    const GOES: bool = false;
 }
 
 /// spec 003 FR22: a session cache read as a `thread_local!` is: `NAME.with_fresh(|cell| …)` is
@@ -181,22 +182,26 @@ impl<S: CacheCell> SessionCache<S> {
         if self.state && self.epoch.get() == epoch() {
             return;
         }
+        let fresh = (self.init)();
+        // (as of before the old value goes: a region freed meanwhile has the next use start over again)
         let regions = crate::regions::generation();
-        if self
-            .cell
-            .reset((self.init)(), self.regions.get() != regions)
-        {
-            self.epoch.set(epoch());
-            self.regions.set(regions);
-        }
+        crate::regions::letting_go(self.regions.get(), |may_read| {
+            if self.cell.reset(fresh, !may_read) {
+                self.epoch.set(epoch());
+                self.regions.set(regions);
+            }
+        });
     }
 }
 
 impl<S: CacheCell> Drop for SessionCache<S> {
-    /// The thread ends: a value made before a region was freed is forgotten.
+    /// The thread ends, and lets go of its value here, not as a field goes: a free that begins meanwhile returns once it's gone. (One made
+    /// before a region was freed is forgotten.)
     fn drop(&mut self) {
-        if self.regions.get() != crate::regions::generation() {
-            self.cell.reset((self.init)(), true);
+        if S::GOES {
+            crate::regions::letting_go(self.regions.get(), |may_read| {
+                self.cell.reset((self.init)(), !may_read);
+            });
         }
     }
 }
@@ -343,6 +348,42 @@ mod tests {
             2,
             "forgotten at its thread's end"
         );
+    }
+
+    /// spec 003 FR17: a free that begins while a thread ends returns once that one has let go of what its caches hold. (Red first: a cache's value
+    /// went after the cache had looked, and the free was over in the middle of it.)
+    #[test]
+    fn a_free_waits_for_a_thread_that_ends() {
+        let test = "session_cache::tests::a_free_waits_for_a_thread_that_ends";
+        if !crate::goes_on_alone(test) {
+            return;
+        }
+        use std::sync::mpsc::{Receiver, Sender, channel};
+        /// Says that it goes, and is gone when a free has begun and had the time to end.
+        struct Slow(Sender<()>, Receiver<()>);
+        impl Drop for Slow {
+            fn drop(&mut self) {
+                let before = crate::regions::generation();
+                self.0.send(()).unwrap();
+                while crate::regions::generation() == before {
+                    std::thread::yield_now();
+                }
+                let over = self.1.recv_timeout(std::time::Duration::from_millis(50));
+                assert!(over.is_err(), "the free was over before the value was gone");
+            }
+        }
+        crate::session_cache! {
+            static HELD: RefCell<Option<Slow>> = RefCell::new(None);
+        }
+        let (goes, going) = channel();
+        let (over, is_over) = channel();
+        let thread = crate::thread::spawn(move || {
+            HELD.with(|c| *c.fresh().borrow_mut() = Some(Slow(goes, is_over)));
+        });
+        going.recv().unwrap();
+        crate::regions::count_freed();
+        let _ = over.send(());
+        thread.join().unwrap();
     }
 
     /// spec 003 FR17: what a computation leaves on its thread for its later steps stays when a region

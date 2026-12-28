@@ -11,19 +11,38 @@ use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::data::string::defs::{Slice, SlicePos};
 use lean_types::init::data::string::subslice::Subslice;
+use lean_types::init::data::string::subslice::SubsliceApi;
 use lean_types::init::prelude::Result as EResult;
+use lean_types::lean::data::markdown::block::ColumnsApi;
+use lean_types::lean::data::markdown::block::FenceInfoApi;
+use lean_types::lean::data::markdown::block::ListKindApi;
+use lean_types::lean::data::markdown::block::RawApi;
+use lean_types::lean::data::markdown::block::VerbatimLineApi;
 use lean_types::lean::data::markdown::block::{
     BulletKind, Columns, FenceChar, FenceInfo, ListKind, ListKindView, OrderedDelim, Raw, RawView,
     VerbatimLine,
 };
+use lean_types::lean::data::markdown::inline::ExternalRefApi;
+use lean_types::lean::data::markdown::inline::RefDefApi;
+use lean_types::lean::data::markdown::inline::RefTargetApi;
 use lean_types::lean::data::markdown::inline::{ExternalRef, LinkLabel, RefTarget};
 use lean_types::lean::data::markdown::inline_source::InlineSource;
+use lean_types::lean::data::markdown::parser::block::AtxHeadingMatchApi;
+use lean_types::lean::data::markdown::parser::block::ContStateApi;
+use lean_types::lean::data::markdown::parser::block::IndentedLineApi;
+use lean_types::lean::data::markdown::parser::block::LineStateApi;
+use lean_types::lean::data::markdown::parser::block::ListMarkerMatchApi;
+use lean_types::lean::data::markdown::parser::block::ThematicBreakCheckApi;
 use lean_types::lean::data::markdown::parser::block::{
     AtxHeadingMatch, ContState, IndentedLine, LineState, ListMarkerMatch, ThematicBreakCheck,
     ThematicBreakCheckView,
 };
+use lean_types::lean::data::markdown::parser::block_zipper::BlockZipperApi;
+use lean_types::lean::data::markdown::parser::block_zipper::OpenLeafApi;
+use lean_types::lean::data::markdown::parser::block_zipper::ZipperFrameApi;
 use lean_types::lean::data::markdown::parser::block_zipper::{BlockZipper, OpenLeaf};
 use lean_types::lean::data::markdown::parser::cursor::Cursor;
+use lean_types::lean::data::markdown::parser::cursor::CursorApi;
 use lean_types::lean::data::markdown::parser::html::HtmlBlockKind;
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::prelude::*;

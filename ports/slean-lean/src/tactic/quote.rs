@@ -10,11 +10,8 @@
 
 use lean_obj::{LArray, LString, LeanStatic, Nat, Value};
 use lean_types::List;
-use lean_types::init::prelude::{
-    Name, PosRaw, Preresolved, PreresolvedApi, SourceInfo, SubstringRaw, SubstringRawApi, Syntax,
-    SyntaxApi,
-};
-use lean_types::lean::core_m::{Context as CoreContext, ContextApi};
+use lean_types::init::prelude::{Name, PosRaw, Preresolved, SourceInfo, SubstringRaw, Syntax};
+use lean_types::lean::core_m::Context as CoreContext;
 use lean_types::prelude::*;
 
 /// The context of one quotation's evaluation.

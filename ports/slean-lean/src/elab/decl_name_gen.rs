@@ -2,7 +2,7 @@
 
 use lean_obj::LString;
 use lean_types::Option as LOption;
-use lean_types::init::prelude::{Name, NameApi, NameView};
+use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::level::LevelView;

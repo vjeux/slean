@@ -73,11 +73,9 @@ pub fn read_only() -> bool {
     READ_ONLY.load(std::sync::atomic::Ordering::Relaxed)
 }
 
-/// How many hits this thread had in its session ([`hits`]).
-const HITS: crate::session::Field<std::cell::Cell<u64>> =
-    crate::session::Field(|s| &s.proof_cache.hits);
-
 thread_local! {
+    /// How many hits this thread had ([`hits`]).
+    static HITS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
     /// How many [`without_hits`] calls are running on this thread.
     static NO_HITS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
@@ -91,15 +89,7 @@ slean_base::noted! {
 /// ([`crate::session::ElabSession`]).
 #[derive(Default)]
 pub struct Session {
-    pub hits: std::cell::Cell<u64>,
-    pre_split: std::cell::Cell<(u128, u128)>,
-}
-
-impl Session {
-    pub(crate) fn reset(&self) {
-        self.hits.set(0);
-        self.pre_split.set((0, 0));
-    }
+    pub pre_split: std::cell::Cell<(u128, u128)>,
 }
 
 /// `f` with no hit on this thread: every body it reaches is elaborated (a deferred body's
@@ -122,7 +112,7 @@ pub fn hits() -> u64 {
     HITS.with(std::cell::Cell::get)
 }
 
-/// `--no-proof-cache` (read by the driver before anything elaborates): the cache off for this
+/// `--no-proof-cache` (read by the shell before anything elaborates): the cache off for this
 /// process.
 pub fn disable() {
     DISABLED.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -2521,6 +2511,8 @@ impl Probe {
         }
         log("hit", &self.decl, start.elapsed().as_micros());
         HITS.with(|c| c.set(c.get() + 1));
+        // (what its elaboration would have asked, nobody knows)
+        slean_rt::containers::asked::everything("a proof from the cache");
         if log_enabled() {
             // Where the hit's time went (microseconds): the entry's lookup, the replays and checks
             // before the kernel's, the kernel's scratch environment and check, what was added after.
@@ -2849,7 +2841,10 @@ impl Probe {
                 decl: self.decl.to_string(),
                 origin,
                 range,
-                envs: lean_obj::Shared::new(Prod::new(self.env_before.clone(), env_after.clone())),
+                envs: slean_base::regions::Kept::new(lean_obj::Shared::new(Prod::new(
+                    self.env_before.clone(),
+                    env_after.clone(),
+                ))),
             },
         ) {
             log("pend", &self.decl, us);
@@ -3940,10 +3935,12 @@ enum PendingKind {
         /// The environment before and after the elaboration: their `checked` module uses,
         /// read once the command's tasks finished (`after_linters`), are what the entry replays
         /// into `checked`.
-        envs: lean_obj::Shared<
-            Prod<
-                lean_types::lean::environment::LeanEnvironment,
-                lean_types::lean::environment::LeanEnvironment,
+        envs: slean_base::regions::Kept<
+            lean_obj::Shared<
+                Prod<
+                    lean_types::lean::environment::LeanEnvironment,
+                    lean_types::lean::environment::LeanEnvironment,
+                >,
             >,
         >,
     },
@@ -4121,6 +4118,7 @@ pub fn after_linters(m: &mut lean_types::monad::CommandM<'_>, stx: &Syntax, mark
                 }
             };
             // The module uses the elaboration added to `checked` (its tasks have finished).
+            let envs = envs.held().expect("they're there until this is over");
             let (before, after) = (envs.get().fst(), envs.get().snd());
             let Some(uses) = new_mod_uses_in(before, after, ModUseView::Checked) else {
                 unstored("unstored-moduses");

@@ -6,8 +6,7 @@
 
 use crate::elab::quot::{arg, name};
 use lean_obj::{LString, Nat, Obj, Value};
-use lean_types::init::data::string::defs::StringPosApi as _;
-use lean_types::init::prelude::{PosRaw, PosRawApi, Syntax};
+use lean_types::init::prelude::{PosRaw, Syntax};
 use lean_types::lean::elab::struct_inst_hint::{FieldsHintView, FieldsHintViewApi};
 use lean_types::prelude::*;
 

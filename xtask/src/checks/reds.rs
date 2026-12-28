@@ -45,12 +45,27 @@ impl<'a> ByHand<'a> {
     }
 }
 
+/// This release's version and the one whose answers it has ([`lean_release::ANSWERS_AS`]): the same sources, so what somebody has looked at on one of
+/// them is looked at on both.
+///
+/// [`lean_release::ANSWERS_AS`]: slean_base::lean_release::ANSWERS_AS
+const TWINS: [&str; 2] = [
+    slean_base::lean_release::VERSION,
+    slean_base::lean_release::ANSWERS_AS,
+];
+
 /// What `by_hand` doesn't answer of what `found` says was wrong with its random numbers on Lean `lean`: the cases, and whether there's something
-/// beside them that has no name.
-fn left<'f>(by_hand: &[ByHand], lean: &str, found: &'f Found) -> (Vec<&'f String>, bool) {
+/// beside them that has no name. A line of one of `twins` stands for the other, too.
+fn left<'f>(
+    by_hand: &[ByHand],
+    twins: [&str; 2],
+    lean: &str,
+    found: &'f Found,
+) -> (Vec<&'f String>, bool) {
+    let is_of = |line: &str| line == lean || twins.contains(&line) && twins.contains(&lean);
     let is_by_hand = |case: &str| {
         let mut lines = by_hand.iter();
-        lines.any(|l| l.lean == lean && Some(l.seed) == found.seed && is_part(l.case, case))
+        lines.any(|l| is_of(l.lean) && Some(l.seed) == found.seed && is_part(l.case, case))
     };
     let (mut wrong, has_no_name) = found.wrong();
     wrong.retain(|case| !is_by_hand(case));
@@ -60,7 +75,7 @@ fn left<'f>(by_hand: &[ByHand], lean: &str, found: &'f Found) -> (Vec<&'f String
 /// Whether [`BY_HAND`] answers all that `found` says was wrong with its random numbers.
 pub(super) fn is_by_hand(found: &Found) -> bool {
     let lean = slean_base::lean_release::VERSION;
-    by_hand(BY_HAND).is_ok_and(|lines| left(&lines, lean, found) == (vec![], false))
+    by_hand(BY_HAND).is_ok_and(|lines| left(&lines, TWINS, lean, found) == (vec![], false))
 }
 
 /// The first case of [`BY_HAND`] that has a name, of this version of Lean: its number, and that name.
@@ -131,7 +146,7 @@ impl<'a> Run<'a> {
     /// Why nothing answers this run, one that was wrong: neither one of `right`, those that were right on the release's programs, nor a line of
     /// `by_hand`.
     fn lacks(&self, right: &[Run], by_hand: &[ByHand]) -> Option<String> {
-        let (left, has_no_name) = left(by_hand, &self.of.lean, self.found);
+        let (left, has_no_name) = left(by_hand, TWINS, &self.of.lean, self.found);
         if left.is_empty() && !has_no_name {
             return None;
         }
@@ -407,7 +422,9 @@ mod tests {
                 left_out: Default::default(),
             }),
         };
-        let answered = |lean: &str, found: &Found| left(&lines, lean, found) == (vec![], false);
+        let of =
+            |twins, lean: &str, found: &Found| left(&lines, twins, lean, found) == (vec![], false);
+        let answered = |lean: &str, found: &Found| of(["4.9.0"; 2], lean, found);
         assert!(answered("4.0.0", &found(7, &["a.lean 12"], "1 differs")));
         assert!(!answered(
             "4.0.0",
@@ -418,6 +435,10 @@ mod tests {
         assert!(!answered("4.0.1", &found(7, &["a.lean 12"], "1 differs")));
         assert!(!answered("4.0.0", &found(7, &["a.lean 12"], CRASHED)));
         assert!(!answered("4.0.0", &found(7, &[], "it ended")));
+        // (a patch release that has the answers of the one before: its line stands for both, whichever of the two has it, and for no third one)
+        let one = found(7, &["a.lean 12"], "1 differs");
+        assert!(of(["4.0.1", "4.0.0"], "4.0.1", &one) && of(["4.0.0", "4.0.1"], "4.0.1", &one));
+        assert!(!of(["4.0.1", "4.0.0"], "4.0.2", &one) && !of(["4.0.1", "4.0.2"], "4.0.1", &one));
         assert!(answered("4.0.0", &found(8, &[], "it ended")));
     }
 

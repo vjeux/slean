@@ -11,6 +11,9 @@ doctest = false
 
 [dependencies]
 slean-base = { path = "../slean-base" }
-proc-macro2 = { workspace = true }
+# (spans say where a function stands in its file: `scan`)
+proc-macro2 = { workspace = true, features = ["span-locations"] }
 quote = { workspace = true }
+# (`scan` reads a crate's files side by side)
+rayon = { workspace = true }
 syn = { workspace = true, features = ["full"] }

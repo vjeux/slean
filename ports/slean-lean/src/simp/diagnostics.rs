@@ -11,9 +11,9 @@ use lean_obj::{LArray, Nat, Value};
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::message::MessageData;
-use lean_types::lean::meta::diagnostics::DiagSummary;
+use lean_types::lean::meta::diagnostics::{DiagSummary, DiagSummaryApi};
 use lean_types::lean::meta::tactic::simp::simp_theorems::{Origin, OriginView, SimpTheorem};
-use lean_types::lean::meta::tactic::simp::types::Diagnostics;
+use lean_types::lean::meta::tactic::simp::types::{Diagnostics, DiagnosticsApi};
 
 use crate::meta::diagnostics::{append_section, threshold, trace_msg};
 use crate::meta::imports::MetaResult;

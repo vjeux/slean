@@ -17,7 +17,6 @@ use lean_obj::{LArray, Nat, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId, MVarId};
-use lean_types::lean::meta::r#match::matcher_app::basic::MatcherAppApi;
 use lean_types::monad::{MetaM, TermM};
 use lean_types::prelude::*;
 use std::collections::HashMap;

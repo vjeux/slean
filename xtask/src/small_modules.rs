@@ -218,6 +218,10 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let reference = Reference::locate(None, false, &scratch)?;
     reference.check_project(&mathlib)?;
     let older = given("older")?;
+    if let Some(older) = &older {
+        // spec 004 FR94
+        crate::alike::check(&[toolchain.join("bin/lean"), older.join("bin/lean")])?;
+    }
     let copies = crate::terms_check::disk_that_tells(None).unwrap_or(scratch.clone());
     let copies = crate::terms_check::own_directory(&copies, "small-modules");
     let slean = as_users_have_it(toolchain, &copies.join("toolchain"));
@@ -265,8 +269,10 @@ fn measured(ws: &Path, sides: &[Option<PathBuf>; 3], rounds: usize) -> Result<Co
     let mut costs = Costs::new();
     for round in 0..rounds {
         for &at in &here {
-            for (side, toolchain) in sides.iter().enumerate() {
-                let Some(toolchain) = toolchain else { continue };
+            for side in slean_oracle::turns::order(sides.len(), round) {
+                let Some(toolchain) = &sides[side] else {
+                    continue;
+                };
                 let run = format!("{round}_{side}_{at}");
                 let usage = build(ws, toolchain, &run, at)?;
                 let cost = costs.entry(at).or_default();

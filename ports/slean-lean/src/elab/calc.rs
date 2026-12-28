@@ -4,14 +4,14 @@
 use crate::elab::port_util::text;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
-use lean_types::init::prelude::{Syntax, TSyntaxApi};
+use lean_types::init::prelude::Syntax;
 use lean_types::lean::elab::calc::{CalcStepView, CalcStepViewApi};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::message::MessageData;
 use lean_types::monad::{MetaFamily, MetaM, TermM};
 use lean_types::prelude::*;
-use lean_types::{List, ListApi, Option as LOption, OptionApi, Prod, ProdApi};
+use lean_types::{List, Option as LOption, Prod};
 
 type Result<T> = core::result::Result<T, Exception>;
 

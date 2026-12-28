@@ -2,7 +2,7 @@
 //! environment (`Environment.synthCache`/`setSynthCache`). The cache keys' derived
 //! `BEq`/`Hashable` instances stay with lean-derive (never hand-port a derived instance).
 
-use lean_types::lean::environment::{LeanEnvironment, LeanEnvironmentApi as _};
+use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::meta::basic::{SynthInstanceCache, SynthInstanceCacheApi as _};
 use lean_types::prelude::*;
 

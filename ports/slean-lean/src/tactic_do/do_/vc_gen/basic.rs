@@ -19,9 +19,9 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::elab::tactic::r#do::vc_gen::basic::{
     ContextApi, Fuel, FuelApi, FuelView, StateApi,
 };
-use lean_types::lean::expr::{Expr, ExprApi, ExprView, MVarId};
+use lean_types::lean::expr::{Expr, ExprView, MVarId};
 use lean_types::lean::local_context::LocalDeclView;
-use lean_types::lean::metavar_context::{MetavarDeclApi, MetavarKind};
+use lean_types::lean::metavar_context::MetavarKind;
 use lean_types::monad::{DoVCGenM, MetaM};
 use lean_types::prelude::*;
 

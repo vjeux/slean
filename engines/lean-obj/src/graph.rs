@@ -321,7 +321,8 @@ impl Walk {
     /// doesn't run it, since it may take long or never end, nor does it wait for a thread that is running it: such a
     /// thunk has no digest. An extension state built lazily (a `Thunk (NameMap α)` changed by `Thunk.map`) versions by
     /// content that way. In a diff, where one of two thunks has been asked and the other hasn't, that one is asked
-    /// too: its counterpart's run has ended.
+    /// too: its counterpart's run has ended. (Not while the thread holds up every free, `slean_base::regions::is_read`: the
+    /// program's code may wait for one. The two count as different there.)
     pub fn thunks(mut self) -> Walk {
         self.thunks = true;
         self
@@ -330,12 +331,20 @@ impl Walk {
     /// Two objects at one place of a diff ([`Walk::thunks`]).
     fn pair<'a>(&self, a: &'a Obj, b: &'a Obj) -> (Node<'a>, Node<'a>) {
         let ask = |o| node_in(o, thunk_closure_shared(o).is_some());
+        let may_ask = !slean_base::regions::is_read();
         match (node_walked(a), node_walked(b)) {
-            (Node::Thunk(x), Node::Thunk(y)) if self.thunks && x.is_some() != y.is_some() => {
+            (Node::Thunk(x), Node::Thunk(y))
+                if self.thunks && may_ask && x.is_some() != y.is_some() =>
+            {
                 (ask(a), ask(b))
             }
             pair => pair,
         }
+    }
+
+    /// Lets go of what the walk kept, which may lie in a region that the program frees next.
+    pub fn is_over(&mut self) {
+        self.read.clear();
     }
 
     /// The closure of the thunk `o`, which nobody has asked, kept until the walk is over.
@@ -1215,6 +1224,10 @@ mod tests {
                 .to_string()
         };
         assert_eq!(get(&a), "a");
+        // (nor there while every free of a region waits for this thread: spec 003 FR17)
+        let held_up = slean_base::regions::reading(|| walk().diff(&a, &b));
+        assert!(!matches!(held_up, Some(None)));
+        assert_eq!(ASKED.load(Ordering::Relaxed), 1);
         assert_eq!(walk().diff(&a, &b), Some(None));
         assert_eq!(ASKED.load(Ordering::Relaxed), 2);
         assert_eq!(walk().fingerprint(&a), walk().fingerprint(&b));

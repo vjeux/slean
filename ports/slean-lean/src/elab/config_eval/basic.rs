@@ -8,10 +8,10 @@ use crate::core::rt::monad_env::{throw_error, throw_error_at};
 use crate::core::rt::names::name;
 use lean_obj::{LString, Value};
 use lean_types::List;
-use lean_types::init::prelude::{Name, NameApi, NameView, Syntax, SyntaxView};
-use lean_types::lean::elab::config_eval::types::{ConfigItem, ConfigItemApi};
+use lean_types::init::prelude::{Name, NameView, Syntax, SyntaxView};
+use lean_types::lean::elab::config_eval::types::ConfigItem;
 use lean_types::lean::exception::Exception;
-use lean_types::lean::message::{MessageData, MessageDataApi};
+use lean_types::lean::message::MessageData;
 use lean_types::monad::TermM;
 use lean_types::prelude::*;
 

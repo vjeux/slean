@@ -3,12 +3,16 @@
 //! found it and what it gets with the answer; and the trace a question leaves, as Lean's.
 
 use super::*;
+use lean_types::lean::core_m::RecordedDepsApi;
+use lean_types::lean::environment::DeclChangeLogApi;
 use lean_types::lean::meta::basic::{
-    SynthInstanceCacheEntry, SynthInstanceCacheKey, SynthInstanceSharedEntry,
+    SynthInstanceCacheEntry, SynthInstanceCacheKey, SynthInstanceCacheKeyApi,
+    SynthInstanceSharedEntry,
 };
 use lean_types::lean::meta::discr_tree::types::DiscrTree;
+use slean_base::regions::Kept;
 use slean_meta_arena::synth::{
-    AbstractResult, CachedAnswer, InstanceEntry, NormSt, PreprocessKind, Query, SynthHost,
+    AbstractResult, CachedAnswer, InstanceEntry, Lasts, NormSt, PreprocessKind, Query, SynthHost,
 };
 
 names! {
@@ -225,7 +229,7 @@ slean_base::session_cache! {
     /// What [`LeanTiers::keep`] kept for [`LeanTiers::flush_kept`]: its question's environment.
     /// spec 003 FR22: the bound session's (a question ending without a flush left it in a plain
     /// thread-local, its session's environment kept by an idle worker).
-    state static KEPT_TIERS: std::cell::RefCell<Option<Box<LeanTiers>>> = std::cell::RefCell::new(None);
+    state static KEPT_TIERS: std::cell::RefCell<Option<Kept<Box<LeanTiers>>>> = std::cell::RefCell::new(None);
 }
 
 fn decode_entry(
@@ -482,6 +486,15 @@ impl SynthHost for MetaCtx<'_> {
     }
 
     type Slot = Slot;
+
+    fn lasts(slot: &Slot) -> Lasts {
+        // (the entry for the type alone outlives the declaration that made it)
+        match (&slot.raw, &slot.shared) {
+            (_, Some(_)) => Lasts::Always,
+            (Some(_), None) => Lasts::WithItsVariables,
+            (None, None) => Lasts::Never,
+        }
+    }
 
     fn lean_cache_find(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
@@ -814,6 +827,17 @@ impl LazyLeanTiers {
         }
     }
 
+    /// The same in a new `Meta.State` under the options `opts`: nothing was searched for there but what the environment knows.
+    pub(super) fn new(opts: &lean_types::lean::data::options::Options) -> Self {
+        Self {
+            transient: crate::meta::basic_state::empty_synth_instance_cache(),
+            synth_pending_depth: lean_obj::Nat::small(0),
+            option_flags: crate::env::core_m::option_flags_of_options(opts),
+            tracing: false,
+            exporting: false,
+        }
+    }
+
     pub(crate) fn materialize(
         self,
         env: &lean_types::lean::environment::LeanEnvironment,
@@ -856,6 +880,18 @@ pub(crate) struct SynthSeed {
 }
 
 impl SynthSeed {
+    /// For a question under the options `opts`, with Meta's cache as it finds it.
+    pub(super) fn new(
+        opts: &lean_types::lean::data::options::Options,
+        cache: LazyLeanTiers,
+    ) -> Box<SynthSeed> {
+        Box::new(SynthSeed {
+            opts: synth_options(opts),
+            lean: None,
+            lazy_lean: Some(cache),
+        })
+    }
+
     /// The question goes on in the environment `env`, which code of Lean's it called left: Meta's
     /// entries are checked against it from here on, as `findCachedResult?` checks them against the
     /// current one.
@@ -876,7 +912,8 @@ impl LeanTiers {
     /// where the environment moved on, so that no later look at it has to go through the changes since.
     fn find(&mut self, key: &SynthInstanceCacheKey) -> Option<SynthInstanceCacheEntry> {
         use crate::meta::synth_instance::cache;
-        let found = cache::find_entry(&self.transient, &self.env, &self.opts, key)?;
+        let found =
+            super::looked_up(|| cache::find_entry(&self.transient, &self.env, &self.opts, key))?;
         let Some(stamped) = cache::stamped(&found.entry, &self.env) else {
             return Some(found.entry);
         };
@@ -917,12 +954,13 @@ impl LeanTiers {
     /// Keeps `self` for [`LeanTiers::flush_kept`], from where the question ends without a Meta
     /// monad that can write.
     pub(crate) fn keep(self: Box<Self>) {
-        KEPT_TIERS.with(|k| *k.fresh().borrow_mut() = Some(self));
+        KEPT_TIERS.with(|k| *k.fresh().borrow_mut() = Some(Kept::new(self)));
     }
 
     /// [`LeanTiers::flush`] of what [`LeanTiers::keep`] kept, if anything.
     pub(crate) fn flush_kept(m: &mut MetaM<'_>) -> crate::meta::imports::MetaResult<()> {
-        match KEPT_TIERS.with(|k| k.fresh().borrow_mut().take()) {
+        let kept = KEPT_TIERS.with(|k| k.fresh().borrow_mut().take());
+        match kept.and_then(Kept::into_held) {
             Some(l) => l.flush(m),
             None => Ok(()),
         }
@@ -1217,7 +1255,9 @@ fn raw_key(
     q: &Query,
 ) -> Option<SynthInstanceCacheKey> {
     use lean_types::lean::meta::basic::SynthInstanceCacheKeyApi as _;
-    let ty = encode(chk, q.key())?;
+    // (Lean has the type and the instances as they are here.)
+    let _off = super::OffTheCount::from_here();
+    let ty = arena_codec::encode_own_key(chk, q.key())?;
     let insts = encode_local_insts(chk, q.local_insts())?;
     Some(key_of(chk, q, ty).with_local_insts(insts))
 }
@@ -1334,6 +1374,7 @@ fn lean_cache_find(
         Some((k, st)) => find_relevant(chk, k, st, q)?,
         None => None,
     };
+    // (That's new in Lean, too, where all of it counts. Here only the list of instances does.)
     let Some((e, xs)) = hit else {
         return Ok(Err(Slot { raw, shared }));
     };

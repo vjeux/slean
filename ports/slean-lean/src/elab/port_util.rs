@@ -5,15 +5,15 @@
 
 pub(crate) use crate::core::rt::monad_env::{throw_error, throw_error_at};
 use lean_obj::{LString, Obj, Value};
+use lean_types::Prod;
 use lean_types::init::prelude::Syntax;
 use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
-use lean_types::lean::exception::{Exception, ExceptionApi};
+use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::message::MessageData;
 use lean_types::lean::meta::basic::Context as MetaContext;
 use lean_types::monad::{MetaFamily, MetaM, TermM};
 use lean_types::prelude::*;
-use lean_types::{Prod, ProdApi};
 
 pub(crate) type R<T> = core::result::Result<T, Exception>;
 

@@ -4,7 +4,7 @@ use lean_obj::closure::Closure;
 use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::List;
 use lean_types::init::data::ord::basic::Ordering as LOrdering;
-use lean_types::init::prelude::{Inhabited, Name, NameApi, NameView};
+use lean_types::init::prelude::{Inhabited, Name, NameView};
 use lean_types::prelude::*;
 use slean_leanobj::form::name_cmp;
 use slean_rt::containers::name;

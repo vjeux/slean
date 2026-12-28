@@ -5,9 +5,7 @@ use super::*;
 use crate::core::rt::message::of_name;
 use crate::core::rt::trace::{default_trace_result, with_trace_node};
 use lean_obj::{LArray, LString};
-use lean_types::lean::declaration::{
-    ConstantValApi, InductiveValApi, RecursorVal, RecursorValApi, TheoremVal, TheoremValApi,
-};
+use lean_types::lean::declaration::{RecursorVal, TheoremVal};
 use lean_types::lean::level::Level;
 
 names! {

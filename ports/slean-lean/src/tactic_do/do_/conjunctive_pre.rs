@@ -8,7 +8,6 @@ use lean_obj::Nat;
 use lean_types::init::prelude::Name;
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::expr::{Expr, ExprView, MVarId};
-use lean_types::lean::meta::r#match::matcher_info::MatcherInfoApi;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 

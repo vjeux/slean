@@ -8,11 +8,10 @@ use crate::compiler::lcnf::infer_type::empty_lctx;
 use lean_obj::{LArray, LString, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{
-    AltView, Arg, Cases, CasesApi as _, Code, CodeView, Decl, DeclApi as _, DeclValueView, FunDecl,
-    FunDeclApi as _, LetDecl, LetDeclApi as _, LetValue, LetValueView, Param, ParamApi as _,
-    Purity, SignatureApi as _,
+    AltView, Arg, Cases, Code, CodeView, Decl, DeclValueView, FunDecl, LetDecl, LetValue,
+    LetValueView, Param, Purity,
 };
-use lean_types::lean::declaration::{ConstantInfoView, ConstructorValApi as _};
+use lean_types::lean::declaration::ConstantInfoView;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView, FVarId};
 use lean_types::lean::message::MessageData;

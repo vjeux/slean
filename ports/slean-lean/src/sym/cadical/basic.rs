@@ -7,9 +7,10 @@
 //! `#[lean_export]` attributes).
 
 use lean_obj::{LString, Nat, Value};
-use lean_types::init::system::io_error::{Error as IoError, ErrorApi};
+use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::cadical::basic::{Solver, SolverApi, State, Status};
 use lean_types::lean::cadical::internal::Status as IStatus;
+use lean_types::lean_std::sat::cnf::basic::ClauseApi;
 use lean_types::prelude::*;
 
 type IoRes<T> = Result<T, IoError>;

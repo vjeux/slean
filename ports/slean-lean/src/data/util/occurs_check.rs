@@ -8,10 +8,9 @@ use crate::data::vocab::metavar_context::{
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
 use lean_types::Prod;
-use lean_types::expr_data::ExprDataApi as _;
-use lean_types::init::prelude::{Except, Monad};
+use lean_types::init::prelude::{Except, Monad, MonadStateOfApi};
 use lean_types::lean::expr::{Expr, ExprView, MVarId};
-use lean_types::lean::metavar_context::MonadMCtx;
+use lean_types::lean::metavar_context::{MonadMCtx, MonadMCtxApi};
 use lean_types::lean_std::data::hash_set::basic::HashSet;
 use lean_types::prelude::*;
 use slean_init::core_data::init::control::{except, state};

@@ -7,16 +7,11 @@
 
 use super::fast::{Edit, Moved};
 use lean_obj::{Nat, Obj, Value};
-use lean_types::lean::data::declaration_range::{
-    DeclarationRange, DeclarationRangeApi as _, DeclarationRanges, DeclarationRangesApi as _,
-};
-use lean_types::lean::data::lsp::basic_aux::{self as lsp, PositionApi as _, RangeApi as _};
+use lean_types::lean::data::declaration_range::{DeclarationRange, DeclarationRanges};
+use lean_types::lean::data::lsp::basic_aux as lsp;
 use lean_types::lean::data::lsp::internal::{DeclInfo, DeclInfoApi as _};
-use lean_types::lean::data::position::{Position, PositionApi as _};
-use lean_types::lean::language::basic::{
-    DiagnosticsApi as _, Snapshot, SnapshotApi as _, SnapshotTaskApi as _, SnapshotTree,
-    SnapshotTreeApi as _,
-};
+use lean_types::lean::data::position::Position;
+use lean_types::lean::language::basic::{Snapshot, SnapshotTree};
 use lean_types::lean::message::{BaseMessage, MessageData, MessageLog};
 use lean_types::prelude::*;
 

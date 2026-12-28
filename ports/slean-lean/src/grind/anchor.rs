@@ -9,15 +9,14 @@
 use crate::grind::handles::Res;
 use crate::meta::basic::MetaOps;
 use lean_obj::{Nat, Value};
-use lean_types::expr_data::ExprDataApi;
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
-use lean_types::lean::meta::tactic::grind::types::{AnchorRef, SplitInfo};
+use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
+use lean_types::lean::meta::tactic::grind::types::{AnchorRef, AnchorRefApi, SplitInfo};
 use lean_types::monad::{GrindM, MetaM};
 use lean_types::prelude::*;
-use lean_types::{Boxed, BoxedApi, Option as LOption};
+use lean_types::{Boxed, Option as LOption};
 use slean_rt::containers::{Key, PersistentHashMapExt};
 
 type Anchors = PersistentHashMap<ExprPtr, Boxed<u64>>;

@@ -29,7 +29,7 @@ const LATE: &str = "made when they're read";
 const NOW: &str = "made at the import: ";
 
 /// How long after a file was written its disk's clock has moved on: before that, another change to it could have the same time.
-const MOMENT: Duration = Duration::from_millis(50);
+pub(crate) const MOMENT: Duration = Duration::from_millis(50);
 
 /// A workspace whose modules import all of Lean: with proofs, a macro of its own, an error, and a program that imports a part of Lean itself.
 const FILES: [(&str, &str); 5] = [

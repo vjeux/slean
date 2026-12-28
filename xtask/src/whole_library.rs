@@ -4,7 +4,7 @@
 //! (`--slean-library-objects`), and the library is linked again with these objects: by the arguments of its first link, which the linker's
 //! wrapper ([`crate::shared_lib`]) keeps, and with every name of that rest exported.
 
-use crate::platform::{is_elsewhere, made_for};
+use crate::platform::{Platform, is_elsewhere, made_for};
 use crate::shared_lib;
 use crate::symbols;
 use std::collections::BTreeSet;
@@ -85,12 +85,13 @@ fn lines(names: &BTreeSet<String>) -> String {
 }
 
 /// Gives `toolchain`, which has Lean's core, the library `library` of its build with all of `Init` and `Std`. `host`: for another platform than
-/// this machine's, the toolchain of this one that the core comes from; `cc`: that platform's C compiler, or this one's.
+/// this machine's, the toolchain of this one that the core comes from; `cc`: that platform's C compiler, or this one's; `level`: how well the
+/// library in parts is packed.
 pub fn complete(
     library: &Path,
     toolchain: &Path,
     host: Option<&Path>,
-    cc: &str,
+    (cc, level): (&str, i32),
 ) -> Result<(), String> {
     let start = std::time::Instant::now();
     let dir = kept(library);
@@ -101,8 +102,11 @@ pub fn complete(
     let host = host.unwrap_or(toolchain);
     // (a first link that's done again takes the file along, [`keep`])
     let by = by(host)?;
-    if by.is_some() && made.is_file() && read(dir.join(MADE_BY)).ok() == by {
-        return install(&made, toolchain);
+    let (parts, cxx) = (dir.join(slean_ir::parts::FILE), cxx()?);
+    let is_there = made.is_file() && parts.is_file() == cxx.is_some();
+    if by.is_some() && is_there && read(dir.join(MADE_BY)).ok() == by {
+        install(&made, toolchain)?;
+        return install_parts(&parts, toolchain);
     }
     let link = slean_base::response::split(&read(dir.join(ARGS))?);
     let (linker, args) = link.split_first().ok_or("an empty link")?;
@@ -143,6 +147,15 @@ pub fn complete(
         shared_lib::refuse_tls(&made)?;
     }
     install(&made, toolchain)?;
+    let _ = std::fs::remove_file(&parts);
+    match cxx {
+        Some(cxx) => in_parts(&again, &made, cxx, (&parts, level))?,
+        None if has_parts(made_for()) => eprintln!(
+            "lean.parts: not made, since `cc` finds no libstdc++.a: a program that imports Lean will need this toolchain where it runs. (Fedora has it in libstdc++-static, Debian and Ubuntu in libstdc++-<version>-dev; spec 035 FR51)"
+        ),
+        None => {}
+    }
+    install_parts(&parts, toolchain)?;
     let _ = std::fs::remove_dir_all(dir.join("rest"));
     let lacks = lacks(toolchain)?;
     if let Some(first) = lacks.first() {
@@ -160,6 +173,129 @@ pub fn complete(
         (start.elapsed() - compiled).as_secs_f64()
     );
     Ok(())
+}
+
+/// spec 035 FR51: whether a toolchain for `platform` has the library in parts, too, for programs that run without it.
+pub fn has_parts(platform: Platform) -> bool {
+    platform.is_linux()
+}
+
+/// The file `name` that the C compiler of [`made_for`] links with, if it has one.
+fn of_cc(name: &str) -> Result<Option<PathBuf>, String> {
+    let cc = match is_elsewhere() {
+        true => crate::kit::compiler()?,
+        false => "cc".into(),
+    };
+    let asked = Command::new(&cc)
+        .arg(format!("-print-file-name={name}"))
+        .output();
+    let said = asked.map_err(|e| format!("{}: {e}", cc.display()))?;
+    let file = PathBuf::from(String::from_utf8_lossy(&said.stdout).trim());
+    Ok(file.is_absolute().then_some(file))
+}
+
+/// The C++ library that goes into the parts with CaDiCaL: an archive. A toolchain that's built where the compiler has none has no parts, and no
+/// release is such a one ([`check_parts`]).
+fn cxx() -> Result<Option<PathBuf>, String> {
+    match has_parts(made_for()) {
+        true => of_cc("libstdc++.a"),
+        false => Ok(None),
+    }
+}
+
+/// What the library calls by these names, and a program has in their place: the set-up, which is another in a program, and what the C library
+/// got after 2.26, the version that stock Lean's `clang` links with (slean-os's `older_c`).
+const INSTEAD: [(&str, &str); 5] = [
+    ("slean_library_setup", "slean_program_setup"),
+    ("memfd_create", "slean_memfd_create"),
+    ("closefrom", "slean_closefrom"),
+    ("__libc_single_threaded", "slean_single_threaded"),
+    ("__isoc23_strtoul", "slean_strtoul"),
+];
+
+/// spec 035 FR51: makes the file `out` with the library `library` and `cxx` in parts, from what the link `args` made it of, packed at zstd's
+/// `level`.
+fn in_parts(
+    args: &[String],
+    library: &Path,
+    cxx: PathBuf,
+    (out, level): (&Path, i32),
+) -> Result<(), String> {
+    let start = std::time::Instant::now();
+    // (the first of a Rust link names the exported symbols, and nothing else)
+    let is_input = |a: &&String| {
+        let name = Path::new(a)
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy();
+        let is = [".o", ".rlib", ".a"].iter().any(|e| name.ends_with(e));
+        is && !name.ends_with("symbols.o") && Path::new(a).is_file()
+    };
+    let mut files: Vec<PathBuf> = args.iter().filter(is_input).map(PathBuf::from).collect();
+    files.push(cxx);
+    let nothing: Vec<String> = crate::abi_gen::noop_initializers()?;
+    // It gives a program Lean's names, those by which its object code calls slean's, and the runtime's others: in C++, and those of
+    // mimalloc's that C code compiled against Lean's own `lean.h` calls (spec 010 FR92). (Of slean's own, `main` is each program's.)
+    let of_the_runtime = |n: &String| n.starts_with("_ZN4lean") || n.starts_with("mi_");
+    let mut given = shared_lib::exported(library)?;
+    let others = shared_lib::all_exported(library)?.into_iter();
+    given.extend(others.filter(of_the_runtime));
+    given.remove(shared_lib::ENTRY);
+    let given: Vec<String> = given.into_iter().collect();
+    // What every host has that links programs: the C library's, by the compiler's own answer, and an unwinder.
+    let mut outside = Vec::new();
+    let loader = match made_for() {
+        Platform::LinuxAarch64 => "ld-linux-aarch64.so.1",
+        _ => "ld-linux-x86-64.so.2",
+    };
+    for name in [
+        "libc.so.6",
+        "libm.so.6",
+        "libc_nonshared.a",
+        loader,
+        "libgcc_s.so.1",
+    ] {
+        outside.push(of_cc(name)?.ok_or_else(|| format!("cc finds no {name}"))?);
+    }
+    let made = slean_ir::parts::make::make(
+        &slean_ir::parts::make::Library {
+            files: &files,
+            given: &given,
+            instead: &INSTEAD,
+            nothing: (&nothing, crate::stdlib::NOOP),
+            outside: &outside,
+            level,
+        },
+        out,
+    )?;
+    eprintln!(
+        "lean.parts: {} parts, {:.1} MB, in {:.1} s (spec 035 FR51)",
+        made.parts,
+        made.bytes as f64 / 1e6,
+        start.elapsed().as_secs_f64()
+    );
+    Ok(())
+}
+
+/// Puts the library in parts, `made`, into `toolchain`; where there's none, `toolchain` has none.
+fn install_parts(made: &Path, toolchain: &Path) -> Result<(), String> {
+    let to = toolchain.join("lib/lean").join(slean_ir::parts::FILE);
+    let done = match made.is_file() {
+        true => std::fs::copy(made, &to).map(drop),
+        false if to.is_file() => std::fs::remove_file(&to),
+        false => Ok(()),
+    };
+    done.map_err(|e| format!("{}: {e}", to.display()))
+}
+
+/// spec 035 FR51: that the unpacked release `dir` has the library in parts.
+pub fn check_parts(dir: &Path) -> Result<(), String> {
+    let library = slean_ir::parts::take::Library::of(&dir.join("lib/lean"))?;
+    let none = "it was built where the C++ library is no archive (`libstdc++.a`, spec 035 FR51)";
+    match library {
+        Some(_) => Ok(()),
+        None => Err(format!("no lib/lean/{}: {none}", slean_ir::parts::FILE)),
+    }
 }
 
 /// Puts the library `made` into `toolchain`.

@@ -7,10 +7,8 @@ use crate::core::rt::trace::{default_trace_result, trace_m, with_trace_node};
 use crate::meta::basic::LocalDeclExt;
 use lean_obj::{LArray, LString};
 use lean_types::lean::aux_recursor::{NoConfusionInfo, NoConfusionInfoApi};
-use lean_types::lean::declaration::{ConstantValApi, ConstructorValApi, InductiveValApi};
 use lean_types::lean::expr::{BinderInfo, ExprView};
 use lean_types::lean::level::Level;
-use lean_types::lean::meta::basic::ContextApi;
 use lean_types::lean::metavar_context::MetavarKind;
 
 names! {

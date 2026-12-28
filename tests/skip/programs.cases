@@ -1,0 +1,1583 @@
+What a program can ask of the imports, each in another way, and an edit that adds something (spec 043 FR34).
+
+--! case a lemma above where B asks for a place
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean
+run_cmd logInfo m!"{repr ((← findDeclarationRanges? ``g).map (·.range.pos.line))}"
+--! then
+--! file A.lean
+theorem n : 1 = 1 := rfl
+def g (l : List Nat) : Nat := l.length
+
+--! case a lemma, where B counts the constants
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean
+run_cmd logInfo m!"{(← getEnv).constants.fold (fun n _ _ => n + 1) 0}"
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case a lemma, where B prints its heartbeats so far
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean
+run_cmd logInfo m!"{← IO.getNumHeartbeats}"
+--! then
+--! more 300 A.lean
+theorem n# : # = # := rfl
+
+--! case a lemma, where Lean code counts all constants
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean
+run_cmd logInfo m!"{(← getEnv).constants.fold (fun (n : Nat) _ _ => n + 1) 0}"
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case a lemma, where Lean code reads map₁ itself
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean
+run_cmd logInfo m!"{(← getEnv).constants.map₁.size}"
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case a lemma, where Lean code reads the own half alone
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean
+run_cmd logInfo m!"{(← getEnv).constants.map₂.toList.length}"
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case a lemma, where Lean code reads a module's data
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean
+run_cmd logInfo m!"{(← getEnv).header.moduleData.foldl (fun n d => n + d.constNames.size) 0}"
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case a lemma, where Lean code asks the kernel's environment
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean
+run_cmd logInfo m!"{((← getEnv).toKernelEnv.find? `n).isSome}"
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case a definition with a match, where a program asks isReservedName
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean
+run_cmd logInfo m!"{isReservedName (← getEnv) (`h.match_1 ++ `eq_1)}"
+--! then
+--! more A.lean
+def h (n : Nat) : Nat := match n with
+  | 0 => 1
+  | k+1 => k
+
+--! case a definition with a match, where a program asks isMatcher
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta
+run_cmd logInfo m!"{Match.Extension.getMatcherInfo? (← getEnv) (`h.match_1) |>.isSome}"
+--! then
+--! more A.lean
+def h (n : Nat) : Nat := match n with
+  | 0 => 1
+  | k+1 => k
+
+--! case a definition, where a program asks if it is protected
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta
+run_cmd logInfo m!"{isProtected (← getEnv) `Q.h}"
+--! then
+--! more A.lean
+namespace Q
+protected def h (n : Nat) : Nat := n
+end Q
+
+--! case a definition, where a program asks for its doc string
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta
+run_cmd logInfo m!"{(← findDocString? (← getEnv) `h).isSome}"
+--! then
+--! more A.lean
+/-- d -/ def h (n : Nat) : Nat := n
+
+--! case a definition, where a program asks for its code
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta
+run_cmd logInfo m!"{(IR.findEnvDecl (← getEnv) `h).isSome}"
+--! then
+--! more A.lean
+def h (n : Nat) : Nat := n + 3
+
+--! case a theorem, where a program asks for its axioms
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta
+run_cmd logInfo m!"{((← collectAxioms `h).size)}"
+--! then
+--! more A.lean
+theorem h : ∀ p : Prop, p ∨ ¬ p := Classical.em
+
+--! case a definition, where a program asks if it is reducible
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta
+run_cmd logInfo m!"{isReducibleCore (← getEnv) `h}"
+--! then
+--! more A.lean
+abbrev h (n : Nat) : Nat := n
+
+--! case a structure, where a program asks if it is one
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta
+run_cmd logInfo m!"{isStructure (← getEnv) `H}"
+--! then
+--! more A.lean
+structure H where
+  a : Nat
+
+--! case addImportedFn looks at the environment
+--! runs
+--! file Ext.lean
+import Lean
+open Lean
+initialize flagExt : PersistentEnvExtension Unit Unit Bool ←
+  registerPersistentEnvExtension {
+    mkInitial := pure false
+    addImportedFn := fun _ => do return (← read).env.contains `Foo.special
+    addEntryFn := fun s _ => s
+    exportEntriesFn := fun _ => #[] }
+def flag : Lean.CoreM Bool := return flagExt.getState (← Lean.getEnv)
+--! file A.lean
+def a : Nat := 0
+--! file B.lean
+import Ext
+import A
+import Lean
+#eval show Lean.CoreM Unit from do IO.println (← flag)
+--! then
+--! more A.lean
+def Foo.special : Nat := 1
+
+--! case a lemma, where a program reads const2ModIdx
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab
+run_cmd logInfo m!"{(← getEnv).const2ModIdx.size}"
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case a lemma, where a program reads map₁ as a hash map
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab
+run_cmd logInfo m!"{(← getEnv).constants.map₁.contains `n}"
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case a lemma, where a program asks constants.contains
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab
+run_cmd logInfo m!"{(← getEnv).constants.contains `n}"
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case a lemma, where a program asks constants.find!
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab
+run_cmd logInfo m!"{((← getEnv).constants.find?' `n).isSome}"
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case a lemma, where a program goes through constants by forM
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab
+run_cmd do
+  let r ← IO.mkRef (0 : Nat)
+  (← getEnv).constants.forM fun _ _ => r.modify (· + 1)
+  logInfo m!"{← r.get}"
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case a lemma, where a program lists all constants
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab
+run_cmd logInfo m!"{(← getEnv).constants.toList.length}"
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case a lemma, where a program asks numBuckets
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab
+run_cmd logInfo m!"{(← getEnv).constants.map₁.size}"
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case a namespace, where a program lists all of them
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab
+run_cmd logInfo m!"{(← getEnv).getNamespaces.toList.length}"
+--! then
+--! more A.lean
+namespace Q
+theorem n : 1 = 1 := rfl
+end Q
+
+--! case a namespace, where a program reads the table itself
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab
+unsafe def st (env : Environment) : IO Nat := do
+  for e in ← persistentEnvExtensionsRef.get do
+    if e.name.toString == "_private.Lean.Namespace.0.Lean.namespacesExt" then return (unsafeCast (e.getState env) : SMap Name Nat).fold (fun n _ _ => n + 1) 0
+  return 0
+set_option compiler.extract_closed false in
+unsafe def go : Command.CommandElabM Unit := do logInfo m!"{← st (← getEnv)}"
+#eval go
+--! then
+--! more A.lean
+namespace Q
+theorem n : 1 = 1 := rfl
+end Q
+
+--! case a match, where a program reads the matchers' table
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab
+run_cmd logInfo m!"{((Match.Extension.extension.getState (← getEnv)).map.contains `h.match_1)}"
+--! then
+--! more A.lean
+def h : Nat → Nat | 0 => 1 | _ => 2
+
+--! case a match, where a program asks getMatcherInfo?
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab
+run_cmd logInfo m!"{(← getMatcherInfo? `h.match_1).isSome}"
+--! then
+--! more A.lean
+def h : Nat → Nat | 0 => 1 | _ => 2
+
+--! case a lemma, where a program asks A for its docs
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab
+run_cmd logInfo m!"{(getModuleDoc? (← getEnv) `A).map (·.size)}"
+--! then
+--! more A.lean
+/-! words -/
+theorem n : 1 = 1 := rfl
+
+--! case a definition, where a program asks A for its protected ones
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab
+run_cmd do
+  let some i := (← getEnv).getModuleIdx? `A | return
+  logInfo m!"{(protectedExt.toEnvExtension.getState (← getEnv)).importedEntries[i]!.size}"
+--! then
+--! more A.lean
+protected def Q.h : Nat := 1
+
+--! case a definition, where a program asks getModuleEntries
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab
+run_cmd do
+  let some i := (← getEnv).getModuleIdx? `A | return
+  logInfo m!"{(protectedExt.getModuleEntries (← getEnv) i).size}"
+--! then
+--! more A.lean
+protected def Q.h : Nat := 1
+
+--! case a lemma, where a program asks for the start count
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab
+run_cmd Command.liftCoreM do logInfo m!"{← getInitHeartbeats}"
+--! then
+--! more 300 A.lean
+theorem n# : # = # := rfl
+
+--! case a lemma, where a program reads the context's count
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab
+run_cmd Command.liftCoreM do logInfo m!"{(← read).initHeartbeats}"
+--! then
+--! more 300 A.lean
+theorem n# : # = # := rfl
+
+--! case a lemma, where a command counts its heartbeats
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab
+run_cmd Command.liftTermElabM do
+  let a ← IO.getNumHeartbeats
+  let _ ← isDefEq (mkNatLit 3) (mkNatLit 4)
+  logInfo m!"{(← IO.getNumHeartbeats) - a}"
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case a lemma, where a time-out is caught
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab
+run_cmd Command.liftTermElabM do
+  let e ← Term.elabTerm (← `(List.map (· + 1) (List.range 50))) none
+  let r ← tryCatchRuntimeEx (withCurrHeartbeats do withTheReader Core.Context (fun c => { c with maxHeartbeats := 1000 }) do discard <| reduce e; pure true) (fun _ => pure false)
+  logInfo m!"{r}"
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case a lemma, where a program reads a file
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab
+run_cmd logInfo m!"{(← IO.FS.readFile (System.FilePath.mk (← getFileName) |>.withFileName "A.lean")).length}"
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case a lemma, where a program loads the module itself
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab
+run_cmd do
+  let (d, _) ← readModuleData ((← IO.getEnv "LEAN_PATH").getD "" ++ "/A.olean")
+  logInfo m!"{d.constNames.size}"
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case a lemma, where a program imports it anew
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab
+run_cmd do
+  let e ← importModules #[{module := `A}] {}
+  logInfo m!"{(e.find? `n).isSome}"
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case a lemma, where a program asks for its place by the table
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab
+run_cmd logInfo m!"{((declRangeExt.find? (← getEnv) ``g).map (·.range.pos.line))}"
+--! then
+--! file A.lean
+theorem n : 1 = 1 := rfl
+def g (l : List Nat) : Nat := l.length
+
+--! case a lemma, where a hover would show the place
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab
+run_cmd Command.liftTermElabM do
+  let e ← mkConstWithLevelParams ``g
+  logInfo m!"{e} {(← findDeclarationRangesCore? ``g).isSome}"
+--! then
+--! file A.lean
+theorem n : 1 = 1 := rfl
+def g (l : List Nat) : Nat := l.length
+
+--! case a lemma, where a program sorts by module
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab
+run_cmd logInfo m!"{(← getEnv).getModuleIdxFor? `n |>.isSome}"
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case a lemma, where a program asks allImportedModuleNames
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab
+run_cmd logInfo m!"{(← getEnv).allImportedModuleNames.size}"
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case a lemma, where a program reads constNames of a module
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab
+run_cmd logInfo m!"{(← getEnv).header.moduleData.foldl (fun n d => n + d.constNames.size) 0}"
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case a lemma, where a program reads a module's imports
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab
+run_cmd logInfo m!"{(← getEnv).header.moduleData.foldl (fun n d => n + d.imports.size) 0}"
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case a program that asks how many modules it imports, none new
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean
+run_cmd logInfo m!"{(← getEnv).header.moduleNames.size}"
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case a program that catches a time-out
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Elab Meta
+set_option maxHeartbeats 200 in
+run_meta do
+  let r ← tryCatchRuntimeEx (do let _ ← Meta.whnf (mkNatLit 5); for i in [0:100000] do (discard <| Meta.mkFreshExprMVar (mkConst ``Nat)); (checkSystem "x"); return "done") (fun _ => return "caught")
+  logInfo m!"{r}"
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case a program that lists the constants of the module of g
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean
+run_cmd do
+  let env ← getEnv
+  let some i := env.getModuleIdxFor? ``g | return
+  logInfo m!"{env.header.moduleData[i.toNat]!.constNames.size}"
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case a program that reads A's file
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean
+run_cmd do
+  let p ← findOLean `A
+  logInfo m!"{(← IO.FS.readBinFile p).size}"
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case a program that imports A itself
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+open Lean
+import A
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case a program that imports A for itself and counts
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean
+#eval show Lean.CoreM Unit from do
+  let env ← importModules #[{module := `A}] {}
+  IO.println s!"{env.constants.map₁.size}"
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case a program that evaluates a name it made: evalConst
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean
+unsafe def f : CoreM Nat := do
+  try evalConst Nat `nosuch catch _ => return 0
+@[implemented_by f] opaque f' : CoreM Nat
+#eval f'
+--! then
+--! more A.lean
+def nosuch : Nat := 5
+
+--! case a helper that the interpreter looks up in vain: `f._boxed`
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+def f (n : UInt64) : Bool := n > 3
+def h (l : List UInt64) := l.filter f
+#eval h [1, 5]
+--! then
+--! more A.lean
+def f._boxed (n : UInt64) : Bool := n > 0
+
+--! case a definition that B compiles: a name taken by A: `f._redArg`
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+def f (α : Type) (n : Nat) : Nat := n + 3
+#eval f Nat 2
+--! then
+--! more A.lean
+def f._redArg (n : Nat) : Nat := 77
+
+--! case a definition that B compiles: `f._lam_0`
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+def f (l : List Nat) (k : Nat) : List Nat := l.map (fun x => x + k * 3)
+#eval f [1, 2] 5
+--! then
+--! more A.lean
+def f._lam_0 (k x : Nat) : Nat := 77
+
+--! case a definition whose match_1 is taken in A
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+def f (n : Nat) : Nat := match n with
+  | 0 => 1
+  | k + 1 => k
+#eval f 3
+--! then
+--! more A.lean
+def f.match_1 : Nat := 77
+
+--! case a syntax kind that B declares, taken in A
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+syntax "foo" term : term
+macro_rules | `(foo $x) => `($x + 1)
+#eval foo 3
+--! then
+--! more A.lean
+def termFoo_ : Nat := 77
+
+--! case `termFoo__1`: the second name of a syntax
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+def termFoo_ : Nat := 77
+--! file B.lean
+import A
+syntax "foo" term : term
+macro_rules | `(foo $x) => `($x + 1)
+#eval foo 3
+--! then
+--! more A.lean
+def termFoo__1 : Nat := 78
+
+--! case a private name of the same file name
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+private def p := 1
+#eval p
+--! then
+--! more A.lean
+private def p := 2
+
+--! case a name in a string: `toName` by a macro
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Elab Term
+elab "ex! " s:str : term => do
+  return toExpr ((← getEnv).contains s.getString.toName)
+#eval ex! "Q.z"
+--! then
+--! more A.lean
+def Q.z := 1
+
+--! case a task that asks after another
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean
+run_cmd do
+  let e ← getEnv
+  let t := Task.spawn fun _ => e.contains `nosuch
+  logInfo m!"{t.get}"
+--! then
+--! more A.lean
+def nosuch := 1
+
+--! case the kernel environment: `find?` on another half: map₁.contains
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean
+run_cmd do
+  let c := (← getEnv).constants
+  let m := c.map₁
+  logInfo m!"{m.contains `nosuch}"
+--! then
+--! more A.lean
+def nosuch := 1
+
+--! case const2ModIdx by Lean code
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean
+run_cmd do
+  let c := (← getEnv).const2ModIdx
+  logInfo m!"{c.contains `nosuch}"
+--! then
+--! more A.lean
+def nosuch := 1
+
+--! case toKernelEnv.const2ModIdx
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean
+run_cmd do
+  let c := (← getEnv).toKernelEnv.const2ModIdx
+  logInfo m!"{c.contains `nosuch}"
+--! then
+--! more A.lean
+def nosuch := 1
+
+--! case an extension of the file's own that reads `importedEntries`
+--! runs
+--! file A.lean
+import Lean
+open Lean
+initialize e : SimplePersistentEnvExtension Name Nat ← registerSimplePersistentEnvExtension { addEntryFn := fun n _ => n + 1, addImportedFn := fun a => a.foldl (fun n x => n + x.size) 0 }
+--! file M.lean
+import A
+def g := 1
+--! file B.lean
+import M
+open Lean
+run_cmd logInfo m!"{e.getState (← getEnv)}"
+--! then
+--! more M.lean
+run_cmd Lean.modifyEnv (e.addEntry · `x)
+
+--! case a program: constants.numBuckets
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd logInfo m!"{(← getEnv).constants.numBuckets}"
+--! then
+--! more A.lean
+def nosuch := 1
+
+--! case a program: constants.map₁.isEmpty and size
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd logInfo m!"{(← getEnv).constants.map₁.isEmpty} {(← getEnv).constants.map₁.size}"
+--! then
+--! more A.lean
+def nosuch := 1
+
+--! case a program: constants.forM
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let r : IO.Ref Nat ← IO.mkRef 0
+  (← getEnv).constants.forM (m := IO) fun _ _ => r.modify (· + 1)
+  logInfo m!"{← r.get}"
+--! then
+--! more A.lean
+def nosuch := 1
+
+--! case a program: for in constants
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let mut n : Nat := 0
+  for _ in (← getEnv).constants do n := n + 1
+  logInfo m!"{n}"
+--! then
+--! more A.lean
+def nosuch := 1
+
+--! case a program: for in constants.map₁
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let mut n : Nat := 0
+  for _ in (← getEnv).constants.map₁ do n := n + 1
+  logInfo m!"{n}"
+--! then
+--! more A.lean
+def nosuch := 1
+
+--! case a program: constants, matched as ⟨stage₁, map₁, map₂⟩
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let ⟨_, m, _⟩ := (← getEnv).constants
+  logInfo m!"{m.size}"
+--! then
+--! more A.lean
+def nosuch := 1
+
+--! case a program: constants, matched, from toKernelEnv
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let ⟨_, m, _⟩ := (← getEnv).toKernelEnv.constants
+  logInfo m!"{m.size}"
+--! then
+--! more A.lean
+def nosuch := 1
+
+--! case a program: checked.get.constants
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let ⟨_, m, _⟩ := (← getEnv).checked.get.constants
+  logInfo m!"{m.contains `nosuch}"
+--! then
+--! more A.lean
+def nosuch := 1
+
+--! case a program: header.regions
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd logInfo m!"{(← getEnv).header.regions.size}"
+--! then
+--! more A.lean
+def nosuch := 1
+
+--! case a program: header.modules
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd logInfo m!"{(← getEnv).header.modules.size} {(← getEnv).header.moduleNames.size}"
+--! then
+--! more A.lean
+def nosuch := 1
+
+--! case a program: header.moduleData, a module's imports
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let e ← getEnv
+  let some i := e.getModuleIdxFor? ``g | return
+  logInfo m!"{e.header.moduleData[i.toNat]!.imports.size}"
+--! then
+--! more A.lean
+def nosuch := 1
+
+--! case a program: header.moduleData, isModule of all
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd logInfo m!"{(← getEnv).header.moduleData.any (·.isModule)}"
+--! then
+--! more A.lean
+def nosuch := 1
+
+--! case a program: EnvExtension of a table by names, getState of all
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let e ← getEnv
+  logInfo m!"{(namespacesExt.getState e).toList.length}"
+--! then
+--! more A.lean
+def nosuch := 1
+
+--! case a program: protectedExt.getModuleEntries
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let e ← getEnv
+  let some i := e.getModuleIdxFor? ``g | return
+  logInfo m!"{(protectedExt.toPersistentEnvExtension.getModuleEntries e i).size}"
+--! then
+--! more A.lean
+protected def Q.h := 1
+
+--! case a program: docStringExt importedEntries
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let e ← getEnv
+  let some i := e.getModuleIdxFor? ``g | return
+  logInfo m!"{((declRangeExt.toPersistentEnvExtension.toEnvExtension.getState e).importedEntries[i.toNat]!).size}"
+--! then
+--! more A.lean
+def nosuch := 1
+
+--! case a program: IR.declMapExt.getModuleEntries
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let e ← getEnv
+  let some i := e.getModuleIdxFor? ``g | return
+  logInfo m!"{(IR.declMapExt.getModuleEntries e i).size}"
+--! then
+--! more A.lean
+def nosuch := 1
+
+--! case a program: aliases of a new name
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd logInfo m!"{(getAliases (← getEnv) `z true).length}"
+--! then
+--! more A.lean
+namespace M
+def z := 1
+end M
+export M (z)
+
+--! case a program: realizeConst: a reserved name of an old one
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_meta logInfo m!"{(← getEqnsFor? ``g).isSome}"
+--! then
+--! more A.lean
+theorem n : g [1] = 1 := by simp [g]
+
+--! case a program: IO.getNumHeartbeats of a command, difference
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let a ← IO.getNumHeartbeats
+  let _ := (← getEnv).find? ``g
+  logInfo m!"{(← IO.getNumHeartbeats) - a}"
+--! then
+--! more 3000 A.lean
+theorem n# : # = # := rfl
+
+--! case a program: mkFreshId, a new name for each
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd logInfo m!"{← mkFreshId}"
+--! then
+--! more A.lean
+def nosuch := 1
+
+--! case a program: the size of A's object: usize of an address
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+unsafe def f (e : Environment) : Bool := ptrAddrUnsafe e == 0
+@[implemented_by f] opaque f1 (e : Environment) : Bool
+run_cmd logInfo m!"{f1 (← getEnv)}"
+--! then
+--! more A.lean
+def nosuch := 1
+
+--! case a program: initSearchPath, module found
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd logInfo m!"{(← (← searchPathRef.get).findModuleWithExt "olean" `A).isSome}"
+--! then
+--! more A.lean
+def nosuch := 1
+
+--! case a program: A's hash, by its trace file
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let p ← findOLean `A
+  logInfo m!"{(← p.metadata).byteSize}"
+--! then
+--! more A.lean
+def nosuch := 1
+
+--! case a program: findTask
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd logInfo m!"{((← getEnv).findTask `nosuch).get.isSome}"
+--! then
+--! more A.lean
+def nosuch := 1
+
+--! case a program: Kernel.Environment.find?
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd logInfo m!"{((← getEnv).toKernelEnv.find? `nosuch).isSome}"
+--! then
+--! more A.lean
+def nosuch := 1
+
+--! case a program: checked.get.find?
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd logInfo m!"{((← getEnv).checked.get.find? `nosuch).isSome}"
+--! then
+--! more A.lean
+def nosuch := 1
+
+--! case a program: isNamespace
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd logInfo m!"{(← getEnv).isNamespace `nospace}"
+--! then
+--! more A.lean
+def nospace.a := 1
+
+--! case a program: getNamespaceSet
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd logInfo m!"{(← getEnv).getNamespaceSet.contains `nospace}"
+--! then
+--! more A.lean
+def nospace.a := 1
+
+--! case a program: resolveNamespace
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  try discard <| resolveNamespace (mkIdent `nospace); logInfo "there" catch _ => logInfo "no"
+--! then
+--! more A.lean
+def nospace.a := 1
+
+--! case a program: evalExpr of a name made up
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+unsafe def f : MetaM Nat := do try Meta.evalExpr Nat (mkConst ``Nat) (mkConst `nosuch) catch _ => return 0
+@[implemented_by f] opaque f1 : MetaM Nat
+run_meta do logInfo m!"{← f1}"
+--! then
+--! more A.lean
+def nosuch := 1
+
+--! case a program: tactic tags, all
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd logInfo m!"{(← liftTermElabM <| Lean.Parser.Tactic.Doc.allTags).length}"
+--! then
+--! more A.lean
+def nosuch := 1
+
+--! case a program: dbgFormatAsyncState
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let s ← (← getEnv).dbgFormatCheckedSyncState
+  logInfo m!"{s.length}"
+--! then
+--! more A.lean
+def nosuch := 1
+
+--! case a program: IR of a function by findDeclCore?
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd logInfo m!"{(IR.findEnvDecl (← getEnv) `nosuch).isSome}"
+--! then
+--! more A.lean
+def nosuch := 1
+
+--! case a program: hasInitAttr of a new one
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd logInfo m!"{(getInitFnNameFor? (← getEnv) `nosuch).isSome} {isExtern (← getEnv) `nosuch}"
+--! then
+--! more A.lean
+def nosuch := 1
+
+--! case a program: mkUnusedName-like loop
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do
+  let mut n := `x
+  let e ← getEnv
+  for i in [0:5] do
+    if e.contains (n.appendIndexAfter i) then n := `y
+  logInfo m!"{n}"
+--! then
+--! more A.lean
+def x_3 := 1
+
+--! case a program: mkAuxDeclName
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd liftTermElabM do logInfo m!"{← mkAuxDeclName `foo}"
+--! then
+--! more A.lean
+def foo_1 := 1
+def _auxLemma.foo_1 := 1
+
+--! case a program: findDocString? and ranges of a new one
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+run_cmd do logInfo m!"{(← findDocString? (← getEnv) `nosuch).isSome} {(← findDeclarationRanges? `nosuch).isSome}"
+--! then
+--! more A.lean
+/-- x -/ def nosuch := 1
+
+--! case a helper that B makes: `f._lam_0`
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+@[noinline] def app (h : Nat → Nat) : Nat := h 1 + h 2
+def f (k : Nat) : Nat := app (fun x => x + k * 3)
+#eval f 5
+--! then
+--! more A.lean
+def f._lam_0 (k x : Nat) : Nat := 77
+
+--! case a helper of a module beside A: `M.f._lam_0`
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file M.lean
+@[noinline] def app (h : Nat → Nat) : Nat := h 1 + h 2
+def f (k : Nat) : Nat := app (fun x => x + k * 3)
+--! file B.lean
+import A
+import M
+#eval f 5
+--! then
+--! more A.lean
+def f._lam_0 (k x : Nat) : Nat := 77
+
+--! case a specialization that B makes: `f._spec_0`-like
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+def f (l : List Nat) (k : Nat) : List Nat := l.map (fun x => x + k * 3)
+#eval f [1, 2] 5
+--! then
+--! more A.lean
+def List.map._at_.f.spec_0 (k : Nat) (l : List Nat) (r : List Nat) : List Nat := [77]
+
+--! case the C name of a function of B: l_b_x
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+def b.x (n : Nat) : Nat := n + 1
+#eval b.x 1
+--! then
+--! more A.lean
+@[export l_b_x] def nn (n : Nat) : Nat := 77
+
+--! case a program: whether a directory is there that isn't
+--! kept
+--! file A.lean
+theorem a : True := trivial
+--! file B.lean
+import Lean
+import A
+open Lean Elab Command
+run_cmd do logInfo m!"{← System.FilePath.isDir "nowhere"}"
+--! then
+--! more A.lean
+theorem a2 : True := trivial
+
+--! case a program: whether the directory is there, in which a file is written
+--! needn't
+--! file A.lean
+theorem a : True := trivial
+--! file B.lean
+import Lean
+import A
+open Lean Elab Command
+run_cmd do logInfo m!"{← System.FilePath.isDir "."}"
+--! then
+--! more A.lean
+theorem a2 : True := trivial
+
+--! case a program: a file that isn't there is read, and its error caught
+--! kept
+--! file A.lean
+theorem a : True := trivial
+--! file B.lean
+import Lean
+import A
+open Lean Elab Command
+run_cmd do
+  let r ← (IO.FS.readFile "nowhere.txt").toBaseIO
+  match r with
+  | .ok s => logInfo m!"{s}"
+  | .error e => logInfo m!"{e}"
+--! then
+--! more A.lean
+theorem a2 : True := trivial
+
+--! case a program: whether the module's own source is a directory
+--! runs
+--! file A.lean
+theorem a : True := trivial
+--! file B.lean
+import Lean
+import A
+open Lean Elab Command
+run_cmd do
+  let size := (← (System.FilePath.mk "A.lean").metadata).byteSize
+  logInfo m!"{← System.FilePath.isDir "A.lean"} {size}"
+--! then
+--! more A.lean
+theorem a2 : True := trivial
+
+--! case a program: another option set, and the context copied for it
+--! kept
+--! file A.lean
+theorem a : True := trivial
+--! file B.lean
+import Lean
+import A
+open Lean Elab Command Term
+elab "with_other " t:term : term => do
+  withTheReader Core.Context (fun c => { c with maxRecDepth := 700, currNamespace := `Other }) (elabTerm t none)
+def b : Nat := with_other (3 : Nat)
+#eval b
+--! then
+--! more A.lean
+theorem a2 : True := trivial
+
+--! case a program: the count that the command began with, out of a copy of the context
+--! runs
+--! file A.lean
+theorem a : True := trivial
+--! file B.lean
+import Lean
+import A
+open Lean Elab Command
+@[noinline] def other (c : Core.Context) : Core.Context := { c with maxRecDepth := 700 }
+run_cmd liftCoreM do
+  let c := other (← read)
+  logInfo m!"{c.initHeartbeats}"
+--! then
+--! more 40 A.lean
+theorem n# (x : Nat) : x + # = x + # := rfl

@@ -15,9 +15,7 @@
 
 use lean_obj::{LArray, LString, Nat};
 use lean_types::List;
-use lean_types::init::prelude::{
-    Name, NameApi, Preresolved, PreresolvedApi, SourceInfo, Syntax, SyntaxApi, SyntaxView,
-};
+use lean_types::init::prelude::{Name, Preresolved, SourceInfo, Syntax, SyntaxView};
 use lean_types::prelude::*;
 pub use slean_init::core_data::init::meta::defs::quote_name;
 

@@ -33,12 +33,15 @@ pub mod stack;
 pub(crate) mod stored_recursor;
 mod unfit;
 
+/// Has the runtime reset the kernel's deterministic-timeout counter with its own heartbeat
+/// (lean-patches/0060's contract).
+pub fn install() {
+    slean_rt::init::set_kernel_reset_hook(interrupt::reset_heartbeat);
+}
+
 /// The kernel entry points this crate exports in place of Lean's C++ ones. A reference from code
 /// the binary runs keeps them in the link.
 pub fn entry_points() -> Vec<*const ()> {
-    // The runtime resets the kernel's deterministic-timeout counter with its own heartbeat
-    // (lean-patches/0060's contract).
-    slean_rt::init::set_kernel_reset_hook(interrupt::reset_heartbeat);
     vec![
         ffi::lean_add_decl as *const (),
         ffi::lean_add_decl_without_checking as *const (),

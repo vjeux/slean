@@ -23,6 +23,9 @@ pub type Obj = *mut lean_object;
 macro_rules! runtime_fns {
     (with_a_contract { $($name:ident ( $($a:ident : $t:ty),* ) $(-> $r:ty)? ;)* }
      without { $($safe:ident () -> $never:ty ;)* }) => {
+        /// The functions of the runtime that this file calls.
+        pub const CALLED: &[&str] = &[$(stringify!($name),)* $(stringify!($safe),)*];
+
         #[allow(non_snake_case)]
         struct Fns {
             $($name: unsafe extern "C-unwind" fn($($t),*) $(-> $r)?,)*
@@ -87,6 +90,18 @@ runtime_fns! {
         lean_uint64_of_big_nat(a: Obj) -> u64;
         lean_float_of_nat(a: Obj) -> f64;
         lean_float32_of_nat(a: Obj) -> f32;
+        lean_nat_big_add(a: Obj, b: Obj) -> Obj;
+        lean_nat_big_sub(a: Obj, b: Obj) -> Obj;
+        lean_nat_big_mul(a: Obj, b: Obj) -> Obj;
+        lean_nat_overflow_mul(a: usize, b: usize) -> Obj;
+        lean_nat_big_eq(a: Obj, b: Obj) -> bool;
+        lean_nat_big_le(a: Obj, b: Obj) -> bool;
+        lean_nat_big_lt(a: Obj, b: Obj) -> bool;
+        lean_copy_expand_array_nonlinear(a: Obj, expand: bool) -> Obj;
+        lean_array_get_panic(default: Obj) -> Obj;
+        lean_array_set_panic(a: Obj, v: Obj) -> Obj;
+        lean_array_push(a: Obj, v: Obj) -> Obj;
+        lean_string_eq_cold(s: Obj, t: Obj) -> bool;
         lean_io_result_show_error(r: Obj);
         lean_mk_io_user_error(s: Obj) -> Obj;
         lean_compacted_region_read(fname: Obj, deps: Obj, w: Obj) -> Obj;
@@ -175,13 +190,13 @@ fn cxx_fns() -> (
         // `uint64_t` is `unsigned long` (`m`) on Linux, `unsigned long long` (`y`) on macOS and
         // Windows (LLP64, spec 035 FR7, FR11).
         #[cfg(any(target_vendor = "apple", target_os = "windows"))]
-        let set = lookup_symbol("_ZN4lean14set_heartbeatsEy") as usize;
+        let set = of_the_runtime("_ZN4lean14set_heartbeatsEy") as usize;
         #[cfg(not(any(target_vendor = "apple", target_os = "windows")))]
-        let set = lookup_symbol("_ZN4lean14set_heartbeatsEm") as usize;
+        let set = of_the_runtime("_ZN4lean14set_heartbeatsEm") as usize;
         (
-            lookup_symbol("_ZN4lean18get_num_heartbeatsEv") as usize,
+            of_the_runtime("_ZN4lean18get_num_heartbeatsEv") as usize,
             set,
-            lookup_symbol("_ZN4lean25register_thread_finalizerEPFvPvES0_") as usize,
+            of_the_runtime("_ZN4lean25register_thread_finalizerEPFvPvES0_") as usize,
         )
     };
     let (g, s, r) = F.get().copied().unwrap_or_else(|| {
@@ -474,6 +489,32 @@ pub fn reveal_package(p: &str) {
 pub fn reveal_package_of(m: &Name) {
     if let Some(package) = m.parts().next().and_then(|p| p.as_str()) {
         reveal_package(package);
+    }
+}
+
+/// A function's address, by its name in C.
+pub struct Given(pub &'static str, pub *const ());
+
+// SAFETY: a function's address, which nothing here writes to or reads from.
+unsafe impl Sync for Given {}
+// SAFETY: as `Sync`'s.
+unsafe impl Send for Given {}
+
+/// The runtime's functions that slean-ir calls, of a process whose program is linked with them.
+static RUNTIME: OnceLock<crate::code::FxMap<&'static str, usize>> = OnceLock::new();
+
+/// spec 035 FR51: gives slean-ir the runtime's `functions` that it calls and that compiled code calls. (A program that slean's library
+/// is linked into has no names that they could be found by.) slean-ir-capi's `install` does, once a process.
+pub fn give_the_runtime(functions: &'static [Given]) {
+    let by_name = functions.iter().map(|f| (f.0, f.1.expose_provenance()));
+    let _ = RUNTIME.set(by_name.collect());
+}
+
+/// The runtime's function `name`: the one that was given ([`give_the_runtime`]), else the process's, null if it has none.
+pub(crate) fn of_the_runtime(name: &str) -> *mut c_void {
+    match RUNTIME.get().and_then(|given| given.get(name)) {
+        Some(at) => std::ptr::with_exposed_provenance_mut(*at),
+        None => lookup_symbol(name),
     }
 }
 
@@ -1058,7 +1099,7 @@ pub fn load_process() -> Result<(), String> {
     if FNS.get().is_some() {
         return Ok(());
     }
-    let f = load_fns(&lookup_symbol)?;
+    let f = load_fns(&of_the_runtime)?;
     let _ = FNS.set(f);
     Ok(())
 }

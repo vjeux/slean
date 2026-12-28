@@ -12,7 +12,7 @@ use syn::{Ident, LitInt, LitStr, Path, Token, Type, braced, bracketed, parenthes
 
 /// A C type of the ABI: `O` (an object pointer) or a scalar.
 #[derive(Clone, Copy, PartialEq)]
-pub(crate) enum CTy {
+pub enum CTy {
     O,
     U8,
     U16,
@@ -63,14 +63,14 @@ impl CTy {
             }
         }
     }
-    /// The C value of type `self` from a `___boxed` argument `x` (an owned object).
+    /// The C value of type `self` from a `___boxed` argument `x` (an owned object), within the call's `unsafe`.
     fn unboxed(self, x: &Ident) -> Tokens {
         if self == CTy::O {
             return quote!(#x);
         }
         let t = self.tokens();
         quote! {
-            <#t as ::lean_obj::ffi::FromBoxed>::from_boxed(unsafe { ::lean_obj::ffi::from_raw::<::lean_obj::Obj>(#x) })
+            <#t as ::lean_obj::ffi::FromBoxed>::from_boxed(::lean_obj::ffi::from_raw::<::lean_obj::Obj>(#x))
         }
     }
 }
@@ -411,7 +411,7 @@ struct RedArg {
 }
 
 /// `port "Lean.Name" = crate::path { fn …; boxed …; red_arg …; }`
-pub(crate) struct Port {
+pub struct Port {
     lean: LitStr,
     rust: Path,
     symbol: Ident,
@@ -422,10 +422,28 @@ pub(crate) struct Port {
     red_arg: Option<RedArg>,
     /// Whether the port has a slot entry (spec 016 FR8): every `export!` block's port; a
     /// `#[lean_export]` one only with `slot`, which a `#[slot]` import of its symbol needs.
-    pub(crate) has_slot: bool,
-    /// What the function reads for the Lean code that calls it (`reads = place`, `lean_abi::ExportArgs`), as the variant of
+    pub has_slot: bool,
+    /// What the function reads for the Lean code that calls it (`reads = place`, `crate::ExportArgs`), as the variant of
     /// `slean_rt_core::observe::Reads`.
-    pub(crate) reads: Option<Ident>,
+    pub reads: Option<Ident>,
+    /// The function's last arguments, which the declaration doesn't have (`given(..)`).
+    pub given: Vec<syn::Expr>,
+}
+
+impl Port {
+    /// The type of each argument that isn't an object of any type left to the compiler, which sees it in the function's signature: an
+    /// entry in a crate of its own can't name a type that a module keeps to itself. The arguments in `said` keep the one they have.
+    pub fn leave_types(&mut self, said: &[usize]) {
+        for (i, p) in self.params.iter_mut().enumerate() {
+            let (Kind::Object { ty, .. } | Kind::Enum { ty, .. }) = &mut p.kind else {
+                continue;
+            };
+            if !said.contains(&i) && quote!(#ty).to_string() != quote!(::lean_obj::Obj).to_string()
+            {
+                *ty = syn::parse_quote!(_);
+            }
+        }
+    }
 }
 
 fn kw(input: ParseStream, word: &str) -> syn::Result<()> {
@@ -511,6 +529,7 @@ impl Parse for Port {
             red_arg,
             has_slot: true,
             reads: None,
+            given: Vec::new(),
         })
     }
 }
@@ -534,7 +553,7 @@ struct Import {
 /// initializers, the statics its init steps store into, and its `@[extern]` declarations' boxed
 /// forms. No build links a compiled original (spec 002 FR30), so nothing is forwarded, aliased or
 /// copied from one.
-pub(crate) struct Module {
+pub struct Module {
     ident: Ident,
     name: LitStr,
     initializers: (Ident, Ident, Ident),
@@ -687,7 +706,7 @@ impl Parse for Module {
 /// A step of a module's initializer run by `init!` (spec 002 FR5), in the compiled
 /// initializer's order (`init_schedule`; Lean's own modules are compiled as builtin, so every
 /// init entry runs).
-pub(crate) enum InitStep {
+pub enum InitStep {
     /// An init entry: `sym` (the init function, without arguments) called, its result stored
     /// into `global` if any (unboxed as `scalar` for a scalar global).
     Init {
@@ -695,14 +714,9 @@ pub(crate) enum InitStep {
         global: Option<Ident>,
         scalar: Option<CTy>,
     },
-    /// spec 002 FR19: a builtin attribute's registration (`_regBuiltin…`, an `IO Unit` init entry):
-    /// the registry's entry for the declaration and kind (lean-obj's `builtin`) when a port carries
-    /// its attribute, else the init entry's function.
-    Builtin {
-        sym: Ident,
-        decl: LitStr,
-        kind: Ident,
-    },
+    /// spec 002 FR19: a builtin attribute's registration (`_regBuiltin…`, an `IO Unit` init entry): what the port's attribute defines
+    /// for the declaration and kind (lean-obj's `builtin`).
+    Builtin { decl: LitStr, kind: Ident },
     /// An eager constant boxed natively from the integer literal its body boxes (`box T n`). A
     /// computed constant has a Rust port instead (spec 002 FR5: no IR is evaluated at run time).
     Constant { sym: Ident, boxed: (CTy, LitInt) },
@@ -737,10 +751,11 @@ fn init_step_list(input: ParseStream) -> syn::Result<Vec<InitStep>> {
             });
         } else if peek_kw(&inner, "builtin") {
             inner.parse::<Ident>()?;
-            let sym: Ident = inner.parse()?;
+            // (the init entry's name, for who reads the table)
+            inner.parse::<Ident>()?;
             let decl: LitStr = inner.parse()?;
             let kind: Ident = inner.parse()?;
-            out.push(InitStep::Builtin { sym, decl, kind });
+            out.push(InitStep::Builtin { decl, kind });
         } else if peek_kw(&inner, "exported") {
             inner.parse::<Ident>()?;
             out.push(InitStep::Exported {
@@ -774,7 +789,7 @@ fn init_step_list(input: ParseStream) -> syn::Result<Vec<InitStep>> {
 /// interpreter calls for an `@[extern]` declaration with scalar or borrowed arguments. `via H`
 /// with `slot` parameters gives the Rust function a monad handle over the trailing arguments (an
 /// `@[extern]` declaration's are borrowed); there is no check, so no state cells.
-pub(crate) struct Native {
+pub struct Native {
     symbol: Ident,
     params: Vec<Param>,
     ret: RetKind,
@@ -831,7 +846,7 @@ impl Parse for Native {
 
 /// `export!`'s input: a module, the crate's `entry_points [m, ..];`, or native entries
 /// (optionally named, `natives m;`, for `entry_points` to list).
-pub(crate) enum Export {
+pub enum Export {
     Module(Box<Module>),
     EntryPoints(Vec<Ident>),
     Natives(Option<Ident>, Vec<Native>),
@@ -864,12 +879,22 @@ impl Parse for Export {
     }
 }
 
+/// The enumeration of type `ty` that `a` is the index of. (`_` is the type that the function takes.)
+fn enumeration(ty: &Type, a: &Tokens) -> Tokens {
+    match ty {
+        Type::Infer(_) => quote!(::lean_types::BoxedScalar::from_bits(#a as u64)),
+        _ => quote!(<#ty>::from_repr(#a)),
+    }
+}
+
 /// The body of one entry: binds each argument the Rust function `rust` receives, calls it, encodes
 /// the result. `args[i]` is parameter `i` as a C expression (`None` for the world), and
 /// `entry_borrows[i]` whether the entry borrows it (the full form's flag, or the `_redArg` form's).
+/// `given`: the function's last arguments, which the declaration doesn't have.
 fn call_body(
     params: &[Param],
     rust: &Path,
+    given: &[syn::Expr],
     handle: Option<&Type>,
     ret: &RetKind,
     args: &[Option<Tokens>],
@@ -903,7 +928,7 @@ fn call_body(
             Kind::Scalar(_) => rust_args.push(quote!(#a)),
             Kind::Bool => rust_args.push(quote!((#a) != 0)),
             Kind::Char => rust_args.push(quote!(char::from_u32(#a).unwrap_or('\0'))),
-            Kind::Enum { ty, .. } => rust_args.push(quote!(<#ty>::from_repr(#a))),
+            Kind::Enum { ty, .. } => rust_args.push(enumeration(ty, a)),
             Kind::Object { ty, held, .. } => {
                 binds.push(quote!(let #v: #cty = #a;));
                 match (*held != Held::Owned, entry_borrows[i]) {
@@ -916,8 +941,9 @@ fn call_body(
                         rust_args.push(quote!(unsafe { ::lean_obj::ffi::from_raw::<#ty>(#v) }))
                     }
                     // It consumes what the entry borrows: a new reference.
-                    (false, true) => rust_args
-                        .push(quote!(unsafe { ::lean_obj::ffi::borrow::<#ty>(&#v) }.clone())),
+                    (false, true) => {
+                        rust_args.push(quote!(unsafe { ::lean_obj::ffi::kept::<#ty>(&#v) }))
+                    }
                     // It borrows what the entry owns: released after the call.
                     (true, false) => {
                         let g = format_ident!("g{}", i);
@@ -937,7 +963,7 @@ fn call_body(
         });
         // spec 003 FR27: in `grind`'s monads, what the function's own code passes around stays in
         // slean's form.
-        quote!(::lean_obj::states::entered(&mut m, |m| #rust(m, #(#rust_args),*)))
+        quote!(::lean_obj::states::entered(&mut m, |m| #rust(m, #(#rust_args),* #(, #given)*)))
     } else {
         if !slots.is_empty() {
             return Err(syn::Error::new_spanned(
@@ -945,6 +971,7 @@ fn call_body(
                 "slots without a `via` handle",
             ));
         }
+        rust_args.extend(given.iter().map(|g| quote!(#g)));
         quote!(#rust(#(#rust_args),*))
     };
     let enc = ret.encode();
@@ -977,7 +1004,7 @@ fn entry(port: &Port, symbol: &Ident, cps: &[(Ident, CTy)], body: Tokens) -> syn
     Ok(quote! {
         #[unsafe(no_mangle)]
         #[allow(unused_variables)]
-        pub unsafe extern "C" fn #symbol(#(#decl),*) -> #c_ret_t {
+        unsafe extern "C" fn #symbol(#(#decl),*) -> #c_ret_t {
             #(#reads)*
             // SAFETY: each argument is what the IR declares (owned or borrowed per its flags); the
             // handle borrows the trailing arguments for the call.
@@ -1045,7 +1072,7 @@ fn boxed(
             .collect();
         return Ok(quote! {
             #[unsafe(no_mangle)]
-            pub unsafe extern "C" fn #bsym(args: *mut ::lean_obj::ffi::O) -> ::lean_obj::ffi::O {
+            unsafe extern "C" fn #bsym(args: *mut ::lean_obj::ffi::O) -> ::lean_obj::ffi::O {
                 // SAFETY: the boxed calling convention past 16 parameters: `args` points to the
                 // owned arguments, one per parameter in order; the direct form takes the unboxed
                 // values, and the borrowed objects are released after it.
@@ -1058,7 +1085,7 @@ fn boxed(
     }
     Ok(quote! {
         #[unsafe(no_mangle)]
-        pub unsafe extern "C" fn #bsym(#(#decl),*) -> ::lean_obj::ffi::O {
+        unsafe extern "C" fn #bsym(#(#decl),*) -> ::lean_obj::ffi::O {
             // SAFETY: the boxed calling convention: every argument an owned object; the direct
             // form takes the unboxed values, and the borrowed objects are released after it.
             let r = unsafe { #sym(#(#args),*) };
@@ -1098,7 +1125,7 @@ fn slot(port: &Port) -> Option<(Tokens, Tokens)> {
             Kind::Scalar(c) => (c.tokens(), quote!(#a)),
             Kind::Bool => (quote!(bool), quote!(#a)),
             Kind::Char => (quote!(u32), quote!(char::from_u32(#a).unwrap_or('\0'))),
-            Kind::Enum { repr, ty } => (repr.tokens(), quote!(<#ty>::from_repr(#a))),
+            Kind::Enum { repr, ty } => (repr.tokens(), enumeration(ty, &quote!(#a))),
             Kind::Object { ty, held, .. } => {
                 let owned = quote!(<#ty as ::lean_obj::Value>::from_obj(#a));
                 match held {
@@ -1154,6 +1181,7 @@ fn slot(port: &Port) -> Option<(Tokens, Tokens)> {
         },
     };
     let rust = &port.rust;
+    args.extend(port.given.iter().map(|g| quote!(#g)));
     let call = if port.handle.is_some() {
         quote!(#rust(m, #(#args),*))
     } else {
@@ -1181,7 +1209,7 @@ fn slot(port: &Port) -> Option<(Tokens, Tokens)> {
 /// an exported entry runs (its arguments bound, the Rust function called, the result encoded),
 /// type-checked inside a plain function `name` that has no symbol of its own, is never swapped in
 /// and never runs.
-pub(crate) fn expand_pending_named(port: &Port, name: &Ident) -> syn::Result<Tokens> {
+pub fn expand_pending_named(port: &Port, name: &Ident) -> syn::Result<Tokens> {
     let mut cps = Vec::new();
     let mut args = Vec::new();
     let mut borrows = Vec::new();
@@ -1198,6 +1226,7 @@ pub(crate) fn expand_pending_named(port: &Port, name: &Ident) -> syn::Result<Tok
     let body = call_body(
         &port.params,
         &port.rust,
+        &port.given,
         port.handle.as_ref(),
         &port.ret,
         &args,
@@ -1223,7 +1252,7 @@ pub(crate) fn expand_pending_named(port: &Port, name: &Ident) -> syn::Result<Tok
 
 /// One ported function's items: its slot, entry and boxed forms, with the symbols they define and
 /// the slot's registration.
-pub(crate) fn expand_port(port: &Port) -> syn::Result<(Tokens, Vec<Ident>, Option<Tokens>)> {
+pub fn expand_port(port: &Port) -> syn::Result<(Tokens, Vec<Ident>, Option<Tokens>)> {
     let mut out = Tokens::new();
     let mut symbols = Vec::new();
     let fields = if port.has_slot { slot(port) } else { None }.map(|(def, fields)| {
@@ -1256,6 +1285,7 @@ pub(crate) fn expand_port(port: &Port) -> syn::Result<(Tokens, Vec<Ident>, Optio
     let body = call_body(
         &port.params,
         &port.rust,
+        &port.given,
         port.handle.as_ref(),
         &port.ret,
         &args,
@@ -1325,6 +1355,7 @@ pub(crate) fn expand_port(port: &Port) -> syn::Result<(Tokens, Vec<Ident>, Optio
         let body = call_body(
             &port.params,
             &port.rust,
+            &port.given,
             port.handle.as_ref(),
             &port.ret,
             &args,
@@ -1433,7 +1464,8 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
         quote!(::slean_leanobj::port::Store::#v(&raw mut #g))
     };
     let mut forcers: Vec<Ident> = Vec::new();
-    let mut has_builtin = false;
+    let mut inits: Vec<Ident> = Vec::new();
+    let mut builtins: Vec<Ident> = Vec::new();
     let mut steps_table = |steps: &[InitStep]| -> syn::Result<Tokens> {
         let mut out = Tokens::new();
         let mut seen: std::collections::HashMap<(String, String), u32> =
@@ -1445,35 +1477,26 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                     global,
                     scalar,
                 } => {
-                    let sym_s = sym.to_string();
                     let store = match global {
                         Some(g) => store_of(g, scalar.as_ref()),
                         None => quote!(::slean_leanobj::port::Store::None),
                     };
-                    quote!(::slean_leanobj::port::Step::Init { sym: #sym_s, store: #store },)
-                }
-                InitStep::Builtin { sym, decl, kind } => {
-                    has_builtin = true;
-                    let sym_s = sym.to_string();
-                    let ord = {
-                        let n = seen.entry((decl.value(), kind.to_string())).or_insert(0);
-                        *n += 1;
-                        *n - 1
-                    };
-                    quote! {
-                        ::slean_leanobj::port::Step::Builtin {
-                            sym: #sym_s,
-                            decl: #decl,
-                            kind: ::lean_obj::builtin::BuiltinKind::#kind,
-                            ordinal: #ord,
-                            key: ::lean_obj::builtin::key(
-                                MODULE,
-                                #decl,
-                                ::lean_obj::builtin::BuiltinKind::#kind,
-                                #ord,
-                            ),
-                        },
+                    if !inits.contains(sym) {
+                        inits.push(sym.clone());
                     }
+                    quote!(::slean_leanobj::port::Step::Init { run: #sym, store: #store },)
+                }
+                InitStep::Builtin { decl, kind } => {
+                    let kind = kind.to_string();
+                    let n = seen.entry((decl.value(), kind.clone())).or_insert(0);
+                    let symbol = crate::builtin_symbol(&name.value(), &decl.value(), &kind, *n);
+                    *n += 1;
+                    let symbol = format_ident!("{symbol}");
+                    if !builtins.contains(&symbol) {
+                        builtins.push(symbol.clone());
+                    }
+                    // SAFETY: an immutable static that the port's attribute defines
+                    quote!(::slean_leanobj::port::Step::Builtin(unsafe { &#symbol }),)
                 }
                 InitStep::Exported { sym } => {
                     let forcer = format_ident!("slean_force_{}", sym);
@@ -1523,7 +1546,7 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
     exported.sort();
     let rt_steps = steps_table(rs)?;
     let ms_steps = steps_table(ms)?;
-    let builtin_run = if has_builtin {
+    let builtin_run = if !builtins.is_empty() {
         quote!(Some(
             ::slean_lean::core::rt::builtin::run as ::slean_leanobj::port::BuiltinRun
         ))
@@ -1555,15 +1578,20 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                 runtime: |builtin| unsafe {
                     // spec 002 FR5: the constants whose `#[lean_export]` defines their global.
                     ::lean_obj::lean_export::store_module_constants(MODULE, &[#(#exported),*]);
-                    ::slean_leanobj::port::run_steps(MODULE, __RUNTIME_STEPS, #builtin_run)
+                    ::slean_leanobj::port::run_steps(__RUNTIME_STEPS, #builtin_run)
                 };
                 meta: |builtin| unsafe {
-                    ::slean_leanobj::port::run_steps(MODULE, __META_STEPS, #builtin_run)
+                    ::slean_leanobj::port::run_steps(__META_STEPS, #builtin_run)
                 };
             }
 
             unsafe extern "C" {
                 #(fn #forcers();)*
+                #(fn #inits() -> O;)*
+            }
+            // (the ports' attributes define them: Rust's on both sides)
+            unsafe extern "Rust" {
+                #(static #builtins: ::lean_obj::builtin::BuiltinEntry;)*
             }
             /// The runtime initializer's steps (spec 002 FR5), in order.
             static __RUNTIME_STEPS: &[::slean_leanobj::port::Step] = &[#rt_steps];
@@ -1572,7 +1600,7 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
 
             /// The module's ports' Rust entries for `import!` sites (spec 016): none, as the
             /// module's ports are their functions' `#[lean_export]` attributes (spec 016).
-            pub(crate) static __SLOT_TABLE: [::lean_obj::lean_export::ExportEntry; 0] = [];
+            pub static __SLOT_TABLE: [::lean_obj::lean_export::ExportEntry; 0] = [];
 
             /// Every entry point of the module, referenced from the binary so the linker keeps them.
             pub fn entry_points() -> Vec<*const ()> {
@@ -1620,6 +1648,7 @@ fn expand_native(n: &Native) -> syn::Result<Tokens> {
     let body = call_body(
         &n.params,
         &n.rust,
+        &[],
         n.handle.as_ref(),
         &n.ret,
         &args,
@@ -1656,7 +1685,7 @@ fn expand_native(n: &Native) -> syn::Result<Tokens> {
     })
 }
 
-pub(crate) fn expand(e: &Export) -> syn::Result<Tokens> {
+pub fn expand(e: &Export) -> syn::Result<Tokens> {
     match e {
         Export::Module(m) => expand_module(m),
         Export::Natives(name, ns) => {
@@ -1676,7 +1705,7 @@ pub(crate) fn expand(e: &Export) -> syn::Result<Tokens> {
                 pub mod #name {
                     #out
                     /// Native entries have no slot (spec 016).
-                    pub(crate) static __SLOT_TABLE: [::lean_obj::lean_export::ExportEntry; 0] = [];
+                    pub static __SLOT_TABLE: [::lean_obj::lean_export::ExportEntry; 0] = [];
                     /// The native entries, referenced so the linker keeps them.
                     pub fn entry_points() -> Vec<*const ()> {
                         vec![#(#syms as *const ()),*]
@@ -1777,8 +1806,8 @@ mod tests {
     }
 
     /// spec 002 FR5: a module's initializers run its steps from static tables (`Step`), in the
-    /// schedule's order, with no code per step: an init entry and a builtin's fallback are
-    /// resolved by `run_steps`, an exported constant's forcer is a pointer in the table.
+    /// schedule's order, with no code per step: an init entry's function, what a builtin's attribute defines and an exported
+    /// constant's forcer are pointers in the table.
     #[test]
     fn a_modules_steps_are_a_table() {
         let m: Module = syn::parse_str(
@@ -1802,13 +1831,13 @@ mod tests {
         for present in [
             "static __RUNTIME_STEPS",
             "static __META_STEPS",
-            "Step :: Init { sym : \"l_Lean_M_init\" , store : :: slean_leanobj :: port :: Store :: Obj (& raw mut l_Lean_M_g) }",
+            "Step :: Init { run : l_Lean_M_init , store : :: slean_leanobj :: port :: Store :: Obj (& raw mut l_Lean_M_g) }",
             "Store :: U8 (& raw mut l_Lean_M_s)",
-            "ordinal : 0u32",
-            "ordinal : 1u32",
+            "Step :: Builtin (unsafe { & slean_builtin_Declare_0_Lean_M__Lean_M_e })",
+            "Step :: Builtin (unsafe { & slean_builtin_Declare_1_Lean_M__Lean_M_e })",
             "Step :: Exported (slean_force_l_Lean_M_x)",
             "Step :: Boxed { global : & raw mut l_Lean_M_c",
-            "run_steps (MODULE , __RUNTIME_STEPS",
+            "run_steps (__RUNTIME_STEPS",
             "core :: rt :: builtin :: run",
         ] {
             assert!(s.contains(present), "{present}: {s}");

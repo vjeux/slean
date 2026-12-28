@@ -55,7 +55,7 @@ use lean_types::lean::elab::pre_definition::termination_hint::{TerminationBy, Te
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::message::MessageData;
-use lean_types::{Option as LOption, Prod, ProdApi};
+use lean_types::{Option as LOption, Prod};
 
 const ELAB_DECL: &str =
     "PANIC at Lean.Elab.TerminationMeasure.elab Lean.Elab.PreDefinition.TerminationMeasure";

@@ -6,15 +6,15 @@ use crate::env::scoped_env_extension as scoped;
 use lean_obj::monad::Keeper;
 use lean_obj::{LeanLazy, Obj, Value};
 use lean_types::List;
-use lean_types::init::prelude::{Inhabited, InhabitedApi, Name};
+use lean_types::init::prelude::{Inhabited, Name};
 use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
 use lean_types::lean::data::s_map::SMap;
-use lean_types::lean::environment::{EnvExtensionApi, LeanEnvironment, PersistentEnvExtensionApi};
+use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::keyed_decls_attribute::{
     AttributeEntry, AttributeEntryApi, ExtensionState, ExtensionStateApi, KeyedDeclsAttribute,
     KeyedDeclsAttributeApi, OLeanEntryApi,
 };
-use lean_types::lean::scoped_env_extension::{ScopedEnvExtension, ScopedEnvExtensionApi};
+use lean_types::lean::scoped_env_extension::ScopedEnvExtension;
 use lean_types::prelude::*;
 use slean_rt::containers::{PersistentHashSetExt, SMapExt};
 

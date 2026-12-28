@@ -602,7 +602,7 @@ mod tests {
             e.contains("1 place(s)") && e.contains("rule.rs:4 (`rule`)"),
             "{e}"
         );
-        let e = crate::land::land(&w, "lean-4.0.0").unwrap_err();
+        let e = crate::land::land(&w, "lean-4.0.0", &[]).unwrap_err();
         assert!(
             e.contains("nothing pushed") && e.contains("spec 036 FR14"),
             "{e}"
@@ -619,7 +619,7 @@ mod tests {
         assert!(refused().is_some());
         row(&before, "main's rule is this release's too");
         assert_eq!(refused(), None);
-        crate::land::land(&w, "lean-4.0.0").unwrap();
+        crate::land::land(&w, "lean-4.0.0", &[]).unwrap();
     }
 
     /// spec 036 FR14: a loss is seen where the text still stands elsewhere, a short one too; so is a line or a file

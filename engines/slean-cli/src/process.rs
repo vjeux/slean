@@ -8,10 +8,16 @@
 static C_LIBRARY_MATH: fn(f64) -> f64 = f64::sin;
 
 /// spec 035 FR10: the setup a program linked against slean's `libleanshared` needs before Lean runs in it, which the runtime's
-/// initializer calls by this name.
+/// initializer calls.
 #[lean_obj_macros::c_entry]
 pub extern "C" fn slean_library_setup() {
     slean_driver::library_setup()
+}
+
+/// spec 035 FR51: [`slean_library_setup`] of a program that this code is linked into, which has it under that name ([`slean_ir::parts`]).
+#[lean_obj_macros::c_entry]
+pub extern "C" fn slean_program_setup() {
+    slean_driver::program_setup()
 }
 
 /// Rust allocations go to slean-rt's heap, the runtime's allocator, which is several times faster

@@ -5,9 +5,12 @@
 
 use super::*;
 use lean_types::lean::meta::discr_tree::types::{DiscrTree, Key};
-use lean_types::lean::meta::tactic::simp::simp_theorems::{Origin, SimpTheorem, SimpTheorems};
+use lean_types::lean::meta::tactic::simp::simp_theorems::{
+    Origin, OriginApi, SimpTheorem, SimpTheoremApi, SimpTheorems, SimpTheoremsApi,
+};
 use lean_types::lean::meta::tactic::simp::types::{
-    Context as SimpContext, Methods, Result as SimpResult, SimprocEntry, Simprocs,
+    Context as SimpContext, ContextApi, Methods, Result as SimpResult, SimprocEntry,
+    SimprocEntryApi, SimprocOLeanEntryApi, Simprocs, SimprocsApi,
 };
 use slean_meta_arena::simp::{OriginRef, SimpCand, SimpConfig, SimpHost, SimpThm, ThmRef};
 
@@ -1713,9 +1716,6 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                 // (A hypothesis is read once it's asked for: `grind` calls with thousands of them.)
                 let st = &mut chk.st;
                 chk.ctx.dec.on_demand(|dec| dec.collect(st, &[id]));
-                chk.ctx.hints = Some(crate::meta::unification_hint::recorded_hints_tree(
-                    &chk.ctx.env,
-                ));
                 let base_lctx = chk.ctx.question_lctx(&mut chk.st);
                 let (mdecls, ids) = chk.ctx.take_mvar_decls(&mut chk.st);
                 let ldecls = std::mem::take(&mut chk.ctx.dec.lmvars);

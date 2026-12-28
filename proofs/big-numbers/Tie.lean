@@ -36,7 +36,7 @@ def given (a b : List Nat) : List Nat :=
 
 /-- `mul_mag_into`, with `multiply` for the longer ones, of two numbers that are one slice or not. -/
 def productOf (same : Bool) (a b : List Nat) : List Nat :=
-  mulMag 64 code.limits code.takes given (fun s a b => multiply 64 code.limits (toom3 64) (toom4 64) (toom6 64) (toom42 64) (toom32 64) (toom43 64) (toom53 64) (toom63 64) (toom54 64) a.length s a b) same a b
+  mulMag 64 code.limits code.takes given (fun s a b => ofLength 64 code.limits a.length s a b) (fun s a b => multiply 64 code.limits (toom3 64) (toom4 64) (toom6 64) (toom42 64) (toom32 64) (toom43 64) (toom53 64) (toom63 64) (toom54 64) a.length s a b) same a b
 
 /-- An integer as `Int::from_parts` leaves it: without zeros above, and 0 without a sign. -/
 def held (n : Bool × List Nat) : Bool × List Nat :=

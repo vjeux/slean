@@ -12,7 +12,9 @@ use crate::m;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_obj::Nat;
-use lean_types::lean::meta::recursor_info::{RecursorInfo, RecursorUnivLevelPos};
+use lean_types::lean::meta::recursor_info::{
+    RecursorInfo, RecursorInfoApi, RecursorUnivLevelPos, RecursorUnivLevelPosApi,
+};
 
 type R<T> = MetaResult<T>;
 

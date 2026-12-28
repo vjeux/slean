@@ -18,6 +18,14 @@
 //! field that is read only for that is no read, for nobody learns what's in it. And where another one
 //! is read of an object that may have lost a part, nobody looks at anything but that field: the
 //! object may be the structure that's watched ([`Read`]).
+//!
+//! **What only moves.** A function that changes one field of a structure reads all the others, and puts them into a new
+//! one. Whoever watches a field for what somebody does with its value needn't be told of that ([`Watched::moves`]): the
+//! value is at the same place of an object with the same header then, and who reads it there is told. ([`moving`];
+//! proofs/MovedField.lean)
+//!
+//! **Who goes through an object whatever it is** and copies it (`shareCommon`), or writes it into a module's file, has all
+//! of its fields and reads none that tells: such a function asks for the object as a whole ([`read_whole`]).
 
 use crate::abi::{self, Held, Obj};
 use crate::code::{FxMap, FxSet};
@@ -34,6 +42,11 @@ pub struct Watched {
     pub header: u32,
     pub known_by: &'static [Held],
     pub number: u32,
+    /// Whether it's told, too, of a read whose value only moves ([`moving`]). One that isn't is known by its header
+    /// alone, and there's one of these.
+    pub moves: bool,
+    /// Whether it's told, too, where a function goes through all of the object ([`read_whole`]).
+    pub whole: bool,
 }
 
 impl Watched {
@@ -50,6 +63,19 @@ static HEADERS: [[AtomicU32; SHAPES]; 16] = [const { [const { AtomicU32::new(0) 
 
 /// How many headers a field can be watched with.
 const SHAPES: usize = 8;
+
+/// The headers of the objects of which somebody is told where a function goes through all their fields ([`Watched::whole`]):
+/// 0 after the last.
+static WHOLE: [AtomicU32; SHAPES] = [const { AtomicU32::new(0) }; SHAPES];
+
+/// Puts `header` among `headers`, if it isn't there.
+fn put(headers: &[AtomicU32; SHAPES], header: u32) {
+    let has = headers.iter().any(|h| {
+        let was = h.compare_exchange(0, header, Ordering::SeqCst, Ordering::SeqCst);
+        was.unwrap_or_else(|other| other) == header || was == Ok(0)
+    });
+    assert!(has, "{SHAPES} headers a field");
+}
 
 /// What is watched of each field, the first places first: two structures may have one header.
 static WATCHED: [[OnceLock<Watched>; STRUCTURES]; 16] =
@@ -68,6 +94,12 @@ static TOLD: OnceLock<Told> = OnceLock::new();
 
 pub type Told = fn(u32, Obj, Obj);
 
+/// The one field whose watcher isn't told of what only moves ([`Watched::moves`]), if it's watched.
+fn but_moves() -> Option<&'static Watched> {
+    let watched = WATCHED.iter().flatten().filter_map(OnceLock::get);
+    watched.into_iter().find(|w| !w.moves)
+}
+
 /// The second half of the header of an object of the constructor `cidx` of its type (a structure's is 0), with `objs` object
 /// fields and `scalars` bytes of others.
 pub fn header(cidx: u8, objs: u8, scalars: usize) -> u32 {
@@ -85,6 +117,9 @@ pub(crate) fn header_of(i: &CtorInfo) -> u32 {
 /// 16, with [`SHAPES`] headers at most). Whether all of them are: not when code compiled before reads such a field.
 pub fn watch(reads: &[Watched], told: Told) -> bool {
     let _ = TOLD.set(told);
+    if let Some(w) = reads.iter().find(|w| !w.moves) {
+        assert!(w.known_by.is_empty() && but_moves().is_none_or(|is| is == w));
+    }
     let mut all = true;
     for read in reads {
         let places = &WATCHED[read.field as usize];
@@ -97,12 +132,10 @@ pub fn watch(reads: &[Watched], told: Told) -> bool {
             continue;
         }
         // (behind what else is known of it, for whoever finds the header)
-        let headers = &HEADERS[read.field as usize];
-        let has = headers.iter().any(|h| {
-            let was = h.compare_exchange(0, read.header, Ordering::SeqCst, Ordering::SeqCst);
-            was.unwrap_or_else(|other| other) == read.header || was == Ok(0)
-        });
-        assert!(has, "{SHAPES} headers a field");
+        put(&HEADERS[read.field as usize], read.header);
+        if read.whole {
+            put(&WHOLE, read.header);
+        }
         all &= COMPILED.load(Ordering::SeqCst) & (1 << read.field) == 0;
     }
     all
@@ -127,6 +160,11 @@ pub(crate) const OPENED: u32 = 1 << 31;
 /// Tells of the read of field `i` of `o` ([`OPENED`]), an object with a header asked for, if it holds what is asked of such a one.
 #[cold]
 pub(crate) extern "C-unwind" fn tell(o: Obj, i: u32) {
+    tell_those(o, i, |_| true);
+}
+
+/// The same, those of whom `is_told` says so.
+fn tell_those(o: Obj, i: u32, is_told: impl Fn(&Watched) -> bool) {
     let how = match i & OPENED {
         0 => Read::Whole,
         _ => Read::Opened,
@@ -135,7 +173,7 @@ pub(crate) extern "C-unwind" fn tell(o: Obj, i: u32) {
         return;
     };
     let i = i & !OPENED;
-    for w in watched(i) {
+    for w in watched(i).filter(|w| is_told(w)) {
         // SAFETY: a live object; and what the fields hold that are asked is live, all of them or the one that is read ([`Watched::asked`]).
         if unsafe { header_at(o) == w.header && w.asked(how).all(|h| h.is_in(o)) } {
             let looked_into = how == Read::Whole;
@@ -161,12 +199,13 @@ unsafe fn header_at(o: Obj) -> u32 {
     constructor_header_rest(o.m_tag.into(), o.m_other.into(), o.m_cs_sz.into())
 }
 
-/// Field `i` of the object `o`, read by the interpreter: as [`Read::Whole`], or as [`Read::Opened`] where `opened` says so.
+/// Field `i` of the object `o`, read by the interpreter: as [`Read::Whole`], or as [`Read::Opened`] where `opened` says
+/// so. Where `moves` says so, its value only moves ([`moving`]).
 ///
 /// # Safety
 /// `o` is a live constructor object with more than `i` object fields; if it isn't opened, all of them hold what's live.
 #[inline(always)]
-pub(crate) unsafe fn field(o: Obj, i: u32, opened: bool) -> Obj {
+pub(crate) unsafe fn field(o: Obj, i: u32, opened: bool, moves: bool) -> Obj {
     // SAFETY: a live object (the caller's contract).
     unsafe {
         if let Some(headers) = HEADERS.get(i as usize)
@@ -175,10 +214,40 @@ pub(crate) unsafe fn field(o: Obj, i: u32, opened: bool) -> Obj {
             let header = header_at(o);
             // (behind whom `watch` put what's known of it)
             if headers.iter().any(|h| h.load(Ordering::Acquire) == header) {
-                tell(o, if opened { i | OPENED } else { i });
+                let i = if opened { i | OPENED } else { i };
+                tell_those(o, i, |w| w.moves || !moves);
             }
         }
         abi::lean_ctor_get(o, i)
+    }
+}
+
+/// Whether somebody is told of `o` where a function goes through all its fields ([`read_whole`]).
+///
+/// # Safety
+/// `o` is a live constructor's object, all of whose fields hold what's live.
+pub unsafe fn is_told_whole(o: Obj) -> bool {
+    // SAFETY: the caller's word.
+    let header = unsafe { header_at(o) };
+    // (behind whom `watch` put what's known of it)
+    WHOLE.iter().any(|h| h.load(Ordering::Acquire) == header)
+        && (0..WATCHED.len() as u32).flat_map(watched).any(|w| {
+            // SAFETY: the caller's word, for an object with that header.
+            w.whole && w.header == header && unsafe { w.asked(Read::Whole).all(|h| h.is_in(o)) }
+        })
+}
+
+/// A function goes through `o`, whatever it is: it has every field of it. Tells of those that are watched for that
+/// ([`Watched::whole`]).
+///
+/// # Safety
+/// As [`is_told_whole`]'s.
+pub unsafe fn read_whole(o: Obj) {
+    // SAFETY: the caller's word.
+    unsafe {
+        if is_told_whole(o) {
+            (0..abi::lean_ctor_num_objs(o)).for_each(|i| tell_those(o, i, |w| w.whole));
+        }
     }
 }
 
@@ -191,6 +260,59 @@ pub(crate) enum Read {
     Whole,
     /// Of one that may have lost some.
     Opened,
+}
+
+/// The variables that `body` reads the field `w` into and whose values it only moves: it counts who holds one, gives it
+/// to a join point, and puts it into the same field of an object with the same header, no more. (Any other use of one,
+/// or of a parameter that it's given to, is a use of the value.)
+fn moving(body: &FnBody, w: &Watched) -> FxSet<VarId> {
+    let mut bodies = vec![body];
+    let mut next = 0;
+    while let Some(b) = bodies.get(next).copied() {
+        bodies.extend(b.inner());
+        next += 1;
+    }
+    let mut params = FxMap::default();
+    let mut used = FxSet::default();
+    for i in bodies.iter().flat_map(|b| &b.instrs) {
+        match i {
+            Instr::Inc { .. } | Instr::Dec { .. } => {}
+            Instr::Jdecl(j, ps, _) => {
+                if params.insert(*j, ps).is_some() {
+                    return FxSet::default();
+                }
+            }
+            Instr::Vdecl(_, _, Expr::Ctor(c, ys) | Expr::Reuse(_, c, _, ys)) => {
+                let its_place = |k: u32| k == w.field && header_of(c) == w.header;
+                let others = (0..).zip(ys).filter(|(k, _)| !its_place(*k));
+                used.extend(others.filter_map(|(_, y)| y.var()));
+                if let Instr::Vdecl(_, _, Expr::Reuse(cell, ..)) = i {
+                    used.insert(*cell);
+                }
+            }
+            i => i.uses(&mut |x| _ = used.insert(x)),
+        }
+    }
+    let mut given = Vec::new();
+    for b in &bodies {
+        match &b.term {
+            Terminal::Jmp(j, ys) => {
+                let ps = params.get(j).map_or(&[][..], |ps| ps);
+                given.extend(ps.iter().map(|p| p.x).zip(ys.iter().map(|y| y.var())));
+            }
+            end => end.uses(&mut |x| _ = used.insert(x)),
+        }
+    }
+    while given.iter().fold(false, |more, (p, y)| match y {
+        Some(y) if used.contains(p) => used.insert(*y) | more,
+        _ => more,
+    }) {}
+    let read = |i: &Instr| match i {
+        Instr::Vdecl(x, _, Expr::Proj(i, _)) if *i == w.field => Some(*x),
+        _ => None,
+    };
+    let all = bodies.iter().flat_map(|b| &b.instrs).filter_map(read);
+    all.filter(|x| !used.contains(x)).collect()
 }
 
 /// The reads of a function's ([`Read`]), by the variables that they give.
@@ -209,11 +331,16 @@ pub(crate) struct Reads {
     /// The join points gone through, and whether one of them has to be once more: a loop's, which its own body jumps to.
     done: FxSet<JoinPointId>,
     again: bool,
+    /// Those of [`but_moves`]' field whose values only move.
+    moving: FxSet<VarId>,
 }
 
 impl Reads {
     pub fn of(body: &FnBody) -> Reads {
         let mut reads = Reads::default();
+        if let Some(w) = but_moves() {
+            reads.moving = moving(body, w);
+        }
         let mut given = Vec::new();
         let asks = reads.uses(body, &mut given);
         if !asks && given.iter().all(|x| reads.is_used(*x)) {
@@ -235,6 +362,11 @@ impl Reads {
             true if self.opened.contains(&x) => Read::Opened,
             true => Read::Whole,
         }
+    }
+
+    /// Whether the value of `x` only moves ([`moving`]).
+    pub fn moves(&self, x: VarId) -> bool {
+        self.moving.contains(&x)
     }
 
     /// Whether somebody may look into the object when the field is read that `x` is bound to.
@@ -539,5 +671,121 @@ mod tests {
             Terminal::Jmp(1, vec![]),
         );
         assert_eq!(Reads::of(&b).how(5), Read::Whole);
+    }
+
+    /// `ctor_0[S] ys`, of a structure with as many fields.
+    fn made(x: VarId, name: &str, ys: &[VarId]) -> Instr {
+        let info = CtorInfo {
+            name: crate::name::Name::from_dotted(name),
+            cidx: 0,
+            size: ys.len() as u32,
+            usize: 0,
+            ssize: 0,
+        };
+        let ys = ys.iter().map(|y| Arg::Var(*y)).collect();
+        Instr::Vdecl(x, Object, Expr::Ctor(info, ys))
+    }
+
+    /// spec 043 FR34: a value that a function reads from a field only moves where it goes to the same field of an
+    /// object with the same header, straight or by a join point's parameter, however often; and not where anything else
+    /// is done with it, or with the parameter.
+    #[test]
+    fn a_value_that_only_goes_along_moves() {
+        let watched = Watched {
+            field: 1,
+            header: header(0, 3, 0),
+            known_by: &[],
+            number: 0,
+            moves: false,
+            whole: false,
+        };
+        // (`x_1` is the structure, `x_7` and `x_8` anything, `x_2` what's in the field)
+        let same = |x, y| made(x, "S.mk", &[7, y, 8]);
+        let reads = [read(2, 1, 1), count(2, true)];
+        let straight = |more: &[Instr], end| body([&reads[..], more].concat(), end);
+        let jump = |y| Terminal::Jmp(1, vec![Arg::Var(y), Arg::Var(7)]);
+        let joined = |its: FnBody, end| {
+            let j = Instr::Jdecl(1, vec![param(5, false), param(6, false)], its);
+            body([&[j], &reads[..]].concat(), end)
+        };
+        let puts_back = || body(vec![same(4, 5)], ret(4));
+        let twice = if_shared(3, 1, body(vec![], jump(2)), body(vec![], jump(8)));
+        let loops = body(vec![same(4, 5), read(9, 1, 4)], jump(9));
+        let call = |y| Instr::Vdecl(9, Object, Expr::Ap(7, vec![Arg::Var(y)]));
+        for (what, b, moves) in [
+            ("let go", straight(&[count(2, false)], ret(7)), vec![2]),
+            ("put back", straight(&[same(3, 2)], ret(3)), vec![2]),
+            (
+                "two copies",
+                straight(&[same(3, 2), same(4, 2)], ret(3)),
+                vec![2],
+            ),
+            ("by a parameter", joined(puts_back(), jump(2)), vec![2]),
+            (
+                "or another value",
+                joined(puts_back(), body(vec![], jump(2)).term),
+                vec![2],
+            ),
+            ("round and round", joined(loops, jump(2)), vec![2, 9]),
+            ("returned", straight(&[], ret(2)), vec![]),
+            (
+                "given to a function",
+                straight(&[same(3, 2), call(2)], ret(3)),
+                vec![],
+            ),
+            (
+                "in another field",
+                straight(&[made(3, "S.mk", &[2, 7, 8])], ret(3)),
+                vec![],
+            ),
+            (
+                "in two fields",
+                straight(&[made(3, "S.mk", &[2, 2, 8])], ret(3)),
+                vec![],
+            ),
+            (
+                "in another structure",
+                straight(&[made(3, "T.mk", &[7, 2])], ret(3)),
+                vec![],
+            ),
+            (
+                "asked",
+                straight(
+                    &[same(3, 2), Instr::Vdecl(4, UInt8, Expr::IsShared(2))],
+                    ret(3),
+                ),
+                vec![],
+            ),
+            (
+                "in place",
+                straight(&[Instr::Set(1, 1, Arg::Var(2))], ret(1)),
+                vec![],
+            ),
+            (
+                "a parameter returned",
+                joined(body(vec![same(4, 5)], ret(5)), jump(2)),
+                vec![],
+            ),
+            (
+                "another parameter",
+                joined(
+                    puts_back(),
+                    Terminal::Jmp(1, vec![Arg::Var(7), Arg::Var(2)]),
+                ),
+                vec![2],
+            ),
+        ] {
+            let mut its: Vec<VarId> = moving(&b, &watched).into_iter().collect();
+            its.sort_unstable();
+            assert_eq!(its, moves, "{what}: {b:?}");
+        }
+        // (one of two jumps gives the parameter something else)
+        let b = joined(puts_back(), Terminal::Unreachable);
+        let b = body(b.instrs, twice.term);
+        assert_eq!(moving(&b, &watched), FxSet::from_iter([2]));
+        // (a join point declared twice: nothing is said)
+        let j = Instr::Jdecl(1, vec![param(5, false), param(6, false)], puts_back());
+        let b = body([&[j.clone(), j], &reads[..]].concat(), jump(2));
+        assert_eq!(moving(&b, &watched), FxSet::default());
     }
 }

@@ -19,9 +19,7 @@ use crate::meta_match::match_::solve_overlap::solve_overlap;
 use crate::meta_match::util::*;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::init::prelude::{Name, Syntax};
-use lean_types::lean::declaration::{
-    ConstantInfoView, ConstantValApi, ConstructorValApi, InductiveVal, InductiveValApi,
-};
+use lean_types::lean::declaration::{ConstantInfoView, InductiveVal};
 use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::exception::{Exception, ExceptionView};
 use lean_types::lean::expr::{Expr, ExprView, FVarId, Literal, MVarId};
@@ -29,18 +27,16 @@ use lean_types::lean::level::Level;
 use lean_types::lean::local_context::LocalDecl;
 use lean_types::lean::message::MessageData;
 use lean_types::lean::meta::r#match::basic::{
-    Alt, AltApi, AltLHS, AltLHSApi, Example, ExampleApi, Pattern, PatternApi, PatternView, Problem,
-    ProblemApi,
+    Alt, AltApi, AltLHS, Example, ExampleApi, Pattern, PatternApi, PatternView, Problem, ProblemApi,
 };
 use lean_types::lean::meta::r#match::case_array_sizes::CaseArraySizesSubgoalApi;
 use lean_types::lean::meta::r#match::case_values::CaseValuesSubgoalApi;
 use lean_types::lean::meta::r#match::matcher_info::{
-    AltParamInfo, AltParamInfoApi, DiscrInfo, DiscrInfoApi, Overlaps, OverlapsApi,
+    AltParamInfo, DiscrInfo, Overlaps, OverlapsApi,
 };
-use lean_types::lean::meta::tactic::cases::{CasesSubgoal, CasesSubgoalApi};
-use lean_types::lean::meta::tactic::contradiction::{Config, ConfigApi};
-use lean_types::lean::meta::tactic::f_var_subst::FVarSubst;
-use lean_types::lean::meta::tactic::induction::InductionSubgoalApi;
+use lean_types::lean::meta::tactic::cases::CasesSubgoal;
+use lean_types::lean::meta::tactic::contradiction::Config;
+use lean_types::lean::meta::tactic::f_var_subst::{FVarSubst, FVarSubstApi};
 use lean_types::prelude::*;
 use lean_types::{List, Prod};
 use slean_rt::containers::name::fvar_cmp;
@@ -2119,8 +2115,8 @@ fn get_u_elim_pos_q(
 
 use lean_types::lean::meta::r#match::basic::{MatcherResult, MatcherResultApi};
 use lean_types::lean::meta::r#match::r#match::{MkMatcherInput, MkMatcherInputApi};
-use lean_types::lean::meta::r#match::matcher_app::basic::{MatcherApp, MatcherAppApi};
-use lean_types::lean::meta::r#match::matcher_info::{MatcherInfo, MatcherInfoApi};
+use lean_types::lean::meta::r#match::matcher_app::basic::MatcherApp;
+use lean_types::lean::meta::r#match::matcher_info::MatcherInfo;
 use lean_types::lean::util::collect_f_vars::{State as CollectState, StateApi as CollectStateApi};
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 

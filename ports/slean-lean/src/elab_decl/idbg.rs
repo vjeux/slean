@@ -9,13 +9,13 @@
 use crate::data::data::json::{jnat, jobj, jstr};
 use crate::elab_decl::util::*;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
-use lean_types::init::prelude::{Except, ExceptApi, ExceptView, Name, NameView};
+use lean_types::init::prelude::{Except, ExceptView, Name, NameView};
 use lean_types::lean::core_m::ContextApi as _;
-use lean_types::lean::data::json::basic::{Json, JsonApi, JsonView};
-use lean_types::lean::expr::{BinderInfo, Expr, ExprView, Literal, LiteralApi, LiteralView};
-use lean_types::lean::level::{Level, LevelApi, LevelView};
+use lean_types::lean::data::json::basic::{Json, JsonView};
+use lean_types::lean::expr::{BinderInfo, Expr, ExprView, Literal, LiteralView};
+use lean_types::lean::level::{Level, LevelView};
 use lean_types::prelude::*;
-use lean_types::{List, ListApi, Option as LOption, OptionApi};
+use lean_types::{List, Option as LOption};
 
 /// `s!"{msg}"` errors of the `Except String` deserializers.
 type JR<T> = Except<LString, T>;
@@ -429,7 +429,7 @@ pub fn idbg_port(site_id: &LString) -> u16 {
 // ------------------------------------------------------------------ the `idbg` elaborators
 
 use lean_obj::closure::Closure;
-use lean_types::init::prelude::{Syntax, SyntaxApi, TSyntax};
+use lean_types::init::prelude::{Syntax, TSyntax};
 use lean_types::monad::TermM;
 
 names! {

@@ -10,11 +10,12 @@
 //! slean's own compiler is tested nowhere else, since Lean's suite compiles their C.
 //!
 //! Each build's output at the test size MUST be the expected one, the two builds' outputs at the
-//! benchmark size MUST be equal, and both run interleaved, their median wall times compared, and their
+//! benchmark size MUST be equal, and both run by turns, their median wall times compared, and their
 //! instructions where the machine counts them: those tell a difference under 10%, which a time does not
 //! (where a program's code lies in memory changes it by as much).
 
 use slean_oracle::toolchain::users_command;
+use slean_oracle::turns;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
@@ -27,7 +28,7 @@ pub const USAGE: &str = "  aot-bench --lean-src <lean4 checkout> [--pile compile
       Lean (its C, clang -O3) and with slean's toolchain (default target/slean-toolchain:
       objects compiled from IR, which Cranelift's verifier looks at), check each build's output at the test size against the expected
       one and the builds' outputs at the benchmark size against each other, then run both
-      interleaved N times (default 5): median wall times and instructions, their ratios and the
+      by turns N times (default 5): median wall times and instructions, their ratios and the
       geometric means of those.
       --pile compile takes the programs of tests/compile, which have one size.
 ";
@@ -212,10 +213,9 @@ fn geomean(v: &[f64]) -> f64 {
     (v.iter().map(|r| r.ln()).sum::<f64>() / v.len().max(1) as f64).exp()
 }
 
-/// The median of `v`.
-fn median(mut v: Vec<f64>) -> f64 {
-    v.sort_by(f64::total_cmp);
-    v[v.len() / 2]
+/// The median of what `of` says of the runs of one side.
+fn middle(runs: &[Took], of: fn(&Took) -> f64) -> f64 {
+    turns::median(runs.iter().map(of).collect()).unwrap_or(f64::NAN)
 }
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
@@ -319,13 +319,14 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             }
             // The benchmark size, the builds against each other, interleaved.
             let mut took = [Vec::new(), Vec::new()];
-            for _ in 0..runs {
-                let mut outs = Vec::new();
-                for ((b, exe), took) in builds.iter().zip(&exes).zip(&mut took) {
+            for round in 0..runs {
+                let mut outs = [String::new(), String::new()];
+                for side in turns::order(2, round) {
+                    let (b, exe) = (&builds[side], &exes[side]);
                     let to = b.dir.join("bench.txt");
                     let (t, out) = run_exe(b, exe, bench, &pile, &to, timeout, counted)?;
-                    took.push(t);
-                    outs.push(out);
+                    took[side].push(t);
+                    outs[side] = out;
                 }
                 if normalize(&outs[0]) != normalize(&outs[1]) {
                     return Err(format!(
@@ -335,8 +336,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 }
             }
             Ok(took.map(|t| Took {
-                seconds: median(t.iter().map(|t| t.seconds).collect()),
-                instructions: median(t.iter().map(|t| t.instructions).collect()),
+                seconds: middle(&t, |t| t.seconds),
+                instructions: middle(&t, |t| t.instructions),
             }))
         })();
         match res {
@@ -505,12 +506,5 @@ mod tests {
         );
         assert_eq!(instructions(""), None);
         assert!((geomean(&[0.5, 2.0]) - 1.0).abs() < 1e-9);
-    }
-
-    /// spec 004 FR60: the median of the runs.
-    #[test]
-    fn the_median_of_the_runs() {
-        assert_eq!(median(vec![3.0, 1.0, 2.0]), 2.0);
-        assert_eq!(median(vec![5.0]), 5.0);
     }
 }

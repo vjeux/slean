@@ -4,11 +4,9 @@
 
 use lean_obj::Obj;
 use lean_types::init::prelude::Name;
-use lean_types::lean::environment::{
-    EnvExtensionApi as _, LeanEnvironment, PersistentEnvExtensionApi as _,
-};
+use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::meta::sym::simp::variant::SymSimpVariant;
-use lean_types::lean::scoped_env_extension::{ScopedEnvExtension, ScopedEnvExtensionApi as _};
+use lean_types::lean::scoped_env_extension::ScopedEnvExtension;
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::prelude::*;
 use slean_rt::containers::HashMapExt;

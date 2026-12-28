@@ -16,10 +16,10 @@ use lean_obj::{LArray, Nat};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::{Expr, ExprView, LiteralView, MVarId};
 use lean_types::lean::local_context::LocalDecl;
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
 use lean_types::lean::meta::tactic::ext::ExtTheorem;
 use lean_types::lean::meta::tactic::grind::types::{
-    ENode, ENodeApi, GoalApi, GoalStateApi, ParentSet, ParentSetApi,
+    CongrTheoremCacheKeyApi, ENode, MethodsApi, ParentSet,
 };
 use lean_types::monad::{GoalM, GrindM, MetaM};
 use lean_types::prelude::*;

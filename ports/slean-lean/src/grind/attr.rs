@@ -17,10 +17,10 @@ use lean_types::List;
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::head_index::HeadIndex;
+use lean_types::lean::meta::tactic::grind::attr::NormSymEntryApi;
+use lean_types::lean::meta::tactic::grind::attr::NormSymTheoremsApi;
 use lean_types::lean::meta::tactic::grind::attr::{AttrKind, AttrKindApi};
-use lean_types::lean::meta::tactic::grind::extension::{
-    EMatchTheoremKind as K, EMatchTheoremKindApi,
-};
+use lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind as K;
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
 

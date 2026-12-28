@@ -4,23 +4,23 @@
 //! Registration, the attribute table and `add`/`erase` stay Lean's.
 
 use crate::env::environment::{
-    ext_key, get_module_entries, get_module_idx_for_q, persistent_get_state,
+    ext_key, get_module_entries, get_module_idx_for_q, module_entries_for_names,
+    persistent_get_state,
 };
 use lean_obj::{LArray, Obj, Value};
-use lean_types::init::prelude::{Inhabited, InhabitedApi, Name};
+use lean_types::Prod;
+use lean_types::init::prelude::{Inhabited, Name};
 use lean_types::lean::attributes::{
     EnumAttributes, EnumAttributesApi, ParametricAttribute, ParametricAttributeApi, TagAttribute,
     TagAttributeApi,
 };
-use lean_types::lean::environment::PersistentEnvExtensionDescrCoreApi as _;
-use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::environment::{
-    EnvExtensionApi, LeanEnvironment, PersistentEnvExtension, PersistentEnvExtensionApi,
+    LeanEnvironment, PersistentEnvExtension, PersistentEnvExtensionDescrCoreApi as _,
+    WriteLogApi as _,
 };
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::prelude::*;
-use lean_types::{Prod, ProdApi};
 use slean_base::names::NameLit;
 use slean_rt::containers::name::quick_cmp;
 use slean_rt::containers::{TreeMapExt, TreeSetExt};
@@ -83,7 +83,7 @@ fn module_entries_at(
     m: &lean_types::Nat,
 ) -> LArray<Obj> {
     slean_record::unrecorded(|| {
-        get_module_entries(
+        module_entries_for_names(
             inst,
             ext,
             env,

@@ -7,18 +7,16 @@ use crate::compiler::lcnf::impure::lcnf_m::{
     code_update_alts, code_update_cont, code_update_jp, fun_decl_update, map_alts_code,
 };
 use lean_obj::{LArray, LString, Nat};
-use lean_types::init::prelude::{Name, NameApi};
+use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{
-    Alt, AltApi, Arg, ArgView, Cases, CasesApi, Code, CodeDecl, CodeDeclApi, CodeDeclView,
-    CodeView, CtorInfo, CtorInfoApi, Decl, DeclApi, DeclValue, DeclValueView, FunDeclApi, LetDecl,
-    LetValue, LetValueView, Param, ParamApi, Purity, SignatureApi,
+    Alt, Arg, ArgView, Cases, Code, CodeDecl, CodeDeclView, CodeView, CtorInfo, Decl, DeclValue,
+    DeclValueView, LetDecl, LetValue, LetValueView, Param, Purity,
 };
-use lean_types::lean::compiler::lcnf::config_options::ConfigOptionsApi;
 use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::{Expr, ExprApi, FVarId};
+use lean_types::lean::expr::{Expr, FVarId};
 use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
-use lean_types::{List, ListApi, Option as LOption, OptionApi};
+use lean_types::{List, Option as LOption};
 
 type Res<T> = Result<T, Exception>;
 const IMPURE: u8 = Purity::Impure as u8;

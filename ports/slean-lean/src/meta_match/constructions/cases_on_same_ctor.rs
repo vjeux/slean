@@ -6,13 +6,10 @@ use super::*;
 use crate::data::panic::elem;
 use crate::data::vocab::expr::const_name_bang;
 use lean_obj::{LArray, LString, Nat};
-use lean_types::lean::declaration::{ConstantValApi, ConstructorValApi, InductiveValApi};
 use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::expr::{BinderInfo, ExprView};
 use lean_types::lean::level::Level;
-use lean_types::lean::meta::r#match::matcher_info::{
-    AltParamInfo, AltParamInfoApi, DiscrInfo, DiscrInfoApi, MatcherInfo, MatcherInfoApi,
-};
+use lean_types::lean::meta::r#match::matcher_info::{AltParamInfo, DiscrInfo, MatcherInfo};
 
 names! {
     MOTIVE = "motive";

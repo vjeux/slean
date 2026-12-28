@@ -5,7 +5,7 @@
 //! `addMessageContext` and its entries through its `modifyEnv` (spec 023 FR30).
 
 use lean_obj::{LArray, Nat, Obj, Value};
-use lean_types::init::prelude::{Inhabited, InhabitedApi};
+use lean_types::init::prelude::Inhabited;
 use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::environment::{LeanEnvironment, OLeanLevel, PersistentEnvExtension};
 
@@ -46,14 +46,13 @@ pub fn is_extra_rev_mod_use(env: &LeanEnvironment, mod_idx: &Nat) -> bool {
 // ----- Recording extra module uses, in any monad at or above `CoreM` -----
 
 use lean_obj::LString;
-use lean_types::init::prelude::{Name, NameApi};
+use lean_types::init::prelude::Name;
 use lean_types::lean::environment::{
     AsyncMode, AsyncModeApi, EffectiveImportApi, EnvironmentHeaderApi, LeanEnvironmentApi,
 };
 use lean_types::lean::exception::Exception;
 use lean_types::lean::extra_mod_uses::{ExtraModUse, ExtraModUseApi};
-use lean_types::lean::message::{MessageData, MessageDataApi};
-use lean_types::lean::setup::ImportApi;
+use lean_types::lean::message::MessageData;
 use lean_types::prelude::*;
 
 type CoreResult<T> = Result<T, Exception>;

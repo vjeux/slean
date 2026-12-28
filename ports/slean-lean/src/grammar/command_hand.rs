@@ -3,7 +3,7 @@
 //! safe API.
 
 use lean_obj::{LArray, LString, Nat};
-use lean_types::init::prelude::{Name, SourceInfo, SourceInfoApi as _, Syntax};
+use lean_types::init::prelude::{Name, SourceInfo, Syntax};
 use lean_types::prelude::*;
 
 /// `endLocalScopeSyntax depth`: `Unhygienic.run `(end_local_scope $(Syntax.mkNumLit (toString

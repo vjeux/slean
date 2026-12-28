@@ -303,6 +303,7 @@ impl ShareCommonFn {
     /// `a` is a live constructor object reached from the argument being shared (borrowed).
     unsafe fn visit_ctor(&mut self, a: b_lean_obj_arg) {
         unsafe {
+            crate::observe::goes_through(a);
             self.children.clear();
             let n = crate::object::own_fields(a);
             let mut missing = false;
@@ -555,6 +556,7 @@ impl ShareCommonQuick {
                 crate::object::with_entries(a);
                 (lean_array_cptr(a), lean_array_size(a))
             } else {
+                crate::observe::goes_through(a);
                 (lean_ctor_obj_cptr(a), crate::object::own_fields(a) as usize)
             };
             self.waiting.push(Waiting {
@@ -629,6 +631,10 @@ impl Borrowed<'_> {
                     break 'raw (mpz_is_neg(o1) == mpz_is_neg(o2) && mpz_limbs(o1) == mpz_limbs(o2))
                         as u8;
                 }
+                if tag <= LeanMaxCtorTag {
+                    crate::observe::goes_through(o1);
+                    crate::observe::goes_through(o2);
+                }
                 (bytes(o1, HEADER, sz1) == bytes(o2, HEADER, sz2)) as u8
             }
         }
@@ -645,6 +651,9 @@ impl Borrowed<'_> {
                 let tag = lean_ptr_tag(o);
                 if tag == LeanMPZ {
                     break 'raw hash(tag as u64, mpz_hash(o) as u64);
+                }
+                if tag <= LeanMaxCtorTag {
+                    crate::observe::goes_through(o);
                 }
                 let sz = crate::object::lean_object_data_byte_size(o);
                 // hash relevant parts of the header (as a C++ `unsigned`)

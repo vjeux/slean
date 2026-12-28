@@ -261,9 +261,14 @@ fn entry_path(e: &lean_types::init::system::io::DirEntry) -> FilePath {
 }
 
 /// `Lake.removeDirAllIfExists path`: remove the directory and its contents, tolerating entries that
-/// disappear meanwhile. No link is followed, `path` itself neither (spec 010 FR94).
+/// disappear meanwhile. No link is followed, `path` itself neither (spec 010 FR94). What slean serves there (spec 017 FR45)
+/// goes with the file that holds it.
 #[lean_obj::lean_export("Lake.removeDirAllIfExists", io, boxed)]
 pub fn remove_dir_all_if_exists(path: &FilePath) -> Result<(), IoError> {
+    slean_rt::io::on_disk(|| remove_all_if_exists(path))
+}
+
+fn remove_all_if_exists(path: &FilePath) -> Result<(), IoError> {
     use lean_types::init::system::io::MetadataApi;
     if let Some(link) = slean_init::system::init::system::io::link_itself(path) {
         return remove_file_if_exists(&link);
@@ -281,7 +286,7 @@ pub fn remove_dir_all_if_exists(path: &FilePath) -> Result<(), IoError> {
             Err(e) => return Err(e),
         };
         if matches!(md.r#type(), lean_types::init::system::io::FileType::Dir) {
-            remove_dir_all_if_exists(&p)?;
+            remove_all_if_exists(&p)?;
         } else {
             remove_file_if_exists(&p)?;
         }
@@ -293,6 +298,19 @@ pub fn remove_dir_all_if_exists(path: &FilePath) -> Result<(), IoError> {
     }
 }
 
+/// What `walkDir` finds below `dir`, by its default `enter`, and what's no directory of it: all that's an input of an `input_dir`. Each is
+/// opened for its hash, so what slean serves there and the disk lacks (spec 017 FR45) is none.
+pub fn files_below(dir: &FilePath) -> Result<Vec<FilePath>, IoError> {
+    use slean_init::system::init::system::io::{is_dir, walk_dir};
+    let enter = lean_obj::closure::Closure::from_fn(2, |_| {
+        lean_obj::closure::est_out(Ok(lean_obj::Obj::boxed(1)))
+    });
+    slean_rt::io::on_disk(|| {
+        let all = walk_dir(dir.clone(), lean_obj::Value::into_obj(enter))?;
+        Ok(all.iter().filter(|p| !is_dir(p)).cloned().collect())
+    })
+}
+
 /// `Lake.copyFile src dst`.
 #[lean_obj::lean_export("Lake.copyFile", io, boxed)]
 pub fn copy_file(src: &FilePath, dst: &FilePath) -> Result<(), IoError> {
@@ -300,9 +318,14 @@ pub fn copy_file(src: &FilePath, dst: &FilePath) -> Result<(), IoError> {
     slean_init::system::init::system::io::write_bin_file(dst, &contents).map(|_| ())
 }
 
-/// `Lake.copyDirAll src dst`: copy the directory tree.
+/// `Lake.copyDirAll src dst`: copy the directory tree. A copy of a file that holds modules serves them as that one does
+/// (spec 017 FR45), so what's on the disk is all that there is to copy.
 #[lean_obj::lean_export("Lake.copyDirAll", io, boxed)]
 pub fn copy_dir_all(src: FilePath, dst: FilePath) -> Result<(), IoError> {
+    slean_rt::io::on_disk(|| copy_all(src, dst))
+}
+
+fn copy_all(src: FilePath, dst: FilePath) -> Result<(), IoError> {
     use lean_types::init::system::io::DirEntryApi;
     slean_init::system::init::system::io::create_dir_all(dst.clone())?;
     let (s, d) = (
@@ -314,7 +337,7 @@ pub fn copy_dir_all(src: FilePath, dst: FilePath) -> Result<(), IoError> {
         let sp = FilePath::mk(LString::new(&crate::util::path_ops::join(&s, name)));
         let dp = FilePath::mk(LString::new(&crate::util::path_ops::join(&d, name)));
         if slean_init::system::init::system::io::is_dir(&sp) {
-            copy_dir_all(sp, dp)?;
+            copy_all(sp, dp)?;
         } else {
             copy_file(&sp, &dp)?;
         }

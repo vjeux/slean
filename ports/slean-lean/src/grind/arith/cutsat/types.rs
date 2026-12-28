@@ -7,14 +7,13 @@
 //! expression and `LeCnstr`'s default (twice in `CooperSplitPred`'s).
 
 use lean_obj::{Int, LeanLazy, Nat};
-use lean_types::init::data::int::linear::{Poly, PolyApi};
+use lean_types::init::data::int::linear::Poly;
 use lean_types::init::prelude::Inhabited;
-use lean_types::lean::expr::{Expr, ExprApi, FVarId};
+use lean_types::lean::expr::{Expr, FVarId};
 use lean_types::lean::meta::tactic::grind::arith::cutsat::types::{
-    CooperSplit, CooperSplitApi, CooperSplitPred, CooperSplitPredApi, CooperSplitProof,
-    CooperSplitProofApi, DiseqCnstr, DiseqCnstrApi, DiseqCnstrProof, DvdCnstr, DvdCnstrApi,
-    DvdCnstrProof, DvdCnstrProofApi, EqCnstr, EqCnstrApi, EqCnstrProof, LeCnstr, LeCnstrApi,
-    LeCnstrProof, LeCnstrProofApi,
+    CooperSplit, CooperSplitApi, CooperSplitPred, CooperSplitProof, CooperSplitProofApi,
+    DiseqCnstr, DiseqCnstrApi, DiseqCnstrProof, DvdCnstr, DvdCnstrProof, EqCnstr, EqCnstrApi,
+    EqCnstrProof, LeCnstr, LeCnstrProof,
 };
 use lean_types::prelude::*;
 

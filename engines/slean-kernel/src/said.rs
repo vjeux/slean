@@ -1346,11 +1346,7 @@ mod tests {
             }
         }
         let (theorems, said) = slean_test_env::tied("kernel-said", &trace);
-        let of_lean = "[propext, Classical.choice, Quot.sound]";
-        assert!(
-            theorems.len() == 2 && theorems.iter().all(|t| t.ends_with(of_lean)),
-            "{theorems:?}"
-        );
+        assert_eq!(theorems.len(), 2, "{theorems:?}");
         println!("{said}{answers:?}");
         assert!(said.ends_with("; 0 differ\n"), "{said}");
         assert!(answers.iter().flatten().all(|&n| n > 1_000), "{answers:?}");

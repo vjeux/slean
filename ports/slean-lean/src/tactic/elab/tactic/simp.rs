@@ -13,14 +13,16 @@ use lean_obj::closure::Closure;
 use lean_obj::{LArray, LeanStatic, Obj, Value};
 use lean_types::List;
 use lean_types::init::prelude::{Name, Syntax};
+use lean_types::lean::const_map::ConstMapApi;
 use lean_types::lean::elab::tactic::location::{Location, LocationView};
 use lean_types::lean::elab::tactic::simp::{
     DischargeWrapper, DischargeWrapperView, ElabSimpArgResult, ElabSimpArgResultView,
     MkSimpContextResult, MkSimpContextResultApi, SimpKind,
 };
 use lean_types::lean::expr::FVarId;
+use lean_types::lean::linter::deprecated::DeprecationHintApi;
 use lean_types::lean::meta::tactic::simp::types::{
-    Context as SimpContext, ContextApi, Diagnostics, Simprocs, Stats, StatsApi,
+    Context as SimpContext, ContextApi, Diagnostics, Simprocs, Stats,
 };
 use lean_types::monad::{MetaM, TacticM};
 use lean_types::prelude::*;

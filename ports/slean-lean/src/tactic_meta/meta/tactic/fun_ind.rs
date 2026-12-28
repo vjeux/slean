@@ -25,8 +25,8 @@ use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId, MVarId};
 use lean_types::lean::level::Level;
 use lean_types::lean::local_context::LocalDecl;
 use lean_types::lean::message::MessageData;
-use lean_types::lean::meta::r#match::matcher_app::basic::{MatcherApp, MatcherAppApi};
-use lean_types::lean::meta::tactic::simp::types::{Result as SimpResult, ResultApi as _};
+use lean_types::lean::meta::r#match::matcher_app::basic::MatcherApp;
+use lean_types::lean::meta::tactic::simp::types::Result as SimpResult;
 use lean_types::monad::{MetaFamily, MetaM};
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
@@ -1731,10 +1731,8 @@ pub fn abstract_independent_mvars(
     })
 }
 
-use lean_types::lean::declaration::{
-    ConstantValApi, Declaration, DeclarationApi, DefinitionVal, DefinitionValApi, TheoremValApi,
-};
-use lean_types::lean::elab::pre_definition::fixed_params::{FixedParamPerms, FixedParamPermsApi};
+use lean_types::lean::declaration::{Declaration, DefinitionVal};
+use lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms;
 use lean_types::lean::meta::tactic::fun_ind_info::{FunIndInfo, FunIndInfoApi, FunIndParamKind};
 
 use crate::core::rt::monad_env::mk_const_with_level_params;
@@ -2265,10 +2263,8 @@ pub fn set_nary_fun_ind_info(
 }
 
 use lean_types::lean::elab::pre_definition::structural::eqns::EqnInfo as StructuralEqnInfo;
-use lean_types::lean::elab::pre_definition::structural::ind_group_info::{
-    IndGroupInst, IndGroupInstApi,
-};
-use lean_types::lean::elab::pre_definition::structural::rec_arg_info::{RecArgInfo, RecArgInfoApi};
+use lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst;
+use lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo;
 use lean_types::lean::elab::pre_definition::wf::eqns::EqnInfo as WfEqnInfo;
 
 fn is_const_of(e: &Expr, n: &Name) -> bool {

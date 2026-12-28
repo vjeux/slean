@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 use slean_olean::{Image, ModuleData, Ptr};
 
 use crate::abi::{self, Obj};
-use crate::code::{Code, FnId, FxMap, compile, intern, name_of};
+use crate::code::{Code, FnId, FxMap, Listed, compile, intern, name_of};
 use crate::decode::{Decoder, View};
 use crate::init_order::{Init, Places, entry_place};
 use crate::interp::{Env, register_env, type_returns_uint32};
@@ -1731,7 +1731,7 @@ impl FileEnv {
             is_declared: &|f| self.mods[i].declares(f),
         };
         let plain = info.imports.iter().filter(|(_, meta, _)| !meta);
-        let plain = plain.map(|(m, _, _)| m.clone());
+        let plain = plain.map(|(m, _, _)| crate::code::intern(m));
         let late = crate::late_modules::read_unset(&Imported(self, by_name), plain, &own);
         // (all of `Lean` is initialized at once)
         let lean = Name::from(name!("Lean"));
@@ -1798,12 +1798,16 @@ impl FileEnv {
 struct Imported<'a>(&'a FileEnv, &'a FxMap<&'a Name, usize>);
 
 impl crate::late_modules::Imports for Imported<'_> {
-    fn of(&self, m: &Name, _: bool) -> Option<Vec<(Name, bool)>> {
-        let of = self.1.get(m).map(|&j| self.0.mods[j].imports.iter());
-        Some(of?.map(|(m, [_, _, meta])| (m.clone(), *meta)).collect())
+    fn of(&self, m: FnId, _: bool, each: &mut dyn FnMut(Listed)) -> bool {
+        let of = self.1.get(name_of(m)).map(|&j| &self.0.mods[j].imports);
+        for (m, [_, _, meta]) in of.into_iter().flatten() {
+            let (module, meta) = (intern(m), *meta);
+            each(Listed { module, meta });
+        }
+        of.is_some()
     }
-    fn module_of(&self, f: &Name) -> Option<Name> {
-        self.0.declared_by(f).cloned()
+    fn module_of(&self, f: &Name) -> Option<FnId> {
+        self.0.declared_by(f).map(intern)
     }
     fn decl(&self, f: &Name) -> Option<Arc<Decl>> {
         crate::jit::JitEnv::body(self.0, f)

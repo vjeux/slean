@@ -9,6 +9,8 @@
 //!   at their next poll: one that unfolds the wrong declaration might never end.
 //! - Those before it are checked to their end, for one of them may be wrong too. The run names the
 //!   first in the file.
+//! - A run that's asked for every failure ([`CheckOptions::keep_going`]) goes on after one, but not with what rests on it: a check
+//!   ends since the terms that it computes with have their types, and nobody says so of what wasn't accepted.
 //!
 //! A thread keeps nothing from one check to the next that a verdict could depend on (spec 014 FR85,
 //! DEC-24).
@@ -19,7 +21,7 @@ use std::sync::atomic::Ordering::{Relaxed, SeqCst};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize};
 use std::time::{Duration, Instant};
 
-use slean_base::sync::{Mutex, MutexGuard};
+use slean_base::sync::{Mutex, MutexGuard, OnceLock};
 use slean_term::decl::*;
 use slean_term::*;
 
@@ -28,6 +30,7 @@ use super::heavy::{self, HeavyGate};
 use crate::env::Env;
 use crate::error::{Failure, KernelError, Limit};
 use crate::loader::{EnvLoader, Loading, NoLoader};
+use crate::names::Names;
 use crate::{CheckError, CheckOptions, CheckReport};
 
 /// Checks the declarations of an export selected by `opts`, on `opts.threads` threads.
@@ -128,7 +131,68 @@ struct Run<'a> {
     gate: Option<Arc<HeavyGate>>,
     checked: AtomicUsize,
     errors: Mutex<Vec<CheckError>>,
+    /// In a run that goes on after a failure: who names whom, found at the first one; and of each declaration whether it rests on one that isn't
+    /// accepted.
+    named: OnceLock<Named>,
+    left_out: Vec<AtomicBool>,
     start: Instant,
+}
+
+/// Which declarations rest on one directly.
+struct Named {
+    /// Of each declaration, the later ones that name it, in a term or as what belongs with them ([`ConstantInfo::related`]).
+    by: Vec<Vec<u32>>,
+    /// Those that the kernel asks for by itself ([`crate::builtins::asked_for`]), in their order: any later one may rest on them.
+    by_the_kernel: Vec<usize>,
+}
+
+impl Named {
+    fn of(run: &Run<'_>) -> Named {
+        let at = |n: NameId| run.env.get(n).map(|e| e.order as usize);
+        let its = |k: usize| run.decls.get(k).into_iter().flat_map(ExportDecl::constants);
+        let of = |k: usize| {
+            let mut local = Local::new(run.store);
+            let (mut named, mut terms) = (Vec::new(), Vec::new());
+            for c in its(k) {
+                named.extend(c.related());
+                terms.extend(c.exprs().filter(|&e| e != ExprId::NONE));
+                // (one whose proof nobody can give isn't accepted by itself)
+                if let (ConstantInfo::Thm(t), Some(values)) = (&c, &run.opts.theorem_values)
+                    && t.value == ExprId::NONE
+                {
+                    terms.extend(values.0.value(c.name(), &mut local));
+                }
+            }
+            let mut walk: crate::walk::Walk = crate::walk::Walk::over(&terms);
+            while let Some(e) = walk.next(&local, |_, _| true) {
+                if let ExprView::Const(c, _) | ExprView::Proj(c, ..) = local.expr_view(e) {
+                    named.push(c);
+                }
+            }
+            let mut named: Vec<usize> = named
+                .into_iter()
+                .filter_map(at)
+                .filter(|&at| at < k)
+                .collect();
+            named.sort_unstable();
+            named.dedup();
+            named
+        };
+        let all = run.decls.len();
+        let named = slean_base::concurrency::par_map(all, of);
+        let mut by = vec![Vec::new(); all];
+        for (k, named) in (0..).zip(named) {
+            for at in named {
+                by.get_mut(at)
+                    .into_iter()
+                    .for_each(|by: &mut Vec<u32>| by.push(k));
+            }
+        }
+        let asked_for = crate::builtins::asked_for(&Names::new(&mut Local::new(run.store)));
+        let mut by_the_kernel: Vec<usize> = asked_for.into_iter().filter_map(at).collect();
+        by_the_kernel.sort_unstable();
+        Named { by, by_the_kernel }
+    }
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -166,6 +230,27 @@ impl<'a> Run<'a> {
         k > self.wrong.load(Relaxed)
     }
 
+    /// Whether nothing is to be said of `k`: a declaration before it was found wrong, or it rests on one that wasn't accepted.
+    fn is_left_out(&self, k: usize) -> bool {
+        self.after_wrong(k) || self.left_out.get(k).is_some_and(|k| k.load(SeqCst))
+    }
+
+    /// Leaves out all that rests on `k`, which isn't accepted.
+    fn leave_out_after(&self, k: usize) {
+        let named = self.named.get_or_init(|| Named::of(self));
+        let mut todo = vec![k];
+        while let Some(k) = todo.pop() {
+            let its = named.by.get(k).into_iter().flatten().map(|&k| k as usize);
+            // (what the kernel asks for by itself, no term need name)
+            let all = match named.by_the_kernel.binary_search(&k) {
+                Ok(_) => k + 1..self.decls.len(),
+                Err(_) => 0..0,
+            };
+            let left_out = |k: &usize| self.left_out.get(*k).is_some_and(|k| !k.swap(true, SeqCst));
+            todo.extend(its.chain(all).filter(left_out));
+        }
+    }
+
     /// The next declaration to check, and the bytes reserved for one that was put off; `None` once
     /// none is left. (One put off later is its own thread's to take again.)
     fn take(&self) -> Option<(usize, Option<usize>)> {
@@ -173,10 +258,14 @@ impl<'a> Run<'a> {
             if let Some((k, bytes)) = self.take_put_off() {
                 return Some((k, Some(bytes)));
             }
-            if let Some(&k) = self.todo.get(self.taken.fetch_add(1, Relaxed))
-                && !self.after_wrong(k)
-            {
-                return Some((k, None));
+            while let Some(&k) = self.todo.get(self.taken.fetch_add(1, Relaxed)) {
+                // (and so is each after it)
+                if self.after_wrong(k) {
+                    break;
+                }
+                if !self.is_left_out(k) {
+                    return Some((k, None));
+                }
             }
             if lock(&self.put_off).is_empty() {
                 return None;
@@ -199,15 +288,18 @@ impl<'a> Run<'a> {
         if q.is_empty() {
             return None;
         }
-        q.retain(|&k, _| !self.after_wrong(k));
+        q.retain(|&k, _| !self.is_left_out(k));
         heavy::take_put_off(&mut q, gate, self.first_checked())
     }
 
-    /// Notes that declaration `k` is refused or not decided. One after a wrong declaration may have
+    /// Notes that declaration `k` is refused or not decided, and says so. One after a wrong declaration, or that rests on one, may have
     /// been given up: nothing is said of it.
-    fn failed(&self, k: usize, error: KernelError) {
-        if self.after_wrong(k) {
-            return;
+    fn failed(&self, k: usize, error: KernelError) -> bool {
+        if self.is_left_out(k) {
+            return false;
+        }
+        if self.opts.keep_going {
+            self.leave_out_after(k);
         }
         if error.failure() != Failure::Decline && !self.opts.keep_going {
             self.wrong.fetch_min(k, Relaxed);
@@ -217,6 +309,7 @@ impl<'a> Run<'a> {
             name: self.name(k),
             error,
         });
+        true
     }
 
     /// Thread `i`: checks declarations until none is left. The slowest it checked, with their seconds.
@@ -224,54 +317,64 @@ impl<'a> Run<'a> {
     fn work<const OVERLAY: bool, const FLAT: bool, L: EnvLoader>(
         &self,
         i: usize,
-        loader: L,
+        make: &(impl Fn() -> L + Sync),
         stats: &Mutex<super::Stats>,
     ) -> Vec<(f64, usize)> {
         let (at, began) = &self.checking[i];
-        // A loader of the thread's own (when the environment does not hold every constant), which
-        // holds what its inductive blocks generate, and sessions sized to its share (spec 014 FR17).
-        let loading = Loading::new(loader);
-        let buffers =
+        // (sessions sized to its share, spec 014 FR17)
+        let mut buffers =
             super::Buffers::for_workers_within(self.checking.len(), self.opts.session_budget);
-        let give_up = || (self.after_wrong(at.load(Relaxed))).then_some(Limit::Cancelled);
-        let mut w =
-            Worker::<OVERLAY, FLAT, L>::with_loader(self.store, self.env, buffers, &loading);
-        w.set_theorem_values(self.opts.theorem_values.clone());
-        w.set_stack_room(crate::limits::STACK_SIZE);
-        w.set_limits(super::Limits {
-            stop: Some(&give_up),
-            ..Default::default()
-        });
-        w.set_heavy_gate(self.gate.clone());
+        let give_up = || (self.is_left_out(at.load(Relaxed))).then_some(Limit::Cancelled);
         let mut slowest: Vec<(f64, usize)> = Vec::new();
-        while let Some((k, reserved)) = self.take() {
-            let t = (self.opts.slowest > 0).then(Instant::now);
-            began.store(self.start.elapsed().as_millis() as u64, Relaxed);
-            at.store(k, SeqCst);
-            let checking = Checking(self, i, k);
-            let r = w.check_in_run(self.decls, k, reserved);
-            if let Err(e) = r {
-                match w.take_put_off() {
-                    Some(bytes) => {
-                        lock(&self.put_off).insert(k, bytes);
-                        continue;
+        loop {
+            // A loader of the thread's own (when the environment does not hold every constant), which
+            // holds what its inductive blocks generate.
+            let loading = Loading::new(make());
+            let mut w =
+                Worker::<OVERLAY, FLAT, L>::with_loader(self.store, self.env, buffers, &loading);
+            w.set_theorem_values(self.opts.theorem_values.clone());
+            w.set_stack_room(crate::limits::STACK_SIZE);
+            w.set_limits(super::Limits {
+                stop: Some(&give_up),
+                ..Default::default()
+            });
+            w.set_heavy_gate(self.gate.clone());
+            // What a check loaded stays as long as its worker. So it's the worker's last one: another one, with the buffers, goes on.
+            let has_loaded = || L::LOADS && loading.loaded() > 0;
+            while !has_loaded() {
+                let Some((k, reserved)) = self.take() else {
+                    lock(stats).add(w.stats());
+                    return slowest;
+                };
+                let t = (self.opts.slowest > 0).then(Instant::now);
+                began.store(self.start.elapsed().as_millis() as u64, Relaxed);
+                at.store(k, SeqCst);
+                let checking = Checking(self, i, k);
+                let r = w.check_in_run(self.decls, k, reserved);
+                let mut is_said = true;
+                if let Err(e) = r {
+                    match w.take_put_off() {
+                        Some(bytes) => {
+                            lock(&self.put_off).insert(k, bytes);
+                            continue;
+                        }
+                        None => is_said = self.failed(k, *e),
                     }
-                    None => self.failed(k, *e),
+                }
+                drop(checking);
+                self.checked.fetch_add(usize::from(is_said), Relaxed);
+                w.log_heavy(|| format!("{} (#{k})", self.name(k)));
+                w.end_large_sessions();
+                if let Some(t) = t {
+                    slowest.push((t.elapsed().as_secs_f64(), k));
+                    if slowest.len() >= 4 * self.opts.slowest + 64 {
+                        crate::keep_slowest(&mut slowest, self.opts.slowest);
+                    }
                 }
             }
-            drop(checking);
-            self.checked.fetch_add(1, Relaxed);
-            w.log_heavy(|| format!("{} (#{k})", self.name(k)));
-            w.end_large_sessions();
-            if let Some(t) = t {
-                slowest.push((t.elapsed().as_secs_f64(), k));
-                if slowest.len() >= 4 * self.opts.slowest + 64 {
-                    crate::keep_slowest(&mut slowest, self.opts.slowest);
-                }
-            }
+            lock(stats).add(w.stats());
+            buffers = w.into_buffers();
         }
-        lock(stats).add(w.stats());
-        slowest
     }
 
     /// Prints what is being checked every `every` seconds until `finished`.
@@ -337,8 +440,16 @@ fn run<const OVERLAY: bool, const FLAT: bool, L: EnvLoader, F: Fn() -> L + Sync>
         gate: (threads > 1).then(HeavyGate::for_run).map(Arc::new),
         checked: AtomicUsize::new(0),
         errors: Mutex::default(),
+        named: OnceLock::new(),
+        left_out: match opts.keep_going {
+            true => decls.iter().map(|_| AtomicBool::new(false)).collect(),
+            false => Vec::new(),
+        },
         start: Instant::now(),
     };
+    for &k in &opts.not_accepted {
+        run.leave_out_after(k);
+    }
     let stats: Mutex<super::Stats> = Mutex::default();
     let finished = AtomicBool::new(false);
     let mut slowest = Vec::new();
@@ -365,7 +476,7 @@ fn run<const OVERLAY: bool, const FLAT: bool, L: EnvLoader, F: Fn() -> L + Sync>
             let thread = slean_base::thread::Builder::new()
                 .name(format!("slean-kernel-{i}"))
                 .stack_size(crate::limits::STACK_SIZE)
-                .spawn_scoped(s, move || run.work::<OVERLAY, FLAT, L>(i, make(), stats));
+                .spawn_scoped(s, move || run.work::<OVERLAY, FLAT, L>(i, make, stats));
             match thread {
                 Ok(h) => handles.push(h),
                 // The system gives no more: those there are check every declaration (and with none,
@@ -385,9 +496,9 @@ fn run<const OVERLAY: bool, const FLAT: bool, L: EnvLoader, F: Fn() -> L + Sync>
         t.write(&format!("nbe: {:?}\n", *lock(&stats)));
     }
     crate::keep_slowest(&mut slowest, opts.slowest);
-    // Of those after the first wrong one, the ones found meanwhile depend on the threads.
+    // Of those after the first wrong one, or that rest on one, the ones found meanwhile depend on the threads.
     let mut errors = std::mem::take(&mut *lock(&run.errors));
-    errors.retain(|e| !run.after_wrong(e.decl));
+    errors.retain(|e| !run.is_left_out(e.decl));
     // order: a declaration has one error
     errors.sort_by_key(|e| e.decl);
     // Accepted means that every declaration was checked.
@@ -453,7 +564,7 @@ fn recheck_run<const OVERLAY: bool, const FLAT: bool, L: EnvLoader, F: Fn() -> L
         Err(_) => Said::Accept,
     };
     let todo: Vec<usize> = (run.todo.iter().copied())
-        .filter(|&k| !run.after_wrong(k) && first(k) != Said::Nothing)
+        .filter(|&k| !run.is_left_out(k) && first(k) != Said::Nothing)
         .collect();
     let next = AtomicUsize::new(0);
     let one = || {

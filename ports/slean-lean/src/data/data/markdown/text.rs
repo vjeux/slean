@@ -9,8 +9,10 @@ use super::lines::{char_at, pos_at, pos_offset, slice_bytes, subslice_bytes, sub
 use crate::data::data::html::{named_character_reference_q, numeric_character_reference_q};
 use lean_obj::{LString, Nat};
 use lean_types::Prod;
+use lean_types::init::data::string::defs::SliceApi;
 use lean_types::init::data::string::defs::{Slice, SlicePos, StringPos};
 use lean_types::init::data::string::subslice::Subslice;
+use lean_types::init::data::string::subslice::SubsliceApi;
 use lean_types::init::prelude::PosRaw;
 use lean_types::prelude::*;
 
@@ -86,7 +88,7 @@ const MAX_CHARACTER_REFERENCE_LENGTH: usize = 31;
     "_private.Lean.Data.Markdown.Text.0.Lean.Markdown.maxCharacterReferenceLength",
     module = "Lean.Data.Markdown.Text"
 )]
-fn max_character_reference_length() -> Nat {
+pub fn max_character_reference_length() -> Nat {
     Nat::small(MAX_CHARACTER_REFERENCE_LENGTH)
 }
 

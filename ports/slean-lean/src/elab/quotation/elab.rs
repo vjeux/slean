@@ -17,7 +17,7 @@ use super::match_syntax::raw;
 use super::match_syntax::term_kind;
 use super::match_syntax::tsyntax;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
-use lean_types::init::core::{Sum, SumApi as _, SumView};
+use lean_types::init::core::{Sum, SumView};
 use lean_types::init::prelude::{Name, NameView, SourceInfo, Syntax, SyntaxView, TSyntax};
 use lean_types::lean::elab::quotation::{HeadCheck, HeadCheckView};
 use lean_types::lean::exception::Exception;

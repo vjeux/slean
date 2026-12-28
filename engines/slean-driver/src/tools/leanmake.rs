@@ -61,28 +61,11 @@ pub fn main() -> i32 {
     };
     let mut cmd = std::process::Command::new(&plan.program);
     cmd.args(&plan.args).env("PATH", &plan.path);
-    run(cmd, &plan.program)
-}
-
-/// Runs `cmd` in place of this process, as the script's last command does.
-#[cfg(unix)]
-fn run(mut cmd: std::process::Command, program: &std::ffi::OsStr) -> i32 {
-    use std::os::unix::process::CommandExt;
-    let e = cmd.exec();
-    eprintln!("leanmake: {}: {e}", program.to_string_lossy());
-    127
-}
-
-/// Runs `cmd` and exits with its status.
-#[cfg(not(unix))]
-fn run(mut cmd: std::process::Command, program: &std::ffi::OsStr) -> i32 {
-    match cmd.status() {
-        Ok(s) => slean_base::exit_code::of(&s),
-        Err(e) => {
-            eprintln!("leanmake: {}: {e}", program.to_string_lossy());
-            127
-        }
-    }
+    // (as the script's last command does)
+    slean_base::exit_code::in_place(cmd).unwrap_or_else(|e| {
+        eprintln!("leanmake: {}: {e}", plan.program.to_string_lossy());
+        127
+    })
 }
 
 #[cfg(test)]

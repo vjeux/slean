@@ -15,7 +15,10 @@ use crate::data::data::budgeted_cache::{self as budgeted, BudgetedBEq, Found};
 use lean_types::lean::data::budgeted_cache::BudgetedCache;
 use lean_types::lean::data::l_bool::LBool;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
-use lean_types::lean::meta::basic::{ExprConfigCacheKey, FunInfo, InfoCacheKey};
+use lean_types::lean::meta::basic::{
+    ExprConfigCacheKey, ExprConfigCacheKeyApi, FunInfo, InfoCacheKey,
+};
+use slean_base::regions::Kept;
 use slean_leanobj::abi::{heartbeats, set_heartbeats};
 use slean_rt::containers::PersistentHashMapExt;
 use slean_rt::containers::key::{Key, KeyOps, Static};
@@ -164,6 +167,10 @@ impl<C: MetaCache<K, V>, K: Key, V: Value + Clone> Tier<C, K, V> {
 
     /// The entry for `k`: one that the question added, else Meta's. (`made`: [`MetaCache::answers`].)
     fn find(&mut self, k: K, made: &dyn Fn() -> bool) -> Option<V> {
+        looked_up(|| self.compared(k, made))
+    }
+
+    fn compared(&mut self, k: K, made: &dyn Fn() -> bool) -> Option<V> {
         let added = match self.places.is_empty() {
             true => None,
             false => self.places.get_mut(&Static::<K>::OPS.hash(k.as_obj())),
@@ -297,7 +304,7 @@ pub(crate) struct MetaTiers {
 thread_local! {
     /// The caches' entries of a promoted question whose answer stands, until Meta's state is
     /// writable again ([`MetaTiers::flush_kept`]).
-    static KEPT: RefCell<Option<Box<MetaTiers>>> = const { RefCell::new(None) };
+    static KEPT: RefCell<Option<Kept<Box<MetaTiers>>>> = const { RefCell::new(None) };
 }
 
 slean_base::noted! {
@@ -335,7 +342,7 @@ impl MetaTiers {
 
     /// Keeps `self` for [`MetaTiers::flush_kept`].
     pub(crate) fn keep(self: Box<Self>) {
-        KEPT.with(|k| *k.borrow_mut() = Some(self));
+        KEPT.with(|k| *k.borrow_mut() = Some(Kept::new(self)));
     }
 
     /// Drops what an earlier question kept and did not flush.
@@ -346,7 +353,8 @@ impl MetaTiers {
     /// Files in Meta's caches, in `m`, what the kept question's inferences filed, and moves Meta's numbers past those it
     /// took: Lean keeps both whatever the answer (`SavedState.restore` restores no cache, `Core.restore` no name).
     pub(crate) fn flush_kept(m: &mut MetaM<'_>) {
-        if let Some(mut t) = KEPT.with(|k| k.borrow_mut().take()) {
+        let kept = KEPT.with(|k| k.borrow_mut().take());
+        if let Some(mut t) = kept.and_then(Kept::into_held) {
             advance(m, t.numbers.clone());
             t.file(m);
         }
@@ -389,7 +397,7 @@ impl MetaTiers {
         e: ExprId,
     ) -> Option<Expr> {
         match C::BY_OBJECTS {
-            true => encode(chk, e),
+            true => arena_codec::encode_own_key(chk, e),
             false => arena_codec::encode_key(chk, e, &mut self.keys),
         }
     }

@@ -15,20 +15,23 @@ use lean_obj::{LArray, LString, Obj, Shared, Value};
 use lean_types::init::data::format::basic::Format;
 use lean_types::init::prelude::Name;
 use lean_types::init::system::io_error::Error as IoError;
-use lean_types::lean::data::declaration_range::DeclarationRanges;
-use lean_types::lean::data::lsp::basic::LocationLink;
+use lean_types::lean::data::declaration_range::{DeclarationLocationApi, DeclarationRanges};
+use lean_types::lean::data::lsp::basic::{LocationLink, LocationLinkApi};
 use lean_types::lean::data::lsp::basic_aux::{Position as LspPosition, Range};
-use lean_types::lean::data::lsp::internal::{LeanDeclIdent, LeanLocationLink};
+use lean_types::lean::data::lsp::internal::{
+    LeanDeclIdent, LeanDeclIdentApi, LeanLocationLink, LeanLocationLinkApi,
+};
 use lean_types::lean::elab::info_tree::types::{
     CommandInfo, ContextInfo, DelabTermInfo, ErrorNameInfo, FieldInfo, Info, InfoTree, InfoView,
     OptionInfo, TermInfo,
 };
 use lean_types::lean::elab::info_tree::util::InfoWithCtx;
+use lean_types::lean::error_explanation::ErrorExplanationApi;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView, FVarId};
 use lean_types::lean::local_context::LocalContext;
 use lean_types::lean::proj_fns::ProjectionFunctionInfo;
-use lean_types::lean::server::go_to::{GoToContext, GoToKind};
+use lean_types::lean::server::go_to::{GoToContext, GoToContextApi, GoToKind};
 use lean_types::lean::server::utils::DocumentMeta;
 use lean_types::monad::{GoToM, MetaM};
 use lean_types::prelude::*;

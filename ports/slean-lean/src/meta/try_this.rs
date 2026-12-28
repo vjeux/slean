@@ -9,7 +9,7 @@
 use crate::core::rt::core_m::{CoreM, CoreOps as _, CoreResult};
 use crate::core::rt::views::*;
 use lean_obj::{LString, Nat};
-use lean_types::lean::data::lsp::basic::TextEdit;
+use lean_types::lean::data::lsp::basic::{TextEdit, TextEditApi};
 use lean_types::lean::data::position::FileMap;
 use lean_types::lean::message::MessageData;
 use lean_types::lean::meta::try_this::{Suggestion, SuggestionText, SuggestionTextView};

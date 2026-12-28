@@ -12,11 +12,18 @@ use lean_obj::LArray;
 use lean_types::Prod;
 use lean_types::init::data::string::defs::{Slice, SlicePos};
 use lean_types::init::data::string::subslice::Subslice;
+use lean_types::init::data::string::subslice::SubsliceApi;
 use lean_types::lean::data::markdown::block::Raw;
+use lean_types::lean::data::markdown::block::RawApi;
+use lean_types::lean::data::markdown::inline::LinkDestinationApi;
+use lean_types::lean::data::markdown::inline::RefDefApi;
 use lean_types::lean::data::markdown::inline::{LinkTitle, RefDef};
 use lean_types::lean::data::markdown::inline_cursor::InlineCursor;
+use lean_types::lean::data::markdown::inline_cursor::InlineCursorApi;
 use lean_types::lean::data::markdown::inline_source::InlineSource;
+use lean_types::lean::data::markdown::inline_source::InlineSourceApi;
 use lean_types::lean::data::markdown::lines::Lines;
+use lean_types::lean::data::markdown::lines::LinesApi;
 use lean_types::prelude::*;
 
 type LOption<T> = lean_types::Option<T>;
@@ -221,7 +228,7 @@ pub fn parse_link_label_q(s: &Slice, cur: InlineCursor) -> LOption<Prod<Lines, I
     "_private.Lean.Data.Markdown.Parser.RefDef.0.Lean.Markdown.skipRefDefDestGap",
     boxed
 )]
-fn skip_ref_def_dest_gap_q(s: &Slice, cur: InlineCursor) -> LOption<InlineCursor> {
+pub fn skip_ref_def_dest_gap_q(s: &Slice, cur: InlineCursor) -> LOption<InlineCursor> {
     let src = Src::new(s, cur.source());
     match skip_ref_def_dest_gap(&src, Cur::of(&cur)) {
         Some(after) => LOption::some(src.lean_cursor(after, cur.line())),
@@ -234,7 +241,7 @@ fn skip_ref_def_dest_gap_q(s: &Slice, cur: InlineCursor) -> LOption<InlineCursor
     "_private.Lean.Data.Markdown.Parser.RefDef.0.Lean.Markdown.consumeRefDefLineEnd",
     boxed
 )]
-fn consume_ref_def_line_end_q(s: &Slice, cur: InlineCursor) -> LOption<InlineCursor> {
+pub fn consume_ref_def_line_end_q(s: &Slice, cur: InlineCursor) -> LOption<InlineCursor> {
     let src = Src::new(s, cur.source());
     match consume_ref_def_line_end(&src, Cur::of(&cur)) {
         Some(after) => LOption::some(src.lean_cursor(after, cur.line())),
@@ -247,7 +254,10 @@ fn consume_ref_def_line_end_q(s: &Slice, cur: InlineCursor) -> LOption<InlineCur
     "_private.Lean.Data.Markdown.Parser.RefDef.0.Lean.Markdown.parseRefDefTitle?",
     boxed
 )]
-fn parse_ref_def_title_q(s: &Slice, cur: InlineCursor) -> LOption<Prod<LinkTitle, InlineCursor>> {
+pub fn parse_ref_def_title_q(
+    s: &Slice,
+    cur: InlineCursor,
+) -> LOption<Prod<LinkTitle, InlineCursor>> {
     let src = Src::new(s, cur.source());
     match parse_ref_def_title(&src, Cur::of(&cur)) {
         Some((t, after)) => LOption::some(Prod::new(t, src.lean_cursor(after, cur.line()))),
@@ -273,7 +283,7 @@ pub fn parse_link_ref_def_q(
     "_private.Lean.Data.Markdown.Parser.RefDef.0.Lean.Markdown.sourceFrom?",
     boxed
 )]
-fn source_from_q(s: &Slice, source: &InlineSource, p: SlicePos) -> LOption<InlineSource> {
+pub fn source_from_q(s: &Slice, source: &InlineSource, p: SlicePos) -> LOption<InlineSource> {
     LOption::from_option(source_from(s, source, pos_offset(&p)))
 }
 

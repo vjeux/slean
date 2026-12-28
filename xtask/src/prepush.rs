@@ -334,6 +334,8 @@ fn sources(asked: &Asked, since: &str, changed: &[&str]) {
     });
     // spec 014 FR78: the trusted core reads no Lean number with a default.
     asked.ask("lossy-check", || crate::lossy_check::check(root));
+    // spec 043 FR34: who reaches the imports is in the proof's table.
+    asked.ask("import-doors", || crate::import_doors::check(root));
     // spec 006 FR18: nothing answers a question that has an answer, or does what another function does.
     asked.ask("one-answer", || crate::one_answer::pre_push(root, since));
     // spec 044 FR13, FR14, spec 003 FR22: every global and every use of the system has a line that says why no

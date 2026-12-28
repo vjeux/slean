@@ -9,22 +9,22 @@ use crate::compiler_ir::compiler::ir::format::{format_decl, pretty};
 use crate::core::rt::core_m::CoreOps;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
-use lean_types::init::data::format::basic::{Format, FormatApi};
-use lean_types::init::prelude::{Name, NameApi, NameView};
+use lean_types::init::data::format::basic::Format;
+use lean_types::init::prelude::{Name, NameView};
+use lean_types::lean::attributes::ParametricAttributeApi;
 use lean_types::lean::compiler::ir::basic::{Decl, DeclInfoApi, DeclView};
-use lean_types::lean::compiler::ir::compiler_m::{LogEntry, LogEntryView};
+use lean_types::lean::compiler::ir::compiler_m::{LogEntry, LogEntryApi, LogEntryView};
 use lean_types::lean::data::options::Options;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::env_extension::SimplePersistentEnvExtensionDescrApi as _;
 use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::environment::{
-    EnvExtensionApi, LeanEnvironment, OLeanEntries, OLeanEntriesApi, OLeanLevel,
-    PersistentEnvExtension, PersistentEnvExtensionApi,
+    LeanEnvironment, OLeanEntries, OLeanLevel, PersistentEnvExtension,
 };
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
-use lean_types::{List, ListApi, Option as LOption, OptionApi, Prod, ProdApi};
+use lean_types::{List, Option as LOption, Prod};
 use slean_rt::containers::PersistentHashMapExt;
 use slean_rt::containers::name::quick_cmp;
 
@@ -184,6 +184,10 @@ pub(crate) fn decl_of_entries(
         })
     };
     let found = one(ir).or_else(|| one(olean()));
+    if found.is_none() {
+        // (this module may have been found by another name: `f`'s, for `f._boxed`)
+        slean_rt::containers::asked::nobody_has(decl_name);
+    }
     found.map(Decl::from_obj)
 }
 
@@ -203,7 +207,11 @@ pub fn interp_decl_row(
             mod_idx,
         )
     });
-    crate::env::pack_read::find_deferred(&imported, decl_name)
+    let found = crate::env::pack_read::find_deferred(&imported, decl_name);
+    if matches!(found, Some(None)) {
+        slean_rt::containers::asked::nobody_has(decl_name);
+    }
+    found
 }
 
 /// Which of the imported modules' functions are asked about (spec 015 FR92).
@@ -219,11 +227,14 @@ pub enum Which {
 /// spec 015 FR92: how many IR declarations of the name `f` the imported module at place `m` has: more than one where a
 /// function was compiled twice, or where the module declares one under a name that the compiler gave to its own.
 pub fn count_functions(env: &LeanEnvironment, m: usize, f: &Name, which: Which) -> usize {
-    of_ir_entries(env, m, which, |entries| {
+    let count = of_ir_entries(env, m, which, |entries| {
         let n = crate::env::pack_read::count_named(entries, f);
         (n > 0).then_some(n)
-    })
-    .unwrap_or(0)
+    });
+    if count.is_none() {
+        slean_rt::containers::asked::nobody_has(f);
+    }
+    count.unwrap_or(0)
 }
 
 /// spec 015 FR92: whether the imported module at place `m` has two IR declarations of one name ([`count_functions`]).

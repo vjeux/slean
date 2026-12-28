@@ -9,7 +9,7 @@ use crate::core::rt::monad_env::{eval_const, throw_error};
 use crate::elab::macro_arg_util::command_quot;
 use crate::elab::quot::{arg, is_of_kind, name};
 use lean_obj::LString;
-use lean_types::init::prelude::{Name, Preresolved, PreresolvedApi, Syntax};
+use lean_types::init::prelude::{Name, Preresolved, Syntax};
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CommandM;
 use lean_types::prelude::*;

@@ -68,7 +68,8 @@ pub(crate) enum When {
     /// On `main`, all the time: a commit that turns one red comes out at once. A release waits for it, too.
     Cycle,
     /// On `main` alone, all the time, and no release waits for it: whether a value that compiled code gives can prove something false where a
-    /// file asks for that (`native_decide`). Whoever does believes the compiler and all the code it runs, and `#print axioms` says so.
+    /// file asks for that (`native_decide`; whoever does believes the compiler and all the code it runs, and `#print axioms` says so), and how
+    /// long what programs do takes beside stock Lean.
     Main,
     /// Before a release alone (`--release`): what is slow, and what looks a second way at what another check looks at.
     Release,
@@ -135,6 +136,10 @@ pub(crate) const TABLE: Table = &[
     (
         "oracle export-fuzz --seed {seed} --cases 1500",
         Full(Lean, 4, Cycle),
+    ),
+    (
+        "oracle checker-fuzz --seed {seed} --cases 200",
+        Full(Lean, 3, Cycle),
     ),
     (
         "oracle elab-fuzz --strict --no-latest --slean {lean} --seed {seed}",
@@ -255,6 +260,11 @@ pub(crate) const TABLE: Table = &[
         "oracle near-limits --strict --no-latest --slean {lean}",
         Full(Lean, 14, Release),
     ),
+    // Files of Lean's tests, others each time, whose environment is freed and can't be read from then on.
+    (
+        "oracle freed --strict --no-latest --slean {lean} --seed {seed}",
+        Full(Lean, 6, Cycle),
+    ),
     ("oracle depths --slean {lean}", Full(Lean, 6, Cycle)),
     // Lean's tests with a random mistake typed in, whose messages are mostly errors: others each time.
     (
@@ -307,6 +317,12 @@ pub(crate) const TABLE: Table = &[
     ("incr-check", Full(Lake, 4, Cycle)),
     // (an edit in a proof had the editor do every later command again, twice in the week of Dec 27)
     ("incr-check --edits", Full(Lake, 1, Merge)),
+    (
+        "skip-cases --toolchain {toolchain} --stock {stock}",
+        No(
+            "`SLEAN_DEBUG=asked` doesn't know Lean 4.37's tables by module yet, and nothing goes by its records: no build and no edit",
+        ),
+    ),
     // Of the edits whose later commands stay as they were, those that a wrong note of what a command read shows first: no other check before a
     // landing sees an answer that's right and comes late.
     (
@@ -396,6 +412,7 @@ pub(crate) const TABLE: Table = &[
     ("env-check", Full(Code, 1, Merge)),
     ("concurrency-check", Full(Code, 1, Merge)),
     ("lossy-check", Full(Code, 1, Merge)),
+    ("import-doors", Full(Code, 1, Merge)),
     ("one-answer", Full(Code, 1, Merge)),
     ("global-state", Full(Code, 1, Merge)),
     // (What the ports write down of this release's own code: positions, attributes, constants.)
@@ -471,6 +488,9 @@ pub(crate) const TABLE: Table = &[
         "op-bench --costs --toolchain {toolchain}",
         Full(Alone, 7, Cycle),
     ),
+    // The same by the clock alone, which any machine has: those that check `main` count no instructions, and nobody had asked for five days. (A release
+    // is timed beside its own build without a training instead: `release gate --checks training`.)
+    ("op-bench --toolchain {toolchain}", Full(Alone, 7, Main)),
     // What the full check does not run.
     (
         "oracle calls Init,Std,Lean --slean {lean}",
@@ -540,6 +560,7 @@ pub(crate) const TABLE: Table = &[
     ),
     // What makes, measures or pushes something.
     ("abi-gen", Tool),
+    ("alike", Tool),
     ("cdn", Tool),
     ("canary", Tool),
     ("coverage", Tool),
@@ -572,6 +593,7 @@ pub(crate) const TABLE: Table = &[
     ("release", Tool),
     ("rt-bench", Tool),
     ("slean", In("checks.rs")),
+    ("skip-replay", Tool),
     ("slean-pack-toolchain", Tool),
     ("sync-engines", Tool),
     ("tactic-prof", Tool),
@@ -689,6 +711,9 @@ const ASKED_FOR: &[(&str, &str)] = &[
     ("export-diff", "/leanexport "),
     // What it's for: slean's checker and exporter on stock Lean's own library.
     ("oracle lean-core", ": runs on another toolchain: "),
+    // Its program reads stock Lean's library as files that it can free (a pack's region is no file of its own).
+    // (Which directory it's given needn't stand there: a line has the command's first 300 characters, and that comes last.)
+    ("oracle freed", ": runs on another toolchain: "),
     // The files with a mistake that end stock Lean's process so, too: the check has no answer there, and says that they differ where slean's
     // alone ends (spec 040 FR125).
     ("mutant-fuzz", ".lean: stack overflow: "),
@@ -1014,6 +1039,7 @@ const SECONDS: &[(&str, u64)] = &[
     ("global-state", 3),
     ("lossy-check", 2),
     ("env-check", 2),
+    ("import-doors", 3),
     ("spec-check", 1),
     ("one-answer", 1),
     ("stock-names", 1),
@@ -1349,8 +1375,12 @@ pub(crate) fn of_the_cycle(text: &str) -> Result<Vec<Row>, String> {
         let Lit::Int(minutes) = &minutes.lit else {
             return None;
         };
-        let name = asked_of_a_release(&row)?;
-        let round = match word_of(when)?.as_str() {
+        let when = word_of(when)?;
+        let name = match when.as_str() {
+            "Main" => row,
+            _ => asked_of_a_release(&row)?,
+        };
+        let round = match when.as_str() {
             "Cycle" | "Main" => true,
             "Merge" if name.contains("{seed}") => false,
             _ => return None,
@@ -1545,7 +1575,7 @@ fn differs_in_words_alone(root: &Path, base: &str, commit: &str) -> Result<bool,
 /// spec 035 FR34: `row`, a check of the full check's, as a release waits for it: whether slean's answers are right, not how fast they come.
 /// So one that counts instructions beside is asked without that, as a landing's is, and one that only measures isn't asked.
 fn asked_of_a_release(row: &str) -> Option<String> {
-    Some(without_counting(row)).filter(|row| !counts(row))
+    Some(without_counting(row)).filter(|row| !counts(row) && !row.starts_with("op-bench "))
 }
 
 /// Whether what `record` says of its commit is said of the programs of `release`, a commit, too: it's that one, or has the very same files, or comes
@@ -2024,19 +2054,35 @@ fn line(row: &str, what: &Found) -> String {
     line
 }
 
-/// Whether a process that `taskset` starts on one processor stays there: in some containers it ends well and does nothing.
-fn shares_hold() -> bool {
-    let mut one = Command::new("taskset");
-    let said = one.args(["-c", "0", "cat", "/proc/self/status"]).output();
-    let said = said.map(|o| String::from_utf8_lossy(&o.stdout).into_owned());
-    let allowed = |l: &str| l.strip_prefix("Cpus_allowed_list:").map(str::trim) == Some("0");
-    said.is_ok_and(|text| text.lines().any(allowed))
+/// Whether a process that `taskset -c cpus` starts has these processors and no others: in some containers it ends well and does nothing.
+pub(crate) fn stays_on(cpus: &str) -> bool {
+    let status = ["-c", cpus, "cat", "/proc/self/status"];
+    let said = Command::new("taskset").args(status).output();
+    said.is_ok_and(|o| has_no_others(cpus, &String::from_utf8_lossy(&o.stdout)))
+}
+
+/// Whether the processors of `cpus`, a list as `taskset` takes it (`0-7,16`, `0-8:4`), are those of the process whose `/proc/self/status` is `status`.
+fn has_no_others(cpus: &str, status: &str) -> bool {
+    let of = |list: &str| -> Option<BTreeSet<usize>> {
+        let mut all = BTreeSet::new();
+        for part in list.trim().split(',') {
+            let (range, step) = part.split_once(':').unwrap_or((part, "1"));
+            let (from, to) = range.split_once('-').unwrap_or((range, range));
+            let [from, to, step]: [usize; 3] =
+                [from.parse().ok()?, to.parse().ok()?, step.parse().ok()?];
+            all.extend((from..=to).step_by(step.max(1)));
+        }
+        Some(all)
+    };
+    let its = |l: &str| l.strip_prefix("Cpus_allowed_list:").and_then(of);
+    let has = status.lines().find_map(its);
+    has.is_some() && has == of(cpus)
 }
 
 /// The processors of each of [`SIDE_BY_SIDE`]'s lanes, as `taskset` names them, and how many. None where it does nothing.
 fn shares() -> Option<Vec<(String, usize)>> {
     let all = std::thread::available_parallelism().ok()?.get();
-    if all < 48 || !shares_hold() {
+    if all < 48 || !stays_on("0") {
         return None;
     }
     let mut from = 0;
@@ -2094,7 +2140,7 @@ pub(crate) fn no_cores() {
 
 /// spec 040 FR118: what the checks hold at most, in GiB, all of a check's processes together, on 176 processors: the first line whose text
 /// is in the check's own holds for it, and a check without one holds [`LITTLE`]. Each check says at its end what it held ([`Found::gib`]).
-const HOLD: [(&str, u64); 44] = [
+const HOLD: [(&str, u64); 45] = [
     (
         "oracle slean-tests --strict --no-latest --slean {lean} --slean-env SLEAN_DEBUG=recheck",
         64,
@@ -2128,6 +2174,8 @@ const HOLD: [(&str, u64); 44] = [
     // (one alone takes 9 with stock Lean)
     ("oracle hard-files", 60),
     ("oracle near-limits", 100),
+    // (each holds the library's files twice)
+    ("oracle freed", 60),
     ("oracle depths", 36),
     ("oracle options", 60),
     ("oracle edits", 20),
@@ -2185,7 +2233,7 @@ enum Needs {
 }
 
 /// The checks that need none.
-const WITHOUT: [&str; 20] = [
+const WITHOUT: [&str; 21] = [
     "oracle ir-ownership",
     "oracle registers",
     "spec-check",
@@ -2194,6 +2242,7 @@ const WITHOUT: [&str; 20] = [
     "env-check",
     "concurrency-check",
     "lossy-check",
+    "import-doors",
     "one-answer",
     "global-state",
     "abi-verify",
@@ -2210,7 +2259,8 @@ const WITHOUT: [&str; 20] = [
 
 /// The checks that go by what a release's build alone has: its time and instructions ([`counts`]), its own core library, how a
 /// process of it ends (it can't unwind), how deep its stack is and what it counts as heartbeats.
-const AS_RELEASED: [&str; 14] = [
+const AS_RELEASED: [&str; 15] = [
+    "op-bench",
     "small-modules-over-mathlib",
     "oracle lean-tests",
     "oracle library",
@@ -2241,7 +2291,7 @@ fn needs(row: &str) -> Needs {
 
 /// What `row` says of itself when it goes by counted instructions, which `perf` doesn't count on every machine.
 pub(crate) fn counts(row: &str) -> bool {
-    let measures = ["startup", "perf ", "op-bench "];
+    let measures = ["startup", "perf "];
     row.contains(" --costs") || measures.iter().any(|m| row.starts_with(m))
 }
 
@@ -2617,6 +2667,32 @@ mod tests {
     fn dispatched() -> BTreeMap<&'static str, &'static str> {
         let arm = |l: &'static str| l.trim().strip_prefix("Some(\"")?.split_once("\") => ");
         include_str!("main.rs").lines().filter_map(arm).collect()
+    }
+
+    /// spec 040 FR69: a pin is asked after, not believed: a process has the processors that `taskset` was given or it hasn't, whichever way the list says it.
+    #[test]
+    fn a_pin_that_does_nothing_is_seen() {
+        let status =
+            |cpus: &str| format!("Name:\tcat\nCpus_allowed:\tff\nCpus_allowed_list:\t{cpus}\n");
+        for (asked, has) in [
+            ("0", "0"),
+            ("0-7", "0-7"),
+            ("0,2,4", "0,2,4"),
+            ("0-3,4-7", "0-7"),
+            ("0-8:4", "0,4,8"),
+        ] {
+            assert!(has_no_others(asked, &status(has)), "{asked} {has}");
+        }
+        for (asked, has) in [
+            ("0-7", "0-175"),
+            ("0", "0-1"),
+            ("0-7", "0-6"),
+            ("all", "0-7"),
+            ("0-7", ""),
+        ] {
+            assert!(!has_no_others(asked, &status(has)), "{asked} {has}");
+        }
+        assert!(!has_no_others("0", ""), "nothing was started");
     }
 
     /// spec 004 FR89: the cycle's checks are read off a commit's own checks.rs: of this one all that the table has for `main`, those that measure
@@ -2997,7 +3073,7 @@ mod tests {
     fn a_landing_waits_for_one_short_list() {
         let list: Vec<&str> = rows(|w| w == Merge).map(|(_, row, _)| row).collect();
         let without = list.iter().filter(|r| needs(r) == Needs::None).count();
-        assert_eq!((list.len(), without), (32, 14), "{list:?}");
+        assert_eq!((list.len(), without), (33, 15), "{list:?}");
         assert!(!list.iter().any(|row| counts(row)), "{list:?}");
         for row in ["lints", "lake-tests-check", "oracle soundness-fuzz"] {
             assert!(list.contains(&row), "{row}: {list:?}");
@@ -3083,7 +3159,7 @@ mod tests {
         );
         assert!(both.len() == 21, "{both:?}");
         assert_eq!(
-            of(&["README.md", "specs/010-runtime/spec.md"]),
+            of(&["README.md", "site/style.css", "specs/010-runtime/spec.md"]),
             Vec::<String>::new()
         );
         // A file of no place: every landing's list, with the tests of its crate and xtask's.
@@ -4028,6 +4104,15 @@ mod tests {
             "Rust panic",
         ];
         assert_eq!(ends.map(of), [0, 0, 0, 0, 1]);
+        // (a program that reads what it has freed is what `oracle freed` looks for)
+        let freed = |how: &str| {
+            let left = format!(
+                "7 in /l/tests/elab: /t/bin/lean --run /w/freed.lean /l/tests/elab/a.lean /s/li: {how}: /s/lib/lean\n"
+            );
+            crashes("oracle freed --strict", &left).len()
+        };
+        let ends = ["runs on another toolchain", "ended by a signal"];
+        assert_eq!(ends.map(freed), [0, 1]);
         let found = Found {
             right: false,
             said: "1 process(es) crashed".into(),

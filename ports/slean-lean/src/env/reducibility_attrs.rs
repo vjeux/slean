@@ -4,21 +4,20 @@
 //! local state, the status writes, and the attribute handler's checks (`validate`, `addAttr`).
 
 use crate::data::monad::Dict;
-use crate::env::environment::{add_entry, get_module_entries, get_module_idx_for_q};
+use crate::env::environment::{add_entry, get_module_idx_for_q, module_entries_for_names};
 use crate::env::scoped_env_extension as scoped;
 use lean_obj::{LArray, LString, LeanLazy, Obj, Value};
-use lean_types::init::prelude::{Inhabited, InhabitedApi, Monad, Name};
+use lean_types::init::prelude::{Inhabited, Monad, Name};
 use lean_types::lean::data::s_map::SMap;
 use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::environment::{
-    EnvExtensionApi, LeanEnvironment, MonadEnv, MonadEnvApi, OLeanLevel, PersistentEnvExtension,
-    PersistentEnvExtensionApi,
+    LeanEnvironment, MonadEnv, OLeanLevel, PersistentEnvExtension,
 };
 use lean_types::lean::reducibility_attrs::ReducibilityStatus;
-use lean_types::lean::scoped_env_extension::{ScopedEnvExtension, ScopedEnvExtensionApi};
+use lean_types::lean::scoped_env_extension::ScopedEnvExtension;
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::prelude::*;
-use lean_types::{Boxed, BoxedApi, Prod, ProdApi};
+use lean_types::{Boxed, Prod};
 use slean_rt::containers::name::quick_cmp;
 use slean_rt::containers::{SMapExt, TreeMapExt};
 use std::cmp::Ordering;
@@ -139,7 +138,7 @@ pub fn reducibility_status_in(
 ) -> ReducibilityStatus {
     let inst = Inhabited::mk(CORE_DEFAULT.get().clone());
     let es = slean_record::unrecorded(|| {
-        get_module_entries(inst, core_ext(), env, idx, OLeanLevel::Exported)
+        module_entries_for_names(inst, core_ext(), env, idx, OLeanLevel::Exported)
     });
     bin_search(&es, n)
         .map(|p| status_of(Prod::<Name, Obj>::cast_ref(p).snd()))
@@ -258,7 +257,7 @@ pub mod handler {
     use lean_types::lean::attributes::AttributeKind;
     use lean_types::lean::declaration::{ConstantInfo, ConstantInfoView};
     use lean_types::lean::exception::Exception;
-    use lean_types::lean::message::{MessageData, MessageDataApi};
+    use lean_types::lean::message::MessageData;
     use lean_types::monad::CoreM;
 
     fn env_of(m: &CoreM<'_>) -> LeanEnvironment {

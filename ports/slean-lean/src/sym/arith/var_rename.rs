@@ -10,7 +10,7 @@ use lean_obj::Nat;
 use lean_types::init::grind::ring::comm_solver::{
     Expr, ExprView, Mon, MonView, Poly, PolyView, Power,
 };
-use lean_types::lean::meta::tactic::grind::var_rename::VarRename;
+use lean_types::lean::meta::tactic::grind::var_rename::{VarRename, VarRenameApi};
 use lean_types::prelude::*;
 use slean_rt::containers::HashMapExt;
 

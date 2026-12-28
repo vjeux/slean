@@ -6,8 +6,8 @@
 
 use lean_obj::{LString, LeanLazy};
 use lean_types::List;
-use lean_types::lean::expr::{Expr, ExprApi};
-use lean_types::lean::level::{Level, LevelApi};
+use lean_types::lean::expr::Expr;
+use lean_types::lean::level::Level;
 use lean_types::prelude::*;
 
 macro_rules! strings {

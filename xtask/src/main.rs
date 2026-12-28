@@ -2,6 +2,7 @@
 
 mod abi;
 mod abi_gen;
+mod alike;
 mod alloc_stress;
 mod any_cpu;
 mod aot_bench;
@@ -17,6 +18,7 @@ mod canary;
 mod catch_check;
 mod cdn;
 mod cdn_consumer_check;
+mod checker_fuzz;
 mod checks;
 mod commits;
 mod compiler_diff;
@@ -52,6 +54,7 @@ mod grammar_gen_init;
 mod grammar_gen_pp;
 mod handed_on;
 mod ide_smoke;
+mod import_doors;
 mod import_plans;
 mod incr_check;
 mod incr_lake;
@@ -98,7 +101,6 @@ mod lsp_replay;
 mod lsp_wait;
 mod macho;
 mod mathlib_edits;
-mod mbe;
 mod merge_lines;
 mod module_ab;
 mod module_init;
@@ -145,6 +147,8 @@ mod scoreboard;
 mod send_sync_check;
 mod session_stress;
 mod shared_lib;
+mod skip_cases;
+mod skip_replay;
 mod slean_format;
 mod small_modules;
 mod snapshot;
@@ -244,6 +248,7 @@ fn usage() -> String {
         incr_check::USAGE,
         ide_smoke::USAGE,
         module_ab::USAGE,
+        alike::USAGE,
         lsp_replay::OPEN_USAGE,
         lsp_wait::USAGE,
         record_report::USAGE,
@@ -257,6 +262,9 @@ fn usage() -> String {
         terms_check::USAGE,
         stale_native::USAGE,
         mathlib_edits::USAGE,
+        import_doors::USAGE,
+        skip_replay::USAGE,
+        skip_cases::USAGE,
         small_modules::USAGE,
         lake_tests::USAGE,
         errors_alone::USAGE,
@@ -312,8 +320,12 @@ const ACTING: &[&str] = &[
     "lake-smoke",
     "land",
     "mathlib-edit-check",
+    "skip-replay",
+    "skip-cases",
+    "import-doors",
     "small-modules-over-mathlib",
     "module-ab",
+    "alike",
     "parallel-places",
     "pre-push",
     "undone",
@@ -506,6 +518,7 @@ fn main() {
         Some("concurrency-check") => concurrency_check::run(args),
         Some("lints") => lints::run(args),
         Some("lossy-check") => lossy_check::run(args),
+        Some("import-doors") => import_doors::run_cmd(args),
         Some("one-answer") => one_answer::run(args),
         Some("lowering-diff") => lowering_diff::run(args),
         Some("global-state") => global_state::run(args),
@@ -518,6 +531,7 @@ fn main() {
         Some("mutant-fuzz") => mutant_fuzz::run_cmd(args),
         Some("incr-check") => incr_check::run_cmd(args),
         Some("module-ab") => module_ab::run_cmd(args),
+        Some("alike") => alike::run_cmd(args),
         Some("lsp-open") => lsp_replay::open_cmd(args),
         Some("lsp-wait") => lsp_wait::run_cmd(args),
         Some("ide-smoke") => ide_smoke::run_cmd(args),
@@ -540,6 +554,8 @@ fn main() {
         Some("terms-check") => terms_check::run_cmd(args),
         Some("stale-native-check") => stale_native::run_cmd(args),
         Some("mathlib-edit-check") => mathlib_edits::run_cmd(args),
+        Some("skip-replay") => skip_replay::run_cmd(args),
+        Some("skip-cases") => skip_cases::run_cmd(args),
         Some("small-modules-over-mathlib") => small_modules::run_cmd(args),
         Some("lake-tests-check") => lake_tests::run_cmd(args),
         Some("lake-smoke") => lake_smoke::cli(args),

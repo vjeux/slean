@@ -10,9 +10,11 @@
 //!
 //! Safe code over MetaM, lean-types views and lean-containers; entries from export!.
 
+use crate::data::vocab::expr::app_fn;
 use crate::grind::normalize_pattern::{
     St, is_candidate_symbol, normalize, symbol_priorities_get_prio,
 };
+use crate::meta_match::util::get_app_args as app_args;
 /// The `EMatchTheorem` items this file calls (their ports and option globals).
 mod emt {
     pub use crate::grind::e_match_theorem::log_pattern_when;
@@ -33,7 +35,7 @@ use lean_types::lean::meta::tactic::grind::e_match_theorem::{
 };
 use lean_types::lean::meta::tactic::grind::extension::SymbolPriorities;
 use lean_types::lean::meta::tactic::grind::extension::{
-    EMatchTheorem, EMatchTheoremApi, EMatchTheoremKind, EMatchTheoremKindView,
+    EMatchTheorem, EMatchTheoremKind, EMatchTheoremKindView,
 };
 use lean_types::lean::meta::tactic::grind::theorems::Origin;
 use lean_types::lean_std::data::hash_set::basic::HashSet;
@@ -67,25 +69,6 @@ fn trace(
 
 fn is_rethrown(ex: &lean_types::lean::exception::Exception) -> bool {
     crate::env::exception::is_interrupt(ex) || crate::env::core_m::is_runtime(ex.clone())
-}
-
-fn app_fn(e: &Expr) -> &Expr {
-    let mut f = e;
-    while let ExprView::App { r#fn, .. } = f.view() {
-        f = r#fn;
-    }
-    f
-}
-
-fn app_args(e: &Expr) -> Vec<Expr> {
-    let mut args = Vec::new();
-    let mut f = e;
-    while let ExprView::App { r#fn, arg } = f.view() {
-        args.push(arg.clone());
-        f = r#fn;
-    }
-    args.reverse();
-    args
 }
 
 fn is_support(k: &PatternArgKind) -> bool {

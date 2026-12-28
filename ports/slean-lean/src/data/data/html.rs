@@ -5,6 +5,7 @@
 //! Lean/Data/Html/Printer.lean (`render` and its work-item stack).
 
 use lean_obj::LString;
+use lean_types::init::core::ForInStepApi;
 use lean_types::prelude::*;
 
 type LOption<T> = lean_types::Option<T>;
@@ -2206,7 +2207,7 @@ fn digit(c: char) -> Option<u32> {
     "_private.Lean.Data.Html.CharRef.0.Lean.Html.numericCharacterReference?.digit?",
     boxed
 )]
-fn numeric_character_reference_q_digit_q(c: char) -> LOption<lean_obj::Nat> {
+pub fn numeric_character_reference_q_digit_q(c: char) -> LOption<lean_obj::Nat> {
     LOption::from_option(digit(c).map(|d| lean_obj::Nat::small(d as usize)))
 }
 /// `numericCharacterReference?.numeric radix ref i`: the number that the digits of `ref` (bytes
@@ -2235,7 +2236,7 @@ fn numeric(radix: u64, b: &[u8], mut i: usize) -> Option<u64> {
     "_private.Lean.Data.Html.CharRef.0.Lean.Html.numericCharacterReference?.numeric",
     boxed
 )]
-fn numeric_character_reference_q_numeric(
+pub fn numeric_character_reference_q_numeric(
     radix: &lean_obj::Nat,
     r: &LString,
     i: lean_types::init::prelude::PosRaw,
@@ -2286,7 +2287,7 @@ fn scalar(n: u64) -> Option<LString> {
     "_private.Lean.Data.Html.CharRef.0.Lean.Html.characterReference?.scalar?",
     boxed
 )]
-fn character_reference_q_scalar_q(n: &lean_obj::Nat) -> LOption<LString> {
+pub fn character_reference_q_scalar_q(n: &lean_obj::Nat) -> LOption<LString> {
     LOption::from_option(n.to_u64().and_then(scalar))
 }
 /// `characterReference? ref`: a numeric reference's character (`scalar?`), else a named one's.

@@ -1,0 +1,168 @@
+Environments that a program imports, frees (`freeRegions`), and whose files it then writes over, as eighteen modules of one build do in one
+process. What slean keeps of an environment for as long as a module's run lasts is let go of when the run ends, after the free: then its objects'
+counts may lie in the bytes of another file. (Red first: 23 of 40 builds ended by a signal with slean
+1.24.0, and in the editor 4 of 6 such files had no messages, since their worker had ended; none of 40 and none of 12 with the repair.)
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Uses"]
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+
+[[lean_lib]]
+name = "Uses"
+globs = ["Uses.+"]
+--! file Adv/Read.lean
+import Lean
+namespace Adv
+opaque f : Nat → Nat
+axiom f1 (n : Nat) : f (f n) = f n
+axiom f2 (n : Nat) : f (n * 2) = n
+attribute [simp] f1 f2
+class K (α : Type) where n : Nat
+instance : K Nat := ⟨1⟩
+instance [K α] : K (List α) := ⟨3⟩
+end Adv
+open Lean
+/-- Writes this module as `Copy<n>` into the directory `own`, imports that with its extensions, asks for its lemmas and instances, frees the environment, and then
+writes over the file: with nothing, with other bytes, or not at all. -/
+unsafe def Adv.overUnsafe (env : Environment) (n : Nat) : IO String := do
+  let dir : System.FilePath := ".lake" / "own" / s!"{n}"
+  let m := Name.mkSimple s!"Copy{n}"
+  IO.FS.createDirAll dir
+  let file := dir / s!"{m}.olean"
+  writeModule env file
+  searchPathRef.modify (· ++ [dir])
+  enableInitializersExecution
+  let says ← do
+    let env ← importModules (loadExts := true) #[{ module := m }] {}
+    let lemmas := (Meta.simpExtension.getState env).lemmaNames.fold (fun n _ => n + 1) 0
+    let instances := (Meta.instanceExtension.getState env).instanceNames.foldl (fun n _ _ => n + 1) 0
+    let says := s!"{decide (lemmas > 1000)} {decide (instances > 1000)}"
+    env.freeRegions
+    pure says
+  match n % 3 with
+  | 0 => IO.FS.writeFile file ""
+  | 1 =>
+    let size := (← file.metadata).byteSize.toNat
+    let h ← IO.FS.Handle.mk file .readWrite
+    h.write (ByteArray.mk (Array.replicate size 1))
+    h.flush
+  | _ => pure ()
+  return says
+@[implemented_by Adv.overUnsafe] opaque Adv.over (env : Environment) (n : Nat) : IO String
+--! alone Adv/Read.lean
+--! file Uses/U10.lean
+import Adv.Read
+open Lean Elab Command
+run_cmd logInfo (← Adv.over (← getEnv) 10)
+example : Adv.f (Adv.f 3) = Adv.f 3 := by simp
+#eval (3 : Nat)
+--! file Uses/U11.lean
+import Adv.Read
+open Lean Elab Command
+run_cmd logInfo (← Adv.over (← getEnv) 11)
+example : Adv.f (Adv.f 3) = Adv.f 3 := by simp
+#eval (3 : Nat)
+--! file Uses/U12.lean
+import Adv.Read
+open Lean Elab Command
+run_cmd logInfo (← Adv.over (← getEnv) 12)
+example : Adv.f (Adv.f 3) = Adv.f 3 := by simp
+#eval (3 : Nat)
+--! file Uses/U13.lean
+import Adv.Read
+open Lean Elab Command
+run_cmd logInfo (← Adv.over (← getEnv) 13)
+example : Adv.f (Adv.f 3) = Adv.f 3 := by simp
+#eval (3 : Nat)
+--! file Uses/U14.lean
+import Adv.Read
+open Lean Elab Command
+run_cmd logInfo (← Adv.over (← getEnv) 14)
+example : Adv.f (Adv.f 3) = Adv.f 3 := by simp
+#eval (3 : Nat)
+--! file Uses/U15.lean
+import Adv.Read
+open Lean Elab Command
+run_cmd logInfo (← Adv.over (← getEnv) 15)
+example : Adv.f (Adv.f 3) = Adv.f 3 := by simp
+#eval (3 : Nat)
+--! file Uses/U16.lean
+import Adv.Read
+open Lean Elab Command
+run_cmd logInfo (← Adv.over (← getEnv) 16)
+example : Adv.f (Adv.f 3) = Adv.f 3 := by simp
+#eval (3 : Nat)
+--! file Uses/U17.lean
+import Adv.Read
+open Lean Elab Command
+run_cmd logInfo (← Adv.over (← getEnv) 17)
+example : Adv.f (Adv.f 3) = Adv.f 3 := by simp
+#eval (3 : Nat)
+--! file Uses/U18.lean
+import Adv.Read
+open Lean Elab Command
+run_cmd logInfo (← Adv.over (← getEnv) 18)
+example : Adv.f (Adv.f 3) = Adv.f 3 := by simp
+#eval (3 : Nat)
+--! file Uses/U19.lean
+import Adv.Read
+open Lean Elab Command
+run_cmd logInfo (← Adv.over (← getEnv) 19)
+example : Adv.f (Adv.f 3) = Adv.f 3 := by simp
+#eval (3 : Nat)
+--! file Uses/U20.lean
+import Adv.Read
+open Lean Elab Command
+run_cmd logInfo (← Adv.over (← getEnv) 20)
+example : Adv.f (Adv.f 3) = Adv.f 3 := by simp
+#eval (3 : Nat)
+--! file Uses/U21.lean
+import Adv.Read
+open Lean Elab Command
+run_cmd logInfo (← Adv.over (← getEnv) 21)
+example : Adv.f (Adv.f 3) = Adv.f 3 := by simp
+#eval (3 : Nat)
+--! file Uses/U22.lean
+import Adv.Read
+open Lean Elab Command
+run_cmd logInfo (← Adv.over (← getEnv) 22)
+example : Adv.f (Adv.f 3) = Adv.f 3 := by simp
+#eval (3 : Nat)
+--! file Uses/U23.lean
+import Adv.Read
+open Lean Elab Command
+run_cmd logInfo (← Adv.over (← getEnv) 23)
+example : Adv.f (Adv.f 3) = Adv.f 3 := by simp
+#eval (3 : Nat)
+--! file Uses/U24.lean
+import Adv.Read
+open Lean Elab Command
+run_cmd logInfo (← Adv.over (← getEnv) 24)
+example : Adv.f (Adv.f 3) = Adv.f 3 := by simp
+#eval (3 : Nat)
+--! file Uses/U25.lean
+import Adv.Read
+open Lean Elab Command
+run_cmd logInfo (← Adv.over (← getEnv) 25)
+example : Adv.f (Adv.f 3) = Adv.f 3 := by simp
+#eval (3 : Nat)
+--! file Uses/U26.lean
+import Adv.Read
+open Lean Elab Command
+run_cmd logInfo (← Adv.over (← getEnv) 26)
+example : Adv.f (Adv.f 3) = Adv.f 3 := by simp
+#eval (3 : Nat)
+--! file Uses/U27.lean
+import Adv.Read
+open Lean Elab Command
+run_cmd logInfo (← Adv.over (← getEnv) 27)
+example : Adv.f (Adv.f 3) = Adv.f 3 := by simp
+#eval (3 : Nat)
+--! probe
+example : Adv.f (Adv.f 3) = Adv.f 3 := by simp
+--! step built again from nothing
+--! clean

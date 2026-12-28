@@ -600,6 +600,15 @@ impl Owned {
         ))
     }
 
+    /// The `IO` error of a call that Lean's runtime makes of the system itself, about the file `name`, if any: decoded from its `errno` on Unix; on Windows `code` is
+    /// what `GetLastError` said, and that number is all that the user error there says.
+    pub fn io_system_error(code: i32, name: Option<&dyn AsObj>) -> Owned {
+        match cfg!(windows) {
+            true => Owned::io_user_error(&(code as u32).to_string()),
+            false => Owned::io_os_error(code, name),
+        }
+    }
+
     /// An `IO` error decoded from the libuv error `uv` (a negated `errno`) about the file `name`, if
     /// any (`lean_decode_uv_error`).
     pub fn io_uv_error(uv: i32, name: Option<&dyn AsObj>) -> Owned {
@@ -727,16 +736,20 @@ fn file_name(name: Borrowed<'_>) -> OwnedString {
         .unwrap_or_else(|| OwnedString::new(b""))
 }
 
-/// The `errno` of an OS error of `std` (a Win32 error mapped to its `errno`, as Lean's runtime).
+/// The `errno` of an OS error of `std` where Lean's runtime calls the C library: on Windows, what that makes of the error.
 pub fn errno_of(e: &std::io::Error) -> i32 {
-    #[cfg(unix)]
-    {
-        e.raw_os_error().unwrap_or(libc::EIO)
-    }
+    let code = e.raw_os_error();
     #[cfg(windows)]
-    {
-        crate::io::win32_to_errno(e.raw_os_error().unwrap_or(0) as u32)
-    }
+    let code = code.map(|code| crate::win_errors::crt_errno(code as u32));
+    code.unwrap_or(libc::EIO)
+}
+
+/// The `errno` of an OS error of `std` where Lean's runtime calls libuv: on Windows, the one of the code that libuv makes of the error.
+pub fn uv_errno_of(e: &std::io::Error) -> i32 {
+    let code = e.raw_os_error();
+    #[cfg(windows)]
+    let code = code.map(|code| crate::win_errors::uv_errno(code as u32));
+    code.unwrap_or(libc::EIO)
 }
 
 /// Scalars arrive and return as they are.

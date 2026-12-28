@@ -13,7 +13,7 @@ use lean_types::lean::attributes::AttributeKind;
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::exception::Exception;
-use lean_types::lean::message::{MessageData, MessageDataApi as _};
+use lean_types::lean::message::MessageData;
 use lean_types::monad::{CoreFamily, CoreM};
 use lean_types::prelude::*;
 

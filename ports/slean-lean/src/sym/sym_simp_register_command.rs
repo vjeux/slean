@@ -6,9 +6,8 @@
 
 use lean_obj::{LArray, LString, Nat, Value as _};
 use lean_types::init::prelude::{
-    Context, ContextApi as _, Exception, ExceptionApi as _, Name, Preresolved, PreresolvedApi as _,
-    Result as MacroResult, ResultApi as _, SourceInfo, SourceInfoApi as _, State, Syntax,
-    SyntaxApi as _, SyntaxView, TSyntax,
+    Context, ContextApi as _, Exception, Name, Preresolved, Result as MacroResult, SourceInfo,
+    State, Syntax, SyntaxView, TSyntax,
 };
 use lean_types::prelude::*;
 use slean_init::core_data::init::meta::defs::quote_name;

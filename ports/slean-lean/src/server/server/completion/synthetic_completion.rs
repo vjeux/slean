@@ -10,18 +10,14 @@ use lean_obj::{LArray, LString, Nat, Value};
 use lean_types::Option as LOption;
 use lean_types::init::prelude::{Name, PosRaw, Syntax, SyntaxView};
 use lean_types::lean::data::persistent_array::PersistentArray;
-use lean_types::lean::data::position::{FileMap, FileMapApi as _, Position, PositionApi as _};
+use lean_types::lean::data::position::{FileMap, Position};
 use lean_types::lean::elab::info_tree::types::{
-    CommandContextInfoApi as _, CompletionInfo, CompletionInfoApi as _, ContextInfo,
-    ContextInfoApi as _, Info, InfoTree, InfoTreeView, InfoView, PartialContextInfoView,
-    TermInfoApi as _,
+    CompletionInfo, ContextInfo, Info, InfoTree, InfoTreeView, InfoView, PartialContextInfoView,
 };
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::server::completion::completion_utils::{
-    ContextualizedCompletionInfo, ContextualizedCompletionInfoApi as _, HoverInfo,
-    HoverInfoApi as _,
+    ContextualizedCompletionInfo, HoverInfo, HoverInfoApi as _,
 };
-use lean_types::lean::syntax::RangeApi as _;
 use lean_types::prelude::*;
 use slean_base::chars::is_whitespace;
 

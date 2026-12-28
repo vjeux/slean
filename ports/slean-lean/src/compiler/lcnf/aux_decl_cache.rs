@@ -4,7 +4,7 @@
 
 use lean_obj::Obj;
 use lean_types::init::prelude::Name;
-use lean_types::lean::compiler::lcnf::basic::{Decl, DeclApi as _, Purity, SignatureApi as _};
+use lean_types::lean::compiler::lcnf::basic::{Decl, Purity};
 use lean_types::lean::exception::Exception;
 use lean_types::monad::{CompilerM, CoreM};
 use lean_types::prelude::*;

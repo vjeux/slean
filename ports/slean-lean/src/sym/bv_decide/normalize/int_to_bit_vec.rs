@@ -7,11 +7,7 @@
 use crate::sym::bv_decide::normalize::basic::{map_simp_hyps, target_mvar_id, with_mvar_context};
 use lean_obj::{Nat, Obj};
 use lean_types::lean::exception::Exception;
-use lean_types::lean::meta::sym::simp::simp_m::{Config, ConfigApi, Methods, MethodsApi};
-use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
-    PreProcessContextApi, PreProcessStateApi,
-};
-use lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfigApi;
+use lean_types::lean::meta::sym::simp::simp_m::{Config, Methods};
 use lean_types::monad::PreProcessM;
 use lean_types::prelude::*;
 

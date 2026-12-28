@@ -8,10 +8,7 @@
 use crate::core::rt::names::name;
 use crate::pp::delab_basic::get_expr;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
-use lean_types::init::prelude::{
-    Name, NameApi, SourceInfo, Syntax, SyntaxApi, TSyntax, TSyntaxApi,
-};
-use lean_types::lean::core_m::ContextApi as _;
+use lean_types::init::prelude::{Name, SourceInfo, Syntax, TSyntax};
 use lean_types::lean::expr::ExprView;
 use lean_types::lean::level::{Level, LevelView};
 use lean_types::monad::DelabM;
@@ -224,7 +221,7 @@ pub mod entries {
 
 use lean_types::lean::expr::{Expr, Literal, LiteralView};
 use lean_types::lean::pretty_printer::delaborator::basic::ContextApi as DelabContextApi;
-use lean_types::lean::sub_expr::{SubExpr, SubExprApi};
+use lean_types::lean::sub_expr::SubExpr;
 
 fn none_info() -> SourceInfo {
     use lean_types::init::prelude::SourceInfoApi;
@@ -1158,7 +1155,7 @@ pub mod entries7 {
 // ---------------------------------------------------------------------------------------------
 // Coercions and lazy binary operators
 
-use lean_types::lean::meta::coe_attr::{CoeFnInfo, CoeFnInfoApi, CoeFnType};
+use lean_types::lean::meta::coe_attr::{CoeFnInfo, CoeFnType};
 
 /// `coeDelaborator.delabHead info nargs insertExplicit`.
 fn coe_delab_head(m: &mut DelabM<'_>, info: &CoeFnInfo, nargs: usize, insert_explicit: bool) -> RS {

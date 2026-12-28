@@ -20,8 +20,8 @@ lean_obj::export! {
     // lean.h's inlines behind `Literal.natHash`, `mixHash32` and `UInt64.mulMod`, as symbols for the
     // code that calls an extern by name (the JIT)
     native fn lean_nat_hash(a: &lean_obj::Nat) -> u64 = crate::nat::big_hash;
-    native fn lean_uint32_mix_hash(h: u32, k: u32) -> u32 = slean_rt::lean::lean_uint32_mix_hash;
-    native fn lean_uint64_mul_mod(a: u64, b: u64, modulus: u64) -> u64 = slean_rt::lean::lean_uint64_mul_mod;
+    native fn lean_uint32_mix_hash(h: u32, k: u32) -> u32 = slean_rt_core::lean::lean_uint32_mix_hash;
+    native fn lean_uint64_mul_mod(a: u64, b: u64, modulus: u64) -> u64 = slean_rt_core::lean::lean_uint64_mul_mod;
 }
 
 lean_obj::export! {

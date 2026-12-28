@@ -308,8 +308,9 @@ pub(crate) const FORBID: &[&str] = &[
     "slean-frontend",
 ];
 
-/// Tier-2 glue crates: files of lean-obj macro invocations only (spec 003).
-pub(crate) const GLUE: &[&str] = &["lean-glue"];
+/// Tier-2 glue crates: files of lean-obj macro invocations only (spec 003), or of what lean-abi writes from slean-lean's
+/// `#[lean_export]` attributes, as the macro does (spec 016 FR19).
+pub(crate) const GLUE: &[&str] = &["lean-glue", "slean-lean-capi"];
 
 /// The crate roots of `crate_dir` that must say `#![forbid(unsafe_code)]`: `src/lib.rs`, and the
 /// binaries' roots (`src/main.rs` and `src/bin/*.rs`, unless the manifest says `autobins = false`,
@@ -655,7 +656,8 @@ fn glue_violations(text: &str) -> Vec<(usize, &'static str)> {
                 || code.starts_with("lean_obj::import!")
                 || code.starts_with("lean_obj::global!")
                 || code.starts_with("lean_obj::export!")
-                || code.starts_with("lean_obj::trampoline!");
+                || code.starts_with("lean_obj::trampoline!")
+                || code == "include!(concat!(env!(\"OUT_DIR\"), \"/entries.rs\"));";
             if !ok {
                 out.push((i + 1, "not a macro invocation"));
             }
@@ -736,6 +738,10 @@ mod tests {
     fn glue_files_hold_macro_invocations_only() {
         let ok = "// generated\n//! doc\n\nlean_obj::import! {\n    /// d\n    pub fn f(a: lean_obj::Obj) -> lean_obj::Obj = \"l_f\";\n}\n";
         assert!(glue_violations(ok).is_empty());
+        let written =
+            "#![allow(non_snake_case)]\n\ninclude!(concat!(env!(\"OUT_DIR\"), \"/entries.rs\"));\n";
+        assert!(glue_violations(written).is_empty());
+        assert_eq!(glue_violations("include!(\"mine.rs\");\n").len(), 1);
         let bad = "pub fn g() {}\nlean_obj::global! {\n    unsafe { x }\n}\n";
         assert_eq!(
             glue_violations(bad).iter().map(|v| v.0).collect::<Vec<_>>(),

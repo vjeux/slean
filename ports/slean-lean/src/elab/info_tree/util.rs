@@ -22,7 +22,9 @@ use lean_types::lean::data::position::FileMap;
 use lean_types::lean::elab::info_tree::types::{
     CompletionInfo, ContextInfo, Info, InfoTree, InfoTreeView, InfoView,
 };
-use lean_types::lean::elab::info_tree::util::{GoalsAtResult, HoverableInfoPrio, InfoWithCtx};
+use lean_types::lean::elab::info_tree::util::{
+    GoalsAtResult, HoverableInfoPrio, HoverableInfoPrioApi, InfoWithCtx,
+};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::local_context::LocalContext;

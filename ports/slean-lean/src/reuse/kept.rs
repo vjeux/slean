@@ -22,13 +22,11 @@ use crate::env::raw_fields;
 use lean_obj::graph::{Node, node};
 use lean_obj::{Nat, Obj, Reads, Value as _};
 use lean_types::List;
-use lean_types::init::prelude::{
-    PosRaw, SourceInfo, SourceInfoView, Syntax, SyntaxView, TSyntax, TSyntaxApi as _,
-};
+use lean_types::init::prelude::{PosRaw, SourceInfo, SourceInfoView, Syntax, SyntaxView, TSyntax};
 use lean_types::lean::data::options::Options;
-use lean_types::lean::data::position::{FileMap, FileMapApi as _, PositionApi as _};
+use lean_types::lean::data::position::FileMap;
 use lean_types::lean::declaration::Declaration;
-use lean_types::lean::elab::command::scope::{Scope, ScopeApi as _};
+use lean_types::lean::elab::command::scope::Scope;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::prelude::*;
 use slean_base::hash::table::FxHashSet;
@@ -126,20 +124,18 @@ pub fn look_at_declaration(decl: &Declaration) {
         return;
     }
     let terms = crate::data::util::sorry::declaration_exprs(decl);
-    let holds_a_place = |e: &Expr| {
-        let data = match e.view() {
-            ExprView::Mdata { data_0, .. } => data_0,
-            _ => return false,
-        };
-        raw_fields::holds_a_place(data)
+    let mut kept = Kept::default();
+    let mut has_the_text = |e: &Expr| {
+        if let ExprView::Mdata { data_0, .. } = e.view()
+            && raw_fields::holds_a_place(data_0)
+        {
+            kept.place = true;
+            let _ = kept_in(data_0.as_obj(), || None, &mut kept);
+        }
+        kept.text
     };
-    if terms
-        .iter()
-        .any(|e| slean_leanobj::for_each::find(e, holds_a_place).is_some())
-    {
-        super::batch::log("a command keeps a term's place in a constant");
-        raw_fields::read_of_the_file(Reads::Place);
-    }
+    let _ = (terms.iter()).any(|e| slean_leanobj::for_each::find(e, &mut has_the_text).is_some());
+    kept.of_a_syntax("a term's place in a constant");
 }
 
 /// Where the command being elaborated stands in its file, from its first byte to what's behind it.
@@ -239,8 +235,10 @@ pub fn look_at_scopes(before: &List<Scope>, now: &List<Scope>, own: Option<Own>)
 /// can put a syntax there, whose places stay as they are now.
 pub fn look_at_options(opts: &Options) {
     if slean_record::active() && crate::data::data::options::holds_a_syntax(opts) {
-        super::batch::log("a command keeps a syntax with its place in an option");
-        raw_fields::read_of_the_file(Reads::Place);
+        let mut kept = Kept::default();
+        kept.place = true;
+        let _ = kept_in(opts.as_obj(), || None, &mut kept);
+        kept.of_a_syntax("a syntax with its place in an option");
     }
 }
 
@@ -253,6 +251,22 @@ struct Kept {
     line: bool,
     /// The file's text itself.
     text: bool,
+}
+
+impl Kept {
+    /// The command being elaborated keeps `what`, if there's a syntax with its place in it. One that the parser made has the file's whole text with it, which
+    /// an edit changes also where it moves nothing.
+    fn of_a_syntax(&self, what: &str) {
+        if !self.place {
+            return;
+        }
+        super::batch::log(&format!("a command keeps {what}"));
+        raw_fields::read_of_the_file(Reads::Place);
+        if self.text {
+            super::batch::log("a command keeps the file's text");
+            raw_fields::read_of_the_file(Reads::File);
+        }
+    }
 }
 
 /// What `given` holds of the kind and the state before it, which some of it can be taken from, doesn't; and in `kept` whether it

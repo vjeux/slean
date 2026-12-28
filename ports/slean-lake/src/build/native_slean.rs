@@ -166,15 +166,7 @@ pub fn part_hashes(m: &Obj, held: &Held, trust: bool) -> Result<HashMap<Part, Pa
     if let Some(recorded) = recorded {
         return Ok(recorded);
     }
-    // Decoding runs on a thread of its own, outside the build's workers: a decoder using rayon's
-    // pool from a worker that is one of its threads may run another build job meanwhile, one that
-    // waits for this one (a deadlock when the workers were rayon's: Lake's tests/lake/tests/trace,
-    // a numeric trace).
-    let files = slean_base::sync::scope(|s| {
-        s.spawn(|| slean_pack::held::module_files(held))
-            .join()
-            .map_err(|_| "decoding panicked".to_string())
-    })??;
+    let files = slean_pack::held::module_files(held)?;
     let found: HashMap<Part, u64> = files
         .iter()
         .map(|(p, b)| (*p, crate::build::trace::of_bytes(b)))

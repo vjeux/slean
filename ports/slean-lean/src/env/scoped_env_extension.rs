@@ -17,9 +17,11 @@ use lean_types::lean::data::s_map::SMap;
 use lean_types::lean::environment::PersistentEnvExtensionDescrCoreApi as _;
 use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::environment::{AsyncMode, LeanEnvironment, OLeanEntries};
-use lean_types::lean::scoped_env_extension::StateApi as _;
+
 use lean_types::lean::scoped_env_extension::{
-    Entry, EntryView, ScopedEntries, ScopedEnvExtension, ScopedEnvExtensionDescr, State, StateStack,
+    Entry, EntryApi, EntryView, ScopedEntries, ScopedEntriesApi, ScopedEnvExtension,
+    ScopedEnvExtensionDescr, ScopedEnvExtensionDescrApi, State, StateApi, StateStack,
+    StateStackApi,
 };
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};

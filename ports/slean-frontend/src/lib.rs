@@ -14,6 +14,8 @@ pub mod leanir;
 // CaDiCaL bindings come from slean-cadical (a dev-dependency, as the binary's slean-driver has it).
 #[cfg(test)]
 use slean_cadical as _;
+// (the C entries of slean-lean's ports, which nothing here names)
+use slean_lean_capi as _;
 use std::ffi::OsString;
 
 /// Whether this build links Lean's frontend (`SLEAN_INTERNAL_LINK_ARGS` at build time).
@@ -37,22 +39,28 @@ pub fn lean_main_with(_args: &[OsString]) -> Option<i32> {
 
 /// What every process that runs Lean code does first: each of slean's tools, and a program linked against slean's
 /// `libleanshared` (spec 035 FR33). It references the ports' entry points, which keeps each crate's code (and its
-/// Rust-to-Rust slot entries, spec 016) in the link, and installs what they ask of the process: the IR engine's setup
-/// (spec 004 FR36) and the kernel's heartbeat reset (spec 014 FR40). Installs only, no thread: a process running sessions
-/// (a lake worker, spec 044) calls it once for all its runs.
+/// Rust-to-Rust slot entries, spec 016) in the link, and does [`install`].
 pub fn set_up() {
+    install();
     std::hint::black_box(interpreter_entry_points());
     std::hint::black_box(compacted_region_entry_points());
     std::hint::black_box(lean_entry_points());
     std::hint::black_box(kernel_entry_points());
+}
+
+/// What the ports ask of a process: the IR engine's setup (spec 004 FR36: the environment factory's), the kernel's heartbeat reset (spec 014
+/// FR40). Installs only, no thread: a process running sessions (a lake worker, spec 044) calls it once for all its runs. It's all that a
+/// program does which slean's library is linked into: that has what it uses (spec 035 FR51).
+pub fn install() {
+    slean_ir_capi::install();
+    slean_lean::install();
+    slean_kernel_lean::install();
     lcnf_dump::install();
 }
 
 /// The C entry points of the IR interpreter that `slean` links: slean-ir-capi's, in place of Lean's
-/// `ir_interpreter.cpp`. A reference from code the binary runs keeps them in the link. Also installs what slean-ir asks of
-/// them (spec 004 FR36: the environment factory's setup, the executable's symbol lookups).
+/// `ir_interpreter.cpp`. A reference from code the binary runs keeps them in the link.
 fn interpreter_entry_points() -> [*const (); 12] {
-    slean_ir_capi::install();
     slean_ir_capi::entry_points()
 }
 

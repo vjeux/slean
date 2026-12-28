@@ -9,7 +9,6 @@ use crate::meta::imports::MetaResult;
 use crate::tactic::calls;
 use crate::tactic::names;
 use lean_obj::{LArray, LeanStatic};
-use lean_types::init::meta_types::SimpConfigApi;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView, MVarId};
 use lean_types::monad::MetaM;

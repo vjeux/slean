@@ -7,20 +7,17 @@ use crate::core::rt::core_m::CoreOps as _;
 use crate::env::environment::{contains_on_branch, set_exporting};
 use crate::meta::level_params::instantiate_borrowed;
 use lean_obj::{LArray, Nat, Obj};
-use lean_types::init::prelude::{Name, NameApi};
-use lean_types::lean::core_m::{
-    CacheApi, Cold, ColdApi, Context, ContextApi, DeclNameGenerator, DeclNameGeneratorApi,
-    SavedState, SavedStateApi, StateApi,
-};
-use lean_types::lean::declaration::{ConstantInfo, ConstantVal, ConstantValApi};
-use lean_types::lean::environment::{EnvironmentHeaderApi, LeanEnvironment, LeanEnvironmentApi};
+use lean_types::init::prelude::Name;
+use lean_types::lean::core_m::{Cold, Context, DeclNameGenerator, SavedState, SavedStateApi};
+use lean_types::lean::declaration::{ConstantInfo, ConstantVal};
+use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::{BinderInfo, Expr, ExprApi};
+use lean_types::lean::expr::{BinderInfo, Expr};
 use lean_types::lean::level::Level;
-use lean_types::lean::message::{MessageLog, MessageLogApi};
+use lean_types::lean::message::MessageLog;
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
-use lean_types::{List, Prod, ProdApi};
+use lean_types::{List, Prod};
 use slean_rt::containers::name::quick_cmp;
 use slean_rt::containers::{PersistentHashMapExt, TreeSetExt};
 

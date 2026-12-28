@@ -12,7 +12,7 @@
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_00A1_02DF",
     boxed
 )]
-fn punctuation_00a1_02df(v: u32) -> bool {
+pub fn punctuation_00a1_02df(v: u32) -> bool {
     matches!(v,
         // Latin-1 Supplement
         0x00A1..=0x00A9
@@ -35,7 +35,7 @@ fn punctuation_00a1_02df(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_02E5_058F",
     boxed
 )]
-fn punctuation_02e5_058f(v: u32) -> bool {
+pub fn punctuation_02e5_058f(v: u32) -> bool {
     matches!(v,
         // Spacing Modifier Letters
         0x02E5..=0x02EB
@@ -61,7 +61,7 @@ fn punctuation_02e5_058f(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_00A1_058F",
     boxed
 )]
-fn punctuation_00a1_058f(v: u32) -> bool {
+pub fn punctuation_00a1_058f(v: u32) -> bool {
     if v < 0x02E5 {
         punctuation_00a1_02df(v)
     } else {
@@ -74,7 +74,7 @@ fn punctuation_00a1_058f(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_05BE_06E9",
     boxed
 )]
-fn punctuation_05be_06e9(v: u32) -> bool {
+pub fn punctuation_05be_06e9(v: u32) -> bool {
     matches!(v,
         // Hebrew
         0x05BE
@@ -98,7 +98,7 @@ fn punctuation_05be_06e9(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_06FD_09FD",
     boxed
 )]
-fn punctuation_06fd_09fd(v: u32) -> bool {
+pub fn punctuation_06fd_09fd(v: u32) -> bool {
     matches!(v,
         // Arabic
         0x06FD..=0x06FE
@@ -128,7 +128,7 @@ fn punctuation_06fd_09fd(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_05BE_09FD",
     boxed
 )]
-fn punctuation_05be_09fd(v: u32) -> bool {
+pub fn punctuation_05be_09fd(v: u32) -> bool {
     if v < 0x06FD {
         punctuation_05be_06e9(v)
     } else {
@@ -141,7 +141,7 @@ fn punctuation_05be_09fd(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_00A1_09FD",
     boxed
 )]
-fn punctuation_00a1_09fd(v: u32) -> bool {
+pub fn punctuation_00a1_09fd(v: u32) -> bool {
     if v < 0x05BE {
         punctuation_00a1_058f(v)
     } else {
@@ -154,7 +154,7 @@ fn punctuation_00a1_09fd(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_0A76_0E4F",
     boxed
 )]
-fn punctuation_0a76_0e4f(v: u32) -> bool {
+pub fn punctuation_0a76_0e4f(v: u32) -> bool {
     matches!(v,
         // Gurmukhi
         0x0A76
@@ -185,7 +185,7 @@ fn punctuation_0a76_0e4f(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_0E5A_104F",
     boxed
 )]
-fn punctuation_0e5a_104f(v: u32) -> bool {
+pub fn punctuation_0e5a_104f(v: u32) -> bool {
     matches!(v,
         // Thai
         0x0E5A..=0x0E5B
@@ -210,7 +210,7 @@ fn punctuation_0e5a_104f(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_0A76_104F",
     boxed
 )]
-fn punctuation_0a76_104f(v: u32) -> bool {
+pub fn punctuation_0a76_104f(v: u32) -> bool {
     if v < 0x0E5A {
         punctuation_0a76_0e4f(v)
     } else {
@@ -223,7 +223,7 @@ fn punctuation_0a76_104f(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_109E_180A",
     boxed
 )]
-fn punctuation_109e_180a(v: u32) -> bool {
+pub fn punctuation_109e_180a(v: u32) -> bool {
     matches!(v,
         // Myanmar
         0x109E..=0x109F
@@ -255,7 +255,7 @@ fn punctuation_109e_180a(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_1940_1C3F",
     boxed
 )]
-fn punctuation_1940_1c3f(v: u32) -> bool {
+pub fn punctuation_1940_1c3f(v: u32) -> bool {
     matches!(v,
         // Limbu
         0x1940
@@ -285,7 +285,7 @@ fn punctuation_1940_1c3f(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_109E_1C3F",
     boxed
 )]
-fn punctuation_109e_1c3f(v: u32) -> bool {
+pub fn punctuation_109e_1c3f(v: u32) -> bool {
     if v < 0x1940 {
         punctuation_109e_180a(v)
     } else {
@@ -298,7 +298,7 @@ fn punctuation_109e_1c3f(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_0A76_1C3F",
     boxed
 )]
-fn punctuation_0a76_1c3f(v: u32) -> bool {
+pub fn punctuation_0a76_1c3f(v: u32) -> bool {
     if v < 0x109E {
         punctuation_0a76_104f(v)
     } else {
@@ -311,7 +311,7 @@ fn punctuation_0a76_1c3f(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_00A1_1C3F",
     boxed
 )]
-fn punctuation_00a1_1c3f(v: u32) -> bool {
+pub fn punctuation_00a1_1c3f(v: u32) -> bool {
     if v < 0x0A76 {
         punctuation_00a1_09fd(v)
     } else {
@@ -324,7 +324,7 @@ fn punctuation_00a1_1c3f(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_1C7E_205E",
     boxed
 )]
-fn punctuation_1c7e_205e(v: u32) -> bool {
+pub fn punctuation_1c7e_205e(v: u32) -> bool {
     matches!(v,
         // Ol Chiki
         0x1C7E..=0x1C7F
@@ -350,7 +350,7 @@ fn punctuation_1c7e_205e(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_207A_2129",
     boxed
 )]
-fn punctuation_207a_2129(v: u32) -> bool {
+pub fn punctuation_207a_2129(v: u32) -> bool {
     matches!(v,
         // Superscripts and Subscripts
         0x207A..=0x207E
@@ -375,7 +375,7 @@ fn punctuation_207a_2129(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_1C7E_2129",
     boxed
 )]
-fn punctuation_1c7e_2129(v: u32) -> bool {
+pub fn punctuation_1c7e_2129(v: u32) -> bool {
     if v < 0x207A {
         punctuation_1c7e_205e(v)
     } else {
@@ -388,7 +388,7 @@ fn punctuation_1c7e_2129(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_212E_24E9",
     boxed
 )]
-fn punctuation_212e_24e9(v: u32) -> bool {
+pub fn punctuation_212e_24e9(v: u32) -> bool {
     matches!(v,
         // Letterlike Symbols
         0x212E
@@ -418,7 +418,7 @@ fn punctuation_212e_24e9(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_2500_2AFF",
     boxed
 )]
-fn punctuation_2500_2aff(v: u32) -> bool {
+pub fn punctuation_2500_2aff(v: u32) -> bool {
     matches!(v,
         // Box Drawing
         0x2500..=0x257F
@@ -451,7 +451,7 @@ fn punctuation_2500_2aff(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_212E_2AFF",
     boxed
 )]
-fn punctuation_212e_2aff(v: u32) -> bool {
+pub fn punctuation_212e_2aff(v: u32) -> bool {
     if v < 0x2500 {
         punctuation_212e_24e9(v)
     } else {
@@ -464,7 +464,7 @@ fn punctuation_212e_2aff(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_1C7E_2AFF",
     boxed
 )]
-fn punctuation_1c7e_2aff(v: u32) -> bool {
+pub fn punctuation_1c7e_2aff(v: u32) -> bool {
     if v < 0x212E {
         punctuation_1c7e_2129(v)
     } else {
@@ -477,7 +477,7 @@ fn punctuation_1c7e_2aff(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_2B00_2FD5",
     boxed
 )]
-fn punctuation_2b00_2fd5(v: u32) -> bool {
+pub fn punctuation_2b00_2fd5(v: u32) -> bool {
     matches!(v,
         // Miscellaneous Symbols and Arrows
         0x2B00..=0x2B73
@@ -505,7 +505,7 @@ fn punctuation_2b00_2fd5(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_2FF0_31E5",
     boxed
 )]
-fn punctuation_2ff0_31e5(v: u32) -> bool {
+pub fn punctuation_2ff0_31e5(v: u32) -> bool {
     matches!(v,
         // Ideographic Description Characters
         0x2FF0..=0x2FFF
@@ -533,7 +533,7 @@ fn punctuation_2ff0_31e5(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_2B00_31E5",
     boxed
 )]
-fn punctuation_2b00_31e5(v: u32) -> bool {
+pub fn punctuation_2b00_31e5(v: u32) -> bool {
     if v < 0x2FF0 {
         punctuation_2b00_2fd5(v)
     } else {
@@ -546,7 +546,7 @@ fn punctuation_2b00_31e5(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_31EF_A60F",
     boxed
 )]
-fn punctuation_31ef_a60f(v: u32) -> bool {
+pub fn punctuation_31ef_a60f(v: u32) -> bool {
     matches!(v,
         // CJK Strokes
         0x31EF
@@ -575,7 +575,7 @@ fn punctuation_31ef_a60f(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_A673_A8FC",
     boxed
 )]
-fn punctuation_a673_a8fc(v: u32) -> bool {
+pub fn punctuation_a673_a8fc(v: u32) -> bool {
     matches!(v,
         // Cyrillic Extended-B
         0xA673
@@ -606,7 +606,7 @@ fn punctuation_a673_a8fc(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_31EF_A8FC",
     boxed
 )]
-fn punctuation_31ef_a8fc(v: u32) -> bool {
+pub fn punctuation_31ef_a8fc(v: u32) -> bool {
     if v < 0xA673 {
         punctuation_31ef_a60f(v)
     } else {
@@ -619,7 +619,7 @@ fn punctuation_31ef_a8fc(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_2B00_A8FC",
     boxed
 )]
-fn punctuation_2b00_a8fc(v: u32) -> bool {
+pub fn punctuation_2b00_a8fc(v: u32) -> bool {
     if v < 0x31EF {
         punctuation_2b00_31e5(v)
     } else {
@@ -632,7 +632,7 @@ fn punctuation_2b00_a8fc(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_1C7E_A8FC",
     boxed
 )]
-fn punctuation_1c7e_a8fc(v: u32) -> bool {
+pub fn punctuation_1c7e_a8fc(v: u32) -> bool {
     if v < 0x2B00 {
         punctuation_1c7e_2aff(v)
     } else {
@@ -645,7 +645,7 @@ fn punctuation_1c7e_a8fc(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_00A1_A8FC",
     boxed
 )]
-fn punctuation_00a1_a8fc(v: u32) -> bool {
+pub fn punctuation_00a1_a8fc(v: u32) -> bool {
     if v < 0x1C7E {
         punctuation_00a1_1c3f(v)
     } else {
@@ -658,7 +658,7 @@ fn punctuation_00a1_a8fc(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_A92E_ABEB",
     boxed
 )]
-fn punctuation_a92e_abeb(v: u32) -> bool {
+pub fn punctuation_a92e_abeb(v: u32) -> bool {
     matches!(v,
         // Kayah Li
         0xA92E..=0xA92F
@@ -688,7 +688,7 @@ fn punctuation_a92e_abeb(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_FB29_FF0F",
     boxed
 )]
-fn punctuation_fb29_ff0f(v: u32) -> bool {
+pub fn punctuation_fb29_ff0f(v: u32) -> bool {
     matches!(v,
         // Alphabetic Presentation Forms
         0xFB29
@@ -716,7 +716,7 @@ fn punctuation_fb29_ff0f(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_A92E_FF0F",
     boxed
 )]
-fn punctuation_a92e_ff0f(v: u32) -> bool {
+pub fn punctuation_a92e_ff0f(v: u32) -> bool {
     if v < 0xFB29 {
         punctuation_a92e_abeb(v)
     } else {
@@ -729,7 +729,7 @@ fn punctuation_a92e_ff0f(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_FF1A_101A0",
     boxed
 )]
-fn punctuation_ff1a_101a0(v: u32) -> bool {
+pub fn punctuation_ff1a_101a0(v: u32) -> bool {
     matches!(v,
         // Halfwidth and Fullwidth Forms
         0xFF1A..=0xFF20
@@ -756,7 +756,7 @@ fn punctuation_ff1a_101a0(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_101D0_10AF6",
     boxed
 )]
-fn punctuation_101d0_10af6(v: u32) -> bool {
+pub fn punctuation_101d0_10af6(v: u32) -> bool {
     matches!(v,
         // Phaistos Disc
         0x101D0..=0x101FC
@@ -789,7 +789,7 @@ fn punctuation_101d0_10af6(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_FF1A_10AF6",
     boxed
 )]
-fn punctuation_ff1a_10af6(v: u32) -> bool {
+pub fn punctuation_ff1a_10af6(v: u32) -> bool {
     if v < 0x101D0 {
         punctuation_ff1a_101a0(v)
     } else {
@@ -802,7 +802,7 @@ fn punctuation_ff1a_10af6(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_A92E_10AF6",
     boxed
 )]
-fn punctuation_a92e_10af6(v: u32) -> bool {
+pub fn punctuation_a92e_10af6(v: u32) -> bool {
     if v < 0xFF1A {
         punctuation_a92e_ff0f(v)
     } else {
@@ -815,7 +815,7 @@ fn punctuation_a92e_10af6(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_10B39_110C1",
     boxed
 )]
-fn punctuation_10b39_110c1(v: u32) -> bool {
+pub fn punctuation_10b39_110c1(v: u32) -> bool {
     matches!(v,
         // Avestan
         0x10B39..=0x10B3F
@@ -846,7 +846,7 @@ fn punctuation_10b39_110c1(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_11140_1145B",
     boxed
 )]
-fn punctuation_11140_1145b(v: u32) -> bool {
+pub fn punctuation_11140_1145b(v: u32) -> bool {
     matches!(v,
         // Chakma
         0x11140..=0x11143
@@ -875,7 +875,7 @@ fn punctuation_11140_1145b(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_10B39_1145B",
     boxed
 )]
-fn punctuation_10b39_1145b(v: u32) -> bool {
+pub fn punctuation_10b39_1145b(v: u32) -> bool {
     if v < 0x11140 {
         punctuation_10b39_110c1(v)
     } else {
@@ -888,7 +888,7 @@ fn punctuation_10b39_1145b(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_1145D_11A9C",
     boxed
 )]
-fn punctuation_1145d_11a9c(v: u32) -> bool {
+pub fn punctuation_1145d_11a9c(v: u32) -> bool {
     matches!(v,
         // Newa
         0x1145D
@@ -922,7 +922,7 @@ fn punctuation_1145d_11a9c(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_11A9E_16A6F",
     boxed
 )]
-fn punctuation_11a9e_16a6f(v: u32) -> bool {
+pub fn punctuation_11a9e_16a6f(v: u32) -> bool {
     matches!(v,
         // Soyombo
         0x11A9E..=0x11AA2
@@ -955,7 +955,7 @@ fn punctuation_11a9e_16a6f(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_1145D_16A6F",
     boxed
 )]
-fn punctuation_1145d_16a6f(v: u32) -> bool {
+pub fn punctuation_1145d_16a6f(v: u32) -> bool {
     if v < 0x11A9E {
         punctuation_1145d_11a9c(v)
     } else {
@@ -968,7 +968,7 @@ fn punctuation_1145d_16a6f(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_10B39_16A6F",
     boxed
 )]
-fn punctuation_10b39_16a6f(v: u32) -> bool {
+pub fn punctuation_10b39_16a6f(v: u32) -> bool {
     if v < 0x1145D {
         punctuation_10b39_1145b(v)
     } else {
@@ -981,7 +981,7 @@ fn punctuation_10b39_16a6f(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_A92E_16A6F",
     boxed
 )]
-fn punctuation_a92e_16a6f(v: u32) -> bool {
+pub fn punctuation_a92e_16a6f(v: u32) -> bool {
     if v < 0x10B39 {
         punctuation_a92e_10af6(v)
     } else {
@@ -994,7 +994,7 @@ fn punctuation_a92e_16a6f(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_16AF5_1CEBF",
     boxed
 )]
-fn punctuation_16af5_1cebf(v: u32) -> bool {
+pub fn punctuation_16af5_1cebf(v: u32) -> bool {
     matches!(v,
         // Bassa Vah
         0x16AF5
@@ -1023,7 +1023,7 @@ fn punctuation_16af5_1cebf(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_1CEC0_1D241",
     boxed
 )]
-fn punctuation_1cec0_1d241(v: u32) -> bool {
+pub fn punctuation_1cec0_1d241(v: u32) -> bool {
     matches!(v,
         // Miscellaneous Symbols Supplement
         0x1CEC0..=0x1CED0
@@ -1050,7 +1050,7 @@ fn punctuation_1cec0_1d241(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_16AF5_1D241",
     boxed
 )]
-fn punctuation_16af5_1d241(v: u32) -> bool {
+pub fn punctuation_16af5_1d241(v: u32) -> bool {
     if v < 0x1CEC0 {
         punctuation_16af5_1cebf(v)
     } else {
@@ -1063,7 +1063,7 @@ fn punctuation_16af5_1d241(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_1D245_1D76F",
     boxed
 )]
-fn punctuation_1d245_1d76f(v: u32) -> bool {
+pub fn punctuation_1d245_1d76f(v: u32) -> bool {
     matches!(v,
         // Ancient Greek Musical Notation
         0x1D245
@@ -1089,7 +1089,7 @@ fn punctuation_1d245_1d76f(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_1D789_1E5FF",
     boxed
 )]
-fn punctuation_1d789_1e5ff(v: u32) -> bool {
+pub fn punctuation_1d789_1e5ff(v: u32) -> bool {
     matches!(v,
         // Mathematical Alphanumeric Symbols
         0x1D789
@@ -1117,7 +1117,7 @@ fn punctuation_1d789_1e5ff(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_1D245_1E5FF",
     boxed
 )]
-fn punctuation_1d245_1e5ff(v: u32) -> bool {
+pub fn punctuation_1d245_1e5ff(v: u32) -> bool {
     if v < 0x1D789 {
         punctuation_1d245_1d76f(v)
     } else {
@@ -1130,7 +1130,7 @@ fn punctuation_1d245_1e5ff(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_16AF5_1E5FF",
     boxed
 )]
-fn punctuation_16af5_1e5ff(v: u32) -> bool {
+pub fn punctuation_16af5_1e5ff(v: u32) -> bool {
     if v < 0x1D245 {
         punctuation_16af5_1d241(v)
     } else {
@@ -1143,7 +1143,7 @@ fn punctuation_16af5_1e5ff(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_1E95E_1F1AE",
     boxed
 )]
-fn punctuation_1e95e_1f1ae(v: u32) -> bool {
+pub fn punctuation_1e95e_1f1ae(v: u32) -> bool {
     matches!(v,
         // Adlam
         0x1E95E..=0x1E95F
@@ -1173,7 +1173,7 @@ fn punctuation_1e95e_1f1ae(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_1F1E6_1F6FC",
     boxed
 )]
-fn punctuation_1f1e6_1f6fc(v: u32) -> bool {
+pub fn punctuation_1f1e6_1f6fc(v: u32) -> bool {
     matches!(v,
         // Enclosed Alphanumeric Supplement
         0x1F1E6..=0x1F1FF
@@ -1201,7 +1201,7 @@ fn punctuation_1f1e6_1f6fc(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_1E95E_1F6FC",
     boxed
 )]
-fn punctuation_1e95e_1f6fc(v: u32) -> bool {
+pub fn punctuation_1e95e_1f6fc(v: u32) -> bool {
     if v < 0x1F1E6 {
         punctuation_1e95e_1f1ae(v)
     } else {
@@ -1214,7 +1214,7 @@ fn punctuation_1e95e_1f6fc(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_1F700_1F8D8",
     boxed
 )]
-fn punctuation_1f700_1f8d8(v: u32) -> bool {
+pub fn punctuation_1f700_1f8d8(v: u32) -> bool {
     matches!(v,
         // Alchemical Symbols
         0x1F700..=0x1F77F
@@ -1239,7 +1239,7 @@ fn punctuation_1f700_1f8d8(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_1F900_1FBFA",
     boxed
 )]
-fn punctuation_1f900_1fbfa(v: u32) -> bool {
+pub fn punctuation_1f900_1fbfa(v: u32) -> bool {
     matches!(v,
         // Supplemental Symbols and Pictographs
         0x1F900..=0x1F9FF
@@ -1265,7 +1265,7 @@ fn punctuation_1f900_1fbfa(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_1F700_1FBFA",
     boxed
 )]
-fn punctuation_1f700_1fbfa(v: u32) -> bool {
+pub fn punctuation_1f700_1fbfa(v: u32) -> bool {
     if v < 0x1F900 {
         punctuation_1f700_1f8d8(v)
     } else {
@@ -1278,7 +1278,7 @@ fn punctuation_1f700_1fbfa(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_1E95E_1FBFA",
     boxed
 )]
-fn punctuation_1e95e_1fbfa(v: u32) -> bool {
+pub fn punctuation_1e95e_1fbfa(v: u32) -> bool {
     if v < 0x1F700 {
         punctuation_1e95e_1f6fc(v)
     } else {
@@ -1291,7 +1291,7 @@ fn punctuation_1e95e_1fbfa(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_16AF5_1FBFA",
     boxed
 )]
-fn punctuation_16af5_1fbfa(v: u32) -> bool {
+pub fn punctuation_16af5_1fbfa(v: u32) -> bool {
     if v < 0x1E95E {
         punctuation_16af5_1e5ff(v)
     } else {
@@ -1304,7 +1304,7 @@ fn punctuation_16af5_1fbfa(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_A92E_1FBFA",
     boxed
 )]
-fn punctuation_a92e_1fbfa(v: u32) -> bool {
+pub fn punctuation_a92e_1fbfa(v: u32) -> bool {
     if v < 0x16AF5 {
         punctuation_a92e_16a6f(v)
     } else {
@@ -1317,7 +1317,7 @@ fn punctuation_a92e_1fbfa(v: u32) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CharacterClasses.0.Lean.Markdown.punctuation_00A1_1FBFA",
     boxed
 )]
-fn punctuation_00a1_1fbfa(v: u32) -> bool {
+pub fn punctuation_00a1_1fbfa(v: u32) -> bool {
     if v < 0xA92E {
         punctuation_00a1_a8fc(v)
     } else {

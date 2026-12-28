@@ -37,7 +37,7 @@ struct SignalObj {
     state: State,
 }
 
-static CLASS: OnceLock<usize> = OnceLock::new();
+pub(super) static CLASS: OnceLock<usize> = OnceLock::new();
 
 /// # Safety
 /// Called by the runtime once, as the external object holding the `SignalObj` `p` dies.
@@ -174,10 +174,11 @@ fn signum_of(lean: c_int) -> c_int {
     }
     #[cfg(windows)]
     {
-        // libuv on Windows supports SIGHUP (1), SIGINT (2), SIGWINCH (28), SIGBREAK (21).
+        // libuv on Windows supports SIGHUP (1), SIGINT (2), SIGWINCH (28), SIGBREAK (21); others may be waited for, and don't come.
         match lean {
             1 => 1,            // SIGHUP (CTRL_CLOSE_EVENT)
             2 => libc::SIGINT, // SIGINT (CTRL_C_EVENT)
+            3 => 3,            // SIGQUIT
             6 => libc::SIGABRT,
             15 => libc::SIGTERM,
             28 => 28, // SIGWINCH

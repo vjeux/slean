@@ -5,9 +5,8 @@
 //! Safe code over lean-types handles; its C entries are generated (by its `#[lean_export]` attributes).
 
 use crate::grind::var_rename::{FoundVars, collect_var, rename};
-use lean_types::init::grind::ac::{Expr, ExprView, Seq, SeqView};
+use lean_types::init::grind::ac::{Expr, ExprApi, ExprView, Seq, SeqApi, SeqView};
 use lean_types::lean::meta::tactic::grind::var_rename::VarRename;
-use lean_types::prelude::*;
 
 /// `Seq.renameVars s f`.
 #[lean_obj::lean_export("Lean.Grind.AC.Seq.renameVars", boxed)]

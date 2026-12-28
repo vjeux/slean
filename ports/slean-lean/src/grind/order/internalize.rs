@@ -31,12 +31,17 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::data::assoc_list::AssocList;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::Expr;
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
-use lean_types::lean::meta::tactic::grind::arith::comm_ring::non_comm_ring_m::Context as NcContext;
+use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
+use lean_types::lean::meta::tactic::grind::arith::comm_ring::non_comm_ring_m::{
+    Context as NcContext, ContextApi,
+};
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::ring_m::Context as RingContext;
-use lean_types::lean::meta::tactic::grind::order::internalize::OffsetTermResult;
+use lean_types::lean::meta::tactic::grind::order::internalize::{
+    OffsetTermResult, OffsetTermResultApi,
+};
+use lean_types::lean::meta::tactic::grind::order::types::WeightApi;
 use lean_types::lean::meta::tactic::grind::order::types::{
-    Cnstr, CnstrKind, Struct, TermMapEntry, Weight,
+    Cnstr, CnstrApi, CnstrKind, StateApi, Struct, StructApi, TermMapEntry, TermMapEntryApi, Weight,
 };
 use lean_types::monad::{GoalM, NonCommRingM, OrderM, RingM};
 use lean_types::prelude::*;
