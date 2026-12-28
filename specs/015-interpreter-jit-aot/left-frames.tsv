@@ -158,7 +158,7 @@ slean-lean	elab::proof_cache::without_hits	Restore	drop	noted	the thread-local i
 slean-lean	elab::scoped	ScopeGuard	drop	noted	the thread-local it puts back is
 slean-lean	env::claims	Recording	drop	undone	it says itself what is to be done (`if_left`)
 slean-lean	env::fs_view::now	Restore	drop	noted	the thread-local it puts back is
-slean-lean	env::import_walk::Walk::of	Ahead	drop	apart	around slean's own work with files
+slean-lean	env::import_walk::Walk::of	Ends	drop	apart	around slean's own work with files
 slean-lean	env::pack_read	Reading	drop	apart	around slean's own work with files
 slean-lean	env::pack_read	SnapshotPacks	drop	apart	around slean's own work with files
 slean-lean	env::parallel_import	Prefetch	drop	refused	the thread holds it (`slean_base::sync::held`, `holds_unseen`, the allocator's own count)
@@ -248,7 +248,7 @@ slean-meta-arena	crate	TRACE	thread-local	thread	a count, a statistic, or what h
 slean-meta-arena	omega::problem	Justification	drop	memory	a tree of steps, freed one after the other
 slean-olean	archive	Bytes	drop	memory	a mapping of a file goes, and the count of them is one less
 slean-olean	archive	PrivateDir	drop	apart	around slean's own work with files
-slean-olean	prevalidate::work	Done	drop	apart	around slean's own work with files
+slean-olean	prevalidate	Ahead	drop	apart	around slean's own work with files
 slean-olean	valid_cache	Walk	drop	apart	around slean's own work with files
 slean-olean-abi	reader	ReadsFor	drop	noted	the thread-local it puts back is
 slean-olean-abi	reader	IMPORT	thread-local	noted	put back

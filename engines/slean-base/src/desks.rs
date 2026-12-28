@@ -68,6 +68,7 @@ pub struct Kind {
     rank: u64,
     memory: u64,
     is_apart: bool,
+    is_ahead: bool,
 }
 
 impl Kind {
@@ -99,6 +100,15 @@ impl Kind {
     pub fn apart(self) -> Kind {
         Kind {
             is_apart: true,
+            ..self
+        }
+    }
+
+    /// A [`later`] that's done ahead of whoever needs it, by somebody who has nothing else to do: he does it himself if nobody has begun it by then ([`Later::get`], [`Later::gives_up`]).
+    /// So it's help, and comes after all that needs a thread ([`Level`]).
+    pub fn ahead(self) -> Kind {
+        Kind {
+            is_ahead: true,
             ..self
         }
     }
@@ -714,7 +724,7 @@ impl Job {
             ..kind
         };
         // (one with too little stack for it waits for those that have enough; what says nothing is his own code, as if he called it)
-        let needs_a_thread = !is_lent || !is_mine(&kind);
+        let needs_a_thread = !(is_lent || kind.is_ahead) || !is_mine(&kind);
         // (nobody works at a promise, and the run may keep it itself)
         let is_promise = matches!(does, Does::Promised);
         let run = whose
@@ -2838,16 +2848,21 @@ impl<T> Later<T> {
         lock(&self.out).take()
     }
 
-    /// Nobody needs it any more: if nobody has begun it, nobody will; else this returns when it's over, whatever became of it. (Not for a promise.)
-    pub fn gives_up(self) {
+    /// Nobody needs it any more: if nobody has begun it, nobody will; else this returns when it's over, whatever became of it. Whether it's so that nobody had. (Not for a
+    /// promise.)
+    pub fn gives_up(&self) -> bool {
         crate::stack::has_some();
         let job = &self.held.piece.job;
-        let Does::Own(f) = &job.does else { return };
-        if self.held.piece.next().is_some() {
+        let Does::Own(f) = &job.does else {
+            return false;
+        };
+        let is_unbegun = self.held.piece.next().is_some();
+        if is_unbegun {
             drop(lock(f).take());
             job.done(1);
         }
         wait_for(job);
+        is_unbegun
     }
 
     /// It's over after that, begun here if nobody has begun it: for who needs that it's done, and not what it gives. Whether it came to an end.
@@ -3330,6 +3345,40 @@ mod tests {
             // (the middle one: a thread may stop for a while at any place, and others help on)
             helped.sort_unstable();
             assert!(helped[50] < 1000, "{helped:?} items of help came before it");
+        });
+    }
+
+    /// spec 010 FR116: what's done ahead is help, whatever its rank: a thread that's free takes what needs one first, and whoever fetches it does it himself.
+    #[test]
+    fn what_is_done_ahead_comes_after_what_needs_a_thread() {
+        alone("what_is_done_ahead_comes_after_what_needs_a_thread", || {
+            crate::concurrency::set_budget(2);
+            static ORDER: Mutex<Vec<u32>> = Mutex::new(Vec::new());
+            let says = |n: u32| move || lock(&ORDER).push(n);
+            let goes = Arc::new(AtomicBool::new(false));
+            let (begun, held) = (Arc::new(AtomicBool::new(false)), goes.clone());
+            let to = begun.clone();
+            // (it has the one place that there is, until all is handed in)
+            let first = later(Kind::default(), move || {
+                to.store(true, Ordering::SeqCst);
+                while !held.load(Ordering::SeqCst) {
+                    std::thread::yield_now();
+                }
+            });
+            while !begun.load(Ordering::SeqCst) {
+                std::thread::yield_now();
+            }
+            let ahead = later(Kind::ranked(1000).ahead(), says(1));
+            let fetched = later(Kind::ranked(1).ahead(), says(2));
+            let needed = later(Kind::default(), says(3));
+            fetched.get();
+            assert_eq!(*lock(&ORDER), [2]);
+            goes.store(true, Ordering::SeqCst);
+            first.get();
+            while !(needed.is_over() && ahead.is_over()) {
+                rests(std::thread::yield_now);
+            }
+            assert_eq!(*lock(&ORDER), [2, 3, 1]);
         });
     }
 

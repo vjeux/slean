@@ -34,6 +34,7 @@ use slean_base::hash::table::FxHashMap;
 use slean_base::names;
 use slean_base::slots::Slots;
 use slean_base::sync::{Mutex, OnceLock, RwLock};
+use slean_olean::prevalidate::{self, Ahead};
 use slean_olean_abi::reader::WentBy;
 use slean_pack::held::{Found, Held, SearchPath};
 use slean_pack::raw::{Key, Pack};
@@ -180,6 +181,20 @@ struct Met {
 }
 
 impl Met {
+    /// Whether it's in files that no earlier process had validated ([`prevalidate::was_new`]).
+    fn is_new(&self) -> bool {
+        let is_new = |has: &Has| match has {
+            Has::Files(parts, _) => {
+                let first = parts.get(0).map(|part| part.snd().file_path().to_string());
+                first.map(|f| prevalidate::was_new(f.as_str()))
+            }
+            Has::Nothing | Has::Held { .. } => None,
+        };
+        is_new(&self.data)
+            .or_else(|| is_new(&self.code))
+            .unwrap_or(false)
+    }
+
     /// What of it a pack holds, of its data and then of its code (`true`): the pack, what that says of it, and how many parts are taken.
     fn held(&self) -> impl Iterator<Item = (&Arc<Pack>, &Arc<Record>, bool, usize)> {
         let both = [(&self.data, false), (&self.code, true)];
@@ -241,6 +256,8 @@ pub(crate) struct Walk<'a> {
     /// The packages' packs that it read something of, each with its parts, which it goes through once.
     parts: FxHashMap<Key, Arc<PartIndex>>,
     loads: usize,
+    /// The files that others validate ahead of it (spec 017 FR28).
+    ahead: Ahead,
     /// The error that it ended with, if one.
     ended: Result<(), IoError>,
 }
@@ -280,17 +297,15 @@ impl<'a> Walk<'a> {
         from: &ImportState,
         at_once: bool,
     ) -> Walk<'a> {
-        // (dropped after the workers have ended)
+        // (both dropped after all that was handed in for the walk is over: `Walk::ahead`)
         let _record = slean_olean::valid_cache::Walk::begin();
-        /// The files validated ahead of the walk are read no more once it ends, however it does.
-        struct Ahead;
-        impl Drop for Ahead {
+        struct Ends;
+        impl Drop for Ends {
             fn drop(&mut self) {
-                slean_olean::prevalidate::end();
                 slean_olean_abi::reader::import_ended();
             }
         }
-        let _ahead = Ahead;
+        let _ends = Ends;
         let mut walk = Walk {
             asks,
             at_once,
@@ -302,12 +317,13 @@ impl<'a> Walk<'a> {
             order: Vec::new(),
             parts: FxHashMap::default(),
             loads: 0,
+            ahead: Default::default(),
             ended: Ok(()),
         };
         walk.begin(from);
         let statements = imports;
         let imports = numbered(statements);
-        walk.ended = walk.go(&imports, above).and_then(|()| {
+        walk.ended = walk.go(&imports, above, None).and_then(|()| {
             if asks.level as u8 == OLeanLevel::Private as u8 {
                 return Ok(());
             }
@@ -329,6 +345,8 @@ impl<'a> Walk<'a> {
                 name.get_or_insert_with(|| i.module().clone());
             }
         }
+        // (nobody reads a file of its any more)
+        drop(std::mem::take(&mut walk.ahead));
         walk
     }
 
@@ -367,11 +385,11 @@ impl<'a> Walk<'a> {
         at.filter(|&at| at != NONE)
     }
 
-    /// `importModulesCore.go`, `above` being taken of the module whose imports these are.
-    fn go(&mut self, imports: &[(u32, How)], above: Takes) -> Result<(), IoError> {
-        // spec 017 FR28: on a cold import, the modules about to be read validated on workers ahead
-        // of this walk, which then finds them recorded.
-        if slean_olean::prevalidate::cold() {
+    /// `importModulesCore.go`, `above` being taken of the module whose imports these are, the one at `of` (none: what's to be imported itself).
+    fn go(&mut self, imports: &[(u32, How)], above: Takes, of: Option<u32>) -> Result<(), IoError> {
+        // spec 017 FR28: where no earlier process had validated that module's files, those of the modules about to be read are handed in, to be validated ahead of
+        // this walk, which then finds them recorded.
+        if of.is_some_and(|at| self.met[at as usize].is_new()) {
             self.validate_ahead(imports);
         }
         let asks = self.asks;
@@ -417,7 +435,7 @@ impl<'a> Walk<'a> {
             }
             self.goes_by_code(at)?;
             if let Some(says) = main_of(&self.met[at as usize]) {
-                self.go(&says.imports, takes)?;
+                self.go(&says.imports, takes, Some(at))?;
             }
             *slot(&mut self.at, n, NONE) = at;
             self.order.push(at);
@@ -465,7 +483,7 @@ impl<'a> Walk<'a> {
         if let Some(code) = code {
             m.code = code;
         }
-        main.map_or(Ok(()), |says| self.go(&says.imports, takes))
+        main.map_or(Ok(()), |says| self.go(&says.imports, takes, Some(at)))
     }
 
     /// What `--setup` names for the module at `at`.
@@ -750,19 +768,19 @@ impl<'a> Walk<'a> {
         Ok(has)
     }
 
-    /// spec 017 FR28: the region files of the modules that `imports` names and the walk hasn't come to, for validation ahead of it.
+    /// spec 017 FR28: hands in the region files of the modules that `imports` names and the walk hasn't come to.
     fn validate_ahead(&self, imports: &[(u32, How)]) {
-        slean_olean::prevalidate::set_finder(|| {
+        let finder = || {
             let dirs = crate::data::util::path::search_path_dirs();
             let path = SearchPath::new(&slean_pack::held::Now, dirs);
-            move |m| path.module(m).ok()??.files()
-        });
+            move |m: &names::Name| path.module(m).ok()??.files()
+        };
         let new = imports.iter().filter(|(n, _)| self.at(*n).is_none());
         let chains = new.flat_map(|(n, _)| {
             let m = named(*n).object.get();
             crate::env::module_data::part_chains(m, named_for(self.arts, *n), self.in_server())
         });
-        slean_olean::prevalidate::submit(chains.collect());
+        self.ahead.submit(chains.collect(), finder);
     }
 
     /// Builds what packs hold of the modules and isn't built yet. (Which one of those comes first that can't be isn't known here.)

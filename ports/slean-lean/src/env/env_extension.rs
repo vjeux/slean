@@ -781,7 +781,7 @@ pub fn register_simple_persistent_env_extension(
         rspe_no_entries_lam_pap().into_obj(),
     );
     let ext = crate::env::environment::register_persistent_env_extension_unsafe(inst, d)?;
-    // Pure by construction: parallel import may compute its imported state on a worker.
+    // (Lean's own: another thread may make its imported state)
     crate::env::parallel_import::note_step(&ext, crate::env::parallel_import::Step::Pure);
     Ok(ext)
 }

@@ -64,11 +64,6 @@ const THREADS: &[(&str, usize, &str)] = &[
         "PERF-KERNEL: an export's blocks",
     ),
     (
-        "engines/slean-olean/src/prevalidate.rs",
-        1,
-        "OLEAN/DB: files that an import will read",
-    ),
-    (
         "engines/slean-rt-core/src/ended.rs",
         1,
         "RUNTIME: what an ended session leaves",
@@ -122,11 +117,6 @@ const THREADS: &[(&str, usize, &str)] = &[
         "ports/slean-lake/src/build/signals.rs",
         1,
         "STAYS: waits for Ctrl-C",
-    ),
-    (
-        "ports/slean-lean/src/env/parallel_import.rs",
-        1,
-        "OLEAN/DB: an import's extensions",
     ),
     (
         "ports/slean-lean/src/grind/egraph_store.rs",

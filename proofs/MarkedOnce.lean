@@ -3,7 +3,7 @@
 
 `lean_mark_persistent` makes all that a value leads to never freed, `lean_mark_mt` all of it shared. Both walk with a list of objects that are to be gone into. An object
 is marked as somebody comes to it, and comes on the list only then: so of a million fields with one empty array, one looks into it. (`mark_kept` marked an object as it took
-it off the list: such an array was put there a million times.) And an import's extensions, whose states threads of their own make, mark each its own there; whoever marks the
+it off the list: such an array was put there a million times.) And of an import's extensions some have states that other threads make, which mark each its own there; whoever marks the
 whole environment afterwards finds that done.
 
 **But for the cells:** a task, a promise, a thunk, a reference, an external object. To go into a task is to wait for it, and one may wait for what the import does only later; and what's in
@@ -35,8 +35,8 @@ What a count is and what's stored: `SessionRefcount.lean`, `PagesMadeWhenRead.le
 | `Step.apart`, `early`, `cell` | `engines/slean-rt-core/src/object.rs` `mark_persistent_but_cells` | `d79f73be` |
 | `Step.look`: what comes on no list | `engines/slean-rt-core/src/object.rs` `has_children` | `66efd6a4` |
 | `Step.next`: `holds` | `engines/slean-rt-core/src/object.rs` `push_children` | `e2aaaca9` |
-| `parts_first`: a part | `ports/slean-lean/src/env/parallel_import.rs` `run` | `aa39a09b` |
-| `parts_first`: the whole, and the cells in the end | `ports/slean-lean/src/env/module_data.rs` `finalize_loop` | `259462c2` |
+| `parts_first`: a part | `ports/slean-lean/src/env/parallel_import.rs` `run` | `60037cf2` |
+| `parts_first`: the whole, and the cells in the end | `ports/slean-lean/src/env/module_data.rs` `finalize_loop` | `23f23be0` |
 -/
 
 namespace MarkedOnce

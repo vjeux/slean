@@ -2334,9 +2334,8 @@ slean-olean	file	OPENED	lock	process	the versions of the files this process open
 slean-olean	file::open	NUMBERS	atomic	process	a counter numbering the versions of files: no two of the process share one
 slean-olean	leantar::lgz	STATS	static	process	debug statistics (feature debug), read only for a log
 slean-olean	leantar::ltar::unpack	WARNED	once	process	warns once per process, for a log
-slean-olean	prevalidate	QUEUE	once	process	the background prevalidation's queue, the process's machinery (each item a file it checks)
+slean-olean	prevalidate	NEW	once	process	the region files that no earlier process had validated and this one walked or has handed in (spec 017 FR28), by a hash of their paths, and what imports under way have handed in to be validated ahead, each by the walk that did, which takes its own out as it ends: only what's validated ahead goes by it, the record says what's right
 slean-olean	prevalidate	VALIDATOR	once	immutable	registered once at start-up, before any session: the same whatever ran before
-slean-olean	prevalidate	WALKS	atomic	process	a statistic, read only for a log
 slean-olean	valid_cache	RECORD	lock	process	the validated files' log writers, whose entries are keyed by file identity
 slean-olean	valid_cache	WALKS	atomic	process	how many of the process's imports walk files now: what they note is written some at a time, all of it by the last one's end
 slean-olean	valid_cache::append	APPEND	lock	process	serializes the validated files' log appends

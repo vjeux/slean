@@ -1,5 +1,5 @@
-An extension's state that holds a task, a reference and a thunk, where the environment is never freed (`leakEnv`): slean makes a large state on another thread, and
-marks it there. The task waits for a promise that the function of a later extension keeps, in the same import: so nobody may wait for it before that one ran.
+An extension's state that holds a task, a reference and a thunk, where the environment is never freed (`leakEnv`): slean made a large state of a program's on another thread, and
+marked it there (until Dec 28, 2026: it does so with those of Lean's own extensions alone since). The task waits for a promise that the function of a later extension keeps, in the same import: so nobody may wait for it before that one ran.
 What the reference holds is what the later function put there. (With 64 threads: with four, none is left for a state.)
 
 --! file lakefile.toml
@@ -28,7 +28,7 @@ unsafe def stateImpl (es : Array (Array Nat)) : State := unsafeBaseIO do
   return { task := p.result!.map (· + n), cell, late := Thunk.mk fun _ => List.replicate 3 n }
 @[implemented_by stateImpl] opaque state (es : Array (Array Nat)) : State
 instance : Inhabited State := ⟨state #[]⟩
-/-- Each module after this one has more entries of it than any other extension has here: so its state is made ahead, on another thread, if any is. -/
+/-- Each module after this one has more entries of it than any other extension has here: so its state was made ahead, on another thread, if any was. -/
 initialize waits : SimplePersistentEnvExtension Nat State ←
   registerSimplePersistentEnvExtension { addEntryFn := fun s _ => s, addImportedFn := state, toArrayFn := fun _ => Array.range 60000 }
 /-- An import calls this one's function after that of `waits`. -/

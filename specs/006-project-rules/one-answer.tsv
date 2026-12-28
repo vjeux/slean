@@ -15,7 +15,6 @@ thread	engines/slean-driver/src/cadical_search.rs	2
 thread	engines/slean-ir/src/jit/aot.rs	1
 thread	engines/slean-kernel/src/nbe/run.rs	4
 thread	engines/slean-olean/src/ndjson/read.rs	1
-thread	engines/slean-olean/src/prevalidate.rs	1
 thread	engines/slean-rt-core/src/ended.rs	1
 thread	engines/slean-rt-core/src/init.rs	1
 thread	engines/slean-rt-core/src/own_pid.rs	1
@@ -28,7 +27,6 @@ thread	engines/slean-snapshot/src/lsp.rs	1
 thread	engines/slean-term/src/bulk.rs	3
 thread	ports/slean-kernel-lean/src/stack.rs	2
 thread	ports/slean-lake/src/build/signals.rs	1
-thread	ports/slean-lean/src/env/parallel_import.rs	1
 thread	ports/slean-lean/src/grind/egraph_store.rs	1
 process	engines/slean-driver/src/build_cli.rs	1
 process	engines/slean-driver/src/lake_worker.rs	1
@@ -67,7 +65,6 @@ at-once	engines/slean-kernel/src/nbe/heavy.rs	1
 at-once	engines/slean-olean-abi/src/reader.rs	1
 at-once	engines/slean-olean/src/archive.rs	1
 at-once	engines/slean-olean/src/leantar/cli.rs	1
-at-once	engines/slean-olean/src/prevalidate.rs	2
 at-once	engines/slean-olean/src/writer/pieces.rs	4
 at-once	engines/slean-os/src/late.rs	1
 at-once	engines/slean-os/src/lib.rs	1
@@ -86,7 +83,6 @@ at-once	ports/slean-kernel-lean/src/ahead.rs	4
 at-once	ports/slean-kernel-lean/src/exported_env.rs	1
 at-once	ports/slean-lake/src/build/lake_workers.rs	7
 at-once	ports/slean-lean/src/elab/import.rs	1
-at-once	ports/slean-lean/src/env/parallel_import.rs	3
 at-once	ports/slean-lean/src/server/snapshot_rpc.rs	1
 map	engines/slean-ir/src/fileenv.rs	1
 map	engines/slean-ir/src/fileenv/modules.rs	2

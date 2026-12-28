@@ -788,7 +788,7 @@ struct Read(std::collections::VecDeque<Later<Written>>);
 impl Drop for Read {
     /// After an error nobody writes any more once this is gone: what was staged is removed then.
     fn drop(&mut self) {
-        self.0.drain(..).for_each(Later::gives_up);
+        self.0.drain(..).for_each(|its| _ = its.gives_up());
     }
 }
 
