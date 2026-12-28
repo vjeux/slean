@@ -5,7 +5,7 @@
 //! or by the order of the imports isn't the answer for a name.
 
 use crate::adapter::{Error, PartInfo, part_infos};
-use crate::format::{ConstRow, NONE, Ref};
+use crate::format::{ConstRow, NONE, Ref, const_kind};
 use crate::merge::{Map, thaw_pack_tables};
 use crate::raw::{Consts, Error as PackError, Lists, Pack, Values};
 use crate::tables::{ListTable, ValueTable};
@@ -33,7 +33,9 @@ pub struct Changed {
     pub names: Names,
     /// Those of them by which code that names them runs otherwise: that are there or gone, or whose code is another.
     pub codes: BTreeSet<u64>,
-    /// What those end in, by `String.hash`. (Two names can share a hash, and end otherwise.)
+    /// The theorems that have another proof, and else are as they were: who only uses one is told nothing else.
+    pub proofs: Names,
+    /// What `names` end in, by `String.hash`. (Two names can share a hash, and end otherwise.)
     pub ends: BTreeSet<u64>,
     /// The namespaces that it has and hadn't or the other way round, or that it shows to others.
     pub spaces: Names,
@@ -86,6 +88,7 @@ impl Changed {
         let Changed {
             names,
             codes,
+            proofs,
             ends,
             spaces,
             moved,
@@ -93,6 +96,7 @@ impl Changed {
         } = later;
         let each = [
             (&mut self.names, names),
+            (&mut self.proofs, proofs),
             (&mut self.spaces, spaces),
             (&mut self.moved, moved),
             (&mut self.tables, tables),
@@ -119,6 +123,7 @@ impl Changed {
         };
         (one_of("the name", &self.names, &r.names))
             .or_else(|| one_of("the function", &self.names, &r.codes))
+            .or_else(|| one_of("the proof of", &self.proofs, &r.proofs))
             .or_else(|| one_of("the namespace", &self.spaces, &r.spaces))
             .or_else(|| one_of("the place of", &self.moved, &r.places))
             .or_else(|| end().map(|_| "the names that end as one of these does".to_string()))
@@ -602,6 +607,13 @@ pub fn steps(old: &Pack, new: &Pack) -> Result<[std::result::Result<Changed, Str
     Ok([step(&old, &new)?, all])
 }
 
+/// All that the row `says` of a theorem but its proof ([`Side::constants`]); none for another constant's, of which nobody asks for a part.
+fn statement(says: &[u32; 7]) -> Option<[u32; 6]> {
+    let [kind, flags, level, level_params, ty, _, extra] = *says;
+    let is_theorem = kind == u32::from(const_kind::THM);
+    is_theorem.then_some([kind, flags, level, level_params, ty, extra])
+}
+
 /// How what `new` has of a module differs from what `old` has of it.
 fn step(old: &Side<'_>, new: &Side<'_>) -> Result<std::result::Result<Changed, String>> {
     let otherwise = |why: &str| Ok(Err(why.to_string()));
@@ -638,12 +650,26 @@ fn step(old: &Side<'_>, new: &Side<'_>) -> Result<std::result::Result<Changed, S
     let mut is = Changed::default();
     for (was, part) in old.parts.iter().zip(&new.parts) {
         let (a, z) = (old.constants(was)?, new.constants(part)?);
-        let consts = differ((old, &a), (new, &z), |x, y| x.says == y.says)?;
+        let mut consts = match differ((old, &a), (new, &z), |x, y| x.says == y.says)? {
+            Err(name) => return otherwise(&name),
+            Ok(consts) => consts,
+        };
+        // (of a theorem that only has another proof, that's told)
+        let stated: FxHashMap<u32, _> = (a.iter().map(|x| (x.name, statement(&x.says)))).collect();
+        let is_as_stated = |z: &&Row<[u32; 7]>| {
+            let is = statement(&z.says);
+            is.is_some() && stated.get(&z.name) == Some(&is)
+        };
+        let (proofs, other): (Vec<_>, Vec<_>) = consts.other.into_iter().partition(is_as_stated);
+        consts.other = other;
+        for theorem in proofs {
+            is.proofs.extend([new.named(theorem.own)?]);
+        }
         let (a, z) = (old.functions(was)?, new.functions(part)?);
         let functions = differ((old, &a), (new, &z), |_, _| true)?;
-        let (consts, functions) = match (consts, functions) {
-            (Err(name), _) | (_, Err(name)) => return otherwise(&name),
-            (Ok(consts), Ok(functions)) => (consts, functions),
+        let functions = match functions {
+            Err(name) => return otherwise(&name),
+            Ok(functions) => functions,
         };
         // (each by its name, and whether code that names it runs otherwise: whether a constant is there says which module has the name)
         type Named = Vec<(u32, bool)>;

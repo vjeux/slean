@@ -16,6 +16,8 @@ pub struct Record<N: Ord = u64> {
     pub names: BTreeSet<N>,
     /// The functions that it was given by their names, to run them: what their code names isn't among `names`.
     pub codes: BTreeSet<N>,
+    /// The theorems into whose proofs it looked. (Who uses one asks for its name, and is told its statement.)
+    pub proofs: BTreeSet<N>,
     /// The namespaces that it asked for.
     pub spaces: BTreeSet<N>,
     /// The declarations whose place was asked for.
@@ -64,7 +66,7 @@ pub trait Stands: Copy + Ord {
 }
 
 impl Stands for u64 {
-    const HEAD: [u8; 8] = *b"slean-a4";
+    const HEAD: [u8; 8] = *b"slean-a5";
     fn write(self, out: &mut Vec<u8>) {
         out.extend_from_slice(&self.to_le_bytes());
     }
@@ -75,7 +77,7 @@ impl Stands for u64 {
 }
 
 impl Stands for Id {
-    const HEAD: [u8; 8] = *b"slean-i1";
+    const HEAD: [u8; 8] = *b"slean-i2";
     fn write(self, out: &mut Vec<u8>) {
         out.extend_from_slice(&self.0.to_le_bytes());
     }
@@ -88,12 +90,13 @@ impl Stands for Id {
 /// How many of each it has, and what it says instead of any.
 impl<N: Ord> std::fmt::Display for Record<N> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let [names, codes, spaces] = [&self.names, &self.codes, &self.spaces].map(BTreeSet::len);
+        let [names, codes, proofs, spaces] =
+            [&self.names, &self.codes, &self.proofs, &self.spaces].map(BTreeSet::len);
         let [places, ends] = [&self.places, &self.ends].map(BTreeSet::len);
         let (tables, files, env) = (self.tables.len(), self.files.len(), self.env.len());
         write!(
             f,
-            "{names} names, {codes} functions, {spaces} namespaces, {places} places, {ends} ends, {tables} tables, {files} files, {env} variables, {:?}",
+            "{names} names, {codes} functions, {proofs} proofs, {spaces} namespaces, {places} places, {ends} ends, {tables} tables, {files} files, {env} variables, {:?}",
             self.whole
         )
     }
@@ -107,6 +110,7 @@ impl Record {
         Record {
             names: short(&self.names),
             codes: short(&self.codes),
+            proofs: short(&self.proofs),
             spaces: short(&self.spaces),
             places: short(&self.places),
             ends: short(&self.ends),
@@ -122,6 +126,7 @@ impl Record {
         let sets = [
             (&mut self.names, &of.names),
             (&mut self.codes, &of.codes),
+            (&mut self.proofs, &of.proofs),
             (&mut self.spaces, &of.spaces),
             (&mut self.places, &of.places),
             (&mut self.ends, &of.ends),
@@ -144,6 +149,7 @@ impl Record<Id> {
         let name = (of.names.iter().chain(&of.codes)).find(|name| !has_name(name));
         let sets = [
             ("a function", &self.codes, &of.codes),
+            ("a proof", &self.proofs, &of.proofs),
             ("a namespace", &self.spaces, &of.spaces),
             ("a place", &self.places, &of.places),
             ("an end", &self.ends, &of.ends),
@@ -196,6 +202,7 @@ impl<N: Stands> Record<N> {
         let sets = [
             &self.names,
             &self.codes,
+            &self.proofs,
             &self.spaces,
             &self.places,
             &self.ends,
@@ -243,13 +250,14 @@ impl<N: Stands> Record<N> {
             return None;
         }
         let mut r = Reader(b.strip_prefix(&N::HEAD)?);
-        let mut sizes = [0u64; 9];
+        let mut sizes = [0u64; 10];
         for n in &mut sizes {
             *n = r.one()?;
         }
         let [
             names,
             codes,
+            proofs,
             spaces,
             places,
             ends,
@@ -262,6 +270,7 @@ impl<N: Stands> Record<N> {
         let mut out = Record {
             names: set(names)?,
             codes: set(codes)?,
+            proofs: set(proofs)?,
             spaces: set(spaces)?,
             places: set(places)?,
             ends: set(ends)?,
@@ -331,6 +340,7 @@ mod tests {
         let r = Record {
             names: [3, 1, u64::MAX].into(),
             codes: [4, 5].into(),
+            proofs: [6, 8, 9].into(),
             spaces: [2].into(),
             places: [0, 9].into(),
             ends: [7].into(),
@@ -370,12 +380,13 @@ mod tests {
     fn a_record_in_short_has_all_that_was_asked() {
         let mut random = crate::random::Random::new(3);
         let mut some = |n: usize| -> BTreeSet<u64> { (0..n).map(|_| random.bits()).collect() };
-        let [names, codes, spaces, places, ends] = [50, 40, 9, 8, 7].map(&mut some);
+        let [names, codes, proofs, spaces, places, ends] = [50, 40, 20, 9, 8, 7].map(&mut some);
         let modules = some(3).into_iter().chain([EACH_MODULE]);
         let r = Record {
             tables: some(4).into_iter().zip(modules).collect(),
             names,
             codes,
+            proofs,
             spaces,
             places,
             ends,
@@ -385,6 +396,7 @@ mod tests {
         let sets = [
             (&r.names, &short.names),
             (&r.codes, &short.codes),
+            (&r.proofs, &short.proofs),
             (&r.spaces, &short.spaces),
             (&r.places, &short.places),
             (&r.ends, &short.ends),

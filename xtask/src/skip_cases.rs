@@ -40,7 +40,7 @@ use std::path::{Path, PathBuf};
 pub const USAGE: &str = "  skip-cases [--toolchain DIR] [--stock DIR] [--filter TEXT] [--jobs N] [--blind]
       Whether a module above an edit that adds something is kept where it's right, and only there (spec 043 FR34):
       the cases of tests/skip, by slean's toolchain (default target/slean-toolchain) and by stock Lean's (default
-      LEAN_SYSROOT). --filter: those whose titles have TEXT. --blind: judges by empty records, so that it has to find
+      LEAN_SYSROOT). --filter: those whose titles have TEXT, or the file TEXT. --blind: judges by empty records, so that it has to find
       modules kept wrongly.
 ";
 
@@ -953,12 +953,15 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     files.retain(|f| f.extension().is_some_and(|e| e == "cases"));
     files.sort();
     let mut cases = Vec::new();
+    let filter = args.value("filter").unwrap_or_default();
     for f in &files {
         let text = std::fs::read_to_string(f).map_err(|e| at(f, e))?;
-        cases.extend(parse(&text).map_err(|e| at(f, e))?);
+        let mut its = parse(&text).map_err(|e| at(f, e))?;
+        if !f.ends_with(filter) {
+            its.retain(|c| c.title.contains(filter));
+        }
+        cases.extend(its);
     }
-    let filter = args.value("filter").unwrap_or_default();
-    cases.retain(|c| c.title.contains(filter));
     if cases.is_empty() {
         return Err("no case".to_string());
     }

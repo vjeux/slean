@@ -54,6 +54,11 @@ const DECLARES: &[&str] = &[
     "theorem NAME : 2 = 1 + 1 := rfl",
     "@[simp] theorem NAME : base 1 = 3 := by unfold base; rfl",
     "theorem NAME : base 1 = 3 := by unfold base; rfl",
+    // (the same again by another proof, of the same axioms and with a helper of its own)
+    "theorem NAME : 1 + 1 = 2 := id (by decide)",
+    "theorem NAME : 1 + 1 = 2 := helped rfl\nwhere helped (h : 1 + 1 = 2) : 1 + 1 = 2 := by cases h; rfl",
+    "@[simp] theorem NAME : base 1 = 3 := id (by unfold base; rfl)",
+    "theorem NAME : base 1 = 3 := id (by unfold base; rfl)",
     "instance NAME : Val 7 := ⟨1⟩",
     "instance NAME : Val 7 := ⟨2⟩",
     "def NAME.z : Nat := 1",
@@ -102,6 +107,13 @@ const ASKS: &[&str] = &[
     "theorem OWN : 1 + 1 = 2 := by first | exact NAME | rfl\n#print axioms OWN",
     "#print axioms NAME",
     "#print NAME",
+    // (by what a theorem states alone, and by its proof)
+    "theorem OWN : 1 + 1 = 2 := by first | exact NAME | rfl",
+    "theorem OWN : base 1 = 3 := by first | rw [NAME] | (unfold base; rfl)",
+    "theorem OWN : base 1 = 3 := by first | (simp only [NAME]; done) | (unfold base; rfl)",
+    "open Lean Elab Command in\nrun_cmd logInfo m!\"{((← getEnv).find? `NAME).map (·.type)}\"",
+    "open Lean Elab Command in\nrun_cmd logInfo m!\"{((← getEnv).find? `NAME).bind (·.value? true)}\"",
+    "open Lean Elab Command in\nrun_cmd logInfo m!\"{match (← getEnv).find? `NAME with | some (.thmInfo { value, .. }) => value | _ => .bvar 0}\"",
     "def OWN : Nat := by first | (open NAME in exact z) | exact 0",
     "def OWN : Nat := by first | exact (inferInstance : Val 7).v | exact 0",
     "theorem OWN : base 1 = 3 ∨ True := by first | (left; simp; done) | (right; trivial)",
@@ -155,6 +167,12 @@ const KEEPS: &[[&str; 4]] = &[
         "none",
         "some env",
         "(s.bind (·.find? n)).map (·.type)",
+    ],
+    [
+        "Option Environment",
+        "none",
+        "some env",
+        "(s.bind (·.find? n)).bind (·.value? true)",
     ],
     [
         "Option Kernel.Environment",

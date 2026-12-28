@@ -4,7 +4,8 @@
 A module's run asks its imports questions. Which one comes next goes by the answers so far: a run is a tree. If the answers on its way are the
 same in another world, the run is the same, and so are its questions and its result (`same`).
 
-A run writes down its questions (`Record`): every name that it asks for, whatever the answer; namespaces; where a declaration stands; the names that end in a
+A run writes down its questions (`Record`): every name that it asks for, whatever the answer; of a theorem apart from that whether it looked into the proof, for who only uses
+it goes by what it states (`Known.stated`, `Changed.proofs`); namespaces; where a declaration stands; the names that end in a
 word; a table that's given as a whole; and that it went through everything. After an edit the files of the changed modules are held beside what they were
 (`compare`): of which names each says something else now, whether that's more, less or another thing, or that this isn't told by names. A module above is
 kept where its record has none of that, and no two modules say something of such a name (`again`). Then its run is what it was, and its record is right for the
@@ -33,6 +34,8 @@ one that has changed since it was read.
 - That nobody asks beside a function (`Known.beside`) but of the module that has it. Which module has a name `f._boxed` is asked of all, too; the answer only
   says by which number the process knows the code of `f`'s own boxed version.
 - Which modules are loaded, in which order, and with which flags: from the imports of each, which `compare` asks to be the same.
+- That `Known.stated` is all of a theorem's constant but its proof (`changes.rs`: `statement`), and that nobody in slean's own code gets at that but by the function that notes it: the field
+  has another name (`value_unrecorded`), and each that uses it is in the table.
 - What a program gets by taking one of Lean's objects apart by hand: the interpreter and just-in-time code tell of each such read
   (`raw_fields.rs`: `ASKED`, and the arrays of states among `ALWAYS`). Whether it's one of Lean's is told by what the field holds, for no object says of
   which type it is: an array that's never freed is a module's, a map from names or without an entry is one of the imports' if it's among those that programs were given,
@@ -50,8 +53,9 @@ one that has changed since it was read.
 | here | in the code | as read |
 |---|---|---|
 | `compare`, `compareParts` | `engines/slean-pack/src/changes.rs` `steps` | `d364e32e` |
-| `comparePart`, `compareTables`, `compareTable` | `engines/slean-pack/src/changes.rs` `step` | `c73fd89e` |
+| `comparePart`, `compareTables`, `compareTable` | `engines/slean-pack/src/changes.rs` `step` | `4d8d3b85` |
 | `differ` | `engines/slean-pack/src/changes.rs` `differ` | `a25cd798` |
+| `asStated`: all that the row of a theorem says but its proof | `engines/slean-pack/src/changes.rs` `statement` | `f11004a5` |
 | the constants' rows, each with all that it says | `engines/slean-pack/src/changes.rs` `Side::constants` | `1d08f3be` |
 | the functions' rows | `engines/slean-pack/src/changes.rs` `Side::functions` | `ce19229d` |
 | the tables' rows | `engines/slean-pack/src/changes.rs` `Side::tables` | `163b1f3e` |
@@ -59,9 +63,9 @@ one that has changed since it was read.
 | `Changed.ofNames`: a name, and what it ends in | `engines/slean-pack/src/changes.rs` `Changed::name` | `40b0530d` |
 | `Known.kind`, `Known.about`: the tables that answer by name | `engines/slean-pack/src/changes.rs` `BY_NAME` | `d9080c2a` |
 | `Known.kind`: `own` | `engines/slean-pack/src/changes.rs` `ITS_OWN` | `829c3fb7` |
-| `askedIn` | `engines/slean-pack/src/changes.rs` `Changed::asked_in` | `30f5dd05` |
+| `askedIn` | `engines/slean-pack/src/changes.rs` `Changed::asked_in` | `f432d600` |
 | `again` | `engines/slean-pack/src/changes.rs` `why_again` | `1b9332f7` |
-| `Changed.without` | `engines/slean-pack/src/changes.rs` `Changed::without` | `3af001a0` |
+| `Changed.without` | `engines/slean-pack/src/changes.rs` `Changed::without` | `dc508e99` |
 | `later` | `engines/slean-pack/src/grown.rs` `Versions::then` | `fab9387f` |
 | `UpTo.since`: who saw one of the versions hears of those behind it | `engines/slean-pack/src/grown.rs` `Versions::at` | `2047033c` |
 | `Known.names` and `Known.beside`: what a function comes to at once | `engines/slean-pack/src/calls.rs` `calls_in` | `eb1f60da` |
@@ -84,7 +88,7 @@ one that has changed since it was read.
 | what stands for the files that an importer sees | `ports/slean-lake/src/build/native_slean.rs` `seen` | `bd69e10a` |
 | what a run was given and asked, once its files are there | `ports/slean-lake/src/build/kept.rs` `of_made` | `06e73dc1` |
 | `Stored`: without what the packages' packs have, Lean's own library's among them | `ports/slean-lake/src/build/kept.rs` `without_the_packages` | `632c1dd0` |
-| `Stored`: a part of each hash | `engines/slean-base/src/record.rs` `Record::in_short` | `008b1c17` |
+| `Stored`: a part of each hash | `engines/slean-base/src/record.rs` `Record::in_short` | `23fda822` |
 | `short` | `engines/slean-base/src/record.rs` `Id::of` | `2e0311eb` |
 | the run has read these files, and no others | `ports/slean-lake/src/build/kept.rs` `has_all` | `3e38e2eb` |
 | `Asks.alone`: which of the modules has a name | `ports/slean-lake/src/build/kept.rs` `Packs::who_has` | `6ef6192a` |
@@ -99,10 +103,16 @@ one that has changed since it was read.
 | the same: that trace | `engines/slean-pack/src/lake_traces.rs` `put_trace` | `6d634eeb` |
 | which modules it's asked of | `ports/slean-lake/src/build/module_imports.rs` `elab_fetch` | `adad760f` |
 | `kept`'s `outside` | `engines/slean-base/src/record.rs` `Record::moved` | `39762e12` |
-| `Record`, written | `engines/slean-base/src/record.rs` `Record::to_bytes` | `537cf5ba` |
-| `Record`, read | `engines/slean-base/src/record.rs` `Record::from_bytes` | `c956a40f` |
+| `Record`, written | `engines/slean-base/src/record.rs` `Record::to_bytes` | `51f7ee0a` |
+| `Record`, read | `engines/slean-base/src/record.rs` `Record::from_bytes` | `e28d71a4` |
 | `noted`, `name` | `engines/slean-rt/src/containers/asked.rs` `name` | `1b6aa26d` |
 | the same: a thread that told of it doesn't again | `engines/slean-rt/src/containers/asked.rs` `name_told` | `db2db9b9` |
+| `noted`, `proof` | `engines/slean-rt/src/containers/asked.rs` `proof_of` | `bedc24fa` |
+| the same: who looks into a theorem's proof takes it here, and `Known.stated` is all else | `ports/lean-types/src/lean/declaration.rs` `TheoremVal::is_looked_into` | `28b79f18` |
+| the same | `ports/lean-types/src/lean/declaration.rs` `TheoremVal::value` | `9b2f2ef6` |
+| `Known.stated`: a constant for the kernel, which takes a theorem's proof when it unfolds one, or checks what it rejected again | `ports/slean-kernel-lean/src/nbe_bridge.rs` `Dec::constant` | `d6a4dcd4` |
+| the same: its parts, the proof as one of which nobody hears | `ports/slean-leanobj/src/decl.rs` `constant_as_stated` | `a148a9f0` |
+| the same: that an import's constant is never freed, by which a program's code is told of that takes one apart | `engines/slean-rt/src/containers/asked.rs` `constant_given` | `ba8e69c4` |
 | `noted`, `space` | `engines/slean-rt/src/containers/asked.rs` `space` | `1aa852da` |
 | `noted`, `place` | `engines/slean-rt/src/containers/asked.rs` `place_of` | `88d2eb26` |
 | `noted`, `ending` | `engines/slean-rt/src/containers/asked.rs` `all_ending_as` | `e28e0539` |
@@ -121,7 +131,7 @@ Who gets at what an environment has of its imports, each with its question, and 
 
 | here | in the code | as read |
 |---|---|---|
-| `name`: a constant, in the map of all of them | `engines/slean-rt/src/containers/const_map.rs` `KernelConstants::imported_get` | `e7bb88d1` |
+| `name`: a constant, in the map of all of them | `engines/slean-rt/src/containers/const_map.rs` `KernelConstants::imported_get` | `2fe48308` |
 | the same: the file's own first | `engines/slean-rt/src/containers/const_map.rs` `KernelConstants::find` | `80bb6e9e` |
 | the same: the file's own last | `engines/slean-rt/src/containers/const_map.rs` `KernelConstants::find_prime` | `849c63ad` |
 | the same | `engines/slean-rt/src/containers/const_map.rs` `KernelConstants::contains` | `83cf3dda` |
@@ -143,8 +153,8 @@ Who gets at what an environment has of its imports, each with its question, and 
 | the same: the writer of the module's file, on the thread that writes it | `engines/slean-olean-abi/src/live.rs` `LiveGraph::node` | `be224589` |
 | the same: what the writer's other threads leave to that one | `engines/slean-olean-abi/src/live.rs` `SeenByAll::plain` | `73c2a7e1` |
 | the same: whose data is the module's own | `engines/slean-olean-abi/src/externs.rs` `module_files` | `fda7cd60` |
-| `all`, where a program's code reads one of these fields itself | `ports/slean-lean/src/env/raw_fields.rs` `before_read` | `99d40c12` |
-| the same: which fields | `ports/slean-lean/src/env/raw_fields.rs` `ASKED` | `02f8bae5` |
+| `all`, where a program's code reads one of these fields itself | `ports/slean-lean/src/env/raw_fields.rs` `before_read` | `b1bb9983` |
+| the same: which fields | `ports/slean-lean/src/env/raw_fields.rs` `ASKED` | `a24ad8e8` |
 | `table`: by its index among those that Lean registers | `ports/slean-lean/src/env/environment.rs` `asked_table` | `8671e443` |
 | the same: as they were before any program ran | `ports/slean-lean/src/env/environment.rs` `lean_s_table` | `e8f25443` |
 | the same: a program is given a state whole | `ports/slean-lean/src/env/environment.rs` `given_whole` | `a92404db` |
@@ -309,13 +319,14 @@ Who gets at what an environment has of its imports, each with its question, and 
 | `all`: a table of Lean's with a function of a program's | `ports/slean-lean/src/env/module_data.rs` `compute_ext_entries_with` | `14666e9e` |
 | `all`, where a program's code reads one of these fields itself | `ports/slean-lean/src/env/raw_fields.rs` `all_modules_of_names` | `6382c860` |
 | `all`, where a program's code reads one of these fields itself | `ports/slean-lean/src/env/raw_fields.rs` `all_of_a_module` | `a4f398ae` |
+| `proof`, where a program's code reads that field itself | `ports/slean-lean/src/env/raw_fields.rs` `proof_of_a_theorem` | `e35e31f0` |
 | `all`, where a program's code reads one of these fields itself | `ports/slean-lean/src/env/raw_fields.rs` `files_of_modules` | `17f6a42d` |
 | a program is given the map of all constants | `ports/slean-lean/src/env/raw_fields.rs` `given_constants` | `b626254e` |
 | the same: the run knows it by its address, and so does each that's given the import ready-made | `engines/slean-rt/src/containers/asked.rs` `give` | `9de52b8b` |
 | the same: whether it's that map which a program looks into, or goes through | `engines/slean-rt/src/containers/asked.rs` `is_given` | `ef80f9ef` |
 | `all`: the states of an environment's extensions, read by a program's code | `ports/slean-lean/src/env/raw_fields.rs` `make_states` | `a316360c` |
 | `all`: the states of an environment's extensions, read by a program's code | `ports/slean-lean/src/env/raw_fields.rs` `make_states_of_a_task` | `edbba135` |
-| who hears of what the runtime gives, and that code reads | `ports/slean-lean/src/env/raw_fields.rs` `watch_asked` | `2cc130e3` |
+| who hears of what the runtime gives, and that code reads | `ports/slean-lean/src/env/raw_fields.rs` `watch_asked` | `c2e877cd` |
 | an import that another run made: what that one had asked | `ports/slean-lean/src/env/session_base.rs` `offer` | `e737e206` |
 | an import that another run made: what that one had asked | `ports/slean-lean/src/env/session_base.rs` `prefix` | `4f0e9bbd` |
 | the same, before the first program of the run that's given it looks there | `ports/slean-lean/src/env/session_base.rs` `run_base_initializers` | `50a30fc5` |
@@ -381,7 +392,7 @@ structure File (Name Const Entry Head : Type) where
   deriving DecidableEq
 
 /-- What's known of names, tables and modules, which have names too. The proof holds whatever it is. -/
-structure Known (Name Entry Word : Type) where
+structure Known (Name Const Entry Word : Type) where
   /-- The lists of tables. -/
   kind : Name → Kind
   /-- The declaration that an entry of a table is about. -/
@@ -391,13 +402,15 @@ structure Known (Name Entry Word : Type) where
   /-- What's asked beside a function of the module that has it, and of no other: whether that has its boxed version, too, and, where the compiler made it for
   another function, that one. -/
   beside : Name → List Name
+  /-- What a constant says to whoever doesn't look into its proof: of a theorem another one with the same statement and no proof, say; of any other itself. -/
+  stated : Const → Const
   /-- What a name ends in, if that's a word. -/
   last : Name → Option Word
   /-- By what a record has a name, and by what a word. Two can share one. -/
   hash : Name → Nat
   hashW : Word → Nat
 
-variable (K : Known Name Entry Word)
+variable (K : Known Name Const Entry Word)
 
 /-- What the rows `rows` say of `n`, all of it. -/
 def of {V : Type} (n : Name) : List (Name × V) → List V
@@ -407,9 +420,9 @@ def of {V : Type} (n : Name) : List (Name × V) → List V
 /-- The entries of the table `t`. -/
 def entriesOf (t : Name) (tables : List (Name × List Entry)) : List Entry := (of t tables).flatten
 
-/-- All that a file says of the name `n`. -/
+/-- All that a file says of the name `n`, but a theorem's proof. -/
 def Part.says (p : Part Name Const Entry) (n : Name) : List Const × List Unit × (Name → List Entry) :=
-  (of n p.consts, of n p.functions, fun t => if K.kind t = .entry ∨ K.kind t = .code then (entriesOf t p.tables).filter (K.about t · = some n) else [])
+  ((of n p.consts).map K.stated, of n p.functions, fun t => if K.kind t = .entry ∨ K.kind t = .code then (entriesOf t p.tables).filter (K.about t · = some n) else [])
 
 /-- Where a file says that `n` stands. -/
 def Part.place (p : Part Name Const Entry) (n : Name) (t : Name) : List Entry :=
@@ -441,8 +454,10 @@ def File.names (f : File Name Const Entry Head) : List Name := f.parts.flatMap (
 
 /-- A question. -/
 inductive Ask (Name Word Outer : Type)
-  /-- Anything about a name: whether a module has it, and which, its constant, its function, what a table has for it. -/
+  /-- Anything about a name but a theorem's proof: whether a module has it, and which, its constant, its function, what a table has for it. -/
   | name (n : Name)
+  /-- The constants of a name with their proofs. -/
+  | proof (n : Name)
   /-- The names that end in a word (a message that says which types have such a field), and anything about them, but not in which order they come. -/
   | ending (s : Word)
   /-- A function to run: it and whatever its code comes to. Whoever runs it asks the imports for no more. -/
@@ -467,6 +482,7 @@ inductive Ask (Name Word Outer : Type)
 /-- An answer. -/
 inductive Answer (Name Const Entry Head Outer Value : Type)
   | name (says : Name → List (List Const × List Unit × (Name → List Entry)))
+  | proof (consts : Name → List (List Const))
   | ending (says : Name → Name → List (List Const × List Unit × (Name → List Entry)))
   | code (runs : Name → Name → List (Rows Name Entry × (Name → Option (Rows Name Entry))))
   | space (there : Prop)
@@ -503,6 +519,7 @@ def Twice (t : Name) (es : List Entry) : Prop := ∃ n, 2 ≤ (es.filter (K.abou
 /-- The world that the modules `fs` make, with what's outside. -/
 noncomputable def world (fs : Name → File Name Const Entry Head) (o : Outer → Value) : Ask Name Word Outer → Answer Name Const Entry Head Outer Value
   | .name n => .name (says K fs n)
+  | .proof n => .proof fun i => (fs i).parts.map fun p => of n p.consts
   | .ending s => .ending fun n i => if (K.last n).map K.hashW = some (K.hashW s) then says K fs n i else []
   | .code n => .code fun m i => open Classical in if Comes K fs n m then runs K fs m i else []
   | .space among n => .space (∃ i, among i = true ∧ ∃ p ∈ (fs i).parts, p.opens K n)
@@ -521,6 +538,8 @@ structure Record (Outer Value : Type) where
   names : List Nat
   /-- The functions that it was given to run. What their code names isn't among the names. -/
   codes : List Nat
+  /-- The theorems into whose proofs it looked. -/
+  proofs : List Nat
   spaces : List Nat
   places : List Nat
   ends : List Nat
@@ -535,6 +554,7 @@ def Record.given (r : Record Outer Value) (t i : Nat) : Bool := (t, some i) ∈ 
 /-- What a record has to have of a question that was answered so. That a run asked for what no edit of names changes isn't written down. -/
 def Record.noted (r : Record Outer Value) : Ask Name Word Outer → Answer Name Const Entry Head Outer Value → Prop
   | .name n, _ => K.hash n ∈ r.names ∨ K.hash n ∈ r.codes
+  | .proof n, _ => (K.hash n ∈ r.names ∨ K.hash n ∈ r.codes) ∧ K.hash n ∈ r.proofs
   | .ending s, _ => K.hashW s ∈ r.ends
   | .code n, _ => K.hash n ∈ r.codes
   | .space _ n, _ => K.hash n ∈ r.spaces
@@ -555,6 +575,8 @@ structure Changed where
   codes : List Nat := []
   /-- What those end in. -/
   ends : List Nat := []
+  /-- Names whose constants have other proofs, and else say what they said. -/
+  proofs : List Nat := []
   /-- Whether they're namespaces. -/
   spaces : List Nat := []
   /-- Where they stand. -/
@@ -563,7 +585,7 @@ structure Changed where
   tables : List Nat := []
   deriving DecidableEq
 
-def Changed.and (x y : Changed) : Changed := ⟨x.names ++ y.names, x.codes ++ y.codes, x.ends ++ y.ends, x.spaces ++ y.spaces, x.moved ++ y.moved, x.tables ++ y.tables⟩
+def Changed.and (x y : Changed) : Changed := ⟨x.names ++ y.names, x.codes ++ y.codes, x.ends ++ y.ends, x.proofs ++ y.proofs, x.spaces ++ y.spaces, x.moved ++ y.moved, x.tables ++ y.tables⟩
 
 def Changed.ofNames (ns : List Name) : Changed := { names := ns.map K.hash, ends := ns.filterMap fun n => (K.last n).map K.hashW }
 
@@ -606,11 +628,18 @@ def compareTables (a z : List (Name × List Entry)) : List Name → Option Chang
 /-- The tables that one of two files has. -/
 def tablesOf (a z : List (Name × List Entry)) : List Name := z.map (·.1) ++ (a.filter fun t => (of t.1 z).isEmpty).map (·.1)
 
+/-- Whether all that the constants of the name `n` say is the same but for their proofs. -/
+def asStated (p q : Part Name Const Entry) (n : Name) : Bool := decide ((of n p.consts).map K.stated = (of n q.consts).map K.stated)
+
 def comparePart (p q : Part Name Const Entry) : Option Changed :=
   match differ (fun u v => decide (u = v)) p.consts q.consts, differ (fun _ _ => true) p.functions q.functions,
     differ (fun _ _ => true) p.tables q.tables, compareTables K p.tables q.tables (tablesOf p.tables q.tables) with
-  | some cs, some fs, some _, some x =>
-    some (((Changed.ofNames K (cs ++ fs)).and { codes := (cs.filter (fun n => (of n p.consts).isEmpty != (of n q.consts).isEmpty) ++ fs).map K.hash }).and x)
+  | some all, some fs, some _, some x =>
+    let cs := all.filter (!asStated K p q ·)
+    let more : Changed := {
+      codes := (cs.filter (fun n => (of n p.consts).isEmpty != (of n q.consts).isEmpty) ++ fs).map K.hash
+      proofs := (all.filter (asStated K p q)).map K.hash }
+    some (((Changed.ofNames K (cs ++ fs)).and more).and x)
   | _, _, _, _ => none
 
 def compareParts : (old new : List (Part Name Const Entry)) → Option Changed
@@ -630,7 +659,7 @@ def compare (old new : File Name Const Entry Head) : Option Changed :=
 
 /-- Whether the record has something of what's otherwise in the module `i`. A record that a module's pack keeps has a part of each hash (`short`, `Stored`). -/
 def askedIn (short : Nat → Nat) (r : Record Outer Value) (x : Changed) (i : Name) : Bool :=
-  x.names.any (short · ∈ r.names) || x.names.any (short · ∈ r.codes) || x.spaces.any (short · ∈ r.spaces) || x.moved.any (short · ∈ r.places) ||
+  x.names.any (short · ∈ r.names) || x.names.any (short · ∈ r.codes) || x.proofs.any (short · ∈ r.proofs) || x.spaces.any (short · ∈ r.spaces) || x.moved.any (short · ∈ r.places) ||
     x.ends.any (short · ∈ r.ends) || x.tables.any fun t => r.given (short t) (short (K.hash i))
 
 /-- The names by which code runs otherwise that names them, since one of the modules `loads` says something else of them. -/
@@ -719,7 +748,7 @@ theorem of_nil_iff {n : Name} {rows : List (Name × V)} : of n rows = [] ↔ n �
     | cons v vs => exact absurd (List.mem_map.2 ⟨(n, v), mem_of.1 (by simp [e]), rfl⟩) h
 end
 
-omit [DecidableEq Name] [DecidableEq Entry] in
+omit [DecidableEq Name] [DecidableEq Const] [DecidableEq Entry] in
 variable {K} in
 theorem rows_of [DecidableEq Name] {t : Name} : ∀ {es : List Entry} {rs : List (Name × Entry)}, rows K t es = some rs → ∀ n,
     of n rs = es.filter (K.about t · = some n)
@@ -738,12 +767,13 @@ structure Changed.In (x y : Changed) : Prop where
   names : x.names ⊆ y.names
   codes : x.codes ⊆ y.codes
   ends : x.ends ⊆ y.ends
+  proofs : x.proofs ⊆ y.proofs
   spaces : x.spaces ⊆ y.spaces
   moved : x.moved ⊆ y.moved
   tables : x.tables ⊆ y.tables
 
 theorem Changed.In.trans {x y z : Changed} (a : x.In y) (b : y.In z) : x.In z :=
-  ⟨a.names.trans b.names, a.codes.trans b.codes, a.ends.trans b.ends, a.spaces.trans b.spaces, a.moved.trans b.moved, a.tables.trans b.tables⟩
+  ⟨a.names.trans b.names, a.codes.trans b.codes, a.ends.trans b.ends, a.proofs.trans b.proofs, a.spaces.trans b.spaces, a.moved.trans b.moved, a.tables.trans b.tables⟩
 
 theorem Changed.in_left (x y : Changed) : x.In (x.and y) := by constructor <;> exact List.subset_append_left ..
 theorem Changed.in_right (x y : Changed) : y.In (x.and y) := by constructor <;> exact List.subset_append_right ..
@@ -752,11 +782,11 @@ theorem Changed.in_right (x y : Changed) : y.In (x.and y) := by constructor <;> 
 def Changed.tells (x : Changed) (n : Name) : Prop := K.hash n ∈ x.names ∧ ∀ w, K.last n = some w → K.hashW w ∈ x.ends
 
 variable {K} in
-omit [DecidableEq Name] [DecidableEq Entry] in
+omit [DecidableEq Name] [DecidableEq Const] [DecidableEq Entry] in
 theorem Changed.tells.more {x y : Changed} {n : Name} (h : x.tells K n) (sub : x.In y) : y.tells K n :=
   ⟨sub.names h.1, fun w hw => sub.ends (h.2 w hw)⟩
 
-omit [DecidableEq Name] [DecidableEq Entry] in
+omit [DecidableEq Name] [DecidableEq Const] [DecidableEq Entry] in
 theorem Changed.tells_ofNames {ns : List Name} {n : Name} (h : n ∈ ns) : (Changed.ofNames K ns).tells K n :=
   ⟨List.mem_map_of_mem h, fun w hw => List.mem_filterMap.2 ⟨n, h, by simp [hw]⟩⟩
 
@@ -772,13 +802,13 @@ structure TableSays (x : Changed) (t : Name) (a z : List Entry) : Prop where
   other : K.kind t = .other → a = z
   told : a = z ∨ K.hash t ∈ x.tables
 
-omit [DecidableEq Entry] in
+omit [DecidableEq Entry] [DecidableEq Const] in
 theorem TableSays.refl (x : Changed) (t : Name) (a : List Entry) : TableSays K x t a a :=
   ⟨fun _ _ => .inl rfl, fun _ _ => .inl rfl, fun _ _ => .inl rfl, fun _ _ => .inl Iff.rfl, fun _ => .inl rfl, fun _ => rfl, .inl rfl⟩
 
 variable {K}
 
-omit [DecidableEq Entry] in
+omit [DecidableEq Entry] [DecidableEq Const] in
 theorem TableSays.more {x y : Changed} {t : Name} {a z : List Entry} (h : TableSays K x t a z) (sub : x.In y) : TableSays K y t a z where
   code k n := (h.code k n).imp_right (sub.codes ·)
   says k n := (h.says k n).imp_right (·.more sub)
@@ -788,7 +818,7 @@ theorem TableSays.more {x y : Changed} {t : Name} {a z : List Entry} (h : TableS
   other := h.other
   told := h.told.imp_right (sub.tables ·)
 
-omit [DecidableEq Entry] in
+omit [DecidableEq Entry] [DecidableEq Const] in
 theorem TableSays.trans {x : Changed} {t : Name} {a b c : List Entry} (h : TableSays K x t a b) (h' : TableSays K x t b c) : TableSays K x t a c where
   code k n := (h.code k n).elim (fun e => (h'.code k n).imp_left e.trans) .inr
   says k n := (h.says k n).elim (fun e => (h'.says k n).imp_left e.trans) .inr
@@ -803,10 +833,11 @@ theorem TableSays.trans {x : Changed} {t : Name} {a b c : List Entry} (h : Table
   other k := (h.other k).trans (h'.other k)
   told := h.told.elim (fun e => h'.told.imp_left e.trans) .inr
 
-omit [DecidableEq Entry] in
+omit [DecidableEq Entry] [DecidableEq Const] in
 theorem mem_filter_about {t n : Name} {es : List Entry} : (es.filter (K.about t · = some n) = []) ↔ ¬∃ e ∈ es, K.about t e = some n := by
   simp [List.filter_eq_nil_iff]
 
+omit [DecidableEq Const] in
 theorem byName_spec {t : Name} {a z : List Entry} {told : List Name → Changed} {x : Changed} (h : byName K t a z told = some x) :
     ∃ xs, x = told xs ∧ (∀ n, a.filter (K.about t · = some n) = z.filter (K.about t · = some n) ∨ n ∈ xs) ∧ ¬Twice K t a ∧ ¬Twice K t z := by
   unfold byName at h
@@ -819,6 +850,7 @@ theorem byName_spec {t : Name} {a z : List Entry} {told : List Name → Changed}
     · rw [← rows_of hz n] at two; have := (differ_spec hx n).2.1; omega
   · cases h
 
+omit [DecidableEq Const] in
 theorem compareTable_spec {t : Name} {a z : List Entry} {x : Changed} (h : compareTable K t a z = some x) : TableSays K x t a z := by
   unfold compareTable at h
   split at h <;> rename_i k
@@ -882,6 +914,7 @@ theorem absent {t : Name} {a z : List (Name × List Entry)} (h : t ∉ tablesOf 
   obtain ⟨r, hr, rfl⟩ := List.mem_map.1 ha
   exact List.mem_map.2 ⟨r, List.mem_filter.2 ⟨hr, by simp [hz]⟩, rfl⟩
 
+omit [DecidableEq Const] in
 theorem compareTables_spec {a z : List (Name × List Entry)} : ∀ {ts : List Name} {x : Changed}, compareTables K a z ts = some x → ∀ t ∈ ts,
     TableSays K x t (entriesOf t a) (entriesOf t z)
   | [], _, _, _, ht => absurd ht List.not_mem_nil
@@ -901,34 +934,55 @@ theorem compareTables_spec {a z : List (Name × List Entry)} : ∀ {ts : List Na
 variable (K) in
 /-- What one of a module's files says, before (`p`) and after (`q`): the same, or `x` tells of it. -/
 structure PartSays (x : Changed) (p q : Part Name Const Entry) : Prop where
-  rows : ∀ n, (of n p.consts = of n q.consts ∧ of n p.functions = of n q.functions) ∨ x.tells K n
+  rows : ∀ n, ((of n p.consts).map K.stated = (of n q.consts).map K.stated ∧ of n p.functions = of n q.functions) ∨ x.tells K n
+  proofs : ∀ n, of n p.consts = of n q.consts ∨ x.tells K n ∨ K.hash n ∈ x.proofs
   there : ∀ n, ((of n p.consts).isEmpty = (of n q.consts).isEmpty ∧ of n p.functions = of n q.functions) ∨ K.hash n ∈ x.codes
   tables : ∀ t, TableSays K x t (entriesOf t p.tables) (entriesOf t q.tables)
 
 theorem comparePart_spec {p q : Part Name Const Entry} {x : Changed} (h : comparePart K p q = some x) : PartSays K x p q := by
   unfold comparePart at h
   split at h
-  · rename_i cs fs ts y hc hf _ hy
+  · rename_i all fs ts y hc hf _ hy
     cases h
     have is_same : (fun _ _ : Unit => true) = fun u v => decide (u = v) := by funext u v; simp
     rw [is_same] at hf
-    refine ⟨fun n => ?_, fun n => ?_, fun t => ?_⟩
-    · let run : Changed := { codes := (cs.filter (fun n => (of n p.consts).isEmpty != (of n q.consts).isEmpty) ++ fs).map K.hash }
-      have told : n ∈ cs ++ fs → (((Changed.ofNames K (cs ++ fs)).and run).and y).tells K n := fun h =>
-        ((Changed.tells_ofNames K h).more (Changed.in_left _ run)).more (Changed.in_left _ y)
-      rcases differ_same hc n with a | hn
+    generalize hcs : all.filter (!asStated K p q ·) = cs
+    -- of a name whose constants say something else, more than another proof
+    have among : ∀ {n}, n ∈ all → (of n p.consts).map K.stated = (of n q.consts).map K.stated ∨ n ∈ cs := fun {n} hn => by
+      by_cases is : asStated K p q n = true
+      · exact .inl (of_decide_eq_true is)
+      · exact .inr (hcs ▸ List.mem_filter.2 ⟨hn, by simpa using is⟩)
+    let more : Changed := {
+      codes := (cs.filter (fun n => (of n p.consts).isEmpty != (of n q.consts).isEmpty) ++ fs).map K.hash
+      proofs := (all.filter (asStated K p q)).map K.hash }
+    have told : ∀ {n}, n ∈ cs ++ fs → (((Changed.ofNames K (cs ++ fs)).and more).and y).tells K n := fun h =>
+      ((Changed.tells_ofNames K h).more (Changed.in_left _ more)).more (Changed.in_left _ y)
+    refine ⟨fun n => ?_, fun n => ?_, fun n => ?_, fun t => ?_⟩
+    · have a : (of n p.consts).map K.stated = (of n q.consts).map K.stated ∨ n ∈ cs := (differ_same hc n).elim (fun a => .inl (by rw [a])) among
+      rcases a with a | hn
       · rcases differ_same hf n with b | hn
         · exact .inl ⟨a, b⟩
         · exact .inr (told (List.mem_append_right _ hn))
       · exact .inr (told (List.mem_append_left _ hn))
-    · have told : n ∈ cs.filter (fun n => (of n p.consts).isEmpty != (of n q.consts).isEmpty) ++ fs → K.hash n ∈ _ := fun h =>
+    · rcases differ_same hc n with a | hn
+      · exact .inl a
+      · by_cases is : asStated K p q n = true
+        · refine .inr (.inr (List.mem_append_left y.proofs (List.mem_append_right (Changed.ofNames K (cs ++ fs)).proofs ?_)))
+          exact List.mem_map_of_mem (f := K.hash) (List.mem_filter.2 ⟨hn, is⟩)
+        · exact .inr (.inl (told (List.mem_append_left _ (hcs ▸ List.mem_filter.2 ⟨hn, by simpa using is⟩))))
+    · have told : n ∈ cs.filter (fun n => (of n p.consts).isEmpty != (of n q.consts).isEmpty) ++ fs →
+          K.hash n ∈ (((Changed.ofNames K (cs ++ fs)).and more).and y).codes := fun h =>
         List.mem_append_left y.codes (List.mem_append_right (Changed.ofNames K (cs ++ fs)).codes (List.mem_map_of_mem (f := K.hash) h))
       rcases differ_same hf n with b | hn
       · by_cases e : (of n p.consts).isEmpty = (of n q.consts).isEmpty
         · exact .inl ⟨e, b⟩
-        · rcases differ_same hc n with a | hn
-          · exact absurd (by rw [a]) e
-          · exact .inr (told (List.mem_append_left _ (List.mem_filter.2 ⟨hn, by simpa using e⟩)))
+        · have hn : n ∈ cs := by
+            rcases differ_same hc n with a | hn
+            · exact absurd (by rw [a]) e
+            · refine (among hn).resolve_left fun same => e ?_
+              have := congrArg List.isEmpty same
+              simpa only [List.isEmpty_map] using this
+          exact .inr (told (List.mem_append_left _ (List.mem_filter.2 ⟨hn, by simpa using e⟩)))
       · exact .inr (told (List.mem_append_right _ hn))
     · by_cases ht : t ∈ tablesOf p.tables q.tables
       · exact (compareTables_spec hy t ht).more (Changed.in_right ..)
@@ -939,13 +993,15 @@ section
 omit [DecidableEq Const] [DecidableEq Entry]
 variable {x y : Changed} {p q s : Part Name Const Entry}
 
-theorem PartSays.refl (x : Changed) (p : Part Name Const Entry) : PartSays K x p p := ⟨fun _ => .inl ⟨rfl, rfl⟩, fun _ => .inl ⟨rfl, rfl⟩, fun _ => .refl ..⟩
+theorem PartSays.refl (x : Changed) (p : Part Name Const Entry) : PartSays K x p p := ⟨fun _ => .inl ⟨rfl, rfl⟩, fun _ => .inl rfl, fun _ => .inl ⟨rfl, rfl⟩, fun _ => .refl ..⟩
 
 theorem PartSays.more (h : PartSays K x p q) (sub : x.In y) : PartSays K y p q :=
-  ⟨fun n => (h.rows n).imp_right (·.more sub), fun n => (h.there n).imp_right (sub.codes ·), fun t => (h.tables t).more sub⟩
+  ⟨fun n => (h.rows n).imp_right (·.more sub), fun n => (h.proofs n).imp_right fun h => h.imp (·.more sub) (sub.proofs ·), fun n => (h.there n).imp_right (sub.codes ·),
+    fun t => (h.tables t).more sub⟩
 
 theorem PartSays.trans (h : PartSays K x p q) (h' : PartSays K x q s) : PartSays K x p s where
   rows n := (h.rows n).elim (fun e => (h'.rows n).imp_left fun e' => ⟨e.1.trans e'.1, e.2.trans e'.2⟩) .inr
+  proofs n := (h.proofs n).elim (fun e => (h'.proofs n).imp_left e.trans) .inr
   there n := (h.there n).elim (fun e => (h'.there n).imp_left fun e' => ⟨e.1.trans e'.1, e.2.trans e'.2⟩) .inr
   tables t := (h.tables t).trans (h'.tables t)
 
@@ -1073,7 +1129,7 @@ def together : List Changed → Changed
 
 /-- What `x` tells and `y` doesn't. -/
 def Changed.without (x y : Changed) : Changed :=
-  ⟨x.names.filter (· ∉ y.names), x.codes.filter (· ∉ y.codes), x.ends.filter (· ∉ y.ends), x.spaces.filter (· ∉ y.spaces), x.moved.filter (· ∉ y.moved), x.tables.filter (· ∉ y.tables)⟩
+  ⟨x.names.filter (· ∉ y.names), x.codes.filter (· ∉ y.codes), x.ends.filter (· ∉ y.ends), x.proofs.filter (· ∉ y.proofs), x.spaces.filter (· ∉ y.spaces), x.moved.filter (· ∉ y.moved), x.tables.filter (· ∉ y.tables)⟩
 
 /-- What's written down of a module that's `g` once it's built again, where `of` was written down of what it was: its versions in order, each with how it
 differs from the one before. `how`: how this one does, if somebody can say. What it tells is taken out of those before it: who asks for one's asks for
@@ -1108,7 +1164,7 @@ theorem together_later (x : Changed) (g : File Name Const Entry Head) : ∀ afte
           · exact List.mem_append_right _ (sub (List.mem_append_left _ hn))
         · exact absurd hn hx
     simp only [List.map_cons, List.cons_append, together]
-    exact ⟨split ih.names, split ih.codes, split ih.ends, split ih.spaces, split ih.moved, split ih.tables⟩
+    exact ⟨split ih.names, split ih.codes, split ih.ends, split ih.proofs, split ih.spaces, split ih.moved, split ih.tables⟩
 
 /-- **What's written down of a module's versions stays right** as it's built again. -/
 theorem later_right (h : UpTo K f versions) {how : Option Changed} (is : ∀ x, how = some x → Says K x f g) : UpTo K g (later versions how g) := by
@@ -1132,7 +1188,7 @@ end
 omit [DecidableEq Const] [DecidableEq Entry] in
 /-- The names of a file are the ones that it says something of. -/
 theorem not_mem_names {p : Part Name Const Entry} {n : Name} : n ∉ p.names K ↔ p.says K n = ([], [], fun _ => []) := by
-  simp only [Part.names, Part.says, List.mem_append, not_or, Prod.mk.injEq, of_nil_iff, and_assoc]
+  simp only [Part.names, Part.says, List.mem_append, not_or, Prod.mk.injEq, List.map_eq_nil_iff, of_nil_iff, and_assoc]
   refine and_congr Iff.rfl (and_congr Iff.rfl ⟨fun h => ?_, fun h hm => ?_⟩)
   · funext t
     split
@@ -1183,6 +1239,7 @@ structure Untouched (r : Record Outer Value) (loads : List Name) (changed : Name
   codes : ∀ h ∈ x.codes, h ∈ codesOf loads changed
   own : ∀ h ∈ x.codes, i ∈ loads ∧ ∃ xs, changed i = some xs ∧ h ∈ (together xs).codes
   ends : ∀ h ∈ x.ends, h ∉ r.ends
+  proofs : ∀ h ∈ x.proofs, h ∉ r.proofs
   spaces : ∀ h ∈ x.spaces, h ∉ r.spaces
   moved : ∀ h ∈ x.moved, h ∉ r.places
   tables : ∀ h ∈ x.tables, r.given h (K.hash i) = false
@@ -1215,15 +1272,16 @@ theorem untouched (told : Told K r loads fs fs' changed elsewhere comes) (keep :
     have asked := fun x hx => (none_of x hx).1
     simp only [askedIn, id, Bool.or_eq_false_iff, List.any_eq_false, decide_eq_true_eq, Bool.not_eq_true, and_assoc] at asked
     refine ⟨together xs, told.how i hi xs how, fun h hh => ?_, fun h hh => ?_, fun h hh => ?_, fun h hh => ⟨hi, xs, how, hh⟩, fun h hh => ?_, fun h hh => ?_, fun h hh => ?_,
-      fun h hh => ?_, fun n hn j ne => ?_⟩
+      fun h hh => ?_, fun h hh => ?_, fun n hn j ne => ?_⟩
     · obtain ⟨x, hx, hh⟩ := mem_together (·.names) rfl (fun _ _ => rfl) hh; exact (asked x hx).1 h hh
     · obtain ⟨x, hx, hh⟩ := mem_together (·.names) rfl (fun _ _ => rfl) hh; exact (asked x hx).2.1 h hh
     · obtain ⟨x, hx, hh⟩ := mem_together (·.codes) rfl (fun _ _ => rfl) hh
       exact List.mem_flatMap.2 ⟨i, hi, List.mem_flatMap.2 ⟨x, by simpa [how] using hx, hh⟩⟩
-    · obtain ⟨x, hx, hh⟩ := mem_together (·.ends) rfl (fun _ _ => rfl) hh; exact (asked x hx).2.2.2.2.1 h hh
-    · obtain ⟨x, hx, hh⟩ := mem_together (·.spaces) rfl (fun _ _ => rfl) hh; exact (asked x hx).2.2.1 h hh
-    · obtain ⟨x, hx, hh⟩ := mem_together (·.moved) rfl (fun _ _ => rfl) hh; exact (asked x hx).2.2.2.1 h hh
-    · obtain ⟨x, hx, hh⟩ := mem_together (·.tables) rfl (fun _ _ => rfl) hh; exact (asked x hx).2.2.2.2.2 h hh
+    · obtain ⟨x, hx, hh⟩ := mem_together (·.ends) rfl (fun _ _ => rfl) hh; exact (asked x hx).2.2.2.2.2.1 h hh
+    · obtain ⟨x, hx, hh⟩ := mem_together (·.proofs) rfl (fun _ _ => rfl) hh; exact (asked x hx).2.2.1 h hh
+    · obtain ⟨x, hx, hh⟩ := mem_together (·.spaces) rfl (fun _ _ => rfl) hh; exact (asked x hx).2.2.2.1 h hh
+    · obtain ⟨x, hx, hh⟩ := mem_together (·.moved) rfl (fun _ _ => rfl) hh; exact (asked x hx).2.2.2.2.1 h hh
+    · obtain ⟨x, hx, hh⟩ := mem_together (·.tables) rfl (fun _ _ => rfl) hh; exact (asked x hx).2.2.2.2.2.2 h hh
     · obtain ⟨x, hx, hh⟩ := mem_together (·.names) rfl (fun _ _ => rfl) hn
       by_cases hj : j ∈ loads
       · obtain ⟨now, how_j⟩ := told.elsewhere _ _ ((none_of x hx).2 _ hh) j hj ne
@@ -1234,7 +1292,7 @@ theorem untouched (told : Told K r loads fs fs' changed elsewhere comes) (keep :
       · obtain ⟨same, nothing⟩ := told.others j hj
         have : n ∉ (fs' j).names K := by simp [File.names, nothing]
         exact ⟨same ▸ this, this⟩
-  · exact ⟨{}, by rw [(told.others i hi).1]; exact .refl .., by simp, by simp, by simp, by simp, by simp, by simp, by simp, by simp, by simp⟩
+  · exact ⟨{}, by rw [(told.others i hi).1]; exact .refl .., by simp, by simp, by simp, by simp, by simp, by simp, by simp, by simp, by simp, by simp⟩
 
 omit [DecidableEq Const] [DecidableEq Entry] [DecidableEq Head] in
 /-- **What the record has of a question makes its answer the same.** -/
@@ -1250,6 +1308,11 @@ theorem answers (told : Told K r loads fs fs' changed elsewhere comes) (keep : a
   | name n =>
     simp only [world, Answer.name.injEq]
     exact same n fun i x hx t => noted.elim (hx.names _ t.1) (hx.called _ t.1)
+  | proof n =>
+    simp only [world, Answer.proof.injEq]
+    funext i
+    obtain ⟨x, hx⟩ := all i
+    exact hx.is.parts.map fun h => (h.proofs n).resolve_right fun t => t.elim (fun t => noted.1.elim (hx.names _ t.1) (hx.called _ t.1)) fun t => hx.proofs _ t noted.2
   | code n =>
     simp only [world, Answer.code.injEq]
     -- each module says the same to code that names one of the functions that it comes to
@@ -1364,6 +1427,7 @@ theorem kept {R : Type} (run : Run (Ask Name Word Outer) (Answer Name Const Entr
 structure Stored (short : Nat → Nat) (theirs : Nat → Prop) (r s : Record Outer Value) : Prop where
   names : ∀ h ∈ r.names, short h ∈ s.names ∨ theirs h
   codes : ∀ h ∈ r.codes, short h ∈ s.codes ∨ theirs h
+  proofs : ∀ h ∈ r.proofs, short h ∈ s.proofs
   spaces : ∀ h ∈ r.spaces, short h ∈ s.spaces
   places : ∀ h ∈ r.places, short h ∈ s.places
   ends : ∀ h ∈ r.ends, short h ∈ s.ends
@@ -1391,9 +1455,9 @@ theorem fewer {short : Nat → Nat} {theirs : Nat → Prop} {s : Record Outer Va
     refine ⟨?_, alone⟩
     have ours : ∀ h ∈ x.names, ¬theirs h := fun h hh of => absurd (packages h of i hi xs how (List.ne_nil_of_mem hx)) (by simpa using alone h hh)
     simp only [askedIn, id, Bool.or_eq_false_iff, List.any_eq_false, decide_eq_true_eq, and_assoc] at asked ⊢
-    obtain ⟨names, codes, spaces, places, ends, tables⟩ := asked
+    obtain ⟨names, codes, proofs, spaces, places, ends, tables⟩ := asked
     refine ⟨fun h hh hr => (stored.names h hr).elim (names h hh) (ours h hh), fun h hh hr => (stored.codes h hr).elim (codes h hh) (ours h hh),
-      fun h hh hr => spaces h hh (stored.spaces h hr), fun h hh hr => places h hh (stored.places h hr), fun h hh hr => ends h hh (stored.ends h hr),
+      fun h hh hr => proofs h hh (stored.proofs h hr), fun h hh hr => spaces h hh (stored.spaces h hr), fun h hh hr => places h hh (stored.places h hr), fun h hh hr => ends h hh (stored.ends h hr),
       fun t ht hr => tables t ht ?_⟩
     simp only [Record.given, Bool.or_eq_true, decide_eq_true_eq] at hr ⊢
     exact hr.imp (stored.tables t _) (stored.tables t _)
@@ -1482,12 +1546,14 @@ theorem kept_by_lake {R : Type} {short : Nat → Nat} {ours : Name → Prop} {th
 
 section Examples
 
-/-- Names are numbers here, and one ends in its last digit; the entries of the table 1 are about themselves, and those of the table 2 say where they stand. -/
-def known : Known Nat (Nat × Nat) Nat where
+/-- Names are numbers here, and one ends in its last digit; the entries of the table 1 are about themselves, and those of the table 2 say where they stand.
+A constant from 100 on is a theorem that states its hundreds, and the rest is its proof. -/
+def known : Known Nat Nat (Nat × Nat) Nat where
   kind t := if t = 1 then .entry else if t = 2 then .place else if t = 3 then .space else if t = 4 then .own else .other
   about _ e := some e.1
   names e := if e.2 = 0 then [] else [e.2]
   beside n := [n + 100]
+  stated c := if c < 100 then c else c / 100 * 100
   last n := some (n % 10)
   hash n := n
   hashW s := s
@@ -1501,11 +1567,14 @@ def m (cs : List (Nat × Nat)) : F := ⟨0, [⟨cs, [], [(1, cs.map fun c => (c.
 example : compare known (m [(12, 1)]) (m [(12, 1), (25, 1)]) = some { names := [25, 25], codes := [25], ends := [5, 5], moved := [25], tables := [1, 2] } := by decide
 example : compare known (m [(12, 1)]) (m [(12, 2)]) = some { names := [12], ends := [2] } := by decide
 example : compare known (m [(12, 1), (13, 1)]) (m [(13, 1)]) = some { names := [12, 12], codes := [12], ends := [2, 2], moved := [12], tables := [1, 2] } := by decide
+/-- The theorem 12 gets another proof; then it states something else. -/
+example : compare known (m [(12, 301)]) (m [(12, 302)]) = some { proofs := [12] } := by decide
+example : compare known (m [(12, 301)]) (m [(12, 401)]) = some { names := [12], ends := [2] } := by decide
 /-- An entry more in a table of which nobody knows how it's read, and two rows for one name, aren't told by names. -/
 example : compare known (m []) ⟨0, [⟨[], [], [(1, []), (2, []), (6, [(9, 9)])]⟩]⟩ = none := by decide
 example : compare known (m []) (m [(12, 1), (12, 2)]) = none := by decide
 
-def asked (names places ends : List Nat) : Record Nat Nat := ⟨names, [], [], places, ends, [], [], false⟩
+def asked (names places ends : List Nat) : Record Nat Nat := ⟨names, [], [], [], places, ends, [], [], false⟩
 
 /-- Two modules, 0 and 1, that a third one loads; 12 of the first one says something else since. -/
 def otherwise (i : Nat) : Option (List Changed) := if i = 0 then some [{ names := [12], ends := [2], moved := [12] }] else some []
@@ -1515,6 +1584,9 @@ example : again known id (asked [12] [] []) [0, 1] otherwise (fun _ _ => false) 
 example : again known id (asked [] [12] []) [0, 1] otherwise (fun _ _ => false) (fun _ _ => false) = true := by decide
 example : again known id (asked [] [] [2]) [0, 1] otherwise (fun _ _ => false) (fun _ _ => false) = true := by decide
 example : again known id (asked [13] [] []) [0, 1] otherwise (fun h _ => h = 12) (fun _ _ => false) = true := by decide
+/-- Where 12 has another proof, who asked for 12 needn't run, but for who looked into its proof. -/
+example : again known id (asked [12] [12] [2]) [0, 1] (fun _ => some [{ proofs := [12] }]) (fun _ _ => false) (fun _ _ => false) = false := by decide
+example : again known id { asked [12] [12] [2] with proofs := [12] } [0, 1] (fun _ => some [{ proofs := [12] }]) (fun _ _ => false) (fun _ _ => false) = true := by decide
 /-- By a part of the hashes alone (here the tens), who asked for 13 runs for nothing. -/
 example : again known (· / 10) (asked [1] [] []) [0, 1] otherwise (fun _ _ => false) (fun _ _ => false) = true := by decide
 /-- One of which nobody can say how it differs. -/

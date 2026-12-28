@@ -128,7 +128,7 @@ mod tests {
     use super::*;
     use lean_obj::LString;
     use lean_types::lean::declaration::{
-        AxiomValApi, ConstantInfoView, ConstantValApi, TheoremValApi,
+        AxiomValApi, ConstantInfoView, ConstantValApi, TheoremProof,
     };
     use lean_types::lean::expr::ExprView;
     use lean_types::lean::level::LevelView;

@@ -58,6 +58,8 @@ enum Notes {
     OfObject(fn(&Obj)),
     /// Called with what the field holds, which says all by itself, whatever object has it.
     OfValue(fn(&Obj)),
+    /// The same as `OfObject` for what an import has, which is never freed, so that it never loses a part: one that may have lost some is none of an import's.
+    OfImports(fn(&Obj)),
 }
 
 /// Makes what an import left to be made in a field, given what the field holds: once it returns, Lean code finds there what it should.
@@ -180,6 +182,7 @@ const DATA: &[Held] = &[
     an(4, LeanArray),
 ];
 const HEADERS: &[Held] = &[an(1, LeanArray), an(2, LeanArray), an(7, LeanArray)];
+const THEOREMS: &[Held] = &[a_constructor(0), a_constructor(1), that_or_none(2)];
 const ANY: &[Held] = &[];
 /// The count of heartbeats: a natural number. (A `MetavarContext` has the shape, too, and a map there. A structure of a user's can have any number
 /// there: [`asked::count_read`].)
@@ -785,8 +788,9 @@ pub fn before_read(number: u32, o: Option<&Obj>, value: &Obj) {
     };
     match (field.before_read, o) {
         (Notes::OfValue(note), _) => note(value),
-        (Notes::OfObject(note), Some(o)) => note(o),
-        (_, None) => read_of_the_file(Reads::Unseen),
+        (Notes::OfObject(note) | Notes::OfImports(note), Some(o)) => note(o),
+        (Notes::OfImports(_), None) => {}
+        (Notes::OfObject(_), None) => read_of_the_file(Reads::Unseen),
     }
 }
 
@@ -820,11 +824,11 @@ pub fn tells_of_moves(number: u32) -> bool {
 }
 
 /// The place of `initHeartbeats` among [`ASKED`].
-const COUNT_AT_FIRST: usize = 8;
+const COUNT_AT_FIRST: usize = 9;
 
 /// The fields told of besides in a process that writes down what its runs ask (spec 043 FR34). Each is told of by the value that's read, which is all that
 /// anybody learns there: nothing in an object says of which type it is, and a structure of a user's can have as many fields as one of Lean's.
-pub static ASKED: [Field; 9] = [
+pub static ASKED: [Field; 10] = [
     // `map₁`, the imports' constants where the map is an environment's that a program was given
     noted::<lean_types::lean::data::s_map::kinds::SMap<Obj, Obj>>(
         0,
@@ -841,9 +845,28 @@ pub static ASKED: [Field; 9] = [
     noted::<kinds::ModuleData>(4, Notes::OfValue(all_of_a_module), DATA),
     // `regions` of an environment's header, each with the size of a module's file
     noted::<kinds::EnvironmentHeader>(2, Notes::OfValue(files_of_modules), HEADERS),
+    // `value`, the proof
+    noted::<lean_types::lean::declaration::kinds::TheoremVal>(
+        1,
+        Notes::OfImports(proof_of_a_theorem),
+        THEOREMS,
+    ),
     // `initHeartbeats`: the process's count when the command began, and an import that has more takes more
     noted::<lean_types::lean::core_m::kinds::Cold>(6, Notes::OfValue(asked::count_read), COUNTS),
 ];
+
+/// A program reads the second field of a structure of three: `value`, if it's a theorem's data, which begins with a name in its first.
+fn proof_of_a_theorem(data: &Obj) {
+    use lean_types::lean::declaration::{
+        ConstantValApi as _, TheoremProof as _, TheoremValApi as _, kinds,
+    };
+    if let Some(data) = data.downcast::<kinds::TheoremVal>()
+        && let Some(its) = (data.to_constant_val().as_obj()).downcast::<kinds::ConstantVal>()
+        && crate::env::environment::is_name(its.name().as_obj())
+    {
+        data.is_looked_into();
+    }
+}
 
 /// A program reads `constants`: it's given the map in it, if that's one from names or has no entry. (What others see of the imports can be nothing at all, in a file of
 /// the module system with `prelude`.)
@@ -904,6 +927,7 @@ pub fn watch_asked() {
         outside: asked::outside,
         counted: asked::counted,
         count: asked::count_taken,
+        proof: asked::proof_of,
     });
     if let Some(f) = WATCH_ASKED.get() {
         f();

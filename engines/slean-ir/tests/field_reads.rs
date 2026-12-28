@@ -607,7 +607,7 @@ fn told_where_a_function_has_all_of_it() {
 
 /// spec 043 FR20: a function that alone holds a pair lets go of its array. The array is gone then, and its memory may be, so nobody may look at it: the read of
 /// the text behind that is told without the object. What is read only to be let go of isn't told. And what is read before the function asks whether something
-/// else holds the pair, is told with it.
+/// else holds the pair, is told with it. One that's never freed loses nothing, and is told with it in any case.
 fn nobody_looks_into_what_lost_a_part(env: &Arc<Decls>) {
     let count = |o: Obj| {
         // SAFETY: a live object.
@@ -662,6 +662,18 @@ fn nobody_looks_into_what_lost_a_part(env: &Arc<Decls>) {
                 "Test.field{i} of a shared one, {how}"
             );
             assert_eq!(count(o), 1);
+            let (kept, own) = (self::text(), self::array());
+            let o = of(0, &[kept, own], 0);
+            for part in [kept, own, o] {
+                // SAFETY: a live object, which nobody else knows.
+                unsafe { (*part).m_rc = 0 };
+            }
+            let _ = run(o);
+            assert_eq!(
+                told_with(kept),
+                [told_of(o, true)],
+                "Test.field{i} of one that's never freed, {how}"
+            );
         }
     }
 }

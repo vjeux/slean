@@ -76,7 +76,7 @@ pub use crate::lean::declaration::{
     AxiomValApi as _, ConstantValApi as _, ConstructorApi as _, ConstructorValApi as _,
     DeclarationApi as _, DefinitionValApi as _, InductiveTypeApi as _, InductiveValApi as _,
     OpaqueValApi as _, QuotValApi as _, RecursorValApi as _, ReducibilityHintsApi as _,
-    TheoremValApi as _,
+    TheoremProof as _, TheoremValApi as _,
 };
 pub use crate::lean::doc_string::types::InlineApi as _;
 pub use crate::lean::doc_string::view::RoleViewApi as _;

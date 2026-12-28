@@ -23,7 +23,7 @@ use syn::visit::{self, Visit};
 const PROOF: &str = "proofs/ChangedNames.lean";
 
 /// The accessors of what an environment has of its imports: every constant, the module of each name, a module's data,
-/// what its files are, each module's part of a table.
+/// what its files are, each module's part of a table; and of a theorem's constant the proof, without a note.
 const ACCESSORS: &[&str] = &[
     "constants_unrecorded",
     "update_constants_unrecorded",
@@ -35,6 +35,7 @@ const ACCESSORS: &[&str] = &[
     "regions",
     "imported_entries",
     "imported_module_entries",
+    "value_unrecorded",
 ];
 
 /// The functions that hand it on as it is. (Whoever calls one says what it asked for.)
@@ -66,6 +67,9 @@ const TABLES: &[&str] = &[
 const NOTES: &[&str] = &[
     "asked::name",
     "asked::code_of",
+    "asked::proof_of",
+    "asked::constant_given",
+    "looks_into_a_proof",
     "asked::by_code",
     "asked::for_all_runs",
     "asked::space",

@@ -17,13 +17,15 @@ pub enum Effect<'a> {
 }
 
 /// Who writes down what a run asked (slean-rt's `asked`, spec 043 FR34): what Lean code reached outside Lean, where
-/// that says what it was; that it was given the count of heartbeats, which is the process's; and each count that slean's own
-/// code takes, for it may put that into a context of Lean's, where a program can read it.
+/// that says what it was; that it was given the count of heartbeats, which is the process's; each count that slean's own
+/// code takes, for it may put that into a context of Lean's, where a program can read it; and into which theorem's proof
+/// it looked, by the hash of the theorem's name.
 #[derive(Clone, Copy)]
 pub struct Asked {
     pub outside: fn(Option<&Event<'_>>),
     pub counted: fn(),
     pub count: fn(u64),
+    pub proof: fn(u64),
 }
 
 static ASKED: slean_base::sync::OnceLock<Asked> = slean_base::sync::OnceLock::new();
@@ -82,6 +84,19 @@ pub unsafe fn is_told_of(o: crate::lean::b_lean_obj_arg) -> bool {
 /// Whether anybody hears what a function of the runtime saw ([`Outside::is`]).
 pub(crate) fn is_heard() -> bool {
     slean_base::observe::on() || ASKED.get().is_some()
+}
+
+/// Whether anybody writes down what a run asks.
+#[inline]
+pub fn asks() -> bool {
+    ASKED.get().is_some()
+}
+
+/// The run looks into a theorem's proof ([`Asked::proof`]).
+pub fn looks_into_a_proof(name: u64) {
+    if let Some(asked) = ASKED.get() {
+        (asked.proof)(name);
+    }
 }
 
 /// Lean code is given the count of heartbeats.

@@ -54,7 +54,9 @@ impl ConstMapExt for KernelConstants {
                 self.map1().as_obj(),
             );
         super::asked::name(n);
-        imported.get(n)
+        imported
+            .get(n)
+            .inspect(|c| super::asked::constant_given(c.as_obj()))
     }
 
     fn local(&self) -> &PersistentHashMap<Name, ConstantInfo> {

@@ -129,6 +129,7 @@ impl Grown {
                 let Changed {
                     names,
                     codes,
+                    proofs,
                     ends,
                     spaces,
                     moved,
@@ -136,7 +137,7 @@ impl Grown {
                 } = changed;
                 out.number(*since);
                 out.number(*seen);
-                for names in [names, spaces, moved, tables] {
+                for names in [names, proofs, spaces, moved, tables] {
                     out.number(names.len() as u64);
                     for (hash, name) in names {
                         out.number(*hash);
@@ -160,7 +161,7 @@ impl Grown {
             }
             for _ in 0..from.number()? {
                 let (since, seen) = (from.number()?, from.number()?);
-                let mut each: [Names; 4] = Default::default();
+                let mut each: [Names; 5] = Default::default();
                 for names in &mut each {
                     for _ in 0..from.number()? {
                         let hash = from.number()?;
@@ -168,7 +169,7 @@ impl Grown {
                         names.insert(hash, String::from_utf8(name).ok()?);
                     }
                 }
-                let [names, spaces, moved, tables] = each;
+                let [names, proofs, spaces, moved, tables] = each;
                 let mut sets: [BTreeSet<u64>; 2] = Default::default();
                 for set in &mut sets {
                     for _ in 0..from.number()? {
@@ -179,6 +180,7 @@ impl Grown {
                 let changed = Changed {
                     names,
                     codes,
+                    proofs,
                     ends,
                     spaces,
                     moved,
@@ -270,7 +272,7 @@ impl Kept {
     }
 }
 
-const HEAD: &[u8; 8] = b"slean-k1";
+const HEAD: &[u8; 8] = b"slean-k2";
 
 struct Writer(Vec<u8>);
 
@@ -323,6 +325,7 @@ mod tests {
         Changed {
             names: names(),
             codes: names().into_keys().collect(),
+            proofs: names(),
             ends: names().into_keys().map(|hash| !hash).collect(),
             spaces: names(),
             moved: names(),
@@ -351,7 +354,8 @@ mod tests {
             let names = after.map(|after| {
                 let mut names: Vec<&str> = Vec::new();
                 for v in after {
-                    for its in [&v.changed.moved, &v.changed.spaces, &v.changed.tables] {
+                    let Changed { moved, proofs, .. } = &v.changed;
+                    for its in [moved, proofs, &v.changed.spaces, &v.changed.tables] {
                         assert_eq!(v.changed.names, *its);
                     }
                     assert_eq!(v.changed.ends.len(), v.changed.names.len());

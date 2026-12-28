@@ -54,12 +54,13 @@ const MOVED: &[(&str, &str)] = &[
     ),
 ];
 
-/// Of what a module says something else after an edit: of these names among others; or of something that isn't told by a name, in this table.
+/// Of what a module says something else after an edit: of these names among others; of these theorems' proofs alone; or of something that isn't told by a name, in this table.
 enum Says {
     Of(&'static [&'static str]),
+    Proofs(&'static [&'static str]),
     Otherwise(&'static str),
 }
-use Says::{Of, Otherwise};
+use Says::{Of, Otherwise, Proofs};
 
 /// Edits of [`MODULE`]: the text replaced (at the end for none), and by what.
 const EDITS: &[(&str, &str, Says)] = &[
@@ -120,6 +121,27 @@ const EDITS: &[(&str, &str, Says)] = &[
     (
         "theorem last : shown + 1 = 7 := by simp [shown, hidden]",
         "theorem more : shown + 1 = 7 := by simp [shown, hidden]",
+        Of(&["Foo.last"]),
+    ),
+    // another proof: by the same axioms, one that isn't `rfl` any more, by which the theorem is another one for `simp`, and by other axioms; and another statement
+    (
+        "theorem last : shown + 1 = 7 := by simp [shown, hidden]",
+        "theorem last : shown + 1 = 7 := id (by simp [shown, hidden])",
+        Proofs(&["Foo.last"]),
+    ),
+    (
+        "protected theorem Point.zero : (⟨0, 0⟩ : Point).x = 0 := rfl",
+        "protected theorem Point.zero : (⟨0, 0⟩ : Point).x = 0 := by simp",
+        Of(&["Foo.Point.zero"]),
+    ),
+    (
+        "theorem last : shown + 1 = 7 := by simp [shown, hidden]",
+        "theorem last : shown + 1 = 7 := by have := Classical.em True; simp [shown, hidden]",
+        Of(&["Foo.last"]),
+    ),
+    (
+        "theorem last : shown + 1 = 7 := by simp [shown, hidden]",
+        "theorem last : 7 = 7 := rfl",
         Of(&["Foo.last"]),
     ),
     ("a.x + b.x, a.y", "b.x + a.x, a.y", Of(&["Foo.add"])),
@@ -299,11 +321,20 @@ fn said(files: &Files, view: View) -> BTreeMap<(String, String), Vec<u64>> {
                 content(img, o.field(0).unwrap(), &mut seen),
             );
             for (n, c) in m.const_names.iter().zip(&m.constants) {
-                say(
-                    "constants",
-                    img.name_string(*n).unwrap(),
-                    content(img, *c, &mut seen),
-                );
+                let name = || img.name_string(*n).unwrap();
+                // (a theorem's data has what it states, the proof, and the names of its block)
+                let c = img.obj(*c).unwrap();
+                let data = img.obj(c.field(0).unwrap()).unwrap();
+                let is_theorem = c.tag() == 2;
+                let parts = (0..data.num_objs()).filter(|i| !(is_theorem && *i == 1));
+                let parts = parts.map(|i| content(img, data.field(i).unwrap(), &mut seen));
+                let mut h = DefaultHasher::new();
+                (c.tag(), data.scalars(), parts.collect::<Vec<_>>()).hash(&mut h);
+                say("constants", name(), h.finish());
+                if is_theorem {
+                    let proof = content(img, data.field(1).unwrap(), &mut seen);
+                    say("proofs", name(), proof);
+                }
             }
             for n in &m.extra_const_names {
                 say("extra", img.name_string(*n).unwrap(), 0);
@@ -324,7 +355,7 @@ fn said(files: &Files, view: View) -> BTreeMap<(String, String), Vec<u64>> {
 fn is_known(table: &str) -> bool {
     let by_name = changes::BY_NAME.iter().map(|t| t.0);
     let mut all = by_name.chain(changes::ITS_OWN.iter().copied());
-    ["constants", "extra"].contains(&table) || all.any(|t| t.text() == table)
+    ["constants", "proofs", "extra"].contains(&table) || all.any(|t| t.text() == table)
 }
 
 /// Asserts that `changed` is what differs between `old` and `new` for who has that much of them, each by its name. An error stands for something
@@ -342,9 +373,10 @@ fn assert_is_what_differs(
     let (mut spaces, mut moved, mut others) = (BTreeSet::new(), BTreeSet::new(), Vec::new());
     // (by which code that names it runs otherwise: a constant that's there or gone, a function's name, its code)
     let mut codes = BTreeSet::new();
+    let mut proofs = BTreeSet::new();
     for k in keys.into_iter().filter(|k| was.get(*k) != is.get(*k)) {
         let table = k.0.split(' ').next().unwrap();
-        if !["constants", "extra", ""].contains(&table) {
+        if !["constants", "proofs", "extra", ""].contains(&table) {
             tables.insert(table);
         }
         match table {
@@ -352,6 +384,13 @@ fn assert_is_what_differs(
             _ if !is_known(table) || k.1.is_empty() => others.push(k),
             _ if table.ends_with("namespacesExt") => _ = spaces.insert(k.1.as_str()),
             "Lean.declRangeExt" => _ = moved.insert(k.1.as_str()),
+            // (where its constant says something else, too, that's told)
+            "proofs" => {
+                let of = (k.0.replace("proofs", "constants"), k.1.clone());
+                if was.get(&of) == is.get(&of) {
+                    proofs.insert(k.1.as_str());
+                }
+            }
             _ => {
                 let is_there = |all: &BTreeMap<_, _>| all.contains_key(k);
                 let is_run = match table {
@@ -397,6 +436,7 @@ fn assert_is_what_differs(
             .all(|hash| changed.names.contains_key(hash)),
         "{what}"
     );
+    assert_eq!(set(&changed.proofs), own(&proofs), "{what}");
     assert_eq!(set(&changed.spaces), own(&spaces), "{what}");
     assert_eq!(set(&changed.moved), own(&moved), "{what}");
     assert_eq!(set(&changed.tables), own(&tables), "{what}");
@@ -461,6 +501,10 @@ fn an_edit_is_told_by_the_names_that_it_changes() {
                         "{what}: {why}"
                     );
                 }
+                (Proofs(names), Ok(changed)) => {
+                    let its: Vec<&str> = changed.proofs.values().map(String::as_str).collect();
+                    assert_eq!((its, changed.names.len()), (names.to_vec(), 0), "{what}");
+                }
                 (Of(names), Ok(changed)) => {
                     let its = changed.names.values().chain(changed.spaces.values());
                     let its: BTreeSet<&str> = its.map(String::as_str).collect();
@@ -478,10 +522,9 @@ fn an_edit_is_told_by_the_names_that_it_changes() {
             let old = build("old", its);
             let what = format!("module {module}: {its}");
             let below = compare(&old, &build("below", &format!("{more}{its}")), &what).unwrap();
-            assert!(
-                below.names.values().any(|n| n.ends_with(name)),
-                "{what}: {below:?}"
-            );
+            let mut told = below.names.values().chain(below.proofs.values());
+            let has = told.any(|n| n.ends_with(name));
+            assert!(has, "{what}, {name}: {below:?}");
             let above = compare(&old, &build("above", &format!("{its}{more}")), &what).unwrap();
             for names in [&above.names, &above.moved] {
                 assert!(names.values().eq(["Foo.more"]), "{above:?}");

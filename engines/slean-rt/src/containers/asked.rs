@@ -113,6 +113,23 @@ fn name_told(hash: u64) -> bool {
     is_new
 }
 
+/// The run is given the import's constant `constant`. That is never freed (its count is 0), so it never loses a part, and a program that takes it apart is told of with it
+/// (`slean_ir::field_reads`; `raw_fields.rs`: `Notes::OfImports`). Of one that could be freed nobody could say so.
+#[inline]
+pub(super) fn constant_given(constant: &Obj) {
+    if on() && (constant.is_scalar() || constant.rc() != 0) {
+        everything("an import whose constants can be freed");
+    }
+}
+
+/// The run looks into the proof of the theorem whose name has the hash `hash`, or has all of its constant. (Who asks for a theorem's name is told what it states. That
+/// one's constant has the proof, too, but who takes that out says so: slean's own code by `TheoremProof::value`, a program's by the watch on that field.)
+pub fn proof_of(hash: u64) {
+    if on() {
+        told(|r| _ = r.proofs.insert(hash));
+    }
+}
+
 /// The run is given the function `f` by its name, to run it. What its code names is looked up without a note ([`by_code`]), or not at all, as code
 /// compiled just in time is all runs' of the process: `lake build` finds that by the code itself.
 pub fn code_of(f: &Name) {
