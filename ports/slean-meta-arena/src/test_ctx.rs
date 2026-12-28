@@ -13,6 +13,8 @@ pub(crate) struct TestCtx {
     cfg: Config,
     /// Optional mock typeclass resolution answer for `synth_pending`.
     mock_inst: Option<ExprId>,
+    /// How often the question's local context was read, which has the variables 0 to 2.
+    pub(crate) contexts_read: usize,
 }
 
 impl ReduceCtx for TestCtx {
@@ -54,6 +56,10 @@ impl ArenaCtx for TestCtx {
     }
     fn mctx_mut(&mut self) -> &mut MCtx {
         &mut self.mctx
+    }
+    fn question_lctx(chk: &mut Checker<'_, Self>) -> crate::Lctx {
+        chk.ctx.contexts_read += 1;
+        crate::Lctx::new([0, 1, 2].into(), crate::Home::QUESTION)
     }
     fn config(&self) -> Config {
         self.cfg
@@ -258,6 +264,7 @@ pub(crate) fn with_test_checker<R>(f: impl FnOnce(&mut Checker<'_, TestCtx>) -> 
             max_synth_pending_depth: 1.into(),
         },
         mock_inst: None,
+        contexts_read: 0,
     };
     let mut chk = Checker::with_ctx(&ex.store, &env, ctx);
     chk.ctx.mctx.ngen = NameGen {

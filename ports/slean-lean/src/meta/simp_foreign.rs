@@ -876,11 +876,11 @@ impl Asked {
 /// Whether each free variable of `e`, a term of Lean's, is one of the question's local context. `within` holds the parts
 /// for which it's so.
 fn within_question(
-    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: ExprId,
     within: &mut slean_base::hash::table::FxHashSet<ExprId>,
 ) -> bool {
-    let base = &chk.ctx.arena.base_lctx;
+    let base = chk.base_lctx();
     let mut added = Vec::new();
     let mut walk: Walk = Walk::new(e);
     while let Some(x) = walk.next(&chk.st, |x, n| n.has_fvar() && !within.contains(&x)) {
@@ -1260,8 +1260,7 @@ impl Locals {
         filled: bool,
     ) -> Option<Locals> {
         use lean_types::lean::expr::FVarIdApi as _;
-        use slean_meta_arena::ArenaCtx as _;
-        let at = chk.ctx.mctx().current_lctx();
+        let at = chk.current_lctx();
         let super::super::LeanContext {
             lctx,
             insts,
@@ -1949,7 +1948,7 @@ fn exports_of(
     // order: those of one number (a scope that ended put the count back) stay as the call's terms name them
     found.sort_by_key(|&(m, ..)| index(m));
     // The call's local context, by code: the question's, then the binders the engine is under.
-    let base: Vec<u32> = chk.ctx.arena.base_lctx.to_vec();
+    let base = chk.base_lctx();
     let open: Vec<u32> = chk
         .ctx
         .mctx()
@@ -2365,7 +2364,7 @@ fn binder_lctx(
 ) -> Option<slean_meta_arena::Lctx> {
     use lean_types::lean::expr::FVarIdApi as _;
     use lean_types::lean::metavar_context::LocalInstanceApi as _;
-    let question = chk.ctx.question_lctx(&mut chk.st);
+    let question = chk.ctx.own_lctx(&mut chk.st);
     let mut base: FxHashMap<NameId, u32> = FxHashMap::default();
     for &k in question.iter() {
         let o = chk.ctx.dec.fvar_objs.get(k as usize)?.clone();
@@ -2446,7 +2445,7 @@ fn import_mvar(
         // Its local context is the question's (or a prefix of it); or, for a synthetic opaque
         // metavariable, which the engine never assigns (a delayed assignment's pending one), one
         // with variables the closure opened.
-        let base = &chk.ctx.arena.base_lctx;
+        let base = chk.base_lctx();
         if d.kind() as u8 != 2 && !lctx.iter().all(|k| base.contains(k)) {
             return None;
         }

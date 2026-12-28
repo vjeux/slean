@@ -39,7 +39,7 @@ unsafe def Adv.overUnsafe (env : Environment) (n : Nat) : IO String := do
   let says ← do
     let env ← importModules (loadExts := true) #[{ module := m }] {}
     let lemmas := (Meta.simpExtension.getState env).lemmaNames.fold (fun n _ => n + 1) 0
-    let instances := (Meta.instanceExtension.getState env).instanceNames.foldl (fun n _ _ => n + 1) 0
+    let instances := (Meta.instanceExtension.getState env).instanceNames.toList.length
     let says := s!"{decide (lemmas > 1000)} {decide (instances > 1000)}"
     env.freeRegions
     pure says

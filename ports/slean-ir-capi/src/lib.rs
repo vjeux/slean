@@ -3237,6 +3237,13 @@ mod seen_versions_tests {
     }
 }
 
+/// Held by each test that frees a region, or goes by how many were freed: that's the process's.
+#[cfg(test)]
+fn regions_test_lock() -> slean_base::sync::MutexGuard<'static, ()> {
+    static LOCK: slean_base::sync::Mutex<()> = slean_base::sync::Mutex::new(());
+    LOCK.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 #[cfg(test)]
 mod codes_of_modules_tests {
     use super::*;
@@ -3245,6 +3252,7 @@ mod codes_of_modules_tests {
     /// answer to whose it is, is another's; and nothing kept stays once regions are released.
     #[test]
     fn files_that_have_the_same_of_a_module_share_its_codes() {
+        let _regions = regions_test_lock();
         let of = HasOf {
             data: 8,
             ir: 16,
@@ -3328,6 +3336,7 @@ mod held_environments_tests {
     /// 8 of 100 builds of files that import, free and write over a file ended by a signal.)
     #[test]
     fn a_held_environment_is_forgotten_once_a_region_was_freed() {
+        let _regions = regions_test_lock();
         // (any objects do: nothing asks these for what they are)
         let object = || LObj::new_ctor(0, [LObj::boxed(0)], 0).finish();
         let (env, opts) = (object(), object());

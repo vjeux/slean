@@ -217,6 +217,7 @@ impl<T> Drop for Kept<T> {
     }
 }
 
+/// (How many were freed is the process's, and other tests go by it: whoever frees one here is in a process of its own.)
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -224,6 +225,9 @@ mod tests {
     /// spec 003 FR17: whoever reads what a program frees does so to the end before the free returns, and is told of it.
     #[test]
     fn a_free_waits_for_who_reads() {
+        if !crate::goes_on_alone("regions::tests::a_free_waits_for_who_reads") {
+            return;
+        }
         crate::sync::scope(|s| {
             let free = reading(|| {
                 let before = generation();
@@ -243,12 +247,16 @@ mod tests {
     /// that runs a program's code, which frees something itself, doesn't wait for itself.
     #[test]
     fn a_free_waits_for_who_lets_go() {
+        if !crate::goes_on_alone("regions::tests::a_free_waits_for_who_lets_go") {
+            return;
+        }
         use std::sync::mpsc::{Receiver, Sender, channel};
         struct Slow(Sender<()>, Receiver<bool>);
         impl Drop for Slow {
             fn drop(&mut self) {
-                self.0.send(()).unwrap();
+                // (before it says so: the free may be counted at once)
                 let before = generation();
+                self.0.send(()).unwrap();
                 while generation() == before {
                     std::thread::yield_now();
                 }
@@ -283,6 +291,9 @@ mod tests {
     /// Who reads may read more in the middle of it, while a free waits for him.
     #[test]
     fn a_reader_reads_again_while_a_free_waits() {
+        if !crate::goes_on_alone("regions::tests::a_reader_reads_again_while_a_free_waits") {
+            return;
+        }
         crate::sync::scope(|s| {
             let free = reading(|| {
                 let before = generation();
