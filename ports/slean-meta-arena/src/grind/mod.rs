@@ -3,6 +3,7 @@
 
 pub mod ac;
 pub mod egraph;
+pub mod linear;
 pub mod order;
 
 pub mod shared;

@@ -1,50 +1,74 @@
 //! Ports of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/LinearM.lean` and
 //! `src/Lean/Meta/Tactic/Grind/Arith/Linear/Util.lean` (Copyright Amazon.com, Inc. or its affiliates, Apache 2.0): linarith's state, its
-//! per-structure records (`LinearM` reads the structure id), instance getters, the candidate
-//! assignment's evaluation of polynomials, and the variable occurrence and elimination helpers.
-//! The type-class instances (`MonadCanon`/`MonadRing`/`MonadGetVar` for `LinearM`) and the
-//! generic getters (`getLtFn`, `getLeFn`) stay Lean's.
+//! per-structure records (`LinearM` reads the structure id), instance getters, and which variables occur where or are eliminated. A
+//! structure's constraints and values are the engine's ([`super::store`]). The type-class instances (`MonadCanon`/`MonadRing`/`MonadGetVar`
+//! for `LinearM`) and the generic getters (`getLtFn`, `getLeFn`) stay Lean's.
 //!
 //! Safe code over lean-types handles; entries from
 //! export!.
 
+use super::known::Eqn;
+use super::store::{self, Linear};
 use crate::core::rt::message::indent_expr;
 use crate::data::panic::persistent_elem;
-use crate::grind::handles::{Res, no_solver_state, report_issue, throw_error};
+use crate::grind::handles::{
+    Res, is_tracing_enabled, no_solver_state, report_issue, throw_error, trace,
+};
+use crate::grind::solver_store::Solver as _;
 use crate::m;
 use lean_obj::closure::Closure;
 use lean_obj::monad::MonadHandle;
-use lean_obj::{Int, LArray, Nat, Obj, Value};
-use lean_types::init::data::rat::basic::Rat;
-use lean_types::init::grind::ordered::linarith::{Poly, PolyView};
-use lean_types::lean::data::l_bool::LBool;
+use lean_obj::{Int, Nat, Obj, Value};
+use lean_types::init::grind::ordered::linarith::{Poly as LPoly, PolyView};
+use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::Expr;
-use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
+use lean_types::lean::message::MessageData;
+use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
 use lean_types::lean::meta::tactic::grind::arith::linear::linear_m::{Context, ContextApi};
-use lean_types::lean::meta::tactic::grind::arith::linear::types::{
-    DiseqCnstr, EqCnstr, IneqCnstr, State, Struct,
-};
+use lean_types::lean::meta::tactic::grind::arith::linear::types::{State, Struct};
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::{GoalM, LinearM};
 use lean_types::prelude::*;
 use lean_types::{Option as LOption, Prod};
-use slean_init::arith::init::data::rat::basic as rat;
+use slean_base::linarith::{Poly, Term};
+use slean_base::number::{Cut, Integer, Natural};
 use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt, TreeSetExt};
 
-fn ext_id() -> usize {
-    crate::lean_globals::lean::meta::tactic::grind::arith::linear::types::LINEAR_EXT
-        .get()
-        .id()
-        .to_small()
-        .unwrap_or(usize::MAX)
+/// `trace[cls] msg`, the message made only where it's shown.
+pub(super) fn say(
+    m: &mut LinearM<'_>,
+    cls: &Name,
+    msg: impl FnOnce(&mut LinearM<'_>) -> Res<MessageData>,
+) -> Res<()> {
+    if !is_tracing_enabled(m.inner_mut(), cls) {
+        return Ok(());
+    }
+    let msg = msg(m)?;
+    trace(m.inner_mut(), cls, |_| Ok(msg))
+}
+
+/// `trace[cls] "{← c.denoteExpr}"`
+pub(super) fn say_cnstr<C>(
+    m: &mut LinearM<'_>,
+    cls: &Name,
+    c: &C,
+    denote: fn(&mut LinearM<'_>, &C) -> Res<Expr>,
+) -> Res<()> {
+    say(m, cls, |m| Ok(m!(denote(m, c)?)))
+}
+
+/// `linearExt.id`: where its state is among `sstates`.
+pub(super) fn ext_id() -> Cut {
+    let ext = &crate::lean_globals::lean::meta::tactic::grind::arith::linear::types::LINEAR_EXT;
+    ext.get().id().cut()
 }
 
 /// `get'`: linarith's state in the goal (`linearExt.getState`).
 pub fn get_prime(g: &mut GoalM<'_>) -> Res<State> {
     let id = ext_id();
-    let s = g.with_state(|goal| goal.to_goal_state().sstates().get(id).cloned());
+    let s = g.with_state(|goal| id.of(goal.to_goal_state().sstates().as_slice()).cloned());
     match s {
         Some(s) => Ok(State::from_obj(s)),
         None => no_solver_state(),
@@ -73,32 +97,27 @@ pub fn get_struct_id(m: &mut LinearM<'_>) -> Res<Nat> {
     Ok(m.ctx().struct_id().clone())
 }
 
+/// The structure numbered `i`.
+pub(super) fn struct_at(g: &mut GoalM<'_>, i: &Nat) -> Res<Struct> {
+    let s = get_prime(g)?;
+    match i.cut().of(s.structs().as_slice()) {
+        Some(st) => Ok(st.clone()),
+        None => throw_error(g, m!("`grind` internal error, invalid structure id")),
+    }
+}
+
 /// `LinearM.getStruct`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.LinearM.getStruct", boxed)]
 pub fn get_struct(m: &mut LinearM<'_>) -> Res<Struct> {
-    let s = get_prime(m.inner_mut())?;
-    let i = m.ctx().struct_id().to_small().unwrap_or(usize::MAX);
-    match s.structs().get(i) {
-        Some(st) => Ok(st.clone()),
-        None => throw_error(
-            m.inner_mut(),
-            m!("`grind` internal error, invalid structure id"),
-        ),
-    }
+    let i = m.ctx().struct_id().clone();
+    struct_at(m.inner_mut(), &i)
 }
 
 /// `modifyStruct f` (`structs.modify structId f`).
 pub fn modify_struct_with(m: &mut LinearM<'_>, f: impl FnOnce(Struct) -> Struct) {
-    let i = m.ctx().struct_id().to_small().unwrap_or(usize::MAX);
-    modify_with(m.inner_mut(), move |s| {
-        let mut structs: Vec<Struct> = s.structs().iter().cloned().collect();
-        let s = s.with_structs(LArray::new());
-        if i < structs.len() {
-            let cur = structs[i].clone();
-            structs[i] = f(cur);
-        }
-        s.with_structs(LArray::from_vec(structs))
-    });
+    if let Some(i) = m.ctx().struct_id().to_small() {
+        modify_with(m.inner_mut(), |s| Linear::with_struct(s, i, f));
+    }
 }
 
 fn throw_not_ring<T>(m: &mut LinearM<'_>) -> Res<T> {
@@ -308,78 +327,6 @@ pub fn get_ordered_ring_inst(m: &mut LinearM<'_>) -> Res<Expr> {
     )
 }
 
-fn assignment(s: &Struct) -> &PersistentArray<Rat> {
-    PersistentArray::cast_ref(s.assignment())
-}
-
-/// `Poly.eval? p`: `p`'s value under the candidate assignment, `none` past its end.
-#[lean_obj::lean_export("Lean.Grind.Linarith.Poly.eval?", lends = [0], boxed)]
-pub fn poly_eval_q(m: &mut LinearM<'_>, p: &Poly) -> Res<LOption<Rat>> {
-    let s = get_struct(m)?;
-    let a = assignment(&s);
-    let mut v = rat::of_int(Int::from_i64(0));
-    let mut p = p;
-    loop {
-        match p.view() {
-            PolyView::Nil => return Ok(LOption::some(v)),
-            PolyView::Add { k, v: x, p: q } => {
-                let default = || rat::of_int(Int::from_i64(0));
-                let Some(ax) = crate::data::data::persistent_array::get_elem_q(a, x, default)
-                else {
-                    return Ok(LOption::none());
-                };
-                let kx = rat::mul(&rat::of_int(k.clone()), ax);
-                v = rat::add(v, kx);
-                p = q;
-            }
-            PolyView::_Phantom(..) => return Ok(LOption::none()),
-        }
-    }
-}
-
-fn to_lbool(b: bool) -> LBool {
-    if b { LBool::True } else { LBool::False }
-}
-
-/// `IneqCnstr.satisfied c`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.IneqCnstr.satisfied", lends = [0], boxed, ret_repr = u8)]
-pub fn ineq_cnstr_satisfied(m: &mut LinearM<'_>, c: &IneqCnstr) -> Res<LBool> {
-    let Some(v) = poly_eval_q(m, c.p())?.get().cloned() else {
-        return Ok(LBool::Undef);
-    };
-    let zero = rat::of_int(Int::from_i64(0));
-    Ok(to_lbool(if c.strict() {
-        rat::inst_decidable_lt(v, zero)
-    } else {
-        rat::inst_decidable_le(v, zero)
-    }))
-}
-
-/// `DiseqCnstr.satisfied c`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.DiseqCnstr.satisfied", lends = [0], boxed, ret_repr = u8)]
-pub fn diseq_cnstr_satisfied(m: &mut LinearM<'_>, c: &DiseqCnstr) -> Res<LBool> {
-    let Some(v) = poly_eval_q(m, c.p())?.get().cloned() else {
-        return Ok(LBool::Undef);
-    };
-    Ok(to_lbool(
-        !::lean_types::init::data::rat::basic::inst_decidable_eq_rat_dec_eq::<
-            crate::data::derive_rt::Rt,
-        >(&v, &rat::of_int(Int::from_i64(0))),
-    ))
-}
-
-/// `resetAssignmentFrom x`: the assignment shrunk to its first `x` values.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.resetAssignmentFrom", lends = [0], boxed, red_arg(x0, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
-pub fn reset_assignment_from(m: &mut LinearM<'_>, x: &Nat) -> Res<()> {
-    let n = x.clone();
-    modify_struct_with(m, move |s| {
-        // `shrink` (Arith/Util.lean): popped down to `x` values.
-        let a = crate::grind::arith::util::shrink(assignment(&s).clone().into_obj(), &n);
-        s.with_assignment(a)
-    });
-    Ok(())
-}
-
 /// `getVar x`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.getVar", boxed)]
 pub fn get_var(m: &mut LinearM<'_>, x: &Nat) -> Res<Expr> {
@@ -394,15 +341,13 @@ pub fn inconsistent(m: &mut LinearM<'_>) -> Res<bool> {
     if crate::grind::goal_types::is_inconsistent(m.inner_mut())? {
         return Ok(true);
     }
-    Ok(get_struct(m)?.conflict_q().get().is_some())
+    store::read(m, |c| c.conflict().is_some())
 }
 
 /// `eliminated x`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.eliminated", boxed)]
 pub fn eliminated(m: &mut LinearM<'_>, x: &Nat) -> Res<bool> {
-    let s = get_struct(m)?;
-    let eqs = PersistentArray::<LOption<EqCnstr>>::cast_ref(s.elim_eqs());
-    Ok(persistent_elem(eqs, x, LOption::none).get().is_some())
+    store::read(m, |c| c.elims.get(&x.into()).is_some())
 }
 
 /// `getOccursOf x`.
@@ -432,52 +377,35 @@ pub fn add_occ(m: &mut LinearM<'_>, x: &Nat, y: &Nat) -> Res<()> {
     Ok(())
 }
 
-/// `Poly.updateOccs p`: every other variable of `p` records an occurrence of its leading one.
-#[lean_obj::lean_export("Lean.Grind.Linarith.Poly.updateOccs", lends = [0], boxed)]
-pub fn poly_update_occs(m: &mut LinearM<'_>, p: &Poly) -> Res<()> {
-    let PolyView::Add { v: y, p: rest, .. } = p.view() else {
+/// `p.updateOccs`: every other variable of `p` records an occurrence of its leading one.
+pub(super) fn update_occs(m: &mut LinearM<'_>, p: &Poly) -> Res<()> {
+    let Some((_, y, rest)) = p.split() else {
         return throw_error(
             m.inner_mut(),
             m!("`grind linarith` internal error, unexpected constant polynomial"),
         );
     };
-    let y = y.clone();
-    let mut p = rest.clone();
-    while let PolyView::Add { v: x, p: q, .. } = p.view() {
-        let (x, q) = (x.clone(), q.clone());
-        add_occ(m, &x, &y)?;
-        p = q;
+    let y = Nat::from(y);
+    for (_, x) in rest {
+        add_occ(m, &Nat::from(x), &y)?;
     }
     Ok(())
 }
 
-/// `Poly.findVarToSubst p`: the first variable of `p` with an elimination equation.
-#[lean_obj::lean_export("Lean.Grind.Linarith.Poly.findVarToSubst", boxed)]
-pub fn poly_find_var_to_subst(
-    m: &mut LinearM<'_>,
-    p: &Poly,
-) -> Res<LOption<Prod<Int, Prod<Nat, EqCnstr>>>> {
-    if matches!(p.view(), PolyView::Nil) {
-        return Ok(LOption::none()); // (no structure asked for)
+/// `p.findVarToSubst`: the first variable of `p` with an elimination equation, its coefficient, and that equation.
+pub(super) fn var_to_subst(m: &mut LinearM<'_>, p: &Poly) -> Res<Option<(Integer, Natural, Eqn)>> {
+    if p.is_nil() {
+        return Ok(None); // (no structure asked for)
     }
-    let s = get_struct(m)?;
-    let elim = PersistentArray::<LOption<EqCnstr>>::cast_ref(s.elim_eqs());
-    let mut p = p;
-    while let PolyView::Add { k, v: x, p: q } = p.view() {
-        if let Some(c) = persistent_elem(elim, x, LOption::none).get() {
-            return Ok(LOption::some(Prod::new(
-                k.clone(),
-                Prod::new(x.clone(), c.clone()),
-            )));
-        }
-        p = q;
-    }
-    Ok(LOption::none())
+    store::read(m, |c| {
+        let hit = |(k, x): &Term| Some((k.clone(), x.clone(), c.elims.get(x)?.clone()));
+        p.terms().iter().find_map(hit)
+    })
 }
 
 /// `Poly.gcdCoeffsAux p k`.
 #[lean_obj::lean_export("Lean.Grind.Linarith.Poly.gcdCoeffsAux", boxed)]
-pub fn poly_gcd_coeffs_aux(p: &Poly, k: Nat) -> Nat {
+pub fn poly_gcd_coeffs_aux(p: &LPoly, k: Nat) -> Nat {
     let mut k = k;
     let mut p = p;
     while let PolyView::Add { k: k2, p: q, .. } = p.view() {
@@ -490,26 +418,26 @@ pub fn poly_gcd_coeffs_aux(p: &Poly, k: Nat) -> Nat {
 
 /// `Poly.gcdCoeffs p`.
 #[lean_obj::lean_export("Lean.Grind.Linarith.Poly.gcdCoeffs", boxed)]
-pub fn poly_gcd_coeffs(p: &Poly) -> Nat {
+pub fn poly_gcd_coeffs(p: &LPoly) -> Nat {
     match p.view() {
         PolyView::Add { k, p, .. } => poly_gcd_coeffs_aux(p, k.nat_abs()),
         _ => Nat::small(1),
     }
 }
 
-/// `Poly.div p k`: each coefficient divided by `k` (`Int.div`, rounding toward zero).
+/// `Poly.div p k`: each coefficient divided by `k`.
 #[lean_obj::lean_export("Lean.Grind.Linarith.Poly.div", lends = [0], boxed)]
-pub fn poly_div(p: &Poly, k: &Int) -> Poly {
+pub fn poly_div(p: &LPoly, k: &Int) -> LPoly {
     match p.view() {
         // `/` on `Int` is `Int.ediv`.
-        PolyView::Add { k: a, v: x, p: q } => Poly::add(a.ediv(k), x.clone(), poly_div(q, k)),
-        _ => Poly::nil(),
+        PolyView::Add { k: a, v: x, p: q } => LPoly::add(a.ediv(k), x.clone(), poly_div(q, k)),
+        _ => LPoly::nil(),
     }
 }
 
 /// `Poly.pickVarToElim? p`: a unit-coefficient variable, else one with the smallest coefficient.
 #[lean_obj::lean_export("Lean.Grind.Linarith.Poly.pickVarToElim?", lends = [0])]
-pub fn poly_pick_var_to_elim_q(p: &Poly) -> LOption<Prod<Int, Nat>> {
+pub fn poly_pick_var_to_elim_q(p: &LPoly) -> LOption<Prod<Int, Nat>> {
     match p.view() {
         PolyView::Add { k, v: x, p: q } => {
             let r = pick_go(k.clone(), x.clone(), q);
@@ -520,7 +448,7 @@ pub fn poly_pick_var_to_elim_q(p: &Poly) -> LOption<Prod<Int, Nat>> {
 }
 
 /// `Poly.pickVarToElim?.go k x p`.
-fn pick_go(k: Int, x: Nat, p: &Poly) -> (Int, Nat) {
+fn pick_go(k: Int, x: Nat, p: &LPoly) -> (Int, Nat) {
     let (mut k, mut x, mut p) = (k, x, p);
     loop {
         if k == Int::from_i64(1) || k == Int::from_i64(-1) {

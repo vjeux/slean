@@ -1,5 +1,6 @@
 //! `Lean.Meta.Tactic.Grind.Arith.*`.
 
+pub(crate) mod by_variable;
 pub mod comm_ring;
 // spec 036 FR4: cutsat was reworked in v4.37 (ports-compat.txt holds every port): its Rust is left out
 // of v4.37 builds, and the functions other modules call directly reach the compiled originals.

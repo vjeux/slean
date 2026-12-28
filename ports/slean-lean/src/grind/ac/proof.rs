@@ -150,16 +150,6 @@ fn prefix(g: &mut GoalM<'_>, st: &Struct, ctx: &Expr, name: &Name, with: With) -
     Ok(h)
 }
 
-/// A variable of an operator's as a key of `varDecls`.
-#[derive(PartialEq)]
-struct Var(Natural);
-
-impl Key for Var {
-    fn hash(&self) -> u64 {
-        self.0.low_u64()
-    }
-}
-
 /// An expression as a key of `exprDecls` (`instHashableExpr_lean`, `instBEqExpr`).
 struct Ac(AcExpr);
 
@@ -182,7 +172,7 @@ struct Proof {
     ctx: Expr,
     /// The proofs so far, by the constraint's address, as in Lean: whoever asks for one holds it.
     cache: FxHashMap<usize, Expr>,
-    vars: Map<Var, Expr>,
+    vars: Map<Natural, Expr>,
     exprs: Map<Ac, Expr>,
     seqs: Map<Seq, Expr>,
 }
@@ -201,7 +191,7 @@ enum Arg<'a> {
 }
 
 /// `declare! decls k`
-fn declare<K: Key>(decls: &mut Map<K, Expr>, k: K, g: &mut GoalM<'_>) -> Expr {
+pub(crate) fn declare<K: Key>(decls: &mut Map<K, Expr>, k: K, g: &mut GoalM<'_>) -> Expr {
     if let Some(x) = decls.get(&k) {
         return x.clone();
     }
@@ -274,7 +264,7 @@ impl Proof {
         for arg in args {
             let x = match arg {
                 Arg::Seq(s) => declare(&mut self.seqs, (*s).clone(), g),
-                Arg::Var(x) => declare(&mut self.vars, Var(x.numbers().swap_remove(0)), g),
+                Arg::Var(x) => declare(&mut self.vars, x.numbers().swap_remove(0), g),
                 Arg::Expr(e) => declare(&mut self.exprs, Ac((*e).clone()), g),
                 Arg::Rfl => rfl_true(),
                 Arg::Eq(c) => self.eq(g, c)?,
@@ -432,7 +422,7 @@ impl Proof {
     /// variables renamed densely (the neutral element's variable `0` kept), and the context bound
     /// when used.
     fn bind(&self, g: &mut GoalM<'_>, h: Expr) -> Res<Expr> {
-        let mut used: BTreeSet<Natural> = self.vars.iter().map(|(x, _)| x.0.clone()).collect();
+        let mut used: BTreeSet<Natural> = self.vars.iter().map(|(x, _)| x.clone()).collect();
         used.extend(self.seqs.iter().flat_map(|(s, _)| s.numbers()));
         used.extend(
             self.exprs
@@ -445,12 +435,7 @@ impl Proof {
         let used: Vec<Natural> = used.into_iter().collect();
         let renamed = |x: &Natural| Nat::small(used.binary_search(x).expect("a used variable"));
         let default = || crate::data::vocab::expr_consts::inst_inhabited_expr();
-        let decl = |x: &Natural| {
-            self.vars
-                .get(&Var(x.clone()))
-                .cloned()
-                .unwrap_or_else(default)
-        };
+        let decl = |x: &Natural| self.vars.get(x).cloned().unwrap_or_else(default);
         let fvars: LArray<Expr> = used.iter().map(decl).collect();
         let id = |i| crate::grind::arith::linear::proof::nat_e(&Nat::small(i));
         let ids: LArray<Expr> = (0..used.len()).map(id).collect();
@@ -490,7 +475,7 @@ impl Proof {
 }
 
 /// `mkLetOfMap m e varPrefix varType toExpr`: `decls`, in the map's order, abstracted out of `e` and bound by `let`s.
-fn lets<'a>(
+pub(crate) fn lets<'a>(
     e: Expr,
     decls: impl Iterator<Item = (Expr, &'a Expr)>,
     prefix: &Name,

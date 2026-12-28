@@ -150,7 +150,7 @@ pub(crate) fn fill(goal: Goal) -> Goal {
         store::is_behind(s).then(|| store::fill(s.clone()))
     });
     match store_in(goal.to_goal_state().enode_map()) {
-        Some(s) if s.is_behind() || s.order.is_behind() => {}
+        Some(s) if s.is_behind() || s.solvers_are_behind() => {}
         _ => return goal,
     }
     edit(goal, |gs| {
@@ -162,7 +162,7 @@ pub(crate) fn fill(goal: Goal) -> Goal {
             if s.is_behind() {
                 s.fill_fields(gs, entries);
             }
-            s.fill_order(gs);
+            s.fill_solvers(gs);
         });
         gs.modify_field(gs_field::ENODE_MAP, enode_map, |_| map);
     })
@@ -178,21 +178,21 @@ pub(crate) fn take_up(goal: Goal) -> Goal {
     if let Some(kept) = kept
         && !check
     {
-        if kept.order.holds(order_in(gs)) {
+        if kept.solvers_hold(gs) {
             return goal;
         }
         return edit(goal, |gs| {
-            let now = gs.get().clone();
+            let states = gs.get().clone();
             gs.modify_field(gs_field::ENODE_MAP, enode_map, |map| {
-                with_store(map, |_, s| s.order.take_up(order_in(&now))).0
+                with_store(map, |_, s| s.take_solvers_up(&states)).0
             });
         });
     }
     let mut made = EGraphSlot::of_fields(gs);
-    // (an order's paths are what they were, or are made of its fields when somebody asks)
+    // (each solver's constraints are what they were, or are made of its fields when somebody asks)
     if let Some(of) = store_in(gs.enode_map()) {
-        made.order = of.order.clone();
-        made.order.take_up(order_in(gs));
+        (made.order, made.linear) = (of.order.clone(), of.linear.clone());
+        made.take_solvers_up(gs);
     }
     if let Some(kept) = kept {
         super::goal_check::assert_same(kept, &made);
@@ -360,6 +360,28 @@ impl EGraphSlot {
             }
         }
         self.note_filled(gs.get(), entries);
+    }
+
+    /// Whether a solver has something that its fields haven't.
+    fn solvers_are_behind(&self) -> bool {
+        self.order.is_behind() || self.linear.is_behind()
+    }
+
+    /// Whether the solvers' fields in `gs` are as the store left them.
+    fn solvers_hold(&self, gs: &GoalState) -> bool {
+        self.order.holds(order_in(gs)) && self.linear.holds(gs)
+    }
+
+    /// Forgets what Lean's code changed of the solvers' fields.
+    fn take_solvers_up(&mut self, gs: &GoalState) {
+        self.order.take_up(order_in(gs));
+        self.linear.take_up(gs);
+    }
+
+    /// The solvers' fields, brought up to the store.
+    fn fill_solvers(&mut self, gs: &mut GoalStateMut) {
+        self.fill_order(gs);
+        self.linear.fill(gs);
     }
 
     /// The order solver's fields, brought up to the store.

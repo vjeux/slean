@@ -3,6 +3,7 @@
 
 use slean_base::buckets::Buckets;
 use slean_base::hash::mix_hash;
+use slean_base::number::{Integer, Natural};
 
 /// A key, with the hash that Lean's `Hashable` instance of its type gives.
 pub trait Key: PartialEq {
@@ -10,9 +11,25 @@ pub trait Key: PartialEq {
     fn hash(&self) -> u64;
 }
 
+impl Key for Natural {
+    /// `instHashableNat`: its lowest 64 bits.
+    fn hash(&self) -> u64 {
+        self.low_u64()
+    }
+}
+
 /// The hash of a constructor's application: `mixHash` from the constructor's number on, over the hashes of its fields.
 pub fn hash_of(ctor: u64, fields: impl IntoIterator<Item = u64>) -> u64 {
     fields.into_iter().fold(ctor, mix_hash)
+}
+
+/// `hash (n : Int)`: twice a natural number, and `2 * n + 1` for `-n - 1`.
+pub fn hash_int(x: &Integer) -> u64 {
+    let twice = x.magnitude().low_u64().wrapping_mul(2);
+    match x.is_below_zero() {
+        true => twice.wrapping_sub(1),
+        false => twice,
+    }
 }
 
 /// The end of a bucket's entries.

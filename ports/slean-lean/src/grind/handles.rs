@@ -38,6 +38,11 @@ pub fn config<'a>(g: &GoalM<'a>) -> &'a lean_types::init::grind::config::Config 
     grind_ctx(g).config()
 }
 
+/// What a step of a solver's takes in Lean, `n` heartbeats (spec 001 FR5).
+pub(crate) fn charge(n: usize) {
+    slean_leanobj::abi::add_heartbeats(slean_meta_arena::beats::charged(n as u64));
+}
+
 /// `throwError msg`: an error at the current reference with the full message context.
 pub fn throw_error<T>(g: &mut GoalM<'_>, msg: lean_types::lean::message::MessageData) -> Res<T> {
     use crate::core::rt::core_m::CoreOps;

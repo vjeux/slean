@@ -21,6 +21,7 @@ pub mod init_globals;
 /// slean-meta's ports called directly (perf).
 pub mod meta_calls;
 pub mod solver_ext_startup;
+pub(crate) mod solver_store;
 
 pub mod ac;
 pub mod ac_types_startup;

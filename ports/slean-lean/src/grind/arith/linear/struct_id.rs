@@ -6,7 +6,8 @@
 //! Safe code over lean-types handles; entries from
 //! export!.
 
-use super::linear_m::{get_prime, modify_struct_with, modify_with, run};
+use super::linear_m::{get_prime, modify_with, run};
+use super::store;
 use super::var::mk_var;
 use crate::core::rt::message::indent_expr;
 use crate::grind::handles::{Res, config, meta, report_issue, sym, throw_error};
@@ -23,7 +24,6 @@ use crate::sym::arith::insts::{
 };
 use lean_obj::monad::MonadHandle;
 use lean_obj::{LArray, Nat, Value};
-use lean_types::init::grind::ordered::linarith::Poly;
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
@@ -34,12 +34,16 @@ use lean_types::lean::message::MessageData;
 use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::ring_m::Context as RingContext;
 use lean_types::lean::meta::tactic::grind::arith::linear::types::{
-    DiseqCnstr, DiseqCnstrProof, EqCnstr, IneqCnstr, IneqCnstrProof, NatStruct, State, Struct,
+    EqCnstr as LEq, NatStruct, State, Struct,
 };
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::{GoalM, LinearM, MetaM, RingM};
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
+use slean_base::linarith::Poly;
+use slean_base::number::{Integer, Natural};
+use slean_meta_arena::grind::linear::cnstr::{DiseqCnstr, DiseqWhy, IneqCnstr, IneqWhy};
+use slean_meta_arena::grind::shared::shared;
 use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt, PersistentHashSetExt};
 
 names! {
@@ -196,27 +200,21 @@ pub fn ensure_def_eq(m: &mut MetaM<'_>, a: Expr, b: Expr) -> Res<()> {
 /// `addZeroLtOne one` (private): `0 < 1` as the bound `-one < 0`.
 #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.addZeroLtOne", boxed, red_arg(x0, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn add_zero_lt_one(m: &mut LinearM<'_>, one: Nat) -> Res<()> {
-    let p = Poly::add(lean_obj::Int::from_i64(-1), one.clone(), Poly::nil());
-    modify_struct_with(m, move |s: Struct| {
-        let arr = PersistentArray::<PersistentArray<IneqCnstr>>::cast_ref(s.lowers()).clone();
-        let c = IneqCnstr::mk(p, true, IneqCnstrProof::one_gt_zero());
-        let arr = crate::data::data::persistent_array::modify(arr, &one, |cs| cs.push(c));
-        s.with_lowers(arr.into_obj())
-    });
-    Ok(())
+    let x = Natural::from(&one);
+    let p = Poly::single(-Integer::ONE, x.clone());
+    let (strict, why) = (true, IneqWhy::OneGtZero);
+    let c = shared(IneqCnstr { p, strict, why });
+    store::modify(m, |all| all.lowers.push(&x, c))
 }
 
 /// `addZeroNeOne one` (private).
 #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.addZeroNeOne", boxed, red_arg(x0, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn add_zero_ne_one(m: &mut LinearM<'_>, one: Nat) -> Res<()> {
-    let p = Poly::add(lean_obj::Int::from_i64(1), one.clone(), Poly::nil());
-    modify_struct_with(m, move |s: Struct| {
-        let arr = PersistentArray::<PersistentArray<DiseqCnstr>>::cast_ref(s.diseqs()).clone();
-        let c = DiseqCnstr::mk(p, DiseqCnstrProof::one_ne_zero());
-        let arr = crate::data::data::persistent_array::modify(arr, &one, |cs| cs.push(c));
-        s.with_diseqs(arr.into_obj())
-    });
-    Ok(())
+    let x = Natural::from(&one);
+    let p = Poly::single(Integer::ONE, x.clone());
+    let why = DiseqWhy::OneNeZero;
+    let c = shared(DiseqCnstr { p, why });
+    store::modify(m, |all| all.diseqs.push(&x, c))
 }
 
 /// `isNonTrivialIsCharInst isCharInst?` (private).
@@ -619,7 +617,7 @@ fn mk_struct(
         false,
         LOption::none(),
         PersistentHashMap::<ExprPtr, Nat>::empty().into_obj(),
-        PersistentArray::<LOption<EqCnstr>>::empty().into_obj(),
+        PersistentArray::<LOption<LEq>>::empty().into_obj(),
         List::nil(),
         PersistentArray::<TreeSet<Nat>>::empty().into_obj(),
         PersistentArray::<Expr>::empty().into_obj(),

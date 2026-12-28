@@ -20,7 +20,9 @@ unfolded here, nothing is said about it. Two polynomials with one block are one 
 * **For polynomials in any order,** with a variable twice or a coefficient that's 0: a program can hand any to these functions.
 * `combine` stops after a number of steps as Lean's does (`combine'_right`), and then puts the rest one behind the other. What a rule of
   `cutsat`'s makes of two polynomials, `p₁.mul k |>.combine (p₂.mul l)`, is made in one pass (`combine_multiples_right`).
-* `gcdCoeffs'` stops at 1 in Lean, and goes on here, where it stays 1 (`gcdCoeffs'_right`).
+
+The code counts the numbers that it makes, where they're objects in Lean (`engines/slean-base/src/heartbeats.rs`: `int`, `nat`, `nat_abs`,
+`as_int`). Each of these gives the number that it's given, so nothing here speaks of them.
 
 A variable is any number (`Nat`), a coefficient any integer.
 
@@ -28,34 +30,34 @@ A variable is any number (`Nat`), a coefficient any integer.
 
 | here | in the code | as read |
 |---|---|---|
-| `walk`, `toPoly'_right` | `engines/slean-base/src/linear.rs` `Poly::of` | `b015d5ca` |
+| `walk`, `toPoly'_right` | `engines/slean-base/src/linear.rs` `Poly::of` | `6090b051` |
 | `add_right` | `engines/slean-base/src/linear.rs` `Poly::add` | `d19133a2` |
 | `asNum`, `isUnsatEq_right` | `engines/slean-base/src/linear.rs` `Poly::as_num` | `dc1d4236` |
 | `isUnsatEq_right` | `engines/slean-base/src/linear.rs` `Poly::is_unsat_eq` | `387d8ac5` |
 | `isValidEq_right`, `isUnsatDiseq_right`, `isZero_right` | `engines/slean-base/src/linear.rs` `Poly::is_zero` | `36f0610f` |
 | `isUnsatLe_right` | `engines/slean-base/src/linear.rs` `Poly::is_unsat_le` | `25e6a5b7` |
 | `isValidLe_right` | `engines/slean-base/src/linear.rs` `Poly::is_valid_le` | `01ddc6a1` |
-| `addConst_right` | `engines/slean-base/src/linear.rs` `Poly::add_const` | `56854eba` |
-| `insert` | `engines/slean-base/src/linarith.rs` `insert_turned` | `faaddd5f` |
+| `addConst_right` | `engines/slean-base/src/linear.rs` `Poly::add_const` | `9708bd2f` |
+| `insert` | `engines/slean-base/src/linarith.rs` `insert_turned` | `ffe3ee79` |
 | `insert`: a row's | `engines/slean-base/src/linarith.rs` `Poly::insert` | `c6689bc2` |
 | `insert_right` | `engines/slean-base/src/linear.rs` `Poly::insert` | `e231c7cf` |
 | `norm` | `engines/slean-base/src/linarith.rs` `Poly::norm` | `df2ec2f5` |
 | `norm_right` | `engines/slean-base/src/linear.rs` `Poly::norm` | `b4a41784` |
-| `mergeTimes` | `engines/slean-base/src/linarith.rs` `combine_multiples` | `bbf2b850` |
-| `combine_multiples_right` | `engines/slean-base/src/linear.rs` `Poly::combine_multiples` | `bedb7afd` |
-| `mergeTimes`, and the numbers | `engines/slean-base/src/linear.rs` `Poly::combine_times` | `e3e9bb14` |
-| `combine'_right`, with `mergeTimes 1 1` | `engines/slean-base/src/linear.rs` `Poly::combine_fuel` | `97ae4eec` |
+| `mergeTimes`, with 1 where there's no factor | `engines/slean-base/src/linarith.rs` `times` | `824d6e33` |
+| `mergeTimes` | `engines/slean-base/src/linarith.rs` `combine_multiples` | `89ea2a02` |
+| `combine_multiples_right` | `engines/slean-base/src/linear.rs` `Poly::combine_multiples` | `41129334` |
+| `mergeTimes`, and the numbers | `engines/slean-base/src/linear.rs` `Poly::combine_times` | `6fb9b4c9` |
+| `combine'_right`, with `mergeTimes 1 1` | `engines/slean-base/src/linear.rs` `Poly::combine_fuel` | `3a8b9e39` |
 | `combine_right` | `engines/slean-base/src/linear.rs` `Poly::combine` | `3d635f4b` |
-| `mul_right` | `engines/slean-base/src/linear.rs` `Poly::mul` | `6deb3404` |
+| `mul_right` | `engines/slean-base/src/linear.rs` `Poly::mul` | `c1479100` |
 | `mul_right`: a row's | `engines/slean-base/src/linarith.rs` `Poly::mul` | `22344fa6` |
-| `mul_right`: a row's, for a `k` that isn't 0 | `engines/slean-base/src/linarith.rs` `Poly::mul_each` | `782f6935` |
+| `mul_right`: a row's, for a `k` that isn't 0 | `engines/slean-base/src/linarith.rs` `Poly::mul_each` | `c0968af1` |
 | `div_right` | `engines/slean-base/src/linear.rs` `Poly::div` | `68c9ab7d` |
-| `div_right`: a row's | `engines/slean-base/src/linarith.rs` `Poly::div` | `f9be26c6` |
-| `cdiv` as it's written | `engines/slean-base/src/linear.rs` `cdiv` | `77d45a85` |
+| `div_right`: a row's | `engines/slean-base/src/linarith.rs` `Poly::div` | `f1e74331` |
+| `cdiv` as it's written | `engines/slean-base/src/linear.rs` `cdiv` | `e98c5283` |
 | `gcdCoeffs_right` | `engines/slean-base/src/linear.rs` `Poly::gcd_coeffs` | `98c5dc2a` |
-| `gcdCoeffs'_right` | `engines/slean-base/src/linear.rs` `Poly::gcd_of_coeffs` | `916cfacf` |
-| `gcds` | `engines/slean-base/src/linarith.rs` `Poly::gcd_coeffs` | `d3dba2c8` |
-| `isUnsatDvd_right` | `engines/slean-base/src/linear.rs` `Poly::is_unsat_dvd` | `b1c6e357` |
+| `gcdCoeffs'_right` | `engines/slean-base/src/linear.rs` `Poly::gcd_of_coeffs` | `ad3388f7` |
+| `isUnsatDvd_right` | `engines/slean-base/src/linear.rs` `Poly::is_unsat_dvd` | `58e05551` |
 | `leadCoeff_right` | `engines/slean-base/src/linear.rs` `Poly::lead_coeff` | `72039017` |
 | `leadCoeff_right`: a row's | `engines/slean-base/src/linarith.rs` `Poly::lead_coeff` | `a2b1e74f` |
 | `coeff_right` | `engines/slean-base/src/linear.rs` `Poly::coeff` | `e6924f0e` |
@@ -65,10 +67,10 @@ A variable is any number (`Nat`), a coefficient any integer.
 | `falling` | `engines/slean-base/src/linarith.rs` `Poly::is_sorted` | `1a5af0c5` |
 | `checkCoeffs_right` | `engines/slean-base/src/linear.rs` `Poly::check_coeffs` | `594c9d2c` |
 | `checkCoeffs_right`: a row's | `engines/slean-base/src/linarith.rs` `Poly::check_coeffs` | `0c27e75c` |
-| `eqCoeffs_right` | `engines/slean-base/src/linear.rs` `Poly::eq_coeffs` | `5682d256` |
-| `isNegEq_right` | `engines/slean-base/src/linear.rs` `Poly::is_neg_eq` | `96cdd0ea` |
+| `eqCoeffs_right` | `engines/slean-base/src/linear.rs` `Poly::eq_coeffs` | `3aa4acf2` |
+| `isNegEq_right` | `engines/slean-base/src/linear.rs` `Poly::is_neg_eq` | `f585da6b` |
 | `pickVarToElim?_right` | `engines/slean-base/src/linear.rs` `Poly::pick_var_to_elim` | `55bc8d35` |
-| `pick` | `engines/slean-base/src/linarith.rs` `Poly::pick_var_to_elim` | `4f335e37` |
+| `pick` | `engines/slean-base/src/linarith.rs` `Poly::pick_var_to_elim` | `07850d29` |
 | `renameVars_right`, `reorder_right` | `engines/slean-base/src/linear.rs` `Poly::rename` | `1c5045f9` |
 | `renameVars_right`: a row's | `engines/slean-base/src/linarith.rs` `Poly::rename` | `89e90825` |
 -/
@@ -336,23 +338,25 @@ theorem gcdCoeffs_right (p : Poly) (k : Int) :
   | num => rfl
   | add l x p ih => rw [Poly.gcdCoeffs, ih]; rfl
 
-/-- `Poly::gcd_coeffs` of a row. -/
+/-- `Poly::gcd_of_coeffs`: until it's 1. -/
 def gcds : List (Int × Nat) → Nat
   | [] => 1
-  | (k, _) :: a => a.foldl (fun g (l, _) => g.gcd l.natAbs) k.natAbs
+  | (k, _) :: a => go k.natAbs a
+where
+  go (g : Nat) : List (Int × Nat) → Nat
+    | [] => g
+    | (l, _) :: a => if g = 1 then g else go (g.gcd l.natAbs) a
 
 theorem gcdCoeffs'_right (p : Poly) : p.gcdCoeffs' = gcds (terms p) := by
-  have one (a : List (Int × Nat)) : a.foldl (fun g (l, _) => g.gcd l.natAbs) 1 = 1 := by
-    induction a <;> simp_all
-  have go (k : Nat) (p : Poly) : Poly.gcdCoeffs'.go k p = (terms p).foldl (fun g (l, _) => g.gcd l.natAbs) k := by
+  have go (k : Nat) (p : Poly) : Poly.gcdCoeffs'.go k p = gcds.go k (terms p) := by
     induction p generalizing k with
-    | num => simp [Poly.gcdCoeffs'.go, terms]
+    | num => simp [Poly.gcdCoeffs'.go, terms, gcds.go]
     | add l x p ih =>
-      rw [Poly.gcdCoeffs'.go]
-      by_cases h : k = 1
-      · subst h; simp [one]
-      · simp [h, ih, terms]
-  cases p <;> simp [Poly.gcdCoeffs', gcds, terms, go]
+      rw [Poly.gcdCoeffs'.go, terms, gcds.go]
+      by_cases h : k = 1 <;> simp [h, ih]
+  cases p with
+  | num => rfl
+  | add k x p => simp only [Poly.gcdCoeffs', terms, gcds, go]
 
 theorem isUnsatDvd_right (p : Poly) (k : Int) : p.isUnsatDvd k = !((block p).2 % p.gcdCoeffs k == 0) := rfl
 

@@ -254,6 +254,26 @@ fn clocks_heartbeats_and_random_bytes_answer() {
     }
 }
 
+/// spec 001 FR5: a number of the engine's that's an object in Lean is in this thread's count of heartbeats once, however often that's read, and
+/// also where the count is saved, something is done and it's set to what it was.
+#[test]
+fn the_engines_numbers_are_in_the_count_once() {
+    use slean_base::{heartbeats, number::Natural};
+    use slean_rt_core::alloc::{get_num_heartbeats, set_heartbeats};
+    let long = Natural::from(u64::MAX);
+    let start = get_num_heartbeats();
+    heartbeats::nat(&long);
+    heartbeats::nat(&long);
+    heartbeats::nat(&Natural::ONE);
+    let saved = get_num_heartbeats();
+    assert_eq!((saved - start, get_num_heartbeats()), (2, saved));
+    heartbeats::nat(&long);
+    set_heartbeats(saved);
+    assert_eq!((get_num_heartbeats(), get_num_heartbeats()), (saved, saved));
+    heartbeats::nat(&long);
+    assert_eq!(get_num_heartbeats() - saved, 1);
+}
+
 /// spec 003 FR19: access rights are set (a file made read-only refuses to be opened for writing,
 /// and writable again accepts), a missing file's are an `IO` error, and a path holding a NUL byte
 /// is refused.
