@@ -350,6 +350,10 @@ fn every_name_of_the_kernels_own_is_rested_on_or_only_compared() {
         (Constant("Nat.xor"), "Nat"),
         (Constant("Nat.shiftLeft"), "Nat"),
         (Constant("Nat.shiftRight"), "Nat"),
+        // (what their arguments' compiled code gives; which constants that code calls is nothing to a run that has none, as `leanchecker`'s, and the replay
+        // goes in Lean's order)
+        (Constant("Lean.reduceBool"), "Bool Bool.true Bool.false"),
+        (Constant("Lean.reduceNat"), "Nat"),
         (Constant("Quot"), "Eq Eq.refl"),
         (Constant("Quot.mk"), "Eq Eq.refl Quot"),
         (Constant("Quot.lift"), "Eq Eq.refl Quot"),
@@ -390,6 +394,15 @@ fn every_name_of_the_kernels_own_is_rested_on_or_only_compared() {
             let c = match asker {
                 Number if full.get(names.nat).is_some() => number.clone(),
                 Text if full.get(names.string).is_some() => word.clone(),
+                // (none of the exports declares them; what Lean does is `opaque Lean.reduceBool (b : Bool) : Bool`, and so for `Nat`)
+                Constant("Lean.reduceBool" | "Lean.reduceNat") => {
+                    let of = if its == "Nat" { names.nat } else { names.bool_ };
+                    if full.get(of).is_none() {
+                        continue;
+                    }
+                    let of = t.mk_const(of, LevelsId::EMPTY);
+                    of_term(t.mk_pi(NameId::ANONYMOUS, of, of, slean_term::BinderInfo::Default))
+                }
                 Constant(name) => {
                     let mut its = full.iter().map(|e| e.info);
                     match its.find(|c| t.name_to_string(c.name()) == name) {
