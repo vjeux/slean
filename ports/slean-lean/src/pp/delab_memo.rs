@@ -31,10 +31,11 @@ struct Entry {
     heartbeats: u64,
 }
 
-#[derive(Default)]
-struct Table {
-    depth: usize,
-    entries: FxHashMap<Key, Vec<Entry>>,
+type Table = FxHashMap<Key, Vec<Entry>>;
+
+thread_local! {
+    /// How many [`Scope`]s are live on this thread.
+    static DEPTH: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 const TABLE: crate::session::Field<RefCell<Table>> = crate::session::Field(|s| &s.delab_memo.table);
@@ -46,52 +47,37 @@ pub(crate) struct Session {
     table: RefCell<Table>,
 }
 
-impl Session {
-    pub(crate) fn reset(&self) {
-        crate::session::clear(&self.table);
-    }
-}
-
 /// Keeps answers while it lives: one per `delabCore` call; the outermost one's drop forgets them.
 pub struct Scope(());
 
 impl Scope {
     pub fn enter() -> Scope {
-        TABLE.with(|t| t.borrow_mut().depth += 1);
+        DEPTH.set(DEPTH.get() + 1);
         Scope(())
     }
 }
 
 /// The scopes this thread is in, noted before an evaluation (`slean_base::scoped`).
 pub(crate) fn note() -> slean_base::scoped::PutBack {
-    let depth = TABLE.with(|t| t.borrow().depth);
+    let depth = DEPTH.get();
     slean_base::scoped::PutBack::checked(move || {
         TABLE.with(|t| t.try_borrow_mut().ok().map(|_| ()))?;
         Some(Box::new(move || {
-            TABLE.with(|t| {
-                let mut t = t.borrow_mut();
-                t.depth = depth;
-                if depth == 0 {
-                    t.entries.clear();
-                }
-            });
+            DEPTH.set(depth);
+            if depth == 0 {
+                TABLE.with(RefCell::take);
+            }
         }))
     })
 }
 
 impl Drop for Scope {
     fn drop(&mut self) {
-        let forgotten = TABLE.with(|t| {
-            let mut t = t.borrow_mut();
-            t.depth -= 1;
-            if t.depth == 0 {
-                std::mem::take(&mut t.entries)
-            } else {
-                FxHashMap::default()
-            }
-        });
-        // the objects are released outside the table's borrow
-        drop(forgotten);
+        DEPTH.set(DEPTH.get() - 1);
+        if DEPTH.get() == 0 {
+            // (the objects are released outside the table's borrow)
+            drop(TABLE.with(RefCell::take));
+        }
     }
 }
 
@@ -119,16 +105,14 @@ pub fn unresolve<E>(
         n.hash(),
         full_names,
     );
-    let kept = TABLE.with(|t| {
-        let t = t.borrow();
-        if t.depth == 0 {
-            return None;
-        }
-        Some(t.entries.get(&key).and_then(|es| {
-            es.iter()
-                .find(|e| e.name.beq(n))
-                .map(|e| (e.answer.clone(), e.heartbeats))
-        }))
+    let kept = (DEPTH.get() > 0).then(|| {
+        TABLE.with(|t| {
+            t.borrow().get(&key).and_then(|es| {
+                es.iter()
+                    .find(|e| e.name.beq(n))
+                    .map(|e| (e.answer.clone(), e.heartbeats))
+            })
+        })
     });
     let live = match kept {
         None => false,
@@ -161,9 +145,8 @@ pub fn unresolve<E>(
             heartbeats: charged,
         };
         TABLE.with(|t| {
-            let mut t = t.borrow_mut();
-            if t.depth > 0 {
-                t.entries.entry(key).or_default().push(entry);
+            if DEPTH.get() > 0 {
+                t.borrow_mut().entry(key).or_default().push(entry);
             }
         });
     }

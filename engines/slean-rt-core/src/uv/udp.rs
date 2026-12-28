@@ -23,7 +23,7 @@ struct UdpObj {
     byte_array: *mut lean_object,
 }
 
-static CLASS: OnceLock<usize> = OnceLock::new();
+pub(super) static CLASS: OnceLock<usize> = OnceLock::new();
 
 /// # Safety
 /// Called by the runtime once, as the external object holding the `UdpObj` `p` dies.

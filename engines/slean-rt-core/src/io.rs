@@ -514,6 +514,15 @@ unsafe extern "C-unwind" fn io_handle_finalizer(h: *mut c_void) {
     };
 }
 
+/// Whether the external object `o` is an `IO.FS.Handle`.
+///
+/// # Safety
+/// `o` is an external object, live or just dead.
+pub(crate) unsafe fn is_a_file_s(o: *mut lean_object) -> bool {
+    // SAFETY: IO1; the object's class.
+    unsafe { lean_get_external_class(o) == IO_HANDLE_CLASS }
+}
+
 unsafe extern "C-unwind" fn io_handle_foreach(_: *mut c_void, _: b_lean_obj_arg) {}
 
 /// spec 044 FR7: an `IO.FS.Stream` over the C stream `f`, which its handle closes when freed.

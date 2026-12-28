@@ -808,18 +808,30 @@ impl Objects for Owned {
 
 /// Held marked multi-threaded (atomic counts), for compiled code, which any thread runs, and for
 /// a session's other threads ([`Env::shared`]): `Send` and `Sync`.
-pub struct SharedObjs {
-    env: Shared<LeanEnvironment>,
-    opts: Shared<Options>,
+///
+/// A session holds the environments that its program made until it ends ([`slean_ir::interp::forget_session`]), those too that the program has
+/// freed since: a [`Kept`](slean_base::regions::Kept), which is forgotten then (spec 003 FR17).
+pub struct SharedObjs(slean_base::regions::Kept<(Shared<LeanEnvironment>, Shared<Options>)>);
+
+impl SharedObjs {
+    fn of(env: &LeanEnvironment, opts: &Options) -> SharedObjs {
+        SharedObjs(slean_base::regions::Kept::of(|| {
+            (Shared::new(env.clone()), Shared::new(opts.clone()))
+        }))
+    }
+
+    fn both(&self) -> &(Shared<LeanEnvironment>, Shared<Options>) {
+        self.0.held().expect("held until it's dropped")
+    }
 }
 
 impl Objects for SharedObjs {
     fn env(&self) -> &LeanEnvironment {
-        self.env.get()
+        self.both().0.get()
     }
 
     fn opts(&self) -> &Options {
-        self.opts.get()
+        self.both().1.get()
     }
 }
 
@@ -1401,10 +1413,7 @@ impl<O: Objects> LeanEnv<O> {
     /// This environment for any thread: its objects marked multi-threaded, as a value given to a
     /// task is ([`SharedObjs`]; spec 015 FR10).
     fn shared_copy(&self) -> LeanEnv<SharedObjs> {
-        LeanEnv::of(SharedObjs {
-            env: Shared::new(self.env().clone()),
-            opts: Shared::new(self.opts().clone()),
-        })
+        LeanEnv::of(SharedObjs::of(self.env(), self.opts()))
     }
 
     fn env(&self) -> &LeanEnvironment {
@@ -3307,6 +3316,44 @@ mod names_from_files_tests {
             assert!(!name_obj_eq(&name(part.clone()), &small));
             assert!(!name_obj_eq(&name(part), &long));
         }
+    }
+}
+
+#[cfg(test)]
+mod held_environments_tests {
+    use super::*;
+
+    /// spec 003 FR17: a session releases an environment that it holds, as a cache does, and forgets one that it has held since before a region
+    /// was freed: its objects' counts may lie in that region, in the bytes of another file by now. (Red first: it read and wrote them, and
+    /// 8 of 100 builds of files that import, free and write over a file ended by a signal.)
+    #[test]
+    fn a_held_environment_is_forgotten_once_a_region_was_freed() {
+        // (any objects do: nothing asks these for what they are)
+        let object = || LObj::new_ctor(0, [LObj::boxed(0)], 0).finish();
+        let (env, opts) = (object(), object());
+        let held = || {
+            let (env, opts) = (env.clone(), opts.clone());
+            SharedObjs::of(&LeanEnvironment::from_obj(env), &Options::from_obj(opts))
+        };
+        let count = || (env.rc(), opts.rc());
+        let before = {
+            drop(held());
+            count()
+        };
+        drop(held());
+        assert_eq!(count(), before, "released");
+        let old = held();
+        slean_base::regions::count_freed();
+        let of_old = count();
+        assert_ne!(of_old, before);
+        drop(old);
+        assert_eq!(
+            count(),
+            of_old,
+            "forgotten: nothing was written to the counts"
+        );
+        drop(held());
+        assert_eq!(count(), of_old, "one that is held since is released");
     }
 }
 

@@ -2,6 +2,7 @@
 //! slean-env, where the environment's constant and reducibility lookups use it).
 
 use lean_obj::Obj;
+use slean_base::regions::{Kept, generation, let_go, letting_go};
 use std::cell::RefCell;
 use std::thread::LocalKey;
 
@@ -20,13 +21,11 @@ use std::thread::LocalKey;
 struct IdMemoWay<V> {
     map: Obj,
     generation: u64,
-    /// `crate::containers::regions::generation()` when the way was filled: a way filled before a region
-    /// was freed is forgotten, never released (spec 003 FR17).
-    regions: u64,
     entries: Vec<Option<(u64, Obj, V)>>,
 }
+/// (A way that was filled before a region was freed is forgotten, never released: spec 003 FR17.)
 pub struct IdMemo<V> {
-    ways: [Option<IdMemoWay<V>>; 2],
+    ways: [Kept<IdMemoWay<V>>; 2],
     last: usize,
 }
 /// A key's slot: the top bits of its address times the golden ratio (Fibonacci hashing). The
@@ -45,7 +44,7 @@ fn slot_of(key: &Obj) -> usize {
 impl<V> IdMemo<V> {
     pub const fn new() -> Self {
         IdMemo {
-            ways: [None, None],
+            ways: [Kept::empty(), Kept::empty()],
             last: 0,
         }
     }
@@ -89,7 +88,7 @@ pub fn id_memo_peek<V: 'static, R>(
     memo.try_with(|memo| {
         let mut memo = memo.try_borrow_mut().ok()?;
         for w in 0..2 {
-            if let Some(way) = &memo.ways[w]
+            if let Some(way) = memo.ways[w].held()
                 && way.map.ptr_eq(map)
             {
                 let r = match &way.entries[slot] {
@@ -129,16 +128,12 @@ pub fn id_memoized_read<V: 'static, R>(
         let Ok(mut memo) = memo.try_borrow_mut() else {
             return;
         };
+        let since = generation();
         let w = (0..2)
-            .find(|&w| memo.ways[w].as_ref().is_some_and(|way| way.map.ptr_eq(map)))
+            .find(|&w| memo.ways[w].held().is_some_and(|way| way.map.ptr_eq(map)))
             .unwrap_or(1 - memo.last);
-        let now = crate::containers::regions::generation();
-        if memo.ways[w].as_ref().is_some_and(|way| way.regions != now) {
-            // filled before a region was freed: its objects may lie there (spec 003 FR17)
-            std::mem::forget(memo.ways[w].take());
-        }
         let mut released = None;
-        match &mut memo.ways[w] {
+        match memo.ways[w].get_mut() {
             Some(way) if way.map.ptr_eq(map) => {}
             Some(way) => {
                 released = Some(std::mem::replace(&mut way.map, map.clone()));
@@ -148,20 +143,23 @@ pub fn id_memoized_read<V: 'static, R>(
                 note_filled(memo_key);
                 let mut entries = Vec::with_capacity(ID_MEMO_SLOTS);
                 entries.resize_with(ID_MEMO_SLOTS, || None);
-                memo.ways[w] = Some(IdMemoWay {
+                memo.ways[w] = Kept::new(IdMemoWay {
                     map: map.clone(),
                     generation: 0,
-                    regions: now,
                     entries,
                 });
             }
         }
         memo.last = w;
-        let way = memo.ways[w].as_mut().expect("the way was just set");
-        let old = way.entries[slot].replace((way.generation, key, v));
+        // (no way: a region was freed meanwhile, by another thread)
+        let way = memo.ways[w].get_mut();
+        let old = way.and_then(|way| way.entries[slot].replace((way.generation, key, v)));
         drop(memo);
-        // Released outside the borrow (a release can free objects but never looks up constants).
-        drop((released, old));
+        // Released outside the borrow (a release can free objects but never looks up constants), and forgotten where a region was freed
+        // since the way was asked for.
+        if released.is_some() || old.is_some() {
+            let_go(since, (released, old));
+        }
     });
     r
 }
@@ -216,14 +214,7 @@ fn release_memo<V: 'static>(memo: &'static LocalKey<RefCell<IdMemo<V>>>) {
         })
         .ok()
         .flatten();
-    let now = crate::containers::regions::generation();
-    for way in ways.into_iter().flatten().flatten() {
-        if way.regions == now {
-            drop(way);
-        } else {
-            std::mem::forget(way);
-        }
-    }
+    drop(ways);
 }
 
 /// spec 010 FR24: releases every memo this thread filled. A memo keeps up to two map versions and
@@ -238,7 +229,9 @@ pub fn release_thread_memos() {
                 .unwrap_or_default()
         })
         .unwrap_or_default();
-    for (_, release) in &filled {
-        release();
-    }
+    letting_go(generation(), |_| {
+        for (_, release) in &filled {
+            release();
+        }
+    });
 }

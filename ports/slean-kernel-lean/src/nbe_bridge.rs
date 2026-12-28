@@ -51,6 +51,7 @@ type SharedObj = lean_obj::Shared<Obj>;
 use crate::codec::{self, Carry};
 use slean_base::hash::Digest;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
+use slean_base::regions;
 use slean_base::sync::{Mutex, OnceLock};
 use slean_kernel::fingerprint::{Fingerprint, Fingerprints};
 use slean_kernel::{KernelError, Limit};
@@ -345,7 +346,9 @@ fn decide_cached(env: &Environment, d: &LDecl) -> (R<Environment>, Decided) {
         ),
         // spec 014 FR31: the fast kernel's rejection is the verdict, reported from its check.
         Verdict::Reject(m) => {
-            let lean = REJECTION.with(|r| r.borrow_mut().take());
+            let lean = REJECTION
+                .with(|r| r.borrow_mut().take())
+                .and_then(regions::Kept::into_held);
             let why = match changed_since(env, d) {
                 Some(why) => crate::exception::other(env, &why),
                 None => rejection(env, d, &m, lean),
@@ -1985,7 +1988,7 @@ thread_local! {
     static UNSUPPORTED: std::cell::Cell<Option<&'static str>> = const { std::cell::Cell::new(None) };
     /// The current check's rejection as Lean's exception, its terms encoded while the check's own
     /// terms are there (spec 014 FR31): `Some` when the kernel gave its kind.
-    static REJECTION: std::cell::RefCell<Option<Box<crate::exception::KernelError>>> = const { std::cell::RefCell::new(None) };
+    static REJECTION: std::cell::RefCell<Option<regions::Kept<Box<crate::exception::KernelError>>>> = const { std::cell::RefCell::new(None) };
 }
 
 /// spec 014 FR15: the stores of the constants decoded so far, shared by the threads that check: a
@@ -2316,7 +2319,7 @@ fn check_with<P: cache_access::CachePolicy>(
                     {
                         let parts = (FxHashMap::default(), &known.kvt, &own_kvs);
                         let lean = encode_rejection(env, Some(d), w.terms(), rej, parts, None, &fvars);
-                        REJECTION.with(|r| *r.borrow_mut() = lean);
+                        REJECTION.with(|r| *r.borrow_mut() = lean.map(regions::Kept::new));
                     }
                     (r, Some(w.into_buffers()), None)
     };

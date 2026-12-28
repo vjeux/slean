@@ -22,6 +22,16 @@ pub mod udp_ev;
 use crate::lean::*;
 use core::ffi::c_int;
 
+/// Whether the external object `o` is a handle of the event loop's.
+///
+/// # Safety
+/// `o` is an external object, live or just dead.
+pub(crate) unsafe fn is_the_loop_s(o: *mut lean_object) -> bool {
+    let its = unsafe { lean_get_external_class(o) } as usize;
+    let all = [&timer::CLASS, &tcp::CLASS, &udp::CLASS, &signal::CLASS];
+    all.iter().any(|class| class.get() == Some(&its))
+}
+
 /// libuv error codes used directly (all others are `-errno`).
 pub const UV_ENOBUFS: c_int = -libc::ENOBUFS;
 pub const UV_ENOENT: c_int = -libc::ENOENT;

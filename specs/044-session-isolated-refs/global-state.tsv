@@ -1032,6 +1032,7 @@ slean-lean	elab::open::ambiguous_open	LINTER_AMBIGUOUS_OPEN	static	immutable	glo
 slean-lean	elab::proof_cache	ANY_DEFERRED	atomic	process	whether the process ever made a deferred body: until then force_deferred skips its walk, right for every session
 slean-lean	elab::proof_cache	COLLECTING	lock	process	one collection of the cache's directory at a time in the process
 slean-lean	elab::proof_cache	DISABLED	atomic	process	`--no-proof-cache`, the process's (a lake worker declines it: FR12)
+slean-lean	elab::proof_cache	HITS	thread-local	thread	how many bodies this thread was given from the cache, a number that a call compares with the one before it
 slean-lean	elab::proof_cache	MARKER_SEEN	atomic	process	whether the process looked at the cache directory's collection marker
 slean-lean	elab::proof_cache	NO_HITS	thread-local	thread	how many without_hits calls run on this thread
 slean-lean	elab::proof_cache	PENDING	lock	process	stored entries waiting to be written, each with its own key and blob
@@ -1307,6 +1308,7 @@ slean-lean	parser::safe::tactic_doc	TACTIC_DOC_EXT_EXT	static	immutable	global! 
 slean-lean	parser::safe::tactic_doc	TACTIC_NAME_EXT	static	immutable	global! reader of l_Lean_Parser_Tactic_Doc_tacticNameExt: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	parser::safe::term_doc	RECOMMENDED_SPELLING_BY_NAME_EXT	static	immutable	global! reader of l_Lean_Parser_Term_Doc_recommendedSpellingByNameExt: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	pp::delab_analyze	ANALYZE_FAILURE_ID	static	immutable	global! reader of l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyzeFailureId: a builtin global its module initializer stores once, in the pristine phase
+slean-lean	pp::delab_memo	DEPTH	thread-local	thread	how many Scopes are live on this thread
 slean-lean	pp::direct::formatter	SEEN	thread-local	immutable	spec 003 FR22: this thread's copy of the process-wide registry of direct formatters, keyed by persistent closures' addresses (registered persistent, never freed): the same result whatever ran before
 slean-lean	pp::direct::formatters	M	lock	immutable	the direct formatters of persistent formatter closures, by their addresses, registered at start-up: the same whatever ran before
 slean-lean	pp::direct::parenthesizer	SEEN	thread-local	immutable	spec 003 FR22: this thread's copy of the process-wide registry of direct parenthesizers, keyed by persistent closures' addresses (registered persistent, never freed): the same result whatever ran before
@@ -1405,7 +1407,6 @@ slean-lean	server::server_startup::rpc_insts	TYPE_NAME_LAZY_TRACE_CHILDREN	stati
 slean-lean	server::snapshot_rpc	SNAPSHOTS	static	session-scoped	a SessionLocal: each file worker's snapshots and stuck candidates (spec 032)
 slean-lean	server::snapshot_rpc::proof_state	CHECK_COUNTER	atomic	process	a counter numbering checks, which only needs to be unique
 slean-lean	session	DEPTH	thread-local	thread	how many ElabSession::run calls run on this thread
-slean-lean	session	SESSION	thread-local	thread	this thread's per-file elaboration state, reset by ElabSession::run and when the thread starts another session's task (reset_thread, spec 044 FR3's session-switch hook)
 slean-lean	simp::builtin_simprocs::sint	INT16	static	immutable	constant data, no interior mutability
 slean-lean	simp::builtin_simprocs::sint	INT32	static	immutable	constant data, no interior mutability
 slean-lean	simp::builtin_simprocs::sint	INT64	static	immutable	constant data, no interior mutability
@@ -2508,6 +2509,7 @@ slean-rt-core	mutex::Made::class	C	once	immutable	an external class, registered 
 slean-rt-core	mutex::thread_token	NEXT	atomic	process	a counter giving each thread its token, which only needs to be unique
 slean-rt-core	mutex::thread_token	TOKEN	thread-local	thread	this thread's token for the runtime's reentrant mutexes: the runtime's machinery
 slean-rt-core	object	BACKTRACE_DEMANGLER	once	immutable	registered once at start-up, before any session: the same whatever ran before
+slean-rt-core	object	ASIDE	thread-local	thread	what died while this thread held up every free (spec 003 FR17): empty again once that is through
 slean-rt-core	object	ENTRIES	once	immutable	what gives a waiting array its entries: one function of slean-lean's, registered by the first import that leaves any, the same whatever ran before
 slean-rt-core	object	EXIT_ON_PANIC	atomic	process	the shell's exit on panic, the process's (a session told `-e` leaves for one of its own: FR57)
 slean-rt-core	object	KEPT_BEHIND	lock	process	the classes of slean's own values, registered once per type: no session observes it
@@ -2679,7 +2681,10 @@ slean-base	session_cache	CACHE_CLEARERS	thread-local	immutable	spec 003 FR22's b
 slean-base	session_cache	CACHE_OWNER	thread-local	immutable	spec 003 FR22's bookkeeping: the session whose work this thread's session caches hold values of, and how often it changed; a cache read gives the bound session's value whatever ran before
 slean-base	regions	FREED	atomic	process	how many times the process freed regions: a cache holding objects from before it moved forgets them, which is right for every session
 slean-base	regions	READS	thread-local	thread	whether the thread holds the lock of `reading` already: put back as that returns
-slean-base	regions	READING	lock	process	held while someone reads what an environment had that the program may free meanwhile, for which the free waits (spec 003 FR17): no program's code runs under it
+slean-base	regions	READING	static	process	locks that nothing is under: a thread holds its own of them while it reads what an environment had that the program may free meanwhile, or lets go of it, and a free takes each once (spec 003 FR17): no program's code runs under one
+slean-base	regions	MINE	thread-local	thread	which of these locks is this thread's: a place in a static table, no Lean object
+slean-base	regions::MINE	NEXT	atomic	process	how many threads have asked for one of these locks: it says which one the next thread has, and any would do
+slean-base	regions	THEN	once	immutable	what a thread does behind `reading` and `letting_go`: one function of slean-rt-core's, registered by the first promise that is put aside (spec 003 FR17): the same whatever ran before
 slean-base	toolchain::Toolchain::own_kept	OWN	once	immutable	where the file of this program lies: a process stays the program it was started from
 slean-base	concurrency::start_pool	POOL	once	process	whether rayon's own pool has its size (spec 044 FR28), which a process has once
 slean-base	mem	INTERPRETER_CHECK	once	immutable	the function that asks how much memory the process holds, registered with a limit (`lean -M`), which a process of sessions declines: the same whatever ran before

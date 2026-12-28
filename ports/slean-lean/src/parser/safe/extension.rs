@@ -480,9 +480,10 @@ static STX_CAT: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| b::name(&[
 
 /// The category antiquotation parsers' functions, by category name: `mkCategoryAntiquotParserFn
 /// catName` depends on the name alone, so it is built once per category instead of on every
-/// `categoryParser` call (multi-threaded objects, shared by every thread).
+/// `categoryParser` call (multi-threaded objects, shared by every thread). Both names are slean's own: the
+/// caller's can lie in the region of a module that the program frees.
 static CATEGORY_ANTIQUOT_FNS: crate::sync::Mutex<
-    Vec<(lean_obj::Shared<Name>, lean_obj::Shared<Closure>)>,
+    Vec<(slean_base::names::Name, lean_obj::Shared<Closure>)>,
 > = crate::sync::Mutex::new(Vec::new());
 
 /// `mkCategoryAntiquotParserFn catName`, memoized.
@@ -490,11 +491,13 @@ fn category_antiquot_fn(cat_name: &Name) -> Closure {
     let mut fns = CATEGORY_ANTIQUOT_FNS
         .lock()
         .unwrap_or_else(|e| e.into_inner());
-    if let Some((_, f)) = fns.iter().find(|(n, _)| n.get() == cat_name) {
+    if let Some((_, f)) = (fns.iter()).find(|(n, _)| lean_types::names::is_kept(cat_name, n)) {
         return f.clone().into_inner();
     }
-    let f = lean_obj::Shared::new(b::pfn(&mk_category_antiquot_parser(cat_name)));
-    fns.push((lean_obj::Shared::new(cat_name.clone()), f.clone()));
+    let own = lean_types::names::kept(cat_name);
+    let parser = mk_category_antiquot_parser(&lean_types::names::object(&own));
+    let f = lean_obj::Shared::new(b::pfn(&parser));
+    fns.push((own, f.clone()));
     f.into_inner()
 }
 
@@ -1018,12 +1021,6 @@ const LAST_FILE_MAP: crate::session::Field<
 #[derive(Default)]
 pub(crate) struct Session {
     last_file_map: std::cell::RefCell<Option<(LString, lean_types::lean::data::position::FileMap)>>,
-}
-
-impl Session {
-    pub(crate) fn reset(&self) {
-        crate::session::clear(&self.last_file_map);
-    }
 }
 
 /// `FileMap.ofString input`, reused while the same string object comes back.

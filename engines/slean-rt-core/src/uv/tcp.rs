@@ -35,7 +35,7 @@ pub(crate) struct TcpObj {
     closed: bool,
 }
 
-static CLASS: OnceLock<usize> = OnceLock::new();
+pub(super) static CLASS: OnceLock<usize> = OnceLock::new();
 
 /// # Safety
 /// Called by the runtime once, as the external object holding the `TcpObj` `p` dies.

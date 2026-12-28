@@ -25,6 +25,7 @@ use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::{List, Task};
 use slean_base::names::NameLit;
+use slean_base::regions;
 use slean_rt::containers::asked;
 use slean_rt::containers::const_map::ConstMapExt;
 use slean_rt::containers::name::quick_cmp;
@@ -3140,17 +3141,19 @@ fn module_ranks(
     env: &LeanEnvironment,
 ) -> std::sync::Arc<slean_base::hash::table::FxHashMap<u64, usize>> {
     use lean_types::lean::environment::EnvironmentHeaderApi as _;
-    type Kept = Vec<(
+    type Ranks = (
         lean_obj::Shared<LArray<Name>>,
         std::sync::Arc<slean_base::hash::table::FxHashMap<u64, usize>>,
-    )>;
-    static KEPT: crate::sync::Mutex<Kept> = crate::sync::Mutex::new(Vec::new());
+    );
+    static KEPT: crate::sync::Mutex<Vec<regions::Kept<Ranks>>> =
+        crate::sync::Mutex::new(Vec::new());
     let names = header(env).module_names().clone();
     let addr = names.as_obj().addr();
     if let Some((_, r)) = KEPT
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .iter()
+        .filter_map(regions::Kept::held)
         .find(|(n, _)| n.get().as_obj().addr() == addr)
     {
         return r.clone();
@@ -3165,7 +3168,10 @@ fn module_ranks(
     if kept.len() >= 8 {
         kept.remove(0);
     }
-    kept.push((lean_obj::Shared::new(names), ranks.clone()));
+    kept.push(regions::Kept::new((
+        lean_obj::Shared::new(names),
+        ranks.clone(),
+    )));
     ranks
 }
 
@@ -5033,12 +5039,7 @@ slean_base::session_cache! {
 /// spec 010 FR24: releases this thread's realization entry (the last realization context it used,
 /// which keeps that context's realized constants alive), as a task manager worker goes idle.
 fn release_thread_realize_parts() {
-    let old = REALIZE_PARTS
-        .try_with_fresh(|c| c.try_borrow_mut().ok().map(|mut c| std::mem::take(&mut *c)))
-        .ok()
-        .flatten();
-    // a `Kept`: released, or forgotten if regions were unmapped since
-    drop(old);
+    let _ = REALIZE_PARTS.try_with(slean_base::session_cache::SessionCache::clear);
 }
 
 /// The realization reference `r`, read and written as it is: what is in it is the port's own, which
@@ -5202,8 +5203,8 @@ type ConstNodes = lean_types::lean_std::data::d_tree_map::internal::def::Impl<Na
 /// initial ones, with no entries. They're made once for each import, as an import makes its own once (`mkInitial` can make a
 /// reference cell, or throw), and known by the address of its list of module data, which all its environments share.
 struct StatesSince {
-    /// Nothing else gets its address meanwhile.
-    module_data: lean_obj::Shared<Obj>,
+    /// The list, held: nothing else gets its address meanwhile.
+    _module_data: regions::Kept<lean_obj::Shared<Obj>>,
     /// The number of extensions the import has states of.
     first: usize,
     /// The states of the next ones.
@@ -5213,8 +5214,11 @@ struct StatesSince {
     /// What has these states so far, by the address of what it's made of, which is kept with it: nothing else gets that address.
     /// These are constants, lists of them and nodes of maps of them. They're shared: an environment's list goes on as the one that
     /// was there before it, and so does that of the constants below a constant. Each is made once.
-    made: crate::sync::Mutex<std::collections::HashMap<usize, [lean_obj::Shared<Obj>; 2]>>,
+    made: crate::sync::Mutex<regions::Kept<Made>>,
 }
+
+/// [`StatesSince::made`].
+type Made = std::collections::HashMap<usize, [lean_obj::Shared<Obj>; 2]>;
 
 impl StatesSince {
     /// What the session's imports have.
@@ -5286,13 +5290,13 @@ impl StatesSince {
             let mut together = now.map_or_else(Vec::new, |now| now.states.clone());
             together.extend(states.into_iter().skip(together.len()));
             let its = std::sync::Arc::new(StatesSince {
-                module_data: lean_obj::Shared::new(module_data.clone()),
+                _module_data: regions::Kept::new(lean_obj::Shared::new(module_data.clone())),
                 first,
                 states: together,
                 registered: registered.len(),
                 made: Default::default(),
             });
-            all.insert(its.module_data.get().addr(), its.clone());
+            all.insert(module_data.addr(), its.clone());
             its
         });
         threw.map_or(Ok(its), Err)
@@ -5340,15 +5344,16 @@ impl StatesSince {
     fn forget_others(&self, consts: &List<AsyncConst>) {
         let at = consts.as_obj().addr();
         let made = || self.made.lock().unwrap_or_else(|e| e.into_inner());
-        if !consts.as_obj().is_scalar() && !made().contains_key(&at) {
+        let has = || made().get().is_some_and(|made| made.contains_key(&at));
+        if !consts.as_obj().is_scalar() && !has() {
             let _others = std::mem::take(&mut *made());
         }
     }
 
     /// What was made of `from`.
     fn made_of<T: Value>(&self, from: &impl Value) -> Option<T> {
-        let made = self.made.lock().unwrap_or_else(|e| e.into_inner());
-        let [_, now] = made.get(&from.as_obj().addr())?;
+        let mut made = self.made.lock().unwrap_or_else(|e| e.into_inner());
+        let [_, now] = made.get()?.get(&from.as_obj().addr())?;
         Some(T::from_obj(now.get().clone()))
     }
 
@@ -5356,7 +5361,8 @@ impl StatesSince {
     fn keep<T: Value>(&self, from: &impl Value, now: T) -> T {
         let its = [from.as_obj(), now.as_obj()].map(|o| lean_obj::Shared::new(o.clone()));
         let mut made = self.made.lock().unwrap_or_else(|e| e.into_inner());
-        made.insert(from.as_obj().addr(), its);
+        made.get_or_insert_with(Made::default)
+            .insert(from.as_obj().addr(), its);
         now
     }
 

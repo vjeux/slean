@@ -470,12 +470,7 @@ fn with_global_name_memo<R>(f: impl FnOnce(&mut Vec<GlobalNameMemo>) -> R) -> R 
 /// scopes it resolved names in (each session of a `lake build` worker left its module's, spec 044
 /// OQ2).
 fn release_global_name_memo() {
-    let old = GLOBAL_NAME_MEMO
-        .try_with_fresh(|m| m.try_borrow_mut().ok().map(|mut m| m.take()))
-        .ok()
-        .flatten();
-    // released outside the borrow (`take` forgot a stale memo)
-    drop(old);
+    let _ = GLOBAL_NAME_MEMO.try_with(slean_base::session_cache::SessionCache::clear);
 }
 
 /// `ResolveName.resolveGlobalName env opts ns openDecls id`, computed.
@@ -634,9 +629,7 @@ slean_base::session_cache! {
 
 /// spec 010 FR24: releases this thread's [`REV_ALIASES`] as a task manager's worker goes idle.
 fn release_rev_aliases() {
-    let old = REV_ALIASES.try_with_fresh(|r| r.try_borrow_mut().ok().map(|mut r| r.take()));
-    // (outside the borrow)
-    drop(old);
+    let _ = REV_ALIASES.try_with(slean_base::session_cache::SessionCache::clear);
 }
 
 /// `getRevAliases env e`: the aliases whose targets contain `e`, as `SMap.fold` comes to them (the

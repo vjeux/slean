@@ -1,0 +1,105 @@
+A module's thread ends, and slean lets go of what it kept there of an environment, in which lies the last reference to a promise that nobody resolves. So
+whatever waits for that promise runs there and then: a `sync` task that waits until another thread has freed a region, and one that stands still for good.
+Four modules beside it free a region each. (Red first: whoever let go held up every free, that thread's too, so none of the four was ever built.)
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Uses"]
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+
+[[lean_lib]]
+name = "Uses"
+globs = ["Uses.+"]
+--! file Adv/Base.lean
+import Lean
+open Lean Meta
+/-- What an extension's state holds: a promise, so that it goes with the state. -/
+structure Holds where
+  promise : Option (IO.Promise Unit) := none
+deriving Inhabited
+initialize holds : EnvExtension Holds ← registerEnvExtension (pure {})
+unsafe def freesOneUnsafe (env : Environment) : IO Unit := do
+  let dir ← IO.FS.createTempDir
+  let file := dir / "Own.olean"
+  writeModule env file
+  let (_, region) ← readModuleData file
+  region.free
+  IO.FS.removeDirAll dir
+/-- Writes `env` as a module, reads that and frees it. -/
+@[implemented_by freesOneUnsafe] opaque freesOne (env : Environment) : IO Unit
+/-- A promise that nobody resolves, whose end waits for a free: a `sync` task on it tells another thread to free a region, and looks until that has. -/
+def freesBehindIt (env : Environment) : IO (IO.Promise Unit) := do
+  let p ← IO.Promise.new
+  let go ← IO.mkRef false
+  let done ← IO.mkRef false
+  let _ ← IO.asTask (prio := .dedicated) do
+    while !(← go.get) do IO.sleep 1
+    freesOne env
+    done.set true
+  let _ ← IO.mapTask (sync := true) (t := p.result?) fun _ => do
+    go.set true
+    while !(← done.get) do IO.sleep 1
+  return p
+/-- A promise that nobody resolves, and whoever asks for its `result!` stands still for good, as Lean says. -/
+def asked : IO (IO.Promise Unit) := do
+  let p ← IO.Promise.new
+  discard <| IO.mapTask (fun _ => pure ()) p.result!
+  return p
+def one (n : Nat) : Nat := n + 1
+/-- A thread of its own asks about `one` in an environment that has `p`, and which nobody else has once it's through: what slean keeps there of it goes as the
+thread ends. -/
+def leaves (env : Environment) (p : IO.Promise Unit) : IO Unit := do
+  let env := holds.setState env { promise := some p }
+  let asks : MetaM Nat := do
+    let e ← whnfR (mkApp (mkConst ``one) (mkNatLit 4))
+    return if (← getReducibilityStatus ``one) matches .semireducible then e.getAppNumArgs else 7
+  discard <| IO.asTask (prio := .dedicated) do
+    discard <| asks.toIO { fileName := "", fileMap := default } { env }
+--! alone Adv/Base.lean
+--! file Uses/A.lean
+import Adv.Base
+open Lean Elab Command
+run_cmd do leaves (← getEnv) (← freesBehindIt (← getEnv))
+run_cmd (IO.sleep 1500 : IO Unit)
+#eval one 1
+--! file Uses/B.lean
+import Adv.Base
+open Lean Elab Command
+run_cmd do leaves (← getEnv) (← asked)
+run_cmd (IO.sleep 1500 : IO Unit)
+#eval one 1
+--! file Uses/F1.lean
+import Adv.Base
+open Lean Elab Command
+theorem own1 : 1 + 1 = 2 := rfl
+run_cmd (IO.sleep 700 : IO Unit)
+run_cmd do freesOne (← getEnv)
+#eval one 1
+--! file Uses/F2.lean
+import Adv.Base
+open Lean Elab Command
+theorem own2 : 2 + 1 = 3 := rfl
+run_cmd (IO.sleep 700 : IO Unit)
+run_cmd do freesOne (← getEnv)
+#eval one 2
+--! file Uses/F3.lean
+import Adv.Base
+open Lean Elab Command
+theorem own3 : 3 + 1 = 4 := rfl
+run_cmd (IO.sleep 700 : IO Unit)
+run_cmd do freesOne (← getEnv)
+#eval one 3
+--! file Uses/F4.lean
+import Adv.Base
+open Lean Elab Command
+theorem own4 : 4 + 1 = 5 := rfl
+run_cmd (IO.sleep 700 : IO Unit)
+run_cmd do freesOne (← getEnv)
+#eval one 4
+--! probe
+example : one 1 = 2 := rfl
+--! step built again from nothing
+--! clean
