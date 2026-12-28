@@ -525,15 +525,6 @@ pub fn check_command_config_elab(c: &mut lean_types::monad::CommandM<'_>, stx: &
 pub mod config_exports {
     use super::*;
 
-    pub fn elab_config(
-        t: &mut lean_types::monad::TermM<'_>,
-        recover: bool,
-        struct_name: Name,
-        items: LArray<ConfigItemView>,
-    ) -> Res<Expr> {
-        super::elab_config(t, recover, struct_name, items)
-    }
-
     #[lean_obj::builtin_registrar(
         "Lean.Linter.MissingDocs.addBuiltinHandler",
         names = "Lean.Elab.Tactic.configElab",

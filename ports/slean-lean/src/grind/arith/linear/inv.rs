@@ -6,18 +6,17 @@
 use super::linear_m::{
     eliminated, get_occurs_of, get_prime, get_struct, get_struct_id, inconsistent, run,
 };
+use super::store;
 use crate::grind::handles::{Res, panic_goal};
-use lean_obj::{Int, Nat, Value};
-use lean_types::init::grind::ordered::linarith::{Poly, PolyView};
+use lean_obj::{Nat, Value};
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
-use lean_types::lean::meta::tactic::grind::arith::linear::types::{
-    DiseqCnstr, DiseqCnstrApi, IneqCnstr, IneqCnstrApi, StateApi, StructApi,
-};
+use lean_types::lean::meta::tactic::grind::arith::linear::types::{StateApi, StructApi};
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::{GoalM, LinearM};
+use slean_base::linarith::Poly;
 use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt, TreeSetExt};
 
 const MODULE: &str = "Lean.Meta.Tactic.Grind.Arith.Linear.Inv";
@@ -42,63 +41,34 @@ fn priv_decl(name: &str) -> String {
     format!("{PRIV}{name}")
 }
 
-/// `Lean.Grind.Linarith.Poly.isSorted p`: the variables in decreasing order.
-pub fn poly_is_sorted(p: &Poly) -> bool {
-    let mut prev: Option<&Nat> = None;
-    let mut p = p;
-    while let PolyView::Add { v: y, p: rest, .. } = p.view() {
-        if let Some(x) = prev {
-            if !(x > y) {
-                return false;
-            }
-        }
-        prev = Some(y);
-        p = rest;
-    }
-    true
-}
-
-/// `Lean.Grind.Linarith.Poly.checkCoeffs p`: no coefficient is `0`.
-pub fn poly_check_coeffs(p: &Poly) -> bool {
-    let zero = Int::from_i64(0);
-    let mut p = p;
-    while let PolyView::Add { k, p: rest, .. } = p.view() {
-        if *k == zero {
-            return false;
-        }
-        p = rest;
-    }
-    true
-}
-
-/// `Poly.checkOccs p`: the leading variable occurs in every other variable's occurrences.
-fn poly_check_occs(m: &mut LinearM<'_>, p: &Poly) -> Res<()> {
-    let PolyView::Add { v: y, p: rest, .. } = p.view() else {
+/// `p.checkOccs`: the leading variable occurs in every other variable's occurrences.
+fn check_occs(m: &mut LinearM<'_>, p: &Poly) -> Res<()> {
+    let Some((_, y, rest)) = p.split() else {
         return Ok(());
     };
-    let decl = priv_decl("Lean.Grind.Linarith.Poly.checkOccs.go");
-    let mut p = rest;
-    while let PolyView::Add { v: x, p: rest, .. } = p.view() {
-        let occs: TreeSet<Nat> = get_occurs_of(m, x)?;
+    let (y, decl) = (
+        Nat::from(y),
+        priv_decl("Lean.Grind.Linarith.Poly.checkOccs.go"),
+    );
+    for (_, x) in rest {
+        let occs: TreeSet<Nat> = get_occurs_of(m, &Nat::from(x))?;
         check(
             m,
-            occs.contains(|a, b| a.cmp(b), y),
+            occs.contains(|a, b| a.cmp(b), &y),
             &decl,
             32,
             4,
             "( __do_lift._@.Lean.Meta.Tactic.Grind.Arith.Linear.Inv.2982430543._hygCtx._hyg.65.0 ).contains y\n    ",
         )?;
-        p = rest;
     }
     Ok(())
 }
 
-/// `Poly.checkNoElimVars p`.
-fn poly_check_no_elim_vars(m: &mut LinearM<'_>, p: &Poly) -> Res<()> {
+/// `p.checkNoElimVars`.
+fn check_no_elim_vars(m: &mut LinearM<'_>, p: &Poly) -> Res<()> {
     let decl = priv_decl("Lean.Grind.Linarith.Poly.checkNoElimVars");
-    let mut p = p;
-    while let PolyView::Add { v: x, p: rest, .. } = p.view() {
-        let elim = eliminated(m, x)?;
+    for (_, x) in p.terms() {
+        let elim = eliminated(m, &Nat::from(x))?;
         check(
             m,
             !elim,
@@ -107,50 +77,44 @@ fn poly_check_no_elim_vars(m: &mut LinearM<'_>, p: &Poly) -> Res<()> {
             2,
             "!( __do_lift._@.Lean.Meta.Tactic.Grind.Arith.Linear.Inv.341169003._hygCtx._hyg.33.0 )\n  ",
         )?;
-        p = rest;
     }
     Ok(())
 }
 
-/// `Poly.checkCnstrOf p x`: a constraint of `x` is normalized with leading variable `x`.
-fn poly_check_cnstr_of(m: &mut LinearM<'_>, p: &Poly, x: &Nat) -> Res<()> {
+/// `p.checkCnstrOf x`: a constraint of `x` is normalized with leading variable `x`. (Whether its coefficient is below 0.)
+fn check_cnstr_of(m: &mut LinearM<'_>, p: &Poly, x: usize) -> Res<bool> {
     let decl = priv_decl("Lean.Grind.Linarith.Poly.checkCnstrOf");
-    check(m, poly_is_sorted(p), &decl, 42, 2, "p.isSorted\n  ")?;
-    check(m, poly_check_coeffs(p), &decl, 43, 2, "p.checkCoeffs\n  ")?;
+    check(m, p.is_sorted(), &decl, 42, 2, "p.isSorted\n  ")?;
+    check(m, p.check_coeffs(), &decl, 43, 2, "p.checkCoeffs\n  ")?;
     if !inconsistent(m)? {
-        poly_check_no_elim_vars(m, p)?;
-        poly_check_occs(m, p)?;
+        check_no_elim_vars(m, p)?;
+        check_occs(m, p)?;
     }
-    let PolyView::Add { v: y, .. } = p.view() else {
+    let Some((a, y, _)) = p.split() else {
         return unreachable(m, &decl, 48, 24);
     };
-    check(m, x == y, &decl, 49, 2, "x == y\n\n")
+    check(m, *y == x.into(), &decl, 49, 2, "x == y\n\n")?;
+    Ok(a.is_below_zero())
 }
 
-fn parray_items<T: Value + Clone>(a: &PersistentArray<T>) -> Vec<T> {
-    a.foldl(Vec::new(), |mut v, x| {
-        v.push(x.clone());
-        v
-    })
-}
-
-/// `checkLeCnstrs css isLower`.
-fn check_le_cnstrs(
-    m: &mut LinearM<'_>,
-    css: &PersistentArray<PersistentArray<IneqCnstr>>,
-    is_lower: bool,
-) -> Res<()> {
+/// `checkLowers`, `checkUppers`.
+fn check_bounds(m: &mut LinearM<'_>, lower: bool) -> Res<()> {
+    let (name, line, msg) = match lower {
+        true => ("Lowers", 63, "s.lowers.size == s.vars.size\n  "),
+        false => ("Uppers", 68, "s.uppers.size == s.vars.size\n  "),
+    };
+    let n = store::read(m, |c| c.bounds(lower).size())?;
+    let vars = vars_size(m)?;
+    let decl = priv_decl(&format!("Lean.Meta.Grind.Arith.Linear.check{name}"));
+    check(m, n == vars, &decl, line, 2, msg)?;
     let decl = priv_decl("Lean.Meta.Grind.Arith.Linear.checkLeCnstrs");
-    for (x, cs) in parray_items(css).iter().enumerate() {
-        let x = Nat::small(x);
-        for c in parray_items(cs) {
-            poly_check_cnstr_of(m, c.p(), &x)?;
-            let PolyView::Add { k: a, .. } = c.p().view() else {
-                return unreachable(m, &decl, 56, 30);
-            };
+    let all: Vec<_> = store::read(m, |c| c.bounds(lower).lists().cloned().collect())?;
+    for (x, cs) in all.iter().enumerate() {
+        for c in cs.iter() {
+            let is_lower = check_cnstr_of(m, &c.p, x)?;
             check(
                 m,
-                is_lower == (*a < Int::from_i64(0)),
+                lower == is_lower,
                 &decl,
                 57,
                 6,
@@ -161,57 +125,28 @@ fn check_le_cnstrs(
     Ok(())
 }
 
-type Bounds = PersistentArray<PersistentArray<IneqCnstr>>;
-
-/// `checkLowers`.
-fn check_lowers(m: &mut LinearM<'_>) -> Res<()> {
+fn vars_size(m: &mut LinearM<'_>) -> Res<Nat> {
     let s = get_struct(m)?;
-    let lowers = Bounds::cast_ref(s.lowers());
     let vars = PersistentArray::<Expr>::cast_ref(s.vars());
-    check(
-        m,
-        PersistentArrayExt::size(lowers) == PersistentArrayExt::size(vars),
-        &priv_decl("Lean.Meta.Grind.Arith.Linear.checkLowers"),
-        63,
-        2,
-        "s.lowers.size == s.vars.size\n  ",
-    )?;
-    check_le_cnstrs(m, lowers, true)
-}
-
-/// `checkUppers`.
-fn check_uppers(m: &mut LinearM<'_>) -> Res<()> {
-    let s = get_struct(m)?;
-    let uppers = Bounds::cast_ref(s.uppers());
-    let vars = PersistentArray::<Expr>::cast_ref(s.vars());
-    check(
-        m,
-        PersistentArrayExt::size(uppers) == PersistentArrayExt::size(vars),
-        &priv_decl("Lean.Meta.Grind.Arith.Linear.checkUppers"),
-        68,
-        2,
-        "s.uppers.size == s.vars.size\n  ",
-    )?;
-    check_le_cnstrs(m, uppers, false)
+    Ok(PersistentArrayExt::size(vars).clone())
 }
 
 /// `checkDiseqCnstrs`.
 fn check_diseq_cnstrs(m: &mut LinearM<'_>) -> Res<()> {
-    let s = get_struct(m)?;
-    let diseqs = PersistentArray::<PersistentArray<DiseqCnstr>>::cast_ref(s.diseqs());
-    let vars = PersistentArray::<Expr>::cast_ref(s.vars());
+    let n = store::read(m, |c| c.diseqs.size())?;
+    let vars = vars_size(m)?;
     check(
         m,
-        PersistentArrayExt::size(vars) == PersistentArrayExt::size(diseqs),
+        vars == n,
         &priv_decl("Lean.Meta.Grind.Arith.Linear.checkDiseqCnstrs"),
         73,
         2,
         "s.vars.size == s.diseqs.size\n  ",
     )?;
-    for (x, cs) in parray_items(diseqs).iter().enumerate() {
-        let x = Nat::small(x);
-        for c in parray_items(cs) {
-            poly_check_cnstr_of(m, c.p(), &x)?;
+    let all: Vec<_> = store::read(m, |c| c.diseqs.lists().cloned().collect())?;
+    for (x, cs) in all.iter().enumerate() {
+        for c in cs.iter() {
+            check_cnstr_of(m, &c.p, x)?;
         }
     }
     Ok(())
@@ -260,8 +195,8 @@ fn check_vars(m: &mut LinearM<'_>) -> Res<()> {
 /// `checkStructInvs`.
 fn check_struct_invs(m: &mut LinearM<'_>) -> Res<()> {
     check_vars(m)?;
-    check_lowers(m)?;
-    check_uppers(m)?;
+    check_bounds(m, true)?;
+    check_bounds(m, false)?;
     check_diseq_cnstrs(m)
 }
 

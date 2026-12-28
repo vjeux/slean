@@ -13,6 +13,7 @@
 
 // v4.37 builds leave out this module's functions that only held ports reach (spec 036 FR4).
 use crate::core::rt::message::{of_expr, of_str, of_text};
+use crate::grind::arith::by_variable::Values;
 use crate::grind::handles::Res;
 use crate::m;
 use crate::meta::basic::MetaOps;
@@ -498,9 +499,9 @@ pub fn cutsat_pp_q(m: &mut MetaM<'_>, goal: &Goal) -> Res<LOption<MessageData>> 
     if nodes.is_empty() {
         return Ok(LOption::none());
     }
-    let asz = PersistentArrayExt::size(PersistentArray::<Rat>::cast_ref(s.assignment()));
-    let vsz = PersistentArrayExt::size(PersistentArray::<Expr>::cast_ref(s.vars()));
-    if asz < vsz {
+    let vars = PersistentArrayExt::size(PersistentArray::<Expr>::cast_ref(s.vars()));
+    let is_partial = |_: &_, values: &Values| *vars > values.size();
+    if crate::grind::arith::cutsat::store::of_goal(goal, is_partial) == Some(true) {
         return Ok(LOption::none());
     }
     let model = crate::grind::arith::cutsat::model::mk_model(m, goal)?;

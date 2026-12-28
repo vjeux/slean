@@ -137,6 +137,12 @@ pub(crate) struct EGraphSlot {
     pub(super) instances: Pages<(Expr, LArray<Expr>)>,
     /// The terms without a node that have parents, by address.
     pub(super) unint: Table<usize, Expr>,
+    /// The paths and constraints of the order solver.
+    pub(crate) order: super::order::store::Store,
+    /// The constraints of the solver for linear arithmetic.
+    pub(crate) linear: super::solver_store::Store<super::arith::linear::store::Linear>,
+    /// The constraints of the solver for whole numbers.
+    pub(crate) cutsat: super::solver_store::Store<super::arith::cutsat::store::Cutsat>,
     /// What the goal's Lean fields hold; `None` while they were never filled.
     pub(super) filled: Option<Box<super::goal_fields::Filled>>,
 }
@@ -542,6 +548,9 @@ impl ManagedValue for EGraphSlot {
         for o in self.filled.iter().flat_map(|f| f.objs()) {
             f(o);
         }
+        self.order.visit_objs(f);
+        self.linear.visit_objs(f);
+        self.cutsat.visit_objs(f);
     }
 }
 

@@ -12,9 +12,12 @@ use super::reify::{
     is_add_inst, is_homo_mul_inst, is_neg_inst, is_smul_int_inst, is_smul_nat_inst, is_sub_inst,
     is_zero_inst,
 };
+use super::store::{Linear, value_in, values_of_goal};
+use crate::grind::arith::by_variable::Values;
 use crate::grind::arith::model_util::is_interpreted_term;
 use crate::grind::handles::Res;
 use crate::grind::meta_calls::{infer_type, is_def_eq};
+use crate::grind::solver_store;
 use crate::meta::basic::MetaOps;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::{Int, Nat, Value};
@@ -30,6 +33,7 @@ use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::monad::{GoalM, MetaM};
 use lean_types::prelude::*;
 use lean_types::{Option as LOption, Prod};
+use slean_base::rational::Rational;
 use slean_init::arith::init::data::rat::basic as rat;
 use slean_rt::containers::{HashMapExt, PersistentArrayExt, PersistentHashMapExt};
 
@@ -281,11 +285,9 @@ fn to_rat_value(a: &Expr) -> Option<Rat> {
 }
 
 /// `getAssignmentExt? s a` (private).
-fn get_assignment_ext(s: &Struct, a: &Expr) -> Option<Rat> {
-    get_assignment_q(s, a)
-        .get()
-        .cloned()
-        .or_else(|| to_rat_value(a))
+fn value_or_numeral(s: &Struct, values: &Values, a: &Expr) -> Option<Rational> {
+    let numeral = || Some(rat::rational(&to_rat_value(a)?));
+    value_in(s, values, a).cloned().or_else(numeral)
 }
 
 /// `hasTheoryVar e` (private).
@@ -328,17 +330,10 @@ pub fn eq_assignment(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<bool> {
     if s.is_linear_inst_q().get().is_none() {
         return Ok(false);
     }
-    let Some(v1) = get_assignment_ext(&s, &a) else {
-        return Ok(false);
-    };
-    let Some(v2) = get_assignment_ext(&s, &b) else {
-        return Ok(false);
-    };
-    Ok(
-        ::lean_types::init::data::rat::basic::inst_decidable_eq_rat_dec_eq::<
-            crate::data::derive_rt::Rt,
-        >(&v1, &v2),
-    )
+    solver_store::read::<Linear, bool>(g, &sid, |c| {
+        let of = |e| value_or_numeral(&s, &c.values, e);
+        of(&a).is_some_and(|v| of(&b) == Some(v))
+    })
 }
 
 names! { CLS_LINARITH_MODEL = "grind.linarith.model"; }
@@ -358,6 +353,7 @@ pub fn mk_model(
         return crate::grind::handles::no_solver_state();
     };
     let s = struct_at(&s, struct_id);
+    let values = values_of_goal(goal, struct_id.cut()).unwrap_or_default();
     let exprs = crate::grind::egraph_store::goal_exprs(goal);
     let mut model = HashMap::<Expr, Rat>::empty();
     for e in &exprs {
@@ -366,8 +362,9 @@ pub fn mk_model(
             continue;
         }
         if has_type(m, s.r#type().clone(), node.clone())? {
-            if let Some(v) = get_assignment_q(&s, node.self_()).get() {
-                model = crate::grind::arith::model_util::assign_eqc(goal, node.self_(), v, model);
+            if let Some(v) = value_in(&s, &values, node.self_()) {
+                let v = rat::lean_rat(v);
+                model = crate::grind::arith::model_util::assign_eqc(goal, node.self_(), &v, model);
             }
         }
     }
