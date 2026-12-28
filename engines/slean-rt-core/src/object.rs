@@ -929,7 +929,7 @@ pub unsafe extern "C-unwind" fn lean_mark_persistent(o: *mut lean_object) {
     // SAFETY: the caller's contract: a scalar or a live object it holds a reference to.
     unsafe {
         if !lean_mark_persistent_node(o) {
-            mark_kept(o, SharedCells::Walked);
+            mark_kept(o, SharedCells::Walked, nothing);
         }
     }
 }
@@ -948,7 +948,38 @@ unsafe extern "C-unwind" fn freeze_persistent_fn(o: lean_obj_arg) -> lean_obj_re
 /// `o` is a scalar or a live object the caller holds a reference to.
 unsafe fn freeze_persistent(o: *mut lean_object) {
     // SAFETY: the caller's contract.
-    unsafe { mark_kept(o, SharedCells::Left) }
+    unsafe { mark_kept(o, SharedCells::Left, nothing) }
+}
+
+/// Nothing stays apart ([`mark_kept`]).
+fn nothing(_: *mut lean_object) -> bool {
+    false
+}
+
+/// spec 010 FR26: [`lean_mark_persistent`] of a value while others still make what will hold it: marks what can't change, and says each cell that it comes to, a task,
+/// promise, thunk, reference or external object, as often as something holds it. That stays as it is, and what's in it. So this waits for no task, which could
+/// wait for what somebody does only afterwards, and reads nothing that may be another one by then. **Whoever has all of it in the end marks these cells, too:** a walk
+/// from what holds them ends at what's marked here.
+///
+/// # Safety
+/// `o` is a scalar or a live object the caller holds a reference to.
+pub unsafe fn mark_persistent_but_cells(
+    o: *mut lean_object,
+    mut cell: impl FnMut(*mut lean_object),
+) {
+    // SAFETY: the caller's contract; an object that the walk comes to is live.
+    unsafe {
+        mark_kept(o, SharedCells::Left, |c| {
+            let is_cell = matches!(
+                lean_ptr_tag(c),
+                LeanPromise | LeanThunk | LeanTask | LeanRef | LeanExternal
+            );
+            if is_cell && !is_kept(c) {
+                cell(c);
+            }
+            is_cell
+        });
+    }
 }
 
 /// What [`mark_kept`] does with the contents of a task, promise, thunk, reference or external object
@@ -959,13 +990,17 @@ enum SharedCells {
     Left,
 }
 
-/// The walk of [`lean_mark_persistent`] and [`freeze_persistent`].
+/// The walk of [`lean_mark_persistent`], [`freeze_persistent`] and [`mark_persistent_but_cells`]. What's `apart` is left as it is, and all behind it.
 ///
 /// # Safety
 /// `o` is a scalar or a live object the caller holds a reference to, which keeps every object
 /// reached live. (Every single-threaded object is its creating thread's by Lean's object model, so
 /// the calling thread owns those it reaches.)
-unsafe fn mark_kept(o: *mut lean_object, cells: SharedCells) {
+unsafe fn mark_kept(
+    o: *mut lean_object,
+    cells: SharedCells,
+    mut apart: impl FnMut(*mut lean_object) -> bool,
+) {
     let on_external = match cells {
         SharedCells::Walked => mark_persistent_fn,
         SharedCells::Left => freeze_persistent_fn,
@@ -975,31 +1010,55 @@ unsafe fn mark_kept(o: *mut lean_object, cells: SharedCells) {
     // holds for good stays live too. An external object is not changed once threads share it
     // (`lean_obj`'s `make_mut` copies it), so its class's `foreach` reads it beside them.
     unsafe {
+        // Marks `c`, if nobody has: whether there's something in it to go through. As in `lean_mark_mt` (spec 010 FR39), an object is marked when
+        // it's pushed: so what many hold (an extension has the one empty array for each module that has nothing of it) is pushed once.
+        let mut mark = |c: *mut lean_object| {
+            if lean_is_scalar(c) || apart(c) {
+                return false;
+            }
+            if is_unshared(c) {
+                lean_internal_set_rc(c, 0);
+            } else if !freeze_count(lean_rc_atomic(c)) {
+                return false;
+            }
+            has_children(c)
+        };
+        if !mark(o) {
+            return;
+        }
         let mut todo = Todo::new(o);
         while let Some(o) = todo.pop() {
-            if lean_is_scalar(o) {
-                continue;
-            }
-            let visit = |c: *mut lean_object| !lean_is_scalar(c) && lean_has_rc(c);
-            if is_unshared(o) {
-                lean_internal_set_rc(o, 0);
-                push_children(o, &mut todo, visit, on_external);
-            } else if freeze_count(lean_rc_atomic(o)) {
-                let tag = lean_ptr_tag(o);
-                if tag <= LeanMaxCtorTag || tag == LeanClosure || tag == LeanArray {
-                    push_children(o, &mut todo, visit, on_external);
-                } else if cells == SharedCells::Walked {
-                    match tag {
-                        LeanThunk | LeanRef => {
-                            if let Some(c) = shared_cell(o).filter(|&c| visit(c)) {
-                                todo.push(c);
-                            }
+            let tag = lean_ptr_tag(o);
+            // (0 is what was this thread's own: a shared one has the sticky count since it was marked)
+            let is_own = lean_internal_get_rc(o) == 0;
+            if is_own || tag <= LeanMaxCtorTag || tag == LeanClosure || tag == LeanArray {
+                push_children(o, &mut todo, &mut mark, on_external);
+            } else if cells == SharedCells::Walked {
+                match tag {
+                    LeanThunk | LeanRef => {
+                        if let Some(c) = shared_cell(o).filter(|&c| mark(c)) {
+                            todo.push(c);
                         }
-                        // A task's value and a promise's task never change once set.
-                        _ => push_children(o, &mut todo, visit, on_external),
                     }
+                    // A task's value and a promise's task never change once set.
+                    _ => push_children(o, &mut todo, &mut mark, on_external),
                 }
             }
+        }
+    }
+}
+
+/// Whether the live object `o`, no scalar, can hold others: a leaf (a scalar array, string or big number, or a constructor without object
+/// fields) doesn't, so no walk pushes it.
+#[inline(always)]
+unsafe fn has_children(o: *mut lean_object) -> bool {
+    // SAFETY: O1: `o` is live (the caller's contract).
+    unsafe {
+        let tag = lean_ptr_tag(o);
+        if tag <= LeanMaxCtorTag {
+            lean_ctor_num_objs(o) != 0
+        } else {
+            !matches!(tag, LeanScalarArray | LeanString | LeanMPZ)
         }
     }
 }
@@ -1183,14 +1242,7 @@ pub unsafe extern "C-unwind" fn lean_mark_mt(o: *mut lean_object) {
                     return false;
                 }
                 mark(c);
-                // a leaf (no children: a scalar array, string or big number, or a constructor
-                // without object fields) is not pushed
-                let tag = lean_ptr_tag(c);
-                if tag <= LeanMaxCtorTag {
-                    lean_ctor_num_objs(c) != 0
-                } else {
-                    !matches!(tag, LeanScalarArray | LeanString | LeanMPZ)
-                }
+                has_children(c)
             };
             push_children(o, &mut todo, visit, mark_mt_fn);
         }

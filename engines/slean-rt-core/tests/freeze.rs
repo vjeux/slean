@@ -76,6 +76,45 @@ fn marking_persistent_stops_every_count() {
     }
 }
 
+/// spec 010 FR26: a value that's marked while others still make what will hold it: each object that can't change is persistent afterwards, and each cell stays as it is and is
+/// said, the task that waits for a promise among them, which nobody waits for. Once that's kept, whoever marks the cells has marked all.
+#[test]
+fn marking_persistent_leaves_cells_to_the_end() {
+    use slean_rt_core::object::mark_persistent_but_cells;
+    lean_init_task_manager_using(2);
+    // SAFETY: objects built and owned here. The task and its promise are thread-shared, as the runtime makes them.
+    unsafe {
+        let promise = lean_io_promise_new();
+        let task = (*(promise as *mut lean_promise_object)).m_result as *mut lean_object;
+        lean_inc(task);
+        let r = lean_alloc_small_object(core::mem::size_of::<lean_ref_object>() as u32)
+            as *mut lean_ref_object;
+        lean_set_st_header(r as *mut lean_object, LeanRef as u32, 0);
+        let within = ctor(&[lean_box(4)]);
+        (*r).m_value = within;
+        let r = r as *mut lean_object;
+        let leaf = ctor(&[lean_box(5)]);
+        // (one cell twice, and one below another object)
+        lean_inc(task);
+        let below = ctor(&[r, leaf]);
+        let root = ctor(&[below, task, task]);
+        let mut cells = Vec::new();
+        mark_persistent_but_cells(root, |c| cells.push(c));
+        cells.sort_unstable();
+        cells.dedup();
+        let mut both = [task, r];
+        both.sort_unstable();
+        assert_eq!(cells, both);
+        assert!([root, below, leaf].into_iter().all(|o| is_kept(o)));
+        assert!([task, r, within].into_iter().all(|o| !is_kept(o)));
+        let value = ctor(&[lean_box(6)]);
+        lean_io_promise_resolve(value, promise);
+        cells.into_iter().for_each(|c| lean_mark_persistent(c));
+        assert!([task, r, within, value].into_iter().all(|o| is_kept(o)));
+        lean_dec(promise);
+    }
+}
+
 /// The value the thunks of the test below compute: a constructor holding a constructor.
 extern "C" fn thunk_value(_unit: *mut lean_object) -> *mut lean_object {
     // SAFETY: fresh objects, returned owned.
