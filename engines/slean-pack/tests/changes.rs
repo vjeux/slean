@@ -475,8 +475,17 @@ fn an_edit_that_adds_is_told_from_any_other() {
                 }
                 changed => panic!("{what}: {changed:?}"),
             }
+            // (Up to Lean 4.35 the proof of such a lemma has the syntax of the recursive calls in it, and with that the file's whole text. So it's another
+            // one after any edit of the file.)
+            let has_the_text = *table == "Foo.ack._unary.eq_def";
             match compare(&old, &build("above", &format!("{its}{more}")), &what) {
-                Changed::Adds(a) => {
+                Changed::Otherwise(is) if has_the_text => {
+                    assert!(
+                        is.split(':').next().unwrap().ends_with(table),
+                        "{what}: {is}"
+                    );
+                }
+                Changed::Adds(a) if !has_the_text => {
                     assert!(
                         a.moved.is_empty() && a.names.values().eq(["Foo.more"]),
                         "{a:?}"
