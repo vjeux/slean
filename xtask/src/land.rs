@@ -480,11 +480,15 @@ mod tests {
         r.commit("notes.md", "a word\n", "a word");
         assert!(checked_as(&w, "HEAD", on).is_err(), "it's another commit");
         assert_eq!(checked_as(&w, "HEAD~1", on), Ok(()));
+        r.commit("site/index.html", "<p>a page</p>\n", "the website");
+        assert_eq!(checked_as(&w, "HEAD~2", on), Ok(()));
+        git(&w, &["reset", "-q", "--hard", "HEAD~1"]);
         for read in [
             "tests/a.md",
             "SAFETY.md",
             "DIFFERENCES.md",
             "stdlib/src/a.md",
+            "website/index.html",
         ] {
             r.commit(read, "read by a test\n", "a test's file");
             let e = checked_as(&w, "HEAD~2", on).unwrap_err();

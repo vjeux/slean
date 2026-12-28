@@ -3075,7 +3075,7 @@ mod tests {
         );
         assert!(both.len() == 21, "{both:?}");
         assert_eq!(
-            of(&["README.md", "specs/010-runtime/spec.md"]),
+            of(&["README.md", "site/style.css", "specs/010-runtime/spec.md"]),
             Vec::<String>::new()
         );
         // A file of no place: every landing's list, with the tests of its crate and xtask's.

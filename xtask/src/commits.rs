@@ -984,14 +984,15 @@ pub(crate) fn unapproved(dir: &Path, base: &str, tip: &str) -> Option<String> {
 
 /// A path of documentation (spec 004 FR1): a Markdown file, but for one that a test
 /// or a check may read, SAFETY.md's table of the crates, DIFFERENCES.md's sections and Lean's own files, whose digest is known; and what the pages show
-/// (`assets/`: the logo and the release's image), from which nothing is built. A gate's numbers
+/// (`assets/`: the logo and the release's image; `site/`: the website), from which nothing is built. A gate's numbers
 /// (`perf/startup-gate.txt`) and a check's lists (`specs/*/*.tsv`) are no documentation.
 pub fn is_doc_path(p: &str) -> bool {
     let p = p.trim();
     let read = p.starts_with("tests/") || p.contains("/tests/");
     let read = read || ["SAFETY.md", "DIFFERENCES.md"].contains(&p);
     let vendored = p.split('/').next() == Some(crate::lean_src::STDLIB);
-    p.starts_with("assets/") || p.ends_with(".md") && !read && !vendored
+    let shown = p.starts_with("assets/") || p.starts_with("site/");
+    shown || p.ends_with(".md") && !read && !vendored
 }
 
 #[cfg(test)]
