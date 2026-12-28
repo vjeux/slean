@@ -149,11 +149,6 @@ const THREADS: &[(&str, usize, &str)] = &[
         "STAYS: waits for Ctrl-C",
     ),
     (
-        "ports/slean-lake/src/cdn.rs",
-        2,
-        "PERF-CORPUS-LAKE: an install beside the build",
-    ),
-    (
         "ports/slean-lake/src/build/lake_workers.rs",
         1,
         "PERF-CORPUS-LAKE: reads a worker's answers",

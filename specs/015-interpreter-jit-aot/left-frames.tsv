@@ -142,7 +142,6 @@ slean-lake	build::module_imports	Lent	drop	apart	Lake's own work around a build'
 slean-lake	build::native_slean	Making	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	cdn	Filling	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	cdn	Prefetching	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
-slean-lake	cdn::prefetch	Undecided	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	build::lake_workers	BEGAN	thread-local	apart	set around slean's own work alone
 slean-lake	build::lake_workers::modules	SLOT	thread-local	apart	set around slean's own work alone
 slean-lake	build::lake_workers::schedule	CURRENT	thread-local	apart	set around slean's own work alone
