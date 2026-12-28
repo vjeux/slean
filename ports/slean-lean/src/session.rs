@@ -92,7 +92,10 @@ pub fn note() -> slean_base::scoped::PutBack {
         slean_kernel_lean::interrupt::note(),
         slean_kernel_lean::nbe_bridge::note(),
         slean_kernel_lean::stack::note(),
+        slean_base::step::note(),
         slean_record::note(),
+        slean_rt::containers::walked::note(),
+        crate::grind::kept_start::note(),
     ];
     slean_base::scoped::PutBack::all(all).then(move || {
         if DEPTH.replace(depth) != 0 && depth == 0 {

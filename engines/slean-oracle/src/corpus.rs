@@ -1375,9 +1375,21 @@ pub fn item_slean_env(id: &str) -> &'static [(&'static str, &'static str)] {
         "tests/lake/tests/precompileLink" => &[("SLEAN_TUNE", "precompile=clang")],
         id if OLEAN_ITEMS.contains(&id) => &[("SLEAN_PACK", "0")],
         id if id.starts_with("freed/") => crate::corpora::freed::ENV,
+        id if STARTS.contains(&id) || id.starts_with("goal-fuzz/") => {
+            &[("SLEAN_DEBUG", "grind-starts")]
+        }
         _ => &[],
     }
 }
+
+/// spec 027 FR75: the files about `grind`s that go on from where the last one stood. Their hypotheses take few heartbeats, so by itself
+/// slean would seldom find it worth while there, nor for the goals of `goal-fuzz`.
+const STARTS: &[&str] = &[
+    "tests/lean/grind/starts_one_after_another.lean",
+    "tests/lean/grind/starts_that_arent_kept.lean",
+    "tests/lean/grind/starts_and_names_put_back.lean",
+    "tests/lean/grind/starts_of_a_loop.lean",
+];
 
 /// spec 040 FR53 (spec 017 FR45, DEC-6, DEC-10): the items of Lean's tests that assert `.olean`
 /// files, or a module's `.trace`, by name (they `test -f`, `rm` or `cp` `M.olean`, grep

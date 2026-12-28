@@ -19,8 +19,14 @@ type SynthInstanceCache =
     PersistentHashMap<SynthInstanceCacheKey, lean_types::List<SynthInstanceCacheEntry>>;
 
 /// `Environment.synthCache env`: the persistent tier while it was recorded at the environment's
-/// `trackedGen`, else empty.
+/// `trackedGen`, else empty. (Whoever looks for one entry says so himself, and which: spec 027 FR75.)
 pub fn environment_synth_cache(env: &LeanEnvironment) -> SynthInstanceCache {
+    slean_base::step::spoils("all instances that were found before");
+    kept_in(env)
+}
+
+/// [`environment_synth_cache`], whose caller lists what he's looking for.
+pub(crate) fn kept_in(env: &LeanEnvironment) -> SynthInstanceCache {
     if let Some(v) = env.synth_cache_raw_q().get() {
         let c = PersistentSynthInstanceCache::from_obj(v.clone().into_obj());
         if *c.r#gen() == crate::env::environment::tracked_gen(env) {

@@ -370,23 +370,40 @@ pub mod cache {
         opts: &Options,
         key: &SynthInstanceCacheKey,
     ) -> Option<Found> {
-        let find = |c: &Cache| -> Option<SynthInstanceCacheEntry> {
-            c.find(key)?
-                .iter()
-                .find(|e| valid_option_accesses(opts, e.deps()) && valid_env_deps(env, e.deps()))
-                .cloned()
-        };
-        if let Some(entry) = find(transient) {
+        if let Some(entry) = find_in(transient, env, opts, key) {
             return Some(Found {
                 entry,
                 persistent: false,
             });
         }
-        let env_cache = crate::meta::cache_keys::exports::environment_synth_cache(env);
-        find(&env_cache).map(|entry| Found {
+        let found = find_persistent(env, opts, key);
+        crate::env::asked::instance(env, key, opts, found.as_ref().map(|e| e.as_obj()));
+        found.map(|entry| Found {
             entry,
             persistent: true,
         })
+    }
+
+    /// The entry of `c` for `key` whose recorded dependencies hold in `env` and `opts`.
+    fn find_in(
+        c: &Cache,
+        env: &Environment,
+        opts: &Options,
+        key: &SynthInstanceCacheKey,
+    ) -> Option<SynthInstanceCacheEntry> {
+        c.find(key)?
+            .iter()
+            .find(|e| valid_option_accesses(opts, e.deps()) && valid_env_deps(env, e.deps()))
+            .cloned()
+    }
+
+    /// [`find_in`] `env`'s persistent tier.
+    pub(crate) fn find_persistent(
+        env: &Environment,
+        opts: &Options,
+        key: &SynthInstanceCacheKey,
+    ) -> Option<SynthInstanceCacheEntry> {
+        find_in(&crate::meta::cache_keys::kept_in(env), env, opts, key)
     }
 
     /// The entry as it's put back when the environment moved on since its dependencies were looked at.

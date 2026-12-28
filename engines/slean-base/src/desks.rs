@@ -709,6 +709,7 @@ fn takes_one(of: &AtomicIsize) -> bool {
 
 impl Job {
     fn new(does: Does, kind: Kind, items: usize) -> Job {
+        crate::step::spoils("another thread");
         let whose = if kind.is_apart { nobodys() } else { here() };
         let (is_lent, above) = match does {
             Does::Lent(_) => (true, CURRENT.with_borrow(Clone::clone)),
@@ -1275,7 +1276,7 @@ static HIGHEST: Apart<AtomicU64> = Apart(AtomicU64::new(0));
 
 /// On a cache line of its own: all threads read it between two items, and hardly anybody writes it.
 #[repr(align(128))]
-struct Apart<T>(T);
+pub(crate) struct Apart<T>(pub(crate) T);
 
 /// (by each run's address: what lies there keeps it)
 struct Queue(BTreeMap<usize, BTreeMap<At, Arc<Piece>>>);

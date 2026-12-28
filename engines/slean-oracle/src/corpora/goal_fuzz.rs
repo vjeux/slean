@@ -529,6 +529,16 @@ const ALL: &[&str] = &[
     "(exact Eq.trans {h} (by simp))",
 ];
 
+/// What gives `@` to each part of a goal with three: each part has the same hypotheses, and `grind` goes on from where it stood at the
+/// one before (FR75).
+const PARTS: &[&str] = &[
+    "(refine ⟨?_, ?_, ?_⟩ <;> @)",
+    "(refine ⟨?_, ?_, ?_⟩ <;> @)",
+    "(constructor <;> (try constructor) <;> @)",
+    "(refine ⟨?_, ?_, ?_⟩ <;> first | @ | sorry)",
+    "(refine ⟨?_, ?_, ?_⟩ <;> first | @ | sorry)",
+];
+
 /// What a goal can be about, and what it's given to.
 const FAMILIES: &[(&str, &[&str])] = &[
     ("of-all", ALL),
@@ -639,6 +649,22 @@ impl Goals {
         all
     }
 
+    /// What's to be shown: `False`, a proposition, or in `known` of six something that one of the facts gives, so that some can be proved.
+    fn conclusion(&mut self, kind: &str, facts: &[String], known: u64) -> String {
+        if !self.0.chance(known, 6) {
+            return match self.0.chance(1, 2) {
+                true => "False".into(),
+                false => self.proposition(kind, 3),
+            };
+        }
+        let fact = self.0.pick(facts).clone();
+        match self.0.below(3) {
+            0 => format!("¬¬({fact})"),
+            1 => format!("({fact}) ∨ {}", self.proposition(kind, 0)),
+            _ => format!("{} ∨ ({fact})", self.proposition(kind, 0)),
+        }
+    }
+
     /// Goal `n` of a file: `goal N theorem T (h0 : …) … : … := by …`.
     fn goal(&mut self, n: usize) -> String {
         let (kind, tactics) = *self.0.pick(FAMILIES);
@@ -651,19 +677,17 @@ impl Goals {
         if self.0.chance(1, 6) {
             facts.push(self.proposition("of-all", 2));
         }
-        // (one of the facts in the goal, so that some can be proved)
-        let goal = match self.0.below(6) {
-            0 | 1 => "False".into(),
-            2 => format!("¬¬({})", self.0.pick(&facts)),
-            3 => format!(
-                "({}) ∨ {}",
-                self.0.pick(&facts).clone(),
-                self.proposition(kind, 0)
-            ),
-            _ => self.proposition(kind, 3),
-        };
         let one = format!("h{}", self.0.below(facts.len()));
-        let tactic = self.0.pick(tactics).replace("{h}", &one);
+        let (goal, tactic) = if self.0.chance(1, 4) {
+            let parts = (0..3).map(|_| format!("({})", self.conclusion(kind, &facts, 5)));
+            let parts: Vec<_> = parts.collect();
+            let tactic = self.0.pick(PARTS).replace('@', self.0.pick(GRIND));
+            (parts.join(" ∧ "), tactic)
+        } else {
+            let goal = self.conclusion(kind, &facts, 2);
+            (goal, self.0.pick(tactics).to_string())
+        };
+        let tactic = tactic.replace("{h}", &one);
         let facts = facts.iter().enumerate();
         let facts: String = facts.map(|(i, f)| format!(" (h{i} : {f})")).collect();
         format!("goal {n} theorem T{facts} : {goal} := by {tactic}\n")
@@ -826,6 +850,7 @@ mod tests {
             assert_eq!(left, None);
         }
         assert!(!goals.iter().any(|g| g.contains("{h}") || g.contains('@')));
+        assert!(goals.iter().filter(|g| g.contains("⟩ <;> grind")).count() > 100);
         for (_, tactics) in FAMILIES {
             for t in *tactics {
                 let t = t.split("{h}").next().unwrap().lines().next().unwrap();

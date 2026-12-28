@@ -72,6 +72,10 @@ slean-base	sync	SLOT	thread-local	thread	a count, a statistic, or what holds for
 slean-base	sync	UNSEEN	thread-local	refused	what the thread holds or lends: compared with where the evaluation began
 slean-base	regions	READS	thread-local	apart	around slean's own work with what an import keeps, which runs nothing of a user's
 slean-base	regions	MINE	thread-local	apart	which of the locks is this thread's: the same as long as it runs
+slean-base	step	Counted	drop	undone	it says itself what is to be done (`if_left`)
+slean-base	step	NOW	thread-local	noted	put back
+slean-base	step	COMPARED	thread-local	noted	put back
+slean-base	step	SPOILED	thread-local	memory	why the last step of this thread isn't used again: a step that finds another one's number there isn't used again either
 slean-driver	verify_batch	Place	drop	apart	around a whole run, or a wait
 slean-driver	deferred_init::ensure_frontend	INITIALIZING	thread-local	apart	set around slean's own work alone
 slean-init	system::lean_std::sync::channel::atomically	Unlock	drop	as-stock	the channel's own mutex, a value of Lean's, stays taken
@@ -268,6 +272,9 @@ slean-record	keyed	WALK	thread-local	memory	empty tables or a buffer for the nex
 slean-rt	containers::id_memo	IdMemo	drop	memory	a cache, or what one keeps
 slean-rt	containers::id_memo	AT_THREAD_END	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt	containers::id_memo	FILLED	thread-local	thread	a count, a statistic, or what holds for the whole thread
+slean-lean	grind::kept_start	TO_COME	thread-local	noted	put back
+slean-lean	grind::kept_start	Goals	drop	undone	it says itself what is to be done (`if_left`)
+slean-rt	containers::walked	OWN	thread-local	noted	put back
 slean-os	crate	SignalStack	drop	thread	given back when the thread ends
 slean-rt-core	alloc	WordGuard	drop	refused	the thread holds it (`slean_base::sync::held`, `holds_unseen`, the allocator's own count)
 slean-rt-core	alloc::objects_from	Back	drop	apart	around slean's own work: making objects, compiling, checking, starting up

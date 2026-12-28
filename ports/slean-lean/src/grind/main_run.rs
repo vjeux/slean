@@ -183,7 +183,10 @@ fn run_at_goal_body(
     k: impl FnOnce(&mut GrindM<'_>, Goal) -> Res<Obj>,
 ) -> Res<Obj> {
     with_g_transparency(m, |m| {
-        let goal = crate::grind::main_hyps::init_core(m, mvar_id.clone())?;
+        let (goal, shared) = crate::grind::main_hyps::init_core(m, mvar_id.clone())?;
+        let shared = shared.unwrap_or_else(|| m.inner().inner().ctx().clone());
+        let mut m = m.map_inner(|g| g.map_inner(|sym| sym.rebind(&shared)));
+        let m = &mut m;
         let ((), goal) = crate::grind::action::goal_m_run(m, goal, |g| {
             crate::grind::main_hyps::assert_extra(g, params)
         })?;

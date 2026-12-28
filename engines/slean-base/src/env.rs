@@ -427,6 +427,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "Each module: what its run asked its imports in vain, and how much (`SLEAN_DEBUG=asked`, spec 043 FR34).",
     ),
     e(
+        "grind-start",
+        "What each `grind` did with its hypotheses (spec 027 FR75): `taken over`, `made and kept`, or why neither: a start that nothing is kept of, one that isn't the last one's, a step that did something else beside.",
+    ),
+    e(
         "env-loader",
         "How the environment loader served each persistent import (spec 011 FR32): `kept <modules>` (the process's kept import), `extend <base modules> <modules> memory` (a kept import of its first modules, extended), or `cold <modules> <why>`; before a cold one, `declined <reason>` for a base it could not extend.",
     ),
@@ -588,6 +592,10 @@ pub const DEBUG_FLAGS: &[Entry] = &[
     e(
         "grind-goal-fields",
         "Every call in `grind`'s monads counts as one of Lean's code: the goals' Lean fields are filled, and the native store is made again from them and compared with the one that filled them (spec 003 FR27).",
+    ),
+    e(
+        "grind-starts",
+        "A `grind` goes on from where the last one with the same hypotheses stood (spec 027 FR75) also where finding out whether it may takes longer than that would save: for tests, whose hypotheses are short.",
     ),
     e(
         "simp-native-stats",

@@ -136,6 +136,7 @@ Who gets at what an environment has of its imports, each with its question, and 
 | `ending`, and sorted | `ports/slean-lean/src/elab/app.rs` `reverse_field_lookup` | `e048c368` |
 | `ending`, and sorted | `ports/slean-lean/src/elab_decl/pattern_var.rs` `throw_ctor_expected_t` | `a1f1c8a7` |
 | `ending`; and `all`, for the order of two or more | `ports/slean-lean/src/doc/elab/doc_string/builtin.rs` `get_qualified` | `13133cd9` |
+| `table`: every module's part of one is looked through for a variable's name | `ports/slean-lean/src/env/asked.rs` `Asked::with_names` | `b39f7609` |
 | `table`: a module's part of one is given | `ports/slean-lean/src/env/environment.rs` `get_module_entries` | `a96e739d` |
 | `table`: a module's part of one is given | `ports/slean-lean/src/env/environment.rs` `get_module_ir_entries` | `dc14a418` |
 | `table`: a program is given the state of one that has every module's part | `ports/slean-lean/src/env/environment.rs` `given_state` | `1b431757` |
@@ -218,7 +219,7 @@ Who gets at what an environment has of its imports, each with its question, and 
 | `all`: a limit of heartbeats that was met | `ports/slean-kernel-lean/src/nbe_bridge.rs` `limit_exception` | `db6b5e6f` |
 | `all`: a limit of heartbeats that was met | `ports/slean-lean/src/core/rt/imports.rs` `heartbeats_over` | `c2a7ff45` |
 | `all`: the count of heartbeats is given | `ports/slean-lean/src/core/rt/trace.rs` `now` | `414451dc` |
-| `all`: the count of heartbeats is given | `ports/slean-lean/src/data/util/heartbeats.rs` `get_init_heartbeats` | `1902db3f` |
+| `all`: the count of heartbeats is given | `ports/slean-lean/src/data/util/heartbeats.rs` `get_init_heartbeats` | `32f43a3a` |
 | `outside`, where a program asks | `ports/slean-lean/src/data/util/path.rs` `find_all` | `bc8bd7cc` |
 | a snapshot, whose run writes that nothing can be said | `ports/slean-lean/src/elab/frontend.rs` `run_frontend_unsafe_12` | `28fd346c` |
 | `noted`, `outside`: while its commands run | `ports/slean-lean/src/elab/frontend.rs` `run_frontend_with_c` | `3235ce7a` |

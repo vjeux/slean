@@ -122,7 +122,7 @@ fn base_get(env: &LeanEnvironment) -> &KernelEnvironment {
 
 /// Whether `n` is an imported constant of the current scope (`map₁` of its constant map): an
 /// imported constant cannot change while a file elaborates, so its reads are not recorded.
-fn imported(env: &LeanEnvironment, n: &Name) -> bool {
+pub(crate) fn imported(env: &LeanEnvironment, n: &Name) -> bool {
     base_get(env)
         .constants_unrecorded()
         .imported_get(n)
@@ -131,6 +131,7 @@ fn imported(env: &LeanEnvironment, n: &Name) -> bool {
 
 /// Records a read of the constant `n`'s `part` when the file may have added it.
 fn record_local(env: &LeanEnvironment, n: &Name, part: ConstPart) {
+    super::asked::constant(env, n);
     if slean_record::active() && !imported(env, n) {
         slean_record::record_local(keyed::name_fp(n), part);
     }
@@ -139,6 +140,7 @@ fn record_local(env: &LeanEnvironment, n: &Name, part: ConstPart) {
 /// Records a read of the constant `n`'s `part` in the kernel environment `kenv` (as
 /// [`record_local`]).
 fn record_kernel(kenv: &KernelEnvironment, n: &Name, part: ConstPart) {
+    slean_base::step::spoils("a constant of the kernel's");
     if slean_record::active() && kenv.constants_unrecorded().imported_get(n).is_none() {
         slean_record::record_local(keyed::name_fp(n), part);
     }
@@ -367,8 +369,59 @@ pub(crate) fn get_state_port(
     gen_recorded: bool,
 ) -> Option<Obj> {
     if unrecorded_read(ext, env, gen_recorded) {
+        slean_base::step::spoils("a state that isn't to be read");
         return None;
     }
+    let state = state_in(ext, env, async_mode, async_decl);
+    super::asked::state(env, ext, async_mode, async_decl, state.as_ref());
+    state
+}
+
+/// Whether a state of that mode is the environment's own, whichever declaration it's asked for.
+pub(crate) fn is_local(mode: &AsyncMode) -> bool {
+    matches!(mode.view(), AsyncModeView::Local | AsyncModeView::MainOnly)
+}
+
+/// The objects that say what `env` has under the name `n`: whether anything nested in a constant of a task has it follows from that
+/// constant, so nothing is waited for. `None` where only a task that still runs could say.
+pub(crate) fn constant_here(env: &LeanEnvironment, n: &Name) -> Option<Vec<Option<Obj>>> {
+    use lean_types::lean::environment::VisibilityMapApi as _;
+    let ac = async_consts(env);
+    let object = |c: &AsyncConst| c.as_obj().clone();
+    let here = async_consts_find(ac, n).map(object);
+    let above = async_consts_find_prefix(ac, n).map(|c| object(&c));
+    let base = env.base();
+    let [public, private] = [base.public(), base.private()].map(|k| {
+        k.constants_unrecorded()
+            .local()
+            .find(n)
+            .map(|c| c.as_obj().clone())
+    });
+    let realized = match crate::env::resolve_name::is_reserved_name(env, n) {
+        true => {
+            let all = env.all_realizations().try_get()?;
+            NameMapOf::<AsyncConst>::cast_ref(all)
+                .get(quick_cmp, n)
+                .map(object)
+        }
+        false => None,
+    };
+    Some(vec![here, above, public, private, realized])
+}
+
+/// What `env` keeps for realizing something for its file's constant `c`.
+pub(crate) fn realizations_here(env: &LeanEnvironment, c: &Name) -> Option<Obj> {
+    let ctx = local_realization_ctxs(env).get(quick_cmp, c);
+    ctx.map(|ctx| ctx.as_obj().clone())
+}
+
+/// [`get_state_port`] of a state that may be read.
+fn state_in(
+    ext: &EnvExtension<Obj>,
+    env: &LeanEnvironment,
+    async_mode: &AsyncMode,
+    async_decl: &Name,
+) -> Option<Obj> {
     let idx = usize::try_from(ext.idx().to_u64()?).ok()?;
     let local = env.base().private().extensions();
     // (spec 011 FR30: an extension without a state is Lean's panic, whoever registered it when: an environment that slean
@@ -1418,6 +1471,7 @@ pub fn aci_to_constant_info(c: AsyncConstantInfo) -> ConstantInfo {
 /// an import's: it is recorded in the frame whichever it is (no edit of the file changes an
 /// imported one).
 pub(crate) fn record_info(n: &Name) {
+    slean_base::step::spoils("a constant's info out of a task");
     if slean_record::active() {
         slean_record::record_local(keyed::name_fp(n), ConstPart::Body);
     }
@@ -1982,7 +2036,9 @@ fn local_realization_ctx<'a>(env: &'a LeanEnvironment, c: &Name) -> Option<&'a R
             slean_record::local(for_const).unwrap_or(0)
         });
     }
-    local_realization_ctxs(env).get(quick_cmp, c)
+    let ctx = local_realization_ctxs(env).get(quick_cmp, c);
+    super::asked::realizations(env, c, ctx.map(|ctx| ctx.as_obj()));
+    ctx
 }
 /// `forConst`'s realization context: the imports' for an imported constant, else the one
 /// `enableRealizationsForConst` gave it. An environment made of a kernel's (a kernel exception's,
@@ -5726,7 +5782,7 @@ pub fn realize_value(
     key: Obj,
     realize: Obj,
 ) -> Result<Obj, ExtIoError> {
-    use lean_types::lean::environment::{RealizationContext, RealizationContextApi};
+    use lean_types::lean::environment::RealizationContext;
     // `TypeName α` is a structure of one field: the type's name itself
     let type_name = Name::from_obj(inst_type_name.into_obj());
     let heartbeats = lean_types::externs::init::system::io::get_num_heartbeats();
@@ -5750,10 +5806,35 @@ pub fn realize_value(
             None => return Err(no_import_realizations()),
         }
     };
+    // What a table has under a key stays there, and a step that lists what it asks has `ctx`, whose table that is, and the imports'
+    // among its questions (spec 027 FR75).
+    let res = slean_base::step::beside(|| {
+        let asked = Asked {
+            type_name: &type_name,
+            key: &key,
+            beq: &inst_beq,
+            hashable: &inst_hashable,
+        };
+        realized(&env, for_const, &ctx, imported, &asked, &realize)
+    });
+    lean_types::externs::init::system::io::set_num_heartbeats(heartbeats);
+    Ok(res)
+}
+
+/// The value for the key of `asked` in the table of the context `ctx` of `for_const`: the one that's there, or `realize`'s.
+fn realized(
+    env: &LeanEnvironment,
+    for_const: Name,
+    ctx: &RealizationContext,
+    imported: bool,
+    asked: &Asked<'_>,
+    realize: &Obj,
+) -> Obj {
+    use lean_types::lean::environment::RealizationContextApi as _;
     let own = if imported {
         None
     } else {
-        own_local_map(&env, &ctx)
+        own_local_map(env, ctx)
     };
     let r = lean_types::init::system::st::Ref::<Obj, Obj>::cast_ref(
         own.as_ref().unwrap_or(ctx.realize_map_ref().as_obj()),
@@ -5763,15 +5844,9 @@ pub fn realize_value(
     // source; the copies of its compiled code in other specializations ran only with a port
     // switched off or cross-checked, both deleted with the hybrid build, PLAN Phase 1 #4.)
     if imported {
-        let asked = Asked {
-            type_name: &type_name,
-            key: &key,
-            beq: &inst_beq,
-            hashable: &inst_hashable,
-        };
-        let slot = match realize_slot(r, &asked) {
+        let slot = match realize_slot(r, asked) {
             Some(s) => Some(s),
-            None => realize_parts_of(r).and_then(|()| realize_slot(r, &asked)),
+            None => realize_parts_of(r).and_then(|()| realize_slot(r, asked)),
         };
         // parts this thread's entry could not hold (borrowed further up this thread's stack):
         // read through the reference
@@ -5781,19 +5856,15 @@ pub fn realize_value(
             asked.slot(|h, compared, asked| parts.next(h, compared, asked))
         });
         if let Some(slot) = slot {
-            let res = match slot {
+            return match slot {
                 RealizeSlot::Found(t) => lean_obj::LTask::<Obj>::cast_ref(&t).get().clone(),
-                RealizeSlot::Inserted(prom) => {
-                    run_realization(&env, for_const, &ctx, &realize, &prom)
-                }
+                RealizeSlot::Inserted(prom) => run_realization(env, for_const, ctx, realize, &prom),
             };
-            lean_types::externs::init::system::io::set_num_heartbeats(heartbeats);
-            return Ok(res);
         }
     }
     let typed = |m: &Obj| -> Option<PersistentHashMap<Obj, Obj>> {
         NameMapOf::<Obj>::cast_ref(m)
-            .get(quick_cmp, &type_name)
+            .get(quick_cmp, asked.type_name)
             .map(|v| PersistentHashMap::<Obj, Obj>::from_obj(v.clone()))
     };
     // an empty map has one representation whatever its key type
@@ -5810,25 +5881,25 @@ pub fn realize_value(
         let snapshot = table.get();
         let m2 = typed(&snapshot).unwrap_or_else(empty);
         let found = crate::data::data::persistent_hash_map::find_q(
-            inst_beq.clone(),
-            inst_hashable.clone(),
+            asked.beq.clone(),
+            asked.hashable.clone(),
             &m2,
-            key.clone(),
+            asked.key.clone(),
         );
         if let Some(t) = found.get() {
             break Some(t.clone());
         }
         let prom = prom.get_or_insert_with(lean_types::externs::init::system::promise::new);
         let m2 = crate::data::data::persistent_hash_map::insert(
-            inst_beq.clone(),
-            inst_hashable.clone(),
+            asked.beq.clone(),
+            asked.hashable.clone(),
             m2,
-            key.clone(),
+            asked.key.clone(),
             slean_init::system::init::system::promise::result_bang(prom).into_obj(),
         );
         let mut built = Some(
             NameMapOf::<Obj>::from_obj(snapshot.clone())
-                .insert(quick_cmp, type_name.clone(), m2.into_obj())
+                .insert(quick_cmp, asked.type_name.clone(), m2.into_obj())
                 .into_obj(),
         );
         table_modify(&table, |m| match m.ptr_eq(&snapshot) {
@@ -5839,8 +5910,8 @@ pub fn realize_value(
             break None;
         }
     };
-    let res = match (existing, prom) {
-        (None, Some(prom)) => run_realization(&env, for_const, &ctx, &realize, &prom),
+    match (existing, prom) {
+        (None, Some(prom)) => run_realization(env, for_const, ctx, realize, &prom),
         // (another thread's: a promise of ours is dropped unresolved, one realization per key)
         (Some(t), _) => {
             let res = lean_obj::LTask::<Obj>::cast_ref(&t).get().clone();
@@ -5850,9 +5921,7 @@ pub fn realize_value(
             res
         }
         (None, None) => unreachable!("a key put without its promise"),
-    };
-    lean_types::externs::init::system::io::set_num_heartbeats(heartbeats);
-    Ok(res)
+    }
 }
 
 // ----- `Environment.realizeConst` (Lean source: src/Lean/Environment.lean) -----

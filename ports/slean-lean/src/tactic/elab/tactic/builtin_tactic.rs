@@ -10,6 +10,7 @@
 //! `replace`, `run_tac` and `with_annotate_state`.
 
 use crate::core::rt::message::{indent_d, of_syntax};
+use crate::grind::kept_start::Goals;
 use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::tactic::calls;
@@ -198,14 +199,15 @@ pub fn eval_any_goals(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     let tac = syntax::arg(stx, 1);
     let mut new_goals: Vec<MVarId> = Vec::new();
     let mut succeeded = false;
-    for g in goals {
+    let (all, last) = (Goals::begin(), goals.len().saturating_sub(1));
+    for (i, g) in goals.into_iter().enumerate() {
         if meta(t).get_expr_mvar_assignment(&g).is_some() {
             continue;
         }
         t.set_goals(List::cons(g.clone(), List::nil()));
         let ok = t.try_catch_restore(
             |t| {
-                eval_tactic(t, tac.clone())?;
+                all.at(last - i, || eval_tactic(t, tac.clone()))?;
                 Ok(Some(get_unsolved_goals(t)))
             },
             |_, _| Ok(None),
@@ -1154,7 +1156,8 @@ pub fn eval_all_goals(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     let mvar_ids = t.get_goals();
     let mut new_goals: Vec<MVarId> = Vec::new();
     let mut abort = false;
-    for g in mvar_ids.iter() {
+    let (all, last) = (Goals::begin(), mvar_ids.iter().count().saturating_sub(1));
+    for (i, g) in mvar_ids.iter().enumerate() {
         if crate::tactic::meta::tactic::util::is_assigned(meta(t), g) {
             continue;
         }
@@ -1165,7 +1168,7 @@ pub fn eval_all_goals(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         abort = lean_obj::except::try_catch(
             t,
             |t| {
-                eval_tactic(t, tac)?;
+                all.at(last - i, || eval_tactic(t, tac))?;
                 Ok(abort0)
             },
             |t, ex| {

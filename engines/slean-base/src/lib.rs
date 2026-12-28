@@ -91,6 +91,7 @@ pub mod slots;
 /// spec 002 FR39: Lean's two sorts.
 pub mod sort;
 pub mod stack;
+pub mod step;
 /// spec 002 FR43: the symbols in C of Lean's names.
 pub mod symbol;
 pub mod sync;

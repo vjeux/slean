@@ -48,6 +48,17 @@ fn extensions() -> LArray<SolverExtension<Obj>> {
     }
 }
 
+/// Where a run of `grind` finds what was registered by now: the solvers, `SymM`'s extensions, the builtin propagators.
+pub(crate) fn registered() -> [LeanRef<Obj>; 3] {
+    use crate::lean_globals::lean::meta as g;
+    let refs = [
+        g::tactic::grind::types::SOLVER_EXTENSIONS_REF.get(),
+        g::sym::sym_m::SYM_EXTENSIONS_REF.get(),
+        g::tactic::grind::propagator_attr::BUILTIN_PROPAGATORS_REF.get(),
+    ];
+    refs.map(|r| LeanRef::new(r.clone()).expect("an IO.Ref"))
+}
+
 /// `(← solverExtensionsRef.get)[id]!`.
 fn extension(id: &Nat) -> SolverExtension<Obj> {
     let exts = extensions();

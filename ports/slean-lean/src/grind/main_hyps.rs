@@ -218,8 +218,12 @@ names! {
 
 /// `initCore mvarId` (private): the goal prepared (accessible names, reverted hypotheses,
 /// reducible definitions unfolded, beta-reduced, its tag suffixed with `grind`), its `Goal` made,
-/// and, without reverting, its hypotheses processed.
-pub fn init_core(m: &mut GrindM<'_>, mvar_id: lean_types::lean::expr::MVarId) -> Res<Goal> {
+/// and, without reverting, its hypotheses processed: the goal, and the `SymM` context that its terms are shared in, where that
+/// isn't `m`'s ([`super::kept_start`]).
+pub fn init_core(
+    m: &mut GrindM<'_>,
+    mvar_id: lean_types::lean::expr::MVarId,
+) -> Res<(Goal, Option<super::kept_start::SymContext>)> {
     use lean_types::init::grind::config::ConfigApi;
     let config = crate::grind::grind_m::get_config(m)?;
     let mvar_id = if config.clean() || !config.revert() {
@@ -241,9 +245,9 @@ pub fn init_core(m: &mut GrindM<'_>, mvar_id: lean_types::lean::expr::MVarId) ->
     )?;
     let goal = crate::grind::main_run::mk_goal_core(m, mvar_id)?;
     if config.revert() {
-        Ok(goal)
+        Ok((goal, None))
     } else {
-        process_hypotheses(m, goal, None)
+        super::kept_start::process_hypotheses(m, goal)
     }
 }
 

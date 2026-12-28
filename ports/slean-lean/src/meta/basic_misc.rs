@@ -163,10 +163,7 @@ pub fn sort_fvar_ids(m: &MetaM<'_>, fvar_ids: &LArray<FVarId>) -> Vec<FVarId> {
             (Some(i), Some(j)) => i < j,
             (Some(_), None) => false,
             (None, Some(_)) => true,
-            (None, None) => {
-                slean_rt::containers::name::quick_cmp(a.name(), b.name())
-                    == std::cmp::Ordering::Less
-            }
+            (None, None) => crate::data::data::name::quick_lt(a.name(), b.name()),
         }
     };
     let mut v: Vec<FVarId> = fvar_ids.iter().cloned().collect();

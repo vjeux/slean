@@ -1566,6 +1566,7 @@ pub fn record_local(name: Fp, part: ConstPart) {
 /// Its fingerprint is none's: what the read saw is compared constant by constant (spec 031 FR99's
 /// changed constants), never by a version.
 pub fn record_consts(part: ConstPart) {
+    slean_base::step::spoils("a walk over the file's constants");
     if active() {
         record_with(Read::Consts { part }, || ABSENT);
     }
