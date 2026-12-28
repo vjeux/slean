@@ -102,18 +102,17 @@ slean-lean	env::fs_view	FILE_IDS	static	immutable	region files' identities by pa
 slean-lean	env::fs_view	IMPORTS	static	session-scoped	a SessionLocal: each session's import's file facts (FR3)
 slean-lean	env::fs_view	NO_IMPORT	thread-local	thread	whether the thread's question is a program's, answered by the file system: set for the question alone
 slean-lean	env::fs_view	REAL_PATHS	static	immutable	directories' real paths by path, each with the import clock it was asked at: an import takes none asked before it began
+slean-lean	env::import_walk	NAMED	once	immutable	a module's name by its number, which is the name's for good (spec 012 FR2), and what the pack says that had the module last, compared with the pack's key (spec 017 FR74) at each use: the same whatever ran before
+slean-lean	env::import_walk::number	NUMBERS	lock	immutable	the numbers of the modules' names (spec 012 FR2): which number a name gets doesn't show in what an import gives
 slean-lean	env::native_slean::texts	E	lock	process	the .ilean data and the C of the modules the process writes, by the path of the module's .slean (each run's own module)
-slean-lean	env::pack_read	PRELOADED	lock	process	the headers whose imports the process built ahead, by header (spec 017 FR58)
 slean-lean	env::pack_read	BUILDING	static	process	whose turn it is to build the parts of a pack's module (spec 044 FR56): the others wait for it, and find what it built
 slean-lean	env::pack_read::shared_memos	M	lock	immutable	memos by pack (spec 017 FR74's key), held weakly while used: the same memo whatever ran before
 slean-lean	env::pack_read::single_table	T	lock	immutable	IR declarations built alone from a pack's deferred entries, by marker and position (spec 017 FR59), persistent: the same declaration whatever ran before
-slean-lean	env::pack_read::walked	W	lock	immutable	the modules earlier walks found in packs, by name, each with its pack's key (FR74), checked at each use (spec 017 FR58): what is built ahead, never what an import gives
 slean-lean	env::parallel_import	SESSION_STEPS	lock	session-scoped	a SessionLocal: what is known of the import steps of the extensions each session registered (FR3)
 slean-lean	env::resolve_name::get_rev_aliases	IDLE	once	immutable	registers an idle hook once
 slean-lean	env::resolve_name::with_global_name_memo	IDLE	once	immutable	registers an idle hook once
 slean-lean	env::session_base	DEFAULT_BASES	atomic	process	how many import bases a server keeps (spec 044 FR17), set by the server before its sessions
 slean-lean	env::session_base	IMPORTER	lock	session-scoped	a SessionLocal: the module each session elaborates (FR3)
-slean-lean	env::session_base	STARTED	lock	session-scoped	a SessionLocal: what each session's import has walked, for the base made of it (FR3)
 slean-lean	grind::egraph_store::egraph_class	CLASS	once	immutable	an external class, registered once: the same descriptor whatever ran before
 slean-lean	lean_globals::*	*	static	immutable	lean_globals.rs: global! readers of builtin globals, each stored once by its module initializer in the pristine phase; the cells among them are the exact lines
 slean-init	lean_globals::*	*	static	immutable	lean_globals.rs: global! readers of builtin globals, each stored once by its module initializer in the pristine phase; the cells among them are the exact lines

@@ -248,7 +248,7 @@ Who gets at what an environment has of its imports, each with its question, and 
 | `all`: the states of an environment's extensions, read by a program's code | `ports/slean-lean/src/env/raw_fields.rs` `make_states` | `a316360c` |
 | `all`: the states of an environment's extensions, read by a program's code | `ports/slean-lean/src/env/raw_fields.rs` `make_states_of_a_task` | `edbba135` |
 | who hears of what the runtime gives, and that code reads | `ports/slean-lean/src/env/raw_fields.rs` `watch_asked` | `a1c87f71` |
-| an import that another run made: what that one had asked | `ports/slean-lean/src/env/session_base.rs` `offer` | `43b12e61` |
+| an import that another run made: what that one had asked | `ports/slean-lean/src/env/session_base.rs` `offer` | `e737e206` |
 | an import that another run made: what that one had asked | `ports/slean-lean/src/env/session_base.rs` `prefix` | `4f0e9bbd` |
 | an import that another run made: what that one had asked | `ports/slean-lean/src/env/session_base.rs` `refresh_extended` | `6fd318e0` |
 | an import that another run made: what that one had asked | `ports/slean-lean/src/env/session_base.rs` `take_base` | `1ab620b4` |
