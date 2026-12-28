@@ -20,9 +20,9 @@ use lean_types::lean::declaration::{Declaration, DeclarationView};
 use slean_base::concurrency;
 use slean_base::hash::Digest;
 use slean_base::hash::table::FxHashMap;
+use slean_base::regions;
 use slean_base::sync::{Condvar, Mutex, MutexGuard, OnceLock};
 use slean_kernel::nbe::{Claim, Gate};
-use slean_rt::containers::regions;
 use std::collections::VecDeque;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -501,12 +501,28 @@ impl Row {
             std::mem::take(&mut self.large),
             std::mem::take(&mut self.behind),
         );
-        let held = (theorems, self.env.take());
-        if self.freed != regions::generation() {
-            std::mem::forget(held);
-        }
+        regions::let_go(self.freed, (theorems, self.env.take()));
         self.freed = regions::generation();
         self.stores = 0;
+    }
+
+    /// Now and then: lets go of those that nobody else has any more, which never get their turn. (Not where a region is being freed: whoever asks next
+    /// lets go of all, [`Theorems::row`].)
+    fn tidies(&mut self) {
+        if self.all.len() <= 2 * self.stayed + LOOKED_AT {
+            return;
+        }
+        regions::letting_go(self.freed, |may_read| {
+            if !may_read {
+                return;
+            }
+            let has_turn = |w: &Arc<Waiting>| !w.decl.get().obj().is_likely_unshared();
+            self.all.retain(|_, w| has_turn(w));
+            self.open.retain(has_turn);
+            self.large.retain(has_turn);
+            self.behind.retain(has_turn);
+            self.stayed = self.all.len();
+        });
     }
 
     /// The first theorem that can be begun in an environment of the constants `own` and has room by `gate`, which is begun now, and its claim: one
@@ -699,15 +715,7 @@ impl Theorems {
         check: Check,
     ) {
         let mut row = self.row();
-        // (one that nobody else has any more never gets its turn)
-        if row.all.len() > 2 * row.stayed + LOOKED_AT {
-            let has_turn = |w: &Arc<Waiting>| !w.decl.get().obj().is_likely_unshared();
-            row.all.retain(|_, w| has_turn(w));
-            row.open.retain(has_turn);
-            row.large.retain(has_turn);
-            row.behind.retain(has_turn);
-            row.stayed = row.all.len();
-        }
+        row.tidies();
         row.count += 1;
         let w = Arc::new(Waiting {
             number: COUNT.fetch_add(1, Ordering::Relaxed),
@@ -764,8 +772,9 @@ impl Theorems {
             );
             (rows, row.env.take())
         });
+        let since = row.freed;
         drop(row);
-        drop(gone);
+        regions::let_go(since, gone);
     }
 
     /// What was found of `decl` before its turn, which has come, in `env`. (Meanwhile, and until the next turn, others help with the rest.)
@@ -784,8 +793,9 @@ impl Theorems {
             // (for those that are handed over while it's checked, too)
             let env = (Shared::new(env.obj().clone()), env.own().clone());
             let was = row.comes(env);
+            let since = row.freed;
             self.begin(row);
-            drop(was);
+            regions::let_go(since, was);
         } else {
             drop(row);
         }

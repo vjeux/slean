@@ -7,8 +7,8 @@
 
 use lean_obj::{Obj, Shared};
 use slean_base::hash::table::FxHashMap;
+use slean_base::regions;
 use slean_base::sync::{Mutex, MutexGuard};
-use slean_rt::containers::regions;
 
 /// A `T` for each object that something was noted of, for as long as somebody has that object.
 pub(crate) struct Known<T> {
@@ -34,6 +34,8 @@ struct Table<T> {
 struct Noted<T> {
     object: Shared<Obj>,
     of: T,
+    /// Whether it's counted who has the object. One that isn't may lie in a region (spec 003 FR17): what lies there says so.
+    counted: bool,
     /// How many regions had been freed when it was put here ([`regions::generation`]).
     freed: u64,
 }
@@ -79,6 +81,7 @@ impl<T> Known<T> {
         let new = Noted {
             object: Shared::new(o.clone()),
             of,
+            counted: o.rc() != 0,
             freed: regions::generation(),
         };
         let gone = self.part(o.addr()).lock().note(o.addr(), new, when);
@@ -138,17 +141,16 @@ impl<T> Table<T> {
 }
 
 impl<T> Noted<T> {
-    /// Whether nobody else has the object any more. (Then nobody gets it again: nobody is given it from here.)
+    /// Whether nobody else has the object any more. (Then nobody gets it again: nobody is given it from here.) Of one whose owners aren't counted
+    /// that's never known, and nothing is read of it: its region may be gone.
     fn is_left(&self) -> bool {
-        self.object.get().is_likely_unshared()
+        self.counted && self.object.get().is_likely_unshared()
     }
 
     /// Releases what it holds. Where a region was freed since, some of that may lie in it, which nothing may touch any
     /// more (spec 003 FR17): then it is forgotten.
     fn release(self) {
-        if self.freed != regions::generation() {
-            std::mem::forget(self);
-        }
+        regions::let_go(self.freed, self);
     }
 }
 
@@ -167,6 +169,27 @@ mod tests {
         let mut n = 0;
         k.each(|_| n += 1);
         n
+    }
+
+    /// spec 003 FR17: of an object that isn't counted, as those of a module's file are, nothing is read when the table is tidied: its region may be
+    /// gone, or have another file's bytes, whose first word says that one has it.
+    #[test]
+    fn nobody_asks_an_object_of_a_region_who_has_it() {
+        let noted = |counted| Noted {
+            object: Shared::new(object(0)),
+            of: (),
+            counted,
+            freed: regions::generation(),
+        };
+        // (as those bytes would say it)
+        assert!(noted(true).is_left() && !noted(false).is_left());
+        let known: Known<()> = Known::new();
+        for o in [Obj::boxed(3), object(1)] {
+            known.note(&o, (), If::Any);
+            let part = known.part(o.addr()).lock();
+            let its = part.noted.as_ref().and_then(|all| all.get(&o.addr()));
+            assert_eq!(its.map(|n| n.counted), Some(!o.is_scalar()));
+        }
     }
 
     /// spec 014 FR108, spec 044 FR47: an object that nobody else has any more goes, with what was noted of it; one that somebody has stays,

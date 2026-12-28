@@ -183,7 +183,7 @@ mod tests {
         std::thread::spawn(|| {
             slean_base::session_cache::follow(1);
             let lctx = slean_lean::data::vocab::local_context::mk_empty(lean_obj::Obj::boxed(0));
-            let (a, b) = (take_persist(&lctx), take_persist(&lctx));
+            let (a, b) = (take_persist(&lctx, 1), take_persist(&lctx, 1));
             put_persist(a, Some(1000));
             put_persist(b, Some(1000));
             assert_eq!(warm_persists(), 2, "two slots kept warm between questions");
@@ -195,6 +195,28 @@ mod tests {
             );
             slean_base::session_cache::follow(0);
             assert_eq!(warm_persists(), 0, "none kept past its binding");
+        })
+        .join()
+        .unwrap();
+    }
+
+    /// spec 003 FR17: a slot that a question left in an environment of other imports goes as the next question asks for one, while a free would
+    /// wait for that; one of the same imports serves it.
+    #[test]
+    fn a_question_slot_of_other_imports_goes_at_once() {
+        use slean_lean::meta::arena::{put_persist, take_persist};
+        std::thread::spawn(|| {
+            let lctx = || slean_lean::data::vocab::local_context::mk_empty(lean_obj::Obj::boxed(0));
+            let (before, now) = (lctx(), lctx());
+            let held = || (before.as_obj().rc(), now.as_obj().rc());
+            let alone = held();
+            put_persist(take_persist(&before, 1), Some(1000));
+            let slot = take_persist(&now, 1);
+            assert_eq!(held(), (alone.0 + 1, alone.1), "the slot that was left");
+            put_persist(slot, Some(1000));
+            let slot = take_persist(&now, 2);
+            assert_eq!(held(), (alone.0, alone.1 + 1), "a new one");
+            drop(slot);
         })
         .join()
         .unwrap();
@@ -213,7 +235,7 @@ mod tests {
                 (Some(15 << 20), 1, 1),
                 (None, 0, 0),
             ] {
-                put_persist(take_persist(&lctx), left);
+                put_persist(take_persist(&lctx, 1), left);
                 assert_eq!(warm_persists(), within, "for the next question: {left:?}");
                 declaration_done();
                 assert_eq!(warm_persists(), after, "for the next declaration: {left:?}");

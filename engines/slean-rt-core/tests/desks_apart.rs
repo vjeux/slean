@@ -1792,8 +1792,9 @@ fn case() {
         // a session that keeps a promise that nobody says
         "promise-in-a-session" => {
             start();
+            use slean_base::session_cache::Fresh as _;
             slean_base::session_cache! { static NONE: Cell<u64> = Cell::new(0); }
-            NONE.with(|n| n.fresh().set(1));
+            NONE.with_fresh(|n| n.set(1));
             static KEPT: slean_rt_core::session::SessionLocal<
                 Mutex<Vec<(desks::Says<u32>, Later<u32>)>>,
             > = slean_rt_core::session::SessionLocal::new();
