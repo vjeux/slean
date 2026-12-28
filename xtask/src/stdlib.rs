@@ -1244,6 +1244,9 @@ pub(crate) fn rt_static_command(cargo: &str, root: &Path, checked: bool) -> (Com
     if matches!(made_for(), Platform::Linux | Platform::Windows) {
         flags.push("-Cllvm-args=-align-all-functions=6");
     }
+    if made_for().is_x86_64() {
+        flags.push(EMPTIES_REGISTERS);
+    }
     if !flags.is_empty() {
         cmd.env("CARGO_ENCODED_RUSTFLAGS", flags.join("\x1f"));
     }
@@ -1405,6 +1408,11 @@ fn place_starters(bin: &Path, tools: &[&str], starter: &Path) -> Result<(), Stri
     Ok(())
 }
 
+/// spec 004 FR21: an x86-64 instruction that makes a number a float (`cvtsi2sd` and its like) writes one half of a register, and so waits
+/// for what the register had before. LLVM empties it first where the function itself wrote it less than 64 instructions before. One that
+/// the function hasn't written counts as written 2^21 instructions ago, whatever the caller left in it. This is above that, so each is emptied.
+const EMPTIES_REGISTERS: &str = "-Cllvm-args=-partial-reg-update-clearance=16777216";
+
 /// Profile-guided optimization (spec 004 FR21): `--pgo-generate` builds slean, its tools and
 /// Lean's generated C instrumented (LLVM's `-Cprofile-generate` / `-fprofile-generate`), each
 /// process writing a raw profile (`LLVM_PROFILE_FILE`); `--pgo-use FILE` builds them optimized
@@ -1436,6 +1444,7 @@ impl Pgo {
                 flags.push(
                     "-Cllvm-args=-x86-experimental-pref-innermost-loop-alignment=5".to_string(),
                 );
+                flags.push(EMPTIES_REGISTERS.to_string());
             }
             flags
         };
@@ -2027,6 +2036,7 @@ mod tests {
                 cfg!(target_arch = "x86_64") && !cfg!(target_os = "macos"),
                 "-Cllvm-args=-align-all-functions=6",
             ),
+            (cfg!(target_arch = "x86_64"), super::EMPTIES_REGISTERS),
         ];
         let flags = flags.into_iter().filter(|(here, _)| *here);
         let flags: Vec<&str> = flags.map(|(_, flag)| flag).collect();
@@ -2577,6 +2587,7 @@ mod tests {
         ];
         if super::made_for().is_x86_64() {
             trained.push("-Cllvm-args=-x86-experimental-pref-innermost-loop-alignment=5");
+            trained.push(super::EMPTIES_REGISTERS);
         }
         let p = Pgo::Use(p);
         assert_eq!(
@@ -2586,6 +2597,43 @@ mod tests {
         // (the library that programs load is a build of its own)
         let library = super::library_rustflags(&p);
         assert_eq!(library[library.len() - trained.len()..], trained[..]);
+    }
+
+    /// spec 004 FR21: with [`super::EMPTIES_REGISTERS`] a whole number is made a float in a register that waits for nothing, and without it not
+    /// (or else LLVM does it by itself, and the flag can go).
+    #[test]
+    fn a_number_becomes_a_float_in_an_emptied_register() {
+        if !super::made_for().is_x86_64() {
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("slean-emptied-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("a directory");
+        let source = dir.join("quotient.rs");
+        let text = "#![crate_type = \"lib\"]\n#[unsafe(no_mangle)]\npub fn quotient(m: i64, p: f64) -> f64 {\n    m as f64 / p\n}\n";
+        std::fs::write(&source, text).expect("the source");
+        // (the lines of the function that name a register for floats)
+        let made = |flags: &[&str]| -> Vec<String> {
+            let mut cmd = std::process::Command::new("rustc");
+            cmd.args(["--edition=2024", "-O", "--emit=asm", "-o", "-"]);
+            let ran = cmd.args(flags).arg(&source).output().expect("rustc");
+            assert!(
+                ran.status.success(),
+                "{}",
+                String::from_utf8_lossy(&ran.stderr)
+            );
+            let text = String::from_utf8_lossy(&ran.stdout).into_owned();
+            let lines = text.lines().filter(|l| l.contains("xmm"));
+            lines.map(|l| l.trim().to_string()).collect()
+        };
+        let emptied = |code: &[String]| {
+            let at = code.iter().position(|l| l.starts_with("cvtsi2sd"));
+            let at = at.unwrap_or_else(|| panic!("no number becomes a float: {code:?}"));
+            at > 0 && code[at - 1].starts_with("xorp")
+        };
+        let (with, without) = (made(&[super::EMPTIES_REGISTERS]), made(&[]));
+        assert!(emptied(&with), "{with:?}");
+        assert!(!emptied(&without), "the flag isn't needed: {without:?}");
+        std::fs::remove_dir_all(&dir).expect("removed");
     }
 
     /// spec 004 FR18: the gate build's symbol scan builds the libraries under the binaries' own
