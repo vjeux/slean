@@ -789,7 +789,7 @@ pub fn run(lean: &str, args: &[String], env: &[(&str, String)]) -> Option<Ran> {
             // spec 010 FR58: the session's thread holds a place in the process's thread budget,
             // which the helpers of the sessions running beside it leave room for.
             && let Some(here) =
-                slean_base::concurrency::occupying(|| runner(lean, args, &env, noted))
+                slean_base::desks::occupies(|| runner(lean, args, &env, noted))
         {
             return match here {
                 Here::Ran(ran) => Some(ran),

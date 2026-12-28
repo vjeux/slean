@@ -187,7 +187,7 @@ fn a_closure_several_packs_hold_is_read_from_their_rows() {
 
 /// spec 010 FR58, spec 017 FR53, DEC-12: a closure whose every module is held in its own `.slean`
 /// (a workspace slean built: a pack for each module, each of one row) is read from all of them,
-/// their names mapped and their modules decoded on the threads the budget lends, and the fast
+/// their names mapped and their modules decoded on several threads, and the fast
 /// kernel accepts the same declarations as on the modules' `.olean` files, with `--fresh` and
 /// without. Those packs were mapped and decoded one after another, a pack's own decoding having
 /// one row to share out: OpenAI's BSD workspace (23,617 modules) ran on one core for minutes.

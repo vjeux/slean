@@ -853,17 +853,15 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// spec 044 FR31, FR53: what's suppressed is one race, and leaks of the two threads that a build's end doesn't wait for, each by the
+    /// spec 044 FR31, FR53: what's suppressed is no race, but leaks of the two threads that a build's end doesn't wait for, each by the
     /// whole name of the function that starts it. (A part of a name silences the leak of every thread that such a thread starts, too:
     /// the names of its closures have the function in them.) And each function is there by that name, and starts a thread itself. (Dec 27: the
     /// one that starts the workers had been given another name, and the check, which a release alone asks, called each worker of a build that
     /// was done a leak.)
     #[test]
-    fn suppressions_name_one_race_and_two_threads() {
+    fn suppressions_name_two_threads() {
         let text = include_str!("../session-stress.tsan.supp");
-        let lines: Vec<&str> = text.lines().filter(|l| !l.starts_with('#')).collect();
-        let (race, threads) = lines.split_first().unwrap();
-        assert_eq!(*race, "race:crossbeam_deque::deque::Buffer");
+        let threads: Vec<&str> = text.lines().filter(|l| !l.starts_with('#')).collect();
         assert_eq!(threads.len(), 4, "{threads:?}");
         for pair in threads.chunks(2) {
             let whole = |l: &str| Some(l.strip_prefix("thread:^")?.strip_suffix('$')?.to_string());

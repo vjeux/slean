@@ -14,14 +14,15 @@
 //! streams (FR7), and how it ended: `IO.Process.exit` called in it ends only it (FR10), with the
 //! code [`Session::run`] returns.
 
-use crate::ended::{Left, Share};
+use crate::ended::{Left, RanOn, Share};
 pub use crate::ended::{free_elsewhere, free_one as free_an_ended_session, on_session_end};
 use crate::lean::*;
+use slean_base::desks;
 use slean_base::file::Place;
 use slean_base::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
 use std::any::Any;
 use std::cell::RefCell;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU8, AtomicU64, AtomicUsize, Ordering};
 
 /// spec 044 FR2: the bit of a reference cell's `m_other` that marks a global cell. A cell's header
@@ -199,6 +200,8 @@ struct Life {
 /// A session: what one module's run keeps for itself (spec 044).
 pub struct Session {
     id: u64,
+    /// spec 010 FR116: whose work it is that its threads share out.
+    run: Arc<desks::Run>,
     /// The session's own cell for each global cell it used, by the global cell's address, one
     /// reference held to each.
     cells: Mutex<HashMap<usize, usize>>,
@@ -241,8 +244,6 @@ pub struct Session {
     /// spec 010 FR77: how many workers stock Lean has for its tasks, if it is a module's ([`Session::workers`]);
     /// -1 where it isn't one, and 0 for `-j0`.
     workers: AtomicI64,
-    /// spec 010 FR58: how many threads its `lean` was told to use (`-j`), 0 where it wasn't.
-    threads: AtomicUsize,
     /// spec 044 FR57: how much of a stack its `lean` was told to use (`--tstack`), 0 where it wasn't.
     stack: AtomicUsize,
     /// spec 044 FR57: how large a stack its code asked for (`setThreadStackSize`), for the threads of its dedicated tasks; 0 where it didn't.
@@ -251,8 +252,8 @@ pub struct Session {
     reports: crate::reporting::Reports,
     /// spec 044 FR48: whether other runs share the process ([`Session::shares_process`]).
     shares: AtomicBool,
-    /// spec 044 FR58: the task manager's workers that ran something of it.
-    ran_on: Mutex<BTreeSet<usize>>,
+    /// spec 044 FR58: the task manager's workers that ran something of it, and the threads of the desks.
+    ran_on: Mutex<RanOn>,
     /// spec 044 FR58: its own share of what it leaves, until it's over; then whether somebody still has one.
     share: Mutex<(Option<Arc<Share>>, Weak<Share>)>,
     /// spec 044 FR48: [`STAYS`], [`MAY_LEAVE`] or [`LEFT`].
@@ -299,8 +300,12 @@ impl Session {
         slean_base::env::runs_have_their_own(env_var);
         let share = Arc::new(Share::default());
         let others = Arc::downgrade(&share);
-        Arc::new(Session {
+        Arc::new_cyclic(|me: &std::sync::Weak<Session>| Session {
             id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
+            run: {
+                let me = me.clone();
+                desks::Run::new(move || Some(Arc::new(Work(me.upgrade()?)) as Arc<dyn desks::Runs>))
+            },
             cells: Mutex::new(HashMap::new()),
             locals: Mutex::new(HashMap::new()),
             streams: [
@@ -326,12 +331,11 @@ impl Session {
             interrupted: AtomicBool::new(false),
             stop: crate::stop::State::new(),
             workers: AtomicI64::new(-1),
-            threads: AtomicUsize::new(0),
             stack: AtomicUsize::new(0),
             asked_stack: AtomicUsize::new(0),
             reports: crate::reporting::Reports::default(),
             shares: AtomicBool::new(false),
-            ran_on: Mutex::new(BTreeSet::new()),
+            ran_on: Mutex::default(),
             share: Mutex::new((Some(share), others)),
             place: AtomicU8::new(STAYS),
             left_for: slean_base::sync::OnceLock::new(),
@@ -366,8 +370,12 @@ impl Session {
 
     /// spec 010 FR58: the session's `lean` was given `-j n`: what its threads spread takes at most `n` of them.
     pub(crate) fn set_threads(&self, n: usize) {
-        self.threads.store(n, Ordering::Relaxed);
-        slean_base::concurrency::keep_to(n);
+        self.run.keep_to(n);
+    }
+
+    /// spec 010 FR116: whose work it is that its threads hand in.
+    pub fn as_a_run(&self) -> &Arc<desks::Run> {
+        &self.run
     }
 
     /// spec 044 FR57: the session's `lean` was given `--tstack`: a thread of Lean's that begins to work for it from now on uses `size` bytes of its
@@ -451,6 +459,8 @@ impl Session {
     /// ([`Session::last_words`]).
     pub(crate) fn end_stopped(self: &Arc<Self>) {
         self.interrupt();
+        // (what of its work isn't over never will be: whoever waits for some of it in another session is told)
+        self.run.is_lost();
         self.drop_output();
         self.end_input();
         #[cfg(unix)]
@@ -464,6 +474,11 @@ impl Session {
     /// (`~task_manager`). Whether none is left. A task that waits for a promise isn't waited for: stock
     /// Lean's manager has it in no queue, and nothing may ever resolve the promise.
     pub fn wait_idle(&self, timeout: Option<std::time::Duration>) -> bool {
+        // (what it waits for may need this thread's place)
+        desks::rests(|| self.is_idle_within(timeout))
+    }
+
+    fn is_idle_within(&self, timeout: Option<std::time::Duration>) -> bool {
         let deadline = timeout.map(|t| std::time::Instant::now() + t);
         let mut life = lock(&self.life);
         while life.active > 0 {
@@ -609,7 +624,8 @@ impl Session {
                 }
                 None => crate::ended::keep(left),
             }
-            crate::task::tell_workers(&workers, crate::task::FORGETS);
+            // (what a desks' thread remembers of it went as that last lay down or began something of another run)
+            crate::task::tell_workers(&workers.of_tasks, crate::task::FORGETS);
         }
     }
 
@@ -892,18 +908,28 @@ impl Drop for Session {
 }
 
 /// A binding of a session (or of none) to the calling thread, undone when dropped, and how much of its stack the thread had before.
-pub(crate) struct Bound(Option<Arc<Session>>, Option<slean_base::stack::Before>);
+pub(crate) struct Bound(
+    Option<Arc<Session>>,
+    Option<slean_base::stack::Before>,
+    // (what the thread was in, for the desks: spec 010 FR116)
+    Option<desks::In>,
+);
 
 impl Bound {
     fn new(s: Option<Arc<Session>>) -> Bound {
+        let run = desks::In::from(s.as_ref().map(|s| s.run.clone()));
+        Bound::with(s, run)
+    }
+
+    fn with(s: Option<Arc<Session>>, run: desks::In) -> Bound {
         let its = s.as_ref().map(|s| (s.id, s.stack.load(Ordering::Relaxed)));
-        let old = rebind(s);
+        let (old, was_in) = rebind(s, run);
         let before = match its {
             // (what goes on for the same session has what is left of its own, and what no session's is, of whatever is there)
             Some((id, size)) if old.as_ref().is_none_or(|old| old.id != id) => begin_on(size),
             _ => None,
         };
-        Bound(old, before)
+        Bound(old, before, Some(was_in))
     }
 }
 
@@ -931,18 +957,16 @@ pub(crate) fn stack() -> Option<usize> {
     (size != 0).then_some(size)
 }
 
-/// Binds `s`, or no session, to the calling thread: the binding it replaces.
-fn rebind(s: Option<Arc<Session>>) -> Option<Arc<Session>> {
+/// Binds `s`, or no session, to the calling thread, which is in `run` then: the binding it replaces, and what it was in.
+fn rebind(s: Option<Arc<Session>>, run: desks::In) -> (Option<Arc<Session>>, desks::In) {
     let id = s.as_ref().map_or(0, |s| s.id);
-    let threads = s.as_ref().map_or(0, |s| s.threads.load(Ordering::Relaxed));
     // spec 044 FR10: what a signal handler reads names a session `CURRENT` holds, or none
     crate::stop::bound(std::ptr::null());
     let here = s.as_ref().map_or(std::ptr::null(), Arc::as_ptr);
     let old = CURRENT.with(|c| std::mem::replace(&mut *c.borrow_mut(), s));
     crate::stop::bound(here);
     slean_base::session_cache::follow(id);
-    slean_base::concurrency::keep_to(threads);
-    old
+    (old, desks::in_run(run))
 }
 
 impl Drop for Bound {
@@ -950,7 +974,8 @@ impl Drop for Bound {
         if let Some(before) = self.1 {
             slean_base::stack::back(before);
         }
-        drop(rebind(self.0.take()));
+        let was_in = self.2.take().expect("there until this");
+        drop(rebind(self.0.take(), was_in));
     }
 }
 
@@ -964,9 +989,47 @@ pub fn bind(s: Arc<Session>) -> impl Drop {
 pub fn carry<T>(f: impl FnOnce() -> T) -> impl FnOnce() -> T {
     let session = current();
     move || {
-        let _bound = session.map(bind);
+        // (whoever starts it waits for it, in no `rests`: so it's there besides those that the run was given, spec 010 FR116)
+        let beside = |s: Arc<Session>| {
+            let run = desks::In::beside(Some(s.run.clone()));
+            Bound::with(Some(s), run)
+        };
+        let _bound = session.map(beside);
         f()
     }
+}
+
+/// spec 010 FR116: a session as the desks see it. What was handed in for it and isn't over has this, and so the session.
+struct Work(Arc<Session>);
+
+impl desks::Runs for Work {
+    fn within(&self, f: &mut dyn FnMut()) {
+        let _bound = task_enter(Some(&self.0));
+        f();
+    }
+
+    // (as one of its tasks: the session keeps what it holds until all of them are over)
+    fn is_begun(&self) {
+        self.0.task_queued();
+    }
+
+    fn is_done(&self) {
+        if self.0.task_ran() {
+            self.0.release();
+        }
+    }
+}
+
+/// What the desks' threads need of the runtime, said once.
+pub(crate) fn desks_know_the_runtime() {
+    #[cfg(unix)]
+    desks::as_a_stack_changes(crate::stack_overflow::note_stack);
+    desks::counts_heartbeats(
+        crate::alloc::get_num_heartbeats,
+        crate::alloc::set_heartbeats,
+    );
+    desks::as_one_leaves(a_desk_leaves);
+    desks::as_one_lets_go(a_desk_lets_go);
 }
 
 /// Whether a session is bound to the calling thread.
@@ -1345,7 +1408,9 @@ pub(crate) fn task_enter(s: Option<&Arc<Session>>) -> Option<Bound> {
     if s.is_some() {
         switch_thread_to(s);
     }
-    Some(Bound::new(s.cloned()))
+    // (Lean's threads for a run's tasks are there besides those that the run was given for slean's own work)
+    let run = desks::In::beside(s.map(|s| s.run.clone()));
+    Some(Bound::with(s.cloned(), run))
 }
 
 /// This thread runs something of `s` next, or has nothing to run.
@@ -1355,10 +1420,14 @@ fn switch_thread_to(s: Option<&Arc<Session>>) {
     if last == id {
         return;
     }
-    // (dropped once this worker has let go of what it remembers of it)
-    let _share = crate::task::this_worker().and_then(|w| {
+    // (dropped once this thread has let go of what it remembers of it)
+    let worker = crate::task::this_worker();
+    let desk = desks::this_one();
+    let _share = (worker.is_some() || desk.is_some()).then(|| {
         if let Some(s) = s {
-            lock(&s.ran_on).insert(w);
+            let mut ran_on = lock(&s.ran_on);
+            ran_on.of_tasks.extend(worker);
+            ran_on.of_desks.extend(desk);
         }
         let next = s.and_then(|s| lock(&s.share).0.clone());
         SHARE_OF_LAST.with(|l| l.replace(next))
@@ -1371,6 +1440,34 @@ fn switch_thread_to(s: Option<&Arc<Session>>) {
             f();
         }
     }
+}
+
+/// spec 010 FR116: a thread of the desks takes a piece of another session next, or one of none: it lets go of what it would let go of as it's bound to that ([`task_enter`]): what it
+/// remembers of its last session, and what its session caches have of the process's own. (What goes then may run a program's code, a `sync` task that waited for it: so that's asked
+/// again until nothing of a session's is there.)
+fn a_desk_leaves() {
+    loop {
+        switch_thread_to(None);
+        slean_base::session_cache::start_over();
+        if LAST_SESSION.get() == 0 {
+            return;
+        }
+    }
+}
+
+/// spec 044 FR58, spec 010 FR116: a thread of the desks has done what there was, or was told that others have freed what it made: it lets go of what it has ready for any other session
+/// besides ([`a_desk_leaves`]), and gives its free memory back, as at a thread's end.
+fn a_desk_lets_go() {
+    crate::task::run_idle_hooks();
+    for f in SLEEP_HOOKS.get().into_iter().flatten() {
+        f();
+    }
+    // (once more: it was done before these)
+    a_desk_leaves();
+    // (what a deep piece used of the stack)
+    #[cfg(target_os = "linux")]
+    crate::stack_overflow::give_back_stack();
+    crate::alloc::collect_all_free();
 }
 
 /// spec 044 FR58: this worker, which has nothing to run, lets go of what it remembers of the session whose work it last ran, if that has ended,

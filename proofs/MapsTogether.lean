@@ -32,8 +32,8 @@ here.
 | the same: back to the system | `engines/slean-rt-core/src/alloc.rs` `Pages::free` | `3842c321` |
 | the pages' own reference to each array | `engines/slean-olean-abi/src/import.rs` `Memory::map` | `c7ffa874` |
 | the pages, the arrays and the pieces, all of one import | `engines/slean-olean-abi/src/import.rs` `build_maps` | `4f2c37bb` |
-| the pieces: a map each | `engines/slean-olean-abi/src/import.rs` `by_names` | `a534c2c6` |
-| the same: a part of the buckets each | `engines/slean-olean-abi/src/import.rs` `by_parts` | `444cec88` |
+| the pieces: a map each | `engines/slean-olean-abi/src/import.rs` `by_names` | `cf9a066e` |
+| the same: a part of the buckets each | `engines/slean-olean-abi/src/import.rs` `by_parts` | `f4ffb532` |
 | `behind`: a cell leads to earlier ones | `engines/slean-olean-abi/src/import.rs` `new_cell` | `8c62d328` |
 | the same: to those of its list, which lies in its piece | `engines/slean-olean-abi/src/import.rs` `fill` | `a80e4641` |
 | the same | `engines/slean-olean-abi/src/import.rs` `fill_part` | `92338c63` |

@@ -31,7 +31,7 @@ old one too. `subsumesInfo` is any function `S` of what the map has when it's as
 | `Known.name` | `engines/slean-olean-abi/src/names.rs` `Known::add` | `d21b441e` |
 | `Known.name`: which name is there | `engines/slean-olean-abi/src/names.rs` `is_it` | `a38528fc` |
 | the same: two that are one | `engines/slean-olean-abi/src/names.rs` `is_same` | `ba678df5` |
-| `Entered`: whose arrays are apart | `engines/slean-olean-abi/src/names.rs` `Names::enter` | `dcb04d9e` |
+| `Entered`: whose arrays are apart | `engines/slean-olean-abi/src/names.rs` `Names::enter` | `93f1934d` |
 | `inCommon` | `engines/slean-olean-abi/src/names.rs` `Names::in_common` | `77a5e859` |
 | `those` | `engines/slean-olean-abi/src/names.rs` `Places::those` | `d2fae6da` |
 | `where?` | `engines/slean-olean-abi/src/names.rs` `Places::of` | `c1733226` |
@@ -45,13 +45,13 @@ old one too. `subsumesInfo` is any function `S` of what the map has when it's as
 | the same: in order | `engines/slean-olean-abi/src/import.rs` `told` | `28c54e40` |
 | `Map.find` | `engines/slean-olean-abi/src/import.rs` `Map::cell` | `b7110c47` |
 | which entries a map has | `engines/slean-olean-abi/src/import.rs` `build_maps` | `4f2c37bb` |
-| the same: of a file that runs beside others | `engines/slean-olean-abi/src/import.rs` `by_names` | `a534c2c6` |
-| the same: a module's constants | `engines/slean-olean-abi/src/import.rs` `constants` | `60b58a0a` |
+| the same: of a file that runs beside others | `engines/slean-olean-abi/src/import.rs` `by_names` | `cf9a066e` |
+| the same: a module's constants | `engines/slean-olean-abi/src/import.rs` `constants` | `ffdfcc6d` |
 | the same: what `const2ModIdx` has, a module's constants first | `engines/slean-olean-abi/src/import.rs` `with_ir` | `dda84276` |
 | `Filled.step`: what had a name before | `engines/slean-olean-abi/src/names.rs` `Parts::go_through` | `3c9c53b0` |
 | `Filled.step`: what goes in, and what's noted | `engines/slean-olean-abi/src/import.rs` `fill_part` | `92338c63` |
-| `together`, and what's settled behind it | `engines/slean-olean-abi/src/import.rs` `by_parts` | `444cec88` |
-| `part`, `partOf` | `engines/slean-olean-abi/src/names.rs` `Parts::of` | `85c47534` |
+| `together`, and what's settled behind it | `engines/slean-olean-abi/src/import.rs` `by_parts` | `f4ffb532` |
+| `part`, `partOf` | `engines/slean-olean-abi/src/names.rs` `Parts::of` | `d47f8aeb` |
 | `buckets_of_part` | `engines/slean-olean-abi/src/names.rs` `Parts::buckets` | `68160720` |
 | `firstInPart` | `engines/slean-olean-abi/src/names.rs` `Parts::first` | `c0d2fedc` |
 | `short`, `ofShort` | `engines/slean-base/src/buckets.rs` `Buckets::short` | `ba721122` |

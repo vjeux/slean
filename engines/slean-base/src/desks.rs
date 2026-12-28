@@ -1,0 +1,3985 @@
+//! spec 010 FR116: the one way in which slean's own code shares out work, waits for it, and starts threads.
+//!
+//! **What there is:**
+//! - [`each`], [`each_with`], [`both`]: many pieces of one kind, or two things. They borrow from the caller, who does them himself; whoever has nothing to do
+//!   cuts off half of what's left.
+//! - [`steps`]: many steps that borrow as well, each after some earlier ones: a pipeline over a file's blocks.
+//! - [`later`], [`after`]: begun as soon as somebody is free, and fetched later ([`Later::get`]). Whoever fetches one that nobody has begun does it himself.
+//! - [`promised`]: over as soon as anybody says so ([`Says::is`]): the end of a child, of a download, of a run whose thread was lost.
+//! - [`rests`]: a wait for anything else, said anywhere in the middle of a piece, on any thread. Another thread works meanwhile.
+//! - [`outside`]: a thread of its own, with a name and a reason, for what isn't work: it waits for something outside of the process, for all its life.
+//!
+//! Nobody says how many threads, how small a piece may be, or how long to wait.
+//!
+//! **How a place moves over:**
+//! 1. Threads that take the next index: `each(n, |i| …)`; the results come in order. With something of each thread's own (a decoder, a buffer):
+//!    `each_with(n, init, |own, i| …)`, which goes when its thread is done. Items may be tiny.
+//! 2. Two halves: `both(a, b)`, in a recursion as well. (A call costs 1 to 1.5 µs, by `what_a_call_costs` below; an item 6 to 20 ns. Where halves get smaller than
+//!    that, the recursion does them by itself.)
+//! 3. A thread that's started early and joined later: `let x = later(kind, f); … x.get()`. Dropped, it's done once somebody is free, and holds up nobody.
+//! 4. A stage that waits for another one's messages: there's no such thing here. With three stages, its step on block `k` is number `3 * k + 1` of [`steps`], and
+//!    needs `3 * k`, the block read, and `3 * k - 2`, itself on the block before. That one stage isn't too far ahead of another is said the same way.
+//!    Where nothing is borrowed: `after(&[&read[k], &names[k - 1]], kind, f)`.
+//!    And a piece that finds new ones calls `each` on them, in the piece: others help, and it's over with all that it found.
+//! 5. A wait on a condition variable, a pipe, a lock that's held for long: `rests(|| …)` around the wait and nothing else. It costs a thread for as long as it
+//!    lasts. Where many pieces may wait for one thing (memory that others give back), the rest of each is `after` a promise.
+//! 6. Whose run it is comes along, and so does "this is the install's own". What else a thread's variable says does by [`carries`], said once, where that variable is.
+//! 7. A least size, a number of threads, a pause: they go, with the comments that explained them.
+//! 8. A panic of a piece comes out of `each`, `both` and `get` once all pieces are over. (In a release a panic ends the run, as everywhere.) Something that another
+//!    run may have begun is fetched by [`Later::try_get`]: there's none if that run was ended in the middle of it. What nobody needs any more [`Later::gives_up`].
+//! 9. A piece that needs a deep stack says so, [`Kind::with_stack`], and finds just as much, whichever thread it's on.
+//! 10. Then delete the old way, in the same commit.
+//!
+//! **What comes first.** What needs a thread, since nobody does it where he is: a run, a module, any [`later`]; by rank, and of one rank the oldest. Only then help for those who are at
+//! their own work. So an endless [`each`] holds up nobody.
+//!
+//! **Who may hold what.** Whoever hands in work that he does himself as well may hold a lock meanwhile, if none of its pieces takes that. He waits for nobody but those who are at it: a
+//! thread that helps has let go of all that it kept of another run before it takes a piece, and what one leaves he does. For what he can't do himself (a run of its own, [`Kind::apart`],
+//! or what needs a deeper stack than he has) he waits without one.
+//!
+//! **Who may wait for what.** A piece may wait for work that it handed in itself, for a [`Later`] or a promise that doesn't wait for it, and by [`rests`] for
+//! what doesn't wait for it. While it waits it does pieces of just that, and of its own run alone. So on each stack every piece waits for the one above it, and
+//! nobody has something on his stack that others wait for and he doesn't need.
+//!
+//! **Whose work it is.** All that a thread hands in is of the [`Run`] that it's in, and counts for it: its number of threads (`-j n`), its heartbeats, what
+//! the run holds until it's over, and its end where one of its threads is lost.
+
+use crate::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
+use slean_os::lend::{Loan, lend};
+use std::any::Any;
+use std::cell::{Cell, OnceCell, RefCell};
+use std::collections::{BTreeMap, BinaryHeap};
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
+use std::rc::Rc;
+use std::sync::atomic::{
+    AtomicBool, AtomicI64, AtomicIsize, AtomicU64, AtomicUsize, Ordering, fence,
+};
+use std::sync::{Arc, Weak};
+use std::thread::Thread;
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// What's to be known of some work before it's begun, where that matters.
+#[derive(Clone, Copy, Default)]
+pub struct Kind {
+    stack: usize,
+    rank: u64,
+    memory: u64,
+    is_apart: bool,
+}
+
+impl Kind {
+    /// ([`Kind::with_rank`])
+    pub fn ranked(rank: u64) -> Kind {
+        Kind::default().with_rank(rank)
+    }
+
+    /// ([`Kind::with_stack`])
+    pub fn deep(stack: usize) -> Kind {
+        Kind::default().with_stack(stack)
+    }
+
+    /// How much other work waits behind it. Of what needs a thread the highest comes first, and of one rank the oldest; and so it is for help, once nothing needs a thread
+    /// ([`Level`]). What a piece hands in has that piece's rank at least.
+    pub fn with_rank(self, rank: u64) -> Kind {
+        let rank = rank.min(Level::FIRST - 1);
+        Kind { rank, ..self }
+    }
+
+    /// The bytes of stack that a piece may need, where it needs more than any thread has (2 MiB): it finds just as much, whichever thread it's on, so that "too
+    /// deep" comes at the same depth everywhere.
+    pub fn with_stack(self, stack: usize) -> Kind {
+        Kind { stack, ..self }
+    }
+
+    /// It's no part of the run that hands it in: a whole run, which binds its own session, or the process's own work, which no run is kept for. Only a thread of the desks
+    /// begins it, with nothing else on its stack, and never somebody who waits for it.
+    pub fn apart(self) -> Kind {
+        Kind {
+            is_apart: true,
+            ..self
+        }
+    }
+
+    /// Each thread at it holds so many bytes: no more threads come to help than there was room for as it began. That's a guess, and the last one of its kind: the
+    /// purse (step 4 of the design) takes it away. `concurrency-check` lets nobody new have it, and [`later`] doesn't look at it.
+    pub fn until_the_purse_holds(memory: u64) -> Kind {
+        Kind {
+            memory,
+            ..Kind::default()
+        }
+    }
+}
+
+/// How urgent something is, in one number. **What needs a thread comes before help, whatever their ranks:** what's lent to others its maker does himself, sooner or later, and
+/// a [`later`] nobody does unless a thread comes for it (nor what's lent by somebody who has too little stack for it). So a thread that's free takes those first, and one that helps leaves
+/// for any of them between two items. Else whoever calls [`each`] again and again, in whatever run, could hold up another run for good.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct Level(u64);
+
+impl Level {
+    const NEEDS_A_THREAD: u64 = 1 << 63;
+    /// The highest rank: what's to come before all that has one ([`Kind::with_rank`]). (With [`Level::above`] each level has a number, and nothing is 0.)
+    const FIRST: u64 = Level::NEEDS_A_THREAD - 2;
+
+    fn of(needs_a_thread: bool, rank: u64) -> Level {
+        let first = if needs_a_thread {
+            Level::NEEDS_A_THREAD
+        } else {
+            0
+        };
+        Level(first | rank)
+    }
+
+    /// The least number that says that something is above this ([`HIGHEST`]).
+    fn above(self) -> u64 {
+        self.0 + 1
+    }
+}
+
+// ---- Whose work it is -------------------------------------------------------------------------------------------------------------------------------
+
+/// What a run is to the desks (a module's session). None of these is called with a lock of the desks' held.
+pub trait Runs: Send + Sync {
+    /// `f`, with the calling thread in this run.
+    fn within(&self, f: &mut dyn FnMut());
+    /// Something of it was handed in that nobody may wait for: the run keeps what it holds until as many are over ([`Runs::is_done`]).
+    fn is_begun(&self);
+    fn is_done(&self);
+}
+
+/// Whose work something is: all that a thread hands in is of the run that it's in ([`in_run`]). Each piece carries it, and no thread begins one that is of
+/// another run than its own is ([`Pass`]).
+pub struct Run {
+    /// How many more threads may be at its work: `most` and 1, less each of its own that's in it and doesn't wait ([`In`]), and each that's about to come and help; and one
+    /// more for each that's there besides these, and waits.
+    room: AtomicIsize,
+    /// What `room` began with.
+    most: AtomicIsize,
+    /// How many of its pieces lie in the queue.
+    queued: AtomicUsize,
+    /// A thread of it stopped for good: nobody begins anything of it any more.
+    is_over: AtomicBool,
+    /// What was promised in it: over, once it is, as its threads can't say it any more.
+    promised: Mutex<Vec<Weak<Job>>>,
+    /// None for the process's own work.
+    is: Option<Arc<dyn Fn() -> Option<Arc<dyn Runs>> + Send + Sync>>,
+}
+
+/// As good as no bound.
+const ANY: isize = isize::MAX / 2;
+
+impl Run {
+    fn with(is: Option<Arc<dyn Fn() -> Option<Arc<dyn Runs>> + Send + Sync>>) -> Arc<Run> {
+        Arc::new(Run {
+            room: AtomicIsize::new(ANY + 1),
+            most: AtomicIsize::new(ANY),
+            queued: AtomicUsize::new(0),
+            is_over: AtomicBool::new(false),
+            promised: Mutex::default(),
+            is,
+        })
+    }
+
+    /// `is` gives what it is, for as long as that's there.
+    pub fn new(is: impl Fn() -> Option<Arc<dyn Runs>> + Send + Sync + 'static) -> Arc<Run> {
+        Run::with(Some(Arc::new(is)))
+    }
+
+    /// It was given `n` threads of its own (`-j n`), whoever is in it among them.
+    pub fn keep_to(&self, n: usize) {
+        let most = isize::try_from(n).unwrap_or(ANY).clamp(1, ANY) - 1;
+        let before = self.most.swap(most, Ordering::AcqRel);
+        self.room.fetch_add(most - before, Ordering::AcqRel);
+        self.has_more_room();
+    }
+
+    /// How many threads it has, the one that runs it among them; none where nobody said.
+    fn threads(&self) -> Option<usize> {
+        let most = self.most.load(Ordering::Relaxed);
+        (most < ANY).then_some(most.unsigned_abs() + 1)
+    }
+
+    /// Nobody waits for it any more, whatever its threads still do in it: they have no places from now on, and others work there. One that comes out of it has a place
+    /// again.
+    pub fn gives_its_places(&self) {
+        // (whoever enters it says so before he asks whether it's over: `in_run`)
+        fence(Ordering::SeqCst);
+        for desk in &DESKS[..USED.load(Ordering::Acquire)] {
+            desk.gives_its_place(number_of(self));
+        }
+        looks_for_one();
+    }
+
+    /// A thread of it was lost ([`is_lost`]), and so the run: nobody begins more of it, who waits for some of it in another run is told, and what its other threads are
+    /// still at takes no place.
+    pub fn is_lost(&self) {
+        self.is_over.store(true, Ordering::SeqCst);
+        self.gives_its_places();
+        let run = number_of(self);
+        let gone: Vec<_> = in_queue(|all| {
+            let ats: Vec<At> = all
+                .0
+                .get(&run)
+                .into_iter()
+                .flatten()
+                .map(|x| *x.0)
+                .collect();
+            ats.iter().filter_map(|at| all.takes(run, at)).collect()
+        });
+        gone.iter().for_each(|p| p.job.ends(Some(Failed::Lost)));
+        // (one that's promised after this finds the run over: `promised`)
+        let promised = std::mem::take(&mut *lock(&self.promised));
+        let promised = promised.iter().filter_map(Weak::upgrade);
+        promised.for_each(|job| job.ends(Some(Failed::Lost)));
+        looks_again();
+    }
+
+    /// `job` was promised in it, or is up to it.
+    fn promises(&self, job: &Arc<Job>) {
+        let mut all = lock(&self.promised);
+        // (now and then those go that nobody has any more)
+        if all.len() == all.capacity() {
+            all.retain(|j| j.strong_count() > 0);
+        }
+        all.push(Arc::downgrade(job));
+        drop(all);
+        if self.is_over.load(Ordering::SeqCst) {
+            job.ends(Some(Failed::Lost));
+        }
+    }
+
+    fn has_room(&self) -> bool {
+        self.room.load(Ordering::Relaxed) > 0
+    }
+
+    /// So many of its threads are at something else, or at nothing.
+    fn gives(&self, n: isize) {
+        self.room.fetch_add(n, Ordering::AcqRel);
+        self.has_more_room();
+    }
+
+    fn has_more_room(&self) {
+        if self.most.load(Ordering::Relaxed) >= ANY {
+            // (it always has)
+            return;
+        }
+        // (the room is given back before this looks: [`Queue::puts`])
+        fence(Ordering::SeqCst);
+        if self.queued.load(Ordering::Acquire) > 0 {
+            // (what of it lies there may begin now)
+            in_queue(|_| ());
+        }
+        looks_for_one();
+    }
+}
+
+thread_local! {
+    /// The run that this thread is in now: said by whoever binds a session to it, and by nobody else.
+    static RUN: RefCell<Option<Arc<Run>>> = const { RefCell::new(None) };
+}
+
+/// What a thread is in: a run, or none.
+pub struct In {
+    run: Option<Arc<Run>>,
+    /// Whether it's one of the threads that the run was given ([`Run::keep_to`]). Lean's own, for its tasks, are there besides these, as in Lean's runtime.
+    is_one_of_its: bool,
+    /// Whether it does something there now ([`HAS_ROOM`]).
+    is_at_work: bool,
+}
+
+impl From<Option<Arc<Run>>> for In {
+    fn from(run: Option<Arc<Run>>) -> In {
+        In {
+            run,
+            is_one_of_its: true,
+            is_at_work: true,
+        }
+    }
+}
+
+impl In {
+    /// For a thread that a run has besides those that it was given.
+    pub fn beside(run: Option<Arc<Run>>) -> In {
+        In {
+            is_one_of_its: false,
+            ..In::from(run)
+        }
+    }
+}
+
+thread_local! {
+    /// Whether this thread is at work in the run that it's in, and doesn't rest there: then it has one of its places ([`Run::room`]), or one that it has brought along.
+    static HAS_ROOM: Cell<bool> = const { Cell::new(true) };
+    /// ([`In::is_one_of_its`])
+    static IS_ONE_OF_ITS: Cell<bool> = const { Cell::new(true) };
+}
+
+/// From now on the calling thread is in that run, or in none; what it was in comes back. (Whoever says so gives that back at the end.) It has a place in the run that it's in
+/// and in no other: what the one before has handed in goes on without it.
+pub fn in_run(to: impl Into<In>) -> In {
+    let to = to.into();
+    let (was, is) = (here(), to.run.clone().unwrap_or_else(nobodys));
+    let before = In {
+        run: RUN.replace(to.run),
+        is_one_of_its: IS_ONE_OF_ITS.get(),
+        is_at_work: HAS_ROOM.get(),
+    };
+    if Arc::ptr_eq(&was, &is) {
+        // (it goes on as what it is there)
+        return before;
+    }
+    let is_free = desk_here().is_some_and(|desk| desk.is_in(&is));
+    IS_ONE_OF_ITS.set(to.is_one_of_its);
+    HAS_ROOM.set(to.is_at_work);
+    if to.is_one_of_its && to.is_at_work {
+        // (it doesn't wait for a place there: there may be one more at work for a moment)
+        is.room.fetch_sub(1, Ordering::AcqRel);
+    }
+    if before.is_one_of_its && before.is_at_work {
+        was.gives(1);
+    }
+    if is_free {
+        looks_for_one();
+    }
+    before
+}
+
+/// The process's own work is a run, too.
+fn nobodys() -> Arc<Run> {
+    static NOBODYS: OnceLock<Arc<Run>> = OnceLock::new();
+    NOBODYS.get_or_init(|| Run::with(None)).clone()
+}
+
+/// The run that the calling thread is in.
+fn here() -> Arc<Run> {
+    RUN.with_borrow(Clone::clone).unwrap_or_else(nobodys)
+}
+
+/// How many threads that one was given ([`Run::keep_to`]), if it was.
+pub(crate) fn threads_of_this_run() -> Option<usize> {
+    RUN.with_borrow(|run| run.as_ref().and_then(|run| run.threads()))
+}
+
+/// That the calling thread may begin pieces of a job. Nothing is begun without one ([`works_at`]), and there are two ways to get it.
+struct Pass(());
+
+impl Pass {
+    /// For a thread of the desks that has nothing on its stack: it goes into whatever run that is.
+    fn at_the_bottom(_: &Bottom) -> Pass {
+        Pass(())
+    }
+
+    /// For a thread in the middle of something that waits for `this`, by the run that it's in now: one that goes to another run's work lets go of all that it keeps of this one, and
+    /// takes this one with it where it overflows its stack there. What it lends itself it does on whatever stack it has, also what another one has left of that: whether it can was settled
+    /// as it handed that in.
+    fn for_one_who_waits(job: &Job, this: &Job) -> Option<Pass> {
+        let is_its_own = !job.needs_a_thread && std::ptr::eq(job, this);
+        let has_enough = || is_its_own || fits(&job.kind) || job.is_refused.load(Ordering::Acquire);
+        let may = Arc::ptr_eq(&here(), &job.whose) && !job.kind.is_apart && has_enough();
+        may.then_some(Pass(()))
+    }
+}
+
+/// (Only [`sits`] has one.)
+struct Bottom(());
+
+// ---- Pieces -----------------------------------------------------------------------------------------------------------------------------------------
+
+/// Some of a job's items, that one thread is at. Whoever is free cuts from it.
+struct Piece {
+    job: Arc<Job>,
+    /// The next item and the end, in one word: both are read and changed together. The one only grows and the other only gets less, so no value comes twice.
+    range: AtomicU64,
+    /// Whether it's none of that, but all that can begin of [`steps`] ([`Job::ready`]).
+    is_the_list: bool,
+    /// Where in the queue it lies, if it does: written with the queue's lock held.
+    at: Mutex<Option<At>>,
+    /// Whether its maker has it on his desk until all is over (a list alone), so that whoever looks finds it there.
+    is_on_a_desk: AtomicBool,
+}
+
+const fn range(from: u32, to: u32) -> u64 {
+    (from as u64) << 32 | to as u64
+}
+
+/// The next item and the end.
+const fn ends(r: u64) -> (u32, u32) {
+    ((r >> 32) as u32, r as u32)
+}
+
+impl Piece {
+    fn new(job: &Arc<Job>, from: u32, to: u32) -> Arc<Piece> {
+        Arc::new(Piece {
+            job: job.clone(),
+            range: AtomicU64::new(range(from, to)),
+            is_the_list: false,
+            at: Mutex::new(None),
+            is_on_a_desk: AtomicBool::new(false),
+        })
+    }
+
+    fn the_list(job: &Arc<Job>) -> Arc<Piece> {
+        Arc::new(Piece {
+            job: job.clone(),
+            range: AtomicU64::new(0),
+            is_the_list: true,
+            at: Mutex::new(None),
+            is_on_a_desk: AtomicBool::new(false),
+        })
+    }
+
+    /// Changes the range to what `f` makes of it, if that's anything: what it was.
+    fn changes(&self, f: impl Fn(u32, u32) -> Option<u64>) -> Option<(u32, u32)> {
+        let new = |r| {
+            let (from, to) = ends(r);
+            (from < to).then(|| f(from, to)).flatten()
+        };
+        let was = (self.range).try_update(Ordering::AcqRel, Ordering::Relaxed, new);
+        was.ok().map(ends)
+    }
+
+    /// The next item, which is the caller's.
+    #[inline]
+    fn next(&self) -> Option<usize> {
+        if self.is_the_list {
+            return self.job.ready.first().map(|i| i as usize);
+        }
+        let was = self.changes(|from, to| Some(range(from + 1, to)));
+        was.map(|(from, _)| from as usize)
+    }
+
+    /// Half of what's left, for somebody else.
+    fn cut(self: &Arc<Piece>) -> Option<Arc<Piece>> {
+        if self.is_the_list {
+            // (whoever comes takes one after the other)
+            return (!self.is_empty()).then(|| self.clone());
+        }
+        let half = |from: u32, to: u32| (to - from).div_ceil(2);
+        let (from, to) = self.changes(|from, to| Some(range(from, to - half(from, to))))?;
+        Some(Piece::new(&self.job, to - half(from, to), to))
+    }
+
+    /// All that's left, as a piece of its own.
+    fn takes_all(&self) -> Option<Arc<Piece>> {
+        let (from, to) = self.changes(|_, _| Some(0))?;
+        Some(Piece::new(&self.job, from, to))
+    }
+
+    fn is_empty(&self) -> bool {
+        if self.is_the_list {
+            return self.job.ready.count.load(Ordering::Acquire) == 0;
+        }
+        let (from, to) = ends(self.range.load(Ordering::Acquire));
+        from >= to
+    }
+}
+
+/// The items that one thread gets of a job. (The count is the thread's, not the piece's: two may have one piece, whoever took it from the queue and whoever
+/// fetches it.)
+struct Items {
+    lies: Rc<Lies>,
+    job: Arc<Job>,
+    begun: Cell<usize>,
+    /// Of a thread of the desks: it leaves the rest to others for what's above this.
+    helps: Option<Level>,
+    /// Whether the piece was another's, or lay in the queue.
+    is_cut: bool,
+}
+
+impl Items {
+    /// The next one: of the piece, or of what others of the same job have left. So whatever a thread has for itself is made once for a job.
+    #[inline]
+    fn next(&self) -> Option<usize> {
+        if let Some(level) = self.helps
+            && self.begun.get() > 0
+            && self.is_wanted_elsewhere(level)
+        {
+            self.leaves();
+            return None;
+        }
+        let next = self.lies.with(|piece| piece.next());
+        let i = next.or_else(|| self.next_of_others())?;
+        self.begun.set(self.begun.get() + 1);
+        // (the piece that this thread cut lies on its own desk by now: what's left of it is for others, and nobody else says so)
+        if self.is_cut && self.begun.get() == 1 {
+            arrives();
+            looks_for_one();
+        }
+        Some(i)
+    }
+
+    /// Whether a thread that helps should leave this between two items: for something more urgent, because one too many is at work, or because nobody needs it
+    /// any more.
+    #[inline]
+    fn is_wanted_elsewhere(&self, level: Level) -> bool {
+        is_outranked(level)
+            || places().count > most()
+            || self.job.whose.is_over.load(Ordering::Relaxed)
+    }
+
+    /// What's left here is for whoever is free next, or for its maker, if he waits by now: the others may need what he holds before they can come ([`is_another_s`]).
+    #[cold]
+    fn leaves(&self) {
+        let piece = self.lies.with(Clone::clone);
+        let is_there = match piece.takes_all() {
+            Some(rest) => queues(rest),
+            // (its maker's desk has it, and he does it. Or he has none, or too little stack to do it: then it's for whoever comes next)
+            None if !piece.is_empty() => {
+                match self.job.needs_a_thread || !piece.is_on_a_desk.load(Ordering::Acquire) {
+                    true => queues_once(piece),
+                    false => Ok(()),
+                }
+            }
+            None => return,
+        };
+        if is_there.is_err() {
+            return self.job.ends(Some(Failed::Lost));
+        }
+        // (after it's there, [`wait_for`]; and before others are woken, which can take a while where the system gives none)
+        self.job.wakes_who_waits();
+        wakes();
+    }
+
+    #[cold]
+    fn next_of_others(&self) -> Option<usize> {
+        // (one item each: there are no others. And a list has all that there is)
+        if !matches!(self.job.does, Does::Lent(_)) || self.lies.with(|piece| piece.is_the_list) {
+            return None;
+        }
+        loop {
+            let queued = || self.job.takes_queued();
+            let more = cut_from_a_desk(Looks::Within(&self.job)).or_else(queued)?;
+            let i = more.next();
+            self.lies.is_now(more);
+            looks_for_one();
+            // (somebody may have cut all of it by now)
+            if i.is_some() {
+                return i;
+            }
+        }
+    }
+}
+
+// ---- Jobs -------------------------------------------------------------------------------------------------------------------------------------------
+
+/// How a job's pieces are done.
+enum Does {
+    /// By what its caller lends.
+    Lent(Arc<Loan<Items>>),
+    /// One item, once.
+    Own(Mutex<Option<Box<dyn FnOnce() + Send>>>),
+    /// By nobody here: somebody says that it's over.
+    Promised,
+}
+
+/// Those of a job's steps that can begin, the lowest first.
+#[derive(Default)]
+struct Ready {
+    count: AtomicUsize,
+    all: Mutex<BinaryHeap<std::cmp::Reverse<u32>>>,
+}
+
+impl Ready {
+    fn first(&self) -> Option<u32> {
+        if self.count.load(Ordering::Acquire) == 0 {
+            return None;
+        }
+        let mut all = lock(&self.all);
+        let first = all.pop();
+        self.count.store(all.len(), Ordering::Release);
+        first.map(|i| i.0)
+    }
+
+    fn come(&self, these: impl Iterator<Item = u32>) {
+        let mut all = lock(&self.all);
+        all.extend(these.map(std::cmp::Reverse));
+        self.count.store(all.len(), Ordering::Release);
+    }
+}
+
+/// Why something is over that nobody came to the end of.
+enum Failed {
+    /// (in a build that unwinds)
+    Panic(Box<dyn Any + Send>),
+    /// Its thread stopped for good ([`is_lost`]), or its run did.
+    Lost,
+    /// All who could say what was promised are gone.
+    Unsaid,
+    /// It needs a thread of the desks for itself ([`Kind::is_apart`]), and the system gives none.
+    Refused,
+}
+
+impl Failed {
+    /// Whoever waited for it in the same run ends as well.
+    fn goes_on(self) -> ! {
+        match self {
+            Failed::Panic(p) => resume_unwind(p),
+            Failed::Lost => {
+                crate::panic::ends_with_its_run("a thread that worked on this was lost")
+            }
+            Failed::Unsaid => panic!("this was promised, and nobody said it"),
+            Failed::Refused => panic!("{}", crate::thread::REFUSED),
+        }
+    }
+}
+
+/// Work that somebody waits for as a whole.
+struct Job {
+    does: Does,
+    /// (its rank at least that of the work that it was made in)
+    kind: Kind,
+    whose: Arc<Run>,
+    /// Nobody does it where he is: neither who made it, nor (as far as anybody knows) who waits for it ([`Level`]).
+    needs_a_thread: bool,
+    /// Whether the run counts it ([`Runs::is_begun`]), and hasn't been told that it's over.
+    is_counted: AtomicBool,
+    /// How many more threads there's memory for, by what there was as it began ([`Kind::until_the_purse_holds`]).
+    room: Option<AtomicIsize>,
+    /// How many pieces of it lie in the queue.
+    queued: AtomicUsize,
+    /// (of [`steps`] alone)
+    ready: Ready,
+    /// Whether the system gave no thread for it while somebody waited: he does it, on the stack that he has.
+    is_refused: AtomicBool,
+    /// How many of its items aren't over.
+    left: AtomicUsize,
+    /// The job in one of whose items it was made, and how many there are up there.
+    above: Option<Arc<Job>>,
+    depth: usize,
+    marks: Marks,
+    /// The heartbeats of those who did some of it for its maker.
+    heartbeats: AtomicU64,
+    ends: Mutex<Ends>,
+}
+
+/// What a job's end goes by.
+#[derive(Default)]
+struct Ends {
+    is_over: bool,
+    /// What its run is, until it's over. (None from the start where nobody can say it: a run that's only a number of threads.)
+    run: Option<Arc<dyn Runs>>,
+    /// Who waits for it.
+    waiting: Vec<Thread>,
+    /// What can begin once it's over ([`after`]).
+    next: Vec<Arc<Held>>,
+    failed: Option<Failed>,
+}
+
+/// One that waits for others to be over ([`after`]).
+struct Held {
+    piece: Arc<Piece>,
+    /// For how many still, and one more until all are noted.
+    waits: AtomicUsize,
+    /// These, until all are over.
+    needs: Mutex<Vec<Arc<Held>>>,
+}
+
+impl Held {
+    /// One that it waited for is over: its piece, if that was the last one and nobody has begun it.
+    fn one_less(&self) -> Option<Arc<Piece>> {
+        if self.waits.fetch_sub(1, Ordering::AcqRel) > 1 {
+            return None;
+        }
+        drop(std::mem::take(&mut *lock(&self.needs)));
+        (!self.piece.is_empty()).then(|| self.piece.clone())
+    }
+}
+
+/// How many more threads may be at something.
+fn takes_one(of: &AtomicIsize) -> bool {
+    let take = |n: isize| (n > 0).then_some(n - 1);
+    of.try_update(Ordering::AcqRel, Ordering::Relaxed, take)
+        .is_ok()
+}
+
+impl Job {
+    fn new(does: Does, kind: Kind, items: usize) -> Job {
+        let whose = if kind.is_apart { nobodys() } else { here() };
+        let (is_lent, above) = match does {
+            Does::Lent(_) => (true, CURRENT.with_borrow(Clone::clone)),
+            Does::Own(_) | Does::Promised => (false, None),
+        };
+        // (What no piece hands in comes before all that waits, where its thread is there and at it. One with too little stack for it waits, and another one has his place: so that holds up
+        // nobody else's either. What waits by itself has the rank of who made it, at least.)
+        let least = CURRENT.with_borrow(|c| c.as_ref().map(|job| job.kind.rank));
+        let least = least.unwrap_or(if is_lent { Level::FIRST } else { 0 });
+        let kind = Kind {
+            rank: kind.rank.max(least),
+            memory: if is_lent { kind.memory } else { 0 },
+            ..kind
+        };
+        // (one with too little stack for it waits for those that have enough; what says nothing is his own code, as if he called it)
+        let needs_a_thread = !is_lent || !is_mine(&kind);
+        // (nobody works at a promise, and the run may keep it itself)
+        let is_promise = matches!(does, Does::Promised);
+        let run = whose
+            .is
+            .as_ref()
+            .filter(|_| !is_promise)
+            .and_then(|is| is());
+        Job {
+            does,
+            kind,
+            whose,
+            needs_a_thread,
+            is_counted: AtomicBool::new(false),
+            room: (kind.memory > 0).then(|| {
+                let all = isize::try_from(crate::mem::available() / kind.memory).unwrap_or(ANY);
+                // (its maker is one of them, where he can do it; one does it in any case)
+                AtomicIsize::new((all - 1).max(isize::from(needs_a_thread)))
+            }),
+            queued: AtomicUsize::new(0),
+            ready: Ready::default(),
+            is_refused: AtomicBool::new(false),
+            left: AtomicUsize::new(items),
+            depth: above.as_ref().map_or(0, |job| job.depth + 1),
+            above,
+            marks: if kind.is_apart {
+                Marks::none()
+            } else {
+                Marks::here()
+            },
+            heartbeats: AtomicU64::new(0),
+            ends: Mutex::new(Ends {
+                run,
+                ..Ends::default()
+            }),
+        }
+    }
+
+    /// How urgent it is in the queue. (What lies on a desk is for whoever wants to help: [`Level::of`] with false.)
+    fn level(&self) -> Level {
+        Level::of(self.needs_a_thread, self.kind.rank)
+    }
+
+    fn is_over(&self) -> bool {
+        // (that all items are done is enough, and `ends` may not say so yet: whoever says it is about to)
+        self.left.load(Ordering::Acquire) == 0 || lock(&self.ends).is_over
+    }
+
+    /// Whether it's `other`, or was made by one of its items, or by one of such a one's.
+    fn is_of(&self, other: &Job) -> bool {
+        let mut at = Some(self);
+        while let Some(job) = at.filter(|job| job.depth >= other.depth) {
+            if std::ptr::eq(job, other) {
+                return true;
+            }
+            at = job.above.as_deref();
+        }
+        false
+    }
+
+    /// `n` of its items are over.
+    fn done(&self, n: usize) {
+        if n > 0 && self.left.fetch_sub(n, Ordering::AcqRel) == n {
+            self.ends(None);
+        }
+    }
+
+    /// It's over, once: who waits goes on, and what comes after it begins. Or is over as well, and what comes after that, where their run was lost: one after the other, since a
+    /// chain of them may be as long as a file.
+    fn ends(&self, failed: Option<Failed>) {
+        let mut over = self.is_over_now(failed);
+        while let Some(held) = over.pop() {
+            match held.one_less().map(queues) {
+                Some(Ok(())) => wakes(),
+                Some(Err(piece)) => over.extend(piece.job.is_over_now(Some(Failed::Lost))),
+                None => {}
+            }
+        }
+    }
+
+    /// The same, but for what comes after it.
+    fn is_over_now(&self, failed: Option<Failed>) -> Vec<Arc<Held>> {
+        let mut ends = lock(&self.ends);
+        if ends.is_over {
+            return Vec::new();
+        }
+        ends.is_over = true;
+        if let Some(failed) = failed {
+            ends.failed.get_or_insert(failed);
+        }
+        let waiting = std::mem::take(&mut ends.waiting);
+        let next = std::mem::take(&mut ends.next);
+        // (who still has this doesn't keep the run for it, and nobody begins a piece of it: `work`)
+        let run = ends.run.take();
+        drop(ends);
+        if let Some(run) = run.filter(|_| self.is_counted.swap(false, Ordering::AcqRel)) {
+            run.is_done();
+        }
+        waiting.iter().for_each(Thread::unpark);
+        next
+    }
+
+    fn failed(&self) -> Option<Failed> {
+        lock(&self.ends).failed.take()
+    }
+
+    /// Somebody has left something of it, which is there for whoever waits.
+    fn wakes_who_waits(&self) {
+        let waiting = std::mem::take(&mut lock(&self.ends).waiting);
+        waiting.iter().for_each(Thread::unpark);
+    }
+
+    /// The calling thread is unparked once it's over, or once somebody has left something of it. Whether it's over already.
+    fn notes_who_waits(&self) -> bool {
+        let me = std::thread::current();
+        let mut ends = lock(&self.ends);
+        if !ends.is_over && ends.waiting.iter().all(|t| t.id() != me.id()) {
+            ends.waiting.push(me);
+        }
+        ends.is_over
+    }
+
+    fn has_room(&self) -> bool {
+        let has = |room: &AtomicIsize| room.load(Ordering::Relaxed) > 0;
+        self.whose.has_room() && self.room.as_ref().is_none_or(has)
+    }
+
+    /// Whether one more thread may work at it, which does then: the place is kept for it until it's in that run ([`Job::is_there`]).
+    fn takes_room(&self) -> bool {
+        if !takes_one(&self.whose.room) {
+            return false;
+        }
+        if !self.room.as_ref().is_none_or(takes_one) {
+            self.whose.room.fetch_add(1, Ordering::AcqRel);
+            return false;
+        }
+        true
+    }
+
+    /// One that took a place to help is in the run now, and has its place there, or doesn't come: the one that was kept for it is free.
+    fn is_there(&self) {
+        self.whose.gives(1);
+    }
+
+    /// One that came to help is gone. (Its place in the run went as it left that.)
+    fn is_left(&self) {
+        let Some(room) = &self.room else { return };
+        room.fetch_add(1, Ordering::AcqRel);
+        // (as in [`Run::has_more_room`])
+        fence(Ordering::SeqCst);
+        if self.queued.load(Ordering::Acquire) > 0 {
+            in_queue(|_| ());
+        }
+        looks_for_one();
+    }
+
+    /// One of its pieces that lie in the queue.
+    fn takes_queued(&self) -> Option<Arc<Piece>> {
+        let any = self.queued.load(Ordering::Acquire) > 0;
+        let its = |p: &Piece| std::ptr::eq(&*p.job, self) && !p.is_empty();
+        let run = number_of(&self.whose);
+        any.then(|| in_queue(|all| all.first_of(run, its).and_then(|at| all.takes(run, &at))))
+            .flatten()
+    }
+}
+
+// ---- What comes along --------------------------------------------------------------------------------------------------------------------------------
+
+/// Runs a function where a mark of the thread that made the work holds.
+pub type Under = Arc<dyn Fn(&mut dyn FnMut()) + Send + Sync>;
+
+/// Gives the calling thread's mark; none where there's nothing to say.
+pub type Marker = fn() -> Option<Under>;
+
+static MARKERS: Slots<Marker> = Slots::new();
+
+/// Every piece runs with what `mark` says on the thread that made it, beside its run ([`Runs::within`]). Said once, before the first piece that needs it.
+pub fn carries(mark: Marker) {
+    MARKERS.has(mark, |a, b| std::ptr::fn_addr_eq(*a, *b));
+}
+
+/// A few things that are set once and stay, for whoever asks without a lock.
+struct Slots<T>([OnceLock<T>; 8]);
+
+impl<T> Slots<T> {
+    const fn new() -> Slots<T> {
+        Slots([const { OnceLock::new() }; 8])
+    }
+
+    fn has(&self, t: T, is_same: impl Fn(&T, &T) -> bool) {
+        let mut t = Some(t);
+        for slot in &self.0 {
+            let there = slot.get_or_init(|| t.take().expect("kept until a slot has it"));
+            if t.as_ref().is_none_or(|t| is_same(t, there)) {
+                return;
+            }
+        }
+        panic!("more than there's room for");
+    }
+
+    fn each(&self) -> impl Iterator<Item = &T> {
+        self.0.iter().map_while(OnceLock::get)
+    }
+}
+
+struct Marks {
+    /// This is an install's own work ([`crate::fsgate`]).
+    is_exempt: bool,
+    others: Vec<Under>,
+}
+
+impl Marks {
+    /// (a run has its own)
+    fn none() -> Marks {
+        Marks {
+            is_exempt: false,
+            others: Vec::new(),
+        }
+    }
+
+    fn here() -> Marks {
+        Marks {
+            is_exempt: crate::fsgate::is_exempt(),
+            others: MARKERS.each().filter_map(|m| m()).collect(),
+        }
+    }
+
+    /// `f` with all of them.
+    fn with(&self, f: &mut dyn FnMut()) {
+        fn go(all: &[Under], f: &mut dyn FnMut()) {
+            match all.split_first() {
+                None => f(),
+                Some((first, rest)) => first(&mut || go(rest, f)),
+            }
+        }
+        crate::fsgate::with_exempt(self.is_exempt, || go(&self.others, f));
+    }
+}
+
+/// How a thread's heartbeats are read and set.
+type Heartbeats = (fn() -> u64, fn(u64));
+static HEARTBEATS: OnceLock<Heartbeats> = OnceLock::new();
+
+/// By what Lean's code counts how long it works. Whoever hands in what he waits for ([`each`], [`both`], [`steps`]) is charged for all of it, whichever threads did it; a
+/// [`later`] has a count of its own, as a task has.
+pub fn counts_heartbeats(get: fn() -> u64, set: fn(u64)) {
+    let _ = HEARTBEATS.set((get, set));
+}
+
+/// What `f` takes, and the thread's own count is as before.
+fn heartbeats_of(f: impl FnOnce()) -> u64 {
+    let Some((get, set)) = HEARTBEATS.get() else {
+        f();
+        return 0;
+    };
+    let before = get();
+    set(0);
+    f();
+    let took = get();
+    set(before);
+    took
+}
+
+// ---- The desks --------------------------------------------------------------------------------------------------------------------------------------
+
+/// The pieces that a thread is at, the oldest first: an item of one may make another job, whose piece lies on top. (Each on a cache line of its own: its
+/// owner writes there all the time.)
+#[repr(align(128))]
+struct Desk {
+    /// How many lie there. (Whoever looks for work reads this alone, of nearly all.)
+    count: AtomicUsize,
+    pieces: Mutex<Pieces>,
+    is_somebodys: AtomicBool,
+    /// Whether its thread stays where it is for good, and nobody has looked after that ([`looks_again`]).
+    is_lost: AtomicBool,
+    /// Whether its own thread has the lock of `pieces`, or is about to: one that's lost with it has it for good.
+    is_its_owners: AtomicBool,
+    /// What [`PLACES`] has of its thread ([`Place`]), and the run that the thread is in: so that whoever ends that run can give the place away.
+    place: AtomicU64,
+    run: AtomicUsize,
+}
+
+/// What [`PLACES`] has of a thread, in one word.
+#[derive(Clone, Copy)]
+struct Place {
+    /// 1 for one of the desks' at work, and less or more as it waits or works beside others.
+    count: i16,
+    /// Whether it's one of the desks' threads ([`AT_WORK`]).
+    is_desks: bool,
+    /// It was given away: the thread's own count ([`COUNTED`]) goes on, and holds again once it comes out of that run.
+    is_gone: bool,
+    /// How often the thread has gone from one run to another: who gives a place away means the run that he has read.
+    turn: u64,
+}
+
+impl Place {
+    const fn word(self) -> u64 {
+        self.count as u16 as u64
+            | (self.is_desks as u64) << 16
+            | (self.is_gone as u64) << 17
+            | self.turn << 18
+    }
+
+    const fn of(word: u64) -> Place {
+        Place {
+            count: word as u16 as i16,
+            is_desks: word >> 16 & 1 == 1,
+            is_gone: word >> 17 & 1 == 1,
+            turn: word >> 18,
+        }
+    }
+}
+
+impl Desk {
+    /// `f`, by the desk's own thread, with what lies there.
+    fn has_its_own<R>(&self, f: impl FnOnce(&mut Pieces) -> R) -> R {
+        self.is_its_owners.store(true, Ordering::Release);
+        let r = f(&mut lock(&self.pieces));
+        self.is_its_owners.store(false, Ordering::Release);
+        r
+    }
+
+    /// `f` changes what's said of its thread's place, if that gives anything: what it was.
+    fn changes(&self, f: impl Fn(Place) -> Option<Place>) -> Option<Place> {
+        let new = |word| f(Place::of(word)).map(Place::word);
+        let was = (self.place).try_update(Ordering::SeqCst, Ordering::SeqCst, new);
+        was.ok().map(Place::of)
+    }
+
+    /// Its thread, the caller, goes into `run`. A place that was given away with the one that it was in is its own again, though there may be one too many at work for a
+    /// moment. Whether another one may have a place now, for whom the caller looks then: the run is over, and has none for this thread, or this one rests and lends its own again.
+    #[must_use]
+    fn is_in(&self, run: &Run) -> bool {
+        let number = number_of(run);
+        if self.run.load(Ordering::Relaxed) == number {
+            return false;
+        }
+        self.run.store(number, Ordering::SeqCst);
+        let count = COUNTED.get();
+        let was = self.changes(|p| {
+            Some(Place {
+                // fits: a few guards of one thread
+                count: count as i16,
+                is_gone: false,
+                turn: p.turn + 1,
+                ..p
+            })
+        });
+        let more = was.filter(|p| p.is_gone).map_or(0, |was| {
+            let more = count - isize::from(was.count);
+            adds(was.is_desks, more);
+            more
+        });
+        // (whoever ends that run says so before he looks here)
+        fence(Ordering::SeqCst);
+        let is_over = run.is_over.load(Ordering::SeqCst);
+        if is_over {
+            self.gives_its_place(number);
+        }
+        is_over || more < 0
+    }
+
+    /// Its thread has no place any more, if it's in that run.
+    fn gives_its_place(&self, run: usize) {
+        let turn = Place::of(self.place.load(Ordering::SeqCst)).turn;
+        if self.run.load(Ordering::SeqCst) != run {
+            return;
+        }
+        // (another turn by now: it has come out of it)
+        let was = self.changes(|p| {
+            (p.turn == turn && !p.is_gone).then_some(Place {
+                // (what one that rests has lent to another is over as well)
+                count: 0,
+                is_gone: true,
+                ..p
+            })
+        });
+        if let Some(was) = was {
+            adds(was.is_desks, -isize::from(was.count));
+        }
+    }
+}
+
+struct Pieces {
+    all: Vec<Arc<Piece>>,
+    /// All before this one are empty, and stay so. (A recursion that shares out work at each level has one there for each.)
+    from: usize,
+}
+
+impl Pieces {
+    /// The first piece from the `i`th on for which `is_it` says so, and which it is.
+    fn first(&mut self, i: usize, is_it: impl Fn(&Piece) -> bool) -> Option<(usize, Arc<Piece>)> {
+        let is_done = |p: &Arc<Piece>| !p.is_the_list && p.is_empty();
+        while self.all.get(self.from).is_some_and(is_done) {
+            self.from += 1;
+        }
+        let from = i.max(self.from);
+        let at = from + self.all.get(from..)?.iter().position(|p| is_it(p))?;
+        Some((at, self.all[at].clone()))
+    }
+}
+
+/// (No bound on threads: what one hands in that gets none goes into the queue.)
+const MOST_DESKS: usize = 1024;
+static DESKS: [Desk; MOST_DESKS] = [const {
+    Desk {
+        count: AtomicUsize::new(0),
+        pieces: Mutex::new(Pieces {
+            all: Vec::new(),
+            from: 0,
+        }),
+        is_somebodys: AtomicBool::new(false),
+        is_lost: AtomicBool::new(false),
+        is_its_owners: AtomicBool::new(false),
+        place: AtomicU64::new(0),
+        run: AtomicUsize::new(0),
+    }
+}; MOST_DESKS];
+
+/// None behind this one was ever used.
+static USED: AtomicUsize = AtomicUsize::new(0);
+
+/// A thread's desk, for as long as it lives.
+struct Mine(Cell<Option<usize>>);
+
+impl Mine {
+    fn new() -> Mine {
+        let free = |d: &Desk| !d.is_somebodys.swap(true, Ordering::AcqRel);
+        let at = DESKS.iter().position(free);
+        if let Some(at) = at {
+            USED.fetch_max(at + 1, Ordering::AcqRel);
+            AT.set(at + 1);
+            let (count, is_desks) = (COUNTED.get(), IS_DESKS.get());
+            DESKS[at].changes(|p| {
+                Some(Place {
+                    // fits: a few guards of one thread
+                    count: count as i16,
+                    is_desks,
+                    is_gone: false,
+                    turn: p.turn + 1,
+                })
+            });
+            DESKS[at].run.store(0, Ordering::SeqCst);
+            // (it counts for nothing yet)
+            let _ = DESKS[at].is_in(&here());
+        }
+        Mine(Cell::new(at))
+    }
+}
+
+impl Drop for Mine {
+    fn drop(&mut self) {
+        if let Some(at) = self.0.get() {
+            DESKS[at].is_somebodys.store(false, Ordering::Release);
+        }
+    }
+}
+
+thread_local! {
+    static MINE: Mine = Mine::new();
+    /// Its desk's place among [`DESKS`] and 1 more, 0 for none so far: for a signal handler.
+    static AT: Cell<usize> = const { Cell::new(0) };
+    /// The job of whose items this thread is at one.
+    static CURRENT: RefCell<Option<Arc<Job>>> = const { RefCell::new(None) };
+    /// Whether it's one of the desks' threads.
+    static IS_DESKS: Cell<bool> = const { Cell::new(false) };
+    /// Whether this thread is at work, so that another one can have its place while it waits.
+    static WORKS: Cell<bool> = const { Cell::new(true) };
+    /// What [`PLACES`] has of this thread, unless that was given away ([`Place`]).
+    static COUNTED: Cell<isize> = const { Cell::new(0) };
+}
+
+/// The caller's desk, if it has one by now.
+fn desk_here() -> Option<&'static Desk> {
+    let at = AT.try_with(Cell::get).ok()?.checked_sub(1)?;
+    DESKS.get(at)
+}
+
+/// The caller's desk, unless there are more threads than desks, or the thread is about to be gone.
+fn mine() -> Option<&'static Desk> {
+    let at = MINE.try_with(|m| m.0.get()).ok().flatten()?;
+    DESKS.get(at)
+}
+
+/// A piece that lies on this thread's desk until this is dropped. (With no desk it isn't there.)
+struct Lies(Option<&'static Desk>, RefCell<Arc<Piece>>);
+
+impl Lies {
+    fn there(piece: &Arc<Piece>) -> Rc<Lies> {
+        let desk = mine();
+        if let Some(desk) = desk {
+            desk.has_its_own(|there| there.all.push(piece.clone()));
+            desk.count.fetch_add(1, Ordering::Release);
+        } else {
+            // (no desk says what this thread is at, if it's lost: its run does)
+            piece.job.whose.promises(&piece.job);
+        }
+        Rc::new(Lies(desk, RefCell::new(piece.clone())))
+    }
+
+    fn with<R>(&self, f: impl FnOnce(&Arc<Piece>) -> R) -> R {
+        f(&self.1.borrow())
+    }
+
+    /// Another one lies there in its place.
+    fn is_now(&self, piece: Arc<Piece>) {
+        let was = self.1.replace(piece.clone());
+        if let Some(desk) = self.0 {
+            desk.has_its_own(|there| {
+                if let Some(at) = there.all.iter().rposition(|p| Arc::ptr_eq(p, &was)) {
+                    there.all[at] = piece;
+                    there.from = there.from.min(at);
+                }
+            });
+        }
+    }
+}
+
+impl Drop for Lies {
+    fn drop(&mut self) {
+        let Some(desk) = self.0 else { return };
+        let mine = self.1.get_mut();
+        // (what it has goes without the lock)
+        let gone = desk.has_its_own(|there| {
+            let at = there.all.iter().rposition(|p| Arc::ptr_eq(p, mine))?;
+            there.from = there.from.min(at);
+            Some(there.all.remove(at))
+        });
+        if gone.is_some() {
+            desk.count.fetch_sub(1, Ordering::Release);
+        }
+    }
+}
+
+// ---- The queue --------------------------------------------------------------------------------------------------------------------------------------
+
+/// The most urgent first, and of these the oldest, by its number.
+type At = (std::cmp::Reverse<Level>, u64);
+
+/// What nobody is at: those of [`later`] and [`after`] that can begin, and what somebody had to leave. For each run its own: one that has no room now is passed by
+/// as a whole, however much it has there.
+static QUEUE: Mutex<Queue> = Mutex::new(Queue(BTreeMap::new()));
+/// How many were ever put there.
+static NUMBER: AtomicU64 = AtomicU64::new(0);
+/// The highest level there of what may begin ([`Job::has_room`]) and 1 more, 0 with nothing there: written with [`QUEUE`]'s lock held.
+static HIGHEST: Apart<AtomicU64> = Apart(AtomicU64::new(0));
+
+/// On a cache line of its own: all threads read it between two items, and hardly anybody writes it.
+#[repr(align(128))]
+struct Apart<T>(T);
+
+/// (by each run's address: what lies there keeps it)
+struct Queue(BTreeMap<usize, BTreeMap<At, Arc<Piece>>>);
+
+fn number_of(run: &Run) -> usize {
+    std::ptr::from_ref(run).addr()
+}
+
+impl Queue {
+    fn puts(&mut self, level: Level, piece: Arc<Piece>) {
+        let at = (
+            std::cmp::Reverse(level),
+            NUMBER.fetch_add(1, Ordering::Relaxed),
+        );
+        *lock(&piece.at) = Some(at);
+        piece.job.queued.fetch_add(1, Ordering::AcqRel);
+        piece.job.whose.queued.fetch_add(1, Ordering::AcqRel);
+        let its = self.0.entry(number_of(&piece.job.whose)).or_default();
+        its.insert(at, piece);
+        // (That it lies there is said before anybody asks here whether its run and its job have room, and whoever gives room back looks after that whether anything lies there:
+        // [`Run::has_more_room`], [`Job::is_left`]. So one of the two sees what the other one did.)
+        fence(Ordering::SeqCst);
+    }
+
+    fn takes(&mut self, run: usize, at: &At) -> Option<Arc<Piece>> {
+        let its = self.0.get_mut(&run)?;
+        let piece = its.remove(at)?;
+        if its.is_empty() {
+            self.0.remove(&run);
+        }
+        *lock(&piece.at) = None;
+        piece.job.queued.fetch_sub(1, Ordering::AcqRel);
+        piece.job.whose.queued.fetch_sub(1, Ordering::AcqRel);
+        Some(piece)
+    }
+
+    /// The first of the run's for which `is_it` says so.
+    fn first_of(&self, run: usize, is_it: impl Fn(&Piece) -> bool) -> Option<At> {
+        let its = self.0.get(&run)?;
+        its.iter().find(|(_, p)| is_it(p)).map(|(at, _)| *at)
+    }
+
+    /// The first of all that may begin and for which `is_it` says so, and its run.
+    fn first(&self, is_it: impl Fn(&Piece) -> bool) -> Option<(At, usize)> {
+        let has_room = |its: &BTreeMap<At, Arc<Piece>>| {
+            its.values().next().is_some_and(|p| p.job.whose.has_room())
+        };
+        let may = |p: &Piece| !p.is_empty() && p.job.has_room() && is_it(p);
+        let runs = self.0.iter().filter(|(_, its)| has_room(its));
+        runs.filter_map(|(&run, _)| Some((self.first_of(run, may)?, run)))
+            .min()
+    }
+
+    /// Those that were fetched meanwhile, up to the first of each run that wasn't.
+    fn fetched(&mut self) -> Vec<Arc<Piece>> {
+        let mut gone = Vec::new();
+        let runs: Vec<usize> = self.0.keys().copied().collect();
+        for run in runs {
+            while let Some((&at, p)) = self.0.get(&run).and_then(|its| its.first_key_value())
+                && p.is_empty()
+                && !p.is_the_list
+            {
+                gone.extend(self.takes(run, &at));
+            }
+        }
+        gone
+    }
+}
+
+/// Whoever reads or changes the queue. (What nobody needs any more there goes after the lock: a piece may have anything.)
+fn in_queue<R>(f: impl FnOnce(&mut Queue) -> R) -> R {
+    let mut all = lock(&QUEUE);
+    let r = f(&mut all);
+    let gone = all.fetched();
+    let first = all.first(|_| true);
+    let highest = first.map_or(0, |((level, _), _)| level.0.above());
+    HIGHEST.0.store(highest, Ordering::Release);
+    drop(all);
+    drop(gone);
+    r
+}
+
+/// `piece` is for whoever is free, whom the caller wakes; or it comes back, where its run is over.
+fn queues(piece: Arc<Piece>) -> Result<(), Arc<Piece>> {
+    in_queue(|all| {
+        // (`Run::is_lost` says so before it looks here)
+        if piece.job.whose.is_over.load(Ordering::SeqCst) {
+            return Err(piece);
+        }
+        all.puts(piece.job.level(), piece);
+        Ok(())
+    })
+}
+
+/// The same for one that others may have put there meanwhile, or that's over by now: then nothing.
+#[cold]
+fn queues_once(piece: Arc<Piece>) -> Result<(), Arc<Piece>> {
+    in_queue(|all| {
+        if piece.job.whose.is_over.load(Ordering::SeqCst) {
+            return Err(piece);
+        }
+        let is_new = lock(&piece.at).is_none() && !piece.job.is_over();
+        if is_new {
+            all.puts(piece.job.level(), piece);
+        }
+        Ok(())
+    })
+}
+
+/// `piece` is for whoever is free, who's woken for it; or it's over, where its run is.
+fn queue(piece: Arc<Piece>) {
+    match queues(piece) {
+        Ok(()) => wakes(),
+        Err(piece) => piece.job.ends(Some(Failed::Lost)),
+    }
+}
+
+/// Whether something waits that's above this, and may begin.
+fn is_outranked(level: Level) -> bool {
+    HIGHEST.0.load(Ordering::Relaxed) > level.above()
+}
+
+/// The first of the queue that a thread of the desks may begin here, which does then; or only what needs one.
+fn from_the_queue(last: usize, needs_a_thread: bool) -> Option<Next> {
+    let least = Level::of(needs_a_thread, 0);
+    if needs_a_thread && HIGHEST.0.load(Ordering::Acquire) < least.above() {
+        return None;
+    }
+    in_queue(|all| {
+        // (its room may be gone since it was looked at)
+        while let Some((at, run)) = all.first(|_| true).filter(|(at, _)| at.0.0 >= least) {
+            let piece = all.0.get(&run).and_then(|its| its.get(&at))?;
+            if is_another_s(piece, last) {
+                return Some(Next::OfAnother);
+            }
+            if piece.job.takes_room() {
+                let level = piece.job.level();
+                return all.takes(run, &at).map(|piece| Next::Is(piece, level));
+            }
+        }
+        None
+    })
+}
+
+/// Somebody waits for `piece`, and can't do it where he is: it's the next one.
+fn is_urgent(piece: &Arc<Piece>) {
+    in_queue(|all| {
+        let at = *lock(&piece.at);
+        let there = at.and_then(|at| all.takes(number_of(&piece.job.whose), &at));
+        if let Some(piece) = there {
+            all.puts(Level::of(true, Level::FIRST), piece);
+        }
+    });
+}
+
+// ---- Who does what next -----------------------------------------------------------------------------------------------------------------------------
+
+/// For whom something is looked for.
+#[derive(Clone, Copy)]
+enum Looks<'a> {
+    /// Somebody who is at this job: only its own pieces.
+    Within(&'a Job),
+    /// Somebody who waits for this job: only what belongs to it, and that he may begin.
+    For(&'a Job),
+    /// A thread of the desks: what nothing in the queue is more urgent than, or whatever there is. `last`: the run that it keeps something of ([`is_another_s`]).
+    Any { is_first: bool, last: usize },
+}
+
+/// A part of what somebody is at, for whoever waits or is at the same job.
+fn cut_from_a_desk(looks: Looks<'_>) -> Option<Arc<Piece>> {
+    match looks_at_the_desks(looks)? {
+        Next::Is(piece, _) => Some(piece),
+        Next::OfAnother => unreachable!("only a thread of the desks looks for others' work"),
+    }
+}
+
+/// What's there for a thread that looks for work.
+enum Next {
+    /// It has that, and leaves it for what's above this.
+    Is(Arc<Piece>, Level),
+    /// Something of another run than it has done something of, which it leaves there.
+    OfAnother,
+}
+
+thread_local! {
+    /// The run that this thread, one of the desks', has done something of since it let go of what it kept for its work ([`Sleeper::leaves`]). (Held and not only named: runs are told
+    /// apart by where they lie, and another one could lie there once this is gone.)
+    static KEEPS_OF: RefCell<Option<Arc<Run>>> = const { RefCell::new(None) };
+}
+
+/// Whether a thread that keeps something of the run `last` ([`number_of`], 0 for none) lets go of that before it takes `piece`, of another one's. **Not after that:** from then on whoever made
+/// it waits for this thread, and he may hold something that nobody else has meanwhile (a lock, or what every free of a region waits for). What a thread lets go of runs a program's code
+/// now and then, which can need just that. (And what nobody is at he does himself: [`wait_for`], [`Items::leaves`].)
+fn is_another_s(piece: &Piece, last: usize) -> bool {
+    last != 0 && last != number_of(&piece.job.whose)
+}
+
+fn looks_at_the_desks(looks: Looks<'_>) -> Option<Next> {
+    let used = USED.load(Ordering::Acquire);
+    let me = MINE.try_with(|m| m.0.get()).ok().flatten().unwrap_or(0);
+    for k in 1..=used {
+        let desk = &DESKS[(me + k) % used];
+        if desk.count.load(Ordering::Relaxed) == 0 {
+            continue;
+        }
+        let is_it = |piece: &Piece| {
+            let job = &piece.job;
+            let help = Level::of(false, job.kind.rank);
+            let is_it = match looks {
+                Looks::Within(this) => std::ptr::eq(&**job, this),
+                Looks::For(this) => job.is_of(this) && Pass::for_one_who_waits(job, this).is_some(),
+                Looks::Any { is_first, .. } => {
+                    !(is_first && is_outranked(help)) && !job.whose.is_over.load(Ordering::Relaxed)
+                }
+            };
+            is_it && !piece.is_empty()
+        };
+        // (the oldest first: the largest parts, nearest to what others wait for)
+        let mut i = 0;
+        loop {
+            // (a statement of its own: the lock goes with it, and what's done below may look at this desk again)
+            let found = lock(&desk.pieces).first(i, is_it);
+            let Some((at, piece)) = found else { break };
+            i = at + 1;
+            let job = &piece.job;
+            if let Looks::Any { last, .. } = looks
+                && is_another_s(&piece, last)
+            {
+                if job.has_room() {
+                    return Some(Next::OfAnother);
+                }
+                // (it isn't taken, also where a place comes back just now: whoever gives that back looks for somebody after it)
+                continue;
+            }
+            // (whoever waits for that job is one of its threads already)
+            let helps = matches!(looks, Looks::Any { .. });
+            if helps && !job.takes_room() {
+                continue;
+            }
+            if let Some(mine) = piece.cut() {
+                return Some(Next::Is(mine, Level::of(false, job.kind.rank)));
+            }
+            if helps {
+                job.is_there();
+                job.is_left();
+            }
+        }
+    }
+    None
+}
+
+/// What a thread of the desks does next: what needs a thread; else it helps, with a part of what somebody is at if nothing that waits is more urgent, or with the first of the queue
+/// that may begin.
+fn next() -> Option<Next> {
+    let last = KEEPS_OF.with_borrow(|run| run.as_deref().map_or(0, number_of));
+    let any = |is_first| looks_at_the_desks(Looks::Any { is_first, last });
+    from_the_queue(last, true)
+        .or_else(|| any(true))
+        .or_else(|| from_the_queue(last, false))
+        .or_else(|| any(false))
+}
+
+/// Whether there is something that a thread of the desks could begin ([`next`]).
+fn is_anything() -> bool {
+    let could = |p: &Piece| {
+        !p.is_empty() && p.job.has_room() && !p.job.whose.is_over.load(Ordering::Relaxed)
+    };
+    let used = USED.load(Ordering::Acquire);
+    let has = |d: &Desk| {
+        let there = |d: &Desk| lock(&d.pieces).first(0, could).is_some();
+        d.count.load(Ordering::Acquire) > 0 && there(d)
+    };
+    HIGHEST.0.load(Ordering::Acquire) > 0 || DESKS[..used].iter().any(has)
+}
+
+/// The stack that a piece may need which says nothing of it: a thread's, wherever that was started.
+const ORDINARY: usize = 2 << 20;
+
+/// Whether this thread's stack has what pieces of this kind may need, in the middle of something. (A thread of the desks with nothing on it has enough for each, or as much
+/// as the system gives: [`with_enough`].)
+fn fits(kind: &Kind) -> bool {
+    let needs = if kind.stack == 0 {
+        ORDINARY
+    } else {
+        kind.stack
+    };
+    crate::stack::left() >= needs
+}
+
+/// Whether the calling thread does pieces that it hands in itself, and doesn't leave them to those that have enough stack. (What says nothing is his own code, as if he
+/// called it.)
+fn is_mine(kind: &Kind) -> bool {
+    kind.stack == 0 || fits(kind)
+}
+
+/// What a thread is to the work that it's at.
+#[derive(Clone, Copy, PartialEq)]
+enum As {
+    /// It handed it in, on its stack.
+    Maker,
+    /// It waits for it, or for what it belongs to.
+    Waiter,
+    /// It's one of the desks' threads, and leaves it for what's above this.
+    Helper(Level),
+}
+
+/// Does what's left of the piece that `lies` on the thread's desk, so that others may cut from it, and then of what others have.
+fn work(lies: &Rc<Lies>, as_: As, _: Pass) {
+    let job = lies.with(|piece| piece.job.clone());
+    let run = {
+        let ends = lock(&job.ends);
+        if ends.is_over {
+            // (its run was lost, and there's nothing any more that a piece could be done in)
+            return;
+        }
+        ends.run.clone()
+    };
+    // (an evaluation of Lean's that was begun further up can't be left from here: somebody waits for this)
+    let _held = crate::sync::holding();
+    let above = CURRENT.replace(Some(job.clone()));
+    let items = Items {
+        lies: lies.clone(),
+        job: job.clone(),
+        begun: Cell::new(0),
+        helps: match as_ {
+            As::Helper(level) => Some(level),
+            As::Maker | As::Waiter => None,
+        },
+        is_cut: as_ != As::Maker,
+    };
+    let mut all = || match &job.does {
+        // (what's done inside is over before the count says so: `lend`)
+        Does::Lent(loan) => {
+            if let Some(inside) = loan.enter() {
+                inside.call(&items);
+            }
+        }
+        Does::Own(f) => {
+            // (a statement of its own: the lock goes with it)
+            let f = items.next().and_then(|_| lock(f).take());
+            if let Some(f) = f {
+                f();
+            }
+        }
+        Does::Promised => {}
+    };
+    let mut ended = Ok(());
+    let mut runs = || {
+        let kept = (job.kind.stack > 0).then(|| crate::stack::keep_to(job.kind.stack));
+        ended = catch_unwind(AssertUnwindSafe(&mut all));
+        if let Some(before) = kept {
+            crate::stack::back(before);
+        }
+    };
+    if as_ == As::Maker {
+        // (all is as it was when it made this)
+        runs();
+    } else {
+        let mut marked = || job.marks.with(&mut runs);
+        // (one who waits is in that run)
+        let mut within = || match (&run, as_) {
+            (Some(run), As::Helper(_)) => run.within(&mut || _ = charges(&job, &mut marked)),
+            _ => charges(&job, &mut marked),
+        };
+        within();
+    }
+    CURRENT.set(above);
+    if let Err(panic) = ended {
+        // (nobody begins what it had left. Steps are all gone through, and not begun: `steps`)
+        let is_the_list = lies.with(|piece| piece.is_the_list);
+        while !is_the_list && items.next().is_some() {}
+        (lock(&job.ends).failed).get_or_insert(Failed::Panic(panic));
+    }
+    job.done(items.begun.get());
+}
+
+/// `f`, whose heartbeats are the maker's of `job`.
+fn charges(job: &Job, f: &mut dyn FnMut()) {
+    let took = heartbeats_of(f);
+    job.heartbeats.fetch_add(took, Ordering::Relaxed);
+}
+
+/// [`work`], with the piece on the thread's desk.
+fn works_at(piece: &Arc<Piece>, as_: As, pass: Pass) {
+    let lies = Lies::there(piece);
+    work(&lies, as_, pass);
+}
+
+/// Until `job` is over: works on what belongs to it, else another thread has this one's place. So what he waits for somebody is at.
+fn wait_for(job: &Arc<Job>) {
+    let mut is_noted = false;
+    while !job.is_over() {
+        let its = |job: &Arc<Job>| {
+            let may = Pass::for_one_who_waits(job, job).is_some();
+            may.then(|| job.takes_queued()).flatten()
+        };
+        let piece = cut_from_a_desk(Looks::For(job)).or_else(|| its(job));
+        if let Some(piece) = piece {
+            // (that's asked once more where it's begun)
+            if let Some(pass) = Pass::for_one_who_waits(&piece.job, job) {
+                works_at(&piece, As::Waiter, pass);
+            } else {
+                queue(piece);
+            }
+            is_noted = false;
+            continue;
+        }
+        if !is_noted {
+            if job.notes_who_waits() {
+                return;
+            }
+            is_noted = true;
+            // (Once more after that: whoever leaves something of it looks who waits after it's there, [`Items::leaves`].)
+            let is_there = |n: &AtomicUsize| n.load(Ordering::Acquire) > 0;
+            if is_there(&job.queued) || is_there(&job.ready.count) {
+                continue;
+            }
+        }
+        // (That's no wait for a lock, which `sync::waiting` would note: a piece may be long, and one whose thread is lost is over: `looks_again`. Woken before it's
+        // over, he looks again: `is_refused`.)
+        rests(std::thread::park);
+        is_noted = false;
+    }
+}
+
+// ---- The threads ------------------------------------------------------------------------------------------------------------------------------------
+
+/// How many threads are at work, and how many of them are on their way ([`Places`]).
+static PLACES: Apart<AtomicI64> = Apart(AtomicI64::new(0));
+
+/// What [`PLACES`] says, in one word: who wakes another one goes by both.
+#[derive(Clone, Copy)]
+struct Places {
+    /// How many threads are at work besides the one that everybody is counted without: those of the desks, and others that say so ([`occupies`]), less those that wait
+    /// ([`rests`]).
+    count: isize,
+    /// How many of the desks' among them were woken or started, and haven't looked for anything yet.
+    coming: isize,
+}
+
+/// One more at work, and one more that's on its way.
+const A_PLACE: i64 = 1 << 32;
+const ONE_COMES: i64 = 1;
+
+impl Places {
+    const fn of(word: i64) -> Places {
+        Places {
+            count: (word >> 32) as isize,
+            coming: (word & (A_PLACE - 1)) as isize,
+        }
+    }
+}
+
+fn places() -> Places {
+    Places::of(PLACES.0.load(Ordering::SeqCst))
+}
+
+/// How many work beside others now ([`occupies`]).
+static BESIDE: AtomicIsize = AtomicIsize::new(0);
+
+/// How many of the desks' threads neither sleep nor rest: they look into the queue before they do.
+static AT_WORK: AtomicIsize = AtomicIsize::new(0);
+
+/// So much more there, for a thread that is one of the desks' or isn't.
+fn adds(is_desks: bool, by: isize) {
+    if is_desks {
+        AT_WORK.fetch_add(by, Ordering::SeqCst);
+    }
+    PLACES.0.fetch_add(by as i64 * A_PLACE, Ordering::SeqCst);
+}
+
+/// The calling thread counts for so much more there. (One without a desk is counted, too, and keeps that whatever becomes of its run: there are more than 1,024 threads
+/// then.)
+fn counts(by: isize) {
+    // (It has a desk from here on, though nothing may ever lie there: whoever ends its run finds there what this thread counts for. And before that's changed, as a desk begins
+    // with it.)
+    let desk = mine();
+    let _ = COUNTED.try_with(|c| c.set(c.get() + by));
+    let was = desk.and_then(|desk| {
+        desk.changes(|p| {
+            Some(Place {
+                // fits: a few guards of one thread
+                count: if p.is_gone {
+                    p.count
+                } else {
+                    p.count + by as i16
+                },
+                ..p
+            })
+        })
+    });
+    if was.is_none_or(|p| !p.is_gone) {
+        adds(IS_DESKS.try_with(Cell::get) == Ok(true), by);
+    }
+}
+
+/// The threads of the desks that sleep, and have no place.
+static SLEEPERS: Mutex<Vec<Arc<Sleeper>>> = Mutex::new(Vec::new());
+
+struct Sleeper {
+    thread: Thread,
+    is_woken: AtomicBool,
+    /// It was told that what a run left is freed that it did something of ([`Told::lets_go`]), and hasn't given that back yet.
+    is_told: AtomicBool,
+}
+
+/// How many threads may be at work besides the caller.
+fn most() -> isize {
+    crate::concurrency::threads().cast_signed() - 1
+}
+
+fn has_a_place() -> bool {
+    places().count < most()
+}
+
+fn takes_a_place() -> bool {
+    let take = |word| (Places::of(word).count < most()).then_some(word + A_PLACE);
+    (PLACES.0)
+        .try_update(Ordering::SeqCst, Ordering::SeqCst, take)
+        .is_ok()
+}
+
+/// Whether one more may be woken, who's on his way then and has a place. Only one is at any time: whoever comes and finds something wakes the next one, if there's more. So as
+/// many come as find something, however short that is; and where it's over before anybody is there, one has come for nothing.
+///
+/// **The order of the steps is what this rests on** (all others that look much the same lose a thread for good: alloc-proof's search, `Looks.lean`):
+/// 1. Whoever puts something down puts it down, and *then* reads who's on his way.
+/// 2. Whoever comes and finds something lays it onto his desk, says that he isn't on his way any more ([`arrives`]), and *then* looks whether there's more.
+/// 3. Whoever comes and finds nothing goes onto the list of those that sleep, says it, and *then* looks once more.
+/// 4. Whoever wants to wake somebody and gets nobody says so, and *then* looks at that list once more.
+fn one_comes() -> bool {
+    let take = |word| {
+        let p = Places::of(word);
+        (p.count < most() && p.coming == 0).then_some(word + A_PLACE + ONE_COMES)
+    };
+    (PLACES.0)
+        .try_update(Ordering::SeqCst, Ordering::SeqCst, take)
+        .is_ok()
+}
+
+thread_local! {
+    /// Whether this thread was woken or started, and hasn't said yet that it's there ([`arrives`]).
+    static COMES: Cell<bool> = const { Cell::new(false) };
+}
+
+/// The calling thread isn't on its way any more, if it was. Whoever put something down before that has perhaps woken nobody, as this one was coming: so it looks again after this,
+/// to wake the next one or as it goes to sleep.
+fn arrives() {
+    if COMES.replace(false) {
+        PLACES.0.fetch_sub(ONE_COMES, Ordering::SeqCst);
+        fence(Ordering::SeqCst);
+    }
+}
+
+/// Places that threads have which aren't the desks'. (For those that still start their own: [`crate::concurrency::acquire_for_work`].)
+pub(crate) fn lends(n: usize) -> usize {
+    (0..n).take_while(|_| takes_a_place()).count()
+}
+
+pub(crate) fn has_back(n: usize) {
+    PLACES.0.fetch_sub(n as i64 * A_PLACE, Ordering::SeqCst);
+    looks_for_one();
+}
+
+/// Whether a thread has nothing to do now, and would help. For what costs more where several do it.
+pub fn is_anybody_free() -> bool {
+    has_a_place() && here().has_room()
+}
+
+/// Something was put on a desk or into the queue, or a place is free: one that sleeps is woken, or begun where none sleeps, unless one is on his way already. He gets his place
+/// from whoever wakes him, so there are never more of them than places.
+fn wakes() {
+    // (whoever goes to sleep or comes says so first, and then looks once more)
+    fence(Ordering::SeqCst);
+    while one_comes() {
+        let one = lock(&SLEEPERS).pop();
+        if let Some(one) = one {
+            one.is_woken.store(true, Ordering::Release);
+            one.thread.unpark();
+            return;
+        }
+        if starts_one() {
+            return;
+        }
+        PLACES.0.fetch_sub(A_PLACE + ONE_COMES, Ordering::SeqCst);
+        fence(Ordering::SeqCst);
+        // (one that lay down meanwhile has looked while this one was said to come)
+        if lock(&SLEEPERS).is_empty() {
+            return is_refused();
+        }
+    }
+}
+
+/// The system gives no thread now: whoever waits for something that nobody has begun does it, on the stack that he has. And where no thread of the desks is at work, one that
+/// waits for something that he may not do himself ([`Kind::apart`]) is told that it won't be done. (Each of those threads comes by here before it rests, or takes that itself.)
+/// What nobody waits for stays in the queue, for whoever comes next: who comes to wait for it later asks the system again ([`rests`], [`Later::wakes_me`]).
+#[cold]
+fn is_refused() {
+    let nobody_comes = AT_WORK.load(Ordering::SeqCst) == 0;
+    let all: Vec<Arc<Piece>> = in_queue(|all| {
+        let of_each = all.0.values();
+        of_each.flat_map(|its| its.values().cloned()).collect()
+    });
+    for piece in all {
+        let job = &piece.job;
+        if job.kind.is_apart && !nobody_comes {
+            continue;
+        }
+        let waiting = std::mem::take(&mut lock(&job.ends).waiting);
+        if waiting.is_empty() {
+            continue;
+        }
+        if !job.kind.is_apart {
+            job.is_refused.store(true, Ordering::Release);
+        } else if piece.next().is_some() {
+            // (nobody has it: the queue lets go of it as whoever looks next finds it empty)
+            job.ends(Some(Failed::Refused));
+        }
+        waiting.iter().for_each(Thread::unpark);
+    }
+}
+
+/// A place may be free, or something there that nobody was woken for.
+fn looks_for_one() {
+    // (whoever puts something down looks for a place after that)
+    fence(Ordering::SeqCst);
+    if has_a_place() && is_anything() {
+        wakes();
+    }
+}
+
+/// Runs `f` on a thread of the desks with nothing below it: with all of the stack where the piece needs more than one of Lean's threads has.
+fn with_enough(kind: &Kind, f: impl FnOnce()) {
+    if kind.stack <= crate::stack::leans() {
+        return f();
+    }
+    crate::stack::is_whole();
+    notes_the_stack();
+    f();
+    crate::stack::is_as_leans();
+    notes_the_stack();
+}
+
+/// The stack of a thread of the desks: as much as a piece may need ([`Kind::with_stack`]), and what's below that. Only what's used of it is memory.
+const WHOLE: usize = (4 << 30) + (16 << 20) + crate::stack::MARGIN;
+
+/// Less than this isn't begun with: what Lean's own threads fall back to where there's no room for more, or what Lean was told to give them, if that's less.
+fn least() -> usize {
+    crate::stack::leans().min((8 << 20) + crate::stack::MARGIN)
+}
+
+/// What there's room for now. A limit on the address space counts all of a stack, used or not (`ulimit -v`): there all of these threads together take less than half of what
+/// there is.
+fn has_room_for() -> usize {
+    crate::stack::share_of(WHOLE, 2 * crate::concurrency::threads()).max(least())
+}
+
+/// Whether one that was begun with a stack of `size` bytes, when there was no room for more, would get twice as much now.
+fn would_get_more(size: usize) -> bool {
+    size < WHOLE && {
+        let now = has_room_for();
+        now / 2 >= size && crate::stack::has_room_for(now)
+    }
+}
+
+/// One more, if the system gives one. (Nothing is kept of a "no": it's asked again for the next one.)
+fn starts_one() -> bool {
+    let mut size = has_room_for();
+    loop {
+        let started = crate::thread::Builder::new()
+            .name("slean-desk".into())
+            .stack_size(size)
+            .spawn(move || {
+                let _signals = crate::stack::started_with(size);
+                crate::stack::is_as_leans();
+                sits(size, &Bottom(()));
+            });
+        // (it says the same for a stack that it has no room for and for a thread that it doesn't start)
+        if started.is_ok() || size <= least() || crate::stack::has_room_for(size) {
+            return started.is_ok();
+        }
+        size = (size / 2).max(least());
+    }
+}
+
+/// A thread of the desks, which has a place now, and a stack of `size` bytes: works while there's something, and sleeps.
+fn sits(size: usize, bottom: &Bottom) {
+    let me = Arc::new(Sleeper {
+        thread: std::thread::current(),
+        is_woken: AtomicBool::new(false),
+        is_told: AtomicBool::new(false),
+    });
+    THREAD.with(|t| t.set(me.clone()).is_ok());
+    IS_DESKS.set(true);
+    let _ = mine();
+    notes_the_stack();
+    loop {
+        // (whoever woke it has taken its place)
+        PLACES.0.fetch_sub(A_PLACE, Ordering::SeqCst);
+        counts(1);
+        WORKS.set(true);
+        COMES.set(true);
+        loop {
+            let mut has_worked = false;
+            // (where others came back from a wait, there may be one too many at work)
+            while places().count <= most()
+                && let Some(next) = next()
+            {
+                has_worked = true;
+                let Next::Is(piece, level) = next else {
+                    is_away_for(Sleeper::leaves);
+                    continue;
+                };
+                #[cfg(test)]
+                tests::has_cut(&piece);
+                let last = KEEPS_OF.replace(Some(piece.job.whose.clone()));
+                debug_assert!(
+                    last.is_none_or(|last| Arc::ptr_eq(&last, &piece.job.whose)),
+                    "it has let go of another run's before that"
+                );
+                // (in that run from here on, whatever becomes of it: so whoever ends it finds this thread there)
+                let before = in_run(Some(piece.job.whose.clone()));
+                piece.job.is_there();
+                with_enough(&piece.job.kind, || {
+                    works_at(&piece, As::Helper(level), Pass::at_the_bottom(bottom));
+                });
+                drop(in_run(before));
+                piece.job.is_left();
+                if piece.job.kind.is_apart {
+                    // (the next one is another's, and this thread may not sleep for as long as a build lasts)
+                    is_away_for(|| me.lets_go());
+                }
+            }
+            if !has_worked {
+                break;
+            }
+            // (before it lies down, so that whoever wakes it doesn't wait for this)
+            is_away_for(|| me.lets_go());
+        }
+        me.sleeps();
+        if would_get_more(size) {
+            // (another one comes, which is asked for with all of its stack)
+            PLACES.0.fetch_sub(A_PLACE + ONE_COMES, Ordering::SeqCst);
+            return looks_for_one();
+        }
+    }
+}
+
+/// `f`, by a thread that has a place and looks for work after that. It can take any time: so the thread isn't on its way any more, and whatever it has seen or not looked at yet is
+/// another one's, if there's a place.
+fn is_away_for(f: impl FnOnce()) {
+    arrives();
+    looks_for_one();
+    f();
+}
+
+impl Sleeper {
+    /// Until somebody wakes it, with a place, or it finds something itself.
+    fn sleeps(self: &Arc<Sleeper>) {
+        self.is_woken.store(false, Ordering::Relaxed);
+        self.lies_down(|| {
+            WORKS.set(false);
+            counts(-1);
+        });
+        while !self.is_woken.load(Ordering::Acquire) {
+            // (what it was told: whoever wakes it meanwhile takes another one)
+            if self.is_told.load(Ordering::Acquire) && self.gets_up() {
+                self.lets_go();
+                self.lies_down(|| ());
+            } else {
+                std::thread::park();
+            }
+        }
+    }
+
+    /// It's on the list of those that sleep, isn't on its way any more, and looks once more after that: whoever put something down before that found no place, or nobody on
+    /// the list, or one that was coming. ([`one_comes`]: in just this order.)
+    fn lies_down(self: &Arc<Sleeper>, gives_its_place: impl FnOnce()) {
+        lock(&SLEEPERS).push(self.clone());
+        // (after that: whoever has the place finds this one, and starts no other)
+        gives_its_place();
+        arrives();
+        fence(Ordering::SeqCst);
+        if has_a_place() && is_anything() && one_comes() {
+            match self.gets_up() {
+                true => self.is_woken.store(true, Ordering::Relaxed),
+                // (somebody woke it meanwhile, with a place, and so it looks once more)
+                false => _ = PLACES.0.fetch_sub(A_PLACE + ONE_COMES, Ordering::SeqCst),
+            }
+        }
+    }
+
+    /// It takes itself off the list. Whether it was there: else somebody has woken it.
+    fn gets_up(self: &Arc<Sleeper>) -> bool {
+        let mut all = lock(&SLEEPERS);
+        let at = all.iter().rposition(|s| Arc::ptr_eq(s, self));
+        at.map(|at| all.remove(at)).is_some()
+    }
+
+    /// The calling thread lets go of what it kept of the run that it did something of, as if it went into another one.
+    fn leaves() {
+        LEAVES.each().for_each(|f| f());
+        drop(KEEPS_OF.take());
+    }
+
+    /// It lets go of what it kept for its last work, and gives its free memory back.
+    fn lets_go(&self) {
+        // (told after this, it does so once more; and told right before, it sees by this what was freed)
+        self.is_told.swap(false, Ordering::AcqRel);
+        Sleeper::leaves();
+        LETS_GO.each().for_each(|f| f());
+    }
+}
+
+thread_local! {
+    /// This thread, if it's one of the desks'.
+    static THREAD: OnceCell<Arc<Sleeper>> = const { OnceCell::new() };
+}
+
+/// A thread of the desks, for whoever wants to tell it something ([`Told::lets_go`]).
+#[derive(Clone)]
+pub struct Told(Arc<Sleeper>);
+
+// (by which thread it is)
+impl PartialEq for Told {
+    fn eq(&self, other: &Told) -> bool {
+        self.cmp(other).is_eq()
+    }
+}
+
+impl Eq for Told {}
+
+impl PartialOrd for Told {
+    fn partial_cmp(&self, other: &Told) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for Told {
+    fn cmp(&self, other: &Told) -> std::cmp::Ordering {
+        Arc::as_ptr(&self.0).cmp(&Arc::as_ptr(&other.0))
+    }
+}
+
+/// The calling thread, if it's one of the desks'.
+pub fn this_one() -> Option<Told> {
+    (THREAD.try_with(|t| t.get().cloned()).ok())
+        .flatten()
+        .map(Told)
+}
+
+impl Told {
+    /// What a run left is freed that it did something of, some of it into its heap: it gives that back ([`as_one_lets_go`]) before it sleeps, or gets up for it.
+    pub fn lets_go(&self) {
+        self.0.is_told.store(true, Ordering::Release);
+        self.0.thread.unpark();
+    }
+}
+
+static STACKS: Slots<fn()> = Slots::new();
+static LETS_GO: Slots<fn()> = Slots::new();
+static LEAVES: Slots<fn()> = Slots::new();
+
+/// `f` runs on each thread of the desks wherever its stack ends somewhere else from then on ([`crate::stack::end`]): as it starts, and round a piece that needs more than
+/// Lean's threads have. (Said before the first of them starts.)
+pub fn as_a_stack_changes(f: fn()) {
+    STACKS.has(f, |a, b| std::ptr::fn_addr_eq(*a, *b));
+}
+
+fn notes_the_stack() {
+    STACKS.each().for_each(|f| f());
+}
+
+/// `f` runs on each thread of the desks before it takes something of another run than it did something of: it lets go of all that it would let go of as it goes into that, and nobody
+/// waits for it yet. (And before what [`as_one_lets_go`] says.)
+pub fn as_one_leaves(f: fn()) {
+    LEAVES.has(f, |a, b| std::ptr::fn_addr_eq(*a, *b));
+}
+
+/// `f` runs on each thread of the desks before it sleeps, once it has worked: it does what the end of a thread would, lets go of what it kept for that work and gives its free
+/// memory back. So it does after a whole run ([`Kind::is_apart`]), and once it's told that others have freed what it made ([`Told::lets_go`]). No time and no count says when.
+pub fn as_one_lets_go(f: fn()) {
+    LETS_GO.has(f, |a, b| std::ptr::fn_addr_eq(*a, *b));
+}
+
+/// Does that when it's dropped, a panic's way too.
+struct AtTheEnd<F: FnMut()>(F);
+
+impl<F: FnMut()> Drop for AtTheEnd<F> {
+    fn drop(&mut self) {
+        (self.0)();
+    }
+}
+
+/// `f`, a wait for something that no piece of work is: a pipe, a child, a lock that's held for long. Said anywhere, also in the middle of a piece, and on any
+/// thread. Another one has this one's place meanwhile, in its run as well.
+pub fn rests<R>(f: impl FnOnce() -> R) -> R {
+    crate::stack::has_some();
+    // (the process's places go by whether this thread works at all, its run's by whether it's in that run)
+    let works = WORKS.try_with(|w| w.replace(false)) == Ok(true);
+    let has_room = HAS_ROOM.try_with(|h| h.replace(false)) == Ok(true);
+    if !works && !has_room {
+        // (it rests already. What it waits for may be something that the system gave no thread for, before anybody waited: `is_refused`)
+        looks_for_one();
+        return f();
+    }
+    let whose = here();
+    let back = {
+        let whose = whose.clone();
+        move || {
+            // (it doesn't wait for a place: there may be one more at work for a moment)
+            if has_room {
+                whose.room.fetch_sub(1, Ordering::AcqRel);
+                let _ = HAS_ROOM.try_with(|h| h.set(true));
+            }
+            if works {
+                counts(1);
+                let _ = WORKS.try_with(|w| w.set(true));
+            }
+        }
+    };
+    if works {
+        counts(-1);
+    }
+    // (also where an error of Lean's leaves the evaluation that waits: spec 015 FR90)
+    let _back = crate::scoped::if_left(back.clone());
+    let _back = AtTheEnd(back);
+    if has_room {
+        whose.gives(1);
+    }
+    looks_for_one();
+    f()
+}
+
+/// `f`, which works beside others for as long as that takes (a module's session), on a thread that has a place for that: the one that it has already, as one of the desks' has
+/// (perf-daemon's find: with two of them, and one thread, it rested with one and kept the other, and nobody came).
+pub fn occupies<R>(f: impl FnOnce() -> R) -> R {
+    let more = isize::from(COUNTED.get() <= 0);
+    counts(more);
+    BESIDE.fetch_add(1, Ordering::Relaxed);
+    let _leaves = AtTheEnd(|| {
+        BESIDE.fetch_sub(1, Ordering::Relaxed);
+        counts(-more);
+        looks_for_one();
+    });
+    f()
+}
+
+/// How many do that ([`occupies`]). (For those that still start threads of their own: [`crate::concurrency::share`].)
+pub(crate) fn beside() -> usize {
+    BESIDE.load(Ordering::Relaxed).max(0).unsigned_abs()
+}
+
+/// The calling thread stops for good, in the middle of a piece or not (spec 044 FR10): its place is free. Takes no lock and allocates nothing: what's to be done
+/// for others is done by whoever ends that run ([`Run::is_lost`]), and by whoever looks again from time to time once a thread was lost ([`looks_again`]).
+pub fn is_lost() {
+    // (nor is it on its way any more, if it was: whoever looks after it wakes another one, `looks_again`)
+    if COMES.try_with(|c| c.replace(false)) == Ok(true) {
+        PLACES.0.fetch_sub(ONE_COMES, Ordering::SeqCst);
+    }
+    let at = AT.try_with(Cell::get).unwrap_or(0);
+    if let Some(desk) = at.checked_sub(1).and_then(|at| DESKS.get(at)) {
+        // (nobody else writes that. What lies there is of a run that's over: nobody begins more of it)
+        desk.count.store(0, Ordering::Release);
+        desk.gives_its_place(desk.run.load(Ordering::SeqCst));
+        desk.is_lost.store(true, Ordering::Release);
+        return;
+    }
+    let counted = COUNTED.try_with(|c| c.replace(0)).unwrap_or(0);
+    adds(IS_DESKS.try_with(Cell::get) == Ok(true), -counted);
+}
+
+/// After threads were lost ([`is_lost`]): all that they were at is over, without an end. Who waits for it is told: in the same run he's lost as well, and
+/// another one makes it himself ([`Later::try_get`]). And another thread is woken for the place.
+pub fn looks_again() {
+    for desk in &DESKS[..USED.load(Ordering::Acquire)] {
+        if !desk.is_lost.swap(false, Ordering::AcqRel) {
+            continue;
+        }
+        // (One that was lost with its own desk's lock in its hands has it for good, and the desk. Whoever else has it only looks what's there, and gives it back.)
+        if desk.is_its_owners.load(Ordering::Acquire) {
+            continue;
+        }
+        let pieces = {
+            let mut there = lock(&desk.pieces);
+            there.from = 0;
+            std::mem::take(&mut there.all)
+        };
+        desk.is_somebodys.store(false, Ordering::Release);
+        pieces.iter().for_each(|p| p.job.ends(Some(Failed::Lost)));
+    }
+    looks_for_one();
+}
+
+/// A thread of its own for what isn't work: it waits for something outside of the process, for as long as it lives (a signal, a child's answers, a clock).
+/// `why` says what that is; `concurrency-check` lists all of them.
+pub fn outside<T: Send + 'static>(
+    name: &str,
+    _why: &'static str,
+    f: impl FnOnce() -> T + Send + 'static,
+) -> std::io::Result<crate::thread::JoinHandle<T>> {
+    let thread = crate::thread::Builder::new().name(name.into());
+    thread.spawn(move || {
+        // (it never works, so nobody works in its place; a run that it binds has it for one of its threads all the same)
+        WORKS.set(false);
+        f()
+    })
+}
+
+// ---- What's handed in -------------------------------------------------------------------------------------------------------------------------------
+
+/// What a job is given out as.
+enum Out<'a> {
+    /// All of its items, by ranges.
+    Range,
+    /// The same, for others alone at first: its maker has something else to do.
+    Beside,
+    /// These first, and others as they can begin ([`steps`]).
+    List(&'a [u32]),
+}
+
+/// `n` items, given out once each, to `gets` on this thread and on others. This thread does `first` before that, and what that gives comes back.
+fn all_of<X>(
+    n: usize,
+    kind: Kind,
+    out: Out<'_>,
+    gets: &(dyn Fn(&Items) + Sync),
+    first: impl FnOnce() -> X,
+) -> X {
+    crate::stack::has_some();
+    let items = u32::try_from(n).expect("fewer items than 2^32");
+    if items == 0 {
+        return first();
+    }
+    let (x, failed) = lend(gets, |loan| {
+        let job = Arc::new(Job::new(Does::Lent(loan.clone()), kind, n));
+        // (how many there are for others, who are woken for them)
+        let (piece, others) = match out {
+            Out::Range => (Piece::new(&job, 0, items), n - 1),
+            Out::Beside => (Piece::new(&job, 0, items), n),
+            Out::List(first) => {
+                job.ready.come(first.iter().copied());
+                (Piece::the_list(&job), first.len() - 1)
+            }
+        };
+        // (until all is over: others cut from it, or look into the list)
+        let lies = Lies::there(&piece);
+        piece
+            .is_on_a_desk
+            .store(lies.0.is_some(), Ordering::Release);
+        if lies.0.is_none() || job.needs_a_thread {
+            // (nobody would find it, or nobody might be woken for one item)
+            queue(piece.clone());
+        }
+        if others > 0 {
+            wakes();
+        }
+        let x = first();
+        if !job.needs_a_thread {
+            // (its maker made it in the run that he's in)
+            work(&lies, As::Maker, Pass(()));
+        }
+        wait_for(&job);
+        if piece.is_the_list {
+            // (it's empty whenever nothing can begin, so nobody else can tell that nothing comes any more)
+            let run = number_of(&job.whose);
+            in_queue(|all| {
+                let at = *lock(&piece.at);
+                drop(at.and_then(|at| all.takes(run, &at)));
+            });
+        }
+        if let Some((get, set)) = HEARTBEATS.get() {
+            set(get().wrapping_add(job.heartbeats.load(Ordering::Relaxed)));
+        }
+        let failed = job.failed();
+        if matches!(failed, Some(Failed::Lost)) {
+            // (here, where the loan is open still: that thread is inside for good)
+            Failed::Lost.goes_on();
+        }
+        (x, failed)
+    });
+    if let Some(failed) = failed {
+        failed.goes_on();
+    }
+    x
+}
+
+/// `f(i)` for each `i` below `n`, on this thread and on all that have nothing to do; the results in order.
+pub fn each<R: Send>(n: usize, f: impl Fn(usize) -> R + Sync) -> Vec<R> {
+    each_with(n, || (), |(), i| f(i))
+}
+
+/// [`each`], where each thread has a state of its own, made as it begins.
+pub fn each_with<S, R: Send>(
+    n: usize,
+    init: impl Fn() -> S + Sync,
+    f: impl Fn(&mut S, usize) -> R + Sync,
+) -> Vec<R> {
+    each_of(Kind::default(), n, init, f)
+}
+
+/// [`each_with`], for pieces of a kind that needs something.
+pub fn each_of<S, R: Send>(
+    kind: Kind,
+    n: usize,
+    init: impl Fn() -> S + Sync,
+    f: impl Fn(&mut S, usize) -> R + Sync,
+) -> Vec<R> {
+    if kind.stack == 0 && (n < 2 || most() == 0) {
+        let mut own = None;
+        return (0..n)
+            .map(|i| f(own.get_or_insert_with(&init), i))
+            .collect();
+    }
+    // The results that a thread has made, as runs of items that lie one after the other, each by its first.
+    let runs: Mutex<Vec<(usize, Vec<R>)>> = Mutex::default();
+    let gets = |items: &Items| {
+        let (mut state, mut got) = (None, Vec::<(usize, Vec<R>)>::new());
+        while let Some(i) = items.next() {
+            let r = f(state.get_or_insert_with(&init), i);
+            match got.last_mut() {
+                Some((first, run)) if *first + run.len() == i => run.push(r),
+                _ => got.push((i, vec![r])),
+            }
+        }
+        drop(state);
+        lock(&runs).append(&mut got);
+    };
+    all_of(n, kind, Out::Range, &gets, || ());
+    let mut runs = runs.into_inner().unwrap_or_else(PoisonError::into_inner);
+    // order: each run begins at another item
+    runs.sort_unstable_by_key(|(first, _)| *first);
+    let mut runs = runs.into_iter();
+    let mut all = runs.next().map_or_else(Vec::new, |(_, run)| run);
+    all.reserve_exact(n - all.len());
+    runs.for_each(|(_, mut run)| all.append(&mut run));
+    assert_eq!(all.len(), n, "each item is done once");
+    all
+}
+
+/// `n` steps, each done once: step `i` by `f(own, i)`, once all that `needs(i)` names are over; those have lower numbers. Of those that can begin the lowest comes
+/// first. `own` is what each thread has for itself, as in [`each_with`]. (If one panics, those that haven't begun don't.)
+pub fn steps<S, I: IntoIterator<Item = usize>>(
+    kind: Kind,
+    n: usize,
+    needs: impl Fn(usize) -> I,
+    own: impl Fn() -> S + Sync,
+    f: impl Fn(&mut S, usize) + Sync,
+) {
+    let (mut waits, mut first) = (Vec::with_capacity(n), Vec::new());
+    let mut behind: Vec<Vec<u32>> = vec![Vec::new(); n];
+    for i in 0..n {
+        let number = u32::try_from(i).expect("fewer steps than 2^32");
+        let mut all = 0;
+        for need in needs(i) {
+            assert!(
+                need < i,
+                "step {i} needs {need}, which isn't an earlier one"
+            );
+            behind[need].push(number);
+            all += 1;
+        }
+        waits.push(AtomicUsize::new(all));
+        if all == 0 {
+            first.push(number);
+        }
+    }
+    let is_wrong = AtomicBool::new(false);
+    let gets = |items: &Items| {
+        let mut state = None;
+        while let Some(i) = items.next() {
+            // (also after a panic: whoever waits for all of them has to come to the end)
+            let _over = AtTheEnd(|| {
+                let is_free = |k: &u32| waits[*k as usize].fetch_sub(1, Ordering::AcqRel) == 1;
+                let free: Vec<u32> = behind[i].iter().copied().filter(is_free).collect();
+                items.job.ready.come(free.iter().copied());
+                // (one of them is this thread's)
+                if free.len() > 1 {
+                    wakes();
+                }
+            });
+            if !is_wrong.load(Ordering::Relaxed) {
+                let wrong = AtTheEnd(|| is_wrong.store(true, Ordering::Relaxed));
+                f(state.get_or_insert_with(&own), i);
+                std::mem::forget(wrong);
+            }
+        }
+    };
+    all_of(n, kind, Out::List(&first), &gets, || ());
+}
+
+/// `(a(), b())`: `a` here and now, and `b` after it, unless somebody has begun it meanwhile.
+pub fn both<A, B: Send>(a: impl FnOnce() -> A, b: impl FnOnce() -> B + Send) -> (A, B) {
+    if most() == 0 {
+        return (a(), b());
+    }
+    let (b, rb) = (Mutex::new(Some(b)), Mutex::new(None));
+    let gets = |items: &Items| {
+        while items.next().is_some() {
+            let f = lock(&b).take().expect("begun once");
+            let r = f();
+            *lock(&rb) = Some(r);
+        }
+    };
+    let ra = all_of(1, Kind::default(), Out::Beside, &gets, a);
+    let rb = rb.into_inner().unwrap_or_else(PoisonError::into_inner);
+    (ra, rb.expect("done"))
+}
+
+/// Something that's begun when somebody is free, or by whoever needs it ([`later`]), or that somebody says ([`promised`]). Dropped, it's begun all the same once
+/// somebody is free (with `-j1`, once the one thread waits for something), and holds up nobody, the process's end neither; its run keeps what it holds until
+/// then. Whoever needs that it's done waits for it.
+pub struct Later<T> {
+    held: Arc<Held>,
+    out: Arc<Mutex<Option<T>>>,
+}
+
+/// What [`after`] can wait for.
+pub trait Before {
+    #[doc(hidden)]
+    fn over(&self) -> Token;
+}
+
+/// (what a [`Later`] is to others, and nobody else can make)
+#[doc(hidden)]
+pub struct Token(Arc<Held>);
+
+impl<T> Before for Later<T> {
+    fn over(&self) -> Token {
+        Token(self.held.clone())
+    }
+}
+
+/// `f`, begun as soon as somebody is free: the highest rank first, and of one rank the oldest.
+pub fn later<T: Send + 'static>(kind: Kind, f: impl FnOnce() -> T + Send + 'static) -> Later<T> {
+    after(&[], kind, f)
+}
+
+/// [`later`], once all of `these` are over, also where they are already. (A panic of one of them is its own: this begins all the same.)
+pub fn after<T: Send + 'static>(
+    these: &[&dyn Before],
+    kind: Kind,
+    f: impl FnOnce() -> T + Send + 'static,
+) -> Later<T> {
+    crate::stack::has_some();
+    let out = Arc::new(Mutex::new(None));
+    let to = out.clone();
+    let run = move || {
+        let r = f();
+        *lock(&to) = Some(r);
+    };
+    let job = Job::new(Does::Own(Mutex::new(Some(Box::new(run)))), kind, 1);
+    let run = lock(&job.ends).run.clone();
+    if let Some(run) = run {
+        run.is_begun();
+        job.is_counted.store(true, Ordering::Release);
+    }
+    let needs: Vec<Arc<Held>> = these.iter().map(|t| t.over().0).collect();
+    let held = Arc::new(Held {
+        piece: Piece::new(&Arc::new(job), 0, 1),
+        waits: AtomicUsize::new(needs.len() + 1),
+        needs: Mutex::new(needs.clone()),
+    });
+    for need in needs {
+        let mut ends = lock(&need.piece.job.ends);
+        if ends.is_over {
+            drop(ends);
+            held.one_less().into_iter().for_each(queue);
+        } else {
+            ends.next.push(held.clone());
+        }
+    }
+    held.one_less().into_iter().for_each(queue);
+    Later { held, out }
+}
+
+/// Who says what was promised ([`promised`]). The first word counts.
+pub struct Says<T>(Arc<Promise<T>>);
+
+struct Promise<T> {
+    job: Arc<Job>,
+    out: Arc<Mutex<Option<T>>>,
+    is_said: AtomicBool,
+}
+
+/// Something that's over as soon as anybody says so, on whichever thread: what ends outside of the process, or a run that its own thread may not come to the
+/// end of. Where all who could say it are gone and nobody has, it's over without that; so it is where a thread of the run that promised it was lost.
+pub fn promised<T: Send + 'static>() -> (Says<T>, Later<T>) {
+    crate::stack::has_some();
+    let job = Arc::new(Job::new(Does::Promised, Kind::default(), 1));
+    job.whose.promises(&job);
+    let out = Arc::new(Mutex::new(None));
+    let held = Arc::new(Held {
+        piece: Piece::new(&job, 0, 0),
+        waits: AtomicUsize::new(0),
+        needs: Mutex::default(),
+    });
+    let promise = Promise {
+        job,
+        out: out.clone(),
+        is_said: AtomicBool::new(false),
+    };
+    (Says(Arc::new(promise)), Later { held, out })
+}
+
+impl<T> Clone for Says<T> {
+    fn clone(&self) -> Says<T> {
+        Says(self.0.clone())
+    }
+}
+
+impl<T> Says<T> {
+    /// It's up to `run` now, which another thread promised: over without that if that run is lost.
+    pub fn is_up_to(&self, run: &Run) {
+        run.promises(&self.0.job);
+    }
+
+    /// It's `t`. Whether that's the first word.
+    pub fn is(&self, t: T) -> bool {
+        crate::stack::has_some();
+        let is_first = !self.0.is_said.swap(true, Ordering::AcqRel);
+        if is_first {
+            *lock(&self.0.out) = Some(t);
+            self.0.job.done(1);
+        }
+        is_first
+    }
+}
+
+impl<T> Drop for Promise<T> {
+    fn drop(&mut self) {
+        if !*self.is_said.get_mut() {
+            self.job.ends(Some(Failed::Unsaid));
+        }
+    }
+}
+
+impl<T> Later<T> {
+    /// What it gives. Done here, with what it needs, where nobody has begun it.
+    pub fn get(self) -> T {
+        comes(&self.held);
+        let job = &self.held.piece.job;
+        if let Some(failed) = job.failed() {
+            let is_anothers = !Arc::ptr_eq(&job.whose, &here());
+            if is_anothers && matches!(failed, Failed::Lost) {
+                panic!("the run that was to make this has ended before (`try_get` says so)");
+            }
+            failed.goes_on();
+        }
+        let out = lock(&self.out).take();
+        out.expect("it's over, and gave something")
+    }
+
+    /// [`Later::get`] for what another run may have begun, or has promised: none where that run was ended before it came to an end, and with it all who could say it.
+    pub fn try_get(self) -> Option<T> {
+        comes(&self.held);
+        match self.held.piece.job.failed() {
+            None => {}
+            Some(Failed::Lost | Failed::Unsaid | Failed::Refused) => return None,
+            Some(failed) => failed.goes_on(),
+        }
+        lock(&self.out).take()
+    }
+
+    /// Nobody needs it any more: if nobody has begun it, nobody will; else this returns when it's over, whatever became of it. (Not for a promise.)
+    pub fn gives_up(self) {
+        crate::stack::has_some();
+        let job = &self.held.piece.job;
+        let Does::Own(f) = &job.does else { return };
+        if self.held.piece.next().is_some() {
+            drop(lock(f).take());
+            job.done(1);
+        }
+        wait_for(job);
+    }
+
+    /// It's over after that, begun here if nobody has begun it: for who needs that it's done, and not what it gives. Whether it came to an end.
+    pub fn is_done(&self) -> bool {
+        comes(&self.held);
+        lock(&self.held.piece.job.ends).failed.is_none()
+    }
+
+    pub fn is_over(&self) -> bool {
+        self.held.piece.job.is_over()
+    }
+
+    /// The calling thread is unparked once it's over: for who waits for something else as well, in a loop that asks [`Later::is_over`], calls this and parks.
+    pub fn wakes_me(&self) {
+        if self.held.piece.job.notes_who_waits() {
+            std::thread::current().unpark();
+        }
+        // (the system may have given no thread for it before anybody waited)
+        looks_for_one();
+    }
+}
+
+/// `held` is over after that: what it needs first, then itself, each done here if nobody has begun it.
+fn comes(held: &Arc<Held>) {
+    crate::stack::has_some();
+    // (not by a recursion: a chain of them may be as long as a file)
+    let mut all = vec![held.clone()];
+    while let Some(one) = all.last().cloned() {
+        let is_open = |n: &&Arc<Held>| !n.piece.job.is_over();
+        let first = lock(&one.needs).iter().find(is_open).cloned();
+        if let Some(first) = first {
+            all.push(first);
+            continue;
+        }
+        all.pop();
+        let job = &one.piece.job;
+        if !one.piece.is_empty() {
+            match Pass::for_one_who_waits(job, job) {
+                // (whoever finds it in the queue later finds it empty)
+                Some(pass) => works_at(&one.piece, As::Waiter, pass),
+                None => is_urgent(&one.piece),
+            }
+        }
+        wait_for(job);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{Duration, Instant};
+
+    /// `f` in a process of its own: for a test that needs all places at once, or that ends what others are at.
+    fn alone(name: &str, f: fn()) {
+        const MARK: &str = "SLEAN_TEST_ALONE";
+        if std::env::var_os(MARK).is_some_and(|n| n == name) {
+            return f();
+        }
+        let mut c = std::process::Command::new(std::env::current_exe().unwrap());
+        c.args(["--exact", &format!("desks::tests::{name}"), "--nocapture"]);
+        let out = rests(|| c.env(MARK, name).output()).unwrap();
+        let said = String::from_utf8_lossy(&out.stdout) + String::from_utf8_lossy(&out.stderr);
+        assert!(out.status.success(), "{said}");
+    }
+
+    /// spec 010 FR116: each item is done once and the results are in order, whatever each item takes, and with work inside of work.
+    #[test]
+    fn each_item_is_done_once() {
+        for n in [0, 1, 2, 3, 100, 10_007] {
+            let times: Vec<AtomicUsize> = (0..n).map(|_| AtomicUsize::new(0)).collect();
+            let got = each(n, |i| {
+                times[i].fetch_add(1, Ordering::Relaxed);
+                i * 3
+            });
+            assert_eq!(got, (0..n).map(|i| i * 3).collect::<Vec<_>>());
+            assert!(times.iter().all(|t| t.load(Ordering::Relaxed) == 1));
+        }
+        let got = each(40, |i| {
+            each(i, |k| each(k, |j| j).len()).iter().sum::<usize>()
+        });
+        let by_hand: Vec<usize> = (0..40).map(|i| (0..i).sum()).collect();
+        assert_eq!(got, by_hand);
+        fn sum(from: u64, to: u64) -> u64 {
+            if to - from < 4 {
+                return (from..to).sum();
+            }
+            let mid = from.midpoint(to);
+            let (a, b) = both(|| sum(from, mid), || sum(mid, to));
+            a + b
+        }
+        assert_eq!(sum(0, 20_000), 20_000 * 19_999 / 2);
+    }
+
+    /// spec 010 FR116: whoever has nothing to do gets a part, down to the last item: four items that wait for each other to begin are begun by four threads.
+    /// (The tests beside this one end some time.)
+    #[test]
+    fn long_pieces_are_done_beside_one_another() {
+        alone("long_pieces_are_done_beside_one_another", || {
+            if most() < 3 {
+                return;
+            }
+            for n in [2, 4] {
+                let (begun, from) = (AtomicUsize::new(0), Instant::now());
+                each(n, |_| {
+                    begun.fetch_add(1, Ordering::SeqCst);
+                    while begun.load(Ordering::SeqCst) < n {
+                        assert!(from.elapsed() < Duration::from_secs(60), "{begun:?} of {n}");
+                        std::thread::yield_now();
+                    }
+                });
+            }
+        });
+    }
+
+    /// spec 010 FR116: what's begun early is done once, by whoever comes first, and after what it needs; and one that nobody fetches is done, too.
+    #[test]
+    fn what_comes_later_is_done_once_and_in_order() {
+        let log = Arc::new(Mutex::new(Vec::new()));
+        for round in 0..300_u64 {
+            let says = |k: u64| {
+                let log = log.clone();
+                move || {
+                    lock(&log).push((round, k));
+                    k
+                }
+            };
+            let a = later(Kind::ranked(1), says(0));
+            let b = after(&[&a], Kind::ranked(2), says(1));
+            let c = after(&[&a, &b], Kind::ranked(3), says(2));
+            let d = after(&[&c], Kind::default(), says(3));
+            if round % 2 == 0 {
+                assert_eq!(d.get(), 3);
+                assert!(a.is_over() && b.is_over() && c.is_over());
+            } else {
+                let (c, b) = (c.get(), b.get());
+                assert_eq!((c, b, a.get(), d.get()), (2, 1, 0, 3));
+            }
+        }
+        let all = lock(&log).clone();
+        for round in 0..300 {
+            let of: Vec<u64> = all
+                .iter()
+                .filter(|(r, _)| *r == round)
+                .map(|x| x.1)
+                .collect();
+            assert_eq!(of, [0, 1, 2, 3], "{round}");
+        }
+        let left = Arc::new(AtomicBool::new(false));
+        let to = left.clone();
+        drop(later(Kind::default(), move || {
+            to.store(true, Ordering::SeqCst)
+        }));
+        let from = Instant::now();
+        while most() > 0 && !left.load(Ordering::SeqCst) {
+            assert!(from.elapsed() < Duration::from_secs(20));
+            std::thread::yield_now();
+        }
+    }
+
+    /// spec 010 FR116: each step is done once, after all that it needs, by what it borrows; a pipeline of three stages over blocks among them, and one whose steps
+    /// need any earlier ones.
+    #[test]
+    fn a_step_comes_after_what_it_needs() {
+        let mut random = crate::random::Random::new(7);
+        let mut below = |n: usize| random.below(n);
+        for round in 0..60 {
+            let n = [0, 1, 3, 90, 3000][round % 5];
+            let all: Vec<Vec<usize>> = (0..n)
+                .map(|i| match round % 2 {
+                    // read `k` (at most 4 blocks ahead of the names), its names after those before, its expressions
+                    0 => match (i / 3, i % 3) {
+                        (k, 0) => (k >= 4).then(|| 3 * (k - 4) + 1).into_iter().collect(),
+                        (k, 1) => (std::iter::once(i - 1))
+                            .chain((k > 0).then(|| i - 3))
+                            .collect(),
+                        _ => vec![i - 1],
+                    },
+                    _ => (0..below(4).min(i)).map(|_| below(i)).collect(),
+                })
+                .collect();
+            let over: Vec<AtomicUsize> = (0..n).map(|_| AtomicUsize::new(0)).collect();
+            let (all, seen) = (&all, AtomicUsize::new(0));
+            let needs = |i: usize| all[i].iter().copied();
+            let step = |mine: &mut usize, i: usize| {
+                let is_over = |k: &usize| over[*k].load(Ordering::SeqCst) == 1;
+                assert!(all[i].iter().all(is_over), "{i}");
+                *mine += 1;
+                if i % 7 == 0 {
+                    std::thread::yield_now();
+                }
+                over[i].fetch_add(1, Ordering::SeqCst);
+                seen.fetch_add(1, Ordering::SeqCst);
+            };
+            steps(Kind::default(), n, needs, || 0, step);
+            assert!(over.iter().all(|o| o.load(Ordering::SeqCst) == 1));
+            assert_eq!(seen.load(Ordering::SeqCst), n);
+        }
+        // (one that panics: the others end, and those that need it don't begin)
+        let begun = AtomicUsize::new(0);
+        let step = |(): &mut (), i: usize| {
+            begun.fetch_add(1, Ordering::SeqCst);
+            assert!(i < 50, "fifty");
+        };
+        let wrong = || steps(Kind::default(), 200, |i| i.checked_sub(1), || (), step);
+        assert!(catch_unwind(AssertUnwindSafe(wrong)).is_err());
+        assert_eq!(begun.load(Ordering::SeqCst), 51);
+    }
+
+    /// spec 010 FR116: a panic comes out where the work was handed in, once everything is over.
+    #[test]
+    fn a_panic_comes_out_at_the_end() {
+        let done = AtomicUsize::new(0);
+        let run = || {
+            each(100, |i| {
+                if i == 17 {
+                    panic!("seventeen");
+                }
+                std::thread::sleep(Duration::from_micros(100));
+                done.fetch_add(1, Ordering::SeqCst);
+            })
+        };
+        let ended = catch_unwind(AssertUnwindSafe(run)).unwrap_err();
+        assert_eq!(ended.downcast_ref::<&str>(), Some(&"seventeen"));
+        let then = done.load(Ordering::SeqCst);
+        std::thread::sleep(Duration::from_millis(20));
+        assert_eq!(
+            done.load(Ordering::SeqCst),
+            then,
+            "nobody is at it any more"
+        );
+        let one = later(Kind::default(), || panic!("later"));
+        let ended = catch_unwind(AssertUnwindSafe(|| -> () { one.get() })).unwrap_err();
+        assert_eq!(ended.downcast_ref::<&str>(), Some(&"later"));
+    }
+
+    /// spec 010 FR116: pieces that wait for something else hold up nobody, however many: what sets them free is behind them.
+    #[test]
+    fn who_rests_gives_his_place_to_another() {
+        alone("who_rests_gives_his_place_to_another", || {
+            if most() < 1 {
+                return;
+            }
+            let gate = Arc::new((Mutex::new(false), crate::sync::Condvar::new()));
+            let waits: Vec<Later<()>> = (0..most().unsigned_abs())
+                .map(|_| {
+                    let gate = gate.clone();
+                    later(Kind::ranked(5), move || {
+                        rests(|| {
+                            let mut open = lock(&gate.0);
+                            while !*open {
+                                open = gate.1.wait(open).unwrap_or_else(PoisonError::into_inner);
+                            }
+                        });
+                    })
+                })
+                .collect();
+            let opens = gate.clone();
+            drop(later(Kind::default(), move || {
+                *lock(&opens.0) = true;
+                opens.1.notify_all();
+            }));
+            let from = Instant::now();
+            while !waits.iter().all(Later::is_over) {
+                assert!(from.elapsed() < Duration::from_secs(20), "all stand still");
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        });
+    }
+
+    thread_local! { static MARK: Cell<u32> = const { Cell::new(0) }; }
+
+    /// spec 010 FR116: a thread's mark is there in the pieces that it makes, and in theirs, and in nobody else's.
+    #[test]
+    fn a_mark_comes_along() {
+        carries(|| {
+            let mark = MARK.get();
+            let under = move |f: &mut dyn FnMut()| {
+                let _set = crate::scoped::set(&MARK, mark);
+                f();
+            };
+            (mark != 0).then(|| Arc::new(under) as Under)
+        });
+        crate::sync::scope(|s| {
+            for mark in 0..6 {
+                s.spawn(move || {
+                    MARK.set(mark);
+                    for _ in 0..200 {
+                        let seen = each(50, |i| (MARK.get(), each(i % 4, |_| MARK.get())));
+                        let is_it =
+                            |(m, of): &(u32, Vec<u32>)| *m == mark && of.iter().all(|m| *m == mark);
+                        assert!(seen.iter().all(is_it));
+                        assert_eq!(later(Kind::default(), || MARK.get()).get(), mark);
+                    }
+                });
+            }
+        });
+    }
+
+    /// spec 010 FR116: a piece that needs a deep stack finds just that much, whoever does it.
+    #[test]
+    fn a_piece_has_the_stack_that_it_asks_for() {
+        let kind = Kind::deep(1 << 30);
+        let run = move || each_of(kind, 64, || (), |(), _| crate::stack::left());
+        let thread = crate::thread::Builder::new().stack_size(1 << 20);
+        let left = thread.spawn(run).unwrap().join().unwrap();
+        for l in left {
+            assert!((900 << 20..=1 << 30).contains(&l), "{l}");
+        }
+    }
+
+    /// What a call costs, for the head of this file: `cargo test --release -p slean-base what_a_call_costs -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "a measurement"]
+    fn what_a_call_costs() {
+        fn spins(n: u64) -> u64 {
+            (0..n).fold(1, |x, i| std::hint::black_box(x * 3 + i))
+        }
+        let time = |what: &str, times: u32, f: &mut dyn FnMut()| {
+            f();
+            let from = Instant::now();
+            (0..times).for_each(|_| f());
+            println!("{what}: {:?}", from.elapsed() / times);
+        };
+        time("both, of nothing", 20_000, &mut || {
+            both(|| (), || ());
+        });
+        time("each, 2 of nothing", 20_000, &mut || {
+            each(2, |_| ());
+        });
+        time("later and get, of nothing", 20_000, &mut || {
+            later(Kind::default(), || ()).get();
+        });
+        time("each, a million of nothing", 20, &mut || {
+            each(1_000_000, |_| ());
+        });
+        for (n, spin) in [(1000, 1000), (1000, 100_000), (100_000, 1000)] {
+            let one = Instant::now();
+            (0..n).for_each(|_| {
+                spins(spin);
+            });
+            let one = one.elapsed();
+            time(
+                &format!("each, {n} of {:?}, {one:?} on one thread", one / n),
+                20,
+                &mut || {
+                    each(n as usize, |_| spins(spin));
+                },
+            );
+        }
+    }
+
+    /// spec 010 FR116: many threads hand in at once, and nobody is forgotten.
+    #[test]
+    fn a_storm_of_work_ends() {
+        crate::sync::scope(|s| {
+            for t in 0..16_usize {
+                s.spawn(move || {
+                    for k in 0..400_usize {
+                        let n = (t * 7 + k) % 23;
+                        assert_eq!(each(n, |i| i).len(), n);
+                        let x = later(Kind::ranked(k as u64), move || each(n, |i| i).len());
+                        if k % 3 == 0 {
+                            assert_eq!(x.get(), n);
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    /// spec 010 FR116: what's promised is over with the first word, whoever says it, and what comes after it begins then; if nobody can say it any more, whoever
+    /// waits is told.
+    #[test]
+    fn a_promise_is_over_with_the_first_word() {
+        let (says, later_) = promised::<u32>();
+        let next = after(&[&later_], Kind::default(), || 7);
+        std::thread::sleep(Duration::from_millis(5));
+        assert!(!later_.is_over() && !next.is_over());
+        let also = says.clone();
+        let who = crate::thread::spawn(move || (also.is(1), also.is(2)));
+        assert_eq!(next.get(), 7);
+        assert_eq!(who.join().unwrap(), (true, false));
+        assert!(!says.is(3));
+        assert_eq!(later_.get(), 1);
+        let (says, later_) = promised::<u32>();
+        let gone = crate::thread::spawn(move || drop(says));
+        assert_eq!(later_.try_get(), None);
+        gone.join().unwrap();
+    }
+
+    /// spec 010 FR116: what needs a thread comes before help, whatever their ranks, and after a few items of that at most: here beside threads that ask for help without an end.
+    #[test]
+    fn what_needs_a_thread_comes_before_help() {
+        alone("what_needs_a_thread_comes_before_help", || {
+            crate::concurrency::set_budget(3);
+            /// Items that a thread of the desks did for others.
+            static HELPED: AtomicUsize = AtomicUsize::new(0);
+            for _ in 0..6 {
+                crate::thread::spawn(|| {
+                    loop {
+                        each_of(
+                            Kind::ranked(1000),
+                            400,
+                            || (),
+                            |(), i| {
+                                HELPED.fetch_add(usize::from(IS_DESKS.get()), Ordering::SeqCst);
+                                (0..100).fold(i, |x, i| std::hint::black_box(x ^ i))
+                            },
+                        );
+                    }
+                });
+            }
+            while HELPED.load(Ordering::SeqCst) < 10_000 {
+                std::thread::yield_now();
+            }
+            let from = Instant::now();
+            let mut helped: Vec<usize> = (0..101)
+                .map(|_| {
+                    let (tell, told) = std::sync::mpsc::channel();
+                    let before = HELPED.load(Ordering::SeqCst);
+                    let says = move || tell.send(HELPED.load(Ordering::SeqCst) - before).unwrap();
+                    drop(later(Kind::default(), says));
+                    let helped = told.recv_timeout(Duration::from_secs(20));
+                    assert!(from.elapsed() < Duration::from_secs(60), "{helped:?}");
+                    helped.expect("it comes, whatever the others hand in")
+                })
+                .collect();
+            // (the middle one: a thread may stop for a while at any place, and others help on)
+            helped.sort_unstable();
+            assert!(helped[50] < 1000, "{helped:?} items of help came before it");
+        });
+    }
+
+    /// spec 010 FR116: what's left of something that needs a thread needs one still, steps among it: here one leaves them for something more urgent.
+    #[test]
+    fn what_is_left_of_that_needs_a_thread_still() {
+        alone("what_is_left_of_that_needs_a_thread_still", || {
+            crate::concurrency::set_budget(2);
+            /// Until `n` of what this test waits for were said.
+            fn until(n: usize) {
+                while SAID.load(Ordering::SeqCst) < n {
+                    std::thread::yield_now();
+                }
+            }
+            static SAID: AtomicUsize = AtomicUsize::new(0);
+            let says = || SAID.fetch_add(1, Ordering::SeqCst);
+            // (from a piece, with less stack than the steps need: what's lent by somebody who's at none comes before all that has a rank)
+            let deep = later(Kind::deep(4 << 20), move || {
+                let first = move |i| {
+                    if i == 0 {
+                        says();
+                        until(2);
+                    }
+                };
+                steps(Kind::deep(1 << 30), 3, |_| [], || (), |(), i| first(i));
+            });
+            until(1);
+            let urgent = later(Kind::ranked(1), move || {
+                says();
+                until(4);
+            });
+            says();
+            until(3);
+            let first = in_queue(|all| all.first(|p| p.is_the_list));
+            says();
+            urgent.get();
+            deep.get();
+            let (level, _) = first.expect("whoever left the steps put them there").0;
+            assert_eq!(level.0.0, Level::of(true, 0).0);
+        });
+    }
+
+    /// spec 010 FR116: helpers go to what's more urgent between two items, and what they had left is done by somebody else.
+    #[test]
+    fn helpers_leave_for_what_is_more_urgent() {
+        if most() < 2 {
+            return;
+        }
+        let begun = Arc::new(AtomicBool::new(false));
+        let to = begun.clone();
+        // (one that keeps all threads busy, of rank 1)
+        let long = later(Kind::ranked(1), move || {
+            let n = 400 * (most().unsigned_abs() + 1);
+            let all = each(n, |i| {
+                to.store(true, Ordering::SeqCst);
+                std::thread::sleep(Duration::from_millis(5));
+                i
+            });
+            all == (0..n).collect::<Vec<_>>()
+        });
+        while !begun.load(Ordering::SeqCst) {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        std::thread::sleep(Duration::from_millis(100));
+        let (from, done) = (Instant::now(), Arc::new(AtomicUsize::new(0)));
+        for _ in 0..10 {
+            let done = done.clone();
+            drop(later(Kind::ranked(2), move || {
+                done.fetch_add(1, Ordering::SeqCst)
+            }));
+        }
+        while done.load(Ordering::SeqCst) < 10 {
+            assert!(from.elapsed() < Duration::from_secs(1), "{done:?}");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        assert!(!long.is_over(), "the long one is at it still");
+        assert!(long.get());
+    }
+
+    /// A run for a test: how many of its things are counted, and which thread is in it.
+    #[derive(Default)]
+    struct Test {
+        counted: AtomicIsize,
+        /// (a run's threads bind something of their own; here the number of the run)
+        number: u64,
+    }
+
+    thread_local! { static IS_IN: Cell<u64> = const { Cell::new(0) }; }
+
+    impl Runs for (Arc<Test>, Weak<Run>) {
+        fn within(&self, f: &mut dyn FnMut()) {
+            let _is_in = crate::scoped::set(&IS_IN, self.0.number);
+            let mut before = Some(in_run(self.1.upgrade()));
+            let _back = AtTheEnd(|| _ = before.take().map(in_run));
+            f();
+        }
+        fn is_begun(&self) {
+            self.0.counted.fetch_add(1, Ordering::SeqCst);
+        }
+        fn is_done(&self) {
+            self.0.counted.fetch_sub(1, Ordering::SeqCst);
+        }
+    }
+
+    /// `f` on a thread in a run of its own, given `threads`, if that's any.
+    fn in_a_run<R: Send>(
+        number: u64,
+        threads: Option<usize>,
+        f: impl FnOnce(&Arc<Test>, &Arc<Run>) -> R + Send,
+    ) -> R {
+        let test = Arc::new(Test {
+            number,
+            ..Test::default()
+        });
+        let run = Arc::new_cyclic(|me: &Weak<Run>| {
+            let is = (test.clone(), me.clone());
+            Arc::into_inner(Run::new(
+                move || Some(Arc::new(is.clone()) as Arc<dyn Runs>),
+            ))
+            .unwrap()
+        });
+        if let Some(n) = threads {
+            run.keep_to(n);
+        }
+        let on = |f: Box<dyn FnOnce() -> R + Send + '_>| {
+            crate::sync::scope(|s| s.spawn(f).join()).unwrap_or_else(|e| resume_unwind(e))
+        };
+        on(Box::new(|| {
+            IS_IN.set(number);
+            in_run(Some(run.clone()));
+            let r = f(&test, &run);
+            in_run(None);
+            r
+        }))
+    }
+
+    /// spec 010 FR116: a piece is done in its own run and in no other, whoever does it and whoever waits: none is begun by a thread that's in the middle of another run
+    /// (of the process's own work neither), also where only a waiter is free.
+    #[test]
+    fn a_piece_is_done_in_its_own_run() {
+        for round in 0..60 {
+            let (hands, gets) = std::sync::mpsc::channel();
+            crate::sync::scope(|s| {
+                s.spawn(move || {
+                    in_a_run(100 + round, None, |_, run| {
+                        let run = run.clone();
+                        let all = later(Kind::default(), move || {
+                            assert_eq!(IS_IN.get(), 100 + round);
+                            let ins = each(200, |_| {
+                                std::thread::yield_now();
+                                (IS_IN.get(), std::thread::current().id())
+                            });
+                            assert!(ins.iter().all(|(r, _)| *r == 100 + round));
+                            drop(run);
+                            ins
+                        });
+                        hands.send(all).unwrap();
+                    });
+                });
+                let gets = Mutex::new(gets);
+                let waits = || {
+                    let all: Later<Vec<_>> = gets.lock().unwrap().recv().unwrap();
+                    let ins = all.get();
+                    let me = std::thread::current().id();
+                    assert!(ins.iter().all(|(_, on)| *on != me), "{round}");
+                };
+                match round % 2 {
+                    0 => waits(),
+                    _ => in_a_run(500 + round, None, |_, _| waits()),
+                }
+            });
+        }
+    }
+
+    /// spec 010 FR116: a run with `n` threads never has more at its work, whatever it hands in, and all of it comes to its end, with one thread, too, and also what
+    /// nobody fetches; and it holds what it has until then.
+    #[test]
+    fn a_run_keeps_to_its_threads() {
+        for (round, n) in [1, 2, 4, 1, 3].into_iter().enumerate() {
+            let at = Arc::new((AtomicIsize::new(0), AtomicIsize::new(0)));
+            let done = Arc::new(AtomicUsize::new(0));
+            let works = {
+                let (at, done) = (at.clone(), done.clone());
+                move || {
+                    let now = at.0.fetch_add(1, Ordering::SeqCst) + 1;
+                    at.1.fetch_max(now, Ordering::SeqCst);
+                    std::thread::sleep(Duration::from_micros(200));
+                    at.0.fetch_sub(1, Ordering::SeqCst);
+                    done.fetch_add(1, Ordering::SeqCst);
+                }
+            };
+            let test = in_a_run(700 + round as u64, Some(n), |test, _| {
+                each(40, |i| {
+                    works();
+                    let works = works.clone();
+                    if i % 2 == 0 {
+                        drop(later(Kind::default(), works));
+                    }
+                });
+                test.clone()
+            });
+            let from = Instant::now();
+            while most() > 0
+                && (test.counted.load(Ordering::SeqCst) > 0 || done.load(Ordering::SeqCst) < 60)
+            {
+                assert!(
+                    from.elapsed() < Duration::from_secs(30),
+                    "{n}: {done:?}, {test:?}",
+                    test = test.counted
+                );
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            assert!(at.1.load(Ordering::SeqCst) <= n as isize, "{n}: {at:?}");
+        }
+    }
+
+    /// spec 010 FR116: once a run is lost nobody begins anything of it, and whoever waits for some of it in another run is told: for what nobody had begun, and for
+    /// what was promised, also after that. What nobody needs any more isn't done.
+    #[test]
+    fn what_a_lost_run_leaves_is_told() {
+        for round in 0..100 {
+            let begun = Arc::new(AtomicUsize::new(0));
+            let (late, promise, says) = in_a_run(900 + round, None, |_, run| {
+                let begins = begun.clone();
+                // (it can't begin before the other is over, which is never)
+                let (says, promise) = promised::<u32>();
+                let late = after(&[&promise], Kind::default(), move || {
+                    begins.fetch_add(1, Ordering::SeqCst);
+                });
+                run.is_lost();
+                let (_, too_late) = promised::<u32>();
+                assert_eq!(too_late.try_get(), None);
+                (late, promise, says)
+            });
+            assert_eq!(promise.try_get(), None);
+            assert_eq!(late.try_get(), None);
+            assert_eq!(begun.load(Ordering::SeqCst), 0, "{round}");
+            says.is(1);
+        }
+        for _ in 0..200 {
+            let did = Arc::new(AtomicUsize::new(0));
+            let to = did.clone();
+            let one = later(Kind::default(), move || to.fetch_add(1, Ordering::SeqCst));
+            one.gives_up();
+            let then = did.load(Ordering::SeqCst);
+            std::thread::yield_now();
+            assert_eq!(did.load(Ordering::SeqCst), then);
+        }
+        let bad = later(Kind::default(), || panic!("nobody hears of it"));
+        std::thread::sleep(Duration::from_millis(2));
+        bad.gives_up();
+    }
+
+    /// spec 010 FR116: a thread with little stack hands in pieces that need much, also where the process has one thread, and in the middle of a piece of such a one.
+    #[test]
+    fn deep_pieces_are_done_whoever_hands_them_in() {
+        let small = crate::thread::Builder::new().stack_size(1 << 20);
+        let run = || {
+            let got = each_of(
+                Kind::deep(256 << 20),
+                5,
+                || (),
+                |(), i| each_of(Kind::deep(64 << 20), 3, || (), |(), k| i * k).len(),
+            );
+            assert_eq!(got, [3; 5]);
+            assert_eq!(later(Kind::deep(1 << 30), || 5).get(), 5);
+        };
+        small.spawn(run).unwrap().join().unwrap();
+    }
+
+    /// spec 010 FR116: something urgent that can't begin yet keeps nobody from the rest: whoever is at something less urgent stays there, though that's the most urgent of all.
+    #[test]
+    fn what_cannot_begin_disturbs_nobody() {
+        alone("what_cannot_begin_disturbs_nobody", || {
+            if most() < 3 {
+                return;
+            }
+            in_a_run(1100, Some(1), |_, _| {
+                // (this run's one thread is here, so nobody may begin it)
+                let stuck = later(Kind::ranked(1000), || 3);
+                assert_eq!(HIGHEST.0.load(Ordering::SeqCst), 0);
+                crate::sync::scope(|s| {
+                    s.spawn(|| later(Kind::ranked(1), || each(300_000, |i| i).len()).get());
+                });
+                assert!(!stuck.is_over());
+                assert_eq!(stuck.get(), 3);
+            });
+        });
+    }
+
+    /// spec 010 FR116: a run that's over holds no place, whatever its threads still do in it: as many others work as if they weren't there. (Where a run is left for a process of
+    /// its own, it's the same for those that are in it then, and it goes on: `gives_its_places`.)
+    #[test]
+    fn a_run_that_is_over_holds_no_place() {
+        alone("a_run_that_is_over_holds_no_place", || {
+            if most() < 3 {
+                return;
+            }
+            for is_lost in [true, false] {
+                for round in 0..30 {
+                    let (stays, inside) = (AtomicBool::new(true), AtomicIsize::new(0));
+                    in_a_run(1300 + round, None, |_, run| {
+                        crate::sync::scope(|s| {
+                            s.spawn(|| {
+                                // (however this ends, those inside come out)
+                                let _comes_out = AtTheEnd(|| stays.store(false, Ordering::SeqCst));
+                                // (both are inside, and sleep: nobody else can come in, as nothing is left there)
+                                let from = Instant::now();
+                                while inside.load(Ordering::SeqCst) < 2 {
+                                    assert!(from.elapsed() < Duration::from_secs(20));
+                                    std::thread::sleep(Duration::from_micros(50));
+                                }
+                                match is_lost {
+                                    true => run.is_lost(),
+                                    false => run.gives_its_places(),
+                                }
+                                // as many as there are places wait for each other
+                                let all = most() + 1;
+                                let there = AtomicIsize::new(0);
+                                let from = Instant::now();
+                                each(all as usize, |_| {
+                                    there.fetch_add(1, Ordering::SeqCst);
+                                    while there.load(Ordering::SeqCst) < all {
+                                        let took = from.elapsed();
+                                        assert!(
+                                            took < Duration::from_secs(20),
+                                            "{there:?} of {all}"
+                                        );
+                                        std::thread::sleep(Duration::from_micros(50));
+                                    }
+                                });
+                            });
+                            let sleeps = |_| {
+                                inside.fetch_add(1, Ordering::SeqCst);
+                                while stays.load(Ordering::SeqCst) {
+                                    std::thread::sleep(Duration::from_micros(50));
+                                }
+                            };
+                            let ended = catch_unwind(AssertUnwindSafe(|| each(2, sleeps)));
+                            // (where all had been begun, a lost run's come to their end as well; one that only gives its places away does all of its work)
+                            assert!(is_lost || ended.is_ok());
+                        });
+                    });
+                }
+            }
+        });
+    }
+
+    /// spec 010 FR116: the same for a thread that has handed in nothing so far, and only works beside others or rests there.
+    #[test]
+    fn a_run_that_is_over_holds_no_place_of_one_who_handed_in_nothing() {
+        for rests_there in [true, false] {
+            let run = Run::new(|| None);
+            let its = run.clone();
+            let (tell, told) = std::sync::mpsc::channel();
+            let (go, goes) = std::sync::mpsc::channel::<()>();
+            let on = crate::thread::spawn(move || {
+                let before = in_run(Some(its));
+                let stays = || {
+                    tell.send(desk_here().map(|d| d as *const Desk as usize))
+                        .unwrap();
+                    goes.recv().unwrap();
+                };
+                match rests_there {
+                    true => rests(stays),
+                    false => occupies(stays),
+                }
+                in_run(before);
+            });
+            let desk = told.recv().unwrap().expect("a desk");
+            let desk = DESKS
+                .iter()
+                .find(|d| std::ptr::from_ref(*d).addr() == desk)
+                .unwrap();
+            let place = || Place::of(desk.place.load(Ordering::SeqCst));
+            assert_eq!(
+                (place().count, place().is_gone),
+                (if rests_there { -1 } else { 1 }, false)
+            );
+            run.is_lost();
+            assert_eq!((place().count, place().is_gone), (0, true));
+            go.send(()).unwrap();
+            on.join().unwrap();
+        }
+    }
+
+    /// spec 010 FR116: a thread of the desks that works beside others for some time has one place for that, and gives that back while it waits: with one thread, too, somebody comes.
+    #[test]
+    fn who_has_a_place_gets_no_second_one() {
+        fn one() {
+            crate::concurrency::set_budget(2);
+            let inner = || {
+                let before = places().count;
+                occupies(|| {
+                    assert_eq!(places().count, before);
+                    // (the only place there is besides the test's own thread: whoever does this needs it)
+                    let x = later(Kind::default().apart(), || 7);
+                    rests(|| x.try_get())
+                })
+            };
+            let got = later(Kind::default().apart(), inner);
+            assert_eq!(got.try_get(), Some(Some(7)));
+        }
+        alone("who_has_a_place_gets_no_second_one", one);
+    }
+
+    /// spec 010 FR116: whoever gives a place back looks for another one, also where that's by going from one run to another: into one that's over, where he has none, or out of one
+    /// while he rests, whose place another one may have again.
+    #[test]
+    fn a_place_that_goes_with_a_run_is_given_to_another() {
+        fn one(rests_there: bool) {
+            crate::concurrency::set_budget(if rests_there { 1 } else { 2 });
+            let run = Run::new(|| None);
+            let its = run.clone();
+            let (tell, told) = std::sync::mpsc::channel();
+            let (go, goes) = std::sync::mpsc::channel::<()>();
+            let on = crate::thread::spawn(move || {
+                let is_told = || {
+                    tell.send(()).unwrap();
+                    goes.recv().unwrap();
+                };
+                let before = in_run(Some(its));
+                match rests_there {
+                    true => rests(|| {
+                        is_told();
+                        let there = in_run(None);
+                        is_told();
+                        in_run(there);
+                    }),
+                    false => occupies(|| {
+                        // (as a session's thread does while it reads what's the process's)
+                        let there = in_run(None);
+                        is_told();
+                        in_run(there);
+                        // (it works on, however long)
+                        is_told();
+                    }),
+                }
+                in_run(before);
+            });
+            told.recv().unwrap();
+            run.is_lost();
+            // (all places are taken)
+            let x = later(Kind::default(), || ());
+            std::thread::sleep(Duration::from_millis(100));
+            assert!(!x.is_over());
+            go.send(()).unwrap();
+            told.recv().unwrap();
+            let from = Instant::now();
+            while !x.is_over() {
+                let count = places().count;
+                assert!(
+                    from.elapsed() < Duration::from_secs(5),
+                    "nobody came: {count} at work"
+                );
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            go.send(()).unwrap();
+            on.join().unwrap();
+        }
+        alone("a_place_that_goes_with_a_run_is_given_to_another", || {
+            let ways = [false, true].map(|w| catch_unwind(|| one(w)).is_ok());
+            assert_eq!(
+                ways,
+                [true, true],
+                "into one that's over, out of one while he rests"
+            );
+        });
+    }
+
+    /// spec 010 FR116: a thread lets go of what it keeps of a run before it takes a piece of another one. From then on whoever made that waits for it, and he may hold what's needed for that:
+    /// here a lock.
+    #[test]
+    fn what_a_thread_keeps_goes_before_anybody_waits_for_it() {
+        thread_local! { static KEEPS: Cell<usize> = const { Cell::new(0) }; }
+        static HELD: Mutex<()> = Mutex::new(());
+        /// Lets go of what's another one's than `of`.
+        fn leaves(of: usize) {
+            if ![0, of].contains(&KEEPS.get()) {
+                drop(lock(&HELD));
+                KEEPS.set(0);
+            }
+        }
+        struct Its(usize);
+        impl Runs for Its {
+            fn within(&self, f: &mut dyn FnMut()) {
+                leaves(self.0);
+                f();
+                KEEPS.set(self.0);
+            }
+            fn is_begun(&self) {}
+            fn is_done(&self) {}
+        }
+        alone(
+            "what_a_thread_keeps_goes_before_anybody_waits_for_it",
+            || {
+                crate::concurrency::set_budget(8);
+                as_one_leaves(|| leaves(0));
+                let run = |of: usize| Run::new(move || Some(Arc::new(Its(of)) as Arc<dyn Runs>));
+                let item = |i: usize| (0..200).fold(i, |x, i| std::hint::black_box(x ^ i));
+                for (rounds, is_slow) in [(300, true), (3000, false)] {
+                    IS_SLOW.store(is_slow, Ordering::SeqCst);
+                    let (tell, told) = std::sync::mpsc::channel();
+                    for of in [1, 2] {
+                        let tell = tell.clone();
+                        crate::thread::spawn(move || {
+                            let _ = in_run(Some(run(of)));
+                            for _ in 0..rounds {
+                                let _held = (of == 1).then(|| lock(&HELD));
+                                each(64, item);
+                            }
+                            tell.send(of).unwrap();
+                        });
+                    }
+                    for _ in 0..2 {
+                        let over = told.recv_timeout(Duration::from_secs(60));
+                        assert!(over.is_ok(), "they wait for each other");
+                    }
+                }
+            },
+        );
+    }
+
+    /// spec 010 FR116: the same for runs that were given a number of threads, whose places come back at any time, just as somebody looks there. (By the assertion in `sits`.)
+    #[test]
+    fn a_place_that_comes_back_is_no_way_round_that() {
+        alone("a_place_that_comes_back_is_no_way_round_that", || {
+            crate::concurrency::set_budget(16);
+            std::panic::set_hook(Box::new(|p| {
+                eprintln!("{p}");
+                std::process::exit(1);
+            }));
+            crate::sync::scope(|s| {
+                for _ in 0..6 {
+                    s.spawn(|| {
+                        let run = Run::new(|| None);
+                        run.keep_to(3);
+                        let _ = in_run(Some(run));
+                        for _ in 0..4000 {
+                            each(8, |i| {
+                                (0..50).fold(i, |x, i| std::hint::black_box(x ^ i));
+                            });
+                        }
+                    });
+                }
+            });
+        });
+    }
+
+    /// Whether each thread of the desks waits, between taking a piece and laying it onto its desk, until its maker sleeps.
+    static IS_SLOW: AtomicBool = AtomicBool::new(false);
+
+    pub(super) fn has_cut(piece: &Piece) {
+        let sleeps = || !lock(&piece.job.ends).waiting.is_empty();
+        while IS_SLOW.load(Ordering::SeqCst) && !piece.job.is_over() && !sleeps() {
+            std::thread::yield_now();
+        }
+    }
+
+    /// spec 010 FR116: as many items as there are places are begun by as many threads, each time: nobody stays asleep while something is left. (Each waits until all have begun.)
+    #[test]
+    fn nobody_sleeps_while_something_is_left() {
+        alone("nobody_sleeps_while_something_is_left", || {
+            let all = most() + 1;
+            for round in 0..300 {
+                let (begun, from) = (AtomicIsize::new(0), Instant::now());
+                each(all as usize, |_| {
+                    begun.fetch_add(1, Ordering::SeqCst);
+                    while begun.load(Ordering::SeqCst) < all {
+                        assert!(
+                            from.elapsed() < Duration::from_secs(60),
+                            "round {round}: {begun:?} of {all}"
+                        );
+                        std::thread::yield_now();
+                    }
+                });
+            }
+        });
+    }
+
+    /// spec 010 FR116: a thread that did something of a run lets go of what it kept of that once it's told, whether it sleeps or works, and is there for other work after that.
+    #[test]
+    fn who_is_told_lets_go() {
+        alone("who_is_told_lets_go", || {
+            if most() == 0 {
+                return;
+            }
+            static LET_GO: AtomicUsize = AtomicUsize::new(0);
+            as_one_lets_go(|| _ = LET_GO.fetch_add(1, Ordering::SeqCst));
+            for sleeps in [true, false] {
+                let (says, told) = promised::<Told>();
+                let (stays, waits) = (
+                    Arc::new(AtomicBool::new(!sleeps)),
+                    Arc::new(AtomicBool::new(false)),
+                );
+                let (stay, wait) = (stays.clone(), waits.clone());
+                drop(later(Kind::default(), move || {
+                    says.is(this_one().expect("one of the desks'"));
+                    while stay.load(Ordering::SeqCst) {
+                        wait.store(true, Ordering::SeqCst);
+                        std::thread::yield_now();
+                    }
+                }));
+                let one = rests(|| told.get());
+                while sleeps && lock(&SLEEPERS).iter().all(|s| !Arc::ptr_eq(s, &one.0)) {
+                    std::thread::yield_now();
+                }
+                while !sleeps && !waits.load(Ordering::SeqCst) {
+                    std::thread::yield_now();
+                }
+                let before = LET_GO.load(Ordering::SeqCst);
+                one.lets_go();
+                stays.store(false, Ordering::SeqCst);
+                let from = Instant::now();
+                while LET_GO.load(Ordering::SeqCst) == before {
+                    assert!(
+                        from.elapsed() < Duration::from_secs(20),
+                        "it sleeps: {sleeps}"
+                    );
+                    std::thread::yield_now();
+                }
+            }
+            assert_eq!(each(1000, |i| i).len(), 1000);
+        });
+    }
+
+    /// spec 010 FR116: the places add up whatever becomes of a run: who rests in it, works beside others or comes out of it is counted for what he does then, and nobody's
+    /// place is given twice or taken from the others.
+    #[test]
+    fn the_places_add_up() {
+        let mine = || desk_here().map(|d| Place::of(d.place.load(Ordering::SeqCst)));
+        let on = crate::thread::Builder::new();
+        let run = move || {
+            // (it has a desk from here on)
+            each(2, |i| i);
+            let run = Run::new(|| None);
+            let before = in_run(Some(run.clone()));
+            assert!(before.run.is_none());
+            occupies(|| {
+                assert_eq!(mine().unwrap().count, 1);
+                run.gives_its_places();
+                assert!(mine().is_some_and(|p| p.count == 0 && p.is_gone));
+                rests(|| assert_eq!(mine().unwrap().count, 0));
+                in_run(None);
+                assert!(mine().is_some_and(|p| p.count == 1 && !p.is_gone));
+                in_run(Some(run.clone()));
+            });
+            rests(|| {
+                assert_eq!(mine().unwrap().count, -1);
+                run.gives_its_places();
+                // (what it had lent to another is over with that run)
+                assert!(mine().is_some_and(|p| p.count == 0 && p.is_gone));
+            });
+            assert_eq!(mine().unwrap().count, 0);
+            in_run(before);
+            assert!(mine().is_some_and(|p| p.count == 0 && !p.is_gone));
+        };
+        if most() > 0 {
+            on.spawn(run).unwrap().join().unwrap();
+        }
+    }
+
+    /// spec 010 FR116: a run of one thread goes on while that one waits, whatever it waits in and wherever it is: in another run, in a rest inside of a rest, on a thread that
+    /// never works; and a run with few threads and tiny pieces never stands still.
+    #[test]
+    fn a_small_run_goes_on_while_its_thread_waits() {
+        let is_done = |f: fn()| {
+            let (tell, told) = std::sync::mpsc::channel();
+            let on = crate::thread::Builder::new().spawn(move || (f(), tell.send(())));
+            told.recv_timeout(Duration::from_secs(20)).expect("it ends");
+            on.unwrap().join().unwrap().1.unwrap();
+        };
+        fn of_one() -> Arc<Run> {
+            let run = Run::new(|| None);
+            run.keep_to(1);
+            run
+        }
+        fn waits_for_a_piece_of_its_own() {
+            let said = Arc::new(AtomicBool::new(false));
+            let says = said.clone();
+            drop(later(Kind::default(), move || {
+                says.store(true, Ordering::SeqCst)
+            }));
+            rests(|| {
+                while !said.load(Ordering::SeqCst) {
+                    std::thread::sleep(Duration::from_micros(50));
+                }
+            });
+        }
+        is_done(|| {
+            in_run(Some(of_one()));
+            waits_for_a_piece_of_its_own();
+            // (in the middle of another run)
+            let outer = later(Kind::default(), || 7);
+            let before = in_run(Some(Run::new(|| None)));
+            assert_eq!(outer.try_get(), Some(7));
+            in_run(before);
+            waits_for_a_piece_of_its_own();
+        });
+        is_done(|| {
+            rests(|| {
+                in_run(Some(of_one()));
+                waits_for_a_piece_of_its_own();
+                in_run(None);
+            });
+        });
+        is_done(|| {
+            let works = || {
+                in_run(Some(of_one()));
+                waits_for_a_piece_of_its_own();
+            };
+            let on = outside("a test's", "it's what the test is about", works);
+            rests(|| on.unwrap().join().unwrap());
+        });
+        // (a thread of Lean's own for a task of that run, whose first thread waits for that task: which isn't a rest)
+        is_done(|| {
+            let run = of_one();
+            in_run(Some(run.clone()));
+            let task = crate::thread::spawn(|| {
+                let before = in_run(In::beside(Some(run)));
+                waits_for_a_piece_of_its_own();
+                in_run(before);
+            });
+            task.join().unwrap();
+        });
+        is_done(|| {
+            let run = Run::new(|| None);
+            run.keep_to(3);
+            in_run(Some(run));
+            for _ in 0..20_000 {
+                each(3, std::hint::black_box);
+            }
+        });
+    }
+
+    /// spec 010 FR116: what a run has room for adds up: after any work it has as much as it was given.
+    #[test]
+    fn the_room_of_a_run_adds_up() {
+        for n in [1, 2, 5] {
+            let run = Run::new(|| None);
+            run.keep_to(n);
+            in_run(Some(run.clone()));
+            for _ in 0..50 {
+                each(20, |i| both(|| i, || rests(|| i)));
+                let beside = run.clone();
+                let on = crate::thread::spawn(|| {
+                    let before = in_run(In::beside(Some(beside)));
+                    each(5, |i| rests(|| i));
+                    in_run(before);
+                });
+                rests(|| in_run(in_run(Some(Run::new(|| None)))));
+                rests(|| on.join().unwrap());
+                let all: Vec<_> = (0..10).map(|i| later(Kind::default(), move || i)).collect();
+                all.into_iter().for_each(|x| _ = x.get());
+            }
+            in_run(None);
+            let from = Instant::now();
+            while run.room.load(Ordering::SeqCst) != n as isize {
+                assert!(
+                    from.elapsed() < Duration::from_secs(20),
+                    "{:?} of {n}",
+                    run.room
+                );
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        }
+    }
+
+    /// spec 010 FR116: things that come after one another are over with their run, however many there are.
+    #[test]
+    fn a_chain_in_a_lost_run_is_over() {
+        in_a_run(1500, None, |_, run| {
+            let (says, first) = promised::<()>();
+            let mut last = after(&[&first], Kind::default(), || ());
+            for _ in 0..100_000 {
+                last = after(&[&last], Kind::default(), || ());
+            }
+            run.is_lost();
+            assert!(last.is_over());
+            drop(says);
+        });
+    }
+
+    /// spec 010 FR116: who waits for what a lost thread was at is told, though others look at its desk just then.
+    #[test]
+    fn what_a_lost_thread_was_at_is_found_while_others_look() {
+        alone(
+            "what_a_lost_thread_was_at_is_found_while_others_look",
+            || {
+                let ends = AtomicBool::new(false);
+                let mut not_found = 0;
+                crate::sync::scope(|s| {
+                    for _ in 0..4 {
+                        s.spawn(|| {
+                            while !ends.load(Ordering::Relaxed) {
+                                // (what whoever looks for work does)
+                                for desk in &DESKS[..USED.load(Ordering::Acquire)] {
+                                    if desk.is_lost.load(Ordering::Relaxed) {
+                                        lock(&desk.pieces).first(0, |_| true);
+                                    }
+                                }
+                            }
+                        });
+                    }
+                    for _ in 0..50 {
+                        let (tell, told) = std::sync::mpsc::channel();
+                        // (it stays here for good, as a lost one does: its desk is another's from then on)
+                        crate::thread::spawn(move || {
+                            let job = Arc::new(Job::new(Does::Promised, Kind::default(), 1));
+                            std::mem::forget(Lies::there(&Piece::new(&job, 0, 1)));
+                            let has_a_desk = desk_here().is_some();
+                            is_lost();
+                            tell.send((job, has_a_desk)).unwrap();
+                            loop {
+                                std::thread::park();
+                            }
+                        });
+                        let (job, has_a_desk) = told.recv().unwrap();
+                        looks_again();
+                        // (another test's `looks_again` may be the one that sees to it, and be at that still)
+                        let from = Instant::now();
+                        while has_a_desk
+                            && !job.is_over()
+                            && from.elapsed() < Duration::from_millis(500)
+                        {
+                            std::thread::yield_now();
+                        }
+                        not_found += usize::from(has_a_desk && !job.is_over());
+                    }
+                    ends.store(true, Ordering::Relaxed);
+                });
+                assert_eq!(not_found, 0);
+            },
+        );
+    }
+
+    /// `f` on a thread that has no desk, as where there are more threads than desks.
+    fn without_a_desk<R: Send>(f: impl FnOnce() -> R + Send) -> R {
+        crate::sync::scope(|s| {
+            let on = s.spawn(|| {
+                // (it gives back the one that it has)
+                let had = MINE.with(|m| m.0.take()).map(|at| &DESKS[at]);
+                AT.set(0);
+                had.inspect(|d| d.is_somebodys.store(false, Ordering::Release));
+                assert!(mine().is_none());
+                f()
+            });
+            on.join().unwrap_or_else(|e| resume_unwind(e))
+        })
+    }
+
+    /// Something urgent all the time, which calls whoever helps away from what he's at, while `f` runs.
+    fn while_others_are_called_away(f: impl FnOnce()) {
+        let ends = AtomicBool::new(false);
+        crate::sync::scope(|s| {
+            s.spawn(|| {
+                while !ends.load(Ordering::Relaxed) {
+                    let nap = Duration::from_micros(100);
+                    drop(later(Kind::ranked(1000), move || std::thread::sleep(nap)));
+                    std::thread::sleep(nap);
+                }
+            });
+            f();
+            ends.store(true, Ordering::Relaxed);
+        });
+    }
+
+    /// `rounds` times 30 steps, each after another one, that only others can do.
+    fn steps_for_others(rounds: usize) {
+        for _ in 0..rounds {
+            let done = AtomicUsize::new(0);
+            let needs = |i: usize| (i > 0).then(|| (i - 1) / 2);
+            let f = |_: &mut (), _: usize| {
+                done.fetch_add(1, Ordering::Relaxed);
+                std::thread::sleep(Duration::from_micros(20));
+            };
+            steps(Kind::deep(64 << 20).with_rank(1), 30, needs, || (), f);
+            assert_eq!(done.into_inner(), 30);
+        }
+    }
+
+    /// spec 010 FR116: a list of steps whose maker has no desk isn't lost where whoever had it is called away.
+    #[test]
+    fn steps_of_one_without_a_desk_are_done() {
+        let (tell, told) = std::sync::mpsc::channel();
+        let run = move || {
+            without_a_desk(|| while_others_are_called_away(|| steps_for_others(300)));
+            tell.send(()).unwrap();
+        };
+        crate::thread::spawn(run);
+        told.recv_timeout(Duration::from_secs(60)).expect("it ends");
+    }
+
+    /// spec 010 FR116: what lies in the queue doesn't grow by each list of steps that its maker had to leave to others.
+    #[test]
+    fn no_list_stays_in_the_queue() {
+        alone("no_list_stays_in_the_queue", || {
+            let small = crate::thread::Builder::new().stack_size(1 << 20);
+            small
+                .spawn(|| steps_for_others(200))
+                .unwrap()
+                .join()
+                .unwrap();
+            let lists = || {
+                let is_list = |p: &&Arc<Piece>| p.is_the_list;
+                in_queue(|all| {
+                    all.0
+                        .values()
+                        .flat_map(|its| its.values())
+                        .filter(is_list)
+                        .count()
+                })
+            };
+            assert_eq!(lists(), 0);
+        });
+    }
+}

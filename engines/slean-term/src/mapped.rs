@@ -210,11 +210,10 @@ impl Bits {
         Bits(v, n)
     }
 
-    /// [`Bits::of`], decided a word of 64 ids an item on the threads the process's budget lends as
-    /// the pass gains from them (spec 010 FR58; the expressions are most of a store).
+    /// [`Bits::of`], a word of 64 ids an item, on several threads (the expressions are most of a store).
     fn of_par(n: u32, live: impl Fn(u32) -> bool + Sync) -> Bits {
         let words = (n as usize).div_ceil(64);
-        let v = slean_base::concurrency::par_map(words, |k| {
+        let v = slean_base::desks::each(words, |k| {
             let first = (k * 64) as u64;
             let mut w = 0u64;
             for b in 0..64u64 {
@@ -243,11 +242,11 @@ fn boxed_bits<T>(t: &Chunked<BoxEntry<T>>, n: u32) -> Bits {
     Bits::of(n, |i| t.try_get(i).is_some_and(|b| !b.ptr.is_null()))
 }
 
-/// The first live id that `ok` refuses, a word of 64 ids an item on the threads the process's
-/// budget lends (the expressions are most of a store, and the names most of the rest).
+/// The first live id that `ok` refuses, a word of 64 ids an item, on several threads (the
+/// expressions are most of a store, and the names most of the rest).
 fn first_bad(live: &Bits, ok: impl Fn(u32) -> bool + Sync) -> Option<u32> {
     let n = live.1;
-    slean_base::concurrency::par_map(live.0.len(), |k| {
+    slean_base::desks::each(live.0.len(), |k| {
         let start = (k as u64 * 64).min(u64::from(n)) as u32;
         let end = (u64::from(start) + 64).min(u64::from(n)) as u32;
         (start..end).find(|&i| live.has(i) && !ok(i))

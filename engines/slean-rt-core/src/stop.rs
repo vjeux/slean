@@ -217,7 +217,9 @@ pub(crate) fn stop(how: Stop, message: &[u8]) {
     // Before the session ends, so that whoever ends it lets go of nothing.
     state.stuck.store(true, Ordering::Release);
     crate::runs::stopped(s.effects_at());
-    STOPPED.fetch_add(1, Ordering::Relaxed);
+    // (before it's counted: whoever sees the count looks after this)
+    slean_base::desks::is_lost();
+    STOPPED.fetch_add(1, Ordering::Release);
     // The first failure is how the session ended. A task that goes on after its run was over (FR39), and one that
     // fails after the first or beside it, ends nothing and says nothing: its process would be gone.
     let is_over = matches!(state.how.load(Ordering::Acquire), OVER | LEFT);
@@ -311,6 +313,7 @@ pub fn run_apart<R: Send + 'static>(
         if state.left() {
             // the thread ends by itself, its work canceled; nobody waits for it
             drop(thread);
+            s.as_a_run().gives_its_places();
             s.end_without_its_thread();
             return Ok(Err(Ended::Left));
         }
@@ -321,6 +324,7 @@ pub fn run_apart<R: Send + 'static>(
         if main == LOST {
             // it failed on its way out, its run over: by an exit, or with a result
             watch();
+            s.as_a_run().is_lost();
             crate::task::end_session(s);
             let exit = || Err(Ended::Exit(s.exit_code().unwrap_or(1)));
             return Ok(result().unwrap_or_else(exit));
@@ -342,8 +346,15 @@ pub(crate) fn watch() {
     }
     let watch = || {
         // (the seconds waited count from the first look)
+        let mut seen = 0;
         while !any() || slean_base::sync::seconds_waited() < STALL {
             std::thread::sleep(Duration::from_secs(1));
+            // (a session's helper may stop after its end, while somebody waits for what it was at)
+            let stopped = STOPPED.load(Ordering::Acquire);
+            if stopped != seen {
+                seen = stopped;
+                slean_base::desks::looks_again();
+            }
         }
         end_process(
             "slean: a thread has waited 10 seconds for what a stopped session holds: the process ends",

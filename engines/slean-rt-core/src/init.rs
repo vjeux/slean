@@ -21,6 +21,7 @@ pub unsafe extern "C-unwind" fn lean_initialize_runtime_module() {
     // SAFETY: once, at runtime initialization, before any Lean code runs.
     unsafe { crate::io::initialize_io() };
     crate::stack_overflow::initialize_stack_overflow();
+    crate::session::desks_know_the_runtime();
     // spec 010 FR35: `SLEAN_LOG=rc-census`
     crate::rc_census::init();
     crate::heap_sites::init();
@@ -355,10 +356,9 @@ where
 }
 
 fn set_thread_stack_size(sz: usize) {
-    THREAD_STACK_SIZE.store(
-        sz.wrapping_add(slean_base::stack::MARGIN),
-        Ordering::Relaxed,
-    );
+    let size = sz.wrapping_add(slean_base::stack::MARGIN);
+    THREAD_STACK_SIZE.store(size, Ordering::Relaxed);
+    slean_base::stack::leans_is(size);
 }
 
 /// What Lean code asked for in a process that runs no session ([`lean_internal_set_thread_stack_size`]), 0 where it didn't.
@@ -377,7 +377,8 @@ pub fn lean_internal_set_thread_stack_size(sz: usize) {
         None => {
             ASKED_STACK.store(size, Ordering::Relaxed);
             // (a worker that starts later has that much, too, and none has less for it)
-            THREAD_STACK_SIZE.fetch_max(size, Ordering::Relaxed);
+            let before = THREAD_STACK_SIZE.fetch_max(size, Ordering::Relaxed);
+            slean_base::stack::leans_is(before.max(size));
         }
         Some(run) => run.ask_for_stack(size),
     }

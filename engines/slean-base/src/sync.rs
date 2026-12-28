@@ -704,11 +704,6 @@ impl Once {
     }
 }
 
-thread_local! {
-    /// Where on this thread's stack its innermost [`scope`] is, 0 in none.
-    static SCOPE_AT: Cell<usize> = const { Cell::new(0) };
-}
-
 /// std's `thread::scope`. What the threads started in it borrow of the calling thread's stack was
 /// there before it: at higher addresses than [`lent_above`] says while `f` runs. (Never inlined: a
 /// function's frame is below its caller's, and the values of one frame lie in any order.)
@@ -719,25 +714,12 @@ where
 {
     std::thread::scope(|s| {
         let here = 0u8;
-        let _outer = Outer(SCOPE_AT.replace((&raw const here).addr()));
+        let _lends = slean_os::lend::Lends::above((&raw const here).addr());
         f(Scope::of(s))
     })
 }
 
-/// The scope around the one that ends, noted again.
-struct Outer(usize);
-
-impl Drop for Outer {
-    fn drop(&mut self) {
-        SCOPE_AT.set(self.0);
-    }
-}
-
-/// The address on the calling thread's stack above which threads of its [`scope`]s may read; `None`
-/// when it is in none. For a signal handler too.
-pub fn lent_above() -> Option<usize> {
-    SCOPE_AT.try_with(Cell::get).ok().filter(|&at| at != 0)
-}
+pub use slean_os::lend::lent_above;
 
 #[cfg(test)]
 mod tests {

@@ -15,6 +15,9 @@ use std::io;
 /// What a program of slean's says as it ends where the system refuses it a thread: stock Lean's words.
 pub const REFUSED: &str = "failed to create thread";
 
+/// The stack of a thread that says nothing of it: std's own size, which it would else read from `RUST_MIN_STACK`, whatever that is there for.
+const STACK: usize = 2 << 20;
+
 /// Who has a thread.
 enum Whose<H> {
     /// Whoever started it.
@@ -160,7 +163,7 @@ impl Default for Builder {
 
 impl Builder {
     pub fn new() -> Builder {
-        Builder(std::thread::Builder::new())
+        Builder(std::thread::Builder::new().stack_size(STACK))
     }
 
     pub fn name(self, name: String) -> Builder {

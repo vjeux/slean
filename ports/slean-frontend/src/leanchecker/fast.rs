@@ -159,10 +159,8 @@ pub fn check(
         pkg.is_what_it_says().map_err(No::Altered)?;
     }
     let imported: FxHashSet<&names::Name> = mods.iter().flat_map(|m| &m.imports).collect();
-    // The closure is read and decoded on the threads the process's budget lends (spec 010 FR58):
-    // a decoding thread holds a few MiB (`leanchecker --fresh Mathlib.Logic.Relation` held 480 MiB
-    // more on 174 threads than on 40, spec 014 FR17), which the waves bound.
-    let said = slean_base::concurrency::par_map(mods.len(), |i| -> Result<(), No> {
+    // The closure is read and decoded on several threads, each of which holds a few MiB for it.
+    let said = slean_base::desks::each(mods.len(), |i| -> Result<(), No> {
         let m = &mods[i];
         let checked = fresh || is_target[i];
         let said = match m.held {
@@ -300,7 +298,7 @@ pub fn check(
         owners: owners.clone(),
         reach: reach.clone(),
     });
-    let named = slean_base::concurrency::par_map(named.len(), |m| {
+    let named = slean_base::desks::each(named.len(), |m| {
         let its = named[m].iter();
         let said = its.map(|(n, c)| (*n, c.clone().and_then(|c| sight.sees(&store, m as u32, c))));
         said.collect::<Vec<_>>()
@@ -1038,11 +1036,9 @@ fn decoded_before(from: &Files, checked: &[bool]) -> Result<Before, No> {
     let store = slean_term::Store::new();
     let exprs = from.packs.iter().map(Package::exprs);
     store.reserve_exprs(exprs.fold(lazy_exprs_estimate(&from.closure), u32::saturating_add));
-    // spec 010 FR58: on the threads the process's budget lends as the decoding gains from them.
     let n = from.held.len();
-    let names = slean_base::concurrency::par_map_init_with_mem(
+    let names = slean_base::desks::each_with(
         n,
-        0,
         || store.builder(),
         |b, m| {
             let its = named(from, b, m)?;
@@ -1077,9 +1073,8 @@ fn decoded_before(from: &Files, checked: &[bool]) -> Result<Before, No> {
         .iter()
         .map(|cs| cs.iter().map(|_| AtomicBool::new(false)));
     let wanted: Vec<Vec<AtomicBool>> = wanted.map(Iterator::collect).collect();
-    let its = slean_base::concurrency::par_map_init_with_mem(
+    let its = slean_base::desks::each_with(
         n,
-        0,
         || store.builder(),
         |b, m| -> Result<Vec<Decoded>, String> {
             if !checked[m] {
@@ -1110,9 +1105,8 @@ fn decoded_before(from: &Files, checked: &[bool]) -> Result<Before, No> {
         },
     );
     type Others = (Vec<Decoded>, Vec<(NameId, Result<ConstantInfo, String>)>);
-    let others = slean_base::concurrency::par_map_init_with_mem(
+    let others = slean_base::desks::each_with(
         n,
-        0,
         || store.builder(),
         |b, m| -> Result<Others, String> {
             if checked[m] {
@@ -1351,7 +1345,7 @@ fn each_after_what_it_names(
     // order: the modules', each once
     with_a_copy.sort_unstable();
     with_a_copy.dedup();
-    let own = slean_base::concurrency::par_map(with_a_copy.len(), |k| {
+    let own = slean_base::desks::each(with_a_copy.len(), |k| {
         let m = with_a_copy[k];
         let an_import_has = |n: NameId| {
             let copies = owners.copies.get(&n);
@@ -1396,9 +1390,8 @@ fn visibility(
         // order: a name's text; two of one text are reported alike
         unseen.copied().min_by_key(|&n| store.name_to_string(n))
     };
-    slean_base::concurrency::par_map_init_with_mem(
+    slean_base::desks::each_with(
         ks.len(),
-        0,
         || (FxHashSet::<u32>::default(), FxHashSet::<NameId>::default()),
         |state, j| {
             let (visited, refs) = state;

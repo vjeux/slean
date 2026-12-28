@@ -2,7 +2,6 @@
 //! who asks for whose thread.
 #![cfg(target_os = "linux")]
 
-use slean_base::concurrency::{Budget, par_map_on};
 use std::ffi::c_int;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
@@ -29,7 +28,7 @@ unsafe extern "C" fn pthread_detach(thread: libc::pthread_t) -> c_int {
 }
 
 /// spec 010 FR95: a thread that nobody joins lets go of itself, once its work is done, and however short that is, no other thread does:
-/// a burst's helpers, threads in a scope, and those that nobody waits for. (Control: std's own are let go of by whoever started them.)
+/// threads in a scope, and those that nobody waits for; and the desks' threads, which stay, are let go of by themselves. (Control: std's own are let go of by whoever started them.)
 #[test]
 fn a_thread_is_let_go_of_by_itself() {
     let by = || {
@@ -57,10 +56,9 @@ fn a_thread_is_let_go_of_by_itself() {
     }
     assert_eq!(by(), (1, 50), "once their work is done");
 
-    let budget = Budget::new(16);
+    slean_base::concurrency::set_budget(16);
     for items in (0..400).map(|i| 2 + i % 40) {
-        let doubled = par_map_on(&budget, items, 0, None, |i| 2 * i);
-        assert_eq!(doubled.len(), items);
+        assert_eq!(slean_base::desks::each(items, |i| 2 * i).len(), items);
     }
     slean_base::sync::scope(|s| {
         for _ in 0..200 {

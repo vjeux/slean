@@ -697,6 +697,49 @@ fn a_module_behind_olean_files_is_built_with_what_it_imports() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 017 FR58: why a module can't be built ahead is said as an import says it, whichever thread met it: which file it is, and what's wrong there.
+#[test]
+fn what_the_build_ahead_can_t_read_is_named() {
+    use lean_types::lean::environment::OLeanLevel::Private;
+    use slean_lean::env::import_needs::{Asks, Takes};
+    use slean_lean::env::pack_read::{build_from, release_open};
+    use slean_pack::format::{CONST_ROW_LEN, SectionKind};
+    let _turn = WALKS.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = std::env::temp_dir().join(format!("slean-pack-unread-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let Some(path) = core_pack(&dir) else {
+        return;
+    };
+    // Every constant has a kind that there isn't, in a pack that says so of itself: whoever opens it, and reads what its modules import, finds nothing wrong.
+    let mut raw = std::fs::read(&path).unwrap();
+    let pack = slean_pack::raw::Pack::of_bytes(raw.clone()).unwrap();
+    let (constants, _) = pack.section(SectionKind::Const).unwrap();
+    let from = constants.as_ptr().addr() - pack.bytes().as_ptr().addr();
+    let rows = raw[from..from + constants.len()].chunks_mut(CONST_ROW_LEN);
+    // (its kind lies behind its name's 32 bits)
+    rows.for_each(|row| row[4] = 0xff);
+    std::fs::write(&path, slean_pack::write::sealed_again(raw)).unwrap();
+    let held = |m: &str| held_in(&dir, m).expect("the pack has it");
+    let find = |m: &Name| {
+        use slean_init::core_data::init::data::to_string::name::name_to_string;
+        let m = name_to_string(m.clone(), false);
+        Ok(Some((path.clone(), held(m.as_str()).row())))
+    };
+    let asks = Asks {
+        level: Private,
+        signatures: false,
+    };
+    let (m, all, gone) = ("Init.Coe", Takes::at_first(false), Default::default());
+    let e = build_from(&module(m), &held(m), all, asks, &find, &gone).expect_err("it's damaged");
+    let said = slean_init::system::init::system::io_error::to_string(e);
+    let names_it = format!("failed to read '{}': ", path.display());
+    let said = said.as_str();
+    assert!(said.starts_with(&names_it), "{said}");
+    release_open();
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// spec 017 FR58: a module's own pack is the caller's alone, and gone once the module is built, as no other module
 /// reads it: kept until the import's end, the tables of Mathlib's 8,731 took 2 GB.
 #[test]

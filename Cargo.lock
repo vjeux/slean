@@ -1037,7 +1037,6 @@ version = "0.0.0"
 dependencies = [
  "blake3",
  "getrandom",
- "rayon",
  "slean-os",
 ]
 
@@ -1370,7 +1369,6 @@ dependencies = [
  "memchr",
  "memmap2",
  "nix",
- "rayon",
  "serde",
  "serde_json",
  "slean-base",

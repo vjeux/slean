@@ -197,9 +197,8 @@ fn serve_sessions(input: &std::os::fd::OwnedFd, out: &mut std::fs::File, at_once
             let file = command_line(&req)
                 .and_then(|(argv, _)| argv.into_iter().find(|a| a.ends_with(".lean")))
                 .unwrap_or_default();
-            // spec 010 FR58: the session's thread holds a place in the process's thread budget,
-            // which the helpers of the sessions running beside it leave room for.
-            let ran = slean_base::concurrency::occupying(|| serve_session(&req));
+            // (its thread has a place among those at work: spec 010 FR116)
+            let ran = slean_base::desks::occupies(|| serve_session(&req));
             match &ran {
                 Ok(_) => {
                     let (made, freed, tasks) = slean_rt::session::census();

@@ -137,6 +137,55 @@ pub fn left() -> usize {
     here().saturating_sub(low().saturating_add(MARGIN))
 }
 
+/// The stack that Lean gives each of its threads: a gigabyte, or what `lean --tstack` or `LEAN_STACK_SIZE_KB` says ([`leans_is`]).
+static LEANS: std::sync::atomic::AtomicUsize =
+    std::sync::atomic::AtomicUsize::new((1 << 30) + MARGIN);
+
+pub fn leans_is(size: usize) {
+    LEANS.store(size, std::sync::atomic::Ordering::Relaxed);
+}
+
+pub(crate) fn leans() -> usize {
+    LEANS.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// The calling thread's stack ends as far below here as one of Lean's does, though more was asked for: so a recursion without an end ends where it does in Lean, and
+/// takes no more memory. Until [`is_whole`].
+pub(crate) fn is_as_leans() {
+    if let Some(low) = slean_os::end_stack_below(leans()) {
+        END.set((low, true));
+        LOW.set(low);
+    }
+}
+
+/// All of the calling thread's stack is there (again).
+pub(crate) fn is_whole() {
+    slean_os::whole_stack();
+    ask(LEAST);
+}
+
+/// What the desks' own code may take, with their locks held, and whoever waits for one of these would wait for good where a stack ran over just there: less than this
+/// is as good as none.
+const FOR_THE_DESKS: usize = 64 << 10;
+
+/// Ends here, by the stack running over, where that's about to happen: before any lock is held, and said as wherever it happens.
+#[inline]
+pub(crate) fn has_some() {
+    if here().saturating_sub(end()) < FOR_THE_DESKS {
+        runs_over(0);
+    }
+}
+
+#[cold]
+#[inline(never)]
+fn runs_over(n: u64) -> u64 {
+    let frame = std::hint::black_box([n; 64]);
+    if n == u64::MAX {
+        return 0;
+    }
+    runs_over(n + 1) + std::hint::black_box(&frame)[7]
+}
+
 /// The stack for a thread that wants `full` bytes. A limit on the address space (`ulimit -v`) counts all of it, used or not:
 /// there it's no more than one of `parts` of what's left, as the threads after it need stacks as well, and all of them memory.
 pub fn share_of(full: usize, parts: usize) -> usize {

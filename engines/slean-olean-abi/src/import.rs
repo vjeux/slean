@@ -764,7 +764,7 @@ unsafe fn constants(data: &[Obj], first_parts: &[Obj]) -> (Vec<Source>, usize) {
         Some((source, values.len()))
     };
     // (on threads: the first one to read a module's data waits for its file, a page here and a page there)
-    let all = slean_base::concurrency::par_map(data.len(), of);
+    let all = slean_base::desks::each(data.len(), of);
     let (all, room): (Vec<Source>, Vec<usize>) = all.into_iter().flatten().unzip();
     (all, room.iter().sum())
 }
@@ -894,8 +894,7 @@ unsafe fn by_names(
             order,
         });
         let rooms = entries.each_ref().map(|e| memory.room(many(e.sources)));
-        let sizes =
-            slean_base::concurrency::par_map(3, |i| fill(maps[i], &entries[i], &NAMES, rooms[i]));
+        let sizes = slean_base::desks::each(3, |i| fill(maps[i], &entries[i], &NAMES, rooms[i]));
         let resolved = |i: usize, errors| {
             let Entries { sources, order, .. } = &entries[i];
             let places = std::cell::LazyCell::new(|| Places::of(order));
@@ -956,7 +955,7 @@ unsafe fn by_parts(
         true => (0..its.len()).map(fill).collect(),
         false => {
             let run = |r: usize| runs[r].clone().map(fill).collect::<Vec<_>>();
-            slean_base::concurrency::par_map(runs.len(), run)
+            slean_base::desks::each(runs.len(), run)
                 .into_iter()
                 .flatten()
                 .collect()

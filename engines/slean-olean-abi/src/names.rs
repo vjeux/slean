@@ -214,7 +214,7 @@ impl Names {
             .map(|(k, (_, names))| (*k, Shared::new((*names).clone())))
             .collect();
         // (each name is read for its hash, which takes longer than all else)
-        let hashes = slean_base::concurrency::par_map(new.len(), |i| {
+        let hashes = slean_base::desks::each(new.len(), |i| {
             let names = new[i].1.get().iter();
             names
                 .map(|n| Buckets::short(name_hash(n)))
@@ -339,7 +339,7 @@ impl Parts {
         let low = all - bits;
         let runs = runs(many.iter().copied());
         // (each name is read for its hash, which takes longer than all else)
-        let runs = slean_base::concurrency::par_map(runs.len(), |r| {
+        let runs = slean_base::desks::each(runs.len(), |r| {
             let mut its = vec![(Vec::new(), 0); 1 << bits];
             for a in runs[r].clone() {
                 for (at, n) in arrays[a].0.get().iter().take(many[a]).enumerate() {

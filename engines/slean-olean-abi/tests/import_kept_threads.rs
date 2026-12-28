@@ -1,6 +1,5 @@
-//! spec 044 FR28, spec 010 FR58: an import builds the same maps on the helpers the process's thread
-//! budget lends as on its own thread, and an import in a process whose sessions take its whole
-//! budget starts or ends no thread: the process's threads are the same before and after.
+//! spec 044 FR28, spec 010 FR116: an import builds the same maps on several threads as on its own
+//! one, and an import in a process whose sessions have all places starts, ends and wakes no thread.
 
 use slean_base::name;
 use slean_olean::closure::{in_library, open_closure};
@@ -9,7 +8,9 @@ use slean_olean_abi::import::{Life, build_maps};
 // Lean's Init ports: what the runtime takes from Init.
 use slean_init as _;
 use slean_rt::lean::*;
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::path::{Path, PathBuf};
+use std::sync::Barrier;
 
 /// The maps of a file that runs beside others.
 const BESIDE_OTHERS: Life = Life::Shared { with_others: true };
@@ -57,30 +58,50 @@ unsafe fn read_module(files: &[PathBuf]) -> *mut lean_object {
     }
 }
 
-/// This process's threads: their ids and names.
+/// The desks' threads: their ids, and what the system says of how long and how often each has run. (One that's only woken for something shows there, too: as
+/// long as others sleep, none is started.)
 fn threads() -> Vec<(String, String)> {
-    let mut v: Vec<(String, String)> = std::fs::read_dir("/proc/self/task")
-        .unwrap()
-        .map(|e| {
-            let e = e.unwrap();
-            let comm = std::fs::read_to_string(e.path().join("comm")).unwrap_or_default();
-            (
-                e.file_name().to_string_lossy().into_owned(),
-                comm.trim().to_string(),
-            )
-        })
-        .collect();
+    let all = std::fs::read_dir("/proc/self/task").unwrap();
+    let of = |e: std::io::Result<std::fs::DirEntry>| {
+        let e = e.unwrap();
+        let says = |what| std::fs::read_to_string(e.path().join(what)).unwrap_or_default();
+        let id = e.file_name().to_string_lossy().into_owned();
+        (says("comm").trim() == "slean-desk").then(|| (id, says("schedstat")))
+    };
+    let mut v: Vec<_> = all.filter_map(of).collect();
     v.sort();
     v
 }
 
-/// `f` with the process's whole thread budget held, as sessions hold it (`occupying`).
-fn budget_taken<R>(n: usize, f: impl FnOnce() -> R) -> R {
-    if n == 0 {
-        f()
-    } else {
-        slean_base::concurrency::occupying(|| budget_taken(n - 1, f))
+/// The same, once all of them sleep: those that were at something before are on their way there.
+fn threads_asleep() -> Vec<(String, String)> {
+    for _ in 0..500 {
+        let before = threads();
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        if threads() == before {
+            return before;
+        }
     }
+    panic!("the desks' threads have nothing to do, and don't sleep");
+}
+
+/// `f` with all of the process's `n` places taken, as sessions take them (`desks::occupies`): each by a thread of its own, which has one however often it asks.
+fn budget_taken<R>(n: usize, f: impl FnOnce() -> R) -> R {
+    let (all, over) = (Barrier::new(n + 1), Barrier::new(n + 1));
+    let holds = || {
+        slean_base::desks::occupies(|| {
+            all.wait();
+            over.wait();
+        })
+    };
+    std::thread::scope(|s| {
+        (0..n).for_each(|_| _ = s.spawn(holds));
+        all.wait();
+        // (whatever becomes of it, the others go on)
+        let r = catch_unwind(AssertUnwindSafe(f));
+        over.wait();
+        r.unwrap_or_else(|why| resume_unwind(why))
+    })
 }
 
 /// `ModuleData` with these names, all of the one constant: for good, as a module's that was read from its file.
@@ -120,9 +141,9 @@ unsafe fn name_with(text: &str, hash: u64) -> *mut lean_object {
 }
 
 /// spec 044 FR28: the maps of `Lean`'s import closure (enough constants for several threads),
-/// built on the helpers the budget lends, are the maps built on the import's thread alone: the
-/// same keys in the same order, the same sizes; and building them while sessions take the whole
-/// budget leaves the process's threads as they were.
+/// built on several threads, are the maps built on the import's thread alone: the
+/// same keys in the same order, the same sizes; and while sessions have all places, building
+/// them leaves the desks' threads asleep.
 ///
 /// spec 012 FR17: so are those of a file that runs beside others. And two modules more have names that were made to have one hash: two of them are two constants all
 /// the same, and the third is one that is there already, whose place it takes.
@@ -155,7 +176,7 @@ fn imports_build_the_same_maps_and_start_no_thread_in_a_taken_budget() {
             .map(|&(k, _)| k as usize)
             .collect()
     };
-    // SAFETY: as above. On the helpers the budget lends.
+    // SAFETY: as above. On several threads.
     let own = unsafe { build_maps(&data, &[], None, &[], Life::Own) }.unwrap();
     // SAFETY: as above.
     let warm = unsafe { build_maps(&data, &[], None, &[], Life::Own) }.unwrap();
@@ -163,14 +184,15 @@ fn imports_build_the_same_maps_and_start_no_thread_in_a_taken_budget() {
     let beside_others = || unsafe { build_maps(&data, &[], None, &[], BESIDE_OTHERS) }.unwrap();
     let ([kept, alone_beside_others], before, after) =
         budget_taken(slean_base::concurrency::budget(), || {
-            let before = threads();
+            let before = threads_asleep();
+            assert!(!before.is_empty(), "the imports before had helpers");
             // SAFETY: as above. No place left: on this thread alone.
             let kept = unsafe { build_maps(&data, &[], None, &[], Life::Own) }.unwrap();
             ([kept, beside_others()], before, threads())
         });
     assert_eq!(
         after, before,
-        "an import in a taken budget starts or ends no thread"
+        "an import in a taken budget starts, ends or wakes a thread"
     );
     let (a, b) = (keys(&own), keys(&kept));
     assert!(a.len() > 100_000, "{} constants", a.len());

@@ -436,7 +436,8 @@ pub fn build_module_entries(entries: &Obj) {
     // built at once, on threads (one by one, `import Lean`'s took 14 s).
     static MODULES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     if MODULES.fetch_add(1, std::sync::atomic::Ordering::Relaxed) < 32 {
-        build_many(waiting);
+        // (a few arrays, from the pack that this thread keeps open: tables that threads share have a place for each row of all modules)
+        waiting.iter().for_each(|d| d.build_for_lean_code());
     } else {
         build_all();
     }
@@ -527,13 +528,8 @@ fn an_array(x: &Obj) -> Option<&LArray<Obj>> {
     x.is_array().then(|| LArray::cast_ref(x))
 }
 
-/// Builds `waiting`, the rows they share once, on the threads the process's budget lends as the
-/// builds gain from them (spec 010 FR58); a few on this one.
+/// Builds `waiting` on several threads, the rows they share once.
 fn build_many(waiting: Vec<Arc<Deferred>>) {
-    if waiting.len() < 32 {
-        return waiting.iter().for_each(|d| d.build_for_lean_code());
-    }
-    let next = std::sync::atomic::AtomicUsize::new(0);
     // Each package's tables, held until all is built: they go with the last thread that has them.
     let of_packages = waiting
         .iter()
@@ -542,22 +538,27 @@ fn build_many(waiting: Vec<Arc<Deferred>>) {
         of_packages.map(|d| (d.pack.key(), d)).collect();
     let open = |d: &&Arc<Deferred>| PackMat::of(&d.path, d.pack.clone(), true).ok();
     let held_by_this: Vec<PackMat> = of_packages.values().filter_map(open).collect();
-    slean_base::concurrency::spread(waiting.len(), |worker| {
-        let mut packs: HashMap<Key, Option<PackMat>> = HashMap::default();
-        while let Some(d) = waiting.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
-            let held = packs
-                .entry(d.pack.key())
-                .or_insert_with(|| PackMat::of(&d.path, d.pack.clone(), true).ok());
-            match held {
-                Some(held) => d.build_with(held),
-                None => d.build_for_lean_code(),
+    /// The packs that a thread has open for this.
+    #[derive(Default)]
+    struct Packs(HashMap<Key, Option<PackMat>>);
+    impl Drop for Packs {
+        fn drop(&mut self) {
+            for held in self.0.drain().filter_map(|(_, held)| held) {
+                held.memo.into_inner().forget();
             }
-            worker.done();
+            slean_rt::alloc::close();
         }
-        for held in packs.into_values().flatten() {
-            held.memo.into_inner().forget();
+    }
+    slean_base::desks::each_with(waiting.len(), Packs::default, |packs, i| {
+        let d = &waiting[i];
+        let held = packs
+            .0
+            .entry(d.pack.key())
+            .or_insert_with(|| PackMat::of(&d.path, d.pack.clone(), true).ok());
+        match held {
+            Some(held) => d.build_with(held),
+            None => d.build_for_lean_code(),
         }
-        slean_rt::alloc::close();
     });
     drop(held_by_this);
 }
@@ -2599,7 +2600,7 @@ fn claim_or_wait_part(key: PartKey, limit: usize) -> Result<Parts, Turn<PartKey>
         match claim(key, limit) {
             Claim::Built(parts) => return Ok(parts),
             Claim::Mine(turn) => return Err(turn),
-            Claim::Another(gate) => gate.wait(None),
+            Claim::Another(gate) => slean_base::desks::rests(|| gate.wait(None)),
         }
     }
 }
@@ -2630,59 +2631,47 @@ pub fn build_ahead(path: &Path, row: u32, parts: [usize; 2]) -> Result<[usize; 2
 
 /// Builds the parts of each of the modules `jobs` ([`build_ahead`]).
 fn build_all_of(jobs: Vec<Job>) -> Result<(), IoError> {
-    let n = jobs.len();
-    // A few modules (a request adding a header's own after an earlier one's) are built here,
-    // from the packs this thread keeps open across requests: their rows shared with the modules
-    // built before are built once, and no thread is started for them.
-    if n <= ON_THIS_THREAD {
-        for job in &jobs {
-            build_ahead(&job.path, job.row, job.parts)?;
-        }
-    } else {
-        // Every `PackMat::open` for a package pack already shares the process-wide `SharedMemo`,
-        // and concurrent imports cooperate through [`claim`]; the helpers
-        // come from the process's budget (spec 010 FR58), which concurrent imports share.
-        // (This thread has each package's open until the import's end: a memo goes with the last thread that has it, and
-        // the rows that the next one needs would be built again.)
-        let paths: HashSet<&Path> = jobs.iter().map(|job| job.path.as_path()).collect();
-        for path in paths.into_iter().filter(|path| is_package_pack(path)) {
-            PackMat::open(path)?;
-        }
-        use std::sync::atomic::Ordering::Relaxed;
-        let (next, failed) = (
-            std::sync::atomic::AtomicUsize::new(0),
-            crate::sync::Mutex::new(None),
-        );
-        let run_worker = |w: &slean_base::concurrency::Worker<'_, '_>| {
-            while let Some(job) = jobs.get(next.fetch_add(1, Relaxed)) {
-                if let Err(e) = build_ahead(&job.path, job.row, job.parts) {
-                    *failed.lock().unwrap_or_else(|e| e.into_inner()) =
-                        Some(format!("{}: {e:?}", job.path.display()));
-                }
-                w.done();
-            }
-            if w.is_helper() {
-                // This helper's packs, opened for the build, go now: its thread is the pool's.
-                release_open();
-            }
-        };
-        slean_base::concurrency::spread_with_mem(n, PRELOAD_WORKER_BYTES, run_worker);
-        if let Some(e) = failed.into_inner().unwrap_or_else(|e| e.into_inner()) {
-            return Err(crate::env::module_data::user_error(&e));
-        }
+    // Every `PackMat::open` for a package pack already shares the process-wide `SharedMemo`, and concurrent imports cooperate through
+    // [`claim`].
+    // (This thread has each package's open until the import's end: a memo goes with the last thread that has it, and
+    // the rows that the next one needs would be built again.)
+    let paths: HashSet<&Path> = jobs.iter().map(|job| job.path.as_path()).collect();
+    // (And where its constants' terms are: whoever reads the first constant opens that, for some milliseconds, and all others who do would wait for it, each
+    // at a place where another one could work.)
+    for path in paths.into_iter().filter(|path| is_package_pack(path)) {
+        PackMat::open(path)?.region();
     }
+    let me = std::thread::current().id();
+    let build = |_: &mut Helps, i: usize| {
+        let job = &jobs[i];
+        let built = build_ahead(&job.path, job.row, job.parts);
+        // (an error of Lean's stays on its thread, and what it says goes on)
+        let says = lean_types::externs::init::system::io_error::to_string;
+        built.map_err(|e| says(e).as_str().to_owned())
+    };
+    let built = slean_base::desks::each_with(jobs.len(), || Helps::of(me), build);
+    let all: Result<Vec<_>, String> = built.into_iter().collect();
+    all.map_err(|e| crate::env::module_data::user_error(&e))?;
     Ok(())
 }
 
-/// The most modules [`preload_imports`] builds on its own thread; more are built on threads of their
-/// own (a first request's whole closure: Mathlib's 9,000 modules in 6 s on 8 threads).
-const ON_THIS_THREAD: usize = 32;
+/// A thread that opens packs for another one's work: they go when it's done, as it's at something else next.
+struct Helps(bool);
 
-/// What a thread building a closure's parts ([`build_all_of`]) holds: its allocator heap and memos,
-/// about 11 MiB each on a cold `import Mathlib` (10,499 modules' parts, 8.6 s on one thread):
-/// 9.16 GB on 8 threads, 9.41 GB on 32, 9.86 GB on 64. As many build at once as the process's
-/// budget lends and its memory's room holds (spec 010 FR58).
-const PRELOAD_WORKER_BYTES: u64 = 16 << 20;
+impl Helps {
+    /// The work is the thread `maker`'s, which keeps its own open.
+    fn of(maker: std::thread::ThreadId) -> Helps {
+        Helps(std::thread::current().id() != maker)
+    }
+}
+
+impl Drop for Helps {
+    fn drop(&mut self) {
+        if self.0 {
+            release_open();
+        }
+    }
+}
 
 /// What a walk of [`preload_imports`] learned of a module held by a pack: the pack, its path and which
 /// it was, the module's row and what it imports.
@@ -2907,7 +2896,7 @@ fn shared_refs<T: Value>(
 /// threads, and its own), by address: `pack_ref(index in packs, table, row)`. A pack that is there by several
 /// names is gone through once, by the first.
 fn snapshot_refs(packs: &[Option<Rc<PackMat>>]) -> Refs {
-    type Job<'a> = Box<dyn FnOnce() -> Vec<Vec<(usize, u64)>> + Send + 'a>;
+    type Job<'a> = Box<dyn Fn() -> Vec<Vec<(usize, u64)>> + Send + Sync + 'a>;
     let mut seen = slean_base::hash::table::FxHashSet::default();
     let packs = packs.iter().enumerate().filter_map(|(dep, mat)| {
         let (dep, mat) = (u16::try_from(dep).ok()?, mat.as_ref()?);
@@ -2941,23 +2930,10 @@ fn snapshot_refs(packs: &[Option<Rc<PackMat>>]) -> Refs {
         add_jobs(&mut jobs, &k.values, *dep, 5);
         add_jobs(&mut jobs, &k.consts, *dep, 6);
     }
-    // On the threads the process's budget lends as the jobs gain from them (spec 010 FR58).
-    let n_jobs = jobs.len();
-    let jobs = crate::sync::Mutex::new(jobs.into_iter());
-    let parts: crate::sync::Mutex<Vec<Vec<Vec<(usize, u64)>>>> = Default::default();
-    slean_base::concurrency::spread(n_jobs, |w| {
-        loop {
-            let job = jobs.lock().unwrap_or_else(|e| e.into_inner()).next();
-            let Some(job) = job else { break };
-            let out = job();
-            parts.lock().unwrap_or_else(|e| e.into_inner()).push(out);
-            w.done();
-        }
-    });
-    let parts = parts.into_inner().unwrap_or_else(|e| e.into_inner());
+    let parts: Vec<Vec<Vec<(usize, u64)>>> = slean_base::desks::each(jobs.len(), |i| jobs[i]());
     // Each shard's map from every job's part of it, on threads.
     let shards: Vec<slean_base::hash::table::FxHashMap<usize, u64>> =
-        slean_base::concurrency::par_map(REF_SHARDS, |i| {
+        slean_base::desks::each(REF_SHARDS, |i| {
             let n: usize = parts.iter().map(|p| p[i].len()).sum();
             let mut m = slean_base::hash::table::FxHashMap::default();
             m.reserve(n);
@@ -3029,38 +3005,26 @@ fn snapshot_prebuild(data: &[u8]) {
         return;
     }
     let t = std::time::Instant::now();
-    let next = std::sync::atomic::AtomicUsize::new(0);
-    const BATCH: usize = 256;
-    // On the threads the process's budget lends as the build gains from them (spec 010 FR58),
-    // each opening the packs itself.
-    slean_base::concurrency::spread(refs.len().div_ceil(BATCH), |worker| {
+    // (each thread opens the packs itself)
+    let me = std::thread::current().id();
+    let open = || {
         let open = |p: &Option<(PathBuf, Key)>| {
             let (path, id) = p.as_ref()?;
             PackMat::open_as(path, *id)
         };
         let mats: Vec<Option<Rc<PackMat>>> = packs.iter().map(open).collect();
-        loop {
-            let at = next.fetch_add(BATCH, std::sync::atomic::Ordering::Relaxed);
-            if at >= refs.len() {
-                break;
-            }
-            for &w in &refs[at..(at + BATCH).min(refs.len())] {
-                let Some((dep, table, row)) = slean_olean_abi::live::pack_ref_parts(w) else {
-                    continue;
-                };
-                if let Some(Some(mat)) = mats.get(dep as usize)
-                    && built_row(mat, table, row).is_none()
-                    && let Ok(o) = build_row(mat, table, row)
-                {
-                    // (persistent: the memo holds it)
-                    std::mem::forget(o);
-                }
-            }
-            worker.done();
-        }
-        drop(mats);
-        if worker.is_helper() {
-            release_open();
+        (mats, Helps::of(me))
+    };
+    slean_base::desks::each_with(refs.len(), open, |(mats, _), i| {
+        let Some((dep, table, row)) = slean_olean_abi::live::pack_ref_parts(refs[i]) else {
+            return;
+        };
+        if let Some(Some(mat)) = mats.get(dep as usize)
+            && built_row(mat, table, row).is_none()
+            && let Ok(o) = build_row(mat, table, row)
+        {
+            // (persistent: the memo holds it)
+            std::mem::forget(o);
         }
     });
     slean_base::logln!(

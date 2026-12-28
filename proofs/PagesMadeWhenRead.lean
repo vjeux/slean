@@ -156,7 +156,7 @@ order, so somebody else can read one page of a range while another one is still 
 | `Layout.written` | `engines/slean-pages/src/make.rs` `Out::put` | `c1438fb5` |
 | `Layout.written` | `engines/slean-pages/src/make.rs` `Out::text` | `4f6ee536` |
 | what has an address: a `type`, a `value`, a `rhs` | `engines/slean-pages/src/region.rs` `Region::term` | `6cca2ea4` |
-| our handler is the first one: `Layout.finish_has_all` | `engines/slean-pages/src/region.rs` `Region::finish` | `7148a920` |
+| our handler is the first one: `Layout.finish_has_all` | `engines/slean-pages/src/region.rs` `Region::finish` | `8f3fb29c` |
 | our handler is the first one: a page that nothing lies on | `engines/slean-pages/src/make.rs` `Rows::has_any` | `96c862dd` |
 | our handler is the first one | `engines/slean-os/src/late.rs` `no_more` | `b82d3708` |
 | our handler is the first one: which libraries | `engines/slean-os/src/late.rs` `has_one` | `9751c28a` |

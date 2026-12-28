@@ -205,7 +205,7 @@ const PLACES: &[Place] = &[
         name: "elaboration",
         code: "slean-rt-core task.rs; Lean's Elab/MutualDef.lean, AddDecl.lean, CoreM.lean and Language/Lean.lean, which make the tasks",
         piece: "a theorem's proof; a command's linters; what reports a snapshot. Lean says what a task is, the task manager's workers \
-                take them, as many as threads, and none of them holds a place in the budget",
+                take them, as many as threads, and none of them has one of the places of slean's own work",
         left: "a definition's body and its compilation, which the next command waits for",
         gains: Input {
             what: "400 theorems, each found by tactics in some milliseconds",

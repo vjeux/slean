@@ -2711,7 +2711,7 @@ pub(crate) fn written_otherwise<C: Somebodys + ?Sized, E>(
     let own = env.own();
     // Those of them that are so what the kernel read, by what stands for their names.
     let as_read = |of: &[C::At], how: &[As]| {
-        slean_base::concurrency::par_map(of.len(), |i| {
+        slean_base::desks::each(of.len(), |i| {
             let name = all.name(of[i])?;
             let said = own.get(&name)?.said()?;
             let is_one = how.iter().any(|&how| all.is(of[i], said, how));

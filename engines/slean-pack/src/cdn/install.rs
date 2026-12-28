@@ -622,9 +622,8 @@ fn stage_from(
     }
     let targets = &targets;
     let unpacked = staged.root.join("object.raw");
-    // The Lake files staged on a helper the process's budget lends (spec 010 FR58) while the
-    // object is decoded here, else one after the other.
-    let (lake, placed) = slean_base::concurrency::join(
+    // The Lake files are staged beside the object's decoding.
+    let (lake, placed) = slean_base::desks::both(
         move || -> Result<_, String> {
             let mut lake = unpack_lake_files(&lake_files()?, targets, mode)?;
             // The `.ilean` files encoded here, while the object is decoded; none for a
@@ -795,8 +794,7 @@ fn unpack_lake_files(
     // (With a package pack, parsing the `.ilean` files is most of the writers' work.) Their places
     // come from the process's budget (spec 010 FR58), one writer at least: the reader waits on
     // them once their queue is full.
-    let permits =
-        slean_base::concurrency::acquire_for_work(slean_base::concurrency::budget() + 1, 0);
+    let permits = slean_base::concurrency::acquire_for_work(slean_base::concurrency::budget() + 1);
     let writers = permits.helpers().max(1);
     let (tx, rx) = std::sync::mpsc::sync_channel::<Job>(writers * 64);
     let rx = slean_base::sync::Mutex::new(rx);

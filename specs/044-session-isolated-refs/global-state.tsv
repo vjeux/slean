@@ -24,8 +24,6 @@ slean-base	env::rechecking	ON	once	immutable	slean's own debug, log or tuning sw
 slean-base	olean_only	O	once	immutable	a setting read once from the process environment or configuration, before any session
 slean-base	printed	NOTED	thread-local	thread	the proof-term cache keys this thread stored inside the isolated actions it is running (spec 017 FR48), each action's dropped when it ends: plain bytes, no Lean object
 slean-base	printed	PRINTED	lock	process	the keys of bodies stored inside an isolated action that printed (spec 017 FR48), each taken by the store that would write it: plain bytes, content keys (another session storing the same body only misses)
-slean-base	concurrency	AT_MOST	thread-local	thread	how many threads the work of the run bound to this thread takes at most (spec 010 FR58): set with the session, a number
-slean-base	concurrency::process	PROCESS	once	process	how many threads the process's work may use (spec 010 FR58): one budget for all its runs, each of which takes at most what it was given (`AT_MOST`)
 slean-base	crash	TO	once	process	the file for the lines of processes that crash, and what such a line begins with (spec 004 FR86): the process's own number, directory and command, set first thing
 slean-base	toolchain::note_another_s	NOTED	atomic	process	whether this process has said that it runs on another toolchain (spec 004 FR88): once is enough, whichever run it was in
 slean-base	toolchain::Toolchain::sleans	SLEANS	once	immutable	which toolchain slean's code in this process is of (spec 004 FR88): where its library was loaded from, the same as long as it runs
@@ -40,7 +38,6 @@ slean-base	sync	HELD	thread-local	thread	how many locks this thread holds and va
 slean-base	sync	LOOKING	atomic	process	how many threads look on at a lock now, before they sleep for it (spec 010 FR108), the process's machinery
 slean-base	sync	MOST_LOOKING	atomic	process	how many may at once (spec 010 FR108), by the machine's processors, asked once
 slean-base	sync	NOW	atomic	process	the seconds the watch for waits that never end counted (spec 044 FR38), the process's machinery
-slean-base	sync	SCOPE_AT	thread-local	thread	where on this thread's stack its innermost scope is (spec 044 FR10): a number, no Lean object
 slean-base	sync	SLOT	thread-local	thread	the number of this thread's place among the waits (spec 044 FR38): a number, no Lean object
 slean-base	sync	SPUN	atomic	process	how long a thread that spins has spun (spec 044 FR38), the process's machinery
 slean-base	sync	TAKEN	atomic	process	which places among the waits a thread has (spec 044 FR38), the process's machinery
@@ -1031,14 +1028,13 @@ slean-lean	elab::linter_registries	STATEFUL_LINTER_TAGS	lock	immutable	spec 011 
 slean-lean	elab::mixfix	MK_ATTR_KIND_GLOBAL	static	immutable	global! reader of l_Lean_Elab_mkAttrKindGlobal: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	elab::open::ambiguous_open	LINTER_AMBIGUOUS_OPEN	static	immutable	global! reader of l_Lean_Linter_linter_ambiguousOpen: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	elab::proof_cache	ANY_DEFERRED	atomic	process	whether the process ever made a deferred body: until then force_deferred skips its walk, right for every session
-slean-lean	elab::proof_cache	COLLECTING	lock	process	one collection of the cache's directory at a time in the process
 slean-lean	elab::proof_cache	DISABLED	atomic	process	`--no-proof-cache`, the process's (a lake worker declines it: FR12)
 slean-lean	elab::proof_cache	HITS	thread-local	thread	how many bodies this thread was given from the cache, a number that a call compares with the one before it
 slean-lean	elab::proof_cache	MARKER_SEEN	atomic	process	whether the process looked at the cache directory's collection marker
 slean-lean	elab::proof_cache	NO_HITS	thread-local	thread	how many without_hits calls run on this thread
-slean-lean	elab::proof_cache	PENDING	lock	process	stored entries waiting to be written, each with its own key and blob
+slean-lean	elab::proof_cache	PENDING	lock	session-scoped	a SessionLocal: each run's stored entries that wait to be written, each with its own key and blob
 slean-lean	elab::proof_cache	READ_ONLY	atomic	process	the language server's and the REPL's processes only read the cache (spec 017 FR48)
-slean-lean	elab::proof_cache	WRITTEN	atomic	process	bytes the process wrote to the cache since it last collected the directory
+slean-lean	elab::proof_cache	WRITTEN	atomic	process	bytes the process wrote to the cache
 slean-lean	elab::proof_cache::aux_lemmas_ext	AT	once	immutable	an extension's index, found once
 slean-lean	elab::proof_cache::deferred_class	CLASS	lazy	immutable	an external class, registered once: the same descriptor whatever ran before
 slean-lean	elab::proof_cache::dir	DIR	once	immutable	the cache's directory, read once from the process environment or configuration, before any session
@@ -2689,7 +2685,36 @@ slean-base	regions	MINE	thread-local	thread	which of these locks is this thread'
 slean-base	regions::MINE	NEXT	atomic	process	how many threads have asked for one of these locks: it says which one the next thread has, and any would do
 slean-base	regions	THEN	once	immutable	what a thread does behind `reading` and `letting_go`: one function of slean-rt-core's, registered by the first promise that is put aside (spec 003 FR17): the same whatever ran before
 slean-base	toolchain::Toolchain::own_kept	OWN	once	immutable	where the file of this program lies: a process stays the program it was started from
-slean-base	concurrency::start_pool	POOL	once	process	whether rayon's own pool has its size (spec 044 FR28), which a process has once
+slean-base	concurrency::number	NUMBER	atomic	process	how many threads the process has for its work (spec 010 FR58): one number for all its runs, each of which may have fewer (`desks::Run::keep_to`)
+slean-base	desks	AT	thread-local	thread	which of the desks is this thread's (spec 010 FR116), for a signal handler: a number
+slean-base	desks	AT_WORK	atomic	process	how many of the desks' threads neither sleep nor wait (spec 010 FR116), the process's machinery
+slean-base	desks	BESIDE	atomic	process	how many threads work beside others now (spec 010 FR116), the process's machinery
+slean-base	desks	COMES	thread-local	thread	whether this thread was woken and hasn't looked for work yet (spec 010 FR116)
+slean-base	desks	COUNTED	thread-local	thread	what this thread counts for among the places (spec 010 FR116): a number
+slean-base	desks	CURRENT	thread-local	thread	the work that this thread is at one item of (spec 010 FR116), put back once that's done; no Lean object, and its run lets go of it with its end
+slean-base	desks	DESKS	static	process	what each thread is at, for others to take a part of (spec 010 FR116): each piece is done in the run that it was made in, and nobody begins one of a run that's over
+slean-base	desks	HAS_ROOM	thread-local	thread	whether this thread is at work in the run that it's in (spec 010 FR116), put back once a wait is over
+slean-base	desks	HEARTBEATS	once	immutable	how a thread's heartbeats are read and set (spec 010 FR116), registered once at start-up
+slean-base	desks	HIGHEST	atomic	process	how urgent the most urgent of the queue is (spec 010 FR116), the process's machinery
+slean-base	desks	IS_DESKS	thread-local	thread	whether this is one of the desks' threads (spec 010 FR116), said as it starts
+slean-base	desks	IS_ONE_OF_ITS	thread-local	thread	whether this thread is one of those that its run was given (spec 010 FR116), said by whoever binds the run
+slean-base	desks	LEAVES	static	immutable	what a thread of the desks does before it takes work of another run (spec 010 FR116), registered once at start-up
+slean-base	desks	LETS_GO	static	immutable	what a thread of the desks does before it sleeps (spec 010 FR116), registered once at start-up
+slean-base	desks	MARKERS	static	immutable	which marks of a thread come along with its work (spec 010 FR116), registered once at start-up
+slean-base	desks	KEEPS_OF	thread-local	thread	the run that this thread of the desks has done something of and may keep something of (spec 010 FR116): what it belongs to, no Lean object
+slean-base	desks	MINE	thread-local	thread	this thread's desk, given back as it ends (spec 010 FR116)
+slean-base	desks	NUMBER	atomic	process	how many pieces ever came into the queue (spec 010 FR116): an order among them
+slean-base	desks	PLACES	atomic	process	how many threads are at work, and how many are on their way (spec 010 FR116), the process's machinery
+slean-base	desks	QUEUE	lock	process	work that nobody is at (spec 010 FR116), for each run its own: it's begun in that run alone, and goes with that
+slean-base	desks	RUN	thread-local	thread	the run that this thread is in (spec 010 FR116): said with the session that's bound to it (`session::rebind`), and by nobody else
+slean-base	desks	SLEEPERS	lock	process	the desks' threads that sleep (spec 010 FR116), the process's machinery
+slean-base	desks	STACKS	static	immutable	what a thread of the desks does where its stack ends somewhere else (spec 010 FR116), registered once at start-up
+slean-base	desks	THREAD	thread-local	thread	this thread as others name it, to wake it or to tell it that a run is over (spec 010 FR116)
+slean-base	desks	USED	atomic	process	how many desks were ever used (spec 010 FR116), the process's machinery
+slean-base	desks	WORKS	thread-local	thread	whether this thread is at work, so that another one can have its place while it waits (spec 010 FR116), put back after that
+slean-base	desks::nobodys	NOBODYS	once	process	the process's own work as a run of its own (spec 010 FR116): what no session made
+slean-base	stack	LEANS	atomic	process	the stack that Lean gives its threads (spec 010 FR116): the program's own number, as `LEAN_STACK_SIZE_KB` and `--tstack` say it to a process of one `lean`
+slean-os	lend	LENDS_AT	thread-local	thread	where on this thread's stack the innermost function is that lends to others (spec 010 FR116, spec 044 FR10): a number, no Lean object
 slean-base	mem	INTERPRETER_CHECK	once	immutable	the function that asks how much memory the process holds, registered with a limit (`lean -M`), which a process of sessions declines: the same whatever ran before
 slean-base	replace::beside	OURS	once	process	a number that the system drew for this process's temporary files, which only needs to be its own
 slean-base	replace::beside	WRITES	atomic	process	a counter naming each write's temporary file, which only needs to be unique

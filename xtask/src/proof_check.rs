@@ -35,7 +35,6 @@ const UNTIED: &[&str] = &[
     "PackFormat.lean",
     "SessionRefcount.lean",
     "ShareCommonThunk.lean",
-    "ThreadBudget.lean",
     "TreeMaps.lean",
 ];
 
