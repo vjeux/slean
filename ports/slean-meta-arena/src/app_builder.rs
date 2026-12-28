@@ -445,7 +445,7 @@ impl Applied {
         }
         let e = chk.mk_apps(self.f, &self.args);
         let e = inst(chk, e);
-        if crate::simp::has_assignable_mvar(chk, e) {
+        if crate::simp::has_assignable_mvar(chk, e)? {
             return refuse(chk, self.op, "result contains metavariables", e, None);
         }
         Ok(e)
