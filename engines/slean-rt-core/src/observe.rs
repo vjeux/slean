@@ -17,11 +17,13 @@ pub enum Effect<'a> {
 }
 
 /// Who writes down what a run asked (slean-rt's `asked`, spec 043 FR34): what Lean code reached outside Lean, where
-/// that says what it was, and that it was given the count of heartbeats, which is the process's.
+/// that says what it was; that it was given the count of heartbeats, which is the process's; and each count that slean's own
+/// code takes, for it may put that into a context of Lean's, where a program can read it.
 #[derive(Clone, Copy)]
 pub struct Asked {
     pub outside: fn(Option<&Event<'_>>),
     pub counted: fn(),
+    pub count: fn(u64),
 }
 
 static ASKED: slean_base::sync::OnceLock<Asked> = slean_base::sync::OnceLock::new();
@@ -86,6 +88,14 @@ pub(crate) fn is_heard() -> bool {
 pub(crate) fn counted() {
     if let Some(asked) = ASKED.get() {
         (asked.counted)();
+    }
+}
+
+/// slean's own code takes the count of heartbeats: it's `count` now ([`Asked::count`]).
+#[inline]
+pub fn count_taken(count: u64) {
+    if let Some(asked) = ASKED.get() {
+        (asked.count)(count);
     }
 }
 

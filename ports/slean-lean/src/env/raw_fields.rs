@@ -25,7 +25,7 @@ use crate::env::pack_read;
 use lean_obj::{Kind, LArray, LTask, Nat, Obj, Reads, Value as _};
 use lean_types::lean::environment::kinds;
 use slean_record::ConstPart;
-use slean_rt::containers::asked;
+use slean_rt::containers::{asked, hash_map::raw};
 use slean_rt::lean::{
     Boxed, Held, LeanArray, LeanClosure, LeanMPZ, LeanMaxCtorTag, LeanString, LeanTask,
 };
@@ -181,7 +181,8 @@ const DATA: &[Held] = &[
 ];
 const HEADERS: &[Held] = &[an(1, LeanArray), an(2, LeanArray), an(7, LeanArray)];
 const ANY: &[Held] = &[];
-/// The count of heartbeats: a natural number. (A `MetavarContext` has the shape, too, and a map there.)
+/// The count of heartbeats: a natural number. (A `MetavarContext` has the shape, too, and a map there. A structure of a user's can have any number
+/// there: [`asked::count_read`].)
 const COUNTS: &[Held] = &[Held {
     boxed: Boxed::Any,
     ..an(6, LeanMPZ)
@@ -770,19 +771,21 @@ pub(crate) fn labeled_a_sorry() {
 /// case ([`Notes`]).
 pub fn before_read(number: u32, o: Option<&Obj>, value: &Obj) {
     let n = number as usize;
-    let is_asked = n >= ALWAYS.len() + RECORDING.len();
     let field = match ALWAYS.get(n) {
         Some((field, make)) => {
             make(value, o);
             field
         }
-        None if is_asked => &ASKED[n - ALWAYS.len() - RECORDING.len()],
-        None => &RECORDING[n - ALWAYS.len()],
+        None => {
+            let n = n - ALWAYS.len();
+            RECORDING
+                .get(n)
+                .unwrap_or_else(|| &ASKED[n - RECORDING.len()])
+        }
     };
     match (field.before_read, o) {
         (Notes::OfValue(note), _) => note(value),
         (Notes::OfObject(note), Some(o)) => note(o),
-        (_, None) if is_asked => asked::everything("a structure of the imports' that lost a part"),
         (_, None) => read_of_the_file(Reads::Unseen),
     }
 }
@@ -819,7 +822,8 @@ pub fn tells_of_moves(number: u32) -> bool {
 /// The place of `initHeartbeats` among [`ASKED`].
 const COUNT_AT_FIRST: usize = 8;
 
-/// The fields told of besides in a process that writes down what its runs ask (spec 043 FR34).
+/// The fields told of besides in a process that writes down what its runs ask (spec 043 FR34). Each is told of by the value that's read, which is all that
+/// anybody learns there: nothing in an object says of which type it is, and a structure of a user's can have as many fields as one of Lean's.
 pub static ASKED: [Field; 9] = [
     // `map₁`, the imports' constants where the map is an environment's that a program was given
     noted::<lean_types::lean::data::s_map::kinds::SMap<Obj, Obj>>(
@@ -828,46 +832,57 @@ pub static ASKED: [Field; 9] = [
         MAPS,
     ),
     // `constants` and `const2ModIdx`
-    of::<kinds::KernelEnvironment>(0, given_constants, KERNEL_ENVIRONMENTS),
-    of::<kinds::KernelEnvironment>(2, all_modules_of_names, KERNEL_ENVIRONMENTS),
+    noted::<kinds::KernelEnvironment>(0, Notes::OfValue(given_constants), KERNEL_ENVIRONMENTS),
+    noted::<kinds::KernelEnvironment>(2, Notes::OfValue(all_modules_of_names), KERNEL_ENVIRONMENTS),
     // `constNames`, `constants`, `extraConstNames` and `entries` of a module's data
     noted::<kinds::ModuleData>(1, Notes::OfValue(all_of_a_module), DATA),
     noted::<kinds::ModuleData>(2, Notes::OfValue(all_of_a_module), DATA),
     noted::<kinds::ModuleData>(3, Notes::OfValue(all_of_a_module), DATA),
     noted::<kinds::ModuleData>(4, Notes::OfValue(all_of_a_module), DATA),
     // `regions` of an environment's header, each with the size of a module's file
-    of::<kinds::EnvironmentHeader>(2, files_of_modules, HEADERS),
+    noted::<kinds::EnvironmentHeader>(2, Notes::OfValue(files_of_modules), HEADERS),
     // `initHeartbeats`: the process's count when the command began, and an import that has more takes more
-    of::<lean_types::lean::core_m::kinds::Cold>(6, count_at_first, COUNTS),
+    noted::<lean_types::lean::core_m::kinds::Cold>(6, Notes::OfValue(asked::count_read), COUNTS),
 ];
 
-fn given_constants(o: &Obj) {
-    if crate::env::environment::is_kernel_env(o)
-        && let Some(map) = o.ctor().and_then(|c| c.field(0).ctor())
-    {
-        asked::give(map.field(0));
+/// A program reads `constants`: it's given the map in it, if that's one from names or has no entry. (What others see of the imports can be nothing at all, in a file of
+/// the module system with `prelude`.)
+fn given_constants(constants: &Obj) {
+    use crate::env::environment::is_name;
+    use lean_types::lean::data::s_map::{SMapApi as _, kinds::SMap};
+    if let Some(constants) = constants.downcast::<SMap<Obj, Obj>>() {
+        let imported = constants.map1().as_obj();
+        if raw::first_key(imported).is_some_and(|key| key.is_none_or(is_name)) {
+            asked::give(imported);
+        }
     }
 }
 
-fn all_modules_of_names(o: &Obj) {
-    if crate::env::environment::is_kernel_env(o) {
+/// A program reads `const2ModIdx`, of all that the imports have, if that's a map with a name in it. Both views of an environment have the same one, and who can read
+/// it imports `Lean`, by which that has some.
+fn all_modules_of_names(modules: &Obj) {
+    let key = raw::first_key(modules).flatten();
+    if key.is_some_and(crate::env::environment::is_name) {
         asked::everything("the modules of all names");
     }
 }
 
-fn count_at_first(_: &Obj) {
-    asked::counted();
-}
-
-fn files_of_modules(_: &Obj) {
-    asked::everything("how large the modules' files are");
+/// A program reads `regions`: an array of modules' files. One without any isn't the imports', for the same reason, or is that of what others see of them, which
+/// never has any.
+fn files_of_modules(regions: &Obj) {
+    use lean_types::lean::compacted_region::kinds::CompactedRegion;
+    let first = regions.is_array().then(|| LArray::<Obj>::cast_ref(regions));
+    let first = first.and_then(|regions| regions.iter().next());
+    if first.is_some_and(|region| region.downcast::<CompactedRegion>().is_some()) {
+        asked::everything("how large the modules' files are");
+    }
 }
 
 /// What an import has of a module is never freed: it lies in the region of the module's file, or was built of its pack for the process
 /// (`pack_read.rs`: `keep_parts`). So an array that can go is a program's own, in a structure of the same shape or in the data of the module
 /// that's being made. (Where one asked this of the structure instead, nobody could tell it from an import's once it may have lost a part.)
 fn all_of_a_module(array: &Obj) {
-    if lean_obj::Persistent::of(array).is_some() {
+    if array.is_array() && lean_obj::Persistent::of(array).is_some() {
         asked::everything("all of a module's data");
     }
 }
@@ -888,6 +903,7 @@ pub fn watch_asked() {
     slean_rt::observe::set_asked(slean_rt::observe::Asked {
         outside: asked::outside,
         counted: asked::counted,
+        count: asked::count_taken,
     });
     if let Some(f) = WATCH_ASKED.get() {
         f();

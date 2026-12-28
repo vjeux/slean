@@ -186,15 +186,19 @@ fn what_a_structure_is_known_by_is_what_is_asked_of_it() {
     }
 }
 
-/// spec 043 FR34: a run is told of a module's data by the array that's read, which an import never frees: also of an object that may have lost some of its
-/// parts, and not of a program's own structure of that shape, whose arrays can go. (In a process of its own: what its runs ask is written down in all of
-/// it.)
+/// spec 043 FR34: a run is told by the value that's read, whatever object has it, also one that may have lost some of its parts: a module's data by an array
+/// that an import never frees, the map of an environment's constants by itself, the modules of all names by a name that it has, the modules' files by one of
+/// them, and the count of heartbeats by a number that slean took for it. So a program's own structure of any of these shapes says nothing. (In a process of
+/// its own: what its runs ask is written down in all of it.)
 #[test]
-fn an_import_s_data_is_known_by_its_arrays() {
-    use slean_rt::containers::asked;
+fn what_a_run_reads_of_the_imports_is_known_by_its_value() {
+    use lean_types::lean::compacted_region::CompactedRegion;
+    use lean_types::lean::core_m::kinds::Cold;
+    use lean_types::lean::data::s_map::kinds::SMap;
+    use slean_rt::containers::{HashMapExt as _, asked};
     let alone = slean_base::env::SLEAN_INTERNAL_TEST_ALONE;
     if !alone.is_set() {
-        let test = "env_raw_fields::an_import_s_data_is_known_by_its_arrays";
+        let test = "env_raw_fields::what_a_run_reads_of_the_imports_is_known_by_its_value";
         let ran = std::process::Command::new(std::env::current_exe().unwrap())
             .args(["--exact", test, "--nocapture"])
             .env(alone.name, "1")
@@ -205,30 +209,94 @@ fn an_import_s_data_is_known_by_its_arrays() {
         return;
     }
     asked::begin();
-    let data = |arrays: &[Obj; 5]| made(0, arrays, 1);
-    let own: [Obj; 5] = std::array::from_fn(|n| array(&[number(n)]));
-    let kept: [Obj; 5] = std::array::from_fn(|n| {
-        let array = array(&[number(n)]);
-        array.mark_persistent();
-        array
-    });
-    let shape = |s: &Shape| (s.constructor, s.objects, s.scalars) == (0, 5, 1);
-    let these: Vec<_> = watched(For::Asked)
-        .filter(|(_, _, s, _)| shape(s))
-        .collect();
-    assert_eq!(these.iter().map(|w| w.1).collect::<Vec<_>>(), [1, 2, 3, 4]);
-    for (n, field, ..) in these {
-        for (arrays, is_told) in [(&own, false), (&kept, true)] {
-            let (o, value) = (data(arrays), &arrays[field as usize]);
-            for o in [Some(&o), None] {
-                let run = lean_obj::session::Session::new();
-                let its = run.run(|| {
-                    before_read(n, o, value);
-                    asked::take()
-                });
-                let whole = its.unwrap().whole;
-                assert_eq!(!whole.is_empty(), is_told, "field {field}: {whole:?}");
-            }
+    /// How many heartbeats the run's contexts say.
+    const COUNT: u64 = 4_567;
+    let kept = array(&[number(1)]);
+    kept.mark_persistent();
+    // (a map from names, or one of a program's from numbers)
+    let names = |empty: bool| -> Obj {
+        type Map = lean_types::lean_std::data::hash_map::basic::HashMap<Name, Nat>;
+        let map = Map::empty();
+        match empty {
+            true => map.into_obj(),
+            false => map
+                .insert(Name::cast_ref(&name()).clone(), Nat::small(5))
+                .into_obj(),
+        }
+    };
+    let numbers = || -> Obj {
+        type Map = lean_types::lean_std::data::hash_map::basic::HashMap<Nat, Nat>;
+        Map::empty().insert(Nat::small(3), Nat::small(5)).into_obj()
+    };
+    let region = CompactedRegion::from_obj(a::<
+        lean_types::lean::compacted_region::kinds::CompactedRegion,
+    >(&[text()]));
+    // by the shape: which fields are watched, and what in them is the imports'; then other things that the same field of a user's structure can have
+    let shape = |(objects, scalars): (u8, usize)| (0, objects, scalars);
+    let of = |s: (u8, u8, usize), field: u32| (s, field);
+    let data = shape(kinds::ModuleData::STRUCTURE);
+    let kernel = shape(kinds::KernelEnvironment::STRUCTURE);
+    let mut told = vec![
+        (of(kernel, 2), names(false)),
+        (
+            of(shape(kinds::EnvironmentHeader::STRUCTURE), 2),
+            array(&[region.into_obj()]),
+        ),
+        (
+            of(shape(Cold::STRUCTURE), 6),
+            Nat::from_u64(COUNT).into_obj(),
+        ),
+    ];
+    told.extend((1..=4).map(|field| (of(data, field), kept.clone())));
+    let nothing = |field: u32, of: (u8, u8, usize)| -> Vec<Obj> {
+        let mut all = others();
+        all.extend([names(true), numbers()]);
+        all.push(array(&[a::<SMap<Obj, Obj>>(&[names(true), number(0)])]));
+        all.push(Nat::from_u64(COUNT + 1).into_obj());
+        if (of, field) != (shape(Cold::STRUCTURE), 6) {
+            all.push(Nat::from_u64(COUNT).into_obj());
+        }
+        all
+    };
+    let whole = |(number, value): (u32, &Obj)| {
+        let run = lean_obj::session::Session::new();
+        let its = run.run(|| {
+            asked::count_taken(COUNT);
+            before_read(number, None, value);
+            asked::take()
+        });
+        its.unwrap().whole
+    };
+    for (n, field, s, _) in watched(For::Asked) {
+        let of = (s.constructor, s.objects, s.scalars);
+        let its = told.iter().filter(|(at, _)| *at == (of, field));
+        for (_, value) in its {
+            assert!(
+                !whole((n, value)).is_empty(),
+                "{of:?}, field {field}: {value:?}"
+            );
+        }
+        for value in nothing(field, of) {
+            let said = whole((n, &value));
+            assert!(
+                said.is_empty(),
+                "{of:?}, field {field}: {value:?}: {said:?}"
+            );
         }
     }
+    // the map of constants: a program that reads it out of an environment looks names up there itself
+    let constants = |imported: &Obj| a::<SMap<Obj, Obj>>(&[imported.clone(), number(0)]);
+    let its = |(_, field, s, _): &(u32, u32, Shape, _)| (s.objects, *field) == (kernel.1, 0);
+    let (n, ..) = watched(For::Asked).find(its).expect("`constants`");
+    let [imported, another, own] = [names(false), names(false), numbers()];
+    // (what others see of the imports can be nothing at all)
+    let empty = names(true);
+    let run = lean_obj::session::Session::new();
+    let its = run.run(|| {
+        before_read(n, None, &constants(&imported));
+        before_read(n, None, &constants(&own));
+        before_read(n, None, &constants(&empty));
+        [&imported, &another, &own, &empty].map(asked::is_given)
+    });
+    assert_eq!(its.unwrap(), [true, false, false, true]);
 }

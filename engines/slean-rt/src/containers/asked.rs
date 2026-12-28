@@ -8,9 +8,10 @@
 //! thread that has told one of a name doesn't tell it again ([`TOLD`]), so that a lookup which finds nothing costs a
 //! load and a compare.
 
-use lean_obj::{Obj, Value as _};
+use lean_obj::{Nat, Obj, Value as _};
 use lean_types::computed::name_hash;
 use lean_types::init::prelude::{Name, NameView};
+use slean_base::hash::table::FxHashSet;
 use slean_base::observe::Event;
 use slean_base::record::{EACH_MODULE, Record};
 use slean_base::session_cache::Fresh as _;
@@ -211,15 +212,100 @@ pub fn counted() {
     everything("the count of heartbeats");
 }
 
-/// What the run has asked so far. (An import that other runs are given ready-made keeps it: [`as_well`].)
-pub fn so_far() -> Record {
-    RECORD.with(|r| r.lock().unwrap_or_else(|e| e.into_inner()).clone())
+// ----- What a program may have, by which it's known -----
+
+/// What isn't a question of a name's by itself, but leads to one: a run knows it again where a program has it.
+#[derive(Clone, Default)]
+struct Given {
+    /// The imports' maps of constants that programs were given (`Environment.constants`), by address: they look names up there themselves, or go through
+    /// them.
+    maps: FxHashSet<usize>,
+    /// The counts of heartbeats that slean's own code has taken, among them each that it put into a context of Lean's: whoever reads one of these there has
+    /// the process's count.
+    counts: FxHashSet<u64>,
 }
 
-/// The run is given what another one made that had asked `of` for it: it has asked that, too.
-pub fn as_well(of: &Record) {
+static GIVEN: SessionLocal<Mutex<Given>> = SessionLocal::new();
+
+fn given<R>(f: impl FnOnce(&mut Given) -> R) -> R {
+    GIVEN.with(|g| f(&mut g.lock().unwrap_or_else(|e| e.into_inner())))
+}
+
+/// Whether `is` says so of what this run's programs were given, or anybody's that works for no run.
+fn was_given(is: impl Fn(&Given) -> bool) -> bool {
+    let of_process = || {
+        let given = GIVEN.of_process();
+        is(&given.lock().unwrap_or_else(|e| e.into_inner()))
+    };
+    on() && (given(|g| is(g)) || of_process())
+}
+
+/// slean's own code takes the count of heartbeats: it's `count` now.
+pub fn count_taken(count: u64) {
     if on() {
-        told(|r| r.add(of));
+        given(|g| _ = g.counts.insert(count));
+    }
+}
+
+/// A program reads `value` where a context of Lean's has such a count. A structure of its own can have as many fields, and any number there: nothing in an
+/// object says of which type it is. But a number that nobody took for the count is none (`proofs/MovedField.lean`).
+pub fn count_read(value: &Obj) {
+    let is_number = value.is_scalar() || value.tag() == Some(slean_rt_core::lean::LeanMPZ as u8);
+    // (one that's larger than any count is none)
+    let count = is_number.then(|| Nat::cast_ref(value).to_u64()).flatten();
+    if count.is_some_and(|count| was_given(|g| g.counts.contains(&count))) {
+        counted();
+    }
+}
+
+/// A program is given the map that has `imported` for the imports' constants.
+pub fn give(imported: &Obj) {
+    if on() {
+        given(|g| _ = g.maps.insert(imported.addr()));
+    }
+}
+
+/// Whether the map `m` is the imports' part of one that a program was given.
+pub fn is_given(m: &Obj) -> bool {
+    was_given(|g| g.maps.contains(&m.addr()))
+}
+
+/// A program looked for `n` in the map `m`.
+pub fn looked_in(m: &Obj, n: &Obj) {
+    if is_given(m) {
+        name(Name::cast_ref(n));
+    }
+}
+
+/// A program goes through the map `m`.
+pub fn through(m: &Obj) {
+    if is_given(m) {
+        everything("a program went through all constants");
+    }
+}
+
+/// What the run has asked so far and what its programs were given, for an import that other runs are given ready-made ([`as_well`]).
+#[derive(Clone, Default)]
+pub struct SoFar {
+    record: Record,
+    given: Given,
+}
+
+pub fn so_far() -> SoFar {
+    SoFar {
+        record: RECORD.with(|r| r.lock().unwrap_or_else(|e| e.into_inner()).clone()),
+        given: given(|g| g.clone()),
+    }
+}
+
+/// The run is given what another one made that had asked `of` for it: it has asked that, too, and its programs may find there what that one's were given.
+pub fn as_well(of: &SoFar) {
+    if on() {
+        told(|r| r.add(&of.record));
+        given(|g| {
+            g.maps.extend(&of.given.maps);
+            g.counts.extend(&of.given.counts);
+        });
     }
 }
 
@@ -285,47 +371,6 @@ pub fn outside(event: Option<&Event<'_>>) {
     }
 }
 
-// ----- The maps that a program was given -----
-
-/// The imports' maps of constants that this run's programs were given (`Environment.constants`), by address: they look
-/// names up there themselves, or go through them.
-static GIVEN: SessionLocal<Mutex<Vec<usize>>> = SessionLocal::new();
-
-/// A program is given the map that has `imported` for the imports' constants.
-pub fn give(imported: &Obj) {
-    if on() {
-        GIVEN.with(|g| {
-            let mut g = g.lock().unwrap_or_else(|e| e.into_inner());
-            if !g.contains(&imported.addr()) {
-                g.push(imported.addr());
-            }
-        });
-    }
-}
-
-/// Whether the map `m` is the imports' part of one that a program was given.
-pub fn is_given(m: &Obj) -> bool {
-    on() && GIVEN.with(|g| {
-        g.lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .contains(&m.addr())
-    })
-}
-
-/// A program looked for `n` in the map `m`.
-pub fn looked_in(m: &Obj, n: &Obj) {
-    if is_given(m) {
-        name(Name::cast_ref(n));
-    }
-}
-
-/// A program goes through the map `m`.
-pub fn through(m: &Obj) {
-    if is_given(m) {
-        everything("a program went through all constants");
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -382,6 +427,51 @@ mod tests {
         let of_z = a.run(so_far).unwrap();
         b.run(move || as_well(&of_z)).unwrap();
         assert_eq!(b.run(take).unwrap(), a.run(take).unwrap());
+    }
+
+    /// spec 043 FR34: a run that's given an import which another one made knows what that one's programs were given while they made it: a map of the
+    /// imports' constants that an extension keeps, and a count of heartbeats in a context that it keeps.
+    #[test]
+    fn what_programs_were_given_goes_along_with_an_import() {
+        use slean_base::buckets::Buckets;
+        begin();
+        let run = |f: Box<dyn FnOnce() + Send>| {
+            let run = Session::new();
+            run.run(f).unwrap();
+            run
+        };
+        let map = Buckets::for_capacity(8).unwrap();
+        let map = crate::containers::hash_map::raw::empty(map.count());
+        let kept = lean_obj::Shared::new(map);
+        let asks = |kept: lean_obj::Shared<Obj>| {
+            looked_in(kept.get(), name("g").as_obj());
+            count_read(Nat::from_u64(7).as_obj());
+            take()
+        };
+        let maker = run(Box::new({
+            let kept = kept.clone();
+            move || {
+                give(kept.get());
+                count_taken(7);
+            }
+        }));
+        let so_far = maker.run(so_far).unwrap();
+        let g = name_hash(name("g").as_obj());
+        let taker = run(Box::new(move || as_well(&so_far)));
+        for (who, knows) in [(taker, true), (maker, true), (Session::new(), false)] {
+            let kept = kept.clone();
+            let its = who.run(move || asks(kept)).unwrap();
+            assert_eq!(its.names.contains(&g), knows);
+            assert_eq!(!its.whole.is_empty(), knows, "{:?}", its.whole);
+        }
+        // (another number in the same place is no count)
+        let other = run(Box::new(|| {
+            count_taken(7);
+            for n in [6, 8] {
+                count_read(Nat::from_u64(n).as_obj());
+            }
+        }));
+        assert!(other.run(take).unwrap().whole.is_empty());
     }
 
     /// spec 043 FR34: a name that's looked up for a function's code isn't noted, on that thread and as long as that takes, also where one such lookup

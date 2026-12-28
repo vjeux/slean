@@ -76,6 +76,8 @@ const NOTES: &[&str] = &[
     "asked::everything",
     "asked::met_the_limit",
     "asked::counted",
+    "asked::count_read",
+    "asked::count_taken",
     "asked::outside",
     "asked::as_well",
     "asked::so_far",

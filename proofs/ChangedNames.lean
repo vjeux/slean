@@ -34,12 +34,14 @@ one that has changed since it was read.
   says by which number the process knows the code of `f`'s own boxed version.
 - Which modules are loaded, in which order, and with which flags: from the imports of each, which `compare` asks to be the same.
 - What a program gets by taking one of Lean's objects apart by hand: the interpreter and just-in-time code tell of each such read
-  (`raw_fields.rs`: `ASKED`, and the arrays of states among `ALWAYS`).
+  (`raw_fields.rs`: `ASKED`, and the arrays of states among `ALWAYS`). Whether it's one of Lean's is told by what the field holds, for no object says of
+  which type it is: an array that's never freed is a module's, a map from names or without an entry is one of the imports' if it's among those that programs were given,
+  and a count is one that slean's own code took. More than these can count as such, a user's array that's never freed, say: the module runs for nothing then.
 - What it gets by a function that goes through an object whatever it is, and reads no field that tells: one that copies it, compares it or hashes it
   (`shareCommon`, `deepCopy`), and the writer of the module's own file, which has all that a program put into a table of its own. Each of these says at
   every constructor's object that it's there (`goes_through`), and that's told as a read of each field that's watched. (The module's own data, at the
   root of its file, isn't: the run has asked for all that lies there.)
-- What a run gets that another run of the process has made: an import (its questions come with it), the code of an imported function (who runs a
+- What a run gets that another run of the process has made: an import (its questions come with it, and what its programs were given), the code of an imported function (who runs a
   function has it in its record, or one that comes to it, and `lake build` asks what that is). Nothing else goes from one run to another by a name: `specs/044-session-isolated-refs/global-state.tsv`
   has each value of the process that outlives a run, with what it is.
 - That two that are given the same record are: a module's file and its record are written by one run, and thrown away together. That files of one hash are one
@@ -110,7 +112,8 @@ one that has changed since it was read.
 | `noted`, `outside` | `engines/slean-rt/src/containers/asked.rs` `outside` | `f8054927` |
 | the same: from when on a program may run, until the record is taken | `engines/slean-rt/src/containers/asked.rs` `programs` | `15073a3f` |
 | one run's record: whose it is | `engines/slean-rt/src/containers/asked.rs` `told` | `802944d1` |
-| the same: what another run asked for the import that this one is given | `engines/slean-rt/src/containers/asked.rs` `as_well` | `60998f5f` |
+| the same: what another run asked for the import that this one is given, and what its programs were given for it | `engines/slean-rt/src/containers/asked.rs` `as_well` | `3a4fd9ca` |
+| the same: all of that, as it stands when the import is made | `engines/slean-rt/src/containers/asked.rs` `so_far` | `c40795be` |
 | the same: written when its files are | `engines/slean-rt/src/containers/asked.rs` `take` | `3de20266` |
 | the same: beside which file, and which runs have none | `ports/slean-lean/src/elab/frontend.rs` `write_what_it_asked` | `d1a01f41` |
 
@@ -140,8 +143,8 @@ Who gets at what an environment has of its imports, each with its question, and 
 | the same: the writer of the module's file, on the thread that writes it | `engines/slean-olean-abi/src/live.rs` `LiveGraph::node` | `be224589` |
 | the same: what the writer's other threads leave to that one | `engines/slean-olean-abi/src/live.rs` `SeenByAll::plain` | `73c2a7e1` |
 | the same: whose data is the module's own | `engines/slean-olean-abi/src/externs.rs` `module_files` | `fda7cd60` |
-| `all`, where a program's code reads one of these fields itself | `ports/slean-lean/src/env/raw_fields.rs` `before_read` | `2fa66667` |
-| the same: which fields | `ports/slean-lean/src/env/raw_fields.rs` `ASKED` | `f33eaba8` |
+| `all`, where a program's code reads one of these fields itself | `ports/slean-lean/src/env/raw_fields.rs` `before_read` | `99d40c12` |
+| the same: which fields | `ports/slean-lean/src/env/raw_fields.rs` `ASKED` | `02f8bae5` |
 | `table`: by its index among those that Lean registers | `ports/slean-lean/src/env/environment.rs` `asked_table` | `8671e443` |
 | the same: as they were before any program ran | `ports/slean-lean/src/env/environment.rs` `lean_s_table` | `e8f25443` |
 | the same: a program is given a state whole | `ports/slean-lean/src/env/environment.rs` `given_whole` | `a92404db` |
@@ -256,6 +259,7 @@ Who gets at what an environment has of its imports, each with its question, and 
 | the import itself: `several`, and what an extension's function finds is its state's | `ports/slean-lean/src/env/module_data.rs` `set_imported_entries_from` | `68dac537` |
 | `all`: the count of heartbeats is given | `engines/slean-rt-core/src/io.rs` `lean_io_get_num_heartbeats` | `3f811c25` |
 | `noted`, `all`: the count of heartbeats | `engines/slean-rt/src/containers/asked.rs` `counted` | `285e5fdb` |
+| the same: out of a context that has one (proofs/MovedField.lean) | `engines/slean-rt/src/containers/asked.rs` `count_read` | `4852ddb3` |
 | `noted`, `all`: a limit of heartbeats | `engines/slean-rt/src/containers/asked.rs` `met_the_limit` | `a1ecbdf6` |
 | `noted`, `code` | `engines/slean-rt/src/containers/asked.rs` `code_of` | `c315a105` |
 | `code`: a function that's given by its name | `ports/slean-ir-capi/src/lib.rs` `is_given` | `92b797bf` |
@@ -293,6 +297,7 @@ Who gets at what an environment has of its imports, each with its question, and 
 | `table`: a program is given the state of one, or its function is | `ports/slean-lean/src/env/env_extension.rs` `simple_get_state` | `87183d3c` |
 | `table`: a program is given the state of one, or its function is | `ports/slean-lean/src/env/environment.rs` `add_entry` | `d4d2d0d1` |
 | `table`: which module's part | `ports/slean-lean/src/env/environment.rs` `asked_for_table` | `83ad5bce` |
+| `table`: every module's part of one is looked through for a variable's name | `ports/slean-lean/src/env/asked.rs` `Asked::with_names` | `b39f7609` |
 | `table`: a program is given the state of one, or its function is | `ports/slean-lean/src/env/environment.rs` `env_ext_modify_state_export` | `010cb927` |
 | `table`: a program is given the state of one, or its function is | `ports/slean-lean/src/env/environment.rs` `get_state_impl_export` | `b22d695e` |
 | `table`: a program is given the state of one, or its function is | `ports/slean-lean/src/env/environment.rs` `get_state_unsafe_export` | `52379aad` |
@@ -302,18 +307,19 @@ Who gets at what an environment has of its imports, each with its question, and 
 | `table`: a program is given the state of one, or its function is | `ports/slean-lean/src/env/environment.rs` `persistent_modify_state` | `e11deb1c` |
 | a module's file, by its path and which one it is; not how large | `ports/slean-lean/src/env/free_regions.rs` `free_regions` | `fa04bca5` |
 | `all`: a table of Lean's with a function of a program's | `ports/slean-lean/src/env/module_data.rs` `compute_ext_entries_with` | `14666e9e` |
-| `all`, where a program's code reads one of these fields itself | `ports/slean-lean/src/env/raw_fields.rs` `all_modules_of_names` | `bda79abd` |
-| `all`, where a program's code reads one of these fields itself | `ports/slean-lean/src/env/raw_fields.rs` `all_of_a_module` | `17f2b7a0` |
-| `all`: the count of heartbeats is given | `ports/slean-lean/src/env/raw_fields.rs` `count_at_first` | `e851e9a8` |
-| `all`, where a program's code reads one of these fields itself | `ports/slean-lean/src/env/raw_fields.rs` `files_of_modules` | `c8c7fec5` |
-| a program is given the map of all constants | `ports/slean-lean/src/env/raw_fields.rs` `given_constants` | `436abd45` |
+| `all`, where a program's code reads one of these fields itself | `ports/slean-lean/src/env/raw_fields.rs` `all_modules_of_names` | `6382c860` |
+| `all`, where a program's code reads one of these fields itself | `ports/slean-lean/src/env/raw_fields.rs` `all_of_a_module` | `a4f398ae` |
+| `all`, where a program's code reads one of these fields itself | `ports/slean-lean/src/env/raw_fields.rs` `files_of_modules` | `17f6a42d` |
+| a program is given the map of all constants | `ports/slean-lean/src/env/raw_fields.rs` `given_constants` | `b626254e` |
+| the same: the run knows it by its address, and so does each that's given the import ready-made | `engines/slean-rt/src/containers/asked.rs` `give` | `9de52b8b` |
+| the same: whether it's that map which a program looks into, or goes through | `engines/slean-rt/src/containers/asked.rs` `is_given` | `ef80f9ef` |
 | `all`: the states of an environment's extensions, read by a program's code | `ports/slean-lean/src/env/raw_fields.rs` `make_states` | `a316360c` |
 | `all`: the states of an environment's extensions, read by a program's code | `ports/slean-lean/src/env/raw_fields.rs` `make_states_of_a_task` | `edbba135` |
-| who hears of what the runtime gives, and that code reads | `ports/slean-lean/src/env/raw_fields.rs` `watch_asked` | `a1c87f71` |
+| who hears of what the runtime gives, and that code reads | `ports/slean-lean/src/env/raw_fields.rs` `watch_asked` | `2cc130e3` |
 | an import that another run made: what that one had asked | `ports/slean-lean/src/env/session_base.rs` `offer` | `e737e206` |
 | an import that another run made: what that one had asked | `ports/slean-lean/src/env/session_base.rs` `prefix` | `4f0e9bbd` |
-| an import that another run made: what that one had asked | `ports/slean-lean/src/env/session_base.rs` `refresh_extended` | `6fd318e0` |
-| an import that another run made: what that one had asked | `ports/slean-lean/src/env/session_base.rs` `take_base` | `1ab620b4` |
+| the same, before the first program of the run that's given it looks there | `ports/slean-lean/src/env/session_base.rs` `run_base_initializers` | `50a30fc5` |
+| an import that another run made: what that one had asked | `ports/slean-lean/src/env/session_base.rs` `take_base` | `be7e8223` |
 | `all`: a limit of heartbeats that was met | `ports/slean-lean/src/meta/arena.rs` `MetaCtx::heartbeats_past` | `395ab246` |
 -/
 

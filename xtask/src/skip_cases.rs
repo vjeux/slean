@@ -475,18 +475,23 @@ impl Build {
         args: &[&str],
     ) -> Result<Build, String> {
         let [log, why] = ["log", "asked"].map(|kind| dir.join(format!("{what}.{kind}")));
-        let _ = std::fs::remove_file(&why);
         let lake = Build::lake(slean, dir, cache, args);
         let lake = lake.env("SLEAN_LOG", format!("asked={}", why.display()));
-        let built = match process::run(&lake, &log)?.exit {
+        Build::ran_as(&lake, dir, &log, &why)
+    }
+
+    /// What `lake` makes of the project in `dir`, which says what it does in `log`, and why in `why`.
+    fn ran_as(lake: &Spec, dir: &Path, log: &Path, why: &Path) -> Result<Build, String> {
+        let _ = std::fs::remove_file(why);
+        let built = match process::run(lake, log)?.exit {
             Exit::Code(0) => true,
             Exit::Code(1) => false,
-            exit => return Err(at(&log, exit)),
+            exit => return Err(at(log, exit)),
         };
         Ok(Build {
             built,
-            said: std::fs::read_to_string(&log).map_err(|e| at(&log, e))?,
-            why: std::fs::read_to_string(&why).unwrap_or_default(),
+            said: std::fs::read_to_string(log).map_err(|e| at(log, e))?,
+            why: std::fs::read_to_string(why).unwrap_or_default(),
             files: outputs(dir)?,
         })
     }
@@ -824,6 +829,78 @@ fn wrong_over_a_pack(case: &Case, slean: &Path, dir: &Path) -> Result<Option<Str
         .map(|how| format!("WRONG OVER A PACKAGE'S PACK: beside a build from nothing: {how}")))
 }
 
+/// How many modules have the last one's text where they share an import ([`wrong_where_many_share`]).
+const MANY: usize = 4;
+
+/// What's wrong with the case where [`MANY`] modules have the last one's text, in `dir`, if something is; and how many of these took an import that another
+/// one had made, in the first build. After the edit, that's held beside a build from nothing in which each imports by itself.
+fn wrong_where_many_share(
+    case: &Case,
+    slean: &Path,
+    dir: &Path,
+) -> Result<(Option<String>, usize), String> {
+    let last = case.before.len() - 1;
+    let module = |name: &str| name.trim_end_matches(".lean").to_string();
+    let many = |files: &Files| -> Files {
+        let (_, text) = &files[last];
+        let same = (0..MANY).map(|i| (format!("Same/S{i}.lean"), text.clone()));
+        files[..last].iter().cloned().chain(same).collect()
+    };
+    let modules: Vec<String> = many(&case.before).iter().map(|f| module(&f.0)).collect();
+    let roots: Vec<String> = modules.iter().map(|m| m.replace('/', ".")).collect();
+    let package = Package {
+        name: "case",
+        lib: "Case",
+        roots: &roots,
+        requires: &[],
+        cache: None,
+    };
+    let same = dir.join("Same");
+    std::fs::create_dir_all(&same).map_err(|e| at(&same, e))?;
+    std::fs::write(dir.join("lakefile.toml"), package.lakefile()).map_err(|e| at(dir, e))?;
+    let write = |files: &Files| {
+        many(files).iter().try_for_each(|(name, text)| {
+            let file = dir.join(name);
+            std::fs::write(&file, text).map_err(|e| at(&file, e))
+        })
+    };
+    let build = |what: &str, shares: bool| {
+        let args = ["build", "--no-ansi"];
+        let imports = dir.join(format!("{what}.imports"));
+        let (lake, log) = (
+            Build::lake(slean, dir, None, &args),
+            dir.join(format!("{what}.log")),
+        );
+        let lake = match shares {
+            true => lake.env("SLEAN_TUNE", "session-base-min-modules=1"),
+            false => lake.env("SLEAN_TUNE", "session-bases=0"),
+        };
+        let why = dir.join(format!("{what}.asked"));
+        let logs = format!("asked={},env-loader={}", why.display(), imports.display());
+        let its = Build::ran_as(&lake.env("SLEAN_LOG", logs), dir, &log, &why)?;
+        let said = std::fs::read_to_string(&imports).unwrap_or_default();
+        Ok::<_, String>((its, said.matches("base taken ").count()))
+    };
+    write(&case.before)?;
+    let (_, taken) = build("before", true)?;
+    write(&case.after)?;
+    let (after, _) = build("after", true)?;
+    let alone = |what: &str| {
+        let _ = std::fs::remove_dir_all(dir.join(".lake"));
+        Ok::<_, String>(build(what, false)?.0)
+    };
+    let new = alone("new")?;
+    let Some(how) = after.differs(&new, &modules, true) else {
+        return Ok((None, taken));
+    };
+    // (whatever a module says of the clock is another each time; and its count of heartbeats is another one where it's given its import)
+    let varies = after.differs(&new, &modules, false).is_none()
+        && (after.why.contains("the count of heartbeats")
+            || alone("again")?.differs(&new, &modules, true).is_some());
+    let how = format!("WRONG WHERE MODULES SHARE AN IMPORT: beside a build from nothing: {how}");
+    Ok(((!varies).then_some(how), taken))
+}
+
 /// Builds the project of `tests/skip/together` in `dir` with the toolchain at `slean`, and compares its records with
 /// those of each module alone. An error if no module was given an import that another one had made, or the beginning of
 /// its own.
@@ -922,16 +999,23 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         let wrong = || wrong_over_a_pack(case, &slean, &dir).unwrap_or_else(Some);
         (!args.has("blind")).then(wrong).flatten()
     });
+    let sharing = par_map(&all, jobs, |(i, case)| {
+        let dir = out.join(format!("{i}/sharing"));
+        let its = || wrong_where_many_share(case, &slean, &dir).unwrap_or_else(|e| (Some(e), 0));
+        (!args.has("blind")).then(its).unwrap_or_default()
+    });
+    let (sharing, taken): (Vec<_>, Vec<usize>) = sharing.into_iter().unzip();
     let mut bad = Vec::new();
-    let each = [found, in_lake, with_cache, in_one, over];
+    let each = [found, in_lake, with_cache, in_one, over, sharing];
     for ((i, case), wrong) in each.into_iter().flat_map(|of| all.iter().zip(of)) {
         bad.extend(wrong.map(|w| format!("{} (target/skip-cases/{i}): {w}", case.title)));
     }
     let of = |comes| cases.iter().filter(|c| c.comes == comes).count();
     let (kept, runs, neednt) = (of(Comes::Kept), of(Comes::Runs), of(Comes::Neednt));
     println!(
-        "skip-cases: {} cases: {kept} kept, {runs} have to run again, {neednt} do and needn't",
-        cases.len()
+        "skip-cases: {} cases: {kept} kept, {runs} have to run again, {neednt} do and needn't; {} times a module took another one's import",
+        cases.len(),
+        taken.iter().sum::<usize>()
     );
     if filter.is_empty() && !args.has("blind") {
         let of = |e| bad.push(format!("the modules of one build: {e}"));

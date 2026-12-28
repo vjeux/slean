@@ -9,7 +9,8 @@
 //! gives, or, where that fails, each file that it leaves.
 //!
 //! The plans go through both kinds of modules, those of the module system and the others, and through builds with Lake's artifact cache and without. In half
-//! of them the first modules are those of packages beside the project; one or two of these have them in one pack from some step on, as an install leaves them.
+//! of them the first modules are those of packages beside the project; modules with the same imports share these, and some have an extension that keeps something of
+//! an import or writes into a reference at it; one or two of these have them in one pack from some step on, as an install leaves them.
 
 use crate::skip_cases::{Build, Package, beside, lakefile_in_lean};
 use crate::util::{Args, par_map, repo_root};
@@ -90,6 +91,12 @@ const ASKS: &[&str] = &[
     RUNS_DEEP,
     RUNS_DEEP,
     RUNS_DEEP,
+    ASKS_A_KEEPER,
+    ASKS_A_KEEPER,
+    ASKS_A_KEEPER,
+    ASKS_A_KEEPER,
+    ASKS_A_KEEPER,
+    ASKS_A_KEEPER,
     "theorem OWN : True := by first | (have : NAME = 3 := rfl; trivial) | trivial",
     "theorem OWN : True := by first | (have : NAME = 3 := by native_decide; trivial) | trivial",
     "theorem OWN : 1 + 1 = 2 := by first | exact NAME | rfl\n#print axioms OWN",
@@ -111,6 +118,8 @@ struct Module {
     items: Vec<Item>,
     /// Which module's its function calls, and what that adds ([`DEEP`]).
     deep: (usize, usize),
+    /// What its extension keeps from an import, if it has one: the place in [`KEEPS`], and whether that writes into a reference, too.
+    keeps: Option<(usize, bool)>,
     /// It has a theorem whose proof fails.
     fails: bool,
 }
@@ -126,6 +135,73 @@ struct Plan {
     /// How many names of their own the commands have by now.
     own: usize,
 }
+
+/// Asks the extension `KEEPER` of a module that it imports, if that has one ([`KEPT`]).
+const ASKS_A_KEEPER: &str = "open Lean Elab Command in
+run_cmd logInfo m!\"{← KEEPER (← getEnv) `NAME}\"";
+
+/// What an extension of a user's can keep from an import that asks later, or do at it: the type of its state, the state without an import, the one that it
+/// gives at the import of `env`, and what `n` is by that state `s`.
+const KEEPS: &[[&str; 4]] = &[
+    ["ConstMap", "{}", "env.constants", "s.contains n"],
+    [
+        "ConstMap",
+        "{}",
+        "env.constants",
+        "(s.find? n).map (·.type)",
+    ],
+    [
+        "Option Environment",
+        "none",
+        "some env",
+        "(s.bind (·.find? n)).map (·.type)",
+    ],
+    [
+        "Option Kernel.Environment",
+        "none",
+        "some env.toKernelEnv",
+        "(s.bind (·.find? n)).map (·.type)",
+    ],
+    [
+        "Name → Bool",
+        "fun _ => false",
+        "env.contains (skipRealize := false)",
+        "s n",
+    ],
+    [
+        "Thunk Nat",
+        "Thunk.pure 0",
+        "Thunk.mk fun _ => ((List.range 40).filter fun i => env.contains (.mkSimple s!\"n{i}\")).length",
+        "s.get",
+    ],
+    [
+        "Task Nat",
+        ".pure 0",
+        "Task.spawn fun _ => ((List.range 40).filter fun i => env.contains (.mkSimple s!\"n{i}\")).length",
+        "s.get",
+    ],
+    ["Nat → Nat", "id", "fun i => deepK i + 1", "s 5"],
+    ["Nat", "0", "deepK 5", "s"],
+];
+
+/// The extension of the module `K` that does so, with a function by which others ask. (What it writes at the import says the same as its state.)
+const KEPT: &str = "open Lean in
+initialize refK : IO.Ref String ← IO.mkRef \"nothing\"
+#guard_msgs (drop error) in
+open Lean in
+initialize keptK : PersistentEnvExtension Nat Nat (List Nat × (TYPE)) ← registerPersistentEnvExtension {
+  mkInitial := return ([], INITIAL)
+  addImportedFn := fun _ => do
+    let env := (← read).env
+    WRITES
+    return ([], AT_IMPORT)
+  addEntryFn := fun s n => (n :: s.1, s.2)
+  exportEntriesFn := fun s => s.1.toArray }
+#guard_msgs (drop error) in
+open Lean in
+def askK (env : Environment) (n : Name) : IO String := do
+  let s := (keptK.getState env).2
+  return s!\"{ASKS} {← refK.get}\"";
 
 /// The commands of what an item says: one, or that and another one behind it, which begins with `#`.
 fn commands(says: &str) -> Vec<String> {
@@ -149,7 +225,7 @@ impl Plan {
         let many = 5 + random.below(4);
         let first = 1 + random.below(2);
         let mut plan = Plan {
-            in_system: *random.pick(&[0, many, many, many - 1, many - 1, many - 2]),
+            in_system: *random.pick(&[0, 0, 0, many, many, many - 1, many - 1, many - 2]),
             packages: match random.chance(2, 3) {
                 true => [first, first + 1 + random.below(2)],
                 false => [0, 0],
@@ -158,17 +234,27 @@ impl Plan {
             before: Vec::new(),
             own: 0,
         };
+        // (the last ones have the same imports, mostly, and share what comes of these: the third one that makes an import is given it, and those behind it)
+        let alike = random.chance(3, 4).then(|| many - 4);
         for k in 0..many {
             let mut imports: Vec<usize> = (0..k).filter(|_| random.chance(1, 3)).collect();
             if imports.is_empty() && k > 0 {
                 imports.push(random.below(k));
             }
-            let imports = imports.into_iter().map(|i| (i, plan.way(random, k)));
-            let imports = imports.collect();
+            let twin = alike.filter(|first| *first > 0 && *first < k);
+            let twin = twin.filter(|t| (*t < plan.in_system) == (k < plan.in_system));
+            let imports: Vec<(usize, &str)> = match twin {
+                Some(twin) => plan.modules[twin].imports.clone(),
+                None => {
+                    let its = imports.into_iter().map(|i| (i, plan.way(random, k)));
+                    its.collect()
+                }
+            };
+            let keeps = (k >= plan.in_system && random.chance(2, 3))
+                .then(|| (random.below(KEEPS.len()), random.chance(1, 4)));
             let items = (0..2 + random.below(5))
                 .map(|_| plan.item(random, k))
                 .collect();
-            let imports: Vec<(usize, &str)> = imports;
             let deep = match imports.is_empty() {
                 true => (0, 0),
                 false => (random.pick(&imports).0, 0),
@@ -177,6 +263,7 @@ impl Plan {
                 imports,
                 items,
                 deep,
+                keeps,
                 fails: false,
             });
         }
@@ -219,6 +306,7 @@ impl Plan {
             imports,
             items,
             deep: (calls, adds),
+            keeps,
             fails,
         } = &self.modules[k];
         let mut lines = Vec::new();
@@ -252,16 +340,47 @@ impl Plan {
             its.iter()
                 .fold(DEEP.to_string(), |s, (from, to)| s.replace(from, to)),
         );
+        if let Some((keeps, writes)) = keeps {
+            let [state, initial, at_import, asks] = KEEPS[*keeps];
+            let writes = match writes {
+                true => {
+                    "refK.set (toString ((List.range 40).filter fun i => env.contains (.mkSimple s!\"n{i}\")))"
+                }
+                false => "pure ()",
+            };
+            let its = [
+                ("TYPE", state),
+                ("INITIAL", initial),
+                ("AT_IMPORT", at_import),
+                ("WRITES", writes),
+                ("ASKS", asks),
+            ];
+            let its = its
+                .iter()
+                .fold(KEPT.to_string(), |s, (from, to)| s.replace(from, to));
+            let own = [
+                ("refK", "ref"),
+                ("keptK", "kept"),
+                ("askK", "ask"),
+                ("deepK", "deep"),
+            ];
+            let its = own
+                .iter()
+                .fold(its, |s, (from, to)| s.replace(from, &format!("{to}{k}")));
+            lines.push(format!("#guard_msgs (drop error) in\n{its}"));
+        }
         // (a name that the module has twice is an error, which no other module sees)
         let mut has = BTreeSet::new();
         for Item { name, says, own } in items {
             if DECLARES.contains(says) && !has.insert(*name) {
                 continue;
             }
+            let keeper = imports.get(own % imports.len().max(1)).map_or(k, |i| i.0);
             let of = [
                 ("NAME", format!("n{name}")),
                 ("NOTE", format!("note{name}")),
                 ("CALLS", calls.clone()),
+                ("KEEPER", format!("ask{keeper}")),
                 ("OWN", format!("m{k}o{own}")),
             ];
             let says = of

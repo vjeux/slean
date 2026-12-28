@@ -426,6 +426,16 @@ pub mod raw {
         buckets_of(m).iter().all(|b| cell(b).is_none())
     }
 
+    /// If `m` is a map: the key of the entry that a fold visits first, if it has one. (For an object of which nobody knows what it is: each step asks. An
+    /// object can have more fields than its type, spec 016 FR18.)
+    pub fn first_key(m: &Obj) -> Option<Option<&Obj>> {
+        let map = m.ctor_of(0, 2, 0)?;
+        let buckets = Some(map.field(1)).filter(|b| b.is_array())?;
+        let buckets = LArray::<Obj>::cast_ref(buckets).iter();
+        let first = buckets.filter_map(|b| b.ctor_of(1, 3, 0)).next();
+        Some(first.map(|entry| entry.field(0)))
+    }
+
     /// The stored key equal to `k` and its value.
     pub fn find_entry<'a>(ops: &impl KeyOps, m: &'a Obj, k: &Obj) -> Option<(&'a Obj, &'a Obj)> {
         if buckets_of(m).is_empty() {

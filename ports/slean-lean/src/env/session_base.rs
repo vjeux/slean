@@ -43,7 +43,7 @@ struct Base {
     /// What the tables held in its maker's session that its extensions began with.
     tables: Tables,
     /// What its import asked (spec 043 FR34): so has every session that takes it.
-    asked: std::sync::Arc<slean_base::record::Record>,
+    asked: std::sync::Arc<asked::SoFar>,
     /// What [`facts`] needs, read in the maker session, and its result once a session first
     /// takes the base (a base never taken costs no walk).
     lazy: std::sync::Arc<Lazy>,
@@ -561,6 +561,8 @@ fn take_base(
         return Ok(Took::Declined);
     };
     let t0 = std::time::Instant::now();
+    // (before any program of this run looks into what the maker's were given: an initializer, or an extension's function that makes its state again)
+    asked::as_well(&had_asked);
     // `withImporting`: options and extensions register only while importing.
     let act = lean_obj::closure::Closure::from_fn_with(
         vec![env.clone().into_obj(), opts.clone().into_obj()],
@@ -594,7 +596,6 @@ fn take_base(
         return Ok(Took::Declined);
     }
     let env = refreshed(env, &refresh, opts)?;
-    asked::as_well(&had_asked);
     slean_base::logln!(
         "env-loader",
         "base taken {} (initializers and slots {} ms){}",
@@ -689,7 +690,7 @@ pub struct Prefix {
     lazy: std::sync::Arc<Lazy>,
     registry: Digest,
     pub(crate) tables: Tables,
-    asked: std::sync::Arc<slean_base::record::Record>,
+    asked: std::sync::Arc<asked::SoFar>,
 }
 
 /// FR21: the base with the most modules that are the first of the import `s`'s, in its order,
@@ -752,6 +753,8 @@ pub fn run_base_initializers(
         return Ok(false);
     }
     let t0 = std::time::Instant::now();
+    // (as in [`take_base`])
+    asked::as_well(&p.asked);
     crate::compiler_ir::compiler::init_attr::run_init_attrs(p.env.clone(), opts.clone())?;
     slean_base::logln!(
         "env-loader",
@@ -776,7 +779,6 @@ pub fn refresh_extended(
     opts: &lean_types::lean::data::options::Options,
 ) -> Result<LeanEnvironment, IoError> {
     let slots = walked(p.key, &p.env, &p.lazy).unwrap_or_default();
-    asked::as_well(&p.asked);
     refreshed(env, &slots, opts)
 }
 

@@ -1521,7 +1521,7 @@ fn info_name(v: &Obj) -> Option<&Name> {
     is_name(name.as_obj()).then_some(name)
 }
 /// Whether the object `o` is a `Name`: every one of its components is one's.
-fn is_name(mut o: &Obj) -> bool {
+pub(crate) fn is_name(mut o: &Obj) -> bool {
     use lean_types::init::prelude::kinds::Name;
     while o.unbox() != Some(0) {
         let Some(c) = o.downcast::<Name>().and_then(|n| n.as_obj().ctor()) else {
