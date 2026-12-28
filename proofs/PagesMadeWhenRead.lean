@@ -172,10 +172,10 @@ order, so somebody else can read one page of a range while another one is still 
 | `Objects.counts` `dec` | `engines/slean-ir/src/jit/mod.rs` `emit_dec` | `5b851bfc` |
 | `Objects.unstuck` | `engines/slean-rt-core/src/lean_inline.rs` `lean_is_unstuck_mt` | `3c201712` |
 | `Objects.unshared` | `engines/slean-rt-core/src/object.rs` `is_unshared` | `fb817f99` |
-| `Objects.counts` `persistent`, `Counts.does` | `engines/slean-rt-core/src/object.rs` `mark_kept` | `81a5dd56` |
+| `Objects.counts` `persistent`, `Counts.does` | `engines/slean-rt-core/src/object.rs` `mark_kept` | `bd75d4e1` |
 | `Objects.counts` `persistent` | `engines/slean-rt-core/src/object.rs` `freeze_count` | `72001217` |
 | `Objects.counts` `persistent` | `engines/slean-rt-core/src/object.rs` `lean_mark_persistent_node` | `8cb46963` |
-| `Objects.counts` `shared`, `Counts.does` | `engines/slean-rt-core/src/object.rs` `lean_mark_mt` | `6a8e9c98` |
+| `Objects.counts` `shared`, `Counts.does` | `engines/slean-rt-core/src/object.rs` `lean_mark_mt` | `be11078d` |
 | `Counts.does`: what comes on the list | `engines/slean-rt-core/src/object.rs` `push_children` | `e2aaaca9` |
 | `Step.own`, `Step.write` | `engines/lean-obj/src/obj.rs` `Obj::make_mut` | `f9d87f6c` |
 | a constant's count is 0 from the start: no mark goes on to its terms | `engines/lean-obj/src/obj.rs` `Obj::mark_persistent_over_late` | `214a2f2b` |

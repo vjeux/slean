@@ -25,6 +25,7 @@ use lean_obj::closure::{Closure, decode_est_out};
 use lean_obj::graph::Walk;
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, Obj, Shared, Value};
+use lean_types::externs::init::system::io;
 use lean_types::init::system::io::{BufferApi, Stream, StreamApi};
 use slean_base::sync::{Mutex, OnceLock};
 use std::collections::{HashMap as FxHashMap, HashSet as FxHashSet};
@@ -185,8 +186,9 @@ const MIN_ENTRIES: usize = 1000;
 /// What a worker hands back: the `addImportedFn`'s result (its value, or its error), and what it
 /// printed.
 struct Done {
-    result: Shared<Obj>,
-    ok: bool,
+    result: Result<Shared<Obj>, Shared<Obj>>,
+    /// The cells, tasks and references among them, of a state that's marked but for these ([`run`]).
+    cells: Vec<Shared<Obj>>,
     /// Whether it reached outside Lean, or made a task ([`crate::env::session_base::acting`]).
     acted: bool,
     out: Vec<u8>,
@@ -197,6 +199,8 @@ struct Done {
 /// `persistentEnvExtensionsRef` can be another one by the time its state is asked for, where an initializer
 /// writes into that reference.
 pub struct Prefetch {
+    /// The cells of the states that were taken: whoever marks the environment in the end marks these, too.
+    pub cells: Vec<Shared<Obj>>,
     jobs: FxHashMap<usize, (Shared<Ext>, slean_base::thread::JoinHandle<Done>)>,
     /// The workers' places in the process's thread budget (spec 010 FR58), back once it is done.
     _permits: slean_base::concurrency::Permits,
@@ -225,28 +229,28 @@ fn buffer_bytes(r: &Obj) -> Vec<u8> {
 }
 
 /// Runs `f` (an `addImportedFn`) on `entries` in the import's context `ctx` on this thread, with
-/// what it prints captured.
-fn run(f: &Obj, entries: Obj, ctx: Obj) -> Done {
+/// what it prints captured. `for_good`: the environment is never freed ([`start`]).
+fn run(f: &Obj, entries: Obj, ctx: Obj, for_good: bool) -> Done {
     let (out_ref, err_ref) = (buffer_ref(), buffer_ref());
-    let old_out = lean_types::externs::init::system::io::set_stdout(
-        slean_init::system::init::system::io::of_buffer(out_ref.clone()),
-    );
-    let old_err = lean_types::externs::init::system::io::set_stderr(
-        slean_init::system::init::system::io::of_buffer(err_ref.clone()),
+    let into = |r: &Obj| slean_init::system::init::system::io::of_buffer(r.clone());
+    let (old_out, old_err) = (
+        io::set_stdout(into(&out_ref)),
+        io::set_stderr(into(&err_ref)),
     );
     let (r, acted) = crate::env::session_base::acting(|| {
         decode_est_out(Closure::cast_ref(f).apply3(entries, ctx, Obj::boxed(0)))
     });
-    lean_types::externs::init::system::io::set_stdout(old_out);
-    lean_types::externs::init::system::io::set_stderr(old_err);
-    // not a Lean exception: the import's `IO` error, handed back.
-    let (ok, v) = match r {
-        Ok(v) => (true, v),
-        Err(e) => (false, e),
+    io::set_stdout(old_out);
+    io::set_stderr(old_err);
+    // (here, where it was made: whoever marks the environment in the end finds that done. But for its cells: a task may wait for what the import does only later)
+    let cells = match &r {
+        Ok(state) if for_good => state.mark_persistent_but_cells(),
+        _ => Vec::new(),
     };
     Done {
-        result: Shared::new(v),
-        ok,
+        cells,
+        // (an error is no Lean exception: the import's `IO` error, handed back)
+        result: r.map(Shared::new).map_err(Shared::new),
         acted,
         out: buffer_bytes(&out_ref),
         err: buffer_bytes(&err_ref),
@@ -256,10 +260,11 @@ fn run(f: &Obj, entries: Obj, ctx: Obj) -> Done {
 /// Starts a worker for every pure extension with enough imported entries. `entries(i)` is the
 /// `importedEntries` of the `i`-th persistent extension; `ctx` is the import's `ImportM.Context`
 /// (v4.37's `registerSimpleScopedEnvExtensionWithSummaries` reads the module summaries from its
-/// `env`).
+/// `env`). `for_good`: what the import makes is marked never to be freed once it's done (`leakEnv`).
 pub fn start(
     descrs: &LArray<Ext>,
     ctx: Obj,
+    for_good: bool,
     entries: impl Fn(usize) -> LArray<LArray<Obj>>,
 ) -> Option<Prefetch> {
     use lean_types::lean::environment::PersistentEnvExtensionApi as _;
@@ -302,8 +307,9 @@ pub fn start(
         let ctx = Shared::new(ctx.clone());
         // spec 044 FR4: in the importing thread's session (the extensions' functions read its global
         // cells and its `[init]` values)
-        let import =
-            lean_obj::session::carry(move || run(f.get(), es.into_inner(), ctx.into_inner()));
+        let import = lean_obj::session::carry(move || {
+            run(f.get(), es.into_inner(), ctx.into_inner(), for_good)
+        });
         const STACK: usize = 256 << 20;
         let started = slean_base::thread::Builder::new()
             .name("slean-import-ext".into())
@@ -319,6 +325,7 @@ pub fn start(
         jobs.insert(d.as_obj().addr(), (Shared::new(d.clone()), h));
     }
     Some(Prefetch {
+        cells: Vec::new(),
         jobs,
         _permits: permits,
         _held: slean_base::sync::holding(),
@@ -435,16 +442,9 @@ impl Prefetch {
         if done.acted {
             crate::env::session_base::note_acted(|| format!("{name}'s addImportedFn"));
         }
-        put(
-            lean_types::externs::init::system::io::get_stdout(),
-            &done.out,
-        );
-        put(
-            lean_types::externs::init::system::io::get_stderr(),
-            &done.err,
-        );
-        let v = done.result.into_inner();
-        let r = if done.ok { Ok(v) } else { Err(v) };
+        put(io::get_stdout(), &done.out);
+        put(io::get_stderr(), &done.err);
+        let r = (done.result.map(Shared::into_inner)).map_err(Shared::into_inner);
         if mode() == Mode::Check {
             let s = sequential();
             let diff = match (&r, &s) {
@@ -458,6 +458,7 @@ impl Prefetch {
             }
             return Some(s);
         }
+        self.cells.extend(done.cells);
         Some(r)
     }
 }

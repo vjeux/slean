@@ -109,6 +109,7 @@ mod new_toolchain;
 mod one_answer;
 mod op_bench;
 mod oracle;
+mod orders;
 mod other_systems;
 mod own_files;
 mod owners;
@@ -217,6 +218,7 @@ fn usage() -> String {
         release_cut::USAGE,
         every_platform::USAGE,
         elsewhere::USAGE,
+        orders::USAGE,
         release_gate::USAGE,
         cdn::USAGE,
         pack::USAGE,
