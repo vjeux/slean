@@ -137,6 +137,62 @@ def proofs : List Shape :=
     { what := "a theorem says 1 = 2, and its proof is one of 1 = 1", decls := [.thmDecl { name := `h, levelParams := [], type := equal (lit 1) (lit 2), value := refl 1 }], asks := along 1 nat (lit 1) (lit 2) (mkConst `h) },
     { what := "a theorem says P 4, and its proof is P.mk", decls := [three, .thmDecl { name := `h, levelParams := [], type := mkApp P (lit 4), value := mkConst `P.mk }], asks := onP yes (mkConst `h) [lit 4] }]
 
+/-! ## Which constructor a proof is taken for, and which proofs are one -/
+
+/-- A type of proofs or of data, whose value isn't what its own type says. -/
+structure Foo where
+  what : String
+  type : Expr
+  value : Expr
+  hints := ReducibilityHints.abbrev
+
+def firsts : List Shape :=
+  let minor (motive : Nat) := mkApp (.bvar motive) (mkConst `P.mk)
+  let type : Expr := .forallE `m (arrow (mkConst `P) (.sort (.param `u))) (arrow (minor 0) (arrow (minor 1) (.forallE `t (mkConst `P) (mkApp (.bvar 3) (.bvar 0)) .default))) .default
+  -- P's first constructor is `foo` now, and its recursor has two minor premises and these rules, each with the premise that it gives
+  let of (rules : List (Name × Nat)) : ConstantInfo → ConstantInfo
+    | .inductInfo v => .inductInfo (if v.name == `P then { v with ctors := [`foo] } else v)
+    | .recInfo r => .recInfo (if r.name == `P.rec then { r with type, k := true, levelParams := [`u], numMinors := 2, rules := rules.map fun (ctor, i) => { ctor := ctor, nfields := 0, rhs := side 2 (.bvar i) (mkConst `P) } } else r)
+    | c => c
+  let mk := mkConst `P.mk
+  let P := ind `P [(`mk, [])] 0
+  let on (h : Expr) := mkAppN (mkConst `P.rec [1]) #[fn (mkConst `P) bool, yes, no, h]
+  let h := ax `h (mkConst `P)
+  let foo (value : Expr) (hints := ReducibilityHints.abbrev) := defn `foo (mkConst `P) value hints
+  let thm : Declaration := .thmDecl { name := `foo, levelParams := [], type := mkConst `P, value := mk }
+  withY "P's first constructor is a definition, whose rule says true" [P, foo mk, h] bool (on (mkConst `h)) (change := of [(`foo, 1)])
+  ++ withY "P's first constructor is a definition, whose rule says true, and P.mk's says false" [P, foo mk, h] bool (on (mkConst `h)) (change := of [(`foo, 1), (`P.mk, 0)])
+  ++ withY "P's first constructor is a definition, whose rule says false, and P.mk's says true" [P, foo mk, h] bool (on (mkConst `h)) (change := of [(`foo, 0), (`P.mk, 1)])
+  ++ withY "P's first constructor is a definition that isn't unfolded first" [P, foo mk (.regular 1), h] bool (on (mkConst `h)) (change := of [(`foo, 1), (`P.mk, 0)])
+  ++ withY "P's first constructor is a theorem" [P, thm, h] bool (on (mkConst `h)) (change := of [(`foo, 1), (`P.mk, 0)])
+  ++ withY "P's first constructor is an axiom" [P, ax `foo (mkConst `P), h] bool (on (mkConst `h)) (change := of [(`foo, 1), (`P.mk, 0)])
+  ++ withY "P's first constructor is an axiom of another type" [P, ax `foo true_, h] bool (on (mkConst `h)) (change := of [(`foo, 1), (`P.mk, 0)])
+  ++ withY "P's first constructor is another type's, which says that it makes a P" [P, ind `Q [(`mk, [])] 0, h] bool (on (mkConst `h))
+    (change := fun c => onCtor `Q.mk ({ · with type := mkConst `P }) (match of [(`Q.mk, 1), (`P.mk, 0)] c with | .inductInfo v => .inductInfo (if v.name == `P then { v with ctors := [`Q.mk] } else v) | c => c))
+  ++ withY "P's first constructor is P.mk itself, handed over" [P, foo mk, h] bool (on mk) (change := of [(`foo, 1), (`P.mk, 0)])
+  ++ withY "P's first constructor is a definition, and the proof is that one" [P, foo mk, h] bool (on (mkConst `foo)) (change := of [(`foo, 1), (`P.mk, 0)])
+  ++ withY "P has no constructor" [P, h] bool (on (mkConst `h)) (change := fun c => match of [(`P.mk, 1)] c with | .inductInfo v => .inductInfo (if v.name == `P then { v with ctors := [] } else v) | c => c)
+
+/-- `I.rec (motive := fun _ _ => Bool) true h`, where `h : I p q`, and `I` has one constructor, `mk : I a a`. -/
+def sames : List Shape :=
+  let foos : List Foo := [{ what := "Foo : Type := True", type := .sort 1, value := true_ }, { what := "Foo : Type := True, a regular one", type := .sort 1, value := true_, hints := .regular 1 },
+    { what := "Foo : Prop := T", type := .sort 0, value := T }, { what := "Foo : Prop := True", type := .sort 0, value := true_ }, { what := "Foo : Type := T", type := .sort 1, value := T },
+    { what := "Foo : Sort 2 := True", type := .sort 2, value := true_ }, { what := "Foo : Prop := Prop", type := .sort 0, value := .sort 0 }]
+  let ps : List (String × (Expr → List Declaration)) := [
+    ("theorems", fun t => [(`p, mkConst `T.a), (`q, mkConst `T.b)].map fun (name, value) => .thmDecl { name, levelParams := [], type := t, value }),
+    ("axioms", fun t => [ax `p t, ax `q t]),
+    ("definitions", fun t => [defn `p t (mkConst `T.a) .abbrev, defn `q t (mkConst `T.b) .abbrev]),
+    ("theorems of one value", fun t => [`p, `q].map fun name => .thmDecl { name, levelParams := [], type := t, value := mkConst `T.a })]
+  let withArg (b : Bool) (e : Expr) (f : Expr → Expr) := if b then f e else e
+  (foos.flatMap fun foo => ps.flatMap fun (what, ps) => [false, true].map fun arg =>
+    let Foo := withArg arg (mkConst `Foo) (mkApp · (lit 1))
+    let mk : Constructor := { name := `I.mk, type := .forallE `a Foo (mkApp2 (mkConst `I) (.bvar 0) (.bvar 0)) .default }
+    let i : Declaration := .inductDecl [] 1 [{ name := `I, type := .forallE `a Foo (arrow Foo (.sort 0)) .default, ctors := [mk] }] false
+    let on (p q h : Expr) := mkAppN (mkConst `I.rec [1]) #[p, fn Foo (fn (mkApp2 (mkConst `I) p (.bvar 0)) bool), yes, q, h]
+    { what := s!"I p q, where p and q are {what} of {foo.what}{if arg then ", with an argument" else ""}",
+      decls := [ab, defn `Foo (withArg arg foo.type (arrow nat)) (withArg arg foo.value (fn nat)) foo.hints] ++ ps Foo ++ [i, ax `h (mkApp2 (mkConst `I) (mkConst `p) (mkConst `q))],
+      asks := on (mkConst `p) (mkConst `q) (mkConst `h) })
+
 /-! ## Rules, and the numbers that a recursor, a constructor and a type go by -/
 
 def rules : List Shape :=
@@ -271,7 +327,7 @@ def kinds : List Shape :=
     { what := "an instance that is itself, not looked at", decls := [defn `i decidable (mkConst `i)],
       asks := mkApp2 (mkConst ``or) yes (mkApp2 (mkConst ``Decidable.decide) true_ (mkConst `i)) }]
 
-def shapes : List Shape := types ++ proofs ++ rules ++ numbers ++ functions ++ levels ++ loose ++ kinds
+def shapes : List Shape := types ++ proofs ++ firsts ++ sames ++ rules ++ numbers ++ functions ++ levels ++ loose ++ kinds
 
 /-- `b`, once this many steps are done. -/
 def slowly (n : Nat) (b : Expr) : Expr :=
