@@ -1,7 +1,6 @@
 //! Port of Lean v4.37.0's `Lean.Meta.Tactic.Grind.Arith.Cutsat.Types`
 //! (Lean/Meta/Tactic/Grind/Arith/Cutsat/Types.lean): its hand-written `Inhabited` instances (the
-//! rest of the module is types and derived instances), and the structure instances `{ p, h }` of
-//! its constraints, whose `depth?` defaults to `none`.
+//! rest of the module is types and derived instances).
 //!
 //! The defaults share their parts as compiled Lean's closed terms do: `Poly.num 0`, the default
 //! expression and `LeCnstr`'s default (twice in `CooperSplitPred`'s).
@@ -11,31 +10,10 @@ use lean_types::init::data::int::linear::Poly;
 use lean_types::init::prelude::Inhabited;
 use lean_types::lean::expr::{Expr, FVarId};
 use lean_types::lean::meta::tactic::grind::arith::cutsat::types::{
-    CooperSplit, CooperSplitApi, CooperSplitPred, CooperSplitProof, CooperSplitProofApi,
-    DiseqCnstr, DiseqCnstrApi, DiseqCnstrProof, DvdCnstr, DvdCnstrProof, EqCnstr, EqCnstrApi,
-    EqCnstrProof, LeCnstr, LeCnstrProof,
+    CooperSplit, CooperSplitApi, CooperSplitPred, CooperSplitProof, CooperSplitProofApi, DvdCnstr,
+    DvdCnstrProof, LeCnstr, LeCnstrProof,
 };
 use lean_types::prelude::*;
-
-/// `{ p, h : EqCnstr }`: `depth? := none`.
-pub fn eq_cnstr(p: Poly, h: EqCnstrProof) -> EqCnstr {
-    EqCnstr::mk(p, h, lean_types::Option::none())
-}
-
-/// `{ d, p, h : DvdCnstr }`: `depth? := none`.
-pub fn dvd_cnstr(d: Int, p: Poly, h: DvdCnstrProof) -> DvdCnstr {
-    DvdCnstr::mk(d, p, h, lean_types::Option::none())
-}
-
-/// `{ p, h : LeCnstr }`: `depth? := none`.
-pub fn le_cnstr(p: Poly, h: LeCnstrProof) -> LeCnstr {
-    LeCnstr::mk(p, h, lean_types::Option::none())
-}
-
-/// `{ p, h : DiseqCnstr }`: `depth? := none`.
-pub fn diseq_cnstr(p: Poly, h: DiseqCnstrProof) -> DiseqCnstr {
-    DiseqCnstr::mk(p, h, lean_types::Option::none())
-}
 
 /// `(0 : Int)`.
 static INT_ZERO: LeanLazy<Int> = LeanLazy::new(|| Int::from_i64(0));
@@ -45,9 +23,10 @@ static POLY_ZERO: LeanLazy<Poly> = LeanLazy::new(|| Poly::num(INT_ZERO.get().clo
 static DEFAULT_EXPR: LeanLazy<Expr> =
     LeanLazy::new(|| Expr::r#const(lean_name!("_inhabitedExprDummy"), lean_types::List::nil()));
 static LE_CNSTR_DEFAULT: LeanLazy<LeCnstr> = LeanLazy::new(|| {
-    le_cnstr(
+    LeCnstr::mk(
         POLY_ZERO.get().clone(),
         LeCnstrProof::core(DEFAULT_EXPR.get().clone()),
+        lean_types::Option::none(),
     )
 });
 static COOPER_SPLIT_PRED_DEFAULT: LeanLazy<CooperSplitPred> = LeanLazy::new(|| {
@@ -74,10 +53,11 @@ pub fn inst_inhabited_le_cnstr() -> Inhabited<LeCnstr> {
     module = "Lean.Meta.Tactic.Grind.Arith.Cutsat.Types"
 )]
 pub fn inst_inhabited_dvd_cnstr() -> Inhabited<DvdCnstr> {
-    inhabited(dvd_cnstr(
+    inhabited(DvdCnstr::mk(
         INT_ZERO.get().clone(),
         POLY_ZERO.get().clone(),
         DvdCnstrProof::core(DEFAULT_EXPR.get().clone()),
+        lean_types::Option::none(),
     ))
 }
 

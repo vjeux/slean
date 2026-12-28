@@ -89,11 +89,12 @@ names! {
     N_LET_CTX = "ctx";
 }
 
-fn app_n(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
+pub(crate) fn app_n(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
     args.into_iter().fold(f, Expr::app)
 }
 
-fn rfl_true() -> Expr {
+/// `eagerReflBoolTrue`
+pub(crate) fn rfl_true() -> Expr {
     crate::lean_globals::lean::expr::EAGER_REFL_BOOL_TRUE
         .get()
         .clone()
@@ -149,16 +150,6 @@ fn prefix(g: &mut GoalM<'_>, st: &Struct, ctx: &Expr, name: &Name, with: With) -
     Ok(h)
 }
 
-/// A variable of an operator's as a key of `varDecls`.
-#[derive(PartialEq)]
-struct Var(Natural);
-
-impl Key for Var {
-    fn hash(&self) -> u64 {
-        self.0.low_u64()
-    }
-}
-
 /// An expression as a key of `exprDecls` (`instHashableExpr_lean`, `instBEqExpr`).
 struct Ac(AcExpr);
 
@@ -181,7 +172,7 @@ struct Proof {
     ctx: Expr,
     /// The proofs so far, by the constraint's address, as in Lean: whoever asks for one holds it.
     cache: FxHashMap<usize, Expr>,
-    vars: Map<Var, Expr>,
+    vars: Map<Natural, Expr>,
     exprs: Map<Ac, Expr>,
     seqs: Map<Seq, Expr>,
 }
@@ -200,16 +191,12 @@ enum Arg<'a> {
 }
 
 /// `declare! decls k`
-fn declare<K: Key>(decls: &mut Map<K, Expr>, k: K, g: &mut GoalM<'_>) -> Expr {
-    if let Some(x) = decls.get(&k) {
-        return x.clone();
-    }
-    let x = fresh(g);
-    decls.insert(k, x.clone());
-    x
+pub(crate) fn declare<K: Key>(decls: &mut Map<K, Expr>, k: K, g: &mut GoalM<'_>) -> Expr {
+    decls.get_or_insert_with(k, || fresh_fvar(g)).clone()
 }
 
-fn fresh(g: &mut GoalM<'_>) -> Expr {
+/// `mkFVar (← mkFreshFVarId)`
+pub(crate) fn fresh_fvar(g: &mut GoalM<'_>) -> Expr {
     let id = crate::meta::basic::MetaOps::mk_fresh_fvar_id(handles::meta(g));
     Expr::fvar(id)
 }
@@ -273,7 +260,7 @@ impl Proof {
         for arg in args {
             let x = match arg {
                 Arg::Seq(s) => declare(&mut self.seqs, (*s).clone(), g),
-                Arg::Var(x) => declare(&mut self.vars, Var(x.numbers().swap_remove(0)), g),
+                Arg::Var(x) => declare(&mut self.vars, x.numbers().swap_remove(0), g),
                 Arg::Expr(e) => declare(&mut self.exprs, Ac((*e).clone()), g),
                 Arg::Rfl => rfl_true(),
                 Arg::Eq(c) => self.eq(g, c)?,
@@ -431,7 +418,7 @@ impl Proof {
     /// variables renamed densely (the neutral element's variable `0` kept), and the context bound
     /// when used.
     fn bind(&self, g: &mut GoalM<'_>, h: Expr) -> Res<Expr> {
-        let mut used: BTreeSet<Natural> = self.vars.iter().map(|(x, _)| x.0.clone()).collect();
+        let mut used: BTreeSet<Natural> = self.vars.iter().map(|(x, _)| x.clone()).collect();
         used.extend(self.seqs.iter().flat_map(|(s, _)| s.numbers()));
         used.extend(
             self.exprs
@@ -444,12 +431,7 @@ impl Proof {
         let used: Vec<Natural> = used.into_iter().collect();
         let renamed = |x: &Natural| Nat::small(used.binary_search(x).expect("a used variable"));
         let default = || crate::data::vocab::expr_consts::inst_inhabited_expr();
-        let decl = |x: &Natural| {
-            self.vars
-                .get(&Var(x.clone()))
-                .cloned()
-                .unwrap_or_else(default)
-        };
+        let decl = |x: &Natural| self.vars.get(x).cloned().unwrap_or_else(default);
         let fvars: LArray<Expr> = used.iter().map(decl).collect();
         let id = |i| crate::grind::arith::linear::proof::nat_e(&Nat::small(i));
         let ids: LArray<Expr> = (0..used.len()).map(id).collect();
@@ -465,31 +447,43 @@ impl Proof {
         let h = lets(h, seqs, N_LET_S.get(), C_AC_SEQ.get());
         let exprs = self.exprs.iter().map(|(e, x)| (expr_of(&e.0, &renamed), x));
         let h = lets(h, exprs, N_LET_E.get(), C_AC_EXPR.get());
-        let ctx = LArray::from_vec(vec![self.ctx.clone()]);
-        let h = slean_leanobj::abstract_::abstract_(&h, &ctx);
-        if h.loose_bvar_range() == 0 {
-            return Ok(h);
-        }
-        // `toContextExpr vars`: (never empty, for whoever names the context names a variable)
-        if vars.is_empty() {
-            let of = "_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.toContextExpr";
-            let at = "Lean.Meta.Tactic.Grind.AC.Proof:104:7";
-            let what = "unreachable code has been reached";
-            return handles::panic_goal(g, &format!("PANIC at {of} {at}: {what}"));
-        }
-        let lifted = Expr::app(Expr::r#const(C_PLIFT.get().clone(), us()), ty.clone());
-        let mk = crate::sym::arith::to_expr::mk_context;
-        let vars = mk(handles::meta(g), &lifted, &vars[0], &vars)?;
-        let ctx_type = Expr::app(Expr::r#const(C_AC_CONTEXT.get().clone(), us()), ty.clone());
-        let made = Expr::r#const(C_AC_CONTEXT_MK.get().clone(), us());
-        let value = app_n(made, [ty.clone(), vars, self.st.op().clone()]);
-        let name = N_LET_CTX.get().clone();
-        Ok(Expr::let_e(name, ctx_type, value, h, false))
+        let_in(h, &self.ctx, N_LET_CTX.get().clone(), || {
+            // `toContextExpr vars`: (never empty, for whoever names the context names a variable)
+            if vars.is_empty() {
+                let of =
+                    "_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.toContextExpr";
+                let at = "Lean.Meta.Tactic.Grind.AC.Proof:104:7";
+                let what = "unreachable code has been reached";
+                return handles::panic_goal(g, &format!("PANIC at {of} {at}: {what}"));
+            }
+            let lifted = Expr::app(Expr::r#const(C_PLIFT.get().clone(), us()), ty.clone());
+            let mk = crate::sym::arith::to_expr::mk_context;
+            let vars = mk(handles::meta(g), &lifted, &vars[0], &vars)?;
+            let ctx_type = Expr::app(Expr::r#const(C_AC_CONTEXT.get().clone(), us()), ty.clone());
+            let made = Expr::r#const(C_AC_CONTEXT_MK.get().clone(), us());
+            let value = app_n(made, [ty.clone(), vars, self.st.op().clone()]);
+            Ok((ctx_type, value))
+        })
     }
 }
 
+/// `h` with the context `ctx` bound to the type and the value that `of` gives, by a `let`, if `h` has it.
+pub(crate) fn let_in(
+    h: Expr,
+    ctx: &Expr,
+    name: Name,
+    of: impl FnOnce() -> Res<(Expr, Expr)>,
+) -> Res<Expr> {
+    let h = slean_leanobj::abstract_::abstract_(&h, &LArray::from_vec(vec![ctx.clone()]));
+    if h.loose_bvar_range() == 0 {
+        return Ok(h);
+    }
+    let (ty, value) = of()?;
+    Ok(Expr::let_e(name, ty, value, h, false))
+}
+
 /// `mkLetOfMap m e varPrefix varType toExpr`: `decls`, in the map's order, abstracted out of `e` and bound by `let`s.
-fn lets<'a>(
+pub(crate) fn lets<'a>(
     e: Expr,
     decls: impl Iterator<Item = (Expr, &'a Expr)>,
     prefix: &Name,
@@ -518,7 +512,7 @@ fn with_proof_context(
     let g = m.inner_mut();
     let mut p = Proof {
         st,
-        ctx: fresh(g),
+        ctx: fresh_fvar(g),
         cache: FxHashMap::default(),
         vars: Map::default(),
         exprs: Map::default(),

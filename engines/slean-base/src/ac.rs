@@ -1,4 +1,4 @@
-//! `Lean.Grind.AC.Seq` (Lean v4.36.0's `src/Init/Grind/AC.lean`) and the operations on it (`src/Lean/Meta/Tactic/Grind/AC/Seq.lean`): a
+//! `Lean.Grind.AC.Seq` (Lean v4.37.0's `src/Init/Grind/AC.lean`) and the operations on it (`src/Lean/Meta/Tactic/Grind/AC/Seq.lean`): a
 //! sequence of variables, `var x` or `cons x s`, so never an empty one. Here its variables stand in one block. Each function gives, on
 //! its blocks, what Lean's gives on the chains that these stand for.
 //!

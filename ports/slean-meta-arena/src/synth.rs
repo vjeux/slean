@@ -415,7 +415,7 @@ fn add_local_instance<C: ArenaCtx>(chk: &mut Checker<'_, C>, x: ExprId, class: O
 /// variable.
 pub fn local_instances<C: SynthHost>(chk: &mut Checker<'_, C>) -> Vec<(NameId, ExprId)> {
     chk.ctx.note_unkeyed(UnkeyedReads::INSTANCES);
-    let base = chk.ctx.mctx().base_lctx.clone();
+    let base = chk.base_lctx();
     let mut insts = Vec::new();
     if !base.bare() {
         let home = C::home_instances(chk, base.home());
@@ -1176,7 +1176,7 @@ fn open_abstract_mvars_result_fresh<C: SynthHost>(
     let mut e = chk.instantiate_level_params(a.expr, &a.param_names, &us);
     chk.ctx
         .charge_heartbeats(telescope_nodes(chk, e, a.num_mvars));
-    let lctx = chk.ctx.mctx().current_lctx();
+    let lctx = chk.current_lctx();
     let mut mvars: Vec<ExprId> = Vec::new();
     while mvars.len() < a.num_mvars {
         let ExprView::Lam(_, d, b, _) = chk.st.expr_view(e) else {
@@ -1488,7 +1488,7 @@ fn try_resolve<C: SynthHost>(
         C::record_instance(chk, name);
     }
     let mvar_type = crate::infer::infer_type(chk, mvar)?;
-    let lctx = chk.ctx.mctx().current_lctx();
+    let lctx = chk.current_lctx();
     forall_telescope_reducing(chk, mvar_type, false, |chk, xs, mvar_type_body| {
         let (subgoals, inst_val, inst_type_body) = get_subgoals(chk, &lctx, xs, instance)?;
         for &g in &subgoals {
@@ -1934,7 +1934,7 @@ impl Synth {
             return Ok(());
         }
         let (mctx2, mvar2) = with_mctx(chk, &c.mctx, |chk| {
-            let lctx = chk.ctx.mctx().current_lctx();
+            let lctx = chk.current_lctx();
             let mvar2 = mk_fresh_expr_mvar(chk, mvar_type2, lctx);
             Ok((snapshot(chk), mvar2))
         })?;
@@ -2109,7 +2109,7 @@ fn main<C: SynthHost>(
     ty: ExprId,
     max_result_size: Natural,
 ) -> R<Option<AbstractResult>> {
-    let lctx = chk.ctx.mctx().current_lctx();
+    let lctx = chk.current_lctx();
     let mvar = mk_fresh_expr_mvar(chk, ty, lctx);
     let key = mk_table_key(chk, ty);
     let redf = chk.st.mk_name_str(NameId::ANONYMOUS, "redf");
@@ -2317,7 +2317,7 @@ fn has(positions: &[Cut], i: usize) -> bool {
 /// `preprocessOutParam type`: the output parameters (and the universe parameters only they use)
 /// replaced by fresh metavariables.
 fn preprocess_out_param<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<ExprId> {
-    let lctx = chk.ctx.mctx().current_lctx();
+    let lctx = chk.current_lctx();
     forall_telescope(chk, ty, |chk, xs, body| {
         let (f, mut args) = crate::app_spine_small(&chk.st, body);
         let ExprView::Const(c, ls) = chk.st.expr_view(f) else {
@@ -2630,7 +2630,7 @@ fn with_context<C: SynthHost, T>(
     lctx: &Lctx,
     k: impl FnOnce(&mut Checker<'_, C>) -> T,
 ) -> T {
-    match chk.ctx.mctx().current_lctx().is(lctx) {
+    match chk.current_lctx().is(lctx) {
         true => k(chk),
         false => C::with_lctx(chk, lctx, k),
     }

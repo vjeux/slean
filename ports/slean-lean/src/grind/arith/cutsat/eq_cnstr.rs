@@ -1,56 +1,64 @@
 //! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/EqCnstr.lean` (Copyright
-//! Amazon.com, Inc. or its affiliates, Apache 2.0): cutsat's equalities (eliminated eagerly, a
-//! non-unit coefficient by an Omega-test step, substituted into every stored constraint),
-//! disequalities, the nonlinear terms an elimination linearizes, the core's equalities and
-//! disequalities, the internalization of `Int`, `Nat` and embedded-type terms, and the
-//! reactivation of the variables a backtracked case created.
+//! Amazon.com, Inc. or its affiliates, Apache 2.0): cutsat's equalities (eliminated eagerly, a non-unit coefficient by an
+//! Omega-test step, substituted into every stored constraint), disequalities, the nonlinear terms an
+//! elimination linearizes, the core's equalities and disequalities, the internalization of
+//! `Int`, `Nat` and embedded-type terms, and the reactivation of the variables a backtracked case created.
 //!
-//! Safe code over lean-types handles and lean-containers;
-//! entries from export!.
+//! The constraints and the rules that make one of others are the engine's ([`slean_meta_arena::grind::cutsat`]); they stand in the goal's
+//! state as [`super::store`] says. A function that a program calls by name is given Lean's constraints.
 
-use super::le_cnstr::{self, is_neg_eq};
+use super::known::{Diseq, Eqn, Given, diseq, eqn, le, normal};
+use super::le_cnstr::{self, refines};
 use super::nat::{is_nat_term, mk_nat_var, nat_to_int};
 use super::norm::to_linear_expr;
-use super::types::{diseq_cnstr, dvd_cnstr, eq_cnstr, le_cnstr};
-use super::util::poly_norm_comm_ring_q as norm_comm_ring_q;
+use super::proof::set_inconsistent;
+use super::store::{change, known, read};
 use super::util::{
     CUTSAT_EXT, add_occ, at, can_be_evaluated, diseq_is_trivial, diseq_pp, diseq_satisfied,
-    eq_is_trivial, eq_pp, eq_satisfied, gcd_coeffs_prime, get, get_var, has_var, idx, inconsistent,
-    is_int_term, modify, poly_find_var_to_subst, poly_is_sorted, poly_pp, poly_update_occs,
-    reset_assignment_from, var_map,
+    diseq_unexpected, elim_eq, entry_get_var, eq_pp, eq_satisfied, eq_unexpected,
+    find_var_to_subst, get, get_var, has_var, inconsistent, int_msg, is_int_term, mark_stored,
+    modify, poly_norm_comm_ring, poly_pp, poly_update_occs, reset_assignment_from, var_map,
 };
-use super::var::mk_var;
+use super::var::{mk_var, to_poly_q};
 use crate::core::rt::message::{indent_expr, of_text};
 use crate::grind::handles::{
-    Res, config, meta, panic_goal, report_issue, sym, throw_error, trace, with_inc_rec_depth,
+    Res, called, config, meta, once, panic_goal, report_issue, sym, throw_error, trace,
+    with_inc_rec_depth,
 };
-use crate::grind::meta_calls::mk_eq_refl;
+use crate::grind::meta_calls::{infer_type, mk_eq_refl};
 use crate::grind::util::apps;
 use crate::m;
 use crate::meta::inst_testers;
 use crate::sym::expr_match::safe::{app_of, spine, spine_m};
 use lean_obj::{Int, Nat, Value};
-use lean_types::init::data::int::linear::{Expr as LinExpr, Poly, PolyView};
+use lean_types::init::data::int::linear::Expr as LinExpr;
+use lean_types::init::grind::ring::comm_solver::Expr as RingExpr;
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::l_bool::LBool;
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
-use lean_types::lean::meta::tactic::grind::arith::cutsat::types::{
-    DiseqCnstr, DiseqCnstrProof, DiseqCnstrProofApi, DvdCnstr, DvdCnstrProof, EqCnstr,
-    EqCnstrProof, LeCnstr, LeCnstrProof, UnsatProof,
-};
+use lean_types::lean::message::MessageData;
+use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+use lean_types::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;
-use lean_types::{LArray, List, Option as LOption, Prod};
+use lean_types::{Boxed, List, Option as LOption, Prod};
+use slean_base::heartbeats;
+use slean_base::linear::Poly;
+use slean_base::number::{Integer, Natural};
+use slean_base::ring::Poly as RingPoly;
+use slean_base::sync::Arc;
 use slean_init::arith::init::data::int::basic::pow as int_pow;
-use slean_init::arith::init::data::int::linear as poly_ops;
-use slean_rt::containers::{
-    PersistentArrayExt, PersistentHashMapExt, PersistentHashSetExt, TreeSetExt,
+use slean_init::arith::init::data::int::linear::{difference, normalized};
+use slean_meta_arena::grind::cutsat::beats;
+use slean_meta_arena::grind::cutsat::cnstr::{
+    DiseqWhy, EqWhy, Kind as Constraint, LeWhy, Unsat, Why, diseq_apply_eq, diseq_without, divided,
+    dvd_of_eq, elim_apply_eq, eq_of_dvd, eq_without, le_and_not_eq, norm,
 };
+use slean_rt::containers::{PersistentHashMapExt, PersistentHashSetExt, TreeSetExt};
 
 names! {
     CLS_SUBST = "grind.debug.lia.subst";
@@ -133,293 +141,156 @@ fn eager_refl_bool_true() -> Expr {
     Expr::cast_ref(lean_glue::globals::EAGER_REFL_BOOL_TRUE.get()).clone()
 }
 
-fn int_msg(k: &Int) -> lean_types::lean::message::MessageData {
-    of_text(&k.to_string())
-}
-
-type Bounds = PersistentArray<PersistentArray<LeCnstr>>;
-type Diseqs = PersistentArray<PersistentArray<DiseqCnstr>>;
-type Dvds = PersistentArray<LOption<DvdCnstr>>;
-type ElimEqs = PersistentArray<LOption<EqCnstr>>;
 type Occurs = PersistentArray<TreeSet<Nat>>;
 type NonlinearOccs = PersistentHashMap<Nat, List<Nat>>;
 type NatToIntMap = PersistentHashMap<ExprPtr, Prod<Expr, Expr>>;
 type NatDef = PersistentHashMap<ExprPtr, Nat>;
 type DivMod = PersistentHashSet<Prod<Expr, Int>>;
 
+/// `x + k`
+fn var_and(x: impl Into<Natural>, k: Integer) -> Poly {
+    Poly::new(vec![(Integer::ONE, x.into())], k)
+}
+
+/// `-x + p`
+fn less_var(x: &Nat, p: &Poly) -> Poly {
+    Poly::add(-Integer::ONE, x.into(), p)
+}
+
 // ----- substitution
 
-/// `Poly.substVar p` (private): `(x, c, p')` with `x` eliminated from `p` by `c`.
-fn subst_var(g: &mut GoalM<'_>, p: &Poly) -> Res<Option<(Nat, EqCnstr, Poly)>> {
-    let Some(r) = poly_find_var_to_subst(g, p.clone())?.get().cloned() else {
-        return Ok(None);
-    };
-    let (a, rest) = (r.fst().clone(), r.snd().clone());
-    let (x, c) = (rest.fst().clone(), rest.snd().clone());
-    let b = poly_ops::coeff(c.p(), &x);
-    let p2 = poly_ops::combine(
-        poly_ops::mul(p.clone(), &b.neg()),
-        poly_ops::mul(c.p().clone(), &a),
-    );
-    trace(g, CLS_SUBST.get(), |g| {
-        let pp = poly_pp(g, p.clone())?;
-        let v = get_var(g, &x)?;
-        let cp = eq_pp(g, c.clone())?;
-        let p2p = poly_pp(g, p2.clone())?;
-        Ok(m!(
-            pp,
-            ", ",
-            int_msg(&a),
-            ", ",
-            v,
-            ", ",
-            cp,
-            ", ",
-            int_msg(&b),
-            ", ",
-            p2p
-        ))
-    })?;
-    Ok(Some((x, c, p2)))
-}
-
-/// `EqCnstr.norm c`.
-pub fn eq_norm(c: EqCnstr) -> EqCnstr {
-    if poly_is_sorted(c.p()) {
-        c
-    } else {
-        eq_cnstr(poly_ops::poly_norm(c.p().clone()), EqCnstrProof::norm(c))
-    }
-}
-
-/// `DiseqCnstr.norm c`.
-pub fn diseq_norm(c: DiseqCnstr) -> DiseqCnstr {
-    if poly_is_sorted(c.p()) {
-        c
-    } else {
-        diseq_cnstr(poly_ops::poly_norm(c.p().clone()), DiseqCnstrProof::norm(c))
-    }
-}
-
-/// `DiseqCnstr.applyEq a x c₁ b c₂`.
-pub fn diseq_apply_eq(
+/// `c.applySubsts` of an equation or a disequality: what `without` makes of it for each variable that was eliminated.
+fn apply_substs<C: Constraint<Given>>(
     g: &mut GoalM<'_>,
-    a: &Int,
-    x: Nat,
-    c1: EqCnstr,
-    b: &Int,
-    c2: DiseqCnstr,
-) -> Res<DiseqCnstr> {
-    let p = poly_ops::combine(
-        poly_ops::mul(c1.p().clone(), b),
-        poly_ops::mul(c2.p().clone(), &a.neg()),
-    );
-    trace(g, CLS_SUBST.get(), |g| {
-        let v = get_var(g, &x)?;
-        let p1 = eq_pp(g, c1.clone())?;
-        let p2 = diseq_pp(g, c2.clone())?;
-        Ok(m!(v, ", ", p1, ", ", p2))
-    })?;
-    Ok(diseq_cnstr(p, DiseqCnstrProof::subst(x, c1, c2)))
-}
-
-/// `DiseqCnstr.applySubsts c`.
-pub fn diseq_apply_substs(g: &mut GoalM<'_>, c: DiseqCnstr) -> Res<DiseqCnstr> {
+    c: Arc<C>,
+    pp: fn(&mut GoalM<'_>, &Poly) -> Res<MessageData>,
+    without: fn(&Integer, &Natural, &Eqn, &Arc<C>) -> Arc<C>,
+) -> Res<Arc<C>> {
     with_inc_rec_depth(g, |g| {
-        let Some((x, c1, p)) = subst_var(g, c.p())? else {
+        // `Poly.substVar`
+        let Some((a, x, c1)) = find_var_to_subst(g, c.p())? else {
             return Ok(c);
         };
+        let new = without(&a, &x, &c1, &c);
+        called(beats::substituted(c.p().terms().len(), c1.p.terms().len()));
+        trace(g, CLS_SUBST.get(), |g| {
+            let p = poly_pp(g, c.p())?;
+            let v = get_var(g, &x)?;
+            let cp = eq_pp(g, &c1.p)?;
+            let b = c1.p.coeff(&x);
+            let p2 = poly_pp(g, new.p())?;
+            Ok(m!(
+                p,
+                ", ",
+                int_msg(&a),
+                ", ",
+                v,
+                ", ",
+                cp,
+                ", ",
+                int_msg(&b),
+                ", ",
+                p2
+            ))
+        })?;
         trace(g, CLS_SUBST.get(), |g| {
             let v = get_var(g, &x)?;
-            let cp = diseq_pp(g, c.clone())?;
-            let c1p = eq_pp(g, c1.clone())?;
+            let cp = pp(g, c.p())?;
+            let c1p = eq_pp(g, &c1.p)?;
             Ok(m!(v, ", ", cp, ", ", c1p))
         })?;
-        diseq_apply_substs(g, diseq_cnstr(p, DiseqCnstrProof::subst(x, c1, c)))
+        apply_substs(g, new, pp, without)
     })
 }
 
 /// `DiseqCnstr.findLe c` (private): a bound refined by `c` (`p ≤ 0 → p ≠ 0 → p + 1 ≤ 0`).
-fn diseq_find_le(g: &mut GoalM<'_>, c: &DiseqCnstr) -> Res<bool> {
-    let PolyView::Add { v: x, .. } = c.p().view() else {
-        super::util::diseq_throw_unexpected(g, c.clone())?;
-        return Ok(false);
+fn diseq_find_le(g: &mut GoalM<'_>, c: &Diseq) -> Res<bool> {
+    let Some((_, x, _)) = c.p.split() else {
+        return diseq_unexpected(g, &c.p);
     };
-    let s = get(g)?;
-    for at_lower in [true, false] {
-        let cs = if at_lower {
-            at(Bounds::cast_ref(s.lowers()), idx(x))
-        } else {
-            at(Bounds::cast_ref(s.uppers()), idx(x))
-        };
-        let found = cs.foldl(None, |found, c2: &LeCnstr| {
-            found.or_else(|| {
-                (lean_types::derive::beq(c.p(), c2.p()) || is_neg_eq(c.p(), c2.p()))
-                    .then(|| c2.clone())
-            })
-        });
-        if let Some(c2) = found {
-            le_cnstr::erase(g, c2.clone())?;
-            let p = poly_ops::add_const(c2.p().clone(), &int(1));
-            le_cnstr::assert(g, le_cnstr(p, LeCnstrProof::of_le_diseq(c2, c.clone())))?;
+    for lower in [true, false] {
+        let cs = read(g, |s| s.bounds(lower).get(x))?;
+        if let Some(c2) = cs.iter().find(|c2| refines(&c.p, &c2.p)) {
+            le_cnstr::erase(g, &c2.p)?;
+            le_cnstr::assert(g, le_and_not_eq(Arc::clone(c2), Arc::clone(c)))?;
             return Ok(true);
         }
     }
     Ok(false)
 }
 
-/// `a.modify x (·.push c)` of an array of arrays.
-fn push_at<T: Value>(
-    a: PersistentArray<PersistentArray<T>>,
-    x: &Nat,
-    c: T,
-) -> PersistentArray<PersistentArray<T>> {
-    crate::data::data::persistent_array::modify(a, x, |cs| cs.push(c))
-}
-
 /// `DiseqCnstr.assert c`.
-pub fn diseq_assert(g: &mut GoalM<'_>, c: DiseqCnstr) -> Res<()> {
+pub(super) fn diseq_assert(g: &mut GoalM<'_>, c: Diseq) -> Res<()> {
     if inconsistent(g)? {
         return Ok(());
     }
-    trace(g, CLS_ASSERT.get(), |g| diseq_pp(g, c.clone()))?;
-    let c = diseq_apply_substs(g, diseq_norm(c))?;
-    if poly_ops::is_unsat_diseq(c.p()) {
-        trace(g, CLS_UNSAT.get(), |g| diseq_pp(g, c.clone()))?;
-        crate::grind::arith::cutsat::proof::set_inconsistent_safe(g, UnsatProof::diseq(c))?;
-        return Ok(());
+    called(beats::DISEQ);
+    trace(g, CLS_ASSERT.get(), |g| diseq_pp(g, &c.p))?;
+    let c = apply_substs(g, normal(c, norm), diseq_pp, diseq_without)?;
+    if c.p.is_zero() {
+        trace(g, CLS_UNSAT.get(), |g| diseq_pp(g, &c.p))?;
+        return set_inconsistent(g, Unsat::Diseq(c));
     }
-    if diseq_is_trivial(&c) {
-        trace(g, CLS_TRIVIAL.get(), |g| diseq_pp(g, c.clone()))?;
-        return Ok(());
+    if diseq_is_trivial(&c.p) {
+        return trace(g, CLS_TRIVIAL.get(), |g| diseq_pp(g, &c.p));
     }
-    let k = poly_ops::gcd_coeffs(c.p(), poly_ops::get_const(c.p()));
-    let c = if k == int(1) {
-        c
-    } else {
-        diseq_cnstr(
-            poly_ops::div(&k, c.p().clone()),
-            DiseqCnstrProof::div_coeffs(c),
-        )
-    };
+    let k = c.p.gcd_coeffs(c.p.constant());
+    let c = normal(c, |c| divided(c, &k));
+    called(beats::diseq_kept(c.p.terms().len()));
     if diseq_find_le(g, &c)? {
         return Ok(());
     }
-    let PolyView::Add { v: x, .. } = c.p().view() else {
-        super::util::diseq_throw_unexpected(g, c.clone())?;
-        return Ok(());
+    let Some((_, x, _)) = c.p.split() else {
+        return diseq_unexpected(g, &c.p);
     };
     let x = x.clone();
-    let c = super::util::diseq_mark_stored(g, c)?;
-    poly_update_occs(g, c.p().clone())?;
-    trace(g, CLS_STORE.get(), |g| diseq_pp(g, c.clone()))?;
-    let c2 = c.clone();
-    modify(g, |s| {
-        let d = push_at(Diseqs::from_obj(s.diseqs().clone()), &x, c2);
-        s.with_diseqs(d.into_obj())
-    });
-    if diseq_satisfied(g, c)? == LBool::False {
-        reset_assignment_from(g, x)?;
+    let c = mark_stored(g, c)?;
+    poly_update_occs(g, &c.p)?;
+    trace(g, CLS_STORE.get(), |g| diseq_pp(g, &c.p))?;
+    change(g, |s| s.diseqs.push(&x, Arc::clone(&c)))?;
+    if diseq_satisfied(g, &c.p)? == LBool::False {
+        reset_assignment_from(g, &x)?;
     }
     Ok(())
 }
 
-fn pick_var(p: &Poly) -> Option<(Int, Nat)> {
-    let PolyView::Add { k, v: x, p } = p.view() else {
-        return None;
-    };
-    let (mut k, mut x, mut p) = (k.clone(), x.clone(), p);
-    loop {
-        if k == int(1) || k == int(-1) {
-            return Some((k, x));
-        }
-        match p.view() {
-            PolyView::Num { .. } => return Some((k, x)),
-            PolyView::Add {
-                k: k2,
-                v: x2,
-                p: rest,
-            } => {
-                if k2.nat_abs() < k.nat_abs() {
-                    k = k2.clone();
-                    x = x2.clone();
-                }
-                p = rest;
-            }
-        }
-    }
-}
-
-/// `EqCnstr.applySubsts c`.
-pub fn eq_apply_substs(g: &mut GoalM<'_>, c: EqCnstr) -> Res<EqCnstr> {
-    with_inc_rec_depth(g, |g| {
-        let Some((x, c1, p)) = subst_var(g, c.p())? else {
-            return Ok(c);
-        };
-        trace(g, CLS_SUBST.get(), |g| {
-            let v = get_var(g, &x)?;
-            let cp = eq_pp(g, c.clone())?;
-            let c1p = eq_pp(g, c1.clone())?;
-            Ok(m!(v, ", ", cp, ", ", c1p))
-        })?;
-        eq_apply_substs(g, eq_cnstr(p, EqCnstrProof::subst(x, c1, c)))
-    })
-}
-
 // ----- substituting an elimination into the stored constraints
 
+/// The coefficient of `x` in `p`, if it has one that isn't 0.
+fn with(p: &Poly, x: &Natural) -> Option<Integer> {
+    Some(p.coeff(x)).filter(|k| !k.is_zero())
+}
+
 /// `updateDvdCnstr a x c y` (private).
-fn update_dvd_cnstr(g: &mut GoalM<'_>, a: &Int, x: &Nat, c: &EqCnstr, y: &Nat) -> Res<()> {
-    let Some(c2) = at(Dvds::cast_ref(get(g)?.dvds()), idx(y)).get().cloned() else {
+fn update_dvd_cnstr(g: &mut GoalM<'_>, a: &Integer, x: &Natural, c: &Eqn, y: &Nat) -> Res<()> {
+    let y = Natural::from(y);
+    let Some(c2) = read(g, |s| s.dvds.get(&y).cloned())? else {
         return Ok(());
     };
-    let b = poly_ops::coeff(c2.p(), x);
-    if b == int(0) {
+    let b = c2.p.coeff(x);
+    if b.is_zero() {
         return Ok(());
     }
-    let y2 = y.clone();
-    modify(g, |s| {
-        let d = crate::data::data::persistent_array::set(
-            Dvds::from_obj(s.dvds().clone()),
-            &y2,
-            LOption::none(),
-        );
-        s.with_dvds(d.into_obj())
-    });
-    let c2 = super::dvd_cnstr::apply_eq(g, a, x, c, &b, &c2)?;
+    change(g, |s| s.dvds.set(&y, None))?;
+    let c2 = super::dvd_cnstr::apply_eq(g, a, x, c, &b, c2)?;
     super::dvd_cnstr::assert(g, c2)
 }
 
-/// `split cs (·.p.coeff x)`: the constraints without `x`, and the others with `x`'s coefficient.
-fn split_by_coeff<T: Value>(
-    cs: &PersistentArray<T>,
-    p: impl Fn(&T) -> Poly,
-    x: &Nat,
-) -> (PersistentArray<T>, Vec<(Int, T)>) {
-    cs.foldl(
-        (PersistentArray::empty(), Vec::new()),
-        |(kept, mut todo), c| {
-            let b = poly_ops::coeff(&p(c), x);
-            if b == int(0) {
-                (kept.push(c.clone()), todo)
-            } else {
-                todo.push((b, c.clone()));
-                (kept, todo)
-            }
-        },
-    )
-}
-
-/// `updateLeCnstrs a x c₁ todo` (private).
-fn update_le_cnstrs(
+/// `updateLowers a x c y` / `updateUppers a x c y` (private).
+fn update_bounds(
     g: &mut GoalM<'_>,
-    a: &Int,
-    x: &Nat,
-    c1: &EqCnstr,
-    todo: Vec<(Int, LeCnstr)>,
+    a: &Integer,
+    x: &Natural,
+    c: &Eqn,
+    y: &Nat,
+    lower: bool,
 ) -> Res<()> {
-    for (b, c2) in todo {
-        let c2 = le_cnstr::apply_eq(g, a, x.clone(), c1.clone(), &b, c2)?;
+    if inconsistent(g)? {
+        return Ok(());
+    }
+    let y = Natural::from(y);
+    for (b, c2) in change(g, |s| s.bounds_mut(lower).take(&y, |c| with(&c.p, x)))? {
+        let c2 = le_cnstr::apply_eq(g, a, x, c, &b, c2)?;
         le_cnstr::assert(g, c2)?;
         if inconsistent(g)? {
             return Ok(());
@@ -428,66 +299,22 @@ fn update_le_cnstrs(
     Ok(())
 }
 
-/// `updateLowers a x c y` / `updateUppers a x c y` (private).
-fn update_bounds(
-    g: &mut GoalM<'_>,
-    a: &Int,
-    x: &Nat,
-    c: &EqCnstr,
-    y: &Nat,
-    lowers: bool,
-) -> Res<()> {
-    if inconsistent(g)? {
-        return Ok(());
-    }
-    let s = get(g)?;
-    let cs = if lowers {
-        at(Bounds::cast_ref(s.lowers()), idx(y))
-    } else {
-        at(Bounds::cast_ref(s.uppers()), idx(y))
-    };
-    drop(s);
-    let (kept, todo) = split_by_coeff(&cs, |c: &LeCnstr| c.p().clone(), x);
-    let y2 = y.clone();
-    modify(g, |s| {
-        if lowers {
-            let b = crate::data::data::persistent_array::set(
-                Bounds::from_obj(s.lowers().clone()),
-                &y2,
-                kept,
-            );
-            s.with_lowers(b.into_obj())
-        } else {
-            let b = crate::data::data::persistent_array::set(
-                Bounds::from_obj(s.uppers().clone()),
-                &y2,
-                kept,
-            );
-            s.with_uppers(b.into_obj())
-        }
-    });
-    update_le_cnstrs(g, a, x, c, todo)
-}
-
 /// `updateDiseqs a x c y` (private).
-fn update_diseqs(g: &mut GoalM<'_>, a: &Int, x: &Nat, c: &EqCnstr, y: &Nat) -> Res<()> {
+fn update_diseqs(g: &mut GoalM<'_>, a: &Integer, x: &Natural, c: &Eqn, y: &Nat) -> Res<()> {
     if inconsistent(g)? {
         return Ok(());
     }
-    let cs = at(Diseqs::cast_ref(get(g)?.diseqs()), idx(y));
-    let (kept, todo) = split_by_coeff(&cs, |c: &DiseqCnstr| c.p().clone(), x);
-    let y2 = y.clone();
-    modify(g, |s| {
-        let d = crate::data::data::persistent_array::set(
-            Diseqs::from_obj(s.diseqs().clone()),
-            &y2,
-            kept,
-        );
-        s.with_diseqs(d.into_obj())
-    });
-    for (b, c2) in todo {
-        let c2 = diseq_apply_eq(g, a, x.clone(), c.clone(), &b, c2)?;
-        diseq_assert(g, c2)?;
+    let y = Natural::from(y);
+    for (b, c2) in change(g, |s| s.diseqs.take(&y, |c| with(&c.p, x)))? {
+        // `DiseqCnstr.applyEq`
+        trace(g, CLS_SUBST.get(), |g| {
+            let v = get_var(g, x)?;
+            let p1 = eq_pp(g, &c.p)?;
+            let p2 = diseq_pp(g, &c2.p)?;
+            Ok(m!(v, ", ", p1, ", ", p2))
+        })?;
+        called(beats::applied(c2.p.terms().len(), c.p.terms().len()));
+        diseq_assert(g, diseq_apply_eq(a, x, c, &b, c2))?;
         if inconsistent(g)? {
             return Ok(());
         }
@@ -497,24 +324,23 @@ fn update_diseqs(g: &mut GoalM<'_>, a: &Int, x: &Nat, c: &EqCnstr, y: &Nat) -> R
 
 /// `isVarEqConst? y` (private): `(k, c)` when `y` was eliminated by `c : a*y + b = 0` with
 /// `a ∣ b` (`y = k`).
-fn is_var_eq_const(g: &mut GoalM<'_>, y: &Nat) -> Res<Option<(Int, EqCnstr)>> {
-    let Some(c) = at(super::util::elim_eqs(&get(g)?), idx(y)).get().cloned() else {
+fn is_var_eq_const(g: &mut GoalM<'_>, y: &Nat) -> Res<Option<(Integer, Eqn)>> {
+    let Some(c) = elim_eq(g, &y.into())? else {
         return Ok(None);
     };
-    let PolyView::Add { k: k1, p, .. } = c.p().view() else {
+    let [(k1, _)] = c.p.terms() else {
         return Ok(None);
     };
-    let PolyView::Num { k: k2 } = p.view() else {
-        return Ok(None);
-    };
-    if k2.emod(k1) != int(0) {
+    let k2 = c.p.constant();
+    if !heartbeats::int(k2.ediv_emod(k1).1).is_zero() {
         return Ok(None);
     }
-    Ok(Some((k2.neg().ediv(k1), c)))
+    let k = heartbeats::int(heartbeats::int(-k2).ediv_emod(k1).0);
+    Ok(Some((k, c)))
 }
 
 /// `isExprEqConst? e` (private).
-fn is_expr_eq_const(g: &mut GoalM<'_>, e: &Expr) -> Res<Option<(Int, EqCnstr)>> {
+fn is_expr_eq_const(g: &mut GoalM<'_>, e: &Expr) -> Res<Option<(Integer, Eqn)>> {
     let Some(x) = var_map(&get(g)?).find(&ExprPtr::mk(e.clone())).cloned() else {
         return Ok(None);
     };
@@ -524,27 +350,29 @@ fn is_expr_eq_const(g: &mut GoalM<'_>, e: &Expr) -> Res<Option<(Int, EqCnstr)>> 
 /// `PropagateMul.State`.
 struct MulState {
     a: Option<Expr>,
-    k: Int,
-    cs: Vec<Prod<Expr, Prod<Int, EqCnstr>>>,
+    k: Integer,
+    /// `cs`: the factors that are known, and each one's number with its equation.
+    known: Vec<Expr>,
+    cs: Vec<(Integer, Eqn)>,
     n: usize,
 }
 
 /// `propagateNonlinearMul x` (private): `x`'s product linearized when at most one factor is
 /// unknown.
 fn propagate_nonlinear_mul(g: &mut GoalM<'_>, x: &Nat) -> Res<bool> {
-    let e = get_var(g, x)?;
+    let e = entry_get_var(g, x)?;
     let mut st = MulState {
         a: None,
-        k: int(1),
+        k: Integer::ONE,
+        known: Vec::new(),
         cs: Vec::new(),
         n: 0,
     };
     mul_go(g, &e, &mut st)?;
-    let MulState { a, k, cs, n } = st;
-    let cs = LArray::from_vec(cs);
-    if k == int(0) || n == 0 {
-        let p = Poly::add(int(1), x.clone(), Poly::num(k.neg()));
-        eq_assert(g, eq_cnstr(p, EqCnstrProof::mul(LOption::none(), cs)))?;
+    let MulState { a, k, known, cs, n } = st;
+    if k.is_zero() || n == 0 {
+        let given = Given::Mul { a: None, known };
+        eq_assert(g, eqn(var_and(x, -k), EqWhy::Mul(given, cs)))?;
         return Ok(true);
     }
     if n > 1 {
@@ -557,15 +385,20 @@ fn propagate_nonlinear_mul(g: &mut GoalM<'_>, x: &Nat) -> Res<bool> {
         );
     };
     let y = mk_var(g, a.clone())?;
-    let p = Poly::add(int(1), x.clone(), Poly::add(k.neg(), y, Poly::num(int(0))));
-    eq_assert(g, eq_cnstr(p, EqCnstrProof::mul(LOption::some(a), cs)))?;
+    let terms = vec![(Integer::ONE, x.into()), (-k, (&y).into())];
+    let given = Given::Mul { a: Some(a), known };
+    eq_assert(
+        g,
+        eqn(Poly::new(terms, Integer::ZERO), EqWhy::Mul(given, cs)),
+    )?;
     Ok(true)
 }
 
 fn mul_go_var(g: &mut GoalM<'_>, e: &Expr, st: &mut MulState) -> Res<()> {
     if let Some((k2, c)) = is_expr_eq_const(g, e)? {
-        st.k = st.k.mul(&k2);
-        st.cs.push(Prod::new(e.clone(), Prod::new(k2, c)));
+        st.k = &st.k * &k2;
+        st.known.push(e.clone());
+        st.cs.push((k2, c));
     } else if st.n == 0 {
         st.a = Some(e.clone());
         st.n = 1;
@@ -591,7 +424,7 @@ fn mul_go(g: &mut GoalM<'_>, e: &Expr, st: &mut MulState) -> Res<()> {
 /// `propagateNonlinearDiv x` / `propagateNonlinearMod x` (private): `a / k` and `a % k` once the
 /// divisor is known to be the constant `k`.
 fn propagate_nonlinear_div_mod(g: &mut GoalM<'_>, x: &Nat, div: bool) -> Res<bool> {
-    let e = get_var(g, x)?;
+    let e = entry_get_var(g, x)?;
     let (head, args) = spine(&e);
     let op = if div { HDIV.get() } else { HMOD.get() };
     let Some([_, _, _, i, a, b]) = app_of(&head, &args, op, 6) else {
@@ -608,45 +441,32 @@ fn propagate_nonlinear_div_mod(g: &mut GoalM<'_>, x: &Nat, div: bool) -> Res<boo
     let Some((k, c)) = is_expr_eq_const(g, b)? else {
         return Ok(false);
     };
-    let proof = |y: LOption<Nat>, c: EqCnstr| {
-        if div {
-            EqCnstrProof::div(k.clone(), y, c)
-        } else {
-            EqCnstrProof::r#mod(k.clone(), y, c)
-        }
+    let why = |y, k: Integer, c| match div {
+        true => EqWhy::Div(k, y, c),
+        false => EqWhy::Mod(k, y, c),
     };
     let c2 = if let Some(av) =
         crate::meta::lit_values::exports::get_int_value_q(meta(g), a.clone())?
             .get()
             .cloned()
     {
-        let v = if div { av.ediv(&k) } else { av.emod(&k) };
-        eq_cnstr(
-            Poly::add(int(1), x.clone(), Poly::num(v.neg())),
-            proof(LOption::none(), c),
-        )
+        let (q, r) = Integer::from(&av).ediv_emod(&k);
+        eqn(var_and(x, -(if div { q } else { r })), why(None, k, c))
     } else {
+        use crate::data::vocab::expr3::{mk_int_div, mk_int_lit, mk_int_mod};
+        let lit = mk_int_lit(&Int::from(&k));
         let t = if div {
-            crate::data::vocab::expr3::mk_int_div(
-                a.clone(),
-                crate::data::vocab::expr3::mk_int_lit(&k),
-            )
+            mk_int_div(a.clone(), lit)
         } else {
-            crate::data::vocab::expr3::mk_int_mod(
-                a.clone(),
-                crate::data::vocab::expr3::mk_int_lit(&k),
-            )
+            mk_int_mod(a.clone(), lit)
         };
         let t = crate::sym::sym_m::share_common(sym(g), t)?;
         let generation = crate::grind::goal_types::get_generation(g, &e)?;
         crate::grind::internalize::internalize_impl(g, t.clone(), generation, LOption::none())?;
-        let y = mk_var(g, t)?;
-        let p = Poly::add(
-            int(1),
-            x.clone(),
-            Poly::add(int(-1), y.clone(), Poly::num(int(0))),
-        );
-        eq_cnstr(p, proof(LOption::some(y), c))
+        let y = Natural::from(&mk_var(g, t)?);
+        let one = Integer::ONE;
+        let terms = vec![(one.clone(), x.into()), (-one, y.clone())];
+        eqn(Poly::new(terms, Integer::ZERO), why(Some(y), k, c))
     };
     eq_assert(g, c2)?;
     Ok(true)
@@ -672,7 +492,7 @@ fn check_exp(g: &mut GoalM<'_>, k: &Nat) -> Res<bool> {
 
 /// `propagateNonlinearPow x` (private): `a ^ b` once both are known constants.
 fn propagate_nonlinear_pow(g: &mut GoalM<'_>, x: &Nat) -> Res<bool> {
-    let e = get_var(g, x)?;
+    let e = entry_get_var(g, x)?;
     let (head, args) = spine(&e);
     let Some([_, _, _, i, a, b]) = app_of(&head, &args, HPOW.get(), 6) else {
         return Ok(false);
@@ -685,9 +505,9 @@ fn propagate_nonlinear_pow(g: &mut GoalM<'_>, x: &Nat) -> Res<bool> {
             .get()
             .cloned()
     {
-        (ka, LOption::none())
+        (ka, None)
     } else if let Some((ka, ca)) = is_expr_eq_const(g, a)? {
-        (ka, LOption::some(ca))
+        (Int::from(&ka), Some(ca))
     } else {
         return Ok(false);
     };
@@ -695,20 +515,20 @@ fn propagate_nonlinear_pow(g: &mut GoalM<'_>, x: &Nat) -> Res<bool> {
         .get()
         .cloned()
     {
-        (kb, LOption::none())
+        (kb, None)
     } else {
         let b2 = mk_nat_var(g, b.clone())?.fst().clone();
         match is_expr_eq_const(g, &b2)? {
-            Some((kb, cb)) => (kb.to_nat(), LOption::some(cb)),
+            Some((kb, cb)) => (Nat::from(&kb.to_natural()), Some(cb)),
             None => return Ok(false),
         }
     };
     if !check_exp(g, &kb)? {
         return Ok(false);
     }
-    let pow = int_pow(&ka, &kb);
-    let p = Poly::add(int(1), x.clone(), Poly::num(pow.neg()));
-    eq_assert(g, eq_cnstr(p, EqCnstrProof::pow(ka, ca, kb, cb)))?;
+    let p = var_and(x, -Integer::from(&int_pow(&ka, &kb)));
+    let why = EqWhy::Pow(((&ka).into(), ca), ((&kb).into(), cb));
+    eq_assert(g, eqn(p, why))?;
     Ok(true)
 }
 
@@ -720,7 +540,7 @@ pub fn propagate_nonlinear_term(g: &mut GoalM<'_>, y: Nat, x: Nat) -> Res<bool> 
     if is_var_eq_const(g, &y)?.is_none() {
         return Ok(false);
     }
-    let e = get_var(g, &x)?;
+    let e = entry_get_var(g, &x)?;
     let (head, args) = spine(&e);
     if app_of(&head, &args, HMUL.get(), 6).is_some() {
         propagate_nonlinear_mul(g, &x)
@@ -758,48 +578,37 @@ pub fn propagate_nonlinear_terms(g: &mut GoalM<'_>, y: Nat) -> Res<()> {
 }
 
 /// `updateElimEqs a x c y` (private): `x` substituted in `y`'s elimination equation.
-fn update_elim_eqs(g: &mut GoalM<'_>, a: &Int, x: &Nat, c: &EqCnstr, y: &Nat) -> Res<()> {
+fn update_elim_eqs(g: &mut GoalM<'_>, a: &Integer, x: &Natural, c: &Eqn, y: &Nat) -> Res<()> {
     if inconsistent(g)? {
         return Ok(());
     }
-    if x == y {
+    if *x == Natural::from(y) {
         return panic_goal(
             g,
             "PANIC at _private.Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr.0.Lean.Meta.Grind.Arith.Cutsat.updateElimEqs Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr:300:2: assertion violation: x != y\n  ",
         );
     }
-    let Some(c2) = at(super::util::elim_eqs(&get(g)?), idx(y)).get().cloned() else {
+    let Some(c2) = elim_eq(g, &y.into())? else {
         return Ok(());
     };
-    let b = poly_ops::coeff(c2.p(), x);
-    if b == int(0) {
+    let b = c2.p.coeff(x);
+    if b.is_zero() {
         return Ok(());
     }
-    let p = poly_ops::combine(
-        poly_ops::mul(c2.p().clone(), a),
-        poly_ops::mul(c.p().clone(), &b.neg()),
-    );
-    let c2 = eq_cnstr(p, EqCnstrProof::subst(x.clone(), c2, c.clone()));
-    let c2 = super::util::eq_mark_stored(g, c2)?;
+    called(beats::applied(c2.p.terms().len(), c.p.terms().len()));
+    let c2 = mark_stored(g, elim_apply_eq(a, x, c, &b, c2))?;
     trace(g, CLS_ELIM_EQ.get(), |g| {
-        let v = get_var(g, y)?;
-        let cp = eq_pp(g, c2.clone())?;
+        let v = entry_get_var(g, y)?;
+        let cp = eq_pp(g, &c2.p)?;
         Ok(m!("updated: ", v, ", ", cp))
     })?;
-    let y2 = y.clone();
-    modify(g, |s| {
-        let e = crate::data::data::persistent_array::set(
-            ElimEqs::from_obj(s.elim_eqs().clone()),
-            &y2,
-            LOption::some(c2),
-        );
-        s.with_elim_eqs(e.into_obj())
-    });
+    change(g, |s| s.elims.set(&y.into(), Some(c2)))?;
     propagate_nonlinear_terms(g, y.clone())
 }
 
 /// `updateOccsAt k x c y` (private).
-fn update_occs_at(g: &mut GoalM<'_>, k: &Int, x: &Nat, c: &EqCnstr, y: &Nat) -> Res<()> {
+fn update_occs_at(g: &mut GoalM<'_>, k: &Integer, x: &Natural, c: &Eqn, y: &Nat) -> Res<()> {
+    called(beats::OCCURS_AT);
     update_dvd_cnstr(g, k, x, c, y)?;
     update_bounds(g, k, x, c, y, true)?;
     update_bounds(g, k, x, c, y, false)?;
@@ -807,18 +616,18 @@ fn update_occs_at(g: &mut GoalM<'_>, k: &Int, x: &Nat, c: &EqCnstr, y: &Nat) -> 
 }
 
 /// `updateOccs k x c` (private): `x`'s elimination applied wherever `x` occurs.
-fn update_occs(g: &mut GoalM<'_>, k: &Int, x: &Nat, c: &EqCnstr) -> Res<()> {
-    let ys = at(Occurs::cast_ref(get(g)?.occurs()), idx(x));
-    let x2 = x.clone();
+fn update_occs(g: &mut GoalM<'_>, k: &Integer, x: &Natural, c: &Eqn) -> Res<()> {
+    let xn = Nat::from(x);
+    let ys = at(Occurs::cast_ref(get(g)?.occurs()), &xn);
     modify(g, |s| {
         let o = crate::data::data::persistent_array::set(
             Occurs::from_obj(s.occurs().clone()),
-            &x2,
+            &xn,
             TreeSet::empty(),
         );
         s.with_occurs(o.into_obj())
     });
-    update_occs_at(g, k, x, c, x)?;
+    update_occs_at(g, k, x, c, &xn)?;
     let ys: Vec<Nat> = ys.foldl(Vec::new(), |mut v, y| {
         v.push(y.clone());
         v
@@ -830,200 +639,138 @@ fn update_occs(g: &mut GoalM<'_>, k: &Int, x: &Nat, c: &EqCnstr) -> Res<()> {
     Ok(())
 }
 
-/// `Poly.updateOccsForElimEq p x`: `x` added to the occurrences of `p`'s other variables.
-pub fn update_occs_for_elim_eq(g: &mut GoalM<'_>, p: Poly, x: Nat) -> Res<()> {
-    let mut q = &p;
-    while let PolyView::Add { v: y, p: rest, .. } = q.view() {
-        if x != *y {
-            add_occ(g, y.clone(), x.clone())?;
-        }
-        q = rest;
-    }
-    Ok(())
-}
-
-/// `EqCnstr.elimVar c k x` (private): `x` eliminated with `c`, where `k` is the coefficient of `x`
-/// in `c.p` and `|k| = 1`.
-fn elim_var(g: &mut GoalM<'_>, c: EqCnstr, k: &Int, x: &Nat) -> Res<()> {
-    let c = super::util::eq_mark_stored(g, c)?;
+/// `EqCnstr.elimVar c k x` (private): `x` eliminated with `c`, where `k`, the coefficient of `x` in it, is 1 or -1.
+fn elim_var(g: &mut GoalM<'_>, c: Eqn, k: &Integer, x: &Natural) -> Res<()> {
+    let c = mark_stored(g, c)?;
     trace(g, CLS_SUBST.get(), |g| {
         let v = get_var(g, x)?;
-        let cp = eq_pp(g, c.clone())?;
+        let cp = eq_pp(g, &c.p)?;
         Ok(m!(">> ", v, ", ", cp))
     })?;
-    trace(g, CLS_STORE.get(), |g| eq_pp(g, c.clone()))?;
+    trace(g, CLS_STORE.get(), |g| eq_pp(g, &c.p))?;
     trace(g, CLS_ELIM_EQ.get(), |g| {
         let v = get_var(g, x)?;
-        let cp = eq_pp(g, c.clone())?;
+        let cp = eq_pp(g, &c.p)?;
         Ok(m!(v, ", ", cp))
     })?;
-    if eq_satisfied(g, c.clone())? == LBool::False {
-        reset_assignment_from(g, x.clone())?;
+    let xn = Nat::from(x);
+    if eq_satisfied(g, &c.p)? == LBool::False {
+        reset_assignment_from(g, x)?;
     }
-    let (x2, c2) = (x.clone(), c.clone());
+    change(g, |s| s.elims.set(x, Some(Arc::clone(&c))))?;
     modify(g, |s| {
-        let e = crate::data::data::persistent_array::set(
-            ElimEqs::from_obj(s.elim_eqs().clone()),
-            &x2,
-            LOption::some(c2),
-        );
-        let stack = List::cons(x2, s.elim_stack().clone());
-        s.with_elim_eqs(e.into_obj()).with_elim_stack(stack)
+        let stack = List::cons(xn.clone(), s.elim_stack().clone());
+        s.with_elim_stack(stack)
     });
     update_occs(g, k, x, &c)?;
-    update_occs_for_elim_eq(g, c.p().clone(), x.clone())?;
+    // `Poly.updateOccsForElimEq`
+    for (_, y) in c.p.terms().iter().filter(|(_, y)| y != x) {
+        add_occ(g, Nat::from(y), xn.clone())?;
+    }
     if inconsistent(g)? {
         return Ok(());
     }
-    propagate_nonlinear_terms(g, x.clone())
+    propagate_nonlinear_terms(g, xn)
 }
 
-/// `Poly.toLinearExpr p` (private): `k*x + p ↦ .add (.mulL k (.var x)) p`.
-fn poly_to_linear_expr(p: &Poly) -> LinExpr {
-    let mut mons = Vec::new();
-    let mut q = p;
-    let k = loop {
-        match q.view() {
-            PolyView::Num { k } => break k.clone(),
-            PolyView::Add { k, v, p: rest } => {
-                mons.push((k.clone(), v.clone()));
-                q = rest;
-            }
-        }
-    };
-    mons.into_iter().rev().fold(LinExpr::num(k), |acc, (k, x)| {
-        LinExpr::add(LinExpr::mul_l(k, LinExpr::var(x)), acc)
+/// `Poly.toLinearExpr p` (private): `k*x + p` is `.add (.mulL k (.var x)) p`.
+fn to_linear(p: &Poly) -> LinExpr {
+    let end = LinExpr::num(Int::from(p.constant()));
+    p.terms().iter().rev().fold(end, |e, (k, x)| {
+        let x = LinExpr::var(Nat::from(x));
+        LinExpr::add(LinExpr::mul_l(Int::from(k), x), e)
     })
 }
 
-/// `denoteLinearExpr e` (private): the term `e` denotes, as `Int.Internal.Linear.Expr.denote`.
-fn denote_linear_expr(g: &mut GoalM<'_>, e: &LinExpr) -> Res<Expr> {
-    use lean_types::init::data::int::linear::ExprView as LinView;
-    match e.view() {
-        LinView::Num { v } => Ok(crate::sym::arith::to_expr::int_to_expr(v)),
-        LinView::Var { i } => get_var(g, i),
-        LinView::Add { a, b } => {
-            let a = denote_linear_expr(g, a)?;
-            let b = denote_linear_expr(g, b)?;
-            Ok(crate::data::vocab::expr3::mk_int_add(a, b))
-        }
-        LinView::MulL { k, a } => {
-            let a = denote_linear_expr(g, a)?;
-            Ok(crate::data::vocab::expr3::mk_int_mul(
-                crate::sym::arith::to_expr::int_to_expr(k),
-                a,
-            ))
-        }
-        _ => {
-            let r = crate::simp::arith::derived::int_internal_linear_inst_repr_expr_lean_repr(
-                e.clone(),
-                &Nat::small(0),
-            );
-            throw_error(
-                g,
-                m!(
-                    "`grind` internal error, unexpected linear expression ",
-                    crate::core::rt::message::of_format(r)
-                ),
-            )
-        }
+/// `denoteLinearExpr` (private) of [`to_linear`].
+fn denote_linear(g: &mut GoalM<'_>, p: &Poly) -> Res<Expr> {
+    use crate::data::vocab::expr3::{mk_int_add, mk_int_mul};
+    use crate::sym::arith::to_expr::int_to_expr;
+    let mut terms = Vec::new();
+    for (k, x) in p.terms() {
+        terms.push(mk_int_mul(int_to_expr(&Int::from(k)), get_var(g, x)?));
     }
+    let end = int_to_expr(&Int::from(p.constant()));
+    Ok(terms.into_iter().rev().fold(end, |e, t| mk_int_add(t, e)))
 }
 
-/// `EqCnstr.elimNonUnit c k x` (private): `x`, whose coefficient `k` in `c.p` is the smallest in
-/// absolute value and not a unit, eliminated as in the Omega test: with `m := |k| + 1` and `p̄`
-/// the coefficients of `c.p` reduced modulo `m` (balanced residues), the new variable `σ` for
-/// `p̄ / m` gives `p̄ - m*σ = 0`, where `x`'s coefficient is `∓1`; then `c` is asserted again.
-fn elim_non_unit(g: &mut GoalM<'_>, c: EqCnstr, k: &Int, x: &Nat) -> Res<()> {
-    let m = k.nat_abs().add(&Nat::small(1)).to_int();
-    let dvd0 = dvd_cnstr(
-        m.clone(),
-        c.p().clone(),
-        DvdCnstrProof::of_eq_zero(c.clone()),
-    );
-    let dvd = dvd_cnstr(
-        m.clone(),
-        poly_ops::bmod_coeffs(m.nat_abs(), c.p().clone()),
-        DvdCnstrProof::bmod_coeffs(dvd0, int(1)),
-    );
-    let e = poly_to_linear_expr(dvd.p());
-    let a = denote_linear_expr(g, &e)?;
+/// `EqCnstr.elimNonUnit c k x` (private): `x`, whose coefficient `k` in `c` is the smallest and neither 1 nor -1, eliminated as in the Omega
+/// test: with `m := |k| + 1` and the coefficients of `c.p` modulo `m`, by balanced residues, the new variable `σ` for `p / m` gives
+/// `p - m*σ = 0`, where `x`'s coefficient is 1 or -1. Then `c` is asserted again.
+fn elim_non_unit(g: &mut GoalM<'_>, c: Eqn, k: &Integer, x: &Natural) -> Res<()> {
+    let dvd = dvd_of_eq(k, &c);
+    called(3 * beats::CNSTR + dvd.p.terms().len());
+    let e = to_linear(&dvd.p);
+    let a = denote_linear(g, &dvd.p)?;
     let a = crate::sym::sym_m::share_common(sym(g), a)?;
+    let m = Int::from(&dvd.d);
     let t = crate::data::vocab::expr3::mk_int_div(
         a.clone(),
         crate::sym::arith::to_expr::int_to_expr(&m),
     );
     let t = crate::sym::sym_m::share_common(sym(g), t)?;
-    // `t` must be internalized in the core, but `expandDivMod` facts would be redundant with `c'`.
-    let key = Prod::new(a, m.clone());
+    // `t` must be internalized in the core, but `expandDivMod` facts would be redundant with the equation below.
     modify(g, |s| {
-        let d = DivMod::from_obj(s.div_mod().clone()).insert(key);
+        let d = DivMod::from_obj(s.div_mod().clone()).insert(Prod::new(a, m));
         s.with_div_mod(d.into_obj())
     });
-    let ex = get_var(g, x)?;
-    let generation = crate::grind::goal_types::get_generation(g, &ex)?;
+    let of = get_var(g, x)?;
+    let generation = crate::grind::goal_types::get_generation(g, &of)?;
     crate::grind::internalize::internalize_impl(g, t.clone(), generation, LOption::none())?;
-    let sigma = mk_var(g, t.clone())?;
-    // `σ` may not be fresh: a backtracked case may have created it, and `reorderVars` renumbered
-    // it, so it is not necessarily the maximal variable.
-    let p = poly_ops::insert(m.neg(), sigma.clone(), dvd.p().clone());
-    let c2 = eq_cnstr(p, EqCnstrProof::of_dvd_div(dvd, e, sigma, t));
+    // `σ` may not be fresh: a backtracked case may have created it, and `reorderVars` renumbered it, so it's not necessarily the maximal variable.
+    let sigma = Natural::from(&mk_var(g, t.clone())?);
+    let c2 = eq_of_dvd(dvd, sigma, Given::DvdDiv { e, t });
     trace(g, CLS_ELIM_EQ.get(), |g| {
         let v = get_var(g, x)?;
-        let cp = eq_pp(g, c2.clone())?;
+        let cp = eq_pp(g, &c2.p)?;
         Ok(m!("omega step for ", v, ": ", cp))
     })?;
-    let kx = poly_ops::coeff(c2.p(), x);
-    elim_var(g, c2, &kx, x)?;
+    let k = c2.p.coeff(x);
+    elim_var(g, c2, &k, x)?;
     if inconsistent(g)? {
         return Ok(());
     }
     eq_assert(g, c)
 }
 
-/// `EqCnstr.assert c` (`assertImpl`, exported as `lean_grind_cutsat_assert_eq`).
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.EqCnstr.assertImpl", symbol = "lean_grind_cutsat_assert_eq", owned_slots = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], boxed)]
-pub fn eq_assert(g: &mut GoalM<'_>, c: EqCnstr) -> Res<()> {
+/// `EqCnstr.assert c`
+pub(super) fn eq_assert(g: &mut GoalM<'_>, c: Eqn) -> Res<()> {
     with_inc_rec_depth(g, |g| eq_assert_body(g, c))
 }
 
-fn eq_assert_body(g: &mut GoalM<'_>, c: EqCnstr) -> Res<()> {
+fn eq_assert_body(g: &mut GoalM<'_>, c: Eqn) -> Res<()> {
     if inconsistent(g)? {
         return Ok(());
     }
-    trace(g, CLS_ASSERT.get(), |g| eq_pp(g, c.clone()))?;
-    let c = eq_apply_substs(g, eq_norm(c))?;
-    if poly_ops::is_unsat_eq(c.p()) {
-        trace(g, CLS_UNSAT.get(), |g| eq_pp(g, c.clone()))?;
-        crate::grind::arith::cutsat::proof::set_inconsistent_safe(g, UnsatProof::eq(c))?;
-        return Ok(());
+    called(beats::EQ);
+    trace(g, CLS_ASSERT.get(), |g| eq_pp(g, &c.p))?;
+    let c = apply_substs(g, normal(c, norm), eq_pp, eq_without)?;
+    if c.p.is_unsat_eq() {
+        trace(g, CLS_UNSAT.get(), |g| eq_pp(g, &c.p))?;
+        return set_inconsistent(g, Unsat::Eq(c));
     }
-    if eq_is_trivial(&c) {
-        trace(g, CLS_TRIVIAL.get(), |g| eq_pp(g, c.clone()))?;
-        return Ok(());
+    if c.p.is_zero() {
+        return trace(g, CLS_TRIVIAL.get(), |g| eq_pp(g, &c.p));
     }
-    let k = gcd_coeffs_prime(c.p()).to_int();
-    if poly_ops::get_const(c.p()).emod(&k) > int(0) {
-        crate::grind::arith::cutsat::proof::set_inconsistent_safe(g, UnsatProof::eq(c))?;
-        return Ok(());
+    let k = Integer::from(heartbeats::as_int(&c.p.gcd_of_coeffs()).clone());
+    if heartbeats::int(c.p.constant().ediv_emod(&k).1) > Integer::ZERO {
+        return set_inconsistent(g, Unsat::Eq(c));
     }
-    let c = if k == int(1) {
-        c
-    } else {
-        eq_cnstr(
-            poly_ops::div(&k, c.p().clone()),
-            EqCnstrProof::div_coeffs(c),
-        )
+    let c = normal(c, |c| divided(c, &k));
+    let Some((k, x)) = c.p.pick_var_to_elim().cloned() else {
+        return eq_unexpected(g, &c.p);
     };
-    let Some((k, x)) = pick_var(c.p()) else {
-        super::util::eq_throw_unexpected(g, c.clone())?;
-        return Ok(());
-    };
-    if k.nat_abs() == Nat::small(1) {
-        elim_var(g, c, &k, &x)
-    } else {
-        elim_non_unit(g, c, &k, &x)
+    match *heartbeats::nat_abs(&k) == Natural::ONE {
+        true => elim_var(g, c, &k, &x),
+        false => elim_non_unit(g, c, &k, &x),
     }
+}
+
+/// `EqCnstr.assert c` (`assertImpl`, exported as `lean_grind_cutsat_assert_eq`).
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.EqCnstr.assertImpl", symbol = "lean_grind_cutsat_assert_eq", owned_slots = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], boxed)]
+pub fn entry_eq_assert(g: &mut GoalM<'_>, c: EqCnstr) -> Res<()> {
+    let c = known(g, |known| known.eq_of(&c));
+    once(eq_assert(g, c))
 }
 
 // ----- the core's equalities and disequalities
@@ -1034,11 +781,11 @@ fn expr_as_poly(g: &mut GoalM<'_>, a: &Expr) -> Res<Poly> {
         .get()
         .cloned()
     {
-        return Ok(Poly::num(k));
+        return Ok(Poly::num((&k).into()));
     }
     if has_var(g, a)? {
         let var = mk_var(g, a.clone())?;
-        return Ok(Poly::add(int(1), var, Poly::num(int(0))));
+        return Ok(var_and(&var, Integer::ZERO));
     }
     throw_error(
         g,
@@ -1050,23 +797,29 @@ fn expr_as_poly(g: &mut GoalM<'_>, a: &Expr) -> Res<Poly> {
 }
 
 /// `EqCnstr.assertCore c` (private).
-fn eq_assert_core(g: &mut GoalM<'_>, c: EqCnstr) -> Res<()> {
-    match norm_comm_ring_q(g, c.p().clone())?.get().cloned() {
-        Some(r) => {
-            let (re, rest) = (r.fst().clone(), r.snd().clone());
-            let (rp, p) = (rest.fst().clone(), rest.snd().clone());
-            eq_assert(g, eq_cnstr(p, EqCnstrProof::comm_ring_norm(c, re, rp)))
+fn eq_assert_core(g: &mut GoalM<'_>, c: Eqn) -> Res<()> {
+    let c = match poly_norm_comm_ring(g, &c.p)? {
+        Some(((e, rp), p)) => {
+            let why = Why::CommRingNorm(c, Given::Ring(e, rp));
+            eqn(p, EqWhy::Common(why))
         }
-        None => eq_assert(g, c),
-    }
+        None => c,
+    };
+    eq_assert(g, c)
+}
+
+/// `p₁ - p₂`
+fn minus(p1: &Poly, p2: &Poly) -> Poly {
+    let one = Integer::ONE;
+    p1.combine_multiples(&one, p2, &-&one)
 }
 
 /// `processNewIntEq a b` (private).
 fn process_new_int_eq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
-    let p1 = expr_as_poly(g, &a)?;
-    let p2 = expr_as_poly(g, &b)?;
-    let p = poly_ops::combine(p1.clone(), poly_ops::mul(p2.clone(), &int(-1)));
-    eq_assert_core(g, eq_cnstr(p, EqCnstrProof::core(a, b, p1, p2)))
+    let p = [expr_as_poly(g, &a)?, expr_as_poly(g, &b)?];
+    let q = minus(&p[0], &p[1]);
+    let given = Given::Two { a, b, p };
+    eq_assert_core(g, eqn(q, EqWhy::Common(Why::Given(given))))
 }
 
 /// `natToIntExt a` (private): `natToInt a`, reusing an existing translation.
@@ -1079,34 +832,21 @@ fn nat_to_int_ext(g: &mut GoalM<'_>, a: &Expr) -> Res<(Expr, Expr)> {
 }
 
 /// The linear constraint of `a = b` / `a ≠ b` on `Nat` (`processNewNatEq` / `processNewNatDiseq`).
-fn nat_cnstr(
-    g: &mut GoalM<'_>,
-    a: &Expr,
-    b: &Expr,
-    thm: &Name,
-) -> Res<(Poly, Expr, LinExpr, LinExpr)> {
-    let ga = crate::grind::goal_types::get_generation(g, a)?;
-    let gb = crate::grind::goal_types::get_generation(g, b)?;
+fn nat_cnstr(g: &mut GoalM<'_>, a: Expr, b: Expr, thm: &Name) -> Res<(Poly, Given)> {
+    let ga = crate::grind::goal_types::get_generation(g, &a)?;
+    let gb = crate::grind::goal_types::get_generation(g, &b)?;
     let generation = if ga > gb { ga } else { gb };
-    let (a2, h1) = nat_to_int_ext(g, a)?;
-    let (b2, h2) = nat_to_int_ext(g, b)?;
+    let (a2, h1) = nat_to_int_ext(g, &a)?;
+    let (b2, h2) = nat_to_int_ext(g, &b)?;
     let thm = apps(
         konst(thm),
         [a.clone(), b.clone(), a2.clone(), b2.clone(), h1, h2],
     );
     let lhs = to_linear_expr(g, a2, generation.clone())?;
     let rhs = to_linear_expr(g, b2, generation)?;
-    let p = poly_ops::expr_norm(&LinExpr::sub(lhs.clone(), rhs.clone()));
-    Ok((p, thm, lhs, rhs))
-}
-
-/// `processNewNatEq a b` (private).
-fn process_new_nat_eq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
-    let (p, thm, lhs, rhs) = nat_cnstr(g, &a, &b, OF_EQ.get())?;
-    eq_assert_core(
-        g,
-        eq_cnstr(p, EqCnstrProof::core_to_int(a, b, thm, lhs, rhs)),
-    )
+    let p = difference(&lhs, &rhs);
+    let sides = [lhs, rhs];
+    Ok((p, Given::ToInt { a, b, thm, sides }))
 }
 
 /// `processNewEq a b`: an equality from the core between two cutsat terms.
@@ -1116,7 +856,8 @@ pub fn process_new_eq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
         return Ok(());
     }
     if is_nat_term(g, &a)? && is_nat_term(g, &b)? {
-        process_new_nat_eq(g, a, b)
+        let (p, given) = nat_cnstr(g, a, b, OF_EQ.get())?;
+        eq_assert_core(g, eqn(p, EqWhy::Common(Why::Given(given))))
     } else if is_int_term(g, &a)? && is_int_term(g, &b)? {
         process_new_int_eq(g, a, b)
     } else {
@@ -1127,30 +868,27 @@ pub fn process_new_eq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
 /// `processNewIntDiseq a b` (private).
 fn process_new_int_diseq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
     let p1 = expr_as_poly(g, &a)?;
-    let c = if matches!(crate::meta::lit_values::exports::get_int_value_q(meta(g), b.clone())?.get(), Some(k) if *k == int(0))
-    {
-        diseq_cnstr(p1, DiseqCnstrProof::core0(a, b))
+    let k = crate::meta::lit_values::exports::get_int_value_q(meta(g), b.clone())?;
+    let (p, given) = if matches!(k.get(), Some(k) if *k == int(0)) {
+        (p1, Given::Zero { a, zero: b })
     } else {
         let p2 = expr_as_poly(g, &b)?;
-        let p = poly_ops::combine(p1.clone(), poly_ops::mul(p2.clone(), &int(-1)));
-        diseq_cnstr(p, DiseqCnstrProof::core(a, b, p1, p2))
+        let p = [p1, p2];
+        (minus(&p[0], &p[1]), Given::Two { a, b, p })
     };
-    diseq_assert(g, c)
+    diseq_assert(g, diseq(p, DiseqWhy::Common(Why::Given(given))))
 }
 
 /// `DiseqCnstr.assertCore c` (private).
-fn diseq_assert_core(g: &mut GoalM<'_>, c: DiseqCnstr) -> Res<()> {
-    match norm_comm_ring_q(g, c.p().clone())?.get().cloned() {
-        Some(r) => {
-            let (re, rest) = (r.fst().clone(), r.snd().clone());
-            let (rp, p) = (rest.fst().clone(), rest.snd().clone());
-            diseq_assert(
-                g,
-                diseq_cnstr(p, DiseqCnstrProof::comm_ring_norm(c, re, rp)),
-            )
+fn diseq_assert_core(g: &mut GoalM<'_>, c: Diseq) -> Res<()> {
+    let c = match poly_norm_comm_ring(g, &c.p)? {
+        Some(((e, rp), p)) => {
+            let why = Why::CommRingNorm(c, Given::Ring(e, rp));
+            diseq(p, DiseqWhy::Common(why))
         }
-        None => diseq_assert(g, c),
-    }
+        None => c,
+    };
+    diseq_assert(g, c)
 }
 
 /// `processNewDiseq a b`: a disequality from the core between two cutsat terms.
@@ -1160,11 +898,8 @@ pub fn process_new_diseq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
         return Ok(());
     }
     if is_nat_term(g, &a)? && is_nat_term(g, &b)? {
-        let (p, thm, lhs, rhs) = nat_cnstr(g, &a, &b, OF_DISEQ.get())?;
-        diseq_assert_core(
-            g,
-            diseq_cnstr(p, DiseqCnstrProof::core_to_int(a, b, thm, lhs, rhs)),
-        )
+        let (p, given) = nat_cnstr(g, a, b, OF_DISEQ.get())?;
+        diseq_assert_core(g, diseq(p, DiseqWhy::Common(Why::Given(given))))
     } else if is_int_term(g, &a)? && is_int_term(g, &b)? {
         process_new_int_diseq(g, a, b)
     } else {
@@ -1300,77 +1035,89 @@ fn is_forbidden_parent(parent: Option<&Expr>, k: Kind) -> bool {
     }
 }
 
-/// `internalizeIntCore e` (private): a cutsat variable `x` for `e`, with `x = p` asserted
-/// unless trivial: `p` is `toPoly? e` when `e` is in the preprocessor's normal form (`defn`),
-/// else the normal form of `toLinearExpr e` (`defnExpr`, `e` in a dependent position); the
-/// comm-ring solver simplifies `p`'s nonlinear monomials first.
-fn internalize_int_core(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
-    let aquote = |e: &Expr| {
-        crate::data::vocab::message_format::aquote(
-            crate::data::vocab::message_format::of_expr_port(e.clone()),
-        )
+/// `x = p`, for the variable `x` of a term that `given` defines, asserted in its normal form as a polynomial of the ring where it has another
+/// one: `by_ring` says so then.
+fn assert_defn(
+    g: &mut GoalM<'_>,
+    x: &Nat,
+    p: Poly,
+    given: impl FnOnce(Poly) -> Given,
+    by_ring: impl FnOnce([Poly; 2], (RingExpr, RingPoly)) -> Given,
+) -> Res<()> {
+    let (q, given) = match poly_norm_comm_ring(g, &p)? {
+        Some((ring, p2)) => (less_var(x, &p2), by_ring([p, p2], ring)),
+        None => (less_var(x, &p), given(p)),
     };
-    if let Some(p) = super::var::to_poly_q(g, e.clone())?.get().cloned() {
+    eq_assert(g, eqn(q, EqWhy::Common(Why::Given(given))))
+}
+
+/// The same for the linear expression `is`, which the term is by `h` (`assertNatDefn`).
+fn assert_defn_expr(g: &mut GoalM<'_>, h: Expr, is: LinExpr, p: Poly, x: &Nat) -> Res<()> {
+    let of = Natural::from(x);
+    let (h2, x2, is2) = (h.clone(), of.clone(), is.clone());
+    assert_defn(
+        g,
+        x,
+        p,
+        |_| Given::DefnExpr { h, x: of, is },
+        |p, ring| Given::DefnExprCommRing {
+            h: h2,
+            x: x2,
+            is: is2,
+            p,
+            ring,
+        },
+    )
+}
+
+/// `internalizeIntCore e` (private): a cutsat variable `x` for `e`, with `x = p` asserted unless trivial: `p` is `toPoly? e` when `e` is in the
+/// preprocessor's normal form, else the normal form of `toLinearExpr e` (`e` in a dependent position).
+fn internalize_int_core(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
+    let told = |g: &mut GoalM<'_>, p: &Poly| {
         trace(g, CLS_INTERNALIZE.get(), |g| {
-            let pp = poly_pp(g, p.clone())?;
-            Ok(m!(aquote(e), ":= ", pp))
-        })?;
+            let pp = poly_pp(g, p)?;
+            Ok(m!(
+                crate::data::vocab::message_format::aquote(
+                    crate::data::vocab::message_format::of_expr_port(e.clone())
+                ),
+                ":= ",
+                pp
+            ))
+        })
+    };
+    if let Some(p) = to_poly_q(g, e.clone())? {
+        told(g, &p)?;
         let x = mk_var(g, e.clone())?;
-        let unit = Poly::add(int(1), x.clone(), Poly::num(int(0)));
-        if lean_types::derive::beq(&p, &unit) {
+        if p == var_and(&x, Integer::ZERO) {
             return Ok(());
         }
-        if !matches!(p.view(), PolyView::Num { .. }) {
+        if p.as_num().is_none() {
             trace(g, CLS_NORM.get(), |_| Ok(m!("normalized: ", e.clone())))?;
         }
-        let c = match norm_comm_ring_q(g, p.clone())?.get().cloned() {
-            Some(r) => {
-                let (re, rest) = (r.fst().clone(), r.snd().clone());
-                let (rp, p2) = (rest.fst().clone(), rest.snd().clone());
-                let q = Poly::add(int(-1), x, p2.clone());
-                eq_cnstr(q, EqCnstrProof::defn_comm_ring(e.clone(), p, re, rp, p2))
-            }
-            None => eq_cnstr(
-                Poly::add(int(-1), x, p.clone()),
-                EqCnstrProof::defn(e.clone(), p),
-            ),
-        };
-        return eq_assert(g, c);
+        let e = || e.clone();
+        return assert_defn(
+            g,
+            &x,
+            p,
+            |p| Given::Defn { e: e(), p },
+            |p, ring| Given::DefnCommRing { e: e(), p, ring },
+        );
     }
     let generation = crate::grind::goal_types::get_generation(g, e)?;
-    let e2 = to_linear_expr(g, e.clone(), generation)?;
-    let p = poly_ops::expr_norm(&e2);
-    trace(g, CLS_INTERNALIZE.get(), |g| {
-        let pp = poly_pp(g, p.clone())?;
-        Ok(m!(aquote(e), ":= ", pp))
-    })?;
+    let is = to_linear_expr(g, e.clone(), generation)?;
+    let p = normalized(&is);
+    told(g, &p)?;
     trace(g, CLS_NORM.get(), |_| Ok(m!("not normalized: ", e.clone())))?;
     let x = mk_var(g, e.clone())?;
     let h = mk_eq_refl(meta(g), e.clone())?;
-    let c = match norm_comm_ring_q(g, p.clone())?.get().cloned() {
-        Some(r) => {
-            let (re, rest) = (r.fst().clone(), r.snd().clone());
-            let (rp, p2) = (rest.fst().clone(), rest.snd().clone());
-            let q = Poly::add(int(-1), x.clone(), p2.clone());
-            eq_cnstr(
-                q,
-                EqCnstrProof::defn_expr_comm_ring(h, x, e2, p, re, rp, p2),
-            )
-        }
-        None => eq_cnstr(
-            Poly::add(int(-1), x.clone(), p),
-            EqCnstrProof::defn_expr(h, x, e2),
-        ),
-    };
-    eq_assert(g, c)
+    assert_defn_expr(g, h, is, p, &x)
 }
 
 /// `internalizeInt e` (private): `e`'s variable reactivated by `mkVar` when it exists, else
 /// `internalizeIntCore e`.
 fn internalize_int(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
     if has_var(g, e)? {
-        mk_var(g, e.clone())?;
-        return Ok(());
+        return mk_var(g, e.clone()).map(drop);
     }
     internalize_int_core(g, e)
 }
@@ -1378,7 +1125,7 @@ fn internalize_int(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
 /// `pushDivModFact proof gen` (private): a linear fact about `a / b` and `a % b`, pushed without
 /// the `simp`-based preprocessor (cutsat normalizes such linear combinations itself).
 fn push_div_mod_fact(g: &mut GoalM<'_>, proof: Expr, generation: &Nat) -> Res<()> {
-    let ty = crate::grind::meta_calls::infer_type(meta(g), proof.clone())?;
+    let ty = infer_type(meta(g), proof.clone())?;
     let prop = crate::grind::simp::preprocess_light(g, ty)?;
     crate::grind::goal_types::push_new_fact_core(g, prop, proof, generation.clone())
 }
@@ -1386,31 +1133,30 @@ fn push_div_mod_fact(g: &mut GoalM<'_>, proof: Expr, generation: &Nat) -> Res<()
 /// `assertLinearFact h gen` (private): the fact `h : lhs = rhs` or `h : lhs ≤ rhs` over `Int`
 /// asserted directly into cutsat, without adding it to the E-graph.
 fn assert_linear_fact(g: &mut GoalM<'_>, h: Expr, generation: &Nat) -> Res<()> {
-    let ty = crate::grind::meta_calls::infer_type(meta(g), h.clone())?;
+    let ty = infer_type(meta(g), h.clone())?;
     let ty = crate::meta::offset::instantiate_mvars_if_mvar_app(meta(g), &ty);
     let (head, args) = spine(&ty);
-    if let Some([_, l, r]) = app_of(&head, &args, EQ.get(), 3) {
-        let (l, r) = (l.clone(), r.clone());
-        let lhs = to_linear_expr(g, l, generation.clone())?;
-        let rhs = to_linear_expr(g, r, generation.clone())?;
-        let p = poly_ops::expr_norm(&LinExpr::sub(lhs.clone(), rhs.clone()));
-        return eq_assert_core(g, eq_cnstr(p, EqCnstrProof::hyp(h, lhs, rhs)));
+    let of_eq = app_of(&head, &args, EQ.get(), 3).map(|a| (&a[1], &a[2]));
+    let of_le = app_of(&head, &args, LE.get(), 4).map(|a| (&a[2], &a[3]));
+    let Some((l, r)) = of_eq.or(of_le) else {
+        let ty = infer_type(meta(g), h)?;
+        return throw_error(
+            g,
+            m!(
+                "internal `grind` error, unexpected linear fact",
+                indent_expr(&ty)
+            ),
+        );
+    };
+    let lhs = to_linear_expr(g, l.clone(), generation.clone())?;
+    let rhs = to_linear_expr(g, r.clone(), generation.clone())?;
+    let p = difference(&lhs, &rhs);
+    let sides = [lhs, rhs];
+    let given = Given::Hyp { h, sides };
+    match of_eq.is_some() {
+        true => eq_assert_core(g, eqn(p, EqWhy::Common(Why::Given(given)))),
+        false => le_cnstr::assert(g, le(p, LeWhy::Common(Why::Given(given)))),
     }
-    if let Some([_, _, l, r]) = app_of(&head, &args, LE.get(), 4) {
-        let (l, r) = (l.clone(), r.clone());
-        let lhs = to_linear_expr(g, l, generation.clone())?;
-        let rhs = to_linear_expr(g, r, generation.clone())?;
-        let p = poly_ops::expr_norm(&LinExpr::sub(lhs.clone(), rhs.clone()));
-        return le_cnstr::assert(g, le_cnstr(p, LeCnstrProof::hyp(h, lhs, rhs)));
-    }
-    let ty = crate::grind::meta_calls::infer_type(meta(g), h)?;
-    throw_error(
-        g,
-        m!(
-            "internal `grind` error, unexpected linear fact",
-            indent_expr(&ty)
-        ),
-    )
 }
 
 /// `expandDivMod a b` (private): the facts of `a / b` and `a % b` for a numeral `b`.
@@ -1466,27 +1212,21 @@ fn expand_div_mod(g: &mut GoalM<'_>, a: &Expr, b: &Int) -> Res<()> {
         }
     } else {
         let n = int(1).sub(&b.nat_abs().to_int());
-        let h1 = apps(konst(EDIV_EMOD.get()), [a.clone(), b2.clone()]);
-        let h2 = apps(
-            konst(EMOD_NONNEG.get()),
-            [a.clone(), b2.clone(), eager_refl_bool_true()],
-        );
         let n = crate::sym::arith::to_expr::int_to_expr(&n);
-        let h3 = apps(
-            konst(EMOD_LE.get()),
-            [a.clone(), b2, n, eager_refl_bool_true()],
-        );
-        let generation = crate::grind::goal_types::get_generation(g, a)?;
-        // Cutsat is the only arithmetic solver in `lia`. Elsewhere, solvers such as the ring solver
-        // use these facts through the E-graph.
-        if crate::grind::handles::identity(g) == LIA.get() {
-            assert_linear_fact(g, h1, &generation)?;
-            assert_linear_fact(g, h2, &generation)?;
-            assert_linear_fact(g, h3, &generation)?;
-        } else {
-            push_div_mod_fact(g, h1, &generation)?;
-            push_div_mod_fact(g, h2, &generation)?;
-            push_div_mod_fact(g, h3, &generation)?;
+        let (a, b, t) = (|| a.clone(), || b2.clone(), eager_refl_bool_true);
+        let facts = [
+            apps(konst(EDIV_EMOD.get()), [a(), b()]),
+            apps(konst(EMOD_NONNEG.get()), [a(), b(), t()]),
+            apps(konst(EMOD_LE.get()), [a(), b(), n, t()]),
+        ];
+        let generation = crate::grind::goal_types::get_generation(g, &a())?;
+        // Cutsat is the only arithmetic solver in `lia`. Elsewhere, solvers such as the ring solver use these facts through the E-graph.
+        let is_alone = crate::grind::handles::identity(g) == LIA.get();
+        for h in facts {
+            match is_alone {
+                true => assert_linear_fact(g, h, &generation)?,
+                false => push_div_mod_fact(g, h, &generation)?,
+            }
         }
     }
     Ok(())
@@ -1606,7 +1346,7 @@ fn internalize_nat_term(
     {
         return Ok(());
     }
-    let e2 = to_linear_expr(g, eh.fst().clone(), Nat::small(0))?;
+    let is = to_linear_expr(g, eh.fst().clone(), Nat::small(0))?;
     let nat_cast_e = crate::sym::sym_m::share_common(
         sym(g),
         crate::data::vocab::expr3::mk_int_nat_cast(e.clone()),
@@ -1624,29 +1364,8 @@ fn internalize_nat_term(
         let m = NatDef::from_obj(s.nat_def().clone()).insert(key, x2);
         s.with_nat_def(m.into_obj())
     });
-    assert_nat_defn(g, eh.snd().clone(), e2, x)
-}
-
-/// `assertNatDefn h e'' x` (private): `x = e''`, where `x` is the variable of `NatCast.natCast e`,
-/// `h : NatCast.natCast e = e'` and `e''` is the linear expression of `e'`.
-fn assert_nat_defn(g: &mut GoalM<'_>, h: Expr, e2: LinExpr, x: Nat) -> Res<()> {
-    let p = poly_ops::expr_norm(&e2);
-    let c = match norm_comm_ring_q(g, p.clone())?.get().cloned() {
-        Some(r) => {
-            let (re, rest) = (r.fst().clone(), r.snd().clone());
-            let (rp, p2) = (rest.fst().clone(), rest.snd().clone());
-            let q = Poly::add(int(-1), x.clone(), p2.clone());
-            eq_cnstr(
-                q,
-                EqCnstrProof::defn_expr_comm_ring(h, x, e2, p, re, rp, p2),
-            )
-        }
-        None => eq_cnstr(
-            Poly::add(int(-1), x.clone(), p),
-            EqCnstrProof::defn_expr(h, x, e2),
-        ),
-    };
-    eq_assert(g, c)
+    let p = normalized(&is);
+    assert_defn_expr(g, eh.snd().clone(), is, p, &x)
 }
 
 /// `reactivateVar x` (`reactivateVarImpl`, exported as `lean_grind_cutsat_reactivate_var`): the
@@ -1655,16 +1374,12 @@ fn assert_nat_defn(g: &mut GoalM<'_>, h: Expr, e2: LinExpr, x: Nat) -> Res<()> {
 /// natural-cast definition) asserted again.
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.reactivateVarImpl", symbol = "lean_grind_cutsat_reactivate_var", owned_slots = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], boxed)]
 pub fn reactivate_var(g: &mut GoalM<'_>, x: Nat) -> Res<()> {
-    let x2 = x.clone();
     modify(g, |s| {
-        let a = crate::data::data::persistent_array::set(
-            PersistentArray::<lean_types::Boxed<bool>>::from_obj(s.active().clone()),
-            &x2,
-            lean_types::Boxed::new(true),
-        );
-        s.with_active(a.into_obj())
+        let active = PersistentArray::<Boxed<bool>>::from_obj(s.active().clone());
+        let active = crate::data::data::persistent_array::set(active, &x, Boxed::new(true));
+        s.with_active(active.into_obj())
     });
-    let e = get_var(g, &x)?;
+    let e = entry_get_var(g, &x)?;
     trace(g, CLS_REACTIVATE.get(), |_| {
         Ok(m!(
             crate::grind::arith::util::quote_if_arith_term(e.clone()),
@@ -1688,12 +1403,8 @@ pub fn reactivate_var(g: &mut GoalM<'_>, x: Nat) -> Res<()> {
     let Some([_, _, a]) = app_of(&head, &args, NAT_CAST.get(), 3) else {
         return Ok(());
     };
-    let key = ExprPtr::mk(a.clone());
-    let s = get(g)?;
-    let Some(y) = NatDef::cast_ref(s.nat_def()).find(&key).cloned() else {
-        return Ok(());
-    };
-    if y != x {
+    let (key, s) = (ExprPtr::mk(a.clone()), get(g)?);
+    if NatDef::cast_ref(s.nat_def()).find(&key) != Some(&x) {
         return Ok(());
     }
     let Some(eh) = NatToIntMap::cast_ref(s.nat_to_int_map())
@@ -1703,9 +1414,11 @@ pub fn reactivate_var(g: &mut GoalM<'_>, x: Nat) -> Res<()> {
         return Ok(());
     };
     drop(s);
-    let e2 = to_linear_expr(g, eh.fst().clone(), Nat::small(0))?;
-    assert_nat_defn(g, eh.snd().clone(), e2, x)
+    let is = to_linear_expr(g, eh.fst().clone(), Nat::small(0))?;
+    let p = normalized(&is);
+    assert_defn_expr(g, eh.snd().clone(), is, p, &x)
 }
+
 fn embedding_arg(e: &Expr) -> Option<Expr> {
     let (head, args) = spine(e);
     if let Some([_, a]) = app_of(&head, &args, FIN_VAL.get(), 2) {

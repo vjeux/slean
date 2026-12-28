@@ -30,6 +30,8 @@ pub mod exit_code;
 pub mod file;
 pub mod fsgate;
 pub mod hash;
+/// spec 001 FR5: which of the engine's numbers are heartbeats.
+pub mod heartbeats;
 /// spec 043 FR34: what a module's run asked its imports in vain.
 pub mod in_vain;
 /// spec 002 FR41: JSON as Lean reads and writes it.
@@ -69,10 +71,14 @@ pub mod printed;
 pub mod quote;
 /// spec 004 FR85: numbers at random, the same for a seed.
 pub mod random;
+/// Lean's `Rat` (spec 027 FR81).
+pub mod rational;
 pub mod regions;
 pub mod replace;
 /// spec 035 FR10: the response files of the C compiler's driver.
 pub mod response;
+/// The monomials and polynomials of `grind`'s ring solver (spec 027 FR82).
+pub mod ring;
 pub mod scoped;
 /// spec 003 FR28: a number that nothing else of the process has.
 pub mod serial;

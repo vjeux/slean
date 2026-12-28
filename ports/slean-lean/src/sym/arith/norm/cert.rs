@@ -9,20 +9,20 @@
 use crate::data::vocab::expr::mk_raw_nat_lit;
 use crate::sym::arith::kronecker::{
     expr_deg_b, expr_deg_s, expr_lin_code, expr_lin_s, expr_majorant, expr_max_code,
-    kron_exponent_q, kron_lin_exponent_q,
+    kron_exponent_q, kron_lin_exponent_q, mon_code,
 };
-use crate::sym::arith::poly::poly_length;
 use crate::sym::arith::to_expr::{int_to_expr, mk_int_lit_k, mon_expr, ring_expr};
 use lean_obj::{Int, Nat};
-use lean_types::init::grind::ring::comm_solver::{
-    Expr as RingExpr, ExprView, Mon, MonView, Poly, PolyApi as _, PolyView,
-};
+use lean_types::init::grind::ring::comm_solver::{Expr as RingExpr, ExprView};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::level::Level;
 use lean_types::prelude::*;
-use slean_init::arith::init::data::int::basic::pow as int_pow;
-use slean_init::tactics::init::grind::ring::comm_solver as cs;
+use slean_base::number::{Cut, Integer, Natural};
+use slean_base::ring::{BOTH_HELD, Modulo, Mon, Poly, Term};
+use slean_init::tactics::init::grind::ring::comm_solver::{
+    number, poly_of, poly_of_semiring, power_of_int,
+};
 use std::collections::HashMap;
 
 names! {
@@ -129,14 +129,20 @@ fn sat_u64(n: &Nat) -> u64 {
     n.to_u64().unwrap_or(u64::MAX)
 }
 
+/// No characteristic.
+const NONE: Modulo<'static> = Modulo(None);
+
 /// `Poly.length p` as a `u64`.
 pub fn len(p: &Poly) -> u64 {
-    sat_u64(&poly_length(p))
+    p.length() as u64
 }
 
-/// `.num 0` matches.
-fn is_zero_num(p: &Poly) -> bool {
-    matches!(p.view(), PolyView::Num { k } if *k == Int::from_i64(0))
+/// `p`'s only term, where it has one and its constant is 0.
+fn only_term(p: &Poly) -> Option<&Term> {
+    match p.terms() {
+        [term] if p.constant().is_zero() => Some(term),
+        _ => None,
+    }
 }
 
 /// `summands e`: the number of summands of the sum or difference `e`, and the largest such number
@@ -160,25 +166,11 @@ pub fn summands(e: &RingExpr) -> (u64, u64) {
     }
 }
 
-/// `combineSteps p₁ p₂ n`: `n` plus the number of monomial comparisons of `Poly.combine p₁ p₂`.
-pub fn combine_steps(p1: &Poly, p2: &Poly, mut n: u64) -> u64 {
-    let (mut p1, mut p2) = (p1, p2);
-    loop {
-        match (p1.view(), p2.view()) {
-            (PolyView::Add { v: m1, p: q1, .. }, PolyView::Add { v: m2, p: q2, .. }) => {
-                match cs::grevlex(m1, m2) {
-                    2 => p1 = q1,
-                    0 => p2 = q2,
-                    _ => {
-                        p1 = q1;
-                        p2 = q2;
-                    }
-                }
-                n += 1;
-            }
-            _ => return n,
-        }
-    }
+/// `p₁.combine p₂`, and `combineSteps p₁ p₂` (the comparisons of monomials that it takes) added to `n`.
+fn combine_steps(p1: &Poly, p2: &Poly, n: u64) -> (Poly, u64) {
+    // (Lean asks for the steps beside the sum, so somebody else holds both)
+    let (p, steps) = p1.combine_fuel(p2, NONE, Cut::new(None), BOTH_HELD);
+    (p, n + steps as u64)
 }
 
 /// `CertCost`: the kernel cost model of the certificates, the monomial comparisons of the
@@ -193,122 +185,109 @@ pub struct CertCost {
 
 /// `sumBSteps ps n`: `Poly.sumB_k`, adding `ps` pairwise level by level, its comparisons added to
 /// `n`.
-pub fn sum_b_steps(mut ps: Vec<Poly>, mut n: u64) -> (Poly, u64) {
-    loop {
-        match ps.len() {
-            0 => return (Poly::num(Int::from_i64(0)), n),
-            1 => return (ps.pop().expect("one polynomial"), n),
-            _ => {
-                let mut acc = Vec::with_capacity(ps.len().div_ceil(2));
-                let mut it = ps.into_iter();
-                while let Some(a) = it.next() {
-                    match it.next() {
-                        Some(b) => {
-                            n += combine_steps(&a, &b, 0);
-                            acc.push(cs::combine(a, b));
-                        }
-                        None => acc.push(a),
-                    }
-                }
-                ps = acc;
+fn sum_b_steps(mut ps: Vec<Poly>, mut n: u64) -> (Poly, u64) {
+    while ps.len() > 1 {
+        let pairs = ps.chunks(2);
+        let sum = |pair: &[Poly]| match pair {
+            [a, b] => {
+                let (p, steps) = combine_steps(a, b, n);
+                n = steps;
+                p
             }
-        }
+            of => of[0].clone(),
+        };
+        ps = pairs.map(sum).collect();
     }
+    let zero = || Poly::num(Integer::ZERO);
+    (ps.pop().unwrap_or_else(zero), n)
 }
 
-/// `mulTerms p₁ p₂`: the partial products of `p₁ * p₂`, as `Poly.mulTerms_k`.
-pub fn mul_terms(p1: &Poly, p2: &Poly) -> Vec<Poly> {
-    let mut out = Vec::new();
-    let mut p1 = p1;
-    loop {
-        match p1.view() {
-            PolyView::Num { k } => {
-                out.push(cs::mul_const(k, p2.clone()));
-                return out;
-            }
-            PolyView::Add { k, v: m, p: rest } => {
-                out.push(cs::mul_mon(k, m.clone(), p2.clone()));
-                p1 = rest;
-            }
-        }
-    }
+/// `mulTerms p₁ p₂`: the partial products of `p₁ * p₂`, as `Poly.mulTerms_k`, or `mulTermsC` in a characteristic.
+fn mul_terms(p1: &Poly, p2: &Poly, modulo: Modulo<'_>) -> Vec<Poly> {
+    let products = p1.terms().iter().map(|(k, m)| p2.mul_mon(k, m, modulo));
+    let mut all: Vec<Poly> = products.collect();
+    all.push(p2.mul_const(p1.constant(), modulo));
+    all
 }
 
 /// `mulSteps p₁ p₂ n`: `Poly.mul p₁ p₂` (`Poly.mul_k`), its comparisons added to `n`.
-pub fn mul_steps(p1: &Poly, p2: &Poly, n: u64) -> (Poly, u64) {
-    mul_terms(p1, p2)
-        .into_iter()
-        .fold((Poly::num(Int::from_i64(0)), n), |(acc, n), q| {
-            let n = n + combine_steps(&acc, &q, 0);
-            (cs::combine(acc, q), n)
-        })
+fn mul_steps(p1: &Poly, p2: &Poly, n: u64) -> (Poly, u64) {
+    let terms = mul_terms(p1, p2, NONE);
+    let zero = Poly::num(Integer::ZERO);
+    let add = |(acc, n): (Poly, u64), q: &Poly| combine_steps(&acc, q, n);
+    terms.iter().fold((zero, n), add)
 }
 
 /// `mulBSteps p₁ p₂ n items`: `Poly.mulB_k p₁ p₂`, its comparisons added to `n` and its partial
 /// products to `items`.
-pub fn mul_b_steps(p1: &Poly, p2: &Poly, n: u64, items: u64) -> (Poly, u64, u64) {
-    if let PolyView::Num { k } = p1.view() {
-        return (cs::mul_const(k, p2.clone()), n, items);
+fn mul_b_steps(p1: &Poly, p2: &Poly, n: u64, items: u64) -> (Poly, u64, u64) {
+    if let Some(k) = p1.as_num() {
+        return (p2.mul_const(k, NONE), n, items);
     }
-    if let PolyView::Num { k } = p2.view() {
-        return (cs::mul_const(k, p1.clone()), n, items);
+    if let Some(k) = p2.as_num() {
+        return (p1.mul_const(k, NONE), n, items);
     }
-    if let PolyView::Add { k, v: m, p: rest } = p1.view()
-        && is_zero_num(rest)
-    {
-        return (cs::mul_mon(k, m.clone(), p2.clone()), n, items);
+    if let Some((k, m)) = only_term(p1) {
+        return (p2.mul_mon(k, m, NONE), n, items);
     }
-    if let PolyView::Add { k, v: m, p: rest } = p2.view()
-        && is_zero_num(rest)
-    {
-        return (cs::mul_mon(k, m.clone(), p1.clone()), n, items);
+    if let Some((k, m)) = only_term(p2) {
+        return (p1.mul_mon(k, m, NONE), n, items);
     }
-    let ts = mul_terms(p1, p2);
-    let count = ts.len() as u64;
-    let (p, n) = sum_b_steps(ts, n);
-    (p, n, items + count)
+    let terms = mul_terms(p1, p2, NONE);
+    let items = items + terms.len() as u64;
+    let (p, n) = sum_b_steps(terms, n);
+    (p, n, items)
+}
+
+/// The polynomial of a number or a variable; of nothing else.
+fn atom(e: &RingExpr) -> Option<Poly> {
+    Some(match e.view() {
+        ExprView::Num { k } | ExprView::IntCast { k } => Poly::num(k.into()),
+        ExprView::NatCast { k } => Poly::num(Integer::from(&Int::of_nat(k))),
+        ExprView::Var { i } => Poly::power(i.into(), Natural::ONE),
+        _ => return None,
+    })
 }
 
 /// `powAtom? a k`: the polynomial of `a ^ k` when `a` is a numeral or a variable (or `k = 0`).
-pub fn pow_atom_q(a: &RingExpr, k: &Nat) -> Option<Poly> {
-    use lean_types::init::grind::ring::comm_solver::{MonApi as _, Power, PowerApi as _};
+fn pow_atom_q(a: &RingExpr, k: &Nat) -> Option<Poly> {
     if k.is_zero() {
-        return Some(Poly::num(Int::from_i64(1)));
+        return Some(Poly::num(Integer::ONE));
     }
+    let power = |n: Integer| Poly::num(power_of_int(&n, k));
     match a.view() {
-        ExprView::Num { k: n } | ExprView::IntCast { k: n } => Some(Poly::num(int_pow(n, k))),
-        ExprView::NatCast { k: n } => Some(Poly::num(int_pow(&n.to_int(), k))),
-        ExprView::Var { i } => Some(cs::of_mon(Mon::mult(
-            Power::mk(i.clone(), k.clone()),
-            Mon::unit(),
-        ))),
+        ExprView::Num { k: n } | ExprView::IntCast { k: n } => Some(power(n.into())),
+        ExprView::NatCast { k: n } => Some(power(Integer::from(&Int::of_nat(n)))),
+        ExprView::Var { i } => Some(Poly::power(i.into(), k.into())),
         _ => None,
     }
 }
 
+/// `p.mulConst (-1)`
+fn negated(p: &Poly) -> Poly {
+    p.mul_const(&Integer::from(-1), NONE)
+}
+
 /// `oldSteps e n`: the polynomial of `e` and the comparisons of `Expr.toPoly_k` (`Poly.mul`,
 /// `Poly.pow`), added to `n`.
-pub fn old_steps(e: &RingExpr, n: u64) -> (Poly, u64) {
+fn old_steps(e: &RingExpr, n: u64) -> (Poly, u64) {
+    if let Some(p) = atom(e) {
+        return (p, n);
+    }
     match e.view() {
-        ExprView::Num { k } | ExprView::IntCast { k } => (Poly::num(k.clone()), n),
-        ExprView::NatCast { k } => (Poly::num(k.to_int()), n),
-        ExprView::Var { i } => (cs::poly_of_var(i.clone()), n),
         ExprView::Neg { a } => {
             let (p, n) = old_steps(a, n);
-            (cs::mul_const(&Int::from_i64(-1), p), n)
+            (negated(&p), n)
         }
         ExprView::Add { a, b } => {
             let (pa, n) = old_steps(a, n);
             let (pb, n) = old_steps(b, n);
-            let n = n + combine_steps(&pa, &pb, 0);
-            (cs::combine(pa, pb), n)
+            combine_steps(&pa, &pb, n)
         }
         ExprView::Sub { a, b } => {
             let (pa, n) = old_steps(a, n);
             let (pb, n) = old_steps(b, n);
-            let pb = cs::mul_const(&Int::from_i64(-1), pb);
-            let n = n + combine_steps(&pa, &pb, 0);
-            (cs::combine(pa, pb), n)
+            combine_steps(&pa, &negated(&pb), n)
         }
         ExprView::Mul { a, b } => {
             let (pa, n) = old_steps(a, n);
@@ -320,9 +299,10 @@ pub fn old_steps(e: &RingExpr, n: u64) -> (Poly, u64) {
                 return (p, n);
             }
             let (pa, n) = old_steps(a, n);
-            let reps = sat_u64(k).saturating_sub(1);
-            (0..reps).fold((pa.clone(), n), |(acc, n), _| mul_steps(&pa, &acc, n))
+            let times = |(acc, n): (Poly, u64), ()| mul_steps(&pa, &acc, n);
+            (k.cut() - 1).times().fold((pa.clone(), n), times)
         }
+        _ => unreachable!("an atom"),
     }
 }
 
@@ -342,11 +322,7 @@ fn bal_summands(e: &RingExpr, neg: bool, acc: &mut Vec<Poly>, n: u64, items: u64
         ExprView::Neg { a } => bal_summands(a, !neg, acc, n, items),
         _ => {
             let (p, n, items) = bal_leaf(e, n, items);
-            acc.push(if neg {
-                cs::mul_const(&Int::from_i64(-1), p)
-            } else {
-                p
-            });
+            acc.push(if neg { negated(&p) } else { p });
             (n, items + 1)
         }
     }
@@ -355,10 +331,10 @@ fn bal_summands(e: &RingExpr, neg: bool, acc: &mut Vec<Poly>, n: u64, items: u64
 /// `balSummands.balLeaf e n items`: the polynomial of a summand, which is not a sum, difference
 /// or negation.
 fn bal_leaf(e: &RingExpr, n: u64, items: u64) -> (Poly, u64, u64) {
+    if let Some(p) = atom(e) {
+        return (p, n, items);
+    }
     match e.view() {
-        ExprView::Num { k } | ExprView::IntCast { k } => (Poly::num(k.clone()), n, items),
-        ExprView::NatCast { k } => (Poly::num(k.to_int()), n, items),
-        ExprView::Var { i } => (cs::poly_of_var(i.clone()), n, items),
         ExprView::Mul { a, b } => {
             let (pa, n, items) = bal_poly(a, n, items);
             let (pb, n, items) = bal_poly(b, n, items);
@@ -369,12 +345,10 @@ fn bal_leaf(e: &RingExpr, n: u64, items: u64) -> (Poly, u64, u64) {
                 return (p, n, items);
             }
             let (pa, n, items) = bal_poly(a, n, items);
-            let reps = sat_u64(k).saturating_sub(1);
-            (0..reps).fold((pa.clone(), n, items), |(acc, n, items), _| {
-                mul_b_steps(&pa, &acc, n, items)
-            })
+            let times = |(acc, n, items): (Poly, u64, u64), ()| mul_b_steps(&pa, &acc, n, items);
+            (k.cut() - 1).times().fold((pa.clone(), n, items), times)
         }
-        _ => (Poly::num(Int::from_i64(0)), n, items),
+        _ => (Poly::num(Integer::ZERO), n, items),
     }
 }
 
@@ -459,46 +433,18 @@ pub fn kron_max_bits() -> Nat {
     Nat::from_u64(KRON_MAX_BITS)
 }
 
-/// `ofPackedPoly.code B m`: `Σ kᵢ * B ^ xᵢ`.
-fn packed_code(b: &Nat, m: &Mon) -> Nat {
-    let mut r = Nat::small(0);
-    let mut m = m;
-    let mut terms = Vec::new();
-    while let MonView::Mult { p: pw, m: rest } = m.view() {
-        terms.push(pw.k().mul(&b.pow(pw.x())));
-        m = rest;
-    }
-    // `pw.k * B ^ pw.x + code m`: the sum from the last power.
-    for t in terms.into_iter().rev() {
-        r = t.add(&r);
-    }
-    r
-}
-
-/// `ofPackedPoly B p`: `p` as a `Grind.CommRing.PPoly` in base `B`, with the same order of terms.
+/// `ofPackedPoly B p`, and `packedPolyExpr B p` of the ring solver's proofs: `p` as a `Grind.CommRing.PPoly` in base `B`, with the same order of
+/// terms.
 pub fn of_packed_poly(b: &Nat, p: &Poly) -> Expr {
-    let mut terms = Vec::new();
-    let mut p = p;
-    let last = loop {
-        match p.view() {
-            PolyView::Num { k } => break app(cl(PPOLY_NUM.get(), &[]), &[&mk_int_lit_k(k)]),
-            PolyView::Add { k, v: m, p: rest } => {
-                terms.push((k, m));
-                p = rest;
-            }
-        }
+    let last = mk_int_lit_k(&number(p.constant()));
+    let last = app(cl(PPOLY_NUM.get(), &[]), &[&last]);
+    let add = |rest: Expr, (k, m): &Term| {
+        let k = mk_int_lit_k(&number(k));
+        let degree = mk_raw_nat_lit(number(&m.degree()));
+        let code = mk_raw_nat_lit(mon_code(b, m));
+        app(cl(PPOLY_ADD.get(), &[]), &[&k, &degree, &code, &rest])
     };
-    terms.into_iter().rev().fold(last, |acc, (k, m)| {
-        app(
-            cl(PPOLY_ADD.get(), &[]),
-            &[
-                &mk_int_lit_k(k),
-                &mk_raw_nat_lit(cs::degree(m)),
-                &mk_raw_nat_lit(packed_code(b, m)),
-                &acc,
-            ],
-        )
-    })
+    p.terms().iter().rev().fold(last, add)
 }
 
 /// `addSummands e acc`: the summands of `e` through additions, subtractions and negations.
@@ -513,28 +459,10 @@ fn add_summands(e: &RingExpr, acc: &mut Vec<RingExpr>) {
     }
 }
 
-/// `packedBal.lastMon? p`: the last monomial of `p`.
-fn last_mon_q(p: &Poly) -> Option<&Mon> {
-    let mut p = p;
-    let mut last = None;
-    while let PolyView::Add { v: m, p: rest, .. } = p.view() {
-        last = Some(m);
-        p = rest;
-    }
-    last
-}
-
-/// `packedBal.countGt p m n`: `n` plus the number of leading terms of `p` greater than `m`.
-fn count_gt(p: &Poly, m: &Mon, mut n: u64) -> u64 {
-    let mut p = p;
-    while let PolyView::Add { v: m2, p: rest, .. } = p.view() {
-        if cs::grevlex(m2, m) != 2 {
-            break;
-        }
-        n += 1;
-        p = rest;
-    }
-    n
+/// `packedBal.countGt p m 0`: the number of leading terms of `p` greater than `m`.
+fn count_gt(p: &Poly, m: &Mon) -> u64 {
+    let terms = p.terms().iter();
+    terms.take_while(|(_, n)| n.grevlex(m).is_gt()).count() as u64
 }
 
 /// `packedBal e`: the kernel should compute the polynomial of `e` with `Expr.toPPB_k` instead of
@@ -546,18 +474,17 @@ pub fn packed_bal(e: &RingExpr) -> bool {
     if ss.len() < 8 {
         return false;
     }
-    let mut acc = Poly::num(Int::from_i64(0));
+    let mut acc = Poly::num(Integer::ZERO);
     let mut acc_cost: u64 = 0;
     let mut total: u64 = 0;
     for s in ss.iter().rev() {
-        let p = cs::to_poly(s.clone());
+        let p = poly_of(s, true, NONE);
         let l = len(&p);
         total += l;
-        acc_cost += l + match last_mon_q(&p) {
-            Some(m) => count_gt(&acc, m, 0),
-            None => 0,
-        };
-        acc = cs::combine(p, acc);
+        // (`lastMon?`)
+        let last = p.terms().last();
+        acc_cost += l + last.map_or(0, |(_, m)| count_gt(&acc, m));
+        acc = p.combine(&acc, NONE, [false; 2]);
     }
     let log2 = (ss.len() as u64).ilog2() as u64;
     acc_cost > total.saturating_mul(log2 + 2)
@@ -723,54 +650,25 @@ pub fn lin_semi_ok(l: &RingExpr, r: &RingExpr) -> bool {
     expr_lin_s(l) <= Nat::small(1) && expr_lin_s(r) <= Nat::small(1)
 }
 
-/// A monomial as a key of the stepwise certificates' memo: Lean's `Hashable Mon` and `BEq Mon`.
-struct MonKey(Mon);
-
-impl PartialEq for MonKey {
-    fn eq(&self, other: &Self) -> bool {
-        use slean_rt::containers::key::Key as _;
-        self.0.key_eq(&other.0)
-    }
-}
-
-impl Eq for MonKey {}
-
-impl std::hash::Hash for MonKey {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        use slean_rt::containers::key::Key as _;
-        state.write_u64(self.0.key_hash());
-    }
-}
-
 /// `StepM`'s state: the memoized `toExpr` of the monomials of the stepwise certificates, which
 /// repeat each other (`StateM (Std.HashMap Mon Expr)`).
 #[derive(Default)]
-pub struct StepMemo(HashMap<MonKey, Expr>);
+pub struct StepMemo(HashMap<Mon, Expr>);
 
 impl StepMemo {
     /// `monE m`.
-    fn mon_e(&mut self, m: &Mon) -> Expr {
-        self.0
-            .entry(MonKey(m.clone()))
-            .or_insert_with(|| mon_expr(&m))
-            .clone()
+    pub fn mon_e(&mut self, m: &Mon) -> Expr {
+        let made = self.0.entry(m.clone()).or_insert_with(|| mon_expr(m));
+        made.clone()
     }
 
     /// `polyE p`.
     pub fn poly_e(&mut self, p: &Poly) -> Expr {
-        let mut terms = Vec::new();
-        let mut p = p;
-        let last = loop {
-            match p.view() {
-                PolyView::Num { k } => break app(cl(POLY_NUM.get(), &[]), &[&mk_int_lit_k(k)]),
-                PolyView::Add { k, v: m, p: rest } => {
-                    terms.push((mk_int_lit_k(k), self.mon_e(m)));
-                    p = rest;
-                }
-            }
-        };
-        terms.into_iter().rev().fold(last, |acc, (k, m)| {
-            app(cl(POLY_ADD.get(), &[]), &[&k, &m, &acc])
+        let last = mk_int_lit_k(&number(p.constant()));
+        let last = app(cl(POLY_NUM.get(), &[]), &[&last]);
+        p.terms().iter().rev().fold(last, |rest, (k, m)| {
+            let (k, m) = (mk_int_lit_k(&number(k)), self.mon_e(m));
+            app(cl(POLY_ADD.get(), &[]), &[&k, &m, &rest])
         })
     }
 
@@ -793,66 +691,40 @@ impl StepMemo {
 pub enum StepMode {
     Ring,
     Semiring,
-    Char(Nat, Expr),
-}
-
-/// `mulTermsC p₁ p₂ c`: the partial products of `p₁ * p₂` in characteristic `c`, as
-/// `Poly.mulTermsC_k`.
-fn mul_terms_c(p1: &Poly, p2: &Poly, c: &Nat) -> Vec<Poly> {
-    let mut out = Vec::new();
-    let mut p1 = p1;
-    loop {
-        match p1.view() {
-            PolyView::Num { k } => {
-                out.push(cs::mul_const_c(k, p2.clone(), c.clone()));
-                return out;
-            }
-            PolyView::Add { k, v: m, p: rest } => {
-                out.push(cs::mul_mon_c(k, m.clone(), p2.clone(), c.clone()));
-                p1 = rest;
-            }
-        }
-    }
+    Char(Natural, Expr),
 }
 
 impl StepMode {
+    /// The characteristic, if it isn't 0.
+    fn modulo(&self) -> Modulo<'_> {
+        match self {
+            StepMode::Char(c, _) => Modulo(Some(c)),
+            _ => NONE,
+        }
+    }
+
     /// `leafPoly e`: the polynomial of a subterm without large products.
     pub fn leaf_poly(&self, e: &RingExpr) -> Poly {
         match self {
-            StepMode::Ring => cs::to_poly(e.clone()),
-            StepMode::Semiring => {
-                slean_init::tactics::init::grind::ring::comm_semiring_adapter::to_poly_s(e.clone())
-            }
-            StepMode::Char(c, _) => cs::expr_to_poly_c(e.clone(), c.clone()),
+            StepMode::Semiring => poly_of_semiring(e, true),
+            _ => poly_of(e, true, self.modulo()),
         }
     }
 
     fn mul(&self, p1: &Poly, p2: &Poly) -> Poly {
-        match self {
-            StepMode::Char(c, _) => cs::poly_mul_c(p1.clone(), p2.clone(), c.clone()),
-            _ => cs::poly_mul(p1.clone(), p2.clone()),
-        }
+        p1.mul_onto(p2, true, self.modulo(), Poly::num(Integer::ZERO))
     }
 
     fn terms(&self, p1: &Poly, p2: &Poly) -> Vec<Poly> {
-        match self {
-            StepMode::Char(c, _) => mul_terms_c(p1, p2, c),
-            _ => mul_terms(p1, p2),
-        }
+        mul_terms(p1, p2, self.modulo())
     }
 
     fn add(&self, p1: &Poly, p2: &Poly) -> Poly {
-        match self {
-            StepMode::Char(c, _) => cs::combine_c(p1.clone(), p2.clone(), c.clone()),
-            _ => cs::combine(p1.clone(), p2.clone()),
-        }
+        p1.combine(p2, self.modulo(), BOTH_HELD)
     }
 
     fn neg(&self, p: &Poly) -> Poly {
-        match self {
-            StepMode::Char(c, _) => cs::mul_const_c(&Int::from_i64(-1), p.clone(), c.clone()),
-            _ => cs::mul_const(&Int::from_i64(-1), p.clone()),
-        }
+        p.mul_const(&Integer::from(-1), self.modulo())
     }
 
     /// `thm u type inst ctx ring semiring char`: the theorem of the mode applied to the carrier,
@@ -865,7 +737,7 @@ impl StepMode {
                 cl(char, &[s.u]),
                 &[
                     s.ty,
-                    &crate::data::vocab::expr::mk_nat_lit(c.clone()),
+                    &crate::data::vocab::expr::mk_nat_lit(number(c)),
                     s.inst,
                     char_inst,
                     s.ctx,

@@ -391,10 +391,12 @@ pub fn mk_model(
     boxed
 )]
 pub fn get_cutsat_assignment_q(goal: &Goal, node: &ENode) -> Result<LOption<Rat>, IoError> {
+    use super::util::{at, var_map};
+    use lean_obj::Value as _;
+    use lean_types::lean::data::persistent_array::PersistentArray;
     use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
-    use lean_types::lean::meta::tactic::grind::types::{
-        GoalApi, GoalStateApi, SolverExtension, SolverExtensionApi,
-    };
+    use lean_types::lean::meta::tactic::grind::types::SolverExtension;
+    use lean_types::{Boxed, BoxedApi as _};
     use slean_rt::containers::PersistentHashMapExt;
     if !node.self_().ptr_eq(node.root()) {
         crate::grind::handles::report_panic(
@@ -414,35 +416,21 @@ pub fn get_cutsat_assignment_q(goal: &Goal, node: &ENode) -> Result<LOption<Rat>
     else {
         return Ok(LOption::none());
     };
-    let Some(st) = ext
-        .id()
-        .to_small()
-        .and_then(|i| goal.to_goal_state().sstates().get(i).cloned())
-    else {
-        crate::grind::handles::report_panic(crate::grind::handles::NO_SOLVER_STATE);
-        return Err(default_error());
-    };
-    let s = lean_types::lean::meta::tactic::grind::arith::cutsat::types::State::from_obj(st);
-    let Some(x) = crate::grind::arith::cutsat::util::var_map(&s)
-        .find(&ExprPtr::mk(e))
-        .cloned()
-    else {
-        return Ok(LOption::none());
-    };
-    // The constraints of an inactive variable are not asserted, so its assignment is meaningless.
-    let active = crate::grind::arith::cutsat::util::at(
-        <lean_types::lean::data::persistent_array::PersistentArray<lean_types::Boxed<bool>> as lean_obj::Value>::cast_ref(
-            s.active(),
-        ),
-        crate::grind::arith::cutsat::util::idx(&x),
-    );
-    if !active.get() {
-        return Ok(LOption::none());
+    let value = super::store::of_goal(goal, |s, values| {
+        let x = var_map(s).find(&ExprPtr::mk(e))?.clone();
+        // The constraints of an inactive variable are not asserted, so its assignment is meaningless.
+        if !at(PersistentArray::<Boxed<bool>>::cast_ref(s.active()), &x).get() {
+            return None;
+        }
+        values.get(&(&x).into()).map(rat::lean_rat)
+    });
+    match value {
+        Some(value) => Ok(LOption::from_option(value)),
+        None => {
+            crate::grind::handles::report_panic(crate::grind::handles::NO_SOLVER_STATE);
+            Err(default_error())
+        }
     }
-    let a = crate::grind::arith::cutsat::util::assignment(&s);
-    let default = <Rat as crate::grind::arith::cutsat::util::Element>::default_element;
-    let v = crate::data::data::persistent_array::get_elem_q(a, &x, default);
-    Ok(LOption::from_option(v))
 }
 
 /// `default : IO.Error`

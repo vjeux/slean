@@ -19,11 +19,7 @@ number-cut	ports/slean-lean/src/data/data/markdown/text.rs	2
 number-cut	ports/slean-lean/src/data/vocab/expr_odb.rs	1
 number-cut	ports/slean-lean/src/elab/deprecated_syntax/format_replacement.rs	1
 number-cut	ports/slean-lean/src/elab/open.rs	1
-number-cut	ports/slean-lean/src/grind/arith/comm_ring/proof.rs	5
-number-cut	ports/slean-lean/src/grind/arith/cutsat/model.rs	1
-number-cut	ports/slean-lean/src/grind/arith/cutsat/proof.rs	2
-number-cut	ports/slean-lean/src/grind/arith/cutsat/search.rs	2
-number-cut	ports/slean-lean/src/grind/arith/cutsat/var.rs	1
+number-cut	ports/slean-lean/src/grind/arith/comm_ring/proof.rs	1
 number-cut	ports/slean-lean/src/grind/hoist.rs	4
 number-cut	ports/slean-lean/src/grind/split_core.rs	1
 number-cut	ports/slean-lean/src/meta/arena.rs	1
@@ -31,8 +27,7 @@ number-cut	ports/slean-lean/src/meta/basic_state.rs	1
 number-cut	ports/slean-lean/src/meta_match/match_/match_eqs.rs	8
 number-cut	ports/slean-lean/src/pp/pp_hand.rs	1
 number-cut	ports/slean-lean/src/server/server/file_worker/semantic_highlighting.rs	2
-number-cut	ports/slean-lean/src/sym/arith/norm.rs	20
-number-cut	ports/slean-lean/src/sym/arith/norm/cert.rs	11
+number-cut	ports/slean-lean/src/sym/arith/norm/cert.rs	3
 number-cut	ports/slean-lean/src/sym/bv_decide/epr/pass.rs	1
 number-cut	ports/slean-lean/src/sym/pattern.rs	2
 number-cut	ports/slean-lean/src/sym/proof_inst_info.rs	1

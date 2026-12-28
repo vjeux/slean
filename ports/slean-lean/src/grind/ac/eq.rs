@@ -9,7 +9,7 @@ use super::util::{
     change, check_max_steps, get_struct, get_term_op_ids, inc_steps, modify_struct_with, read,
     run as acm_run,
 };
-use crate::grind::handles::{self, Res, panic_goal};
+use crate::grind::handles::{self, Res, charge, panic_goal};
 use crate::m;
 use lean_obj::{Nat, Value};
 use lean_types::List;
@@ -66,11 +66,6 @@ fn say(
     }
     let msg = msg(&get_struct(m)?);
     handles::trace(goal(m), cls, |_| Ok(msg))
-}
-
-/// What a step takes in Lean, `n` heartbeats.
-fn charge(n: usize) {
-    slean_leanobj::abi::add_heartbeats(slean_meta_arena::beats::charged(n as u64));
 }
 
 /// What the operator is, which doesn't change while its constraints do.
@@ -217,7 +212,7 @@ fn assert_diseq(m: &mut ACM<'_>, op: Op, c: Diseqn) -> Res<()> {
     if c.lhs == c.rhs {
         return super::proof::set_unsat(m, &c);
     }
-    change(m, |s| s.add_diseq(c));
+    change(m, |s| s.add_diseq(c))?;
     Ok(())
 }
 
@@ -248,7 +243,7 @@ fn add_to_queue(m: &mut ACM<'_>, c: Eqn) -> Res<()> {
     let n = change(m, |s| {
         s.enqueue(c);
         s.queue_len()
-    });
+    })?;
     charge(beats::queued(n.unwrap_or(0)));
     Ok(())
 }
@@ -414,7 +409,7 @@ fn simplify_basis(m: &mut ACM<'_>, op: Op, c: &Eqn) -> Res<()> {
         })?;
         add_to_queue(m, c2)?;
     }
-    change(m, |s| s.set_basis(kept));
+    change(m, |s| s.set_basis(kept))?;
     Ok(())
 }
 
@@ -434,7 +429,7 @@ fn add_to_basis_after_simp(m: &mut ACM<'_>, op: Op, c: Eqn) -> Res<()> {
         charge(beats::based(at));
         basis.insert(at, c);
         s.set_basis(basis);
-    });
+    })?;
     modify_struct_with(m, |s| s.with_recheck(true));
     Ok(())
 }
@@ -495,7 +490,7 @@ pub fn process_new_diseq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
 
 /// `checkDiseqs` (private).
 fn check_diseqs(m: &mut ACM<'_>, op: Op) -> Res<()> {
-    let diseqs = change(m, |s| s.take_diseqs()).unwrap_or_default();
+    let diseqs = change(m, |s| s.take_diseqs())?.unwrap_or_default();
     for c in diseqs.iter() {
         assert_diseq(m, op, Arc::clone(c))?;
         if crate::grind::goal_types::is_inconsistent(goal(m))? {
@@ -624,7 +619,7 @@ fn check_struct(m: &mut ACM<'_>) -> Res<CheckResult> {
         let name = lean_obj::LString::new("ac");
         crate::env::core_m_ops::check_system(handles::core(goal(m)), name)?;
         // `getNext?`
-        let Some(c) = change(m, |s| s.next()).flatten() else {
+        let Some(c) = change(m, |s| s.next())?.flatten() else {
             break;
         };
         charge(beats::next(read(m, |s| s.queue_len())?));

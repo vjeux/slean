@@ -16,11 +16,11 @@
 //! What Lean's code puts in a field and a run of `grind` doesn't (a term in `exprs` that has no node)
 //! stays there: [`fill`] only adds, changes and removes entries of its own.
 
-use crate::grind::ac::store;
 use crate::grind::egraph_store::{Apps, EGraphSlot, HeadIndexKey, root_with, store_in, with_store};
 use crate::grind::goal_types::{GoalStateMut, em_field, gs_field};
 use crate::grind::internalize::HeadIndexOps;
 use crate::grind::types_ematch::PreInstanceOps;
+use crate::meta::arena::OffTheCount;
 use lean_obj::{LArray, Nat, Obj, Value, states};
 use lean_types::List;
 use lean_types::lean::data::persistent_array::PersistentArray;
@@ -29,6 +29,7 @@ use lean_types::lean::expr::Expr;
 use lean_types::lean::head_index::HeadIndex;
 use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
 use lean_types::lean::meta::tactic::grind::homomorphism::{State as HomState, StateApi};
+use lean_types::lean::meta::tactic::grind::order::types::State as OrderState;
 use lean_types::lean::meta::tactic::grind::types::{
     EMatchDiagSource, ENode, Goal, GoalState, GoalStateApi, ParentSet, PreInstance,
     PreInstanceApi as _,
@@ -127,27 +128,6 @@ fn edit(goal: Goal, f: impl FnOnce(GoalState) -> GoalState) -> Goal {
     Goal::from_obj(change(goal.into_obj(), 0, state))
 }
 
-/// The AC solver's state in `gs`, if that has one, and where it stands there.
-fn ac_state(gs: &GoalState) -> Option<(usize, &Obj)> {
-    let states = gs.sstates();
-    let id = super::ac::util::ext_id().min(states.len());
-    states.get(id).map(|s| (id, s))
-}
-
-/// `gs` with its AC solver's state changed by `f`, if that has one for it.
-fn with_ac(gs: GoalState, f: impl FnOnce(&Obj) -> Option<Obj>) -> GoalState {
-    let Some((id, state)) = ac_state(&gs).and_then(|(id, s)| Some((id, f(s)?))) else {
-        return gs;
-    };
-    let mut gs = GoalStateMut::of(gs.into_obj());
-    gs.modify_field(
-        gs_field::SSTATES,
-        |s| s.sstates().as_obj(),
-        |a| LArray::<Obj>::from_obj(a).set(id, state).into_obj(),
-    );
-    GoalState::from_obj(gs.into_obj())
-}
-
 /// `goal` with every Lean field as Lean's `grind` would have it.
 pub(crate) fn fill(goal: Goal) -> Goal {
     match is_filled(goal.to_goal_state()) {
@@ -156,16 +136,13 @@ pub(crate) fn fill(goal: Goal) -> Goal {
     }
 }
 
-/// Whether the store of `gs`, if it has one, has nothing that its Lean fields haven't, nor the AC
-/// solver's.
+/// Whether the store of `gs`, if it has one, has nothing that its Lean fields haven't.
 fn is_filled(gs: &GoalState) -> bool {
-    store_in(gs.enode_map()).is_none_or(|s| !s.is_behind())
-        && ac_state(gs).is_none_or(|(_, s)| !store::is_behind(s))
+    store_in(gs.enode_map()).is_none_or(|s| !s.is_behind() && !s.solvers_are_behind())
 }
 
 /// [`fill`] for a goal's state.
 fn fill_state(gs: GoalState) -> GoalState {
-    let gs = with_ac(gs, |s| store::is_behind(s).then(|| store::fill(s.clone())));
     if is_filled(&gs) {
         return gs;
     }
@@ -174,7 +151,12 @@ fn fill_state(gs: GoalState) -> GoalState {
     gs.modify_field(gs_field::ENODE_MAP, enode_map, |m| {
         std::mem::replace(&mut map, m)
     });
-    let (map, ()) = with_store(map, |entries, s| s.fill_fields(&mut gs, entries));
+    let (map, ()) = with_store(map, |entries, s| {
+        if s.is_behind() {
+            s.fill_fields(&mut gs, entries);
+        }
+        s.fill_solvers(&mut gs);
+    });
     gs.modify_field(gs_field::ENODE_MAP, enode_map, |_| map);
     GoalState::from_obj(gs.into_obj())
 }
@@ -187,12 +169,11 @@ pub(crate) fn take_up(goal: Goal) -> Goal {
     }
 }
 
-/// Whether `gs` can stay as it is: its store and the AC solver's say what its Lean fields do, and nobody
-/// asks for a check of that.
+/// Whether `gs` can stay as it is: its store says what its Lean fields do, and nobody asks for a check of that.
 fn is_taken_up(gs: &GoalState) -> bool {
     !states::crosses_always()
-        && store_in(gs.enode_map()).is_some_and(|s| s.holds(gs))
-        && ac_state(gs).is_none_or(|(_, s)| store::take_up(s, false).is_none())
+        && store_in(gs.enode_map())
+            .is_some_and(|s| s.holds(gs) && s.solvers_hold(gs.sstates().as_slice()))
 }
 
 /// [`take_up`] for a goal's state, such as one of the case splits the goal is in.
@@ -202,14 +183,27 @@ pub(crate) fn take_up_state(gs: GoalState) -> GoalState {
     }
     let check = states::crosses_always();
     let gs = if check { fill_state(gs) } else { gs };
-    let gs = with_ac(gs, |s| store::take_up(s, check));
     let kept = store_in(gs.enode_map()).filter(|s| s.holds(&gs));
     if kept.is_some() && !check {
-        return gs;
+        // (the solvers' states alone: whoever holds the goal's state a second time has the store copied)
+        let states = gs.sstates().clone();
+        let mut gs = GoalStateMut::of(gs.into_obj());
+        gs.modify_field(gs_field::ENODE_MAP, enode_map, |map| {
+            with_store(map, |_, s| s.take_solvers_up(states.as_slice())).0
+        });
+        return GoalState::from_obj(gs.into_obj());
     }
-    let made = EGraphSlot::of_fields(&gs);
+    let mut made = EGraphSlot::of_fields(&gs);
+    // (each solver's constraints are what they were, or are made of its fields when somebody asks)
+    if let Some(of) = store_in(gs.enode_map()) {
+        (made.order, made.linear) = (of.order.clone(), of.linear.clone());
+        (made.cutsat, made.ring) = (of.cutsat.clone(), of.ring.clone());
+        made.ac = of.ac.clone();
+        made.take_solvers_up(gs.sstates().as_slice());
+    }
     if let Some(kept) = kept {
         super::goal_check::assert_same(kept, &made);
+        made.order.check(order_in(gs.sstates().as_slice()));
     }
     let map = root_with(entries_of(gs.enode_map()).clone(), made);
     let mut gs = GoalStateMut::of(gs.into_obj());
@@ -219,6 +213,12 @@ pub(crate) fn take_up_state(gs: GoalState) -> GoalState {
 
 fn enode_map(gs: &GoalState) -> &Obj {
     gs.enode_map()
+}
+
+/// The order solver's state among `states`, if it's there.
+fn order_in(states: &[Obj]) -> Option<&OrderState> {
+    let state = super::order::order_m::ext_id().of(states);
+    state.map(OrderState::cast_ref)
 }
 
 impl EGraphSlot {
@@ -369,6 +369,64 @@ impl EGraphSlot {
         self.note_filled(gs.get(), entries);
     }
 
+    /// Whether a solver has something that its fields haven't.
+    fn solvers_are_behind(&self) -> bool {
+        self.order.is_behind()
+            || self.ac.is_behind()
+            || self.linear.is_behind()
+            || self.cutsat.is_behind()
+            || self.ring.is_behind()
+    }
+
+    /// Whether the solvers' fields in `gs` are as the store left them.
+    fn solvers_hold(&self, s: &[Obj]) -> bool {
+        self.order.holds(order_in(s))
+            && self.ac.holds(s)
+            && self.linear.holds(s)
+            && self.cutsat.holds(s)
+            && self.ring.holds(s)
+    }
+
+    /// Forgets what Lean's code changed of the solvers' fields.
+    fn take_solvers_up(&mut self, states: &[Obj]) {
+        self.order.take_up(order_in(states));
+        self.ac.take_up(states);
+        self.linear.take_up(states);
+        self.cutsat.take_up(states);
+        self.ring.take_up(states);
+    }
+
+    /// The solvers' fields, brought up to the store.
+    fn fill_solvers(&mut self, gs: &mut GoalStateMut) {
+        self.fill_order(gs);
+        self.ac.fill(gs);
+        self.linear.fill(gs);
+        self.cutsat.fill(gs);
+        self.ring.fill(gs);
+    }
+
+    /// The order solver's fields, brought up to the store.
+    fn fill_order(&mut self, gs: &mut GoalStateMut) {
+        if !self.order.is_behind() {
+            return;
+        }
+        let id = super::order::order_m::ext_id();
+        gs.modify_field(
+            gs_field::SSTATES,
+            |s| s.sstates().as_obj(),
+            |a| {
+                let mut a = LArray::<Obj>::from_obj(a);
+                let id = id.min(a.len());
+                if id < a.len() {
+                    let mut m = a.make_mut();
+                    let state = self.order.fill(OrderState::from_obj(m.take(id)));
+                    m.set(id, state.into_obj());
+                }
+                a.into_obj()
+            },
+        );
+    }
+
     /// The entry of `e` in the parents `m`, brought up to `now`, whose first `kept` it has already.
     fn fill_parents(
         &self,
@@ -504,6 +562,8 @@ impl states::StateForm for GoalForm {
         fill(goal)
     }
     fn take_up(goal: Goal) -> Goal {
+        // (what this makes is in Lean before, or never)
+        let _off = OffTheCount::from_here();
         take_up(goal)
     }
 }

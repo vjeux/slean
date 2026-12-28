@@ -959,6 +959,20 @@ const KNOWN: &[(&str, Known)] = &[
         "string_imp.lean",
         Known::Slow("4294967296 written for 10 at 114"),
     ),
+    // Difference-Approved: coordinator, Dec 28 2026. The same, of `Substring.Raw.dropRight`: each step reads a text, and in the editor each read is told
+    // to the server (0.08 µs a step). Stock Lean is through after 8.6 s; as a file both take 8.
+    (
+        "string_imp2.lean",
+        Known::Slow("4294967296 written for 4 at 1849; '\\t' inserted at 176"),
+    ),
+    // Difference-Approved: coordinator, Dec 28 2026. A definition by recursion on a number of 100,000 or more, unfolded until the heartbeats end it: since
+    // `b70aff832e` most of the time goes into reading the local context's variables again for each question (perf-meta). Stock Lean and 1.25.0 end after 20 s.
+    // The entries go with the repair.
+    (
+        "4673.lean",
+        Known::Slow("18446744073709551617 written for 0 at 337"),
+    ),
+    ("4673.lean", Known::Slow("4294967296 written for 0 at 337")),
 ];
 
 /// Whether slean's answer to the mistake `edit` in `file` differs from the reference's in what is [`KNOWN`] of the file, and in nothing else.

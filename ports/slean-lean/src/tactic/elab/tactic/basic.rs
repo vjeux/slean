@@ -1851,12 +1851,6 @@ pub mod exports {
         t.without_recover(|t| run(t, x))
     }
 
-    pub fn with_suppressed_messages(t: &mut TacticM<'_>, x: Obj) -> TacticResult<Obj> {
-        crate::tactic::init_ports();
-        let x = Closure::from_obj(x);
-        super::with_suppressed_messages(t, |t| run(t, x))
-    }
-
     pub fn throw_or_log_error_at(
         t: &mut TacticM<'_>,
         r: &Syntax,

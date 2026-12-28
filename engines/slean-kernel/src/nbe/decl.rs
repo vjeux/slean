@@ -496,9 +496,10 @@ pub struct Worker<
     blk: Option<Box<Vk<'a, true, FLAT, L>>>,
     store: &'a Frozen,
     env: &'a Env<'a>,
-    /// What the block checker is made with ([`Worker::set_limits`], [`Worker::set_stack_room`],
+    /// What the block checker is made with ([`Worker::set_limits`], [`Worker::set_texts`], [`Worker::set_stack_room`],
     /// [`Worker::set_theorem_values`], [`Worker::count_unfolds`]).
     limits: super::Limits<'a>,
+    texts: bool,
     stack_room: Option<usize>,
     theorem_values: Option<crate::TheoremSource>,
     counting: bool,
@@ -547,6 +548,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             store,
             env,
             limits: super::Limits::default(),
+            texts: true,
             stack_room: None,
             theorem_values: None,
             counting: false,
@@ -565,6 +567,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             // Its forms are read back, and go into the constants that it makes: with the names that Lean's have ([`Vk::keeps_all`]).
             b.keeps_all = true;
             b.set_limits(self.limits);
+            b.set_texts(self.texts);
             if let Some(room) = self.stack_room {
                 b.set_stack_room(room);
             }
@@ -676,6 +679,15 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             b.set_limits(limits);
         }
         self.limits = limits;
+    }
+
+    /// Whether the checks that follow may take a text apart ([`Vk::set_texts`]).
+    pub(super) fn set_texts(&mut self, may: bool) {
+        self.vk.set_texts(may);
+        if let Some(b) = self.blk.as_mut() {
+            b.set_texts(may);
+        }
+        self.texts = may;
     }
 
     /// Declares the room left on the current thread's stack.

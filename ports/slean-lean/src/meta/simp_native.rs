@@ -1716,7 +1716,6 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                 // (A hypothesis is read once it's asked for: `grind` calls with thousands of them.)
                 let st = &mut chk.st;
                 chk.ctx.dec.on_demand(|dec| dec.collect(st, &[id]));
-                let base_lctx = chk.ctx.question_lctx(&mut chk.st);
                 let (mdecls, ids) = chk.ctx.take_mvar_decls(&mut chk.st);
                 let ldecls = std::mem::take(&mut chk.ctx.dec.lmvars);
                 let (depth, level_assign_depth) = {
@@ -1742,7 +1741,6 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                 }
                 chk.ctx.mvar_ids = ids;
                 chk.ctx.arena.counters = super::counters(&before.mctx);
-                chk.ctx.arena.base_lctx = base_lctx;
                 {
                     use lean_types::init::meta_types::NameGeneratorApi as _;
                     let prefix = chk.ctx.name_id(&mut chk.st, before.ngen.name_prefix());

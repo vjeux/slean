@@ -2,16 +2,30 @@
 //! form (`num` and `den` coprime, `den > 0`), with Lean's normalizing arithmetic.
 //!
 //! A reduced fraction is unique, so each result is the one Lean's definition builds; the port
-//! follows Lean's steps (the gcd shortcuts of `Rat.add`, `Rat.sub` and `Rat.mul`) all the same.
+//! follows Lean's steps (the gcd shortcuts of `Rat.add`, `Rat.sub` and `Rat.mul`) all the same. The engine
+//! has such a number in its own form ([`slean_base::rational`]).
 
 use crate::arith::num::{int, int_pow, is_neg, is_zero, nat, of_nat, sign};
 use lean_obj::{Int, Nat, Obj, Value};
-use lean_types::init::data::rat::basic::{Rat, RatApi};
+use lean_types::init::data::rat::basic::Rat;
+use lean_types::prelude::*;
+use slean_base::number::{Integer, Natural};
+use slean_base::rational::Rational;
 use std::cmp::Ordering;
 
 /// `{ num, den }`, already reduced.
 fn mk(num: Int, den: Nat) -> Rat {
     Rat::mk(num, den)
+}
+
+/// `r` in the engine's form.
+pub fn rational(r: &Rat) -> Rational {
+    Rational::of_parts(Integer::from(r.num()), Natural::from(r.den()))
+}
+
+/// `r` as Lean has it.
+pub fn lean_rat(r: &Rational) -> Rat {
+    mk(Int::from(r.numerator()), Nat::from(r.denominator()))
 }
 
 /// `Rat.maybeNormalize num den g`: `{ num, den }` if `g = 1`, else both divided by `g`.
@@ -149,10 +163,11 @@ fn add_sub(a: &Rat, b: &Rat, op: fn(&Int, &Int) -> Int) -> Rat {
         );
         return mk(num, a.den().mul(b.den()));
     }
-    let den = a.den().div(&g).mul(b.den());
+    let ad = a.den().div(&g);
+    let den = ad.mul(b.den());
     let num = op(
         &a.num().mul(&of_nat(&b.den().div(&g))),
-        &b.num().mul(&of_nat(&a.den().div(&g))),
+        &b.num().mul(&of_nat(&ad)),
     );
     let g1 = num.nat_abs().gcd(&g);
     maybe_normalize(num, den, &g1)

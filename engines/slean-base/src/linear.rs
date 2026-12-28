@@ -1,14 +1,17 @@
-//! `Int.Internal.Linear.Poly` (Lean v4.36.0's `src/Init/Data/Int/Linear.lean`) and the operations on it, there, in
+//! `Int.Internal.Linear.Poly` (Lean v4.37.0's `src/Init/Data/Int/Linear.lean`) and the operations on it, there, in
 //! `src/Lean/Meta/Tactic/Simp/Arith/Int/Simp.lean` and in `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/`. A polynomial is a chain of terms, each a
 //! coefficient and a variable, with a number at its end. Here the terms stand in one block, as [`crate::linarith`]'s do, and the number beside
 //! it. Each function gives, on its block, what Lean's gives on the chain that it stands for, whatever is in it: terms in no order, a variable
-//! twice, a coefficient that's 0.
+//! twice, a coefficient that's 0. It counts the numbers that it makes, too, where they're objects in Lean
+//! ([`heartbeats`](crate::heartbeats)).
 //!
 //! **A variable is any natural number** (spec 002 FR35), a coefficient any integer.
 
+use crate::heartbeats::{as_int, int, nat, nat_abs};
 pub use crate::linarith::Term;
-use crate::linarith::{Poly as Row, combine_multiples};
+use crate::linarith::{Poly as Row, combine_multiples, times};
 use crate::number::{Integer, Natural};
+use crate::rational::Rational;
 
 /// `hugeFuel`
 const HUGE_FUEL: usize = 100_000_000;
@@ -38,12 +41,41 @@ pub enum Node<E> {
 
 /// `cdiv a b`: the least integer that's no less than `a / b`, for a `b` above 0; `-((-a) / b)` for any.
 pub fn cdiv(a: &Integer, b: &Integer) -> Integer {
-    -(-a).ediv_emod(b).0
+    int(-int(int(-a).ediv_emod(b).0))
+}
+
+/// `cmod a b`: `-((-a) % b)`, what [`cdiv`] leaves.
+pub fn cmod(a: &Integer, b: &Integer) -> Integer {
+    int(-int(int(-a).ediv_emod(b).1))
+}
+
+/// `Int.bmod x m`: `x` modulo `m`, by the number nearest to 0.
+fn bmod(x: &Integer, m: &Integer) -> Integer {
+    let r = int(x.ediv_emod(m).1);
+    let half = int(int(m + &Integer::ONE).ediv_emod(&Integer::from(2)).0);
+    if r < half { r } else { int(r - m.clone()) }
 }
 
 /// `gcd a b`: `Int.ofNat (Int.gcd a b)`
 fn gcd(a: &Integer, b: &Integer) -> Integer {
-    a.magnitude().gcd(b.magnitude()).into()
+    let g = nat(nat_abs(a).gcd(nat_abs(b)));
+    as_int(&g).clone().into()
+}
+
+/// `gcdExt a b` (Lean's `src/Lean/Meta/Tactic/Grind/Arith/Util.lean`): `(g, α, β)` with `g = gcd a b ≥ 0` and `g = α*a + β*b`.
+pub fn gcd_ext(a: &Integer, b: &Integer) -> (Integer, Integer, Integer) {
+    let (mut a, mut b, mut quotients) = (a.clone(), b.clone(), Vec::new());
+    while !b.is_zero() {
+        let (q, r) = a.ediv_emod(&b);
+        quotients.push(int(q));
+        (a, b) = (b, int(r));
+    }
+    let g = Integer::from(as_int(nat_abs(&a)).clone());
+    let (mut alpha, mut beta) = (a.ediv_emod(&g).0, Integer::ZERO);
+    for q in quotients.into_iter().rev() {
+        (alpha, beta) = (beta.clone(), int(alpha - int(q * beta)));
+    }
+    (g, alpha, beta)
 }
 
 impl Poly {
@@ -60,13 +92,14 @@ impl Poly {
         let mut todo = vec![(Integer::ONE, e)];
         while let Some((k, e)) = todo.pop() {
             match view(e) {
-                Node::Num(l) => constant = constant + k * l,
+                // (its sum isn't counted: Lean adds the numbers from the last one on)
+                Node::Num(l) => constant = constant + int(k * l),
                 Node::Var(x) => terms.push((k, x)),
-                Node::Neg(a) => todo.push((-k, a)),
+                Node::Neg(a) => todo.push((int(-k), a)),
                 Node::Add(a, b) => todo.extend([(k.clone(), b), (k, a)]),
-                Node::Sub(a, b) => todo.extend([(-&k, b), (k, a)]),
+                Node::Sub(a, b) => todo.extend([(int(-&k), b), (k, a)]),
                 Node::Mul(l, _) if l.is_zero() => {}
-                Node::Mul(l, a) => todo.push((k * l, a)),
+                Node::Mul(l, a) => todo.push((int(k * l), a)),
             }
         }
         Poly::new(terms, constant)
@@ -106,7 +139,7 @@ impl Poly {
 
     /// `addConst`
     pub fn add_const(&self, k: &Integer) -> Poly {
-        let (row, constant) = (self.row.clone(), k + &self.constant);
+        let (row, constant) = (self.row.clone(), int(k + &self.constant));
         Poly { row, constant }
     }
 
@@ -127,25 +160,30 @@ impl Poly {
 
     /// `combine' fuel p₁ p₂`
     fn combine_fuel(&self, other: &Poly, fuel: usize) -> Poly {
-        let one = &Integer::ONE;
-        self.combine_times(one, other, one, fuel)
+        self.combine_times(None, other, None, fuel)
     }
 
-    /// `p₁.mul k |>.combine' fuel (p₂.mul l)`
-    fn combine_times(&self, k: &Integer, other: &Poly, l: &Integer, fuel: usize) -> Poly {
+    /// `p₁.mul k |>.combine' fuel (p₂.mul l)`; `None` is no `mul`.
+    fn combine_times(
+        &self,
+        k: Option<&Integer>,
+        other: &Poly,
+        l: Option<&Integer>,
+        fuel: usize,
+    ) -> Poly {
         let row = combine_multiples(self.terms(), k, other.terms(), l, fuel);
-        let constant = k * &self.constant + l * &other.constant;
+        let constant = int(times(k, &self.constant) + times(l, &other.constant));
         Poly { row, constant }
     }
 
     /// `p₁.mul k |>.combine (p₂.mul l)`: what each rule makes of two constraints.
     pub fn combine_multiples(&self, k: &Integer, other: &Poly, l: &Integer) -> Poly {
-        self.combine_times(k, other, l, HUGE_FUEL)
+        self.combine_times(Some(k), other, Some(l), HUGE_FUEL)
     }
 
     /// `mul p k`
     pub fn mul(&self, k: &Integer) -> Poly {
-        let (row, constant) = (self.row.mul(k), k * &self.constant);
+        let (row, constant) = (self.row.mul(k), int(k * &self.constant));
         Poly { row, constant }
     }
 
@@ -153,6 +191,14 @@ impl Poly {
     pub fn div(&self, k: &Integer) -> Poly {
         let (row, constant) = (self.row.div(k), cdiv(&self.constant, k));
         Poly { row, constant }
+    }
+
+    /// `bmodCoeffs m p`: the coefficients and the number modulo `m`, each the one nearest to 0, without the terms whose coefficient is 0 then.
+    pub fn bmod_coeffs(&self, m: &Natural) -> Poly {
+        let m = Integer::from(as_int(m).clone());
+        let each = self.terms().iter().map(|(k, x)| (bmod(k, &m), x.clone()));
+        let terms = each.filter(|(k, _)| !k.is_zero()).collect();
+        Poly::new(terms, bmod(&self.constant, &m))
     }
 
     /// `.add k x p`: the first term, and those behind it.
@@ -190,12 +236,22 @@ impl Poly {
 
     /// `gcdCoeffs' p`: of the coefficients, and 1 where there's none.
     pub fn gcd_of_coeffs(&self) -> Natural {
-        self.row.gcd_coeffs()
+        let Some(((k, _), rest)) = self.terms().split_first() else {
+            return Natural::ONE;
+        };
+        let mut g = nat_abs(k).clone();
+        for (k, _) in rest {
+            if g == Natural::ONE {
+                break;
+            }
+            g = nat(g.gcd(nat_abs(k)));
+        }
+        g
     }
 
     /// `isUnsatDvd k p`
     pub fn is_unsat_dvd(&self, k: &Integer) -> bool {
-        !self.constant.ediv_emod(&self.gcd_coeffs(k)).1.is_zero()
+        !int(self.constant.ediv_emod(&self.gcd_coeffs(k)).1).is_zero()
     }
 
     /// `leadCoeff`: 1 where there's no term.
@@ -224,18 +280,35 @@ impl Poly {
         self.row.check_coeffs()
     }
 
-    /// `eqCoeffs p₁ p₂ neg`: the same terms, or with `neg` the same with each coefficient negated.
-    pub fn eq_coeffs(&self, other: &Poly, neg: bool) -> bool {
-        if !neg {
-            return self.row == other.row;
-        }
-        let (a, b) = (self.terms(), other.terms());
-        a.len() == b.len() && a.iter().zip(b).all(|((k, x), (l, y))| *k == -l && x == y)
-    }
-
     /// `isNegEq p₁ p₂`: `p₁` is `-p₂`.
     pub fn is_neg_eq(&self, other: &Poly) -> bool {
-        self.eq_coeffs(other, true) && self.constant == -&other.constant
+        let (a, b) = (self.terms(), other.terms());
+        let is_minus = |((k, x), (l, y)): (&Term, &Term)| *k == int(-l) && x == y;
+        a.len() == b.len()
+            && a.iter().zip(b).all(is_minus)
+            && self.constant == int(-&other.constant)
+    }
+
+    /// `eval?`: its value where `of` gives those of the variables; `None`: one of them has none.
+    pub fn eval<'v>(&self, of: impl Fn(&Natural) -> Option<&'v Rational>) -> Option<Rational> {
+        self.value(self.terms(), of)
+    }
+
+    /// `tail.eval?`
+    pub fn eval_rest<'v>(&self, of: impl Fn(&Natural) -> Option<&'v Rational>) -> Option<Rational> {
+        self.value(self.terms().get(1..).unwrap_or_default(), of)
+    }
+
+    fn value<'v>(
+        &self,
+        terms: &[Term],
+        of: impl Fn(&Natural) -> Option<&'v Rational>,
+    ) -> Option<Rational> {
+        let mut sum = Rational::ZERO;
+        for (k, x) in terms {
+            sum = sum + &Rational::from(k.clone()) * of(x)?;
+        }
+        Some(sum + Rational::from(self.constant.clone()))
     }
 
     /// `pickVarToElim?`
@@ -346,6 +419,23 @@ mod tests {
             }
         }
 
+        pub fn bmod_coeffs(m: &Natural, p: &P) -> P {
+            // (`(m + 1) / 2` of an `m` above 0)
+            let bmod = |x: &Integer| {
+                let m = Integer::from(m.clone());
+                let r = x.ediv_emod(&m).1;
+                let half = (&m + &Integer::ONE).ediv_emod(&2.into()).0;
+                if r < half { r } else { r - m }
+            };
+            match p {
+                Num(k) => Num(bmod(k)),
+                Add(k, v, p) => match (bmod(k), bmod_coeffs(m, p)) {
+                    (k, p) if k.is_zero() => p,
+                    (k, p) => add(k, v.clone(), p),
+                },
+            }
+        }
+
         pub fn gcd_coeffs(p: &P, k: Integer) -> Integer {
             match p {
                 Num(_) => k,
@@ -439,6 +529,8 @@ mod tests {
                 p.div(&k),
                 lean::map(&a, &|l| l.ediv_emod(&k).0, &|l| cdiv(l, &k)),
             );
+            let m = Natural::from(r.below(9) as u64);
+            is(p.bmod_coeffs(&m), lean::bmod_coeffs(&m, &a));
             assert_eq!(p.gcd_coeffs(&k), lean::gcd_coeffs(&a, k.clone()));
             for q in [&q, &p.mul(&Integer::from(-1)), &p] {
                 assert_eq!(p.is_neg_eq(q), lean::is_neg_eq(&a, &lean::chain(q)));

@@ -16,7 +16,6 @@ use crate::m;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::monad::MonadHandle;
 use lean_types::init::grind::ordered::linarith::Expr as LinExpr;
-use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::meta::tactic::grind::arith::linear::of_nat_module::Context as NatContext;
 use lean_types::lean::meta::tactic::grind::arith::linear::types::Struct;
@@ -512,6 +511,3 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: &LOption<Expr>) -> Res<()
     )?;
     Ok(())
 }
-
-#[allow(dead_code)]
-fn _n(_: Name) {}

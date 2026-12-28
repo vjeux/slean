@@ -223,12 +223,46 @@ pub fn closure_infos_lazy(closure: &[ClosureModule]) -> Result<ClosureInfos> {
     })
 }
 
+/// Declaration records, each with the module that declares it. Whoever puts one elsewhere takes its module along: nobody has the records alone
+/// but to read them (GitHub #66: two lists were made side by side, and then the records of one were moved; the check went by another module than
+/// a record's own, and left out what a module that nobody asked about had not declared).
+#[derive(Default)]
+pub struct DeclsOfModules {
+    decls: Vec<ExportDecl>,
+    /// Each record's, by its place.
+    module_of: Vec<u32>,
+}
+
+impl DeclsOfModules {
+    /// `decls`, the records of module `m`, behind the others.
+    pub fn extend(&mut self, m: u32, decls: Vec<ExportDecl>) {
+        self.module_of.extend(std::iter::repeat_n(m, decls.len()));
+        self.decls.extend(decls);
+    }
+
+    /// Record `k`, one of these, and its module.
+    pub fn at(&self, k: usize) -> (&ExportDecl, u32) {
+        (&self.decls[k], self.module_of[k])
+    }
+
+    /// Each record with its module.
+    pub fn with_modules(&self) -> impl Iterator<Item = (&ExportDecl, u32)> {
+        self.decls.iter().zip(self.module_of.iter().copied())
+    }
+}
+
+/// The records.
+impl std::ops::Deref for DeclsOfModules {
+    type Target = [ExportDecl];
+    fn deref(&self) -> &[ExportDecl] {
+        &self.decls
+    }
+}
+
 /// Declaration records in the kernel's order ([`order_decls`]).
 pub struct OrderedDecls {
-    /// Declaration records in an order where each refers only to earlier ones.
-    pub decls: Vec<ExportDecl>,
-    /// For each record, the index of its module.
-    pub module_of: Vec<u32>,
+    /// Declaration records in an order where each refers only to earlier ones, each with the index of its module.
+    pub decls: DeclsOfModules,
     /// Constants seen again in a later module (Lean keeps one; so does `decls`), with the
     /// module that repeats them.
     pub duplicates: Vec<(NameId, u32)>,
@@ -281,7 +315,7 @@ pub fn order_decls(
     }
 
     // Per module: records, then a depth-first order by same-module references.
-    let rests_on = RestsOn::new(&mut store.local());
+    let rests_on = RestsOn::new(&mut store.local(), |n| owner.contains_key(&n));
     let per_module: Vec<Vec<ExportDecl>> =
         slean_base::concurrency::par_map(infos.len(), |mi| -> Result<Vec<ExportDecl>> {
             let cs = &infos[mi];
@@ -451,7 +485,7 @@ pub fn order_decls(
                 let has_its_own = has_its_own || !replayed(&unit.decl);
                 let mut own: FxHashSet<NameId> = FxHashSet::default();
                 for &ci in &unit.members {
-                    rests_on.of(store, &kernel[ci], &mut visited, &mut refs);
+                    rests_on.needs(store, &kernel[ci], &mut visited, &mut refs);
                     outside_refs(mi, ci, &mut refs);
                     own.extend(has_its_own.then(|| kernel[ci].name()));
                     // Members of an unsafe or partial mutual block see each other. (A safe definition's `all` says nothing of what
@@ -539,17 +573,11 @@ pub fn order_decls(
         .into_iter()
         .collect::<Result<_>>()?;
 
-    let mut decls = Vec::new();
-    let mut module_of = Vec::new();
-    for (mi, ds) in per_module.into_iter().enumerate() {
-        module_of.extend(std::iter::repeat_n(mi as u32, ds.len()));
-        decls.extend(ds);
+    let mut decls = DeclsOfModules::default();
+    for (mi, ds) in (0..).zip(per_module) {
+        decls.extend(mi, ds);
     }
-    Ok(OrderedDecls {
-        decls,
-        module_of,
-        duplicates,
-    })
+    Ok(OrderedDecls { decls, duplicates })
 }
 
 #[cfg(test)]
@@ -648,6 +676,14 @@ mod tests {
         }
     }
 
+    fn names_with_modules(decls: &DeclsOfModules) -> Vec<(NameId, u32)> {
+        let name = |d: &ExportDecl| match d {
+            ExportDecl::Constant(c) => c.name(),
+            _ => panic!("unexpected export decl"),
+        };
+        (decls.with_modules().map(|(d, m)| (name(d), m))).collect()
+    }
+
     /// spec 014 FR16: a module's quotient constants come in the order in which the kernel wants them, whatever their types name, and each record keeps
     /// its module, also where `Quot` is in a later one (GitHub #66).
     #[test]
@@ -689,15 +725,7 @@ mod tests {
             vec![quot(q_ty, decl::QuotKind::Type)],
         ];
         let ordered = order_decls(&store, &modules, &|_, _, _| {}, &|_| true).unwrap();
-        let got: Vec<(NameId, u32)> = ordered
-            .decls
-            .iter()
-            .zip(&ordered.module_of)
-            .map(|(d, &m)| match d {
-                ExportDecl::Constant(c) => (c.name(), m),
-                _ => panic!("unexpected export decl"),
-            })
-            .collect();
+        let got = names_with_modules(&ordered.decls);
         assert_eq!(got, vec![(q_mk, 0), (boom, 1), (other, 2), (q_ty, 3)]);
 
         // Intra-module: `Quot` still moves before `Quot.mk` within the same module.
@@ -706,15 +734,7 @@ mod tests {
             quot(q_ty, decl::QuotKind::Type),
         ]];
         let ordered = order_decls(&store, &same_module, &|_, _, _| {}, &|_| true).unwrap();
-        let names: Vec<(NameId, u32)> = ordered
-            .decls
-            .iter()
-            .zip(&ordered.module_of)
-            .map(|(d, &m)| match d {
-                ExportDecl::Constant(c) => (c.name(), m),
-                _ => panic!("unexpected export decl"),
-            })
-            .collect();
+        let names = names_with_modules(&ordered.decls);
         assert_eq!(names, vec![(q_ty, 0), (q_mk, 0)]);
     }
 }

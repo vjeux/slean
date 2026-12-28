@@ -420,6 +420,16 @@ const KINDS: &[Kind] = &[
     ("questions", 1500, |n| {
         each(n, |i| format!("#check Nat.add {i}\n"))
     }),
+    // (each of them stands below all the variables and asks for none)
+    ("questions below variables", 80_000, |n| {
+        format!(
+            "import Lean\nopen Lean Meta\nset_option maxHeartbeats 0\ndef f (n : Nat) : Nat := n + 1\nrun_meta\n  \
+             let nat := mkConst ``Nat\n  let mut l : LocalContext := {{}}\n  \
+             for i in [0:{n}] do l := l.mkLocalDecl ⟨.num `v i⟩ `x nat\n  for i in [0:{n} / 5] do\n    \
+             withLCtx (l.mkLocalDecl ⟨.num `w i⟩ `y nat) #[] do\n      \
+             discard <| whnf (mkApp (mkConst ``f) (mkRawNatLit i))\n"
+        )
+    }),
     ("evaluations", 200, |n| {
         each(n, |i| format!("#eval {i} + 1\n"))
     }),
@@ -1040,7 +1050,7 @@ mod tests {
             // (these say how often in a number)
             let twice = two.len() * 10 >= one.len() * 18 && two.len() * 10 <= one.len() * 26;
             assert!(
-                twice || ["a loop", "cases for grind"].contains(kind),
+                twice || ["a loop", "cases for grind", "questions below variables"].contains(kind),
                 "{kind}: {} and {}",
                 one.len(),
                 two.len()

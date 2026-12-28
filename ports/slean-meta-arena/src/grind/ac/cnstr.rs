@@ -1,9 +1,10 @@
-//! `EqCnstr` and `DiseqCnstr` (Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/AC/Types.lean`): equations and disequalities between sequences,
+//! `EqCnstr` and `DiseqCnstr` (Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/AC/Types.lean`): equations and disequalities between sequences,
 //! each with its proof as data, and the rules of `AC/Eq.lean` that make one of another.
 //!
 //! A constraint never changes, and whoever names it has a reference to it: the goal's state, its copies at a split, and the proofs of
 //! others. What a given one is between, `G`, is the caller's.
 
+use crate::grind::named::{Named, Names, free};
 use slean_base::ac::{Beside, Seq};
 use slean_base::sync::Arc;
 use slean_term::Natural;
@@ -126,32 +127,99 @@ impl<G> Why<G, DiseqCnstr<G>> {
     }
 }
 
-// A chain of proofs can be long, and each freed inside the one before would need a deep stack: so whoever frees one takes it apart, and
-// those that nobody else names one after the other.
+/// A constraint of either kind.
+pub enum AnyCnstr<G> {
+    /// `EqCnstr`
+    Eq(EqRef<G>),
+    /// `DiseqCnstr`
+    Diseq(DiseqRef<G>),
+}
 
-impl<G> Drop for EqCnstr<G> {
-    fn drop(&mut self) {
-        let take = |c: &mut EqCnstr<G>| std::mem::replace(&mut c.why, EqWhy::Common(Why::Gone));
-        let mut left = vec![take(self)];
-        while let Some(why) = left.pop() {
-            let named = why.named().map(|c| c.cloned());
-            drop(why);
-            let own = named.into_iter().flatten().filter_map(Arc::into_inner);
-            left.extend(own.map(|mut c| take(&mut c)));
+impl<G> Clone for AnyCnstr<G> {
+    fn clone(&self) -> Self {
+        match self {
+            AnyCnstr::Eq(c) => AnyCnstr::Eq(Arc::clone(c)),
+            AnyCnstr::Diseq(c) => AnyCnstr::Diseq(Arc::clone(c)),
         }
     }
 }
 
-impl<G> Drop for DiseqCnstr<G> {
-    fn drop(&mut self) {
-        let take = |c: &mut DiseqCnstr<G>| std::mem::replace(&mut c.why, Why::Gone);
-        let mut next = Some(take(self));
-        while let Some(why) = next {
-            let of = why.named().1.cloned();
-            drop(why);
-            next = of.and_then(Arc::into_inner).map(|mut c| take(&mut c));
+impl<G> EqWhy<G> {
+    fn cnstrs(&self) -> Named<AnyCnstr<G>> {
+        let named = self.named().into_iter().flatten();
+        named.map(|c| AnyCnstr::Eq(Arc::clone(c))).collect()
+    }
+}
+
+impl<G> Why<G, DiseqCnstr<G>> {
+    fn cnstrs(&self) -> Named<AnyCnstr<G>> {
+        let (by, of) = self.named();
+        let by = by.map(|c| AnyCnstr::Eq(Arc::clone(c)));
+        let of = of.map(|c| AnyCnstr::Diseq(Arc::clone(c)));
+        by.into_iter().chain(of).collect()
+    }
+}
+
+impl<G> Names for AnyCnstr<G> {
+    fn at(&self) -> usize {
+        match self {
+            AnyCnstr::Eq(c) => Arc::as_ptr(c).addr(),
+            AnyCnstr::Diseq(c) => Arc::as_ptr(c).addr(),
         }
     }
+
+    fn named(&self) -> Named<AnyCnstr<G>> {
+        match self {
+            AnyCnstr::Eq(c) => c.why.cnstrs(),
+            AnyCnstr::Diseq(c) => c.why.cnstrs(),
+        }
+    }
+
+    fn into_named(self) -> Named<AnyCnstr<G>> {
+        // (its proof comes out, and it's freed with none)
+        match self {
+            AnyCnstr::Eq(c) => Arc::into_inner(c).map_or(Named::new(), |mut c| {
+                std::mem::replace(&mut c.why, EqWhy::Common(Why::Gone)).cnstrs()
+            }),
+            AnyCnstr::Diseq(c) => Arc::into_inner(c).map_or(Named::new(), |mut c| {
+                std::mem::replace(&mut c.why, Why::Gone).cnstrs()
+            }),
+        }
+    }
+}
+
+impl<G> AnyCnstr<G> {
+    /// What it's given by.
+    pub fn given(&self) -> Option<&G> {
+        match self {
+            AnyCnstr::Eq(c) => match &c.why {
+                EqWhy::Common(Why::Given(g)) => Some(g),
+                _ => None,
+            },
+            AnyCnstr::Diseq(c) => match &c.why {
+                Why::Given(g) => Some(g),
+                _ => None,
+            },
+        }
+    }
+}
+
+macro_rules! taken_apart {
+    ($($kind:ident: $gone:expr;)*) => { $(
+        impl<G> Drop for $kind<G> {
+            fn drop(&mut self) {
+                let why = std::mem::replace(&mut self.why, $gone);
+                let named = why.cnstrs();
+                drop(why);
+                free(named);
+            }
+        }
+    )* };
+}
+
+taken_apart! {
+    EqCnstr: EqWhy::Common(Why::Gone);
+    DiseqCnstr: Why::Gone;
 }
 
 /// What both kinds of constraint have: the functions that `gen_cnstr_fns` writes for each.

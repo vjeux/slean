@@ -14,7 +14,6 @@ use crate::data::vocab::expr::app_fn_bang as v_app_fn;
 use crate::sym::arith::types::{get_arith_state, modify_arith_state};
 use crate::sym::sym_m::{lean_panic, share_common};
 use lean_obj::{LArray, Nat, Value};
-use lean_types::init::grind::ring::field_solver::PolyQApi;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::sym::arith::norm::{
@@ -290,13 +289,21 @@ use crate::sym::arith::functions::{
     app, cl, get_int_cast_fn, get_inv_fn, get_mul_fn, get_mul_fn_p, get_nat_cast_fn,
     get_nat_cast_fn_p, get_neg_fn, get_pow_fn,
 };
+use crate::sym::arith::safe_poly::Config;
+use crate::sym::arith::var_rename::{renamed_mon, vars_of_mon};
 use crate::sym::expr_match::safe::{app_of, spine, spine_m};
 use crate::sym::lit_values::{get_int_value, get_nat_value};
 use crate::sym::sym_m::share;
 use lean_obj::Int;
-use lean_types::init::grind::ring::comm_solver::{Mon, Poly, PolyView};
+use lean_types::init::grind::ring::comm_solver::Poly as LPoly;
 use lean_types::init::prelude::Name;
 use lean_types::lean::level::Level;
+use lean_types::lean::meta::tactic::grind::var_rename::VarRename;
+use slean_base::heartbeats::{as_int, int, nat, nat_abs};
+use slean_base::number::{Integer, Natural};
+use slean_base::ring::{Modulo, Mon, Poly, Term};
+use slean_init::tactics::init::grind::ring::comm_solver::{number, poly_of, terms_of};
+use slean_init::tactics::init::grind::ring::field_solver::{cancel_invs, to_poly_q};
 
 names! {
     NAT = "Nat";
@@ -946,31 +953,10 @@ pub fn get_inv_vars(d: &mut NormM<'_>, vars: &[Expr]) -> Res<Vec<(Nat, Nat)>> {
     Ok(invs)
 }
 
-/// `sharesMonomial p x y` (private): a monomial of `p` contains both `x` and `y`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.sharesMonomial",
-    boxed
-)]
-pub fn shares_monomial(p: &Poly, x: &Nat, y: &Nat) -> bool {
-    let mut cur = p.clone();
-    loop {
-        let next = match cur.view() {
-            PolyView::Num { .. } => return false,
-            PolyView::Add { v, p, .. } => {
-                if !degree_of(v, x).is_zero() && !degree_of(v, y).is_zero() {
-                    return true;
-                }
-                p.clone()
-            }
-            PolyView::_Phantom(..) => unreachable!(),
-        };
-        cur = next;
-    }
-}
-
-/// `m.degreeOf x`.
-fn degree_of(m: &Mon, x: &Nat) -> Nat {
-    slean_init::tactics::init::grind::ring::comm_solver::degree_of(m, x)
+/// Whether a monomial of `p` has both `x` and `y`.
+fn has_both(p: &Poly, x: &Natural, y: &Natural) -> bool {
+    let has = |m: &Mon, x| !m.degree_of(x).is_zero();
+    p.terms().iter().any(|(_, m)| has(m, x) && has(m, y))
 }
 
 /// `invAtomPairs vars p` (private): the pairs `(y, x)` with `vars[y] = vars[x]⁻¹` sharing a
@@ -995,7 +981,7 @@ pub fn inv_atom_pairs(d: &mut NormM<'_>, vars: &[Expr], p: &Poly) -> Res<Vec<(Na
             continue;
         };
         let (y, x) = (Nat::from_u64(y as u64), Nat::from_u64(x as u64));
-        if !shares_monomial(p, &x, &y) {
+        if !has_both(p, &(&x).into(), &(&y).into()) {
             continue;
         }
         result.push((y, x));
@@ -1136,64 +1122,25 @@ pub fn mk_context(d: &mut NormM<'_>, ty: &Expr, vars: &[Expr]) -> Res<Expr> {
 
 /// `splitPoly char? p` (private): the positive and the negated negative monomials, and the
 /// constant.
-pub fn split_poly(char_q: Option<&Nat>, p: &Poly) -> (Poly, Poly, Int) {
-    let neg_q = |k: &Int| -> Option<Int> {
-        match char_q {
-            None => (k < &Int::from_i64(0)).then(|| k.neg()),
-            Some(c) => {
-                let ci = Int::of_nat(c);
-                (k > &ci.ediv(&Int::from_i64(2))).then(|| ci.sub(k))
-            }
+pub fn split_poly(char_q: Option<&Natural>, p: &Poly) -> (Poly, Poly, Integer) {
+    // (the negated one, of a coefficient that's a negative one)
+    let negated = |k: &Integer| match char_q {
+        None => k.is_below_zero().then(|| int(-k)),
+        Some(c) => {
+            let c = Integer::from(as_int(c).clone());
+            (*k > int(c.ediv_emod(&Integer::from(2)).0)).then(|| int(&c - k))
         }
     };
-    match p.view() {
-        PolyView::Num { k } => (
-            Poly::num(Int::from_i64(0)),
-            Poly::num(Int::from_i64(0)),
-            neg_q(k).map(|x| x.neg()).unwrap_or_else(|| k.clone()),
-        ),
-        PolyView::Add { k, v, p } => {
-            let (l, r, c) = split_poly(char_q, p);
-            match neg_q(k) {
-                Some(k2) => (l, Poly::add(k2, v.clone(), r), c),
-                None => (Poly::add(k.clone(), v.clone(), l), r, c),
-            }
+    let (mut left, mut right) = (Vec::new(), Vec::new());
+    for (k, m) in p.terms() {
+        match negated(k) {
+            Some(k) => right.push((k, m.clone())),
+            None => left.push((k.clone(), m.clone())),
         }
-        PolyView::_Phantom(..) => unreachable!(),
     }
-}
-
-/// `commonPart p q` (private): the monomials both have, with the smaller coefficients.
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.commonPart", lends = [0, 1])]
-pub fn common_part(p: &Poly, q: &Poly) -> Poly {
-    match (p.view(), q.view()) {
-        (PolyView::Num { k: a }, PolyView::Num { k: b }) => {
-            Poly::num(if a <= b { a.clone() } else { b.clone() })
-        }
-        (PolyView::Num { .. }, PolyView::Add { p: q2, .. }) => common_part(p, q2),
-        (PolyView::Add { p: p2, .. }, PolyView::Num { .. }) => common_part(p2, q),
-        (
-            PolyView::Add {
-                k: k1,
-                v: m1,
-                p: p2,
-            },
-            PolyView::Add {
-                k: k2,
-                v: m2,
-                p: q2,
-            },
-        ) => match slean_init::tactics::init::grind::ring::comm_solver::grevlex(m1, m2) {
-            1 => Poly::add(
-                if k1 <= k2 { k1.clone() } else { k2.clone() },
-                m1.clone(),
-                common_part(p2, q2),
-            ),
-            2 => common_part(p2, q),
-            _ => common_part(p, q2),
-        },
-        _ => unreachable!(),
-    }
+    let constant = negated(p.constant()).map_or_else(|| p.constant().clone(), |k| int(-k));
+    let of = |terms| Poly::new(terms, Integer::ZERO);
+    (of(left), of(right), constant)
 }
 
 /// `mkIffSymm a b h` (private).
@@ -1208,52 +1155,21 @@ pub fn mk_prop_ext(a: &Expr, b: &Expr, h: &Expr) -> Expr {
     app(cl(PROPEXT.get(), &[]), &[a, b, h])
 }
 
-/// `polyConst p` (private).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.polyConst",
-    boxed
-)]
-pub fn poly_const(p: &Poly) -> Int {
-    let mut cur = p.clone();
-    loop {
-        let next = match cur.view() {
-            PolyView::Num { k } => return k.clone(),
-            PolyView::Add { p, .. } => p.clone(),
-            PolyView::_Phantom(..) => unreachable!(),
-        };
-        cur = next;
-    }
+/// `p` without its constant.
+fn without_constant(p: &Poly) -> Poly {
+    Poly::new(p.terms().to_vec(), Integer::ZERO)
 }
 
-/// `gcdMonCoeffs p` (private).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.gcdMonCoeffs",
-    boxed
-)]
-pub fn gcd_mon_coeffs(p: &Poly) -> Nat {
-    // `go p 0`: the gcd from the first coefficient, stopping at `1`.
-    let mut g = Nat::small(0);
-    let mut p = p;
-    while let PolyView::Add { k, p: rest, .. } = p.view() {
-        g = g.gcd(&k.nat_abs());
-        if g == Nat::small(1) {
-            return g;
+/// `gcdMonCoeffs p`: from the first term on, until it's 1.
+fn gcd_of_terms(p: &Poly) -> Natural {
+    let mut g = Natural::ZERO;
+    for (k, _) in p.terms() {
+        g = nat(g.gcd(nat_abs(k)));
+        if g == Natural::ONE {
+            break;
         }
-        p = rest;
     }
     g
-}
-
-/// `divMonCoeffs k p` (private).
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.divMonCoeffs", lends = [0, 1])]
-pub fn div_mon_coeffs(k: &Nat, p: &Poly) -> Poly {
-    match p.view() {
-        PolyView::Num { .. } => Poly::num(Int::from_i64(0)),
-        PolyView::Add { k: c, v, p } => {
-            Poly::add(c.ediv(&Int::of_nat(k)), v.clone(), div_mon_coeffs(k, p))
-        }
-        PolyView::_Phantom(..) => unreachable!(),
-    }
 }
 
 /// `modInvGo c r₀ r₁ t₀ t₁` (private): the extended Euclidean algorithm.
@@ -1287,21 +1203,13 @@ pub fn mod_inv_q(k: &Int, c: &Nat) -> Option<Int> {
 }
 
 /// `solvableCoeff? c p` (private).
-pub fn solvable_coeff_q(c: &Nat, p: &Poly) -> Option<Int> {
-    let PolyView::Add { k: k1, p: rest, .. } = p.view() else {
-        return None;
-    };
-    match rest.view() {
-        PolyView::Num { .. } => Some(k1.clone()),
-        PolyView::Add {
-            k: k2, p: rest2, ..
-        } => match rest2.view() {
-            PolyView::Num { k } if k == &Int::from_i64(0) => {
-                (k1.add(k2) == Int::of_nat(c)).then(|| k1.clone())
-            }
-            _ => None,
-        },
-        PolyView::_Phantom(..) => unreachable!(),
+pub fn solvable_coeff_q(c: &Natural, p: &Poly) -> Option<Integer> {
+    match p.terms() {
+        [(k, _)] => Some(k.clone()),
+        [(k1, _), (k2, _)] if p.constant().is_zero() => {
+            (int(k1 + k2) == Integer::from(as_int(c).clone())).then(|| k1.clone())
+        }
+        _ => None,
     }
 }
 
@@ -1320,9 +1228,10 @@ pub fn normalize_dvd_core(
     use crate::sym::arith::to_expr::{int_to_expr, ring_expr};
     use lean_types::lean::meta::sym::arith::norm::CoreResult;
     let ring = get_ring(d)?;
-    let g = k.nat_abs().gcd(&gcd_mon_coeffs(p));
-    let c = poly_const(p);
-    let q = div_mon_coeffs(&g, p);
+    let terms = without_constant(p);
+    let g = k.nat_abs().gcd(&number(&gcd_of_terms(p)));
+    let c: Int = number(p.constant());
+    let q = terms.div_const(&Natural::from(&g).into());
     let ctx = mk_context(d, ring.r#type(), vars)?;
     let gi = Int::of_nat(&g);
     let eager = crate::lean_globals::lean::expr::EAGER_REFL_BOOL_TRUE
@@ -1348,9 +1257,8 @@ pub fn normalize_dvd_core(
         ));
     }
     let k2 = k.ediv(&gi);
-    let x2 = crate::sym::arith::poly::poly_to_expr(
-        &slean_init::tactics::init::grind::ring::comm_solver::add_const(q.clone(), &c.ediv(&gi)),
-    );
+    let x2 = q.add_const(&Integer::from(&c.ediv(&gi)), Modulo(None));
+    let x2 = crate::sym::arith::poly::poly_ring_expr(&x2);
     let xe = crate::sym::arith::denote_expr::denote_ring_expr_prime(d, vars, &x2)?;
     let e2 = share(
         nsym(d),
@@ -1519,10 +1427,10 @@ pub fn entry_get_inv_vars(
 pub fn entry_inv_atom_pairs(
     d: &mut NormM<'_>,
     vars: LArray<Expr>,
-    p: &Poly,
+    p: &LPoly,
 ) -> Res<LArray<lean_types::Prod<Nat, Nat>>> {
     let v: Vec<Expr> = vars.iter().cloned().collect();
-    Ok(nat_pairs(inv_atom_pairs(d, &v, p)?))
+    Ok(nat_pairs(inv_atom_pairs(d, &v, &terms_of(p))?))
 }
 
 /// `mkContext type vars`.
@@ -1535,16 +1443,6 @@ pub fn entry_mk_context(d: &mut NormM<'_>, ty: Expr, vars: LArray<Expr>) -> Res<
     mk_context(d, &ty, &v)
 }
 
-/// `splitPoly char? p`.
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.splitPoly")]
-pub fn entry_split_poly(
-    char_q: LOption<Nat>,
-    p: Poly,
-) -> lean_types::Prod<Poly, lean_types::Prod<Poly, Int>> {
-    let (l, r, c) = split_poly(char_q.get(), &p);
-    lean_types::Prod::new(l, lean_types::Prod::new(r, c))
-}
-
 /// `modInv? k c`.
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.modInv?",
@@ -1552,12 +1450,6 @@ pub fn entry_split_poly(
 )]
 pub fn entry_mod_inv_q(k: &Int, c: Nat) -> LOption<Int> {
     LOption::from_option(mod_inv_q(k, &c))
-}
-
-/// `solvableCoeff? c p`.
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.solvableCoeff?")]
-pub fn entry_solvable_coeff_q(c: Nat, p: Poly) -> LOption<Int> {
-    LOption::from_option(solvable_coeff_q(&c, &p))
 }
 
 /// `relThmName rel char`.
@@ -1581,11 +1473,11 @@ pub fn entry_normalize_dvd_core(
     dvd_fn: Expr,
     k: &Int,
     x: lean_types::init::grind::ring::comm_solver::Expr,
-    p: Poly,
+    p: LPoly,
     vars: LArray<Expr>,
 ) -> Res<lean_types::lean::meta::sym::arith::norm::CoreResult> {
     let v: Vec<Expr> = vars.iter().cloned().collect();
-    normalize_dvd_core(d, &e1, &dvd_fn, k, &x, &p, &v)
+    normalize_dvd_core(d, &e1, &dvd_fn, k, &x, &terms_of(&p), &v)
 }
 
 // ----- Certificates
@@ -1647,13 +1539,6 @@ fn nat_pairs_to_expr(l: &[(Nat, Nat)]) -> Expr {
     })
 }
 
-/// A list of pairs as the Lean `List (Var × Var)` (`InvAtoms`) or `List (Var × Nat)`.
-fn pair_list(l: &[(Nat, Nat)]) -> lean_types::List<lean_types::Prod<Nat, Nat>> {
-    l.iter().rev().fold(lean_types::List::nil(), |acc, (a, b)| {
-        lean_types::List::cons(lean_types::Prod::new(a.clone(), b.clone()), acc)
-    })
-}
-
 /// `invAtomsList ainvs` (private).
 pub fn inv_atoms_list(ainvs: &[(Nat, Nat, Expr)]) -> Vec<(Nat, Nat)> {
     ainvs
@@ -1705,69 +1590,20 @@ pub fn mk_inv_atoms_ok(
     go(r, u, &fi, ctx, vars, ainvs)
 }
 
-/// `renameMon m f commutative` (private): the variables renamed, sorted when commutative.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.renameMon", lends = [0], boxed
-)]
-pub fn rename_mon(
-    m: &Mon,
-    f: &lean_types::lean::meta::tactic::grind::var_rename::VarRename,
-    commutative: bool,
-) -> Mon {
-    use lean_types::init::grind::ring::comm_solver::{MonView, Power};
-    let mut pws: Vec<Power> = Vec::new();
-    let mut cur = m.clone();
-    loop {
-        let next = match cur.view() {
-            MonView::Unit => break,
-            MonView::Mult { p, m } => {
-                pws.push(Power::mk(
-                    crate::sym::arith::var_rename::rename_var(f, p.x()),
-                    p.k().clone(),
-                ));
-                m.clone()
-            }
-            MonView::_Phantom(..) => unreachable!(),
-        };
-        cur = next;
-    }
+fn renamed_and_sorted(m: &Mon, f: &VarRename, commutative: bool) -> Mon {
+    let f = |x: &Natural| Natural::from(&rename_var(f, &Nat::from(x)));
+    let mut powers = renamed_mon(m, f).powers();
     if commutative {
-        slean_base::sort::qsort(&mut pws, |a, b| a.x() < b.x());
+        slean_base::sort::qsort(&mut powers, |a, b| a.0 < b.0);
     }
-    pws.into_iter()
-        .rev()
-        .fold(Mon::unit(), |m, pw| Mon::mult(pw, m))
+    Mon::new(powers)
 }
 
-/// `renamePoly p f commutative` (private): the variables renamed, the monomials re-sorted.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.renamePoly", lends = [0], boxed
-)]
-pub fn rename_poly(
-    p: &Poly,
-    f: &lean_types::lean::meta::tactic::grind::var_rename::VarRename,
-    commutative: bool,
-) -> Poly {
-    let mut terms: Vec<(Int, Mon)> = Vec::new();
-    let mut cur = p.clone();
-    let c = loop {
-        let next = match cur.view() {
-            PolyView::Num { k } => break k.clone(),
-            PolyView::Add { k, v, p } => {
-                terms.push((k.clone(), rename_mon(v, f, commutative)));
-                p.clone()
-            }
-            PolyView::_Phantom(..) => unreachable!(),
-        };
-        cur = next;
-    };
-    slean_base::sort::qsort(&mut terms, |a, b| {
-        slean_init::tactics::init::grind::ring::comm_solver::grevlex(&a.1, &b.1) == 2
-    });
-    terms
-        .into_iter()
-        .rev()
-        .fold(Poly::num(c), |p, (k, m)| Poly::add(k, m, p))
+fn rename_poly(p: &Poly, f: &VarRename, commutative: bool) -> Poly {
+    let renamed = |(k, m): &Term| (k.clone(), renamed_and_sorted(m, f, commutative));
+    let mut terms: Vec<Term> = p.terms().iter().map(renamed).collect();
+    slean_base::sort::qsort(&mut terms, |a, b| a.1.grevlex(&b.1).is_gt());
+    Poly::new(terms, p.constant().clone())
 }
 
 /// `compactVars re` (private): the variables of `re`, sorted by `Expr.lt`, renamed `0, 1, …`.
@@ -1822,16 +1658,17 @@ names! {
 /// denominator's inverse as a variable.
 pub fn mk_poly_q_expr(
     d: &mut NormM<'_>,
-    q: &PolyQ,
+    (num, den): &(Poly, Natural),
     mut vars: Vec<Expr>,
     mut invs: Vec<(Nat, Nat)>,
 ) -> Res<(RingExpr, Vec<Expr>, Vec<(Nat, Nat)>)> {
-    use crate::sym::arith::poly::poly_to_expr;
-    if q.den() == &Nat::small(1) {
-        return Ok((poly_to_expr(q.num()), vars, invs));
+    use crate::sym::arith::poly::poly_ring_expr;
+    if *den == Natural::ONE {
+        return Ok((poly_ring_expr(num), vars, invs));
     }
+    let den: Nat = number(den);
     let i = get_inv_fn(d)?;
-    let dn = denote_num(d, &Int::of_nat(q.den()))?;
+    let dn = denote_num(d, &Int::of_nat(&den))?;
     let inv_d = share(nsym(d), Expr::app(i, dn))?;
     let x = vars
         .iter()
@@ -1842,16 +1679,12 @@ pub fn mk_poly_q_expr(
     }
     let xn = Nat::from_u64(x as u64);
     if !invs.iter().any(|(y, _)| y == &xn) {
-        invs.push((xn.clone(), q.den().clone()));
+        invs.push((xn.clone(), den));
     }
-    let one = Poly::num(Int::from_i64(1));
-    let re = if ::lean_types::init::grind::ring::comm_solver::lean_grind_comm_ring_inst_beq_poly_beq::<
-        crate::data::derive_rt::Rt,
-    >(q.num(), &one)
-    {
+    let re = if *num == Poly::num(Integer::ONE) {
         RingExpr::var(xn)
     } else {
-        RingExpr::mul(poly_to_expr(q.num()), RingExpr::var(xn))
+        RingExpr::mul(poly_ring_expr(num), RingExpr::var(xn))
     };
     Ok((re, vars, invs))
 }
@@ -1874,7 +1707,7 @@ pub fn mk_certificate(
     ainvs: &[(Nat, Nat, Expr)],
 ) -> Res<CoreResult> {
     use crate::sym::arith::norm::cert::{self, StepCtx, StepMode};
-    use crate::sym::arith::poly::poly_to_expr;
+    use crate::sym::arith::poly::poly_ring_expr;
     use crate::sym::arith::to_expr::ring_expr;
     let kind = get_kind(d);
     // `inst` is the structure instance the certificate theorem takes: `CommRing`, `Ring`,
@@ -1929,12 +1762,13 @@ pub fn mk_certificate(
     };
     let ainvs_l = inv_atoms_list(ainvs);
     let (re2, vars, invs) = if !invs.is_empty() {
-        let q = to_poly_q(p, &invs, &ainvs_l);
+        let q = to_poly_q(p, &pairs(&invs), &pairs(&ainvs_l));
         mk_poly_q_expr(d, &q, vars, invs)?
     } else if !ainvs.is_empty() {
-        (poly_to_expr(&cancel_invs(p, &ainvs_l)), vars, invs)
+        let p = cancel_invs(p, &pairs(&ainvs_l));
+        (poly_ring_expr(&p), vars, invs)
     } else {
-        (poly_to_expr(p), vars, invs)
+        (poly_ring_expr(p), vars, invs)
     };
     let den = if kind_is_ring(&kind) {
         crate::sym::arith::denote_expr::denote_ring_expr_prime(d, &vars, &re2)?
@@ -2328,21 +2162,10 @@ fn meta_mk_eq(d: &mut NormM<'_>, a: &Expr, b: &Expr) -> Res<Expr> {
     crate::meta::app_builder::mk_eq(nsym(d).inner_mut(), a.clone(), b.clone())
 }
 
-/// `p.toPolyQ invs ainvs` (compiled `Init.Grind.Ring.FieldSolver`).
-fn to_poly_q(p: &Poly, invs: &[(Nat, Nat)], ainvs: &[(Nat, Nat)]) -> PolyQ {
-    slean_init::tactics::init::grind::ring::field_solver::poly_to_poly_q(
-        p.clone(),
-        pair_list(invs),
-        pair_list(ainvs),
-    )
+/// Lean's pairs as slean's own.
+fn pairs(of: &[(Nat, Nat)]) -> Vec<(Natural, Natural)> {
+    of.iter().map(|(a, b)| (a.into(), b.into())).collect()
 }
-
-/// `p.cancelInvs ainvs` (compiled `Init.Grind.Ring.FieldSolver`).
-fn cancel_invs(p: &Poly, ainvs: &[(Nat, Nat)]) -> Poly {
-    slean_init::tactics::init::grind::ring::field_solver::cancel_invs(p.clone(), pair_list(ainvs))
-}
-
-type PolyQ = lean_types::init::grind::ring::field_solver::PolyQ;
 
 /// `RingExpr == RingExpr`.
 fn rexpr_eq(a: &RingExpr, b: &RingExpr) -> bool {
@@ -2456,23 +2279,13 @@ names! {
 /// `isNumOrAtom p` (private): `p` is a numeral or a single variable, the sides of the equations
 /// `simp +arith` leaves alone.
 fn is_num_or_atom(p: &Poly) -> bool {
-    use lean_types::init::grind::ring::comm_solver::MonView;
-    match p.view() {
-        PolyView::Num { .. } => true,
-        PolyView::Add { k, v: m, p: rest } => {
-            *k == Int::from_i64(1)
-                && matches!(rest.view(), PolyView::Num { k } if *k == Int::from_i64(0))
-                && matches!(m.view(), MonView::Mult { p: pw, m: tail }
-                    if *pw.k() == Nat::small(1) && matches!(tail.view(), MonView::Unit))
+    match p.terms() {
+        [] => true,
+        [(k, m)] if *k == Integer::ONE && p.constant().is_zero() => {
+            matches!(&m.powers()[..], [(_, k)] if *k == Natural::ONE)
         }
+        _ => false,
     }
-}
-
-/// `p == q` (`BEq Poly`).
-fn poly_eq(a: &Poly, b: &Poly) -> bool {
-    ::lean_types::init::grind::ring::comm_solver::lean_grind_comm_ring_inst_beq_poly_beq::<
-        crate::data::derive_rt::Rt,
-    >(a, b)
 }
 
 /// `summandsOf e` (private): the number of summands of `e`, through additions, subtractions and
@@ -2694,9 +2507,8 @@ fn const_rel_proof_q(
         if char_q.is_none() {
             Some(pl.clone())
         } else {
-            let q = slean_init::tactics::init::grind::ring::comm_solver::to_poly(l.clone());
-            let qr = slean_init::tactics::init::grind::ring::comm_solver::to_poly(r.clone());
-            poly_eq(&q, &qr).then_some(q)
+            let [q, qr] = [l, r].map(|e| poly_of(e, true, Modulo(None)));
+            (q == qr).then_some(q)
         }
     };
     // Linear identities are evaluated at a point (Kronecker substitution with small values).
@@ -2875,7 +2687,7 @@ fn const_rel_proof_q(
         if size >= 64 && (cert::has_product(l) || cert::has_product(r)) {
             let mode = match char_q {
                 None => StepMode::Ring,
-                Some((char_inst, c)) => StepMode::Char(c.clone(), char_inst.clone()),
+                Some((char_inst, c)) => StepMode::Char(c.into(), char_inst.clone()),
             };
             let steps = cert::denote_steps_pair_q(
                 &StepCtx {
@@ -3209,7 +3021,7 @@ fn const_rel_proof_q(
                     EQ_FALSE_OF_POLY.get(),
                     vec![inst.clone(), ci],
                     false,
-                    vec![int_to_expr(k), refl_p(&Poly::num(k.clone())), eager_false],
+                    vec![int_to_expr(k), refl_p(&Poly::num(k.into())), eager_false],
                     false,
                 )
             } else {
@@ -3238,7 +3050,7 @@ fn const_rel_proof_q(
                 o.is_preorder_inst().clone(),
                 ordered_inst.clone(),
             ];
-            let nat = |n: Nat| Poly::num(n.to_int());
+            let nat = |n: Nat| Poly::num(Integer::from(&n.to_int()));
             let one = Int::from_i64(1);
             if rel == REL_LE {
                 if *k <= zero {
@@ -3287,6 +3099,35 @@ fn const_rel_proof_q(
                 )
             }
         }
+    }
+}
+
+/// Of `p = 0` with one or two terms the two sides `m₁ = m₂` or `m₁ = k`, where a coefficient of `p` is 1 (`c`: the characteristic).
+fn solved(p: &Poly, c: Option<&Natural>) -> Option<(Poly, Poly)> {
+    let one = |m: &Mon| Poly::of_mon(m.clone());
+    let char = || c.map(|c| Integer::from(as_int(c).clone()));
+    let is_minus_one = |k: &Integer| match char() {
+        Some(c) => int(k + &Integer::ONE) == c,
+        None => *k == Integer::from(-1),
+    };
+    match p.terms() {
+        [(k1, m1), (k2, m2)] if p.constant().is_zero() => {
+            if *k1 == Integer::ONE && is_minus_one(k2) {
+                Some((one(m1), one(m2)))
+            } else if c.is_none() && is_minus_one(k1) && *k2 == Integer::ONE {
+                Some((one(m2), one(m1)))
+            } else {
+                None
+            }
+        }
+        [(k1, m1)] if *k1 == Integer::ONE => {
+            let k = match (char(), p.constant()) {
+                (Some(c), k) => int(int(&c - k).ediv_emod(&c).1),
+                (None, k) => int(-k),
+            };
+            Some((one(m1), Poly::num(k)))
+        }
+        _ => None,
     }
 }
 
@@ -3343,16 +3184,14 @@ fn normalize_rel_core_ring(
 ) -> Res<CoreResult> {
     use crate::data::vocab::expr::{mk_nat_lit, mk_raw_nat_lit};
     use crate::sym::arith::norm::cert::{StepCtx, StepMode};
-    use crate::sym::arith::poly::poly_to_expr;
+    use crate::sym::arith::poly::poly_ring_expr;
     use crate::sym::arith::to_expr::{int_to_expr, poly_expr, ring_expr};
     use lean_types::init::grind::ring::comm_solver::ExprView as RV;
-    use slean_init::tactics::init::grind::ring::comm_solver as cs;
     let kind = get_kind(d);
-    let budget = d.ctx().poly_cfg().clone();
+    let budget = Config::of(d.ctx().poly_cfg());
     let eager = cert::eager_refl_bool_true();
     let prop_eq = |a: &Expr, b: &Expr| crate::data::vocab::expr3::mk_prop_eq(a.clone(), b.clone());
     let zero = Int::from_i64(0);
-    let one = Int::from_i64(1);
     let max_bits = cert::kron_max_bits();
     let ring = get_ring(d)?;
     let u = ring.u().clone();
@@ -3364,7 +3203,7 @@ fn normalize_rel_core_ring(
         ring.ring_inst().clone()
     };
     let char_q = nonzero_char(&ring);
-    let neg_pr = crate::sym::arith::safe_poly::mul_const(&budget, &Int::from_i64(-1), pr.clone());
+    let neg_pr = pr.mul_const(&Integer::from(-1), budget.modulo());
     let Some(p) = crate::sym::arith::safe_poly::combine(nsym(d), &budget, pl, &neg_pr)? else {
         return Ok(CoreResult::not_applicable());
     };
@@ -3399,15 +3238,13 @@ fn normalize_rel_core_ring(
         && is_num_or_atom(pl)
         && is_num_or_atom(pr);
     // With inverses of numerals, `lhs - rhs` is `p / den` for the numerator `p` below.
-    let pq = (!invs.is_empty()).then(|| to_poly_q(&p, &invs, &ainvs_l));
-    let den = match &pq {
-        Some(q) => q.den().clone(),
-        None => Nat::small(1),
-    };
-    let mut p = match &pq {
-        Some(q) => q.num().clone(),
-        None if !ainvs.is_empty() => cancel_invs(&p, &ainvs_l),
-        None => p,
+    let (mut p, den) = if !invs.is_empty() {
+        let (num, den) = to_poly_q(&p, &pairs(&invs), &pairs(&ainvs_l));
+        (num, number(&den))
+    } else if !ainvs.is_empty() {
+        (cancel_invs(&p, &pairs(&ainvs_l)), Nat::small(1))
+    } else {
+        (p, Nat::small(1))
     };
     // `Int`: like `simp +arith`, divide the coefficients by their gcd `k` (`p = k * q + c`). An
     // equation whose constant is not divisible by `k` is `False`, and `≤` is tightened by
@@ -3420,11 +3257,13 @@ fn normalize_rel_core_ring(
         && rel != REL_LT
         && !num_or_atom
     {
-        let k = gcd_mon_coeffs(&p);
-        if k > Nat::small(1) {
-            let c = poly_const(&p);
-            let q = div_mon_coeffs(&k, &p);
-            let ki = Int::of_nat(&k);
+        let terms = without_constant(&p);
+        let k = gcd_of_terms(&p);
+        if k > Natural::ONE {
+            let c: Int = number(p.constant());
+            let k = Integer::from(as_int(&k).clone());
+            let q = terms.div_const(&k);
+            let ki: Int = number(&k);
             if rel == REL_EQ && c.emod(&ki) != zero {
                 let ctx = mk_context(d, &ty, vars)?;
                 let h = app(
@@ -3450,7 +3289,7 @@ fn normalize_rel_core_ring(
             } else {
                 slean_init::arith::init::data::int::linear::cdiv(&c, &ki)
             };
-            p = cs::add_const(q.clone(), &k2);
+            p = q.add_const(&Integer::from(&k2), Modulo(None));
             tight = Some((q, ki, c));
         }
     }
@@ -3463,19 +3302,20 @@ fn normalize_rel_core_ring(
         && ainvs.is_empty()
         && !num_or_atom
         && let Some((_, c)) = &char_q
-        && let Some(k) = solvable_coeff_q(c, &p)
-        && k != one
+        && let Some(k) = solvable_coeff_q(&c.into(), &p)
+        && k != Integer::ONE
+        && let k = number::<Int>(&k)
         && let Some(k2) = mod_inv_q(&k, c)
     {
-        p = cs::mul_const_c(&k2, p, c.clone());
+        p = p.mul_const(&Integer::from(&k2), Modulo(Some(&c.into())));
         scale = Some((k, k2));
     }
     // In a field, the numerator of `lhs - rhs` is `0`: the equation is `True`. The sides are
     // checked alone when they have the same polynomial or the same `PolyQ`.
-    if !invs.is_empty() && rel == REL_EQ && matches!(p.view(), PolyView::Num { k } if *k == zero) {
+    if !invs.is_empty() && rel == REL_EQ && p.is_zero() {
         // Both sides have the same polynomial, before eliminating the inverses: a ring identity,
         // when it can be checked at a point.
-        if poly_eq(pl, pr)
+        if pl == pr
             && (crate::sym::arith::kronecker::kron_lin_exponent_q(l, r, &max_bits).is_some()
                 || cert::kron_args_q(l, r).is_some())
             && let Some((h, _)) = const_rel_proof_q(
@@ -3504,7 +3344,8 @@ fn normalize_rel_core_ring(
             mk_inv_atoms_ok(&cr, &ctx, vars, ainvs)
         };
         let invs_e = nat_pairs_to_expr(&invs);
-        let ql = to_poly_q(pl, &invs, &ainvs_l);
+        let quotient = |p: &Poly| to_poly_q(p, &pairs(&invs), &pairs(&ainvs_l));
+        let ql = quotient(pl);
         let comm_ring_inst = get_comm_ring(d)?.comm_ring_inst().clone();
         let (lpl, lpr) = (cert::len(pl), cert::len(pr));
         let steps =
@@ -3524,7 +3365,7 @@ fn normalize_rel_core_ring(
                 None
             };
         let inv_ok = || mk_inv_vars_ok(&ty, &u, &ctx, &invs_e);
-        let same = poly_eq(pl, pr);
+        let same = pl == pr;
         let h = if let (true, Some((kk, b))) = (
             ainvs.is_empty(),
             if ainvs.is_empty() {
@@ -3610,14 +3451,11 @@ fn normalize_rel_core_ring(
                     &refl_p,
                 ],
             )
-        } else if {
-            let qr = to_poly_q(pr, &invs, &ainvs_l);
-            poly_eq(ql.num(), qr.num()) && ql.den() == qr.den()
-        } {
+        } else if ql == quotient(pr) {
             // Both sides have the same `PolyQ`: each side is normalized alone.
             let q_e = app(
                 cl(POLY_Q_MK.get(), &[]),
-                &[&poly_expr(&ql.num()), &mk_raw_nat_lit(ql.den().clone())],
+                &[&poly_expr(&ql.0), &mk_raw_nat_lit(number(&ql.1))],
             );
             let refl_q = app(
                 cl(EQ_REFL.get(), &[&Level::succ(Level::zero())]),
@@ -3708,9 +3546,10 @@ fn normalize_rel_core_ring(
         && tight.is_none()
         && scale.is_none()
         && !num_or_atom
-        && let PolyView::Num { k } = p.view()
+        && let Some(k) = p.as_num()
+        && let k = number::<Int>(k)
         && let Some((h, holds)) = const_rel_proof_q(
-            d, rel, order_q, &ring, &u, &inst, &char_q, k, l, r, pl, pr, vars,
+            d, rel, order_q, &ring, &u, &inst, &char_q, &k, l, r, pl, pr, vars,
         )?
     {
         let e2 = if holds {
@@ -3725,96 +3564,39 @@ fn normalize_rel_core_ring(
     }
     // Like `simp +arith`, the equations `x - y = 0` and `x + k = 0` are written `x = y` and
     // `x = -k`, and any other equation already of the form `p = 0` is left alone.
-    let mono = |m: &Mon| Poly::add(one.clone(), m.clone(), Poly::num(Int::from_i64(0)));
-    let is_num0 = |q: &Poly| matches!(q.view(), PolyView::Num { k } if *k == Int::from_i64(0));
+    let char = char_q.as_ref().map(|(_, c)| Natural::from(c));
     let (lp, rp) = if num_or_atom {
         (pl.clone(), pr.clone())
     } else if lhs_only {
-        let mut res: Option<(Poly, Poly)> = None;
-        if rel == REL_EQ
-            && let PolyView::Add {
-                k: k1,
-                v: m1,
-                p: rest,
-            } = p.view()
-        {
-            match &char_q {
-                None => match rest.view() {
-                    PolyView::Add {
-                        k: k2,
-                        v: m2,
-                        p: rest2,
-                    } if is_num0(rest2) => {
-                        if *k1 == one && *k2 == Int::from_i64(-1) {
-                            res = Some((mono(m1), mono(m2)));
-                        } else if *k1 == Int::from_i64(-1) && *k2 == one {
-                            res = Some((mono(m2), mono(m1)));
-                        }
-                    }
-                    PolyView::Num { k } if *k1 == one => {
-                        res = Some((mono(m1), Poly::num(k.neg())));
-                    }
-                    _ => {}
-                },
-                Some((_, c)) => {
-                    if *k1 == one {
-                        match rest.view() {
-                            PolyView::Add {
-                                k: k2,
-                                v: m2,
-                                p: rest2,
-                            } if is_num0(rest2) => {
-                                res = Some(if k2.add(&one) == Int::of_nat(c) {
-                                    (mono(m1), mono(m2))
-                                } else {
-                                    (p.clone(), Poly::num(Int::from_i64(0)))
-                                });
-                            }
-                            PolyView::Num { k } => {
-                                let ci = Int::of_nat(c);
-                                res = Some((mono(m1), Poly::num(ci.sub(k).emod(&ci))));
-                            }
-                            _ => {}
-                        }
-                    }
-                }
-            }
-        }
-        match res {
-            Some(res) => res,
+        match (rel == REL_EQ).then(|| solved(&p, char.as_ref())).flatten() {
+            Some(sides) => sides,
             None => {
                 if rel == REL_EQ
-                    && char_q.is_none()
+                    && char.is_none()
                     && rexpr_eq(r, &RingExpr::num(Int::from_i64(0)))
-                    && rexpr_eq(&poly_to_expr(&p), l)
+                    && rexpr_eq(&poly_ring_expr(&p), l)
                 {
                     return Ok(CoreResult::normal());
                 }
-                (p.clone(), Poly::num(Int::from_i64(0)))
+                (p.clone(), Poly::num(Integer::ZERO))
             }
         }
     } else {
-        let (lp, rp, c) = split_poly(char_q.as_ref().map(|(_, c)| c), &p);
-        (
-            if c > zero { cs::add_const(lp, &c) } else { lp },
-            if c < zero {
-                cs::add_const(rp, &c.neg())
-            } else {
-                rp
-            },
-        )
+        let (lp, rp, c) = split_poly(char.as_ref(), &p);
+        if c.is_below_zero() {
+            (lp, rp.add_const(&int(-c), Modulo(None)))
+        } else {
+            (lp.add_const(&c, Modulo(None)), rp)
+        }
     };
-    let l2 = poly_to_expr(&lp);
-    let r2 = poly_to_expr(&rp);
+    let l2 = poly_ring_expr(&lp);
+    let r2 = poly_ring_expr(&rp);
     // A numeral side of a kept `x = k`: a numeral written as such keeps its canonical form, since a
     // rendered one would use the structure's type as written (`BitVec (id 32)`, `Fin (4 + 1)`) and
     // be a second literal node; an evaluated one (`2 * 3 - 7`) is rendered.
     let side =
         |d: &mut NormM<'_>, q: &Poly, re: &RingExpr, ex: &Expr, ep: &RingExpr| -> Res<Expr> {
-            if num_or_atom
-                && matches!(q.view(), PolyView::Num { .. })
-                && matches!(re.view(), RV::Num { .. })
-            {
+            if num_or_atom && q.as_num().is_some() && matches!(re.view(), RV::Num { .. }) {
                 canon_expr(d, ex.clone())
             } else {
                 crate::sym::arith::denote_expr::denote_ring_expr_prime(d, vars, ep)
@@ -3935,7 +3717,7 @@ fn normalize_rel_core_ring(
         },
     ) {
         h
-    } else if comm_no_char && is_num0(&rp) {
+    } else if comm_no_char && rp.is_zero() {
         // `lhs' ⋈ 0`, where `lp` is the polynomial of `lhs - rhs`: both hypotheses of the theorem
         // are checked by definitional equality.
         let name = match rel {
@@ -3966,20 +3748,14 @@ fn normalize_rel_core_ring(
     } else if invs.is_empty() && ainvs.is_empty() && kind_is_comm(&kind) {
         // `q` is the polynomial of `lhs - rhs` (`rhs - lhs` for `≤`, `<`); every hypothesis of the
         // theorem is checked by definitional equality.
-        let m1 = Int::from_i64(-1);
-        let q = match (rel, &char_q) {
-            (REL_EQ, None) => cs::combine(lp.clone(), cs::mul_const(&m1, rp.clone())),
-            (REL_EQ, Some((_, c))) => cs::combine_c(
-                lp.clone(),
-                cs::mul_const_c(&m1, rp.clone(), c.clone()),
-                c.clone(),
-            ),
-            (_, None) => cs::combine(rp.clone(), cs::mul_const(&m1, lp.clone())),
-            (_, Some((_, c))) => cs::combine_c(
-                rp.clone(),
-                cs::mul_const_c(&m1, lp.clone(), c.clone()),
-                c.clone(),
-            ),
+        let less = |a: &Poly, b: &Poly| {
+            let modulo = Modulo(char.as_ref());
+            let b = b.mul_const(&Integer::from(-1), modulo);
+            a.combine(&b, modulo, [true, false])
+        };
+        let q = match rel {
+            REL_EQ => less(&lp, &rp),
+            _ => less(&rp, &lp),
         };
         let name = match (rel, char_q.is_some()) {
             (REL_EQ, false) => EQ_NORM_POLY.get(),
@@ -4191,10 +3967,9 @@ fn normalize_rel_core_semiring(
     use crate::data::vocab::expr::mk_raw_nat_lit;
     use crate::sym::arith::functions::get_add_right_cancel_inst_q;
     use crate::sym::arith::norm::cert::{StepCtx, StepMode};
-    use crate::sym::arith::poly::{poly_is_zero, poly_to_expr};
+    use crate::sym::arith::poly::poly_ring_expr;
     use crate::sym::arith::to_expr::{poly_expr, ring_expr};
     use lean_types::lean::meta::sym::simp::simp_m::Result as SResult;
-    use slean_init::tactics::init::grind::ring::comm_solver as cs;
     let kind = get_kind(d);
     let sr = get_semiring(d)?;
     let u = sr.u().clone();
@@ -4227,7 +4002,7 @@ fn normalize_rel_core_semiring(
         _ => None,
     };
     if kind_is_comm(&kind)
-        && poly_eq(pl, pr)
+        && pl == pr
         && let Some((_, insts, holds)) = same_sides
     {
         let ctx = mk_context(d, &ty, vars)?;
@@ -4475,19 +4250,17 @@ fn normalize_rel_core_semiring(
             }
         }
     };
-    let c = common_part(pl, pr);
-    let has_c = cancel.is_some() && !poly_is_zero(&c);
+    let c = pl.common_part(pr);
+    let has_c = cancel.is_some() && !c.is_zero();
     let (lp, rp) = if has_c {
-        let neg_c = cs::mul_const(&Int::from_i64(-1), c.clone());
-        (
-            cs::combine(pl.clone(), neg_c.clone()),
-            cs::combine(pr.clone(), neg_c),
-        )
+        let neg_c = c.mul_const(&Integer::from(-1), Modulo(None));
+        let without = |p: &Poly| p.combine(&neg_c, Modulo(None), [false, true]);
+        (without(pl), without(pr))
     } else {
         (pl.clone(), pr.clone())
     };
-    let l2 = poly_to_expr(&lp);
-    let r2 = poly_to_expr(&rp);
+    let l2 = poly_ring_expr(&lp);
+    let r2 = poly_ring_expr(&rp);
     let dl = crate::sym::arith::denote_expr::denote_semiring_expr_prime(d, vars, &l2)?;
     let el = share(nsym(d), dl)?;
     let dr = crate::sym::arith::denote_expr::denote_semiring_expr_prime(d, vars, &r2)?;
@@ -4522,13 +4295,12 @@ fn normalize_rel_core_semiring(
     if let (true, Some(csi), Some(arci)) = (has_c, &cs_inst, &arc_inst) {
         // When a side is all common part, its input term stands for `c`, smaller than the
         // expansion.
-        let is_num0 = |q: &Poly| matches!(q.view(), PolyView::Num { k } if *k == Int::from_i64(0));
-        let cx: RingExpr = if is_num0(&lp) {
+        let cx: RingExpr = if lp.is_zero() {
             l.clone()
-        } else if is_num0(&rp) {
+        } else if rp.is_zero() {
             r.clone()
         } else {
-            poly_to_expr(&c)
+            poly_ring_expr(&c)
         };
         let lc = RingExpr::add(l2.clone(), cx.clone());
         let rc = RingExpr::add(r2.clone(), cx.clone());
@@ -4776,7 +4548,7 @@ fn normalize_rel_core_semiring(
             mk_expected_prop_hint(h, goal)
         };
     let (lc, rc) = if has_c {
-        let ce = poly_to_expr(&c);
+        let ce = poly_ring_expr(&c);
         (
             RingExpr::add(l2.clone(), ce.clone()),
             RingExpr::add(r2.clone(), ce),
@@ -4839,7 +4611,7 @@ fn normalize_rel_core_semiring(
         return crate::sym::sym_m::throw_error(nsym(d), msg);
     };
     let dc =
-        crate::sym::arith::denote_expr::denote_semiring_expr_prime(d, vars, &poly_to_expr(&c))?;
+        crate::sym::arith::denote_expr::denote_semiring_expr_prime(d, vars, &poly_ring_expr(&c))?;
     let ecc = share(nsym(d), dc)?;
     let h_cancel = mk_expected_prop_hint(
         mk_prop_ext(&ec, &e2, &mk_iff(&el, &er, &ecc, &cancel)),
@@ -4879,14 +4651,6 @@ fn ainvs_of(
         .collect()
 }
 
-/// `invAtomsList ainvs`.
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.invAtomsList")]
-pub fn entry_inv_atoms_list(
-    a: LArray<lean_types::Prod<Nat, lean_types::Prod<Nat, Expr>>>,
-) -> lean_types::List<lean_types::Prod<Nat, Nat>> {
-    pair_list(&inv_atoms_list(&ainvs_of(&a)))
-}
-
 /// `mkInvAtomsOk ring ctx vars ainvs`.
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.mkInvAtomsOk",
@@ -4913,32 +4677,6 @@ pub fn entry_compact_vars(
     Ok(lean_types::Prod::new(f, LArray::from_vec(v)))
 }
 
-/// `mkPolyQExpr q vars invs`.
-#[allow(clippy::type_complexity)]
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.mkPolyQExpr",
-    boxed
-)]
-pub fn entry_mk_poly_q_expr(
-    d: &mut NormM<'_>,
-    q: PolyQ,
-    vars: LArray<Expr>,
-    invs: LArray<lean_types::Prod<Nat, Nat>>,
-) -> Res<
-    lean_types::Prod<RingExpr, lean_types::Prod<LArray<Expr>, LArray<lean_types::Prod<Nat, Nat>>>>,
-> {
-    let v: Vec<Expr> = vars.iter().cloned().collect();
-    let i: Vec<(Nat, Nat)> = invs
-        .iter()
-        .map(|p| (p.fst().clone(), p.snd().clone()))
-        .collect();
-    let (re, v2, i2) = mk_poly_q_expr(d, &q, v, i)?;
-    Ok(lean_types::Prod::new(
-        re,
-        lean_types::Prod::new(LArray::from_vec(v2), nat_pairs(i2)),
-    ))
-}
-
 /// `mkCertificate e₁ re p vars ainvs`.
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.mkCertificate",
@@ -4948,12 +4686,12 @@ pub fn entry_mk_certificate(
     d: &mut NormM<'_>,
     e1: Expr,
     re: RingExpr,
-    p: Poly,
+    p: LPoly,
     vars: LArray<Expr>,
     a: LArray<lean_types::Prod<Nat, lean_types::Prod<Nat, Expr>>>,
 ) -> Res<CoreResult> {
     let v: Vec<Expr> = vars.iter().cloned().collect();
-    mk_certificate(d, &e1, &re, &p, v, &ainvs_of(&a))
+    mk_certificate(d, &e1, &re, &terms_of(&p), v, &ainvs_of(&a))
 }
 
 /// `normalizeRelCore rel relFn order? e lhs rhs l r pl pr vars ainvs lhsOnly`.
@@ -4969,8 +4707,8 @@ pub fn entry_normalize_rel_core(
     rhs: Expr,
     l: RingExpr,
     r: RingExpr,
-    pl: Poly,
-    pr: Poly,
+    pl: LPoly,
+    pr: LPoly,
     vars: LArray<Expr>,
     a: LArray<lean_types::Prod<Nat, lean_types::Prod<Nat, Expr>>>,
     lhs_only: bool,
@@ -4986,8 +4724,8 @@ pub fn entry_normalize_rel_core(
         &rhs,
         &l,
         &r,
-        &pl,
-        &pr,
+        &terms_of(&pl),
+        &terms_of(&pr),
         &v,
         &ainvs_of(&a),
         lhs_only,
@@ -5038,39 +4776,13 @@ pub fn chain_results(
     }
 }
 
-/// `isMonomial p` (private): `k` or `k * m`, a polynomial with at most one monomial and no
-/// constant.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.isMonomial",
-    boxed
-)]
-pub fn is_monomial(p: &Poly) -> bool {
-    match p.view() {
-        PolyView::Num { .. } => true,
-        PolyView::Add { p: rest, .. } => {
-            matches!(rest.view(), PolyView::Num { k } if *k == Int::from_i64(0))
-        }
-        PolyView::_Phantom(..) => unreachable!(),
-    }
+fn is_monomial(p: &Poly) -> bool {
+    p.as_num().is_some() || (p.length() == 1 && p.constant().is_zero())
 }
 
 /// `allInvVars invVars m` (private): every variable of `m` is an inverse variable.
-pub fn all_inv_vars(inv_vars: &PersistentHashMap<Nat, Nat>, m: &Mon) -> bool {
-    use lean_types::init::grind::ring::comm_solver::{MonView, PowerApi};
-    let mut m = m.clone();
-    loop {
-        let next = match m.view() {
-            MonView::Unit => return true,
-            MonView::Mult { p, m: rest } => {
-                if !inv_vars.contains(p.x()) {
-                    return false;
-                }
-                rest.clone()
-            }
-            MonView::_Phantom(..) => unreachable!(),
-        };
-        m = next;
-    }
+fn all_inv_vars(inv_vars: &PersistentHashMap<Nat, Nat>, m: &Mon) -> bool {
+    vars_of_mon(m).all(|x| inv_vars.contains(&Nat::from(&x)))
 }
 
 names! {
@@ -5088,15 +4800,6 @@ pub fn is_interpreted(e: &Expr) -> bool {
     get_arith_type_q(e).is_some()
         || crate::data::vocab::expr::is_app_of_arity(e, OF_NAT_OF_NAT_N.get(), Nat::small(3))
         || crate::data::vocab::expr::is_app_of_arity(e, BIT_VEC_OF_NAT.get(), Nat::small(2))
-}
-
-/// `allInvVars invVars m` (private).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.allInvVars",
-    boxed
-)]
-pub fn entry_all_inv_vars(inv_vars: &lean_obj::Obj, m: &Mon) -> bool {
-    all_inv_vars(PersistentHashMap::<Nat, Nat>::cast_ref(inv_vars), m)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -5186,7 +4889,7 @@ fn node_default(line: u32, column: u32) -> Res<Node> {
     Ok(Node {
         r: rfl0(),
         re: RingExpr::num(Int::from_i64(0)),
-        p: Poly::num(Int::from_i64(0)),
+        p: Poly::num(Integer::ZERO),
         kept: false,
     })
 }
@@ -5202,18 +4905,6 @@ fn bin_parts(e: &Expr) -> Option<(Expr, Expr, Expr, Expr)> {
         },
         _ => None,
     }
-}
-
-/// `Poly.ofVar x`: `1 * x + 0`.
-fn poly_of_var(x: Nat) -> Poly {
-    use lean_types::init::grind::ring::comm_solver::{
-        MonApi as _, PolyApi as _, Power, PowerApi as _,
-    };
-    Poly::add(
-        Int::from_i64(1),
-        Mon::mult(Power::mk(x, Nat::small(1)), Mon::unit()),
-        Poly::num(Int::from_i64(0)),
-    )
 }
 
 /// `RingExpr.renameVars f e`.
@@ -5311,9 +5002,9 @@ impl Visit<'_> {
     fn poly<T>(
         &self,
         d: &mut SimpM<'_>,
-        x: impl FnOnce(&mut SymM<'_>, &PolyConfig) -> Res<Option<T>>,
+        x: impl FnOnce(&mut SymM<'_>, &Config) -> Res<Option<T>>,
     ) -> Res<Option<T>> {
-        let cfg = self.ctx.poly_cfg().clone();
+        let cfg = Config::of(self.ctx.poly_cfg());
         x(crate::sym::simp::simp_m::sym(d), &cfg)
     }
 
@@ -5388,7 +5079,7 @@ impl Visit<'_> {
         Ok(Node {
             r,
             re: RingExpr::var(x.clone()),
-            p: poly_of_var(x),
+            p: crate::sym::arith::safe_poly::poly_of_var(&x),
             kept,
         })
     }
@@ -5396,15 +5087,10 @@ impl Visit<'_> {
     /// `isScalar p` (private): a constant, or in a field of characteristic zero a constant times
     /// inverses of numerals.
     fn is_scalar(&self, p: &Poly) -> bool {
-        match p.view() {
-            PolyView::Num { .. } => true,
-            PolyView::Add { v: m, p: rest, .. } if matches!(rest.view(), PolyView::Num { k } if *k == Int::from_i64(0)) => {
-                self.ctx.char_zero()
-                    && all_inv_vars(
-                        PersistentHashMap::<Nat, Nat>::cast_ref(self.st.inv_vars()),
-                        m,
-                    )
-            }
+        let inv_vars = PersistentHashMap::<Nat, Nat>::cast_ref(self.st.inv_vars());
+        match p.terms() {
+            [] => true,
+            [(_, m)] if p.constant().is_zero() => self.ctx.char_zero() && all_inv_vars(inv_vars, m),
             _ => false,
         }
     }
@@ -5557,7 +5243,7 @@ impl Visit<'_> {
     /// `numNode e₁ r k` (private): the node of the structure's numeral `k` at `e₁`.
     fn num_node(&mut self, e1: &Expr, r: SResult, k: Int) -> Res<Node> {
         let _ = e1;
-        let p = crate::sym::arith::safe_poly::num_node(self.ctx.poly_cfg(), &k);
+        let p = crate::sym::arith::safe_poly::num_node(&Config::of(self.ctx.poly_cfg()), &k);
         Ok(Node {
             r,
             re: RingExpr::num(k),
@@ -5639,7 +5325,7 @@ impl Visit<'_> {
         na: &Node,
         nb: &Node,
         re: RingExpr,
-        p: impl FnOnce(&mut SymM<'_>, &PolyConfig) -> Res<Option<Poly>>,
+        p: impl FnOnce(&mut SymM<'_>, &Config) -> Res<Option<Poly>>,
     ) -> Res<Node> {
         match self.poly(d, p)? {
             Some(p) => {
@@ -5666,7 +5352,7 @@ impl Visit<'_> {
         e: &Expr,
         fn_: &Expr,
         mk: fn(RingExpr, RingExpr) -> RingExpr,
-        op: impl FnOnce(&mut SymM<'_>, &PolyConfig, &Poly, &Poly) -> Res<Option<Poly>>,
+        op: impl FnOnce(&mut SymM<'_>, &Config, &Poly, &Poly) -> Res<Option<Poly>>,
     ) -> Res<Node> {
         let Some((fa, f, a, b)) = bin_parts(e) else {
             return node_default(1508, 11);
@@ -5688,10 +5374,9 @@ impl Visit<'_> {
     /// arithmetic cheaply, so a ground subterm needs no certificate. A constant polynomial is not
     /// enough to be ground: `x - x` is `0` only by a certificate.
     fn fold_ground(&mut self, d: &mut SimpM<'_>, e: &Expr, n: Node) -> Res<Node> {
-        let PolyView::Num { k } = n.p.view() else {
+        let Some(k) = n.p.as_num().map(number::<Int>) else {
             return Ok(n);
         };
-        let k = k.clone();
         if !is_ground_op(&n.re) {
             return Ok(n);
         }
@@ -5859,7 +5544,7 @@ impl Visit<'_> {
             }
             let f = self.norm(d, |n| v_get_sub_fn(n))?;
             return self.bin(d, e, &f, RingExpr::sub, |s, cfg, pa, pb| {
-                let pb = sp::mul_const(cfg, &Int::from_i64(-1), pb.clone());
+                let pb = pb.mul_const(&Integer::from(-1), cfg.modulo());
                 sp::combine(s, cfg, pa, &pb)
             });
         }
@@ -5880,7 +5565,7 @@ impl Visit<'_> {
             let p = if ok {
                 let pa = na.p.clone();
                 self.poly(d, |_, cfg| {
-                    Ok(Some(sp::mul_const(cfg, &Int::from_i64(-1), pa)))
+                    Ok(Some(pa.mul_const(&Integer::from(-1), cfg.modulo())))
                 })?
             } else {
                 None
@@ -6311,7 +5996,7 @@ fn normalize_rel_q(
         let (ainvs, cd) = if is_field {
             let (pl, pr) = (nl.p.clone(), nr.p.clone());
             let pd = v.poly(d, move |s, cfg| {
-                let npr = crate::sym::arith::safe_poly::mul_const(cfg, &Int::from_i64(-1), pr);
+                let npr = pr.mul_const(&Integer::from(-1), cfg.modulo());
                 crate::sym::arith::safe_poly::combine(s, cfg, &pl, &npr)
             })?;
             match pd {
@@ -6524,20 +6209,19 @@ fn cancel_nat_sub_core(
     na: &Node,
     nb: &Node,
 ) -> Res<Option<(SResult, SResult, Expr, Expr, Expr)>> {
-    use crate::sym::arith::poly::{poly_is_zero, poly_to_expr};
+    use crate::sym::arith::poly::poly_ring_expr;
     use crate::sym::arith::to_expr::ring_expr;
-    use slean_init::tactics::init::grind::ring::comm_solver as cs;
     let (f, vars) = compact_vars(d, &RingExpr::add(na.re.clone(), nb.re.clone()));
     let pa = rename_poly(&na.p, &f, true);
     let pb = rename_poly(&nb.p, &f, true);
-    let c = common_part(&pa, &pb);
-    if poly_is_zero(&c) {
+    let c = pa.common_part(&pb);
+    if c.is_zero() {
         return Ok(None);
     }
-    let neg_c = cs::mul_const(&Int::from_i64(-1), c.clone());
-    let a2 = poly_to_expr(&cs::combine(pa, neg_c.clone()));
-    let b2 = poly_to_expr(&cs::combine(pb, neg_c));
-    let c_e = poly_to_expr(&c);
+    let neg_c = c.mul_const(&Integer::from(-1), Modulo(None));
+    let without = |p: &Poly| p.combine(&neg_c, Modulo(None), [false, true]);
+    let [a2, b2] = [&pa, &pb].map(|p| poly_ring_expr(&without(p)));
+    let c_e = poly_ring_expr(&c);
     let s = get_comm_semiring(d)?;
     let sr = s.to_semiring().clone();
     let ctx = mk_context(d, sr.r#type(), &vars)?;

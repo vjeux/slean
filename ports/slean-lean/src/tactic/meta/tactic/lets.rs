@@ -855,10 +855,6 @@ fn extract_result(
     Prod::new(Prod::new(LArray::from_vec(ids), names), g)
 }
 
-/// What the continuation of `withReverted` returns: a result, the free variables to
-/// reintroduce (by position) and the goal to reintroduce them in.
-pub type Reverted<R> = (R, Vec<Option<FVarId>>, MVarId);
-
 /// `mvarId.extractLetsLocalDecl fvarId givenNames config`: like `extractLets`, on the type (and
 /// value) of a local declaration, reverted first so that the result can refer to later ones.
 #[lean_obj::lean_export("Lean.MVarId.extractLetsLocalDecl", boxed)]

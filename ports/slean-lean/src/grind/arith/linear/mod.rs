@@ -1,8 +1,10 @@
 //! `Lean.Meta.Tactic.Grind.Arith.Linear.*`.
 
 pub mod den;
+pub mod entries;
 pub mod ineq_cnstr;
 pub mod inv;
+pub(crate) mod known;
 pub mod linear_m;
 pub mod mbtc;
 pub mod model;
@@ -12,6 +14,7 @@ pub mod proof;
 pub mod propagate_eq;
 pub mod reify;
 pub mod search;
+pub(crate) mod store;
 pub mod struct_id;
 pub mod to_expr;
 pub mod types;

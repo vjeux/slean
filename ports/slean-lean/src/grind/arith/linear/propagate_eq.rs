@@ -2,48 +2,44 @@
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): linarith's equalities (as pairs of
 //! inequalities in ordered modules, else as elimination equations substituted into every bound
 //! and disequality mentioning the eliminated variable) and disequalities.
-//!
-//! Safe code over lean-types handles; entries from
-//! export!.
 
-use super::ineq_cnstr::ineq_cnstr_assert;
+use super::den;
+use super::ineq_cnstr::{self, difference, ignore, in_envelope, norm, reify, ring_reify};
+use super::known::{Diseq, Eqn, Given, Ineq, Unsat};
 use super::linear_m::{
-    diseq_cnstr_satisfied, get_struct, get_term_struct_id_q, get_var, has_no_nat_zero_divisors,
-    inconsistent, is_comm_ring, is_ordered_add, modify_struct_with, poly_find_var_to_subst,
-    poly_gcd_coeffs, poly_pick_var_to_elim_q, poly_update_occs, reset_assignment_from, run,
+    get_struct, get_term_struct_id_q, get_var, has_no_nat_zero_divisors, inconsistent,
+    is_comm_ring, is_ordered_add, modify_struct_with, run, say, say_cnstr,
+    update_occs as record_occs, var_to_subst,
 };
 use super::of_nat_module::norm_nat_module_diseq;
-use super::reify::reify_q;
-use super::var::poly_to_int_module_expr as to_int_module_expr;
-use super::var::{
-    diseq_cnstr_denote_expr, eq_cnstr_denote_expr, ineq_cnstr_denote_expr, poly_denote_expr,
-};
+use super::store;
+use super::var::{denote_diseq, denote_eq, denote_ineq, denote_poly, to_int_module_expr};
 use crate::core::rt::message::of_text;
 use crate::data::panic::persistent_elem;
-use crate::grind::arith::linear::ineq_cnstr::ring_reify;
-use crate::grind::handles::{Res, panic_goal, trace, with_inc_rec_depth};
+use crate::grind::handles::{Res, charge, panic_goal, trace, with_inc_rec_depth};
 use crate::m;
 use lean_obj::monad::MonadHandle;
-use lean_obj::{Int, Nat, Value};
-use lean_types::init::grind::ordered::linarith::{Expr as LinExpr, Poly, PolyView};
-use lean_types::init::grind::ring::comm_solver::{Expr as RingExpr, Poly as RingPoly};
-use lean_types::init::prelude::Name;
-use lean_types::lean::data::l_bool::LBool;
+use lean_obj::{Nat, Value};
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::tactic::grind::arith::linear::of_nat_module::Context as NatContext;
-use lean_types::lean::meta::tactic::grind::arith::linear::types::{
-    DiseqCnstr, DiseqCnstrProof, EqCnstr, EqCnstrProof, EqCnstrProofApi, IneqCnstr, IneqCnstrProof,
-    RingDiseqCnstr, RingDiseqCnstrApi, RingDiseqCnstrProof, RingDiseqCnstrProofApi, RingEqCnstr,
-    RingEqCnstrApi, RingEqCnstrProof, RingEqCnstrProofApi, Struct, UnsatProof, UnsatProofApi,
-};
+use lean_types::lean::meta::tactic::grind::arith::linear::types::Struct;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::{GoalM, LinearM, OfNatModuleM};
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
-use slean_init::tactics::init::grind::ordered::linarith::{coeff, combine, expr_norm, mul};
-use slean_init::tactics::init::grind::ring::comm_solver::to_poly;
-use slean_rt::containers::PersistentArrayExt;
+use slean_base::heartbeats::{as_int, nat_abs};
+use slean_base::linarith::Poly;
+use slean_base::number::{Integer, Natural};
+use slean_base::rational::Rational;
+use slean_base::ring::Modulo;
+use slean_meta_arena::grind::linear::beats;
+use slean_meta_arena::grind::linear::cnstr::{
+    DiseqCnstr, DiseqWhy, EqCnstr, EqWhy, IneqCnstr, IneqWhy, RingDiseqCnstr, RingEqCnstr, RingWhy,
+    diseq_without, eq_divided, eq_negated, eq_without, ineq_without,
+};
+use slean_meta_arena::grind::shared::shared;
+use slean_rt::containers::TreeSetExt as _;
 
 names! {
     CLS_DEBUG_SUBST = "grind.debug.linarith.subst";
@@ -54,18 +50,6 @@ names! {
     CLS_IGNORED = "grind.linarith.assert.ignored";
     CLS_TRIVIAL = "grind.linarith.trivial";
     CLS_META_DEBUG = "Meta.debug";
-}
-
-fn int(n: i64) -> Int {
-    Int::from_i64(n)
-}
-
-fn int_msg(k: &Int) -> lean_types::lean::message::MessageData {
-    of_text(&k.to_string())
-}
-
-fn poly_is_nil(p: &Poly) -> bool {
-    matches!(p.view(), PolyView::Nil)
 }
 
 /// `withIncRecDepth` from `LinearM`.
@@ -80,84 +64,41 @@ fn with_inc_rec_depth_l<R>(
     })
 }
 
-fn enabled(m: &mut LinearM<'_>, cls: &Name) -> bool {
-    crate::grind::handles::is_tracing_enabled(m.inner_mut(), cls)
-}
-
-fn emit(m: &mut LinearM<'_>, cls: &Name, msg: lean_types::lean::message::MessageData) -> Res<()> {
-    trace(m.inner_mut(), cls, |_| Ok(msg))
-}
-
-/// `Poly.substVar p` (private): `p` with its first eliminated variable substituted.
-fn poly_subst_var(m: &mut LinearM<'_>, p: &Poly) -> Res<Option<(Nat, EqCnstr, Poly)>> {
-    let Some(r) = poly_find_var_to_subst(m, p)?.get().cloned() else {
-        return Ok(None);
-    };
-    let (a, x, c) = (
-        r.fst().clone(),
-        r.snd().fst().clone(),
-        r.snd().snd().clone(),
-    );
-    let b = coeff(c.p(), &x);
-    let p2 = combine(mul(p.clone(), &b), mul(c.p().clone(), &a.neg()));
-    if enabled(m, CLS_DEBUG_SUBST.get()) {
-        let pe = poly_denote_expr(m, p)?;
-        let xe = get_var(m, &x)?;
-        let ce = eq_cnstr_denote_expr(m, &c)?;
-        let p2e = poly_denote_expr(m, &p2)?;
-        emit(
-            m,
-            CLS_DEBUG_SUBST.get(),
-            m!(
-                pe,
-                ", ",
-                int_msg(&a),
-                ", ",
-                xe,
-                ", ",
-                ce,
-                ", ",
-                int_msg(&b),
-                ", ",
-                p2e
-            ),
-        )?;
-    }
-    Ok(Some((x, c, p2)))
-}
-
-/// `DiseqCnstr.applyEq? a x c₁ b c₂` (private).
-fn diseq_apply_eq_q(
+/// `trace[cls] "{← getVar x}, {← c₁.denoteExpr}, …"`, `c₂` by `denote`.
+fn say_subst<C>(
     m: &mut LinearM<'_>,
-    a: &Int,
-    x: &Nat,
-    c1: &EqCnstr,
-    b: &Int,
-    c2: &DiseqCnstr,
-) -> Res<Option<DiseqCnstr>> {
-    if enabled(m, CLS_SUBST.get()) {
-        let xe = get_var(m, x)?;
-        let c1e = eq_cnstr_denote_expr(m, c1)?;
-        let c2e = diseq_cnstr_denote_expr(m, c2)?;
-        emit(m, CLS_SUBST.get(), m!(xe, ", ", c1e, ", ", c2e))?;
+    x: &Natural,
+    c1: &Eqn,
+    c2: &C,
+    denote: fn(&mut LinearM<'_>, &C) -> Res<Expr>,
+) -> Res<()> {
+    say(m, CLS_SUBST.get(), |m| {
+        let x = get_var(m, &Nat::from(x))?;
+        let c1 = denote_eq(m, c1)?;
+        let c2 = denote(m, c2)?;
+        Ok(m!(x, ", ", c1, ", ", c2))
+    })
+}
+
+/// `c₂.applyEq? a x c₁ b` (private).
+fn without(
+    m: &mut LinearM<'_>,
+    (a, x, c1): (&Integer, &Natural, &Eqn),
+    b: &Integer,
+    c2: &Diseq,
+) -> Res<Option<Diseq>> {
+    say_subst(m, x, c1, c2, denote_diseq)?;
+    // (Lean asks for the instance where `a` doesn't divide `b`; that throws where the structure is gone, which it isn't)
+    let no_zero_divisors = has_no_nat_zero_divisors(m)?;
+    let new = diseq_without(a, c1, b, c2, no_zero_divisors);
+    if let Some(c) = &new {
+        let whole = matches!(c.why, DiseqWhy::Subst(..));
+        charge(beats::combined(
+            c1.p.len(),
+            if whole { c2.p.len() } else { 0 },
+        ));
     }
-    let (p, q) = (c1.p().clone(), c2.p().clone());
-    if b.emod(a) == int(0) {
-        let k = b.neg().ediv(a);
-        let p = combine(mul(p, &k), q);
-        return Ok(Some(DiseqCnstr::mk(
-            p,
-            DiseqCnstrProof::subst1(k, c1.clone(), c2.clone()),
-        )));
-    }
-    if has_no_nat_zero_divisors(m)? {
-        let p = combine(mul(p, b), mul(q, &a.neg()));
-        return Ok(Some(DiseqCnstr::mk(
-            p,
-            DiseqCnstrProof::subst(a.neg(), b.clone(), c1.clone(), c2.clone()),
-        )));
-    }
-    Ok(None)
+    Ok(new)
 }
 
 /// `inSameStruct? a b` (private).
@@ -183,143 +124,154 @@ fn max_generation(m: &mut LinearM<'_>, a: &Expr, b: &Expr) -> Res<Nat> {
 /// `processNewCommRingEq' a b` (private): `a = b` in an ordered commutative ring, as `a - b ≤ 0`
 /// and `b - a ≤ 0`.
 fn process_new_comm_ring_eq_prime(m: &mut LinearM<'_>, a: Expr, b: Expr) -> Res<()> {
-    let Some(lhs) = ring_reify(m, a.clone())? else {
+    let Some(ra) = ring_reify(m, a.clone())? else {
         return Ok(());
     };
-    let Some(rhs) = ring_reify(m, b.clone())? else {
+    let Some(rb) = ring_reify(m, b.clone())? else {
         return Ok(());
     };
     let generation = max_generation(m, &a, &b)?;
-    let p = to_poly(RingExpr::sub(lhs.clone(), rhs.clone()));
-    let c = RingEqCnstr::mk(p, RingEqCnstrProof::core(a, b, lhs, rhs));
-    let c = crate::grind::arith::linear::den::ring_eq_cnstr_cleanup_denominators(m, c)?;
-    let lhs = to_int_module_expr(m, c.p().clone(), generation.clone())?;
-    let Some(lhs) = reify_q(m, lhs, false)?.get().cloned() else {
+    let p = den::difference(&ra, &rb);
+    let why = RingWhy::Given(Given::RingTwo { a, b, ra, rb });
+    let c = den::eq(m, shared(RingEqCnstr { p, why }))?;
+    let lhs = to_int_module_expr(m, &c.p, generation.clone())?;
+    let Some(lhs) = reify(m, lhs)? else {
         return Ok(());
     };
-    let p = expr_norm(lhs.clone());
-    if poly_is_nil(&p) {
+    let p = norm(&lhs);
+    if p.is_nil() {
         return Ok(());
     }
-    ineq_cnstr_assert(
-        m,
-        IneqCnstr::mk(p.clone(), false, IneqCnstrProof::ring_eq(c.clone(), lhs)),
-    )?;
-    let cp =
-        slean_init::tactics::init::grind::ring::comm_solver::mul_const(&int(-1), c.p().clone());
-    let c = RingEqCnstr::mk(cp, RingEqCnstrProof::symm(c));
-    let p = mul(p, &int(-1));
-    let lhs = to_int_module_expr(m, c.p().clone(), generation)?;
-    let Some(lhs) = reify_q(m, lhs, false)?.get().cloned() else {
+    let minus = -Integer::ONE;
+    let back = p.mul(&minus);
+    let strict = false;
+    let why = IneqWhy::RingEq(c.clone(), Given::Lhs(lhs));
+    ineq_cnstr::assert(m, shared(IneqCnstr { p, strict, why }))?;
+    let p = c.p.mul_const(&minus, Modulo(None));
+    let why = RingWhy::Symm(c);
+    let c = shared(RingEqCnstr { p, why });
+    let lhs = to_int_module_expr(m, &c.p, generation)?;
+    let Some(lhs) = reify(m, lhs)? else {
         return Ok(());
     };
-    ineq_cnstr_assert(m, IneqCnstr::mk(p, false, IneqCnstrProof::ring_eq(c, lhs)))
+    let why = IneqWhy::RingEq(c, Given::Lhs(lhs));
+    ineq_cnstr::assert(
+        m,
+        shared(IneqCnstr {
+            p: back,
+            strict,
+            why,
+        }),
+    )
+}
+
+/// `a = b` in a module, whose difference is `p`: as `p ≤ 0` by `there`, and `-p ≤ 0` by `back`.
+fn assert_both(
+    m: &mut LinearM<'_>,
+    p: slean_base::linarith::Poly,
+    there: Given,
+    back: Given,
+) -> Res<()> {
+    if p.is_nil() {
+        return Ok(());
+    }
+    let q = p.mul(&-Integer::ONE);
+    let strict = false;
+    let why = IneqWhy::Given(there);
+    ineq_cnstr::assert(m, shared(IneqCnstr { p, strict, why }))?;
+    let why = IneqWhy::Given(back);
+    ineq_cnstr::assert(m, shared(IneqCnstr { p: q, strict, why }))
 }
 
 /// `processNewIntModuleEq' a b` (private).
 fn process_new_int_module_eq_prime(m: &mut LinearM<'_>, a: Expr, b: Expr) -> Res<()> {
-    let Some(lhs) = reify_q(m, a.clone(), false)?.get().cloned() else {
+    let Some(lhs) = reify(m, a.clone())? else {
         return Ok(());
     };
-    let Some(rhs) = reify_q(m, b.clone(), false)?.get().cloned() else {
+    let Some(rhs) = reify(m, b.clone())? else {
         return Ok(());
     };
-    let p = expr_norm(LinExpr::sub(lhs.clone(), rhs.clone()));
-    if poly_is_nil(&p) {
-        return Ok(());
-    }
-    ineq_cnstr_assert(
-        m,
-        IneqCnstr::mk(
-            p.clone(),
-            false,
-            IneqCnstrProof::of_eq(a.clone(), b.clone(), lhs.clone(), rhs.clone()),
-        ),
-    )?;
-    let p = mul(p, &int(-1));
-    ineq_cnstr_assert(
-        m,
-        IneqCnstr::mk(p, false, IneqCnstrProof::of_eq(b, a, rhs, lhs)),
-    )
+    let p = difference(&lhs, &rhs);
+    let (there, back) = (
+        Given::two(&a, &b, &lhs, &rhs),
+        Given::two(&b, &a, &rhs, &lhs),
+    );
+    assert_both(m, p, there, back)
 }
 
-/// `EqCnstr.norm c` (private): divided by its coefficients' gcd (no zero divisors), oriented so
-/// that the variable to eliminate has a positive coefficient.
-fn eq_cnstr_norm(m: &mut LinearM<'_>, c: EqCnstr) -> Res<(Nat, Nat, EqCnstr)> {
-    let mut c = c;
-    if has_no_nat_zero_divisors(m)? {
-        let k = poly_gcd_coeffs(c.p());
-        if k != Nat::small(1) {
-            let p = super::linear_m::poly_div(c.p(), &k.to_int());
-            c = EqCnstr::mk(p, EqCnstrProof::coeff(k, c));
-        }
-    }
-    let Some(r) = poly_pick_var_to_elim_q(c.p()).get().cloned() else {
+/// `c.norm` (private): divided by its coefficients' gcd (no zero divisors), oriented so that the variable to eliminate has a positive
+/// coefficient: that coefficient, the variable, and the equation.
+fn normalized(m: &mut LinearM<'_>, c: Eqn) -> Res<(Natural, Natural, Eqn)> {
+    let c = match has_no_nat_zero_divisors(m)? {
+        true => eq_divided(c),
+        false => c,
+    };
+    let Some((k, x)) = c.p.pick_var_to_elim().cloned() else {
         return panic_goal(
             m.inner_mut(),
             "PANIC at _private.Lean.Meta.Tactic.Grind.Arith.Linear.PropagateEq.0.Lean.Meta.Grind.Arith.Linear.EqCnstr.norm Lean.Meta.Tactic.Grind.Arith.Linear.PropagateEq:87:42: unreachable code has been reached",
         );
     };
-    let (k, x) = (r.fst().clone(), r.snd().clone());
-    if k < int(0) {
-        c = EqCnstr::mk(mul(c.p().clone(), &int(-1)), EqCnstrProof::neg(c));
-    }
-    Ok((k.nat_abs(), x, c))
+    charge(beats::normal(c.p.len(), k.is_below_zero()));
+    let c = if k.is_below_zero() { eq_negated(c) } else { c };
+    Ok((nat_abs(&k).clone(), x, c))
 }
 
-/// `EqCnstr.applySubsts c` (private): every eliminated variable substituted.
-fn eq_cnstr_apply_substs(m: &mut LinearM<'_>, c: EqCnstr) -> Res<EqCnstr> {
+/// `c.applySubsts` (private): every eliminated variable substituted.
+fn substituted(m: &mut LinearM<'_>, c: Eqn) -> Res<Eqn> {
     with_inc_rec_depth_l(m, |m| {
-        let Some((x, c1, p)) = poly_subst_var(m, c.p())? else {
+        let found = var_to_subst(m, &c.p)?;
+        charge(beats::substitute(c.p.len(), found.is_some()));
+        let Some((a, x, c1)) = found else {
             return Ok(c);
         };
-        if enabled(m, CLS_DEBUG_SUBST.get()) {
-            let xe = get_var(m, &x)?;
-            let ce = eq_cnstr_denote_expr(m, &c)?;
-            let c1e = eq_cnstr_denote_expr(m, &c1)?;
-            emit(m, CLS_DEBUG_SUBST.get(), m!(xe, ", ", ce, ", ", c1e))?;
-        }
-        eq_cnstr_apply_substs(m, EqCnstr::mk(p, EqCnstrProof::subst(x, c1, c)))
+        let new = eq_without(&a, &x, &c1, &c);
+        charge(beats::combined(c.p.len(), c1.p.len()));
+        say(m, CLS_DEBUG_SUBST.get(), |m| {
+            let p = denote_poly(m, &c.p)?;
+            let xe = get_var(m, &Nat::from(&x))?;
+            let c1e = denote_eq(m, &c1)?;
+            let q = denote_poly(m, &new.p)?;
+            let (a, b) = (
+                of_text(&a.to_string()),
+                of_text(&c1.p.coeff(&x).to_string()),
+            );
+            Ok(m!(p, ", ", a, ", ", xe, ", ", c1e, ", ", b, ", ", q))
+        })?;
+        say(m, CLS_DEBUG_SUBST.get(), |m| {
+            let xe = get_var(m, &Nat::from(&x))?;
+            let ce = denote_eq(m, &c)?;
+            let c1e = denote_eq(m, &c1)?;
+            Ok(m!(xe, ", ", ce, ", ", c1e))
+        })?;
+        substituted(m, new)
     })
 }
 
-/// `IneqCnstr.applyEq a x c₁ b c₂` (private).
-fn ineq_apply_eq(
-    m: &mut LinearM<'_>,
-    a: &Nat,
-    x: &Nat,
-    c1: &EqCnstr,
-    b: &Int,
-    c2: &IneqCnstr,
-) -> Res<IneqCnstr> {
-    let p = combine(
-        mul(c2.p().clone(), &a.to_int()),
-        mul(c1.p().clone(), &b.neg()),
-    );
-    if enabled(m, CLS_SUBST.get()) {
-        let xe = get_var(m, x)?;
-        let c1e = eq_cnstr_denote_expr(m, c1)?;
-        let c2e = ineq_cnstr_denote_expr(m, c2)?;
-        emit(m, CLS_SUBST.get(), m!(xe, ", ", c1e, ", ", c2e))?;
-    }
-    Ok(IneqCnstr::mk(
-        p,
-        c2.strict(),
-        IneqCnstrProof::subst(x.clone(), c1.clone(), c2.clone()),
-    ))
+/// The coefficient of `x` in `p`, if it has one that isn't 0.
+fn with(p: &Poly, x: &Natural) -> Option<Integer> {
+    Some(p.coeff(x)).filter(|k| !k.is_zero())
 }
 
-/// `updateLeCnstrs a x c₁ todo` (private).
-fn update_le_cnstrs(
+/// `updateLowers` and `updateUppers` `a x c y` (private): `y`'s bounds mentioning `x` rewritten with
+/// `c`.
+fn update_bounds(
     m: &mut LinearM<'_>,
-    a: &Nat,
-    x: &Nat,
-    c1: &EqCnstr,
-    todo: Vec<(Int, IneqCnstr)>,
+    (a, x, c): (&Natural, &Natural, &Eqn),
+    y: &Natural,
+    lower: bool,
 ) -> Res<()> {
+    if inconsistent(m)? {
+        return Ok(());
+    }
+    charge(beats::OCCURRENCES);
+    let has_x = |c: &Ineq| with(&c.p, x);
+    let todo = store::change(m, |all| all.bounds_mut(lower).take(y, has_x))?;
     for (b, c2) in todo {
-        let c2 = ineq_apply_eq(m, a, x, c1, &b, &c2)?;
-        ineq_cnstr_assert(m, c2)?;
+        say_subst(m, x, c, &c2, denote_ineq)?;
+        let c2: Ineq = ineq_without(a, x, c, &b, &c2);
+        charge(beats::combined(c.p.len(), c2.p.len()));
+        ineq_cnstr::assert(m, c2)?;
         if inconsistent(m)? {
             return Ok(());
         }
@@ -327,279 +279,148 @@ fn update_le_cnstrs(
     Ok(())
 }
 
-/// `split cs getCoeff` (Arith/Util.lean): the constraints without `x`, and the others with
-/// their coefficient of `x`.
-fn split_by<T: Value>(
-    cs: &PersistentArray<T>,
-    get_coeff: impl Fn(&T) -> Int,
-) -> (PersistentArray<T>, Vec<(Int, T)>) {
-    let mut kept: PersistentArray<T> = PersistentArrayExt::empty();
-    let mut todo = Vec::new();
-    let all: Vec<T> = cs.foldl(Vec::new(), |mut v, c| {
-        v.push(c.clone());
-        v
-    });
-    for c in all {
-        let b = get_coeff(&c);
-        if b == int(0) {
-            kept = kept.push(c);
-        } else {
-            todo.push((b, c));
-        }
-    }
-    (kept, todo)
+/// `c.ignore` (private).
+fn ignore_diseq(m: &mut LinearM<'_>, c: &Diseq) -> Res<()> {
+    say_cnstr(m, CLS_IGNORED.get(), c, denote_diseq)?;
+    let c = denote_diseq(m, c)?;
+    ignore(m, c);
+    Ok(())
 }
 
-/// `updateLowers`/`updateUppers a x c y` (private): `y`'s bounds mentioning `x` rewritten with
-/// `c`.
-fn update_bounds(
+/// `c.applySubsts?`: every eliminated variable substituted, `None` (and the
+/// disequality ignored) when a substitution is impossible.
+fn diseq_substituted(m: &mut LinearM<'_>, c: Diseq) -> Res<Option<Diseq>> {
+    with_inc_rec_depth_l(m, |m| {
+        let found = var_to_subst(m, &c.p)?;
+        charge(beats::substitute(c.p.len(), found.is_some()));
+        let Some((b, x, c1)) = found else {
+            return Ok(Some(c));
+        };
+        let a = c1.p.coeff(&x);
+        if let Some(c) = without(m, (&a, &x, &c1), &b, &c)? {
+            return diseq_substituted(m, c);
+        }
+        ignore_diseq(m, &c)?;
+        Ok(None)
+    })
+}
+
+/// `c.assert` (private).
+fn assert_diseq(m: &mut LinearM<'_>, c: Diseq) -> Res<()> {
+    say_cnstr(m, CLS_ASSERT.get(), &c, denote_diseq)?;
+    let Some(c) = diseq_substituted(m, c)? else {
+        return Ok(());
+    };
+    let Some((_, x, _)) = c.p.split() else {
+        say_cnstr(m, CLS_UNSAT.get(), &c, denote_diseq)?;
+        return super::proof::set_inconsistent(m, Unsat::Diseq(c));
+    };
+    let x = x.clone();
+    say_cnstr(m, CLS_STORE.get(), &c, denote_diseq)?;
+    record_occs(m, &c.p)?;
+    charge(beats::DISEQ + beats::eval(c.p.len()));
+    store::change(m, |all| {
+        if all.eval(&c.p).is_some_and(|v| v == Rational::ZERO) {
+            all.values.keep(&x);
+        }
+        all.diseqs.push(&x, c);
+    })
+}
+
+/// `updateDiseqs a x c y` (private).
+fn update_diseqs(
     m: &mut LinearM<'_>,
-    a: &Nat,
-    x: &Nat,
-    c: &EqCnstr,
-    y: &Nat,
-    lowers: bool,
+    (a, x, c): (&Natural, &Natural, &Eqn),
+    y: &Natural,
 ) -> Res<()> {
     if inconsistent(m)? {
         return Ok(());
     }
-    let s = get_struct(m)?;
-    let arr = PersistentArray::<PersistentArray<IneqCnstr>>::cast_ref(if lowers {
-        s.lowers()
-    } else {
-        s.uppers()
-    });
-    let cs = persistent_elem(arr, y, PersistentArray::empty);
-    let x2 = x.clone();
-    let (kept, todo) = split_by(&cs, |c: &IneqCnstr| coeff(c.p(), &x2));
-    let y2 = y.clone();
-    modify_struct_with(m, move |s: Struct| {
-        let arr = PersistentArray::<PersistentArray<IneqCnstr>>::cast_ref(if lowers {
-            s.lowers()
-        } else {
-            s.uppers()
-        })
-        .clone();
-        let arr = crate::data::data::persistent_array::set(arr, &y2, kept);
-        if lowers {
-            s.with_lowers(arr.into_obj())
-        } else {
-            s.with_uppers(arr.into_obj())
-        }
-    });
-    update_le_cnstrs(m, a, x, c, todo)
-}
-
-/// `DiseqCnstr.ignore c` (private).
-fn diseq_ignore(m: &mut LinearM<'_>, c: &DiseqCnstr) -> Res<()> {
-    if enabled(m, CLS_IGNORED.get()) {
-        let ce = diseq_cnstr_denote_expr(m, c)?;
-        emit(m, CLS_IGNORED.get(), m!(ce))?;
-    }
-    let d = diseq_cnstr_denote_expr(m, c)?;
-    modify_struct_with(m, move |s: Struct| {
-        let ig = PersistentArray::<Expr>::cast_ref(s.ignored())
-            .clone()
-            .push(d);
-        s.with_ignored(ig.into_obj())
-    });
-    Ok(())
-}
-
-/// `DiseqCnstr.applySubsts? c₂`: every eliminated variable substituted, `none` (and the
-/// disequality ignored) when a substitution is impossible.
-pub fn diseq_apply_substs_q(m: &mut LinearM<'_>, c2: DiseqCnstr) -> Res<LOption<DiseqCnstr>> {
-    with_inc_rec_depth_l(m, |m| {
-        let Some(r) = poly_find_var_to_subst(m, c2.p())?.get().cloned() else {
-            return Ok(LOption::some(c2));
-        };
-        let (b, x, c1) = (
-            r.fst().clone(),
-            r.snd().fst().clone(),
-            r.snd().snd().clone(),
-        );
-        let a = coeff(c1.p(), &x);
-        if let Some(c3) = diseq_apply_eq_q(m, &a, &x, &c1, &b, &c2)? {
-            return diseq_apply_substs_q(m, c3);
-        }
-        diseq_ignore(m, &c2)?;
-        Ok(LOption::none())
-    })
-}
-
-fn trace_diseq(m: &mut LinearM<'_>, cls: &Name, c: &DiseqCnstr) -> Res<()> {
-    if enabled(m, cls) {
-        let ce = diseq_cnstr_denote_expr(m, c)?;
-        emit(m, cls, m!(ce))?;
-    }
-    Ok(())
-}
-
-fn trace_eq(m: &mut LinearM<'_>, cls: &Name, c: &EqCnstr) -> Res<()> {
-    if enabled(m, cls) {
-        let ce = eq_cnstr_denote_expr(m, c)?;
-        emit(m, cls, m!(ce))?;
-    }
-    Ok(())
-}
-
-/// `DiseqCnstr.assert c` (private).
-fn diseq_assert(m: &mut LinearM<'_>, c: DiseqCnstr) -> Res<()> {
-    trace_diseq(m, CLS_ASSERT.get(), &c)?;
-    let Some(c) = diseq_apply_substs_q(m, c)?.get().cloned() else {
-        return Ok(());
-    };
-    let PolyView::Add { v: x, .. } = c.p().view() else {
-        trace_diseq(m, CLS_UNSAT.get(), &c)?;
-        crate::grind::arith::linear::proof::set_inconsistent(m, UnsatProof::diseq(c))?;
-        return Ok(());
-    };
-    let x = x.clone();
-    trace_diseq(m, CLS_STORE.get(), &c)?;
-    poly_update_occs(m, c.p())?;
-    let (x2, c2) = (x.clone(), c.clone());
-    modify_struct_with(m, move |s: Struct| {
-        let arr = PersistentArray::<PersistentArray<DiseqCnstr>>::cast_ref(s.diseqs()).clone();
-        let arr = crate::data::data::persistent_array::modify(arr, &x2, |cs| cs.push(c2));
-        s.with_diseqs(arr.into_obj())
-    });
-    if diseq_cnstr_satisfied(m, &c)? == LBool::False {
-        reset_assignment_from(m, &x)?;
-    }
-    Ok(())
-}
-
-/// `updateDiseqs a x c y` (private).
-fn update_diseqs(m: &mut LinearM<'_>, a: &Int, x: &Nat, c: &EqCnstr, y: &Nat) -> Res<()> {
-    if inconsistent(m)? {
-        return Ok(());
-    }
-    let s = get_struct(m)?;
-    let diseqs = PersistentArray::<PersistentArray<DiseqCnstr>>::cast_ref(s.diseqs());
-    let cs = persistent_elem(diseqs, y, PersistentArray::empty);
-    let x2 = x.clone();
-    let (kept, todo) = split_by(&cs, |d: &DiseqCnstr| coeff(d.p(), &x2));
-    let y2 = y.clone();
-    modify_struct_with(m, move |s: Struct| {
-        let arr = PersistentArray::<PersistentArray<DiseqCnstr>>::cast_ref(s.diseqs()).clone();
-        let arr = crate::data::data::persistent_array::set(arr, &y2, kept);
-        s.with_diseqs(arr.into_obj())
-    });
+    charge(beats::OCCURRENCES);
+    let a = Integer::from(as_int(a).clone());
+    let has_x = |c: &Diseq| with(&c.p, x);
+    let todo = store::change(m, |all| all.diseqs.take(y, has_x))?;
     for (b, c2) in todo {
-        if let Some(c3) = diseq_apply_eq_q(m, a, x, c, &b, &c2)? {
-            diseq_assert(m, c3)?;
-            if inconsistent(m)? {
-                return Ok(());
-            }
-        } else {
-            diseq_ignore(m, &c2)?;
+        let Some(c2) = without(m, (&a, x, c), &b, &c2)? else {
+            ignore_diseq(m, &c2)?;
+            continue;
+        };
+        assert_diseq(m, c2)?;
+        if inconsistent(m)? {
+            return Ok(());
         }
     }
     Ok(())
-}
-
-/// `updateOccsAt a x c y` (private).
-fn update_occs_at(m: &mut LinearM<'_>, a: &Nat, x: &Nat, c: &EqCnstr, y: &Nat) -> Res<()> {
-    update_bounds(m, a, x, c, y, true)?;
-    update_bounds(m, a, x, c, y, false)?;
-    update_diseqs(m, &a.to_int(), x, c, y)
 }
 
 /// `updateOccs a x c` (private): `x`'s occurrences rewritten with its elimination equation.
-fn update_occs(m: &mut LinearM<'_>, a: &Nat, x: &Nat, c: &EqCnstr) -> Res<()> {
+fn update_occs(m: &mut LinearM<'_>, by: (&Natural, &Natural, &Eqn)) -> Res<()> {
+    let x = Nat::from(by.1);
     let s = get_struct(m)?;
     let occurs = PersistentArray::<TreeSet<Nat>>::cast_ref(s.occurs());
-    let ys = persistent_elem(occurs, x, slean_rt::containers::TreeSetExt::empty);
-    let x2 = x.clone();
-    modify_struct_with(m, move |s: Struct| {
-        let occ = PersistentArray::<TreeSet<Nat>>::cast_ref(s.occurs()).clone();
-        let occ = crate::data::data::persistent_array::set(
-            occ,
-            &x2,
-            slean_rt::containers::TreeSetExt::empty(),
-        );
-        s.with_occurs(occ.into_obj())
+    let ys = persistent_elem(occurs, &x, TreeSet::empty);
+    drop(s);
+    modify_struct_with(m, |s: Struct| {
+        let occurs = PersistentArray::<TreeSet<Nat>>::cast_ref(s.occurs()).clone();
+        let s = s.with_occurs(lean_obj::Obj::boxed(0));
+        let occurs = crate::data::data::persistent_array::set(occurs, &x, TreeSet::empty());
+        s.with_occurs(occurs.into_obj())
     });
-    update_occs_at(m, a, x, c, x)?;
-    let ys: Vec<Nat> =
-        slean_rt::containers::TreeSetExt::foldl(&ys, Vec::new(), |mut v, y: &Nat| {
-            v.push(y.clone());
-            v
-        });
-    for y in ys {
-        update_occs_at(m, a, x, c, &y)?;
+    let all = ys.foldl(vec![by.1.clone()], |mut all, y| {
+        all.push(Natural::from(y));
+        all
+    });
+    for y in all {
+        update_bounds(m, by, &y, true)?;
+        update_bounds(m, by, &y, false)?;
+        update_diseqs(m, by, &y)?;
     }
     Ok(())
 }
 
 /// `isImpliedEq c` (private): `x - y = 0` (or `y - x = 0`) between terms not yet equal.
-fn is_implied_eq(m: &mut LinearM<'_>, c: &EqCnstr) -> Res<bool> {
-    let PolyView::Add {
-        k: k1,
-        v: x,
-        p: rest,
-    } = c.p().view()
-    else {
+fn is_implied_eq(m: &mut LinearM<'_>, c: &Eqn) -> Res<bool> {
+    let [(k, x), (l, y)] = c.p.terms() else {
         return Ok(false);
     };
-    let PolyView::Add {
-        k: k2,
-        v: y,
-        p: tail,
-    } = rest.view()
-    else {
-        return Ok(false);
-    };
-    if !poly_is_nil(tail) {
+    let one = |k: &Integer| *k.magnitude() == Natural::ONE;
+    if !one(k) || !one(l) || k.is_below_zero() == l.is_below_zero() {
         return Ok(false);
     }
-    let shape = (*k1 == int(-1) && *k2 == int(1)) || (*k1 == int(1) && *k2 == int(-1));
-    if !shape {
-        return Ok(false);
-    }
-    let (x, y) = (x.clone(), y.clone());
-    let xe = get_var(m, &x)?;
-    let ye = get_var(m, &y)?;
-    Ok(!crate::grind::goal_types::is_eqv(m.inner_mut(), &xe, &ye)?)
+    let x = get_var(m, &Nat::from(x))?;
+    let y = get_var(m, &Nat::from(y))?;
+    Ok(!crate::grind::goal_types::is_eqv(m.inner_mut(), &x, &y)?)
 }
 
-/// `ensureLeadCoeffPos c` (private).
-fn ensure_lead_coeff_pos(c: EqCnstr) -> EqCnstr {
-    match c.p().view() {
-        PolyView::Add { k, .. } if *k < int(0) => {
-            EqCnstr::mk(mul(c.p().clone(), &int(-1)), EqCnstrProof::neg(c))
-        }
-        _ => c,
-    }
-}
-
-/// `EqCnstr.assert c` (private): an elimination equation for its chosen variable, substituted
+/// `c.assert` (private): an elimination equation for its chosen variable, substituted
 /// everywhere that variable occurs.
-fn eq_cnstr_assert(m: &mut LinearM<'_>, c: EqCnstr) -> Res<()> {
-    trace_eq(m, CLS_ASSERT.get(), &c)?;
-    let c = eq_cnstr_apply_substs(m, c)?;
-    if poly_is_nil(c.p()) {
-        trace_eq(m, CLS_TRIVIAL.get(), &c)?;
-        return Ok(());
+fn assert_eq(m: &mut LinearM<'_>, c: Eqn) -> Res<()> {
+    say_cnstr(m, CLS_ASSERT.get(), &c, denote_eq)?;
+    let c = substituted(m, c)?;
+    if c.p.is_nil() {
+        return say_cnstr(m, CLS_TRIVIAL.get(), &c, denote_eq);
     }
-    let (a, x, c) = eq_cnstr_norm(m, c)?;
-    if enabled(m, CLS_DEBUG_SUBST.get()) {
-        let xe = get_var(m, &x)?;
-        let ce = eq_cnstr_denote_expr(m, &c)?;
-        emit(m, CLS_DEBUG_SUBST.get(), m!(">> ", xe, ", ", ce))?;
-    }
-    trace_eq(m, CLS_STORE.get(), &c)?;
+    let (a, x, c) = normalized(m, c)?;
+    say(m, CLS_DEBUG_SUBST.get(), |m| {
+        let x = get_var(m, &Nat::from(&x))?;
+        Ok(m!(">> ", x, ", ", denote_eq(m, &c)?))
+    })?;
+    say_cnstr(m, CLS_STORE.get(), &c, denote_eq)?;
     if !get_struct(m)?.case_splits() && is_implied_eq(m, &c)? {
-        crate::grind::arith::linear::proof::propagate_imp_eq(m, ensure_lead_coeff_pos(c.clone()))?;
+        // (`ensureLeadCoeffPos`)
+        let of = match c.p.lead_coeff().is_below_zero() {
+            true => eq_negated(c.clone()),
+            false => c.clone(),
+        };
+        super::proof::propagate_imp_eq(m, &of)?;
     }
-    let (x2, c2) = (x.clone(), c.clone());
-    modify_struct_with(m, move |s: Struct| {
-        let elim = PersistentArray::<LOption<EqCnstr>>::cast_ref(s.elim_eqs()).clone();
-        let elim = crate::data::data::persistent_array::set(elim, &x2, LOption::some(c2));
-        let stack = List::cons(x2, s.elim_stack().clone());
-        s.with_elim_eqs(elim.into_obj()).with_elim_stack(stack)
+    charge(beats::EQ);
+    store::change(m, |all| all.elims.set(&x, Some(c.clone())))?;
+    modify_struct_with(m, |s: Struct| {
+        let stack = List::cons(Nat::from(&x), s.elim_stack().clone());
+        s.with_elim_stack(stack)
     });
-    update_occs(m, &a, &x, &c)
+    update_occs(m, (&a, &x, &c))
 }
 
 /// `processNewCommRingEq a b` (private): only traced (a non-ordered commutative ring's equalities
@@ -612,85 +433,39 @@ fn process_new_comm_ring_eq(m: &mut LinearM<'_>, a: Expr, b: Expr) -> Res<()> {
 
 /// `processNewIntModuleEq a b` (private).
 fn process_new_int_module_eq(m: &mut LinearM<'_>, a: Expr, b: Expr) -> Res<()> {
-    let Some(lhs) = reify_q(m, a.clone(), false)?.get().cloned() else {
+    let Some(lhs) = reify(m, a.clone())? else {
         return Ok(());
     };
-    let Some(rhs) = reify_q(m, b.clone(), false)?.get().cloned() else {
+    let Some(rhs) = reify(m, b.clone())? else {
         return Ok(());
     };
-    let p = expr_norm(LinExpr::sub(lhs.clone(), rhs.clone()));
-    if poly_is_nil(&p) {
+    let p = difference(&lhs, &rhs);
+    if p.is_nil() {
         return Ok(());
     }
-    eq_cnstr_assert(m, EqCnstr::mk(p, EqCnstrProof::core(a, b, lhs, rhs)))
-}
-
-/// The `Nat` module's int-module images of `a` and `b`, reified in its structure.
-fn nat_module_reify(
-    m: &mut OfNatModuleM<'_>,
-    a: &Expr,
-    b: &Expr,
-    k: impl FnOnce(&mut LinearM<'_>, Nat, LinExpr, LinExpr) -> Res<()>,
-) -> Res<()> {
-    let ns = crate::grind::arith::linear::of_nat_module::get_nat_struct(m)?;
-    let a2 = crate::grind::arith::linear::of_nat_module::of_nat_module(m, a.clone())?
-        .fst()
-        .clone();
-    let b2 = crate::grind::arith::linear::of_nat_module::of_nat_module(m, b.clone())?
-        .fst()
-        .clone();
-    let (sid, nid) = (ns.struct_id().clone(), ns.id().clone());
-    run(m.inner_mut(), sid, |m| {
-        let Some(lhs) = reify_q(m, a2, false)?.get().cloned() else {
-            return Ok(());
-        };
-        let Some(rhs) = reify_q(m, b2, false)?.get().cloned() else {
-            return Ok(());
-        };
-        k(m, nid, lhs, rhs)
-    })
+    let why = EqWhy::Given(Given::Two { a, b, lhs, rhs });
+    assert_eq(m, shared(EqCnstr { p, why }))
 }
 
 /// `processNewNatModuleEq' a b` (private).
 fn process_new_nat_module_eq_prime(m: &mut OfNatModuleM<'_>, a: Expr, b: Expr) -> Res<()> {
-    let (a2, b2) = (a.clone(), b.clone());
-    nat_module_reify(m, &a, &b, move |m, nid, lhs, rhs| {
-        let p = expr_norm(LinExpr::sub(lhs.clone(), rhs.clone()));
-        if poly_is_nil(&p) {
-            return Ok(());
-        }
-        let h1 = IneqCnstrProof::of_eq_of_nat(
-            a2.clone(),
-            b2.clone(),
-            nid.clone(),
-            lhs.clone(),
-            rhs.clone(),
-        );
-        ineq_cnstr_assert(m, IneqCnstr::mk(p.clone(), false, h1))?;
-        let p = mul(p, &int(-1));
-        ineq_cnstr_assert(
-            m,
-            IneqCnstr::mk(
-                p,
-                false,
-                IneqCnstrProof::of_eq_of_nat(b2, a2, nid, rhs, lhs),
-            ),
-        )
+    in_envelope(m, a.clone(), b.clone(), |m, id, lhs, rhs| {
+        let p = difference(&lhs, &rhs);
+        let there = Given::two_of_nat(&a, &b, &id, &lhs, &rhs);
+        let back = Given::two_of_nat(&b, &a, &id, &rhs, &lhs);
+        assert_both(m, p, there, back)
     })
 }
 
 /// `processNewNatModuleEq a b` (private).
 fn process_new_nat_module_eq(m: &mut OfNatModuleM<'_>, a: Expr, b: Expr) -> Res<()> {
-    let (a2, b2) = (a.clone(), b.clone());
-    nat_module_reify(m, &a, &b, move |m, nid, lhs, rhs| {
-        let p = expr_norm(LinExpr::sub(lhs.clone(), rhs.clone()));
-        if poly_is_nil(&p) {
+    in_envelope(m, a.clone(), b.clone(), |m, id, lhs, rhs| {
+        let p = difference(&lhs, &rhs);
+        if p.is_nil() {
             return Ok(());
         }
-        eq_cnstr_assert(
-            m,
-            EqCnstr::mk(p, EqCnstrProof::core_of_nat(a2, b2, nid, lhs, rhs)),
-        )
+        let why = EqWhy::Given(Given::TwoOfNat { a, b, id, lhs, rhs });
+        assert_eq(m, shared(EqCnstr { p, why }))
     })
 }
 
@@ -733,51 +508,49 @@ pub fn process_new_eq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
 
 /// `processNewCommRingDiseq a b` (private).
 fn process_new_comm_ring_diseq(m: &mut LinearM<'_>, a: Expr, b: Expr) -> Res<()> {
-    let Some(lhs) = ring_reify(m, a.clone())? else {
+    let Some(ra) = ring_reify(m, a.clone())? else {
         return Ok(());
     };
-    let Some(rhs) = ring_reify(m, b.clone())? else {
+    let Some(rb) = ring_reify(m, b.clone())? else {
         return Ok(());
     };
-    let p: RingPoly = to_poly(RingExpr::sub(lhs.clone(), rhs.clone()));
-    let c = RingDiseqCnstr::mk(p, RingDiseqCnstrProof::core(a.clone(), b.clone(), lhs, rhs));
-    let c = crate::grind::arith::linear::den::ring_diseq_cnstr_cleanup_denominators(m, c)?;
+    let p = den::difference(&ra, &rb);
+    let why = RingWhy::Given(Given::ring_two(&a, &b, &ra, &rb));
+    let c = den::diseq(m, shared(RingDiseqCnstr { p, why }))?;
     let generation = max_generation(m, &a, &b)?;
-    let lhs = to_int_module_expr(m, c.p().clone(), generation)?;
-    let Some(lhs) = reify_q(m, lhs, false)?.get().cloned() else {
+    let lhs = to_int_module_expr(m, &c.p, generation)?;
+    let Some(lhs) = reify(m, lhs)? else {
         return Ok(());
     };
-    let p = expr_norm(lhs.clone());
-    diseq_assert(m, DiseqCnstr::mk(p, DiseqCnstrProof::ring(c, lhs)))
+    let p = norm(&lhs);
+    let why = DiseqWhy::Ring(c, Given::Lhs(lhs));
+    assert_diseq(m, shared(DiseqCnstr { p, why }))
 }
 
 /// `processNewIntModuleDiseq a b` (private).
 fn process_new_int_module_diseq(m: &mut LinearM<'_>, a: Expr, b: Expr) -> Res<()> {
-    let Some(lhs) = reify_q(m, a.clone(), false)?.get().cloned() else {
+    let Some(lhs) = reify(m, a.clone())? else {
         return Ok(());
     };
-    let Some(rhs) = reify_q(m, b.clone(), false)?.get().cloned() else {
+    let Some(rhs) = reify(m, b.clone())? else {
         return Ok(());
     };
-    let p = expr_norm(LinExpr::sub(lhs.clone(), rhs.clone()));
-    diseq_assert(m, DiseqCnstr::mk(p, DiseqCnstrProof::core(a, b, lhs, rhs)))
+    let p = difference(&lhs, &rhs);
+    let why = DiseqWhy::Given(Given::Two { a, b, lhs, rhs });
+    assert_diseq(m, shared(DiseqCnstr { p, why }))
 }
 
 /// `processNewNatModuleDiseq a b` (private).
 fn process_new_nat_module_diseq(m: &mut OfNatModuleM<'_>, a: Expr, b: Expr) -> Res<()> {
-    let ns = crate::grind::arith::linear::of_nat_module::get_nat_struct(m)?;
-    if ns.add_right_cancel_inst_q().get().is_some() {
-        let (a2, b2) = (a.clone(), b.clone());
-        return nat_module_reify(m, &a, &b, move |m, nid, lhs, rhs| {
-            let p = expr_norm(LinExpr::sub(lhs.clone(), rhs.clone()));
-            diseq_assert(
-                m,
-                DiseqCnstr::mk(p, DiseqCnstrProof::core_of_nat(a2, b2, nid, lhs, rhs)),
-            )
-        });
+    let ns = super::of_nat_module::get_nat_struct(m)?;
+    if ns.add_right_cancel_inst_q().get().is_none() {
+        return norm_nat_module_diseq(m, a, b).map(|_| ());
     }
-    norm_nat_module_diseq(m, a, b)?;
-    Ok(())
+    in_envelope(m, a.clone(), b.clone(), |m, id, lhs, rhs| {
+        let p = difference(&lhs, &rhs);
+        let why = DiseqWhy::Given(Given::TwoOfNat { a, b, id, lhs, rhs });
+        assert_diseq(m, shared(DiseqCnstr { p, why }))
+    })
 }
 
 /// `processNewDiseq a b`.
@@ -801,11 +574,4 @@ pub fn process_new_diseq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
     let ctx = NatContext::mk(nid);
     let mut m = OfNatModuleM::new(&ctx, g.reborrow());
     process_new_nat_module_diseq(&mut m, a, b)
-}
-
-#[allow(dead_code)]
-fn _beq(a: &Poly, b: &Poly) -> bool {
-    ::lean_types::init::grind::ordered::linarith::lean_grind_linarith_inst_beq_poly_beq::<
-        crate::data::derive_rt::Rt,
-    >(a, b)
 }

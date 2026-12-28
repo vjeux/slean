@@ -194,6 +194,9 @@ pub struct CheckOptions {
     pub keep_going: bool,
     /// With `keep_going`: declarations that an earlier check didn't accept. What rests on them isn't checked.
     pub not_accepted: Vec<usize>,
+    /// Declarations, in their order, whose check may not take a text apart: one that has to gives no verdict. (What a text is taken apart into no term
+    /// need name, so nobody says that it's declared before them: spec 014 FR16.)
+    pub no_texts: Vec<usize>,
     /// Where the values of theorems left out of the store (`ExprId::NONE`) come from.
     pub theorem_values: Option<TheoremSource>,
     /// The values the evaluation-based checker's workers keep together before their sessions
@@ -247,6 +250,7 @@ impl Default for CheckOptions {
             progress: None,
             keep_going: false,
             not_accepted: Vec::new(),
+            no_texts: Vec::new(),
             theorem_values: None,
             session_budget: None,
             head_start: std::time::Duration::from_millis(3),
