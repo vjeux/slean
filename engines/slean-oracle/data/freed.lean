@@ -59,8 +59,9 @@ def gone (library : String) (n : Nat) : IO Bool := do
   let maps := (← IO.FS.readFile "/proc/self/maps").splitOn "\n"
   return n ≤ 2 * (maps.filter fun line => has line its && has line " ---p ").length
 
-/-- What `text` says, and its environment. -/
-@[noinline] unsafe def said (text file : String) : IO (Array String × Environment) := do
+/-- What `text` says, how many modules its environment has, and that. (The number is made here, not where it's used: Lean's compiler would do that
+behind the free, where the names can't be read any more.) -/
+@[noinline] unsafe def said (text file : String) : IO (Array String × Nat × Environment) := do
   let context := Parser.mkInputContext text file
   let (header, state, messages) ← Parser.parseHeader context
   -- (it counts for the next import alone)
@@ -71,7 +72,7 @@ def gone (library : String) (n : Nat) : IO Bool := do
   -- (the header's aren't among the commands')
   for m in messages.toList ++ s.commandState.messages.toList do
     says := says.push (← m.toString)
-  return (says, env)
+  return (says, env.header.moduleNames.size, env)
 
 unsafe def main (args : List String) : IO UInt32 := do
   let [file, library] := args
@@ -79,8 +80,7 @@ unsafe def main (args : List String) : IO UInt32 := do
   let text ← IO.FS.readFile file
   searchPathRef.set [library]
   let (first, n) ← do
-    let (says, env) ← said text file
-    let n := env.header.moduleNames.size
+    let (says, n, env) ← said text file
     forgetTables
     allDone
     env.freeRegions
