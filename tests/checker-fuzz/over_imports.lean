@@ -169,6 +169,51 @@ def rules : List Shape :=
   ++ (withY "two minor premises for three" [abc] T (mkConst `T.a) (cases `T [yes, no, mkConst `T.a]) (onRec ({ · with numMinors := 2 }))).map ({ · with isForLean := false })
   ++ withY "an index more" [abc] T (mkConst `T.a) (fun y => mkApp (cases `T [yes, no, no] y) (mkConst `T.b)) (onRec ({ · with numIndices := 1 }))
 
+/-! ## Numbers by a type's rules, a field that's a function, and metadata between `fun`s -/
+
+def numbers : List Shape :=
+  let numbers := ind `T [(`a, []), (`b, [T])]
+  let numberCases (a b : Expr) := cases `T [a, fn T (fn bool b)]
+  let rule (ctor : Name) (nfields : Nat) (b : Expr) : RecursorRule := { ctor, nfields, rhs := .lam `m (arrow T (.sort (.param `u))) (fn bool (fn bool (nfields.repeat (fn T) b))) .default }
+  let as (rules : List RecursorRule) := onRec ({ · with rules })
+  let zero := rule ``Nat.zero 0
+  let succ := rule ``Nat.succ 1
+  withY "a number, and a second rule for a successor" [numbers] T (lit 3) (numberCases no no) (as [zero no, succ no, succ yes])
+  ++ withY "a number, and a second rule for a successor, which takes two fields" [numbers] T (lit 3) (numberCases no no) (as [zero no, succ no, rule ``Nat.succ 2 yes])
+  ++ withY "a number, and a second rule for a successor, which takes none" [numbers] T (lit 3) (numberCases no no) (as [zero no, succ no, rule ``Nat.succ 0 yes])
+  ++ withY "a number, and the first rule for a successor takes two fields" [numbers] T (lit 3) (numberCases no no) (as [zero no, rule ``Nat.succ 2 yes, succ yes])
+  ++ withY "a number, and the first rule for a successor takes none" [numbers] T (lit 3) (numberCases no no) (as [zero no, rule ``Nat.succ 0 yes, succ no])
+  ++ withY "0, and a second rule for it" [numbers] T (lit 0) (numberCases no no) (as [zero no, zero yes, succ no])
+  ++ withY "0, and the rule for a successor comes first" [numbers] T (lit 0) (numberCases no no) (as [succ no, zero yes])
+  ++ withY "0, and its rule takes a field" [numbers] T (lit 0) (numberCases no no) (as [rule ``Nat.zero 1 yes, succ no])
+  ++ withY "0, and there's only a rule for a successor" [numbers] T (lit 0) (numberCases no no) (as [succ yes])
+  ++ withY "T.b of a number, and T's rules are Nat's" [numbers] T (mkApp (mkConst `T.b) (lit 2)) (numberCases no no) (as [zero no, succ yes])
+  ++ withY "a successor's number is the number before" [ind `T [(`a, []), (`b, [nat])]] T (lit 3) (cases `T [no, fn nat (mkApp2 (mkConst ``Nat.beq) (.bvar 0) (lit 2))])
+    (onRules fun r => if r.ctor == `T.b then { r with ctor := ``Nat.succ } else { r with ctor := ``Nat.zero })
+
+def functions : List Shape :=
+  let holder := ind `S [(`mk, [arrow bool bool])]
+  let not_ := fn bool (isTrue (.bvar 0))
+  let fst (value : Expr) := defn `fst (arrow S (arrow bool bool)) value
+  let ofS := mkApp (mkConst `S.mk) not_
+  let wrap (e : Expr) : Expr := .mdata {} e
+  withY "a field that's a function, by its projection function, with its argument" [holder, fst (fn S (.proj `S 0 (.bvar 0)))] S ofS (fun y => mkApp2 (mkConst `fst) y yes)
+  ++ withY "the same, false" [holder, fst (fn S (.proj `S 0 (.bvar 0)))] S ofS (fun y => mkApp2 (mkConst `fst) y no)
+  ++ withY "the projection function by itself, handed on" [holder, fst (fn S (.proj `S 0 (.bvar 0)))] S ofS (fun y => mkApp (fn (arrow S (arrow bool bool)) (mkApp2 (.bvar 0) y yes)) (mkConst `fst))
+  ++ withY "the projection function takes the function's argument, too" [holder, fst (fn S (fn bool (mkApp (.proj `S 0 (.bvar 1)) (.bvar 0))))] S ofS (fun y => mkApp2 (mkConst `fst) y yes)
+  ++ withY "the projection function has metadata in it" [holder, fst (wrap (fn S (wrap (.proj `S 0 (wrap (.bvar 0))))))] S ofS (fun y => mkApp2 (mkConst `fst) y yes)
+  ++ withY "the projection function names another structure" [holder, pair `U, fst (fn S (.proj `U 0 (.bvar 0)))] S ofS (fun y => mkApp2 (mkConst `fst) y yes)
+  ++ withY "the projection function takes a field that isn't there" [holder, fst (fn S (.proj `S 1 (.bvar 0)))] S ofS (fun y => mkApp2 (mkConst `fst) y yes)
+  ++ withY "the projection function's argument is of another type" [holder, ind `U [(`mk, [arrow bool bool])], fst (fn S (.proj `S 0 (.bvar 0)))] S (mkApp (mkConst `U.mk) not_) (fun y => mkApp2 (mkConst `fst) y yes)
+  ++ withY "metadata between two `fun`s" [] (arrow bool (arrow bool bool)) (fn bool (wrap (fn bool (.bvar 1)))) (mkApp2 · yes no)
+  ++ withY "metadata between two `fun`s, false" [] (arrow bool (arrow bool bool)) (fn bool (wrap (fn bool (.bvar 0)))) (mkApp2 · yes no)
+  ++ withY "metadata before each of three `fun`s and around the last one's body" [] (arrow bool (arrow bool (arrow bool bool))) (wrap (fn bool (wrap (wrap (fn bool (wrap (fn bool (wrap (.bvar 1))))))))) (mkApp3 · no yes no)
+  ++ withY "metadata between two `fun`s, and one argument" [] (arrow bool (arrow bool bool)) (fn bool (wrap (fn bool (.bvar 1)))) (fun y => mkApp (fn (arrow bool bool) (mkApp (.bvar 0) no)) (mkApp y yes))
+  ++ withY "metadata between two `fun`s, and three arguments" [] (arrow bool (arrow bool (arrow bool bool))) (fn bool (wrap (fn bool (wrap (fn bool (.bvar 0)))))) (mkApp3 · no no yes)
+  ++ withY "metadata around the function of an application, between two arguments" [] (arrow bool (arrow bool bool)) (fn bool (fn bool (.bvar 0))) (fun y => mkApp (wrap (mkApp (wrap y) no)) yes)
+  ++ withY "metadata around a recursor and between its premises" [ab] T (mkConst `T.b) (fun y => mkApp (wrap (mkApp (wrap (mkApp (wrap (mkApp (wrap (mkConst `T.rec [1])) (fn T bool))) no)) yes)) (wrap y))
+  ++ withY "metadata around a constructor's fields" [pair `S] S (wrap (mkApp (wrap (mkApp (wrap (mkConst `S.mk)) (wrap yes))) no)) (.proj `S 0)
+
 /-! ## Levels -/
 
 def levels : List Shape :=
@@ -226,7 +271,7 @@ def kinds : List Shape :=
     { what := "an instance that is itself, not looked at", decls := [defn `i decidable (mkConst `i)],
       asks := mkApp2 (mkConst ``or) yes (mkApp2 (mkConst ``Decidable.decide) true_ (mkConst `i)) }]
 
-def shapes : List Shape := types ++ proofs ++ rules ++ levels ++ loose ++ kinds
+def shapes : List Shape := types ++ proofs ++ rules ++ numbers ++ functions ++ levels ++ loose ++ kinds
 
 /-- `b`, once this many steps are done. -/
 def slowly (n : Nat) (b : Expr) : Expr :=
