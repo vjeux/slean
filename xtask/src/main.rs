@@ -16,6 +16,7 @@ mod canary;
 mod catch_check;
 mod cdn;
 mod cdn_consumer_check;
+mod checker_fuzz;
 mod checks;
 mod commits;
 mod compiler_diff;

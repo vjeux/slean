@@ -137,6 +137,10 @@ pub(crate) const TABLE: Table = &[
         Full(Lean, 4, Cycle),
     ),
     (
+        "oracle checker-fuzz --seed {seed} --cases 200",
+        Full(Lean, 3, Cycle),
+    ),
+    (
         "oracle elab-fuzz --strict --no-latest --slean {lean} --seed {seed}",
         Full(Lean, 1, Merge),
     ),
