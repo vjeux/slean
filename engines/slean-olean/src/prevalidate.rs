@@ -366,10 +366,10 @@ mod tests {
         let run = desks::Run::new(|| None);
         let before = desks::in_run(Some(run.clone()));
         let ahead = Ahead::default();
-        ahead.submit(
-            vec![vec!["left".into()], vec!["held".into()]],
-            nothing_found,
-        );
+        ahead.submit(vec![vec!["held".into()]], nothing_found);
+        // (the one other thread is at that before there's the next one, which it would take first)
+        until(&|| times("held") == 1);
+        ahead.submit(vec![vec!["left".into()]], nothing_found);
         desks::in_run(before);
         run.is_lost();
         let of = |file: &str| NEW.get().unwrap().chains().of.get(file).cloned();
