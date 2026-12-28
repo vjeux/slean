@@ -136,7 +136,7 @@ pub(crate) fn inputs(dirs: &[PathBuf]) -> Result<Vec<Obs>, String> {
         }
     }
     let mut out: Vec<Obs> = files.iter().map(|f| obs(f, true)).collect();
-    for of_one in slean_base::concurrency::par_map(dirs.len(), |i| repository(&dirs[i])) {
+    for of_one in slean_base::desks::each(dirs.len(), |i| repository(&dirs[i])) {
         out.extend(of_one?);
     }
     Ok(out)
@@ -246,9 +246,8 @@ fn repository(dir: &Path) -> Result<Vec<Obs>, String> {
             }
         }
     }
-    // Their stamps, a file an item on the threads the process's budget lends (spec 010 FR58;
-    // Mathlib tracks ~9500 files).
-    let stamped: Vec<Obs> = slean_base::concurrency::par_map(tracked.len(), |k| {
+    // Their stamps, on several threads (Mathlib tracks ~9500 files).
+    let stamped: Vec<Obs> = slean_base::desks::each(tracked.len(), |k| {
         obs(&dir.join(path_of(&tracked[k])), false)
     });
     out.extend(stamped);

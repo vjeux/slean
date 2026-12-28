@@ -40,6 +40,22 @@ given! {
     lean_add_heartbeats,
     lean_alloc_object,
     lean_alloc_small_object_core,
+    lean_apply_1,
+    lean_apply_10,
+    lean_apply_11,
+    lean_apply_12,
+    lean_apply_13,
+    lean_apply_14,
+    lean_apply_15,
+    lean_apply_16,
+    lean_apply_2,
+    lean_apply_3,
+    lean_apply_4,
+    lean_apply_5,
+    lean_apply_6,
+    lean_apply_7,
+    lean_apply_8,
+    lean_apply_9,
     lean_apply_m,
     lean_apply_n,
     lean_array_get_panic,
@@ -136,8 +152,13 @@ mod tests {
         let called = slean_ir::jit::JIT_RUNTIME_IMPORTS
             .iter()
             .filter(|n| !of_slean_ir(n));
+        let is_given = |name: &str| RUNTIME.iter().any(|given| given.0 == name);
         for name in called.chain(slean_ir::abi::CALLED) {
-            assert!(RUNTIME.iter().any(|given| given.0 == *name), "{name}");
+            assert!(is_given(name), "{name}");
+        }
+        // (each by the number of arguments that the code gives a closure: in no list, as the code puts these names together)
+        for n in 1..=16 {
+            assert!(is_given(&format!("lean_apply_{n}")), "lean_apply_{n}");
         }
     }
 }

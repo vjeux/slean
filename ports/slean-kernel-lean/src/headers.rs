@@ -62,8 +62,13 @@ fn how(i: &Import) -> [bool; 3] {
 impl Module {
     /// The module that `e` says, whose data `d` is.
     pub fn of((e, d): (&EffectiveImport, &ModuleData)) -> Module {
+        Module::named(kept(e.to_import().module()), e, d)
+    }
+
+    /// The same, `name` being its name.
+    pub fn named(name: Name, e: &EffectiveImport, d: &ModuleData) -> Module {
         Module {
-            name: kept(e.to_import().module()),
+            name,
             how: how(e.to_import()),
             ir_phases: e.ir_phases() as u8,
             has_data: e.has_data(),

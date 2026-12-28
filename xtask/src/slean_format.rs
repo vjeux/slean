@@ -164,43 +164,90 @@ fn pack_kernel_check(lean: &Path, dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// spec 017 FR58: an import builds ahead the parts of its own closure only: a `prelude` file that
-/// imports nothing builds no module ahead (it built Init's, 668 modules, 0.9 s of CPU and 650 MB),
-/// while a file importing Init builds Init's.
-fn a_prelude_file_builds_no_module_ahead(lean: &Path, dir: &Path) -> Result<(), String> {
-    let work = dir.join("prelude-preload");
-    std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
-    std::fs::write(
-        work.join("Prelude.lean"),
-        "prelude
-",
-    )
-    .map_err(|e| e.to_string())?;
-    std::fs::write(work.join("Empty.lean"), "").map_err(|e| e.to_string())?;
-    let preloaded = |file: &str| -> Result<String, String> {
-        let o = users_command(lean)
-            .arg(file)
-            .current_dir(&work)
-            .env("SLEAN_LOG", "env-loader")
-            .output()
-            .map_err(|e| format!("{}: {e}", lean.display()))?;
-        let err = String::from_utf8_lossy(&o.stderr).into_owned();
-        if !o.status.success() {
-            return Err(format!("lean {file}: {}\n{err}", o.status));
-        }
-        err.lines()
-            .find_map(|l| l.strip_prefix("read: preload "))
-            .and_then(|l| l.split(" modules").next())
-            .map(str::to_string)
-            .ok_or_else(|| format!("lean {file}: no `read: preload` line\n{err}"))
+/// What the import of `lean FILE` in `work` said of its walks (`SLEAN_LOG=env-loader`): how many there were, how many parts the first asked for and how
+/// many modules it built, and how often packs with more than one part were gone through. The import is right, or says `error`.
+struct Walked {
+    walks: usize,
+    loads: usize,
+    built: usize,
+    packs: usize,
+}
+
+fn walked(lean: &Path, work: &Path, file: &str, error: Option<&str>) -> Result<Walked, String> {
+    let o = users_command(lean)
+        .arg(file)
+        .current_dir(work)
+        .env("LEAN_PATH", work)
+        .env("SLEAN_LOG", "env-loader")
+        .output()
+        .map_err(|e| format!("{}: {e}", lean.display()))?;
+    let err = String::from_utf8_lossy(&o.stderr).into_owned();
+    let out = String::from_utf8_lossy(&o.stdout).into_owned();
+    if o.status.success() != error.is_none() || !out.contains(error.unwrap_or_default()) {
+        return Err(format!("lean {file}: {}\n{out}{err}", o.status));
+    }
+    let before = |line: &str, what: &str| -> Option<usize> {
+        let (said, _) = line.split_once(what)?;
+        said.rsplit(' ').next()?.parse().ok()
     };
-    let (prelude, empty) = (preloaded("Prelude.lean")?, preloaded("Empty.lean")?);
-    if prelude != "0" || empty == "0" {
+    let lines: Vec<&str> = err.lines().filter(|l| l.starts_with("walk: ")).collect();
+    let of = |what: &str| lines.first().and_then(|l| before(l, what));
+    let packs = err.lines().filter(|l| l.starts_with("pack: "));
+    let packs = packs.filter(|l| before(l, " parts gone through").is_some_and(|n| n > 1));
+    of(" loads")
+        .zip(of(" built in "))
+        .map(|(loads, built)| Walked {
+            walks: lines.len(),
+            loads,
+            built,
+            packs: packs.count(),
+        })
+        .ok_or_else(|| format!("lean {file}: no `walk:` line\n{err}"))
+}
+
+/// spec 017 FR58: an import builds the parts of its own closure only: a `prelude` file that
+/// imports nothing builds no module (it built Init's, 668 modules, 0.9 s of CPU and 650 MB),
+/// while a file importing Init builds Init's. And it goes through a pack's parts once, however many modules it has of it (once a module took
+/// an empty file from 0.2 to 1 s, `import Lean` from 0.4 to 3.4: a build of Mathlib hid that, with one such import in 8,300). An import that ends with an
+/// error goes through its modules once, too (twice, with each module built by itself, it took 0.8 s for 0.2, at each letter that's typed of a module's name).
+fn an_import_builds_its_own_modules_from_one_look_at_a_pack(
+    lean: &Path,
+    dir: &Path,
+) -> Result<(), String> {
+    let work = dir.join("own-modules");
+    std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
+    let of = |file: &str, text: &str, error: Option<&str>| -> Result<Walked, String> {
+        std::fs::write(work.join(file), text).map_err(|e| e.to_string())?;
+        walked(lean, &work, file, error)
+    };
+    let prelude = of("Prelude.lean", "prelude\n", None)?;
+    let empty = of("Empty.lean", "", None)?;
+    let of_lean = of("OfLean.lean", "import Lean\n", None)?;
+    let missing = Some("unknown module prefix 'Nowhere'");
+    let typed = of("Typed.lean", "import Lean\nimport Nowhere\n", missing)?;
+    if prelude.built != 0 || empty.built == 0 || of_lean.built <= empty.built {
         return Err(format!(
-            "modules built ahead: {prelude} for a `prelude` file (0 expected), {empty} for an empty one (Init's expected)"
+            "modules built: {} for a `prelude` file (0 expected), {} for an empty one (Init's expected), {} for `import Lean`",
+            prelude.built, empty.built, of_lean.built
         ));
     }
-    println!("ok: a `prelude` file builds no module ahead, an empty file {empty} (Init's)");
+    let packs = [prelude.packs, empty.packs, of_lean.packs, typed.packs];
+    if packs != [0, 1, 1, 1] {
+        return Err(format!(
+            "how often the library's pack was gone through for a `prelude` file, an empty one, `import Lean`, and that with a module that isn't there: {packs:?}, not 0, 1, 1 and 1"
+        ));
+    }
+    let walks = [prelude.walks, empty.walks, of_lean.walks, typed.walks];
+    if walks != [1; 4] || typed.built != of_lean.built {
+        return Err(format!(
+            "walks of the same four imports: {walks:?}, not one each; modules built for `import Lean`: {}, with a module that isn't there: {}",
+            of_lean.built, typed.built
+        ));
+    }
+    println!(
+        "ok: a `prelude` file builds no module, an empty file {} (Init's), each from one look at the library's pack",
+        empty.built
+    );
     Ok(())
 }
 
@@ -210,35 +257,8 @@ fn a_prelude_file_builds_no_module_ahead(lean: &Path, dir: &Path) -> Result<(), 
 /// files (counted, not timed: a slow machine passes, and a walk for each way fails in a second).
 fn an_import_walks_each_import_once(lean: &Path, dir: &Path) -> Result<(), String> {
     const MODULES: usize = 24;
-    const MOST: usize = 2 * MODULES;
-    let loads = |work: &Path, file: &str| -> Result<(usize, usize), String> {
-        let o = users_command(lean)
-            .arg(file)
-            .current_dir(work)
-            .env("LEAN_PATH", work)
-            .env("SLEAN_LOG", "env-loader")
-            .output()
-            .map_err(|e| format!("{}: {e}", lean.display()))?;
-        let err = String::from_utf8_lossy(&o.stderr).into_owned();
-        if !o.status.success() {
-            return Err(format!("lean {file}: {}\n{err}", o.status));
-        }
-        let line = err
-            .lines()
-            .find(|l| l.starts_with("read: preload "))
-            .ok_or_else(|| format!("lean {file}: no `read: preload` line\n{err}"))?;
-        let before = |what: &str| -> Option<usize> {
-            line.split(what)
-                .next()?
-                .rsplit(|c: char| !c.is_ascii_digit())
-                .find(|n| !n.is_empty())?
-                .parse()
-                .ok()
-        };
-        before(" data loads")
-            .zip(before(" IR loads"))
-            .ok_or_else(|| format!("lean {file}: {line}"))
-    };
+    // (its data's and its code's, for each of a module's two `import` lines)
+    const MOST: usize = 4 * MODULES;
     for (header, import, olean) in [
         ("", "import", false),
         ("", "import", true),
@@ -261,11 +281,11 @@ fn an_import_walks_each_import_once(lean: &Path, dir: &Path) -> Result<(), Strin
             compile(lean, &work, &stem, &out, olean)?;
         }
         let last = format!("M{}.lean", MODULES - 1);
-        let (empty, full) = (loads(&work, "Empty.lean")?, loads(&work, &last)?);
-        if full.0 > empty.0 + MOST || full.1 > empty.1 + MOST {
+        let empty = walked(lean, &work, "Empty.lean", None)?.loads;
+        let full = walked(lean, &work, &last, None)?.loads;
+        if full > empty + MOST {
             return Err(format!(
-                "{last}'s import of {MODULES} modules ({header:?}) loaded {} data and {} IR parts, an empty file's {} and {}: more than {MOST} besides",
-                full.0, full.1, empty.0, empty.1
+                "{last}'s import of {MODULES} modules ({header:?}) loaded {full} parts, an empty file's {empty}: more than {MOST} besides"
             ));
         }
     }
@@ -431,7 +451,7 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
     // search-path directory: a file importing a module reads it from there.
     package_import(lean, dir)?;
     pack_kernel_check(lean, dir)?;
-    a_prelude_file_builds_no_module_ahead(lean, dir)?;
+    an_import_builds_its_own_modules_from_one_look_at_a_pack(lean, dir)?;
     an_import_walks_each_import_once(lean, dir)?;
     compiled_read(lean, dir)?;
     a_module_is_its_own_file_s(lean, dir)?;

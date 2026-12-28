@@ -812,6 +812,37 @@ pub fn process_parse_cmd(
     ctx: &LeanProcessingContext,
 ) {
     let old_q = old_q.get().cloned();
+    let states = (parser_state, cmd_state);
+    parse_from(
+        Some((old_q, states, prom, parse_cancel_tk, cmds)),
+        sync,
+        ctx,
+    );
+}
+
+/// What `parseCmd` is given for a command.
+type ToParse = (
+    Option<CommandParsedSnapshot>,
+    (
+        lean_types::lean::parser::module::ModuleParserState,
+        lean_types::lean::elab::command::State,
+    ),
+    Promise<CommandParsedSnapshot>,
+    lean_types::init::system::cancel_token::CancelToken,
+    LArray<Syntax>,
+);
+
+/// `parseCmd` of a command and of those after it, one after the other. (Lean's calls itself for the next one. Done so here, what each command
+/// was given stayed on the stack to the end of the file: 8 KB, and before Lean 4.36 a copy of all the commands before it.)
+fn parse_from(mut next: Option<ToParse>, sync: bool, ctx: &LeanProcessingContext) {
+    while let Some(command) = next {
+        next = parse_cmd(command, sync, ctx);
+    }
+}
+
+/// `parseCmd` of one command; what's to be parsed after it, unless that's done elsewhere.
+fn parse_cmd(command: ToParse, sync: bool, ctx: &LeanProcessingContext) -> Option<ToParse> {
+    let (old_q, (parser_state, cmd_state), prom, parse_cancel_tk, cmds) = command;
     // Whether nobody waits for the later commands any more: the language server moved past this version, or the run's
     // client is gone.
     let unwanted = || slean_rt::wanted::should_stop(Some(parse_cancel_tk.as_obj()), 0).is_some();
@@ -822,7 +853,8 @@ pub fn process_parse_cmd(
         && is_before_edit_pos(next_next_com.parser_state().pos(), ctx)
     {
         let ps = old.parser_state().clone();
-        return parse_cmd_unchanged(old.clone(), ps, &prom, sync, &cmds, ctx);
+        parse_cmd_unchanged(old.clone(), ps, &prom, sync, &cmds, ctx);
+        return None;
     }
     let ictx = ctx.to_processing_context().to_input_context().clone();
     // spec 043 FR1: the later commands of a run loading a snapshot, from the snapshot up to the
@@ -842,16 +874,8 @@ pub fn process_parse_cmd(
             });
         if let (Some(s), Some(next)) = (spliced, next) {
             resolve(&prom, s.head);
-            return process_parse_cmd(
-                LOption::none(),
-                s.parser_state,
-                s.cmd_state,
-                next,
-                sync,
-                parse_cancel_tk,
-                s.cmds,
-                ctx,
-            );
+            let states = (s.parser_state, s.cmd_state);
+            return Some((None, states, next, parse_cancel_tk, s.cmds));
         }
     }
     let begin_pos = parser_state.pos().clone();
@@ -865,7 +889,8 @@ pub fn process_parse_cmd(
     if let Some(old) = &old_q {
         if crate::data::vocab::syntax::eq_with_info(&stx, &old.stx()) {
             // Here we must make sure to pass the *new* parser state; see NOTE in `unchanged`
-            return parse_cmd_unchanged(old.clone(), parser_state, &prom, sync, &cmds, ctx);
+            parse_cmd_unchanged(old.clone(), parser_state, &prom, sync, &cmds, ctx);
+            return None;
         }
         // On first change, immediately cancel old invocation for all subsequent commands.
         if let Some(next) = old.next_cmd_snap_q().get() {
@@ -912,7 +937,7 @@ pub fn process_parse_cmd(
                 LOption::none(),
             ),
         );
-        return;
+        return None;
     }
     slean_record::parsed(stx.as_obj(), frame);
     // Start new task when leaving fast-forwarding path; see "General notes" above
@@ -928,19 +953,19 @@ pub fn process_parse_cmd(
         begin_pos,
         scope,
     };
-    if sync {
-        let act = Closure::from_fn_with(args.to_captures(ctx), 1, |caps, _| {
-            let (args, ctx) = ParseCmdElab::of_captures(caps);
-            parse_cmd_elab(args, &ctx);
-            Obj::boxed(0)
-        });
-        let _ = lean_types::externs::init::system::io::base_io_as_task::<Obj>(
-            act.into_obj(),
-            Nat::small(0),
-        );
-    } else {
-        parse_cmd_elab(args, ctx);
+    if !sync {
+        return parse_cmd_elab(args, ctx);
     }
+    let act = Closure::from_fn_with(args.into_captures(ctx), 1, |caps, _| {
+        let (args, ctx) = ParseCmdElab::of_captures(caps);
+        parse_from(parse_cmd_elab(args, &ctx), false, &ctx);
+        Obj::boxed(0)
+    });
+    let _ = lean_types::externs::init::system::io::base_io_as_task::<Obj>(
+        act.into_obj(),
+        Nat::small(0),
+    );
+    None
 }
 
 /// The arguments of `parseCmd`'s elaboration part (the `do` block run in a new task when
@@ -961,45 +986,39 @@ struct ParseCmdElab {
 
 impl ParseCmdElab {
     /// The arguments and the context as a closure's captures.
-    fn to_captures(&self, ctx: &LeanProcessingContext) -> Vec<Obj> {
-        let old: LOption<CommandParsedSnapshot> = match &self.old_q {
-            Some(o) => LOption::some(o.clone()),
-            None => LOption::none(),
-        };
+    fn into_captures(self, ctx: &LeanProcessingContext) -> Vec<Obj> {
         vec![
-            old.into_obj(),
-            self.parser_state.clone().into_obj(),
-            self.cmd_state.clone().into_obj(),
-            self.prom.clone().into_obj(),
-            self.parse_cancel_tk.clone().into_obj(),
-            self.cmds.clone().into_obj(),
-            self.stx.clone().into_obj(),
-            self.msg_log.clone().into_obj(),
-            self.begin_pos.clone().into_obj(),
-            self.scope.clone().into_obj(),
+            LOption::from_option(self.old_q).into_obj(),
+            self.parser_state.into_obj(),
+            self.cmd_state.into_obj(),
+            self.prom.into_obj(),
+            self.parse_cancel_tk.into_obj(),
+            self.cmds.into_obj(),
+            self.stx.into_obj(),
+            self.msg_log.into_obj(),
+            self.begin_pos.into_obj(),
+            self.scope.into_obj(),
             ctx.clone().into_obj(),
         ]
     }
 
-    /// The arguments and the context back from a closure's captures.
-    fn of_captures(caps: &[Obj]) -> (ParseCmdElab, LeanProcessingContext) {
-        let old = LOption::<CommandParsedSnapshot>::cast_ref(&caps[0])
-            .get()
-            .cloned();
+    /// The arguments and the context back from a closure's captures, which are the closure's until it returns, at the file's end:
+    /// so they're taken out of it.
+    fn of_captures(caps: &mut [Obj]) -> (ParseCmdElab, LeanProcessingContext) {
         (
             ParseCmdElab {
-                old_q: old,
-                parser_state: Value::from_obj(caps[1].clone()),
-                cmd_state: Value::from_obj(caps[2].clone()),
-                prom: Value::from_obj(caps[3].clone()),
-                parse_cancel_tk: Value::from_obj(caps[4].clone()),
-                cmds: Value::from_obj(caps[5].clone()),
-                stx: Value::from_obj(caps[6].clone()),
-                msg_log: Value::from_obj(caps[7].clone()),
-                begin_pos: Value::from_obj(caps[8].clone()),
-                scope: Value::from_obj(caps[9].clone()),
+                old_q: LOption::from_obj(caps[0].take()).into_option(),
+                parser_state: Value::from_obj(caps[1].take()),
+                cmd_state: Value::from_obj(caps[2].take()),
+                prom: Value::from_obj(caps[3].take()),
+                parse_cancel_tk: Value::from_obj(caps[4].take()),
+                cmds: Value::from_obj(caps[5].take()),
+                stx: Value::from_obj(caps[6].take()),
+                msg_log: Value::from_obj(caps[7].take()),
+                begin_pos: Value::from_obj(caps[8].take()),
+                scope: Value::from_obj(caps[9].take()),
             },
-            Value::from_obj(caps[10].clone()),
+            Value::from_obj(caps[10].take()),
         )
     }
 }
@@ -1036,8 +1055,8 @@ fn info_message(
 
 /// `parseCmd`'s elaboration part: the command's snapshot resolved (its elaboration, result, info
 /// tree and report tasks as promises), the command elaborated, the promises resolved as their
-/// data arrives, and the next command parsed.
-fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) {
+/// data arrives; what's to be parsed next.
+fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) -> Option<ToParse> {
     let ictx = ctx.to_processing_context().to_input_context().clone();
     // definitely resolved in `doElab` task
     let to = Reports::new();
@@ -1058,26 +1077,21 @@ fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) {
     };
     // report terminal tasks on first line of decl such as not to hide incremental tactics'
     // progress
-    let init_range = crate::elab::language::basic::of_option_inheriting(
-        match get_nice_command_start_pos_q(a.stx.clone()).get() {
-            Some(pos) => LOption::some(lean_types::lean::syntax::Range::mk(
-                pos.clone(),
-                pos.clone(),
-            )),
-            None => LOption::none(),
-        },
-    );
+    let init_range = crate::elab::language::basic::of_option_inheriting(LOption::from_option(
+        get_nice_command_start_pos_q(a.stx.clone())
+            .get()
+            .map(|pos| lean_types::lean::syntax::Range::mk(pos.clone(), pos.clone())),
+    ));
     // for now, wait on "command finished" snapshot before parsing next command
     let next_q = (!is_terminal).then(new_promise::<CommandParsedSnapshot>);
-    let next_cmd_snap_q = match &next_q {
-        Some(next) => LOption::some(snapshot_task(
+    let next_cmd_snap_q = LOption::from_option(next_q.as_ref().map(|next| {
+        snapshot_task(
             LOption::none(),
             reporting_range_some(a.parser_state.pos().clone(), ictx.end_pos().clone()),
             promise_result(next),
             LOption::some(a.parse_cancel_tk.clone()),
-        )),
-        None => LOption::none(),
-    };
+        )
+    }));
     let diagnostics = crate::elab::language::basic::of_message_log(a.msg_log.clone());
     // use per-command cancellation token for elaboration so that cancellation of further
     // commands does not affect current command
@@ -1125,21 +1139,20 @@ fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) {
             next_cmd_snap_q,
         ),
     );
-    let old_bundle = match &a.old_q {
-        Some(old) => LOption::some(lean_types::lean::language::basic::SyntaxGuarded::mk(
+    let old_bundle = LOption::from_option(a.old_q.as_ref().map(|old| {
+        lean_types::lean::language::basic::SyntaxGuarded::mk(
             old.stx().clone(),
             old.elab_snap().elab_snap().clone(),
-        )),
-        None => LOption::none(),
-    };
+        )
+    }));
     let cmd_state = elab_and_report(
         &to,
         Elaboration {
             stx: a.stx.clone(),
             kept_stx: stx2,
-            begin_pos: a.begin_pos.clone(),
-            before: a.cmd_state.clone(),
-            scope: a.scope.clone(),
+            begin_pos: a.begin_pos,
+            before: a.cmd_state,
+            scope: a.scope,
             cmds: a.cmds.clone(),
             old: old_bundle,
             cancel_tk: elab_cmd_cancel_tk.clone(),
@@ -1148,19 +1161,9 @@ fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) {
         },
         ctx,
     );
-    if let Some(next) = next_q {
-        // We're definitely off the fast-forwarding path now
-        process_parse_cmd(
-            LOption::none(),
-            a.parser_state.clone(),
-            cmd_state,
-            next,
-            false,
-            elab_cmd_cancel_tk,
-            a.cmds.clone().push(a.stx.clone()),
-            ctx,
-        );
-    }
+    // We're definitely off the fast-forwarding path now
+    let (states, cmds) = ((a.parser_state, cmd_state), a.cmds.push(a.stx));
+    next_q.map(|next| (None, states, next, elab_cmd_cancel_tk, cmds))
 }
 
 /// `parseCmd`'s call of `doElab` for the command `e` and what it reports of it, resolving `to`; the state after
@@ -2124,20 +2127,13 @@ pub fn process(
     ctx: &ProcessingContext,
 ) -> HeaderParsedSnapshot {
     // `parseHeader old? |>.run (old?.map (·.ictx))`
-    let old_ictx: LOption<InputContext> = match old_q.get() {
-        Some(old) => LOption::some(old.ictx().clone()),
-        None => LOption::none(),
-    };
     let input = ctx.to_input_context().input_string();
-    let first_diff_pos_q = match old_ictx.get() {
-        Some(old) => LOption::some(
-            slean_init::core_data::init::data::string::basic::string_first_diff_pos(
-                old.input_string(),
-                input,
-            ),
-        ),
-        None => LOption::none(),
-    };
+    let first_diff_pos_q = LOption::from_option(old_q.get().map(|old| {
+        slean_init::core_data::init::data::string::basic::string_first_diff_pos(
+            old.ictx().input_string(),
+            input,
+        )
+    }));
     let lctx = LeanProcessingContext::mk(ctx.clone(), first_diff_pos_q);
     process_parse_header(setup_imports, old_q, &lctx)
 }
@@ -2161,15 +2157,12 @@ pub fn process_commands(
         None => (LOption::none(), LOption::none()),
     };
     let pctx = ProcessingContext::mk(input_ctx.clone());
-    let first_diff_pos_q = match old_ictx.get() {
-        Some(old) => LOption::some(
-            slean_init::core_data::init::data::string::basic::string_first_diff_pos(
-                old.input_string(),
-                input_ctx.input_string(),
-            ),
-        ),
-        None => LOption::none(),
-    };
+    let first_diff_pos_q = LOption::from_option(old_ictx.get().map(|old| {
+        slean_init::core_data::init::data::string::basic::string_first_diff_pos(
+            old.input_string(),
+            input_ctx.input_string(),
+        )
+    }));
     let lctx = LeanProcessingContext::mk(pctx, first_diff_pos_q);
     process_parse_cmd(
         old_cmd,

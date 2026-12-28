@@ -585,6 +585,8 @@ mod tests {
         let merged = |rule: &str| {
             git(&w, &["checkout", "-q", "-B", "version", &before]);
             let _ = crate::git::out(&w, &["merge", "-q", "main"]);
+            // (both have changed the test, too: here it has the version's)
+            git(&w, &["checkout", "-q", "--ours", "ports/p/tests/rule.rs"]);
             r.commit(
                 file,
                 &text(rule, "third_form_which_is_last();"),

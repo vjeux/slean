@@ -24,6 +24,8 @@ pub mod code_exts;
 pub mod compilers_names;
 pub mod concurrency;
 pub mod crash;
+/// spec 010 FR116: the one way to share out work.
+pub mod desks;
 pub mod env;
 pub mod exit_code;
 /// spec 011 FR32: what a file was, and which file it is.

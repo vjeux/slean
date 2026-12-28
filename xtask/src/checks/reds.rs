@@ -150,7 +150,8 @@ impl<'a> Run<'a> {
         if left.is_empty() && !has_no_name {
             return None;
         }
-        let mut why = "no run with them was right on the release's programs".to_string();
+        let mut why = "no run with them was right on the release's programs, on a published commit"
+            .to_string();
         for run in right {
             // (a build that isn't a release's says nothing of what was found with one that is)
             if run.of.landing && !self.of.landing {
@@ -364,7 +365,7 @@ pub(crate) fn answered(root: &Path, commit: &str) -> Result<String, String> {
     if answers != lean {
         leans.push(answers);
         let twin = crate::same_but_release::twin(root, commit, answers, &there);
-        commits.extend(twin.map(String::as_str));
+        commits.extend(twin.ok().map(String::as_str));
     }
     let reds = of(root, &commits, &leans, &dirs)?;
     match reds.open.is_empty() {

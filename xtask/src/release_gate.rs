@@ -638,6 +638,48 @@ pub fn notes_backed(
     ))
 }
 
+/// What's asked of a release's commit ([`of_its_commit`]).
+#[derive(Default)]
+pub struct Said {
+    /// What whoever publishes it is told.
+    pub notes: Vec<String>,
+    /// What it's refused for.
+    pub wrong: Vec<String>,
+}
+
+/// spec 035 FR34 to FR36: all that a release of `tag` made of `commit` is refused for by what this clone at `root` and the records of the checks say, whatever
+/// GitHub has of it: a check that wasn't right, random numbers without an answer, one of main's soundness fixes that it lacks (`main`), and, of its `notes`,
+/// an issue that it doesn't fix. (On Dec 28 `--finalize` said one reason at a time, with all archives there.)
+pub fn of_its_commit(
+    root: &Path,
+    main: &str,
+    tag: &str,
+    commit: &str,
+    notes: Option<&str>,
+) -> Said {
+    let mut said = Said::default();
+    let mut take = |of: Result<Vec<String>, String>| match of {
+        Ok(more) => said.notes.extend(more),
+        Err(why) => said.wrong.push(why),
+    };
+    if !crate::checks::is_published(root, commit) {
+        take(Err(format!(
+            "{commit} is on none of origin's published branches (`main` and `lean-*`)"
+        )));
+    }
+    // `main` gets commits that only some of the checks ran on (spec 004 FR79); a release's had all of them.
+    take(
+        crate::checks::releasable(root, commit)
+            .map_err(|e| format!("{e}\n  (the records lie in target/full-check)")),
+    );
+    take(crate::checks::reds::answered(root, commit).map(|said| vec![said]));
+    take(soundness_covered(root, main, tag, commit).map(|()| vec![]));
+    if let Some(notes) = notes {
+        take(notes_backed(root, main, tag, commit, notes).map(|()| vec![]));
+    }
+    said
+}
+
 /// spec 035 FR34: refuses to publish `tag` at `commit` with the Linux archive whose SHA-256 is
 /// `ships` unless the gate passed on that archive: the merged verdict holds every required check.
 /// It is the one in the file `here` when the gate ran on a machine of ours, else a passing run's
@@ -1266,6 +1308,50 @@ mod tests {
         assert!(said.contains("main never was"), "{said}");
         assert!(main_at_the_cut(&d, Some("nowhere")).is_err());
         std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// spec 035 FR34: what a commit is refused for as a release is all said at once, before there's a draft: that nobody else has it, the checks that
+    /// weren't right, the random numbers that can't be asked for, the soundness fixes that it lacks, and an issue that its notes claim.
+    #[test]
+    fn all_that_a_release_is_refused_for_is_said_at_once() {
+        let r = crate::checks::tests::of_this_lean("refused");
+        let w = r.dir();
+        let git = |args: &[&str]| crate::commits::tests::git(&w, args);
+        let hidden = git(&["rev-parse", "HEAD"]);
+        let of = |commit: &str, notes: Option<&str>| {
+            of_its_commit(&w, "HEAD", "v4.0.0-slean.1.0.0", commit, notes).wrong
+        };
+        let wrong = of(&hidden, Some("- a crash (#7)\n"));
+        let whats = [
+            "published branches",
+            "it did not run",
+            "state.json",
+            "release notes name #7",
+        ];
+        for what in whats {
+            assert_eq!(
+                wrong.iter().filter(|w| w.contains(what)).count(),
+                1,
+                "{what}: {wrong:?}"
+            );
+        }
+        r.commit_as(
+            "k.txt",
+            "k\n",
+            "slean-kernel: fix a thing\n\nSoundness-Fix: #30\n",
+        );
+        let lacks = |wrong: &[String]| {
+            let mut of_fixes = wrong.iter().filter(|w| w.contains("lacks main's"));
+            of_fixes.any(|w| w.contains("#30"))
+        };
+        assert!(lacks(&of(&hidden, None)));
+        // (one that's published, with that fix and no notes)
+        let now = crate::checks::tests::head(&w);
+        let wrong = of(&now, None);
+        assert!(!lacks(&wrong), "{wrong:?}");
+        for what in [whats[0], whats[3]] {
+            assert!(!wrong.iter().any(|w| w.contains(what)), "{what}: {wrong:?}");
+        }
     }
 
     /// spec 035 FR36: release notes may name an issue only when the release's commit fixes it:

@@ -3422,7 +3422,7 @@ fn module_instances(m: &Obj, is_module: bool) -> (Obj, Obj) {
     (ce, gm)
 }
 
-/// Post-compile action after [`build_lean_in`] runs on `lake_workers`'s dedicated runner thread.
+/// Post-compile action after [`build_lean_in`], on the thread that does the module's build ([`crate::build::lake_workers::enqueue_lean_job`]).
 enum PostCompile {
     /// Return `build_lean_in`'s artifacts as-is.
     Plain,
@@ -3581,7 +3581,7 @@ fn elab_fetch_prepare(
 }
 
 /// Slow phase of `recBuildElabArts.fetchCore`: runs [`build_lean_in`] and its post-compile
-/// cache actions on a dedicated `lake_workers` runner thread.
+/// cache actions as a piece of work of slean's threads ([`crate::build::lake_workers::enqueue_lean_job`]).
 fn elab_run_compile(
     jm: &mut crate::build::job_m::JobM<'_>,
     m: &Obj,
@@ -3653,8 +3653,8 @@ pub fn module_rec_build_lean(
         let ms = lean_obj::Shared::new(m.clone());
         let trace = crate::build::trace::build_trace_nil(LString::new("<nil>"));
         // spec 044 DEC-8: trace replay / cache lookup runs inline on the task-manager worker;
-        // modules that need `lean` enqueue onto `lake_workers`'s dedicated runner pool via an
-        // `IO.Promise` so no `TaskManager` worker is ever blocked waiting for a slot or running
+        // modules that need `lean` are pieces of work of slean's threads (`lake_workers::enqueue_lean_job`), whose
+        // results come by an `IO.Promise`, so no `TaskManager` worker is ever blocked waiting for a slot or running
         // an in-process `lean` session.
         let j = crate::build::job_monad::bind_job_task(
             Obj::boxed(0),

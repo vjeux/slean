@@ -1,6 +1,6 @@
 //! What an import takes of a module that it comes to: the flags of `importModulesCore.go` (Lean/Environment.lean), which follow from what
-//! it takes of the importing module and from how that imports it. The import goes by them, and so does the walk that builds a pack's
-//! modules ahead of it (spec 017 FR58): what one takes, the other builds, and nothing else.
+//! it takes of the importing module and from how that imports it. The import's walk goes by them ([`crate::env::import_walk`]), and what
+//! it takes of a pack's modules is built, and nothing else.
 
 use lean_types::lean::environment::OLeanLevel;
 use lean_types::lean::setup::{Import, ImportApi as _};

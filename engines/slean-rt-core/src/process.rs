@@ -6,7 +6,6 @@
 use crate::abi;
 use crate::frame::{Borrowed, Owned};
 #[cfg(unix)]
-use crate::io::errno;
 use crate::io::io_wrap_handle;
 use crate::lean::*;
 #[cfg(unix)]
@@ -604,19 +603,26 @@ fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, c_int> {
         // It cannot reproduce a failed child: a program that does not run, a directory that
         // cannot be entered, or a session it cannot express (macOS): the forked child below
         // reports those as Lean's runtime does.
-        let spawned = posix_spawn_child(
-            &argv,
-            &env_c,
-            inherit_env,
-            modes,
-            &pipes,
-            &own,
-            &cwd_c,
-            do_setsid,
-        );
-        let pid = match spawned {
-            Some(pid) => pid,
-            None => libc::fork(),
+        // (spec 010 FR116: where the system refuses one more process, slean's own threads that sleep end for it)
+        let started = slean_base::thread::with_room(|| {
+            let spawned = posix_spawn_child(
+                &argv,
+                &env_c,
+                inherit_env,
+                modes,
+                &pipes,
+                &own,
+                &cwd_c,
+                do_setsid,
+            );
+            match spawned.unwrap_or_else(|| libc::fork()) {
+                -1 => Err(std::io::Error::last_os_error()),
+                pid => Ok(pid),
+            }
+        });
+        let pid = match started {
+            Ok(pid) => pid,
+            Err(e) => return Err(e.raw_os_error().unwrap_or(libc::EAGAIN)),
         };
         if pid == 0 {
             if !inherit_env {
@@ -656,8 +662,6 @@ fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, c_int> {
                     b"'\n",
                 ],
             );
-        } else if pid == -1 {
-            return Err(errno());
         }
 
         if modes[1] == PIPED || modes[2] == PIPED {

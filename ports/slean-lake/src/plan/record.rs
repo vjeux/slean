@@ -2,6 +2,7 @@
 //! through slean-base's `observe` hook), and the plan made of it when the run ends.
 
 use super::{Command, FileId, Plan};
+use slean_base::desks;
 use slean_base::hash::table::FxHashMap;
 use slean_base::observe::{self, Event};
 use slean_base::plan_file::racy;
@@ -373,40 +374,23 @@ impl Recorder {
             .duration_since(std::time::UNIX_EPOCH)
             .map_err(|_| "the clock is before 1970".to_string())?;
         let start = (start.as_secs() as i64, start.subsec_nanos());
-        // Each shard sorted on its own, in parallel; FR108: no stamp from just before the run.
-        let sorted: Vec<Result<Vec<(Vec<u8>, Seen)>, String>> = slean_base::sync::scope(|s| {
-            let handles: Vec<_> = self
-                .files
-                .iter()
-                .map(|shard| {
-                    s.spawn(move || {
-                        let mut files: Vec<(Vec<u8>, Seen)> =
-                            std::mem::take(&mut *shard.lock().unwrap_or_else(|e| e.into_inner()))
-                                .into_iter()
-                                .collect();
-                        // order: a map's keys
-                        files.sort_unstable_by(|a, b| a.0.cmp(&b.0));
-                        for (path, (follow, nofollow)) in &files {
-                            for s in [*follow, *nofollow].into_iter().flatten().flatten() {
-                                if racy(&s, start) {
-                                    return Err(format!(
-                                        "{} changed too shortly before the build",
-                                        String::from_utf8_lossy(path)
-                                    ));
-                                }
-                            }
-                        }
-                        Ok(files)
-                    })
-                })
-                .collect();
-            handles
-                .into_iter()
-                .map(|h| {
-                    h.join()
-                        .unwrap_or_else(|_| Err("a shard's sort panicked".into()))
-                })
-                .collect()
+        // Each shard sorted on its own; FR108: no stamp from just before the run.
+        let sorted = desks::each(self.files.len(), |i| {
+            let mut shard = self.files[i].lock().unwrap_or_else(|e| e.into_inner());
+            let mut files: Vec<(Vec<u8>, Seen)> = std::mem::take(&mut *shard).into_iter().collect();
+            // order: a map's keys
+            files.sort_unstable_by(|a, b| a.0.cmp(&b.0));
+            for (path, (follow, nofollow)) in &files {
+                for s in [*follow, *nofollow].into_iter().flatten().flatten() {
+                    if racy(&s, start) {
+                        return Err(format!(
+                            "{} changed too shortly before the build",
+                            String::from_utf8_lossy(path)
+                        ));
+                    }
+                }
+            }
+            Ok(files)
         });
         let mut files: Vec<(Vec<u8>, Seen)> = Vec::new();
         for shard in sorted {

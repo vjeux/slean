@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::code::{FxMap, FxSet};
-use slean_base::concurrency::par_map;
+use slean_base::desks::each;
 use slean_olean::archive::ReadOnlyMap;
 use std::collections::BTreeSet;
 use std::io::Write as _;
@@ -188,7 +188,7 @@ impl Parts<'_> {
         let global: FxSet<(u32, u32)> = given.iter().map(|(p, n)| (*p, n.at)).collect();
         let some = |f: &&Frame| f.parts.clone().any(|p| taken[p]);
         let frames: Vec<&Frame> = index.frames.iter().filter(some).collect();
-        let read = par_map(frames.len(), |i| {
+        let read = each(frames.len(), |i| {
             let frame = frames[i];
             let bytes = self.file.get(frame.bytes.clone()).ok_or("a cut file")?;
             let bytes = zstd::bulk::decompress(bytes, frame.long).map_err(|e| e.to_string())?;

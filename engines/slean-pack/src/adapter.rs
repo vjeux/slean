@@ -189,6 +189,31 @@ pub fn part_infos(pack: &Pack) -> Result<Vec<PartInfo>> {
     Ok(out)
 }
 
+/// The import statements of a part whose `imports` is the value row `row` ([`PartInfo::imports`]): each module, and whether it's imported by
+/// `import all`, `public import` and `meta import`. No object is made of them.
+pub fn imports_in(pack: &Pack, row: u32) -> Result<Vec<(Name, [bool; 3])>> {
+    use crate::format::{Ref, value_kind};
+    let (values, names) = (pack.values()?, TermTables::of(pack)?);
+    let bad = |what: &str| Error::Pack(PackError::Directory(what.into()));
+    let all = values.get(row)?;
+    if all.kind != value_kind::ARRAY {
+        return Err(bad("a part's imports are no array"));
+    }
+    let import = |import: std::result::Result<Ref, PackError>| {
+        let Ref::Value(import) = import? else {
+            return Err(bad("an import that is not an `Import`"));
+        };
+        let import = values.get(import)?;
+        let (Ref::Name(module), [all, exported, meta, ..]) = (import.field(0)?, import.scalars)
+        else {
+            return Err(bad("an import without a module or its flags"));
+        };
+        let how = [*all != 0, *exported != 0, *meta != 0];
+        Ok((names.kept_name(module)?, how))
+    };
+    all.fields().map(import).collect()
+}
+
 /// The pack being written.
 struct Enc {
     values: ValueTable,

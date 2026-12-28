@@ -41,17 +41,17 @@ const WAYS: &[Way] = &[
         run: Kind::Here(in_loops),
     },
     Way {
-        name: "par_for",
-        what: "slean_base::concurrency::par_for: one index that every thread counts up",
+        name: "each",
+        what: "slean_base::desks::each: a range that anybody who's free cuts half of",
         run: Kind::Here(|threads, pieces, piece| {
-            slean_base::concurrency::par_for(threads * pieces, |_| piece())
+            slean_base::desks::each(threads * pieces, |_| piece());
         }),
     },
     Way {
-        name: "join",
-        what: "slean_base::concurrency::join: each thread cuts its own work in halves down to a piece, and offers one half",
+        name: "both",
+        what: "slean_base::desks::both: each thread cuts its own work in halves down to a piece, and offers one half",
         run: Kind::Here(|threads, pieces, piece| {
-            slean_base::concurrency::par_for(threads, |_| halves(pieces, piece))
+            slean_base::desks::each(threads, |_| halves(pieces, piece));
         }),
     },
     Way {
@@ -93,7 +93,7 @@ fn halves(pieces: usize, piece: &(dyn Fn() + Sync)) {
         1 => piece(),
         n => {
             let (left, right) = (n / 2, n - n / 2);
-            slean_base::concurrency::join(|| halves(left, piece), || halves(right, piece));
+            slean_base::desks::both(|| halves(left, piece), || halves(right, piece));
         }
     }
 }

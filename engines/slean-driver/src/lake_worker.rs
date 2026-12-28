@@ -19,9 +19,7 @@
 //! `{"id": N, "exit": CODE, "stdout": LEN, "stderr": LEN, "retire": BOOL, "inits": [], "peak": KIB}`
 //! (`peak`: the most memory the worker held so far, its `VmHWM`) followed by the standard output's
 //! `LEN` bytes and the standard error's, or `{"id": N, "declined": WHY}`, and the build runs `lean`
-//! itself. A request with `"prepare": true` (spec 044 FR26: an empty module whose setup imports a
-//! module's first modules) keeps its import as a pinned base, walked before it answers, for the
-//! module the build sends here next; its answer has `"base": MODULES` once kept. Declined:
+//! itself. Declined:
 //! - a request whose `env` names a variable the worker's environment (the build's, from when the
 //!   build started it) holds otherwise;
 //! - a request whose `cwd` is not the worker's;
@@ -62,7 +60,8 @@ pub fn main() -> i32 {
     if writeln!(out, "ready").is_err() {
         return 1;
     }
-    serve_sessions(&input, &mut out, at_once())
+    // (this thread reads the requests and does none itself: spec 010 FR116)
+    slean_base::desks::rests(|| serve_sessions(&input, &mut out, at_once()))
 }
 
 /// spec 044 OQ2: what's kept beside the session `id` goes when it's freed: what the interpreter has of it, its environment too, and then the maps of
@@ -156,10 +155,7 @@ fn serve_sessions(input: &std::os::fd::OwnedFd, out: &mut std::fs::File, at_once
         let mut out = out.lock().unwrap_or_else(|e| e.into_inner());
         let written = match answer {
             Ok(ran) => {
-                let mut a = json!({"id": id, "exit": ran.exit, "stdout": ran.stdout.len(), "stderr": ran.stderr.len(), "retire": retire, "peak": ran.peak_kib, "inits": []});
-                if let Some(n) = ran.base {
-                    a["base"] = json!(n);
-                }
+                let a = json!({"id": id, "exit": ran.exit, "stdout": ran.stdout.len(), "stderr": ran.stderr.len(), "retire": retire, "peak": ran.peak_kib, "inits": []});
                 writeln!(out, "{a}")
                     .and_then(|()| out.write_all(&ran.stdout))
                     .and_then(|()| out.write_all(&ran.stderr))
@@ -193,13 +189,12 @@ fn serve_sessions(input: &std::os::fd::OwnedFd, out: &mut std::fs::File, at_once
             *n += 1;
         }
         let (out, running, retiring) = (out.clone(), running.clone(), retiring.clone());
-        slean_base::thread::spawn(move || {
+        let one = move || {
             let file = command_line(&req)
                 .and_then(|(argv, _)| argv.into_iter().find(|a| a.ends_with(".lean")))
                 .unwrap_or_default();
-            // spec 010 FR58: the session's thread holds a place in the process's thread budget,
-            // which the helpers of the sessions running beside it leave room for.
-            let ran = slean_base::concurrency::occupying(|| serve_session(&req));
+            // (its thread has a place among those at work: spec 010 FR116)
+            let ran = slean_base::desks::occupies(|| serve_session(&req));
             match &ran {
                 Ok(_) => {
                     let (made, freed, tasks) = slean_rt::session::census();
@@ -220,7 +215,14 @@ fn serve_sessions(input: &std::os::fd::OwnedFd, out: &mut std::fs::File, at_once
             let (n, cv) = &*running;
             *n.lock().unwrap_or_else(|e| e.into_inner()) -= 1;
             cv.notify_all();
-        });
+        };
+        drop(slean_base::desks::later(
+            slean_base::desks::Kind::default(),
+            one,
+        ));
+        // (spec 010 FR91: where the system gives no thread for it, this one does it, and the request is declined for want of a session's. It's asked once: in a worker of Lake's
+        // only what the desks' threads do has places.)
+        slean_base::desks::does_what_nobody_comes_for();
     }
     // the input ended: the sessions still running answer first
     let (n, cv) = &*running;
@@ -286,54 +288,24 @@ fn serve_session(req: &Json) -> Result<Ran, String> {
             .and_then(|fd| session.capture(i, fd))
             .map_err(|e| format!("the session's streams: {e}"))?;
     }
-    // spec 044 FR26: a `prepare` request's import is kept as a pinned base, for the module Lake
-    // sends here next
-    let prepare = req.get("prepare").and_then(Json::as_bool) == Some(true);
-    // and the last of the module's imports, not built yet, taken as a stub: its own imports
-    let stub: Option<(String, Vec<(String, bool, bool, bool)>)> =
-        prepare.then(|| req.get("stub")).flatten().and_then(|s| {
-            let module = s.get("module")?.as_str()?.to_string();
-            let flag = |i: &Json, k: &str| i.get(k).and_then(Json::as_bool).unwrap_or(false);
-            let imports = s
-                .get("imports")?
-                .as_array()?
-                .iter()
-                .map(|i| {
-                    Some((
-                        i.get("module")?.as_str()?.to_string(),
-                        flag(i, "isExported"),
-                        flag(i, "importAll"),
-                        flag(i, "isMeta"),
-                    ))
-                })
-                .collect::<Option<Vec<_>>>()?;
-            Some((module, imports))
-        });
     let run = run_session(&session, move || {
         slean_rt::runs::writes_outputs_of(&argv);
         if let Err(e) = slean_rt::startup::init_session_search_path() {
             eprintln!("error: {e}");
-            return (1, None);
+            return 1;
         }
-        if prepare {
-            slean_lean::env::session_base::pin_imports();
-            if let Some((module, imports)) = stub {
-                slean_lean::env::session_base::set_prepare_stub(module, imports);
-            }
-        }
-        let code = slean_rt::startup::run_shell(&argv);
-        (code, slean_lean::env::session_base::pinned_modules())
+        slean_rt::startup::run_shell(&argv)
     })?;
     drop(session);
-    let (exit, base) = match run {
-        Ok((code, base)) => (code, base),
-        Err(slean_rt::session::Ended::Exit(code)) => (code, None),
+    let exit = match run {
+        Ok(code) => code,
+        Err(slean_rt::session::Ended::Exit(code)) => code,
         // its message is written already
-        Err(slean_rt::session::Ended::Stopped(how)) => (how.code(), None),
+        Err(slean_rt::session::Ended::Stopped(how)) => how.code(),
         Err(slean_rt::session::Ended::Left) => return Err("it needs a process of its own".into()),
         Err(slean_rt::session::Ended::Panic(msg)) => {
             let _ = writeln!(err, "{msg}");
-            (1, None)
+            1
         }
     };
     let read = |f: &mut std::fs::File| -> Result<Vec<u8>, String> {
@@ -348,7 +320,6 @@ fn serve_session(req: &Json) -> Result<Ran, String> {
         stdout: read(&mut out)?,
         stderr: read(&mut err)?,
         peak_kib: slean_base::mem::held().most >> 10,
-        base,
     })
 }
 
@@ -385,8 +356,6 @@ struct Ran {
     stderr: Vec<u8>,
     /// The most memory its child held (`VmHWM`, KiB).
     peak_kib: u64,
-    /// spec 044 FR26: for a `prepare` request, the modules of the pinned base its import made.
-    base: Option<usize>,
 }
 
 /// How many sessions the worker runs at a time: `lean --lake-worker <MiB> <N>`, else 1.
@@ -436,7 +405,7 @@ pub fn prepare_in_process_sessions() {
     let (exact, prefixes) = crate::symbols_of(crate::LEAN_HIDES);
     slean_ir::abi::hide_from_runs(exact, prefixes, slean_rt::session::shares_process);
     // spec 044 FR3: register session-switch hooks before Lake's CLI session starts so both
-    // TaskManager workers and reused `lake-lean-*` pool threads always drop thread-local caches
+    // TaskManager workers and slean's own threads, which run Lake's modules, always drop thread-local caches
     // when moving between sessions.
     slean_rt::session::on_session_switch(vec![
         slean_lean::session::reset_thread,

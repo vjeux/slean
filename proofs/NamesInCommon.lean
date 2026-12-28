@@ -1,9 +1,13 @@
 /-!
 # The names that several of an import's modules have (`engines/slean-olean-abi/src/names.rs`, `import.rs`, spec 012 FR17)
 
-Lean makes the maps of an import by looking each constant up in what's there already, one after the other. slean knows before which names are there
-more than once: the names of each module are entered once for a process (`Names::enter`), and an import asks which ones its own modules share
-(`Names::in_common`). So it puts each constant in without looking (`fill`), and settles the shared ones at the end, in their order (`resolve`).
+Lean makes the maps of an import by looking each constant up in what's there already, one after the other. slean puts each one in without looking at the
+maps, and settles those that are there more than once at the end, in their order (`resolve`). Which these are it finds in one of two ways:
+
+* a file that runs beside others shares its modules with them: the names of each module are entered once for a process (`Names::enter`), and an import asks
+  which ones its own modules share (`Names::in_common`, `by_names`);
+* any other import has nobody to share with: it puts its names into parts by the buckets of its maps, and goes through each part by itself, on whichever
+  thread (`Parts::go_through`, `fill_part`, `by_parts`).
 
 This file proves, for any imports that entered their modules before and in whichever order, that
 
@@ -11,10 +15,13 @@ This file proves, for any imports that entered their modules before and in which
 2. the maps are the ones that Lean's inserts make, one after the other: the same constants in the same buckets, in the same order in each, the
    same number of them, and where two modules define a constant differently the same first one that ends the import (`maps_are_leans`);
 3. the names that `const2ModIdx` gives to another module are those that a look at every name finds (`taken_right`);
-4. half a hash says in which bucket a name is (`of_short`).
+4. an import that nobody told anything has these maps and these names, too, however many parts it goes by and whichever is done first
+   (`an_import_alone`, `an_import_alone_modules`);
+5. half a hash says in which bucket a name is (`of_short`), and the bits of it that say which part it's in say the same of its bucket in each map
+   (`splits_by_bits`, `own_by_bits`, `buckets_of_part`).
 
 What it takes as given: `HashTable`, `HashMap` and `Vec::sort_unstable` do what their documentation says; the names that lie in an array stay as
-they are as long as somebody has a number of it (it's never freed: `with_names`); and two names that are the same have the same hash.
+they are as long as somebody has a number of it (it's never freed: `build_maps` asks); and two names that are the same have the same hash.
 
 A name is one of `N` here, and what the map leads to one of `V`: the key's own object is part of that, since Lean puts the new one in place of the
 old one too. `subsumesInfo` is any function `S` of what the map has when it's asked (`constMap[n]?`) and of the two constants.
@@ -24,20 +31,29 @@ old one too. `subsumesInfo` is any function `S` of what the map has when it's as
 | `Known.name` | `engines/slean-olean-abi/src/names.rs` `Known::add` | `d21b441e` |
 | `Known.name`: which name is there | `engines/slean-olean-abi/src/names.rs` `is_it` | `a38528fc` |
 | the same: two that are one | `engines/slean-olean-abi/src/names.rs` `is_same` | `ba678df5` |
-| `Entered`: whose arrays are apart | `engines/slean-olean-abi/src/names.rs` `Names::enter` | `dcb04d9e` |
+| `Entered`: whose arrays are apart | `engines/slean-olean-abi/src/names.rs` `Names::enter` | `93f1934d` |
 | `inCommon` | `engines/slean-olean-abi/src/names.rs` `Names::in_common` | `77a5e859` |
 | `those` | `engines/slean-olean-abi/src/names.rs` `Places::those` | `d2fae6da` |
 | `where?` | `engines/slean-olean-abi/src/names.rs` `Places::of` | `c1733226` |
 | `first` | `engines/slean-olean-abi/src/names.rs` `Names::first` | `5e874889` |
 | `later` | `engines/slean-olean-abi/src/import.rs` `Entries::later` | `39bb41e9` |
 | the hashes, source after source | `engines/slean-olean-abi/src/import.rs` `Entries::hashes` | `16786c47` |
-| `fill` | `engines/slean-olean-abi/src/import.rs` `fill` | `02bb0e59` |
-| `resolve` | `engines/slean-olean-abi/src/import.rs` `resolve` | `2ab558c6` |
-| `taken` | `engines/slean-olean-abi/src/import.rs` `taken` | `82d7f9fa` |
+| `fill` | `engines/slean-olean-abi/src/import.rs` `fill` | `a80e4641` |
+| the same, and `Filled.step`: one cell in front of its list | `engines/slean-olean-abi/src/import.rs` `new_cell` | `8c62d328` |
+| `resolve` | `engines/slean-olean-abi/src/import.rs` `resolve` | `b1459720` |
+| `taken` | `engines/slean-olean-abi/src/import.rs` `taken` | `37c6fd41` |
+| the same: in order | `engines/slean-olean-abi/src/import.rs` `told` | `28c54e40` |
 | `Map.find` | `engines/slean-olean-abi/src/import.rs` `Map::cell` | `b7110c47` |
-| which entries a map has | `engines/slean-olean-abi/src/import.rs` `build_maps` | `a3df5741` |
-| the same: a module's constants | `engines/slean-olean-abi/src/import.rs` `constants` | `60b58a0a` |
-| the same: what `const2ModIdx` has | `engines/slean-olean-abi/src/import.rs` `modules_of` | `a0f2009a` |
+| which entries a map has | `engines/slean-olean-abi/src/import.rs` `build_maps` | `4f2c37bb` |
+| the same: of a file that runs beside others | `engines/slean-olean-abi/src/import.rs` `by_names` | `cf9a066e` |
+| the same: a module's constants | `engines/slean-olean-abi/src/import.rs` `constants` | `ffdfcc6d` |
+| the same: what `const2ModIdx` has, a module's constants first | `engines/slean-olean-abi/src/import.rs` `with_ir` | `dda84276` |
+| `Filled.step`: what had a name before | `engines/slean-olean-abi/src/names.rs` `Parts::go_through` | `3c9c53b0` |
+| `Filled.step`: what goes in, and what's noted | `engines/slean-olean-abi/src/import.rs` `fill_part` | `92338c63` |
+| `together`, and what's settled behind it | `engines/slean-olean-abi/src/import.rs` `by_parts` | `f4ffb532` |
+| `part`, `partOf` | `engines/slean-olean-abi/src/names.rs` `Parts::of` | `d47f8aeb` |
+| `buckets_of_part` | `engines/slean-olean-abi/src/names.rs` `Parts::buckets` | `68160720` |
+| `firstInPart` | `engines/slean-olean-abi/src/names.rs` `Parts::first` | `c0d2fedc` |
 | `short`, `ofShort` | `engines/slean-base/src/buckets.rs` `Buckets::short` | `ba721122` |
 | `ofShort` | `engines/slean-base/src/buckets.rs` `Buckets::of_short` | `49a6663d` |
 -/
@@ -1359,6 +1375,606 @@ theorem taken_right {mem : Nat → List N} (r : Right mem s) (h : Entered s orde
 
 end OfAnImport
 
+/-! ## An import by itself -/
+
+section Alone
+
+variable {V : Type} (bucket bucket' : N → Nat) (name : Pos → N) (ir : Pos → Bool) (module : Pos → Nat) (val : Pos → V)
+
+/-- `Before`: of the entries so far that have a name, the first one, and whether one is a constant. -/
+structure Before where
+  first : Pos
+  constant : Bool
+
+/-- What `fill_part` has in hand: `go_through`'s table, the two maps, and the entries that it notes. -/
+structure Filled (N V : Type) where
+  met : N → Option Before := fun _ => none
+  constants : Map N V := {}
+  modules : Map N Nat := {}
+  later : List Pos := []
+  taken : List (Pos × Nat) := []
+
+/-- What the table has of an entry's name behind it. -/
+def Before.with (ir : Pos → Bool) (p : Pos) : Option Before → Before
+  | none => ⟨p, !ir p⟩
+  | some b => ⟨b.first, b.constant || !ir p⟩
+
+/-- `go_through` and `fill_part`, for one entry. -/
+def Filled.step (f : Filled N V) (p : Pos) : Filled N V :=
+  let before := f.met (name p)
+  let there := before.any (·.constant)
+  { met := upd f.met (name p) (some (Before.with ir p before))
+    constants := if ir p || there then f.constants else f.constants.new bucket (name p) (val p)
+    later := if !ir p && there then f.later ++ [p] else f.later
+    modules := if before.isNone then f.modules.new bucket' (name p) (module p) else f.modules
+    taken := match before with
+      | none => f.taken
+      | some b => if module b.first ≠ module p ∧ (ir p || ir b.first) then f.taken ++ [(p, module b.first)] else f.taken }
+
+/-- Of the entries `ps` those that are constants. -/
+abbrev constantsOf (ps : List Pos) : List Pos := ps.filter fun p => !ir p
+
+/-- What it has after the entries `ps`. -/
+def Filled.after (ps : List Pos) : Filled N V := ps.foldl (Filled.step bucket bucket' name ir module val) {}
+
+theorem filled_append {W : Type} {ps : List Pos} {p : Pos} (h : Ordered (ps ++ [p])) (v : Pos → W) :
+    filled bucket name v (ps ++ [p]) (later name (ps ++ [p])) {} =
+      if ∃ q, q ∈ ps ∧ name q = name p then filled bucket name v ps (later name ps) {}
+      else (filled bucket name v ps (later name ps) {}).new bucket (name p) (v p) := by
+  have hlt : ∀ q, q ∈ ps → q.lt p := fun q hq => (List.pairwise_append.1 h).2.2 q hq p (by simp)
+  have hp : p ∉ ps := fun hp => Pos.irrefl _ (hlt p hp)
+  have hp' : p ∉ later name ps := fun hp' => hp ((mem_later name).1 hp').1
+  rw [later_append name h]
+  split
+  · have : (ps ++ [p]).filter (fun q => q ∉ later name ps ++ [p]) = ps.filter fun q => q ∉ later name ps := by
+      rw [List.filter_append]
+      have e : [p].filter (fun q => q ∉ later name ps ++ [p]) = [] := by simp
+      rw [e, List.append_nil]
+      refine List.filter_congr fun q hq => ?_
+      have : q ≠ p := fun e => hp (e ▸ hq)
+      simp [this]
+    rw [filled, filled, this]
+  · have : [p].filter (fun q => q ∉ later name ps) = [p] := by simp [hp']
+    rw [List.append_nil, filled, filled, List.filter_append, this, List.foldl_append]; rfl
+
+/-- Whether an entry of `ps` has the name `n` and is a constant. -/
+def hasConstant (ps : List Pos) (n : N) : Bool := ps.any fun p => decide (name p = n) && !ir p
+
+theorem hasConstant_iff {ps : List Pos} {n} : hasConstant name ir ps n = true ↔ ∃ q, q ∈ constantsOf ir ps ∧ name q = n := by
+  simp only [hasConstant, List.any_eq_true, Bool.and_eq_true, decide_eq_true_eq, List.mem_filter]
+  constructor
+  · rintro ⟨q, h1, h2, h3⟩; exact ⟨q, ⟨h1, h3⟩, h2⟩
+  · rintro ⟨q, ⟨h1, h3⟩, h2⟩; exact ⟨q, h1, h2, h3⟩
+
+theorem not_hasConstant {ps : List Pos} {n} (h : firstOf name ps n = none) : hasConstant name ir ps n = false := by
+  rw [Bool.eq_false_iff]
+  intro hc
+  obtain ⟨q, h1, h2⟩ := (hasConstant_iff name ir).1 hc
+  exact firstOf_none name h q (List.mem_filter.1 h1).1 h2
+
+theorem hasConstant_append {ps : List Pos} {p n} :
+    hasConstant name ir (ps ++ [p]) n = (hasConstant name ir ps n || (decide (name p = n) && !ir p)) := by
+  simp [hasConstant]
+
+/-- What `Filled` is after the entries `ps`: what `fill` makes of them, and the names that are there more than once. -/
+structure IsAfter (ps : List Pos) (f : Filled N V) : Prop where
+  met : ∀ n, f.met n = (firstOf name ps n).map fun q => ⟨q, hasConstant name ir ps n⟩
+  constants : f.constants = filled bucket name val (constantsOf ir ps) (NamesInCommon.later name (constantsOf ir ps)) {}
+  later : f.later = NamesInCommon.later name (constantsOf ir ps)
+  modules : f.modules = filled bucket' name module ps (NamesInCommon.later name ps) {}
+  order : (f.taken.map (·.1)).Sublist ps
+  taken : ∀ p m, (p, m) ∈ f.taken ↔ p ∈ ps ∧ ∃ q, firstOf name ps (name p) = some q ∧ module q = m ∧ module q ≠ module p ∧ (ir p || ir q) = true
+
+theorem IsAfter.step {ps : List Pos} {p : Pos} {f : Filled N V} (h : Ordered (ps ++ [p])) (g : IsAfter bucket bucket' name ir module val ps f) :
+    IsAfter bucket bucket' name ir module val (ps ++ [p]) (f.step bucket bucket' name ir module val p) := by
+  have hlt : ∀ q, q ∈ ps → q.lt p := fun q hq => (List.pairwise_append.1 h).2.2 q hq p (by simp)
+  have hp : p ∉ ps := fun hp => Pos.irrefl _ (hlt p hp)
+  have there : (f.met (name p)).any (·.constant) = hasConstant name ir ps (name p) := by
+    rw [g.met]
+    cases hf : firstOf name ps (name p) with
+    | none => rw [not_hasConstant name ir hf]; rfl
+    | some q => rfl
+  have hcs : constantsOf ir (ps ++ [p]) = constantsOf ir ps ++ if ir p then [] else [p] := by
+    rw [constantsOf, List.filter_append]; cases hi : ir p <;> simp [hi]
+  have ho : ir p = false → Ordered (constantsOf ir ps ++ [p]) := fun hi => by
+    have := h.sublist (List.filter_sublist (p := fun p => !ir p) (l := ps ++ [p]))
+    rw [show (ps ++ [p]).filter (fun p => !ir p) = _ from hcs, hi] at this; simpa using this
+  refine ⟨fun n => ?_, ?_, ?_, ?_, ?_, fun q m => ?_⟩
+  · show upd f.met (name p) (some (Before.with ir p (f.met (name p)))) n = _
+    rw [firstOf_append, hasConstant_append]
+    by_cases e : n = name p
+    · subst e
+      rw [upd_same, g.met]
+      cases hf : firstOf name ps (name p) with
+      | none => simp [Before.with, not_hasConstant name ir hf]
+      | some q => simp [Before.with]
+    · have e' : ¬ name p = n := fun h => e h.symm
+      rw [upd_ne _ _ e, g.met]; simp [e']
+  · simp only [Filled.step, there, g.constants]
+    cases hi : ir p with
+    | true => rw [hcs, hi]; simp
+    | false =>
+      have e : constantsOf ir (ps ++ [p]) = constantsOf ir ps ++ [p] := by rw [hcs, hi]; rfl
+      rw [e, filled_append bucket name (ho hi)]
+      by_cases hc : hasConstant name ir ps (name p) = true
+      · rw [ite_eq_left (by simp [hc]), ite_eq_left ((hasConstant_iff name ir).1 hc)]
+      · rw [ite_eq_right (by simp [hc]), ite_eq_right (fun e => hc ((hasConstant_iff name ir).2 e))]
+  · simp only [Filled.step, there, g.later]
+    cases hi : ir p with
+    | true => rw [hcs, hi]; simp
+    | false =>
+      have e : constantsOf ir (ps ++ [p]) = constantsOf ir ps ++ [p] := by rw [hcs, hi]; rfl
+      rw [e, later_append name (ho hi)]
+      by_cases hc : hasConstant name ir ps (name p) = true
+      · rw [ite_eq_left (by simp [hc]), ite_eq_left ((hasConstant_iff name ir).1 hc)]
+      · rw [ite_eq_right (by simp [hc]), ite_eq_right (fun e => hc ((hasConstant_iff name ir).2 e)), List.append_nil]
+  · simp only [Filled.step, g.modules, g.met]
+    rw [filled_append bucket' name h]
+    cases hf : firstOf name ps (name p) with
+    | none => rw [ite_eq_left (by rfl), ite_eq_right (fun ⟨q, h1, h2⟩ => firstOf_none name hf q h1 h2)]
+    | some q => rw [ite_eq_right (by simp), ite_eq_left ⟨q, firstOf_mem name hf⟩]
+  · simp only [Filled.step]
+    split
+    · exact g.order.trans (List.sublist_append_left _ _)
+    · split
+      · rw [List.map_append]; exact g.order.append (List.Sublist.refl _)
+      · exact g.order.trans (List.sublist_append_left _ _)
+  · have old : ∀ q, q ∈ ps → firstOf name (ps ++ [p]) (name q) = firstOf name ps (name q) := fun q hq => by
+      rw [firstOf_append]
+      cases hf : firstOf name ps (name q) with
+      | none => exact absurd rfl (firstOf_none name hf q hq)
+      | some r => rfl
+    have : (q, m) ∈ (f.step bucket bucket' name ir module val p).taken ↔ (q, m) ∈ f.taken ∨ q = p ∧ ∃ r, firstOf name ps (name p) = some r ∧
+        module r = m ∧ module r ≠ module p ∧ (ir p || ir r) = true := by
+      simp only [Filled.step, g.met]
+      cases hf : firstOf name ps (name p) with
+      | none => simp
+      | some r =>
+        simp only [Option.map_some]
+        split
+        · rename_i hc
+          simp only [List.mem_append, List.mem_singleton, Prod.mk.injEq]
+          constructor
+          · rintro (h1 | ⟨h1, h2⟩)
+            · exact .inl h1
+            · exact .inr ⟨h1, r, rfl, h2.symm, hc⟩
+          · rintro (h1 | ⟨h1, r', h2, h3, _⟩)
+            · exact .inl h1
+            · cases h2; exact .inr ⟨h1, h3.symm⟩
+        · rename_i hc
+          constructor
+          · exact .inl
+          · rintro (h1 | ⟨h1, r', h2, h3, h4⟩)
+            · exact h1
+            · cases h2; exact absurd h4 hc
+    rw [this, g.taken, List.mem_append, List.mem_singleton]
+    constructor
+    · rintro (⟨h1, h2⟩ | ⟨h1, r, h2, h3⟩)
+      · exact ⟨.inl h1, by rw [old q h1]; exact h2⟩
+      · subst h1; exact ⟨.inr rfl, r, by rw [firstOf_append, h2]; rfl, h3⟩
+    · rintro ⟨h1 | h1, r, h2, h3, h4, h5⟩
+      · exact .inl ⟨h1, r, by rw [← old q h1]; exact h2, h3, h4, h5⟩
+      · subst h1
+        rw [firstOf_append] at h2
+        cases hf : firstOf name ps (name q) with
+        | none =>
+          rw [hf] at h2
+          have h6 : q = r := by simpa using h2
+          exact absurd (h6 ▸ rfl) h4
+        | some r' =>
+          rw [hf] at h2
+          have h6 : r' = r := by simpa using h2
+          exact .inr ⟨rfl, r, by rw [h6], h3, h4, h5⟩
+
+theorem after_right {ps : List Pos} (h : Ordered ps) :
+    IsAfter bucket bucket' name ir module val ps (Filled.after bucket bucket' name ir module val ps) := by
+  have : ∀ r : List Pos, Ordered r.reverse →
+      IsAfter bucket bucket' name ir module val r.reverse (Filled.after bucket bucket' name ir module val r.reverse) := by
+    intro r
+    induction r with
+    | nil => intro _; exact ⟨fun _ => rfl, rfl, rfl, rfl, .slnil, by simp [Filled.after]⟩
+    | cons p r ih =>
+      intro h
+      rw [List.reverse_cons] at h ⊢
+      rw [Filled.after, List.foldl_append]
+      exact (ih (List.pairwise_append.1 h).1).step bucket bucket' name ir module val h
+  have := this ps.reverse (by simpa using h)
+  simpa using this
+
+/-! ### By parts of the buckets -/
+
+/-- The entries of `ps` whose names are in one part. (`in_ n`: whether the name `n` is.) -/
+abbrev partOf (in_ : N → Bool) (ps : List Pos) : List Pos := ps.filter fun p => in_ (name p)
+
+theorem firstOf_part (in_ : N → Bool) (ps : List Pos) {n : N} (h : in_ n = true) : firstOf name (partOf name in_ ps) n = firstOf name ps n := by
+  rw [firstOf, firstOf, List.filter_filter]
+  congr 1
+  refine List.filter_congr fun q _ => ?_
+  by_cases e : name q = n <;> simp [e, h]
+
+/-- Which of a part's entries have an earlier one of their name is what it is among all. -/
+theorem later_part (in_ : N → Bool) (ps : List Pos) : later name (partOf name in_ ps) = partOf name in_ (later name ps) := by
+  rw [later, partOf, later, partOf, List.filter_filter, List.filter_filter]
+  refine List.filter_congr fun p hp => ?_
+  cases hi : in_ (name p) with
+  | false => simp
+  | true =>
+    simp only [Bool.and_true, Bool.true_and]
+    rw [Bool.eq_iff_iff]
+    simp only [List.any_eq_true, List.mem_filter, Bool.and_eq_true, decide_eq_true_eq]
+    constructor
+    · rintro ⟨q, ⟨h1, _⟩, h2, h3⟩; exact ⟨q, h1, h2, h3⟩
+    · rintro ⟨q, h1, h2, h3⟩; exact ⟨q, ⟨h1, by rw [h3]; exact hi⟩, h2, h3⟩
+
+/-- The buckets of a part are filled as they are where all entries go in one after the other: its entries are all that go there. -/
+theorem lists_part {W : Type} (in_ : N → Bool) (own : Nat → Bool) (ho : ∀ p : Pos, own (bucket (name p)) = in_ (name p)) (v : Pos → W) (ps ls : List Pos)
+    {b : Nat} (hb : own b = true) :
+    (filled bucket name v (partOf name in_ ps) (partOf name in_ ls) {}).lists b = (filled bucket name v ps ls {}).lists b := by
+  have : ∀ (l : List Pos) (m m' : Map N W), m.lists b = m'.lists b →
+      ((l.filter fun p => in_ (name p)).foldl (fun m p => m.new bucket (name p) (v p)) m).lists b =
+        (l.foldl (fun m p => m.new bucket (name p) (v p)) m').lists b := by
+    intro l
+    induction l with
+    | nil => intro m m' h; exact h
+    | cons p l ih =>
+      intro m m' h
+      rw [List.filter_cons]
+      split
+      · refine ih _ _ ?_
+        by_cases e : b = bucket (name p)
+        · subst e; simp [Map.new, h]
+        · simp [Map.new, upd_ne _ _ e, h]
+      · rename_i hp
+        refine ih _ _ ?_
+        have e : b ≠ bucket (name p) := fun e => hp (by rw [← ho p, ← e]; exact hb)
+        simp [Map.new, upd_ne _ _ e, h]
+  rw [filled, filled]
+  have e : ((partOf name in_ ps).filter fun p => p ∉ partOf name in_ ls) = (ps.filter fun p => p ∉ ls).filter fun p => in_ (name p) := by
+    rw [partOf, List.filter_filter, List.filter_filter]
+    refine List.filter_congr fun p _ => ?_
+    simp only [List.mem_filter, not_and, Bool.not_eq_true]
+    cases hi : in_ (name p) <;> simp
+  rw [e]
+  exact this _ _ _ rfl
+
+/-- `Parts::first`: a look through the part that a name is in finds the first one of all. (`resolve` asks for the first constant with a name.) -/
+theorem first_in_part (in_ : N → Bool) (ps : List Pos) {n : N} (h : in_ n = true) :
+    firstOf name (constantsOf ir (partOf name in_ ps)) n = firstOf name (constantsOf ir ps) n := by
+  have : constantsOf ir (partOf name in_ ps) = partOf name in_ (constantsOf ir ps) := by
+    rw [constantsOf, partOf, constantsOf, partOf, List.filter_filter, List.filter_filter]
+    exact List.filter_congr fun p _ => Bool.and_comm _ _
+  rw [this]; exact firstOf_part name in_ _ h
+
+theorem filled_size {W : Type} (v : Pos → W) (ps ls : List Pos) : (filled bucket name v ps ls {}).size = (ps.filter fun p => p ∉ ls).length := by
+  have : ∀ (l : List Pos) (m : Map N W), (l.foldl (fun m p => m.new bucket (name p) (v p)) m).size = m.size + l.length := by
+    intro l
+    induction l with
+    | nil => simp
+    | cons p l ih => intro m; rw [List.foldl_cons, ih, List.length_cons]; simp only [Map.new]; omega
+  rw [filled, this]; simp
+
+/-- The parts' keys together are the map's: each name is in one part, and none in two. -/
+theorem sizes_right {W : Type} {Part : Type} (parts : List Part) (in_ : Part → N → Bool)
+    (one : ∀ n, (parts.filter fun t => in_ t n).length = 1) (v : Pos → W) {ps : List Pos} (ordered : Ordered ps) :
+    (parts.map fun t => (filled bucket name v (partOf name (in_ t) ps) (later name (partOf name (in_ t) ps)) {}).size).sum =
+      (fill bucket name v ps (later name ps) {}).size := by
+  rw [fill_eq bucket name v ordered.nodup (ls := later name ps) List.filter_sublist, filled_size]
+  have e : ∀ t, (filled bucket name v (partOf name (in_ t) ps) (later name (partOf name (in_ t) ps)) {}).size =
+      ((ps.filter fun p => p ∉ later name ps).filter fun p => in_ t (name p)).length := fun t => by
+    rw [filled_size, later_part, partOf, List.filter_filter, List.filter_filter]
+    congr 1
+    refine List.filter_congr fun p _ => ?_
+    simp only [List.mem_filter, not_and, Bool.not_eq_true]
+    cases hi : in_ t (name p) <;> simp
+  rw [List.map_congr_left fun t _ => e t]
+  generalize ps.filter (fun p => p ∉ later name ps) = l
+  induction l with
+  | nil =>
+    induction parts with
+    | nil => rfl
+    | cons t ts _ => simp only [List.filter_nil, List.length_nil]; clear one; induction t :: ts <;> simp_all
+  | cons p l ih =>
+    have step : ∀ (ts : List Part), (ts.map fun t => ((p :: l).filter fun p => in_ t (name p)).length).sum =
+        (ts.map fun t => (l.filter fun p => in_ t (name p)).length).sum + (ts.filter fun t => in_ t (name p)).length := by
+      intro ts
+      induction ts with
+      | nil => rfl
+      | cons t ts iht =>
+        rw [List.map_cons, List.sum_cons, iht, List.map_cons, List.sum_cons, List.filter_cons, List.filter_cons (xs := ts)]
+        cases in_ t (name p) <;> simp <;> omega
+    rw [step, ih, one, List.length_cons]
+
+/-- What `fill_part` finds taken is what `taken` does: a module's constants come before the names of its IR, so that the first one of a name is a constant
+where its module has a constant with it. -/
+theorem taken_alike {ps : List Pos} (ordered : Ordered ps)
+    (first : ∀ p q, p ∈ ps → q ∈ ps → module p = module q → ir p = false → ir q = true → p.lt q) (p : Pos) :
+    isTaken (name := name) module ir ps p = true ↔
+      ∃ q, firstOf name ps (name p) = some q ∧ module q ≠ module p ∧ (ir p || ir q) = true := by
+  unfold isTaken
+  cases hf : firstOf name ps (name p) with
+  | none => simp
+  | some q =>
+    obtain ⟨hq, hn⟩ := firstOf_mem name hf
+    have none_before : ∀ r, r ∈ ps → name r = name p → ¬ r.lt q := fun r hr he hl => by
+      have h1 : r ∈ ps.filter fun p' => name p' = name p := by simp [hr, he]
+      rw [firstOf] at hf
+      have h2 : Ordered (ps.filter fun p' => name p' = name p) := ordered.sublist List.filter_sublist
+      cases hl' : ps.filter fun p' => name p' = name p with
+      | nil => rw [hl'] at h1; cases h1
+      | cons a l =>
+        rw [hl'] at h1 h2 hf
+        have h3 : a = q := by simpa using hf
+        subst h3
+        rcases List.mem_cons.1 h1 with h4 | h4
+        · subst h4; exact Pos.irrefl _ hl
+        · exact Pos.irrefl _ (Pos.trans hl ((List.pairwise_cons.1 h2).1 r h4))
+    have h3 : (ps.any fun q' => decide (name q' = name p) && module q' == module q && !ir q') = !ir q := by
+      cases hi : ir q with
+      | false => exact List.any_eq_true.2 ⟨q, hq, by simp [hn, hi]⟩
+      | true =>
+        rw [Bool.not_true, Bool.eq_false_iff]
+        intro ha
+        obtain ⟨r, h4, h5⟩ := List.any_eq_true.1 ha
+        simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq, Bool.not_eq_true'] at h5
+        exact none_before r h4 h5.1.1 (first r q h4 hq h5.1.2 h5.2 hi)
+    simp only [Option.some.injEq, exists_eq_left', h3, Bool.not_not, Bool.and_eq_true, Bool.not_eq_true', beq_eq_false_iff_ne, ne_eq]
+    exact and_congr_left fun _ => ⟨fun h e => h e.symm, fun h e => h e.symm⟩
+
+/-- A map put together from its parts: of each bucket the list that the part made whose bucket it is. -/
+def together {Part W : Type} (parts : List Part) (own : Part → Nat → Bool) (of : Part → Map N W) : Map N W where
+  lists b := ((parts.find? fun t => own t b).map fun t => (of t).lists b).getD []
+  size := (parts.map fun t => (of t).size).sum
+
+theorem filled_empty {W : Type} (v : Pos → W) (ps ls : List Pos) {b : Nat} (h : ∀ p, p ∈ ps → bucket (name p) ≠ b) :
+    (filled bucket name v ps ls {}).lists b = [] := by
+  have : ∀ (l : List Pos) (m : Map N W), (∀ p, p ∈ l → bucket (name p) ≠ b) → m.lists b = [] →
+      (l.foldl (fun m p => m.new bucket (name p) (v p)) m).lists b = [] := by
+    intro l
+    induction l with
+    | nil => intro m _ h; exact h
+    | cons p l ih =>
+      intro m h' hm
+      refine ih _ (fun q hq => h' q (.tail _ hq)) ?_
+      show upd m.lists (bucket (name p)) _ b = []
+      rw [upd_ne _ _ (fun e => h' p (.head _) e.symm)]; exact hm
+  exact this _ _ (fun p hp => h p (List.mem_filter.1 hp).1) rfl
+
+/-- Each name is in just one of the parts. -/
+abbrev Splits {Part : Type} (parts : List Part) (in_ : Part → N → Bool) : Prop := ∀ n, (parts.filter fun t => in_ t n).length = 1
+
+theorem Splits.some {Part : Type} {parts : List Part} {in_ : Part → N → Bool} (one : Splits parts in_) (n : N) : ∃ t, t ∈ parts ∧ in_ t n = true := by
+  cases h : parts.filter fun t => in_ t n with
+  | nil => have := one n; rw [h] at this; cases this
+  | cons t l => have : t ∈ parts.filter fun t => in_ t n := by rw [h]; exact .head _
+                exact ⟨t, List.mem_filter.1 this⟩
+
+/-- No name is in two. -/
+theorem Splits.apart {Part : Type} {parts : List Part} {in_ : Part → N → Bool} (one : Splits parts in_) :
+    parts.Pairwise fun t t' => ∀ n, ¬ (in_ t n = true ∧ in_ t' n = true) := by
+  have : ∀ ts : List Part, (∀ n, (ts.filter fun t => in_ t n).length ≤ 1) → ts.Pairwise fun t t' => ∀ n, ¬ (in_ t n = true ∧ in_ t' n = true) := by
+    intro ts
+    induction ts with
+    | nil => intro _; exact .nil
+    | cons t ts ih =>
+      intro hl
+      refine List.pairwise_cons.2 ⟨fun t' ht' n hn => ?_, ih fun n => ?_⟩
+      · have h1 := hl n
+        rw [List.filter_cons, ite_eq_left hn.1, List.length_cons] at h1
+        have h2 : t' ∈ ts.filter fun t => in_ t n := List.mem_filter.2 ⟨ht', hn.2⟩
+        have := List.length_pos_of_mem h2; omega
+      · refine Nat.le_trans ?_ (hl n)
+        rw [List.filter_cons]; split
+        · rw [List.length_cons]; omega
+        · exact Nat.le_refl _
+  exact this parts fun n => Nat.le_of_eq (one n)
+
+/-- What's put together of the parts is the map that `fill` makes of all entries in one go. -/
+theorem together_right {Part W : Type} (parts : List Part) (in_ : Part → N → Bool) (own : Part → Nat → Bool) (one : Splits parts in_)
+    (h : ∀ t p, own t (bucket (name p)) = in_ t (name p)) (v : Pos → W) {ps : List Pos} (ordered : Ordered ps) :
+    together parts own (fun t => filled bucket name v (partOf name (in_ t) ps) (later name (partOf name (in_ t) ps)) {}) =
+      fill bucket name v ps (later name ps) {} := by
+  have hf := fill_eq bucket name v ordered.nodup (ls := later name ps) List.filter_sublist {}
+  have hs := sizes_right bucket name parts in_ one v ordered
+  rw [hf] at hs ⊢
+  have hl : (together parts own (fun t => filled bucket name v (partOf name (in_ t) ps) (later name (partOf name (in_ t) ps)) {})).lists =
+      (filled bucket name v ps (later name ps) {}).lists := by
+    funext b
+    simp only [together]
+    cases hb : parts.find? fun t => own t b with
+    | some t =>
+      have hb' : own t b = true := by simpa using List.find?_some hb
+      rw [Option.map_some, Option.getD_some, later_part]
+      exact lists_part bucket name (in_ t) (own t) (h t) v _ _ hb'
+    | none =>
+      rw [Option.map_none, Option.getD_none]
+      refine (filled_empty bucket name v _ _ fun p _ e => ?_).symm
+      obtain ⟨t, h1, h2⟩ := one.some (name p)
+      have := List.find?_eq_none.1 hb t h1
+      rw [← e, h t p, h2] at this; exact this rfl
+  have eta : ∀ m m' : Map N W, m.lists = m'.lists → m.size = m'.size → m = m' := by
+    rintro ⟨l, n⟩ ⟨l', n'⟩ h1 h2; simp only at h1 h2; rw [h1, h2]
+  exact eta _ _ hl hs
+
+variable {Part : Type} (parts : List Part) (in_ : Part → N → Bool) (own own' : Part → Nat → Bool)
+variable (S : (N → Option V) → V → V → Bool) (errors : Bool) {sort : List Pos → List Pos}
+
+/-- `Parts::first`: the first constant with the name, looked for in the name's part alone. -/
+def firstInPart (ps : List Pos) (n : N) : Option Pos :=
+  (parts.find? fun t => in_ t n).bind fun t => firstOf name (constantsOf ir (partOf name (in_ t) ps)) n
+
+/-- **The constants' map of an import that nobody told anything is the one that Lean's inserts make of all of its constants, one after the other,** or both
+fail, at the same one. `ps`: its names in order, each a constant's or an IR's. -/
+theorem an_import_alone (hs : Sorts sort) (one : Splits parts in_) (h : ∀ t p, own t (bucket (name p)) = in_ t (name p)) {ps : List Pos}
+    (ordered : Ordered ps) :
+    let of t := Filled.after bucket bucket' name ir module val (partOf name (in_ t) ps)
+    let resolve (m : Map N V) (p : Pos) : Except Pos (Map N V) :=
+      match m.find bucket (name p) with
+      | none => .error p
+      | some was =>
+        let get n := match m.find bucket n, firstInPart name ir parts in_ ps n with
+          | some v, some q => if q.lt p then some v else none
+          | _, _ => none
+        settle bucket name val S errors get m p was
+    (sort (parts.flatMap fun t => (of t).later)).foldlM resolve (together parts own fun t => (of t).constants) =
+      (constantsOf ir ps).foldlM (leans bucket name val S errors) {} := by
+  intro of resolve'
+  have oc : Ordered (constantsOf ir ps) := ordered.sublist List.filter_sublist
+  have g : ∀ t, IsAfter bucket bucket' name ir module val (partOf name (in_ t) ps) (of t) := fun t =>
+    after_right bucket bucket' name ir module val (ordered.sublist List.filter_sublist)
+  have swap : ∀ t, constantsOf ir (partOf name (in_ t) ps) = partOf name (in_ t) (constantsOf ir ps) := fun t => by
+    rw [constantsOf, partOf, constantsOf, partOf, List.filter_filter, List.filter_filter]
+    exact List.filter_congr fun p _ => Bool.and_comm _ _
+  have hf : ∀ n, firstInPart name ir parts in_ ps n = firstOf name (constantsOf ir ps) n := fun n => by
+    obtain ⟨t, h1, h2⟩ := one.some n
+    unfold firstInPart
+    cases hb : parts.find? fun t => in_ t n with
+    | none => exact absurd h2 (List.find?_eq_none.1 hb t h1)
+    | some t => exact first_in_part name ir (in_ t) ps (by simpa using List.find?_some hb)
+  have hr : resolve' = resolve bucket name val S errors (constantsOf ir ps) := by
+    funext m p; simp only [resolve', resolve, hf]
+  have hm : (together parts own fun t => (of t).constants) = fill bucket name val (constantsOf ir ps) (later name (constantsOf ir ps)) {} := by
+    rw [← together_right bucket name parts in_ own one h val oc]
+    congr 1; funext t; rw [(g t).constants, swap]
+  have hl : sort (parts.flatMap fun t => (of t).later) = later name (constantsOf ir ps) := by
+    have e : ∀ t, (of t).later = partOf name (in_ t) (later name (constantsOf ir ps)) := fun t => by rw [(g t).later, swap, later_part]
+    refine Ordered.eq (hs.ordered ?_) (later_ordered name oc) fun p => ?_
+    · refine List.pairwise_flatMap.2 ⟨fun t _ => ?_, ?_⟩
+      · rw [e]; exact (later_ordered name oc).nodup.sublist List.filter_sublist
+      · refine one.apart.imp fun {t t'} hn x hx y hy exy => ?_
+        subst exy
+        rw [e] at hx hy
+        exact hn (name x) ⟨(List.mem_filter.1 hx).2, (List.mem_filter.1 hy).2⟩
+    · rw [hs.mem, List.mem_flatMap]
+      constructor
+      · rintro ⟨t, _, hp⟩; rw [e] at hp; exact (List.mem_filter.1 hp).1
+      · intro hp
+        obtain ⟨t, h1, h2⟩ := one.some (name p)
+        exact ⟨t, h1, by rw [e]; exact List.mem_filter.2 ⟨hp, h2⟩⟩
+  rw [hr, hm, hl]
+  exact maps_are_leans bucket name val S errors oc
+
+/-- `const2ModIdx`: with `insertIfNew` the first one of a name stays, so nothing is left to settle behind `fill`. -/
+theorem insert_if_new {W : Type} (v : Pos → W) {ps : List Pos} (ordered : Ordered ps) :
+    ps.foldlM (leans bucket name v (fun _ _ _ => false) false) {} = .ok (fill bucket name v ps (later name ps) {}) := by
+  rw [fill_eq bucket name v ordered.nodup (ls := later name ps) List.filter_sublist]
+  have : ∀ r : List Pos, Ordered r.reverse →
+      r.reverse.foldlM (leans bucket name v (fun _ _ _ => false) false) {} = .ok (filled bucket name v r.reverse (later name r.reverse) {}) := by
+    intro r
+    induction r with
+    | nil => intro _; rfl
+    | cons p r ih =>
+      intro h
+      rw [List.reverse_cons] at h ⊢
+      have ih := ih (List.pairwise_append.1 h).1
+      have has := leans_has bucket name v _ _ ih (name p)
+      rw [List.foldlM_append, ih, filled_append bucket name h]
+      simp only [bind, Except.bind, List.foldlM_cons, List.foldlM_nil, leans, settle]
+      cases hf : (filled bucket name v r.reverse (later name r.reverse) {}).find bucket (name p) with
+      | none =>
+        rw [ite_eq_right (fun e => by have := has.2 (.inr e); rw [hf] at this; cases this)]; rfl
+      | some was =>
+        rcases has.1 (by rw [hf]; rfl) with h1 | h1
+        · simp [Map.find] at h1
+        · rw [ite_eq_left h1]; rfl
+  have := this ps.reverse (by simpa using ordered)
+  simpa using this
+
+/-- **Its `const2ModIdx` is Lean's, and the names that are told as taken are those that a look at every name finds,** each with the module that has it first.
+(`first`: of a module the constants come before the names of its IR.) -/
+theorem an_import_alone_modules (hs : Sorts sort) (one : Splits parts in_) (h : ∀ t p, own' t (bucket' (name p)) = in_ t (name p)) {ps : List Pos}
+    (ordered : Ordered ps) (first : ∀ p q, p ∈ ps → q ∈ ps → module p = module q → ir p = false → ir q = true → p.lt q) :
+    let of t := Filled.after bucket bucket' name ir module val (partOf name (in_ t) ps)
+    ps.foldlM (leans bucket' name module (fun _ _ _ => false) false) {} = .ok (together parts own' fun t => (of t).modules) ∧
+      sort (parts.flatMap fun t => (of t).taken.map (·.1)) = ps.filter (isTaken (name := name) module ir ps) ∧
+      ∀ t p m, t ∈ parts → (p, m) ∈ (of t).taken → (firstOf name ps (name p)).map module = some m := by
+  intro of
+  have g : ∀ t, IsAfter bucket bucket' name ir module val (partOf name (in_ t) ps) (of t) := fun t =>
+    after_right bucket bucket' name ir module val (ordered.sublist List.filter_sublist)
+  have ht : ∀ t p m, (p, m) ∈ (of t).taken → in_ t (name p) = true ∧ p ∈ ps ∧ ∃ q, firstOf name ps (name p) = some q ∧
+      module q = m ∧ module q ≠ module p ∧ (ir p || ir q) = true := fun t p m hp => by
+    obtain ⟨h1, q, h2, h3⟩ := ((g t).taken p m).1 hp
+    obtain ⟨h4, h5⟩ := List.mem_filter.1 h1
+    exact ⟨h5, h4, q, by rw [← firstOf_part name (in_ t) ps h5]; exact h2, h3⟩
+  refine ⟨?_, ?_, fun t p m _ hp => ?_⟩
+  · rw [insert_if_new bucket' name module ordered, ← together_right bucket' name parts in_ own' one h module ordered]
+    congr 2; funext t; rw [(g t).modules]
+  · refine Ordered.eq (hs.ordered ?_) (ordered.sublist List.filter_sublist) fun p => ?_
+    · refine List.pairwise_flatMap.2 ⟨fun t _ => ?_, one.apart.imp fun {t t'} hn x hx y hy exy => ?_⟩
+      · exact Ordered.nodup (ordered.sublist ((g t).order.trans List.filter_sublist))
+      · subst exy
+        obtain ⟨⟨_, m⟩, h1, rfl⟩ := List.mem_map.1 hx
+        obtain ⟨⟨_, m'⟩, h2, e⟩ := List.mem_map.1 hy
+        simp only at e; subst e
+        exact hn _ ⟨(ht t _ m h1).1, (ht t' _ m' h2).1⟩
+    · rw [hs.mem, List.mem_flatMap, List.mem_filter, taken_alike name ir module ordered first p]
+      constructor
+      · rintro ⟨t, _, hp⟩
+        obtain ⟨⟨_, m⟩, h1, rfl⟩ := List.mem_map.1 hp
+        obtain ⟨_, h2, q, h3, _, h4⟩ := ht t _ m h1
+        exact ⟨h2, q, h3, h4⟩
+      · rintro ⟨h1, q, h2, h3⟩
+        obtain ⟨t, h4, h5⟩ := one.some (name p)
+        refine ⟨t, h4, List.mem_map.2 ⟨(p, module q), ((g t).taken p _).2 ⟨List.mem_filter.2 ⟨h1, h5⟩, q, ?_, rfl, h3⟩, rfl⟩⟩
+        rw [firstOf_part name (in_ t) ps h5]; exact h2
+  · obtain ⟨_, _, q, h1, h2, _⟩ := ht t p m hp
+    rw [h1, Option.map_some, h2]
+
+end Alone
+
+/-! ### Which part -/
+
+/-- In which of `2 ^ bits` parts a name is, by what says in which bucket it is. -/
+def part (low bits : Nat) (short : Nat) : Nat := short / 2 ^ low % 2 ^ bits
+
+/-- A map's bucket is in the part that its names are in, however many buckets it has beyond the least map's `2 ^ (low + bits)`. -/
+theorem part_of_bucket (low bits more short : Nat) : part low bits (short % 2 ^ (low + bits + more)) = part low bits short := by
+  unfold part
+  rw [show low + bits + more = low + (bits + more) by omega, Nat.pow_add, ← Nat.mod_mul_right_div_self, Nat.pow_add 2 bits more,
+    Nat.mod_mod_of_dvd _ ⟨2 ^ more, by rw [Nat.mul_assoc]⟩, Nat.mod_mul_right_div_self]
+
+/-- `Parts::buckets`: from `t * 2 ^ low` on, `2 ^ low` of every `2 ^ (low + bits)`. -/
+theorem buckets_of_part (low bits t b : Nat) (ht : t < 2 ^ bits) :
+    part low bits b = t ↔ ∃ i, i * 2 ^ (low + bits) + t * 2 ^ low ≤ b ∧ b < i * 2 ^ (low + bits) + t * 2 ^ low + 2 ^ low := by
+  have h1 : 0 < 2 ^ low := Nat.two_pow_pos _
+  have h2 : ∀ i, i * 2 ^ (low + bits) + t * 2 ^ low = (i * 2 ^ bits + t) * 2 ^ low := fun i => by
+    rw [Nat.add_mul, Nat.mul_assoc, ← Nat.pow_add, Nat.add_comm bits low]
+  unfold part
+  constructor
+  · intro h
+    refine ⟨b / 2 ^ low / 2 ^ bits, ?_⟩
+    have h3 : b / 2 ^ low / 2 ^ bits * 2 ^ bits + t = b / 2 ^ low := by
+      rw [← h, Nat.mul_comm]; exact Nat.div_add_mod _ _
+    rw [h2, h3]
+    exact ⟨Nat.div_mul_le_self _ _, by have := Nat.lt_div_mul_add (a := b) h1; omega⟩
+  · rintro ⟨i, h3, h4⟩
+    rw [h2] at h3 h4
+    have h5 : b / 2 ^ low = i * 2 ^ bits + t := by
+      refine Nat.div_eq_of_lt_le h3 ?_
+      rw [Nat.succ_mul]; exact h4
+    rw [h5, Nat.mul_comm, Nat.mul_add_mod, Nat.mod_eq_of_lt ht]
+
+/-- Each name is in just one of `2 ^ bits` parts, whatever says in which bucket it is: what `Splits` asks. -/
+theorem splits_by_bits (low bits : Nat) (short : N → Nat) : Splits (List.range (2 ^ bits)) fun t n => decide (part low bits (short n) = t) := by
+  intro n
+  show ((List.range (2 ^ bits)).filter fun t => decide (part low bits (short n) = t)).length = 1
+  have h : part low bits (short n) < 2 ^ bits := Nat.mod_lt _ (Nat.two_pow_pos _)
+  generalize part low bits (short n) = a at h
+  have : ∀ k, ((List.range k).filter fun t => decide (a = t)).length = if a < k then 1 else 0 := by
+    intro k
+    induction k with
+    | zero => rfl
+    | succ k ih =>
+      rw [List.range_succ, List.filter_append, List.length_append, ih]
+      by_cases e : a = k
+      · subst e; simp
+      · have h1 : a < k + 1 ↔ a < k := by omega
+        simp [e, h1]
+  exact (this _).trans (ite_eq_left h)
+
+/-- And a part's buckets are those of its names, in each map that has the least one's `2 ^ (low + bits)` or more: what `an_import_alone` asks. -/
+theorem own_by_bits (low bits more short t : Nat) :
+    decide (part low bits (short % 2 ^ (low + bits + more)) = t) = decide (part low bits short = t) := by rw [part_of_bucket]
+
 /-! ## Which bucket -/
 
 /-- `Buckets::index`: of so many buckets, a power of two, by the hash that `scrambleHash` gives. -/
@@ -1375,4 +1991,9 @@ end NamesInCommon
 #print axioms NamesInCommon.entered
 #print axioms NamesInCommon.an_imports_map
 #print axioms NamesInCommon.taken_right
+#print axioms NamesInCommon.an_import_alone
+#print axioms NamesInCommon.an_import_alone_modules
+#print axioms NamesInCommon.splits_by_bits
+#print axioms NamesInCommon.own_by_bits
+#print axioms NamesInCommon.buckets_of_part
 #print axioms NamesInCommon.of_short

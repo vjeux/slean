@@ -3,8 +3,12 @@
 //! Stock Lean's `leanchecker` and slean's are asked the same of each group: its modules in several orders, some of them, and each by itself, with
 //! `--fresh` too. A yes that slean's alone gives is a proof of `False` that somebody could hand in.
 //!
+//! Beside them each run asks about theorems over an import that's wrong in one place, by a list (`tests/checker-fuzz/over_imports.lean`): the theorem's
+//! module alone, and a file of `lean`'s over it.
+//!
 //! slean reads modules in three forms, each by code of its own: Lean's files, a pack for each module as `lake build` leaves it, and one pack for a
-//! package as the CDN has it. Stock Lean is asked about its files, and slean about each question in one of the three, by turns.
+//! package as the CDN has it. Stock Lean is asked about its files, and slean about each question in one of the three, by turns; about those of the list
+//! in all three.
 
 use rayon::prelude::*;
 use std::path::{Path, PathBuf};
@@ -23,16 +27,29 @@ const LIMIT: Duration = Duration::from_secs(120);
 /// How many questions that are answered otherwise are shown.
 const SHOWN: usize = 10;
 
-/// What's asked of `leanchecker`: a line of a group's `.ask`.
+/// What's asked of `leanchecker`, or of `lean` if that's the first word: a line of a group's `.ask`.
+#[derive(Clone)]
 struct Question {
     group: String,
     args: Vec<String>,
-    /// One of the modules, or an import of theirs, has an unsafe or partial constant.
-    is_unsafe: bool,
+    has: Has,
+}
+
+/// What the modules of a question, or an import of theirs, have, of which slean's checker may refuse something that stock Lean's accepts.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Has {
+    Nothing,
+    /// An unsafe or partial constant.
+    Unsafe,
+    /// Something that slean's checker alone looks at (DIFFERENCES.md): a field of an inductive type that stock Lean's works out for itself and
+    /// doesn't compare, a constant of `Quot`'s, one name twice.
+    More,
+    /// A `String` of their own.
+    String,
 }
 
 impl Question {
-    /// `line` of what's asked of `group`: the arguments, and behind a tab whether they're `unsafe`.
+    /// `line` of what's asked of `group`: the arguments, and behind a tab what they have ([`Has`]).
     fn of(group: &str, line: &str) -> Result<Question, String> {
         let (args, mark) = line
             .split_once('\t')
@@ -40,12 +57,26 @@ impl Question {
         Ok(Question {
             group: group.into(),
             args: args.split_whitespace().map(str::to_string).collect(),
-            is_unsafe: mark == "unsafe",
+            has: match mark {
+                "" => Has::Nothing,
+                "unsafe" => Has::Unsafe,
+                "more" => Has::More,
+                "string" => Has::String,
+                _ => return Err(format!("{group}: nobody knows `{mark}`")),
+            },
         })
     }
 
     fn name(&self) -> String {
         self.args.join(" ")
+    }
+
+    /// The program that's asked, and with what.
+    fn command(&self) -> (&str, &[String]) {
+        match self.args.split_first() {
+            Some((lean, file)) if lean == "lean" => ("lean", file),
+            _ => ("leanchecker", &self.args),
+        }
     }
 }
 
@@ -61,9 +92,11 @@ enum Form {
 }
 
 impl Form {
+    const ALL: [Form; 3] = [Form::Files, Form::Packs, Form::Package];
+
     /// That of the question with this number.
     fn of(number: usize) -> Form {
-        [Form::Files, Form::Packs, Form::Package][number % 3]
+        Form::ALL[number % 3]
     }
 
     /// Where the modules of `group` lie so, below `dir`.
@@ -87,8 +120,10 @@ enum Answer {
     Yes,
     /// Its words.
     No(String),
-    /// It crashed, or didn't end in time: why.
+    /// It crashed: how.
     None(String),
+    /// It didn't end in time.
+    Late(String),
 }
 
 impl Answer {
@@ -100,6 +135,36 @@ impl Answer {
             Some(code) if code < 128 && code != 101 => Answer::No(said),
             Some(code) => Answer::None(format!("exit {code}: {said}")),
             None => Answer::None(format!("a signal: {said}")),
+        }
+    }
+}
+
+impl Has {
+    /// Why slean's checker refuses with the words `why` what stock Lean's accepts, if that's known: each reason with slean's own words for it, so that
+    /// another refusal of the same modules is wrong.
+    fn known(self, why: &str) -> Option<&'static str> {
+        const TEXT: &str = "a string literal stands for `String.ofList [Char.ofNat c, …]`";
+        // (DIFFERENCES.md, "Module files that Lean did not write")
+        const MORE: [&str; 5] = [
+            "No such quotient constant ",
+            "before the quotient package's 'Quot'",
+            "Invalid inductive type ",
+            "is missing from its inductive type",
+            "is listed twice",
+        ];
+        match self {
+            // (it's right to refuse them: no such module can be compiled)
+            Has::Unsafe if why.contains("reference cycle") => {
+                Some("unsafe constants in a circle, which stock Lean's passes over")
+            }
+            Has::More if MORE.iter().any(|m| why.contains(m)) => {
+                Some("what stock Lean's doesn't compare with what its kernel makes")
+            }
+            // (stock Lean's goes by the names, and one that isn't there needn't matter: a `String.ofList` that forgets the characters)
+            Has::String if why.contains(TEXT) => {
+                Some("a text whose `String.ofList` or `Char.ofNat` isn't there")
+            }
+            _ => None,
         }
     }
 }
@@ -117,15 +182,25 @@ enum Verdict {
 
 fn verdict(q: &Question, stock: &Answer, slean: &Answer) -> Verdict {
     match (stock, slean) {
-        (_, Answer::None(why)) => Verdict::Wrong(format!("slean's has no answer ({why})")),
-        (Answer::None(why), _) => Verdict::LeftOut(format!("stock Lean's has no answer ({why})")),
+        // (a definition that unfolds to itself, which neither can give up)
+        (Answer::Late(why), Answer::Late(_)) => Verdict::LeftOut(format!("neither ends ({why})")),
+        (_, Answer::None(why) | Answer::Late(why)) => {
+            Verdict::Wrong(format!("slean's has no answer ({why})"))
+        }
+        (Answer::None(why) | Answer::Late(why), slean) => Verdict::LeftOut(format!(
+            "stock Lean's has no answer ({why}), slean's {}",
+            match slean {
+                Answer::Yes => "says yes".into(),
+                Answer::No(words) => format!("refuses it ({words})"),
+                Answer::None(_) | Answer::Late(_) => "has none".to_string(),
+            }
+        )),
         (Answer::Yes, Answer::Yes) | (Answer::No(_), Answer::No(_)) => Verdict::Right,
         (Answer::No(why), Answer::Yes) => {
             Verdict::Wrong(format!("slean's accepts what stock Lean's refuses ({why})"))
         }
-        // (it's right to refuse them: no such module can be compiled)
-        (Answer::Yes, Answer::No(why)) if q.is_unsafe && why.contains("reference cycle") => {
-            Verdict::Known("unsafe constants in a circle, which stock Lean's passes over")
+        (Answer::Yes, Answer::No(why)) if let Some(known) = q.has.known(why) => {
+            Verdict::Known(known)
         }
         (Answer::Yes, Answer::No(why)) => {
             Verdict::Wrong(format!("slean's refuses what stock Lean's accepts ({why})"))
@@ -143,36 +218,34 @@ fn beside(lean: &Path, program: &str) -> Command {
     cmd
 }
 
-/// The groups from `first` on, `count` of them, in `dir`, and what's asked of them.
-fn write(
-    stock: &Path,
-    file: &Path,
-    dir: &Path,
-    first: u64,
-    count: u64,
-) -> Result<Vec<Question>, String> {
+/// Has stock Lean write modules to `dir`, by the program `file` with `args`.
+fn write(stock: &Path, file: &Path, dir: &Path, args: &[u64]) -> Result<(), String> {
     let mut cmd = beside(stock, "lean");
     cmd.arg("--run").arg(file).arg(dir);
-    cmd.args([first.to_string(), count.to_string()]);
+    cmd.args(args.iter().map(u64::to_string));
     let out = crate::ide_smoke::output_within(cmd, LIMIT)?;
-    if !out.status.success() {
-        let said = String::from_utf8_lossy(&out.stderr);
-        return Err(format!("groups {first} on: {}: {said}", out.status));
+    if out.status.success() {
+        return Ok(());
     }
-    let mut all = Vec::new();
-    for k in first..first + count {
-        pack(dir, &format!("G{k}"))?;
-        let asks = dir.join(format!("G{k}.ask"));
-        let text =
-            std::fs::read_to_string(&asks).map_err(|e| format!("{}: {e}", asks.display()))?;
-        let mut its: Vec<&str> = text.lines().collect();
-        its.sort_unstable();
-        its.dedup();
-        for line in its {
-            all.push(Question::of(&format!("G{k}"), line)?);
-        }
-    }
-    Ok(all)
+    let said = String::from_utf8_lossy(&out.stderr);
+    Err(format!(
+        "{} {args:?}: {}: {said}",
+        file.display(),
+        out.status
+    ))
+}
+
+/// What's asked of `group`, whose modules stock Lean wrote to `dir`; they're put into slean's other two forms.
+fn asked(dir: &Path, group: &str) -> Result<Vec<Question>, String> {
+    pack(dir, group)?;
+    let asks = dir.join(format!("{group}.ask"));
+    let text = std::fs::read_to_string(&asks).map_err(|e| format!("{}: {e}", asks.display()))?;
+    let mut its: Vec<&str> = text.lines().collect();
+    its.sort_unstable();
+    its.dedup();
+    its.into_iter()
+        .map(|line| Question::of(group, line))
+        .collect()
 }
 
 /// The modules of `group`, which stock Lean wrote to `dir`, in slean's other two forms ([`Form`]).
@@ -212,7 +285,8 @@ pub fn run(
     let first = seed.unwrap_or(1);
     let count = cases.unwrap_or(CASES).max(1) as u64;
     let root = crate::util::repo_root();
-    let file = root.join("tests/checker-fuzz/groups.lean");
+    let [groups, over_imports] =
+        ["groups", "over_imports"].map(|f| root.join(format!("tests/checker-fuzz/{f}.lean")));
     let dir: PathBuf = root.join("target/checker-fuzz");
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
@@ -223,46 +297,69 @@ pub fn run(
         .num_threads(jobs)
         .build()
         .map_err(|e| format!("rayon pool: {e}"))?;
-    let written: Vec<Result<Vec<Question>, String>> = pool.install(|| {
-        (0..count.div_ceil(CHUNK))
-            .into_par_iter()
-            .map(|k| {
-                let at = first + k * CHUNK;
-                write(&stock.lean, &file, &dir, at, CHUNK.min(first + count - at))
-            })
-            .collect()
+    let chunk = |k: u64| -> Result<Vec<Question>, String> {
+        let at = first + k * CHUNK;
+        let n = CHUNK.min(first + count - at);
+        write(&stock.lean, &groups, &dir, &[at, n])?;
+        let its: Result<Vec<_>, _> = (at..at + n)
+            .map(|k| asked(&dir, &format!("G{k}")))
+            .collect();
+        Ok(its?.into_iter().flatten().collect())
+    };
+    let list = || -> Result<Vec<Question>, String> {
+        write(&stock.lean, &over_imports, &dir, &[])?;
+        let its = (0..).map(|k| format!("W{k}"));
+        let its = its.take_while(|w| dir.join(format!("{w}.ask")).exists());
+        let its: Result<Vec<_>, _> = its.map(|w| asked(&dir, &w)).collect();
+        Ok(its?.into_iter().flatten().collect())
+    };
+    let (written, over): (Vec<_>, _) = pool.install(|| {
+        let chunks = || {
+            let chunks = (0..count.div_ceil(CHUNK)).into_par_iter().map(chunk);
+            chunks.collect()
+        };
+        rayon::join(chunks, list)
     });
     let mut questions = Vec::new();
     for its in written {
         questions.extend(its?);
     }
+    let random = questions.len();
+    let mut questions: Vec<(Question, Form)> = (questions.into_iter().enumerate())
+        .map(|(i, q)| (q, Form::of(i)))
+        .collect();
+    let over = over?;
+    for form in Form::ALL {
+        questions.extend(over.iter().map(|q| (q.clone(), form)));
+    }
     println!(
-        "checker-fuzz: {} questions about {count} groups, {jobs} at once",
-        questions.len()
+        "checker-fuzz: {random} questions about {count} groups, {} over an import that's wrong, {jobs} at once",
+        questions.len() - random
     );
     let ask = |lean: &Path, q: &Question, form: Form| {
-        let mut cmd = beside(lean, "leanchecker");
-        cmd.args(&q.args)
+        let (program, args) = q.command();
+        let mut cmd = beside(lean, program);
+        cmd.args(args)
+            .current_dir(&dir)
             .env("LEAN_PATH", form.path(&dir, &q.group));
         match crate::ide_smoke::output_within(cmd, LIMIT) {
             Ok(o) => {
                 let said = [o.stdout, o.stderr].concat();
                 Answer::of(o.status.code(), &String::from_utf8_lossy(&said))
             }
-            Err(e) => Answer::None(e),
+            Err(e) => Answer::Late(e),
         }
     };
     let found: Vec<(Answer, Verdict)> = pool.install(|| {
         questions
             .par_iter()
-            .enumerate()
-            .map(|(i, q)| {
+            .map(|(q, form)| {
                 // (now and then stock Lean's ends by a signal, and gives the same question an answer the next time)
                 let a = match ask(&stock.lean, q, Form::Files) {
                     Answer::None(_) => ask(&stock.lean, q, Form::Files),
                     a => a,
                 };
-                let b = ask(&slean.lean, q, Form::of(i));
+                let b = ask(&slean.lean, q, *form);
                 let verdict = verdict(q, &a, &b);
                 (a, verdict)
             })
@@ -270,28 +367,33 @@ pub fn run(
     });
 
     let mut key = slean_oracle::hash::KeyBuilder::new("checker-fuzz");
-    key.u64(first).u64(count).file(&file)?;
+    key.u64(first).u64(count);
+    key.file(&groups)?.file(&over_imports)?;
     let mut said = Cases::new(key.finish());
-    let accepted = found.iter().filter(|(a, _)| *a == Answer::Yes).count();
+    let is_yes = |(a, _): &&(Answer, Verdict)| *a == Answer::Yes;
+    let accepted = found.iter().filter(is_yes).count();
     let mut known = std::collections::BTreeMap::<&str, usize>::new();
-    for (i, (q, (_, verdict))) in questions.iter().zip(&found).enumerate() {
+    for ((q, form), (_, verdict)) in questions.iter().zip(&found) {
+        let name = format!("{} ({form:?})", q.name());
         match verdict {
             Verdict::Right => {}
             Verdict::Known(why) => *known.entry(why).or_default() += 1,
             Verdict::LeftOut(why) => {
-                said.left_out.insert(q.name(), why.clone());
+                println!("left out: {name}: {why}");
+                said.left_out.insert(name, why.clone());
             }
             Verdict::Wrong(why) => {
                 if said.wrong.len() < SHOWN {
-                    println!("{}: {why}", q.name());
+                    let (program, args) = q.command();
+                    println!("{name}: {why}");
                     println!(
-                        "  what's in them: {}; as slean had them: LEAN_PATH={} leanchecker {}",
+                        "  what's in them: {}; as slean had them: LEAN_PATH={} {program} {}",
                         dir.join(format!("{}.txt", q.group)).display(),
-                        Form::of(i).path(&dir, &q.group).display(),
-                        q.name()
+                        form.path(&dir, &q.group).display(),
+                        args.join(" ")
                     );
                 }
-                said.wrong.insert(q.name());
+                said.wrong.insert(name);
             }
         }
     }
@@ -305,9 +407,9 @@ pub fn run(
         println!("known: {n} times slean's refuses what stock Lean's accepts: {why}");
     }
     println!("{}", said.line());
-    let asked = questions.len();
     // A generator whose groups are all refused, or all accepted, would find little.
-    if asked >= 100 && (accepted < asked / 20 || accepted > asked - asked / 5) {
+    let yes = found.iter().take(random).filter(is_yes).count();
+    if random >= 100 && (yes < random / 20 || yes > random - random / 5) {
         return Err("checker-fuzz: stock Lean's gave nearly every question one answer".into());
     }
     if !said.wrong.is_empty() {
@@ -334,10 +436,21 @@ mod tests {
     fn a_question_is_read_with_its_mark() {
         let q = Question::of("G7", "--fresh G7M1\tunsafe").unwrap();
         assert_eq!(q.args, ["--fresh", "G7M1"]);
-        assert!(q.is_unsafe);
-        let q = Question::of("G7", "G7M1 G7M0\t").unwrap();
-        assert!(!q.is_unsafe);
-        assert!(Question::of("G7", "G7M1 G7M0").is_err());
+        assert_eq!(q.has, Has::Unsafe);
+        let has = |line| Question::of("G7", line).map(|q| q.has);
+        assert_eq!(has("G7M1 G7M0\t"), Ok(Has::Nothing));
+        assert_eq!(has("G7M1\tmore"), Ok(Has::More));
+        assert_eq!(has("G7M1\tstring"), Ok(Has::String));
+        let of = |line| Question::of("W7", line).unwrap();
+        assert_eq!(
+            of("lean W7.lean\t").command(),
+            ("lean", &["W7.lean".to_string()][..])
+        );
+        assert_eq!(
+            of("W7M1\t").command(),
+            ("leanchecker", &["W7M1".to_string()][..])
+        );
+        assert!(has("G7M1 G7M0").is_err() && has("G7M1\tless").is_err());
     }
 
     /// spec 040 FR134: a yes that stock Lean doesn't give is wrong whatever the modules have, and so is an end without an answer; a no where stock
@@ -346,20 +459,40 @@ mod tests {
     fn a_yes_that_only_slean_gives_is_wrong() {
         let no = |why: &str| Answer::No(why.into());
         let circle = no("corrupt olean: reference cycle through r");
+        let text = no("a string literal stands for `String.ofList [Char.ofNat c, …]` only when");
         let none = Answer::of(Some(134), "");
+        let late = Answer::Late("over 120 s".into());
         let is_wrong = |v: Verdict| matches!(v, Verdict::Wrong(_));
-        for line in ["G7M1\t", "--fresh G7M1\tunsafe"] {
+        for line in [
+            "G7M1\t",
+            "--fresh G7M1\tunsafe",
+            "G7M1\tmore",
+            "G7M1\tstring",
+        ] {
             let q = Question::of("G7", line).unwrap();
             let asked = |stock: &Answer, slean: &Answer| verdict(&q, stock, slean);
             assert!(is_wrong(asked(&circle, &Answer::Yes)));
             assert!(is_wrong(asked(&Answer::Yes, &none)));
             assert!(is_wrong(asked(&circle, &none)));
             assert!(matches!(asked(&none, &Answer::Yes), Verdict::LeftOut(_)));
+            // (where neither ends nobody says something wrong, and a crash is wrong beside whatever)
+            assert!(matches!(asked(&late, &late), Verdict::LeftOut(_)));
+            assert!(matches!(asked(&late, &Answer::Yes), Verdict::LeftOut(_)));
+            assert!(is_wrong(asked(&Answer::Yes, &late)) && is_wrong(asked(&circle, &late)));
+            assert!(is_wrong(asked(&late, &none)));
             assert_eq!(asked(&no("a"), &no("b")), Verdict::Right);
             assert_eq!(asked(&Answer::Yes, &Answer::Yes), Verdict::Right);
-            assert!(is_wrong(asked(&Answer::Yes, &no("p"))));
-            let known = matches!(asked(&Answer::Yes, &circle), Verdict::Known(_));
-            assert_eq!(known, q.is_unsafe);
+            let known = |why| matches!(asked(&Answer::Yes, why), Verdict::Known(_));
+            // (whatever a group has, a refusal for another reason is wrong)
+            let more = no("No such quotient constant Quot.mk");
+            let of = [&no("unknown constant 'p'"), &circle, &text, &more].map(known);
+            let want = match q.has {
+                Has::Nothing => [false; 4],
+                Has::Unsafe => [false, true, false, false],
+                Has::More => [false, false, false, true],
+                Has::String => [false, false, true, false],
+            };
+            assert_eq!(of, want);
         }
     }
 

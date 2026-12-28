@@ -322,6 +322,8 @@ impl Spinning {
 thread_local! {
     /// How many locks of this module this thread holds, and one-time values it is making.
     static HELD: Cell<u32> = const { Cell::new(0) };
+    /// Those of them that are neither ([`holding`]).
+    static NO_LOCKS: Cell<u32> = const { Cell::new(0) };
 }
 
 /// spec 015 FR90: how many of the locks of this module the calling thread holds, with the one-time values it
@@ -331,10 +333,28 @@ pub fn held() -> u32 {
     HELD.try_with(Cell::get).unwrap_or(0)
 }
 
-/// The calling thread has something to give back until the returned guard drops ([`held`]).
+/// The calling thread has something to give back until the returned guard drops ([`held`]), which nobody waits for as for a lock.
 #[inline]
-pub fn holding() -> Held {
-    Held::new()
+pub fn holding() -> Holding {
+    let _ = NO_LOCKS.try_with(|n| n.set(n.get() + 1));
+    Holding(Held::new())
+}
+
+/// See [`holding`].
+#[must_use = "it is given back when this drops"]
+pub struct Holding(#[allow(dead_code)] Held);
+
+impl Drop for Holding {
+    #[inline]
+    fn drop(&mut self) {
+        let _ = NO_LOCKS.try_with(|n| n.set(n.get() - 1));
+    }
+}
+
+/// Whether the calling thread holds a lock, or is making a one-time value: then it may not wait for another thread's end, which runs what that one's
+/// thread-locals let go of, and that may need any lock.
+pub fn holds_a_lock() -> bool {
+    held() > NO_LOCKS.try_with(Cell::get).unwrap_or(0) || holds_unseen()
 }
 
 /// One of [`held`], until dropped.
@@ -704,11 +724,6 @@ impl Once {
     }
 }
 
-thread_local! {
-    /// Where on this thread's stack its innermost [`scope`] is, 0 in none.
-    static SCOPE_AT: Cell<usize> = const { Cell::new(0) };
-}
-
 /// std's `thread::scope`. What the threads started in it borrow of the calling thread's stack was
 /// there before it: at higher addresses than [`lent_above`] says while `f` runs. (Never inlined: a
 /// function's frame is below its caller's, and the values of one frame lie in any order.)
@@ -719,25 +734,12 @@ where
 {
     std::thread::scope(|s| {
         let here = 0u8;
-        let _outer = Outer(SCOPE_AT.replace((&raw const here).addr()));
+        let _lends = slean_os::lend::Lends::above((&raw const here).addr());
         f(Scope::of(s))
     })
 }
 
-/// The scope around the one that ends, noted again.
-struct Outer(usize);
-
-impl Drop for Outer {
-    fn drop(&mut self) {
-        SCOPE_AT.set(self.0);
-    }
-}
-
-/// The address on the calling thread's stack above which threads of its [`scope`]s may read; `None`
-/// when it is in none. For a signal handler too.
-pub fn lent_above() -> Option<usize> {
-    SCOPE_AT.try_with(Cell::get).ok().filter(|&at| at != 0)
-}
+pub use slean_os::lend::lent_above;
 
 #[cfg(test)]
 mod tests {

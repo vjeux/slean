@@ -90,7 +90,7 @@ Who gets at what an environment has of its imports, each with its question, and 
 | the same: the comparison of two objects' words | `engines/slean-rt-core/src/sharecommon.rs` `Borrowed::sharecommon_eq` | `e89b9b1d` |
 | the same: the hash of an object's words | `engines/slean-rt-core/src/sharecommon.rs` `Borrowed::sharecommon_hash` | `437831a9` |
 | the same: `deepCopy` | `engines/slean-rt-core/src/io.rs` `deep_copy` | `6453df8b` |
-| the same: the writer of the module's file, on the thread that writes it | `engines/slean-olean-abi/src/live.rs` `LiveGraph::node` | `642f893f` |
+| the same: the writer of the module's file, on the thread that writes it | `engines/slean-olean-abi/src/live.rs` `LiveGraph::node` | `be224589` |
 | the same: what the writer's other threads leave to that one | `engines/slean-olean-abi/src/live.rs` `SeenByAll::plain` | `73c2a7e1` |
 | the same: whose data is the module's own | `engines/slean-olean-abi/src/externs.rs` `module_files` | `fda7cd60` |
 | `all`, where a program's code reads one of these fields itself | `ports/slean-lean/src/env/raw_fields.rs` `before_read` | `a71f65e7` |
@@ -202,7 +202,7 @@ Who gets at what an environment has of its imports, each with its question, and 
 | hands it on: its callers stand here | `ports/slean-lean/src/compiler_ir/compiler/ir/compiler_m.rs` `imported_ir_entries` | `95925399` |
 | hands it on: its callers stand here | `ports/slean-lean/src/compiler_ir/compiler/init_attr.rs` `ImportedCode::of` | `d1a41d45` |
 | the import itself: `several`, and what an extension's function finds is its state's | `ports/slean-lean/src/env/module_data.rs` `assemble_import` | `c6f7832e` |
-| the import itself: `several`, and what an extension's function finds is its state's | `ports/slean-lean/src/env/module_data.rs` `cold_const_maps` | `5d75262a` |
+| the import itself: `several`, and what an extension's function finds is its state's | `ports/slean-lean/src/env/module_data.rs` `cold_const_maps` | `ab33a5df` |
 | the import itself: `several`, and what an extension's function finds is its state's | `ports/slean-lean/src/env/module_data.rs` `extended_const_maps` | `fedd1932` |
 | the import itself: `several`, and what an extension's function finds is its state's | `ports/slean-lean/src/env/module_data.rs` `finalize_loop` | `6ad3c93a` |
 | the import itself: `several`, and what an extension's function finds is its state's | `ports/slean-lean/src/env/module_data.rs` `continued_state` | `da3f6837` |
@@ -252,10 +252,10 @@ Who gets at what an environment has of its imports, each with its question, and 
 | `all`: the states of an environment's extensions, read by a program's code | `ports/slean-lean/src/env/raw_fields.rs` `make_states` | `a316360c` |
 | `all`: the states of an environment's extensions, read by a program's code | `ports/slean-lean/src/env/raw_fields.rs` `make_states_of_a_task` | `edbba135` |
 | who hears of what the runtime gives, and that code reads | `ports/slean-lean/src/env/raw_fields.rs` `watch_asked` | `a1c87f71` |
-| an import that another run made: what that one had asked | `ports/slean-lean/src/env/session_base.rs` `offer` | `2e55325a` |
-| an import that another run made: what that one had asked | `ports/slean-lean/src/env/session_base.rs` `prefix` | `a97374fa` |
-| an import that another run made: what that one had asked | `ports/slean-lean/src/env/session_base.rs` `refresh_extended` | `057de409` |
-| an import that another run made: what that one had asked | `ports/slean-lean/src/env/session_base.rs` `take_base` | `fa77f880` |
+| an import that another run made: what that one had asked | `ports/slean-lean/src/env/session_base.rs` `offer` | `31f91a02` |
+| an import that another run made: what that one had asked | `ports/slean-lean/src/env/session_base.rs` `prefix` | `3caa9d63` |
+| an import that another run made: what that one had asked | `ports/slean-lean/src/env/session_base.rs` `refresh_extended` | `6fd318e0` |
+| an import that another run made: what that one had asked | `ports/slean-lean/src/env/session_base.rs` `take_base` | `4adb9a63` |
 | `all`: a limit of heartbeats that was met | `ports/slean-lean/src/meta/arena.rs` `MetaCtx::heartbeats_past` | `395ab246` |
 -/
 

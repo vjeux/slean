@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::code::{FxMap, FxSet};
-use slean_base::concurrency::par_map;
+use slean_base::desks::each;
 use std::borrow::Cow;
 use std::path::PathBuf;
 
@@ -119,7 +119,7 @@ pub fn make(library: &Library<'_>, out: &std::path::Path) -> Result<Made, String
     let (_, first) = members.first().ok_or("a library of no object files")?;
     let processor =
         Processor::of(File(first).half(0x12)?).ok_or("a library for another processor")?;
-    let objects = par_map(members.len(), |i| {
+    let objects = each(members.len(), |i| {
         let (name, bytes) = &members[i];
         read(name, bytes, processor).map_err(|e| format!("{name}: {e}"))
     });
@@ -1037,7 +1037,7 @@ impl<'a> Whole<'a> {
                 bytes.len(),
             ))
         };
-        let made = par_map(frames.len(), |i| {
+        let made = each(frames.len(), |i| {
             let mut frame = Vec::new();
             for p in frames[i].clone() {
                 let part = &self.parts[p];
