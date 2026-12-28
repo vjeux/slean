@@ -27,7 +27,8 @@ pub const USAGE: &str = "  incr-check [--slean BIN] [--keep] [--lake] [--edits] 
       --lake-worker` (spec 044), each compared with its run without a snapshot. In a file with
       `-- reads: body of <name>` lines, the recording of the command after each must hold a read
       of that constant's proof or value (or of every constant whole); after `-- reads: no body
-      of <name>`, it must hold none; after `-- reads: outside`, it must say that the command
+      of <name>`, it must hold none; after `-- reads: state of <extension>` it must hold a read of that extension's
+      state, and after `no state of` none; after `-- reads: outside`, it must say that the command
       reached outside Lean, and after `-- reads: nothing outside` that it did not; after `-- reads: a place`
       that its code asked where something stands in the file (spec 043 FR30), and after `no place` that it
       did not. --keep leaves the scratch directory. BIN defaults to
@@ -217,6 +218,8 @@ struct ReadClaim {
 enum Claimed {
     /// The body of this constant.
     Body(String),
+    /// The state of this environment extension.
+    State(String),
     /// Anything outside Lean.
     Outside,
     /// Where something stands in the file, or the file's text.
@@ -233,6 +236,9 @@ impl Claimed {
                 read.ends_with("part: Body }")
                     && (read.starts_with("Consts ") || r[2].as_str() == Some(name.as_str()))
             }
+            Claimed::State(name) => {
+                read.starts_with("Ext ") && r[2].as_str() == Some(name.as_str())
+            }
             Claimed::Outside => read == "Volatile" || read.starts_with("IoFile "),
             Claimed::Place => ["Byte", "Position", "Label", "Volatile"].contains(&read),
         }
@@ -247,17 +253,22 @@ fn read_claims(text: &str) -> Result<Vec<ReadClaim>, String> {
     let mut at = 0;
     for line in text.split_inclusive('\n') {
         if let Some(claim) = line.trim_end().strip_prefix("-- reads: ") {
-            let body = |p: &str| claim.strip_prefix(p).map(|n| Claimed::Body(n.to_string()));
-            let claimed = match (claim, body("body of "), body("no body of ")) {
+            let of = |p: &str| {
+                let body = claim.strip_prefix(p)?.strip_prefix("body of ");
+                let state = claim.strip_prefix(p)?.strip_prefix("state of ");
+                body.map(|n| Claimed::Body(n.into()))
+                    .or(state.map(|n| Claimed::State(n.into())))
+            };
+            let claimed = match (claim, of(""), of("no ")) {
                 ("outside", ..) => (Claimed::Outside, true),
                 ("nothing outside", ..) => (Claimed::Outside, false),
                 ("a place", ..) => (Claimed::Place, true),
                 ("no place", ..) => (Claimed::Place, false),
-                (_, Some(b), _) => (b, true),
-                (_, _, Some(b)) => (b, false),
+                (_, Some(it), _) => (it, true),
+                (_, _, Some(it)) => (it, false),
                 _ => {
                     return Err(format!(
-                        "a claim is `[no ]body of <name>`, `[nothing ]outside` or `a place`, not `{claim}`"
+                        "a claim is `[no ]body of <name>`, `[no ]state of <extension>`, `[nothing ]outside` or `a place`, not `{claim}`"
                     ));
                 }
             };
@@ -315,6 +326,7 @@ fn reads_pass(bin: &Path, dir: &Path, text: &str, claims: &[ReadClaim]) -> Resul
         if reads.iter().any(|r| c.of.is_read(r)) != c.reads {
             let what = match &c.of {
                 Claimed::Body(n) => format!("the body of `{n}`"),
+                Claimed::State(n) => format!("the state of `{n}`"),
                 Claimed::Outside => "anything outside".to_string(),
                 Claimed::Place => "where something stands".to_string(),
             };
@@ -839,6 +851,10 @@ mod tests {
         );
         assert_eq!(&text[39..45], "#print");
         assert_eq!(read_claims("def a := 1\n"), Ok(vec![]));
+        let state =
+            read_claims("-- reads: state of X.ext\n#a\n-- reads: no state of X.ext\n#b\n").unwrap();
+        assert!(state.iter().all(|c| c.of == Claimed::State("X.ext".into())));
+        assert_eq!((state[0].reads, state[1].reads), (true, false));
         assert!(read_claims("-- reads: everything\n#print a\n").is_err());
         assert!(read_claims("-- reads: body of t\n").is_err());
         let outside = "-- reads: outside\n#a\n-- reads: nothing outside\n#b\n";

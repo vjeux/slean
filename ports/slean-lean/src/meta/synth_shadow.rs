@@ -34,7 +34,7 @@ pub(crate) struct SynthState {
 
 /// v4.34.1's `Meta.Cache.synthInstance`: what a query was answered, none if there's no instance.
 type Entry = lean_types::Option<AbstractMVarsResult>;
-type Cache =
+pub(crate) type Cache =
     lean_types::lean::data::persistent_hash_map::PersistentHashMap<SynthInstanceCacheKey, Entry>;
 
 /// Meta's resolution cache for a question's queries: as the question found
@@ -554,6 +554,13 @@ impl LazyLeanTiers {
         }
     }
 
+    /// The same in a new `Meta.State`: nothing was searched for there.
+    pub(super) fn new() -> Self {
+        Self {
+            transient: crate::meta::basic_state::empty_synth_instance_cache(),
+        }
+    }
+
     pub(crate) fn materialize(self) -> Box<LeanTiers> {
         Box::new(LeanTiers {
             transient: self.transient,
@@ -580,6 +587,18 @@ pub(crate) struct SynthSeed {
 }
 
 impl SynthSeed {
+    /// For a question under the options `opts`, with Meta's cache as it finds it.
+    pub(super) fn new(
+        opts: &lean_types::lean::data::options::Options,
+        cache: LazyLeanTiers,
+    ) -> Box<SynthSeed> {
+        Box::new(SynthSeed {
+            opts: synth_options(opts),
+            lean: None,
+            lazy_lean: Some(cache),
+        })
+    }
+
     /// Meta's cache as code of Lean's that the question ran left it, whether or not a resolution has
     /// made [`LeanTiers`] of it yet: v4.34.1's entries say nothing of the environment, so a cache from
     /// before that code would answer where `setEnv` emptied Meta's.

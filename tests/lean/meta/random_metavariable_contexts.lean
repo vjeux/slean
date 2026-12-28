@@ -12,9 +12,11 @@ transparency its seed gives. Nothing is instantiated for the output, which is wh
 These seeds are where slean differed from stock Lean: the 27 of the first 20,000, and the 2 of 600,000 larger cases
 that were left after them (an answer, and a value `simp` saved too far). None of 1,800,000 differs now.
 
-Then questions of the same kind in random order in one process, most of them more than once, each in one of sixteen environments and
-under other options (spec 027 FR71): what was read or found for one question can't answer another. Four names mean something else in
-eight of the environments; the other eight have the constants of these, and attributes that differ.
+Then questions of the same kind in random order in one process, most of them more than once, each in one of sixteen environments
+and under other options (spec 027 FR71): what was read or found for one question can't answer another. Four names mean something
+else in eight of the environments; the other eight have the constants of these, and attributes that differ. Most of them have a
+unification hint, too, which makes two functions one, in some of them only where a certain instance is: so a question is asked where
+that instance is and where it isn't.
 `cargo xtask oracle meta-fuzz` asks as many as one wants.
 -/
 set_option linter.unusedVariables false
@@ -101,10 +103,29 @@ instance dTrue : Dec True := ⟨1⟩
 instance dEq (a b : Nat) : Dec (a = b) := ⟨a⟩
 def cnt (p : Prop) [Dec p] : Nat := Dec.val p
 
+/-- What `hint` needs: there's no instance of it but below a binder (`askAt`). -/
+class Here where
+  val : Nat
+@[irreducible] def hl (_ : Nat) : Nat := 0
+@[irreducible] def hr (_ : Nat) : Nat := 0
+/-- The unification hints of some environments. -/
+def hint (a b : Nat) [Here] : Prop := a = b → hl a = hr b
+def hint' (a b : Nat) : Prop := a = b → hl a = hr b
+axiom he (a b : Nat) : P (hl a) = P (hr b)
+/-- `x` behind a cast from `P (hl a)` to `P (hr b)`: it's `x` where these two are one, and stuck where they aren't. -/
+def cast (a b x : Expr) : Expr :=
+  let nat := mkConst ``Nat
+  let p (f : Name) (a : Expr) := mkApp (mkConst ``P) (mkApp (mkConst f) a)
+  let motive := .lam `p (mkSort 0) (mkApp2 (mkConst ``Prod [0, 0]) nat nat) .default
+  let pair := mkApp4 (mkConst ``Prod.mk [0, 0]) nat nat x (mkNatLit 0)
+  .proj ``Prod 0 (mkAppN (mkConst ``Eq.ndrec [1, 1]) #[mkSort 0, p ``hl a, motive, pair, p ``hr b, mkApp2 (mkConst ``he) a b])
+
 /-- What the constants of `world` make of the type `t`, in the environments that have them: a half of all that's drawn there. -/
 def ofWorld (t : Ty) (nat : G Expr) : G (Option Expr) := do
   unless (← getEnv).contains `MF.vf do return none
   if ← oneIn 2 then return none
+  if ← oneIn 4 then
+    if let .nat := t then return cast (mkNatLit 1) (mkNatLit (← rnd 2)) (← nat)
   if ← oneIn 4 then
     if let some c := (← getEnv).find? `MF.vl then
       match c.type.isForall, t with
@@ -435,6 +456,24 @@ def question (q : Nat) (a b : Expr) (tr : TransparencyMode) (deep : Bool) : S St
     let r ← whnfR a
     return s!"{← nm r} {← nm (← instantiateMVars r)}"
 
+/-- The question at a place: below an instance that a hint needs, below a variable that is none, about a pair whose halves are the term
+itself and the term below the instance, in either order, or about the term where it stands. -/
+def askAt (place q : Nat) (a b : Expr) (tr : TransparencyMode) : S String := do
+  let below (e : Expr) : MetaM Expr := withLocalDecl `h .instImplicit (mkConst ``Here) fun h => mkLambdaFVars #[h] e
+  match place with
+  | 1 => withLocalDecl `h .instImplicit (mkConst ``Here) fun _ => question q a b tr false
+  | 2 => withLocalDecl `h .default (mkConst ``Nat) fun _ => question q a b tr false
+  | 3 =>
+    let pair (e : Expr) : MetaM Expr := do mkAppM ``PProd.mk #[e, ← below e]
+    question q (← pair a) (← pair b) tr false
+  | 4 =>
+    let pair (e : Expr) : MetaM Expr := do mkAppM ``PProd.mk #[← below e, e]
+    question q (← pair a) (← pair b) tr false
+  | _ => question q a b tr false
+/-- A place for a question, in the environments that have a hint, and a half of them where the term stands. -/
+def place : G Nat := do
+  if (← getEnv).contains `MF.vf then rnd 8 else return 0
+
 def one (seed : UInt64) (size : Nat) : MetaM Unit := do
   let nat := mkConst ``Nat
   let s0 ← saveState
@@ -451,11 +490,12 @@ def one (seed : UInt64) (size : Nat) : MetaM Unit := do
       let y ← if ← oneIn 2 then disturb pool y else pure y
       let (q, tr) := (← rnd 28, transparencies[← rnd transparencies.size]!)
       let q2 ← rnd 28
+      let (at1, at2) := (← place, ← place)
       let show_ : S Unit := do
         IO.println s!"{seed} {repr tr} {q}: {← raw x} | {← raw y}"
         IO.println s!"  before {← context true}"
-        for q in #[q, q2] do
-          let ans ← try withTransparency tr (question q x y tr false) catch ex => pure s!"throws {(← ex.toMessageData.toString).takeWhile (· != '\n')}"
+        for (q, at_) in #[(q, at1), (q2, at2)] do
+          let ans ← try withTransparency tr (askAt at_ q x y tr) catch ex => pure s!"throws {(← ex.toMessageData.toString).takeWhile (· != '\n')}"
           let c ← context false
           IO.println s!"  {q} answers {ans}\n    after {c}"
       show_.run' {}
@@ -466,8 +506,11 @@ def run (from_ to_ size : Nat) : CoreM Unit := do
   for i in [from_:to_] do
     try withCurrHeartbeats (one i.toUInt64 size).run' catch ex => IO.println s!"{i} throws {(← ex.toMessageData.toString).takeWhile (· != '\n')}"
 
+/-- `c` as a unification hint from here on. (It's right where the two irreducible functions unfold.) -/
+def addHint (c : Name) : CoreM Unit := (withTransparency .all (addUnificationHint c .global)).run'
+
 /-- The environment number `k`: `vc`, `vf`, `vp` and `vt` mean something else in each, one of another reducibility; four of them have a
-`simp` theorem and an instance more. -/
+`simp` theorem and an instance more. Four have a unification hint that needs an instance, two one that needs none. -/
 def world (k : Nat) : CoreM Environment := withCurrHeartbeats do
   let before ← getEnv
   let (nat, lit) := (mkConst ``Nat, mkNatLit (k % 3))
@@ -488,6 +531,10 @@ def world (k : Nat) : CoreM Environment := withCurrHeartbeats do
   let eq := mkApp3 (mkConst ``Eq [1]) nat (mkConst `MF.vc) lit
   addDecl <| .thmDecl { name := `MF.vt, levelParams := [], type := eq, value := mkApp2 (mkConst ``Eq.refl [1]) nat lit }
   setReducibilityStatus `MF.vf (#[.reducible, .semireducible, .irreducible][k % 3]!)
+  match k % 4 with
+  | 0 | 1 => addHint ``hint
+  | 2 => addHint ``hint'
+  | _ => pure ()
   if k ≥ 4 then
     setReducibilityStatus `MF.vc .irreducible
     let type := mkApp (mkConst ``Op) nat
@@ -502,11 +549,15 @@ def world (k : Nat) : CoreM Environment := withCurrHeartbeats do
   return after
 
 /-- The environment `env`, number `k`, with the constants that it has, of which `vf` is of another reducibility, `vt` no `simp` theorem
-and `vi` no instance: as below `attribute [reducible] vf`, `attribute [-simp] vt` and `attribute [-instance] vi`. -/
+and `vi` no instance: as below `attribute [reducible] vf`, `attribute [-simp] vt` and `attribute [-instance] vi`. Four have a hint more. -/
 def changed (k : Nat) (env : Environment) : CoreM Environment := withCurrHeartbeats do
   let before ← getEnv
   setEnv env
   setReducibilityStatus `MF.vf (#[.irreducible, .reducible, .semireducible][k % 3]!)
+  match k % 4 with
+  | 1 => addHint ``hint'
+  | 3 => addHint ``hint
+  | _ => pure ()
   if k ≥ 4 then
     Attribute.erase `MF.vt `simp
     Attribute.erase `MF.vi `instance
@@ -557,20 +608,21 @@ def inOneRun (worlds : Array Environment) (seed : UInt64) (o : Options) : MetaM 
       let x ← term pool ty 3
       let y ← disturb pool x
       let (q, tr) := (← rnd 28, transparencies[← rnd transparencies.size]!)
-      let ask (q : Nat) : S Unit := do
-        let ans ← try withTransparency tr (question q x y tr false) catch ex => pure s!"throws {(← ex.toMessageData.toString).takeWhile (· != '\n')}"
+      let ask (q at_ : Nat) : S Unit := do
+        let ans ← try withTransparency tr (askAt at_ q x y tr) catch ex => pure s!"throws {(← ex.toMessageData.toString).takeWhile (· != '\n')}"
         IO.println s!"  {q} answers {ans}\n    after {← context false}"
       let ks := #[← rnd 17, ← rnd 17, ← rnd 17]
       let q2 ← rnd 28
+      let (at1, at2) := (← place, ← place)
       let act : S Unit := do
         IO.println s!"{repr tr}: {← raw x} | {← raw y}"
         for k in ks do
-          for q in #[q, q2] do
-            ask q
-            withOptions (fun _ => o) (ask q)
+          for (q, at_) in #[(q, at1), (q2, at2)] do
+            ask q at_
+            withOptions (fun _ => o) (ask q at_)
           -- (Constants alone: an environment without those that the terms name isn't one that `Meta` has to do with.)
           setEnv (worlds[k]?.getD (← getEnv))
-        for q in #[q, q2] do ask q
+        for (q, at_) in #[(q, at2), (q2, at1)] do ask q at_
       act.run' {}
     try act.run' (seed * 2654435761 + 88172645463325252) catch ex => IO.println s!"made nothing: {(← ex.toMessageData.toString).takeWhile (· != '\n')}"
 
