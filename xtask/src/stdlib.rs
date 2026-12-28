@@ -2593,7 +2593,8 @@ mod tests {
         // flags in one variable, and the second replaced the first).
         let asan = binary_rustflags("release-debug", true, &Pgo::Off, true);
         assert_eq!(asan[0], "-Zsanitizer=address");
-        assert_eq!(asan[1..], no_crosscheck[..]);
+        assert_eq!(asan[1], "-Cllvm-args=-asan-use-after-return=never");
+        assert_eq!(asan[2..], no_crosscheck[..]);
         let mut generate = static_reloc.clone();
         generate.push("-Cprofile-generate".to_string());
         assert_eq!(
