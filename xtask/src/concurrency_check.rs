@@ -94,11 +94,6 @@ const THREADS: &[(&str, usize, &str)] = &[
         "OLEAN/DB: files that an import will read",
     ),
     (
-        "engines/slean-pack/src/cdn/install.rs",
-        1,
-        "PERF-CORPUS-LAKE: an archive's files",
-    ),
-    (
         "engines/slean-rt-core/src/ended.rs",
         1,
         "RUNTIME: what an ended session leaves",

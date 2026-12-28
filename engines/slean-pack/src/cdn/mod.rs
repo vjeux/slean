@@ -724,7 +724,7 @@ fn into_file<'a>(cmd: &'a mut Command, to: &Path) -> &'a mut Command {
 
 /// Runs a curl command; a failure names curl's exit code ([`unreachable`] reads it).
 fn run(cmd: &mut Command, curl: &Path, url: &str) -> Result<std::process::Output, String> {
-    let out = slean_base::thread::with_room(|| cmd.output())
+    let out = slean_base::desks::rests(|| slean_base::thread::with_room(|| cmd.output()))
         .map_err(|e| format!("{}: {e}", curl.display()))?;
     if !out.status.success() {
         let code = out

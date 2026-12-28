@@ -20,7 +20,6 @@ thread	engines/slean-ir/src/jit/aot.rs	1
 thread	engines/slean-kernel/src/nbe/run.rs	4
 thread	engines/slean-olean/src/ndjson/read.rs	1
 thread	engines/slean-olean/src/prevalidate.rs	1
-thread	engines/slean-pack/src/cdn/install.rs	1
 thread	engines/slean-rt-core/src/ended.rs	1
 thread	engines/slean-rt-core/src/init.rs	1
 thread	engines/slean-rt-core/src/own_pid.rs	1
@@ -80,7 +79,7 @@ at-once	engines/slean-olean/src/prevalidate.rs	2
 at-once	engines/slean-olean/src/writer/pieces.rs	4
 at-once	engines/slean-os/src/late.rs	1
 at-once	engines/slean-os/src/lib.rs	1
-at-once	engines/slean-pack/src/cdn/install.rs	2
+at-once	engines/slean-pack/src/cdn/install.rs	1
 at-once	engines/slean-pack/src/compact.rs	1
 at-once	engines/slean-pages/src/memory.rs	2
 at-once	engines/slean-pages/src/region.rs	1

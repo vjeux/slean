@@ -5,6 +5,7 @@
 
 use crate::cdn::{Entry, PackageRev};
 use crate::install::Source;
+use slean_base::desks::{Kind, Later, both, later};
 use slean_base::hash::Digest;
 use slean_base::json::Tree;
 use slean_base::layout::{LEAN_LIB, Layout, Workspace, in_lake_dir};
@@ -623,7 +624,7 @@ fn stage_from(
     let targets = &targets;
     let unpacked = staged.root.join("object.raw");
     // The Lake files are staged beside the object's decoding.
-    let (lake, placed) = slean_base::desks::both(
+    let (lake, placed) = both(
         move || -> Result<_, String> {
             let mut lake = unpack_lake_files(&lake_files()?, targets, mode)?;
             // The `.ilean` files encoded here, while the object is decoded; none for a
@@ -723,7 +724,7 @@ struct Unpacked {
     traced: std::collections::HashMap<String, usize>,
 }
 
-/// One file of the Lake files, written by one of [`unpack_lake_files`]'s writers.
+/// One file of the Lake files.
 enum Job {
     /// An archive entry's bytes, its modification time and mode (as tar's own unpack sets them).
     Write {
@@ -732,16 +733,15 @@ enum Job {
         mtime: Option<u64>,
         mode: Option<u32>,
     },
-    /// A module's `.ilean` for the package pack's `Ilean` section, parsed by the writer that
-    /// takes it ([`crate::ilean::prepare`]).
+    /// A module's `.ilean` for the package pack's `Ilean` section, which is parsed ([`crate::ilean::prepare`]).
     Ilean { key: String, bytes: Vec<u8> },
 }
 
 impl Job {
-    fn run(self) -> Result<(), String> {
+    fn run(&self) -> Result<Option<crate::ilean::Prepared>, String> {
         let err = |p: &Path, e: &dyn std::fmt::Display| format!("{}: {e}", p.display());
         match self {
-            Job::Ilean { .. } => Ok(()),
+            Job::Ilean { bytes, .. } => Ok(Some(crate::ilean::prepare(bytes))),
             Job::Write {
                 to,
                 bytes,
@@ -749,13 +749,13 @@ impl Job {
                 mode,
             } => {
                 use std::io::Write as _;
-                let mut f = std::fs::File::create(&to).map_err(|e| err(&to, &e))?;
-                f.write_all(&bytes).map_err(|e| err(&to, &e))?;
-                if let Some(m) = mtime {
+                let mut f = std::fs::File::create(to).map_err(|e| err(to, &e))?;
+                f.write_all(bytes).map_err(|e| err(to, &e))?;
+                if let &Some(m) = mtime {
                     let t = std::time::UNIX_EPOCH + std::time::Duration::from_secs(m);
-                    f.set_modified(t).map_err(|e| err(&to, &e))?;
+                    f.set_modified(t).map_err(|e| err(to, &e))?;
                 }
-                if let Some(mode) = mode {
+                if let &Some(mode) = mode {
                     #[cfg(unix)]
                     let perms = {
                         use std::os::unix::fs::PermissionsExt as _;
@@ -763,44 +763,63 @@ impl Job {
                     };
                     #[cfg(not(unix))]
                     let perms = {
-                        let mut p = f.metadata().map_err(|e| err(&to, &e))?.permissions();
+                        let mut p = f.metadata().map_err(|e| err(to, &e))?.permissions();
                         p.set_readonly(mode & 0o200 == 0);
                         p
                     };
-                    f.set_permissions(perms).map_err(|e| err(&to, &e))?;
+                    f.set_permissions(perms).map_err(|e| err(to, &e))?;
                 }
-                Ok(())
+                Ok(None)
             }
         }
     }
 }
 
+/// The bytes of a block of the Lake files: so much of them is read at once, and written by whoever is free.
+const BLOCK: usize = 1 << 20;
+
+/// What becomes of a block's files: each `.ilean`, parsed, or the first error.
+type Written = Result<Vec<(String, Vec<u8>, crate::ilean::Prepared)>, String>;
+
+/// The blocks that were read, in the archive's order, whose results nobody has fetched yet.
+#[derive(Default)]
+struct Read(std::collections::VecDeque<Later<Written>>);
+
+impl Drop for Read {
+    /// After an error nobody writes any more once this is gone: what was staged is removed then.
+    fn drop(&mut self) {
+        self.0.drain(..).for_each(Later::gives_up);
+    }
+}
+
 /// The Lake files unpacked into `targets` (a package's [`Layout::key`], the directory its files go into),
-/// each where Lake wrote it under its package's. The archive is read in
-/// order on this thread while writers create the files (a Mathlib install's 91 173 of them).
+/// each where Lake wrote it under its package's. The archive is read in order, on this thread, and each block's files
+/// are written by whoever is free (a Mathlib install's 91 173 files), who parses its `.ilean` files, too: with a package pack that's most of the work. No more
+/// blocks are read and not written than there are threads to write them.
 fn unpack_lake_files(
     lake_files: &Path,
     targets: &[(String, PathBuf)],
     mode: Mode,
 ) -> Result<Unpacked, String> {
+    unpack_by_blocks(lake_files, targets, mode, BLOCK)
+}
+
+/// [`unpack_lake_files`], in blocks of `size` bytes.
+fn unpack_by_blocks(
+    lake_files: &Path,
+    targets: &[(String, PathBuf)],
+    mode: Mode,
+    size: usize,
+) -> Result<Unpacked, String> {
     let err = |p: &Path, e: &dyn std::fmt::Display| format!("{}: {e}", p.display());
     let f = std::fs::File::open(lake_files).map_err(|e| err(lake_files, &e))?;
     let mut z =
-        zstd::stream::read::Decoder::with_buffer(std::io::BufReader::with_capacity(1 << 20, f))
+        zstd::stream::read::Decoder::with_buffer(std::io::BufReader::with_capacity(BLOCK, f))
             .map_err(|e| err(lake_files, &e))?;
     // Any window `zstd --long` writes.
     z.window_log_max(31).map_err(|e| err(lake_files, &e))?;
-    let mut archive = tar::Archive::new(std::io::BufReader::with_capacity(1 << 20, z));
-    // (With a package pack, parsing the `.ilean` files is most of the writers' work.) Their places
-    // come from the process's budget (spec 010 FR58), one writer at least: the reader waits on
-    // them once their queue is full.
-    let permits = slean_base::concurrency::acquire_for_work(slean_base::concurrency::budget() + 1);
-    let writers = permits.helpers().max(1);
-    let (tx, rx) = std::sync::mpsc::sync_channel::<Job>(writers * 64);
-    let rx = slean_base::sync::Mutex::new(rx);
-    // A writer's first error; the writers keep taking jobs after one, so that the reader never
-    // waits on a full queue.
-    let failed: slean_base::sync::Mutex<Option<String>> = slean_base::sync::Mutex::new(None);
+    let mut archive = tar::Archive::new(std::io::BufReader::with_capacity(BLOCK, z));
+    let mut entries = archive.entries().map_err(|e| err(lake_files, &e))?;
     let mut out = Unpacked {
         modules: 0,
         files: vec![0; targets.len()],
@@ -808,114 +827,111 @@ fn unpack_lake_files(
         ileans: Vec::new(),
         traced: Default::default(),
     };
-    let ileans: slean_base::sync::Mutex<Vec<(String, Vec<u8>, crate::ilean::Prepared)>> =
-        slean_base::sync::Mutex::new(Vec::new());
-    slean_base::sync::scope(|s| {
-        for _ in 0..writers {
-            s.spawn(|| {
-                loop {
-                    let job = rx.lock().unwrap_or_else(|e| e.into_inner()).recv();
-                    let Ok(job) = job else { return };
-                    if let Job::Ilean { key, bytes } = job {
-                        let p = crate::ilean::prepare(&bytes);
-                        ileans
-                            .lock()
-                            .unwrap_or_else(|e| e.into_inner())
-                            .push((key, bytes, p));
-                        continue;
-                    }
-                    let mut first = failed.lock().unwrap_or_else(|e| e.into_inner());
-                    if first.is_some() {
-                        continue;
-                    }
-                    drop(first);
-                    if let Err(e) = job.run() {
-                        first = failed.lock().unwrap_or_else(|e| e.into_inner());
-                        first.get_or_insert(e);
-                    }
-                }
-            });
+    let mut made = std::collections::HashSet::new();
+    // (none behind the archive's end: a block of it may have nothing to write)
+    let mut is_read = false;
+    let mut read = |out: &mut Unpacked| -> Result<Option<Vec<Job>>, String> {
+        if is_read {
+            return Ok(None);
         }
-        let read = (|| -> Result<(), String> {
-            let mut made = std::collections::HashSet::new();
-            for e in archive.entries().map_err(|e| err(lake_files, &e))? {
-                let mut e = e.map_err(|e| err(lake_files, &e))?;
-                if !e.header().entry_type().is_file() {
-                    continue;
-                }
-                let path = e.path().map_err(|e| err(lake_files, &e))?.into_owned();
-                let s = path.to_string_lossy();
-                let (pkg, rel) = placed(&s).map_err(|e| err(lake_files, &e))?;
-                // A package the workspace does not have: nothing of it is installed.
-                let Some(t) = targets.iter().position(|(n, _)| n == pkg) else {
-                    continue;
-                };
-                if is_setup(rel) {
-                    continue;
-                }
-                let base = &targets[t].1;
-                let to = base.join(rel);
-                if let Some(parent) = to.parent()
-                    && made.insert(parent.to_path_buf())
-                {
-                    std::fs::create_dir_all(parent).map_err(|e| err(parent, &e))?;
-                }
-                // A module's trace names its module: its `.olean` files go beside it ([`write_modules`]).
-                if let Some((stem, Part::Trace)) =
-                    rel.strip_prefix("lib/lean/").and_then(Part::split)
-                {
-                    out.modules += 1;
-                    if mode == Mode::Hydrate {
-                        out.traced.insert(stem.to_string(), t);
-                    }
-                }
-                // spec 017 FR63 (DEC-10 slice 3): with the package pack, no module's C (nor its
-                // hash): a target that compiles C has its modules' C compiled.
-                if mode == Mode::Pack && is_c(rel) {
-                    continue;
-                }
-                let mut bytes = Vec::with_capacity(e.size() as usize);
-                e.read_to_end(&mut bytes).map_err(|e| err(&to, &e))?;
-                let (mtime, bits) = (e.header().mtime().ok(), e.header().mode().ok());
-                // spec 017 DEC-10: with the package pack (no `.olean` files), each module's
-                // `.ilean` goes to the pack's `Ilean` (FR62), and its trace and its artifacts'
-                // hashes to its `LakeTraces` (FR60), not files of their own.
-                if mode == Mode::Pack && Part::Ilean.is(rel.as_ref()) {
-                    tx.send(Job::Ilean {
-                        key: format!("{pkg}/{rel}"),
-                        bytes,
-                    })
-                    .map_err(|_| "the Lake files' writers stopped".to_string())?;
-                    continue;
-                }
-                if mode == Mode::Pack && crate::lake_traces::is_record_path(rel) {
-                    out.records.insert(
-                        format!("{pkg}/{rel}"),
-                        crate::lake_traces::Record {
-                            data: bytes,
-                            mtime: (mtime.map_or(0, |m| m as i64), 0),
-                        },
-                    );
-                    continue;
-                }
-                tx.send(Job::Write {
-                    to,
-                    bytes,
-                    mtime,
-                    mode: bits,
-                })
-                .map_err(|_| "the Lake files' writers stopped".to_string())?;
-                out.files[t] += 1;
+        let (mut block, mut held) = (vec![], 0);
+        while held < size {
+            let Some(e) = entries.next() else {
+                is_read = true;
+                break;
+            };
+            let mut e = e.map_err(|e| err(lake_files, &e))?;
+            if !e.header().entry_type().is_file() {
+                continue;
             }
-            Ok(())
-        })();
-        drop(tx);
-        read
-    })?;
-    if let Some(e) = failed.into_inner().unwrap_or_else(|e| e.into_inner()) {
-        return Err(e);
+            let path = e.path().map_err(|e| err(lake_files, &e))?.into_owned();
+            let s = path.to_string_lossy();
+            let (pkg, rel) = placed(&s).map_err(|e| err(lake_files, &e))?;
+            // A package the workspace does not have: nothing of it is installed.
+            let Some(t) = targets.iter().position(|(n, _)| n == pkg) else {
+                continue;
+            };
+            if is_setup(rel) {
+                continue;
+            }
+            let base = &targets[t].1;
+            let to = base.join(rel);
+            if let Some(parent) = to.parent()
+                && made.insert(parent.to_path_buf())
+            {
+                std::fs::create_dir_all(parent).map_err(|e| err(parent, &e))?;
+            }
+            // A module's trace names its module: its `.olean` files go beside it ([`write_modules`]).
+            if let Some((stem, Part::Trace)) = rel.strip_prefix("lib/lean/").and_then(Part::split) {
+                out.modules += 1;
+                if mode == Mode::Hydrate {
+                    out.traced.insert(stem.to_string(), t);
+                }
+            }
+            // spec 017 FR63 (DEC-10 slice 3): with the package pack, no module's C (nor its
+            // hash): a target that compiles C has its modules' C compiled.
+            if mode == Mode::Pack && is_c(rel) {
+                continue;
+            }
+            let mut bytes = Vec::with_capacity(e.size() as usize);
+            e.read_to_end(&mut bytes).map_err(|e| err(&to, &e))?;
+            let (mtime, bits) = (e.header().mtime().ok(), e.header().mode().ok());
+            held += bytes.len();
+            // spec 017 DEC-10: with the package pack (no `.olean` files), each module's
+            // `.ilean` goes to the pack's `Ilean` (FR62), and its trace and its artifacts'
+            // hashes to its `LakeTraces` (FR60), not files of their own.
+            if mode == Mode::Pack && Part::Ilean.is(rel.as_ref()) {
+                let key = format!("{pkg}/{rel}");
+                block.push(Job::Ilean { key, bytes });
+                continue;
+            }
+            if mode == Mode::Pack && crate::lake_traces::is_record_path(rel) {
+                out.records.insert(
+                    format!("{pkg}/{rel}"),
+                    crate::lake_traces::Record {
+                        data: bytes,
+                        mtime: (mtime.map_or(0, |m| m as i64), 0),
+                    },
+                );
+                continue;
+            }
+            block.push(Job::Write {
+                to,
+                bytes,
+                mtime,
+                mode: bits,
+            });
+            out.files[t] += 1;
+        }
+        Ok(Some(block))
+    };
+    let write = |block: Vec<Job>| -> Written {
+        let mut ileans = vec![];
+        for job in block {
+            let prepared = job.run()?;
+            if let (Job::Ilean { key, bytes }, Some(prepared)) = (job, prepared) {
+                ileans.push((key, bytes, prepared));
+            }
+        }
+        Ok(ileans)
+    };
+    let mut ahead = Read::default();
+    // (in the archive's order, and so is the error that comes out)
+    let fetch = |out: &mut Unpacked, ahead: &mut Read| -> Result<bool, String> {
+        let first = ahead.0.pop_front();
+        let is_one = first.is_some();
+        out.ileans.extend(first.map_or(Ok(vec![]), Later::get)?);
+        Ok(is_one)
+    };
+    while let Some(block) = read(&mut out)? {
+        let written = later(Kind::default(), move || write(block));
+        ahead.0.push_back(written);
+        // (a block more than there are threads to write them would only lie there)
+        if ahead.0.len() >= slean_base::concurrency::budget() {
+            fetch(&mut out, &mut ahead)?;
+        }
     }
-    out.ileans = ileans.into_inner().unwrap_or_else(|e| e.into_inner());
+    while fetch(&mut out, &mut ahead)? {}
     Ok(out)
 }
 
@@ -1359,6 +1375,71 @@ mod tests {
         )
         .unwrap();
         lake
+    }
+
+    /// spec 010 FR116: what the Lake files are unpacked to is the same whatever is read at once, down to one file: each file's bytes, the records and
+    /// the `.ilean` files, in the archive's order, also where a block has nothing to write; and an error of a file that can't be written comes out.
+    #[test]
+    fn the_lake_files_are_unpacked_block_by_block() {
+        let d = std::env::temp_dir().join(format!("slean-cdn-blocks-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let mut tar = tar::Builder::new(Vec::new());
+        let mut wanted = vec![];
+        for m in 0..40 {
+            for (rel, bytes) in [
+                (format!("lib/lean/M{m}.trace"), format!("{{\"m\": {m}}}")),
+                (format!("lib/lean/M{m}.ilean"), format!("ilean {m}")),
+                (format!("ir/M{m}.c"), "c".repeat(m)),
+                (format!("lib/lean/M{m}.other"), "x".repeat(m * 7 % 50)),
+            ] {
+                let mut h = tar::Header::new_gnu();
+                h.set_size(bytes.len() as u64);
+                h.set_mode(0o644);
+                h.set_cksum();
+                let path = format!("dep/{rel}");
+                tar.append_data(&mut h, path, bytes.as_bytes()).unwrap();
+                wanted.push((rel, bytes));
+            }
+        }
+        let lake = d.join("lake.tar.zst");
+        let tar = tar.into_inner().unwrap();
+        std::fs::write(&lake, zstd::encode_all(&tar[..], 1).unwrap()).unwrap();
+        let unpacked = |mode: Mode, size: usize| -> (Vec<String>, Unpacked) {
+            let to = d.join(format!("{}-{size}", mode == Mode::Pack));
+            let out = unpack_by_blocks(&lake, &[("dep".into(), to.clone())], mode, size).unwrap();
+            let there = |(rel, bytes): &(String, String)| {
+                (std::fs::read(to.join(rel)).ok()? == bytes.as_bytes()).then(|| rel.clone())
+            };
+            (wanted.iter().filter_map(there).collect(), out)
+        };
+        for size in [1, 100, BLOCK] {
+            let (files, out) = unpacked(Mode::Hydrate, size);
+            assert_eq!((files.len(), out.files[0], out.modules), (160, 160, 40));
+            let (files, out) = unpacked(Mode::Pack, size);
+            assert!(files.iter().all(|f| f.ends_with(".other")), "{files:?}");
+            assert_eq!((files.len(), out.files[0], out.modules), (40, 40, 40));
+            assert_eq!(out.records.len(), 40);
+            let ileans = out
+                .ileans
+                .iter()
+                .map(|(key, bytes, _)| (key.clone(), bytes.clone()));
+            let all = (0..40).map(|m| {
+                let bytes = format!("ilean {m}").into_bytes();
+                (format!("dep/lib/lean/M{m}.ilean"), bytes)
+            });
+            assert!(ileans.eq(all));
+        }
+        let to = d.join("in-the-way");
+        std::fs::create_dir_all(to.join("lib/lean/M7.other")).unwrap();
+        for size in [1, BLOCK] {
+            let to = [("dep".to_string(), to.clone())];
+            let wrong = unpack_by_blocks(&lake, &to, Mode::Hydrate, size)
+                .err()
+                .unwrap();
+            assert!(wrong.contains("M7.other"), "{wrong}");
+        }
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     /// spec 035 FR22, spec 017 FR45: with [`Mode::Pack`], an object becomes the package pack of
