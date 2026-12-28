@@ -25,7 +25,7 @@ use slean_base::name;
 use slean_base::names;
 use slean_lean::env::pack_read::find_module;
 use slean_olean::closure::{ClosureModule, imports_of};
-use slean_olean::decls::{OrderedDecls, lazy_exprs_estimate, order_decls};
+use slean_olean::decls::{OrderedDecls, lazy_exprs_estimate, order_decls, replayed};
 use slean_olean::image::Image;
 use slean_olean::module::ModuleData;
 use slean_pack::held::Found;
@@ -359,52 +359,53 @@ pub fn check(
         let seen = visibility(&store, &decls, &module_of, &owners, &reach, prelude, None);
         note(seen.map_err(|(k, n, from)| No::Unknown(unseen(&decls, &module_of, k, n, from))))?;
     }
+    // What `Replay` checks. (It passes over what's unsafe or partial, and so must this: such a one may name itself, and a check that unfolds it
+    // never end. What names one and isn't such itself is refused for that.)
     let only: Vec<usize> = (0..decls.len())
         .filter(|&k| {
             fresh
                 || is_target[module_of[k] as usize]
                 || matches!(&decls[k], ExportDecl::Constant(c) if first_too.contains(&c.name()))
         })
+        .filter(|&k| replayed(&decls[k]))
         .collect();
     let mut records = only.len();
     let prepare = t0.elapsed();
     let t1 = Instant::now();
-    let rejected =
-        |decls: &[ExportDecl], module_of: &[u32], errors: &[slean_kernel::CheckError]| {
-            let module = |e: &slean_kernel::CheckError| {
-                let m = module_of.get(e.decl).copied();
-                m.map_or_else(String::new, |m| module(m))
-            };
-            // (`Replay` passes over what is unsafe or partial. And a constant that isn't there yet may come: here each has its
-            // place among those of all modules, where Lean adds what a constant names before it.)
-            let refused = |e: &&slean_kernel::CheckError| {
-                e.error.failure() != slean_kernel::Failure::Decline
-                    && e.error.kind() != Some(slean_kernel::Kind::UnknownConstant)
-                    && decls.get(e.decl).is_some_and(replayed)
-            };
-            match (errors.iter().find(refused), errors.first()) {
-                (Some(e), _) => Err(No::Refused {
-                    module: Some(module(e)),
-                    why: format!(
-                        "while checking declaration '{}':\n(kernel) {}",
-                        e.name, e.error
-                    ),
-                }),
-                (None, Some(e)) => Err(No::Unknown(
-                    format!(
-                        "the fast kernel does not accept {} (in {}): {}",
-                        e.name,
-                        module(e),
-                        e.error
-                    )
-                    .replace('\n', " "),
-                )),
-                (None, None) => Ok(()),
-            }
+    let rejected = |module_of: &[u32], errors: &[slean_kernel::CheckError]| {
+        let module = |e: &slean_kernel::CheckError| {
+            let m = module_of.get(e.decl).copied();
+            m.map_or_else(String::new, |m| module(m))
         };
+        // (A constant that isn't there yet may come: here each has its place among those of all modules, where Lean adds what a constant
+        // names before it.)
+        let refused = |e: &&slean_kernel::CheckError| {
+            e.error.failure() != slean_kernel::Failure::Decline
+                && e.error.kind() != Some(slean_kernel::Kind::UnknownConstant)
+        };
+        match (errors.iter().find(refused), errors.first()) {
+            (Some(e), _) => Err(No::Refused {
+                module: Some(module(e)),
+                why: format!(
+                    "while checking declaration '{}':\n(kernel) {}",
+                    e.name, e.error
+                ),
+            }),
+            (None, Some(e)) => Err(No::Unknown(
+                format!(
+                    "the fast kernel does not accept {} (in {}): {}",
+                    e.name,
+                    module(e),
+                    e.error
+                )
+                .replace('\n', " "),
+            )),
+            (None, None) => Ok(()),
+        }
+    };
     // The fast kernel's verdicts on records `only` of `decls`: without `fresh`, the constants the
     // records do not declare come from the closure's images and packs when a check names one.
-    let check = |decls: &[ExportDecl], only: Vec<usize>| match fresh {
+    let check = |decls: &[ExportDecl], only: Vec<usize>, not: Vec<usize>| match fresh {
         true => slean_kernel::kcheck::olean_check::check_records(
             &store,
             decls,
@@ -412,6 +413,7 @@ pub fn check(
             threads,
             &opaque,
             values.clone(),
+            not,
         ),
         false => {
             let held: Arc<FxHashSet<NameId>> =
@@ -430,12 +432,16 @@ pub fn check(
                 threads,
                 &opaque,
                 values.clone(),
+                not,
                 Some(&make),
             )
         }
     };
-    let errors = check(&decls, only).map_err(|e| format!("the environment: {e}"))?;
-    note(rejected(&decls, &module_of, &errors))?;
+    let errors = check(&decls, only, Vec::new()).map_err(|e| format!("the environment: {e}"))?;
+    note(rejected(&module_of, &errors))?;
+    // (a later pass has them in its environment, too, and doesn't check them)
+    let its = |e: &slean_kernel::CheckError| decls.get(e.decl).map(record_names);
+    let not_accepted: FxHashSet<NameId> = errors.iter().filter_map(its).flatten().collect();
     drop(decls);
     // Each later pass checks one more copy of some theorems: the copies before it are left out,
     // so that it is the record of its name.
@@ -480,8 +486,17 @@ pub fn check(
             note(seen.map_err(|(k, n, from)| No::Unknown(unseen(&decls, &module_of, k, n, from))))?;
         }
         records += only.len();
-        let errors = check(&decls, only).map_err(|e| format!("the environment: {e}"))?;
-        note(rejected(&decls, &module_of, &errors))?;
+        let is_one = |k: &usize| {
+            record_names(&decls[*k])
+                .iter()
+                .any(|n| not_accepted.contains(n))
+        };
+        let not = match not_accepted.is_empty() {
+            true => Vec::new(),
+            false => (0..decls.len()).filter(is_one).collect(),
+        };
+        let errors = check(&decls, only, not).map_err(|e| format!("the environment: {e}"))?;
+        note(rejected(&module_of, &errors))?;
     }
     if let Some(no) = unknown {
         return Err(no);
@@ -715,21 +730,6 @@ fn record_name(store: &Frozen, d: &ExportDecl) -> String {
         ExportDecl::Inductive { types, .. } => types
             .first()
             .map_or_else(String::new, |t| store.name_to_string(t.cval.name)),
-    }
-}
-
-/// Whether `Replay` checks what `d` declares, or a part of it: nothing that is unsafe or partial.
-fn replayed(d: &ExportDecl) -> bool {
-    match d {
-        ExportDecl::Constant(ConstantInfo::Defn(d)) => {
-            d.safety == slean_term::decl::DefinitionSafety::Safe
-        }
-        ExportDecl::Constant(c) => !c.is_unsafe(),
-        ExportDecl::Inductive { types, ctors, recs } => {
-            types.iter().any(|t| !t.is_unsafe)
-                || ctors.iter().any(|c| !c.is_unsafe)
-                || recs.iter().any(|r| !r.is_unsafe)
-        }
     }
 }
 

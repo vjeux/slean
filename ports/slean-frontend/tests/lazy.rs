@@ -526,6 +526,18 @@ const CIRCLES: &str = r#"
   let made : Declaration := .inductDecl [] 0 [{ name := `P, type := family.type, ctors := [mk] }] false
   make `Forge [] [.inductInfo family] [made]
   make `Forge0 [`N0] [.inductInfo family] [made]
+  -- such a type again, whose constructor names `d`; and `d` is checked by the proof of `t`, of which there are two
+  let both := mkApp2 (c ``And) (c ``True) (c ``True)
+  let and_ := mkApp4 (c ``And.intro) (c ``True) (c ``True) (c ``True.intro) (c ``True.intro)
+  let five := mkRawNatLit 5
+  let by_t := mkApp5 (mkConst ``And.rec [1]) (c ``True) (c ``True) (.lam `x both (c ``Nat) .default)
+    (.lam `x (c ``True) (.lam `y (c ``True) five .default) .default) (c `t)
+  let is_five := mkApp3 (mkConst ``Eq [1]) (c ``Nat) by_t five
+  make `Y1 [] [thm `t and_ both]
+  make `Y2 [] [thm `t (mkApp (.lam `h both (.bvar 0) .default) and_) both]
+  make `Y3 [`Y1] [thm `d (mkApp2 (mkConst ``Eq.refl [1]) (c ``Nat) five) is_five]
+  let mk : Constructor := { mk with type := .forallE `b (c ``Bool) (mkApp (c `P) (mkApp (.lam `h is_five (c ``Bool.true) .default) (c `d))) .default }
+  make `ForgeY [`Y3] [.inductInfo family] [.inductDecl [] 0 [{ name := `P, type := family.type, ctors := [mk] }] false]
   -- a recursor that says it's unsafe: the replay passes over it, ours as official Lean's
   let type_ : Declaration := .inductDecl [] 0 [{ name := `U, type := mkSort 1, ctors := [{ name := `U.mk, type := c `U }] }] false
   let over ← importModules #[{ module := `Init.Prelude }] {}
@@ -554,7 +566,9 @@ fn no_proof_rests_on_itself_by_another_modules_copy() {
         "R1", "R2", "R3", "Q2", "S1", "S2", "D2", "D3", "M0", "M1", "M2", "M3", "T1", "T2", "N0",
         "N2", "X1", "X2", "X3", "K1", "K2", "K3", "K4",
     ];
-    let others = ["W1", "W2", "Forge", "Forge0", "Un", "A1", "A2", "Dup"];
+    let others = [
+        "W1", "W2", "Forge", "Forge0", "Un", "A1", "A2", "Dup", "Y1", "Y2", "Y3", "ForgeY",
+    ];
     let Some(made) = Made::by(CIRCLES, &[&all[..], &others].concat()) else {
         return;
     };
@@ -630,6 +644,10 @@ fn no_proof_rests_on_itself_by_another_modules_copy() {
             }
         }
     }
+    // But what rests on a theorem that it can't say anything of isn't checked: all of that run is the replay's.
+    assert_eq!(made.says(&["ForgeY"], false), [Some(false); 3]);
+    assert_eq!(made.says(&["Y1", "Y2", "Y3"], false), [None; 3]);
+    assert_eq!(made.says(&["Y1", "Y2", "Y3", "ForgeY"], false), [None; 3]);
     // (Of a name that's two things there's no one environment to check in: that run is the replay's before any check. A module that has a name twice is
     // refused for that.)
     assert_eq!(made.says(&["A1", "A2"], false), [None; 3]);
@@ -670,6 +688,84 @@ fn a_type_has_no_constructor_that_its_module_lacks() {
         let said = made.says(&company, false);
         assert!(!said.contains(&Some(true)), "{company:?}: {said:?}");
     }
+}
+
+/// A program's end ([`MAKE`]): modules with a definition that isn't right and never ends when it's unfolded, and something that unfolds it.
+const ENDLESS: &str = r#"
+  let prop := mkSort 0
+  let defn (n : Name) (type value : Expr) (safety := DefinitionSafety.safe) : ConstantInfo :=
+    .defnInfo { name := n, levelParams := [], type, value, hints := .abbrev, safety, all := [n] }
+  let tr := c ``True.intro
+  let twice (t : Expr) : Expr := .lam `x t (mkApp (.bvar 0) (.bvar 0)) .default
+  let nat := c ``Nat
+  -- by itself, by one another, and by a type error
+  make `L1 [] [defn `d prop (c `d), thm `p tr (c `d)]
+  make `L2 [] [defn `d prop (c `e), defn `e prop (c `d), thm `p tr (c `d)]
+  make `L3 [] [defn `d prop (mkApp (twice nat) (twice nat)), thm `p tr (c `d)]
+  -- a type that is wrong, and terms that are right if it is
+  let is (a b : Expr) := mkApp3 (mkConst ``Eq [1]) nat a b
+  make `L4 [] [defn `D (mkSort 1) (.forallE `x (c `D) nat .default), defn `o nat (mkApp (twice (c `D)) (twice (c `D))),
+    thm `p (mkApp2 (mkConst ``rfl [1]) nat (mkRawNatLit 0)) (is (c `o) (mkRawNatLit 0))]
+  -- a second proof of what another module proves, which is looked at in a pass of its own: it unfolds what the first pass can't say anything of, for
+  -- no import has its `a`
+  make `E0 [] [defn `d prop (mkApp (twice (c `a)) (twice (c `a)))]
+  make `E1 [`E0] [thm `w tr (c ``True)]
+  make `E2 [`E0] [thm `w (mkApp (.lam `h (c `d) tr .default) tr) (c ``True)]
+  -- unsafe and partial ones, which Lean passes over whatever they are: endless, of another type, named by one another; a type that's in a function
+  -- into itself, an axiom, an opaque constant
+  make `U1 [] [defn `d prop (c `d) .unsafe, defn `p (c `d) tr .unsafe, defn `w nat tr .unsafe]
+  make `U2 [] [defn `d prop (c `d) .partial, defn `p (c `d) tr .partial, defn `w nat tr .partial]
+  make `U3 [] [defn `d prop (c `e) .unsafe, defn `e prop (c `d) .partial, defn `p (c `d) tr .unsafe]
+  make `U4 [] [.axiomInfo { name := `x, levelParams := [], type := tr, isUnsafe := true },
+    .opaqueInfo { name := `o, levelParams := [], type := prop, value := c `o, isUnsafe := true, all := [`o] }]
+  make `U5 [] [] [.inductDecl [] 0 [{ name := `B, type := mkSort 1, ctors := [{ name := `B.mk, type := .forallE `f (.forallE `x (c `B) nat .default) (c `B) .default }] }] true]
+  -- what isn't passed over beside them: a wrong theorem, and right ones by what's unsafe or partial
+  make `V1 [] [defn `d prop (c `d) .unsafe, defn `p (c `d) tr .unsafe, thm `bad tr]
+  make `V2 [] [defn `w (c ``True) tr .unsafe, thm `t (c `w) (c ``True)]
+  make `V3 [] [defn `w (c ``True) tr .partial, thm `t (c `w) (c ``True)]
+  make `V4 [`U1] [thm `t tr (c `d)]
+"#;
+
+/// spec 014 FR4, FR16: a check of modules ends, also where a definition that isn't right would never end when it's unfolded; and what's unsafe or
+/// partial is passed over, as by official Lean.
+#[test]
+fn no_check_goes_on_with_what_was_refused() {
+    let all = [
+        "L1", "L2", "L3", "L4", "E0", "U1", "U2", "U3", "U4", "U5", "V1", "V2", "V3", "V4",
+    ];
+    let Some(made) = Made::by(ENDLESS, &[&all[..], &["E1", "E2"]].concat()) else {
+        return;
+    };
+    let (tell, ended) = std::sync::mpsc::channel();
+    let asks = std::thread::spawn(move || {
+        for fresh in [false, true] {
+            let [wrong, left] = made.refused(&all, fresh);
+            tell.send((vec![], wrong, left)).expect("somebody waits");
+        }
+        // (`E2` by itself doesn't end with official Lean either: it takes an import as it is)
+        let mut some = ["E0", "E1", "E2"];
+        for _ in 0..3 {
+            some.rotate_left(1);
+            for _ in 0..2 {
+                some.reverse();
+                tell.send((made.says(&some, false).to_vec(), vec![], vec![]))
+                    .expect("somebody waits");
+            }
+        }
+    });
+    let next = || {
+        let said = ended.recv_timeout(std::time::Duration::from_secs(120));
+        said.expect("a check that ends")
+    };
+    for _ in 0..2 {
+        let (_, wrong, left) = next();
+        let all = ["L1", "L2", "L3", "L4", "E0", "V1", "V2", "V3", "V4"];
+        assert_eq!((wrong, left), (all.to_vec(), vec!["E0"]));
+    }
+    for _ in 0..6 {
+        assert_eq!(next().0, [None; 3]);
+    }
+    asks.join().expect("asked");
 }
 
 /// A program's end ([`MAKE`]): `T` rests on what `A` says of `used`, and neither on that one's proof nor on what else `A` has.

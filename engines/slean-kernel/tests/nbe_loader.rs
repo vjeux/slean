@@ -1512,6 +1512,7 @@ fn what_a_check_loads_goes_with_it() {
             threads,
             &none,
             None,
+            Vec::new(),
             Some(&make),
         );
         let errors = errors.expect("the environment");

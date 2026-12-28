@@ -46,6 +46,39 @@ pub struct Builtins {
     pub nat_ops: u16,
 }
 
+/// The constants that the kernel asks for though no term need name them: whoever checks a declaration may come to any of these.
+pub fn asked_for(n: &Names) -> Vec<NameId> {
+    let mut all = vec![
+        // a number literal's type, and what the literal is beside a constructor
+        n.nat,
+        n.nat_zero,
+        n.nat_succ,
+        // what two numbers' comparison gives
+        n.bool_,
+        n.bool_false,
+        n.bool_true,
+        // a string literal's type, and what that is made of
+        n.string,
+        n.string_of_byte_array,
+        n.byte_array,
+        n.byte_array_mk,
+        n.byte_array_is_valid_utf8,
+        n.byte_array_is_valid_utf8_intro,
+        // `String.ofList [Char.ofNat c, …]`, which a string literal is taken apart into
+        n.string_of_list,
+        n.char_,
+        n.char_of_nat,
+        n.list,
+        n.list_nil,
+        n.list_cons,
+        // in the equations that say whether `Nat.sub` is Lean's
+        n.nat_pred,
+    ];
+    // what it computes on number literals
+    all.extend(nat_ops(n));
+    all
+}
+
 /// The `Nat` operations the kernel computes on literals, in the order of `Vk::nat_op` (and
 /// `reduce_nat`'s table).
 pub fn nat_ops(n: &Names) -> [NameId; 14] {

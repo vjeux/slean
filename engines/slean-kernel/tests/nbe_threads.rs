@@ -236,6 +236,93 @@ fn a_wrong_declaration_ends_the_checks_after_it() {
     }
 }
 
+/// spec 014 FR4: a run that's to report every failure goes on after a wrong declaration, but not with what rests on it, which might never end:
+/// neither with what names it, nor with what names that, nor with what a proof alone names; also when it's found wrong only after 2^13 comparisons,
+/// while others that rest on it are under way or were refused already. A wrong one that has nothing to do with it is reported. But nothing is said of
+/// any declaration after a constant that the kernel asks for by itself, if that one rests on a wrong one.
+#[test]
+fn what_rests_on_a_wrong_declaration_is_not_checked() {
+    for (by_another, takes) in [("by_another", 0), ("by_another", 12), ("Nat.add", 0)] {
+        let mut s = File::new(12);
+        let t = s.app("t", &[]);
+        let gt = s.app("g", &[t]);
+        let of_t = s.app("T", &[]);
+        let let_ = |s: &File, ty: ExprId, value: ExprId, body: ExprId| {
+            let x = s.name("x");
+            s.store.builder().mk_let(x, ty, value, body, false)
+        };
+        // let x : Q t (a_i t) := q (g t) (b_i t); (fun x : T => x x) (fun x : T => x x)
+        let value = {
+            let x = s.bvar(0);
+            let xx = s.store.builder().mk_app(x, x);
+            let name = s.name("x");
+            let twice = (s.store.builder()).mk_lam(name, of_t, xx, BinderInfo::Default);
+            let endless = s.store.builder().mk_app(twice, twice);
+            let [a, b] = ["a", "b"].map(|k| s.app(&format!("{k}_{takes}"), &[t]));
+            let_(&s, s.app("Q", &[t, a]), s.app("q", &[gt, b]), endless)
+        };
+        let def = |s: &mut File, n: &str, value: ExprId| {
+            let name = s.store.builder().mk_name_from_dotted(n);
+            let k = s.add(ConstantInfo::Defn(DefinitionVal {
+                cval: ConstantVal {
+                    name,
+                    level_params: Vec::new(),
+                    ty: of_t,
+                },
+                value,
+                hints: ReducibilityHints::Regular(1),
+                safety: DefinitionSafety::Safe,
+                all: vec![name],
+            }));
+            (k, s.store.builder().mk_const(name, LevelsId::EMPTY))
+        };
+        let (first, wrong) = def(&mut s, "wrong", value);
+        let (_, another) = def(&mut s, by_another, wrong);
+        let rfl = s.app("q", &[t, t]);
+        for i in 0..40 {
+            let on = if i % 2 == 0 { wrong } else { another };
+            // (to compare it with `t` it's unfolded)
+            s.theorem(&format!("rests{i}"), [t, on], rfl);
+            let by_proof = let_(&s, s.app("Q", &[t, on]), rfl, rfl);
+            s.theorem(&format!("rests_by_its_proof{i}"), [t, t], by_proof);
+            // (refused without a look at it)
+            let refused = let_(&s, s.app("Q", &[gt, on]), s.app("q", &[t, on]), rfl);
+            s.theorem(&format!("rests_and_is_wrong{i}"), [t, t], refused);
+            s.compare(&format!("right{i}"), i % 4, true);
+        }
+        let other = s.compare("other", 0, false);
+        let file = s.done();
+        // One that an earlier run didn't accept isn't looked at, and neither is what rests on it.
+        let after: Vec<usize> = (first + 1..=other).collect();
+        for (only, not_accepted, mut all) in [
+            (None, vec![], vec![first]),
+            (Some(after), vec![first], vec![]),
+        ] {
+            if by_another != "Nat.add" {
+                all.push(other);
+            } else if all.is_empty() {
+                // (a run that didn't look at all of them doesn't accept)
+                all.push(0);
+            }
+            for threads in THREADS {
+                let opts = CheckOptions {
+                    keep_going: true,
+                    only: only.clone(),
+                    not_accepted: not_accepted.clone(),
+                    ..on(threads)
+                };
+                let r = check(&file, opts);
+                let found: Vec<usize> = r.errors.iter().map(|e| e.decl).collect();
+                assert_eq!(
+                    found, all,
+                    "{by_another} {takes}, {threads}: {:?}",
+                    r.errors
+                );
+            }
+        }
+    }
+}
+
 /// spec 014 FR4: a declaration knows only the constants before it: one that names a later one is
 /// refused on any number of threads, also when other threads have checked the later one.
 #[test]

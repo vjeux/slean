@@ -274,14 +274,30 @@ pub struct OrderedDecls {
     pub duplicates: Vec<(NameId, u32)>,
 }
 
+/// Whether Lean's `Replay` checks what `d` declares, or a part of it: nothing that is unsafe or partial.
+pub fn replayed(d: &ExportDecl) -> bool {
+    match d {
+        ExportDecl::Constant(decl::ConstantInfo::Defn(d)) => {
+            d.safety == decl::DefinitionSafety::Safe
+        }
+        ExportDecl::Constant(c) => !c.is_unsafe(),
+        ExportDecl::Inductive { types, ctors, recs } => {
+            types.iter().any(|t| !t.is_unsafe)
+                || ctors.iter().any(|c| !c.is_unsafe)
+                || recs.iter().any(|r| !r.is_unsafe)
+        }
+    }
+}
+
 /// Groups the constants of the modules (`infos[m]`: module `m`'s, modules in import order)
 /// into declaration records (inductive blocks with their constructors and recursors, quotient
 /// constants one by one), in an order where each refers only to earlier ones: modules in
 /// order, each module's records depth-first by references. The constants' terms are in
 /// `store`, except a theorem value that is `ExprId::NONE` (a proof left in its `.olean` file,
 /// spec 014 FR26): `outside_refs(m, i, out)` adds to `out` the constants the terms of
-/// constant `i` of module `m` that are not in `store` refer to. Records that lead to one another are an error where
-/// `has_order` says of their module that there's an order; elsewhere they come as they are met.
+/// constant `i` of module `m` that are not in `store` refer to. Records that lead to one another, or one that leads to itself, are
+/// an error where `has_order` says of their module that there's an order; elsewhere they come as they are met, and so do those
+/// that are unsafe or partial ([`replayed`]): these may name one another.
 pub fn order_decls(
     store: &Frozen,
     infos: &[Vec<decl::ConstantInfo>],
@@ -467,8 +483,11 @@ pub fn order_decls(
             // Same-module references of each unit.
             let mut visited = FxHashSet::default();
             let mut deps: Vec<Vec<usize>> = Vec::with_capacity(units.len());
-            for (u, unit) in units.iter().enumerate() {
+            for unit in &units {
                 let mut refs = FxHashSet::default();
+                // (a safe constant that names itself is a circle)
+                let has_its_own = matches!(unit.decl, ExportDecl::Inductive { .. });
+                let has_its_own = has_its_own || !replayed(&unit.decl);
                 let mut own: FxHashSet<NameId> = FxHashSet::default();
                 for &ci in &unit.members {
                     // (a theorem's value left out is no term)
@@ -476,7 +495,7 @@ pub fn order_decls(
                         collect_consts(store, e, &mut visited, &mut refs);
                     }
                     outside_refs(mi, ci, &mut refs);
-                    own.insert(kernel[ci].name());
+                    own.extend(has_its_own.then(|| kernel[ci].name()));
                     // Members of an unsafe or partial mutual block see each other. (A safe definition's `all` says nothing of what
                     // it may name: a program writes there what it likes.)
                     if let decl::ConstantInfo::Defn(d) = &kernel[ci]
@@ -491,7 +510,7 @@ pub fn order_decls(
                     .filter(|n| !own.contains(n))
                     .filter_map(|n| local_index.get(n))
                     .map(|&ci| unit_of[ci])
-                    .filter(|&d| d != u && d != usize::MAX)
+                    .filter(|&d| d != usize::MAX)
                     .collect();
                 ds.sort_unstable();
                 ds.dedup();
@@ -538,7 +557,7 @@ pub fn order_decls(
                                 state[d] = 1;
                                 stack.push((d, 0));
                             }
-                            1 if has_order(mi) => {
+                            1 if has_order(mi) && replayed(&units[d].decl) => {
                                 return Err(corrupt(format!(
                                     "reference cycle through {}",
                                     store.name_to_string(kernel[units[d].members[0]].name())
@@ -646,7 +665,7 @@ mod tests {
     }
 
     /// spec 014 FR16: a circle is found whatever a safe definition says of its block: `d := p` with `p := d` is one, also where
-    /// `d` has `p` in its `all`. The members of an unsafe block may name one another.
+    /// `d` has `p` in its `all`, and so is `d := d`. Unsafe and partial definitions may name themselves and one another.
     #[test]
     fn a_safe_definition_has_no_block() {
         use slean_term::TermsMut;
@@ -669,12 +688,25 @@ mod tests {
             })
         };
         let store = store.freeze();
-        let is_right = |safety| {
-            let module = [vec![defn(d, is_p, safety), defn(p, is_d, safety)]];
-            order_decls(&store, &module, &|_, _, _| {}, &|_| true).is_ok()
+        let is_right = |module: Vec<decl::ConstantInfo>| {
+            order_decls(&store, &[module], &|_, _, _| {}, &|_| true).is_ok()
         };
-        assert!(!is_right(decl::DefinitionSafety::Safe));
-        assert!(is_right(decl::DefinitionSafety::Unsafe));
+        use decl::DefinitionSafety::{Partial, Safe, Unsafe};
+        assert!(!is_right(vec![defn(d, is_p, Safe), defn(p, is_d, Safe)]));
+        assert!(is_right(vec![defn(d, is_p, Unsafe), defn(p, is_d, Unsafe)]));
+        // One that names itself, and two that name one another and are of no common block.
+        assert!(!is_right(vec![defn(d, is_d, Safe)]));
+        for safety in [Unsafe, Partial] {
+            let alone = |name, value| match defn(name, value, safety) {
+                decl::ConstantInfo::Defn(mut of) => {
+                    of.all = vec![name];
+                    decl::ConstantInfo::Defn(of)
+                }
+                _ => unreachable!("a definition"),
+            };
+            assert!(is_right(vec![alone(d, is_d)]));
+            assert!(is_right(vec![alone(d, is_p), alone(p, is_d)]));
+        }
     }
 
     /// spec 014 FR16: `order_quot` must only reorder within the module that declares the quotient
