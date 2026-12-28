@@ -8,6 +8,8 @@
 //!
 //! What a file gets is the very table that Lean's fold makes, object for object: nobody who reads it can tell.
 //!
+//! That's for files that run beside each other. One that has nobody beside it makes its tables as Lean does ([`Known::has_company`]).
+//!
 //! Nobody has to say how long such a table stays, or how many: the file's session holds it ([`MINE`]), and it goes when the file ends. Its nodes are
 //! counted objects as any other, and go with the last table that has them. They lead to the entries of their files' own modules, and to keys that are the
 //! build's own copies ([`Own`]): to nothing of a module that only another file has.
@@ -15,11 +17,12 @@
 #![forbid(unsafe_code)]
 
 mod kinds;
+pub mod simp;
 pub mod tree;
 
 pub use kinds::{INSTANCES, SIMP_LEMMAS, same_instance, same_lemma};
 
-use lean_obj::session::SessionLocal;
+use lean_obj::session::{self, Session, SessionLocal};
 use lean_obj::{LArray, LString, Nat, Obj, Persistent, Shared, Value};
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::expr::{FVarId, Literal, LiteralApi, LiteralView};
@@ -59,11 +62,19 @@ pub struct Kind {
     pub place: fn(&Obj) -> Option<Place>,
     /// `==` of the trees' values.
     pub same: fn(&Obj, &Obj) -> bool,
-    /// Whether an entry takes out another one of an import with these maps.
-    pub takes_out: fn(&Obj, &[Obj]) -> bool,
+    /// Where an entry can take out another one.
+    pub takes_out: Option<TakesOut>,
     /// The state of these trees and maps.
     pub state: fn(Vec<DiscrTree<Obj>>, Vec<Obj>) -> Obj,
     pub known: Known,
+}
+
+/// How an entry takes out another one: of the maps alone, never of a tree. So a file's trees are shared whether one is taken out or not.
+pub struct TakesOut {
+    /// Whether this entry does, one of an import whose entries are all in the maps of this state.
+    pub does: fn(&Obj, &Obj) -> bool,
+    /// The state with the trees of this one, its maps made of these entries, one after the other as Lean's import does.
+    pub state: fn(&Obj, &mut dyn Iterator<Item = &Obj>) -> Obj,
 }
 
 /// What an import makes of an extension's entries.
@@ -310,17 +321,42 @@ static MINE: SessionLocal<Mutex<FxHashMap<(usize, u64), Arc<Table>>>> = SessionL
 
 /// What's known of a [`Kind`]: nothing once the program has freed a region (`Environment.freeRegions`). Its bytes may be others from then on (spec 003
 /// FR17).
-pub struct Known(OnceLock<Store>);
+pub struct Known {
+    store: OnceLock<Store>,
+    /// The last file that had no company.
+    alone: Mutex<Weak<Session>>,
+}
 
 impl Known {
     pub const fn new() -> Known {
-        Known(OnceLock::new())
+        Known {
+            store: OnceLock::new(),
+            alone: Mutex::new(Weak::new()),
+        }
+    }
+
+    /// Whether two of the build's files have run beside each other so far, this one among them. What each module puts where takes as long to work out as
+    /// a file's tables, and until then it would be for nobody: a table goes with its file.
+    fn has_company(&self) -> bool {
+        if self.store.get().is_some() {
+            return true;
+        }
+        let Some(me) = session::current() else {
+            return false;
+        };
+        let mut alone = self.alone.lock().unwrap_or_else(|e| e.into_inner());
+        let other = alone.upgrade().filter(|s| !Arc::ptr_eq(s, &me));
+        let runs = other.is_some_and(|s| !s.is_over());
+        if !runs {
+            *alone = Arc::downgrade(&me);
+        }
+        runs
     }
 
     fn store(&self) -> Option<&Store> {
         let none_freed = slean_base::regions::generation() == 0;
         none_freed.then(|| {
-            self.0.get_or_init(|| Store {
+            self.store.get_or_init(|| Store {
                 facts: Facts::new(),
                 running: Mutex::default(),
             })
@@ -962,8 +998,11 @@ impl Store {
 
 impl Kind {
     /// What the import step of the extension `ext` with this state makes of its modules' entries: the state, and the entries scoped to a namespace
-    /// in their order. None where one of them can't be shared, or takes out another.
+    /// in their order. None where one of them can't be shared, or where the file has nobody to share with.
     pub fn import(&self, ext: u64, modules: &LArray<LArray<Entry<Obj>>>) -> Option<Imported> {
+        if !self.known.has_company() {
+            return None;
+        }
         // (what's known may be of modules that a program frees meanwhile, spec 003 FR17)
         slean_base::regions::reading(|| {
             let store = self.known.store()?;
@@ -971,21 +1010,6 @@ impl Kind {
             let (table, made) = store.table(self, ext, mods);
             let table = Arc::new(table);
             let of = |m: &u32| store.facts.module(*m);
-            let maps = || {
-                table
-                    .maps
-                    .iter()
-                    .map(|m| m.get().clone())
-                    .collect::<Vec<_>>()
-            };
-            let mut all = table.modules.iter().flat_map(|m| &of(m).may_take_out);
-            if all.any(|e| (self.takes_out)(e.get(), &maps())) {
-                slean_base::logln!(
-                    "env-loader",
-                    "a table made one by one: an entry takes out another"
-                );
-                return None;
-            }
             let scoped = table
                 .modules
                 .iter()
@@ -995,7 +1019,19 @@ impl Kind {
                 .trees
                 .iter()
                 .map(|t| DiscrTree::mk(Value::from_obj(t.get().clone())));
-            let state = (self.state)(trees.collect(), maps());
+            let maps = table.maps.iter().map(|m| m.get().clone());
+            let mut state = (self.state)(trees.collect(), maps.collect());
+            let mut may = table.modules.iter().flat_map(|m| &of(m).may_take_out);
+            let taken =
+                (self.takes_out.as_ref()).filter(|t| may.any(|e| (t.does)(e.get(), &state)));
+            if let Some(takes_out) = taken {
+                let all = modules.iter().flat_map(|m| m.iter());
+                let mut entries = all.filter_map(|e| match e.view() {
+                    EntryView::Global { a0 } => Some(a0),
+                    _ => None,
+                });
+                state = (takes_out.state)(&state, &mut entries);
+            }
             slean_base::logln!(
                 "env-loader",
                 "a table of {} modules with entries: {made} of its lists of entries are another file's no more",
@@ -1021,11 +1057,13 @@ mod tests {
 
     use super::kinds::{instances, simp_lemmas};
     use super::*;
+    use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
     use lean_types::lean::meta::instances::{
         InstanceEntry, InstanceEntryApi, Instances, InstancesApi,
     };
     use lean_types::lean::meta::tactic::simp::simp_theorems::{
-        Origin, OriginApi, SimpEntry, SimpEntryApi, SimpTheorem, SimpTheoremApi,
+        Origin, OriginApi, SimpEntry, SimpEntryApi, SimpTheorem, SimpTheoremApi, SimpTheorems,
+        SimpTheoremsApi,
     };
     use slean_base::random::Random;
     use slean_rt::containers::{PersistentHashMapExt as _, PersistentHashSetExt as _};
@@ -1065,7 +1103,6 @@ mod tests {
     /// What `addInstanceEntry` makes of an import's entries, one after the other.
     fn one_by_one(modules: &LArray<LArray<Entry<Obj>>>) -> Obj {
         use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
-        use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
         let mut tree = tree::no_entries();
         let mut names = PersistentHashMap::<Name, Obj>::empty();
         for e in modules.iter().flat_map(|m| m.iter()) {
@@ -1300,9 +1337,11 @@ mod tests {
     fn two_modules_with_one_array_arent_one() {
         static KIND: Kind = instances(by_name);
         let [a, b] = [1, 2].map(|n| module(vec![instance(n, n), instance(1, 7)]));
-        let import = |ms: Vec<LArray<Entry<Obj>>>| KIND.import(0, &LArray::from_vec(ms));
-        assert!(import(vec![a.clone(), b.clone()]).is_some());
-        assert!(import(vec![a.clone(), b, a]).is_none());
+        let ab = LArray::from_vec(vec![a.clone(), b.clone()]);
+        assert!(table(&KIND, &ab).0.modules.len() == 2);
+        let store = KIND.known.store().unwrap();
+        let aba = LArray::from_vec(vec![a.clone(), b, a]);
+        assert!(store.modules(&KIND, &aba).is_none());
     }
 
     /// A pattern can have a million keys (a lemma of `Langlands-lib`'s has 957,548, Dec 27, 2026): two such entries that go along together to the end are
@@ -1385,10 +1424,35 @@ mod tests {
         assert_eq!(table(&KIND, &modules).1, made);
     }
 
-    /// spec 012 FR5: a lemma `← h` takes out `h`, and `h` takes out `← h`; an import that has both isn't made of shared trees, and one
-    /// that has one of them is.
+    /// spec 012 FR5: a file that has nobody beside it makes its tables as Lean does, and nothing is worked out for others, however many files the
+    /// build had before it: they're over. As soon as two run beside each other they share. (grh-lean, Dec 28, 2026: one module behind an edit took
+    /// 5.5 s for 4.0.)
     #[test]
-    fn an_entry_that_takes_out_another_is_seen() {
+    fn who_is_alone_works_nothing_out_for_others() {
+        static KIND: Kind = instances(by_name);
+        let modules = Shared::new(LArray::from_vec(some_modules(&mut Random::new(10))));
+        let shares = |s: &Arc<Session>| {
+            let import = || KIND.import(0, modules.get()).is_some();
+            s.run(import).unwrap()
+        };
+        let mut over = Vec::new();
+        for _ in 0..3 {
+            let alone = Session::new();
+            // (it asks once for each of its extensions)
+            assert!(!shares(&alone) && !shares(&alone));
+            assert!(KIND.known.store.get().is_none());
+            // (who is over may be there still, until another thread has freed it)
+            alone.end();
+            over.push(alone);
+        }
+        let [one, beside] = [(); 2].map(|()| Session::new());
+        assert!(!shares(&one) && shares(&beside) && shares(&one));
+    }
+
+    /// spec 012 FR5: a lemma `← h` takes out `h`, and `h` takes out `← h`, of the names alone: a file that has both goes on from another one's trees
+    /// as any other does.
+    #[test]
+    fn an_entry_that_takes_out_another_leaves_the_trees() {
         static KIND: Kind = simp_lemmas(|_, _| false);
         let lemma = |key: usize, n: usize, inv: bool| {
             let keys =
@@ -1412,13 +1476,53 @@ mod tests {
         };
         let [h, h_back, other_back] = [(1, false), (1, true), (2, true)]
             .map(|(n, inv)| module(vec![lemma(n + 2 * usize::from(inv), n, inv)]));
-        let made = |ms: &[&LArray<Entry<Obj>>]| {
-            let ms = ms.iter().map(|m| (*m).clone()).collect();
-            KIND.import(0, &LArray::from_vec(ms)).is_some()
+        let mut files = Vec::new();
+        let mut made = |ms: &[&LArray<Entry<Obj>>]| {
+            let ms = Shared::new(LArray::from_vec(ms.iter().map(|m| (*m).clone()).collect()));
+            let file = Session::new();
+            let state = file.run(|| KIND.import(0, ms.get()).map(|i| Shared::new(i.state)));
+            files.push(file);
+            state.unwrap()
         };
-        assert!(made(&[&h]) && made(&[&h_back]) && made(&[&h, &other_back]));
-        assert!(
-            !made(&[&h, &h_back]) && !made(&[&h_back, &h]) && !made(&[&h_back, &other_back, &h])
-        );
+        assert!(made(&[&h]).is_none(), "alone");
+        // which names there are, and which were taken out, worked out by hand: the later one of `h` and `← h` stays
+        let origins = [(1, false), (1, true), (2, true)]
+            .map(|(n, inv)| Origin::decl(name("h", n), true, inv));
+        let says = |s: &Shared<Obj>| {
+            let s = SimpTheorems::cast_ref(s.get());
+            let [names, erased] = [s.lemma_names(), s.erased()]
+                .map(PersistentHashSet::<Origin>::cast_ref)
+                .map(|all| origins.each_ref().map(|o| all.contains(o)));
+            (names, erased)
+        };
+        let nothing = [false; 3];
+        for (file, names, erased) in [
+            (vec![&h], [true, false, false], nothing),
+            (vec![&h, &other_back], [true, false, true], nothing),
+            (
+                vec![&h, &h_back],
+                [false, true, false],
+                [true, false, false],
+            ),
+            (
+                vec![&h_back, &h],
+                [true, false, false],
+                [false, true, false],
+            ),
+            (
+                vec![&h_back, &other_back, &h],
+                [true, false, true],
+                [false, true, false],
+            ),
+        ] {
+            let [one, other] = [(); 2].map(|()| made(&file).unwrap());
+            assert_eq!(says(&one), (names, erased));
+            assert_eq!(says(&other), (names, erased));
+            let trees = |s: &Shared<Obj>| {
+                let s = SimpTheorems::cast_ref(s.get());
+                [s.pre().as_obj().addr(), s.post().as_obj().addr()]
+            };
+            assert_eq!(trees(&one), trees(&other), "the two files' trees are one");
+        }
     }
 }

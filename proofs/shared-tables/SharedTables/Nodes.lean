@@ -24,8 +24,9 @@ Of the others, `moved` are those that aren't in one order with the rest in both 
 share a list with it, by the first three digits of its hash, stands on the other side of it now; `lists_at_the_top` names them all where a list may have keys with fewer digits in common.) `slean-tables`' tests
 compare 3,600 such maps with the ones that Lean's inserts make one by one, 600 of them with keys that share lists deep down.
 
-**Not covered: `erase`.** Up to Lean 4.36 a lemma that's added erases its converse (`←thm` and `thm`) from the names if that's there, which has another hash, and what it's unfolded by. An import with
-such an entry is made in Lean's way, one by one (`Kind::takes_out`), and so is one with two modules whose entries are one array (`Store::modules`).
+**Not covered: `erase`.** Up to Lean 4.36 a lemma that's added erases its converse (`←thm` and `thm`) from the names if that's there, which has another hash, and what it's unfolded by. The names of
+one with such an entry are made in Lean's way, one by one (`Kind::takes_out`, `TakenOut.lean`), its trees as here. One with two modules whose entries are one array is made in Lean's way as a whole
+(`Store::modules`).
 
 | here | in the code | as read |
 |---|---|---|

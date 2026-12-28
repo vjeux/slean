@@ -2,7 +2,7 @@
 //! after the other makes: by the functions that an import would call (`SimpTheorems.addSimpEntry`, `addInstanceEntry`).
 
 use lean_obj::session::Session;
-use lean_obj::{LArray, LString, Nat, Obj, Value as _};
+use lean_obj::{LArray, LString, Nat, Obj, Shared, Value as _};
 use lean_types::derive::Inhabited as _;
 use lean_types::init::prelude::Name;
 use lean_types::lean::attributes::AttributeKind;
@@ -93,7 +93,7 @@ fn modules(random: &mut Random, entry: impl Fn(&mut Random, usize) -> Obj) -> Ve
 }
 
 /// `n` files that import some of `all`, most of them nearly what one that still runs does. Each has the very table of `kind` that putting its modules' entries in one
-/// after the other makes (`one_by_one`), or none where `both`, asked of its entries, says so. How many had one, and how many none.
+/// after the other makes (`one_by_one`). How many of them `both` holds of, by their entries.
 fn files(
     n: usize,
     kind: &'static Kind,
@@ -101,9 +101,14 @@ fn files(
     random: &mut Random,
     one_by_one: impl Fn(&[Obj]) -> Obj,
     both: impl Fn(&[Obj]) -> bool,
-) -> (usize, usize) {
+) -> usize {
+    // (one beside the first of them: whoever is alone makes its table as Lean does, and it's not a file of these)
+    let beside = Session::new();
+    let of_none = Shared::new(LArray::new());
+    let made = beside.run(|| kind.import(0, of_none.get()).is_some());
+    assert_eq!(made.ok(), Some(false));
     let mut running: Vec<(Vec<Module>, Arc<Session>)> = Vec::new();
-    let mut count = (0, 0);
+    let mut count = 0;
     for file in 0..n {
         let mut its = all.to_vec();
         random.shuffle(&mut its);
@@ -137,18 +142,10 @@ fn files(
         let session = Session::new();
         let list = LArray::from_vec(its.clone());
         let made = session.run(|| kind.import(0, &list).map(|i| i.state));
-        match made.unwrap() {
-            Some(state) => {
-                let of = |o: &Obj| lean_obj::graph::Walk::new(1 << 24).fingerprint(o).unwrap();
-                assert_eq!(of(&state), of(&one_by_one(&entries)), "file {file}");
-                assert!(!both(&entries), "file {file}");
-                count.0 += 1;
-            }
-            None => {
-                assert!(both(&entries), "file {file}");
-                count.1 += 1;
-            }
-        }
+        let state = made.unwrap().unwrap_or_else(|| panic!("file {file}"));
+        let of = |o: &Obj| lean_obj::graph::Walk::new(1 << 24).fingerprint(o).unwrap();
+        assert_eq!(of(&state), of(&one_by_one(&entries)), "file {file}");
+        count += usize::from(both(&entries));
         if running.len() == 8 {
             running.swap_remove(random.below(8));
         }
@@ -158,8 +155,8 @@ fn files(
 }
 
 /// spec 012 FR5: a file has the table of `simp` lemmas that its own import makes, whatever file it goes on from; among them lemmas of one name in several modules, which
-/// take each other's place, those before the subterms and after them, definitions to unfold, and what they're unfolded by. One that has a lemma `h` and `← h`, of which
-/// the later takes out the earlier, whatever subterms the two are for, makes its table one by one.
+/// take each other's place, those before the subterms and after them, definitions to unfold, and what they're unfolded by. Half of them have a lemma `h` and `← h`, of
+/// which the later takes out the earlier, whatever subterms the two are for, with the definition of that name and all that it's unfolded by.
 #[test]
 fn each_file_has_the_simp_lemmas_that_its_import_makes() {
     let mut random = Random::new(12);
@@ -181,8 +178,8 @@ fn each_file_has_the_simp_lemmas_that_its_import_makes() {
         }
         ways[0].intersection(&ways[1]).next().is_some()
     };
-    let (shared, not) = files(3000, &SIMP_LEMMAS, &all, &mut random, one_by_one, both);
-    assert!(shared > 500 && not > 500, "{shared} {not}");
+    let taken = files(3000, &SIMP_LEMMAS, &all, &mut random, one_by_one, both);
+    assert!(taken > 500 && taken < 2500, "{taken}");
 }
 
 /// spec 012 FR5: the same of the instances, with and without a name.
@@ -199,6 +196,5 @@ fn each_file_has_the_instances_that_its_import_makes() {
         let empty = Instances::default_value();
         entries.iter().fold(empty, add).into_obj()
     };
-    let (shared, _) = files(3000, &INSTANCES, &all, &mut random, one_by_one, |_| false);
-    assert_eq!(shared, 3000);
+    files(3000, &INSTANCES, &all, &mut random, one_by_one, |_| false);
 }

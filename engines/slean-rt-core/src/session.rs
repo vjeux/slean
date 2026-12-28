@@ -409,6 +409,11 @@ impl Session {
             != Err(LEFT)
     }
 
+    /// spec 044 FR39: whether the session is over, as [`over`] says it of the one bound to this thread.
+    pub fn is_over(&self) -> bool {
+        self.stop.gone()
+    }
+
     /// spec 044 FR9: cancels the session (its client went away): `IO.checkCanceled` is true from
     /// then on in its own thread and its tasks, so that its elaboration stops at the next check.
     pub fn interrupt(&self) {

@@ -25,6 +25,8 @@ use crate::meta::imports::MetaResult;
 use lean_types::lean::meta::tactic::simp::simp_theorems::{
     Origin, OriginView, SimpEntry, SimpEntryView, SimpTheorem, SimpTheorems,
 };
+pub use slean_tables::simp::converse as origin_converse;
+use slean_tables::simp::{self as names, Field};
 
 type R<T> = MetaResult<T>;
 type CoreResult<T> = crate::core::rt::core_m::CoreResult<T>;
@@ -55,18 +57,6 @@ pub fn origin_key(o: &Origin) -> Name {
         OriginView::Fvar { fvar_id } => fvar_id.name().clone(),
         OriginView::Stx { id, .. } => id.clone(),
         OriginView::Other { name } => name.clone(),
-    }
-}
-
-/// `Origin.converse`.
-pub fn origin_converse(o: &Origin) -> Option<Origin> {
-    match o.view() {
-        OriginView::Decl {
-            decl_name,
-            post,
-            inv,
-        } => Some(Origin::decl(decl_name.clone(), post, !inv)),
-        _ => None,
     }
 }
 
@@ -1143,17 +1133,9 @@ pub fn mk_simp_entry_of_decl_to_unfold(m: &mut MetaM<'_>, decl_name: &Name) -> R
 // ---------------------------------------------------------------------------------------------
 // SimpTheorems
 
-fn lemma_names(d: &SimpTheorems) -> &PersistentHashSet<Origin> {
-    PersistentHashSet::cast_ref(d.lemma_names())
-}
+// What the names, the definitions to unfold and what was taken out become is slean-tables' ([`names`]): an import's
+// tables are made with it, too.
 
-// v4.37 keeps the theorem names in a `SimpLemmaNames` (a `DeclKeyedMap Origin Unit`): its compiled
-// operations, which `eraseCore` and `isLemma` (unchanged in source) call there.
-
-/// `d.lemmaNames.contains o`.
-fn lemma_names_contains(d: &SimpTheorems, o: &Origin) -> bool {
-    lemma_names(d).contains(o)
-}
 fn to_unfold(d: &SimpTheorems) -> &PersistentHashSet<Name> {
     PersistentHashSet::cast_ref(d.to_unfold())
 }
@@ -1164,91 +1146,16 @@ fn to_unfold_thms(d: &SimpTheorems) -> &PersistentHashMap<Name, LArray<Name>> {
     PersistentHashMap::cast_ref(d.to_unfold_thms())
 }
 
-/// The shared empty `SimpTheorems` (`default`), whose fields stand in for a field moved out.
-fn placeholder() -> &'static SimpTheorems {
-    crate::lean_globals::lean::meta::tactic::simp::simp_theorems::INST_INHABITED_SIMP_THEOREMS_DEFAULT.get()
-}
-
-// Moving a field out of `d` before updating it: an exclusive `d` then hands over an exclusive
-// field, and the persistent structure is updated in place, as the compiled `{ d with f := … }`
-// is (a clone left in `d` makes every update copy its path; +2 G importing Mathlib's simp sets).
-
-fn take_lemma_names(d: SimpTheorems) -> (SimpTheorems, PersistentHashSet<Origin>) {
-    let v = lemma_names(&d).clone();
-    (d.with_lemma_names(placeholder().lemma_names().clone()), v)
-}
-
-fn take_to_unfold(d: SimpTheorems) -> (SimpTheorems, PersistentHashSet<Name>) {
-    let v = to_unfold(&d).clone();
-    (d.with_to_unfold(placeholder().to_unfold().clone()), v)
-}
-fn take_erased(d: SimpTheorems) -> (SimpTheorems, PersistentHashSet<Origin>) {
-    let v = erased(&d).clone();
-    (d.with_erased(placeholder().erased().clone()), v)
-}
-fn take_to_unfold_thms(d: SimpTheorems) -> (SimpTheorems, PersistentHashMap<Name, LArray<Name>>) {
-    let v = to_unfold_thms(&d).clone();
-    (
-        d.with_to_unfold_thms(placeholder().to_unfold_thms().clone()),
-        v,
-    )
-}
-
-fn take_post(d: SimpTheorems) -> (SimpTheorems, DiscrTree<SimpTheorem>) {
-    let v = d.post().clone();
-    (d.with_post(placeholder().post().clone()), v)
-}
-fn take_pre(d: SimpTheorems) -> (SimpTheorems, DiscrTree<SimpTheorem>) {
-    let v = d.pre().clone();
-    (d.with_pre(placeholder().pre().clone()), v)
-}
-
 /// `SimpTheorems.eraseCore d thmId`.
 #[lean_obj::lean_export("Lean.Meta.SimpTheorems.eraseCore", lends = [1])]
 pub fn erase_core(d: SimpTheorems, thm_id: &Origin) -> SimpTheorems {
-    let (d, erased2) = take_erased(d);
-    let erased2 = erased2.insert(thm_id.clone());
-    let d = {
-        let (d, names2) = take_lemma_names(d);
-        let names2 = names2.erase(thm_id);
-        d.with_erased(erased2.into_obj())
-            .with_lemma_names(names2.into_obj())
-    };
-    if let OriginView::Decl { decl_name, .. } = thm_id.view() {
-        let (d, tu) = take_to_unfold(d);
-        let tu = tu.erase(decl_name);
-        let d = d.with_to_unfold(tu.into_obj());
-        if let Some(thms) = to_unfold_thms(&d).find(decl_name).cloned() {
-            return thms.iter().fold(d, |d, n| {
-                erase_core(d, &Origin::decl(n.clone(), true, false))
-            });
-        }
-        d
-    } else {
-        d
-    }
-}
-
-fn erase_if_exists(d: SimpTheorems, thm_id: &Origin) -> SimpTheorems {
-    if lemma_names_contains(&d, thm_id) {
-        erase_core(d, thm_id)
-    } else {
-        d
-    }
-}
-
-fn erase_fwd_if_bwd(d: SimpTheorems, e: &SimpTheorem) -> SimpTheorems {
-    match origin_converse(e.origin()) {
-        Some(o) => erase_if_exists(d, &o),
-        None => d,
-    }
+    names::erase_core(d, thm_id)
 }
 
 /// `SimpTheorems.unerase d thmId`.
 pub fn unerase(d: SimpTheorems, thm_id: &Origin) -> SimpTheorems {
-    let (d, e) = take_erased(d);
-    let e = e.erase(thm_id);
-    d.with_erased(e.into_obj())
+    let unerase = |all: PersistentHashSet<Origin>| all.erase(thm_id);
+    names::with(d, Field::Erased, unerase)
 }
 
 fn insert_key_value(
@@ -1270,26 +1177,19 @@ fn insert_key_value(
 pub fn add_simp_theorem(d: SimpTheorems, e: &SimpTheorem) -> SimpTheorems {
     // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
     {
-        let d = erase_fwd_if_bwd(d, e);
-        let (d, names) = take_lemma_names(d);
-        let names = names.insert(e.origin().clone());
-        if e.post() {
-            let (d, post) = take_post(d);
-            let post = insert_key_value(post, e.keys(), e.clone());
-            d.with_post(post).with_lemma_names(names.into_obj())
-        } else {
-            let (d, pre) = take_pre(d);
-            let pre = insert_key_value(pre, e.keys(), e.clone());
-            d.with_pre(pre).with_lemma_names(names.into_obj())
-        }
+        let tree = match e.post() {
+            true => Field::Post,
+            false => Field::Pre,
+        };
+        names::with(names::add_lemma(d, e.origin()), tree, |t| {
+            insert_key_value(t, e.keys(), e.clone())
+        })
     }
 }
 
 /// `SimpTheorems.addDeclToUnfoldCore d declName`.
 pub fn add_decl_to_unfold_core(d: SimpTheorems, decl_name: &Name) -> SimpTheorems {
-    let (d, t) = take_to_unfold(d);
-    let t = t.insert(decl_name.clone());
-    d.with_to_unfold(t.into_obj())
+    names::add_to_unfold(d, decl_name)
 }
 
 /// `SimpTheorems.addLetDeclToUnfold d fvarId`.
@@ -1315,7 +1215,7 @@ pub fn is_let_decl_to_unfold(d: &SimpTheorems, fvar_id: &lean_types::lean::expr:
 /// `SimpTheorems.isLemma d thmId`.
 #[lean_obj::lean_export("Lean.Meta.SimpTheorems.isLemma", boxed)]
 pub fn is_lemma(d: &SimpTheorems, thm_id: &Origin) -> bool {
-    lemma_names_contains(d, thm_id)
+    names::is_lemma(d, thm_id)
 }
 
 /// `SimpTheorems.registerDeclToUnfoldThms d declName eqThms`.
@@ -1324,9 +1224,7 @@ pub fn register_decl_to_unfold_thms(
     decl_name: &Name,
     eq_thms: LArray<Name>,
 ) -> SimpTheorems {
-    let (d, t) = take_to_unfold_thms(d);
-    let t = t.insert(decl_name.clone(), eq_thms);
-    d.with_to_unfold_thms(t.into_obj())
+    names::add_to_unfold_by(d, decl_name, eq_thms)
 }
 
 /// `SimpTheorems.erase d thmId` in `MetaM`.
@@ -1410,9 +1308,7 @@ pub(crate) fn erase_attr_m(
 pub fn add_simp_entry(d: SimpTheorems, e: &SimpEntry) -> SimpTheorems {
     match e.view() {
         SimpEntryView::Thm { a0 } => add_simp_theorem(d, a0),
-        SimpEntryView::ToUnfold { a0 } => add_decl_to_unfold_core(d, a0),
-        SimpEntryView::ToUnfoldThms { a0, a1 } => register_decl_to_unfold_thms(d, a0, a1.clone()),
-        _ => d,
+        _ => names::add_entry(d, e),
     }
 }
 
