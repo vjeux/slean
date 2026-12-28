@@ -1583,7 +1583,7 @@ run_cmd liftCoreM do
 theorem n# (x : Nat) : x + # = x + # := rfl
 
 --! case a program's own structure with the shape of a module's data
---! kept
+--! needn't
 --! file A.lean
 def g (l : List Nat) : Nat := l.length
 --! file B.lean

@@ -285,7 +285,7 @@ theorem two (n : Nat) (h : n = 2) : n + 1 = 3 := other h
 where other {n : Nat} (h : n = 2) : n + 1 = 3 := by cases h; rfl
 
 --! case a helper of the proof's that comes with the new one, and nobody asks for its name
---! kept
+--! needn't
 --! file A.lean
 theorem two (n : Nat) (h : n = 2) : n + 1 = 3 := by subst h; rfl
 --! file B.lean
