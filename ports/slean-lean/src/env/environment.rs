@@ -52,23 +52,24 @@ pub(crate) fn ext_key<T: Value>(ext: &EnvExtension<T>) -> Fp {
     let Some(idx) = ext.idx().to_small().filter(|&i| i < 1 << 16) else {
         return keyed::ext_fp(&env_ext_name(ext));
     };
+    let known = KEYS.with_fresh(|keys| keys.borrow().get(idx).copied().flatten());
+    if let Some(fp) = known {
+        return fp;
+    }
+    let all = env_extensions();
+    let Some(name) = all.get(idx).map(env_ext_name) else {
+        return keyed::ext_fp(&env_ext_name(ext));
+    };
+    let before = all.iter().take(idx).filter(|e| env_ext_name(*e) == name);
+    let fp = keyed::ext_fp(&name).wrapping_add(before.count() as Fp);
     KEYS.with_fresh(|keys| {
-        if let Some(Some(fp)) = keys.borrow().get(idx) {
-            return *fp;
-        }
-        let all = env_extensions();
-        let Some(name) = all.get(idx).map(env_ext_name) else {
-            return keyed::ext_fp(&env_ext_name(ext));
-        };
-        let before = all.iter().take(idx).filter(|e| env_ext_name(*e) == name);
-        let fp = keyed::ext_fp(&name).wrapping_add(before.count() as Fp);
         let mut keys = keys.borrow_mut();
         if keys.len() <= idx {
             keys.resize(idx + 1, None);
         }
         keys[idx] = Some(fp);
-        fp
-    })
+    });
+    fp
 }
 
 /// Whether what adds an entry to `ext` is the function that it was registered with. A program can give another one, in a copy of the
@@ -5078,9 +5079,12 @@ impl StatesSince {
     /// Keeps `now`, made of `from`. (No lock is held while it's made: that needs what's made of its parts.)
     fn keep<T: Value>(&self, from: &impl Value, now: T) -> T {
         let its = [from.as_obj(), now.as_obj()].map(|o| lean_obj::Shared::new(o.clone()));
-        let mut made = self.made.lock().unwrap_or_else(|e| e.into_inner());
-        made.get_or_insert_with(Made::default)
-            .insert(from.as_obj().addr(), its);
+        // (another thread may have made one, too, which goes: a free of a region waits for that, spec 003 FR17)
+        regions::reading(|| {
+            let mut made = self.made.lock().unwrap_or_else(|e| e.into_inner());
+            made.get_or_insert_with(Made::default)
+                .insert(from.as_obj().addr(), its);
+        });
         now
     }
 
@@ -5271,21 +5275,24 @@ static MADE_OF: lean_obj::session::SessionLocal<
 
 /// `v`, a value just realized for a constant of the file, was made of `of`.
 fn note_made_of(v: &Obj, of: std::sync::Arc<slean_record::Noted>) {
-    let mut gone = Vec::new();
-    MADE_OF.with(|all| {
-        let mut all = all.lock().unwrap_or_else(|e| e.into_inner());
-        let all = all.get_or_insert_with(MadeOf::new);
-        if all.len().is_power_of_two() {
-            // (those that nothing else has any more)
-            gone.extend(
-                all.extract_if(|_, (v, _)| v.get().is_likely_unshared())
-                    .map(|(_, x)| x),
-            );
-        }
-        gone.extend(all.insert(v.addr(), (lean_obj::Shared::new(v.clone()), of)));
+    // (what goes, and what's asked whether anybody else has it, may lie in a region that another thread frees: that waits, spec 003 FR17)
+    regions::reading(|| {
+        let mut gone = Vec::new();
+        MADE_OF.with(|all| {
+            let mut all = all.lock().unwrap_or_else(|e| e.into_inner());
+            let all = all.get_or_insert_with(MadeOf::new);
+            if all.len().is_power_of_two() {
+                // (those that nothing else has any more)
+                gone.extend(
+                    all.extract_if(|_, (v, _)| v.get().is_likely_unshared())
+                        .map(|(_, x)| x),
+                );
+            }
+            gone.extend(all.insert(v.addr(), (lean_obj::Shared::new(v.clone()), of)));
+        });
+        // (behind the lock)
+        drop(gone);
     });
-    // (after the lock: a value's end may run code)
-    drop(gone);
 }
 
 /// What the value `v` was made of, if that was noted ([`note_made_of`]).

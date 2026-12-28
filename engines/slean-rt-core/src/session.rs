@@ -1803,6 +1803,7 @@ impl<T: Default + Send + Sync + 'static> Default for SessionLocal<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use slean_base::session_cache::Fresh as _;
 
     slean_base::session_cache! {
         /// A test cache: the numbers pushed on this thread for the bound session.
@@ -1811,11 +1812,11 @@ mod tests {
     }
 
     fn pushed() -> Vec<u64> {
-        PUSHED.with(|c| c.fresh().borrow().clone())
+        PUSHED.with_fresh(|c| c.borrow().clone())
     }
 
     fn push(n: u64) {
-        PUSHED.with(|c| c.fresh().borrow_mut().push(n));
+        PUSHED.with_fresh(|c| c.borrow_mut().push(n));
     }
 
     /// spec 003 FR22: a session cache keeps its value while the thread runs one session's work,
@@ -1823,7 +1824,7 @@ mod tests {
     #[test]
     fn session_caches_start_over_in_each_session() {
         push(1);
-        LAST.with(|c| c.fresh().set(1));
+        LAST.with_fresh(|c| c.set(1));
         assert_eq!(pushed(), [1]);
         let (a, b) = (Session::new(), Session::new());
         assert_eq!(
@@ -1831,7 +1832,7 @@ mod tests {
                 let fresh = pushed();
                 push(2);
                 push(3);
-                (fresh, pushed(), LAST.with(|c| c.fresh().get()))
+                (fresh, pushed(), LAST.with_fresh(|c| c.get()))
             }),
             Ok((vec![], vec![2, 3], 7))
         );

@@ -133,9 +133,14 @@ fn is_noted((number, field): (u32, u32), o: &Obj) -> bool {
 
 /// spec 043 FR20: the interpreter and compiled code tell of a read only where the object holds what its structure is known by. So each object whose read is noted
 /// must hold that: each structure, and all that one gets by putting something else into one field of it. An object that is noted and not told of would be a read
-/// that a command made and nobody knows of: an old answer after an edit.
+/// that a command made and nobody knows of: an old answer after an edit. (In a process of its own: where entries of a module wait to be built, as other tests leave
+/// them, a read of the extensions' states asks for the list of all extensions, and nobody has initialized that here.)
 #[test]
 fn what_a_structure_is_known_by_is_what_is_asked_of_it() {
+    if !crate::goes_on_alone("env_raw_fields::what_a_structure_is_known_by_is_what_is_asked_of_it")
+    {
+        return;
+    }
     let (structures, others) = (structures(), others());
     let all: Vec<_> = [For::All, For::Recording]
         .into_iter()

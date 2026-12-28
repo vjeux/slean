@@ -38,9 +38,9 @@ walks both ways and compares, and looks at every object of that memory for its k
 | `Made`: the reader runs in it | `ports/slean-lean/src/env/pack_read.rs` `PackMat::with` | `f47c5453` |
 | `Made`: each kind of value | `ports/slean-lean/src/env/pack_read.rs` `Builder::value` | `c1464bab` |
 | `Made`: what a value holds | `ports/slean-lean/src/env/pack_read.rs` `Builder::obj` | `420e7805` |
-| `Made`: a module's parts | `ports/slean-lean/src/env/pack_read.rs` `PackMat::parts_of_range` | `1a03e304` |
+| `Made`: a module's parts | `ports/slean-lean/src/env/pack_read.rs` `PackMat::parts_of_range` | `0fccab3e` |
 | `Made`: a constant | `ports/slean-lean/src/env/pack_read.rs` `Builder::constant` | `db4b6000` |
-| `Made`: the list of a module's parts | `ports/slean-lean/src/env/pack_read.rs` `extend_kept` | `52e5f755` |
+| `Made`: the list of a module's parts | `ports/slean-lean/src/env/pack_read.rs` `extend_kept` | `fb05d932` |
 | `Made`: the maps of constants, where they stay | `engines/slean-olean-abi/src/import.rs` `build_maps` | `4f2c37bb` |
 | the same: their arrays | `engines/slean-olean-abi/src/import.rs` `Memory::map` | `c7ffa874` |
 | the same: their cells | `engines/slean-olean-abi/src/import.rs` `new_cell` | `8c62d328` |
@@ -64,7 +64,7 @@ walks both ways and compares, and looks at every object of that memory for its k
 | the same: where it's allocated | `engines/lean-obj/src/obj.rs` `Obj::of_ctor` | `989e5c12` |
 | `Made`: a constant's terms, or their addresses | `ports/slean-lean/src/env/pack_read.rs` `OfConstant::expr` | `8aaee456` |
 | `Made`: a constant's object | `ports/slean-leanobj/src/decl.rs` `constant_obj` | `5436353b` |
-| `Made`: entries, now or later | `ports/slean-lean/src/env/pack_read.rs` `Builder::entries` | `0a5275fd` |
+| `Made`: entries, now or later | `ports/slean-lean/src/env/pack_read.rs` `Builder::entries` | `8522d728` |
 | `Made`: those that come later | `ports/slean-lean/src/env/pack_read.rs` `Builder::elements` | `a37f4e03` |
 -/
 

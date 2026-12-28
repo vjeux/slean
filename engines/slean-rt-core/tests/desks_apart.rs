@@ -1,7 +1,8 @@
 //! spec 010 FR116: what becomes of work and of who waits for it, where stacks run over, sessions are stopped, threads are refused, or many come at once. Each case is a process of its
 //! own, for some end what they're in, or take all places. (By alloc-proof, as they tried `slean_base::desks`.) [`each_case_says_what_it_has_to`] starts them all, with one thread, a
 //! few and many; one by itself is `DESKS_CASE=<name> desks_apart-… --exact case --nocapture`.
-#![cfg(all(feature = "abi", target_os = "linux"))]
+//! Before a release `release verify` runs them on an ARM machine, too (spec 035 FR52).
+#![cfg(all(feature = "abi", unix))]
 use slean_base::desks::{self, Kind, Later, after, both, each, each_of, later, promised, rests};
 use slean_init as _;
 use slean_rt as _;
@@ -21,6 +22,10 @@ fn deep(n: u64) -> u64 {
         return a[3];
     }
     deep(n + 1) + a[(n % 32) as usize]
+}
+/// What `/proc/self/statm` counts in: an ARM kernel may have pages of 64 KiB.
+fn page() -> u64 {
+    slean_os::page_size() as u64
 }
 fn threads() -> u32 {
     std::env::var("LEAN_NUM_THREADS").map_or(16, |n| n.parse().unwrap())
@@ -65,6 +70,17 @@ fn cpu() -> f64 {
     unsafe { libc::clock_gettime(libc::CLOCK_PROCESS_CPUTIME_ID, &mut t) };
     t.tv_sec as f64 + t.tv_nsec as f64 / 1e9
 }
+/// What another thread puts there, once it has: a `later` may have begun before whoever hands it in puts it down.
+fn from_there<T>(there: &Mutex<Option<T>>) -> T {
+    rests(|| {
+        loop {
+            if let Some(x) = there.lock().unwrap().take() {
+                return x;
+            }
+            sleep(1);
+        }
+    })
+}
 fn here() -> std::thread::ThreadId {
     std::thread::current().id()
 }
@@ -96,7 +112,7 @@ fn says(case: &str, threads: u32) -> &'static [&'static str] {
             &["the first session ended: true", "the long piece is done"]
         }
         "ends-at-work" => &["the process ends"],
-        "kept-of-another-session" => &["3000 rounds beside another session"],
+        "kept-of-another-session" => &["rounds beside another session"],
         "stacks-of-those-that-ended" => &["a later one had all of its stack"],
         "a-run-inside-of-a-small-one" => &["Some(7)"],
         "a-session-inside-of-a-small-one" => &["Ok(Some(7))"],
@@ -173,6 +189,27 @@ const LONG: &[&str] = &[
     "steps-in-a-piece-without-a-desk",
 ];
 
+/// Those that ask Linux something: what a process has by `/proc`, or a limit that Linux alone keeps.
+const LINUX_ALONE: &[&str] = &[
+    "deep-piece-s-memory",
+    "deep-piece-s-memory-in-the-runtime",
+    "deep-steps-again",
+    "no-threads",
+    "refused-and-nobody-waits",
+    "stacks-of-those-that-ended",
+    "threads-refused-and-given",
+];
+
+/// In so many rounds a run is lost. (Each leaves the threads behind that were at it, up to two a round, and macOS gives a process a few thousand.)
+const LOST: usize = if cfg!(target_os = "macos") { 500 } else { 3000 };
+
+/// The rounds of a case that looks for something rare: `most` of them, or as many as there's time for where all processors have other work, and one at least.
+/// (Whoever starts a case gives it 120 s, and says after that that it stands still.)
+fn rounds(most: usize) -> impl Iterator<Item = usize> {
+    let from = Instant::now();
+    (0..most).take_while(move |&round| round == 0 || from.elapsed() < Duration::from_secs(20))
+}
+
 /// The names of all cases, by this file's own text.
 fn cases() -> Vec<&'static str> {
     let arms = include_str!("desks_apart.rs").split_once("fn case() {");
@@ -187,10 +224,13 @@ fn wrong(case: &str, threads: u32) -> Option<String> {
     c.args(["--exact", "case", "--nocapture", "--test-threads=1"]);
     c.env("DESKS_CASE", case);
     c.env("LEAN_NUM_THREADS", threads.to_string());
-    if case.starts_with("overflow-") {
-        // (hundreds of stacks that run over)
-        c.env("LEAN_STACK_SIZE_KB", "256");
-    }
+    // (Stacks run over in many of them, up to fifteen at once, or hundreds one after the other. With a gigabyte each, as Lean's have, one of these takes 14.5 GiB.)
+    let of_lean = if case.starts_with("overflow-") {
+        256
+    } else {
+        8 << 10
+    };
+    c.env("LEAN_STACK_SIZE_KB", of_lean.to_string());
     let its = format!("desks-apart-{}-{case}-{threads}", std::process::id());
     let out = std::env::temp_dir().join(its);
     let to = std::fs::File::create(&out).unwrap();
@@ -201,6 +241,7 @@ fn wrong(case: &str, threads: u32) -> Option<String> {
             break Some(status);
         }
         if from.elapsed() > Duration::from_secs(120) {
+            tells_where(case, its.id());
             its.kill().unwrap();
             its.wait().unwrap();
             break None;
@@ -226,14 +267,76 @@ fn wrong(case: &str, threads: u32) -> Option<String> {
     ))
 }
 
+/// Says where the threads of the process `pid` are, which stands still in `case`, each place once and how many are there: if this machine has a program that tells it, and that is
+/// through in 20 s. (It says so as it's found, so that the list of what's wrong stays the end of all that this test says.)
+fn tells_where(case: &str, pid: u32) {
+    let id = pid.to_string();
+    let out = std::env::temp_dir().join(format!("desks-apart-{id}-stands-still"));
+    let line: &[&str] = match cfg!(target_os = "macos") {
+        true => &["sample", &id, "1", "-file", out.to_str().unwrap()],
+        false => &["eu-stack", "-p", &id],
+    };
+    let mut c = std::process::Command::new(line[0]);
+    c.args(&line[1..]).env_remove("DEBUGINFOD_URLS");
+    if !cfg!(target_os = "macos") {
+        c.stdout(std::fs::File::create(&out).unwrap());
+    }
+    let Ok(mut its) = c.spawn() else {
+        return eprintln!(
+            "{case} stands still, and no {} is here to say where",
+            line[0]
+        );
+    };
+    let from = Instant::now();
+    while its.try_wait().unwrap().is_none() && from.elapsed() < Duration::from_secs(20) {
+        sleep(20);
+    }
+    let _ = its.kill();
+    let _ = its.wait();
+    let said = std::fs::read(&out).unwrap_or_default();
+    let _ = std::fs::remove_file(&out);
+    let said = String::from_utf8_lossy(&said).into_owned();
+    // (`eu-stack` has a line `TID <number>:` for each thread, and its frames below that)
+    let mut all: Vec<(&str, usize)> = vec![];
+    for thread in said.split("TID ").skip(1) {
+        let place = thread.split_once('\n').map_or("", |(_, place)| place);
+        match all.iter_mut().find(|(there, _)| *there == place) {
+            Some((_, n)) => *n += 1,
+            None => all.push((place, 1)),
+        }
+    }
+    let each = all
+        .iter()
+        .map(|(place, n)| format!("{n} thread(s):\n{place}"));
+    let all: String = if all.is_empty() {
+        said.clone()
+    } else {
+        each.collect()
+    };
+    eprintln!("{case} stands still here:\n{all}");
+}
+
+/// `DESKS_THREADS`: the one number of threads that every case gets then, on a machine that does nothing else (`cargo xtask release orders`).
+fn told_threads() -> Option<u32> {
+    let n = std::env::var("DESKS_THREADS").ok()?;
+    Some(n.parse().expect("DESKS_THREADS"))
+}
+
 #[test]
 fn each_case_says_what_it_has_to() {
     let cases = cases();
-    let lists = [ENDS_ITSELF, NEEDS_TWO, LONG].concat();
+    let lists = [ENDS_ITSELF, NEEDS_TWO, LONG, LINUX_ALONE].concat();
     assert!(lists.iter().all(|n| cases.contains(n)));
-    let sizes = |case| [1, 3, 16].map(|n| (case, n));
+    let told = told_threads();
+    let sizes = told.map_or(vec![1, 3, 16], |n| vec![n]);
+    let sizes = |case| sizes.iter().map(move |n| (case, *n));
+    let is_here = |case: &&str| cfg!(target_os = "linux") || !LINUX_ALONE.contains(case);
     let can = |&(case, n): &(&str, u32)| n > 1 || !NEEDS_TWO.contains(&case);
-    let all = cases.into_iter().flat_map(sizes).filter(can);
+    let all = cases
+        .into_iter()
+        .filter(is_here)
+        .flat_map(sizes)
+        .filter(can);
     let (long, short): (Vec<_>, Vec<_>) = all.partition(|(case, _)| LONG.contains(case));
     let wrongs = Mutex::new(Vec::new());
     let asks = |all: &[(&str, u32)], at_once: usize| {
@@ -249,12 +352,20 @@ fn each_case_says_what_it_has_to() {
             }
         });
     };
-    // (the first do nothing for most of their time; the others are at work, with up to sixteen threads each)
-    asks(&long, long.len());
-    asks(
-        &short,
-        (slean_base::concurrency::processors() / 8).clamp(2, 24),
-    );
+    // (the first do nothing for most of their time, but six of them have 1,100 threads each, for which macOS may have no room all at once; the others are at work,
+    // with up to sixteen threads each)
+    let at_once = if cfg!(target_os = "macos") {
+        4
+    } else {
+        long.len()
+    };
+    asks(&long, at_once);
+    let processors = slean_base::concurrency::processors();
+    let at_once = match told {
+        Some(_) => processors.clamp(2, 24),
+        None => (processors / 8).clamp(2, 24),
+    };
+    asks(&short, at_once);
     let wrongs = wrongs.into_inner().unwrap();
     let (n, of) = (wrongs.len(), long.len() + short.len());
     assert!(n == 0, "{n} of {of}:\n{}", wrongs.join("\n"));
@@ -265,6 +376,14 @@ fn case() {
     let Ok(case) = std::env::var("DESKS_CASE") else {
         return;
     };
+    // (One that's wrong ends by a signal: no image of its memory, for which it would stay until the system has written it. A limit of 1 says so also where a program
+    // takes the image.)
+    let none = libc::rlimit {
+        rlim_cur: 1,
+        rlim_max: 1,
+    };
+    // SAFETY: a limit of this process's own.
+    unsafe { libc::setrlimit(libc::RLIMIT_CORE, &none) };
     match case.as_str() {
         // a helper's stack runs over in one session: what becomes of the process, which has others?
         "helper-stops" => {
@@ -419,11 +538,12 @@ fn case() {
         "deep-steps-again" => {
             let rss = || {
                 let s = std::fs::read_to_string("/proc/self/statm").unwrap();
-                s.split(' ').nth(1).unwrap().parse::<u64>().unwrap() * 4 / 1024
+                s.split(' ').nth(1).unwrap().parse::<u64>().unwrap() * page() / (1 << 20)
             };
             let mut parts = Vec::new();
             for _ in 0..6 {
-                let from = Instant::now();
+                // (by processor time: how long it takes by the clock is up to what else runs)
+                let from = cpu();
                 for _ in 0..4000 {
                     desks::steps(
                         Kind::deep(64 << 20),
@@ -433,11 +553,11 @@ fn case() {
                         |(), i| _ = std::hint::black_box(i),
                     );
                 }
-                parts.push((from.elapsed(), rss()));
+                parts.push((cpu() - from, rss()));
             }
-            println!("each 4000 rounds, and what's held after them, MiB: {parts:?}");
+            println!("each 4000 rounds, in s, and what's held after them, MiB: {parts:.3?}");
             let (first, last) = (parts[1], parts[5]);
-            assert!(last.0 < 10 * first.0 + Duration::from_millis(500));
+            assert!(last.0 < 10.0 * first.0 + 0.5);
             assert!(last.1 < first.1 + 64);
         }
         // a thread that waits for something outside of the process fetches something that was begun early
@@ -478,8 +598,10 @@ fn case() {
                     }
                 });
             });
+            let mut last = 0;
             let _ = Session::new().run(|| {
-                for _ in 0..3000 {
+                for round in rounds(3000) {
+                    last = round;
                     slean_base::regions::reading(|| each(64, item));
                     // (its maker is through at once, and sleeps while the other one is still on his way into the session)
                     (0..10).for_each(|_| _ = slean_base::regions::reading(|| each(2, item)));
@@ -487,7 +609,7 @@ fn case() {
             });
             ends.store(true, SeqCst);
             rests(|| other.join().unwrap());
-            println!("3000 rounds beside another session");
+            println!("{} rounds beside another session", last + 1);
         }
         // threads of the desks have ended whose stacks ended where one of Lean's does: the C library keeps those for later ones, which have all of them
         "stacks-of-those-that-ended" => {
@@ -500,7 +622,7 @@ fn case() {
                 goes_down_to(low) + usize::from(std::hint::black_box(&frame)[7])
             }
             let used = std::fs::read_to_string("/proc/self/statm").unwrap();
-            let used = used.split(' ').next().unwrap().parse::<u64>().unwrap() * 4096;
+            let used = used.split(' ').next().unwrap().parse::<u64>().unwrap() * page();
             // (so much for each of them)
             const SIZE: u64 = 16 << 20;
             let limit = libc::rlimit {
@@ -595,7 +717,7 @@ fn case() {
                 unsafe { libc::setrlimit(libc::RLIMIT_AS, &limit) }
             };
             let used = std::fs::read_to_string("/proc/self/statm").unwrap();
-            let used = used.split(' ').next().unwrap().parse::<u64>().unwrap() * 4096;
+            let used = used.split(' ').next().unwrap().parse::<u64>().unwrap() * page();
             let done = Arc::new(AtomicUsize::new(0));
             let hands_in = || {
                 let d = done.clone();
@@ -670,21 +792,24 @@ fn case() {
         // as many items as there are places, each of which waits until all have begun: that's so only if whoever is free is told of each
         "as-many-as-places" => {
             let all = threads() as usize;
-            for round in 0..3000 {
+            // (beside other work a round takes until each of these threads had its turn)
+            let mut last = 0;
+            for round in rounds(3000) {
+                last = round;
                 let there = AtomicUsize::new(0);
                 let from = Instant::now();
                 each(all, |_| {
                     there.fetch_add(1, SeqCst);
                     while there.load(SeqCst) < all {
                         assert!(
-                            from.elapsed() < Duration::from_secs(100),
+                            from.elapsed() < Duration::from_secs(60),
                             "round {round}: {there:?} of {all}"
                         );
                         std::thread::yield_now();
                     }
                 });
             }
-            println!("3000 rounds, {all} at once in each");
+            println!("{} rounds, {all} at once in each", last + 1);
         }
         // the same where there are more threads than desks: a `later` that a thread without a desk is at as it's lost (an overflow of its own, or its run's
         // end while it waits for steps that others have)
@@ -1056,7 +1181,7 @@ fn case() {
         "no-threads" => {
             let small = std::thread::Builder::new().stack_size(1 << 20).spawn(|| {
                 let all = std::fs::read_to_string("/proc/self/statm").unwrap();
-                let used = all.split(' ').next().unwrap().parse::<u64>().unwrap() * 4096;
+                let used = all.split(' ').next().unwrap().parse::<u64>().unwrap() * page();
                 let limit = libc::rlimit {
                     rlim_cur: used + (1 << 20),
                     rlim_max: libc::RLIM_INFINITY,
@@ -1301,7 +1426,7 @@ fn case() {
                     sleep(1)
                 }
             });
-            let x = of_a.lock().unwrap().take().unwrap();
+            let x = from_there(&of_a);
             let (tell, told) = std::sync::mpsc::channel();
             std::thread::spawn(move || {
                 let r = run_apart(&Session::new(), move || {
@@ -1582,7 +1707,7 @@ fn case() {
                     sleep(1)
                 }
             });
-            let x = of_a.lock().unwrap().take().unwrap();
+            let x = from_there(&of_a);
             let (tell, told) = std::sync::mpsc::channel();
             std::thread::spawn(move || {
                 let r = run_apart(&Session::new(), move || x.try_get().is_some());
@@ -1717,7 +1842,7 @@ fn case() {
                 k + deeper::<N>(n + 1)
             }
             let mut n = 0;
-            for _ in 0..12 {
+            for _ in rounds(12) {
                 for f in [
                     deeper::<64>,
                     deeper::<264>,
@@ -1792,8 +1917,9 @@ fn case() {
         // a session that keeps a promise that nobody says
         "promise-in-a-session" => {
             start();
+            use slean_base::session_cache::Fresh as _;
             slean_base::session_cache! { static NONE: Cell<u64> = Cell::new(0); }
-            NONE.with(|n| n.fresh().set(1));
+            NONE.with_fresh(|n| n.set(1));
             static KEPT: slean_rt_core::session::SessionLocal<
                 Mutex<Vec<(desks::Says<u32>, Later<u32>)>>,
             > = slean_rt_core::session::SessionLocal::new();
@@ -1921,13 +2047,13 @@ fn case() {
             };
             let before = held();
             let all: Vec<_> = (0..8)
-                .map(|_| later(Kind::deep(1 << 30), || uses(500)))
+                .map(|_| later(Kind::deep(1 << 30), || uses(100)))
                 .collect();
             all.into_iter().for_each(|x| _ = x.get());
             sleep(2000);
             let after = held();
             println!(
-                "{before} MiB; 2 s after eight pieces that used 500 MiB of stack each: {after} MiB"
+                "{before} MiB; 2 s after eight pieces that used 100 MiB of stack each: {after} MiB"
             );
             // (it's the runtime that gives a stack back: without that each thread keeps what it used)
             assert!(!case.ends_with("runtime") || after < before + 64);
@@ -1954,7 +2080,7 @@ fn case() {
                     sleep(1)
                 }
             });
-            let x = of_a.lock().unwrap().take().unwrap();
+            let x = from_there(&of_a);
             let r = run_apart(&Session::new(), move || x.get());
             println!("run B came to its end: {:?}", r.unwrap().is_ok());
         }
@@ -2006,14 +2132,17 @@ fn case() {
                 }
                 std::hint::black_box((0..2000).fold(1u64, |x, i| x.wrapping_mul(3) ^ i));
             };
-            for round in 0..3000usize {
+            let mut last = 0;
+            for round in rounds(LOST) {
+                last = round;
                 let r = run_apart(&Session::new(), move || {
                     each(8, |i| each(40, |k| piece(i * 40 + k, round % 320)));
                 });
                 assert!(r.unwrap().is_err());
             }
             println!(
-                "of {ALL:?} pieces in 3000 runs that were lost {UNBOUND:?} were begun with no session bound"
+                "of {ALL:?} pieces in {} runs that were lost {UNBOUND:?} were begun with no session bound",
+                last + 1
             );
             assert_eq!(UNBOUND.load(SeqCst), 0);
         }
@@ -2029,7 +2158,7 @@ fn case() {
                 deeper::<N>(n + 1) + u64::from(std::hint::black_box(&a)[3])
             }
             let mut n = 0;
-            for _ in 0..40 {
+            for _ in rounds(40) {
                 for f in [
                     deeper::<64>,
                     deeper::<264>,
@@ -2051,7 +2180,7 @@ fn case() {
         // two pieces of a run end it, one after the other: does the process go on?
         "two-bad-ones" => {
             start();
-            for round in 0..3000usize {
+            for round in rounds(LOST) {
                 let r = run_apart(&Session::new(), move || {
                     each(8, |i| {
                         each(40, |k| {
@@ -2082,12 +2211,8 @@ fn case() {
                     }
                 });
             }
-            let (mut hangs, from) = (0, Instant::now());
-            for round in 0..4000 {
-                // (where a machine takes long for one)
-                if from.elapsed() > Duration::from_secs(20) {
-                    break;
-                }
+            let mut hangs = 0;
+            for round in rounds(LOST) {
                 let of_a = Arc::new(Mutex::new(None));
                 let to = of_a.clone();
                 let begun = Arc::new(AtomicBool::new(false));

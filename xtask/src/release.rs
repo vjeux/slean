@@ -1150,6 +1150,10 @@ fn build(args: &Args) -> Result<(), String> {
             build_starter_test(&root, &out, platform)?;
         }
     }
+    // spec 035 FR52: and what its threads are tested with there.
+    if crate::orders::is_for(platform) {
+        build_orders(&root, &out, platform)?;
+    }
     // spec 035 FR9: the platform's bootstrapper (spec 035 FR19), beside the archive.
     let boot = build_bootstrapper(&root, &out, platform)?;
     eprintln!(
@@ -1500,7 +1504,9 @@ fn build_starter_test(root: &Path, out: &Path, platform: Platform) -> Result<(),
     let (mut cargo, _) = cargo_for(root, platform)?;
     cargo.args(["test", "--release", "-p", "slean-start", "--test", "start"]);
     cargo.args(["--no-run", "--target", platform.triple()]);
-    let made = cargo.arg("--message-format=json").output();
+    let made = cargo
+        .arg("--message-format=json-render-diagnostics")
+        .output();
     let made = made.map_err(|e| format!("cargo test -p slean-start --no-run: {e}"))?;
     let program = String::from_utf8_lossy(&made.stdout)
         .lines()
@@ -1522,6 +1528,11 @@ fn build_starter_test(root: &Path, out: &Path, platform: Platform) -> Result<(),
         &program,
         &out.join(crate::elsewhere::starter_test_name(platform)),
     )
+}
+
+/// spec 035 FR52: the tests of what threads read of one another without a lock, compiled for an ARM platform, in `out`: `release verify` runs them there.
+fn build_orders(root: &Path, out: &Path, platform: Platform) -> Result<(), String> {
+    crate::orders::build(out, platform, || Ok(cargo_for(root, platform)?.0))
 }
 
 /// Cargo, to compile for `platform` in the tree at `root`, and the directory that it does so in.
@@ -3625,7 +3636,7 @@ fn verify(args: &Args) -> Result<(), String> {
         u.symlinks,
         u.bytes >> 20
     ));
-    let (manifest, notes) = check_unpacked(&dest, &tag, platform)?;
+    let (manifest, mut notes) = check_unpacked(&dest, &tag, platform)?;
     steps.push("ok: toolchain contents, run paths and libraries, no build-machine path".into());
     let (smoke_steps, hidden) = if args.has("no-hide") {
         (smoke(&dest, &work, args.has("emulated"), None)?, vec![])
@@ -3681,6 +3692,22 @@ fn verify(args: &Args) -> Result<(), String> {
              017 FR52, FR53)",
             slean_pack::install::CORE
         ));
+    }
+    // spec 035 FR52: what x86 processors can't show, on the one that this archive is for.
+    if crate::orders::is_for(platform) {
+        let tests = archive.with_file_name(crate::orders::name(platform));
+        let (dir, home) = (work.join("orders"), work.join("home"));
+        let said = match args.has("emulated") {
+            true => crate::orders::looked_at(&tests, &dir),
+            false => {
+                let minutes = crate::orders::MINUTES;
+                crate::orders::verified(&tests, &dir, &dest, &home, minutes)
+            }
+        };
+        let said = said.map_err(|e| with_passed(&steps, e))?;
+        let (ok, others): (Vec<_>, Vec<_>) = said.into_iter().partition(|s| s.starts_with("ok"));
+        steps.extend(ok);
+        notes.extend(others);
     }
     // spec 035 FR9: the bootstrapper beside the archive installs it, as a user's would from the
     // release (its assets copied into a directory with their SHA256SUMS), then runs.
@@ -4736,7 +4763,7 @@ fn llvm_release_name(version: &str, os: &str, arch: &str) -> Result<String, Stri
 }
 
 /// The flags of `release`'s subcommands that take a value.
-const FLAGS: [&str; 36] = [
+const FLAGS: [&str; 37] = [
     "tag",
     "main",
     "repair",
@@ -4766,6 +4793,7 @@ const FLAGS: [&str; 36] = [
     "merge",
     "published",
     "starter-test",
+    "minutes",
     "gate",
     "gates",
     "elab-tests",
@@ -4823,8 +4851,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             let out = Path::new(args.value("out").ok_or("release xtask: --out DIR")?);
             std::fs::create_dir_all(out).map_err(|e| format!("{}: {e}", out.display()))?;
             crate::platform::make_for(platform.informal())?;
-            build_xtask(&util::repo_root(), out, platform).map(|_| ())
+            build_xtask(&util::repo_root(), out, platform)?;
+            match crate::orders::is_for(platform) {
+                true => build_orders(&util::repo_root(), out, platform),
+                false => Ok(()),
+            }
         }
+        "orders" => crate::orders::run(&args),
         "pack-training" => {
             let need = |flag: &str| {
                 args.value(flag)

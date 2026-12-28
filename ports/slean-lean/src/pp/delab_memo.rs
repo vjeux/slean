@@ -65,7 +65,7 @@ pub(crate) fn note() -> slean_base::scoped::PutBack {
         Some(Box::new(move || {
             DEPTH.set(depth);
             if depth == 0 {
-                TABLE.with(RefCell::take);
+                TABLE.with(|t| drop(t.take()));
             }
         }))
     })
@@ -75,8 +75,7 @@ impl Drop for Scope {
     fn drop(&mut self) {
         DEPTH.set(DEPTH.get() - 1);
         if DEPTH.get() == 0 {
-            // (the objects are released outside the table's borrow)
-            drop(TABLE.with(RefCell::take));
+            TABLE.with(|t| drop(t.take()));
         }
     }
 }

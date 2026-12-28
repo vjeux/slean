@@ -17,7 +17,7 @@
 //! its state sits behind an `UnsafeCell` and is never borrowed across a call that can re-enter.
 
 use slean_base::hash::table::by_key;
-use slean_base::session_cache::Fresh as _;
+use slean_base::session_cache::{Fresh as _, SessionCache};
 use slean_base::sync::atomic::{AtomicU64, Ordering};
 use slean_base::sync::{Arc, OnceLock, RwLock};
 use slean_base::toolchain::Toolchain;
@@ -1246,13 +1246,6 @@ slean_base::session_cache! {
         ManuallyDrop::new(RefCell::new(Vec::new()));
 }
 
-/// This thread's interpreters over loaded libraries, out of their cell.
-fn take_libraries() -> Vec<std::rc::Rc<Interp>> {
-    let kept =
-        LIBRARIES.try_with_fresh(|l| l.try_borrow_mut().map(|mut l| std::mem::take(&mut *l)));
-    kept.ok().and_then(Result::ok).unwrap_or_default()
-}
-
 /// spec 015 FR77: runs `f` on this thread's interpreter over the loaded library `number`, for the bound
 /// session: what native code of the library is run by. It may be running already, further up the
 /// stack.
@@ -1387,7 +1380,7 @@ slean_base::session_cache! {
 /// Records `env` as session `s`'s environment ([`session_envs`]), unless it is already.
 fn note_session_env(s: u64, env: &Arc<dyn Env>) {
     let id = env.identity();
-    if NOTED_ENV.with(|n| n.fresh().replace(Some(id))) == Some(id) {
+    if NOTED_ENV.with_fresh(|n| n.replace(Some(id))) == Some(id) {
         return;
     }
     if session_envs()
@@ -1799,8 +1792,8 @@ static FORGOTTEN: AtomicU64 = AtomicU64::new(0);
 
 /// `f` on this thread's copy of the bound session's constants, as of `forgotten` forgettings.
 fn with_known_consts<R>(forgotten: u64, f: impl FnOnce(&mut FxMap<ConstKey, u64>) -> R) -> R {
-    SESSION_CONSTS.with(|c| {
-        let mut c = c.fresh().borrow_mut();
+    SESSION_CONSTS.with_fresh(|c| {
+        let mut c = c.borrow_mut();
         if c.0 != forgotten {
             *c = (forgotten, FxMap::default());
         }
@@ -1925,10 +1918,21 @@ impl StubCodes {
         &mut self.current()[d as usize >> 4 & 15]
     }
 
-    /// The declarations it holds a reference to, given up.
-    fn take(&mut self) -> impl Iterator<Item = Obj> {
-        let codes = std::mem::take(self.current());
-        codes.into_iter().flatten().map(|(d, _)| d)
+    /// Lets go of what was kept here till now: another thread may free a region just now.
+    ///
+    /// # Safety
+    /// Each has a reference to its declaration, which nobody else gives up.
+    unsafe fn lets_go(&self, of: impl IntoIterator<Item = (Obj, Arc<Code>)>) {
+        let of: Vec<_> = of.into_iter().collect();
+        slean_base::regions::letting_go(self.generation, |may_read| {
+            if !may_read {
+                return std::mem::forget(of);
+            }
+            for (d, _) in of {
+                // SAFETY: the caller's.
+                unsafe { abi::lean_dec(d) };
+            }
+        });
     }
 
     /// All it keeps, forgotten first if regions were released since.
@@ -2004,6 +2008,8 @@ pub struct Interp {
     /// Whether it waits for what the file declares ([`Env::waits_for`]): as stock Lean's does on the environment that
     /// its thread runs in, and not on one that was searched for, nor for compiled code's call back.
     waits: Cell<bool>,
+    /// How many regions had been freed when it was made ([`slean_base::regions::generation`]).
+    since: u64,
 }
 
 /// Has an interpreter wait as before once dropped.
@@ -2032,19 +2038,12 @@ slean_base::session_cache! {
         ManuallyDrop::new(RefCell::new(None));
 }
 
-/// This thread's cached interpreter, out of its cell.
-fn take_cached() -> Option<Box<Interp>> {
-    let kept = CACHED.try_with_fresh(|c| c.try_borrow_mut().ok().and_then(|mut c| c.take()));
-    kept.ok().flatten()
-}
-
 /// Drops this thread's cached interpreter: a thread finalizer, run at the end of the thread's Lean
 /// code while the runtime is alive (a dedicated task's thread ends with its task: each one kept
 /// its interpreter, 2.4 KB and the objects it held, until the process exited).
 extern "C" fn drop_cached(_: *mut c_void) {
     CACHED_FINALIZER.with(|r| r.set(false));
-    drop(take_cached());
-    drop(take_libraries());
+    release_thread_interpreter();
 }
 
 /// Has the thread drop its cached interpreters at its end ([`drop_cached`]).
@@ -2060,8 +2059,8 @@ fn register_cache_finalizer() {
 /// its module's, until that worker interpreted for another session, spec 044 OQ2). The thread's
 /// finalizer stays registered, for a later cache.
 pub fn release_thread_interpreter() {
-    drop(take_cached());
-    drop(take_libraries());
+    let _ = CACHED.try_with(SessionCache::clear);
+    let _ = LIBRARIES.try_with(SessionCache::clear);
 }
 
 struct Restore(*const Interp);
@@ -2156,10 +2155,14 @@ fn enter<R>(
     }
     fresh(env, decl, |env| {
         let id = env.identity();
-        // Out of the cell while `f` runs; another environment's interpreter is dropped now.
+        // Out of the cell while `f` runs; another environment's interpreter goes in there.
         let session = abi::session_id();
-        let cached = take_cached()
-            .filter(|i| i.env.identity() == id && i.session == session)
+        let is_its = |i: &Box<Interp>| i.env.identity() == id && i.session == session;
+        let cached = CACHED
+            .with_fresh(|c| {
+                let kept = c.borrow_mut().take();
+                kept.filter(is_its)
+            })
             .unwrap_or_else(|| Box::new(Interp::new(env.owned().unwrap_or(env))));
         if record && session != 0 {
             note_session_env(session, &cached.env);
@@ -2316,6 +2319,7 @@ impl Interp {
             stub_env: Cell::new((0, 0)),
             kept_imports: Cell::new(false),
             waits: Cell::new(true),
+            since: slean_base::regions::generation(),
         }
     }
 
@@ -3401,9 +3405,10 @@ impl Interp {
         unsafe {
             let code = self.env.stub_code(d);
             abi::lean_inc(d);
-            let before = self.st().stubs.at(d).replace((d, code.clone()));
-            if let Some((o, _)) = before {
-                abi::lean_dec(o);
+            let stubs = &mut self.st().stubs;
+            let before = stubs.at(d).replace((d, code.clone()));
+            if before.is_some() {
+                stubs.lets_go(before);
             }
             code
         }
@@ -3447,19 +3452,31 @@ impl Interp {
 }
 
 impl Drop for Interp {
+    /// spec 003 FR17: what it holds goes, or is forgotten where a region was freed since it was made: a declaration, or a constant's value, may lie
+    /// in that. (It may wait in the thread's cache by then, or run to its end after somebody has heard of what it did.)
     fn drop(&mut self) {
-        for d in self.st.get_mut().stubs.take() {
-            // SAFETY: the table's own reference.
-            unsafe { abi::lean_dec(d) };
-        }
-        for s in self.st.get_mut().slots.iter() {
-            if let Some(v) = s.constant
-                && !s.code.ret.is_scalar()
-            {
-                // SAFETY: the cache owned one reference.
-                unsafe { abi::lean_dec(v as Obj) };
+        let st = self.st.get_mut();
+        let held = (
+            std::mem::take(&mut st.stubs.codes),
+            std::mem::take(&mut st.slots),
+        );
+        slean_base::regions::letting_go(self.since, |may_read| {
+            if !may_read {
+                return std::mem::forget(held);
             }
-        }
+            for (d, _) in held.0.iter().flatten() {
+                // SAFETY: the table's own reference.
+                unsafe { abi::lean_dec(*d) };
+            }
+            for s in held.1.iter() {
+                if let Some(v) = s.constant
+                    && !s.code.ret.is_scalar()
+                {
+                    // SAFETY: the cache owned one reference.
+                    unsafe { abi::lean_dec(v as Obj) };
+                }
+            }
+        });
     }
 }
 
@@ -4041,7 +4058,7 @@ mod stub_codes_tests {
         *kept.at(d) = Some((d, code.clone()));
         assert!(kept.get(d).is_some() && kept.get(other).is_none());
         slean_base::regions::count_freed();
-        assert_eq!(kept.take().count(), 0);
+        assert!(kept.current().iter().all(Option::is_none));
         assert!(kept.get(d).is_none());
         assert_eq!(Arc::strong_count(&code), 2, "the function's is forgotten");
     }
@@ -4260,6 +4277,62 @@ mod session_stub_tests {
             assert_eq!((*e).m_rc, 1);
             abi::lean_dec(e);
             abi::lean_dec(o);
+        }
+    }
+
+    /// spec 003 FR17: an interpreter lets go of the declarations that it was called with and of its constants' values, unless a region was freed while
+    /// it ran: they may lie there, in the bytes of another file by now. (Red first: it read and wrote the values' counts.)
+    #[test]
+    fn an_interpreter_forgets_what_it_held_once_a_region_was_freed() {
+        let _turn = alone();
+        let _regions = crate::code::regions_test_lock();
+        abi::load_toolchain(&Toolchain::at(
+            slean_test_env::stock_toolchain().expect("stock Lean's toolchain"),
+        ))
+        .expect("the toolchain's runtime");
+        let f = intern(&Name::from_dotted("fr17Interp.unary"));
+        let env = || ObjEnv {
+            env: abi::lean_box(1) as usize,
+            opts: abi::lean_box(0) as usize,
+            owning: false,
+            only: None,
+            decl_objects: true,
+        };
+        // SAFETY: two fresh objects, alive until the end: one that says which declaration it is, whose code an interpreter is asked for, and one that's a
+        // constant's value, of which the interpreter's slot has a reference.
+        unsafe {
+            let object = || {
+                let o = abi::lean_alloc_ctor(0, 1, 0);
+                abi::lean_ctor_set(o, 0, abi::lean_box(f as usize));
+                o
+            };
+            let (d, value) = (object(), object());
+            let counts = || ((*d).m_rc, (*value).m_rc);
+            let holds_both = || {
+                let i = Interp::new(Arc::new(env()));
+                let code = i.stub_code(d);
+                abi::lean_inc(value);
+                let constant = Slot {
+                    code,
+                    signature: None,
+                    native: None,
+                    constant: Some(value as u64),
+                };
+                i.st().slots.insert(f, constant);
+                i
+            };
+            let i = holds_both();
+            assert_eq!(counts(), (2, 2), "the interpreter's");
+            drop(i);
+            assert_eq!(counts(), (1, 1), "let go of");
+            let i = holds_both();
+            slean_base::regions::count_freed();
+            drop(i);
+            assert_eq!(counts(), (2, 2), "forgotten: no count is touched");
+            for o in [d, value] {
+                abi::lean_dec(o);
+                abi::lean_dec(o);
+            }
         }
     }
 
