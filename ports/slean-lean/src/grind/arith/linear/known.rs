@@ -264,9 +264,9 @@ kinds! {
     Ineq: LIneq, Ineq, ineq_at ineq_obj, ineq_of lean_ineq;
     Eq: LEq, Eqn, eq_at eq_obj, eq_of lean_eq;
     Diseq: LDiseq, Diseq, diseq_at diseq_obj, diseq_of lean_diseq;
-    RingIneq: LRingIneq, RingIneq, ring_ineq_at ring_ineq_obj, ring_ineq_of lean_ring_ineq;
-    RingEq: LRingEq, RingEqn, ring_eq_at ring_eq_obj, ring_eq_of lean_ring_eq;
-    RingDiseq: LRingDiseq, RingDiseq, ring_diseq_at ring_diseq_obj, ring_diseq_of lean_ring_diseq;
+    RingIneq: LRingIneq, RingIneq, ring_ineq_at ring_ineq_obj;
+    RingEq: LRingEq, RingEqn, ring_eq_at ring_eq_obj;
+    RingDiseq: LRingDiseq, RingDiseq, ring_diseq_at ring_diseq_obj;
 }
 
 fn nat(n: &Natural) -> Nat {

@@ -307,22 +307,7 @@ pub fn get_local_theorem_anchors(
     Ok(result)
 }
 
-/// `getNumDigitsForLocalTheoremAnchors goal`.
-#[lean_obj::lean_export("Lean.Meta.Grind.getNumDigitsForLocalTheoremAnchors", boxed)]
-pub fn get_num_digits_for_local_theorem_anchors(
-    m: &mut lean_types::monad::GrindM<'_>,
-    goal: &lean_types::lean::meta::tactic::grind::types::Goal,
-) -> Res<Nat> {
-    use lean_types::lean::meta::tactic::grind::anchor::ExprWithAnchorApi;
-    let anchors: Vec<u64> = get_local_theorem_anchors(m, goal)?
-        .iter()
-        .map(|a| a.anchor())
-        .collect();
-    Ok(Nat::from_u64(num_digits_for_anchors(&anchors) as u64))
-}
-
 /// `getLocalTheoremAnchors`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.getLocalTheoremAnchors", boxed)]
 pub fn entry_get_local_theorem_anchors(
     m: &mut lean_types::monad::GrindM<'_>,
     goal: &lean_types::lean::meta::tactic::grind::types::Goal,

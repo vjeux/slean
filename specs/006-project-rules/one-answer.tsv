@@ -301,7 +301,6 @@ number-cut	ports/slean-lean/src/grind/arith/comm_ring/ring_m.rs	2
 number-cut	ports/slean-lean/src/grind/arith/comm_ring/semiring_m.rs	3
 number-cut	ports/slean-lean/src/grind/arith/linear/model.rs	1
 number-cut	ports/slean-lean/src/grind/arith/linear/of_nat_module.rs	2
-number-cut	ports/slean-lean/src/grind/cases_match.rs	1
 number-cut	ports/slean-lean/src/grind/core.rs	1
 number-cut	ports/slean-lean/src/grind/ctor.rs	2
 number-cut	ports/slean-lean/src/grind/ctor_idx.rs	1
@@ -587,7 +586,6 @@ number-end	ports/slean-lean/src/elab_decl/mutual_inductive.rs	1
 number-end	ports/slean-lean/src/env/attributes/derived.rs	1
 number-end	ports/slean-lean/src/env/keyed_decls_attribute/derived.rs	2
 number-end	ports/slean-lean/src/env/scoped_env_extension/derived.rs	2
-number-end	ports/slean-lean/src/grind/arith/linear/proof.rs	1
 number-end	ports/slean-lean/src/grind/e_match_diagnostics.rs	1
 number-end	ports/slean-lean/src/meta/generic/derived.rs	1
 number-end	ports/slean-lean/src/meta/k_expr_map/derived.rs	1

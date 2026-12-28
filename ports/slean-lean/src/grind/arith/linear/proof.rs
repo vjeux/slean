@@ -787,7 +787,6 @@ fn in_context(
 }
 
 /// `toContextExpr vars`: the variables' `RArray` over the structure's type (its `zero` when there are none).
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.toContextExpr", lends = [0], boxed)]
 pub fn to_context_expr(m: &mut LinearM<'_>, vars: &LArray<Expr>) -> Res<Expr> {
     let s = get_struct(m)?;
     let vars: Vec<Expr> = vars.iter().cloned().collect();
@@ -977,37 +976,6 @@ pub(super) fn decisions(h: &Unsat) -> (Vec<FVarId>, usize) {
     (found, seen.len())
 }
 
-/// `mkLetOfMap m e varPrefix varType toExpr` (Grind/ProofUtil.lean): the map's declarations
-/// abstracted out of `e` and bound by `let`s, in the map's order.
-pub(crate) fn mk_let_of_map(
-    map: &lean_obj::Obj,
-    e: Expr,
-    var_prefix: &Name,
-    var_type: &Expr,
-    to_expr: impl Fn(&lean_obj::Obj) -> Expr,
-) -> Expr {
-    if slean_rt::containers::hash_map::raw::size(map) == 0 {
-        return e;
-    }
-    let entries: Vec<(lean_obj::Obj, Expr)> =
-        slean_rt::containers::hash_map::raw::fold(map, Vec::new(), |mut v, k, x| {
-            v.push((k.clone(), Expr::cast_ref(x).clone()));
-            v
-        });
-    let fvars: lean_obj::LArray<Expr> = entries.iter().map(|(_, x)| x.clone()).collect();
-    let mut e = slean_leanobj::abstract_::abstract_(&e, &fvars);
-    let mut i = entries.len();
-    for (p, _) in entries.iter().rev() {
-        let n = slean_init::core_data::init::meta::defs::name_append_index_after(
-            var_prefix.clone(),
-            Nat::small(i),
-        );
-        e = Expr::let_e(n, var_type.clone(), to_expr(p), e, false);
-        i -= 1;
-    }
-    e
-}
-
 /// `vars'.map fun x => vars[x]!`.
 pub(crate) fn vars_at(
     all: &lean_types::lean::data::persistent_array::PersistentArray<Expr>,
@@ -1015,25 +983,4 @@ pub(crate) fn vars_at(
 ) -> lean_obj::LArray<Expr> {
     let var = |x| crate::data::panic::persistent_expr(all, x);
     lean_obj::LArray::from_vec(xs.iter().map(var).collect())
-}
-
-/// `mkLetOfMap m e varPrefix varType toExpr` (`ProofUtil.lean`) at any key type: [`mk_let_of_map`]
-/// with `toExpr` applied as a closure (the key's `Hashable`/`BEq` instances are not used: the map
-/// is read in its own order).
-#[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("Lean.Meta.Grind.mkLetOfMap", erased = [0], boxed, red_arg(x3, x4 borrowed, x5, x6, x7), red_arg_boxed)]
-pub fn entry_mk_let_of_map(
-    _hashable: &lean_types::init::prelude::Hashable<lean_obj::Obj>,
-    _beq: &lean_types::init::prelude::BEq<lean_obj::Obj>,
-    m: lean_types::lean_std::data::hash_map::basic::HashMap<lean_obj::Obj, Expr>,
-    e: &Expr,
-    var_prefix: Name,
-    var_type: Expr,
-    to_expr: lean_obj::Obj,
-) -> Expr {
-    let f = lean_obj::closure::Closure::cast_ref(&to_expr);
-    let m = m.into_obj();
-    mk_let_of_map(&m, e.clone(), &var_prefix, &var_type, |p| {
-        Expr::from_obj(f.apply(vec![p.clone()]))
-    })
 }

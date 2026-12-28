@@ -24,19 +24,19 @@ use crate::grind::handles::{
 use crate::m;
 use crate::meta::inst_testers;
 use crate::sym::expr_match::safe::{app_of, spine, spine_m};
-use lean_obj::{Int, Nat};
+use lean_obj::Int;
 use lean_types::List;
 use lean_types::init::data::int::linear::{Poly as LPoly, PolyView};
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::l_bool::LBool;
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::meta::tactic::grind::arith::cutsat::types::{EqCnstr, LeCnstr};
+use lean_types::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr;
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;
 use slean_base::linear::Poly;
 use slean_base::number::{Integer, Natural};
 use slean_base::sync::Arc;
-use slean_init::arith::init::data::int::linear::{block, difference};
+use slean_init::arith::init::data::int::linear::difference;
 use slean_meta_arena::grind::cutsat::beats;
 use slean_meta_arena::grind::cutsat::cnstr::{
     EqWhy, LeWhy, Unsat, Why, le_and_not_eq, le_apply_eq, le_norm,
@@ -57,7 +57,6 @@ names! {
 }
 
 /// `LeCnstr.norm c`: the polynomial sorted, then divided by the gcd of its coefficients.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.LeCnstr.norm")]
 pub fn norm(c: LeCnstr) -> LeCnstr {
     Known::on_le(&c, le_norm)
 }
@@ -82,21 +81,6 @@ pub(super) fn apply_eq(
     Ok(le_apply_eq(a, x, c1, b, c2))
 }
 
-/// `LeCnstr.applyEq`'s entry.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.LeCnstr.applyEq", boxed)]
-pub fn entry_apply_eq(
-    g: &mut GoalM<'_>,
-    a: &Int,
-    x: Nat,
-    c1: EqCnstr,
-    b: &Int,
-    c2: LeCnstr,
-) -> Res<LeCnstr> {
-    let (c1, c2) = known(g, |known| (known.eq_of(&c1), known.le_of(&c2)));
-    let c = once(apply_eq(g, &a.into(), &(&x).into(), &c1, &b.into(), c2))?;
-    Ok(known(g, |known| known.lean_le(&c)))
-}
-
 /// `LeCnstr.applySubsts c`: every eliminated variable of `c` substituted.
 fn apply_substs(g: &mut GoalM<'_>, c: Le) -> Res<Le> {
     with_inc_rec_depth(g, |g| {
@@ -109,16 +93,7 @@ fn apply_substs(g: &mut GoalM<'_>, c: Le) -> Res<Le> {
     })
 }
 
-/// `LeCnstr.applySubsts`' entry.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.LeCnstr.applySubsts", owned_slots = [8], boxed)]
-pub fn entry_apply_substs(g: &mut GoalM<'_>, c: LeCnstr) -> Res<LeCnstr> {
-    let c = known(g, |known| known.le_of(&c));
-    let c = once(apply_substs(g, c))?;
-    Ok(known(g, |known| known.lean_le(&c)))
-}
-
 /// `Poly.isNegEq p₁ p₂`: `p₁ = -p₂`.
-#[lean_obj::lean_export("Int.Internal.Linear.Poly.isNegEq", boxed)]
 pub fn is_neg_eq(p1: &LPoly, p2: &LPoly) -> bool {
     let (mut p1, mut p2) = (p1, p2);
     loop {
@@ -143,12 +118,6 @@ pub(super) fn erase(g: &mut GoalM<'_>, p: &Poly) -> Res<()> {
     };
     let lower = a.is_below_zero();
     change(g, |s| s.bounds_mut(lower).remove(x, |c| c.p == *p))
-}
-
-/// `LeCnstr.erase`'s entry.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.LeCnstr.erase", boxed, red_arg(x0, x1 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-pub fn entry_erase(g: &mut GoalM<'_>, c: LeCnstr) -> Res<()> {
-    erase(g, &block(c.p()))
 }
 
 /// `findEq c` (private): an opposite bound `c'` with `c.p = -c'.p` turned into an equality.
@@ -278,7 +247,6 @@ fn assert_core(g: &mut GoalM<'_>, c: Le) -> Res<()> {
 }
 
 /// `propagateIntLe e eqTrue`: the core says `e` (an `Int` inequality) is true or false.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.propagateIntLe", boxed)]
 pub fn propagate_int_le(g: &mut GoalM<'_>, e: Expr, eq_true: bool) -> Res<()> {
     let Some(p) = to_poly_le_q(g, &e)? else {
         return Ok(());
@@ -297,7 +265,6 @@ fn konst(n: &Name) -> Expr {
 }
 
 /// `propagateNatLe e eqTrue`: a `Nat` inequality through `natToInt`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.propagateNatLe", boxed)]
 pub fn propagate_nat_le(g: &mut GoalM<'_>, e: Expr, eq_true: bool) -> Res<()> {
     let (head, args) = spine(&e);
     let Some([_, _, a, b]) = app_of(&head, &args, LE.get(), 4) else {
@@ -336,7 +303,6 @@ pub fn propagate_nat_le(g: &mut GoalM<'_>, e: Expr, eq_true: bool) -> Res<()> {
 }
 
 /// `propagateLe e eqTrue`: dispatches on the inequality's type when cutsat is on.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.propagateLe", boxed)]
 pub fn propagate_le(g: &mut GoalM<'_>, e: Expr, eq_true: bool) -> Res<()> {
     if !config(g).lia() {
         return Ok(());

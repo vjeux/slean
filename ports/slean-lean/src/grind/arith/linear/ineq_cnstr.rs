@@ -41,10 +41,6 @@ names! {
 }
 
 /// `isInstOf fn? inst` (private): `fn?`'s instance argument is `inst`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.IneqCnstr.0.Lean.Meta.Grind.Arith.Linear.isInstOf",
-    boxed
-)]
 pub fn is_inst_of(f: &LOption<Expr>, inst: &Expr) -> bool {
     match f.get() {
         Some(f) => match f.view() {
@@ -121,10 +117,6 @@ pub(super) fn ignore(m: &mut LinearM<'_>, e: Expr) {
 }
 
 /// `propagateCommRingIneq e lhs rhs strict eqTrue`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.IneqCnstr.0.Lean.Meta.Grind.Arith.Linear.propagateCommRingIneq",
-    boxed
-)]
 pub fn propagate_comm_ring_ineq(
     m: &mut LinearM<'_>,
     e: Expr,
@@ -161,10 +153,6 @@ pub fn propagate_comm_ring_ineq(
 }
 
 /// `propagateIntModuleIneq e lhs rhs strict eqTrue`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.IneqCnstr.0.Lean.Meta.Grind.Arith.Linear.propagateIntModuleIneq",
-    boxed
-)]
 pub fn propagate_int_module_ineq(
     m: &mut LinearM<'_>,
     e: Expr,
@@ -200,10 +188,6 @@ pub fn propagate_int_module_ineq(
 
 /// `propagateNatModuleIneq e lhs rhs strict eqTrue`: through the `Nat` module's int-module
 /// envelope.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.IneqCnstr.0.Lean.Meta.Grind.Arith.Linear.propagateNatModuleIneq",
-    boxed
-)]
 pub fn propagate_nat_module_ineq(
     m: &mut OfNatModuleM<'_>,
     e: Expr,
@@ -252,7 +236,6 @@ pub(super) fn in_envelope(
 
 /// `propagateIneq e eqTrue`: a decided `α`-inequality asserted in `α`'s structure (ordered
 /// commutative ring or int module) or `Nat` module.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.propagateIneq", boxed)]
 pub fn propagate_ineq(g: &mut GoalM<'_>, e: Expr, eq_true: bool) -> Res<()> {
     if !config(g).linarith() {
         return Ok(());
