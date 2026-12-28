@@ -32,7 +32,7 @@
      the numbers of builds and projects below them; and the Lean versions, once there are others. -->
 <header>
   <div class="lockup">
-    <h1>slean <strong>1.26.0</strong></h1>
+    <h1>slean <strong>1.27.0</strong></h1>
     <a class="github" href="https://github.com/vjeux/slean" aria-label="slean on GitHub" title="slean on GitHub"><img src="assets/github-mark.svg" width="24" height="24" alt=""></a>
   </div>
   <p>A faster, drop-in Lean 4 toolchain across every version — it just works.</p>
@@ -42,11 +42,11 @@
 
 <section class="benchmarks">
   <h2 class="unseen">Benchmarks</h2>
-  <article style="--times:4.82"><h3>OpenSSL Verification</h3><p><a href="https://github.com/AxiomMath/lean-openssl">AxiomMath/lean-openssl</a> · v4.35.0 · 226 modules</p><div class="bar"><b><span>slean</span> <i>1m 29s</i></b><strong><span>Lean 4</span> <i>7m 07s</i></strong></div><div class="times">4.82× <small>faster</small></div></article>
-  <article style="--times:2.82"><h3>Generalized Riemann Hypothesis</h3><p><a href="https://github.com/lsernau/grh-lean">lsernau/grh-lean</a> · v4.35.0 · 477k lines</p><div class="bar"><b><span>slean</span> <i>5m 24s</i></b><strong><span>Lean 4</span> <i>15m 14s</i></strong></div><div class="times">2.82× <small>faster</small></div></article>
-  <article style="--times:2.40"><h3>Lean 4 Benchmark Suite</h3><p><a href="https://github.com/vjeux/lean-bench">vjeux/lean-bench</a> · v4.36.0 · 67 benchmarks</p><div class="bar"><b><span>slean</span> <i>4m 53s</i></b><strong><span>Lean 4</span> <i>11m 42s</i></strong></div><div class="times">2.40× <small>faster</small></div></article>
-  <article style="--times:2.33"><h3>Fermat’s Last Theorem</h3><p><a href="https://github.com/ImperialCollegeLondon/FLT">ImperialCollegeLondon/FLT</a> · v4.36.0 · 261 modules</p><div class="bar"><b><span>slean</span> <i>1m 13s</i></b><strong><span>Lean 4</span> <i>2m 51s</i></strong></div><div class="times">2.33× <small>faster</small></div></article>
-  <p class="note">Medians of 1–3 runs each, alternating on one machine. <a href="https://github.com/vjeux/slean#projects-people-talk-about">See all 59 builds of 42 projects</a></p>
+  <article style="--times:4.77"><h3>OpenSSL Verification</h3><p><a href="https://github.com/AxiomMath/lean-openssl">AxiomMath/lean-openssl</a> · v4.35.0 · 226 modules</p><div class="bar"><b><span>slean</span> <i>1m 09s</i></b><strong><span>Lean 4</span> <i>5m 30s</i></strong></div><div class="times">4.77× <small>faster</small></div></article>
+  <article style="--times:2.59"><h3>Generalized Riemann Hypothesis</h3><p><a href="https://github.com/lsernau/grh-lean">lsernau/grh-lean</a> · v4.35.0 · 477k lines</p><div class="bar"><b><span>slean</span> <i>4m 36s</i></b><strong><span>Lean 4</span> <i>11m 54s</i></strong></div><div class="times">2.59× <small>faster</small></div></article>
+  <article style="--times:2.41"><h3>Lean 4 Benchmark Suite</h3><p><a href="https://github.com/vjeux/lean-bench">vjeux/lean-bench</a> · v4.36.0 · 67 benchmarks</p><div class="bar"><b><span>slean</span> <i>4m 01s</i></b><strong><span>Lean 4</span> <i>9m 41s</i></strong></div><div class="times">2.41× <small>faster</small></div></article>
+  <article style="--times:2.07"><h3>Fermat’s Last Theorem</h3><p><a href="https://github.com/ImperialCollegeLondon/FLT">ImperialCollegeLondon/FLT</a> · v4.36.0 · 261 modules</p><div class="bar"><b><span>slean</span> <i>56s</i></b><strong><span>Lean 4</span> <i>1m 56s</i></strong></div><div class="times">2.07× <small>faster</small></div></article>
+  <p class="note">Medians of 1–4 runs each, alternating on one machine. <a href="https://github.com/vjeux/slean#projects-people-talk-about">See all 59 builds of 42 projects</a></p>
 </section>
 
 <div class="guide">
@@ -59,10 +59,10 @@
   <section class="try">
     <h2>Try it in your project</h2>
     <p>Replace <code>v4.36.0</code> with the Lean version your project uses. These commands leave <code>lean-toolchain</code> unchanged.</p>
-    <div class="line"><pre><code><span>elan toolchain install</span> <span>vjeux/slean:v4.36.0-slean.1.26.0</span></code></pre></div>
-    <div class="line"><pre><code><span>elan run</span> <span>vjeux/slean:v4.36.0-slean.1.26.0</span> <span>lake build</span></code></pre></div>
+    <div class="line"><pre><code><span>elan toolchain install</span> <span>vjeux/slean:v4.36.0-slean.1.27.0</span></code></pre></div>
+    <div class="line"><pre><code><span>elan run</span> <span>vjeux/slean:v4.36.0-slean.1.27.0</span> <span>lake build</span></code></pre></div>
     <p>To keep using slean, put this line in <code>lean-toolchain</code> with your Lean version:</p>
-    <div class="line"><pre><code><span>vjeux/slean:v4.36.0-slean.1.26.0</span></code></pre></div>
+    <div class="line"><pre><code><span>vjeux/slean:v4.36.0-slean.1.27.0</span></code></pre></div>
     <p>To switch back, restore the old line. If you use Mathlib, run <code>lake exe cache get</code>.</p>
   </section>
 
