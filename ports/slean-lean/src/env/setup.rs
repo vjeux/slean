@@ -2,9 +2,9 @@
 //! (`Plugin.ofFilePath`, `Plugin.fromJson?`) and `ModuleSetup.load`.
 
 use lean_obj::{LArray, LString, Value};
-use lean_types::init::prelude::{Except, ExceptApi};
-use lean_types::init::system::file_path::{FilePath, FilePathApi};
-use lean_types::init::system::io_error::{Error as IoError, ErrorApi};
+use lean_types::init::prelude::Except;
+use lean_types::init::system::file_path::FilePath;
+use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::data::json::basic::{Json, JsonView};
 use lean_types::lean::setup::{ImportArtifacts, ModuleSetup, Plugin, PluginApi};
 use lean_types::prelude::*;

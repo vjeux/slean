@@ -6,11 +6,10 @@
 use crate::data::names::name as name_of;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Obj, Value};
-use lean_types::init::prelude::{Name, NameApi as _};
+use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::message::{
-    BaseMessage, BaseMessageApi as _, MessageData, MessageDataApi as _, MessageDataView, TraceData,
-    TraceDataApi as _, TraceResult,
+    BaseMessage, MessageData, MessageDataView, TraceData, TraceResult,
 };
 use lean_types::lean::postprocess_traces::basic::{TraceTree, TraceTreeApi as _, TraceTreeView};
 use lean_types::monad::CoreM;

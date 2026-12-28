@@ -20,7 +20,7 @@ use lean_types::init::grind::ring::comm_solver::{
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
-    DiseqCnstr, DiseqCnstrApi as _, EqCnstr, EqCnstrApi as _, RingApi as _,
+    DiseqCnstr, EqCnstr, RingApi as _,
 };
 use lean_types::prelude::*;
 

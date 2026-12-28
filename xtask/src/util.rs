@@ -2,6 +2,9 @@
 
 use std::path::{Path, PathBuf};
 
+pub use lean_abi::roots::{CRATE_ROOTS, crate_dir, crate_roots, read_crate_dirs, strip_crate_root};
+pub use lean_abi::scan::{DEEP, deep};
+
 /// Recursively collects the files under `dir` (no symlink following), unsorted.
 pub fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
     let Ok(entries) = std::fs::read_dir(dir) else {
@@ -306,18 +309,6 @@ pub fn filtered(args: &Args, what: &str, names: Vec<String>) -> Result<Vec<Strin
 pub fn jobs(args: &Args, each: u64) -> usize {
     let asked = args.value("jobs").and_then(|j| j.parse().ok());
     asked.unwrap_or_else(|| slean_oracle::room::at_once(each, usize::MAX))
-}
-
-/// The stack of a thread that reads a module's compiled code or a crate's sources, which is done by recursion over what's in them: 1,800 calls deep over
-/// the cases of one function of Lean's. Only what's used of it costs anything.
-const DEEP: usize = 256 << 20;
-
-/// `f`, in which rayon's work is done by threads with a deep stack ([`DEEP`]): its own have 2 MiB, and one that needs more ends the process without a word.
-/// (Dec 27: `abi-verify` read its modules by rayon's, which was enough in an optimized build alone.)
-pub fn deep<R: Send>(f: impl FnOnce() -> R + Send) -> R {
-    static POOL: std::sync::OnceLock<rayon::ThreadPool> = std::sync::OnceLock::new();
-    let pool = || rayon::ThreadPoolBuilder::new().stack_size(DEEP).build();
-    POOL.get_or_init(|| pool().expect("threads")).install(f)
 }
 
 /// Runs `f` over `items` on `jobs` threads; returns results in input order. (Each with a deep stack: two modules' compiled code is compared as deep
@@ -675,63 +666,11 @@ mod stock_option_tests {
     }
 }
 
-/// The directories holding workspace crates: `crates/` before the Dec 2026 consolidation,
-/// `engines/` and `ports/` after it (whichever exist), relative to the repository root.
-pub const CRATE_ROOTS: [&str; 3] = ["crates", "engines", "ports"];
-
-/// The existing crate root directories under `root`.
-pub fn crate_roots(root: &Path) -> Vec<PathBuf> {
-    CRATE_ROOTS
-        .iter()
-        .map(|d| root.join(d))
-        .filter(|p| p.is_dir())
-        .collect()
-}
-
-/// Every entry of the crate root directories, as `std::fs::read_dir` gives them (so callers keep
-/// their `flatten()` or `?`); an error only when no crate root exists.
-pub fn read_crate_dirs(
-    root: &Path,
-) -> std::io::Result<std::vec::IntoIter<std::io::Result<std::fs::DirEntry>>> {
-    let roots = crate_roots(root);
-    if roots.is_empty() {
-        return Err(std::io::Error::new(
-            std::io::ErrorKind::NotFound,
-            format!("{}: no crates/, engines/ or ports/", root.display()),
-        ));
-    }
-    let mut out = vec![];
-    for r in roots {
-        out.extend(std::fs::read_dir(r)?);
-    }
-    Ok(out.into_iter())
-}
-
-/// The directory of the workspace crate `name` (`crates/x`, `engines/x` or `ports/x`; `crates/x`
-/// when none exists).
-pub fn crate_dir(root: &Path, name: impl AsRef<Path>) -> PathBuf {
-    let name = name.as_ref();
-    for r in crate_roots(root) {
-        let d = r.join(name);
-        if d.exists() {
-            return d;
-        }
-    }
-    root.join("crates").join(name)
-}
-
 /// [`walk`] over every crate root.
 pub fn walk_crates(root: &Path, out: &mut Vec<PathBuf>) {
     for r in crate_roots(root) {
         walk(&r, out);
     }
-}
-
-/// A repository path with its crate root (`crates/`, `engines/` or `ports/`) taken off.
-pub fn strip_crate_root(p: &str) -> Option<&str> {
-    CRATE_ROOTS
-        .iter()
-        .find_map(|r| p.strip_prefix(r).and_then(|x| x.strip_prefix('/')))
 }
 
 /// `from` copied to `to` (files, directories and symbolic links).

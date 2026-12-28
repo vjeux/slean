@@ -553,7 +553,8 @@ pub fn snq_init_fn_lam_2(
 pub fn snq_init_fn_lam_3(env: lean_types::lean::environment::LeanEnvironment, _s: &Obj) -> Obj {
     use lean_types::lean::data::s_map::SMapApi as _;
     use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
-    let constants = crate::env::environment::constants(env.clone());
+    // (the module's own alone are looked at)
+    let constants = crate::env::environment::constants_up_to(&env, slean_record::ConstPart::Body);
     // `env.constants.map₂.toArray.map (·.1)`: the module's own constants, in the trie's order.
     let names: Vec<Name> = slean_rt::containers::phash_map::foldl_obj(
         constants.map2(),

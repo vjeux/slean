@@ -24,7 +24,8 @@ the ones before it keep.
   Only a big number says where it lies itself, and that word is left out of every comparison and hash (`put.rs`: `OWN`). A hash only says where to
   look: what's found is compared.
 * **The objects don't change while the file is written**, and none leads back to itself (`Heap.below`): they're values of Lean's. What can change, a cell or a
-  promise, or runs code when it's read, is `None` for a piece (`Shared::plain`). The piece stops there.
+  promise, or runs code when it's read, is `None` for a piece (`Shared::plain`), and so is an object of which somebody has to hear on the one thread
+  (`is_told_of`). The piece stops there.
 * **A round ends at the first piece that stopped**, for whatever reason: something only the one thread may read, an error, or as much memory as the
   pieces may hold together. Of that piece the elements count that it came to the end of (`alone`), and nothing of those behind it (`in_pieces`:
   `truncate`). So `pieces.flatten` is the array's next elements without a gap, and the one thread goes on behind them. What the piece remembers
@@ -52,7 +53,7 @@ How much memory the pieces hold is no matter of what comes out, and isn't proved
 | `bytes`: `put`, its own place | `engines/slean-olean/src/writer/put.rs` `lies_at` | `451e33f0` |
 | the words that say what's held | `engines/slean-olean/src/writer/put.rs` `held` | `00811703` |
 | two values are equal | `engines/slean-olean/src/writer/put.rs` `is_same` | `58df1d30` |
-| what's left to the one thread | `engines/slean-olean-abi/src/live.rs` `SeenByAll::plain` | `286b4f22` |
+| what's left to the one thread | `engines/slean-olean-abi/src/live.rs` `SeenByAll::plain` | `73c2a7e1` |
 | `Heap.says`, `Heap.holds` | `engines/slean-olean-abi/src/live.rs` `plain_node` | `5fba46fc` |
 -/
 

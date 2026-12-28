@@ -9,10 +9,7 @@
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Obj, Value};
 use lean_types::init::prelude::{PosRaw, Syntax};
-use lean_types::lean::parser::types::{
-    CacheableParserContext, CacheableParserContextApi as _, ParserInfo, ParserInfoApi as _,
-    ParserState, ParserStateApi as _,
-};
+use lean_types::lean::parser::types::{CacheableParserContext, ParserInfo, ParserState};
 use lean_types::prelude::*;
 
 // `lean_apply_1`/`lean_apply_2` directly: these lambdas run for every builtin parser at

@@ -3,31 +3,26 @@
 
 use crate::core::rt::message::indent_expr;
 use crate::core::rt::trace::trace;
-use crate::data::vocab::expr::fvar_id_bang as fvar_id_of;
-use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
+use crate::data::vocab::expr::{fvar_id_bang as fvar_id_of, mvar_id_bang as mvar_id_of};
 use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
-use crate::meta::meta_tactic::fvar_subst;
-use crate::meta::meta_tactic::{clear, intro, revert};
+use crate::meta::meta_tactic::{clear, fvar_subst, intro, revert};
 use crate::meta::tactic_util::{
     check_not_assigned, get_tag, get_type, mk_fresh_expr_synthetic_opaque_mvar, mk_tactic_ex_msg,
     throw_error, throw_tactic_ex,
 };
-use crate::tactic::calls;
 use crate::tactic::expr_util::app_fn_args;
-use crate::tactic::names;
+use crate::tactic::{calls, names};
 use lean_obj::{LArray, LeanStatic, Nat};
 use lean_types::List;
 use lean_types::init::prelude::Name;
-use lean_types::lean::expr::{BinderInfo, Expr, ExprApi, ExprView, FVarId, MVarId};
+use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId, MVarId};
 use lean_types::lean::local_context::LocalDeclView;
 use lean_types::lean::message::MessageData;
 use lean_types::lean::meta::recursor_info::{RecursorInfo, RecursorUnivLevelPosView};
 use lean_types::lean::meta::tactic::f_var_subst::FVarSubst;
-use lean_types::lean::meta::tactic::induction::{
-    AltVarNames, AltVarNamesApi, InductionSubgoal, InductionSubgoalApi,
-};
+use lean_types::lean::meta::tactic::induction::{AltVarNames, AltVarNamesApi, InductionSubgoal};
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 

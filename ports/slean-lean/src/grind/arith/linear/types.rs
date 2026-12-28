@@ -3,14 +3,11 @@
 //! rest of the module is types and derived instances).
 
 use lean_obj::LeanLazy;
-use lean_types::init::grind::ordered::linarith::{
-    Expr as LinExpr, ExprApi as LinExprApi, Poly, PolyApi,
-};
+use lean_types::init::grind::ordered::linarith::{Expr as LinExpr, ExprApi as LinExprApi, Poly};
 use lean_types::init::prelude::Inhabited;
-use lean_types::lean::expr::{Expr, ExprApi};
+use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::tactic::grind::arith::linear::types::{
-    DiseqCnstr, DiseqCnstrApi, DiseqCnstrProof, DiseqCnstrProofApi, EqCnstr, EqCnstrApi,
-    EqCnstrProof, EqCnstrProofApi,
+    DiseqCnstr, DiseqCnstrProof, EqCnstr, EqCnstrProof, EqCnstrProofApi,
 };
 use lean_types::prelude::*;
 

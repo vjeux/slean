@@ -465,6 +465,78 @@ fn objects_in_memory_in_pieces_are_the_same_file() {
     }
 }
 
+/// spec 043 FR34: as a module's file is written, whoever hears of an object that a function goes through hears of each in the module's
+/// data, on the thread that writes, in however many pieces; and not of the data itself, nor of what goes into another file.
+#[test]
+fn what_lies_in_a_module_s_data_is_told_of() {
+    use slean_olean::writer::Cut;
+    use slean_olean_abi::externs::{new_state, save_part_as};
+    use std::collections::BTreeSet;
+    use std::sync::Mutex;
+    init();
+    // (this test's objects have a tag that no other's have)
+    const ITS: u32 = 77;
+    static TOLD: Mutex<Vec<(std::thread::ThreadId, usize)>> = Mutex::new(Vec::new());
+    // SAFETY: the tag of a live object is readable; the other notes an address.
+    unsafe {
+        slean_rt::observe::set_whole(slean_rt::observe::Whole {
+            is_told: |o| lean_ptr_tag(o) as u32 == ITS,
+            read: |o| {
+                if lean_ptr_tag(o) as u32 == ITS {
+                    let at = (std::thread::current().id(), o as usize);
+                    TOLD.lock().unwrap().push(at);
+                }
+            },
+        });
+    }
+    // SAFETY: fresh objects, all kept until the end.
+    unsafe {
+        let one = |tag: u32, held: *mut lean_object| {
+            let o = lean_alloc_ctor(tag, 1, 0);
+            lean_ctor_set(o, 0, held);
+            o
+        };
+        let mut all = Vec::new();
+        let mut its = BTreeSet::new();
+        for i in 0..400 {
+            let text = one(1, mk_str(&format!("text {i}")));
+            // (one in fifty is an object to be told of, with another in it)
+            all.push(match i % 50 {
+                7 => {
+                    let inner = one(ITS, text);
+                    let outer = one(ITS, inner);
+                    its.extend([inner as usize, outer as usize]);
+                    outer
+                }
+                _ => text,
+            });
+        }
+        let data = one(ITS, mk_array(&all));
+        let key = mk_name("Told");
+        let write = |cut: Cut, module: bool| {
+            let mut st = new_state(key, Vec::new(), false);
+            st.compactor.cut = cut;
+            let file = save_part_as(&mut st, data, false, false, module).unwrap();
+            (file, std::mem::take(&mut *TOLD.lock().unwrap()))
+        };
+        let (want, untold) = write(Cut::Never, false);
+        assert_eq!(untold, []);
+        let me = std::thread::current().id();
+        for cut in [
+            Cut::Never,
+            Cut::Always(3, 1 << 30),
+            Cut::Always(40, 1 << 30),
+        ] {
+            let (file, told) = write(cut, true);
+            assert!(file == want);
+            assert!(told.iter().all(|(thread, _)| *thread == me));
+            let told: Vec<usize> = told.into_iter().map(|(_, o)| o).collect();
+            assert_eq!(told.len(), its.len(), "each once");
+            assert_eq!(BTreeSet::from_iter(told), its, "but the data itself");
+        }
+    }
+}
+
 /// Fresh objects of every kind round-trip; closures need `allowClosures` (format v3).
 #[test]
 fn fresh_objects_round_trip() {
@@ -1271,7 +1343,7 @@ fn format_4_lays_out_format_3_with_one_trailer_reservation() {
         let key = mk_name("Format.Four");
         let save = |allow: bool, v4: bool| {
             let mut st = new_state(key, Vec::new(), allow);
-            let bytes = save_part_as(&mut st, data, allow, v4).unwrap();
+            let bytes = save_part_as(&mut st, data, allow, v4, false).unwrap();
             (bytes, st.compactor.data().len())
         };
         let (v4, reserved4) = save(false, true);

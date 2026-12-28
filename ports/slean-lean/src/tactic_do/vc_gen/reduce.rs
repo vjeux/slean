@@ -7,7 +7,7 @@ use crate::meta::imports::MetaResult;
 use crate::sym::expr_ptr::is_same_expr;
 use crate::sym::sym_m::share_common_inc;
 use crate::tactic_do::util::{beta_rev, get_app_args, get_app_fn};
-use lean_types::lean::expr::{Expr, ExprApi, ExprView};
+use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::{MetaM, SymM};
 use lean_types::prelude::*;
 

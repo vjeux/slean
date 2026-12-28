@@ -10,7 +10,7 @@ use crate::elab::macro_rules::cmd_with_ref;
 use crate::elab::quot::{Quot, arg, args, is_of_kind, matches_null, name, quote_name, quote_nat};
 use lean_obj::{LArray, Obj, Value};
 use lean_types::List;
-use lean_types::init::prelude::{Name, Preresolved, PreresolvedApi, Syntax};
+use lean_types::init::prelude::{Name, Preresolved, Syntax};
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CommandM;
 use lean_types::prelude::*;

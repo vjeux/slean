@@ -13,7 +13,7 @@ use lean_types::lean::elab::tactic::omega::omega_m::{
     Context, ContextApi as _, State, StateApi as _,
 };
 use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::{Expr, ExprApi as _};
+use lean_types::lean::expr::Expr;
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::monad::{MetaCanonM, MetaM, OmegaM};
 use lean_types::prelude::*;

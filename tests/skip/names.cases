@@ -1,0 +1,1082 @@
+Edits that add a name, a place or an entry of a table, and what a file asks for them (spec 043 FR34).
+
+--! case a lemma of no concern
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+def b (l : List Nat) := g l + 1
+--! then
+--! more A.lean
+theorem n (x : Nat) : x + 0 = x := rfl
+
+--! case a lemma that unfolds g, as B does
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+theorem b : g [] = 0 := by simp [g]
+--! then
+--! more A.lean
+theorem n : g [1] = 1 := by simp [g]
+
+--! case a lemma in a namespace that B has, too
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+theorem Own.b : 1 = 1 := rfl
+--! then
+--! more A.lean
+theorem Own.n : 2 = 2 := rfl
+
+--! case the same, found before by a private import
+--! runs
+--! file P.lean
+module
+public section
+theorem Own.p : 3 = 3 := rfl
+--! file A.lean
+module
+public section
+def g (n : Nat) : Nat := n
+--! file B.lean
+module
+import P
+public import A
+public section
+theorem Own.b : 1 = 1 := rfl
+--! then
+--! more A.lean
+theorem Own.n : 2 = 2 := rfl
+
+--! case a name that B gives a variable to (autoImplicit)
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+set_option autoImplicit true
+theorem b (h : n = 1) : n = 1 := h
+--! then
+--! more A.lean
+def n : Nat := 5
+
+--! case a name that `open` makes ambiguous
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+namespace M
+def k := 1
+end M
+--! file B.lean
+import A
+def z := 2
+open M
+def b := k + z
+--! then
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+namespace M
+def k := 1
+def z := "x"
+end M
+
+--! case a method found before in a parent
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+structure S where
+  a : Nat
+structure T extends S
+def S.m (s : S) := s.a
+--! file B.lean
+import A
+def b (t : T) := t.m
+--! then
+--! more A.lean
+def T.m (t : T) := 7
+
+--! case a wrong field in `first`, whose message lists all names
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+theorem b (x : Nat) : x = x := by first | exact x.nosuchfield | rfl
+--! then
+--! more A.lean
+def nosuchfield := 1
+
+--! case a structure, where B asks for a SizeOf instance
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+theorem b (l : List Nat) : sizeOf l = sizeOf l := rfl
+--! then
+--! more A.lean
+structure N where
+  a : Nat
+
+--! case a lemma, where a field is wrong and its message shows
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+theorem b (x : Nat) : x = x := x.nosuchfield
+--! then
+--! more A.lean
+namespace Q
+def nosuchfield := 1
+end Q
+
+--! case B realizes f.eq_1; the lemma realizes it in A
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+def f : Nat → Nat | 0 => 1 | n+1 => f n + 2
+--! file B.lean
+import A
+theorem b : f 0 = 1 := by rw [f]
+--! then
+--! more A.lean
+theorem n : f 0 = 1 := by simp [f]
+
+--! case a name that B gives itself: `example`, `instance`
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+class C (a : Type) where
+  x : a
+--! file B.lean
+import A
+instance : C Nat := ⟨1⟩
+--! then
+--! more A.lean
+def instCNat := 5
+
+--! case a lemma whose name hides one that B found by `open`
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+namespace M
+theorem t : 1 = 1 := rfl
+end M
+--! file B.lean
+import A
+open M
+theorem b := t
+--! then
+--! more A.lean
+theorem t : 2 = 2 := rfl
+
+--! case a lemma, where a term is wrong and `exact?` helps
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+example (x : Nat) (h : g [x] = x) : x = g [x] := by exact?
+--! then
+--! more A.lean
+theorem n (x : Nat) (h : g [x] = x) : x = g [x] := h.symm
+
+--! case a definition of 40 lines, where B unfolds its deepest
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+def p (x : Nat) := x
+--! file B.lean
+import A
+theorem b (x : Nat) : p x = x := rfl
+--! then
+--! more A.lean
+def n (x : Nat) := p (p x)
+
+--! case a lemma with `@[simp]` (a table)
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+theorem b : g [] = 0 := by simp [g]
+--! then
+--! more A.lean
+@[simp] theorem n (x : Nat) : x + 0 = x := rfl
+
+--! case a lemma, where `open` finds a name in two places
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+namespace M
+theorem tt : 1 = 1 := rfl
+end M
+--! file B.lean
+import A
+open M
+theorem b : 1 = 1 := tt
+--! then
+--! more A.lean
+theorem tt : 2 = 2 := rfl
+
+--! case a lemma whose name a wrong word has
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+theorem b : 1 = 1 := nosuch
+--! then
+--! more A.lean
+theorem nosuch : 2 = 2 := rfl
+
+--! case a lemma of a namespace that `open` lacks
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+open NoSpace
+theorem b : 1 = 1 := rfl
+--! then
+--! more A.lean
+theorem NoSpace.n : 2 = 2 := rfl
+
+--! case a private lemma
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+theorem b : g [1] = 1 := rfl
+--! then
+--! more A.lean
+private theorem n : 2 = 2 := rfl
+
+--! case a definition whose instance would do
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+class C (a : Type) where
+  x : a
+--! file B.lean
+import A
+def b (_ : C Nat) := 1
+--! then
+--! more A.lean
+def n : C Nat := ⟨1⟩
+
+--! case a definition, where a message lists who has the field
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+theorem b : 1 = 1 := .nosuch
+theorem c (p : _) : p.nosuch = 1 := rfl
+--! then
+--! more A.lean
+def T.nosuch : Nat := 5
+
+--! case a lemma, where a message lists other names
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+theorem c := (.nosuch : _)
+--! then
+--! more A.lean
+def T.other : Nat := 5
+
+--! case a constructor, where a pattern is wrong
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+def b (n : Nat) : Nat := match n with
+  | nosuch 3 => 1
+  | _ => 2
+--! then
+--! more A.lean
+@[match_pattern] def T.nosuch (n : Nat) : Nat := n
+
+--! case a lemma, where a pattern is wrong
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+def b (n : Nat) : Nat := match n with
+  | nosuch 3 => 1
+  | _ => 2
+--! then
+--! more A.lean
+theorem T.n : 1 = 1 := rfl
+
+--! case a definition that `assert_not_exists` names
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+assert_not_exists nosuch
+theorem b : 1 = 1 := rfl
+--! then
+--! more A.lean
+def nosuch : Nat := 5
+
+--! case a lemma that `assert_not_exists` does not name
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+assert_not_exists nosuch
+theorem b : 1 = 1 := rfl
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case a definition with the name that `deriving` picks
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+structure S where
+  a : Nat
+deriving Repr, DecidableEq
+--! then
+--! more A.lean
+def instReprS : Nat := 5
+
+--! case a lemma of the namespace that `deriving` opens
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+structure S where
+  a : Nat
+deriving Repr, DecidableEq
+--! then
+--! more A.lean
+theorem S.n : 1 = 1 := rfl
+
+--! case a definition S.mk, where B declares the structure S
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+structure S where
+  a : Nat
+--! then
+--! more A.lean
+def S.mk : Nat := 5
+
+--! case a definition whose name a doc string links to
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+/-- See `nosuch`. -/
+def b := 1
+#print b
+--! then
+--! more A.lean
+def nosuch : Nat := 5
+
+--! case a definition that a notation of B could mean
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+local notation "nn" => nosuch
+theorem b : 1 = 1 := by first | exact nn | rfl
+--! then
+--! more A.lean
+theorem nosuch : 1 = 1 := rfl
+
+--! case a lemma with a name that `#check` lacks
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+#check_failure nosuch
+#print axioms g
+--! then
+--! more A.lean
+theorem nosuch : 1 = 1 := rfl
+
+--! case export makes an alias
+--! runs
+--! file C.lean
+namespace Bar
+def x : Nat := 1
+end Bar
+--! file A.lean
+import C
+def Foo.dummy : Nat := 0
+--! file B.lean
+import A
+open Foo
+#check x
+--! then
+--! more A.lean
+namespace Foo
+export Bar (x)
+end Foo
+
+--! case attribute [simp] on an old lemma
+--! runs
+--! file C.lean
+def d : Nat := 5
+theorem d_eq : d = 5 := rfl
+--! file A.lean
+import C
+def a : Nat := 0
+--! file B.lean
+import A
+example : d = 5 := by simp
+--! then
+--! more A.lean
+attribute [simp] d_eq
+
+--! case scoped simp lemma, opened
+--! runs
+--! file C.lean
+def d : Nat := 5
+--! file A.lean
+import C
+namespace N
+def a : Nat := 0
+end N
+--! file B.lean
+import A
+open N
+example : d = 5 := by simp
+--! then
+--! file A.lean
+import C
+namespace N
+def a : Nat := 0
+@[scoped simp] theorem d_eq : d = 5 := rfl
+end N
+
+--! case exact hit | trivial
+--! runs
+--! file A.lean
+theorem other : True := trivial
+--! file B.lean
+import A
+theorem t : True := by first | exact hit | trivial
+theorem u : True := trivial
+--! then
+--! more A.lean
+theorem hit : True := trivial
+
+--! case `attribute [reducible]` on an old definition
+--! runs
+--! file C.lean
+def d : Nat := 5
+--! file A.lean
+import C
+def a : Nat := 0
+--! file B.lean
+import A
+example : d = 5 := by with_reducible rfl
+--! then
+--! more A.lean
+set_option allowUnsafeReducibility true in
+attribute [reducible] d
+
+--! case `attribute [irreducible]` on an old definition
+--! runs
+--! file C.lean
+def d : Nat := 5
+--! file A.lean
+import C
+def a : Nat := 0
+--! file B.lean
+import A
+example : d = 5 := by rfl
+--! then
+--! more A.lean
+set_option allowUnsafeReducibility true in
+attribute [irreducible] d
+
+--! case a lemma, where a file is included
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+def b := include_str "A.lean"
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case a name with a macro scope's place: inst names
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+structure S where
+  a : Nat
+instance : Inhabited S := ⟨⟨1⟩⟩
+--! then
+--! more A.lean
+theorem instInhabitedS : 1 = 1 := rfl
+
+--! case a lemma whose name dot notation tries: Nat.foo
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+theorem b (n : Nat) : n = n := by first | exact n.foo | rfl
+--! then
+--! more A.lean
+theorem Nat.foo (n : Nat) : n = n := rfl
+
+--! case a coercion's name: S.toNat
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+structure S where
+  a : Nat
+--! file B.lean
+import A
+set_option pp.all true
+theorem b (s : S) : s.a = s.a := by first | exact (s.toNat ▸ rfl) | rfl
+--! then
+--! more A.lean
+def S.toNat (s : S) := s.a
+
+--! case a doc string whose {name} is a suffix of a new one
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+set_option doc.verso true
+/-- See {name}`nosuch`. -/
+def b := 1
+--! then
+--! more A.lean
+namespace T
+def nosuch : Nat := 5
+end T
+
+--! case the same, a role that is wrong: {lean}`nosuch`
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+set_option doc.verso true
+/-- See {lean}`nosuch`. -/
+def b := 1
+--! then
+--! more A.lean
+namespace T
+def nosuch : Nat := 5
+end T
+
+--! case a unification hint (a table)
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+def b (l : List Nat) := g l + 1
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case `count_heartbeats`-like: the heartbeats of one command
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta
+run_meta do
+  let a ← IO.getNumHeartbeats
+  let _ ← whnf (← mkAppM ``g #[toExpr [1,2,3]])
+  let b ← IO.getNumHeartbeats
+  logInfo m!"{b - a}"
+--! then
+--! more 2000 A.lean
+theorem n# : # = # := rfl
+
+--! case `#print` of a structure, a new projection to it
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+structure P where
+  a : Nat
+--! file B.lean
+import A
+#print P
+--! then
+--! more A.lean
+def P.b (p : P) := p.a
+
+--! case `inferInstance` in vain, then a new def of class type
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+class C (a : Type) where
+  x : a
+--! file B.lean
+import A
+theorem b : True := by
+  first | (have : C Nat := inferInstance; trivial) | trivial
+--! then
+--! more A.lean
+def cNat : C Nat := ⟨1⟩
+
+--! case a coercion that would have been tried: `S.toNat`
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+structure S where
+  a : Nat
+--! file B.lean
+import A
+def b (s : S) : Nat := s.a
+example (s : S) : Nat := by first | exact s | exact s.a
+--! then
+--! more A.lean
+def S.toNat (s : S) := s.a
+
+--! case `calc` with a Trans instance by name only
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+theorem b (x y : Nat) (h : x = y) : y = x := by symm; exact h
+--! then
+--! more A.lean
+theorem Eq.symmm (x y : Nat) (h : x = y) : y = x := h.symm
+
+--! case `ext`/`cases` that look for a user's rule by name: `S.casesOn'`
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+structure S where
+  a : Nat
+--! file B.lean
+import A
+theorem b (s : S) : s = s := by cases s; rfl
+theorem c (s : S) : s = s := by induction s; rfl
+--! then
+--! more A.lean
+theorem S.elim {m : S → Prop} (s : S) (h : ∀ a, m ⟨a⟩) : m s := h s.a
+theorem S.induction {m : S → Prop} (s : S) (h : ∀ a, m ⟨a⟩) : m s := h s.a
+
+--! case `termination_by` with a `sizeOf_spec` that is new
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+def ack : Nat → Nat → Nat
+  | 0, n => n + 1
+  | m+1, 0 => ack m 1
+  | m+1, n+1 => ack m (ack (m+1) n)
+termination_by m n => (m, n)
+--! then
+--! more A.lean
+theorem ack.eq_1 : 1 = 1 := rfl
+
+--! case `open ... in` with hiding of a new one
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+namespace M
+def a := 1
+def c := 1
+end M
+--! file B.lean
+import A
+open M hiding c
+def b := a
+--! then
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+namespace M
+def a := 1
+def c := 1
+def b := 2
+end M
+
+--! case `export M (z)`: an alias of a new name
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+namespace M
+def z := 1
+end M
+--! file B.lean
+import A
+export M (z)
+def b := z
+--! then
+--! more A.lean
+def z := 3
+
+--! case an old instance shadowed by name in a local `attribute`
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+attribute [local simp] Nat.add_comm in
+theorem b (a c : Nat) : a + c = c + a := by simp
+--! then
+--! more A.lean
+theorem Nat.add_commm (a c : Nat) : a + c = c + a := Nat.add_comm a c
+
+--! case doc string: {tactic}`nosuch` (a list of tactics)
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+set_option doc.verso true
+/-- See {tactic}`nosuch`. -/
+def b := 1
+--! then
+--! more A.lean
+namespace T
+def nosuch : Nat := 5
+end T
+
+--! case doc string: a word in code without a role
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+set_option doc.verso true
+/-- See `nosuch`. -/
+def b := 1
+--! then
+--! more A.lean
+namespace T
+def nosuch : Nat := 5
+end T
+
+--! case doc string: {name}`g`, found; T.g is new
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+set_option doc.verso true
+/-- See {name}`g`. -/
+def b := 1
+--! then
+--! more A.lean
+namespace T
+def g : Nat := 5
+end T
+
+--! case doc string: {given}/{lean} that elaborates with autobound
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+set_option doc.verso true
+/-- See {lean}`g []`. -/
+def b := 1
+--! then
+--! more A.lean
+def l : Nat := 5
+
+--! case #print axioms, of a new one below
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+theorem b : g [] = 0 := rfl
+#print axioms b
+--! then
+--! more A.lean
+axiom n : 1 = 2
+
+--! case #synth in vain, error lists nothing
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+class C (a : Type) where
+  x : a
+--! file B.lean
+import A
+#check_failure (inferInstance : C Nat)
+--! then
+--! more A.lean
+def cNat : C Nat := ⟨1⟩
+
+--! case #where, #help option: lists all
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+#help option pp.all
+#print g
+#print instances Add
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case a wrong name with a hint: `Unknown identifier`
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+def b := gg 3
+--! then
+--! more A.lean
+namespace T
+def gg (n : Nat) := n
+end T
+
+--! case a wrong name, one letter off a new one
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+def b := nosuc 3
+--! then
+--! more A.lean
+def nosuch (n : Nat) := n
+
+--! case a wrong constant after a dot: `T.nosuch`
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+structure T where
+  a : Nat
+--! file B.lean
+import A
+def b := T.nosuch 3
+--! then
+--! more A.lean
+def U.nosuch (n : Nat) := n
+
+--! case a wrong tactic lemma: `rw [nosuch]`
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+theorem b (x : Nat) : x = x := by first | rw [nosuch] | rfl
+--! then
+--! more A.lean
+theorem Q.nosuch (n : Nat) : n = n := rfl
+
+--! case `simp [nosuch]` in `first`
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+theorem b (x : Nat) : x = x := by first | simp [nosuch] | rfl
+--! then
+--! more A.lean
+theorem Q.nosuch (n : Nat) : n = n := rfl
+
+--! case `deriving` with a handler that asks for `instBEqS_1`
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+structure S where
+  a : Nat
+deriving BEq, Hashable, Ord, Inhabited
+--! then
+--! more A.lean
+def instBEqS : Nat := 5
+
+--! case `instance` whose name is taken: instReprS_1
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+def instReprS : Nat := 1
+--! file B.lean
+import A
+structure S where
+  a : Nat
+instance : Repr S := ⟨fun _ _ => ""⟩
+--! then
+--! more A.lean
+def instReprS_1 : Nat := 1
+
+--! case a namespace by `Foo.bar` only in a type
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+namespace Z
+def q := 1
+end Z
+open Z
+def b := q
+--! then
+--! more A.lean
+def Z.y : Nat := 3
+
+--! case grind with a new lemma that has no attribute
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+theorem b (x y : Nat) (h : x = y) : y = x := by grind
+--! then
+--! more A.lean
+theorem n (x y : Nat) (h : x = y) : y = x := h.symm
+
+--! case `decide` over an instance found by name
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+theorem b : g [1,2] = 2 := by decide
+theorem c : 3 < 5 := by decide
+--! then
+--! more A.lean
+def n : Decidable (1 = 2) := inferInstance
+
+--! case a trace that prints how many instances there are
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+set_option trace.Meta.synthInstance true in
+#check (inferInstance : Add Nat)
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case diagnostics of a command
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+set_option diagnostics true in
+set_option diagnostics.threshold 0 in
+theorem b : g [1,2] = 2 := by simp [g]
+--! then
+--! more A.lean
+theorem n : g [1] = 1 := by simp [g]
+
+--! case trace.profiler with heartbeats
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+set_option trace.profiler.useHeartbeats true in
+set_option trace.profiler.threshold 0 in
+set_option trace.profiler true in
+theorem b : g [1,2] = 2 := by simp [g]
+--! then
+--! more 500 A.lean
+theorem n# : # = # := rfl
+
+--! case how a message shortens a name: z for M.z
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+namespace M
+def z := 1
+end M
+--! file B.lean
+import A
+open M
+#check M.z
+example : M.z = 2 := by simp
+--! then
+--! more A.lean
+def z := "x"
+
+--! case a term that `#print` shows by notation or name
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+namespace M
+def z := 1
+theorem q : z = z := rfl
+end M
+--! file B.lean
+import A
+namespace M
+#print q
+#print axioms q
+end M
+--! then
+--! more A.lean
+theorem q : 1 = 1 := rfl
+
+--! case an unused-variable linter over a new name
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+theorem b (nosuch : Nat) : 1 = 1 := rfl
+--! then
+--! more A.lean
+def nosuch := 1
+
+--! case a pattern variable that becomes a constant
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+def b (n : Nat) : Nat := match n with
+  | nosuch => nosuch + 1
+--! then
+--! more A.lean
+@[match_pattern] def nosuch := 0

@@ -20,7 +20,7 @@ use lean_obj::{LArray, LeanLazy, Value as _};
 use lean_types::Boxed;
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::data::kv_map::DataValueView;
-use lean_types::lean::data::options::{Option as LeanOption, OptionApi as _, Options};
+use lean_types::lean::data::options::{Option as LeanOption, Options};
 use lean_types::prelude::*;
 
 use crate::data::data::options::{get, get_q};

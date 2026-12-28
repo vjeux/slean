@@ -7,6 +7,7 @@
 
 use crate::abi;
 use crate::name::Name;
+use crate::on_values::OnValues;
 use slean_base::serial::Serial;
 use slean_base::sync::OnceLock;
 use slean_olean::Ptr;
@@ -242,6 +243,8 @@ pub struct DeclSig {
     /// The body is `⊥` (`mkDummyExternDecl`).
     pub body_is_unreachable: bool,
     pub sorry_dep: Option<Name>,
+    /// An extern's C function as the interpreter calls it, if this is that function ([`crate::on_values::of`]).
+    pub on_values: Option<OnValues>,
 }
 
 impl DeclSig {
@@ -249,6 +252,7 @@ impl DeclSig {
     pub fn as_no_extern(mut self) -> DeclSig {
         if self.is_extern {
             self.has_boxed = has_boxed_version(&self.params, &self.ty, None);
+            self.on_values = None;
         }
         self
     }
@@ -662,17 +666,22 @@ impl Decoder {
                     is_extern: false,
                     body_is_unreachable: body.is_scalar() && body.unbox() == 12,
                     sorry_dep: self.option_name(info)?,
+                    on_values: None,
                 })
             }
-            1 => Ok(DeclSig {
-                name,
-                has_boxed: has_boxed_version(&params, &ty, Some(&self.extern_data(o.field(3)?)?)),
-                params,
-                ty,
-                is_extern: true,
-                body_is_unreachable: false,
-                sorry_dep: None,
-            }),
+            1 => {
+                let ext = self.extern_data(o.field(3)?)?;
+                Ok(DeclSig {
+                    name,
+                    has_boxed: has_boxed_version(&params, &ty, Some(&ext)),
+                    on_values: crate::on_values::of(&params, &ty, &ext),
+                    params,
+                    ty,
+                    is_extern: true,
+                    body_is_unreachable: false,
+                    sorry_dep: None,
+                })
+            }
             t => err(format!("invalid Decl tag {t}")),
         }
     }

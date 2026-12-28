@@ -13,20 +13,18 @@ use crate::meta_match::util::*;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::control::basic::MonadControlT;
-use lean_types::init::prelude::{Monad, MonadExceptOfApi, MonadLiftT, Name};
-use lean_types::lean::environment::{LeanEnvironment, MonadEnv, MonadEnvApi};
+use lean_types::init::prelude::{Monad, MonadLiftT, Name};
+use lean_types::lean::environment::{LeanEnvironment, MonadEnv};
 use lean_types::lean::exception::{MonadError, MonadErrorApi};
 use lean_types::lean::expr::Expr;
 use lean_types::lean::level::Level;
 use lean_types::lean::message::MessageData;
-use lean_types::lean::meta::r#match::match_eqs_ext::{MatchEqns, MatchEqnsApi};
-use lean_types::lean::meta::r#match::matcher_app::basic::{MatcherApp, MatcherAppApi};
+use lean_types::lean::meta::r#match::match_eqs_ext::MatchEqns;
+use lean_types::lean::meta::r#match::matcher_app::basic::MatcherApp;
 use lean_types::lean::meta::r#match::matcher_app::transform::{
     TransformAltFVars, TransformAltFVarsApi,
 };
-use lean_types::lean::meta::r#match::matcher_info::{
-    AltParamInfo, AltParamInfoApi, DiscrInfo, DiscrInfoApi, MatcherInfo, MatcherInfoApi,
-};
+use lean_types::lean::meta::r#match::matcher_info::{AltParamInfo, DiscrInfo, MatcherInfo};
 use lean_types::monad::MetaFamily;
 use lean_types::prelude::*;
 use lean_types::{Option as LOption, Prod};

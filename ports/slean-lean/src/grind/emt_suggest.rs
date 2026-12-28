@@ -9,15 +9,13 @@ use crate::core::rt::core_m::CoreOps;
 use crate::core::rt::trace::TraceM;
 use crate::grind::handles::Res;
 use lean_obj::{LArray, LString, Nat};
-use lean_types::init::prelude::{Name, SourceInfo, Syntax, SyntaxApi, TSyntax};
+use lean_types::init::prelude::{Name, SourceInfo, Syntax, TSyntax};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::tactic::grind::extension::{
-    EMatchTheorem, EMatchTheoremApi, EMatchTheoremKind, Entry, EntryApi, SymbolPriorities,
+    EMatchTheorem, EMatchTheoremKind, Entry, EntryApi, SymbolPriorities,
 };
-use lean_types::lean::meta::try_this::{
-    Suggestion, SuggestionApi, SuggestionText, SuggestionTextApi,
-};
+use lean_types::lean::meta::try_this::{Suggestion, SuggestionText};
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};

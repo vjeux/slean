@@ -7,9 +7,14 @@ use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::lsp::basic_aux::{Position, Range};
 use lean_types::lean::data::lsp::internal::{
-    DeclInfo, ImportInfo, Location as RefLocation, RefIdent, RefInfo as LspRefInfo,
+    DeclInfo, ImportInfo, ImportInfoApi, Location as RefLocation, LocationApi as _, RefIdent,
+    RefIdentApi, RefInfo as LspRefInfo, RefInfoApi as _,
 };
-use lean_types::lean::server::references::{RefInfo, Reference};
+use lean_types::lean::server::references::{
+    DirectImportsApi, DocumentRefInfoApi, IleanApi, LoadedILeanApi, MatchedDefinitionApi,
+    ModuleImportApi, ParentDeclApi, RefInfo, RefInfoApi as _, Reference, ReferenceApi,
+    ReferencesApi, TransientWorkerILeanApi,
+};
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::prelude::*;
 use lean_types::{Option as LOption, Prod};

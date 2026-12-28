@@ -10,9 +10,9 @@
 //! values, and each definition's C entry wraps the Rust function of the same name.
 
 use lean_obj::{Int, LArray, LString, Nat, Obj, Value};
+use lean_types::Boxed;
 use lean_types::lean::data::fuzzy_matching::{CharRole, CharType};
 use lean_types::prelude::*;
-use lean_types::{Boxed, BoxedApi};
 
 type LOption<T> = lean_types::Option<T>;
 

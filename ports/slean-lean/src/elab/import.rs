@@ -15,7 +15,7 @@ use lean_types::lean::data::options::Options;
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::message::{BaseMessage, MessageData, MessageLog, MessageSeverity};
 use lean_types::lean::parser::types::InputContext;
-use lean_types::lean::setup::{Import, ModuleHeader, Plugin};
+use lean_types::lean::setup::{Import, ModuleHeader, ModuleHeaderApi, Plugin};
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::prelude::*;
 use lean_types::{Boxed, Option as LOption, Prod};

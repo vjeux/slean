@@ -180,8 +180,8 @@ pub fn stock_that_elan_has(release: &str) -> Option<PathBuf> {
 }
 
 /// What ties the proof in `proofs/<name>` to the code that it's about (spec 006 FR19): stock Lean builds it from its sources, and its
-/// program `tie` does again what the code did, which `trace` tells. Gives the axioms that each of its theorems rests on, a line each, as
-/// Lean prints them ([`some_as_all`]), and what `tie` says, which has to end well.
+/// program `tie` does again what the code did, which `trace` tells. Gives what Lean prints of each theorem's axioms, a line each, and what
+/// `tie` says, which has to end well. Each rests on Lean's own three axioms at the most: no proof is one that ends in `sorry`.
 pub fn tied(name: &str, trace: &str) -> (Vec<String>, String) {
     let lean = stock_toolchain().expect("stock Lean's toolchain");
     // (A proof can have two tests, which run at once.)
@@ -210,25 +210,16 @@ pub fn tied(name: &str, trace: &str) -> (Vec<String>, String) {
     let says = |l: &&str| {
         l.contains("' depends on axioms: ") || l.ends_with("' does not depend on any axioms")
     };
-    let theorems = built.lines().filter(says);
-    let theorems = theorems.map(some_as_all).collect();
+    let theorems: Vec<String> = built.lines().filter(says).map(str::to_owned).collect();
+    let others = theorems.iter().filter(|l| !rests_on_leans(l));
+    let others: Vec<&String> = others.collect();
+    assert!(
+        !theorems.is_empty() && others.is_empty(),
+        "{name}: {others:?}"
+    );
     let said = run(&dir.join(".lake/build/bin/tie"), &["trace"]);
     let _ = std::fs::remove_dir_all(&dir);
     (theorems, said)
-}
-
-/// `line`, which says what a theorem rests on, with all three of Lean's axioms where it's some of them: which ones a proof uses goes by the
-/// version of Lean whose `omega` and `simp` made it.
-fn some_as_all(line: &str) -> String {
-    let some = line
-        .split_once("' depends on axioms: [")
-        .and_then(|(of, l)| Some((of, l.strip_suffix(']')?)));
-    match some {
-        Some((of, l)) if l.split(", ").all(|a| STANDARD_AXIOMS.contains(a)) => {
-            format!("{of}' depends on axioms{STANDARD_AXIOMS}")
-        }
-        _ => line.to_owned(),
-    }
 }
 
 /// The files of `from` in the new directory `to`, without what a build left there (`.lake`).
@@ -245,8 +236,14 @@ fn copy_sources(from: &Path, to: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Stock Lean's three axioms, as it lists those of a theorem that rests on them all.
-pub const STANDARD_AXIOMS: &str = ": [propext, Classical.choice, Quot.sound]";
+/// Whether the theorem of which Lean's `#print axioms` says `line` rests on none but Lean's own three.
+fn rests_on_leans(line: &str) -> bool {
+    let of_lean = |a: &str| ["propext", "Classical.choice", "Quot.sound"].contains(&a);
+    match line.rsplit_once("' depends on axioms: [") {
+        Some((_, all)) => (all.strip_suffix(']')).is_some_and(|all| all.split(", ").all(of_lean)),
+        None => line.ends_with("' does not depend on any axioms"),
+    }
+}
 
 /// An error where the toolchain at `dir` is not stock Lean's of the version slean targets: what another one
 /// says is no reference, and a check that takes it for one compares with it and says nothing of it.
@@ -573,7 +570,7 @@ fn git(root: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{BUILD_STAMP, need, of_the_tree, record, source_key};
+    use super::{BUILD_STAMP, need, of_the_tree, record, rests_on_leans, source_key};
     use std::path::{Path, PathBuf};
 
     fn scratch(name: &str) -> PathBuf {
@@ -584,19 +581,38 @@ mod tests {
         dir
     }
 
-    /// spec 006 FR19: a theorem that rests on some of Lean's three axioms counts as one that rests on all; one with another, or without any, is
-    /// said as Lean says it.
+    /// spec 006 FR19: a proof that ends in `sorry`, or rests on an axiom of its own, ties nothing to the code, whatever stands before it in the line.
     #[test]
-    fn some_of_the_three_axioms_count_as_all() {
-        let of = |axioms: &str| super::some_as_all(&format!("'T' depends on axioms: [{axioms}]"));
-        let all = format!("'T' depends on axioms{}", super::STANDARD_AXIOMS);
-        assert_eq!(of("propext, Quot.sound"), all);
-        assert_eq!(of("propext, Classical.choice, Quot.sound"), all);
-        for other in ["sorryAx", "propext, T._native.native_decide.ax_1"] {
-            assert_eq!(of(other), format!("'T' depends on axioms: [{other}]"));
+    fn a_proof_with_an_axiom_of_its_own_is_none() {
+        for (line, is_one) in [
+            (
+                "'P.a' depends on axioms: [propext, Classical.choice, Quot.sound]",
+                true,
+            ),
+            ("'P.a' depends on axioms: [propext, Quot.sound]", true),
+            ("'P.a' depends on axioms: [propext]", true),
+            ("'P.a' does not depend on any axioms", true),
+            ("'P.a' depends on axioms: [sorryAx]", false),
+            (
+                "'P.a' depends on axioms: [propext, sorryAx, Quot.sound]",
+                false,
+            ),
+            (
+                "'P.a' depends on axioms: [mine, propext, Classical.choice, Quot.sound]",
+                false,
+            ),
+            (
+                "'P.a' depends on axioms: [propext, Classical.choice, Quot.sound, Lean.ofReduceBool]",
+                false,
+            ),
+            (
+                "'P.a' depends on axioms: [propext, Classical.choice, Quot.soundness]",
+                false,
+            ),
+            ("'P.a' depends on axioms: [propext", false),
+        ] {
+            assert_eq!(rests_on_leans(line), is_one, "{line}");
         }
-        let none = "'T' does not depend on any axioms";
-        assert_eq!(super::some_as_all(none), none);
     }
 
     /// spec 004 FR71: slean's toolchain is refused where stock Lean's is wanted, whatever its version says, and

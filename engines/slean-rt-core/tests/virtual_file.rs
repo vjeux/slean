@@ -5,7 +5,8 @@
 
 use slean_rt_core::io::{
     VirtualFile, lean_io_metadata, lean_io_prim_handle_mk, lean_io_prim_handle_read,
-    lean_io_realpath, set_virtual_bytes_hook, set_virtual_file_hook,
+    lean_io_read_dir, lean_io_realpath, set_virtual_bytes_hook, set_virtual_file_hook,
+    set_virtual_names_hook,
 };
 use slean_rt_core::lean::*;
 // the `IO.Error` constructors the runtime calls (slean-init's ports of `Init`'s)
@@ -19,16 +20,18 @@ const MTIME: (i64, u32) = (1_700_000_000, 5);
 /// The paths the hook was asked a size of (a served part's size decodes the module holding it).
 static SIZED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
-/// Serves `<anything>/Fake/Module.olean`, a directory and file that do not exist.
+/// Serves `<anything>/Fake/Module.olean`, a directory and file that do not exist, and the directory `<anything>/Listed`.
 fn hook(path: &[u8], need_size: bool) -> Option<VirtualFile> {
     let p = std::str::from_utf8(path).ok()?;
     if need_size {
         SIZED.lock().unwrap().push(p.to_string());
     }
-    p.ends_with("/Fake/Module.olean").then_some(VirtualFile {
+    let is_dir = p.ends_with("/Listed");
+    (is_dir || p.ends_with("/Fake/Module.olean")).then_some(VirtualFile {
         size: if need_size { SIZE } else { 0 },
         mtime_sec: MTIME.0,
         mtime_nsec: MTIME.1,
+        is_dir,
     })
 }
 
@@ -138,6 +141,85 @@ fn a_served_path_with_bytes_is_read() {
         }
     }
     assert!(!path("Module.olean.hash").exists());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 017 FR45: `readDir` finds what slean serves in a directory after what's there, each name once, and in one that
+/// only slean has what it serves alone; that one is a directory by its metadata. A served file is none, and where nothing
+/// is served all is as the file system has it.
+#[test]
+fn a_served_directory_is_listed() {
+    set_virtual_file_hook(hook);
+    set_virtual_names_hook(|path| {
+        let names = [
+            ("Below", true),
+            ("both.olean", false),
+            ("Module.olean", false),
+        ];
+        path.ends_with(b"/Listed")
+            .then(|| names.map(|(name, is)| (name.to_owned(), is)).to_vec())
+    });
+    let dir = std::env::temp_dir().join(format!("slean-listed-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    for there in ["here/Listed", "plain"] {
+        std::fs::create_dir_all(dir.join(there)).unwrap();
+        std::fs::write(dir.join(there).join("both.olean"), "").unwrap();
+    }
+    // the names of `readDir`, or the number of its error
+    let list = |path: &str| {
+        let path = dir.join(path);
+        // SAFETY: the name is owned here and borrowed by the call; the result is owned, its array and entries read while it
+        // lives.
+        unsafe {
+            let p = mk(path.to_str().unwrap());
+            let r = lean_io_read_dir(p);
+            lean_dec(p);
+            let value = match lean_io_result_is_ok(r) {
+                true => {
+                    let all = lean_io_result_get_value(r);
+                    let name = |i| {
+                        let name = lean_ctor_get(lean_array_get_core(all, i), 1);
+                        std::ffi::CStr::from_ptr(lean_string_cstr(name).cast())
+                            .to_str()
+                            .unwrap()
+                            .to_owned()
+                    };
+                    Ok((0..lean_array_size(all)).map(name).collect::<Vec<_>>())
+                }
+                false => Err(lean_ctor_get_uint32(
+                    lean_io_result_get_error(r),
+                    8 * lean_ctor_num_objs(lean_io_result_get_error(r)),
+                )),
+            };
+            lean_dec(r);
+            value
+        }
+    };
+    assert_eq!(
+        list("here/Listed").unwrap(),
+        ["both.olean", "Below", "Module.olean"]
+    );
+    assert_eq!(
+        list("no/Listed").unwrap(),
+        ["Below", "both.olean", "Module.olean"]
+    );
+    assert_eq!(list("plain").unwrap(), ["both.olean"]);
+    assert_eq!(list("no/Fake/Module.olean"), Err(libc::ENOTDIR as u32));
+    assert_eq!(list("plain/both.olean"), Err(libc::ENOTDIR as u32));
+    assert_eq!(list("no/Fake"), Err(libc::ENOENT as u32));
+    // SAFETY: as above.
+    unsafe {
+        let p = mk(dir.join("no/Listed").to_str().unwrap());
+        let m = lean_io_metadata(p);
+        assert!(lean_io_result_is_ok(m), "a served directory has metadata");
+        assert_eq!(
+            lean_ctor_get_uint8(lean_io_result_get_value(m), 32),
+            0,
+            "a directory"
+        );
+        lean_dec(m);
+        lean_dec(p);
+    }
     let _ = std::fs::remove_dir_all(&dir);
 }
 

@@ -16,7 +16,7 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::meta::discr_tree::types::DiscrTree;
-use lean_types::lean::meta::sym::simp::theorems::{Theorem, Theorems};
+use lean_types::lean::meta::sym::simp::theorems::{Theorem, Theorems, TheoremsApi};
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 

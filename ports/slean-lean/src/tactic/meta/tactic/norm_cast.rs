@@ -16,8 +16,8 @@ use crate::tactic::names;
 use lean_obj::{LeanStatic, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::meta::coe_attr::{CoeFnInfo, CoeFnInfoApi};
-use lean_types::lean::meta::congr_theorems::{CongrArgKind, CongrTheoremApi};
+use lean_types::lean::meta::coe_attr::CoeFnInfo;
+use lean_types::lean::meta::congr_theorems::CongrArgKind;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 

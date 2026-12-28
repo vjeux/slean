@@ -17,6 +17,8 @@ use lean_types::lean::expr::{BinderInfo, Expr, FVarId, MVarId};
 use lean_types::lean::level::Level;
 use lean_types::lean::local_context::LocalDeclKind;
 use lean_types::lean::meta::tactic::assert::Hypothesis;
+use lean_types::lean::meta::tactic::bv_decide::normalize::and_flatten::AndFlattenStateApi;
+use lean_types::lean::meta::tactic::bv_decide::normalize::and_flatten::AndHypApi;
 use lean_types::lean::meta::tactic::bv_decide::normalize::and_flatten::{AndFlattenState, AndHyp};
 use lean_types::lean::meta::tactic::bv_decide::normalize::basic::Pass;
 use lean_types::lean_std::data::hash_set::basic::HashSet;

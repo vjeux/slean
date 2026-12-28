@@ -395,8 +395,8 @@ pub fn fold_entries(
 /// Port entries of the whitespace and registry helpers, with abi-gen's signatures.
 pub mod entries2 {
     use super::*;
+    use lean_types::Prod;
     use lean_types::prelude::*;
-    use lean_types::{Prod, ProdApi};
 
     /// `midLineSpecial`.
     #[lean_obj::lean_export("_private.Lean.DocString.Markdown.0.Lean.Doc.midLineSpecial", boxed)]
@@ -451,7 +451,6 @@ pub mod render {
     use lean_types::Prod;
     use lean_types::init::prelude::Name;
     use lean_types::init::system::io_error::Error as IoError;
-    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     use lean_types::lean::doc_string::markdown::{
         InlineCtx, InlineCtxApi, MarkdownBlock, MarkdownBlockApi as _, MarkdownInline,
         MarkdownInlineApi as _, State, StateApi,
@@ -460,8 +459,8 @@ pub mod render {
         MdRendererState, MdRendererStateApi as _, ToMarkdown,
     };
     use lean_types::lean::doc_string::types::{
-        Block, BlockView, DescItemApi as _, Inline, InlineApi as _, InlineView, ListItemApi as _,
-        MathMode, Part, PartApi as _,
+        Block, BlockView, DescItemApi as _, Inline, InlineView, ListItemApi as _, MathMode, Part,
+        PartApi as _,
     };
     use lean_types::lean::environment::{LeanEnvironment, PersistentEnvExtension};
     use lean_types::lean::exception::Exception;

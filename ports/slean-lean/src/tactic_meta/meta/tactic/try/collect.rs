@@ -20,10 +20,10 @@ use lean_types::init::r#try::{Config, ConfigApi};
 use lean_types::lean::declaration::ConstantInfoView;
 use lean_types::lean::expr::{Expr, ExprView, MVarId};
 use lean_types::lean::local_context::LocalDecl;
-use lean_types::lean::meta::tactic::grind::extension::{EMatchTheoremKind, EMatchTheoremKindApi};
+use lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind;
 use lean_types::lean::meta::tactic::r#try::collect::{
-    InductionCandidate, InductionCandidateApi, OrdSet, OrdSetApi, Result as CollectResult,
-    ResultApi,
+    ContextApi, InductionCandidate, InductionCandidateApi, OrdSet, OrdSetApi,
+    Result as CollectResult, ResultApi,
 };
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;

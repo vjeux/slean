@@ -409,6 +409,11 @@ impl Session {
             != Err(LEFT)
     }
 
+    /// spec 044 FR39: whether the session is over, as [`over`] says it of the one bound to this thread.
+    pub fn is_over(&self) -> bool {
+        self.stop.gone()
+    }
+
     /// spec 044 FR9: cancels the session (its client went away): `IO.checkCanceled` is true from
     /// then on in its own thread and its tasks, so that its elaboration stops at the next check.
     pub fn interrupt(&self) {
@@ -1575,14 +1580,19 @@ pub fn resolve(path: &std::path::Path) -> Option<std::path::PathBuf> {
 /// spec 044 FR8: `IO.Process.setCurrentDir path` in the bound session, which never changes the
 /// process's directory (every session's): `path`, against the session's current directory, must
 /// name a directory it may enter, as `chdir` checks, and the session's directory becomes its
-/// canonical name, as `getcwd` would report it after `chdir`. `Some(Err(errno))` as `chdir` fails;
+/// canonical name, as `getcwd` would report it after `chdir`. `Some(Err(errno))` as `chdir` fails (on Windows the number that `GetLastError` gives);
 /// `None` when no session is bound (the caller changes the process's directory).
 pub fn change_dir(path: &[u8]) -> Option<Result<(), i32>> {
     let s = current()?;
+    // (Windows' own numbers there, as Lean's runtime gives them: ERROR_INVALID_NAME, ERROR_DIRECTORY)
+    let [no_name, no_directory] = match cfg!(windows) {
+        true => [123, 267],
+        false => [libc::ENOENT, libc::ENOTDIR],
+    };
     let errno = |e: std::io::Error| e.raw_os_error().unwrap_or(libc::EIO);
     let r = (|| {
         if path.is_empty() {
-            return Err(libc::ENOENT);
+            return Err(no_name);
         }
         let own = lock(&s.cwd).as_ref().map(|d| d.path.clone());
         let here = match own {
@@ -1592,7 +1602,7 @@ pub fn change_dir(path: &[u8]) -> Option<Result<(), i32>> {
         let target = here.join(&*crate::io::os_str(path));
         let real = std::fs::canonicalize(&target).map_err(errno)?;
         if !std::fs::metadata(&real).map_err(errno)?.is_dir() {
-            return Err(libc::ENOTDIR);
+            return Err(no_directory);
         }
         // `chdir` needs search permission on the directory
         #[cfg(unix)]
@@ -1776,7 +1786,7 @@ mod tests {
             std::env::temp_dir().join(format!("slean-session-stderr-{}", std::process::id()));
         let c = std::ffi::CString::new(path.to_str().unwrap()).unwrap();
         // SAFETY: a fresh C stream on the test's own file, closed below once no session holds it.
-        let f = unsafe { libc::fopen(c.as_ptr(), c"w".as_ptr()) };
+        let f = unsafe { libc::fopen(c.as_ptr(), c"wb".as_ptr()) };
         assert!(!f.is_null());
         let s = Session::new();
         s.files[2].store(f as usize, Ordering::Release);
@@ -1849,30 +1859,47 @@ mod tests {
 
     /// spec 044 OQ2: the session end hook runs once for a session, when it is freed: not while a
     /// task still holds it (here a second reference, as a task's binding is) after its runner
-    /// dropped its own, and soon after that.
+    /// dropped its own, and soon after that. What the session kept itself is gone by then.
     #[test]
     fn a_session_s_end_hook_runs_when_it_is_freed() {
-        static ENDED: Mutex<Vec<u64>> = Mutex::new(Vec::new());
+        /// The sessions that the hook ran with, and whether what this test's kept was gone by then.
+        static ENDED: Mutex<Vec<(u64, bool)>> = Mutex::new(Vec::new());
+        static GONE: AtomicBool = AtomicBool::new(false);
+        #[derive(Default)]
+        struct Kept;
+        impl Drop for Kept {
+            fn drop(&mut self) {
+                GONE.store(true, Ordering::SeqCst);
+            }
+        }
+        static KEPT: SessionLocal<Kept> = SessionLocal::new();
         fn record(id: u64) {
-            ENDED.lock().unwrap().push(id);
+            ENDED
+                .lock()
+                .unwrap()
+                .push((id, GONE.load(Ordering::SeqCst)));
         }
         on_session_end(record);
-        let ended = |id: u64| ENDED.lock().unwrap().iter().filter(|&&e| e == id).count();
+        let ends = |id: u64| {
+            let all = ENDED.lock().unwrap();
+            let its = all.iter().filter(|e| e.0 == id);
+            its.map(|e| e.1).collect::<Vec<bool>>()
+        };
         // (sessions are freed in the order they end)
         let pause = || std::thread::sleep(std::time::Duration::from_millis(5));
         let (s, next) = (Session::new(), Session::new());
         let (id, after) = (s.id, next.id);
         let task = s.clone();
-        s.run(|| ()).unwrap();
+        s.run(|| drop(KEPT.get())).unwrap();
         drop(s);
         pause();
-        assert_eq!(ended(id), 0, "a task still holds the session");
+        assert_eq!(ends(id), [], "a task still holds the session");
         drop(task);
         drop(next);
-        while ended(after) == 0 {
+        while ends(after).is_empty() {
             pause();
         }
-        assert_eq!(ended(id), 1, "freed once its last holder is gone");
+        assert_eq!(ends(id), [true], "once, and after what it kept is freed");
     }
 
     /// spec 044 FR8: sessions read their own environment overrides through `IO.getEnv` without
@@ -2025,10 +2052,14 @@ mod tests {
             assert!(set_dir("../b"));
             assert_eq!(cur(), canon(&db));
             assert!(!exists("only-in-a"));
-            // chdir's errors (the IO error objects are Init's, not linked into unit tests)
-            assert_eq!(change_dir(b"no-such-directory"), Some(Err(libc::ENOENT)));
-            assert_eq!(change_dir(b"../a/only-in-a"), Some(Err(libc::ENOTDIR)));
-            assert_eq!(change_dir(b""), Some(Err(libc::ENOENT)));
+            // chdir's errors, or the numbers of `SetCurrentDirectoryW`'s (the IO error objects are Init's, not linked into unit tests)
+            let [none, no_directory, unnamed] = match cfg!(windows) {
+                true => [2, 267, 123],
+                false => [libc::ENOENT, libc::ENOTDIR, libc::ENOENT],
+            };
+            assert_eq!(change_dir(b"no-such-directory"), Some(Err(none)));
+            assert_eq!(change_dir(b"../a/only-in-a"), Some(Err(no_directory)));
+            assert_eq!(change_dir(b""), Some(Err(unnamed)));
             assert_eq!(cur(), canon(&db));
             // a directory removed since, or another one made in its place, is gone, as `getcwd` says
             std::fs::create_dir(root.join("c")).unwrap();

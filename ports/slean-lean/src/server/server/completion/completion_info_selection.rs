@@ -12,7 +12,7 @@ use lean_types::lean::elab::info_tree::types::{
     CompletionInfo, CompletionInfoView, ContextInfo, Info, InfoTree, InfoView,
 };
 use lean_types::lean::server::completion::completion_utils::{
-    ContextualizedCompletionInfo, HoverInfo,
+    ContextualizedCompletionInfo, HoverInfo, HoverInfoApi,
 };
 use lean_types::prelude::*;
 use lean_types::{Boxed, Prod};

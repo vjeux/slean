@@ -10,6 +10,7 @@ use lean_obj::LArray;
 use lean_types::lean::compiler::lcnf::basic::{
     AltView, Code, CodeView, Decl, DeclValue, DeclValueView, FunDecl, LetDecl, Param, Purity,
 };
+use lean_types::lean::compiler::lcnf::pull_fun_decls::ToPullApi;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::FVarId;
 use lean_types::monad::CompilerM;

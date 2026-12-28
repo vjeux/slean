@@ -31,11 +31,11 @@ use lean_types::List;
 use lean_types::containers::ListView;
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::elab::tactic::basic::ContextApi as TacticContextApi;
-use lean_types::lean::elab::tactic::grind::basic::{ContextApi, LiftActionCoreResult};
+use lean_types::lean::elab::tactic::grind::basic::LiftActionCoreResult;
 use lean_types::lean::elab::term::term_elab_m::ContextApi as TermContextApi;
 use lean_types::lean::expr::{Expr, MVarId};
-use lean_types::lean::message::{MessageData, MessageDataApi};
-use lean_types::lean::meta::tactic::grind::types::{ActionResult, Goal, GoalApi, GoalStateApi};
+use lean_types::lean::message::MessageData;
+use lean_types::lean::meta::tactic::grind::types::{ActionResult, Goal};
 use lean_types::monad::{GoalM, GrindFamily, GrindM, GrindTacticM, SymM};
 use lean_types::prelude::*;
 

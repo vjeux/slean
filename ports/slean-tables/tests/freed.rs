@@ -5,9 +5,9 @@ use lean_obj::session::{Session, SessionLocal};
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::attributes::AttributeKind;
-use lean_types::lean::meta::discr_tree::types::Key;
-use lean_types::lean::meta::instances::{InstanceEntry, Instances};
-use lean_types::lean::scoped_env_extension::Entry;
+use lean_types::lean::meta::discr_tree::types::{Key, KeyApi};
+use lean_types::lean::meta::instances::{InstanceEntry, InstanceEntryApi, Instances, InstancesApi};
+use lean_types::lean::scoped_env_extension::{Entry, EntryApi};
 use lean_types::prelude::*;
 use slean_base::sync::Arc;
 use slean_rt::containers::regions::note_freed;
@@ -79,6 +79,10 @@ fn holders(o: &Obj) -> u32 {
 /// signal.) After that a file's tables aren't made here any more.
 #[test]
 fn a_table_is_forgotten_once_a_region_was_freed() {
+    // (a file beside the others, without which they'd make their tables as Lean does)
+    let beside = Session::new();
+    let alone = beside.run(|| INSTANCES.import(0, &entries(0)).is_none());
+    assert_eq!(alone.ok(), Some(true));
     let (tree, s) = in_a_session(1);
     assert_eq!(holders(&tree), 2, "ours, and the table's");
     drop(s);

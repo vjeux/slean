@@ -1,0 +1,305 @@
+//! spec 043 FR34: the record of a module's run: what it asked its imports in vain, or what isn't answered by a name.
+//!
+//! An edit that only adds names to a module below changes nothing for one whose record has none of them
+//! (`proofs/AddedNames.lean`: `noted`, `kept`). The elaborator writes it (slean-rt's `asked`), and `lake build` reads
+//! it.
+#![forbid(unsafe_code)]
+
+use std::borrow::Cow;
+use std::collections::{BTreeMap, BTreeSet};
+
+/// What a run asked in vain, or that isn't answered by a name. A name is its `Name.hash` here: two that share one make
+/// a module run that needn't.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Record {
+    /// The constants, functions and helpers that no import has.
+    pub names: BTreeSet<u64>,
+    /// The namespaces that none has, or that aren't shown to everybody.
+    pub spaces: BTreeSet<u64>,
+    /// The declarations whose place was asked for.
+    pub places: BTreeSet<u64>,
+    /// What the names end in that were all asked for, by `String.hash`.
+    pub ends: BTreeSet<u64>,
+    /// The tables that were given as one module has them, each with that module's name, or [`EACH_MODULE`].
+    pub tables: BTreeSet<(u64, u64)>,
+    /// The files that a program looked at, by their paths as it gave them and whether it followed a link there: what
+    /// each was, by its identity's numbers ([`FileId::words`](crate::file::FileId::words)), or that there was none.
+    pub files: BTreeMap<(Vec<u8>, bool), Option<[u64; 8]>>,
+    /// The environment variables that a program read, with their values.
+    pub env: BTreeMap<Vec<u8>, Option<Vec<u8>>>,
+    /// What went through everything, or did what no name answers for: why nothing can be said of this run.
+    pub whole: BTreeSet<Cow<'static, str>>,
+}
+
+/// In place of a module: each that has the table.
+pub const EACH_MODULE: u64 = u64::MAX;
+
+const HEAD: &[u8; 8] = b"slean-a3";
+
+/// How many of each it has, and what it says instead of any.
+impl std::fmt::Display for Record {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let [names, spaces] = [&self.names, &self.spaces].map(BTreeSet::len);
+        let [places, ends] = [&self.places, &self.ends].map(BTreeSet::len);
+        let (tables, files, env) = (self.tables.len(), self.files.len(), self.env.len());
+        write!(
+            f,
+            "{names} names, {spaces} namespaces, {places} places, {ends} ends, {tables} tables, {files} files, {env} variables, {:?}",
+            self.whole
+        )
+    }
+}
+
+impl Record {
+    /// Adds what another run asked, for a thing that this one is given ready-made.
+    pub fn add(&mut self, of: &Record) {
+        self.names.extend(&of.names);
+        self.spaces.extend(&of.spaces);
+        self.places.extend(&of.places);
+        self.ends.extend(&of.ends);
+        self.tables.extend(&of.tables);
+        self.files.extend(of.files.clone());
+        self.env.extend(of.env.clone());
+        self.whole.extend(of.whole.iter().cloned());
+    }
+
+    /// Something that `of` asked and this one didn't: of a file and a variable, whether, not what each was. (Where this
+    /// one says that each module was asked for a table, each was.)
+    pub fn lacks(&self, of: &Record) -> Option<String> {
+        let sets = [
+            ("a name", &self.names, &of.names),
+            ("a namespace", &self.spaces, &of.spaces),
+            ("a place", &self.places, &of.places),
+            ("an end", &self.ends, &of.ends),
+        ];
+        let lacking = |(what, its, others): (&str, &BTreeSet<u64>, &BTreeSet<u64>)| {
+            let hash = others.difference(its).next();
+            hash.map(|h| format!("{what}, {h:016x}"))
+        };
+        let has =
+            |t: &(u64, u64)| self.tables.contains(t) || self.tables.contains(&(t.0, EACH_MODULE));
+        let table = || of.tables.iter().find(|t| !has(t));
+        let file = || of.files.keys().find(|f| !self.files.contains_key(*f));
+        let var = || of.env.keys().find(|v| !self.env.contains_key(*v));
+        let whole = || of.whole.difference(&self.whole).next();
+        let shown = |b: &[u8]| String::from_utf8_lossy(b).into_owned();
+        (sets.into_iter().find_map(lacking))
+            .or_else(|| table().map(|(t, m)| format!("the table {t:016x} of {m:016x}")))
+            .or_else(|| file().map(|(f, _)| format!("the file {}", shown(f))))
+            .or_else(|| var().map(|v| format!("the variable {}", shown(v))))
+            .or_else(|| whole().map(|w| w.to_string()))
+    }
+
+    /// What a program of the run read and would find otherwise now, in the directory `dir` where the run was: a file,
+    /// or a variable of the environment, which `var` tells as the next run would be given it. (A program's names are
+    /// Lean's strings. One that isn't text counts as found otherwise: nobody would look for the same here.)
+    pub fn moved(
+        &self,
+        dir: &std::path::Path,
+        var: &dyn Fn(&std::ffi::OsStr) -> Option<std::ffi::OsString>,
+    ) -> Option<String> {
+        let shown = |b: &[u8]| String::from_utf8_lossy(b).into_owned();
+        let file = self.files.iter().find(|((path, follow), was)| {
+            let is = |path| crate::file::FileId::at(&dir.join(path), *follow).map(|f| f.words());
+            std::str::from_utf8(path).map_or(true, |path| is(path) != **was)
+        });
+        let other = self.env.iter().find(|(name, was)| {
+            let is = |name: &str| var(name.as_ref()).map(|v| v.into_encoded_bytes());
+            std::str::from_utf8(name).map_or(true, |name| is(name) != **was)
+        });
+        let file = file.map(|((path, _), _)| format!("the file {}", shown(path)));
+        file.or_else(|| other.map(|(name, _)| format!("the variable {}", shown(name))))
+    }
+
+    /// A record's file: what it is, how many of each there are, each in order, and the digest of all that, for a file
+    /// that was cut short.
+    pub fn to_bytes(&self) -> Vec<u8> {
+        let sets = [&self.names, &self.spaces, &self.places, &self.ends];
+        let mut out = Vec::with_capacity(256 + 8 * (self.names.len() + self.spaces.len()));
+        let mut number = |n: u64| out.extend_from_slice(&n.to_le_bytes());
+        number(u64::from_le_bytes(*HEAD));
+        let sizes = sets.iter().map(|s| s.len());
+        let more = [
+            self.tables.len(),
+            self.files.len(),
+            self.env.len(),
+            self.whole.len(),
+        ];
+        sizes.chain(more).for_each(|n| number(n as u64));
+        let tables = self.tables.iter().flat_map(|(t, m)| [t, m]);
+        (sets.into_iter().flatten().chain(tables)).for_each(|h| number(*h));
+        let text = |out: &mut Vec<u8>, t: &[u8]| {
+            out.extend_from_slice(&(t.len() as u64).to_le_bytes());
+            out.extend_from_slice(t);
+        };
+        for ((path, follow), is) in &self.files {
+            text(&mut out, path);
+            out.extend([u8::from(*follow), u8::from(is.is_some())]);
+            let words = is.iter().flatten();
+            out.extend(words.flat_map(|w| w.to_le_bytes()));
+        }
+        for (name, value) in &self.env {
+            text(&mut out, name);
+            out.push(u8::from(value.is_some()));
+            text(&mut out, value.as_deref().unwrap_or_default());
+        }
+        for why in &self.whole {
+            text(&mut out, why.as_bytes());
+        }
+        let sum = crate::hash::digest(&out);
+        out.extend_from_slice(&sum[..8]);
+        out
+    }
+
+    /// The record that [`Record::to_bytes`] gave; `None` for anything else.
+    pub fn from_bytes(b: &[u8]) -> Option<Record> {
+        let (b, sum) = b.split_last_chunk::<8>()?;
+        if crate::hash::digest(b)[..8] != *sum {
+            return None;
+        }
+        let mut r = Reader(b.strip_prefix(HEAD)?);
+        let mut sizes = [0; 8];
+        for n in &mut sizes {
+            *n = r.number()?;
+        }
+        let [names, spaces, places, ends, tables, files, env, whole] = sizes;
+        let mut out = Record::default();
+        for (set, n) in [
+            (&mut out.names, names),
+            (&mut out.spaces, spaces),
+            (&mut out.places, places),
+            (&mut out.ends, ends),
+        ] {
+            for _ in 0..n {
+                set.insert(r.number()?);
+            }
+        }
+        for _ in 0..tables {
+            out.tables.insert((r.number()?, r.number()?));
+        }
+        for _ in 0..files {
+            let path = r.text()?;
+            let (follow, is) = (r.bit()?, r.bit()?);
+            let mut words = [0; 8];
+            for w in words.iter_mut().filter(|_| is) {
+                *w = r.number()?;
+            }
+            out.files.insert((path, follow), is.then_some(words));
+        }
+        for _ in 0..env {
+            let name = r.text()?;
+            let is = r.bit()?;
+            let value = r.text()?;
+            out.env.insert(name, is.then_some(value));
+        }
+        for _ in 0..whole {
+            let why = String::from_utf8(r.text()?).ok()?;
+            out.whole.insert(why.into());
+        }
+        r.0.is_empty().then_some(out)
+    }
+}
+
+/// What's left of a record's bytes.
+struct Reader<'a>(&'a [u8]);
+
+impl Reader<'_> {
+    fn number(&mut self) -> Option<u64> {
+        let (n, rest) = self.0.split_first_chunk()?;
+        self.0 = rest;
+        Some(u64::from_le_bytes(*n))
+    }
+
+    fn bit(&mut self) -> Option<bool> {
+        let (b, rest) = self.0.split_first()?;
+        self.0 = rest;
+        (*b < 2).then_some(*b == 1)
+    }
+
+    fn text(&mut self) -> Option<Vec<u8>> {
+        let n = usize::try_from(self.number()?).ok()?;
+        let (t, rest) = self.0.split_at_checked(n)?;
+        self.0 = rest;
+        Some(t.to_vec())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 043 FR34: a record is read as it was written, and one that was cut short, or that has a byte otherwise,
+    /// isn't.
+    #[test]
+    fn a_record_is_read_as_it_was_written() {
+        let r = Record {
+            names: [3, 1, u64::MAX].into(),
+            spaces: [2].into(),
+            places: [0, 9].into(),
+            ends: [7].into(),
+            tables: [(1, 2), (1, EACH_MODULE)].into(),
+            files: [
+                ((b"a\xff".to_vec(), true), Some([1, 2, 3, 4, 5, 6, 7, 8])),
+                ((b"a\xff".to_vec(), false), None),
+            ]
+            .into(),
+            env: [
+                (b"HOME".to_vec(), Some(b"/".to_vec())),
+                (b"X".to_vec(), None),
+            ]
+            .into(),
+            whole: ["all of it".into()].into(),
+        };
+        for r in [Record::default(), r] {
+            let bytes = r.to_bytes();
+            assert_eq!(Record::from_bytes(&bytes).as_ref(), Some(&r));
+            for i in 0..bytes.len() {
+                assert_eq!(Record::from_bytes(&bytes[..i]), None, "{i} bytes");
+                let mut other = bytes.clone();
+                other[i] ^= 1;
+                assert_eq!(Record::from_bytes(&other), None, "byte {i}");
+            }
+        }
+    }
+
+    /// spec 043 FR34: a file that was there, or wasn't, is asked for again under its own name, and so is a variable. One
+    /// whose name is no text counts as found otherwise, also where a file has the name that it would be shown by.
+    #[test]
+    fn what_a_program_looked_at_is_looked_at_again() {
+        let dir = std::env::temp_dir().join(format!("slean-in-vain-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let shown = String::from_utf8_lossy(b"a\xff").into_owned();
+        for file in ["there", &shown] {
+            std::fs::write(dir.join(file), "x").unwrap();
+        }
+        let id = |file: &str| {
+            let id = crate::file::FileId::at(&dir.join(file), true).expect("it's there");
+            Some(id.words())
+        };
+        let var = |name: &std::ffi::OsStr| (name == "HOME").then(|| "/".into());
+        let of_file = |path: &[u8], is| Record {
+            files: [((path.to_vec(), true), is)].into(),
+            ..Record::default()
+        };
+        let of_var = |name: &[u8], is: Option<&[u8]>| Record {
+            env: [(name.to_vec(), is.map(<[u8]>::to_vec))].into(),
+            ..Record::default()
+        };
+        for (r, moved) in [
+            (of_file(b"there", id("there")), false),
+            (of_file(b"there", None), true),
+            (of_file(b"not there", None), false),
+            (of_file(b"not there", id("there")), true),
+            (of_file(b"a\xff", id(&shown)), true),
+            (of_file(b"a\xff", None), true),
+            (of_var(b"HOME", Some(b"/")), false),
+            (of_var(b"HOME", Some(b"/other")), true),
+            (of_var(b"HOME", None), true),
+            (of_var(b"NONE", None), false),
+            (of_var(b"H\xff", None), true),
+        ] {
+            assert_eq!(r.moved(&dir, &var).is_some(), moved, "{r:?}");
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}

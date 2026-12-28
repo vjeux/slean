@@ -252,6 +252,11 @@ lean_obj::lean_module_init! {
         extern_boxed [
             l_Array_pop___boxed = lean_array_pop(void, O) -> O;
             l_Array_replicate___boxed = lean_mk_array(void, O, O) -> O;
+            l_Array_swapIfInBounds___boxed = lean_array_swap(void, O, O borrowed, O borrowed) -> O;
+            l_Array_ugetBorrowed___boxed = lean_array_uget_borrowed(void, O borrowed, usize, void) -> O;
+            l_Array_uget___boxed = lean_array_uget(void, O borrowed, usize, void) -> O;
+            l_Array_uset___boxed = lean_array_uset(void, O, usize, O, void) -> O;
+            l_Array_usize___boxed = lean_array_size(void, O borrowed) -> usize;
         ];
     }
     "Init.Data.Array.BasicAux" {
@@ -2105,9 +2110,14 @@ lean_obj::lean_module_init! {
         ];
         extern_boxed [
             l_Array_emptyWithCapacity___boxed = lean_mk_empty_array_with_capacity(void, O borrowed) -> O;
+            l_Array_getInternalBorrowed___boxed = lean_array_fget_borrowed(void, O borrowed, O borrowed, void) -> O;
+            l_Array_getInternal___boxed = lean_array_fget(void, O borrowed, O borrowed, void) -> O;
+            l_Array_get_x21InternalBorrowed___boxed = lean_array_get_borrowed(void, O borrowed, O borrowed, O borrowed) -> O;
+            l_Array_get_x21Internal___boxed = lean_array_get(void, O borrowed, O borrowed, O borrowed) -> O;
             l_Array_mkEmpty___boxed = lean_mk_empty_array_with_capacity(void, O borrowed) -> O;
             l_Array_mk___boxed = lean_array_mk(void, O) -> O;
             l_Array_push___boxed = lean_array_push(void, O, O) -> O;
+            l_Array_size___boxed = lean_array_get_size(void, O borrowed) -> O;
             l_Array_toList___boxed = lean_array_to_list(void, O) -> O;
             l_ByteArray_data___boxed = lean_byte_array_data(O) -> O;
             l_ByteArray_emptyWithCapacity___boxed = lean_mk_empty_byte_array(O borrowed) -> O;

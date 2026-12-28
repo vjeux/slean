@@ -9,12 +9,11 @@
 use lean_obj::closure::{Closure, decode_est_out};
 use lean_obj::ffi::IntoBoxed;
 use lean_obj::{LByteArray as ByteArray, LString, Nat, Obj, Value};
-use lean_types::ProdApi;
 use lean_types::init::prelude::ExceptView;
 use lean_types::init::system::io::Stream;
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::data::json::basic::Json;
-use lean_types::lean::data::json_rpc::{Message, MessageApi, ResponseError, ResponseErrorApi};
+use lean_types::lean::data::json_rpc::{Message, ResponseError};
 use lean_types::prelude::*;
 
 type IoResult<T> = Result<T, IoError>;
@@ -242,12 +241,9 @@ pub fn write_lsp_response_error(h: Stream, e: ResponseError<Obj>) -> IoResult<Ob
 
 use lean_types::lean::data::json::from_to_json::basic::{FromJson, ToJson};
 
-use lean_types::lean::data::json::basic::{
-    JsonApi, JsonView, Structured, StructuredApi, StructuredView,
-};
+use lean_types::lean::data::json::basic::{JsonView, Structured, StructuredView};
 use lean_types::lean::data::json_rpc::{
-    MessageView, Notification, NotificationApi, Request, RequestApi, RequestID, RequestIDView,
-    Response, ResponseApi,
+    MessageView, Notification, Request, RequestID, RequestIDView, Response,
 };
 
 type LOption<T> = lean_types::Option<T>;

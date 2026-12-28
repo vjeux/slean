@@ -14,7 +14,7 @@ use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::{LArray, Nat};
-use lean_types::expr_data::ExprDataApi;
+use lean_types::List;
 use lean_types::init::meta_types::TransparencyMode;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
 use lean_types::lean::level::Level;
@@ -22,7 +22,6 @@ use lean_types::lean::meta::tactic::ext::ExtTheorem;
 use lean_types::lean::meta::tactic::grind::types::{EMatchDiagSource, SplitSource};
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;
-use lean_types::{BoxedApi, List};
 
 names! {
     EQ = "Eq";

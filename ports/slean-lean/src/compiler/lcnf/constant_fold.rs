@@ -11,8 +11,7 @@ use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj};
 use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{
-    Arg, ArgView, CodeDecl, LetDecl, LetDeclApi as _, LetValue, LetValueView, LitValue,
-    LitValueView, Purity,
+    Arg, ArgView, CodeDecl, LetDecl, LetValue, LetValueView, LitValue, LitValueView, Purity,
 };
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, FVarId};

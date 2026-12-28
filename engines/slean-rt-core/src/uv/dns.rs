@@ -269,7 +269,7 @@ mod tests {
     use super::*;
 
     /// spec 010 FR75: the errors of this system's `getaddrinfo` are libuv's, whatever numbers the
-    /// system gives them: a name that does not exist, a service that does not, and flags none has.
+    /// system gives them: a name that does not exist, a service that does not, and flags none has (which macOS' takes: stock Lean asks the same function).
     #[test]
     fn a_failed_lookup_has_libuv_s_error() {
         let ask = |host: &core::ffi::CStr, serv: &core::ffi::CStr, flags: c_int| {
@@ -288,9 +288,11 @@ mod tests {
         };
         assert_eq!(ask(c"127.0.0.1", c"80", 0), 0);
         assert_eq!(ask(c"not an address", c"80", libc::AI_NUMERICHOST), -3008);
+        #[cfg(target_os = "linux")]
         assert_eq!(ask(c"127.0.0.1", c"80", 1 << 30), -3002);
         for (system, uv) in [
             (libc::EAI_AGAIN, -3001),
+            (libc::EAI_BADFLAGS, -3002),
             (libc::EAI_FAIL, -3004),
             (libc::EAI_FAMILY, -3005),
             (libc::EAI_MEMORY, -3006),

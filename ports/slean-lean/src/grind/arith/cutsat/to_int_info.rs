@@ -7,6 +7,7 @@
 use crate::grind::handles::{Res, meta, throw_error};
 use lean_obj::Int;
 use lean_types::lean::expr::Expr;
+use lean_types::lean::meta::tactic::grind::arith::cutsat::to_int_info::SymbolicBoundApi;
 use lean_types::lean::meta::tactic::grind::arith::cutsat::to_int_info::{
     SymbolicBound, SymbolicIntInterval, SymbolicIntIntervalView,
 };

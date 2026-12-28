@@ -4,12 +4,10 @@
 
 use crate::data::vocab::declaration::to_constant_val;
 use lean_obj::{LString, Nat};
-use lean_types::init::prelude::{Name, NameApi};
-use lean_types::init::system::io_error::{Error as IoError, ErrorApi};
+use lean_types::init::prelude::Name;
+use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::declaration::{
-    ConstantInfo, ConstantInfoView, ConstantValApi, Constructor, ConstructorApi, Declaration,
-    DeclarationApi, InductiveType, InductiveTypeApi, InductiveValApi, RecursorValApi,
-    TheoremValApi,
+    ConstantInfo, ConstantInfoView, Constructor, Declaration, InductiveType,
 };
 use lean_types::lean::environment::{KernelEnvironment, LeanEnvironment};
 use lean_types::lean_std::data::hash_map::basic::HashMap;

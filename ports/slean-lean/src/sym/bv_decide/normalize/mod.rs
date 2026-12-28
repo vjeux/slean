@@ -20,7 +20,7 @@ pub mod type_analysis;
 
 use lean_types::lean::expr::MVarId;
 use lean_types::lean::meta::tactic::bv_decide::normalize::basic::Pass;
-use lean_types::lean_std::tactic::bv_decide::syntax::{BVDecideConfig, BVDecideConfigApi};
+use lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfig;
 use lean_types::monad::{MetaM, PreProcessM};
 use lean_types::prelude::*;
 

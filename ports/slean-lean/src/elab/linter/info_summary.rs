@@ -66,12 +66,6 @@ pub(crate) struct Session {
     cache: RefCell<Option<CachedSummary>>,
 }
 
-impl Session {
-    pub(crate) fn reset(&self) {
-        crate::session::clear(&self.cache);
-    }
-}
-
 /// Return the cached [`CommandInfoSummary`] for `trees` during the current `run_linters` epoch,
 /// building it in one single pass on the first linter that asks.
 pub fn get_or_build(trees: &PersistentArray<InfoTree>) -> Rc<CommandInfoSummary> {

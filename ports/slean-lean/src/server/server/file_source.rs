@@ -4,6 +4,7 @@
 use lean_obj::{LString, Nat, Value};
 use lean_types::init::prelude::ExceptView;
 use lean_types::lean::data::json::basic::JsonView;
+use lean_types::lean::data::lsp::basic::{TextDocumentEditApi, TextDocumentItemApi};
 use lean_types::lean::data::lsp::language_features::CompletionItem;
 use lean_types::prelude::*;
 

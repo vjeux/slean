@@ -4,12 +4,10 @@
 
 #[cfg(unix)]
 use core::ffi::c_char;
-#[cfg(any(unix, feature = "lean-lib"))]
 use core::ffi::{CStr, c_int};
 
 /// The `lean` executable's options (`g_long_options`, with `LEAN_MULTI_THREAD` and without
 /// `LEAN_DEBUG`, as Lean's release builds).
-#[cfg(any(unix, feature = "lean-lib"))]
 pub(crate) const LONG_OPTIONS: &[(&CStr, c_int, u8)] = {
     const NO: c_int = 0;
     const REQ: c_int = 1;
@@ -20,6 +18,8 @@ pub(crate) const LONG_OPTIONS: &[(&CStr, c_int, u8)] = {
         (c"githash", NO, b'g'),
         (c"short-version", NO, b'V'),
         (c"run", NO, b'r'),
+        // spec 017 FR48: a long option only. After --run it belongs to the program (#62).
+        (LONG_NO_PROOF_CACHE, NO, b'X'),
         (c"o", OPT, b'o'),
         (c"i", OPT, b'i'),
         (c"stdin", NO, b'I'),
@@ -54,8 +54,12 @@ pub(crate) const LONG_OPTIONS: &[(&CStr, c_int, u8)] = {
     ]
 };
 
+/// slean's own option among [`LONG_OPTIONS`], and as it stands on a command line.
+const LONG_NO_PROOF_CACHE: &CStr = c"no-proof-cache";
+#[cfg(unix)]
+const NO_PROOF_CACHE: &CStr = c"--no-proof-cache";
+
 /// `g_opt_str` (with `LEAN_MULTI_THREAD`).
-#[cfg(any(unix, feature = "lean-lib"))]
 pub(crate) const OPT_STR: &CStr = c"PdD:o:i:b:c:C:qgvVht:012j:012rR:M:012T:012ap:eE:Y:Z:H:s:012";
 
 /// What the parse does after an option.
@@ -92,8 +96,13 @@ pub(crate) unsafe fn each_option(
     argv: *mut *mut c_char,
     mut f: impl FnMut(c_int, Option<&CStr>) -> Next,
 ) -> Result<c_int, c_int> {
+    // (slean's own flag, only where the command line has it in full: the C library takes the beginning of a long option for that option, and would
+    // say nothing of a `--no-proof`, which official Lean doesn't know)
+    // SAFETY: the caller's contract.
+    let own = (1..argc).any(|i| unsafe { CStr::from_ptr(*argv.add(i as usize)) } == NO_PROOF_CACHE);
     let options: Vec<libc::option> = LONG_OPTIONS
         .iter()
+        .filter(|(name, ..)| own || *name != LONG_NO_PROOF_CACHE)
         .map(|(name, has_arg, val)| libc::option {
             name: name.as_ptr(),
             has_arg: *has_arg,
@@ -112,7 +121,7 @@ pub(crate) unsafe fn each_option(
     unsafe {
         optind = 0;
         loop {
-            let c = libc::getopt_long(
+            let mut c = libc::getopt_long(
                 argc,
                 argv,
                 OPT_STR.as_ptr(),
@@ -122,6 +131,14 @@ pub(crate) unsafe fn each_option(
             if c == -1 {
                 break; // end of command line
             }
+            // getopt_long accepts prefixes. Only the exact flag may change the process's
+            // cache setting (the Lake worker declines that spelling, spec 044 FR23).
+            // SAFETY: for this no-argument long option, optind just advanced past its token.
+            if c == c_int::from(b'X')
+                && CStr::from_ptr(*argv.add((optind - 1) as usize)) != NO_PROOF_CACHE
+            {
+                c = c_int::from(b'?');
+            }
             let arg = (!optarg.is_null()).then(|| CStr::from_ptr(optarg));
             match f(c, arg) {
                 Next::Continue => {}
@@ -130,6 +147,124 @@ pub(crate) unsafe fn each_option(
             }
         }
         Ok(optind)
+    }
+}
+
+/// `getopt_long` for Windows, where the `libc` crate has none: `args[1..]` read by [`LONG_OPTIONS`] and [`OPT_STR`] as the
+/// C library reads them (which `the_windows_reader_reads_as_the_c_library` holds it to), each option with its argument and `?` for what is none.
+#[cfg(any(windows, test))]
+pub(crate) struct WinGetopt {
+    args: Vec<String>,
+    /// The argument to read next, or the one whose letters are being read.
+    idx: usize,
+    /// Where in it the next letter is; 0 before an argument.
+    short_pos: usize,
+    /// The arguments so far that are no options.
+    positional: Vec<String>,
+    /// Whether the options are over.
+    over: bool,
+}
+
+#[cfg(any(windows, test))]
+impl WinGetopt {
+    pub(crate) fn new(args: Vec<String>) -> Self {
+        Self {
+            args,
+            idx: 1,
+            short_pos: 0,
+            positional: Vec::new(),
+            over: false,
+        }
+    }
+
+    /// Whether the option `ch` takes an argument (0, 1, or 2 where it may); none for a letter that is no option.
+    fn short_spec(ch: u8) -> Option<c_int> {
+        let bytes = OPT_STR.to_bytes();
+        let at = bytes.iter().position(|&b| b == ch && b != b':')?;
+        let colons = bytes[at + 1..].iter().take_while(|&&b| b == b':').count();
+        Some(colons.min(2) as c_int)
+    }
+
+    /// The long option called `name`, or the only one whose name begins so (slean's own by its whole name alone).
+    fn long_spec(name: &str) -> Option<(c_int, u8)> {
+        let named = |n: &CStr| n.to_bytes() == name.as_bytes();
+        let begun =
+            |n: &CStr| n.to_bytes().starts_with(name.as_bytes()) && n != LONG_NO_PROOF_CACHE;
+        let mut found = LONG_OPTIONS.iter().filter(|(n, ..)| begun(n));
+        let (_, has_arg, val) = match LONG_OPTIONS.iter().find(|(n, ..)| named(n)) {
+            Some(option) => option,
+            None => found.next().filter(|_| found.next().is_none())?,
+        };
+        Some((*has_arg, *val))
+    }
+
+    pub(crate) fn next_opt(&mut self) -> Option<(c_int, Option<String>)> {
+        const NONE: Option<(c_int, Option<String>)> = Some((b'?' as c_int, None));
+        loop {
+            let Some(tok) = self.args.get(self.idx).cloned() else {
+                self.over = true;
+                return None;
+            };
+            if self.short_pos > 0 {
+                let ch = tok.as_bytes()[self.short_pos];
+                self.short_pos += 1;
+                let rest = tok.get(self.short_pos..).filter(|rest| !rest.is_empty());
+                let has_arg = Self::short_spec(ch);
+                // (behind its last letter an argument is read, and only then)
+                if rest.is_none() || has_arg.is_some_and(|has_arg| has_arg > 0) {
+                    self.idx += 1;
+                    self.short_pos = 0;
+                }
+                return match (has_arg, rest) {
+                    (None, _) => NONE,
+                    (Some(0), _) => Some((c_int::from(ch), None)),
+                    (Some(_), Some(rest)) => Some((c_int::from(ch), Some(rest.to_string()))),
+                    (Some(1), None) => self.argument_of(ch),
+                    (Some(_), None) => Some((c_int::from(ch), None)),
+                };
+            }
+            self.idx += 1;
+            if tok == "--" {
+                self.positional.extend(self.args.drain(self.idx..));
+                self.over = true;
+                return None;
+            }
+            if let Some(long) = tok.strip_prefix("--") {
+                let (name, value) = match long.split_once('=') {
+                    Some((name, value)) => (name, Some(value.to_string())),
+                    None => (long, None),
+                };
+                return match (Self::long_spec(name), value) {
+                    (None, _) | (Some((0, _)), Some(_)) => NONE,
+                    (Some((1, val)), None) => self.argument_of(val),
+                    (Some((_, val)), value) => Some((c_int::from(val), value)),
+                };
+            }
+            if tok.starts_with('-') && tok.len() > 1 {
+                self.idx -= 1;
+                self.short_pos = 1;
+                continue;
+            }
+            self.positional.push(tok);
+        }
+    }
+
+    /// The option `val` with the next argument, whatever that is, as its own.
+    fn argument_of(&mut self, val: u8) -> Option<(c_int, Option<String>)> {
+        let Some(value) = self.args.get(self.idx).cloned() else {
+            return Some((c_int::from(b'?'), None));
+        };
+        self.idx += 1;
+        Some((c_int::from(val), Some(value)))
+    }
+
+    /// The arguments left. Once the options are over: those that are none. After an option that ends the reading (`--run`): what stands behind it,
+    /// from the argument that it stands in where more letters follow it there (`-rq`), and nothing from before it, as at `argv + optind`.
+    pub(crate) fn remaining(mut self) -> Vec<String> {
+        match self.over {
+            true => self.positional,
+            false => self.args.split_off(self.idx.min(self.args.len())),
+        }
     }
 }
 
@@ -144,6 +279,14 @@ mod tests {
     /// Parses `args` (the program's name first) as `lean` does, stopping at `--run`: the options
     /// seen and the arguments left.
     fn parse(args: &[&str]) -> (Vec<(char, Option<String>)>, Vec<String>) {
+        parse_until(args, |c| c == 'r')
+    }
+
+    /// [`parse`], stopping at an option that `ends` it.
+    fn parse_until(
+        args: &[&str],
+        ends: impl Fn(char) -> bool,
+    ) -> (Vec<(char, Option<String>)>, Vec<String>) {
         let owned: Vec<CString> = args.iter().map(|a| CString::new(*a).unwrap()).collect();
         let mut argv: Vec<*mut c_char> = owned.iter().map(|s| s.as_ptr() as *mut c_char).collect();
         argv.push(std::ptr::null_mut());
@@ -157,7 +300,7 @@ mod tests {
                     c as u8 as char,
                     arg.map(|a| a.to_string_lossy().into_owned()),
                 ));
-                if c == b'r' as c_int {
+                if ends(c as u8 as char) {
                     Next::Stop
                 } else {
                     Next::Continue
@@ -214,5 +357,94 @@ mod tests {
             ]
         );
         assert_eq!(rest, ["b.lean"]);
+    }
+
+    /// spec 010 FR33: the reader of Windows gives what this machine's `getopt_long` gives, for each command line of up to four of these words: the
+    /// options up to the first that `lean` ends at (one that it doesn't know, or `--run`, behind which everything is the program's), and the arguments left.
+    #[test]
+    fn the_windows_reader_reads_as_the_c_library() {
+        unsafe extern "C" {
+            static mut opterr: c_int;
+        }
+        const WORDS: [&str; 26] = [
+            "a.lean",
+            "-",
+            "--",
+            "",
+            "-q",
+            "-r",
+            "-qr",
+            "-rq",
+            "-z",
+            "-qz",
+            "-o",
+            "-ox",
+            "-qo",
+            "-j",
+            "-T1",
+            "--run",
+            "--ru",
+            "--r",
+            "--quiet",
+            "--o=x",
+            "--o",
+            "--threads",
+            "--threads=2",
+            "--run=x",
+            "--no-proof-cache",
+            "--no-proof",
+        ];
+        let mut lines: Vec<Vec<&str>> = vec![vec![]];
+        let mut from = 0;
+        for _ in 0..4 {
+            let end = lines.len();
+            for i in from..end {
+                lines.extend(WORDS.map(|w| [&lines[i][..], &[w]].concat()));
+            }
+            from = end;
+        }
+        // SAFETY: the C library's own switch for its messages, which only these tests' parses read (`PARSING`, held by each).
+        unsafe { opterr = 0 };
+        for line in &lines {
+            let line = [&["lean"], &line[..]].concat();
+            let ends = |c: char| c == 'r' || c == '?';
+            let theirs = parse_until(&line, ends);
+            let mut reader = WinGetopt::new(line.iter().map(|a| a.to_string()).collect());
+            let mut seen = vec![];
+            while let Some((c, arg)) = reader.next_opt() {
+                seen.push((c as u8 as char, arg));
+                if seen.last().is_some_and(|(c, _)| ends(*c)) {
+                    break;
+                }
+            }
+            // (`lean` ends at what it doesn't know: nothing is left to compare then)
+            let refused = seen.last().is_some_and(|(c, _)| *c == '?');
+            let left = |rest: Vec<String>| (!refused).then_some(rest);
+            let ours = (seen, left(reader.remaining()));
+            assert_eq!(ours, (theirs.0, left(theirs.1)), "{line:?}");
+        }
+        assert_eq!(
+            lines.len(),
+            1 + 26 + 26 * 26 + 26 * 26 * 26 + 26 * 26 * 26 * 26
+        );
+    }
+
+    /// spec 010 FR33, spec 017 FR48: only a complete option of lean's disables the cache.
+    #[test]
+    fn proof_cache_flag_is_an_option_only_in_option_position() {
+        let flag = "--no-proof-cache";
+        let (seen, rest) = parse(&["lean", "-o", flag, flag, "-qr", "a.lean", flag]);
+        assert_eq!(
+            seen,
+            [
+                ('o', Some(flag.into())),
+                ('X', None),
+                ('q', None),
+                ('r', None)
+            ]
+        );
+        assert_eq!(rest, ["a.lean", flag]);
+        assert_eq!(parse(&["lean", "--", flag]), (vec![], vec![flag.into()]));
+        assert_eq!(parse(&["lean", "--no-proof"]).0, [('?', None)]);
     }
 }

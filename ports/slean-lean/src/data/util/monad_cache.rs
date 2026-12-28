@@ -13,8 +13,8 @@ use lean_types::init::control::basic::{
 };
 use lean_types::init::control::except::{MonadFinally, MonadFinallyApi as _};
 use lean_types::init::prelude::{
-    BEq, Hashable, Monad, MonadExceptOf, MonadExceptOfApi as _, MonadLift, MonadLiftT, MonadRef,
-    MonadRefApi as _, Syntax,
+    BEq, Hashable, Monad, MonadExceptOf, MonadLift, MonadLiftT, MonadRef, MonadRefApi as _, SeqApi,
+    SeqLeftApi, SeqRightApi, Syntax,
 };
 use lean_types::init::system::st::{Ref, STWorld};
 use lean_types::lean::util::monad_cache::{

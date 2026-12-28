@@ -4,9 +4,10 @@
 //! `$/lean/fileProgress` with nothing left) is the edit's latency in an editor. A version's final
 //! diagnostics can be compared with a fresh server's.
 
-use crate::edit_replay::{fmt_ms, kinds_arg, median, session};
+use crate::edit_replay::{fmt_ms, kinds_arg, session};
 use crate::util::{Args, repo_root};
 use serde_json::{Value, json};
+use slean_oracle::turns::{self, median};
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
@@ -993,6 +994,18 @@ pub(crate) fn sorted(d: &Value) -> Vec<String> {
     v
 }
 
+/// The first diagnostics that only one side has, a line each.
+fn on_one_side(edited: &[String], fresh: &[String]) -> String {
+    let mut out = String::new();
+    for (side, a, b) in [("after the edits", edited, fresh), ("fresh", fresh, edited)] {
+        for d in a.iter().filter(|d| !b.contains(d)).take(3) {
+            let d: String = d.chars().take(600).collect();
+            out.push_str(&format!("\n  only {side}: {d}"));
+        }
+    }
+    out
+}
+
 /// One version: the edit that made it, its latency and whether its diagnostics matched.
 #[derive(serde::Serialize)]
 struct Version {
@@ -1643,9 +1656,10 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
                         });
                 if sorted(&cold) != sorted(&diagnostics) {
                     Some(format!(
-                        "{} diagnostics after the edits, {} fresh",
+                        "{} diagnostics after the edits, {} fresh{}",
                         diagnostics.as_array().map_or(0, Vec::len),
-                        cold.as_array().map_or(0, Vec::len)
+                        cold.as_array().map_or(0, Vec::len),
+                        on_one_side(&sorted(&diagnostics), &sorted(&cold))
                     ))
                 } else {
                     let other = other_uses.or(hover_diff);
@@ -2279,7 +2293,7 @@ mod children_tests {
 
 pub const OPEN_USAGE: &str = "  lsp-open --slean BIN --file FILE [--lean-path PATH] [--env K=V]... [--runs N] [--timeout SECS]
       spec 017 FR48: how long the language server takes to process FILE once opened (didOpen to
-      the file progress report's end), alternating the server without the proof-term cache
+      the file progress report's end), by turns by the server without the proof-term cache
       (SLEAN_PROOF_CACHE=0) and with it, N runs each (default 3); the
       diagnostics of the two must be equal. FILE's directory is the server's root; --env sets
       the servers' environment (SLEAN_PROOF_CACHE=DIR, for one).
@@ -2327,8 +2341,10 @@ pub fn open_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     plain_env.push(("SLEAN_PROOF_CACHE".to_string(), "0".to_string()));
     let mut times: [Vec<f64>; 2] = [Vec::new(), Vec::new()];
     let mut diags: [Option<Value>; 2] = [None, None];
+    let sides = [&plain_env, &env];
     for run in 0..runs {
-        for (i, e) in [&plain_env, &env].into_iter().enumerate() {
+        for i in turns::order(sides.len(), run) {
+            let e = sides[i];
             let mut lsp = Lsp::start(&bin, &[], &root, e, None)?;
             lsp.initialize(&root, timeout)?;
             let since = Instant::now();
@@ -2365,11 +2381,7 @@ pub fn open_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             diags[1].as_ref().map_or(Value::Null, Clone::clone)
         ));
     }
-    let median = |v: &mut Vec<f64>| {
-        v.sort_by(f64::total_cmp);
-        v[v.len() / 2]
-    };
-    let (a, b) = (median(&mut times[0]), median(&mut times[1]));
+    let [a, b] = times.map(|t| median(t).unwrap_or(f64::NAN));
     println!(
         "lsp-open: {}: uncached {a:.2} s, served {b:.2} s (median of {runs}; {:.2}x), diagnostics equal",
         file.display(),

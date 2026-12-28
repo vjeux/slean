@@ -27,9 +27,14 @@ use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::level::Level;
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
+use lean_types::lean::meta::tactic::grind::order::types::CnstrApi;
+use lean_types::lean::meta::tactic::grind::order::types::StructApi;
+use lean_types::lean::meta::tactic::grind::order::types::ToPropagateApi;
+use lean_types::lean::meta::tactic::grind::order::types::WeightApi;
 use lean_types::lean::meta::tactic::grind::order::types::{
-    Cnstr, CnstrKind, ProofInfo, Struct, TermMapEntry, ToPropagate, ToPropagateView, Weight,
+    Cnstr, CnstrKind, ProofInfo, ProofInfoApi, StateApi, Struct, TermMapEntry, TermMapEntryApi,
+    ToPropagate, ToPropagateView, Weight,
 };
 use lean_types::monad::{GoalM, OrderM};
 use lean_types::prelude::*;

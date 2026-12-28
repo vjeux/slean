@@ -21,7 +21,7 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::{
     BackwardRulesApi, ContextApi,
 };
-use lean_types::lean::expr::{Expr, ExprApi, ExprView, MVarId};
+use lean_types::lean::expr::{Expr, ExprView, MVarId};
 use lean_types::lean::level::{Level, LevelApi};
 use lean_types::lean::meta::sym::apply::{
     ApplyResult, ApplyResultView, BackwardRule, BackwardRuleApi,

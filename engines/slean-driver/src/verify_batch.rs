@@ -502,7 +502,7 @@ fn run_worker(
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     WORKERS.fetch_add(1, Ordering::Relaxed);
     let mut child = std::process::Command::new(exe)
-        .args(["verify-batch", "--worker", "-"])
+        .args([crate::COMMAND, "verify-batch", "--worker", "-"])
         .args(
             timeout
                 .map(|t| ["--timeout-ms".to_string(), t.as_millis().to_string()])

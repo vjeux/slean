@@ -23,8 +23,11 @@ use lean_types::lean::compiler::lcnf::basic::{
     AltView, Arg, ArgView, Code, CodeDecl, CodeView, Decl, DeclValue, DeclValueView, FunDecl,
     LetDecl, LetValue, LetValueView, Param, Purity, Signature,
 };
-use lean_types::lean::compiler::lcnf::simp::config::Config;
-use lean_types::lean::compiler::lcnf::spec_info::{SpecEntry, SpecParamInfo, SpecParamInfoView};
+use lean_types::lean::compiler::lcnf::l_ctx::LCtxApi;
+use lean_types::lean::compiler::lcnf::simp::config::{Config, ConfigApi};
+use lean_types::lean::compiler::lcnf::spec_info::{
+    SpecEntry, SpecEntryApi, SpecParamInfo, SpecParamInfoApi, SpecParamInfoView,
+};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{ExprView, FVarId};
 use lean_types::lean::level::Level;

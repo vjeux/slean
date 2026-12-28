@@ -1561,8 +1561,7 @@ pub(crate) const NOOP_INITIALIZERS: &str = "ports/slean-init/gen/noop-initialize
 pub(crate) fn noop_initializers() -> Result<Vec<String>, String> {
     let list = crate::util::repo_root().join(NOOP_INITIALIZERS);
     let text = std::fs::read_to_string(&list).map_err(|e| format!("{}: {e}", list.display()))?;
-    let named = |l: &&str| !l.is_empty() && !l.starts_with('#');
-    Ok(text.lines().filter(named).map(str::to_string).collect())
+    Ok(crate::stdlib::pure_rust_link::noop_initializers(&text))
 }
 
 pub(crate) const CONSTANTS_BEGIN: &str =

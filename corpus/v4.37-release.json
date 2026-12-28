@@ -20,6 +20,23 @@
       "pinned_toolchain": "leanprover/lean4:v4.37.1",
       "max_rss_gb": 64,
       "notes": "most of its modules call C code of the package itself"
+    },
+    {
+      "name": "leanprover-community/import-graph",
+      "url": "https://github.com/leanprover-community/import-graph",
+      "rev": "f0ec96a5dd1e6b3bc30b24b8d4a8654f44400fb4",
+      "category": "tooling",
+      "targets": [
+        "ImportGraphTest.FindHome.Viewpoint",
+        "ImportGraphTest.ImportDiff.Test",
+        "ImportGraphTest.Imports",
+        "ImportGraphTest.Shake.Workspace"
+      ],
+      "env": [
+        "LAKE_NO_CACHE=true"
+      ],
+      "pinned_toolchain": "leanprover/lean4:v4.37.0",
+      "notes": "those of its own tests that look for Lean's libraries by the folders of lib/lean (Dot and Html start two lakes at once)"
     }
   ]
 }

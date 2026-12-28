@@ -4,8 +4,8 @@
 
 use lean_obj::closure::Closure;
 use lean_obj::{Int, LString, Nat, Obj, Value};
-use lean_types::init::prelude::{Name, NameApi, Syntax};
-use lean_types::lean::data::kv_map::{DataValue, DataValueApi, DataValueView, KVMap};
+use lean_types::init::prelude::{Name, Syntax};
+use lean_types::lean::data::kv_map::{DataValue, DataValueView, KVMap};
 use lean_types::prelude::*;
 use lean_types::{List, Prod};
 use slean_rt::containers::key::Key;

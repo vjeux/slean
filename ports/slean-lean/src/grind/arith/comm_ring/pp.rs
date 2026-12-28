@@ -13,12 +13,12 @@ use crate::m;
 use lean_obj::{LArray, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_array::PersistentArray;
-use lean_types::lean::exception::{Exception, ExceptionApi};
+use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
-use lean_types::lean::message::{MessageData, MessageDataApi, TraceData, TraceDataApi};
+use lean_types::lean::message::{MessageData, TraceData};
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
     CommRing, CommRingApi as _, CommSemiring, DiseqCnstr, EqCnstr, Ring, RingApi as _, Semiring,
-    State, StateApi,
+    State,
 };
 use lean_types::lean::meta::tactic::grind::types::Goal;
 use lean_types::monad::{GoalM, MetaM};

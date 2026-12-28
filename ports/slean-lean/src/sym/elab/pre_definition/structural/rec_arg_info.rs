@@ -4,8 +4,8 @@
 use crate::sym::elab::pre_definition::util::NatExt;
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
-use lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInstApi;
-use lean_types::lean::elab::pre_definition::structural::rec_arg_info::{RecArgInfo, RecArgInfoApi};
+use lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfoApi;
+use lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo;
 use lean_types::lean::expr::Expr;
 use lean_types::prelude::*;
 

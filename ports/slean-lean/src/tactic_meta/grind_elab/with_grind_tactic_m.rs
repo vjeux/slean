@@ -8,7 +8,7 @@ use crate::tactic_meta::grind_elab::runtime::Res;
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
 use lean_types::List;
-use lean_types::lean::elab::tactic::grind::basic::{Context, ContextApi, State, StateApi};
+use lean_types::lean::elab::tactic::grind::basic::{Context, State};
 use lean_types::monad::{CommandM, GrindFamily, GrindTacticM, TermFamily};
 use lean_types::prelude::*;
 

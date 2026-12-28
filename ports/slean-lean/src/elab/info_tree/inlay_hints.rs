@@ -9,7 +9,7 @@ use lean_obj::{Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::Prod;
 use lean_types::init::prelude::{Name, Syntax};
-use lean_types::lean::elab::info_tree::inlay_hints::{InlayHint, InlayHintInfo};
+use lean_types::lean::elab::info_tree::inlay_hints::{InlayHint, InlayHintApi, InlayHintInfo};
 use lean_types::lean::elab::info_tree::types::CustomInfo;
 use lean_types::lean::exception::Exception;
 use lean_types::monad::MetaM;

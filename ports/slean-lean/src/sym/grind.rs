@@ -12,7 +12,9 @@ use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::meta::sym::apply::{ApplyResultView, BackwardRule};
-use lean_types::lean::meta::sym::grind::{ApplyResult, IntrosResult};
+use lean_types::lean::meta::sym::grind::{
+    ApplyResult, ApplyResultApi, GrindResultApi, IntrosResult, IntrosResultApi, SimpGoalResultApi,
+};
 use lean_types::lean::meta::sym::intro::IntrosResultView;
 use lean_types::lean::meta::tactic::grind::types::Goal;
 use lean_types::monad::SymM;
@@ -97,6 +99,7 @@ pub fn entry_goal_intro_n(
 
 use lean_types::lean::expr::MVarId;
 use lean_types::lean::meta::sym::grind::{GrindResult, SimpGoalResult};
+
 use lean_types::lean::meta::sym::simp::simp_m::{Config as SimpConfig, Methods as SimpMethods};
 use lean_types::monad::{GrindM, MetaM};
 

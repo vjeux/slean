@@ -11,7 +11,7 @@ use crate::elab::quot::args;
 use lean_obj::{LString, Obj};
 use lean_types::init::prelude::{Syntax, SyntaxView};
 use lean_types::lean::exception::Exception;
-use lean_types::lean::message::{MessageData, MessageDataApi};
+use lean_types::lean::message::MessageData;
 use lean_types::monad::CommandM;
 use lean_types::prelude::*;
 

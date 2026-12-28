@@ -4,6 +4,7 @@
 
 use crate::core::rt::trace::{add_trace, is_tracing_enabled_for};
 use crate::core::rt::views::*;
+use crate::elab_decl::util::run_meta_default;
 use crate::m;
 use crate::simp::main::with_simp_index_config;
 use crate::simp::runtime::*;
@@ -15,7 +16,7 @@ use lean_types::lean::meta::discr_tree::types::DiscrTree;
 use lean_types::lean::meta::tactic::simp::types::{
     SimprocEntry, SimprocEntryApi, SimprocOLeanEntryApi, Simprocs, SimprocsApi, StepView,
 };
-use lean_types::lean::meta::transform::{TransformStep, TransformStepApi, TransformStepView};
+use lean_types::lean::meta::transform::{TransformStep, TransformStepView};
 use slean_rt::containers::PersistentHashSetExt;
 
 names! { C_DEBUG_SIMP = "Debug.Meta.Tactic.simp"; }
@@ -1332,25 +1333,6 @@ pub fn register_simproc_attr(
     .expect("simprocExtensionMapRef: an IO.Ref")
     .modify(|map| map.insert(attr_name, ext.clone()));
     Ok(ext)
-}
-
-/// `MetaM.run' x` from `CoreM` on Meta.Context/State `{}` (their derived `Inhabited` values).
-fn run_meta_default<T>(
-    core: &mut lean_types::monad::CoreM<'_>,
-    f: impl FnOnce(&mut lean_types::monad::MetaM<'_>) -> R<T>,
-) -> R<T> {
-    use lean_obj::monad::MonadHandle as _;
-    let ctx = crate::lean_globals::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
-        .get()
-        .clone();
-    let st = crate::lean_globals::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
-        .get()
-        .clone();
-    let (r, _) = lean_obj::monad::Layer::run(&ctx, st, core.reborrow(), |m2| {
-        let mut m3 = m2.reborrow();
-        f(&mut m3)
-    });
-    r
 }
 
 names! {

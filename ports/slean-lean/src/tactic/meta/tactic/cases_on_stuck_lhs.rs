@@ -9,9 +9,6 @@ use crate::tactic::meta::tactic::util::throw_error;
 use lean_obj::Obj;
 use lean_types::lean::declaration::ConstantInfoView;
 use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
-use lean_types::lean::meta::tactic::cases::CasesSubgoalApi;
-use lean_types::lean::meta::tactic::induction::InductionSubgoalApi;
-use lean_types::lean::proj_fns::ProjectionFunctionInfoApi;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 

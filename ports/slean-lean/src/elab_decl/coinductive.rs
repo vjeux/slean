@@ -8,16 +8,14 @@ use crate::elab_decl::term;
 use crate::elab_decl::util::*;
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax};
-use lean_types::lean::declaration::{
-    ConstantValApi, ConstructorVal, ConstructorValApi, DefinitionVal, InductiveVal, InductiveValApi,
-};
+use lean_types::lean::declaration::{ConstructorVal, DefinitionVal, InductiveVal};
 use lean_types::lean::elab::coinductive::{CoinductiveElabData, CoinductiveElabDataApi};
 use lean_types::lean::expr::{Expr, ExprView, MVarId};
 use lean_types::lean::level::Level;
 use lean_types::lean::message::MessageData;
 use lean_types::monad::{MetaM, TermM};
 use lean_types::prelude::*;
-use lean_types::{List, ListApi, Option as LOption, OptionApi, ProdApi};
+use lean_types::{List, Option as LOption};
 use slean_base::names::NameLit;
 
 names! { ELAB_COINDUCTIVE = "Elab.coinductive"; }

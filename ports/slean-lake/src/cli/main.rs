@@ -568,6 +568,17 @@ fn lake_long_option(c: &mut Cli, o: &str) -> R<()> {
         "--rehash" => c.set_byte(lob::TRUST_HASH, 0),
         "--offline" => c.set_byte(lob::OFFLINE, 1),
         "--wfail" => c.set_byte(lob::FAIL_LV, WARNING),
+        // slean's own options (spec 031 FR84), read where Lake reads its own: what ends Lake's options ends these, and an
+        // argument that `lake exe` or `lake script run` passes on stays the program's, as in stock Lake (GitHub #62)
+        "--olean" => {
+            // spec 017 FR45: `lake --olean` is `SLEAN_PACK=0 lake`
+            if !slean_base::olean_only() {
+                crate::slean_files::ask_for_olean();
+                return Err(Halt::Exit(0));
+            }
+        }
+        // spec 035 FR16: nothing fetched
+        "--no-cdn" => crate::cdn::disable(),
         "--iofail" => c.set_byte(lob::FAIL_LV, INFO),
         "--no-overwrite" => c.set_field(lo::OVERWRITE, some(Obj::boxed(0))),
         "--force-overwrite" => c.set_field(lo::OVERWRITE, some(Obj::boxed(1))),

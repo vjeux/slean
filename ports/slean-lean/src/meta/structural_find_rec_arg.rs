@@ -11,15 +11,13 @@ use crate::core::rt::trace::trace;
 use crate::meta::basic::MetaOps;
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
-use lean_types::lean::declaration::{ConstantInfoView, InductiveValApi};
-use lean_types::lean::elab::pre_definition::fixed_params::{FixedParamPerms, FixedParamPermsApi};
+use lean_types::lean::declaration::ConstantInfoView;
+use lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms;
 use lean_types::lean::elab::pre_definition::structural::find_rec_arg::{
     RecArgCandidate, RecArgCandidateApi, RecArgCandidates, RecArgCandidatesApi,
 };
-use lean_types::lean::elab::pre_definition::structural::ind_group_info::{
-    IndGroupInst, IndGroupInstApi,
-};
-use lean_types::lean::elab::pre_definition::structural::rec_arg_info::{RecArgInfo, RecArgInfoApi};
+use lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst;
+use lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo;
 use lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasure;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};

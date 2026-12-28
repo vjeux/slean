@@ -10,8 +10,7 @@ use lean_types::lean::data::s_map::SMap;
 use lean_types::lean::environment::LeanEnvironment as Environment;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::r#match::matcher_info::{
-    AltParamInfo, AltParamInfoApi, DiscrInfo, DiscrInfoApi, Entry, EntryApi, MatcherInfo,
-    MatcherInfoApi, Overlaps, OverlapsApi, State, StateApi,
+    AltParamInfo, DiscrInfo, Entry, EntryApi, MatcherInfo, Overlaps, OverlapsApi, State, StateApi,
 };
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
@@ -145,7 +144,7 @@ fn ext_async_mode(ext: &lean_obj::Obj) -> lean_types::lean::environment::AsyncMo
 /// `Extension.getMatcherInfo? env declName`: only for names whose last component starts with
 /// `match_` (so as not to block on unrelated async declarations), the extension's state at
 /// `declName`.
-pub fn extension_get_matcher_info_q(env: &Environment, decl_name: &Name) -> Option<MatcherInfo> {
+fn matcher_info(env: &Environment, decl_name: &Name) -> Option<MatcherInfo> {
     use lean_types::init::prelude::NameView;
     let erased = erase_macro_scopes(decl_name);
     let NameView::Str { str: s, .. } = erased.view() else {
@@ -170,7 +169,11 @@ pub fn extension_get_matcher_info_q(env: &Environment, decl_name: &Name) -> Opti
         decl_name.clone(),
     ));
     let map: SMap<Name, MatcherInfo> = SMap::from_obj(st.into_obj());
-    map.find(decl_name).cloned()
+    let found = map.find(decl_name).cloned();
+    if found.is_none() {
+        slean_rt::containers::asked::nobody_has(decl_name);
+    }
+    found
 }
 
 /// `Extension.addMatcherInfo env matcherName info`: the entry added for `matcherName` (its async
@@ -195,7 +198,7 @@ pub fn extension_add_matcher_info(
 
 /// `getMatcherInfoCore? env declName` (`Match.Extension.getMatcherInfo?`).
 pub fn get_matcher_info_core_q(env: &Environment, decl_name: &Name) -> Option<MatcherInfo> {
-    extension_get_matcher_info_q(env, decl_name)
+    matcher_info(env, decl_name)
 }
 
 /// `markMatcherLike env declName`: `matcherLikeExt.tag env declName`.
@@ -338,7 +341,7 @@ pub mod generic {
     use crate::data::monad::Dict;
     use lean_obj::{Obj, Value};
     use lean_types::init::prelude::Monad;
-    use lean_types::lean::environment::{MonadEnv, MonadEnvApi};
+    use lean_types::lean::environment::MonadEnv;
 
     /// `return f (← getEnv)`.
     /// `f` gets `x` (the continuation's Lean value, spec 003 FR13) and the environment.
@@ -454,7 +457,7 @@ pub mod env_entries {
         env: Environment,
         decl_name: Name,
     ) -> lean_types::Option<MatcherInfo> {
-        lean_types::Option::from_option(super::extension_get_matcher_info_q(&env, &decl_name))
+        lean_types::Option::from_option(super::matcher_info(&env, &decl_name))
     }
 
     #[lean_obj::lean_export("Lean.Meta.getMatcherInfoCore?")]

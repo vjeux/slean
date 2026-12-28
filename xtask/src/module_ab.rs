@@ -3,13 +3,13 @@
 //! the project's built imports on `LEAN_PATH`). Every configuration compiles every module (in
 //! parallel), its messages, exit code and every output file kept, and the outputs of each compared
 //! pair must be equal; with `--runs`, the modules are then compiled again one at a time, round
-//! after round, the configurations' order reversed every other round (spec 004 FR46), for wall
+//! after round, the configurations by turns (spec 004 FR46), for wall
 //! time, `instructions:u` (where the machine counts them) and peak memory, the best of the runs
 //! that read nothing from disk (spec 004 FR38, FR39).
 use crate::util::{self, Args};
 use slean_oracle::perf::Best;
 use slean_oracle::process::{self as oproc, Usage};
-use slean_oracle::toolchain::users_command;
+use slean_oracle::toolchain::Reference;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -20,14 +20,13 @@ pub const USAGE: &str =
       [--timed FILE] [--jobs N] [--out DIR] [--timeout SECS]
       Compiles each module of FILE (one dotted name per line) with each configuration as Lake
       does: from DIR, `BIN -R ./. <the flags of --flags FILE> <the configuration's flags> -o …
-      -i … <the module's file>`, LEAN_PATH from --lean-path (else `lake env` in DIR),
+      -i … <the module's file>`, LEAN_PATH from --lean-path (else where the modules of DIR and of its packages lie),
       SLEAN_PROOF_CACHE=0. A configuration's `@-…` parts are extra flags, its `@K=V` parts
       environment variables. Every pair --compare names must agree on every module: exit code,
       messages and every output file, byte for byte (the first difference of each is shown);
       --compare-messages A,B compares exit codes and messages only (another toolchain's output
       files may differ in form). With --runs N, the modules of --timed FILE (default: all) are
-      compiled again one at a time, N rounds, the configurations' order reversed every other
-      round; the best run without major page faults is reported (wall time, instructions:u,
+      compiled again one at a time, N rounds, the configurations by turns; the best run without major page faults is reported (wall time, instructions:u,
       peak RSS), with each compared pair's geometric mean. Run a configuration twice under two
       names for an A/A control. Outputs under --out (default target/module-ab), and the report
       in its report.md.";
@@ -67,16 +66,6 @@ fn parse_tc(spec: &str) -> Result<Tc, String> {
         flags,
         env,
     })
-}
-
-/// The configurations' order in timed round `round` (spec 004 FR46): as given in even rounds,
-/// reversed in odd ones, so that no configuration always runs right after another.
-fn round_order(configs: usize, round: usize) -> Vec<usize> {
-    let mut v: Vec<usize> = (0..configs).collect();
-    if round % 2 == 1 {
-        v.reverse();
-    }
-    v
 }
 
 struct Setup {
@@ -244,13 +233,12 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     };
     let lean_path = match args.value("lean-path") {
         Some(p) => p.to_string(),
+        // (each configuration reads its own library: `lake env` names that of the `lake` that's asked, too)
         None => {
-            let o = users_command("lake")
-                .args(["env", "printenv", "LEAN_PATH"])
-                .current_dir(&project)
-                .output()
-                .map_err(|e| format!("lake env: {e}"))?;
-            String::from_utf8_lossy(&o.stdout).trim().to_string()
+            let logs = util::repo_root().join("target/module-ab");
+            let of = Reference::locate(None, false, &logs)?.packages_of(&project)?;
+            let of = std::env::join_paths(of).map_err(|e| e.to_string())?;
+            of.to_string_lossy().into_owned()
         }
     };
     let out = args
@@ -338,6 +326,9 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         .value("runs")
         .map_or(Ok(0), |v| v.parse().map_err(|_| format!("--runs: {v}")))?;
     if runs > 0 {
+        // spec 004 FR94: (stock Lean's isn't compared)
+        let programs: Vec<PathBuf> = tcs.iter().map(|t| t.bin.clone()).collect();
+        crate::alike::check(&programs)?;
         let timed = match args.value("timed") {
             Some(f) => read_list(f)?,
             None => modules.clone(),
@@ -345,7 +336,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         let mut usages: BTreeMap<(usize, &str), Vec<Usage>> = BTreeMap::new();
         for round in 0..runs {
             for m in &timed {
-                for t in round_order(tcs.len(), round) {
+                for t in slean_oracle::turns::order(tcs.len(), round) {
                     let dir = out.join("timed").join(&tcs[t].name).join(m);
                     let u = compile(&setup, &tcs[t], m, &dir)?;
                     eprintln!(
@@ -436,15 +427,6 @@ mod tests {
         assert!(parse_tc("noequals").is_err());
         assert!(parse_tc("a=/bin/lean@bare").is_err());
         assert!(parse_tc("=/bin/lean").is_err());
-    }
-
-    /// spec 004 FR46, FR47: timed rounds reverse the configurations' order every other round.
-    #[test]
-    fn module_ab_rounds_alternate_the_order() {
-        assert_eq!(round_order(2, 0), vec![0, 1]);
-        assert_eq!(round_order(2, 1), vec![1, 0]);
-        assert_eq!(round_order(3, 2), vec![0, 1, 2]);
-        assert_eq!(round_order(3, 3), vec![2, 1, 0]);
     }
 
     /// spec 004 FR47: two configurations' outputs must be equal byte for byte; the first

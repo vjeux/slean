@@ -8,7 +8,6 @@ use lean_types::init::meta_types::{SimpConfig, SimpConfigApi};
 use lean_types::lean::expr::{FVarId, MVarId};
 use lean_types::lean::meta::tactic::bv_decide::normalize::basic::Pass;
 use lean_types::lean::meta::tactic::simp::types::Stats;
-use lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfigApi;
 use lean_types::monad::PreProcessM;
 use lean_types::prelude::*;
 

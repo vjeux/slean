@@ -10,13 +10,13 @@ use crate::data::vocab::expr_consts::inst_inhabited_expr;
 use crate::meta::basic::MetaOps;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax};
-use lean_types::lean::elab::pre_definition::basic::{PreDefinition, PreDefinitionApi};
-use lean_types::lean::elab::pre_definition::fixed_params::{FixedParamPerms, FixedParamPermsApi};
+use lean_types::lean::elab::pre_definition::basic::PreDefinition;
+use lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms;
 use lean_types::lean::elab::pre_definition::termination_hint::{
-    PartialFixpoint, PartialFixpointApi, PartialFixpointType, TerminationHintsApi,
+    PartialFixpoint, PartialFixpointApi, PartialFixpointType,
 };
 use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::{Expr, ExprApi};
+use lean_types::lean::expr::Expr;
 use lean_types::lean::message::MessageData;
 use lean_types::monad::{MetaM, TermM};
 use lean_types::prelude::*;

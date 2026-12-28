@@ -4,7 +4,7 @@
 
 use lean_types::Boxed;
 use lean_types::init::prelude::Name;
-use lean_types::lean::data::options::{Option as LeanOption, OptionApi as _};
+use lean_types::lean::data::options::Option as LeanOption;
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::prelude::*;
 

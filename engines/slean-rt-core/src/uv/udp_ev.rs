@@ -122,6 +122,10 @@ pub unsafe fn bind(u: *mut Udp, addr: *const SockAddr, len: SockLen, reuse: bool
         if addr_len(family).is_none() {
             return UV_EINVAL;
         }
+        // (`uv__udp_maybe_bind` of libuv's win/udp.c)
+        if cfg!(windows) && (*u).flags & BOUND != 0 {
+            return 0;
+        }
         let mut fd = (*u).io.fd;
         if !is_valid_sock(fd) {
             fd = match super::stream::new_socket_fd(family, SOCK_DGRAM) {
@@ -677,6 +681,17 @@ pub unsafe fn set_ttl(u: *mut Udp, ttl: c_int) -> c_int {
 /// # Safety
 /// `u` is a live `Udp`.
 pub unsafe fn set_multicast_ttl(u: *mut Udp, ttl: c_int) -> c_int {
+    // (`VALIDATE_MULTICAST_TTL` of libuv's win/udp.c takes -1 too, which is the system's own)
+    #[cfg(windows)]
+    if ttl == -1 {
+        // SAFETY: the caller's.
+        return unsafe {
+            match (*u).flags & IPV6 {
+                0 => setsockopt_int((*u).io.fd, IPPROTO_IP, IP_MULTICAST_TTL, ttl),
+                _ => setsockopt_int((*u).io.fd, IPPROTO_IPV6, IPV6_MULTICAST_HOPS, ttl),
+            }
+        };
+    }
     unsafe { setsockopt_v46(u, IP_MULTICAST_TTL, IPV6_MULTICAST_HOPS, ttl) }
 }
 

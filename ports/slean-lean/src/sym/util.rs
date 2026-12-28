@@ -18,6 +18,7 @@ use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
 use lean_types::lean::local_context::{LocalContext, LocalDecl, LocalDeclView};
+use lean_types::lean::meta::sym::sym_m::{ConfigApi, ContextApi};
 use lean_types::monad::SymM;
 use lean_types::prelude::*;
 use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt};

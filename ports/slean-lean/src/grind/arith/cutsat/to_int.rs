@@ -23,6 +23,11 @@ use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::level::Level;
 use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+use lean_types::lean::meta::tactic::grind::arith::cutsat::to_int_info::SymbolicBoundApi;
+use lean_types::lean::meta::tactic::grind::arith::cutsat::to_int_info::SymbolicIntIntervalApi;
+use lean_types::lean::meta::tactic::grind::arith::cutsat::to_int_info::ToIntInfoApi;
+use lean_types::lean::meta::tactic::grind::arith::cutsat::to_int_info::ToIntTermInfoApi;
+use lean_types::lean::meta::tactic::grind::arith::cutsat::to_int_info::ToIntThmsApi;
 use lean_types::lean::meta::tactic::grind::arith::cutsat::to_int_info::{
     SymbolicBound, SymbolicIntInterval, SymbolicIntIntervalView, ToIntInfo, ToIntTermInfo,
     ToIntThms,

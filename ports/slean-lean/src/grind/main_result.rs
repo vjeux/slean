@@ -11,14 +11,11 @@ use crate::core::rt::message::{of_str, of_text};
 use crate::grind::handles::Res;
 use crate::m;
 use lean_obj::{LArray, LString, Nat, Value};
-use lean_types::init::grind::config::ConfigApi;
 use lean_types::init::prelude::Name;
-use lean_types::lean::message::{MessageData, MessageDataApi, TraceData, TraceDataApi};
+use lean_types::lean::message::{MessageData, TraceData};
 use lean_types::lean::meta::tactic::grind::main::{Result as GrindResult, ResultApi};
-use lean_types::lean::meta::tactic::grind::types::{
-    Counters, CountersApi, SplitDiagInfo, SplitDiagInfoApi,
-};
-use lean_types::lean::meta::tactic::simp::types::{Stats, StatsApi};
+use lean_types::lean::meta::tactic::grind::types::{Counters, SplitDiagInfo, SplitDiagInfoApi};
+use lean_types::lean::meta::tactic::simp::types::Stats;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};

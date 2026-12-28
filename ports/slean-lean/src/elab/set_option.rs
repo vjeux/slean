@@ -20,13 +20,11 @@ use lean_obj::{LArray, Value};
 use lean_types::List;
 use lean_types::init::data::format::basic::{Format, ToFormatApi};
 use lean_types::init::prelude::{Name, Syntax, SyntaxView};
-use lean_types::lean::data::kv_map::{DataValue, DataValueApi, DataValueView};
-use lean_types::lean::data::options::{OptionDecl, OptionDeclApi, OptionDeprecationApi, Options};
-use lean_types::lean::elab::info_tree::types::{
-    CompletionInfo, CompletionInfoApi, Info, InfoApi, OptionInfo, OptionInfoApi,
-};
-use lean_types::lean::exception::{Exception, ExceptionApi};
-use lean_types::lean::expr::{Expr, ExprApi};
+use lean_types::lean::data::kv_map::{DataValue, DataValueView};
+use lean_types::lean::data::options::{OptionDecl, OptionDeprecationApi, Options};
+use lean_types::lean::elab::info_tree::types::{CompletionInfo, Info, OptionInfo};
+use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::Expr;
 use lean_types::lean::message::MessageData;
 use lean_types::prelude::*;
 

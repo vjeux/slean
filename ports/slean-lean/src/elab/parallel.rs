@@ -9,7 +9,6 @@ use crate::core::rt::trace::TraceM;
 use lean_obj::closure::Closure;
 use lean_obj::monad::MonadHandle;
 use lean_obj::{Obj, Value};
-use lean_types::containers::ListApi as _;
 use lean_types::lean::exception::Exception;
 use lean_types::monad::{CoreM, MetaM, TacticM, TermM};
 use lean_types::prelude::*;

@@ -9,6 +9,7 @@ use super::wp_app::{is_wp_app_q, prog_ty};
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
 use crate::tactic_do::util::{app_q4, get_app_args, get_app_fn, is_const_of};
+use lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameProcsApi;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;

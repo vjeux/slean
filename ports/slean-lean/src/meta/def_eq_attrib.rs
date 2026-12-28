@@ -8,18 +8,17 @@ use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LeanLazy, Nat, Obj, Value};
+use lean_types::List;
 use lean_types::init::meta_types::TransparencyMode;
 use lean_types::init::prelude::Name;
 use lean_types::lean::attributes::TagAttribute;
 use lean_types::lean::data::options::Options;
-use lean_types::lean::declaration::ConstantValApi;
-use lean_types::lean::environment::{LeanEnvironment, LeanEnvironmentApi};
+use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::exception::{Exception, MonadError};
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::message::{MessageData, MessageDataApi};
+use lean_types::lean::message::MessageData;
 use lean_types::monad::MetaFamily;
 use lean_types::prelude::*;
-use lean_types::{List, ProdApi};
 
 names! {
     SMART_UNFOLDING = "smartUnfolding";

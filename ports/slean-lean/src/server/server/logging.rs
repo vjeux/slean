@@ -5,7 +5,10 @@ use lean_obj::{LArray, LString, LeanLazy, Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::init::prelude::{Except, ExceptView};
 use lean_types::lean::data::json_rpc::{Message, MessageView, RequestID};
-use lean_types::lean::server::logging::{LogConfig, MessageMethod, MessageMethodView};
+use lean_types::lean::data::lsp::extra::RpcCallParamsApi;
+use lean_types::lean::server::logging::{
+    LogConfig, LogConfigApi as _, MessageMethod, MessageMethodApi, MessageMethodView,
+};
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::prelude::*;
 use slean_init::core_data::init::data::to_string::name::name_to_string;

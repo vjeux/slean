@@ -278,31 +278,63 @@ pub fn sections<T: Terms>(
     ])
 }
 
-/// The ids a metadata map or a syntax tree holds, mapped by kind: a pack's own ids to a store's
-/// ([`TermTables::thaw_into`]).
-struct IdMaps<'a, E> {
-    str: &'a (dyn Fn(StrId) -> Result<StrId, E> + Sync),
-    name: &'a (dyn Fn(NameId) -> Result<NameId, E> + Sync),
-    nat: &'a (dyn Fn(NatId) -> Result<NatId, E> + Sync),
-    syntax: &'a (dyn Fn(SyntaxId) -> Result<SyntaxId, E> + Sync),
+/// Which ids a store gave to a pack's rows: what a row refers to is looked up there.
+pub(crate) trait Known {
+    /// The store's id of row `row` of `table`.
+    fn at(&self, table: SectionKind, row: u32) -> Result<u32, Error>;
+    #[inline(always)]
+    fn str(&self, x: StrId) -> Result<StrId, Error> {
+        self.at(SectionKind::Str, x.0).map(StrId)
+    }
+    #[inline(always)]
+    fn name(&self, x: NameId) -> Result<NameId, Error> {
+        self.at(SectionKind::Name, x.0).map(NameId)
+    }
+    #[inline(always)]
+    fn level(&self, x: LevelId) -> Result<LevelId, Error> {
+        self.at(SectionKind::Level, x.0).map(LevelId)
+    }
+    #[inline(always)]
+    fn levels(&self, x: LevelsId) -> Result<LevelsId, Error> {
+        self.at(SectionKind::Levels, x.0).map(LevelsId)
+    }
+    #[inline(always)]
+    fn nat(&self, x: NatId) -> Result<NatId, Error> {
+        self.at(SectionKind::Nat, x.0).map(NatId)
+    }
+    #[inline(always)]
+    fn syntax(&self, x: SyntaxId) -> Result<SyntaxId, Error> {
+        self.at(SectionKind::Syntax, x.0).map(SyntaxId)
+    }
+    #[inline(always)]
+    fn mdata(&self, x: MDataId) -> Result<MDataId, Error> {
+        self.at(SectionKind::MData, x.0).map(MDataId)
+    }
+    #[inline(always)]
+    fn expr(&self, x: ExprId) -> Result<ExprId, Error> {
+        self.at(SectionKind::Expr, x.0).map(ExprId)
+    }
 }
 
-impl<E> IdMaps<'_, E> {
-    fn nat_value(&self, v: NatValue) -> Result<NatValue, E> {
+/// What a metadata map or a syntax tree refers to, by the ids that a store gave it.
+struct IdMaps<'k, K>(&'k K);
+
+impl<K: Known> IdMaps<'_, K> {
+    fn nat_value(&self, v: NatValue) -> Result<NatValue, Error> {
         Ok(match v {
             NatValue::Small(k) => NatValue::Small(k),
-            NatValue::Big(x) => NatValue::Big((self.nat)(x)?),
+            NatValue::Big(x) => NatValue::Big(self.0.nat(x)?),
         })
     }
 
-    fn substring(&self, x: Substring) -> Result<Substring, E> {
+    fn substring(&self, x: Substring) -> Result<Substring, Error> {
         Ok(Substring {
-            str: (self.str)(x.str)?,
+            str: self.0.str(x.str)?,
             ..x
         })
     }
 
-    fn info(&self, x: SourceInfo) -> Result<SourceInfo, E> {
+    fn info(&self, x: SourceInfo) -> Result<SourceInfo, Error> {
         Ok(match x {
             SourceInfo::Original {
                 leading,
@@ -319,20 +351,20 @@ impl<E> IdMaps<'_, E> {
         })
     }
 
-    fn syntax(&self, v: SyntaxNode) -> Result<SyntaxNode, E> {
+    fn syntax(&self, v: SyntaxNode) -> Result<SyntaxNode, Error> {
         Ok(match v {
             SyntaxNode::Missing => SyntaxNode::Missing,
             SyntaxNode::Node { info, kind, args } => SyntaxNode::Node {
                 info: self.info(info)?,
-                kind: (self.name)(kind)?,
+                kind: self.0.name(kind)?,
                 args: args
                     .into_iter()
-                    .map(|a| (self.syntax)(a))
+                    .map(|a| self.0.syntax(a))
                     .collect::<Result<_, _>>()?,
             },
             SyntaxNode::Atom { info, val } => SyntaxNode::Atom {
                 info: self.info(info)?,
-                val: (self.str)(val)?,
+                val: self.0.str(val)?,
             },
             SyntaxNode::Ident {
                 info,
@@ -342,47 +374,47 @@ impl<E> IdMaps<'_, E> {
             } => SyntaxNode::Ident {
                 info: self.info(info)?,
                 raw_val: self.substring(raw_val)?,
-                val: (self.name)(val)?,
+                val: self.0.name(val)?,
                 preresolved: preresolved
                     .into_iter()
                     .map(|p| {
                         Ok(match p {
-                            Preresolved::Namespace(x) => Preresolved::Namespace((self.name)(x)?),
+                            Preresolved::Namespace(x) => Preresolved::Namespace(self.0.name(x)?),
                             Preresolved::Decl(x, fields) => Preresolved::Decl(
-                                (self.name)(x)?,
+                                self.0.name(x)?,
                                 fields
                                     .into_iter()
-                                    .map(|f| (self.str)(f))
+                                    .map(|f| self.0.str(f))
                                     .collect::<Result<_, _>>()?,
                             ),
                         })
                     })
-                    .collect::<Result<_, E>>()?,
+                    .collect::<Result<_, Error>>()?,
             },
         })
     }
 
-    fn kvmap(&self, KVMap(kvs): KVMap) -> Result<KVMap, E> {
+    fn kvmap(&self, KVMap(kvs): KVMap) -> Result<KVMap, Error> {
         Ok(KVMap(
             kvs.into_iter()
                 .map(|(k, v)| {
                     Ok((
-                        (self.name)(k)?,
+                        self.0.name(k)?,
                         match v {
-                            DataValue::String(x) => DataValue::String((self.str)(x)?),
+                            DataValue::String(x) => DataValue::String(self.0.str(x)?),
                             DataValue::Bool(x) => DataValue::Bool(x),
-                            DataValue::Name(x) => DataValue::Name((self.name)(x)?),
+                            DataValue::Name(x) => DataValue::Name(self.0.name(x)?),
                             DataValue::Nat(x) => DataValue::Nat(self.nat_value(x)?),
                             DataValue::Int { neg, mag } => DataValue::Int {
                                 neg,
                                 mag: self.nat_value(mag)?,
                             },
-                            DataValue::Syntax(x) => DataValue::Syntax((self.syntax)(x)?),
+                            DataValue::Syntax(x) => DataValue::Syntax(self.0.syntax(x)?),
                             DataValue::Kept(k) => DataValue::Kept(k),
                         },
                     ))
                 })
-                .collect::<Result<_, E>>()?,
+                .collect::<Result<_, Error>>()?,
         ))
     }
 }
@@ -950,6 +982,75 @@ impl<'a> TermTables<'a> {
         Ok(node)
     }
 
+    /// What name `id` is in a store that has what it refers to by the ids that `known` says. So too the ones below, of the other tables.
+    #[inline]
+    pub(crate) fn name_in(&self, id: u32, known: &impl Known) -> Result<NameView, Error> {
+        Ok(match self.name(id)?.view() {
+            NameView::Anonymous => NameView::Anonymous,
+            NameView::Str(p, x) => NameView::Str(known.name(p)?, known.str(x)?),
+            NameView::Num(p, k) => {
+                let k = match k {
+                    NameNumber::Small(_) => k,
+                    NameNumber::Big(digits) => NameNumber::Big(known.str(digits)?),
+                };
+                NameView::Num(known.name(p)?, k)
+            }
+        })
+    }
+
+    #[inline]
+    pub(crate) fn level_in(&self, id: u32, known: &impl Known) -> Result<LevelView, Error> {
+        Ok(match self.level(id)? {
+            LevelView::Zero => LevelView::Zero,
+            LevelView::Succ(x) => LevelView::Succ(known.level(x)?),
+            LevelView::Max(x, y) => LevelView::Max(known.level(x)?, known.level(y)?),
+            LevelView::IMax(x, y) => LevelView::IMax(known.level(x)?, known.level(y)?),
+            LevelView::Param(x) => LevelView::Param(known.name(x)?),
+            LevelView::MVar(x) => LevelView::MVar(known.name(x)?),
+        })
+    }
+
+    pub(crate) fn levels_in(&self, id: u32, known: &impl Known) -> Result<Vec<LevelId>, Error> {
+        let levels = self.levels(id)?;
+        levels.into_iter().map(|l| known.level(l)).collect()
+    }
+
+    pub(crate) fn syntax_in(&self, id: u32, known: &impl Known) -> Result<SyntaxNode, Error> {
+        IdMaps(known).syntax(self.syntax(id)?)
+    }
+
+    pub(crate) fn mdata_in(&self, id: u32, known: &impl Known) -> Result<KVMap, Error> {
+        IdMaps(known).kvmap(self.mdata(id)?)
+    }
+
+    #[inline]
+    pub(crate) fn expr_in(&self, id: u32, known: &impl Known) -> Result<ExprView, Error> {
+        Ok(match self.expr(id)? {
+            ExprView::BVar(k) => ExprView::BVar(k),
+            // A pack's free variables are their `FVarId` names (slean-term's reader convention).
+            ExprView::FVar(f) => ExprView::FVar(slean_term::FVarId(known.name(NameId(f.0))?.0)),
+            ExprView::MVar(x) => ExprView::MVar(known.name(x)?),
+            ExprView::Sort(l) => ExprView::Sort(known.level(l)?),
+            ExprView::Const(c, ls) => ExprView::Const(known.name(c)?, known.levels(ls)?),
+            ExprView::App(f, a) => ExprView::App(known.expr(f)?, known.expr(a)?),
+            ExprView::Lam(x, t, body, bi) => {
+                ExprView::Lam(known.name(x)?, known.expr(t)?, known.expr(body)?, bi)
+            }
+            ExprView::Pi(x, t, body, bi) => {
+                ExprView::Pi(known.name(x)?, known.expr(t)?, known.expr(body)?, bi)
+            }
+            ExprView::Let(x, t, v, body, nd) => {
+                let (x, t, v) = (known.name(x)?, known.expr(t)?, known.expr(v)?);
+                ExprView::Let(x, t, v, known.expr(body)?, nd)
+            }
+            ExprView::Nat(NatValue::Small(k)) => ExprView::Nat(NatValue::Small(k)),
+            ExprView::Nat(NatValue::Big(x)) => ExprView::Nat(NatValue::Big(known.nat(x)?)),
+            ExprView::Str(x) => ExprView::Str(known.str(x)?),
+            ExprView::MData(d, x) => ExprView::MData(known.mdata(d)?, known.expr(x)?),
+            ExprView::Proj(st, k, x) => ExprView::Proj(known.name(st)?, k, known.expr(x)?),
+        })
+    }
+
     /// Interns every table into `b` (any store: a package pack's merge interns one module
     /// pack after another), kind by kind in id order, each row's references through the ids its
     /// children got: the ids every row got, by table.
@@ -983,22 +1084,8 @@ impl<'a> TermTables<'a> {
         same(SectionKind::MData, &mut m.mdatas.iter().map(|x| x.0))
     }
 
-    /// [`TermTables::thaw_into`] of every table but the expressions (any store: a closure that
-    /// leanchecker reads from several packs decodes the first with its own ids, [`Self::thaw_side`],
-    /// and the others through the ids their rows got here): the ids every row got, by table.
-    pub fn thaw_side_into(&self, b: &mut impl TermsMut) -> Result<TermMap, Error> {
-        self.thaw_kinds(b, false)
-    }
-
     /// [`TermTables::thaw_into`], the expressions too when `exprs`.
     fn thaw_kinds(&self, b: &mut impl TermsMut, exprs: bool) -> Result<TermMap, Error> {
-        fn at<T: Copy>(v: &[T], table: SectionKind, id: u32) -> Result<T, Error> {
-            v.get(id as usize).copied().ok_or_else(|| Error::Row {
-                table,
-                id: id as u64,
-                len: v.len() as u64,
-            })
-        }
         let mut m = TermMap {
             strs: Vec::with_capacity(self.strs.len as usize),
             names: Vec::with_capacity(self.n_names as usize),
@@ -1016,107 +1103,32 @@ impl<'a> TermTables<'a> {
         for i in 0..self.strs.len {
             m.strs.push(b.intern_str(self.str(i)?));
         }
-        let s = |m: &TermMap, x: StrId| at(&m.strs, SectionKind::Str, x.0).map(Some);
         for i in 0..self.n_names {
-            let v = match self.name(i)?.view() {
-                NameView::Anonymous => NameView::Anonymous,
-                NameView::Str(p, x) => NameView::Str(
-                    at(&m.names, SectionKind::Name, p.0)?,
-                    at(&m.strs, SectionKind::Str, x.0)?,
-                ),
-                NameView::Num(p, k) => {
-                    let k = match k {
-                        NameNumber::Small(_) => k,
-                        NameNumber::Big(digits) => {
-                            NameNumber::Big(at(&m.strs, SectionKind::Str, digits.0)?)
-                        }
-                    };
-                    NameView::Num(at(&m.names, SectionKind::Name, p.0)?, k)
-                }
-            };
-            let n = b.intern_name(v);
-            m.names.push(n);
+            let v = self.name_in(i, &m)?;
+            m.names.push(b.intern_name(v));
         }
-        let n = |m: &TermMap, x: NameId| at(&m.names, SectionKind::Name, x.0);
         for i in 0..self.n_levels {
-            let l = |m: &TermMap, x: LevelId| at(&m.levels, SectionKind::Level, x.0);
-            let v = match self.level(i)? {
-                LevelView::Zero => LevelView::Zero,
-                LevelView::Succ(x) => LevelView::Succ(l(&m, x)?),
-                LevelView::Max(x, y) => LevelView::Max(l(&m, x)?, l(&m, y)?),
-                LevelView::IMax(x, y) => LevelView::IMax(l(&m, x)?, l(&m, y)?),
-                LevelView::Param(x) => LevelView::Param(n(&m, x)?),
-                LevelView::MVar(x) => LevelView::MVar(n(&m, x)?),
-            };
-            let id = b.intern_level(v);
-            m.levels.push(id);
+            let v = self.level_in(i, &m)?;
+            m.levels.push(b.intern_level(v));
         }
-        let mut lvl_buf = Vec::new();
         for i in 0..self.lists.len {
-            lvl_buf.clear();
-            for x in self.levels(i)? {
-                lvl_buf.push(at(&m.levels, SectionKind::Level, x.0)?);
-            }
-            m.lists.push(b.intern_levels(&lvl_buf));
+            let v = self.levels_in(i, &m)?;
+            m.lists.push(b.intern_levels(&v));
         }
         for i in 0..self.nats.len {
             m.nats.push(b.intern_big_nat(self.nat(i)?));
         }
-        // The ids a syntax tree or a metadata map holds, mapped through `m` (made for each row:
-        // the maps grow as rows are interned).
-        macro_rules! ids {
-            () => {
-                IdMaps {
-                    str: &|x| at(&m.strs, SectionKind::Str, x.0),
-                    name: &|x| n(&m, x),
-                    nat: &|x| at(&m.nats, SectionKind::Nat, x.0),
-                    syntax: &|x| at(&m.syntaxes, SectionKind::Syntax, x.0),
-                }
-            };
-        }
         for i in 0..self.syntaxes.len {
-            let v = ids!().syntax(self.syntax(i)?)?;
-            let id = b.intern_syntax(v);
-            m.syntaxes.push(id);
+            let v = self.syntax_in(i, &m)?;
+            m.syntaxes.push(b.intern_syntax(v));
         }
         for i in 0..self.mdatas.len {
-            let kv = ids!().kvmap(self.mdata(i)?)?;
-            let id = b.intern_mdata(kv);
-            m.mdatas.push(id);
+            let v = self.mdata_in(i, &m)?;
+            m.mdatas.push(b.intern_mdata(v));
         }
         for i in 0..if exprs { self.n_exprs } else { 0 } {
-            let e = |m: &TermMap, x: ExprId| at(&m.exprs, SectionKind::Expr, x.0);
-            let v = match self.expr(i)? {
-                ExprView::BVar(k) => ExprView::BVar(k),
-                // A pack's free variables are their `FVarId` names (slean-term's reader convention).
-                ExprView::FVar(f) => ExprView::FVar(slean_term::FVarId(n(&m, NameId(f.0))?.0)),
-                ExprView::MVar(x) => ExprView::MVar(n(&m, x)?),
-                ExprView::Sort(l) => ExprView::Sort(at(&m.levels, SectionKind::Level, l.0)?),
-                ExprView::Const(c, ls) => {
-                    ExprView::Const(n(&m, c)?, at(&m.lists, SectionKind::Levels, ls.0)?)
-                }
-                ExprView::App(f, a) => ExprView::App(e(&m, f)?, e(&m, a)?),
-                ExprView::Lam(x, t, body, bi) => {
-                    ExprView::Lam(n(&m, x)?, e(&m, t)?, e(&m, body)?, bi)
-                }
-                ExprView::Pi(x, t, body, bi) => {
-                    ExprView::Pi(n(&m, x)?, e(&m, t)?, e(&m, body)?, bi)
-                }
-                ExprView::Let(x, t, v, body, nd) => {
-                    ExprView::Let(n(&m, x)?, e(&m, t)?, e(&m, v)?, e(&m, body)?, nd)
-                }
-                ExprView::Nat(NatValue::Small(k)) => ExprView::Nat(NatValue::Small(k)),
-                ExprView::Nat(NatValue::Big(x)) => {
-                    ExprView::Nat(NatValue::Big(at(&m.nats, SectionKind::Nat, x.0)?))
-                }
-                ExprView::Str(x) => ExprView::Str(s(&m, x)?.expect("a string")),
-                ExprView::MData(d, x) => {
-                    ExprView::MData(at(&m.mdatas, SectionKind::MData, d.0)?, e(&m, x)?)
-                }
-                ExprView::Proj(st, k, x) => ExprView::Proj(n(&m, st)?, k, e(&m, x)?),
-            };
-            let id = b.intern_expr(v);
-            m.exprs.push(id);
+            let v = self.expr_in(i, &m)?;
+            m.exprs.push(b.intern_expr(v));
         }
         Ok(m)
     }
@@ -1179,6 +1191,29 @@ pub struct TermMap {
     pub syntaxes: Vec<SyntaxId>,
     pub mdatas: Vec<MDataId>,
     pub exprs: Vec<ExprId>,
+}
+
+impl Known for TermMap {
+    #[inline(always)]
+    fn at(&self, table: SectionKind, row: u32) -> Result<u32, Error> {
+        let i = row as usize;
+        let (id, len) = match table {
+            SectionKind::Str => (self.strs.get(i).map(|x| x.0), self.strs.len()),
+            SectionKind::Name => (self.names.get(i).map(|x| x.0), self.names.len()),
+            SectionKind::Level => (self.levels.get(i).map(|x| x.0), self.levels.len()),
+            SectionKind::Levels => (self.lists.get(i).map(|x| x.0), self.lists.len()),
+            SectionKind::Nat => (self.nats.get(i).map(|x| x.0), self.nats.len()),
+            SectionKind::Syntax => (self.syntaxes.get(i).map(|x| x.0), self.syntaxes.len()),
+            SectionKind::MData => (self.mdatas.get(i).map(|x| x.0), self.mdatas.len()),
+            SectionKind::Expr => (self.exprs.get(i).map(|x| x.0), self.exprs.len()),
+            _ => (None, 0),
+        };
+        id.ok_or(Error::Row {
+            table,
+            id: row.into(),
+            len: len as u64,
+        })
+    }
 }
 
 #[cfg(test)]

@@ -11,14 +11,12 @@ use lean_obj::{Obj, Value};
 use lean_types::List;
 use lean_types::init::prelude::{Monad, Name};
 use lean_types::lean::declaration::{
-    ConstantInfoView, ConstantValApi, ConstructorVal, DefinitionVal, InductiveVal, RecursorVal,
+    ConstantInfoView, ConstructorVal, DefinitionVal, InductiveVal, RecursorVal,
 };
-use lean_types::lean::environment::{
-    AsyncConstantInfoApi, ConstantKind, LeanEnvironment, MonadEnv, MonadEnvApi,
-};
+use lean_types::lean::environment::{ConstantKind, LeanEnvironment, MonadEnv};
 use lean_types::lean::exception::MonadError;
 use lean_types::lean::expr::Expr;
-use lean_types::lean::level::{Level, LevelApi};
+use lean_types::lean::level::Level;
 use lean_types::prelude::*;
 
 type LOption<T> = lean_types::Option<T>;

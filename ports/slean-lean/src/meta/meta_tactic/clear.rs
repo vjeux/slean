@@ -8,8 +8,8 @@ use crate::meta::tactic_util::{check_not_assigned, get_tag, throw_tactic_ex};
 use crate::tactic::calls;
 use lean_obj::{LArray, LeanStatic};
 use lean_types::init::prelude::Name;
-use lean_types::lean::expr::{Expr, ExprApi, ExprView, FVarId, MVarId};
-use lean_types::lean::metavar_context::{LocalInstance, LocalInstanceApi, MetavarKind};
+use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
+use lean_types::lean::metavar_context::{LocalInstance, MetavarKind};
 use lean_types::prelude::*;
 
 static NAME_CLEAR: LeanStatic<Name> = LeanStatic::new();

@@ -127,11 +127,13 @@ engines/slean-rt-core/src/io.rs	lean_io_prim_handle_mk	std::fs::OpenOptions::new
 engines/slean-rt-core/src/io.rs	lean_io_process_set_current_dir	std::env::set_current_dir	session	cwd: the process's directory, changed only outside sessions: a session's `IO.Process.setCurrentDir` (`UV.System.chdir`) moves its own (FR8)
 engines/slean-rt-core/src/io.rs	lean_io_read_dir	std::fs::metadata	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	lean_io_read_dir	std::fs::read_dir	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
+engines/slean-rt-core/src/io.rs	why_not_listed	std::fs::metadata	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	lean_io_realpath	std::fs::canonicalize	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	lean_io_remove_dir	std::fs::remove_dir	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	saw_nothing_at	std::fs::symlink_metadata	process	an absent path told to Lake's plan, which holds nothing once a run of Lake's changed its directory (spec 031 FR106)
-engines/slean-rt-core/src/io.rs	metadata_and_names	std::fs::OpenOptions::new	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
-engines/slean-rt-core/src/io.rs	metadata_and_names	std::fs::metadata	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
+engines/slean-rt-core/src/io.rs	found	std::fs::OpenOptions::new	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
+engines/slean-rt-core/src/io.rs	found	std::fs::metadata	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
+engines/slean-rt-core/src/io.rs	found	std::fs::symlink_metadata	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	remove_as_unlink	std::fs::remove_dir	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	remove_as_unlink	std::fs::remove_file	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	remove_as_unlink	std::fs::set_permissions	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
@@ -176,6 +178,7 @@ engines/slean-rt-core/src/process.rs	child_fail	libc::fileno	subprocess-only	the
 engines/slean-rt-core/src/process.rs	exit_code	libc::WEXITSTATUS	subprocess-only	a child's wait status
 engines/slean-rt-core/src/process.rs	exit_code	libc::WIFEXITED	subprocess-only	a child's wait status
 engines/slean-rt-core/src/process.rs	exit_code	libc::WTERMSIG	subprocess-only	a child's wait status
+engines/slean-rt-core/src/process.rs	in_current_dir	std::env::current_exe	process	the program's own path, the process's
 engines/slean-rt-core/src/process.rs	redirect	libc::close	subprocess-only	the child, between `fork` and `exec`
 engines/slean-rt-core/src/process.rs	redirect	libc::dup2	subprocess-only	the child, between `fork` and `exec`
 engines/slean-rt-core/src/process.rs	redirect	libc::open	subprocess-only	the child, between `fork` and `exec`

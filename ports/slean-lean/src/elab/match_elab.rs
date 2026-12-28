@@ -7,13 +7,12 @@ use crate::elab::term::term_elab_m as tem;
 use lean_obj::closure::Closure;
 use lean_obj::monad::MonadHandle;
 use lean_obj::{LeanLazy, Nat, Obj, Value};
+use lean_types::Option as LOption;
 use lean_types::init::prelude::{Name, Syntax};
-use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::{CoreM, MetaM, TermM};
 use lean_types::prelude::*;
-use lean_types::{Option as LOption, OptionApi};
 use slean_rt::containers::name::fvar_cmp;
 use slean_rt::containers::name::mvar_cmp;
 
@@ -143,8 +142,8 @@ use lean_types::lean::elab::r#match::{
 };
 use lean_types::lean::elab::match_alt_view::{MatchAltView, MatchAltViewApi};
 use lean_types::lean::message::MessageData;
-use lean_types::lean::meta::r#match::basic::{AltLHS, AltLHSApi, Pattern, PatternApi};
-use lean_types::{List as LList, ListApi, Prod, ProdApi};
+use lean_types::lean::meta::r#match::basic::{AltLHS, Pattern, PatternApi};
+use lean_types::{List as LList, Prod};
 
 static ELAB_MATCH: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Elab", "match"]));
 static TERM_HOLE: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "hole"]));

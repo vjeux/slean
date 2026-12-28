@@ -1,0 +1,290 @@
+Who goes through an object whole, whatever it is, has all of it and asks for no field: what a table of a program's has goes into the module's file so,
+and `shareCommon` copies it. (Found by perf-kernel: the first three.) And what a program reaches outside Lean once the last command is done.
+(Those that go through all constants import what they need and no more: stock Lean takes a minute for the ones of `import Lean`.)
+
+--! case the map of all constants in a table of the module's file
+--! runs
+--! file A.lean
+theorem a : True := trivial
+--! file E.lean
+import Lean.Elab.Command
+open Lean
+initialize kept : SimplePersistentEnvExtension ConstMap Nat ← registerSimplePersistentEnvExtension {
+  addEntryFn := fun n _ => n + 1, addImportedFn := fun _ => 0 }
+--! file B.lean
+import Lean.Elab.Command
+import E
+import A
+open Lean Elab Command
+run_cmd do
+  let env ← getEnv
+  setEnv (kept.addEntry env env.constants)
+--! then
+--! more A.lean
+theorem a2 : True := trivial
+
+--! case a module's data in a table of the module's file
+--! runs
+--! file A.lean
+theorem a : True := trivial
+--! file E.lean
+import Lean
+open Lean
+initialize kept : SimplePersistentEnvExtension ModuleData Nat ← registerSimplePersistentEnvExtension {
+  addEntryFn := fun n _ => n + 1, addImportedFn := fun _ => 0 }
+--! file B.lean
+import Lean
+import E
+import A
+open Lean Elab Command
+run_cmd do
+  let env ← getEnv
+  let some i := env.getModuleIdx? `A | return
+  setEnv (kept.addEntry env env.header.moduleData[i]!)
+--! then
+--! more A.lean
+theorem a2 : True := trivial
+
+--! case the context of Lean's core, with the count of heartbeats, copied and put into a table of the module's file
+--! runs
+--! file A.lean
+theorem a : True := trivial
+--! file E.lean
+import Lean
+open Lean
+structure Cold where
+  options : List Name
+  of : Core.Context
+initialize kept : SimplePersistentEnvExtension Cold Nat ← registerSimplePersistentEnvExtension {
+  addEntryFn := fun n _ => n + 1, addImportedFn := fun _ => 0 }
+--! file B.lean
+import Lean
+import E
+import A
+open Lean Elab Command
+@[noinline] def other (c : Core.Context) : Core.Context := { c with options := {}, cancelTk? := none, maxRecDepth := 7 }
+run_cmd liftCoreM do
+  let c : Core.Context ← read
+  modifyEnv fun env => kept.addEntry env ⟨[], other c⟩
+--! then
+--! more 40 A.lean
+theorem n# (x : Nat) (h : x = x + #) : x = x + # := by exact h
+
+--! case the map of constants shared again, and a name looked for in the copy
+--! runs
+--! file A.lean
+theorem a : True := trivial
+--! file B.lean
+import Lean.Elab.Command
+import A
+open Lean Elab Command
+run_cmd do
+  let m := ShareCommon.shareCommon' (← getEnv).constants
+  logInfo m!"{m.contains `a2} {m.contains `a}"
+--! then
+--! more A.lean
+theorem a2 : True := trivial
+
+--! case a module's data shared again, by the one with a state
+--! runs
+--! file A.lean
+theorem a : True := trivial
+--! file B.lean
+import Lean
+import A
+open Lean Elab Command
+run_cmd do
+  let env ← getEnv
+  let some i := env.getModuleIdx? `A | return
+  let d := Lean.ShareCommon.shareCommon env.header.moduleData[i]!
+  logInfo m!"{d.constNames}"
+--! then
+--! more A.lean
+theorem a2 : True := trivial
+
+--! case a module's data shared again
+--! runs
+--! file A.lean
+theorem a : True := trivial
+--! file B.lean
+import Lean
+import A
+open Lean Elab Command
+run_cmd do
+  let env ← getEnv
+  let some i := env.getModuleIdx? `A | return
+  let d := ShareCommon.shareCommon' env.header.moduleData[i]!
+  logInfo m!"{d.constNames}"
+--! then
+--! more A.lean
+theorem a2 : True := trivial
+
+--! case the hash of a module's data
+--! needn't
+--! file A.lean
+theorem a : True := trivial
+--! file B.lean
+import Lean
+import A
+open Lean Elab Command
+unsafe def hashImpl (d : ModuleData) : Bool := ShareCommon.Object.hash (unsafeCast d) == 0
+@[implemented_by hashImpl] opaque isZero (d : ModuleData) : Bool
+run_cmd do
+  let env ← getEnv
+  let some i := env.getModuleIdx? `A | return
+  logInfo m!"{isZero env.header.moduleData[i]!}"
+--! then
+--! more A.lean
+theorem a2 : True := trivial
+
+--! case a term shared again
+--! kept
+--! file A.lean
+theorem a : True := trivial
+--! file B.lean
+import Lean
+import A
+open Lean Elab Command
+run_cmd do
+  let e := ShareCommon.shareCommon' (mkApp (mkConst ``Not) (mkConst ``True), mkApp (mkConst ``Not) (mkConst ``True))
+  logInfo m!"{e}"
+--! then
+--! more A.lean
+theorem a2 : True := trivial
+
+--! case a table's function that says what the module's file has of it reads a file
+--! runs
+--! file A.lean
+theorem a : True := trivial
+--! file E.lean
+import Lean
+open Lean
+unsafe def readImpl (_ : Unit) : String :=
+  match unsafeIO (IO.FS.readFile "A.lean") with | .ok s => s | .error e => toString e
+@[implemented_by readImpl] opaque readIt (_ : Unit) : String
+initialize ext : PersistentEnvExtension String String Nat ← registerPersistentEnvExtension {
+  mkInitial := pure 0, addImportedFn := fun _ => pure 0, addEntryFn := fun n _ => n + 1,
+  exportEntriesFn := fun _ => #[readIt ()] }
+--! file B.lean
+import Lean
+import E
+import A
+theorem b : True := trivial
+--! then
+--! more A.lean
+theorem a2 : True := trivial
+
+--! case a thunk in the module's file that reads a file as that is written
+--! runs
+--! file A.lean
+theorem a : True := trivial
+--! file E.lean
+import Lean
+open Lean
+unsafe def readImpl (_ : Unit) : String :=
+  match unsafeIO (IO.FS.readFile "A.lean") with | .ok s => s | .error e => toString e
+@[implemented_by readImpl] opaque readIt (_ : Unit) : String
+initialize kept : SimplePersistentEnvExtension (Thunk String) Nat ← registerSimplePersistentEnvExtension {
+  addEntryFn := fun n _ => n + 1, addImportedFn := fun _ => 0 }
+--! file B.lean
+import Lean
+import E
+import A
+open Lean Elab Command
+run_cmd modifyEnv fun env => kept.addEntry env (Thunk.mk readIt)
+--! then
+--! more A.lean
+theorem a2 : True := trivial
+
+--! case a thunk in the module's file that asks for a name as that is written
+--! runs
+--! file A.lean
+theorem a : True := trivial
+--! file E.lean
+import Lean
+open Lean
+initialize kept : SimplePersistentEnvExtension (Thunk Bool) Nat ← registerSimplePersistentEnvExtension {
+  addEntryFn := fun n _ => n + 1, addImportedFn := fun _ => 0 }
+--! file B.lean
+import Lean
+import E
+import A
+open Lean Elab Command
+run_cmd do
+  let env ← getEnv
+  setEnv (kept.addEntry env (Thunk.mk fun _ => env.contains `a2))
+--! then
+--! more A.lean
+theorem a2 : True := trivial
+
+--! case a table's function that takes up the imports' entries reads a file
+--! runs
+--! file A.lean
+theorem a : True := trivial
+--! file E.lean
+import Lean
+open Lean
+initialize ext : PersistentEnvExtension String String String ← registerPersistentEnvExtension {
+  mkInitial := pure "", addImportedFn := fun _ => IO.FS.readFile "A.lean", addEntryFn := fun n _ => n,
+  exportEntriesFn := fun s => #[s] }
+--! file B.lean
+import Lean
+import E
+import A
+theorem b : True := trivial
+--! then
+--! more A.lean
+theorem a2 : True := trivial
+
+--! case a program's own table with what it made itself: a structure of a module's data's shape
+--! needn't
+--! file A.lean
+theorem a : True := trivial
+--! file E.lean
+import Lean
+open Lean
+structure Mine where
+  one : Array Name
+  two : Array Name
+  three : Array Name
+  four : Array Name
+  five : Array Name
+  yes : Bool
+initialize kept : SimplePersistentEnvExtension (Mine × NameMap Nat × Expr) Nat ← registerSimplePersistentEnvExtension {
+  addEntryFn := fun n _ => n + 1, addImportedFn := fun _ => 0 }
+--! file B.lean
+import Lean
+import E
+import A
+open Lean Elab Command
+run_cmd modifyEnv fun env =>
+  kept.addEntry env (⟨#[`x], #[], #[`y], #[], #[], true⟩, ({} : NameMap Nat).insert `x 7, mkConst `a)
+--! then
+--! more A.lean
+theorem a2 : True := trivial
+
+--! case a program's own table with what it made itself
+--! kept
+--! file A.lean
+theorem a : True := trivial
+--! file E.lean
+import Lean
+open Lean
+structure Mine where
+  one : Array Name
+  two : Array Name
+  three : Array Name
+  four : Name
+  yes : Bool
+initialize kept : SimplePersistentEnvExtension (Mine × NameMap Nat × Expr) Nat ← registerSimplePersistentEnvExtension {
+  addEntryFn := fun n _ => n + 1, addImportedFn := fun _ => 0 }
+--! file B.lean
+import Lean
+import E
+import A
+open Lean Elab Command
+run_cmd modifyEnv fun env =>
+  kept.addEntry env (⟨#[`x], #[], #[`y], `z, true⟩, ({} : NameMap Nat).insert `x 7, mkConst `a)
+--! then
+--! more A.lean
+theorem a2 : True := trivial

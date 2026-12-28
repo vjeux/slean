@@ -127,8 +127,8 @@ pub fn replace_unsafe(f: Obj, e: Expr) -> Expr {
 pub mod impl_entries {
     use super::*;
     use lean_obj::LArray;
+    use lean_types::Prod;
     use lean_types::lean::util::replace_level::{State, StateApi};
-    use lean_types::{Prod, ProdApi};
 
     fn closed<T: Value>(
         cell: &'static crate::sync::OnceLock<lean_obj::Shared<T>>,

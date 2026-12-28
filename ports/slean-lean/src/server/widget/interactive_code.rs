@@ -11,7 +11,8 @@ use lean_types::lean::elab::info_tree::types::{CommandContextInfo, ContextInfo, 
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::server::info_utils::InfoWithCtx;
-use lean_types::lean::widget::interactive_code::{DiffTag, SubexprInfo};
+use lean_types::lean::server::info_utils::InfoWithCtxApi;
+use lean_types::lean::widget::interactive_code::{DiffTag, SubexprInfo, SubexprInfoApi};
 use lean_types::lean::widget::tagged_text::{TaggedText, TaggedTextView};
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::monad::MetaM;

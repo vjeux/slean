@@ -71,7 +71,7 @@ pub(crate) fn full_fun_info<C: ArenaCtx>(
 /// `getFunInfoAux f n`'s analysis, which `checkFunInfoCache` runs where Meta's cache and the
 /// environment's realizations have no answer: every field, its telescopes with the generator's names.
 pub fn analyze<C: ArenaCtx>(chk: &mut Checker<'_, C>, f: ExprId, n: usize) -> R<FunInfo> {
-    crate::lean_miss(chk, f, |chk| fun_info_at(chk, f, n, true), |_, _| true)
+    crate::lean_miss(chk, &[f], |chk| fun_info_at(chk, f, n, true), |_, _| true)
 }
 
 /// `checkFunInfoCache f n`: `realizeValue`'s for a constant whose information it works out ([`realized`]), which takes none of

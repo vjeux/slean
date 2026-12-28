@@ -6,8 +6,7 @@ use crate::compiler::lcnf::basic::{FKey, alt_code};
 use lean_obj::{LArray, Obj};
 use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{
-    Arg, ArgView, CasesApi as _, Code, CodeView, Decl, DeclApi as _, DeclValueView, FunDecl,
-    FunDeclApi as _, LetDeclApi as _, LetValueView, ParamApi as _, SignatureApi as _,
+    Arg, ArgView, Code, CodeView, Decl, DeclValueView, FunDecl, LetValueView,
 };
 use lean_types::lean::expr::ExprView;
 use lean_types::prelude::*;
@@ -279,7 +278,7 @@ pub mod state_entries {
     use super::*;
     use lean_obj::Nat;
     use lean_obj::Value as _;
-    use lean_types::init::prelude::{Result as EResult, ResultApi};
+    use lean_types::init::prelude::Result as EResult;
     use lean_types::lean::compiler::lcnf::fixed_params::{
         AbsValue as LAbs, AbsValueView, Context, ContextApi, State,
     };

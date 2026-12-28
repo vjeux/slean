@@ -247,9 +247,8 @@ lean_obj::import! {
 /// Under `SLEAN_DEBUG=recheck` it's made by its `addImportedFn` as well, and the process ends where the two aren't the same.
 pub fn table_of(ext: &Ext, entries: &Obj) -> Option<Obj> {
     use lean_types::lean::environment::PersistentEnvExtensionApi as _;
-    // (A process that isn't a build has one file. What's known of its modules' entries would be made for nobody else: `import Mathlib` took
-    // 70 ms and 100 MiB more by it.)
-    if !lean_obj::session::bound() {
+    // (Only the files of a build share: a process that isn't one has a single file, and Lake's own import is of a lakefile.)
+    if !lean_obj::session::shares_process() {
         return None;
     }
     let kind = step_of(ext, |step| match step {

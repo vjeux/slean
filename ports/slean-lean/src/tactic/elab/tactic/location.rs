@@ -6,7 +6,7 @@ use crate::tactic::names;
 use crate::tactic::syntax;
 use lean_obj::{LArray, LeanStatic};
 use lean_types::init::prelude::{Name, Syntax};
-use lean_types::lean::elab::tactic::location::{Location, LocationApi};
+use lean_types::lean::elab::tactic::location::Location;
 use lean_types::prelude::*;
 
 static KIND_LOCATION: LeanStatic<Name> = LeanStatic::new();

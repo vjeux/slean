@@ -8,8 +8,7 @@
 
 use crate::arith::num::{int, is_zero, of_nat, sign};
 use lean_obj::{Int, Nat};
-use lean_types::init::data::int::linear::{Expr, ExprView, Poly, PolyView};
-use lean_types::prelude::*;
+use lean_types::init::data::int::linear::{Expr, ExprView, Poly, PolyApi, PolyView};
 use std::cmp::Ordering;
 
 /// One monomial `k * x_v` of a polynomial.
@@ -377,6 +376,8 @@ pub fn tail(p: &Poly) -> Poly {
 
 #[cfg(test)]
 mod tests {
+    use lean_types::init::data::int::linear::ExprApi;
+
     use super::*;
     use crate::arith::num::nat;
 

@@ -14,14 +14,13 @@ use crate::m;
 use lean_obj::closure::Closure;
 use lean_obj::{Nat, Obj, Value};
 use lean_types::List;
-use lean_types::init::grind::config::ConfigApi;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::meta::tactic::grind::mbtc::{
     Context as MbtcContext, ContextApi as MbtcContextApi,
 };
 use lean_types::lean::meta::tactic::grind::types::{
-    GoalApi, GoalStateApi, SplitInfo, SplitInfoApi, SplitInfoView, SplitSource, SplitStateApi,
+    SplitInfo, SplitInfoApi, SplitInfoView, SplitSource,
 };
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;

@@ -3,6 +3,7 @@
 //! runs (`runInitAttrs`, `runInitAttrsForModules`, `runInitAttrForMod`).
 
 use lean_obj::{LArray, LString, Nat, Obj, Value};
+use lean_types::Option as LOption;
 use lean_types::init::prelude::{Except, Name, NameView};
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::attributes::{ParametricAttribute, ParametricAttributeApi};
@@ -11,7 +12,6 @@ use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::setup::IRPhases;
 use lean_types::names::kept;
 use lean_types::prelude::*;
-use lean_types::{Option as LOption, OptionApi};
 use slean_base::names;
 
 /// `n == c` for a name `c` with one string component.
@@ -748,7 +748,7 @@ pub fn run_init_attr_for_mod(
     if let Some(key) = idle
         && IDLE.read().unwrap_or_else(|e| e.into_inner()).is_idle(key)
     {
-        note_module_inits(&module, init_runtime);
+        note_idle_module(&env, &module, mod_idx, init_runtime);
         return Ok(());
     }
     exempt_scoped_registries();
@@ -879,12 +879,35 @@ fn note_module_inits(module: &Name, init_runtime: bool) -> bool {
     if crate::data::data::name_map::basic::name_set_contains(&inits.get(), module) {
         init_runtime && lock(&runtime_only).remove(&kept(module))
     } else {
-        inits.modify(|s| crate::data::data::name_map::basic::name_set_insert(s, module.clone()));
+        // (the set outlives the import, whose name of the module can lie in a file that the program frees: spec 003 FR17)
+        let own = kept(module);
+        let name = lean_types::names::object(&own);
+        inits.modify(|s| crate::data::data::name_map::basic::name_set_insert(s, name));
         if !init_runtime {
-            lock(&runtime_only).insert(kept(module));
+            lock(&runtime_only).insert(own);
         }
         true
     }
+}
+
+/// [`note_module_inits`] of a module without an initializer to run. One of `Init`, `Std` or `Lean` isn't noted: stock Lean is linked with
+/// it, whose native initializer (`runModInit`) goes ahead of `interpretedModInits`; slean's binary has none of a module that has nothing to
+/// initialize. (Its name, too, lies in the module's region, and the next import would compare its own with it once that was freed.)
+fn note_idle_module(
+    env: &LeanEnvironment,
+    module: &Name,
+    mod_idx: &Nat,
+    init_runtime: bool,
+) -> bool {
+    let package = || {
+        crate::compiler_ir::compiler::mod_pkg_ext::environment_get_module_package_by_idx_q(
+            env, mod_idx,
+        )
+    };
+    if named_as(module) == Whose::Library && package().get().is_none() {
+        return true;
+    }
+    note_module_inits(module, init_runtime)
 }
 
 /// spec 015 FR101: the registries, into which an initializer writes what it registers by a name: attributes and the maps
@@ -957,14 +980,17 @@ fn run_init_attr_for_mod_inits(
     } else if run(IRPhases::All)? {
         return Ok(Ran::Something);
     }
-    let first = note_module_inits(&module, init_runtime);
+    let attr = crate::lean_globals::lean::compiler::init_attr::REGULAR_INIT_ATTR.get();
+    let all = module_entries(&env, mod_idx, attr);
+    let first = match all.is_empty() {
+        true => note_idle_module(&env, &module, mod_idx, init_runtime),
+        false => note_module_inits(&module, init_runtime),
+    };
     let runs_first = |decl: &Name| {
         let inits_run = INITS_RUN.get();
         let mut run = inits_run.lock().unwrap_or_else(|e| e.into_inner());
         first && run.insert((kept(&module), kept(decl)))
     };
-    let attr = crate::lean_globals::lean::compiler::init_attr::REGULAR_INIT_ATTR.get();
-    let all = module_entries(&env, mod_idx, attr);
     let at = mod_idx.to_u64().expect("an imported module's place") as u32;
     for e in &all {
         let (decl, init_decl) = (e.fst(), e.snd());
@@ -1261,7 +1287,8 @@ pub fn run_init_attrs(
             let native = is_loaded(m.to_import().module());
             match idle_key_in(&header, i, init_runtime, native) {
                 Some(key) if idle.modules.contains(generation, &key) => {
-                    note_module_inits(m.to_import().module(), init_runtime);
+                    let at = Nat::from_u64(i as u64);
+                    note_idle_module(&env, m.to_import().module(), &at, init_runtime);
                 }
                 _ => work.push(i),
             }

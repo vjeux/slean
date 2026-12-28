@@ -63,7 +63,7 @@ pub(crate) fn to_expr(info: &Info) -> Tokens {
         impl #rt::ToExpr for #rust {
             fn to_expr(&self) -> #expr {
                 #[allow(unused_imports)]
-                use crate::prelude::*;
+                use crate::every_api::*;
                 #body
             }
             fn to_type_expr() -> #expr {

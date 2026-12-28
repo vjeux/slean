@@ -7,8 +7,7 @@ use lean_obj::closure::{Closure, est_out};
 use lean_obj::{LArray, LString, Nat, Obj, Shared, Value};
 use lean_types::init::prelude::Name;
 use lean_types::init::system::io_error::Error as IoError;
-use lean_types::lean::data::json::basic::{Json, JsonApi};
-use lean_types::lean::data::lsp::diagnostics::DiagnosticWithApi;
+use lean_types::lean::data::json::basic::Json;
 use lean_types::lean::server::test::runner::{
     HighlightedMsgEmbed, HighlightedMsgEmbedApi, HighlightedMsgEmbedView, HighlightedSubexprInfo,
     HighlightedSubexprInfoApi, HighlightedSubexprInfoView, Hyp, HypApi, InfoPopup, InfoPopupApi,
@@ -17,10 +16,10 @@ use lean_types::lean::server::test::runner::{
     MsgEmbedApi, MsgEmbedView, StrictOrLazy, StrictOrLazyApi, StrictOrLazyView, SubexprInfo,
     SubexprInfoApi,
 };
-use lean_types::lean::widget::tagged_text::{TaggedText, TaggedTextApi, TaggedTextView};
+use lean_types::lean::widget::tagged_text::{TaggedText, TaggedTextView};
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::prelude::*;
-use lean_types::{Boxed, Option as LOption, Prod, ProdApi};
+use lean_types::{Boxed, Option as LOption, Prod};
 use slean_base::chars::trim_ascii;
 use slean_rt::containers::tree_map::TreeMapExt;
 
@@ -489,10 +488,7 @@ type InteractiveDiagnostic =
 
 use lean_types::init::system::io::Child;
 use lean_types::lean::data::json::from_to_json::basic::{FromJson, ToJson};
-use lean_types::lean::data::json_rpc::{
-    Notification, NotificationApi, Request, RequestApi, RequestID, RequestIDApi, Response,
-    ResponseApi,
-};
+use lean_types::lean::data::json_rpc::{Notification, Request, RequestID, Response};
 use lean_types::lean::server::test::runner::{RunnerState, RunnerStateApi};
 
 type St = RunnerState;

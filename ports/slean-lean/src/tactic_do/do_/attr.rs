@@ -16,23 +16,22 @@ use crate::tactic::meta::tactic::util::throw_error;
 use crate::tactic_do::util::match_expr;
 use crate::tactic_do::util::{get_app_args, get_app_fn, is_app_of_arity, is_const_of, mk_app_n};
 use lean_obj::{LArray, Nat};
-use lean_types::init::prelude::{Name, NameApi, Syntax};
-use lean_types::lean::declaration::ConstantValApi;
+use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::elab::tactic::r#do::attr::{
     DoSpecAttrSpecProof, DoSpecAttrSpecProofApi, DoSpecAttrSpecProofView, DoSpecAttrSpecTheorem,
-    DoSpecAttrSpecTheoremApi, InternalSpecAttrSpecProof, InternalSpecAttrSpecProofApi,
-    InternalSpecAttrSpecProofView, InternalSpecAttrSpecTheorem, InternalSpecAttrSpecTheoremApi,
-    SpecTheoremKind, SpecTheoremKindApi,
+    InternalSpecAttrSpecProof, InternalSpecAttrSpecProofApi, InternalSpecAttrSpecProofView,
+    InternalSpecAttrSpecTheorem, InternalSpecAttrSpecTheoremApi, SpecTheoremKind,
+    SpecTheoremKindApi,
 };
 use lean_types::lean::elab::tactic::r#do::attr::{
     DoSpecAttrSpecTheorems, DoSpecAttrSpecTheoremsApi, InternalSpecAttrSpecTheorems,
     InternalSpecAttrSpecTheoremsApi,
 };
-use lean_types::lean::expr::{BinderInfo, Expr, ExprApi, ExprView, FVarId, FVarIdApi};
-use lean_types::lean::level::{Level, LevelApi};
+use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId};
+use lean_types::lean::level::Level;
 use lean_types::lean::meta::discr_tree::types::DiscrTree;
-use lean_types::lean::meta::sym::pattern::{Pattern, PatternApi};
-use lean_types::lean::meta::sym::sym_m::{ProofInstArgInfoApi, ProofInstInfo, ProofInstInfoApi};
+use lean_types::lean::meta::sym::pattern::Pattern;
+use lean_types::lean::meta::sym::sym_m::ProofInstInfo;
 use lean_types::lean::meta::tactic::simp::simp_theorems::{Origin, OriginView};
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;

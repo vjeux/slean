@@ -30,21 +30,21 @@ use lean_obj::closure::Closure;
 use lean_obj::except::LeanException;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::List;
-use lean_types::init::prelude::{Name, TSyntaxApi};
-use lean_types::lean::elab::tactic::r#do::attr::{DoSpecAttrSpecTheorem, DoSpecAttrSpecTheoremApi};
-use lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::{MGoal, MGoalApi};
+use lean_types::init::prelude::Name;
+use lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorem;
+use lean_types::lean::elab::tactic::r#do::proof_mode::basic::MStartResultApi;
+use lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::MGoal;
 #[allow(unused_imports)]
-use lean_types::lean::elab::tactic::r#do::vc_gen::basic::ContextApi;
+use lean_types::lean::elab::tactic::r#do::vc_gen::basic::{ContextApi, FuelApi, StateApi as _};
 use lean_types::lean::elab::tactic::r#do::vc_gen::basic::{JumpSiteInfo, JumpSiteInfoApi};
 use lean_types::lean::elab::tactic::r#do::vc_gen::split::SplitInfo;
 use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::{BinderInfo, Expr, ExprApi, ExprView, FVarId, MVarId};
+use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId, MVarId};
 use lean_types::lean::level::Level;
 use lean_types::lean::local_context::LocalDecl;
 #[allow(unused_imports)]
-use lean_types::lean::local_context::LocalDeclApi;
 use lean_types::lean::message::MessageData;
-use lean_types::lean::meta::tactic::simp::types::{Result as SimpResult, ResultApi};
+use lean_types::lean::meta::tactic::simp::types::Result as SimpResult;
 use lean_types::lean::meta::whnf::ReduceMatcherResultView;
 use lean_types::monad::{DoVCGenFamily, DoVCGenM, MetaM, MetaSimpFamily};
 use lean_types::prelude::*;

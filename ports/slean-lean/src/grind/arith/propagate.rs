@@ -5,11 +5,13 @@
 //! Safe code over lean-types handles; entries from
 //! export!.
 
+use crate::data::vocab::expr::app_fn;
 use crate::grind::arith::comm_ring::ring_id::{
     get_comm_ring_id, get_comm_semiring_id, get_non_comm_ring_id, get_non_comm_semiring_id,
 };
 use crate::grind::goal_types::{get_root, push_eq};
 use crate::grind::handles::{Res, meta, sym};
+use crate::meta_match::util::get_app_args as app_args;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::Nat;
 use lean_types::init::prelude::Name;
@@ -47,25 +49,6 @@ names! {
     ONE_MUL_CONGR = "Lean.Grind.Semiring.one_mul_congr";
     MUL_ZERO_CONGR = "Lean.Grind.Semiring.mul_zero_congr";
     MUL_ONE_CONGR = "Lean.Grind.Semiring.mul_one_congr";
-}
-
-fn app_args(e: &Expr) -> Vec<Expr> {
-    let mut args = Vec::new();
-    let mut f = e;
-    while let ExprView::App { r#fn, arg } = f.view() {
-        args.push(arg.clone());
-        f = r#fn;
-    }
-    args.reverse();
-    args
-}
-
-fn app_fn(e: &Expr) -> &Expr {
-    let mut f = e;
-    while let ExprView::App { r#fn, .. } = f.view() {
-        f = r#fn;
-    }
-    f
 }
 
 fn is_const_of(e: &Expr, n: &Name) -> bool {

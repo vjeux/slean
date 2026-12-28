@@ -25,22 +25,19 @@ use lean_types::List;
 use lean_types::containers::ListView;
 use lean_types::init::prelude::Syntax;
 use lean_types::lean::core_m::ContextApi as CoreContextApi;
-use lean_types::lean::data::kv_map::{KVMap, KVMapApi};
-use lean_types::lean::elab::info_tree::types::{
-    ElabInfo, ElabInfoApi, Info, InfoApi, TacticInfo, TacticInfoApi,
-};
+use lean_types::lean::data::kv_map::KVMap;
+use lean_types::lean::elab::info_tree::types::{ElabInfo, Info, TacticInfo};
 use lean_types::lean::elab::tactic::basic::ContextApi as TacticContextApi;
 use lean_types::lean::elab::tactic::grind::basic::{
-    ContextApi, LiftActionCoreResult, SavedState, SavedStateApi, State, StateApi,
+    LiftActionCoreResult, SavedState, SavedStateApi, State,
 };
 use lean_types::lean::elab::term::term_elab_m::ContextApi as TermContextApi;
 use lean_types::lean::elab::util::{MacroStackElem, MacroStackElemApi};
-use lean_types::lean::exception::{Exception, ExceptionApi};
+use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::MVarId;
 use lean_types::lean::message::MessageData;
 use lean_types::lean::meta::tactic::grind::types::{
-    ActionResult, ActionResultApi, ActionResultView, ContextApi as GrindContextApi, Goal, GoalApi,
-    GoalStateApi,
+    ActionResult, ActionResultView, ContextApi as GrindContextApi, Goal,
 };
 use lean_types::lean::metavar_context::MetavarContext;
 use lean_types::monad::{GoalM, GrindFamily, GrindM, GrindTacticM, SymM};

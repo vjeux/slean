@@ -389,9 +389,7 @@ fn simproc_entries(
             other => {
                 return Err(syn::Error::new(
                     span,
-                    format!(
-                        "simp set `{other}`: there are `simp`, `seval` and `bv_normalize`"
-                    ),
+                    format!("simp set `{other}`: there are `simp`, `seval` and `bv_normalize`"),
                 ));
             }
         };

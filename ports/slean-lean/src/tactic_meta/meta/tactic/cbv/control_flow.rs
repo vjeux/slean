@@ -21,7 +21,7 @@ use lean_obj::closure::Closure;
 use lean_obj::{LArray, Obj, Value};
 use lean_types::lean::declaration::ConstantInfo;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
-use lean_types::lean::meta::basic::{Config, ContextApi};
+use lean_types::lean::meta::basic::Config;
 use lean_types::lean::meta::sym::simp::simp_m::{Result as SResult, ResultView};
 use lean_types::monad::{CoreFamily, MetaM, SimpM};
 use lean_types::prelude::*;

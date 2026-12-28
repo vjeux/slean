@@ -4,6 +4,7 @@
 use lean_obj::{LString, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
+use lean_types::lean::pretty_printer::formatter::ContextApi;
 use lean_types::monad::FormatterM;
 use lean_types::prelude::*;
 

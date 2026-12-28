@@ -8,6 +8,7 @@ use slean_lake::toolchain::{lean_version_line, version_cache_file, version_key};
 use slean_cadical as _;
 use slean_init as _;
 use slean_ir_capi as _;
+use slean_lean_capi as _;
 
 /// spec 031 FR111: a known line answers without starting the binary (the fake `lean` here is not
 /// even executable); a changed binary (another size and modification time) has another identity,

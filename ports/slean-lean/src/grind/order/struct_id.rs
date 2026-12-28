@@ -26,6 +26,7 @@ use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
     CommRingApi as _, RingApi as _,
 };
+use lean_types::lean::meta::tactic::grind::order::types::StructApi;
 use lean_types::lean::meta::tactic::grind::order::types::{State, StateApi as _, Struct};
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;

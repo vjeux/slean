@@ -17,6 +17,8 @@ slean-ir = { path = "../../engines/slean-ir" }
 slean-ir-capi = { path = "../slean-ir-capi" }
 slean-leanobj = { path = "../slean-leanobj" }
 slean-lean = { path = "../slean-lean" }
+# Its ports' C entries (spec 016 FR8).
+slean-lean-capi = { path = "../slean-lean-capi" }
 slean-kernel-lean = { path = "../slean-kernel-lean" }
 # perf-sat: Std code replaced by slean-sat (spec 002 DEC-14, spec 028).
 slean-sat-lean = { path = "../slean-sat-lean" }
@@ -42,6 +44,8 @@ slean-kernel = { path = "../../engines/slean-kernel" }
 
 [dev-dependencies]
 slean-test-env = { path = "../../engines/slean-test-env" }
+# (packs that were changed on purpose, with their ids made right: `write::sealed_again`)
+slean-pack = { path = "../../engines/slean-pack", features = ["testing"] }
 # Unit tests run on slean-rt's own runtime (the `abi` feature defines the C ABI).
 slean-rt = { path = "../../engines/slean-rt", features = ["abi"] }
 # The C entries of Lean's CaDiCaL bindings (`lean_cadical_solver_*`), which the binary links from

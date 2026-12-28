@@ -297,7 +297,7 @@ impl<'b, 'a> RingOps<'a> for NcSemiringArith<'b, 'a> {
 
 use lean_obj::Obj;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
 
 /// `varMap.find? { expr := e }`.
 fn find_var(var_map: &lean_obj::Obj, e: &Expr) -> Option<Nat> {

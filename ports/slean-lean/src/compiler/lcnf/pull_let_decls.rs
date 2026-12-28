@@ -11,9 +11,8 @@ use crate::compiler::lcnf::depends_on::{FVarSet, code_decl_depends_on};
 use lean_obj::{LArray, LString};
 use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{
-    Alt, AltView, ArgView, CasesApi as _, Code, CodeDecl, CodeView, Decl, DeclApi as _, DeclValue,
-    DeclValueView, FunDecl, FunDeclApi as _, LetDecl, LetDeclApi as _, LetValueView, Param,
-    ParamApi as _, Purity, SignatureApi as _,
+    Alt, AltView, ArgView, Code, CodeDecl, CodeView, Decl, DeclValue, DeclValueView, FunDecl,
+    LetDecl, LetValueView, Param, Purity,
 };
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CompilerM;

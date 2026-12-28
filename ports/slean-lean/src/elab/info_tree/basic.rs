@@ -12,10 +12,13 @@ use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::init::prelude::{Inhabited, SubstringRaw, Syntax};
 use lean_types::lean::data::persistent_array::{
-    PersistentArray, PersistentArrayNode, PersistentArrayNodeView,
+    PersistentArray, PersistentArrayNode, PersistentArrayNodeApi, PersistentArrayNodeView,
 };
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
-use lean_types::lean::elab::info_tree::types::{ChoiceInfo, CommandInfo, DocInfo};
+use lean_types::lean::elab::info_tree::types::{
+    ChoiceInfo, ChoiceInfoApi, CommandInfo, DocInfo, FieldRedeclInfoApi, PartialTermInfoApi,
+    UserWidgetInfoApi,
+};
 use lean_types::lean::elab::info_tree::types::{
     CompletionInfo, CompletionInfoView, ContextInfo, ElabInfo, FieldRedeclInfo, Info, InfoTree,
     InfoTreeView, InfoView, PartialContextInfo, PartialContextInfoView,

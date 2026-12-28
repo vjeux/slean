@@ -14,6 +14,7 @@ use lean_types::lean::compiler::lcnf::basic::{
     Alt, AltView, Arg, ArgView, Cases, Code, CodeView, Decl, DeclValue, DeclValueView, LetValue,
     LetValueView, Purity,
 };
+use lean_types::lean::compiler::lcnf::struct_proj_cases::StateApi;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::FVarId;
 use lean_types::monad::{CompilerM, StructProjCasesM};

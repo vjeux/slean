@@ -30,6 +30,8 @@ pub mod exit_code;
 pub mod file;
 pub mod fsgate;
 pub mod hash;
+/// spec 043 FR34: what a module's run asked its imports in vain.
+pub mod in_vain;
 /// spec 002 FR41: JSON as Lean reads and writes it.
 pub mod install;
 pub mod json;

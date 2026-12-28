@@ -411,7 +411,7 @@ fn closure_decls_refer_backwards() {
     let closure = open_closure(&search, &[name!("Init.Core").into()]).unwrap();
     let infos = slean_olean::decls::closure_infos(&closure).unwrap();
     let t = &infos.store;
-    let input = slean_olean::decls::order_decls(t, &infos.infos, &|_, _, _| {}).unwrap();
+    let input = slean_olean::decls::order_decls(t, &infos.infos, &|_, _, _| {}, &|_| true).unwrap();
     let total: usize = closure.iter().map(|m| m.data.constants.len()).sum();
     let mut seen: HashSet<NameId> = HashSet::new();
     let mut count = 0;

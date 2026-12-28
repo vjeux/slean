@@ -15,9 +15,7 @@ use lean_types::lean::declaration::{
 };
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView, MVarId};
-use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
-    MatchKind, MatchKindApi, TypeAnalysisApi,
-};
+use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{MatchKind, MatchKindApi};
 use lean_types::lean::meta::tactic::simp::simp_theorems::{Origin, OriginApi, SimpTheorems};
 use lean_types::monad::{MetaM, PreProcessM};
 use lean_types::prelude::*;

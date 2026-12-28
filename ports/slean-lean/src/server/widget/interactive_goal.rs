@@ -20,12 +20,13 @@ use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
 use lean_types::lean::hygiene::NameSanitizerState;
 use lean_types::lean::local_context::{LocalContext, LocalDeclKind, LocalDeclView};
 use lean_types::lean::metavar_context::{MetavarDecl, MetavarKind};
-use lean_types::lean::pretty_printer::delaborator::basic::OmissionReason;
+use lean_types::lean::pretty_printer::delaborator::basic::{OmissionReason, OmissionReasonApi};
 use lean_types::lean::server::rpc::basic::WithRpcRef;
 use lean_types::lean::widget::interactive_code::SubexprInfo;
 use lean_types::lean::widget::interactive_goal::{
-    InteractiveGoal, InteractiveGoalCore, InteractiveGoals, InteractiveHypothesisBundle,
-    InteractiveTermGoal,
+    InteractiveGoal, InteractiveGoalApi, InteractiveGoalCore, InteractiveGoalCoreApi,
+    InteractiveGoals, InteractiveGoalsApi, InteractiveHypothesisBundle,
+    InteractiveHypothesisBundleApi, InteractiveTermGoal, InteractiveTermGoalApi,
 };
 use lean_types::lean::widget::tagged_text::TaggedText;
 use lean_types::monad::MetaM;

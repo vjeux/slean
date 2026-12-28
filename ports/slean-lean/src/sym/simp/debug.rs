@@ -9,9 +9,7 @@ use crate::sym::simp::theorems::{mk_theorem_from_decl, theorems_insert};
 use lean_obj::{LArray, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
-use lean_types::lean::meta::sym::simp::simp_m::{
-    Methods, MethodsApi, Result as SResult, ResultApi,
-};
+use lean_types::lean::meta::sym::simp::simp_m::{Methods, Result as SResult};
 use lean_types::lean::meta::sym::simp::theorems::Theorems;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;

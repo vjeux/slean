@@ -3,10 +3,19 @@
 use lean_obj::{Int, LArray, LString, Nat};
 use lean_types::init::prelude::{Name, PosRaw};
 use lean_types::init::system::io_error::Error as IoError;
-use lean_types::lean::data::lsp::basic::{Location, MarkupContent, MarkupKind, TextEdit};
+use lean_types::lean::data::lsp::basic::{
+    Location, MarkupContent, MarkupKind, TextEdit, TextEditApi,
+};
 use lean_types::lean::data::lsp::language_features as lf;
+use lean_types::lean::data::lsp::language_features::{
+    InlayHintApi, InlayHintLabelApi as _, InlayHintLabelPartApi as _, InlayHintTooltipApi,
+};
 use lean_types::lean::data::position::FileMap;
 use lean_types::lean::elab::info_tree::inlay_hints as ih;
+use lean_types::lean::elab::info_tree::inlay_hints::{
+    InlayHintInfoApi, InlayHintLabelApi as _, InlayHintLabelPartApi as _, InlayHintLinkLocationApi,
+    InlayHintTextEditApi,
+};
 use lean_types::lean::syntax::Range as SyntaxRange;
 use lean_types::prelude::*;
 use lean_types::{Boxed, Option as LOption};
@@ -223,7 +232,15 @@ pub fn apply_edit_to_hint_q(
 
 pub mod hints {
     //! `handleInlayHints` and `handleInlayHintsDidChange`.
+
     use crate::server::server::file_worker::request_handling::handlers::*;
+    use lean_types::lean::data::lsp::language_features::InlayHintParamsApi;
+    use lean_types::lean::data::lsp::text_sync::DidChangeTextDocumentParamsApi;
+    use lean_types::lean::elab::info_tree::inlay_hints::{
+        InlayHintApi, InlayHintInfoApi, InlayHintTextEditApi,
+    };
+    use lean_types::lean::server::file_worker::inlay_hints::InlayHintStateApi;
+    use lean_types::lean::server::requests::LspResponseApi;
 
     /// `handleInlayHints p s`: the inlay hints in `p.range`, reusing the hints of the snapshots
     /// finished before the last edit and waiting for consistent latency after an edit.

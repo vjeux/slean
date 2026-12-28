@@ -15,11 +15,9 @@ use lean_types::init::prelude::{Except, ExceptApi, ExceptView};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, FVarId, MVarId};
 use lean_types::lean::meta::tactic::bv_decide::counterexample::CounterExample;
-use lean_types::lean::meta::tactic::bv_decide::prover::basic::{
-    ReflectionResult, ReflectionResultApi,
-};
+use lean_types::lean::meta::tactic::bv_decide::prover::basic::ReflectionResult;
 use lean_types::lean::meta::tactic::bv_decide::reflect::basic::{
-    LemmaState, LemmaStateApi, SatAtBVLogical, SatAtBVLogicalApi,
+    LemmaState, LemmaStateApi, SatAtBVLogical,
 };
 use lean_types::lean_std::data::hash_set::basic::HashSet;
 use lean_types::monad::{MetaM, ReifyM};

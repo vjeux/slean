@@ -21,7 +21,7 @@ use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::level::Level;
 use lean_types::lean::meta::tactic::bv_decide::reflect::basic::{
     ReifiedBVExpr, ReifiedBVExprApi, ReifiedBVLogical, ReifiedBVLogicalApi, ReifiedBVPred,
-    ReifiedBVPredApi, SatAtBVLogical, SatAtBVLogicalApi, StateApi,
+    ReifiedBVPredApi, SatAtBVLogical, StateApi,
 };
 use lean_types::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::{
     BoolExpr, BoolExprApi, Gate,

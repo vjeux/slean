@@ -24,10 +24,10 @@ use crate::tactic_do::util::{
 };
 use lean_obj::{LArray, Nat};
 use lean_types::List;
-use lean_types::init::prelude::{Name, SourceInfo, Syntax, SyntaxApi, TSyntax, TSyntaxApi};
-use lean_types::lean::elab::tactic::r#do::attr::{DoSpecAttrSpecTheorem, DoSpecAttrSpecTheoremApi};
-use lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::{Hyp, HypApi, MGoal, MGoalApi};
-use lean_types::lean::expr::{BinderInfo, Expr, ExprApi, ExprView, MVarId};
+use lean_types::init::prelude::{Name, SourceInfo, Syntax, TSyntax};
+use lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorem;
+use lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::{Hyp, MGoal};
+use lean_types::lean::expr::{BinderInfo, Expr, ExprView, MVarId};
 use lean_types::lean::level::Level;
 use lean_types::lean::meta::basic::Context as MetaContext;
 use lean_types::lean::metavar_context::MetavarKind;

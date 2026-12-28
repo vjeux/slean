@@ -14,19 +14,18 @@ use lean_obj::closure::Closure;
 use lean_obj::{LArray, LeanLazy, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::elab::r#do::basic::{
-    ContInfo, ContInfoApi, ContextApi, DoElemCont, DoElemContApi, DoElemContKind, MonadInfo,
-    MonadInfoApi, MutVar, ReturnCont, ReturnContApi,
+    ContInfo, ContInfoApi, DoElemCont, DoElemContKind, MonadInfo, MutVar, ReturnCont,
 };
 use lean_types::lean::elab::r#do::control::{
     ControlStack, ControlStackApi, EffectForwarder, EffectForwarderApi,
 };
-use lean_types::lean::elab::r#do::infer_control_info::{ControlInfo, ControlInfoApi};
+use lean_types::lean::elab::r#do::infer_control_info::ControlInfo;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::level::Level;
 use lean_types::lean::message::MessageData;
 use lean_types::monad::TermM;
 use lean_types::prelude::*;
-use lean_types::{List, ListApi, Option as LOption, OptionApi};
+use lean_types::{List, Option as LOption};
 
 fn c(parts: &[&str], us: Vec<Level>) -> Expr {
     crate::data::vocab::expr::mk_const(name_of(parts), List::from_vec(us))

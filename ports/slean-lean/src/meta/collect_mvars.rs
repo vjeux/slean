@@ -11,7 +11,7 @@ use crate::core::rt::views::*;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_obj::LArray;
-use lean_types::lean::util::collect_m_vars::State;
+use lean_types::lean::util::collect_m_vars::{State, StateApi};
 use slean_rt::containers::PersistentHashMapExt as _;
 
 type R<T> = MetaResult<T>;

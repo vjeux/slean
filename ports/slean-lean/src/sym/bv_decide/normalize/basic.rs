@@ -14,7 +14,7 @@ use lean_types::init::prelude::{Name, NameApi};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{FVarId, MVarId};
 use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
-    MatchKind, Pass, PassApi, PreProcessState, PreProcessStateApi, TypeAnalysis, TypeAnalysisApi,
+    MatchKind, Pass, PassApi, PreProcessState, TypeAnalysis, TypeAnalysisApi,
 };
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::lean_std::data::hash_set::basic::HashSet;

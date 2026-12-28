@@ -4,6 +4,7 @@
 //! the pass structure stays Lean's.
 
 use crate::compiler::lcnf::basic::FKey;
+use crate::compiler::lcnf::impure::explicit_rc::default_impure_code;
 use crate::compiler::lcnf::impure::lcnf_m::{
     code_update_alts, code_update_cont, code_update_jp, fun_decl_update, let_decl_update,
     map_alts_code,
@@ -14,10 +15,9 @@ use crate::compiler::lcnf::impure::propagate_borrow::{
 use lean_obj::{LArray, Nat, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{
-    AltView, ArgView, Code, CodeDecl, CodeDeclView, CodeView, CtorInfo, Decl, DeclApi, DeclValue,
-    DeclValueView, FunDeclApi, LetDecl, LetValue, LetValueView, ParamApi, Purity, SignatureApi,
+    AltView, ArgView, Code, CodeDecl, CodeDeclView, CodeView, CtorInfo, Decl, DeclValue,
+    DeclValueView, LetDecl, LetValue, LetValueView, Purity,
 };
-use lean_types::lean::compiler::lcnf::config_options::ConfigOptionsApi;
 use lean_types::lean::compiler::lcnf::propagate_borrow::Ownedness;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, FVarId};
@@ -25,7 +25,7 @@ use lean_types::lean_std::data::hash_map::basic::HashMap as LHashMap;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
-use lean_types::{Boxed, BoxedApi, List, ListApi, OptionApi};
+use lean_types::{Boxed, List};
 use slean_base::hash::table::FxHashSet;
 use slean_rt::containers::TreeSetExt;
 use slean_rt::containers::hash_map::HashMapExt;
@@ -311,13 +311,6 @@ fn d_go(
             Ok((default_impure_code(), false))
         }
     }
-}
-
-/// `Code .impure`'s `default`.
-fn default_impure_code() -> Code {
-    crate::compiler::lcnf::basic_ports::entries::default_code(
-        lean_types::lean::compiler::lcnf::basic::Purity::Impure,
-    )
 }
 
 /// `Lean.Compiler.LCNF.Code.insertResetReuse` (`R`).

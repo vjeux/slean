@@ -14,7 +14,6 @@ use lean_types::lean::declaration::{ConstantValApi, InductiveVal, InductiveValAp
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView, MVarId};
 use lean_types::lean::level::Level;
-use lean_types::lean::meta::tactic::bv_decide::normalize::basic::TypeAnalysisApi;
 use lean_types::lean::meta::tactic::simp::simp_theorems::{Origin, OriginApi, SimpTheorems};
 use lean_types::lean::meta::tactic::simp::types::Simprocs;
 use lean_types::monad::{MetaM, PreProcessM};

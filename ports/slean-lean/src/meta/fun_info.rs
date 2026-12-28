@@ -10,7 +10,7 @@ use crate::meta::basic::MetaM;
 use crate::meta::imports::MetaResult;
 use lean_obj::closure::Closure;
 use lean_obj::{Nat, Obj, Value};
-use lean_types::lean::meta::basic::FunInfo;
+use lean_types::lean::meta::basic::{CacheApi, FunInfo};
 use lean_types::monad::MetaFamily;
 use slean_rt::containers::PersistentHashMapExt as _;
 

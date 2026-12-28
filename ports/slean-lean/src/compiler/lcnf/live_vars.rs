@@ -4,9 +4,7 @@
 
 use crate::compiler::lcnf::basic::FKey;
 use crate::compiler::lcnf::depends_on::{OneVar, arg_dep_on, let_decl_dep_on};
-use lean_types::lean::compiler::lcnf::basic::{
-    CasesApi as _, Code, CodeView, FunDeclApi as _, Purity,
-};
+use lean_types::lean::compiler::lcnf::basic::{Code, CodeView, Purity};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::FVarId;
 use lean_types::monad::CompilerM;

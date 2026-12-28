@@ -98,7 +98,8 @@ pub fn local_symbol_frequency_map(m: &mut MetaM<'_>) -> R<FrequencyMap> {
     use crate::meta::basic::MetaOps as _;
     use lean_types::lean::data::s_map::SMapApi as _;
     let env = m.env();
-    let constants = crate::env::environment::constants(env.clone());
+    // (the module's own alone are looked at)
+    let constants = crate::env::environment::constants_up_to(&env, slean_record::ConstPart::Body);
     // `env.constants.map₂.foldlM`: the module's own constants, in the trie's order.
     let local: Vec<(Name, lean_types::lean::declaration::ConstantInfo)> =
         slean_rt::containers::phash_map::foldl_obj(constants.map2(), Vec::new(), |mut v, n, ci| {

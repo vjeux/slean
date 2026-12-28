@@ -7,16 +7,11 @@
 use crate::core::rt::names::name;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
-use lean_types::init::prelude::{
-    Name, NameApi, SourceInfo, Syntax, SyntaxApi, TSyntax, TSyntaxApi,
-};
-use lean_types::lean::core_m::ContextApi as _;
-use lean_types::lean::expr::{Expr, ExprApi, ExprView, FVarId, MVarId, MVarIdApi};
+use lean_types::init::prelude::{Name, SourceInfo, Syntax, TSyntax};
+use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
 use lean_types::lean::local_context::{LocalContext, LocalDecl};
 use lean_types::lean::meta::basic::{ContextApi as MetaContextApi, StateApi as MetaStateApi};
-use lean_types::lean::metavar_context::{
-    DelayedMetavarAssignmentApi, MetavarContext, MetavarDecl, MetavarDeclApi, MetavarKind,
-};
+use lean_types::lean::metavar_context::{MetavarContext, MetavarDecl, MetavarKind};
 use lean_types::monad::{DelabM, MetaM};
 use lean_types::prelude::*;
 

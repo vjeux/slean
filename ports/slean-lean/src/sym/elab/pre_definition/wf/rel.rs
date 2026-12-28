@@ -9,7 +9,7 @@ use crate::sym::elab::pre_definition::structural::b_rec_on::with_ref;
 use crate::sym::elab::pre_definition::util::{NatExt, Res, c, throw};
 use lean_obj::{LArray, Nat, Value};
 use lean_types::init::prelude::Name;
-use lean_types::lean::elab::pre_definition::fixed_params::{FixedParamPerms, FixedParamPermsApi};
+use lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms;
 use lean_types::lean::elab::pre_definition::termination_measure::{
     TerminationMeasure, TerminationMeasureApi,
 };

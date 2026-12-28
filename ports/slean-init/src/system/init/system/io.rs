@@ -219,7 +219,8 @@ pub fn handle_read_to_end(h: &Obj) -> IoResult<LString> {
 /// then to its end.
 #[lean_obj::lean_export("IO.FS.readBinFile", io, boxed)]
 pub fn read_bin_file(fname: &FilePath) -> IoResult<ByteArray> {
-    let md = slean_rt_core::observe::own(|| lean_types::externs::init::system::io::metadata(fname));
+    let md =
+        slean_rt_core::observe::for_lean(|| lean_types::externs::init::system::io::metadata(fname));
     let size = md?.byte_size() as usize;
     let h = lean_types::externs::init::system::io::mk(fname, MODE_READ)?;
     let buf = if size > 0 {
@@ -257,7 +258,7 @@ pub fn write_bin_file(fname: &FilePath, content: &ByteArray) -> IoResult<()> {
 /// directory.
 #[lean_obj::lean_export("System.FilePath.isDir", world, boxed)]
 pub fn is_dir(p: &FilePath) -> bool {
-    slean_rt_core::observe::own(|| {
+    slean_rt_core::observe::for_lean(|| {
         lean_types::externs::init::system::io::metadata(p)
             .is_ok_and(|m| m.r#type() == FileType::Dir)
     })
@@ -462,14 +463,18 @@ pub fn stream_lines(s: Stream) -> IoResult<LArray<LString>> {
 }
 
 /// `IO.FS.createDirAll p`: the directory and its missing parents created; a directory that
-/// appears meanwhile (made by someone else) is no error.
+/// appears meanwhile (made by someone else) is no error. One that slean serves (spec 017 FR45) is missing.
 #[lean_obj::lean_export("IO.FS.createDirAll", io, boxed)]
 pub fn create_dir_all(p: FilePath) -> IoResult<()> {
+    slean_rt_core::io::on_disk(|| make_all(p))
+}
+
+fn make_all(p: FilePath) -> IoResult<()> {
     if is_dir(&p) {
         return Ok(());
     }
     if let Some(parent) = super::file_path::parent(p.clone()).get().cloned() {
-        create_dir_all(parent)?;
+        make_all(parent)?;
     }
     match lean_types::externs::init::system::io::create_dir(&p) {
         Ok(_) => Ok(()),
@@ -488,9 +493,14 @@ pub fn link_itself(p: &FilePath) -> std::option::Option<FilePath> {
 }
 
 /// `IO.FS.removeDirAll p`: the directory's entries removed (directories recursively), then the
-/// directory. No link is followed, `p` itself neither (spec 010 FR94).
+/// directory. No link is followed, `p` itself neither (spec 010 FR94). What slean serves there (spec 017 FR45) goes with the
+/// file that holds it.
 #[lean_obj::lean_export("IO.FS.removeDirAll", io, boxed)]
 pub fn remove_dir_all(p: &FilePath) -> IoResult<()> {
+    slean_rt_core::io::on_disk(|| remove_all(p))
+}
+
+fn remove_all(p: &FilePath) -> IoResult<()> {
     if let Some(link) = link_itself(p) {
         return lean_types::externs::init::system::io::remove_file(&link).map(drop);
     }
@@ -500,7 +510,7 @@ pub fn remove_dir_all(p: &FilePath) -> IoResult<()> {
             super::file_path::join(ent.root().clone(), FilePath::mk(ent.file_name().clone()));
         if lean_types::externs::init::system::io::symlink_metadata(&path)?.r#type() == FileType::Dir
         {
-            remove_dir_all(&path)?;
+            remove_all(&path)?;
         } else {
             lean_types::externs::init::system::io::remove_file(&path)?;
         }
@@ -693,7 +703,9 @@ pub fn of_buffer(r: Obj) -> Stream {
 
 /// `walkDir.go p` (private): `p`'s entries pushed onto `acc` when `enter p` holds, each
 /// directory's own entries after it (a symlink to a directory followed, when `enter p` holds again
-/// for the parent `p`, as Lean writes it); an entry that vanished is skipped.
+/// for the parent `p`, as Lean writes it); an entry that vanished is skipped. What slean serves in `p` and the disk
+/// lacks (Lean's own library, spec 017 FR45) is told by the names there: `metadata` has a file's size, too, for which
+/// some would have to be made.
 fn walk_dir_go(p: FilePath, enter: &Closure, acc: &mut Vec<FilePath>) -> IoResult<()> {
     let call_enter = |q: &FilePath| -> IoResult<bool> {
         io(enter.apply2(q.clone().into_obj(), Obj::boxed(0))).map(|b| b.unbox() == Some(1))
@@ -701,9 +713,22 @@ fn walk_dir_go(p: FilePath, enter: &Closure, acc: &mut Vec<FilePath>) -> IoResul
     if !call_enter(&p)? {
         return Ok(());
     }
+    use slean_rt_core::io::{path_exists_on_disk, served_in};
+    let served: std::collections::HashMap<String, bool> = served_in(p.to_string().as_bytes())
+        .unwrap_or_default()
+        .into_iter()
+        .collect();
     for d in lean_types::externs::init::system::io::read_dir(&p)?.iter() {
         let path = super::file_path::join(d.root().clone(), FilePath::mk(d.file_name().clone()));
         acc.push(path.clone());
+        if let Some(is_directory) = served.get(d.file_name().as_str())
+            && !path_exists_on_disk(path.to_string().as_bytes())
+        {
+            if *is_directory {
+                walk_dir_go(path, enter, acc)?;
+            }
+            continue;
+        }
         match lean_types::externs::init::system::io::metadata(&path) {
             Ok(m) if m.r#type() == FileType::Symlink => {
                 let target = lean_types::externs::init::system::io::real_path(path)?;

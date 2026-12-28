@@ -14,7 +14,7 @@ use lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::{
 };
 use lean_types::lean::elab::tactic::r#do::internal::vc_gen::solve::SolveResultView;
 use lean_types::lean::expr::MVarId;
-use lean_types::lean::meta::tactic::grind::types::{Goal, GoalApi, GoalStateApi};
+use lean_types::lean::meta::tactic::grind::types::Goal;
 use lean_types::lean::metavar_context::MetavarKind;
 use lean_types::monad::VCGenM;
 use lean_types::prelude::*;

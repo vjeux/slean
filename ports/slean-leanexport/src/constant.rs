@@ -20,7 +20,7 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::data::json::basic::Json;
 use lean_types::lean::declaration::{
     ConstantInfo as LConstantInfo, ConstantInfoView, ConstantVal, ConstructorVal, InductiveVal,
-    RecursorRule, RecursorVal, *,
+    RecursorRule, RecursorRuleApi, RecursorVal, *,
 };
 use lean_types::lean::expr::Expr;
 use lean_types::lean_export::basic::{Context, ContextApi, State, StateApi};

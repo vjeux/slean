@@ -20,7 +20,8 @@ use lean_types::lean::data::position::Position;
 use lean_types::lean::elab::info_tree::types::InfoTree;
 use lean_types::lean::language::basic::{
     Diagnostics, ProcessingContext, ReportingRange, Snapshot, SnapshotTask, SnapshotTree,
-    SnapshotTreeTransform, ToSnapshotTree, TransformedSnap,
+    SnapshotTreeTransform, SnapshotTreeTransformApi, ToSnapshotTree, TransformedSnap,
+    TransformedSnapApi,
 };
 use lean_types::lean::message::{BaseMessage, MessageLog, MessageSeverity};
 use lean_types::lean::parser::types::InputContext;

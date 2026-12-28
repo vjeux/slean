@@ -6,13 +6,10 @@ use super::closed;
 use crate::data::vocab::expr::app_arg_bang as last_arg;
 use lean_obj::closure::Closure;
 use lean_obj::{Int, LArray, Nat, Obj, Value};
-use lean_types::expr_data::ExprDataApi;
 use lean_types::init::prelude::Name;
-use lean_types::lean::expr::{
-    BinderInfo, Expr, ExprApi, ExprStructEq, ExprView, FVarId, LiteralView,
-};
+use lean_types::lean::expr::{BinderInfo, Expr, ExprStructEq, ExprView, FVarId, LiteralView};
 use lean_types::prelude::*;
-use lean_types::{Boxed, BoxedApi, List};
+use lean_types::{Boxed, List};
 
 type LOption<T> = lean_types::Option<T>;
 

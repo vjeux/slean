@@ -5,16 +5,14 @@
 //! Safe code over the `GoalM` handle, lean-types views and lean-containers; entries from export!.
 
 use crate::grind::handles::{Res, config, meta, throw_error};
+use crate::grind::util::apps;
 use crate::m;
 use lean_obj::{Nat, Value};
-use lean_types::init::grind::config::ConfigApi;
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
 use lean_types::lean::expr::{Expr, ExprView, FVarId};
-use lean_types::lean::meta::tactic::grind::types::{
-    CleanState, CleanStateApi, GoalApi, GoalStateApi,
-};
+use lean_types::lean::meta::tactic::grind::types::{CleanState, CleanStateApi};
 use lean_types::lean::meta::tactic::simp::types::{
     Result as SimpResult, ResultApi as SimpResultApi,
 };
@@ -199,10 +197,6 @@ fn set_mvar_id(
     id: lean_types::lean::expr::MVarId,
 ) -> lean_types::lean::meta::tactic::grind::types::Goal {
     get_goal(g).with_mvar_id(id)
-}
-
-fn apps(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
-    args.into_iter().fold(f, Expr::app)
 }
 
 /// `mvarIdNew.withContext do let h ← mkLambdaFVars #[fvar] mvarNew; mvarId.assign (mk h)`.

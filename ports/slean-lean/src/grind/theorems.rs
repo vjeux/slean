@@ -14,7 +14,9 @@ use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
 use lean_types::lean::head_index::{HeadIndex, HeadIndexView};
 use lean_types::lean::message::MessageData;
-use lean_types::lean::meta::tactic::grind::theorems::{Origin, OriginView, TheoremLike, Theorems};
+use lean_types::lean::meta::tactic::grind::theorems::{
+    Origin, OriginView, TheoremLike, TheoremLikeApi, Theorems, TheoremsApi,
+};
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
 use slean_rt::containers::{PersistentHashMapExt, PersistentHashSetExt};

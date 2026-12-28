@@ -1,0 +1,21 @@
+[package]
+name = "slean-lean-capi"
+description = "The C entries of slean-lean's ports, which Lean's compiled code and closures call: a crate of its own, so that a check of slean-lean doesn't compile them (spec 016 FR8)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+test = false
+doctest = false
+bench = false
+
+[dependencies]
+lean-obj = { path = "../../engines/lean-obj" }
+lean-types = { path = "../lean-types" }
+slean-lean = { path = "../slean-lean" }
+slean-rt = { path = "../../engines/slean-rt" }
+
+[build-dependencies]
+lean-abi = { path = "../../engines/lean-abi" }

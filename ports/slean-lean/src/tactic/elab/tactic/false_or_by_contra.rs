@@ -151,7 +151,7 @@ pub fn elab_false_or_by_contra(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResul
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
     use super::*;
-    use lean_types::{Boxed, BoxedApi, Option as LOption};
+    use lean_types::{Boxed, Option as LOption};
 
     pub fn false_or_by_contra(
         m: &mut MetaM<'_>,

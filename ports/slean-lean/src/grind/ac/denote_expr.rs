@@ -9,7 +9,7 @@ use lean_types::init::grind::ac::{Expr as AcExpr, ExprView as AcExprView, Seq, S
 use lean_types::init::prelude::{Monad, Name};
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::tactic::grind::ac::types::{
-    DiseqCnstr, DiseqCnstrApi, EqCnstr, EqCnstrApi, Struct, StructApi,
+    DiseqCnstr, DiseqCnstrApi, EqCnstr, EqCnstrApi, Struct,
 };
 use lean_types::lean::meta::tactic::grind::ac::util::MonadGetStruct;
 use lean_types::prelude::*;

@@ -8,7 +8,9 @@
 use crate::arith::num::nat;
 use lean_obj::Nat;
 use lean_types::containers::ListView;
-use lean_types::init::data::nat::internal::linear::{Expr, ExprCnstr, ExprView, PolyCnstr};
+use lean_types::init::data::nat::internal::linear::{
+    Expr, ExprApi, ExprCnstr, ExprCnstrApi, ExprView, PolyCnstr, PolyCnstrApi,
+};
 use lean_types::prelude::*;
 use lean_types::{List, Prod};
 

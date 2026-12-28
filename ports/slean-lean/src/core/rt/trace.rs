@@ -239,6 +239,7 @@ pub fn now(opts: &Options) -> f64 {
         opts,
         crate::lean_globals::lean::util::trace::TRACE_PROFILER_USE_HEARTBEATS.get(),
     ) {
+        slean_rt::containers::asked::counted();
         lean::get_num_heartbeats().to_small().unwrap_or(usize::MAX) as f64
     } else {
         lean::mono_nanos_now() as f64 / 1_000_000_000.0

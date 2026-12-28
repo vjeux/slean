@@ -228,6 +228,15 @@ impl KernelError {
         }
     }
 
+    /// The kind of the kernel's exception, where it has a message of its own.
+    pub const fn kind(&self) -> Option<Kind> {
+        match self {
+            KernelError::Reject(Exception::Held(r)) => Some(r.detail.kind()),
+            KernelError::Reject(Exception::Bare(kind)) => Some(*kind),
+            _ => None,
+        }
+    }
+
     /// The exception and what it holds, of a check that reads its terms back.
     pub fn held(&self) -> Option<&Rejection> {
         match self {

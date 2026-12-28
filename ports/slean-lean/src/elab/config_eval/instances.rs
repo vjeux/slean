@@ -6,9 +6,10 @@
 
 use crate::elab::quot::{arg, args, is_of_kind, matches_ident, matches_null, name};
 use lean_obj::{LString, Nat, Obj, Value};
-use lean_types::init::prelude::{Name, NameApi, Syntax};
+use lean_types::init::prelude::{Name, Syntax};
+use lean_types::lean::elab::config_eval::types::{EvalExprApi, EvalTermApi};
 use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::{Expr, ExprApi};
+use lean_types::lean::expr::Expr;
 use lean_types::monad::TermM;
 use lean_types::prelude::*;
 use lean_types::{List, Prod};
@@ -961,7 +962,7 @@ pub fn inst_list(
 // runtime): their evaluators the Rust ones above, in closures that capture at most the
 // element instances' Lean values.
 
-mod inst_values {
+pub mod inst_values {
     use super::*;
     use lean_obj::closure::Closure;
     use lean_types::lean::elab::config_eval::types::{EvalExpr, EvalTerm};

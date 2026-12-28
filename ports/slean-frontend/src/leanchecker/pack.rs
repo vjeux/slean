@@ -1,22 +1,23 @@
 //! spec 014 FR16, spec 017 FR53 (DEC-9 P2): the modules of a closure that a package pack holds
 //! (a release's `lib/lean/core.slean`, a CDN install's pack), read from the pack's rows for
 //! leanchecker's fast path ([`super::fast`]). Each module's imports, its parts' headers and its
-//! constants come from the pack. The constants are decoded into the store the closure's other
-//! modules decode into, with no `.olean` file written and no region cache. A release ships its
+//! constants come from the pack. The constants go into the store the closure's other modules decode
+//! into, or into the overlay of the check that asks for one, each with what it refers to
+//! ([`slean_pack::asked`]): no `.olean` file is written, and there's no region cache. A release ships its
 //! core only as such a pack, and the fast path that opened every module as an `.olean` file failed
 //! on it, so `leanchecker` replayed every declaration on one thread (lean-bench kernel-check:
 //! 2.7 s with v4.36.0-slean.1.5.0, 41 s with 1.6.0).
 
-use slean_base::hash::table::FxHashMap;
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::names;
 use slean_pack::adapter::PartInfo;
-use slean_pack::format::Ref;
+use slean_pack::asked::{Asked, Ids, InStore};
+use slean_pack::format::{Ref, const_kind};
 use slean_pack::raw::Pack;
-use slean_pack::terms::{TermMap, TermTables};
-use slean_term::decl::{ConstantInfo, Parts};
-use slean_term::{ExprId, ExprView, NameId, NameView, NatValue, TermsMut};
+use slean_pack::terms::TermTables;
+use slean_term::decl::{ConstantInfo, Parts, Valued};
+use slean_term::{Builder, ExprId, ExprView, Local, NameId, NameView, TermsMut};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU32, Ordering};
 
 /// A package pack the closure's modules are held in, mapped.
 pub(super) struct Package {
@@ -29,10 +30,39 @@ pub(super) struct Package {
     /// Each module row's last data part (its private level, or its only one): the one that
     /// holds its imports and declares every one of its constants.
     last: Vec<Option<usize>>,
-    /// The store's ids of the pack's names, levels, strings, level lists, numbers and metadata,
-    /// when they are not the pack's own ([`Package::thaw_mapped`]: a pack after the first of a
-    /// closure); `None` after [`Package::thaw_side`].
-    map: Option<TermMap>,
+    /// What the store of the closure has of the pack's names and terms.
+    in_store: InStore,
+}
+
+/// A constant of a pack: its row, whose name it is in the store, and whether it's a theorem.
+#[derive(Clone, Copy)]
+pub(super) struct Row {
+    pub(super) name: NameId,
+    pub(super) row: u32,
+    pub(super) is_theorem: bool,
+}
+
+/// What's made of a theorem's proof before the checks.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Proof {
+    /// It's decoded with the theorem.
+    Here,
+    /// The names of the constants that it names.
+    Named,
+    /// Nothing.
+    Left,
+}
+
+/// A constant that's decoded before the checks. Of a theorem without its proof the value is `ExprId::NONE`; with [`Proof::Named`] the constants are
+/// there, too, that its proof names, each once.
+pub(super) type Decoded = (ConstantInfo, Option<Vec<NameId>>);
+
+/// Each of `names` once.
+pub(super) fn once(mut names: Vec<NameId>) -> Vec<NameId> {
+    // order: the numbers themselves
+    names.sort_unstable_by_key(|n| n.0);
+    names.dedup();
+    names
 }
 
 impl Package {
@@ -54,13 +84,14 @@ impl Package {
                 last[m] = Some(k);
             }
         }
+        let in_store = InStore::of(&TermTables::of(&pack).map_err(|x| e(&x))?);
         Ok(Package {
             path: path.to_path_buf(),
             pack,
             parts,
             parts_of,
             last,
-            map: None,
+            in_store,
         })
     }
 
@@ -189,208 +220,156 @@ impl Package {
         Ok(())
     }
 
-    /// Interns the pack's names, levels, strings, level lists, numbers, metadata and syntax into
-    /// `b`, a builder of an empty store, each kind in id order, so that each gets its own id
-    /// back: the pack's constant rows then name them by the store's ids.
-    pub(super) fn thaw_side(&self, b: &mut impl TermsMut) -> Result<(), String> {
-        let tt = TermTables::of(&self.pack).map_err(|x| self.err(&x))?;
-        tt.thaw_side(b).map_err(|x| self.err(&x))
+    /// The rows of the constants of module `row`, in their order.
+    fn rows(&self, row: u32) -> std::ops::Range<u32> {
+        let last = self.last[row as usize].map(|last| self.parts[last].consts);
+        last.map_or(0..0, |(start, end)| start..end)
     }
 
-    /// [`Package::thaw_side`] into a store that holds another pack's already (a closure held in
-    /// several packs: a release's `core.slean` and a CDN install's or a package's own pack, a
-    /// module's own `.slean`): each row interned gets the id the store gives it, which
-    /// [`Package::set_map`] hands [`Package::decode`] to name them by.
-    pub(super) fn thaw_mapped(&self, b: &mut impl TermsMut) -> Result<TermMap, String> {
-        let tt = TermTables::of(&self.pack).map_err(|x| self.err(&x))?;
-        tt.thaw_side_into(b).map_err(|x| self.err(&x))
-    }
-
-    /// The store's ids of the pack's rows, [`Package::thaw_mapped`]'s.
-    pub(super) fn set_map(&mut self, map: TermMap) {
-        self.map = Some(map);
-    }
-
-    /// The constants of each module of `rows`, in their order (theorems with their proofs),
-    /// decoded into `store` after [`Package::thaw_side`]: every expression a constant holds is
-    /// interned once, on the thread that first needs it.
-    pub(super) fn decode(
-        &self,
-        store: &slean_term::Store,
-        rows: &[u32],
-    ) -> Result<Vec<Vec<ConstantInfo>>, String> {
+    /// spec 014 FR16: the constants of module `row`, in their order, their names put into the store that `b` fills.
+    pub(super) fn constants(&self, b: &mut Builder<'_>, row: u32) -> Result<Vec<Row>, String> {
         let e = |x: &dyn std::fmt::Display| self.err(x);
         let tt = TermTables::of(&self.pack).map_err(|x| e(&x))?;
-        let (_, n) = self
-            .pack
-            .section(slean_pack::format::SectionKind::Expr)
-            .map_err(|x| e(&x))?;
-        let memo: Vec<AtomicU32> = (0..n).map(|_| AtomicU32::new(u32::MAX)).collect();
         let consts = self.pack.consts().map_err(|x| e(&x))?;
-        let lists = self.pack.lists().map_err(|x| e(&x))?;
-        let values = self.pack.values().map_err(|x| e(&x))?;
-        // spec 010 FR58: on the threads the process's budget lends as the decoding gains from them.
-        slean_base::concurrency::par_map_init_with_mem(
-            rows.len(),
-            0,
-            || store.builder(),
-            |b, j| -> Result<Vec<ConstantInfo>, String> {
-                let row = rows[j];
-                let Some(p) = self.last[row as usize] else {
-                    return Ok(Vec::new());
-                };
-                let (start, end) = self.parts[p].consts;
-                let mut rows = Rows {
-                    tt: &tt,
-                    map: self.map.as_ref(),
-                    b,
-                    memo: &memo,
-                };
-                (start..end)
-                    .map(|i| {
-                        let r = consts.get(i).map_err(|x| e(&x))?;
-                        let ci = slean_pack::adapter::const_info(&r, &lists, &values)
-                            .map_err(|x| e(&x))?;
-                        ci.map(&mut rows).map_err(|x| e(&x))
-                    })
-                    .collect()
-            },
-        )
-        .into_iter()
-        .collect()
+        let mut into = Asked::into_store(&tt, b, &self.in_store);
+        let named = |row: u32| {
+            let c = consts.get(row)?;
+            Ok(Row {
+                name: into.name(NameId(c.name))?,
+                row,
+                is_theorem: c.kind == const_kind::THM,
+            })
+        };
+        let all: Result<_, slean_pack::raw::Error> = self.rows(row).map(named).collect();
+        all.map_err(|x| e(&x))
+    }
+
+    /// The constants at the rows `these`, put into the store that `b` fills, each with what's made of its proof if it's a theorem.
+    pub(super) fn decoded(
+        &self,
+        b: &mut Builder<'_>,
+        these: impl Iterator<Item = (u32, Proof)>,
+    ) -> Result<Vec<Result<Decoded, String>>, String> {
+        self.with(|tt| {
+            let mut rows = Rows::of(self, Asked::into_store(tt, b, &self.in_store));
+            let mut visited = FxHashSet::default();
+            let mut one = |row, proof| {
+                rows.with_proof = proof == Proof::Here;
+                let c = rows.constant(row)?;
+                let named = proof == Proof::Named && matches!(c, ConstantInfo::Thm(_));
+                let named = named.then(|| rows.named_in_proof(row, &mut visited));
+                Ok((c, named.transpose()?))
+            };
+            let one = |(row, proof)| one(row, proof).map_err(|e: String| self.err(&e));
+            Ok(these.map(one).collect())
+        })
+    }
+
+    /// The constant at `row` for one check, put into its overlay on that store, a theorem without its proof (`ExprId::NONE`).
+    pub(super) fn constant_for(
+        &self,
+        local: &mut Local<'_>,
+        row: u32,
+    ) -> Result<ConstantInfo, String> {
+        self.with(|tt| Rows::of(self, Asked::into_overlay(tt, local, &self.in_store)).constant(row))
+    }
+
+    /// The proof of the theorem at `row` for one check, put into its overlay.
+    pub(super) fn proof_for(&self, local: &mut Local<'_>, row: u32) -> Result<ExprId, String> {
+        self.with(|tt| {
+            let mut rows = Rows::of(self, Asked::into_overlay(tt, local, &self.in_store));
+            let proof = rows.proof(row)?;
+            rows.expr(proof)
+        })
+    }
+
+    /// What `f` makes of the pack's term tables.
+    fn with<R>(&self, f: impl FnOnce(&TermTables<'_>) -> Result<R, String>) -> Result<R, String> {
+        let e = |x: &dyn std::fmt::Display| self.err(x);
+        let tt = TermTables::of(&self.pack).map_err(|x| e(&x))?;
+        f(&tt).map_err(|x| e(&x))
     }
 }
 
-/// A constant of a pack into the store: the store's names and terms for the pack's rows, and counts of 32 bits.
-struct Rows<'a, 't, T> {
-    tt: &'a TermTables<'t>,
-    map: Option<&'a TermMap>,
-    b: &'a mut T,
-    memo: &'a [AtomicU32],
+/// A pack's constants into a store: the store's names and terms for the pack's rows, and counts of 32 bits.
+struct Rows<'a, 't, T, I> {
+    of: &'a Package,
+    into: Asked<'a, 't, T, I>,
+    /// Whether a theorem gets its proof; else its value is `ExprId::NONE`.
+    with_proof: bool,
 }
 
-impl<T: TermsMut> Parts<NameId, ExprId, u64> for Rows<'_, '_, T> {
+impl<'a, 't, T: TermsMut, I: Ids> Rows<'a, 't, T, I> {
+    fn of(of: &'a Package, into: Asked<'a, 't, T, I>) -> Self {
+        let with_proof = false;
+        Rows {
+            of,
+            into,
+            with_proof,
+        }
+    }
+
+    fn constant(&mut self, row: u32) -> Result<ConstantInfo, String> {
+        let pack = &self.of.pack;
+        let ci = || {
+            let row = pack.consts()?.get(row)?;
+            slean_pack::adapter::const_info(&row, &pack.lists()?, &pack.values()?)
+        };
+        ci().map_err(|x| x.to_string())?.map(self)
+    }
+
+    /// The row of the proof of the theorem at `row`.
+    fn proof(&self, row: u32) -> Result<ExprId, String> {
+        let row = self.of.pack.consts().and_then(|all| all.get(row));
+        let row = row.map_err(|x| x.to_string())?;
+        match row.kind {
+            const_kind::THM => Ok(ExprId(row.value)),
+            _ => Err("a proof was asked for of what is no theorem".into()),
+        }
+    }
+
+    /// The constants that the proof of the theorem at `row` names, each once: their names are put into the store, the proof isn't.
+    fn named_in_proof(
+        &mut self,
+        row: u32,
+        visited: &mut FxHashSet<u32>,
+    ) -> Result<Vec<NameId>, String> {
+        let tt = self.into.rows;
+        visited.clear();
+        let mut named = Vec::new();
+        let mut left = vec![self.proof(row)?];
+        while let Some(e) = left.pop() {
+            if !visited.insert(e.0) {
+                continue;
+            }
+            let v = tt.expr(e.0).map_err(|x| x.to_string())?;
+            if let ExprView::Const(n, _) | ExprView::Proj(n, ..) = v {
+                named.push(self.name(n)?);
+            }
+            left.extend(v.subterms().into_iter().flatten());
+        }
+        Ok(once(named))
+    }
+}
+
+impl<T: TermsMut, I: Ids> Parts<NameId, ExprId, u64> for Rows<'_, '_, T, I> {
     type Name = NameId;
     type Expr = ExprId;
     type Count = u32;
     type Error = String;
     fn name(&mut self, n: NameId) -> Result<NameId, String> {
-        match self.map {
-            Some(m) => mapped(&m.names, n.0),
-            None => self
-                .tt
-                .check_name(n.0)
-                .map(|()| n)
-                .map_err(|x| x.to_string()),
-        }
+        self.into.name(n).map_err(|x| x.to_string())
     }
     fn expr(&mut self, e: ExprId) -> Result<ExprId, String> {
-        expr(self.tt, self.map, self.b, self.memo, e)
+        self.into.expr(e).map_err(|x| x.to_string())
+    }
+    fn value(&mut self, e: ExprId, of: Valued) -> Result<ExprId, String> {
+        match of {
+            Valued::Theorem if !self.with_proof => Ok(ExprId::NONE),
+            _ => self.expr(e),
+        }
     }
     fn count(&mut self, c: u64, what: &'static str) -> Result<u32, String> {
         u32::try_from(c).map_err(|_| format!("{what} {c} exceeds 32 bits"))
     }
-}
-
-/// The store's id of row `id` of a pack's table, as [`Package::thaw_mapped`] interned it.
-fn mapped<T: Copy>(table: &[T], id: u32) -> Result<T, String> {
-    table
-        .get(id as usize)
-        .copied()
-        .ok_or_else(|| format!("row {id} past its table of {}", table.len()))
-}
-
-/// The view `v` of an expression row with the store's ids of what it names (its children are
-/// the store's already), through `m` ([`Package::thaw_mapped`]).
-fn view_mapped(m: &TermMap, v: ExprView) -> Result<ExprView, String> {
-    let n = |x: NameId| mapped(&m.names, x.0);
-    Ok(match v {
-        ExprView::Sort(l) => ExprView::Sort(mapped(&m.levels, l.0)?),
-        ExprView::Const(c, ls) => ExprView::Const(n(c)?, mapped(&m.lists, ls.0)?),
-        ExprView::Lam(x, t, b, bi) => ExprView::Lam(n(x)?, t, b, bi),
-        ExprView::Pi(x, t, b, bi) => ExprView::Pi(n(x)?, t, b, bi),
-        ExprView::Let(x, t, v, b, nondep) => ExprView::Let(n(x)?, t, v, b, nondep),
-        ExprView::Proj(s, i, x) => ExprView::Proj(n(s)?, i, x),
-        ExprView::Str(s) => ExprView::Str(mapped(&m.strs, s.0)?),
-        ExprView::Nat(NatValue::Big(k)) => ExprView::Nat(NatValue::Big(mapped(&m.nats, k.0)?)),
-        ExprView::MData(d, x) => ExprView::MData(mapped(&m.mdatas, d.0)?, x),
-        other => other,
-    })
-}
-
-/// Expression row `root` of `tt` interned into `b` (children first, with an explicit stack), its
-/// rows' ids in `memo` (`u32::MAX`: not yet), which threads decoding at once share: a row two of
-/// them intern gets one id, the store's. With `map`, what each row names gets the store's ids
-/// ([`Package::thaw_mapped`]).
-fn expr(
-    tt: &TermTables<'_>,
-    map: Option<&TermMap>,
-    b: &mut impl TermsMut,
-    memo: &[AtomicU32],
-    root: ExprId,
-) -> Result<ExprId, String> {
-    if root == ExprId::NONE {
-        return Ok(root);
-    }
-    let known = |r: u32| -> Result<Option<ExprId>, String> {
-        let m = memo
-            .get(r as usize)
-            .ok_or_else(|| format!("expression row {r} past the table"))?
-            .load(Ordering::Relaxed);
-        Ok((m != u32::MAX).then_some(ExprId(m)))
-    };
-    if let Some(id) = known(root.0)? {
-        return Ok(id);
-    }
-    let mut stack: Vec<(u32, bool)> = vec![(root.0, false)];
-    let mut done: Vec<ExprId> = Vec::new();
-    while let Some((r, expanded)) = stack.pop() {
-        if !expanded {
-            if let Some(id) = known(r)? {
-                done.push(id);
-                continue;
-            }
-            stack.push((r, true));
-            let v = tt.expr(r).map_err(|x| x.to_string())?;
-            let kids: [Option<ExprId>; 3] = match v {
-                ExprView::App(f, a) => [Some(f), Some(a), None],
-                ExprView::Lam(_, t, x, _) | ExprView::Pi(_, t, x, _) => [Some(t), Some(x), None],
-                ExprView::Let(_, t, v, x, _) => [Some(t), Some(v), Some(x)],
-                ExprView::MData(_, x) | ExprView::Proj(_, _, x) => [Some(x), None, None],
-                _ => [None, None, None],
-            };
-            for k in kids.into_iter().flatten().rev() {
-                stack.push((k.0, false));
-            }
-            continue;
-        }
-        let v = tt.expr(r).map_err(|x| x.to_string())?;
-        let n = match v {
-            ExprView::App(..) | ExprView::Lam(..) | ExprView::Pi(..) => 2,
-            ExprView::Let(..) => 3,
-            ExprView::MData(..) | ExprView::Proj(..) => 1,
-            _ => 0,
-        };
-        let base = done.len() - n;
-        let mut c = [ExprId::NONE; 3];
-        c[..n].copy_from_slice(&done[base..]);
-        done.truncate(base);
-        let w = match v {
-            ExprView::App(..) => ExprView::App(c[0], c[1]),
-            ExprView::Lam(x, _, _, bi) => ExprView::Lam(x, c[0], c[1], bi),
-            ExprView::Pi(x, _, _, bi) => ExprView::Pi(x, c[0], c[1], bi),
-            ExprView::Let(x, _, _, _, nondep) => ExprView::Let(x, c[0], c[1], c[2], nondep),
-            ExprView::MData(m, _) => ExprView::MData(m, c[0]),
-            ExprView::Proj(s, i, _) => ExprView::Proj(s, i, c[0]),
-            leaf => leaf,
-        };
-        let w = match map {
-            Some(m) => view_mapped(m, w)?,
-            None => w,
-        };
-        let id = b.intern_expr(w);
-        memo[r as usize].store(id.0, Ordering::Relaxed);
-        done.push(id);
-    }
-    done.pop().ok_or_else(|| "an empty expression".to_string())
 }

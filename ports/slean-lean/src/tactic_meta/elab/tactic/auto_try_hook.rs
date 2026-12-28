@@ -6,13 +6,13 @@
 
 use lean_obj::closure::{Closure, Held};
 use lean_obj::{LArray, LString, Nat, Obj, Value};
-use lean_types::init::prelude::{Name, PosRaw, PosRawApi, Syntax};
+use lean_types::init::prelude::{Name, PosRaw, Syntax};
 use lean_types::lean::data::options::Options;
-use lean_types::lean::data::position::{FileMap, PositionApi};
+use lean_types::lean::data::position::FileMap;
 use lean_types::lean::elab::command::Linter;
 use lean_types::lean::elab::info_tree::types::InfoTree;
 use lean_types::lean::elab::tactic::auto_try::{
-    Candidate, CandidateApi, TriggerKind, TriggerKindView,
+    Candidate, CandidateApi, TriggerKind, TriggerKindApi, TriggerKindView,
 };
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::exception::Exception;
@@ -22,7 +22,7 @@ use lean_types::lean::message::{BaseMessage, MessageData, MessageSeverity, Namin
 
 type Message = BaseMessage<MessageData>;
 use lean_types::lean::metavar_context::MetavarContext;
-use lean_types::lean::syntax::{Range, RangeApi};
+use lean_types::lean::syntax::Range;
 use lean_types::monad::{CommandM, MetaM, TacticM, TermM};
 use lean_types::prelude::*;
 use lean_types::{List, Prod};

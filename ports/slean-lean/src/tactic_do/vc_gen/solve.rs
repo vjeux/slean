@@ -40,7 +40,7 @@ use lean_types::lean::elab::tactic::r#do::internal::vc_gen::solve::{
     SolveResult, SolveResultApi, SolveResultView, StopReason, StopReasonApi,
 };
 use lean_types::lean::elab::tactic::r#do::internal::vc_gen::wp_app::{WPApp, WPAppApi};
-use lean_types::lean::expr::{Expr, ExprApi, ExprView, FVarId, MVarId};
+use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
 use lean_types::lean::local_context::{LocalDecl, LocalDeclView};
 use lean_types::lean::meta::sym::apply::ApplyResultView;
 use lean_types::lean::meta::sym::intro::IntrosResultView;

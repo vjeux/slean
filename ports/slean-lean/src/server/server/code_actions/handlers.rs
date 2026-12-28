@@ -14,14 +14,11 @@ use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, LString, Nat, Obj, Shared, Value};
 use lean_types::Prod;
 use lean_types::init::prelude::Name;
-use lean_types::lean::data::lsp::basic_aux::RangeApi as _;
-use lean_types::lean::data::lsp::code_actions::{
-    CodeAction, CodeActionApi as _, CodeActionParams, CodeActionParamsApi as _,
-};
+use lean_types::lean::data::lsp::code_actions::{CodeAction, CodeActionApi as _, CodeActionParams};
 use lean_types::lean::server::code_actions::basic::{
     CodeActionResolveData, CodeActionResolveDataApi as _, LazyCodeAction, LazyCodeActionApi as _,
 };
-use lean_types::lean::server::requests::{RequestContext, RequestContextApi as _, RequestError};
+use lean_types::lean::server::requests::{RequestContext, RequestError};
 use lean_types::lean::server::snapshots::Snapshot;
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::prelude::*;

@@ -44,7 +44,7 @@ const BESIDE: &[&str] = &[
 
 /// The tests that count on something being done by the clock (another task having gone on while one sleeps, a solver having ended),
 /// which a busy machine doesn't promise, whoever's Lean it is: what the file has, how often, and what both sides build in its place.
-const GIVES_TIME: [(&str, &str, usize, &str); 14] = [
+const GIVES_TIME: [(&str, &str, usize, &str); 15] = [
     // Its `select` is given up after 5 ms, so that the first task sends its chunk before the test does. Where that one starts later,
     // the test's own `send` takes the stream's one place and waits for ever for somebody to receive. Stock Lean stands still at the
     // same `#eval` when the first task is held up by 200 ms, and slean did, once in some hundred builds, which looked like a lost task
@@ -110,6 +110,14 @@ const GIVES_TIME: [(&str, &str, usize, &str); 14] = [
         "        sleep 2000\n",
         1,
         "        sleep 10000\n",
+    ),
+    // Its server waits 1 s for what the handler says of an `Expect: 100-continue`, and refuses the request then. Stock Lean's fails with slean's words where the
+    // handler is held up by 1.5 s; slean's was once, beside other checks (Dec 28 2026).
+    (
+        "async_http_expect",
+        "(config : Config := defaultConfig)",
+        1,
+        "(config : Config := { defaultConfig with lingeringTimeout := 60000 })",
     ),
     // `bv_decide` gives its solver 10 s by the clock. These need the longest of all the tests here, 0.4 to 1.5 s of a
     // processor, and where hundreds of processes share them they don't get that much: a check that

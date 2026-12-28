@@ -34,8 +34,6 @@ thread	engines/slean-snapshot/src/lsp.rs	1
 thread	engines/slean-term/src/bulk.rs	3
 thread	ports/slean-kernel-lean/src/stack.rs	2
 thread	ports/slean-lake/src/build/lake_workers.rs	1
-thread	ports/slean-lake/src/build/module_imports.rs	1
-thread	ports/slean-lake/src/build/native_slean.rs	1
 thread	ports/slean-lake/src/build/signals.rs	1
 thread	ports/slean-lake/src/cdn.rs	2
 thread	ports/slean-lake/src/plan/record.rs	1
@@ -96,7 +94,6 @@ at-once	engines/slean-rt-core/src/uv/sys.rs	1
 at-once	engines/slean-term/src/chunked.rs	1
 at-once	ports/slean-frontend/src/leanchecker/driver.rs	2
 at-once	ports/slean-frontend/src/leanchecker/fast.rs	4
-at-once	ports/slean-frontend/src/leanchecker/pack.rs	1
 at-once	ports/slean-kernel-lean/src/ahead.rs	4
 at-once	ports/slean-kernel-lean/src/exported_env.rs	1
 at-once	ports/slean-lake/src/build/lake_workers.rs	7
@@ -172,7 +169,7 @@ timed-wait	ports/slean-lean/src/reuse/batch.rs	1
 timed-wait	ports/slean-lean/src/server/server/file_worker/fast_report.rs	1
 timed-wait	ports/slean-lean/src/server/snapshot_rpc.rs	1
 timed-wait	ports/slean-lean/src/server/snapshot_rpc/proof_state.rs	1
-kept	specs/044-session-isolated-refs/global-state.tsv	140
+kept	specs/044-session-isolated-refs/global-state.tsv	139
 process-end	engines/slean-start/src/main.rs	2
 machine-code	ports/slean-ir-capi/src/dynlib.rs	2
 closed-term	engines/slean-ir/src/jit/aot.rs	1
@@ -283,7 +280,7 @@ number-cut	ports/slean-lean/src/elab/binders.rs	6
 number-cut	ports/slean-lean/src/elab/builtin_command.rs	4
 number-cut	ports/slean-lean/src/elab/builtin_notation.rs	3
 number-cut	ports/slean-lean/src/elab/calc.rs	1
-number-cut	ports/slean-lean/src/elab/command_linters.rs	3
+number-cut	ports/slean-lean/src/elab/command_linters.rs	2
 number-cut	ports/slean-lean/src/elab/config_eval/derive_eval_expr.rs	1
 number-cut	ports/slean-lean/src/elab/config_eval/util.rs	1
 number-cut	ports/slean-lean/src/elab/frontend.rs	1
