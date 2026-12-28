@@ -192,6 +192,7 @@ lean_obj::lean_ports! {
     module "Init.Grind.Propagator";
     module "Init.Grind.Ring";
     module "Init.Grind.Ring.Basic";
+    module "Init.Grind.Ring.CommSemiringAdapter";
     module "Init.Grind.Ring.Envelope";
     module "Init.Grind.Ring.Field";
     module "Init.Grind.Ring.IntSolver";

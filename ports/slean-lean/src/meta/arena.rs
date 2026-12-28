@@ -142,29 +142,7 @@ enum NoAnswer {
     Untold(&'static str),
 }
 
-/// Nothing counts as heartbeats (spec 001 FR5) until this is dropped, but for what's done in [`OffTheCount::but_for`]: what
-/// slean makes there is in Lean before, or never.
-pub(crate) struct OffTheCount(Cell<u64>);
-
-impl OffTheCount {
-    pub(crate) fn from_here() -> OffTheCount {
-        OffTheCount(Cell::new(slean_leanobj::abi::heartbeats()))
-    }
-
-    /// `f`, which counts.
-    fn but_for<T>(&self, f: impl FnOnce() -> T) -> T {
-        slean_leanobj::abi::set_heartbeats(self.0.get());
-        let r = f();
-        self.0.set(slean_leanobj::abi::heartbeats());
-        r
-    }
-}
-
-impl Drop for OffTheCount {
-    fn drop(&mut self) {
-        slean_leanobj::abi::set_heartbeats(self.0.get());
-    }
-}
+pub(crate) use slean_leanobj::abi::OffTheCount;
 
 /// What `look` finds in one of `Meta`'s caches, for no heartbeats (spec 001 FR5): a comparison counts the parts that are two objects, and
 /// Lean asks with the object that it filed, or one that's nearly the same; which of them this thread still has is chance. Where another

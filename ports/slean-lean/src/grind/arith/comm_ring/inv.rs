@@ -5,20 +5,18 @@
 //! Safe code over lean-types handles; entries from export!.
 
 use super::ring_m::{get_comm_ring_state, get_prime};
-use super::types::{poly_derivation_p, ring_m_run};
+use super::store::read;
+use super::types::ring_m_run;
 use crate::grind::handles::{Res, grind, panic_goal};
-use crate::sym::arith::poly::{poly_check_coeffs, poly_check_no_unit_mon};
 use lean_obj::{Nat, Value};
-use lean_types::init::grind::ring::comm_solver::{Poly, PolyView};
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
-use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::DiseqCnstr;
 use lean_types::monad::{GoalM, RingM};
 use lean_types::prelude::*;
-use slean_init::tactics::init::grind::ring::comm_solver::is_sorted;
-use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt, TreeSetExt};
+use slean_base::ring::Poly;
+use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt};
 
 const MODULE: &str = "Lean.Meta.Tactic.Grind.Arith.CommRing.Inv";
 
@@ -89,65 +87,34 @@ pub fn check_vars(m: &mut RingM<'_>) -> Res<()> {
 
 /// `checkPoly p` (private): `p` is sorted, its coefficients and monomials normalized, and not a
 /// constant.
-pub fn check_poly(m: &mut RingM<'_>, p: &Poly) -> Res<()> {
+fn check_poly(m: &mut RingM<'_>, p: &Poly) -> Res<()> {
     let d = private("checkPoly");
-    assert_at(m, is_sorted(p), &d, 26, 2, "p.isSorted\n  ")?;
-    assert_at(m, poly_check_coeffs(p), &d, 27, 2, "p.checkCoeffs\n  ")?;
-    assert_at(
-        m,
-        poly_check_no_unit_mon(p),
-        &d,
-        28,
-        2,
-        "p.checkNoUnitMon\n  ",
-    )?;
-    assert_at(
-        m,
-        !matches!(p.view(), PolyView::Num { .. }),
-        &d,
-        29,
-        2,
-        "!(p matches .num _)\n\n",
-    )
-}
-
-/// `checkBasis` (private).
-pub fn check_basis(m: &mut RingM<'_>) -> Res<()> {
-    let basis = get_comm_ring_state(m)?.basis().clone();
-    for c in basis.iter() {
-        check_poly(m, c.p())?;
+    let checks = [
+        (p.is_sorted(), "p.isSorted\n  "),
+        (p.check_coeffs(), "p.checkCoeffs\n  "),
+        (p.check_no_unit_mon(), "p.checkNoUnitMon\n  "),
+        (p.as_num().is_none(), "!(p matches .num _)\n\n"),
+    ];
+    for (line, (ok, text)) in (26..).zip(checks) {
+        assert_at(m, ok, &d, line, 2, text)?;
     }
     Ok(())
 }
 
-/// `checkQueue` (private).
-pub fn check_queue(m: &mut RingM<'_>) -> Res<()> {
-    let queue = get_comm_ring_state(m)?.queue().clone();
-    let cs = queue.foldl(Vec::new(), |mut v, c| {
-        v.push(c.clone());
-        v
-    });
-    for c in cs {
-        check_poly(m, c.p())?;
-    }
-    Ok(())
-}
-
-/// `checkDiseqs` (private).
-pub fn check_diseqs(m: &mut RingM<'_>) -> Res<()> {
-    let state = get_comm_ring_state(m)?;
-    for c in PersistentArray::<DiseqCnstr>::cast_ref(state.diseqs()).elems() {
-        check_poly(m, &poly_derivation_p(c.d()))?;
-    }
-    Ok(())
+/// `checkBasis`, `checkQueue` and `checkDiseqs` (private).
+fn check_constraints(m: &mut RingM<'_>) -> Res<()> {
+    let all: Vec<Poly> = read(m, |s| {
+        let eqs = s.basis().iter().chain(s.queue()).map(|c| c.p.clone());
+        eqs.chain(s.diseqs().iter().map(|c| c.d.p.clone()))
+            .collect()
+    })?;
+    all.iter().try_for_each(|p| check_poly(m, p))
 }
 
 /// `checkRingInvs` (private).
 pub fn check_ring_invs(m: &mut RingM<'_>) -> Res<()> {
     check_vars(m)?;
-    check_basis(m)?;
-    check_queue(m)?;
-    check_diseqs(m)
+    check_constraints(m)
 }
 
 /// `checkInvariants`: every ring's invariants, when `grind.debug` is set.

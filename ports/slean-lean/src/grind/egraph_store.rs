@@ -146,6 +146,8 @@ pub(crate) struct EGraphSlot {
     pub(crate) linear: super::solver_store::Store<super::arith::linear::store::Linear>,
     /// The constraints of the solver for whole numbers.
     pub(crate) cutsat: super::solver_store::Store<super::arith::cutsat::store::Cutsat>,
+    /// The constraints of the solver for commutative rings.
+    pub(crate) ring: super::solver_store::Store<super::arith::comm_ring::store::Ring>,
     /// What the goal's Lean fields hold; `None` while they were never filled.
     pub(super) filled: Option<Box<super::goal_fields::Filled>>,
 }
@@ -572,6 +574,7 @@ impl ManagedValue for EGraphSlot {
         self.order.visit_objs(f);
         self.linear.visit_objs(f);
         self.cutsat.visit_objs(f);
+        self.ring.visit_objs(f);
     }
 }
 

@@ -15,8 +15,8 @@ use crate::core::rt::message::indent_expr;
 use crate::data::panic::{elem, persistent_expr};
 use crate::data::vocab::expr_consts::inst_inhabited_expr;
 use crate::grind::ac::proof::{declare, fresh_fvar, let_in, lets, rfl_true};
+use crate::grind::arith::comm_ring::proof::{Term as RingTerm, terms, vars_of_terms};
 use crate::grind::arith::linear::proof::vars_at;
-use crate::grind::arith::linear::ring_poly::{RingPoly, RingTerm};
 use crate::grind::handles::{Res, called, meta, report_panic, throw_error, trace};
 use crate::grind::meta_calls::mk_eq_refl;
 use crate::grind::util::apps;
@@ -26,7 +26,8 @@ use crate::meta::arena::OffTheCount;
 use crate::meta::inst_testers;
 use crate::simp::arith::exports::int_of_linear_expr;
 use crate::simp::arith::poly_to_expr;
-use crate::sym::arith::to_expr::{int_to_expr, nat_to_expr};
+use crate::sym::arith::to_expr::{int_to_expr, nat_to_expr, poly_expr};
+use crate::sym::arith::var_rename::{renamed_poly, vars_of_poly};
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::{Int, LArray, LeanLazy, Nat, Obj, Value};
 use lean_types::init::data::int::linear::{Expr as LinExpr, Poly as LPoly};
@@ -43,6 +44,7 @@ use lean_types::{List, Option as LOption, Prod};
 use slean_base::hash::table::FxHashMap;
 use slean_base::linear::{Poly, gcd_ext};
 use slean_base::number::{Integer, Natural};
+use slean_base::ring::Poly as RingPoly;
 use slean_base::sync::Arc;
 use slean_init::arith::init::data::int::basic::pow as int_pow;
 use slean_init::arith::init::data::int::linear::{block, lean_poly};
@@ -324,14 +326,10 @@ fn ring_norm(m: &mut PM<'_, '_>, given: &Given) -> Expr {
     }
 }
 
-fn ring_norm_by(
-    m: &mut PM<'_, '_>,
-    e: &RingExpr,
-    p: &lean_types::init::grind::ring::comm_solver::Poly,
-) -> Expr {
+fn ring_norm_by(m: &mut PM<'_, '_>, e: &RingExpr, p: &RingPoly) -> Expr {
     // `mkRingExprDecl`, `mkRingPolyDecl`: one for all orders
     let e = declare(&mut m.ring_exprs, RingTerm(e.clone()), m.g);
-    let p = declare(&mut m.ring_polys, RingPoly(p.clone()), m.g);
+    let p = declare(&mut m.ring_polys, p.clone(), m.g);
     let args = [m.ring_ctx.clone(), e, p, rfl_true()];
     apps(Expr::r#const(NORM_INT.get().clone(), List::nil()), args)
 }
@@ -1455,17 +1453,20 @@ fn mk_ring_context(m: &mut PM<'_, '_>, h: Expr) -> Res<Expr> {
         let vars = crate::grind::arith::comm_ring::types::comm_ring_state_vars(&st);
         Vars::cast_ref(vars).clone()
     };
-    let polys = m.ring_polys.iter();
-    let found = polys.fold(FoundVars::empty(), |found, (p, _)| p.vars(found));
-    let found = m
-        .ring_exprs
-        .iter()
-        .fold(found, |found, (e, _)| e.vars(found));
-    let used = found_vars_to_array(&found);
+    let mut used: BTreeSet<Natural> = vars_of_terms(&m.ring_exprs).collect();
+    used.extend(m.ring_polys.iter().flat_map(|(p, _)| vars_of_poly(p)));
+    let used: Vec<Natural> = used.into_iter().collect();
+    let renamed = |x: &Natural| Natural::from(used.binary_search(x).expect("a used variable"));
+    let used: LArray<Nat> = used.iter().map(Nat::from).collect();
     let rename = mk_var_rename(&used);
-    let exprs = m.ring_exprs.iter().map(|(e, x)| (e.expr(&rename), x));
-    let h = lets(h, exprs, N_CTX_RE.get(), C_CR_EXPR.get());
-    let polys = m.ring_polys.iter().map(|(p, x)| (p.expr(&rename), x));
+    let h = lets(
+        h,
+        terms(&m.ring_exprs, &rename),
+        N_CTX_RE.get(),
+        C_CR_EXPR.get(),
+    );
+    let polys = m.ring_polys.iter();
+    let polys = polys.map(|(p, x)| (poly_expr(&renamed_poly(p, renamed)), x));
     let h = lets(h, polys, N_CTX_RP.get(), C_CR_POLY.get());
     let name = N_CTX_RCTX.get().clone();
     over_context(m.g, h, &m.ring_ctx, name, &vars_at(&all, &used))

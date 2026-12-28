@@ -1,11 +1,10 @@
 //! The constraints of `grind`'s linear solver as Lean has them, and how one becomes the other (spec 027 FR81; [`crate::grind::known`]).
 
-use super::ring_poly::RingPoly;
 use super::store::Linear;
 use crate::grind::known::{self, Forms, kinds};
 use lean_obj::{Int, LArray, Nat, Obj, Value};
 use lean_types::init::grind::ordered::linarith::Expr as LinExpr;
-use lean_types::init::grind::ring::comm_solver::{Expr as RingExpr, Poly as LRingPoly};
+use lean_types::init::grind::ring::comm_solver::Expr as RingExpr;
 use lean_types::lean::expr::{Expr, FVarId};
 use lean_types::lean::meta::tactic::grind::arith::linear::types::{
     DiseqCnstr as LDiseq, DiseqCnstrProof, DiseqCnstrProofView, EqCnstr as LEq, EqCnstrProof,
@@ -18,12 +17,13 @@ use lean_types::lean::meta::tactic::grind::arith::linear::types::{
 };
 use lean_types::prelude::*;
 use slean_base::number::{Integer, Natural};
+use slean_base::ring::Poly as RingPoly;
 use slean_base::sync::Arc;
 use slean_init::tactics::init::grind::ordered::linarith::{block, lean_poly};
+use slean_init::tactics::init::grind::ring::comm_solver::{lean_poly as lean_ring_poly, terms_of};
 use slean_meta_arena::grind::linear::cnstr::{
-    self, DiseqCnstr, DiseqRef, DiseqWhy, EqCnstr, EqRef, EqWhy, Givens, IneqCnstr, IneqRef,
-    IneqWhy, RingDiseqCnstr, RingDiseqRef, RingEqCnstr, RingEqRef, RingIneqCnstr, RingIneqRef,
-    RingWhy,
+    self, DiseqCnstr, DiseqRef, DiseqWhy, EqCnstr, EqRef, EqWhy, IneqCnstr, IneqRef, IneqWhy,
+    RingDiseqCnstr, RingDiseqRef, RingEqCnstr, RingEqRef, RingIneqCnstr, RingIneqRef, RingWhy,
 };
 use slean_meta_arena::grind::shared::shared;
 
@@ -77,7 +77,7 @@ pub(crate) enum Given {
         b: Expr,
         ra: RingExpr,
         rb: RingExpr,
-        p: LRingPoly,
+        p: RingPoly,
         lhs: LinExpr,
     },
     /// `RingIneqCnstrProof.core e lhs rhs`, or `notCore` where `not`.
@@ -94,10 +94,6 @@ pub(crate) enum Given {
         ra: RingExpr,
         rb: RingExpr,
     },
-}
-
-impl Givens for Given {
-    type RingPoly = RingPoly;
 }
 
 impl Given {
@@ -142,22 +138,10 @@ impl Given {
                     .for_each(f)
             }
             Given::CommRing {
-                a,
-                b,
-                ra,
-                rb,
-                p,
-                lhs,
-            } => [
-                a.as_obj(),
-                b.as_obj(),
-                ra.obj(),
-                rb.obj(),
-                p.obj(),
-                lhs.obj(),
-            ]
-            .into_iter()
-            .for_each(f),
+                a, b, ra, rb, lhs, ..
+            } => [a.as_obj(), b.as_obj(), ra.obj(), rb.obj(), lhs.obj()]
+                .into_iter()
+                .for_each(f),
             Given::RingOne { e, lhs, rhs, .. } => {
                 [e.as_obj(), lhs.obj(), rhs.obj()].into_iter().for_each(f)
             }
@@ -349,7 +333,7 @@ impl Known {
                         natural(n),
                     ),
                 };
-                let (p, strict) = (RingPoly(o.p().clone()), o.strict());
+                let (p, strict) = (terms_of(o.p()), o.strict());
                 Cnstr::RingIneq(shared(RingIneqCnstr { p, strict, why }))
             }
             Lean::RingEq(o) => {
@@ -361,7 +345,7 @@ impl Known {
                         RingWhy::CancelDen(self.ring_eq_at(c), integer(val), natural(x), natural(n))
                     }
                 };
-                let p = RingPoly(o.p().clone());
+                let p = terms_of(o.p());
                 Cnstr::RingEq(shared(RingEqCnstr { p, why }))
             }
             Lean::RingDiseq(o) => {
@@ -375,7 +359,7 @@ impl Known {
                         natural(n),
                     ),
                 };
-                let p = RingPoly(o.p().clone());
+                let p = terms_of(o.p());
                 Cnstr::RingDiseq(shared(RingDiseqCnstr { p, why }))
             }
         }
@@ -460,7 +444,7 @@ impl Known {
                 b: b.clone(),
                 ra: ra.clone(),
                 rb: rb.clone(),
-                p: p.clone(),
+                p: terms_of(p),
                 lhs: lhs_prime.clone(),
             }),
             V::CoreOfNat {
@@ -520,7 +504,7 @@ impl Known {
                     }
                     _ => unreachable!("{GONE}"),
                 };
-                LRingIneq::mk(c.p.0.clone(), c.strict, h).into_obj()
+                LRingIneq::mk(lean_ring_poly(&c.p), c.strict, h).into_obj()
             }
             Cnstr::RingEq(c) => {
                 type P = RingEqCnstrProof;
@@ -534,7 +518,7 @@ impl Known {
                     }
                     _ => unreachable!("{GONE}"),
                 };
-                LRingEq::mk(c.p.0.clone(), h).into_obj()
+                LRingEq::mk(lean_ring_poly(&c.p), h).into_obj()
             }
             Cnstr::RingDiseq(c) => {
                 type P = RingDiseqCnstrProof;
@@ -547,7 +531,7 @@ impl Known {
                     }
                     _ => unreachable!("{GONE}"),
                 };
-                LRingDiseq::mk(c.p.0.clone(), h).into_obj()
+                LRingDiseq::mk(lean_ring_poly(&c.p), h).into_obj()
             }
         }
     }
@@ -606,7 +590,7 @@ impl Known {
                     lhs,
                 } => {
                     let (a, b, ra, rb) = (a.clone(), b.clone(), ra.clone(), rb.clone());
-                    P::core_comm_ring(a, b, ra, rb, p.clone(), lhs.clone())
+                    P::core_comm_ring(a, b, ra, rb, lean_ring_poly(p), lhs.clone())
                 }
                 Given::TwoOfNat { a, b, id, lhs, rhs } => {
                     P::core_of_nat(a.clone(), b.clone(), id.clone(), lhs.clone(), rhs.clone())

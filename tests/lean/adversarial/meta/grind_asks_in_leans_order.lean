@@ -47,6 +47,7 @@ run_meta do
   for p in [Lean.Grind.CommRing.Poly.num 3, .add 2 (.mult ⟨0, 1⟩ .unit) (.num 1)] do
     for q in [Lean.Grind.CommRing.Poly.num 3, .add 2 (.mult ⟨0, 1⟩ .unit) (.num 1)] do
       say "ring simpM?" (atGoal (fun s => return s!"{s.isSome}") (RingM.run 7 (Lean.Grind.CommRing.Poly.simpM? p q)))
+      say "ring spolM" (atGoal (fun s => return s!"{s.k₁}") (RingM.run 7 (Lean.Grind.CommRing.Poly.spolM p q)))
 -- the type of a term that has none
 run_meta do
   let bad := mkConst `nowhere

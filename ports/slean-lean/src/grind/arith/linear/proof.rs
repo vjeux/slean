@@ -6,20 +6,22 @@
 //! declarations stand in Lean's `Std.HashMap`s, whose order `mkContext` shows ([`Map`]). A program's own `ProofM` has them in its state
 //! ([`super::entries`]).
 
+use super::den::power;
 use super::known::{Cnstr, Diseq, Eqn, Given, Ineq, RingDiseq, RingEqn, RingIneq, Unsat};
 use super::linear_m::{self as lm, get_struct};
 use super::of_nat_module::{get_nat_struct, of_nat_module};
-use super::ring_poly::{RingPoly, RingTerm, power};
 use super::store;
 use super::var::denote_poly;
 use crate::data::panic::option_expr;
 use crate::grind::ac::proof::{declare, fresh_fvar, let_in, lets, rfl_true};
+use crate::grind::arith::comm_ring::proof::{Term as RingTerm, terms, vars_of_terms};
 use crate::grind::handles::{Res, panic_goal, throw_error};
 use crate::grind::util::apps;
 use crate::grind::var_rename::{found_vars_to_array, mk_var_rename};
 use crate::m;
 use crate::meta::app_builder::exports::{mk_of_eq_false_core_e, mk_of_eq_true_core_e};
-use crate::sym::arith::to_expr::{int_to_expr, nat_to_expr};
+use crate::sym::arith::to_expr::{int_to_expr, nat_to_expr, poly_expr};
+use crate::sym::arith::var_rename::{renamed_poly, vars_of_poly};
 use lean_obj::monad::MonadHandle as _;
 use lean_obj::{Int, LArray, Nat, Value};
 use lean_types::init::grind::ordered::linarith::{Expr as LinExpr, ExprApi as LinExprApi};
@@ -35,6 +37,7 @@ use lean_types::{List, Option as LOption};
 use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::linarith::Poly;
 use slean_base::number::{Integer, Natural};
+use slean_base::ring::{Modulo, Poly as RingPoly};
 use slean_base::sync::Arc;
 use slean_meta_arena::grind::linear::cnstr::{DiseqWhy, EqWhy, IneqWhy, RingWhy};
 use slean_meta_arena::grind::named::Names as _;
@@ -379,7 +382,7 @@ impl<S: SoFar> Proof<S> {
         use Arg::{Done, Int, Rfl, RingPoly, RingVar};
         let h = self.thm(m, mul.0, mul.1)?;
         let power = power(val, n);
-        let p1 = Decl::RingPoly(&of.times(&power));
+        let p1 = Decl::RingPoly(&of.mul_const(&power, Modulo(None)));
         let p1 = self.so_far.declared(p1, m.inner_mut());
         let args = [RingPoly(of), Int(&power), Done(p1.clone()), Rfl, c];
         let h = self.on(m, h, &args)?;
@@ -738,36 +741,22 @@ impl Proof<Maps> {
             let vars = crate::grind::arith::comm_ring::types::comm_ring_state_vars(&st);
             Ok(PersistentArray::<Expr>::cast_ref(vars).clone())
         })?;
-        let found = lean_types::lean_std::data::hash_set::basic::HashSet::<Nat>::empty();
-        let found = self
-            .so_far
-            .ring_polys
-            .iter()
-            .fold(found, |found, (p, _)| p.vars(found));
-        let found = self
-            .so_far
-            .ring_exprs
-            .iter()
-            .fold(found, |found, (e, _)| e.vars(found));
-        let found = found_vars_to_array(&found);
-        let mut used: BTreeSet<Natural> = found.iter().map(Natural::from).collect();
+        let Maps {
+            ring_polys,
+            ring_exprs,
+            ..
+        } = &self.so_far;
+        let mut used: BTreeSet<Natural> = vars_of_terms(ring_exprs).collect();
+        used.extend(ring_polys.iter().flat_map(|(p, _)| vars_of_poly(p)));
         used.extend(self.so_far.ring_vars.iter().map(|(x, _)| x.clone()));
         let used: Vec<Natural> = used.into_iter().collect();
         let renamed = |x: &Natural| Natural::from(used.binary_search(x).expect("a used variable"));
         let vars2: LArray<Nat> = used.iter().map(Nat::from).collect();
         let vars = vars_at(&all, &vars2);
         let rename = mk_var_rename(&vars2);
-        let exprs = self
-            .so_far
-            .ring_exprs
-            .iter()
-            .map(|(e, x)| (e.expr(&rename), x));
-        let h = lets(h, exprs, N_RE.get(), CR_EXPR.get());
-        let polys = self
-            .so_far
-            .ring_polys
-            .iter()
-            .map(|(p, x)| (p.expr(&rename), x));
+        let h = lets(h, terms(ring_exprs, &rename), N_RE.get(), CR_EXPR.get());
+        let polys = ring_polys.iter();
+        let polys = polys.map(|(p, x)| (poly_expr(&renamed_poly(p, renamed)), x));
         let h = lets(h, polys, N_RP.get(), CR_POLY.get());
         let fvars: LArray<Expr> = self
             .so_far

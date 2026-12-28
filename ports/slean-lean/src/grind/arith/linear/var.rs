@@ -10,13 +10,12 @@
 
 use super::known::{Diseq, Eqn, Ineq};
 use super::linear_m::{get_one, get_struct, modify_struct_with, set_term_struct_id};
-use super::ring_poly::RingPoly;
 use super::store;
 use crate::grind::handles::{Res, throw_error};
 use crate::m;
 use lean_obj::{Int, Nat, Value};
 use lean_types::List;
-use lean_types::init::grind::ring::comm_solver::{Poly as LRingPoly, PolyView as RingPolyView};
+use lean_types::init::grind::ring::comm_solver::Poly as LRingPoly;
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::Expr;
@@ -28,6 +27,8 @@ use lean_types::monad::LinearM;
 use lean_types::prelude::*;
 use slean_base::linarith::{Poly, Term};
 use slean_base::number::Integer;
+use slean_base::ring::Poly as RingPoly;
+use slean_init::tactics::init::grind::ring::comm_solver::terms_of;
 use slean_rt::containers::TreeSetExt;
 use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt};
 
@@ -157,31 +158,23 @@ pub fn denote_num(m: &mut LinearM<'_>, k: &Int) -> Res<Expr> {
 }
 
 /// `p.denoteAsIntModuleExpr`: the ring polynomial as a module term (each monomial scaled by its coefficient with `zsmul`).
-fn denote_as_int_module(m: &mut LinearM<'_>, mut p: &LRingPoly) -> Res<Expr> {
-    let mut terms = Vec::new();
-    let last = loop {
-        match p.view() {
-            RingPolyView::Num { k } => break denote_num(m, k)?,
-            RingPolyView::Add { k, v, p: rest } => {
-                let s = get_struct(m)?;
-                let x = crate::sym::arith::denote_expr::denote_mon(&mut LinearArith(m), v)?;
-                let k = crate::data::vocab::expr3::mk_int_lit(k);
-                let term = Expr::app(Expr::app(s.zsmul_fn().clone(), k), x);
-                terms.push(Expr::app(s.add_fn().clone(), term));
-                p = rest;
-            }
-            _ => unreachable!(),
-        }
-    };
-    Ok(terms
-        .into_iter()
-        .rev()
-        .fold(last, |rest, f| Expr::app(f, rest)))
+fn denote_as_int_module(m: &mut LinearM<'_>, p: &RingPoly) -> Res<Expr> {
+    let mut terms = Vec::with_capacity(p.length());
+    for (k, x) in p.terms() {
+        let s = get_struct(m)?;
+        let x = crate::sym::arith::denote_expr::denote_mon(&mut LinearArith(m), x)?;
+        let k = crate::data::vocab::expr3::mk_int_lit(&Int::from(k));
+        let term = Expr::app(Expr::app(s.zsmul_fn().clone(), k), x);
+        terms.push(Expr::app(s.add_fn().clone(), term));
+    }
+    let last = denote_num(m, &Int::from(p.constant()))?;
+    let terms = terms.into_iter().rev();
+    Ok(terms.fold(last, |rest, f| Expr::app(f, rest)))
 }
 
 /// `p.toIntModuleExpr generation`: the denoted term, lightly preprocessed and internalized under the module's virtual parent.
 pub(super) fn to_int_module_expr(m: &mut LinearM<'_>, p: &RingPoly, generation: Nat) -> Res<Expr> {
-    let e = denote_as_int_module(m, &p.0)?;
+    let e = denote_as_int_module(m, p)?;
     let e = crate::grind::simp::preprocess_light(m.inner_mut(), e)?;
     crate::grind::internalize::internalize_impl(
         m.inner_mut(),
@@ -195,13 +188,13 @@ pub(super) fn to_int_module_expr(m: &mut LinearM<'_>, p: &RingPoly, generation: 
 /// `CommRing.Poly.denoteAsIntModuleExpr p`.
 #[lean_obj::lean_export("Lean.Grind.CommRing.Poly.denoteAsIntModuleExpr", boxed)]
 pub fn poly_denote_as_int_module_expr(m: &mut LinearM<'_>, p: LRingPoly) -> Res<Expr> {
-    denote_as_int_module(m, &p)
+    denote_as_int_module(m, &terms_of(&p))
 }
 
 /// `CommRing.Poly.toIntModuleExpr p generation`.
 #[lean_obj::lean_export("Lean.Grind.CommRing.Poly.toIntModuleExpr", boxed)]
 pub fn poly_to_int_module_expr(m: &mut LinearM<'_>, p: LRingPoly, generation: Nat) -> Res<Expr> {
-    to_int_module_expr(m, &RingPoly(p), generation)
+    to_int_module_expr(m, &terms_of(&p), generation)
 }
 
 /// `LinearM`'s instances (`LinearM.lean`): `MonadCanon`, `MonadRing` (the structure's ring, read

@@ -24,7 +24,7 @@ use crate::m;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::monad::MonadHandle;
 use lean_obj::{Int, Nat, Value};
-use lean_types::init::grind::ring::comm_solver::{Poly, PolyView};
+use lean_types::init::grind::ring::comm_solver::Poly;
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
@@ -44,6 +44,8 @@ use lean_types::monad::{GoalM, NonCommRingM, OrderM, RingM};
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
 use slean_base::number::Integer;
+use slean_base::ring::{Modulo, Poly as Polynomial};
+use slean_init::tactics::init::grind::ring::comm_solver::{lean_poly, poly_of, terms_of};
 use slean_meta_arena::grind::order::{self, Weight};
 use slean_meta_arena::grind::shared::shared;
 use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt};
@@ -126,31 +128,13 @@ pub fn is_forbidden_parent(parent: LOption<Expr>) -> bool {
 
 /// `split p`: `p ≤ 0` as `lhs ≤ rhs + c` with the positive monomials on the left.
 pub fn split(p: Poly) -> Prod<Poly, Prod<Poly, Int>> {
-    let (l, r, c) = split_rec(&p);
-    Prod::new(l, Prod::new(r, c))
+    let (l, r, c) = both_sides(&terms_of(&p));
+    Prod::new(lean_poly(&l), Prod::new(lean_poly(&r), c))
 }
 
-fn split_rec(p: &Poly) -> (Poly, Poly, Int) {
-    match p.view() {
-        PolyView::Add { k, v, p } => {
-            let (lhs, rhs, c) = split_rec(p);
-            if *k < Int::from_i64(0) {
-                (lhs, Poly::add(k.neg(), v.clone(), rhs), c)
-            } else {
-                (Poly::add(k.clone(), v.clone(), lhs), rhs, c)
-            }
-        }
-        PolyView::Num { k } => (
-            Poly::num(Int::from_i64(0)),
-            Poly::num(Int::from_i64(0)),
-            k.neg(),
-        ),
-        PolyView::_Phantom(..) => (
-            Poly::num(Int::from_i64(0)),
-            Poly::num(Int::from_i64(0)),
-            Int::from_i64(0),
-        ),
-    }
+fn both_sides(p: &Polynomial) -> (Polynomial, Polynomial, Int) {
+    let (l, r, c) = crate::sym::arith::norm::split_poly(None, p);
+    (l, r, Int::from(&-&c))
 }
 
 /// `mkRel s kind lhs rhs`.
@@ -638,24 +622,13 @@ pub fn mk_comm_ring_cnstr_q(
     else {
         return Ok(LOption::none());
     };
-    let Some(p) = crate::grind::arith::comm_ring::safe_poly::expr_to_poly_m_q(
-        m,
-        RingExpr::sub(lhs.clone(), rhs.clone()),
-    )?
-    .get()
-    .cloned() else {
+    let e = RingExpr::sub(lhs.clone(), rhs.clone());
+    let Some(p) = crate::grind::arith::comm_ring::safe_poly::to_poly_q(m, &e)? else {
         return Ok(LOption::none());
     };
-    let (lhs2, rhs2, k) = {
-        let r = split(p);
-        (
-            r.fst().clone(),
-            r.snd().fst().clone(),
-            r.snd().snd().clone(),
-        )
-    };
-    let lhs2 = crate::sym::arith::poly::poly_to_expr(&lhs2);
-    let rhs2 = crate::sym::arith::poly::poly_to_expr(&rhs2);
+    let (lhs2, rhs2, k) = both_sides(&p);
+    let lhs2 = crate::sym::arith::poly::poly_ring_expr(&lhs2);
+    let rhs2 = crate::sym::arith::poly::poly_ring_expr(&rhs2);
     let u = crate::sym::arith::denote_expr::denote_ring_expr(&mut RingArith(m), &lhs2)?;
     let u = crate::sym::sym_m::share_common(sym(m.inner_mut()), u)?;
     let v = crate::sym::arith::denote_expr::denote_ring_expr(&mut RingArith(m), &rhs2)?;
@@ -722,20 +695,11 @@ pub fn mk_non_comm_ring_cnstr_q(
     else {
         return Ok(LOption::none());
     };
-    let p = slean_init::tactics::init::grind::ring::comm_solver::to_poly_nc(RingExpr::sub(
-        lhs.clone(),
-        rhs.clone(),
-    ));
-    let (lhs2, rhs2, k) = {
-        let r = split(p);
-        (
-            r.fst().clone(),
-            r.snd().fst().clone(),
-            r.snd().snd().clone(),
-        )
-    };
-    let lhs2 = crate::sym::arith::poly::poly_to_expr(&lhs2);
-    let rhs2 = crate::sym::arith::poly::poly_to_expr(&rhs2);
+    let e = RingExpr::sub(lhs.clone(), rhs.clone());
+    let p = poly_of(&e, false, Modulo(None));
+    let (lhs2, rhs2, k) = both_sides(&p);
+    let lhs2 = crate::sym::arith::poly::poly_ring_expr(&lhs2);
+    let rhs2 = crate::sym::arith::poly::poly_ring_expr(&rhs2);
     let u = crate::sym::arith::denote_expr::denote_ring_expr(&mut NcRingArith(m), &lhs2)?;
     let u = crate::sym::sym_m::share_common(sym(m.inner_mut()), u)?;
     let v = crate::sym::arith::denote_expr::denote_ring_expr(&mut NcRingArith(m), &rhs2)?;
@@ -786,21 +750,18 @@ pub fn to_offset_term_comm_ring_q(m: &mut RingM<'_>, e: Expr) -> Res<LOption<Off
     else {
         return Ok(LOption::none());
     };
-    let Some(p) = crate::grind::arith::comm_ring::safe_poly::expr_to_poly_m_q(m, e.clone())?
-        .get()
-        .cloned()
-    else {
+    let Some(p) = crate::grind::arith::comm_ring::safe_poly::to_poly_q(m, &e)? else {
         return Ok(LOption::none());
     };
-    let k = crate::sym::arith::poly::poly_get_const(&p);
-    let p = slean_init::tactics::init::grind::ring::comm_solver::add_const(p, &k.neg());
+    let k = Int::from(p.constant());
+    let p = p.add_const(&-p.constant(), Modulo(None));
     let a = crate::sym::arith::denote_expr::denote_poly(&mut RingArith(m), &p)?;
     let a = crate::sym::sym_m::share_common(sym(m.inner_mut()), a)?;
     let h = crate::grind::arith::comm_ring::proof::mk_term_eq_proof(
         m,
         e,
         RingExpr::add(
-            crate::sym::arith::poly::poly_to_expr(&p),
+            crate::sym::arith::poly::poly_ring_expr(&p),
             RingExpr::int_cast(k.clone()),
         ),
     )?;
@@ -822,16 +783,16 @@ pub fn to_offset_term_non_comm_ring_q(
     else {
         return Ok(LOption::none());
     };
-    let p = slean_init::tactics::init::grind::ring::comm_solver::to_poly_nc(e.clone());
-    let k = crate::sym::arith::poly::poly_get_const(&p);
-    let p = slean_init::tactics::init::grind::ring::comm_solver::add_const(p, &k.neg());
+    let p = poly_of(&e, false, Modulo(None));
+    let k = Int::from(p.constant());
+    let p = p.add_const(&-p.constant(), Modulo(None));
     let a = crate::sym::arith::denote_expr::denote_poly(&mut NcRingArith(m), &p)?;
     let a = crate::sym::sym_m::share_common(sym(m.inner_mut()), a)?;
     let h = crate::grind::arith::comm_ring::proof::mk_non_comm_term_eq_proof(
         m,
         e,
         RingExpr::add(
-            crate::sym::arith::poly::poly_to_expr(&p),
+            crate::sym::arith::poly::poly_ring_expr(&p),
             RingExpr::int_cast(k.clone()),
         ),
     )?;

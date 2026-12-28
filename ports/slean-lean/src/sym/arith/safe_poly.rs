@@ -4,24 +4,23 @@
 //! degree.
 //!
 //! `PolyM` (`ReaderT PolyConfig (OptionT SymM)`) is a `PolyConfig` argument and an `Option`
-//! result here. Safe code over lean-types handles;
-//! its C entries are generated (by its `#[lean_export]` attributes).
+//! result here. A program that calls Lean's functions runs Lean's own code.
 
+use crate::core::rt::core_m::{Depth, max_rec_depth_error};
+use crate::grind::handles::called;
 use crate::sym::arith::eval_num::check_exp;
-use crate::sym::arith::poly::{poly_degree, poly_num_terms};
 use crate::sym::pattern::with_inc_rec_depth_sym;
 use crate::sym::sym_m::report_issue_if_verbose;
 use lean_obj::{Int, Nat};
-use lean_types::Option as LOption;
-use lean_types::init::grind::ring::comm_solver::{
-    Expr as RingExpr, ExprView, Mon, Poly, PolyView, Power,
-};
+use lean_types::init::grind::ring::comm_solver::{Expr as RingExpr, ExprView};
 use lean_types::lean::exception::Exception;
+use slean_base::heartbeats::{as_int, in_place, nat_abs};
+use slean_base::number::{Cut, Integer, Natural};
+use slean_base::ring::{BOTH_NEW, Modulo, Mon, Poly, Term};
 use slean_init::arith::init::data::int::basic::pow as int_pow;
+use slean_meta_arena::grind::comm_ring::beats;
 
 pub use lean_types::lean::meta::sym::arith::safe_poly::{PolyConfig, PolyConfigApi};
-use lean_types::monad::PolyM;
-
 use lean_types::monad::SymM;
 use lean_types::prelude::*;
 
@@ -40,19 +39,55 @@ macro_rules! tryp {
     };
 }
 
-/// `applyChar a` (private): `a` modulo the characteristic, if any.
-fn apply_char(cfg: &PolyConfig, a: Int) -> Int {
-    match cfg.char_q().get() {
-        Some(c) => a.emod(&Int::of_nat(&c.clone())),
-        None => a,
+/// `PolyConfig`
+#[derive(Clone, Debug)]
+pub struct Config {
+    /// `char?`
+    pub char: Option<Natural>,
+    /// `semiring`
+    pub semiring: bool,
+    /// `commutative`
+    pub commutative: bool,
+    /// `maxTerms?`
+    pub max_terms: Option<Natural>,
+    /// `maxDegree?`
+    pub max_degree: Option<Natural>,
+}
+
+impl Config {
+    /// `{ char? }`
+    pub fn of_char(char: Option<Natural>) -> Config {
+        Config {
+            char,
+            semiring: false,
+            commutative: true,
+            max_terms: None,
+            max_degree: None,
+        }
+    }
+
+    pub fn of(cfg: &PolyConfig) -> Config {
+        let number = |n: &lean_types::Option<Nat>| n.get().map(Natural::from);
+        Config {
+            char: number(cfg.char_q()),
+            semiring: cfg.semiring(),
+            commutative: cfg.commutative(),
+            max_terms: number(cfg.max_terms_q()),
+            max_degree: number(cfg.max_degree_q()),
+        }
+    }
+
+    /// The characteristic, by which each operation goes.
+    pub fn modulo(&self) -> Modulo<'_> {
+        Modulo(self.char.as_ref())
     }
 }
 
 /// `checkBudget p` (private): a failure, with an issue, when `p` exceeds the budget.
-fn check_budget(s: &mut SymM<'_>, cfg: &PolyConfig, p: &Poly) -> PolyRes<()> {
-    if let Some(max_terms) = cfg.max_terms_q().get() {
-        let n = poly_num_terms(p);
-        if &n > max_terms {
+fn check_budget(s: &mut SymM<'_>, cfg: &Config, p: &Poly) -> PolyRes<()> {
+    if let Some(max_terms) = &cfg.max_terms {
+        let n = Natural::from(p.length());
+        if n > *max_terms {
             let msg = crate::m!(format!(
                 "polynomial with {n} monomials exceeds threshold `(sym.arith.maxTerms := {max_terms})`"
             ));
@@ -60,131 +95,97 @@ fn check_budget(s: &mut SymM<'_>, cfg: &PolyConfig, p: &Poly) -> PolyRes<()> {
             return Ok(None);
         }
     }
-    if let Some(max_degree) = cfg.max_degree_q().get() {
-        let d = poly_degree(p);
-        if &d > max_degree {
-            let msg = crate::m!(format!(
-                "polynomial of degree {d} exceeds threshold `(sym.arith.maxDegree := {max_degree})`"
-            ));
-            report_issue_if_verbose(s, msg)?;
-            return Ok(None);
-        }
-    }
-    Ok(Some(()))
+    check_degree(s, cfg, &p.degree())
 }
 
-/// `addConst p k`.
-pub fn add_const(cfg: &PolyConfig, p: Poly, k: &Int) -> Poly {
-    match cfg.char_q().get() {
-        Some(c) => {
-            slean_init::tactics::init::grind::ring::comm_solver::add_const_c(p, k, c.clone())
-        }
-        None => slean_init::tactics::init::grind::ring::comm_solver::add_const(p, k),
-    }
-}
-
-/// `mulConst k p`.
-pub fn mul_const(cfg: &PolyConfig, k: &Int, p: Poly) -> Poly {
-    match cfg.char_q().get() {
-        Some(c) => {
-            slean_init::tactics::init::grind::ring::comm_solver::mul_const_c(k, p, c.clone())
-        }
-        None => slean_init::tactics::init::grind::ring::comm_solver::mul_const(k, p),
-    }
+/// The second half of `checkBudget`, and `mkPowVar`'s test.
+fn check_degree(s: &mut SymM<'_>, cfg: &Config, d: &Natural) -> PolyRes<()> {
+    let Some(max_degree) = cfg.max_degree.as_ref().filter(|max| d > max) else {
+        return Ok(Some(()));
+    };
+    let msg = crate::m!(format!(
+        "polynomial of degree {d} exceeds threshold `(sym.arith.maxDegree := {max_degree})`"
+    ));
+    report_issue_if_verbose(s, msg)?;
+    Ok(None)
 }
 
 /// `mulMon k m p`.
-pub fn mul_mon(cfg: &PolyConfig, k: &Int, m: Mon, p: Poly) -> Poly {
-    match (cfg.commutative(), cfg.char_q().get()) {
-        (true, None) => slean_init::tactics::init::grind::ring::comm_solver::mul_mon(k, m, p),
-        (true, Some(c)) => {
-            slean_init::tactics::init::grind::ring::comm_solver::mul_mon_c(k, m, p, c.clone())
-        }
-        (false, None) => slean_init::tactics::init::grind::ring::comm_solver::mul_mon_nc(k, m, p),
-        (false, Some(c)) => {
-            slean_init::tactics::init::grind::ring::comm_solver::mul_mon_c_nc(k, m, p, c.clone())
-        }
+fn mul_mon(cfg: &Config, k: &Integer, m: &Mon, p: &Poly) -> Poly {
+    if cfg.commutative {
+        p.mul_mon(k, m, cfg.modulo())
+    } else {
+        p.mul_mon_nc(k, m, cfg.modulo())
     }
 }
 
+/// `withIncRecDepth`'s exception, if a recursion of `steps` steps and the last one gets to the limit from here.
+pub fn check_depth(s: &mut SymM<'_>, steps: usize) -> Res<()> {
+    let ctx = s.inner().inner().ctx();
+    let depth = Depth::of_recursion(ctx);
+    if depth.limit != u32::MAX && (depth.limit - depth.here) as usize <= steps {
+        return Err(max_rec_depth_error(ctx.r#ref().clone()));
+    }
+    Ok(())
+}
+
 /// `combineCore p₁ p₂` (private): the sum of two polynomials.
-fn combine_core(s: &mut SymM<'_>, cfg: &PolyConfig, p1: &Poly, p2: &Poly) -> Res<Poly> {
-    with_inc_rec_depth_sym(s, |s| match (p1.view(), p2.view()) {
-        (PolyView::Num { k: k1 }, PolyView::Num { k: k2 }) => {
-            Ok(Poly::num(apply_char(cfg, k1.add(k2))))
-        }
-        (PolyView::Num { k: k1 }, PolyView::Add { .. }) => Ok(add_const(cfg, p2.clone(), k1)),
-        (PolyView::Add { .. }, PolyView::Num { k: k2 }) => Ok(add_const(cfg, p1.clone(), k2)),
-        (
-            PolyView::Add {
-                k: k1,
-                v: m1,
-                p: q1,
-            },
-            PolyView::Add {
-                k: k2,
-                v: m2,
-                p: q2,
-            },
-        ) => match slean_init::tactics::init::grind::ring::comm_solver::grevlex(m1, m2) {
-            1 => {
-                let k = apply_char(cfg, k1.add(k2));
-                if k == Int::from_i64(0) {
-                    combine_core(s, cfg, q1, q2)
-                } else {
-                    let r = combine_core(s, cfg, q1, q2)?;
-                    Ok(Poly::add(k, m1.clone(), r))
-                }
-            }
-            2 => {
-                let r = combine_core(s, cfg, q1, p2)?;
-                Ok(Poly::add(k1.clone(), m1.clone(), r))
-            }
-            _ => {
-                let r = combine_core(s, cfg, p1, q2)?;
-                Ok(Poly::add(k2.clone(), m2.clone(), r))
-            }
-        },
-        _ => unreachable!(),
-    })
+fn combine_core(s: &mut SymM<'_>, cfg: &Config, p1: &Poly, p2: &Poly) -> Res<(Poly, usize)> {
+    // (most sums are of polynomials that were made for them)
+    let (p, steps) = p1.combine_fuel(p2, cfg.modulo(), Cut::new(None), BOTH_NEW);
+    called(beats::sum(steps));
+    check_depth(s, steps)?;
+    Ok((p, steps))
 }
 
 /// `combine p₁ p₂`: the sum, within the budget.
-pub fn combine(s: &mut SymM<'_>, cfg: &PolyConfig, p1: &Poly, p2: &Poly) -> PolyRes<Poly> {
-    let p = combine_core(s, cfg, p1, p2)?;
+pub fn combine(s: &mut SymM<'_>, cfg: &Config, p1: &Poly, p2: &Poly) -> PolyRes<Poly> {
+    let (p, _) = combine_core(s, cfg, p1, p2)?;
     tryp!(check_budget(s, cfg, &p));
     Ok(Some(p))
 }
 
 /// `mul p₁ p₂`: the product, within the budget.
-pub fn mul(s: &mut SymM<'_>, cfg: &PolyConfig, p1: &Poly, p2: &Poly) -> PolyRes<Poly> {
-    mul_go(s, cfg, p2, p1, Poly::num(Int::from_i64(0)))
+pub fn mul(s: &mut SymM<'_>, cfg: &Config, p1: &Poly, p2: &Poly) -> PolyRes<Poly> {
+    mul_go(
+        s,
+        cfg,
+        p2,
+        p1.terms(),
+        p1.constant(),
+        Poly::num(Integer::ZERO),
+    )
 }
 
-/// `mul.go p₁ acc`.
-fn mul_go(s: &mut SymM<'_>, cfg: &PolyConfig, p2: &Poly, p1: &Poly, acc: Poly) -> PolyRes<Poly> {
-    with_inc_rec_depth_sym(s, |s| match p1.view() {
-        PolyView::Num { k } => {
-            let q = mul_const(cfg, k, p2.clone());
-            combine(s, cfg, &acc, &q)
-        }
-        PolyView::Add { k, v: m, p: q1 } => {
-            crate::env::core_m_ops::check_system(
-                s.inner_mut().inner_mut(),
-                lean_obj::LString::new("sym arith poly"),
-            )?;
-            let q = mul_mon(cfg, k, m.clone(), p2.clone());
-            let acc = tryp!(combine(s, cfg, &acc, &q));
-            mul_go(s, cfg, p2, q1, acc)
-        }
-        PolyView::_Phantom(..) => unreachable!(),
+/// `mul.go p₁ acc`, `p₁` the terms `ts` and the constant `last`.
+fn mul_go(
+    s: &mut SymM<'_>,
+    cfg: &Config,
+    p2: &Poly,
+    ts: &[Term],
+    last: &Integer,
+    acc: Poly,
+) -> PolyRes<Poly> {
+    with_inc_rec_depth_sym(s, |s| {
+        let Some(((k, m), ts)) = ts.split_first() else {
+            called(beats::SAFE);
+            let last = in_place(|| p2.mul_const(last, cfg.modulo()));
+            return combine(s, cfg, &acc, &last);
+        };
+        crate::env::core_m_ops::check_system(
+            s.inner_mut().inner_mut(),
+            lean_obj::LString::new("sym arith poly"),
+        )?;
+        called(beats::times(cfg.char.is_some()));
+        let acc = tryp!(combine(s, cfg, &acc, &mul_mon(cfg, k, m, p2)));
+        mul_go(s, cfg, p2, ts, last, acc)
     })
 }
 
 /// `powComm p k` (private).
-fn pow_comm(s: &mut SymM<'_>, cfg: &PolyConfig, p: &Poly, k: &Nat) -> PolyRes<Poly> {
+fn pow_comm(s: &mut SymM<'_>, cfg: &Config, p: &Poly, k: &Nat) -> PolyRes<Poly> {
     with_inc_rec_depth_sym(s, |s| match k.to_u64() {
-        Some(0) => Ok(Some(Poly::num(Int::from_i64(1)))),
+        Some(0) => Ok(Some(Poly::num(Integer::ONE))),
         Some(1) => Ok(Some(p.clone())),
         Some(2) => mul(s, cfg, p, p),
         _ => {
@@ -195,9 +196,9 @@ fn pow_comm(s: &mut SymM<'_>, cfg: &PolyConfig, p: &Poly, k: &Nat) -> PolyRes<Po
 }
 
 /// `powNC p k` (private).
-fn pow_nc(s: &mut SymM<'_>, cfg: &PolyConfig, p: &Poly, k: &Nat) -> PolyRes<Poly> {
+fn pow_nc(s: &mut SymM<'_>, cfg: &Config, p: &Poly, k: &Nat) -> PolyRes<Poly> {
     with_inc_rec_depth_sym(s, |s| match k.to_u64() {
-        Some(0) => Ok(Some(Poly::num(Int::from_i64(1)))),
+        Some(0) => Ok(Some(Poly::num(Integer::ONE))),
         Some(1) => Ok(Some(p.clone())),
         _ => {
             let q = tryp!(pow_nc(s, cfg, p, &k.sub(&Nat::small(1))));
@@ -207,40 +208,40 @@ fn pow_nc(s: &mut SymM<'_>, cfg: &PolyConfig, p: &Poly, k: &Nat) -> PolyRes<Poly
 }
 
 /// `pow p k`.
-pub fn pow(s: &mut SymM<'_>, cfg: &PolyConfig, p: &Poly, k: &Nat) -> PolyRes<Poly> {
-    if cfg.commutative() {
+pub fn pow(s: &mut SymM<'_>, cfg: &Config, p: &Poly, k: &Nat) -> PolyRes<Poly> {
+    if cfg.commutative {
         pow_comm(s, cfg, p, k)
     } else {
         pow_nc(s, cfg, p, k)
     }
 }
 
+/// `x ^ k`
+fn power_of_var(x: &Nat, k: &Nat) -> Poly {
+    called(beats::SAFE);
+    Poly::power(x.into(), k.into())
+}
+
+/// `ofVar x`
+pub fn poly_of_var(x: &Nat) -> Poly {
+    power_of_var(x, &Nat::small(1))
+}
+
 /// `mkPowVar x k` (private): `x^k`, within the degree budget.
-fn mk_pow_var(s: &mut SymM<'_>, cfg: &PolyConfig, x: &Nat, k: &Nat) -> PolyRes<Poly> {
-    if let Some(max_degree) = cfg.max_degree_q().get()
-        && k > max_degree
-    {
-        let msg = crate::m!(format!(
-            "polynomial of degree {k} exceeds threshold `(sym.arith.maxDegree := {max_degree})`"
-        ));
-        report_issue_if_verbose(s, msg)?;
-        return Ok(None);
-    }
-    Ok(Some(
-        slean_init::tactics::init::grind::ring::comm_solver::of_mon(Mon::mult(
-            Power::mk(x.clone(), k.clone()),
-            Mon::unit(),
-        )),
-    ))
+fn mk_pow_var(s: &mut SymM<'_>, cfg: &Config, x: &Nat, k: &Nat) -> PolyRes<Poly> {
+    tryp!(check_degree(s, cfg, &k.into()));
+    Ok(Some(power_of_var(x, k)))
 }
 
 /// `numNode n`.
-pub fn num_node(cfg: &PolyConfig, n: &Int) -> Poly {
-    if cfg.semiring() {
-        Poly::num(Int::of_nat(&n.nat_abs()))
+pub fn num_node(cfg: &Config, n: &Int) -> Poly {
+    let n = Integer::from(n);
+    called(beats::SAFE);
+    Poly::new_num(if cfg.semiring {
+        as_int(nat_abs(&n)).clone().into()
     } else {
-        Poly::num(apply_char(cfg, n.clone()))
-    }
+        cfg.modulo().of(n)
+    })
 }
 
 /// `checkExp' k`: `checkExp k` in `PolyM` (its reader unused).
@@ -252,221 +253,69 @@ fn check_exp_prime(
 }
 
 /// `powNode.numPow n`.
-fn num_pow(s: &mut SymM<'_>, cfg: &PolyConfig, n: &Int, k: &Nat) -> PolyRes<Poly> {
+fn num_pow(s: &mut SymM<'_>, cfg: &Config, n: &Int, k: &Nat) -> PolyRes<Poly> {
     tryp!(check_exp_prime(s, k));
-    if cfg.semiring() {
-        Ok(Some(Poly::num(Int::of_nat(&slean_rt::nat::pow(
-            &n.nat_abs(),
-            k,
-        )))))
+    if cfg.semiring {
+        let power = slean_rt::nat::pow(&n.nat_abs(), k);
+        Ok(Some(Poly::num(Natural::from(&power).into())))
     } else {
-        Ok(Some(Poly::num(apply_char(cfg, int_pow(n, k)))))
+        let power = Integer::from(&int_pow(n, k));
+        Ok(Some(Poly::num(cfg.modulo().of(power))))
     }
 }
 
 /// `powNode a pa k`: the polynomial of `a^k`, `pa` being `a`'s.
-pub fn pow_node(
-    s: &mut SymM<'_>,
-    cfg: &PolyConfig,
-    a: &RingExpr,
-    pa: &Poly,
-    k: &Nat,
-) -> PolyRes<Poly> {
+pub fn pow_node(s: &mut SymM<'_>, cfg: &Config, a: &RingExpr, pa: &Poly, k: &Nat) -> PolyRes<Poly> {
     if k.is_zero() {
-        return Ok(Some(Poly::num(Int::from_i64(1))));
+        return Ok(Some(Poly::num(Integer::ONE)));
     }
     match a.view() {
         ExprView::Num { k: n } | ExprView::IntCast { k: n } => num_pow(s, cfg, n, k),
-        ExprView::NatCast { k: n } => num_pow(s, cfg, &Int::of_nat(&n.clone()), k),
+        ExprView::NatCast { k: n } => num_pow(s, cfg, &Int::of_nat(n), k),
         ExprView::Var { i: x } => mk_pow_var(s, cfg, x, k),
         _ => pow(s, cfg, pa, k),
     }
 }
 
-/// `toPolyRing e` (private).
-fn to_poly_ring(s: &mut SymM<'_>, cfg: &PolyConfig, e: &RingExpr) -> PolyRes<Poly> {
-    match e.view() {
-        ExprView::IntCast { k: n } | ExprView::Num { k: n } => {
-            Ok(Some(Poly::num(apply_char(cfg, n.clone()))))
+/// `toPoly? e`: the polynomial of `e`, within the budget (`toPolyRing` and `toPolySemiring`, private).
+pub fn to_poly_q(s: &mut SymM<'_>, cfg: &Config, e: &RingExpr) -> PolyRes<Poly> {
+    let negated = |p: Poly| {
+        called(beats::SAFE);
+        in_place(|| p.mul_const(&Integer::from(-1), cfg.modulo()))
+    };
+    Ok(Some(match e.view() {
+        // (a semiring has none of these)
+        ExprView::Sub { .. } | ExprView::Neg { .. } | ExprView::IntCast { .. } if cfg.semiring => {
+            Poly::num(Integer::ZERO)
         }
-        ExprView::NatCast { k: n } => Ok(Some(Poly::num(apply_char(cfg, Int::of_nat(&n.clone()))))),
-        ExprView::Var { i: x } => Ok(Some(
-            slean_init::tactics::init::grind::ring::comm_solver::poly_of_var(x.clone()),
-        )),
+        ExprView::IntCast { k: n } | ExprView::Num { k: n } => num_node(cfg, n),
+        ExprView::NatCast { k: n } => num_node(cfg, &Int::of_nat(n)),
+        ExprView::Var { i: x } => poly_of_var(x),
         ExprView::Add { a, b } => {
-            let pa = tryp!(to_poly_ring(s, cfg, a));
-            let pb = tryp!(to_poly_ring(s, cfg, b));
-            combine(s, cfg, &pa, &pb)
+            let pa = tryp!(to_poly_q(s, cfg, a));
+            let pb = tryp!(to_poly_q(s, cfg, b));
+            return combine(s, cfg, &pa, &pb);
         }
         ExprView::Mul { a, b } => {
-            let pa = tryp!(to_poly_ring(s, cfg, a));
-            let pb = tryp!(to_poly_ring(s, cfg, b));
-            mul(s, cfg, &pa, &pb)
+            let pa = tryp!(to_poly_q(s, cfg, a));
+            let pb = tryp!(to_poly_q(s, cfg, b));
+            return mul(s, cfg, &pa, &pb);
         }
-        ExprView::Neg { a } => {
-            let pa = tryp!(to_poly_ring(s, cfg, a));
-            Ok(Some(mul_const(cfg, &Int::from_i64(-1), pa)))
-        }
+        ExprView::Neg { a } => negated(tryp!(to_poly_q(s, cfg, a))),
         ExprView::Sub { a, b } => {
-            let pa = tryp!(to_poly_ring(s, cfg, a));
-            let pb = tryp!(to_poly_ring(s, cfg, b));
-            let nb = mul_const(cfg, &Int::from_i64(-1), pb);
-            combine(s, cfg, &pa, &nb)
+            let pa = tryp!(to_poly_q(s, cfg, a));
+            let pb = tryp!(to_poly_q(s, cfg, b));
+            return combine(s, cfg, &pa, &negated(pb));
         }
-        ExprView::Pow { a, k } => {
-            if k.is_zero() {
-                return Ok(Some(Poly::num(Int::from_i64(1))));
+        ExprView::Pow { k, .. } if k.is_zero() => Poly::num(Integer::ONE),
+        ExprView::Pow { a, k } => match a.view() {
+            ExprView::Num { k: n } => return num_pow(s, cfg, n, k),
+            ExprView::Var { i: x } => return mk_pow_var(s, cfg, x, k),
+            _ => {
+                let pa = tryp!(to_poly_q(s, cfg, a));
+                return pow(s, cfg, &pa, k);
             }
-            match a.view() {
-                ExprView::Num { k: n } => {
-                    tryp!(check_exp_prime(s, k));
-                    Ok(Some(Poly::num(apply_char(cfg, int_pow(n, k)))))
-                }
-                ExprView::Var { i: x } => mk_pow_var(s, cfg, x, k),
-                _ => {
-                    let pa = tryp!(to_poly_ring(s, cfg, a));
-                    pow(s, cfg, &pa, k)
-                }
-            }
-        }
+        },
         ExprView::_Phantom(..) => unreachable!(),
-    }
-}
-
-/// `toPolySemiring e` (private).
-fn to_poly_semiring(s: &mut SymM<'_>, cfg: &PolyConfig, e: &RingExpr) -> PolyRes<Poly> {
-    match e.view() {
-        ExprView::Num { k: n } => Ok(Some(Poly::num(Int::of_nat(&n.nat_abs())))),
-        ExprView::NatCast { k: n } => Ok(Some(Poly::num(Int::of_nat(&n.clone())))),
-        ExprView::Var { i: x } => Ok(Some(
-            slean_init::tactics::init::grind::ring::comm_solver::poly_of_var(x.clone()),
-        )),
-        ExprView::Add { a, b } => {
-            let pa = tryp!(to_poly_semiring(s, cfg, a));
-            let pb = tryp!(to_poly_semiring(s, cfg, b));
-            combine(s, cfg, &pa, &pb)
-        }
-        ExprView::Mul { a, b } => {
-            let pa = tryp!(to_poly_semiring(s, cfg, a));
-            let pb = tryp!(to_poly_semiring(s, cfg, b));
-            mul(s, cfg, &pa, &pb)
-        }
-        ExprView::Pow { a, k } => {
-            if k.is_zero() {
-                return Ok(Some(Poly::num(Int::from_i64(1))));
-            }
-            match a.view() {
-                ExprView::Num { k: n } => {
-                    tryp!(check_exp_prime(s, k));
-                    Ok(Some(Poly::num(Int::of_nat(&slean_rt::nat::pow(
-                        &n.nat_abs(),
-                        k,
-                    )))))
-                }
-                ExprView::Var { i: x } => mk_pow_var(s, cfg, x, k),
-                _ => {
-                    let pa = tryp!(to_poly_semiring(s, cfg, a));
-                    pow(s, cfg, &pa, k)
-                }
-            }
-        }
-        ExprView::Sub { .. } | ExprView::Neg { .. } | ExprView::IntCast { .. } => {
-            Ok(Some(Poly::num(Int::from_i64(0))))
-        }
-        ExprView::_Phantom(..) => unreachable!(),
-    }
-}
-
-/// `toPoly? e`: the polynomial of `e`, within the budget.
-pub fn to_poly_q(s: &mut SymM<'_>, cfg: &PolyConfig, e: &RingExpr) -> PolyRes<Poly> {
-    if cfg.semiring() {
-        to_poly_semiring(s, cfg, e)
-    } else {
-        to_poly_ring(s, cfg, e)
-    }
-}
-
-// ----- C entries (the compiled signatures' argument forms, in `PolyM`)
-
-/// The configuration and the `SymM` layer of a `PolyM` handle.
-fn split<'b, 'a>(m: &'b mut PolyM<'a>) -> (PolyConfig, &'b mut SymM<'a>) {
-    let cfg = m.ctx().clone();
-    (cfg, m.inner_mut())
-}
-
-/// `addConst p k`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Arith.SafePoly.addConst", boxed, red_arg(x0, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
-pub fn entry_add_const(m: &mut PolyM<'_>, p: Poly, k: &Int) -> Res<LOption<Poly>> {
-    let (cfg, _) = split(m);
-    Ok(LOption::some(add_const(&cfg, p, k)))
-}
-
-/// `mulConst k p`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Arith.SafePoly.mulConst", boxed, red_arg(x0 borrowed, x1, x2 borrowed, void), red_arg_boxed)]
-pub fn entry_mul_const(m: &mut PolyM<'_>, k: &Int, p: Poly) -> Res<LOption<Poly>> {
-    let (cfg, _) = split(m);
-    Ok(LOption::some(mul_const(&cfg, k, p)))
-}
-
-/// `mulMon k m p`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Arith.SafePoly.mulMon", boxed, red_arg(x0 borrowed, x1, x2, x3 borrowed, void), red_arg_boxed)]
-pub fn entry_mul_mon(m: &mut PolyM<'_>, k: &Int, mon: Mon, p: Poly) -> Res<LOption<Poly>> {
-    let (cfg, _) = split(m);
-    Ok(LOption::some(mul_mon(&cfg, k, mon, p)))
-}
-
-/// `combine p₁ p₂`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Arith.SafePoly.combine", boxed)]
-pub fn entry_combine(m: &mut PolyM<'_>, p1: Poly, p2: Poly) -> Res<LOption<Poly>> {
-    let (cfg, s) = split(m);
-    Ok(LOption::from_option(combine(s, &cfg, &p1, &p2)?))
-}
-
-/// `mul p₁ p₂`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Arith.SafePoly.mul", boxed)]
-pub fn entry_mul(m: &mut PolyM<'_>, p1: Poly, p2: Poly) -> Res<LOption<Poly>> {
-    let (cfg, s) = split(m);
-    Ok(LOption::from_option(mul(s, &cfg, &p1, &p2)?))
-}
-
-/// `pow p k`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Arith.SafePoly.pow", boxed)]
-pub fn entry_pow(m: &mut PolyM<'_>, p: Poly, k: &Nat) -> Res<LOption<Poly>> {
-    let (cfg, s) = split(m);
-    Ok(LOption::from_option(pow(s, &cfg, &p, k)?))
-}
-
-/// `numNode n`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Arith.SafePoly.numNode", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
-pub fn entry_num_node(m: &mut PolyM<'_>, n: Int) -> Res<LOption<Poly>> {
-    let (cfg, _) = split(m);
-    Ok(LOption::some(num_node(&cfg, &n)))
-}
-
-/// `powNode a pa k`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Arith.SafePoly.powNode", boxed)]
-pub fn entry_pow_node(m: &mut PolyM<'_>, a: RingExpr, pa: Poly, k: Nat) -> Res<LOption<Poly>> {
-    let (cfg, s) = split(m);
-    Ok(LOption::from_option(pow_node(s, &cfg, &a, &pa, &k)?))
-}
-
-/// `toPoly? e`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Arith.toPoly?", boxed)]
-pub fn entry_to_poly_q(m: &mut PolyM<'_>, e: RingExpr) -> Res<LOption<Poly>> {
-    let (cfg, s) = split(m);
-    Ok(LOption::from_option(to_poly_q(s, &cfg, &e)?))
-}
-
-/// `PolyM.run x cfg`: the `PolyM` action `x` (a compiled closure) run with the configuration
-/// `cfg`, `none` when it fails.
-#[lean_obj::lean_export("Lean.Meta.Sym.Arith.PolyM.run", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
-pub fn entry_poly_m_run(
-    s: &mut SymM<'_>,
-    x: lean_obj::Obj,
-    cfg: PolyConfig,
-) -> Res<LOption<lean_obj::Obj>> {
-    <lean_obj::closure::Closure as lean_obj::Value>::from_obj(x)
-        .into_call(s, vec![cfg.into_obj()])
-        .map(LOption::from_obj)
-        .map_err(Exception::from_obj)
+    }))
 }

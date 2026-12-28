@@ -13,7 +13,6 @@ pub mod pp;
 pub mod proof;
 pub mod propagate_eq;
 pub mod reify;
-pub(crate) mod ring_poly;
 pub mod search;
 pub(crate) mod store;
 pub mod struct_id;

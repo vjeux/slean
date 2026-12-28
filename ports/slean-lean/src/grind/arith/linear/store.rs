@@ -225,10 +225,7 @@ impl Solver for Linear {
             part.objs().for_each(&mut *f);
             all.extend(part.all());
         }
-        each(all, |c| {
-            c.given().into_iter().for_each(|g| g.objs(f));
-            c.ring_poly().into_iter().for_each(|p| f(p.0.obj()));
-        });
+        each(all, |c| c.given().into_iter().for_each(|g| g.objs(f)));
     }
 }
 

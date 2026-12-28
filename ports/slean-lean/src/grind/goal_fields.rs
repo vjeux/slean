@@ -194,7 +194,7 @@ pub(crate) fn take_up(goal: Goal) -> Goal {
     // (each solver's constraints are what they were, or are made of its fields when somebody asks)
     if let Some(of) = store_in(gs.enode_map()) {
         (made.order, made.linear) = (of.order.clone(), of.linear.clone());
-        made.cutsat = of.cutsat.clone();
+        (made.cutsat, made.ring) = (of.cutsat.clone(), of.ring.clone());
         made.take_solvers_up(gs.sstates().as_slice());
     }
     if let Some(kept) = kept {
@@ -367,12 +367,18 @@ impl EGraphSlot {
 
     /// Whether a solver has something that its fields haven't.
     fn solvers_are_behind(&self) -> bool {
-        self.order.is_behind() || self.linear.is_behind() || self.cutsat.is_behind()
+        self.order.is_behind()
+            || self.linear.is_behind()
+            || self.cutsat.is_behind()
+            || self.ring.is_behind()
     }
 
     /// Whether the solvers' fields in `gs` are as the store left them.
     fn solvers_hold(&self, s: &[Obj]) -> bool {
-        self.order.holds(order_in(s)) && self.linear.holds(s) && self.cutsat.holds(s)
+        self.order.holds(order_in(s))
+            && self.linear.holds(s)
+            && self.cutsat.holds(s)
+            && self.ring.holds(s)
     }
 
     /// Forgets what Lean's code changed of the solvers' fields.
@@ -380,6 +386,7 @@ impl EGraphSlot {
         self.order.take_up(order_in(states));
         self.linear.take_up(states);
         self.cutsat.take_up(states);
+        self.ring.take_up(states);
     }
 
     /// The solvers' fields, brought up to the store.
@@ -387,6 +394,7 @@ impl EGraphSlot {
         self.fill_order(gs);
         self.linear.fill(gs);
         self.cutsat.fill(gs);
+        self.ring.fill(gs);
     }
 
     /// The order solver's fields, brought up to the store.

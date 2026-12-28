@@ -8,18 +8,18 @@
 
 use crate::grind::arith::comm_ring::ring_m::{check_coeff_dvd, get_comm_ring, no_zero_divisors};
 use crate::grind::handles::Res;
-use crate::m;
 use crate::sym::arith::safe_poly as sym_poly;
-use crate::sym::arith::safe_poly::{PolyConfig, PolyConfigApi};
-use lean_obj::{Int, Nat};
-use lean_types::init::grind::ring::comm_solver::{Mon, MonView, Poly, PolyView};
-use lean_types::lean::meta::sym::arith::poly::{SPolResult, SPolResultApi};
-use lean_types::lean::meta::tactic::grind::arith::comm_ring::safe_poly::{
-    SimpResult, SimpResultApi,
-};
+use crate::sym::arith::safe_poly::Config;
+use crate::sym::arith::var_rename::vars_of_poly;
+use lean_obj::Nat;
+use lean_types::Option as LOption;
+use lean_types::init::grind::ring::comm_solver::Expr as RingExpr;
+use lean_types::lean::meta::sym::arith::types::{CommRingApi, RingApi};
 use lean_types::monad::{GoalM, RingM};
 use lean_types::prelude::*;
-use lean_types::{Option as LOption, Prod};
+use slean_base::heartbeats::as_int;
+use slean_base::number::{Cut, Integer, Natural};
+use slean_base::ring::{Poly, Rewritten, Spol};
 
 names! {
     INV_INV = "Inv.inv";
@@ -43,115 +43,29 @@ pub fn nonzero_char_q(m: &mut RingM<'_>) -> Res<LOption<Nat>> {
 }
 
 /// `runPoly`'s configuration: `{ char? := (← nonzeroChar?) }`.
-fn poly_config(m: &mut RingM<'_>) -> Res<PolyConfig> {
-    let ch = nonzero_char_q(m)?;
-    Ok(PolyConfig::mk(
-        ch,
-        false,
-        true,
-        LOption::none(),
-        LOption::none(),
-    ))
+pub(super) fn poly_config(m: &mut RingM<'_>) -> Res<Config> {
+    let c = nonzero_char_q(m)?;
+    Ok(Config::of_char(c.get().map(Natural::from)))
 }
 
-/// `runPoly!`'s failure.
-fn poly_failed<T>(m: &mut RingM<'_>) -> Res<T> {
-    crate::grind::handles::throw_error(
-        goal(m),
-        m!("`grind` internal error, polynomial computation failed"),
-    )
-}
-
-/// `Expr.toPolyM? e`.
-#[lean_obj::lean_export("Lean.Grind.CommRing.Expr.toPolyM?", boxed)]
-pub fn expr_to_poly_m_q(
-    m: &mut RingM<'_>,
-    e: lean_types::init::grind::ring::comm_solver::Expr,
-) -> Res<LOption<Poly>> {
+/// `e.toPolyM?`
+pub fn to_poly_q(m: &mut RingM<'_>, e: &RingExpr) -> Res<Option<Poly>> {
     let cfg = poly_config(m)?;
-    let r = sym_poly::to_poly_q(crate::grind::handles::sym(goal(m)), &cfg, &e)?;
-    Ok(LOption::from_option(r))
+    sym_poly::to_poly_q(crate::grind::handles::sym(goal(m)), &cfg, e)
 }
 
-/// `Poly.mulConstM p k`.
-#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.mulConstM", boxed)]
-pub fn poly_mul_const_m(m: &mut RingM<'_>, p: Poly, k: &Int) -> Res<Poly> {
-    let cfg = poly_config(m)?;
-    Ok(sym_poly::mul_const(&cfg, k, p))
-}
-
-/// `Poly.mulMonM p k m`.
-#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.mulMonM", boxed)]
-pub fn poly_mul_mon_m(m: &mut RingM<'_>, p: Poly, k: &Int, mon: Mon) -> Res<Poly> {
-    let cfg = poly_config(m)?;
-    Ok(sym_poly::mul_mon(&cfg, k, mon, p))
-}
-
-/// `Poly.mulM p₁ p₂`.
-#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.mulM", lends = [0, 1], boxed)]
-pub fn poly_mul_m(m: &mut RingM<'_>, p1: &Poly, p2: &Poly) -> Res<Poly> {
-    let cfg = poly_config(m)?;
-    match sym_poly::mul(crate::grind::handles::sym(goal(m)), &cfg, p1, p2)? {
-        Some(p) => Ok(p),
-        None => poly_failed(m),
+/// `p₁.spolM p₂`: the S-polynomial of two that have a leading term, `None` where one has none (Lean asks for nothing then).
+pub(super) fn spol_m(m: &mut RingM<'_>, p1: &Poly, p2: &Poly) -> Res<Option<Spol>> {
+    if p1.as_num().is_some() || p2.as_num().is_some() {
+        return Ok(None);
     }
-}
-
-/// `Poly.combineM p₁ p₂`.
-#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.combineM", lends = [0, 1], boxed)]
-pub fn poly_combine_m(m: &mut RingM<'_>, p1: &Poly, p2: &Poly) -> Res<Poly> {
     let cfg = poly_config(m)?;
-    match sym_poly::combine(crate::grind::handles::sym(goal(m)), &cfg, p1, p2)? {
-        Some(p) => Ok(p),
-        None => poly_failed(m),
+    let spol = p1.spol(p2, cfg.modulo(), Cut::new(None));
+    // (`combineM` recurses with each step)
+    if let Some(s) = &spol {
+        sym_poly::check_depth(crate::grind::handles::sym(goal(m)), s.steps)?;
     }
-}
-
-/// Lean's `/` on `Int` (`Int.ediv`).
-fn ediv(a: &Int, b: &Int) -> Int {
-    a.ediv(b)
-}
-
-/// `Nat.gcd a.natAbs b.natAbs`, as an `Int`.
-fn gcd_nat_abs(a: &Int, b: &Int) -> Int {
-    Int::of_nat(&a.gcd(b))
-}
-
-/// `Poly.spolM p₁ p₂`: the S-polynomial of two non-constant polynomials.
-#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.spolM", lends = [0, 1], boxed)]
-pub fn poly_spol_m(m: &mut RingM<'_>, p1: &Poly, p2: &Poly) -> Res<SPolResult> {
-    let (
-        PolyView::Add {
-            k: k1,
-            v: m1,
-            p: q1,
-        },
-        PolyView::Add {
-            k: k2,
-            v: m2,
-            p: q2,
-        },
-    ) = (p1.view(), p2.view())
-    else {
-        // `{}`: the structure's defaults.
-        return Ok(SPolResult::mk(
-            Poly::num(Int::from_i64(0)),
-            Int::from_i64(0),
-            Mon::unit(),
-            Int::from_i64(0),
-            Mon::unit(),
-        ));
-    };
-    let mm = crate::sym::arith::poly::mon_lcm(&m1, &m2);
-    let mm1 = crate::sym::arith::poly::mon_div(&mm, &m1);
-    let mm2 = crate::sym::arith::poly::mon_div(&mm, &m2);
-    let g = gcd_nat_abs(k1, k2);
-    let c1 = ediv(k2, &g);
-    let c2 = ediv(&k1.neg(), &g);
-    let r1 = poly_mul_mon_m(m, q1.clone(), &c1, mm1.clone())?;
-    let r2 = poly_mul_mon_m(m, q2.clone(), &c2, mm2.clone())?;
-    let spol = poly_combine_m(m, &r1, &r2)?;
-    Ok(SPolResult::mk(spol, c1, mm1, c2, mm2))
+    Ok(spol)
 }
 
 fn ring_var(m: &mut RingM<'_>, x: &Nat) -> Res<lean_types::lean::expr::Expr> {
@@ -166,16 +80,13 @@ fn ring_var(m: &mut RingM<'_>, x: &Nat) -> Res<lean_types::lean::expr::Expr> {
     Ok(crate::data::panic::persistent_expr(&vars, x))
 }
 
-/// `Mon.findInvNumeralVar? m`: a variable of `m` that is the inverse of a numeral.
-#[lean_obj::lean_export("Lean.Grind.CommRing.Mon.findInvNumeralVar?", lends = [0], boxed, red_arg(x0, x1 borrowed, x2 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
-pub fn mon_find_inv_numeral_var_q(m: &mut RingM<'_>, mon: &Mon) -> Res<LOption<Prod<Nat, Nat>>> {
-    let mut cur = mon.clone();
-    loop {
-        let MonView::Mult { p: pw, m: rest } = cur.view() else {
-            return Ok(LOption::none());
-        };
-        let (pw, rest) = (pw.clone(), rest.clone());
-        let e = ring_var(m, pw.x())?;
+/// The first of `xs`, in their order, that is the inverse of a numeral, and that numeral.
+fn inv_numeral_var(
+    m: &mut RingM<'_>,
+    xs: impl Iterator<Item = Natural>,
+) -> Res<Option<(Integer, Natural)>> {
+    for x in xs {
+        let e = ring_var(m, &Nat::from(&x))?;
         let (h, a) = crate::sym::expr_match::safe::spine(&e);
         if let Some([_, _, inner]) = crate::sym::expr_match::safe::app_of(&h, &a, INV_INV.get(), 3)
         {
@@ -191,107 +102,32 @@ pub fn mon_find_inv_numeral_var_q(m: &mut RingM<'_>, mon: &Mon) -> Res<LOption<P
                 .get()
                 .cloned()
                 {
-                    return Ok(LOption::some(Prod::new(v, pw.x().clone())));
+                    let v = Natural::from(&v);
+                    return Ok(Some((as_int(&v).clone().into(), x)));
                 }
             }
         }
-        cur = rest;
     }
+    Ok(None)
 }
 
-/// `Poly.findInvNumeralVar? p`.
-#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.findInvNumeralVar?", lends = [0], boxed, red_arg(x0, x1 borrowed, x2 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
-pub fn poly_find_inv_numeral_var_q(m: &mut RingM<'_>, p: &Poly) -> Res<LOption<Prod<Nat, Nat>>> {
-    let mut cur = p.clone();
-    loop {
-        let PolyView::Add {
-            v: mon, p: rest, ..
-        } = cur.view()
-        else {
-            return Ok(LOption::none());
-        };
-        let (mon, rest) = (mon.clone(), rest.clone());
-        if let Some(r) = mon_find_inv_numeral_var_q(m, &mon)?.get().cloned() {
-            return Ok(LOption::some(r));
-        }
-        cur = rest;
-    }
+/// `p.findInvNumeralVar?`
+pub(crate) fn find_inv_numeral_var(m: &mut RingM<'_>, p: &Poly) -> Res<Option<(Integer, Natural)>> {
+    inv_numeral_var(m, vars_of_poly(p))
 }
 
-/// Lean's `%` on `Int` (`Int.emod`).
-fn emod(a: &Int, b: &Int) -> Int {
-    a.emod(b)
-}
-
-/// `Poly.simpM?.go? p₁` (with `p₂ = k₂' m₂ + p₂'`).
-fn simp_go(
-    m: &mut RingM<'_>,
-    p1: &Poly,
-    k2p: &Int,
-    m2: &Mon,
-    p2: &Poly,
-    check_coeff: bool,
-) -> Res<Option<SimpResult>> {
-    let PolyView::Add {
-        k: k1p,
-        v: m1,
-        p: rest1,
-    } = p1.view()
-    else {
+/// `p₁.simpM? p₂`: `p₁` rewritten by `p₂ = 0` at its first monomial that `p₂`'s leading one divides.
+pub(super) fn rewrite_m(m: &mut RingM<'_>, p1: &Poly, p2: &Poly) -> Res<Option<Rewritten>> {
+    if p2.as_num().is_some() {
         return Ok(None);
-    };
-    let (k1p, m1, rest1) = (k1p.clone(), m1.clone(), rest1.clone());
-    if crate::sym::arith::poly::mon_divides(m2, &m1)
-        && (!check_coeff || emod(&k1p, k2p) == Int::from_i64(0))
-    {
-        let mm2 = crate::sym::arith::poly::mon_div(&m1, &m2);
-        let g = gcd_nat_abs(&k1p, k2p);
-        let k1 = ediv(k2p, &g);
-        let k2 = ediv(&k1p.neg(), &g);
-        let a = poly_mul_mon_m(m, p2.clone(), &k2, mm2.clone())?;
-        let b = poly_mul_const_m(m, rest1, &k1)?;
-        let p = poly_combine_m(m, &a, &b)?;
-        return Ok(Some(SimpResult::mk(p, k1, k2, mm2)));
     }
-    let Some(r) = simp_go(m, &rest1, k2p, m2, p2, check_coeff)? else {
-        return Ok(None);
-    };
-    if let Some(ch) = nonzero_char_q(m)?.get().cloned() {
-        let k = emod(&k1p.mul(r.k1()), &Int::of_nat(&ch));
-        if k == Int::from_i64(0) {
-            return Ok(Some(r));
-        }
-        let p = Poly::add(k, m1, r.p().clone());
-        return Ok(Some(r.with_p(p)));
-    }
-    let p = Poly::add(k1p.mul(r.k1()), m1, r.p().clone());
-    Ok(Some(r.with_p(p)))
-}
-
-/// `Poly.simpM? p₁ p₂`: `p₁` simplified by `p₂ = 0` at its first monomial `p₂`'s leading one
-/// divides.
-#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.simpM?", lends = [0, 1], boxed)]
-pub fn poly_simp_m_q(m: &mut RingM<'_>, p1: &Poly, p2: &Poly) -> Res<LOption<SimpResult>> {
-    let PolyView::Add {
-        k: k2p,
-        v: m2,
-        p: rest2,
-    } = p2.view()
-    else {
-        return Ok(LOption::none());
-    };
-    let (k2p, m2, rest2) = (k2p.clone(), m2.clone(), rest2.clone());
     // (Lean asks for both before it looks at either)
     let has_no_zero_divisors = no_zero_divisors(m)?;
-    let check_coeff = check_coeff_dvd(m)? && !has_no_zero_divisors;
-    Ok(LOption::from_option(simp_go(
-        m,
-        p1,
-        &k2p,
-        &m2,
-        &rest2,
-        check_coeff,
-    )?))
+    let whole = check_coeff_dvd(m)? && !has_no_zero_divisors;
+    let cfg = poly_config(m)?;
+    let r = p1.rewrite(p2, whole, cfg.modulo());
+    if let Some(r) = &r {
+        sym_poly::check_depth(crate::grind::handles::sym(goal(m)), r.steps)?;
+    }
+    Ok(r)
 }
-
-// C entry signatures (owned arguments where the compiled code passes them owned).
