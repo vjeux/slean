@@ -81,7 +81,10 @@ fn verdict(m: &mut CoreM<'_>, outcome: Outcome) -> Res<SolverResult> {
             m,
             "The external prover produced unexpected output, stdout:\nc UNKNOWN\n\nstderr:\n",
         ),
-        Outcome::Timeout => throw_sat_timeout(m),
+        Outcome::Timeout => {
+            slean_rt::observe::did_something_outside();
+            throw_sat_timeout(m)
+        }
         Outcome::Interrupted => Err(crate::core::rt::imports::interrupt_exception()),
     }
 }
@@ -125,6 +128,10 @@ pub fn sat_query(
         return Ok(None);
     };
     // The binary writes its proof file, whatever the verdict.
+    if !slean_rt::observe::is_nobodys(proof_output.as_bytes()) {
+        // (`bv_decide?` leaves it beside the source)
+        slean_rt::observe::did_something_outside();
+    }
     if std::fs::write(proof_output, &proof).is_err() {
         return Ok(None);
     }

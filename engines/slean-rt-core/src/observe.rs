@@ -127,6 +127,9 @@ pub fn set_effect_hook(hook: fn(Effect<'_>)) {
 
 fn effect(e: Effect<'_>) {
     slean_base::step::spoils("something outside of Lean");
+    if OWN.get() == Own::ForNobody {
+        return;
+    }
     crate::session::reached_outside();
     if let Some(hook) = EFFECT_HOOK.get() {
         hook(e);
@@ -177,7 +180,7 @@ pub struct Outside(&'static core::panic::Location<'static>);
 impl Outside {
     /// Whether anybody hears what it was ([`Outside::is`]).
     fn is_told(&self) -> bool {
-        slean_base::observe::on() || Outside::asked().is_some()
+        OWN.get() != Own::ForNobody && (slean_base::observe::on() || Outside::asked().is_some())
     }
 
     /// What the file at `path` is before the caller reads it by itself, for [`Outside::is_read`]. Nobody is asked if nobody hears of it: an import
@@ -196,7 +199,9 @@ impl Outside {
 
     /// Who writes down what the run asked, if this call is the run's.
     fn asked() -> Option<&'static Asked> {
-        ASKED.get().filter(|_| OWN.get() != Own::Slean)
+        ASKED
+            .get()
+            .filter(|_| matches!(OWN.get(), Own::No | Own::ForLean))
     }
 
     /// It is `event`, which a plan holds.
@@ -249,6 +254,8 @@ enum Own {
     ForLean,
     /// slean's ([`own`]).
     Slean,
+    /// slean's, about a file that nobody else hears of ([`for_nobody`]).
+    ForNobody,
 }
 
 thread_local! {
@@ -273,6 +280,34 @@ pub fn for_lean<T>(f: impl FnOnce() -> T) -> T {
     as_the_call_of(Own::ForLean, f)
 }
 
+/// spec 043 FR3, FR34: `f`, what slean's own code does with a temporary file that it makes and takes away again (a solver's), and of which it tells nobody
+/// anything: no command and no module has asked for something outside by that, or left something there. But where the system refuses it, what comes of that
+/// says how the machine is, and may name the file: then it's told.
+#[track_caller]
+pub fn for_nobody<T, E>(f: impl FnOnce() -> Result<T, E>) -> Result<T, E> {
+    let r = as_the_call_of(Own::ForNobody, f);
+    if r.is_err() {
+        drop(outside());
+    }
+    r
+}
+
+/// Whether the file at `path` is one that was made [`for_nobody`], and is still there. What's in it then slean's own code has put there.
+pub fn is_nobodys(path: &[u8]) -> bool {
+    crate::runs::is_nobodys(path)
+}
+
+/// Whether this thread's call is one [`for_nobody`].
+pub(crate) fn is_for_nobody() -> bool {
+    OWN.get() == Own::ForNobody
+}
+
+/// slean's own code did something outside for the Lean code that called it, by no function of the runtime: left a file there, or went by the clock.
+#[track_caller]
+pub fn did_something_outside() {
+    drop(outside());
+}
+
 fn as_the_call_of<T>(whose: Own, f: impl FnOnce() -> T) -> T {
     struct Restore(Own);
     impl Drop for Restore {
@@ -280,6 +315,11 @@ fn as_the_call_of<T>(whose: Own, f: impl FnOnce() -> T) -> T {
             OWN.set(self.0);
         }
     }
+    // (what's done for nobody is that all the way down)
+    let whose = match OWN.get() {
+        Own::ForNobody => Own::ForNobody,
+        _ => whose,
+    };
     let _restore = Restore(OWN.replace(whose));
     f()
 }

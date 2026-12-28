@@ -301,6 +301,8 @@ fn wrong(
     let (last, _) = case.before.last().ok_or("no module")?;
     let mut came = Vec::new();
     let mut why = None;
+    // (stock Lean can say something else in each run of one file, its heartbeats: then it doesn't show what the edit does, and the module has to run)
+    let mut varies = false;
     for side in &sides {
         std::fs::create_dir_all(&side.dir).map_err(|e| at(&side.dir, e))?;
         side.write(&case.before)?;
@@ -326,11 +328,19 @@ fn wrong(
                 }
             }
         }
-        came.push(differs(&before.ok_or("no module")?, &side.run(last)?));
+        let now = side.run(last)?;
+        came.push(differs(&before.ok_or("no module")?, &now));
+        if !side.is_slean {
+            varies = differs(&now, &side.run(last)?).is_some();
+        }
     }
     let [stock, slean] = &came[..] else {
         return Err("two Leans".to_string());
     };
+    if varies {
+        let kept = "KEPT WRONGLY: stock Lean says something else in each run of it";
+        return Ok(why.is_none().then(|| kept.to_string()));
+    }
     // (one that runs again can say something else in slean each time, its heartbeats: whether it had to run, stock Lean
     // says)
     let how = match why {
