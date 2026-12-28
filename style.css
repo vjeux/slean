@@ -67,6 +67,9 @@ header p {
   line-height: 1.27;
   text-wrap: balance;
 }
+header .by { font-size: .9375rem; font-weight: 480; line-height: 1.45; letter-spacing: -.01em; color: var(--soft); text-wrap: pretty; }
+.by a { color: inherit; font-weight: 600; text-decoration-color: #3449657a; }
+.by a:hover { color: var(--blue); text-decoration-color: currentColor; }
 
 /* At phone widths the times sit above the bar. The blue part always
    occupies the same fraction of the whole: slean time / Lean time. */
@@ -212,6 +215,7 @@ footer a:hover { text-decoration: underline; }
   .github img { display: inline; vertical-align: -.1em; }
   header { grid-template-columns: auto auto 1fr; padding-block: 2rem; }
   header p { grid-area: 1 / 3; text-align: right; justify-self: end; max-width: 19em; }
+  header .by { grid-area: 2 / 1 / 3 / -1; text-align: left; justify-self: start; max-width: none; }
   article { grid-template-columns: minmax(0, 1fr) 6rem; column-gap: 1.5rem; padding-block: .8125rem; border-top: var(--rule); }
   article h3 { font-size: 1.1875rem; }
   article p { grid-area: 2 / 1; }
@@ -277,6 +281,7 @@ footer a:hover { text-decoration: underline; }
   header { display: flex; flex-direction: column; align-items: start; gap: 0; padding-block: 1.1rem 3.5rem; }
   h1 { font-size: min(6.8vw, 4.25rem); }
   header p { text-align: left; font-size: 1.3125rem; margin-top: 1.3rem; max-width: 12em; }
+  header .by { font-size: .9375rem; margin-top: .9rem; max-width: 19em; }
   header > img { width: min(16rem, 100%); flex: 1 1 0; min-height: 0; object-fit: contain; margin-top: 2rem; }
   article { padding-block: .875rem; column-gap: 1.75rem; }
   article:first-of-type { border: 0; }
