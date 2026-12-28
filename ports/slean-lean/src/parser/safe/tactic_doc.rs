@@ -7,7 +7,6 @@ use crate::core::rt::names::name;
 use lean_obj::{LArray, LString};
 use lean_types::init::prelude::Name;
 use lean_types::lean::environment::LeanEnvironment;
-use lean_types::lean::parser::basic::ParserCategoryApi as _;
 use lean_types::prelude::*;
 use slean_base::chars::{is_whitespace, trim_ascii_end};
 

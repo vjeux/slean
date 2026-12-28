@@ -4,10 +4,7 @@
 
 use lean_obj::LArray;
 use lean_types::init::prelude::Name;
-use lean_types::lean::compiler::lcnf::basic::{
-    Code, CodeView, Decl, DeclApi as _, DeclValueView, LetDeclApi as _, LetValueView,
-    SignatureApi as _,
-};
+use lean_types::lean::compiler::lcnf::basic::{Code, CodeView, Decl, DeclValueView, LetValueView};
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CompilerM;
 use lean_types::prelude::*;

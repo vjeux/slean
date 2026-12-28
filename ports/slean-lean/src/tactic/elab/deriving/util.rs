@@ -8,9 +8,9 @@ use crate::meta::imports::MetaResult;
 use crate::tactic::quote::{Q, mk_c_ident, mk_ident};
 use lean_obj::{LArray, LeanStatic, Nat};
 use lean_types::List;
-use lean_types::init::prelude::{Name, NameApi, Syntax};
-use lean_types::lean::declaration::{ConstantValApi, InductiveVal, InductiveValApi};
-use lean_types::lean::elab::deriving::util::{Context, ContextApi as _, Header, HeaderApi};
+use lean_types::init::prelude::{Name, Syntax};
+use lean_types::lean::declaration::{ConstantInfoView, ConstructorVal, InductiveVal};
+use lean_types::lean::elab::deriving::util::{Context, Header};
 use lean_types::lean::expr::Expr;
 use lean_types::monad::{MetaM, TermM};
 use lean_types::prelude::*;
@@ -50,6 +50,22 @@ names! {
     N_LOCALINST = ["localinst"];
     N_X = ["x"];
     N_TRACE_DERIVING = ["Elab", "Deriving"];
+}
+
+/// The constructor `ctor_name`; an error where there's none of that name.
+pub(crate) fn ctor_info(m: &mut MetaM<'_>, ctor_name: &Name) -> MetaResult<ConstructorVal> {
+    let info = crate::env::environment::find_q(m.env(), ctor_name.clone(), false);
+    match info.get().map(|i| i.view()) {
+        Some(ConstantInfoView::CtorInfo { val }) => Ok(val.clone()),
+        _ => crate::tactic::meta::tactic::util::throw_error(
+            m,
+            crate::m!(
+                "`",
+                crate::data::vocab::message_format::of_const_name_port(ctor_name.clone(), false),
+                "` is not a constructor"
+            ),
+        ),
+    }
 }
 
 fn q(m: &MetaM<'_>) -> Q {

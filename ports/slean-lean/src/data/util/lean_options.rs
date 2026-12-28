@@ -5,8 +5,8 @@
 use crate::data::data::options::{empty as options_empty, insert as options_insert};
 use lean_obj::{LArray, LString, Value};
 use lean_types::init::prelude::Name;
-use lean_types::lean::data::kv_map::{DataValue, DataValueApi, DataValueView};
-use lean_types::lean::data::options::{Options, OptionsApi};
+use lean_types::lean::data::kv_map::{DataValue, DataValueView};
+use lean_types::lean::data::options::Options;
 use lean_types::lean::util::lean_options::{
     LeanOption, LeanOptionApi, LeanOptionValue, LeanOptionValueApi, LeanOptionValueView,
     LeanOptions, LeanOptionsApi,

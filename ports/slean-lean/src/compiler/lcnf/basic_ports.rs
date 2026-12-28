@@ -1531,13 +1531,17 @@ pub mod entries {
         slean_record::unrecorded(|| {
             if let Some(idx) = crate::env::environment::get_module_idx_for_q(&env, &decl_name).get()
             {
-                let ir =
-                    crate::env::environment::get_module_ir_entries(inst.clone(), ext, &env, idx);
+                let ir = crate::env::environment::module_ir_entries_for_names(
+                    inst.clone(),
+                    ext,
+                    &env,
+                    idx,
+                );
                 let r = call(&find_at_sorted, ir.into_obj());
                 if r.get().is_some() {
                     return r;
                 }
-                let entries = crate::env::environment::get_module_entries(
+                let entries = crate::env::environment::module_entries_for_names(
                     inst.clone(),
                     ext,
                     &env,

@@ -9,9 +9,8 @@ use lean_obj::LArray;
 use lean_types::List;
 use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{
-    AltView, Arg, ArgView, CasesApi as _, Code, CodeDecl, CodeDeclView, CodeView, Decl,
-    DeclApi as _, DeclValueView, FunDeclApi as _, LetDecl, LetDeclApi as _, LetValueView, Param,
-    ParamApi as _, Purity, SignatureApi as _,
+    AltView, Arg, ArgView, Code, CodeDecl, CodeDeclView, CodeView, Decl, DeclValueView, LetDecl,
+    LetValueView, Param, Purity,
 };
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView, FVarId};

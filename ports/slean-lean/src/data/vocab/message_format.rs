@@ -3,19 +3,16 @@
 
 use lean_obj::closure::Closure;
 use lean_obj::{Int, LString, Nat, Obj, Value};
-use lean_types::init::data::format::basic::{FlattenBehavior, Format, FormatApi};
-use lean_types::init::prelude::{Name, NameApi, NameView};
+use lean_types::Prod;
+use lean_types::init::data::format::basic::{FlattenBehavior, Format};
+use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::data::options::Options;
 use lean_types::lean::data::pp_context::{PPContext, PPContextApi};
 use lean_types::lean::environment::KernelEnvironment;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::local_context::LocalContext;
-use lean_types::lean::message::{
-    MessageData, MessageDataApi, MessageDataContext, MessageDataContextApi, MessageDataView,
-    NamingContext, NamingContextApi, TraceDataApi,
-};
+use lean_types::lean::message::{MessageData, MessageDataContext, MessageDataView, NamingContext};
 use lean_types::prelude::*;
-use lean_types::{Prod, ProdApi};
 
 type LOption<T> = lean_types::Option<T>;
 
@@ -641,10 +638,8 @@ pub mod lazy_lambdas {
 
 // ----- Messages as strings -----
 
-use lean_types::lean::data::position::{Position, PositionApi};
-use lean_types::lean::message::{
-    BaseMessage, BaseMessageApi, MessageSeverity, SerialMessage, SerialMessageApi,
-};
+use lean_types::lean::data::position::Position;
+use lean_types::lean::message::{BaseMessage, MessageSeverity, SerialMessage, SerialMessageApi};
 
 fn nat_string(n: &Nat) -> String {
     n.to_string()

@@ -4,6 +4,7 @@
 //!
 //! Safe code over lean-types handles; its C entries are generated (by its
 //! `#[lean_export]` attributes).
+use crate::grind::util::apps;
 use crate::sym::arith::to_expr::{int_to_expr, nat_to_expr};
 use lean_types::List;
 use lean_types::init::grind::ordered::linarith::{Expr as LinExpr, ExprView, Poly, PolyView};
@@ -25,10 +26,6 @@ names! {
 
 fn konst(n: &Name) -> Expr {
     Expr::r#const(n.clone(), List::nil())
-}
-
-fn apps(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
-    args.into_iter().fold(f, Expr::app)
 }
 
 /// `ofPoly p`.

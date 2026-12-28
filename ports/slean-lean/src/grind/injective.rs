@@ -12,12 +12,12 @@ use lean_obj::{LArray, Nat};
 use lean_types::List;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::head_index::{HeadIndex, HeadIndexApi};
+use lean_types::lean::head_index::HeadIndex;
 use lean_types::lean::meta::tactic::grind::e_match_theorem::PatternArgKind;
 use lean_types::lean::meta::tactic::grind::extension::{
     Entry, EntryApi, InjectiveTheorem, InjectiveTheoremApi,
 };
-use lean_types::lean::meta::tactic::grind::theorems::{Origin, OriginApi};
+use lean_types::lean::meta::tactic::grind::theorems::Origin;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 

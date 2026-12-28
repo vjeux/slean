@@ -8,6 +8,7 @@
 //! runtime and headers instead (the control: it must reproduce the expected outputs).
 
 use slean_oracle::toolchain::users_command;
+use slean_oracle::turns;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -555,7 +556,7 @@ pub const BENCH_USAGE: &str =
     "  rt-bench --lean-src <lean4 checkout> [--pile compile_bench] [--filter TEXT] [--runs N] [--keep DIR]
       Benchmark sizes of a Lean test pile, each program built twice from the same C (same
       clang and flags): linked with stock Lean's runtime and with slean-rt. Runs both
-      interleaved N times (default 5) and reports median wall times and the ratio.
+      by turns N times (default 5) and reports median wall times and the ratio.
 ";
 
 /// The C compiler flags `leanc` uses, plus `-O3 -DNDEBUG` as Lean's test suite does.
@@ -707,21 +708,23 @@ pub fn bench(args: impl Iterator<Item = String>) -> Result<(), String> {
             run_tool(&mut cmd, "lean -c")?;
             let lean_exe = build_variant(&ctx, &c_file, &work, false)?;
             let slean_exe = build_variant(&ctx, &c_file, &work, true)?;
-            let (mut tl, mut ts) = (Vec::new(), Vec::new());
-            for _ in 0..runs {
-                let (a, out_a) = time_run(&ctx, &lean_exe, &init, &work.join("lean.txt"))?;
-                let (b, out_b) = time_run(&ctx, &slean_exe, &init, &work.join("slean.txt"))?;
-                if normalize(&out_a) != normalize(&out_b) {
-                    return Err(format!(
-                        "outputs differ:\n--- lean\n{out_a}--- slean\n{out_b}"
-                    ));
+            let sides = [(&lean_exe, "lean.txt"), (&slean_exe, "slean.txt")];
+            let mut took = [Vec::new(), Vec::new()];
+            for round in 0..runs {
+                let mut outs = [String::new(), String::new()];
+                for side in turns::order(2, round) {
+                    let (exe, to) = sides[side];
+                    let (t, out) = time_run(&ctx, exe, &init, &work.join(to))?;
+                    took[side].push(t.as_secs_f64());
+                    outs[side] = out;
                 }
-                tl.push(a.as_secs_f64());
-                ts.push(b.as_secs_f64());
+                let [a, b] = outs;
+                if normalize(&a) != normalize(&b) {
+                    return Err(format!("outputs differ:\n--- lean\n{a}--- slean\n{b}"));
+                }
             }
-            tl.sort_by(f64::total_cmp);
-            ts.sort_by(f64::total_cmp);
-            Ok((tl[runs / 2], ts[runs / 2]))
+            let [l, s] = took.map(|t| turns::median(t).unwrap_or(f64::NAN));
+            Ok((l, s))
         })();
         match res {
             Ok((l, s)) => {

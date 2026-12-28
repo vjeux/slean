@@ -8,16 +8,16 @@ use crate::data::vocab::declaration as decl;
 use crate::env::environment::get_module_idx_for_q;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Obj, Value};
+use lean_types::Prod;
 use lean_types::init::prelude::Name;
-use lean_types::lean::declaration::{ConstantInfo, ConstantInfoView, InductiveValApi};
-use lean_types::lean::environment::{KernelEnvironment, LeanEnvironment, LeanEnvironmentApi};
+use lean_types::lean::declaration::{ConstantInfo, ConstantInfoView};
+use lean_types::lean::environment::{KernelEnvironment, LeanEnvironment};
 use lean_types::lean::util::collect_axioms::{
     ExportedAxiomsState, ExportedAxiomsStateApi, State, StateApi,
 };
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::prelude::*;
-use lean_types::{Prod, ProdApi};
 use slean_kernel_lean::environment::TakenIn;
 use slean_olean::equiv::EXPORTED_AXIOMS;
 use slean_rt::containers::name::quick_cmp;
@@ -309,8 +309,8 @@ pub fn run_m(env: LeanEnvironment, x: Obj) -> Obj {
 /// `find?` the imported entries of `exportedAxiomsExt`.
 pub mod generic {
     use super::*;
-    use lean_types::init::prelude::{ApplicativeApi, BindApi, Inhabited, Monad, MonadApi, PureApi};
-    use lean_types::lean::environment::{AsyncMode, AsyncModeApi, MonadEnv, MonadEnvApi};
+    use lean_types::init::prelude::{Inhabited, Monad};
+    use lean_types::lean::environment::{AsyncMode, MonadEnv};
 
     lean_obj::global! {
         /// `exportedAxiomsExt` (private).
@@ -348,17 +348,17 @@ pub mod generic {
         Closure::from_obj(pure).into_apply2(Obj::boxed(0), r)
     }
 
-    /// `find?` on `env`'s state of `exportedAxiomsExt`.
+    /// `find?` on `env`'s state of `exportedAxiomsExt`, which asks it for one name.
     fn find_in(inh: Obj, env: LeanEnvironment) -> Closure {
         let ext = lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(
             EXPORTED_AXIOMS_EXT.get(),
         );
-        find_q_pap(crate::env::environment::persistent_get_state(
-            Inhabited::<Obj>::from_obj(inh),
+        find_q_pap(crate::env::environment::persistent_state_ref(
+            || Inhabited::<Obj>::from_obj(inh).default().clone(),
             ext,
-            env,
+            &env,
             &AsyncMode::main_only(),
-            Name::anonymous(),
+            &Name::anonymous(),
         ))
     }
 }

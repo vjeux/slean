@@ -9,7 +9,7 @@ use crate::meta::basic::{LocalDeclExt, MetaM, MetaOps};
 use crate::meta_match::util::*;
 use lean_obj::Nat;
 use lean_types::lean::expr::{Expr, FVarId, MVarId};
-use lean_types::lean::meta::tactic::contradiction::{Config, ConfigApi};
+use lean_types::lean::meta::tactic::contradiction::Config;
 use lean_types::lean::meta::tactic::injection::InjectionResultView;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::prelude::*;

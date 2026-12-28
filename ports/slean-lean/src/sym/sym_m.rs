@@ -25,9 +25,13 @@ use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::message::{MessageData, TraceData};
-use lean_types::lean::meta::sym::alpha_share_common::{AlphaShareCommonState, Context as ShareCtx};
+use lean_types::lean::meta::sym::alpha_share_common::{
+    AlphaShareCommonState, Context as ShareCtx, ContextApi as _,
+};
 use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
-use lean_types::lean::meta::sym::sym_m::{Config, SharedExprs};
+use lean_types::lean::meta::sym::sym_m::{
+    Config, ConfigApi, ContextApi as _, SharedExprs, SharedExprsApi,
+};
 use lean_types::lean::meta::transform::TransformStep;
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::monad::{CoreM, MetaM, SymM};

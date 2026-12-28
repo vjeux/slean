@@ -3,9 +3,7 @@
 
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
-use lean_types::init::system::io::{
-    SpawnArgs, SpawnArgsApi as _, Stdio, StdioConfig, StdioConfigApi as _,
-};
+use lean_types::init::system::io::{SpawnArgs, Stdio, StdioConfig};
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::prelude::*;
 

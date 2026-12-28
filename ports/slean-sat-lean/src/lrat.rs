@@ -191,6 +191,8 @@ pub fn verify_cert(cnf: CNF<LNat>, cert: &LString) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use lean_types::lean_std::tactic::bv_decide::lrat::actions::ActionApi;
+
     use super::*;
     use lean_types::lean_std::sat::cnf::basic::{Clause, ClauseApi};
 

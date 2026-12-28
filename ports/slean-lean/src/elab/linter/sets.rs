@@ -6,14 +6,9 @@ use lean_obj::{LString, Obj, Value};
 use lean_types::Boxed;
 use lean_types::init::prelude::Name;
 use lean_types::init::system::io_error::Error as IoError;
-use lean_types::lean::data::kv_map::{DataValue, DataValueApi as _};
-use lean_types::lean::data::options::{
-    Option as LeanOption, OptionApi as _, OptionDecl, OptionDeclApi as _,
-};
-use lean_types::lean::environment::{
-    EnvExtensionApi as _, LeanEnvironment, MonadEnv, MonadEnvApi as _, PersistentEnvExtension,
-    PersistentEnvExtensionApi as _,
-};
+use lean_types::lean::data::kv_map::DataValue;
+use lean_types::lean::data::options::{Option as LeanOption, OptionDecl};
+use lean_types::lean::environment::{LeanEnvironment, MonadEnv, PersistentEnvExtension};
 use lean_types::prelude::*;
 
 lean_obj::global! {

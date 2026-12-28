@@ -8,7 +8,7 @@ use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
 use lean_types::lean::data::kv_map::{DataValue, KVMap, KVMapApi as _};
 use lean_types::lean::declaration::*;
 use lean_types::lean::environment::ModuleDataApi as _;
-use lean_types::lean::expr::BinderInfo;
+use lean_types::lean::expr::{BinderInfo, LiteralApi};
 use lean_types::lean::expr::{Expr, ExprView, Literal, LiteralView};
 use lean_types::lean::level::Level;
 use lean_types::prelude::*;

@@ -22,6 +22,7 @@ use crate::core::rt::message::{indent_expr, of_text};
 use crate::grind::handles::{
     Res, config, meta, panic_goal, sym, throw_error, trace, with_inc_rec_depth,
 };
+use crate::grind::util::apps;
 use crate::m;
 use crate::meta::inst_testers;
 use crate::sym::expr_match::safe::{app_of, spine, spine_m};
@@ -33,10 +34,10 @@ use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
 use lean_types::lean::meta::tactic::grind::arith::cutsat::types::{
-    DiseqCnstr, DiseqCnstrProof, DvdCnstr, DvdCnstrProof, EqCnstr, EqCnstrProof, LeCnstr,
-    LeCnstrProof, UnsatProof,
+    DiseqCnstr, DiseqCnstrProof, DiseqCnstrProofApi, DvdCnstr, DvdCnstrProof, EqCnstr,
+    EqCnstrProof, LeCnstr, LeCnstrProof, UnsatProof,
 };
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::GoalM;
@@ -119,10 +120,6 @@ fn int(n: i64) -> Int {
 
 fn konst(n: &Name) -> Expr {
     Expr::r#const(n.clone(), List::nil())
-}
-
-fn apps(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
-    args.into_iter().fold(f, Expr::app)
 }
 
 fn eager_refl_bool_true() -> Expr {

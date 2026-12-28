@@ -10,8 +10,7 @@ use crate::core::rt::trace::{default_trace_result, trace, trace_m, with_trace_no
 use crate::meta::basic::MetaOps;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
-use lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInstApi;
-use lean_types::lean::elab::pre_definition::structural::rec_arg_info::{RecArgInfo, RecArgInfoApi};
+use lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
 use lean_types::lean::level::Level;

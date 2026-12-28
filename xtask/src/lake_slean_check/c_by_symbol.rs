@@ -160,8 +160,10 @@ fn package(ws: &Path) -> Result<Vec<String>, String> {
     Ok(programs)
 }
 
-/// The function of slean's library that every program has which has a part of it within it (spec 035 FR51).
-const WITHIN: &str = "slean_program_setup";
+/// What every program has in its functions' names that has a part of slean's library within it (spec 035 FR51): the crate by which the
+/// library's runtime runs the modules' initializers. The runtime by itself, which a program without Lean gets, doesn't have it. (Not the name of
+/// a function: `--lto` can put any into its caller.)
+const WITHIN: &str = "slean_leanobj";
 
 /// What a program has of Lean's: the libraries of Lean's and slean's that it needs to start, and [`WITHIN`].
 fn of_leans(program: &Path) -> Vec<String> {

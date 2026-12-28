@@ -162,17 +162,15 @@ impl Best {
     }
 }
 
-/// The order of the measured runs: round after round, every item, its sides alternating
-/// (spec 004 FR38), the reference first in even rounds and slean first in odd ones (spec 004
-/// FR9: the later of two back-to-back runs tends to be the faster), as (round, item, side
+/// The order of the measured runs: round after round, every item, its sides by turns
+/// (spec 004 FR38, FR46), as (round, item, side
 /// 0 = reference / 1 = slean); `measured[k][s]` says whether side `s` of item `k` is measured
 /// at all.
 pub fn schedule(measured: &[[bool; 2]], runs: u32) -> Vec<(u32, usize, usize)> {
     let mut out = vec![];
     for round in 0..runs {
-        let sides: [usize; 2] = if round % 2 == 0 { [0, 1] } else { [1, 0] };
         for (k, m) in measured.iter().enumerate() {
-            for s in sides {
+            for s in crate::turns::order(2, round as usize) {
                 if m[s] {
                     out.push((round, k, s));
                 }

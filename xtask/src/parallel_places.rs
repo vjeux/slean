@@ -288,7 +288,7 @@ const PLACES: &[Place] = &[
     },
     Place {
         name: "leanchecker",
-        code: "slean-frontend leanchecker/fast.rs, pack.rs, driver.rs; slean-kernel nbe/run.rs",
+        code: "slean-frontend leanchecker/fast.rs, driver.rs; slean-kernel nbe/run.rs",
         piece: "a module, as it's read; a declaration, as it's checked, in the files' order",
         left: "a long check at the end",
         gains: Input {

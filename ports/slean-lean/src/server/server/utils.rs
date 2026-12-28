@@ -11,9 +11,12 @@ use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::data::json_rpc::Notification;
 use lean_types::lean::data::lsp::basic::VersionedTextDocumentIdentifier;
 use lean_types::lean::data::lsp::basic_aux::Range;
-use lean_types::lean::data::lsp::diagnostics::{DiagnosticWith, PublishDiagnosticsParams};
+use lean_types::lean::data::lsp::diagnostics::{
+    DiagnosticWith, PublishDiagnosticsParams, PublishDiagnosticsParamsApi,
+};
 use lean_types::lean::data::lsp::extra::{
-    LeanFileProgressKind, LeanFileProgressParams, LeanFileProgressProcessingInfo,
+    LeanFileProgressKind, LeanFileProgressParams, LeanFileProgressParamsApi,
+    LeanFileProgressProcessingInfo, LeanFileProgressProcessingInfoApi,
 };
 use lean_types::lean::data::lsp::text_sync::{
     TextDocumentContentChangeEvent, TextDocumentContentChangeEventView,

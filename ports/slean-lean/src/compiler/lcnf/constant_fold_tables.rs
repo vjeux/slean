@@ -9,7 +9,7 @@
 use crate::compiler::lcnf::constant_fold as cf;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
-use lean_types::init::prelude::{Name, NameApi as _};
+use lean_types::init::prelude::Name;
 use lean_types::prelude::*;
 use slean_base::names::NameLit;
 

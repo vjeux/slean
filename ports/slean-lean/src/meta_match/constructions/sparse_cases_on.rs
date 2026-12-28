@@ -5,10 +5,6 @@ use super::*;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Obj, Value};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
-use lean_types::lean::declaration::{ConstantValApi, ConstructorValApi, InductiveValApi};
-use lean_types::lean::environment::{
-    EnvExtensionApi, EnvironmentHeaderApi as _, LeanEnvironmentApi as _,
-};
 use lean_types::lean::expr::BinderInfo;
 use lean_types::lean::level::Level;
 use lean_types::lean::meta::constructions::sparse_cases_on::{

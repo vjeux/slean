@@ -179,51 +179,7 @@ pub fn ensure_winsock() {
     }
 }
 
-/// Translates a WinSock error code (`WSAGetLastError` / `SO_ERROR`) to a POSIX `errno` value.
-#[cfg(windows)]
-pub fn wsa_to_errno(e: c_int) -> c_int {
-    use windows_sys::Win32::Networking::WinSock::*;
-    match e {
-        0 => 0,
-        WSAEINTR => libc::EINTR,
-        WSAEBADF => libc::EBADF,
-        WSAEACCES => libc::EACCES,
-        WSAEFAULT => libc::EFAULT,
-        WSAEINVAL => libc::EINVAL,
-        WSAEMFILE => libc::EMFILE,
-        WSAEWOULDBLOCK => libc::EAGAIN,
-        WSAEINPROGRESS => libc::EINPROGRESS,
-        WSAEALREADY => libc::EALREADY,
-        WSAENOTSOCK => libc::ENOTSOCK,
-        WSAEDESTADDRREQ => libc::EDESTADDRREQ,
-        WSAEMSGSIZE => libc::EMSGSIZE,
-        WSAEPROTOTYPE => libc::EPROTOTYPE,
-        WSAENOPROTOOPT => libc::ENOPROTOOPT,
-        WSAEPROTONOSUPPORT => libc::EPROTONOSUPPORT,
-        WSAESOCKTNOSUPPORT => 4041,
-        WSAEOPNOTSUPP => libc::ENOTSUP,
-        WSAEAFNOSUPPORT => libc::EAFNOSUPPORT,
-        WSAEADDRINUSE => libc::EADDRINUSE,
-        WSAEADDRNOTAVAIL => libc::EADDRNOTAVAIL,
-        WSAENETDOWN => libc::ENETDOWN,
-        WSAENETUNREACH => libc::ENETUNREACH,
-        WSAENETRESET => libc::ENETRESET,
-        WSAECONNABORTED => libc::ECONNABORTED,
-        WSAECONNRESET => libc::ECONNRESET,
-        WSAENOBUFS => libc::ENOBUFS,
-        WSAEISCONN => libc::EISCONN,
-        WSAENOTCONN => libc::ENOTCONN,
-        WSAESHUTDOWN => 4042,
-        WSAETIMEDOUT => libc::ETIMEDOUT,
-        WSAECONNREFUSED => libc::ECONNREFUSED,
-        WSAEHOSTDOWN => 4031,
-        WSAEHOSTUNREACH => libc::EHOSTUNREACH,
-        WSAECANCELLED => libc::ECANCELED,
-        _ => libc::EIO,
-    }
-}
-
-/// Positive POSIX `errno` for the last socket operation.
+/// Positive POSIX `errno` for the last socket operation: on Windows, of the code that libuv makes of the socket's error.
 #[inline]
 pub fn sock_errno() -> c_int {
     #[cfg(unix)]
@@ -233,7 +189,9 @@ pub fn sock_errno() -> c_int {
     #[cfg(windows)]
     // SAFETY: reads thread-local WinSock error.
     unsafe {
-        wsa_to_errno(windows_sys::Win32::Networking::WinSock::WSAGetLastError())
+        crate::win_errors::uv_errno(
+            windows_sys::Win32::Networking::WinSock::WSAGetLastError() as u32
+        )
     }
 }
 
@@ -402,6 +360,11 @@ pub unsafe fn setsockopt_raw(
         }
         0
     }
+    // (libuv looks whether there's a socket at all: Windows would say that this is none)
+    #[cfg(windows)]
+    if !is_valid_sock(s) {
+        return -libc::EBADF;
+    }
     #[cfg(windows)]
     // SAFETY: forwards to WinSock2 `setsockopt`.
     unsafe {
@@ -438,7 +401,7 @@ pub unsafe fn getsockopt_so_error(s: RawSock) -> c_int {
         -e
     }
     #[cfg(windows)]
-    // SAFETY: reads `SO_ERROR` into `e` and translates WSA error to `-errno`.
+    // SAFETY: reads `SO_ERROR` into `e`.
     unsafe {
         windows_sys::Win32::Networking::WinSock::getsockopt(
             s,
@@ -447,7 +410,7 @@ pub unsafe fn getsockopt_so_error(s: RawSock) -> c_int {
             &mut e as *mut c_int as *mut u8,
             &mut sz,
         );
-        -wsa_to_errno(e)
+        -crate::win_errors::uv_errno(e as u32)
     }
 }
 

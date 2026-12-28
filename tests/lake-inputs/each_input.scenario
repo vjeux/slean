@@ -3,7 +3,7 @@ and a step for each input. Step 128 of `cargo xtask lake-slean-check` holds what
 the commands to stock Lake's. The inputs that Lake leaves out of its traces on purpose have a step too: its title ends
 with "nothing", since that's what it builds.
 
---! run lake build -v app loud A:static A:static.export A:shared P:shared Post:static Post:shared +A:c +A:dynlib own_o more_o lean_o cee own_so lean_so a_program thin_a whole_so
+--! run lake build -v app loud A:static A:static.export A:shared P:shared Post:static Post:shared +A:c +A:dynlib own_o more_o lean_o cee own_so lean_so a_program thin_a whole_so all_texts
 
 --! file lakefile.lean
 import Lake
@@ -101,6 +101,18 @@ Lean's doesn't.) -/
 target whole_so pkg : FilePath := do
   let whole ← buildStaticLib (pkg.buildDir / "c" / nameToStaticLib "whole") #[← own_o.fetch]
   buildLeanSharedLibOfStatic whole #["-Wl,-z,now"] #["-Wl,-z,relro"]
+
+/-- The files of a folder, and of those in it, that end in `.txt`. -/
+input_dir texts where
+  path := "texts"
+  text := true
+  filter := .extension "txt"
+
+/-- What's made of them. -/
+target all_texts pkg : FilePath := do
+  let to := pkg.buildDir / "c" / "all.txt"
+  buildFileAfterDep to (← texts.fetch) fun files => do
+    IO.FS.writeFile to <| String.join (← files.toList.mapM fun f => return s!"{f}: {← IO.FS.readFile f}")
 --! file own.c
 #include "own.h"
 unsigned own(unsigned n) { return n + OWN + TRACED; }
@@ -131,6 +143,12 @@ def main : IO Unit := IO.println s!"{a 1} {p 1}"
 def main : IO Unit := IO.println "loud"
 --! file Prog.lean
 def main : IO Unit := IO.println "prog"
+--! file texts/a.txt
+a
+--! file texts/below/b.txt
+b
+--! file texts/below/b.md
+no input
 
 --! step nothing
 --! step the text of a module
@@ -217,5 +235,17 @@ def main : IO Unit := IO.println "prog"
 --! edit lakefile.lean: precompileModules := true ==> precompileModules := false
 --! step a library whose code `leanir` compiles, no more
 --! edit lakefile.lean: compiler.postponeCompile, true ==> compiler.postponeCompile, false
+--! step a file of a folder of inputs
+--! edit texts/below/b.txt: b ==> b b
+--! step one more in it
+--! file texts/c.txt
+c
+--! step one more that its filter leaves out, which builds nothing
+--! file texts/c.md
+c
+--! step one less
+--! delete texts/a.txt
+--! step its filter
+--! edit lakefile.lean: .extension "txt" ==> .extension "md"
 --! step the build type
 --! edit lakefile.lean: package inputs where ==> package inputs where\n  buildType := .debug

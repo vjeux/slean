@@ -10,8 +10,7 @@ use crate::compiler_ir::compiler::meta_attr::{
 };
 use crate::core::rt::core_m::CoreOps;
 use lean_obj::{LArray, LString, Obj};
-use lean_types::OptionApi;
-use lean_types::init::prelude::{Except, ExceptApi, Name};
+use lean_types::init::prelude::{Except, Name};
 use lean_types::lean::compiler::ir::basic::{Decl, DeclView, ExprView, FnBody, FnBodyView};
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::exception::Exception;

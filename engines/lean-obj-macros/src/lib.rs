@@ -376,12 +376,9 @@ pub fn import(input: TokenStream) -> TokenStream {
 
 mod builtin;
 mod derive;
-mod export;
 mod lean_derive;
 mod lean_enum;
-mod lean_export;
 mod lean_struct;
-mod module_table;
 mod rt;
 
 /// spec 016: `#[lean_export("Lean.Decl.name", …)]` on a ported function: its C entries (full,
@@ -390,7 +387,7 @@ mod rt;
 /// xtask abi-verify` checks them against the declaration's IR.
 #[proc_macro_attribute]
 pub fn lean_export(args: TokenStream, item: TokenStream) -> TokenStream {
-    lean_export::expand(args.into(), item.into())
+    lean_abi::lean_export::expand(args.into(), item.into())
         .unwrap_or_else(|e| e.to_compile_error())
         .into()
 }
@@ -403,7 +400,7 @@ pub fn lean_export(args: TokenStream, item: TokenStream) -> TokenStream {
 /// spec 016).
 #[proc_macro]
 pub fn lean_ports(input: TokenStream) -> TokenStream {
-    match syn::parse::<lean_export::PortsTable>(input).and_then(|t| t.expand()) {
+    match syn::parse::<lean_abi::lean_export::PortsTable>(input).and_then(|t| t.expand()) {
         Ok(t) => t.into(),
         Err(e) => e.to_compile_error().into(),
     }
@@ -415,7 +412,7 @@ pub fn lean_ports(input: TokenStream) -> TokenStream {
 /// table to the crate's `entry_points()`.
 #[proc_macro]
 pub fn lean_module_init(input: TokenStream) -> TokenStream {
-    match syn::parse::<module_table::Table>(input).and_then(|t| t.expand()) {
+    match syn::parse::<lean_abi::module_table::Table>(input).and_then(|t| t.expand()) {
         Ok(t) => t.into(),
         Err(e) => e.to_compile_error().into(),
     }
@@ -477,8 +474,8 @@ pub fn c_entry(args: TokenStream, item: TokenStream) -> TokenStream {
 /// --exports`; `export! { entry_points [m, ..]; }` gives the crate's `entry_points()`.
 #[proc_macro]
 pub fn export(input: TokenStream) -> TokenStream {
-    let e = syn::parse_macro_input!(input as export::Export);
-    match export::expand(&e) {
+    let e = syn::parse_macro_input!(input as lean_abi::export::Export);
+    match lean_abi::export::expand(&e) {
         Ok(t) => t.into(),
         Err(e) => e.to_compile_error().into(),
     }

@@ -7,7 +7,9 @@ use crate::server::support;
 use lean_obj::closure::est_out;
 use lean_obj::{LArray, Nat, Obj, Shared, Value};
 use lean_types::init::prelude::{PosRaw, Syntax};
-use lean_types::lean::data::lsp::language_features::{FoldingRange, FoldingRangeKind};
+use lean_types::lean::data::lsp::language_features::{
+    FoldingRange, FoldingRangeApi, FoldingRangeKind,
+};
 use lean_types::lean::data::position::FileMap;
 use lean_types::lean::server::requests::{RequestContext, RequestError};
 use lean_types::prelude::*;
@@ -299,7 +301,7 @@ pub fn handle_document_color(
     Ok(request_task_pure(LArray::<Obj>::new().into_obj()))
 }
 
-use lean_types::lean::data::lsp::extra::WaitForDiagnosticsParams;
+use lean_types::lean::data::lsp::extra::{WaitForDiagnosticsParams, WaitForDiagnosticsParamsApi};
 use lean_types::lean::server::file_worker::utils::EditableDocument;
 use lean_types::lean::server::server_task::ServerTask;
 
@@ -398,28 +400,20 @@ pub mod handlers {
     pub(crate) use crate::server::support;
     pub(crate) use lean_obj::closure::{Closure, est_out};
     pub(crate) use lean_obj::{LArray, LString, Nat, Obj, Shared, Value};
-    pub(crate) use lean_types::init::prelude::{
-        Except, ExceptApi, ExceptView, Name, PosRaw, PosRawApi, Syntax, SyntaxApi,
-    };
+    pub(crate) use lean_types::init::prelude::{Except, ExceptView, Name, PosRaw, Syntax};
     pub(crate) use lean_types::init::system::io_error::Error as IoError;
-    pub(crate) use lean_types::lean::data::lsp::basic::{
-        MarkupContent, MarkupContentApi, MarkupKind,
-    };
+    pub(crate) use lean_types::lean::data::lsp::basic::{MarkupContent, MarkupKind};
     pub(crate) use lean_types::lean::data::lsp::basic_aux::Position as LspPosition;
+    use lean_types::lean::data::lsp::init_shutdown::InitializeParamsApi;
     pub(crate) use lean_types::lean::data::position::FileMap;
     pub(crate) use lean_types::lean::elab::info_tree::types::{ContextInfo, Info, InfoTree};
-    pub(crate) use lean_types::lean::elab::info_tree::util::{InfoWithCtx, InfoWithCtxApi};
+    pub(crate) use lean_types::lean::elab::info_tree::util::InfoWithCtx;
     pub(crate) use lean_types::lean::environment::LeanEnvironment;
     pub(crate) use lean_types::lean::exception::Exception;
-    pub(crate) use lean_types::lean::server::file_worker::utils::{
-        EditableDocument, EditableDocumentApi, EditableDocumentCoreApi,
-    };
-    pub(crate) use lean_types::lean::server::requests::{
-        RequestContext, RequestContextApi, RequestError,
-    };
+    pub(crate) use lean_types::lean::server::file_worker::utils::EditableDocument;
+    pub(crate) use lean_types::lean::server::requests::{RequestContext, RequestError};
     pub(crate) use lean_types::lean::server::server_task::ServerTask;
-    pub(crate) use lean_types::lean::server::snapshots::{Snapshot, SnapshotApi};
-    pub(crate) use lean_types::lean::server::utils::DocumentMetaApi;
+    pub(crate) use lean_types::lean::server::snapshots::Snapshot;
     pub(crate) use lean_types::lean::syntax::{Range as SyntaxRange, RangeApi};
     pub(crate) use lean_types::prelude::*;
     pub(crate) use lean_types::{List, Option as LOption, Prod};
@@ -434,15 +428,12 @@ pub mod handlers {
         s.stx().clone()
     }
     pub(crate) use lean_types::init::data::format::basic::Format;
-    pub(crate) use lean_types::lean::data::lsp::basic::{
-        TextDocumentPositionParams, TextDocumentPositionParamsApi,
-    };
+    pub(crate) use lean_types::lean::data::lsp::basic::TextDocumentPositionParams;
     pub(crate) use lean_types::lean::data::lsp::language_features::{
-        CompletionItem, CompletionItemApi, CompletionParams, CompletionParamsApi, Hover, HoverApi,
-        HoverParams, HoverParamsApi, ResolvableCompletionItemData, ResolvableCompletionItemDataApi,
-        ResolvableCompletionList, ResolvableCompletionListApi,
+        CompletionItem, CompletionParams, CompletionParamsApi, Hover, HoverApi, HoverParams,
+        HoverParamsApi, ResolvableCompletionItemData, ResolvableCompletionList,
+        ResolvableCompletionListApi,
     };
-    pub(crate) use lean_types::lean::util::pp_ext::FormatWithInfosApi;
 
     /// `findDocString? env declName includeBuiltin` (other arguments at their defaults).
     pub(crate) fn find_doc_string_q(
@@ -584,7 +575,7 @@ pub mod handlers {
     }
     pub(crate) use crate::elab::info_tree::main as info_tree_main;
     pub(crate) use crate::elab::info_tree::util as info_tree_util;
-    pub(crate) use lean_types::ProdApi;
+    pub(crate) use lean_types::Task;
     pub(crate) use lean_types::lean::data::lsp::basic_aux::{
         Range as LspRange, RangeApi as LspRangeApi,
     };
@@ -598,18 +589,12 @@ pub mod handlers {
         SignatureHelp, SignatureHelpContext, SignatureHelpParams, SignatureHelpParamsApi,
         SignatureInformation,
     };
-    pub(crate) use lean_types::lean::elab::info_tree::types::{
-        CommandContextInfoApi, ContextInfoApi,
-    };
-    pub(crate) use lean_types::lean::elab::info_tree::util::{GoalsAtResult, GoalsAtResultApi};
+    pub(crate) use lean_types::lean::elab::info_tree::util::GoalsAtResult;
     pub(crate) use lean_types::lean::expr::Expr;
     pub(crate) use lean_types::lean::language::basic::{
-        SnapshotApi as LangSnapshotApi, SnapshotTask, SnapshotTaskApi, SnapshotTree,
-        SnapshotTreeApi,
+        SnapshotApi as LangSnapshotApi, SnapshotTask, SnapshotTree,
     };
-    pub(crate) use lean_types::lean::language::lean::types::{
-        CommandParsedSnapshot, CommandParsedSnapshotApi,
-    };
+    pub(crate) use lean_types::lean::language::lean::types::CommandParsedSnapshot;
     pub(crate) use lean_types::lean::language::lean::util::{
         Control as FoldControl, ControlApi as FoldControlApi,
     };
@@ -623,7 +608,6 @@ pub mod handlers {
     pub(crate) use lean_types::lean::widget::interactive_goal::{
         InteractiveGoals, InteractiveGoalsApi,
     };
-    pub(crate) use lean_types::{ListApi, Task};
 
     /// `{ ci with mctx }`.
     pub(crate) fn ci_with_mctx(

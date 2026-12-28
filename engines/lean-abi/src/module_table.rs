@@ -38,7 +38,7 @@ struct Entry {
 }
 
 /// The table: its entries, in the order written.
-pub(crate) struct Table {
+pub struct Table {
     entries: Vec<Entry>,
 }
 
@@ -109,20 +109,20 @@ fn module_ident(module: &str) -> Ident {
 }
 
 impl Table {
-    pub(crate) fn expand(&self) -> syn::Result<Tokens> {
+    pub fn expand(&self) -> syn::Result<Tokens> {
         let mut out = Tokens::new();
         let mut idents = Vec::new();
         for e in &self.entries {
             let name = e.module.value();
             let ident = module_ident(&name);
             let initializers =
-                |m: &str| lean_abi::module_initializers(m).map(|s| format_ident!("{}", s));
+                |m: &str| crate::module_initializers(m).map(|s| format_ident!("{}", s));
             let [rt, mt, init] = initializers(&name);
             let imports: Vec<Tokens> = e
                 .imports
                 .iter()
                 .map(|l| {
-                    let a = format_ident!("{}", lean_abi::module_initializer(&l.value()));
+                    let a = format_ident!("{}", crate::module_initializer(&l.value()));
                     let [b, _, c] = initializers(&l.value());
                     quote!(#a: #b, #c;)
                 })

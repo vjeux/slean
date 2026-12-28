@@ -10,10 +10,8 @@ use lean_obj::Value;
 use lean_types::Prod;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::MVarId;
-use lean_types::lean::local_context::{
-    LocalContext, LocalContextApi as _, LocalDecl, LocalDeclKind, LocalDeclView,
-};
-use lean_types::lean::metavar_context::{MetavarDecl, MetavarDeclApi as _};
+use lean_types::lean::local_context::{LocalContext, LocalDecl, LocalDeclKind, LocalDeclView};
+use lean_types::lean::metavar_context::MetavarDecl;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 

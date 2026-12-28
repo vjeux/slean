@@ -6,7 +6,7 @@ use lean_obj::graph::{Node, Walk, node};
 use lean_obj::{LArray, LString, Obj, Value as _};
 use lean_types::lean::declaration::{
     ConstantInfo, ConstantInfoView, ConstantValApi as _, DefinitionValApi as _, OpaqueValApi as _,
-    RecursorRuleApi as _, RecursorValApi as _, TheoremValApi as _,
+    QuotValApi, RecursorRuleApi as _, RecursorValApi as _, TheoremValApi as _,
 };
 use lean_types::lean::environment::ModuleDataApi as _;
 use lean_types::prelude::*;

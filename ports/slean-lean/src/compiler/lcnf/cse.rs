@@ -15,6 +15,7 @@ use lean_types::lean::compiler::lcnf::basic::{
     AltView, Arg, Code, CodeView, Decl, DeclValue, DeclValueView, FunDecl, LetDecl, LetValue,
     LetValueView, Purity,
 };
+use lean_types::lean::compiler::lcnf::cse::StateApi;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, FVarId};
 use lean_types::lean_std::data::hash_map::basic::HashMap;

@@ -1158,11 +1158,12 @@ impl NatValues {
     }
 }
 
-/// Runs `f`, a computation about `e` that Meta makes on a miss of its `inferType` or `funInfo` cache. Where the cache keeps
-/// what it gives (`keeps`), whoever asks again takes none of the names it took ([`ctx::Effects`]).
+/// Runs `f`, a computation that Meta makes on a miss of its `inferType`, `funInfo` or `synthInstance` cache, whose key has the
+/// terms `key`. Where the cache keeps what it gives (`keeps`), whoever asks again takes none of the names it took
+/// ([`ctx::Effects`]).
 pub(crate) fn lean_miss<C: ArenaCtx, T>(
     chk: &mut Checker<'_, C>,
-    e: ExprId,
+    key: &[ExprId],
     f: impl FnOnce(&mut Checker<'_, C>) -> R<T>,
     keeps: impl FnOnce(&Checker<'_, C>, &T) -> bool,
 ) -> R<T> {
@@ -1172,7 +1173,7 @@ pub(crate) fn lean_miss<C: ArenaCtx, T>(
     if keeps(chk, &r) {
         let all = chk.ctx.mctx().effects().0.since(start);
         if all != ctx::Effects::default() {
-            let latest = latest_own(chk, e);
+            let latest = key.iter().filter_map(|&e| latest_own(chk, e)).max();
             chk.ctx.mctx_mut().keep_miss((kept, inside), all, latest);
         }
     }

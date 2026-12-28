@@ -4,12 +4,12 @@
 //! and `identComponents?` stay Lean's.
 use lean_obj::{LArray, LString, LeanLazy, Nat};
 use lean_types::init::prelude::{
-    Name, NameApi, NameView, PosRaw, PosRawApi, Preresolved, PreresolvedView, SourceInfo,
-    SourceInfoApi, SourceInfoView, SubstringRaw, SubstringRawApi, Syntax, SyntaxApi, SyntaxView,
+    Name, NameView, PosRaw, Preresolved, PreresolvedView, SourceInfo, SourceInfoView, SubstringRaw,
+    Syntax, SyntaxView,
 };
-use lean_types::lean::syntax::{Range, RangeApi, Traverser, TraverserApi};
+use lean_types::lean::syntax::{Range, Traverser};
 use lean_types::prelude::*;
-use lean_types::{List, Prod, ProdApi};
+use lean_types::{List, Prod};
 use slean_init::core_data::init::data::string::substring;
 
 type LOption<T> = lean_types::Option<T>;

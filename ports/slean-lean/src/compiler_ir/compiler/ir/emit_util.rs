@@ -6,6 +6,7 @@ use crate::compiler_ir::compiler::ir::basic::{
     alt_body_ref, decl_name_ref, fn_body_body_ref, fn_body_is_terminal, var_id_beq,
 };
 use lean_obj::LArray;
+use lean_types::List;
 use lean_types::Prod;
 use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::ir::basic::{
@@ -16,7 +17,6 @@ use lean_types::lean::setup::IRPhases;
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::prelude::*;
-use lean_types::{List, ListApi, OptionApi};
 use slean_rt::containers::TreeSetExt;
 use slean_rt::containers::hash_map::HashMapExt;
 use slean_rt::containers::name::quick_cmp;

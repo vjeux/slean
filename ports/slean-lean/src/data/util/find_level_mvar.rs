@@ -5,7 +5,7 @@
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::level::{Level, LevelApi, LevelMVarId as LMVarId, LevelView};
+use lean_types::lean::level::{Level, LevelMVarId as LMVarId, LevelView};
 use lean_types::prelude::*;
 
 type LOption<T> = lean_types::Option<T>;

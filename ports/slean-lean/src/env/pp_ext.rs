@@ -4,15 +4,15 @@
 
 use lean_obj::closure::{Closure, decode_est_out};
 use lean_obj::{LString, Obj, Value};
-use lean_types::init::data::format::basic::{Format, FormatApi};
+use lean_types::init::data::format::basic::Format;
 use lean_types::init::prelude::{Name, Syntax, TSyntax};
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::data::options::Options;
 use lean_types::lean::data::pp_context::{PPContext, PPContextApi};
-use lean_types::lean::environment::{EnvExtension, EnvExtensionApi};
+use lean_types::lean::environment::EnvExtension;
 use lean_types::lean::expr::{Expr, MVarId};
 use lean_types::lean::level::Level;
-use lean_types::lean::util::pp_ext::{FormatWithInfos, FormatWithInfosApi, PPFns, PPFnsApi};
+use lean_types::lean::util::pp_ext::{FormatWithInfos, PPFns, PPFnsApi};
 use lean_types::prelude::*;
 
 fn text(s: &str) -> Format {

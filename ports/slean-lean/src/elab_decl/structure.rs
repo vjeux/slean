@@ -16,19 +16,19 @@ use crate::elab_decl::util::*;
 use lean_obj::Value;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString};
+use lean_types::Prod;
 use lean_types::init::prelude::{Name, Syntax};
-use lean_types::lean::elab::decl_modifiers::{Modifiers, ModifiersApi};
-use lean_types::lean::elab::mutual_inductive::{CtorView, InductiveViewApi};
+use lean_types::lean::elab::decl_modifiers::Modifiers;
+use lean_types::lean::elab::mutual_inductive::{CtorView, CtorViewApi, InductiveViewApi};
 use lean_types::lean::elab::structure::{
-    StructFieldInfo, StructFieldInfoApi, StructFieldKind, StructFieldKindView, StructParentView,
-    StructParentViewApi, StructView, StructViewApi,
+    StructFieldInfo, StructFieldInfoApi, StructFieldKind, StructFieldKindView, StructFieldViewApi,
+    StructParentView, StructParentViewApi, StructView, StructViewApi,
 };
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::level::Level;
 use lean_types::lean::message::MessageData;
 use lean_types::monad::{MetaM, TermM};
 use lean_types::prelude::*;
-use lean_types::{Prod, ProdApi};
 
 /// `StructView.ctor view`: the structure's one constructor view.
 #[lean_obj::lean_export("Lean.Elab.Command.Structure.StructView.ctor", boxed)]

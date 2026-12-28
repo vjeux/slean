@@ -5,11 +5,10 @@
 //! Lean's coercions apply; literals (`0.0`, `1.0`) are not scaled.
 
 use lean_obj::{Int, LArray, LString, Nat, Obj, Value};
+use lean_types::Boxed;
 use lean_types::lean::data::json::basic::Json;
 use lean_types::lean::data::options::Options;
-use lean_types::lean::message::{
-    MessageData, MessageDataApi, MessageDataContext, MessageDataView, TraceDataApi,
-};
+use lean_types::lean::message::{MessageData, MessageDataContext, MessageDataView};
 use lean_types::lean::util::profiler::{
     Category, CategoryApi, FrameTable, FrameTableApi, FuncTable, FuncTableApi, Profile, ProfileApi,
     ProfileMeta, ProfileMetaApi, RawMarkerTable, RawMarkerTableApi, ResourceTable,
@@ -17,7 +16,6 @@ use lean_types::lean::util::profiler::{
     StackTableApi, Thread, ThreadApi,
 };
 use lean_types::prelude::*;
-use lean_types::{Boxed, BoxedApi};
 use slean_base::names::NameLit;
 use std::collections::HashMap;
 

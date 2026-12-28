@@ -2,11 +2,11 @@
 //! predicates Lean's `Core.tryCatch` and `tryCatchRuntimeEx` decide with (Lean/Exception.lean,
 //! Lean/CoreM.lean, Lean/Message.lean).
 
+use crate::every_api::*;
 use crate::init::prelude::{Name, NameView};
 use crate::lean::exception::kinds;
 use crate::lean::exception::{Exception, ExceptionView};
 use crate::lean::message::{MessageData, MessageDataView};
-use crate::prelude::*;
 use lean_obj::except::ExceptionKind;
 
 /// The string components of `n` from the root, `None` if one is numeric.

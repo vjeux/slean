@@ -10,7 +10,7 @@ use crate::arith::init::data::bit_vec::basic_aux::{add, sub};
 use crate::arith::num::{self, mod_two_pow, nat, test_bit, two_pow};
 use lean_obj::{Int, LString, Nat, Value};
 use lean_types::init::data::format::basic::Format;
-use lean_types::init::prelude::{BitVec, Fin};
+use lean_types::init::prelude::{BitVec, BitVecApi, Fin};
 use lean_types::prelude::*;
 use slean_rt::bits;
 

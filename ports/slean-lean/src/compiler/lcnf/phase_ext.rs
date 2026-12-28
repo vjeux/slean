@@ -106,12 +106,7 @@ slean_base::session_cache! {
 /// header of every import it looked entries up in, one per session of a `lake build` worker
 /// (spec 044 OQ2).
 fn release_imported_cache() {
-    let old = IMPORTED
-        .try_with_fresh(|c| c.try_borrow_mut().ok().map(|mut c| c.take()))
-        .ok()
-        .flatten();
-    // released outside the borrow (`take` forgot a stale cache)
-    drop(old);
+    let _ = IMPORTED.try_with(slean_base::session_cache::SessionCache::clear);
 }
 
 /// `f` of what was asked of `env`'s modules ([`Here`]), which is kept for the header.

@@ -1,0 +1,42 @@
+A Lean file may be called as one of slean's own commands: `lean build` compiles the file `build`, `lean serve` the file `serve`, and so on. slean ran its
+command whatever was there. What slean does itself isn't taken for a file: the REPL (`bin/repl`), with a file `repl` beside it, looks at the workspace after
+each build, as in every scenario. (Spec 004 FR26.)
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Adv"]
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+--! file Adv/Value.lean
+def Adv.value : Nat := 1
+--! file build
+#eval "the file build"
+--! file gc
+#eval "the file gc"
+--! file repl
+#eval "the file repl"
+--! file serve
+#eval "the file serve"
+--! file setup-file
+#eval "the file setup-file"
+--! file snapshot
+#eval "the file snapshot"
+example : 1 = 2 := rfl
+--! file verify-batch
+def main (args : List String) : IO Unit := IO.println s!"the file verify-batch: {args}"
+--! run lean build
+--! run lean gc
+--! run lean repl
+--! run lean serve
+--! run lean setup-file
+--! run lean snapshot
+--! run lean --json snapshot
+--! run lean verify-batch
+--! run lean --run verify-batch build
+--! run lake env lean build
+--! run lake lean serve
+--! probe
+#eval Adv.value
+--! step built again, with nothing changed

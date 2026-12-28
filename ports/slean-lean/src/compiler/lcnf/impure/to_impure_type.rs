@@ -6,22 +6,19 @@
 use crate::compiler::to_ir_type::name1;
 use crate::core::rt::core_m::CoreOps;
 use lean_obj::{LArray, Nat, Obj, Value};
-use lean_types::init::prelude::{Inhabited, InhabitedApi, Name};
-use lean_types::lean::compiler::lcnf::basic::{CtorInfo, CtorInfoApi};
-use lean_types::lean::compiler::lcnf::irrelevant::TrivialStructureInfoApi;
+use lean_types::List;
+use lean_types::init::prelude::{Inhabited, Name};
+use lean_types::lean::compiler::lcnf::basic::CtorInfo;
 use lean_types::lean::compiler::lcnf::to_impure_type::{
     CtorFieldInfo, CtorFieldInfoView, CtorLayout,
 };
 use lean_types::lean::declaration::{ConstantInfoView, ConstructorVal};
 use lean_types::lean::env_extension::MapDeclarationExtension;
-use lean_types::lean::environment::{
-    EnvExtensionApi, LeanEnvironment, OLeanLevel, PersistentEnvExtensionApi,
-};
+use lean_types::lean::environment::{LeanEnvironment, OLeanLevel};
 use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::{Expr, ExprApi, ExprView};
+use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
-use lean_types::{List, ListApi, OptionApi};
 
 type Res<T> = Result<T, Exception>;
 

@@ -10,7 +10,7 @@ use lean_obj::{LArray, LString, Obj};
 use lean_types::init::prelude::{Name, NameView, Syntax};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::linter::init::LinterOptions;
-use lean_types::lean::message::{MessageData, MessageDataApi};
+use lean_types::lean::message::MessageData;
 use lean_types::monad::CommandM;
 use lean_types::prelude::*;
 

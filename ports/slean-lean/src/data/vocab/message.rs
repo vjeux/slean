@@ -5,17 +5,16 @@
 
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
-use lean_types::init::data::format::basic::{Format, FormatApi};
-use lean_types::init::prelude::{Name, NameApi, NameView, Syntax};
+use lean_types::init::data::format::basic::Format;
+use lean_types::init::prelude::{Name, NameView, Syntax};
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::message::{
-    BaseMessage, BaseMessageApi, MessageData, MessageDataApi, MessageDataView, MessageLog,
-    MessageLogApi, MessageSeverity, TraceDataApi, TraceResult,
+    BaseMessage, MessageData, MessageDataView, MessageLog, MessageSeverity, TraceResult,
 };
-use lean_types::lean::util::pp_ext::{FormatWithInfos, FormatWithInfosApi};
+use lean_types::lean::util::pp_ext::FormatWithInfos;
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::prelude::*;
-use lean_types::{List, Prod, ProdApi};
+use lean_types::{List, Prod};
 use slean_rt::containers::TreeMapExt;
 
 type LOption<T> = lean_types::Option<T>;
@@ -81,7 +80,7 @@ pub fn has_tag(p: Obj, msg: MessageData) -> bool {
         &msg,
     )
 }
-fn has_tag_u(p: &dyn Fn(&Name) -> bool, msg: &MessageData) -> bool {
+pub(crate) fn has_tag_u(p: &dyn Fn(&Name) -> bool, msg: &MessageData) -> bool {
     match msg.view() {
         MessageDataView::WithContext { a1, .. }
         | MessageDataView::WithNamingContext { a1, .. }

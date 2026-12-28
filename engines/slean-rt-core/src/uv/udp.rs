@@ -23,7 +23,7 @@ struct UdpObj {
     byte_array: *mut lean_object,
 }
 
-static CLASS: OnceLock<usize> = OnceLock::new();
+pub(super) static CLASS: OnceLock<usize> = OnceLock::new();
 
 /// # Safety
 /// Called by the runtime once, as the external object holding the `UdpObj` `p` dies.
@@ -169,10 +169,7 @@ unsafe fn recv_cb(u: *mut Udp, nread: isize, addr: *const super::net_os::SockAdd
             promise_resolve(mk_except_ok(prod), promise);
         } else {
             lean_dec(arr);
-            promise_resolve(
-                mk_except_err(crate::io::lean_decode_uv_error(nread as c_int, null_mut())),
-                promise,
-            );
+            promise_resolve(mk_except_err(super::uv_error(nread as c_int)), promise);
         }
         lean_dec(promise);
         // the event loop does not own the object anymore
@@ -206,10 +203,7 @@ unsafe fn readable_cb(
         let promise = (*s).promise_read;
         (*s).promise_read = null_mut();
         if nread < 0 && nread != super::stream::UV_ENOBUFS {
-            promise_resolve(
-                mk_except_err(crate::io::lean_decode_uv_error(nread as c_int, null_mut())),
-                promise,
-            );
+            promise_resolve(mk_except_err(super::uv_error(nread as c_int)), promise);
         } else {
             promise_resolve(mk_except_ok(lean_box(0)), promise);
         }

@@ -11,8 +11,8 @@ use crate::tactic::syntax;
 use lean_types::List;
 use lean_types::init::prelude::Syntax;
 use lean_types::lean::elab::tactic::location::LocationView;
-use lean_types::lean::expr::{Expr, ExprApi, FVarId};
-use lean_types::lean::meta::tactic::generalize::{GeneralizeArg, GeneralizeArgApi};
+use lean_types::lean::expr::{Expr, FVarId};
+use lean_types::lean::meta::tactic::generalize::GeneralizeArg;
 use lean_types::monad::{MetaM, TacticM};
 use lean_types::prelude::*;
 

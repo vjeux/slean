@@ -9,6 +9,7 @@ use lean_types::lean::util::trace::{TraceState, TraceStateApi as _};
 use slean_cadical as _;
 use slean_init as _;
 use slean_ir_capi as _;
+use slean_lean_capi as _;
 
 /// spec 016 FR2: the `TraceState` of Lake's own elaborations' `Core.State` has Lean's layout (the
 /// `traces` object, then the `tid` scalar), so its shape-checked view reads `tid` back as 0

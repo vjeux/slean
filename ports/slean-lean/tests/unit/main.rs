@@ -25,6 +25,8 @@ mod data_monad_traversals;
 mod data_names;
 mod data_specializations;
 mod data_util_collect_fvars;
+#[cfg(unix)]
+mod data_util_path;
 mod data_util_profiler_server;
 mod elab_error_nobody_reads;
 mod elab_error_utils;
@@ -48,6 +50,7 @@ mod env_pack_read;
 mod env_raw_fields;
 mod env_session_base;
 mod env_session_registries;
+mod env_tables_of_files;
 mod env_where_a_module_is;
 mod grind_pool_safety;
 mod kernel_codec;

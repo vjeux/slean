@@ -2412,9 +2412,21 @@ root = "Main"
 /// argument is one of the specializations Lean's own modules made, which the shim provides).
 const SMOKE_META_MAIN: &str = "import Lean\nopen Lean\n\ndef main : IO Unit := do\n  initSearchPath (← findSysroot)\n  let env ← importModules #[{module := `Init.Prelude}] {}\n  IO.println s!\"slean smoke meta exe {(env.find? ``Nat.add).isSome}\"\n";
 
-/// The smoke checks' `lakefile.lean` workspace: a library, its lakefile elaborated by Lean.
-const SMOKE_LAKEFILE_LEAN: &str =
-    "import Lake\nopen Lake DSL\n\npackage smokelean\n\n@[default_target]\nlean_lib SmokeLean\n";
+/// The smoke checks' `lakefile.lean` workspace, its lakefile elaborated by Lean: a library, and a target that starts `lean` by its name, as a package's own
+/// targets start programs. (Lake keeps such a process by its number, which a `Child` has in another place on Windows.)
+const SMOKE_LAKEFILE_LEAN: &str = r#"import Lake
+open Lake DSL
+
+package smokelean
+
+@[default_target]
+lean_lib SmokeLean
+
+@[default_target]
+target byName _pkg : Unit := Job.async do
+  let said ← captureProc { cmd := "lean", args := #["--version"] }
+  logInfo s!"slean smoke by name: {said}"
+"#;
 
 /// `Smoke.lean` of `proj`: defines both `Smoke.answer` (for the native executable) and
 /// `@[noinline] def Smoke.jitLoop` (imported by [`SMOKE_RUNTIME_LEAN`] so its IR is loaded from a
@@ -2895,7 +2907,7 @@ fn smoke(
             bin_tool("lake"),
             vec!["build"],
             projl.as_path(),
-            vec![],
+            vec!["slean smoke by name: Lean (version".into()],
             vec![],
             None,
         ),
@@ -4503,6 +4515,7 @@ fn publish(args: &Args) -> Result<(), String> {
         // what it fixes.
         let main = main()?;
         crate::release_gate::soundness_covered(&root, &main, &tag.name(), &commit)?;
+        crate::rebuilds::cut(&root, &commit, tag.version)?;
         say_what_came_since(&commit)?;
         if let Some(n) = notes.as_deref() {
             crate::release_gate::notes_backed(&root, &main, &tag.name(), &commit, n)?;

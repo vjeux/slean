@@ -1,6 +1,9 @@
 //! spec 035 FR51: a library in parts (`slean_ir::parts`), of C and C++ files made for it: a program gets what it reaches and no more, and
 //! it runs as with the library's object files.
-#![cfg(all(target_os = "linux", target_arch = "x86_64"))]
+#![cfg(all(
+    target_os = "linux",
+    any(target_arch = "x86_64", target_arch = "aarch64")
+))]
 
 use slean_ir::parts::{make, take};
 use std::collections::BTreeSet;
@@ -60,9 +63,13 @@ fn outside() -> Vec<PathBuf> {
     let names = [
         "libc.so.6",
         "libm.so.6",
-        "ld-linux-x86-64.so.2",
         "libstdc++.so.6",
         "libgcc_s.so.1",
+        if cfg!(target_arch = "aarch64") {
+            "ld-linux-aarch64.so.1"
+        } else {
+            "ld-linux-x86-64.so.2"
+        },
     ];
     let found = names.map(|name| run(Command::new("cc").arg(format!("-print-file-name={name}"))));
     found.iter().map(|f| PathBuf::from(f.trim())).collect()
@@ -183,6 +190,35 @@ fn a_program_gets_what_it_reaches_and_no_more() {
     let own = "int counted(int n) { return 1000; }\nint calls = 5;\n";
     let own = dir.object("own.c", own);
     assert_eq!(link(&[&main, &object, &own]), said);
+}
+
+/// What's not in the library: a weak name that nobody has is none in the program, and a function of the C library's is the one that the program has
+/// by its name, called or by its address.
+#[test]
+fn names_that_the_library_does_not_have() {
+    let dir = Dir::new("outside");
+    let text = r#"
+#include <stdio.h>
+extern int nobody(void) __attribute__((weak));
+extern int nobodys_value __attribute__((weak));
+int asks(void) { return (nobody ? 1 : 0) + (&nobodys_value ? 2 : 0); }
+int (*held(void))(const char *) { return puts; }
+FILE *where(void) { return stdout; }
+void nothing(void) {}
+void set_up_a_program(void) {}
+"#;
+    let given = ["asks", "held", "where"];
+    let library = library(&dir, &[dir.object("asks.c", text)], &given).unwrap();
+    let object = taken(&dir, &library, &given);
+    let main = r#"
+#include <stdio.h>
+int asks(void); int (*held(void))(const char *); FILE *where(void);
+int main(void) { fprintf(where(), "%d %d %d\n", asks(), held() == puts, where() == stdout); return held()("said") < 0; }
+"#;
+    let main = dir.object("main.c", main);
+    let program = dir.file("program");
+    run(Command::new("cc").args([&main, &object, Path::new("-o"), &program]));
+    assert_eq!(run(&mut Command::new(&program)), "0 1 1\nsaid\n");
 }
 
 /// A panic or an exception passes the functions of a program's part, whose records of the unwinder's are cut out of their file's, and is

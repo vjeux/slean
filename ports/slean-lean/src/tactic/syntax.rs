@@ -3,7 +3,7 @@
 //! `getOptional?`, `getPos?` and `replaceRef`.
 
 use lean_obj::{LArray, LString, LeanStatic};
-use lean_types::init::prelude::{Name, NameApi, SourceInfo, Syntax, SyntaxApi, SyntaxView};
+use lean_types::init::prelude::{Name, SourceInfo, Syntax, SyntaxView};
 use lean_types::prelude::*;
 
 static NULL_KIND: LeanStatic<Name> = LeanStatic::new();

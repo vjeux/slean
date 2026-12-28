@@ -151,14 +151,18 @@ struct OracleArgs {
     #[arg(long)]
     baseline: Option<PathBuf>,
     /// Fixed PRNG seed for `soundness-fuzz`, `ir-fuzz`, `elab-fuzz`, `match-fuzz`, `meta-fuzz`, `goal-fuzz` and `calls` (default deterministic seed; printed on
-    /// failure); `kernel-fuzz`, `kernel-rules` and `export-fuzz`: the first case (default: 1).
+    /// failure); `kernel-fuzz`, `kernel-rules`, `export-fuzz` and `checker-fuzz`: the first case (default: 1).
     #[arg(long)]
     seed: Option<u64>,
     /// Number of random programs to generate for `ir-fuzz` (default: 20), of cases of each family for
-    /// `kernel-fuzz` (default: 1000) and `kernel-rules` (default: 2000), of `export-fuzz` (default: 300), or of calls a function gets from `calls` for
+    /// `kernel-fuzz` (default: 1000) and `kernel-rules` (default: 2000), of `export-fuzz` (default: 300), of groups for `checker-fuzz` (default: 200), or of calls a function gets from `calls` for
     /// each type (default: 60).
     #[arg(long)]
     cases: Option<usize>,
+    /// `ports`: this one call alone, as a difference names it (`[close Nat] Lean.Elab.Mutual.addPreDefsFromUnary #82`), by sixty programs with threads
+    /// and sixty without: how often Lean's code and the function give which answer. (`--cases` as in the run that names it.)
+    #[arg(long)]
+    call: Option<String>,
     /// `ir-fuzz`: every program of this family (its number, from 0), not of each by turns.
     #[arg(long)]
     family: Option<usize>,
@@ -197,6 +201,7 @@ fn library_calls(
             && a.cases.is_none()
             && a.seed.is_none()
             && a.slean_env.is_empty(),
+        call: a.call.clone(),
     }
 }
 
@@ -272,6 +277,10 @@ pub(crate) const OWN_CORPORA: &[(&str, &str)] = &[
     (
         "export-fuzz",
         "Random exports, broken and right, checked on 1 to 64 threads, against stock Lean's (spec 040 FR103)",
+    ),
+    (
+        "checker-fuzz",
+        "Random groups of modules that no kernel has seen, for `leanchecker`, against stock Lean's (spec 040 FR134)",
     ),
     (
         "kernel-rules",
@@ -509,6 +518,16 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             a.cases,
         );
     }
+    if a.corpus == "checker-fuzz" {
+        return crate::checker_fuzz::run(
+            a.slean.as_deref(),
+            a.reference.as_deref(),
+            a.allow_other_reference,
+            a.jobs,
+            a.seed,
+            a.cases,
+        );
+    }
     if a.corpus == "kernel-rules" {
         return crate::kernel_rules::run(
             a.slean.as_deref(),
@@ -561,6 +580,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     if !a.files.is_empty() && !matches!(&a.corpus[..], "calls" | "ports") {
         return Err(format!("unexpected arguments: {:?}", a.files));
+    }
+    if a.call.is_some() && a.corpus != "ports" {
+        return Err("--call: a call of `ports`".into());
     }
     let work = work_dir(a.work_dir.clone());
     std::fs::create_dir_all(&work).map_err(|e| format!("{}: {e}", work.display()))?;

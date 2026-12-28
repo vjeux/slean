@@ -9,8 +9,8 @@ use crate::sym::elab::pre_definition::structural::b_rec_on::{lambda_telescope, m
 use crate::sym::elab::pre_definition::util::{NatExt, Res, caught};
 use lean_obj::{LArray, Nat, Value};
 use lean_types::init::prelude::Name;
-use lean_types::lean::elab::pre_definition::basic::{PreDefinition, PreDefinitionApi};
-use lean_types::lean::elab::pre_definition::fixed_params::{FixedParamPerms, FixedParamPermsApi};
+use lean_types::lean::elab::pre_definition::basic::PreDefinition;
+use lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms;
 use lean_types::lean::elab::pre_definition::termination_measure::{
     TerminationMeasure, TerminationMeasureApi,
 };

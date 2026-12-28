@@ -10,12 +10,13 @@ use super::linear_m::{get_prime, get_struct, modify_with, run};
 use crate::core::rt::message::indent_expr;
 use crate::grind::handles::{Res, meta, report_issue, sym, throw_error};
 use crate::grind::meta_calls::is_def_eq_d;
+use crate::grind::util::apps;
 use crate::m;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::{LArray, Nat, Value};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
 use lean_types::lean::meta::tactic::grind::arith::linear::types::{NatStruct, State, Struct};
 use lean_types::monad::{GoalM, OfNatModuleM};
 use lean_types::prelude::*;
@@ -178,10 +179,6 @@ pub fn is_smul_inst(ns: &NatStruct, inst: &Expr) -> bool {
 
 fn mk_const(n: &lean_types::init::prelude::Name, ns: &NatStruct) -> Expr {
     Expr::r#const(n.clone(), List::from_vec(vec![ns.u().clone()]))
-}
-
-fn apps(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
-    args.into_iter().fold(f, Expr::app)
 }
 
 /// `ofNatModule' e` (private): `e`'s image in the envelope and the proof `toQ e = e'`.

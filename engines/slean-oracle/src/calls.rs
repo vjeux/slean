@@ -123,6 +123,8 @@ pub struct Options {
     /// The standard run: every function, its usual calls. Only it can say that a listed function no
     /// longer differs.
     pub whole: bool,
+    /// `oracle ports`: this one call alone, `[TYPE] FUNCTION #N` as a difference names it, by many programs.
+    pub call: Option<String>,
 }
 
 /// What a side says of a call.
@@ -1403,6 +1405,7 @@ mod tests {
             jobs: crate::room::AtOnce::Asked(1),
             rerun: false,
             whole: false,
+            call: None,
         };
         let said = |traces| check(&reference, &slean(traces), &work, &opts).unwrap_err();
         assert!(said(false).contains("is not slean"), "{}", said(false));

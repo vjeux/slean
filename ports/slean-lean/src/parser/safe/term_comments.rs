@@ -6,7 +6,7 @@ use super::basic::finish_comment_block;
 use super::types::*;
 use lean_obj::Value;
 use lean_obj::closure::Closure;
-use lean_types::init::prelude::{SourceInfo, SourceInfoApi as _, Syntax};
+use lean_types::init::prelude::{SourceInfo, Syntax};
 use lean_types::lean::parser::types::*;
 use lean_types::prelude::*;
 

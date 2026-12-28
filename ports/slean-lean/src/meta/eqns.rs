@@ -405,7 +405,7 @@ pub fn get_unfold_eqn_for_q(m: &mut MetaM<'_>, decl_name: &Name, non_rec: bool) 
 use crate::core::rt::core_m::{CoreM, CoreOps as _, CoreResult};
 use lean_obj::closure::Closure;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
-use lean_types::lean::meta::eqns::EqnsExtState;
+use lean_types::lean::meta::eqns::{EqnsExtState, EqnsExtStateApi};
 use slean_rt::containers::PersistentHashMapExt as _;
 
 fn eqns_ext_state(env: &Environment) -> EqnsExtState {
@@ -502,7 +502,7 @@ names! {
 }
 
 /// `withOptions f x` in `MetaM` (the `CoreM` instance lifted).
-fn with_options_meta<T>(
+pub(crate) fn with_options_meta<T>(
     m: &mut MetaM<'_>,
     f: impl FnOnce(lean_types::lean::data::options::Options) -> lean_types::lean::data::options::Options,
     k: &dyn Fn(&mut MetaM<'_>) -> R<T>,

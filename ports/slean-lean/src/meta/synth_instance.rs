@@ -6,21 +6,19 @@
 #![forbid(unsafe_code)]
 
 use crate::meta::basic::{MetaM, MetaOps};
-use crate::meta::imports::{self as lean, MetaResult};
+use crate::meta::imports::{self as lean, AbstractMVarsResult, MetaResult};
 use lean_obj::except::catch_internal_id;
-
-use crate::core::rt::trace::{option_trace_result, with_trace_node};
-use crate::meta::imports::AbstractMVarsResult;
-#[allow(unused_imports)]
-use lean_obj::except::{LeanException, try_catch, try_catch_runtime};
-use lean_types::lean::meta::basic::SynthInstanceCacheKey;
 
 use crate::core::rt::core_m::CoreOps;
 use crate::core::rt::imports as core_lean;
 use crate::core::rt::message::{MessageData, indent_expr};
-use crate::core::rt::trace::TraceM;
+use crate::core::rt::trace::{TraceM, option_trace_result, with_trace_node};
 use crate::core::rt::views::*;
 use crate::m;
+
+#[allow(unused_imports)]
+use lean_obj::except::{LeanException, try_catch, try_catch_runtime};
+use lean_types::lean::meta::basic::SynthInstanceCacheKey;
 use slean_base::number::Natural;
 
 names! {
@@ -222,6 +220,7 @@ pub mod exports {
 // Meta's cache (`Meta.Cache.synthInstance`): an entry is a query's answer.
 
 pub mod cache {
+
     use super::*;
     use slean_rt::containers::PersistentHashMapExt as _;
 

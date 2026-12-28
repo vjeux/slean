@@ -22,9 +22,9 @@ use crate::tactic_do::util::{
 };
 use lean_types::List;
 use lean_types::init::prelude::Syntax;
-use lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::{MGoal, MGoalApi};
-use lean_types::lean::expr::{Expr, ExprApi, MVarId};
-use lean_types::lean::level::{Level, LevelApi};
+use lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::MGoal;
+use lean_types::lean::expr::{Expr, MVarId};
+use lean_types::lean::level::Level;
 use lean_types::monad::{MetaM, TacticM};
 use lean_types::prelude::*;
 

@@ -200,7 +200,7 @@ pub unsafe extern "C-unwind" fn lean_initialize_minimal() {
 }
 
 #[cfg(windows)]
-use crate::shell_args::{LONG_OPTIONS, OPT_STR};
+use crate::shell_args::WinGetopt;
 
 struct SendPtr<T>(T);
 // SAFETY: carries `lean_main`'s argv pointers and its shell options to the one thread that runs
@@ -240,133 +240,6 @@ unsafe fn run_shell_main(argc: c_int, argv: *mut *mut c_char, shell_opts: lean_o
             }
             1
         }
-    }
-}
-
-/// Pure-Rust `getopt_long` parser for Windows (where `libc` provides no `getopt_long`): walks
-/// `args[1..]` matching `LONG_OPTIONS` and `OPT_STR`, permuting non-option positional arguments to
-/// the end as GNU `getopt_long` does, and returns `(opt, optarg)` pairs until `--` or `--run`.
-#[cfg(windows)]
-struct WinGetopt {
-    args: Vec<String>,
-    idx: usize,
-    short_pos: usize,
-    positional: Vec<String>,
-}
-
-#[cfg(windows)]
-impl WinGetopt {
-    fn new(args: Vec<String>) -> Self {
-        Self {
-            args,
-            idx: 1,
-            short_pos: 0,
-            positional: Vec::new(),
-        }
-    }
-
-    fn short_spec(ch: u8) -> Option<c_int> {
-        let bytes = OPT_STR.to_bytes();
-        let mut i = 0;
-        while i < bytes.len() {
-            if bytes[i] == ch {
-                let colons = bytes[i + 1..].iter().take_while(|&&b| b == b':').count();
-                return Some(colons.min(2) as c_int);
-            }
-            i += 1;
-        }
-        None
-    }
-
-    fn next_opt(&mut self) -> Option<(c_int, Option<String>)> {
-        loop {
-            if self.idx >= self.args.len() {
-                return None;
-            }
-            if self.short_pos > 0 {
-                let tok = self.args[self.idx].as_bytes();
-                if self.short_pos >= tok.len() {
-                    self.idx += 1;
-                    self.short_pos = 0;
-                    continue;
-                }
-                let ch = tok[self.short_pos];
-                self.short_pos += 1;
-                let Some(has_arg) = Self::short_spec(ch) else {
-                    return Some((b'?' as c_int, None));
-                };
-                if has_arg == 0 {
-                    return Some((ch as c_int, None));
-                }
-                if self.short_pos < tok.len() {
-                    let arg = self.args[self.idx][self.short_pos..].to_string();
-                    self.idx += 1;
-                    self.short_pos = 0;
-                    return Some((ch as c_int, Some(arg)));
-                }
-                self.idx += 1;
-                self.short_pos = 0;
-                if has_arg == 1 {
-                    if self.idx < self.args.len() {
-                        let arg = self.args[self.idx].clone();
-                        self.idx += 1;
-                        return Some((ch as c_int, Some(arg)));
-                    }
-                    return Some((b'?' as c_int, None));
-                }
-                return Some((ch as c_int, None));
-            }
-            let tok = &self.args[self.idx];
-            if tok == "--" {
-                self.idx += 1;
-                self.positional
-                    .extend(self.args[self.idx..].iter().cloned());
-                self.idx = self.args.len();
-                return None;
-            }
-            if let Some(long) = tok.strip_prefix("--") {
-                let (name, eq_val) = match long.split_once('=') {
-                    Some((n, v)) => (n, Some(v.to_string())),
-                    None => (long, None),
-                };
-                self.idx += 1;
-                let found = LONG_OPTIONS
-                    .iter()
-                    .find(|(n, _, _)| n.to_str().ok() == Some(name));
-                let Some(&(_, has_arg, val)) = found else {
-                    return Some((b'?' as c_int, None));
-                };
-                return match (has_arg, eq_val) {
-                    (0, None) => Some((val as c_int, None)),
-                    (0, Some(_)) => Some((b'?' as c_int, None)),
-                    (1, Some(v)) => Some((val as c_int, Some(v))),
-                    (1, None) => {
-                        if self.idx < self.args.len() {
-                            let v = self.args[self.idx].clone();
-                            self.idx += 1;
-                            Some((val as c_int, Some(v)))
-                        } else {
-                            Some((b'?' as c_int, None))
-                        }
-                    }
-                    (_, v) => Some((val as c_int, v)),
-                };
-            }
-            if tok.starts_with('-') && tok.len() > 1 {
-                self.short_pos = 1;
-                continue;
-            }
-            self.positional.push(tok.clone());
-            self.idx += 1;
-        }
-    }
-
-    fn remaining(mut self) -> Vec<String> {
-        if self.idx < self.args.len() {
-            self.positional
-                .extend(self.args[self.idx..].iter().cloned());
-        }
-        self.positional
     }
 }
 

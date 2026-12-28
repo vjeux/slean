@@ -370,6 +370,15 @@ impl<C: ReduceCtx> Checker<'_, C> {
         (all, all.since(kept.since(kept_then)))
     }
 
+    /// Whether a recomputation takes the names that [`Checker::effects_since`] says. Something that Meta's caches keep can have
+    /// been worked out inside the computation since `m` and have emptied `isDefEq`'s caches there: what they had was then found
+    /// once more. From now on it's known and empties nothing, so the next computation takes fewer names, and that one's answer
+    /// is the one to keep.
+    pub(crate) fn takes_the_same_again(&self, m: &Meter) -> bool {
+        let (all, again) = self.effects_since(m);
+        all.emptied == again.emptied
+    }
+
     /// A kept answer is used that took `took`: what it read is noted, and where Lean works it out again, its
     /// effects (`effects`) and heartbeats (`heartbeats`, a step that may end the question) are there again.
     #[inline]

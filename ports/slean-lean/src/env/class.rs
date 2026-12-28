@@ -3,12 +3,10 @@
 
 use crate::env::env_extension::simple_state_ref;
 use lean_obj::{LArray, Nat, Obj, Value};
-use lean_types::init::prelude::{Inhabited, InhabitedApi, Name};
+use lean_types::init::prelude::{Inhabited, Name};
 use lean_types::lean::class::{ClassEntry, ClassEntryApi, ClassState, ClassStateApi};
 use lean_types::lean::data::s_map::SMap;
-use lean_types::lean::environment::{
-    EnvExtensionApi, LeanEnvironment, PersistentEnvExtension, PersistentEnvExtensionApi,
-};
+use lean_types::lean::environment::{LeanEnvironment, PersistentEnvExtension};
 use lean_types::prelude::*;
 use slean_rt::containers::SMapExt;
 
@@ -66,8 +64,8 @@ pub fn get_out_level_param_positions_q(env: LeanEnvironment, n: &Name) -> LOptio
 
 // ----- addClass -----
 
-use lean_types::lean::expr::{Expr, ExprView, FVarId, FVarIdApi};
-use lean_types::lean::message::{MessageData, MessageDataApi};
+use lean_types::lean::expr::{Expr, ExprView, FVarId};
+use lean_types::lean::message::MessageData;
 
 fn sm(s: &str) -> MessageData {
     crate::data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(s))

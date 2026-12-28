@@ -10,7 +10,7 @@ use lean_obj::{Nat, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::data::options::MonadOptionsApi as _;
 use lean_types::lean::elab::command::scope::{Scope, ScopeApi};
-use lean_types::lean::elab::command::{ContextApi, State, StateApi};
+use lean_types::lean::elab::command::{ContextApi, MacroExpandedSnapshotApi, State, StateApi};
 use lean_types::lean::elab::term::term_elab_m::TermStateApi as _;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::meta::basic::ConfigApi as _;
@@ -1635,7 +1635,7 @@ fn elab_command_go_core(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()>
         )
     });
     let st = stx.clone();
-    with_trace_node_cmd(
+    crate::elab::command_linters::with_trace_node(
         m,
         ELAB_COMMAND.get(),
         crate::core::rt::trace::default_trace_result::<()>,
@@ -2314,91 +2314,6 @@ pub fn wrap_async_as_snapshot_red_arg(
     Ok(wrap_async_as_snapshot_paps::run(f, desc, ctx).into_obj())
 }
 
-/// `withTraceNode cls msg k (collapsed) (tag)` at `CommandElabM` (src/Lean/Util/Trace.lean): `k`;
-/// when the scope's options trace `cls` (or the profiler is on and `k` took long enough), the
-/// traces `k` adds become the children of a node whose message `msg` builds from `k`'s outcome
-/// (`result`: `ExceptToTraceResult`), at the context's reference.
-pub fn with_trace_node_cmd<T>(
-    m: &mut CommandM<'_>,
-    cls: &Name,
-    result: impl FnOnce(&CommandResult<T>) -> crate::core::rt::trace::TraceResultKind,
-    msg: impl FnOnce(
-        &mut CommandM<'_>,
-        &CommandResult<T>,
-    ) -> CommandResult<lean_types::lean::message::MessageData>,
-    k: impl FnOnce(&mut CommandM<'_>) -> CommandResult<T>,
-    collapsed: bool,
-    tag: &str,
-) -> CommandResult<T> {
-    use lean_types::lean::message::MessageData;
-    use lean_types::lean::util::trace::TraceElem;
-    use lean_types::prelude::*;
-    let opts = get_scope(m)?.opts().clone();
-    if !opts.has_trace() {
-        return k(m);
-    }
-    let cls_enabled = crate::elab::command_linters::is_tracing_enabled_for(&opts, cls);
-    let profiler = crate::data::data::options::get(
-        &opts,
-        crate::lean_globals::lean::util::trace::TRACE_PROFILER.get(),
-    );
-    if !(cls_enabled || profiler) {
-        return k(m);
-    }
-    let traces = |m: &mut CommandM<'_>| m.with_state(|s| s.trace_state().traces().clone());
-    let set_traces = |m: &mut CommandM<'_>, t| {
-        m.state()
-            .update(|s| s.update_trace_state(|ts| ts.with_traces(t)))
-    };
-    // `getResetTraces`
-    let old = traces(m);
-    set_traces(
-        m,
-        ::lean_obj::retype(crate::data::data::persistent_array::empty()),
-    );
-    let start = crate::core::rt::trace::now(&opts);
-    let res = k(m);
-    let stop = crate::core::rt::trace::now(&opts);
-    let above = profiler
-        && stop - start > crate::data::util::trace::profiler_threshold_unit_adjusted(&opts);
-    if !(cls_enabled || above) {
-        let t = traces(m);
-        set_traces(
-            m,
-            crate::core::rt::imports::persistent_array_append(old, &t),
-        );
-        return res;
-    }
-    let r = get_ref(m)?;
-    // `try msg res catch _ => pure m!"<exception thrown while producing trace node message>"`
-    // (`Command.tryCatch`: interrupts propagate)
-    let message = match msg(m, &res) {
-        Ok(msg) => msg,
-        Err(e) if crate::env::exception::is_interrupt(&e) => return Err(e),
-        Err(_) => crate::core::rt::message::of_str(
-            "<exception thrown while producing trace node message>",
-        ),
-    };
-    let times = if profiler { (start, stop) } else { (0.0, 0.0) };
-    let data = crate::core::rt::trace::trace_data(cls, collapsed, tag, Some(result(&res)), times);
-    // `addTraceNode oldTraces data ref msg`
-    let children = crate::data::data::persistent_array::to_array(&traces(m));
-    let mut msgs = lean_obj::LArray::new();
-    for e in children.iter() {
-        msgs = msgs.push(e.msg().clone());
-    }
-    let node = crate::elab::syntax::command_add_message_context(
-        m,
-        MessageData::trace(data, message, msgs),
-    )?;
-    let r2 = slean_init::core_data::init::prelude::replace_ref(&r, &get_ref(m)?);
-    set_traces(
-        m,
-        crate::core::rt::imports::persistent_array_push(old, TraceElem::mk(r2, node)),
-    );
-    res
-}
-
 names! {
     ELAB_ASYNC = "Elab.async";
 }
@@ -2436,7 +2351,7 @@ pub fn wrap_async_as_snapshot_wrapped(
                 ))
                 .with_snapshot_tasks(lean_obj::LArray::new())
         });
-        let r = with_trace_node_cmd(
+        let r = crate::elab::command_linters::with_trace_node(
             m,
             ELAB_ASYNC.get(),
             crate::core::rt::trace::default_trace_result::<Obj>,

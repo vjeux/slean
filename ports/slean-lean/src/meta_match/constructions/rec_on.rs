@@ -2,7 +2,6 @@
 //! with the motive and major premise first.
 
 use super::*;
-use lean_types::lean::declaration::{ConstantValApi, RecursorValApi};
 
 /// `mkRecOnViaCasesOn? declName`: `recOn` as `casesOn`, for the types whose `casesOn` is built
 /// from projections.

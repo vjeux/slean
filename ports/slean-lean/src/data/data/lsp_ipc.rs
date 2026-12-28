@@ -7,14 +7,11 @@ use crate::data::data::stream_io::{
     read_lsp_message, read_lsp_request_as, write_lsp_notification, write_lsp_request,
 };
 use lean_obj::{LString, Nat, Obj, Value};
-use lean_types::init::system::io::{Child, ChildApi, Stream};
-use lean_types::init::system::io_error::{Error as IoError, ErrorApi};
-use lean_types::lean::data::json::basic::{Json, JsonApi};
+use lean_types::init::system::io::{Child, Stream};
+use lean_types::init::system::io_error::Error as IoError;
+use lean_types::lean::data::json::basic::Json;
 use lean_types::lean::data::json::from_to_json::basic::{FromJson, ToJson};
-use lean_types::lean::data::json_rpc::{
-    MessageView, Notification, NotificationApi, Request, RequestApi, RequestID, RequestIDApi,
-    Response, ResponseApi,
-};
+use lean_types::lean::data::json_rpc::{MessageView, Notification, Request, RequestID, Response};
 
 type IoResult<T> = Result<T, IoError>;
 
@@ -208,10 +205,7 @@ pub fn shutdown(request_no: Nat, child: &Child) -> IoResult<Obj> {
 // and module hierarchies.
 
 use lean_obj::LArray;
-use lean_types::lean::data::lsp::basic::{
-    TextDocumentIdentifier, TextDocumentIdentifierApi as _, TextDocumentPositionParams,
-    TextDocumentPositionParamsApi as _,
-};
+use lean_types::lean::data::lsp::basic::{TextDocumentIdentifier, TextDocumentPositionParams};
 use lean_types::lean::data::lsp::basic_aux::{Position as LspPosition, Range as LspRange};
 use lean_types::lean::data::lsp::diagnostics::PublishDiagnosticsParams;
 use lean_types::lean::data::lsp::extra::{

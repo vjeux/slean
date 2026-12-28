@@ -7,11 +7,7 @@
 
 use lean_obj::{LString, Nat};
 use lean_types::List;
-use lean_types::init::prelude::{
-    Name, PosRaw, PosRawApi, Preresolved, PreresolvedApi, SourceInfo, SubstringRaw,
-    SubstringRawApi, Syntax, SyntaxApi,
-};
-use lean_types::lean::core_m::{ColdApi, ContextApi};
+use lean_types::init::prelude::{Name, PosRaw, Preresolved, SourceInfo, SubstringRaw, Syntax};
 use lean_types::prelude::*;
 
 /// A quotation's construction context: its source info and hygiene.

@@ -4,15 +4,13 @@
 
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
-use lean_types::init::prelude::{Inhabited, InhabitedApi, Name, NameApi, NameView};
+use lean_types::Option as LOption;
+use lean_types::init::prelude::{Inhabited, Name, NameView};
 use lean_types::lean::declaration::ConstantInfoView;
-use lean_types::lean::environment::{
-    EnvExtensionApi, LeanEnvironment, OLeanLevel, PersistentEnvExtension, PersistentEnvExtensionApi,
-};
+use lean_types::lean::environment::{LeanEnvironment, OLeanLevel, PersistentEnvExtension};
 use lean_types::lean::setup::IRPhases;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::prelude::*;
-use lean_types::{Option as LOption, OptionApi, ProdApi};
 use slean_rt::containers::TreeSetExt;
 use slean_rt::containers::name::quick_cmp;
 
@@ -67,17 +65,22 @@ pub fn is_decl_meta(env: LeanEnvironment, decl_name: &Name) -> bool {
     // an imported declaration's module entries, else the local state
     match crate::env::environment::get_module_idx_for_q(&env, decl_name).get() {
         Some(idx) => {
-            let es = crate::env::environment::get_module_entries(
+            let es = crate::env::environment::module_entries_for_names(
                 name_set_inhabited(),
                 ext,
                 &env,
                 idx,
                 OLeanLevel::Exported,
             );
-            crate::compiler_ir::bin_search_by(&es, infer_for, Name::cast_ref, |a, b| {
-                quick_cmp(a, b).is_lt()
-            })
-            .is_some()
+            let found =
+                crate::compiler_ir::bin_search_by(&es, infer_for, Name::cast_ref, |a, b| {
+                    quick_cmp(a, b).is_lt()
+                })
+                .is_some();
+            if !found {
+                slean_rt::containers::asked::nobody_has(infer_for);
+            }
+            found
         }
         None => {
             let s = crate::env::env_extension::simple_state_ref(

@@ -20,11 +20,31 @@ use lean_obj::{LString, Nat, Obj, Shared, Value};
 use lean_types::init::prelude::{Except, ExceptView};
 use lean_types::lean::data::json::basic::Json;
 use lean_types::lean::data::json::from_to_json::basic::FromJson;
-use lean_types::lean::data::json_rpc::{ErrorCode, Message, MessageApi, RequestID};
-use lean_types::lean::server::file_worker::{OutputMessage, PartialHandlerInfo, WorkerContext};
-use lean_types::lean::server::requests::{
-    SerializedLspResponse, ServerRequestResponse, ServerRequestResponseView,
+use lean_types::lean::data::json_rpc::{ErrorCode, Message, RequestID};
+use lean_types::lean::data::lsp::basic::TextDocumentItemApi;
+use lean_types::lean::data::lsp::cancel_params::CancelParamsApi;
+use lean_types::lean::data::lsp::diagnostics::PublishDiagnosticsParamsApi;
+use lean_types::lean::data::lsp::extra::{
+    LeanDidOpenTextDocumentParamsApi, LeanFileProgressParamsApi, LeanFileProgressProcessingInfoApi,
+    LineRangeApi, RpcCallParamsApi, RpcKeepAliveParamsApi, RpcReleaseParamsApi,
 };
+use lean_types::lean::data::lsp::init_shutdown::{InitializationOptionsApi, InitializeParamsApi};
+use lean_types::lean::data::lsp::language_features::CompletionParamsApi;
+use lean_types::lean::data::lsp::text_sync::{
+    DidChangeTextDocumentParamsApi, DidOpenTextDocumentParamsApi,
+};
+use lean_types::lean::server::code_actions::basic::CodeActionResolveDataApi;
+use lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParamsApi;
+use lean_types::lean::server::file_worker::{
+    AvailableImportsCacheApi, OutputMessage, OutputMessageApi, PartialHandlerInfo,
+    PartialHandlerInfoApi, PendingRequestApi, RefreshInfoApi, WorkerContext, WorkerContextApi,
+    WorkerStateApi,
+};
+use lean_types::lean::server::requests::{
+    SerializedLspResponse, SerializedLspResponseApi, ServerRequestResponse,
+    ServerRequestResponseApi, ServerRequestResponseView,
+};
+use lean_types::lean::server::rpc::basic::RpcObjectStoreApi;
 use lean_types::lean::server::server_task::ServerTask;
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::prelude::*;
@@ -639,9 +659,11 @@ fn request_id_to_string(id: &RequestID) -> LString {
 // ---------------------------------------------------------------------------------------------
 // Elaboration reports.
 
-use lean_types::lean::data::json_rpc::{Notification, NotificationApi};
+use lean_types::lean::data::json_rpc::Notification;
 use lean_types::lean::data::lsp::internal::{
-    ImportInfo, LeanILeanHeaderSetupInfoParams, LeanIleanInfoParams, LeanImportClosureParams,
+    ImportInfo, LeanILeanHeaderSetupInfoParams, LeanILeanHeaderSetupInfoParamsApi,
+    LeanIleanInfoParams, LeanIleanInfoParamsApi, LeanImportClosureParams,
+    LeanImportClosureParamsApi,
 };
 use lean_types::lean::elab::info_tree::types::InfoTree;
 use lean_types::lean::server::utils::DocumentMeta;
@@ -965,7 +987,9 @@ pub fn emit_request_response(
 use lean_types::lean::language::basic::{
     ReportingRange, ReportingRangeView, SnapshotTask, SnapshotTree,
 };
-use lean_types::lean::server::file_worker::utils::EditableDocumentCore;
+use lean_types::lean::server::file_worker::utils::{
+    DiagnosticsStateApi, EditableDocumentCore, RpcSessionApi,
+};
 
 /// `ReportSnapshotsState` as Rust state.
 struct Rs {
@@ -1672,7 +1696,9 @@ pub fn handle_get_interactive_diagnostics_request(
     Ok(lean_obj::LArray::from_vec(out))
 }
 
-use lean_types::lean::data::lsp::code_actions::{CodeAction, CodeActionParams};
+use lean_types::lean::data::lsp::code_actions::{
+    CodeAction, CodeActionApi, CodeActionContextApi, CodeActionParams,
+};
 use lean_types::lean::server::requests::{RequestContext, RequestError};
 
 fn serialized(j: Json, is_complete: bool) -> SerializedLspResponse {
@@ -2656,22 +2682,18 @@ pub mod setup {
     use lean_types::init::prelude::{Except, TSyntax};
     use lean_types::init::system::io_error::Error as IoError;
     use lean_types::lean::data::json::basic::{Json, JsonView, Structured};
-    use lean_types::lean::data::json_rpc::{Message, MessageApi, NotificationApi};
-    use lean_types::lean::data::lsp::basic_aux::{Position, PositionApi, Range, RangeApi};
-    use lean_types::lean::data::lsp::diagnostics::{
-        DiagnosticSeverity, DiagnosticWith, DiagnosticWithApi,
-    };
+    use lean_types::lean::data::json_rpc::Message;
+    use lean_types::lean::data::lsp::basic_aux::{Position, Range};
+    use lean_types::lean::data::lsp::diagnostics::{DiagnosticSeverity, DiagnosticWith};
     use lean_types::lean::data::options::Options;
-    use lean_types::lean::language::basic::{ProcessingContext, Snapshot, SnapshotApi};
+    use lean_types::lean::language::basic::{ProcessingContext, Snapshot};
     use lean_types::lean::language::lean::SetupImportsResult;
-    use lean_types::lean::language::lean::types::{
-        HeaderProcessedSnapshot, HeaderProcessedSnapshotApi,
-    };
+    use lean_types::lean::language::lean::types::HeaderProcessedSnapshot;
     use lean_types::lean::server::file_worker::OutputMessage;
     use lean_types::lean::server::file_worker::setup_file::{FileSetupResult, FileSetupResultView};
-    use lean_types::lean::server::utils::{DocumentMeta, DocumentMetaApi};
+    use lean_types::lean::server::utils::DocumentMeta;
     use lean_types::lean::setup::{ModuleHeaderApi, ModuleSetup, ModuleSetupApi};
-    use lean_types::lean::util::trace::{TraceState, TraceStateApi};
+    use lean_types::lean::util::trace::TraceState;
     use lean_types::lean_std::sync::channel::Channel;
     use lean_types::prelude::*;
     use lean_types::{Boxed, Option as LOption};

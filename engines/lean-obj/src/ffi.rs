@@ -24,6 +24,16 @@ pub unsafe fn borrow<T: Value>(slot: &*mut lean_object) -> &T {
     T::cast_ref(unsafe { &*(slot as *const *mut lean_object as *const Obj) })
 }
 
+/// A reference of its own to what a borrowed `p` is.
+///
+/// # Safety
+/// As [`borrow`]'s.
+#[doc(hidden)]
+pub unsafe fn kept<T: Value>(slot: &*mut lean_object) -> T {
+    // SAFETY: the caller's contract.
+    unsafe { borrow::<T>(slot) }.clone()
+}
+
 /// Gives up ownership of `v`'s reference, as a raw pointer for C.
 #[doc(hidden)]
 pub fn into_raw<T: Value>(v: T) -> *mut lean_object {

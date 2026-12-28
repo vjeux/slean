@@ -11,11 +11,11 @@ use crate::meta::basic::MetaOps;
 use lean_obj::closure::Closure;
 use lean_obj::monad::{MonadHandle, StateLayer};
 use lean_obj::{Nat, Obj, Value};
-use lean_types::init::prelude::{Syntax, SyntaxApi, TSyntax};
+use lean_types::init::prelude::{Syntax, TSyntax};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::meta::tactic::grind::check_result::CheckResult;
 use lean_types::lean::meta::tactic::grind::types::{
-    ActionResult, ActionResultView, Goal, GoalApi, GoalStateApi, SavedState, SavedStateApi,
+    ActionResult, ActionResultView, Goal, SavedState, SavedStateApi,
 };
 use lean_types::monad::{GoalM, GrindM, MetaM};
 use lean_types::prelude::*;

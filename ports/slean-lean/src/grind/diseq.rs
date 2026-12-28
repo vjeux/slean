@@ -6,6 +6,7 @@
 //! Safe code over lean-types handles; entries from export!.
 
 use crate::grind::handles::{Res, panic_goal, throw_error};
+use crate::grind::util::apps;
 
 use crate::core::rt::message::indent_expr;
 use crate::grind::goal_types::is_eqv;
@@ -20,10 +21,6 @@ names! {
     NE_SYMM = "Ne.symm";
     NE_OF_NE_OF_EQ_LEFT = "Lean.Grind.ne_of_ne_of_eq_left";
     NE_OF_NE_OF_EQ_RIGHT = "Lean.Grind.ne_of_ne_of_eq_right";
-}
-
-fn apps(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
-    args.into_iter().fold(f, Expr::app)
 }
 
 /// `mkDiseqProofUsing a b eq`: `a ≠ b` from `eq : c = d` being `False`, `a = b` congruent to

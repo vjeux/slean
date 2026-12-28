@@ -7,6 +7,7 @@
 #![forbid(unsafe_code)]
 
 use lean_obj::{LString, Nat};
+use lean_types::init::prelude::ParserDescrApi;
 use lean_types::init::prelude::{Name, ParserDescr};
 use lean_types::prelude::*;
 

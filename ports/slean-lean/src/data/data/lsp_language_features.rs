@@ -3,7 +3,9 @@
 //! JSON instances' functions included (the derived ones are lean-derive's).
 
 use lean_obj::Nat;
-use lean_types::lean::data::lsp::language_features::{SemanticTokenModifier, SemanticTokenType};
+use lean_types::lean::data::lsp::language_features::{
+    DocumentSymbolApi, SemanticTokenModifier, SemanticTokenType,
+};
 
 /// `Lean.Lsp.SemanticTokenType.toNat tokenType`: `tokenType.ctorIdx`.
 #[lean_obj::lean_export("Lean.Lsp.SemanticTokenType.toNat", boxed, repr(x0 = u8))]
@@ -21,9 +23,7 @@ pub fn semantic_token_modifier_to_nat(modifier: SemanticTokenModifier) -> Nat {
 
 use lean_obj::{Int, LArray, LString, Obj, Value};
 use lean_types::init::prelude::{Except, Name};
-use lean_types::lean::data::json::basic::{
-    Json, JsonApi as _, JsonNumber, JsonNumberApi as _, JsonView,
-};
+use lean_types::lean::data::json::basic::{Json, JsonNumber, JsonView};
 use lean_types::lean::data::lsp::language_features as lf;
 use lean_types::prelude::*;
 

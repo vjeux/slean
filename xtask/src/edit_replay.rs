@@ -500,14 +500,6 @@ pub(crate) fn proof_near_the_end(text: &str) -> Option<Proof> {
     })
 }
 
-pub(crate) fn median(mut v: Vec<f64>) -> Option<f64> {
-    if v.is_empty() {
-        return None;
-    }
-    v.sort_by(|a, b| a.total_cmp(b));
-    Some(v[v.len() / 2])
-}
-
 pub(crate) fn fmt_ms(v: Option<f64>) -> String {
     v.map_or("-".into(), |x| format!("{x:.0}"))
 }

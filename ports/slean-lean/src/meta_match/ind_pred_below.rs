@@ -12,8 +12,7 @@ use lean_obj::{LArray, Nat, Value};
 use lean_types::List;
 use lean_types::init::prelude::Name;
 use lean_types::lean::declaration::{
-    ConstantVal, ConstantValApi, ConstructorVal, ConstructorValApi, Declaration, InductiveType,
-    InductiveTypeApi, InductiveValApi, RecursorValApi, TheoremVal, TheoremValApi,
+    ConstantVal, ConstructorVal, Declaration, InductiveType, TheoremVal,
 };
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId};
 use lean_types::lean::level::Level;

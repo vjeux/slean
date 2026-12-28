@@ -12,8 +12,8 @@ use crate::compiler_ir::compiler::export_attr::is_export;
 use lean_obj::{LArray, Obj, Value};
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::compiler::lcnf::basic::{
-    Arg, ArgView, Code, CodeView, Decl, DeclApi, DeclValue, DeclValueView, FunDeclApi, LetDecl,
-    LetDeclApi, LetValue, LetValueView, Param, ParamApi, SignatureApi,
+    Arg, ArgView, Code, CodeView, Decl, DeclValue, DeclValueView, LetDecl, LetValue, LetValueView,
+    Param,
 };
 use lean_types::lean::compiler::lcnf::infer_borrow::{Key, KeyApi, KeyView, ParamMap, ParamMapApi};
 use lean_types::lean::exception::Exception;

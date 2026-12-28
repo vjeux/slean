@@ -14,7 +14,7 @@ use lean_types::init::prelude::{Name, NameView, Syntax};
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::exception::Exception;
 #[allow(unused_imports)]
-use lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute;
+use lean_types::lean::keyed_decls_attribute::{DefApi, KeyedDeclsAttribute};
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
 

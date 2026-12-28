@@ -18,16 +18,13 @@ use crate::elab_decl::do_::pattern_var::is_kind;
 use crate::elab_decl::quote::{Q, pre_decl, tk_atom};
 use lean_obj::{LArray, LeanLazy, Nat, Value};
 use lean_types::init::prelude::{Name, Syntax, TSyntax};
-use lean_types::lean::elab::r#do::basic::{
-    ContextApi, DoElemCont, DoElemContApi, DoElemContKind, MonadInfo, MonadInfoApi, MutVar,
-    MutVarApi, ReturnContApi,
-};
-use lean_types::lean::elab::r#do::infer_control_info::{ControlInfo, ControlInfoApi};
+use lean_types::lean::elab::r#do::basic::{DoElemCont, DoElemContKind, MonadInfo, MutVar};
+use lean_types::lean::elab::r#do::infer_control_info::ControlInfo;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::level::Level;
 use lean_types::monad::TermM;
 use lean_types::prelude::*;
-use lean_types::{List, ListApi, Option as LOption, OptionApi};
+use lean_types::{List, Option as LOption};
 use slean_base::names::NameLit;
 
 static K_DO_FOR: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "doFor"]));

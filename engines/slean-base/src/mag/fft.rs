@@ -505,7 +505,7 @@ fn length_for(a: usize, b: usize) -> usize {
 }
 
 /// From this many limbs on, a square is made by the transform, and a product of two numbers of about one length from this many of the shorter one.
-const SQUARE_FROM: usize = 1570;
+const SQUARE_FROM: usize = 1400;
 const PRODUCT_FROM: usize = 1980;
 
 /// A product of a number at least a quarter longer than the other one is made by the transform from this many limbs of the shorter one on, where both have as

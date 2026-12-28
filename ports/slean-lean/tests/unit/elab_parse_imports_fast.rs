@@ -9,8 +9,10 @@ use lean_types::Option as LOption;
 use lean_types::init::prelude::{Name, PosRaw};
 use lean_types::init::system::file_path::FilePath;
 use lean_types::init::system::io_error::Error as IoError;
-use lean_types::lean::elab::parse_imports_fast::{PrintImportResult, PrintImportsResult, State};
-use lean_types::lean::setup::{Import, ModuleHeader};
+use lean_types::lean::elab::parse_imports_fast::{
+    PrintImportResult, PrintImportsResult, State, StateApi,
+};
+use lean_types::lean::setup::{Import, ModuleHeader, ModuleHeaderApi};
 use lean_types::prelude::*;
 use slean_lean::elab::parse_imports_fast::*;
 use slean_rt::string as rstr;

@@ -188,6 +188,8 @@ fn lower(args: &[String]) -> Result<(), String> {
                 header: header(0, objs, 0),
                 known_by: &[],
                 number: 0,
+                moves: true,
+                whole: false,
             })
         };
         let all: Vec<_> = (2..=4).flat_map(of_shape).collect();

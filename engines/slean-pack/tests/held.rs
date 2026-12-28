@@ -272,6 +272,62 @@ fn an_installed_pack_stands_for_the_modules_of_its_directory_s_package() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// spec 017 FR45: Lean's own library has in each directory what its modules' files would make there, once, by whatever name
+/// the toolchain is reached; a path that no module's file has is nothing there, and neither is a package's directory, where
+/// the same pack stands for its modules.
+#[test]
+fn lean_s_own_library_has_directories() {
+    use slean_pack::adapter::{InLibrary, in_library};
+    let root = tmp_dir("directories");
+    let names = [
+        name!("Init"),
+        name!("Init.Data.List"),
+        name!("Init.Data.List.Basic"),
+        name!("Lake.Config"),
+    ];
+    let packs = names.into_iter().zip(1u8..);
+    let packs: Vec<Pack> = packs
+        .map(|(m, n)| Pack::of_bytes(module_pack(m, n)).unwrap())
+        .collect();
+    let whole = merge::package(&packs.iter().collect::<Vec<_>>()).unwrap();
+    let lib = root.join("toolchain/lib/lean");
+    std::fs::create_dir_all(&lib).unwrap();
+    std::fs::write(lib.join(install::CORE), &whole).unwrap();
+    let is = |path: &str| {
+        let (pack, is) = in_library(&lib.join(path))?;
+        assert_eq!(pack, lib.join(install::CORE), "{path}");
+        Some(is)
+    };
+    // (a directory's name ends in `/` here)
+    let has = |names: &[&str]| {
+        let of = |n: &&str| (n.trim_end_matches('/').to_owned(), n.ends_with('/'));
+        Some(InLibrary::Directory(names.iter().map(of).collect()))
+    };
+    assert_eq!(is(""), has(&["Init/", "Init.olean", "Lake/"]));
+    assert_eq!(is("Init"), has(&["Data/"]));
+    assert_eq!(is("Init/Data/"), has(&["List/", "List.olean"]));
+    assert_eq!(is("Init/Data/List"), has(&["Basic.olean"]));
+    assert_eq!(is("Lake"), has(&["Config.olean"]));
+    assert_eq!(is("Init.olean"), Some(InLibrary::File));
+    assert_eq!(is("Init/Data/List/Basic.olean"), Some(InLibrary::File));
+    for none in [
+        "Data",
+        "Init/Nope",
+        "Init/Data/List/Basic",
+        "Init.ilean",
+        "Lake.olean",
+        "core.slean",
+        "Init.olean/x",
+    ] {
+        assert_eq!(is(none), None, "{none}");
+    }
+    let package = root.join("p/.lake/build/lib/lean");
+    std::fs::create_dir_all(&package).unwrap();
+    std::fs::write(package.join(PACK_FILE), &whole).unwrap();
+    assert_eq!(in_library(&package.join("Init")), None);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// spec 017 FR45: modules whose names have a component with a `.` (`Fc.Arxiv.«2607.27197»`) or
 /// of digits only (`Fc.ErdosProblems.«103»`) keep their names in a package's pack, and in their own packs, at their own
 /// paths. A name with the number 103 has the same files, so it finds the same module; one of more parts has others.

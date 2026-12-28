@@ -496,21 +496,35 @@ pub fn build_in_states(states: &Obj) {
 }
 
 /// Whether entries that wait to be built are in `states`, an environment's states of its extensions or anything else, by those of the
-/// extensions that have these indices. Nobody says of `states` what it is, so each step asks. A state has its imported entries, module by
-/// module, and what the extension made of them.
+/// extensions that have these indices ([`imported_in`]).
 pub fn entries_wait_in<'a>(states: &Obj, indices: impl FnOnce() -> &'a [usize]) -> bool {
-    fn array(x: &Obj) -> Option<&LArray<Obj>> {
-        x.is_array().then(|| LArray::cast_ref(x))
-    }
-    let Some(states) = array(states) else {
-        return false;
-    };
-    let imported = indices().iter().filter_map(|&i| {
-        let state = states.get(i)?.ctor().filter(|c| c.has_shape(2, 0))?;
-        array(state.field(0))
-    });
-    let mut entries = imported.flat_map(|of| of.iter().map_while(array));
+    let mut entries = imported_in(states, indices).flat_map(|of| of.iter().map_while(an_array));
     entries.any(is_deferred_marker)
+}
+
+/// Whether `states` can be an environment's states of its extensions: one of the extensions whose entries may wait has
+/// a state in it.
+pub(crate) fn can_be_states(states: &Obj) -> bool {
+    imported_in(states, deferred_indices).next().is_some()
+}
+
+/// The imported entries, module by module, of the extensions that have these indices, where `states` has the states of
+/// all extensions. Nobody says of `states` what it is, so each step asks. A state has its imported entries and what the
+/// extension made of them.
+fn imported_in<'a, 's>(
+    states: &'s Obj,
+    indices: impl FnOnce() -> &'a [usize],
+) -> impl Iterator<Item = &'s LArray<Obj>> {
+    let states = an_array(states);
+    let indices = states.map_or(&[][..], |_| indices());
+    indices.iter().filter_map(move |&i| {
+        let state = states?.get(i)?.ctor().filter(|c| c.has_shape(2, 0))?;
+        an_array(state.field(0))
+    })
+}
+
+fn an_array(x: &Obj) -> Option<&LArray<Obj>> {
+    x.is_array().then(|| LArray::cast_ref(x))
 }
 
 /// Builds `waiting`, the rows they share once, on the threads the process's budget lends as the

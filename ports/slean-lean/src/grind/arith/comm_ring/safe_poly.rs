@@ -13,7 +13,7 @@ use crate::grind::handles::{Res, core, with_inc_rec_depth};
 use lean_obj::monad::{MonadHandle, ReaderLayer};
 use lean_obj::{Int, LString, Nat, Value};
 use lean_types::init::grind::ring::comm_solver::{
-    Expr as RingExpr, ExprView, Mon, MonApi, MonView, Poly, PolyApi, PolyView, Power, PowerApi,
+    Expr as RingExpr, ExprView, Mon, MonView, Poly, PolyView, Power,
 };
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::expr::Expr;

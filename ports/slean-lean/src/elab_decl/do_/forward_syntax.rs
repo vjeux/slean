@@ -9,7 +9,7 @@ use lean_obj::{LArray, LeanLazy, Nat, Value};
 use lean_types::init::prelude::{Name, Syntax, TSyntax};
 use lean_types::lean::elab::r#do::forward_syntax::{ForwardArg, ForwardArgApi};
 use lean_types::prelude::*;
-use lean_types::{Option as LOption, OptionApi, Prod};
+use lean_types::{Option as LOption, Prod};
 
 static K_APP: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "app"]));
 static K_DO_FORWARD: LeanLazy<Name> =

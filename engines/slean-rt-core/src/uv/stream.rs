@@ -194,7 +194,7 @@ unsafe fn tcp_keepalive_fd(fd: RawSock, on: bool, delay: u32) -> c_int {
             return 0;
         }
         if delay == 0 {
-            return -1;
+            return if cfg!(windows) { UV_EINVAL } else { -1 };
         }
         #[cfg(target_os = "linux")]
         let idle = libc::TCP_KEEPIDLE;
@@ -354,7 +354,13 @@ pub unsafe fn tcp_connect(
             return UV_EALREADY;
         }
         if (*t).delayed_error == 0 {
-            let e = maybe_new_socket(t, (*addr).sa_family as c_int, READABLE | WRITABLE);
+            // (on Windows it can be read and written once it's connected, and not before)
+            let flags = if cfg!(windows) {
+                0
+            } else {
+                READABLE | WRITABLE
+            };
+            let e = maybe_new_socket(t, (*addr).sa_family as c_int, flags);
             if e != 0 {
                 return e;
             }
@@ -400,6 +406,18 @@ pub unsafe fn listen(t: *mut Tcp, backlog: c_int, cb: ConnectionCb) -> c_int {
         }
         if (*t).delayed_error != 0 {
             return (*t).delayed_error;
+        }
+        // (Windows listens at no socket that isn't bound: libuv's win/tcp.c binds it to any address)
+        #[cfg(windows)]
+        if (*t).flags & BOUND == 0 {
+            let mut any: super::net_os::SockAddrIn = core::mem::zeroed();
+            any.sin_family = AF_INET as super::net_os::SaFamily;
+            // fits: the size of an address
+            let len = core::mem::size_of_val(&any) as SockLen;
+            let e = tcp_bind(t, (&raw const any).cast(), len);
+            if e != 0 || (*t).delayed_error != 0 {
+                return if e != 0 { e } else { (*t).delayed_error };
+            }
         }
         let e = maybe_new_socket(t, AF_INET, 0);
         if e != 0 {
@@ -742,7 +760,7 @@ pub(crate) unsafe fn write(
     // SAFETY: the function's contract, with the lock held but for `give`, which gets what stays as it is meanwhile: the
     // descriptor, and the buffers of a request that nobody frees.
     unsafe {
-        if !is_valid_sock((*t).io.fd) {
+        if cfg!(unix) && !is_valid_sock((*t).io.fd) {
             return UV_EBADF;
         }
         if (*t).flags & WRITABLE == 0 {
@@ -1067,6 +1085,9 @@ unsafe fn stream_connect(t: *mut Tcp) {
         l.req_unregister((*t).handle.of);
         if error < 0 || (*t).write_queue.is_empty() {
             l.io_stop(&mut (*t).io, super::ev::POLLOUT);
+        }
+        if cfg!(windows) && error == 0 {
+            (*t).flags |= READABLE | WRITABLE;
         }
         ((*req).cb)(req, error);
         if !is_valid_sock((*t).io.fd) {

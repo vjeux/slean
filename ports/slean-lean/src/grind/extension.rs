@@ -13,8 +13,8 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
 use lean_types::lean::meta::tactic::grind::extension::{
-    CasesTypes, CasesTypesApi, Entry, EntryView, ExtensionState, ExtensionStateApi,
-    SymbolPriorities, SymbolPrioritiesApi,
+    CasesTypes, CasesTypesApi, Entry, EntryView, ExtensionState, SymbolPriorities,
+    SymbolPrioritiesApi,
 };
 use lean_types::lean::meta::tactic::grind::theorems::Theorems;
 use lean_types::monad::CoreM;

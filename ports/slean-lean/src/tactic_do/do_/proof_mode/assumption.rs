@@ -14,8 +14,8 @@ use crate::tactic_do::do_::proof_mode::m_goal::{
 use crate::tactic_do::util::{app_c1, meta, panic_at};
 use lean_types::List;
 use lean_types::init::prelude::Syntax;
-use lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::{HypApi, MGoal, MGoalApi};
-use lean_types::lean::expr::{Expr, ExprApi};
+use lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::MGoal;
+use lean_types::lean::expr::Expr;
 use lean_types::monad::{MetaM, TacticM};
 use lean_types::prelude::*;
 

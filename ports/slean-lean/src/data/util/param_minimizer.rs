@@ -7,7 +7,9 @@
 use crate::data::monad::{Dict, done, go_on, state, state_parts};
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Value};
-use lean_types::init::prelude::{Except, ExceptView, Monad, MonadState, MonadStateOf};
+use lean_types::init::prelude::{
+    Except, ExceptView, Monad, MonadState, MonadStateOf, MonadStateOfApi,
+};
 use lean_types::lean::util::param_minimizer::{Result as PmResult, ResultApi as _, Status};
 use lean_types::prelude::*;
 use lean_types::{Boxed, Prod};

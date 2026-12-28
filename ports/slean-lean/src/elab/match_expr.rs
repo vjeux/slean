@@ -9,8 +9,8 @@ use crate::elab::quot::{Quot, arg, args, get_id, is_none, is_of_kind, matches_nu
 use lean_obj::{LArray, LString};
 use lean_types::List;
 use lean_types::init::prelude::{
-    Context, Exception as MacroException, Name, Preresolved, PreresolvedApi, Result as EResult,
-    SourceInfo, State, Syntax, SyntaxApi, TSyntax,
+    Context, Exception as MacroException, Name, Preresolved, Result as EResult, SourceInfo, State,
+    Syntax, TSyntax,
 };
 use lean_types::lean::elab::match_expr::{Alt, AltApi, ElseAlt, ElseAltApi};
 use lean_types::prelude::*;

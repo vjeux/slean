@@ -22,13 +22,11 @@ use crate::env::raw_fields;
 use lean_obj::graph::{Node, node};
 use lean_obj::{Nat, Obj, Reads, Value as _};
 use lean_types::List;
-use lean_types::init::prelude::{
-    PosRaw, SourceInfo, SourceInfoView, Syntax, SyntaxView, TSyntax, TSyntaxApi as _,
-};
+use lean_types::init::prelude::{PosRaw, SourceInfo, SourceInfoView, Syntax, SyntaxView, TSyntax};
 use lean_types::lean::data::options::Options;
-use lean_types::lean::data::position::{FileMap, FileMapApi as _, PositionApi as _};
+use lean_types::lean::data::position::FileMap;
 use lean_types::lean::declaration::Declaration;
-use lean_types::lean::elab::command::scope::{Scope, ScopeApi as _};
+use lean_types::lean::elab::command::scope::Scope;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::prelude::*;
 use slean_base::hash::table::FxHashSet;

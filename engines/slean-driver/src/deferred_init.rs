@@ -48,7 +48,10 @@ const ROOTS: [fn(u8) -> Obj; 7] = [
 
 /// Whether `args` (the program's name first) start the language server's watchdog.
 pub fn is_watchdog(args: &[std::ffi::OsString]) -> bool {
-    args.get(1).is_some_and(|a| a == "--server")
+    args.iter()
+        .skip(1)
+        .find(|a| *a != "--no-proof-cache")
+        .is_some_and(|a| a == "--server")
 }
 
 /// The modules initialized at start-up even though some of their imports are deferred: their

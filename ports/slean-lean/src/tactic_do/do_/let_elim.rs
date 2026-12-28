@@ -11,12 +11,10 @@ use crate::meta::imports::MetaResult;
 use crate::tactic::calls;
 use crate::tactic::meta::tactic::util::{get_tag, get_type, throw_error};
 use lean_obj::{LArray, Nat};
-use lean_types::lean::data::kv_map::{DataValue, DataValueApi, DataValueView, KVMap, KVMapApi};
+use lean_types::lean::data::kv_map::{DataValue, DataValueView, KVMap};
 pub use lean_types::lean::elab::tactic::r#do::let_elim::Uses;
-use lean_types::lean::expr::{Expr, ExprApi, ExprView, FVarId, MVarId};
-use lean_types::lean::local_context::{
-    LocalContext, LocalContextApi, LocalDecl, LocalDeclApi, LocalDeclView,
-};
+use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
+use lean_types::lean::local_context::{LocalContext, LocalDecl, LocalDeclView};
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};

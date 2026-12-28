@@ -13,6 +13,9 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::level::Level;
+use lean_types::lean::meta::sym::arith::monad_canon::MonadCanonApi;
+use lean_types::lean::meta::sym::arith::monad_ring::{MonadCommRingApi, MonadRingApi};
+use lean_types::lean::meta::sym::arith::monad_semiring::MonadSemiringApi;
 use lean_types::prelude::*;
 
 type Res<T> = Result<T, Exception>;

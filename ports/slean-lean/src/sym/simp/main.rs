@@ -15,7 +15,7 @@ use crate::sym::simp::simp_m::{
 };
 use lean_obj::{Nat, Value};
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
 use lean_types::lean::meta::sym::simp::simp_m::{Result as SResult, ResultView};
 use lean_types::monad::SimpM;
 use lean_types::prelude::*;

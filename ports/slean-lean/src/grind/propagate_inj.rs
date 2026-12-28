@@ -13,7 +13,9 @@ use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::level::Level;
 use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
-use lean_types::lean::meta::tactic::grind::types::InjectiveInfo;
+use lean_types::lean::meta::tactic::grind::types::{
+    InjectiveInfo, InjectiveInfoApi, InjectiveStateApi,
+};
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};

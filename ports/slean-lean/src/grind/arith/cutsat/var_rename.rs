@@ -5,9 +5,8 @@
 //! Safe code over lean-types handles; its C entries are generated (by its `#[lean_export]` attributes).
 
 use crate::grind::var_rename::{FoundVars, collect_var, rename};
-use lean_types::init::data::int::linear::{Expr, ExprView, Poly, PolyView};
+use lean_types::init::data::int::linear::{Expr, ExprApi, ExprView, Poly, PolyApi, PolyView};
 use lean_types::lean::meta::tactic::grind::var_rename::VarRename;
-use lean_types::prelude::*;
 
 /// `Poly.renameVars p f`.
 #[lean_obj::lean_export("Int.Internal.Linear.Poly.renameVars", boxed)]

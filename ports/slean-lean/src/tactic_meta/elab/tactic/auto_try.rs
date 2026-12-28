@@ -9,14 +9,13 @@
 
 use crate::tactic::syntax;
 use lean_obj::{LString, Nat};
-use lean_types::init::prelude::{PosRaw, PosRawApi, SourceInfo, SourceInfoApi, Syntax, SyntaxApi};
-use lean_types::lean::data::position::{FileMap, PositionApi};
-use lean_types::lean::elab::info_tree::types::{InfoTree, TacticInfoApi};
-use lean_types::lean::elab::info_tree::util::GoalsAtResultApi;
+use lean_types::init::prelude::{PosRaw, SourceInfo, Syntax};
+use lean_types::lean::data::position::FileMap;
+use lean_types::lean::elab::info_tree::types::InfoTree;
 use lean_types::lean::elab::tactic::auto_try::{Candidate, CandidateApi, TriggerKindView};
 use lean_types::lean::expr::MVarId;
 use lean_types::lean::message::{MessageData, MessageDataView};
-use lean_types::lean::syntax::{Range, RangeApi};
+use lean_types::lean::syntax::Range;
 use lean_types::prelude::*;
 use lean_types::{List, Prod};
 

@@ -125,7 +125,7 @@ mod to_expr {
     use crate::sym::bv_decide::lrat::trim::IntAction;
     use lean_obj::{Int, LArray, Nat};
     use lean_types::lean::expr::Expr;
-    use lean_types::lean::level::{Level, LevelApi};
+    use lean_types::lean::level::Level;
     use lean_types::lean_std::tactic::bv_decide::lrat::actions::ActionView;
     use lean_types::prelude::*;
     use slean_base::names::NameLit;

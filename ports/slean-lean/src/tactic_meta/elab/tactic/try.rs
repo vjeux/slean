@@ -17,7 +17,7 @@ use crate::tactic::runtime::{TacticOps, TacticResult};
 use crate::tactic::syntax;
 use lean_obj::LArray;
 use lean_types::List;
-use lean_types::init::prelude::{Name, Syntax, TSyntax, TSyntaxApi};
+use lean_types::init::prelude::{Name, Syntax, TSyntax};
 use lean_types::init::r#try::{Config, ConfigApi};
 use lean_types::lean::elab::tactic::r#try::Ctx as TryCtx;
 use lean_types::lean::elab::term::term_elab_m::TacticSavedState;
@@ -25,9 +25,7 @@ use lean_types::lean::expr::{Expr, FVarId};
 use lean_types::lean::keyed_decls_attribute::AttributeEntry;
 use lean_types::lean::message::MessageData;
 use lean_types::lean::meta::tactic::r#try::collect::Result as TryInfo;
-use lean_types::lean::meta::try_this::{
-    Suggestion, SuggestionApi, SuggestionText, SuggestionTextApi,
-};
+use lean_types::lean::meta::try_this::{Suggestion, SuggestionText};
 use lean_types::monad::{CoreM, MetaM, TacticM};
 use lean_types::prelude::*;
 
@@ -4409,7 +4407,7 @@ pub mod exports {
 pub mod option_globals {
     use lean_obj::LString;
     use lean_types::init::prelude::Name;
-    use lean_types::lean::data::options::{Option as LeanOption, OptionApi as _};
+    use lean_types::lean::data::options::Option as LeanOption;
     use lean_types::prelude::*;
 
     /// `debug.tactic.try.onlyUserSuggestions : Option Bool` (`defValue := false`).

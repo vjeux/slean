@@ -382,18 +382,19 @@ impl Together {
         };
         self.cells.iter().all(of)
     }
+}
 
-    /// Frees those that nobody has any more.
-    fn let_go() {
-        let all = || TOGETHER.lock().unwrap_or_else(|e| e.into_inner());
-        let gone: Vec<Together> = all().extract_if(.., |t| t.no_map_has_them()).collect();
-        for t in gone {
-            match t.nobody_has_a_cell() {
-                // SAFETY: nobody has an object there, or gets one (`proofs/MapsTogether.lean`).
-                true => unsafe { t.pages.free() },
-                // (Lean code has the rest of a list: they're looked at again)
-                false => all().push(t),
-            }
+/// spec 012 FR18: frees the maps of sessions' imports that nobody has any more. A session's end asks for it, once what the session left is freed; and so
+/// does an import, for those of a session that imports more than once.
+pub fn let_go_of_maps() {
+    let all = || TOGETHER.lock().unwrap_or_else(|e| e.into_inner());
+    let gone: Vec<Together> = all().extract_if(.., |t| t.no_map_has_them()).collect();
+    for t in gone {
+        match t.nobody_has_a_cell() {
+            // SAFETY: nobody has an object there, or gets one (`proofs/MapsTogether.lean`).
+            true => unsafe { t.pages.free() },
+            // (Lean code has the rest of a list: they're looked at again)
+            false => all().push(t),
         }
     }
 }
@@ -771,7 +772,7 @@ pub unsafe fn build_maps(
         Life::Shared | Life::Own => 1,
     };
     if together {
-        Together::let_go();
+        let_go_of_maps();
     }
     with_names(together, |names| {
         // SAFETY: the function's contract.

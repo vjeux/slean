@@ -19,7 +19,8 @@ use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::level::Level;
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
+use lean_types::lean::meta::tactic::grind::arith::comm_ring::semiring_m::ContextApi;
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
     CommRing, CommSemiring, CommSemiringApi as _, SemiringApi as _,
 };

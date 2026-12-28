@@ -125,7 +125,7 @@ fn connect_or_start(sock: &std::path::Path) -> Result<ReplStream, String> {
         .open(sock.with_extension("log"))
         .map_err(|e| format!("slean repl: {}.log: {e}", sock.display()))?;
     let mut cmd = Command::new(exe);
-    cmd.args(["repl", "--serve"])
+    cmd.args([crate::COMMAND, "repl", "--serve"])
         .arg(sock)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -220,8 +220,7 @@ impl Worker {
         }
         let exe = std::env::current_exe().map_err(|e| format!("slean repl: {e}"))?;
         let mut child = Command::new(exe)
-            .arg("repl")
-            .arg("--worker")
+            .args([crate::COMMAND, "repl", "--worker"])
             .args(args)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())

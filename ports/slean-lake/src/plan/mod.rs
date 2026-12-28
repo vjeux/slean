@@ -53,17 +53,25 @@ pub(crate) fn watched_env(name: &[u8]) -> bool {
 
 /// A `lake build` the plan cache serves: its arguments after `lake` and its workspace directory
 /// (the working directory). `build` with target specs only: any option runs Lake (FR106: an
-/// unusual command line is never guessed at).
+/// unusual command line is never guessed at), but for slean's own two ([`command`]).
 pub(crate) struct Command {
     pub args: Vec<Vec<u8>>,
     pub root: PathBuf,
 }
 
+/// The [`Command`] of `args`, `lake`'s with the program's name first. slean's own options (spec 031 FR84), which `lake
+/// build` reads wherever they stand, since it hands no argument on to a program, are no part of it: `--no-cdn`, since a
+/// run that fetched something keeps no plan, and `--olean`, which is `SLEAN_PACK=0`, a variable that every plan watches.
+/// The run that has yet to run again under that variable (`slean_files::ask_for_olean`) takes no plan and leaves none.
 pub(crate) fn command(args: &[CString]) -> Option<Command> {
     if !cfg!(unix) {
         return None;
     }
-    let rest: Vec<&[u8]> = args.iter().skip(1).map(|a| a.as_bytes()).collect();
+    let mut rest: Vec<&[u8]> = args.iter().skip(1).map(|a| a.as_bytes()).collect();
+    if rest.contains(&&b"--olean"[..]) && !slean_base::olean_only() {
+        return None;
+    }
+    rest.retain(|a| *a != b"--olean" && *a != b"--no-cdn");
     if rest.first() != Some(&&b"build"[..]) {
         return None;
     }
@@ -135,6 +143,40 @@ pub fn finish(code: i32) {
 #[cfg(test)]
 mod tests {
     use slean_base::env::{INTERNAL_VARS, OTHER_VARS, USER_VARS};
+
+    /// spec 031 FR106, FR84: a plan is for `lake build` and its targets. slean's own options are no part of it; one that
+    /// Lake's `build` has isn't guessed at, and an argument that `lake exe` hands on is no option.
+    #[test]
+    fn a_plan_is_for_a_build_without_lakes_options() {
+        let of = |line: &str| {
+            let args = line.split(' ').map(|a| super::CString::new(a).unwrap());
+            let command = super::command(&args.collect::<Vec<_>>())?;
+            let args = command
+                .args
+                .into_iter()
+                .map(|a| String::from_utf8(a).unwrap());
+            Some(args.collect::<Vec<_>>().join(" "))
+        };
+        let same = |line: &str| Some(line.to_string()).filter(|_| cfg!(unix));
+        assert_eq!(of("lake build"), same("build"));
+        assert_eq!(of("lake build A B"), same("build A B"));
+        assert_eq!(of("lake build --no-cdn A"), same("build A"));
+        assert_eq!(of("lake --no-cdn build A"), same("build A"));
+        // (once it runs under `SLEAN_PACK=0`)
+        let packs_off = |line: &str| same(line).filter(|_| slean_base::olean_only());
+        assert_eq!(of("lake build A --olean"), packs_off("build A"));
+        for none in [
+            "lake",
+            "lake --no-cdn",
+            "lake build --wfail",
+            "lake build --no-cdn=x",
+            "lake build -- --no-cdn",
+            "lake exe build --no-cdn",
+            "lake --no-cdn exe build",
+        ] {
+            assert_eq!(of(none), None, "{none}");
+        }
+    }
 
     /// spec 031 FR106, spec 007 FR12: every plan watches each variable that slean reads itself, and those that git and
     /// the C compiler read; not one that none of them does.

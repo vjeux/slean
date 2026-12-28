@@ -10,6 +10,7 @@ use crate::sym::loose_bvars_s::small;
 use lean_obj::{LArray, Nat, Obj};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::meta::sym::arith::types::State;
+use lean_types::lean::meta::sym::sym_m::SymExtensionApi;
 use lean_types::monad::SymM;
 use lean_types::prelude::*;
 

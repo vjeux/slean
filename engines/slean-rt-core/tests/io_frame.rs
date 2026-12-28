@@ -912,3 +912,132 @@ fn an_array_that_waits_is_copied_with_its_elements() {
         }
     }
 }
+
+/// spec 043 FR34: whoever hears of an object all of whose fields a function has, whatever it is, hears of each constructor's object that
+/// is copied, compared or hashed so, on the thread that does it, before the function goes into the object.
+#[test]
+fn who_goes_through_an_object_tells_of_it() {
+    use slean_rt_core::observe::{Whole, is_told_of, set_whole};
+    use slean_rt_core::sharecommon::{
+        lean_sharecommon_eq, lean_sharecommon_hash, lean_sharecommon_quick, lean_state_sharecommon,
+    };
+    use std::cell::RefCell;
+    thread_local! {
+        static TOLD: RefCell<Vec<usize>> = const { RefCell::new(Vec::new()) };
+    }
+    // (this one's objects have a tag that no other test's have)
+    const ITS: u32 = 77;
+    // SAFETY: the tag of a live object is readable; the other notes an address.
+    unsafe {
+        set_whole(Whole {
+            is_told: |o| lean_ptr_tag(o) as u32 == ITS,
+            read: |o| {
+                if lean_ptr_tag(o) as u32 == ITS {
+                    TOLD.with(|t| t.borrow_mut().push(o as usize));
+                }
+            },
+        });
+    }
+    let told = || TOLD.with(RefCell::take);
+    // SAFETY: fresh objects, each owned by the next.
+    unsafe {
+        let of = |tag: u32, held: &[*mut lean_object]| {
+            let o = lean_alloc_ctor(tag, held.len() as u32, 0);
+            for (i, &x) in held.iter().enumerate() {
+                lean_ctor_set(o, i as u32, x);
+            }
+            o
+        };
+        let inner = of(ITS, &[lean_box(1)]);
+        let outer = of(ITS, &[lean_box(2), inner]);
+        let root = of(0, &[lean_box(3), outer]);
+        let [inner, outer] = [inner, outer].map(|o| o as usize);
+        assert!(is_told_of(outer as *mut lean_object) && !is_told_of(root));
+        lean_dec(lean_sharecommon_quick(root));
+        let shared = told();
+        // (the copies are hashed, and are told of besides)
+        assert_eq!(&shared[..2], [outer, inner]);
+        lean_dec(deep_copy(root));
+        assert_eq!(told(), [outer, inner]);
+        lean_sharecommon_hash(outer as *mut lean_object);
+        assert_eq!(told(), [outer]);
+        lean_sharecommon_hash(root);
+        assert_eq!(told(), []);
+        let same = of(ITS, &[lean_box(2), lean_box(0)]);
+        assert_eq!(lean_sharecommon_eq(same, outer as *mut lean_object), 0);
+        assert_eq!(told(), [same as usize, outer]);
+        lean_dec(same);
+
+        // the one with a state: its maps find nothing and keep what they were given last
+        extern "C-unwind" fn finds(at: *mut lean_object, k: *mut lean_object) -> *mut lean_object {
+            // SAFETY: an owned list of pairs, newest first, and an owned key.
+            unsafe {
+                let mut l = at;
+                while !lean_is_scalar(l) && lean_ctor_get(lean_ctor_get(l, 0), 0) != k {
+                    l = lean_ctor_get(l, 1);
+                }
+                let found = if lean_is_scalar(l) {
+                    lean_box(0)
+                } else {
+                    let some = lean_alloc_ctor(1, 1, 0);
+                    let v = lean_ctor_get(lean_ctor_get(l, 0), 1);
+                    lean_inc(v);
+                    lean_ctor_set(some, 0, v);
+                    some
+                };
+                lean_dec(at);
+                lean_dec(k);
+                found
+            }
+        }
+        extern "C-unwind" fn keeps(
+            at: *mut lean_object,
+            k: *mut lean_object,
+            v: *mut lean_object,
+        ) -> *mut lean_object {
+            // SAFETY: all owned; a list of pairs.
+            unsafe {
+                let pair = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(pair, 0, k);
+                lean_ctor_set(pair, 1, v);
+                let l = lean_alloc_ctor(1, 2, 0);
+                lean_ctor_set(l, 0, pair);
+                lean_ctor_set(l, 1, at);
+                l
+            }
+        }
+        extern "C-unwind" fn not_in(at: *mut lean_object, k: *mut lean_object) -> *mut lean_object {
+            // SAFETY: both owned.
+            unsafe {
+                lean_dec(at);
+                lean_dec(k);
+            }
+            lean_box(0)
+        }
+        extern "C-unwind" fn into(at: *mut lean_object, k: *mut lean_object) -> *mut lean_object {
+            // SAFETY: owned.
+            unsafe { lean_dec(k) };
+            at
+        }
+        let f = |code: usize, arity: u32| lean_alloc_closure(code as *mut _, arity, 0);
+        let factory = of(
+            0,
+            &[
+                lean_box(0),
+                f(finds as *const () as usize, 2),
+                f(keeps as *const () as usize, 3),
+                f(not_in as *const () as usize, 2),
+                f(into as *const () as usize, 2),
+            ],
+        );
+        lean_inc(root);
+        let empty = of(0, &[lean_box(0), lean_box(0)]);
+        lean_dec(lean_state_sharecommon(factory, empty, root));
+        let mut once = told();
+        once.dedup();
+        // (an object that waits for what it holds is gone to twice)
+        assert_eq!(once, [outer, inner, outer]);
+        lean_dec(factory);
+        lean_dec(root);
+    }
+}

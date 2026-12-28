@@ -19,8 +19,7 @@ use crate::m;
 use lean_obj::closure::Closure;
 use lean_obj::except::try_catch;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
-use lean_types::init::prelude::{Name, NameApi, NameView, Syntax, TSyntax, TSyntaxApi};
-use lean_types::lean::core_m::ContextApi as _;
+use lean_types::init::prelude::{Name, NameView, Syntax, TSyntax};
 use lean_types::lean::doc_string::deferred_check::{
     DeferredCheck, DeferredCheckApi, DeferredCheckSite, DeferredCheckSiteApi,
 };
@@ -28,26 +27,22 @@ use lean_types::lean::doc_string::extension::{
     ElabBlock, ElabInline, ElabInlineApi, ElabInlineView, Snippet, SnippetApi,
 };
 use lean_types::lean::doc_string::types::{
-    Block, BlockApi, BlockView, DescItem, DescItemApi, Inline, InlineApi, InlineView, ListItem,
-    ListItemApi, MathMode, Part, PartApi,
+    Block, BlockApi, BlockView, DescItem, DescItemApi, Inline, InlineView, ListItem, ListItemApi,
+    MathMode, Part, PartApi,
 };
+
 use lean_types::lean::elab::doc_string::{
     InternalState, InternalStateApi, ModuleDocstringState, ModuleDocstringStateApi, Ref, RefApi,
     State, StateApi, SuggestionMode,
 };
-use lean_types::lean::elab::info_tree::types::{
-    DocElabInfo, DocElabInfoApi, DocElabKind, DocInfo, DocInfoApi, ElabInfo, ElabInfoApi, Info,
-    InfoApi,
-};
+use lean_types::lean::elab::info_tree::types::{DocElabInfo, DocElabKind, DocInfo, ElabInfo, Info};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::message::MessageData;
-use lean_types::lean::meta::hint::{DiffGranularity, Suggestion as HintSuggestion, SuggestionApi};
-use lean_types::lean::meta::try_this::{
-    Suggestion as TryThisSuggestion, SuggestionApi as _, SuggestionText, SuggestionTextApi,
-};
+use lean_types::lean::meta::hint::{DiffGranularity, Suggestion as HintSuggestion};
+use lean_types::lean::meta::try_this::{Suggestion as TryThisSuggestion, SuggestionText};
 use lean_types::monad::{DocM, TermM};
 use lean_types::prelude::*;
-use lean_types::{List, ListApi, Option as LOption, OptionApi, Prod, ProdApi};
+use lean_types::{List, Option as LOption, Prod};
 use slean_init::core_data::init::data::to_string::name::name_to_string;
 
 type R<T> = Result<T, Exception>;

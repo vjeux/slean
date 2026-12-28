@@ -49,10 +49,15 @@ impl ConstMapExt for KernelConstants {
     fn imported_get(&self, n: &Name) -> Option<&ConstantInfo> {
         use crate::containers::hash_map::HashMapExt as _;
         use lean_types::lean::data::s_map::SMapApi as _;
-        lean_types::lean_std::data::hash_map::basic::HashMap::<Name, ConstantInfo>::cast_ref(
-            self.map1().as_obj(),
-        )
-        .get(n)
+        let imported =
+            lean_types::lean_std::data::hash_map::basic::HashMap::<Name, ConstantInfo>::cast_ref(
+                self.map1().as_obj(),
+            );
+        let found = imported.get(n);
+        if found.is_none() {
+            super::asked::nobody_has(n);
+        }
+        found
     }
 
     fn local(&self) -> &PersistentHashMap<Name, ConstantInfo> {
@@ -61,15 +66,23 @@ impl ConstMapExt for KernelConstants {
     }
 
     fn find(&self, n: &Name) -> Option<&ConstantInfo> {
-        crate::containers::smap::SMapExt::find(self, n)
+        let own = (!crate::containers::smap::SMapExt::stage1(self))
+            .then(|| self.local().find(n))
+            .flatten();
+        own.or_else(|| self.imported_get(n))
     }
 
     fn find_prime(&self, n: &Name) -> Option<&ConstantInfo> {
-        crate::containers::smap::SMapExt::find_prime(self, n)
+        let own = || {
+            (!crate::containers::smap::SMapExt::stage1(self))
+                .then(|| self.local().find(n))
+                .flatten()
+        };
+        self.imported_get(n).or_else(own)
     }
 
     fn contains(&self, n: &Name) -> bool {
-        crate::containers::smap::SMapExt::contains(self, n)
+        self.find_prime(n).is_some()
     }
 
     #[inline]

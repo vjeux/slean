@@ -182,7 +182,7 @@ pub(crate) fn rpc_encodable(info: &Info) -> Tokens {
             #[allow(unused_variables)]
             fn rpc_encode<R: #rt::RpcRt>(&self, #st: &mut #store) -> #json {
                 #[allow(unused_imports)]
-                use crate::prelude::*;
+                use crate::every_api::*;
                 #[allow(unused_imports)]
                 use #rt::RpcEncodable as _;
                 #enc
@@ -190,7 +190,7 @@ pub(crate) fn rpc_encodable(info: &Info) -> Tokens {
             #[allow(unused_variables)]
             fn rpc_decode<R: #rt::RpcRt>(#j: &#json, #st: &#store) -> Result<Self, lean_obj::LString> {
                 #[allow(unused_imports)]
-                use crate::prelude::*;
+                use crate::every_api::*;
                 #dec
             }
         }

@@ -15,7 +15,9 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::message::MessageData;
 use lean_types::lean::meta::basic::Context as MetaContext;
-use lean_types::lean::meta::sym::simp::simp_m::{Config, Methods, Result as SResult, ResultView};
+use lean_types::lean::meta::sym::simp::simp_m::{
+    Config, ContextApi, Methods, Result as SResult, ResultView,
+};
 use lean_types::monad::{CoreM, MetaM, SimpM, SymM};
 use lean_types::prelude::*;
 

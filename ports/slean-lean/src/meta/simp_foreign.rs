@@ -5,20 +5,24 @@
 use super::*;
 use lean_obj::monad::{Io, Layer, LeanRef, MonadHandle as _, ReaderLayer};
 use lean_types::lean::core_m::State as CoreState;
+use lean_types::lean::exception::Exception;
+use lean_types::lean::level::LevelMVarIdApi;
 use lean_types::lean::meta::basic::State as MetaState;
+use lean_types::lean::meta::tactic::simp::simp_theorems::{OriginApi, SimpTheoremApi};
 use lean_types::lean::meta::tactic::simp::types::State as SimpState;
+use slean_base::regions::Kept;
 
 thread_local! {
     /// How many closures the engine is running: their resolutions are Lean's ([`realize_here`]).
     static IN_CLOSURE: Cell<u32> = const { Cell::new(0) };
     /// The equation theorems of what was realized for the call ([`Realize::Eqns`],
     /// [`Realize::MatchEqns`]), forgotten when the next top-level call starts ([`forget_eqns`]).
-    static EQNS: std::cell::RefCell<Vec<(Realize, Option<Eqns>)>> =
+    static EQNS: std::cell::RefCell<Vec<Kept<(Realize, Option<Eqns>)>>> =
         const { std::cell::RefCell::new(Vec::new()) };
     /// The exception a closure the run called threw, which unwinds the engine
     /// (`slean_meta_arena::lean_exception`) to the run's caller, who throws it ([`take_thrown`]),
     /// unless a `try … catch` of Lean's simp catches it ([`forget_thrown`]).
-    static THROWN: std::cell::RefCell<Option<lean_types::lean::exception::Exception>> =
+    static THROWN: std::cell::RefCell<Option<Kept<Exception>>> =
         const { std::cell::RefCell::new(None) };
 }
 
@@ -30,7 +34,7 @@ pub(super) type Eqns = Vec<(Name, bool, bool)>;
 pub(super) fn eqns_of(r: &Realize) -> Option<Option<Eqns>> {
     EQNS.with(|k| {
         let k = k.borrow();
-        let of = k.iter().find(|(of, _)| of == r);
+        let of = k.iter().filter_map(Kept::held).find(|(of, _)| of == r);
         of.map(|(_, eqns)| eqns.clone())
     })
 }
@@ -38,9 +42,13 @@ pub(super) fn eqns_of(r: &Realize) -> Option<Option<Eqns>> {
 fn keep_eqns(r: &Realize, eqns: Option<Eqns>) {
     EQNS.with(|k| {
         let mut k = k.borrow_mut();
-        match k.iter_mut().find(|(of, _)| of == r) {
-            Some(kept) => kept.1 = eqns,
-            None => k.push((r.clone(), eqns)),
+        let kept = Kept::new((r.clone(), eqns));
+        match k
+            .iter_mut()
+            .find(|k| k.held().is_some_and(|(of, _)| of == r))
+        {
+            Some(before) => *before = kept,
+            None => k.push(kept),
         }
     });
 }
@@ -65,13 +73,13 @@ fn with_rfl(
 }
 
 /// The exception a closure the run called threw ([`THROWN`]), taken: the run's caller throws it.
-pub(super) fn take_thrown() -> Option<lean_types::lean::exception::Exception> {
-    THROWN.with(|t| t.borrow_mut().take())
+pub(super) fn take_thrown() -> Option<Exception> {
+    THROWN.with(|t| t.borrow_mut().take())?.into_held()
 }
 
 /// The same, left there: what a node of the trace says of it.
-pub(super) fn thrown() -> Option<lean_types::lean::exception::Exception> {
-    THROWN.with(|t| t.borrow().clone())
+pub(super) fn thrown() -> Option<Exception> {
+    THROWN.with(|t| t.borrow().as_ref()?.held().cloned())
 }
 
 /// Forgets the exception a closure threw: a `try … catch` of Lean's simp caught it, or (spec 044 FR3)
@@ -84,9 +92,9 @@ pub(super) fn forget_thrown() {
 
 /// `k`, after which the exception a closure threw ([`THROWN`]) is the one from before it.
 pub(super) fn keeping_thrown<T>(k: impl FnOnce() -> T) -> T {
-    let thrown = THROWN.with(|t| t.borrow().clone());
+    let thrown = thrown();
     let r = k();
-    THROWN.with(|t| *t.borrow_mut() = thrown);
+    THROWN.with(|t| *t.borrow_mut() = thrown.map(Kept::new));
     r
 }
 
@@ -114,7 +122,7 @@ pub(super) fn throw(
             (re.max_heartbeat_error(place), true)
         }
         T::MaxSteps => (
-            lean_types::lean::exception::Exception::error(
+            Exception::error(
                 r,
                 crate::core::rt::message::of_text(
                     "`simp` failed: maximum number of steps exceeded",
@@ -123,14 +131,14 @@ pub(super) fn throw(
             false,
         ),
     };
-    THROWN.with(|t| *t.borrow_mut() = Some(ex));
+    keep_thrown(ex);
     slean_meta_arena::lean_exception(runtime)
 }
 
 /// Keeps `ex`, an exception of Lean's code the engine ran (a custom `canUnfold` predicate's), for
 /// the run's caller to throw ([`take_thrown`]).
-pub(super) fn keep_thrown(ex: lean_types::lean::exception::Exception) {
-    THROWN.with(|t| *t.borrow_mut() = Some(ex));
+pub(super) fn keep_thrown(ex: Exception) {
+    THROWN.with(|t| *t.borrow_mut() = Some(Kept::new(ex)));
 }
 
 /// A constant the engine needs where Meta's call realizes it (`realizeConst`), which the
@@ -193,10 +201,10 @@ pub(super) fn realize(
 /// What unwinds the engine for `ex`, which code of Lean's threw: it is kept for the run's caller to throw
 /// ([`THROWN`]). A runtime exception (`maxRecDepth`, `maxHeartbeats`) and an interrupt pass the
 /// engine's own `catch` points, as they pass Lean's.
-fn unwinds(ex: lean_types::lean::exception::Exception) -> Box<slean_meta_arena::Stop> {
+fn unwinds(ex: Exception) -> Box<slean_meta_arena::Stop> {
     use lean_obj::except::LeanException as _;
     let passes = ex.is_runtime() || crate::env::exception::is_interrupt(&ex);
-    THROWN.with(|t| *t.borrow_mut() = Some(ex));
+    keep_thrown(ex);
     slean_meta_arena::lean_exception(passes)
 }
 

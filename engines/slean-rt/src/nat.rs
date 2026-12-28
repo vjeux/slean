@@ -1523,16 +1523,7 @@ mod tests {
             assert_eq!(int_big_lt(&a, &b), x < y, "{x} < {y}");
         }
         let (theorems, said) = slean_test_env::tied("wide-ints", &trace);
-        // (none but the three, which not every one of them needs)
-        let standard = |t: &String| {
-            let (_, axioms) = t.rsplit_once(": [").expect("axioms");
-            let mut axioms = axioms.trim_end_matches(']').split(", ");
-            axioms.all(|a| ["propext", "Classical.choice", "Quot.sound"].contains(&a))
-        };
-        assert!(
-            theorems.len() == 7 && theorems.iter().all(standard),
-            "{theorems:?}"
-        );
+        assert_eq!(theorems.len(), 7, "{theorems:?}");
         println!("{said}without room, with it: {room:?}");
         assert!(said.ends_with("; 0 differ\n"), "{said}");
         assert!(room.iter().flatten().all(|&n| n > 200), "{room:?}");

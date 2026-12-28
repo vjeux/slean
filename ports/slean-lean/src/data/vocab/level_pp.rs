@@ -5,7 +5,7 @@
 use crate::data::names::name;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::List;
-use lean_types::init::prelude::{Name, SourceInfo, SourceInfoApi as _, Syntax};
+use lean_types::init::prelude::{Name, SourceInfo, Syntax};
 use lean_types::lean::level::{Level, LevelView, Result as PResult, ResultApi as _, ResultView};
 use lean_types::prelude::*;
 

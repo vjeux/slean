@@ -17,6 +17,7 @@ use super::util::{
 };
 use crate::grind::handles::{Res, meta, report_panic, throw_error, trace};
 use crate::grind::meta_calls::mk_eq_refl;
+use crate::grind::util::apps;
 use crate::meta::inst_testers;
 use lean_obj::{Int, LArray, LString, Nat, Value};
 use lean_types::init::data::int::linear::{Poly, PolyView};
@@ -24,16 +25,16 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::{BinderInfo, Expr, FVarId};
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
-use lean_types::lean::meta::tactic::grind::arith::cutsat::proof::{MulEqProof, MulEqProofView};
+use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
+use lean_types::lean::meta::tactic::grind::arith::cutsat::proof::{
+    ContextApi, MulEqProof, MulEqProofApi, MulEqProofView, StateApi,
+};
 use slean_init::arith::init::data::int::basic::pow as int_pow;
 use slean_init::arith::init::data::int::linear as poly_ops;
 use slean_rt::containers::key::Instances;
 use slean_rt::containers::{HashMapExt, PersistentHashMapExt};
 
-use lean_types::lean::meta::tactic::grind::arith::cutsat::proof::{
-    ContextApi as _, State as ProofState, StateApi as _,
-};
+use lean_types::lean::meta::tactic::grind::arith::cutsat::proof::State as ProofState;
 
 use crate::core::rt::fields::{modify_field, modify_field_as};
 use crate::core::rt::message::indent_expr;
@@ -42,14 +43,14 @@ use crate::m;
 use crate::sym::arith::to_expr::{int_to_expr, nat_to_expr};
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_types::lean::meta::tactic::grind::arith::cutsat::types::{
-    CooperSplit, CooperSplitProofView, DiseqCnstr, DiseqCnstrProofView, DvdCnstr,
+    CooperSplit, CooperSplitApi, CooperSplitProofView, DiseqCnstr, DiseqCnstrProofView, DvdCnstr,
     DvdCnstrProofView, EqCnstr, EqCnstrProofView, LeCnstr, LeCnstrProofView, UnsatProof,
     UnsatProofView,
 };
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::monad::{CutsatProofM, GoalM};
 use lean_types::prelude::*;
-use lean_types::{Boxed, BoxedApi, List, Option as LOption, Prod};
+use lean_types::{Boxed, List, Option as LOption, Prod};
 
 names! {
     LINEAR = "Int.Internal.Linear";
@@ -77,10 +78,6 @@ fn lin(s: &str) -> Expr {
         Name::str(LINEAR.get().clone(), LString::new(s)),
         List::nil(),
     )
-}
-
-fn apps(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
-    args.into_iter().fold(f, Expr::app)
 }
 
 fn refl_true() -> Expr {
@@ -1661,13 +1658,11 @@ fn unsat_to_expr_proof_core(m: &mut PM<'_>, h: UnsatProof) -> Res<Expr> {
 // ---------------------------------------------------------------------------------------------
 
 mod dec_vars {
-    use lean_types::ProdApi;
     use lean_types::lean::expr::FVarId;
     use lean_types::lean::meta::tactic::grind::arith::cutsat::types::{
-        CooperSplit, CooperSplitApi, CooperSplitPredApi, CooperSplitProofView, DiseqCnstr,
-        DiseqCnstrApi, DiseqCnstrProofView, DvdCnstr, DvdCnstrApi, DvdCnstrProofView, EqCnstr,
-        EqCnstrApi, EqCnstrProofView, LeCnstr, LeCnstrApi, LeCnstrProofView, UnsatProof,
-        UnsatProofView,
+        CooperSplit, CooperSplitApi, CooperSplitProofView, DiseqCnstr, DiseqCnstrProofView,
+        DvdCnstr, DvdCnstrProofView, EqCnstr, EqCnstrProofView, LeCnstr, LeCnstrProofView,
+        UnsatProof, UnsatProofView,
     };
     use lean_types::prelude::*;
 

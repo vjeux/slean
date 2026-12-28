@@ -11,7 +11,7 @@ use lean_types::lean::linter::code_quality::frontend::{
     CheckResult, CheckResultApi as _, NamedPackageCheck, NamedPackageCheckApi as _, PackageCheck,
     PackageCheckApi as _, PackageCheckContext,
 };
-use lean_types::lean::message::{MessageData, MessageDataApi as _};
+use lean_types::lean::message::MessageData;
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
 
@@ -218,7 +218,7 @@ pub mod package_code_quality_check_attr {
     use lean_types::init::prelude::Name;
     use lean_types::lean::attributes::AttributeKind;
     use lean_types::lean::exception::Exception;
-    use lean_types::lean::message::{MessageData, MessageDataApi as _};
+    use lean_types::lean::message::MessageData;
     use lean_types::monad::CoreM;
     use lean_types::prelude::*;
 

@@ -1,7 +1,7 @@
 //! Lean/Data/LOption.lean: `none`, `some a` and `undef`.
 
 use lean_obj::Obj;
-use lean_types::lean::data::l_option::{LOption, LOptionApi, LOptionView};
+use lean_types::lean::data::l_option::{LOption, LOptionView};
 use lean_types::prelude::*;
 
 type LeanOption<T> = lean_types::Option<T>;

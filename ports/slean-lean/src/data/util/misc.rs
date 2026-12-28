@@ -5,12 +5,12 @@
 use crate::data::vocab::expr2::cleanup_annotations;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
-use lean_types::init::system::file_path::{FilePath, FilePathApi};
+use lean_types::Prod;
+use lean_types::init::system::file_path::FilePath;
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::prelude::*;
-use lean_types::{Prod, ProdApi};
 use slean_init::system::init::system::file_path::join;
 use slean_rt::containers::HashMapExt;
 

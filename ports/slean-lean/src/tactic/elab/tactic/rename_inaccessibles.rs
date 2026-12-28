@@ -7,10 +7,10 @@ use crate::meta::imports::MetaResult;
 use crate::tactic::calls;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LeanStatic, Nat, Obj, Value};
-use lean_types::init::prelude::{Name, Syntax, SyntaxApi};
+use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, FVarId, MVarId};
-use lean_types::lean::metavar_context::{MetavarDeclApi, MetavarKind};
+use lean_types::lean::metavar_context::MetavarKind;
 use lean_types::monad::{MetaM, TermFamily, TermM};
 use lean_types::prelude::*;
 

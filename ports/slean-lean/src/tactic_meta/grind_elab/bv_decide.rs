@@ -17,15 +17,11 @@ use lean_obj::monad::MonadHandle;
 use lean_obj::{LArray, Obj, Value};
 use lean_types::List;
 use lean_types::init::prelude::{Name, Syntax, TSyntax};
-use lean_types::init::system::file_path::FilePathApi;
 use lean_types::lean::expr::MVarId;
 use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
-    Mode, ModeApi, PreProcessState, PreProcessStateApi, Target, TargetApi, TypeAnalysis,
-    TypeAnalysisApi,
+    Mode, ModeApi, PreProcessState, Target, TypeAnalysis,
 };
-use lean_types::lean_std::tactic::bv_decide::syntax::{
-    BVDecideConfig, BVDecideConfigApi, SolverMode,
-};
+use lean_types::lean_std::tactic::bv_decide::syntax::{BVDecideConfig, SolverMode};
 use lean_types::monad::GrindTacticM;
 use lean_types::prelude::*;
 

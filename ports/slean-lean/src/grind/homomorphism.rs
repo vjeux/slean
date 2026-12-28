@@ -11,6 +11,7 @@ use crate::grind::handles::Res;
 use lean_obj::Nat;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
+use lean_types::lean::meta::tactic::grind::homo::HomoPredTheoremApi;
 use lean_types::monad::SimpM;
 use lean_types::prelude::*;
 use lean_types::{List, Prod};
@@ -23,7 +24,6 @@ names! {
 
 use crate::m;
 use lean_obj::{Obj, Value};
-use lean_types::init::grind::config::ConfigApi;
 use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
 use lean_types::lean::meta::tactic::grind::homomorphism::{State, StateApi};
 use lean_types::lean::meta::tactic::grind::types::{EMatchDiagSource, SplitSource};

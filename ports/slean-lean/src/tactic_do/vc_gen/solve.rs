@@ -32,17 +32,15 @@ use crate::tactic_do::util::{
 };
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
-use lean_types::lean::elab::tactic::r#do::attr::{
-    VCGenSpecAttrSpecTheorem, VCGenSpecAttrSpecTheoremApi,
-};
+use lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorem;
 use lean_types::lean::elab::tactic::vc_gen::context::{
     BackwardRulesApi, ContextApi, Scope, ScopeApi,
 };
 use lean_types::lean::elab::tactic::vc_gen::solve::{
     SolveResult, SolveResultApi, StopReason, StopReasonApi,
 };
-use lean_types::lean::elab::tactic::vc_gen::wp_app::{WPApp, WPAppApi};
-use lean_types::lean::expr::{BinderInfo, Expr, ExprApi, ExprView, FVarId, MVarId};
+use lean_types::lean::elab::tactic::vc_gen::wp_app::WPApp;
+use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId, MVarId};
 use lean_types::lean::local_context::{LocalDecl, LocalDeclView};
 use lean_types::lean::meta::sym::apply::ApplyResultView;
 use lean_types::lean::meta::sym::intro::IntrosResultView;
@@ -51,7 +49,6 @@ use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 
 names! {
-    OF_NAT_OF_NAT = "OfNat.ofNat";
     PROD = "Prod";
     PROD_MK = "Prod.mk";
     PROD_FORALL = "Prod.forall";
@@ -70,6 +67,7 @@ names! {
     A = "a";
     pub(crate) B = "b";
     P = "p";
+    OF_NAT_OF_NAT = "OfNat.ofNat";
     TRACE_VCGEN = "Elab.Tactic.Do.vcgen";
 }
 

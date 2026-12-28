@@ -10,16 +10,14 @@ use lean_obj::graph::Walk;
 use lean_obj::{LArray, LString, Nat, Obj, Reads, Value};
 use lean_types::Boxed;
 use lean_types::init::data::format::basic::Format;
-use lean_types::init::prelude::{
-    Name, SourceInfo, SourceInfoView, SubstringRawApi as _, Syntax, SyntaxView,
-};
+use lean_types::init::prelude::{Name, SourceInfo, SourceInfoView, Syntax, SyntaxView};
 use lean_types::lean::data::options::Options;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::elab::command::State as CmdState;
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::language::basic::SnapshotTree;
 use lean_types::lean::language::lean::types::{CommandParsedSnapshot, HeaderParsedSnapshot};
-use lean_types::lean::message::{MessageData, MessageLog, MessageSeverity};
+use lean_types::lean::message::{MessageData, MessageLog, MessageSeverity, SerialMessageApi};
 use lean_types::lean::parser::module::ModuleParserState;
 use lean_types::prelude::*;
 use slean_base::names::{self, NameLit, Part};

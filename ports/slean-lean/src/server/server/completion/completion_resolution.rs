@@ -17,6 +17,7 @@ use lean_types::lean::data::position::FileMap;
 use lean_types::lean::elab::info_tree::types::InfoTree;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
+use lean_types::lean::linter::deprecated::DeprecationEntryApi;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 

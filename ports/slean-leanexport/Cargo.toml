@@ -28,6 +28,8 @@ slean-ir = { path = "../../engines/slean-ir", optional = true }
 # (`lean_cadical_solver_*`), which the binary links from slean-driver's slean-cadical.
 slean-rt = { path = "../../engines/slean-rt", features = ["abi"] }
 slean-cadical = { path = "../../engines/slean-cadical" }
+# (spec 016 FR7)
+slean-lean-capi = { path = "../slean-lean-capi" }
 
 [features]
 # slean-rt as the runtime (`cargo xtask slean --runtime slean`), as for `slean-cli` and `slean-lake`.

@@ -8,7 +8,7 @@ use crate::data::panic;
 use crate::elab::options::name_of;
 use lean_obj::{LeanLazy, Nat};
 use lean_types::init::prelude::Name;
-use lean_types::lean::expr::{Expr, ExprApi};
+use lean_types::lean::expr::Expr;
 use slean_rt::containers::name::fvar_cmp;
 
 static AND: LeanLazy<Name> = LeanLazy::new(|| name_of(&["And"]));
@@ -160,8 +160,7 @@ pub fn with_fun_types_go(
 
 use crate::meta::basic::MetaOps;
 use lean_types::init::prelude::Syntax;
-use lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInstApi;
-use lean_types::lean::elab::pre_definition::structural::rec_arg_info::{RecArgInfo, RecArgInfoApi};
+use lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo;
 use lean_types::lean::expr::{ExprView, FVarId};
 use lean_types::lean::meta::ind_pred_below::{RecursionContext, RecursionContextApi};
 use lean_types::lean_std::data::tree_map::basic::TreeMap;

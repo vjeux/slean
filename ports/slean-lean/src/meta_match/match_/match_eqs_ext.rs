@@ -7,9 +7,11 @@ use lean_obj::{Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
-use lean_types::lean::environment::{AsyncBranch, AsyncMode, AsyncModeApi, LeanEnvironment};
+use lean_types::lean::environment::AsyncModeApi;
+use lean_types::lean::environment::{AsyncBranch, AsyncMode, LeanEnvironment};
+use lean_types::lean::meta::r#match::match_eqs_ext::MatchEqnsApi;
 use lean_types::lean::meta::r#match::match_eqs_ext::{
-    MatchEqns, MatchEqnsApi, MatchEqnsExtState, MatchEqnsExtStateApi,
+    MatchEqns, MatchEqnsExtState, MatchEqnsExtStateApi,
 };
 
 fn name_beq() -> lean_types::init::prelude::BEq<Name> {

@@ -10,15 +10,33 @@ use crate::server::server::utils::with_source_lookups;
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Except, ExceptView};
-use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
+use lean_types::init::system::file_path::FilePath;
 use lean_types::init::system::io::Stream;
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::data::json::basic::Json;
 use lean_types::lean::data::json::from_to_json::basic::FromJson;
 use lean_types::lean::data::json_rpc::{Request, RequestID};
-use lean_types::lean::data::lsp::workspace::FileChangeType;
+use lean_types::lean::data::lsp::cancel_params::CancelParamsApi;
+use lean_types::lean::data::lsp::client::{RegistrationApi, RegistrationParamsApi};
+use lean_types::lean::data::lsp::init_shutdown::{
+    InitializationOptionsApi, InitializeParamsApi, InitializeResultApi, ServerInfoApi,
+};
+use lean_types::lean::data::lsp::text_sync::{
+    DidChangeTextDocumentParamsApi, DidCloseTextDocumentParamsApi, DidOpenTextDocumentParamsApi,
+    DidSaveTextDocumentParamsApi,
+};
+use lean_types::lean::data::lsp::workspace::{
+    DidChangeWatchedFilesParamsApi, DidChangeWatchedFilesRegistrationOptionsApi, FileChangeType,
+    FileEventApi, FileSystemWatcherApi,
+};
+use lean_types::lean::server::logging::LogConfigApi;
 use lean_types::lean::server::requests::RequestError;
-use lean_types::lean::server::watchdog::{FileWorker, RequestData, RequestQueueMap};
+use lean_types::lean::server::watchdog::{
+    CallHierarchyItemDataApi, FileWorker, FileWorkerApi, ImportDataApi, LogDataApi,
+    ModuleQueryMatchApi, ModuleQueryMatchScoreApi, ReferenceDataApi, ReferenceRequestContextApi,
+    RequestData, RequestDataApi, RequestIDTranslationApi, RequestQueueMap, RequestQueueMapApi,
+    ServerContextApi, ServerEventApi, ServerRequestDataApi, WaitForILeanRequestApi, WorkerEventApi,
+};
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::lean_std::sync::mutex::Mutex;
 use lean_types::prelude::*;
@@ -384,9 +402,17 @@ fn references_empty() -> lean_types::lean::server::references::References {
 // ---------------------------------------------------------------------------------------------
 // `ServerM`.
 
-use lean_types::lean::data::json_rpc::{ErrorCode, Message, MessageApi};
-use lean_types::lean::data::lsp::internal::{LeanILeanHeaderSetupInfoParams, LeanIleanInfoParams};
-use lean_types::lean::server::references::References;
+use lean_types::lean::data::json_rpc::{ErrorCode, Message};
+use lean_types::lean::data::lsp::internal::{
+    LeanDeclIdentApi, LeanILeanHeaderSetupInfoParams, LeanILeanHeaderSetupInfoParamsApi,
+    LeanIdentifierApi, LeanIleanInfoParams, LeanIleanInfoParamsApi, LeanImportClosureParamsApi,
+    LeanLocationLinkApi, LeanModuleQueryApi, LeanQueryModuleParamsApi,
+    LeanStaleDependencyParamsApi, RefIdentApi,
+};
+use lean_types::lean::server::references::{
+    DocumentRefInfoApi, LoadedILeanApi, MatchedDefinitionApi, ModuleImportApi, ParentDeclApi,
+    References, ReferencesApi,
+};
 use lean_types::lean::server::watchdog::{ServerContext, WaitForILeanRequest, WorkerState};
 
 type FileWorkers = TreeMap<LString, FileWorker>;
@@ -1070,7 +1096,9 @@ pub fn parse_notification_params_q(
     }
 }
 
-use lean_types::lean::data::lsp::basic::{Location, LocationLink, TextDocumentPositionParams};
+use lean_types::lean::data::lsp::basic::{
+    Location, LocationLink, LocationLinkApi, TextDocumentItemApi, TextDocumentPositionParams,
+};
 use lean_types::lean::data::lsp::internal::{LeanLocationLink, RefIdent};
 
 /// `Lean.Server.Watchdog.bendLocationLinks fw req r` (ServerM): the links' targets moved to the
@@ -1612,7 +1640,10 @@ pub fn handle_query_module(
 // Starting, terminating and writing to workers.
 
 use lean_types::lean::data::lsp::extra::{
-    DependencyBuildMode, LeanDidOpenTextDocumentParams, LeanFileProgressKind,
+    DependencyBuildMode, LeanDidOpenTextDocumentParams, LeanDidOpenTextDocumentParamsApi,
+    LeanFileProgressKind, LeanImportApi, LeanImportKindApi, LeanModuleApi,
+    LeanModuleHierarchyImportedByParamsApi, LeanPrepareModuleHierarchyParamsApi,
+    WaitForILeansParamsApi,
 };
 use lean_types::lean::server::utils::DocumentMeta;
 
@@ -1875,7 +1906,10 @@ pub fn notify_about_stale_dependency(
 // ---------------------------------------------------------------------------------------------
 // Reference requests (`ReaderT ReferenceRequestContext IO`).
 
-use lean_types::lean::data::lsp::language_features::{CallHierarchyItem, SymbolKind};
+use lean_types::lean::data::lsp::language_features::{
+    CallHierarchyItem, CallHierarchyItemApi, CallHierarchyPrepareParamsApi, PrepareRenameParamsApi,
+    ReferenceParamsApi, SymbolInformationApi, SymbolKind, WorkspaceSymbolParamsApi,
+};
 use lean_types::lean::server::watchdog::{CallHierarchyItemData, ReferenceRequestContext};
 
 /// `Lean.Server.Watchdog.handleReference p`: the locations referring to the identifiers at the

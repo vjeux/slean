@@ -8,7 +8,8 @@ use lean_obj::monad::LeanRef;
 use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::init::prelude::{ExceptView, Name};
 use lean_types::init::system::io_error::Error as IoError;
-use lean_types::lean::data::lsp::code_actions::CodeAction;
+use lean_types::lean::data::lsp::code_actions::{CodeAction, CodeActionApi};
+use lean_types::lean::server::code_actions::basic::CodeActionResolveDataApi;
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::prelude::*;
 

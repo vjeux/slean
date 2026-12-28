@@ -9,14 +9,13 @@ use super::util::{K_LET_ID_DECL, K_TERMINATION_SUFFIX, K_TYPE_SPEC};
 use crate::core::rt::views::ExprExt;
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
+use crate::tactic::elab::deriving::util::ctor_info;
 use crate::tactic::quote::{Q, decl, mk_ident, separated};
 use lean_obj::{LArray, LeanStatic, Nat};
-use lean_types::init::prelude::{Name, Preresolved, PreresolvedApi};
-use lean_types::init::prelude::{Syntax, SyntaxApi};
-use lean_types::lean::declaration::{
-    ConstantInfoView, ConstantValApi, ConstructorValApi, InductiveVal, InductiveValApi,
-};
-use lean_types::lean::elab::deriving::util::{Context, ContextApi, Header, HeaderApi};
+use lean_types::init::prelude::Syntax;
+use lean_types::init::prelude::{Name, Preresolved};
+use lean_types::lean::declaration::InductiveVal;
+use lean_types::lean::elab::deriving::util::{Context, Header};
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::{MetaM, TermM};
 use lean_types::prelude::*;
@@ -159,24 +158,6 @@ fn hole(m: &MetaM<'_>) -> Syntax {
 
 fn nat(n: &Nat) -> usize {
     crate::tactic::calls::nat_to_usize(n)
-}
-
-fn ctor_info(
-    m: &mut MetaM<'_>,
-    ctor_name: &Name,
-) -> MetaResult<lean_types::lean::declaration::ConstructorVal> {
-    let info = crate::env::environment::find_q(m.env(), ctor_name.clone(), false);
-    match info.get().map(|i| i.view()) {
-        Some(ConstantInfoView::CtorInfo { val }) => Ok(val.clone()),
-        _ => crate::tactic::meta::tactic::util::throw_error(
-            m,
-            crate::m!(
-                "`",
-                crate::data::vocab::message_format::of_const_name_port(ctor_name.clone(), false),
-                "` is not a constructor"
-            ),
-        ),
-    }
 }
 
 fn level_param_names(ind_val: &InductiveVal) -> Vec<Name> {

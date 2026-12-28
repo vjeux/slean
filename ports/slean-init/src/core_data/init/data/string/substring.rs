@@ -88,10 +88,13 @@ pub fn substring_front_impl(ss: SubstringRaw) -> u32 {
 #[lean_obj::lean_export("Substring.Raw.nextn", boxed)]
 pub fn substring_nextn(ss: &SubstringRaw, n: Nat, p: PosRaw) -> PosRaw {
     let mut p = p.byte_idx().clone();
-    let mut n = n;
-    while !n.is_zero() {
-        p = next(ss, &p);
-        n = n.sub(&Nat::small(1));
+    for () in n.cut().times() {
+        let after = next(ss, &p);
+        // (at the end, and each later step stays there)
+        if after == p {
+            break;
+        }
+        p = after;
     }
     pos(p)
 }

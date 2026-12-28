@@ -10,21 +10,21 @@ use crate::grind::handles::Res;
 use crate::meta::basic::MetaOps;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Value};
-use lean_types::init::prelude::{Name, SourceInfo, Syntax, SyntaxApi, TSyntax};
+use lean_types::List;
+use lean_types::init::prelude::{Name, SourceInfo, Syntax, TSyntax};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::meta::tactic::grind::anchor::ExprWithAnchorApi;
 use lean_types::lean::meta::tactic::grind::extension::{
-    EMatchTheorem, EMatchTheoremApi, EMatchTheoremKind, EMatchTheoremKindView,
+    EMatchTheorem, EMatchTheoremKind, EMatchTheoremKindView,
 };
 use lean_types::lean::meta::tactic::grind::theorems::{Origin, OriginView};
 use lean_types::lean::meta::tactic::grind::types::{
-    ActionResult, ActionResultView, Goal, GoalApi, SavedState,
+    ActionResult, ActionResultView, Goal, SavedState,
 };
 use lean_types::lean_std::data::hash_map::basic::HashMap as LeanHashMap;
 use lean_types::monad::{CoreM, GrindM, MetaM};
 use lean_types::prelude::*;
-use lean_types::{List, ListApi};
 use slean_rt::containers::HashMapExt;
 use std::collections::HashMap;
 

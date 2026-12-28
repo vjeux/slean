@@ -8,12 +8,9 @@ use lean_obj::closure::Closure;
 use lean_obj::monad::{Layer, LeanRef, MonadHandle as _};
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
-use lean_types::lean::core_m::{ContextApi as _, StateApi as _};
-use lean_types::lean::elab::command::scope::{Scope, ScopeApi};
-use lean_types::lean::elab::command::{ContextApi, StateApi};
-use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi};
+use lean_types::lean::elab::command::scope::Scope;
+use lean_types::lean::elab::info_tree::types::InfoState;
 use lean_types::lean::exception::Exception;
-use lean_types::lean::util::trace::{TraceElemApi, TraceStateApi};
 use lean_types::monad::{CommandM, CoreM};
 use lean_types::prelude::*;
 

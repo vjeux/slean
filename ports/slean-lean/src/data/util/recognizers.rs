@@ -3,12 +3,11 @@
 
 use crate::data::vocab::closed;
 use lean_obj::{LString, Nat, Value};
-use lean_types::expr_data::ExprDataApi;
-use lean_types::init::prelude::{Name, NameApi};
+use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView, LiteralView};
 use lean_types::lean::level::Level;
 use lean_types::prelude::*;
-use lean_types::{List, Prod, ProdApi};
+use lean_types::{List, Prod};
 
 type LOption<T> = lean_types::Option<T>;
 

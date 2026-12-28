@@ -16,8 +16,10 @@ lean-types = { path = "../../ports/lean-types" }
 slean-rt-core = { path = "../slean-rt-core" }
 
 [dev-dependencies]
-# Unit tests run on slean-rt's own runtime (the `abi` feature defines the C ABI).
-slean-rt-core = { path = "../slean-rt-core", features = ["abi"] }
+# The tests run on this crate's own runtime: `abi` defines the C ABI, the functions on big numbers among it, which its tests call. Said here,
+# so that `cargo test -p slean-rt` links (spec 004 FR54). Nothing in `src/` may say `slean_rt`: the unit tests would link this second copy
+# beside their own, and have each function of the C ABI twice. The core is `slean_rt_core` there.
+slean-rt = { path = ".", features = ["abi"] }
 # lean-containers
 slean-base = { path = "../slean-base" }
 slean-test-env = { path = "../slean-test-env" }

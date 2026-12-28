@@ -12,17 +12,14 @@ use lean_obj::{LArray, LString, Nat, Value};
 use lean_types::Option as LOption;
 use lean_types::containers::{List, Prod};
 use lean_types::init::core::{Sum, SumView};
-use lean_types::init::prelude::{
-    Name, PosRaw, SourceInfo, SourceInfoApi, SourceInfoView, Syntax, SyntaxApi, SyntaxView,
-};
+use lean_types::init::prelude::{Name, PosRaw, SourceInfo, SourceInfoView, Syntax, SyntaxView};
 use lean_types::lean::data::position::{FileMap, FileMapApi, Position, PositionApi};
 use lean_types::lean::doc_string::parser::{
     BlockCtxt, BlockCtxtApi, InList, InListApi, InlineCtxt, InlineCtxtApi, OrderedListType,
     UnorderedListType,
 };
-use lean_types::lean::parser::types::{
-    Error, ErrorApi, InputContext, InputContextApi, ParserContext, ParserState, ParserStateApi,
-};
+use lean_types::lean::parser::types::{Error, ErrorApi, InputContext, ParserContext, ParserState};
+
 use lean_types::prelude::*;
 use slean_base::chars::is_whitespace;
 use slean_base::number::Cut;
@@ -3540,7 +3537,7 @@ pub fn document_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> Parse
 // ---------------------------------------------------------------------------------------------
 // `ifVerso`, `ifVersoModuleDocs`, `withoutVersoSyntax`
 
-use lean_types::lean::parser::types::{Parser, ParserApi, ParserInfo};
+use lean_types::lean::parser::types::{Parser, ParserInfo};
 
 /// `doc.verso.get c.options`.
 fn verso(c: &ParserContext) -> bool {

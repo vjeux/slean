@@ -4,9 +4,13 @@
 
 use super::*;
 use crate::meta::synth_instance::cache;
-use lean_types::lean::meta::basic::SynthInstanceCacheKey;
+use lean_types::lean::meta::basic::{SynthInstanceCacheKey, SynthInstanceCacheKeyApi};
+
 use lean_types::lean::meta::discr_tree::types::DiscrTree;
-use slean_meta_arena::synth::{AbstractResult, CachedAnswer, InstanceEntry, Query, SynthHost};
+use slean_base::regions::Kept;
+use slean_meta_arena::synth::{
+    AbstractResult, CachedAnswer, InstanceEntry, Lasts, Query, SynthHost,
+};
 
 names! {
     N_TC = "_tc";
@@ -72,7 +76,7 @@ slean_base::session_cache! {
     /// What [`LeanTiers::keep`] kept for [`LeanTiers::flush_kept`]: its question's environment.
     /// spec 003 FR22: the bound session's (a question ending without a flush left it in a plain
     /// thread-local, its session's environment kept by an idle worker).
-    state static KEPT_TIERS: std::cell::RefCell<Option<Box<LeanTiers>>> = std::cell::RefCell::new(None);
+    state static KEPT_TIERS: std::cell::RefCell<Option<Kept<Box<LeanTiers>>>> = std::cell::RefCell::new(None);
 }
 
 fn decode_entry(
@@ -309,6 +313,14 @@ impl SynthHost for MetaCtx<'_> {
     }
 
     type Slot = Slot;
+
+    fn lasts(slot: &Slot) -> Lasts {
+        // (this version's Lean has the key as it's asked alone)
+        match slot.0 {
+            Some(_) => Lasts::WithItsVariables,
+            None => Lasts::Never,
+        }
+    }
 
     fn lean_cache_find(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
@@ -628,12 +640,13 @@ impl LeanTiers {
     /// Keeps `self` for [`LeanTiers::flush_kept`], from where the question ends without a Meta
     /// monad that can write.
     pub(crate) fn keep(self: Box<Self>) {
-        KEPT_TIERS.with(|k| *k.fresh().borrow_mut() = Some(self));
+        KEPT_TIERS.with(|k| *k.fresh().borrow_mut() = Some(Kept::new(self)));
     }
 
     /// [`LeanTiers::flush`] of what [`LeanTiers::keep`] kept, if anything.
     pub(crate) fn flush_kept(m: &mut MetaM<'_>) -> crate::meta::imports::MetaResult<()> {
-        match KEPT_TIERS.with(|k| k.fresh().borrow_mut().take()) {
+        let kept = KEPT_TIERS.with(|k| k.fresh().borrow_mut().take());
+        match kept.and_then(Kept::into_held) {
             Some(l) => l.flush(m),
             None => Ok(()),
         }
@@ -832,6 +845,7 @@ fn lean_cache_find(
         let depth = chk.ctx.pending.for_lean(q.synth_pending_depth());
         Some(SynthInstanceCacheKey::mk(insts, ty, depth))
     };
+    // (That's new in Lean, too, where all of it counts. Here only the list of instances does.)
     let key = key(chk);
     let Some(entry) = key.as_ref().and_then(|k| state(chk).lean.find(k)) else {
         return Err(Slot(key));

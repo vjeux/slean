@@ -3,9 +3,6 @@
 
 use super::*;
 use crate::core::rt::trace::{default_trace_result, with_trace_node};
-use lean_types::lean::declaration::{
-    ConstantValApi, ConstructorValApi, InductiveValApi, RecursorValApi,
-};
 use lean_types::lean::expr::ExprView;
 
 names! {

@@ -4,6 +4,7 @@
 //! the slot's entry in the binary's link section; and `lean_ports!`, the crate's port-list lines
 //! that name no function (read by xtask, expanded to nothing).
 
+use crate::ExportArgs;
 use crate::export::{Port, expand_pending_named, expand_port};
 use proc_macro2::TokenStream as Tokens;
 use quote::{format_ident, quote};
@@ -30,30 +31,47 @@ impl Parse for FnHead {
     }
 }
 
-pub(crate) fn expand(args: Tokens, item: Tokens) -> syn::Result<Tokens> {
-    let a: lean_abi::ExportArgs = syn::parse2(args)?;
-    let f: FnHead = syn::parse2(item.clone())?;
-    let ident = &f.sig.ident;
-    let (given, callee) = match a.given.is_empty() {
-        true => (Tokens::new(), quote!(#ident)),
-        false => (giving(&a, &f.sig)?, quote!(__given)),
-    };
-    let block = lean_abi::port_block(&a, &f.sig, &callee)
-        .map_err(|e| syn::Error::new_spanned(&f.sig, e))?;
+pub fn expand(args: Tokens, item: Tokens) -> syn::Result<Tokens> {
+    let a: ExportArgs = syn::parse2(args)?;
+    let krate = std::env::var("CARGO_PKG_NAME").unwrap_or_default();
+    // (spec 016 FR8: the crate above has them)
+    if crate::entries::HAS_THEM_ABOVE.contains(&krate.as_str()) {
+        return Ok(item);
+    }
+    let FnHead { sig } = syn::parse2(item.clone())?;
+    let glue = glue(&a, &sig, None)?;
+    Ok(quote!(#item #glue))
+}
+
+/// The C entries of the function with the signature `sig` that an attribute with the arguments `a` stands for. They call it by its name,
+/// next to it, or by its path from a crate above its own (`above`).
+pub fn glue(
+    a: &ExportArgs,
+    sig: &syn::Signature,
+    above: Option<&syn::Path>,
+) -> syn::Result<Tokens> {
+    let ident = &sig.ident;
+    let callee = above.map_or(quote!(#ident), |path| quote!(#path));
+    let block = crate::port_block(a, sig, &callee).map_err(|e| syn::Error::new_spanned(sig, e))?;
     // A constant: its C global, defined here, stored by its module's initializer (spec 002 FR5).
     let Some(block) = block else {
-        return expand_constant(&a, &f, item);
+        let callee = above.map_or(quote!(super::#ident), |path| quote!(#path));
+        return constant(a, sig, &callee);
     };
     let mut port: Port = syn::parse2(block)?;
+    if above.is_some() {
+        let said: Vec<usize> = a.types.iter().map(|(i, _)| *i).collect();
+        port.leave_types(&said);
+    }
+    let given = a.given.iter().map(|(_, v)| syn::parse_str::<syn::Expr>(v));
+    port.given = given.collect::<syn::Result<_>>()?;
     // spec 016 FR8: a slot entry only for a port a `#[slot]` import calls (`slot`): the other
     // 27,000 of slean-lean's would be bodies to check and link that nothing reads.
     port.has_slot = a.slot;
     port.reads = match a.reads.as_deref() {
         None => None,
         // (a `#[slot]` import calls the function past its C entry, which is what tells)
-        Some(_) if a.slot => {
-            return Err(syn::Error::new_spanned(&f.sig, "`reads` with `slot`"));
-        }
+        Some(_) if a.slot => return Err(syn::Error::new_spanned(sig, "`reads` with `slot`")),
         Some("file") => Some(format_ident!("File")),
         Some("place") => Some(format_ident!("Place")),
         Some("unseen") => Some(format_ident!("Unseen")),
@@ -66,36 +84,20 @@ pub(crate) fn expand(args: Tokens, item: Tokens) -> syn::Result<Tokens> {
         // has no module table to join.
         let (tokens, _symbols, reg) = expand_port(&port)?;
         let entry = reg.map(|e| quote!(::lean_obj::lean_export_entry!(__LEAN_EXPORT_ENTRY = #e);));
+        // (in a file of nothing but entries, whose names are the C symbols, they need no block around them)
+        if above.is_some() && entry.is_none() {
+            return Ok(tokens);
+        }
         quote! {
             #tokens
             #entry
         }
     };
     Ok(quote! {
-        #item
         #[allow(non_snake_case, clippy::too_many_arguments)]
         const _: () = {
-            #given
             #glue
         };
-    })
-}
-
-/// `__given`, the function of the declaration's own arguments that a C entry calls where `sig` has more (`given(..)`): it gives them.
-fn giving(a: &lean_abi::ExportArgs, sig: &syn::Signature) -> syn::Result<Tokens> {
-    let own = lean_abi::own_signature(a, sig).map_err(|e| syn::Error::new_spanned(sig, e))?;
-    let (f, generics, inputs, output) = (&own.ident, &own.generics, &own.inputs, &own.output);
-    let args = inputs.iter().filter_map(|x| match x {
-        syn::FnArg::Typed(p) => Some(&p.pat),
-        syn::FnArg::Receiver(_) => None,
-    });
-    let values = a.given.iter().map(|(_, v)| syn::parse_str::<syn::Expr>(v));
-    let values = values.collect::<syn::Result<Vec<_>>>()?;
-    Ok(quote! {
-        #[inline(always)]
-        fn __given #generics (#inputs) #output {
-            #f(#(#args,)* #(#values),*)
-        }
     })
 }
 
@@ -104,17 +106,16 @@ fn giving(a: &lean_abi::ExportArgs, sig: &syn::Signature) -> syn::Result<Tokens>
 /// persistent: Lean's initializers make their constants so), and its entry in the binary's link
 /// section, by which its module's initializer stores it and a Rust reader that comes first forces
 /// it (`lean_obj::lean_export::GlobalPort`).
-fn expand_constant(a: &lean_abi::ExportArgs, f: &FnHead, item: Tokens) -> syn::Result<Tokens> {
-    let ident = &f.sig.ident;
+fn constant(a: &ExportArgs, sig: &syn::Signature, value: &Tokens) -> syn::Result<Tokens> {
     let Some(module) = &a.module else {
         return Err(syn::Error::new_spanned(
-            &f.sig,
+            sig,
             "a constant names its module: `module = \"M\"` (spec 002 FR5: its initializer stores the global)",
         ));
     };
     let symbol = format_ident!("{}", a.symbol());
     // A scalar result is stored as its C type (spec 016); anything else is an object.
-    let scalar = match &f.sig.output {
+    let scalar = match &sig.output {
         syn::ReturnType::Type(_, t) => match &**t {
             syn::Type::Path(p) if p.qself.is_none() => p.path.get_ident().and_then(|i| {
                 let s = i.to_string();
@@ -128,7 +129,7 @@ fn expand_constant(a: &lean_abi::ExportArgs, f: &FnHead, item: Tokens) -> syn::R
         },
         syn::ReturnType::Default => {
             return Err(syn::Error::new_spanned(
-                &f.sig,
+                sig,
                 "a constant returns its value (spec 002 FR5)",
             ));
         }
@@ -142,7 +143,7 @@ fn expand_constant(a: &lean_abi::ExportArgs, f: &FnHead, item: Tokens) -> syn::R
                 // initializers; the value is persistent and stored once.
                 unsafe {
                     if __SAVED.is_null() {
-                        let v = ::lean_obj::ffi::into_raw(super::#ident());
+                        let v = ::lean_obj::ffi::into_raw(#value());
                         ::slean_rt::lean::lean_mark_persistent(v);
                         __SAVED = v;
                     }
@@ -152,11 +153,11 @@ fn expand_constant(a: &lean_abi::ExportArgs, f: &FnHead, item: Tokens) -> syn::R
         ),
         Some(s) => {
             let (cty, conv) = match s {
-                "bool" => (quote!(u8), quote!(super::#ident() as u8)),
-                "char" => (quote!(u32), quote!(super::#ident() as u32)),
+                "bool" => (quote!(u8), quote!(#value() as u8)),
+                "char" => (quote!(u32), quote!(#value() as u32)),
                 t => {
                     let t = format_ident!("{}", t);
-                    (quote!(#t), quote!(super::#ident()))
+                    (quote!(#t), quote!(#value()))
                 }
             };
             (
@@ -181,7 +182,6 @@ fn expand_constant(a: &lean_abi::ExportArgs, f: &FnHead, item: Tokens) -> syn::R
     let m = format_ident!("__lean_constant_{}", sym_s);
     let forcer = format_ident!("slean_force_{}", sym_s);
     Ok(quote! {
-        #item
         #[doc(hidden)]
         #[allow(non_upper_case_globals, non_snake_case)]
         mod #m {
@@ -217,25 +217,25 @@ fn expand_constant(a: &lean_abi::ExportArgs, f: &FnHead, item: Tokens) -> syn::R
 }
 
 /// `lean_ports! { module "M"; owns "M"; unreferenced "D" = "reason"; export "D" = ::krate::f; }`.
-pub(crate) struct PortsTable {
+pub struct PortsTable {
     /// `derived ::lean_types::<m>::{"Lean.T", ..}`: the items whose derived functions this crate
     /// instantiates (spec 016): the crate (`lean_types`), the module path, the Lean names.
-    pub(crate) derived: Vec<(Ident, Vec<Ident>, Vec<String>, Option<LitStr>)>,
+    pub derived: Vec<(Ident, Vec<Ident>, Vec<String>, Option<LitStr>)>,
 }
 
 impl PortsTable {
     /// spec 016: each listed item's instantiation over the crate's runtime
     /// (`::lean_types::__lean_derived_<..>!(RT, lean::message)`); a bare module instantiates
     /// nothing here.
-    pub(crate) fn expand(&self) -> syn::Result<Tokens> {
+    pub fn expand(&self) -> syn::Result<Tokens> {
         let krate = std::env::var("CARGO_PKG_NAME").unwrap_or_default();
-        let rt: syn::Path = syn::parse_str(lean_abi::derived::runtime_of(&krate))?;
+        let rt: syn::Path = syn::parse_str(crate::derived::runtime_of(&krate))?;
         let mut out = Tokens::new();
         for (root, module, items, lean_module) in &self.derived {
             // `in "M"`: the Lean module of their declarations, which their constants name.
             let m = lean_module.as_ref().map(|l| quote!(, #l));
             for lean in items {
-                let name = format_ident!("{}", lean_abi::derived::instantiation_name(lean));
+                let name = format_ident!("{}", crate::derived::instantiation_name(lean));
                 out.extend(quote!(::#root::#name!(#rt, #(#module)::* #m);));
             }
         }
@@ -380,7 +380,7 @@ mod tests {
         assert!(out.contains("x0 : :: lean_obj :: ffi :: O"), "{out}");
     }
 
-    /// spec 016 FR6: an argument that the declaration doesn't have is given by a function between its C entry and the port.
+    /// spec 016 FR6: an argument that the declaration doesn't have is given by its C entry.
     #[test]
     fn an_argument_of_rusts_own_is_given() {
         let f = quote!(
@@ -391,8 +391,7 @@ mod tests {
         let out = expand(quote!("Lean.f", boxed, given(error = Is::Read)), f)
             .expect("expands")
             .to_string();
-        let given = "fn __given (x : & lean_obj :: Obj) -> lean_obj :: Obj { f (x , Is :: Read) }";
-        assert!(out.contains(given), "{out}");
+        assert!(out.contains("f (unsafe { :: lean_obj :: ffi :: borrow :: < lean_obj :: Obj > (& v0) } , Is :: Read)"), "{out}");
         let (item, glue) = out.split_once("const _").expect("the glue");
         assert!(item.contains("error : Is"), "{item}");
         assert_eq!(glue.matches("Is :: Read").count(), 1, "{glue}");

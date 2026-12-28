@@ -18,7 +18,7 @@ use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId, MVarId};
 use lean_types::lean::local_context::{LocalContext, LocalDeclKind};
-use lean_types::lean::meta::sym::intro::IntrosResult;
+use lean_types::lean::meta::sym::intro::{IntrosResult, IntrosResultApi};
 use lean_types::lean::metavar_context::{DelayedMetavarAssignment, LocalInstance, MetavarDecl};
 use lean_types::monad::{MetaM, SymM};
 use lean_types::prelude::*;

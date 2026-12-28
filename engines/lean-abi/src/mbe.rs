@@ -9,7 +9,7 @@ use syn::parse::discouraged::Speculative;
 use syn::parse::{ParseStream, Parser};
 
 /// One `macro_rules!` definition: its rules, in order.
-pub(crate) struct Macro {
+pub struct Macro {
     rules: Vec<(Vec<Matcher>, TokenStream)>,
 }
 
@@ -34,7 +34,7 @@ enum Binding {
 }
 
 /// A `macro_rules!` body (`(matcher) => { transcriber }; …`).
-pub(crate) fn parse_macro_rules(body: TokenStream) -> Result<Macro, String> {
+pub fn parse_macro_rules(body: TokenStream) -> Result<Macro, String> {
     let toks: Vec<TokenTree> = body.into_iter().collect();
     let mut rules = Vec::new();
     let mut i = 0;
@@ -345,7 +345,7 @@ fn transcribe(ts: TokenStream, b: &HashMap<String, Binding>) -> Result<TokenStre
 
 /// The expansion of an invocation of `m` (its first rule whose matcher accepts the input), or
 /// `None` when no rule does.
-pub(crate) fn expand(m: &Macro, input: &TokenStream) -> Option<TokenStream> {
+pub fn expand(m: &Macro, input: &TokenStream) -> Option<TokenStream> {
     for (matcher, transcriber) in &m.rules {
         let bound = (|s: ParseStream| {
             let mut b = HashMap::new();

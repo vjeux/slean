@@ -14,7 +14,8 @@ use crate::meta::imports::{self as lean, MetaResult};
 use lean_types::lean::declaration::{ConstantInfo, ConstantInfoView, ConstructorVal};
 use lean_types::lean::environment::ConstantKind;
 use lean_types::lean::expr::LiteralView;
-use lean_types::lean::meta::basic::ExprConfigCacheKey;
+use lean_types::lean::meta::basic::{CacheApi, ExprConfigCacheKey, ExprConfigCacheKeyApi};
+use slean_base::regions::Kept as Regions;
 use slean_leanobj::form::{Kept, Term};
 use slean_meta_arena::form::{self, Easy, MetaForm as _};
 use slean_rt::containers::PersistentHashMapExt;
@@ -156,20 +157,26 @@ fn is_aux_def(m: &MetaM<'_>, n: &Name) -> bool {
         let header = crate::env::environment::header_ref(env).as_obj();
         let exporting = env.is_exporting();
         let slot = ((n.as_obj().addr() >> 4) as usize) & (AUX_DEF_SLOTS - 1);
-        let known = AUX_DEF.with(|c| {
+        let (known, before) = AUX_DEF.with(|c| {
             let mut c = c.borrow_mut();
-            if c.header.as_ref().map(|h| h.addr()) != Some(header.addr())
-                || c.is_exporting != exporting
-            {
-                c.header = Some(header.clone());
-                c.is_exporting = exporting;
-                c.slots.iter_mut().for_each(|s| *s = None);
-            }
-            match &c.slots[slot] {
-                Some((k, v)) if k.as_obj().addr() == n.as_obj().addr() => Some(*v),
+            let its = c
+                .get()
+                .filter(|its| its.header.addr() == header.addr() && its.is_exporting == exporting);
+            let Some(its) = its else {
+                let its = AuxDefMemo {
+                    header: header.clone(),
+                    is_exporting: exporting,
+                    slots: Vec::new(),
+                };
+                return (None, c.replace(its));
+            };
+            let known = match its.slots.get(slot) {
+                Some(Some((k, v))) if k.as_obj().addr() == n.as_obj().addr() => Some(*v),
                 _ => None,
-            }
+            };
+            (known, Regions::empty())
         });
+        drop(before);
         if let Some(v) = known {
             return v;
         }
@@ -178,7 +185,13 @@ fn is_aux_def(m: &MetaM<'_>, n: &Name) -> bool {
             .get()
             .is_some()
         {
-            AUX_DEF.with(|c| c.borrow_mut().slots[slot] = Some((n.clone(), v)));
+            AUX_DEF.with(|c| {
+                // (`None`: a region was freed meanwhile, by another thread)
+                if let Some(its) = c.borrow_mut().get_mut() {
+                    its.slots.resize(AUX_DEF_SLOTS, None);
+                    its.slots[slot] = Some((n.clone(), v));
+                }
+            });
         }
         v
     })
@@ -187,22 +200,13 @@ fn is_aux_def(m: &MetaM<'_>, n: &Name) -> bool {
 const AUX_DEF_SLOTS: usize = 4096;
 
 struct AuxDefMemo {
-    header: Option<lean_obj::Obj>,
+    header: lean_obj::Obj,
     is_exporting: bool,
+    /// [`AUX_DEF_SLOTS`] of them, from the first answer on.
     slots: Vec<Option<(Name, bool)>>,
 }
 
-impl Default for AuxDefMemo {
-    fn default() -> Self {
-        AuxDefMemo {
-            header: None,
-            is_exporting: false,
-            slots: vec![None; AUX_DEF_SLOTS],
-        }
-    }
-}
-
-const AUX_DEF: crate::session::Field<std::cell::RefCell<AuxDefMemo>> =
+const AUX_DEF: crate::session::Field<std::cell::RefCell<Regions<AuxDefMemo>>> =
     crate::session::Field(|s| &s.whnf.aux_def);
 
 // ---------------------------------------------------------------------------------------------
@@ -623,13 +627,7 @@ pub fn whnf_imp(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
 /// `whnf`'s part of this thread's elaboration session ([`crate::session::ElabSession`]).
 #[derive(Default)]
 pub(crate) struct Session {
-    aux_def: std::cell::RefCell<AuxDefMemo>,
-}
-
-impl Session {
-    pub(crate) fn reset(&self) {
-        crate::session::clear(&self.aux_def);
-    }
+    aux_def: std::cell::RefCell<Regions<AuxDefMemo>>,
 }
 
 /// The compiled entries (signatures as the IR has them).

@@ -15,7 +15,7 @@ use crate::tactic::names;
 use lean_obj::closure::Closure;
 use lean_obj::{LeanStatic, Nat, Obj, Value};
 use lean_types::List;
-use lean_types::init::meta::defs::{ApplyConfig, ApplyConfigApi};
+use lean_types::init::meta::defs::ApplyConfig;
 use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, MVarId};

@@ -306,6 +306,86 @@ fn walks_visit_the_directories_enter_accepts() {
     std::fs::remove_dir_all(&d).unwrap();
 }
 
+/// spec 017 FR45: `walkDir` finds what slean serves in a directory, one that's there or one that's only served, by the names in it: it asks of no
+/// file what it is, since a file's metadata has its size, too, for which some would have to be made. A file on the disk stays what it is there. And an
+/// entry that says no more than an error ends the walk with it (a link that leads to itself), as Lean's does. `createDirAll` and `removeDirAll` see none of
+/// what's served.
+#[cfg(unix)]
+#[test]
+fn a_walk_goes_by_the_names_that_are_served() {
+    use lean_obj::Obj;
+    use lean_obj::closure::{Closure, est_out};
+    use slean_rt_core::io::{VirtualFile, set_virtual_file_hook, set_virtual_names_hook};
+    static ASKED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+    let d = scratch("served");
+    std::fs::create_dir_all(d.join("Served")).unwrap();
+    std::fs::write(d.join("Served/there"), "").unwrap();
+    set_virtual_names_hook(|path| {
+        let served = |names: &[(&str, bool)]| {
+            let own = names.iter().map(|(name, is)| (name.to_string(), *is));
+            Some(own.collect())
+        };
+        // (what's on the disk is a file, whatever is served by its name)
+        match path {
+            path if path.ends_with(b"/Served") => {
+                served(&[("Below", true), ("Module.olean", false), ("there", true)])
+            }
+            path if path.ends_with(b"/Served/Below") => served(&[("Deep.olean", false)]),
+            _ => None,
+        }
+    });
+    set_virtual_file_hook(|path, _| {
+        let path = String::from_utf8_lossy(path).into_owned();
+        let is_dir = path.ends_with("/Served/Below");
+        if path.contains("/Served/") {
+            ASKED.lock().unwrap().push(path);
+        }
+        is_dir.then_some(VirtualFile {
+            size: 0,
+            mtime_sec: 0,
+            mtime_nsec: 0,
+            is_dir,
+        })
+    });
+    let walk = || {
+        let all = Closure::from_fn_with(vec![], 2, |_, _| est_out(Ok(Obj::boxed(1)))).into_obj();
+        let mut got: Vec<String> = io::walk_dir(path(&d), all)
+            .map_err(|e| io_error::to_string(e).as_str().to_owned())?
+            .iter()
+            .map(|p| p.to_string().as_str().replace(d.to_str().unwrap(), ""))
+            .collect();
+        got.sort();
+        Ok::<_, String>(got)
+    };
+    let want = [
+        "/Served",
+        "/Served/Below",
+        "/Served/Below/Deep.olean",
+        "/Served/Module.olean",
+        "/Served/there",
+    ];
+    assert_eq!(walk().unwrap(), want);
+    assert_eq!(*ASKED.lock().unwrap(), Vec::<String>::new());
+    std::os::unix::fs::symlink("loop", d.join("loop")).unwrap();
+    let e = walk().unwrap_err();
+    assert!(e.contains("too many"), "{e}");
+    std::fs::remove_file(d.join("loop")).unwrap();
+    // Who makes a directory or deletes one with all that's in it goes by the disk: `Below` is only served, and what else is served can't be deleted by
+    // its name.
+    let below = d.join("Served/Below/New");
+    assert!(io::is_dir(&path(below.parent().unwrap())));
+    io::create_dir_all(path(&below)).unwrap();
+    assert!(below.is_dir());
+    std::fs::write(below.join("file"), "").unwrap();
+    io::remove_dir_all(&path(&d.join("Served"))).unwrap();
+    assert!(!d.join("Served").exists());
+    // (and is over with it: another call on the same thread finds what's served again)
+    std::fs::create_dir(d.join("Served")).unwrap();
+    std::fs::write(d.join("Served/there"), "").unwrap();
+    assert_eq!(walk().unwrap(), want);
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
 /// spec 002 FR29: `ST.Prim.Ref.set`, `modifyUnsafe` and `modifyGetUnsafe` (over the runtime's
 /// `take`, `put` and `swap`), `IO.TaskState.toString` and `IO.FS.DirEntry.path`.
 #[test]

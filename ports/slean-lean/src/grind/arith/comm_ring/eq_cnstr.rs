@@ -51,13 +51,13 @@ use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
 use lean_types::lean::expr::Expr;
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+use lean_types::lean::meta::sym::arith::poly::SPolResultApi;
+use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
+use lean_types::lean::meta::tactic::grind::arith::comm_ring::safe_poly::SimpResultApi;
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
-    CommRingApi as _, CommSemiringApi as _, Ring as RingState, RingApi as _,
-    Semiring as SemiringState, SemiringApi as _,
-};
-use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
-    DiseqCnstr, EqCnstr, EqCnstrProof, PolyDerivation,
+    CommRingApi as _, CommSemiringApi as _, DiseqCnstr, EqCnstr, EqCnstrProof, EqCnstrProofApi,
+    PolyDerivation, PolyDerivationApi, Ring as RingState, RingApi as _, Semiring as SemiringState,
+    SemiringApi as _,
 };
 use lean_types::lean::meta::tactic::grind::check_result::CheckResult;
 use lean_types::monad::{GoalM, NonCommRingM, NonCommSemiringM, RingM, SemiringM};

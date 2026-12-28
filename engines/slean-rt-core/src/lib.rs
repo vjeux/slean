@@ -110,3 +110,6 @@ pub mod time_task;
 pub mod turns;
 #[cfg(feature = "runtime")]
 pub mod uv;
+
+#[cfg(any(windows, test))]
+pub(crate) mod win_errors;

@@ -2,7 +2,7 @@
 //! Apache 2.0): the lean4export NDJSON writer.
 
 use lean_obj::{LString, Nat};
-use lean_types::lean::data::json::basic::{Json, JsonApi};
+use lean_types::lean::data::json::basic::Json;
 use lean_types::lean::declaration::{
     DefinitionSafety, QuotKind, ReducibilityHints, ReducibilityHintsView,
 };

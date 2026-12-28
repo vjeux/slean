@@ -713,7 +713,7 @@ const READS: &[&str] = &[
 const TOOLS: &[&str] = &["slean-oracle", "slean-test-env", "slean-fuzz"];
 
 /// What runs while slean is built, in rustc or beside it, and not in slean.
-const BUILD: &[&str] = &["lean-obj-macros"];
+const BUILD: &[&str] = &["lean-abi", "lean-obj-macros"];
 
 /// Whether the check reads the file at `path`, from the repository's root: a crate's own code, but for what's
 /// generated.

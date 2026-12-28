@@ -11,8 +11,10 @@
 #![forbid(unsafe_code)]
 
 pub mod adapter;
+pub mod asked;
 pub mod c_text;
 pub mod cdn;
+pub mod changes;
 pub mod compact;
 #[cfg(all(test, unix))]
 mod cut;

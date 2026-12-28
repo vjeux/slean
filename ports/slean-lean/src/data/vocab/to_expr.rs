@@ -4,7 +4,7 @@
 use super::expr::{mk_app_n, mk_app2, mk_const, mk_nat_lit, mk_str_lit};
 use lean_obj::{LArray, LString};
 use lean_types::List;
-use lean_types::init::prelude::{Name, NameApi, NameView};
+use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::expr::Expr;
 use lean_types::prelude::*;
 use slean_base::names::NameLit;
@@ -153,7 +153,7 @@ pub mod instances {
     use lean_obj::closure::Closure;
     use lean_obj::{Int, LeanLazy, Nat, Obj, Value};
     use lean_types::lean::level::Level;
-    use lean_types::lean::to_expr::{ToExpr, ToExprApi};
+    use lean_types::lean::to_expr::ToExpr;
     use lean_types::lean::to_level::{ToLevel, ToLevelApi};
 
     lean_obj::import! {
@@ -424,7 +424,7 @@ pub mod insts {
     use lean_obj::{Int, LeanLazy, Nat, Obj, Value};
     use lean_types::lean::expr::LiteralView;
     use lean_types::lean::level::Level;
-    use lean_types::lean::to_expr::{ToExpr, ToExprApi};
+    use lean_types::lean::to_expr::ToExpr;
 
     lean_obj::import! {
         pap fn mk_nat_lit_pap() -> Closure = "l_Lean_mkNatLit" / 1;
