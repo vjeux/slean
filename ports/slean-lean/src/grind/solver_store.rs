@@ -192,7 +192,6 @@ impl<S: Solver> Store<S> {
 
     /// Makes the constraints of the structure numbered `i` of the fields of `st`.
     fn make(&mut self, i: usize, st: &S::Struct) {
-        let _off = OffTheCount::from_here();
         if self.parts.len() <= i {
             self.parts.resize_with(i + 1, || None);
         }
@@ -220,6 +219,8 @@ fn make<S: Solver>(g: &mut GoalM<'_>, i: &Nat) -> Res<()> {
     if with_goal_egraph_ref(g, |s| S::store(s).of(i.cut()).is_some()) {
         return Ok(());
     }
+    // (a goal that a program holds, too, is copied for it)
+    let _off = OffTheCount::from_here();
     let st = S::get(g, i)?;
     let i = place::<S>(g, i);
     with_egraph_mut(g, |s| S::store_mut(s).make(i, &st));
@@ -294,6 +295,15 @@ impl<S: Solver> Saved<S> {
     /// The constraints.
     pub(crate) fn part(&mut self) -> &mut S::Part {
         &mut self.held.part
+    }
+
+    /// The structure `st`, which Lean's code made.
+    pub(crate) fn of(g: &mut GoalM<'_>, st: S::Struct) -> Saved<S> {
+        let read = |s: &mut EGraphSlot| S::read(&st, &mut S::store_mut(s).known);
+        let part = with_egraph_mut(g, read);
+        let fields = left::<S>(&st);
+        let held = Held { part, fields };
+        Saved { st, held }
     }
 }
 

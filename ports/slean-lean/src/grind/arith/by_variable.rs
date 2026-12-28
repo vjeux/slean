@@ -260,6 +260,13 @@ impl<C: Clone> Lists<C> {
         taken
     }
 
+    /// `xs.modify x (·.filter …)`: without those that go.
+    pub(crate) fn remove(&mut self, x: &Natural, goes: impl Fn(&C) -> bool) {
+        if let Some(i) = self.places.at(x, self.lists.len()) {
+            self.part(i, |c| goes(c).then_some(()));
+        }
+    }
+
     /// `xs.set x` with those of `xs[x]!` that stay. The others, each with what `goes` says of it.
     pub(crate) fn take<K>(&mut self, x: &Natural, goes: impl Fn(&C) -> Option<K>) -> Vec<(K, C)> {
         let from = self.places.get(x, self.lists.len());
@@ -271,6 +278,13 @@ impl<C: Clone> Lists<C> {
                 at.map(|i| self.part(i, |_| Some(())));
                 Vec::new()
             }
+        }
+    }
+
+    /// `xs.map fun _ => {}`
+    pub(crate) fn clear(&mut self) {
+        for i in 0..self.lists.len() {
+            self.part(i, |_| Some(()));
         }
     }
 
@@ -322,8 +336,8 @@ struct Slot<C> {
 pub(crate) struct Slots<C> {
     slots: Pages<Slot<C>>,
     places: Places,
-    /// How many variables the field has, and which of their constraints changed since.
-    there: usize,
+    /// How many variables the field has, and which of their constraints changed since; `None`: it's to be made anew.
+    there: Option<usize>,
     changed: Vec<usize>,
 }
 
@@ -336,13 +350,18 @@ impl<C: Clone> Slots<C> {
             let (c, is_new) = (c.get().map(&mut of), false);
             slots.push(Slot { c, is_new });
         });
-        let (places, there, changed) = (Places::of(field), slots.len(), Vec::new());
+        let (places, there, changed) = (Places::of(field), Some(slots.len()), Vec::new());
         Slots {
             slots,
             places,
             there,
             changed,
         }
+    }
+
+    /// `xs.size`
+    pub(crate) fn size(&self) -> Nat {
+        self.places.size(self.slots.len())
     }
 
     /// `xs[x]!`
@@ -379,15 +398,45 @@ impl<C: Clone> Slots<C> {
         }
     }
 
+    /// `xs.map fun _ => none`
+    pub(crate) fn clear(&mut self) {
+        for i in 0..self.slots.len() {
+            if self.slots[i].c.is_some() {
+                self.change(i, None);
+            }
+        }
+    }
+
+    /// The array of what `new` makes of `xs.get! x`, for each `x` of `xs`.
+    pub(crate) fn reorder(&mut self, xs: &[usize], new: impl Fn(&C) -> C) {
+        let mut slots = Pages::default();
+        for x in xs {
+            let i = self.places.get_bang(&(*x).into(), self.slots.len());
+            let c = i.and_then(|i| self.slots[i].c.as_ref()).map(&new);
+            slots.push(Slot { c, is_new: true });
+        }
+        let (places, there, changed) = (Places(None), None, Vec::new());
+        *self = Slots {
+            slots,
+            places,
+            there,
+            changed,
+        };
+    }
+
     pub(crate) fn is_behind(&self) -> bool {
-        self.there < self.slots.len() || !self.changed.is_empty()
+        self.there != Some(self.slots.len()) || !self.changed.is_empty()
     }
 
     /// The field with what came since it was filled.
     pub(crate) fn fill<L: Value>(&mut self, field: Obj, mut lean: impl FnMut(&C) -> L) -> Obj {
-        let mut a = PersistentArray::<LOption<L>>::from_obj(field);
+        let there = self.there.replace(self.slots.len());
+        let mut a = match there {
+            Some(_) => PersistentArray::<LOption<L>>::from_obj(field),
+            None => PersistentArray::empty(),
+        };
         let changed = std::mem::take(&mut self.changed);
-        let new = std::mem::replace(&mut self.there, self.slots.len())..self.slots.len();
+        let new = there.unwrap_or(0)..self.slots.len();
         let slots = &mut self.slots;
         let mut filled = |i: usize, there: Option<LOption<L>>| match there {
             Some(c) if !slots[i].is_new => c,

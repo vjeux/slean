@@ -15,6 +15,7 @@ mod compiler_ir_compiler_two_of_a_name;
 mod compiler_lcnf_lctx_store;
 mod core_forked_state;
 mod core_rt_defaults;
+mod data_arrays_as_pushed;
 mod data_big_numbers;
 mod data_data_json;
 mod data_data_json_pretty;

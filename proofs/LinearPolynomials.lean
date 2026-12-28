@@ -20,6 +20,9 @@ unfolded here, nothing is said about it. Two polynomials with one block are one 
 * **For polynomials in any order,** with a variable twice or a coefficient that's 0: a program can hand any to these functions.
 * `combine` stops after a number of steps as Lean's does (`combine'_right`), and then puts the rest one behind the other. What a rule of
   `cutsat`'s makes of two polynomials, `p₁.mul k |>.combine (p₂.mul l)`, is made in one pass (`combine_multiples_right`).
+* **Its value** where the search has given values to some of the variables (`eval?_right`): slean's asks for one variable after the other,
+  too, and has none as soon as one has none. What it's given for a variable is what Lean's `assignment` has there, below its `size`.
+* `gcdExt`, which calls itself in Lean, is two loops here (`gcdExt_right`).
 
 The code counts the numbers that it makes, where they're objects in Lean (`engines/slean-base/src/heartbeats.rs`: `int`, `nat`, `nat_abs`,
 `as_int`). Each of these gives the number that it's given, so nothing here speaks of them.
@@ -73,6 +76,10 @@ A variable is any number (`Nat`), a coefficient any integer.
 | `pick` | `engines/slean-base/src/linarith.rs` `Poly::pick_var_to_elim` | `07850d29` |
 | `renameVars_right`, `reorder_right` | `engines/slean-base/src/linear.rs` `Poly::rename` | `1c5045f9` |
 | `renameVars_right`: a row's | `engines/slean-base/src/linarith.rs` `Poly::rename` | `89e90825` |
+| `eval?_right` | `engines/slean-base/src/linear.rs` `Poly::eval` | `21045599` |
+| `eval?_right`, of the terms but the first | `engines/slean-base/src/linear.rs` `Poly::eval_rest` | `903c3303` |
+| `value` | `engines/slean-base/src/linear.rs` `Poly::value` | `52ca8ae8` |
+| `divisions`, `back`, `gcdExt_right` | `engines/slean-base/src/linear.rs` `gcd_ext` | `33884d8f` |
 -/
 
 open Int.Internal.Linear
@@ -467,8 +474,65 @@ theorem renameVars_right (p : Poly) (f : Lean.Meta.Grind.VarRename) :
     simp only [block, Prod.mk.injEq] at ih
     simp [Poly.renameVars, block, terms, Poly.getConst, ih.1, ih.2]
 
+/-! ## Its value -/
+
+/-- The sum of the terms' values and `v`, from left to right; `none` where a variable has none. -/
+def value (a : Lean.PArray Rat) : List (Int × Nat) → Rat → Option Rat
+  | [], v => some v
+  | (k, x) :: ts, v => if h : x < a.size then value a ts (v + k * a[x]) else none
+
+theorem eval?_right (a : Lean.PArray Rat) (p : Poly) (v : Rat) :
+    Poly.eval?.go a v p = (value a (terms p) v).map (· + (p.getConst : Rat)) := by
+  induction p generalizing v with
+  | num => rfl
+  | add k x p ih =>
+    simp only [Poly.eval?.go, terms, value, Poly.getConst]
+    split
+    · exact ih _
+    · rfl
+
+/-! ## The extended Euclidean algorithm -/
+
+/-- `gcd_ext`'s first loop: what's left, and the quotients, the last one first. -/
+def divisions (a b : Int) (qs : List Int) : Int × List Int :=
+  if b = 0 then (a, qs) else divisions b (a % b) (a / b :: qs)
+termination_by b.natAbs
+decreasing_by have := Int.emod_nonneg a ‹_›; have := Int.emod_lt a ‹_›; omega
+
+/-- Its second one. -/
+def back : List Int → Int × Int → Int × Int
+  | [], f => f
+  | q :: qs, (α, β) => back qs (β, α - q * β)
+
+def gcdLoops (a b : Int) : Int × Int × Int :=
+  let (a, qs) := divisions a b []
+  let g : Int := a.natAbs
+  (g, back qs (a / g, 0))
+
+/-- The text of Lean's `gcdExt`. (It's `partial`, so nothing can be proved of the function itself.) -/
+def IsGcdExt (f : Int → Int → Int × Int × Int) : Prop := ∀ a b, f a b =
+  if b = 0 then
+    ((a.natAbs : Int), if a = 0 then 0 else a / a.natAbs, 0)
+  else
+    let (g, α, β) := f b (a % b)
+    (g, β, α - (a / b) * β)
+
+theorem gcdExt_right {f : Int → Int → Int × Int × Int} (text : IsGcdExt f) (a b : Int) : gcdLoops a b = f a b := by
+  have both qs : ((divisions a b qs).1.natAbs : Int) = (f a b).1 ∧
+      back (divisions a b qs).2 ((divisions a b qs).1 / ((divisions a b qs).1.natAbs : Int), 0) = back qs (f a b).2 := by
+    induction a, b, qs using divisions.induct with
+    | case1 a qs =>
+      rw [divisions, text]
+      by_cases h : a = 0 <;> simp [h]
+    | case2 a b qs h ih =>
+      rw [divisions, ite_eq_right h, text a b, ite_eq_right h]
+      exact ih
+  exact Prod.ext (both []).1 (both []).2
+
 end LinearPolynomials
 
+#print axioms LinearPolynomials.eval?_right
+#print axioms LinearPolynomials.gcdExt_right
 #print axioms LinearPolynomials.block_inj
 #print axioms LinearPolynomials.add_right
 #print axioms LinearPolynomials.addConst_right

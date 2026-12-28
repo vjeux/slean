@@ -17,6 +17,7 @@ use crate::grind::egraph_store::{Apps, EGraphSlot, HeadIndexKey, root_with, stor
 use crate::grind::goal_types::{GoalStateMut, em_field, gs_field};
 use crate::grind::internalize::HeadIndexOps;
 use crate::grind::types_ematch::PreInstanceOps;
+use crate::meta::arena::OffTheCount;
 use lean_obj::{LArray, Nat, Obj, Value, states};
 use lean_types::List;
 use lean_types::lean::data::persistent_array::PersistentArray;
@@ -192,6 +193,7 @@ pub(crate) fn take_up(goal: Goal) -> Goal {
     // (each solver's constraints are what they were, or are made of its fields when somebody asks)
     if let Some(of) = store_in(gs.enode_map()) {
         (made.order, made.linear) = (of.order.clone(), of.linear.clone());
+        made.cutsat = of.cutsat.clone();
         made.take_solvers_up(gs);
     }
     if let Some(kept) = kept {
@@ -364,24 +366,26 @@ impl EGraphSlot {
 
     /// Whether a solver has something that its fields haven't.
     fn solvers_are_behind(&self) -> bool {
-        self.order.is_behind() || self.linear.is_behind()
+        self.order.is_behind() || self.linear.is_behind() || self.cutsat.is_behind()
     }
 
     /// Whether the solvers' fields in `gs` are as the store left them.
     fn solvers_hold(&self, gs: &GoalState) -> bool {
-        self.order.holds(order_in(gs)) && self.linear.holds(gs)
+        self.order.holds(order_in(gs)) && self.linear.holds(gs) && self.cutsat.holds(gs)
     }
 
     /// Forgets what Lean's code changed of the solvers' fields.
     fn take_solvers_up(&mut self, gs: &GoalState) {
         self.order.take_up(order_in(gs));
         self.linear.take_up(gs);
+        self.cutsat.take_up(gs);
     }
 
     /// The solvers' fields, brought up to the store.
     fn fill_solvers(&mut self, gs: &mut GoalStateMut) {
         self.fill_order(gs);
         self.linear.fill(gs);
+        self.cutsat.fill(gs);
     }
 
     /// The order solver's fields, brought up to the store.
@@ -541,6 +545,8 @@ impl states::StateForm for GoalForm {
         fill(goal)
     }
     fn take_up(goal: Goal) -> Goal {
+        // (what this makes is in Lean before, or never)
+        let _off = OffTheCount::from_here();
         take_up(goal)
     }
 }

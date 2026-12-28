@@ -5,8 +5,8 @@
 //! A constraint never changes, and whoever names it has a reference to it: the goal's state, its copies at a split, and the proofs of
 //! others. What a proof says of terms and of Lean's expressions, `G`, is the caller's.
 
+use crate::grind::named::{Named, Names, free};
 use crate::grind::shared::shared;
-use slean_base::hash::table::FxHashSet;
 use slean_base::heartbeats::{as_int, int, nat_abs};
 use slean_base::linarith::{Poly, combine_multiples};
 use slean_base::number::{Integer, Natural};
@@ -221,9 +221,8 @@ impl<G: Givens> Clone for Cnstr<G> {
     }
 }
 
-impl<G: Givens> Cnstr<G> {
-    /// Its address: what tells it from others.
-    pub fn at(&self) -> usize {
+impl<G: Givens> Names for Cnstr<G> {
+    fn at(&self) -> usize {
         match self {
             Cnstr::Ineq(c) => Arc::as_ptr(c).addr(),
             Cnstr::Eq(c) => Arc::as_ptr(c).addr(),
@@ -234,15 +233,51 @@ impl<G: Givens> Cnstr<G> {
         }
     }
 
-    /// The constraints that its proof names, in Lean's order.
-    pub fn named(&self) -> [Option<Cnstr<G>>; 2] {
-        match self {
+    fn named(&self) -> Named<Cnstr<G>> {
+        let named = match self {
             Cnstr::Ineq(c) => c.why.named(),
             Cnstr::Eq(c) => c.why.named(),
             Cnstr::Diseq(c) => c.why.named(),
             Cnstr::RingIneq(c) => [c.why.named().cloned().map(Cnstr::RingIneq), None],
             Cnstr::RingEq(c) => [c.why.named().cloned().map(Cnstr::RingEq), None],
             Cnstr::RingDiseq(c) => [c.why.named().cloned().map(Cnstr::RingDiseq), None],
+        };
+        named.into_iter().flatten().collect()
+    }
+
+    fn into_named(self) -> Named<Cnstr<G>> {
+        // (its proof comes out, and it's freed with none)
+        macro_rules! own {
+            ($c:expr, $gone:expr) => {
+                Arc::into_inner($c).map_or([None, None], |mut c| {
+                    std::mem::replace(&mut c.why, $gone).named()
+                })
+            };
+            ($c:expr, $gone:expr, $kind:expr) => {{
+                let why = Arc::into_inner($c).map(|mut c| std::mem::replace(&mut c.why, $gone));
+                [why.and_then(|why| why.named().cloned().map($kind)), None]
+            }};
+        }
+        let named = match self {
+            Cnstr::Ineq(c) => own!(c, IneqWhy::Gone),
+            Cnstr::Eq(c) => own!(c, EqWhy::Gone),
+            Cnstr::Diseq(c) => own!(c, DiseqWhy::Gone),
+            Cnstr::RingIneq(c) => own!(c, RingWhy::Gone, Cnstr::RingIneq),
+            Cnstr::RingEq(c) => own!(c, RingWhy::Gone, Cnstr::RingEq),
+            Cnstr::RingDiseq(c) => own!(c, RingWhy::Gone, Cnstr::RingDiseq),
+        };
+        named.into_iter().flatten().collect()
+    }
+}
+
+impl<G: Givens> Cnstr<G> {
+    /// A ring's polynomial, where it's a constraint of a ring's.
+    pub fn ring_poly(&self) -> Option<&G::RingPoly> {
+        match self {
+            Cnstr::RingIneq(c) => Some(&c.p),
+            Cnstr::RingEq(c) => Some(&c.p),
+            Cnstr::RingDiseq(c) => Some(&c.p),
+            _ => None,
         }
     }
 
@@ -267,28 +302,6 @@ impl<G: Givens> Cnstr<G> {
             Cnstr::RingIneq(c) => c.why.given(),
             Cnstr::RingEq(c) => c.why.given(),
             Cnstr::RingDiseq(c) => c.why.given(),
-        }
-    }
-}
-
-/// `f` on what the constraints `of` and all that they name are given by, `p` on their rings' polynomials, each constraint once.
-pub fn each_given<G: Givens>(
-    of: impl IntoIterator<Item = Cnstr<G>>,
-    mut f: impl FnMut(&G),
-    mut p: impl FnMut(&G::RingPoly),
-) {
-    let mut seen = FxHashSet::default();
-    let mut left: Vec<Cnstr<G>> = of.into_iter().collect();
-    while let Some(c) = left.pop() {
-        if seen.insert(c.at()) {
-            c.given().into_iter().for_each(&mut f);
-            match &c {
-                Cnstr::RingIneq(c) => p(&c.p),
-                Cnstr::RingEq(c) => p(&c.p),
-                Cnstr::RingDiseq(c) => p(&c.p),
-                _ => {}
-            }
-            left.extend(c.named().into_iter().flatten());
         }
     }
 }
@@ -333,39 +346,6 @@ impl<G: Givens> DiseqWhy<G> {
     }
 }
 
-// A chain of proofs can be long, and each freed inside the one before would need a deep stack: so whoever frees one takes it apart, and
-// those that nobody else names one after the other.
-
-/// Frees `named`, and what only those name, one after the other.
-fn free<G: Givens>(named: [Option<Cnstr<G>>; 2]) {
-    let mut left: Vec<Cnstr<G>> = named.into_iter().flatten().collect();
-    while let Some(c) = left.pop() {
-        // (one that nobody else has: its proof comes out, and it's freed with none)
-        macro_rules! own {
-            ($c:expr, $gone:expr) => {
-                if let Some(mut c) = Arc::into_inner($c) {
-                    let why = std::mem::replace(&mut c.why, $gone);
-                    left.extend(why.named().into_iter().flatten());
-                }
-            };
-            ($c:expr, $gone:expr, $kind:expr) => {
-                if let Some(mut c) = Arc::into_inner($c) {
-                    let why = std::mem::replace(&mut c.why, $gone);
-                    left.extend(why.named().cloned().map($kind));
-                }
-            };
-        }
-        match c {
-            Cnstr::Ineq(c) => own!(c, IneqWhy::Gone),
-            Cnstr::Eq(c) => own!(c, EqWhy::Gone),
-            Cnstr::Diseq(c) => own!(c, DiseqWhy::Gone),
-            Cnstr::RingIneq(c) => own!(c, RingWhy::Gone, Cnstr::RingIneq),
-            Cnstr::RingEq(c) => own!(c, RingWhy::Gone, Cnstr::RingEq),
-            Cnstr::RingDiseq(c) => own!(c, RingWhy::Gone, Cnstr::RingDiseq),
-        }
-    }
-}
-
 macro_rules! taken_apart {
     ($($kind:ident: $gone:expr, $named:expr;)*) => { $(
         impl<G: Givens> Drop for $kind<G> {
@@ -373,7 +353,7 @@ macro_rules! taken_apart {
                 let why = std::mem::replace(&mut self.why, $gone);
                 let named = $named(&why);
                 drop(why);
-                free(named);
+                free(named.into_iter().flatten().collect());
             }
         }
     )* };
@@ -482,6 +462,7 @@ pub fn eq_divided<G: Givens>(c: EqRef<G>) -> EqRef<G> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::grind::named::each;
 
     impl Givens for Arc<u32> {
         type RingPoly = ();
@@ -509,7 +490,9 @@ mod tests {
             });
         }
         let mut met = 0;
-        each_given([Cnstr::Ineq(Arc::clone(&c))], |_| met += 1, |()| {});
+        each([Cnstr::Ineq(Arc::clone(&c))], |c| {
+            met += c.given().into_iter().count();
+        });
         assert_eq!(met, 1);
         drop(c);
         assert_eq!(Arc::strong_count(&first), 1);

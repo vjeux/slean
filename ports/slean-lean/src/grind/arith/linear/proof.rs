@@ -13,7 +13,7 @@ use super::ring_poly::{RingPoly, RingTerm, power};
 use super::store;
 use super::var::denote_poly;
 use crate::data::panic::option_expr;
-use crate::grind::ac::proof::{declare, lets, rfl_true};
+use crate::grind::ac::proof::{declare, fresh_fvar, let_in, lets, rfl_true};
 use crate::grind::handles::{Res, panic_goal, throw_error};
 use crate::grind::util::apps;
 use crate::grind::var_rename::{found_vars_to_array, mk_var_rename};
@@ -37,6 +37,7 @@ use slean_base::linarith::Poly;
 use slean_base::number::{Integer, Natural};
 use slean_base::sync::Arc;
 use slean_meta_arena::grind::linear::cnstr::{DiseqWhy, EqWhy, IneqWhy, RingWhy};
+use slean_meta_arena::grind::named::Names as _;
 use slean_meta_arena::lean_map::{Key, Map};
 use slean_rt::containers::HashSetExt as _;
 use slean_rt::containers::name::fvar_cmp;
@@ -111,11 +112,6 @@ fn cnst(n: &Name, u: &lean_types::lean::level::Level) -> Expr {
 /// `toExpr (k : Nat)`.
 pub(crate) fn nat_e(k: &Nat) -> Expr {
     nat_to_expr(k)
-}
-
-pub(super) fn fresh_fvar(g: &mut GoalM<'_>) -> Expr {
-    let meta = crate::grind::handles::meta(g);
-    Expr::fvar(crate::meta::basic::MetaOps::mk_fresh_fvar_id(meta))
 }
 
 /// An expression of the module's as a key of `exprDecls` (`instHashableExpr`, `instBEqExpr`).
@@ -794,14 +790,11 @@ fn in_context(
     name: &Name,
     vars: &LArray<Expr>,
 ) -> Res<Expr> {
-    let h = slean_leanobj::abstract_::abstract_(&h, &LArray::from_vec(vec![ctx.clone()]));
-    if h.loose_bvar_range() == 0 {
-        return Ok(h);
-    }
-    let s = get_struct(m)?;
-    let ty = Expr::app(cnst(RARRAY.get(), s.u()), s.r#type().clone());
-    let value = to_context_expr(m, vars)?;
-    Ok(Expr::let_e(name.clone(), ty, value, h, false))
+    let_in(h, ctx, name.clone(), || {
+        let s = get_struct(m)?;
+        let ty = Expr::app(cnst(RARRAY.get(), s.u()), s.r#type().clone());
+        Ok((ty, to_context_expr(m, vars)?))
+    })
 }
 
 /// `toContextExpr vars`: the variables' `RArray` over the structure's type (its `zero` when there are none).
@@ -980,7 +973,7 @@ pub(super) fn collect_decisions(
             Cnstr::Diseq(c) if matches!(c.why, DiseqWhy::Ring(..)) => continue,
             _ => {}
         }
-        left.extend(c.named().into_iter().flatten().rev());
+        left.extend(c.named().into_iter().rev());
     }
 }
 
@@ -1026,17 +1019,6 @@ pub(crate) fn mk_let_of_map(
     e
 }
 
-type FoundVars = crate::grind::var_rename::FoundVars;
-
-/// `collectMapVars m collectVars s`: the variables a map's keys mention.
-pub(crate) fn collect_map_vars(
-    map: &lean_obj::Obj,
-    s: FoundVars,
-    collect: impl Fn(&lean_obj::Obj, FoundVars) -> FoundVars,
-) -> FoundVars {
-    slean_rt::containers::hash_map::raw::fold(map, s, |s, k, _| collect(k, s))
-}
-
 /// `vars'.map fun x => vars[x]!`.
 pub(crate) fn vars_at(
     all: &lean_types::lean::data::persistent_array::PersistentArray<Expr>,
@@ -1044,14 +1026,6 @@ pub(crate) fn vars_at(
 ) -> lean_obj::LArray<Expr> {
     let var = |x| crate::data::panic::persistent_expr(all, x);
     lean_obj::LArray::from_vec(xs.iter().map(var).collect())
-}
-
-/// The `CollectDecVarsM` state the walk threads: `alreadyVisited` and `markAsFound`.
-pub(crate) trait DecVarsSink {
-    /// `alreadyVisited c`.
-    fn already_visited(&mut self, o: &lean_obj::Obj) -> bool;
-    /// `markAsFound h`.
-    fn mark_as_found(&mut self, h: &lean_types::lean::expr::FVarId);
 }
 
 /// `mkLetOfMap m e varPrefix varType toExpr` (`ProofUtil.lean`) at any key type: [`mk_let_of_map`]

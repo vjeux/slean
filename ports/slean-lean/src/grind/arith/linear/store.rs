@@ -24,8 +24,8 @@ use lean_types::prelude::*;
 use slean_base::linarith::Poly;
 use slean_base::number::Cut;
 use slean_base::rational::Rational;
-use slean_meta_arena::grind::linear::cnstr::each_given;
 use slean_meta_arena::grind::linear::values::eval;
+use slean_meta_arena::grind::named::each;
 use slean_meta_arena::lean_map::Key;
 use slean_rt::containers::PersistentHashMapExt as _;
 use slean_rt::containers::key::KeyOps;
@@ -225,12 +225,10 @@ impl Solver for Linear {
             part.objs().for_each(&mut *f);
             all.extend(part.all());
         }
-        let f = std::cell::RefCell::new(f);
-        each_given(
-            all,
-            |g| g.objs(&mut **f.borrow_mut()),
-            |p| f.borrow_mut()(p.0.obj()),
-        );
+        each(all, |c| {
+            c.given().into_iter().for_each(|g| g.objs(f));
+            c.ring_poly().into_iter().for_each(|p| f(p.0.obj()));
+        });
     }
 }
 

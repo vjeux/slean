@@ -11,6 +11,7 @@ use crate::heartbeats::{as_int, int, nat, nat_abs};
 pub use crate::linarith::Term;
 use crate::linarith::{Poly as Row, combine_multiples, times};
 use crate::number::{Integer, Natural};
+use crate::rational::Rational;
 
 /// `hugeFuel`
 const HUGE_FUEL: usize = 100_000_000;
@@ -47,6 +48,22 @@ pub fn cdiv(a: &Integer, b: &Integer) -> Integer {
 fn gcd(a: &Integer, b: &Integer) -> Integer {
     let g = nat(nat_abs(a).gcd(nat_abs(b)));
     as_int(&g).clone().into()
+}
+
+/// `gcdExt a b` (Lean's `src/Lean/Meta/Tactic/Grind/Arith/Util.lean`): `(g, α, β)` with `g = gcd a b ≥ 0` and `g = α*a + β*b`.
+pub fn gcd_ext(a: &Integer, b: &Integer) -> (Integer, Integer, Integer) {
+    let (mut a, mut b, mut quotients) = (a.clone(), b.clone(), Vec::new());
+    while !b.is_zero() {
+        let (q, r) = a.ediv_emod(&b);
+        quotients.push(int(q));
+        (a, b) = (b, int(r));
+    }
+    let g = Integer::from(as_int(nat_abs(&a)).clone());
+    let (mut alpha, mut beta) = (a.ediv_emod(&g).0, Integer::ZERO);
+    for q in quotients.into_iter().rev() {
+        (alpha, beta) = (beta.clone(), int(alpha - int(q * beta)));
+    }
+    (g, alpha, beta)
 }
 
 impl Poly {
@@ -258,6 +275,28 @@ impl Poly {
     /// `isNegEq p₁ p₂`: `p₁` is `-p₂`.
     pub fn is_neg_eq(&self, other: &Poly) -> bool {
         self.eq_coeffs(other, true) && self.constant == int(-&other.constant)
+    }
+
+    /// `eval?`: its value where `of` gives those of the variables; `None`: one of them has none.
+    pub fn eval<'v>(&self, of: impl Fn(&Natural) -> Option<&'v Rational>) -> Option<Rational> {
+        self.value(self.terms(), of)
+    }
+
+    /// `tail.eval?`
+    pub fn eval_rest<'v>(&self, of: impl Fn(&Natural) -> Option<&'v Rational>) -> Option<Rational> {
+        self.value(self.terms().get(1..).unwrap_or_default(), of)
+    }
+
+    fn value<'v>(
+        &self,
+        terms: &[Term],
+        of: impl Fn(&Natural) -> Option<&'v Rational>,
+    ) -> Option<Rational> {
+        let mut sum = Rational::ZERO;
+        for (k, x) in terms {
+            sum = sum + &Rational::from(k.clone()) * of(x)?;
+        }
+        Some(sum + Rational::from(self.constant.clone()))
     }
 
     /// `pickVarToElim?`

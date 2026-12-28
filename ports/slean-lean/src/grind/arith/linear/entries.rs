@@ -5,11 +5,12 @@
 
 use super::known::{Cnstr, Known};
 use super::linear_m::{self as lm, get_struct, modify_struct_with};
-use super::proof::{self, Decl, Proof, SoFar, Term, collect_decisions, fresh_fvar};
+use super::proof::{self, Decl, Proof, SoFar, Term, collect_decisions};
 use super::ring_poly::{RingPoly, RingTerm};
 use super::store::{self, By, Linear};
 use super::{den, ineq_cnstr};
 use crate::core::rt::fields::{modify_field, modify_field_as};
+use crate::grind::ac::proof::fresh_fvar;
 use crate::grind::egraph_store::{EGraphSlot, with_goal_egraph_ref};
 use crate::grind::handles::{Res, charge};
 use crate::grind::solver_store;
@@ -43,6 +44,7 @@ use slean_base::rational::Rational;
 use slean_init::arith::init::data::rat::basic::lean_rat;
 use slean_init::tactics::init::grind::ordered::linarith::{block, lean_poly};
 use slean_meta_arena::grind::linear::beats;
+use slean_meta_arena::grind::named::Names as _;
 use slean_rt::containers::hash_map::raw;
 use slean_rt::containers::key::KeyOps;
 use slean_rt::containers::name::fvar_cmp;

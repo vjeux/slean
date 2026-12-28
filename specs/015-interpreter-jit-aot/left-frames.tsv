@@ -212,6 +212,10 @@ slean-leanobj	port	CURRENT_INIT_MODULE	thread-local	apart	set around slean's own
 slean-leanobj	replace	REPLACE_CACHES	thread-local	memory	empty tables or a buffer for the next call, which makes others where they are gone
 slean-meta-arena	grind::ac::cnstr	DiseqCnstr	drop	memory	it frees what it names, one after the other
 slean-meta-arena	grind::ac::cnstr	EqCnstr	drop	memory	it frees what it names, one after the other
+slean-meta-arena	grind::cutsat::cnstr	DiseqCnstr	drop	memory	it frees what it names, one after the other
+slean-meta-arena	grind::cutsat::cnstr	DvdCnstr	drop	memory	it frees what it names, one after the other
+slean-meta-arena	grind::cutsat::cnstr	EqCnstr	drop	memory	it frees what it names, one after the other
+slean-meta-arena	grind::cutsat::cnstr	LeCnstr	drop	memory	it frees what it names, one after the other
 slean-meta-arena	grind::linear::cnstr	DiseqCnstr	drop	memory	it frees what it names, one after the other
 slean-meta-arena	grind::linear::cnstr	EqCnstr	drop	memory	it frees what it names, one after the other
 slean-meta-arena	grind::linear::cnstr	IneqCnstr	drop	memory	it frees what it names, one after the other

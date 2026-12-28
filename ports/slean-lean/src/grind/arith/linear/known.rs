@@ -1,8 +1,8 @@
-//! Which object each constraint of `grind`'s linear solver is that Lean's code has met, and which constraint each such object is (spec 027
-//! FR81). A proof is made once for each constraint, and Lean tells them by their addresses, so one is never two on the other side: an object
-//! is made for a constraint once, and a constraint for an object once, each after those that it names.
+//! The constraints of `grind`'s linear solver as Lean has them, and how one becomes the other (spec 027 FR81; [`crate::grind::known`]).
 
 use super::ring_poly::RingPoly;
+use super::store::Linear;
+use crate::grind::known::{self, Forms, kinds};
 use lean_obj::{Int, LArray, Nat, Obj, Value};
 use lean_types::init::grind::ordered::linarith::Expr as LinExpr;
 use lean_types::init::grind::ring::comm_solver::{Expr as RingExpr, Poly as LRingPoly};
@@ -25,7 +25,7 @@ use slean_meta_arena::grind::linear::cnstr::{
     IneqWhy, RingDiseqCnstr, RingDiseqRef, RingEqCnstr, RingEqRef, RingIneqCnstr, RingIneqRef,
     RingWhy,
 };
-use slean_meta_arena::grind::shared::{Table, shared};
+use slean_meta_arena::grind::shared::shared;
 
 /// What a proof says of terms, and of what the solver reads them as.
 pub(crate) enum Given {
@@ -179,7 +179,7 @@ pub(crate) type Cnstr = cnstr::Cnstr<Given>;
 
 /// A constraint of any of the six kinds, as Lean has it.
 #[derive(Clone)]
-enum Lean {
+pub(crate) enum Lean {
     Ineq(LIneq),
     Eq(LEq),
     Diseq(LDiseq),
@@ -256,130 +256,33 @@ impl Lean {
 }
 
 /// Which object each constraint is that Lean's code has met.
-#[derive(Clone, Default)]
-pub(crate) struct Known {
-    /// By the constraint's address.
-    objs: Table<usize, (Cnstr, Obj)>,
-    /// By the object's address.
-    at: Table<usize, Cnstr>,
-}
+pub(crate) type Known = known::Known<Linear>;
 
-const BEFORE: &str = "a constraint is made after those that it names";
+impl Forms for Linear {
+    type Cnstr = Cnstr;
+    type Lean = Lean;
 
-impl Known {
-    /// Each object, and each constraint.
-    pub(crate) fn objs(&self) -> impl Iterator<Item = &Obj> {
-        self.objs.values().map(|(_, o)| o)
+    fn obj(of: &Lean) -> &Obj {
+        of.obj()
     }
-
-    /// The object that the constraint at this address is, which Lean's code has met.
-    pub(super) fn object_at(&self, at: usize) -> &Obj {
-        &self.objs.get(&at).expect(BEFORE).1
+    fn named(of: &Lean) -> Vec<Lean> {
+        of.named().into_iter().flatten().collect()
     }
-
-    /// Each constraint that one of them stands for.
-    pub(crate) fn cnstrs(&self) -> impl Iterator<Item = &Cnstr> {
-        self.at.values()
+    fn made_of(known: &Known, of: &Lean) -> Cnstr {
+        known.made_of(of)
     }
-
-    fn note(&mut self, c: Cnstr, o: Obj) {
-        self.at.insert(o.addr(), c.clone());
-        self.objs.insert(c.at(), (c, o));
+    fn object_of(known: &Known, of: &Cnstr) -> Obj {
+        known.object_of(of)
     }
-
-    /// The constraint that the object `of` is: made, with all that it names first, where it's a new one.
-    fn cnstr(&mut self, of: Lean) -> Cnstr {
-        let mut todo = vec![of.clone()];
-        while let Some(o) = todo.last().cloned() {
-            if !self.at.contains_key(&o.obj().addr()) {
-                let named = o.named().into_iter().flatten();
-                let new: Vec<Lean> = named
-                    .filter(|c| !self.at.contains_key(&c.obj().addr()))
-                    .collect();
-                if !new.is_empty() {
-                    todo.extend(new);
-                    continue;
-                }
-                self.note(self.made_of(&o), o.obj().clone());
-            }
-            todo.pop();
-        }
-        self.at.get(&of.obj().addr()).expect("made").clone()
-    }
-
-    /// The object of `of`: made, with those of all that it names first, where Lean's code hasn't met it.
-    fn object(&mut self, of: Cnstr) -> &Obj {
-        let mut todo = vec![of.clone()];
-        while let Some(c) = todo.last().cloned() {
-            if !self.objs.contains_key(&c.at()) {
-                let named = c.named().into_iter().flatten();
-                let new: Vec<Cnstr> = named.filter(|c| !self.objs.contains_key(&c.at())).collect();
-                if !new.is_empty() {
-                    todo.extend(new);
-                    continue;
-                }
-                let o = self.object_of(&c);
-                self.note(c, o);
-            }
-            todo.pop();
-        }
-        &self.objs.get(&of.at()).expect("made").1
-    }
-}
-
-/// For each kind the constraint of an object, and the object of a constraint, made before.
-macro_rules! kinds {
-    ($($kind:ident: $lean:ty, $cnstr:ty, $at:ident $obj:ident;)*) => {
-        impl Known { $(
-            fn $at(&self, o: &$lean) -> $cnstr {
-                match self.at.get(&o.obj().addr()) {
-                    Some(Cnstr::$kind(c)) => Arc::clone(c),
-                    _ => unreachable!("{BEFORE}"),
-                }
-            }
-
-            fn $obj(&self, c: &$cnstr) -> $lean {
-                let made = self.objs.get(&Arc::as_ptr(c).addr());
-                <$lean>::cast_ref(&made.expect(BEFORE).1).clone()
-            }
-        )* }
-    };
 }
 
 kinds! {
-    Ineq: LIneq, Ineq, ineq_at ineq_obj;
-    Eq: LEq, Eqn, eq_at eq_obj;
-    Diseq: LDiseq, Diseq, diseq_at diseq_obj;
-    RingIneq: LRingIneq, RingIneq, ring_ineq_at ring_ineq_obj;
-    RingEq: LRingEq, RingEqn, ring_eq_at ring_eq_obj;
-    RingDiseq: LRingDiseq, RingDiseq, ring_diseq_at ring_diseq_obj;
-}
-
-/// The same where they may not be made yet.
-macro_rules! kinds_made {
-    ($($kind:ident: $lean:ty, $cnstr:ty, $at:ident $of:ident $lean_of:ident;)*) => {
-        impl Known { $(
-            #[doc = concat!("The constraint that the object `o` is, a `", stringify!($kind), "`.")]
-            pub(crate) fn $of(&mut self, o: &$lean) -> $cnstr {
-                self.cnstr(Lean::$kind(o.clone()));
-                self.$at(o)
-            }
-
-            #[doc = concat!("The object of the constraint `c`, a `", stringify!($kind), "`.")]
-            pub(crate) fn $lean_of(&mut self, c: &$cnstr) -> $lean {
-                <$lean>::cast_ref(self.object(Cnstr::$kind(Arc::clone(c)))).clone()
-            }
-        )* }
-    };
-}
-
-kinds_made! {
-    Ineq: LIneq, Ineq, ineq_at ineq_of lean_ineq;
-    Eq: LEq, Eqn, eq_at eq_of lean_eq;
-    Diseq: LDiseq, Diseq, diseq_at diseq_of lean_diseq;
-    RingIneq: LRingIneq, RingIneq, ring_ineq_at ring_ineq_of lean_ring_ineq;
-    RingEq: LRingEq, RingEqn, ring_eq_at ring_eq_of lean_ring_eq;
-    RingDiseq: LRingDiseq, RingDiseq, ring_diseq_at ring_diseq_of lean_ring_diseq;
+    Ineq: LIneq, Ineq, ineq_at ineq_obj, ineq_of lean_ineq;
+    Eq: LEq, Eqn, eq_at eq_obj, eq_of lean_eq;
+    Diseq: LDiseq, Diseq, diseq_at diseq_obj, diseq_of lean_diseq;
+    RingIneq: LRingIneq, RingIneq, ring_ineq_at ring_ineq_obj, ring_ineq_of lean_ring_ineq;
+    RingEq: LRingEq, RingEqn, ring_eq_at ring_eq_obj, ring_eq_of lean_ring_eq;
+    RingDiseq: LRingDiseq, RingDiseq, ring_diseq_at ring_diseq_obj, ring_diseq_of lean_ring_diseq;
 }
 
 fn nat(n: &Natural) -> Nat {

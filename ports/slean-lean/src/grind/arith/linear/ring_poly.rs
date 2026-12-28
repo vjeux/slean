@@ -28,17 +28,20 @@ pub(crate) struct RingPoly(pub(crate) Poly);
 
 impl RingPoly {
     /// `(lhs.sub rhs).toPoly`
-    pub(super) fn difference(lhs: &Expr, rhs: &Expr) -> RingPoly {
+    pub(in crate::grind::arith) fn difference(lhs: &Expr, rhs: &Expr) -> RingPoly {
         RingPoly(to_poly(Expr::sub(lhs.clone(), rhs.clone())))
     }
 
     /// `p.mulConst k`
-    pub(super) fn times(&self, k: &Integer) -> RingPoly {
+    pub(in crate::grind::arith) fn times(&self, k: &Integer) -> RingPoly {
         RingPoly(mul_const(&Int::from(k), self.0.clone()))
     }
 
     /// `p.findInvNumeralVar?`: a numeral whose inverse a variable is, and that variable.
-    pub(super) fn inverse(&self, m: &mut RingM<'_>) -> Res<Option<(Integer, Natural)>> {
+    pub(in crate::grind::arith) fn inverse(
+        &self,
+        m: &mut RingM<'_>,
+    ) -> Res<Option<(Integer, Natural)>> {
         let found = poly_find_inv_numeral_var_q(m, &self.0)?;
         let numbers = found.get().map(|f| {
             let val = Integer::from(Natural::from(f.fst()));
@@ -48,30 +51,30 @@ impl RingPoly {
     }
 
     /// `p.maxDegreeOf x`
-    pub(super) fn degree_of(&self, x: &Natural) -> Natural {
+    pub(in crate::grind::arith) fn degree_of(&self, x: &Natural) -> Natural {
         Natural::from(&max_degree_of(&self.0, &Nat::from(x)))
     }
 
     /// `p.cancelVar val x`
-    pub(super) fn cancel(&self, val: &Integer, x: &Natural) -> RingPoly {
+    pub(in crate::grind::arith) fn cancel(&self, val: &Integer, x: &Natural) -> RingPoly {
         let zero = Poly::num(Int::from_i64(0));
         let (val, x) = (Int::from(val), Nat::from(x));
         RingPoly(cancel_var_prime(&val, &x, self.0.clone(), zero))
     }
 
     /// Its variables, and `found`.
-    pub(super) fn vars(&self, found: FoundVars) -> FoundVars {
+    pub(in crate::grind::arith) fn vars(&self, found: FoundVars) -> FoundVars {
         poly_collect_vars(&self.0, found)
     }
 
     /// `ofPoly`, with its variables renamed.
-    pub(super) fn expr(&self, f: &VarRename) -> lean_types::lean::expr::Expr {
+    pub(in crate::grind::arith) fn expr(&self, f: &VarRename) -> lean_types::lean::expr::Expr {
         poly_expr(&poly_rename_vars(&self.0, f))
     }
 }
 
 /// `val ^ n`
-pub(super) fn power(val: &Integer, n: &Natural) -> Integer {
+pub(in crate::grind::arith) fn power(val: &Integer, n: &Natural) -> Integer {
     Integer::from(&slean_init::arith::init::data::int::basic::pow(
         &Int::from(val),
         &Nat::from(n),
@@ -91,16 +94,16 @@ impl Key for RingPoly {
 }
 
 /// An expression of a ring's, as a key of `ringExprDecls` (`instHashableExpr`, `instBEqExpr`).
-pub(super) struct RingTerm(pub(super) Expr);
+pub(in crate::grind::arith) struct RingTerm(pub(in crate::grind::arith) Expr);
 
 impl RingTerm {
     /// Its variables, and `found`.
-    pub(super) fn vars(&self, found: FoundVars) -> FoundVars {
+    pub(in crate::grind::arith) fn vars(&self, found: FoundVars) -> FoundVars {
         expr_collect_vars(&self.0, found)
     }
 
     /// `ofRingExpr`, with its variables renamed.
-    pub(super) fn expr(&self, f: &VarRename) -> lean_types::lean::expr::Expr {
+    pub(in crate::grind::arith) fn expr(&self, f: &VarRename) -> lean_types::lean::expr::Expr {
         ring_expr(&expr_rename_vars(&self.0, f))
     }
 }
