@@ -2390,6 +2390,12 @@ impl<O: Objects> Env for LeanEnv<O> {
         slean_ir::jit::compile_hot(Arc::new(self.shared_copy()), code, known);
     }
 
+    fn is_fixed(&self, code: &Code) -> Option<bool> {
+        // (what the file declares can be asked for once all of it is checked: [`LeanEnv::compilers_decl`])
+        let says = self.is_checked() || !code.is_the_files();
+        says.then(|| slean_ir::fixed::is_fixed(&self.shared_copy(), code))
+    }
+
     fn extern_boxed(&self, code: &Code) -> Option<usize> {
         // The wrapper calls the extern's C function only: the copy is the compiler's.
         slean_ir::jit::compile_extern_boxed(Arc::new(self.shared_copy()), code)

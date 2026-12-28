@@ -439,6 +439,15 @@ fn hot_batch(
             }
             continue;
         }
+        // spec 015 FR9: it has the values of the call from outside that it's in, and the interpreter knows which that is.
+        if let Some((c, by)) = crate::fixed::comes_to(&**env, &n) {
+            if id == code.id {
+                return Err(format!(
+                    "it can come to `{c}`, which each call computes anew: `{by}` may give something else"
+                ));
+            }
+            continue;
+        }
         // spec 015 FR79: evaluating an extern without native code is an error, which goes back
         // through the interpreter's frames to its handler and cannot through compiled ones.
         let mut called = Vec::new();
@@ -520,7 +529,11 @@ fn hot_batch(
         // (a boxed wrapper's own entry takes and returns objects: the interpreter runs it so, for
         // stub closures, which run the boxed version of a function)
         let boxed = boxed_version(&**env, n).and_then(|b| addr.get(&b).copied());
-        let _ = c.jit.set(Some(crate::code::JitCode { unboxed, boxed }));
+        let _ = c.jit.set(Some(crate::code::JitCode {
+            unboxed,
+            boxed,
+            tells: jit.tells(n),
+        }));
     }
     if quick {
         let batch = Arc::new(QuickBatch {
@@ -687,7 +700,11 @@ fn tier_up(slot: usize, f: FnId) {
                 if let Some(slot) = publish(&jit, &c, unboxed) {
                     let release = std::sync::atomic::Ordering::Release;
                     slot.thorough.store(unboxed, release);
-                    let _ = c.tier2.set(crate::code::JitCode { unboxed, boxed });
+                    let _ = c.tier2.set(crate::code::JitCode {
+                        unboxed,
+                        boxed,
+                        tells: jit.tells(n),
+                    });
                 }
             }
             keep(jit);
@@ -818,28 +835,47 @@ mod rt {
         // that constant's two-word cell (aligned for atomic access); the cached value holds a
         // reference of its own.
         unsafe {
-            let d = &*d;
-            let f = d.f;
-            let cached = (*h).consts.read().unwrap().get(&f).copied();
-            let v = match cached {
-                Some(v) => v,
-                None => {
-                    let v = with_interpreter_for(h, d, |i| {
-                        let v = i.load_const(f);
-                        if i.returns_obj(f) && !abi::lean_is_scalar(v as Obj) {
-                            abi::lean_inc(v as Obj);
-                            abi::lean_mark_mt(v as Obj);
-                        }
-                        v
-                    });
-                    (*h).consts.write().unwrap().insert(f, v);
-                    v
-                }
-            };
+            let v = held(h, &*d);
             use std::sync::atomic::{AtomicU64, Ordering};
             (*(cell.add(1) as *const AtomicU64)).store(v, Ordering::Release);
             (*(cell as *const AtomicU64)).store(1, Ordering::Release);
             v
+        }
+    }
+
+    /// [`load`]'s value.
+    unsafe fn held(h: *const Handle, d: &Named) -> u64 {
+        // SAFETY: `load`'s.
+        unsafe {
+            let f = d.f;
+            let cached = (*h).consts.read().unwrap().get(&f).copied();
+            cached.unwrap_or_else(|| {
+                let v = with_interpreter_for(h, d, |i| {
+                    let v = i.load_const(f);
+                    if i.returns_obj(f) && !abi::lean_is_scalar(v as Obj) {
+                        abi::lean_inc(v as Obj);
+                        abi::lean_mark_mt(v as Obj);
+                    }
+                    v
+                });
+                (*h).consts.write().unwrap().insert(f, v);
+                v
+            })
+        }
+    }
+
+    /// spec 015 FR9: the value of the constant `d`, borrowed as [`load`]'s, where that can hold a closure which holds an environment: the one that the
+    /// evaluation has that runs now.
+    pub unsafe extern "C-unwind" fn own_load(h: *const Handle, d: *const Named) -> u64 {
+        // SAFETY: called by compiled code with its handle and a constant it names (never freed).
+        unsafe {
+            if let Some(v) = interp::own_constant(&*d, || own_env(h)) {
+                return v;
+            }
+            match abi::session_hooks() {
+                Some(_) => session_load(h, d),
+                None => held(h, &*d),
+            }
         }
     }
 
@@ -903,6 +939,7 @@ mod rt {
             ("slean_ir_rt_call", call as *const u8),
             ("slean_ir_rt_load", load as *const u8),
             ("slean_ir_rt_session_load", session_load as *const u8),
+            ("slean_ir_rt_own_load", own_load as *const u8),
             ("slean_ir_rt_pap", pap as *const u8),
             ("slean_ir_rt_unreachable", unreachable as *const u8),
             ("slean_ir_rt_incomplete_case", incomplete_case as *const u8),
@@ -1220,6 +1257,8 @@ pub struct Jit {
     mv_returns: Option<Arc<crate::conv::mv::Layout>>,
     /// spec 046 FR7: the unit's persistent closures capturing nothing, by function.
     static_closures: FxMap<FuncId, DataId>,
+    /// spec 015 FR9: which of the batch's functions tell evaluations apart ([`crate::fixed::tells`]).
+    tells: crate::code::FxSet<FnId>,
     /// spec 015 FR25: the constructors of the function being defined that live in its stack frame
     /// ([`Judged::frame`]).
     stack_ctors: crate::code::FxSet<VarId>,
@@ -1763,6 +1802,7 @@ impl Jit {
             hb_helper: None,
             throw_helper: None,
             static_closures: FxMap::default(),
+            tells: Default::default(),
             mv: FxMap::default(),
             mv_returns: None,
             stack_ctors: Default::default(),
@@ -1802,6 +1842,7 @@ impl Jit {
             ("slean_ir_rt_call", &[I64, I64, I64], &[I64]),
             ("slean_ir_rt_load", &[I64, I64, I64], &[I64]),
             ("slean_ir_rt_session_load", &[I64, I64], &[I64]),
+            ("slean_ir_rt_own_load", &[I64, I64], &[I64]),
             ("slean_ir_rt_pap", &[I64, I64, I64, I32], &[I64]),
             ("slean_ir_rt_unreachable", &[], &[]),
             ("slean_ir_rt_incomplete_case", &[], &[]),
@@ -2271,6 +2312,13 @@ impl Jit {
         // constructors and the heartbeats of the allocations removed).
         let decls: Vec<Arc<Decl>> = todo.iter().map(|d| d.decl().clone()).collect();
         self.promises = Arc::new(escape::Promises::of(&decls, &|f| self.called(f)));
+        for d in &decls {
+            let id = intern(d.name());
+            let of_lean = matches!(name_of(id).owner(), Some(Owner::Library | Owner::Build(_)));
+            if !of_lean && crate::fixed::tells(&*self.env, d.name()) {
+                self.tells.insert(id);
+            }
+        }
         for (d, charges) in self.optimize_batch(&todo) {
             self.alloc_charges = charges;
             let r = self.define(&d);
@@ -2292,6 +2340,13 @@ impl Jit {
         }
         self.register_unwind_info()?;
         Ok(out)
+    }
+
+    /// spec 015 FR9: whether the function `f`, of the batch or compiled before it, tells evaluations apart.
+    fn tells(&self, f: &Name) -> bool {
+        let id = intern(f);
+        let before = || self.env.given(f).and_then(|code| code.jit_code());
+        self.tells.contains(&id) || before().is_some_and(|jit| jit.tells)
     }
 
     /// spec 015 FR2: an object's helper charging several heartbeats at once
@@ -4920,6 +4975,13 @@ impl Translator<'_, '_> {
                 return Ok(self.b.ins().load(ty, NOTRAP, addr, 0));
             }
         }
+        // spec 015 FR9: one that can hold a closure which holds an environment is the running evaluation's
+        if crate::fixed::holds_one_that_tells(&*self.jit.env, f) {
+            let h = self.handle();
+            let d = self.named(f);
+            let v = self.call_rt("slean_ir_rt_own_load", &[h, d]).unwrap();
+            return Ok(self.of_slot_bits(v, ty));
+        }
         // In a process running sessions, its value is the calling session's (spec 044 OQ1: it may
         // hold that session's `[init]` values), which the runtime keeps by session.
         if abi::session_hooks().is_some() {
@@ -5060,9 +5122,10 @@ impl Translator<'_, '_> {
                 self.flush_heartbeats();
                 let callee = match self.callee(c)? {
                     // spec 015 FR10: a function that the program declares under the name of a boxed version, say, is
-                    // closed over as the interpreter does it.
+                    // closed over as the interpreter does it. So is one that tells evaluations apart (FR9): the closure
+                    // holds the environment that it's made in.
                     Callee::Direct { decl, how, .. } | Callee::Absolute { decl, how, .. }
-                        if !how.is_a_closures(&decl) =>
+                        if !how.is_a_closures(&decl) || self.jit.tells(c) =>
                     {
                         Callee::Interp(decl)
                     }
@@ -5793,6 +5856,7 @@ mod entry_slot_tests {
             let entry = crate::code::JitCode {
                 unboxed: 0x1000,
                 boxed: None,
+                tells: false,
             };
             before.jit.set(Some(entry)).unwrap();
             let isa = isa_for(Some(target), false, true).unwrap();
@@ -6183,13 +6247,13 @@ fn compile_batch(
 }
 
 #[cfg(test)]
-mod test_env {
+pub(crate) mod test_env {
     use super::*;
     use crate::code::Code;
 
     /// An environment holding a few declarations, nothing else: what the JIT's tests compile.
     /// Each declaration's code is made once, so what the JIT records on it is there for the test.
-    pub(super) struct Decls {
+    pub(crate) struct Decls {
         decls: FxMap<Name, Arc<Decl>>,
         codes: slean_base::sync::Mutex<FxMap<FnId, Arc<Code>>>,
         /// Whether they are of a library stock Lean's process has the native code of.
@@ -6220,6 +6284,11 @@ mod test_env {
         /// Declarations of a module whose IR stock Lean interprets.
         pub(super) fn interpreted(decls: FxMap<Name, Arc<Decl>>) -> Self {
             Self::of(decls, Default::default(), false)
+        }
+
+        /// Declarations whose externs are the C functions of stock Lean's process that they name.
+        pub(crate) fn interpreted_in_lean(decls: FxMap<Name, Arc<Decl>>) -> Self {
+            Self::of(decls, Default::default(), true)
         }
 
         /// These declarations with the codes `codes`.

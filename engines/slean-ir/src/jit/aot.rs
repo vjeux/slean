@@ -981,6 +981,7 @@ fn compile_module(
         hb_helper: None,
         throw_helper: None,
         static_closures: FxMap::default(),
+        tells: Default::default(),
         mv: FxMap::default(),
         mv_returns: None,
         stack_ctors: Default::default(),

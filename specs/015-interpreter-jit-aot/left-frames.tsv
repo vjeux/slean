@@ -78,9 +78,9 @@ slean-ir	abi::without_heartbeats	Restore	drop	apart	around slean's own work: mak
 slean-ir	code	ByAddr	drop	memory	a cache, or what one keeps
 slean-ir	exe_link	Made	drop	apart	around slean's own work with files
 slean-ir	fileenv::linked	Linked	drop	memory	a loaded library's environment and the references it keeps
+slean-ir	interp	AsBefore	drop	noted	what it changes of an interpreter is, by the interpreter's note
 slean-ir	interp	Interp	drop	memory	an interpreter's stack and the objects it keeps
 slean-ir	interp	Restore	drop	noted	the thread-local it puts back is
-slean-ir	interp	Waits	drop	noted	what it changes of an interpreter is, by the interpreter's note
 slean-ir	interp::catch	Leave	drop	noted	the thread-local it puts back is
 slean-ir	interp::run_closure	Release	drop	memory	a reference of an object, or an object's memory
 slean-ir	interp::with_library	Unwind	drop	noted	the library interpreter's stacks are, by the interpreter's note

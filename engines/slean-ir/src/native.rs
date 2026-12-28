@@ -83,6 +83,7 @@ impl Native {
         let can = boxed || own();
         (can && !addr.is_null()).then_some(Entry {
             addr,
+            tells: false,
             boxed,
             just_in_time: false,
             on_values: self.on_values,
@@ -108,6 +109,8 @@ fn takes_as_passed(code: &Code) -> bool {
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Entry {
     pub addr: *mut c_void,
+    /// [`JitCode::tells`](crate::code::JitCode::tells).
+    pub tells: bool,
     pub boxed: bool,
     /// Whether slean compiled it just in time. Stock Lean interprets the function, and a closure over it runs what the
     /// interpreter would.
