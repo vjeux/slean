@@ -247,8 +247,9 @@ mod tests {
         struct Slow(Sender<()>, Receiver<bool>);
         impl Drop for Slow {
             fn drop(&mut self) {
-                self.0.send(()).unwrap();
+                // (before it says so: the free may be counted at once)
                 let before = generation();
+                self.0.send(()).unwrap();
                 while generation() == before {
                     std::thread::yield_now();
                 }
