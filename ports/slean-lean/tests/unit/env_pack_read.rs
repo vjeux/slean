@@ -1102,16 +1102,8 @@ fn what_waits_is_built_where_a_constant_s_states_are_not_there_yet() {
     use lean_types::lean::environment::{ModuleDataApi as _, kinds::AsyncConst};
     use slean_lean::env::pack_read::is_deferred_marker;
     use slean_lean::env::raw_fields::{For, before_read, watched};
-    let alone = slean_base::env::SLEAN_INTERNAL_TEST_ALONE;
-    if !alone.is_set() {
-        let test = "env_pack_read::what_waits_is_built_where_a_constant_s_states_are_not_there_yet";
-        let ran = std::process::Command::new(std::env::current_exe().unwrap())
-            .args(["--exact", test, "--nocapture"])
-            .env(alone.name, "1")
-            .output()
-            .unwrap();
-        let said = String::from_utf8_lossy(&ran.stdout);
-        assert!(ran.status.success() && said.contains("1 passed"), "{ran:?}");
+    let test = "env_pack_read::what_waits_is_built_where_a_constant_s_states_are_not_there_yet";
+    if !crate::goes_on_alone(test) {
         return;
     }
     let number = Obj::boxed;

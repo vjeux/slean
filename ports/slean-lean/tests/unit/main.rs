@@ -70,3 +70,19 @@ mod server_utils;
 mod server_watchdog;
 mod session;
 mod sym_bv_decide_external_in_process;
+
+/// Whether the test `test` is in a process of its own; else it has just run in one and was right: for one that sees what others leave in the process.
+fn goes_on_alone(test: &str) -> bool {
+    let alone = slean_base::env::SLEAN_INTERNAL_TEST_ALONE;
+    if alone.is_set() {
+        return true;
+    }
+    let ran = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", test, "--nocapture"])
+        .env(alone.name, "1")
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&ran.stdout);
+    assert!(ran.status.success() && said.contains("1 passed"), "{ran:?}");
+    false
+}
