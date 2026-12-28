@@ -8,6 +8,7 @@
 //!   (by an `[init]` function) is computed then.
 //! - A constant made of literals is data ([`crate::ground`]) also where the C backend computes it: a small number by itself, say.
 
+use crate::abi::Runtime::{self, *};
 use crate::c_types::OfPackages;
 use crate::code::FxMap;
 use slean_base::name;
@@ -313,16 +314,16 @@ fn size_of(t: &IrType) -> usize {
 }
 
 /// The runtime's once function for values of type `t` (`lean_obj_once_cold`, ...).
-fn once_fn(t: &IrType) -> &'static str {
+fn once_fn(t: &IrType) -> Runtime {
     match t {
-        IrType::UInt8 => "lean_uint8_once_cold",
-        IrType::UInt16 => "lean_uint16_once_cold",
-        IrType::UInt32 => "lean_uint32_once_cold",
-        IrType::UInt64 => "lean_uint64_once_cold",
-        IrType::USize => "lean_usize_once_cold",
-        IrType::Float => "lean_float_once_cold",
-        IrType::Float32 => "lean_float32_once_cold",
-        _ => "lean_obj_once_cold",
+        IrType::UInt8 => lean_uint8_once_cold,
+        IrType::UInt16 => lean_uint16_once_cold,
+        IrType::UInt32 => lean_uint32_once_cold,
+        IrType::UInt64 => lean_uint64_once_cold,
+        IrType::USize => lean_usize_once_cold,
+        IrType::Float => lean_float_once_cold,
+        IrType::Float32 => lean_float32_once_cold,
+        _ => lean_obj_once_cold,
     }
 }
 
@@ -1641,7 +1642,7 @@ impl InitFn<'_, '_> {
 
     /// Calls the module initializer `sym(builtin)`, returning its error if it fails.
     fn call_init(&mut self, sym: &str) -> Result<(), String> {
-        let f = self.t.c_func(sym, &[types::I8], types::I64);
+        let f = self.t.linked_func(sym, &[types::I8], types::I64);
         let c = self.t.b.ins().call(f, &[self.builtin]);
         let res = self.t.b.inst_results(c)[0];
         self.check(res);
@@ -1651,7 +1652,7 @@ impl InitFn<'_, '_> {
 
     /// [`InitFn::call_init`] where the program has `sym`, whose name has to be weak.
     fn call_init_that_is_there(&mut self, sym: &str) -> FuncId {
-        let f = self.t.c_func(sym, &[types::I8], types::I64);
+        let f = self.t.linked_func(sym, &[types::I8], types::I64);
         let sig = self.t.b.func.dfg.ext_funcs[f].signature;
         let addr = self.t.b.ins().func_addr(types::I64, f);
         let there = self.t.b.create_block();
@@ -1820,7 +1821,7 @@ fn main_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
                 let at = t.b.ins().iadd(argv, off);
                 let arg = t.b.ins().load(types::I64, NOTRAP, at, 0);
                 let s = t
-                    .c_call("lean_mk_string", &[types::I64], types::I64, &[arg])
+                    .linked_call("lean_mk_string", &[types::I64], types::I64, &[arg])
                     .ok_or("lean_mk_string returns nothing")?;
                 let n = t.alloc_ctor(1, 2, 0);
                 t.b.ins().store(NOTRAP, s, n, 8);
@@ -1859,7 +1860,7 @@ fn main_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             t.b.ins().icmp_imm_s(ir::condcodes::IntCC::Equal, tag, 0)
         };
         let argv = t
-            .c_call(
+            .linked_call(
                 "lean_setup_args",
                 &[types::I32, types::I64],
                 types::I64,
@@ -1868,9 +1869,9 @@ fn main_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             .ok_or("lean_setup_args returns nothing")?;
         let builtin = t.b.ins().iconst(types::I8, 1);
         let res = t
-            .c_call(&init, &[types::I8], types::I64, &[builtin])
+            .linked_call(&init, &[types::I8], types::I64, &[builtin])
             .ok_or("the module's initializer returns nothing")?;
-        t.c_call("lean_io_mark_end_initialization", &[], types::INVALID, &[]);
+        t.linked_call("lean_io_mark_end_initialization", &[], types::INVALID, &[]);
         let ran = t.b.create_block();
         let joined = t.b.create_block();
         t.b.append_block_param(joined, types::I64);
@@ -1878,11 +1879,11 @@ fn main_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
         t.b.ins().brif(ok, ran, &[], joined, &[res.into()]);
         t.b.switch_to_block(ran);
         t.dec(res, false);
-        t.c_call("lean_init_task_manager", &[], types::INVALID, &[]);
+        t.linked_call("lean_init_task_manager", &[], types::INVALID, &[]);
         let run_ref = t.func_ref(run);
         let run_addr = t.b.ins().func_addr(types::I64, run_ref);
         let res = t
-            .c_call(
+            .linked_call(
                 "lean_run_main",
                 &[types::I64, types::I32, types::I64],
                 types::I64,
@@ -1892,7 +1893,7 @@ fn main_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
         t.b.ins().jump(joined, &[res.into()]);
         t.b.switch_to_block(joined);
         let res = t.b.block_params(joined)[0];
-        t.c_call("lean_finalize_task_manager", &[], types::INVALID, &[]);
+        t.linked_call("lean_finalize_task_manager", &[], types::INVALID, &[]);
         let ok_block = t.b.create_block();
         let err_block = t.b.create_block();
         let ok = is_ok(t, res);
@@ -1910,7 +1911,7 @@ fn main_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
         t.b.ins().return_(&[ret]);
         t.b.switch_to_block(err_block);
         t.c_call(
-            "lean_io_result_show_error",
+            lean_io_result_show_error,
             &[types::I64],
             types::INVALID,
             &[res],
@@ -1969,7 +1970,7 @@ fn init_fn(
     } else if info.uses_lean && !Name::from(name!("Lean")).is_prefix_of(&info.name) {
         Some("lean_initialize")
     } else {
-        Some("lean_initialize_runtime_module")
+        Some(lean_initialize_runtime_module.name())
     };
     let target = jit.m_ref().target_config();
     let mut fctx = std::mem::take(&mut jit.fctx);
@@ -2021,7 +2022,7 @@ fn init_fn(
             let one = f.t.b.ins().iconst(types::I8, 1);
             f.t.b.ins().store(NOTRAP, one, flag_addr, 0);
             if let Some(init) = lean_init {
-                f.t.c_call(init, &[], types::INVALID, &[]);
+                f.t.linked_call(init, &[], types::INVALID, &[]);
             }
             // This module's literals, before any of its code runs.
             if f.t.jit.unit().lits_once.is_some() {
@@ -2063,7 +2064,7 @@ fn init_fn(
                         f.t.b.ins().store(NOTRAP, u, addr, 0);
                     } else {
                         f.t.b.ins().store(NOTRAP, v, addr, 0);
-                        f.t.c_call("lean_mark_persistent", &[types::I64], types::INVALID, &[v]);
+                        f.t.c_call(lean_mark_persistent, &[types::I64], types::INVALID, &[v]);
                     }
                     f.t.dec(res, false);
                 }
@@ -2233,7 +2234,7 @@ fn define_literal_init(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
                     let sz = t.b.ins().iconst(types::I64, s.len() as i64);
                     let len = t.b.ins().iconst(types::I64, s.chars().count() as i64);
                     t.c_call(
-                        "lean_mk_string_unchecked",
+                        lean_mk_string_unchecked,
                         &[types::I64, types::I64, types::I64],
                         types::I64,
                         &[p, sz, len],
@@ -2243,11 +2244,11 @@ fn define_literal_init(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
                 LitVal::Num(n) => {
                     let data = t.jit.cstring(&n.to_decimal())?;
                     let p = t.data_addr(data);
-                    t.c_call("lean_cstr_to_nat", &[types::I64], types::I64, &[p])
+                    t.c_call(lean_cstr_to_nat, &[types::I64], types::I64, &[p])
                         .unwrap()
                 }
             };
-            t.c_call("lean_mark_persistent", &[types::I64], types::INVALID, &[o]);
+            t.c_call(lean_mark_persistent, &[types::I64], types::INVALID, &[o]);
             let addr = t.data_addr(*slot);
             t.b.ins().store(NOTRAP, o, addr, 0);
         }

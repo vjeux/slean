@@ -155,7 +155,7 @@ impl Translator<'_, '_> {
         let asks = |t: &mut Self| {
             let types: Vec<ir::Type> = params.iter().map(|p| cl_ty(&p.ty)).collect();
             let given = t.b.func.signature.returns[0].value_type;
-            let answer = t.c_call(f.symbol, &types, given, &args);
+            let answer = t.linked_call(f.symbol, &types, given, &args);
             let answer = answer.expect("each gives something");
             if f.answers == OrNull {
                 let has_one = t.b.create_block();

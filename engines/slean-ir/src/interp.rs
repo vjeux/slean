@@ -166,7 +166,8 @@ fn raise(msg: String, kind: ErrorKind) -> ! {
 #[unsafe(no_mangle)]
 pub extern "C-unwind" fn slean_ir_add_heartbeats(n: i64) {
     static ADD: slean_base::sync::OnceLock<usize> = slean_base::sync::OnceLock::new();
-    let add = *ADD.get_or_init(|| abi::of_the_runtime("lean_add_heartbeats") as usize);
+    let add =
+        *ADD.get_or_init(|| abi::of_the_runtime(abi::Runtime::lean_add_heartbeats.name()) as usize);
     if add != 0 {
         // SAFETY: slean's runtime entry `void lean_add_heartbeats(uint64_t)`, which adds modulo 2^64.
         unsafe { std::mem::transmute::<usize, unsafe extern "C-unwind" fn(i64)>(add)(n) }
