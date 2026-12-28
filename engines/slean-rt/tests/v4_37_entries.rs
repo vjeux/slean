@@ -10,6 +10,10 @@ extern "C" fn lean_io_eprintln(_s: *mut std::ffi::c_void) -> *mut std::ffi::c_vo
     1 as *mut std::ffi::c_void
 }
 
+/// What sets a process up for Lean's code, which slean's package defines and this binary does not link.
+#[unsafe(no_mangle)]
+extern "C" fn slean_library_setup() {}
+
 // Lean's `IO.Error` constructors (Lean code, which this binary does not link): an error value the
 // tests only tell from success.
 type O = *mut std::ffi::c_void;
