@@ -107,7 +107,8 @@ public def main (args : List String) : IO Unit := do
         else saveModuleData olean (name i) (data m 0)
       continue
     searchPathRef.set [at_]
-    oleanRootCacheRef.set ([], [])
+    -- (4.36 and later keep where a package was found; an older one has nothing to forget)
+    (by first | exact oleanRootCacheRef.set ([], []) | exact pure () : IO Unit)
     -- (first many at once, while nothing of the modules is built)
     let many ← (List.range 16).mapM fun i => IO.asTask (prio := .dedicated) do
       let (said, s) ← StateRefT'.run (s := {}) do
