@@ -3416,7 +3416,7 @@ fn forall_meta_telescope_reducing<C: SimpHost>(
             } else {
                 crate::MVarKind::Natural
             };
-            let scope = chk.ctx.mctx().current_lctx();
+            let scope = chk.current_lctx();
             let m = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
                 &mut chk.st,
                 d,

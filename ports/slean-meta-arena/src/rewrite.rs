@@ -335,7 +335,7 @@ pub fn rewrite<C: SynthHost>(
     let ty = crate::inst(chk, ty);
     // `forallMetaTelescopeReducing heqType`: a metavariable per binder (synthetic for an instance
     // binder), at the goal's local context, named by the binder.
-    let lctx = chk.ctx.mctx().base_lctx.clone();
+    let lctx = chk.base_lctx();
     let (mut mvars, mut bis) = (Vec::new(), Vec::new());
     let mut j = 0;
     let mut t = ty;

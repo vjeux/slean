@@ -1004,6 +1004,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
     /// `string_lit_to_constructor`
     pub(super) fn str_to_ctor(&mut self, v: V) -> R<V> {
+        if !self.texts {
+            return decline(crate::builtins::NO_TEXTS);
+        }
         if !self.builtins().string_expand {
             return decline(crate::builtins::STRING_EXPANSION);
         }

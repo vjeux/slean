@@ -14,7 +14,9 @@ use crate::Failure;
 use slean_base::names::{self, Name};
 use slean_olean::closure::ClosureModule;
 use slean_olean::closure::open_closure;
-use slean_olean::decls::{ClosureInfos, OrderedDecls, closure_infos_lazy, order_decls};
+use slean_olean::decls::{
+    ClosureInfos, DeclsOfModules, OrderedDecls, closure_infos_lazy, order_decls,
+};
 use slean_pack::held::{Now, SearchPath};
 use slean_term::Terms;
 use slean_term::decl::ExportDecl;
@@ -97,7 +99,8 @@ fn decl_name(store: &slean_term::Frozen, d: &ExportDecl) -> String {
 }
 
 /// The evaluation-based kernel's failures on records `only` of a closure's kernel input,
-/// every one (`keep_going`) but of what rests on another one or on one that's `not_accepted`, checked on `threads` threads: `leanchecker`'s checks on the fast
+/// every one (`keep_going`) but of what rests on another one or on one that's `not_accepted`, checked on `threads` threads, those of `no_texts` without
+/// a look into a text ([`crate::CheckOptions::no_texts`]): `leanchecker`'s checks on the fast
 /// kernel (spec 014 FR16). The environment holds the theorems named in `opaque` without their
 /// values, so a check that would unfold one declines (spec 014 FR12); the records checked keep
 /// theirs. A theorem value left out of the store (`ExprId::NONE`) comes from `values`. `Err` when
@@ -118,7 +121,7 @@ pub fn check_records(
         threads,
         opaque,
         values,
-        not_accepted,
+        [not_accepted, Vec::new()],
         None,
     )
 }
@@ -134,7 +137,7 @@ pub fn check_records_loading<L: crate::EnvLoader, F: Fn() -> L + Sync>(
     threads: usize,
     opaque: &slean_base::hash::table::FxHashSet<slean_term::NameId>,
     values: Option<crate::TheoremSource>,
-    not_accepted: Vec<usize>,
+    [not_accepted, no_texts]: [Vec<usize>; 2],
     make: Option<&F>,
 ) -> Result<Vec<crate::CheckError>, crate::CheckError> {
     // The environment reads its constants from the declarations it is built from: those with
@@ -165,6 +168,7 @@ pub fn check_records_loading<L: crate::EnvLoader, F: Fn() -> L + Sync>(
         progress: None,
         keep_going: true,
         not_accepted,
+        no_texts,
         theorem_values: values,
         session_budget: Some(OLEAN_SESSION_BUDGET),
         ..crate::CheckOptions::default()
@@ -240,10 +244,9 @@ pub fn main(args: &[String]) -> i32 {
     let closure;
     let input;
     let pack_decls;
-    let (store, decls, module_of, module_names, duplicates, values): (
+    let (store, decls, module_names, duplicates, values): (
         &slean_term::Frozen,
-        &[ExportDecl],
-        &[u32],
+        &DeclsOfModules,
         Vec<Name>,
         usize,
         Option<crate::TheoremSource>,
@@ -262,7 +265,6 @@ pub fn main(args: &[String]) -> i32 {
         t_decode = t1.elapsed();
         store = &pack_decls.store;
         decls = &pack_decls.decls;
-        module_of = &pack_decls.module_of;
         module_names = pack_decls.module_names.clone();
         duplicates = pack_decls.duplicates;
         values = None;
@@ -292,7 +294,6 @@ pub fn main(args: &[String]) -> i32 {
         t_decode = t1.elapsed();
         store = &input.0;
         decls = &input.1.decls;
-        module_of = &input.1.module_of;
         module_names = closure.iter().map(|m| m.name.clone()).collect();
         duplicates = input.1.duplicates.len();
         values = Some(input.2);
@@ -328,8 +329,9 @@ pub fn main(args: &[String]) -> i32 {
             if wanted.len() != ms.len() {
                 return usage("a --modules entry is not in the closure");
             }
-            (0..decls.len())
-                .filter(|&k| wanted.contains(&module_of[k]))
+            let is_wanted = |(k, (_, m))| wanted.contains(&m).then_some(k);
+            (decls.with_modules().enumerate())
+                .filter_map(is_wanted)
                 .collect()
         }
     };
@@ -366,9 +368,10 @@ pub fn main(args: &[String]) -> i32 {
         let name = decls
             .get(*k)
             .map_or_else(String::new, |d| decl_name(store, d));
-        let module = module_of
-            .get(*k)
-            .map_or_else(String::new, |&m| module_names[m as usize].to_string());
+        let module = (*k < decls.len())
+            .then(|| decls.at(*k).1)
+            .and_then(|m| module_names.get(m as usize))
+            .map_or_else(String::new, |m| m.to_string());
         let what = if *f == Failure::Decline {
             "declined"
         } else {
@@ -410,8 +413,7 @@ pub fn main(args: &[String]) -> i32 {
 /// where each module comes after the modules it imports.
 struct PackInput {
     store: slean_term::Frozen,
-    decls: Vec<ExportDecl>,
-    module_of: Vec<u32>,
+    decls: DeclsOfModules,
     module_names: Vec<Name>,
     duplicates: usize,
 }
@@ -525,12 +527,8 @@ fn pack_input(path: &std::path::Path, threads: usize) -> Result<PackInput, Strin
         })
         .into_iter()
         .collect::<Result<_, String>>()?;
-    let slean_olean::decls::OrderedDecls {
-        decls,
-        module_of,
-        duplicates,
-    } = slean_olean::decls::order_decls(&store, &infos, &|_, _, _| {}, &|_| true)
-        .map_err(|x| e(&x))?;
+    let OrderedDecls { decls, duplicates } =
+        order_decls(&store, &infos, &|_, _, _| {}, &|_| true).map_err(|x| e(&x))?;
     let module_names = order
         .iter()
         .map(|&m| store.kept_name(slean_term::NameId(names[m])))
@@ -538,7 +536,6 @@ fn pack_input(path: &std::path::Path, threads: usize) -> Result<PackInput, Strin
     Ok(PackInput {
         store,
         decls,
-        module_of,
         module_names,
         duplicates: duplicates.len(),
     })

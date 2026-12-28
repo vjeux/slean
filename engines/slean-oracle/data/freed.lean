@@ -15,6 +15,11 @@ elab "ref% " m:ident cs:ident+ : term => do
   let some c := its.find? env.contains | throwError "none of {cs} is there"
   return mkConst c
 
+/-- `act`, if this Lean has the module `m`: an older one keeps nothing there. -/
+elab "with% " m:ident act:term : term => do
+  let act ← if (← getEnv).header.moduleNames.contains m.getId then pure act else `(pure ())
+  Term.elabTerm act (some (mkApp (mkConst ``IO) (mkConst ``Unit)))
+
 /-- Lean's library keeps these for the process, with terms and names of the environment for which they were made: whoever frees that has to let go of them,
 with stock Lean, too. -/
 def forgetTables : IO Unit := do
@@ -25,6 +30,8 @@ def forgetTables : IO Unit := do
   (ref% Lean.LibrarySuggestions.SymbolFrequency Lean.LibrarySuggestions.importedRelevantConstantsRef
     Lean.LibrarySuggestions.localSymbolFrequencyMapRef).set none
   (ref% Lean.LibrarySuggestions.SymbolFrequency Lean.LibrarySuggestions.symbolFrequencyMapRef).set none
+  with% Lean.Elab.Tactic.VCGen.RIntroAttr
+    (ref% Lean.Elab.Tactic.VCGen.RIntroAttr Lean.Elab.Tactic.VCGen.builtinRIntroEntries).set {}
 
 /-- Waits until no other thread of this process is at work: a task lets go of what it holds after others have its result, and whoever frees that
 meanwhile takes it away from under the task, with stock Lean, too. Linux says of each thread whether it sleeps, and how often it has gone to sleep.
