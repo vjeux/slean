@@ -477,42 +477,50 @@ pub fn check_size(m: &mut MetaM<'_>, e: &Expr, threshold: &Nat) -> Res<bool> {
     go(m, e, t, &mut n)
 }
 
-/// `isValue e strict` (private).
+/// `isValue e strict` (private). It ends with a question about one part more often than not, as `x + n` with one about `x + (n - 1)`; that one is
+/// asked here, not by a call, so that the stack doesn't end before the limit of heartbeats.
 pub fn is_value(m: &mut MetaM<'_>, e: &Expr, strict: bool) -> Res<bool> {
-    let (h, a) = spine(e);
-    if let Some([_, _, x]) = app_of(&h, &a, NEG_NEG.get(), 3) {
-        let x = x.clone();
-        return is_value(m, &x, strict);
-    }
-    if let Some([_, n, _]) = app_of(&h, &a, OF_NAT_OF_NAT.get(), 3) {
-        let n = n.clone();
-        return crate::meta::lit_values::is_nat_value(m, &n);
-    }
-    if let Some([_, _, _, _, x, y]) = app_of(&h, &a, HDIV_HDIV.get(), 6) {
-        let (x, y) = (x.clone(), y.clone());
-        return Ok(is_value(m, &x, strict)? && is_value(m, &y, strict)?);
-    }
-    if matches!(e.view(), ExprView::Lam { .. }) && !strict {
-        return Ok(true);
-    }
-    if crate::meta::lit_values::exports::is_lit_value(m, e.clone())? {
-        return Ok(true);
-    }
-    let Some(r) = crate::meta::dec_level::exports::constructor_app_prime_q(m, e.clone())?
-        .get()
-        .cloned()
-    else {
-        return Ok(false);
-    };
-    let (ctor, args) = (r.fst().clone(), r.snd().clone());
-    let np = ctor.num_params().to_u64().unwrap_or(0) as usize;
-    for i in np..args.len() {
-        let x = args.get(i).cloned().unwrap();
-        if !is_value(m, &x, strict)? {
-            return Ok(false);
+    let mut e = e.clone();
+    loop {
+        let (h, a) = spine(&e);
+        if let Some([_, _, x]) = app_of(&h, &a, NEG_NEG.get(), 3) {
+            e = x.clone();
+            continue;
         }
+        if let Some([_, n, _]) = app_of(&h, &a, OF_NAT_OF_NAT.get(), 3) {
+            let n = n.clone();
+            return crate::meta::lit_values::is_nat_value(m, &n);
+        }
+        if let Some([_, _, _, _, x, y]) = app_of(&h, &a, HDIV_HDIV.get(), 6) {
+            let y = y.clone();
+            if !is_value(m, x, strict)? {
+                return Ok(false);
+            }
+            e = y;
+            continue;
+        }
+        if matches!(e.view(), ExprView::Lam { .. }) && !strict {
+            return Ok(true);
+        }
+        if crate::meta::lit_values::exports::is_lit_value(m, e.clone())? {
+            return Ok(true);
+        }
+        let r = crate::meta::dec_level::exports::constructor_app_prime_q(m, e.clone())?;
+        let Some(r) = r.get() else {
+            return Ok(false);
+        };
+        let (ctor, args) = (r.fst(), r.snd().as_slice());
+        let fields = &args[ctor.num_params().cut().min(args.len())..];
+        let Some((last, others)) = fields.split_last() else {
+            return Ok(true);
+        };
+        for x in others {
+            if !is_value(m, x, strict)? {
+                return Ok(false);
+            }
+        }
+        e = last.clone();
     }
-    Ok(true)
 }
 
 /// `checkConstraints thm generation proof args` (private): the theorem's `grind_pattern` constraints.

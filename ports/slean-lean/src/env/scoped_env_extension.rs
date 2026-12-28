@@ -935,8 +935,7 @@ pub fn register_simple_scoped_env_extension(
         )
     };
     let ext = register_scoped_env_extension_unsafe(d)?;
-    // Pure by construction (`ofOLeanEntry` returns its entry, `mkInitial` the initial state):
-    // parallel import may compute its imported state on a worker.
+    // (`ofOLeanEntry` returns its entry, `mkInitial` the initial state: another thread may make its imported state, if it's Lean's own)
     {
         use crate::env::parallel_import::{Step, note_step};
         note_step(::lean_obj::retype_ref(ext.ext()), Step::Pure);

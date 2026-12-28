@@ -545,11 +545,6 @@ pub const KNOWN: &Known = &[
         "tests/elab_bench/bv_epr_tptp_msc015-1-010.lean",
         "44.8 s, the reference's 18.9 (Dec 25, 2026): `bv_decide +epr` finds the instances of a quantifier; slean 1.12.0 40.2 s",
     ),
-    (
-        "tests/elab_bench/matcherInferTypeCache.lean",
-        "0.95 s beyond its imports, the reference's 0.24 (Dec 25, 2026), and it grows as the file does; slean 1.12.0 0.17 s. What came \
-         between is looked for on its own",
-    ),
 ];
 
 /// What `wrong` says once the files of `of` ([`KNOWN`]) are taken out: what's wrong besides them, and the known ones that were measured

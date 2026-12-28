@@ -2110,7 +2110,7 @@ fn try_simp_congr_theorem<C: SimpHost>(
         if is_iff {
             proof = step_app_m(chk, name!("propext"), &[proof])?;
         }
-        if has_assignable_mvar(chk, proof) || has_assignable_mvar(chk, e_new) {
+        if has_assignable_mvar(chk, proof)? || has_assignable_mvar(chk, e_new)? {
             trace::line(chk, Class::SimpCongr, || {
                 [
                     Piece::Name(c.name),
@@ -3594,7 +3594,7 @@ fn try_theorem_core<C: SimpHost>(
     } else {
         let p = chk.st.mk_apps(val, xs);
         let p = inst(chk, p);
-        if has_assignable_mvar(chk, p) {
+        if has_assignable_mvar(chk, p)? {
             trace::line(chk, Class::SimpRewrite, || {
                 let why = Piece::Text(", has unassigned metavariables after unification");
                 [says_theorem(s, thm), why]
@@ -3653,7 +3653,7 @@ fn try_theorem_core<C: SimpHost>(
         cache: true,
     };
     // "resulting expression has unassigned metavariables": none (the theorem stays recorded).
-    if has_assignable_mvar(chk, r.expr) {
+    if has_assignable_mvar(chk, r.expr)? {
         trace::line(chk, Class::SimpRewrite, || {
             let why = Piece::Text(", resulting expression has unassigned metavariables");
             [says_theorem(s, thm), why]
@@ -3914,31 +3914,34 @@ fn synthesize_instance<C: SimpHost>(
 /// `hasAssignableMVar e` (Lean/Meta/HasAssignableMVar.lean): a metavariable at the context's
 /// depth (whatever its kind: a synthetic opaque one of an outer depth is
 /// not, even under `assignSyntheticOpaque`), or an assignable universe metavariable.
-pub(crate) fn has_assignable_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
+pub(crate) fn has_assignable_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<bool> {
     if !chk.st.expr(e).has_mvar() {
-        return false;
+        return Ok(false);
     }
     let mut walk: Walk = Walk::new(e);
     while let Some(x) = walk.next(&chk.st, |_, n| n.has_mvar()) {
         match chk.st.expr_view(x) {
+            ExprView::App(..) | ExprView::Lam(..) | ExprView::Pi(..) | ExprView::Let(..) => {
+                C::check_system_at(chk, 0, "hasAssignableMVar")?;
+            }
             ExprView::MVar(_) => {
                 if crate::is_at_depth(chk, x) {
-                    return true;
+                    return Ok(true);
                 }
             }
             ExprView::Const(_, ls) => {
                 let ls = chk.st.levels(ls).to_vec();
                 if ls.iter().any(|&l| crate::level::has_assignable(chk, l)) {
-                    return true;
+                    return Ok(true);
                 }
             }
             ExprView::Sort(l) => {
                 if crate::level::has_assignable(chk, l) {
-                    return true;
+                    return Ok(true);
                 }
             }
             _ => {}
         }
     }
-    false
+    Ok(false)
 }

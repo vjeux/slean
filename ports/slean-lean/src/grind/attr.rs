@@ -300,7 +300,6 @@ pub fn extension_has_fun_cc_attr(
 }
 
 /// `isGlobalSplit declName` (tactic-meta track): a builtin split, or a type tagged `[grind cases]`.
-#[lean_obj::lean_export("Lean.Meta.Grind.isGlobalSplit", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn is_global_split(m: &mut CoreM<'_>, decl_name: &Name) -> Res<bool> {
     use lean_types::lean::meta::tactic::grind::extension::ExtensionStateApi as _;
     let s = state(

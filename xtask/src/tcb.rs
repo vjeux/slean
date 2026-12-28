@@ -373,6 +373,10 @@ pub(crate) fn tests(root: &Path, crates: &[&str], limit: Duration) -> Result<u64
     let sysroot = crate::util::lean_sysroot()?;
     let begun = Instant::now();
     let times = Mutex::new(Vec::new());
+    // (Each of them ran a test for every processor, and many tests start a `lean` or a session with as many threads again: a load of 2,300 on 174 processors. With
+    // 32 at a time six crates take 132 and 141 s for 220 and 379, and one test is red for the others' work where it was four and seven; Dec 28.)
+    let of_one = slean_oracle::machine::cpus().min(32).to_string();
+    let of_one = &of_one;
     let run = |p: &Program| -> Result<(String, bool), String> {
         let from = begun.elapsed();
         let name = p.path.file_name().unwrap_or_default();
@@ -388,6 +392,7 @@ pub(crate) fn tests(root: &Path, crates: &[&str], limit: Duration) -> Result<u64
                 .env("CARGO_MANIFEST_DIR", &p.dir)
                 .env("LD_LIBRARY_PATH", &libraries)
                 .env("LEAN_SYSROOT", &sysroot)
+                .env("RUST_TEST_THREADS", of_one)
                 // A test that does not find what it needs fails (spec 004 FR71), whatever the caller
                 // exported.
                 .env_remove(slean_test_env::MAY_SKIP)
@@ -404,8 +409,8 @@ pub(crate) fn tests(root: &Path, crates: &[&str], limit: Duration) -> Result<u64
             Err(e) => Ok((format!("{text}\n{e}\n"), false)),
         }
     };
-    // (Each program has a thread for each processor, and most of them wait: with ten at once on 174 processors three fifths of these had
-    // nothing to do. With sixteen the last one ends after 118 s for 140; Dec 25.)
+    // (Most of what a program's tests start waits: with ten programs at once on 174 processors three fifths of these had nothing to do. With sixteen the last one ends
+    // after 118 s for 140; Dec 25.)
     let most = (slean_oracle::machine::cpus() / 10).clamp(1, 16);
     let at_once = slean_oracle::room::at_once(6 * slean_oracle::room::GIB, most);
     let (ran, documented) = slean_base::sync::scope(|s| {
@@ -1317,7 +1322,8 @@ mod tests {
 
     /// spec 036 FR1: no code but `lean_release.rs` says which Lean slean implements: a branch for another release
     /// sets that file, and a check that named a version of its own compared slean with another Lean's
-    /// results there. (Pinned source archives, tests' own data and comments may name one; positive control.)
+    /// results there. (Pinned source archives, tests' own data, comments, and the list of all versions that slean's releases are for, which is the same on every
+    /// branch, may name one; positive control.)
     #[test]
     fn one_file_names_the_lean_release() {
         let version = |l: &str| {
@@ -1351,6 +1357,7 @@ mod tests {
                 .into_owned();
             let own = [
                 "engines/slean-base/src/lean_release.rs",
+                "engines/slean-base/src/releases.rs",
                 "xtask/src/lean_src.rs",
             ]
             .contains(&rel.as_str());

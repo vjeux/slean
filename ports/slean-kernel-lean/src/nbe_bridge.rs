@@ -1304,9 +1304,13 @@ impl<'s, B: TermsMut> Dec<'s, B> {
     /// A constant of the environment (its value left out for a theorem or opaque constant;
     /// the constants its inductive block holds queued).
     fn constant(&mut self, ci: &LInfo) -> ConstantInfo {
-        let c = lift::constant(ci);
+        let has_proofs = self.theorems && self.values;
+        let c = match has_proofs {
+            true => lift::constant(ci),
+            false => lift::constant_as_stated(ci),
+        };
         c.related().for_each(|n| self.queue_name(n));
-        self.into_store(c, [self.values, self.theorems && self.values, false])
+        self.into_store(c, [self.values, has_proofs, false])
     }
 
     /// Looks up the constants queued now in `env` and brings `known` up to date with each, not with

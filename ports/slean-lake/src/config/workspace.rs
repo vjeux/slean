@@ -182,6 +182,14 @@ pub fn cache_toolchain(ws: &Obj) -> Obj {
     field(lake_env(ws), 19).clone()
 }
 
+/// The [`cache_toolchain`] that this Lake asks a cache service for, and files under. What a release of slean's makes is filed with what its Lean makes, since any of
+/// them can take it (spec 031 FR132, FR145).
+pub(crate) fn own_cache_toolchain(ws: &Obj) -> Obj {
+    let named = cache_toolchain(ws);
+    let its = slean_base::releases::as_its_lean(LString::cast_ref(&named).as_str());
+    LString::new(&its).into_obj()
+}
+
 /// `Lake.Workspace.defaultCacheService`.
 #[lean_obj::lean_export("Lake.Workspace.defaultCacheService", boxed)]
 pub fn default_cache_service(ws: &Obj) -> Obj {

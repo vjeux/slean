@@ -387,6 +387,9 @@ fn narrow_pub(krate: &str, dirs: &[String]) -> Result<BTreeMap<PathBuf, BTreeSet
     let mut files = Vec::new();
     crate::util::walk_crates(&root, &mut files);
     let mut outside: BTreeSet<String> = BTreeSet::new();
+    for f in crate::lean_export::scan(&crate::util::crate_dir(&root, krate))?.exports() {
+        named_by_c_entries(f, &mut |text| words(text, &mut outside));
+    }
     let mut ours: Vec<(PathBuf, String, syn::File)> = Vec::new();
     for f in files
         .iter()
@@ -440,6 +443,15 @@ fn narrow_pub(krate: &str, dirs: &[String]) -> Result<BTreeMap<PathBuf, BTreeSet
         narrowed.len()
     );
     Ok(narrowed)
+}
+
+/// What the C entries of the exported function `f` name, which can stand in another crate (`slean-lean-capi`, spec 016 FR19): the function, the
+/// modules that it's in and what its signature says.
+fn named_by_c_entries(f: &crate::lean_export::FnSite, named: &mut impl FnMut(&str)) {
+    named(&f.rust);
+    named(&quote::ToTokens::to_token_stream(&f.sig).to_string());
+    // (the file's aliases of types, by which the signature can call one)
+    f.renames.values().for_each(|of| named(of));
 }
 
 /// The names `pub use` items among `items` re-export (inline modules included).
@@ -1683,23 +1695,8 @@ fn macro_entries(
             .iter()
             .filter(|i| at.contains(&(i.span().start().line, i.span().start().column + 1)))
             .collect();
-        // The names the entry defines: those reported dead, a name after `fn`/`static`/`const`,
-        // and a name followed by `:` or `=` (`name: get = "…"`). Any of them protected keeps it.
-        let mut defined: Vec<String> = hits.iter().map(|i| i.to_string()).collect();
-        for w in e.windows(2) {
-            match (&w[0], &w[1]) {
-                (TokenTree::Ident(k), TokenTree::Ident(n))
-                    if matches!(k.to_string().as_str(), "fn" | "static" | "const") =>
-                {
-                    defined.push(n.to_string())
-                }
-                (TokenTree::Ident(n), TokenTree::Punct(p)) if matches!(p.as_char(), ':' | '=') => {
-                    defined.push(n.to_string())
-                }
-                _ => {}
-            }
-        }
-        if hits.is_empty() || defined.iter().any(|n| protected.contains(n)) {
+        // Which of its names the entry defines is for its macro to say, and it can define several (`kinds!`): one that's protected keeps it.
+        if hits.is_empty() || ids.iter().any(|n| protected.contains(&n.to_string())) {
             continue;
         }
         dead_entries.push(ix);
@@ -1785,6 +1782,37 @@ fn offset(text: &str, starts: &[usize], lc: LineColumn) -> usize {
 
 #[cfg(test)]
 mod tests {
+    /// spec 006 FR11, spec 016 FR19: an exported function's C entries can stand in another crate, so it stays `pub`, and so do its module
+    /// and the types in its signature; one that a macro makes, too.
+    #[test]
+    fn what_a_c_entry_names_stays_public() {
+        let dir = std::env::temp_dir().join(format!("dead-code-c-entry-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("src")).unwrap();
+        std::fs::write(dir.join("Cargo.toml"), "[package]\nname = \"x\"\n").unwrap();
+        let inner = "pub struct Kept;
+#[lean_obj::lean_export(\"A.f\")]
+pub fn f(x: Kept) -> u8 { 0 }
+";
+        let made = "macro_rules! made {
+    ($($(#[$m:meta])* $f:ident;)*) => { $( $(#[$m])* pub fn $f() -> u8 { 0 } )* };
+}
+made!(#[lean_obj::lean_export(\"A.g\")] g;);
+";
+        std::fs::write(dir.join("src/lib.rs"), "pub mod inner;\npub mod made;\n").unwrap();
+        std::fs::write(dir.join("src/inner.rs"), inner).unwrap();
+        std::fs::write(dir.join("src/made.rs"), made).unwrap();
+        let mut named = String::new();
+        let source = crate::lean_export::scan(&dir).unwrap();
+        for f in source.exports() {
+            super::named_by_c_entries(f, &mut |text| named.extend([text, " "]));
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+        for what in ["inner", "f", "Kept", "made", "g"] {
+            let mut words = named.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'));
+            assert!(words.any(|w| w == what), "{what}: {named}");
+        }
+    }
+
     /// spec 006 FR11: `--narrow-under` narrows the types, traits and modules nothing past the
     /// crate names as it does functions (derives and `repr` being inert), not an item another
     /// crate names, one whose name the file also gives an item not plain `pub`, or one under an
@@ -1845,6 +1873,28 @@ mod tests {
         );
         assert!(out.contains("fn kept") && out.contains("fn stays") && !out.contains("fn inside"));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// spec 006 FR11: an entry of a macro that defines two functions, one of them dead, stays once the other one's name is protected.
+    #[test]
+    fn an_entry_with_a_protected_name_stays() {
+        let dir = std::env::temp_dir().join(format!("dead-code-protected-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("lib.rs");
+        let text =
+            "kinds! {\n    A: T, a_at a_obj, a_of lean_a;\n    B: U, b_at b_obj, b_of lean_b;\n}\n";
+        std::fs::write(&file, text).unwrap();
+        // `a_of` (line 2, column 23) and `b_of` (line 3, column 23)
+        let at = [(2, 23), (3, 23)].into_iter().collect();
+        let protected = ["b_at".to_string()].into_iter().collect();
+        let (deleted, left) = super::delete_items(&file, &at, &protected).unwrap();
+        let out = std::fs::read_to_string(&file).unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!((deleted, left), (1, 1));
+        assert!(
+            !out.contains("a_at") && out.contains("b_at b_obj, b_of lean_b"),
+            "{out}"
+        );
     }
 
     /// spec 006 FR11: in an item-level macro invocation of `;`-separated entries, the entries

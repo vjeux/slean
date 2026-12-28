@@ -111,6 +111,8 @@ pub enum Before {
 pub(crate) struct OwnFiles {
     /// How their paths start.
     starts: slean_base::sync::Mutex<Vec<Vec<u8>>>,
+    /// The temporary ones that slean's own code made and tells nobody of (`observe::for_nobody`), as long as they're there.
+    nobodys: slean_base::sync::Mutex<std::collections::BTreeSet<Vec<u8>>>,
     /// Where a module's run notes that the module needs a process of its own ([`own_process_note`]).
     note: slean_base::sync::OnceLock<PathBuf>,
 }
@@ -119,12 +121,17 @@ impl OwnFiles {
     pub(crate) const fn new() -> OwnFiles {
         OwnFiles {
             starts: slean_base::sync::Mutex::new(Vec::new()),
+            nobodys: slean_base::sync::Mutex::new(std::collections::BTreeSet::new()),
             note: slean_base::sync::OnceLock::new(),
         }
     }
 
     fn starts(&self) -> slean_base::sync::MutexGuard<'_, Vec<Vec<u8>>> {
         self.starts.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn nobodys(&self) -> slean_base::sync::MutexGuard<'_, std::collections::BTreeSet<Vec<u8>>> {
+        self.nobodys.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     fn add(&self, start: Vec<u8>) {
@@ -238,11 +245,20 @@ pub(crate) fn made_temporary(path: &[u8]) {
         s.stays();
     }
     own_files(|own| own.add(path.to_vec()));
+    if crate::observe::is_for_nobody() {
+        own_files(|own| _ = own.nobodys().insert(path.to_vec()));
+    }
+}
+
+/// Whether the run made the temporary file `path` for nobody (`observe::for_nobody`), and it's still there.
+pub(crate) fn is_nobodys(path: &[u8]) -> bool {
+    own_files(|own| own.nobodys().contains(path))
 }
 
 /// spec 044 FR41: the calling thread is about to change the file or directory `path`: an [`effect`],
 /// unless it is one of the run's own.
 pub(crate) fn effect_on(path: &std::path::Path) {
+    own_files(|own| _ = own.nobodys().remove(path.as_os_str().as_encoded_bytes()));
     if !own_files(|own| own.has(path.as_os_str().as_encoded_bytes())) {
         effect()
     }

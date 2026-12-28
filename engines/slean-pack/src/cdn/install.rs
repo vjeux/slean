@@ -788,7 +788,7 @@ struct Read(std::collections::VecDeque<Later<Written>>);
 impl Drop for Read {
     /// After an error nobody writes any more once this is gone: what was staged is removed then.
     fn drop(&mut self) {
-        self.0.drain(..).for_each(Later::gives_up);
+        self.0.drain(..).for_each(|its| _ = its.gives_up());
     }
 }
 
@@ -1327,6 +1327,7 @@ mod tests {
             modules_asset: None,
             lake_files: None,
             lake_files_in_pack: true,
+            files: None,
             packages: vec![PackageRev {
                 name: "dep".into(),
                 rev: "abc".into(),
@@ -1472,6 +1473,7 @@ mod tests {
             modules_asset: None,
             lake_files: None,
             lake_files_in_pack: false,
+            files: None,
             packages: vec![
                 PackageRev {
                     name: "dep".into(),
@@ -1582,6 +1584,7 @@ mod tests {
             modules_asset: None,
             lake_files: None,
             lake_files_in_pack: true,
+            files: None,
             packages: vec![PackageRev {
                 name: "dep".into(),
                 rev: "abc".into(),
@@ -1854,6 +1857,7 @@ mod tests {
             modules_asset: None,
             lake_files: None,
             lake_files_in_pack: false,
+            files: None,
             packages: vec![PackageRev {
                 name: "dep".into(),
                 rev: "abc".into(),
@@ -1932,6 +1936,7 @@ mod tests {
             modules_asset: None,
             lake_files: None,
             lake_files_in_pack: false,
+            files: None,
             packages: vec![PackageRev {
                 name: "dep".into(),
                 rev: "abc".into(),
@@ -2079,6 +2084,7 @@ mod tests {
             modules_asset: None,
             lake_files: None,
             lake_files_in_pack: false,
+            files: None,
             packages: vec![pin("dep", "abc"), pin("dep2", "def")],
         };
         let by_manifest = expected(&d.join("ws")).unwrap();
@@ -2167,6 +2173,7 @@ mod tests {
             modules_asset: None,
             lake_files: None,
             lake_files_in_pack: false,
+            files: None,
             packages: vec![PackageRev {
                 name: "dep".into(),
                 rev: "abc".into(),

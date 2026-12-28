@@ -25,7 +25,6 @@ names! {
 }
 
 /// `isLegacyNormalizer`: the `backward.grind.normalizer` option (default `true`).
-#[lean_obj::lean_export("Lean.Meta.Grind.isLegacyNormalizer", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn is_legacy_normalizer(m: &mut CoreM<'_>) -> Res<bool> {
     let opts = crate::core::rt::core_m::CoreOps::options(m);
     Ok(crate::data::data::options::get(
@@ -35,7 +34,6 @@ pub fn is_legacy_normalizer(m: &mut CoreM<'_>) -> Res<bool> {
 }
 
 /// `simpCore e`: the legacy or the `Sym` normalizer.
-#[lean_obj::lean_export("Lean.Meta.Grind.simpCore", boxed)]
 pub fn simp_core(m: &mut GrindM<'_>, e: Expr) -> Res<SimpResult> {
     {
         let legacy = is_legacy_normalizer(m.inner_mut().inner_mut().inner_mut().inner_mut())?;
@@ -48,7 +46,6 @@ pub fn simp_core(m: &mut GrindM<'_>, e: Expr) -> Res<SimpResult> {
 }
 
 /// `dsimpCore e`.
-#[lean_obj::lean_export("Lean.Meta.Grind.dsimpCore", boxed)]
 pub fn dsimp_core(m: &mut GrindM<'_>, e: Expr) -> Res<Expr> {
     {
         let legacy = is_legacy_normalizer(m.inner_mut().inner_mut().inner_mut().inner_mut())?;
@@ -92,7 +89,6 @@ pub fn preprocess_impl(g: &mut GoalM<'_>, e: Expr) -> Res<SimpResult> {
 
 /// `pushNewFact' prop proof generation`: the fact preprocessed (its proof cast along the
 /// rewrite) and queued.
-#[lean_obj::lean_export("Lean.Meta.Grind.pushNewFact'", boxed)]
 pub fn push_new_fact_prime(g: &mut GoalM<'_>, prop: Expr, proof: Expr, generation: Nat) -> Res<()> {
     let r = crate::grind::simp::preprocess_impl(g, prop.clone())?;
     let prop2 = r.expr().clone();
@@ -115,7 +111,6 @@ pub fn push_new_fact_prime(g: &mut GoalM<'_>, prop: Expr, proof: Expr, generatio
 }
 
 /// `pushNewFact proof generation`.
-#[lean_obj::lean_export("Lean.Meta.Grind.pushNewFact", boxed)]
 pub fn push_new_fact(g: &mut GoalM<'_>, proof: Expr, generation: Nat) -> Res<()> {
     let prop = crate::grind::meta_calls::infer_type(meta(g), proof.clone())?;
     {
@@ -126,7 +121,6 @@ pub fn push_new_fact(g: &mut GoalM<'_>, proof: Expr, generation: Nat) -> Res<()>
 }
 
 /// `preprocessLight e`: the light pipeline (no normalizer).
-#[lean_obj::lean_export("Lean.Meta.Grind.preprocessLight", boxed, red_arg(x0, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn preprocess_light(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
     let e = instantiate_mvars(meta(g), e);
     let e = crate::sym::sym_m::unfold_reducible(meta(g), e)?;
@@ -187,10 +181,6 @@ fn empty_simp_state() -> lean_types::lean::meta::tactic::simp::types::State {
 
 /// `legacySimpCore e` (private): `Simp.mainCore` with the grind context's `simp` context and
 /// methods over the grind state's `Simp.State`, under the profiler's "grind simp".
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Simp.0.Lean.Meta.Grind.legacySimpCore",
-    boxed
-)]
 pub fn legacy_simp_core(m: &mut GrindM<'_>, e: Expr) -> Res<SimpResult> {
     crate::grind::handles::profileit_grind(m, "grind simp", move |m| {
         use lean_types::lean::meta::tactic::grind::types::{ContextApi, GrindStateApi};
@@ -207,10 +197,6 @@ pub fn legacy_simp_core(m: &mut GrindM<'_>, e: Expr) -> Res<SimpResult> {
 
 /// `legacyDSimpCore e` (private): as [`legacy_simp_core`], with `Simp.dsimpMainCore` under
 /// "grind dsimp".
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Simp.0.Lean.Meta.Grind.legacyDSimpCore",
-    boxed
-)]
 pub fn legacy_d_simp_core(m: &mut GrindM<'_>, e: Expr) -> Res<Expr> {
     crate::grind::handles::profileit_grind(m, "grind dsimp", move |m| {
         use lean_types::lean::meta::tactic::grind::types::{ContextApi, GrindStateApi};
@@ -312,35 +298,8 @@ pub fn sym_norm(
     Ok((SimpResult::mk(e, proof, true), st, ds))
 }
 
-/// `symNorm`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.symNorm", boxed)]
-pub fn entry_sym_norm(
-    s: &mut lean_types::monad::SymM<'_>,
-    e: Expr,
-    methods: lean_types::lean::meta::sym::simp::simp_m::Methods,
-    dmethods: lean_types::lean::meta::sym::d_simp::d_simp_m::Methods,
-    st: lean_types::lean::meta::sym::simp::simp_m::State,
-    ds: lean_types::lean::meta::sym::d_simp::d_simp_m::State,
-) -> Res<
-    lean_types::Prod<
-        SimpResult,
-        lean_types::Prod<
-            lean_types::lean::meta::sym::simp::simp_m::State,
-            lean_types::lean::meta::sym::d_simp::d_simp_m::State,
-        >,
-    >,
-> {
-    use lean_types::ProdApi;
-    let (r, st, ds) = sym_norm(s, e, &methods, &dmethods, st, ds)?;
-    Ok(lean_types::Prod::new(r, lean_types::Prod::new(st, ds)))
-}
-
 /// `symSimpCore e` (private): [`sym_norm`] with the grind context's `Sym` methods over the grind
 /// state's simplifier states (taken out while it runs), under the profiler's "grind simp".
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Simp.0.Lean.Meta.Grind.symSimpCore",
-    boxed
-)]
 pub fn sym_simp_core(m: &mut GrindM<'_>, e: Expr) -> Res<SimpResult> {
     crate::grind::handles::profileit_grind(m, "grind simp", move |m| {
         let e = e.clone();
@@ -370,10 +329,6 @@ pub fn sym_simp_core(m: &mut GrindM<'_>, e: Expr) -> Res<SimpResult> {
 
 /// `symDSimpCore e` (private): `Sym.dsimp` with the grind context's methods over the grind
 /// state's `DSimp` state, under the profiler's "grind dsimp".
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Simp.0.Lean.Meta.Grind.symDSimpCore",
-    boxed
-)]
 pub fn sym_d_simp_core(m: &mut GrindM<'_>, e: Expr) -> Res<Expr> {
     crate::grind::handles::profileit_grind(m, "grind dsimp", move |m| {
         let e = e.clone();

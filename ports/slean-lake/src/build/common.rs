@@ -562,6 +562,11 @@ pub(crate) fn read_trace(p: FilePath, log: Obj, module: bool) -> (Obj, slean_bas
     (log.finish(r), made)
 }
 
+/// Whether the module's pack holds Lake's record at `p`, as the pack is now.
+pub(crate) fn is_recorded(p: &std::path::Path) -> bool {
+    slean_pack::lake_traces::get_now(p).is_some()
+}
+
 /// The text of Lake's record at `p`, a trace or a hash: from its module's pack, if that holds it (spec 017 FR60), or from
 /// the file.
 pub(crate) fn record_text(p: &std::path::Path) -> std::io::Result<String> {
@@ -626,6 +631,54 @@ pub(crate) fn json_of(s: &str) -> Option<Json> {
         ExceptView::Ok { a0 } => Some(a0.clone()),
         ExceptView::Error { .. } => None,
     }
+}
+
+/// spec 043 FR34: what the trace `text` says, a `BuildMetadata`; none where it isn't one as Lake writes it.
+pub(crate) fn saved(text: &[u8]) -> std::option::Option<Obj> {
+    parse_metadata_fast(std::str::from_utf8(text).ok()?)
+}
+
+/// spec 043 FR34: whether a module whose trace says `saved` was built of what `dep_trace` names, but for the modules that it imports: of the same
+/// text, by the same Lean, with the same options, libraries and targets before it. (`Module.recFetchPreSetup`: `deps` has the hash of
+/// `imports` last.)
+pub(crate) fn same_but_imports(saved: &Obj, dep_trace: &Obj) -> bool {
+    let now = serialize(lean_types::List::cast_ref(trace::fields(dep_trace).1));
+    let was = LArray::<Prod<LString, Json>>::cast_ref(field(saved, 0));
+    let imports = |of: &Json| is_named(of, "imports");
+    let text = |caption: &LString, value: &Json| {
+        let value = match (caption.as_str(), value.view()) {
+            ("deps", JsonView::Arr { elems }) => {
+                let elems = elems.iter().filter(|of| !imports(of)).cloned();
+                jarr(elems.collect())
+            }
+            _ => value.clone(),
+        };
+        (caption.as_str().to_string(), pretty(&value))
+    };
+    let all = |of: &LArray<Prod<LString, Json>>| -> Vec<(String, String)> {
+        of.iter().map(|p| text(p.fst(), p.snd())).collect()
+    };
+    saved.ctor().is_some_and(|c| c.u8(8) == 0) && all(was) == all(&now)
+}
+
+/// Whether the input `of` in a trace, a pair, is called `name`.
+fn is_named(of: &Json, name: &str) -> bool {
+    match of.view() {
+        JsonView::Arr { elems } => {
+            let first = elems.get(0);
+            first.and_then(slean_lean::data::data::json::as_text) == Some(name)
+        }
+        _ => false,
+    }
+}
+
+/// spec 043 FR34: the trace of a module that has the outputs and the log that `saved` says, and that's of the inputs `dep_trace` now.
+pub(crate) fn kept_metadata(dep_trace: &Obj, saved: &Obj) -> String {
+    let (_, inputs, _, hash) = trace::fields(dep_trace);
+    let inputs = serialize(lean_types::List::cast_ref(inputs)).into_obj();
+    let c = saved.ctor().expect("a BuildMetadata");
+    let outputs = LOption::<Json>::cast_ref(c.field(1)).clone();
+    metadata_text(metadata(inputs, outputs, c.field(2).clone(), hash, false))
 }
 
 /// The hash of the inputs that the trace `text` is of; none where it isn't one as Lake writes it.

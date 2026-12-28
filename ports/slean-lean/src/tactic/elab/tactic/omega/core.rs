@@ -140,7 +140,6 @@ fn justification(
 }
 
 /// `Justification.toString j`, of the constraint `s` on `xs`.
-#[lean_obj::lean_export("Lean.Elab.Tactic.Omega.Justification.toString")]
 pub fn justification_to_string(s: Constraint, xs: Coeffs, j: Justification) -> LString {
     LString::new(&justification(engines(&s), &xs, &j).text())
 }

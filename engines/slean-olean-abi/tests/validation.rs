@@ -529,15 +529,15 @@ fn an_import_s_end_writes_the_record_of_its_files() {
     assert_eq!(written() - after, 3 * an_entry);
 }
 
-/// spec 017 FR28: the workers find the files of the modules a module imports as the import walk
-/// does ([`slean_olean::prevalidate::set_finder`]): each imported module's `.olean` with the `.server`
+/// spec 017 FR28: the files of the modules that a module imports are found ahead of the import walk as that finds them
+/// ([`slean_olean::prevalidate::Ahead::submit`]): each imported module's `.olean` with the `.server`
 /// and `.private` parts it has, then its `.ir.sig` and `.ir`, in the order the module names its imports.
 #[test]
 fn a_modules_imports_are_found_as_the_walk_finds_them() {
     let _serial = serial();
     init();
     let lib = lib_lean();
-    slean_olean::prevalidate::set_finder(|| slean_olean::closure::in_library(&lib));
+    let find = slean_olean::closure::in_library(&lib);
     let core = lib.join("Init/Core.olean");
     let img = slean_olean::image::Image::open_module(&core).unwrap();
     let data = slean_olean::module::ModuleData::read(&img, img.root()).unwrap();
@@ -566,14 +566,15 @@ fn a_modules_imports_are_found_as_the_walk_finds_them() {
         }
     }
     assert_eq!(
-        slean_olean::prevalidate::imported_chains(core.to_str().unwrap(), |_| false),
+        slean_olean::prevalidate::imported_chains(&find, core.to_str().unwrap(), |_| false),
         expected
     );
     // A file that is no module file has no imports to find.
     let junk = temp_dir().join("not-a-module.olean");
     std::fs::write(&junk, b"not an olean").unwrap();
     assert!(
-        slean_olean::prevalidate::imported_chains(junk.to_str().unwrap(), |_| false).is_empty()
+        slean_olean::prevalidate::imported_chains(&find, junk.to_str().unwrap(), |_| false)
+            .is_empty()
     );
 }
 

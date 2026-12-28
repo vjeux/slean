@@ -159,6 +159,50 @@ fn what_a_function_does_not_say_is_unknown() {
     assert_eq!(read("there", false, true), ["unknown"]);
     assert_eq!(read("there", false, false), [""; 0]);
 
+    // spec 043 FR34: a temporary file that slean's own code makes, reads and takes away tells nobody anything, as long as the system does what it's asked.
+    use slean_rt_core::observe::{for_nobody, is_nobodys};
+    set_on(true);
+    let new_file = || {
+        // SAFETY: it takes nothing, and its result is owned.
+        unsafe { lean_io_create_tempfile() }
+    };
+    let mut made = String::new();
+    let its_path = |r: *mut lean_object| {
+        // SAFETY: an owned `IO` result of a pair with the path, a string, for its second field.
+        unsafe {
+            assert!(lean_io_result_is_ok(r));
+            let path = lean_ctor_get(lean_io_result_get_value(r), 1);
+            let path = std::ffi::CStr::from_ptr(lean_string_cstr(path).cast());
+            let path = path.to_str().unwrap().to_string();
+            lean_dec(r);
+            path
+        }
+    };
+    let make = || {
+        let r = for_nobody(|| Ok::<_, ()>(new_file()));
+        made = its_path(r.unwrap());
+    };
+    assert_eq!(told(make), [""; 0]);
+    assert!(is_nobodys(made.as_bytes()));
+    let see = |f: &str| with(f, |f| call!(lean_io_metadata(f)));
+    let quietly = || for_nobody(|| Ok::<_, ()>(see(&made))).unwrap();
+    assert_eq!(told(quietly), [""; 0]);
+    // (whoever else asks for it hears of it, and so does everybody where slean's code met an error)
+    assert_eq!(told(|| see(&made)), ["stat true true", "accessed"]);
+    assert_eq!(
+        told(|| assert!(for_nobody(|| Err::<(), _>(())).is_err())),
+        ["unknown"]
+    );
+    let remove = |f: &str| with(f, |f| call!(lean_io_remove_file(f)));
+    let gone = || for_nobody(|| Ok::<_, ()>(remove(&made))).unwrap();
+    assert_eq!(told(gone), [""; 0]);
+    assert!(!is_nobodys(made.as_bytes()));
+    // Lean code's own is told, and is nobody's in no case.
+    let mut own_file = String::new();
+    assert_eq!(told(|| own_file = its_path(new_file())), ["unknown"]);
+    assert!(!is_nobodys(own_file.as_bytes()));
+    assert_eq!(told(|| remove(&own_file)), ["remove true"]);
+
     set_on(false);
     let _ = std::fs::remove_dir_all(&dir);
 }

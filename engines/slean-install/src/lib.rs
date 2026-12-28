@@ -12,7 +12,7 @@ use std::io::Read;
 use std::path::{Component, Path, PathBuf};
 
 /// The repository releases come from.
-pub const REPO: &str = slean_pack::cdn::SLEAN_REPO;
+pub const REPO: &str = slean_base::releases::REPO;
 
 /// The release platform for `(os, arch)`, as archives name it (spec 035 FR3), if slean ships one.
 pub fn platform_for(os: &str, arch: &str) -> Option<&'static str> {

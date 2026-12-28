@@ -43,7 +43,7 @@ pub struct Watched {
     pub known_by: &'static [Held],
     pub number: u32,
     /// Whether it's told, too, of a read whose value only moves ([`moving`]). One that isn't is known by its header
-    /// alone, and there's one of these.
+    /// and by what it holds itself, and there's one of these.
     pub moves: bool,
     /// Whether it's told, too, where a function goes through all of the object ([`read_whole`]).
     pub whole: bool,
@@ -88,7 +88,7 @@ const STRUCTURES: usize = 12;
 static COMPILED: AtomicU32 = AtomicU32::new(0);
 
 /// Who is told: which field that's watched ([`Watched::number`]); the object, borrowed, or null where nobody may look into it, and it
-/// may be another structure's; and what the field holds, borrowed. The code goes on with that, so it's whole in either case, and whoever
+/// may be another structure's (one that's never freed never loses a part, for that's done only to an object that nothing else holds); and what the field holds, borrowed. The code goes on with that, so it's whole in either case, and whoever
 /// is told may look into it.
 static TOLD: OnceLock<Told> = OnceLock::new();
 
@@ -118,7 +118,8 @@ pub(crate) fn header_of(i: &CtorInfo) -> u32 {
 pub fn watch(reads: &[Watched], told: Told) -> bool {
     let _ = TOLD.set(told);
     if let Some(w) = reads.iter().find(|w| !w.moves) {
-        assert!(w.known_by.is_empty() && but_moves().is_none_or(|is| is == w));
+        let by_itself = w.known_by.iter().all(|h| u32::from(h.field) == w.field);
+        assert!(by_itself && but_moves().is_none_or(|is| is == w));
     }
     let mut all = true;
     for read in reads {
@@ -176,7 +177,8 @@ fn tell_those(o: Obj, i: u32, is_told: impl Fn(&Watched) -> bool) {
     for w in watched(i).filter(|w| is_told(w)) {
         // SAFETY: a live object; and what the fields hold that are asked is live, all of them or the one that is read ([`Watched::asked`]).
         if unsafe { header_at(o) == w.header && w.asked(how).all(|h| h.is_in(o)) } {
-            let looked_into = how == Read::Whole;
+            // SAFETY: a live object.
+            let looked_into = how == Read::Whole || unsafe { (*o).m_rc } == 0;
             // SAFETY: it has the header of a constructor's object with that field.
             let value = unsafe { abi::lean_ctor_get(o, i) };
             told(

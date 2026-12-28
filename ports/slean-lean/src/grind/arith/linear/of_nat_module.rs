@@ -52,7 +52,6 @@ pub fn get_nat_struct(m: &mut OfNatModuleM<'_>) -> Res<NatStruct> {
 }
 
 /// `OfNatModuleM.getStruct`: the int-module envelope's structure.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.OfNatModuleM.getStruct", boxed)]
 pub fn get_struct_of_nat(m: &mut OfNatModuleM<'_>) -> Res<Struct> {
     let ns = get_nat_struct(m)?;
     run(m.inner_mut(), ns.struct_id().clone(), get_struct)

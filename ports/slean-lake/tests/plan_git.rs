@@ -30,6 +30,7 @@ impl Place {
             "home/.gitconfig",
             "[user]\n\tname = t\n\temail = t@t\n[commit]\n\tgpgsign = false\n[protocol \"file\"]\n\tallow = always\n",
         );
+        p.write("shown", "cat \"$1\"\n");
         p.write(
             "home/more.cfg",
             "[url \"https://more/\"]\n\tinsteadOf = gh:\n",
@@ -117,9 +118,25 @@ impl Place {
 #[derive(Clone, Copy, PartialEq)]
 enum Kind {
     Plain,
+    /// As long as no tracked file differs from `HEAD`.
+    WhileNoneDiffers,
     Other,
 }
-use Kind::{Other, Plain};
+use Kind::{Other, Plain, WhileNoneDiffers};
+
+impl Kind {
+    /// How many times of `n` changes, one after another, a plan has to hold them at least.
+    fn least(self, n: usize) -> usize {
+        match self {
+            Plain => n / 2,
+            WhileNoneDiffers => n / 3,
+            Other => 0,
+        }
+    }
+}
+
+/// A configuration with programs for all files and for some, each a file `shown` beside the repository.
+const SHOWN: &str = "[diff]\n\texternal = sh ../shown\n[diff \"mine\"]\n\ttextconv = sh ../shown\n\tcommand = sh ../shown\n";
 
 /// The kinds of repository, each made as the directory `r` of a place.
 const KINDS: &[(&str, Kind, fn(&Place))] = &[
@@ -228,7 +245,31 @@ const KINDS: &[(&str, Kind, fn(&Place))] = &[
     ("attributes of the configuration's", Plain, |p| {
         p.configured("[core]\n\tattributesFile = ~/attributes\n");
     }),
+    (
+        "programs that show how files differ, and none does",
+        WhileNoneDiffers,
+        |p| p.configured(SHOWN),
+    ),
+    (
+        "one that shows some files, and none differs",
+        WhileNoneDiffers,
+        |p| {
+            p.configured("[diff \"mine\"]\n\ttextconv = sh ../shown\n");
+            p.write("r/.git/info/attributes", "f diff=mine\n");
+        },
+    ),
     // Those whose answers depend on more.
+    (
+        "programs that show how files differ, and one does",
+        Other,
+        |p| {
+            p.configured(SHOWN);
+            p.write("r/f", "changed\n");
+        },
+    ),
+    ("attributes out of a tree", Other, |p| {
+        p.configured("[attr]\n\ttree = one\n");
+    }),
     ("a branch whose HEAD is a link", Other, |p| {
         p.clone(&[]);
         std::fs::remove_file(p.root.join("r/.git/HEAD")).unwrap();
@@ -308,6 +349,9 @@ const KINDS: &[(&str, Kind, fn(&Place))] = &[
 const CHANGES: &[(&str, fn(&Place))] = &[
     ("nothing", |_| {}),
     ("a file written", |p| p.write("r/f", "changed\n")),
+    ("what a program of the user's shows of it", |p| {
+        p.write("shown", "echo the same\n");
+    }),
     ("and written back", |p| {
         p.try_run("r", &["checkout", "-q", "HEAD", "--", "f"]);
     }),
@@ -405,7 +449,7 @@ fn unseen(place: &Place, (name, kind, make): &(&str, Kind, fn(&Place))) -> Vec<S
     for (i, (what, change)) in CHANGES.iter().enumerate() {
         let before = place.answers(&repo);
         let observed = git::inputs(std::slice::from_ref(&repo));
-        if i == 0 && observed.is_ok() != (*kind == Plain) {
+        if i == 0 && observed.is_ok() != (*kind != Other) {
             wrong.push(format!("{name}: {:?}", observed.as_ref().map(Vec::len)));
         }
         // A file system's clock moves every few milliseconds.
@@ -424,7 +468,7 @@ fn unseen(place: &Place, (name, kind, make): &(&str, Kind, fn(&Place))) -> Vec<S
             ));
         }
     }
-    if *kind == Plain && bounded < CHANGES.len() / 2 {
+    if bounded < kind.least(CHANGES.len()) {
         wrong.push(format!(
             "{name}: bounded only {bounded} times of {}",
             CHANGES.len()

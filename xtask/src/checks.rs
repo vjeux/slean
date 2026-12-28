@@ -324,6 +324,10 @@ pub(crate) const TABLE: Table = &[
             "`SLEAN_DEBUG=asked` doesn't know Lean 4.37's tables by module yet, and nothing goes by its records: no build and no edit",
         ),
     ),
+    (
+        "skip-plans --toolchain {toolchain} --stock {stock} --seed {seed} --plans 100",
+        Full(Lake, 4, Cycle),
+    ),
     // Of the edits whose later commands stay as they were, those that a wrong note of what a command read shows first: no other check before a
     // landing sees an answer that's right and comes late.
     (
@@ -2176,7 +2180,7 @@ pub(crate) fn no_cores() {
 
 /// spec 040 FR118: what the checks hold at most, in GiB, all of a check's processes together, on 176 processors: the first line whose text
 /// is in the check's own holds for it, and a check without one holds [`LITTLE`]. Each check says at its end what it held ([`Found::gib`]).
-const HOLD: [(&str, u64); 48] = [
+const HOLD: [(&str, u64); 50] = [
     (
         "oracle slean-tests --strict --no-latest --slean {lean} --slean-env SLEAN_DEBUG=recheck",
         64,
@@ -2231,7 +2235,8 @@ const HOLD: [(&str, u64); 48] = [
     ("corpus run", 150),
     ("mathlib-edit-check", 48),
     ("small-modules-over-mathlib", 48),
-    ("crate-tests", 72),
+    // (with 32 tests of a program at a time: 130 where slean-cli's, slean-kernel-lean's and slean-rt-core's come together, whose stacks run over by a gigabyte each)
+    ("crate-tests", 130),
     ("lake-slean-check", 62),
     ("compiler-diff", 26),
     ("lake-tests-check", 22),
@@ -2239,6 +2244,10 @@ const HOLD: [(&str, u64); 48] = [
     ("rt-tests", 16),
     ("import-plans", 100),
     ("edit-plans", 37),
+    // (what they get, half a GiB for each that runs: 80 at a time held 27 and 35. With the 6 GiB of a check that isn't here it was three cases and one plan
+    // at once, and no end within the time of either)
+    ("skip-cases", 44),
+    ("skip-plans", 44),
     ("kernel-exports", 16),
     ("canary", 24),
     ("lake-cdn-check", 10),

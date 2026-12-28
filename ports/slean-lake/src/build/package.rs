@@ -521,7 +521,7 @@ fn git_repo(p: &Obj) -> Obj {
 }
 
 /// `Package.getBarrelUrl self` within a job: the Reservoir barrel URL of the package's HEAD
-/// revision for the toolchain.
+/// revision for the toolchain. (Reservoir has builds by official Lean, so slean asks for its own Lean's: spec 031 FR145.)
 fn barrel_url_in(
     jm: &mut crate::build::job_m::JobM<'_>,
     p: &Obj,
@@ -551,10 +551,11 @@ fn barrel_url_in(
             .log
             .error("Lean toolchain not known; Reservoir only hosts builds for known toolchains"));
     }
+    let toolchain = slean_base::releases::as_its_lean(toolchain.as_str());
     Ok(LString::new(&format!(
         "{url}/barrel?rev={}&toolchain={}",
         rev.as_str(),
-        enc(&toolchain)
+        enc(&LString::new(&toolchain))
     ))
     .into_obj())
 }
@@ -620,7 +621,7 @@ fn fetch_artifact_cache_in(
         crate::config::package::internal_cache_platform(p.clone(), &cache::cache_platform_system());
     let toolchain = crate::config::package::internal_cache_toolchain(
         p,
-        &crate::config::workspace::cache_toolchain(&ws),
+        &crate::config::workspace::own_cache_toolchain(&ws),
     );
     let remote_scope = if cache::cache_service_is_reservoir(&service) {
         match crate::config::package::reservoir_scope_q(p.clone()).get() {

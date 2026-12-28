@@ -8,7 +8,8 @@ use slean_init as _;
 use slean_rt as _;
 
 use slean_rt_core::init_watch::{
-    Did, did, exempt, one_initializer, watching_writes, written_by_others,
+    Did, at_each_import, did, exempt, one_initializer, unwatched, watching_writes,
+    written_by_others,
 };
 use slean_rt_core::lean::*;
 use slean_rt_core::mutex::{lean_io_basemutex_lock, lean_io_basemutex_new};
@@ -54,6 +55,21 @@ fn an_initializer_is_told_of_who_wrote_into_its_cells() {
     let told =
         |of: &[Did]| -> Vec<bool> { of.iter().map(|d| written_by_others(d.number)).collect() };
     assert_eq!(told(&[first, second, third]), [false, true, false]);
+
+    // What slean puts there itself is nobody's write; and what runs at each import, as an extension's function, is no initializer: it's told that it wrote, and
+    // the cell's isn't.
+    let (_, its) = initializer(|| unwatched(|| write(kept)));
+    assert!(!its.wrote);
+    let (own, fourth) = initializer(cell);
+    let (made, its) = at_each_import(|| {
+        write(own);
+        cell()
+    });
+    assert!(its.wrote);
+    assert_eq!(told(&[fourth]), [false]);
+    let (_, its) = at_each_import(|| write(cell()));
+    assert!(!its.wrote);
+    let _ = made;
 
     // A promise and a lock, as others change them.
     // SAFETY: called once; and a fresh promise and lock, kept for the process's life.

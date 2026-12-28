@@ -5,22 +5,10 @@
 //! Safe code over lean-types handles; its C entries are generated (by its `#[lean_export]` attributes).
 
 use crate::grind::var_rename::{FoundVars, collect_var, rename};
-use lean_types::init::data::int::linear::{Expr, ExprApi, ExprView, Poly, PolyApi, PolyView};
+use lean_types::init::data::int::linear::{Expr, ExprApi, ExprView};
 use lean_types::lean::meta::tactic::grind::var_rename::VarRename;
 
-/// `Poly.renameVars p f`.
-#[lean_obj::lean_export("Int.Internal.Linear.Poly.renameVars", boxed)]
-pub fn poly_rename_vars(p: Poly, f: &VarRename) -> Poly {
-    match p.view() {
-        PolyView::Num { .. } => p,
-        PolyView::Add { k, v, p: rest } => {
-            Poly::add(k.clone(), rename(f, v), poly_rename_vars(rest.clone(), f))
-        }
-    }
-}
-
 /// `Expr.renameVars e f`.
-#[lean_obj::lean_export("Int.Internal.Linear.Expr.renameVars", boxed)]
 pub fn expr_rename_vars(e: Expr, f: &VarRename) -> Expr {
     let r = |a: &Expr| expr_rename_vars(a.clone(), f);
     match e.view() {
@@ -34,19 +22,7 @@ pub fn expr_rename_vars(e: Expr, f: &VarRename) -> Expr {
     }
 }
 
-/// `Poly.collectVars p s`: the monomials' variables, in order.
-#[lean_obj::lean_export("Int.Internal.Linear.Poly.collectVars")]
-pub fn poly_collect_vars(p: Poly, mut s: FoundVars) -> FoundVars {
-    let mut p = &p;
-    while let PolyView::Add { v, p: rest, .. } = p.view() {
-        s = collect_var(v.clone(), s);
-        p = rest;
-    }
-    s
-}
-
 /// `Expr.collectVars e s`: the variables, left to right.
-#[lean_obj::lean_export("Int.Internal.Linear.Expr.collectVars", lends = [0])]
 pub fn collect(e: &Expr, s: FoundVars) -> FoundVars {
     match e.view() {
         ExprView::Num { .. } => s,

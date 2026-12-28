@@ -1247,22 +1247,53 @@ pub struct Body {
 }
 
 impl Body {
-    /// The functions and constants that it names, as often as it does.
-    pub fn callees(&self) -> Vec<FnId> {
+    /// The constants that it reads, where it calls no function and applies nothing, on no path; `None` where it does.
+    pub(crate) fn reads_alone(&self) -> Option<Vec<FnId>> {
         let mut found = Vec::new();
         let mut todo = vec![&self.entry];
         todo.extend(self.jps.iter().map(|j| &j.body));
         while let Some(b) = todo.pop() {
             for op in &b.ops {
-                if let Op::Let(_, _, Ex::Fap(f, ..) | Ex::Const(f) | Ex::Pap(f, _)) = op {
-                    found.push(*f);
+                match op {
+                    Op::Let(_, _, Ex::Fap(..) | Ex::Ap(..)) => return None,
+                    Op::Let(_, _, Ex::Const(f)) => found.push(*f),
+                    _ => {}
+                }
+            }
+            match &b.term {
+                Term::Case(_, _, alts) => todo.extend(alts.iter().map(|(_, b)| b)),
+                Term::TailSelf(_) => return None,
+                Term::Ret(_) | Term::Jmp(..) | Term::Throw(_) => {}
+            }
+        }
+        Some(found)
+    }
+
+    /// The functions and constants that it names, as often as it does.
+    pub fn callees(&self) -> Vec<FnId> {
+        let mut found = Vec::new();
+        self.for_each(&mut |e| {
+            if let Ex::Fap(f, ..) | Ex::Const(f) | Ex::Pap(f, _) = e {
+                found.push(*f);
+            }
+        });
+        found
+    }
+
+    /// Calls `f` with each expression that it binds.
+    pub(crate) fn for_each(&self, f: &mut dyn FnMut(&Ex)) {
+        let mut todo = vec![&self.entry];
+        todo.extend(self.jps.iter().map(|j| &j.body));
+        while let Some(b) = todo.pop() {
+            for op in &b.ops {
+                if let Op::Let(_, _, e) = op {
+                    f(e);
                 }
             }
             if let Term::Case(_, _, alts) = &b.term {
                 todo.extend(alts.iter().map(|(_, b)| b));
             }
         }
-        found
     }
 }
 
@@ -1315,6 +1346,8 @@ pub struct Code {
     /// The same code compiled again with the thorough register allocator once its quickly compiled
     /// version ran often (spec 015 FR12), which callers use from then on ([`Code::jit_code`]).
     pub tier2: slean_base::sync::OnceLock<JitCode>,
+    /// spec 015 FR9: what [`crate::fixed`] worked out of it.
+    pub(crate) noted: crate::fixed::Noted,
     body: slean_base::sync::OnceLock<Body>,
     source: Option<BodySource>,
 }
@@ -1428,6 +1461,8 @@ impl Code {
 pub struct JitCode {
     pub unboxed: usize,
     pub boxed: Option<usize>,
+    /// spec 015 FR9: whether it tells evaluations apart ([`crate::fixed::tells`]). A closure over it holds the environment that it was made in.
+    pub tells: bool,
 }
 
 /// Compiles a body on demand.
@@ -1470,6 +1505,11 @@ impl Code {
         }))
     }
 
+    /// The body, if somebody has run it.
+    pub(crate) fn body_made(&self) -> Option<&Body> {
+        self.body.get()
+    }
+
     /// A declaration whose body `source` compiles on first use. `params` and `ret` come from the
     /// declaration's signature; `origin` is the `Decl` object `source` keeps alive (see
     /// [`Code::origin`]).
@@ -1500,6 +1540,7 @@ impl Code {
             native: Default::default(),
             jit: slean_base::sync::OnceLock::new(),
             tier2: slean_base::sync::OnceLock::new(),
+            noted: Default::default(),
             calls: std::sync::atomic::AtomicU32::new(0),
             body: slean_base::sync::OnceLock::new(),
             source: Some(source),
@@ -1856,6 +1897,7 @@ pub fn compile_in(names: Option<Owner>, d: &Decl) -> Result<Code, String> {
             native: Default::default(),
             jit: slean_base::sync::OnceLock::new(),
             tier2: slean_base::sync::OnceLock::new(),
+            noted: Default::default(),
             calls: std::sync::atomic::AtomicU32::new(0),
             body: slean_base::sync::OnceLock::new(),
             source: None,
@@ -1883,6 +1925,7 @@ pub fn compile_in(names: Option<Owner>, d: &Decl) -> Result<Code, String> {
                 native: Default::default(),
                 jit: slean_base::sync::OnceLock::new(),
                 tier2: slean_base::sync::OnceLock::new(),
+                noted: Default::default(),
                 calls: std::sync::atomic::AtomicU32::new(0),
                 body: slean_base::sync::OnceLock::from(compiled),
                 source: None,

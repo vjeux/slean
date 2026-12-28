@@ -21,15 +21,20 @@ the same whether Lake has it from the snapshot of the store that it takes first,
 
 | here | in the code | as read |
 |---|---|---|
-| `flatStep` | `ports/slean-lake/src/build/below.rs` `trans_import_arts` | `b2af447b` |
-| `pushes` | `ports/slean-lake/src/build/below.rs` `Walk::enqueue` | `e80beeb7` |
+| `flatStep`, but for the map | `ports/slean-lake/src/build/below.rs` `visit_below` | `943cd3ec` |
+| `flatStep`'s map: `putAll` | `ports/slean-lake/src/build/below.rs` `trans_import_arts` | `40ee511d` |
+| `firsts` | `ports/slean-lake/src/build/below.rs` `packs_below` | `58484d7f` |
+| the same: the pack of a module's files | `ports/slean-lake/src/build/below.rs` `Below::rows` | `26861395` |
+| `pushes` | `ports/slean-lake/src/build/below.rs` `Walk::enqueue` | `ba374190` |
 | `said`, `kept_is_right` | `ports/slean-lake/src/build/below.rs` `Walk::said` | `bd77996d` |
 | `World.server`, `World.isPrivate`, `Known.there` | `ports/slean-lake/src/build/below.rs` `parts_of` | `83e92138` |
-| `number`: of modules | `ports/slean-lake/src/build/below.rs` `Table::number` | `c94ba692` |
+| `number`: of modules | `ports/slean-lake/src/build/below.rs` `Table::number` | `45654545` |
 | `number`: of names | `ports/slean-lake/src/build/below.rs` `Numbers::name` | `f36237f0` |
 | `numbered` | `ports/slean-lake/src/build/below.rs` `Table::imports` | `fdcaa560` |
 | the table is one build's | `ports/slean-lake/src/build/fetch.rs` `kept_in` | `7a736784` |
-| which jobs are asked | `ports/slean-lake/src/build/module_imports.rs` `trans_import_arts` | `1688daad` |
+| which jobs are asked | `ports/slean-lake/src/build/module_imports.rs` `from_here` | `f1934615` |
+| what the setup's walk begins with | `ports/slean-lake/src/build/module_imports.rs` `module_setup` | `81bf6721` |
+| the same, without a setup | `ports/slean-lake/src/build/module_imports.rs` `packs_below` | `c13cbcb2` |
 -/
 
 namespace WalkBelow
@@ -438,6 +443,63 @@ theorem same_start (directArts : Name → Option Arts) (q : List (Entry Mod)) (l
     Same w num nameNum ⟨directArts, fun _ => false, fun _ => false, q, log⟩ ⟨directArts, known, q.map (Entry.map num), log⟩ :=
   ⟨rfl, rfl, rfl, k⟩
 
+/-! ## The packs alone (spec 043 FR34)
+
+Whether a module stays as it is, though one below it changed, is asked with the packs that its setup would name, and without that setup: the walk is the same
+one (`visit_below`), and what it puts is listed in place of a map. -/
+
+/-- The map once each of `ps` was put into it, in order: what `trans_import_arts` does with what the walk gives it. -/
+def putAll {V : Type} (s : Name → Option V) (ps : List (Name × V)) : Name → Option V := ps.foldl (fun s p => set s p.1 (some p.2)) s
+
+/-- Of each name the first in `ps`, but for those `seen`: `packs_below`, which goes from the last to the first. -/
+def firsts {V : Type} (seen : List Name) : List (Name × V) → List (Name × V)
+  | [] => []
+  | p :: ps => if p.1 ∈ seen then firsts seen ps else p :: firsts (p.1 :: seen) ps
+
+theorem putAll_eq {V : Type} (ps : List (Name × V)) : ∀ (s : Name → Option V) (n : Name),
+    putAll s ps n = ((ps.reverse.find? (·.1 = n)).map (·.2)).or (s n) := by
+  induction ps with
+  | nil => intro s n; simp [putAll]
+  | cons p ps ih =>
+    intro s n
+    have : putAll s (p :: ps) = putAll (set s p.1 (some p.2)) ps := rfl
+    rw [this, ih, List.reverse_cons, List.find?_append]
+    cases h : ps.reverse.find? (·.1 = n) with
+    | some q => simp
+    | none =>
+      by_cases e : p.1 = n
+      · subst e; simp [set]
+      · have e' : n ≠ p.1 := fun x => e x.symm
+        simp [set, e, e']
+
+theorem mem_firsts {V : Type} : ∀ (ps : List (Name × V)) (seen : List Name) (n : Name) (v : V),
+    (n, v) ∈ firsts seen ps ↔ n ∉ seen ∧ (ps.find? (·.1 = n)).map (·.2) = some v
+  | [], seen, n, v => by simp [firsts]
+  | p :: ps, seen, n, v => by
+    unfold firsts
+    split
+    · next h =>
+      rw [mem_firsts ps seen n v]
+      by_cases e : p.1 = n
+      · subst e; simp [h]
+      · simp [e]
+    · next h =>
+      rw [List.mem_cons, mem_firsts ps (p.1 :: seen) n v]
+      by_cases e : p.1 = n
+      · subst e
+        simp only [List.mem_cons, not_true_eq_false, false_and, or_false, h, not_false_eq_true, decide_true, List.find?_cons_of_pos, Option.map_some,
+          Option.some.injEq, true_and]
+        exact ⟨fun q => (congrArg Prod.snd q).symm, fun q => by rw [← q]⟩
+      · have : n ≠ p.1 := fun x => e x.symm
+        have : (n, v) ≠ p := fun x => e (by rw [← x])
+        simp [*]
+
+/-- **They're those that the setup names, each once:** the direct imports' files (`direct`, as the map lists them), and over them what the walk puts (`ps`). -/
+theorem packs_are_the_map {V : Type} (direct ps : List (Name × V)) (n : Name) (v : V) :
+    (n, v) ∈ firsts [] (direct ++ ps).reverse ↔ putAll (putAll (fun _ => none) direct) ps n = some v := by
+  rw [mem_firsts, putAll_eq, putAll_eq, List.reverse_append, List.find?_append]
+  cases h : ps.reverse.find? (·.1 = n) <;> simp
+
 /-! ## The numbers -/
 
 /-- The keys that have a number, the first one's 0. A new one gets the next. -/
@@ -522,6 +584,7 @@ end WalkBelow
 #print axioms WalkBelow.runs_are_the_same
 #print axioms WalkBelow.same_end
 #print axioms WalkBelow.same_start
+#print axioms WalkBelow.packs_are_the_map
 #print axioms WalkBelow.nothing_is_right
 #print axioms WalkBelow.kept_is_right
 #print axioms WalkBelow.number_tells

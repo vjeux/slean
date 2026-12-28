@@ -474,11 +474,6 @@ fn explain_failure(k: &EMatchTheoremKind) -> String {
     why.to_string()
 }
 
-/// `EMatchTheoremKind.isDefault k`.
-pub fn is_default(k: &EMatchTheoremKind) -> bool {
-    matches!(k.view(), EMatchTheoremKindView::Default { .. })
-}
-
 /// `mkEMatchTheoremForDecl declName thmKind prios showInfo minIndexable`.
 pub fn mk_ematch_theorem_for_decl(
     m: &mut MetaM<'_>,

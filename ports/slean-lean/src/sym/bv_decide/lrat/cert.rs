@@ -56,7 +56,12 @@ fn load_into(
     trim_proofs: bool,
     sink: &mut impl Sink,
 ) -> Res<()> {
-    let input = slean_init::system::init::system::io::read_bin_file(lrat_path);
+    // (a solver's own file, or one of the user's, which `bv_check` is given)
+    let read = || slean_init::system::init::system::io::read_bin_file(lrat_path);
+    let input = match slean_rt::observe::is_nobodys(lrat_path.to_string().as_bytes()) {
+        true => slean_rt::observe::for_nobody(read),
+        false => read(),
+    };
     let input = lift_io(m, input)?;
     let proof = with_trace_node(
         m,
@@ -448,7 +453,9 @@ pub fn run_external(
     solver_mode: lean_types::lean_std::tactic::bv_decide::syntax::SolverMode,
 ) -> Res<lean_types::init::prelude::Except<Assignment, LString>> {
     // `IO.FS.withTempFile`: the file removed whatever the continuation does.
-    let file = lift_io(m, lean_types::externs::init::system::io::create_temp_file())?;
+    let made =
+        slean_rt::observe::for_nobody(lean_types::externs::init::system::io::create_temp_file);
+    let file = lift_io(m, made)?;
     let (handle, cnf_path) = (file.fst().clone(), file.snd().clone());
     let r = run_external_with(
         m,
@@ -462,10 +469,8 @@ pub fn run_external(
         binary_proofs,
         solver_mode,
     );
-    lift_io(
-        m,
-        lean_types::externs::init::system::io::remove_file(&cnf_path),
-    )?;
+    let gone = || lean_types::externs::init::system::io::remove_file(&cnf_path);
+    lift_io(m, slean_rt::observe::for_nobody(gone))?;
     r
 }
 

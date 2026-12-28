@@ -10,6 +10,7 @@ use slean_rt_core::second_stack::{evaluate, leave};
 use slean_rt_core::session::Session;
 use slean_rt_core::stop::run_apart;
 use std::cell::Cell;
+use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering::SeqCst};
 use std::sync::{Arc, Barrier, Mutex};
 use std::time::{Duration, Instant};
@@ -1153,16 +1154,27 @@ fn case() {
             });
             sleep(100);
             let (c, t) = (cpu(), Instant::now());
-            let of_another = later(Kind::ranked(1), || each(320, |_| sleep(10)).len());
-            of_another.get();
+            let item = |_| {
+                let from = Instant::now();
+                sleep(10);
+                (here(), from.elapsed().as_secs_f64())
+            };
+            let all = later(Kind::ranked(1), move || each(320, item)).get();
             let (t, c) = (t.elapsed().as_secs_f64(), cpu() - c);
+            // (how long one takes is the system's: on a virtual Mac both cases took 1.1 s once, at the same time, and nothing said which of the two it was)
+            let slept: f64 = all.iter().map(|(_, took)| took).sum();
+            let at_them = all
+                .iter()
+                .map(|(who, _)| *who)
+                .collect::<HashSet<_>>()
+                .len();
             println!(
-                "320 items of 10 ms of another run: {t:.2} s by the clock, {c:.2} s of processor time"
+                "320 items of 10 ms of another run: {t:.2} s by the clock, {c:.2} s of processor time; {at_them} threads were at them, for {slept:.2} s"
             );
             holds.store(false, SeqCst);
             run.join().unwrap();
             // (all threads were at them, and nobody spun)
-            assert!(t < 2.0 * 3.2 / f64::from(threads()) + 0.5 && c < 0.5);
+            assert!(t < 2.0 * slept / f64::from(threads()) + 0.5 && c < 0.5);
         }
         // a run of one thread: `later` in an item of `each`, that nobody fetches
         "one-thread" | "two-threads" => {

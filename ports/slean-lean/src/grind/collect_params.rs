@@ -323,7 +323,6 @@ fn brackets(info: &SourceInfo, params: Vec<Syntax>) -> Syntax {
 
 /// `mkFinishTactic seq extraParams`: `finish only [params]` with the script's parameters and
 /// anchors, then `extraParams`.
-#[lean_obj::lean_export("Lean.Meta.Grind.mkFinishTactic", boxed)]
 pub fn mk_finish_tactic(
     m: &mut CoreM<'_>,
     seq: List<TSyntax>,
@@ -378,7 +377,6 @@ fn mk_tac(m: &mut CoreM<'_>, cfg: &Syntax, params: Vec<Syntax>) -> TSyntax {
 /// else `grind only` with every parameter (none with `grind.debug.dropParams`), and a second one
 /// without the anchors when there are anchors. If `seq` performs more than `ematchLimit` E-matching
 /// rounds between case-splits, the suggestions set the `ematch` limit to that number.
-#[lean_obj::lean_export("Lean.Meta.Grind.mkGrindOnlyTactics", boxed)]
 pub fn mk_grind_only_tactics(
     m: &mut CoreM<'_>,
     cfg: TSyntax,

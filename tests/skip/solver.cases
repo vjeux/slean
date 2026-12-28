@@ -1,0 +1,117 @@
+`bv_decide` has a solver find the proof, which writes it into a temporary file: slean's own business, of which nobody hears (spec 043 FR34). But a file that's
+left beside the source, or read from there, and a solver of the user's are something outside.
+
+--! case bv_decide, and an edit that it has nothing to do with
+--! kept
+--! file A.lean
+def g (n : Nat) : Nat := n
+--! file B.lean
+import A
+import Std.Tactic.BVDecide
+theorem t (x y : BitVec 8) : (x &&& y) + (x ||| y) = x + y := by bv_decide
+theorem u (x y : BitVec 16) : (x &&& y) ^^^ (x ||| y) = x ^^^ y := by bv_decide
+#print axioms t
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case bv_decide over a definition that's another now
+--! runs
+--! file A.lean
+def f (x : BitVec 8) : BitVec 8 := x + 1
+--! file B.lean
+import A
+import Std.Tactic.BVDecide
+theorem t (x y : BitVec 8) : f ((x &&& y) + (x ||| y)) = f (x + y) := by unfold f; bv_decide
+#print t
+--! then
+--! file A.lean
+def f (x : BitVec 8) : BitVec 8 := 1 + x
+
+--! case bv_decide that finds an example against it
+--! kept
+--! file A.lean
+def g (n : Nat) : Nat := n
+--! file B.lean
+import A
+import Std.Tactic.BVDecide
+#guard_msgs (drop error) in
+theorem t (x y : BitVec 8) : x + y = x := by bv_decide
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case bv_decide? leaves its proof beside the source
+--! needn't
+--! file A.lean
+def g (n : Nat) : Nat := n
+--! file B.lean
+import A
+import Std.Tactic.BVDecide
+theorem t (x y : BitVec 8) : (x &&& y) + (x ||| y) = x + y := by bv_decide?
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case bv_decide in a grind script
+--! kept
+--! file A.lean
+def g (n : Nat) : Nat := n
+--! file B.lean
+import A
+import Std.Tactic.BVDecide
+theorem t (x y : BitVec 8) : (x &&& y) + (x ||| y) = x + y := by grind => bv_decide
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case bv_decide with a solver that the file names
+--! needn't
+--! file A.lean
+def g (n : Nat) : Nat := n
+--! file B.lean
+import A
+import Std.Tactic.BVDecide
+set_option sat.solver "true" in
+#guard_msgs (drop error) in
+theorem t (x y : BitVec 8) : (x &&& y) + (x ||| y) = x + y := by bv_decide
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case bv_check looks for a proof beside the source, and there's none: which file that was is written down
+--! kept
+--! file A.lean
+def g (n : Nat) : Nat := n
+--! file B.lean
+import A
+import Std.Tactic.BVDecide
+#guard_msgs (drop error) in
+theorem t (x y : BitVec 8) : (x &&& y) + (x ||| y) = x + y := by bv_check "no such file.lrat"
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case bv_decide that runs out of its time
+--! needn't
+--! file A.lean
+def g (n : Nat) : Nat := n
+--! file B.lean
+import A
+import Std.Tactic.BVDecide
+#guard_msgs (drop error) in
+theorem t (x y z : BitVec 32) : (x * y) * z = x * (y * z) := by bv_decide (timeout := 1)
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case a program makes a temporary file itself
+--! needn't
+--! file A.lean
+def g (n : Nat) : Nat := n
+--! file B.lean
+import A
+#eval IO.FS.withTempFile fun h _ => do h.putStr "a"; h.flush; IO.println "written"
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl

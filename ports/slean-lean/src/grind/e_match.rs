@@ -30,7 +30,6 @@ use lean_types::lean::meta::tactic::grind::e_match::{
 use lean_types::lean::meta::tactic::grind::e_match_theorem::{GenPatternInfo, GenPatternInfoApi};
 use lean_types::lean::meta::tactic::grind::extension::EMatchTheorem;
 use lean_types::lean::meta::tactic::grind::theorems::OriginView;
-use lean_types::lean::meta::tactic::grind::types::ENode;
 use lean_types::monad::{EMatchM, GoalM};
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
@@ -427,14 +426,6 @@ pub fn match_args_prefix_q(
         pre = r#fn;
     }
     match_args_q(g, c, p, pre)
-}
-
-/// `isCandidate n pFn pNumArgs maxGeneration` (private).
-pub fn is_candidate(n: &ENode, p_fn: &Expr, p_num_args: usize, max_generation: &Nat) -> bool {
-    *n.generation() < *max_generation
-        && (n.heq_proofs() || n.self_().ptr_eq(n.congr()))
-        && eqv_functions(p_fn, app_fn(n.self_()))
-        && app_num_args(n.self_()) == p_num_args
 }
 
 /// `assignGenInfo? genInfo? c x` (private).

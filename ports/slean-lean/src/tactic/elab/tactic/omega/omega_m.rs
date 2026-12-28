@@ -27,7 +27,6 @@ use slean_meta_arena::omega::{self as engine, Question};
 use slean_rt::containers::HashMapExt as _;
 
 /// `OmegaM.run x cfg`
-#[lean_obj::lean_export("Lean.Elab.Tactic.Omega.OmegaM.run", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn run(m: &mut MetaM<'_>, x: Obj, cfg: OmegaConfig) -> MetaResult<Obj> {
     let ctx = Context::mk(cfg);
     let atoms = State::mk(HashMap::empty());
@@ -48,7 +47,6 @@ pub fn run(m: &mut MetaM<'_>, x: Obj, cfg: OmegaConfig) -> MetaResult<Obj> {
 }
 
 /// `cfg`
-#[lean_obj::lean_export("Lean.Elab.Tactic.Omega.cfg", boxed, red_arg(x2 borrowed, void), red_arg_boxed)]
 pub fn cfg(m: &mut OmegaM<'_>) -> MetaResult<OmegaConfig> {
     Ok(m.inner().inner().ctx().cfg().clone())
 }
@@ -73,7 +71,6 @@ pub(super) fn meta<'m, 'a>(m: &'m mut OmegaM<'a>) -> &'m mut MetaM<'a> {
 }
 
 /// `atoms`
-#[lean_obj::lean_export("Lean.Elab.Tactic.Omega.atoms", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn atoms(m: &mut OmegaM<'_>) -> MetaResult<LArray<Expr>> {
     let add = |mut atoms: Vec<_>, e: &Expr, i: &Nat| {
         atoms.push((e.clone(), i.clone()));
@@ -85,21 +82,18 @@ pub fn atoms(m: &mut OmegaM<'_>) -> MetaResult<LArray<Expr>> {
 }
 
 /// `atomsList`
-#[lean_obj::lean_export("Lean.Elab.Tactic.Omega.atomsList", boxed, red_arg(x1 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn atoms_list(m: &mut OmegaM<'_>) -> MetaResult<Expr> {
     let atoms: Vec<Expr> = atoms(m)?.iter().cloned().collect();
     mk_list_lit(meta(m), constant(name!("Int")), &atoms)
 }
 
 /// `atomsCoeffs`
-#[lean_obj::lean_export("Lean.Elab.Tactic.Omega.atomsCoeffs", boxed, red_arg(x1 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn atoms_coeffs(m: &mut OmegaM<'_>) -> MetaResult<Expr> {
     let of_list = constant(name!("Lean.Omega.Coeffs.ofList"));
     Ok(Expr::app(of_list, atoms_list(m)?))
 }
 
 /// `commitWhen t`
-#[lean_obj::lean_export("Lean.Elab.Tactic.Omega.commitWhen", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn commit_when(m: &mut OmegaM<'_>, t: Obj) -> MetaResult<Obj> {
     let before = (m.inner().get_state(), m.get_state());
     let r = Closure::from_obj(t).into_call(m, Vec::new());
@@ -111,7 +105,6 @@ pub fn commit_when(m: &mut OmegaM<'_>, t: Obj) -> MetaResult<Obj> {
 }
 
 /// `withoutModifyingState t`
-#[lean_obj::lean_export("Lean.Elab.Tactic.Omega.withoutModifyingState", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn without_modifying_state(m: &mut OmegaM<'_>, t: Obj) -> MetaResult<Obj> {
     let before = (m.inner().get_state(), m.get_state());
     let r = Closure::from_obj(t).into_call(m, Vec::new());
@@ -139,28 +132,13 @@ fn read<T>(
     f(reads, &mut Objects::new(&mut Kept::default()), Term(e))
 }
 
-/// `natCast? n`
-#[lean_obj::lean_export("Lean.Elab.Tactic.Omega.natCast?")]
-pub fn nat_cast_q(n: Expr) -> lean_types::Option<Nat> {
-    let n = read(&n, |reads, terms, n| reads.nat_cast(terms, n));
-    lean_types::Option::from_option(n.map(|n| (&n).into()))
-}
-
-/// `intCast? n`
-#[lean_obj::lean_export("Lean.Elab.Tactic.Omega.intCast?")]
-pub fn int_cast_q(n: Expr) -> lean_types::Option<Int> {
-    integer(read(&n, |reads, terms, n| reads.int_cast(terms, n)))
-}
-
 /// `groundNat? e`
-#[lean_obj::lean_export("Lean.Elab.Tactic.Omega.groundNat?")]
 pub fn ground_nat_q(e: Expr) -> lean_types::Option<Nat> {
     let n = read(&e, |reads, terms, e| reads.ground_nat(terms, e));
     lean_types::Option::from_option(n.map(|n| (&n).into()))
 }
 
 /// `groundInt? e`
-#[lean_obj::lean_export("Lean.Elab.Tactic.Omega.groundInt?")]
 pub fn ground_int_q(e: Expr) -> lean_types::Option<Int> {
     integer(read(&e, |reads, terms, e| reads.ground_int(terms, e)))
 }
@@ -169,28 +147,13 @@ fn integer(i: Option<Integer>) -> lean_types::Option<Int> {
     lean_types::Option::from_option(i.map(|i| (&i).into()))
 }
 
-/// `mkEqReflWithExpectedType a b`
-#[lean_obj::lean_export("Lean.Elab.Tactic.Omega.mkEqReflWithExpectedType", boxed)]
-pub fn mk_eq_refl_with_expected_type(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<Expr> {
-    proof(m, Question::Refl, &[&a, &b])
-}
-
 /// The one term that answers `question`.
 pub(super) fn proof(m: &mut MetaM<'_>, question: Question, of: &[&Expr]) -> MetaResult<Expr> {
     let mut answer = crate::meta::arena::omega(m, question, of)?;
     Ok(answer.pop().expect("one term"))
 }
 
-/// `analyzeAtom e`
-#[lean_obj::lean_export("Lean.Elab.Tactic.Omega.analyzeAtom", boxed, red_arg(x0, x3 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-pub fn analyze_atom(m: &mut OmegaM<'_>, e: Expr) -> MetaResult<List<Expr>> {
-    let question = Question::Facts(engine_config(&cfg(m)?));
-    let facts = crate::meta::arena::omega(meta(m), question, &[&e])?;
-    Ok(List::from_vec(facts))
-}
-
 /// `lookup e`
-#[lean_obj::lean_export("Lean.Elab.Tactic.Omega.lookup", boxed)]
 pub fn lookup(
     m: &mut OmegaM<'_>,
     e: Expr,

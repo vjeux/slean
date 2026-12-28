@@ -6,6 +6,7 @@ pub mod decode_rt;
 pub mod lean;
 pub mod manifest;
 pub mod materialize;
+mod moves_on;
 pub mod native;
 pub mod package;
 pub mod resolve;

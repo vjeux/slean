@@ -135,7 +135,7 @@ pub const DYNAMIC: &[(&str, &str, &str)] = &[
     (
         "engines/slean-ir/tests/runtime_imports.rs",
         "lookup_symbol",
-        "slean-ir's spec 015 FR15 test: each name of JIT_RUNTIME_IMPORTS (listed as jit-import rows)",
+        "slean-ir's spec 015 FR15 test: each function of `of_the_runtime!` (listed as jit-import rows)",
     ),
     (
         "engines/slean-ir/tests/libraries.rs",
@@ -1104,19 +1104,18 @@ fn new_recursions(rec: &[Recursion]) -> Vec<&Recursion> {
         .collect()
 }
 
-/// The runtime functions slean-ir's JIT and object code import by name (`JIT_RUNTIME_IMPORTS` in
-/// engines/slean-ir/src/jit/mod.rs, kept complete by slean-ir's own test; spec 040 FR40): the
-/// JIT module resolves each through its symbol lookup (`dlsym`), a shim through a
-/// dynamic relocation, so the binary must export each.
+/// The runtime functions that slean-ir's JIT and object code import by name: slean-ir's one list of them, `of_the_runtime!` in
+/// engines/slean-ir/src/abi.rs (spec 015 FR15, spec 040 FR40). The JIT module resolves each through its symbol lookup (`dlsym`), a shim through
+/// a dynamic relocation, so the binary must export each.
 fn jit_imports(root: &Path, rows: &mut Vec<Row>) {
-    let rel = "engines/slean-ir/src/jit/mod.rs";
+    let rel = "engines/slean-ir/src/abi.rs";
     let Ok(text) = std::fs::read_to_string(root.join(rel)) else {
         return;
     };
-    let Some(start) = text.find("pub const JIT_RUNTIME_IMPORTS") else {
+    let Some(start) = text.find("macro_rules! of_the_runtime") else {
         return;
     };
-    let Some(end) = text[start..].find("];").map(|e| start + e) else {
+    let Some(end) = text[start..].find("\n}").map(|e| start + e) else {
         return;
     };
     for (i, line) in text.lines().enumerate() {
@@ -1124,8 +1123,8 @@ fn jit_imports(root: &Path, rows: &mut Vec<Row>) {
         if off < start || off > end {
             continue;
         }
-        let t = line.trim().trim_end_matches(',');
-        if let Some(name) = t.strip_prefix('"').and_then(|r| r.strip_suffix('"')) {
+        let name = line.trim().trim_end_matches(',');
+        if name.starts_with("lean_") || name.starts_with("_Z") {
             rows.push(Row {
                 krate: "slean-ir".to_string(),
                 loc: format!("{rel}:{}", i + 1),

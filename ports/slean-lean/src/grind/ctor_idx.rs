@@ -34,7 +34,6 @@ fn is_app_of_arity(e: &Expr, n: &Name, k: usize) -> bool {
 }
 
 /// `propagateCtorIdxUp e`.
-#[lean_obj::lean_export("Lean.Meta.Grind.propagateCtorIdxUp", boxed)]
 pub fn propagate_ctor_idx_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let (f, xs) = app_spine(&e);
     let ExprView::Const {

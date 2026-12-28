@@ -17,21 +17,14 @@ use slean_term::{
     Frozen, LevelId, LevelView as TLevelView, Local, Natural, Store, Terms as _, TermsMut as _,
 };
 
-/// The level questions' empty store and environment: the process's, made once (one per thread
-/// leaked a store each time a thread asked a level question).
-static EMPTY_STORE: crate::sync::LazyLock<(Frozen, slean_kernel::Env)> =
-    crate::sync::LazyLock::new(|| (Store::new().freeze(), slean_kernel::Env::new()));
-
-thread_local! {
-    /// The overlay the last level question's checker left, with the ids it interned there (its
-    /// names and well-known terms): the next question's checker starts from them instead of
-    /// interning them again.
-    static LEVEL_OVERLAY: std::cell::RefCell<Option<Box<slean_meta_arena::Overlay>>> =
-        const { std::cell::RefCell::new(None) };
-}
-
-/// Fewer universe levels than this a kept overlay may hold: past it the next question starts afresh.
-const LEVEL_OVERLAY_ROOM: usize = 1 << 16;
+/// The level questions' store and environment, which have no more than what a checker names itself: the process's, made once. Each question has a checker of
+/// its own on it, which goes with it.
+static STORE: crate::sync::LazyLock<(Frozen, slean_kernel::Env, slean_meta_arena::Own)> =
+    crate::sync::LazyLock::new(|| {
+        let store = Store::new();
+        let own = slean_meta_arena::Own::new(&mut store.builder());
+        (store.freeze(), slean_kernel::Env::new(), own)
+    });
 
 use slean_kernel_lean::names::{name_id, name_obj};
 
@@ -114,19 +107,17 @@ pub fn is_level_def_eq_aux_impl(m: &mut MetaM<'_>, lhs: Level, rhs: Level) -> Me
     if !traced.any() && level::get_level_offset(&lhs) == level::get_level_offset(&rhs) {
         return Ok(level::get_offset(&lhs) == level::get_offset(&rhs));
     }
-    let (store, env) = (&EMPTY_STORE.0, &EMPTY_STORE.1);
+    let (store, env, own) = &*STORE;
     let univ_approx = m.context().univ_approx();
     let is_def_eq_stuck_ex = m.config_ref().is_def_eq_stuck_ex();
     let ctx = Box::new(LevelOnlyCtx::new(univ_approx, is_def_eq_stuck_ex));
-    let mut overlay = LEVEL_OVERLAY.take().unwrap_or_default();
-    let (res, small) = Checker::on_overlay(store, &mut overlay, env, ctx, |chk| {
-        let res = is_level_def_eq_on(m, chk, &lhs, &rhs, traced);
-        (res, chk.st.num_local_levels() < LEVEL_OVERLAY_ROOM)
-    });
-    if small {
-        LEVEL_OVERLAY.set(Some(overlay));
-    }
-    res
+    is_level_def_eq_on(
+        m,
+        &mut Checker::beside(own, store, env, ctx),
+        &lhs,
+        &rhs,
+        traced,
+    )
 }
 
 /// [`is_level_def_eq_aux_impl`] on `chk`, with what it assigns, postpones and declares written to Meta's state.

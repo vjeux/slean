@@ -2586,12 +2586,7 @@ pub mod lean {
                         }
                     }
                     pub mod cutsat {
-                        pub mod proof {
-                            lean_obj::global! {
-                                /// `Lean.Meta.Grind.Arith.Cutsat.instHashableExpr_lean`
-                                pub static INST_HASHABLE_EXPR_LEAN: lean_types::init::prelude::Hashable<lean_types::init::data::int::linear::Expr> = "l_Lean_Meta_Grind_Arith_Cutsat_instHashableExpr__lean";
-                            }
-                        }
+                        pub mod proof {}
                         pub mod types {
                             lean_obj::global! {
                                 /// `Lean.Meta.Grind.Arith.Cutsat.instHashablePoly_lean`

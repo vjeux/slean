@@ -320,11 +320,6 @@ mod switching {
         !INNERMOST.get().is_null()
     }
 
-    fn approximately_here() -> usize {
-        let here = 0u8;
-        core::hint::black_box(&raw const here).addr()
-    }
-
     /// Runs `f` on a second stack of this thread: what it returns, or `None` when [`leave`] left it. A panic
     /// goes on on this stack.
     pub fn evaluate<R>(f: impl FnOnce() -> R) -> Option<R> {
@@ -340,7 +335,7 @@ mod switching {
         }
 
         let own = crate::stack_overflow::noted_stack();
-        let here = approximately_here();
+        let here = slean_base::stack::here();
         let free = FREE.with_borrow_mut(Vec::pop);
         let stack = free.or_else(|| Stack::new(own.first.max(here) - own.low));
         let running = Running {
@@ -426,7 +421,7 @@ mod switching {
         if !noted.is_some_and(|(runtime, others)| others.put_back(runtime)) {
             return false;
         }
-        running.left_at.set(approximately_here());
+        running.left_at.set(slean_base::stack::here());
         // SAFETY: `evaluate`'s call of `enter` runs, further up on the first stack; the frames below it, all
         // on the second one, never run again.
         unsafe { back(running.at.get()) }

@@ -849,9 +849,9 @@ pub fn run_frontend(
     )
 }
 
-/// spec 043 FR34: writes beside the file `module` what this run asked its imports in vain, if that's asked for. All
-/// that the run does for its files is done: whatever it asks from here on, it asks for messages that are printed
-/// already.
+/// spec 043 FR34: writes down what this run asked its imports, where the process does that: for the Lake that runs it with the
+/// rest that it says of the module (`slean_pack::made_of`), else beside the file `module`. All that the run does for its
+/// files is done: whatever it asks from here on, it asks for messages that are printed already.
 fn write_what_it_asked(
     module: &FilePath,
     opts: &lean_types::lean::data::options::Options,
@@ -873,7 +873,12 @@ fn write_what_it_asked(
     }
     let record = asked::take();
     slean_base::logln!("asked", "{}: {record}", file.display());
-    if let Err(e) = std::fs::write(&file, record.to_bytes()) {
+    let target = std::path::PathBuf::from(module.to_string().as_str());
+    let written = match crate::env::native_slean::made_at(&target) {
+        Some((made, _)) => slean_pack::made_of::write_asked(&made, &record),
+        None => std::fs::write(&file, record.to_bytes()),
+    };
+    if let Err(e) = written {
         slean_base::logln!("asked", "{}: {e}", file.display());
     }
 }
