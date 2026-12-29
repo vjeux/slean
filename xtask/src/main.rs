@@ -37,6 +37,7 @@ mod edit_replay;
 mod elab_prof;
 mod elab_smoke;
 mod elsewhere;
+mod elsewhere_lines;
 mod env_check;
 mod errors_alone;
 mod every_platform;
@@ -215,6 +216,7 @@ fn usage() -> String {
         release_cut::USAGE,
         every_platform::USAGE,
         elsewhere::USAGE,
+        elsewhere_lines::USAGE,
         orders::USAGE,
         release_gate::USAGE,
         cdn::USAGE,
@@ -504,6 +506,7 @@ fn main() {
         Some("proof-cache-check") => proof_cache_check::run_cmd(args),
         Some("determinism") => determinism::run(args),
         Some("other-systems") => other_systems::run(args),
+        Some("elsewhere") => elsewhere_lines::run(args),
         Some("undone") => undone::run(args),
         Some("same-but-release") => same_but_release::run(args),
         Some("merge-lines") => merge_lines::run(args),

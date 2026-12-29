@@ -651,14 +651,9 @@ impl Side<'_> {
 
     /// `program args` in the workspace `root`, with this side's environment.
     fn spec(&self, root: &Path, program: PathBuf, args: &[&str]) -> Spec {
-        let mut path = std::ffi::OsString::from(&self.bin);
-        if let Some(p) = std::env::var_os("PATH") {
-            path.push(":");
-            path.push(p);
-        }
         let spec = toolchain::clean_env(Spec::new(program, root))
             .args(args)
-            .env("PATH", path)
+            .env("PATH", toolchain::path_with(&self.bin))
             .timeout(STEP_TIMEOUT);
         let spec = match (&self.ctx.slean, self.slean) {
             (Some(sl), true) => {

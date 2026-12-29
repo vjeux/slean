@@ -1157,11 +1157,13 @@ pub fn decline_marker(text: &str) -> Option<String> {
 /// linker and the archiver, which Lean's tests run by their names (what those need lies beside the directories `lean` in `lib` and
 /// `include`); and the programs of other projects that Lean's releases bundle, checkers above all, which its tests run on what the
 /// side's `lean` and `leanexport` wrote.
-const OF_STOCK: [&str; 12] = [
+const OF_STOCK: [&str; 13] = [
     "clang",
     "ld.lld",
     // (macOS's)
     "ld64.lld",
+    // (Windows')
+    "lld",
     "llvm-ar",
     "beam-daemon",
     "con-leche",
@@ -1301,12 +1303,15 @@ fn link_programs(own: &Path, stock: Option<&Path>, bin: &Path) -> Result<(), Str
         program(&from, &name, stock.is_none())?;
     }
     for (name, from) in stock.map_or(Ok(Vec::new()), entries)? {
-        if bin.join(&name).symlink_metadata().is_ok() {
-            continue;
-        }
         let of = name.to_string_lossy();
         let of = of.strip_suffix(std::env::consts::EXE_SUFFIX).unwrap_or(&of);
-        if !OF_STOCK.contains(&of) {
+        // (Windows: stock Lean's `leanmake` is a script, and slean's a program, `leanmake.exe`)
+        let there = |name: &std::ffi::OsStr| bin.join(name).symlink_metadata().is_ok();
+        if there(&name) || there(format!("{of}{}", std::env::consts::EXE_SUFFIX).as_ref()) {
+            continue;
+        }
+        // (and what its programs load lies beside them)
+        if !OF_STOCK.contains(&of) && !of.ends_with(".dll") {
             return Err(format!(
                 "stock Lean's toolchain has bin/{of}, and slean's {} hasn't: it runs neither as slean's nor as one of those that slean \
                  leaves out (spec 040 FR53)",
@@ -1346,12 +1351,12 @@ pub const TEST_BIN_LAYOUT: u64 = 3;
 /// side-ref/side-sln (build outputs embed their path).
 pub const SCRIPT_KEY_VERSION: u64 = 13;
 
-/// The same for command items. 9: a panic prints no backtrace. 8: running an executable records no build outputs (its build's, in
+/// The same for command items. 10: a toolchain's own directory is `<toolchain>` in what's printed. 9: a panic prints no backtrace. 8: running an executable records no build outputs (its build's, in
 /// a setup step a second before, were taken for its own). 7: as script items' 12. 6: slean's linked lake runs as a link. 5: padded to
 /// slean::ENV_SLOTS variables. 4: build outputs of
 /// commands run in a copy are recorded, and
 /// the key starts with the harness key.
-pub const CMD_KEY_VERSION: u64 = 9;
+pub const CMD_KEY_VERSION: u64 = 10;
 
 /// The start of the key of a kept run, a script's, a command's or a rebuild scenario's ([`crate::rebuilds`]): its kind, the harness version, the text of what puts down what a run wrote, and the side's identity (the
 /// toolchain, and for slean every variable of its environment: `Slean::with_env`).
@@ -1627,22 +1632,12 @@ fn run_script_once(
     let with_env = side.tree.join("tests").join("with_oracle_env.sh");
     // The side's toolchain first, then the supplied tools, then elan (some tests need it), then
     // the oracle's PATH.
-    let mut path = std::ffi::OsString::from(&side.bin);
-    if let Some(shim) = &side.shim_bin {
-        path.push(":");
-        path.push(shim);
-    }
-    path.push(":");
-    path.push(&side.tools_bin);
     let elan_bin = toolchain::elan_home().join("bin");
-    if elan_bin.is_dir() {
-        path.push(":");
-        path.push(&elan_bin);
-    }
-    if let Some(p) = std::env::var_os("PATH") {
-        path.push(":");
-        path.push(p);
-    }
+    let path = toolchain::path_from(
+        (std::iter::once(side.bin.clone()).chain(side.shim_bin.clone()))
+            .chain([side.tools_bin.clone()])
+            .chain(Some(elan_bin).filter(|b| b.is_dir())),
+    );
     let spec = match &t.kind {
         ScriptKind::Pile { pile, file } => {
             let cwd = side.tree.join(pile);
@@ -2485,10 +2480,19 @@ pub(crate) fn run_cmd_side_with(
     };
     let log = ctx.log(ns, &item.id);
     std::fs::create_dir_all(log.parent().unwrap()).map_err(|e| e.to_string())?;
+    let mut toolchains: Vec<PathBuf> = bin.parent().map(Path::to_path_buf).into_iter().collect();
+    if let (Some(sl), true) = (&ctx.slean, slean_side) {
+        toolchains.push(crate::slean::toolchain_root(&sl.bin)?);
+    }
+    let toolchains = toolchains.iter().flat_map(|t| crate::normalize::spelled(t));
+    let toolchains: Vec<String> = toolchains.collect();
     let read = |p: &Path| -> String {
         let text = String::from_utf8_lossy(&std::fs::read(p).unwrap_or_default()).to_string();
-        // A copy's own path differs between the sides.
-        text.replace(&dir.to_string_lossy().to_string(), "<dir>")
+        // A copy's own path differs between the sides, and so does the toolchain's, which a server names for each declaration of Lean's.
+        let text = text.replace(&dir.to_string_lossy().to_string(), "<dir>");
+        toolchains
+            .iter()
+            .fold(text, |text, t| text.replace(t, "<toolchain>"))
     };
     // A step that runs `lean` itself runs the binary under test; otherwise (Lake, a compiled
     // program) slean's trace must show that it ran, unless the binary does not trace (it is

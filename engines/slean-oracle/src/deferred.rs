@@ -58,6 +58,10 @@ pub fn is_a_limit_reached(line: &str) -> bool {
 /// list (frontend, Dec 12: try_heartbeats failed in the smoke while the full run declined it;
 /// Dec 14: 3554 failed in lean-tests-4.37 while lean-tests declined it).
 pub fn list_corpus(corpus: &str) -> &str {
+    // (Lean's tests without their scripts, by the same names: `corpora::derived::LeanFiles`)
+    if corpus == "lean-files" {
+        return "lean-tests";
+    }
     let is_version = |v: &str| {
         let mut parts = v.split('.');
         let all_digits = |p: &str| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit());

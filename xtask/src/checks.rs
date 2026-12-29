@@ -559,6 +559,12 @@ pub(crate) const TABLE: Table = &[
     ),
     ("oracle tc-unifier-traces", No("part of `lean-tests`")),
     (
+        "oracle lean-files",
+        No(
+            "`lean-tests` runs the same files by Lean's own scripts; it's for systems without a shell (`elsewhere --compare`)",
+        ),
+    ),
+    (
         "perf-tests",
         No("it measures speed, on an idle machine; `op-bench` and `startup` watch the same code"),
     ),
@@ -571,6 +577,7 @@ pub(crate) const TABLE: Table = &[
     ("cycle", Tool),
     ("dead-code", Tool),
     ("elab-prof", Tool),
+    ("elsewhere", Tool),
     ("externs", Tool),
     ("full-check", Tool),
     // spec 004 FR93.

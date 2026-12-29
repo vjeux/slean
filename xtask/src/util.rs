@@ -169,13 +169,7 @@ pub fn workspace_deps(cargo_toml: &str) -> std::collections::BTreeMap<String, St
     out
 }
 
-/// The repository root (the parent of `xtask/`).
-pub fn repo_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .unwrap()
-        .to_path_buf()
-}
+pub use slean_oracle::repo_root;
 
 /// spec 004 FR35: the rustc flags `.cargo/config.toml` gives every cargo build without
 /// `RUSTFLAGS` (`build.rustflags`): rustc's parallel front end (`-Zthreads`, which rustc 1.100
