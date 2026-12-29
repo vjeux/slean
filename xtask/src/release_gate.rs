@@ -36,7 +36,8 @@ pub const USAGE: &str = "  release gate ARCHIVE [--checks stock-leanchecker,soun
       addresses (own-files: `cargo xtask own-files-check`), nothing that the training didn't run is slower than in a build without one
       (training: `cargo xtask op-bench --untrained`, beside --untrained DIR, by default target/slean-ordinary, which is built where it
       isn't there), no operation got much slower since slean's release before (older-operations: `cargo xtask op-bench --older`), nor did
-      a build of 1,000 small modules over Mathlib with all processors (older-modules: `small-modules-over-mathlib --many`, over
+      a build of 1,000 small modules over Mathlib, nor of 3,000 that `import Lean` alone, with all processors (older-modules:
+      `small-modules-over-mathlib --many`, over
       --mathlib DIR, by default the oracle's), both beside that release for the same Lean as it's published, --older DIR, by default
       downloaded, or taken from the directory with its archive that SLEAN_RELEASE_BEFORE names; and Lean's tests
       pass or decline only for a standing or documented reason (lean-tests: `oracle lean-tests
@@ -1232,7 +1233,7 @@ pub fn gate(args: &Args) -> Result<(), String> {
                     cmd.arg("--mathlib").arg(mathlib);
                 }
                 run_check(cmd).map(|_| {
-                    "1,000 small modules take no longer than with the release before".into()
+                    "1,000 small modules over Mathlib, and 3,000 that import Lean alone, take no longer than with the release before".into()
                 })
             }),
             _ => {
