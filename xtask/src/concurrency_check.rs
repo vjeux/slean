@@ -42,11 +42,6 @@ const ALLOWED_STD_LOCKS: &[&str] = &[
 /// says whose turn it is, or that it stays.
 const THREADS: &[(&str, usize, &str)] = &[
     (
-        "engines/slean-rt-core/src/ended.rs",
-        1,
-        "RUNTIME: what an ended session leaves",
-    ),
-    (
         "engines/slean-rt-core/src/init.rs",
         1,
         "STAYS: Lean's own threads (dedicated tasks, a run's)",

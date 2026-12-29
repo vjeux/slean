@@ -216,8 +216,6 @@ fn serve_sessions(input: &std::os::fd::OwnedFd, out: &mut std::fs::File, at_once
             let full = || anon_rss_mib() > rss_budget_mib() || slean_base::mem::few_mappings_left();
             let retire = ran.is_ok() && full() && !retiring.swap(true, Ordering::AcqRel);
             answer(&out, &id, ran, retire);
-            // spec 044 FR47 (a worker that retires frees everything as it ends)
-            while !retiring.load(Ordering::Acquire) && slean_rt::session::free_an_ended_session() {}
             let (n, cv) = &*running;
             *n.lock().unwrap_or_else(|e| e.into_inner()) -= 1;
             cv.notify_all();

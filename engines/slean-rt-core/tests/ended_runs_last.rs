@@ -22,12 +22,15 @@ static BOTH: AtomicUsize = AtomicUsize::new(0);
 static MAKER_TOLD: AtomicBool = AtomicBool::new(false);
 static FREED: AtomicBool = AtomicBool::new(false);
 
+/// (Whoever waits rests, and another one has the thread that there is: spec 010 FR116.)
 fn soon(what: &str, is: impl Fn() -> bool) {
     let since = Instant::now();
-    while !is() {
-        assert!(since.elapsed() < Duration::from_secs(20), "{what}");
-        std::thread::sleep(Duration::from_millis(1));
-    }
+    slean_base::desks::rests(|| {
+        while !is() {
+            assert!(since.elapsed() < Duration::from_secs(20), "{what}");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    });
 }
 
 /// 64 MiB of a list's cells.

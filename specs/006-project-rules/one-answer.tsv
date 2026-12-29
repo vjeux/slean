@@ -71,7 +71,6 @@ memory	ports/slean-lean/src/env/import_census.rs	3
 thread	engines/slean-base/src/desks.rs	2
 thread	engines/slean-base/src/sync.rs	1
 thread	engines/slean-base/src/thread.rs	2
-thread	engines/slean-rt-core/src/ended.rs	1
 thread	engines/slean-rt-core/src/init.rs	1
 thread	engines/slean-rt-core/src/own_pid.rs	1
 thread	engines/slean-rt-core/src/runs_linux.rs	1
@@ -195,7 +194,7 @@ timed-wait	ports/slean-lake/src/build/run.rs	1
 timed-wait	ports/slean-lean/src/reuse/batch.rs	1
 timed-wait	ports/slean-lean/src/server/server/file_worker/fast_report.rs	1
 timed-wait	ports/slean-lean/src/server/snapshot_rpc/proof_state.rs	1
-kept	specs/044-session-isolated-refs/global-state.tsv	133
+kept	specs/044-session-isolated-refs/global-state.tsv	130
 process-end	engines/slean-start/src/main.rs	2
 machine-code	ports/slean-ir-capi/src/dynlib.rs	2
 closed-term	engines/slean-ir/src/jit/aot.rs	1

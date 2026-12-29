@@ -15,7 +15,7 @@
 //! code [`Session::run`] returns.
 
 use crate::ended::{Left, Objects, RanOn, Share};
-pub use crate::ended::{free_elsewhere, free_one as free_an_ended_session, on_session_end};
+pub use crate::ended::{free_elsewhere, on_session_end};
 use crate::lean::*;
 use slean_base::desks;
 use slean_base::file::Place;
@@ -2047,20 +2047,19 @@ mod tests {
             let its = all.iter().filter(|e| e.0 == id);
             its.map(|e| e.1).collect::<Vec<bool>>()
         };
-        // (sessions are freed in the order they end)
-        let pause = || std::thread::sleep(std::time::Duration::from_millis(5));
-        let (s, next) = (Session::new(), Session::new());
-        let (id, after) = (s.id, next.id);
+        let pause = || desks::rests(|| std::thread::sleep(std::time::Duration::from_millis(5)));
+        let s = Session::new();
+        let id = s.id;
         let task = s.clone();
         s.run(|| drop(KEPT.get())).unwrap();
         drop(s);
         pause();
         assert_eq!(ends(id), [], "a task still holds the session");
         drop(task);
-        drop(next);
-        while ends(after).is_empty() {
+        while ends(id).is_empty() {
             pause();
         }
+        pause();
         assert_eq!(ends(id), [true], "once, and after what it kept is freed");
     }
 
