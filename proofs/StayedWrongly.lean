@@ -37,7 +37,7 @@ find is out of date (`isOut`), and none stays by what such a run asked (`goes`).
 | the same: asked of the one in the artifact cache | `ports/slean-lake/src/build/module_imports.rs` `fetch_from_cache` | `4991de51` |
 | the same: that one gets into its place, and `stayed` with it | `ports/slean-lake/src/build/module_imports.rs` `put_module` | `d72bc5b0` |
 | the same: what's read of it, trace and `At.stayed` at once | `ports/slean-lake/src/build/common.rs` `read_trace` | `a65c03f2` |
-| the same, out of the module's pack | `engines/slean-pack/src/lake_traces.rs` `trace_of` | `0c1f7652` |
+| the same, out of the module's pack | `engines/slean-pack/src/lake_traces.rs` `trace_of` | `24221869` |
 | the same: both of one write, or neither | `engines/slean-pack/src/lake_traces.rs` `traces_in` | `6b44e7a4` |
 | the same: read again once nobody writes | `engines/slean-pack/src/lake_traces.rs` `read_whole` | `97e0a865` |
 | the same: a module's entry in the cache | `ports/slean-lake/src/build/module_imports.rs` `own_entry` | `6d281996` |

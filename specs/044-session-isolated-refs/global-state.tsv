@@ -2392,7 +2392,9 @@ slean-pack	ilean::held_of	LOADING	lock	process	one .ilean reader at a time
 slean-pack	install	PACKS	static	process	the packs that the process has open, by the file's place and version (spec 017 FR74): the same pack whatever ran before
 slean-pack	install::found	FOUND	lock	process	which unpacked copies of packs this process has compared whole with their seals, by version (spec 017 FR52): another comparison would say the same
 slean-pack	install::in_memory	KEPT	lock	immutable	raw packs in the process's memory by content id, kept for its life: the same bytes whatever ran before
-slean-pack	lake_traces	PACKS	lock	immutable	packs' records by path, a package pack's by its file's identity: the same records whatever ran before
+slean-pack	lake_traces	BY_FILE	cell	immutable	a package pack's records by its file's version, for all paths that lead to it: the same records whatever ran before
+slean-pack	lake_traces	OWN	static	immutable	what a module's own files say of the packs that may hold it, by its own pack's path, asked again once they were written: the same whatever ran before
+slean-pack	lake_traces	PACKS	cell	immutable	packs' records by path: the same records whatever ran before
 slean-pack	raw::Pack::open_with	MADE	atomic	process	spec 017 FR74: a counter that gives each pack in memory a number of its own: only whether two numbers are one says anything
 slean-record	cells	CELLS	static	session-scoped	a PerSession: how often each session's references that no command being recorded made were written (spec 043 FR19)
 slean-record	crate	COLLECTED	static	session-scoped	a PerSession: each session's own (FR3)

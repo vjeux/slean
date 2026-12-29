@@ -495,20 +495,72 @@ pub fn workspace_find_module_q(m: Name, ws: &Obj) -> LOption<Obj> {
 /// FR122: answered once per module name for a workspace ([`Known`]).
 #[lean_obj::lean_export("Lake.Workspace.findModules", boxed)]
 pub fn workspace_find_modules(m: Name, ws: &Obj) -> LArray<Obj> {
-    let (known, key) = (known_of(ws), NameKey::of(&m));
-    if let Some(found) = known.modules.get(&key) {
-        return LArray::cast_ref(found.get()).clone();
+    Finds::of(ws).modules(&m)
+}
+
+/// A workspace, for whoever looks for many modules in it, a file's imports say. (To take hold of what's known of it for each of them anew, all threads of a build write one word.)
+pub(crate) struct Finds<'a> {
+    ws: &'a Obj,
+    known: Arc<Known>,
+}
+
+impl<'a> Finds<'a> {
+    pub(crate) fn of(ws: &'a Obj) -> Finds<'a> {
+        let known = known_of(ws);
+        Finds { ws, known }
     }
-    let mods = LArray::from_vec(
-        packages(ws)
+
+    /// [`workspace_find_modules`].
+    fn modules(&self, m: &Name) -> LArray<Obj> {
+        let key = NameKey::of(m);
+        if let Some(found) = self.known.modules.get(&key) {
+            return LArray::cast_ref(found.get()).clone();
+        }
+        let mods = LArray::from_vec(
+            packages(self.ws)
+                .iter()
+                .filter_map(|p| package_find_module(m, p))
+                .collect(),
+        );
+        let found = Shared::new(mods.as_obj().clone());
+        self.known.modules.insert(key, found);
+        mods
+    }
+
+    /// [`workspace_find_imported`].
+    pub(crate) fn imported(&self, m: &Name, own: Option<&Name>) -> LArray<Obj> {
+        let of_libraries = self.modules(m);
+        if !of_libraries.is_empty() {
+            return of_libraries;
+        }
+        let same = lean_types::externs::init::prelude::name_beq;
+        let roots = self.roots();
+        let of_name = roots.iter().filter(|r| same(name(field(r.get(), 1)), m));
+        let key = |r: &Obj| name(field(field(field(r, 0), 0), 2)).clone();
+        let mut found: Vec<Obj> = Vec::new();
+        for r in of_name {
+            // (one of a package)
+            if !found.iter().any(|f| same(&key(f), &key(r.get()))) {
+                found.push(r.get().clone());
+            }
+        }
+        let its = found
             .iter()
-            .filter_map(|p| package_find_module(&m, p))
-            .collect(),
-    );
-    known
-        .modules
-        .insert(key, Shared::new(mods.as_obj().clone()));
-    mods
+            .position(|r| own.is_some_and(|own| same(&key(r), own)));
+        LArray::from_vec(its.map_or(found.clone(), |i| vec![found[i].clone()]))
+    }
+
+    /// The roots of the workspace's executables, as [`imported_root`]s, those of its first package first and of a package's last
+    /// target first, as Lake looks through them.
+    fn roots(&self) -> &[Shared<Obj>] {
+        let of = |p: &Obj| {
+            let exes = config_targets_of(&lean_exe_kind(), p).into_iter().rev();
+            exes.map(|e| Shared::new(imported_root(&e, &root_of(&e))))
+                .collect::<Vec<_>>()
+        };
+        let all = || packages(self.ws).iter().flat_map(of).collect();
+        self.known.roots.get_or_init(all)
+    }
 }
 
 /// The root `root` of the executable `exe`, as an import means it: the module of a library that has it and no other. (The one of
@@ -531,43 +583,13 @@ pub(crate) fn is_a_root(m: &Obj) -> bool {
         && find_config_target(&lean_exe_kind(), name(field(lib, 1)), field(lib, 0)).is_some()
 }
 
-/// The roots of the workspace's executables, as [`imported_root`]s, those of its first package first and of a package's last
-/// target first, as Lake looks through them.
-fn roots(ws: &Obj) -> Arc<Vec<Shared<Obj>>> {
-    let of = |p: &Obj| {
-        let exes = config_targets_of(&lean_exe_kind(), p).into_iter().rev();
-        exes.map(|e| Shared::new(imported_root(&e, &root_of(&e))))
-            .collect::<Vec<_>>()
-    };
-    let all = || Arc::new(packages(ws).iter().flat_map(of).collect::<Vec<_>>());
-    known_of(ws).roots.get_or_init(all).clone()
-}
-
 /// spec 031 FR138: the modules that an import of `m` means in a module of the package of key `own`: the libraries'
 /// ([`workspace_find_modules`]), else the root of an executable of that package, else those of the others' executables. Lake builds
 /// a root into its package's library directory, where `lean` finds it by that name; stock Lake doesn't look for it, and
 /// neither builds it before its importer nor builds that one again once it has changed. (`Main` is the root of an executable
 /// in many a package: an importer means its own.)
 pub fn workspace_find_imported(m: Name, own: Option<&Name>, ws: &Obj) -> LArray<Obj> {
-    let of_libraries = workspace_find_modules(m.clone(), ws);
-    if !of_libraries.is_empty() {
-        return of_libraries;
-    }
-    let same = lean_types::externs::init::prelude::name_beq;
-    let roots = roots(ws);
-    let of_name = roots.iter().filter(|r| same(name(field(r.get(), 1)), &m));
-    let key = |r: &Obj| name(field(field(field(r, 0), 0), 2)).clone();
-    let mut found: Vec<Obj> = Vec::new();
-    for r in of_name {
-        // (one of a package)
-        if !found.iter().any(|f| same(&key(f), &key(r.get()))) {
-            found.push(r.get().clone());
-        }
-    }
-    let its = found
-        .iter()
-        .position(|r| own.is_some_and(|own| same(&key(r), own)));
-    LArray::from_vec(its.map_or(found.clone(), |i| vec![found[i].clone()]))
+    Finds::of(ws).imported(&m, own)
 }
 
 /// What is known of the workspace last asked, kept with it (so that no other workspace takes its address). Its packages and their
@@ -577,7 +599,7 @@ struct Known {
     /// spec 031 FR122: the answers of [`workspace_find_modules`], by the module's name. (Mathlib: about 180,000 lookups of 9,117 names,
     /// each making every package's library targets and matching their globs.)
     modules: Shares<NameKey, Shared<Obj>>,
-    roots: OnceLock<Arc<Vec<Shared<Obj>>>>,
+    roots: OnceLock<Vec<Shared<Obj>>>,
     /// spec 031 FR138: the first parts of names below which every module is of Lean's own library, no package having one
     /// (`crate::build::nobodys`).
     leans: Shares<slean_base::names::Name, ()>,

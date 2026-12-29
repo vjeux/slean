@@ -18,7 +18,7 @@ use crate::build::job_monad::{Ctx, is_done, wait};
 use crate::build::lake_workers::schedule;
 use crate::build::package::may_fetch_build_cache;
 use crate::build::{fetch, key, module_imports, native_slean, nobodys, register};
-use crate::config::config_target::{NameKey, workspace_find_imported};
+use crate::config::config_target::{Finds, NameKey};
 use crate::config::{lean_lib, module as md, package as config_package};
 use lean_obj::external::{ExternalClass, ExternalValue};
 use lean_obj::{LArray, Obj, Shared, Value};
@@ -421,11 +421,11 @@ fn header_of(m: &Obj, cx: &Cx<'_>) -> Header {
     if done.tag() != 0 {
         return header;
     }
-    let (ws, own) = (field(cx.ctx, 1), field(field(field(m, 0), 0), 2));
+    let (finds, own) = (Finds::of(field(cx.ctx, 1)), field(field(field(m, 0), 0), 2));
     for import in LArray::<Obj>::cast_ref(field(done.field(0), 3)).iter() {
         let name = Name::cast_ref(field(field(import, 0), 0));
         if LOption::<Obj>::cast_ref(field(import, 1)).get().is_some() {
-            let found = workspace_find_imported(name.clone(), Some(Name::cast_ref(own)), ws);
+            let found = finds.imported(name, Some(Name::cast_ref(own)));
             let found = found.iter().map(|m| Shared::new(m.clone()));
             header.imports.extend(found);
         } else {

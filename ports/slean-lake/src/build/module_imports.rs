@@ -705,14 +705,13 @@ pub fn fetch_import_info(
         store,
         ctx,
     };
+    let finds = crate::config::config_target::Finds::of(&ws);
     let roots = match ahead::may_begin() {
         false => Vec::new(),
         true => {
-            let name = |imp: &Obj| Name::cast_ref(field(imp, 0)).clone();
-            let find = crate::config::config_target::workspace_find_imported;
             let mods = imports
                 .iter()
-                .map(|imp| find(name(imp), Some(pkg_name), &ws));
+                .map(|imp| finds.imported(Name::cast_ref(field(imp, 0)), Some(pkg_name)));
             let mods: Vec<Obj> = mods
                 .flat_map(|mods| mods.iter().cloned().collect::<Vec<_>>())
                 .collect();
@@ -738,11 +737,7 @@ pub fn fetch_import_info(
             );
             continue;
         }
-        let mods = crate::config::config_target::workspace_find_imported(
-            imp_mod.clone(),
-            Some(pkg_name),
-            &ws,
-        );
+        let mods = finds.imported(&imp_mod, Some(pkg_name));
         if non_module && !allow_non_modules {
             if let Some(md) = mods
                 .iter()
@@ -5742,16 +5737,12 @@ fn job_chain(
 /// The header's imports, each with its module in the workspace (`ModuleImport`:
 /// `[toImport, module?]`), as a module of the package of key `own` means it.
 fn resolve_imports(ctx: &Obj, own: &Name, header: &Obj) -> LArray<Obj> {
-    let ws = field(ctx, 1).clone();
+    let finds = crate::config::config_target::Finds::of(field(ctx, 1));
     LArray::from_vec(
         LArray::<Obj>::cast_ref(field(header, 0))
             .iter()
             .map(|imp| {
-                let found = crate::config::config_target::workspace_find_imported(
-                    Name::cast_ref(field(imp, 0)).clone(),
-                    Some(own),
-                    &ws,
-                );
+                let found = finds.imported(Name::cast_ref(field(imp, 0)), Some(own));
                 let found = LOption::from_option(found.get(0).cloned());
                 Obj::new_ctor(0, [imp.clone(), found.into_obj()], 0).finish()
             })

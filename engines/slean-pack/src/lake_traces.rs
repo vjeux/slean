@@ -27,9 +27,10 @@ use crate::grown::{Grown, Kept};
 use crate::held::{Now, Own, own_by};
 use slean_base::file::{FileId, time_of};
 use slean_base::part::Part;
-use slean_base::sync::{Arc, Mutex};
+use slean_base::shares::Shares;
+use slean_base::sync::{Arc, RwLock};
 use slean_olean::file::{Version, read_whole_at};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::io::{Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
@@ -521,12 +522,18 @@ pub(crate) enum Holder {
     Package(PathBuf),
 }
 
-/// A pack's records as this process last read or wrote them, by the pack's path, and a package
-/// pack's by the version of its file (a CDN install links one package pack into every
-/// package it holds, read once; a module's own `.slean`, written again by a build, is not shared).
-static PACKS: Mutex<Option<Packs>> = Mutex::new(None);
+/// A pack's records as this process last read or wrote them, by the pack's path. (All threads of a build come here for each module's, and each for its own: spec 010 FR117.)
+static PACKS: Shares<PathBuf, (Option<Version>, Cell)> = Shares::new();
 
-type Cell = Arc<Mutex<State>>;
+/// A package pack's by the version of its file, too: a CDN install links one package pack into every
+/// package it holds, read once. (A module's own `.slean`, written again by a build, is not shared.)
+static BY_FILE: Shares<Version, Cell> = Shares::new();
+
+/// What a module's own files say of the packs that may hold it, by its own `.slean`'s path.
+static OWN: Shares<PathBuf, Own> = Shares::new();
+
+/// (Read by all threads of a build at once, a package's for each of its modules.)
+type Cell = Arc<RwLock<State>>;
 
 /// What a pack's cell knows.
 enum State {
@@ -542,14 +549,6 @@ impl From<Option<(Records, Vec<u8>)>> for State {
             |(records, behind): (Records, Vec<u8>)| State::Held(records, Kept::stayed_of(&behind));
         r.map_or(State::NoSlot, held)
     }
-}
-
-#[derive(Default)]
-struct Packs {
-    by_path: HashMap<PathBuf, (Option<Version>, Cell)>,
-    by_file: HashMap<Version, Cell>,
-    /// What a module's own files say of the packs that may hold it, by its own `.slean`'s path.
-    own: HashMap<PathBuf, Own>,
 }
 
 /// The build directory of a record's path, its package's name and its path in the build directory
@@ -615,13 +614,9 @@ fn holder(path: &Path) -> Option<(Holder, String)> {
 /// What the files of the module whose own `.slean` would be `own` say of the packs that may hold it,
 /// asked once until its records are written again ([`write`]).
 fn own_files(own: &Path) -> Own {
-    let packs = || PACKS.lock().unwrap_or_else(|e| e.into_inner());
-    let known = packs().as_ref().and_then(|p| p.own.get(own).cloned());
-    known.unwrap_or_else(|| {
+    OWN.get(own).unwrap_or_else(|| {
         let says = own_by(&Part::Olean.beside(own), &crate::held::Observed);
-        let mut packs = packs();
-        let packs = packs.get_or_insert_with(Packs::default);
-        packs.own.insert(own.to_path_buf(), says.clone());
+        OWN.insert(own.to_path_buf(), says.clone());
         says
     })
 }
@@ -649,8 +644,7 @@ enum Whose {
 
 /// The cell of a pack's records, read on first use (once for the links of one package's file), when it has a slot.
 fn records_of(pack: &Path, whose: Whose) -> Option<Cell> {
-    let packs = || PACKS.lock().unwrap_or_else(|e| e.into_inner());
-    let known = packs().as_ref().and_then(|p| p.by_path.get(pack).cloned());
+    let known = PACKS.get(pack);
     let version = match (whose, &known) {
         (Whose::Own, _) | (Whose::Shared, Some(_)) => None,
         _ => slean_olean::file::open(pack).ok().map(|f| f.number()),
@@ -658,44 +652,47 @@ fn records_of(pack: &Path, whose: Whose) -> Option<Cell> {
     let cell = match known {
         Some((of, cell)) if whose != Whose::Now || of == version => cell,
         known => {
-            let mut packs = packs();
-            let packs = packs.get_or_insert_with(Packs::default);
             if let Some((Some(before), _)) = known {
-                packs.by_file.remove(&before);
+                BY_FILE.remove(&before);
             }
-            let cell = version.and_then(|v| packs.by_file.get(&v).cloned());
-            let cell = cell.unwrap_or_else(|| Arc::new(Mutex::new(State::Unread)));
-            if let Some(v) = version {
-                packs.by_file.insert(v, cell.clone());
-            }
-            let of = (version, cell.clone());
-            packs.by_path.insert(pack.to_path_buf(), of);
-            cell
+            let new = || Arc::new(RwLock::new(State::Unread));
+            let cell = match version {
+                Some(v) => BY_FILE.change(v, |its| its.or_insert_with(new).clone()),
+                None => new(),
+            };
+            // (another thread may have come for it meanwhile: then both go by that one's)
+            PACKS.change(pack.to_path_buf(), |its| {
+                let its = its.or_insert_with(|| (version, cell.clone()));
+                if its.0 != version {
+                    *its = (version, cell);
+                }
+                its.1.clone()
+            })
         }
     };
-    let mut state = cell.lock().unwrap_or_else(|e| e.into_inner());
-    if matches!(*state, State::Unread) {
-        // Read under the cell's lock: the links of one file read it once.
-        *state = read_whole(pack).into();
-    }
-    let has_slot = matches!(*state, State::Held(..));
-    drop(state);
-    has_slot.then_some(cell)
+    let has_slot = |state: &State| match state {
+        State::Unread => None,
+        State::NoSlot => Some(false),
+        State::Held(..) => Some(true),
+    };
+    let known = has_slot(&cell.read().unwrap_or_else(|e| e.into_inner()));
+    let has_slot = known.or_else(|| {
+        let mut state = cell.write().unwrap_or_else(|e| e.into_inner());
+        if matches!(*state, State::Unread) {
+            // Read under the cell's lock: the links of one file read it once.
+            *state = read_whole(pack).into();
+        }
+        has_slot(&state)
+    });
+    (has_slot == Some(true)).then_some(cell)
 }
 
 /// Has the module's own pack at `own` read again at its next use, and which of the module's files say
 /// what it is asked again.
 fn read_again(own: &Path) {
-    let cell = PACKS
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .as_mut()
-        .and_then(|p| {
-            p.own.remove(own);
-            p.by_path.get(own).map(|(_, cell)| cell.clone())
-        });
-    if let Some(cell) = cell {
-        *cell.lock().unwrap_or_else(|e| e.into_inner()) = State::Unread;
+    OWN.remove(own);
+    if let Some((_, cell)) = PACKS.get(own) {
+        *cell.write().unwrap_or_else(|e| e.into_inner()) = State::Unread;
     }
 }
 
@@ -730,7 +727,7 @@ fn path_of(h: &Holder) -> &Path {
 pub fn get(path: &Path) -> Option<Record> {
     let (h, key) = holder(path)?;
     let cell = records_of(path_of(&h), h.whose())?;
-    let state = cell.lock().unwrap_or_else(|e| e.into_inner());
+    let state = cell.read().unwrap_or_else(|e| e.into_inner());
     let r = match &*state {
         State::Held(r, _) => r.get(&key).cloned(),
         _ => None,
@@ -762,7 +759,7 @@ pub fn get_now(path: &Path) -> Option<Record> {
             },
             Holder::Package(pack) => {
                 if let Some(cell) = records_of(&pack, Whose::Now) {
-                    return match &*cell.lock().unwrap_or_else(|e| e.into_inner()) {
+                    return match &*cell.read().unwrap_or_else(|e| e.into_inner()) {
                         State::Held(r, _) => r.get(&format!("{pkg}/{rel}")).cloned(),
                         _ => None,
                     };
@@ -820,7 +817,7 @@ fn write(path: &Path, record: Option<Record>) -> bool {
     let Some(cell) = records_of(pack, Whose::Own) else {
         return false;
     };
-    let mut state = cell.lock().unwrap_or_else(|e| e.into_inner());
+    let mut state = cell.write().unwrap_or_else(|e| e.into_inner());
     let _alone = lock(pack, std::fs::File::lock);
     // (as they are now, and nobody else changes them: of what isn't whole there's nothing to keep)
     let now = slean_base::observe::open(pack).ok();
@@ -918,7 +915,7 @@ pub fn trace_of(path: &Path) -> Option<(Record, Option<u64>)> {
         return Some((get(path)?, None));
     };
     let cell = records_of(&own, Whose::Own)?;
-    let state = cell.lock().unwrap_or_else(|e| e.into_inner());
+    let state = cell.read().unwrap_or_else(|e| e.into_inner());
     match &*state {
         State::Held(r, stayed) => Some((r.get(&key)?.clone(), *stayed)),
         _ => None,
@@ -1087,13 +1084,17 @@ pub fn records_under(dir: &Path) -> BTreeMap<PathBuf, Record> {
 /// Forgets the packs under `dir`, as a process that starts now: another test's stay.
 #[cfg(test)]
 fn forget(dir: &Path) {
-    let mut packs = PACKS.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(packs) = packs.as_mut() {
-        packs.own.retain(|pack, _| !pack.starts_with(dir));
-        packs.by_path.retain(|pack, _| !pack.starts_with(dir));
-        let by_path = &packs.by_path;
-        let known = |cell: &Cell| by_path.values().any(|(_, k)| Arc::ptr_eq(k, cell));
-        packs.by_file.retain(|_, cell| known(cell));
+    let (mut own, mut packs) = (vec![], vec![]);
+    OWN.for_each(|pack, _| own.push(pack.clone()));
+    PACKS.for_each(|pack, _| packs.push(pack.clone()));
+    let is_below = |pack: &PathBuf| pack.starts_with(dir);
+    own.iter()
+        .filter(|pack| is_below(pack))
+        .for_each(|pack| _ = OWN.remove(pack));
+    for pack in packs.iter().filter(|pack| is_below(pack)) {
+        if let Some((Some(version), _)) = PACKS.remove(pack) {
+            BY_FILE.remove(&version);
+        }
     }
 }
 
@@ -1682,6 +1683,70 @@ mod tests {
         assert_eq!(now(), None);
         std::fs::remove_file(&package).unwrap();
         assert_eq!(now(), None);
+        forget(&d);
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    /// spec 010 FR117, spec 017 FR60: all threads of a build ask for the records of their own modules at once, of modules of their own and of a package's, whose file several packages have: each gets its
+    /// own, and a package's pack is read once, by whichever path they come.
+    #[test]
+    fn many_threads_ask_for_the_records_of_many_modules() {
+        const MODULES: usize = 200;
+        let d = std::env::temp_dir().join(format!("slean-pack-many-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let lib = |package: &str| d.join(package).join(".lake/build/lib/lean");
+        let packages = ["one", "two", "three"];
+        let mut records = Records::new();
+        for (package, m) in packages
+            .iter()
+            .flat_map(|p| (0..MODULES).map(move |m| (p, m)))
+        {
+            let says = format!("{package} {m}");
+            let key = format!("{package}/lib/lean/M{m}.trace");
+            records.insert(key, rec(says.as_bytes(), (1, 0)));
+        }
+        let first = lib(packages[0]).join(crate::cdn::install::PACK_FILE);
+        for package in packages {
+            std::fs::create_dir_all(lib(package)).unwrap();
+            if package == packages[0] {
+                std::fs::write(&first, module_pack_bytes()).unwrap();
+                fill_pack(&first, &records).unwrap();
+            } else {
+                let its = lib(package).join(crate::cdn::install::PACK_FILE);
+                std::fs::hard_link(&first, its).unwrap();
+            }
+            // (every fifth one was built here)
+            for m in (0..MODULES).step_by(5) {
+                let own = lib(package).join(format!("M{m}.slean"));
+                std::fs::write(&own, module_pack_bytes()).unwrap();
+                let mut its = Records::new();
+                let says = format!("own {package} {m}");
+                let key = format!("lib/lean/M{m}.trace");
+                its.insert(key, rec(says.as_bytes(), (1, 0)));
+                fill_pack(&own, &its).unwrap();
+            }
+        }
+        forget(&d);
+        slean_base::sync::scope(|s| {
+            for t in 0..16 {
+                let lib = &lib;
+                s.spawn(move || {
+                    for i in 0..3 * MODULES {
+                        let i = (i * 7 + t) % (3 * MODULES);
+                        let (package, m) = (packages[i % 3], i / 3);
+                        let own = if m.is_multiple_of(5) { "own " } else { "" };
+                        let is = get(&lib(package).join(format!("M{m}.trace"))).unwrap();
+                        assert_eq!(is.data, format!("{own}{package} {m}").into_bytes());
+                    }
+                });
+            }
+        });
+        let cell = |package: &str| {
+            let pack = lib(package).join(crate::cdn::install::PACK_FILE);
+            records_of(&pack, Whose::Shared).unwrap()
+        };
+        let [one, two, three] = packages.map(cell);
+        assert!(Arc::ptr_eq(&one, &two) && Arc::ptr_eq(&one, &three));
         forget(&d);
         let _ = std::fs::remove_dir_all(d);
     }

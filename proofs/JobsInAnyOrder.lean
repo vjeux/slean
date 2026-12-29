@@ -31,7 +31,7 @@ Not here: that what the jobs' functions do besides (reading files, asking the cl
 | `Order`: each once those that it imports are there | `ports/slean-lake/src/build/ahead.rs` `Walk::makes` | `fe65e0ec` |
 | Lake's walk: the places; `comesTo`, `left`: where it ends | `ports/slean-lake/src/build/ahead.rs` `Walk::goes` | `65202200` |
 | which modules there are, and what each imports; `known`: what's read at once | `ports/slean-lake/src/build/ahead.rs` `Walk::reads` | `c97730d4` |
-| the same, of one module | `ports/slean-lake/src/build/ahead.rs` `header_of` | `8fb4db1b` |
+| the same, of one module | `ports/slean-lake/src/build/ahead.rs` `header_of` | `aca5f81a` |
 | the same: one that's there, or not yet | `ports/slean-lake/src/build/ahead.rs` `Walk::meets` | `4cd1bd15` |
 | the same: one that another walk is at | `ports/slean-lake/src/build/ahead.rs` `Walk::claims` | `76ce48ce` |
 | `oursReads`: what the store gets of what was read | `ports/slean-lake/src/build/ahead.rs` `Walk::hands_in` | `295bf733` |
