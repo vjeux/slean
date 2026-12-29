@@ -1338,8 +1338,8 @@ theorem answers (told : Told K r loads fs fs' changed elsewhere comes) (keep : a
       | on t c ih => exact .on ih ((calls t).2 c)
     funext m i
     by_cases h : Comes K fs' n m
-    · rw [ite_eq_left h, ite_eq_left (back m h), code m h]
-    · rw [ite_eq_right h, ite_eq_right fun h' => h (to m h')]
+    · rw [if_pos h, if_pos (back m h), code m h]
+    · rw [if_neg h, if_neg fun h' => h (to m h')]
   | ending s =>
     simp only [world, Answer.ending.injEq]
     funext n i

@@ -313,7 +313,7 @@ private theorem visit_same (h : Numbered num mod nameNum) (nonModule : Bool) {t 
   unfold flatStep
   rw [fq]
   simp only [Entry.map, h.back, same.known]
-  rw [ite_eq_right go]
+  rw [if_neg go]
   rw [said_is_the_job_s _ _ (fun v hv => by have := r.files _ v hv; rwa [h.back] at this)]
   unfold lakeVisit
   cases w.files e.m with
@@ -360,7 +360,7 @@ theorem step_same (h : Numbered num mod nameNum) (nonModule : Bool) {t t' : Tabl
       ((e.all && !l.allVisited (w.name e.m)) || (e.needsMeta && !l.metaVisited (w.name e.m))))) = true
     · have fq : f.q = e.map num :: q.map (Entry.map num) := by rw [same.q, hq]; rfl
       have ours : flatStep w num mod nameNum nonModule t t' f = .ok { f with q := q.map (Entry.map num) } := by
-        unfold flatStep; rw [fq]; simp only [Entry.map, h.back, same.known]; rw [ite_eq_left go]
+        unfold flatStep; rw [fq]; simp only [Entry.map, h.back, same.known]; rw [if_pos go]
       rw [ours]
       cases hs : l.s (w.name e.m) with
       | none => rw [hs] at go; simp at go

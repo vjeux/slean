@@ -34,9 +34,6 @@ def ofNat (n : Nat) : Bool := n == 123456789
 def numerators : List Int := [0, 1, -1, 7, 2 ^ 31 - 1, 2 ^ 31, -2 ^ 31, -2 ^ 31 - 1, 2 ^ 63 - 1, 2 ^ 63, -2 ^ 63 - 1, 3 ^ 90, -7 ^ 60]
 def denominators : List Nat := [1, 6, 2 ^ 31, 2 ^ 63 - 1, 2 ^ 63, 5 * 2 ^ 80]
 
-/-- `a < b`. (An instance that's named in a function is made where the function is, in Lean 4.34.1's compiled code.) -/
-@[noinline] def less (a b : Rat) : Bool := decide (a < b)
-
 def rationals : IO Unit := do
   let all := numerators.flatMap fun n => denominators.map (mkRat n)
   for a in all do
