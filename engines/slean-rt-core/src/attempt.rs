@@ -291,13 +291,15 @@ impl<W: Tries> Board<W> {
     }
 
     /// The try `i`, on the thread that has begun it.
-    fn makes(self: &Arc<Self>, i: usize) {
+    fn makes(self: Arc<Self>, i: usize) {
         let (is_news, part) = {
             let mut of = self.of();
             let now = Instant::now();
             let Some(open) = of.open.get_mut(&i) else {
                 // (given up before this thread was there: it never goes on)
-                return self.tries.has_ended_after_all(i);
+                drop(of);
+                self.tries.has_ended_after_all(i);
+                return desks::is_away_for(|| drop(self));
             };
             open.since = Some(now);
             let part = open.part.clone();
@@ -351,8 +353,8 @@ impl<W: Tries> Board<W> {
             Some(0) => _ = self.all_over.is(()),
             _ => self.hands_in(),
         }
-        // (what's left of it goes last, and may run its code)
-        desks::is_away_for(|| drop((gone, late)));
+        // (what's left of it goes last, and may run its code; so may the tries themselves, where nobody else has them any more)
+        desks::is_away_for(|| drop((gone, late, self)));
     }
 
     /// What there's to do by the clock, or since they were called off, by the one who waits; and when he has to look again ([`Of::looks_at`]).

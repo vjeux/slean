@@ -31,7 +31,7 @@ use lean_types::prelude::*;
 use proof_state::{BranchOptions, BranchOutcome, CaptureError, ProofState};
 use protocol::{BranchParams, ReleaseParams, jstrs, ms};
 use slean_base::sync::{Arc, Mutex};
-use slean_rt::attempt::{Came, Stop, Tries, Why, side_by_side};
+use slean_rt::attempt::{Came, Stop, Tries, Why, lets_go, side_by_side};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 use store::SnapshotStore;
@@ -194,10 +194,11 @@ pub fn handle_request(
                 ReleaseParams::All => t.clear(),
             };
             let r = jobj(vec![
-                ("released", jnat(Nat::small(released))),
+                ("released", jnat(Nat::small(released.len()))),
                 ("remaining", jnat(Nat::small(t.len()))),
             ]);
             drop(t);
+            lets_go(released);
             Ok(crate::server::server::requests::request_task_pure(
                 response(r).into_obj(),
             ))
@@ -297,7 +298,8 @@ fn capture(rc: &RequestContext, p: &protocol::CaptureParams) -> Result<Json, Req
     let (goals, guarded) = (state.goals_pp.clone(), state.guard.is_some());
     let version = Json::num(json::from_int(Int::from_i64(state.version)));
     let hole_kind = state.hole_kind;
-    let id = store(&snapshots()).insert(Arc::new(state));
+    let (id, evicted) = store(&snapshots()).insert(Arc::new(state));
+    lets_go(evicted);
     Ok(with_health(vec![
         ("snapshotId", jstr(&id)),
         ("goals", jstrs(&goals)),
@@ -468,20 +470,26 @@ fn branch(rc: &RequestContext, p: &BranchParams) -> Result<Json, RequestError> {
         }
     });
     let outcomes: Vec<BranchOutcome> = outcomes.collect();
-    let mut results = Vec::with_capacity(n);
+    let (mut results, mut evicted) = (Vec::with_capacity(n), Vec::new());
     {
         let mut t = store(&snapshots);
         for o in outcomes {
             let mut out = o.out;
             if let Some(child) = o.child {
-                out.child_snapshot_id = Some(t.insert(Arc::new(child)));
+                let (id, gone) = t.insert(Arc::new(child));
+                out.child_snapshot_id = Some(id);
+                evicted.extend(gone);
             }
             results.push(out.to_json());
         }
     }
+    let depth = parent.depth;
+    // (this request may be the last that has it, where it was released or evicted meanwhile)
+    evicted.push(parent);
+    lets_go(evicted);
     Ok(with_health(vec![
         ("snapshotId", jstr(&p.snapshot_id)),
-        ("depth", jnat(Nat::small(parent.depth as usize))),
+        ("depth", jnat(Nat::small(depth as usize))),
         ("parallel", Json::bool(threads > 1)),
         ("threads", jnat(Nat::small(threads))),
         ("elapsedMs", ms(started.elapsed())),

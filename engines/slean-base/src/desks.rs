@@ -1975,8 +1975,13 @@ fn wakes() {
         PLACES.0.fetch_sub(A_PLACE + ONE_COMES, Ordering::SeqCst);
         fence(Ordering::SeqCst);
         // (one that lay down meanwhile has looked while this one was said to come)
-        if lock(&SLEEPERS).is_empty() {
-            return is_refused();
+        let all = lock(&SLEEPERS);
+        if all.is_empty() {
+            // (Each thread that is there is on the list, on its way or at work, and goes from one of these to the next only once it's in that: onto the list and off it with this lock. So
+            // none is missed, asked in this order. Another one that wakes somebody and gets nobody is "on its way" as well, and says it then of all that's there.)
+            let nobody_comes = places().coming == 0 && AT_WORK.load(Ordering::SeqCst) == 0;
+            drop(all);
+            return is_refused(nobody_comes);
         }
     }
 }
@@ -1986,8 +1991,7 @@ fn wakes() {
 /// Of what nobody waits for its run is told ([`Runs::is_refused`]), and it stays in the queue, for whoever comes next: who comes to wait for it later asks the system again ([`rests`],
 /// [`Later::wakes_me`]).
 #[cold]
-fn is_refused() {
-    let nobody_comes = AT_WORK.load(Ordering::SeqCst) == 0;
+fn is_refused(nobody_comes: bool) {
     let all: Vec<Arc<Piece>> = in_queue(|all| {
         let of_each = all.0.values();
         of_each.flat_map(|its| its.values().cloned()).collect()
@@ -2289,8 +2293,8 @@ pub fn is_away_for(f: impl FnOnce()) {
     arrives();
     looks_for_one();
     // (It's at work all the same, as it comes back and looks into the queue then: where the system gives no other thread, nobody is told that none comes, [`is_refused`].)
-    if IS_DESKS.get() && !IS_AWAY.replace(true) {
-        AT_WORK.fetch_add(1, Ordering::SeqCst);
+    if IS_DESKS.get() && !IS_AWAY.get() {
+        goes_away();
         let _comes_back = AtTheEnd(comes_back);
         return without_a_place(f);
     }
@@ -2298,8 +2302,14 @@ pub fn is_away_for(f: impl FnOnce()) {
 }
 
 thread_local! {
-    /// Whether this thread is in [`is_away_for`], and counts there once more.
+    /// Whether this thread lets go of something and has no place, but counts among those at work ([`goes_away`]).
     static IS_AWAY: Cell<bool> = const { Cell::new(false) };
+}
+
+/// The calling thread of the desks counts among those at work for what it does without a place, as it looks into the queue after that ([`wakes`]).
+fn goes_away() {
+    IS_AWAY.set(true);
+    AT_WORK.fetch_add(1, Ordering::SeqCst);
 }
 
 /// It isn't away any more, or is lost there.
@@ -2321,10 +2331,11 @@ impl Sleeper {
             if self.is_to_end.load(Ordering::Acquire) {
                 return false;
             }
-            // (what it was told: whoever wakes it meanwhile takes another one)
-            if self.is_told.load(Ordering::Acquire) && self.gets_up() {
+            // (what it was told: whoever wakes it meanwhile takes another one. It's at work for that, as it comes back and looks once more: where there's no other thread, nobody is told that
+            // none comes, [`wakes`])
+            if self.is_told.load(Ordering::Acquire) && self.gets_up(goes_away) {
                 self.lets_go();
-                self.lies_down(|| ());
+                self.lies_down(comes_back);
             } else {
                 std::thread::park();
             }
@@ -2345,7 +2356,7 @@ impl Sleeper {
         arrives();
         fence(Ordering::SeqCst);
         if has_a_place() && is_anything() && one_comes() {
-            match self.gets_up() {
+            match self.gets_up(|| ()) {
                 true => self.is_woken.store(true, Ordering::Relaxed),
                 // (somebody woke it meanwhile, with a place, and so it looks once more)
                 false => _ = PLACES.0.fetch_sub(A_PLACE + ONE_COMES, Ordering::SeqCst),
@@ -2374,11 +2385,11 @@ impl Sleeper {
         (over.f)();
     }
 
-    /// It takes itself off the list. Whether it was there: else somebody has woken it.
-    fn gets_up(self: &Arc<Sleeper>) -> bool {
+    /// It takes itself off the list, and says what it is from then on. Whether it was there: else somebody has woken it.
+    fn gets_up(self: &Arc<Sleeper>, says: impl FnOnce()) -> bool {
         let mut all = lock(&SLEEPERS);
         let at = all.iter().rposition(|s| Arc::ptr_eq(s, self));
-        at.map(|at| all.remove(at)).is_some()
+        at.map(|at| all.remove(at)).map(|_| says()).is_some()
     }
 
     /// The calling thread lets go of what it kept of the run that it did something of, as if it went into another one.
@@ -3688,6 +3699,44 @@ mod tests {
         });
     }
 
+    /// spec 010 FR116, FR118: a thread that's told to let go in its sleep is at work for that, and one that's lost there isn't any more: where the system gives no other, nobody waits for that one.
+    #[test]
+    fn who_is_told_in_its_sleep_is_at_work() {
+        alone("who_is_told_in_its_sleep_is_at_work", || {
+            static LETS_GO: AtomicUsize = AtomicUsize::new(0);
+            static MAY_END: AtomicBool = AtomicBool::new(false);
+            thread_local! { static IS_IT: Cell<bool> = const { Cell::new(false) }; }
+            crate::concurrency::set_budget(2);
+            as_one_lets_go(|| {
+                if IS_IT.get() && LETS_GO.fetch_add(1, Ordering::SeqCst) > 0 {
+                    until(|| MAY_END.load(Ordering::SeqCst));
+                    is_lost();
+                    loop {
+                        std::thread::park();
+                    }
+                }
+            });
+            let one = later(Kind::default(), || {
+                IS_IT.set(true);
+                this_one().expect("one of the desks'")
+            });
+            let one = rests(|| one.get());
+            let sleeps = || {
+                lock(&SLEEPERS)
+                    .iter()
+                    .any(|s| Arc::ptr_eq(s, &one.0) && is_asleep(s))
+            };
+            until(|| sleeps() && AT_WORK.load(Ordering::SeqCst) == 0);
+            one.lets_go();
+            until(|| LETS_GO.load(Ordering::SeqCst) == 2);
+            assert_eq!((AT_WORK.load(Ordering::SeqCst), sleeps()), (1, false));
+            MAY_END.store(true, Ordering::SeqCst);
+            until(|| AT_WORK.load(Ordering::SeqCst) == 0);
+            assert!(!sleeps());
+            assert_eq!(later(Kind::default(), || 7).get(), 7);
+        });
+    }
+
     /// spec 010 FR118: whoever is in a part and binds its run once more stays in it; and one that waits for all of a run does what's left of its parts.
     #[test]
     fn a_part_is_of_its_run() {
@@ -3743,7 +3792,9 @@ mod tests {
                 }
             });
             // (without a rest: another one would come for this thread's place, and might begin the second. The first has the only one besides that)
+            let from = Instant::now();
             while !is_there.load(Ordering::SeqCst) {
+                assert!(from.elapsed() < Duration::from_secs(20), "it never begins");
                 std::thread::yield_now();
             }
             let (_, second) = in_a_part(|| ());

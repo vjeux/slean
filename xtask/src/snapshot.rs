@@ -803,6 +803,56 @@ fn run_test(
         );
     }
 
+    // FR5, spec 010 FR118: what a program has registered with a cancel token that a proof state keeps runs as that state goes, and may never end: once that's released, once it's evicted, and where the
+    // last one that has it is a candidate that was given up and ends later. The requests after it are answered all the same, with one thread, too. (It ran with the lock on the table of snapshots.)
+    let keeps = "run_tac do\n  let tk ← IO.CancelToken.new\n  tk.onSet (do repeat (IO.sleep 100))\n  \
+                 Lean.Core.logSnapshotTask { Lean.Language.SnapshotTask.finished none default with cancelTk? := some tk }";
+    for way in ["released", "evicted", "a late candidate's"] {
+        let two = ("SLEAN_TUNE".to_string(), "snapshot-capacity=2".to_string());
+        let mut one = SnapshotSession::open_with(&slean, &["-j1"], &rfile, &[two], None)?;
+        one.patience = Duration::from_secs(20);
+        let (hole, said) = (&rholes[1], |what: &str, e| format!("{way}, {what}: {e}"));
+        let cap = one
+            .capture(hole.line, hole.character, Some(600_000))
+            .map_err(|e| said("capture", e))?;
+        let root = cap["snapshotId"].as_str().unwrap_or_default().to_string();
+        let all = BranchArgs::default();
+        let first = one
+            .branch(&root, &[keeps.to_string()], &all)
+            .map_err(|e| said("the one that keeps it", e))?;
+        let child = first["results"][0]["childSnapshotId"].as_str();
+        let child = child.unwrap_or_default().to_string();
+        let went = match way {
+            "released" => one.release(Some(std::slice::from_ref(&child))),
+            // (the table has two: the root, which is in use, and that one)
+            "evicted" => one.branch(&root, &["skip".to_string()], &all),
+            _ => {
+                let limit = BranchArgs {
+                    timeout_ms: Some(100),
+                    ..Default::default()
+                };
+                let late = "run_tac (IO.sleep 2500 : IO Unit)".to_string();
+                let gone = one.branch(&child, &[late], &limit);
+                let released = one.release(Some(std::slice::from_ref(&child)));
+                std::thread::sleep(Duration::from_millis(3000));
+                gone.and(released)
+            }
+        };
+        let after: Vec<_> = (0..2)
+            .map(|_| one.branch(&root, &["decide".to_string()], &all))
+            .collect();
+        one.close();
+        c.check(
+            &format!("a snapshot that a program's endless code goes with holds up nobody ({way})"),
+            !child.is_empty()
+                && went.is_ok()
+                && after
+                    .iter()
+                    .all(|b| b.as_ref().is_ok_and(|b| closed(b, "decide"))),
+            || format!("{first} / {went:?} / {after:?}"),
+        );
+    }
+
     // FR3: branches, parallel and sequential, identical verdicts.
     let mut verdicts: Vec<Vec<bool>> = vec![];
     for (i, id) in ids.iter().enumerate() {
