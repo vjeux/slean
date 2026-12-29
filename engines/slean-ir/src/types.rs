@@ -255,6 +255,12 @@ impl Alt {
         }
     }
 
+    pub fn body_mut(&mut self) -> &mut FnBody {
+        match self {
+            Alt::Ctor(_, b) | Alt::Default(b) => b,
+        }
+    }
+
     /// Whether a case's `alts` name every constructor of its type, and nothing else, by what `declared` says of each.
     fn name_all(alts: &[Alt], declared: &dyn Fn(&Name) -> Option<Constructor>) -> bool {
         let named: Option<Vec<&CtorInfo>> = (alts.iter())

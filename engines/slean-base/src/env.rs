@@ -295,6 +295,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "Each function in which slean-ir puts other functions' code in the place of calls, before and after, with those functions, and copies damaged on purpose, with what slean's check says of each and why, for the proved one to say the same (spec 048 FR10).",
     ),
     e(
+        "ir-take",
+        "Each function in which slean-ir takes fields out of objects that it never reads again, before and after, and copies of both damaged on purpose, with what slean's check says of each and why, for the proved one to say the same (spec 048 FR22).",
+    ),
+    e(
         "ir-damage",
         "Each function of an executable that slean made to count less, whose loop keeps its state in variables, or that writes new objects into cells it frees, before and after, and copies of it damaged on purpose, with what slean's checks say of each, for the proved ones to say the same (spec 048 FR4, FR8).",
     ),
@@ -600,6 +604,10 @@ pub const DEBUG_FLAGS: &[Entry] = &[
     e(
         "simp-native-stats",
         "Counts of the native simp engine's answers, declines and their reasons on standard error (spec 027 FR27).",
+    ),
+    e(
+        "held-more",
+        "Code compiled ahead of time holds some of its objects once more than it has to while it calls others: a program that's compiled so must print what it prints otherwise (spec 048 FR22).",
     ),
     e(
         "cranelift-verify",

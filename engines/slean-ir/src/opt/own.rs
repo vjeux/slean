@@ -13,11 +13,13 @@
 mod fits;
 mod inlined;
 mod same_code;
+mod taken;
 use fits::Types;
 pub use inlined::Found;
 pub(super) use inlined::inlined;
 pub use same_code::Granted;
 pub(super) use same_code::{Meets, Part, State, compared, same_code};
+pub use taken::{Found as FoundTaken, Site, Take, answer, taken};
 
 use std::collections::{BTreeSet, VecDeque};
 use std::rc::Rc;
@@ -35,6 +37,9 @@ use crate::types::{
 /// The most states that a function's join points may be entered in. Most need one or two each; a function that
 /// may write each new object into a cell has two ways on behind every such place.
 const MAX_STATES: usize = 1024;
+
+/// Why there's no answer where they'd be more.
+pub const TOO_MANY_WAYS: &str = "too many ways into its blocks";
 
 /// The most objects one of the states may have. A loop that makes a list longer in each round, and still knows every
 /// cell of it, has one more each time and never the same state twice.
@@ -597,8 +602,16 @@ impl St {
     }
 
     /// A call, and after it the objects held once before that it left untouched, opened again: they are held once
-    /// still (`Own.call`, `Own.heldStill`, `Own.reopen`).
+    /// still (`Own.reopen`).
     fn call(&mut self, sig: &Sig, ys: &[Arg]) -> Res<()> {
+        for s in self.give(sig, ys)? {
+            self.open(s);
+        }
+        Ok(())
+    }
+
+    /// What a call is given (`Own.call`), and the objects held once before that it leaves untouched (`Own.heldStill`).
+    fn give(&mut self, sig: &Sig, ys: &[Arg]) -> Res<Vec<usize>> {
         let vs = self.args(ys)?;
         if sig.params.len() != ys.len() {
             return Err("called with another number of arguments".into());
@@ -661,10 +674,7 @@ impl St {
                     .into(),
             );
         }
-        for s in once {
-            self.open(s);
-        }
-        Ok(())
+        Ok(once)
     }
 
     /// Whether the object that `x` holds has all its parts, and each of them too: what it held when it was made or read, or what was put there since.
@@ -764,6 +774,8 @@ struct Checker<'a> {
     looked_into: Option<&'a Reads>,
     /// [`Checker::asks_for_once`].
     asks: std::cell::OnceCell<bool>,
+    /// The places at which fields are taken out: behind one, nothing is said of what's in them ([`taken`]).
+    sites: &'a [Site],
 }
 
 /// Which calls go to the second form of what they call, by the variables that they are bound to.
@@ -820,6 +832,7 @@ impl<'a> Checker<'a> {
             second,
             looked_into: None,
             asks: Default::default(),
+            sites: &[],
         })
     }
 
@@ -1435,40 +1448,52 @@ impl<'a> Checker<'a> {
     /// The free variables of each block, those of the blocks it jumps to included; `numbers`: also those that [`Checker::uses`]
     /// leaves out.
     fn frees(&self, numbers: bool) -> Vec<Vec<VarId>> {
-        let mut m: Vec<Vec<VarId>> = vec![Vec::new(); self.blocks.len()];
+        let mut order = Vec::with_capacity(self.blocks.len());
+        self.inner_first(self.body, &mut order);
+        let mut m: Vec<Option<Vec<VarId>>> = vec![None; self.blocks.len()];
+        // (one round, but where a loop jumps to a block that isn't done yet)
         loop {
-            let next: Vec<Vec<VarId>> = self
-                .blocks
-                .iter()
-                .map(|b| {
-                    let mut bound: Vec<VarId> = b.params.iter().map(|p| p.x).collect();
-                    let mut acc = BTreeSet::new();
-                    self.free_in(
-                        &m,
-                        b.body,
-                        &mut bound.drain(..).collect(),
-                        numbers,
-                        &mut acc,
-                    );
-                    acc.into_iter().collect()
-                })
-                .collect();
-            if next == m {
-                return m;
+            let mut again = false;
+            for &k in &order {
+                let b = &self.blocks[k];
+                let mut bound = b.params.iter().map(|p| p.x).collect();
+                let mut acc = BTreeSet::new();
+                again |= self.free_in(&m, b.body, &mut bound, numbers, &mut acc);
+                let now = Some(acc.into_iter().collect());
+                let before = std::mem::replace(&mut m[k], now);
+                again |= before.is_some() && before != m[k];
             }
-            m = next;
+            if !again {
+                return m.into_iter().map(Option::unwrap_or_default).collect();
+            }
         }
     }
 
+    /// The blocks of `b`, each behind those that stand before it or in it: where it jumps to, if that's no loop.
+    fn inner_first(&self, b: &FnBody, out: &mut Vec<usize>) {
+        for i in &b.instrs {
+            if let Instr::Jdecl(j, _, body) = i {
+                self.inner_first(body, out);
+                out.extend(self.at.get(j));
+            }
+        }
+        if let Terminal::Case { alts, .. } = &b.term {
+            for a in alts {
+                self.inner_first(alt_body(a), out);
+            }
+        }
+    }
+
+    /// The variables of `b` that aren't `bound`; `m`: those of the blocks, as far as they're known. Gives whether it jumps to one that isn't.
     fn free_in(
         &self,
-        m: &[Vec<VarId>],
+        m: &[Option<Vec<VarId>>],
         b: &FnBody,
         bound: &mut FxSet<VarId>,
         numbers: bool,
         acc: &mut BTreeSet<VarId>,
-    ) {
-        let mut new = Vec::new();
+    ) -> bool {
+        let (mut new, mut unknown) = (Vec::new(), false);
         for i in &b.instrs {
             if let Instr::Jdecl(..) = i {
                 continue;
@@ -1497,14 +1522,15 @@ impl<'a> Checker<'a> {
             Terminal::Case { x, alts, .. } => {
                 add(*x);
                 for a in alts {
-                    self.free_in(m, alt_body(a), bound, numbers, acc);
+                    unknown |= self.free_in(m, alt_body(a), bound, numbers, acc);
                 }
             }
             Terminal::Ret(a) => arg_var(a).into_iter().for_each(add),
             Terminal::Jmp(j, ys) => {
                 ys.iter().filter_map(arg_var).for_each(&mut add);
                 if let Some(b) = self.at.get(j) {
-                    m[*b].iter().copied().for_each(add);
+                    unknown = m[*b].is_none();
+                    m[*b].iter().flatten().copied().for_each(add);
                 }
             }
             Terminal::Unreachable => {}
@@ -1512,6 +1538,7 @@ impl<'a> Checker<'a> {
         for x in new {
             bound.remove(&x);
         }
+        unknown
     }
 
     /// The variables that [`Checker::uses`] leaves out, and an array's index.
@@ -1626,14 +1653,13 @@ fn obj_le(p: &St, m: &[usize], s: usize, v: &Obj) -> bool {
         && (!v.once || o.once && v.own > 0)
 }
 
-/// Whether state `p` is one that `q` tells of, whose object `t` is `p`'s object `m[t]`.
-fn entails(p: &St, q: &Entry, m: &[usize]) -> bool {
+/// Whether state `p` is one that `q` tells of, whose object `t` is `p`'s object `m[t]`. `now`: see [`value`].
+fn entails(p: &St, q: &Entry, now: &[(VarId, Val)], m: &[usize]) -> bool {
     let mut seen = vec![false; p.objs.len()];
     m.len() == q.objs.len()
         && (m.iter()).all(|&s| s < seen.len() && !std::mem::replace(&mut seen[s], true))
-        && q.env
-            .iter()
-            .all(|(x, v)| p.env.get(x).is_some_and(|&w| val_le(p, m, w, *v)))
+        && (q.env.iter().enumerate())
+            .all(|(k, (x, v))| value(p, now, k, *x).is_some_and(|w| val_le(p, m, w, *v)))
         // an opened object is not forgotten: nothing could put its fields back; nor is one in the frame
         && (0..p.objs.len())
             .all(|s| !(p.objs[s].opened || p.objs[s].in_frame()) || seen[s])
@@ -1658,22 +1684,32 @@ fn lenders_of(p: &St, ls: &[usize]) -> Vec<usize> {
 
 /// Whether the first state's object `o` may be what the second says `v` of, by itself.
 fn like(o: &Obj, v: &Obj) -> bool {
+    may_be(o, v) && v.opened == o.opened && v.once <= o.once
+}
+
+/// The same, whether it's whole or not.
+fn may_be(o: &Obj, v: &Obj) -> bool {
     v.own <= o.own
         && (!v.outer || o.outer || o.persistent)
-        && v.opened == o.opened
-        && v.once <= o.once
         && (v.untouched, v.place) == (o.untouched, o.place)
 }
 
 /// A guess at `m`, checked by [`entails`]: the objects that variables and known fields lead to, those of `more` too,
-/// then those that only lend, which the second state may name by another of the chain.
-fn guess(p: &St, q: &Entry, more: impl Iterator<Item = (Val, Val)>) -> Vec<usize> {
+/// then those that only lend, which the second state may name by another of the chain. `now`: see [`value`].
+fn guess(
+    p: &St,
+    q: &Entry,
+    now: &[(VarId, Val)],
+    more: impl Iterator<Item = (Val, Val)>,
+) -> Vec<usize> {
     let mut m: Vec<Option<usize>> = vec![None; q.objs.len()];
     let mut order: Vec<usize> = Vec::with_capacity(q.objs.len());
     // (what is still to be looked at, the first first: `at` says how far it has come)
     let mut work: Vec<(Val, Val)> = Vec::with_capacity(2 * q.env.len() + q.objs.len());
-    let held = |(x, v): &(VarId, Val)| Some((*p.env.get(x)?, *v));
-    work.extend(q.env.iter().filter_map(held).chain(more));
+    for (k, (x, v)) in q.env.iter().enumerate() {
+        work.extend(value(p, now, k, *x).map(|w| (w, *v)));
+    }
+    work.extend(more);
     let mut at = 0;
     for _ in 0..20 * (q.objs.len() + q.env.len()) + 200 {
         at += 1;
@@ -1709,10 +1745,10 @@ fn guess(p: &St, q: &Entry, more: impl Iterator<Item = (Val, Val)>) -> Vec<usize
     m.into_iter().map(|s| s.unwrap_or(p.objs.len())).collect()
 }
 
-/// The state a block that uses the variables `keep` is entered in, its objects numbered in order; `once`: whether anything goes by
+/// The state a block is entered in that uses variables which hold `env` in `p`, its objects numbered in order; `once`: whether anything goes by
 /// which of them are held once. (Which of them are numbers' cells only the comparison of two codes goes by.)
-fn norm(p: &St, keep: impl Iterator<Item = VarId>, once: bool) -> Entry {
-    let mut e = norm_with(p, keep, &[]).0;
+fn norm(p: &St, env: Vec<(VarId, Val)>, once: bool) -> Entry {
+    let mut e = norm_with(p, env, &[]).0;
     for s in 0..e.objs.len() {
         if e.objs[s].boxed.is_some() {
             e.objs[s].boxed = None;
@@ -1725,12 +1761,7 @@ fn norm(p: &St, keep: impl Iterator<Item = VarId>, once: bool) -> Entry {
 }
 
 /// The same, where the objects `more` are asked for as well, and the number that each object has got.
-fn norm_with(
-    p: &St,
-    keep: impl Iterator<Item = VarId>,
-    more: &[usize],
-) -> (Entry, Vec<Option<usize>>) {
-    let env: Vec<(VarId, Val)> = keep.filter_map(|x| Some((x, *p.env.get(&x)?))).collect();
+fn norm_with(p: &St, env: Vec<(VarId, Val)>, more: &[usize]) -> (Entry, Vec<Option<usize>>) {
     // (by object: whether a variable or `more` names it)
     let mut direct = vec![false; p.objs.len()];
     let named = env.iter().filter_map(|(_, w)| match w {
@@ -1951,34 +1982,47 @@ fn leave(b: &mut FnBody, left: &FxMap<VarId, Left>) {
     }
 }
 
+/// What `d`, which `c` is for, knows when it starts.
+fn first(c: &Checker, d: &Decl, sigs: &Sigs) -> St {
+    let promises = sigs(d.name()).map(|s| (s.untouched, s.held));
+    let (untouched, held) = promises.unwrap_or_default();
+    start(c.params, &untouched, &held)
+}
+
 /// What [`certify`] says of `d`, which `c` is for.
 fn certified(c: &Checker, d: &Decl, sigs: &Sigs) -> Result<Certificate, String> {
     c.fit()?;
-    let (untouched, held) =
-        sigs(d.name()).map_or((Vec::new(), Vec::new()), |s| (s.untouched, s.held));
     // Each state is walked once, and what every jump leaves must be one of them: what `Own.certified` asks
     // of a certificate. (Which states these are is not proved, and need not be.)
     let frees = c.frees(false);
     let mut found: Vec<(JoinPointId, Entry)> = Vec::new();
     let mut of: Vec<Vec<usize>> = vec![Vec::new(); c.blocks.len()];
     let mut next = 0;
-    let (mut p, mut b) = (start(c.params, &untouched, &held), c.body);
+    let mut now: Vec<(VarId, Val)> = Vec::new();
+    let (mut p, mut b) = (first(c, d, sigs), c.body);
     loop {
         c.walk(p, b, &mut |j, p| {
             let k = c.at[&j];
-            if of[k].iter().rev().any(|&i| tells_of(&found[i].1, &p)) {
+            let used = c.blocks[k].params.iter().map(|p| p.x);
+            now.clear();
+            now.extend(held(&p, used.chain(frees[k].iter().copied())));
+            if of[k].iter().rev().any(|&i| tells_of(&found[i].1, &p, &now)) {
                 return Ok(());
             }
-            let used = c.blocks[k].params.iter().map(|p| p.x);
-            let used = used.chain(frees[k].iter().copied());
-            let q = norm(&p, used, c.asks_for_once());
+            let site = c.sites.iter().find(|s| s.j == j);
+            // (its variables hold the same as in `p`)
+            let seen = site.and_then(|s| s.whole(&p));
+            let mut q = norm(seen.as_ref().unwrap_or(&p), now.clone(), c.asks_for_once());
+            if let Some(s) = site {
+                s.forget(&mut q);
+            }
             if q.objs.len() > MAX_OBJECTS {
                 return Err("too many objects at a block".into());
             }
             if found.len() == MAX_STATES {
-                return Err("too many ways into its blocks".into());
+                return Err(TOO_MANY_WAYS.into());
             }
-            if !tells_of(&q, &p) {
+            if !tells_of(&q, &p, &now) {
                 return Err(format!("no state tells of a jump to block {j}"));
             }
             of[k].push(found.len());
@@ -1999,22 +2043,74 @@ pub fn fit(d: &Decl, sigs: &Sigs) -> Result<(), String> {
     Checker::new(d, &none, sigs, Second::Are(&none))?.fit()
 }
 
-/// Whether `q` tells of the state `p`.
-fn tells_of(q: &Entry, p: &St) -> bool {
-    may_tell_of(q, p) && entails(p, q, &guess(p, q, std::iter::empty()))
+/// What the variables `xs` hold in `p`, of those that hold something.
+fn held(p: &St, xs: impl Iterator<Item = VarId>) -> impl Iterator<Item = (VarId, Val)> {
+    xs.filter_map(|x| Some((x, *p.env.get(&x)?)))
 }
 
-/// What the variables hold tells most states apart: what needs no matching of the objects.
-fn may_tell_of(q: &Entry, p: &St) -> bool {
-    q.env.iter().all(|(x, v)| match (p.env.get(x), v) {
-        (Some(Val::Ref(s)), Val::Ref(t)) => {
-            let (o, v) = (&p.objs[*s], &q.objs[*t]);
-            like(o, v) && v.immediate <= o.immediate && (v.tag.is_none() || v.tag == o.tag)
+/// What the `k`th variable of an entry, `x`, holds in `p`. `now`: what the entry's variables hold there, mostly, in the entry's order: then nobody has to look for it.
+fn value(p: &St, now: &[(VarId, Val)], k: usize, x: VarId) -> Option<Val> {
+    match now.get(k) {
+        Some((y, w)) if *y == x => Some(*w),
+        _ => p.env.get(&x).copied(),
+    }
+}
+
+/// Whether `q` tells of the state `p`, as it is or with the objects whole that `q` says are (`Own.tellsOf`). `now`: see [`value`].
+fn tells_of(q: &Entry, p: &St, now: &[(VarId, Val)]) -> bool {
+    let tells = |p: &St| entails(p, q, now, &guess(p, q, now, std::iter::empty()));
+    match may_tell_of(q, p, now) {
+        Some(Told::AsItIs) => tells(p),
+        Some(Told::Whole) => whole_as(p, q).is_some_and(|p| tells(&p)),
+        None => false,
+    }
+}
+
+/// `p`, where each object is whole again, what its fields hold back in them, that `q` says is (`Own.wholeAs`). The variables hold what they did. `None`: one can't be.
+fn whole_as(p: &St, q: &Entry) -> Option<St> {
+    let mut p = p.clone();
+    for (x, v) in &q.env {
+        if let (Some(Val::Ref(s)), Val::Ref(t)) = (p.env.get(x).copied(), v)
+            && p.objs[s].opened
+            && !q.objs[*t].opened
+        {
+            p.close_v(Val::Ref(s)).ok()?;
         }
-        (Some(Val::Flag(_)), Val::Flag(_)) => true,
-        (Some(w), v) => val_le(p, &[], *w, *v),
-        (None, _) => false,
-    })
+    }
+    Some(p)
+}
+
+/// How one state may tell of another.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Told {
+    AsItIs,
+    /// With objects whole of which only the other one has the fields apart ([`whole_as`]).
+    Whole,
+}
+
+/// What the variables hold tells most states apart: what needs no matching of the objects, and what no object's being whole would change. `now`: see [`value`].
+fn may_tell_of(q: &Entry, p: &St, now: &[(VarId, Val)]) -> Option<Told> {
+    let mut how = Told::AsItIs;
+    for (k, (x, v)) in q.env.iter().enumerate() {
+        let is = match (value(p, now, k, *x)?, *v) {
+            (Val::Ref(s), Val::Ref(t)) => {
+                let (o, v) = (&p.objs[s], &q.objs[t]);
+                let whole = o.opened && !v.opened;
+                if whole {
+                    how = Told::Whole;
+                }
+                (whole && may_be(o, v) || like(o, v))
+                    && v.immediate <= o.immediate
+                    && (v.tag.is_none() || v.tag == o.tag)
+            }
+            (Val::Flag(_), Val::Flag(_)) => true,
+            (w, v) => val_le(p, &[], w, v),
+        };
+        if !is {
+            return None;
+        }
+    }
+    Some(how)
 }
 
 impl std::fmt::Display for Certificate {

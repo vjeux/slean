@@ -1100,6 +1100,15 @@ fn compile_module(
         );
         stats.constants += 1;
     }
+    // (of the code as Lean's compiler gives it: that's what the proof goes by, and what others get in the place of their calls)
+    for f in &mut funcs {
+        if let Some(new) = jit.fields_taken(f) {
+            *f = new;
+        }
+        if let Some(new) = jit.holding_more(f) {
+            *f = new;
+        }
+    }
     // The functions the passes below rewrote or copied.
     let mut rewritten: FxMap<Name, Arc<Decl>> = FxMap::default();
     let mut decls: Vec<Arc<Decl>> = funcs.iter().map(|f| f.decl().clone()).collect();

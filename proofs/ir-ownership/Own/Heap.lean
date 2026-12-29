@@ -238,9 +238,9 @@ theorem Prot.live {H F top held a} (hi : HInv H F top held) (h : Prot H F held a
 /-- What a run leaves as it was: every object kept alive by what `rest` holds. -/
 def Keep (rest : Nat → Nat) (H : Heap) (F : Nat → List V) (H' : Heap) (F' : Nat → List V) : Prop :=
   ∀ a, Prot H F rest a → ∀ c, H a = some c →
-    F' a = F a ∧ ∃ c', H' a = some c' ∧ c'.tag = c.tag ∧ c'.fields = c.fields ∧ (c'.count = 0 ↔ c.count = 0)
+    F' a = F a ∧ ∃ c', H' a = some c' ∧ c'.tag = c.tag ∧ c'.fields = c.fields ∧ (c'.count = 0 ↔ c.count = 0) ∧ c'.nums = c.nums
 
-theorem Keep.refl (rest H F) : Keep rest H F H F := fun _ _ c hc => ⟨rfl, c, hc, rfl, rfl, Iff.rfl⟩
+theorem Keep.refl (rest H F) : Keep rest H F H F := fun _ _ c hc => ⟨rfl, c, hc, rfl, rfl, Iff.rfl, rfl⟩
 
 theorem Keep.reach {rest H F H' F' top held r a} (k : Keep rest H F H' F') (hi : HInv H F top held)
     (hle : ∀ a, rest a ≤ held a) (hp : Prot H F rest r) (hr : Reach F r a) : Reach F' r a := by
@@ -255,15 +255,15 @@ theorem Keep.prot {rest H F H' F' top held a} (k : Keep rest H F H' F') (hi : HI
   obtain ⟨r, h1, h2⟩ := hp
   refine ⟨r, h1.imp_right ?_, k.reach hi hle ⟨r, h1, .refl r⟩ h2⟩
   rintro ⟨c, hc, h0⟩
-  obtain ⟨_, c', hc', _, _, h0'⟩ := k r ⟨r, .inr ⟨c, hc, h0⟩, .refl r⟩ c hc
+  obtain ⟨_, c', hc', _, _, h0', _⟩ := k r ⟨r, .inr ⟨c, hc, h0⟩, .refl r⟩ c hc
   exact ⟨c', hc', h0'.2 h0⟩
 
 theorem Keep.trans {rest H F H1 F1 H2 F2 top held} (k1 : Keep rest H F H1 F1) (k2 : Keep rest H1 F1 H2 F2)
     (hi : HInv H F top held) (hle : ∀ a, rest a ≤ held a) : Keep rest H F H2 F2 := by
   intro a hp c hc
-  obtain ⟨e1, c1, hc1, t1, f1, z1⟩ := k1 a hp c hc
-  obtain ⟨e2, c2, hc2, t2, f2, z2⟩ := k2 a (k1.prot hi hle hp) c1 hc1
-  exact ⟨e2.trans e1, c2, hc2, t2.trans t1, f2.trans f1, z2.trans z1⟩
+  obtain ⟨e1, c1, hc1, t1, f1, z1, n1⟩ := k1 a hp c hc
+  obtain ⟨e2, c2, hc2, t2, f2, z2, n2⟩ := k2 a (k1.prot hi hle hp) c1 hc1
+  exact ⟨e2.trans e1, c2, hc2, t2.trans t1, f2.trans f1, z2.trans z1, n2.trans n1⟩
 
 theorem Keep.mono {rest rest' H F H' F'} (k : Keep rest' H F H' F') (hle : ∀ a, rest a ≤ rest' a) :
     Keep rest H F H' F' := fun a hp c hc => k a (hp.mono hle) c hc
@@ -513,8 +513,8 @@ theorem Drop.ok {H vs r} (d : Drop H vs r) : ∀ {F top rest}, HInv H F top (fun
       intro b _ d hb
       refine ⟨rfl, ?_⟩
       by_cases e : b = a
-      · subst e; rw [ha] at hb; cases hb; exact ⟨{ c with count := k + 1 }, by simp, rfl, rfl, by simp; omega⟩
-      · exact ⟨d, by rw [Heap.set_ne _ _ e]; exact hb, rfl, rfl, Iff.rfl⟩
+      · subst e; rw [ha] at hb; cases hb; exact ⟨{ c with count := k + 1 }, by simp, rfl, rfl, by simp; omega, rfl⟩
+      · exact ⟨d, by rw [Heap.set_ne _ _ e]; exact hb, rfl, rfl, Iff.rfl, rfl⟩
     · intro b h0 hn
       obtain ⟨h4, h5⟩ := h3 b h0 fun m => hn (List.mem_cons_of_mem _ m)
       have e : b ≠ a := fun e => hn (by subst e; exact List.mem_cons_self ..)
@@ -547,7 +547,7 @@ theorem Drop.ok {H vs r} (d : Drop H vs r) : ∀ {F top rest}, HInv H F top (fun
       intro b hp d hb
       have e : b ≠ a := fun e => by
         subst e; exact not_prot h (fun b => by omega) ha (by omega) hz.1 hz.2.1 hp
-      exact ⟨upd_ne _ _ e, d, by rw [Heap.set_ne _ _ e]; exact hb, rfl, rfl, Iff.rfl⟩
+      exact ⟨upd_ne _ _ e, d, by rw [Heap.set_ne _ _ e]; exact hb, rfl, rfl, Iff.rfl, rfl⟩
     · intro b h0 hn
       have e : b ≠ a := fun e => hn (by subst e; exact List.mem_cons_self ..)
       have h5 : refs (upd F a []) top b = 0 := by

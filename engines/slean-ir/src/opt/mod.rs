@@ -5,12 +5,14 @@
 //! - [`rc_opt`]: `isShared` constant folding after an `inc`, and reference counts that cancel within
 //!   a function.
 
+pub mod held_more;
 pub mod judged;
 pub mod known;
 pub mod loops;
 pub mod own;
 pub mod rc_opt;
 pub mod reuse;
+pub mod take;
 
 use crate::code::{FxMap, FxSet};
 use judged::Judged;

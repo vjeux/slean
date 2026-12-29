@@ -17,6 +17,9 @@ name = "LoopReading"
 [[lean_lib]]
 name = "InlineReading"
 
+[[lean_lib]]
+name = "TakeReading"
+
 # The first checker, not proved, which reads more: objects in a frame, results in registers.
 [[lean_exe]]
 name = "irownership"

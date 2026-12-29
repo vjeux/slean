@@ -2277,6 +2277,44 @@ impl Jit {
         }
     }
 
+    /// `was` holding some of its objects once more than it has to, where `SLEAN_DEBUG=held-more` asks for that ([`crate::opt::held_more`]).
+    fn holding_more(&self, was: &Judged) -> Option<Judged> {
+        if !slean_base::debug("held-more") {
+            return None;
+        }
+        let new = was.holding_more(&|f| self.called(f))?;
+        if let Err(why) = &new {
+            let name = was.decl().name();
+            slean_base::logln!("jit", "as it was (holding more): {name}: {why}");
+        }
+        new.ok()
+    }
+
+    /// spec 015 FR124: `was` with the fields taken out that it never reads again.
+    fn fields_taken(&self, was: &Judged) -> Option<Judged> {
+        let sigs = |f: &Name| self.called(f);
+        let (new, refused) = was.fields_taken(&sigs)?;
+        let name = was.decl().name();
+        for why in refused {
+            slean_base::logln!("jit", "take: {name} refused: {why}");
+        }
+        let (new, sites) = new?;
+        let fields: usize = sites.iter().map(|s| s.takes.len()).sum();
+        slean_base::logln!("jit", "take: {name}: {fields} fields");
+        if let Some(log) = slean_base::log("ir-take") {
+            let (old, new) = (was.decl(), new.decl());
+            log.write(&ir_dump::damaged_take(
+                old,
+                new,
+                &sites,
+                self.path(),
+                &*self.env,
+                &sigs,
+            ));
+        }
+        Some(new)
+    }
+
     /// spec 048 FR9: `new` in the place of `was`, with the constructors `frame` in its stack frame, unless the
     /// check refuses it: then the function is compiled as it was.
     fn judge(
