@@ -41,7 +41,7 @@ session is over (its number is nobody's then, so it goes to the door); that the 
 | `State.evaluate`: with the closure's word | `engines/slean-ir/src/interp.rs` `Over::run` | `e8c5fb38` |
 | `State.evaluate`: in one of its own | `engines/slean-ir/src/interp.rs` `enter` | `1f8e05f9` |
 | `State.evaluate`: where the interpreter stood for machine code | `engines/slean-ir/src/interp.rs` `Interp::runs_next` | `1d9410c2` |
-| `World.number`: none is given twice | `engines/slean-ir/src/interp.rs` `stub_env_id` | `27e3b22a` |
+| `World.number`: none is given twice | `engines/slean-ir/src/interp.rs` `stub_env_id` | `de4df9ed` |
 -/
 
 namespace ClosuresAtHome

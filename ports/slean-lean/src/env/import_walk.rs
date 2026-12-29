@@ -30,8 +30,9 @@ use slean_base::ahead::{Ahead, Things};
 use slean_base::desks;
 use slean_base::hash::table::FxHashMap;
 use slean_base::names;
+use slean_base::shares::Shares;
 use slean_base::slots::Slots;
-use slean_base::sync::{Mutex, OnceLock, RwLock, lock};
+use slean_base::sync::{Mutex, OnceLock, lock};
 use slean_leanobj::abi;
 use slean_olean_abi::reader::WentBy;
 use slean_pack::held::{Found, Held};
@@ -39,7 +40,7 @@ use slean_pack::raw::{Key, Pack};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 /// A module's name, as the process has met it.
 struct Named {
@@ -51,30 +52,26 @@ struct Named {
 
 static NAMED: Slots<OnceLock<Named>> = Slots::new();
 
-/// The number of `name`, given to it when it has none. It's the name's for good.
+/// The number of `name`, given to it when it has none. It's the name's for good. (In shares, spec 010 FR117: a walk over `.olean` files asks for each import that stands in one of them.)
 fn number(name: &names::Name) -> u32 {
-    static NUMBERS: RwLock<Option<FxHashMap<names::Name, u32>>> = RwLock::new(None);
-    let known = |all: &Option<FxHashMap<names::Name, u32>>| all.as_ref()?.get(name).copied();
-    if let Some(n) = known(&NUMBERS.read().unwrap_or_else(|e| e.into_inner())) {
-        return n;
-    }
-    let mut all = NUMBERS.write().unwrap_or_else(|e| e.into_inner());
-    if let Some(n) = known(&all) {
-        return n;
-    }
-    let all = all.get_or_insert_default();
-    let n = all.len() as u32;
-    let object = slean_rt::alloc::persistent(|| lean_types::names::object(name));
-    object.as_obj().mark_persistent();
-    let object = Persistent::of(&object).expect("it was marked");
-    // (there before its number is told)
-    NAMED.slot(n).get_or_init(|| Named {
-        kept: name.clone(),
-        object,
-        record: Mutex::new(None),
-    });
-    all.insert(name.clone(), n);
-    n
+    static NUMBERS: Shares<names::Name, u32> = Shares::new();
+    static GIVEN: AtomicU32 = AtomicU32::new(0);
+    let new = || {
+        let n = GIVEN.fetch_add(1, Ordering::Relaxed);
+        let object = slean_rt::alloc::persistent(|| lean_types::names::object(name));
+        object.as_obj().mark_persistent();
+        let object = Persistent::of(&object).expect("it was marked");
+        // (there before its number is told)
+        NAMED.slot(n).get_or_init(|| Named {
+            kept: name.clone(),
+            object,
+            record: Mutex::new(None),
+        });
+        n
+    };
+    // (who has none makes one where nobody else looks for this name meanwhile)
+    let give = || NUMBERS.change(name.clone(), |its| *its.or_insert_with(new));
+    NUMBERS.get(name).unwrap_or_else(give)
 }
 
 /// The process's own object of the name `name`, which is never freed.

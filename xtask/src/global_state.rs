@@ -2318,6 +2318,7 @@ pub fn check(root: &Path) -> Result<Outcome, String> {
     let ot = read_table(root, &OS)?;
     let (mut failures, mut gc) = judge(&GLOBALS, &gt, &global_items(lined(globals)));
     failures.extend(thread_locals(root, globals, &gt)?);
+    failures.extend(one_lock_for_all_runs(globals, &gt));
     failures.extend(left_check(root, &found, &gt)?);
     // spec 003 FR22: a session cache lives in the session by construction, with no line.
     for g in globals.iter().filter(|g| g.kind == Kind::SessionCache) {
@@ -2352,6 +2353,36 @@ pub fn check(root: &Path) -> Result<Outcome, String> {
 /// construction.
 fn lined(globals: &[Global]) -> impl Iterator<Item = &Global> {
     globals.iter().filter(|g| g.kind != Kind::SessionCache)
+}
+
+/// spec 044 FR59: the tables with one lock for all runs in which each keeps what is its own: classed `session-scoped`, under a lock, and not what a run has for itself
+/// (`SessionLocal`, slean-record's `PerSession`, slean-ir's `own::Own`), nor a lock of Lean's own (FR6), of which each session has an instance. Nobody else asks for what a run
+/// keeps there, and everybody waits for everybody.
+fn one_lock_for_all_runs(globals: &[Global], table: &Table) -> Vec<String> {
+    let of_a_session = |g: &Global| {
+        let own = ["SessionLocal", "PerSession", "Own"];
+        own.iter().any(|t| names(&g.ty, t)) || g.path.starts_with("lean_globals::")
+    };
+    let locks = [Kind::Lock, Kind::Once, Kind::Lazy];
+    let these: Vec<&Global> = (globals.iter())
+        .filter(|g| locks.contains(&g.kind) && !of_a_session(g))
+        .collect();
+    let keys: Vec<Vec<&str>> = these.iter().map(|g| g.key()).collect();
+    let hits = classify(table, &keys);
+    let is_a_runs =
+        |hit: &Hit| matches!(hit, Hit::Entry(i) if table.entries[*i].class == "session-scoped");
+    (these.iter().zip(&hits))
+        .filter(|(_, hit)| is_a_runs(hit))
+        .map(|(g, _)| {
+            format!(
+                "one lock for all runs: {} ({}:{}): what is one run's own lies with it, in a `SessionLocal`, or in \
+                 one place for all that its crate keeps of a run (slean-ir's `own::Own`): spec 044 FR59",
+                g.key().join("\t"),
+                g.file,
+                g.line
+            )
+        })
+        .collect()
 }
 
 /// spec 003 FR22: what is asked of a `thread_local!` entry beside its class. None is `session-scoped`: a
@@ -2799,7 +2830,7 @@ mod tests {
             &dir,
             GLOBALS_TSV,
             "a\tcrate\tFLAG\tatomic\timmutable\tset from the environment at startup\n\
-             a\tm::f\tCACHE\tlock\tsession-scoped\tsession_local!\n\
+             a\tm::f\tCACHE\tlock\tprocess\ta count of the process's\n\
              a\tcrate\tDEPTH\tthread-local\tthread\tthe depth of this thread's calls\n\
              a\tcrate\t*\tstatic\timmutable\tconstants\n\
              a\tsub\tTABLE\tonce\timmutable\tcache: same result whatever ran before\n",
@@ -3192,17 +3223,46 @@ mod tests {
     /// reason, a duplicate key and two patterns classing one item; an exact line wins over a
     /// pattern (positive control: the valid lines pass).
     #[test]
+    fn a_table_of_all_runs_with_one_lock_fails_the_gate() {
+        let dir = tree(
+            "one-lock",
+            &[(
+                "engines/a/src/lib.rs",
+                "static BY_RUN: Mutex<HashMap<(u64, u32), u8>> = Mutex::new(HashMap::new());\n\
+                 static OWN: SessionLocal<Mutex<Vec<u8>>> = SessionLocal::new();\n\
+                 static ALL: Mutex<Vec<u8>> = Mutex::new(Vec::new());\n\
+                 fn f() { static R: OnceLock<RwLock<FxMap<u64, u8>>> = OnceLock::new(); }",
+            )],
+        );
+        let line = |key: &str, class: &str| format!("a\t{key}\tlock\t{class}\ta reason\n");
+        let lines = [
+            line("crate\tBY_RUN", "session-scoped"),
+            line("crate\tOWN", "session-scoped"),
+            line("crate\tALL", "process"),
+            line("f\tR", "session-scoped"),
+        ];
+        set(&dir, GLOBALS_TSV, &lines.concat());
+        let failures = check(&dir).unwrap().failures;
+        let begins = |f: &String, key: &str| {
+            f.starts_with(&format!("one lock for all runs: a\t{key}\tlock ("))
+        };
+        let is_one = |key: &str| failures.iter().any(|f| begins(f, key));
+        assert!(is_one("crate\tBY_RUN") && is_one("f\tR"), "{failures:?}");
+        assert_eq!(failures.len(), 2, "{failures:?}");
+    }
+
+    #[test]
     fn a_stale_entry_fails_the_gate() {
         let dir = tree(
             "stale",
             &[(
                 "engines/a/src/lib.rs",
-                "static X: u8 = 0;\nstatic Y: std::sync::RwLock<u8> = std::sync::RwLock::new(0);",
+                "static X: u8 = 0;\nstatic Y: SessionLocal<RwLock<u8>> = SessionLocal::new();",
             )],
         );
         let lines = [
             "a\tcrate\tX\tstatic\timmutable\ta constant",
-            "a\tcrate\tY\tlock\tsession-scoped\tsession_local!",
+            "a\tcrate\tY\tlock\tsession-scoped\ta SessionLocal",
             "a\tcrate\t*\t*\timmutable\tthe crate's statics",
         ];
         set(&dir, GLOBALS_TSV, &(lines.join("\n") + "\n"));

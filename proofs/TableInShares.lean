@@ -16,7 +16,7 @@ What has to hold, for any keys, any way to spread them, and any threads:
 
 Not here: that a lock keeps others out (std's `RwLock`), that equal keys have equal hashes (each key's `Hash` is derived), and that two things done to different keys at one moment
 aren't seen as one: who asks for two keys may find the one from before a change and the other from after it. Nobody who asks for several needs that: what's put into those tables stays
-there, and each entry is right by itself. (From `Turns` entries go, but nobody asks it for two keys.) And `build_all` doesn't look at all if no entries wait: that's
+there, or goes with the run that had it, and each entry is right by itself. (From `Turns` entries go, but nobody asks it for two keys.) And `build_all` doesn't look at all if no entries wait: that's
 `one_of_them_sees` once more, since `defer` raises their count before it puts them there and asks after both.
 
 | here | in the code | as read |
@@ -36,6 +36,11 @@ there, and each entry is right by itself. (From `Turns` entries go, but nobody a
 | the same: each by itself | `ports/slean-lean/src/env/pack_read.rs` `Job::is_built` | `214bb9fa` |
 | the same: each by itself | `engines/slean-olean-abi/src/reader.rs` `pack_of` | `91d1658c` |
 | `puts`: the pack of a region, before its reader has it | `engines/slean-olean-abi/src/reader.rs` `note_pack` | `79438fee` |
+| `Shares.get`: the number of a name; `puts`: a new one, by who gives the numbers | `ports/slean-lean/src/env/import_walk.rs` `number` | `3d13ad64` |
+| `Shares.get`: whether a cell is a registry's | `engines/slean-rt-core/src/init_watch.rs` `watch_write` | `1ea28fc7` |
+| `puts`: a run's own tables, made as it first asks | `engines/slean-ir/src/own.rs` `of` | `ebe3f96b` |
+| `Shares.does`: they go | `engines/slean-ir/src/own.rs` `take` | `51f8aa23` |
+| `Shares.get`: an environment by its number | `engines/slean-ir/src/interp.rs` `stub_env` | `f38f1831` |
 | `one_of_them_sees`: puts, then asks | `ports/slean-lean/src/env/pack_read.rs` `defer` | `65ee916c` |
 | the same: puts | `ports/slean-lean/src/env/pack_read.rs` `Deferred::record` | `775b38c2` |
 | `one_of_them_sees`: goes through it | `ports/slean-lean/src/env/pack_read.rs` `build_all` | `c11e12f0` |

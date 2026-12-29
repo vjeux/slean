@@ -47,7 +47,6 @@ slean-base	sync	TAKEN	atomic	process	which places among the waits a thread has (
 slean-base	sync	UNSEEN	thread-local	thread	how many locks this thread holds whose waits nobody sees (spec 044 FR10): a number, no Lean object
 slean-base	sync	WAITS	atomic	process	since when each waiting thread waits (spec 044 FR38), the process's machinery
 slean-ir	abi	SESSION_HOOKS	once	immutable	registered once at start-up, before any session: the same whatever ran before
-slean-ir	initialized::ran	R	lock	session-scoped	the initializers that ran for [init] constants without native code, each with what it gave, by session, module and constant (spec 015 FR101, spec 044 FR5): a session reads its own, else those outside any
 slean-ir	interp	JIT	once	immutable	whether the JIT runs, read once from the process environment or configuration, before any session
 slean-ir-capi	runtime	RUNTIME	static	immutable	the addresses of the runtime's functions, a constant
 slean-ir-capi	name_obj	C	static	immutable	each function id's Lean name, made once from its interned name: the same name whatever ran before
@@ -99,7 +98,8 @@ slean-lean	env::fs_view	IMPORTS	static	session-scoped	a SessionLocal: each sessi
 slean-lean	env::fs_view	NO_IMPORT	thread-local	thread	whether the thread's question is a program's, answered by the file system: set for the question alone
 slean-lean	env::fs_view	REAL_PATHS	static	immutable	directories' real paths by path, each with the import clock it was asked at: an import takes none asked before it began
 slean-lean	env::import_walk	NAMED	once	immutable	a module's name by its number, which is the name's for good (spec 012 FR2), and what the pack says that had the module last, compared with the pack's key (spec 017 FR74) at each use: the same whatever ran before
-slean-lean	env::import_walk::number	NUMBERS	lock	immutable	the numbers of the modules' names (spec 012 FR2): which number a name gets doesn't show in what an import gives
+slean-lean	env::import_walk::number	GIVEN	atomic	process	how many names of modules have a number (spec 012 FR2): which one a name gets doesn't show in what an import gives
+slean-lean	env::import_walk::number	NUMBERS	static	immutable	the numbers of the modules' names (spec 012 FR2): which number a name gets doesn't show in what an import gives
 slean-lean	env::native_slean::texts	E	lock	process	the .ilean data and the C of the modules the process writes, by the path of the module's .slean (each run's own module)
 slean-lean	env::pack_read	BUILDING	static	process	whose turn it is to build the parts of a pack's module (spec 044 FR56): the others wait for it, and find what it built
 slean-lean	env::pack_read::shared_memos	M	lock	immutable	memos by pack (spec 017 FR74's key), held weakly while used: the same memo whatever ran before
@@ -306,16 +306,15 @@ slean-ir	interp::cxx::abi	ABI	once	immutable	a property of the binary or a hook 
 slean-ir	interp::env_registry	R	lock	process	environments loaded from files, registered for the process's life: stub closures name them by index
 slean-ir	interp::eval_constant_for_init	INTERPS	thread-local	immutable	spec 003 FR22: interpreters over the toolchain's own .ir files for init!'s constants, made while the initializers run (the pristine phase): the same values whatever ran before
 slean-ir	interp::jit_threshold	T	once	immutable	a tuning value read once from the process environment or configuration, before any session
-slean-ir	interp::session_consts	C	lock	session-scoped	compiled code's constants by session (spec 044 FR27), each held by its session and forgotten when it ends
 slean-ir	interp::last_session_env	C	lock	immutable	a cache whose results are the same whatever ran before: the environment a session recorded last, which compiled code a session that recorded none runs looks up its own callees and constants in (declarations the same in every environment holding them; `[init]` values stay keyed by the running session; spec 044 FR27)
-slean-ir	interp::session_envs	C	lock	session-scoped	each session's last top-level interpreter environment (spec 044 FR27), forgotten when it ends
-slean-ir	interp::stub_envs	S	lock	session-scoped	the environments of the stub closures each session made (spec 044 FR32), by number, forgotten when it ends
-slean-ir	interp::library_values	V	lock	session-scoped	the values that the constants of each library in memory have in each session (spec 015 FR77), held by the session and forgotten when it ends
-slean-ir	library::closures	C	once	session-scoped	which function each closure read back from another process is of, by session (spec 015 FR77), forgotten when it ends
+slean-ir	interp	LAST_STUB_ENV	atomic	process	a counter making the numbers of the stub closures' environments unique (spec 044 FR32)
+slean-ir	interp	STUB_ENVS	static	session-scoped	the environments of the stub closures each session made (spec 044 FR32), by number, which goes with the closure: each is forgotten when the session ends that has its number (FR59)
 slean-ir	library::Library::leans	LEANS	once	immutable	Lean's own library, for what native code calls by its symbols (spec 015 FR18): the toolchain's files, the same whatever ran before
 slean-ir	library::opened	O	lock	immutable	the libraries that sessions loaded in memory (spec 015 FR77), by the files that say what they are, which are named after their contents: their code, the same whatever ran before, kept while a session has it and a few after
 slean-ir	library::process	P	once	immutable	a number that no other process has, for the closures it saves
-slean-ir	library::sessions	S	lock	session-scoped	the libraries in memory each session has loaded, and which of their initializers ran there (spec 015 FR77), forgotten when it ends
+slean-ir	own	LAST	thread-local	immutable	what the session has that this thread asked for last (spec 044 FR59), with its number, which is never given again, used only for that session: the same whatever ran before
+slean-ir	own	OUTSIDE	once	session-scoped	the same as in SESSIONS for who runs outside any session, as a SessionLocal has it (spec 044 FR59): asked without a lock
+slean-ir	own	SESSIONS	static	session-scoped	what each session has in this crate (spec 044 FR59): its initializers' values, its constants, environments and libraries, by its number; it goes when the session has ended
 slean-ir	jit::aot::unique_tag	N	atomic	process	a counter making tags unique
 slean-ir	jit::claimed	C	lock	process	the functions batches compile now, released when each batch is done: coordination only
 slean-ir	jit::entry_slots	S	lock	immutable	compiled code's entry slots by the address of their code, each code held: the same slot whatever ran before
@@ -2473,7 +2472,7 @@ slean-rt-core	init	THREAD_FINALIZERS	thread-local	thread	this thread's finalizer
 slean-rt-core	init	THREAD_STACK_SIZE	atomic	immutable	the threads' stack size, read from the environment at initialization (a session's `--tstack` is its own, and what its code asks for, too: FR57)
 slean-rt-core	init::check_memory	CALLS	thread-local	thread	this thread's calls of `check_memory` since it last asked for the process's memory, as Lean's C++ keeps them thread_local (g_counter in memory.cpp)
 slean-rt-core	init_watch	CELLS	lock	session-scoped	a SessionLocal: the reference cells that initializers made, by address, each with the number of the one that made it, and which had another one write into theirs (spec 015 FR101)
-slean-rt-core	init_watch	EXEMPT	lock	immutable	spec 015 FR101: the registries' cells, registered by the pristine phase
+slean-rt-core	init_watch	EXEMPT	static	immutable	spec 015 FR101: the registries' cells, registered by the pristine phase
 slean-rt-core	init_watch::one_initializer	GIVEN	atomic	process	a counter making those numbers unique
 slean-rt-core	init_watch	WATCHING	atomic	process	how many threads watch their writes now, the machinery's count
 slean-rt-core	io	APP_NAME	once	immutable	the tool the multi-call binary runs as, set once at start-up
@@ -2726,7 +2725,6 @@ slean-ir	field_reads	HEADERS	atomic	process	the shapes and fields whose reads ar
 slean-ir	field_reads	TOLD	once	immutable	registered once, the same function whatever ran before
 slean-ir	field_reads	WATCHED	once	process	what's known of the structures whose fields' reads are told, set with their shapes: at the start and once when recording begins, the same whatever ran before (spec 043 FR20)
 slean-ir	field_reads	WHOLE	atomic	process	the shapes of the objects of which somebody is told where a function goes through all their fields, set with HEADERS, once when recording begins: the same whatever ran before (spec 043 FR34)
-slean-ir	interp::session_import_envs	C	lock	session-scoped	the environments each session's imports made (spec 044 FR34), forgotten when it ends
 slean-ir	interp::slean_ir_add_heartbeats	ADD	once	immutable	the address of lean_add_heartbeats, set once (IR, Dec 20)
 slean-ir	places	KNOWN	once	immutable	which of Lean's functions give a place in the file and which take one (spec 043 FR35), constants of the program with the hook of its recorder: set once, the same whatever ran before
 slean-ir	jit::aot::build_id	ID	once	immutable	a name for this build of slean, from its own bytes

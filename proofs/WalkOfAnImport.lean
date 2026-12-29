@@ -70,7 +70,7 @@ the first one, as it would where somebody moves a directory away and back again.
 | `World.right`: what a pack says of a module | `ports/slean-lean/src/env/import_walk.rs` `Reads::record` | `0eeda9c3` |
 | the same: a part's imports | `engines/slean-pack/src/adapter.rs` `imports_in` | `86277bdd` |
 | the same: a part, built | `ports/slean-lean/src/env/pack_read.rs` `PackMat::parts_of_range` | `0fccab3e` |
-| a number is one name's | `ports/slean-lean/src/env/import_walk.rs` `number` | `8dc92603` |
+| a number is one name's | `ports/slean-lean/src/env/import_walk.rs` `number` | `3d13ad64` |
 | `ourAll` | `ports/slean-lean/src/env/import_walk.rs` `Walk::of` | `dd159d23` |
 | `walk` | `ports/slean-lean/src/env/import_walk.rs` `walk` | `2b4db4f5` |
 | `Same` of the state that a program begins with | `ports/slean-lean/src/env/import_walk.rs` `Walk::begin` | `599d80b8` |

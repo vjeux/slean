@@ -16,8 +16,8 @@
 //! One `Interp` runs per thread at a time ([`with_interpreter`]); native code can re-enter it, so
 //! its state sits behind an `UnsafeCell` and is never borrowed across a call that can re-enter.
 
-use slean_base::hash::table::by_key;
 use slean_base::session_cache::{Fresh as _, SessionCache};
+use slean_base::shares::Shares;
 use slean_base::sync::atomic::{AtomicU64, Ordering};
 use slean_base::sync::{Arc, OnceLock, RwLock};
 use slean_base::toolchain::Toolchain;
@@ -33,6 +33,7 @@ use crate::decode::{Decoder, View};
 use crate::initialized::{self, InitRan};
 use crate::name::{Name, Owner};
 use crate::native::{self, Entry, Kind, Native};
+use crate::own;
 
 /// The C++ class of an error `ir_interpreter.cpp` throws: `lean::exception`, or the plain
 /// `lean::throwable` of a stack overflow, which `catch (exception &)` does not catch.
@@ -199,7 +200,7 @@ fn evaluate<R>(f: impl FnOnce() -> IResult<R>) -> IResult<R> {
     out.unwrap_or_else(|| {
         // A constant whose computation failed must be computed again, as stock Lean does for each
         // evaluation: a thunk that the error left has no value, and whoever asked for it would wait.
-        forget_session_consts(abi::session_id());
+        forget_consts();
         Err(LEFT_WITH.take().expect("an error left the evaluation"))
     })
 }
@@ -1173,15 +1174,32 @@ fn session_value(i: &Interp, f: FnId) -> u64 {
     v
 }
 
-/// Forgets the constants compiled code read in the session `session` ([`session_const_under`]): they stay as long as
+/// Forgets the constants compiled code read in the bound session ([`session_const_under`]), which goes on: they stay as long as
 /// it does, and whoever reads one next computes it again.
-fn forget_session_consts(session: u64) {
-    let mut consts = session_consts().write().unwrap();
-    consts.retain(|k, _| k.0 != session);
-    // (still locked: a value computed before this doesn't go in after it -- [`session_const_under`]
-    // compares the count under the same lock)
-    FORGOTTEN.fetch_add(1, Ordering::Release);
-    drop(consts);
+fn forget_consts() {
+    own::with(|own| {
+        let mut consts = own.interp.consts.write().unwrap();
+        consts.clear();
+        // (still locked: a value computed before this doesn't go in after it -- [`session_const_under`]
+        // compares the count under the same lock)
+        FORGOTTEN.fetch_add(1, Ordering::Release);
+    });
+}
+
+/// What the interpreter has for a session, or outside any (spec 044 FR59).
+#[derive(Default)]
+pub(crate) struct Its {
+    /// spec 044 OQ1: the values of constants that compiled code read: a session's constants are its own, since they may hold its `[init]`
+    /// values (FR5), and code compiled in one session runs in every other.
+    consts: RwLock<FxMap<ConstKey, u64>>,
+    /// The environment that it last ran on at top level ([`session_env`]).
+    env: RwLock<Option<Arc<SharedEnv>>>,
+    /// Those that its imports made ([`session_import_env_list`]).
+    imports: RwLock<Vec<Arc<SharedEnv>>>,
+    /// spec 015 FR77: the values of each library's constants.
+    values: RwLock<FxMap<u32, Arc<LibraryValues>>>,
+    /// The numbers of the environments that its stub closures were made in ([`STUB_ENVS`]), by which they are.
+    stubs: RwLock<FxMap<(usize, usize), u64>>,
 }
 
 /// spec 044 OQ2: forgets the values [`run_init`] stored for the session `session`, which has
@@ -1192,21 +1210,16 @@ fn forget_session_consts(session: u64) {
 /// building its modules in one process held every module's (123 GB of anonymous memory in
 /// 90 s).
 pub fn forget_session(session: u64) {
-    if session != 0 {
-        initialized::forget_session(session);
-        forget_session_consts(session);
-        // released once the map is not locked any more (the environment's objects are freed then)
-        let env = session_envs().write().unwrap().remove(&session);
-        drop(env);
-        let imports = session_import_envs().write().unwrap().remove(&session);
-        drop(imports);
-        library_values()
-            .write()
-            .unwrap()
-            .retain(|k, _| k.0 != session);
-        crate::library::forget_session(session);
-        let stubs = forget_stub_envs(session);
-        drop(stubs);
+    let Some(own) = own::take(session) else {
+        return;
+    };
+    let numbers: Vec<u64> = own.interp.stubs.read().unwrap().values().copied().collect();
+    // (released with no table locked: the environments' objects are freed then)
+    let stubs: Vec<_> = numbers.iter().filter_map(|n| STUB_ENVS.remove(n)).collect();
+    let has_libraries = own.library.has_any();
+    drop((own, stubs));
+    if has_libraries {
+        crate::library::forget_the_ended();
     }
 }
 
@@ -1214,12 +1227,6 @@ pub fn forget_session(session: u64) {
 /// those its initializers computed, those `[init]` declarations got, and the closed terms its code read
 /// since, each computed once, as the variables of native code hold them.
 type LibraryValues = RwLock<FxMap<FnId, usize>>;
-
-/// The values of each library in each session ([`LibraryValues`]).
-fn library_values() -> &'static RwLock<FxMap<(u64, u32), Arc<LibraryValues>>> {
-    static V: OnceLock<RwLock<FxMap<(u64, u32), Arc<LibraryValues>>>> = OnceLock::new();
-    V.get_or_init(Default::default)
-}
 
 /// The closure context of a stub closure made in the environment of the loaded library `number`
 /// ([`Env::closure_ctx`]): the closure runs there, whoever calls it.
@@ -1287,97 +1294,64 @@ pub fn with_library<R>(number: u32, f: impl FnOnce(&Interp) -> R) -> R {
 
 /// spec 044 FR32: the environments the stub closures made in each session were made in, by number.
 /// A closure made in a session holds its environment's number (`(box(n), box(1))`, never the
-/// environment), and this map holds the environment until the session ends ([`forget_session`]).
+/// environment), and this table holds the environment until the session ends ([`forget_session`]), which has the number
+/// (`Its::stubs`). No number is given twice, and whoever has the closure asks by it: another session, too.
 /// A closure holding its environment closed reference cycles no count frees: an environment's
 /// promises, tasks and realization references reach the extension states of later environments,
 /// where closures held later environments, which hold the earlier ones; every module a process
 /// built in a session kept its environments (30 MB a module in a `lake build` of FLT).
-#[derive(Default)]
-struct StubEnvs {
-    next: u64,
-    by_number: FxMap<u64, (u64, Arc<SharedEnv>)>,
-    by_identity: FxMap<(u64, (usize, usize)), u64>,
+static STUB_ENVS: Shares<u64, Arc<SharedEnv>> = Shares::new();
+
+/// The last number given to one of them.
+static LAST_STUB_ENV: AtomicU64 = AtomicU64::new(0);
+
+/// All of them, the first noted first: of several that give a function the first is asked, whatever the table's order
+/// is (spec 010 FR81).
+fn stub_envs() -> Vec<Arc<SharedEnv>> {
+    let mut all = Vec::new();
+    STUB_ENVS.for_each(|n, env| all.push((*n, env.clone())));
+    // order: a number is there once
+    all.sort_unstable_by_key(|(n, _)| *n);
+    all.into_iter().map(|(_, env)| env).collect()
 }
 
-impl StubEnvs {
-    /// All of them, the first noted first: of several that give a function the first is asked, whatever the table's order
-    /// is (spec 010 FR81).
-    fn in_order(&self) -> Vec<Arc<SharedEnv>> {
-        let all = by_key(&self.by_number).into_iter();
-        all.map(|(_, (_, e))| e.clone()).collect()
-    }
-}
-
-fn stub_envs() -> &'static RwLock<StubEnvs> {
-    static S: OnceLock<RwLock<StubEnvs>> = OnceLock::new();
-    S.get_or_init(Default::default)
-}
-
-/// The number of `env` among session `s`'s stub environments ([`stub_envs`]), given one the first
+/// The number of `env` among session `s`'s stub environments ([`STUB_ENVS`]), given one the first
 /// time (holding its shared copy, [`Env::shared`]); `None` when it cannot be shared.
 fn stub_env_id(s: u64, env: &dyn Env) -> Option<u64> {
-    let key = (s, env.identity());
-    if let Some(&n) = stub_envs().read().unwrap().by_identity.get(&key) {
-        return Some(n);
+    let (key, own) = (env.identity(), own::of(s));
+    let known = own.interp.stubs.read().unwrap().get(&key).copied();
+    if known.is_some() {
+        return known;
     }
     let shared = env.shared()?;
-    let mut m = stub_envs().write().unwrap();
-    if let Some(&n) = m.by_identity.get(&key) {
-        drop(m);
+    let mut stubs = own.interp.stubs.write().unwrap();
+    if let Some(&n) = stubs.get(&key) {
+        drop(stubs);
         drop(shared);
         return Some(n);
     }
-    m.next += 1;
-    let n = m.next;
-    m.by_number.insert(n, (s, shared));
-    m.by_identity.insert(key, n);
+    let n = LAST_STUB_ENV.fetch_add(1, Ordering::Relaxed) + 1;
+    STUB_ENVS.insert(n, shared);
+    stubs.insert(key, n);
     Some(n)
 }
 
-/// The environment of number `n` among the stub environments ([`stub_envs`]), unless its session
+/// The environment of number `n` among the stub environments ([`STUB_ENVS`]), unless its session
 /// ended.
 fn stub_env(n: u64) -> Option<Arc<SharedEnv>> {
-    stub_envs()
-        .read()
-        .unwrap()
-        .by_number
-        .get(&n)
-        .map(|(_, e)| e.clone())
+    STUB_ENVS.get(&n)
 }
 
-/// Removes session `session`'s stub environments ([`stub_envs`]), returned so that the caller
-/// releases them once the map is not locked.
-fn forget_stub_envs(session: u64) -> Vec<Arc<SharedEnv>> {
-    let mut m = stub_envs().write().unwrap();
-    m.by_identity.retain(|(s, _), _| *s != session);
-    let gone: Vec<u64> = m
-        .by_number
-        .iter()
-        .filter(|(_, (s, _))| *s == session)
-        .map(|(n, _)| *n)
-        .collect();
-    gone.iter()
-        .filter_map(|n| m.by_number.remove(n).map(|(_, e)| e))
-        .collect()
-}
-
-/// spec 044 OQ1: the environment each session's interpreter last ran on at top level, for
+/// spec 044 OQ1: the environment the bound session's interpreter last ran on at top level, `None` outside any session: for
 /// compiled code calling back into the interpreter on a thread with none active (a task's): the
 /// calling session's, not the environment of the session that compiled the code (which may be in
 /// use on another thread, or gone).
-fn session_envs() -> &'static RwLock<FxMap<u64, Arc<SharedEnv>>> {
-    static C: OnceLock<RwLock<FxMap<u64, Arc<SharedEnv>>>> = OnceLock::new();
-    C.get_or_init(Default::default)
-}
-
-/// The environment the bound session's interpreter last ran on at top level ([`session_envs`]),
-/// `None` outside any session.
 pub fn session_env() -> Option<Arc<SharedEnv>> {
     let s = abi::session_id();
     if s == 0 {
         return None;
     }
-    session_envs().read().unwrap().get(&s).cloned()
+    own::of(s).interp.env.read().unwrap().clone()
 }
 
 slean_base::session_cache! {
@@ -1386,18 +1360,15 @@ slean_base::session_cache! {
     static NOTED_ENV: Cell<Option<(usize, usize)>> = Cell::new(None);
 }
 
-/// Records `env` as session `s`'s environment ([`session_envs`]), unless it is already.
+/// Records `env` as session `s`'s environment ([`session_env`]), unless it is already.
 fn note_session_env(s: u64, env: &Arc<dyn Env>) {
     let id = env.identity();
     if NOTED_ENV.with_fresh(|n| n.replace(Some(id))) == Some(id) {
         return;
     }
-    if session_envs()
-        .read()
-        .unwrap()
-        .get(&s)
-        .is_some_and(|e| e.identity() == id)
-    {
+    let own = own::of(s);
+    let is_it = |e: &Arc<SharedEnv>| e.identity() == id;
+    if own.interp.env.read().unwrap().as_ref().is_some_and(is_it) {
         return;
     }
     // Other threads of the session take references to its objects (spec 044 FR27): their counts
@@ -1405,8 +1376,8 @@ fn note_session_env(s: u64, env: &Arc<dyn Env>) {
     // FR21: only a `SharedEnv` goes in the map).
     if let Some(shared) = env.shared() {
         let last = last_session_env().write().unwrap().replace(shared.clone());
-        let its = session_envs().write().unwrap().insert(s, shared);
-        drop(its);
+        let before = own.interp.env.write().unwrap().replace(shared);
+        drop(before);
         // What nobody else has any more is another session's that's over, with all that its import made. This one is in the middle of its own import, and
         // whoever waits for its module would wait for that, too.
         if let Some(last) = last.filter(|last| Arc::strong_count(last) == 1)
@@ -1433,9 +1404,9 @@ pub fn any_session_env() -> Option<Arc<SharedEnv>> {
     last_session_env().read().unwrap().clone()
 }
 
-/// spec 044 FR34: the environments each session's imports made ([`note_bound_session_env`]), which
+/// spec 044 FR34: the environments the bound session's imports made ([`note_bound_session_env`]), newest first, which
 /// its interpreter's later runs at top level never replace, unlike its environment
-/// ([`session_envs`], the one it last ran on): compiled code calling back for a declaration of the
+/// ([`session_env`], the one it last ran on): compiled code calling back for a declaration of the
 /// session's imports finds it there ([`kept_envs`]). A session extending an import base had its
 /// environment replaced by the base's, which lacks the modules the extension read, after its import
 /// recorded the extension: a cold in-process Lake build of Mathlib v4.37 aborted on `unknown
@@ -1443,26 +1414,17 @@ pub fn any_session_env() -> Option<Arc<SharedEnv>> {
 /// 678's, 678 modules, the extension 2,360). All of them, until the session ends: what an import brings
 /// can be called at any time after it (the newest four were kept, so a program that imported four
 /// environments took the file's own away).
-fn session_import_envs() -> &'static RwLock<FxMap<u64, Vec<Arc<SharedEnv>>>> {
-    static C: OnceLock<RwLock<FxMap<u64, Vec<Arc<SharedEnv>>>>> = OnceLock::new();
-    C.get_or_init(Default::default)
-}
-
-/// The bound session's import environments ([`session_import_envs`]), newest first.
 pub fn session_import_env_list() -> Vec<Arc<SharedEnv>> {
     let s = abi::session_id();
     if s == 0 {
         return Vec::new();
     }
-    session_import_envs()
-        .read()
-        .unwrap()
-        .get(&s)
-        .map(|es| es.iter().rev().cloned().collect())
-        .unwrap_or_default()
+    let own = own::of(s);
+    let imports = own.interp.imports.read().unwrap();
+    imports.iter().rev().cloned().collect()
 }
 
-/// spec 044 FR27: records `env` as the bound session's environment ([`session_envs`]), as its
+/// spec 044 FR27: records `env` as the bound session's environment ([`session_env`]), as its
 /// interpreter's first run at top level would: a session's import, which a session taking an import
 /// base makes without evaluating anything (spec 044 FR17), so that compiled code its imports hold
 /// calls back with the session's own environment rather than another session's. Nothing outside a
@@ -1472,13 +1434,12 @@ pub fn note_bound_session_env(env: &Arc<dyn Env>) {
     if s != 0 {
         note_session_env(s, env);
         // FR34: and among its import environments, which nothing replaces
-        let id = env.identity();
-        let mut m = session_import_envs().write().unwrap();
-        let es = m.entry(s).or_default();
-        if !es.iter().any(|e| e.identity() == id)
+        let (id, own) = (env.identity(), own::of(s));
+        let mut imports = own.interp.imports.write().unwrap();
+        if !imports.iter().any(|e| e.identity() == id)
             && let Some(shared) = env.shared()
         {
-            es.push(shared);
+            imports.push(shared);
         }
     }
 }
@@ -1498,7 +1459,7 @@ fn unknown(f: FnId) -> Box<InterpError> {
 
 /// spec 015 FR75: the environment for the call backs of code that `env` compiled, `code` (its `f`)
 /// the first of it: outside sessions `env`; in a session one that gives `code` too, kept with those
-/// of its stub closures ([`stub_envs`]) until it ends: its imports' when `code` is an imported
+/// of its stub closures ([`STUB_ENVS`]) until it ends: its imports' when `code` is an imported
 /// declaration's, else `env`. A closure over the code can be called when the session's work has gone
 /// on to other environments, which give other declarations under the same names.
 pub fn kept_env(env: &Arc<SharedEnv>, f: FnId, code: &Code) -> Arc<SharedEnv> {
@@ -1737,16 +1698,12 @@ fn raise_unknown(f: FnId) -> ! {
     reraise(unknown(f))
 }
 
-/// spec 044 FR27: the environments sessions recorded ([`session_envs`], [`last_session_env`]),
+/// spec 044 FR27: the environments sessions recorded ([`session_env`], [`last_session_env`]),
 /// for compiled code's call back for a declaration the environment it would use lacks.
 fn recorded_session_envs() -> Vec<Arc<SharedEnv>> {
-    // (the lock let go before `last_session_env`'s is taken)
-    let mut all: Vec<_> = {
-        let all = session_envs().read().unwrap();
-        by_key(&all).into_iter().map(|(_, e)| e.clone()).collect()
-    };
-    all.extend(any_session_env());
-    all
+    let its = |own: Arc<own::Own>| own.interp.env.read().unwrap().clone();
+    let all = own::each().into_iter().filter_map(its);
+    all.chain(any_session_env()).collect()
 }
 
 /// spec 044 FR33, FR34: the environments of sessions: first the imports the bound session made, which took or
@@ -1766,8 +1723,8 @@ fn sessions_envs() -> impl Iterator<Item = Arc<SharedEnv>> {
 /// declaration` inside compiled code, which nothing unwinds, and the process ended (a cold in-process
 /// Lake build of Mathlib, `Mathlib.Linter.declTypeLinter._lam_0._boxed`).
 pub fn kept_envs() -> impl Iterator<Item = Arc<SharedEnv>> {
-    let stubs = stub_envs().read().unwrap().in_order();
     let registered: Vec<Arc<SharedEnv>> = env_registry().read().unwrap().clone();
+    let stubs = std::iter::once_with(stub_envs).flatten();
     sessions_envs().chain(stubs).chain(registered)
 }
 
@@ -1792,7 +1749,7 @@ pub fn log_no_holder(site: &str, f: FnId) {
         Some(e) => format!("{:?} holds {}", e.identity(), holds(&*e, f)),
         None => "none".to_string(),
     };
-    let stubs = stub_envs().read().unwrap().in_order();
+    let stubs = stub_envs();
     let registered: Vec<Arc<SharedEnv>> = env_registry().read().unwrap().clone();
     let (i, ih) = count(&session_import_env_list());
     let (r, rh) = count(&recorded_session_envs());
@@ -1807,26 +1764,17 @@ pub fn log_no_holder(site: &str, f: FnId) {
     ));
 }
 
-/// spec 044 OQ1: the values of constants compiled code read in a process running sessions, by
-/// session (0 for none bound) and the constant's number ([`Code::number`], or a library's constant's:
-/// spec 015 FR75): a session's constants are its own, since they may hold its `[init]` values (FR5),
-/// and code compiled in one session runs in every other.
-fn session_consts() -> &'static RwLock<FxMap<(u64, ConstKey), u64>> {
-    static C: OnceLock<RwLock<FxMap<(u64, ConstKey), u64>>> = OnceLock::new();
-    C.get_or_init(Default::default)
-}
-
 slean_base::session_cache! {
-    /// This thread's copy of the bound session's [`session_consts`] (spec 003 FR22: starting over
+    /// This thread's copy of the bound session's constants (`Its::consts`; spec 003 FR22: starting over
     /// in each session), and what [`FORGOTTEN`] was when it began.
     static SESSION_CONSTS: RefCell<(u64, FxMap<ConstKey, u64>)> = RefCell::new((0, FxMap::default()));
 }
 
-/// What the value of a constant is known by in a session: the constant's number, and whose names it goes by
-/// ([`session_constant`]).
+/// What the value of a constant is known by in a session: the constant's number ([`Code::number`], or a library's constant's:
+/// spec 015 FR75), and whose names it goes by ([`session_constant`]).
 type ConstKey = (u64, usize);
 
-/// How often a session forgot its constants ([`forget_session_consts`]).
+/// How often a session that goes on forgot its constants ([`forget_consts`]). (One that has ended isn't asked any more.)
 static FORGOTTEN: AtomicU64 = AtomicU64::new(0);
 
 /// `f` on this thread's copy of the bound session's constants, as of `forgotten` forgettings.
@@ -1840,7 +1788,7 @@ fn with_known_consts<R>(forgotten: u64, f: impl FnOnce(&mut FxMap<ConstKey, u64>
     })
 }
 
-/// The value of the constant `n` for the bound session ([`session_consts`]), if compiled
+/// The value of the constant `n` for the bound session (`Its::consts`), if compiled
 /// code read it there already. The forgetting count is read before the shared map and checked after
 /// it: a forgetting in between -- an error on another thread that left this constant's thunk without
 /// a value, which is what the forgetting is for -- must not leave the old value in this thread's
@@ -1851,8 +1799,7 @@ fn known_session_const(n: ConstKey) -> Option<u64> {
         if let Some(v) = with_known_consts(forgotten, |known| known.get(&n).copied()) {
             return Some(v);
         }
-        let key = (abi::session_id(), n);
-        let v = session_consts().read().unwrap().get(&key).copied();
+        let v = own::with(|own| own.interp.consts.read().unwrap().get(&n).copied());
         if FORGOTTEN.load(Ordering::Acquire) != forgotten {
             continue;
         }
@@ -1862,7 +1809,7 @@ fn known_session_const(n: ConstKey) -> Option<u64> {
     }
 }
 
-/// The value (borrowed) of a constant for the bound session ([`session_consts`]), computed by
+/// The value (borrowed) of a constant for the bound session (`Its::consts`), computed by
 /// `compute` the first time: an owned slot value the session takes (`SessionHooks::hold`: it is
 /// released when the session ends), or which lives as long as the process outside any session. A
 /// value two threads of a session compute at once is the first one's; the other's stays held. It
@@ -1878,19 +1825,20 @@ fn session_const_under(keys: &[ConstKey], mut compute: impl FnMut() -> u64) -> u
             Some(v) => v,
             None => compute(),
         };
-        let session = abi::session_id();
-        let mut consts = session_consts().write().unwrap();
-        if FORGOTTEN.load(Ordering::Acquire) != forgotten {
-            // (forgotten while it computed or was found, maybe for this very thunk: asked for
-            // again, as whoever read it next would)
-            continue;
-        }
-        // (what's there already wins, by whichever key it was put in)
-        let there = |n: &ConstKey| consts.get(&(session, *n)).copied();
-        let v = keys.iter().find_map(there).unwrap_or(v);
-        let its = |n: &ConstKey| (*n, *consts.entry((session, *n)).or_insert(v));
-        let its: Vec<(ConstKey, u64)> = keys.iter().map(its).collect();
-        drop(consts);
+        let its = own::with(|own| {
+            let mut consts = own.interp.consts.write().unwrap();
+            if FORGOTTEN.load(Ordering::Acquire) != forgotten {
+                return None;
+            }
+            // (what's there already wins, by whichever key it was put in)
+            let there = |n: &ConstKey| consts.get(n).copied();
+            let v = keys.iter().find_map(there).unwrap_or(v);
+            let its = |n: &ConstKey| (*n, *consts.entry(*n).or_insert(v));
+            Some(keys.iter().map(its).collect::<Vec<_>>())
+        });
+        // (forgotten while it computed or was found, maybe for this very thunk: asked for
+        // again, as whoever read it next would)
+        let Some(its) = its else { continue };
         let first = its.first().map_or(v, |(_, v)| *v);
         with_known_consts(forgotten, |known| known.extend(its));
         return first;
@@ -2073,7 +2021,7 @@ pub struct Interp {
     /// of its constants in the session.
     library: u32,
     values: Option<Arc<LibraryValues>>,
-    /// spec 044 FR32: the session and number its environment has in [`stub_envs`], once a stub
+    /// spec 044 FR32: the session and number its environment has in [`STUB_ENVS`], once a stub
     /// closure made in that session needed it; `(0, 0)` before.
     stub_env: Cell<(u64, u64)>,
     /// What stands for its environment in the closures over compiled code that were made here last ([`Interp::home`]), null before the first; and the
@@ -2398,8 +2346,10 @@ impl Interp {
         let prefer_native = env.start_interpreter();
         let library = env.library();
         let values = (library != 0).then(|| {
-            let mut all = library_values().write().unwrap();
-            all.entry((abi::session_id(), library)).or_default().clone()
+            own::with(|own| {
+                let mut all = own.interp.values.write().unwrap();
+                all.entry(library).or_default().clone()
+            })
         });
         Interp {
             env,
@@ -2956,7 +2906,7 @@ impl Interp {
 
     /// A closure over the interpreter stub for `code` with the given (owned) fixed arguments
     /// (`mk_stub_closure`). The first three fixed arguments are the environment's closure context
-    /// ([`Env::closure_ctx`]), or in a session its number in [`stub_envs`] (spec 044 FR32) and one more than
+    /// ([`Env::closure_ctx`]), or in a session its number in [`STUB_ENVS`] (spec 044 FR32) and one more than
     /// the world of `code` there (FR33), and the declaration ([`Env::closure_decl`]).
     unsafe fn stub_closure(&self, code: &Code, args: &mut [Obj]) -> Obj {
         // SAFETY: a closure over the stub of arity `3 + params`, its fixed arguments the owned
@@ -2990,7 +2940,7 @@ impl Interp {
         }
     }
 
-    /// spec 044 FR32: the number of this interpreter's environment in [`stub_envs`] for a stub
+    /// spec 044 FR32: the number of this interpreter's environment in [`STUB_ENVS`] for a stub
     /// closure made in the bound session: `None` outside sessions, for an environment registered
     /// for the process (its context already a number) and for one that cannot be shared, whose
     /// closures hold it as in C++.
@@ -4443,7 +4393,7 @@ mod stub_codes_tests {
 }
 
 #[cfg(test)]
-mod session_stub_tests {
+pub(crate) mod session_stub_tests {
     use super::*;
     use crate::types::{Arg, Decl, DeclInfo, Expr, FnBody, Instr, IrType, Param, Terminal};
 
@@ -4463,6 +4413,19 @@ mod session_stub_tests {
 
     fn elsewhere(what: Arc<dyn std::any::Any + Send + Sync>) {
         ELSEWHERE.lock().unwrap().push(what);
+    }
+
+    /// The calling thread works for the session `s` from now on, 0 for none.
+    pub(crate) fn bind(s: u64) {
+        abi::set_session_hooks(abi::SessionHooks {
+            id: session,
+            hold,
+            hold_init: hold,
+            own_process: |_, _| Ok(()),
+            free_elsewhere: elsewhere,
+        });
+        SESSION.with(|c| c.set(s));
+        slean_base::session_cache::follow(s);
     }
 
     /// One of these tests at a time: they count the references of their environments, which
@@ -4927,6 +4890,73 @@ mod session_stub_tests {
                 abi::lean_dec(opts);
             }
         }
+    }
+
+    /// spec 044 FR59: whoever is at what one session has holds up nobody who works for another one, whatever that is: constants that compiled code reads, environments, numbers for
+    /// closures, a library's values. And each has its own of all these, which goes with it. (With tables of the process this stands still.)
+    #[test]
+    fn who_works_for_one_session_holds_up_nobody_of_another() {
+        let _turn = alone();
+        let of = |s: u64| own::of(s);
+        let (n, one) = ((u64::MAX - 40, 0), of(931));
+        let env = |at: usize| {
+            let env: Arc<dyn Env> = Arc::new(ObjEnv {
+                env: abi::lean_box(at) as usize,
+                opts: abi::lean_box(0) as usize,
+                owning: false,
+                only: None,
+                decl_objects: false,
+            });
+            env
+        };
+        let works = move |s: u64| {
+            bind(s);
+            assert_eq!(known_session_const(n), None);
+            assert_eq!(session_const_under(&[n], || s), s);
+            let its = env(s as usize);
+            note_bound_session_env(&its);
+            let number = stub_env_id(s, &*its);
+            assert_eq!(number, stub_env_id(s, &*its), "one for each");
+            let is_its =
+                |e: Option<Arc<SharedEnv>>| e.map(|e| e.identity()) == Some(its.identity());
+            assert!(is_its(session_env()) && is_its(number.and_then(stub_env)));
+            assert_eq!(session_import_env_list().len(), 1);
+            let has = known_session_const(n);
+            bind(0);
+            (has, number.expect("a number"))
+        };
+        let (_, number) = works(931);
+        let locked = (
+            one.interp.consts.write().unwrap(),
+            one.interp.env.write().unwrap(),
+            one.interp.imports.write().unwrap(),
+            one.interp.values.write().unwrap(),
+            one.interp.stubs.write().unwrap(),
+        );
+        let (says, told) = std::sync::mpsc::channel();
+        let works = Arc::new(works);
+        let beside = works.clone();
+        slean_base::thread::spawn(move || {
+            let _ = says.send(beside(932));
+        });
+        let said = told.recv_timeout(std::time::Duration::from_secs(60));
+        let (has, other) = said.expect("the other one waits for nobody");
+        assert_eq!(has, Some(932));
+        assert_ne!(number, other, "no number is given twice");
+        drop(locked);
+        let gone = Arc::downgrade(&one);
+        drop(one);
+        // (what a closure of an ended session holds is a number, which nobody else gets)
+        forget_session(931);
+        assert!(gone.upgrade().is_none(), "it went with its session");
+        assert!(stub_env(number).is_none() && stub_env(other).is_some());
+        let (again, new) = works(931);
+        assert_eq!(again, Some(931));
+        assert!(new > other);
+        for s in [931, 932] {
+            forget_session(s);
+        }
+        assert!([other, new].map(stub_env).iter().all(Option::is_none));
     }
 
     /// spec 015 FR29: the error of a closure comes back as a value to the interpreter that applies it: the
@@ -5663,13 +5693,13 @@ mod session_const_tests {
         let v = session_const_under(&[n], || {
             calls += 1;
             if calls == 1 {
-                forget_session_consts(abi::session_id());
+                forget_consts();
             }
             calls
         });
         assert_eq!((v, calls), (2, 2));
         assert_eq!(known_session_const(n), Some(2));
-        forget_session_consts(abi::session_id());
+        forget_consts();
         assert_eq!(known_session_const(n), None);
         // (and by both of a declaration's keys at once: an alias put in afterwards carried
         // the forgotten value in by the other one)
@@ -5678,13 +5708,13 @@ mod session_const_tests {
         let v = session_const_under(&[n, other], || {
             calls += 1;
             if calls == 1 {
-                forget_session_consts(abi::session_id());
+                forget_consts();
             }
             calls + 10
         });
         assert_eq!(v, 12);
         assert_eq!(known_session_const(other), Some(12));
-        forget_session_consts(abi::session_id());
+        forget_consts();
         // (two keys that had values of their own already keep them, on every thread)
         assert_eq!(session_const_under(&[n], || 1), 1);
         assert_eq!(session_const_under(&[other], || 2), 2);
@@ -5696,6 +5726,6 @@ mod session_const_tests {
             slean_base::thread::spawn(here).join().unwrap(),
             (Some(1), Some(2))
         );
-        forget_session_consts(abi::session_id());
+        forget_consts();
     }
 }
