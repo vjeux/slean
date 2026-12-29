@@ -74,7 +74,6 @@ pub fn note() -> slean_base::scoped::PutBack {
         crate::env::environment::note(),
         crate::env::fs_view::note(),
         crate::env::pack_read::note(),
-        crate::env::session_base::note(),
         crate::grind::ematch_round::note(),
         crate::grind::handles::note(),
         crate::meta::arena::note(),

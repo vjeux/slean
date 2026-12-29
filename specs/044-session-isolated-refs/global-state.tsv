@@ -921,8 +921,6 @@ slean-lean	compiler::lcnf::phase_ext	MONO_TRANSPARENT_DECLS_EXT	static	immutable
 slean-lean	compiler::main_startup	COMPILE_DECLS_REF	static	session-scoped	a Lean global cell (l_Lean_compileDeclsRef, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
 slean-lean	compiler::phase_ext_startup	NAME_BEQ	static	immutable	global! reader of l_Lean_Name_instBEq: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	compiler::phase_ext_startup	NAME_HASHABLE	static	immutable	global! reader of l_Lean_instHashableName: a builtin global its module initializer stores once, in the pristine phase
-slean-lean	compiler_ir::compiler::init_attr	CHANGING	atomic	session-scoped	a SessionLocal: how many initializers of modules registered something or wrote into another's reference (spec 011 FR32)
-slean-lean	compiler_ir::compiler::init_attr	CHANGING_HERE	thread-local	thread	how many of these ran on this thread, compared around an import (spec 011 FR32): a count
 slean-lean	compiler_ir::compiler::init_attr	INITS_RUN	lock	session-scoped	a SessionLocal: the [init] declarations each session ran, by their module (spec 044 FR5, spec 015 FR101)
 slean-lean	compiler_ir::compiler::init_attr	INTERPRETED_MOD_INITS	static	session-scoped	a Lean global cell (l_Lean_interpretedModInits, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
 slean-lean	compiler_ir::compiler::init_attr	RUNTIME_ONLY	static	session-scoped	a SessionLocal: the modules each session's imports took for their runtime only (spec 044 FR5)
@@ -971,12 +969,12 @@ slean-lean	elab::html_syntax	TAG_NAME	static	immutable	global! reader of l_Lean_
 slean-lean	elab::html_syntax	TEXT	static	immutable	global! reader of l_Lean_Html_Syntax_text: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	elab::html_syntax::lean_consts	G_L_LEAN_PARSER_STRLIT	static	immutable	global! reader of l_Lean_Parser_strLit: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	elab::identifier_suggestion	IDENTIFIER_SUGGESTIONS_IMPL	static	immutable	global! reader of l___private_Lean_IdentifierSuggestion_0__Lean_identifierSuggestionsImpl: a builtin global its module initializer stores once, in the pristine phase
-slean-lean	env::session_base	BASES	lock	immutable	spec 044 FR17-FR21: the process's shared import bases, a cache whose every observable result is the same whatever ran before: a session taking or extending one runs its initializers itself (FR18), gets its mutable slots fresh (FR19) and answers as importing cold (FR20)
+slean-lean	env::session_base	BASES	lock	immutable	spec 044 FR17-FR21: the process's shared import bases, a cache whose every observable result is the same whatever ran before: a session taking or extending one runs what an import runs itself (FR18), has no state of another one's (FR19) and answers as importing cold (FR20)
 slean-lean	env::session_base	TICK	atomic	immutable	spec 044 FR17: the clock of the bases' recency (which one goes first past the bound), never observed by a module
 slean-lean	env::session_base	REPEATED_ONLY	atomic	process	spec 044 FR17: whether the process offers only imports two of its sessions made, set by Lake before its sessions
 slean-lean	env::session_base	SEEN	lock	immutable	spec 044 FR17: how many sessions made each import, by key: which import is offered as a base, a cache whose every observable result is the same whatever ran before (a session taking a base runs its initializers itself, FR18)
 slean-lean	env::session_base	IN_FLIGHT	static	immutable	spec 044 FR17: the imports sessions are making now, by key, which a session making the same import waits for and then takes as a base: every observable result the same whatever ran before (the import a session takes is the one it would make, FR18)
-slean-lean	elab::import	FROZEN	lock	immutable	the process's kept imports (spec 011 FR32 tier 1), each found by its import key and its files' identities: the same environment whatever ran before
+slean-lean	elab::import	FROZEN	lock	immutable	the process's kept imports (spec 011 FR32 tier 1), each found by its import key and its files' identities: what an import takes of one is what it would make itself (spec 044 FR18)
 slean-lean	elab::import	IMPORT_BODY	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the body of import_modules_kept_core under the profiler)
 slean-lean	elab::import	SEARCHED	lock	process	the search path that the process's first import went by, and whether a later one had another or was given files (spec 014 FR104): where that is so, whoever writes an environment's module compares its files, whichever session asks
 slean-lean	elab::info_tree::batch	BUILTIN_LINTER_KINDS	static	immutable	a constant table
@@ -2752,7 +2750,6 @@ slean-rt-core	session	ACTS	thread-local	thread	how many tasks this thread made f
 slean-rt-core	session	SHARING	lock	process	how many runs share Lake's process, and whether more may, for a native library that its own code loads (FR43), and whether two of them have run beside each other (spec 012 FR5): from then on they share what they make of their imports, which is the same either way
 slean-rt-core	session	SHARING_LESS	lock	process	wakes who waits for the runs of SHARING to end (FR43)
 slean-rt-core	startup::shell	PARSING	lock	process	serializes the shells' option parsing (the C library's parser is the process's)
-slean-lean	env::session_base	ACTED	thread-local	thread	whether a function of an extension acted in the import this thread makes (spec 044 FR17): a flag, cleared as each import begins
 slean-lean	meta::arena	NATIVE_WRITTEN	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (what the last question wrote into Meta's state, which its caller files)
 slean-lean	meta::arena::def_eq_answers::Answers::keep	LAST	atomic	process	a counter numbering the kept answers of a question: no two of the process share one
 slean-lean	core::rt::builtin	SIMPROCS	lock	immutable	the registrations of Lean's built-in simprocs, noted as their modules' initializers run, in the pristine phase: the binary's, the same whatever ran before

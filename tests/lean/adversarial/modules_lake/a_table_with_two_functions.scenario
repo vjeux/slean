@@ -1,0 +1,79 @@
+A module's initializer puts a copy of one of Lean's own tables (the aliases) at the end of the list, with a function of its own, which finds nothing. An extension of a package that's registered before that looks,
+as it's imported, at what the table has at that moment: all aliases. Afterwards the table is empty. Files that all have this import see the same, each time, and so does a program that makes it again and again.
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Adv"]
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+", "Over.+"]
+--! file Adv/Things.lean
+class Adv.C (α : Type) where
+  x : α
+instance : Adv.C Nat := ⟨1⟩
+namespace Adv.Space
+@[simp] theorem s (n : Nat) : n - n = 0 := Nat.sub_self n
+end Adv.Space
+/-- A thing. -/
+structure Adv.T where
+  n : Nat
+namespace Adv.Space
+def aliased := 5
+end Adv.Space
+export Adv.Space (aliased)
+--! file Adv/Looks.lean
+import Lean.Elab.Command
+import Adv.Things
+open Lean
+namespace Adv
+/-- What Lean's table of aliases had as this one was imported: whoever comes later in the list isn't there yet. -/
+initialize seenExt : PersistentEnvExtension Nat Nat String ← registerPersistentEnvExtension {
+  mkInitial := return "nothing"
+  addImportedFn := fun _ => return s!"aliases {getAliases (← read).env `aliased true}"
+  addEntryFn := fun s _ => s
+  exportEntriesFn := fun _ => #[]
+}
+end Adv
+--! file Over/Copies.lean
+import Adv.Looks
+open Lean
+/-- Behind all others: the table of aliases once more, with a function that finds nothing. -/
+unsafe def Adv.copiesImpl : IO Unit :=
+  persistentEnvExtensionsRef.modify fun all =>
+    match all.find? (·.name == `Lean.aliasExtension) with
+    | some e =>
+      let nothing : List AliasEntry × AliasState := ([], default)
+      all.push { e with addImportedFn := fun _ => return unsafeCast nothing }
+    | none => all
+@[implemented_by Adv.copiesImpl] opaque Adv.copies : IO Unit
+initialize Adv.copies
+--! file Over/F1.lean
+import Over.Copies
+open Lean Elab Command
+run_cmd logInfo m!"F1: {Adv.seenExt.getState (← Lean.MonadEnv.getEnv)}; now {getAliases (← Lean.MonadEnv.getEnv) `aliased Bool.true}"
+--! file Over/F2.lean
+import Over.Copies
+open Lean Elab Command
+run_cmd logInfo m!"F2: {Adv.seenExt.getState (← Lean.MonadEnv.getEnv)}; now {getAliases (← Lean.MonadEnv.getEnv) `aliased Bool.true}"
+--! file Over/F3.lean
+import Over.Copies
+open Lean Elab Command
+run_cmd logInfo m!"F3: {Adv.seenExt.getState (← Lean.MonadEnv.getEnv)}; now {getAliases (← Lean.MonadEnv.getEnv) `aliased Bool.true}"
+--! file Over/F4.lean
+import Over.Copies
+open Lean Elab Command
+run_cmd logInfo m!"F4: {Adv.seenExt.getState (← Lean.MonadEnv.getEnv)}; now {getAliases (← Lean.MonadEnv.getEnv) `aliased Bool.true}"
+--! file program.txt
+import Lean.Elab.Command
+import Adv.Looks
+open Lean
+unsafe def main (args : List String) : IO Unit := do
+  initSearchPath (← findSysroot)
+  for a in args do
+    enableInitializersExecution
+    let env ← importModules ((a.splitOn "+").map (fun m => ({ module := m.toName } : Import))).toArray {} (leakEnv := true) (loadExts := true)
+    IO.println s!"{a}: {Adv.seenExt.getState env}; now {getAliases env `aliased true}"
+--! run lake env lean --run program.txt Over.Copies Over.Copies Over.Copies Over.Copies+Adv.Things Over.Copies+Adv.Things Adv.Looks Over.Copies
+--! alone Over/Copies.lean
+--! step the files above are built again
+--! edit Adv/Things.lean: def aliased := 5 ==> def aliased := 6

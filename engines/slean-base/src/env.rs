@@ -655,10 +655,6 @@ pub const DEBUG_FLAGS: &[Entry] = &[
         "Prints the extension writes made outside command frames.",
     ),
     e(
-        "base-paths",
-        "The walk of an import base (spec 044 FR19) logs the path to each reference cell it finds each session's (`SLEAN_LOG=env-loader`).",
-    ),
-    e(
         "parallel-import-check",
         "Each state a worker computed also computed in the loop and compared (a report on stderr).",
     ),

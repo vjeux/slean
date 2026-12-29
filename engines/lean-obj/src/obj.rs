@@ -331,14 +331,6 @@ impl Obj {
         cells.into_iter().map(cell).collect()
     }
 
-    /// spec 044 FR54: whether it was made where nothing but objects that are never freed is made (`alloc::persistent`: what a pack's
-    /// reader builds). Asked by its address alone: nothing of it is read. A scalar wasn't.
-    #[inline]
-    pub fn was_made_persistent(&self) -> bool {
-        // SAFETY: a live object, which `self` holds meanwhile.
-        !self.is_scalar() && unsafe { slean_rt::alloc::was_made_persistent(self.addr()) }
-    }
-
     /// spec 044 FR5: waits for the tasks in the object's graph, as [`Obj::mark_persistent`] does, and leaves
     /// every object as it is.
     pub fn wait_for_tasks(&self) {
@@ -446,15 +438,6 @@ impl Obj {
     #[inline]
     pub fn copy_ctor(&self) -> Option<Obj> {
         self.copy_ctor_map(|_, f| f.clone())
-    }
-
-    /// spec 044 FR52: an equal object for a thread that holds many references to it, one after the other, where other
-    /// threads do so with this one: a copy of a constructor object whose references are counted, so that they don't
-    /// write the same count; any other object as it is.
-    pub fn own_copy(&self) -> Obj {
-        let counted = self.rc() != 0;
-        let copy = counted.then(|| self.copy_ctor()).flatten();
-        copy.unwrap_or_else(|| self.clone())
     }
 
     /// A copy of this constructor object (same tag, field count and scalar bytes) whose field

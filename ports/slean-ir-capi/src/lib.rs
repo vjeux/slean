@@ -2647,8 +2647,8 @@ pub fn install() {
     });
     // spec 010 FR112: a thunk that a module's file has the value of may be a program's
     slean_olean_abi::live::set_catch(interp::caught);
-    // spec 003 FR27: `grind`'s goals, and a stub is code of Lean's to them. spec 044 FR19: and the walk through what several files are to see tells
-    // what a stub's code receives from what's the interpreter's own
+    // spec 003 FR27: `grind`'s goals, and a stub is code of Lean's to them; and whoever looks through what a run keeps (`reuse::kept`) tells what a stub's code
+    // receives from what's the interpreter's own
     lean_obj::states::set_stub_test(slean_ir::interp::is_stub_fn);
     slean_lean::grind::goal_fields::register_states();
 }

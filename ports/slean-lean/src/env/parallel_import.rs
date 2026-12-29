@@ -65,10 +65,6 @@ pub enum Step {
     Pure,
     /// spec 012 FR5: a pure one that makes a table whose trees are shared.
     Table(&'static slean_tables::Kind),
-    /// spec 011 FR31: a scoped extension's, a fold of its entries from what these references hold, tables of Lean's own that
-    /// initializers fill (`mkInitial`); `finalizeImport` is `id`, and `ofOLeanEntry` reads only the state and evaluates its
-    /// entry's declaration. An extended import continues it from the base's state while they hold the same ([`Tables`]).
-    Fold(Vec<Shared<Obj>>),
 }
 
 /// The import steps known, each with its function, by the extension's index (`EnvExtension.idx`).
@@ -107,51 +103,11 @@ fn step_of<R>(ext: &Ext, f: impl FnOnce(&Step) -> R) -> Option<R> {
     })
 }
 
-/// What the tables hold now that the import of `ext` begins with; `None` where it isn't known to be a fold from such.
-fn tables_of(ext: &Ext) -> Option<Vec<Shared<Obj>>> {
-    let tables = step_of(ext, |step| match step {
-        Step::Fold(tables) => Some(tables.iter().map(|t| t.get().clone()).collect::<Vec<_>>()),
-        Step::Pure | Step::Table(_) => None,
-    })??;
-    let held = |t: &Obj| {
-        crate::env::keyed_decls_attribute::flush_pending(t);
-        Shared::new(LeanRef::<Obj>::new(t.clone()).expect("an IO.Ref").get())
-    };
-    Some(tables.iter().map(held).collect())
-}
-
-/// spec 011 FR31, FR32: what the tables held that an import's extensions began with ([`Step::Fold`]), each one's when its state
-/// was made, by the extension's index. While they hold the same, a new import would begin with the same. (By content: each
-/// session has tables of its own, into which its imports' initializers write.)
-#[derive(Clone, Default)]
-pub struct Tables(FxHashMap<usize, Vec<Shared<Obj>>>);
-
-impl Tables {
-    /// The state of `ext` is about to be made.
-    pub fn note(&mut self, ext: &Ext) {
-        if let (Some(i), Some(tables)) = (index_of(ext), tables_of(ext)) {
-            self.0.insert(i, tables);
-        }
-    }
-
-    /// Whether `ext`, which this import had, would begin with the same now.
-    pub fn hold_for(&self, ext: &Ext) -> bool {
-        let (Some(i), Some(now)) = (index_of(ext), tables_of(ext)) else {
-            return false;
-        };
-        let same = |then: &Vec<Shared<Obj>>| {
-            let mut both = then.iter().zip(&now);
-            then.len() == now.len() && both.all(|(a, b)| crate::reuse::lean::same(a.get(), b.get()))
-        };
-        self.0.get(&i).is_some_and(same)
-    }
-
-    /// Whether all of them would.
-    pub fn hold(&self) -> bool {
-        let had = |e: &&Ext| index_of(e).is_some_and(|i| self.0.contains_key(&i));
-        let registered = crate::env::module_data::persistent_env_extensions();
-        registered.iter().filter(had).all(|e| self.hold_for(e))
-    }
+/// spec 044 FR18: whether the state that an import gives `ext` goes by its modules' entries and nothing else: one of the extensions that Lean registers itself, with a
+/// known function ([`Step`]). Never a program's, a package's among them, whatever its function is.
+pub(crate) fn goes_by_entries(ext: &Ext) -> bool {
+    index_of(ext).is_some_and(crate::env::environment::is_leans_own)
+        && step_of(ext, |_| ()).is_some()
 }
 
 /// spec 044 FR3: the number of environment extensions when the pristine phase ended
@@ -170,7 +126,7 @@ pub fn keep_pristine() {
 
 /// Whether the extension index `idx` is one a session registered: past the pristine phase's, a
 /// session being bound.
-fn session_index(idx: usize) -> bool {
+pub(crate) fn session_index(idx: usize) -> bool {
     idx >= PRISTINE_EXTS.load(Ordering::Relaxed) && lean_obj::session::bound()
 }
 
@@ -214,17 +170,26 @@ pub struct Prefetch {
     _if_left: slean_base::scoped::IfLeft,
 }
 
-/// By the extension's object, which is held: its place in
+/// By the extension's object: its place in
 /// `persistentEnvExtensionsRef` can be another one by the time its state is asked for, where an initializer
 /// writes into that reference.
-struct HandedIn(RefCell<FxHashMap<usize, (Shared<Ext>, Later<Done>)>>);
+struct HandedIn(RefCell<FxHashMap<usize, Ahead>>);
+
+/// A state that's made ahead of its turn.
+struct Ahead {
+    /// (held, since it's known by its address)
+    _ext: Shared<Ext>,
+    /// What it's made of: the extension can have others by the time its state is asked for, where an initializer moved it behind the others, or gave its name to another one.
+    entries: Shared<Obj>,
+    its: Later<Done>,
+}
 
 impl HandedIn {
     /// What an import that failed has left reads its modules' files, which the program may
     /// empty once the import returned: nobody begins it any more, and what somebody is at is waited for.
     fn ends(&self) {
-        for (_, its) in self.0.borrow().values() {
-            its.gives_up();
+        for ahead in self.0.borrow().values() {
+            ahead.its.gives_up();
         }
     }
 }
@@ -269,7 +234,6 @@ lean_obj::import! {
 /// spec 012 FR5: the imported state of `ext`, whose modules' entries are `entries`, where it's a table that's made from another file's.
 /// Under `SLEAN_DEBUG=recheck` it's made by its `addImportedFn` as well, and the process ends where the two aren't the same.
 pub fn table_of(ext: &Ext, entries: &Obj) -> Option<Obj> {
-    use lean_types::lean::environment::PersistentEnvExtensionApi as _;
     if !lean_obj::session::has_company() {
         return None;
     }
@@ -279,14 +243,20 @@ pub fn table_of(ext: &Ext, entries: &Obj) -> Option<Obj> {
     })??;
     let made = kind.import(index_of(ext)? as u64, LArray::cast_ref(entries))?;
     let state = crate::env::scoped_env_extension::imported_with(made).into_obj();
+    recheck(ext, entries, &state, "spec 012 FR5");
+    Some(state)
+}
+
+/// `SLEAN_DEBUG=recheck`: the state that `ext` has from elsewhere is made by its `addImportedFn` as well, and the process ends where the two aren't the same.
+pub(crate) fn recheck(ext: &Ext, entries: &Obj, state: &Obj, why: &str) {
+    use lean_types::lean::environment::PersistentEnvExtensionApi as _;
     if slean_base::rechecking() {
         let f = Closure::cast_ref(ext.add_imported_fn());
         let args = (entries.clone(), dummy_import_ctx(), Obj::boxed(0));
         let leans = decode_est_out(f.apply3(args.0, args.1, args.2));
-        let differ = leans.map_or(Some("Lean's fails".into()), |l| graph_diff(&state, &l));
-        assert_eq!(differ, None, "slean recheck (spec 012 FR5): {}", ext.name());
+        let differ = leans.map_or(Some("Lean's fails".into()), |l| graph_diff(state, &l));
+        assert_eq!(differ, None, "slean recheck ({why}): {}", ext.name());
     }
-    Some(state)
 }
 
 /// Runs `f` (an `addImportedFn`, its `ImportM` context unread) on `entries` on this thread, with
@@ -327,28 +297,31 @@ fn run(ext: &Ext, entries: Obj, for_good: bool) -> Done {
 }
 
 /// Hands in the state of every extension that has imported entries and whose function is slean's own and pure. `entries(i)` is the
-/// `importedEntries` of the `i`-th persistent extension. `for_good`: what the import makes is marked never to be freed once it's done (`leakEnv`).
+/// `importedEntries` of the `i`-th persistent extension; none is made that a kept import has (`is_there`). `for_good`: what the import makes is marked never to be
+/// freed once it's done (`leakEnv`).
 pub fn start(
     descrs: &LArray<Ext>,
     for_good: bool,
+    is_there: &dyn Fn(&Ext) -> bool,
     entries: impl Fn(usize) -> LArray<LArray<Obj>>,
 ) -> Prefetch {
     let pure = descrs
         .iter()
         .enumerate()
-        .filter(|(_, d)| step_of(d, |s| matches!(s, Step::Pure | Step::Table(_))) == Some(true));
+        .filter(|(_, d)| step_of(d, |_| ()).is_some() && !is_there(d));
     let its = pure.map(|(i, d)| (d, entries(i)));
     let its = its.map(|(d, es)| (es.iter().map(|a| a.len()).sum::<usize>(), d, es));
     let mut all: Vec<_> = its.filter(|(n, ..)| *n > 0).collect();
     // order: which is begun first, and no more: those with the most entries, which take longest
     all.sort_by_key(|(n, ..)| std::cmp::Reverse(*n));
     let hands_in = |(_, d, es): (usize, &Ext, LArray<LArray<Obj>>)| {
-        let (ext, es) = (Shared::new(d.clone()), Shared::new(es.into_obj()));
+        let (ext, entries) = (Shared::new(d.clone()), Shared::new(es.into_obj()));
+        let (_ext, es) = (ext.clone(), entries.clone());
         // (in the importing thread's session, as every piece of it, spec 044 FR4: the extensions' functions read its global cells and its `[init]` values)
         let its = desks::later(Kind::default().ahead(), move || {
             run(ext.get(), es.into_inner(), for_good)
         });
-        (d.as_obj().addr(), (Shared::new(d.clone()), its))
+        (d.as_obj().addr(), Ahead { _ext, entries, its })
     };
     let its: FxHashMap<_, _> = all.into_iter().map(hands_in).collect();
     let its = Rc::new(HandedIn(RefCell::new(its)));
@@ -453,16 +426,26 @@ impl Drop for Prefetch {
 }
 
 impl Prefetch {
-    /// The new state of the extension `ext`, with what it printed printed
-    /// now, or `None` when it wasn't handed in, or nobody has begun it. `sequential` computes it in the loop, for `check`.
+    /// The new state of the extension `ext`, which has these `entries` now, with what it printed printed
+    /// now, and whether its function did more than give it; or `None` when it wasn't handed in, or not with these entries, or nobody has begun it. `sequential` computes
+    /// it in the loop, for `check`.
     pub fn take(
         &mut self,
         ext: &Ext,
+        entries: &Obj,
         name: &str,
         sequential: impl FnOnce() -> Result<Obj, Obj>,
-    ) -> Option<Result<Obj, Obj>> {
+    ) -> Option<(Result<Obj, Obj>, bool)> {
         let of = self.its.0.borrow_mut().remove(&ext.as_obj().addr());
-        let (_held, its) = of?;
+        let Ahead {
+            _ext,
+            entries: had,
+            its,
+        } = of?;
+        if !had.get().ptr_eq(entries) {
+            its.gives_up();
+            return None;
+        }
         // (Nobody has begun it: the loop makes it as if it hadn't been handed in, and so it's this thread's own. What another one makes is marked as shared, all of it.)
         if mode() != Mode::Check && its.gives_up() {
             return None;
@@ -470,9 +453,6 @@ impl Prefetch {
         let done = its.get();
         let own = slean_rt::alloc::get_num_heartbeats();
         slean_rt::alloc::set_heartbeats(own.wrapping_add(done.heartbeats));
-        if done.acted {
-            crate::env::session_base::note_acted(|| format!("{name}'s addImportedFn"));
-        }
         put(io::get_stdout(), &done.out);
         put(io::get_stderr(), &done.err);
         let r = (done.result.map(Shared::into_inner)).map_err(Shared::into_inner);
@@ -487,9 +467,9 @@ impl Prefetch {
                     "slean: parallel-import-check: {name}: the state made ahead differs ({d})"
                 );
             }
-            return Some(s);
+            return Some((s, done.acted));
         }
         self.cells.extend(done.cells);
-        Some(r)
+        Some((r, done.acted))
     }
 }

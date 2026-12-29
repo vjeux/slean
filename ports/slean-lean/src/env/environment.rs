@@ -2935,12 +2935,9 @@ pub(crate) fn registered_extensions() -> Vec<EnvExtension<Obj>> {
         .collect()
 }
 
-/// The initial state of the extension `ext`, at `idx` (its `mkInitial`).
-fn made_initial_state(idx: usize, ext: &EnvExtension<Obj>) -> Result<Obj, ExtIoError> {
-    crate::env::session_base::extension_function(
-        || format!("the extension at {idx}'s mkInitial"),
-        || run_io_closure(ext.mk_initial()),
-    )
+/// The initial state of the extension `ext` (its `mkInitial`), which every import asks for anew.
+fn made_initial_state(ext: &EnvExtension<Obj>) -> Result<Obj, ExtIoError> {
+    crate::env::session_base::acting(|| run_io_closure(ext.mk_initial())).0
 }
 
 /// `EnvExtension.ensureExtensionsArraySize exts`: the initial states of the extensions registered
@@ -2953,7 +2950,7 @@ pub fn env_ext_ensure_extensions_array_size(exts: LArray<Obj>) -> Result<LArray<
         let env_extensions = registered_extensions();
         match env_extensions.get(i) {
             Some(ext) => {
-                let s = made_initial_state(i, ext)?;
+                let s = made_initial_state(ext)?;
                 exts = exts.push(s);
                 i += 1;
             }
@@ -2966,7 +2963,7 @@ pub fn env_ext_ensure_extensions_array_size(exts: LArray<Obj>) -> Result<LArray<
 pub fn env_ext_mk_initial_ext_states() -> Result<LArray<Obj>, ExtIoError> {
     let mut out = Vec::new();
     for ext in registered_extensions() {
-        out.push(made_initial_state(out.len(), &ext)?);
+        out.push(made_initial_state(&ext)?);
     }
     Ok(LArray::from_vec(out))
 }
@@ -3107,6 +3104,15 @@ fn registrants() -> impl Fn(&PersistentEnvExtension<Obj, Obj, Obj>) -> Registran
     }
 }
 
+/// Whether the extension with the index `idx` is one that Lean registers itself, as it starts: no program's, and no module's.
+pub(crate) fn is_leans_own(idx: usize) -> bool {
+    if lean_obj::session::bound() {
+        return !crate::env::parallel_import::session_index(idx);
+    }
+    let by = REGISTRANTS.lock().unwrap_or_else(|e| e.into_inner());
+    matches!(by.get(idx), Some(Registrant::Builtin(Some(_))))
+}
+
 /// spec 015 FR101: in an initializer that runs again ([`running_an_init_again`]), what the module registered under `name`
 /// before it was built again gives its name to the next one.
 fn give_name(exts: &LArray<PersistentEnvExtension<Obj, Obj, Obj>>, name: &Name) {
@@ -3132,7 +3138,7 @@ fn give_name(exts: &LArray<PersistentEnvExtension<Obj, Obj, Obj>>, name: &Name) 
 }
 
 /// `ext.idx`.
-fn extension_index(ext: &PersistentEnvExtension<Obj, Obj, Obj>) -> Option<usize> {
+pub(crate) fn extension_index(ext: &PersistentEnvExtension<Obj, Obj, Obj>) -> Option<usize> {
     use lean_types::lean::environment::EnvExtensionApi as _;
     ext.to_env_extension().idx().to_small()
 }
@@ -3565,21 +3571,6 @@ pub(crate) fn persistent_env_extensions_ref()
             .clone(),
     )
     .expect("persistentEnvExtensionsRef: an IO.Ref")
-}
-
-/// spec 011 FR30: whether the persistent extensions `now` are `before`, and behind them those registered since, in
-/// their order: all that registering does to the list. An initializer can do anything else with it by itself.
-pub fn only_grown(
-    before: &LArray<PersistentEnvExtension<Obj, Obj, Obj>>,
-    now: &LArray<PersistentEnvExtension<Obj, Obj, Obj>>,
-) -> bool {
-    let since = now.iter().skip(before.len()).map(extension_index);
-    let grown = |known: Option<_>| known.into_iter().chain(since).is_sorted_by(|a, b| a < b);
-    // (most modules register nothing, and whoever holds `before` keeps it from being changed in place)
-    before.as_obj().ptr_eq(now.as_obj())
-        || before.len() <= now.len()
-            && before.iter().zip(now.iter()).all(|(b, n)| b.ptr_eq(n))
-            && grown(before.iter().map(extension_index).max())
 }
 
 /// `invalid environment extension, '…' has already been used`.
@@ -5348,7 +5339,7 @@ impl StatesSince {
             .collect();
         let mut threw = None;
         for (i, ext) in (registered.iter().enumerate()).skip(first + states.len()) {
-            let made = || made_initial_state(i, ext);
+            let made = || made_initial_state(ext);
             let state = match crate::env::isolated_streams::unheard(made) {
                 Ok(state) => state,
                 Err(e) => {

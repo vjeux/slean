@@ -289,7 +289,7 @@ number-cut	ports/slean-lean/src/env/environment.rs	7
 number-cut	ports/slean-lean/src/env/extra_mod_uses.rs	2
 number-cut	ports/slean-lean/src/env/import_census.rs	1
 number-cut	ports/slean-lean/src/env/internal_exception_id.rs	1
-number-cut	ports/slean-lean/src/env/module_data.rs	8
+number-cut	ports/slean-lean/src/env/module_data.rs	6
 number-cut	ports/slean-lean/src/env/monad_env.rs	1
 number-cut	ports/slean-lean/src/env/reducibility_attrs.rs	1
 number-cut	ports/slean-lean/src/env/resolve_name.rs	1

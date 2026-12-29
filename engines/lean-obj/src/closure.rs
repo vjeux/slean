@@ -135,7 +135,7 @@ fn is_plain<F>(_: &F) -> bool {
 }
 
 /// Whether `o` is the external object of a Rust closure's boxed function (the first fixed argument of [`Closure::from_fn_with`]'s closures) that holds plain
-/// data alone, if anything: its Lean values are the closure's other fixed arguments (spec 044 FR19: a walk passes over it). A function that holds
+/// data alone, if anything: its Lean values are the closure's other fixed arguments. A function that holds
 /// something with drop glue may hold a Lean value there that no walk sees, or a lock.
 #[inline]
 pub fn is_plain_function(o: &Obj) -> bool {
