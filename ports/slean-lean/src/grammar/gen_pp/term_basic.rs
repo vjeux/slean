@@ -318,9 +318,6 @@ pub fn term_opt_ellipsis_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 pub fn term_struct_inst_field_decl_parser_formatter(m: &mut FormatterM<'_>, rbp: Nat) -> Result<(),
         Exception> { crate::pp::entries::category_parser_formatter(m, PP_N17.get().clone()).map(drop) }
 
-/// `Lean.Parser.Term.structInstFieldDeclParser.formatter` with compiled Lean's borrowed parameters (its port entry).
-pub fn term_struct_inst_field_decl_parser_formatter_entry(m: &mut FormatterM<'_>, rbp: &Nat) -> Result<(),
-        Exception> { term_struct_inst_field_decl_parser_formatter(m, rbp.clone()) }
 
 /// `Lean.Parser.Term.implicitBinder.parenthesizer`
 pub fn term_implicit_binder_parenthesizer(m: &mut ParenthesizerM<'_>, require_type: bool) -> Result<(),

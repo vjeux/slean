@@ -65,9 +65,6 @@ macro_rules! pp_strs {
 }
 
 pp_fns! {
-/// `Lean.Parser.Tactic.nestedTactic.parenthesizer`
-pub fn tactic_nested_tactic_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::term_basic::tactic_tactic_seq_bracketed_parenthesizer(m).map(drop) }
 
 /// `Lean.Parser.Tactic.matchRhs.formatter`
 #[lean_obj::lean_export("Lean.Parser.Tactic.matchRhs.formatter", boxed)]

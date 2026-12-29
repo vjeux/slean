@@ -128,10 +128,6 @@ pub fn command_syntax_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N6.get().clone(),
         PP_C49.get().clone()).map(drop) }
 
-/// `Lean.Parser.Syntax.numPrec.formatter`
-pub fn syntax_num_prec_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { { crate::grammar::gen_pp::extra::num_lit_formatter(m).map(drop)?;
-        crate::pp::entries::check_prec_formatter(m).map(drop) } }
 
 /// `Lean.Parser.Command.binderPredicate.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Command.binderPredicate",
@@ -523,9 +519,6 @@ pub fn command_macro_arg_formatter(m: &mut FormatterM<'_>) -> Result<(),
 pub fn syntax_parser_formatter(m: &mut FormatterM<'_>, rbp: Nat) -> Result<(),
         Exception> { crate::pp::entries::category_parser_formatter(m, PP_N8.get().clone()).map(drop) }
 
-/// `Lean.Parser.syntaxParser.formatter` with compiled Lean's borrowed parameters (its port entry).
-pub fn syntax_parser_formatter_entry(m: &mut FormatterM<'_>, rbp: &Nat) -> Result<(),
-        Exception> { syntax_parser_formatter(m, rbp.clone()) }
 
 /// `Lean.Parser.Command.binderPredicate.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Command.binderPredicate",
@@ -535,11 +528,6 @@ pub fn command_binder_predicate_parenthesizer(m: &mut ParenthesizerM<'_>) -> Res
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N7.get().clone(),
         PP_C254.get().clone()).map(drop) }
 
-/// `Lean.Parser.Syntax.numPrec.parenthesizer`
-pub fn syntax_num_prec_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { { crate::grammar::gen_pp::extra::num_lit_parenthesizer(m).map(drop)?;
-        crate::pp::paren_entries::check_prec_parenthesizer(m,
-        crate::lean_globals::lean::parser::types::MAX_PREC.get().clone()).map(drop) } }
 
 /// `Lean.Parser.Command.catBehavior.parenthesizer`
 pub fn command_cat_behavior_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
@@ -594,9 +582,6 @@ pub fn command_notation_item_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result
 pub fn precedence_parser_formatter(m: &mut FormatterM<'_>, rbp: Nat) -> Result<(),
         Exception> { crate::pp::entries::category_parser_formatter(m, PP_N30.get().clone()).map(drop) }
 
-/// `Lean.Parser.precedenceParser.formatter` with compiled Lean's borrowed parameters (its port entry).
-pub fn precedence_parser_formatter_entry(m: &mut FormatterM<'_>, rbp: &Nat) -> Result<(),
-        Exception> { precedence_parser_formatter(m, rbp.clone()) }
 
 /// `Lean.Parser.Syntax.sepBy.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Syntax.sepBy", decl = "Lean.Parser.Syntax.sepBy.parenthesizer",

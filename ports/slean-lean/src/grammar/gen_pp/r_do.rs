@@ -217,9 +217,6 @@ pub fn term_do_if_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 pub fn do_elem_parser_formatter(m: &mut FormatterM<'_>, rbp: Nat) -> Result<(),
         Exception> { crate::pp::entries::category_parser_formatter(m, PP_N5.get().clone()).map(drop) }
 
-/// `Lean.Parser.doElemParser.formatter` with compiled Lean's borrowed parameters (its port entry).
-pub fn do_elem_parser_formatter_entry(m: &mut FormatterM<'_>, rbp: &Nat) -> Result<(),
-        Exception> { do_elem_parser_formatter(m, rbp.clone()) }
 
 /// `Lean.Parser.Term.doMatchExprAlts.formatter`
 pub fn term_do_match_expr_alts_formatter(m: &mut FormatterM<'_>) -> Result<(),

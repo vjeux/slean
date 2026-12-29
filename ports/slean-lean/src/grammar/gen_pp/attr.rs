@@ -267,11 +267,6 @@ pub fn attr_specialize_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N7.get().clone(),
         PP_C99.get().clone()).map(drop) }
 
-/// `Lean.Parser.Priority.numPrio.parenthesizer`
-pub fn priority_num_prio_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { { crate::grammar::gen_pp::extra::num_lit_parenthesizer(m).map(drop)?;
-        crate::pp::paren_entries::check_prec_parenthesizer(m,
-        crate::lean_globals::lean::parser::types::MAX_PREC.get().clone()).map(drop) } }
 
 /// `Lean.Parser.Attr.tactic_tag.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Attr.tactic_tag", decl = "Lean.Parser.Attr.tactic_tag.formatter",
@@ -297,10 +292,6 @@ pub fn attr_macro_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N0.get().clone(),
         PP_C112.get().clone()).map(drop) }
 
-/// `Lean.Parser.Priority.numPrio.formatter`
-pub fn priority_num_prio_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { { crate::grammar::gen_pp::extra::num_lit_formatter(m).map(drop)?;
-        crate::pp::entries::check_prec_formatter(m).map(drop) } }
 
 /// `Lean.Parser.Attr.tactic_tag.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Attr.tactic_tag", decl = "Lean.Parser.Attr.tactic_tag.parenthesizer",
