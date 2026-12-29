@@ -43,6 +43,7 @@ engines/slean-os/src/lib.rs	threads_and_most_mappings	std::fs::read_to_string	pr
 engines/slean-os/src/lib.rs	flush_stdout	extern "C" fn __acrt_iob_func	process	the C library's own `stdout`
 engines/slean-os/src/lib.rs	flush_stdout	extern "C" static stdout	process	the C library's own `stdout`
 engines/slean-os/src/lib.rs	flush_stdout	libc::fflush	session	stdout: the process's stream, before the error that ends a program is said (`lean --run`, no session)
+engines/slean-os/src/fork.rs	around	libc::pthread_atfork	process	what threads make together is as it is in a process that comes out of this one (spec 003 FR33): the process's machinery
 engines/slean-os/src/objects.rs	all	libc::_dyld_get_image_header	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
 engines/slean-os/src/objects.rs	all	libc::_dyld_get_image_name	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
 engines/slean-os/src/objects.rs	all	libc::_dyld_get_image_vmaddr_slide	process	the libraries of the process, which no session loads (FR12): asked, or held while they are

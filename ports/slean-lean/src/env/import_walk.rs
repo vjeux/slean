@@ -61,8 +61,11 @@ fn number(name: &names::Name) -> u32 {
     static GIVEN: AtomicU32 = AtomicU32::new(0);
     let new = || {
         let n = GIVEN.fetch_add(1, Ordering::Relaxed);
-        let object = slean_rt::alloc::persistent(|| lean_types::names::object(name));
-        object.as_obj().mark_persistent();
+        let object = slean_rt::alloc::persistent(|| {
+            let object = lean_types::names::object(name);
+            object.as_obj().mark_persistent();
+            object
+        });
         let object = Persistent::of(&object).expect("it was marked");
         // (there before its number is told)
         NAMED.slot(n).get_or_init(|| Named {
@@ -314,6 +317,8 @@ impl<'a> Walk<'a> {
     ) -> Walk<'a> {
         // (both dropped after all that was handed in for the walk is over: `Walk::ahead`)
         let _record = slean_olean::valid_cache::Walk::begin();
+        // (the modules' names, a few bytes each)
+        let _making = slean_rt::making::making();
         struct Ends;
         impl Drop for Ends {
             fn drop(&mut self) {
@@ -411,6 +416,7 @@ impl<'a> Walk<'a> {
         }
         let asks = self.asks;
         for &(n, how) in imports {
+            slean_rt::making::breathes();
             let Some(takes) = above.below(how, asks) else {
                 continue;
             };
@@ -868,6 +874,8 @@ impl<'a> Walk<'a> {
             had: (0..self.began as u32).map(|at| whole(&at)).collect(),
             came: self.order.iter().map(whole).collect(),
         };
+        // (another import may have made some of the names, and be in the middle of making more: spec 003 FR33)
+        slean_rt::making::closed_of(slean_rt::making::Of::NO_FILE);
         (left, ended)
     }
 }

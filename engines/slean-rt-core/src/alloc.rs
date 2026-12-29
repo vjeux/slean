@@ -1384,9 +1384,16 @@ unsafe fn new_heap() -> *mut Heap {
 /// there, so that [`close`] can make it read-only. Rust's own blocks, which are freed, come from the thread's heap as ever.
 /// An object that dies in `f` leaves its memory unused. A call inside another just runs `f`.
 ///
+/// All that `f` made and that's left is persistent by its end: it's read-only from then on, or a little later ([`crate::making`]).
+///
 /// In a `memcheck` build they are objects as any other, which it checks.
 pub fn persistent<R>(f: impl FnOnce() -> R) -> R {
-    objects_from(!cfg!(feature = "memcheck"), f)
+    persistent_of(crate::making::Of::NO_FILE, f)
+}
+
+/// [`persistent`] for objects that are made of `of`, and refer to nothing else but what's made of that.
+pub fn persistent_of<R>(of: crate::making::Of, f: impl FnOnce() -> R) -> R {
+    crate::making::makes(of, || objects_from(!cfg!(feature = "memcheck"), f))
 }
 
 /// Runs `f`, in [`persistent`] too, with the calling thread's objects coming from its own heap: for one that's written later.
@@ -1616,6 +1623,7 @@ pub fn close() {
         }
         leave_region(t);
     });
+    crate::making::is_done();
 }
 
 /// The calling thread's region goes back to the others, whose next objects will lie on other pages than its last. (The

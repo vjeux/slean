@@ -333,6 +333,12 @@ slean-rt-core	init	LEAN_STACK	thread-local	thread	a count, a statistic, or what 
 slean-rt-core	init	THREAD_FINALIZERS	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt-core	init::check_memory	CALLS	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt-core	init_watch	WATCH	thread-local	undone	replaced for the extent of a call (`slean_base::scoped::replace`)
+slean-rt-core	making	Call	drop	apart	around slean's own work: making objects, compiling, checking, starting up
+slean-rt-core	making	Making	drop	apart	around slean's own work: making objects, compiling, checking, starting up
+slean-rt-core	making	CALLS	thread-local	apart	around slean's own work: making objects, compiling, checking, starting up
+slean-rt-core	making	ON	thread-local	apart	around slean's own work: making objects, compiling, checking, starting up
+slean-rt-core	making	SCOPES	thread-local	apart	around slean's own work: making objects, compiling, checking, starting up
+slean-rt-core	making::knows_of_forks	LOCKED	thread-local	apart	around the process's `fork`: nothing of a user's runs meanwhile
 slean-rt-core	io	CUR_STREAMS	thread-local	as-stock	what a program sets of its thread stays set
 slean-rt-core	io	INITIALIZING_HERE	thread-local	noted	put back
 slean-rt-core	memcheck	BUSY	thread-local	apart	set around slean's own work alone

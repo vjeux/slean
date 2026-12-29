@@ -5,6 +5,7 @@
 //!
 //! Every function has an arm for Linux, macOS and Windows. On a system without one it does not compile.
 
+pub mod fork;
 pub mod late;
 pub mod lend;
 pub mod objects;
