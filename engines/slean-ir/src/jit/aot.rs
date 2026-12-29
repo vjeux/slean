@@ -2287,18 +2287,16 @@ fn define_literal_init(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
     Ok(())
 }
 
-/// Compiles the modules `mods` of `env` into a shim's object files under `dir` (`<Module>.o`), on
-/// `jobs` threads. Returns the object files, in the order of `mods`, and the total statistics. (`of_leans`: the last of
+/// Compiles the modules `mods` of `env` into a shim's object files under `dir` (`<Module>.o`).
+/// Returns the object files, in the order of `mods`, and the total statistics. (`of_leans`: the last of
 /// `mods` has what a program lacks of Lean's own library, and nobody runs its initializer.)
 pub fn compile_modules(
     env: Arc<dyn JitEnv>,
     mods: &[Arc<ModuleInfo>],
     dir: &Path,
-    jobs: usize,
     of_leans: bool,
 ) -> Result<(Vec<PathBuf>, Stats), String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let next = std::sync::atomic::AtomicUsize::new(0);
     // spec 015 FR24: one summary for every function the modules compile together, so a constructor
     // passed to another module's function of the batch can stay on the stack too.
     let promises = Arc::new({
@@ -2315,45 +2313,34 @@ pub fn compile_modules(
         }
         Promises::of(&fns, &|f| env.signature(f).map(|d| own::sig(&d)))
     });
-    let results = slean_base::sync::Mutex::new(Vec::new());
-    slean_base::sync::scope(|s| {
-        for _ in 0..jobs.max(1) {
-            s.spawn(|| {
-                loop {
-                    let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    let Some(m) = mods.get(i) else { break };
-                    let out = dir.join(format!("{}.o", m.name));
-                    let r = slean_base::panic::catching(|| {
-                        let only_data = of_leans && i + 1 == mods.len();
-                        let (env, m) = (env.clone(), m.clone());
-                        let of_a_shim = For::AShim(promises.clone(), only_data);
-                        compile_module(env, m, Order::Files, &out, of_a_shim)
-                    })
-                    .unwrap_or_else(|p| {
-                        Err(p
-                            .downcast_ref::<String>()
-                            .cloned()
-                            .or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string()))
-                            .unwrap_or_else(|| "panic".into()))
-                    });
-                    results.lock().unwrap().push((i, out, r));
-                }
-            });
-        }
+    let results = slean_base::desks::each(mods.len(), |i| {
+        let out = dir.join(format!("{}.o", mods[i].name));
+        let r = slean_base::panic::catching(|| {
+            let only_data = of_leans && i + 1 == mods.len();
+            let (env, m) = (env.clone(), mods[i].clone());
+            let of_a_shim = For::AShim(promises.clone(), only_data);
+            compile_module(env, m, Order::Files, &out, of_a_shim)
+        })
+        .unwrap_or_else(|p| {
+            Err(p
+                .downcast_ref::<String>()
+                .cloned()
+                .or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string()))
+                .unwrap_or_else(|| "panic".into()))
+        });
+        (out, r)
     });
-    let mut results = results.into_inner().unwrap();
-    results.sort_by_key(|r| r.0);
     let mut total = Stats::default();
     let mut objs = Vec::new();
     let mut errors = Vec::new();
-    for (i, out, r) in results {
+    for (m, (out, r)) in mods.iter().zip(results) {
         match r {
             Ok(s) => {
                 total.functions += s.functions;
                 total.constants += s.constants;
                 objs.push(out);
             }
-            Err(e) => errors.push(format!("{}: {e}", mods[i].name)),
+            Err(e) => errors.push(format!("{}: {e}", m.name)),
         }
     }
     if !errors.is_empty() {

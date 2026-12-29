@@ -107,7 +107,7 @@ impl LspClient {
         let stdin = child.stdin.take().expect("piped stdin");
         let stdout = child.stdout.take().expect("piped stdout");
         let (tx, rx) = channel();
-        slean_base::thread::spawn(move || {
+        let reads = move || {
             let mut r = BufReader::new(stdout);
             loop {
                 match read_message(&mut r) {
@@ -122,7 +122,14 @@ impl LspClient {
                     }
                 }
             }
-        });
+        };
+        let thread = slean_base::desks::outside("lsp-client", "a language server's answers", reads);
+        if let Err(e) = thread {
+            // (nobody would hear what it says)
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(e);
+        }
         Ok(LspClient {
             child,
             stdin,

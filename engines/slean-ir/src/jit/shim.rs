@@ -471,8 +471,7 @@ pub fn compile_objects(
         beside: Vec::new(),
     }));
     let env: Arc<dyn JitEnv> = Arc::new(env);
-    let jobs = slean_base::concurrency::budget();
-    let compiled = super::aot::compile_modules(env, &mods, dir, jobs, true);
+    let compiled = super::aot::compile_modules(env, &mods, dir, true);
     compiled.map(|(objs, _)| objs)
 }
 

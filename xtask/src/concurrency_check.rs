@@ -39,11 +39,6 @@ const ALLOWED_STD_LOCKS: &[&str] = &[
 /// says whose turn it is, or that it stays.
 const THREADS: &[(&str, usize, &str)] = &[
     (
-        "engines/slean-ir/src/jit/aot.rs",
-        1,
-        "PERF-JIT: a module's functions",
-    ),
-    (
         "engines/slean-kernel/src/nbe/run.rs",
         6,
         "PERF-KERNEL: an export's declarations",
@@ -74,11 +69,6 @@ const THREADS: &[(&str, usize, &str)] = &[
         "STAYS: ends a run whose process is over",
     ),
     (
-        "engines/slean-rt-core/src/uv/dns.rs",
-        1,
-        "RUNTIME: the system's names, a call that waits",
-    ),
-    (
         "engines/slean-rt-core/src/uv/system.rs",
         1,
         "STAYS: a thread's priority is asked on it",
@@ -87,11 +77,6 @@ const THREADS: &[(&str, usize, &str)] = &[
         "engines/slean-rt-core/src/stop.rs",
         2,
         "STAYS: they end the process where all others wait",
-    ),
-    (
-        "engines/slean-snapshot/src/lsp.rs",
-        1,
-        "PERF-SNAPSHOT: a reader of the input",
     ),
     (
         "engines/slean-term/src/bulk.rs",
@@ -107,11 +92,6 @@ const THREADS: &[(&str, usize, &str)] = &[
         "ports/slean-lake/src/build/signals.rs",
         1,
         "STAYS: waits for Ctrl-C",
-    ),
-    (
-        "ports/slean-lean/src/grind/egraph_store.rs",
-        1,
-        "TACTICS: lets go of a state",
     ),
 ];
 
