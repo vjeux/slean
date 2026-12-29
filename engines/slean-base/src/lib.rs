@@ -286,6 +286,28 @@ fn make_secret(path: &Path) -> Result<(), String> {
 mod tests {
     use super::*;
 
+    /// spec 004 FR96: slean-base's tests are compiled optimized, and with every check that a test's build has: debug assertions, and a sum past the
+    /// largest word is a panic.
+    #[test]
+    fn the_arithmetic_is_tested_with_its_checks() {
+        let manifest = concat!(env!("CARGO_MANIFEST_DIR"), "/../../Cargo.toml");
+        let manifest = std::fs::read_to_string(manifest).expect("the workspace's Cargo.toml");
+        let ours = manifest
+            .split("\n[profile.dev.package.slean-base]\n")
+            .nth(1);
+        let ours = ours.expect("Cargo.toml has [profile.dev.package.slean-base]");
+        let section = ours.lines().take_while(|l| !l.starts_with('['));
+        assert_eq!(
+            section
+                .filter(|l| !l.trim().is_empty() && !l.starts_with('#'))
+                .collect::<Vec<_>>(),
+            ["opt-level = 2"]
+        );
+        assert!(cfg!(debug_assertions), "debug assertions");
+        let past = std::panic::catch_unwind(|| std::hint::black_box(u64::MAX) + 1);
+        assert!(past.is_err(), "a sum past the largest word is no panic");
+    }
+
     fn given<'a>(vars: &'a [(&'a str, &'a str)]) -> impl Fn(env::Var) -> Option<OsString> + 'a {
         move |var| {
             vars.iter()

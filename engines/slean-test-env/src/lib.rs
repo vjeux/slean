@@ -184,29 +184,9 @@ pub fn stock_that_elan_has(release: &str) -> Option<PathBuf> {
 /// `tie` says, which has to end well. Each rests on Lean's own three axioms at the most: no proof is one that ends in `sorry`.
 pub fn tied(name: &str, trace: &str) -> (Vec<String>, String) {
     let lean = stock_toolchain().expect("stock Lean's toolchain");
-    // (A proof can have two tests, which run at once.)
-    let dir = std::env::temp_dir().join(format!("slean-{name}"));
-    let dir = slean_base::replace::beside(&dir);
-    let _ = std::fs::remove_dir_all(&dir);
-    copy_sources(&root().join("proofs").join(name), &dir).expect("the proof's sources");
-    std::fs::write(dir.join("trace"), trace).expect("the trace");
-    let run = |program: &Path, args: &[&str]| {
-        let mut path = vec![lean.join("bin")];
-        path.extend(
-            std::env::var_os("PATH")
-                .iter()
-                .flat_map(std::env::split_paths),
-        );
-        let path = std::env::join_paths(path).expect("a path");
-        let mut cmd = Command::new(program);
-        cmd.args(args).current_dir(&dir).env("PATH", path);
-        let out = cmd.env_remove("LEAN_PATH").output().expect("run");
-        let said = [out.stdout, out.stderr].map(|o| String::from_utf8_lossy(&o).into_owned());
-        let said = said.concat();
-        assert!(out.status.success(), "{}: {said}", program.display());
-        said
-    };
-    let built = run(&lean.join("bin/lake"), &["build"]);
+    let dir = root().join("target/proofs").join(name);
+    let built = built(&lean, &root().join("proofs").join(name), &dir);
+    let built = built.unwrap_or_else(|e| panic!("{name}: {e}"));
     let says = |l: &&str| {
         l.contains("' depends on axioms: ") || l.ends_with("' does not depend on any axioms")
     };
@@ -217,12 +197,100 @@ pub fn tied(name: &str, trace: &str) -> (Vec<String>, String) {
         !theorems.is_empty() && others.is_empty(),
         "{name}: {others:?}"
     );
-    let said = run(&dir.join(".lake/build/bin/tie"), &["trace"]);
-    let _ = std::fs::remove_dir_all(&dir);
-    (theorems, said)
+    // (A proof can have two tests, which run at once.)
+    let told = std::env::temp_dir().join(format!("slean-{name}.trace"));
+    let told = slean_base::replace::beside(&told);
+    std::fs::write(&told, trace).expect("the trace");
+    let mut tie = Command::new(dir.join(".lake/build/bin/tie"));
+    let said = ends_well(tie.arg(&told).current_dir(&dir));
+    let _ = std::fs::remove_file(&told);
+    (theorems, said.unwrap_or_else(|e| panic!("{name}: {e}")))
 }
 
-/// The files of `from` in the new directory `to`, without what a build left there (`.lake`).
+/// Builds the package at `from` by the `lake` of the toolchain `lean`, and gives what that says, of each module, whether it had to build it or not. It's
+/// built in `dir`, which stays (spec 004 FR96), from the sources of `from` as they are now and no others: Lake builds again there what isn't what these make.
+///
+/// What a build left stays only where the package is of the same files ([`of_sources`]): Lake asks for what its configuration has now, and an output under
+/// `.lake` that no source makes any more is one that `lean` still finds by `LEAN_PATH` (perf-db, Dec 29, 2026: a library taken out of `lakefile.toml` with
+/// its file, and an `import` of it left, was built from what lay there).
+fn built(lean: &Path, from: &Path, dir: &Path) -> Result<String, String> {
+    let sources = || -> std::io::Result<std::fs::File> {
+        std::fs::create_dir_all(dir)?;
+        // (whoever asks for the same proof meanwhile waits, and finds it built)
+        let lock = std::fs::File::create(dir.with_extension("lock"))?;
+        slean_base::sync::lock_file(&lock, false)?;
+        let of = of_sources(from)?;
+        let says = dir.with_extension("of");
+        if std::fs::read_to_string(&says).ok() != Some(of.clone()) {
+            let _ = std::fs::remove_file(&says);
+            std::fs::remove_dir_all(dir)?;
+            std::fs::create_dir_all(dir)?;
+        }
+        for f in std::fs::read_dir(dir)? {
+            let (name, f) = f.map(|f| (f.file_name(), f.path()))?;
+            if f.is_file() {
+                std::fs::remove_file(&f)?;
+            } else if name != ".lake" {
+                std::fs::remove_dir_all(&f)?;
+            }
+        }
+        copy_sources(from, dir)?;
+        std::fs::write(&says, &of)?;
+        Ok(lock)
+    };
+    let _lock = sources().map_err(|e| format!("{}: {e}", dir.display()))?;
+    let mut path = vec![lean.join("bin")];
+    path.extend(
+        std::env::var_os("PATH")
+            .iter()
+            .flat_map(std::env::split_paths),
+    );
+    let path = std::env::join_paths(path).map_err(|e| e.to_string())?;
+    let mut lake = Command::new(lean.join("bin/lake"));
+    ends_well(lake.arg("build").current_dir(dir).env("PATH", path))
+}
+
+/// What `cmd` says, which has to end well.
+fn ends_well(cmd: &mut Command) -> Result<String, String> {
+    let out = cmd.env_remove("LEAN_PATH").output();
+    let program = Path::new(cmd.get_program()).display();
+    let out = out.map_err(|e| format!("{program}: {e}"))?;
+    let said = [out.stdout, out.stderr].map(|o| String::from_utf8_lossy(&o).into_owned());
+    let said = said.concat();
+    if out.status.success() {
+        Ok(said)
+    } else {
+        Err(format!("{program}: {said}"))
+    }
+}
+
+/// What a package is made of: its files' paths, in one order, and the text of its configuration, whose libraries and programs say what a build asks for.
+fn of_sources(from: &Path) -> std::io::Result<String> {
+    let mut paths = Vec::new();
+    let mut walk = vec![from.to_path_buf()];
+    while let Some(dir) = walk.pop() {
+        for f in std::fs::read_dir(&dir)? {
+            let (name, f) = f.map(|f| (f.file_name(), f.path()))?;
+            if f.is_dir() {
+                if name != ".lake" {
+                    walk.push(f);
+                }
+            } else {
+                paths.push(
+                    f.strip_prefix(from)
+                        .unwrap_or(&f)
+                        .to_string_lossy()
+                        .into_owned(),
+                );
+            }
+        }
+    }
+    paths.sort();
+    let config = std::fs::read_to_string(from.join("lakefile.toml"))?;
+    Ok(format!("{}\n{config}", paths.join("\n")))
+}
+
+/// The files of `from` in the directory `to`, without what a build left there (`.lake`).
 fn copy_sources(from: &Path, to: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(to)?;
     for f in std::fs::read_dir(from)? {
@@ -545,7 +613,9 @@ fn git(root: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{BUILD_STAMP, need, of_the_tree, record, rests_on_leans, source_key};
+    use super::{
+        BUILD_STAMP, built, need, of_the_tree, record, rests_on_leans, source_key, stock_toolchain,
+    };
     use std::path::{Path, PathBuf};
 
     fn scratch(name: &str) -> PathBuf {
@@ -587,6 +657,77 @@ mod tests {
             ("'P.a' depends on axioms: [propext", false),
         ] {
             assert_eq!(rests_on_leans(line), is_one, "{line}");
+        }
+    }
+
+    /// spec 004 FR96: a proof's build stays, and never stands for another text of it: a theorem that isn't proved any more is told, one that didn't change is
+    /// told again, and a module that went is gone.
+    #[test]
+    fn a_proof_that_changed_is_built_again() {
+        let Some(lean) = need("stock Lean", stock_toolchain()) else {
+            return;
+        };
+        let (from, dir) = (scratch("proof"), scratch("proof-built"));
+        let write = |name: &str, text: &str| std::fs::write(from.join(name), text).unwrap();
+        write(
+            "lakefile.toml",
+            "name = \"p\"\ndefaultTargets = [\"P\"]\n[[lean_lib]]\nname = \"P\"\n",
+        );
+        write("P.lean", "import P.Q\nimport P.R\n#print axioms q\n");
+        std::fs::create_dir(from.join("P")).unwrap();
+        write(
+            "P/Q.lean",
+            "theorem q : 1 + 1 = 2 := rfl\n#print axioms q\n",
+        );
+        write("P/R.lean", "theorem r : True := trivial\n#print axioms r\n");
+        let axioms = |said: &str| -> Vec<String> {
+            let of = said.lines().filter(|l| l.contains("axioms"));
+            of.map(|l| l.split_once(": '").unwrap().1.to_string())
+                .collect()
+        };
+        let first = axioms(&built(&lean, &from, &dir).unwrap());
+        assert_eq!(first.len(), 3, "{first:?}");
+        assert!(
+            first
+                .iter()
+                .all(|l| l.ends_with("' does not depend on any axioms")),
+            "{first:?}"
+        );
+        assert_eq!(axioms(&built(&lean, &from, &dir).unwrap()), first);
+        write(
+            "P/Q.lean",
+            "theorem q : 1 + 1 = 2 := sorry\n#print axioms q\n",
+        );
+        let sorry = axioms(&built(&lean, &from, &dir).unwrap());
+        assert_eq!(
+            sorry.iter().filter(|l| l.contains("sorryAx")).count(),
+            2,
+            "{sorry:?}"
+        );
+        std::fs::remove_file(from.join("P/R.lean")).unwrap();
+        let e = built(&lean, &from, &dir).unwrap_err();
+        assert!(e.contains("P.R"), "{e}");
+        // (perf-db, Dec 29, 2026: a library that goes with its file, and an `import` of it left: what the build left is no answer)
+        write("P/R.lean", "theorem r : True := trivial\n");
+        write(
+            "lakefile.toml",
+            "name = \"p\"\ndefaultTargets = [\"P\", \"Q\"]\n[[lean_lib]]\nname = \"P\"\n[[lean_lib]]\nname = \"Q\"\n",
+        );
+        write("Q.lean", "theorem q2 : True := trivial\n");
+        write(
+            "P.lean",
+            "import P.Q\nimport P.R\nimport Q\n#print axioms q\n",
+        );
+        assert_eq!(axioms(&built(&lean, &from, &dir).unwrap()).len(), 2);
+        std::fs::remove_file(from.join("Q.lean")).unwrap();
+        write(
+            "lakefile.toml",
+            "name = \"p\"\ndefaultTargets = [\"P\"]\n[[lean_lib]]\nname = \"P\"\n",
+        );
+        let e = built(&lean, &from, &dir).unwrap_err();
+        assert!(e.contains('Q'), "{e}");
+        for d in [from, dir] {
+            let _ = std::fs::remove_dir_all(d);
         }
     }
 
