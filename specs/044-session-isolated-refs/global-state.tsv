@@ -280,9 +280,8 @@ slean-ir	abi::native_objects	LAST	lock	process	the libraries that the loader has
 slean-os	flush_stdout	stdout	static	process	the C library's own stream
 slean-os	objects::Table::own	OWN	static	immutable	where slean's own table of names is loaded, read once: the same whatever ran before
 slean-os	objects::at_first	FIRST	static	immutable	which libraries came with the process, noted before the first is loaded (macOS, Windows)
-slean-os	objects::changes_so_far	ASKED	atomic	immutable	whether the loader was asked to tell of what it loads (macOS), once for the process
-slean-os	objects::changes_so_far	LOADED	atomic	process	how many libraries the loader has loaded (macOS), as it counts itself on Linux
-slean-os	objects::changes_so_far	UNLOADED	atomic	process	how many libraries the loader has unloaded (macOS), as it counts itself on Linux
+slean-os	objects	TOLD	atomic	process	how many libraries the loader has loaded and unloaded (macOS, Windows), as it counts itself on Linux
+slean-os	objects::changes_so_far	ASKED	atomic	immutable	whether the loader was asked to tell of what it loads (macOS, Windows), once for the process
 slean-os	objects::is_own_code	CODE	static	immutable	where slean's own code is loaded, read once: the same whatever ran before
 slean-os	objects::pe::own_table	TABLE	static	immutable	the executable's symbol table (Windows), read once
 slean-os	older_c	slean_single_threaded	static	immutable	that a process may have several threads, for the C++ library in a program (spec 035 FR51): never written

@@ -43,10 +43,10 @@ engines/slean-os/src/objects.rs	all	libc::_dyld_get_image_name	process	the libra
 engines/slean-os/src/objects.rs	all	libc::_dyld_get_image_vmaddr_slide	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
 engines/slean-os/src/objects.rs	all	libc::_dyld_image_count	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
 engines/slean-os/src/objects.rs	base_of	libc::dlinfo	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
+engines/slean-os/src/objects.rs	be_told	extern "C" fn _dyld_register_func_for_add_image	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
+engines/slean-os/src/objects.rs	be_told	extern "C" fn _dyld_register_func_for_remove_image	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
 engines/slean-os/src/objects.rs	build_id	libc::_dyld_get_image_header	process	the program itself, which is never unloaded: which build of it runs
 engines/slean-os/src/objects.rs	came_with_this	libc::getauxval	process	where the kernel's own library is
-engines/slean-os/src/objects.rs	changes_so_far	extern "C" fn _dyld_register_func_for_add_image	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
-engines/slean-os/src/objects.rs	changes_so_far	extern "C" fn _dyld_register_func_for_remove_image	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
 engines/slean-os/src/objects.rs	close	libc::dlclose	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
 engines/slean-os/src/objects.rs	elf::each	libc::dl_iterate_phdr	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
 engines/slean-os/src/objects.rs	find_in	libc::dlsym	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
@@ -54,6 +54,8 @@ engines/slean-os/src/objects.rs	first	libc::dlsym	process	the libraries of the p
 engines/slean-os/src/objects.rs	last_error	libc::dlerror	process	the calling thread's own
 engines/slean-os/src/objects.rs	open	libc::dlopen	process	a library that a program names, loaded where no other session is (FR41)
 engines/slean-os/src/objects.rs	open_named	libc::dlopen	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
+engines/slean-os/src/objects.rs	pe	extern "system" fn LdrEnumerateLoadedModules	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
+engines/slean-os/src/objects.rs	pe	extern "system" fn LdrRegisterDllNotification	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
 engines/slean-os/src/objects.rs	own_handle	libc::dlopen	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
 engines/slean-rt-core/src/alloc.rs	-	extern "C" fn _aligned_free	process	the allocator: one heap for every session's objects and Rust's blocks (spec 010)
 engines/slean-rt-core/src/alloc.rs	-	extern "C" fn _aligned_malloc	process	the allocator: one heap for every session's objects and Rust's blocks (spec 010)

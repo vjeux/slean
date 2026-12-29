@@ -8,6 +8,8 @@ use core::ffi::c_char;
 use core::ffi::c_int;
 use core::ffi::{CStr, c_void};
 use core::ops::Range;
+#[cfg(not(target_os = "linux"))]
+use core::sync::atomic::{AtomicBool, AtomicU64};
 use core::sync::atomic::{
     AtomicPtr,
     Ordering::{AcqRel, Acquire},
@@ -87,9 +89,9 @@ impl Drop for Held {
     }
 }
 
-/// How often the loader has loaded something and unloaded something, in this process; `None` where the system counts neither
-/// (Windows), and whoever keeps an answer has to ask again.
-pub fn changes() -> Option<(u64, u64)> {
+/// How often the loader has loaded something and unloaded something, in this process. Who asks for this first, and for the [`objects`] then, has none that's gone and lacks none
+/// that's there for as long as this is the same.
+pub fn changes() -> (u64, u64) {
     changes_so_far()
 }
 
@@ -830,8 +832,9 @@ pub fn build_id() -> Option<Vec<u8>> {
 }
 
 #[cfg(target_os = "linux")]
-fn changes_so_far() -> Option<(u64, u64)> {
-    elf::each(|info| Some((info.dlpi_adds, info.dlpi_subs)))
+fn changes_so_far() -> (u64, u64) {
+    let counts = elf::each(|info| Some((info.dlpi_adds, info.dlpi_subs)));
+    counts.expect("the program is loaded")
 }
 
 #[cfg(target_os = "linux")]
@@ -1161,33 +1164,41 @@ unsafe fn open(path: &CStr, now: bool) -> *mut c_void {
     unsafe { libc::dlopen(path.as_ptr(), bound | libc::RTLD_GLOBAL) }
 }
 
-/// (dyld counts nothing itself, but tells of each image that it loads or unloads, those that are there already at once)
-#[cfg(target_vendor = "apple")]
-fn changes_so_far() -> Option<(u64, u64)> {
-    use core::sync::atomic::{AtomicBool, AtomicU64, Ordering::SeqCst};
-    static LOADED: AtomicU64 = AtomicU64::new(0);
-    static UNLOADED: AtomicU64 = AtomicU64::new(0);
+/// How often something was loaded and unloaded, by what the loader has told of.
+#[cfg(not(target_os = "linux"))]
+static TOLD: [AtomicU64; 2] = [const { AtomicU64::new(0) }; 2];
+
+/// (Linux' loader counts itself. The others tell of each object that they load or unload, from the first time on that somebody asks.)
+#[cfg(not(target_os = "linux"))]
+fn changes_so_far() -> (u64, u64) {
     static ASKED: AtomicBool = AtomicBool::new(false);
-    type Told = extern "C" fn(*const c_void, isize);
+    // (who asks meanwhile gets a number that is too low, and another one the next time)
+    if !ASKED.swap(true, AcqRel) {
+        be_told();
+    }
+    let [loaded, unloaded] = TOLD.each_ref().map(|n| n.load(Acquire));
+    (loaded, unloaded)
+}
+
+/// (dyld tells at once of the images that are there already)
+#[cfg(target_vendor = "apple")]
+fn be_told() {
+    type Tells = extern "C" fn(*const c_void, isize);
     unsafe extern "C" {
-        fn _dyld_register_func_for_add_image(told: Told);
-        fn _dyld_register_func_for_remove_image(told: Told);
+        fn _dyld_register_func_for_add_image(tells: Tells);
+        fn _dyld_register_func_for_remove_image(tells: Tells);
     }
     extern "C" fn loaded(_: *const c_void, _: isize) {
-        LOADED.fetch_add(1, SeqCst);
+        TOLD[0].fetch_add(1, AcqRel);
     }
     extern "C" fn unloaded(_: *const c_void, _: isize) {
-        UNLOADED.fetch_add(1, SeqCst);
+        TOLD[1].fetch_add(1, AcqRel);
     }
-    // (who asks meanwhile gets a number that is too low, and another one the next time)
-    if !ASKED.swap(true, SeqCst) {
-        // SAFETY: two functions of this one's, which stay as long as the process.
-        unsafe {
-            _dyld_register_func_for_add_image(loaded);
-            _dyld_register_func_for_remove_image(unloaded);
-        }
+    // SAFETY: two functions of this one's, which stay as long as the process.
+    unsafe {
+        _dyld_register_func_for_add_image(loaded);
+        _dyld_register_func_for_remove_image(unloaded);
     }
-    Some((LOADED.load(SeqCst), UNLOADED.load(SeqCst)))
 }
 
 #[cfg(target_vendor = "apple")]
@@ -1241,60 +1252,78 @@ fn all() -> Vec<Object> {
 mod pe {
     use super::*;
     use windows_sys::Win32::Foundation::{FreeLibrary, HMODULE};
+    use windows_sys::Win32::System::Diagnostics::Debug::IMAGE_NT_HEADERS64;
     use windows_sys::Win32::System::LibraryLoader::{
         GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-        GetModuleFileNameW, GetModuleHandleExW, GetModuleHandleW, GetProcAddress, LoadLibraryW,
+        GetModuleHandleExW, GetModuleHandleW, GetProcAddress, LoadLibraryW,
     };
-    use windows_sys::Win32::System::ProcessStatus::{
-        EnumProcessModules, GetModuleInformation, MODULEINFO,
-    };
-    use windows_sys::Win32::System::Threading::GetCurrentProcess;
+    use windows_sys::Win32::System::SystemServices::IMAGE_DOS_HEADER;
+    use windows_sys::Win32::System::WindowsProgramming::LDR_DATA_TABLE_ENTRY;
 
-    /// The handles of all modules, however many there are, the program's first.
-    pub(super) fn modules() -> Vec<HMODULE> {
-        let mut all = vec![core::ptr::null_mut(); 256];
-        loop {
-            let mut needed = 0u32;
-            // fits: some thousand handles
-            let size = size_of_val(&all[..]) as u32;
-            // SAFETY: the process's own handle, and a buffer with its size in bytes.
-            let got = unsafe {
-                EnumProcessModules(GetCurrentProcess(), all.as_mut_ptr(), size, &mut needed)
-            };
-            let number = needed as usize / size_of::<HMODULE>();
-            if got == 0 {
-                return Vec::new();
-            }
-            if number <= all.len() {
-                all.truncate(number);
-                return all;
-            }
-            all.resize(number + 16, core::ptr::null_mut());
+    // (the loader's own, which windows-sys hasn't)
+    #[link(name = "ntdll", kind = "raw-dylib")]
+    unsafe extern "system" {
+        /// Calls `one` with each module, in the order in which they were loaded, and holds the loader's lock meanwhile.
+        fn LdrEnumerateLoadedModules(zero: u32, one: One, to: *mut c_void) -> i32;
+        /// Has `tells` called with 1 for each module that's loaded from now on, and with 2 for each that's unloaded.
+        fn LdrRegisterDllNotification(
+            zero: u32,
+            tells: Tells,
+            to: *mut c_void,
+            cookie: *mut *mut c_void,
+        ) -> i32;
+    }
+    type One = unsafe extern "system" fn(*const LDR_DATA_TABLE_ENTRY, *mut c_void, *mut u8);
+    type Tells = unsafe extern "system" fn(u32, *const c_void, *mut c_void);
+
+    /// What `of` makes of each module, the program first, while none is loaded or unloaded. (`EnumProcessModules` walks through the loader's list while others change it.)
+    fn each<T>(of: fn(&LDR_DATA_TABLE_ENTRY) -> T) -> Vec<T> {
+        type To<T> = (fn(&LDR_DATA_TABLE_ENTRY) -> T, Vec<T>);
+        unsafe extern "system" fn one<T>(
+            module: *const LDR_DATA_TABLE_ENTRY,
+            to: *mut c_void,
+            _: *mut u8,
+        ) {
+            // SAFETY: the loader's entry, and what `each` has given, which nobody else uses meanwhile.
+            let (module, (of, all)) = unsafe { (&*module, &mut *to.cast::<To<T>>()) };
+            all.push(of(module));
         }
+        let mut to: To<T> = (of, Vec::new());
+        // SAFETY: a function that takes what it's given.
+        unsafe { LdrEnumerateLoadedModules(0, one::<T>, (&raw mut to).cast()) };
+        to.1
     }
 
     pub(super) fn all() -> Vec<Object> {
-        let object = |module: HMODULE| {
-            // SAFETY: a module of this process, plain structs and buffers with their sizes.
-            unsafe {
-                let mut info: MODULEINFO = core::mem::zeroed();
-                let size = size_of::<MODULEINFO>() as u32;
-                if GetModuleInformation(GetCurrentProcess(), module, &mut info, size) == 0 {
-                    return None;
-                }
-                let mut path = vec![0u16; 1 << 15];
-                let n = GetModuleFileNameW(module, path.as_mut_ptr(), path.len() as u32) as usize;
-                let base = info.lpBaseOfDll.addr();
-                let whole = base..base + info.SizeOfImage as usize;
-                Some(Object {
-                    base,
-                    name: CString::new(String::from_utf16_lossy(&path[..n])).unwrap_or_default(),
-                    parts: vec![whole.clone()],
-                    code: vec![whole],
-                })
+        each(|module| {
+            let (base, name) = (module.DllBase.addr(), &module.FullDllName);
+            // SAFETY: the loader has mapped the module, which begins with its headers, and has a name for it.
+            let (size, name) = unsafe {
+                let dos: *const IMAGE_DOS_HEADER = module.DllBase.cast();
+                let headers = module.DllBase.byte_offset((*dos).e_lfanew as isize);
+                let headers: *const IMAGE_NT_HEADERS64 = headers.cast();
+                let letters = core::slice::from_raw_parts(name.Buffer, name.Length as usize / 2);
+                let size = (*headers).OptionalHeader.SizeOfImage as usize;
+                (size, String::from_utf16_lossy(letters))
+            };
+            Object {
+                base,
+                name: CString::new(name).unwrap_or_default(),
+                parts: vec![base..base + size],
+                code: vec![base..base + size],
             }
-        };
-        modules().into_iter().filter_map(object).collect()
+        })
+    }
+
+    pub(super) fn be_told() {
+        unsafe extern "system" fn tells(why: u32, _: *const c_void, _: *mut c_void) {
+            TOLD[usize::from(why != 1)].fetch_add(1, AcqRel);
+        }
+        let mut cookie = core::ptr::null_mut();
+        // SAFETY: a function of this one's, which stays as long as the process.
+        unsafe { LdrRegisterDllNotification(0, tells, core::ptr::null_mut(), &mut cookie) };
+        // (it tells of none that came before this: whoever has asked meanwhile asks again)
+        TOLD[0].fetch_add(1, AcqRel);
     }
 
     pub(super) unsafe fn find_in(handle: *mut c_void, name: &CStr) -> *mut c_void {
@@ -1387,18 +1416,13 @@ mod pe {
             let p = unsafe { find_in(module, name) };
             (!p.is_null() && !(others && own == Some(module))).then_some(p)
         };
-        let found = modules().into_iter().find_map(of);
+        let found = each(|module| module.DllBase).into_iter().find_map(of);
         found.unwrap_or(core::ptr::null_mut())
     }
 }
 
 #[cfg(windows)]
-use pe::{all, base_of, close, find_in, first, open, open_again, open_named, own_handle};
-
-#[cfg(windows)]
-fn changes_so_far() -> Option<(u64, u64)> {
-    None
-}
+use pe::{all, base_of, be_told, close, find_in, first, open, open_again, open_named, own_handle};
 
 #[cfg(all(test, target_os = "linux"))]
 mod tests {
@@ -1541,5 +1565,59 @@ mod tests {
             "nobody is told of a failure that isn't theirs"
         );
         assert!(load(c"/no/such/library.so", true).is_err_and(|why| why.contains("no/such")));
+    }
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+
+    /// spec 015 FR65: Windows' loader tells of each module that comes or goes, and what it has is there for all who ask, whatever others load meanwhile.
+    #[test]
+    fn the_loader_tells_of_what_comes_and_goes() {
+        let here = the_loader_tells_of_what_comes_and_goes as *const () as usize;
+        let (was, before) = (changes(), objects());
+        // (0 is what one gets who asks before the loader has been asked to tell)
+        assert_ne!(was, (0, 0));
+        let program = std::env::current_exe().unwrap();
+        assert!(before[0].has(here) && before[0].path().file_name() == program.file_name());
+        assert_eq!((changes(), objects()), (was, before.clone()));
+        let is_there = |all: &[Object], name: &str| {
+            let is = |o: &Object| {
+                o.path()
+                    .file_name()
+                    .is_some_and(|f| f.eq_ignore_ascii_case(name))
+            };
+            all.iter().any(is)
+        };
+        assert!(!is_there(&before, "version.dll"));
+        for _ in 0..3 {
+            let handle = load(c"version.dll", true).expect("Windows has it");
+            let (now, with) = (changes(), objects());
+            assert!(now != was && is_there(&with, "version.dll"));
+            // SAFETY: the handle that was opened.
+            unsafe { close(handle) };
+            assert!(changes() != now && !is_there(&objects(), "version.dll"));
+        }
+        // and while others load and unload
+        let before = std::sync::Arc::new(before);
+        let threads = [(); 8].map(|()| {
+            let before = before.clone();
+            std::thread::spawn(move || {
+                for _ in 0..200 {
+                    let all = objects();
+                    assert!(before.iter().all(|o| all.contains(o)), "{all:?}");
+                    assert!(!symbol(c"malloc").is_null());
+                }
+            })
+        });
+        while threads.iter().any(|t| !t.is_finished()) {
+            for name in [c"version.dll", c"winmm.dll", c"dnsapi.dll"] {
+                let handle = load(name, true).expect("Windows has it");
+                // SAFETY: as above.
+                unsafe { close(handle) };
+            }
+        }
+        threads.into_iter().for_each(|t| t.join().unwrap());
     }
 }
