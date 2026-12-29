@@ -344,8 +344,8 @@ impl Translator<'_, '_> {
         };
         let to = &self.b.func.params.user_named_funcs()[of];
         let to = ModuleRelocTarget::user(to.namespace, to.index);
-        let far = !self.jit.is_aot();
-        let id = crossed.before(self.jit.m(), sig, to, far);
+        let (code, at) = crossed.code(to, !self.jit.is_aot());
+        let id = self.jit.define_by_hand(sig, &code, at);
         let id = id.map_err(|e| format!("a jump across registers: {e}"))?;
         Ok(self.func_ref(id))
     }

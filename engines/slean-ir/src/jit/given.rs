@@ -13,7 +13,7 @@ use cranelift_codegen::binemit::Reloc;
 use cranelift_codegen::ir::{self, AbiParam, InstBuilder as _, MemFlagsData, types};
 use cranelift_codegen::isa::{CallConv, TargetIsa};
 use cranelift_frontend::FunctionBuilder;
-use cranelift_module::{FuncId, Module, ModuleReloc, ModuleRelocTarget, ModuleResult};
+use cranelift_module::{ModuleReloc, ModuleRelocTarget};
 
 /// How a platform's C compilers pass arguments of the kinds that Lean has, integers and floats of at most eight bytes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -319,15 +319,9 @@ impl Crossed {
         code
     }
 
-    /// A function of `module`'s that moves them and jumps to `to`. It has nothing on the stack, so whoever unwinds needs nothing said of it. `far`: `to` can be
+    /// The code of a function that moves them and jumps to `to`, with nothing on the stack, and where the linker writes `to` into it. `far`: `to` can be
     /// anywhere (code compiled just in time).
-    pub(super) fn before(
-        self,
-        module: &mut dyn Module,
-        sig: &ir::Signature,
-        to: ModuleRelocTarget,
-        far: bool,
-    ) -> ModuleResult<FuncId> {
+    pub(super) fn code(self, to: ModuleRelocTarget, far: bool) -> (Vec<u8>, ModuleReloc) {
         let mut code = self.moves();
         let (kind, addend) = match far {
             // movabs rax, to; jmp rax
@@ -351,9 +345,7 @@ impl Crossed {
             true => code.extend([0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xe0]),
             false => code.extend([0; 4]),
         }
-        let id = module.declare_anonymous_function(sig)?;
-        module.define_function_bytes(id, 16, &code, &[at])?;
-        Ok(id)
+        (code, at)
     }
 }
 
@@ -391,7 +383,7 @@ mod tests {
     use cranelift_codegen::ir::{Signature, UserFuncName};
     use cranelift_frontend::FunctionBuilderContext;
     use cranelift_jit::{JITBuilder, JITModule};
-    use cranelift_module::{Linkage, default_libcall_names};
+    use cranelift_module::{FuncId, Linkage, Module, default_libcall_names};
     use slean_base::random::Random;
 
     const KINDS: [ir::Type; 6] = [
@@ -492,7 +484,11 @@ mod tests {
                 let mut id = ids[1 - me];
                 if let Some(crossed) = given.crossed(&to.params) {
                     let to = ModuleRelocTarget::user(0, id.as_u32());
-                    id = (crossed.before(module, &b.func.signature, to, case % 4 < 2)).unwrap();
+                    let (code, at) = crossed.code(to, case % 4 < 2);
+                    id = module
+                        .declare_anonymous_function(&b.func.signature)
+                        .unwrap();
+                    module.define_function_bytes(id, 16, &code, &[at]).unwrap();
                 }
                 let to = module.declare_func_in_func(id, b.func);
                 let mut to = b.func.dfg.ext_funcs[to].clone();

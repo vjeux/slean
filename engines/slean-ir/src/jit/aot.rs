@@ -55,12 +55,8 @@ pub struct Unit {
     /// Unwind information of the functions defined.
     #[allow(dead_code)]
     pub(super) unwind: Vec<(FuncId, cranelift_codegen::isa::unwind::systemv::UnwindInfo)>,
-    /// The same of an object for Windows.
-    pub(super) win_unwind: Vec<(
-        FuncId,
-        usize,
-        cranelift_codegen::isa::unwind::winx64::UnwindInfo,
-    )>,
+    /// The same of an object for Windows, as it's in the object: of each function, how long it is, and its frame ([`frame_of`], [`NO_FRAME`]).
+    pub(super) win_unwind: Vec<(FuncId, usize, Vec<u8>)>,
     /// spec 015 FR113: where each function defined begins.
     pub(super) begins: Vec<(FuncId, super::Begins)>,
     /// What the code of the functions defined takes the address of ([`by_address`]).
@@ -1382,15 +1378,21 @@ fn has_room(by_address: usize) -> Result<(), String> {
     }
 }
 
+/// `info` as Windows reads it (`UNWIND_INFO`).
+pub(super) fn frame_of(info: &cranelift_codegen::isa::unwind::winx64::UnwindInfo) -> Vec<u8> {
+    let mut buf = vec![0; info.emit_size()];
+    info.emit(&mut buf);
+    buf
+}
+
+/// [`frame_of`] a function that has nothing on the stack but where it returns to: version 1, and no more said.
+pub(super) const NO_FRAME: [u8; 4] = [1, 0, 0, 0];
+
 /// Emits COFF `.xdata` (`UNWIND_INFO`) and `.pdata` (`RUNTIME_FUNCTION`) sections for Windows x64
 /// AOT objects (spec 035 FR11), using `IMAGE_REL_AMD64_ADDR32NB` image-relative relocations.
 fn write_win_unwind(
     product: &mut cranelift_object::ObjectProduct,
-    funcs: &[(
-        FuncId,
-        usize,
-        cranelift_codegen::isa::unwind::winx64::UnwindInfo,
-    )],
+    funcs: &[(FuncId, usize, Vec<u8>)],
 ) -> Result<(), String> {
     use cranelift_object::object::write::Relocation;
     use cranelift_object::object::{RelocationFlags, SectionKind, pe};
@@ -1409,16 +1411,14 @@ fn write_win_unwind(
     let flags = RelocationFlags::Coff {
         typ: pe::IMAGE_REL_AMD64_ADDR32NB,
     };
-    for (func, code_len, info) in funcs {
+    for (func, code_len, frame) in funcs {
         if *code_len == 0 {
             continue;
         }
         let Some((func_sym, _)) = product.functions[*func] else {
             continue;
         };
-        let mut buf = vec![0u8; info.emit_size()];
-        info.emit(&mut buf);
-        let xdata_off = product.object.append_section_data(xdata, &buf, 4);
+        let xdata_off = product.object.append_section_data(xdata, frame, 4);
         let pdata_off = product.object.append_section_data(pdata, &[0u8; 12], 4);
         for (slot, symbol, addend) in [
             (0u64, func_sym, 0i64),

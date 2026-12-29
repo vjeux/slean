@@ -1476,7 +1476,7 @@ fn define_in_place(
         behind: 0,
     });
     let of = |r| ModuleReloc::from_mach_reloc(r, &ctx.func, func);
-    let mut linked: Vec<_> = code.buffer.relocs().iter().map(of).collect();
+    let linked: Vec<_> = code.buffer.relocs().iter().map(of).collect();
     // (x86-64's code has neither. They'd stay behind.)
     let within = |r: &ModuleReloc| matches!(r.name, ModuleRelocTarget::FunctionOffset(..));
     if code.constants.is_some() || linked.iter().any(within) {
@@ -1484,13 +1484,24 @@ fn define_in_place(
         let why = CodegenError::Unsupported(why.into());
         return Err(ModuleError::Compilation(why));
     }
+    put_in_place(module, func, place, code.code_buffer(), linked)
+}
+
+/// Puts the function `func` into the object `module` at `place`: its `code`, and what the linker writes there.
+fn put_in_place(
+    module: &mut dyn Module,
+    func: FuncId,
+    place: Place,
+    code: &[u8],
+    mut linked: Vec<ModuleReloc>,
+) -> Result<Begins, ModuleError> {
     if let Some(log) = slean_base::log("places") {
         let all = module.declarations();
         log.write(&places::line(all, func, place, code, &linked));
     }
     let Place { align, behind } = place;
     linked.iter_mut().for_each(|r| r.offset += behind);
-    let bytes = [&vec![places::NOTHING; behind as usize], code.code_buffer()].concat();
+    let bytes = [&vec![places::NOTHING; behind as usize], code].concat();
     module.define_function_bytes(func, align.into(), &bytes, &linked)?;
     Ok(Begins(behind))
 }
@@ -3031,7 +3042,7 @@ impl Jit {
                 }
                 (Backend::Aot(u), Some(UnwindInfo::SystemV(i))) => u.unwind.push((func, i)),
                 (Backend::Aot(u), Some(UnwindInfo::WindowsX64(i))) => {
-                    u.win_unwind.push((func, code_len, i));
+                    u.win_unwind.push((func, code_len, aot::frame_of(&i)));
                 }
                 _ => {}
             }
@@ -3043,10 +3054,37 @@ impl Jit {
             };
             match &mut self.backend {
                 Backend::Jit { unwind, .. } => unwind.push((func, frames::behind(code_len))),
-                Backend::Aot(u) => u.win_unwind.push((func, code_len, info)),
+                Backend::Aot(u) => u.win_unwind.push((func, code_len, aot::frame_of(&info))),
             }
         }
         Ok(())
+    }
+
+    /// A function of the signature `sig` whose `code` was written by hand, and has nothing on the stack. The linker writes there what `at` says.
+    fn define_by_hand(
+        &mut self,
+        sig: &ir::Signature,
+        code: &[u8],
+        at: ModuleReloc,
+    ) -> Result<FuncId, ModuleError> {
+        let place = Place {
+            align: 16,
+            behind: 0,
+        };
+        let func = self.m().declare_anonymous_function(sig)?;
+        match &mut self.backend {
+            // (Windows takes a function that it's told nothing of for one that has nothing on the stack)
+            Backend::Jit { .. } => {
+                self.m()
+                    .define_function_bytes(func, place.align.into(), code, &[at])?;
+            }
+            Backend::Aot(u) => {
+                let begins = put_in_place(&mut u.module, func, place, code, vec![at])?;
+                u.begins.push((func, begins));
+                u.win_unwind.push((func, code.len(), aot::NO_FRAME.into()));
+            }
+        }
+        Ok(func)
     }
 
     /// Registers the unwind information of the functions finalized since the last call with the
