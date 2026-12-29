@@ -1494,6 +1494,20 @@ fn answers(found: &Found, asked: Option<u64>) -> bool {
     found.right && asked.is_none_or(|n| found.seed == Some(n))
 }
 
+/// What `--row` with `value` is told where that's no line of the table: the lines that have it in them, since each is named whole. (Dec 29, 2026: three of
+/// six checks asked by the first words of their lines didn't run, and the machine went on with the other three.)
+fn no_such_row(value: &str) -> String {
+    let mut said = format!("full-check: no line of the table: {value}");
+    let near = rows(|_| true).filter(|(_, row, _)| !value.is_empty() && row.contains(value));
+    let near: Vec<&str> = near.map(|(_, row, _)| row).collect();
+    if !near.is_empty() {
+        said.push_str("\n  a --row is a whole line, `{seed}` and the like as they stand there. These have it in them:");
+        near.iter()
+            .for_each(|row| said.push_str(&format!("\n    {row}")));
+    }
+    said
+}
+
 /// The checks that `flags` name one by one (`--row`), each with its random numbers if they're given (`--seed`, after it).
 fn named(
     flags: &[(String, Option<String>)],
@@ -1506,9 +1520,8 @@ fn named(
                 let is = |(_, row, _): &(Lane, &str, u64)| {
                     *row == value || without_counting(row) == value
                 };
-                let (lane, _, minutes) = rows(|_| true)
-                    .find(is)
-                    .ok_or_else(|| format!("full-check: no line of the table: {value}"))?;
+                let (lane, _, minutes) =
+                    rows(|_| true).find(is).ok_or_else(|| no_such_row(value))?;
                 named.push((lane, value.to_string(), minutes, None));
             }
             "seed" => {
@@ -2852,6 +2865,16 @@ pub(crate) mod tests {
                 .unwrap_err()
                 .contains("no line of the table: lint")
         );
+        // Part of a line is no line, and whoever writes one is told which lines have it: all of them, as they have to be written.
+        let part = ask("--row|oracle kernel-rules --stock").unwrap_err();
+        assert!(
+            part.ends_with("\n    oracle kernel-rules --stock {stock}"),
+            "{part}"
+        );
+        let fuzzes = ask("--row|-fuzz --").unwrap_err();
+        let of_the_table = rows(|_| true).filter(|(_, row, _)| row.contains("-fuzz --"));
+        assert_eq!(fuzzes.lines().count(), of_the_table.count() + 2, "{fuzzes}");
+        assert_eq!(ask("--row|no such thing").unwrap_err().lines().count(), 1);
         assert!(ask("--row|lints|--seed|3").unwrap_err().contains("--seed"));
         // (Dec 26: `--row A --row B --seed N` had asked A with a number of its own, and "right" was told of N.)
         let other = "oracle options --slean {lean} --seed {seed}";
