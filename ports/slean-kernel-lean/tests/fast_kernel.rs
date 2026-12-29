@@ -420,6 +420,58 @@ run_meta do
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 014 FR107: checks are made ahead only on threads that Lean's workers leave of those that `-j` gives: with `-j2`, where one task computes all the while and the turn has the other worker,
+/// none is; with one more there are some. (They were made beside all workers: a file of 24 large evaluations held 420 MiB with `-j4` for 340.)
+#[cfg(target_os = "linux")]
+#[test]
+fn checks_ahead_take_no_more_threads_than_are_left() {
+    let Some(lean) = lean() else { return };
+    let dir = std::env::temp_dir().join(format!("slean-left-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("a directory");
+    let text = r#"import Lean
+open Lean
+def work (seed : Nat) : Nat → Bool
+  | 0 => true
+  | n + 1 => ((seed + n) * (seed + n) % 7 != 9) && work seed n
+set_option maxRecDepth 100000
+run_meta do
+  let is_over ← IO.mkRef false
+  let computes ← IO.asTask do
+    repeat if ← is_over.get then break
+  for k in [0:24] do
+    let e := mkApp2 (mkConst ``work) (mkNatLit k) (mkNatLit 4000)
+    let type := mkApp3 (mkConst ``Eq [1]) (mkConst ``Bool) e (mkConst ``Bool.true)
+    let value := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true)
+    addDecl (.thmDecl { name := .num `t k, levelParams := [], type, value })
+  let _ ← IO.wait (← getEnv).checked
+  is_over.set true
+  let _ ← IO.wait computes
+"#;
+    std::fs::write(dir.join("Left.lean"), text).expect("the file");
+    let found = |threads: &str, tune: &str| {
+        let log = dir.join("log");
+        let _ = std::fs::remove_file(&log);
+        let mut c = users_command(&lean);
+        c.env("SLEAN_PROOF_CACHE", "0")
+            .env("SLEAN_LOG", format!("fast-kernel-all={}", log.display()));
+        if !tune.is_empty() {
+            c.env("SLEAN_TUNE", tune);
+        }
+        let o = c.current_dir(&dir).args([threads, "Left.lean"]).output();
+        let o = o.expect("run lean");
+        let said = String::from_utf8_lossy(&[o.stdout, o.stderr].concat()).into_owned();
+        assert_eq!((o.status.code(), &*said), (Some(0), ""), "{threads}");
+        let log = std::fs::read_to_string(&log).expect("the log");
+        log.matches("slean-kernel ahead: ").count()
+    };
+    for _ in 0..3 {
+        assert_eq!(found("-j2", ""), 0);
+    }
+    // (with a number asked for it goes neither by the threads nor by what else the machine does: so these theorems are ones that can be checked ahead, and the log says it)
+    assert!(found("-j2", "theorems-ahead=1") > 0);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// The module that `Swaps`, whose text [`swaps`] gives, keeps an environment in.
 const KEPT: (&str, &str) = (
     "Kept",

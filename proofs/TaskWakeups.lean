@@ -67,8 +67,8 @@ The functions that this is about, as they were when it was last read against the
 | TaskLine: `gets`, `tries`: `wait` is taken back | `engines/slean-rt-core/src/task.rs` `Lock::looks_again` | `e1b20384` |
 | TaskLine: `gets`, `tries` | `engines/slean-rt-core/src/task.rs` `Lock::begins` | `01cff650` |
 | TaskLine: `tells` | `engines/slean-rt-core/src/task.rs` `Lock::others_wait` | `4e76d017` |
-| TaskLine: `finds`, `gives`, `again`, `over`, `looksLast`, `givesLast` | `engines/slean-rt-core/src/task.rs` `Lock::unlock` | `31043644` |
-| TaskLine: `looksLast`, `goesOn` | `engines/slean-rt-core/src/task.rs` `Lock::may_sleep` | `53358978` |
+| TaskLine: `finds`, `gives`, `again`, `over`, `looksLast`, `givesLast` | `engines/slean-rt-core/src/task.rs` `Lock::unlock` | `73abc410` |
+| TaskLine: `looksLast`, `goesOn` | `engines/slean-rt-core/src/task.rs` `Lock::may_sleep` | `79865cc9` |
 | TaskLine: `givesLast`, `gets` | `engines/slean-rt-core/src/task.rs` `Lock::wait` | `d5b3026d` |
 | TaskLine: `finds`, `looksLast` | `engines/slean-rt-core/src/task.rs` `TaskManager::owes_nothing` | `8270ad90` |
 | TaskLine: `works` | `engines/slean-rt-core/src/task.rs` `TaskManager::work_off` | `9127241d` |

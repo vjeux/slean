@@ -1207,6 +1207,8 @@ pub(crate) struct TaskManager {
     line: Mutex<HandedIn>,
     /// Whether anything stands in the line, set and cleared with its lock held.
     more: AtomicBool,
+    /// How many of its workers had no task that computes when its lock was given back last ([`workers_left`]).
+    left: AtomicU32,
     /// Whether the one that has the manager's lock is doing what an end that can be seen owes. Only that one writes it: it's set before the
     /// entry leaves the line, or before the value can be seen that never had one there ([`TaskManager::ends_first`]), or the process's end.
     doing: AtomicBool,
@@ -1323,6 +1325,7 @@ impl Lock {
             }
             // (what the next one does with the lock is another entry)
             self.m.locked(self).entry += 1;
+            self.says_what_is_left();
             self.g = None;
             in_order(MANAGER_S, false);
             // (who waited goes on now, and the rest may take longer)
@@ -1411,6 +1414,12 @@ impl Lock {
             false => it.now(),
         }
     }
+    /// The lock goes back: for those who ask without it ([`workers_left`]).
+    fn says_what_is_left(&mut self) {
+        let st = self.m.locked(self);
+        let left = st.seats.saturating_sub(st.seats_taken + st.long);
+        self.m.left.store(left, Ordering::Relaxed);
+    }
     /// Whether nothing is left to do for the calling thread, which gives the lock back by going to sleep. If something was, it's done, and
     /// whoever calls this looks again.
     fn may_sleep(&mut self) -> bool {
@@ -1420,6 +1429,7 @@ impl Lock {
         if self.later.is_empty() {
             self.others_wait();
             if self.m.owes_nothing() {
+                self.says_what_is_left();
                 return true;
             }
         }
@@ -3212,6 +3222,7 @@ fn start_task_manager(num_workers: u32) {
         waited: AtomicBool::new(false),
         line: Mutex::new(HandedIn::default()),
         more: AtomicBool::new(false),
+        left: AtomicU32::new(num_workers),
         doing: AtomicBool::new(false),
         they_wait: AtomicBool::new(false),
         task_finished_cv: Condvar::new(),
@@ -3796,6 +3807,12 @@ pub(crate) fn waiting<R>(f: impl FnOnce() -> R) -> R {
 /// Whether tasks run beside the thread that starts them: without a task manager, each runs there and then.
 pub fn has_workers() -> bool {
     tm().is_some()
+}
+
+/// spec 014 FR107: how many of the workers have no task that computes now, or a moment ago: for what computes beside the tasks and takes no worker from them, but only as many threads as they
+/// leave. (A task that waits leaves its worker's, and one that has taken so long that another one runs beside it doesn't: [`Seat`].) None without a task manager.
+pub fn workers_left() -> Option<usize> {
+    tm().map(|m| m.left.load(Ordering::Relaxed) as usize)
 }
 
 /// Lean's `dbgSleep` and `IO.sleep` ([`waiting`]).

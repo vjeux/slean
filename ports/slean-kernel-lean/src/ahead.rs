@@ -29,7 +29,7 @@ use slean_base::sync::{Condvar, Mutex, MutexGuard, OnceLock};
 use slean_kernel::nbe::{Claim, Gate};
 use std::collections::VecDeque;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 /// What a yes comes with: what the kernel read of the declaration's constants, and what's to be asked of them yet.
@@ -362,8 +362,11 @@ const LOOKED_AT: usize = 64;
 /// What a check is taken to hold as long as a session has made none, and the least that it's taken to hold.
 const HOLDS: [usize; 2] = [128 << 20, 32 << 20];
 
-/// What the helpers of all sessions are taken to hold together.
-static HELD: AtomicUsize = AtomicUsize::new(0);
+/// The helpers of all sessions, in one word: how many there are ([`A_HELPER`] each), and below that the bytes that they're taken to hold together.
+static HELD: AtomicU64 = AtomicU64::new(0);
+
+/// One helper in [`HELD`], above 256 TiB.
+const A_HELPER: u64 = 1 << 48;
 
 /// How many theorems were handed over in the process, whichever session's.
 static COUNT: AtomicUsize = AtomicUsize::new(0);
@@ -391,35 +394,49 @@ fn part() -> usize {
 struct Holds {
     /// It begins with a store that has no constants.
     is_new: bool,
-    bytes: AtomicUsize,
+    is_over: AtomicBool,
+    bytes: usize,
     /// [`HELD`]
-    all: &'static AtomicUsize,
+    all: &'static AtomicU64,
 }
 
 impl Holds {
-    /// Those of up to `most` helpers with `each` bytes, as many as `part` has room for beside the helpers that `all` counts: by one step, since
-    /// several sessions ask at the same time.
-    fn of(all: &'static AtomicUsize, most: usize, each: usize, part: usize) -> Vec<Holds> {
-        // (one in any case: what the last checks held says nothing for certain of the next, and nobody would find out)
-        let least = |held: usize| usize::from(held == 0);
-        let fits =
-            |held: usize| most.min((part.saturating_sub(held) / each.max(1)).max(least(held)));
-        let took = all.try_update(Ordering::Relaxed, Ordering::Relaxed, |held| {
-            Some(held + fits(held) * each)
+    /// Those of up to `most` helpers with `each` bytes: so many that there are no more than `at_once` with those that `all` counts, and as many as `part` has room for beside them. By one
+    /// step, since several sessions ask at the same time.
+    fn of(
+        all: &'static AtomicU64,
+        most: usize,
+        at_once: usize,
+        each: usize,
+        part: usize,
+    ) -> Vec<Holds> {
+        // (what the word has room for: nobody has as many threads, or as much memory)
+        let (at_once, each, part) = (at_once.min(1 << 15), each.min(1 << 40), part.min(1 << 47));
+        let fits = |all: u64| {
+            let (there, held) = ((all / A_HELPER) as usize, (all % A_HELPER) as usize);
+            // (one in any case: what the last checks held says nothing for certain of the next, and nobody would find out)
+            let least = usize::from(there == 0);
+            let has_room = (part.saturating_sub(held) / each.max(1)).max(least);
+            most.min(at_once.saturating_sub(there)).min(has_room)
+        };
+        let took = all.try_update(Ordering::Relaxed, Ordering::Relaxed, |all| {
+            Some(all + fits(all) as u64 * (A_HELPER + each as u64))
         });
         let one = || Holds {
+            is_over: AtomicBool::new(false),
             is_new: false,
-            bytes: AtomicUsize::new(each),
+            bytes: each,
             all,
         };
-        std::iter::repeat_with(one)
-            .take(took.map_or(0, fits))
-            .collect()
+        let took = took.map_or(0, fits);
+        std::iter::repeat_with(one).take(took).collect()
     }
 
     fn is_over(&self) {
-        let bytes = self.bytes.swap(0, Ordering::Relaxed);
-        self.all.fetch_sub(bytes, Ordering::Relaxed);
+        if !self.is_over.swap(true, Ordering::Relaxed) {
+            let its = A_HELPER + self.bytes as u64;
+            self.all.fetch_sub(its, Ordering::Relaxed);
+        }
     }
 }
 
@@ -622,7 +639,8 @@ impl Row {
         }
     }
 
-    /// The helpers to begin now: as many as the theorems that wait are worth, on processors that have nothing to do, and with memory for them.
+    /// The helpers to begin now: as many as the theorems that wait are worth, on processors that have nothing to do, with memory for them, and no more of all sessions together than Lean's
+    /// workers leave of the threads that the process was given (`-j n`).
     fn wants(&mut self) -> Vec<Holds> {
         let set = most_ahead();
         // (Where nobody is free to begin one they'd only lie there, and hold what a file has that's over by then. It's asked again at the next turn, and while a check goes on.)
@@ -633,7 +651,7 @@ impl Row {
         let more = self.worth(gate()).min(most.saturating_sub(self.helpers));
         // (the answer is some system calls away: once in a while is enough)
         if more > 0 && self.looked.is_none_or(|at| at.elapsed() >= WORTH) {
-            // (of the machine's: that the process has no more threads than it was given is the task manager's to see to)
+            // (of the machine's)
             let idle = concurrency::idle(concurrency::processors()).unwrap_or(most);
             self.idle = set.map_or(idle, |_| usize::MAX);
             self.looked = Some(Instant::now());
@@ -642,7 +660,12 @@ impl Row {
         if more == 0 {
             return Vec::new();
         }
-        let mut all = Holds::of(&HELD, more, self.each(), part());
+        // (one word, which is asked each time: the workers have other tasks from one moment to the next)
+        let left = match set {
+            Some(_) => usize::MAX,
+            None => slean_rt::task::workers_left().unwrap_or(usize::MAX),
+        };
+        let mut all = Holds::of(&HELD, more, left, self.each(), part());
         self.idle -= all.len();
         for holds in &mut all {
             self.helpers += 1;
@@ -1421,9 +1444,14 @@ mod tests {
         row.is_long(3 * WORTH, GIB / 4);
         assert_eq!((row.each(), row.pace), (5 * GIB / 4, Some(3 * WORTH)));
         // (a count of its own: other tests of this process begin helpers, too)
-        static HELD: AtomicUsize = AtomicUsize::new(0);
-        let held = || HELD.load(Ordering::Relaxed) / GIB;
-        let begin = |most, part| Holds::of(&HELD, most, GIB, part * GIB);
+        static HELD: AtomicU64 = AtomicU64::new(0);
+        const ANY: usize = usize::MAX;
+        let there = |all: &AtomicU64| {
+            let all = all.load(Ordering::Relaxed);
+            ((all / A_HELPER) as usize, (all % A_HELPER) as usize)
+        };
+        let held = || there(&HELD).1 / GIB;
+        let begin = |most, part| Holds::of(&HELD, most, ANY, GIB, part * GIB);
         let three = begin(9, 3);
         assert_eq!((three.len(), held()), (3, 3));
         assert_eq!(
@@ -1434,26 +1462,36 @@ mod tests {
         let two = begin(2, 9);
         assert_eq!((two.len(), held()), (2, 5), "no more are wanted");
         assert_eq!(
-            Holds::of(&HELD, 9, GIB, GIB - 1).len(),
+            Holds::of(&HELD, 9, ANY, GIB, GIB - 1).len(),
             0,
             "a part that holds none"
         );
         // (where nobody has any there's one all the same: a large check says nothing of the small ones behind it)
-        static NOBODY: AtomicUsize = AtomicUsize::new(0);
-        let one = Holds::of(&NOBODY, 9, GIB, GIB - 1);
+        static NOBODY: AtomicU64 = AtomicU64::new(0);
+        let one = Holds::of(&NOBODY, 9, ANY, GIB, GIB - 1);
         assert_eq!(
-            [one.len(), Holds::of(&NOBODY, 9, GIB, GIB - 1).len()],
+            [one.len(), Holds::of(&NOBODY, 9, ANY, GIB, GIB - 1).len()],
             [1, 0]
         );
         drop(one);
-        assert_eq!(Holds::of(&NOBODY, 0, GIB, GIB - 1).len(), 0);
+        assert_eq!(Holds::of(&NOBODY, 0, ANY, GIB, GIB - 1).len(), 0);
+        // (no more at once than there are threads for them, those of other sessions among these, whatever memory there is)
+        let of = |at_once, gib| Holds::of(&NOBODY, 9, at_once, GIB, gib * GIB);
+        let its = of(3, 90);
+        assert_eq!([its.len(), of(3, 90).len(), of(0, 90).len()], [3, 0, 0]);
+        assert_eq!(of(5, 90).len(), 2);
+        assert_eq!(of(5, 4).len(), 1);
+        its[0].is_over();
+        assert_eq!(of(3, 90).len(), 1);
+        drop(its);
+        assert_eq!(there(&NOBODY), (0, 0));
         // one runs, and others never do
         three[0].is_over();
         assert_eq!(held(), 4);
         drop(three);
         assert_eq!(held(), 2);
         drop(two);
-        assert_eq!(HELD.load(Ordering::Relaxed), 0);
+        assert_eq!(there(&HELD), (0, 0));
         // several sessions at the same time get no more than there's room for
         let most = AtomicUsize::new(0);
         slean_base::sync::scope(|s| {
@@ -1467,7 +1505,7 @@ mod tests {
                 });
             }
         });
-        assert_eq!(HELD.load(Ordering::Relaxed), 0);
+        assert_eq!(there(&HELD), (0, 0));
         assert!((3..=5).contains(&most.load(Ordering::Relaxed)), "{most:?}");
     }
 
@@ -1601,7 +1639,7 @@ mod tests {
                 row.open.push_back(Arc::new(of));
                 drop(row);
                 theorems.row().helpers += 1;
-                theorems.gets_a_helper(Holds::of(&HELD, 1, 1, 1).remove(0));
+                theorems.gets_a_helper(Holds::of(&HELD, 1, usize::MAX, 1, 1).remove(0));
                 while AT_ONE[1].load(Ordering::SeqCst) < n {
                     std::thread::yield_now();
                 }

@@ -66,7 +66,7 @@ The functions that this is about, as they were when it was last read against the
 | `Entry.waits` | `engines/slean-rt-core/src/task.rs` `State::gets` | `57c7eea1` |
 | `Act.waitAny` | `engines/slean-rt-core/src/task.rs` `TaskManager::wait_any` | `cf1a0df7` |
 | `tells`, for those whose own end wasn't through | `engines/slean-rt-core/src/task.rs` `TaskManager::takes_waited` | `eaf7b391` |
-| `ends`, `Entry.places` | `engines/slean-rt-core/src/task.rs` `Lock::unlock` | `31043644` |
+| `ends`, `Entry.places` | `engines/slean-rt-core/src/task.rs` `Lock::unlock` | `73abc410` |
 | `ends`, `gives` | `engines/slean-rt-core/src/task.rs` `Later::before_unlock` | `e6a49a8e` |
 | `gives` | `engines/slean-rt-core/src/task.rs` `State::back` | `cc1e00f0` |
 | `told`: it goes on | `engines/slean-rt-core/src/task.rs` `Later::now` | `d975862f` |
