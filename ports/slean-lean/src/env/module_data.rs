@@ -860,6 +860,9 @@ fn set_imported_entries_in(
         let is_its = ext_name_idx.get(d.name()) == Some(i);
         if let Some(index) = index(d) {
             notes.gets(index, is_its.then(|| d.name()));
+            if is_its {
+                crate::env::environment::has_the_entries_of(index, d.name());
+            }
         }
         let goes_on = is_its && times[&index(d)] == 1;
         let first = from
@@ -3002,6 +3005,7 @@ fn finalize_loop(
                 "a table of Lean's, whose function is a program's",
             );
         }
+        crate::env::environment::gets_every_entry(&descr);
         let kept = from.and_then(|f| handed_on(f, &descr, ext_idx, &s, ctx.as_obj(), notes));
         let slot = match kept {
             Some((slot, made)) => {

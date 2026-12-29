@@ -30,9 +30,14 @@ pub struct Version {
     pub changed: Changed,
 }
 
-/// The versions of a module by each [`View`].
+/// The versions of a module by each [`View`], as one build of slean has told them. **Nobody goes by what another build told:** which edits are told by names, and which table alone, is
+/// one thing with what the runs of that build write down (Dec 29, 2026: a build whose runs don't say who asked a program's table went by one that tells such an edit by the table).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Grown([Versions; 2]);
+pub struct Grown {
+    /// That build.
+    by: u64,
+    each: [Versions; 2],
+}
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct Versions {
@@ -84,21 +89,22 @@ impl Versions {
 }
 
 impl Grown {
-    /// Those of a module that somebody finds, and of which nothing was written down.
-    pub fn found(seen: [Seen; 2]) -> Grown {
-        Grown(seen.map(|seen| Versions::first(0, seen)))
+    /// Those of a module that the build `by` finds, and of which it hasn't written down anything.
+    pub fn found(by: u64, seen: [Seen; 2]) -> Grown {
+        let each = seen.map(|seen| Versions::first(0, seen));
+        Grown { by, each }
     }
 
-    /// Whether the last ones are `seen`: else they were written down of another module.
-    pub fn is_at(&self, seen: [Seen; 2]) -> bool {
-        let mut each = self.0.iter().zip(seen);
-        each.all(|(versions, seen)| versions.of.last().is_some_and(|v| v.seen == seen))
+    /// Whether the build `by` has told them, and the last ones are `seen`: else they were written down of another module.
+    pub fn is_at(&self, by: u64, seen: [Seen; 2]) -> bool {
+        let mut each = self.each.iter().zip(seen);
+        self.by == by && each.all(|(v, seen)| v.of.last().is_some_and(|v| v.seen == seen))
     }
 
     /// Those of the module once it's `seen`, from `since` on, and differs from the last one as `how` says (an error where more is otherwise than
     /// what it says of names).
     pub fn then(mut self, since: u64, seen: [Seen; 2], how: [Result<Changed, String>; 2]) -> Grown {
-        for ((versions, seen), how) in self.0.iter_mut().zip(seen).zip(how) {
+        for ((versions, seen), how) in self.each.iter_mut().zip(seen).zip(how) {
             if versions.of.last().is_none_or(|v| v.seen != seen) {
                 versions.then(since, seen, how);
             }
@@ -109,11 +115,12 @@ impl Grown {
     /// What was there at `time` for whoever sees that much of it; and the versions since then, if it's known how they differ from it. None where
     /// nobody wrote down what was there.
     pub fn at(&self, view: View, time: u64) -> Option<(Seen, Option<&[Version]>)> {
-        self.0[view as usize].at(time)
+        self.each[view as usize].at(time)
     }
 
     fn write(&self, out: &mut Writer) {
-        for Versions { of, others } in &self.0 {
+        out.number(self.by);
+        for Versions { of, others } in &self.each {
             out.number(others.len() as u64);
             for (since, seen) in others {
                 out.number(*since);
@@ -154,8 +161,11 @@ impl Grown {
     }
 
     fn read(from: &mut Reader<'_>) -> Option<Grown> {
-        let mut all = Grown::default();
-        for Versions { of, others } in &mut all.0 {
+        let mut all = Grown {
+            by: from.number()?,
+            ..Grown::default()
+        };
+        for Versions { of, others } in &mut all.each {
             for _ in 0..from.number()? {
                 others.push((from.number()?, from.number()?));
             }
@@ -304,7 +314,7 @@ impl Kept {
     }
 }
 
-const HEAD: &[u8; 8] = b"slean-k3";
+const HEAD: &[u8; 8] = b"slean-k4";
 
 struct Writer(Vec<u8>);
 
@@ -384,7 +394,7 @@ mod tests {
     fn each_later_version_is_told_of() {
         let seen = |n: u64| [n, n + 100];
         let otherwise = || Err("a".to_string());
-        let all = Grown::found(seen(1))
+        let all = Grown::found(7, seen(1))
             .then(10, seen(2), [adds(&["a", "b"]), adds(&["a"])])
             .then(20, seen(3), [adds(&["b", "c"]), otherwise()])
             // (nothing new for the first kind)
@@ -416,7 +426,9 @@ mod tests {
         assert_eq!([whole(0), whole(19)], [(101, None), (102, None)]);
         assert_eq!(whole(20), (103, Some(vec!["d"])));
         assert_eq!(whole(30), (104, Some(vec![])));
-        assert!(all.is_at([3, 104]) && !all.is_at(seen(3)));
+        assert!(all.is_at(7, [3, 104]) && !all.is_at(7, seen(3)));
+        // (another build of slean tells an edit in another way, it may be, than the one whose runs wrote down what they asked)
+        assert!(!all.is_at(8, [3, 104]));
         // the first one is there again, and then has one more
         let all = all.then(40, seen(1), [otherwise(), otherwise()]).then(
             50,
@@ -450,7 +462,7 @@ mod tests {
         let (mut told_of, mut unknown, mut again) = (0, 0, 0);
         for _ in 0..400 {
             let mut all: Vec<(Module, bool)> = vec![(Module::new(), false)];
-            let mut grown = Grown::found([seen(&all[0].0), 0]);
+            let mut grown = Grown::found(1, [seen(&all[0].0), 0]);
             for time in 1..=12 {
                 let was = all.last().expect("the first").0.clone();
                 let mut is = was.clone();
@@ -531,7 +543,7 @@ mod tests {
             given: [2; 32],
             record: record.in_short(),
         };
-        let grown = Grown::found([1, 1]).then(3, [2, 2], [adds(&["a"]), adds(&["a"])]);
+        let grown = Grown::found(9, [1, 1]).then(3, [2, 2], [adds(&["a"]), adds(&["a"])]);
         for (stayed, asked) in [
             (false, None),
             (false, Some(asked.clone())),

@@ -48,6 +48,8 @@ pub enum Step {
     /// spec 044 FR18: slean's own, too, but it goes by more: it reads the environment, begins with what these references of Lean's hold, or evaluates what its entries name
     /// ([`made_of`](super::made_of)). It runs in the loop.
     Reads(Vec<Shared<Obj>>),
+    /// spec 043 FR34: slean's own, of a program's extension, and gives the same state whatever the entries are.
+    Ignores,
 }
 
 /// The import steps known, each with its function, by the extension's index (`EnvExtension.idx`).
@@ -66,7 +68,12 @@ fn index_of(ext: &Ext) -> Option<usize> {
 /// Notes what the import step of `ext` is, for the function that registered it. (Programs register pure ones by the same functions as Lean: those aren't noted.)
 pub fn note_step(ext: &Ext, step: Step) {
     use lean_types::lean::environment::PersistentEnvExtensionApi as _;
-    if !matches!(step, Step::Table(_)) && slean_leanobj::port::current_init_module().is_none() {
+    let is_noted = match step {
+        Step::Table(_) => true,
+        Step::Pure | Step::Reads(_) => slean_leanobj::port::current_init_module().is_some(),
+        Step::Ignores => slean_leanobj::port::current_init_module().is_none(),
+    };
+    if !is_noted {
         return;
     }
     if let Some(i) = index_of(ext) {
@@ -114,13 +121,18 @@ pub(crate) fn goes_by(ext: &Ext) -> Option<GoesBy> {
     index_of(ext).filter(|i| crate::env::environment::is_leans_own(*i))?;
     step_of(ext, |step| match step {
         Step::Reads(references) => GoesBy::More(references.clone()),
-        Step::Pure | Step::Table(_) => GoesBy::Entries,
+        Step::Pure | Step::Table(_) | Step::Ignores => GoesBy::Entries,
     })
+}
+
+/// spec 043 FR34: whether the function of `ext` gives the same state whatever the modules' entries are.
+pub(crate) fn ignores_entries(ext: &Ext) -> bool {
+    step_of(ext, |step| matches!(step, Step::Ignores)) == Some(true)
 }
 
 /// Whether another thread may make the state of `ext`, of its entries alone.
 fn is_pure(ext: &Ext) -> bool {
-    step_of(ext, |step| !matches!(step, Step::Reads(_))) == Some(true)
+    step_of(ext, |step| matches!(step, Step::Pure | Step::Table(_))) == Some(true)
 }
 
 /// spec 044 FR3: how many extensions there were when the pristine phase ended, and their import steps: every session's, and nobody changes them any more ([`keep_pristine`]). None in

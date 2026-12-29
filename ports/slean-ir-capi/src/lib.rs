@@ -1412,7 +1412,8 @@ impl<O: Objects> LeanEnv<O> {
         use slean_lean::compiler_ir::compiler::{export_attr::is_exported_in, extern_attr};
         let f = intern(&f.plain());
         let (module, name) = (Nat::from_u64(m.into()), name_obj(f));
-        if !extern_attr::is_extern_in(self.env(), &module, &name) {
+        // (what the code of a function comes to: whoever was given that one is told of it)
+        if !asked::by_code(|| extern_attr::is_extern_in(self.env(), &module, &name)) {
             return false;
         }
         let as_module = |boxed| {
@@ -1420,7 +1421,8 @@ impl<O: Objects> LeanEnv<O> {
             Decoder::new().decl(LiveObj(raw(d.as_obj())), None).ok()
         };
         let is_boxed = || Some(slean_ir::jit::boxes(&as_module(true)?, &as_module(false)?));
-        !is_exported_in(self.env(), &module, &name) || is_boxed().unwrap_or(false)
+        let is_exported = asked::by_code(|| is_exported_in(self.env(), &module, &name));
+        !is_exported || is_boxed().unwrap_or(false)
     }
 
     /// The declaration of `f`, decoded.

@@ -47,6 +47,12 @@ fn now() -> u64 {
     since.map_or(0, |since| u64::try_from(since.as_nanos()).unwrap_or(0))
 }
 
+/// Which build of slean this is: it goes by what its own builds have told of a module ([`Grown`]), as it does by the records of its own runs alone ([`Given`]).
+fn this_build() -> u64 {
+    let id = slean_ir::jit::aot::build_id();
+    u64::from_str_radix(id, 16).expect("16 digits")
+}
+
 // ----- What a build knows of a pack -----
 
 /// What a build knows of a pack that its traces name, besides what they say of it. Each is asked once and goes by the pack alone.
@@ -72,8 +78,8 @@ impl Named {
             let trace = slean_base::part::Part::Trace.beside(&self.pack);
             // (another build may have put another one there)
             let grown = lake_traces::grown_in(&self.pack, &trace);
-            let grown = grown.filter(|grown| grown.is_at(seen));
-            grown.unwrap_or_else(|| Grown::found(seen))
+            let grown = grown.filter(|grown| grown.is_at(this_build(), seen));
+            grown.unwrap_or_else(|| Grown::found(this_build(), seen))
         });
         Some(grown)
     }
@@ -573,7 +579,7 @@ pub(crate) fn of_cached(cached: &Path, own: &Path, trace: &Path, stayed: Option<
 fn grown_since(last: &Path, made: &Path, trace: &Path, seen: [Seen; 2]) -> Option<Grown> {
     let was = seen_as(slean_pack::held::part_hashes_of(last)?.0);
     let grown = lake_traces::grown_in(last, trace);
-    let grown = grown.filter(|grown| grown.is_at(was));
+    let grown = grown.filter(|grown| grown.is_at(this_build(), was));
     if was == seen {
         return grown;
     }
@@ -582,7 +588,7 @@ fn grown_since(last: &Path, made: &Path, trace: &Path, seen: [Seen; 2]) -> Optio
         return None;
     };
     let steps = changes::steps(&old, &new).ok()?;
-    let grown = grown.unwrap_or_else(|| Grown::found(was));
+    let grown = grown.unwrap_or_else(|| Grown::found(this_build(), was));
     Some(grown.then(now(), seen, steps))
 }
 
@@ -1043,5 +1049,54 @@ mod tests {
         assert!(is_held(&second, &[row(&all[2])]));
         assert!(is_held(&second, &[row(&all[1]), row(&all[2])]));
         assert_eq!(second.0.read().unwrap().packs.len(), 2);
+    }
+
+    /// spec 043 FR34: what another build of slean has told of a module's versions counts as told by nobody, both for who asks what was there and for who goes on from it; what this one has
+    /// told counts. (Dec 29: two builds took turns in one workspace, and a module stayed as it was above an edit that the other one had told in its own way.)
+    #[test]
+    fn what_another_build_has_told_counts_for_nothing() {
+        use slean_base::part::Part;
+        use slean_pack::changes::Changed;
+        let d = std::env::temp_dir().join(format!("slean-lake-told-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let lib = d.join("ws/.lake/build/lib/lean");
+        std::fs::create_dir_all(&lib).unwrap();
+        let (own, trace) = (lib.join("M.slean"), lib.join("M.trace"));
+        let hashes = vec![(Part::Olean, 7), (Part::Ir, 8)];
+        let record = slean_pack::records::record_of_part_hashes(&hashes);
+        let sections = [
+            slean_pack::adapter::part_hashes_section(record),
+            lake_traces::slot_section(),
+        ];
+        let profile = slean_pack::format::Profile::Module;
+        std::fs::write(&own, slean_pack::write::to_bytes(profile, "t", &sections).0).unwrap();
+        let (is, was) = (seen_as(hashes), [1, 2]);
+        let told_by = |by: u64| {
+            let more = Changed {
+                names: [(5, "a".to_string())].into(),
+                ..Changed::default()
+            };
+            Grown::found(by, was).then(10, is, [Ok(more.clone()), Ok(more)])
+        };
+        for (by, counts) in [(this_build(), true), (this_build() ^ 1, false)] {
+            let told = told_by(by);
+            let kept = Kept {
+                grown: Some(told.clone()),
+                ..Kept::default()
+            };
+            let records = [(trace.clone(), "{}".to_string())];
+            lake_traces::fill_new(&own, &records, &[], &kept).unwrap();
+            assert_eq!(lake_traces::grown_in(&own, &trace).as_ref(), Some(&told));
+            let id = slean_pack::install::open(&own).unwrap().key().content_id();
+            let named = Named::new(&own, id, Of::Module(is));
+            // whoever ran on the one before: it's told what's otherwise, or that nobody knows what was there
+            let (stands, since) = named.at(View::All, 5).unwrap();
+            let expected = if counts { (was[1], 1) } else { (is[1], 0) };
+            assert_eq!(stands, Stands::Module(expected.0));
+            assert_eq!(since.unwrap().len(), expected.1);
+            let goes_on = grown_since(&own, &own, &trace, is);
+            assert_eq!(goes_on, counts.then_some(told));
+        }
+        std::fs::remove_dir_all(&d).unwrap();
     }
 }

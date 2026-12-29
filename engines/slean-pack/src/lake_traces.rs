@@ -1200,7 +1200,7 @@ mod tests {
         let raw = crate::write::to_bytes(crate::format::Profile::Module, "test", &[]).0;
         write_with_slots(&raw, &p).unwrap();
         let key = "lib/lean/A.trace".to_string();
-        let grown = Some(Grown::found([1, 1]));
+        let grown = Some(Grown::found(1, [1, 1]));
         let kept = Kept {
             finds: 3,
             grown,

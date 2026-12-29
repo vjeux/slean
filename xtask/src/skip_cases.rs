@@ -477,6 +477,18 @@ impl Build {
         Build::with(slean, dir, what, cache, &args)
     }
 
+    /// The same, of the module `of` alone and what it imports.
+    pub(crate) fn run_of(
+        slean: &Path,
+        dir: &Path,
+        what: &str,
+        cache: Option<PathBuf>,
+        of: &str,
+    ) -> Result<Build, String> {
+        let args = ["build", "--no-ansi", of];
+        Build::with(slean, dir, what, cache, &args)
+    }
+
     /// The same by one process that builds once for each of `dirs`, with the files that are there in the project's place ([`lakefile_in_lean`]). What it
     /// says is the last build's.
     pub(crate) fn run_each(

@@ -70,17 +70,17 @@ What's proved, for any extensions, functions, entries, lists and worlds:
 | the same, where it's evaluated | `ports/slean-lean/src/env/environment.rs` `eval_const` | `281d8cbc` |
 | `Known.is`, `Known.right` | `engines/slean-ir/src/fixed.rs` `is_everyones` | `743838dc` |
 | the same, of all that was evaluated | `ports/slean-ir-capi/src/lib.rs` `slean_ir_are_everyones` | `7177717a` |
-| `giveOne`, `give`: the entries of each extension, by its name; `a_later_pass` | `ports/slean-lean/src/env/module_data.rs` `set_imported_entries_in` | `d5bf00e8` |
+| `giveOne`, `give`: the entries of each extension, by its name; `a_later_pass` | `ports/slean-lean/src/env/module_data.rs` `set_imported_entries_in` | `7581f11a` |
 | `a_later_pass`: what the first pass left | `ports/slean-lean/src/env/module_data.rs` `begins` | `4fb89a12` |
 | the same: what a later one asks | `ports/slean-lean/src/env/module_data.rs` `take` | `6c181da8` |
-| `loop` | `ports/slean-lean/src/env/module_data.rs` `finalize_loop` | `0914229b` |
+| `loop` | `ports/slean-lean/src/env/module_data.rs` `finalize_loop` | `1ec5ce3f` |
 | the same: an import of the same modules begins as a new one | `ports/slean-lean/src/env/module_data.rs` `import_again` | `96a1d674` |
 | the same: that it can, having all entries | `ports/slean-lean/src/env/session_base.rs` `Kept::has_all_entries` | `4c3ddd6b` |
 | `put`: what's noted of a state | `ports/slean-lean/src/env/session_base.rs` `Notes::is_made` | `601d3438` |
 | `giveOne`: what's noted of the entries | `ports/slean-lean/src/env/session_base.rs` `Notes::gets` | `ebe2428f` |
 | the notes, once the import is kept | `ports/slean-lean/src/env/session_base.rs` `Kept::of` | `78c467a9` |
-| `Ext.own`: whether the function is the one of Lean's own, and what it reads | `ports/slean-lean/src/env/parallel_import.rs` `goes_by` | `dcb9f121` |
-| the same: said where it's registered | `ports/slean-lean/src/env/parallel_import.rs` `note_step` | `0b4db264` |
+| `Ext.own`: whether the function is the one of Lean's own, and what it reads | `ports/slean-lean/src/env/parallel_import.rs` `goes_by` | `1d29aa15` |
+| the same: said where it's registered | `ports/slean-lean/src/env/parallel_import.rs` `note_step` | `93fb0955` |
 | the same: what it reads | `ports/slean-lean/src/env/parallel_import.rs` `note_reads` | `b0ece49c` |
 | `Own.reads` of the parsers' | `ports/slean-lean/src/parser/parser_ext_startup.rs` `init_fn_parser_extension` | `e6eebd05` |
 | `Own.reads` of an attribute's | `ports/slean-lean/src/env/keyed_decls_attribute.rs` `init` | `2149ad32` |

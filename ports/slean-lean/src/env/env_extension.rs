@@ -846,6 +846,7 @@ pub fn mk_tag_declaration_extension(
         log_writes,
     );
     let ext = register_simple_persistent_env_extension(&Inhabited::mk(Obj::boxed(0)), descr)?;
+    crate::env::parallel_import::note_step(&ext, crate::env::parallel_import::Step::Ignores);
     Ok(ext)
 }
 
@@ -973,6 +974,7 @@ pub fn mk_map_declaration_extension(
         &lean_types::init::prelude::Inhabited::mk(Obj::boxed(0)),
         d,
     )?;
+    crate::env::parallel_import::note_step(&ext, crate::env::parallel_import::Step::Ignores);
     Ok(lean_types::lean::env_extension::MapDeclarationExtension::from_obj(ext.into_obj()))
 }
 

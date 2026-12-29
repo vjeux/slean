@@ -54,6 +54,17 @@ const DECLARES: &[&str] = &[
     "def NAME (n : Nat) : Nat := n * 2 + 1",
     "@[inline] def NAME (n : Nat) : Nat := base n",
     "@[implemented_by base] def NAME (n : Nat) : Nat := n",
+    // (whoever only asks for another name is told nothing of these)
+    "@[deprecated base (since := \"2026-01-01\")] def NAME (n : Nat) : Nat := n * 2",
+    "@[deprecated base (since := \"2026-01-02\")] theorem NAME : 1 + 1 = 2 := rfl",
+    "@[extern \"lean_nat_succ\"] def NAME (n : Nat) : Nat := n * 2",
+    "@[export c_NAME] def NAME (n : Nat) : Nat := n * 2",
+    "@[specialize] def NAME (n : Nat) (f : Nat → Nat := (· + 1)) : Nat := f n",
+    "@[nospecialize] def NAME (n : Nat) (f : Nat → Nat := (· + 1)) : Nat := f n",
+    "class NAME (α : Type) where\n  x : Nat",
+    "class NAME (α : outParam Type) where\n  x : Nat",
+    "structure NAME (α : Type) where\n  x : Nat",
+    "@[match_pattern] abbrev NAME (n : Nat) : Nat := n + 1",
     "theorem NAME : 1 + 1 = 2 := rfl",
     "theorem NAME : 1 + 1 = 2 := by decide",
     "theorem NAME : 1 + 1 = 2 := Classical.byContradiction fun h => h rfl",
@@ -74,7 +85,16 @@ const DECLARES: &[&str] = &[
     "structure NAME where\n  x : Nat := 2\n  y : Nat",
     "structure NAME where\n  x : Nat := 3\n  y : Nat",
     "inductive NAME | a | b",
-    "-- a line more",
+    // (a command stands behind it: `#guard_msgs` takes one)
+    "-- a line more\nexample : True := trivial",
+    // (an entry in a table of a program's: [`TABLES`])
+    "def NAME : Nat := 3\n#eval puts `tags `NAME",
+    "def NAME : Nat := 3\n#eval puts `sizes `NAME",
+    "def NAME : Nat := 3\n#eval puts `more `NAME",
+    "def NAME : Nat := 3\n#eval puts `words `NAME",
+    "@[likes] def NAME : Nat := 3",
+    "@[weighs] def NAME : Nat := 3",
+    "@[weighs four] def NAME : Nat := 3",
 ];
 
 /// Each module `K` has one: a function that comes to `CALLS` by several others, which nobody sees who only imports it: another module's, or `base` for the first
@@ -128,9 +148,47 @@ const ASKS: &[&str] = &[
     "theorem OWN : base 1 = 3 ∨ True := by first | (left; simp; done) | (right; trivial)",
     "def OWN : Nat := by first | exact NOTE | exact 0",
     "def OWN : Nat := by first | exact ({ y := 1 } : NAME).x | exact 0",
+    "def OWN : Nat := by first | (have : ∀ [NAME Nat], Nat := NAME.x Nat; exact 1) | exact 2",
+    "def OWN (n : Nat) : Nat := by first | exact (match n with | NAME m => m | _ => 0) | exact 1",
+    "open Lean Elab Command in\nrun_cmd logInfo m!\"{isClass (← getEnv) `NAME} {Linter.isDeprecated (← getEnv) `NAME} {isExtern (← getEnv) `NAME}\"",
     "open Lean Elab Command in\nrun_cmd logInfo m!\"{(← getEnv).contains `NAME} {(← getEnv).isNamespace `NAME}\"",
     "open Lean Elab Command in\nrun_cmd logInfo m!\"{repr (← findDocString? (← getEnv) `NAME)} {(← findDeclarationRanges? `NAME).map (·.range.pos.line)}\"",
+    "open Lean Elab Command in\nrun_cmd logInfo m!\"{asks (← getEnv) `tags `NAME}\"",
+    "open Lean Elab Command in\nrun_cmd logInfo m!\"{asks (← getEnv) `sizes `NAME}\"",
+    "open Lean Elab Command in\nrun_cmd logInfo m!\"{asks (← getEnv) `likes `NAME}\"",
+    "open Lean Elab Command in\nrun_cmd logInfo m!\"{asks (← getEnv) `weighs `NAME}\"",
+    "open Lean Elab Command in\nrun_cmd logInfo m!\"{asks (← getEnv) `words `NAME}\"",
+    "open Lean Elab Command in\nrun_cmd logInfo m!\"{asks (← getEnv) `its `NAME}\"",
+    "open Lean Elab Command in\nrun_cmd logInfo m!\"{asks (← getEnv) `every `NAME}\"",
 ];
+
+/// The tables that a module below all others registers, [`TABLES_IN`], as a library of a user's does: how others put an entry there, and how they ask, for one name, for what one module has,
+/// or for all. (The third import function gets every module's entries, the others none. A module that asks a table of its own ends its process, official Lean's too.)
+const TABLES: &str = "open Lean
+initialize tags : TagDeclarationExtension ← mkTagDeclarationExtension `tags
+initialize sizes : MapDeclarationExtension Nat ← mkMapDeclarationExtension `sizes
+initialize words : SimplePersistentEnvExtension Name (Array Name) ← registerSimplePersistentEnvExtension {
+  name := `words, addEntryFn := Array.push, addImportedFn := fun es => es.flatten }
+initialize likes : TagAttribute ← registerTagAttribute `likes \"likes\"
+initialize weighs : ParametricAttribute Nat ← registerParametricAttribute {
+  name := `weighs, descr := \"weighs\", getParam := fun _ stx => return stx[1][0].getId.toString.length }
+def puts (table : Name) (n : Name) : Elab.Command.CommandElabM Unit := modifyEnv fun env =>
+  match table with
+  | `tags => tags.tag env n
+  | `sizes => sizes.insert env n 3
+  | `more => sizes.insert env n 4
+  | _ => words.addEntry env n
+def asks (env : Environment) (table : Name) (n : Name) : String :=
+  match table with
+  | `tags => toString (tags.isTagged env n)
+  | `sizes => toString (sizes.find? env n)
+  | `likes => toString (likes.hasTag env n)
+  | `weighs => toString (weighs.getParam? env n)
+  | `words => toString ((words.getState env).contains n)
+  | `its => match env.getModuleIdxFor? n with
+    | some i => toString (tags.getModuleEntries env i)
+    | none => \"nobody has it\"
+  | _ => toString ((tags.toEnvExtension.getState env).importedEntries.foldl (fun k es => k + es.size) 0)";
 
 #[derive(Clone, PartialEq, Debug)]
 struct Module {
@@ -160,6 +218,8 @@ struct Plan {
 /// Asks the extension `KEEPER` of a module that it imports, if that has one ([`KEPT`]).
 const ASKS_A_KEEPER: &str = "open Lean Elab Command in
 run_cmd logInfo m!\"{← KEEPER (← getEnv) `NAME}\"";
+
+const TABLES_IN: &str = "P.T";
 
 /// What an extension of a user's can keep from an import that asks later, or do at it: the type of its state, the state without an import, the one that it
 /// gives at the import of `env`, and what `n` is by that state `s`.
@@ -347,6 +407,8 @@ impl Plan {
         } else {
             lines.push("import Lean".to_string());
         }
+        let public = if is_module { "public " } else { "" };
+        lines.push(format!("{public}import {TABLES_IN}"));
         lines.extend(imports.iter().map(|(i, way)| format!("{way} P.M{i}")));
         if is_module {
             lines.push("@[expose] public section".to_string());
@@ -508,6 +570,12 @@ impl Plan {
             dir.join(format!("{ALL}.lean")),
             format!("{}{root}", if is_module { "module\n" } else { "" }),
         )?;
+        let head = match self.in_system {
+            0 => "import Lean\nsection",
+            _ => "module\npublic import Lean\npublic meta import Lean\npublic meta section",
+        };
+        let tables = self.dir_of(dir, 0).join("P/T.lean");
+        put(tables, format!("{head}\n{TABLES}\nend\n"))?;
         (0..self.modules.len()).try_for_each(|k| {
             let file = self.dir_of(dir, k).join(format!("P/M{k}.lean"));
             put(file, self.text(k))
@@ -538,7 +606,12 @@ impl Plan {
         let write = |file: PathBuf, text: String| {
             std::fs::write(&file, text).map_err(|e| format!("{}: {e}", file.display()))
         };
-        let modules = |from: usize, to: usize| (from..to).map(|k| format!("P.M{k}"));
+        let modules = |from: usize, to: usize| {
+            let tables = (from == 0).then(|| TABLES_IN.to_string());
+            tables
+                .into_iter()
+                .chain((from..to).map(|k| format!("P.M{k}")))
+        };
         let [first, second] = self.packages;
         if second > 0 {
             let below = (PACKAGES[0], format!("../{}", PACKAGES[0]));
@@ -632,9 +705,14 @@ fn run(
         }
         plan.write(dir)?;
         if stock_builds && step > 0 && random.chance(1, 3) {
-            Build::run(stock, dir, &format!("{step}.stock"), cache("cache"))?;
+            // (all, or one module: those above it are left as they were)
+            let of = match random.chance(1, 2) {
+                true => format!("P.M{}", random.below(plan.modules.len())),
+                false => ALL.to_string(),
+            };
+            Build::run_of(stock, dir, &format!("{step}.stock"), cache("cache"), &of)?;
             by_stock = true;
-            said.push("stock Lake builds".to_string());
+            said.push(format!("stock Lake builds {of}"));
             match random.below(3) {
                 0 => {}
                 1 => said.push(plan.edit(random)),

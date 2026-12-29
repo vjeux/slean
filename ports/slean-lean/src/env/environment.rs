@@ -828,6 +828,7 @@ pub fn imported_module_entries(
         Some(s) => s.clone(),
         None => get_state_impl_panic(&default_persistent_state(&inst)),
     };
+    asked_for_a_program_s(ext, env, m);
     imported_entries(&state, m).unwrap_or_else(array_get_panic)
 }
 /// `PersistentEnvExtension.getModuleIREntries ext env m`: the interpreter's, `#[]` past the end.
@@ -870,6 +871,7 @@ pub fn imported_module_ir_entries(
         Some(s) => s.clone(),
         None => get_state_impl_panic(&default_persistent_state(&inst)),
     };
+    asked_for_a_program_s(ext, env, m);
     imported_entries(&state, m).unwrap_or_else(|| LArray::from_vec(Vec::new()))
 }
 /// spec 015 FR73: every imported module's IR entries of `ext`, by its index, as imported (a
@@ -6793,25 +6795,31 @@ struct LeansTables {
     by_index: Vec<Option<(usize, bool)>>,
 }
 
-/// (`None` where an index is no place in a list: then nobody can say which table is which.)
+/// (`None` where an index is no place in a list, or a table is in none of the lists that say how it's read: then nobody can say anything of a run.)
 static LEAN_S_TABLES: crate::sync::OnceLock<Option<LeansTables>> = crate::sync::OnceLock::new();
 
 /// A run begins: before its imports, whose initializers are programs.
 pub(crate) fn before_programs() {
     if asked::on() {
-        LEAN_S_TABLES.get_or_init(|| {
+        let leans = LEAN_S_TABLES.get_or_init(|| {
             let all = persistent_env_extensions_ref().get();
             let mut by_index = Vec::new();
             for (place, table) in all.iter().enumerate() {
                 let index = table.to_env_extension().idx().to_small()?;
                 by_index.resize(by_index.len().max(index + 1), None);
-                let grows =
-                    slean_pack::changes::may_grow(|t| lean_types::names::is(table.name(), t));
-                by_index[index] = Some((place, grows));
+                let is = |t| lean_types::names::is(table.name(), t);
+                let grows = slean_pack::changes::may_grow(is);
+                if grows.is_none() {
+                    slean_base::logln!("asked", "a table that nobody knows: {}", table.name());
+                }
+                by_index[index] = Some((place, grows?));
             }
             let all = lean_obj::Shared::new(all);
             Some(LeansTables { all, by_index })
         });
+        if leans.is_none() {
+            asked::everything("a table of Lean's, of which nobody knows how it's read");
+        }
     }
 }
 
@@ -6850,19 +6858,68 @@ fn asked_for_table(ext: &PersistentEnvExtension<Obj, Obj, Obj>, env: &LeanEnviro
 fn asked_table(ext: &EnvExtension<Obj>, module: u64) {
     if LEAN_S_TABLES.get().is_none_or(|tables| tables.is_none()) {
         asked::everything("a table, before the run began");
-    } else if let Some((table, true)) = lean_s_table(ext) {
-        asked::table_of(table.name(), module);
+    } else if let Some((table, grows)) = lean_s_table(ext) {
+        if grows {
+            asked::table_of(table.name(), module);
+        }
+    } else if let Some(index) = ext.idx().to_small() {
+        asked::placed_table(index, module);
+    }
+}
+
+/// Whether `ext` is an extension that Lean doesn't register itself.
+fn is_a_program_s_own(ext: &PersistentEnvExtension<Obj, Obj, Obj>) -> bool {
+    // (where nobody knows Lean's, a run says that nothing can be said of it: `before_programs`)
+    LEAN_S_TABLES.get().is_some_and(|tables| tables.is_some())
+        && lean_s_table(EnvExtension::cast_ref(ext.to_env_extension().as_obj())).is_none()
+}
+
+/// The module at place `m` is asked for its part of the table `ext`, by whoever: of a program's nobody else says so, though it's asked for one name.
+#[inline]
+fn asked_for_a_program_s(
+    ext: &PersistentEnvExtension<Obj, Obj, Obj>,
+    env: &LeanEnvironment,
+    m: &Nat,
+) {
+    if asked::on() && is_a_program_s_own(ext) {
+        asked_for_table(ext, env, m);
+    }
+}
+
+/// An import calls the function of `ext`, which gets the entries that every module has for it. If that's a program's, nobody can say what it would do with others: that's a question for
+/// each module's part (spec 043 FR34).
+pub(crate) fn gets_every_entry(ext: &PersistentEnvExtension<Obj, Obj, Obj>) {
+    if asked::on() && is_a_program_s_own(ext) && !crate::env::parallel_import::ignores_entries(ext)
+    {
+        given_whole(EnvExtension::cast_ref(ext.to_env_extension().as_obj()));
+    }
+}
+
+/// The extension with the index `index` gets the entries that an import's modules have under the name `table`.
+pub(crate) fn has_the_entries_of(index: usize, table: &Name) {
+    if asked::on() {
+        match LEAN_S_TABLES.get() {
+            None => asked::everything("an import, before the run began"),
+            // (then the run has said by now that nothing can be said of it)
+            Some(None) => {}
+            Some(Some(leans)) => {
+                if !matches!(leans.by_index.get(index), Some(Some(_))) {
+                    asked::placed(index, table);
+                }
+            }
+        }
     }
 }
 
 /// Lean code is given the state of the extension `ext` without the modules' tables: something of the imports where it's
-/// one of the three whose state has every module's entries of a table that answers by name (`changes.rs`: `BY_NAME`).
+/// one of the four whose state has every module's entries of a table that answers by name (`changes.rs`: `BY_NAME`).
 pub(crate) fn given_state(ext: &PersistentEnvExtension<Obj, Obj, Obj>) {
     use crate::lean_globals::lean as of;
     if asked::on() {
         let these = [
             of::namespace::NAMESPACES_EXT.get().as_obj(),
             of::meta::r#match::matcher_info::EXTENSION.get().as_obj(),
+            of::class::CLASS_EXTENSION.get(),
             crate::env::collect_axioms::generic::EXPORTED_AXIOMS_EXT.get(),
         ];
         if these.iter().any(|e| is_table(ext, e)) {
