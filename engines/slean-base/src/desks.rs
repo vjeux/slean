@@ -3383,9 +3383,9 @@ mod tests {
             fetched.get();
             assert_eq!(*lock(&ORDER), [2]);
             goes.store(true, Ordering::SeqCst);
-            first.get();
-            while !(needed.is_over() && ahead.is_over()) {
-                rests(std::thread::yield_now);
+            // (without a rest: another one would have this thread's place then, and of two that are at it either may say so first)
+            while ![&first, &needed, &ahead].iter().all(|l| l.is_over()) {
+                std::thread::yield_now();
             }
             assert_eq!(*lock(&ORDER), [2, 3, 1]);
         });
@@ -3420,7 +3420,8 @@ mod tests {
                 }
             };
             waits(&|| there.load(Ordering::SeqCst) == 3);
-            assert_eq!(places().count, 0, "they have none");
+            // (they have none. One who comes for nothing may have it for a moment)
+            waits(&|| places().count == 0);
             let needs = [0; 8].map(|_| later(Kind::default(), || ()));
             waits(&|| needs.iter().all(Later::is_over));
             let who = || std::thread::current().id();
@@ -3475,41 +3476,43 @@ mod tests {
         });
     }
 
-    /// spec 010 FR116: helpers go to what's more urgent between two items, and what they had left is done by somebody else.
+    /// spec 010 FR116: helpers go to what's more urgent between two items, and what they had left is done by somebody else. (Beside other tests something more urgent than this may come all
+    /// the time.)
     #[test]
     fn helpers_leave_for_what_is_more_urgent() {
-        if most() < 2 {
-            return;
-        }
-        let begun = Arc::new(AtomicBool::new(false));
-        let to = begun.clone();
-        // (one that keeps all threads busy, of rank 1)
-        let long = later(Kind::ranked(1), move || {
-            let n = 400 * (most().unsigned_abs() + 1);
-            let all = each(n, |i| {
-                to.store(true, Ordering::SeqCst);
-                std::thread::sleep(Duration::from_millis(5));
-                i
+        alone("helpers_leave_for_what_is_more_urgent", || {
+            if most() < 2 {
+                return;
+            }
+            let begun = Arc::new(AtomicBool::new(false));
+            let to = begun.clone();
+            // (one that keeps all threads busy, of rank 1)
+            let long = later(Kind::ranked(1), move || {
+                let n = 400 * (most().unsigned_abs() + 1);
+                let all = each(n, |i| {
+                    to.store(true, Ordering::SeqCst);
+                    std::thread::sleep(Duration::from_millis(5));
+                    i
+                });
+                all == (0..n).collect::<Vec<_>>()
             });
-            all == (0..n).collect::<Vec<_>>()
+            while !begun.load(Ordering::SeqCst) {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            std::thread::sleep(Duration::from_millis(100));
+            let done = Arc::new(AtomicUsize::new(0));
+            for _ in 0..10 {
+                let done = done.clone();
+                drop(later(Kind::ranked(2), move || {
+                    done.fetch_add(1, Ordering::SeqCst)
+                }));
+            }
+            while done.load(Ordering::SeqCst) < 10 {
+                assert!(!long.is_over(), "the long one came before {done:?}");
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            assert!(long.get());
         });
-        while !begun.load(Ordering::SeqCst) {
-            std::thread::sleep(Duration::from_millis(1));
-        }
-        std::thread::sleep(Duration::from_millis(100));
-        let (from, done) = (Instant::now(), Arc::new(AtomicUsize::new(0)));
-        for _ in 0..10 {
-            let done = done.clone();
-            drop(later(Kind::ranked(2), move || {
-                done.fetch_add(1, Ordering::SeqCst)
-            }));
-        }
-        while done.load(Ordering::SeqCst) < 10 {
-            assert!(from.elapsed() < Duration::from_secs(1), "{done:?}");
-            std::thread::sleep(Duration::from_millis(1));
-        }
-        assert!(!long.is_over(), "the long one is at it still");
-        assert!(long.get());
     }
 
     /// A run for a test: how many of its things are counted, and which thread is in it.
@@ -3608,8 +3611,9 @@ mod tests {
         }
     }
 
-    /// spec 010 FR116: a run with `n` threads never has more at its work, whatever it hands in, and all of it comes to its end, with one thread, too, and also what
-    /// nobody fetches; and it holds what it has until then.
+    /// spec 010 FR116: a run with `n` threads never has more at its work, whatever it hands in, but for its own one that goes on after a wait. All of it comes to its end, with
+    /// one thread, too, and also what nobody fetches; it holds what it has until then, and all its places are free again. (Red once on a slow machine, `3: (0, 4)`, as long as that one
+    /// was counted with the others.)
     #[test]
     fn a_run_keeps_to_its_threads() {
         for (round, n) in [1, 2, 4, 1, 3].into_iter().enumerate() {
@@ -3617,36 +3621,89 @@ mod tests {
             let done = Arc::new(AtomicUsize::new(0));
             let works = {
                 let (at, done) = (at.clone(), done.clone());
-                move || {
-                    let now = at.0.fetch_add(1, Ordering::SeqCst) + 1;
+                move |goes_on: bool| {
+                    let one = isize::from(!goes_on);
+                    let now = at.0.fetch_add(one, Ordering::SeqCst) + one;
                     at.1.fetch_max(now, Ordering::SeqCst);
                     std::thread::sleep(Duration::from_micros(200));
-                    at.0.fetch_sub(1, Ordering::SeqCst);
+                    at.0.fetch_sub(one, Ordering::SeqCst);
                     done.fetch_add(1, Ordering::SeqCst);
                 }
             };
-            let test = in_a_run(700 + round as u64, Some(n), |test, _| {
-                each(40, |i| {
-                    works();
+            let (test, run) = in_a_run(700 + round as u64, Some(n), |test, run| {
+                let (me, has_begun) = (std::thread::current().id(), AtomicBool::new(false));
+                // (whoever handed it in gets to it once, and then again only out of his wait for the others)
+                let goes_on =
+                    || std::thread::current().id() == me && has_begun.swap(true, Ordering::SeqCst);
+                each_with(40, goes_on, |goes_on, i| {
+                    works(*goes_on);
                     let works = works.clone();
                     if i % 2 == 0 {
-                        drop(later(Kind::default(), works));
+                        drop(later(Kind::default(), move || works(false)));
                     }
                 });
-                test.clone()
+                (test.clone(), run.clone())
             });
             let from = Instant::now();
             while most() > 0
-                && (test.counted.load(Ordering::SeqCst) > 0 || done.load(Ordering::SeqCst) < 60)
+                && (test.counted.load(Ordering::SeqCst) > 0
+                    || done.load(Ordering::SeqCst) < 60
+                    || run.room.load(Ordering::SeqCst) != n as isize)
             {
                 assert!(
                     from.elapsed() < Duration::from_secs(30),
-                    "{n}: {done:?}, {test:?}",
-                    test = test.counted
+                    "{n}: {done:?}, {counted:?}, {room:?}",
+                    counted = test.counted,
+                    room = run.room
                 );
                 std::thread::sleep(Duration::from_millis(1));
             }
             assert!(at.1.load(Ordering::SeqCst) <= n as isize, "{n}: {at:?}");
+        }
+    }
+
+    /// spec 010 FR116: who goes on after a wait asks for no place in his run, though another one has his by now. So there's one more at its work, whom nobody comes to help before as
+    /// many are through.
+    #[test]
+    fn who_goes_on_after_a_wait_waits_for_no_place() {
+        let says = |to: &Arc<AtomicBool>| {
+            let to = to.clone();
+            move || to.store(true, Ordering::SeqCst)
+        };
+        let until = |is_so: &AtomicBool| {
+            let from = Instant::now();
+            while !is_so.load(Ordering::SeqCst) {
+                assert!(from.elapsed() < Duration::from_secs(20), "it never comes");
+                std::thread::yield_now();
+            }
+        };
+        let [is_begun, may_end, next_has_begun] = [(); 3].map(|()| Arc::<AtomicBool>::default());
+        let run = in_a_run(1400, Some(1), |_, run| {
+            let (begins, ends) = (says(&is_begun), may_end.clone());
+            let first = later(Kind::default(), move || {
+                begins();
+                until(&ends);
+            });
+            rests(|| until(&is_begun));
+            assert_eq!(run.room.load(Ordering::SeqCst), -1);
+            drop(later(Kind::default(), says(&next_has_begun)));
+            may_end.store(true, Ordering::SeqCst);
+            let from = Instant::now();
+            while run.room.load(Ordering::SeqCst) < 0 {
+                assert!(from.elapsed() < Duration::from_secs(20), "it never ends");
+                std::thread::yield_now();
+            }
+            assert!(first.is_over() && !next_has_begun.load(Ordering::SeqCst));
+            // (the one place that there is is this thread's)
+            std::thread::sleep(Duration::from_millis(1));
+            assert!(!next_has_begun.load(Ordering::SeqCst));
+            rests(|| until(&next_has_begun));
+            run.clone()
+        });
+        let from = Instant::now();
+        while run.room.load(Ordering::SeqCst) != 1 {
+            assert!(from.elapsed() < Duration::from_secs(20), "{:?}", run.room);
+            std::thread::sleep(Duration::from_millis(1));
         }
     }
 
@@ -3825,6 +3882,10 @@ mod tests {
     #[test]
     fn a_place_that_goes_with_a_run_is_given_to_another() {
         fn one(rests_there: bool) {
+            // (one that's still up from the last time may have found a place right before that's given back)
+            while AT_WORK.load(Ordering::SeqCst) > 0 {
+                std::thread::sleep(Duration::from_millis(1));
+            }
             crate::concurrency::set_budget(if rests_there { 1 } else { 2 });
             let run = Run::new(|| None);
             let its = run.clone();
