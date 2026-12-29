@@ -31,6 +31,8 @@ where one ends in so many the other does.
 | one number for one set (`one_list`) | `ports/slean-kernel-lean/src/rests_on.rs` `Sets::of` | `dbb332ac` |
 | `World.own`, `World.to`, by the kernel's text | `ports/slean-kernel-lean/src/environment.rs` `TakenIn::leads_to` | `e2d73afa` |
 | the same, by Lean's objects where there's no text | `ports/slean-lean/src/env/collect_axioms.rs` `Report::leads_to` | `d57ec3db` |
+| what's written is written only where each constant says what its text does: the list goes by the texts alone for whoever asks that behind it | `ports/slean-lean/src/env/module_data.rs` `Saved::of` | `1b0b2d39` |
+| the same: each constant of the bytes, and the list | `ports/slean-kernel-lean/src/environment.rs` `TakenIn::check_saved` | `057ee57b` |
 | the `match` in `collect` | `ports/slean-lean/src/env/collect_axioms.rs` `goes_to` | `208a29f6` |
 | `World.said`: what an import's module says | `ports/slean-lean/src/env/collect_axioms.rs` `Report::said` | `44939f99` |
 | the same | `ports/slean-lean/src/env/collect_axioms.rs` `Report::axioms` | `229e4722` |
