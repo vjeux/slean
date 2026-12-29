@@ -1003,12 +1003,12 @@ pub(crate) fn run_frontend_with_c(
             )
         },
     );
-    // The `.ilean`'s references are collected from each command's info trees while the next one, or a proof, is waited for. (A run with a snapshot that
-    // is to write what one without would takes other trees.)
+    // The `.ilean`'s references are collected from each command's info trees while the next one, or a proof, is waited for. (A run with a snapshot takes
+    // other trees, or some of an earlier text.)
     use crate::server::server::references as refs_mod;
-    let as_without_snapshot = plain_minimal
-        && (incr_load_file_name_q.get().is_some() || incr_save_file_name_q.get().is_some());
-    let collects = ilean_file_name_q.get().is_some() && !as_without_snapshot;
+    let with_snapshot =
+        incr_load_file_name_q.get().is_some() || incr_save_file_name_q.get().is_some();
+    let collects = ilean_file_name_q.get().is_some() && !with_snapshot;
     let mut found = refs_mod::found::Walk::new(Default::default(), input_ctx.file_map(), None);
     // reporting should be done before any early exit from the function
     let has_errors = crate::elab::language::basic::run_and_report_to(
@@ -1168,8 +1168,12 @@ pub(crate) fn run_frontend_with_c(
     let written = olean_file_name_q.get().map(|_| &env);
     let read = check_imports(&snap, &input_ctx, &setup_q, written)?;
     let ilean_json = if let Some(ilean_file_name) = ilean_file_name_q.get() {
-        let refs = match as_without_snapshot {
-            true => refs_mod::moved::module_refs_of_snapshots(&snap, input_ctx.file_map(), &env),
+        let refs = match with_snapshot {
+            true => refs_mod::moved::module_refs_of_snapshots(
+                (&snap, plain_minimal),
+                input_ctx.file_map(),
+                &env,
+            ),
             false => found.is_over().into_lsp(false),
         };
         let refs = refs.ok_or_else(|| {
@@ -1231,7 +1235,7 @@ pub(crate) fn run_frontend_with_c(
     if let Some((olean_file_name, read)) = olean_file_name_q.get().zip(read) {
         // spec 043 FR2: a run with a snapshot collects its lints as a run with minimal
         // snapshots does.
-        let command_lints = if as_without_snapshot {
+        let command_lints = if plain_minimal && with_snapshot {
             collect_command_lints_minimal(snaps.clone(), LOption::none(), LArray::new())
         } else {
             collect_command_lints(snaps.clone(), LOption::none(), LArray::new())

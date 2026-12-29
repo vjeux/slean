@@ -5,6 +5,8 @@
 
 use super::found::{Found, Walk};
 use super::*;
+use crate::elab::language::basic::{get_all, to_snapshot_tree};
+use crate::elab::language::lean::types::inst_to_snapshot_tree_command_elaborating_snapshot;
 use lean_types::init::meta_types::NameGenerator;
 use lean_types::init::prelude::PosRaw;
 use lean_types::lean::data::lsp::internal::RefIdentView;
@@ -117,13 +119,15 @@ pub fn module_refs_with(
 
 /// The same of a run that saves or loads a snapshot, for its `.ilean`: of the info trees that a run without the snapshot reports ([`info_trees`]).
 /// Those of the commands that a cut-off spliced have the loaded text's positions, which the edit moved ([`crate::reuse::batch::ilean_shift`]).
+/// `minimal`: whether that run without has minimal snapshots.
 pub fn module_refs_of_snapshots(
-    snap: &HeaderParsedSnapshot,
+    (snap, minimal): (&HeaderParsedSnapshot, bool),
     text: &FileMap,
     env: &LeanEnvironment,
 ) -> Option<Prod<LspModuleRefs, Decls>> {
     let spliced = crate::reuse::batch::ilean_shift();
-    let (trees, later) = info_trees(snap, spliced.as_ref().map(|s| (&s.head, s.count)));
+    let head = spliced.as_ref().map(|s| (&s.head, s.count));
+    let (trees, later) = info_trees(snap, minimal, head);
     let trees = LArray::from_vec(trees);
     let Some(spliced) = spliced else {
         return Some(module_refs(text, &trees, false));
@@ -150,9 +154,12 @@ pub fn module_refs_of_snapshots(
 /// which holds those trees with their context, is the one a run without the snapshot reports: the
 /// elaborator's own snapshots are left out, as that run, which makes none, leaves them. The trees
 /// come in two parts: those of the commands but `spliced` (the first of a run of commands, and how
-/// many), and theirs.
+/// many), and theirs. (Where a run without the snapshot isn't `minimal`, as somebody turned
+/// `internal.cmdlineSnapshots` off for it too, it reports the elaborators' own as well, and they are
+/// among these, in its order.)
 fn info_trees(
     snap: &HeaderParsedSnapshot,
+    minimal: bool,
     spliced: Option<(&CommandParsedSnapshot, usize)>,
 ) -> (Vec<InfoTree>, Vec<InfoTree>) {
     let (mut own, mut given) = (Vec::new(), Vec::new());
@@ -184,13 +191,19 @@ fn info_trees(
         left = left.saturating_sub(1);
         push(out, cmd.to_snapshot());
         let e = cmd.elab_snap();
-        push(out, e.to_snapshot());
-        push(out, e.result_snap().task().get().to_snapshot());
-        push(out, e.info_tree_snap().task().get().to_snapshot());
-        for s in crate::elab::language::basic::get_all(e.report_snap().task().get().clone()).iter()
-        {
-            push(out, s);
-        }
+        let below = match minimal {
+            true => {
+                push(out, e.to_snapshot());
+                push(out, e.result_snap().task().get().to_snapshot());
+                push(out, e.info_tree_snap().task().get().to_snapshot());
+                e.report_snap().task().get().clone()
+            }
+            false => {
+                let tree = inst_to_snapshot_tree_command_elaborating_snapshot();
+                to_snapshot_tree(Value::from_obj(tree), e.clone().into_obj())
+            }
+        };
+        get_all(below).iter().for_each(|s| push(out, s));
         let next = cmd.next_cmd_snap_q().get().map(|n| n.task().get().clone());
         match next {
             Some(n) => cmd = n,
