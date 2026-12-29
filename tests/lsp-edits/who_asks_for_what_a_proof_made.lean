@@ -2,6 +2,7 @@
 -- spec 043 FR36: an edited proof makes other constants than before, or none, as nearly every one does while somebody types it: `f.congr_simp` for an `f` above it, if it's the first that
 -- wants that, and lemmas and matchers under its own name. They're on a branch of its own. The commands below are given back all the same,
 -- but those that asked the kernel's environment for one of these, or went through all: each of these defines what it finds.
+-- (Those that were given back below the first edit have their own branches as they were before it: with an earlier version of `edited` above them, and with what that one's proof made.)
 import Lean
 open Lean Elab Command
 
@@ -27,6 +28,25 @@ elab "module_uses " n:ident : command => do
 import Asks
 def f (n : Nat) (_h : 0 ≤ n) : Nat := n
 theorem edited (a b : Nat) (h : a = b) : f (a + 0) (Nat.zero_le _) = f b (Nat.zero_le _) := by
+  simp [h]
+theorem between : 1 + 1 = 2 := by decide
+has f.congr_simp named before
+kernel_has f.congr_simp named kernel_before
+all_constants f named all_before
+module_uses uses_before
+theorem proves (a b : Nat) (h : a = b) : f (0 + a) (Nat.zero_le _) = f b (Nat.zero_le _) := by
+  simp [h]
+has f.congr_simp named behind
+kernel_has f.congr_simp named kernel_behind
+all_constants f named all_behind
+module_uses uses_behind
+branch_has f.congr_simp named on_branch
+#eval (before, kernel_before, all_before, uses_before, behind, kernel_behind, all_behind, uses_behind, on_branch)
+-- lsp-edits: next version
+import Asks
+def f (n : Nat) (_h : 0 ≤ n) : Nat := n
+theorem edited (a b : Nat) (h : a = b) : f (a + 0) (Nat.zero_le _) = f b (Nat.zero_le _) := by
+  have _e : 1 = 1 := rfl
   simp [h]
 theorem between : 1 + 1 = 2 := by decide
 has f.congr_simp named before

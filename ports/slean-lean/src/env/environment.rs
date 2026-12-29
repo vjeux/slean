@@ -7419,22 +7419,27 @@ pub(crate) struct MadeBelow(std::collections::HashMap<Name, Vec<Name>>);
 impl MadeBelow {
     /// Who of those that `end` has and `before` hadn't made one of `wanted`.
     pub(crate) fn of(before: &LeanEnvironment, end: &LeanEnvironment, wanted: &[Name]) -> Self {
-        /// Whether the branch with the constants `on`, which left the one with `from`, has `n`: made on it, or on a branch of it.
-        fn has(on: &AsyncConsts, from: &AsyncConsts, n: &Name) -> bool {
-            async_consts_find(on, n).is_some()
-                || added_to(on, from).any(|c| has(&aconsts_get(&c), on, n))
-        }
         let mut made: std::collections::HashMap<Name, Vec<Name>> =
             wanted.iter().map(|n| (n.clone(), Vec::new())).collect();
         if wanted.is_empty() {
             return MadeBelow(made);
         }
-        let on = async_consts(end);
-        for c in added_to(on, async_consts(before)) {
-            let (name, nested) = (c.const_info().name(), aconsts_get(&c));
-            for n in wanted.iter().filter(|n| *n == name || has(&nested, on, n)) {
-                made.entry(n.clone()).or_default().push(name.clone());
-            }
+        let mut above = Above {
+            before: async_consts(before),
+            since: Default::default(),
+        };
+        for c in above.added_on(async_consts(end)) {
+            let by = c.const_info().name();
+            let mut makes = |n: &Name| {
+                if let Some(all) = made.get_mut(n)
+                    && all.last() != Some(by)
+                {
+                    all.push(by.clone());
+                }
+            };
+            makes(by);
+            above.made_for(&c, &mut makes);
+            above.since.insert(by.clone());
         }
         MadeBelow(made)
     }
@@ -7452,22 +7457,39 @@ impl MadeBelow {
     }
 }
 
-/// The constants that were made on the branch with `on` since it left the one with `from`, the last one first: up to the first that `from` has, too, since behind
-/// it is what both had then.
-fn added_to(on: &AsyncConsts, from: &AsyncConsts) -> impl Iterator<Item = AsyncConst> {
-    let (mut left, from) = (on.rev_list().clone(), from.clone());
-    std::iter::from_fn(move || {
-        let lean_types::containers::ListView::Cons { head, tail } = left.view() else {
-            return None;
+/// The constants that a branch had, by their names, when another one left it: those of `before`, and `since`. The other one has them behind its own ones. It
+/// can have an earlier version of one of them, with all that this one's proof made: a command that was given back below an edit has its own branch as it was
+/// before that.
+struct Above<'a> {
+    before: &'a AsyncConsts,
+    since: std::collections::HashSet<Name>,
+}
+
+impl Above<'_> {
+    /// The constants that were made on the branch with `on` since it left the one with these, the first one first.
+    fn added_on(&self, on: &AsyncConsts) -> Vec<AsyncConst> {
+        let is_above = |c: &&AsyncConst| {
+            let n = c.const_info().name();
+            self.since.contains(n) || async_consts_find(self.before, n).is_some()
         };
-        let theirs = async_consts_find(&from, head.const_info().name());
-        if theirs.is_some_and(|c| c.as_obj().ptr_eq(head.as_obj())) {
-            return None;
+        let its = on.rev_list().iter();
+        let mut its: Vec<_> = its.take_while(|c| !is_above(c)).cloned().collect();
+        its.reverse();
+        its
+    }
+
+    /// The names of what was made for the next constant, `c`, on a branch of its own, and on the branches of that: each to `makes`.
+    fn made_for(&mut self, c: &AsyncConst, makes: &mut impl FnMut(&Name)) {
+        let its = self.added_on(&aconsts_get(c));
+        for c in &its {
+            makes(c.const_info().name());
+            self.made_for(c, makes);
+            self.since.insert(c.const_info().name().clone());
         }
-        let (head, tail) = (head.clone(), tail.clone());
-        left = tail;
-        Some(head)
-    })
+        for c in &its {
+            self.since.remove(c.const_info().name());
+        }
+    }
 }
 
 /// spec 043 FR3: `old` with the local constants `names` as `new` holds them, in every map that

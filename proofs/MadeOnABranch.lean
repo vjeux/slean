@@ -23,7 +23,7 @@ branch has asked whether it's there (Lean refuses a second one, `Cmd.AsksFirst`)
 all that the extensions keep by its name (`Lean.Meta.congrKindsExt`, `Lean.defeqAttr`, ..), which are made with it.
 
 The controls: a question of the kernel's for a name that the asking branch hasn't got does make a difference (`Controls.asked_by_hand`), and so does taking a name out that a command below made too
-(`Controls.taken_out_for_all`), and a use that only the file's branch has otherwise (`Controls.noted_by_the_file`).
+(`Controls.taken_out_for_all`), a use that only the file's branch has otherwise (`Controls.noted_by_the_file`), and an earlier version of an edited constant above who was given back (`Controls.by_the_constant`).
 
 | here | in the code | as read |
 |---|---|---|
@@ -36,7 +36,9 @@ The controls: a question of the kernel's for a name that the asking branch hasn'
 | `Fine` | `ports/slean-lean/src/reuse/fast.rs` `conflicts` | `95175cd6` |
 | `a` and `b`: what's otherwise, and where | `ports/slean-lean/src/reuse/lean.rs` `changes` | `735efa97` |
 | `below` | `ports/slean-lean/src/env/environment.rs` `MadeBelow::has` | `6ec3b896` |
-| the same: up to which command | `ports/slean-lean/src/env/environment.rs` `MadeBelow::of` | `4dea996c` |
+| the same: up to which command | `ports/slean-lean/src/env/environment.rs` `MadeBelow::of` | `2e3935a1` |
+| `ownOnes` | `ports/slean-lean/src/env/environment.rs` `Above::added_on` | `0ddee1dc` |
+| the same: of a branch that left such a one | `ports/slean-lean/src/env/environment.rs` `Above::made_for` | `886e8a05` |
 | `patched`: constants | `ports/slean-lean/src/env/environment.rs` `replace_local_constants` | `4f45d2c3` |
 | the same: what the extensions keep by their names | `ports/slean-lean/src/env/environment.rs` `replace_checked_map_keys` | `242df1b3` |
 | the same: a constant is taken out of what the kernel has | `ports/slean-kernel-lean/src/environment.rs` `without_constant` | `fd223900` |
@@ -235,6 +237,33 @@ theorem given_back {made : Worked} {w : Name → Prop} {a b : State} {cs : List 
   simp [patched] at own_eq checked_eq ⊢
   exact ⟨own_eq, checked_eq⟩
 
+/-! ## Who made it, as the code finds that out
+
+`below` goes by what the runs left. The code has only the branches: the list of a branch's constants, the last one first, each with the branch that it was made on. Behind a branch's own ones are those
+of the branch that it left, **as they were when it left it**: a command that was given back below an edit has an earlier version of the edited constants there, with all that their proofs made then. So a
+branch's own ones end where the first name comes that is above it. They don't end where the first constant comes that is the same as above it (`Controls.by_the_constant`). -/
+
+/-- A constant on a branch: its name, which version of it this is, and what was made for it on a branch of its own. -/
+structure Const where
+  name : Name
+  version : Nat
+  made : List Name
+deriving DecidableEq
+
+/-- The branch's own constants, where these names are above it. -/
+def ownOnes (above : List Name) (branch : List Const) : List Const := branch.takeWhile fun c => c.name ∉ above
+
+/-- **They're those that were made there,** whichever versions of the ones above it has. (Nobody makes a constant whose name is above it: `Cmd.AsksFirst`. And an edit after which the file's branch has other names gives no command
+back.) -/
+theorem own_ones {own above : List Const} {names : List Name} (new : ∀ c ∈ own, c.name ∉ names) (same : above.map (·.name) = names) : ownOnes names (own ++ above) = own := by
+  subst same
+  have none : ownOnes (above.map (·.name)) above = [] := by
+    cases above with
+    | nil => rfl
+    | cons c cs => simp [ownOnes]
+  rw [ownOnes, List.takeWhile_append_of_pos (by simpa using new)]
+  exact (congrArg (own ++ ·) none).trans (List.append_nil own)
+
 /-! ## The modules in use
 
 What the kernel has of these is a list, not such a map: a module is in it once for each branch that noted its use, a proof's or the file's own, and once more for each time that something was worked
@@ -414,6 +443,12 @@ def works_out : Cmd where
   run _ := ⟨nothing, fun k => if k = 7 then some 70 else none, 1⟩
   asked _ := ⟨fun k => k = 7, fun _ => False⟩
 
+/-- A command that made 6, and was given back below an edit of 5, whose proof had 7 worked out before that. -/
+def given_back_once : List Const := [⟨6, 0, []⟩, ⟨5, 0, [7]⟩]
+
+/-- By its names it made 6 and nothing else. Up to the first constant that's above it now (5 in its next version) it would have made 7, too, and nobody would take that out. -/
+theorem by_the_constant : ownOnes [5] given_back_once = [⟨6, 0, []⟩] ∧ (given_back_once.takeWhile (· ∉ [⟨5, 1, []⟩])).flatMap (·.made) = [7] := by decide
+
 /-- It's given back, and 7 stays: a run from now on has it from that command. -/
 theorem taken_out_for_all : Fine (fun _ => True) before now [] before [works_out] ∧ (runs now [works_out]).2.checked 7 = some 70 ∧ now.checked 7 = none :=
   ⟨⟨fun _ _ => rfl, fun _ h => h.elim, trivial⟩, by decide, rfl⟩
@@ -427,8 +462,10 @@ end Controls
 
 #print axioms given_back
 #print axioms uses_given_back
+#print axioms own_ones
 #print axioms Controls.asked_by_hand
 #print axioms Controls.taken_out_for_all
 #print axioms Controls.noted_by_the_file
+#print axioms Controls.by_the_constant
 
 end MadeOnABranch
