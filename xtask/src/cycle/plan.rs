@@ -233,6 +233,9 @@ pub(crate) struct State {
     pub next: u64,
     /// What nobody has sent yet.
     pub to_tell: Vec<Tell>,
+    /// The checks that no machine can run, as far as that's told ([`State::nobodys`]).
+    #[serde(default)]
+    pub nobodys: BTreeSet<String>,
 }
 
 fn short(commit: &str) -> &str {
@@ -714,7 +717,9 @@ impl State {
             .retain(|name, m| name == machine || now.saturating_sub(m.heard) < GONE);
         let own = self.machines.entry(machine.to_string()).or_default();
         (own.has, own.heard) = (has.clone(), now);
-        if own.nothing.0 >= ILL && now.saturating_sub(own.nothing.1) < RESTS {
+        let rests = own.nothing.0 >= ILL && now.saturating_sub(own.nothing.1) < RESTS;
+        self.nobodys();
+        if rests {
             return None;
         }
         self.see_to_doubts(now);
@@ -912,6 +917,36 @@ impl State {
             };
             self.heard_of(commit, row, said);
         }
+    }
+
+    /// Tells of a check that none of the machines has what it takes to run: it's asked of nobody, and nobody would hear that. Once, until one of them can again.
+    ///
+    /// (Dec 29: the machines had been replaced by some without Mathlib. The three checks that build something over it weren't asked for a day, and `main` got two commits
+    /// that they would have been red on.)
+    fn nobodys(&mut self) {
+        let can = |n: &'static str| self.machines.values().any(|m| m.has.contains(n));
+        let its = |r: &Row| Some((r.name.clone(), r.needs().filter(|n| !can(n))?));
+        let all: BTreeMap<String, &str> = self
+            .rows
+            .iter()
+            .filter(|r| r.round)
+            .filter_map(its)
+            .collect();
+        let new: Vec<_> = all
+            .iter()
+            .filter(|(row, _)| !self.nobodys.contains(*row))
+            .collect();
+        if let Some((_, needs)) = new.first() {
+            let names: Vec<String> = new.iter().map(|(row, _)| format!("- `{row}`")).collect();
+            let text = format!(
+                "**Nobody can run {} of the cycle's checks:** none of its {} machines has what it takes ({needs}). `main` isn't asked by them until one has.\n\n{}",
+                new.len(),
+                self.machines.len(),
+                names.join("\n")
+            );
+            self.to_tell.push(Tell::new(vec![], text));
+        }
+        self.nobodys = all.into_keys().collect();
     }
 
     /// What was wrong on one machine alone, and right on others, is right.
@@ -1660,6 +1695,46 @@ mod tests {
         }
         assert_eq!(w.wrong().len(), 1);
         assert_eq!(w.state.machines.len(), 1);
+    }
+
+    /// spec 004 FR89: a check that no machine can run is told, once; and once more where one could meanwhile.
+    #[test]
+    fn a_check_that_nobody_can_run_is_told() {
+        let mut w = World::new(0, vec![]);
+        w.land(1);
+        w.begin();
+        // (one that no round has is nobody's to miss)
+        let mut another = row("oracle mathlib-modules --latest", "Lake", 10);
+        another.round = false;
+        w.state.rows.push(another);
+        let of_it = |w: &World| {
+            let told = w.state.to_tell.iter().map(|t| t.text.clone());
+            let its = told.filter(|text| text.contains("Nobody can run"));
+            its.collect::<Vec<_>>()
+        };
+        let asks = |w: &mut World, by: &str, has: &[&str]| {
+            let has: Has = has.iter().map(|n| n.to_string()).collect();
+            w.state.next_job(by, &has, w.now)
+        };
+        for _ in 0..3 {
+            asks(&mut w, "m0", &[]);
+            asks(&mut w, "m1", &[]);
+        }
+        let [text] = &of_it(&w)[..] else {
+            panic!("once: {:?}", of_it(&w));
+        };
+        assert!(text.contains("1 of the cycle's checks"));
+        assert!(text.contains("mathlib-edit-check --toolchain {toolchain}"));
+
+        // One that has it comes, and goes.
+        assert!(asks(&mut w, "m2", &["mathlib"]).is_some());
+        asks(&mut w, "m0", &[]);
+        assert_eq!(of_it(&w).len(), 1);
+        w.now += GONE;
+        asks(&mut w, "m0", &[]);
+        assert_eq!(of_it(&w).len(), 2, "nobody has heard of m2 for an hour");
+        asks(&mut w, "m0", &[]);
+        assert_eq!(of_it(&w).len(), 2);
     }
 
     /// spec 004 FR89: a check that's repaired and made wrong again before anybody has looked is looked for from the repaired commit on.
