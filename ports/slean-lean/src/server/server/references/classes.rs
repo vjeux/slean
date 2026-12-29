@@ -13,6 +13,7 @@ use lean_obj::{Obj, Value};
 use lean_types::lean::data::lsp::internal::{RefIdent, RefIdentView};
 use slean_base::hash::table::FxHashMap;
 use slean_rt::containers::hash_map::raw as hm;
+use smallvec::SmallVec;
 
 /// What Lean's derived `BEq` tells an identifier by: whether it's a constant, the bytes of its module's name and of its own.
 type Key = (bool, Box<[u8]>, Box<[u8]>);
@@ -42,8 +43,6 @@ pub struct Classes {
     representative: Vec<usize>,
     /// What Lean puts into its map, in this order.
     entries: Vec<(usize, usize)>,
-    /// What [`Self::best_of`] said of a class, until classes join.
-    best: FxHashMap<usize, usize>,
 }
 
 impl Classes {
@@ -77,36 +76,33 @@ impl Classes {
         }
         self.representative[large] = to;
         self.entries.push((from, to));
-        self.best.clear();
     }
 
-    /// `combineIdents.useConstRepresentatives`: what `x` becomes, if that's another one.
-    pub fn best(&mut self, x: usize) -> Option<usize> {
-        let class = self.of[x];
-        let best = match self.best.get(&class) {
-            Some(best) => *best,
-            None => {
-                let best = self.best_of(class);
-                self.best.insert(class, best);
-                best
+    /// `combineIdents.useConstRepresentatives`: what each identifier becomes, by its number: the end of its chain in Lean, or a constant of its class
+    /// where that's none.
+    pub fn becomes(&self) -> Vec<usize> {
+        let mut best = self.representative.clone();
+        // the classes with several constants, in which Lean's order decides, and Lean's hash set of each
+        let mut sets = FxHashMap::default();
+        for (class, members) in self.members.iter().enumerate() {
+            let constants = members.iter().filter(|x| self.is_const(**x));
+            let constants = constants.take(if self.is_const(best[class]) { 0 } else { 2 });
+            match constants.collect::<SmallVec<[&usize; 2]>>()[..] {
+                [] => {}
+                [k] => best[class] = *k,
+                _ => _ = sets.insert(class, hm::empty(8)),
             }
-        };
-        (best != x).then_some(best)
-    }
-
-    /// What all of a class become: the end of its chain in Lean, or a constant of it where that's none.
-    fn best_of(&self, class: usize) -> usize {
-        let c = self.representative[class];
-        if self.is_const(c) {
-            return c;
         }
-        let members = self.members[class].iter().copied();
-        let mut constants = members.filter(|x| self.is_const(*x));
-        match (constants.next(), constants.next()) {
-            (None, _) => c,
-            (Some(k), None) => k,
-            (Some(_), Some(_)) => self.first_in_leans_order(c),
+        if !sets.is_empty() {
+            self.put_into(&mut sets);
         }
+        for (class, set) in sets {
+            let first = hm::fold(&set, None, |first, x, _| {
+                first.or_else(|| Some(self.known(x)).filter(|x| self.is_const(*x)))
+            });
+            best[class] = first.unwrap_or(best[class]);
+        }
+        self.of.iter().map(|class| best[*class]).collect()
     }
 
     /// The identifier with this number.
@@ -116,9 +112,8 @@ impl Classes {
 
     /// What the identifiers are in the end, in the order in which Lean compares them (`instOrdRefIdent`), without `local_vars` the constants alone; and by the
     /// number of each, where among these it is.
-    pub fn in_leans_order(mut self, local_vars: bool) -> (Vec<Option<usize>>, Vec<RefIdent>) {
-        let all = 0..self.idents.len();
-        let becomes: Vec<usize> = all.map(|x| self.best(x).unwrap_or(x)).collect();
+    pub fn in_leans_order(self, local_vars: bool) -> (Vec<Option<usize>>, Vec<RefIdent>) {
+        let becomes = self.becomes();
         let mut its = becomes.clone();
         its.sort_unstable();
         its.dedup();
@@ -134,35 +129,27 @@ impl Classes {
         (places.collect(), idents.collect())
     }
 
-    /// The first constant of the class with the representative `c`, in the order of Lean's hash set of it: that one's order goes by the order in
-    /// which Lean's map gives its entries, and this one's by that in which they were put in.
-    fn first_in_leans_order(&self, c: usize) -> usize {
+    /// Puts what's in the classes of `sets` into Lean's hash set of each (`insertIntoClass`). A set's order goes by the order in which Lean's map gives its
+    /// entries, and this one's by that in which they were put in. All sets are made in one pass: a proof can have thousands of such classes.
+    fn put_into(&self, sets: &mut FxHashMap<usize, Obj>) {
         let ops = &By::<RefIdent>::KEY;
         let object = |x: usize| self.idents[x].clone().into_obj();
         let put =
             |m, (id, base): &(usize, usize)| hm::insert(ops, m, object(*id), object(*base), true);
         let map = self.entries.iter().fold(hm::empty(8), put);
-        let its = hm::fold(&map, hm::empty(8), |class, id, base| {
-            [id, base]
-                .into_iter()
-                .fold(class, |class, x| match self.is_in(x, c) {
+        hm::fold(&map, (), |(), id, base| {
+            for x in [id, base] {
+                if let Some(set) = sets.get_mut(&self.of[self.known(x)]) {
                     // (`HashSet.insert` keeps the one that's there)
-                    true => hm::insert(ops, class, x.clone(), Obj::boxed(0), false),
-                    false => class,
-                })
+                    let its = std::mem::replace(set, Obj::boxed(0));
+                    *set = hm::insert(ops, its, x.clone(), Obj::boxed(0), false);
+                }
+            }
         });
-        let first = hm::fold(&its, None, |first, x, _| {
-            first.or_else(|| Some(self.known(x)).filter(|x| self.is_const(*x)))
-        });
-        first.unwrap_or(c)
     }
 
     fn is_const(&self, x: usize) -> bool {
         matches!(self.idents[x].view(), RefIdentView::Const { .. })
-    }
-
-    fn is_in(&self, ident: &Obj, c: usize) -> bool {
-        self.representative[self.of[self.known(ident)]] == c
     }
 
     /// The number of `ident`, which has one.
