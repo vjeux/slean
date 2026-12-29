@@ -2008,6 +2008,12 @@ pub(crate) fn module_idx_for(env: &LeanEnvironment, n: &Name) -> Option<Nat> {
     asked::name(n);
     base_get(env).const2_mod_idx().get(n).cloned()
 }
+/// What the answers of [`module_idx_for`] and the names of the imports' modules go by, as long as somebody has `env`: two environments with the
+/// same say the same.
+pub(crate) fn modules_id(env: &LeanEnvironment) -> [usize; 2] {
+    let table = base_get(env).const2_mod_idx();
+    [table.as_obj().addr(), header_ref(env).as_obj().addr()]
+}
 /// `Environment.getModuleIdxFor? env declName`.
 #[lean_obj::lean_export("Lean.Environment.getModuleIdxFor?", boxed)]
 pub fn get_module_idx_for_q(env: &LeanEnvironment, n: &Name) -> LOption<Nat> {

@@ -11,6 +11,7 @@ use lean_types::lean::syntax::{Range, Traverser};
 use lean_types::prelude::*;
 use lean_types::{List, Prod};
 use slean_init::core_data::init::data::string::substring;
+use slean_init::core_data::init::prelude::{info_pos, info_tail_pos};
 
 type LOption<T> = lean_types::Option<T>;
 
@@ -516,26 +517,6 @@ pub fn traverser_right(t: Traverser) -> Traverser {
 
 // ----- Positions, equality and trailing whitespace -----
 
-/// `SourceInfo.getPos? info canonicalOnly` (Init/Prelude.lean).
-fn info_pos(info: &SourceInfo, canonical_only: bool) -> Option<&PosRaw> {
-    match info.view() {
-        SourceInfoView::Original { pos, .. } => Some(pos),
-        SourceInfoView::Synthetic { pos, canonical, .. } if canonical || !canonical_only => {
-            Some(pos)
-        }
-        _ => None,
-    }
-}
-/// `SourceInfo.getTailPos? info canonicalOnly`.
-fn info_tail_pos(info: &SourceInfo, canonical_only: bool) -> Option<&PosRaw> {
-    match info.view() {
-        SourceInfoView::Original { end_pos, .. } => Some(end_pos),
-        SourceInfoView::Synthetic {
-            end_pos, canonical, ..
-        } if canonical || !canonical_only => Some(end_pos),
-        _ => None,
-    }
-}
 /// `SourceInfo.getTrailingTailPos? info canonicalOnly`.
 fn info_trailing_tail_pos(info: &SourceInfo, canonical_only: bool) -> Option<&PosRaw> {
     match info.view() {

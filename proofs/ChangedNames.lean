@@ -250,6 +250,7 @@ Who gets at what an environment has of its imports, each with its question, and 
 | which object it is, or whether it has any constant | `ports/slean-kernel-lean/src/records.rs` `of` | `a6545ab7` |
 | which object it is, or whether it has any constant | `ports/slean-lean/src/env/environment.rs` `is_kernel_env` | `5195e48e` |
 | which object it is, or whether it has any constant | `ports/slean-lean/src/env/module_data.rs` `apart` | `200882ed` |
+| which object it is, or whether it has any constant | `ports/slean-lean/src/env/environment.rs` `modules_id` | `c82c9ecd` |
 | which object it is, or whether it has any constant | `ports/slean-lean/src/env/environment.rs` `StatesSince::up_to_now` | `389bdaa6` |
 | which object it is, or whether it has any constant | `ports/slean-lean/src/compiler_ir/compiler/init_attr.rs` `idle_key` | `339c62f9` |
 | which object it is, or whether it has any constant | `ports/slean-lean/src/elab/frontend.rs` `load_snapshot_libraries` | `71ca74b1` |
@@ -296,7 +297,7 @@ Who gets at what an environment has of its imports, each with its question, and 
 | `all`: the count of heartbeats is given | `ports/slean-lean/src/data/util/heartbeats.rs` `get_init_heartbeats` | `32f43a3a` |
 | `outside`, where a program asks | `ports/slean-lean/src/data/util/path.rs` `find_all` | `bc8bd7cc` |
 | a snapshot, whose run writes that nothing can be said | `ports/slean-lean/src/elab/frontend.rs` `run_frontend_unsafe_12` | `28fd346c` |
-| `noted`, `outside`: while its commands run | `ports/slean-lean/src/elab/frontend.rs` `run_frontend_with_c` | `3235ce7a` |
+| `noted`, `outside`: while its commands run | `ports/slean-lean/src/elab/frontend.rs` `run_frontend_with_c` | `8904ecb1` |
 | a snapshot, whose run writes that nothing can be said | `ports/slean-lean/src/elab/frontend/snapshot.rs` `packs_of` | `c43d2b44` |
 | a snapshot, whose run writes that nothing can be said | `ports/slean-lean/src/elab/frontend/snapshot.rs` `read` | `a91a8592` |
 | a snapshot, whose run writes that nothing can be said | `ports/slean-lean/src/elab/frontend/snapshot.rs` `save` | `d05457d9` |

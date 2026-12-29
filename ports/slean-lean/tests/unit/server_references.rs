@@ -227,7 +227,7 @@ fn identifiers_become_one_as_in_lean() {
             let Some(best) = classes.best(id) else {
                 return "-".to_string();
             };
-            match best.view() {
+            match classes.ident(best).view() {
                 RefIdentView::Const { ident_name, .. } => ident_name.as_str().to_string(),
                 RefIdentView::Fvar { id, .. } => id.as_str().to_string(),
                 _ => unreachable!(),
@@ -268,17 +268,15 @@ fn identifiers_that_read_alike_stay_two() {
     // `c` and `d` mean `v`: Lean's set of the class has them in one order, whatever is asked first.
     classes.join(c, v);
     classes.join(d, v);
-    let of = |best: Option<&RefIdent>| best.map(|i| i.as_obj().addr());
-    let all = [c, d, v].map(|x| of(classes.best(x)));
-    assert_eq!(all, [c, d, v].map(|x| of(classes.best(x))));
+    let all = [c, d, v].map(|x| classes.best(x));
+    assert_eq!(all, [c, d, v].map(|x| classes.best(x)));
     assert_eq!(all.iter().flatten().count(), 2, "one of `c` and `d` stays");
     // Then `v` means `w`, and `w` the constant `e`, which all of them become.
     let e = classes.number(&constant("e"));
     classes.join(v, w);
     classes.join(w, e);
-    let e_itself = of(classes.best(c));
-    assert_eq!([c, d, v, w].map(|x| of(classes.best(x))), [e_itself; 4]);
-    assert!(e_itself.is_some() && classes.best(e).is_none());
+    assert_eq!([c, d, v, w].map(|x| classes.best(x)), [Some(e); 4]);
+    assert_eq!(classes.best(e), None);
 }
 
 /// spec 043 FR12: a command below an edit counts its variables on from where the edited commands stop now. Those of the commands above are as

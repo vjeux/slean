@@ -150,8 +150,14 @@ impl<'a> Positions<'a> {
 
     /// `FileMap.utf8PosToLspPos text p`.
     pub fn at(&mut self, p: &PosRaw) -> LspPosition {
+        let [line, character] = self.line_and_character(p);
+        LspPosition::mk(line, character)
+    }
+
+    fn line_and_character(&mut self, p: &PosRaw) -> [Nat; 2] {
         let Some(InLine { line, start, at }) = in_line(self.text, p) else {
-            return lean_to_lsp(self.text, &to_position(self.text.clone(), p));
+            let p = lean_to_lsp(self.text, &to_position(self.text.clone(), p));
+            return [p.line().clone(), p.character().clone()];
         };
         if start != self.start || at - start < at.abs_diff(self.at) {
             (self.at, self.column) = (start, 0);
@@ -162,7 +168,14 @@ impl<'a> Positions<'a> {
             false => self.column - columns_of_bytes(&bytes[at..self.at]),
         };
         (self.start, self.at, self.column) = (start, at, column);
-        LspPosition::mk(nat(line as u64), nat(column))
+        [nat(line as u64), nat(column)]
+    }
+
+    /// The lines and characters of both ends of a range.
+    pub fn both(&mut self, [start, stop]: [&PosRaw; 2]) -> [Nat; 4] {
+        let [line, character] = self.line_and_character(start);
+        let [end_line, end_character] = self.line_and_character(stop);
+        [line, character, end_line, end_character]
     }
 
     /// Both ends of `r`.

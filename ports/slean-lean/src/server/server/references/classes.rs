@@ -42,8 +42,8 @@ pub struct Classes {
     representative: Vec<usize>,
     /// What Lean puts into its map, in this order.
     entries: Vec<(usize, usize)>,
-    /// What [`Self::first_in_leans_order`] said of a representative, until classes join.
-    first: FxHashMap<usize, usize>,
+    /// What [`Self::best_of`] said of a class, until classes join.
+    best: FxHashMap<usize, usize>,
 }
 
 impl Classes {
@@ -77,33 +77,61 @@ impl Classes {
         }
         self.representative[large] = to;
         self.entries.push((from, to));
-        self.first.clear();
+        self.best.clear();
     }
 
-    /// `combineIdents.useConstRepresentatives`: what `x` becomes, if that's another one. That's the end of its chain in Lean, or a constant of its
-    /// class where that's none.
-    pub fn best(&mut self, x: usize) -> Option<&RefIdent> {
-        let c = self.representative[self.of[x]];
-        let best = match self.is_const(c) {
-            true => c,
-            false => {
-                let members = self.members[self.of[x]].iter().copied();
-                let mut constants = members.filter(|x| self.is_const(*x));
-                match (constants.next(), constants.next()) {
-                    (None, _) => c,
-                    (Some(k), None) => k,
-                    (Some(_), Some(_)) => match self.first.get(&c) {
-                        Some(k) => *k,
-                        None => {
-                            let k = self.first_in_leans_order(c);
-                            self.first.insert(c, k);
-                            k
-                        }
-                    },
-                }
+    /// `combineIdents.useConstRepresentatives`: what `x` becomes, if that's another one.
+    pub fn best(&mut self, x: usize) -> Option<usize> {
+        let class = self.of[x];
+        let best = match self.best.get(&class) {
+            Some(best) => *best,
+            None => {
+                let best = self.best_of(class);
+                self.best.insert(class, best);
+                best
             }
         };
-        (best != x).then(|| &self.idents[best])
+        (best != x).then_some(best)
+    }
+
+    /// What all of a class become: the end of its chain in Lean, or a constant of it where that's none.
+    fn best_of(&self, class: usize) -> usize {
+        let c = self.representative[class];
+        if self.is_const(c) {
+            return c;
+        }
+        let members = self.members[class].iter().copied();
+        let mut constants = members.filter(|x| self.is_const(*x));
+        match (constants.next(), constants.next()) {
+            (None, _) => c,
+            (Some(k), None) => k,
+            (Some(_), Some(_)) => self.first_in_leans_order(c),
+        }
+    }
+
+    /// The identifier with this number.
+    pub fn ident(&self, x: usize) -> &RefIdent {
+        &self.idents[x]
+    }
+
+    /// What the identifiers are in the end, in the order in which Lean compares them (`instOrdRefIdent`), without `local_vars` the constants alone; and by the
+    /// number of each, where among these it is.
+    pub fn in_leans_order(mut self, local_vars: bool) -> (Vec<Option<usize>>, Vec<RefIdent>) {
+        let all = 0..self.idents.len();
+        let becomes: Vec<usize> = all.map(|x| self.best(x).unwrap_or(x)).collect();
+        let mut its = becomes.clone();
+        its.sort_unstable();
+        its.dedup();
+        its.retain(|x| local_vars || self.is_const(*x));
+        // order: two that are equal to Lean are one identifier, which is there once
+        its.sort_by(|a, b| super::cmp_ref_ident(&self.idents[*a], &self.idents[*b]));
+        let mut places = vec![None; becomes.len()];
+        for (place, x) in its.iter().enumerate() {
+            places[*x] = Some(place);
+        }
+        let idents = its.iter().map(|x| self.idents[*x].clone());
+        let places = becomes.iter().map(|x| places[*x]);
+        (places.collect(), idents.collect())
     }
 
     /// The first constant of the class with the representative `c`, in the order of Lean's hash set of it: that one's order goes by the order in

@@ -12,8 +12,7 @@ use lean_types::lean::data::lsp::internal::{
 };
 use lean_types::lean::server::references::{
     DirectImportsApi, DocumentRefInfoApi, IleanApi, LoadedILeanApi, MatchedDefinitionApi,
-    ModuleImportApi, ParentDeclApi, RefInfo, RefInfoApi as _, Reference, ReferenceApi,
-    ReferencesApi, TransientWorkerILeanApi,
+    ModuleImportApi, ParentDeclApi, ReferencesApi, TransientWorkerILeanApi,
 };
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::prelude::*;
@@ -24,16 +23,7 @@ use std::cmp::Ordering;
 
 /// `compare` of two reference identifiers (the derived `Ord RefIdent`).
 pub fn cmp_ref_ident(a: &RefIdent, b: &RefIdent) -> Ordering {
-    let ord = crate::lean_globals::lean::data::lsp::internal::INST_ORD_REF_IDENT
-        .get()
-        .clone();
-    let r =
-        Closure::from_obj(ord.into_obj()).into_apply2(a.clone().into_obj(), b.clone().into_obj());
-    match r.unbox() {
-        Some(0) => Ordering::Less,
-        Some(1) => Ordering::Equal,
-        _ => Ordering::Greater,
-    }
+    lean_types::derive::LeanOrd::ord(a, b)
 }
 
 /// `Lsp.Decls`.
@@ -55,29 +45,6 @@ pub fn collect_imports(header_stx: lean_types::init::prelude::TSyntax) -> LArray
     LArray::from_vec(imports.iter().cloned().map(import_info_of_import).collect())
 }
 
-/// `Lean.Server.RefInfo.addRef i ref`: a binder becomes the definition (when there is none yet),
-/// anything else a usage.
-pub fn ref_info_add_ref(i: RefInfo, r: Reference) -> RefInfo {
-    match (i.definition().get().is_some(), r.is_binder()) {
-        (false, true) => i.with_definition(LOption::some(r)),
-        (true, true) => i,
-        // The usages taken out of `i`, so the push reuses the array when nothing else holds it.
-        (_, false) => i.update_usages(|usages| usages.push(r)),
-    }
-}
-
-/// The name of the declaration that the reference is in.
-pub fn parent_decl_of(r: &Reference) -> Option<LString> {
-    let name = r.ci().parent_decl_q().get()?;
-    Some(name_to_string(name.clone(), true))
-}
-
-/// Where that declaration is, by the environment behind its command.
-pub fn parent_decl_info(r: &Reference) -> Option<DeclInfo> {
-    let cmd_env = r.ci().to_command_context_info().cmd_env_q().get()?;
-    decl_info(cmd_env, r.ci().parent_decl_q().get()?)
-}
-
 /// Where `env` says that the declaration `n` is.
 fn decl_info(env: &lean_types::lean::environment::LeanEnvironment, n: &Name) -> Option<DeclInfo> {
     crate::env::env_extension::map_find_with(
@@ -95,79 +62,8 @@ fn decl_info(env: &lean_types::lean::environment::LeanEnvironment, n: &Name) -> 
     )
 }
 
-/// `Lean.Server.RefInfo.toLspRefInfo i` (`StateT Decls BaseIO`): the locations of the definition
-/// and usages, their parent declarations' ranges collected.
-pub fn ref_info_to_lsp_ref_info(
-    i: RefInfo,
-    decls: Decls,
-    parent_decl_info: &dyn Fn(&Reference) -> Option<DeclInfo>,
-) -> Prod<LspRefInfo, Decls> {
-    let mut decls = decls;
-    let mut ref_to_location = |r: &Reference| -> RefLocation {
-        let parent_decl_name_string = parent_decl_of(r);
-        if let Some(s) = &parent_decl_name_string
-            && let Some(info) = parent_decl_info(r)
-        {
-            decls =
-                std::mem::replace(&mut decls, TreeMap::empty()).insert(cmp_str, s.clone(), info);
-        }
-        let range = r.range();
-        RefLocation::mk(
-            range.start().line().clone(),
-            range.start().character().clone(),
-            range.end().line().clone(),
-            range.end().character().clone(),
-            parent_decl_name_string.unwrap_or_else(|| LString::new("")),
-        )
-    };
-    let definition = i.definition().get().map(&mut ref_to_location);
-    let usages: Vec<RefLocation> = i.usages().iter().map(&mut ref_to_location).collect();
-    Prod::new(
-        LspRefInfo::mk(LOption::from_option(definition), LArray::from_vec(usages)),
-        decls,
-    )
-}
-
-/// `Lean.Server.ModuleRefs`.
-pub type ModuleRefs = TreeMap<RefIdent, RefInfo>;
-
-/// `Lean.Server.ModuleRefs.addRef self ref`.
-pub fn module_refs_add_ref(this: ModuleRefs, r: Reference) -> ModuleRefs {
-    use crate::lean_globals::lean::server::references::REF_INFO_EMPTY_;
-    let key = r.ident().clone();
-    this.insert_with(cmp_ref_ident, key, |info| {
-        let info = info.unwrap_or_else(|| REF_INFO_EMPTY_.get().clone());
-        ref_info_add_ref(info, r)
-    })
-}
-
 /// `Lean.Lsp.ModuleRefs`.
 pub type LspModuleRefs = TreeMap<RefIdent, LspRefInfo>;
-
-/// `Lean.Server.ModuleRefs.toLspModuleRefs refs` (BaseIO): the serializable references and their
-/// declarations.
-pub fn module_refs_to_lsp_module_refs(refs: ModuleRefs) -> Prod<LspModuleRefs, Decls> {
-    lsp_module_refs_by(refs, &parent_decl_info)
-}
-
-/// [`module_refs_to_lsp_module_refs`], `parent_decl_info` saying where the declaration that a reference is in stands.
-fn lsp_module_refs_by(
-    refs: ModuleRefs,
-    parent_decl_info: &dyn Fn(&Reference) -> Option<DeclInfo>,
-) -> Prod<LspModuleRefs, Decls> {
-    let mut out: LspModuleRefs = TreeMap::empty();
-    let mut decls: Decls = TreeMap::empty();
-    for (k, v) in refs.foldl(Vec::new(), |mut acc, k, v| {
-        acc.push((k.clone(), v.clone()));
-        acc
-    }) {
-        let r = ref_info_to_lsp_ref_info(v, decls, parent_decl_info);
-        let (info, d) = r.view();
-        decls = d.clone();
-        out = out.insert(cmp_ref_ident, k, info.clone());
-    }
-    Prod::new(out, decls)
-}
 
 /// `Lean.Lsp.RefInfo.merge a b`: the usages of both, `b`'s definition first.
 pub fn lsp_ref_info_merge(a: LspRefInfo, b: LspRefInfo) -> LspRefInfo {
@@ -270,16 +166,12 @@ pub fn lsp_module_refs_find_range_q(
 // ---------------------------------------------------------------------------------------------
 // Collecting definitions and usages.
 
-use lean_types::init::prelude::{Except, ExceptView, SourceInfoView};
+use lean_types::init::prelude::{Except, ExceptView};
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::data::position::FileMap;
-use lean_types::lean::elab::info_tree::types::{
-    ContextInfo, Info, InfoTree, InfoTreeView, InfoView,
-};
+use lean_types::lean::elab::info_tree::types::InfoTree;
 use lean_types::lean::environment::LeanEnvironment;
-use lean_types::lean::expr::ExprView;
 use lean_types::lean::server::references::Ilean;
-use slean_rt::containers::persistent_array::PersistentArrayExt;
 
 /// `Lean.Server.Ilean.load path` (IO): the parsed .ilean file.
 pub fn ilean_load(path: &lean_types::init::system::file_path::FilePath) -> Result<Ilean, IoError> {
@@ -343,141 +235,19 @@ pub fn get_module_containing_decl_q(env: &LeanEnvironment, decl_name: &Name) -> 
     LOption::from_option(idx.to_small().and_then(|i| names.get(i)).cloned())
 }
 
-fn const_ident(
-    env: &LeanEnvironment,
-    n: &Name,
-    is_binder: bool,
-) -> LOption<Prod<RefIdent, lean_types::Boxed<bool>>> {
-    match get_module_containing_decl_q(env, n).get() {
-        Some(m) => LOption::some(Prod::new(
-            RefIdent::r#const(
-                name_to_string(m.clone(), true),
-                name_to_string(n.clone(), true),
-            ),
-            lean_types::Boxed::new(is_binder),
-        )),
-        None => LOption::none(),
-    }
-}
-
-/// `Lean.Server.identOf ci i`: the reference identifier of an identifier's info, and whether it
-/// declares it.
-pub fn ident_of(ci: &ContextInfo, i: Info) -> LOption<Prod<RefIdent, lean_types::Boxed<bool>>> {
-    let env = ci.to_command_context_info().env();
-    match i.view() {
-        InfoView::OfTermInfo { i: ti } => match ti.expr().view() {
-            ExprView::Const { decl_name, .. } => const_ident(env, decl_name, ti.is_binder()),
-            ExprView::Fvar { fvar_id } => LOption::some(Prod::new(
-                RefIdent::fvar(
-                    name_to_string(crate::env::environment::main_module(env), true),
-                    name_to_string(fvar_id.name().clone(), true),
-                ),
-                lean_types::Boxed::new(ti.is_binder()),
-            )),
-            _ => LOption::none(),
-        },
-        InfoView::OfFieldInfo { i: fi } => const_ident(env, fi.proj_name(), false),
-        InfoView::OfOptionInfo { i: oi } => const_ident(env, oi.decl_name(), false),
-        InfoView::OfDocElabInfo { i: dei } => const_ident(env, dei.name(), false),
-        _ => LOption::none(),
-    }
-}
-
-/// `InfoTree.visitM' (postNode := post) ctx? t` at a pure monad: `post` on every node with
-/// context, children first.
-pub fn visit_post(
-    ctx: LOption<ContextInfo>,
-    t: &InfoTree,
-    post: &mut impl FnMut(&ContextInfo, &Info),
-) {
-    match t.view() {
-        InfoTreeView::Context { i, t } => {
-            let ctx = crate::elab::info_tree::basic::merge_into_outer_q(i.clone(), ctx);
-            visit_post(ctx, t, post);
-        }
-        InfoTreeView::Node { i, children } => match ctx.get() {
-            Some(c) => {
-                let child_ctx = crate::elab::info_tree::basic::update_context_q(ctx.clone(), i);
-                children.foldl((), |(), child| visit_post(child_ctx.clone(), child, post));
-                post(c, i);
-            }
-            None => {
-                let msg = slean_init::system::init::util::mk_panic_message_with_decl(
-                    &LString::new("Lean.Elab.InfoTree.Util"),
-                    &LString::new(
-                        "_private.Lean.Elab.InfoTree.Util.0.Lean.Elab.InfoTree.visitM.go",
-                    ),
-                    Nat::small(65),
-                    Nat::small(21),
-                    &LString::new("unexpected context-free info tree node"),
-                );
-                let _ = lean_types::externs::init::prelude::panic_core::<Obj>(
-                    &lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(0)),
-                    msg,
-                );
-            }
-        },
-        InfoTreeView::Hole { .. } => {}
-        _ => unreachable!(),
-    }
-}
-
-/// `Lean.Server.findReferences text trees`: the references of the original syntax in the trees.
-pub fn find_references(text: FileMap, trees: &LArray<InfoTree>) -> LArray<Reference> {
-    let mut refs: Vec<Reference> = Vec::new();
-    let mut positions = crate::data::data::lsp_utf16::Positions::of(&text);
-    for tree in trees.iter() {
-        visit_post(LOption::none(), tree, &mut |ci, info| {
-            let Some(r) = ident_of(ci, info.clone()).get().cloned() else {
-                return;
-            };
-            let (ident, is_binder) = r.view();
-            let Some(range) = crate::elab::info_tree::util::range_q(info).get().cloned() else {
-                return;
-            };
-            let stx = crate::elab::info_tree::basic::info_stx(info);
-            // Only original syntax: canonical syntax is not a reference.
-            if matches!(
-                slean_init::core_data::init::prelude::syntax_get_head_info(&stx).view(),
-                SourceInfoView::Original { .. }
-            ) {
-                refs.push(Reference::mk(
-                    ident.clone(),
-                    LArray::new(),
-                    positions.range(&range),
-                    stx,
-                    ci.clone(),
-                    info.clone(),
-                    is_binder.get(),
-                ));
-            }
-        });
-    }
-    LArray::from_vec(refs)
-}
-
-/// `Lean.Server.findModuleRefs text trees localVars allowSimultaneousBinderUse`: the trees'
-/// references, combined and deduplicated, by identifier.
-pub fn find_module_refs(
-    text: FileMap,
-    trees: &LArray<InfoTree>,
-    local_vars: bool,
-    allow_simultaneous_binder_use: bool,
-) -> ModuleRefs {
-    let refs = find_references(text, trees);
-    let refs = combine::combine_idents(&combine::aliases(trees), &refs);
-    let refs = combine::dedup_references(&refs, allow_simultaneous_binder_use);
-    module_refs_of(&refs, local_vars)
-}
-
-/// `findModuleRefs`' table of `refs`, with local variables or without them.
-fn module_refs_of(refs: &LArray<Reference>, local_vars: bool) -> ModuleRefs {
-    use lean_types::lean::data::lsp::internal::RefIdentView;
-    let is_local = |r: &&Reference| matches!(r.ident().view(), RefIdentView::Fvar { .. });
-    refs.iter()
-        .filter(|r| local_vars || !is_local(r))
-        .cloned()
-        .fold(TreeMap::empty(), module_refs_add_ref)
+/// What `InfoTree.visitM'` panics with at a node that no context is around.
+fn no_context() {
+    let msg = slean_init::system::init::util::mk_panic_message_with_decl(
+        &LString::new("Lean.Elab.InfoTree.Util"),
+        &LString::new("_private.Lean.Elab.InfoTree.Util.0.Lean.Elab.InfoTree.visitM.go"),
+        Nat::small(65),
+        Nat::small(21),
+        &LString::new("unexpected context-free info tree node"),
+    );
+    let _ = lean_types::externs::init::prelude::panic_core::<Obj>(
+        &lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(0)),
+        msg,
+    );
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -638,42 +408,23 @@ pub fn references_update_worker_setup_info(
 ) -> Result<References, IoError> {
     let direct_imports = direct_imports_convert_import_infos(direct_imports)?;
     let is_setup_failure_q = LOption::some(lean_types::Boxed::new(is_setup_failure));
-    let Some(worker_refs) = this.workers().get(quick_cmp, &name).cloned() else {
-        let w = TransientWorkerILean::mk(
-            module_uri,
-            version,
-            direct_imports,
-            is_setup_failure_q,
-            TreeMap::empty(),
-            TreeMap::empty(),
-        );
-        return Ok(insert_worker(this, name, w));
-    };
-    match version.cmp(worker_refs.version()) {
-        Ordering::Less => Ok(this),
-        Ordering::Greater => {
-            let w = TransientWorkerILean::mk(
-                module_uri,
-                version,
-                direct_imports,
-                is_setup_failure_q,
-                TreeMap::empty(),
-                TreeMap::empty(),
-            );
-            Ok(insert_worker(this, name, w))
-        }
-        Ordering::Equal => {
-            let w = TransientWorkerILean::mk(
-                module_uri,
-                version,
-                direct_imports,
-                is_setup_failure_q,
-                worker_refs.refs().clone(),
-                worker_refs.decls().clone(),
-            );
-            Ok(insert_worker(this, name, w))
-        }
+    let there = this.workers().get(quick_cmp, &name);
+    if there.is_some_and(|w| version < *w.version()) {
+        return Ok(this);
     }
+    let (refs, decls) = match there.filter(|w| *w.version() == version) {
+        Some(w) => (w.refs().clone(), w.decls().clone()),
+        None => (TreeMap::empty(), TreeMap::empty()),
+    };
+    let w = TransientWorkerILean::mk(
+        module_uri,
+        version,
+        direct_imports,
+        is_setup_failure_q,
+        refs,
+        decls,
+    );
+    Ok(insert_worker(this, name, w))
 }
 
 /// `Lean.Server.References.updateWorkerRefs self name moduleUri version refs decls` (IO): newer
@@ -683,62 +434,25 @@ pub fn references_update_worker_refs(
     name: Name,
     module_uri: LString,
     version: Nat,
-    refs: LspModuleRefs,
-    decls: Decls,
+    mut refs: LspModuleRefs,
+    mut decls: Decls,
 ) -> Result<References, IoError> {
-    let Some(worker_refs) = this.workers().get(quick_cmp, &name).cloned() else {
-        let w = TransientWorkerILean::mk(
-            module_uri,
-            version,
-            direct_imports_empty(),
-            LOption::none(),
-            refs,
-            decls,
-        );
-        return Ok(insert_worker(this, name, w));
-    };
-    let direct_imports = worker_refs.direct_imports().clone();
-    let is_setup_failure_q = worker_refs.is_setup_failure_q().clone();
-    match version.cmp(worker_refs.version()) {
-        Ordering::Less => Ok(this),
-        Ordering::Greater => {
-            let w = TransientWorkerILean::mk(
-                module_uri,
-                version,
-                direct_imports,
-                is_setup_failure_q,
-                refs,
-                decls,
-            );
-            Ok(insert_worker(this, name, w))
-        }
-        Ordering::Equal => {
-            let merged_refs = refs.foldl(worker_refs.refs().clone(), |m, ident, info| {
-                let old = m.get(cmp_ref_ident, ident).cloned().unwrap_or_else(|| {
-                    crate::lean_globals::lean::server::references::REF_INFO_EMPTY
-                        .get()
-                        .clone()
-                });
-                m.insert(
-                    cmp_ref_ident,
-                    ident.clone(),
-                    lsp_ref_info_merge(old, info.clone()),
-                )
+    let there = this.workers().get(quick_cmp, &name);
+    if let Some(there) = there.filter(|w| *w.version() == version) {
+        refs = refs.foldl(there.refs().clone(), |m, ident, info| {
+            let old = m.get(cmp_ref_ident, ident).cloned().unwrap_or_else(|| {
+                crate::lean_globals::lean::server::references::REF_INFO_EMPTY
+                    .get()
+                    .clone()
             });
-            let merged_decls = decls.foldl(worker_refs.decls().clone(), |m, k, v| {
-                m.insert(cmp_str, k.clone(), v.clone())
-            });
-            let w = TransientWorkerILean::mk(
-                module_uri,
-                version,
-                direct_imports,
-                is_setup_failure_q,
-                merged_refs,
-                merged_decls,
-            );
-            Ok(insert_worker(this, name, w))
-        }
+            let merged = lsp_ref_info_merge(old, info.clone());
+            m.insert(cmp_ref_ident, ident.clone(), merged)
+        });
+        decls = decls.foldl(there.decls().clone(), |m, k, v| {
+            m.insert(cmp_str, k.clone(), v.clone())
+        });
     }
+    references_finalize_worker_refs(this, name, module_uri, version, refs, decls)
 }
 
 /// `Lean.Server.References.finalizeWorkerRefs self name moduleUri version refs decls` (IO): the
@@ -751,33 +465,20 @@ pub fn references_finalize_worker_refs(
     refs: LspModuleRefs,
     decls: Decls,
 ) -> Result<References, IoError> {
-    let Some(worker_refs) = this.workers().get(quick_cmp, &name).cloned() else {
-        let w = TransientWorkerILean::mk(
-            module_uri,
-            version,
-            direct_imports_empty(),
-            LOption::none(),
-            refs,
-            decls,
-        );
-        return Ok(insert_worker(this, name, w));
+    let (direct_imports, is_setup_failure_q) = match this.workers().get(quick_cmp, &name) {
+        Some(w) if version < *w.version() => return Ok(this),
+        Some(w) => (w.direct_imports().clone(), w.is_setup_failure_q().clone()),
+        None => (direct_imports_empty(), LOption::none()),
     };
-    let direct_imports = worker_refs.direct_imports().clone();
-    let is_setup_failure_q = worker_refs.is_setup_failure_q().clone();
-    match version.cmp(worker_refs.version()) {
-        Ordering::Less => Ok(this),
-        _ => {
-            let w = TransientWorkerILean::mk(
-                module_uri,
-                version,
-                direct_imports,
-                is_setup_failure_q,
-                refs,
-                decls,
-            );
-            Ok(insert_worker(this, name, w))
-        }
-    }
+    let w = TransientWorkerILean::mk(
+        module_uri,
+        version,
+        direct_imports,
+        is_setup_failure_q,
+        refs,
+        decls,
+    );
+    Ok(insert_worker(this, name, w))
 }
 
 /// `Lean.Server.References.removeWorkerRefs self name`.
@@ -1098,33 +799,24 @@ pub fn ref_info_empty() -> lean_types::lean::data::lsp::internal::RefInfo {
 
 /// `Lean.Server.RefInfo.empty`: no definition, no usages.
 #[lean_obj::lean_export("Lean.Server.RefInfo.empty", module = "Lean.Server.References")]
-pub fn server_ref_info_empty() -> RefInfo {
-    use lean_types::lean::server::references::RefInfoApi as _;
+pub fn server_ref_info_empty() -> lean_types::lean::server::references::RefInfo {
+    use lean_types::lean::server::references::{RefInfo, RefInfoApi as _};
     RefInfo::mk(LOption::none(), LArray::new())
 }
 
 // ---------------------------------------------------------------------------------------------
-// `combineIdents` and `dedupReferences` (meta-match's share of References.lean), on Lean's
-// exact `Std.HashMap`.
+// Lean's exact `Std.HashMap`, for the handlers whose answers have its order.
 
 pub mod combine {
-    //! Identifier merging and reference deduplication in Lean's hash map order.
-    use super::{InfoView, visit_post};
+    //! Lean's exact `Std.HashMap` (bucket layout and iteration order), for whoever answers in its order.
     use crate::server::server::file_worker::request_handling::handlers::*;
-
-    // ---------------------------------------------------------------------------------------------
-    // The HashMap-order functions of References.lean (meta-match's share): `combineIdents` and
-    // `dedupReferences`, on Lean's exact `Std.HashMap` (bucket layout and iteration order).
 
     pub(crate) use lean_types::derive::{BEq, Hashable};
     pub(crate) use slean_init::core_data::init::data::to_string::name::name_to_string;
     pub(crate) use slean_rt::containers::hash_map::raw as hm;
     pub(crate) use slean_rt::containers::key::KeyOps;
 
-    pub(crate) use super::classes::Classes;
-    pub(crate) use lean_types::Boxed;
     pub(crate) use lean_types::lean::data::lsp::internal::RefIdentApi;
-    pub(crate) use lean_types::lean::server::references::{Reference, ReferenceApi};
 
     /// Keys of the type `K`, by its `Hashable` and `BEq` instances: Lean's, as lean-types derives them.
     pub(crate) struct By<K>(std::marker::PhantomData<K>);
@@ -1141,9 +833,6 @@ pub mod combine {
             K::cast_ref(a).beq(K::cast_ref(b))
         }
     }
-
-    /// `(RefIdent × Option Bool × Lsp.Range)`, the key of `dedupReferences`.
-    type OnePlace = Prod<RefIdent, Prod<LOption<Boxed<bool>>, LspRange>>;
 
     /// `∅ : Std.HashMap α β` (initial capacity 8).
     pub(crate) fn hm_empty() -> Obj {
@@ -1167,121 +856,6 @@ pub mod combine {
             acc
         })
     }
-
-    /// The variables that the trees say are one, two by two (`FVarAliasInfo`), in the order of `trees.forM (·.visitM' (postNode := …))`.
-    pub fn aliases(trees: &LArray<InfoTree>) -> Vec<[RefIdent; 2]> {
-        use lean_types::lean::elab::info_tree::types::{
-            CommandContextInfoApi, ContextInfoApi, FVarAliasInfoApi,
-        };
-        let mut out = Vec::new();
-        for t in trees.iter() {
-            visit_post(LOption::none(), t, &mut |ci, info| {
-                let InfoView::OfFVarAliasInfo { i: ai } = info.view() else {
-                    return;
-                };
-                let m = crate::env::environment::main_module(ci.to_command_context_info().env());
-                let m = name_to_string(m, true);
-                let var = |id: &lean_types::lean::expr::FVarId| {
-                    RefIdent::fvar(m.clone(), name_to_string(id.name().clone(), true))
-                };
-                out.push([var(ai.id()), var(ai.base_id())]);
-            });
-        }
-        out
-    }
-
-    /// `combineIdents.buildIdMap posMap`, as classes: which identifiers are to be one. The definitions of variables are to be what is defined or
-    /// used at the same place, then the trees' `aliases` say more.
-    fn build_classes(
-        aliases: &[[RefIdent; 2]],
-        refs: &LArray<Reference>,
-        pos_map: &Obj,
-    ) -> Classes {
-        let mut classes = Classes::default();
-        for r in refs.iter() {
-            if let Some(id) = hm_get(&By::<LspRange>::KEY, pos_map, &r.range().clone().into_obj()) {
-                let id = classes.number(&RefIdent::from_obj(id));
-                let base = classes.number(r.ident());
-                classes.join(id, base);
-            }
-        }
-        for alias in aliases {
-            let [id, base] = alias.each_ref().map(|ident| classes.number(ident));
-            classes.join(id, base);
-        }
-        classes
-    }
-
-    /// `combineIdents trees refs`, `aliases` being the trees': identifiers that denote the same binder merged into one, the
-    /// others recorded as aliases.
-    pub fn combine_idents(
-        aliases: &[[RefIdent; 2]],
-        refs: &LArray<Reference>,
-    ) -> LArray<Reference> {
-        let mut pos_map = hm_empty();
-        for r in refs.iter() {
-            if r.is_binder() {
-                pos_map = hm_insert(
-                    &By::<LspRange>::KEY,
-                    pos_map,
-                    r.range().clone().into_obj(),
-                    r.ident().clone().into_obj(),
-                );
-            }
-        }
-        let mut classes = build_classes(aliases, refs, &pos_map);
-        let combined = refs.iter().map(|r| {
-            let id = classes.number(r.ident());
-            let Some(best) = classes.best(id) else {
-                return r.clone();
-            };
-            let aliases = LArray::from_vec(vec![r.ident().clone()]);
-            r.clone().with_ident(best.clone()).with_aliases(aliases)
-        });
-        LArray::from_vec(combined.collect())
-    }
-
-    /// `dedupReferences refs allowSimultaneousBinderUse`: references with the same identifier and
-    /// range merged (their aliases appended), sorted by range.
-    pub fn dedup_references(
-        refs: &LArray<Reference>,
-        allow_simultaneous_binder_use: bool,
-    ) -> LArray<Reference> {
-        let ops = By::<OnePlace>::KEY;
-        let mut m = hm_empty();
-        for r in refs.iter() {
-            let is_binder: LOption<Boxed<bool>> = if allow_simultaneous_binder_use {
-                LOption::some(Boxed::new(r.is_binder()))
-            } else {
-                LOption::none()
-            };
-            let place = Prod::new(is_binder, r.range().clone());
-            let key = OnePlace::new(r.ident().clone(), place).into_obj();
-            m = hm::alter(&ops, m, key, |prev| {
-                let Some(prev) = prev.map(Reference::from_obj) else {
-                    return Some(r.clone().into_obj());
-                };
-                let more = r.aliases();
-                let all = prev.update_aliases(|a| more.iter().fold(a, |a, id| a.push(id.clone())));
-                Some(all.into_obj())
-            });
-        }
-        let mut deduped: Vec<Reference> = hm_entries(&m)
-            .into_iter()
-            .map(|(_, v)| Reference::from_obj(v))
-            .collect();
-        let ord = crate::lean_globals::lean::data::lsp::basic_aux::INST_ORD_RANGE
-            .get()
-            .clone()
-            .into_obj();
-        let lt = |a: &Reference, b: &Reference| -> bool {
-            let o = Closure::cast_ref(&ord)
-                .apply2(a.range().clone().into_obj(), b.range().clone().into_obj());
-            o.unbox() == Some(0)
-        };
-        slean_base::sort::qsort(&mut deduped, lt);
-        LArray::from_vec(deduped)
-    }
 }
 
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
@@ -1290,4 +864,7 @@ pub mod derived;
 
 #[path = "references/classes.rs"]
 pub mod classes;
+pub mod found;
 pub mod moved;
+
+pub use found::module_refs;

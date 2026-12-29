@@ -1581,13 +1581,8 @@ pub mod handlers {
             .iter()
             .map(|s| snapshot_info_tree(s.clone()))
             .collect();
-        let refs0 = crate::server::server::references::find_module_refs(
-            text.clone(),
-            &LArray::from_vec(trees),
-            true,
-            false,
-        );
-        let r = crate::server::server::references::module_refs_to_lsp_module_refs(refs0);
+        let trees = LArray::from_vec(trees);
+        let r = crate::server::server::references::module_refs(text, &trees, true);
         let refs = r.fst().clone();
         let mut ranges: Vec<LspRange> = Vec::new();
         let idents = crate::server::server::references::lsp_module_refs_find_at(
@@ -1595,22 +1590,10 @@ pub mod handlers {
             position,
             true,
         );
-        let ord = crate::lean_globals::lean::data::lsp::internal::INST_ORD_REF_IDENT
-            .get()
-            .clone()
-            .into_obj();
-        let cmp = |a: &RefIdent, b: &RefIdent| -> std::cmp::Ordering {
-            let o = Closure::from_obj(ord.clone())
-                .into_apply(vec![a.clone().into_obj(), b.clone().into_obj()]);
-            match o.unbox() {
-                Some(0) => std::cmp::Ordering::Less,
-                Some(1) => std::cmp::Ordering::Equal,
-                _ => std::cmp::Ordering::Greater,
-            }
-        };
+        use crate::server::server::references::cmp_ref_ident;
         use slean_rt::containers::tree_map::TreeMapExt;
         for ident in idents.iter() {
-            if let Some(info) = refs.get(cmp, ident) {
+            if let Some(info) = refs.get(cmp_ref_ident, ident) {
                 if let Some(loc) = info.definition_q().get() {
                     ranges.push(ref_location_range(loc));
                 }

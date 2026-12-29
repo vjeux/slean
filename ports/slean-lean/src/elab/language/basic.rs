@@ -332,8 +332,10 @@ pub fn report_messages(
 }
 
 /// What `runAndReport` says of a tree of snapshots, in its order.
-struct Report<'a> {
+struct Report<'a, 'e> {
     tree: &'a SnapshotTree,
+    /// Who else wants to see each snapshot, once it has been reported.
+    each: &'e mut dyn FnMut(&'a Snapshot),
     opts: &'a Options,
     json: bool,
     severity_overrides: &'a Obj,
@@ -346,7 +348,7 @@ struct Report<'a> {
     last: Option<Vec<usize>>,
 }
 
-impl<'a> Report<'a> {
+impl<'a> Report<'a, '_> {
     /// Says what `s` has to say, and those below it: whether it goes on behind them.
     fn say(&mut self, s: &'a SnapshotTree) -> Result<bool, IoError> {
         let msg_log = s.element().diagnostics().msg_log().clone();
@@ -358,6 +360,7 @@ impl<'a> Report<'a> {
             self.severity_overrides,
             before,
         )?;
+        (self.each)(s.element());
         for (i, child) in s.children().iter().enumerate() {
             self.place.push(i);
             let Some(child) = self.waits_for(child.task()) else {
@@ -410,8 +413,21 @@ pub fn run_and_report(
     json: bool,
     severity_overrides: &Obj,
 ) -> Result<bool, IoError> {
+    run_and_report_to(&s, opts, json, severity_overrides, &mut |_| {})
+}
+
+/// [`run_and_report`], and `each` sees every snapshot that has been reported: who has something to do with all of them does it while the next one
+/// is waited for.
+pub fn run_and_report_to<'a>(
+    s: &'a SnapshotTree,
+    opts: &'a Options,
+    json: bool,
+    severity_overrides: &'a Obj,
+    each: &mut dyn FnMut(&'a Snapshot),
+) -> Result<bool, IoError> {
     let mut report = Report {
-        tree: &s,
+        tree: s,
+        each,
         opts,
         json,
         severity_overrides,
@@ -420,7 +436,7 @@ pub fn run_and_report(
         place: Vec::new(),
         last: None,
     };
-    if report.say(&s)? {
+    if report.say(s)? {
         return Ok(!report.num_errors.is_zero());
     }
     report.reporting.the_end_comes();

@@ -18,19 +18,20 @@ every list of pairs and every identifier they say the same, and that Lean's loop
 Lean's `Std.HashMap` and `Std.HashSet` are what Lean's library proves of them, and their order is one function of what was put into them, in which
 order: `toList` here, `hash_map::raw`'s `fold` in the code, which has Lean's buckets. An identifier's number stands for the identifier, since two
 have one number exactly if they are equal (`Classes::number`). Two identifiers are equal exactly if they're of one kind and the bytes of their two
-texts are (`BEq` derived, and `key`). What `firstInLeansOrder` says of a class is kept until two classes join, and it goes by nothing else that
-changes: a number that's given meanwhile is in no entry.
+texts are (`BEq` derived, and `key`). What `Classes.best` says of a class is kept until two classes join, and it goes by nothing else that
+changes: a number that's given meanwhile is in no entry, and a class by itself.
 
 | here | in the code | as read |
 |---|---|---|
 | identifiers by their numbers | `ports/slean-lean/src/server/server/references/classes.rs` `Classes::number` | `292dddbc` |
 | the same | `ports/slean-lean/src/server/server/references/classes.rs` `key` | `516af492` |
-| `Classes.join` | `ports/slean-lean/src/server/server/references/classes.rs` `Classes::join` | `286f70e4` |
-| `Classes.best`, and that one that's itself is `none` in `ours` | `ports/slean-lean/src/server/server/references/classes.rs` `Classes::best` | `407822dd` |
+| `Classes.join` | `ports/slean-lean/src/server/server/references/classes.rs` `Classes::join` | `a40d8524` |
+| `Classes.best`, and that one that's itself is `none` in `ours` | `ports/slean-lean/src/server/server/references/classes.rs` `Classes::best` | `04f0296b` |
+| `Classes.best` | `ports/slean-lean/src/server/server/references/classes.rs` `Classes::best_of` | `7c3e4208` |
 | `Classes.firstInLeansOrder` | `ports/slean-lean/src/server/server/references/classes.rs` `Classes::first_in_leans_order` | `8dc62f7e` |
-| `l`: the pairs, in Lean's order | `ports/slean-lean/src/server/server/references.rs` `build_classes` | `c743ed7e` |
-| the same: those that the info trees say | `ports/slean-lean/src/server/server/references.rs` `aliases` | `ec189e87` |
-| what's done with what `ours` says | `ports/slean-lean/src/server/server/references.rs` `combine_idents` | `32911e34` |
+| `l`: the pairs, in Lean's order: what's at one place first, then what the info trees say | `ports/slean-lean/src/server/server/references/found.rs` `Found::into_lsp` | `5fb272b4` |
+| the same: those that the info trees say | `ports/slean-lean/src/server/server/references/found.rs` `Walk::node` | `aa3ceb6a` |
+| what's done with what `ours` says | `ports/slean-lean/src/server/server/references/classes.rs` `Classes::in_leans_order` | `df3082b8` |
 -/
 
 open Std
