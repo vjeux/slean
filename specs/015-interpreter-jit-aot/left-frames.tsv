@@ -281,6 +281,8 @@ slean-record	keyed	WALK	thread-local	memory	empty tables or a buffer for the nex
 slean-rt	containers::id_memo	IdMemo	drop	memory	a cache, or what one keeps
 slean-rt	containers::id_memo	AT_THREAD_END	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt	containers::id_memo	FILLED	thread-local	thread	a count, a statistic, or what holds for the whole thread
+slean-lean	env::made_of	LISTS	thread-local	noted	put back
+slean-lean	env::made_of	EVALUATED	thread-local	noted	put back
 slean-lean	grind::kept_start	TO_COME	thread-local	noted	put back
 slean-lean	grind::kept_start	Goals	drop	undone	it says itself what is to be done (`if_left`)
 slean-rt	containers::walked	OWN	thread-local	noted	put back

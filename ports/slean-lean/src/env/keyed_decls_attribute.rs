@@ -149,7 +149,7 @@ static PENDING: crate::sync::Mutex<Vec<(lean_obj::Shared<Obj>, Vec<lean_obj::Sha
 /// Inserts the entries waiting for the table in `table_ref` (spec 017 FR24), in their order: the
 /// table taken out of the reference is copied by the first insertion only (the rest update the
 /// copy in place), then put back.
-fn flush_pending(table_ref: &Obj) {
+pub(crate) fn flush_pending(table_ref: &Obj) {
     // (held until the table has them: another reader waits for it)
     let mut pending = PENDING.lock().unwrap_or_else(|e| e.into_inner());
     let Some(i) = pending.iter().position(|(t, _)| t.get().ptr_eq(table_ref)) else {
@@ -601,6 +601,8 @@ pub fn init(
         LOption::none(),
     );
     let ext = scoped::register_scoped_env_extension_unsafe(d)?;
+    // (`mkInitial` begins with the table, and `ofOLeanEntry` evaluates what its entry names)
+    crate::env::parallel_import::note_reads(&ext, &[&table_ref]);
     let ext = ext.into_obj();
     if !matches!(
         df.builtin_name().view(),

@@ -915,8 +915,8 @@ fn set_imported_entries_in(
     {
         // A later pass over the same import's modules (extensions that `[init]` declarations
         // registered), whose names no earlier pass gave entries to: only those that none placed can belong to them.
-        // `SLEAN_DEBUG=import-rescan-check`: the full rescan too, compared structurally.
-        let check = slean_base::debug("import-rescan-check").then(|| states.clone());
+        // `SLEAN_DEBUG=recheck`: the full rescan too, compared structurally.
+        let check = slean_base::rechecking().then(|| states.clone());
         let mut still = Vec::new();
         for (mod_idx, e) in left {
             match ext_name_idx.get(e.fst()) {
@@ -933,10 +933,9 @@ fn set_imported_entries_in(
                     }
                 }
             }
-            if let Some(d) = crate::env::parallel_import::graph_diff(full.as_obj(), states.as_obj())
-            {
-                slean_base::eprintln!("slean: import-rescan-check: the states differ ({d})");
-            }
+            let mut walk = lean_obj::graph::Walk::new(usize::MAX).runs().thunks();
+            let differ = walk.differ(full.as_obj(), states.as_obj());
+            assert_eq!(differ, None, "slean recheck (spec 017 FR25)");
         }
         return Ok(states);
     }
@@ -1433,8 +1432,10 @@ pub fn mark_all_exported(s: ImportState) -> ImportState {
 use lean_types::init::system::st::Ref;
 
 use crate::env::import_walk::{self, Left, Whole};
+use crate::env::made_of::MadeOf;
 use crate::env::pack_read::Parts;
-use crate::env::session_base::{Kept, Notes};
+use crate::env::parallel_import::GoesBy;
+use crate::env::session_base::{Kept, Made, Notes};
 
 /// `ImportArtifacts.olean?` and the like: `toArrays[i]?.bind (·[j]?)` (the structure is its one
 /// field at runtime).
@@ -1997,7 +1998,7 @@ fn declined<T>(why: std::fmt::Arguments<'_>) -> Option<T> {
 
 /// spec 011 FR31, spec 044 FR18: what an import goes by whose first modules (or all of them) are a kept one's: its extensions, and its number of modules.
 ///
-/// Handed on are the modules' entries, and to an import of the same modules the states that go by these alone ([`handed_on`]). Every other function that an import calls runs
+/// Handed on are the modules' entries, and to an import of the same modules the states that it would make alike ([`handed_on`]). Every other function that an import calls runs
 /// again, where Lean's import calls it and with the environment as it is there.
 pub(crate) struct ExtendBase {
     exts: LArray<Obj>,
@@ -2018,12 +2019,13 @@ impl ExtendBase {
         }
     }
 
-    /// Whether an import of `modules` modules can have its state of the extension `d` ([`handed_on`]).
-    fn has_state_of(&self, d: &Ext, modules: usize) -> bool {
-        let index = crate::env::environment::extension_index(d);
-        modules == self.modules
-            && crate::env::parallel_import::goes_by_entries(d)
-            && index.is_some_and(|i| self.kept.has_state_of(i))
+    /// How its state of the extension `d` was made, where an import of `modules` modules, whose `notes` are these, can have it ([`handed_on`]).
+    fn has_state_of(&self, d: &Ext, modules: usize, notes: &mut Notes) -> Option<&Arc<Made>> {
+        let index = crate::env::environment::extension_index(d)?;
+        let can = modules == self.modules
+            && crate::env::parallel_import::goes_by(d).is_some()
+            && self.kept.is_alike(notes);
+        can.then(|| self.kept.has_state_of(index))?
     }
 
     /// Its modules' entries of the extension with this name; `None` where it had no such one.
@@ -2039,19 +2041,19 @@ impl ExtendBase {
     }
 }
 
-/// spec 044 FR18: the state of the persistent extension `descr` (its index `idx`, its imported entries `s`), if the kept import `from` has it and this import is of the
-/// same modules: for one of Lean's own whose function goes by the entries and nothing else.
+/// spec 044 FR18: the state of the persistent extension `descr` (its index `idx`, its imported entries `s`) and how it was made, if the kept import `from` has it, this import is of
+/// the same modules, and the function would make the same here: one of Lean's own ([`goes_by`](crate::env::parallel_import::goes_by)). It counts the heartbeats that this took.
 fn handed_on(
     from: &ExtendBase,
     descr: &Ext,
     idx: usize,
     s: &PersistentEnvExtensionState<Obj, Obj>,
-) -> Option<Obj> {
+    ctx: &Obj,
+    notes: &mut Notes,
+) -> Option<(Obj, Arc<Made>)> {
     use lean_types::lean::environment::PersistentEnvExtensionStateApi as _;
     let now = s.imported_entries();
-    if !from.has_state_of(descr, now.len()) {
-        return None;
-    }
+    let made = from.has_state_of(descr, now.len(), notes)?.clone();
     let base = PersistentEnvExtensionState::<Obj, Obj>::cast_ref(from.exts.get(idx)?);
     // (it was made of these very entries: a program can put the extension into the list under another name, whose entries are others)
     let its = base.imported_entries();
@@ -2060,9 +2062,12 @@ fn handed_on(
     if !is_same && !(its.len() == now.len() && its.iter().zip(now.iter()).all(same)) {
         return None;
     }
-    crate::env::parallel_import::recheck(descr, now.as_obj(), base.state(), "spec 044 FR18");
+    crate::env::parallel_import::recheck(descr, now.as_obj(), ctx, base.state(), "spec 044 FR18");
     // (an object of its own around the state: spec 044 FR52)
-    Some(PersistentEnvExtensionState::<Obj, Obj>::mk(now.clone(), base.state().clone()).into_obj())
+    let slot = PersistentEnvExtensionState::<Obj, Obj>::mk(now.clone(), base.state().clone());
+    let beats = slean_rt::alloc::get_num_heartbeats();
+    slean_rt::alloc::set_heartbeats(beats.wrapping_add(made.heartbeats));
+    Some((slot.into_obj(), made))
 }
 
 /// spec 044 FR17, spec 011 FR32: the import that was `kept`, for another one of the same modules: its constants, header and modules' entries, and the
@@ -2923,12 +2928,16 @@ fn finalize_loop(
         Name::str(Name::anonymous(), lean_obj::LString::new("Lean")),
         lean_obj::LString::new("regularInitAttr"),
     );
+    notes.has(&opts);
     // Parallel import (crate::env::parallel_import): the imported states that slean's own functions make,
     // handed in before the first of them, each taken at its extension's index below.
     let at_first = persistent_env_extensions();
     let mut prefetch = (i == 0).then(|| {
-        let is_there = |d: &Ext| from.is_some_and(|f| f.has_state_of(d, mods.len()));
-        crate::env::parallel_import::start(&at_first, for_good, &is_there, |j| {
+        let mut is_there = |d: &Ext| {
+            let has = |f: &ExtendBase| f.has_state_of(d, mods.len(), notes).is_some();
+            from.is_some_and(has)
+        };
+        crate::env::parallel_import::start(&at_first, for_good, &mut is_there, |j| {
             let d = at_first.get(j).expect("in range");
             let s = fpe_get_state(
                 EnvExtension::<Obj>::cast_ref(d.to_env_extension().as_obj()),
@@ -2973,12 +2982,10 @@ fn finalize_loop(
                 .to_u64()
                 .map_or(usize::MAX, |x| x as usize)
         };
-        let sequential = |shares: bool| {
+        let sequential = || {
             crate::env::session_base::acting(|| {
                 let entries = s.imported_entries().as_obj();
-                if shares
-                    && let Some(state) = crate::env::parallel_import::table_of(&descr, entries)
-                {
+                if let Some(state) = crate::env::parallel_import::table_of(&descr, entries) {
                     return Ok(state);
                 }
                 lean_obj::closure::decode_est_out(
@@ -2995,21 +3002,28 @@ fn finalize_loop(
                 "a table of Lean's, whose function is a program's",
             );
         }
-        let slot = match from.and_then(|f| handed_on(f, &descr, ext_idx, &s)) {
-            Some(slot) => {
-                notes.is_made(ext_idx, true);
+        let kept = from.and_then(|f| handed_on(f, &descr, ext_idx, &s, ctx.as_obj(), notes));
+        let slot = match kept {
+            Some((slot, made)) => {
+                notes.is_made(ext_idx, Some(made));
                 slot
             }
             None => {
-                let its = prefetch.as_mut().and_then(|p| {
-                    let entries = s.imported_entries().as_obj();
-                    p.take(&descr, entries, &descr.name().to_string(), || {
-                        sequential(false).0
-                    })
-                });
-                let (r, acted) = its.unwrap_or_else(|| sequential(true));
-                let alike = !acted && crate::env::parallel_import::goes_by_entries(&descr);
-                notes.is_made(ext_idx, alike);
+                let before = slean_rt::alloc::get_num_heartbeats();
+                let entries = s.imported_entries().as_obj();
+                let its = prefetch.as_mut().and_then(|p| p.take(&descr, entries));
+                let ((r, acted), of) = match (its, crate::env::parallel_import::goes_by(&descr)) {
+                    (None, Some(GoesBy::More(references))) => {
+                        crate::env::made_of::making(&references, sequential)
+                    }
+                    (its, goes_by) => (
+                        its.unwrap_or_else(sequential),
+                        goes_by.map(|_| MadeOf::default()),
+                    ),
+                };
+                let heartbeats = slean_rt::alloc::get_num_heartbeats().wrapping_sub(before);
+                let made = of.filter(|_| !acted).map(|of| Made { of, heartbeats });
+                notes.is_made(ext_idx, made.map(Arc::new));
                 let new_state = r.map_err(IoError::from_obj)?;
                 PersistentEnvExtensionState::<Obj, Obj>::mk(s.imported_entries().clone(), new_state)
                     .into_obj()

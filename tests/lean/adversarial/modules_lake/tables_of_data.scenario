@@ -1,0 +1,147 @@
+Tables that Lean's own code makes of data alone, in an import that comes again: their states can be those of an earlier import of the same modules, as long as
+all that they were made of is the same. Here it isn't, each time in another way: a module's initializer adds an entry to the builtin table that an attribute
+begins with (`addBuiltin`), takes the alias of a parser away or gives its name another one, puts a token into the builtin ones, or gives the table of compiled
+code another name, so that nothing can be evaluated; an extension in front of all others adds an entry at each import; and an alias is a program's function, which
+gives another parser each time. A program imports before and after that, and files of one build that all have the same import do so each for itself. (slean has
+such a table from the import before since Dec 29, 2026, spec 044 FR18.)
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Adv"]
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+", "Over.+"]
+--! file Adv/Data.lean
+import Lean.Elab.Util
+import Lean.PrettyPrinter.Delaborator.Basic
+/- No function of its own under an attribute: all that an import evaluates of it is data. -/
+syntax (name := letters) "letters " str : term
+syntax (name := digits) "digits " num : term
+--! file Adv/Syn.lean
+import Adv.Data
+open Lean Parser
+namespace Adv
+macro_rules | `(letters $s) => `(($s : String).length)
+macro_rules | `(digits $n:num) => `($n + 1)
+notation "plain_word" => (7 : Nat)
+@[app_unexpander Nat.succ] def unexpandSucc : PrettyPrinter.Unexpander
+  | `($_ $x) => `($x + 1)
+  | _ => throw ()
+/-- A parser that is a function's value, by code of its own. -/
+def words : Nat → String
+  | 0 => "word_zero"
+  | _ => "word_other"
+@[term_parser] def byCode : Parser := leading_parser symbol (words 1)
+@[macro byCode] def expandByCode : Macro := fun _ => `(1)
+end Adv
+--! file Over/Builtin.lean
+import Lean.Elab.Util
+import Lean.PrettyPrinter.Delaborator.Basic
+open Lean Elab
+@[app_unexpander Nat.pred] def shown : PrettyPrinter.Unexpander := fun _ => `(shown_by_an_attribute)
+initialize PrettyPrinter.Delaborator.appUnexpanderAttribute.addBuiltin ``Nat.pred `another fun _ => `(another_shown)
+initialize macroAttribute.addBuiltin ``Parser.Term.type `another fun _ => `(Prop)
+--! file Over/Taken.lean
+import Lean.Elab.Util
+import Lean.PrettyPrinter.Delaborator.Basic
+open Lean Parser
+initialize parserAliasesRef.modify fun m => m.erase `str
+--! file Over/Others.lean
+import Lean.Elab.Util
+import Lean.PrettyPrinter.Delaborator.Basic
+open Lean Parser
+initialize parserAliasesRef.modify fun m => m.insert `str numLit
+--! file Over/Token.lean
+import Lean.Elab.Util
+import Lean.PrettyPrinter.Delaborator.Basic
+open Lean Parser
+initialize builtinTokenTable.modify (·.insert "a_token_more" "a_token_more")
+--! file Over/Renames.lean
+import Lean.Elab.Util
+import Lean.PrettyPrinter.Delaborator.Basic
+open Lean
+initialize persistentEnvExtensionsRef.modify fun all => all.map fun e =>
+  if e.name == `Lean.IR.declMapExt then { e with name := `other ++ e.name } else e
+--! file Over/Early.lean
+import Lean.Elab.Util
+import Lean.PrettyPrinter.Delaborator.Basic
+open Lean
+/-- Before the table of unexpanders is made, each import adds one to those that this begins with. -/
+initialize early : PersistentEnvExtension Nat Nat Nat ← registerPersistentEnvExtension {
+  mkInitial := return 0
+  addImportedFn := fun _ => do
+    let n := (PrettyPrinter.Delaborator.appUnexpanderAttribute.getEntries (← read).env ``Nat.pred).length
+    PrettyPrinter.Delaborator.appUnexpanderAttribute.addBuiltin ``Nat.pred `early fun _ => `(early)
+    return n
+  addEntryFn := fun n _ => n
+  exportEntriesFn := fun _ => #[]
+}
+initialize persistentEnvExtensionsRef.modify fun all => all.filter (·.name == `early) ++ all.filter (·.name != `early)
+--! file Over/Alias.lean
+import Lean.Elab.Util
+import Lean.PrettyPrinter.Delaborator.Basic
+open Lean Parser
+initialize calls : IO.Ref Nat ← IO.mkRef 0
+/-- Every other time that it's called it gives another parser than its argument. -/
+unsafe def turnsImpl (p : Parser) : Parser := unsafeBaseIO do
+  let n ← calls.modifyGet fun n => (n, n + 1)
+  return if n % 2 == 0 then p else strLit
+@[implemented_by turnsImpl] opaque turns (p : Parser) : Parser
+initialize registerAlias `turns `turns (.unary turns)
+--! file Over/Turned.lean
+import Over.Alias
+syntax (name := turned) "turned " turns(num) : term
+--! alone Over/Alias.lean
+--! files 6 Adv/F#.lean
+import Adv.Syn
+import Lean.Elab.Command
+open Lean Elab Command
+run_cmd logInfo (toString (letters "abc", digits 3, plain_word, word_other))
+/-- (by a macro of Lean's own library, of the table that another file's import made) -/
+def fails# : CoreM Unit := throwError "a macro of Lean's"
+run_cmd logInfo m!"{← liftTermElabM (do Meta.ppExpr (.app (.const ``Nat.succ []) (mkNatLit #)))}"
+--! files 4 Adv/D#.lean
+import Adv.Data
+import Lean.Elab.Command
+open Lean Elab Command
+macro_rules | `(letters $s) => `(($s : String).length + #)
+run_cmd logInfo (toString (letters "abc"))
+--! file Over/G.lean
+import Adv.Syn
+import Adv.F00
+import Adv.F01
+import Over.Builtin
+#check Nat.pred 2
+#eval digits 3
+--! file program.txt
+import Lean
+open Lean Parser
+unsafe def seen (env : Environment) : IO String := do
+  let ok (s : String) := match runParserCategory env `term s with | .ok _ => true | .error _ => false
+  let its := ["letters \"a\"", "letters 1", "digits 1", "plain_word", "a_token_more", "word_zero", "word_other", "turned 1", "turned \"a\""].map ok
+  let unexpanders := [``Nat.succ, ``Nat.pred].map fun n => (PrettyPrinter.Delaborator.appUnexpanderAttribute.getEntries env n).map (·.declName)
+  let macros := [``Parser.Term.type, `digits].map fun n => (Elab.macroAttribute.getEntries env n).length
+  let tokens := ["letters ", "plain_word", "a_token_more"].map fun t => ((getTokenTable env).find? t).isSome
+  return s!"{its}, tokens {tokens}, unexpanders {unexpanders}, macros {macros}"
+unsafe def main (args : List String) : IO Unit := do
+  initSearchPath (← findSysroot)
+  for a in args do
+    let ms := (a.splitOn "+").map fun m => (if ["Data", "Syn"].contains m then `Adv else `Over) ++ m.toName
+    enableInitializersExecution
+    try
+      let env ← importModules (ms.toArray.map fun m => ({ module := m } : Import)) {} (leakEnv := true) (loadExts := true)
+      IO.println s!"{ms}: {← seen env}"
+    catch e => IO.println s!"{ms}: {(toString e).take 60}"
+--! run lake env lean --run program.txt Data Data Builtin Data Data Token Data Data Others Data Data Syn Syn Taken Data Syn
+--! run lake env lean --run program.txt Syn Syn+Builtin Syn+Builtin Syn
+--! run lake env lean --run program.txt Data Data Renames Data Data
+--! run lake env lean --run program.txt Data+Renames Data+Renames Data
+--! run lake env lean --run program.txt Data+Early Data+Early Data+Early
+--! run lake env lean --run program.txt Turned Turned Turned
+--! probe
+#check plain_word
+#check digits "a"
+--! step one parser's description is another, and one that code made is data now
+--! edit Adv/Data.lean: "digits " num ==> "digits " (num <|> str)
+--! edit Adv/Syn.lean: symbol (words 1) ==> symbol "word_other"

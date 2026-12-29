@@ -2651,8 +2651,8 @@ pub fn install() {
         slean_base::scoped::note_with(note);
     }
     // spec 015 FR86: a closure over code compiled just in time is saved as the interpreter's own
-    slean_olean_abi::live::set_closure_hook(|o| {
-        // SAFETY: a live closure the compactor writes; the stub made is a new reference.
+    lean_obj::states::set_stands_for(|o| {
+        // SAFETY: a live closure, as whoever asks says; the stub made is a new reference.
         let stub = unsafe { interp::stub_of_compiled(o as Obj) };
         stub.map(|s| unsafe { lean_obj::ffi::from_raw::<LObj>(s as RawLean) })
     });
@@ -2745,6 +2745,34 @@ pub unsafe extern "C-unwind" fn slean_ir_note_session_env(env: Obj, opts: Obj) -
     init();
     interp::note_bound_session_env(&make_lean_env(env, opts));
     abi::lean_box(0)
+}
+
+/// spec 044 FR18: whether evaluating each of the declarations `names` (an `Array Name`) gives every environment that has the modules of `env` the same
+/// ([`slean_ir::fixed::is_everyones`]).
+///
+/// # Safety
+/// Called with valid borrowed objects.
+#[unsafe(no_mangle)]
+pub unsafe extern "C-unwind" fn slean_ir_are_everyones(env: Obj, opts: Obj, names: Obj) -> u8 {
+    init();
+    // SAFETY: the caller's contract.
+    let (env, names) = unsafe {
+        let names = names as RawLean;
+        let names = lean_obj::ffi::borrow::<lean_obj::LArray<LName>>(&names).clone();
+        (LeanEnv::new(env, opts).shared_copy(), names)
+    };
+    let is_everyones = |n: &LName| {
+        let f = env.the_files(name_of(name_id(n.as_obj())));
+        let code = interp::given(&env, intern(&f));
+        let is = code.is_some_and(|code| slean_ir::fixed::is_everyones(&env, &code));
+        if !is {
+            let f = f.display_cpp();
+            slean_base::logln!("env-loader", "not the same for everyone: {f}");
+        }
+        is
+    };
+    // (spec 043 FR34: a run says that it was given them where it evaluates them; what's looked up for their code is nobody's question, [`LeanEnv::codes_in`])
+    abi::without_heartbeats(|| names.iter().all(is_everyones)).into()
 }
 
 /// The function that the file of the environment `env` means where it asks for the one called `f` ([`LeanEnv::the_files`]).

@@ -3939,16 +3939,23 @@ pub fn eval_const(
     check_meta: bool,
 ) -> StrExcept {
     use lean_types::init::prelude::{ExceptApi, ExceptView};
-    if check_meta {
-        let r = crate::compiler_ir::compiler::ir::meta::eval_check_meta(
-            env.clone(),
-            const_name.clone(),
-        );
-        if let ExceptView::Error { a0 } = r.view() {
-            return StrExcept::error(a0.clone());
+    let eval = || {
+        if check_meta {
+            let r = crate::compiler_ir::compiler::ir::meta::eval_check_meta(
+                env.clone(),
+                const_name.clone(),
+            );
+            if let ExceptView::Error { a0 } = r.view() {
+                return StrExcept::error(a0.clone());
+            }
         }
+        lean_types::externs::lean::environment::eval_const_core::<Obj>(env, opts, const_name)
+    };
+    // spec 044 FR18
+    match crate::env::made_of::evaluates(const_name) {
+        true => slean_base::step::beside(eval),
+        false => eval(),
     }
-    lean_types::externs::lean::environment::eval_const_core::<Obj>(env, opts, const_name)
 }
 
 /// `throwUnexpectedType typeName constName` (private): ``"unexpected type at 'c', `T` expected"``.

@@ -6583,6 +6583,8 @@ pub(crate) mod test_env {
         number: usize,
         /// Whether it waits for every name ([`Env::waits_for`]).
         waits: bool,
+        /// The world of their module.
+        world: crate::code::World,
     }
 
     impl Decls {
@@ -6599,6 +6601,7 @@ pub(crate) mod test_env {
                 linked,
                 number,
                 waits: false,
+                world: crate::code::HERE,
             }
         }
 
@@ -6617,6 +6620,12 @@ pub(crate) mod test_env {
             Self::of(self.decls, codes, self.linked)
         }
 
+        /// These declarations as those of a module that's imported.
+        pub(crate) fn imported(self) -> Self {
+            let world = crate::code::HERE + 1;
+            Decls { world, ..self }
+        }
+
         /// This environment while what it declares is not checked yet.
         pub(super) fn waiting(self) -> Self {
             Decls {
@@ -6630,12 +6639,12 @@ pub(crate) mod test_env {
         fn code(&self, f: FnId) -> Option<Arc<Code>> {
             let d = self.decls.get(name_of(f))?;
             let mut codes = self.codes.lock().unwrap();
-            Some(
-                codes
-                    .entry(f)
-                    .or_insert_with(|| Arc::new(crate::code::compile(d).unwrap()))
-                    .clone(),
-            )
+            let compiled = || {
+                let mut code = crate::code::compile(d).unwrap();
+                code.world = self.world;
+                Arc::new(code)
+            };
+            Some(codes.entry(f).or_insert_with(compiled).clone())
         }
         fn waits_for(&self, _: FnId) -> bool {
             self.waits

@@ -109,6 +109,8 @@ slean-lean	env::pack_read::single_table	T	lock	immutable	IR declarations built a
 slean-lean	env::parallel_import	SESSION_STEPS	lock	session-scoped	a SessionLocal: what is known of the import steps of the extensions each session registered (FR3)
 slean-lean	env::resolve_name::get_rev_aliases	IDLE	once	immutable	registers an idle hook once
 slean-lean	env::resolve_name::with_global_name_memo	IDLE	once	immutable	registers an idle hook once
+slean-lean	env::made_of	LISTS	thread-local	thread	the number of the step whose evaluations this thread lists (spec 044 FR18): set for the call that makes a state and put back after it
+slean-lean	env::made_of	EVALUATED	thread-local	thread	the names that this thread's step has evaluated (spec 044 FR18): set for the call that makes a state and put back after it
 slean-lean	env::session_base	DEFAULT_BASES	atomic	process	how many import bases a server keeps (spec 044 FR17), set by the server before its sessions
 slean-lean	env::session_base	IMPORTER	lock	session-scoped	a SessionLocal: the module each session elaborates (FR3)
 slean-lean	grind::arith::by_variable	NO_VALUE	static	immutable	the number 0, a constant
@@ -141,6 +143,7 @@ lean-obj	slot::log	LOG	once	immutable	slean's own debug, log or tuning switch (s
 lean-obj	states	ALWAYS	atomic	immutable	set at start-up from `SLEAN_DEBUG=grind-goal-fields` (spec 003 FR27), the same for the process
 lean-obj	states	KIND_OF	once	immutable	how a state is told by its shape, registered at start-up: the same function whatever ran before
 lean-obj	states	OWN	thread-local	thread	whether slean's own code runs alone in this call, put back on return and unwinding: no more than the call stack's
+lean-obj	states	STANDS_FOR	once	immutable	what a closure over code compiled just in time stands for, registered at start-up: the same function whatever ran before
 lean-obj	states	STUB	once	immutable	how an interpreter stub's address is told, registered at start-up: the same function whatever ran before
 lean-obj-macros	builtin::expand	#symbol	static	immutable	template: a BuiltinEntry, a constant
 lean-obj-macros	builtin::value_of	#global	static	immutable	template: the global of a constant of Lean's, which its module's initializer stores once, in the pristine phase
@@ -1103,7 +1106,6 @@ slean-lean	env::pack_read::made_markers	M	lock	immutable	spec 017 FR54: the defe
 slean-lean	env::pack_read	KEEP_MEMOS	atomic	process	spec 017 FR54: whether the process keeps packs' memos (a run saving a snapshot): the process's machinery, right for every session
 slean-lean	env::pack_read	SNAPSHOT	thread-local	thread	spec 017 FR54: the packs of the snapshot this thread saves or loads (and the save's references), set by its guard around the one save or read and restored when it drops: nothing past the call
 slean-lean	env::pack_read	KEPT	static	immutable	parts preloaded from packs, by the pack (spec 017 FR74's key) and module row: the same parts whatever ran before
-slean-lean	env::parallel_import::mode	M	once	immutable	a mode read once from the process environment or configuration, before any session
 slean-lean	env::parallel_import::steps	P	lock	immutable	what is known of the extensions' import steps, by the extension's index, a property of the extensions
 slean-lean	env::reducibility_attrs::get_reducibility_status_core	STATUS_MEMO	thread-local	immutable	spec 003 FR22: an IdMemo (a pure lookup's memo by the identities of the map and key objects it holds, so no address is reused while an entry lives and a hit returns what the lookup returns): the same result whatever ran before; released when the worker goes idle (spec 010 FR24)
 slean-lean	env::resolve_name	BUILTIN_PREDICATES	lock	immutable	the functions of the builtin reserved-name predicates, registered once at start-up
@@ -2344,7 +2346,6 @@ slean-olean-abi	import	NAMES	lazy	immutable	spec 012 FR17: the names of the modu
 slean-olean-abi	import	TOGETHER	lock	process	spec 012 FR18: the memory of the sessions' maps of constants, kept until nobody has one or an entry of one; nobody asks it for anything else
 slean-olean-abi	import::taken_in_maps	T	lock	immutable	spec 015 FR73: the names of an import's modules another module took, by the address of the map the import made, noted anew by every import that makes one there: the same whatever ran before
 slean-olean-abi	live	PACK_REF_HOOK	once	immutable	registered once, before any snapshot is saved: the same whatever ran before
-slean-olean-abi	live	CLOSURE_HOOK	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-olean-abi	live	CATCH	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-olean-abi	reader	PACK_PREBUILD_HOOK	once	immutable	registered once, before any snapshot is read: the same whatever ran before
 slean-olean-abi	reader	PACK_RESOLVE_HOOK	once	immutable	registered once, before any snapshot is read: the same whatever ran before
@@ -2653,7 +2654,7 @@ slean-lean	env::pack_read	WAITING	atomic	process	how many arrays of the process'
 slean-lean	env::pack_read::build_module_entries	MODULES	atomic	process	how many modules' entries Lean code read: it decides only how many are built at once (spec 017 FR72)
 slean-lean	env::pack_read::deferred_indices	INDICES	once	immutable	the indices of six extensions of Lean's own, a property of the extensions computed once
 slean-lean	env::fs_view::pack	PACKS	static	process	spec 044 FR22: the packs that the process's imports read, by path, each opened once an import and kept while the file is the same version: which opening served one shows in no result
-slean-lean	env::parallel_import	PRISTINE_EXTS	atomic	immutable	the number of extensions when the pristine phase ended (spec 044 FR3), set once
+slean-lean	env::parallel_import	PRISTINE	once	immutable	how many extensions there were when the pristine phase ended, and what is known of their import steps (spec 044 FR3), set once
 slean-lean	env::raw_fields	ALWAYS	static	immutable	a table of fields and functions, constant (spec 017 FR72)
 slean-lean	env::raw_fields	RECORDING	static	immutable	a table of fields and functions, constant (spec 043 FR20)
 slean-lean	env::raw_fields	RECORDS	atomic	immutable	whether the process records what commands read, set once before any session (`SLEAN_LOG=record`, the first run that saves or loads a snapshot): then the interpreter watches the fields that say so (spec 043 FR20)

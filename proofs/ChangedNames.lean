@@ -267,8 +267,8 @@ Who gets at what an environment has of its imports, each with its question, and 
 | the import itself: `several`, and what an extension's function finds is its state's | `ports/slean-lean/src/env/module_data.rs` `assemble_import` | `828c77d2` |
 | the import itself: `several`, and what an extension's function finds is its state's | `ports/slean-lean/src/env/module_data.rs` `cold_const_maps` | `ab33a5df` |
 | the import itself: `several`, and what an extension's function finds is its state's | `ports/slean-lean/src/env/module_data.rs` `extended_const_maps` | `fedd1932` |
-| the import itself: `several`, and what an extension's function finds is its state's | `ports/slean-lean/src/env/module_data.rs` `finalize_loop` | `8ecc3dd7` |
-| the import itself: `several`, and what an extension's function finds is its state's | `ports/slean-lean/src/env/module_data.rs` `handed_on` | `918ed298` |
+| the import itself: `several`, and what an extension's function finds is its state's | `ports/slean-lean/src/env/module_data.rs` `finalize_loop` | `0914229b` |
+| the import itself: `several`, and what an extension's function finds is its state's | `ports/slean-lean/src/env/module_data.rs` `handed_on` | `1de8c799` |
 | the import itself: `several`, and what an extension's function finds is its state's | `ports/slean-lean/src/env/module_data.rs` `import_again` | `96a1d674` |
 | the import itself: `several`, and what an extension's function finds is its state's | `ports/slean-lean/src/env/module_data.rs` `ExtendBase::entries_in` | `7203d283` |
 | `all`: the count of heartbeats is given | `engines/slean-rt-core/src/io.rs` `lean_io_get_num_heartbeats` | `3f811c25` |

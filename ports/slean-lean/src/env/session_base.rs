@@ -2,50 +2,88 @@
 //! session's same import goes by ([`import_again`](crate::env::module_data::import_again)), and one that has more modules behind the same ones
 //! (spec 011 FR31), instead of reading and building it again. The process's own imports are kept in the same way (spec 011 FR32).
 //!
-//! What's handed on ([`Kept`]) follows from the modules' data alone: the constants, the header, the modules' entries, and the states that pure functions of Lean's own
-//! made of these ([`goes_by_entries`](crate::env::parallel_import::goes_by_entries)). **Nothing that ran a user's code is:** a parser, a macro or an elaborator is what an
-//! `initialize`d value, a reference, the clock or the count of heartbeats made it then. Each session makes its own, where Lean's import does, and runs the modules'
+//! What's handed on ([`Kept`]) follows from the modules' data: the constants, the header, the modules' entries, and the states that functions of Lean's own made of these, where all
+//! that they went by is known and is the same now ([`made_of`](crate::env::made_of)). **Nothing that a user's code made is:** a parser, a macro or an elaborator that's more than data
+//! is what an `initialize`d value, a reference, the clock or the count of heartbeats made it then. Each session makes its own, where Lean's import does, and runs the modules'
 //! initializers itself (FR18).
 //!
 //! A base is multi-threaded, reference counted: the least recently used goes past
 //! `SLEAN_TUNE=session-bases`, freed once no session holds it.
 
-use crate::env::digest_of::Digest;
+use crate::env::digest_of::{Digest, DigestOf};
 use crate::env::environment::header;
+use crate::env::made_of::MadeOf;
 use lean_obj::{Obj, Shared, Value};
 use lean_types::init::prelude::Name;
+use lean_types::lean::data::options::Options;
 use lean_types::lean::environment::{
     EnvironmentHeaderApi as _, KernelEnvironmentApi as _, LeanEnvironment, LeanEnvironmentApi as _,
     PersistentEnvExtensionApi as _, VisibilityMapApi as _,
 };
 use slean_rt::containers::asked;
 use slean_rt::turns::{Turn, Turns};
+use std::cell::OnceCell;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
+
+/// How a state was made that another import can have.
+pub(crate) struct Made {
+    /// Of what, beside the modules' data.
+    pub of: MadeOf,
+    /// The heartbeats that it took.
+    pub heartbeats: u64,
+}
 
 /// What an import notes of its extensions as it's made, each by its index, for those that go by it once it's kept ([`Kept`]).
 #[derive(Default)]
 pub(crate) struct Notes {
-    /// Those whose states another import of the same modules would make alike: Lean's own functions made them of the entries that they have, and did nothing else
-    /// ([`goes_by_entries`](crate::env::parallel_import::goes_by_entries)).
-    alike: HashSet<usize>,
+    /// Those whose states another import of the same modules would make alike, as long as what they were made of is the same ([`Made`]): Lean's own functions made them of the
+    /// entries that they have, and did nothing else ([`goes_by`](crate::env::parallel_import::goes_by)).
+    alike: HashMap<usize, Arc<Made>>,
     /// The name under which each one got the modules' entries, which a module's initializer can have changed since. `None` where it got none, or not the same each time.
     names: BTreeMap<usize, Option<Shared<Name>>>,
+    /// The options that it has.
+    options: Option<Shared<Options>>,
+    /// See [`Notes::tables`], once somebody asked.
+    tables: OnceCell<Option<Digest>>,
 }
 
 impl Notes {
+    /// The import has the options `opts`.
+    pub fn has(&mut self, opts: &Options) {
+        self.options = Some(Shared::new(opts.clone()));
+        self.tables = OnceCell::new();
+    }
+
+    /// What stands for the options, and for the names under which the extensions that Lean registers itself got the modules' entries: what an import evaluates is looked up in these,
+    /// the code and what an initializer sets. (A program can give one of them another name, or its name to another one, or take it off the list.) `None` where one got none.
+    fn tables(&self) -> Option<Digest> {
+        let digest = || {
+            let mut d = DigestOf::default();
+            d.value(self.options.as_ref()?.get().as_obj());
+            let is_leans = |(i, _): &(&usize, _)| crate::env::environment::is_leans_own(**i);
+            for (idx, name) in self.names.iter().filter(is_leans) {
+                d.number(*idx as u64);
+                d.value(name.as_ref()?.get().as_obj());
+            }
+            Some(d.digest())
+        };
+        *self.tables.get_or_init(digest)
+    }
+
     /// The extension with the index `idx` gets a state, in place of the one that it had: a program can have it in the list twice, the second time with a function of its own.
-    /// `alike`: another import of the same modules would make the same.
-    pub fn is_made(&mut self, idx: usize, alike: bool) {
+    /// `alike`: how, if another import of the same modules could have the same.
+    pub fn is_made(&mut self, idx: usize, alike: Option<Arc<Made>>) {
         match alike {
-            true => self.alike.insert(idx),
-            false => self.alike.remove(&idx),
+            Some(made) => self.alike.insert(idx, made),
+            None => self.alike.remove(&idx),
         };
     }
 
     /// The extension with the index `idx` gets the entries that the modules have under `name`, or none at all, in place of those that it had, of which its state was made.
     pub fn gets(&mut self, idx: usize, name: Option<&Name>) {
         self.alike.remove(&idx);
+        self.tables = OnceCell::new();
         let now = || name.map(|name| Shared::new(name.clone()));
         let had = self.names.entry(idx).or_insert_with(now);
         if had.as_ref().map(|had| had.get()) != name {
@@ -58,15 +96,18 @@ impl Notes {
 pub(crate) struct Kept {
     env: Shared<LeanEnvironment>,
     /// See [`Notes::alike`].
-    alike: HashSet<usize>,
+    alike: HashMap<usize, Arc<Made>>,
     /// The index of the first persistent extension that got the modules' entries under each name, by the name's hash.
     names: HashMap<u64, Vec<(Shared<Name>, usize)>>,
+    /// See [`Notes::tables`].
+    tables: Option<Digest>,
 }
 
 impl Kept {
     /// `env`, an import that has just been made, with its `notes`.
     pub fn of(env: &LeanEnvironment, notes: Notes) -> Kept {
         use slean_rt::containers::Key as _;
+        let tables = notes.tables();
         let mut names: HashMap<u64, Vec<_>> = HashMap::new();
         for (idx, name) in notes.names {
             if let Some(name) = name {
@@ -78,6 +119,7 @@ impl Kept {
             env: Shared::new(env.clone()),
             alike: notes.alike,
             names,
+            tables,
         }
     }
 
@@ -93,9 +135,15 @@ impl Kept {
         found.map(|(_, index)| *index)
     }
 
-    /// Whether the state that it has of the extension with the index `idx` is for other imports of the same modules.
-    pub fn has_state_of(&self, idx: usize) -> bool {
-        self.alike.contains(&idx)
+    /// How the state was made that it has of the extension with the index `idx`, if an import of the same modules would make the same now.
+    pub fn has_state_of(&self, idx: usize) -> Option<&Arc<Made>> {
+        let made = self.alike.get(&idx);
+        made.filter(|made| made.of.is_the_same_now(self.env()))
+    }
+
+    /// Whether the functions of Lean's own extensions find in the import that `notes` are of what they found here, where the modules are the same ([`Notes::tables`]).
+    pub fn is_alike(&self, notes: &Notes) -> bool {
+        self.tables.is_some() && self.tables == notes.tables()
     }
 
     /// Whether it has the modules' entries of all extensions that are registered now, wherever an import has some: of one that its own modules registered it has none

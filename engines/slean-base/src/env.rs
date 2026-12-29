@@ -640,7 +640,7 @@ pub const DEBUG_FLAGS: &[Entry] = &[
     ),
     e(
         "recheck",
-        "Each declaration the kernel decides on `addDecl` (its caches and its stores in play) is checked again on a store, buffers and session of its own, closed values off, and a different verdict panics (spec 014 FR81). So is each reduction and type that Meta's engine knows from an earlier question, when it is used (spec 027 FR43).",
+        "Each declaration the kernel decides on `addDecl` (its caches and its stores in play) is checked again on a store, buffers and session of its own, closed values off, and a different verdict panics (spec 014 FR81). So is each reduction and type that Meta's engine knows from an earlier question, when it is used (spec 027 FR43). And an import makes each extension's state again that it has from another thread, another file's table or a kept import (spec 017 FR10, FR25, spec 012 FR5, spec 044 FR18).",
     ),
     e(
         "unfold",
@@ -662,14 +662,6 @@ pub const DEBUG_FLAGS: &[Entry] = &[
     e(
         "record-frameless",
         "Prints the extension writes made outside command frames.",
-    ),
-    e(
-        "parallel-import-check",
-        "Each state a worker computed also computed in the loop and compared (a report on stderr).",
-    ),
-    e(
-        "import-rescan-check",
-        "Each later import pass also rescans every module, compared structurally (spec 017 FR25).",
     ),
     e(
         "asked",

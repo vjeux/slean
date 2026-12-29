@@ -376,6 +376,24 @@ pub fn is_fixed_within(env: &dyn JitEnv, code: &Code, most: u64) -> Option<bool>
     code.noted.is_fixed().or_else(asks)
 }
 
+/// spec 044 FR18: whether evaluating the declaration of code `code` by its name gives every environment that has it the same value, and does nothing else:
+/// - a function of Lean's own library: the closure over it holds no environment in stock Lean, where it's compiled code;
+/// - a constant of that which slean's program has as a variable, and that no `initialize` sets;
+/// - any other constant that's the same each time, all that can be run of it, too, that reads none that an initializer sets, and that holds no closure which could tell whose
+///   environment it has ([`holds_one_that_tells`]).
+pub fn is_everyones(env: &dyn JitEnv, code: &Code) -> bool {
+    if code.library != 0 || !is_kept(code) || code.noted.panics() {
+        return false;
+    }
+    let is_compiled = || !crate::native::of(env, code, None, "interp").is_none();
+    match code.params.is_empty() {
+        false => code.is_leans(),
+        true if env.has_init_attr(&code.name) => false,
+        true if code.is_leans() && is_compiled() => true,
+        true => gives(env, &code.name).0 == Gives::Same && !holds_one_that_tells(env, &code.name),
+    }
+}
+
 /// A constant of the program's that isn't the same each time, and by which function it isn't, that the function `f` can come to: by what it
 /// calls, by what it closes over, which whoever gets the closure calls, or by what a constant holds. (One of Lean's own library is a variable
 /// in stock Lean's process. What an initializer made was made in a call of its own.)
@@ -660,6 +678,57 @@ mod tests {
             ["literal", "holds_g", "holds_one_that_applies"].map(holds),
             [false, false, true]
         );
+    }
+
+    /// spec 044 FR18: a constant of an import's is everyone's where it's made of literals and of functions that are the same each time. It isn't where it can come to a function that
+    /// nothing is known of, holds a closure, or said a panic's message; nor is a function, whose closure holds the environment, nor what the file itself declares.
+    #[test]
+    fn what_is_everyones() {
+        // (as above)
+        crate::abi::load_toolchain(&slean_base::toolchain::Toolchain::at(
+            slean_test_env::stock_toolchain().expect("stock Lean's toolchain"),
+        ))
+        .expect("its runtime");
+        let number = || Expr::Lit(LitVal::Num(Nat::Small(3)), LitObj::default());
+        let decls = || {
+            let decls = [
+                of_c("get", "lean_st_ref_get"),
+                of_c("append", "lean_string_append"),
+                decl("literal", 0, vec![number()]),
+                decl("joined", 0, vec![calls("literal"), calls("append")]),
+                decl("reads", 0, vec![calls("get")]),
+                decl(
+                    "joins_one_that_reads",
+                    0,
+                    vec![calls("joined"), calls("reads")],
+                ),
+                decl("f", 1, vec![calls("append")]),
+                decl("holds_f", 0, vec![Expr::Pap(name("f"), vec![])]),
+                decl("missing", 0, vec![calls("nowhere")]),
+            ];
+            let decls = decls.iter().map(|d| (d.name().clone(), d.clone()));
+            Decls::interpreted_in_lean(decls.collect())
+        };
+        let env = decls().imported();
+        let is = |f: &&str| is_everyones(&env, &env.given(&name(f)).expect("its code"));
+        let all = [
+            "literal",
+            "joined",
+            "reads",
+            "joins_one_that_reads",
+            "f",
+            "holds_f",
+            "missing",
+        ];
+        let everyones: Vec<&str> = all.into_iter().filter(is).collect();
+        assert_eq!(everyones, ["literal", "joined"]);
+        // (and whoever reads one that said something)
+        let literal = env.given(&name("literal")).expect("its code");
+        literal.noted.has_panicked();
+        assert!(!is_everyones(&env, &literal));
+        let env = decls();
+        let literal = env.given(&name("literal")).expect("its code");
+        assert!(!is_everyones(&env, &literal), "the file's own");
     }
 
     /// Whether a constant of an import stays is asked where the cost of computing it again comes to the next power of two, and may cost as much: together no

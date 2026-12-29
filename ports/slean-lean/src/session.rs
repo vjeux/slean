@@ -73,6 +73,7 @@ pub fn note() -> slean_base::scoped::PutBack {
         crate::elab::term::term_elab_m::note(),
         crate::env::environment::note(),
         crate::env::fs_view::note(),
+        crate::env::made_of::note(),
         crate::env::pack_read::note(),
         crate::grind::ematch_round::note(),
         crate::grind::handles::note(),

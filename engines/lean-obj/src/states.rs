@@ -121,6 +121,9 @@ static KIND_OF: OnceLock<fn(&Obj) -> u8> = OnceLock::new();
 /// slean's own that runs a user's declaration. None of any other code's.
 static STUB: OnceLock<fn(usize) -> usize> = OnceLock::new();
 
+/// What a closure over code compiled just in time stands for ([`stands_for`]).
+static STANDS_FOR: OnceLock<fn(usize) -> Option<Obj>> = OnceLock::new();
+
 thread_local! {
     /// Whether slean's own code alone has been running since [`alone`].
     static OWN: Cell<bool> = const { Cell::new(false) };
@@ -142,6 +145,17 @@ pub fn set_stub_test(f: fn(usize) -> usize) {
 pub fn received(fun: usize, fixed: &[Obj]) -> &[Obj] {
     let own = STUB.get().map_or(0, |stub| stub(fun));
     fixed.get(own..).unwrap_or_default()
+}
+
+/// Registers what a closure over code compiled just in time stands for ([`STANDS_FOR`]), at start-up.
+pub fn set_stands_for(f: fn(usize) -> Option<Obj>) {
+    let _ = STANDS_FOR.set(f);
+}
+
+/// spec 015 FR86: the interpreter's own closure that the live closure at the address `closure` stands for, with the same arguments, where that is one over code compiled just in
+/// time (slean-ir's `stub_of_compiled`). `None` of any other. The code's address says nothing to another process, nor whether two closures run the same function.
+pub fn stands_for(closure: usize) -> Option<Obj> {
+    STANDS_FOR.get()?(closure)
 }
 
 slean_base::noted! {
