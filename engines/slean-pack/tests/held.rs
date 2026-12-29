@@ -714,6 +714,49 @@ fn a_module_that_stock_lake_took_over_is_no_pack_s() {
     let _ = std::fs::remove_dir_all(&lib);
 }
 
+/// spec 043 FR34: one thread gives a module that stays its new trace while another reads what's written down of it. (Dec 29: the first one held the file's lock and waited for what the
+/// process knows of the pack, the other one held that and waited for the file's: neither went on.)
+#[test]
+fn a_module_that_stays_is_read_meanwhile() {
+    use slean_pack::grown::{Asked, Kept};
+    use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+    static ENDED: AtomicBool = AtomicBool::new(false);
+    let lib = library("read-meanwhile");
+    let (own, trace) = (lib.join("P/M.slean"), lib.join("P/M.trace"));
+    std::fs::create_dir_all(own.parent().unwrap()).unwrap();
+    std::fs::write(&own, module_pack(name!("P.M"), 1)).unwrap();
+    let asked = Asked {
+        time: 1,
+        given: [2; 32],
+        record: Default::default(),
+    };
+    let kept = Kept {
+        asked: Some(asked),
+        ..Kept::default()
+    };
+    let says = "{\"depHash\": \"0\"}".to_string();
+    lake_traces::fill_new(&own, &[(trace.clone(), says.clone())], &[], &kept).unwrap();
+    let (tell, told) = std::sync::mpsc::channel();
+    let its = trace.clone();
+    std::thread::spawn(move || {
+        for _ in 0..300 {
+            let (was, _) = lake_traces::kept_in(&own, &its).unwrap();
+            assert!(lake_traces::put_trace(&own, &its, &was, says.clone()).unwrap());
+        }
+        ENDED.store(true, SeqCst);
+        tell.send(()).unwrap();
+    });
+    std::thread::spawn(move || {
+        while !ENDED.load(SeqCst) {
+            lake_traces::written_elsewhere(&trace);
+            lake_traces::trace_of(&trace);
+        }
+    });
+    let ended = told.recv_timeout(std::time::Duration::from_secs(60));
+    ended.expect("each of the two waits for the other");
+    let _ = std::fs::remove_dir_all(lib.ancestors().nth(4).unwrap());
+}
+
 /// spec 043 FR34, spec 017 FR81: what slean's Lake wrote down of a module is there as long as its pack is the module. Stock Lake that builds the module leaves
 /// the pack there, beside its files; and one that takes the module from its cache does, too, beside its trace or its setup file; and a pack that another slean
 /// made isn't read. (Dec 28: a module that official Lake had built since stayed as slean had built it, by the record in its old pack, and the ones above it

@@ -965,11 +965,16 @@ pub fn put_trace(own: &Path, trace: &Path, was: &Written, says: String) -> std::
     slean_base::observe::mutate("write", own);
     let bytes = [encode(&records), behind].concat();
     let rows = records.len() as u64;
-    fill_slot_in(&mut f, SectionKind::LakeTraces, &bytes, rows)?;
+    let filled = fill_slot_in(&mut f, SectionKind::LakeTraces, &bytes, rows);
+    // (compared while it's open: the number of a file that's gone can be another one's)
+    let is_there = filled.and_then(|()| {
+        let is = slean_olean::file::place_of(&f, &f.metadata()?)?;
+        Ok(slean_olean::file::place_at(own).is_ok_and(|at| at == is))
+    });
+    // The file's lock goes before anybody is told: who reads a pack's records holds what the process knows of them, and may wait for that lock.
+    drop(f);
     written_elsewhere(trace);
-    let is = slean_olean::file::place_of(&f, &f.metadata()?)?;
-    let is_there = slean_olean::file::place_at(own).is_ok_and(|at| at == is);
-    Ok(is_there && is_the_module(own))
+    Ok(is_there? && is_the_module(own))
 }
 
 /// Whether the pack `own` is the module that it's named for, as all lies there now.
