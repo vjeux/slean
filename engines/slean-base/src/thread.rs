@@ -263,6 +263,7 @@ impl Builder {
         F: FnOnce() -> T + Send + 'static,
         T: Send + 'static,
     {
+        crate::step::spoils("another thread");
         let made: Made<T> = Arc::new(Mutex::new(None));
         let to = made.clone();
         let waits = Waits::new(move || {
@@ -291,6 +292,7 @@ impl Builder {
         F: FnOnce() -> T + Send + 'scope,
         T: Send + 'scope,
     {
+        crate::step::spoils("another thread");
         let waits = Waits::new(f);
         with_room(|| {
             let (work, whose) = work(waits.by_one());

@@ -4,6 +4,7 @@
 //! `l`, `k`, `v`, `r` and the byte `color` (`red` 0, `black` 1). Like `Std.TreeMap`, the order is
 //! a parameter of the type: every operation takes the map's comparison.
 
+use crate::containers::walked::Walk;
 use lean_obj::{Obj, Value};
 use lean_types::lean::data::rb_map::RBNode;
 use std::cmp::Ordering;
@@ -324,7 +325,11 @@ impl<K: Value, V: Value> RBMapExt<K, V> for RBNode<K, V> {
     }
     #[inline]
     fn fold<A>(&self, init: A, mut f: impl FnMut(A, &K, &V) -> A) -> A {
-        fold_node(self.obj(), init, &mut f)
+        let walk = Walk::begins();
+        fold_node(self.obj(), init, &mut |acc, k: &K, v: &V| {
+            walk.meets(k.as_obj());
+            f(acc, k, v)
+        })
     }
 }
 
@@ -346,7 +351,11 @@ pub mod raw {
     }
     /// A node's color and fields `l k v r`, borrowed.
     pub fn node_ref(t: &Obj) -> (u8, &Obj, &Obj, &Obj, &Obj) {
-        super::node_ref(t)
+        let node = super::node_ref(t);
+        for part in [node.1, node.4].into_iter().filter(|part| !is_leaf(part)) {
+            crate::containers::walked::compared(node.2, super::node_ref(part).2);
+        }
+        node
     }
     /// `node c l k v r`.
     pub fn node(c: u8, l: Obj, k: Obj, v: Obj, r: Obj) -> Obj {

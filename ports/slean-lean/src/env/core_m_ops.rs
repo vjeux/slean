@@ -250,6 +250,7 @@ pub fn instantiate_value_level_params(
 }
 /// `logMessageKind kind`: `true` the first time `kind` is logged.
 pub fn log_message_kind(m: &mut CoreM<'_>, kind: Name) -> CoreResult<bool> {
+    slean_base::step::spoils("which kinds of messages there were");
     let kind = &kind;
     if m.with_state(|s| s.messages().logged_kinds().contains(quick_cmp, kind)) {
         return Ok(false);

@@ -317,6 +317,8 @@ pub fn realize_const(
     const_name: lean_types::init::prelude::Name,
     realize: Obj,
 ) -> MetaResult<()> {
+    // (whoever keeps a proof notes the constants that were realized for it)
+    slean_base::step::spoils("a constant that's realized");
     note_realized(&const_name);
     let _nested = RealizeDepth::enter();
     let env = m.env();

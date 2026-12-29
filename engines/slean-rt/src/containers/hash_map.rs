@@ -6,6 +6,7 @@
 //! bucket. Which bucket that is, and when there are more, slean-base's [`Buckets`] says.
 
 use crate::containers::key::{Key, KeyOps, Static};
+use crate::containers::walked::Walk;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use slean_base::buckets::Buckets;
@@ -315,9 +316,11 @@ pub(crate) fn fold_obj<K: Value, V: Value, A>(
     mut f: impl FnMut(A, &K, &V) -> A,
 ) -> A {
     let buckets = buckets_of(m);
+    let walk = Walk::begins();
     for b in buckets.iter() {
         let mut l = b;
         while let Some((k, v, tail)) = cell(l) {
+            walk.meets(k);
             acc = f(acc, K::cast_ref(k), V::cast_ref(v));
             l = tail;
         }
@@ -527,6 +530,7 @@ pub mod raw {
     }
     /// The field `buckets`.
     pub fn bucket_array(m: &Obj) -> &LArray<Obj> {
+        slean_base::step::spoils("a map's buckets");
         buckets_of(m)
     }
     /// The number of buckets (`Std.HashMap.Internal.numBuckets`).

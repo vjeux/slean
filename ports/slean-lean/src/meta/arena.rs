@@ -1219,6 +1219,7 @@ impl<'a> MetaCtx<'a> {
             let n = <Name as Value>::cast_ref(n);
             let env = env.borrow();
             let env = env.as_ref()?;
+            crate::env::asked::constant(env, n);
             let kernels = env.base().private().constants_unrecorded().find_prime(n);
             kernels
                 .cloned()
@@ -6303,7 +6304,7 @@ impl SessionTables {
 }
 
 /// The environment a session or kept facts hold in, and whose reads they were found with
-/// ([`slean_record::reader`]).
+/// ([`slean_record::reader`], and the step that lists what it asks, spec 027 FR75).
 struct SessionEnv {
     env: Obj,
     base: Obj,
@@ -6312,14 +6313,21 @@ struct SessionEnv {
     all_realizations: Obj,
     is_exporting: bool,
     reader: u64,
+    step: u64,
 }
 
 impl SessionEnv {
+    /// Whether what was found here is known to who reads now, too: the same command, and no step that hasn't asked for it itself.
+    fn is_known_now(&self) -> bool {
+        let step = slean_base::step::now();
+        self.reader == slean_record::reader() && (step == 0 || self.step == step)
+    }
+
     /// Whether what was found here by reading constants holds in `env`: they're the same objects there, and the reads
     /// are the same command's where they are recorded.
     fn holds_in(&self, env: &lean_types::lean::environment::LeanEnvironment) -> bool {
         use lean_types::lean::environment::LeanEnvironmentApi as _;
-        self.reader == slean_record::reader()
+        self.is_known_now()
             && (self.env.ptr_eq(env.as_obj())
                 || self.base.ptr_eq(env.base().as_obj()) && self.same_realizations(env))
     }
@@ -6342,10 +6350,12 @@ impl SessionEnv {
 /// same, whose counts other threads change too, so that asking costs none.
 fn session_env(ctx: &mut MetaCtx<'_>) -> std::rc::Rc<SessionEnv> {
     use lean_types::lean::environment::LeanEnvironmentApi as _;
-    let reader = slean_record::reader();
+    let (reader, step) = (slean_record::reader(), slean_base::step::now());
     let env = &ctx.env;
     match &ctx.last_env {
-        Some(at) if at.reader == reader && at.env.ptr_eq(env.as_obj()) => at.clone(),
+        Some(at) if (at.reader, at.step) == (reader, step) && at.env.ptr_eq(env.as_obj()) => {
+            at.clone()
+        }
         _ => {
             let at = std::rc::Rc::new(SessionEnv {
                 env: env.as_obj().clone(),
@@ -6355,6 +6365,7 @@ fn session_env(ctx: &mut MetaCtx<'_>) -> std::rc::Rc<SessionEnv> {
                 all_realizations: env.all_realizations().as_obj().clone(),
                 is_exporting: env.is_exporting(),
                 reader,
+                step,
             });
             ctx.last_env = Some(at.clone());
             at
@@ -6405,11 +6416,12 @@ impl GlueSession {
 /// object there. One that was declared again, as after backtracking, is another, and one that a task
 /// has yet to add (a theorem's proof on a thread of its own declares it) isn't waited for: the session
 /// forgets both and loads them again when a question asks. Attributes (reducibility, classes) are asked
-/// again.
+/// again. A step that lists what it asks (spec 027 FR75) asks for each of this file's constants itself: what it finds here is what the
+/// imports say.
 fn enter_session(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, at: &SessionEnv) -> Entered {
     use lean_types::lean::environment::LeanEnvironmentApi as _;
-    let env = &chk.ctx.env;
-    if at.env.ptr_eq(env.as_obj()) {
+    let (env, asks_itself) = (&chk.ctx.env, !at.is_known_now());
+    if !asks_itself && at.env.ptr_eq(env.as_obj()) {
         return Entered::Same;
     }
     // `Environment.setExporting` changes `find` / `can_unfold` visibility for both local and
@@ -6418,7 +6430,7 @@ fn enter_session(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, at: &Sess
     if at.is_exporting != env.is_exporting() {
         return Entered::OtherSide;
     }
-    if at.base.ptr_eq(env.base().as_obj()) && at.same_realizations(env) {
+    if !asks_itself && at.base.ptr_eq(env.base().as_obj()) && at.same_realizations(env) {
         return Entered::Same;
     }
     // Each constant's name from the session's own names when it has it: rebuilding each name
@@ -6430,7 +6442,7 @@ fn enter_session(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, at: &Sess
         // The constant's own name, else the session's name for its id: an id of the
         // session's overlay may be one this checker's overlay does not hold (a new session
         // drops the overlay's ids).
-        let name = match names.get(&n) {
+        let name = || match names.get(&n) {
             Some(name) => name.clone(),
             None => {
                 use lean_types::lean::declaration::ConstantValApi as _;
@@ -6438,7 +6450,7 @@ fn enter_session(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, at: &Sess
                 crate::env::environment::constant_val_ref(c).name().clone()
             }
         };
-        let same = crate::env::environment::holds_now(env, &name, o);
+        let same = !asks_itself && crate::env::environment::holds_now(env, &name(), o);
         if !same {
             gone.insert(n);
         }
@@ -6515,32 +6527,35 @@ fn in_realization<'c, T>(
             r
         }};
     }
-    let r = aside! {
-        options = rc.opts().as_obj().clone(),
-        opts = CountedOptions::new(opts),
-        unfolds_asked = Cell::new(0),
-        instances_asked = Cell::new(0),
-        terms_counted = Cell::new(0),
-        custom_can_unfold = None,
-        meta_tiers = None,
-        traced = Default::default(),
-        trace = Vec::new(),
-        diag_on = false,
-        track_zeta_delta = false,
-        cache_infer_type = true,
-        max_heartbeats = 0,
-        // (`with_own_depth` begins at 0 there.)
-        rec_depth = Depth::default(),
-        pending = Depth::default(),
-        synth = None,
-        synth_seed = Some(synth_shadow::SynthSeed::new(
-            rc.opts(),
-            synth_shadow::LazyLeanTiers::new()
-        )),
-        synth_memo = None,
-        recorded_reads = Cell::new(0),
-        env = env,
-    };
+    // (it's worked out once and for all, by whoever asks first: no part of a step that asks, spec 027 FR75)
+    let r = slean_base::step::beside(|| {
+        aside! {
+            options = rc.opts().as_obj().clone(),
+            opts = CountedOptions::new(opts),
+            unfolds_asked = Cell::new(0),
+            instances_asked = Cell::new(0),
+            terms_counted = Cell::new(0),
+            custom_can_unfold = None,
+            meta_tiers = None,
+            traced = Default::default(),
+            trace = Vec::new(),
+            diag_on = false,
+            track_zeta_delta = false,
+            cache_infer_type = true,
+            max_heartbeats = 0,
+            // (`with_own_depth` begins at 0 there.)
+            rec_depth = Depth::default(),
+            pending = Depth::default(),
+            synth = None,
+            synth_seed = Some(synth_shadow::SynthSeed::new(
+                rc.opts(),
+                synth_shadow::LazyLeanTiers::new()
+            )),
+            synth_memo = None,
+            recorded_reads = Cell::new(0),
+            env = env,
+        }
+    });
     chk.ctx.set_config(config);
     chk.ctx.unfold_axioms.borrow_mut().truncate(hidden);
     slean_leanobj::abi::set_heartbeats(beats);
@@ -7165,6 +7180,7 @@ struct Dec {
     /// ([`slean_record::reader`]).
     hints_cache: Option<(
         (Obj, u64),
+        u64,
         lean_types::lean::meta::discr_tree::types::DiscrTree<Name>,
     )>,
     /// 1-entry fast path for consecutive `lctx_list` lookups on the exact same `LocalContext`.
@@ -8047,14 +8063,17 @@ impl Dec {
     ) -> lean_types::lean::meta::discr_tree::types::DiscrTree<Name> {
         use lean_types::lean::environment::LeanEnvironmentApi as _;
         let (base, reader) = (env.base().as_obj(), slean_record::reader());
-        if let Some(((b, r), t)) = &self.hints_cache
+        // (a step reads them itself, spec 027 FR75)
+        let step = slean_base::step::now();
+        if let Some(((b, r), of, t)) = &self.hints_cache
             && *r == reader
             && b.ptr_eq(base)
+            && (step == 0 || *of == step)
         {
             return t.clone();
         }
         let t = crate::meta::unification_hint::recorded_hints_tree(env);
-        self.hints_cache = Some(((base.clone(), reader), t.clone()));
+        self.hints_cache = Some(((base.clone(), reader), step, t.clone()));
         t
     }
 

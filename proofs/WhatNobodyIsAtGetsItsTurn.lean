@@ -19,7 +19,7 @@ item. What's asked of an item is just that: that it ends.
 
 | here | in the code | as read |
 |---|---|---|
-| `State.queue`: what needs a thread | `engines/slean-base/src/desks.rs` `Job::new` | `b2b85d0e` |
+| `State.queue`: what needs a thread | `engines/slean-base/src/desks.rs` `Job::new` | `a198f7a0` |
 | the same: it comes before all help, whatever the ranks | `engines/slean-base/src/desks.rs` `Level::of` | `6d8ea2c2` |
 | `Step.puts` | `engines/slean-base/src/desks.rs` `Queue::puts` | `4987e8ad` |
 | `State.queue`: only what may begin, and the first of it | `engines/slean-base/src/desks.rs` `Queue::first` | `02c63a95` |
