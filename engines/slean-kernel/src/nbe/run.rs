@@ -42,6 +42,7 @@ pub fn check_export_nbe(store: &Frozen, decls: &[ExportDecl], opts: &CheckOption
                 result: Err(e.clone()),
                 slowest: Vec::new(),
                 errors: vec![e],
+                left_out: Vec::new(),
                 workers: 0,
             };
         }
@@ -131,6 +132,8 @@ struct Run<'a> {
     put_off: RwLock<BTreeMap<usize, usize>>,
     gate: Option<Arc<HeavyGate>>,
     checked: AtomicUsize,
+    /// Those that were found right.
+    right: Vec<AtomicBool>,
     errors: Mutex<Vec<CheckError>>,
     /// In a run that goes on after a failure: who names whom, found at the first one; and of each declaration whether it rests on one that isn't
     /// accepted.
@@ -246,6 +249,7 @@ impl<'a> Run<'a> {
             // The heavy declarations of a run of many workers share a budget (spec 014 FR28).
             gate: (threads > 1).then(HeavyGate::for_run).map(Arc::new),
             checked: AtomicUsize::new(0),
+            right: decls.iter().map(|_| AtomicBool::new(false)).collect(),
             errors: Mutex::default(),
             named: OnceLock::new(),
             left_out: match opts.keep_going {
@@ -340,6 +344,16 @@ impl<'a> Run<'a> {
         heavy::take_put_off(&mut q, gate, self.first_checked())
     }
 
+    /// Those of the declarations to check of which nothing is known: neither found right nor among the `errors`, or found right by a check that may have gone by one that wasn't.
+    fn not_said(&self, errors: &[CheckError]) -> Vec<usize> {
+        let is_right = |k: usize| self.right.get(k).is_some_and(|is| is.load(Relaxed));
+        // (they're in their order)
+        let is_error = |k: usize| errors.binary_search_by_key(&k, |e| e.decl).is_ok();
+        let all = self.todo.iter().copied();
+        all.filter(|&k| self.is_left_out(k) || !is_right(k) && !is_error(k))
+            .collect()
+    }
+
     /// Notes that declaration `k` is refused or not decided, and says so. One after a wrong declaration, or that rests on one, may have
     /// been given up: nothing is said of it.
     fn failed(&self, k: usize, error: KernelError) -> bool {
@@ -401,15 +415,16 @@ impl<'a> Run<'a> {
                 w.set_texts(self.may_look_into_texts(k));
                 let r = w.check_in_run(self.decls, k, reserved);
                 let mut is_said = true;
-                if let Err(e) = r {
-                    match w.take_put_off() {
+                match r {
+                    Ok(_) => self.right[k].store(true, Relaxed),
+                    Err(e) => match w.take_put_off() {
                         Some(bytes) => {
                             let q = self.put_off.write();
                             q.unwrap_or_else(|p| p.into_inner()).insert(k, bytes);
                             continue;
                         }
                         None => is_said = self.failed(k, *e),
-                    }
+                    },
                 }
                 drop(checking);
                 self.checked.fetch_add(usize::from(is_said), Relaxed);
@@ -545,6 +560,7 @@ fn run<const OVERLAY: bool, const FLAT: bool, L: EnvLoader, F: Fn() -> L + Sync>
     CheckReport {
         result,
         slowest,
+        left_out: run.not_said(&errors),
         errors,
         workers,
     }

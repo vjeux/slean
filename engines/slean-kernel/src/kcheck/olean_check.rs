@@ -98,8 +98,8 @@ fn decl_name(store: &slean_term::Frozen, d: &ExportDecl) -> String {
     }
 }
 
-/// The evaluation-based kernel's failures on records `only` of a closure's kernel input,
-/// every one (`keep_going`) but of what rests on another one or on one that's `not_accepted`, checked on `threads` threads, those of `no_texts` without
+/// What the evaluation-based kernel says of the records `only` of a closure's kernel input:
+/// every failure (`keep_going`) but of what rests on another one or on one that's `not_accepted`, checked on `threads` threads, those of `no_texts` without
 /// a look into a text ([`crate::CheckOptions::no_texts`]): `leanchecker`'s checks on the fast
 /// kernel (spec 014 FR16). The environment holds the theorems named in `opaque` without their
 /// values, so a check that would unfold one declines (spec 014 FR12); the records checked keep
@@ -113,7 +113,7 @@ pub fn check_records(
     opaque: &slean_base::hash::table::FxHashSet<slean_term::NameId>,
     values: Option<crate::TheoremSource>,
     not_accepted: Vec<usize>,
-) -> Result<Vec<crate::CheckError>, crate::CheckError> {
+) -> Result<crate::CheckReport, crate::CheckError> {
     check_records_loading::<crate::NoLoader, fn() -> crate::NoLoader>(
         store,
         decls,
@@ -139,7 +139,7 @@ pub fn check_records_loading<L: crate::EnvLoader, F: Fn() -> L + Sync>(
     values: Option<crate::TheoremSource>,
     [not_accepted, no_texts]: [Vec<usize>; 2],
     make: Option<&F>,
-) -> Result<Vec<crate::CheckError>, crate::CheckError> {
+) -> Result<crate::CheckReport, crate::CheckError> {
     // The environment reads its constants from the declarations it is built from: those with
     // the opaque theorems' values blanked, when there are some.
     let blanked: Vec<ExportDecl>;
@@ -176,8 +176,7 @@ pub fn check_records_loading<L: crate::EnvLoader, F: Fn() -> L + Sync>(
     Ok(match make {
         Some(make) => crate::nbe::check_nbe_with_loader(store, &env, decls, &opts, make),
         None => crate::nbe::check_nbe_with_env(store, &env, decls, &opts),
-    }
-    .errors)
+    })
 }
 
 /// The modules that `list` names, with commas between them.

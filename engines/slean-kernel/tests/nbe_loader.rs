@@ -288,7 +288,7 @@ fn a_text_is_taken_apart_only_where_that_is_declared_before() {
         (vec![0, 1, 2, 3], vec!["text0", "text1", "text3"]),
     ] {
         for threads in [1, 4] {
-            let errors = slean_kernel::kcheck::olean_check::check_records_loading(
+            let said = slean_kernel::kcheck::olean_check::check_records_loading(
                 &store,
                 &decls,
                 (first..first + 4).collect(),
@@ -298,7 +298,7 @@ fn a_text_is_taken_apart_only_where_that_is_declared_before() {
                 [vec![], no_texts.iter().map(|k| first + k).collect()],
                 Some(&make),
             );
-            let errors = errors.expect("the environment");
+            let errors = said.expect("the environment").errors;
             let names: Vec<&str> = errors.iter().map(|e| e.name.as_str()).collect();
             assert_eq!(names, want, "{no_texts:?} on {threads}");
             for e in &errors {
@@ -1814,7 +1814,7 @@ fn what_a_check_loads_goes_with_it() {
             said: &said,
         };
         let none = Default::default();
-        let errors = slean_kernel::kcheck::olean_check::check_records_loading(
+        let report = slean_kernel::kcheck::olean_check::check_records_loading(
             &store,
             &decls,
             (0..CHECKS).collect(),
@@ -1824,8 +1824,8 @@ fn what_a_check_loads_goes_with_it() {
             Default::default(),
             Some(&make),
         );
-        let errors = errors.expect("the environment");
-        let wrong: Vec<&str> = errors.iter().map(|e| e.name.as_str()).collect();
+        let report = report.expect("the environment");
+        let wrong: Vec<&str> = report.errors.iter().map(|e| e.name.as_str()).collect();
         assert_eq!(wrong, ["wrong"]);
         let mut said = said.into_inner().unwrap();
         said.sort_unstable();

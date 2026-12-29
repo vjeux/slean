@@ -239,7 +239,7 @@ fn a_wrong_declaration_ends_the_checks_after_it() {
 /// spec 014 FR4: a run that's to report every failure goes on after a wrong declaration, but not with what rests on it, which might never end:
 /// neither with what names it, nor with what names that, nor with what a proof alone names; also when it's found wrong only after 2^13 comparisons,
 /// while others that rest on it are under way or were refused already. A wrong one that has nothing to do with it is reported. But nothing is said of
-/// any declaration after a constant that the kernel asks for by itself, if that one rests on a wrong one.
+/// any declaration after a constant that the kernel asks for by itself, if that one rests on a wrong one. The report names each of which nothing is said.
 #[test]
 fn what_rests_on_a_wrong_declaration_is_not_checked() {
     for (by_another, takes) in [("by_another", 0), ("by_another", 12), ("Nat.add", 0)] {
@@ -279,18 +279,22 @@ fn what_rests_on_a_wrong_declaration_is_not_checked() {
         let (first, wrong) = def(&mut s, "wrong", value);
         let (_, another) = def(&mut s, by_another, wrong);
         let rfl = s.app("q", &[t, t]);
+        let mut rest = vec![first + 1];
         for i in 0..40 {
             let on = if i % 2 == 0 { wrong } else { another };
             // (to compare it with `t` it's unfolded)
-            s.theorem(&format!("rests{i}"), [t, on], rfl);
+            rest.push(s.theorem(&format!("rests{i}"), [t, on], rfl));
             let by_proof = let_(&s, s.app("Q", &[t, on]), rfl, rfl);
-            s.theorem(&format!("rests_by_its_proof{i}"), [t, t], by_proof);
+            rest.push(s.theorem(&format!("rests_by_its_proof{i}"), [t, t], by_proof));
             // (refused without a look at it)
             let refused = let_(&s, s.app("Q", &[gt, on]), s.app("q", &[t, on]), rfl);
-            s.theorem(&format!("rests_and_is_wrong{i}"), [t, t], refused);
+            rest.push(s.theorem(&format!("rests_and_is_wrong{i}"), [t, t], refused));
             s.compare(&format!("right{i}"), i % 4, true);
         }
         let other = s.compare("other", 0, false);
+        if by_another == "Nat.add" {
+            rest = (first + 1..=other).collect();
+        }
         let file = s.done();
         // One that an earlier run didn't accept isn't looked at, and neither is what rests on it.
         let after: Vec<usize> = (first + 1..=other).collect();
@@ -318,6 +322,7 @@ fn what_rests_on_a_wrong_declaration_is_not_checked() {
                     "{by_another} {takes}, {threads}: {:?}",
                     r.errors
                 );
+                assert_eq!(r.left_out, rest, "{by_another} {takes}, {threads}");
             }
         }
     }

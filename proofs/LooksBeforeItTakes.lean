@@ -22,7 +22,7 @@ What a thread takes goes by the room that there is and by what was found wrong m
 | `Step.takes`, behind a look that found something | `engines/slean-kernel/src/nbe/run.rs` `Run::take_put_off` | `29491b48` |
 | `Takes` | `engines/slean-kernel/src/nbe/heavy.rs` `take_put_off` | `5acab927` |
 | `Step.ends`: whoever has no other work and sees none | `engines/slean-kernel/src/nbe/run.rs` `Run::take` | `8c25e87d` |
-| `Step.puts`: whoever does looks again | `engines/slean-kernel/src/nbe/run.rs` `Run::work` | `ecf262fb` |
+| `Step.puts`: whoever does looks again | `engines/slean-kernel/src/nbe/run.rs` `Run::work` | `9fdce29c` |
 
 Not here: that a thread which sees something and gets nothing (there's no room) comes again. It sleeps for 20 ms and looks again (`Run::take`), as before.
 -/

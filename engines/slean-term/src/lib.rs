@@ -82,7 +82,7 @@ pub use node::{
     LEVEL_HAS_MVAR, LEVEL_HAS_PARAM, LevelKind, LevelNode, LevelView, NameNode, NameNumber,
     NameView, NodeEnv, RowCheck, SUPPORT_MAX_RANGE, Shape, is_big_name_number,
 };
-pub use rests_on::{Literals, RestsOn, names_in};
+pub use rests_on::{Literals, RestsOn, names_in, used_constants};
 pub use slean_base::number::{Integer, Natural};
 pub use store::{Builder, ExprTable, FlatExprTable, Frozen, Store};
 pub use subst_memo::{Subst, SubstMemo};

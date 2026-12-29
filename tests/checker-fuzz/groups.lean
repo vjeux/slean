@@ -1,4 +1,6 @@
-import Lean
+module
+import all Lean.Environment
+public import Lean
 
 /-! spec 040 FR134: groups of small modules whose constants no kernel has seen, for `leanchecker`: a few names, declared in several modules, that name each
 other, now and then in a circle. `lean --run groups.lean DIR FIRST COUNT` writes the groups FIRST to FIRST + COUNT - 1, each from its number alone:
@@ -6,7 +8,8 @@ other, now and then in a circle. `lean --run groups.lean DIR FIRST COUNT` writes
 * `G<k>M<m>.olean`: the modules, over `Init.Prelude` and those of the group before them;
 * `G<k>.txt`: what is in them;
 * `G<k>.ask`: what's asked of `leanchecker`, a line each: its arguments, and behind a tab what a refusal may rest on that a module among them, or one that it imports, has: `unsafe`: an
-  unsafe or partial constant; `more`: something that stock Lean's doesn't look at and slean's does; `string`: a `String` of its own.
+  unsafe or partial constant; `more`: something that stock Lean's doesn't look at and slean's does; `string`: a `String` of its own; and what the list of the axioms that its
+  constants rest on can't be right for: `missing`: a constant that names one which its module doesn't see; `circle`: constants that name one another; `copy=p`: a theorem `p` that another module has, too.
 
 A fifth of the groups have an inductive type in several modules, with something changed; a fifth statements that name constants; a tenth the constants of the quotient package, whole, split over
 the modules, forged or without their `Eq`, with right and wrong theorems between them; and a tenth theorems about texts and numbers over a `String` and a `Nat` of their own, where what the kernel
@@ -401,6 +404,21 @@ def texted (m : Nat) (parts : Nat × Nat) : M (Array ConstantInfo) := do
 
 /-! ## The modules -/
 
+unsafe def mayLoad_ : IO Unit := enableInitializersExecution
+/-- (An import turns it off again.) -/
+@[implemented_by mayLoad_] opaque mayLoad : IO Unit
+
+/-- An import with what the modules say of their constants, by which Lean goes when it writes one over them. -/
+def import_ (imports : Array Import) : IO Environment := do
+  mayLoad
+  importModules imports {} (trustLevel := 1024) (loadExts := true) (leakEnv := true)
+
+/-- What Lean would write if `env` had these constants besides: its lists say of them what follows from them. -/
+def dataOf (env : Environment) (its : Array ConstantInfo) : IO ModuleData := do
+  let k := its.foldl Lean.Kernel.Environment.add env.toKernelEnv
+  let data ← mkModuleData (Lean.Environment.setCheckedSync env k)
+  return { data with constNames := its.map (·.name), constants := its }
+
 def namesOf : Declaration → List Name
   | .axiomDecl v => [v.name]
   | .defnDecl v => [v.name]
@@ -435,13 +453,25 @@ def saidRaw (c : ConstantInfo) : String :=
 /-- A module of the group. -/
 structure Written where
   name : Name
-  /-- What it has, or one that it imports, that a refusal may rest on: the word for it in `G<k>.ask`, and `""` for nothing. -/
-  has : String
+  /-- What it has, or one that it imports, that a refusal may rest on: the words for it in `G<k>.ask`. -/
+  has : List String
+  names : Array Name
   deriving Inhabited
 
-/-- What the first of these modules has that has something. (In a group it's the same with all that do.) -/
-def hasAny (these : Array Written) : String :=
-  (these.find? (·.has != "")).elim "" (·.has)
+def hasAny (these : Array Written) : List String :=
+  these.foldl (fun all m => all ++ m.has.filter (!all.contains ·)) []
+
+/-- What a module's list of what its constants rest on can't be right for, though Lean writes it, and slean's checker looks at: with `its` constants over `env`, what it imports, beside the group's
+other modules. (An unsafe or partial constant may name itself, and one that isn't there: no checker looks at it.) -/
+def ofLists (env : Environment) (its : Array ConstantInfo) (others : Array Written) : List String := Id.run do
+  let safe := its.filter fun c => !c.isUnsafe && !c.isPartial
+  let names (c : ConstantInfo) := (c.type :: (c.value? (allowOpaque := true)).toList).flatMap (·.getUsedConstants.toList)
+  let isMissing := safe.any fun c => (names c).any fun n => !env.contains n && its.all (·.name != n)
+  -- those that aren't behind all of the module's own that they name
+  let mut left := safe
+  for _ in safe do left := left.filter fun c => (names c).any fun n => left.any (·.name == n)
+  let copies := safe.filter fun c => c matches .thmInfo _ && others.any (·.names.contains c.name)
+  return (if isMissing then ["missing"] else []) ++ (if left.isEmpty then [] else ["circle"]) ++ copies.toList.map (s!"copy={·.name}")
 
 def group (dir : System.FilePath) (k : Nat) : M Unit := do
   let isTyped := k % 5 == 4
@@ -463,20 +493,20 @@ def group (dir : System.FilePath) (k : Nat) : M Unit := do
     let isRoot := isQuotient && m + 1 == count
     for o in mods do if ← (if isRoot then (!·) <$> oneIn 12 else if isTexted && own.isEmpty then (!·) <$> oneIn 5 else oneIn 5) then own := own.push o
     -- (two imports may have one name with two types: the module has none of them then)
-    let mut env ← try importModules (prelude ++ own.map fun o => { module := o.name }) {} (trustLevel := 1024)
-      catch _ => own := #[]; importModules prelude {} (trustLevel := 1024)
+    let mut env ← try import_ (prelude ++ own.map fun o => { module := o.name }) catch _ => own := #[]; import_ prelude
     env := env.setMainModule me
     text := text ++ s!"{me} imports {own.map (·.name)}\n"
     if isTyped || hasOwn then
       let (its, has) ← if isTyped then typed else if isTexted then (·, "string") <$> texted m parts else quotiented count m at_ !own.isEmpty
-      let data ← mkModuleData env
       -- (as a chain of one: since Lean 4.37 that's what puts the tree of the names into the file)
-      saveModuleDataParts me #[(dir / s!"{me}.olean", { data with constNames := its.map (·.name), constants := its })]
+      saveModuleDataParts me #[(dir / s!"{me}.olean", ← dataOf env its)]
       for c in its do text := text ++ s!"  {saidRaw c}\n"
-      mods := mods.push { name := me, has := if has != "" then has else hasAny own }
+      let one : Written := { name := me, has := [has].filter (· != "") ++ ofLists env its mods, names := its.map (·.name) }
+      mods := mods.push { one with has := hasAny (own.push one) }
       continue
     let decls ← if isStated then stated env else if isNear then nearly env else (List.range (1 + (← below 4))).mapM fun _ => do anyDecl (← below 5)
     let mut done : List Name := []
+    let before := env
     for d in decls do
       -- (a name once in a module; now and then one that an import has)
       if (namesOf d).any done.contains then continue
@@ -486,11 +516,14 @@ def group (dir : System.FilePath) (k : Nat) : M Unit := do
         done := namesOf d ++ done
         text := text ++ s!"  {said d}\n"
     writeModule env (dir / s!"{me}.olean")
-    let its := done.filterMap env.find?
-    mods := mods.push { name := me, has := if its.any fun c => c.isUnsafe || c.isPartial then "unsafe" else hasAny own }
+    -- (the module's own: `find?` gives an import's where that has one of the name, too)
+    let its := env.toKernelEnv.constants.foldStage2 (fun its _ c => its.push c) #[]
+    let has := (if its.any fun c => c.isUnsafe || c.isPartial then ["unsafe"] else []) ++ ofLists before its mods
+    let one : Written := { name := me, has, names := its.map (·.name) }
+    mods := mods.push { one with has := hasAny (own.push one) }
   -- The modules in some orders, some of them, and each by itself with `--fresh`.
   let ask (these : List Written) (fresh := false) : String :=
-    " ".intercalate ((if fresh then ["--fresh"] else []) ++ these.map (toString ·.name)) ++ "\t" ++ hasAny these.toArray ++ "\n"
+    " ".intercalate ((if fresh then ["--fresh"] else []) ++ these.map (toString ·.name)) ++ "\t" ++ " ".intercalate (hasAny these.toArray) ++ "\n"
   let mut asks := ""
   if isNear then
     for a in mods do
@@ -521,7 +554,7 @@ def group (dir : System.FilePath) (k : Nat) : M Unit := do
   IO.FS.writeFile (dir / s!"G{k}.txt") text
   IO.FS.writeFile (dir / s!"G{k}.ask") asks
 
-def main (args : List String) : IO Unit := do
+public def main (args : List String) : IO Unit := do
   let [dir, first, count] := args | throw <| IO.userError "DIR FIRST COUNT"
   let some first := first.toNat? | throw <| IO.userError s!"no number: {first}"
   let some count := count.toNat? | throw <| IO.userError s!"no number: {count}"

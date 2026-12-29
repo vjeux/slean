@@ -129,6 +129,7 @@ struct Report<'a> {
     env: LeanEnvironment,
     /// What the modules say that were asked, by their numbers.
     said: std::collections::HashMap<usize, Option<Entries>>,
+    names: NamesOnce,
 }
 
 /// `exportedAxiomsExt`'s entries of a module, in the order of `Name.quickLt`.
@@ -155,16 +156,18 @@ impl Report<'_> {
 }
 
 impl Ask for Report<'_> {
-    fn said(&mut self, c: &Name) -> Option<LArray<Name>> {
+    fn said(&mut self, c: u32) -> Option<Vec<u32>> {
         // spec 014 FR105: of a constant in an environment that isn't the kernel's nothing is known
-        match self.taken.is_known() {
-            true => self.axioms(c),
-            false => Some(LArray::from_vec(vec![c.clone()])),
+        if !self.taken.is_known() {
+            return Some(vec![c]);
         }
+        let axioms = self.axioms(&self.names.object(c))?;
+        Some(axioms.iter().map(|n| self.names.number(n)).collect())
     }
-    fn leads_to(&mut self, c: &Name, names: &mut NamesOnce) -> (bool, Vec<u32>) {
+    fn leads_to(&mut self, c: u32) -> (bool, Vec<u32>) {
+        let c = &self.names.object(c);
         if self.compared == Compared::Later
-            && let Some(told) = self.taken.leads_to(c, names)
+            && let Some(told) = self.taken.leads_to(c, &mut self.names)
         {
             return told;
         }
@@ -172,7 +175,7 @@ impl Ask for Report<'_> {
         let info = crate::env::environment::kernel_find(self.kenv, c, ConstPart::Body).cloned();
         let is_another = !self.taken.has(c, info.as_ref());
         let (is_an_axiom, to) = info.as_ref().map(goes_to).unwrap_or_default();
-        let to = to.iter().map(|c| names.number(c)).collect();
+        let to = to.iter().map(|c| self.names.number(c)).collect();
         (is_an_axiom || is_another, to)
     }
 }
@@ -190,7 +193,20 @@ fn report<'a>(
         compared,
         env: crate::env::environment::set_exporting(env.clone(), false),
         said: Default::default(),
+        names: NamesOnce::default(),
     })
+}
+
+/// What `c` rests on: a number for the set.
+fn set(report: &mut RestsOn<Report<'_>>, c: &Name) -> u32 {
+    let c = report.asks.names.number(c);
+    report.collect(c)
+}
+
+/// A set's names, in no order.
+fn names(report: &RestsOn<Report<'_>>, set: u32) -> Vec<Name> {
+    let its = report.names(set).iter();
+    its.map(|name| report.asks.names.object(*name)).collect()
 }
 
 /// `axioms`, as Lean has them.
@@ -210,10 +226,10 @@ pub fn axioms_of(
     let mut report = report(imported, kenv, taken, Compared::Here);
     let mut all = 0;
     for c in roots {
-        let its = report.set(c);
+        let its = set(&mut report, c);
         all = report.both(all, its);
     }
-    let mut names = report.names(all);
+    let mut names = names(&report, all);
     // order: a set has each name once
     names.sort_by(quick_cmp);
     names
@@ -225,8 +241,8 @@ pub fn axioms_of(
 pub fn reported(env: &LeanEnvironment, c: &Name) -> LArray<Name> {
     let (kenv, taken) = (env.checked().get(), crate::env::module_data::taken_in(env));
     let mut report = report(env, kenv, taken, Compared::Here);
-    let its = report.set(c);
-    in_order(report.names(its))
+    let its = set(&mut report, c);
+    in_order(names(&report, its))
 }
 
 /// `CollectAxioms.collect extFind? c` (in `ReaderT Environment (StateM State)`).
@@ -506,7 +522,7 @@ pub(crate) fn entries(env: &LeanEnvironment, compared: Compared) -> LArray<Obj> 
     let unchecked = unchecked.fold(NameSet::empty(), |all, n| all.insert(quick_cmp, n));
     let kenv = env.checked().get();
     let map2 = kenv.constants_unrecorded().local();
-    let names: Vec<Name> = map2.foldl(Vec::new(), |mut names, name, _| {
+    let all: Vec<Name> = map2.foldl(Vec::new(), |mut names, name, _| {
         let shown = crate::env::environment::find_q(exported_env.clone(), name.clone(), false);
         if shown.get().is_some() || unchecked.contains(quick_cmp, name) {
             names.push(name.clone());
@@ -516,11 +532,11 @@ pub(crate) fn entries(env: &LeanEnvironment, compared: Compared) -> LArray<Obj> 
     let mut report = report(env, kenv, taken, compared);
     let mut arrays = std::collections::HashMap::<u32, LArray<Name>>::new();
     let mut axioms = |n: &Name| {
-        let its = report.set(n);
-        let array = (arrays.entry(its)).or_insert_with(|| in_order(report.names(its)));
+        let its = set(&mut report, n);
+        let array = (arrays.entry(its)).or_insert_with(|| in_order(names(&report, its)));
         array.clone()
     };
-    let entries = names.into_iter().map(|n| (axioms(&n), n));
+    let entries = all.into_iter().map(|n| (axioms(&n), n));
     let mut entries: Vec<_> = entries.map(|(axs, n)| (n, axs)).collect();
     // `qsort (Name.quickLt ·.1 ·.1)`
     slean_base::sort::qsort(&mut entries, |a, b| quick_cmp(&a.0, &b.0).is_lt());

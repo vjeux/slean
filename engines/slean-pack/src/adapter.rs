@@ -68,6 +68,16 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+impl Error {
+    /// The same as an error of the pack, where nothing else was read.
+    pub(crate) fn of_the_pack(self) -> PackError {
+        match self {
+            Error::Pack(e) => e,
+            e => PackError::Header(e.to_string()),
+        }
+    }
+}
+
 impl From<slean_olean::error::Error> for Error {
     fn from(e: slean_olean::error::Error) -> Error {
         Error::Olean(e)
