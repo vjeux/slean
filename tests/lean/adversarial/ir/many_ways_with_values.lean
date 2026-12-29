@@ -196,7 +196,8 @@ def ends (what : String) : IO String := IO.FS.withTempDir fun dir => do
   IO.println (← ends "(Task.spawn (prio := .dedicated) fun _ => tells (deep 40000)).get")
   IO.println (← ends "(numbers ((List.range 40000).map .num)).map fun l => l.foldl (· + ·) 0")
 
-/-- As a program: once more in a process whose stack has 32 MiB, as deep as stock Lean's program goes there with some room left. -/
+/-- As a program: once more in a process whose stack has 32 MiB, as deep as stock Lean's program goes there with some room left, on Windows too, where each call takes at least 32 bytes
+more. (There 340,000 levels of `numbers` fit by stock Lean, 520,000 on Linux.) -/
 def main (args : List String) : IO Unit := do
   if args.isEmpty then
     all
@@ -205,7 +206,7 @@ def main (args : List String) : IO Unit := do
     IO.println s!"{out.exitCode} {out.stdout}{out.stderr}"
   else
     IO.println (tells (deep 115000))
-    let l := (List.range 300000).map fun i => match i % 3 with
+    let l := (List.range 240000).map fun i => match i % 3 with
       | 0 => V.num i
       | 1 => .str (toString i)
       | _ => .neg (.num (i + 1))

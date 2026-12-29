@@ -367,7 +367,7 @@ impl Jit {
                         if !self.unit().of_packages.has(sym) {
                             return Err(format!("the extern {f} is C code"));
                         }
-                        let how = self.convention(&decl, true).jumped_to(self);
+                        let how = self.convention(&decl, true).jumped_to();
                         self.means(sym, true);
                         let func = self.declare_import(sym, how.sig())?;
                         return Ok(Callee::Direct { func, decl, how });
@@ -984,6 +984,7 @@ fn compile_module(
         tells: Default::default(),
         mv: FxMap::default(),
         mv_returns: None,
+        inner: FxMap::default(),
         stack_ctors: Default::default(),
         judged: None,
         promises: Default::default(),
@@ -1210,6 +1211,9 @@ fn compile_module(
         let plans = crate::conv::mv::plans(&decls, &|d| jit.mv_eligible(d), &constant);
         jit.declare_mv(plans)?;
     }
+    // spec 046 FR10: and those that take fewer words of the stack than another one of the circle in which they call each other.
+    let decls: Vec<&Decl> = prepared.iter().map(|pf| &**pf.now.decl()).collect();
+    jit.declare_inner(&decls)?;
     for pf in &prepared {
         jit.alloc_charges.clone_from(&pf.alloc_charges);
         let r = jit.define_planned(&pf.now);
@@ -1755,6 +1759,7 @@ pub(super) fn define_with(
             virt: Default::default(),
             multi: FxMap::default(),
             jumps: Vec::new(),
+            given: None,
             incomplete: None,
             gvs: FxMap::default(),
             frefs: FxMap::default(),
@@ -2019,6 +2024,7 @@ fn init_fn(
             virt: Default::default(),
             multi: FxMap::default(),
             jumps: Vec::new(),
+            given: None,
             incomplete: None,
             gvs: FxMap::default(),
             frefs: FxMap::default(),
@@ -2163,6 +2169,7 @@ fn legacy_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             virt: Default::default(),
             multi: FxMap::default(),
             jumps: Vec::new(),
+            given: None,
             incomplete: None,
             gvs: FxMap::default(),
             frefs: FxMap::default(),
@@ -2243,6 +2250,7 @@ fn define_literal_init(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             virt: Default::default(),
             multi: FxMap::default(),
             jumps: Vec::new(),
+            given: None,
             incomplete: None,
             gvs: FxMap::default(),
             frefs: FxMap::default(),

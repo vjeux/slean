@@ -20,7 +20,6 @@ use cranelift_codegen::ir::{
     self, AbiParam, InstBuilder, MemFlagsData, StackSlotData, StackSlotKind, UserFuncName,
     condcodes::IntCC, types,
 };
-use cranelift_codegen::isa::CallConv;
 use cranelift_codegen::settings::{self, Configurable};
 use cranelift_codegen::{CodegenError, Context};
 use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext, Switch, Variable};
@@ -52,10 +51,12 @@ use small::NatDef;
 
 pub mod aot;
 mod choices;
+mod circles;
 mod convention;
 mod damage;
 mod divisor;
 pub(crate) mod escape;
+mod given;
 mod inline;
 mod ir_dump;
 mod known_words;
@@ -1318,6 +1319,8 @@ pub struct Jit {
     /// spec 046 FR3: the layout the function being defined returns in registers (it is an internal
     /// entry), if any.
     mv_returns: Option<Arc<crate::conv::mv::Layout>>,
+    /// spec 046 FR10: the inner entries of the unit's functions, and how many bytes of the stack they're given ([`circles`]).
+    inner: FxMap<FnId, (FuncId, usize)>,
     /// spec 046 FR7: the unit's persistent closures capturing nothing, by function.
     static_closures: FxMap<FuncId, DataId>,
     /// spec 015 FR9: which of the batch's functions tell evaluations apart ([`crate::fixed::tells`]).
@@ -1875,6 +1878,7 @@ impl Jit {
             tells: Default::default(),
             mv: FxMap::default(),
             mv_returns: None,
+            inner: FxMap::default(),
             stack_ctors: Default::default(),
             judged: None,
             promises: Default::default(),
@@ -2603,11 +2607,10 @@ impl Jit {
         self.convention(d, false).returning(leaves)
     }
 
-    /// spec 046 FR3: whether `d` can have an internal entry returning in registers: a function whose calls can be
-    /// jumps ([`Convention::jumps`]).
+    /// spec 046 FR3: whether `d` can have an internal entry returning in registers: a function of the `tail` convention.
     pub(super) fn mv_eligible(&self, d: &Decl) -> bool {
         // (one that gives what the runtime's function gave it, gives an object)
-        self.convention(d, false).jumps() && self.computed(d.name()).is_none()
+        self.convention(d, false).is_tail() && self.computed(d.name()).is_none()
     }
 
     /// spec 046 FR3: declares the internal entries of the unit's functions `plans` gives a layout
@@ -2633,9 +2636,14 @@ impl Jit {
 
     /// Defines `d` ([`Jit::define`]); for a function returning a constructor in registers (spec
     /// 046 FR3), its internal entry with its body, and its standard entry building the object from
-    /// the internal entry's registers.
+    /// the internal entry's registers. For one that has an inner entry (FR10) that one with its body, and its own.
     pub(super) fn define_planned(&mut self, judged: &Judged) -> Result<(), String> {
         let d = judged.decl();
+        if let Some((inner, _)) = self.inner.get(&intern(d.name())).copied() {
+            let how = self.convention(&**d, false);
+            self.define_as(judged, inner, how)?;
+            return self.define_outer(d);
+        }
         let Some((mvf, layout)) = self.mv.get(&intern(d.name())).cloned() else {
             return self.define(judged);
         };
@@ -2946,6 +2954,7 @@ impl Jit {
                 virt,
                 multi: FxMap::default(),
                 jumps: Vec::new(),
+                given: None,
                 incomplete: None,
                 gvs: FxMap::default(),
                 frefs: FxMap::default(),
@@ -3306,6 +3315,9 @@ struct Translator<'a, 'b> {
     /// value of its own, which the optimizer hoisted out of the function's loop one by one.
     /// spec 048 FR1: the calls that ended this function's frame, for the dump of its IR.
     jumps: Vec<VarId>,
+    /// The registers and the bytes of the stack that this function is compiled with, where these aren't its own parameters'
+    /// ([`Translator::makes_room_for_jumps`]).
+    given: Option<given::Given>,
     /// The block of a case's value that no alternative names, once there is a case without a default.
     incomplete: Option<ir::Block>,
     gvs: FxMap<cranelift_module::DataId, ir::GlobalValue>,
@@ -3702,6 +3714,7 @@ impl Translator<'_, '_> {
     }
 
     fn function(&mut self, body: &FnBody, how: &Convention) -> Result<(), String> {
+        self.makes_room_for_jumps(body, how)?;
         let entry = self.b.create_block();
         self.b.append_block_params_for_function_params(entry);
         self.b.switch_to_block(entry);
@@ -3713,6 +3726,7 @@ impl Translator<'_, '_> {
         self.ask_what_is_left(body);
         let cps: Vec<VarId> = params.iter().filter(|p| how.has(p)).map(|p| p.x).collect();
         let given = self.b.block_params(entry).to_vec();
+        let given = self.its_own(how, given);
         let args = self.args_given(how, given, cps.len());
         for (x, v) in cps.iter().zip(args) {
             self.set(*x, v);
@@ -4829,33 +4843,6 @@ impl Translator<'_, '_> {
         Ok(c)
     }
 
-    /// Converts a value of Cranelift type `ty` to slot bits (`u64`).
-    fn slot_bits(&mut self, v: ir::Value, ty: ir::Type) -> ir::Value {
-        match ty {
-            types::I64 => v,
-            types::I8 | types::I16 | types::I32 => self.b.ins().uextend(types::I64, v),
-            types::F64 => self.b.ins().bitcast(types::I64, MemFlagsData::new(), v),
-            types::F32 => {
-                let i = self.b.ins().bitcast(types::I32, MemFlagsData::new(), v);
-                self.b.ins().uextend(types::I64, i)
-            }
-            _ => unreachable!("type {ty}"),
-        }
-    }
-
-    fn of_slot_bits(&mut self, v: ir::Value, ty: ir::Type) -> ir::Value {
-        match ty {
-            types::I64 => v,
-            types::I8 | types::I16 | types::I32 => self.b.ins().ireduce(ty, v),
-            types::F64 => self.b.ins().bitcast(types::F64, MemFlagsData::new(), v),
-            types::F32 => {
-                let i = self.b.ins().ireduce(types::I32, v);
-                self.b.ins().bitcast(types::F32, MemFlagsData::new(), i)
-            }
-            _ => unreachable!("type {ty}"),
-        }
-    }
-
     /// The declaration `f` as compiled code passes it to the runtime (spec 015 FR75).
     fn named(&mut self, f: &Name) -> ir::Value {
         let f_id = self.jit.env.id(f);
@@ -4978,7 +4965,7 @@ impl Translator<'_, '_> {
         let args = self.pass_args(&how, &decl, ys);
         self.flush_heartbeats();
         if tail {
-            self.jump_as(&how, fr, &args);
+            self.jump_as(&how, fr, &args)?;
             return Ok(true);
         }
         let c = self.call_as(&how, Target::Function(fr), &args);
@@ -5005,22 +4992,25 @@ impl Translator<'_, '_> {
     /// return, and nothing comes between the call and its `ret`. Whether it emitted the jump.
     fn tail_call(&mut self, f: &Name, ys: &[Arg]) -> Result<bool, String> {
         // (a call without arguments reads a constant)
-        if ys.is_empty()
-            || self.b.func.signature.call_conv != CallConv::Tail
-            || self.passes_stack_object(ys)
-        {
+        if ys.is_empty() || self.passes_stack_object(ys) {
             return Ok(false);
         }
         let Callee::Direct { func, decl, how } = self.callee(f)? else {
             return Ok(false);
         };
-        if !how.jumps() || how.sig().returns != self.b.func.signature.returns {
+        if !self.jumps_to(&how) {
             return Ok(false);
         }
+        // (one of its circle)
+        let bytes = self.given.map_or(0, given::Given::bytes);
+        let func = match self.jit.inner.get(&intern(f)) {
+            Some((inner, its)) if *its <= bytes => *inner,
+            _ => func,
+        };
         let fr = self.func_ref(func);
         let args = self.pass_args(&how, &decl, ys);
         self.flush_heartbeats();
-        self.jump_as(&how, fr, &args);
+        self.jump_as(&how, fr, &args)?;
         Ok(true)
     }
 
@@ -5033,11 +5023,7 @@ impl Translator<'_, '_> {
         let Some(apply) = Runtime::apply(ys.len()) else {
             return Ok(false);
         };
-        if !how.jumps()
-            || self.b.func.signature.call_conv != CallConv::Tail
-            || self.passes_stack_object(ys)
-            || self.b.func.signature.returns != how.sig().returns
-        {
+        if !self.jumps_to(&how) || self.passes_stack_object(ys) {
             return Ok(false);
         }
         // spec 015 FR2: the closure's code may read the heartbeats
@@ -5047,7 +5033,7 @@ impl Translator<'_, '_> {
         let types = vec![types::I64; args.len()];
         let apply = self.c_func(apply, &types, types::I64);
         let args = self.pass(&how, args);
-        self.jump_as(&how, apply, &args);
+        self.jump_as(&how, apply, &args)?;
         Ok(true)
     }
 
@@ -5204,15 +5190,15 @@ impl Translator<'_, '_> {
                     join
                 });
                 let mut slots = Vec::new();
-                for (p, a) in decl.params().iter().zip(ys) {
+                for a in ys {
                     let v = self.arg(a);
-                    slots.push(self.slot_bits(v, cl_ty(&p.ty)));
+                    slots.push(given::as_bits(&mut self.b, v));
                 }
                 let arr = self.spill(&slots);
                 let h = self.handle();
                 let d = self.named(f);
                 let r = self.call_rt("slean_ir_rt_call", &[h, d, arr]).unwrap();
-                let r = self.of_slot_bits(r, ty);
+                let r = given::of_bits(&mut self.b, r, ty);
                 Ok(match join {
                     Some(join) => {
                         self.b.ins().jump(join, &[r.into()]);
@@ -5228,14 +5214,13 @@ impl Translator<'_, '_> {
                 let mut slots = Vec::new();
                 for a in ys {
                     let v = self.arg(a);
-                    let ty = self.b.func.dfg.value_type(v);
-                    slots.push(self.slot_bits(v, ty));
+                    slots.push(given::as_bits(&mut self.b, v));
                 }
                 let arr = self.spill(&slots);
                 let h = self.handle();
                 let d = self.named(f);
                 let r = self.call_rt("slean_ir_rt_call", &[h, d, arr]).unwrap();
-                Ok(self.of_slot_bits(r, cl_ty(t)))
+                Ok(given::of_bits(&mut self.b, r, cl_ty(t)))
             }
             Callee::Missing(msg) | Callee::Unknown(msg) => {
                 self.throw_in_object(&msg)?;
@@ -5293,7 +5278,7 @@ impl Translator<'_, '_> {
             let h = self.handle();
             let d = self.named(f);
             let v = self.call_rt("slean_ir_rt_own_load", &[h, d]).unwrap();
-            return Ok(self.of_slot_bits(v, ty));
+            return Ok(given::of_bits(&mut self.b, v, ty));
         }
         // In a process running sessions, its value is the calling session's (spec 044 OQ1: it may
         // hold that session's `[init]` values), which the runtime keeps by session.
@@ -5301,7 +5286,7 @@ impl Translator<'_, '_> {
             let h = self.handle();
             let d = self.named(f);
             let v = self.call_rt("slean_ir_rt_session_load", &[h, d]).unwrap();
-            return Ok(self.of_slot_bits(v, ty));
+            return Ok(given::of_bits(&mut self.b, v, ty));
         }
         // Otherwise its value is computed once, by the interpreter, into a cell of this code:
         // `[initialized, value]`.
@@ -5324,7 +5309,7 @@ impl Translator<'_, '_> {
         let v = self.call_rt("slean_ir_rt_load", &[h, d, addr]).unwrap();
         self.b.ins().jump(join, &[v.into()]);
         self.b.switch_to_block(join);
-        Ok(self.of_slot_bits(r, ty))
+        Ok(given::of_bits(&mut self.b, r, ty))
     }
 
     fn lit(&mut self, v: &LitVal, t: &IrType) -> Result<ir::Value, String> {

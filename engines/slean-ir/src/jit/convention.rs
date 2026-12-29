@@ -8,12 +8,15 @@
 //! function, calls one or makes a closure of one has it from here. A call takes its arguments as [`Passed`], which only
 //! this file makes, so none can be written that forgets the array.
 
-use super::{Jit, NOTRAP, Translator, abi_param};
+use super::given::{Crossed, Given, Passing};
+use super::{Callee, Jit, NOTRAP, Translator, abi_param};
 use crate::abi;
+use crate::code::intern;
 use crate::name::Name;
-use crate::types::{Arg, Callable, IrType, Param};
+use crate::types::{Arg, Callable, Expr, FnBody, Instr, IrType, Param, Terminal};
 use cranelift_codegen::ir::{self, AbiParam, InstBuilder as _, types};
 use cranelift_codegen::isa::CallConv;
+use cranelift_module::ModuleRelocTarget;
 use std::rc::Rc;
 
 /// How a function is called.
@@ -24,6 +27,9 @@ pub(super) struct Convention {
     c_function: bool,
     /// Whether its arguments are an array, whose address `sig` has.
     array: bool,
+    /// Whether a call of it, a function's last instruction, is to be a jump where it can be one: not of C code that may be a macro of its header, or
+    /// another compiler's.
+    to_jump_to: bool,
 }
 
 /// Whether the code of a closure takes its `n` arguments as one array.
@@ -42,6 +48,27 @@ fn has_array(name: &Name, n: usize) -> bool {
     takes_array(n) && name.last_str() == Some("_boxed")
 }
 
+/// The calls that end `b`: `let x := f ys; ret x`, those of its join points and its alternatives, too.
+pub(super) fn calls_at_ends(b: &FnBody) -> Vec<&Expr> {
+    let mut found = Vec::new();
+    let mut bodies = vec![b];
+    while let Some(b) = bodies.pop() {
+        for i in &b.instrs {
+            if let Instr::Jdecl(_, _, b) = i {
+                bodies.push(b);
+            }
+        }
+        match (&b.term, b.instrs.last()) {
+            (Terminal::Case { alts, .. }, _) => bodies.extend(alts.iter().map(|a| a.body())),
+            (Terminal::Ret(Arg::Var(x)), Some(Instr::Vdecl(y, _, call))) if x == y => {
+                found.push(call)
+            }
+            _ => {}
+        }
+    }
+    found
+}
+
 impl Convention {
     /// The convention of the code that computes a constant, of signature `sig`, which has no parameters.
     pub(super) fn of_constant(sig: ir::Signature) -> Convention {
@@ -50,6 +77,7 @@ impl Convention {
             sig: Rc::new(sig),
             c_function: false,
             array: false,
+            to_jump_to: false,
         }
     }
 
@@ -62,13 +90,12 @@ impl Convention {
         !matches!(p.ty, IrType::Void) && !(self.c_function && matches!(p.ty, IrType::Erased))
     }
 
-    /// The convention of a package's C function that is called like this: where a jump to it is as good as one to a function of
-    /// ours, as [`Jit::runtime_convention`] says of the runtime's, it's one to jump to.
-    pub(super) fn jumped_to(mut self, jit: &Jit) -> Convention {
-        if jit.tail_compatible(&self.sig) {
-            Rc::make_mut(&mut self.sig).call_conv = CallConv::Tail;
+    /// The convention of a package's C function that is called like this: a jump to it is as good as one to a function of ours.
+    pub(super) fn jumped_to(self) -> Convention {
+        Convention {
+            to_jump_to: true,
+            ..self
         }
-        self
     }
 
     /// The convention of its internal entry, which returns a constructor's number and `leaves` fields in registers
@@ -80,9 +107,12 @@ impl Convention {
         self
     }
 
-    /// Whether a call of it can be a jump that ends the caller's frame (spec 046 FR10): it has the `tail` calling
-    /// convention, and its arguments are in registers, not in an array of that frame.
-    pub(super) fn jumps(&self) -> bool {
+    pub(super) fn takes_an_array(&self) -> bool {
+        self.array
+    }
+
+    /// Whether it takes its arguments one by one by Cranelift's `tail` convention, from which one function can jump to any other of that convention.
+    pub(super) fn is_tail(&self) -> bool {
         self.sig.call_conv == CallConv::Tail && !self.array
     }
 
@@ -104,6 +134,7 @@ impl Jit {
             sig: Rc::new(self.m_ref().make_signature()),
             c_function,
             array: false,
+            to_jump_to: !c_function,
         };
         let types = d.params().iter().filter(|p| how.has(p)).map(|p| &p.ty);
         let mut params: Vec<AbiParam> = types.map(abi_param).collect();
@@ -130,32 +161,31 @@ impl Jit {
             sig: Rc::new(sig),
             c_function: false,
             array,
+            to_jump_to: false,
         }
     }
 
-    /// How a function of the runtime that takes `n` objects and gives one is called: C code, but where `tail` is C's own
-    /// convention ([`Jit::tail_compatible`]) a jump to it is as good as one to ours.
+    /// How a function of the runtime that takes `n` objects and gives one is called: C code, but a jump to it is as good as one to ours.
     pub(super) fn runtime_convention(&self, n: usize) -> Convention {
         let mut sig = self.m_ref().make_signature();
         sig.params = vec![AbiParam::new(types::I64); n];
         sig.returns.push(AbiParam::new(types::I64));
-        if self.tail_compatible(&sig) {
-            sig.call_conv = CallConv::Tail;
-        }
         Convention {
             sig: Rc::new(sig),
             c_function: false,
             array: false,
+            to_jump_to: true,
         }
     }
 
     /// spec 046 FR10: whether a compiled Lean function of signature `s` takes Cranelift's `tail`
-    /// calling convention, the one whose calls in tail position are jumps (`return_call`): on
+    /// calling convention, from which a function jumps to one of any other signature (`return_call`): on
     /// x86-64 with the System V convention, when every argument of `s` is passed in a register (at
     /// most six integers and eight floats) and it returns one value. There `tail` passes the
     /// arguments, returns the value and preserves the registers exactly as System V does, so that
     /// C and Rust code, closures and the interpreter call these functions as before
-    /// (`tail_conv_is_system_v_for_register_arguments` holds it).
+    /// (`tail_conv_is_system_v_for_register_arguments` holds it). Any other function has C's convention and jumps by that
+    /// ([`Translator::makes_room_for_jumps`]).
     fn tail_compatible(&self, s: &ir::Signature) -> bool {
         let isa = self.m_ref().isa();
         if isa.name() != "x64" || isa.default_call_conv() != CallConv::SystemV {
@@ -203,19 +233,121 @@ impl Translator<'_, '_> {
         }
     }
 
-    /// A call of `f`, which is called as `how`, as a jump that ends this frame ([`Convention::jumps`]).
-    pub(super) fn jump_as(&mut self, how: &Convention, f: ir::FuncRef, args: &Passed) {
-        assert!(how.jumps(), "the arguments of a jump outlive the frame");
-        // (declared as C code: a jump has to have the convention of this function)
+    /// Gives this function, which is called as `how` and has no block yet, a signature with room for what the calls at the ends of `body` pass (spec 046 FR10).
+    /// (By the `tail` convention there's room for any that's in registers.)
+    pub(super) fn makes_room_for_jumps(
+        &mut self,
+        body: &FnBody,
+        how: &Convention,
+    ) -> Result<(), String> {
+        let Some(passing) = Passing::of(self.jit.m_ref().isa()) else {
+            return Ok(());
+        };
+        let inner = self.jit.inner.get(&self.self_id).map(|(_, bytes)| *bytes);
+        if how.sig.call_conv == CallConv::Tail && inner.is_none() {
+            return Ok(());
+        }
+        let own = Given::of(passing, &how.sig.params).with_bytes(inner.unwrap_or(0));
+        let mut given = inner.map(|_| own);
+        for call in calls_at_ends(body) {
+            let to = match call {
+                // (a turn of its loop)
+                Expr::Fap(f, _) if intern(f) == self.self_id => continue,
+                // (a constant is read)
+                Expr::Fap(_, ys) if ys.is_empty() => continue,
+                Expr::Fap(f, _) => match self.callee(f)? {
+                    Callee::Direct { how, .. } => how,
+                    _ => continue,
+                },
+                Expr::Ap(_, ys) => self.jit.runtime_convention(1 + ys.len()),
+                _ => continue,
+            };
+            if to.to_jump_to && !to.array && to.sig.returns == how.sig.returns {
+                let takes = Given::of(passing, &to.sig.params);
+                given = given.unwrap_or(own).with(takes).or(given);
+            }
+        }
+        if let Some(given) = given {
+            self.b.func.signature = given.signature(&how.sig);
+            self.given = Some(given);
+        }
+        Ok(())
+    }
+
+    /// The parameters of this function, which is called as `how`, one for each of that signature, out of those that it's compiled with
+    /// ([`Translator::makes_room_for_jumps`]).
+    pub(super) fn its_own(&mut self, how: &Convention, all: Vec<ir::Value>) -> Vec<ir::Value> {
+        match self.given {
+            Some(given) => given.taken_up(&mut self.b, &how.sig.params, &all),
+            None => all,
+        }
+    }
+
+    /// Whether a call of what's called as `how` can be a jump that ends this frame (spec 046 FR10): it gives what this function gives, and what it's given has
+    /// room among what this function was given. (An array of arguments is in the frame that would end.)
+    pub(super) fn jumps_to(&self, how: &Convention) -> bool {
+        let own = &self.b.func.signature;
+        if !how.to_jump_to || how.array || how.sig.returns != own.returns {
+            return false;
+        }
+        match self.given {
+            Some(given) => given.with(given.takes(&how.sig.params)) == Some(given),
+            None => own.call_conv == CallConv::Tail && self.jit.tail_compatible(&how.sig),
+        }
+    }
+
+    /// A call of `f`, which is called as `how`, as a jump that ends this frame ([`Translator::jumps_to`]).
+    pub(super) fn jump_as(
+        &mut self,
+        how: &Convention,
+        mut f: ir::FuncRef,
+        args: &Passed,
+    ) -> Result<(), String> {
+        assert!(!how.array, "the arguments of a jump outlive the frame");
+        let mut args = args.0.clone();
+        let sig = match self.given {
+            Some(given) => {
+                args = given.laid_down(&mut self.b, &how.sig.params, &args);
+                let sig = self.b.func.signature.clone();
+                if let Some(crossed) = given.crossed(&how.sig.params) {
+                    f = self.crossing(crossed, &sig, f)?;
+                }
+                sig
+            }
+            // (declared as C code: a jump has to have the convention of this function)
+            None => ir::Signature {
+                call_conv: self.b.func.signature.call_conv,
+                ..(*how.sig).clone()
+            },
+        };
         let mut to = self.b.func.dfg.ext_funcs[f].clone();
-        let f = match self.b.func.dfg.signatures[to.signature] == *how.sig {
+        let f = match self.b.func.dfg.signatures[to.signature] == sig {
             true => f,
             false => {
-                to.signature = self.b.import_signature((*how.sig).clone());
+                to.signature = self.b.import_signature(sig);
                 self.b.func.import_function(to)
             }
         };
-        self.b.ins().return_call(f, &args.0);
+        self.b.ins().return_call(f, &args);
+        Ok(())
+    }
+
+    /// A function with this one's signature that has the arguments of `f` where `f` looks for them, and jumps there ([`Crossed`]).
+    fn crossing(
+        &mut self,
+        crossed: Crossed,
+        sig: &ir::Signature,
+        f: ir::FuncRef,
+    ) -> Result<ir::FuncRef, String> {
+        let ir::ExternalName::User(of) = self.b.func.dfg.ext_funcs[f].name else {
+            return Err("a jump to a function without a number".into());
+        };
+        let to = &self.b.func.params.user_named_funcs()[of];
+        let to = ModuleRelocTarget::user(to.namespace, to.index);
+        let far = !self.jit.is_aot();
+        let id = crossed.before(self.jit.m(), sig, to, far);
+        let id = id.map_err(|e| format!("a jump across registers: {e}"))?;
+        Ok(self.func_ref(id))
     }
 
     /// The `n` arguments of a function that is called as `how`, whose entry block has the parameters `given`.
@@ -288,7 +420,7 @@ mod tests {
             let boxed = jit.convention(&function("f._boxed", ps, IrType::Object), false);
             let passed = if n > 16 { 1 } else { n };
             assert_eq!((boxed.sig().params.len(), boxed.array), (passed, n > 16));
-            assert_eq!(boxed.jumps(), plain.jumps(), "{n} parameters");
+            assert_eq!(boxed.is_tail(), plain.is_tail(), "{n} parameters");
             let other = jit.boxed_convention(n);
             assert_eq!(
                 (&other.sig().params, &other.sig().returns, other.array),
