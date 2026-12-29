@@ -21,7 +21,7 @@ use std::sync::atomic::Ordering::{Relaxed, SeqCst};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize};
 use std::time::{Duration, Instant};
 
-use slean_base::sync::{Mutex, MutexGuard, OnceLock};
+use slean_base::sync::{Mutex, MutexGuard, OnceLock, RwLock};
 use slean_term::decl::*;
 use slean_term::*;
 
@@ -126,8 +126,9 @@ struct Run<'a> {
     /// The declaration each thread checks, or [`NONE`], and when it began, in milliseconds.
     checking: Vec<(AtomicUsize, AtomicU64)>,
     /// The declarations put off for their memory, each with the bytes it had reached, and the budget
-    /// they wait for (spec 014 FR28).
-    put_off: Mutex<BTreeMap<usize, usize>>,
+    /// they wait for (spec 014 FR28). Each thread looks for one before it takes another declaration, and nearly always there's none: so they
+    /// look at once, and only whoever takes one or puts one off has the list alone.
+    put_off: RwLock<BTreeMap<usize, usize>>,
     gate: Option<Arc<HeavyGate>>,
     checked: AtomicUsize,
     errors: Mutex<Vec<CheckError>>,
@@ -220,6 +221,41 @@ impl Drop for Checking<'_, '_> {
 }
 
 impl<'a> Run<'a> {
+    fn new(
+        store: &'a Frozen,
+        env: &'a Env<'a>,
+        decls: &'a [ExportDecl],
+        opts: &'a CheckOptions,
+    ) -> Run<'a> {
+        let mut todo = (opts.only.clone()).unwrap_or_else(|| (0..decls.len()).collect());
+        todo.sort_unstable();
+        todo.dedup();
+        let threads = opts.threads.max(1);
+        Run {
+            store,
+            env,
+            decls,
+            opts,
+            todo,
+            taken: AtomicUsize::new(0),
+            wrong: AtomicUsize::new(NONE),
+            checking: (0..threads)
+                .map(|_| (AtomicUsize::new(NONE), AtomicU64::new(0)))
+                .collect(),
+            put_off: RwLock::default(),
+            // The heavy declarations of a run of many workers share a budget (spec 014 FR28).
+            gate: (threads > 1).then(HeavyGate::for_run).map(Arc::new),
+            checked: AtomicUsize::new(0),
+            errors: Mutex::default(),
+            named: OnceLock::new(),
+            left_out: match opts.keep_going {
+                true => decls.iter().map(|_| AtomicBool::new(false)).collect(),
+                false => Vec::new(),
+            },
+            start: Instant::now(),
+        }
+    }
+
     fn name(&self, k: usize) -> String {
         (self.decls.get(k).and_then(crate::decl_name))
             .map_or_else(String::new, |n| self.store.name_to_string(n))
@@ -267,7 +303,7 @@ impl<'a> Run<'a> {
                     return Some((k, None));
                 }
             }
-            if lock(&self.put_off).is_empty() {
+            if !self.has_put_off() {
                 return None;
             }
             std::thread::sleep(Duration::from_millis(20));
@@ -285,14 +321,21 @@ impl<'a> Run<'a> {
         at.min().unwrap_or(NONE)
     }
 
+    /// Whether a declaration is put off now.
+    fn has_put_off(&self) -> bool {
+        !(self.put_off.read())
+            .unwrap_or_else(|p| p.into_inner())
+            .is_empty()
+    }
+
     /// A declaration put off earlier that the budget has room for now, or that is the first of the
     /// file left (spec 014 FR28), with the bytes reserved for it.
     fn take_put_off(&self) -> Option<(usize, usize)> {
         let gate = self.gate.as_deref()?;
-        let mut q = lock(&self.put_off);
-        if q.is_empty() {
+        if !self.has_put_off() {
             return None;
         }
+        let mut q = self.put_off.write().unwrap_or_else(|p| p.into_inner());
         q.retain(|&k, _| !self.is_left_out(k));
         heavy::take_put_off(&mut q, gate, self.first_checked())
     }
@@ -361,7 +404,8 @@ impl<'a> Run<'a> {
                 if let Err(e) = r {
                     match w.take_put_off() {
                         Some(bytes) => {
-                            lock(&self.put_off).insert(k, bytes);
+                            let q = self.put_off.write();
+                            q.unwrap_or_else(|p| p.into_inner()).insert(k, bytes);
                             continue;
                         }
                         None => is_said = self.failed(k, *e),
@@ -426,33 +470,8 @@ fn run<const OVERLAY: bool, const FLAT: bool, L: EnvLoader, F: Fn() -> L + Sync>
     opts: &CheckOptions,
     make: &F,
 ) -> CheckReport {
-    let mut todo = (opts.only.clone()).unwrap_or_else(|| (0..decls.len()).collect());
-    todo.sort_unstable();
-    todo.dedup();
-    let threads = opts.threads.max(1);
-    let run = Run {
-        store,
-        env,
-        decls,
-        opts,
-        todo,
-        taken: AtomicUsize::new(0),
-        wrong: AtomicUsize::new(NONE),
-        checking: (0..threads)
-            .map(|_| (AtomicUsize::new(NONE), AtomicU64::new(0)))
-            .collect(),
-        put_off: Mutex::default(),
-        // The heavy declarations of a run of many workers share a budget (spec 014 FR28).
-        gate: (threads > 1).then(HeavyGate::for_run).map(Arc::new),
-        checked: AtomicUsize::new(0),
-        errors: Mutex::default(),
-        named: OnceLock::new(),
-        left_out: match opts.keep_going {
-            true => decls.iter().map(|_| AtomicBool::new(false)).collect(),
-            false => Vec::new(),
-        },
-        start: Instant::now(),
-    };
+    let run = Run::new(store, env, decls, opts);
+    let threads = run.checking.len();
     for &k in &opts.not_accepted {
         run.leave_out_after(k);
     }
@@ -636,6 +655,29 @@ fn recheck_run<const OVERLAY: bool, const FLAT: bool, L: EnvLoader, F: Fn() -> L
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 014 FR28: a thread that finds no declaration put off, as nearly always, has waited for none that only looks as well. (perf-kernel, Dec 29, 2026: at one
+    /// mutex 160 threads that checked 219,337 small declarations waited for two thirds of their time.)
+    #[test]
+    fn whoever_looks_for_a_declaration_put_off_waits_for_nobody_who_looks() {
+        let store = Names::new_store().freeze();
+        let env = Env::new();
+        let opts = CheckOptions {
+            threads: 2,
+            ..CheckOptions::default()
+        };
+        let run = Run::new(&store, &env, &[], &opts);
+        let looks = run.put_off.read().expect("nobody panicked");
+        slean_base::sync::scope(|s| {
+            let (says, hears) = std::sync::mpsc::channel();
+            let run = &run;
+            s.spawn(move || says.send(run.take().is_none()));
+            let found_none = hears.recv_timeout(Duration::from_secs(60));
+            // (whoever still waits goes on now)
+            drop(looks);
+            assert_eq!(found_none, Ok(true));
+        });
+    }
 
     /// spec 014 FR81: two checks of one declaration disagree only when both decided, one
     /// accepting and the other rejecting.
