@@ -12,7 +12,7 @@
 #![forbid(unsafe_code)]
 
 use crate::changes::{Changed, Names, View};
-use slean_base::hash::{Digest, digest};
+use slean_base::hash::Digest;
 use slean_base::record::{Id, Record};
 use std::collections::BTreeSet;
 
@@ -210,6 +210,10 @@ pub struct Asked {
 /// What's written down of a module in its pack.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Kept {
+    /// The last find that its last run knew of, 0 for none: `lake build` gives each a number, where a module turns out to have stayed as it was wrongly.
+    pub finds: u64,
+    /// Whether the module stayed as it was since that run, above an edit. Else it's what the run made of the inputs that its trace names.
+    pub stayed: bool,
     pub asked: Option<Asked>,
     pub grown: Option<Grown>,
 }
@@ -217,11 +221,18 @@ pub struct Kept {
 impl Kept {
     /// None where there's nothing to write down.
     pub fn to_bytes(&self) -> Vec<u8> {
-        let Kept { asked, grown } = self;
-        if asked.is_none() && grown.is_none() {
+        let Kept {
+            finds,
+            stayed,
+            asked,
+            grown,
+        } = self;
+        if !stayed && asked.is_none() && grown.is_none() {
             return Vec::new();
         }
         let mut out = Writer(HEAD.to_vec());
+        out.number(*finds);
+        out.number(u64::from(*stayed));
         out.number(u64::from(grown.is_some()));
         grown.iter().for_each(|grown| grown.write(&mut out));
         if let Some(Asked {
@@ -234,45 +245,66 @@ impl Kept {
             out.bytes(given);
             out.bytes(&record.to_bytes());
         }
-        let sum = digest(&out.0);
-        out.bytes(&sum[..8]);
         out.0
     }
 
-    /// What [`Kept::to_bytes`] gave; none for anything else, as what was cut short.
+    /// What [`Kept::to_bytes`] gave; none for what isn't of that form. (Whether it's whole, and stands behind the records that it was written with, the pack's directory says:
+    /// `lake_traces::read_whole`.)
     pub fn from_bytes(bytes: &[u8]) -> Option<Kept> {
-        let (grown, mut from) = Kept::begin(bytes)?;
-        if from.0.is_empty() {
-            return Some(Kept { asked: None, grown });
+        let (mut kept, mut from) = Kept::begin(bytes)?;
+        if !from.0.is_empty() {
+            kept.asked = Some(Asked {
+                time: from.number()?,
+                given: *from.chunk()?,
+                record: Record::from_bytes(from.0)?,
+            });
         }
-        let asked = Some(Asked {
-            time: from.number()?,
-            given: *from.chunk()?,
-            record: Record::from_bytes(from.0)?,
-        });
-        Some(Kept { asked, grown })
+        Some(kept)
     }
 
     /// Its versions alone, as [`Kept::from_bytes`] gives them.
     pub(crate) fn grown_of(bytes: &[u8]) -> Option<Grown> {
-        Kept::begin(bytes)?.0
+        Kept::begin(bytes)?.0.grown
     }
 
-    /// The versions, and what stands behind them.
-    fn begin(bytes: &[u8]) -> Option<(Option<Grown>, Reader<'_>)> {
-        let (bytes, sum) = bytes.split_last_chunk::<8>()?;
-        let is_whole = digest(bytes)[..8] == *sum;
-        let mut from = Reader(bytes.strip_prefix(HEAD).filter(|_| is_whole)?);
-        let grown = match from.number()? {
-            0 => None,
-            1 => Some(Grown::read(&mut from)?),
-            _ => return None,
+    /// What [`Kept::to_bytes`] gave of a module, `bytes`, once the module has stayed as it was.
+    pub(crate) fn once_it_stayed(bytes: &[u8]) -> Option<Vec<u8>> {
+        Kept::begin(bytes)?;
+        let mut all = bytes.to_vec();
+        let stayed = all.get_mut(HEAD.len() + 8..)?.first_chunk_mut()?;
+        *stayed = 1_u64.to_le_bytes();
+        Some(all)
+    }
+
+    /// Whether the module stayed as it was since its last run, and then the last find that this run knew of, by what [`Kept::to_bytes`] gave, `bytes`. (Of one of which
+    /// nobody can read that, it's said, too, with none.)
+    pub(crate) fn stayed_of(bytes: &[u8]) -> Option<u64> {
+        match Kept::begin(bytes) {
+            Some((kept, _)) => kept.stayed.then_some(kept.finds),
+            None => (!bytes.is_empty()).then_some(0),
+        }
+    }
+
+    /// All but what the last run asked, and that, which stands behind it.
+    fn begin(bytes: &[u8]) -> Option<(Kept, Reader<'_>)> {
+        let mut from = Reader(bytes.strip_prefix(HEAD)?);
+        let finds = from.number()?;
+        let stayed = from.is()?;
+        let grown = match from.is()? {
+            true => Some(Grown::read(&mut from)?),
+            false => None,
         };
-        Some((grown, from))
+        let kept = Kept {
+            finds,
+            stayed,
+            asked: None,
+            grown,
+        };
+        Some((kept, from))
     }
 }
 
-const HEAD: &[u8; 8] = b"slean-k2";
+const HEAD: &[u8; 8] = b"slean-k3";
 
 struct Writer(Vec<u8>);
 
@@ -298,6 +330,14 @@ impl<'a> Reader<'a> {
 
     fn number(&mut self) -> Option<u64> {
         self.chunk().map(|n| u64::from_le_bytes(*n))
+    }
+
+    fn is(&mut self) -> Option<bool> {
+        match self.number()? {
+            0 => Some(false),
+            1 => Some(true),
+            _ => None,
+        }
     }
 
     fn bytes(&mut self) -> Option<&'a [u8]> {
@@ -392,8 +432,8 @@ mod tests {
         assert_eq!([10, 20, 39].map(told), [2, 3, 3].map(|seen| (seen, None)));
         assert_eq!(Grown::default().at(View::All, 5), None);
         let kept = Kept {
-            asked: None,
             grown: Some(all.clone()),
+            ..Kept::default()
         };
         assert_eq!(Kept::from_bytes(&kept.to_bytes()), Some(kept));
     }
@@ -478,7 +518,8 @@ mod tests {
         );
     }
 
-    /// spec 043 FR34: what was cut short, or has a byte otherwise, isn't read.
+    /// spec 043 FR34: what's written down of a module is read as it was written, and what isn't of that form isn't read. (That it's whole its pack's directory says:
+    /// `lake_traces`' `a_write_that_was_cut_short_leaves_nothing`.)
     #[test]
     fn what_is_written_down_of_a_module_is_read_as_it_was_written() {
         let record = Record {
@@ -491,23 +532,45 @@ mod tests {
             record: record.in_short(),
         };
         let grown = Grown::found([1, 1]).then(3, [2, 2], [adds(&["a"]), adds(&["a"])]);
-        assert!(Kept::default().to_bytes().is_empty());
-        for asked in [None, Some(asked)] {
+        for (stayed, asked) in [
+            (false, None),
+            (false, Some(asked.clone())),
+            (true, None),
+            (true, Some(asked)),
+        ] {
             for grown in [None, Some(grown.clone())] {
                 let asked = asked.clone();
-                let kept = Kept { asked, grown };
+                let kept = Kept {
+                    finds: 5,
+                    stayed,
+                    asked,
+                    grown,
+                };
                 let bytes = kept.to_bytes();
+                // (nothing goes by the finds alone)
                 if bytes.is_empty() {
+                    assert!(!stayed && kept.asked.is_none() && kept.grown.is_none());
                     continue;
                 }
-                assert_eq!(Kept::from_bytes(&bytes), Some(kept));
-                let is_read = |b: &[u8]| Kept::from_bytes(b).is_some();
-                assert!((0..bytes.len()).all(|n| !is_read(&bytes[..n])));
-                for i in 0..bytes.len() {
+                assert_eq!(Kept::from_bytes(&bytes).as_ref(), Some(&kept));
+                assert_eq!(Kept::stayed_of(&bytes), stayed.then_some(5));
+                // (of what nobody can read nobody knows whether it stayed)
+                let is_read = |b: &[u8]| {
+                    let is = Kept::from_bytes(b).is_some() || Kept::once_it_stayed(b).is_some();
+                    is || Kept::stayed_of(b) != Some(0)
+                };
+                assert!((1..HEAD.len() + 8).all(|n| !is_read(&bytes[..n])));
+                for i in 0..HEAD.len() {
                     let mut other = bytes.clone();
                     other[i] ^= 1;
                     assert!(!is_read(&other), "byte {i}");
                 }
+                let stayed = Kept::once_it_stayed(&bytes).expect("it's whole");
+                let kept = Kept {
+                    stayed: true,
+                    ..kept
+                };
+                assert_eq!(Kept::from_bytes(&stayed), Some(kept));
             }
         }
     }

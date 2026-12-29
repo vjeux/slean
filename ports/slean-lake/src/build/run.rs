@@ -968,6 +968,12 @@ pub fn mk_build_context(ws: Obj, cfg: Obj, jobs: Obj, cancel_tk_q: LOption<Cance
 /// build store, in the build context.
 #[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.Workspace.startBuild", erased = [0], world, boxed, red_arg(x1 borrowed, x2, x3, void), red_arg_boxed)]
 pub fn start_build(bctx: &Obj, build: Obj, caption: LString) -> Obj {
+    begin(bctx, build, caption).0
+}
+
+/// The job of [`start_build`], and what its build knows of the modules that it leaves ([`crate::build::finds::of`]). (Not the build's store: whoever ends the last job frees that, with
+/// the jobs of all its modules, and the command doesn't wait for it.)
+fn begin(bctx: &Obj, build: Obj, caption: LString) -> (Obj, Obj) {
     slean_rt::runs::targets_run();
     let fetch = Closure::from_fn(7, |args| {
         let pkg = LOption::<Obj>::cast_ref(&args[1]);
@@ -1005,7 +1011,9 @@ pub fn start_build(bctx: &Obj, build: Obj, caption: LString) -> Obj {
     })
     .into_obj();
     let store = st_mk_ref_c(Obj::boxed(1));
-    crate::build::job_monad::job_async(
+    let store = crate::build::job_m::Store::cast_ref(&store);
+    let left = crate::build::finds::of(store);
+    let job = crate::build::job_monad::job_async(
         Obj::boxed(0),
         act,
         Nat::from_u64(0),
@@ -1013,10 +1021,35 @@ pub fn start_build(bctx: &Obj, build: Obj, caption: LString) -> Obj {
         fetch,
         &LOption::none(),
         &Obj::boxed(0),
-        crate::build::job_m::Store::cast_ref(&store),
+        store,
         bctx,
         &crate::build::trace::build_trace_nil(LString::new("<nil>")),
-    )
+    );
+    (job, left)
+}
+
+/// What `build` comes to in the workspace `ws`, by `monitor`: its contexts and its result. Where it finds a module that would have stayed as it was wrongly, it's
+/// done once more, and what that comes to is what counts (spec 043 FR34, [`crate::build::finds`]): that one leaves no module as it is, and so it finds none.
+fn until_nothing_is_found(
+    ws: Obj,
+    build: Obj,
+    cfg: &Obj,
+    caption: LString,
+    monitor: fn(&Obj, Obj) -> Obj,
+) -> (Obj, Obj, Obj) {
+    loop {
+        let jobs = crate::build::context::mk_job_queue();
+        let tk = cancel_token_for(cfg);
+        let mctx = mk_monitor_context(cfg, jobs.clone(), tk.clone());
+        let bctx = mk_build_context(ws.clone(), cfg.clone(), jobs, tk);
+        let (job, left) = begin(&bctx, build.clone(), caption.clone());
+        let result = monitor(&mctx, job);
+        let Some(news) = crate::build::finds::news(&left) else {
+            return (bctx, mctx, result);
+        };
+        // (it's no job's warning: `--wfail` doesn't end the build for it)
+        slean_base::eprintln!("warning: {news}");
+    }
 }
 
 lean_obj::import! {
@@ -1169,12 +1202,7 @@ pub fn workspace_run_fetch_m(
     cfg: Obj,
     caption: LString,
 ) -> Result<Obj, lean_types::init::system::io_error::Error> {
-    let jobs = crate::build::context::mk_job_queue();
-    let tk = cancel_token_for(&cfg);
-    let mctx = mk_monitor_context(&cfg, jobs.clone(), tk.clone());
-    let bctx = mk_build_context(ws, cfg.clone(), jobs, tk);
-    let job = start_build(&bctx, build, caption);
-    let result = monitor_job(&mctx, job);
+    let (bctx, mctx, result) = until_nothing_is_found(ws, build, &cfg, caption, monitor_job);
     finalize_build(cfg, bctx, mctx, result)
 }
 
@@ -1186,12 +1214,8 @@ pub fn workspace_run_build(
     build: Obj,
     cfg: Obj,
 ) -> Result<Obj, lean_types::init::system::io_error::Error> {
-    let jobs = crate::build::context::mk_job_queue();
-    let tk = cancel_token_for(&cfg);
-    let mctx = mk_monitor_context(&cfg, jobs.clone(), tk.clone());
-    let bctx = mk_build_context(ws, cfg.clone(), jobs, tk);
-    let job = start_build(&bctx, build, LString::new("job computation"));
-    let result = monitor_build(&mctx, job);
+    let caption = LString::new("job computation");
+    let (bctx, mctx, result) = until_nothing_is_found(ws, build, &cfg, caption, monitor_build);
     finalize_build(cfg, bctx, mctx, result)
 }
 

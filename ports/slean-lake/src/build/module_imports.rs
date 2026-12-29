@@ -2732,8 +2732,8 @@ fn rel_lean_file_of(m: &Obj, presetup: &Obj) -> lean_types::init::system::file_p
 /// module's trace file that writes the module setup, clears the old outputs and their hashes,
 /// compiles the module with `lean` (the weak then regular Lean arguments, the workspace's
 /// Lean path) and computes the new artifacts. With these, whether the module is made of what its trace says (spec 017 FR88): else it has no
-/// trace, and the next build makes it again. `would`: the module as it would have stayed, if it's only built to see whether it's that; where it isn't,
-/// what was built is there, and the build ends with an error (spec 043 FR34).
+/// trace, and the next build makes it again. `would`: the module as it would have stayed, if it's only built to see whether it's that; where it isn't, that's a find
+/// (spec 043 FR34, [`crate::build::finds`]).
 fn build_lean_in(
     jm: &mut crate::build::job_m::JobM<'_>,
     m: &Obj,
@@ -2778,6 +2778,7 @@ fn build_lean_in(
             // whether a `.hash` name too long for the filesystem is an error.
             let built_before = crate::build::native_slean::held(m).is_some()
                 || slean_init::system::init::system::io::path_exists(&trace_file);
+            let last_find = crate::build::finds::last(&jm);
             let given = made.as_ref().and_then(|making| {
                 let given = crate::build::kept::given(&mut jm, m, presetup, &largs);
                 if crate::build::kept::is_on() {
@@ -2830,7 +2831,7 @@ fn build_lean_in(
                 let Some(making) = &made else {
                     return compute_artifacts_in(jm, m, is_module, postpone);
                 };
-                let of = (making.as_ref(), given.as_ref());
+                let of = (making.as_ref(), (last_find, given.as_ref()));
                 let (arts, all) = artifacts_of_made(jm, m, (is_module, postpone), of)?;
                 *finds.lock().unwrap() = all;
                 Ok(arts)
@@ -2894,14 +2895,8 @@ fn build_lean_in(
         Ok(_) => is_another.take(),
         Err(_) => is_refused.then(crate::build::kept::Another::refused),
     };
-    if let (Some(would), Some(another), Some(making)) = (would, another, &making)
-        && would.is_decided_by_what_is_there(jm, m)
-        && another.is_each_time(making, &rel_lean_file_of(m, presetup))
-        // (somebody may have saved a file while it was made again)
-        && would.is_decided_by_what_is_there(jm, m)
-    {
-        let wrong = jm.log.error(&would.wrong(another, &making.own));
-        return Err(built.err().unwrap_or(wrong));
+    if let (Some(would), Some(another), Some(making)) = (would, another, &making) {
+        would.is_found(jm, m, &another, making, &rel_lean_file_of(m, presetup))?;
     }
     built.map(|arts| (arts, is_kept.get()))
 }
@@ -3034,8 +3029,18 @@ fn resolver(f: fn(Obj, Obj, &LOption<Obj>, &Obj, &Store, &Obj, Obj) -> Obj) -> O
 
 enum FetchState {
     Complete(Obj),
-    /// With the saved trace and who wrote the module, and an archive.
-    Incomplete((Obj, By), Option<Obj>),
+    /// With the saved trace, and an archive.
+    Incomplete(Saved, Option<Obj>),
+}
+
+/// A module's trace as it was read, for a build that goes by it ([`module_trace`]).
+struct Saved {
+    trace: Obj,
+    /// Who wrote the module.
+    by: By,
+    /// Whether that one has stayed as it was since its last run, and then the last find that this run knew of (spec 043 FR34): of the module whose trace that is, so
+    /// it's not asked again of what's there later.
+    stayed: Option<u64>,
 }
 
 fn descrs_json(arts: &Obj) -> lean_types::lean::data::json::basic::Json {
@@ -3051,23 +3056,21 @@ fn outputs_of(saved: &Obj) -> Option<lean_types::lean::data::json::basic::Json> 
     LOption::<Json>::cast_ref(data.field(1)).get().cloned()
 }
 
+/// Writes the entry of the module `m`, whose inputs are `input_hash` and whose artifacts `arts`, into Lake's artifact cache. `stayed`: [`Saved::stayed`] of it, which whoever takes it
+/// from there has to know.
 fn write_outputs(
     jm: &mut crate::build::job_m::JobM<'_>,
     m: &Obj,
     input_hash: u64,
     arts: &Obj,
+    stayed: Option<u64>,
 ) -> Result<(), crate::util::elog::Failed> {
     let p = field(field(m, 0), 0);
     let cache = jm.lake_cache();
     let scope = crate::config::package::cache_scope(p.clone());
-    jm.log.io(crate::config::cache::write_outputs_core(
-        cache,
-        scope,
-        input_hash,
-        descrs_json(arts),
-        LOption::none(),
-        LOption::none(),
-        true,
+    let out = (descrs_json(arts), LOption::none(), LOption::none());
+    jm.log.io(crate::config::cache::write_entry(
+        cache, scope, input_hash, out, true, stayed,
     ))
 }
 
@@ -3223,15 +3226,17 @@ fn clear_away(path: &std::path::Path) -> std::io::Result<()> {
 /// spec 031 FR139: puts `cached`, the pack of a module in the artifact cache, in the place `own` of the module's own, with `records` as Lake's, each
 /// by its path and what it says, the trace of its build among them: in one step, so that whoever looks meanwhile finds the module as it was,
 /// or as it is now, and never one without its trace. `left` is what an earlier build may have left there
-/// ([`crate::build::native_slean::left_of_before`]).
+/// ([`crate::build::native_slean::left_of_before`]). `had_stayed`: [`Saved::stayed`] of the module that this trace is of.
 ///
 /// A pack that's the same already stays, whoever reads it, and so does a trace of the same inputs. That's asked of the pack's bytes: the trace alone
-/// would say it of any file that somebody put there with it.
+/// would say it of any file that somebody put there with it. (`is_out`: nothing of what's there counts, though it may be the same: [`module_trace`].)
 fn put_module(
     cached: &std::path::Path,
     own: &std::path::Path,
     records: &[(std::path::PathBuf, String)],
     left: &[std::path::PathBuf],
+    is_out: bool,
+    had_stayed: Option<u64>,
 ) -> std::io::Result<()> {
     use crate::build::common::inputs_of;
     use slean_base::made::{numbered, signed};
@@ -3246,8 +3251,8 @@ fn put_module(
         said == says || inputs_of(says).is_some_and(is_of)
     };
     let said = |file: &std::path::Path| crate::plan::obs::read_to_string(file).ok();
-    let stays = (beside.iter())
-        .all(|(file, says)| said(file).is_some_and(|said| same(&said, says)))
+    let stays = !is_out
+        && (beside.iter()).all(|(file, says)| said(file).is_some_and(|said| same(&said, says)))
         && lake_traces::is_copy_with(cached, own, &in_pack, same);
     if !stays {
         for (file, _) in &beside {
@@ -3255,7 +3260,7 @@ fn put_module(
         }
         let trace = in_pack.iter().map(|(file, _)| &**file);
         let trace = trace.into_iter().find(|file| Part::Trace.is(file));
-        let kept = trace.map(|trace| crate::build::kept::of_cached(cached, own, trace));
+        let kept = trace.map(|trace| crate::build::kept::of_cached(cached, own, trace, had_stayed));
         crate::plan::obs::mutate("write", own);
         slean_pack::install::let_go(own);
         slean_base::replace::replace_with(own, |part| {
@@ -3364,7 +3369,7 @@ fn artifacts_of_made(
     (is_module, skip_ir): (bool, bool),
     (making, given): (
         &crate::build::native_slean::Making,
-        Option<&crate::build::kept::Given>,
+        (u64, Option<&crate::build::kept::Given>),
     ),
 ) -> Result<(Obj, Found), crate::util::elog::Failed> {
     use crate::build::native_slean as native;
@@ -3427,6 +3432,30 @@ fn artifacts_of_made(
     ))
 }
 
+/// The outputs that the trace `saved` names, if it's of the inputs `input_hash`.
+fn recorded_for(saved: &Obj, input_hash: u64) -> Option<lean_types::lean::data::json::basic::Json> {
+    let data = saved.ctor().filter(|c| c.tag() == 2)?.field(0).ctor()?;
+    outputs_of(saved).filter(|_| data.u64(0) == input_hash)
+}
+
+/// What slean's own entry in the artifact cache says of a module of the package `p` whose inputs are `input_hash`: its outputs, and [`Saved::stayed`] of it when it came there. None
+/// where stock Lake's is newer: a `.slean` is only in one of this build's own (spec 031 FR128).
+fn own_entry(
+    jm: &crate::build::job_m::JobM<'_>,
+    p: &Obj,
+    input_hash: u64,
+) -> Option<(lean_types::lean::data::json::basic::Json, Option<u64>)> {
+    use crate::config::cache::{had_stayed, last_entry};
+    let scope = crate::config::package::cache_scope(p.clone());
+    let (file, true) = last_entry(&jm.lake_cache(), &scope, input_hash) else {
+        return None;
+    };
+    let text = crate::plan::obs::read_to_string(path_s(&file)).ok()?;
+    let entry = crate::build::common::json_of(&text)?;
+    let data = slean_lean::data::data::json::field(&entry, "data")?;
+    Some((data, had_stayed(&entry)))
+}
+
 /// spec 017 FR45: [`fetch_from_cache`] for a module whose cache entry holds its `.slean`
 /// ([`cache_native_artifacts_in`]): the outputs this input recorded (the saved trace's, else the
 /// cache's), whose parts' hashes name the cached `.slean`; the log replayed or the fetch trace
@@ -3438,44 +3467,28 @@ fn restore_native_in(
     jm: &mut crate::build::job_m::JobM<'_>,
     m: &Obj,
     presetup: &Obj,
-    saved: &Obj,
+    saved: &Saved,
     input_hash: u64,
     p: &Obj,
 ) -> Result<Option<FetchState>, crate::util::elog::Failed> {
     use crate::config::module as md;
-    use lean_types::lean::data::json::basic::Json;
-    let recorded = saved.ctor().filter(|c| c.tag() == 2).and_then(|c| {
-        let data = c.field(0).ctor().expect("a BuildMetadata");
-        if data.u64(0) == input_hash {
-            LOption::<Json>::cast_ref(data.field(1)).get().cloned()
-        } else {
-            None
-        }
-    });
     let cache = jm.lake_cache();
-    let out = match recorded {
-        Some(o) => o,
-        None => {
-            let scope = crate::config::package::cache_scope(p.clone());
-            // spec 031 FR128: a `.slean` is only in an entry of this build's own.
-            let (f, true) = crate::config::cache::last_entry(&cache, &scope, input_hash) else {
-                return Ok(None);
-            };
-            let Ok(text) = crate::plan::obs::read_to_string(f.to_string().as_str()) else {
-                return Ok(None);
-            };
-            use slean_lean::data::data::json::field;
-            let entry = crate::build::common::json_of(&text);
-            let Some(data) = entry.and_then(|e| field(&e, "data")) else {
-                return Ok(None);
-            };
-            data
-        }
+    let (out, had_stayed) = match recorded_for(&saved.trace, input_hash) {
+        Some(out) => (out, saved.stayed),
+        None => match own_entry(jm, p, input_hash) {
+            Some((out, stayed)) if !crate::build::finds::is_out(jm, stayed) => (out, stayed),
+            _ => return Ok(None),
+        },
     };
     let dir = artifact_dir_of(cache);
     let fp = |f: lean_types::init::system::file_path::FilePath| {
         std::path::PathBuf::from(f.to_string().as_str())
     };
+    let trace_file = fp(md::trace_file(m.clone()));
+    if had_stayed.is_some() && slean_pack::lake_traces::own_key(&trace_file).is_none() {
+        // (a package with directories of its own: its modules' records are files, which couldn't say that)
+        return Ok(None);
+    }
     let Some(cached) = ModuleHash::of_outputs(&out)
         .map(|module| crate::build::native_slean::cached_file(&dir, &module))
     else {
@@ -3512,13 +3525,13 @@ fn restore_native_in(
             None => return Ok(None),
         }
     }
-    let up_to_date = crate::build::common::replay_cached_in(jm, input_hash, saved);
-    let data = match saved.ctor().filter(|_| up_to_date) {
+    let up_to_date = crate::build::common::replay_cached_in(jm, input_hash, &saved.trace);
+    let data = match saved.trace.ctor().filter(|_| up_to_date) {
         Some(saved) => saved.field(0).clone(),
         None => crate::build::common::of_fetch(input_hash, out),
     };
     let trace = crate::build::common::metadata_text(data);
-    let mut records = vec![(fp(md::trace_file(m.clone())), trace)];
+    let mut records = vec![(trace_file, trace)];
     let olean = md::olean_file(m.clone());
     let own = fp(crate::build::native_slean::output_file(&olean));
     let setup = md::setup_file(m.clone());
@@ -3550,7 +3563,8 @@ fn restore_native_in(
         for (_, src, dst, hash) in &files {
             put_restored(src, dst, *hash)?;
         }
-        put_module(&cached, &own, &records, &left)
+        let is_out = saved.by == By::Another;
+        put_module(&cached, &own, &records, &left, is_out, had_stayed)
     };
     crate::build::native_slean::built_into(m);
     restore().map_err(|e| {
@@ -3572,7 +3586,7 @@ fn fetch_from_cache(
     jm: &mut crate::build::job_m::JobM<'_>,
     m: &Obj,
     presetup: &Obj,
-    (saved, made): (Obj, By),
+    saved: Saved,
     restore_all: bool,
 ) -> Result<FetchState, crate::util::elog::Failed> {
     use crate::config::module as md;
@@ -3583,10 +3597,22 @@ fn fetch_from_cache(
     {
         return Ok(st);
     }
+    // spec 043 FR34: what's restored from here on, stock Lean's files with the same hashes or an archive, couldn't say that the module had stayed as it was: so one that had isn't
+    let had_stayed = match recorded_for(&saved.trace, input_hash) {
+        Some(_) => saved.stayed,
+        None => own_entry(jm, &p, input_hash).and_then(|(_, stayed)| stayed),
+    };
+    if had_stayed.is_some() {
+        return Ok(FetchState::Incomplete(saved, None));
+    }
     let inst = resolver(resolve_module_outputs);
-    let mut ours = made == By::Us;
+    let mut ours = saved.by == By::Us;
     let got = match crate::build::common::get_artifacts_using_trace_in(
-        jm, &inst, input_hash, &saved, &p,
+        jm,
+        &inst,
+        input_hash,
+        &saved.trace,
+        &p,
     )? {
         Some(a) => Some(a),
         None => {
@@ -3597,7 +3623,7 @@ fn fetch_from_cache(
         }
     };
     let Some(outs) = got else {
-        return Ok(FetchState::Incomplete((saved, made), None));
+        return Ok(FetchState::Incomplete(saved, None));
     };
     let oc = outs.ctor().expect("a ModuleOutputs");
     let pc = presetup.ctor().expect("a ModulePreSetup");
@@ -3610,10 +3636,14 @@ fn fetch_from_cache(
         let ltar_path =
             lean_types::init::system::file_path::FilePath::cast_ref(field(&ltar, 1)).clone();
         unpack_ltar_in(jm, m, &ltar_path, input_hash)?;
-        let (saved2, made) = module_trace(jm, m)?;
+        let saved = module_trace(jm, m)?;
         let inst2 = resolver(resolve_module_output_artifacts);
         match crate::build::common::get_artifacts_using_trace_in(
-            jm, &inst2, input_hash, &saved2, &p,
+            jm,
+            &inst2,
+            input_hash,
+            &saved.trace,
+            &p,
         )? {
             Some(arts) => {
                 let mut a = arts;
@@ -3623,21 +3653,21 @@ fn fetch_from_cache(
                 let a = restore_all_in(jm, m, a)?;
                 if crate::build::common::artifact_cache_writable(jm, &p) {
                     let a = cache_output_artifacts_in(jm, m, pc.u8(0) != 0, restore_all, postpone)?;
-                    write_outputs(jm, m, input_hash, &a)?;
+                    write_outputs(jm, m, input_hash, &a, None)?;
                     Ok(FetchState::Complete(a))
                 } else {
                     Ok(FetchState::Complete(a))
                 }
             }
             // (an archive of another slean's: spec 017 FR73)
-            None if made == By::Another => Ok(FetchState::Incomplete((saved2, made), None)),
+            None if saved.by == By::Another => Ok(FetchState::Incomplete(saved, None)),
             None => {
                 let ltar = if restore_all {
                     restore_in(jm, md::module_ltar_file(m.clone()), ltar)?
                 } else {
                     ltar
                 };
-                Ok(FetchState::Incomplete((saved2, made), Some(ltar)))
+                Ok(FetchState::Incomplete(saved, Some(ltar)))
             }
         }
     } else {
@@ -3645,9 +3675,9 @@ fn fetch_from_cache(
         // (a module in Lean's files whose entry names no C isn't all there: it looks as if its code were still to be
         // generated, to stock Lake too, which reads the trace that is written below)
         if !(pc.u8(0) != 0 && postpone) && some_art(field(&arts, 6)).is_none() {
-            return Ok(FetchState::Incomplete((saved, made), None));
+            return Ok(FetchState::Incomplete(saved, None));
         }
-        if !crate::build::common::replay_cached_in(jm, input_hash, &saved) {
+        if !crate::build::common::replay_cached_in(jm, input_hash, &saved.trace) {
             jm.log
                 .io(crate::build::module_misc::clear_output_artifacts(m.clone()))?;
             jm.log.io(crate::build::common::write_fetch_trace_by(
@@ -3780,14 +3810,27 @@ fn with_ltar(arts: Obj, ltar: Option<&Obj>) -> Obj {
     arts
 }
 
-/// Module `m`'s saved trace, and who wrote the module (spec 017 FR73).
+/// Module `m`'s saved trace, and who wrote the module (spec 017 FR73). One that's out of date by what was found since its last run (spec 043 FR34) is one without a trace, as
+/// another slean's is.
 fn module_trace(
     jm: &mut crate::build::job_m::JobM<'_>,
     m: &Obj,
-) -> Result<(Obj, By), crate::util::elog::Failed> {
+) -> Result<Saved, crate::util::elog::Failed> {
     let file = crate::config::module::trace_file(m.clone());
-    let (r, made) = crate::build::common::read_trace(file, jm.log.take(), true);
-    Ok((jm.log.adopt(r)?, made))
+    let read = crate::build::common::read_trace(file, jm.log.take(), true);
+    let saved = Saved {
+        trace: jm.log.adopt(read.saved)?,
+        by: read.by,
+        stayed: read.stayed,
+    };
+    Ok(match crate::build::finds::is_out(jm, saved.stayed) {
+        true => Saved {
+            trace: Obj::boxed(0),
+            by: By::Another,
+            stayed: None,
+        },
+        false => saved,
+    })
 }
 
 /// spec 031 FR66: the directories that module `m` is built into, made as its job comes to it, where stock Lake
@@ -3818,17 +3861,19 @@ fn elab_fetch_prepare(
     let postpone = presetup_postpone_compile_m(presetup.clone()) != 0;
     let (ce, gm) = module_instances(m, is_module, postpone);
     let old = lean_types::init::system::io::SystemTime::cast_ref(pc.field(2)).clone();
-    let (saved, made) = module_trace(jm, m)?;
+    let saved = module_trace(jm, m)?;
     let p = field(field(m, 0), 0).clone();
     let dep_hash = crate::build::trace::fields(&dep_trace).3;
+    // (spec 043 FR34: what's in an archive couldn't say that the module had stayed as it was)
+    let had_stayed = saved.stayed.is_some();
     let check_up_to_date = |jm: &mut crate::build::job_m::JobM<'_>,
                             status: u8|
      -> Result<bool, crate::util::elog::Failed> {
         if !crate::build::module_misc::check_artifacts_exist(m.clone(), is_module, postpone) {
-            if status == 2 {
+            if status == 2 && !had_stayed {
                 unpack_ltar_in(jm, m, &md::module_ltar_file(m.clone()), dep_hash)?;
                 // (an archive of another slean's: spec 017 FR73)
-                return Ok(module_trace(jm, m)?.1 != By::Another);
+                return Ok(module_trace(jm, m)?.by != By::Another);
             }
             return Ok(false);
         }
@@ -3836,11 +3881,10 @@ fn elab_fetch_prepare(
     };
     // spec 017 FR73: what a slean with another number wrote is out of date, with `--old` too, which asks
     // for no trace.
-    let replay = |jm: &mut crate::build::job_m::JobM<'_>, (saved, made): &(Obj, By)| match made {
+    let replay = |jm: &mut crate::build::job_m::JobM<'_>, saved: &Saved| match saved.by {
         By::Another => 0,
-        _ => crate::build::common::replay_if_in(jm, &ce, &gm, m, &dep_trace, saved, &old),
+        _ => crate::build::common::replay_if_in(jm, &ce, &gm, m, &dep_trace, &saved.trace, &old),
     };
-    let saved = (saved, made);
     if crate::build::common::artifact_cache_writable(jm, &p) {
         let restore = crate::build::common::restore_all_artifacts(jm, &p);
         match fetch_from_cache(jm, m, presetup, saved, restore)? {
@@ -3852,13 +3896,13 @@ fn elab_fetch_prepare(
                     if crate::build::common::is_cacheable(status) {
                         let arts = cache_output_artifacts_in(jm, m, is_module, restore, postpone)?;
                         // spec 017 FR88: another build may have put its own module there since the trace was read, of other inputs
-                        let is_it = outputs_of(&saved.0)
+                        let is_it = outputs_of(&saved.trace)
                             .as_ref()
                             .and_then(ModuleHash::of_outputs)
                             == ModuleHash::of_outputs(&descrs_json(&arts));
                         let arts = with_ltar(arts, ltar.as_ref());
                         if is_it {
-                            write_outputs(jm, m, dep_hash, &arts)?;
+                            write_outputs(jm, m, dep_hash, &arts, saved.stayed)?;
                         }
                         Ok(ElabPlan::Ready(arts))
                     } else {
@@ -3931,7 +3975,9 @@ fn elab_fetch(
     let args = lean_args_of(m);
     match kept::stays(jm, (m, presetup), at, &dep_trace, &args, arts) {
         Some(Stays::With(arts)) => {
-            let arts = after_the_build(jm, m, presetup, post, (arts, true))?;
+            // (by what a run asked that knew of the last find)
+            let stayed = Some(crate::build::finds::last(jm));
+            let arts = after_the_build(jm, m, presetup, post, (arts, true), stayed)?;
             Ok((ElabPlan::Ready(arts), None))
         }
         Some(Stays::ToSee(would)) => Ok((ElabPlan::Compile(post), Some(would))),
@@ -3948,17 +3994,18 @@ fn elab_run_compile(
     (post, would): (PostCompile, Option<crate::build::kept::Would>),
 ) -> Result<Obj, crate::util::elog::Failed> {
     let built = build_lean_in(jm, m, presetup, would)?;
-    after_the_build(jm, m, presetup, post, built)
+    after_the_build(jm, m, presetup, post, built, None)
 }
 
 /// The artifacts `arts` of a module that was built, or that stays as it is, once its trace says so: with all that Lake does behind a build (`post`).
-/// `is_kept`: whether the module is made of what the trace says.
+/// `is_kept`: whether the module is made of what the trace says. `stayed`: [`Saved::stayed`] of it.
 fn after_the_build(
     jm: &mut crate::build::job_m::JobM<'_>,
     m: &Obj,
     presetup: &Obj,
     post: PostCompile,
     (arts, is_kept): (Obj, bool),
+    stayed: Option<u64>,
 ) -> Result<Obj, crate::util::elog::Failed> {
     let is_module = presetup.ctor().expect("a ModulePreSetup").u8(0) != 0;
     let postpone = presetup_postpone_compile_m(presetup.clone()) != 0;
@@ -3981,7 +4028,7 @@ fn after_the_build(
             match kept {
                 Ok(arts) => {
                     let arts = with_ltar(arts, ltar);
-                    write_outputs(jm, m, dep_hash, &arts)?;
+                    write_outputs(jm, m, dep_hash, &arts, stayed)?;
                     Ok(arts)
                 }
                 Err(arts) => Ok(with_ltar(arts, ltar)),
@@ -6592,7 +6639,7 @@ mod tests {
             };
             let place = |text: &str| {
                 let records = [(trace.clone(), text.to_string())];
-                put_module(&cached, &own, &records, &left).unwrap();
+                put_module(&cached, &own, &records, &left, false, None).unwrap();
                 assert_eq!(
                     std::fs::read(&own).unwrap()[..200],
                     std::fs::read(&cached).unwrap()[..200]
@@ -6641,7 +6688,7 @@ mod tests {
                 (lib.join("M.trace"), trace.clone()),
                 (hash.clone(), says.to_string()),
             ];
-            put_module(&cached, &own, &records, &[]).unwrap();
+            put_module(&cached, &own, &records, &[], false, None).unwrap();
             assert_eq!(get_now(&hash).unwrap().data, says.as_bytes());
             slean_base::file::FileId::at(&own, false).unwrap()
         };

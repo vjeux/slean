@@ -921,7 +921,7 @@ fn wrong_where_it_is_seen_to(
     Build::run(slean, dir, "before", None)?;
     write(&case.after)?;
     let after = Build::again(slean, dir, "after")?;
-    const FOUND: &str = "slean would have left this module as it was, and wrongly";
+    const FOUND: &str = "as it was, and wrongly: built again";
     // (a run that was given the count of heartbeats goes by that: how many a run takes until then isn't the same each time)
     let counts = after.why.contains("the count of heartbeats");
     if after.said.contains(FOUND) {

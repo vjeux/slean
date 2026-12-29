@@ -210,6 +210,7 @@ const QUESTIONS: &[Question] = &[
         words: &[
             In("slean_pack::lake_traces::get"),
             In("slean_pack::lake_traces::get_now"),
+            In("slean_pack::lake_traces::trace_of"),
         ],
     },
     Question {

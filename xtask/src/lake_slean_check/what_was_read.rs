@@ -324,9 +324,8 @@ impl Held {
     }
 }
 
-/// What is wrong with the builds by `lake`, whose toolchain is at `sysroot`.
-pub(super) fn wrong(scratch: &Path, lake: &Path, sysroot: &str) -> Result<Vec<String>, String> {
-    let _ = std::fs::remove_dir_all(scratch);
+/// The library of [`HOLDS`], made in `scratch`.
+pub(super) fn holds(scratch: &Path) -> Result<PathBuf, String> {
     let holds = scratch.join("holds.so");
     write(&scratch.join("holds.c"), HOLDS)?;
     let made = Command::new("cc")
@@ -334,9 +333,16 @@ pub(super) fn wrong(scratch: &Path, lake: &Path, sysroot: &str) -> Result<Vec<St
         .current_dir(scratch)
         .status()
         .map_err(|e| format!("cc: {e}"))?;
-    if !made.success() {
-        return Err(format!("cc of holds.c: {made}"));
+    match made.success() {
+        true => Ok(holds),
+        false => Err(format!("cc of holds.c: {made}")),
     }
+}
+
+/// What is wrong with the builds by `lake`, whose toolchain is at `sysroot`.
+pub(super) fn wrong(scratch: &Path, lake: &Path, sysroot: &str) -> Result<Vec<String>, String> {
+    let _ = std::fs::remove_dir_all(scratch);
+    let holds = holds(scratch)?;
     type Moment = (
         &'static str,
         fn(&Round<'_>) -> Result<Option<String>, String>,

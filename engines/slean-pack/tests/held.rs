@@ -735,18 +735,34 @@ fn what_is_written_down_of_a_module_goes_with_it() {
         given: [2; 32],
         record: Default::default(),
     };
-    let kept = Kept {
+    let mut kept = Kept {
+        finds: 3,
         asked: Some(asked),
-        grown: None,
+        ..Kept::default()
     };
     let says = "{\"depHash\": \"0\"}".to_string();
     lake_traces::fill_new(&own, &[(trace.clone(), says.clone())], &[], &kept).unwrap();
-    let says_so = says.clone();
-    let there = Some((says.into_bytes(), kept));
-    let found = || lake_traces::kept_in(&own, &trace);
-    assert_eq!(found(), there);
+    let is = || lake_traces::kept_in(&own, &trace);
+    let found = || is().map(|(there, kept)| (there.trace, kept));
+    let stayed = || {
+        lake_traces::written_elsewhere(&trace);
+        lake_traces::trace_of(&trace).map(|(_, stayed)| stayed)
+    };
+    assert_eq!(found(), Some((says.clone().into_bytes(), kept.clone())));
+    assert_eq!(stayed(), Some(None));
+    // from then on it's one that stayed as it was
+    let (was, _) = is().unwrap();
+    let to_stay =
+        |was: &lake_traces::Written| lake_traces::put_trace(&own, &trace, was, says.clone());
+    assert!(to_stay(&was).unwrap());
+    kept.stayed = true;
+    let there = Some((says.clone().into_bytes(), kept));
+    assert_eq!((found(), stayed()), (there.clone(), Some(Some(3))));
+    // (not by what it was before: another build may have made it since, and have left the same trace)
+    assert!(!to_stay(&was).unwrap());
     // (nor does it get a trace for other imports then, which says that it's right with them)
-    let stays = || lake_traces::put_trace(&own, &trace, says_so.as_bytes(), says_so.clone());
+    let (now, _) = is().unwrap();
+    let stays = || to_stay(&now);
     assert!(stays().unwrap());
     for (file, stocks) in [
         (lib.join("P/M.olean"), "stock Lean's"),
@@ -754,7 +770,7 @@ fn what_is_written_down_of_a_module_goes_with_it() {
         (setup, "{}"),
     ] {
         std::fs::write(&file, stocks).unwrap();
-        assert_eq!(found(), None, "{}", file.display());
+        assert_eq!((found(), stayed()), (None, None), "{}", file.display());
         assert!(!stays().unwrap(), "{}", file.display());
         std::fs::remove_file(&file).unwrap();
         assert_eq!(found(), there);

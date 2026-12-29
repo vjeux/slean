@@ -506,20 +506,35 @@ pub fn parse(contents: LString) -> Except<LString, Obj> {
 /// warning) when it does not decode.
 #[lean_obj::lean_export("Lake.readTraceFile", world, boxed)]
 pub fn read_trace_file(p: FilePath, log: Obj) -> Obj {
-    read_trace(p, log, false).0
+    read_trace(p, log, false).saved
 }
 
-/// [`read_trace_file`], and who wrote the module when it is a module's trace (`module`): one that a slean with
+/// A trace that was read ([`read_trace`]).
+pub(crate) struct TraceRead {
+    /// What [`read_trace_file`] gives.
+    pub(crate) saved: Obj,
+    /// Who wrote the module when it is a module's trace.
+    pub(crate) by: slean_base::made::By,
+    /// spec 043 FR34: whether that module has stayed as it was since its last run, and then the last find that this run knew of.
+    pub(crate) stayed: Option<u64>,
+}
+
+/// [`read_trace_file`], and more of the module when it is a module's trace (`module`): one that a slean with
 /// another number wrote has none (spec 017 FR73).
-pub(crate) fn read_trace(p: FilePath, log: Obj, module: bool) -> (Obj, slean_base::made::By) {
+pub(crate) fn read_trace(p: FilePath, log: Obj, module: bool) -> TraceRead {
     use slean_base::made::{By, by, numbered};
     let mut log = Log::of(log);
     if slean_pack::lake_traces::another_s(std::path::Path::new(p.to_string().as_str())) {
-        return (log.finish(Ok(Obj::boxed(0))), By::Another);
+        return TraceRead {
+            saved: log.finish(Ok(Obj::boxed(0))),
+            by: By::Another,
+            stayed: None,
+        };
     }
     // spec 031 FR117: a module whose pack holds its records (spec 017 FR60) reads them there.
-    let kept = slean_pack::lake_traces::get(std::path::Path::new(p.to_string().as_str()))
-        .map(|r| String::from_utf8_lossy(&r.data).into_owned());
+    let kept = slean_pack::lake_traces::trace_of(std::path::Path::new(p.to_string().as_str()));
+    let stayed = kept.as_ref().and_then(|(_, stayed)| *stayed);
+    let kept = kept.map(|(r, _)| String::from_utf8_lossy(&r.data).into_owned());
     let held = kept.is_some();
     let read = match kept {
         Some(text) => Ok(LString::new(&text)),
@@ -553,7 +568,11 @@ pub(crate) fn read_trace(p: FilePath, log: Obj, module: bool) -> (Obj, slean_bas
             )))
         }
     };
-    (log.finish(r), made)
+    TraceRead {
+        saved: log.finish(r),
+        by: made,
+        stayed,
+    }
 }
 
 /// Whether the module's pack holds Lake's record at `p`, as the pack is now.
@@ -573,7 +592,7 @@ pub(crate) fn record_text(p: &std::path::Path) -> std::io::Result<String> {
 /// no trace, or one that records none.
 pub(crate) fn recorded_outputs(p: &std::path::Path) -> Option<Json> {
     let file = FilePath::mk(LString::new(&p.to_string_lossy()));
-    let (read, _) = read_trace(file, empty_array(), true);
+    let read = read_trace(file, empty_array(), true).saved;
     let read = read.ctor().filter(|c| c.tag() == 0)?;
     let saved = read.field(0).ctor().filter(|c| c.tag() == 2)?;
     let data = saved.field(0).ctor().expect("a BuildMetadata");
@@ -583,7 +602,7 @@ pub(crate) fn recorded_outputs(p: &std::path::Path) -> Option<Json> {
 /// The hash of the inputs that the trace in the file `p` records, and that of its one output, a file (`buildArtifactUnlessUpToDate`'s).
 pub(crate) fn recorded_artifact(p: &std::path::Path) -> Option<(u64, u64)> {
     let file = FilePath::mk(LString::new(&p.to_string_lossy()));
-    let (read, _) = read_trace(file, empty_array(), false);
+    let read = read_trace(file, empty_array(), false).saved;
     let read = read.ctor().filter(|c| c.tag() == 0)?;
     let saved = read.field(0).ctor().filter(|c| c.tag() == 2)?;
     let data = saved.field(0).ctor().expect("a BuildMetadata");
@@ -1481,10 +1500,10 @@ pub(crate) fn build_unless_in(
     old: &lean_types::init::system::io::SystemTime,
     made: bool,
 ) -> Result<bool, Failed> {
-    let (r, by) = read_trace(trace_file.clone(), m.log.take(), made);
-    let saved = m.log.adopt(r)?;
+    let read = read_trace(trace_file.clone(), m.log.take(), made);
+    let saved = m.log.adopt(read.saved)?;
     // (what a slean with another number wrote is out of date: spec 017 FR73)
-    if by != slean_base::made::By::Another
+    if read.by != slean_base::made::By::Another
         && is_up_to_date(replay_if_in(m, ce, gm, info, dep_trace, &saved, old))
     {
         return Ok(true);

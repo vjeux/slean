@@ -12,6 +12,7 @@
 #![forbid(unsafe_code)]
 
 use crate::build::below::Below;
+use crate::build::finds;
 use crate::build::job_m::{JobM, REPLAY};
 use crate::build::native_slean::{Named, Of, names_of};
 use crate::util::elog::Failed;
@@ -29,9 +30,8 @@ use slean_pack::lake_traces;
 use slean_pack::terms::TermTables;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 
-fn field(o: &Obj, i: usize) -> &Obj {
+pub(crate) fn field(o: &Obj, i: usize) -> &Obj {
     o.ctor().expect("a structure").field(i)
 }
 
@@ -522,11 +522,11 @@ pub(crate) fn given(jm: &mut JobM<'_>, m: &Obj, presetup: &Obj, args: &[Obj]) ->
         .flatten()
 }
 
-/// What's written down of the module whose own pack will be `own`, and whose new one is `made`, by a run that was `given` this, has read the packs `read` and
-/// asked what `record` says; its files are `seen` so.
+/// What's written down of the module whose own pack will be `own`, and whose new one is `made`, by a run that knew of the find `finds` ([`finds::last`]), was `given` this,
+/// has read the packs `read` and asked what `record` says; its files are `seen` so.
 pub(crate) fn of_made(
     (own, made, trace): (&Path, &Path, &Path),
-    given: Option<&Given>,
+    (finds, given): (u64, Option<&Given>),
     read: &[(slean_pack::made_of::Place, [u8; 32])],
     record: Option<Record>,
     seen: [Seen; 2],
@@ -545,17 +545,24 @@ pub(crate) fn of_made(
     });
     let last = crate::build::native_slean::last_of(own);
     let grown = grown_since(&last, made, trace, seen);
-    Kept { asked, grown }
+    Kept {
+        finds,
+        stayed: false,
+        asked,
+        grown,
+    }
 }
 
 /// What's written down of the module whose own pack `own` is to be a copy of `cached`, the one that Lake's artifact cache has of it, where its trace is at
-/// `trace`: which versions there were of it. (Not what a run of it asked: the cache has one pack for all runs that came to the same module, and what they
-/// said can differ.)
-pub(crate) fn of_cached(cached: &Path, own: &Path, trace: &Path) -> Kept {
+/// `trace`: which versions there were of it, and whether it had `stayed` as it was when it came into the cache (`Kept::stayed`). (Not what a run of it asked: the cache has one
+/// pack for all runs that came to the same module, and what they said can differ.)
+pub(crate) fn of_cached(cached: &Path, own: &Path, trace: &Path, stayed: Option<u64>) -> Kept {
     let hashes = slean_pack::held::part_hashes_of(cached).filter(|_| is_on());
     let last = crate::build::native_slean::last_made(own, trace);
     let grown = |(hashes, _)| grown_since(&last, cached, trace, seen_as(hashes));
     Kept {
+        finds: stayed.unwrap_or(0),
+        stayed: stayed.is_some(),
         asked: None,
         grown: hashes.and_then(grown),
     }
@@ -610,9 +617,9 @@ pub(crate) fn stays(
     if !is_on() || !jm.trust_hash() || jm.old_mode() || jm.no_build() {
         return None;
     }
-    let (text, kept) = lake_traces::kept_in(own, trace)?;
+    let (there, kept) = lake_traces::kept_in(own, trace)?;
     let log = jm.log.snapshot();
-    let by = decided(jm, of, &text, kept, dep_trace, args);
+    let by = decided(jm, of, &there.trace, kept, dep_trace, args);
     // (before the trace is written: the pack is another file then, and would be read whole)
     let by = by.and_then(|by| match arts(jm) {
         Ok(arts) => Ok((by, arts)),
@@ -623,7 +630,7 @@ pub(crate) fn stays(
         slean_base::logln!("asked", "{}: runs again: {why}", own.display());
     });
     let (by, arts) = by.ok()?;
-    let saved = crate::build::common::saved(&text)?;
+    let saved = crate::build::common::saved(&there.trace)?;
     let says = crate::build::common::kept_metadata(dep_trace, &saved);
     let log = LArray::<Obj>::cast_ref(field(&saved, 2));
     if is_seen_to(jm) && log.iter().all(comes_again) && !by.record.races {
@@ -631,7 +638,7 @@ pub(crate) fn stays(
         let said = messages(field(&saved, 2));
         return Would::of(own, said, by).map(Stays::ToSee);
     }
-    if !lake_traces::put_trace(own, trace, &text, says).unwrap_or(false) {
+    if !lake_traces::put_trace(own, trace, &there, says).unwrap_or(false) {
         return None;
     }
     slean_base::logln!("asked", "{}: stays", own.display());
@@ -652,10 +659,7 @@ fn comes_again(e: &Obj) -> bool {
 
 /// Whether the module at hand, which would stay, is built all the same, to see if that's right ([`is_drawn`]).
 fn is_seen_to(jm: &JobM<'_>) -> bool {
-    let left = || Left::class().wrap(Left::default());
-    let left = crate::build::fetch::kept_in(jm.store(), "left", left);
-    let left = Left::class().get(&left).expect("how many");
-    let before = left.0.fetch_add(1, Ordering::Relaxed);
+    let before = finds::one_more(jm);
     match (
         slean_base::debug("all-again"),
         slean_base::debug("none-again"),
@@ -678,19 +682,6 @@ fn is_drawn(before: u64, any: u64) -> bool {
 /// Of the builds that leave 10 modules 3 in 100 build one then, and of those that leave 8,000 (an edit at the bottom of Mathlib, whose modules
 /// take 1.8 s each in the mean) 9 in 100.
 const ONCE_IN: u64 = 100;
-
-/// How many modules a build would have left so far; kept in the build's store.
-#[derive(Default)]
-struct Left(AtomicU64);
-
-impl ExternalValue for Left {}
-
-impl Left {
-    fn class() -> ExternalClass<Left> {
-        static CLASS: LazyLock<ExternalClass<Left>> = LazyLock::new(ExternalClass::of);
-        *CLASS
-    }
-}
 
 /// By what a module would stay: the packs of all modules that it's given now, and what its last run asked.
 struct By {
@@ -719,7 +710,7 @@ impl Would {
 
     /// Whether everything is still so by which the module `m` would have stayed: its text, the packs below it, and what its last run asked outside Lean. Where
     /// somebody has saved a file since, or built a module, it's no wonder that this one comes out otherwise.
-    pub(crate) fn is_decided_by_what_is_there(&self, jm: &mut JobM<'_>, m: &Obj) -> bool {
+    fn is_decided_by_what_is_there(&self, jm: &mut JobM<'_>, m: &Obj) -> bool {
         use lean_types::init::system::file_path::FilePathApi as _;
         let log = jm.log.snapshot();
         let source = crate::build::module_imports::source_read(jm, m).ok();
@@ -730,6 +721,34 @@ impl Would {
             && text.map(|text| slean_pack::made_of::text_hash(&text)) == source
             && self.by.given.iter().all(|pack| pack.opened().is_some())
             && moved(jm, &self.by.record).is_none()
+    }
+
+    /// The module `m`, which was built to see whether it's that one, came out as `another`: a find ([`finds`]), if it does so each time that it's made of what's there.
+    /// (`making` has made it; `rel` is its source, as its messages name it.)
+    pub(crate) fn is_found(
+        &self,
+        jm: &mut JobM<'_>,
+        m: &Obj,
+        another: &Another,
+        making: &crate::build::native_slean::Making,
+        rel: &lean_types::init::system::file_path::FilePath,
+    ) -> Result<(), Failed> {
+        // (somebody may have saved a file while it was made, or made again)
+        let is_wrong = self.is_decided_by_what_is_there(jm, m)
+            && another.is_each_time(making, rel)
+            && self.is_decided_by_what_is_there(jm, m);
+        if !is_wrong {
+            return Ok(());
+        }
+        let name = crate::build::module_imports::mod_name_str(m);
+        let what = self.what_to_tell(&name, another, &making.own);
+        finds::found(jm, what).map_err(|e| {
+            let what =
+                "this module had stayed as it was, and wrongly, and nobody can write that down";
+            (jm.log).error(&format!(
+                "{what}: {e}. Please run `lake clean`, and build again."
+            ))
+        })
     }
 
     /// How the module that was built now isn't that one, whose pack is `made`, and whose run has logged `log`.
@@ -744,17 +763,15 @@ impl Would {
         Some(Another { how, comes })
     }
 
-    /// What to tell the user of a module that would have stayed wrongly, whose own pack is `own`: with that one beside it.
-    pub(crate) fn wrong(self, Another { how, .. }: Another, own: &Path) -> String {
+    /// What to tell the user of the module `name`, whose own pack is `own`, and which would have stayed wrongly: with that one beside it.
+    fn what_to_tell(&self, name: &str, Another { how, .. }: &Another, own: &Path) -> String {
         let beside = own.with_added_extension("would-stay");
-        let beside = match std::fs::write(&beside, self.pack) {
-            Ok(()) => format!(" and {}", beside.display()),
+        let beside = match std::fs::write(&beside, &self.pack) {
+            Ok(()) => format!(", {}", beside.display()),
             Err(_) => String::new(),
         };
         format!(
-            "slean would have left this module as it was, and wrongly: built again, {how}. (Each build looks at a few of those that it leaves.) \
-             This module is right now. Others may not be: please run `lake clean`, and build again.\n\
-             Please send us {}{beside}: https://github.com/vjeux/slean/issues",
+            "slean would have left `{name}` as it was, and wrongly: built again, {how} ({}{beside}).",
             own.display()
         )
     }
@@ -805,7 +822,7 @@ impl Another {
     /// Whether the module, which `making` has just made, comes out so each time that it's made of the same: twice more, once in a process of its own and once as the build
     /// runs any other. One that comes out in several ways by itself (its tasks race, say) shows nothing: what it was left as is as right as any other of them. `rel` is
     /// its source, as its messages name it.
-    pub(crate) fn is_each_time(
+    fn is_each_time(
         &self,
         making: &crate::build::native_slean::Making,
         rel: &lean_types::init::system::file_path::FilePath,
@@ -842,6 +859,9 @@ fn decided(
     args: &[Obj],
 ) -> Result<By, String> {
     let again = |why: &str| Err(why.to_string());
+    if kept.finds != finds::last(jm) {
+        return again("since its last run a module was found that had stayed wrongly");
+    }
     let Some(Asked {
         time,
         given: was,

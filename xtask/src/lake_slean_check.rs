@@ -50,6 +50,8 @@ mod late_modules;
 mod leanc_commands;
 mod left_tasks;
 #[cfg(target_os = "linux")]
+mod left_wrongly;
+#[cfg(target_os = "linux")]
 mod linked_beside;
 #[cfg(unix)]
 mod linked_code;
@@ -8254,6 +8256,21 @@ fn step_172(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 173 of [`run`].
+#[cfg(target_os = "linux")]
+fn step_173(check: &Check) -> Result<(), String> {
+    // 173. A module that would have stayed as it was, and wrongly (spec 043 FR34): see [`left_wrongly`].
+    let dir = check.scratch.join("left-wrongly");
+    let wrong = left_wrongly::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        173,
+        "where a module turns out to have stayed wrongly, all that stayed is built, by whatever command (spec 043 FR34)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 98 of [`run`].
 fn step_98(check: &Check) -> Result<(), String> {
     let scratch = &check.scratch;
@@ -8839,6 +8856,8 @@ const STEPS: &[Step] = &[
     (170, step_170),
     (171, step_171),
     (172, step_172),
+    #[cfg(target_os = "linux")]
+    (173, step_173),
     #[cfg(target_os = "linux")]
     (166, step_166),
     (131, step_131),
