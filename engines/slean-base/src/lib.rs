@@ -34,6 +34,7 @@ pub mod fsgate;
 pub mod hash;
 /// spec 001 FR5: which of the engine's numbers are heartbeats.
 pub mod heartbeats;
+pub mod imported;
 /// spec 002 FR41: JSON as Lean reads and writes it.
 pub mod install;
 pub mod json;

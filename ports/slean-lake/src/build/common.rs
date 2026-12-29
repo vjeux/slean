@@ -1432,7 +1432,9 @@ pub(crate) fn build_action_when(
         }
         return Err(m.log.error("target is out-of-date and needs to be rebuilt"));
     }
-    let start = slean_rt::io::mono_ms();
+    // (without what this thread waits in the middle)
+    let now = || slean_rt::io::mono_ms().saturating_sub(super::lake_workers::waited_ms());
+    let start = now();
     let r = slean_rt::runs::until_traced(|| {
         let ini = m.log.pos();
         let a = match goes {
@@ -1449,7 +1451,7 @@ pub(crate) fn build_action_when(
             .io(crate::util::io::remove_file_if_exists(&no_build_file))?;
         Ok(a)
     });
-    m.add_build_time(slean_rt::io::mono_ms().saturating_sub(start));
+    m.add_build_time(now().saturating_sub(start));
     r
 }
 

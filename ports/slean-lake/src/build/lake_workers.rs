@@ -7,16 +7,19 @@
 //! the request needs, an option changes the process: native plugins run in processes of their own,
 //! spec 044 FR12), dies or answers what is not an answer leaves the module to `lean` spawned as
 //! before. Lake's output is the same either way. A module's `lean` also runs in a lane of the
-//! machine's, which the builds running on it share (spec 031 FR104, [`machine_lanes`]).
+//! machine's, which the builds running on it share (spec 031 FR104, [`machine_lanes`]), and begins
+//! once there's room for it (FR147, [`room`]).
 
 #![forbid(unsafe_code)]
 
 use slean_base::sync::{Condvar, Mutex};
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 #[path = "machine_lanes.rs"]
 mod machine_lanes;
+#[path = "room.rs"]
+mod room;
 #[path = "schedule.rs"]
 pub mod schedule;
 
@@ -32,24 +35,59 @@ pub struct Ran {
 static ENDING: AtomicBool = AtomicBool::new(false);
 
 /// spec 031 FR125: the processes running the build's modules, by id: its workers, and each `lean`
-/// it runs itself.
-static MODULE_PROCESSES: Mutex<BTreeSet<u32>> = Mutex::new(BTreeSet::new());
+/// it runs itself; which of the two each is.
+static MODULE_PROCESSES: Mutex<BTreeMap<u32, For>> = Mutex::new(BTreeMap::new());
+
+/// What one of [`MODULE_PROCESSES`] is for.
+#[derive(PartialEq, Eq)]
+enum For {
+    /// Modules, one after the other and beside one another.
+    Many,
+    /// One module, whose `lean` says in this file what its imports hold (spec 031 FR147); one that can't say it has none.
+    One(Option<std::path::PathBuf>),
+}
 
 /// One of [`MODULE_PROCESSES`], until it was waited for.
 pub(crate) struct ModuleProcess(u32);
 
 impl ModuleProcess {
-    pub(crate) fn new(pid: u32) -> ModuleProcess {
+    /// A worker.
+    fn worker(pid: u32) -> ModuleProcess {
+        ModuleProcess::new(pid, For::Many)
+    }
+
+    /// The `lean` of the module that this thread is at, which says in the file `asked` what its imports hold.
+    pub(crate) fn of_one(pid: u32, asked: Option<&std::path::Path>) -> ModuleProcess {
+        let its = ModuleProcess::new(pid, For::One(asked.map(Into::into)));
+        let imports = IMPORTS
+            .get()
+            .map_or("nobody knows how many".into(), |n| n.to_string());
+        slean_base::logln!(
+            "lake-worker",
+            "{pid}: a module's own process begins, with {imports} imports besides Lean's own"
+        );
+        if let Some(module) = AT.get() {
+            with_room(|room| room.is_apart(module, pid));
+        }
+        its
+    }
+
+    fn new(pid: u32, whose: For) -> ModuleProcess {
         let mut all = MODULE_PROCESSES.lock().unwrap_or_else(|e| e.into_inner());
-        all.insert(pid);
+        all.insert(pid, whose);
         ModuleProcess(pid)
     }
 }
 
 impl Drop for ModuleProcess {
     fn drop(&mut self) {
-        let mut all = MODULE_PROCESSES.lock().unwrap_or_else(|e| e.into_inner());
-        all.remove(&self.0);
+        let all = || MODULE_PROCESSES.lock().unwrap_or_else(|e| e.into_inner());
+        let is_one_s = all().get(&self.0).is_some_and(|whose| *whose != For::Many);
+        if is_one_s {
+            // (one that was quick has said what its imports hold, and nobody has read it)
+            looks();
+        }
+        all().remove(&self.0);
     }
 }
 
@@ -78,9 +116,10 @@ pub fn abandon() {
     use nix::sys::signal::{Signal, kill};
     ENDING.store(true, Ordering::Release);
     let all = MODULE_PROCESSES.lock().unwrap_or_else(|e| e.into_inner());
-    for &pid in all.iter() {
+    for &pid in all.keys() {
         let _ = kill(nix::unistd::Pid::from_raw(pid as i32), Signal::SIGKILL);
     }
+    SLOT_FREED[Kind::Lean as usize].notify_all();
 }
 
 /// Whether the calling thread is to start nothing more: the build ends, and doesn't wait for what this thread does (spec 044
@@ -298,6 +337,8 @@ struct Slots {
     /// The askers waiting: their priority ([`schedule::current`], 0 for other processes than
     /// modules' `lean`) and turn, the highest priority first, the earliest turn among equals.
     waiting: std::collections::BinaryHeap<(u32, std::cmp::Reverse<u64>)>,
+    /// spec 031 FR147: what the build's modules take, once there was one.
+    room: Option<room::Room>,
 }
 
 /// spec 031 FR66: the kinds of the build's external processes, each with slots of its own.
@@ -310,12 +351,11 @@ pub enum Kind {
 }
 
 impl Kind {
-    /// The kind of a process running `cmd`.
+    /// The kind of a process running `cmd`, a program that Lake names with the system's suffix for one (`lean.exe`).
     pub fn of(cmd: &str) -> Kind {
-        if std::path::Path::new(cmd).file_name() == Some(std::ffi::OsStr::new("lean")) {
-            Kind::Lean
-        } else {
-            Kind::Other
+        match slean_rt::io::tool_named(cmd.as_ref(), &["lean"]) {
+            Some(_) => Kind::Lean,
+            None => Kind::Other,
         }
     }
 
@@ -337,6 +377,7 @@ static SLOTS: [Mutex<Slots>; 2] = [
         made_less: 0,
         ended: 0,
         waiting: std::collections::BinaryHeap::new(),
+        room: None,
     }),
     Mutex::new(Slots {
         next: 0,
@@ -346,8 +387,10 @@ static SLOTS: [Mutex<Slots>; 2] = [
         made_less: 0,
         ended: 0,
         waiting: std::collections::BinaryHeap::new(),
+        room: None,
     }),
 ];
+/// One of a kind's slots is free, or for a module's `lean` there may be room.
 static SLOT_FREED: [Condvar; 2] = [Condvar::new(), Condvar::new()];
 
 /// Who asks for a slot.
@@ -375,11 +418,153 @@ impl Asker {
 }
 
 /// spec 031 FR66: one of the build's slots of a kind, until dropped, and for a module's `lean` a
-/// lane of the machine's, which the builds running on it share (spec 031 FR104).
+/// lane of the machine's, which the builds running on it share (spec 031 FR104), and room for it
+/// (FR147).
 struct Slot {
     kind: Kind,
     asker: Asker,
     lane: Option<machine_lanes::Lane<'static>>,
+    /// Its number in [`Slots::room`].
+    module: Option<u64>,
+}
+
+thread_local! {
+    /// The number of the module that this thread runs ([`Slot::module`]).
+    static AT: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
+    /// How many modules besides those of Lean's library the module imports whose `lean` this thread runs next, where that's known ([`with_imports`]).
+    static IMPORTS: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
+    /// How long this thread has waited in the middle of modules ([`goes_apart`]).
+    static WAITED: std::cell::Cell<std::time::Duration> = const { std::cell::Cell::new(std::time::Duration::ZERO) };
+}
+
+/// How many milliseconds this thread has waited, in the middle of what it does, until others had ended: the time that a module took is without them.
+pub(crate) fn waited_ms() -> u64 {
+    WAITED.get().as_millis() as u64
+}
+
+/// Runs `f`, which runs the `lean` of a module that imports `n` modules besides those of Lean's library.
+pub(crate) fn with_imports<R>(n: u64, f: impl FnOnce() -> R) -> R {
+    let _those = slean_base::scoped::set(&IMPORTS, Some(n));
+    f()
+}
+
+/// `f` of [`Slots::room`], once it was looked at what the build's processes hold now.
+fn with_room<R>(f: impl FnOnce(&mut room::Room) -> R) -> R {
+    let slots = &SLOTS[Kind::Lean as usize];
+    let mut slots = slots.lock().unwrap_or_else(|e| e.into_inner());
+    let room = slots.room.get_or_insert_with(|| room::Room::new(count()));
+    room.looks(held(), own_of, says);
+    f(room)
+}
+
+/// spec 031 FR147: looks at what the processes of modules' own hold now, if there are any. For whoever comes by time and again while the build goes on, as Lake's monitor
+/// does ten times a second: what a process held nobody can ask once it's gone, and modules may begin and end too seldom to see it.
+pub(crate) fn looks() {
+    let slots = &SLOTS[Kind::Lean as usize];
+    let mut slots = slots.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(room) = slots.room.as_mut().filter(|room| room.has_any_apart()) {
+        room.looks(held(), own_of, says);
+    }
+}
+
+/// What the `lean` of one module that's the process `pid` has said by now of its imports.
+fn says(pid: u32) -> slean_base::imported::Said {
+    use slean_base::imported::Said;
+    let all = MODULE_PROCESSES.lock().unwrap_or_else(|e| e.into_inner());
+    let said = match all.get(&pid) {
+        Some(For::One(Some(asked))) => slean_base::imported::said(asked),
+        Some(_) => Said::Never,
+        // (it's gone)
+        None => Said::NotYet,
+    };
+    if let Said::Is(there) = said {
+        slean_base::logln!(
+            "lake-worker",
+            "{pid}: its {} imports are there: {} MiB",
+            there.modules,
+            there.own >> 20
+        );
+    }
+    said
+}
+
+/// What the machine has available for the build.
+#[cfg(not(test))]
+fn available() -> u64 {
+    slean_base::mem::available()
+}
+
+/// The same for the tests, whose modules hold nothing: without end, unless one says otherwise.
+#[cfg(test)]
+pub static AVAILABLE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(u64::MAX);
+
+#[cfg(test)]
+fn available() -> u64 {
+    AVAILABLE.load(Ordering::SeqCst)
+}
+
+/// spec 031 FR147: waits until it's the turn of the module of this number, and it `goes`. What others on the machine give back nobody tells, so the one whose turn it is
+/// asks again and again.
+fn waits_for_room(module: u64, what: &str, goes: impl Fn() -> bool) {
+    slean_base::logln!("lake-worker", "{what} waits for room");
+    let (slots, freed) = (
+        &SLOTS[Kind::Lean as usize],
+        &SLOT_FREED[Kind::Lean as usize],
+    );
+    let is_later = |s: &mut Slots| {
+        let is_next = s.room.as_ref().is_none_or(|room| room.is_next(module));
+        !is_next && !starts_nothing()
+    };
+    let mut s = slots.lock().unwrap_or_else(|e| e.into_inner());
+    let mut to_hear = false;
+    loop {
+        drop(freed.wait_while(s, is_later));
+        if goes() {
+            break;
+        }
+        s = slots.lock().unwrap_or_else(|e| e.into_inner());
+        // (one that waited for room and waits to hear something by now is before nobody any more: who's next then sleeps)
+        let hears = s.room.as_ref().is_some_and(|room| room.is_to_hear(module));
+        if std::mem::replace(&mut to_hear, hears) != hears {
+            freed.notify_all();
+        }
+        s = machine_lanes::a_moment(s, freed);
+    }
+    // (it's the next one's turn)
+    freed.notify_all();
+}
+
+/// spec 031 FR147: the module that this thread is at goes on in a `lean` of its own, which is about to start: once there's room for that. The `lean` of a job that holds a
+/// worker which the modules at work may need to end goes at once: it would wait for them, and they for it.
+pub(crate) fn goes_apart() {
+    let Some(module) = AT.get() else {
+        return;
+    };
+    let must = BEGAN.get().is_some_and(|b| b.waits_for_jobs_alone);
+    let imports = IMPORTS.get();
+    let goes = || {
+        with_room(|room| {
+            if starts_nothing() {
+                room.ends(module);
+                return true;
+            }
+            if must {
+                room.has_gone_apart(module, imports);
+                return true;
+            }
+            room.goes_apart(module, imports, available)
+        })
+    };
+    if !goes() {
+        let since = std::time::Instant::now();
+        let waits = || waits_for_room(module, "a module's own process", goes);
+        match modules::is_at_one() {
+            true => slean_base::desks::rests(waits),
+            false => waits(),
+        }
+        WAITED.set(WAITED.get() + since.elapsed());
+    }
+    wait_if_ending();
 }
 
 impl Slot {
@@ -431,13 +616,46 @@ impl Slot {
             Kind::Lean => asker.waits(|| machine().map(|m| m.acquire())),
             Kind::Other => None,
         };
-        Slot { kind, asker, lane }
+        let module = (kind == Kind::Lean).then(|| {
+            let begins = |room: &mut room::Room, module| {
+                if starts_nothing() {
+                    // (it never does: nobody is to wait for it)
+                    room.ends(module);
+                    return true;
+                }
+                if holds_worker {
+                    room.has_begun(module);
+                    return true;
+                }
+                room.begins(module, available)
+            };
+            let (module, begun) = with_room(|room| {
+                let module = room.comes();
+                (module, begins(room, module))
+            });
+            if !begun {
+                let goes = || with_room(|room| begins(room, module));
+                asker.waits(|| waits_for_room(module, "a module", goes));
+            }
+            AT.set(Some(module));
+            module
+        });
+        Slot {
+            kind,
+            asker,
+            lane,
+            module,
+        }
     }
 }
 
 impl Drop for Slot {
     fn drop(&mut self) {
-        // The lane first: the slot's next holder asks for one.
+        // The room and the lane first: the slot's next holder asks for them.
+        if let Some(module) = self.module {
+            AT.set(None);
+            with_room(|room| room.ends(module));
+        }
         drop(self.lane.take());
         let mut s = SLOTS[self.kind as usize]
             .lock()
@@ -497,6 +715,13 @@ pub(crate) fn with_slot<R>(kind: Kind, f: impl FnOnce() -> R) -> R {
         };
         f()
     })
+}
+
+/// [`with_slot`] for the `lean` of a job that holds a worker which the queued tasks need.
+#[cfg(test)]
+pub fn with_the_slot_of_a_worker<R>(f: impl FnOnce() -> R) -> R {
+    let _slot = Slot::take(Kind::Lean, 0, Asker::Job { holds_worker: true });
+    f()
 }
 
 /// How it was as a module got its slot.
@@ -572,23 +797,19 @@ pub fn at_most() -> u64 {
 }
 
 /// spec 031 FR104: the machine's lanes, which this build shares with the slean builds running
-/// beside it ([`machine_lanes`]): [`machine_count`] of them, the builds registered under
+/// beside it ([`machine_lanes`]): one for each processor, the builds registered under
 /// in a cache of their own ([`slean_base::Cache::Lanes`]); `None` for a user without a home. Tests register in a
-/// directory of their own, with memory without end (admitting every lane).
+/// directory of their own.
 fn machine() -> Option<&'static machine_lanes::MachineLanes> {
     static MACHINE: slean_base::sync::OnceLock<Option<machine_lanes::MachineLanes>> =
         slean_base::sync::OnceLock::new();
     MACHINE
         .get_or_init(|| {
             #[cfg(not(test))]
-            let (dir, available): (_, fn() -> u64) =
-                (slean_base::Cache::Lanes.dir()?, slean_base::mem::available);
+            let dir = slean_base::Cache::Lanes.dir()?;
             #[cfg(test)]
-            let (dir, available): (_, fn() -> u64) = (
-                std::env::temp_dir().join(format!("slean-lake-lanes-{}", std::process::id())),
-                || u64::MAX,
-            );
-            machine_lanes::MachineLanes::open(&dir, machine_count(), available)
+            let dir = std::env::temp_dir().join(format!("slean-lake-lanes-{}", std::process::id()));
+            machine_lanes::MachineLanes::open(&dir, slean_base::concurrency::processors())
         })
         .as_ref()
 }
@@ -608,65 +829,65 @@ pub fn threads() -> usize {
     slean_base::concurrency::budget()
 }
 
-/// spec 010 FR58: what a build's modules hold, measured on cold builds of Mathlib. The imports
-/// every session shares are there however many modules run, and so are the imports a worker
-/// process holds again once a build passes its budget (spec 044 FR35); together they are most
-/// of a small machine's peak, which the files running at once only add to. The count leaves
-/// 7.5 GiB for that shared part and 1.7 GiB for each module past it, and a machine never gets
-/// fewer than one module for each 4 GiB, which is what it got before. Sixteen GB then runs four
-/// files at once and 32 GB thirteen. Counting 4 GiB a module alone ran seven files at once on
-/// a 32 GB machine with sixteen cores; counting five files into 16 GB put its peak a little
-/// past what such a machine can give a build.
-const MODULE_MEMORY: slean_base::concurrency::WorkersMemory =
-    slean_base::concurrency::WorkersMemory {
-        shared: 15 << 29,
-        each: 1740 << 20,
-        never_fewer_than_one_per: 4 << 30,
-    };
-
-/// How many modules a build runs at once in its workers: as many as the process's thread budget
-/// and its memory's room for [`MODULE_MEMORY`] allow (spec 010 FR58); its workers are
+/// How many modules a build runs at once at most: the process's thread budget (spec 010 FR58);
+/// whether there's memory for as many is asked as each begins ([`room`]). Its workers are
 /// `ceil(count / AT_ONCE)`.
 pub fn count() -> usize {
-    slean_base::concurrency::capacity_sharing(usize::MAX, MODULE_MEMORY)
+    threads()
 }
 
-/// spec 031 FR104: the machine's lanes, the same for every build on it: one per processor, and at
-/// most what its memory holds by [`MODULE_MEMORY`] (spec 010 FR58).
-pub fn machine_count() -> usize {
-    slean_base::concurrency::machine_capacity_sharing(MODULE_MEMORY)
-}
-
-/// spec 044 FR35: the build's memory budget (MiB): half the machine's memory (its cgroup's limit
-/// when less), at least 4 GiB, shared by the Lake process's own sessions and its workers. A module
-/// runs as a session of the Lake process while the two hold less ([`build_anon_mib`]); a worker
-/// gets, as it starts, what they leave ([`worker_budget_mib`]). Each had half the machine before:
-/// a Lake process grown to its half started workers budgeted for the other half, and filled the
-/// machine (an OpenAI BSD build: 140 GiB resident and 98 GiB swapped out on a 313 GiB host).
+/// spec 044 FR35: how much this process and its workers may hold (MiB) for a module to run in this one: half the machine's memory (its cgroup's limit
+/// when less). What it holds is there until the build ends; a worker can be replaced. So past that a module runs in a worker, which gets a part of what's left
+/// ([`worker_budget_mib`]).
 pub fn build_budget_mib() -> u64 {
-    (mem_total_mib() / 2).max(4096)
+    mem_total_mib() / 2
 }
 
-/// spec 044 FR35: the anonymous memory, resident or swapped out (MiB), the Lake process and the
-/// processes running its modules hold ([`MODULE_PROCESSES`]: its workers, each `lean` of its own).
+/// spec 044 FR35: the anonymous memory, resident or swapped out (MiB), the Lake process and its
+/// workers hold. (What a `lean` of a module's own holds goes with that module, and there's room for it before it starts: spec 031
+/// FR147. Another worker, with its imports, would only take more.)
 pub fn build_anon_mib() -> u64 {
-    let all: Vec<u32> = {
+    held().own >> 20
+}
+
+/// What this process holds, its workers' own memory with it.
+fn held() -> room::Holds {
+    let workers: Vec<u32> = {
         let all = MODULE_PROCESSES.lock().unwrap_or_else(|e| e.into_inner());
-        all.iter().copied().collect()
+        let workers = all.iter().filter(|(_, whose)| *whose == &For::Many);
+        workers.map(|(pid, _)| *pid).collect()
     };
-    let of = |pid| slean_base::mem::held_by(pid).map(|h| h.own);
-    let held: u64 = all.into_iter().filter_map(of).sum();
-    (slean_base::mem::held().own + held) >> 20
+    let holds = slean_base::mem::held();
+    room::Holds {
+        own: holds.own + workers.into_iter().filter_map(own_of).sum::<u64>(),
+        files: holds.resident.saturating_sub(holds.own),
+        most: holds.most,
+    }
+}
+
+/// What the process `pid` holds of its own, in bytes, `None` once it's gone.
+fn own_of(pid: u32) -> Option<u64> {
+    slean_base::mem::held_by(pid).map(|holds| holds.own)
 }
 
 /// spec 044 FR35: the anonymous memory (MiB) past which a worker starting now retires after an
-/// answer: what the build's `budget` leaves past what is `held` ([`build_anon_mib`]), shared
-/// among the `slots` workers left to start, at least 4 GiB (a worker holds up to
-/// [`AT_ONCE`] modules' sessions and what ended sessions left, spec 044 OQ2);
-/// `SLEAN_TUNE=lake-worker-rss-mib` sets it.
-pub fn worker_budget_mib(budget: u64, held: u64, slots: usize) -> u64 {
+/// answer: its part, among the `slots` workers left to start, of what's `available` beside what `others` are still to take. (Where that's less than its
+/// imports take, it retires after its first module, as a `lean` of the module's own would end.) `SLEAN_TUNE=lake-worker-rss-mib` sets it.
+pub fn worker_budget_mib(available: u64, others: u64, slots: usize) -> u64 {
     slean_base::tune::<u64>("lake-worker-rss-mib")
-        .unwrap_or_else(|| (budget.saturating_sub(held) / slots.max(1) as u64).max(4096))
+        .unwrap_or_else(|| available.saturating_sub(others) / slots.max(1) as u64)
+}
+
+/// [`worker_budget_mib`] now: what others are still to take is what one more module needs, and this process's own up to its half.
+fn next_worker_s_budget_mib(slots: usize) -> u64 {
+    let needs = with_room(|room| room.needs(None)) >> 20;
+    let own = build_budget_mib().saturating_sub(build_anon_mib());
+    worker_budget_mib(available() >> 20, own + needs, slots)
+}
+
+/// Whether there's room for another worker that has `own` bytes of its own once it has imported, and for one more module.
+fn is_room_for(own: u64) -> bool {
+    available() >= with_room(|room| room.needs(None)).saturating_add(own)
 }
 
 /// The machine's memory in MiB (or the process's cgroup limit when less).
@@ -851,6 +1072,8 @@ mod muxed {
         /// worker's answers any more.
         pending: Mutex<Option<HashMap<u64, mpsc::Sender<Exchange>>>>,
         in_flight: AtomicUsize,
+        /// It has answered.
+        answered: AtomicBool,
         /// It retires or broke: no more requests.
         draining: AtomicBool,
     }
@@ -861,6 +1084,8 @@ mod muxed {
         workers: Vec<Arc<Muxed>>,
         /// One is being started.
         one_comes: bool,
+        /// How many bytes one had of its own as it had answered for the first time.
+        first: u64,
         next_id: u64,
         unavailable: bool,
     }
@@ -934,6 +1159,12 @@ mod muxed {
             Exchange::Ran(ran, retire) => {
                 if retire {
                     w.draining.store(true, Ordering::Release);
+                }
+                if !w.answered.swap(true, Ordering::AcqRel) {
+                    let own = super::own_of(lock(&w.child).id());
+                    if let Some(pool) = lock(&POOL).as_mut() {
+                        pool.first = own.unwrap_or(pool.first);
+                    }
                 }
                 Some(ran)
             }
@@ -1010,12 +1241,10 @@ mod muxed {
                 .iter()
                 .filter(|w| !w.draining.load(Ordering::Acquire))
                 .count();
-            if live < max_workers && !pool.one_comes {
-                let budget = super::worker_budget_mib(
-                    super::build_budget_mib(),
-                    super::build_anon_mib(),
-                    max_workers - live,
-                );
+            // (one that retires has its memory until it ends: where there's no room for the next one beside it, that one waits)
+            let fits = live == pool.workers.len() || super::is_room_for(pool.first);
+            if live < max_workers && !pool.one_comes && fits {
+                let budget = super::next_worker_s_budget_mib(max_workers - live);
                 // (without the lock: `slean_base::thread::with_room`)
                 pool.one_comes = true;
                 drop(g);
@@ -1094,11 +1323,12 @@ mod muxed {
             return None;
         }
         let w = Arc::new(Muxed {
-            running: Mutex::new(Some(super::ModuleProcess::new(child.id()))),
+            running: Mutex::new(Some(super::ModuleProcess::worker(child.id()))),
             child: Mutex::new(child),
             stdin: Mutex::new(Some(stdin)),
             pending: Mutex::new(Some(HashMap::new())),
             in_flight: AtomicUsize::new(0),
+            answered: AtomicBool::new(false),
             draining: AtomicBool::new(false),
         });
         let r = w.clone();

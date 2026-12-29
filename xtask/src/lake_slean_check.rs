@@ -40,6 +40,7 @@ mod from_below;
 mod git_answers;
 mod gone_directory;
 mod imports_again;
+mod imports_said;
 #[cfg(target_os = "linux")]
 mod killed_build;
 #[cfg(unix)]
@@ -8227,6 +8228,20 @@ fn step_170(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 174 of [`run`].
+fn step_174(check: &Check) -> Result<(), String> {
+    // 174. Modules whose `lean`s are processes of their own (spec 031 FR147): see [`imports_said`].
+    let dir = check.scratch.join("imports-said");
+    let wrong = imports_said::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        174,
+        "a module's own process says what its imports hold, and a second one waits for that (spec 031 FR147)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 171 of [`run`].
 fn step_171(check: &Check) -> Result<(), String> {
     // 171. A module above an edit whose program asks where something lies, once that lies elsewhere (spec 043 FR34): see [`elsewhere`].
@@ -8856,6 +8871,7 @@ const STEPS: &[Step] = &[
     (170, step_170),
     (171, step_171),
     (172, step_172),
+    (174, step_174),
     #[cfg(target_os = "linux")]
     (173, step_173),
     #[cfg(target_os = "linux")]

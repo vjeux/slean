@@ -372,12 +372,20 @@ pub(crate) struct Making {
     refused: OnceLock<()>,
 }
 
-/// A command: the program, its arguments, and the variables that it's given.
-type By = (String, Vec<String>, Vec<(String, String)>);
+/// A command: the program, its arguments, and the variables that it's given; and how many modules besides those of Lean's library it imports.
+type By = (String, Vec<String>, Vec<(String, String)>, u64);
 
 /// The directories in which this process has looked for what builds that were stopped have left ([`slean_pack::made_of::clear`]).
 static CLEARED: slean_base::sync::Mutex<std::collections::BTreeSet<PathBuf>> =
     slean_base::sync::Mutex::new(std::collections::BTreeSet::new());
+
+/// Removes what builds that were stopped have left in the directory `dir`, once in this process.
+pub(crate) fn clear_once(dir: &Path) {
+    let mut cleared = CLEARED.lock().unwrap_or_else(|e| e.into_inner());
+    if cleared.insert(dir.to_owned()) {
+        slean_pack::made_of::clear(dir);
+    }
+}
 
 impl Making {
     pub(crate) fn of(m: &Obj) -> Making {
@@ -385,10 +393,7 @@ impl Making {
         let made = slean_base::replace::beside(&own);
         let setup = OnceLock::new();
         if let Some(dir) = own.parent() {
-            let mut cleared = CLEARED.lock().unwrap_or_else(|e| e.into_inner());
-            if cleared.insert(dir.to_owned()) {
-                slean_pack::made_of::clear(dir);
-            }
+            clear_once(dir);
         }
         Making {
             made,
@@ -401,7 +406,7 @@ impl Making {
 
     /// The module made once more as this one was, under another name; none where nobody knows by what it was made.
     pub(crate) fn again(&self) -> Option<Making> {
-        let (lean, args, env) = self.by()?;
+        let ((lean, args, env), imports) = self.by()?;
         let made = slean_base::replace::beside(&self.own);
         let its = |(name, value): &(String, String)| match name
             == slean_base::env::SLEAN_INTERNAL_MADE_AT.name
@@ -410,7 +415,7 @@ impl Making {
             false => Some((name.clone(), value.clone())),
         };
         let env = env.iter().map(its).collect::<Option<Vec<_>>>()?;
-        let by = (lean.to_string(), args.to_vec(), env);
+        let by = (lean.to_string(), args.to_vec(), env, imports);
         Some(Making {
             made,
             own: self.own.clone(),
@@ -420,18 +425,23 @@ impl Making {
         })
     }
 
-    /// It's made by the program `lean`, with the arguments `args` and the variables `env`.
-    pub(crate) fn is_run_by(&self, lean: &str, args: &[String], env: &[(&str, String)]) {
+    /// It's made by the program `lean`, with the arguments `args` and the variables `env`, and imports so many modules besides those of Lean's library.
+    pub(crate) fn is_run_by(
+        &self,
+        (lean, args, env): (&str, &[String], &[(&str, String)]),
+        imports: u64,
+    ) {
         let env = env
             .iter()
             .map(|(name, value)| (name.to_string(), value.clone()));
-        let _ = (self.by).set((lean.to_string(), args.to_vec(), env.collect()));
+        let _ = (self.by).set((lean.to_string(), args.to_vec(), env.collect(), imports));
     }
 
-    /// By what it's made.
-    pub(crate) fn by(&self) -> Option<(&str, &[String], &[(String, String)])> {
-        let (lean, args, env) = self.by.get()?;
-        Some((lean, args, env))
+    /// By what it's made, and how many modules it imports.
+    #[allow(clippy::type_complexity)]
+    pub(crate) fn by(&self) -> Option<((&str, &[String], &[(String, String)]), u64)> {
+        let (lean, args, env, imports) = self.by.get()?;
+        Some(((lean, args, env), *imports))
     }
 
     /// `lean` is given a setup file with the text `setup`.

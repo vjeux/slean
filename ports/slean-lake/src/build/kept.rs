@@ -976,15 +976,17 @@ fn asked_again(
 
 /// The variable `name` as a module's `lean` would have it.
 fn variable(jm: &JobM<'_>, name: &std::ffi::OsStr) -> Option<std::ffi::OsString> {
-    use slean_base::env::{SLEAN_INTERNAL_C_IN_SLEAN, SLEAN_INTERNAL_MADE_AT};
+    use slean_base::env::{
+        SLEAN_INTERNAL_C_IN_SLEAN, SLEAN_INTERNAL_IMPORTED, SLEAN_INTERNAL_MADE_AT,
+    };
     match name.to_str()? {
         "LEAN_PATH" => {
             let path = crate::config::workspace::lean_path(field(jm.ctx, 1));
             Some(crate::util::native_lib::search_path_string(&path).into())
         }
         name if name == SLEAN_INTERNAL_C_IN_SLEAN.name => Some("1".into()),
-        // (another one each time)
-        name if name == SLEAN_INTERNAL_MADE_AT.name => None,
+        // (others each time)
+        name if [SLEAN_INTERNAL_MADE_AT.name, SLEAN_INTERNAL_IMPORTED.name].contains(&name) => None,
         name => crate::config::install_path::get_env(name).map(Into::into),
     }
 }

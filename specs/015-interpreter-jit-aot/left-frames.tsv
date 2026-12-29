@@ -21,6 +21,7 @@ slean-os	lend	Back	drop	refused	the thread lends its frames to others (`slean_os
 slean-os	lend	In	drop	refused	inside of a piece of work, which counts as holding something
 slean-os	lend	Lends	drop	refused	the thread lends its frames to others (`slean_os::lend::lent_above`)
 slean-base	fsgate	Closed	drop	apart	around a whole run, or a wait
+slean-base	imported	Asked	drop	apart	around slean's own work with files
 slean-base	json	Tree	drop	memory	what is in the value, one after another
 slean-base	regions	Kept	drop	memory	a cache, or what one keeps
 slean-base	regions	Own	drop	thread	given back when the thread ends
@@ -154,7 +155,10 @@ slean-lake	build::native_slean	Making	drop	apart	Lake's own work around a build'
 slean-lake	cdn	Filling	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	cdn	Prefetching	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	build::ahead	AT	thread-local	apart	set around slean's own work alone
+slean-lake	build::lake_workers	AT	thread-local	apart	set around slean's own work alone
 slean-lake	build::lake_workers	BEGAN	thread-local	apart	set around slean's own work alone
+slean-lake	build::lake_workers	IMPORTS	thread-local	apart	set around slean's own work alone
+slean-lake	build::lake_workers	WAITED	thread-local	apart	set around slean's own work alone
 slean-lake	build::lake_workers::modules	SLOT	thread-local	apart	set around slean's own work alone
 slean-lake	build::lake_workers::schedule	CURRENT	thread-local	apart	set around slean's own work alone
 slean-lake	lake_main	INITIALIZING	thread-local	apart	set around slean's own work alone

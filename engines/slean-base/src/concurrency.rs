@@ -1,8 +1,7 @@
 //! spec 010 FR58: how many threads this process has for its work: `-j`, `LEAN_NUM_THREADS`, or the processors. Who gets which work, and who waits
 //! for whom, is [`crate::desks`]'s; no caller asks here for a number of its own.
 //!
-//! What still does, until its owner has moved it over: Lake's modules ([`capacity_sharing`]), an install's files ([`acquire_for_work`]),
-//! and the theorems checked ahead ([`share`], [`idle`]).
+//! What still does, until its owner has moved it over: an install's files ([`acquire_for_work`]), and the theorems checked ahead ([`share`], [`idle`]).
 
 use crate::desks;
 use crate::sync::OnceLock;
@@ -73,53 +72,6 @@ pub fn idle(of: usize) -> Option<usize> {
     let load = std::fs::read_to_string("/proc/loadavg").ok()?;
     let runnable = load.split_whitespace().nth(3)?.split('/').next()?;
     Some(of.saturating_sub(runnable.parse().ok()?))
-}
-
-/// How many workers `items` items of work get at most, each holding `bytes_per_worker` bytes (0:
-/// threads alone count): the process's threads, the items and what the process's memory holds (its
-/// total, slean-base's `mem::total`: the workers' own memory is part of what is used once they
-/// run, so the room left now would count them twice), at least 1. For Lake's module workers, whose admission the machine's lanes check against the room left
-/// (spec 031 FR104).
-pub fn capacity(items: usize, bytes_per_worker: u64) -> usize {
-    let mut n = budget().min(items);
-    if bytes_per_worker > 0 {
-        n = n.min(usize::try_from(crate::mem::total() / bytes_per_worker).unwrap_or(usize::MAX));
-    }
-    n.max(1)
-}
-
-/// The memory workers hold together where part of it is the same for however many run (Lake's
-/// module workers: the imports every session shares, spec 010 FR58): `shared` bytes once, `each`
-/// bytes for every worker past them, and never fewer workers than one for each
-/// `never_fewer_than_one_per` bytes, so that a small machine loses nothing to the shared part.
-#[derive(Clone, Copy)]
-pub struct WorkersMemory {
-    pub shared: u64,
-    pub each: u64,
-    pub never_fewer_than_one_per: u64,
-}
-
-impl WorkersMemory {
-    /// How many workers `total` bytes hold, by this memory alone (it may be none).
-    fn room(self, total: u64) -> usize {
-        let past_shared = total.saturating_sub(self.shared) / self.each.max(1);
-        let floor = total / self.never_fewer_than_one_per.max(1);
-        usize::try_from(past_shared.max(floor)).unwrap_or(usize::MAX)
-    }
-}
-
-/// [`capacity`] for workers whose memory is part shared ([`WorkersMemory`]).
-pub fn capacity_sharing(items: usize, memory: WorkersMemory) -> usize {
-    let mut n = budget().min(items);
-    n = n.min(memory.room(crate::mem::total()));
-    n.max(1)
-}
-
-/// [`machine_capacity`] for workers whose memory is part shared ([`WorkersMemory`]).
-pub fn machine_capacity_sharing(memory: WorkersMemory) -> usize {
-    let mut n = processors();
-    n = n.min(memory.room(crate::mem::total()));
-    n.max(1)
 }
 
 /// Helpers that a place has threads of its own for ([`acquire_for_work`]); their places are free again when this is dropped.
@@ -199,7 +151,6 @@ mod tests {
         desks::in_run(Some(run.clone()));
         run.keep_to(2);
         assert_eq!(threads(), (2, 2, 1));
-        assert_eq!(capacity(100, 0), 2);
         let others = crate::thread::spawn(threads).join().unwrap();
         assert_eq!(others, (6, 6, 5));
         run.keep_to(1);
@@ -211,26 +162,5 @@ mod tests {
         assert_eq!(threads(), (1, 1, 0));
         set_budget(u32::MAX as usize);
         assert_eq!(budget(), processors());
-    }
-
-    /// spec 010 FR58: workers that share part of their memory get one for each of their own
-    /// share past the shared part, and never fewer than the floor gives a small machine. The
-    /// totals are what real machines of 8 to 64 GB report (their kernel keeps about 3%), and
-    /// the memory is Lake's measured one (7.5 GiB shared, 1.7 GiB a module, one for each 4 GiB at
-    /// least).
-    #[test]
-    fn workers_sharing_memory_get_what_the_room_past_the_shared_part_holds() {
-        let m = WorkersMemory {
-            shared: 15 << 29,
-            each: 1740 << 20,
-            never_fewer_than_one_per: 4 << 30,
-        };
-        let machine = |gb: u64| m.room((gb << 30) * 97 / 100);
-        assert_eq!(machine(8), 1, "8 GB: as before");
-        assert_eq!(machine(16), 4, "16 GB");
-        assert_eq!(machine(24), 9, "24 GB");
-        assert_eq!(machine(32), 13, "32 GB");
-        assert_eq!(machine(64), 32, "64 GB");
-        assert_eq!(m.room(0), 0, "nothing holds none; the callers keep one");
     }
 }

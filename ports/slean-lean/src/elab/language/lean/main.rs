@@ -137,6 +137,11 @@ fn default_task<T: Value>(inst: &lean_types::init::prelude::Inhabited<T>) -> Sna
     )
 }
 
+/// `default : SnapshotTask SnapshotLeaf`.
+fn no_leaf() -> SnapshotTask<lean_types::lean::language::basic::SnapshotLeaf> {
+    default_task(crate::lean_globals::lean::language::basic::INST_INHABITED_SNAPSHOT_LEAF.get())
+}
+
 /// `LeanProcessingM.run act oldInputCtx?`: `act` under the context with the position of the
 /// first difference from the old input, when there is one.
 #[lean_obj::lean_export("Lean.Language.Lean.LeanProcessingM.run", erased = [0], world, boxed, red_arg(x1, x2, x3 borrowed, void), red_arg_boxed)]
@@ -1764,10 +1769,7 @@ pub fn process_process_header(
                 Ok(s) => s.into_obj(),
                 Err(e) => HeaderProcessedSnapshot::mk(
                     header_error_snapshot(e.into_obj(), ctx),
-                    default_task(
-                        crate::lean_globals::lean::language::basic::INST_INHABITED_SNAPSHOT_LEAF
-                            .get(),
-                    ),
+                    no_leaf(),
                     LOption::none(),
                 )
                 .into_obj(),
@@ -1795,9 +1797,6 @@ fn process_header_body(
     };
     use lean_types::lean::language::lean::SetupImportsResult;
     let ictx = ctx.to_processing_context().to_input_context().clone();
-    let leaf_default = || {
-        default_task(crate::lean_globals::lean::language::basic::INST_INHABITED_SNAPSHOT_LEAF.get())
-    };
     let r = Closure::cast_ref(setup_imports).apply3(
         stx.clone().into_obj(),
         ctx.to_processing_context().clone().into_obj(),
@@ -1831,6 +1830,9 @@ fn process_header_body(
     )?;
     let (header_env, msg_log) = (r.fst().clone(), r.snd().clone());
     let stop_time = mono_seconds();
+    // spec 031 FR147
+    let modules = crate::env::environment::header_ref(&header_env).module_names();
+    slean_base::imported::are_there(modules.len());
     // (what the imports took isn't counted: it goes by what's in them and by how much of it this thread did, and each
     // command's context has the count at its start)
     slean_rt::alloc::set_heartbeats(before);
@@ -1844,7 +1846,7 @@ fn process_header_body(
                 empty_traces(),
                 true,
             ),
-            leaf_default(),
+            no_leaf(),
             LOption::none(),
         ));
     }
@@ -2207,9 +2209,7 @@ pub fn process_parse_header(
             // `{ · with ictx, stx := .missing, result? := none, metaSnap := default }`
             HeaderParsedSnapshot::mk(
                 header_error_snapshot(e.into_obj(), ctx),
-                default_task(
-                    crate::lean_globals::lean::language::basic::INST_INHABITED_SNAPSHOT_LEAF.get(),
-                ),
+                no_leaf(),
                 ictx,
                 Syntax::missing(),
                 LOption::none(),

@@ -755,8 +755,11 @@ pub(crate) fn compile_lean_module_at(
             if let Some(at) = making.and_then(|making| making.made.to_str()) {
                 env.push((slean_base::env::SLEAN_INTERNAL_MADE_AT.name, at.into()));
             }
+            // spec 031 FR147
+            let imports = slean_rt::containers::tree_map::raw::size(sc.field(3));
+            let imports = imports.low_u64();
             if let Some(making) = making {
-                making.is_run_by(&s(&lean), &args, &env);
+                making.is_run_by((&s(&lean), &args, &env), imports);
             }
             let spawn_args = spawn(&s(&lean), args.clone(), env.clone());
             // spec 031 FR66: in a worker (logged as the command it stands for);
@@ -778,12 +781,13 @@ pub(crate) fn compile_lean_module_at(
                             );
                             Ok(out)
                         }
-                        None => crate::util::proc::raw_proc_in(
-                            log,
-                            &spawn_args,
-                            false,
-                            &LOption::none(),
-                        ),
+                        None => {
+                            let run = || {
+                                let nothing = LOption::none();
+                                crate::util::proc::raw_proc_in(log, &spawn_args, false, &nothing)
+                            };
+                            crate::build::lake_workers::with_imports(imports, run)
+                        }
                     },
                 )?;
             let out_log_pos = log.pos();
@@ -866,7 +870,7 @@ pub(crate) fn run_again(
     alone: bool,
     rel_lean_file: &FilePath,
 ) -> Option<Result<Obj, ()>> {
-    let (lean, args, env) = making.by()?;
+    let ((lean, args, env), imports) = making.by()?;
     let env: Vec<(&str, String)> = (env.iter())
         .map(|(name, value)| (name.as_str(), value.clone()))
         .collect();
@@ -874,7 +878,9 @@ pub(crate) fn run_again(
     let in_a_worker = || worker_output(lean, args, &env);
     let out = (!alone).then(in_a_worker).flatten().or_else(|| {
         let spawn_args = spawn(lean, args.to_vec(), env.clone());
-        crate::util::proc::raw_proc_in(&mut log, &spawn_args, true, &LOption::none()).ok()
+        let nothing = LOption::none();
+        let run = || crate::util::proc::raw_proc_in(&mut log, &spawn_args, true, &nothing);
+        crate::build::lake_workers::with_imports(imports, run).ok()
     })?;
     say_what_lean_said(&mut log, &out, rel_lean_file);
     match (out.exit_code(), log.has_error_from(0)) {
