@@ -5,6 +5,7 @@
 imports Lean	modules: a small import	1.99
 imports Lean	numbers of 100 digits: toString	1.13
 imports Lean	numbers of 256 digits: toString	1.11
+imports Lean	utf8: get/next by raw position	1.15
 run	modules: a small import	2.01
 run	numbers of 100 digits: toString	1.10
 run	numbers of 256 digits: toString	1.11
