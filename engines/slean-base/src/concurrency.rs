@@ -65,13 +65,10 @@ pub fn budget() -> usize {
     threads().min(desks::threads_of_this_run().unwrap_or(usize::MAX))
 }
 
-/// How many [`processors`] have nothing to do now: those, less the threads that the system counts as runnable (`/proc/loadavg`'s fourth
-/// field, this one included). What's worth a thread only then asks it, and takes nothing from others on a machine that is fully busy, as in a
-/// parallel build. `None` where the system doesn't tell.
-pub fn idle() -> Option<usize> {
-    let load = std::fs::read_to_string("/proc/loadavg").ok()?;
-    let runnable = load.split_whitespace().nth(3)?.split('/').next()?;
-    Some(processors().saturating_sub(runnable.parse().ok()?))
+/// How many [`processors`] have nothing to do, as `load` finds it. What's worth a thread only then asks it, and takes nothing from others on a machine that is fully busy, as in a parallel build.
+/// `None` where the system fails to say.
+pub fn idle(load: &mut slean_os::Load) -> Option<usize> {
+    load.idle(processors())
 }
 
 /// Helpers that a place has threads of its own for ([`acquire_for_work`]); their places are free again when this is dropped.

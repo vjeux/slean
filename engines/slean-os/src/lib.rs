@@ -1,7 +1,7 @@
 //! What only the operating system can say, as plain numbers. slean-base, slean-ir and the runtime all ask, and the
 //! first two hold no such call: so this crate is below them, and one of SAFETY.md's tier 1. What slean makes of the
 //! numbers is above it, in one place each: `slean_base::stack` calls [`stack`], [`has_room_for`] and [`address_space_left`],
-//! `slean_base::concurrency` [`processors_online`], and `slean_base::mem` the rest.
+//! `slean_base::concurrency` [`processors_online`] and [`Load`], and `slean_base::mem` the rest.
 //!
 //! Every function has an arm for Linux, macOS and Windows. On a system without one it does not compile.
 
@@ -10,6 +10,8 @@ pub mod lend;
 pub mod objects;
 #[cfg(target_os = "linux")]
 pub mod older_c;
+
+use core::time::Duration;
 
 /// Has the C library write what its `stdout` holds, and nothing else: another stream may be one that a thread waits on.
 pub fn flush_stdout() {
@@ -216,6 +218,133 @@ pub fn processors_online() -> Option<usize> {
         info.dwNumberOfProcessors
     };
     usize::try_from(n).ok().filter(|&n| n > 0)
+}
+
+/// How many of the machine's processors have nothing to do, for somebody who begins more where one hasn't.
+///
+/// Linux counts the threads that run or wait for a processor. macOS and Windows count for how long the processors had nothing to do: so there an answer is about the time since it was asked last,
+/// or since this was made. (After a long time the first one says little of now, and the next one, some milliseconds later, says it.)
+#[derive(Debug)]
+pub struct Load {
+    /// What [`spent`] said then, and that answer.
+    #[cfg(not(target_os = "linux"))]
+    last: Option<(Spent, usize)>,
+}
+
+impl Load {
+    /// For how long an answer is gone by. Linux' is some system calls away, more on a busy machine than a short piece of work takes. The others count by 10 ms (macOS) or 16 (Windows), and know
+    /// nothing of a shorter time.
+    pub const HOLDS: Duration = Duration::from_millis(match cfg!(target_os = "linux") {
+        true => 3,
+        false => 20,
+    });
+
+    pub fn new() -> Load {
+        Load {
+            #[cfg(not(target_os = "linux"))]
+            last: spent().map(|now| (now, 0)),
+        }
+    }
+
+    /// How many of `processors`, those that this process may use, have nothing to do. `None` where the system fails to say.
+    pub fn idle(&mut self, processors: usize) -> Option<usize> {
+        #[cfg(target_os = "linux")]
+        {
+            // (the fourth field, `3/1024`: those threads, and all that there are)
+            let load = std::fs::read_to_string("/proc/loadavg").ok()?;
+            let at_work = load.split_whitespace().nth(3)?.split('/').next()?;
+            Some(processors.saturating_sub(at_work.parse().ok()?))
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            let now = spent()?;
+            // (where nothing is known of the time since then, the last answer is the better one)
+            let idle = self.last.map_or(0, |(then, idle)| {
+                now.idle_since(then, processors).unwrap_or(idle)
+            });
+            self.last = Some((now, idle));
+            Some(idle)
+        }
+    }
+}
+
+impl Default for Load {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// For how long the machine's processors have had nothing to do so far, and for how long they were there, all together, in steps of 10 ms. (Past the highest number they begin at 0 again.)
+#[cfg(any(not(target_os = "linux"), test))]
+#[derive(Clone, Copy, Debug)]
+struct Spent {
+    idle: u32,
+    all: u32,
+}
+
+#[cfg(any(not(target_os = "linux"), test))]
+impl Spent {
+    /// How many of `processors` had nothing to do since `then`, on average, to the nearest number. `None` where so little time has gone by that nobody knows.
+    fn idle_since(self, then: Spent, processors: usize) -> Option<usize> {
+        let [idle, all] = [(self.idle, then.idle), (self.all, then.all)];
+        let [idle, all] = [idle, all].map(|(now, then)| u64::from(now.wrapping_sub(then)));
+        // fits: no more than `processors`
+        let of = |all| ((processors as u64 * idle.min(all) + all / 2) / all) as usize;
+        (all > 0).then(|| of(all))
+    }
+}
+
+/// What each processor of a Mac has done so far, in steps of 10 ms: work for programs, the system's own, nothing, and work for programs that let others go first (`CPU_STATE_USER` and those
+/// after it).
+#[cfg(target_vendor = "apple")]
+#[allow(
+    deprecated,
+    reason = "libc's own binding, which names another crate for more of them"
+)]
+pub fn each_processor() -> Option<Vec<[u32; 4]>> {
+    let (mut processors, mut words) = (0, 0);
+    let mut info: libc::processor_info_array_t = core::ptr::null_mut();
+    // SAFETY: the system makes a list with a plain C struct for each processor, `words` long, which is read and then given back.
+    unsafe {
+        let (host, flavor) = (libc::mach_host_self(), libc::PROCESSOR_CPU_LOAD_INFO);
+        let got = libc::host_processor_info(host, flavor, &mut processors, &mut info, &mut words);
+        if got != libc::KERN_SUCCESS {
+            return None;
+        }
+        let each: *const libc::processor_cpu_load_info = info.cast_const().cast();
+        let each = core::slice::from_raw_parts(each, processors as usize);
+        let each = each.iter().map(|p| p.cpu_ticks).collect();
+        let size = words as usize * size_of::<libc::integer_t>();
+        libc::vm_deallocate(libc::mach_task_self(), info.addr(), size);
+        Some(each)
+    }
+}
+
+#[cfg(target_vendor = "apple")]
+fn spent() -> Option<Spent> {
+    let each = each_processor()?;
+    let sum = |of: &mut dyn Iterator<Item = u32>| of.fold(0, u32::wrapping_add);
+    Some(Spent {
+        idle: sum(&mut each.iter().map(|p| p[libc::CPU_STATE_IDLE as usize])),
+        all: sum(&mut each.iter().flatten().copied()),
+    })
+}
+
+#[cfg(windows)]
+fn spent() -> Option<Spent> {
+    use windows_sys::Win32::Foundation::FILETIME;
+    use windows_sys::Win32::System::Threading::GetSystemTimes;
+    let mut times = [FILETIME::default(); 3];
+    let [idle, kernel, user] = &mut times;
+    // SAFETY: three plain C structs, which the system fills in.
+    let got = unsafe { GetSystemTimes(idle, kernel, user) };
+    // (in steps of 100 ns. The kernel's time has the one in which a processor had nothing to do)
+    let of = |t: FILETIME| u64::from(t.dwHighDateTime) << 32 | u64::from(t.dwLowDateTime);
+    let [idle, kernel, user] = times.map(of);
+    (got != 0).then(|| Spent {
+        idle: (idle / 100_000) as u32,
+        all: (kernel.wrapping_add(user) / 100_000) as u32,
+    })
 }
 
 /// The machine's memory, in bytes.
@@ -571,6 +700,48 @@ pub fn page_size() -> usize {
 
 #[cfg(test)]
 mod tests {
+    /// spec 010 FR116: a processor that a thread of this process is at isn't one that has nothing to do, on every system.
+    #[test]
+    fn a_processor_with_a_thread_at_it_has_something_to_do() {
+        use std::time::{Duration, Instant};
+        let n = super::processors_online().expect("some");
+        let mut load = super::Load::new();
+        let end = Instant::now() + Duration::from_millis(400);
+        let spins = move || {
+            while Instant::now() < end {
+                core::hint::spin_loop();
+            }
+        };
+        let others: Vec<_> = (1..n)
+            .map(|_| std::thread::Builder::new().spawn(spins).unwrap())
+            .collect();
+        let mut all = Vec::new();
+        while Instant::now() + super::Load::HOLDS < end {
+            std::thread::sleep(super::Load::HOLDS);
+            all.push(load.idle(n).expect("the system says it"));
+        }
+        others.into_iter().for_each(|t| t.join().unwrap());
+        // (the first ones as the threads begin, the last ones as they end; and this one sleeps)
+        all.sort_unstable();
+        assert!(all[all.len() / 2] <= 1 + n / 4, "of {n}: {all:?}");
+    }
+
+    /// spec 010 FR116: what the processors of macOS and Windows have done is told in steps, all together: so many of them have nothing to do as that's a part of the whole time, also past the end of
+    /// the numbers.
+    #[test]
+    fn so_many_have_nothing_to_do_as_the_time_says() {
+        let of = |last: [u32; 2], now: [u32; 2]| {
+            let [last, now] = [last, now].map(|[idle, all]| super::Spent { idle, all });
+            now.idle_since(last, 8)
+        };
+        assert_eq!(of([100, 1000], [116, 1016]), Some(8));
+        assert_eq!(of([100, 1000], [100, 1016]), Some(0));
+        assert_eq!(of([100, 1000], [105, 1016]), Some(3), "2.5 of them");
+        assert_eq!(of([100, 1000], [104, 1016]), Some(2));
+        assert_eq!(of([u32::MAX - 3, u32::MAX - 7], [4, 8]), Some(4));
+        assert_eq!(of([100, 1000], [100, 1000]), None);
+    }
+
     /// spec 010 FR78: the machine has memory, some of it is to be had, and what this process takes of its own counts as
     /// its own, in memory and in the most that there ever was, while a page is a page.
     #[test]

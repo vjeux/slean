@@ -17,6 +17,11 @@ engines/slean-os/src/lib.rs	has_variable	libc::getenv	process	whether the proces
 engines/slean-os/src/lib.rs	held	libc::proc_pid_rusage	process	how much memory the machine or a process has: numbers that no module changes
 engines/slean-os/src/lib.rs	held	std::fs::read_to_string	process	how much memory the machine or a process has: numbers that no module changes
 engines/slean-os/src/lib.rs	held	std::process::id	process	how much memory the machine or a process has: numbers that no module changes
+engines/slean-os/src/lib.rs	Load::idle	std::fs::read_to_string	process	what the machine's processors do, by which nothing begins ahead that would take one from others (spec 010 FR116): a number that no module's answers go by
+engines/slean-os/src/lib.rs	each_processor	libc::host_processor_info	process	what the machine's processors do, by which nothing begins ahead that would take one from others (spec 010 FR116): a number that no module's answers go by
+engines/slean-os/src/lib.rs	each_processor	libc::mach_host_self	process	what the machine's processors do, by which nothing begins ahead that would take one from others (spec 010 FR116): a number that no module's answers go by
+engines/slean-os/src/lib.rs	each_processor	libc::mach_task_self	process	what the machine's processors do, by which nothing begins ahead that would take one from others (spec 010 FR116): a number that no module's answers go by
+engines/slean-os/src/lib.rs	each_processor	libc::vm_deallocate	process	what the machine's processors do, by which nothing begins ahead that would take one from others (spec 010 FR116): a number that no module's answers go by
 engines/slean-os/src/lib.rs	memory	libc::host_statistics64	process	how much memory the machine or a process has: numbers that no module changes
 engines/slean-os/src/lib.rs	memory	libc::mach_host_self	process	how much memory the machine or a process has: numbers that no module changes
 engines/slean-os/src/lib.rs	memory	libc::sysctlbyname	process	how much memory the machine or a process has: numbers that no module changes
@@ -291,10 +296,6 @@ engines/slean-rt-core/src/uv/sys.rs	unix_imp::chdir	libc::chdir	session	cwd: the
 engines/slean-rt-core/src/uv/sys.rs	unix_imp::cpu_info	std::fs::read	process	the system's or the process's own information (libuv's `uv_*`), the same for every session
 engines/slean-rt-core/src/uv/sys.rs	unix_imp::cpu_info	std::fs::read_to_string	process	the system's or the process's own information (libuv's `uv_*`), the same for every session
 engines/slean-rt-core/src/uv/sys.rs	unix_imp::cwd	libc::getcwd	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
-engines/slean-rt-core/src/uv/sys.rs	unix_imp::darwin::cpu_info	libc::host_processor_info	process	the system's or the process's own information (libuv's `uv_*`), the same for every session
-engines/slean-rt-core/src/uv/sys.rs	unix_imp::darwin::cpu_info	libc::mach_host_self	process	the system's or the process's own information (libuv's `uv_*`), the same for every session
-engines/slean-rt-core/src/uv/sys.rs	unix_imp::darwin::cpu_info	libc::mach_task_self	process	the system's or the process's own information (libuv's `uv_*`), the same for every session
-engines/slean-rt-core/src/uv/sys.rs	unix_imp::darwin::cpu_info	libc::vm_deallocate	process	the system's or the process's own information (libuv's `uv_*`), the same for every session
 engines/slean-rt-core/src/uv/sys.rs	unix_imp::darwin::sysctl	libc::sysctlbyname	process	the system's or the process's own information (libuv's `uv_*`), the same for every session
 engines/slean-rt-core/src/uv/sys.rs	unix_imp::exepath	libc::readlink	process	the system's or the process's own information (libuv's `uv_*`), the same for every session
 engines/slean-rt-core/src/uv/sys.rs	unix_imp::exepath	std::env::current_exe	process	the system's or the process's own information (libuv's `uv_*`), the same for every session

@@ -59,7 +59,7 @@ use std::sync::atomic::{
 };
 use std::sync::{Arc, Weak};
 use std::thread::Thread;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
@@ -201,8 +201,8 @@ pub struct Run {
     tasks: AtomicUsize,
     /// How many are at work in it, and in its parts, ahead of whoever needs them ([`may_begin_ahead`]).
     ahead: AtomicUsize,
-    /// For how many of these the machine had processors as somebody of the run asked last, and when that was.
-    processors: Mutex<Option<(Instant, usize)>>,
+    /// What the machine's processors do; and for how many of these there were some as somebody of the run asked last, and when that was.
+    processors: Mutex<(slean_os::Load, Option<(Instant, usize)>)>,
 }
 
 /// As good as no bound.
@@ -225,7 +225,7 @@ impl Run {
             is,
             tasks: AtomicUsize::new(0),
             ahead: AtomicUsize::new(0),
-            processors: Mutex::default(),
+            processors: Mutex::new((slean_os::Load::new(), None)),
         })
     }
 
@@ -2619,16 +2619,14 @@ impl Run {
 /// run has threads ([`crate::concurrency::share`]) besides its tasks and what's at work in it so, nor than the process was given besides those of all runs. Nobody else counts them, and
 /// whoever has something to begin says only how much of it is worth that.
 pub fn may_begin_ahead(most: usize) -> Vec<MayBegin> {
-    /// For how long the machine's answer is gone by: it's some system calls away, more on a busy machine than a short check takes.
-    const HOLDS: Duration = Duration::from_millis(3);
     begin_ahead(most, || {
         let run = here();
-        let mut said = lock(&run.whole().processors);
-        let is = said.filter(|(at, _)| at.elapsed() < HOLDS);
+        let (load, said) = &mut *lock(&run.whole().processors);
+        let is = said.filter(|(at, _)| at.elapsed() < slean_os::Load::HOLDS);
         let ask = || {
             (
                 Instant::now(),
-                processors_for_ahead(crate::concurrency::idle()),
+                processors_for_ahead(crate::concurrency::idle(load)),
             )
         };
         said.insert(is.unwrap_or_else(ask)).1
@@ -3217,6 +3215,7 @@ fn waits_for(piece: &Arc<Piece>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::Duration;
 
     /// `f` in a process of its own: for a test that needs all places at once, or that ends what others are at.
     fn alone(name: &str, f: fn()) {
