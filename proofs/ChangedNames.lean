@@ -28,7 +28,8 @@ one that has changed since it was read.
 **What isn't here.**
 - That a run goes by its text, its options, its Lean and the answers that `Ask` has, and by nothing else. The clock, a random number, a process, the
   standard input, the count of heartbeats, a limit that was met, a library that isn't slean's: `everything`. An address isn't noted; nobody but a
-  program can see one, and it's another one at each run.
+  program can see one, and it's another one at each run. Nor is it a question in which order the threads of a program come to
+  something: such a run has several results, and the one that's kept is as right as any other of them (`Record::races` says that there can be several).
 - That a table of `BY_NAME` is read by asking the module that has a name for that name alone, and that importing it does nothing else: Lean's source
   says so, table by table (`xtask/src/skip_replay.rs` asks it of real libraries). An entry more in any other table is `none`.
 - That nobody asks beside a function (`Known.beside`) but of the module that has it. Which module has a name `f._boxed` is asked of all, too; the answer only
@@ -88,7 +89,7 @@ one that has changed since it was read.
 | what stands for the files that an importer sees | `ports/slean-lake/src/build/native_slean.rs` `seen` | `bd69e10a` |
 | what a run was given and asked, once its files are there | `ports/slean-lake/src/build/kept.rs` `of_made` | `06e73dc1` |
 | `Stored`: without what the packages' packs have, Lean's own library's among them | `ports/slean-lake/src/build/kept.rs` `without_the_packages` | `632c1dd0` |
-| `Stored`: a part of each hash | `engines/slean-base/src/record.rs` `Record::in_short` | `23fda822` |
+| `Stored`: a part of each hash | `engines/slean-base/src/record.rs` `Record::in_short` | `c221bdd7` |
 | `short` | `engines/slean-base/src/record.rs` `Id::of` | `2e0311eb` |
 | the run has read these files, and no others | `ports/slean-lake/src/build/kept.rs` `has_all` | `3e38e2eb` |
 | `Asks.alone`: which of the modules has a name | `ports/slean-lake/src/build/kept.rs` `Packs::who_has` | `6ef6192a` |
@@ -99,12 +100,12 @@ one that has changed since it was read.
 | `Asks.names_all`: each package's code is asked, of each function that's found | `ports/slean-lake/src/build/kept.rs` `Calls::ask` | `6de7ad40` |
 | `theirs`, for that and for `Stored` | `ports/slean-lake/src/build/kept.rs` `Theirs::has` | `0b81385e` |
 | the same: the functions that a package's indexes don't have | `engines/slean-pack/src/changes.rs` `functions_beside` | `c5ccb498` |
-| what a module without a run gets: the same files, and a new trace | `ports/slean-lake/src/build/kept.rs` `stays` | `2b491577` |
+| what a module without a run gets: the same files, and a new trace | `ports/slean-lake/src/build/kept.rs` `stays` | `2ef0fb2d` |
 | the same: that trace | `engines/slean-pack/src/lake_traces.rs` `put_trace` | `c4bdb122` |
 | which modules it's asked of | `ports/slean-lake/src/build/module_imports.rs` `elab_fetch` | `c2175197` |
 | `kept`'s `outside` | `engines/slean-base/src/record.rs` `Record::moved` | `39762e12` |
-| `Record`, written | `engines/slean-base/src/record.rs` `Record::to_bytes` | `51f7ee0a` |
-| `Record`, read | `engines/slean-base/src/record.rs` `Record::from_bytes` | `e28d71a4` |
+| `Record`, written | `engines/slean-base/src/record.rs` `Record::to_bytes` | `17bf7c4b` |
+| `Record`, read | `engines/slean-base/src/record.rs` `Record::from_bytes` | `aec99ad8` |
 | `noted`, `name` | `engines/slean-rt/src/containers/asked.rs` `name` | `1b6aa26d` |
 | the same: a thread that told of it doesn't again | `engines/slean-rt/src/containers/asked.rs` `name_told` | `db2db9b9` |
 | `noted`, `proof` | `engines/slean-rt/src/containers/asked.rs` `proof_of` | `bedc24fa` |
@@ -328,10 +329,10 @@ Who gets at what an environment has of its imports, each with its question, and 
 | the same: whether it's that map which a program looks into, or goes through | `engines/slean-rt/src/containers/asked.rs` `is_given` | `ef80f9ef` |
 | `all`: the states of an environment's extensions, read by a program's code | `ports/slean-lean/src/env/raw_fields.rs` `make_states` | `a316360c` |
 | `all`: the states of an environment's extensions, read by a program's code | `ports/slean-lean/src/env/raw_fields.rs` `make_states_of_a_task` | `edbba135` |
-| who hears of what the runtime gives, and that code reads | `ports/slean-lean/src/env/raw_fields.rs` `watch_asked` | `c2e877cd` |
+| who hears of what the runtime gives, and that code reads | `ports/slean-lean/src/env/raw_fields.rs` `watch_asked` | `7bbcc170` |
 | an import that another run made: what that one had asked | `ports/slean-lean/src/env/session_base.rs` `offer` | `83dce3bf` |
-| an import that another run made: what that one had asked | `ports/slean-lean/src/env/session_base.rs` `prefix` | `0dd549d4` |
-| an import that another run made: what that one had asked | `ports/slean-lean/src/env/session_base.rs` `base_of` | `a012af52` |
+| an import that another run made: what that one had asked, before any program of the run that's given it runs | `ports/slean-lean/src/env/session_base.rs` `prefix` | `0dd549d4` |
+| an import that another run made: what that one had asked, before any program of the run that's given it runs | `ports/slean-lean/src/env/session_base.rs` `base_of` | `a012af52` |
 | `all`: a limit of heartbeats that was met | `ports/slean-lean/src/meta/arena.rs` `MetaCtx::heartbeats_past` | `395ab246` |
 -/
 

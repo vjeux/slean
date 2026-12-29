@@ -592,7 +592,7 @@ pub(crate) fn stays(
     let saved = crate::build::common::saved(&text)?;
     let says = crate::build::common::kept_metadata(dep_trace, &saved);
     let log = LArray::<Obj>::cast_ref(field(&saved, 2));
-    if is_seen_to(jm) && log.iter().all(comes_again) {
+    if is_seen_to(jm) && log.iter().all(comes_again) && !by.record.races {
         slean_base::logln!("asked", "{}: would stay, and runs to see", own.display());
         return Would::of(own, says, by).map(Stays::ToSee);
     }
@@ -693,18 +693,20 @@ impl Would {
             && moved(jm, &self.by.record).is_none()
     }
 
-    /// How the module that was built now isn't that one, whose pack is `made`, and whose trace says `says`.
-    pub(crate) fn is_another(&self, made: &Path, says: &str) -> Option<&'static str> {
-        let id = slean_pack::install::open(made).ok()?.key().content_id();
-        match (id == self.id, says == self.says) {
-            (false, _) => Some("its `.slean` is another"),
-            (true, false) => Some("it says something else"),
-            (true, true) => None,
-        }
+    /// How the module that was built now isn't that one, whose pack is `made`, whose trace says `says`, and whose run has logged `log`.
+    pub(crate) fn is_another(&self, made: &Path, says: &str, log: &Obj) -> Option<Another> {
+        let id = id_of(made)?;
+        let how = match (id == self.id, says == self.says) {
+            (false, _) => "its `.slean` is another",
+            (true, false) => "it says something else",
+            (true, true) => return None,
+        };
+        let comes = Some((id, messages(log)));
+        Some(Another { how, comes })
     }
 
-    /// What to tell the user of a module that would have stayed wrongly (`how`), whose own pack is `own`: with that one beside it.
-    pub(crate) fn wrong(self, how: &str, own: &Path) -> String {
+    /// What to tell the user of a module that would have stayed wrongly, whose own pack is `own`: with that one beside it.
+    pub(crate) fn wrong(self, Another { how, .. }: Another, own: &Path) -> String {
         let beside = own.with_added_extension("would-stay");
         let beside = match std::fs::write(&beside, self.pack) {
             Ok(()) => format!(" and {}", beside.display()),
@@ -716,6 +718,71 @@ impl Would {
              Please send us {}{beside}: https://github.com/vjeux/slean/issues",
             own.display()
         )
+    }
+}
+
+fn id_of(pack: &Path) -> Option<[u8; 32]> {
+    Some(slean_pack::install::open(pack).ok()?.key().content_id())
+}
+
+/// What a module's run has logged, but for its command: each writes the module into another file.
+fn messages(log: &Obj) -> Vec<(u8, String)> {
+    let entry = |e: &Obj| {
+        let level = e.ctor().expect("a log entry").u8(0);
+        (level, LString::cast_ref(field(e, 0)).as_str().to_string())
+    };
+    let is_said = |(level, _): &(u8, String)| *level != crate::util::elog::TRACE;
+    (LArray::<Obj>::cast_ref(log).iter())
+        .map(entry)
+        .filter(is_said)
+        .collect()
+}
+
+/// How a module that would have stayed came out otherwise.
+pub(crate) struct Another {
+    how: &'static str,
+    comes: Comes,
+}
+
+/// What a module comes out as: its pack's content, and what its run said; none where it doesn't build.
+type Comes = Option<([u8; 32], Vec<(u8, String)>)>;
+
+impl Another {
+    /// Its `lean` has found errors in it.
+    pub(crate) fn refused() -> Another {
+        Another {
+            how: "it doesn't build",
+            comes: None,
+        }
+    }
+
+    /// Whether the module, which `making` has just made, comes out so each time that it's made of the same: twice more, once in a process of its own and once as the build
+    /// runs any other. One that comes out in several ways by itself (its tasks race, say) shows nothing: what it was left as is as right as any other of them. `rel` is
+    /// its source, as its messages name it.
+    pub(crate) fn is_each_time(
+        &self,
+        making: &crate::build::native_slean::Making,
+        rel: &lean_types::init::system::file_path::FilePath,
+    ) -> bool {
+        let comes = |alone: bool| -> Option<Comes> {
+            let again = making.again()?;
+            Some(
+                match crate::build::actions::run_again(&again, alone, rel)? {
+                    Ok(log) => {
+                        let id = id_of(&again.made);
+                        slean_pack::install::let_go(&again.made);
+                        Some((id?, messages(&log)))
+                    }
+                    Err(()) => None,
+                },
+            )
+        };
+        let is_so = |alone| comes(alone).as_ref() == Some(&self.comes);
+        let each_time = [true, false].into_iter().all(is_so);
+        if !each_time {
+            slean_base::logln!("asked", "{}: varies by itself", making.own.display());
+        }
+        each_time
     }
 }
 

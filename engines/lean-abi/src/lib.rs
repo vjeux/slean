@@ -90,9 +90,9 @@ pub struct ExportArgs {
     /// `slot`: the port's slot entry (spec 016 FR8), which a `#[slot]` import of its symbol calls
     /// in place of the C entry; only such a port has one (abi-verify checks it).
     pub slot: bool,
-    /// `reads = file`, `reads = place`, `reads = line` or `reads = unseen`: what the function reads for the Lean code that calls it, which
+    /// `reads = file`, `reads = place`, `reads = line`, `reads = unseen` or `reads = threads`: what the function reads for the Lean code that calls it, which
     /// no load of a field tells of: the file's text or where its lines begin; a place in it, by its byte; one by its line
-    /// (spec 043 FR23, FR24); what no edit is told by (FR31). Its C entries tell, and slean's own calls, which are Rust's, don't.
+    /// (spec 043 FR23, FR24); what no edit is told by (FR31); which of a program's threads comes first (FR34). Its C entries tell, and slean's own calls, which are Rust's, don't.
     pub reads: Option<String>,
     /// `given(error = ErrorIs::Read)`: the function's last arguments, which the declaration doesn't have: its callers in Rust say them,
     /// and its C entries give these constants.
@@ -192,11 +192,11 @@ impl Parse for ExportArgs {
                 "reads" => {
                     input.parse::<Token![=]>()?;
                     let what: Ident = input.parse()?;
-                    if !["file", "place", "line", "unseen"]
+                    if !["file", "place", "line", "unseen", "threads"]
                         .iter()
                         .any(|w| what == w)
                     {
-                        let words = "`file`, `place`, `line` or `unseen`";
+                        let words = "`file`, `place`, `line`, `unseen` or `threads`";
                         return Err(syn::Error::new(what.span(), words));
                     }
                     a.reads = Some(what.to_string());

@@ -75,6 +75,7 @@ pub fn glue(
         Some("file") => Some(format_ident!("File")),
         Some("place") => Some(format_ident!("Place")),
         Some("unseen") => Some(format_ident!("Unseen")),
+        Some("threads") => Some(format_ident!("Threads")),
         Some(_) => Some(format_ident!("Line")),
     };
     let glue = if a.pending.is_some() {

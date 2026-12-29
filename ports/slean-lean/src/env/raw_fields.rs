@@ -846,6 +846,8 @@ pub(crate) fn read_of_the_file(what: Reads) {
             Reads::File | Reads::Unseen => slean_record::Read::Volatile,
             Reads::Place => slean_record::Read::Byte,
             Reads::Line => slean_record::Read::Position,
+            // (told by `observe::races`: nothing of the file)
+            Reads::Threads => return,
         };
         slean_record::record(read, 0);
     }
@@ -1050,6 +1052,7 @@ pub fn watch_asked() {
         counted: asked::counted,
         count: asked::count_taken,
         proof: asked::proof_of,
+        races: asked::races,
     });
     if let Some(f) = WATCH_ASKED.get() {
         f();

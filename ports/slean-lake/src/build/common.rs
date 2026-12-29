@@ -684,6 +684,11 @@ pub(crate) fn inputs_of(text: &str) -> std::option::Option<u64> {
     Some(data.ctor().expect("a BuildMetadata").u64(0))
 }
 
+/// What the build `data` has logged.
+pub(crate) fn log_of(data: &Obj) -> &Obj {
+    data.ctor().expect("a BuildMetadata").field(2)
+}
+
 /// What the trace file of the build `data` says.
 pub(crate) fn metadata_text(data: Obj) -> String {
     pretty(&metadata_to_json(data))

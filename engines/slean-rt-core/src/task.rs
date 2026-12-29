@@ -4297,18 +4297,39 @@ pub fn lean_option_get_or_block(o: Owned) -> Owned {
 /// `asTask {α : Type} (act : BaseIO α) (prio : Nat) : BaseIO (Task α)`
 #[abi(frame)]
 pub fn lean_io_as_task(act: Owned, prio: Owned) -> Owned {
+    crate::observe::races();
+    act.io_as_task(prio)
+}
+
+/// [`lean_io_as_task`] for slean's own code, which tells nobody (`observe::races`).
+#[abi(frame)]
+pub fn slean_io_as_task(act: Owned, prio: Owned) -> Owned {
     act.io_as_task(prio)
 }
 
 /// `mapTask (f : α → BaseIO β) (t : Task α) (prio : Nat) (sync : Bool) : BaseIO (Task β)`
 #[abi(frame)]
 pub fn lean_io_map_task(f: Owned, t: Owned, prio: Owned, sync: u8) -> Owned {
+    crate::observe::races();
+    f.io_map_task(t, prio, sync)
+}
+
+/// [`lean_io_map_task`] for slean's own code.
+#[abi(frame)]
+pub fn slean_io_map_task(f: Owned, t: Owned, prio: Owned, sync: u8) -> Owned {
     f.io_map_task(t, prio, sync)
 }
 
 /// `bindTask (t : Task α) (f : α → BaseIO (Task β)) (prio : Nat) (sync : Bool) : BaseIO (Task β)`
 #[abi(frame)]
 pub fn lean_io_bind_task(t: Owned, f: Owned, prio: Owned, sync: u8) -> Owned {
+    crate::observe::races();
+    t.io_bind_task(f, prio, sync)
+}
+
+/// [`lean_io_bind_task`] for slean's own code.
+#[abi(frame)]
+pub fn slean_io_bind_task(t: Owned, f: Owned, prio: Owned, sync: u8) -> Owned {
     t.io_bind_task(f, prio, sync)
 }
 
@@ -4319,6 +4340,14 @@ pub fn lean_io_cancel(t: Borrowed<'_>) -> Owned {
 
 #[abi(frame)]
 pub fn lean_io_get_task_state(t: Borrowed<'_>) -> u8 {
+    crate::observe::races();
+    asked(t);
+    t.io_get_task_state()
+}
+
+/// [`lean_io_get_task_state`] for slean's own code.
+#[abi(frame)]
+pub fn slean_io_get_task_state(t: Borrowed<'_>) -> u8 {
     asked(t);
     t.io_get_task_state()
 }
@@ -4330,6 +4359,7 @@ pub fn lean_io_wait(t: Owned) -> Owned {
 
 #[abi(frame)]
 pub fn lean_io_wait_any(task_list: Borrowed<'_>) -> Owned {
+    crate::observe::races();
     let mut l = task_list.obj();
     while !lean_is_scalar(l) {
         // SAFETY: a list of tasks (the function's Lean signature), borrowed for the call.

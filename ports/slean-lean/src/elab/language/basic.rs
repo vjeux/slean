@@ -77,7 +77,7 @@ pub fn default_reporting_range(stx: &LOption<Syntax>) -> ReportingRange {
 }
 
 /// `SnapshotTask.ofIO stx? cancelTk? reportingRange act`: `act` as a task.
-#[lean_obj::lean_export("Lean.Language.SnapshotTask.ofIO", erased = [0], world, boxed, red_arg(x1, x2, x3, x4, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Language.SnapshotTask.ofIO", erased = [0], world, boxed, reads = threads, red_arg(x1, x2, x3, x4, void), red_arg_boxed)]
 pub fn of_io(
     stx: LOption<Syntax>,
     cancel_tk: LOption<CancelToken>,
@@ -97,7 +97,7 @@ pub fn finished(stx: LOption<Syntax>, a: Obj) -> SnapshotTask<Obj> {
 
 /// `SnapshotTask.bindIO t act stx? reportingRange cancelTk? sync`: `act` on `t`'s result, as a
 /// task.
-#[lean_obj::lean_export("Lean.Language.SnapshotTask.bindIO", erased = [0, 1], world, boxed, red_arg(x2, x3, x4, x5, x6, x7, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Language.SnapshotTask.bindIO", erased = [0, 1], world, boxed, reads = threads, red_arg(x2, x3, x4, x5, x6, x7, void), red_arg_boxed)]
 pub fn bind_io(
     t: SnapshotTask<Obj>,
     act: Obj,
@@ -125,7 +125,7 @@ pub fn get(t: SnapshotTask<Obj>) -> Obj {
 const TASK_FINISHED: u8 = 2;
 
 /// `SnapshotTask.get? t`: the result if the task has finished.
-#[lean_obj::lean_export("Lean.Language.SnapshotTask.get?", erased = [0], world, boxed, red_arg(x1, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Language.SnapshotTask.get?", erased = [0], world, boxed, reads = threads, red_arg(x1, void), red_arg_boxed)]
 pub fn get_q(t: SnapshotTask<Obj>) -> LOption<Obj> {
     let task = t.task();
     if lean_types::externs::init::system::io::get_task_state(task) == TASK_FINISHED {

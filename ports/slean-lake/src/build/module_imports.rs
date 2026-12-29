@@ -2691,6 +2691,14 @@ fn lean_args_of(m: &Obj) -> Vec<Obj> {
     all.map(|s| s.clone().into_obj()).collect()
 }
 
+/// The source of the module `m`, by its `presetup`, as its messages name it: from its package's directory.
+fn rel_lean_file_of(m: &Obj, presetup: &Obj) -> lean_types::init::system::file_path::FilePath {
+    use lean_types::init::system::file_path::FilePath;
+    let src = FilePath::cast_ref(field(presetup, 3)).clone();
+    let dir = FilePath::cast_ref(field(field(field(m, 0), 0), 4)).clone();
+    crate::util::file_path::rel_path_from_port(&dir, src)
+}
+
 /// `Module.buildLean mod presetup` within a job: a build action over the job's trace and the
 /// module's trace file that writes the module setup, clears the old outputs and their hashes,
 /// compiles the module with `lean` (the weak then regular Lean arguments, the workspace's
@@ -2729,12 +2737,7 @@ fn build_lean_in(
             let pc = presetup.ctor().expect("a ModulePreSetup");
             let largs = lean_args_of(m);
             let src = lean_types::init::system::file_path::FilePath::cast_ref(pc.field(3)).clone();
-            let pkg_dir = lean_types::init::system::file_path::FilePath::cast_ref(field(
-                field(field(m, 0), 0),
-                4,
-            ))
-            .clone();
-            let rel = crate::util::file_path::rel_path_from_port(&pkg_dir, src.clone());
+            let rel = rel_lean_file_of(m, presetup);
             let (f, st, sto) = jm.fetch_ctx();
             let setup =
                 module_setup_in(&mut jm, m, presetup, &f, &pkg_q, &st, Store::cast_ref(&sto))?;
@@ -2828,9 +2831,10 @@ fn build_lean_in(
         kept.asked = kept.asked.filter(|_| is_of_its_trace);
         let trace = std::path::PathBuf::from(path_s(&trace_file));
         if is_of_its_trace {
+            let log = crate::build::common::log_of(&data).clone();
             let says = crate::build::common::metadata_text(data);
             let would = would.as_ref();
-            is_another.set(would.and_then(|would| would.is_another(&making.made, &says)));
+            is_another.set(would.and_then(|would| would.is_another(&making.made, &says, &log)));
             records.push((trace.clone(), says));
         }
         is_kept.set(is_of_its_trace);
@@ -2857,14 +2861,17 @@ fn build_lean_in(
         &write,
     );
     let is_refused = making.as_ref().is_some_and(|making| making.is_refused());
-    let how = match built {
-        Ok(_) => is_another.get(),
-        Err(_) => is_refused.then_some("it doesn't build"),
+    let another = match built {
+        Ok(_) => is_another.take(),
+        Err(_) => is_refused.then(crate::build::kept::Another::refused),
     };
-    if let (Some(would), Some(how), Some(making)) = (would, how, &making)
+    if let (Some(would), Some(another), Some(making)) = (would, another, &making)
+        && would.is_decided_by_what_is_there(jm, m)
+        && another.is_each_time(making, &rel_lean_file_of(m, presetup))
+        // (somebody may have saved a file while it was made again)
         && would.is_decided_by_what_is_there(jm, m)
     {
-        let wrong = jm.log.error(&would.wrong(how, &making.own));
+        let wrong = jm.log.error(&would.wrong(another, &making.own));
         return Err(built.err().unwrap_or(wrong));
     }
     built.map(|arts| (arts, is_kept.get()))

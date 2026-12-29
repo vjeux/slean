@@ -689,7 +689,7 @@ pub fn with_curr_heartbeats_lam_0(
 
 lean_obj::import! {
     /// `IO.getTaskState t` (`.waiting`, `.running`, `.finished` = 2).
-    fn io_get_task_state_c(t: &Obj) -> u8 = "lean_io_get_task_state";
+    fn io_get_task_state_c(t: &Obj) -> u8 = "slean_io_get_task_state";
 }
 
 /// `traceBlock tag t`: a finished task's value; an unfinished one waited for under an

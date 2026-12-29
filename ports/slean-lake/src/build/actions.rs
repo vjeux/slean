@@ -755,6 +755,9 @@ pub(crate) fn compile_lean_module_at(
             if let Some(at) = making.and_then(|making| making.made.to_str()) {
                 env.push((slean_base::env::SLEAN_INTERNAL_MADE_AT.name, at.into()));
             }
+            if let Some(making) = making {
+                making.is_run_by(&s(&lean), &args, &env);
+            }
             let spawn_args = spawn(&s(&lean), args.clone(), env.clone());
             // spec 031 FR66: in a worker (logged as the command it stands for);
             // as a new process otherwise, or when the worker leaves it.
@@ -783,50 +786,9 @@ pub(crate) fn compile_lean_module_at(
                         ),
                     },
                 )?;
-            use lean_types::init::system::io::OutputApi;
             let out_log_pos = log.pos();
-            let stdout = out.stdout().as_str().to_string();
-            if !stdout.is_empty() {
-                let mut txt = String::new();
-                for ln in stdout.split('\n') {
-                    let msg = serial_message_of_line(ln);
-                    if let Some(msg) = msg {
-                        if !txt.is_empty() {
-                            log.push(crate::util::elog::INFO, &format!("stdout:\n{txt}"));
-                        }
-                        let msg = with_file_name(
-                            msg,
-                            crate::util::file_path::mk_rel_path_string(rel_lean_file.clone()),
-                        );
-                        // `logSerialMessage`: silent messages are not logged.
-                        let silent = msg
-                            .as_obj()
-                            .ctor()
-                            .expect("a SerialMessage")
-                            .field(0)
-                            .ctor()
-                            .expect("a BaseMessage")
-                            .u8(2)
-                            != 0;
-                        if !silent {
-                            log.push_entry(crate::util::log::entry_of_serial_message(msg));
-                        }
-                    } else if !(txt.is_empty() && ln.is_empty()) {
-                        txt.push_str(ln);
-                        txt.push('\n');
-                    }
-                }
-                if !txt.is_empty() {
-                    log.push(crate::util::elog::INFO, &format!("stdout:\n{txt}"));
-                }
-            }
-            let stderr = out.stderr().as_str().to_string();
-            if !stderr.is_empty() {
-                log.push(
-                    crate::util::elog::INFO,
-                    &format!("stderr:\n{}", slean_base::chars::trim_ascii(&stderr)),
-                );
-            }
+            say_what_lean_said(log, &out, &rel_lean_file);
+            let stderr = out.stderr().as_str();
             let has_errors = log.has_error_from(out_log_pos);
             let code = out.exit_code();
             if code == 1 && has_errors {
@@ -836,7 +798,7 @@ pub(crate) fn compile_lean_module_at(
                 let failed = log.error(&format!("Lean exited with code {code}"));
                 // spec 035 FR48: it loads the package's own libraries, which nobody made sure of
                 let cc = slean_ir::leanc::host_cc(&crate::config::install_path::get_env);
-                if let Some(why) = bundled::of_a_load(&cc, &stderr) {
+                if let Some(why) = bundled::of_a_load(&cc, stderr) {
                     log.error(&why);
                 }
                 Err(failed)
@@ -845,6 +807,81 @@ pub(crate) fn compile_lean_module_at(
             }
         })
     })
+}
+
+/// What the `lean` of the module whose source is `rel_lean_file` has written (`out`), as entries of the log.
+fn say_what_lean_said(
+    log: &mut Log,
+    out: &lean_types::init::system::io::Output,
+    rel_lean_file: &FilePath,
+) {
+    let stdout = out.stdout().as_str().to_string();
+    if !stdout.is_empty() {
+        let mut txt = String::new();
+        for ln in stdout.split('\n') {
+            let msg = serial_message_of_line(ln);
+            if let Some(msg) = msg {
+                if !txt.is_empty() {
+                    log.push(crate::util::elog::INFO, &format!("stdout:\n{txt}"));
+                }
+                let msg = with_file_name(
+                    msg,
+                    crate::util::file_path::mk_rel_path_string(rel_lean_file.clone()),
+                );
+                // `logSerialMessage`: silent messages are not logged.
+                let silent = msg
+                    .as_obj()
+                    .ctor()
+                    .expect("a SerialMessage")
+                    .field(0)
+                    .ctor()
+                    .expect("a BaseMessage")
+                    .u8(2)
+                    != 0;
+                if !silent {
+                    log.push_entry(crate::util::log::entry_of_serial_message(msg));
+                }
+            } else if !(txt.is_empty() && ln.is_empty()) {
+                txt.push_str(ln);
+                txt.push('\n');
+            }
+        }
+        if !txt.is_empty() {
+            log.push(crate::util::elog::INFO, &format!("stdout:\n{txt}"));
+        }
+    }
+    let stderr = out.stderr().as_str().to_string();
+    if !stderr.is_empty() {
+        log.push(
+            crate::util::elog::INFO,
+            &format!("stderr:\n{}", slean_base::chars::trim_ascii(&stderr)),
+        );
+    }
+}
+
+/// Runs the module's `lean` as `making` says, in a process of its own (`alone`) or as the build runs any other: what it says, as the entries of an empty log; an error where
+/// it finds errors in the module. None where nobody can say what became of it. The module is where `making` has it made, and nobody else hears of this run.
+pub(crate) fn run_again(
+    making: &crate::build::native_slean::Making,
+    alone: bool,
+    rel_lean_file: &FilePath,
+) -> Option<Result<Obj, ()>> {
+    let (lean, args, env) = making.by()?;
+    let env: Vec<(&str, String)> = (env.iter())
+        .map(|(name, value)| (name.as_str(), value.clone()))
+        .collect();
+    let mut log = Log::of(LArray::<Obj>::new().into_obj());
+    let in_a_worker = || worker_output(lean, args, &env);
+    let out = (!alone).then(in_a_worker).flatten().or_else(|| {
+        let spawn_args = spawn(lean, args.to_vec(), env.clone());
+        crate::util::proc::raw_proc_in(&mut log, &spawn_args, true, &LOption::none()).ok()
+    })?;
+    say_what_lean_said(&mut log, &out, rel_lean_file);
+    match (out.exit_code(), log.has_error_from(0)) {
+        (0, false) => Some(Ok(log.take())),
+        (1, true) => Some(Err(())),
+        _ => None,
+    }
 }
 
 /// `{msg with fileName}`: a `SerialMessage` holds its `BaseMessage String` (whose field 0 is

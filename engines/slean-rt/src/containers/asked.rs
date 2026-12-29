@@ -355,6 +355,14 @@ pub fn programs() {
     }
 }
 
+/// A program of the run made a task, or asked if one had ended: what comes of that can go by which thread is first. (Where a program goes by that without a task of its own, by a
+/// reference that two proofs write into, say, nobody hears of it.)
+pub fn races() {
+    if on() && PROGRAMS.with(|c| c.load(SeqCst)) {
+        told(|r| r.races = true);
+    }
+}
+
 /// Something outside Lean was reached: `event`, or something of which nothing is known. A file or a variable of the
 /// environment is asked for again whenever somebody wants to know whether the run would find the same.
 pub fn outside(event: Option<&Event<'_>>) {
@@ -566,5 +574,25 @@ mod tests {
         };
         assert_eq!(after(Box::new(its)).1, ["something outside Lean"]);
         assert_eq!(after(Box::new(clock)), nothing());
+    }
+
+    /// spec 043 FR34: a run in which a program made a task says so, and that's no question; one in which nobody but slean's own code did, or before any program ran, doesn't.
+    #[test]
+    fn a_program_s_tasks_are_noted_and_ask_nothing() {
+        begin();
+        let run = Session::new();
+        let after = |f: Box<dyn FnOnce() + Send>| {
+            run.run(f).unwrap();
+            let it = run.run(take).unwrap();
+            assert!(it.whole.is_empty(), "{it}");
+            it.races
+        };
+        assert!(!after(Box::new(races)));
+        let its = || {
+            programs();
+            races();
+        };
+        assert!(after(Box::new(its)));
+        assert!(!after(Box::new(programs)));
     }
 }

@@ -366,9 +366,14 @@ pub(crate) struct Making {
     pub(crate) own: PathBuf,
     /// The digest of the setup file that `lean` is given.
     setup: OnceLock<slean_base::hash::Digest>,
+    /// The `lean` that makes it, its arguments and the variables that it's given.
+    by: OnceLock<By>,
     /// `lean` has said what's wrong with the module.
     refused: OnceLock<()>,
 }
+
+/// A command: the program, its arguments, and the variables that it's given.
+type By = (String, Vec<String>, Vec<(String, String)>);
 
 /// The directories in which this process has looked for what builds that were stopped have left ([`slean_pack::made_of::clear`]).
 static CLEARED: slean_base::sync::Mutex<std::collections::BTreeSet<PathBuf>> =
@@ -389,8 +394,44 @@ impl Making {
             made,
             own,
             setup,
+            by: OnceLock::new(),
             refused: OnceLock::new(),
         }
+    }
+
+    /// The module made once more as this one was, under another name; none where nobody knows by what it was made.
+    pub(crate) fn again(&self) -> Option<Making> {
+        let (lean, args, env) = self.by()?;
+        let made = slean_base::replace::beside(&self.own);
+        let its = |(name, value): &(String, String)| match name
+            == slean_base::env::SLEAN_INTERNAL_MADE_AT.name
+        {
+            true => Some((name.clone(), made.to_str()?.to_string())),
+            false => Some((name.clone(), value.clone())),
+        };
+        let env = env.iter().map(its).collect::<Option<Vec<_>>>()?;
+        let by = (lean.to_string(), args.to_vec(), env);
+        Some(Making {
+            made,
+            own: self.own.clone(),
+            setup: self.setup.clone(),
+            by: OnceLock::from(by),
+            refused: OnceLock::new(),
+        })
+    }
+
+    /// It's made by the program `lean`, with the arguments `args` and the variables `env`.
+    pub(crate) fn is_run_by(&self, lean: &str, args: &[String], env: &[(&str, String)]) {
+        let env = env
+            .iter()
+            .map(|(name, value)| (name.to_string(), value.clone()));
+        let _ = (self.by).set((lean.to_string(), args.to_vec(), env.collect()));
+    }
+
+    /// By what it's made.
+    pub(crate) fn by(&self) -> Option<(&str, &[String], &[(String, String)])> {
+        let (lean, args, env) = self.by.get()?;
+        Some((lean, args, env))
     }
 
     /// `lean` is given a setup file with the text `setup`.

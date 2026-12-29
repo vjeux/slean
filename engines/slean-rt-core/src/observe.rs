@@ -18,14 +18,15 @@ pub enum Effect<'a> {
 
 /// Who writes down what a run asked (slean-rt's `asked`, spec 043 FR34): what Lean code reached outside Lean, where
 /// that says what it was; that it was given the count of heartbeats, which is the process's; each count that slean's own
-/// code takes, for it may put that into a context of Lean's, where a program can read it; and into which theorem's proof
-/// it looked, by the hash of the theorem's name.
+/// code takes, for it may put that into a context of Lean's, where a program can read it; into which theorem's proof
+/// it looked, by the hash of the theorem's name; and that what comes of it can go by which of its threads is first.
 #[derive(Clone, Copy)]
 pub struct Asked {
     pub outside: fn(Option<&Event<'_>>),
     pub counted: fn(),
     pub count: fn(u64),
     pub proof: fn(u64),
+    pub races: fn(),
 }
 
 static ASKED: slean_base::sync::OnceLock<Asked> = slean_base::sync::OnceLock::new();
@@ -99,6 +100,14 @@ pub fn looks_into_a_proof(name: u64) {
     }
 }
 
+/// Lean code makes a task, or asks if one has ended: what comes of that can go by which thread is first ([`Asked::races`]). (slean's own code makes its tasks by
+/// functions of its own, `slean_io_as_task` and its like, and what comes of those doesn't.)
+pub(crate) fn races() {
+    if let Some(asked) = ASKED.get() {
+        (asked.races)();
+    }
+}
+
 /// Lean code is given the count of heartbeats.
 pub(crate) fn counted() {
     if let Some(asked) = ASKED.get() {
@@ -149,6 +158,8 @@ pub enum Reads {
     /// Nothing that anybody can say: a program made an object persistent (`Runtime.markPersistent`), as only what was imported is
     /// otherwise, and what an initializer made, neither of which is looked through where a command keeps it (spec 043 FR28).
     Unseen,
+    /// Which of its threads comes first: a program makes a task, or asks if one has ended ([`races`]).
+    Threads,
 }
 
 /// spec 043 FR23, FR24: called whenever Lean code asks one of Lean's functions for something of the file ([`Reads`]): a
@@ -163,6 +174,9 @@ pub fn set_reads_hook(hook: fn(Reads)) {
 /// Lean code asks for `what`.
 #[inline]
 pub fn reads(what: Reads) {
+    if what == Reads::Threads {
+        return races();
+    }
     let moves = what == Reads::Place && MOVES.take();
     if let Some(hook) = READS_HOOK.get().filter(|_| !moves) {
         hook(what);

@@ -4,8 +4,9 @@
 //! Each file `tests/skip/*.cases` has many: a description, then markers at the start of a line:
 //!
 //! - `--! case TITLE`: a case begins;
-//! - `--! kept`, `--! runs` or `--! needn't`: what comes of its last module after the edit. It's kept; it runs again, and stock Lean makes another
-//!   one then; or it runs again though stock Lean makes the same, which costs time and nothing else;
+//! - `--! kept`, `--! runs`, `--! needn't` or `--! varies`: what comes of its last module after the edit. It's kept; it runs again, and stock Lean makes another
+//!   one then; it runs again though stock Lean makes the same, which costs time and nothing else; or it's kept, and stock Lean makes another one in each run,
+//!   edited or not, so that nobody can tell by its files whether that was right: then the builds go on without an error;
 //! - `--! file M.lean`: the lines up to the next marker are the text of the module `M`. The modules come in the order of their imports, and the last
 //!   one loads them all;
 //! - `--! then`: the edit begins. `--! more M.lean`: the lines stand at the end of `M` besides; `--! more N M.lean`: they stand there `N` times, each
@@ -50,6 +51,7 @@ enum Comes {
     Kept,
     Runs,
     Neednt,
+    Varies,
 }
 
 /// The modules' texts, by their files, in the order of their imports.
@@ -100,6 +102,7 @@ fn parse(text: &str) -> Result<Vec<Case>, String> {
             "kept" => case.comes = Comes::Kept,
             "runs" => case.comes = Comes::Runs,
             "needn't" => case.comes = Comes::Neednt,
+            "varies" => case.comes = Comes::Varies,
             "then" => {
                 (to, then) = (None, true);
                 case.after = case.before.clone();
@@ -337,9 +340,21 @@ fn wrong(
     let [stock, slean] = &came[..] else {
         return Err("two Leans".to_string());
     };
-    if varies {
-        let kept = "KEPT WRONGLY: stock Lean says something else in each run of it";
-        return Ok(why.is_none().then(|| kept.to_string()));
+    match (varies, case.comes, &why) {
+        (true, Comes::Varies, None) => return Ok(None),
+        (_, Comes::Varies, Some(why)) => {
+            return Ok(Some(format!("it runs again, and it needn't: {why}")));
+        }
+        (false, Comes::Varies, None) => {
+            let same = "stock Lean says the same in both runs of it, so it shows nothing";
+            return Ok(Some(same.to_string()));
+        }
+        (true, _, None) => {
+            let kept = "KEPT WRONGLY: stock Lean says something else in each run of it";
+            return Ok(Some(kept.to_string()));
+        }
+        (true, _, Some(_)) => return Ok(None),
+        (false, ..) => {}
     }
     // (one that runs again can say something else in slean each time, its heartbeats: whether it had to run, stock Lean
     // says)
@@ -758,10 +773,14 @@ fn wrong_in_lake(
         .or_else(|| missing.map(|what| format!("in Lake's artifact cache: {what}")));
     let how = line.unwrap_or_else(|| "(nothing)".to_string());
     Ok(match (wrong, is_kept, case.comes) {
+        // (a build from nothing says something else each time)
+        (_, true, Comes::Varies) => None,
         (Some(what), _, _) => Some(format!(
             "WRONG IN LAKE'S BUILD, which says of it: {how}. {what}"
         )),
-        (None, false, Comes::Kept) => Some(format!("Lake runs it again, and it needn't: {how}")),
+        (None, false, Comes::Kept | Comes::Varies) => {
+            Some(format!("Lake runs it again, and it needn't: {how}"))
+        }
         // (one that runs again by itself can be kept here, and rightly: Lake has the sources in another directory)
         (None, ..) => None,
     })
@@ -874,7 +893,7 @@ fn wrong_over_a_pack(case: &Case, slean: &Path, dir: &Path) -> Result<Option<Str
 
 /// What's wrong with the case, in `dir`, where each module that would stay is built all the same, to see if that's right ([`AGAIN`]), if something
 /// is. After the edit nothing may be found. Then no record says any more that something was asked for, and the edit is taken back: every module above it would
-/// stay, and it has to be found just where one comes out as another.
+/// stay, and it has to be found just where one comes out as another; and not where it says something else in each run (or goes by the count of heartbeats, which is another in each), which its record says no more then, either.
 fn wrong_where_it_is_seen_to(
     case: &Case,
     slean: &Path,
@@ -903,6 +922,8 @@ fn wrong_where_it_is_seen_to(
     write(&case.after)?;
     let after = Build::again(slean, dir, "after")?;
     const FOUND: &str = "slean would have left this module as it was, and wrongly";
+    // (a run that was given the count of heartbeats goes by that: how many a run takes until then isn't the same each time)
+    let counts = after.why.contains("the count of heartbeats");
     if after.said.contains(FOUND) {
         return Ok(Some(format!("WRONG, AS LAKE FOUND: {}", after.said)));
     }
@@ -938,7 +959,14 @@ fn wrong_where_it_is_seen_to(
     };
     let another = modules.iter().find(is_another);
     let found = back.said.contains(FOUND);
+    let varies = |m: &String| back.why.contains(&format!("{m}.slean: varies by itself"));
     Ok(match another {
+        Some(m) if counts && !found && varies(m) => None,
+        _ if case.comes == Comes::Varies => match (found, another) {
+            (true, _) => Some(format!("LAKE CALLS IT WRONG that it varies: {}", back.said)),
+            (false, None) => Some("it says the same each time, so it shows nothing".to_string()),
+            (false, Some(_)) => None,
+        },
         Some(m) if !found => Some(format!(
             "LAKE DOESN'T FIND that {m} is another: {}",
             back.said
@@ -1093,6 +1121,8 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let out = root.join("target/skip-cases");
     let _ = std::fs::remove_dir_all(&out);
     let all: Vec<(usize, &Case)> = cases.iter().enumerate().collect();
+    // (what's held beside a build from nothing says the same in each run)
+    let is_fixed = |case: &Case| !args.has("blind") && case.comes != Comes::Varies;
     let side = |i: usize, lean: &Path, is_slean: bool| Side {
         lean: lean.join("bin/lean"),
         dir: out.join(format!("{i}/{}", if is_slean { "slean" } else { "stock" })),
@@ -1117,12 +1147,12 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let in_one = par_map(&all, jobs, |(i, case)| {
         let dir = out.join(format!("{i}/one-process"));
         let wrong = || wrong_in_one_process(case, &slean, &dir).unwrap_or_else(Some);
-        (!args.has("blind")).then(wrong).flatten()
+        is_fixed(case).then(wrong).flatten()
     });
     let over = par_map(&all, jobs, |(i, case)| {
         let dir = out.join(format!("{i}/over-a-pack"));
         let wrong = || wrong_over_a_pack(case, &slean, &dir).unwrap_or_else(Some);
-        (!args.has("blind")).then(wrong).flatten()
+        is_fixed(case).then(wrong).flatten()
     });
     let seen_to = par_map(&all, jobs, |(i, case)| {
         let dir = out.join(format!("{i}/seen-to"));
@@ -1132,7 +1162,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let sharing = par_map(&all, jobs, |(i, case)| {
         let dir = out.join(format!("{i}/sharing"));
         let its = || wrong_where_many_share(case, &slean, &dir).unwrap_or_else(|e| (Some(e), 0));
-        (!args.has("blind")).then(its).unwrap_or_default()
+        is_fixed(case).then(its).unwrap_or_default()
     });
     let (sharing, taken): (Vec<_>, Vec<usize>) = sharing.into_iter().unzip();
     let mut bad = Vec::new();
@@ -1141,9 +1171,10 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         bad.extend(wrong.map(|w| format!("{} (target/skip-cases/{i}): {w}", case.title)));
     }
     let of = |comes| cases.iter().filter(|c| c.comes == comes).count();
-    let (kept, runs, neednt) = (of(Comes::Kept), of(Comes::Runs), of(Comes::Neednt));
+    let [kept, runs, neednt, varies] =
+        [Comes::Kept, Comes::Runs, Comes::Neednt, Comes::Varies].map(of);
     println!(
-        "skip-cases: {} cases: {kept} kept, {runs} have to run again, {neednt} do and needn't; {} times a module took another one's import",
+        "skip-cases: {} cases: {kept} kept, {runs} have to run again, {neednt} do and needn't, {varies} vary by themselves and are kept; {} times a module took another one's import",
         cases.len(),
         taken.iter().sum::<usize>()
     );
