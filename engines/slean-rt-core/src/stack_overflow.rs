@@ -562,11 +562,11 @@ pub fn initialize_stack_overflow() {
         install();
     }
     #[cfg(windows)]
-    // SAFETY: registers `veh_handler` as a process-wide vectored exception handler (last in chain,
-    // `first = 0`, matching Lean's `stack_overflow.cpp`).
+    // SAFETY: registers `veh_handler` as a process-wide vectored exception handler: in front of the one that Rust's standard library has there since before `main`, which says of a stack that has
+    // run over what no `lean` says, and after which nobody comes to this one. (On Unix there's none of its: `BEFORE_MAIN`.)
     unsafe {
         windows_sys::Win32::System::Diagnostics::Debug::AddVectoredExceptionHandler(
-            0,
+            1,
             Some(veh_handler),
         );
     }

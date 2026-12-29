@@ -596,11 +596,7 @@ impl SignalStack {
 
     #[cfg(windows)]
     pub fn new() -> SignalStack {
-        let mut reserve: u32 = 64 * 1024;
-        // SAFETY: `SetThreadStackGuarantee` reserves room for the vectored handler on this thread.
-        unsafe {
-            windows_sys::Win32::System::Threading::SetThreadStackGuarantee(&mut reserve);
-        }
+        stack_ends_early(64 * 1024);
         SignalStack {}
     }
 }
@@ -629,6 +625,39 @@ impl Drop for SignalStack {
             libc::free(self.stack);
         }
     }
+}
+
+/// The system says that the stack that the calling thread runs on, its own or a fiber's, has run over (`EXCEPTION_STACK_OVERFLOW`) where at least `size` bytes of it are left, and the
+/// thread has these from then on. It's said once. Whether the system does that. (Less than what was asked for before changes nothing.)
+#[cfg(windows)]
+pub fn stack_ends_early(size: u32) -> bool {
+    use windows_sys::Win32::System::Memory::{PAGE_GUARD, PAGE_READWRITE, VirtualProtect};
+    use windows_sys::Win32::System::Threading::SetThreadStackGuarantee;
+    let mut left = size;
+    // SAFETY: a number of this function's.
+    if unsafe { SetThreadStackGuarantee(&mut left) } == 0 {
+        return false;
+    }
+    // (Windows lets a stack grow by a page that says when somebody comes to it, and has no memory below that yet: then this is refused. wine has all of the stack from the start, with that page at its
+    // end, and goes by what it's asked for only where a thread comes to such a page. So there has to be one here.)
+    let page = page_size();
+    if let Some((low, _)) = stack()
+        && let Some(room) = stack_pointer().checked_sub(low + size as usize)
+        && room > 16 * page
+    {
+        let mut was = 0;
+        let last = (low + size as usize) / page * page;
+        // SAFETY: a page of the calling thread's stack, far below each frame.
+        unsafe {
+            VirtualProtect(
+                last as *const _,
+                page,
+                PAGE_READWRITE | PAGE_GUARD,
+                &mut was,
+            );
+        }
+    }
+    true
 }
 
 /// Makes the `len` bytes from `at` on read-only. Whether the system did: it refuses where the process has as many mappings
