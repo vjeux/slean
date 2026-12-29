@@ -1457,8 +1457,10 @@ impl Code {
 pub struct JitCode {
     pub unboxed: usize,
     pub boxed: Option<usize>,
-    /// spec 015 FR9: whether it tells evaluations apart ([`crate::fixed::tells`]). A closure over it holds the environment that it was made in.
+    /// spec 015 FR9: whether it tells evaluations apart ([`crate::fixed::tells`]). A closure over it holds the environment that it was made in,
+    /// and this: where its entry is kept for whoever calls it ([`crate::jit::EntrySlot::key`]).
     pub tells: bool,
+    pub slot: usize,
 }
 
 /// Compiles a body on demand.

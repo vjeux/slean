@@ -89,6 +89,7 @@ slean-ir	interp	AsBefore	drop	noted	what it changes of an interpreter is, by the
 slean-ir	interp	Interp	drop	memory	an interpreter's stack and the objects it keeps
 slean-ir	interp	Restore	drop	noted	the thread-local it puts back is
 slean-ir	interp::catch	Leave	drop	noted	the thread-local it puts back is
+slean-ir	interp::home::go_in	Release	drop	memory	a reference of an object, or an object's memory
 slean-ir	interp::run_closure	Release	drop	memory	a reference of an object, or an object's memory
 slean-ir	interp::with_library	Unwind	drop	noted	the library interpreter's stacks are, by the interpreter's note
 slean-ir	jit	Claims	drop	apart	around slean's own work: making objects, compiling, checking, starting up

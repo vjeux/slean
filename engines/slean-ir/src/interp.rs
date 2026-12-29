@@ -1019,6 +1019,7 @@ mod jit_native_tests {
             unboxed: 0x1000,
             boxed: None,
             tells: false,
+            slot: 0,
         };
         let o = || IrType::Object;
         let objects = code(&[o(), o()], o(), unboxed_only);
@@ -1038,6 +1039,7 @@ mod jit_native_tests {
             unboxed: 0x1000,
             boxed: Some(0x2000),
             tells: false,
+            slot: 0,
         };
         let n =
             super::jit_native(&code(&[IrType::UInt8], IrType::UInt8, wrapped), wrapped).unwrap();
@@ -1053,6 +1055,7 @@ mod jit_native_tests {
             unboxed: 0x1000,
             boxed: None,
             tells: false,
+            slot: 0,
         };
         let entered = |name: &str, params: &[IrType]| {
             super::jit_native(&named(name, params, IrType::Object, own), own).is_some()
@@ -1079,6 +1082,7 @@ mod jit_native_tests {
             unboxed: 0,
             boxed: None,
             tells: false,
+            slot: 0,
         };
         let o = || IrType::Object;
         let p = 0x3000 as *mut std::ffi::c_void;
@@ -2072,6 +2076,12 @@ pub struct Interp {
     /// spec 044 FR32: the session and number its environment has in [`stub_envs`], once a stub
     /// closure made in that session needed it; `(0, 0)` before.
     stub_env: Cell<(u64, u64)>,
+    /// What stands for its environment in the closures over compiled code that were made here last ([`Interp::home`]), null before the first; and the
+    /// object for that, where there's one, with a reference of this interpreter's.
+    home: Cell<Obj>,
+    both: Cell<Obj>,
+    /// Whether such a closure never goes straight into its code, and what lets it is looked at once more ([`slean_base::rechecking`]).
+    rechecks: bool,
     /// Whether the import its environment extends is kept for the session
     /// ([`Interp::jit_native`]).
     kept_imports: Cell<bool>,
@@ -2411,6 +2421,9 @@ impl Interp {
             }),
             session: abi::session_id(),
             stub_env: Cell::new((0, 0)),
+            home: Cell::new(std::ptr::null_mut()),
+            both: Cell::new(std::ptr::null_mut()),
+            rechecks: slean_base::rechecking(),
             kept_imports: Cell::new(false),
             waits: Cell::new(true),
             since: slean_base::regions::generation(),
@@ -3080,6 +3093,15 @@ impl Interp {
         // spec 015 FR10: Lean closes over what takes an object for each parameter. One of another kind is a function that
         // the program declares under the name of a boxed version, and the interpreter runs it on the objects as they are.
         // spec 015 FR9: and one that tells evaluations apart is closed over with this environment, as in stock Lean.
+        let params = code.params.len();
+        let tells = |n: &Entry| n.just_in_time && n.tells && !n.boxed && self.library == 0;
+        if native.is_some_and(|n| tells(&n))
+            && home::takes(params)
+            && let Some(jit) = code.jit_code()
+        {
+            // SAFETY: the function's own entry, which takes and returns objects (it's entered so: `boxed`), and owned arguments.
+            return Ok(unsafe { self.closure_at_home(jit.slot, params, args) });
+        }
         let native = native.filter(|n| !(n.just_in_time && (n.boxed || n.tells)));
         // SAFETY: closures of the declared arity over owned arguments.
         Ok(unsafe {
@@ -3696,6 +3718,25 @@ impl Interp {
             Ok(self.invoke(&code, bp)? as Obj)
         }
     }
+
+    /// [`Interp::run_stub`], for the function of `code`, on its own arguments.
+    ///
+    /// # Safety
+    /// They are as many live objects as it has parameters, which it takes over.
+    unsafe fn run_code(&self, code: &Code, args: &[Obj]) -> IResult<Obj> {
+        if let Some(n) = self.jit_native(code)
+            && !n.boxed
+        {
+            self.push_frame(code.id);
+            // SAFETY: the caller's; compiled code without a boxed wrapper takes and returns objects.
+            let r = unsafe { curry(n.addr, args) };
+            self.pop_frame();
+            return Ok(r);
+        }
+        let bp = self.st().stack.len();
+        self.st().stack.extend(args.iter().map(|a| *a as u64));
+        Ok(self.invoke(code, bp)? as Obj)
+    }
 }
 
 impl Drop for Interp {
@@ -3707,6 +3748,7 @@ impl Drop for Interp {
             std::mem::take(&mut st.stubs.codes),
             std::mem::take(&mut st.slots),
         );
+        let both = self.both.replace(std::ptr::null_mut());
         slean_base::regions::letting_go(self.since, |may_read| {
             if !may_read {
                 return std::mem::forget(held);
@@ -3714,6 +3756,10 @@ impl Drop for Interp {
             for (d, _) in held.0.iter().flatten() {
                 // SAFETY: the table's own reference.
                 unsafe { abi::lean_dec(*d) };
+            }
+            if !both.is_null() {
+                // SAFETY: the reference that [`Interp::home`] left here.
+                unsafe { abi::lean_dec(both) };
             }
             for s in held.1.iter() {
                 if let Some(v) = s.constant
@@ -3918,6 +3964,8 @@ pub fn run_boxed(interp: &Interp, f: FnId, args: &mut [Obj]) -> IResult<Obj> {
     interp.call_boxed(f, args)
 }
 
+pub(crate) mod home;
+
 // --- Finding the environment of a stub closure ---
 
 /// Environments whose stub closures refer to them by index (environments loaded from files).
@@ -4021,40 +4069,77 @@ unsafe fn run_closure(cur: Option<&Interp>, args: *mut Obj, n: Option<usize>) ->
             let arity = |code: &Code| n.unwrap_or(3 + code.params.len());
             return interp.clean(|| interp.run_stub(d, arity, args));
         }
-        run_elsewhere(cur, args, n)
+        run_elsewhere(cur, a, b, Over::Decl(d, args, n))
     }
 }
 
-/// [`run_closure`] where the closure isn't of the environment that runs now. (Out of line: what this needs of the stack counts for each closure that
-/// another one runs, and those can be deep in one another.)
+/// What a closure that holds its environment is over, and what it's run on.
+enum Over<'a> {
+    /// The declaration that the interpreter's own closure holds, and all of its arguments ([`run_closure`]).
+    Decl(Obj, *mut Obj, Option<usize>),
+    /// The function of this code, compiled just in time, the function's own arguments, and what stands for the closure's environment ([`home`]).
+    Code(&'a Arc<Code>, &'a [Obj], Obj),
+}
+
+impl Over<'_> {
+    /// Which function it is, as `env` gives it, and whether that's one of Lean's own library.
+    ///
+    /// # Safety
+    /// As [`Env::stub_code`]'s.
+    unsafe fn function(&self, env: &dyn Env) -> (FnId, bool) {
+        let of = |code: &Code| (code.id, code.is_leans());
+        match self {
+            // SAFETY: the caller's.
+            Over::Decl(d, ..) => of(&*unsafe { env.stub_code(*d) }),
+            Over::Code(code, ..) => of(code),
+        }
+    }
+
+    /// Runs the function on `interp`, which takes the arguments over. `is_home`: that's one of the closure's own environment.
+    ///
+    /// # Safety
+    /// As [`Interp::run_stub`]'s and [`Interp::run_code`]'s.
+    unsafe fn run(self, interp: &Interp, is_home: bool) -> IResult<Obj> {
+        if let (Over::Code(.., home), true) = (&self, is_home) {
+            interp.takes(*home);
+        }
+        // SAFETY: the caller's.
+        interp.clean(|| unsafe {
+            match self {
+                Over::Decl(d, args, n) => {
+                    interp.run_stub(d, |code| n.unwrap_or(3 + code.params.len()), args)
+                }
+                Over::Code(code, args, _) => interp.run_code(code, args),
+            }
+        })
+    }
+}
+
+/// Runs what a closure over the context `a` and `b` is over, where that isn't of the environment that runs now ([`is_home`]). (Out of line: what this
+/// needs of the stack counts for each closure that another one runs, and those can be deep in one another.)
 #[inline(never)]
-unsafe fn run_elsewhere(cur: Option<&Interp>, args: *mut Obj, n: Option<usize>) -> IResult<Obj> {
+unsafe fn run_elsewhere(cur: Option<&Interp>, a: Obj, b: Obj, over: Over) -> IResult<Obj> {
     // SAFETY: `run_closure`'s.
     unsafe {
-        let (a, b, d) = (*args, *args.add(1), *args.add(2));
-        let run = |interp: &Interp| {
-            let arity = |code: &Code| n.unwrap_or(3 + code.params.len());
-            interp.clean(|| interp.run_stub(d, arity, args))
-        };
-        match home_of(cur, a, b, d)? {
+        match home_of(cur, a, b, &over)? {
             Home::Here(interp, waits) => {
                 let _as_before = interp.waiting(waits || interp.waits.get());
-                let _runs = interp.runs_next(|| interp.env.stub_code(d).is_leans(), true);
-                run(interp)
+                let _runs = interp.runs_next(|| over.function(&*interp.env).1, true);
+                over.run(interp, waits)
             }
-            Home::Library(library) => with_library(library, run),
+            Home::Library(library) => with_library(library, |i| over.run(i, false)),
             // C++'s `with_interpreter(env, opts, decl_fun_id(decl), ...)`. spec 044 FR27: the
             // environment the closure was made in, not recorded as the session's: a closure in a
             // shared state (a macro table of an import base) holds the environment of another
             // session, or of an import's first modules, which lacks the declarations of the session's
             // own imports, and compiled code calling back then raised `unknown declaration`.
             Home::There(env, waits) => {
-                let code = env.stub_code(d);
-                let for_native = cur.is_none() && code.is_leans();
-                enter(env, false, false, Some(code.id), |i| {
+                let (f, is_leans) = over.function(&*env);
+                let for_native = cur.is_none() && is_leans;
+                enter(env, false, false, Some(f), |i| {
                     let _as_before = i.waiting(waits);
                     i.for_native.set(for_native);
-                    run(i)
+                    over.run(i, waits)
                 })
             }
         }
@@ -4082,11 +4167,13 @@ enum Home<'a> {
     Library(u32),
 }
 
-/// Where the function of the stub closure over the context `a` and `b` and the declaration `d` runs, if that isn't the environment that runs now
-/// ([`is_home`]): in the environment the closure was made in.
+/// Where the function of a closure over the context `a` and `b` and over `over` runs, if that isn't the environment that runs now ([`is_home`]): in the
+/// environment the closure was made in.
 #[inline(never)]
-unsafe fn home_of(cur: Option<&Interp>, a: Obj, b: Obj, d: Obj) -> IResult<Home<'_>> {
-    if is_library_ctx(a, b) {
+unsafe fn home_of<'a>(cur: Option<&'a Interp>, a: Obj, b: Obj, over: &Over) -> IResult<Home<'a>> {
+    if is_library_ctx(a, b)
+        && let Over::Decl(d, ..) = *over
+    {
         // SAFETY: the declaration of such a closure is one of its objects.
         let of = unsafe { crate::library::closure_of(d) };
         return Ok(Home::Library(of.map_err(fail)?.0));
@@ -4109,6 +4196,10 @@ unsafe fn home_of(cur: Option<&Interp>, a: Obj, b: Obj, d: Obj) -> IResult<Home<
     // spec 044 FR33: asked without a lookup that raises where the function is missing
     // (`unknown declaration`)
     let gives = |e: &dyn Env| {
+        let d = match over {
+            Over::Decl(d, ..) => *d,
+            Over::Code(code, ..) => return given(e, code.id).is_some_and(|its| its.is(code)),
+        };
         // the default `closure_decl`: the declaration's number
         if abi::lean_is_scalar(d) {
             return given(e, abi::lean_unbox(d) as FnId)
@@ -4132,13 +4223,17 @@ unsafe fn home_of(cur: Option<&Interp>, a: Obj, b: Obj, d: Obj) -> IResult<Home<
     if let Some(cur) = cur.filter(|i| gives(&*i.env)) {
         return Ok(Home::Here(cur, false));
     }
-    let env = if abi::lean_is_scalar(d) {
-        kept_envs().find(|e| gives(&**e))
-    } else {
-        sessions_envs().find(|e| gives(&**e))
+    let number = match over {
+        Over::Decl(d, ..) => abi::lean_is_scalar(*d).then(|| abi::lean_unbox(*d) as FnId),
+        Over::Code(code, ..) => Some(code.id),
     };
-    if env.is_none() && abi::lean_is_scalar(d) {
-        let f = abi::lean_unbox(d) as FnId;
+    let env = match number {
+        Some(_) => kept_envs().find(|e| gives(&**e)),
+        None => sessions_envs().find(|e| gives(&**e)),
+    };
+    if env.is_none()
+        && let Some(f) = number
+    {
         log_no_holder("a stub closure whose session ended", f);
     }
     let ended = || fail("(interpreter) a closure's environment ended with its session");
@@ -4198,6 +4293,16 @@ pub fn numbered_stub_code<E: Env + ?Sized>(env: &E, f: FnId) -> Arc<Code> {
     })
 }
 
+/// How many of the first arguments of a closure with the code `f` its function doesn't get, as they say what runs it: an interpreter's stub's
+/// ([`is_stub_fn`]), and those of a closure that goes straight into compiled code ([`home`]).
+pub fn context_of(f: usize) -> usize {
+    match f {
+        _ if is_stub_fn(f) => 3,
+        _ if home::is_code(f) => home::CONTEXT,
+        _ => 0,
+    }
+}
+
 /// Whether `f` is a stub function (of any arity): the closure runs interpreted code. Its first
 /// three fixed arguments are the interpreter's context (the environment's closure context and the
 /// declaration, [`Interp::stub_closure`]), which the Lean code it runs never receives (spec 044
@@ -4217,6 +4322,9 @@ pub unsafe fn stub_of_compiled(o: Obj) -> Option<Obj> {
     // SAFETY: the caller's closure, whose fixed arguments get a reference of the new one's.
     unsafe {
         let c = &*(o as *const abi::lean_closure_object);
+        if home::is_code(c.m_fun as usize) {
+            return home::as_the_interpreters(o);
+        }
         let (code, own) = crate::jit::compiled_at(c.m_fun as usize)?;
         // (an environment's own code for the function: [`Env::closure_decl`])
         let its = |env: &dyn Env| given(env, code.id).filter(|c| c.is(&code));

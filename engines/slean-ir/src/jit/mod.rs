@@ -200,21 +200,42 @@ impl Drop for Claims {
 /// The native entry of a function that compiled code calls while it still runs in the
 /// interpreter: 0 until the function is compiled in turn, then its native code (its C signature).
 /// Compiled callers read it at each call (spec 015 FR10).
-struct EntrySlot {
-    /// The code whose entry this is, kept alive so that no other code takes its address (the
-    /// slots' key).
-    _code: Arc<crate::code::Code>,
-    /// The first environment that compiled the code, or code that calls it ([`entry_slot`]).
-    env: rt::HandleEnv,
+#[repr(C)]
+pub(crate) struct EntrySlot {
     addr: std::sync::atomic::AtomicUsize,
     /// The same once the function was compiled again thoroughly (spec 015 FR12), and 0 before: where its quick code goes on.
     thorough: std::sync::atomic::AtomicUsize,
+    /// The code whose entry this is, kept alive so that no other code takes its address (the
+    /// slots' key).
+    code: Arc<crate::code::Code>,
+    /// The first environment that compiled the code, or code that calls it ([`entry_slot`]).
+    env: rt::HandleEnv,
 }
 
 impl EntrySlot {
     /// The address of the entry, which compiled code reads: the slot's own, and so its code's.
-    fn key(&'static self) -> usize {
+    pub(crate) fn key(&'static self) -> usize {
         self.addr.as_ptr() as usize
+    }
+
+    /// The slot with that key.
+    ///
+    /// # Safety
+    /// It's one that [`EntrySlot::key`] gave.
+    #[inline(always)]
+    pub(crate) unsafe fn at(key: usize) -> &'static EntrySlot {
+        // SAFETY: the caller's; the entry is the slot's first field, and no slot is ever freed.
+        unsafe { &*(key as *const EntrySlot) }
+    }
+
+    /// The function's newest code, 0 before the first.
+    #[inline(always)]
+    pub(crate) fn entry(&self) -> usize {
+        self.addr.load(std::sync::atomic::Ordering::Acquire)
+    }
+
+    pub(crate) fn code(&self) -> &Arc<crate::code::Code> {
+        &self.code
     }
 }
 
@@ -241,10 +262,10 @@ fn entry_slot(
         let mut slots = entry_slots().lock().unwrap();
         slots.entry(Arc::as_ptr(code) as usize).or_insert_with(|| {
             Box::leak(Box::new(EntrySlot {
-                _code: code.clone(),
-                env: env.clone(),
                 addr: std::sync::atomic::AtomicUsize::new(0),
                 thorough: std::sync::atomic::AtomicUsize::new(0),
+                code: code.clone(),
+                env: env.clone(),
             }))
         })
     };
@@ -522,7 +543,7 @@ fn hot_batch(
     }
     // Functions compiled, a function and its boxed version counting once.
     let mut n_compiled = 0;
-    for &(n, ref c, unboxed, _) in &published {
+    for &(n, ref c, unboxed, slot) in &published {
         if n.last_str() != Some("_boxed") || !addr.contains_key(&n.prefix()) {
             n_compiled += 1;
         }
@@ -533,6 +554,7 @@ fn hot_batch(
             unboxed,
             boxed,
             tells: jit.tells(n),
+            slot,
         }));
     }
     if quick {
@@ -704,6 +726,7 @@ fn tier_up(slot: usize, f: FnId) {
                         unboxed,
                         boxed,
                         tells: jit.tells(n),
+                        slot: slot.key(),
                     });
                 }
             }
@@ -917,6 +940,26 @@ mod rt {
         }
     }
 
+    /// [`pap`], where `d` has code compiled just in time, whose entry is kept at `slot`, which takes `params` objects and tells evaluations apart (spec
+    /// 015 FR9): a closure that holds the environment of the evaluation that's on.
+    pub unsafe extern "C-unwind" fn pap_at_home(
+        h: *const Handle,
+        d: *const Named,
+        args: *mut Obj,
+        n: u32,
+        params: u32,
+        slot: usize,
+    ) -> Obj {
+        // SAFETY: called by compiled code with `n` owned arguments, and with a slot's key. The evaluation that's on is one of an environment that
+        // gives `d`: this code tells evaluations apart as well, so either the interpreter entered it, which asked for that, or a closure that holds
+        // its environment.
+        unsafe {
+            let given = std::slice::from_raw_parts(args, n as usize);
+            let made = interp::home::closure(slot, params as usize, given);
+            made.unwrap_or_else(|| pap(h, d, args, n))
+        }
+    }
+
     pub unsafe extern "C-unwind" fn unreachable() -> ! {
         interp::throw("unreachable code")
     }
@@ -946,6 +989,7 @@ mod rt {
             ("slean_ir_rt_session_load", session_load as *const u8),
             ("slean_ir_rt_own_load", own_load as *const u8),
             ("slean_ir_rt_pap", pap as *const u8),
+            ("slean_ir_rt_pap_at_home", pap_at_home as *const u8),
             ("slean_ir_rt_unreachable", unreachable as *const u8),
             ("slean_ir_rt_incomplete_case", incomplete_case as *const u8),
             ("slean_ir_rt_throw", throw as *const u8),
@@ -1850,6 +1894,11 @@ impl Jit {
             ("slean_ir_rt_session_load", &[I64, I64], &[I64]),
             ("slean_ir_rt_own_load", &[I64, I64], &[I64]),
             ("slean_ir_rt_pap", &[I64, I64, I64, I32], &[I64]),
+            (
+                "slean_ir_rt_pap_at_home",
+                &[I64, I64, I64, I32, I32, I64],
+                &[I64],
+            ),
             ("slean_ir_rt_unreachable", &[], &[]),
             ("slean_ir_rt_incomplete_case", &[], &[]),
             ("slean_ir_rt_throw", &[I64, I64], &[]),
@@ -2391,6 +2440,14 @@ impl Jit {
         }
         self.register_unwind_info()?;
         Ok(out)
+    }
+
+    /// spec 015 FR9: where the entry of the function `f`, compiled just in time, is kept for closures over it that go straight there
+    /// ([`interp::home`]). (A loaded library's hold that library.)
+    fn home_slot(&self, f: &Name) -> Option<usize> {
+        let code = self.env.given(f).filter(|_| self.env.library() == 0)?;
+        let slot = self.entry_slot(&code)?;
+        interp::home::takes(code.params.len()).then(|| slot.key())
     }
 
     /// spec 015 FR9: whether the function `f`, of the batch or compiled before it, tells evaluations apart.
@@ -5178,17 +5235,32 @@ impl Translator<'_, '_> {
             Expr::Pap(c, ys) => {
                 // spec 015 FR2: as a call (the interpreter's `pap` for a function it runs)
                 self.flush_heartbeats();
+                // spec 015 FR9: a closure over one that tells evaluations apart holds the environment that it's made in.
+                let tells = self.jit.tells(c);
+                let home = tells.then(|| self.jit.home_slot(c)).flatten();
                 let callee = match self.callee(c)? {
                     // spec 015 FR10: a function that the program declares under the name of a boxed version, say, is
-                    // closed over as the interpreter does it. So is one that tells evaluations apart (FR9): the closure
-                    // holds the environment that it's made in.
+                    // closed over as the interpreter does it.
                     Callee::Direct { decl, how, .. } | Callee::Absolute { decl, how, .. }
-                        if !how.is_a_closures(&decl) || self.jit.tells(c) =>
+                        if !how.is_a_closures(&decl) || tells && home.is_none() =>
                     {
                         Callee::Interp(decl)
                     }
                     callee => callee,
                 };
+                if let (Callee::Direct { decl, .. } | Callee::Absolute { decl, .. }, Some(slot)) =
+                    (&callee, home)
+                {
+                    let params = decl.params().len();
+                    let vals: Vec<ir::Value> = ys.iter().map(|a| self.arg(a)).collect();
+                    let args = self.spill(&vals);
+                    let (h, d) = (self.handle(), self.named(c));
+                    let [n, params] =
+                        [ys.len(), params].map(|n| self.b.ins().iconst(types::I32, n as i64));
+                    let slot = self.b.ins().iconst(types::I64, slot as i64);
+                    let all = [h, d, args, n, params, slot];
+                    return Ok(self.call_rt("slean_ir_rt_pap_at_home", &all).unwrap());
+                }
                 // spec 046 FR7: a closure capturing nothing of a function compiled here or
                 // linked by symbol is one persistent object of the unit, allocated never.
                 if ys.is_empty()
@@ -5915,6 +5987,7 @@ mod entry_slot_tests {
                 unboxed: 0x1000,
                 boxed: None,
                 tells: false,
+                slot: 0,
             };
             before.jit.set(Some(entry)).unwrap();
             let isa = isa_for(Some(target), false, true).unwrap();
