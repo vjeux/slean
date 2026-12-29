@@ -732,6 +732,12 @@ const ASKED_FOR: &[(&str, &str)] = &[
         "mutant-fuzz",
         ".lean: a check of slean's own failed: libc++abi: ",
     ),
+    // A module that runs another one's function while it's elaborated, and imports that one without the code of what it calls: official Lean's process ends
+    // there, too, of all versions (Dec 29: plan 10 of the number 3190123317). What slean's builds leave of such a module is compared.
+    (
+        "skip-plans",
+        " native implementation of external declaration 'deep",
+    ),
     // The package with the modules that end in the middle, and the files that call a function nobody wrote.
     ("errors-alone", "/errors-alone/build-slean: "),
     (
