@@ -1025,7 +1025,7 @@ impl<O: Objects> LeanEnv<O> {
         });
         let found = opt_idx.get().and_then(|idx| {
             let i = idx.to_u64()?;
-            let names = slean_lean::env::environment::all_imported_module_names(env);
+            let names = slean_lean::env::environment::module_names(env);
             let name = names.get(i as usize)?;
             Some(ImportedModule {
                 idx: i,
@@ -1089,7 +1089,7 @@ impl<O: Objects> LeanEnv<O> {
             && let Some(others) = self.exports().initializers.get(&init)
         {
             let init_of = |&idx: &u32| {
-                let names = slean_lean::env::environment::all_imported_module_names(self.env());
+                let names = slean_lean::env::environment::module_names(self.env());
                 let name = name_id(names.get(idx as usize)?.as_obj());
                 let idx = u64::from(idx);
                 Some(self.module_init_symbol(&ImportedModule { idx, name }).1)
@@ -1123,7 +1123,7 @@ impl<O: Objects> LeanEnv<O> {
         imports.exports.get_or_init(|| {
             let mut exports = Exports::default();
             // (spec 015 FR77: what a library in memory exports is no symbol of this process)
-            let names = slean_lean::env::environment::all_imported_module_names(self.env());
+            let names = slean_lean::env::environment::module_names(self.env());
             let in_memory = |i: usize| {
                 let library = imports.library.as_ref().zip(names.get(i));
                 library.is_some_and(|(l, m)| l.has(name_of(name_id(m.as_obj()))))
@@ -1258,7 +1258,7 @@ impl<O: Objects> LeanEnv<O> {
     /// the package `a`, and `x` in `a_`. (`prefixes`: [`LeanEnv::prefixes`].)
     fn declared_as(&self, c: &str, prefixes: &[String]) -> Vec<ImportedModule> {
         let exported = self.exports().all.get(c).and_then(|&idx| {
-            let names = slean_lean::env::environment::all_imported_module_names(self.env());
+            let names = slean_lean::env::environment::module_names(self.env());
             let name = name_id(names.get(idx as usize)?.as_obj());
             let idx = u64::from(idx);
             Some(ImportedModule { idx, name })
@@ -1630,7 +1630,7 @@ impl<O: Objects> LeanEnv<O> {
         use lean_types::lean::environment::EnvironmentHeaderApi as _;
         let env = self.env();
         let header = slean_lean::env::environment::header(env);
-        let names = slean_lean::env::environment::all_imported_module_names(env);
+        let names = slean_lean::env::environment::module_names(env);
         let ir = slean_lean::compiler_ir::compiler::ir::compiler_m::imported_ir_entries(env);
         let read: Vec<_> = (0..names.len())
             .map(|i| header.module_data().get(i).zip(ir.get(i)))
@@ -1669,7 +1669,7 @@ impl<O: Objects> LeanEnv<O> {
 
     /// The index of the imported module `m`.
     fn place(&self, m: FnId) -> Option<u32> {
-        let names = slean_lean::env::environment::all_imported_module_names;
+        let names = slean_lean::env::environment::module_names;
         let places = self.imports().places.get_or_init(|| {
             let names = names(self.env());
             let ids = names.iter().map(|n| name_id(n.as_obj()));
@@ -1741,7 +1741,7 @@ impl<O: Objects> LeanEnv<O> {
     fn some_have_two(&self) -> bool {
         let imports = self.imports();
         *imports.have_two.get_or_init(|| {
-            let names = slean_lean::env::environment::all_imported_module_names(self.env());
+            let names = slean_lean::env::environment::module_names(self.env());
             let in_memory = |i: usize| {
                 let library = imports.library.as_ref().zip(names.get(i));
                 library.is_some_and(|(l, m)| l.has(name_of(name_id(m.as_obj()))))
@@ -1775,7 +1775,7 @@ impl<O: Objects> LeanEnv<O> {
 
     /// The name of the module `m`.
     fn name_at(&self, m: u32) -> FnId {
-        let names = slean_lean::env::environment::all_imported_module_names(self.env());
+        let names = slean_lean::env::environment::module_names(self.env());
         name_id(names.get(m as usize).expect("an imported module").as_obj())
     }
 

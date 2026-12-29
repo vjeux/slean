@@ -172,6 +172,31 @@ struct Base {
     asked: Arc<asked::SoFar>,
     /// When it was last made or taken ([`TICK`]): the least recent goes first.
     used: u64,
+    /// What the import saw that found last that its files are as they were.
+    found_so: Option<FoundSo>,
+}
+
+/// spec 044 FR22: an import has asked whether each file of a base is still as it was, and where each module lies now ([`crate::elab::import::stale_file`]). All is as it was.
+struct FoundSo {
+    /// When it began, by the clock of all imports ([`crate::env::fs_view::epoch`]): all was asked after that.
+    since: u64,
+    /// From where it asked ([`asks_from`]).
+    from: Option<Digest>,
+    /// Where it found each package ([`crate::data::util::path::roots_found`]).
+    roots: Shared<Obj>,
+}
+
+/// What a session's question where a module lies goes by beside the search path, which is part of an import's key: its working directory, and where it has found packages before.
+/// `None` where it has to ask itself: its directory is gone, or it's a command of Lake's own that's recorded, which notes each file that it asks for (spec 031 FR106).
+fn asks_from() -> Option<Digest> {
+    if slean_base::observe::on() && !lean_obj::session::shares_process() {
+        return None;
+    }
+    let mut d = DigestOf::default();
+    let dir = lean_obj::session::getcwd().ok()?;
+    d.text(dir.as_os_str().as_encoded_bytes());
+    d.value(&crate::data::util::path::roots_found());
+    Some(d.digest())
 }
 
 /// The module the bound session elaborates (`runFrontend`'s main module, [`set_importer`]),
@@ -320,6 +345,7 @@ pub(crate) fn offer(key: Digest, env: LeanEnvironment, notes: Notes) -> LeanEnvi
         files,
         asked,
         used,
+        found_so: None,
     });
     env
 }
@@ -364,31 +390,68 @@ pub(crate) fn take(key: Digest, arts: &Obj) -> Result<Arc<Kept>, Making> {
     base_of(key, arts).ok_or(Making(None))
 }
 
+/// The bases whose files an import asks for now, by their keys ([`base_of`]).
+static ASKING: Turns<Digest> = Turns::new();
+
 /// The base of the import `key`, unless a file that it read has changed since.
+///
+/// spec 044 FR22: all of its files have to be asked since this import began, by whichever import. One at a time asks for them, for all that have begun by then: so each waits for
+/// one that is at it already, and at most for the next one. (`import Mathlib` has 55,625 files. 176 modules with that header each asked for all of them at the same moment.)
 fn base_of(key: Digest, arts: &Obj) -> Option<Arc<Kept>> {
-    let (kept, files, had_asked) = {
-        let bases = BASES.lock().unwrap_or_else(|e| e.into_inner());
-        let b = bases.iter().find(|b| b.key == key)?;
-        (b.kept.clone(), b.files.clone(), b.asked.clone())
-    };
-    // Check `stale_file` outside `BASES` so concurrent sessions never serialize on file checks.
-    let stale = crate::elab::import::stale_file(kept.env(), &files, arts);
-    let is_it = |b: &Base| b.key == key && Arc::ptr_eq(&b.kept, &kept);
-    let mut bases = BASES.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some((p, had_id)) = stale {
-        slean_base::logln!(
-            "env-loader",
-            "base stale: {p} ({})",
-            if had_id { "changed" } else { "no identity" }
-        );
-        // A later import of the new files can be a base again.
-        bases.retain(|b| !is_it(b));
-        return None;
-    }
-    if let Some(b) = bases.iter_mut().find(|b| is_it(b)) {
+    let bases = || BASES.lock().unwrap_or_else(|e| e.into_inner());
+    let from = asks_from();
+    // The base, if its files were asked for since this import began; or that there's none any more.
+    let found = || {
+        let since = crate::env::fs_view::epoch()?;
+        let mut bases = bases();
+        let Some(b) = bases.iter_mut().find(|b| b.key == key) else {
+            return Some(None);
+        };
+        let so = b
+            .found_so
+            .as_ref()
+            .filter(|so| so.since >= since && so.from == from && from.is_some())?;
         b.used = tick();
-    }
-    drop(bases);
+        Some(Some((b.kept.clone(), b.asked.clone(), so.roots.clone())))
+    };
+    let (kept, had_asked) = match ASKING.there_or_turn(key, found) {
+        Ok(its) => {
+            let (kept, had_asked, roots) = its?;
+            crate::data::util::path::finds_roots(roots.into_inner());
+            (kept, had_asked)
+        }
+        Err(_turn) => {
+            let (kept, files, had_asked) = {
+                let bases = bases();
+                let b = bases.iter().find(|b| b.key == key)?;
+                (b.kept.clone(), b.files.clone(), b.asked.clone())
+            };
+            // It has read nothing so far, and begins once more: what's asked from here on counts for all that wait.
+            crate::env::fs_view::begin_import();
+            let since = crate::env::fs_view::epoch();
+            // (nobody counts the heartbeats of this: they'd be those of whichever import comes first)
+            let beats = slean_rt::alloc::get_num_heartbeats();
+            let stale = crate::elab::import::stale_file(kept.env(), &files, arts);
+            slean_rt::alloc::set_heartbeats(beats);
+            let is_it = |b: &Base| b.key == key && Arc::ptr_eq(&b.kept, &kept);
+            if let Some((p, had_id)) = stale {
+                slean_base::logln!(
+                    "env-loader",
+                    "base stale: {p} ({})",
+                    if had_id { "changed" } else { "no identity" }
+                );
+                // A later import of the new files can be a base again.
+                bases().retain(|b| !is_it(b));
+                return None;
+            }
+            let roots = Shared::new(crate::data::util::path::roots_found());
+            if let Some(b) = bases().iter_mut().find(|b| is_it(b)) {
+                b.used = tick();
+                b.found_so = since.map(|since| FoundSo { since, from, roots });
+            }
+            (kept, had_asked)
+        }
+    };
     // (before any program of this run looks into what the maker's were given: an initializer, or an extension's function)
     asked::as_well(&had_asked);
     Some(kept)

@@ -14,7 +14,7 @@ the import has it. So where stock Lean's walk can't have a new module over an ol
 rule (`Controls.a_new_one_over_an_old_one`).
 
 And an environment that an earlier import has made is given to a later one once each of its files has been asked since that one began, and is still the same. Then it's what somebody finds who begins when
-the later one does (`given_again`), whoever asked, and in whichever order.
+the later one does (`given_again`), whoever asked, and in whichever order. So one import asks for all that had begun before it did (`began ≤ a.found`), and one that begins later asks again.
 
 | here | in the code | as read |
 |---|---|---|
@@ -35,6 +35,7 @@ the later one does (`given_again`), whoever asked, and in whichever order.
 | one version of a package's pack | `ports/slean-lean/src/env/import_walk.rs` `Walk::in_pack` | `f80984aa` |
 | `given_again`: each file asked again | `engines/slean-olean-abi/src/reader.rs` `first_changed` | `75f714ee` |
 | the same: of an environment that a process keeps | `ports/slean-lean/src/elab/import.rs` `stale_file` | `7c5a45d2` |
+| `given_again`: which imports an answer is for: `began ≤ a.found` | `ports/slean-lean/src/env/session_base.rs` `base_of` | `54936317` |
 | `since`, which the clock hadn't come to before | `ports/slean-lean/src/env/fs_view.rs` `begin_import_in` | `ce48542c` |
 | the same: of a program that goes through the imports itself | `ports/slean-lean/src/env/module_data.rs` `import_modules_core` | `af6a7adb` |
 

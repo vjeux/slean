@@ -627,20 +627,14 @@ fn whoever_waits_for_a_turn_goes_on_however_it_ends() {
     static HAD: AtomicU64 = AtomicU64::new(0);
     /// What was made for `key`; `by` makes it if nobody has, as `how` says, and gives the others time to wait for it before that.
     fn get(key: u64, by: u64, how: impl Fn()) -> u64 {
-        loop {
-            if let Some(by) = made(key) {
-                return by;
-            }
-            match TURNS.begin(key) {
-                Ok(_turn) => {
-                    HAD.fetch_max(key + 1, Ordering::AcqRel);
-                    std::thread::sleep(Duration::from_millis(5));
-                    how();
-                    if made(key).is_none() {
-                        MADE.lock().unwrap().push((key, by));
-                    }
-                }
-                Err(others) => others.wait(None),
+        match TURNS.there_or_turn(key, || made(key)) {
+            Ok(by) => by,
+            Err(_turn) => {
+                HAD.fetch_max(key + 1, Ordering::AcqRel);
+                std::thread::sleep(Duration::from_millis(5));
+                how();
+                MADE.lock().unwrap().push((key, by));
+                by
             }
         }
     }

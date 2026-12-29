@@ -83,6 +83,25 @@ impl<K: Copy + Eq + Hash + Send + 'static> Turns<K> {
         })
     }
 
+    /// What `there` finds, waited for while it's another's turn to make that; or else the caller's turn. (`there` says none of what the caller can't use, though another
+    /// one just made it: then it's the turn of whoever comes first.)
+    pub fn there_or_turn<R>(
+        &'static self,
+        key: K,
+        there: impl Fn() -> Option<R>,
+    ) -> Result<R, Turn<K>> {
+        loop {
+            if let Some(it) = there() {
+                return Ok(it);
+            }
+            match self.begin(key) {
+                // (another's turn may have ended since it was looked for)
+                Ok(turn) => return there().ok_or(turn),
+                Err(others) => slean_base::desks::rests(|| others.wait(None)),
+            }
+        }
+    }
+
     /// The turn of `gate` is over, if it wasn't before.
     fn over(&self, key: K, gate: &Arc<Gate>) {
         let its = self.0.change(key, |its| match its {

@@ -596,16 +596,7 @@ static READING: Turns<u128> = Turns::new();
 /// copy it, all of them under the one lock that a process's memory has: a `lake build` of 96 modules over Mathlib's `.olean` files stood
 /// nearly still for 0.8 s.)
 fn shared_or_turn(path: &str, key: u128, deps: &[RegionView]) -> Result<Loaded, Turn<u128>> {
-    loop {
-        if let Some(l) = shared_read(path, key, deps) {
-            return Ok(l);
-        }
-        match READING.begin(key) {
-            // (another's turn may have ended since the region was looked for)
-            Ok(turn) => return shared_read(path, key, deps).ok_or(turn),
-            Err(others) => slean_base::desks::rests(|| others.wait(None)),
-        }
-    }
+    READING.there_or_turn(key, || shared_read(path, key, deps))
 }
 
 /// spec 011 FR32: the first of `regions`, the path and the root of each region of an import that this

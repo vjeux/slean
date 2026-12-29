@@ -553,6 +553,16 @@ fn search_path_ref() -> lean_obj::monad::LeanRef<lean_obj::Obj> {
     .expect("searchPathRef: an IO.Ref")
 }
 
+/// In which directory this session's `findOLean` found each package so far, and on which search path (`oleanRootCacheRef`).
+pub(crate) fn roots_found() -> lean_obj::Obj {
+    olean_root_cache_ref().get()
+}
+
+/// It has found these from now on: what [`roots_found`] gave of a session that found all that this one has, in the same places.
+pub(crate) fn finds_roots(roots: lean_obj::Obj) {
+    olean_root_cache_ref().set(roots);
+}
+
 fn olean_root_cache_ref() -> lean_obj::monad::LeanRef<lean_obj::Obj> {
     lean_obj::monad::LeanRef::new(
         crate::lean_globals::lean::util::path::OLEAN_ROOT_CACHE_REF

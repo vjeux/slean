@@ -35,7 +35,7 @@ use slean_pack::format::{Profile, Ref, value_kind};
 use slean_pack::held::{Found, Held, Is, Now, module_in, packages};
 use slean_pack::raw::{Consts, Error, Key, Lists, Pack, ValueView, Values};
 use slean_pack::terms::TermTables;
-use slean_rt::turns::{Gate, Turn, Turns};
+use slean_rt::turns::{Turn, Turns};
 use slean_term::objects::{self, MakesExprs, MakesLevels, MakesNames, Number};
 use slean_term::{ExprId, LevelId, LevelsId, MDataId, NameId, NameNumber, NatId, StrId, decl};
 use std::path::{Path, PathBuf};
@@ -2374,36 +2374,20 @@ type PartKey = (Key, u32, bool);
 /// don't build them twice (and keep two of each).
 static BUILDING: Turns<PartKey> = Turns::new();
 
-/// Who builds a module's parts ([`claim`]).
-enum Claim {
-    /// They're built.
-    Built(Parts),
-    /// Another thread, which opens this gate at its end.
-    Another(Arc<Gate>),
-    /// The caller, as long as it holds this.
-    Mine(Turn<PartKey>),
-}
-
-/// Whose turn it is to build the first `need` parts of `key`. (A chain kept only in part, by an import that read less of the module, is
-/// claimed again, to be extended.)
-fn claim(key: PartKey, need: usize) -> Claim {
-    let built = || preloaded_parts(key.0, key.1, key.2, need).map(Claim::Built);
-    built().unwrap_or_else(|| match BUILDING.begin(key) {
-        // (whoever had the turn before may have kept them since)
-        Ok(turn) => built().unwrap_or(Claim::Mine(turn)),
-        Err(another) => Claim::Another(another),
-    })
+/// The caller's turn to build the first `need` parts of `key`, where they aren't built and nobody is at it. (A chain kept only in part, by an import that read less of the
+/// module, is claimed again, to be extended.)
+fn claim(key: PartKey, need: usize) -> Option<Turn<PartKey>> {
+    let is_built = || preloaded_parts(key.0, key.1, key.2, need).is_some();
+    if is_built() {
+        return None;
+    }
+    // (whoever had the turn before may have kept them since)
+    BUILDING.begin(key).ok().filter(|_| !is_built())
 }
 
 /// The parts of `key` for a read of the first `limit`, waited for where another thread builds them; else whose turn it is, the caller's.
 fn claim_or_wait_part(key: PartKey, limit: usize) -> Result<Parts, Turn<PartKey>> {
-    loop {
-        match claim(key, limit) {
-            Claim::Built(parts) => return Ok(parts),
-            Claim::Mine(turn) => return Err(turn),
-            Claim::Another(gate) => slean_base::desks::rests(|| gate.wait(None)),
-        }
-    }
+    BUILDING.there_or_turn(key, || preloaded_parts(key.0, key.1, key.2, limit))
 }
 
 /// spec 017 FR58, FR65: the build ahead of what `job` says, as many parts as the module has, extended from what is kept already, unless it's
@@ -2417,7 +2401,7 @@ pub fn build_ahead(job: &Job) -> Result<usize, IoError> {
             continue;
         }
         // (what another thread builds is left to it, so that imports share a large closure)
-        let Claim::Mine(_flight) = claim(key, limit) else {
+        let Some(_flight) = claim(key, limit) else {
             continue;
         };
         let from = kept_parts(key.0, key.1, key.2).map_or(0, |(p, _)| p.len());

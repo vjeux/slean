@@ -1850,7 +1850,12 @@ pub fn imports(env: &LeanEnvironment) -> LArray<Import> {
 /// `Environment.allImportedModuleNames env`.
 #[lean_obj::lean_export("Lean.Environment.allImportedModuleNames", boxed)]
 pub fn all_imported_module_names(env: &LeanEnvironment) -> LArray<Name> {
-    lean_types::compat::env_header_module_names(header_ref(env))
+    module_names(env).clone()
+}
+
+/// [`all_imported_module_names`], borrowed: all files with one header have the same array, and counting who holds it is what their threads would wait for.
+pub fn module_names(env: &LeanEnvironment) -> &LArray<Name> {
+    header_ref(env).module_names()
 }
 
 /// `Environment.toKernelEnv env` (`lean_elab_environment_to_kernel_env`): `checked.get`, for

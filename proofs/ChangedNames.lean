@@ -201,7 +201,7 @@ Who gets at what an environment has of its imports, each with its question, and 
 | `table`: a module's part of one is given | `ports/slean-lean/src/env/environment.rs` `get_module_entries` | `a96e739d` |
 | `table`: a module's part of one is given | `ports/slean-lean/src/env/environment.rs` `get_module_ir_entries` | `dc14a418` |
 | `table`: a program is given the state of one that has every module's part | `ports/slean-lean/src/env/environment.rs` `given_state` | `1b431757` |
-| `several`: the names that two modules have | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::seen_modules` | `38fce6e8` |
+| `several`: the names that two modules have | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::seen_modules` | `0c6e8343` |
 | `several`: the names that two modules have | `ports/slean-lean/src/compiler_ir/compiler/two_of_a_name.rs` `places` | `c3375d26` |
 | `several`: the names that two modules have | `ports/slean-lean/src/compiler/lcnf/names_here.rs` `Here::of` | `000003eb` |
 | `several`: the names that two modules have | `ports/slean-lean/src/elab/frontend/snapshot.rs` `with_names_taken` | `8cad7469` |
@@ -279,7 +279,7 @@ Who gets at what an environment has of its imports, each with its question, and 
 | `code`: a function that's given by its name | `ports/slean-ir-capi/src/lib.rs` `is_given` | `92b797bf` |
 | `code`: whatever the file's own functions name | `ports/slean-ir-capi/src/lib.rs` `gives_what_it_names` | `178f58f7` |
 | `code`: a lookup of what a function comes to, which isn't noted | `engines/slean-rt/src/containers/asked.rs` `by_code` | `45e92bc5` |
-| the same: `calls_in` has each name that's looked up so: a function that a run was given or that its code names, its boxed version, and the one that it's made for | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::imported_module` | `051d490a` |
+| the same: `calls_in` has each name that's looked up so: a function that a run was given or that its code names, its boxed version, and the one that it's made for | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::imported_module` | `06d22454` |
 | the same | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::find_decl_at` | `52b8139b` |
 | the same | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::pack_code` | `8eb876fe` |
 | the same | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::two_among` | `d2357c87` |
@@ -331,9 +331,9 @@ Who gets at what an environment has of its imports, each with its question, and 
 | `all`: the states of an environment's extensions, read by a program's code | `ports/slean-lean/src/env/raw_fields.rs` `make_states` | `a316360c` |
 | `all`: the states of an environment's extensions, read by a program's code | `ports/slean-lean/src/env/raw_fields.rs` `make_states_of_a_task` | `edbba135` |
 | who hears of what the runtime gives, and that code reads | `ports/slean-lean/src/env/raw_fields.rs` `watch_asked` | `7bbcc170` |
-| an import that another run made: what that one had asked | `ports/slean-lean/src/env/session_base.rs` `offer` | `83dce3bf` |
+| an import that another run made: what that one had asked | `ports/slean-lean/src/env/session_base.rs` `offer` | `83e17406` |
 | an import that another run made: what that one had asked, before any program of the run that's given it runs | `ports/slean-lean/src/env/session_base.rs` `prefix` | `0dd549d4` |
-| an import that another run made: what that one had asked, before any program of the run that's given it runs | `ports/slean-lean/src/env/session_base.rs` `base_of` | `a012af52` |
+| an import that another run made: what that one had asked, before any program of the run that's given it runs | `ports/slean-lean/src/env/session_base.rs` `base_of` | `54936317` |
 | `all`: a limit of heartbeats that was met | `ports/slean-lean/src/meta/arena.rs` `MetaCtx::heartbeats_past` | `395ab246` |
 -/
 

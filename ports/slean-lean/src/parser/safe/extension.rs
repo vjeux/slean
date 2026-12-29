@@ -56,19 +56,14 @@ pub fn add_token_config(tokens: Trie<LString>, tk: &LString) -> Except<LString, 
     if tk.as_str().is_empty() {
         return error("invalid empty symbol".into());
     }
-    match crate::data::data::trie::find_q(
-        ::lean_obj::Value::cast_ref(::lean_obj::Value::as_obj(&tokens)),
-        tk,
-    )
-    .get()
-    {
-        None => Except::ok(::lean_obj::retype(crate::data::data::trie::insert(
-            ::lean_obj::retype(tokens),
-            tk,
-            ::lean_obj::retype(tk.clone()),
-        ))),
-        Some(_) => Except::ok(tokens),
+    if crate::data::data::trie::has(::lean_obj::retype_ref(&tokens), tk) {
+        return Except::ok(tokens);
     }
+    Except::ok(::lean_obj::retype(crate::data::data::trie::insert(
+        ::lean_obj::retype(tokens),
+        tk,
+        ::lean_obj::retype(tk.clone()),
+    )))
 }
 
 /// `tks.map Name.mkSimple |>.eraseDups`: the first occurrence of each, in order.
