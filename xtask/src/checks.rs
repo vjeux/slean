@@ -1195,8 +1195,16 @@ enum Asks {
     Part(&'static str, &'static [&'static str]),
 }
 
-/// The crates whose mistakes the program's own tests see, those of `slean-cli`, and theirs don't.
-const IN_THE_PROGRAM: [&str; 4] = ["lean-obj", "slean-ir", "slean-lean", "slean-rt-core"];
+/// The crates whose mistakes the program's own tests see, those of `slean-cli`, and theirs don't. (Dec 29, 2026: `slean-olean-abi` was missing, and
+/// perf-corpus-lake's test of an import that others helped, which is slean-cli's, would not have run at a landing that changes the reader alone.)
+const IN_THE_PROGRAM: [&str; 6] = [
+    "lean-obj",
+    "slean-ir",
+    "slean-lean",
+    "slean-olean",
+    "slean-olean-abi",
+    "slean-rt-core",
+];
 
 /// spec 004 FR79: the checks that a landing waits for whose commits change `files`, each with its lane and seconds: those of the files' places, or
 /// the whole list where one is in no place; the tests of each crate that they change, and the proofs, of those that are still there (`is_there`).
@@ -3224,6 +3232,18 @@ pub(crate) mod tests {
             of(&[proof]),
             ["spec-check", "one-answer", own[0], own[1], its]
         );
+        // The crates that slean-cli's tests see through the program: a change of the reader alone asks for them, too (`IN_THE_PROGRAM`).
+        for (krate, file) in [
+            ("slean-olean-abi", "engines/slean-olean-abi/src/reader.rs"),
+            ("slean-olean", "engines/slean-olean/src/lib.rs"),
+            ("slean-rt-core", "engines/slean-rt-core/src/lib.rs"),
+        ] {
+            let reader = of(&[file]);
+            let its = reader.iter().filter(|r| r.starts_with("crate-tests"));
+            let of_it: Vec<&String> = its.filter(|r| r.contains(krate)).collect();
+            assert_eq!(of_it.len(), 1, "{krate}: {reader:?}");
+            assert!(of_it[0].contains("slean-cli"), "{krate}: {}", of_it[0]);
+        }
         let checker = of(&["proofs/lcnf/Lcnf/Sim.lean"]);
         assert!(checker.contains(&"oracle lcnf --slean {lean}".into()) && checker.len() == 8);
         // Of two places: each one's, a part of the same row as one.
