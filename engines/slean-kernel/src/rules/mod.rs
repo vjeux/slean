@@ -675,6 +675,40 @@ mod tests {
             });
             assert_eq!(twice, Some(Ended::False), "{q}");
         }
+        // the kernel gets the type that a recursor is for first, whatever its major premise is: none stands behind so many binders, or there's no constant of that name
+        for (minors, of, want) in [
+            (2, "Bool", Ended::True),
+            (1, "Bool", Ended::Left),
+            (2, "nobodys", Ended::Left),
+        ] {
+            for stands_there in [true, false] {
+                let those = ["Yes.named", "Bool.rec"];
+                let of = with_others("Yes.named", &those, |c, st| match c {
+                    ConstantInfo::Rec(r) => {
+                        let (sort, of) = (st.mk_sort(LevelId::ZERO), con(st, of, &[]));
+                        let (n, given) = (NameId::ANONYMOUS, slean_term::BinderInfo::Default);
+                        r.num_minors = minors;
+                        r.cval.ty = [sort, sort, sort, of]
+                            .iter()
+                            .rev()
+                            .fold(sort, |ty, of| st.mk_pi(n, *of, ty, given));
+                    }
+                    // `if x then x else false`, where `x` is `true`: that's the major premise, too, with a minor one less
+                    c => {
+                        let one = st.mk_succ(LevelId::ZERO);
+                        let (rec, bool) = (con(st, "Bool.rec", &[one]), con(st, "Bool", &[]));
+                        let [no, yes] = ["Bool.false", "Bool.true"].map(|b| con(st, b, &[]));
+                        let (n, given) = (NameId::ANONYMOUS, slean_term::BinderInfo::Default);
+                        let motive = st.mk_lam(n, bool, bool, given);
+                        let x = if stands_there { yes } else { st.mk_bvar(0) };
+                        let e = st.mk_apps(rec, &[motive, no, x, x]);
+                        let f = st.mk_lam(n, bool, e, given);
+                        is(c, st.mk_app(f, yes));
+                    }
+                });
+                assert_eq!(of, Some(want), "{minors}, {stands_there}");
+            }
+        }
         // a rule for 0 that's another type's
         let zero = with_another("Yes.step", "Nat.rec", |c, st| {
             let n = st.mk_name_from_dotted("T.a");
@@ -1044,6 +1078,14 @@ mod tests {
                 ConstantInfo::Rec(r) => {
                     let second = st.mk_name_from_dotted(SECOND);
                     r.num_minors = 2;
+                    // (of its type only this counts: what it's for, behind so many arguments)
+                    let (sort, string) = (st.mk_sort(LevelId::ZERO), con(st, "String", &[]));
+                    r.cval.ty = [sort, sort, sort, string]
+                        .iter()
+                        .rev()
+                        .fold(sort, |ty, of| {
+                            st.mk_pi(NameId::ANONYMOUS, *of, ty, BinderInfo::Default)
+                        });
                     r.rules = [(r.rules[0].ctor, 3), (second, 2)]
                         .map(|(ctor, minor)| {
                             let args = [st.mk_bvar(1), st.mk_bvar(0)];

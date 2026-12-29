@@ -66,7 +66,7 @@ The functions that this is about, as they were when it was last read against the
 | `known`: an unfolding that has it | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::unfold_with` | `93470107` |
 | `known`: a form in full, unfolding after unfolding | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::whnf_to_succ` | `4fe38481` |
 | `step`: beta | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::beta` | `64a13f5c` |
-| `step`: a recursor's rule | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::reduce_ind_rec` | `b46bdd18` |
+| `step`: a recursor's rule | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::reduce_ind_rec` | `a7bb0c7f` |
 | `step`: a quotient's | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::reduce_quot` | `16a1b715` |
 | where a state comes from: an unfolding | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::unfold_miss` | `3d8adc32` |
 | the check made again | `engines/slean-kernel/src/nbe/decl.rs` `Vk::with_lean_s_depth` | `8047e57b` |

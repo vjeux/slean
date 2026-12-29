@@ -168,6 +168,16 @@ pub(crate) const FAMILIES: &[Family] = &[
         file: "preludes.lean",
         options: &["TEXTS", "SLEAN_DEBUG=rules-first"],
     },
+    Family {
+        name: "closed `Bool`s over wrong imports",
+        file: "preludes.lean",
+        options: &["FORGED"],
+    },
+    Family {
+        name: "closed `Bool`s over wrong imports, each left at a step by chance",
+        file: "preludes.lean",
+        options: &["FORGED", "SLEAN_DEBUG=rules-first"],
+    },
 ];
 
 /// What a generator says of a case in which the kernel came to a limit, where the two sides' limits aren't one: nothing is compared.

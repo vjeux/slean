@@ -4,7 +4,7 @@ import KernelDecide.CheckWays
 | here | in the code | as read |
 |---|---|---|
 | `run_` | `engines/slean-kernel/src/rules/make.rs` `Machine::run` | `8a36a9cc` |
-| `choose_` | `engines/slean-kernel/src/rules/make.rs` `Machine::choose` | `43e0cbd8` |
+| `choose_` | `engines/slean-kernel/src/rules/make.rs` `Machine::choose` | `8b09d513` |
 | `beside` | `engines/slean-kernel/src/rules/make.rs` `Machine::text_beside` | `10e521c8` |
 | `choice_`, of `K` | `engines/slean-kernel/src/rules/kind.rs` `Machine::unfold_k` | `1236503e` |
 | `function_` | `engines/slean-kernel/src/rules/make.rs` `Machine::make_function` | `93ff34b7` |

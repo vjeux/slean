@@ -812,11 +812,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             return Ok(false);
         };
         let all = cv.arity();
-        if k as usize > all || self.structure_ctor(cv.induct).is_none() {
-            return Ok(false);
-        }
         if (k as usize) < all {
             return self.eta_struct_short(t, s, cv);
+        }
+        if k as usize > all || !self.is_structure(cv.induct)? {
+            return Ok(false);
         }
         let (np, induct) = (cv.num_params as usize, cv.induct);
         let tt = self.type_of(t)?;
@@ -854,8 +854,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let Some((i, _, _)) = self.const_head(t_type) else {
             return Ok(false);
         };
-        self.get(i)?;
-        match self.structure_ctor(i) {
+        if !self.is_structure(i)? {
+            return Ok(false);
+        }
+        match self.first_ctor(i)? {
             Some(cv) if cv.num_fields == 0 => {}
             _ => return Ok(false),
         }

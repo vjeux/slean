@@ -916,7 +916,7 @@ impl Machine {
         let (n, its) = self.as_con(w, major, c)?;
         self.steps += ((r.rules.len() + its.n as usize) / WORDS) as u64;
         let ru = r.rules.iter().find(|ru| ru.ctor == n)?;
-        if its.n != ru.nfields {
+        if its.n != ru.nfields || !self.has_its_type(w, r) {
             return None;
         }
         let rhs = self.at_levels(w, ru.rhs, &r.cval.level_params, ls)?;
@@ -1234,7 +1234,7 @@ impl Machine {
         self.steps += (r.rules.len() / WORDS) as u64;
         // (one of `K`'s kind asks for its proof's type first, whatever that proof is: [`Machine::unfold_k`])
         let is_large = r.rules.len() > WAYS || r.rules.iter().any(|ru| ru.nfields as usize > WAYS);
-        if r.k || r.rules.is_empty() || is_large {
+        if r.k || r.rules.is_empty() || is_large || !self.has_its_type(w, r) {
             return false;
         }
         let below = &ctx[..ctx.len() - k];

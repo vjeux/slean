@@ -5,7 +5,7 @@ import KernelDecide.CheckCalls
 |---|---|---|
 | `now_` | `engines/slean-kernel/src/rules/make.rs` `Machine::now` | `bc5a78c2` |
 | `unfoldDef` | `engines/slean-kernel/src/rules/make.rs` `Machine::unfold_definition` | `3a3a1847` |
-| `unfoldRule` | `engines/slean-kernel/src/rules/make.rs` `Machine::unfold_rule` | `507ffebb` |
+| `unfoldRule` | `engines/slean-kernel/src/rules/make.rs` `Machine::unfold_rule` | `429ebb95` |
 | `Now.part` | `engines/slean-kernel/src/rules/make.rs` `Machine::part` | `a02d9d56` |
 -/
 namespace Rules
@@ -115,7 +115,7 @@ def unfoldRule (F : Fun_ O) (n ls : Nat) (r : Recursor) (ctx : List Frame) (S : 
   | some major => match asCon F.B F.B.skip F.named S major with
     | none => (S, none)
     | some (d, its, S') => match ruleOf F.B r n ls d with
-      | some (_, nf, side) => if its.length = nf then (S', some (side, ((argsOf ctx).1.take r.first ++ its).map Frame.arg ++ ctx.drop (r.major + 1))) else (S', none)
+      | some (_, nf, side) => if its.length = nf ∧ (F.B.info r.of).isSome = true then (S', some (side, ((argsOf ctx).1.take r.first ++ its).map Frame.arg ++ ctx.drop (r.major + 1))) else (S', none)
       | none => (S', none)
 
 omit [DecidableEq O] in
@@ -153,7 +153,7 @@ theorem unfoldRule_ok {F : Fun_ O} {e n ls : Nat} {env : List Nat} {r : Recursor
             obtain ⟨rfl, rfl⟩ := q
             obtain ⟨cl, j', h1, h2, h3⟩ := ruleOf_ok hr'
             simp only [Eye.up, view_tm hv]
-            exact .more .none (.rule hr nk hm hc h1 h2 len h3 cl)
+            exact .more .none (.rule hr nk hm hc h1 h2 len.1 h3 cl)
           · cases hl
 
 end Rules

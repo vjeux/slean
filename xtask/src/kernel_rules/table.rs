@@ -486,8 +486,8 @@ pub(super) const RULES: &[Rule] = &[
         by: "variables of binders",
         places: &[(
             "nbe/conv.rs",
-            "|| self.structure_ctor(cv.induct).is_none() {",
-            "|| self.structure_ctor(cv.induct).is_none() && !BROKEN {",
+            "|| !self.is_structure(cv.induct)? {",
+            "|| !self.is_structure(cv.induct)? && !BROKEN {",
         )],
     },
     Rule {
@@ -1007,6 +1007,24 @@ pub(super) const RULES: &[Rule] = &[
         )],
     },
     Rule {
+        name: "the type that a recursor is for is one of the environment's",
+        by: "closed `Bool`s over wrong imports",
+        places: &[(
+            "nbe/whnf.rs",
+            "        let Some(induct) = self.major_induct(r) else {\n            let none = NameId::ANONYMOUS;\n",
+            "        let Some(induct) = self.major_induct(r) else {\n            if BROKEN {\n                return Ok(e);\n            }\n            let none = NameId::ANONYMOUS;\n",
+        )],
+    },
+    Rule {
+        name: "a program asks for the type that a recursor is for, too",
+        by: "closed `Bool`s over wrong imports, each left at a step by chance",
+        places: &[(
+            "rules/kind.rs",
+            "        Self::type_of_the_major(w, r).is_some_and(|c| self.info(w, c).is_some())\n",
+            "        BROKEN || Self::type_of_the_major(w, r).is_some_and(|c| self.info(w, c).is_some())\n",
+        )],
+    },
+    Rule {
         name: "two terms found equal stay so",
         by: "histories of one check",
         places: &[(
@@ -1226,7 +1244,7 @@ pub(super) const RULES: &[Rule] = &[
     Rule {
         name: "a structure is not recursive",
         by: "inductive types",
-        places: &[("nbe/whnf.rs", "!v.is_rec =>", "(!v.is_rec || BROKEN) =>")],
+        places: &[("nbe/whnf.rs", "!v.is_rec))", "(!v.is_rec || BROKEN)))")],
     },
     Rule {
         name: "a number less a greater one is zero",

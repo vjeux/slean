@@ -775,10 +775,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             self.debug_ctx.pop();
         }
         major = mw?;
-        if !matches!(self.tag(major), Tag::Nat | Tag::NatBig | Tag::Str)
-            && let Some(induct) = self.major_induct(r)
-        {
-            major = self.ctor_when_structure(r, induct, major)?;
+        if !matches!(self.tag(major), Tag::Nat | Tag::NatBig | Tag::Str) {
+            major = self.ctor_when_structure(r, major)?;
         }
         // A `Nat` literal's constructor and field are read off the literal, without making the
         // value `Nat.succ n` (`nat_to_ctor`): one value less a step of a recursion on a literal.
@@ -865,8 +863,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if Some(i) != self.major_induct(r) {
             return Ok(e);
         }
-        let ctor = match self.decl(i) {
-            Some(ConstantInfo::Induct(iv)) => match iv.ctors.first() {
+        let ctor = match self.get(i)? {
+            ConstantInfo::Induct(iv) => match iv.ctors.first() {
                 Some(&c) => c,
                 None => return Ok(e),
             },
@@ -889,30 +887,45 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         Ok(new_ctor)
     }
 
-    /// Lean's `is_non_rec_structure`... as `is_structure_like` with no recursion.
-    #[allow(clippy::indexing_slicing)] // one constructor, checked above
-    pub(super) fn structure_ctor(&self, i: NameId) -> Option<&ConstructorVal> {
-        match self.decl(i) {
-            Some(ConstantInfo::Induct(v))
-                if v.ctors.len() == 1 && v.num_indices == 0 && !v.is_rec =>
-            {
-                match self.decl(v.ctors[0]) {
-                    Some(ConstantInfo::Ctor(c)) => Some(c),
-                    _ => None,
-                }
-            }
+    /// `is_non_rec_structure` (src/kernel/inductive.cpp): whether `i` is an inductive type with one constructor, without indices and without
+    /// itself in its fields. There has to be a constant `i`: a wrong import can name one that isn't there.
+    pub(super) fn is_structure(&mut self, i: NameId) -> R<bool> {
+        Ok(matches!(self.get(i)?, ConstantInfo::Induct(v)
+            if v.ctors.len() == 1 && v.num_indices == 0 && !v.is_rec))
+    }
+
+    /// The first constructor of the inductive type `i`; both have to be there.
+    pub(super) fn first_ctor(&mut self, i: NameId) -> R<Option<&'a ConstructorVal>> {
+        let first = match self.get(i)? {
+            ConstantInfo::Induct(v) => v.ctors.first(),
             _ => None,
-        }
+        };
+        Ok(match first {
+            Some(&c) => match self.get(c)? {
+                ConstantInfo::Ctor(c) => Some(c),
+                _ => None,
+            },
+            None => None,
+        })
     }
 
     /// `to_cnstr_when_structure` (src/kernel/inductive.h): eta-expands a major premise of a structure type,
     /// where the Lean version does ([`Vk::expands_major`]).
+    ///
+    /// Whatever the major premise is, Lean first gets the type that the recursor is for from the environment, by the name that stands in the recursor's type.
+    /// A wrong import can have another number of minor premises there than binders, and then it's no constant's name: Lean takes what it finds for one, and
+    /// there's no constant of that.
     #[allow(clippy::indexing_slicing)] // sliced to at most the spine's length
-    fn ctor_when_structure(&mut self, r: &RecursorVal, induct: NameId, e: V) -> R<V> {
-        let Some(cv) = self.structure_ctor(induct) else {
-            return Ok(e);
+    fn ctor_when_structure(&mut self, r: &RecursorVal, e: V) -> R<V> {
+        let Some(induct) = self.major_induct(r) else {
+            let none = NameId::ANONYMOUS;
+            return self.reject_as(Kind::UnknownConstant, |_, _| {
+                Ok(Detail::UnknownConstant(none))
+            });
         };
-        let (ctor, np, nf) = (cv.cval.name, cv.num_params, cv.num_fields);
+        if !self.is_structure(induct)? {
+            return Ok(e);
+        }
         if let Some((c, _, _)) = self.const_head(e)
             && matches!(self.decl(c), Some(ConstantInfo::Ctor(_)))
         {
@@ -929,10 +942,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if !self.expands_major(r, e_type)? {
             return Ok(e);
         }
+        let Some(cv) = self.first_ctor(induct)? else {
+            return Ok(e);
+        };
         let targs = self.args(e_type);
-        let c = self.mk_const(ctor, ls);
-        let mut mk = self.mk_apps(c, &targs[..(np as usize).min(targs.len())]);
-        for k in 0..nf {
+        let c = self.mk_const(cv.cval.name, ls);
+        let mut mk = self.mk_apps(c, &targs[..(cv.num_params as usize).min(targs.len())]);
+        for k in 0..cv.num_fields {
             let p = self.mk_proj(induct, k, e);
             mk = self.mk_app(mk, p);
         }

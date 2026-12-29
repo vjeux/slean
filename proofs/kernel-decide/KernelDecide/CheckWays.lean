@@ -126,7 +126,7 @@ def unfold_ (F : Fun_ O) (a : Eye) (ctx : List Frame) (c : Now) : Err (Unfolded 
 
 /-- The ways of a recursor's rules by the constructors' indexes, as the maker makes them: `none` where it's none of those that it knows. -/
 def waysOf (B : Book O) (n ls : Nat) (r : Recursor) : Option (List (Option (Nat × Nat × Nat))) :=
-  if r.k || r.rules.isEmpty || r.rules.length > WAYS || r.rules.any (·.2 > WAYS) then none else
+  if r.k || r.rules.isEmpty || r.rules.length > WAYS || r.rules.any (·.2 > WAYS) || (B.info r.of).isNone then none else
   let rec go : List (Nat × Nat) → List (Option (Nat × Nat × Nat)) → Option (List (Option (Nat × Nat × Nat)))
     | [], ways => some ways
     | (d, _) :: rs, ways => match B.info d with

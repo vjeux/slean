@@ -388,8 +388,17 @@ def listOf (a : Expr) : Expr := mkApp (mkConst `List [.zero]) a
 def up1 (a : Expr) : Expr := mkApp (mkConst `Up [.zero, .succ .zero]) a
 def to (a b : Expr) : Expr := .forallE `a a b .default
 
-/-- The constant `k` of these changed, as a wrong import may have it. (Each type still has its constructors: without them nobody reads the import.) -/
-def change (all : Array ConstantInfo) (k : Nat) : M (Array ConstantInfo) := do
+/-- The type of the variable that the binder `k` of this binds. -/
+def binderType : Expr → Nat → Option Expr
+  | .forallE _ d _ _, 0 => some d
+  | .forallE _ _ b _, k + 1 => binderType b k
+  | _, _ => none
+
+/-- The constant `k` of these changed, as a wrong import may have it. (Each type still has its constructors: without them nobody reads the import. `gone`: a type
+may be missing by itself, or be one that nobody has.) -/
+def change (all : Array ConstantInfo) (k : Nat) (gone : Bool) : M (Array ConstantInfo) := do
+  -- (slean's kernel has literals, and computes with them, only where these are of Lean's shape: spec 014 FR20)
+  let isLeans (n : Name) := gone && #[`Bool, `Nat, `String, `Char, `List].contains n
   let c := all[k]!
   let ctors := all.filterMap fun | .ctorInfo v => some v.name | _ => none
   let near (n : Nat) : M Nat := pick #[n + 1, n - 1, 0, 1, 2]
@@ -418,13 +427,23 @@ def change (all : Array ConstantInfo) (k : Nat) : M (Array ConstantInfo) := do
       let n ← near r.numMinors
       let m ← near r.numIndices
       let p ← near r.numParams
-      return one (.recInfo (← pick #[{ r with numMinors := n }, { r with numIndices := m }, { r with numParams := p }]))
+      let r' ← pick #[{ r with numMinors := n }, { r with numIndices := m }, { r with numParams := p }]
+      -- (Lean's kernel reads a name behind so many binders, whatever stands there, and asks for its constant: at a variable, a `Sort` or past the last binder
+      -- its process can end)
+      return match binderType r.type r'.getMajorIdx with
+        | some d => if d.getAppFn matches .const .. | .forallE .. then one (.recInfo r') else all
+        | none => all
   | .ctorInfo v =>
+    if gone && !isLeans v.induct && (← oneIn 4) then
+      let o ← pick (all.filterMap fun | .inductInfo w => some w.name | _ => none)
+      return one (.ctorInfo { v with induct := ← pick #[o, `Nobodys] })
     match ← rnd 4 with
     | 0 | 1 => let n ← near v.cidx; return one (.ctorInfo { v with cidx := n })
     | 2 => let n ← near v.numFields; return one (.ctorInfo { v with numFields := n })
     | _ => let n ← near v.numParams; return one (.ctorInfo { v with numParams := n })
   | .inductInfo v =>
+    if isLeans v.name then return all
+    if gone && (← oneIn 2) then return all.eraseIdx! k
     if ← oneIn 2 then return one (.inductInfo { v with ctors := v.ctors.reverse })
     let n ← near v.numParams
     return one (.inductInfo { v with numParams := n })
@@ -442,8 +461,8 @@ def change (all : Array ConstantInfo) (k : Nat) : M (Array ConstantInfo) := do
     return one (.axiomInfo { v with type := o })
   | _ => return all
 
-/-- What the import `Prelude7` has: the constants of `env`, with `forged` some of them changed. -/
-def constantsOf (env : Environment) (forged : Bool) : M (Array ConstantInfo) := do
+/-- What the import `Prelude7` has: the constants of `env`, with `forged` some of them changed (`gone`: `change`). -/
+def constantsOf (env : Environment) (forged gone : Bool) : M (Array ConstantInfo) := do
   let mut its := env.constants.fold (fun (a : Array ConstantInfo) _ c => a.push c) #[]
   its := (its.filter (!·.isUnsafe)).qsort fun a b => a.name.toString < b.name.toString
   if forged then
@@ -451,12 +470,19 @@ def constantsOf (env : Environment) (forged : Bool) : M (Array ConstantInfo) := 
       -- mostly what the kernel's rules look at
       let mut k ← rnd its.size
       for _ in [0:3] do if !(its[k]! matches .recInfo _ | .ctorInfo _) then k ← rnd its.size
-      its ← change its k
+      its ← change its k gone
   return its
 
 def writeModule (dir : System.FilePath) (name : String) (imports : Array Import) (its : Array ConstantInfo) : IO Unit :=
   saveModuleData (dir / (name ++ ".olean")) (.mkSimple name)
     { isModule := false, imports, constNames := its.map (·.name), constants := its, extraConstNames := #[], entries := #[] }
+
+/-- The import `Prelude7` that's written there, with what `constantsOf` gives. -/
+def asImport (dir : System.FilePath) (i : Nat) (env : Environment) (forged gone : Bool) : M Environment := do
+  let name := s!"Prelude{i}"
+  writeModule dir name #[] (← constantsOf env forged gone)
+  searchPathRef.set [dir]
+  importModules #[{ module := .mkSimple name }] {} (loadExts := false)
 
 /-- `a = b`, of a type in the first universe, and `rfl` for it. -/
 def equal (type a b : Expr) : Expr × Expr := (mkApp3 (mkConst `Eq [.succ .zero]) type a b, mkApp2 (mkConst `Eq.refl [.succ .zero]) type a)
@@ -468,6 +494,8 @@ def says (env : Environment) (t : TheoremVal) : BaseIO (Option String) := do
     | .ok _ => some "1"
     | .error .deepRecursion | .error .deterministicTimeout => none
     | .error (.declTypeMismatch ..) => some "0"
+    -- (slean's kernel has no literals where `String` or `Nat` isn't of Lean's shape: spec 014 FR20)
+    | .error (.other m) => if (m.splitOn "is not the built-in type").length > 1 then none else some "e"
     | .error _ => some "e"
   IO.wait (Task.spawn ask .dedicated)
 
@@ -580,6 +608,7 @@ def over (i from_ to_ : Nat) (dir : Option System.FilePath) (shown : Bool) : IO 
       IO.println text
       for (n, _) in opNames ++ #[(`Char.ofNat, false), (`String.ofList, false)] ++ (Array.range 6).map fun k => (.mkSimple s!"f{k}", false) do
         if let some (.defnInfo v) := env.find? n then IO.println s!"def {n} : {v.type} := {v.value}"
+    let its ← if dir.isNone && forged then some <$> IO.FS.withTempDir fun dir => asImport dir i env true true else pure none
     let mut asked := #[]
     for k in [0:EACH] do
       -- (nobody learns much from a `Bool` that stands there)
@@ -600,17 +629,15 @@ def over (i from_ to_ : Nat) (dir : Option System.FilePath) (shown : Bool) : IO 
         asked := asked.push (theorem_ q (equal (c0 `Nat) (skip b) (skip (c0 `Bool.true))))
         continue
       let isTrue (b : Expr) := theorem_ q ((equal (c0 `Bool) b (c0 `Bool.true)).1, (equal (c0 `Bool) (c0 `Bool.true) b).2)
-      match ← says env (isTrue b), ← says env (isTrue (mkApp (c0 `not_) b)) with
+      let over := its.getD env
+      match ← says over (isTrue b), ← says over (isTrue (mkApp (c0 `not_) b)) with
       | some yes, some no => IO.println s!"{n}: accept {yes}{no} {b.hash}"
       | _, _ => IO.println s!"{n}: aside"
     if let some dir := dir then
-      let name := s!"Prelude{i}"
-      writeModule dir name #[] (← constantsOf env forged)
-      searchPathRef.set [dir]
-      let env ← importModules #[{ module := .mkSimple name }] {} (loadExts := false)
+      let its ← asImport dir i env forged false
       -- (one that Lean's kernel doesn't come to an end with is nobody's to follow)
-      asked ← asked.filterM fun t => return (← says env t).isSome
-      writeModule dir s!"Asked{i}" #[{ module := .mkSimple name }] (asked.map .thmInfo)
+      asked ← asked.filterM fun t => return (← says its t).isSome
+      writeModule dir s!"Asked{i}" #[{ module := .mkSimple s!"Prelude{i}" }] (asked.map .thmInfo)
   discard <| ((go.run' g).run' {}).toIO ctx { env }
 
 end Preludes

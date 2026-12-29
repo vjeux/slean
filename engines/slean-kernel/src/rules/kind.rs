@@ -104,6 +104,13 @@ impl Machine {
         self.declared(w, n, ls, &args, c)
     }
 
+    /// Whether a constant's name stands there, and of one that's there. Lean's kernel gets that constant first for whatever major premise, and in a wrong import
+    /// there can be none.
+    pub(super) fn has_its_type<'a, W: World<'a>>(&mut self, w: &mut W, r: &RecursorVal) -> bool {
+        self.steps += (r.major_idx() / WORDS) as u64;
+        Self::type_of_the_major(w, r).is_some_and(|c| self.info(w, c).is_some())
+    }
+
     /// The constant that the term is as it stands, with its levels and its arguments. `metadata`: whether some may be between them.
     fn named<'a, W: World<'a>>(
         &mut self,
