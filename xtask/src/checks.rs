@@ -142,11 +142,13 @@ pub(crate) const TABLE: Table = &[
         "oracle checker-fuzz --seed {seed} --cases 200",
         Full(Lean, 3, Cycle),
     ),
-    // (what the kernel's machine for `decide` runs in a check of all of Mathlib, held to its proof)
+    // (what the kernel's machine for `decide` runs in a check of Lean's library, held to its proof, and that proof's rules at random; before a
+    // release in a check of all of Mathlib, which few machines have)
     (
-        "oracle decide-runs --seed {seed} --cases 8000",
+        "oracle decide-runs {stock}/lib/lean --seed {seed} --cases 8000",
         Full(Lean, 4, Cycle),
     ),
+    ("oracle decide-runs --cases 50", Full(Lean, 4, Release)),
     (
         "oracle elab-fuzz --strict --no-latest --slean {lean} --seed {seed}",
         Full(Lean, 1, Merge),

@@ -1,8 +1,8 @@
 //! spec 040 FR136, spec 014 FR111: what `decide` hands the kernel, and a machine of slean's runs there, is held to the proof that it's right (`cargo
 //! xtask oracle decide-runs`).
 //!
-//! Stock Lean builds the proof (`proofs/kernel-decide`), and with it a checker that's proved. slean's kernel checks all of Mathlib, and each question that
-//! its machine is asked there is written down with its program and its run. The checker holds these to the proof, and stock Lean's kernel is asked whether
+//! Stock Lean builds the proof (`proofs/kernel-decide`), and with it a checker that's proved. slean's kernel checks all of Mathlib, or of Lean's library, and each question
+//! that its machine is asked there is written down with its program and its run. The checker holds these to the proof, and stock Lean's kernel is asked whether
 //! the question is a `Bool` that comes to what the machine said. The proof goes by rules, and each of their steps has to be one of Lean's kernel's: that
 //! is asked, too, about steps at random in environments made at random, right ones and such as a wrong import may have (`tests/decide-runs/Rules.lean`).
 //!
@@ -39,6 +39,8 @@ const MEMORY: u64 = 3 << 20;
 const WHOLE: Duration = Duration::from_secs(1800);
 /// How many of those that are wrong are shown.
 const SHOWN: usize = 10;
+/// The modules of Lean's library that are programs.
+const LEANS_PROGRAMS: [&str; 5] = ["LakeMain", "LeanChecker", "LeanExport", "LeanIR", "Leanc"];
 /// One prelude that isn't Lean's for so many environments, and how many closed `Bool`s are drawn over it (`EACH` in the generator).
 const TO_A_PRELUDE: u64 = 50;
 const OVER_ONE: u64 = 25;
@@ -481,6 +483,9 @@ impl Modules {
         };
         let mut names: Vec<String> = files.iter().filter_map(name).collect();
         names.sort();
+        // (Lean's own programs each have a `main`: nothing can import two of them)
+        let is_leans = names.iter().any(|n| n == "Init.Prelude");
+        names.retain(|n| !is_leans || !LEANS_PROGRAMS.contains(&n.as_str()));
         if names.is_empty() {
             return Err(format!("no module in {}", dir.display()));
         }
