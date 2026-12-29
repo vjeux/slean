@@ -27,16 +27,6 @@ pub trait EnvLoader {
         let _ = (name, local);
         Err("the loader keeps no values apart".into())
     }
-
-    /// A token for constant `name`, one [`EnvLoader::load`] returned this session, that stays
-    /// the same while it is the same constant: equal tokens mean the same constant, elaborated
-    /// once in an environment that holds everything it depends on, so what an earlier check found
-    /// of its definition still holds (spec 014 FR63). `None` (the default): the loader cannot vouch
-    /// for it, and nothing found of it is carried to a later check.
-    fn serial(&self, name: NameId) -> Option<u64> {
-        let _ = name;
-        None
-    }
 }
 
 /// Loads nothing: the environment holds every constant (an export's check, the arena,

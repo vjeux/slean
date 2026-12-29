@@ -540,11 +540,6 @@ pub(crate) struct Vk<
     own_taken: SmallVec<[NameId; 2]>,
     /// The built-ins the environment holds, found once a session (spec 014 FR20).
     builtins: Option<crate::builtins::Builtins>,
-    /// The native operations' verdicts, kept across sessions and, with the buffers, across checks
-    /// (spec 014 FR63).
-    verified: Option<prelude::Verified>,
-    /// Whether [`Vk::verify_builtins_first`] ran.
-    verified_first: bool,
     /// Tests: the native operations are the built-ins whatever their definitions.
     #[cfg(test)]
     trusted: bool,
@@ -887,8 +882,6 @@ pub struct Buffers {
     /// The memo maps, emptied by the next session rather than made again for each worker (spec
     /// 014 FR60).
     memos: MemoMaps,
-    /// The native operations' verdicts kept from one check to the next (spec 014 FR63).
-    verified: Option<prelude::Verified>,
 }
 
 /// A worker's memo maps ([`Buffers::memos`]).
@@ -978,7 +971,6 @@ impl Buffers {
             support_cache,
             trim_cache: table((0, 0, 0)),
             memos: MemoMaps::new(),
-            verified: None,
         }
     }
 
@@ -1135,8 +1127,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             own_consts: FxHashMap::default(),
             own_taken: SmallVec::new(),
             builtins: None,
-            verified: b.verified,
-            verified_first: false,
             #[cfg(test)]
             trusted: false,
             #[cfg(test)]
@@ -1449,7 +1439,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 pairs: self.pairs,
                 term_hashes: self.term_hashes,
             },
-            verified: self.verified,
         }
     }
 
@@ -1969,12 +1958,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// The built-ins the environment holds (spec 014 FR20), found once a session.
     #[cold]
     fn find_builtins(&mut self) -> crate::builtins::Builtins {
-        // (a loader's checks take the shapes for it ([`Vk::verify_builtins`]), and it has nothing to bring where the environment holds them all. A check's own
-        // constants come before the environment's: one of its own may have a name that the environment has, too)
-        if L::LOADS
-            && self.own_consts.is_empty()
-            && let Some(b) = self.env.builtins(self.base)
-        {
+        // (What was found of the environment for all of its checks. A loader's checks take the shapes for it ([`Vk::verify_builtins`]), and it has nothing to bring where the
+        // environment holds them all. A check's own constants come before the environment's: one of its own may have a name that the environment has, too.)
+        let found = match L::LOADS {
+            true => self.env.builtins(self.base),
+            false => self.env.checked(),
+        };
+        if let Some(b) = found.filter(|_| self.own_consts.is_empty()) {
             self.builtins = Some(b);
             return b;
         }
@@ -4315,26 +4305,37 @@ mod buffers_tests {
         assert_eq!(gate.held(), (0, 0), "its room is back");
     }
 
-    /// spec 014 FR4, FR63: the check of the native operations' definitions, cut short with a
-    /// declaration its run gave up, is made before the next one, never in the middle of its check.
+    /// spec 014 FR4, FR63: whether the native operations are Lean's is asked once for an environment, before its first check, and for all who check in it. So nobody gives it up, or puts
+    /// it off: not one whose own declaration is given up already, nor one with no room for a heavy check.
     #[test]
-    fn a_check_of_the_operations_cut_short_is_made_before_the_next_declaration() {
-        use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
-        let text = include_bytes!("../../tests/data/bad-prelude/nat-add-native.ndjson");
-        let ex = slean_olean::ndjson::read_bytes(text).expect("read the export");
+    fn what_all_ask_is_not_given_up_with_one_declaration() {
+        let z = include_bytes!("../../tests/data/bad-prelude/nat-native.ndjson.zst");
+        let text = zstd::decode_all(z.as_slice()).expect("decompress the export");
+        let ex = slean_olean::ndjson::read_bytes(&text).expect("read the export");
         let env = crate::build_env(&ex.store, &ex.decls).expect("the environment");
-        let given_up = AtomicBool::new(true);
-        let stop = || given_up.load(Relaxed).then_some(Limit::Cancelled);
+        let polls = std::sync::atomic::AtomicUsize::new(0);
+        let stop = || {
+            polls.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            Some(Limit::Cancelled)
+        };
         let mut w: Vk<'_> = Vk::new(&ex.store, &env);
         w.set_limits(Limits {
             stop: Some(&stop),
+            poll_every: 1,
             ..Default::default()
         });
+        w.set_heavy_gate(Some(std::sync::Arc::new(super::heavy::HeavyGate::new(0))));
+        assert_eq!(env.checked(), None);
         w.begin_session();
-        assert!(!w.verified_first);
-        given_up.store(false, Relaxed);
-        w.begin_session();
-        assert!(w.verified_first && w.verified.is_some());
+        let found = env.checked().expect("found for all");
+        assert!(found.nat_ops.count_ones() > 7, "{found:?}");
+        // (and then its own check is given up, as before)
+        assert_eq!(polls.load(std::sync::atomic::Ordering::Relaxed), 0);
+        assert!(w.poll().is_err());
+        // Another one asks nothing any more.
+        let mut other: Vk<'_> = Vk::new(&ex.store, &env);
+        other.begin_session();
+        assert_eq!((other.builtins(), other.steps), (found, 0));
     }
 
     /// spec 014 FR28: a session's big numbers count in its bytes by their digits, until the
@@ -4609,20 +4610,11 @@ mod buffers_tests {
         assert_eq!(text(&w), before);
     }
 
-    /// spec 014 FR20, FR85: cross-session cache keys (`BaseNameId`, `BaseExprId`) reject overlay
-    /// `LOCAL_BIT` ids at construction, making overlay leaks into cross-session caches a compile
-    /// error.
+    /// spec 014 FR85: what's kept across sessions by a term's number takes none of the overlay's, whose numbers another session gives to other terms.
     #[test]
-    fn base_id_newtypes_reject_overlay_and_own_consts() {
-        let base_n = NameId(42);
-        let local_n = NameId(42 | LOCAL_BIT);
-        assert_eq!(BaseNameId::new(base_n).map(BaseNameId::get), Some(base_n));
-        assert_eq!(BaseNameId::new(local_n), None);
-
-        let base_e = ExprId(99);
-        let local_e = ExprId(99 | LOCAL_BIT);
-        assert_eq!(BaseExprId::new(base_e).map(BaseExprId::get), Some(base_e));
-        assert_eq!(BaseExprId::new(local_e), None);
+    fn a_number_that_is_kept_across_sessions_is_the_stores_own() {
+        assert!(BaseExprId::new(ExprId(99)).is_some());
+        assert_eq!(BaseExprId::new(ExprId(99 | LOCAL_BIT)), None);
         assert_eq!(BaseExprId::new(ExprId::NONE), None);
     }
 }

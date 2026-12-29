@@ -18,7 +18,7 @@ slots were empty at first, whatever was put and emptied before it, in whatever o
 
 | here | in the code | as read |
 |---|---|---|
-| the tables' slots at first: `zeros`, and `firstIsNobodys` of two | `engines/slean-kernel/src/nbe/mod.rs` `Buffers::with` | `2c5e8fe1` |
+| the tables' slots at first: `zeros`, and `firstIsNobodys` of two | `engines/slean-kernel/src/nbe/mod.rs` `Buffers::with` | `1f48512c` |
 | that each other slot is zeros | `engines/slean-kernel/src/nbe/mod.rs` `table` | `18708024` |
 | `Op.empty` | `engines/slean-kernel/src/nbe/mod.rs` `Dirty::clear` | `7ff8b64b` |
 | that it gives a slot `u32::MAX`; and that the first value of a session is `Nat` | `engines/slean-kernel/src/nbe/mod.rs` `Vk::start_session` | `248ed9c3` |

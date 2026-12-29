@@ -581,9 +581,6 @@ fn verdicts_agree(first: Said, again: Said) -> bool {
     first == again || first == Said::Nothing || again == Said::Nothing
 }
 
-/// The steps by which a worker's first check finds whether `Nat`'s operations are Lean's, and some: its second one doesn't take them again.
-const MADE_ONCE: u64 = 1 << 17;
-
 /// spec 014 FR81: under `SLEAN_DEBUG=recheck`, each declaration the run gave a verdict (up to the
 /// first wrong one) is checked again by a worker of its own, which has checked no other. A
 /// different verdict panics, naming the declaration and both verdicts; a check that reaches a limit
@@ -607,6 +604,8 @@ fn recheck_run<const OVERLAY: bool, const FLAT: bool, L: EnvLoader, F: Fn() -> L
     let todo: Vec<usize> = (run.todo.iter().copied())
         .filter(|&k| !run.is_left_out(k) && first(k) != Said::Nothing)
         .collect();
+    // (steps are counted at each poll, so either of two numbers may be one poll behind)
+    let uncounted = 2 * u64::from(super::Limits::default().poll_every);
     let next = AtomicUsize::new(0);
     let one = || {
         while let Some(&k) = todo.get(next.fetch_add(1, Relaxed)) {
@@ -636,7 +635,7 @@ fn recheck_run<const OVERLAY: bool, const FLAT: bool, L: EnvLoader, F: Fn() -> L
                 // file's `maxHeartbeats` lets them. One that's refused is checked a second time, and its steps are counted anew.)
                 let all = both.saturating_sub(steps);
                 assert!(
-                    r.is_err() || steps <= all.saturating_add(all / 4).saturating_add(MADE_ONCE),
+                    r.is_err() || steps <= all.saturating_add(all / 4).saturating_add(uncounted),
                     "slean recheck (spec 014 FR109): #{k} {}: {steps} steps, and {all} where all is kept",
                     run.name(k)
                 );

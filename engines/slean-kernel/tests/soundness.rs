@@ -704,13 +704,10 @@ fn buffers_hold_nothing_by_an_overlay_level_list() {
         env.add(info, 0);
     }
 
-    struct SerialLoader;
-    impl EnvLoader for SerialLoader {
+    struct LoadsNothing;
+    impl EnvLoader for LoadsNothing {
         fn load(&self, _: NameId, _: &mut Local<'_>) -> Result<Option<ConstantInfo>, String> {
             Ok(None)
-        }
-        fn serial(&self, _: NameId) -> Option<u64> {
-            Some(1)
         }
     }
 
@@ -718,13 +715,13 @@ fn buffers_hold_nothing_by_an_overlay_level_list() {
         std::thread::Builder::new()
             .stack_size(64 << 20)
             .spawn_scoped(s, || {
-                let loading = Loading::new(SerialLoader);
+                let loading = Loading::new(LoadsNothing);
                 let bufs = Buffers::small();
 
                 // Session 1: valid theorem over `poly.{0, 2}` (overlay `LevelsId(LOCAL_BIT | 0)`).
                 let mut ls_s1 = LevelsId::EMPTY;
                 let bufs = {
-                    let mut w: Worker<'_, true, false, SerialLoader> =
+                    let mut w: Worker<'_, true, false, LoadsNothing> =
                         Worker::with_loader(&frozen, &env, bufs, &loading);
                     w.set_stack_room(64 << 20);
                     let r1 = w.check_decoded(false, |local| {
@@ -763,7 +760,7 @@ fn buffers_hold_nothing_by_an_overlay_level_list() {
                 // Session 2: `[1, 3]` gets the same overlay `LevelsId`; invalid `all_eq` must reject.
                 let mut ls_s2 = LevelsId::EMPTY;
                 let r2 = {
-                    let mut w: Worker<'_, true, false, SerialLoader> =
+                    let mut w: Worker<'_, true, false, LoadsNothing> =
                         Worker::with_loader(&frozen, &env, bufs, &loading);
                     w.set_stack_room(64 << 20);
                     w.check_decoded(false, |local| {
