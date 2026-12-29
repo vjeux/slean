@@ -652,7 +652,7 @@ pub const DEBUG_FLAGS: &[Entry] = &[
     ),
     e(
         "asked",
-        "Each module's run writes down what it asked its imports, and `lake build` keeps a module that asked for nothing that's otherwise (spec 043 FR34). A `lean` that no Lake runs writes that beside the module's file, as `X.asked`.",
+        "Each module's run writes down what it asked its imports, and `lake build` keeps a module that asked for nothing that's otherwise (spec 043 FR34; not on Lean 4.37 yet). A `lean` that no Lake runs writes that beside the module's file, as `X.asked`.",
     ),
     e(
         "freed-gone",

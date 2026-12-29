@@ -33,9 +33,10 @@ fn field(o: &Obj, i: usize) -> &Obj {
     o.ctor().expect("a structure").field(i)
 }
 
-/// Whether modules are kept by their records, and write them.
+/// Whether modules are kept by their records, and write them. Not on Lean 4.37: what a run notes doesn't know that version's tables by module yet, so a
+/// record can lack something that the run asked, and a module that has to run again would stay (spec 043 FR34).
 pub(crate) fn is_on() -> bool {
-    slean_rt::containers::asked::on()
+    false
 }
 
 /// Now, in nanoseconds since the epoch.
