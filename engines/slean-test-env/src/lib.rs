@@ -680,10 +680,14 @@ mod tests {
             "theorem q : 1 + 1 = 2 := rfl\n#print axioms q\n",
         );
         write("P/R.lean", "theorem r : True := trivial\n#print axioms r\n");
+        // (sorted: Lake builds `P.Q` and `P.R` beside one another, so either may say its line first)
         let axioms = |said: &str| -> Vec<String> {
             let of = said.lines().filter(|l| l.contains("axioms"));
-            of.map(|l| l.split_once(": '").unwrap().1.to_string())
-                .collect()
+            let mut of: Vec<String> = of
+                .map(|l| l.split_once(": '").unwrap().1.to_string())
+                .collect();
+            of.sort();
+            of
         };
         let first = axioms(&built(&lean, &from, &dir).unwrap());
         assert_eq!(first.len(), 3, "{first:?}");
