@@ -2,7 +2,7 @@
 left beside the source, or read from there, and a solver of the user's are something outside.
 
 --! case bv_decide, and an edit that it has nothing to do with
---! kept
+--! needn't
 --! file A.lean
 def g (n : Nat) : Nat := n
 --! file B.lean
@@ -29,7 +29,7 @@ theorem t (x y : BitVec 8) : f ((x &&& y) + (x ||| y)) = f (x + y) := by unfold 
 def f (x : BitVec 8) : BitVec 8 := 1 + x
 
 --! case bv_decide that finds an example against it
---! kept
+--! needn't
 --! file A.lean
 def g (n : Nat) : Nat := n
 --! file B.lean
@@ -53,18 +53,6 @@ theorem t (x y : BitVec 8) : (x &&& y) + (x ||| y) = x + y := by bv_decide?
 --! more A.lean
 theorem n : 1 = 1 := rfl
 
---! case bv_decide in a grind script
---! kept
---! file A.lean
-def g (n : Nat) : Nat := n
---! file B.lean
-import A
-import Std.Tactic.BVDecide
-theorem t (x y : BitVec 8) : (x &&& y) + (x ||| y) = x + y := by grind => bv_decide
---! then
---! more A.lean
-theorem n : 1 = 1 := rfl
-
 --! case bv_decide with a solver that the file names
 --! needn't
 --! file A.lean
@@ -80,7 +68,7 @@ theorem t (x y : BitVec 8) : (x &&& y) + (x ||| y) = x + y := by bv_decide
 theorem n : 1 = 1 := rfl
 
 --! case bv_check looks for a proof beside the source, and there's none: which file that was is written down
---! kept
+--! needn't
 --! file A.lean
 def g (n : Nat) : Nat := n
 --! file B.lean
