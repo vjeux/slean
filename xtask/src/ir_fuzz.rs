@@ -2366,7 +2366,8 @@ fn gen_state_in_cells_case(rng: &mut Random, idx: usize) -> String {
                 let (v, x) = (t.value(rng, env, 2), new());
                 t.known(&x, env);
                 let rest = round(rng, me, state, env, depth - 1, fresh, pad);
-                format!("{pad}let {x} := {v}\n{rest}")
+                // (with its type: `some 5` alone would be of `Nat`)
+                format!("{pad}let {x} : {} := {v}\n{rest}", t.lean())
             }
             2..5 => {
                 let c = condition(rng, env);
