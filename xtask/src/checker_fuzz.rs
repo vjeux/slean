@@ -160,9 +160,11 @@ impl Has {
     fn known(self, why: &str) -> Option<&'static str> {
         const TEXT: &str = "a string literal stands for `String.ofList [Char.ofNat c, …]`";
         // (DIFFERENCES.md, "Module files that Lean did not write")
-        const MORE: [&str; 6] = [
+        const MORE: [&str; 7] = [
             "No such quotient constant ",
+            // (official Lean's adds the whole package where it meets one of its four constants; slean's wants those that the constant's type names)
             "before the quotient package's 'Quot'",
+            "before the quotient package's 'Quot.mk'",
             "Invalid inductive type ",
             "is missing from its inductive type",
             "is listed twice",
@@ -527,6 +529,16 @@ mod tests {
                 Has::String => [false, false, true, false],
             };
             assert_eq!(of, want);
+            // Each of the two that `check_quot` can want of the package before one of its constants, in its own words. (Dec 29, 2026: `Quot.mk` was missing here, and
+            // a run was wrong for a group with a `Quot`, a `Quot.ind` and no `Quot.mk`.)
+            for needed in ["Quot", "Quot.mk"] {
+                let why = format!(
+                    "quotient declaration 'Quot.ind' before the quotient package's '{needed}'"
+                );
+                let said = asked(&Answer::Yes, &no(&why));
+                let is_known = matches!(said, Verdict::Known(_));
+                assert_eq!(is_known, q.has == Has::More, "{needed}");
+            }
         }
     }
 

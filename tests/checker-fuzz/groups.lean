@@ -313,6 +313,13 @@ def places (count : Nat) : M Places := do
   let eq ← if its.isEmpty || (← oneIn 6) then one else if ← oneIn 2 then pure its[0]! else pick its
   return { eq, quot, forged, wrong }
 
+/-- The package whole and right, but in two modules: `Quot` in the first, alone, with `Quot.mk`, or with that and `Quot.ind`; the others in the second, with `Eq`. None of the first one's names
+`Eq`, and yet the kernel wants it. So the first is wrong, and whoever looks for that name in all modules that are read, and not in those that the first one sees, finds nothing missing. The
+second is mostly read and not asked about: it's wrong, too, and would say no for the first. (`places` makes that by chance once in thousands of groups.) -/
+def apart (count : Nat) : M Places := do
+  let more ← below 3
+  return { eq := 1, quot := #[0, if more > 0 then 0 else 1, 1, if more > 1 then 0 else 1], forged := count, wrong := count }
+
 /-- The constants of module `m`, which has nothing of Lean's: those of `at_`, and theorems. What it has that a refusal may rest on: official Lean's adds the package where it meets one of its
 constants, if the module has no imports, and compares none. -/
 def quotiented (count m : Nat) (at_ : Places) (imports : Bool) : M (Array ConstantInfo × String) := do
@@ -444,7 +451,7 @@ def group (dir : System.FilePath) (k : Nat) : M Unit := do
   let hasOwn := isQuotient || isTexted
   let isNear := isTyped || isStated || (k % 4 != 0 && !hasOwn)
   let count ← if isQuotient then (5 + ·) <$> below 3 else if isTexted then (3 + ·) <$> below 2 else if isNear then (2 + ·) <$> below 2 else (1 + ·) <$> below 5
-  let at_ ← places count
+  let at_ ← if k % 20 == 12 then apart count else places count
   let parts := (← below (count + 1), ← below (count + 1))
   let mut text := ""
   let mut mods : Array Written := #[]
