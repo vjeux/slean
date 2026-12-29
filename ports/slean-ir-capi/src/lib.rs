@@ -3248,6 +3248,21 @@ pub fn entry_points() -> [*const (); 13] {
 }
 
 #[cfg(test)]
+mod watched_fields_tests {
+    use slean_lean::env::raw_fields::For;
+
+    /// spec 043 FR34, FR38: a process whose runs say what they ask can record what its commands read as well (`lake build` with a module
+    /// that's compiled with `--incr-save`), and is told of every field then that anybody is told of. slean-ir has so many places for the
+    /// structures, their headers and those that are told of as a whole, and stops the process where one is missing.
+    #[test]
+    fn all_that_can_be_watched_has_a_place() {
+        for whom in [For::All, For::Asked, For::Recording, For::Asked] {
+            super::watch_fields(whom);
+        }
+    }
+}
+
+#[cfg(test)]
 mod seen_versions_tests {
     use super::*;
     use lean_types::lean::environment::{ModuleData, ModuleDataApi};

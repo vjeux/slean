@@ -82,8 +82,9 @@ fn put(headers: &[AtomicU32; SHAPES], header: u32) {
 static WATCHED: [[OnceLock<Watched>; STRUCTURES]; 16] =
     [const { [const { OnceLock::new() }; STRUCTURES] }; 16];
 
-/// How many structures' fields at one position can be watched.
-const STRUCTURES: usize = 12;
+/// How many structures' fields at one position can be watched. (That all who are ever told have theirs is held by slean-ir-capi's
+/// `all_that_can_be_watched_has_a_place`.)
+const STRUCTURES: usize = 16;
 
 /// The fields, a bit each, that code compiled so far reads.
 static COMPILED: AtomicU32 = AtomicU32::new(0);
