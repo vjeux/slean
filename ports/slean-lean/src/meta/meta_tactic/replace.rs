@@ -14,12 +14,12 @@ use crate::meta::meta_tactic::revert::{revert, revert_from};
 use crate::meta::tactic_util::{
     check_not_assigned, get_tag, get_type, mk_fresh_expr_synthetic_opaque_mvar, throw_tactic_ex,
 };
+use crate::meta_match::util::local_decl_user_name as decl_user_name;
 use crate::tactic::calls;
 use lean_obj::{LString, LeanStatic};
 use lean_types::List;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId, MVarId};
-use lean_types::lean::local_context::{LocalDecl, LocalDeclView};
 use lean_types::lean::message::MessageData;
 use lean_types::prelude::*;
 
@@ -105,15 +105,6 @@ pub fn replace_target_def_eq(
         calls::assign(m, mvar_id, val);
         Ok(mvar_id_of(&g))
     })
-}
-
-fn decl_user_name(d: &LocalDecl) -> Name {
-    match d.view() {
-        LocalDeclView::Cdecl { user_name, .. } | LocalDeclView::Ldecl { user_name, .. } => {
-            user_name.clone()
-        }
-        _ => unreachable!(),
-    }
 }
 
 /// `mvarId.replace fvarId val type? userName?`: asserts `h : type` (`val : type`) as soon after

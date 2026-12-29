@@ -4,6 +4,7 @@
 //! running the compiled telescope with a continuation that returns its context, then running the
 //! TermElabM continuation under that context, is the `MonadControlT` lifting Lean does.
 
+pub(crate) use crate::core::rt::defaults::term_context as default_term_context;
 use crate::elab_decl::util::*;
 use lean_obj::{LArray, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax};
@@ -43,7 +44,7 @@ pub(crate) fn with_lctx<T>(
 
 /// The Meta context, free variables and body a compiled telescope gives its continuation: `run`
 /// calls the telescope with the continuation closure it is given.
-fn telescope_ctx(
+pub(crate) fn telescope_ctx(
     m: &mut MetaM<'_>,
     run: impl FnOnce(&mut MetaM<'_>, Obj) -> R<Obj>,
 ) -> R<(MetaContext, LArray<Expr>, Expr)> {
@@ -234,7 +235,7 @@ pub(crate) fn expand_macros(m: &mut TermM<'_>, stx: Syntax) -> R<Syntax> {
 
 /// The Meta context and variable a compiled one-variable binder (`withLocalDeclImp`,
 /// `withAuxDeclImp`, `withLetDeclImp`; `run`, given its continuation) gives its continuation.
-fn binder_ctx(
+pub(crate) fn binder_ctx(
     m: &mut MetaM<'_>,
     run: impl FnOnce(&mut MetaM<'_>, Obj) -> R<Obj>,
 ) -> R<(MetaContext, Expr)> {
@@ -453,36 +454,5 @@ pub(crate) fn without_sorry_warning<T>(
         m,
         move |o| crate::data::data::options::set_bool(o, name, false),
         x,
-    )
-}
-
-/// The default `Term.Context` (`{}`, as `TermElabM.run'` takes it): every field at its default
-/// (Lean/Elab/Term/TermElabM.lean, `structure Context`).
-pub(crate) fn default_term_context() -> lean_types::lean::elab::term::term_elab_m::Context {
-    use lean_types::lean_std::data::tree_map::basic::TreeMap;
-    use slean_rt::containers::TreeMapExt as _;
-    lean_types::compat::term_context_mk(
-        lean_types::Option::none(),
-        lean_types::List::nil(),
-        true,
-        true,
-        lean_types::Option::none(),
-        // `autoBoundImplicitForbidden := fun _ => false`
-        lean_obj::closure::Closure::from_fn(1, |_| lean_obj::Obj::boxed(0)).into_obj(),
-        TreeMap::<lean_types::init::prelude::Name, lean_types::init::prelude::Name>::empty()
-            .into_obj(),
-        TreeMap::<lean_types::init::prelude::Name, lean_types::lean::expr::Expr>::empty()
-            .into_obj(),
-        true,
-        true,
-        false,
-        false,
-        false,
-        false,
-        lean_types::Option::none(),
-        true,
-        false,
-        true,
-        lean_obj::LArray::new(),
     )
 }

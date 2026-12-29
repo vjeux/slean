@@ -10,6 +10,7 @@
 use crate::data::names::{name, name_fresh};
 use crate::elab::port_util::text;
 use crate::parser::safe::types as t;
+use crate::tactic_meta::quote::tsyntax;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::core::{Sum, SumView};
@@ -1165,10 +1166,6 @@ impl ViewM {
             self.inst_error.to_monad_except_of().clone(),
         )
     }
-}
-
-fn tsyntax(stx: Syntax) -> TSyntax {
-    TSyntax::from_obj(stx.into_obj())
 }
 
 fn interp_kind(is_many: bool) -> Name {

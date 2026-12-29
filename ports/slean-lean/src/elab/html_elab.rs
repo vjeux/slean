@@ -4,6 +4,7 @@
 
 use super::struct_inst::kind_is;
 pub(crate) use crate::data::names::{name, name_fresh};
+pub(crate) use crate::doc::elab::doc_string::arg;
 use crate::elab::port_util::text;
 use crate::elab::term::term_elab_m::with_ref;
 use lean_obj::closure::Closure;
@@ -21,9 +22,6 @@ type CoreResult<T> = Result<T, Exception>;
 
 pub(crate) fn html_kind(k: &str) -> Name {
     name_fresh(&["Lean", "Html", "Syntax", k])
-}
-pub(crate) fn arg(stx: &Syntax, i: usize) -> Syntax {
-    slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::small(i))
 }
 pub(crate) fn num_args(stx: &Syntax) -> usize {
     slean_init::core_data::init::prelude::syntax_get_num_args(stx)

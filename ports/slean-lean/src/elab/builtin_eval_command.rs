@@ -7,6 +7,9 @@
 use crate::core::rt::monad_env::{eval_const, throw_error};
 use crate::elab::macro_arg_util::command_quot;
 use crate::elab::quot::{arg, is_of_kind, name};
+use crate::elab::quotation::precheck::unsupported;
+use crate::elab::term::term_elab_m::uncatchable as is_uncatchable;
+use crate::elab_decl::util::text as msg_text;
 use lean_obj::LString;
 use lean_types::init::prelude::{Name, Preresolved, Syntax};
 use lean_types::lean::exception::Exception;
@@ -19,10 +22,6 @@ lean_obj::import! {
     /// `elabEvalCore bang tk term expectedType?` (this module's `elabEvalCoreUnsafe`).
     fn elab_eval_core(m: &mut CommandM<'_>, bang: u8, tk: &Syntax, term: Syntax, expected_type: lean_types::Option<lean_types::lean::expr::Expr>) -> Result<lean_obj::Obj, Exception> =
         "l_Lean_Elab_Command_elabEvalCoreUnsafe"(bang, tk, term, expected_type, m..2);
-}
-
-fn unsupported<T>() -> R<T> {
-    Err(crate::elab::exception::unsupported_syntax_exception())
 }
 
 /// `#eval%$tk $term` / `#eval!%$tk $term`: `elabEvalCore bang tk term none`.
@@ -284,11 +283,6 @@ lean_obj::import! {
     fn meta_restore(m: &mut lean_types::monad::MetaM<'_>, s: lean_obj::Obj) -> Result<lean_obj::Obj, Exception> = "l_Lean_Meta_SavedState_restore"(s, m..4);
 }
 
-/// Whether `ex` must propagate through `<|>` (an interrupt or a runtime exception).
-fn is_uncatchable(ex: &Exception) -> bool {
-    crate::env::exception::is_interrupt(ex) || crate::env::core_m::is_runtime(ex.clone())
-}
-
 /// `mkMessageData`'s first alternative: `guard eval.pp; mkAppM ``MessageData.ofExpr #[← mkToExpr e]`.
 fn message_data_of_expr(
     m: &mut lean_types::monad::MetaM<'_>,
@@ -364,11 +358,6 @@ lean_obj::import! {
     /// `resetSynthInstanceCache` (MetaM).
     fn reset_synth_instance_cache(m: &mut lean_types::monad::MetaM<'_>) -> Result<lean_obj::Obj, Exception> =
         "l_Lean_Meta_resetSynthInstanceCache"(m..4);
-}
-
-/// An `m!` literal chunk.
-fn msg_text(s: &str) -> lean_types::lean::message::MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 /// `trace[Elab.eval] msg`.

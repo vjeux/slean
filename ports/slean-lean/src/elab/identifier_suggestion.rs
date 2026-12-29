@@ -7,6 +7,8 @@
 
 use crate::core::rt::core_m::CoreOps as _;
 use crate::core::rt::names::name;
+use crate::elab_decl::util::cat as compose;
+use crate::elab_decl::util::text as md;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Obj, Shared, Value as _};
 use lean_types::init::prelude::{Inhabited, Name, NameApi as _, Syntax, SyntaxView};
@@ -480,18 +482,6 @@ lean_obj::import! {
 pub fn change_to(s: &Obj) -> Obj {
     let s = LString::cast_ref(s);
     LString::new(&format!("Change to {}", s.as_str())).into_obj()
-}
-
-fn md(s: &str) -> lean_types::lean::message::MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
-}
-
-fn compose(
-    a: lean_types::lean::message::MessageData,
-    b: lean_types::lean::message::MessageData,
-) -> lean_types::lean::message::MessageData {
-    use lean_types::lean::message::{MessageData, MessageDataApi as _};
-    MessageData::compose(a, b)
 }
 
 /// `` m!"`{.ofConstName n}`" ``.

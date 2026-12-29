@@ -13,6 +13,8 @@
 
 #![forbid(unsafe_code)]
 
+pub(crate) use crate::elab_decl::util::num_args;
+pub(crate) use crate::tactic_do::util::get_args as args;
 use lean_obj::{LArray, LString, Nat};
 use lean_types::List;
 use lean_types::init::prelude::{Name, Preresolved, SourceInfo, Syntax, SyntaxView};
@@ -28,22 +30,6 @@ pub fn arg(stx: &Syntax, i: usize) -> Syntax {
             args.iter().nth(i).cloned().unwrap_or_else(Syntax::missing)
         }
         _ => Syntax::missing(),
-    }
-}
-
-/// `stx.getArgs`.
-pub fn args(stx: &Syntax) -> Vec<Syntax> {
-    match stx.view() {
-        SyntaxView::Node { args, .. } => args.iter().cloned().collect(),
-        _ => Vec::new(),
-    }
-}
-
-/// `stx.getNumArgs`.
-pub fn num_args(stx: &Syntax) -> usize {
-    match stx.view() {
-        SyntaxView::Node { args, .. } => args.len(),
-        _ => 0,
     }
 }
 

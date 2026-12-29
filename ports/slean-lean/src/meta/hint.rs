@@ -8,6 +8,8 @@
 
 #[allow(unused_imports)]
 use crate::core::rt::views::*;
+use crate::data::names::name_fresh as mk_name;
+use crate::parser::safe::extension::msg_of_string as of_text;
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::lean::util::diff::Action;
 use lean_types::{Boxed, Prod};
@@ -304,14 +306,6 @@ lean_obj::import! {
     fn suggestion_to_message_data(s: Obj) -> lean_types::lean::message::MessageData = "l_Lean_Meta_Hint_instToMessageDataSuggestion___lam__0";
 }
 
-/// `name.str`s of `a.b.c`.
-fn mk_name(parts: &[&str]) -> lean_types::init::prelude::Name {
-    use lean_types::init::prelude::Name;
-    parts
-        .iter()
-        .fold(Name::anonymous(), |n, p| Name::str(n, LString::new(p)))
-}
-
 /// `MessageData.ofWidget { id, javascriptHash := w.javascriptHash, props := return json } alt`.
 fn widget_message(
     id: lean_types::init::prelude::Name,
@@ -324,12 +318,6 @@ fn widget_message(
     let hash = widget.ctor().expect("a Widget.Module").u64(0);
     let wi = WidgetInstance::mk(id, hash, widget_props(json).into_obj());
     MessageData::of_widget(wi, alt)
-}
-
-/// `MessageData.ofFormat (Format.text s)`: a string as a widget's alternative text.
-fn of_text(s: LString) -> lean_types::lean::message::MessageData {
-    use lean_types::init::data::format::basic::{Format, FormatApi as _};
-    crate::data::vocab::message::of_format(Format::text(s))
 }
 
 /// `(key, v)` of a `json%` object.

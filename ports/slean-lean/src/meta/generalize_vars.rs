@@ -7,6 +7,7 @@
 
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
+use crate::tactic::elab::tactic::rcases::fvar_of as fvar_id;
 use lean_obj::LArray;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use slean_rt::containers::TreeSetExt as _;
@@ -24,13 +25,6 @@ type FVarIdSet = TreeSet<FVarId>;
 
 fn cmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
     quick_cmp(Name::cast_ref(a.as_obj()), Name::cast_ref(b.as_obj()))
-}
-
-fn fvar_id(e: &Expr) -> Option<FVarId> {
-    match e.view() {
-        ExprView::Fvar { fvar_id } => Some(fvar_id.clone()),
-        _ => None,
-    }
 }
 
 fn state_with(set: FVarIdSet) -> State {

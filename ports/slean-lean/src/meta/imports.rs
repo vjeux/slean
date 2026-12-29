@@ -4,6 +4,9 @@
 //! has not landed yet stops with `todo!` naming the Lean declaration.
 
 use crate::core::rt::views::*;
+pub(crate) use crate::meta::meta_basic::fvar_id_get_decl as get_local_decl;
+pub(crate) use crate::meta_match::util::mk_fresh_expr_mvar;
+pub(crate) use crate::tactic::calls::transparency_lt;
 use lean_types::monad::{CoreM, MetaM, TermM};
 use slean_base::number::Cut;
 
@@ -221,21 +224,6 @@ pub fn mk_app_n(f: Expr, args: &LArray<Expr>) -> Expr {
 /// `Lean.Expr.dbgToString e`.
 pub fn expr_dbg_to_string(e: &Expr) -> LString {
     slean_leanobj::print::dbg_to_string(e)
-}
-
-/// `Lean.Meta.mkFreshExprMVar type? kind userName`.
-pub fn mk_fresh_expr_mvar(
-    m: &mut MetaM<'_>,
-    ty: Option<Expr>,
-    kind: MetavarKind,
-    user_name: Name,
-) -> MetaResult<Expr> {
-    crate::meta::meta_basic::exports::mk_fresh_expr_mvar(
-        m,
-        lean_types::Option::from_option(ty),
-        lean_types::lean::metavar_context::MetavarKind::from_repr(kind as u8),
-        user_name,
-    )
 }
 
 /// `Lean.Meta.mkForallFVars xs e usedOnly usedLetOnly generalizeNondepLet binderInfoForMVars`.
@@ -647,26 +635,6 @@ pub fn instantiate_level_mvars(m: &mut MetaM<'_>, u: Level) -> Level {
     u
 }
 
-/// `TransparencyMode.lt a b`.
-pub fn transparency_lt(
-    a: lean_types::init::meta_types::TransparencyMode,
-    b: lean_types::init::meta_types::TransparencyMode,
-) -> bool {
-    use lean_types::init::meta_types::TransparencyMode as T;
-    match (a, b) {
-        (_, T::None) => false,
-        (T::None, _) => true,
-        (_, T::Reducible) => false,
-        (T::Reducible, _) => true,
-        (_, T::Instances) => false,
-        (T::Instances, _) => true,
-        (_, T::Implicit) => false,
-        (T::Implicit, _) => true,
-        (T::Default, T::All) => true,
-        _ => false,
-    }
-}
-
 /// `lambdaTelescopeImp e consumeLambda consumeLet preserveNondepLet nondepLetOnly maxFVars? k
 /// cleanupAnnotations`.
 #[allow(clippy::too_many_arguments)]
@@ -752,15 +720,6 @@ pub fn lambda_telescope_imp<R>(
                 });
             }
         }
-    }
-}
-
-/// `fvarId.getDecl`.
-pub fn get_local_decl(m: &mut MetaM<'_>, id: &FVarId) -> MetaResult<LocalDecl> {
-    // `lctx.find? fvarId` read in place (see `meta_basic::fvar_id_find_decl_q`)
-    match crate::meta::meta_basic::fvar_id_find_decl_q(m, id) {
-        Some(d) => Ok(d),
-        None => fvar_id_throw_unknown(m, id.clone()),
     }
 }
 

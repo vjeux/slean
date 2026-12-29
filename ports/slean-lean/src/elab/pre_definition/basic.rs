@@ -5,6 +5,7 @@
 //! `fixLevelParams`, `checkCodomainsLevel` and `shareCommonPreDefs` stay compiled for now.
 
 use crate::elab::options::name_of;
+use crate::elab_decl::util::text;
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::List;
 use lean_types::init::prelude::Name;
@@ -469,12 +470,6 @@ pub fn report_theorem_diag(m: &mut TermM<'_>, d: TheoremVal) -> Result<()> {
     );
     crate::elab::log::log_info(m, msg)?;
     Ok(())
-}
-
-/// `Format.text s` as a message (`m!"{s}"` of a string literal).
-/// An `m!` literal chunk: `stringToMessageData s`.
-fn text(s: &str) -> lean_types::lean::message::MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 fn io_err(m: &TermM<'_>, e: lean_types::init::system::io_error::Error) -> Exception {

@@ -7,9 +7,11 @@
 
 use crate::core::rt::views::*;
 use crate::m;
+use crate::meta::args_packer::lambda_fvars;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use crate::meta::transform::Step;
+use crate::sym::elab::pre_definition::util::expr_default as default_expr;
 use lean_obj::{LArray, Nat};
 
 type R<T> = MetaResult<T>;
@@ -185,14 +187,6 @@ fn panic_at<T: lean_obj::Value>(default: T, decl: &str, line: usize, col: usize,
         &lean_types::init::prelude::Inhabited::mk(default),
         lean_obj::LString::new(&text),
     )
-}
-
-fn default_expr() -> Expr {
-    use lean_types::init::prelude::InhabitedApi as _;
-    crate::lean_globals::lean::expr::INST_INHABITED_EXPR
-        .get()
-        .default()
-        .clone()
 }
 
 /// `toString e` (`Expr.dbgToString`).
@@ -425,22 +419,6 @@ fn beta_all(es: &[Expr], xs: &[Expr]) -> Vec<Expr> {
     es.iter()
         .map(|e| crate::data::vocab::expr2::beta(e.clone(), xs.clone()))
         .collect()
-}
-
-fn lambda_fvars(m: &mut MetaM<'_>, xs: &[Expr], b: Expr) -> R<Expr> {
-    if xs.is_empty() {
-        return Ok(b);
-    }
-    crate::meta::imports::mk_lambda_fvars(
-        m,
-        &LArray::from_vec(xs.to_vec()),
-        b,
-        false,
-        true,
-        false,
-        true,
-        BinderInfo::Implicit,
-    )
 }
 
 /// `PProdN.packLambdas type es`.

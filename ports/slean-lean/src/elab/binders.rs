@@ -4,7 +4,10 @@
 
 use crate::data::vocab::expr::fvar_id_bang as fvar_id_of_expr;
 use crate::elab::options::name_of;
+use crate::elab::port_util::arg;
 use crate::elab::port_util::text;
+use crate::elab::quot::is_of_kind as kind_is;
+use crate::elab::quotation::match_syntax::term_kind as mt_term_kind;
 use crate::elab::term::term_elab_m::{elab_type, register_custom_error_if_mvar};
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
@@ -20,14 +23,6 @@ use lean_types::monad::{TermFamily, TermM};
 use lean_types::prelude::*;
 
 type TermResult<T> = Result<T, Exception>;
-
-fn arg(stx: &Syntax, i: u64) -> Syntax {
-    slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(i))
-}
-
-fn kind_is(stx: &Syntax, k: &Name) -> bool {
-    slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), k)
-}
 
 /// `throwErrorAt ref msg` in `TermElabM`.
 fn throw_at<T>(m: &mut TermM<'_>, r: &Syntax, msg: MessageData) -> TermResult<T> {
@@ -1627,10 +1622,6 @@ pub fn expand_where_decls_opt(
         return lean_types::init::prelude::Result::ok(body, st);
     }
     expand_where_decls(crate::elab::quot::arg(where_decls_opt, 0), body, ctx, st)
-}
-
-fn mt_term_kind(k: &str) -> Name {
-    crate::elab::quot::name(&["Lean", "Parser", "Term", k])
 }
 
 fn mt_tactic_kind(k: &str) -> Name {

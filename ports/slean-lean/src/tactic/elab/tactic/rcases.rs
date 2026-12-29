@@ -163,7 +163,7 @@ fn synthesize_no_postponing(t: &mut TermM<'_>) -> MetaResult<()> {
     crate::elab::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(t, false).map(drop)
 }
 
-fn fvar_of(e: &Expr) -> Option<FVarId> {
+pub(crate) fn fvar_of(e: &Expr) -> Option<FVarId> {
     match e.view() {
         ExprView::Fvar { fvar_id } => Some(fvar_id.clone()),
         _ => None,

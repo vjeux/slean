@@ -3,15 +3,12 @@
 //! elaborators and the quotation-built macros stay compiled for now.
 
 use crate::elab::options::name_of;
+use crate::elab::port_util::arg;
 use lean_obj::{LArray, LeanLazy, Nat, Value};
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
 use slean_init::core_data::init::prelude::syntax_get_arg as get_arg;
-
-fn arg(stx: &Syntax, i: u64) -> Syntax {
-    slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(i))
-}
 
 fn kind(stx: &Syntax) -> Name {
     slean_init::core_data::init::prelude::syntax_get_kind(stx.clone())

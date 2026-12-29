@@ -5,7 +5,9 @@
 
 #![forbid(unsafe_code)]
 
+use crate::compiler_ir::compiler::attrs_startup::nat_msg;
 use crate::elab::linter::rt_helpers::get_linter_options;
+use crate::elab_decl::util::text as s;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::Syntax;
 use lean_types::lean::exception::Exception;
@@ -22,15 +24,6 @@ lean_obj::import! {
     /// `warnUnused stx i` (private), as a `CoreM` closure.
     pap fn warn_unused_m(stx: Syntax, i: Nat) -> lean_obj::closure::Closure =
         "l___private_Lean_Linter_UnusedSimpArgs_0__Lean_Linter_warnUnused___boxed" / 5;
-}
-
-fn nat_msg(n: usize) -> MessageData {
-    use lean_types::init::data::format::basic::{Format, FormatApi};
-    crate::data::vocab::message::of_format(Format::text(LString::new(&n.to_string())))
-}
-
-fn s(text: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(text))
 }
 
 /// `unusedSimpArgs.run cmdStx`.

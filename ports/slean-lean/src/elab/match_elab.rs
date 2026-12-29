@@ -3,7 +3,13 @@
 //! elimination and alternative elaboration stay compiled for now.
 
 use crate::elab::options::name_of;
+use crate::elab::port_util::arg;
+use crate::elab::quot::is_of_kind;
 use crate::elab::term::term_elab_m as tem;
+use crate::elab_decl::do_::basic::fvar_id_eq;
+use crate::elab_decl::util::text as mtext;
+use crate::elab_decl::util::{is_none as is_none_stx, num_args};
+use crate::tactic::calls::expr_eqv;
 use lean_obj::closure::Closure;
 use lean_obj::monad::MonadHandle;
 use lean_obj::{LeanLazy, Nat, Obj, Value};
@@ -24,14 +30,6 @@ static TERM_EXPLICIT: LeanLazy<Name> =
 static TERM_SYNTHETIC_HOLE: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "syntheticHole"]));
 static H: LeanLazy<Name> = LeanLazy::new(|| name_of(&["h"]));
-
-fn arg(stx: &Syntax, i: u64) -> Syntax {
-    slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(i))
-}
-
-fn is_of_kind(stx: &Syntax, k: &Name) -> bool {
-    slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), k)
-}
 
 /// `mkUserNameFor e`: a fresh user name for a discriminant, after the variable's own name.
 #[lean_obj::lean_export("_private.Lean.Elab.Match.0.Lean.Elab.Term.mkUserNameFor", boxed)]
@@ -154,10 +152,6 @@ static TERM_MATCH_ALTS: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "matchAlts"]));
 static NULL_KIND: LeanLazy<Name> = LeanLazy::new(|| name_of(&["null"]));
 
-fn mtext(s: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
-}
-
 fn mcat(a: MessageData, b: MessageData) -> MessageData {
     MessageData::compose(a, b)
 }
@@ -166,25 +160,8 @@ fn is_node_of_null(stx: &Syntax, n: usize) -> bool {
     is_of_kind(stx, NULL_KIND.get()) && num_args(stx) == n
 }
 
-fn num_args(stx: &Syntax) -> usize {
-    use lean_types::init::prelude::SyntaxView;
-    match stx.view() {
-        SyntaxView::Node { args, .. } => args.len(),
-        _ => 0,
-    }
-}
-
 fn get_args(stx: &Syntax) -> LArray<Syntax> {
     slean_init::core_data::init::prelude::syntax_get_args(stx)
-}
-
-fn is_none_stx(stx: &Syntax) -> bool {
-    use lean_types::init::prelude::SyntaxView;
-    match stx.view() {
-        SyntaxView::Node { kind, args, .. } => kind == NULL_KIND.get() && args.is_empty(),
-        SyntaxView::Missing => true,
-        _ => false,
-    }
 }
 
 /// `stx.getSepArgs` / `TSepArray.getElems`: the arguments at even positions.
@@ -835,20 +812,12 @@ fn msg_of_exprs(xs: &LArray<Expr>) -> MessageData {
     crate::data::vocab::message::message_of_list(LList::from_vec(ms))
 }
 
-fn expr_eqv(a: &Expr, b: &Expr) -> bool {
-    slean_leanobj::expr_eq::expr_eqv(a, b)
-}
-
 fn is_fvar(e: &Expr) -> bool {
     matches!(e.view(), ExprView::Fvar { .. })
 }
 
 fn is_mvar(e: &Expr) -> bool {
     matches!(e.view(), ExprView::Mvar { .. })
-}
-
-fn fvar_id_eq(a: &lean_types::lean::expr::FVarId, b: &lean_types::lean::expr::FVarId) -> bool {
-    a.name() == b.name()
 }
 
 /// `ToDepElimPattern.throwInvalidPattern e`.

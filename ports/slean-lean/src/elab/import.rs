@@ -9,8 +9,8 @@ use crate::data::data::name_map::basic::name_map_find_q_as as name_map_find_q;
 use crate::env::digest_of::{Digest, DigestOf};
 use crate::env::module_data::import_again;
 use crate::env::session_base::{Kept, Notes};
+use crate::parser::safe::extension::msg_of_string as string_message;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
-use lean_types::init::data::format::basic::Format;
 use lean_types::init::prelude::{Inhabited, Name, NameView, PosRaw, Syntax, TSyntax};
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::data::options::Options;
@@ -334,11 +334,6 @@ static DEPRECATED_MODULE_EXT: LeanLazy<Name> = LeanLazy::new(|| {
 /// `NameSet.empty` and the empty `NameMap` (`{}`): `Std.DTreeMap.Internal.Impl.leaf`.
 fn empty_tree<T: Value>() -> T {
     T::from_obj(Obj::boxed(1))
-}
-
-/// `msg : MessageData` for a string `msg` (`ofFormat (format msg)`).
-fn string_message(s: LString) -> MessageData {
-    crate::data::vocab::message::of_format(Format::text(s))
 }
 
 /// The message `{ fileName, pos, severity, data }` with the other fields' defaults.

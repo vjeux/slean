@@ -3,7 +3,10 @@
 //! `expandOptNamedPrio`, `checkSyntaxNodeKindAtCurrentNamespaces` and `syntaxNodeKindOfAttrParam`. The
 //! rest of the module stays compiled.
 
+use crate::elab::port_util::coerced_text as format_text;
 use crate::elab::port_util::text;
+pub(crate) use crate::elab::pre_definition::basic::with_ref_meta as meta_with_ref;
+use crate::elab_decl::mutual_inductive::of_format_line as format_line;
 use lean_obj::Value;
 use lean_types::init::prelude::{MacroScopesView, MacroScopesViewApi, Name, Syntax};
 use lean_types::lean::elab::util::{MacroStackElem, MacroStackElemApi};
@@ -41,19 +44,6 @@ pub fn get_better_ref(r#ref: &Syntax, macro_stack: &List<MacroStackElem>) -> Syn
         })
         .map(|e| e.before().clone())
         .unwrap_or_else(|| r#ref.clone())
-}
-
-/// `withRef ref x` in `MetaM`: `x` with `replaceRef ref` as the reference.
-pub(crate) fn meta_with_ref<R>(
-    m: &mut lean_types::monad::MetaM<'_>,
-    r: &Syntax,
-    f: impl FnOnce(&mut lean_types::monad::MetaM<'_>) -> R,
-) -> R {
-    use lean_types::lean::core_m::ContextApi;
-    let core_ctx = m.inner().ctx().clone();
-    let new_ref = slean_init::core_data::init::prelude::replace_ref(r, core_ctx.r#ref());
-    let core_ctx = core_ctx.with_ref(new_ref);
-    m.with_inner(|core| core.rebind(&core_ctx), |m| f(m))
 }
 
 type Format = lean_types::init::data::format::basic::Format;
@@ -1215,18 +1205,6 @@ mod macro_stack_paps {
     lean_obj::import! {
         pub pap fn add(inst_value_bool: lean_obj::Obj, to_pure: lean_obj::Obj, msg_data: lean_obj::Obj, macro_stack: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_addMacroStack___redArg___lam__1___boxed" / 5;
     }
-}
-
-/// `MessageData.ofFormat (.text s)`.
-fn format_text(s: &str) -> lean_types::lean::message::MessageData {
-    use lean_types::init::data::format::basic::{Format, FormatApi as _};
-    crate::data::vocab::message::of_format(Format::text(lean_obj::LString::new(s)))
-}
-
-/// `MessageData.ofFormat .line`.
-fn format_line() -> lean_types::lean::message::MessageData {
-    use lean_types::init::data::format::basic::{Format, FormatApi as _};
-    crate::data::vocab::message::of_format(Format::line())
 }
 
 /// `addMacroStack`'s fold step (its `_lam_0`): `msgData ++ Format.line ++ "while expanding" ++

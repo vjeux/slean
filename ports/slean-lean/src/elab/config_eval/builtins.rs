@@ -3,7 +3,11 @@
 
 #![forbid(unsafe_code)]
 
+use crate::elab::macro_rules::decl_and_ns as decl_ns;
 use crate::elab::quot::{arg, is_none, is_of_kind, matches_null, name};
+use crate::elab::quotation::match_syntax::term_kind as tk_;
+use crate::elab::quotation::precheck::unsupported;
+use crate::elab::syntax::cmd_k as ck;
 use lean_obj::{Obj, Value};
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::exception::Exception;
@@ -24,10 +28,6 @@ lean_obj::import! {
     /// `deriveEvalExprUsingMetaEval vis? kind tk t type` (CommandElabM).
     fn derive_eval_expr_using_meta_eval(m: &mut CommandM<'_>, vis: Obj, kind: Syntax, tk: Syntax, t: Syntax, ty: Obj) -> Result<Obj, Exception> =
         "l_Lean_Elab_ConfigEval_deriveEvalExprUsingMetaEval"(vis, kind, tk, t, ty, m..2);
-}
-
-fn unsupported<T>() -> R<T> {
-    Err(crate::elab::exception::unsupported_syntax_exception())
 }
 
 /// `$[$vis?:visibility]? $kind:attrKind <kw>%$tk $t:term` of command kind `k`:
@@ -480,21 +480,6 @@ const OPENS: &[&[&str]] = &[
     &["Lean", "Elab", "Term"],
     &["Lean", "Meta"],
 ];
-
-fn tk_(k: &str) -> Name {
-    name(&["Lean", "Parser", "Term", k])
-}
-
-fn ck(k: &str) -> Name {
-    name(&["Lean", "Parser", "Command", k])
-}
-
-fn decl_ns(n: Name) -> Vec<Preresolved> {
-    vec![
-        Preresolved::decl(n.clone(), lean_types::List::nil()),
-        Preresolved::namespace(n),
-    ]
-}
 
 fn decl_only(n: Name) -> Vec<Preresolved> {
     vec![Preresolved::decl(n, lean_types::List::nil())]

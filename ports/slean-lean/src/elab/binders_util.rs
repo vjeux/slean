@@ -3,13 +3,9 @@
 //! macros (`shouldExpandMatchAlt`, `expandMatchAlts?`, `clearInMatchAlt`, `clearInMatch`) stay
 //! compiled.
 
+pub(crate) use crate::elab::port_util::arg;
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::{Syntax, SyntaxApi, SyntaxView, TSyntax, TSyntaxApi};
-
-/// `stx[i]`.
-pub(super) fn arg(stx: &Syntax, i: u64) -> Syntax {
-    slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(i))
-}
 
 /// `Syntax.setArg stx i arg`: a node with its `i`th argument replaced (anything else unchanged).
 fn set_arg(stx: &Syntax, i: usize, a: Syntax) -> Syntax {

@@ -316,7 +316,7 @@ fn build_b_rec_on_minor_premise_go(
 }
 
 /// `withLocalDeclsD` for declarations whose types do not depend on the earlier ones.
-fn with_local_decls_d<T>(
+pub(crate) fn with_local_decls_d<T>(
     m: &mut MetaM<'_>,
     decls: &[(Name, Expr)],
     k: impl FnOnce(&mut MetaM<'_>, Vec<Expr>) -> R<T>,

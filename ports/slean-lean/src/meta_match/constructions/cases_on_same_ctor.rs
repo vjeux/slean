@@ -5,6 +5,7 @@
 use super::*;
 use crate::data::panic::elem;
 use crate::data::vocab::expr::const_name_bang;
+use crate::meta_match::constructions::b_rec_on::with_local_decls_d as with_local_decls_dnd;
 use lean_obj::{LArray, LString, Nat};
 use lean_types::lean::expr::{BinderInfo, ExprView};
 use lean_types::lean::level::Level;
@@ -45,30 +46,6 @@ fn cons_level(v: &Level, us: &[Level]) -> List<Level> {
 
 fn concat(parts: &[&[Expr]]) -> Vec<Expr> {
     parts.iter().flat_map(|p| p.iter().cloned()).collect()
-}
-
-/// `withLocalDeclsDND declInfos k`.
-fn with_local_decls_dnd<T>(
-    m: &mut MetaM<'_>,
-    decls: &[(Name, Expr)],
-    k: impl FnOnce(&mut MetaM<'_>, Vec<Expr>) -> R<T>,
-) -> R<T> {
-    fn go<T>(
-        m: &mut MetaM<'_>,
-        decls: &[(Name, Expr)],
-        acc: Vec<Expr>,
-        k: Box<dyn FnOnce(&mut MetaM<'_>, Vec<Expr>) -> R<T> + '_>,
-    ) -> R<T> {
-        match decls.split_first() {
-            Some(((n, t), rest)) => with_local_decl_d(m, n.clone(), t.clone(), |m, x| {
-                let mut acc = acc;
-                acc.push(x);
-                go(m, rest, acc, k)
-            }),
-            None => k(m, acc),
-        }
-    }
-    go(m, decls, Vec::new(), Box::new(k))
 }
 
 /// `TagAttribute.setTag attr decl` (`Lean/Attributes.lean`) at `MetaM`.

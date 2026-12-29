@@ -4,9 +4,14 @@
 
 #![forbid(unsafe_code)]
 
+use crate::elab::config_eval::derive_helpers::cat as msg;
 use crate::elab::macro_arg_util::command_quot;
 use crate::elab::quot::{Quot, arg, args, is_of_kind, matches_null, name, set_arg};
+use crate::elab::quotation::match_syntax::term_kind as term;
+use crate::elab::quotation::precheck::unsupported;
+use crate::elab::syntax::cmd_k as cmd;
 use crate::elab::syntax::{check_rule_kind, expand_no_kind_macro_rules_aux, opt_node};
+use crate::elab_decl::util::text as s;
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::List;
 use lean_types::init::prelude::{Name, Preresolved, Syntax};
@@ -15,31 +20,6 @@ use lean_types::monad::CommandM;
 use lean_types::prelude::*;
 
 type R<T> = Result<T, Exception>;
-
-fn term(k: &str) -> Name {
-    name(&["Lean", "Parser", "Term", k])
-}
-
-fn cmd(k: &str) -> Name {
-    name(&["Lean", "Parser", "Command", k])
-}
-
-fn unsupported<T>() -> R<T> {
-    Err(crate::elab::exception::unsupported_syntax_exception())
-}
-
-fn msg(
-    parts: Vec<lean_types::lean::message::MessageData>,
-) -> lean_types::lean::message::MessageData {
-    parts
-        .into_iter()
-        .reduce(lean_types::lean::message::MessageData::compose)
-        .unwrap()
-}
-
-fn s(t: &str) -> lean_types::lean::message::MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(t))
-}
 
 /// `withRef ref x` at `CommandElabM`.
 pub fn cmd_with_ref<T>(
@@ -82,7 +62,7 @@ pub fn cmd_with_exporting<T>(
 
 /// `[.decl n [], .namespace n]`: what a quotation recorded for an identifier naming both a
 /// declaration and a namespace.
-fn decl_and_ns(n: Name) -> Vec<Preresolved> {
+pub(crate) fn decl_and_ns(n: Name) -> Vec<Preresolved> {
     vec![
         Preresolved::decl(n.clone(), List::nil()),
         Preresolved::namespace(n),

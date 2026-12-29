@@ -7,6 +7,8 @@
 //! `FVarIdSet` iterates in); the `MonadMCtx`-generic helpers run in `MetaM`.
 
 use crate::elab::port_util::R;
+use crate::elab_decl::coinductive::assign as assign_mvar;
+use crate::elab_decl::do_::basic::fvar_id_eq as fvar_eq;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::elab::mutual_def::{
@@ -20,10 +22,6 @@ use lean_types::monad::{MetaM, TermM};
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 use slean_rt::containers::name::fvar_cmp;
-
-fn fvar_eq(a: &FVarId, b: &FVarId) -> bool {
-    a.name() == b.name()
-}
 
 /// An `FVarIdSet`: sorted by `Name.quickCmp`, no duplicates.
 #[derive(Clone, Default)]
@@ -531,17 +529,6 @@ pub fn mk_let_rec_closure_for(
             ))
         })
     })
-}
-
-/// `mvarId.assign val` in `MetaM`.
-fn assign_mvar(m: &mut MetaM<'_>, mvar_id: MVarId, val: Expr) {
-    use lean_types::lean::meta::basic::StateApi as MetaStateApi;
-    m.state().update(|st| {
-        let mctx = st.mctx().clone();
-        st.with_mctx(crate::data::vocab::metavar_context::assign_exp(
-            mctx, mvar_id, val,
-        ))
-    });
 }
 
 /// `mkLetRecClosures sectionVars mainFVarIds recFVarIds letRecsToLift`: the closures of the

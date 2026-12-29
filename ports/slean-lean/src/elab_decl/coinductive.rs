@@ -215,7 +215,7 @@ fn fresh_mvar(m: &mut MetaM<'_>, ty: Expr) -> R<Expr> {
 }
 
 /// `mvarId.assign val`.
-fn assign(m: &mut MetaM<'_>, mvar_id: MVarId, val: Expr) {
+pub(crate) fn assign(m: &mut MetaM<'_>, mvar_id: MVarId, val: Expr) {
     use lean_types::lean::meta::basic::StateApi as MetaStateApi;
     m.state().update(|st| {
         let mctx = st.mctx().clone();

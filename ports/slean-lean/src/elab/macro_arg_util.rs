@@ -5,6 +5,7 @@
 #![forbid(unsafe_code)]
 
 use crate::elab::quot::{Quot, arg, args, is_none, is_of_kind, matches_ident, matches_null, name};
+use crate::elab::quotation::precheck::unsupported;
 use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::Prod;
 use lean_types::init::prelude::{Name, Syntax};
@@ -58,10 +59,6 @@ pub fn command_quot(m: &CommandM<'_>) -> Quot {
 
 fn syntax_kind(k: &str) -> Name {
     name(&["Lean", "Parser", "Syntax", k])
-}
-
-fn unsupported<T>() -> R<T> {
-    Err(crate::elab::exception::unsupported_syntax_exception())
 }
 
 /// `mkAntiquotNode kind term (isPseudoKind := pseudo)`.

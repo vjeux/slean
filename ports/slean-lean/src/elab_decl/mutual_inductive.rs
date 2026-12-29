@@ -1177,7 +1177,7 @@ fn int_msg(k: &lean_obj::Int) -> MessageData {
     crate::data::vocab::message::of_format(Format::text(LString::new(&k.to_string())))
 }
 
-fn of_format_line() -> MessageData {
+pub(crate) fn of_format_line() -> MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi};
     crate::data::vocab::message::of_format(Format::line())
 }

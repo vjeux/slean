@@ -886,7 +886,7 @@ fn all_heq_to_eq(m: &mut MetaM<'_>, mvar_id: &MVarId, index: usize) -> MetaResul
 }
 
 /// `observing? x`: `none`, with the state restored, when `x` throws.
-fn observing_q<T>(
+pub(crate) fn observing_q<T>(
     m: &mut MetaM<'_>,
     x: impl FnOnce(&mut MetaM<'_>) -> MetaResult<T>,
 ) -> MetaResult<Option<T>> {

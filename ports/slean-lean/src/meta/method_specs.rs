@@ -7,6 +7,7 @@
 #![forbid(unsafe_code)]
 
 use crate::core::rt::views::*;
+use crate::elab_decl::util::run_meta_default as run_meta;
 use lean_obj::{LArray, LString, Nat, Value};
 
 /// `mkSpecTheoremName env instName privateSpecs suffix`.
@@ -296,22 +297,6 @@ pub fn get_method_specs_info(m: &mut MetaM<'_>, inst_name: &Name) -> R<MethodSpe
 
 fn of_format_line() -> MessageData {
     crate::core::rt::message::of_format(lean_types::init::data::format::basic::Format::line())
-}
-
-/// `MetaM.run' x` from `CoreM`, on Meta.Context/State `{}`.
-fn run_meta<T>(core: &mut CoreM<'_>, f: impl FnOnce(&mut MetaM<'_>) -> R<T>) -> CoreResult<T> {
-    use lean_obj::monad::MonadHandle as _;
-    let ctx = crate::lean_globals::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
-        .get()
-        .clone();
-    let st = crate::lean_globals::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
-        .get()
-        .clone();
-    let (r, _) = lean_obj::monad::Layer::run(&ctx, st, core.reborrow(), |m2| {
-        let mut m3 = m2.reborrow();
-        f(&mut m3)
-    });
-    r
 }
 
 /// `getParam instName _stx` (the attribute's preflight check).

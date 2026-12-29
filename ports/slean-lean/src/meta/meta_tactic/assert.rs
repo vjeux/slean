@@ -10,6 +10,7 @@ use crate::meta::meta_tactic::revert::revert_after;
 use crate::meta::tactic_util::{
     check_not_assigned, get_tag, get_type, mk_fresh_expr_synthetic_opaque_mvar,
 };
+use crate::meta_match::util::local_decl_user_name as decl_user_name;
 use crate::tactic::calls;
 use lean_obj::{LArray, LeanStatic};
 use lean_types::List;
@@ -167,7 +168,7 @@ pub fn assert_after(
     })
 }
 
-fn decl_index(d: &LocalDecl) -> usize {
+pub(crate) fn decl_index(d: &LocalDecl) -> usize {
     match d.view() {
         LocalDeclView::Cdecl { index, .. } | LocalDeclView::Ldecl { index, .. } => index
             .to_small()
@@ -279,15 +280,6 @@ pub fn assert_hypotheses(
         });
         Ok((fvar_ids, g))
     })
-}
-
-fn decl_user_name(d: &LocalDecl) -> Name {
-    match d.view() {
-        LocalDeclView::Cdecl { user_name, .. } | LocalDeclView::Ldecl { user_name, .. } => {
-            user_name.clone()
-        }
-        _ => unreachable!(),
-    }
 }
 
 /// Exported entry points (Lean's ABI shapes; generated exports call these).

@@ -2,6 +2,7 @@
 //! Apache 2.0): the drivers around `synthesizeSyntheticMVars` (which, with the synthesis loop's
 //! mutual block, stays compiled for now).
 
+use crate::elab::port_util::coerced_text as fmt_msg;
 use crate::elab::port_util::text;
 use crate::elab::term::term_elab_m::{ErrorIs, elab_term_aux, with_ref};
 use lean_obj::closure::Closure;
@@ -1083,11 +1084,6 @@ static ELAB_RESUME: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
     lean_obj::LeanLazy::new(|| crate::elab::options::name_of(&["Elab", "resume"]));
 static ELAB_POSTPONE: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
     lean_obj::LeanLazy::new(|| crate::elab::options::name_of(&["Elab", "postpone"]));
-
-fn fmt_msg(s: &str) -> lean_types::lean::message::MessageData {
-    use lean_types::init::data::format::basic::{Format, FormatApi};
-    crate::data::vocab::message::of_format(Format::text(lean_obj::LString::new(s)))
-}
 
 /// `synthesizeSyntheticMVarsStep postponeOnError runTactics`: one pass over the pending synthetic
 /// metavariables, oldest first; whether at least one was synthesized.

@@ -8,6 +8,7 @@ use crate::core::rt::monad_env::throw_error;
 use crate::elab::options::name_of;
 use crate::elab::port_util::text;
 use crate::elab::pre_definition::basic::DocCtx;
+use crate::elab::quotation::elab::without_exporting;
 use crate::elab::term::term_elab_m::with_meta_ctx;
 use crate::env::monad_env::without_modifying_env;
 use lean_obj::{LArray, LString, Nat, Value};
@@ -55,24 +56,6 @@ fn without_modifying_env_prime<T>(
     let env = m.inner().inner().env().clone();
     let r = x(m).map(|a| (a, m.inner().inner().env().clone()));
     crate::elab::port_util::meta_modify_env(m.inner_mut(), |_| env);
-    r
-}
-
-/// `withoutExporting x` in `TermElabM`.
-fn without_exporting<T>(m: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> R<T>) -> R<T> {
-    use lean_types::lean::environment::{EnvironmentHeaderApi, LeanEnvironmentApi};
-    let env = m.inner().inner().env().clone();
-    let old = env.is_exporting();
-    if !crate::env::environment::header(&env).is_module() || !old {
-        return x(m);
-    }
-    crate::elab::port_util::meta_modify_env(m.inner_mut(), |env| {
-        crate::env::environment::set_exporting(env, false)
-    });
-    let r = x(m);
-    crate::elab::port_util::meta_modify_env(m.inner_mut(), |env| {
-        crate::env::environment::set_exporting(env, old)
-    });
     r
 }
 

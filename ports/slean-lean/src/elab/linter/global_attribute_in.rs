@@ -8,7 +8,8 @@
 use super::basic::kind;
 use crate::elab::quot::arg;
 use crate::elab::quot::args;
-use lean_obj::{LString, Obj};
+use crate::elab_decl::util::text as s;
+use lean_obj::Obj;
 use lean_types::init::prelude::{Syntax, SyntaxView};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::message::MessageData;
@@ -93,10 +94,6 @@ fn top_down_skip_quot<E>(
         }
     }
     Ok(())
-}
-
-fn s(text: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(text))
 }
 
 /// `globalAttributeIn.run stx`.

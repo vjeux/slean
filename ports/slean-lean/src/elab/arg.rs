@@ -3,6 +3,7 @@
 //! instances (built from exported Rust functions).
 
 use crate::core::rt::names::name as name_of;
+use crate::elab::app::arg_msg as arg_to_message_data;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Value};
 use lean_types::Boxed;
 use lean_types::Prod;
@@ -128,15 +129,6 @@ fn arg_to_string(a: &Arg) -> LString {
             )
         }
         ArgView::Expr { val } => slean_leanobj::print::dbg_to_string(val),
-        _ => unreachable!("Arg has two constructors"),
-    }
-}
-
-fn arg_to_message_data(a: &Arg) -> MessageData {
-    use lean_types::lean::elab::arg::ArgView;
-    match a.view() {
-        ArgView::Stx { val } => crate::data::vocab::message_format::of_syntax(val.clone()),
-        ArgView::Expr { val } => crate::data::vocab::message_format::of_expr_port(val.clone()),
         _ => unreachable!("Arg has two constructors"),
     }
 }

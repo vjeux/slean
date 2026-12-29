@@ -12,6 +12,7 @@
 //! generated (by its `#[lean_export]` attributes).
 
 use crate::elab::command::head_scope;
+use crate::elab::language::basic::trace_state_default as empty_traces;
 use crate::elab::language::basic::{
     diagnostics_empty, diagnostics_of_header_error, finished, get as snapshot_task_get, get_q,
 };
@@ -76,14 +77,6 @@ static TRUNCATE_TO_HEADER_DESC: LeanLazy<LString> = LeanLazy::new(|| {
         true,
     )
 });
-
-/// `{}`: the empty trace state.
-fn empty_traces() -> TraceState {
-    TraceState::mk(
-        0,
-        ::lean_obj::retype(crate::data::data::persistent_array::empty()),
-    )
-}
 
 /// `{ diagnostics, infoTree?, traces, isFatal }` with the given `desc`.
 fn snapshot(

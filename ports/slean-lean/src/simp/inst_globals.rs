@@ -11,6 +11,7 @@
 #![forbid(unsafe_code)]
 
 use crate::core::rt::views::*;
+use crate::data::vocab::message_format::name_text as name_format;
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Obj, Value};
 use lean_types::init::data::format::basic::Format;
@@ -44,13 +45,6 @@ mod paps {
         pub pap fn int_of_poly() -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_Arith_Int_ofPoly" / 1;
         pub pap fn int_of_linear_expr() -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_Arith_Int_ofLinearExpr" / 1;
     }
-}
-
-/// `format n` for a name: `ToFormat Name`'s `n.toString` as text.
-fn name_format(n: &Name) -> Format {
-    Format::text(
-        slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true),
-    )
 }
 
 /// The lambdas, as entries (`ports.txt`: `<instance>._lam_N`), with their compiled signatures.

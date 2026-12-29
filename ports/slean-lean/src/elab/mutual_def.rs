@@ -5,6 +5,7 @@
 use crate::elab::def_view::{def_kind_is_example, def_kind_is_theorem};
 use crate::elab::options::name_of;
 use crate::elab::port_util::text;
+use crate::elab_decl::do_::basic::fvar_id_eq as fvar_id_beq;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
@@ -407,11 +408,6 @@ pub fn instantiate_mvars_at_let_rec_to_lift(
     let v =
         crate::meta::basic_misc::instantiate_mvars_profiling(m.inner_mut(), to_lift.val().clone())?;
     Ok(to_lift.with_type(t).with_val(v))
-}
-
-fn fvar_id_beq(a: &lean_types::lean::expr::FVarId, b: &lean_types::lean::expr::FVarId) -> bool {
-    use lean_types::lean::expr::FVarIdApi;
-    a.name() == b.name()
 }
 
 /// `typeHasRecFun type funFVars letRecsToLift`: a function being defined that occurs in `type`

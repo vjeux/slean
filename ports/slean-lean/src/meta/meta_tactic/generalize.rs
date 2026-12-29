@@ -3,6 +3,7 @@
 
 use crate::core::rt::message::indent_expr;
 use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
+use crate::data::vocab::local_context::ty as decl_type;
 use crate::m;
 use crate::meta::basic::{MetaOps, TransparencyMode};
 use crate::meta::imports::MetaResult;
@@ -177,14 +178,6 @@ pub fn generalize_hyp(
         s = fvar_subst::insert(s, h.clone(), Expr::fvar(r.clone()));
     }
     Ok((s, new_vars, g))
-}
-
-fn decl_type(d: &lean_types::lean::local_context::LocalDecl) -> Expr {
-    use lean_types::lean::local_context::LocalDeclView;
-    match d.view() {
-        LocalDeclView::Cdecl { r#type, .. } | LocalDeclView::Ldecl { r#type, .. } => r#type.clone(),
-        _ => unreachable!(),
-    }
 }
 
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.

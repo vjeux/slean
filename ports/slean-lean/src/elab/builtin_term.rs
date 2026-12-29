@@ -5,7 +5,9 @@
 //! `set_option` elaborators stay compiled for now.
 
 use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
+use crate::elab::app::nat_msg;
 use crate::elab::options::name_of;
+use crate::elab::port_util::arg;
 use crate::elab::port_util::text;
 use crate::elab::term::term_elab_m as tem;
 use lean_obj::{LString, LeanLazy, Nat, Value};
@@ -27,10 +29,6 @@ fn throw_error<T>(m: &mut TermM<'_>, msg: MessageData) -> Result<T> {
 /// `throwIllFormedSyntax`.
 fn throw_ill_formed<T>(m: &mut TermM<'_>) -> Result<T> {
     throw_error(m, text("ill-formed syntax"))
-}
-
-fn arg(stx: &Syntax, i: u64) -> Syntax {
-    slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(i))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -374,11 +372,6 @@ pub fn mk_fresh_type_mvar_for(m: &mut TermM<'_>, expected_type_q: LOption<Expr>)
         )?;
     }
     Ok(type_mvar)
-}
-
-fn nat_msg(n: &Nat) -> MessageData {
-    use lean_types::init::data::format::basic::{Format, FormatApi};
-    crate::data::vocab::message::of_format(Format::text(LString::new(&n.to_string())))
 }
 
 /// `elabNumLit`'s `extraMsg`: what the failure to synthesize the instance of the numeral `val` at

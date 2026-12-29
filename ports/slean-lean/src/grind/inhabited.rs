@@ -1,17 +1,10 @@
 //! Grind's hand-written `Inhabited` instances, built once (spec 002 FR16) and exported as their
 //! modules' globals. Derived ones (`deriving Inhabited`) come from lean-derive (spec 002 FR17).
 
+use crate::sym::elab::pre_definition::util::expr_default;
 use lean_obj::{LeanLazy, Nat, Obj};
 use lean_types::init::prelude::InhabitedApi;
-use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::tactic::grind::ac::types as act;
-
-fn expr_default() -> Expr {
-    crate::lean_globals::lean::expr::INST_INHABITED_EXPR
-        .get()
-        .default()
-        .clone()
-}
 
 /// `instInhabitedENodeMap`: `private (id {})`, an empty `PHashMap ExprPtr ENode` (`Types.lean`).
 #[lean_obj::lean_export(

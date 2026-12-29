@@ -5,6 +5,10 @@
 #![forbid(unsafe_code)]
 
 use crate::elab::quot::{arg, args, is_of_kind, matches_ident, matches_null, name};
+use crate::elab::quotation::match_syntax::term_kind as term;
+use crate::elab::quotation::precheck::unsupported;
+use crate::elab_decl::util::text as msg_str;
+use crate::tactic_meta::quote::tsyntax;
 use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::elab::config_eval::types::{EvalExprApi, EvalTermApi};
@@ -25,14 +29,6 @@ pub(crate) mod imports {
         pub fn restore(m: &mut lean_types::monad::MetaM<'_>, s: lean_obj::Obj) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
             "l_Lean_Meta_SavedState_restore"(s, m..4);
     }
-}
-
-fn unsupported<T>() -> R<T> {
-    Err(crate::elab::exception::unsupported_syntax_exception())
-}
-
-fn term(k: &str) -> Name {
-    name(&["Lean", "Parser", "Term", k])
 }
 
 fn root(k: &str) -> Name {
@@ -144,10 +140,6 @@ pub fn eval_nat_stx(m: &mut TermM<'_>, stx: &Syntax) -> R<(Nat, Expr)> {
         }
         unsupported()
     })
-}
-
-fn tsyntax(s: Syntax) -> lean_types::init::prelude::TSyntax {
-    lean_types::init::prelude::TSyntax::from_obj(s.into_obj())
 }
 
 /// `evalIntStx stx`: a numeral or a negated numeral.
@@ -533,10 +525,6 @@ fn match_app(e: &Expr, c: &[&str], n: usize) -> Option<Vec<Expr>> {
     } else {
         None
     }
-}
-
-fn msg_str(t: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(t))
 }
 
 /// `m!"\nof type `{.ofConstName T}`."`.

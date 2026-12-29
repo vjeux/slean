@@ -8,6 +8,7 @@
 //! `@[builtin_inductive_elab]` descriptor `elabStructureCommand` (its closures are registered by
 //! the compiled initializer) and the options.
 
+use crate::elab_decl::coinductive::assign as assign_mvar;
 use crate::elab_decl::mutual_inductive::{
     refused_of_a_constructor, refused_of_a_type, throw_the_refused,
 };
@@ -3366,17 +3367,6 @@ fn with_struct_field_k(
         },
     )?;
     Ok(out)
-}
-
-/// `mvarId.assign val` in `MetaM`.
-fn assign_mvar(m: &mut MetaM<'_>, mvar_id: lean_types::lean::expr::MVarId, val: Expr) {
-    use lean_types::lean::meta::basic::StateApi as MetaStateApi;
-    m.state().update(|st| {
-        let mctx = st.mctx().clone();
-        st.with_mctx(crate::data::vocab::metavar_context::assign_exp(
-            mctx, mvar_id, val,
-        ))
-    });
 }
 
 /// `.hint' "The \`toParent : P\` syntax ..."` of `withStruct`.

@@ -2051,7 +2051,7 @@ fn msg_text(s: &str) -> lean_types::lean::message::MessageData {
 }
 
 /// `↑s : MessageData` (`ofFormat (format s)`).
-fn msg_of_string(s: LString) -> lean_types::lean::message::MessageData {
+pub(crate) fn msg_of_string(s: LString) -> lean_types::lean::message::MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi};
     crate::data::vocab::message::of_format(Format::text(s))
 }

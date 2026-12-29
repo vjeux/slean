@@ -645,7 +645,6 @@ number-end	ports/slean-lean/src/meta/k_expr_map/derived.rs	1
 number-end	ports/slean-lean/src/meta/lazy_discr_tree.rs	3
 number-end	ports/slean-lean/src/meta/lazy_discr_tree/derived.rs	1
 number-end	ports/slean-lean/src/meta/meta_tactic/assert.rs	1
-number-end	ports/slean-lean/src/meta/meta_tactic/revert.rs	1
 number-end	ports/slean-lean/src/meta/simp_foreign.rs	2
 number-end	ports/slean-lean/src/meta_match/shell.rs	3
 number-end	ports/slean-lean/src/parser/safe/links.rs	1

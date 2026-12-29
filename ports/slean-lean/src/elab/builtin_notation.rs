@@ -4,8 +4,12 @@
 //! stay compiled for now.
 
 use crate::elab::options::name_of;
+use crate::elab::port_util::arg;
 use crate::elab::port_util::text;
+use crate::elab::quot::is_of_kind;
+use crate::elab::quotation::match_syntax::term_kind;
 use crate::elab::term::term_elab_m::{elab_term, elab_type, try_postpone_if_none_or_mvar};
+use crate::tactic_meta::quote::tsyntax;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Value};
 use lean_types::Option as LOption;
 use lean_types::init::prelude::{Name, Syntax, SyntaxView};
@@ -16,14 +20,6 @@ use lean_types::monad::TermM;
 use lean_types::prelude::*;
 
 type TermResult<T> = Result<T, Exception>;
-
-fn arg(stx: &Syntax, i: u64) -> Syntax {
-    slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(i))
-}
-
-fn is_of_kind(stx: &Syntax, k: &Name) -> bool {
-    slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), k)
-}
 
 fn throw<T>(m: &mut TermM<'_>, msg: MessageData) -> TermResult<T> {
     crate::core::rt::monad_env::throw_error(m, msg)
@@ -1689,10 +1685,6 @@ pub fn elab_trailing_parser_macro(
 // `Lean.Meta` (`namespace Lean.Elab.Term` / `open Meta`).
 const QUOT_NAMESPACES: &[&[&str]] = &[&["Lean", "Elab", "Term"], &["Lean", "Meta"]];
 
-fn term_kind(k: &str) -> Name {
-    crate::elab::quot::name(&["Lean", "Parser", "Term", k])
-}
-
 /// `(($h:hygieneInfo $e ...` matched: the paren-like node's hygiene info (its `hygienicLParen`'s
 /// second argument), or `None` when `stx[0]` is not a hygienic `(`.
 fn hygienic_lparen_info(stx: &Syntax) -> Option<Name> {
@@ -2477,10 +2469,6 @@ type MacroResultOf<T> = lean_types::init::prelude::Result<
     lean_types::init::prelude::State,
     T,
 >;
-
-fn tsyntax(s: Syntax) -> lean_types::init::prelude::TSyntax {
-    lean_types::init::prelude::TSyntax::from_obj(s.into_obj())
-}
 
 /// `expandCDot?.go stx` (MacroM entry; the binders threaded as `StateT` state).
 #[lean_obj::lean_export(

@@ -9,6 +9,7 @@
 
 use crate::meta_match::match_::match_::commit_when_some;
 use crate::tactic::calls;
+use crate::tactic::elab::tactic::rcases::fvar_of;
 use crate::tactic::meta::tactic::split_if::{
     SplitKind, find_split, split_if_local_decl, split_if_target,
 };
@@ -50,13 +51,6 @@ pub fn init() {
 
 fn nat(n: &Nat) -> usize {
     calls::nat_to_usize(n)
-}
-
-fn fvar_of(e: &Expr) -> Option<FVarId> {
-    match e.view() {
-        ExprView::Fvar { fvar_id } => Some(fvar_id.clone()),
-        _ => None,
-    }
 }
 
 fn goal_msg(g: &MVarId) -> lean_types::lean::message::MessageData {

@@ -7,6 +7,7 @@
 #![forbid(unsafe_code)]
 
 use crate::core::rt::names::name;
+use crate::elab::linter::info_util::to_lean_option;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, NameView, SourceInfoView, Syntax, SyntaxView};
 use lean_types::lean::data::options::Options;
@@ -339,13 +340,6 @@ fn collect_macro_expansions_go(
             }
         },
         _ => None,
-    }
-}
-
-fn to_lean_option<T: Value>(o: Option<T>) -> lean_types::Option<T> {
-    match o {
-        Some(v) => lean_types::Option::some(v),
-        None => lean_types::Option::none(),
     }
 }
 

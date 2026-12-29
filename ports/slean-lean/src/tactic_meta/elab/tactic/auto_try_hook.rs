@@ -4,6 +4,7 @@
 //! `hasNonUnsolvedGoalError`, `autoTryHook`) and the `addLinter autoTryHook` initializer. The
 //! syntax and message helpers are in `auto_try.rs`.
 
+use crate::tactic_meta::elab::tactic::auto_try::get_pos_q;
 use lean_obj::closure::{Closure, Held};
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, PosRaw, Syntax};
@@ -95,12 +96,6 @@ fn cmd_trace(m: &mut CommandM<'_>, msg: impl FnOnce() -> MessageData) -> R<()> {
 fn file_map(m: &CommandM<'_>) -> FileMap {
     use lean_types::lean::elab::command::ContextApi as _;
     m.ctx().file_map().clone()
-}
-
-fn get_pos_q(stx: &Syntax) -> Option<PosRaw> {
-    slean_init::core_data::init::prelude::syntax_get_pos_q(stx, false)
-        .get()
-        .cloned()
 }
 
 fn pos_le(a: &PosRaw, b: &PosRaw) -> bool {

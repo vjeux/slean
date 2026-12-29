@@ -5,6 +5,8 @@
 //! `@[implicit_reducible]`.
 
 use crate::core::rt::names::name;
+use crate::elab::linter::constructor_as_variable::lift_io;
+use crate::elab_decl::util::text as s;
 use crate::meta::eqns::with_options_meta;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
@@ -28,10 +30,6 @@ fn private_name(parts: &[&str]) -> Name {
     parts.iter().fold(Name::num(m, Nat::small(0)), |p, s| {
         Name::str(p, LString::new(s))
     })
-}
-
-fn s(t: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(t))
 }
 
 lean_obj::global! {
@@ -83,21 +81,6 @@ pub fn tactic_check_instances() -> Linter {
 )]
 pub fn init_fn_add_linter() -> Result<(), IoError> {
     crate::elab::command::add_linter(tactic_check_instances()).map(drop)
-}
-
-/// `liftIO`: an I/O error becomes an error at the command's reference.
-fn lift_io<T>(m: &CommandM<'_>, r: Result<T, IoError>) -> R<T> {
-    use lean_types::lean::elab::command::ContextApi as _;
-    use lean_types::lean::exception::ExceptionApi as _;
-    r.map_err(|e| {
-        let msg = {
-            use lean_types::init::data::format::basic::{Format, FormatApi};
-            crate::data::vocab::message::of_format(Format::text(
-                slean_init::system::init::system::io_error::to_string(e),
-            ))
-        };
-        Exception::error(m.ctx().r#ref().clone(), msg)
-    })
 }
 
 /// `try x catch _ => …` at `MetaM` (`Core.tryCatch`: interrupts and runtime exceptions

@@ -6,6 +6,7 @@
 
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
+use crate::sym::simp::eval_ground::char_of_nat;
 
 use crate::core::rt::views::*;
 use lean_obj::{Int, Nat};
@@ -119,14 +120,6 @@ pub fn get_int_value_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Int>> {
         return Ok(None);
     };
     Ok(Some(Int::of_nat(&n).neg()))
-}
-
-/// `Char.ofNat n`: the scalar value when `n` is a valid code point, else `'\0'`.
-fn char_of_nat(n: &Nat) -> u32 {
-    match n.to_u64() {
-        Some(v) if v < 0xd800 || (0xdfff < v && v < 0x110000) => v as u32,
-        _ => 0,
-    }
 }
 
 /// `getCharValue? e`.

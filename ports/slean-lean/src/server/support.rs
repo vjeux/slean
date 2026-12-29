@@ -1,6 +1,8 @@
 //! Helpers the server's ports share (not a Lean module): building names, reading options the
 //! way `Lean.Option.get` does, and running `IO` action closures.
 
+pub(crate) use crate::data::data::lsp::closure_fn;
+pub(crate) use crate::data::vocab::local_context::ty as decl_type;
 use lean_obj::closure::{Closure, decode_est_out};
 use lean_obj::{LString, Obj, Value};
 use lean_types::prelude::*;
@@ -87,15 +89,6 @@ pub fn msg(s: &str) -> lean_types::lean::message::MessageData {
     crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
-/// `decl.type` of a local declaration.
-pub fn decl_type(d: &lean_types::lean::local_context::LocalDecl) -> lean_types::lean::expr::Expr {
-    use lean_types::lean::local_context::LocalDeclView;
-    match d.view() {
-        LocalDeclView::Cdecl { r#type, .. } | LocalDeclView::Ldecl { r#type, .. } => r#type.clone(),
-        _ => unreachable!(),
-    }
-}
-
 /// An `RpcEncodable` instance from its encoder and decoder closures (`RpcEncodable.mk`).
 pub fn rpc_encodable<T: lean_obj::Value>(
     enc: lean_obj::closure::Closure,
@@ -104,17 +97,6 @@ pub fn rpc_encodable<T: lean_obj::Value>(
     use lean_obj::Value as _;
     use lean_types::lean::server::rpc::basic::{RpcEncodable, RpcEncodableApi as _};
     RpcEncodable::mk(enc.into_obj(), dec.into_obj())
-}
-
-/// `Closure::from_fn` with the `Send + Sync` bound that lean-obj's `from_fn` will get (elab-do's
-/// tier-1 fix). A Rust closure crosses threads inside its Lean closure object, and
-/// `lean_mark_mt` cannot see what the Rust closure captures, so every Lean value it captures must
-/// be a `lean_obj::Shared` (marked multi-threaded when captured).
-pub fn closure_fn(
-    arity: usize,
-    f: impl Fn(Vec<lean_obj::Obj>) -> lean_obj::Obj + Send + Sync + 'static,
-) -> lean_obj::closure::Closure {
-    lean_obj::closure::Closure::from_fn(arity, f)
 }
 
 /// `Closure::from_monadic_fn` with the `Send + Sync` bound (see [`closure_fn`]).

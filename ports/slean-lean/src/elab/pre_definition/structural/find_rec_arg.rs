@@ -6,6 +6,8 @@
 
 use crate::data::vocab::expr::fvar_id_bang as fvar_id;
 use crate::elab::port_util::text;
+use crate::elab::term::term_elab_m::uncatchable;
+use crate::tactic::calls::expr_eqv as expr_eq;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst;
@@ -23,10 +25,6 @@ fn idx(n: &Nat) -> usize {
     n.to_u64()
         .and_then(|k| usize::try_from(k).ok())
         .unwrap_or(usize::MAX)
-}
-
-fn expr_eq(a: &Expr, b: &Expr) -> bool {
-    slean_leanobj::expr_eq::expr_eqv(a, b)
 }
 
 /// `prettyParam xs i`: the `i`th parameter, or `#i+1` when its name is inaccessible.
@@ -261,10 +259,6 @@ fn go(xss: &[LArray<Obj>], i: usize, acc: Vec<Obj>, out: &mut Vec<LArray<Obj>>) 
 static ELAB_DEFINITION_STRUCTURAL: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| {
     crate::elab::options::name_of(&["Elab", "definition", "structural"])
 });
-
-fn uncatchable(e: &Exception) -> bool {
-    crate::env::exception::is_interrupt(e) || crate::env::core_m::is_runtime(e.clone())
-}
 
 /// `getRecArgInfos fnName fixedParamPerm xs value termMeasure?`: the candidate recursive arguments
 /// of one function, and why the others were not considered (only the measure's argument, when

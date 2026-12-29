@@ -4,7 +4,7 @@
 
 #![forbid(unsafe_code)]
 
-use lean_obj::LString;
+use crate::elab_decl::util::text as md;
 use lean_types::init::prelude::{Name, NameView, Syntax};
 use lean_types::lean::declaration::{ConstantInfoView, InductiveVal};
 use lean_types::lean::exception::Exception;
@@ -15,11 +15,7 @@ use lean_types::prelude::*;
 
 type R<T> = Result<T, Exception>;
 
-fn md(t: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(t))
-}
-
-fn cat(parts: Vec<MessageData>) -> MessageData {
+pub(crate) fn cat(parts: Vec<MessageData>) -> MessageData {
     parts.into_iter().reduce(MessageData::compose).unwrap()
 }
 

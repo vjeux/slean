@@ -4,10 +4,11 @@
 //! instances stay Lean's (they close over these functions).
 
 use crate::compiler_ir::compiler::ir::basic::{jp_idx, var_idx};
+use crate::data::vocab::message_format::name_text as format_name;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::data::format::basic::{Format, FormatApi};
-use lean_types::init::prelude::{Name, NameView};
+use lean_types::init::prelude::NameView;
 use lean_types::lean::compiler::ir::basic::{
     Alt, AltView, Arg, ArgView, CtorInfo, Decl, DeclView, Expr, ExprView, FnBody, FnBodyView,
     IRType, IRTypeView, JoinPointId, LitVal, LitValView, Param, VarId,
@@ -48,13 +49,6 @@ pub fn format_jp(j: &JoinPointId) -> Format {
 /// `format (n : Nat)`.
 fn format_nat(n: &Nat) -> Format {
     text(&n.to_string())
-}
-
-/// `format (n : Name)`: `n.toString`.
-fn format_name(n: &Name) -> Format {
-    Format::text(
-        slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true),
-    )
 }
 
 /// `Lean.IR.formatArg` (private).

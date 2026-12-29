@@ -4,6 +4,7 @@
 //! `SimpTheorems` sets. `mkSimpExt`, `getSimpExtension?` and `Simp.unfoldEvenWithEqns` stay
 //! compiled.
 
+use crate::meta::abstract_nested_proofs::without_exporting;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
@@ -214,28 +215,6 @@ fn without_exporting_core<T>(
     m.modify_env(|env| crate::env::environment::set_exporting(env, false));
     let r = k(m);
     m.modify_env(|env| crate::env::environment::set_exporting(env, old));
-    r
-}
-
-fn without_exporting<T>(m: &mut MetaM<'_>, k: impl FnOnce(&mut MetaM<'_>) -> R<T>) -> R<T> {
-    use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironmentApi as _};
-    let (is_module, old) = {
-        let env = m.env();
-        (
-            crate::env::environment::header(&env).is_module(),
-            env.is_exporting(),
-        )
-    };
-    if !is_module || !old {
-        return k(m);
-    }
-    crate::meta::imports::meta_modify_env(m, |env| {
-        crate::env::environment::set_exporting(env, false)
-    });
-    let r = k(m);
-    crate::meta::imports::meta_modify_env(m, |env| {
-        crate::env::environment::set_exporting(env, old)
-    });
     r
 }
 

@@ -5,6 +5,7 @@
 #![forbid(unsafe_code)]
 
 use crate::elab::quot::{arg, name};
+use crate::tactic_meta::elab::tactic::auto_try::{get_pos_q as pos, get_tail_pos_q as tail_pos};
 use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::init::prelude::{PosRaw, Syntax};
 use lean_types::lean::elab::struct_inst_hint::{FieldsHintView, FieldsHintViewApi};
@@ -40,20 +41,6 @@ pub fn find_line_end(s: LString, p: &PosRaw) -> PosRaw {
         .position(|&b| b == b'\n')
         .map_or(bytes.len(), |i| start + i);
     pos_raw(end)
-}
-
-/// `stx.getPos?` (not only canonical positions).
-fn pos(stx: &Syntax) -> Option<PosRaw> {
-    slean_init::core_data::init::prelude::syntax_get_pos_q(stx, false)
-        .get()
-        .cloned()
-}
-
-/// `stx.getTailPos?` (not only canonical positions).
-fn tail_pos(stx: &Syntax) -> Option<PosRaw> {
-    slean_init::core_data::init::prelude::syntax_get_tail_pos_q(stx, false)
-        .get()
-        .cloned()
 }
 
 /// `mkMissingFieldsHint.mkFieldsHintView? stx`: the positions the hint needs, for user-entered

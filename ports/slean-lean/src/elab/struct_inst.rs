@@ -5,7 +5,11 @@
 //! parent instances stay compiled for now.
 
 use crate::elab::options::name_of;
+use crate::elab::port_util::arg as sarg;
+use crate::elab::port_util::coerced_text as fmt_text;
 use crate::elab::port_util::text;
+use crate::elab_decl::mutual_inductive::of_format_line as fmt_line;
+use crate::elab_decl::util::text as str_msg;
 use lean_obj::closure::Closure;
 use lean_obj::{LeanLazy, Obj, Value};
 use lean_types::Option as LOption;
@@ -638,10 +642,6 @@ static STRUCT_INST_FIELD_DEF: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "structInstFieldDef"]));
 static STRUCT_INST_ARRAY_REF: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "structInstArrayRef"]));
-
-fn sarg(stx: &Syntax, i: u64) -> Syntax {
-    slean_init::core_data::init::prelude::syntax_get_arg(stx, &lean_obj::Nat::from_u64(i))
-}
 
 pub(crate) fn kind_is(stx: &Syntax, k: &Name) -> bool {
     slean_init::core_data::init::prelude::syntax_get_kind(stx.clone()) == *k
@@ -4316,16 +4316,6 @@ pub fn expand_struct_inst_field(
 
 // ---- the `ToMessageData` instances of the views and the expanded fields (trace messages) ----
 
-fn fmt_text(s: &str) -> MessageData {
-    use lean_types::init::data::format::basic::{Format, FormatApi as _};
-    crate::data::vocab::message::of_format(Format::text(lean_obj::LString::new(s)))
-}
-
-fn fmt_line() -> MessageData {
-    use lean_types::init::data::format::basic::{Format, FormatApi as _};
-    crate::data::vocab::message::of_format(Format::line())
-}
-
 /// `m!",{Format.line}"`.
 fn comma_line() -> MessageData {
     MessageData::compose(text(","), fmt_line())
@@ -4638,11 +4628,6 @@ pub fn inst_monad_backtrack_saved_state_struct_inst_m() -> Obj {
 
 static ELAB_STRUCT_INST_MODIFY_OP: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Elab", "structInst", "modifyOp"]));
-
-/// `stringToMessageData s`.
-fn str_msg(s: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(s))
-}
 
 /// The `Lean.Parser.Term.<s>` kind.
 fn term_kind(s: &str) -> Name {
