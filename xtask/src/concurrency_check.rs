@@ -84,11 +84,6 @@ const THREADS: &[(&str, usize, &str)] = &[
         "PERF-KERNEL: an export's tables",
     ),
     (
-        "ports/slean-kernel-lean/src/stack.rs",
-        3,
-        "KERNEL-PERF: a check with a deeper stack than its thread's",
-    ),
-    (
         "ports/slean-lake/src/build/signals.rs",
         1,
         "STAYS: waits for Ctrl-C",

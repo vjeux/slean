@@ -85,7 +85,6 @@ thread	engines/slean-rt-core/src/stop.rs	2
 thread	engines/slean-rt-core/src/task.rs	1
 thread	engines/slean-rt-core/src/uv/system.rs	1
 thread	engines/slean-term/src/bulk.rs	3
-thread	ports/slean-kernel-lean/src/stack.rs	2
 thread	ports/slean-lake/src/build/signals.rs	1
 process	engines/slean-driver/src/build_cli.rs	1
 process	engines/slean-driver/src/lake_worker.rs	1
