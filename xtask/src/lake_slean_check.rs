@@ -36,6 +36,7 @@ mod elsewhere;
 mod few_mappings;
 #[cfg(target_os = "linux")]
 mod few_processes;
+mod from_below;
 mod git_answers;
 mod gone_directory;
 mod imports_again;
@@ -104,13 +105,13 @@ const LONGEST_NAME: usize = if cfg!(windows) {
     237
 };
 
-/// `cargo xtask lake-slean-check [--slean BIN] [--step N]`.
+/// `cargo xtask lake-slean-check [--slean BIN] [--step N] [--seed S]`.
 pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
-    let args = Args::parse(args, &["slean", "step"])?;
+    let args = Args::parse(args, &["slean", "step", "seed"])?;
     run(&args)
 }
 
-pub const USAGE: &str = "  lake-slean-check [--slean BIN] [--step N]
+pub const USAGE: &str = "  lake-slean-check [--slean BIN] [--step N] [--seed S]
       Checks slean's `lake` (ports/slean-lake, the one Lake: spec 031 FR84) against stock Lake
       (FR46) on generated workspaces: `.slean` module files built as `.olean` ones are
       (spec 017 FR45: the same reports, traces, replays and rebuilds; `SLEAN_PACK=0` and
@@ -129,7 +130,8 @@ pub const USAGE: &str = "  lake-slean-check [--slean BIN] [--step N]
       can't go on is wrong, and the others run all the same; `--step N` runs one alone, by its number (or
       by the first one's of those that go on from one another). Each has a directory of its own and begins with nothing,
       so several run at once, on a machine with 160 processors ten; one that's wrong beside the others runs once more,
-      alone, and the line says so. BIN is a slean toolchain's lake (default target/slean-toolchain/bin/lake).
+      alone, and the line says so. Step 172 draws its workspaces by chance, by S (default 1). BIN is a slean toolchain's lake
+      (default target/slean-toolchain/bin/lake).
 ";
 
 #[derive(Debug)]
@@ -8237,6 +8239,21 @@ fn step_171(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 172 of [`run`].
+fn step_172(check: &Check) -> Result<(), String> {
+    // 172. The jobs of a build's modules are made from below, on all threads (spec 031 FR146): see [`from_below`].
+    let dir = check.scratch.join("from-below");
+    let of_seed = check.seed..check.seed.saturating_add(from_below::WORKSPACES);
+    let wrong = from_below::wrong(&dir, &check.lake, check.native_env()[0], of_seed)?;
+    check.step(
+        172,
+        "a build whose modules' jobs are made from below says what stock Lake's does (FR146)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 98 of [`run`].
 fn step_98(check: &Check) -> Result<(), String> {
     let scratch = &check.scratch;
@@ -8580,18 +8597,21 @@ struct Check {
     scratch: PathBuf,
     native_ws: PathBuf,
     olean_ws: PathBuf,
+    /// By what a step draws that goes by chance.
+    seed: u64,
     failures: std::cell::RefCell<Vec<String>>,
 }
 
 impl Check {
     /// In the directory `scratch`, whatever is there.
-    fn new(lake: &Path, sysroot: &str, scratch: PathBuf) -> Result<Check, String> {
+    fn new(lake: &Path, sysroot: &str, seed: u64, scratch: PathBuf) -> Result<Check, String> {
         let _ = std::fs::remove_dir_all(&scratch);
         let check = Check {
             lake: lake.into(),
             sysroot: sysroot.into(),
             native_ws: fixture(&scratch.join("native"))?,
             olean_ws: fixture(&scratch.join("olean"))?,
+            seed,
             scratch,
             failures: Default::default(),
         };
@@ -8818,6 +8838,7 @@ const STEPS: &[Step] = &[
     #[cfg(target_os = "linux")]
     (170, step_170),
     (171, step_171),
+    (172, step_172),
     #[cfg(target_os = "linux")]
     (166, step_166),
     (131, step_131),
@@ -8854,6 +8875,8 @@ pub fn run(args: &Args) -> Result<(), String> {
         Some(k) => Some(k.parse().map_err(|e| format!("--step {k}: {e}"))?),
         None => None,
     };
+    let seed = args.value("seed").unwrap_or("1");
+    let seed: u64 = seed.parse().map_err(|e| format!("--seed {seed}: {e}"))?;
     if let Some(k) = only.filter(|o| STEPS.iter().all(|(k, _)| k != o)) {
         return Err(format!(
             "--step {k}: no step, and none that others go on from"
@@ -8862,7 +8885,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     // What is wrong in the steps at one place of the list. (One that can't go on is wrong, and the others run all the same.)
     let one = |(at, (k, steps)): &(usize, Step)| -> Vec<String> {
         let own = scratch.join(at.to_string());
-        match Check::new(&lake, &sysroot, own) {
+        match Check::new(&lake, &sysroot, seed, own) {
             Err(e) => vec![format!("step {k}: {e}")],
             Ok(check) => {
                 if let Err(e) = steps(&check) {

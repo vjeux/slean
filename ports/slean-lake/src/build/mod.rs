@@ -1,6 +1,7 @@
 //! `Lake.Build.*`.
 
 pub mod actions;
+pub(crate) mod ahead;
 
 pub mod archive;
 pub(crate) mod below;

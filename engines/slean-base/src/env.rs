@@ -391,6 +391,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "One JSON line per command recorded (its reads and writes); also turns recording on.",
     ),
     e(
+        "lake-ahead",
+        "Each time that `lake build` makes modules' jobs ahead of Lake's walk (spec 031 FR146): how many, and how many it left to that.",
+    ),
+    e(
         "lake-load",
         "How `lake` loaded its workspace (spec 031 FR113): `native: <n> packages` and what it read (`input file|absent|dir|git <path>`), or `fell back: <why>` to Lake's own load; under `SLEAN_DEBUG=lake-catalog-check`, the native workspace's catalog (`catalog <line>`, spec 031 FR105).",
     ),

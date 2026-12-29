@@ -605,10 +605,10 @@ fn known_of(ws: &Obj) -> Arc<Known> {
 }
 
 /// A name of Lean's as a key of a table that all threads look into. (Its hash is in it, and none is written out: a build asks for each import of each module.)
-struct NameKey(Shared<Obj>);
+pub(crate) struct NameKey(Shared<Obj>);
 
 impl NameKey {
-    fn of(name: &Name) -> NameKey {
+    pub(crate) fn of(name: &Name) -> NameKey {
         NameKey(Shared::new(name.as_obj().clone()))
     }
 }

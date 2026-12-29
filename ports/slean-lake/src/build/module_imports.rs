@@ -5,12 +5,12 @@
 //! A `ModuleInput` holds `[path, trace, header, imports]`; a `ModuleImport` `[toImport,
 //! module?]`. Modules are equal when their names (field 1) are (`ModuleSet`).
 
-use crate::build::below;
 use crate::build::fetch::build_info_fetch;
 use crate::build::infos;
 use crate::build::job_m::Store;
 use crate::build::module_hash::ModuleHash;
 use crate::build::register::ensure_job_rs;
+use crate::build::{ahead, below};
 use crate::util::elog::parts;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
@@ -698,6 +698,30 @@ pub fn fetch_import_info(
     let imports = LArray::<Obj>::cast_ref(hc.field(0));
     let mut imports: std::collections::VecDeque<Obj> = imports.iter().cloned().collect();
     let mut brought: Vec<Name> = Vec::new();
+    let cx = crate::build::in_memory::Cx {
+        fetch: fetch.clone(),
+        pkg,
+        stack,
+        store,
+        ctx,
+    };
+    let roots = match ahead::may_begin() {
+        false => Vec::new(),
+        true => {
+            let name = |imp: &Obj| Name::cast_ref(field(imp, 0)).clone();
+            let find = crate::config::config_target::workspace_find_imported;
+            let mods = imports
+                .iter()
+                .map(|imp| find(name(imp), Some(pkg_name), &ws));
+            let mods: Vec<Obj> = mods
+                .flat_map(|mods| mods.iter().cloned().collect::<Vec<_>>())
+                .collect();
+            mods.into_iter()
+                .map(|m| (m, ahead::Asked::Import))
+                .collect()
+        }
+    };
+    let mut ahead = ahead::make(&roots, &cx);
     while let Some(imp) = imports.pop_front() {
         let imp = &imp;
         let imp_mod = Name::cast_ref(field(imp, 0)).clone();
@@ -783,11 +807,14 @@ pub fn fetch_import_info(
             continue;
         }
         // spec 031 FR115: the build's modules this one waits on.
-        let kept = lean_types::names::kept;
-        let module = kept(&mod_name);
-        crate::build::lake_workers::schedule::note_imports(&module, [kept(&imp_mod)]);
+        if ahead::may_begin() {
+            let kept = lean_types::names::kept;
+            let module = kept(&mod_name);
+            crate::build::lake_workers::schedule::note_imports(&module, [kept(&imp_mod)]);
+        }
         let imp_s = lean_obj::Shared::new(imp.clone());
         if n == 1 {
+            ahead.comes_to(mods.get(0).expect("a module"));
             let r = module_fetch_export_info(
                 mods.get(0).expect("a module").clone(),
                 fetch.clone(),
@@ -808,6 +835,7 @@ pub fn fetch_import_info(
             s = flush_imports(s, &mut pending, non_module);
             let mut jobs = Vec::with_capacity(n);
             for m in mods.iter() {
+                ahead.comes_to(m);
                 let r = module_fetch_export_info(
                     m.clone(),
                     fetch.clone(),
@@ -1576,11 +1604,12 @@ fn pre_setup_chain(
                         let store = Store::cast_ref(&args[4]);
                         let st = args[6].clone();
                         let trace = field(&st, 1).clone();
+                        let is_here = ahead::goes_on_here(plug_j.get());
                         let j = crate::build::common::map_job_kind_sync(
                             Obj::boxed(0),
                             plug_j.get().clone(),
                             body,
-                            false,
+                            is_here,
                             args[1].clone(),
                             &pkg_q,
                             &args[3],
@@ -3996,6 +4025,7 @@ pub fn module_rec_build_elab_arts(
             Err(r) => return r,
         };
         let ms = lean_obj::Shared::new(m.clone());
+        let is_here = ahead::goes_on_here(&job);
         let trace = crate::build::trace::build_trace_nil(LString::new("<nil>"));
         // spec 044 DEC-8: trace replay / cache lookup runs inline on the task-manager worker;
         // modules that need `lean` are pieces of work of slean's threads (`lake_workers::enqueue_lean_job`), whose
@@ -4084,7 +4114,7 @@ pub fn module_rec_build_elab_arts(
                     }
                 }
             },
-            false,
+            is_here,
             fetch.clone(),
             pkg,
             stack,
@@ -4496,6 +4526,7 @@ pub fn module_rec_build_ir_arts(
             Err(r) => return r,
         };
         let ms = lean_obj::Shared::new(m.clone());
+        let is_here = ahead::goes_on_here(&job);
         let body = move |jm: &mut crate::build::job_m::JobM<'_>, elab: Obj, _: &LOption<Obj>| {
             use crate::config::module as md;
             let m = ms.get();
@@ -4551,7 +4582,7 @@ pub fn module_rec_build_ir_arts(
             Obj::boxed(0),
             job,
             body,
-            false,
+            is_here,
             fetch.clone(),
             pkg,
             stack,
@@ -5545,19 +5576,42 @@ pub fn module_rec_fetch_input(
         jm.finish(r)
     })
     .into_obj();
-    let job = crate::build::job_monad::job_async(
-        Obj::boxed(0),
-        act,
-        Nat::from_u64(0),
-        LString::new(""),
-        fetch,
-        pkg,
-        stack,
-        store,
-        ctx,
-        &nil_t("<nil>"),
-    );
+    let (caption, trace) = (LString::new(""), nil_t("<nil>"));
+    let kind = Obj::boxed(0);
+    let job = match ahead::is_at_it() {
+        true => {
+            crate::build::job_monad::sync(kind, act, caption, fetch, pkg, stack, store, ctx, &trace)
+        }
+        false => crate::build::job_monad::job_async(
+            kind,
+            act,
+            Nat::from_u64(0),
+            caption,
+            fetch,
+            pkg,
+            stack,
+            store,
+            ctx,
+            &trace,
+        ),
+    };
     eresult(0, job, log)
+}
+
+/// The job of the source of the module `m`, made by itself: the build's store doesn't have it, and doesn't get it. For whoever reads ahead of Lake's walk ([`ahead`]), where the facet is Lake's own.
+pub(crate) fn input_job(m: &Obj, cx: &crate::build::in_memory::Cx<'_>) -> Obj {
+    let log = LArray::<Obj>::new().into_obj();
+    let made = module_rec_fetch_input(
+        m.clone(),
+        cx.fetch.clone(),
+        cx.pkg,
+        cx.stack,
+        cx.store,
+        cx.ctx,
+        log,
+    );
+    // (it begins a job, and the reading is that one's)
+    field(&made, 0).clone()
 }
 
 // ----- Server setup (`setupEditedModule`, `setupExternalModule`, `setupServerModule`).

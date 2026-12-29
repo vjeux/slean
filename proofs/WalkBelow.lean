@@ -30,7 +30,7 @@ Not here: that the walk ends (Lake's is a `partial def`; ours takes as many step
 | `number`: of modules | `ports/slean-lake/src/build/below.rs` `Table::number` | `45654545` |
 | `number`: of names | `ports/slean-lake/src/build/below.rs` `Numbers::name` | `f36237f0` |
 | `numbered` | `ports/slean-lake/src/build/below.rs` `Table::imports` | `fdcaa560` |
-| the table is one build's | `ports/slean-lake/src/build/fetch.rs` `kept_in` | `795d7f73` |
+| the table is one build's | `ports/slean-lake/src/build/fetch.rs` `kept_in` | `adecd9cd` |
 | which jobs are asked | `ports/slean-lake/src/build/module_imports.rs` `from_here` | `0a2ffed6` |
 | what the setup's walk begins with | `ports/slean-lake/src/build/module_imports.rs` `module_setup` | `25c0a1c0` |
 | the same, without a setup | `ports/slean-lake/src/build/module_imports.rs` `packs_below` | `b54094c6` |

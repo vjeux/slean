@@ -187,6 +187,11 @@ pub fn extra_dep_targets(lib: &Obj) -> LArray<Name> {
     arr::<Name>(field(lib_cfg(lib), 6)).clone()
 }
 
+/// `LeanLibConfig.needs`: the targets that are built before the library's modules.
+pub(crate) fn needs(lib: &Obj) -> &LArray<Obj> {
+    arr::<Obj>(field(lib_cfg(lib), 5))
+}
+
 /// `Lake.LeanLib.defaultFacets`.
 #[lean_obj::lean_export("Lake.LeanLib.defaultFacets", boxed)]
 pub fn default_facets(lib: &Obj) -> LArray<Name> {

@@ -142,6 +142,18 @@ pub(crate) fn brought_by(
     Ok(brings)
 }
 
+/// Whether the import `module`, which nobody builds, is of Lean's own library, and so brings nothing with it.
+pub(crate) fn is_leans(module: &Name, (ws, names): (&Obj, &Names)) -> bool {
+    use crate::config::config_target::is_known_as_leans;
+    let first = root(&lean_types::names::kept(module));
+    is_known_as_leans(&first, ws) || {
+        // (what it says of any other is said once its importer's jobs ask)
+        let mut log = Log::of(lean_obj::LArray::<Obj>::new().into_obj());
+        let _ = brought_by(module, "", (ws, names), &mut log);
+        is_known_as_leans(&first, ws)
+    }
+}
+
 /// What a walk over the imports below a module knows of those that nobody builds.
 #[derive(Default)]
 pub(crate) struct Below {
