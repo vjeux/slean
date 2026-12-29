@@ -4,15 +4,20 @@
 //! process. So its record says which functions it was given, and whether one of them comes to a function whose code changed is asked here, once
 //! somebody edits that one (`proofs/ChangedNames.lean`: `Comes`).
 
-use crate::adapter::{Error, PartInfo, part_infos};
-use crate::changes::{As, BY_NAME};
+use crate::adapter::{Error, PartInfo, part_infos, try_name};
+use crate::changes::{As, BY_NAME, images_of};
 use crate::format::Ref;
 use crate::raw::{Error as PackError, Pack, Values};
 use crate::terms::TermTables;
 use slean_base::compilers_names;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::names::{self, Name, Part};
+use slean_base::part::Part as FilePart;
+use slean_olean::ModuleData;
+use slean_olean::image::{TAG_ARRAY, TAG_TASK, TAG_THUNK};
+use slean_term::{Store, Terms as _};
 use std::collections::BTreeSet;
+use std::path::Path;
 
 type Result<T> = std::result::Result<T, Error>;
 
@@ -69,6 +74,42 @@ pub fn named_in(pack: &Pack, functions: &BTreeSet<u64>) -> Result<BTreeSet<u64>>
     let found = slean_base::desks::each_with(parts.len(), FxHashSet::default, in_part);
     let found: Vec<Vec<u64>> = found.into_iter().collect::<Result<_>>()?;
     Ok(found.into_iter().flatten().collect())
+}
+
+/// Whatever names the code of a module has that's in no pack but in `files`, Lean's own, by their hashes, in order: of any functions [`named_in`] finds those among these
+/// in a pack made of the files. (What a name is, among objects that don't say their type, is told as for such a pack.)
+pub fn names_in_code_of(files: &[(FilePart, &Path)]) -> Result<Vec<u64>> {
+    let mut all = Vec::new();
+    for img in images_of(files)? {
+        let store = Store::new();
+        let mut b = store.builder();
+        let (mut names, mut seen) = (FxHashMap::default(), FxHashSet::default());
+        for part in img.parts() {
+            let m = ModuleData::read(&img, part.root())?;
+            let mut left = Vec::new();
+            for (table, ..) in BY_NAME.iter().filter(|(_, _, kind)| *kind == As::Code) {
+                left.extend(m.entries_of(&img, *table)?);
+            }
+            while let Some(at) = left.pop() {
+                if at.is_scalar() || !seen.insert(at.0) {
+                    continue;
+                }
+                if let Some(name) = try_name(&img, &mut b, &mut names, at) {
+                    all.push(b.name_hash(name));
+                    continue;
+                }
+                let o = img.obj(at)?;
+                match o.tag() {
+                    TAG_ARRAY => left.extend(img.array(at)?),
+                    TAG_THUNK | TAG_TASK => left.push(o.value()?),
+                    _ => left.extend(o.fields()),
+                }
+            }
+        }
+    }
+    all.sort_unstable();
+    all.dedup();
+    Ok(all)
 }
 
 /// `f` with the name of each function of `part` that has code, and with the value that says it: its body, or what C function it is ([`As::Code`]).

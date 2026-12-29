@@ -977,14 +977,7 @@ pub fn check_is_of(env: &LeanEnvironment, asked: &LArray<Import>) -> Result<(), 
     ))
 }
 
-/// spec 044 FR22: what a module's part was read from: a pack, by which it is; any
-/// other file, by its identity when it was opened. Never by what its path leads to afterwards: a module's
-/// pack replaced while an import read it was kept for good, as the file that replaced it (Dec 22).
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
-pub(crate) enum ReadFrom {
-    Pack(slean_pack::raw::Key),
-    File(slean_base::file::FileId),
-}
+pub(crate) use slean_pack::made_of::ReadFrom;
 
 /// What an import made now would read at one path after another: the last one's answer is kept, a package
 /// pack holding thousands of modules.

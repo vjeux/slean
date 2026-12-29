@@ -1555,10 +1555,19 @@ pub(crate) fn names_under(dirs: &[PathBuf], jobs: usize) -> Result<Vec<Vec<u64>>
     files.sort();
     files.dedup();
     let of = |f: &PathBuf| match f.extension().is_some_and(|x| x == "olean") {
-        true => changes::names_in_olean(f).map_err(|e| at(f, e)),
+        true => names_in_olean(f).map_err(|e| at(f, e)),
         false => names_in(f).map(|all| all.into_iter().flatten().collect()),
     };
     par_map(&files, jobs, of).into_iter().collect()
+}
+
+/// The names that the module says something of whose first file is `olean`, official Lean's.
+fn names_in_olean(olean: &Path) -> Result<Vec<u64>, slean_pack::adapter::Error> {
+    use slean_base::part::Part;
+    let files = Part::LEVELS.map(|part| (part, part.beside(olean)));
+    let there = files.iter().filter(|(_, file)| file.exists());
+    let there: Vec<_> = there.map(|(part, file)| (*part, file.as_path())).collect();
+    changes::names_in_files(&there)
 }
 
 /// How the pack `new` differs from `old`, of the same module.

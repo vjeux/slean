@@ -43,8 +43,8 @@ find is out of date (`isOut`), and none stays by what such a run asked (`goes`).
 | the same: a module's entry in the cache | `ports/slean-lake/src/build/module_imports.rs` `own_entry` | `6d281996` |
 | the same: the one that comes out of there | `ports/slean-lake/src/build/module_imports.rs` `restore_native_in` | `994e1467` |
 | the same: what's kept of that | `ports/slean-lake/src/build/kept.rs` `of_cached` | `103dfe48` |
-| the same: `leaves` counts only where the run knew of the last find | `ports/slean-lake/src/build/kept.rs` `decided` | `56fdc999` |
-| the same: what a run keeps | `ports/slean-lake/src/build/kept.rs` `of_made` | `89338f35` |
+| the same: `leaves` counts only where the run knew of the last find | `ports/slean-lake/src/build/kept.rs` `decided` | `038e2df3` |
+| the same: what a run keeps | `ports/slean-lake/src/build/kept.rs` `of_made` | `d140b50f` |
 | `At.stayed`, once a module stays | `engines/slean-pack/src/lake_traces.rs` `put_trace` | `ed2f329c` |
 | the same, as it's written | `engines/slean-pack/src/grown.rs` `Kept::once_it_stayed` | `32ea6f65` |
 | the same, as it's read | `engines/slean-pack/src/grown.rs` `Kept::stayed_of` | `cbe12046` |

@@ -60,6 +60,80 @@ fn module_packs_give_back_the_module_files() {
     }
 }
 
+/// spec 043 FR34: a module in files of Lean's own has the names that its pack has, and its code names the functions that the pack's code names, so that who asks one or the other
+/// is told the same.
+#[test]
+fn a_module_in_files_says_what_its_pack_says() {
+    use slean_base::part::Part;
+    use slean_pack::{calls, changes};
+    let lib = lib_lean();
+    for m in [
+        "Init/Prelude",
+        "Init/Control",
+        "Lean/Expr",
+        "Lean/Elab/Term",
+        "Leanc",
+        "Lake/Build/Common",
+    ] {
+        let olean = lib.join(format!("{m}.olean"));
+        let files = Part::LEVELS.map(|part| (part, part.beside(&olean)));
+        let files: Vec<_> = (files.iter().filter(|(_, file)| file.exists()))
+            .map(|(part, file)| (*part, file.as_path()))
+            .collect();
+        let image = |of: &[Part]| {
+            let its: Vec<_> = files
+                .iter()
+                .filter(|(part, _)| of.contains(part))
+                .map(|(_, file)| file)
+                .collect();
+            (!its.is_empty()).then(|| Image::open_chain(&its).unwrap())
+        };
+        let (data, code) = (image(&Part::DATA).unwrap(), image(&Part::CODE));
+        let name = modname::of_path(m.as_ref()).unwrap();
+        let pack = adapter::module_pack(&name, &data, code.as_ref(), Vec::new()).unwrap();
+        let pack = Pack::of_bytes(pack).unwrap();
+        let names = changes::names_in_files(&files).unwrap();
+        assert_eq!(names, changes::names_in(&pack).unwrap().concat(), "{m}");
+        // of whatever a function could be called: each name that the pack has
+        let terms = slean_pack::terms::TermTables::of(&pack).unwrap();
+        let all: std::collections::BTreeSet<u64> = (names.iter().copied())
+            .chain(
+                calls::calls_in(&pack)
+                    .unwrap()
+                    .into_iter()
+                    .map(|(named, _)| named),
+            )
+            .chain((0..terms.rows().0).map(|n| terms.name(n).unwrap().hash()))
+            .collect();
+        let named = calls::names_in_code_of(&files).unwrap();
+        let named: std::collections::BTreeSet<u64> =
+            named.into_iter().filter(|n| all.contains(n)).collect();
+        assert_eq!(named, calls::named_in(&pack, &all).unwrap(), "{m}");
+        // (whoever only looks for the hashes as words misses none of either, and finds none of a name that isn't there)
+        let words = |of: &std::collections::BTreeSet<u64>| {
+            let words = changes::Words::of(of).in_files(&files).unwrap();
+            words
+                .into_iter()
+                .collect::<std::collections::BTreeSet<u64>>()
+        };
+        let names: std::collections::BTreeSet<u64> = names.into_iter().collect();
+        assert_eq!(words(&names), names, "{m}");
+        assert_eq!(words(&named), named, "{m}");
+        let others: std::collections::BTreeSet<u64> = (names.iter())
+            .map(|n| n.wrapping_mul(0x9e37_79b9_7f4a_7c15))
+            .filter(|n| !all.contains(n))
+            .collect();
+        assert!(words(&others).is_empty(), "{m}");
+        // (`Init/Control` has none at all: it only imports)
+        assert_eq!(others.is_empty(), m == "Init/Control", "{m}");
+        assert!(
+            m == "Leanc" || m == "Init/Control" || named.len() > 100,
+            "{m}: {}",
+            named.len()
+        );
+    }
+}
+
 /// spec 017 FR57: who asks for one of a module's files is given that one as it is among all of them, and nothing where the
 /// module has none of that kind.
 #[test]

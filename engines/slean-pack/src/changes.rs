@@ -655,15 +655,10 @@ pub fn functions_beside(pack: &Pack) -> Result<Vec<u64>> {
     Ok(all)
 }
 
-/// The same of a module that stock Lean wrote, `olean` and the files beside it.
-pub fn names_in_olean(olean: &Path) -> Result<Vec<u64>> {
-    let mut images = vec![Image::open_module(olean)?];
-    let ir = [FilePart::IrSig, FilePart::Ir].map(|p| p.beside(olean));
-    if ir.iter().all(|f| f.exists()) {
-        images.push(Image::open_chain(&ir)?);
-    }
+/// The same of a module that's in no pack but in `files`, Lean's own.
+pub fn names_in_files(files: &[(FilePart, &Path)]) -> Result<Vec<u64>> {
     let mut all = Vec::new();
-    for img in images {
+    for img in images_of(files)? {
         for part in img.parts() {
             let m = ModuleData::read(&img, part.root())?;
             let mut names: Vec<_> = m
@@ -693,6 +688,66 @@ pub fn names_in_olean(olean: &Path) -> Result<Vec<u64>> {
     all.sort_unstable();
     all.dedup();
     Ok(all)
+}
+
+/// Hashes of names, looked for in files of Lean's own as words. A name is an object there that has its hash in it, at an address that 8 divides (where [`names_in_files`] and Lean's programs
+/// read it), but for the name without parts, which is none. So a module in whose files one is no word says nothing of the name, and its code doesn't name it; and nobody has to look at what its
+/// objects are, thousands of modules' for the few names of an edit.
+pub struct Words<'a> {
+    hashes: &'a BTreeSet<u64>,
+    /// Which two bytes one of them ends in, a bit for each. (An address has none there, and an object's head few.)
+    ends: Box<[u64; 1024]>,
+}
+
+impl<'a> Words<'a> {
+    pub fn of(hashes: &'a BTreeSet<u64>) -> Words<'a> {
+        let mut ends = Box::new([0; 1024]);
+        for hash in hashes {
+            let end = (hash >> 48) as usize;
+            ends[end / 64] |= 1 << (end % 64);
+        }
+        Words { hashes, ends }
+    }
+
+    /// Those that are words in one of `files`, and the one of the name without parts, if it's among them.
+    pub fn in_files(&self, files: &[(FilePart, &Path)]) -> Result<Vec<u64>> {
+        const NO_PARTS: u64 = slean_base::names::ANONYMOUS_HASH;
+        let mut found: BTreeSet<u64> = self.hashes.get(&NO_PARTS).into_iter().copied().collect();
+        for img in images_of(files)? {
+            for part in img.parts() {
+                // (an address that 8 divides is such a place in the file, too, where the one that the file begins at is)
+                if !part.base().is_multiple_of(8) {
+                    return Err(Error::Pack(PackError::Truncated("a file's address")));
+                }
+                for word in part.bytes().as_chunks::<8>().0 {
+                    let word = u64::from_le_bytes(*word);
+                    let end = (word >> 48) as usize;
+                    if self.ends[end / 64] >> (end % 64) & 1 == 1 && self.hashes.contains(&word) {
+                        found.insert(word);
+                    }
+                }
+            }
+        }
+        Ok(found.into_iter().collect())
+    }
+}
+
+/// The files of a module as they were saved: the data's together, and the code's.
+pub(crate) fn images_of(files: &[(FilePart, &Path)]) -> Result<Vec<Image>> {
+    let mut images = Vec::new();
+    for chain in [&FilePart::DATA[..], &FilePart::CODE[..]] {
+        let its = |part: &FilePart| {
+            files
+                .iter()
+                .find(|(of, _)| of == part)
+                .map(|(_, file)| file)
+        };
+        let its: Vec<_> = chain.iter().filter_map(its).collect();
+        if !its.is_empty() {
+            images.push(Image::open_chain(&its)?);
+        }
+    }
+    Ok(images)
 }
 
 /// How the rows `new` differ from `old`, each for a name.

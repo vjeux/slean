@@ -2674,8 +2674,24 @@ fn adjust_m_time_in(
     use lean_types::init::system::file_path::FilePath;
     use lean_types::init::system::io_error::ErrorView;
     // (every way to what an importer is given ends here)
-    let olean = path_s(FilePath::cast_ref(field(field(&arts, 0), 1)));
-    crate::build::native_slean::names_of(jm.store()).name_files(std::path::Path::new(&olean));
+    let first = Some(field(&arts, 0).clone());
+    let others = [
+        (1, Part::Server),
+        (2, Part::Private),
+        (4, Part::IrSig),
+        (5, Part::Ir),
+    ];
+    let others = others.map(|(at, part)| (part, some_art(field(&arts, at))));
+    let files = std::iter::once((Part::Olean, first)).chain(others);
+    let file = |art: &Obj| std::path::PathBuf::from(path_s(FilePath::cast_ref(field(art, 1))));
+    if Part::Olean.is(&file(field(&arts, 0))) {
+        let files = files.filter_map(|(part, art)| {
+            let art = art?;
+            let (hash, _) = crate::config::artifact::descr_fields_pub(field(&art, 0));
+            Some(crate::build::native_slean::File::of(part, file(&art), hash))
+        });
+        crate::build::native_slean::names_of(jm.store()).name_files(files.collect());
+    }
     match crate::build::trace::get_file_m_time(trace_file) {
         Ok(mtime) => Ok(crate::build::module_misc::set_m_time(arts, mtime)),
         Err(e) if matches!(e.view(), ErrorView::NoFileOrDirectory { .. }) => Ok(arts),

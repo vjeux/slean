@@ -236,7 +236,7 @@ type Dec<'a, 'b, 's> = Decoder<'a, TermsSink<'b, Builder<'s>>>;
 
 /// `p` as a `Name` when it is one: `Name.str`/`Name.num` objects all the way down to
 /// `anonymous`, each holding the hash Lean computes from its components.
-fn try_name(
+pub(crate) fn try_name(
     img: &Image,
     b: &mut Builder<'_>,
     cache: &mut FxHashMap<u64, Option<u32>>,

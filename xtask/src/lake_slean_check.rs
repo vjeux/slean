@@ -36,6 +36,7 @@ mod elsewhere;
 mod few_mappings;
 #[cfg(target_os = "linux")]
 mod few_processes;
+mod files_of_leans;
 mod from_below;
 mod git_answers;
 mod gone_directory;
@@ -8242,6 +8243,20 @@ fn step_174(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 175 of [`run`].
+fn step_175(check: &Check) -> Result<(), String> {
+    // 175. Modules above a package that official Lean built (spec 043 FR34): see [`files_of_leans`].
+    let dir = check.scratch.join("files-of-leans");
+    let wrong = files_of_leans::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        175,
+        "a module above a package in official Lean's files stays, or runs again, as above a pack (spec 043 FR34)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 171 of [`run`].
 fn step_171(check: &Check) -> Result<(), String> {
     // 171. A module above an edit whose program asks where something lies, once that lies elsewhere (spec 043 FR34): see [`elsewhere`].
@@ -8872,6 +8887,7 @@ const STEPS: &[Step] = &[
     (171, step_171),
     (172, step_172),
     (174, step_174),
+    (175, step_175),
     #[cfg(target_os = "linux")]
     (173, step_173),
     #[cfg(target_os = "linux")]

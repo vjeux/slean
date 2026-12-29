@@ -393,14 +393,17 @@ fn write_module_slean(
     };
     // (Lake puts it in its place, with what this says of it. An importer that's told of a module's `.olean` files has them made of the
     // pack that's in their place by then.)
-    let packs = imported.iter().filter_map(|(path, root, pack)| {
-        let pack = pack.or_else(|| slean_olean_abi::reader::pack_of(*root));
-        if pack.is_none() {
-            slean_rt::containers::asked::everything("an import that is no pack");
+    let read = imported.iter().filter_map(|(path, root, pack)| {
+        use crate::elab::import::ReadFrom;
+        use slean_olean_abi::reader;
+        let pack = pack.or_else(|| reader::pack_of(*root)).map(ReadFrom::Pack);
+        let from = pack.or_else(|| reader::file_of(path, *root).map(ReadFrom::File));
+        if from.is_none() {
+            slean_rt::containers::asked::everything("an import, and nobody knows of which file");
         }
-        Some((path.as_str(), pack?))
+        Some((path.as_str(), from?))
     });
-    slean_pack::made_of::write(&made_at, given, packs).map_err(|e| at(&e))?;
+    slean_pack::made_of::write(&made_at, given, read).map_err(|e| at(&e))?;
     std::fs::write(&made_at, &bytes).map_err(|e| at(&e))?;
     Ok(Obj::boxed(0))
 }

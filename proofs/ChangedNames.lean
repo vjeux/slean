@@ -55,6 +55,8 @@ one that has changed since it was read.
   has each value of the process that outlives a run, with what it is.
 - That an edit was told by the very build of slean whose run wrote the record. Which edits are told by names, and which table alone, is one thing with what a run writes down of its
   questions: another build may do both in another way, and then its words say nothing here (`Grown::is_at`, `Given::of`).
+- That a file of Lean's own is the one of the hash that the `.hash` beside it says, where the file's identity is the same before that is read and after: official Lake goes by that, too, and whoever
+  builds a module takes its `.hash` away before the file is another, and writes it last. So a module in such files (`Of::Files`) is none of `ours`, and is what the build's traces say of it.
 - That two that are given the same record are: a module's file and its record are written by one run, and thrown away together. That files of one hash are one
   file, as Lake takes for granted.
 
@@ -87,29 +89,36 @@ one that has changed since it was read.
 | `Back` | `engines/slean-pack/src/calls.rs` `Callers::back_from` | `a2bf5512` |
 | `named`: which of some functions the code of a package's pack names | `engines/slean-pack/src/calls.rs` `named_in` | `ca211577` |
 | `Asks.alone`: the names of a module, a pack's | `engines/slean-pack/src/changes.rs` `names_in` | `bd008d83` |
-| the same of files of Lean's | `engines/slean-pack/src/changes.rs` `names_in_olean` | `71588463` |
-| which modules a run is given, and what each was then: `Asks.others`, `Asks.how` | `ports/slean-lake/src/build/kept.rs` `decided` | `56fdc999` |
+| the same of files of Lean's own | `engines/slean-pack/src/changes.rs` `names_in_files` | `d1b40d7f` |
+| the same, first by their hashes alone: a name that a module there says something of, or that its code names, is an object with its hash as a word (or the one without parts) | `engines/slean-pack/src/changes.rs` `Words::in_files` | `b1e8dc8a` |
+| the same: so no other one is asked of its objects | `ports/slean-lake/src/build/kept.rs` `Named::words` | `8292dcc9` |
+| the same: which of the names a module says something of | `ports/slean-lake/src/build/kept.rs` `Named::has` | `0170ab7f` |
+| `Asks.names_all`, of a module in such files: all names in its code, those that `each_name` finds in its pack | `engines/slean-pack/src/calls.rs` `names_in_code_of` | `8a61e92f` |
+| which modules a run is given, and what each was then: `Asks.others`, `Asks.how` | `ports/slean-lake/src/build/kept.rs` `decided` | `038e2df3` |
 | what they are, by the files that Lean opens (proofs/WalkBelow.lean, `packs_are_the_map`) | `ports/slean-lake/src/build/kept.rs` `Given::of` | `738d58fd` |
 | the same, Lean's own library first | `ports/slean-lake/src/build/kept.rs` `Given::rows` | `fd28ea2f` |
-| the same: each as it was when the module ran, and its versions since | `ports/slean-lake/src/build/kept.rs` `Named::at` | `d855ed6e` |
-| the same: what was written down of one, if that's of the pack that this build's traces name | `ports/slean-lake/src/build/kept.rs` `Named::grown` | `8251055a` |
+| the same: each as it was when the module ran, and its versions since | `ports/slean-lake/src/build/kept.rs` `Named::at` | `b94fa79d` |
+| the same: what was written down of one, if that's of the pack that this build's traces name | `ports/slean-lake/src/build/kept.rs` `Named::grown` | `cb7c46f3` |
 | the same, as one digest; `Asks.still`: a package's pack stands there by its content, so if it's another one the module runs | `ports/slean-lake/src/build/kept.rs` `Given::digest` | `7abe4436` |
-| `Asks.how`, `Asks.alone` and `Asks.comes`, handed to `again` | `ports/slean-lake/src/build/kept.rs` `asked_again` | `d14f9e9d` |
+| `Asks.how`, `Asks.alone` and `Asks.comes`, handed to `again` | `ports/slean-lake/src/build/kept.rs` `asked_again` | `faa6b15c` |
 | `later`, of the pack that's put aside and the new one | `ports/slean-lake/src/build/kept.rs` `grown_since` | `d9d3a59c` |
 | the same, of one that comes out of Lake's artifact cache | `ports/slean-lake/src/build/kept.rs` `of_cached` | `103dfe48` |
 | which pack is the last that a build made that ended well | `ports/slean-lake/src/build/native_slean.rs` `last_made` | `80396a6a` |
 | what stands for the files that an importer sees | `ports/slean-lake/src/build/native_slean.rs` `seen` | `bd69e10a` |
-| what a run was given and asked, once its files are there | `ports/slean-lake/src/build/kept.rs` `of_made` | `89338f35` |
+| what a run was given and asked, once its files are there | `ports/slean-lake/src/build/kept.rs` `of_made` | `d140b50f` |
 | `Stored`: without what the packages' packs have, Lean's own library's among them | `ports/slean-lake/src/build/kept.rs` `without_the_packages` | `632c1dd0` |
 | `Stored`: a part of each hash | `engines/slean-base/src/record.rs` `Record::in_short` | `c221bdd7` |
 | `short` | `engines/slean-base/src/record.rs` `Id::of` | `2e0311eb` |
-| the run has read these files, and no others | `ports/slean-lake/src/build/kept.rs` `has_all` | `3e38e2eb` |
+| `Asks.still`, of a module in files of Lean's own: which files the build's traces name by their hashes, as a run says that it has read them | `ports/slean-lake/src/build/native_slean.rs` `File::is` | `eb4274fc` |
+| the same: how a run says it | `engines/slean-pack/src/made_of.rs` `file` | `b22dbcc0` |
+| the same: two that are named at one place are one module's, or it's as if nobody had named it | `ports/slean-lake/src/build/native_slean.rs` `Names::name` | `b7bc8d1c` |
+| the run has read these files, and no others | `ports/slean-lake/src/build/kept.rs` `has_all` | `35c18617` |
 | `Asks.alone`: which of the modules has a name | `ports/slean-lake/src/build/kept.rs` `Packs::who_has` | `6ef6192a` |
 | `loads`, for `Asks.alone` and `Asks.comes`: that each pack which the module is given is among those that are asked, whatever an earlier build of the process asked | `ports/slean-lake/src/build/kept.rs` `Packs::numbers` | `9a29761e` |
 | `Asks.comes`: `ours` are the modules of the build, `theirs` what the packages' packs have, and `named` what their code names | `ports/slean-lake/src/build/kept.rs` `Calls::comes_to` | `24f8e449` |
 | the same: of all packs that have a number | `ports/slean-lake/src/build/kept.rs` `Packs::comes_to` | `1368bc2a` |
-| the same: whose code those are | `ports/slean-lake/src/build/kept.rs` `Calls::add` | `83eed246` |
-| `Asks.names_all`: each package's code is asked, of each function that's found | `ports/slean-lake/src/build/kept.rs` `Calls::ask` | `6de7ad40` |
+| the same: whose code those are. `ours` are the modules that this slean has built; one in files of Lean's own is among the others | `ports/slean-lake/src/build/kept.rs` `Calls::add` | `126d7178` |
+| `Asks.names_all`: each package's code is asked, and that of each module in files of Lean's own, of each function that's found | `ports/slean-lake/src/build/kept.rs` `Calls::ask` | `9f1404f8` |
 | `theirs`, for that and for `Stored` | `ports/slean-lake/src/build/kept.rs` `Theirs::has` | `0b81385e` |
 | the same: the functions that a package's indexes don't have | `engines/slean-pack/src/changes.rs` `functions_beside` | `c5ccb498` |
 | what a module without a run gets: the same files, and a new trace | `ports/slean-lake/src/build/kept.rs` `stays` | `3e373459` |
@@ -322,7 +331,7 @@ Who gets at what an environment has of its imports, each with its question, and 
 | `code`: the constants of other modules that the file's own code uses | `ports/slean-ir-capi/src/lib.rs` `slean_late_modules` | `35bdd5ec` |
 | `noted`, `all`: what every run of the process is given | `engines/slean-rt/src/containers/asked.rs` `for_all_runs` | `e4f0d111` |
 | `all`: a library that the run loaded | `ports/slean-ir-capi/src/lib.rs` `slean_library_load` | `c16b77cc` |
-| `all`: an import whose file has no name that says which one it was | `ports/slean-lean/src/env/module_data.rs` `write_module_slean` | `4592d594` |
+| `all`: an import whose file has no name that says which one it was | `ports/slean-lean/src/env/module_data.rs` `write_module_slean` | `93f6af73` |
 | `noted`, `name`: in a map that a program was given | `engines/slean-rt/src/containers/asked.rs` `looked_in` | `3d55f7dd` |
 | `noted`, `all`: through such a map | `engines/slean-rt/src/containers/asked.rs` `through` | `a8befac1` |
 | the codes that files share: a run's record has the functions that it was given, and their code says the rest (`code`) | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::codes_in` | `3726e16d` |

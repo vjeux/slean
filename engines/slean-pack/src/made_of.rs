@@ -3,10 +3,22 @@
 //! may put others in their places at any time.
 
 use crate::raw::Key;
+use slean_base::file::FileId;
 use slean_base::hash::Digest;
 use slean_base::record::Record;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
+
+/// The entry in the list of a file that's no pack: what stands for its path, and which file it is, by what its identity says, as whoever opened it has seen it. (Lake knows
+/// its hash, and a run has no need to read all of it for that. A file that somebody has written again since is another one here.)
+pub fn file(path: &Path, id: &FileId) -> (Place, [u8; 32]) {
+    let path: PathBuf = path.components().collect();
+    let mut all = slean_base::hash::digest(path.as_os_str().as_encoded_bytes()).to_vec();
+    let place = *all.first_chunk().expect("a digest is longer");
+    // (with the path: on Windows two files can have one identity, which doesn't say their numbers there)
+    all.extend(id.words().into_iter().flat_map(u64::to_le_bytes));
+    (place, slean_base::hash::digest(&all))
+}
 
 /// What stands for a pack's path in the list: a package has thousands of modules, and each says all that it read.
 pub type Place = [u8; 16];
@@ -43,7 +55,7 @@ pub fn text_hash(text: &str) -> u64 {
 /// What a module was made of.
 pub struct MadeOf {
     pub given: Given,
-    /// Each pack that was imported: what stands for its path, and its content id.
+    /// Each pack that was imported, by what stands for its path and its content id; and each file that's none ([`file`]).
     pub packs: Vec<(Place, [u8; 32])>,
     /// spec 043 FR34: what its run asked for, if it wrote that down.
     pub asked: Option<Record>,
@@ -57,21 +69,36 @@ pub fn beside(made: &Path) -> PathBuf {
     made.with_extension(&OF[1..])
 }
 
-/// Says of the pack `made` that its module is made of `given`, and has imported `packs`, each by its path and which it is.
+/// spec 044 FR22: what a module's part was read from: a pack, by which it is; any
+/// other file, by its identity when it was opened. Never by what its path leads to afterwards: a module's
+/// pack replaced while an import read it was kept for good, as the file that replaced it (Dec 22).
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ReadFrom {
+    Pack(Key),
+    File(FileId),
+}
+
+/// Says of the pack `made` that its module is made of `given`, and has imported `read`, each by its path and what that is.
 pub fn write<'a>(
     made: &Path,
     given: Given,
-    packs: impl Iterator<Item = (&'a str, Key)>,
+    read: impl Iterator<Item = (&'a str, ReadFrom)>,
 ) -> std::io::Result<()> {
     let mut all = given.source.to_le_bytes().to_vec();
     all.extend(given.setup);
     // (a pack has several regions, a package's one for each of its modules)
     let mut seen = slean_base::hash::table::FxHashSet::default();
-    let rows: Vec<_> = packs.filter(|(_, key)| seen.insert(*key)).collect();
+    let is_new =
+        |(_, from): &(&str, ReadFrom)| matches!(from, ReadFrom::File(_)) || seen.insert(*from);
+    let rows: Vec<_> = read.filter(is_new).collect();
     all.extend((rows.len() as u64).to_le_bytes());
-    for (path, key) in rows {
-        all.extend(place(path.as_ref()));
-        all.extend(key.content_id());
+    for (path, from) in rows {
+        let (place, id) = match from {
+            ReadFrom::Pack(key) => (place(path.as_ref()), key.content_id()),
+            ReadFrom::File(id) => file(path.as_ref(), &id),
+        };
+        all.extend(place);
+        all.extend(id);
     }
     std::fs::write(beside(made), all)
 }
