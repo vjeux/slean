@@ -102,6 +102,11 @@ pub(crate) const FAMILIES: &[Family] = &[
         options: &[],
     },
     Family {
+        name: "questions with metavariables",
+        file: "metavariables.lean",
+        options: &[],
+    },
+    Family {
         name: "long terms",
         file: "long.lean",
         options: &[],

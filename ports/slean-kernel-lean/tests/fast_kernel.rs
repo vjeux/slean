@@ -2344,6 +2344,21 @@ fn the_bound_variables_of_an_answer_have_lean_s_names() {
     output_is_lean_s("kernel_query_names.lean");
 }
 
+/// spec 014 FR29: a recursor of `K`'s kind takes a proof for its type's constructor, but not where an index of that type has a metavariable, which can
+/// be any term: 15 questions, with a metavariable as an index, in one, as a parameter, as a level, as the proof itself. (adversarial-tests, Dec 29, 2026: three of
+/// them were answered as if it weren't there.)
+#[test]
+fn k_leaves_a_proof_whose_type_has_a_metavariable() {
+    output_is_lean_s("kernel_query_k.lean");
+}
+
+/// spec 014 FR29: the same in a block of `unsafe` definitions, where the check of one unfolds a later one, whose value has a metavariable that nobody has looked at yet: ten
+/// cases, some with it in a function's body or domain, a `let` or metadata. The block is refused in each, but by which exception goes by this. (kernel-perf, Dec 29, 2026.)
+#[test]
+fn k_leaves_such_a_proof_in_a_block_too() {
+    output_is_lean_s("kernel_query_k_in_a_block.lean");
+}
+
 /// spec 014 FR29: a metavariable and a variable of no binder are no free variables to Lean's kernel, which
 /// computes the numbers of a comparison that holds one. Taken for free variables, they had the numbers
 /// counted up one by one instead (10,000,000,000 is never reached), and another part of the terms refused

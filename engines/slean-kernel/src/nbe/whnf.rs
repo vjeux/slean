@@ -853,7 +853,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         i
     }
 
-    /// `to_cnstr_when_K`: for a K-like recursor, the major premise becomes the nullary
+    /// `to_cnstr_when_K` (src/kernel/inductive.h, v4.36.0): for a K-like recursor, the major premise becomes the nullary
     /// constructor when its type agrees.
     #[allow(clippy::indexing_slicing)] // `targs.len() >= num_params`, checked above
     fn ctor_when_k(&mut self, r: &RecursorVal, e: V) -> R<V> {
@@ -874,6 +874,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         };
         let targs = self.args(app_type);
         if targs.len() < r.num_params as usize {
+            return Ok(e);
+        }
+        // `has_expr_metavar` of an index: it could be any term, and the proof stays as it is.
+        if self.has_a_metavariable(&targs[r.num_params as usize..])? {
             return Ok(e);
         }
         let c = self.mk_const(ctor, ls);

@@ -1,0 +1,15 @@
+a number: whnf 5; isDefEq true, turned round true
+a metavariable: whnf Eq.rec.{1, 1} Nat ?m (fun (b : Nat) (h : Eq.{1} Nat ?m b) => Nat) (OfNat.ofNat.{0} Nat 5 (instOfNatNat 5)) ?m (h Nat ?m); isDefEq false, turned round false
+a free variable: whnf 5; isDefEq true, turned round true
+a term with a metavariable: whnf Eq.rec.{1, 1} Nat (Nat.succ ?m) (fun (b : Nat) (h : Eq.{1} Nat (Nat.succ ?m) b) => Nat) (OfNat.ofNat.{0} Nat 5 (instOfNatNat 5)) (Nat.succ ?m) (h Nat (Nat.succ ?m)); isDefEq false, turned round false
+the type is a metavariable: whnf 5; isDefEq true, turned round true
+a metavariable among the parameters alone: whnf 5; isDefEq true, turned round true
+a level's metavariable: whnf 5; isDefEq true, turned round true
+a case over it: whnf Nat.rec.{1} (fun (x : Nat) => Nat) (OfNat.ofNat.{0} Nat 5 (instOfNatNat 5)) (fun (k : Nat) (r : Nat) => OfNat.ofNat.{0} Nat 6 (instOfNatNat 6)) (Eq.rec.{1, 1} Nat ?m (fun (b : Nat) (h : Eq.{1} Nat ?m b) => Nat) (OfNat.ofNat.{0} Nat 5 (instOfNatNat 5)) ?m (h Nat ?m)); isDefEq false, turned round false
+a pair of proofs: whnf 5; isDefEq true, turned round true
+True.rec of a metavariable: whnf error; isDefEq error, turned round error
+True.rec of a free variable: whnf error; isDefEq error, turned round error
+Eq.refl of a metavariable: whnf 5; isDefEq true, turned round true
+proofs: whnf h Nat ?m; isDefEq true, turned round true
+metavariables: whnf ?m; isDefEq error, turned round error
+one metavariable: whnf ?m; isDefEq true, turned round true

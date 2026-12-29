@@ -238,6 +238,15 @@ pub(super) const RULES: &[Rule] = &[
         )],
     },
     Rule {
+        name: "`K` leaves a proof as it is where an index of its type has a metavariable",
+        by: "questions with metavariables",
+        places: &[(
+            "nbe/whnf.rs",
+            "if self.has_a_metavariable(&targs[r.num_params as usize..])? {",
+            "if self.has_a_metavariable(&targs[r.num_params as usize..])? && !BROKEN {",
+        )],
+    },
+    Rule {
         name: "a projection of a proof is no data",
         by: "rules met rarely",
         places: &[(
