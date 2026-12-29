@@ -21,6 +21,7 @@
 //! text ([`crate::reuse::rebase`]) and each one's state is patched, not only the last one's, since
 //! the next version continues from them.
 
+use crate::reuse::rebase::Rebase;
 use crate::reuse::shift::{LOST, Said, Shift};
 use crate::reuse::{fast, lean as rl};
 use lean_obj::session::SessionLocal;
@@ -28,6 +29,7 @@ use lean_obj::{Obj, Shared, Value};
 use lean_types::Option as LOption;
 use lean_types::init::prelude::Name;
 use lean_types::lean::elab::command::State as CmdState;
+use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::language::basic::{SnapshotTask, SnapshotTree};
 use lean_types::lean::language::lean::LeanProcessingContextApi;
 use lean_types::lean::language::lean::types::{
@@ -347,14 +349,38 @@ struct Armed {
     /// The edited commands, `first..after` among the old text's commands.
     first: usize,
     after: usize,
-    /// Where the first later command starts in the new text.
-    cut: usize,
+    /// Where the later commands start in the new text, if the edited ones end where they did: the command `after` and all behind it.
+    starts: Vec<usize>,
     old_len: usize,
     new_len: usize,
     /// Whether [`try_splice`] already decided.
     decided: bool,
     /// The later commands it spliced, if it did.
     spliced: Option<SplicedCommands>,
+}
+
+impl Armed {
+    /// Where the first later command starts in the new text.
+    fn cut(&self) -> usize {
+        self.starts[0]
+    }
+
+    /// The commands up to the later one that starts at `at` in the new text count as edited. Whether there's such a one.
+    fn go_on_from(&mut self, at: usize) -> bool {
+        let Ok(more) = self.starts.binary_search(&at) else {
+            return false;
+        };
+        self.after += more;
+        self.starts.drain(..more);
+        true
+    }
+}
+
+/// Where the commands with the byte ranges `spans` of a text of `old` bytes start in one of `new` bytes, which differs above them. `None`
+/// where that's no place.
+fn starts_now(spans: &[(usize, usize)], old: usize, new: usize) -> Option<Vec<usize>> {
+    let now = |&(start, _): &(usize, usize)| (start + new).checked_sub(old);
+    spans.iter().map(now).collect()
 }
 
 /// The later commands a splice gave back.
@@ -419,12 +445,13 @@ pub fn arm_kept(
     let Some((first, after)) = fast::edited_commands(&spans, &e) else {
         return;
     };
-    let Some(cut) = (spans[after].0 + new_text.len()).checked_sub(old_text.len()) else {
+    let Some(starts) = starts_now(&spans[after..], old_text.len(), new_text.len()) else {
         return;
     };
     log(&format!(
-        "version {version}: armed (language server): commands {first}..{after} of {} edited, the later ones from byte {cut}",
-        oc.cmds.len()
+        "version {version}: armed (language server): commands {first}..{after} of {} edited, the later ones from byte {}",
+        oc.cmds.len(),
+        starts[0]
     ));
     *ARMED.get().lock().unwrap_or_else(|e| e.into_inner()) = Some(Armed {
         old_len: old_text.len(),
@@ -440,7 +467,7 @@ pub fn arm_kept(
         }),
         first,
         after,
-        cut,
+        starts,
         decided: false,
         spliced: None,
     });
@@ -474,13 +501,14 @@ pub fn arm(old_snap: &HeaderParsedSnapshot, new_text: &str) {
         log("no command after the edit");
         return;
     };
-    let Some(cut) = (spans[after].0 + new_text.len()).checked_sub(old_text.len()) else {
+    let Some(starts) = starts_now(&spans[after..], old_text.len(), new_text.len()) else {
         log("no cut");
         return;
     };
     log(&format!(
-        "armed: commands {first}..{after} of {} edited, the later ones from byte {cut}",
-        oc.cmds.len()
+        "armed: commands {first}..{after} of {} edited, the later ones from byte {}",
+        oc.cmds.len(),
+        starts[0]
     ));
     *ARMED.get().lock().unwrap_or_else(|e| e.into_inner()) = Some(Armed {
         old_len: old_text.len(),
@@ -493,7 +521,7 @@ pub fn arm(old_snap: &HeaderParsedSnapshot, new_text: &str) {
         lsp: None,
         first,
         after,
-        cut,
+        starts,
         decided: false,
         spliced: None,
     });
@@ -519,15 +547,18 @@ pub fn try_splice(
     let mut a = {
         let armed_cell = ARMED.get();
         let mut armed = armed_cell.lock().unwrap_or_else(|e| e.into_inner());
-        let a = armed.as_ref()?;
-        if a.decided || parser_state.pos().byte_idx().to_small() != Some(a.cut) {
-            return None;
-        }
+        let a = armed.as_mut()?;
         // The language server armed the cut-off of the version whose text is this object: a run of
         // an earlier one, which the server goes on processing until it cancels it, splices nothing.
         if let Some(t) = &a.lsp
             && !t.text.get().as_obj().ptr_eq(file_map.source().as_obj())
         {
+            return None;
+        }
+        // (Behind a command that doesn't parse the next one starts where the parser gave up. Both versions stand between the same two
+        // commands again at the earliest behind that next one, which counts as edited, too.)
+        let at = parser_state.pos().byte_idx().to_small()?;
+        if a.decided || !a.go_on_from(at) {
             return None;
         }
         armed.take()?
@@ -537,6 +568,11 @@ pub fn try_splice(
         Ok((s, spliced)) => {
             a.spliced = Some(spliced);
             Some(s)
+        }
+        // (behind the next command, perhaps)
+        Err(why) if why == rl::PARSED_OTHERWISE => {
+            a.decided = false;
+            None
         }
         Err(why) => {
             log(&format!("{}declined: {why}", a.label()));
@@ -669,7 +705,7 @@ fn splice(
         if (p as usize) < spans[i].0 {
             break;
         }
-        if (p as usize) < a.cut {
+        if (p as usize) < a.cut() {
             wanted.push(stx.as_obj().clone());
         }
     }
@@ -681,11 +717,16 @@ fn splice(
         new_state,
         shift.moved(a.old_len, a.new_len),
     )?;
-    // The later commands' states hold the edited commands' `variable` binders and attributes as the
-    // earlier version elaborated them: moved ones would reach the next version's commands.
-    if rl::scope_syntax_moved(oc.state_before(j).scopes(), new_state.scopes()) {
-        return Err("a variable or attribute of the edited commands moved".into());
-    }
+    // The later commands' states hold the edited commands' `variable` binders and attributes as the earlier version elaborated them: one that
+    // stands elsewhere now would reach the next version's commands. Those behind the edit go with what's below it.
+    let delta = a.new_len as i64 - a.old_len as i64;
+    let from = [spans[j].0, a.edit.old_end].into_iter().find(|&from| {
+        let as_it_is = Box::new(|env: &LeanEnvironment, _| Ok(env.clone()));
+        let mut moved = Rebase::new(from, delta, shift, &a.old_text, file_map, as_it_is);
+        let was = moved.scopes(&oc.state_before(j));
+        !rl::scope_syntax_moved(was.scopes(), new_state.scopes())
+    });
+    let from = from.ok_or("a variable or attribute of the edited commands moved")?;
     effects.changed.loaded = a.lsp.is_none();
     effects.changed.given_back = true;
     let changed = &effects.changed;
@@ -851,8 +892,7 @@ fn splice(
     };
     // The declaration ranges that the edited commands changed, as the new run has them, and the later
     // commands' ones moved by the edit's lines.
-    let ranges = |env: lean_types::lean::environment::LeanEnvironment|
-     -> Result<lean_types::lean::environment::LeanEnvironment, String> {
+    let ranges = |env: LeanEnvironment| -> Result<LeanEnvironment, String> {
         if let Some(rs) = &range_shift
             && let Some(env) = rs.borrow_mut().patch(&env, decl_range_idx)?
         {
@@ -877,10 +917,7 @@ fn splice(
         Ok(env)
     };
     let lists = Default::default();
-    let patch_all_but_contexts = |env: &lean_types::lean::environment::LeanEnvironment| -> Result<
-        lean_types::lean::environment::LeanEnvironment,
-        String,
-    > {
+    let patch_all_but_contexts = |env: &LeanEnvironment| -> Result<LeanEnvironment, String> {
         let mut env = crate::env::environment::replace_local_constants(
             env.clone(),
             new_state.env(),
@@ -916,9 +953,8 @@ fn splice(
         new_state.env(),
         &patch_all_but_contexts,
     )?;
-    let patch_env = |env: &lean_types::lean::environment::LeanEnvironment| {
-        patch_all_but_contexts(env).and_then(|env| contexts.of(env))
-    };
+    let patch_env =
+        |env: &LeanEnvironment| patch_all_but_contexts(env).and_then(|env| contexts.of(env));
     let patch = |old: &CmdState| -> Result<CmdState, String> {
         let quot_ctxts = patched_quot_ctxts(&before_j, new_state, old);
         let env = patch_env(old.env())?;
@@ -929,21 +965,18 @@ fn splice(
     // ranges as the new run has them, and the later declarations' ones moved by the edit's lines,
     // as in the patched states (go-to-definition reads them there); all of the patch where the command's
     // linters run again and read what they like of it.
-    let context_env = |env: &lean_types::lean::environment::LeanEnvironment,
-                       whole: bool|
-     -> Result<lean_types::lean::environment::LeanEnvironment, String> {
+    let context_env = |env: &LeanEnvironment, whole: bool| -> Result<LeanEnvironment, String> {
         match whole {
             true => patch_env(env),
             false => ranges(env.clone()),
         }
     };
-    let delta = a.new_len as i64 - a.old_len as i64;
     // The move onto the new text: of everything the spliced commands keep in the language server; in
     // a batch run of what it elaborates on with alone (the scopes' syntax after them, and their own,
     // which the module linters are given). Also below an edit that moves nothing: each token has the
     // file's whole text with it.
-    let mut rebase = crate::reuse::rebase::Rebase::new(
-        spans[j].0,
+    let mut rebase = Rebase::new(
+        from,
         delta,
         shift,
         &a.old_text,
@@ -1190,7 +1223,7 @@ impl RangeShift {
         type M = TreeMap<lean_types::init::prelude::Name, Obj>;
         let cmp = slean_rt::containers::name::quick_cmp;
         // Each view's map of an environment (`None`: the extension is not there).
-        let maps = |env: &lean_types::lean::environment::LeanEnvironment| -> Result<[Option<M>; 2], String> {
+        let maps = |env: &LeanEnvironment| -> Result<[Option<M>; 2], String> {
             let mut out: [Option<M>; 2] = [None, None];
             crate::env::environment::map_name_map_state(env.clone(), idx, &mut |checked, m| {
                 out[checked as usize] = Some(m.clone());
@@ -1245,9 +1278,9 @@ impl RangeShift {
     /// in full).
     fn patch(
         &mut self,
-        env: &lean_types::lean::environment::LeanEnvironment,
+        env: &LeanEnvironment,
         idx: usize,
-    ) -> Result<Option<lean_types::lean::environment::LeanEnvironment>, String> {
+    ) -> Result<Option<LeanEnvironment>, String> {
         let mut ok = true;
         let views = &mut self.views;
         let env =

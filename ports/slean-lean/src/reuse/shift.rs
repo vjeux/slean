@@ -38,15 +38,14 @@ pub struct Shift {
     by: i64,
 }
 
-/// What stands before the byte `at` of `text` on its line, where that's blanks alone.
-fn indentation(text: &str, at: usize) -> Option<&str> {
-    let line = text.get(..at)?.rsplit('\n').next()?;
-    line.chars().all(char::is_whitespace).then_some(line)
+/// What stands before the byte `at` of `text` on its line.
+fn before_on_its_line(text: &str, at: usize) -> Option<&str> {
+    text.get(..at)?.rsplit('\n').next()
 }
 
 impl Shift {
     /// Of the edit `e`, which makes `new` of `old`, whose edited commands are the bytes from `edited` to `below`. An error
-    /// where the first command below them isn't the first on its line, or is indented otherwise now: then its columns move
+    /// where something else stands before the first command below them on its line now: then its columns move
     /// as well, by as many letters as the edit adds, whatever that is in bytes.
     pub fn of(
         old: &str,
@@ -56,8 +55,8 @@ impl Shift {
         below: usize,
     ) -> Result<Shift, String> {
         let now = (below + new.len()).checked_sub(old.len());
-        let was = indentation(old, below);
-        if was.is_none() || was != now.and_then(|at| indentation(new, at)) {
+        let was = before_on_its_line(old, below);
+        if was.is_none() || was != now.and_then(|at| before_on_its_line(new, at)) {
             return Err("a later command shares a line with the edit".into());
         }
         let edited = edited.min(old.len());

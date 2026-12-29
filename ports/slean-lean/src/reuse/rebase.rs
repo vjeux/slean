@@ -11,8 +11,8 @@
 //! the new text's file map and its environment as the patched states have it (the edited
 //! constants' declaration ranges, and when the edit moved lines the later declarations' ranges),
 //! and when lines moved, moves every message down by as many lines and drops the cached interactive
-//! diagnostics (their ranges are lines). The edit kept every later line's columns: the later
-//! commands start lines of their own.
+//! diagnostics (their ranges are lines). The edit kept every later line's columns
+//! ([`Shift::of`]).
 //!
 //! An info node whose payload this module cannot see into (a `CustomInfo`'s `Dynamic` value, a
 //! widget's properties that are made when they're asked for) may hold positions of its own: [`Rebase::command`] then declines.
@@ -371,8 +371,8 @@ impl<'a> Rebase<'a> {
         })
     }
 
-    /// A `TryThisInfo` dynamic value with its edit's range moved by the edit's lines (the later
-    /// commands start lines of their own, so their characters stay).
+    /// A `TryThisInfo` dynamic value with its edit's range moved by the edit's lines (their
+    /// characters stay).
     fn try_this(
         &self,
         value: &lean_obj::Obj,
