@@ -16,6 +16,8 @@
 use crate::skip_cases::{Build, Package, beside, lakefile_in_lean};
 use crate::util::{Args, par_map, repo_root};
 use slean_base::random::Random;
+use slean_oracle::asked::Cases;
+use slean_oracle::hash::{H, KeyBuilder};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -395,7 +397,8 @@ impl Plan {
             if DECLARES.contains(says) && !has.insert(*name) {
                 continue;
             }
-            let keeper = imports.get(own % imports.len().max(1)).map_or(k, |i| i.0);
+            // (one that imports nothing asks for one that it hasn't: to ask for its own ends its process, official Lean's too, and with it each build)
+            let keeper = (imports.get(own % imports.len().max(1))).map_or(k + 1, |i| i.0);
             let of = [
                 ("NAME", format!("n{name}")),
                 ("NOTE", format!("note{name}")),
@@ -731,6 +734,25 @@ fn run(
     Ok(came)
 }
 
+/// spec 004 FR93: what these plans ask, by a digest: each one's project as it begins, and so many edits of it by the plan's own numbers. (A run draws other things
+/// between its edits, so its own are others. But where these are the same, what a project says and what an edit can be is the same, and it doesn't go by how the
+/// run ended.)
+fn asked(seed: u64, which: &[u64], steps: usize) -> H {
+    let mut key = KeyBuilder::new("skip-plans");
+    key.u64(steps as u64);
+    for i in which {
+        let random = &mut Random::of_case(seed, *i);
+        let mut plan = Plan::new(random);
+        for _ in 0..=steps {
+            for k in 0..plan.modules.len() {
+                key.str(&plan.text(k));
+            }
+            plan.edit(random);
+        }
+    }
+    key.finish()
+}
+
 pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let known = [
         "toolchain",
@@ -781,7 +803,8 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     });
     let mut all = Came::default();
     let mut bad = Vec::new();
-    for came in came {
+    let mut said = Cases::new(asked(seed, &which, steps));
+    for (i, came) in which.iter().zip(came) {
         match came {
             Ok(Came {
                 compared,
@@ -792,9 +815,13 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
                 all.stayed += stayed;
                 all.failed += failed;
             }
-            Err(e) => bad.push(e),
+            Err(e) => {
+                said.wrong.insert(format!("plan {i}"));
+                bad.push(e);
+            }
         }
     }
+    println!("{}", said.line());
     println!(
         "skip-plans: {} plans, {} builds compared, {} of them failed; {} times a module stayed above one that changed",
         which.len(),
@@ -802,8 +829,10 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         all.failed,
         all.stayed
     );
-    if bad.is_empty() && which.len() > 10 && all.stayed == 0 {
-        return Err("skip-plans: no module stayed, so it shows nothing".to_string());
+    // (On Lean 4.37 `lake build` keeps no module by what its run asked, slean-lake's `kept::is_on`: there each one above a change has to run again, and the plans
+    // compare the builds that follow an edit with those from nothing.)
+    if bad.is_empty() && all.stayed > 0 {
+        return Err("skip-plans: a module stayed, and on this version none may".to_string());
     }
     match bad.is_empty() {
         true => Ok(()),
@@ -852,5 +881,20 @@ mod tests {
                 .flat_map(texts)
                 .all(|all| !all.split("--\n").any(twice))
         );
+    }
+
+    /// spec 004 FR93: a run says what it asked: the same for the same numbers, and something else for others, or for fewer steps or plans.
+    #[test]
+    fn a_run_says_what_it_asked() {
+        let it = asked(5, &[0, 1], 3);
+        assert_eq!(asked(5, &[0, 1], 3), it);
+        for other in [
+            asked(6, &[0, 1], 3),
+            asked(5, &[0, 2], 3),
+            asked(5, &[0], 3),
+            asked(5, &[0, 1], 2),
+        ] {
+            assert_ne!(other, it);
+        }
     }
 }
