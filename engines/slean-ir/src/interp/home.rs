@@ -133,6 +133,10 @@ impl Interp {
 
     /// From now on `home` stands for this one's environment here, too, as it does in a closure of that environment which another evaluation made.
     pub(super) fn takes(&self, home: Obj) {
+        assert!(
+            !self.rechecks || self.is_at(home),
+            "an evaluation takes what stands for another environment"
+        );
         if !abi::lean_is_scalar(home) && self.both.get() != home {
             // SAFETY: the closure's reference is there still; this interpreter takes one of its own, and lets go of the one that it had.
             unsafe {
@@ -144,6 +148,22 @@ impl Interp {
             }
         }
         self.home.set(home);
+    }
+
+    /// Whether `home` stands for this one's environment, as far as anybody can say: a number is nobody's once the session is over that it was given in,
+    /// also while a closure of that one still runs here. (It was asked when this one took it, and no number is given twice.)
+    fn is_at(&self, home: Obj) -> bool {
+        let its = match abi::lean_is_scalar(home) {
+            true => stub_env(abi::lean_unbox(home) as u64).map(|env| env.identity()),
+            // SAFETY: the object that [`Interp::home`] made.
+            false => Some(unsafe {
+                (
+                    abi::lean_ctor_get(home, 0) as usize,
+                    abi::lean_ctor_get(home, 1) as usize,
+                )
+            }),
+        };
+        its.is_none_or(|its| its == self.env.identity())
     }
 
     /// Whether the function of a closure with the first argument `home` runs here at once. It holds that object, so nothing else can lie at its
@@ -201,8 +221,8 @@ unsafe fn go_in(home: Obj, slot: &'static EntrySlot, args: &[Obj]) -> Obj {
         let (a, b) = context(home, code);
         let cur = CURRENT.get().as_ref();
         let here = is_home(cur, a, b);
-        if cur.is_some_and(|on| on.rechecks && on.home.get() == home) {
-            let native = here.and_then(|on| on.jit_native(code));
+        if let Some(on) = cur.filter(|on| on.rechecks && on.home.get() == home) {
+            let native = on.jit_native(code).filter(|_| on.is_at(home));
             assert!(
                 native.is_some_and(|n| !n.boxed),
                 "a closure that would go straight into the code of `{}`",

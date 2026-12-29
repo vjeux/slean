@@ -795,6 +795,83 @@ fn a_closure_of_an_ended_session_runs_its_modules_function() {
     assert_eq!(ran, 1);
 }
 
+/// spec 015 FR9: a closure that one session made runs others of its in a session after it, on an evaluation that knows their environment by the first one's
+/// number alone; and meanwhile the session that made them ends, so that the number is nobody's any more. They go straight into their functions' code, and
+/// `SLEAN_DEBUG=recheck` finds that it's the evaluation which they would run on otherwise, too.
+#[test]
+fn a_closure_of_another_session_goes_straight_in_on_the_right_evaluation() {
+    const NAME: &str = "a_closure_of_another_session_goes_straight_in_on_the_right_evaluation";
+    if std::env::var("SLEAN_DEBUG").is_err() {
+        // (the switch is read once: a process of its own has it)
+        let mut own = std::process::Command::new(std::env::current_exe().expect("this program"));
+        let own = own.args(["--exact", NAME]).env("SLEAN_DEBUG", "recheck");
+        let out = own.output().expect("it runs");
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stdout)
+        );
+    }
+    setup();
+    let name = |f: &str| Name::from_dotted(&format!("Runs.{f}"));
+    let object = |x| Param {
+        x,
+        borrow: false,
+        ty: IrType::Object,
+    };
+    // `both f g x := g (f x)`, `runs f x := f x` and `same x := x`
+    let decl = |f: &str, params: u32, does: &[Expr]| {
+        let last = params + does.len() as u32;
+        let instrs = (params + 1..).zip(does);
+        let d = Decl::Fdecl {
+            name: name(f),
+            params: (1..=params).map(object).collect(),
+            ty: IrType::Object,
+            body: FnBody {
+                instrs: instrs
+                    .map(|(x, e)| Instr::Vdecl(x, IrType::Object, e.clone()))
+                    .collect(),
+                term: Terminal::Ret(Arg::Var(last)),
+            },
+            info: info(last),
+        };
+        (name(f), Arc::new(d))
+    };
+    let ap = |f, x| Expr::Ap(f, vec![Arg::Var(x)]);
+    let decls = [
+        decl("both", 3, &[ap(1, 3), ap(2, 4)]),
+        decl("runs", 2, &[ap(1, 2)]),
+        decl("same", 1, &[]),
+    ];
+    let env = Arc::new(IdEnv::new(7602, HashMap::from(decls)));
+    let [both, runs, same] = ["both", "runs", "same"].map(|f| intern(&name(f)));
+    for f in [both, runs, same] {
+        let code = env.code(f).expect("its code");
+        slean_ir::jit::compile_hot(env.clone(), &code, &Default::default());
+        assert_eq!(code.jit_code().map(|jit| jit.tells), Some(f != same));
+    }
+    /// A function of C's, by which the session that made the closures ends.
+    extern "C" fn ends(x: Obj) -> Obj {
+        slean_ir::interp::forget_session(76);
+        x
+    }
+    bind(76);
+    let c = slean_ir::interp::with_interpreter(env, None, |i| {
+        let [once, twice] = [(); 2].map(|()| {
+            let inner = i.pap(same, &mut []);
+            i.pap(runs, &mut [inner])
+        });
+        // SAFETY: a new closure over a function that takes and gives an object.
+        let ends = unsafe { abi::lean_alloc_closure(ends as *mut std::ffi::c_void, 1, 0) };
+        let then = i.pap(both, &mut [ends, twice]);
+        i.pap(both, &mut [once, then])
+    });
+    bind(77);
+    let ran = apply(c);
+    bind(0);
+    assert_eq!(ran, 1);
+}
+
 /// spec 044 FR33, FR34: a closure over a function of the module that its session elaborated, or of a module
 /// whose version nothing tells, knows it by its name: the session's import has it before what the session
 /// ran on last.
