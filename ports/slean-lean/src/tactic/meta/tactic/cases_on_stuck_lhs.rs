@@ -6,7 +6,6 @@ use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
 use crate::tactic::calls;
 use crate::tactic::meta::tactic::util::throw_error;
-use lean_obj::Obj;
 use lean_types::lean::declaration::ConstantInfoView;
 use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
 use lean_types::monad::MetaM;
@@ -117,9 +116,5 @@ pub mod exports {
             Some(v) => lean_types::Option::some(lean_obj::LArray::from_vec(v)),
             None => lean_types::Option::none(),
         })
-    }
-
-    fn _obj(o: Obj) -> Obj {
-        o
     }
 }

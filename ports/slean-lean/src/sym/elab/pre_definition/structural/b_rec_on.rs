@@ -1037,10 +1037,6 @@ pub fn mk_brec_on_app(
     })
 }
 
-fn _uses(_: Obj) {
-    let _ = <Expr as Value>::from_obj;
-}
-
 // ----- C entries (the compiled signatures' argument forms)
 
 /// The compiled `brecOnConst : Nat → Expr` closure, as a Rust function.

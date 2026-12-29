@@ -826,10 +826,6 @@ pub mod exports {
         crate::tactic::init_ports();
         super::apply_rules(m, cfg, lemmas, only, g)
     }
-
-    fn _nat(n: Nat) -> Nat {
-        n
-    }
 }
 
 /// `{ maxDepth }` for `BacktrackConfig`: Lean's default hooks (`proc := fun _ _ => pure none`,

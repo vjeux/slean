@@ -912,10 +912,6 @@ pub mod exports {
             },
         )
     }
-
-    fn _value_in_scope(e: &Expr) -> &lean_obj::Obj {
-        e.as_obj()
-    }
 }
 
 /// `let_expr f@c a₁ … aₙ ← e`: `e` (through `instantiateMVarsIfMVarApp`) an application of the

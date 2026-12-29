@@ -352,6 +352,3 @@ fn log_lint(
         .map(drop)
         .map_err(Value::from_obj)
 }
-
-/// Port entries of `Lean.Linter.TacticTypeCheck`.
-pub mod entries {}

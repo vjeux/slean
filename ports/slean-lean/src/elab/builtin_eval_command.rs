@@ -169,10 +169,6 @@ pub mod entries {
             "Lean.Meta.Basic",
         )
     }
-
-    fn _n(n: Name) -> Name {
-        n
-    }
 }
 
 // ----- `mkToString`, `mkRepr`, `mkToExpr`: `mkDeltaInstProj` at a class and its projection

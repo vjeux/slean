@@ -1589,11 +1589,6 @@ pub mod exports {
     }
 }
 
-fn _trace_used(m: &mut MetaM<'_>) -> MetaResult<()> {
-    trace(m, TRACE_SPEC_ATTR.get(), || m!(""))?;
-    Ok(())
-}
-
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.
 pub mod lean_consts {

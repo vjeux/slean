@@ -1,7 +1,6 @@
 //! Port of `Lean.Compiler.IR.ToIRType` (`src/Lean/Compiler/IR/ToIRType.lean`): IR types of LCNF's
 //! impure types and of type names.
 
-use lean_obj::Obj;
 use lean_types::ListApi;
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::compiler::ir::basic::{IRType, IRTypeApi};
@@ -108,5 +107,3 @@ pub fn to_ir_type(ty: &Expr) -> IRType {
         None => unreachable_ir_type("Lean.IR.toIRType", 49),
     }
 }
-
-fn _obj(_: Obj) {}

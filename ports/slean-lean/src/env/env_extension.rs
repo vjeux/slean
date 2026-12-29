@@ -604,8 +604,6 @@ pub fn map_contains_ref(
     }
 }
 
-fn _uses(_: &Nat) {}
-
 /// `SimplePersistentEnvExtension.replayOfFilter p addEntryFn newEntries _ s`: the new entries `p s`
 /// keeps, and `s` with them added in order.
 #[lean_obj::lean_export("Lean.SimplePersistentEnvExtension.replayOfFilter", erased = [0, 1], boxed, red_arg(x2, x3, x4, x6))]

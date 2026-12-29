@@ -224,10 +224,6 @@ pub mod entries {
     }
 }
 
-fn _nat(n: usize) -> Nat {
-    Nat::small(n)
-}
-
 // ----- `currentDate`, `mkSinceHint`, `areTypesReduciblyDefEq` and `mkDeprecationHint?`.
 
 use lean_types::init::prelude::Syntax;

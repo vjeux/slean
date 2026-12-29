@@ -7,7 +7,6 @@
 
 use crate::core::rt::core_m::{CoreM, CoreOps as _, CoreResult};
 use crate::core::rt::views::*;
-use crate::meta::basic::MetaOps;
 use lean_obj::Obj;
 use lean_types::lean::environment::{AsyncMode, PersistentEnvExtension};
 
@@ -193,8 +192,4 @@ pub mod exports {
     pub fn is_recursive_definition(m: &mut CoreM<'_>, decl_name: Name) -> CoreResult<bool> {
         Ok(super::is_recursive_definition(m, &decl_name))
     }
-}
-
-fn _unused(m: &mut crate::meta::basic::MetaM<'_>) -> Environment {
-    m.env()
 }

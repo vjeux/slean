@@ -900,9 +900,6 @@ pub fn init_fn_add_linter() -> Result<(), lean_types::init::system::io_error::Er
     crate::elab::command::add_linter(auto_try_hook()).map(drop)
 }
 
-/// Entries for the generated exports (`ports.txt`).
-pub mod entries {}
-
 /// `mvarId.withContext x` at `TermElabM`.
 fn with_mvar_context_term<T>(
     t: &mut TermM<'_>,

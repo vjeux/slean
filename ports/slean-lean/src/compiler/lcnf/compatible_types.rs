@@ -2,7 +2,7 @@
 //! Copyright Microsoft Corporation, Apache 2.0) on lean-obj's safe API: the LCNF type linter's
 //! compatibility check (`◾` compatible with everything, type formers eta-expanded).
 
-use crate::compiler::lcnf::infer_type::{empty_lctx, infer_type_in, with_local_decl};
+use crate::compiler::lcnf::infer_type::{infer_type_in, with_local_decl};
 use crate::compiler::lcnf::types::is_erased;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
@@ -228,8 +228,5 @@ pub mod entries {
             &l,
             &e,
         )?))
-    }
-    fn _e() -> LocalContext {
-        empty_lctx()
     }
 }

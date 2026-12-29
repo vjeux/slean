@@ -9,7 +9,6 @@ use crate::data::vocab::expr_odb::get_arg;
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
 use crate::tactic::calls;
-use crate::tactic::meta::tactic::util::throw_error;
 use crate::tactic::names;
 use lean_obj::{LArray, LeanStatic, Nat, Obj};
 use lean_types::init::prelude::Name;
@@ -725,10 +724,6 @@ pub mod exports {
     ) -> Result<(), Exception> {
         crate::tactic::init_ports();
         super::add_suggestion(t, r#ref, &r, check_state_q)
-    }
-
-    fn _err(m: &mut MetaM<'_>) -> MetaResult<()> {
-        throw_error(m, calls::string_to_message_data(""))
     }
 }
 

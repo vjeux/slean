@@ -1247,7 +1247,6 @@ pub mod finder_entries {
 
     use lean_types::monad::{JpFindM, JpReplaceM};
     use slean_rt::containers::hash_set::HashSetExt;
-    use std::convert::Infallible;
 
     type Candidates = HashMap<FVarId, CandidateInfo>;
 
@@ -1310,9 +1309,6 @@ pub mod finder_entries {
         });
         replace_go(r.inner_mut(), &ctx, &code)
     }
-
-    #[allow(dead_code)]
-    fn _unused(_: Infallible) {}
 }
 
 /// `JoinPointContextExtender`'s `ExtendM` functions at Lean's ABI, over Lean's `ExtendContext`,
@@ -1330,11 +1326,6 @@ pub mod extender_entries {
     use slean_rt::containers::tree_set::TreeSetExt;
 
     type Translator = HashMap<FVarId, Param>;
-    type FVarMap = HashMap<FVarId, Translator>;
-
-    fn fvar_map(e: &JpExtendM<'_>) -> FVarMap {
-        e.with_state(|s| s.fvar_map().clone())
-    }
 
     /// `fvarMap[jp]!` (an empty map past it, after Lean's panic).
     fn translator(e: &JpExtendM<'_>, jp: &FVarId) -> Translator {
@@ -1640,16 +1631,6 @@ pub mod extender_entries {
             CodeView::Unreach { .. } => Ok(code.clone()),
             _ => unreachable!("JoinPoints: impure code"),
         }
-    }
-
-    #[allow(dead_code)]
-    fn _types(m: &FVarMap) -> &FVarMap {
-        m
-    }
-
-    #[allow(dead_code)]
-    fn _fvar_map(e: &JpExtendM<'_>) -> FVarMap {
-        fvar_map(e)
     }
 }
 

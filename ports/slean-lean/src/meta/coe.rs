@@ -11,7 +11,7 @@ use crate::core::rt::views::*;
 use crate::m;
 use crate::meta::basic::{LOption, MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
-use lean_obj::{LArray, LString};
+use lean_obj::LArray;
 use lean_types::lean::data::l_option::LOption as LeanLOption;
 
 type R<T> = MetaResult<T>;
@@ -561,5 +561,3 @@ pub mod exports {
         Ok(lopt(super::coerce_q(m, &expr, &expected_type)?))
     }
 }
-
-fn _unused(_: LString) {}

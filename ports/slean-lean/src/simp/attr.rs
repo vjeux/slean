@@ -494,8 +494,6 @@ pub mod exports {
     }
 }
 
-fn _unused(_: LArray<Name>) {}
-
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.
 pub mod lean_consts {

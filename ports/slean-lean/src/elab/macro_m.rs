@@ -38,10 +38,6 @@ impl MacroM {
         }
     }
 
-    fn state(&self) -> &State {
-        self.st.as_ref().expect("MacroM state")
-    }
-
     /// `getRef`.
     pub fn r#ref(&self) -> Syntax {
         self.ctx.r#ref().clone()
@@ -126,9 +122,4 @@ impl MacroM {
     pub fn throw_error<T>(&self, msg: &str) -> MResult<T> {
         self.throw_error_at(&self.r#ref(), msg)
     }
-}
-
-#[allow(dead_code)]
-fn _state_unused(m: &MacroM) -> &State {
-    m.state()
 }

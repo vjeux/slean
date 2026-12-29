@@ -139,9 +139,6 @@ pub mod entries {
     pub fn elab_derive_eval_expr_using_meta(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         super::elab_derive_eval_expr_using_meta(m, &stx)
     }
-    fn _n(n: Name) -> Name {
-        n
-    }
 }
 
 /// `expandEnsureEvalTermExprInstance`: `ensure_eval_term_expr_instances t` as

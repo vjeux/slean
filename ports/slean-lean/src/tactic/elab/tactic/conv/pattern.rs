@@ -16,7 +16,7 @@ use crate::tactic::runtime::{TacticCtxOps, TacticResult};
 use crate::tactic::syntax;
 use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
-use lean_obj::{LArray, LeanStatic, Nat, Obj, Value};
+use lean_obj::{LArray, LeanStatic, Nat, Value};
 use lean_types::List;
 use lean_types::containers::ListView;
 use lean_types::init::prelude::{Name, Syntax};
@@ -396,9 +396,5 @@ pub mod exports {
             )),
             None => lean_types::Option::none(),
         })
-    }
-
-    fn _obj(o: Obj) -> Obj {
-        o
     }
 }

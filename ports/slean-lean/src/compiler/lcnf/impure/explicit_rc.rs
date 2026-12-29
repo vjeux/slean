@@ -15,7 +15,7 @@ use lean_obj::{LArray, Nat, Value};
 use lean_types::Option as LOption;
 use lean_types::lean::compiler::lcnf::basic::{
     Alt, AltView, Arg, ArgView, Code, CodeView, CtorInfo, Decl, DeclValue, DeclValueView, LetDecl,
-    LetValue, LetValueView, Param, Purity,
+    LetValue, LetValueView, Param,
 };
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::FVarId;
@@ -1008,8 +1008,6 @@ pub fn explicit_rc_pass() -> lean_types::lean::compiler::lcnf::pass_manager::Pas
         });
     V.get().clone()
 }
-
-fn _purity(_: Purity) {}
 
 /// `Option.get!` on `none`: Lean's panic, then `default`.
 fn option_get_bang_none<T>(default: T) -> T {

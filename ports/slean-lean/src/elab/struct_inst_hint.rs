@@ -111,10 +111,6 @@ pub mod entries {
     pub fn mk_fields_hint_view_q(stx: Syntax) -> lean_types::Option<FieldsHintView> {
         lean_types::Option::from_option(super::mk_fields_hint_view_q(&stx))
     }
-
-    fn _o(o: Obj) -> Obj {
-        o
-    }
 }
 
 /// `mkMissingFieldsHint.isSingleLineStyle stx view`: whether the last two fields are

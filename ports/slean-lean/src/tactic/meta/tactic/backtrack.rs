@@ -10,7 +10,6 @@ use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
 use crate::tactic::calls;
 use crate::tactic::meta::tactic::util::throw_error;
-use crate::tactic::names;
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
 use lean_types::List;
@@ -337,9 +336,5 @@ pub mod exports {
     ) -> MetaResult<List<MVarId>> {
         crate::tactic::init_ports();
         super::backtrack(m, cfg, trace, next, goals)
-    }
-
-    fn _names_in_scope() -> Name {
-        names::anonymous()
     }
 }

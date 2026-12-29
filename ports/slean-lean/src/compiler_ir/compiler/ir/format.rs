@@ -5,7 +5,7 @@
 
 use crate::compiler_ir::compiler::ir::basic::{jp_idx, var_idx};
 use lean_obj::closure::Closure;
-use lean_obj::{Int, LArray, LString, Nat, Obj, Value};
+use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::data::format::basic::{Format, FormatApi};
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::compiler::ir::basic::{
@@ -512,8 +512,6 @@ pub fn format_decl(decl: &Decl, indent: &Nat) -> Format {
 pub fn decl_to_string(d: Decl) -> LString {
     pretty(format_decl(&d, &Nat::small(2)))
 }
-
-fn _int(_: Int) {}
 
 // Own constants (spec 002 FR16): this module's instances, built in Rust instead of copied from the
 // compiled original, with the functions they close over.

@@ -9,7 +9,7 @@ use crate::compiler::lcnf::impure::lcnf_m::{
     map_alts_code, param_update_borrow,
 };
 use crate::compiler::to_ir_type::name1;
-use lean_obj::{LArray, Obj};
+use lean_obj::LArray;
 use lean_types::Boxed;
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::compiler::lcnf::basic::{
@@ -301,5 +301,3 @@ pub fn decl_apply_ownedness(
         _ => Ok(decl),
     }
 }
-
-fn _unused(_: Obj) {}

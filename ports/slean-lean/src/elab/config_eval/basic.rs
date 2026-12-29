@@ -853,9 +853,6 @@ pub mod drive_entries {
     ) -> R<Obj> {
         super::set_configs_prime(m, eval.into_obj(), init, cfgs, on_err, log)
     }
-    fn _unused(o: Obj) -> Obj {
-        o.into_obj()
-    }
 }
 
 // ---------------------------------------------------------------------------------------------

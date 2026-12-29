@@ -2,7 +2,7 @@
 //! Apache 2.0) on lean-obj's safe API: the type and structure checker of pure LCNF code, which the
 //! pipeline's `init`/`saveBase`/`saveMono` passes always run (`Decl.check`).
 
-use crate::compiler::lcnf::basic::{FKey, alt_code};
+use crate::compiler::lcnf::basic::FKey;
 use crate::compiler::lcnf::depends_on::FVarSet;
 use crate::compiler::lcnf::infer_type::empty_lctx;
 use lean_obj::{LArray, LString, Nat};
@@ -587,16 +587,6 @@ pub fn decl_check(m: &mut CompilerM<'_>, pu: Purity, decl: &Decl) -> Res<()> {
             c.fun_decl_core(m, sig.name(), sig.params(), sig.r#type(), code)
         }
         DeclValueView::Extern { .. } => Ok(()),
-    }
-}
-
-/// Port entries of `Lean.Compiler.LCNF.Check`.
-pub mod entries {
-    use super::*;
-
-    fn _a(c: &Code) -> &Code {
-        let _ = alt_code;
-        c
     }
 }
 

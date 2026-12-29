@@ -6,7 +6,7 @@
 use crate::elab::quot::{Quot, name as qn};
 use crate::meta::basic::MetaOps as _;
 use crate::server::widget::user_widget as uw;
-use lean_obj::{LArray, Nat, Obj, Value};
+use lean_obj::{LArray, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax, TSyntax};
 use lean_types::lean::attributes::AttributeKind;
 use lean_types::lean::exception::Exception;
@@ -307,8 +307,6 @@ fn elab_widget_cmd_in_term(
         )
     })
 }
-
-fn _unused(_: Nat) {}
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.

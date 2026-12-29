@@ -3,7 +3,7 @@
 //! checked against the one the kernel makes (spec 014 FR93).
 
 use crate::data::vocab::declaration::to_constant_val;
-use lean_obj::{LString, Nat};
+use lean_obj::LString;
 use lean_types::init::prelude::Name;
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::declaration::{
@@ -374,5 +374,3 @@ fn replay(
     }
     Ok(r)
 }
-
-fn _nat(_: Nat) {}

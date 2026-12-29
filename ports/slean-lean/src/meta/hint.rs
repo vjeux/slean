@@ -596,10 +596,6 @@ pub mod exports {
     }
 }
 
-fn _unused(_: Obj) -> Option<LArray<Obj>> {
-    None.map(Value::from_obj)
-}
-
 /// `return json` in `StateM Server.RpcObjectStore` (`fun s => (json, s)`): a widget's props.
 fn widget_props(json: lean_types::lean::data::json::basic::Json) -> lean_obj::closure::Closure {
     lean_obj::closure::Closure::from_fn_with(vec![json.into_obj()], 1, |caps, mut args| {

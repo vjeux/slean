@@ -400,7 +400,4 @@ pub mod entries {
     pub fn mk_antiquot_node(m: &mut CommandM<'_>, stx: TS, term: TS) -> R<TS> {
         super::mk_antiquot_node(m, stx.raw(), term.raw()).map(ts)
     }
-    fn _o(o: Obj) -> Obj {
-        o
-    }
 }

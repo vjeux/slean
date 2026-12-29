@@ -16,7 +16,7 @@ use lean_types::lean::widget::tagged_text::{TaggedText, TaggedTextView};
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
-use lean_types::{Boxed, List, Option as LOption, Prod};
+use lean_types::{Boxed, Option as LOption, Prod};
 use slean_rt::containers::tree_map::raw as tree_raw;
 
 /// `Lean.Widget.CodeWithInfos.pretty tt`: `tt.stripTags`.
@@ -124,8 +124,6 @@ pub fn pp_expr_tagged(
     let ctx = ContextInfo::mk(cci, LOption::none(), LArray::new());
     Ok(tag_code_infos(ctx, fwi.infos().clone().into_obj(), tt))
 }
-
-fn _unused(_: List<Obj>) {}
 
 // The module's constants and instances, built here (spec 002 FR16).
 

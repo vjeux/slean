@@ -635,8 +635,6 @@ pub fn entry_is_nat_lt_wf(m: &mut MetaM<'_>, wf_rel: Expr) -> Res<lean_types::Op
         None => lean_types::Option::none(),
     })
 }
-
-fn _uses(_: Obj) {}
 use lean_obj::Obj;
 
 /// `LCtxId.isValid lctxid`: whether the declaration is still in the local context.

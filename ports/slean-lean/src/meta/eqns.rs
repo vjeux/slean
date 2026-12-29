@@ -10,7 +10,7 @@
 use crate::core::rt::views::*;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
-use lean_obj::{LArray, LString, Nat, Value};
+use lean_obj::{LArray, LString, Value};
 use lean_types::lean::declaration::{
     ConstantInfoView, ConstantVal, Declaration, DefinitionSafety, DefinitionVal, ReducibilityHints,
     TheoremVal,
@@ -742,5 +742,3 @@ pub mod exports {
         ))
     }
 }
-
-fn _nat(_: Nat) {}

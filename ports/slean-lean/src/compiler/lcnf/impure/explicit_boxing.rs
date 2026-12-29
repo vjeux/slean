@@ -10,7 +10,7 @@ use crate::compiler::lcnf::impure::lcnf_m::{
 use crate::compiler_ir::compiler::extern_attr::is_extern;
 use crate::core::rt::core_m::CoreOps;
 use lean_obj::{LArray, LString, Nat, Value};
-use lean_types::init::prelude::{Name, NameView};
+use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{
     AltView, Arg, ArgView, Cases, Code, CodeView, Decl, DeclValue, DeclValueView, LetDecl,
     LetValue, LetValueView, LitValueView, Param, Purity, Signature,
@@ -775,10 +775,6 @@ pub fn run(m: &mut CompilerM<'_>, decls: LArray<Decl>) -> Res<LArray<Decl>> {
         }
     }
     add_boxed_versions(m, LArray::from_vec(out))
-}
-
-fn _unused(n: &Name) -> bool {
-    matches!(n.view(), NameView::Anonymous)
 }
 
 /// `Lean.Compiler.LCNF.run` (private, `ExplicitBoxing`; borrowed declarations).

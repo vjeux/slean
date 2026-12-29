@@ -22,7 +22,7 @@ pub fn semantic_token_modifier_to_nat(modifier: SemanticTokenModifier) -> Nat {
 // ## The explicit JSON instances' functions (raw objects: the compiler's lambdas)
 
 use lean_obj::{Int, LArray, LString, Obj, Value};
-use lean_types::init::prelude::{Except, Name};
+use lean_types::init::prelude::Except;
 use lean_types::lean::data::json::basic::{Json, JsonNumber, JsonView};
 use lean_types::lean::data::lsp::language_features as lf;
 use lean_types::prelude::*;
@@ -467,8 +467,6 @@ pub fn from_json_signature_help_trigger_kind(j: &Obj) -> Obj {
 pub fn to_json_signature_help_trigger_kind(a: u8) -> Obj {
     enum_to_json(a)
 }
-
-fn _unused(_: Name) {}
 
 /// `m < 0`.
 fn int_is_neg(m: &Int) -> bool {

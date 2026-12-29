@@ -6,7 +6,7 @@
 
 use crate::core::rt::core_m::{CoreM, CoreResult};
 use crate::core::rt::views::*;
-use crate::meta::basic::{MetaM, MetaOps};
+use crate::meta::basic::MetaM;
 use crate::meta::imports::MetaResult;
 use lean_obj::{Nat, Obj};
 use lean_types::lean::meta::coe_attr::{CoeFnInfo, CoeFnType};
@@ -88,8 +88,4 @@ pub mod exports {
             m, f,
         )))
     }
-}
-
-fn _unused(m: &mut MetaM<'_>) -> Environment {
-    m.env()
 }

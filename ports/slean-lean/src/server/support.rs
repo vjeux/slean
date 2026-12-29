@@ -49,8 +49,6 @@ pub fn arg2(args: Vec<Obj>) -> (Obj, Obj) {
     )
 }
 
-fn _value<T: Value>(_: T) {}
-
 /// The declarations of `lctx` in order (`for decl in lctx`: `lctx.decls`, the `none`s of
 /// deleted ones skipped).
 pub fn lctx_decls(

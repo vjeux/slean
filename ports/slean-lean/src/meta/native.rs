@@ -11,7 +11,6 @@ use crate::core::rt::views::*;
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
-use lean_obj::Obj;
 use lean_types::lean::declaration::{
     AxiomVal, ConstantVal, Declaration, DefinitionSafety, DefinitionVal, ReducibilityHints,
 };
@@ -217,5 +216,3 @@ pub mod exports {
         super::native_eq_true(m, &tactic_name, &e, axiom_decl_range.get().cloned())
     }
 }
-
-fn _unused(_: Obj) {}

@@ -8,7 +8,6 @@ use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LeanLazy, Nat, Obj, Value};
-use lean_types::List;
 use lean_types::init::meta_types::TransparencyMode;
 use lean_types::init::prelude::Name;
 use lean_types::lean::attributes::TagAttribute;
@@ -334,6 +333,3 @@ pub fn infer_def_eq_attr(m: &mut MetaM<'_>, decl_name: Name) -> MetaResult<()> {
         )
     })
 }
-
-#[allow(unused)]
-fn _unused(_: List<Obj>) {}

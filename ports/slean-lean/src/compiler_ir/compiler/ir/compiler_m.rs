@@ -599,10 +599,6 @@ pub fn get_ir_extra_const_names(
     )
 }
 
-fn _unused(n: &Name) -> bool {
-    matches!(n.view(), NameView::Anonymous)
-}
-
 names! {
     LEAN_IR_DECL_MAP_EXT = "Lean.IR.declMapExt";
     ALL = "all";

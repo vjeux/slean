@@ -6,8 +6,8 @@
 
 use crate::core::rt::names::name;
 use crate::elab::declaration::components;
-use lean_obj::{LArray, LString, Obj};
-use lean_types::init::prelude::{Name, NameView, Syntax};
+use lean_obj::{LString, Obj};
+use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::linter::init::LinterOptions;
 use lean_types::lean::message::MessageData;
@@ -280,9 +280,5 @@ pub mod entries {
     )]
     pub fn lam_1(m: &mut CommandM<'_>, _f: Obj, stx: Obj) -> R<Obj> {
         super::run(m, &Syntax::from_obj(stx)).map(|()| Obj::boxed(0))
-    }
-    fn _a(a: LArray<Obj>, n: NameView<'_>) -> LArray<Obj> {
-        let _ = n;
-        a
     }
 }

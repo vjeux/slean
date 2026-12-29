@@ -490,8 +490,4 @@ pub mod exports {
         crate::tactic::init_ports();
         super::eval_solve_by_elim(t, &stx)
     }
-
-    fn _obj(o: Obj) -> Obj {
-        o
-    }
 }
