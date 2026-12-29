@@ -334,7 +334,6 @@ slean-ir	jit::plugin	LED	lock	process	what the process's libraries run by the na
 slean-ir	jit::quick_batches	B	lock	process	batches compiled quickly, by function, each compiling again in its own environment (another environment's function only misses its upgrade)
 slean-ir	jit::rc_helpers	H	once	immutable	the runtime's reference-count helpers' addresses, read once
 slean-ir	jit::refused_symbol	C	lock	process	symbols the JIT refused, the process's machinery
-slean-ir	jit::register_win_unwind	SLABS	lock	process	Windows unwind tables of compiled code, kept for the process's life
 slean-ir	jit::tier2_runs	T	once	immutable	a tuning value read once from the process environment or configuration, before any session
 slean-ir	packobj::PackSrc::open	PACKS	static	process	the packs open for reading IR, kept while used and a few after (spec 015 FR55's open cache), the process's machinery
 slean-ir	packobj::as_run	LIBRARY	once	immutable	the pack of the toolchain's own library, for how many constructors its types have (spec 015 FR40): the same file whatever ran before
