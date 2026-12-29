@@ -101,6 +101,7 @@ mod mathlib_edits;
 mod merge_lines;
 mod module_ab;
 mod module_init;
+mod moved_numbers;
 mod mutant_fuzz;
 mod new_toolchain;
 mod one_answer;
@@ -242,6 +243,7 @@ fn usage() -> String {
         lsp_diff::USAGE,
         mutant_fuzz::USAGE,
         incr_check::USAGE,
+        moved_numbers::USAGE,
         ide_smoke::USAGE,
         module_ab::USAGE,
         alike::USAGE,
@@ -325,6 +327,7 @@ const ACTING: &[&str] = &[
     "small-modules-over-mathlib",
     "whole-mathlib",
     "module-ab",
+    "moved-numbers",
     "alike",
     "parallel-places",
     "pre-push",
@@ -530,6 +533,7 @@ fn main() {
         Some("lsp-diff") => lsp_diff::run_cmd(args),
         Some("mutant-fuzz") => mutant_fuzz::run_cmd(args),
         Some("incr-check") => incr_check::run_cmd(args),
+        Some("moved-numbers") => moved_numbers::run_cmd(args),
         Some("module-ab") => module_ab::run_cmd(args),
         Some("alike") => alike::run_cmd(args),
         Some("lsp-open") => lsp_replay::open_cmd(args),

@@ -585,6 +585,7 @@ pub(crate) const TABLE: Table = &[
     ("lsp-wait", Tool),
     ("merge-lines", Tool),
     ("module-ab", Tool),
+    ("moved-numbers", Tool),
     ("pack-convert", Tool),
     ("pack-package", Tool),
     ("pack-stats", Tool),
