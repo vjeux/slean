@@ -163,6 +163,7 @@ lean_obj::lean_ports! {
     module "Lean.Meta.Tactic.Grind.Inv";
     module "Lean.Meta.Tactic.Grind.LawfulEqCmp";
     module "Lean.Meta.Tactic.Grind.MarkAccessible";
+    module "Lean.Meta.Tactic.Grind.MarkNestedSubsingletons";
     module "Lean.Meta.Tactic.Grind.Order.OrderM";
     module "Lean.Meta.Tactic.Grind.Order.StructId";
     module "Lean.Meta.Tactic.Grind.Proj";
