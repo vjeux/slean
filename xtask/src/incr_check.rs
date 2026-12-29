@@ -250,7 +250,8 @@ impl Claimed {
                     && (read.starts_with("Consts ") || r[2].as_str() == Some(name.as_str()))
             }
             Claimed::State(name) => {
-                read.starts_with("Ext ") && r[2].as_str() == Some(name.as_str())
+                let of_a_state = read.starts_with("Ext ") || read.starts_with("OwnExt ");
+                of_a_state && r[2].as_str() == Some(name.as_str())
             }
             Claimed::Outside => read == "Volatile" || read.starts_with("IoFile "),
             Claimed::Place => ["Byte", "Position", "Label", "Volatile"].contains(&read),

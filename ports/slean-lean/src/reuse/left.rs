@@ -312,6 +312,8 @@ pub(super) struct Compared {
     pub added: [Vec<Name>; 2],
     /// Whether the two did that in another order, which who goes through all of them sees.
     pub reordered: bool,
+    /// Whether the constants on their own branch are others, or came in another order there.
+    pub own_set: bool,
     pub changed: Vec<Otherwise>,
     /// Extensions whose states a constant left otherwise on the branch that it was made on, each with the constant.
     pub branches: HashSet<(Fp, Fp)>,
@@ -397,6 +399,7 @@ impl Constants<'_> {
         let name = |c: &AsyncConst| c.const_info().name().clone();
         let names = [&x, &y].map(|all| all.iter().map(name).collect::<Vec<_>>());
         self.found.reordered |= names[0] != names[1];
+        self.found.own_set |= !nested && names[0] != names[1];
         for now in &y {
             if let Some(was) = async_consts_find(was, now.const_info().name()) {
                 self.one(side, [was, now], nested);

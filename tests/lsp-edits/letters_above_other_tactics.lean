@@ -110,7 +110,7 @@ end
 theorem last (a b : Nat) (h : a = b) : f a = f b := by
   simp [h]
 #print axioms last
--- lsp-edits: next version
+-- lsp-edits: next version, spliced 7
 -- spec 043 FR37, FR24: letters that are typed above other tactics. Where they don't parse, the parser gives up in the middle of a line further down, and the
 -- next command begins there: `variable`, whose binders move with it. What stands below is given back, and a variable's name still leads to its binder.
 def f (n : Nat) : Nat := n
@@ -148,7 +148,7 @@ end
 theorem last (a b : Nat) (h : a = b) : f a = f b := by
   simp [h]
 #print axioms last
--- lsp-edits: next version
+-- lsp-edits: next version, spliced 7
 -- spec 043 FR37, FR24: letters that are typed above other tactics. Where they don't parse, the parser gives up in the middle of a line further down, and the
 -- next command begins there: `variable`, whose binders move with it. What stands below is given back, and a variable's name still leads to its binder.
 def f (n : Nat) : Nat := n

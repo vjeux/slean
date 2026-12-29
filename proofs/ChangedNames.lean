@@ -160,7 +160,7 @@ Who gets at what an environment has of its imports, each with its question, and 
 | the same: a program is given a state whole | `ports/slean-lean/src/env/environment.rs` `given_whole` | `a92404db` |
 | `all`: a table of Lean's with a function of a program's | `ports/slean-lean/src/env/environment.rs` `is_a_program_s` | `9360312f` |
 | `space`, answered | `ports/slean-lean/src/env/namespace.rs` `is_namespace_ref` | `235bece7` |
-| `place` | `ports/slean-lean/src/env/env_extension.rs` `map_find_with` | `6bf7c6ae` |
+| `place` | `ports/slean-lean/src/env/env_extension.rs` `map_find_with` | `9ef45d1a` |
 | `name`: how many functions of a name a module has | `ports/slean-lean/src/compiler_ir/compiler/ir/compiler_m.rs` `count_functions` | `c2f13ac0` |
 | the same: one | `ports/slean-lean/src/compiler_ir/compiler/ir/compiler_m.rs` `decl_of_entries` | `6ef8a66b` |
 | `all`: the files of a module, for a name that two have | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::on_disk` | `f66994d8` |
@@ -171,13 +171,13 @@ Who gets at what an environment has of its imports, each with its question, and 
 | `name`: an entry of the module that has the name; nobody else has one | `ports/slean-lean/src/env/environment.rs` `module_entries_for_names` | `522c8892` |
 | `name`: an entry of the module that has the name; nobody else has one | `ports/slean-lean/src/env/environment.rs` `module_ir_entries_for_names` | `1dde60ad` |
 | `name`: an entry of the module that has the name; nobody else has one | `ports/slean-lean/src/env/env_extension.rs` `module_entries` | `d98f2d68` |
-| `name`: an entry of the module that has the name; nobody else has one | `ports/slean-lean/src/env/env_extension.rs` `is_tagged_ref` | `ca02f556` |
+| `name`: an entry of the module that has the name; nobody else has one | `ports/slean-lean/src/env/env_extension.rs` `is_tagged_ref` | `21f1e2d7` |
 | `name`: an entry of the module that has the name; nobody else has one | `ports/slean-lean/src/env/attributes.rs` `module_entries_at` | `d3bf55cf` |
 | `name`: an entry of the module that has the name; nobody else has one | `ports/slean-lean/src/env/reducibility_attrs.rs` `reducibility_status_in` | `5cbefbde` |
-| `name`: an entry of the module that has the name; nobody else has one | `ports/slean-lean/src/env/reducibility_attrs.rs` `get_reducibility_status_core_uncached` | `7fa18002` |
+| `name`: an entry of the module that has the name; nobody else has one | `ports/slean-lean/src/env/reducibility_attrs.rs` `get_reducibility_status_core_uncached` | `48c45dee` |
 | `name`: an entry of the module that has the name; nobody else has one | `ports/slean-lean/src/env/structure.rs` `structure_info` | `615e700f` |
 | `name`: an entry of the module that has the name; nobody else has one | `ports/slean-lean/src/meta/completion_name.rs` `is_recursive_definition_in` | `08fc2999` |
-| `name`: an entry of the module that has the name; nobody else has one | `ports/slean-lean/src/compiler/lcnf/basic_ports.rs` `find_ext_entry_q` | `3d421039` |
+| `name`: an entry of the module that has the name; nobody else has one | `ports/slean-lean/src/compiler/lcnf/basic_ports.rs` `find_ext_entry_q` | `24eb1eba` |
 | `name`: an entry of the module that has the name; nobody else has one | `ports/slean-lean/src/compiler/lcnf/phase_ext.rs` `find_entry_native` | `afa9df27` |
 | `name`: an entry of the module that has the name; nobody else has one | `ports/slean-lean/src/env/collect_axioms.rs` `exported_find_q` | `5f5f10d8` |
 | `name`: an entry of the module that has the name; nobody else has one | `ports/slean-lean/src/env/collect_axioms.rs` `find_in` | `e0ba0123` |
@@ -239,6 +239,7 @@ Who gets at what an environment has of its imports, each with its question, and 
 | the file's own constants | `ports/slean-lean/src/server/snapshot_rpc/proof_state.rs` `proof_axioms` | `fa92d45e` |
 | the file's own constants | `ports/slean-lean/src/env/module_data.rs` `fold_stage2` | `9b06a042` |
 | the file's own constants | `ports/slean-kernel-lean/src/environment.rs` `insert` | `1945793c` |
+| the file's own constants | `ports/slean-kernel-lean/src/environment.rs` `without_constant` | `fd223900` |
 | which object it is, or whether it has any constant | `ports/slean-kernel-lean/src/environment.rs` `Imports::imports_identity` | `614029d6` |
 | which object it is, or whether it has any constant | `ports/slean-kernel-lean/src/environment.rs` `Imports::with_constants` | `c1dcfcb4` |
 | which object it is, or whether it has any constant | `ports/slean-kernel-lean/src/environment.rs` `Environment::constants` | `223d9f9b` |

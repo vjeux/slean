@@ -289,7 +289,7 @@ pub fn changes(
         ..Changed::default()
     };
     let (mut beyond_proofs, mut definition) = (None, None);
-    let mut ranges: Vec<Name> = Vec::new();
+    let (mut ranges, mut maps) = (Vec::new(), Vec::new());
     let (oenv, nenv) = (was.env, now.env);
     let mut parts = super::left::Parts::default();
     let compared = super::left::compared(before.env(), [oenv, nenv], &mut parts)?;
@@ -338,13 +338,23 @@ pub fn changes(
             beyond(&c.name, c.part, c.theorem);
         }
     }
-    // (one that's there no more, or only now)
+    // (one that's there no more, or only now: a proof's, on its branch)
+    let user_name =
+        |n: &Name| lean_types::names::kept(&crate::env::environment::private_to_user_name(n));
+    let own_names: Vec<_> = old_names.iter().chain(&new_names).map(user_name).collect();
+    let is_under_one = |n: &Name| {
+        let n = user_name(n);
+        own_names.iter().any(|own| own.is_prefix_of(&n))
+    };
     for (here, there) in [(&own_old, &own_new), (&own_new, &own_old)] {
         here.added_since(there, |n, _| {
             let fp = keyed::name_fp(n);
             if there.find(n).is_none() && !old_set.contains(&fp) && !new_set.contains(&fp) {
                 changed.names.insert(fp, lean_types::names::kept(n));
                 changed.constant(fp, ConstPart::Exists);
+                if !is_under_one(n) {
+                    changed.nested.insert(fp);
+                }
             }
         });
     }
@@ -402,7 +412,24 @@ pub fn changes(
         let keys = declarations
             .as_ref()
             .map(|all| all.iter().map(keyed::name_fp).collect());
-        changed.extension(ext_fp, keys.or(is(MOD_USES).then(HashSet::new)));
+        // (the first is the file's branch, on which the later commands go on, the second what the kernel has)
+        let [own, checked] = [0, 1].map(|i| pairs().nth(i));
+        if !own.is_none_or(alike) {
+            let own_keys = own
+                .and_then(of)
+                .map(|n| n.iter().map(keyed::name_fp).collect());
+            let own_keys = own_keys.or(is(MOD_USES).then(HashSet::new));
+            changed.own_exts.insert(ext_fp, own_keys);
+        } else if let Some(names) = declarations.as_ref().filter(|_| is_a_name_map(ext_fp)) {
+            maps.push((ext_fp, idx, names.clone()));
+        }
+        let uses = || {
+            let (Some((Some(a), Some(b))), Some((Some(c), Some(d)))) = (own, checked) else {
+                return None;
+            };
+            crate::env::extra_mod_uses::noted_otherwise([a, b], [c, d])
+        };
+        changed.extension(ext_fp, keys.or_else(|| is(MOD_USES).then(uses).flatten()));
         if is(RANGES) {
             ranges = declarations.ok_or("what declRangeExt has of the imports changed")?;
         }
@@ -419,7 +446,9 @@ pub fn changes(
         quot_diff: oq.symmetric_difference(&nq).cloned().collect(),
         names_moved,
         counts_moved: compared.counts_moved,
+        own_set: compared.own_set,
         ranges,
+        maps,
         beyond_proofs,
         definition,
     })
@@ -437,8 +466,13 @@ pub struct Effects {
     /// What Lean counts in the environment is another number now ([`left`](super::left)). A program that reads one
     /// of these has made a volatile read; but the later commands' states count on from them.
     pub counts_moved: bool,
+    /// Whether the constants on its own branch are others now, or in another order: not those alone that a proof made on a branch of its own.
+    pub own_set: bool,
     /// The declarations whose ranges it changed.
     pub ranges: Vec<Name>,
+    /// Extensions that know something of each declaration and are otherwise in the kernel's environment alone, by their keys and indices, with the
+    /// declarations.
+    pub maps: Vec<(Fp, usize, Vec<Name>)>,
     /// The first constant of which more than its proof is another now, and the part. Lean keeps what it works out from
     /// a definition, the instances it finds and the definition's equations, for commands that never look at the
     /// definition: no recording says that they depend on it (spec 043 FR6). The constants that a proof's own task
@@ -460,7 +494,7 @@ pub fn format_neutral(name: &names::Name) -> bool {
     const NEUTRAL: [NameLit; 7] = [
         RANGES,
         MOD_USES,
-        name!("_private.Lean.OriginalConstKind.0.Lean.privateConstKindsExt"),
+        CONST_KINDS,
         name!("Lean.defeqAttr"),
         name!("Lean.backwardDefeqAttr"),
         name!("reducibilityCore"),
@@ -502,9 +536,13 @@ pub const RANGES: NameLit = name!("Lean.declRangeExt");
 /// A file's plain documentation, whose places an edit moves too.
 pub const MODULE_DOCS: NameLit = name!("_private.Lean.DocString.Extension.0.Lean.moduleDocExt");
 
-/// The modules that a file uses beyond what its imports say of it, for the `.olean`. Elaboration asks for one of them to add none twice,
-/// and slean knows what it would have added after an edit (`patch_dedup_list`), so its question is no key that an edit changes. Who
-/// asks for all of them, or says in a trace which one it adds, does read them.
+/// Of which kind a constant was declared, where a module exports it as another.
+const CONST_KINDS: NameLit = name!("_private.Lean.OriginalConstKind.0.Lean.privateConstKindsExt");
+
+/// The modules that a file uses beyond what its imports say of it, for the `.olean`. Elaboration asks its own branch for one of them to add none twice,
+/// and slean knows what it would have added after an edit (`patch_dedup_list`), so that question is no key that an edit changes. Who
+/// asks for all of them, or says in a trace which one it adds, does read them; and what's worked out for a constant asks the kernel's environment, which has what a proof
+/// noted, too (`noted_otherwise`).
 pub const MOD_USES: NameLit = name!("_private.Lean.ExtraModUses.0.Lean.extraModUses");
 
 /// Whether report text shows names a name generator made: metavariables (`?m.5`, `?u.3`),
@@ -658,6 +696,11 @@ pub fn text_hint(text: &str, cmd: &CommandParsedSnapshot) -> Option<u64> {
 /// that the proof makes. (Below an edit of anything but a proof every command is elaborated again.)
 const BY_DECLARATION: &[(NameLit, &[usize], bool)] = &[
     (RANGES, &[1], false),
+    (CONST_KINDS, &[1], false),
+    // (what is worked out for a constant, by the name of what came out: `f.eq_1`, `f.congr_simp`)
+    (name!("Lean.defeqAttr"), &[1], false),
+    (name!("Lean.backwardDefeqAttr"), &[1], false),
+    (name!("Lean.Meta.congrKindsExt"), &[1], false),
     (name!("reducibilityCore"), &[1], false),
     (name!("Lean.Compiler.inlineAttrs"), &[1], false),
     (name!("Lean.Meta.matcherLikeExt"), &[1, 1], false),
@@ -667,6 +710,15 @@ const BY_DECLARATION: &[(NameLit, &[usize], bool)] = &[
         true,
     ),
 ];
+
+/// Whether all of the state of `ext`, one of [`BY_DECLARATION`], is a map or a set by the name.
+fn is_a_name_map(ext: Fp) -> bool {
+    let is = |lit| ext == keyed::ext_fp(&lean_types::names::of(lit));
+    let whole = BY_DECLARATION
+        .iter()
+        .filter(|(_, path, hashed)| *path == [1] && !hashed);
+    whole.into_iter().any(|(name, ..)| is(*name))
+}
 
 /// What a state of the extension `ext`, one of [`BY_DECLARATION`], has of the imports, and what it knows of each of the file's declarations.
 /// `None` where it's another extension's, or has another form.

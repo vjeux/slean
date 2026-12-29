@@ -21,6 +21,7 @@
 //! text ([`crate::reuse::rebase`]) and each one's state is patched, not only the last one's, since
 //! the next version continues from them.
 
+use crate::env::extra_mod_uses::noted_since;
 use crate::reuse::rebase::Rebase;
 use crate::reuse::shift::{LOST, Said, Shift};
 use crate::reuse::{fast, lean as rl};
@@ -39,7 +40,7 @@ use lean_types::lean::message::{BaseMessage, MessageData};
 use lean_types::prelude::*;
 use slean_base::names::{self, NameLit};
 use slean_base::sync::Mutex;
-use slean_record::{CollectedCommand, Read, Recording};
+use slean_record::{CollectedCommand, Fp, Read, Recording};
 use slean_rt::observe::Effect;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
@@ -733,7 +734,9 @@ fn splice(
     if effects.names_moved {
         return Err("a name generator moved (later auxiliary names would differ)".into());
     }
-    if changed.const_set {
+    // (What a proof made on a branch of its own is in the kernel's environment, and nobody below has it on his: the editor's states get
+    // it and lose it. A build writes all that's there into its file, in an order that isn't known here.)
+    if effects.own_set || (changed.const_set && a.lsp.is_none()) {
         return Err("the set of constants or their order changed".into());
     }
     if effects.counts_moved {
@@ -742,17 +745,60 @@ fn splice(
     if let Some((name, part)) = &effects.beyond_proofs {
         return Err(format!("{name}'s {part:?} changed"));
     }
+    // The constants the edited commands added, the auxiliary ones their proofs' tasks added
+    // included (`omega`'s `t._proof_1_1`, which the generations of the main environment do not
+    // list): the same names in both runs but for what a proof made on its branch, or the later commands are not given back.
+    let base_gen = oc.state_before(i).env().const_gen().clone();
+    let local = |s: &CmdState| crate::env::environment::local_constant_names(s.env());
+    let base = local(&oc.state_before(i));
+    let added = |s: &CmdState| -> BTreeMap<names::Name, Name> {
+        let local = local(s).into_iter();
+        local.filter(|(k, _)| !base.contains_key(k)).collect()
+    };
+    let (old_added, new_added) = (added(&oc.state_before(j)), added(new_state));
+    // (what one of the two runs made alone, a proof on its branch, and which of it somebody below made, too)
+    let alone = |of: &BTreeMap<names::Name, Name>, there: &BTreeMap<names::Name, Name>| {
+        let alone = of.iter().filter(|(k, _)| !there.contains_key(*k));
+        alone.map(|(_, n)| n.clone()).collect::<Vec<_>>()
+    };
+    let gone = alone(&old_added, &new_added);
+    let one_s = [&gone[..], &alone(&new_added, &old_added)].concat();
+    if a.lsp.is_none() && !one_s.is_empty() {
+        return Err(
+            "the edited commands' declarations differ (an auxiliary one added or removed)".into(),
+        );
+    }
+    let below = crate::env::environment::MadeBelow::of(
+        oc.state_before(j).env(),
+        oc.state_after(last - 1).env(),
+        &one_s,
+    );
     // The first later command to elaborate again (FR1): one that read what the edited commands
     // changed, or whose reads are not known, or that its new place in the text changes; and the end
     // of the input at the latest, whose module linters are given every command's syntax. A command
     // whose linters alone did is given back, and they run again (FR21).
     let opts = crate::elab::command::options_of(new_state);
-    let conflict = |r: &Recording, again: &HashSet<Read>| match r {
+    let [ranges_key, uses_key] =
+        [rl::RANGES, rl::MOD_USES].map(|n| slean_record::keyed::ext_fp(&lean_types::names::of(n)));
+    // (A module's use that a command in between noted is noted there in either run.)
+    let uses_before = |at: usize| {
+        let idx = index_of(rl::MOD_USES).ok()?;
+        let before = oc.state_before(at);
+        before.env().checked().get().extensions().get(idx).cloned()
+    };
+    let is_noted = |at: usize, read: &Read| match *read {
+        Read::ExtKey { ext, key } if ext == uses_key => {
+            let of = uses_before(j).zip(uses_before(at));
+            of.is_some_and(|(old, new)| noted_since(&old, &new).contains(&Some(key)))
+        }
+        _ => false,
+    };
+    let conflict = |at: usize, r: &Recording, again: &HashSet<Read>| match r {
         _ if r.is_volatile() => Some("made a volatile read".into()),
         _ if r.reads.iter().any(|(read, _)| again.contains(read)) => {
             Some("read a global reference that linters before it write again".into())
         }
-        _ => fast::conflict_of_part(r, changed),
+        _ => fast::conflict_of_part(r, changed, |read| is_noted(at, read)),
     };
     let looked = rl::Looked {
         moved: changed.moved,
@@ -762,11 +808,11 @@ fn splice(
     let given_back = |at: usize, again: &HashSet<Read>| -> Result<_, String> {
         let rec = a.recs.get(&(spans[at].0 as u64));
         let rec = rec.ok_or("was not recorded")?;
-        if let Some(why) = conflict(rec, again) {
+        if let Some(why) = conflict(at, rec, again) {
             return Err(why);
         }
         let linted = rec.linters.as_ref();
-        let lint = linted.and_then(|l| conflict(&l.rec, again).map(|why| (l, why)));
+        let lint = linted.and_then(|l| conflict(at, &l.rec, again).map(|why| (l, why)));
         if let Some((l, why)) = &lint
             && (l.in_its_cells || before_linters(&oc.state_after(at), &*l.from).is_none())
         {
@@ -832,32 +878,15 @@ fn splice(
         }
     }
     // The extensions the patch can apply: the declarations' ranges, by their keys, and the modules that the file uses.
-    let [ranges_key, uses_key] =
-        [rl::RANGES, rl::MOD_USES].map(|n| slean_record::keyed::ext_fp(&lean_types::names::of(n)));
+    let in_maps = |ext: &Fp| a.lsp.is_some() && effects.maps.iter().any(|(e, ..)| e == ext);
     for ext in changed.exts.keys() {
-        if ![ranges_key, uses_key].contains(ext) {
+        if ![ranges_key, uses_key].contains(ext) && !in_maps(ext) {
             let name = changed.names.get(ext).cloned().unwrap_or_default();
             return Err(format!("the extension {name} changed"));
         }
     }
-    // The constants the edited commands added, the auxiliary ones their proofs' tasks added
-    // included (`omega`'s `t._proof_1_1`, which the generations of the main environment do not
-    // list): the same names in both runs, or the later commands are not given back.
-    let base_gen = oc.state_before(i).env().const_gen().clone();
-    let local = |s: &CmdState| crate::env::environment::local_constant_names(s.env());
-    let base = local(&oc.state_before(i));
-    let added = |s: &CmdState| -> BTreeMap<names::Name, Name> {
-        let local = local(s).into_iter();
-        local.filter(|(k, _)| !base.contains_key(k)).collect()
-    };
-    let (old_added, new_added) = (added(&oc.state_before(j)), added(new_state));
-    if old_added.keys().ne(new_added.keys()) {
-        return Err(
-            "the edited commands' declarations differ (an auxiliary one added or removed)".into(),
-        );
-    }
     let mut names = rl::added_after(new_state.env(), &base_gen);
-    for n in new_added.values() {
+    for n in new_added.values().chain(&gone) {
         if !names.contains(n) {
             names.push(n.clone());
         }
@@ -922,8 +951,18 @@ fn splice(
             env.clone(),
             new_state.env(),
             &names,
+            &below,
             &lists,
         )?;
+        for (_, idx, names) in &effects.maps {
+            env = crate::env::environment::replace_checked_map_keys(
+                env,
+                new_state.env(),
+                *idx,
+                names,
+                &below,
+            )?;
+        }
         env = ranges(env)?;
         // The later commands' module documentation, moved by the edit's lines.
         if !shift.is_none() {

@@ -582,6 +582,20 @@ pub fn add_constant(
     }
 }
 
+/// `env` without the constant `n`, which nothing that it has was made with: what a proof made for itself, which another proof in its place doesn't
+/// make (spec 043 FR3). Whoever is left was checked, and all that a check asks for is in its command's recording: a command that asked for `n` and
+/// didn't make it is elaborated again, and what it added isn't here.
+pub fn without_constant(env: KernelEnvironment, n: &Name) -> KernelEnvironment {
+    crate::initialize();
+    let own = Environment::of(env.clone().into_obj()).map(|e| e.own().clone());
+    let env = env.update_constants_unrecorded(|cs| cs.erase(n));
+    // (else the kernel says so when it is asked about that environment)
+    if let Ok(own) = own {
+        records::note(&env, own.without(&crate::names::says(n)));
+    }
+    env
+}
+
 /// `env` with the constant `info`, which the kernel checked in another process: a REPL's pickle has none that it didn't (spec 034).
 pub fn add_checked_before(env: KernelEnvironment, info: ConstantInfo) -> KernelEnvironment {
     crate::initialize();

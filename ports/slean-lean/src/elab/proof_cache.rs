@@ -335,7 +335,12 @@ fn read_kept(r: &slean_record::Read) -> Option<bool> {
         | Read::ExtKey { .. }
         | Read::Branch { .. }
         | Read::Realized { .. }
-        | Read::Const { .. } => Some(true),
+        | Read::Const { .. }
+        | Read::OwnConst { .. }
+        | Read::Checked { .. }
+        | Read::OwnExt { .. }
+        | Read::OwnExtKey { .. }
+        | Read::OwnBranch { .. } => Some(true),
         _ => None,
     }
 }

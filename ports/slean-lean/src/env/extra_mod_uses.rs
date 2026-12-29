@@ -165,7 +165,7 @@ pub fn record_extra_mod_use_core_in(
         false => use_key(&ext, &entry),
     };
     if let Some((ext_fp, use_fp)) = key {
-        slean_record::record_ext_key(ext_fp, use_fp);
+        slean_record::record_own_ext_key(ext_fp, use_fp);
     }
     let read_state = || simple_state_local(&ext, &env, EMPTY_SET.get().clone());
     let state = if key.is_some() {
@@ -251,10 +251,58 @@ fn use_key(ext: &Obj, entry: &ExtraModUse) -> Option<(slean_record::Fp, slean_re
     use lean_types::lean::environment::PersistentEnvExtensionApi;
     let pext = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext);
     let ext_fp = crate::env::environment::ext_key(pext.to_env_extension());
-    let use_fp = lean_obj::graph::Walk::new(1_000)
+    Some((ext_fp, key_of(entry.as_obj())?))
+}
+
+/// What a use is known by in the records.
+fn key_of(entry: &Obj) -> Option<slean_record::Fp> {
+    lean_obj::graph::Walk::new(1_000)
         .in_memory()
-        .fingerprint(entry.as_obj())?;
-    Some((ext_fp, use_fp))
+        .fingerprint(entry)
+}
+
+/// The uses in `state`, one of `extraModUses`' states, the newest first.
+fn uses_in(state: &Obj) -> lean_types::List<Obj> {
+    use lean_types::lean::environment::{
+        PersistentEnvExtensionState, PersistentEnvExtensionStateApi as _,
+    };
+    let state = PersistentEnvExtensionState::<Obj, Obj>::cast_ref(state).state();
+    lean_types::Prod::<lean_types::List<Obj>, Obj>::cast_ref(state)
+        .fst()
+        .clone()
+}
+
+/// The uses that `new`, one of these states, has and `old` before it hadn't, by their keys (`None` for one without).
+pub(crate) fn noted_since(old: &Obj, new: &Obj) -> Vec<Option<slean_record::Fp>> {
+    let (old, new) = (uses_in(old), uses_in(new));
+    let more = new.iter().count().saturating_sub(old.iter().count());
+    new.iter().take(more).map(key_of).collect()
+}
+
+/// The kernel's environment gets the uses that `new` has and `old` hadn't, from where something was worked out for a constant (the extension's `replay?`): those
+/// that nobody noted before, a proof on its branch either. So it's asked for each.
+pub(crate) fn asks_who_noted(ext_fp: slean_record::Fp, old: &Obj, new: &Obj) {
+    for key in noted_since(old, new) {
+        match key {
+            Some(key) => slean_record::record_ext_key(ext_fp, key),
+            None => slean_record::record_ext(ext_fp),
+        }
+    }
+}
+
+/// The uses that the kernel's environment has in one of two runs alone, by their keys: `own` and `checked` are the states of the file's branch and of the
+/// kernel's environment in both. Without those that are otherwise on the file's branch, too, which are put right in what the commands below noted
+/// ([`patch_dedup_list`](crate::env::environment::patch_dedup_list)). `None` where one has no key.
+pub(crate) fn noted_otherwise(
+    own: [&Obj; 2],
+    checked: [&Obj; 2],
+) -> Option<std::collections::HashSet<slean_record::Fp>> {
+    type Keys = std::collections::HashSet<slean_record::Fp>;
+    let differ = |states: [&Obj; 2]| {
+        let keys = |s: &Obj| uses_in(s).iter().map(key_of).collect::<Option<Keys>>();
+        Some(&keys(states[0])? ^ &keys(states[1])?)
+    };
+    Some(&differ(checked)? - &differ(own)?)
 }
 
 /// `recordExtraModUseFromDecl declName isMeta`: the module the declaration is imported from

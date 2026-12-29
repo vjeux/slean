@@ -128,6 +128,17 @@ pub enum Read {
     Ext { ext: Fp },
     /// One key of an extension with keyed access.
     ExtKey { ext: Fp, key: Fp },
+    /// [`Read::Const`], asked of the branch alone that asks. A proof is made on a branch of its own, and what it adds there (lemmas, what was
+    /// worked out for another constant, extensions' entries) the commands below don't have on theirs, though the kernel's environment has it.
+    OwnConst { name: Fp, part: ConstPart },
+    /// [`Read::Ext`] of that branch.
+    OwnExt { ext: Fp },
+    /// [`Read::ExtKey`] of that branch.
+    OwnExtKey { ext: Fp, key: Fp },
+    /// [`Read::Branch`] of a constant that the asking branch has itself.
+    OwnBranch { ext: Fp, of: Fp },
+    /// A constant that the kernel asked for, and that the branch hasn't itself that it checks something for ([`for_a_branch`]).
+    Checked { name: Fp, part: ConstPart },
     /// A whole extension's state as the constant `of` left it on the branch that it was made on: Lean keeps the states there with the
     /// constant.
     Branch { ext: Fp, of: Fp },
@@ -244,6 +255,11 @@ impl Read {
             Read::Byte => put(16, &[]),
             Read::Label => put(17, &[]),
             Read::Branch { ext, of } => put(18, &[ext, of]),
+            Read::OwnConst { name, part } => put(19, &[name, part as u128]),
+            Read::OwnExt { ext } => put(20, &[ext]),
+            Read::OwnExtKey { ext, key } => put(21, &[ext, key]),
+            Read::Checked { name, part } => put(22, &[name, part as u128]),
+            Read::OwnBranch { ext, of } => put(23, &[ext, of]),
         }
     }
 }
@@ -297,6 +313,23 @@ impl Read {
             16 => Read::Byte,
             17 => Read::Label,
             18 => Read::Branch {
+                ext: field()?,
+                of: field()?,
+            },
+            19 => Read::OwnConst {
+                name: field()?,
+                part: ConstPart::of(field()?)?,
+            },
+            20 => Read::OwnExt { ext: field()? },
+            21 => Read::OwnExtKey {
+                ext: field()?,
+                key: field()?,
+            },
+            22 => Read::Checked {
+                name: field()?,
+                part: ConstPart::of(field()?)?,
+            },
+            23 => Read::OwnBranch {
                 ext: field()?,
                 of: field()?,
             },
@@ -486,11 +519,15 @@ struct FrameState {
     given: Vec<Arc<Noted>>,
 }
 
-/// A recording frame, with its number and the works in progress whose reads are noted beside it, the outermost first.
+/// A recording frame, with its number and the works in progress whose reads are noted beside it, the outermost first; and while the
+/// kernel works for a branch, that one ([`for_a_branch`]).
 /// Cloning shares the frame, also across threads (for tasks spawned inside the query, which the runtime makes current on
 /// their worker thread).
 #[derive(Clone)]
-pub struct Frame(Arc<Mutex<FrameState>>, u64, Vec<Work>);
+pub struct Frame(Arc<Mutex<FrameState>>, u64, Vec<Work>, Option<Branch>);
+
+/// Whether a branch of the environment has a constant itself, which it's given as its owner names it.
+pub type Branch = Arc<dyn Fn(&dyn std::any::Any) -> bool + Send + Sync>;
 
 /// Work on a value that other commands are given too ([`noting`]), while something of it runs.
 #[derive(Clone)]
@@ -635,7 +672,7 @@ impl Frame {
             stands: None,
             given: Vec::new(),
         };
-        Frame(Arc::new(Mutex::new(state)), new_number(), Vec::new())
+        Frame(Arc::new(Mutex::new(state)), new_number(), Vec::new(), None)
     }
 
     /// The frame of a command recorded before as `rec` (its linters aside), under the number it had.
@@ -658,7 +695,7 @@ impl Frame {
         st.entries.clone_from(&rec.entries);
         st.key_writes.clone_from(&rec.key_writes);
         drop(st);
-        Frame(frame.0, rec.frame, Vec::new())
+        Frame(frame.0, rec.frame, Vec::new(), None)
     }
 
     /// Whether nothing can record into the frame any more: only one holds it, and its linters'.
@@ -745,6 +782,15 @@ pub fn with_frame<T>(frame: Frame, f: impl FnOnce() -> T) -> T {
     }
     let _pop = Pop;
     f()
+}
+
+/// `f`, in which the kernel checks something for the branch `of`: what it asks for and that branch has itself counts as asked of the branch
+/// ([`record_checked`]). (`None` where nothing is recorded.)
+pub fn for_a_branch<T>(of: Option<Branch>, f: impl FnOnce() -> T) -> T {
+    match current_frame().filter(|_| of.is_some()) {
+        Some(frame) => with_frame(Frame(frame.0, frame.1, frame.2, of), f),
+        None => f(),
+    }
 }
 
 /// The frame current on this thread, if any (for runtime tasks to inherit).
@@ -1267,6 +1313,14 @@ pub fn record_ext(ext: Fp) {
     }
 }
 
+/// [`record_ext`] of the state that the branch has that asks ([`Read::OwnExt`]).
+pub fn record_own_ext(ext: Fp) {
+    if active() {
+        trace_whole_read(ext);
+        record_with(Read::OwnExt { ext }, || ext_version(ext));
+    }
+}
+
 /// `SLEAN_TUNE=record-trace-ext=<extension name>` (with `SLEAN_DEBUG=record-names`): prints where each
 /// recorded whole read of that extension comes from, to find reads a key would make precise.
 fn trace_whole_read(ext: Fp) {
@@ -1303,12 +1357,23 @@ pub fn record_ext_key(ext: Fp, key: Fp) {
     }
 }
 
-/// Records a read of the extension `ext` on the constant `of`'s branch ([`Read::Branch`]), inside [`unrecorded`] too: who asks for one
+/// [`record_ext_key`] in the state that the branch has that asks ([`Read::OwnExtKey`]).
+pub fn record_own_ext_key(ext: Fp, key: Fp) {
+    if active() {
+        record_with(Read::OwnExtKey { ext, key }, || key_fp(ext, key));
+    }
+}
+
+/// Records a read of the extension `ext` on the constant `of`'s branch ([`Read::Branch`], or [`Read::OwnBranch`]), inside [`unrecorded`] too: who asks for one
 /// key alone doesn't know whose state it's looked up in.
-pub fn record_branch(ext_and_of: impl FnOnce() -> (Fp, Fp)) {
+pub fn record_branch(own: bool, ext_and_of: impl FnOnce() -> (Fp, Fp)) {
     if CURRENT.with(|c| !c.borrow().is_empty()) {
         let (ext, of) = ext_and_of();
-        record_with(Read::Branch { ext, of }, || local(of).unwrap_or(0));
+        let read = match own {
+            true => Read::OwnBranch { ext, of },
+            false => Read::Branch { ext, of },
+        };
+        record_with(read, || local(of).unwrap_or(0));
     }
 }
 
@@ -1325,10 +1390,13 @@ fn key_fp(ext: Fp, key: Fp) -> Fp {
 /// too ([`EXT_VERSIONS`]).
 pub fn current_fp(read: &Read) -> Option<Fp> {
     match *read {
-        Read::Ext { ext } => Some(ext_version(ext)),
-        Read::ExtKey { ext, key } => Some(key_fp(ext, key)),
+        Read::Ext { ext } | Read::OwnExt { ext } => Some(ext_version(ext)),
+        Read::ExtKey { ext, key } | Read::OwnExtKey { ext, key } => Some(key_fp(ext, key)),
         Read::Const { name, .. }
+        | Read::OwnConst { name, .. }
+        | Read::Checked { name, .. }
         | Read::Branch { of: name, .. }
+        | Read::OwnBranch { of: name, .. }
         | Read::Realized { for_const: name } => Some(local(name).unwrap_or(0)),
         _ => None,
     }
@@ -1577,6 +1645,27 @@ pub fn record_local(name: Fp, part: ConstPart) {
     record_with(Read::Const { name, part }, || local(name).unwrap_or(0));
 }
 
+/// [`record_local`] by the kernel, which has what every proof made on a branch of its own ([`Read::Checked`]): `constant` as the branch that it
+/// checks for names it ([`for_a_branch`]). One that this has itself is there whatever others made.
+pub fn record_checked(name: Fp, part: ConstPart, constant: &dyn std::any::Any) {
+    if !active() {
+        return;
+    }
+    let of = CURRENT.with(|c| c.borrow().last().and_then(|frame| frame.3.clone()));
+    let read = match of.is_some_and(|has| has(constant)) {
+        true => Read::OwnConst { name, part },
+        false => Read::Checked { name, part },
+    };
+    record_with(read, || local(name).unwrap_or(0));
+}
+
+/// [`record_local`] of what the branch has under the name that asks ([`Read::OwnConst`]).
+pub fn record_own(name: Fp, part: ConstPart) {
+    if active() {
+        record_with(Read::OwnConst { name, part }, || local(name).unwrap_or(0));
+    }
+}
+
 /// Records in the current frame a read of every constant the file has, each up to its `part`: the
 /// caller goes through them, or gives their map to code whose own lookups in it nothing records.
 /// Its fingerprint is none's: what the read saw is compared constant by constant (spec 031 FR99's
@@ -1808,8 +1897,13 @@ pub fn hint_text(fp: Fp) -> Option<String> {
 
 pub fn hint_of(read: &Read) -> Option<String> {
     let key = match read {
-        Read::Const { name, .. } => *name,
-        Read::Ext { ext } | Read::Branch { ext, .. } => *ext,
+        Read::Const { name, .. } | Read::OwnConst { name, .. } | Read::Checked { name, .. } => {
+            *name
+        }
+        Read::Ext { ext }
+        | Read::OwnExt { ext }
+        | Read::Branch { ext, .. }
+        | Read::OwnBranch { ext, .. } => *ext,
         _ => return None,
     };
     HINTS.with(|g| g.as_ref()?.get(&key).cloned())
@@ -2079,6 +2173,17 @@ mod encoding_tests {
             Read::Byte,
             Read::Label,
             Read::Branch { ext: 18, of: 19 },
+            Read::OwnConst {
+                name: 20,
+                part: ConstPart::Kind,
+            },
+            Read::OwnExt { ext: 21 },
+            Read::OwnExtKey { ext: 22, key: 23 },
+            Read::Checked {
+                name: 24,
+                part: ConstPart::Interface,
+            },
+            Read::OwnBranch { ext: 25, of: 26 },
         ];
         let rec = Recording {
             reads: reads
@@ -2256,6 +2361,30 @@ mod tests {
         assert_eq!(rec.reads, vec![(key, 0), (of_it, 0)]);
         assert_eq!(rec.writes, [key, Read::Ext { ext: 5 }]);
         clear_exts();
+    }
+
+    /// spec 043 FR36: a constant that the kernel asks for while it checks something for a branch counts as asked of that branch if it has the constant itself, on another
+    /// thread too; and as asked of all that the kernel has if it hasn't, or outside such a check.
+    #[test]
+    fn what_a_branch_has_itself_is_asked_of_it() {
+        let part = ConstPart::Kind;
+        let has: Branch = Arc::new(|n| n.downcast_ref::<u32>() == Some(&7));
+        let ((), rec) = recording(|| {
+            for_a_branch(Some(has), || {
+                record_checked(7, part, &7_u32);
+                let frame = current_frame().expect("a frame");
+                let other = move || with_frame(frame, || record_checked(8, part, &8_u32));
+                slean_base::thread::spawn(other).join().unwrap();
+            });
+            record_checked(9, part, &7_u32);
+        });
+        let expected = [
+            Read::OwnConst { name: 7, part },
+            Read::Checked { name: 8, part },
+            Read::Checked { name: 9, part },
+        ];
+        let reads: Vec<Read> = rec.reads.iter().map(|(read, _)| *read).collect();
+        assert_eq!(reads, expected);
     }
 
     /// spec 031 FR88: extension reads see versions; one read before a change and again behind it is one.

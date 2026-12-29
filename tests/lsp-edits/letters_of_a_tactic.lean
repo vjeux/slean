@@ -141,7 +141,7 @@ example (a : Nat) : f (f a) = a := by simp
 theorem last (a b : Nat) (h : a = b) : f a = f b := by
   simp [h]
 #print axioms last
--- lsp-edits: next version
+-- lsp-edits: next version, spliced 6
 -- spec 043 FR37: a tactic that's typed letter by letter, a bracket that's still open, and a theorem that has no proof yet. Behind each of these the parser goes on somewhere else than
 -- before, and the commands below are found again one command further down.
 def f (n : Nat) : Nat := n

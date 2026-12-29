@@ -129,11 +129,17 @@ pub(crate) fn imported(env: &LeanEnvironment, n: &Name) -> bool {
         .is_some()
 }
 
-/// Records a read of the constant `n`'s `part` when the file may have added it.
-fn record_local(env: &LeanEnvironment, n: &Name, part: ConstPart) {
+/// Records a read of the constant `n`'s `part` when the file may have added it. Whoever finds it on his own branch doesn't depend on what others made on theirs:
+/// what was worked out for another constant is there for each who asked for it. Nor does whoever doesn't find it there, unless he asks for what was worked out on
+/// other branches, too (`skip_realize` false): a proof's lemmas are found by its theorem's name alone.
+fn record_local(env: &LeanEnvironment, n: &Name, part: ConstPart, skip_realize: bool) {
     super::asked::constant(env, n);
     if slean_record::active() && !imported(env, n) {
-        slean_record::record_local(keyed::name_fp(n), part);
+        let own = |s: &Stage| Some(matches!(s, Stage::Local(_)));
+        match skip_realize || stage_read(env, n, own) == Some(true) {
+            true => slean_record::record_own(keyed::name_fp(n), part),
+            false => slean_record::record_local(keyed::name_fp(n), part),
+        }
     }
 }
 
@@ -146,10 +152,36 @@ fn record_kernel(kenv: &KernelEnvironment, n: &Name, part: ConstPart) {
     }
 }
 
-/// A read of `ext`'s state, recorded in the current frame (spec 031 FR88).
-pub(crate) fn record_state_read(ext: &EnvExtension<Obj>) {
+/// A read of `ext`'s state in the mode `mode`, for the declaration `decl`, recorded in the current frame: of all of it (spec 031 FR88), or of what
+/// it says of `decl` alone (`keyed`, spec 031 FR99).
+pub(crate) fn record_state_read(
+    ext: &impl Value,
+    env: &LeanEnvironment,
+    (mode, decl): (&AsyncMode, &Name),
+    keyed: bool,
+) {
     if slean_record::active() {
-        slean_record::record_ext(ext_key(ext));
+        let ext = ext_key(EnvExtension::<Obj>::cast_ref(ext.as_obj()));
+        match (keyed, is_own(env, mode, decl)) {
+            (false, true) => slean_record::record_own_ext(ext),
+            (false, false) => slean_record::record_ext(ext),
+            (true, true) => keyed::read_own(ext, decl),
+            (true, false) => keyed::read(ext, decl),
+        }
+    }
+}
+
+/// Whether the state of that mode for `decl` is one that `env`'s own branch has ([`state_in`]): its own, or the one that was left with a constant there. (Not
+/// what a proof left on its branch with a constant that nobody else has, nor the kernel's.)
+fn is_own(env: &LeanEnvironment, mode: &AsyncMode, decl: &Name) -> bool {
+    match mode.view() {
+        AsyncModeView::Sync => false,
+        AsyncModeView::Async { .. } => {
+            decl.as_obj().is_scalar()
+                || async_consts_find(async_consts(env), decl).is_some()
+                || base_get(env).constants_unrecorded().contains(decl)
+        }
+        _ => true,
     }
 }
 
@@ -279,7 +311,7 @@ pub fn get_state_unsafe(
     async_decl: Name,
     gen_recorded: bool,
 ) -> Obj {
-    record_state_read(ext);
+    record_state_read(ext, &env, (async_mode, &async_decl), false);
     get_state_port(ext, &env, async_mode, &async_decl, gen_recorded)
         .unwrap_or_else(|| state_panic(inst, ext, &env, gen_recorded))
 }
@@ -356,7 +388,7 @@ pub(crate) fn env_state_ref(
     async_decl: &Name,
     gen_recorded: bool,
 ) -> Obj {
-    record_state_read(ext);
+    record_state_read(ext, env, (async_mode, async_decl), false);
     get_state_port(ext, env, async_mode, async_decl, gen_recorded)
         .unwrap_or_else(|| state_panic(&Inhabited::mk(default()), ext, env, gen_recorded))
 }
@@ -437,21 +469,22 @@ fn state_in(
     if base_get(env).constants_unrecorded().contains(async_decl) {
         return at(local);
     }
-    // The states that `c` left on its own branch.
-    fn left<'c>(ext: &EnvExtension<Obj>, c: &'c AsyncConst) -> Option<&'c LArray<Obj>> {
+    // The states that `c` left on the branch that it was made on; `own`: a constant that `env`'s own branch has.
+    fn left<'c>(ext: &EnvExtension<Obj>, c: &'c AsyncConst, own: bool) -> Option<&'c LArray<Obj>> {
         let exts = c.exts_q().get()?;
-        slean_record::record_branch(|| (ext_key(ext), keyed::name_fp(c.const_info().name())));
+        let ext_and_of = || (ext_key(ext), keyed::name_fp(c.const_info().name()));
+        slean_record::record_branch(own, ext_and_of);
         Some(exts.get())
     }
     let ac = async_consts(env);
     if let Some(c) = async_consts_find(ac, async_decl) {
         match branch {
-            AsyncBranch::AsyncEnv => return at(left(ext, c).unwrap_or(local)),
+            AsyncBranch::AsyncEnv => return at(left(ext, c, true).unwrap_or(local)),
             AsyncBranch::MainEnv => {
                 if !c.is_realized() {
                     return at(local);
                 }
-                if let Some(exts) = left(ext, c) {
+                if let Some(exts) = left(ext, c, true) {
                     return at(exts);
                 }
             }
@@ -461,13 +494,13 @@ fn state_in(
         Some((c, parent)) => {
             // `parentExts?`: the parent's, or the local state at the top.
             let parent_exts = || match &parent {
-                Some(pc) => left(ext, pc),
+                Some(pc) => left(ext, pc, false),
                 None => Some(local),
             };
             let exts = match branch {
-                AsyncBranch::AsyncEnv => left(ext, &c).or_else(parent_exts),
+                AsyncBranch::AsyncEnv => left(ext, &c, false).or_else(parent_exts),
                 AsyncBranch::MainEnv => match c.is_realized() {
-                    true => left(ext, &c),
+                    true => left(ext, &c, false),
                     false => parent_exts(),
                 },
             };
@@ -477,7 +510,10 @@ fn state_in(
         }
         None => {
             let all = NameMapOf::<AsyncConst>::cast_ref(env.all_realizations().get());
-            if let Some(exts) = all.get(quick_cmp, async_decl).and_then(|c| left(ext, c)) {
+            if let Some(exts) = all
+                .get(quick_cmp, async_decl)
+                .and_then(|c| left(ext, c, false))
+            {
                 return at(exts);
             }
         }
@@ -904,7 +940,7 @@ pub(crate) fn persistent_state_ref(
     gen_recorded: bool,
 ) -> Obj {
     let e = EnvExtension::<Obj>::cast_ref(ext.to_env_extension().as_obj());
-    record_state_read(e);
+    record_state_read(e, env, (async_mode, async_decl), false);
     let s = match get_state_port(e, env, async_mode, async_decl, gen_recorded) {
         Some(s) => s,
         None => {
@@ -949,13 +985,13 @@ pub fn register_const_added(env: LeanEnvironment, n: Name) -> LeanEnvironment {
 /// `Environment.find? env n skipRealize`: a read of a local constant's body.
 #[lean_obj::lean_export("Lean.Environment.find?", boxed)]
 pub fn find_q(env: LeanEnvironment, n: Name, skip_realize: bool) -> LOption<ConstantInfo> {
-    record_local(&env, &n, ConstPart::Body);
+    record_local(&env, &n, ConstPart::Body, skip_realize);
     LOption::from_option(find_info(&env, &n, skip_realize))
 }
 /// `env.find? n skipRealize` for Rust callers (slean-meta's constant lookups): the arguments
 /// borrowed and no `Option` object, the same read recorded as [`find_q`]'s.
 pub fn find(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option<ConstantInfo> {
-    record_local(env, n, ConstPart::Body);
+    record_local(env, n, ConstPart::Body, skip_realize);
     find_info(env, n, skip_realize)
 }
 fn find_info(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option<ConstantInfo> {
@@ -1016,7 +1052,7 @@ pub fn find_async_q(
     skip_realize: bool,
 ) -> LOption<AsyncConstantInfo> {
     let found = find_async(&env, &n, skip_realize);
-    record_local(&env, &n, async_read_part(found.as_ref()));
+    record_local(&env, &n, async_read_part(found.as_ref()), skip_realize);
     LOption::from_option(found)
 }
 /// The part of a constant a `findAsync?` reads (see [`find_async_q`]).
@@ -1039,7 +1075,7 @@ pub fn find_async_info(
     skip_realize: bool,
 ) -> Option<AsyncConstantInfo> {
     let found = find_async(env, n, skip_realize);
-    record_local(env, n, async_read_part(found.as_ref()));
+    record_local(env, n, async_read_part(found.as_ref()), skip_realize);
     found
 }
 fn find_async(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option<AsyncConstantInfo> {
@@ -1052,7 +1088,7 @@ fn find_async(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option<Asy
 /// `Environment.findConstVal? env n skipRealize`: a read of a local constant's interface.
 #[lean_obj::lean_export("Lean.Environment.findConstVal?", boxed)]
 pub fn find_const_val_q(env: LeanEnvironment, n: Name, skip_realize: bool) -> LOption<ConstantVal> {
-    record_local(&env, &n, ConstPart::Interface);
+    record_local(&env, &n, ConstPart::Interface, skip_realize);
     LOption::from_option(find_const_val(&env, &n, skip_realize))
 }
 /// `env.findConstVal? n skipRealize` for Rust callers (slean-meta's `getConstVal`, behind
@@ -1063,7 +1099,7 @@ pub fn find_const_val_info(
     n: &Name,
     skip_realize: bool,
 ) -> Option<ConstantVal> {
-    record_local(env, n, ConstPart::Interface);
+    record_local(env, n, ConstPart::Interface, skip_realize);
     find_const_val(env, n, skip_realize)
 }
 /// `env.contains n skipRealize` (`(env.findAsync? n skipRealize).isSome`) for Rust callers:
@@ -1074,7 +1110,7 @@ pub fn contains_name(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> boo
 /// The `ConstantVal` of `env.find? n skipRealize`, for a caller of Lean's `getConstInfo` that reads the level parameters or the type
 /// alone: waits for a theorem's proof, as Lean does, since one that ended without a theorem leaves other ones than it stated.
 pub fn find_info_val(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option<ConstantVal> {
-    record_local(env, n, ConstPart::Interface);
+    record_local(env, n, ConstPart::Interface, skip_realize);
     let info = find_info(env, n, skip_realize)?;
     Some(crate::data::vocab::declaration::to_constant_val(&info))
 }
@@ -1177,7 +1213,7 @@ pub fn find_async_with<R>(
 ) -> R {
     let f = Once::new(f);
     let call = |c: Option<&AsyncConstantInfo>| {
-        record_local(env, n, async_read_part(c));
+        record_local(env, n, async_read_part(c), skip_realize);
         f.call(c)
     };
     if let Some(r) = stage_read(env, n, |s| match s {
@@ -1225,7 +1261,8 @@ pub fn find_async_either_with<R>(
 ) -> R {
     let f = Once::new(f);
     let call = |c: Option<AsyncOrInfo<'_>>| {
-        record_local(env, n, kind_read_part(c.as_ref().map(AsyncOrInfo::kind)));
+        let part = kind_read_part(c.as_ref().map(AsyncOrInfo::kind));
+        record_local(env, n, part, skip_realize);
         f.call(c)
     };
     if let Some(r) = stage_read(env, n, |s| match s {
@@ -1305,7 +1342,7 @@ pub fn find_const_val_with<R>(
     skip_realize: bool,
     f: impl FnOnce(Option<&ConstantVal>) -> R,
 ) -> R {
-    record_local(env, n, ConstPart::Interface);
+    record_local(env, n, ConstPart::Interface, skip_realize);
     let f = Once::new(f);
     if let Some(r) = stage_read(env, n, |s| match s {
         Stage::Imported(c) => Some(f.call(Some(constant_val_ref(c)))),
@@ -1570,7 +1607,7 @@ pub fn aci_is_unsafe(c: AsyncConstantInfo) -> bool {
     }
 }
 type NameMapOf<V> = TreeMap<Name, V>;
-fn private_to_user_name(n: &Name) -> Name {
+pub(crate) fn private_to_user_name(n: &Name) -> Name {
     crate::core::private_name::private_to_user_name(n.clone())
 }
 /// `AsyncConsts.find? aconsts declName`, borrowed from the map (the environment's objects are
@@ -2051,7 +2088,10 @@ pub fn contains(env: LeanEnvironment, n: Name, skip_realize: bool) -> bool {
 /// Records the existence read: name resolution (`containsDeclOrReserved`) asks it first.
 #[lean_obj::lean_export("Lean.Environment.containsOnBranch", boxed)]
 pub fn contains_on_branch(env: &LeanEnvironment, n: &Name) -> bool {
-    record_local(env, n, ConstPart::Kind);
+    super::asked::constant(env, n);
+    if slean_record::active() && !imported(env, n) {
+        slean_record::record_own(keyed::name_fp(n), ConstPart::Kind);
+    }
     async_consts_find(async_consts(env), n).is_some()
         || base_get(env).constants_unrecorded().contains(n)
 }
@@ -2072,7 +2112,7 @@ pub(crate) fn contains_off_branch(env: &LeanEnvironment, n: &Name) -> bool {
             _ => None,
         },
     };
-    record_local(env, n, kind_read_part(found));
+    record_local(env, n, kind_read_part(found), true);
     found.is_some()
 }
 /// `Environment.realizationEnvContains env forConst c`.
@@ -2174,7 +2214,7 @@ fn defn_height(c: &ConstantInfo) -> Option<u32> {
 /// `findAsync?` records).
 fn async_defn_height(env: &LeanEnvironment, n: &Name) -> Option<u32> {
     // The height comes from the definition's value (spec 031 FR88).
-    record_local(env, n, ConstPart::Body);
+    record_local(env, n, ConstPart::Body, false);
     if let Some(c) = map1_find_memo(env, n) {
         return defn_height(&c);
     }
@@ -2715,6 +2755,20 @@ pub fn mk_fallback_const_info(const_name: Name, kind: ConstantKind) -> ConstantI
     }
 }
 
+/// Whether `env`'s own branch has `n`, not one that a proof was made on.
+pub(crate) fn has_itself(env: &LeanEnvironment, n: &Name) -> bool {
+    async_consts_find(async_consts(env), n).is_some()
+}
+
+/// [`has_itself`], for a check that's made for `env`'s branch ([`slean_record::for_a_branch`]).
+fn constants_of_its_own(env: &LeanEnvironment) -> slean_record::Branch {
+    let env = lean_obj::Shared::new(env.clone());
+    std::sync::Arc::new(move |n| {
+        let n = n.downcast_ref::<Name>();
+        n.is_some_and(|n| has_itself(env.get(), n))
+    })
+}
+
 /// `Environment.addDeclCore env maxHeartbeats maxRecDepth decl cancelTk? doCheck`: the kernel's
 /// check (or none), then each new constant registered and added to both constant tables.
 #[lean_obj::lean_export("Lean.Environment.addDeclCore", boxed)]
@@ -2740,13 +2794,16 @@ pub fn add_decl_core(
         }
     }
     let r = if do_check {
-        lean_types::externs::lean::environment::add_decl_check(
-            env,
-            max_heartbeats,
-            max_rec_depth,
-            decl,
-            cancel_tk_q,
-        )
+        let branch = slean_record::active().then(|| constants_of_its_own(&env));
+        slean_record::for_a_branch(branch, || {
+            lean_types::externs::lean::environment::add_decl_check(
+                env,
+                max_heartbeats,
+                max_rec_depth,
+                decl,
+                cancel_tk_q,
+            )
+        })
     } else {
         lean_types::externs::lean::environment::environment_add_decl_without_checking(env, decl)
     };
@@ -6398,6 +6455,12 @@ pub fn replay_kernel_port(
         if let Some(replay) = e.replay_q().get() {
             let s_old = get_state_impl_port(inh, e, old.extensions());
             let s_new = get_state_impl_port(inh, e, new.extensions());
+            if slean_record::active() && !s_old.ptr_eq(&s_new) {
+                let uses = keyed::ext_fp(&lean_types::names::of(crate::reuse::lean::MOD_USES));
+                if ext_key(e) == uses {
+                    crate::env::extra_mod_uses::asks_who_noted(uses, &s_old, &s_new);
+                }
+            }
             let f = Closure::cast_ref(replay).apply3(s_old, s_new, names.clone().into_obj());
             let exts2 = modify_state_impl_port(e, kenv.extensions().clone(), |s| {
                 Closure::from_obj(f).into_apply1(s)
@@ -7348,18 +7411,79 @@ impl ReplacedLists {
     }
 }
 
+/// spec 043 FR3: who made a constant below the edited commands that one run of these alone made as well. A proof adds to the kernel's environment what it made on
+/// a branch of its own: its lemmas, and `f.congr_simp` for an `f` from above that it's the first to ask for. A later proof that asked for that, too, has it on
+/// its own branch: then it's there from that proof on, whatever the edited one makes now.
+pub(crate) struct MadeBelow(std::collections::HashMap<Name, Vec<Name>>);
+
+impl MadeBelow {
+    /// Who of those that `end` has and `before` hadn't made one of `wanted`.
+    pub(crate) fn of(before: &LeanEnvironment, end: &LeanEnvironment, wanted: &[Name]) -> Self {
+        /// Whether the branch with the constants `on`, which left the one with `from`, has `n`: made on it, or on a branch of it.
+        fn has(on: &AsyncConsts, from: &AsyncConsts, n: &Name) -> bool {
+            async_consts_find(on, n).is_some()
+                || added_to(on, from).any(|c| has(&aconsts_get(&c), on, n))
+        }
+        let mut made: std::collections::HashMap<Name, Vec<Name>> =
+            wanted.iter().map(|n| (n.clone(), Vec::new())).collect();
+        if wanted.is_empty() {
+            return MadeBelow(made);
+        }
+        let on = async_consts(end);
+        for c in added_to(on, async_consts(before)) {
+            let (name, nested) = (c.const_info().name(), aconsts_get(&c));
+            for n in wanted.iter().filter(|n| *n == name || has(&nested, on, n)) {
+                made.entry(n.clone()).or_default().push(name.clone());
+            }
+        }
+        MadeBelow(made)
+    }
+
+    /// Whether one run of the edited commands alone made `n`.
+    fn is_one_s(&self, n: &Name) -> bool {
+        self.0.contains_key(n)
+    }
+
+    /// Whether `env`, one of the later commands', has `n` from them.
+    pub(crate) fn has(&self, env: &LeanEnvironment, n: &Name) -> bool {
+        let by = self.0.get(n).into_iter().flatten();
+        by.into_iter()
+            .any(|c| async_consts_find(async_consts(env), c).is_some())
+    }
+}
+
+/// The constants that were made on the branch with `on` since it left the one with `from`, the last one first: up to the first that `from` has, too, since behind
+/// it is what both had then.
+fn added_to(on: &AsyncConsts, from: &AsyncConsts) -> impl Iterator<Item = AsyncConst> {
+    let (mut left, from) = (on.rev_list().clone(), from.clone());
+    std::iter::from_fn(move || {
+        let lean_types::containers::ListView::Cons { head, tail } = left.view() else {
+            return None;
+        };
+        let theirs = async_consts_find(&from, head.const_info().name());
+        if theirs.is_some_and(|c| c.as_obj().ptr_eq(head.as_obj())) {
+            return None;
+        }
+        let (head, tail) = (head.clone(), tail.clone());
+        left = tail;
+        Some(head)
+    })
+}
+
 /// spec 043 FR3: `old` with the local constants `names` as `new` holds them, in every map that
 /// holds a local constant: the asynchronous constants (private and public), the base kernel
 /// environments (private and public) and the checked one. The state a run whose later commands
 /// come from its snapshot ends with is the snapshot's, with the edited commands' constants (a
-/// theorem's new proof) in place of the snapshot's, those that were realized in the edited commands with them; but for the ones that
-/// both runs have alike, which `names` hasn't ([`has_alike`]). `Err` when
-/// a constant is not held by the same maps in both, the checked environment of either is not computed, or the imported constants
+/// theorem's new proof) in place of the snapshot's, those that were realized in the edited commands with them (but for those that both runs
+/// have alike, [`has_alike`]). One that only a proof of one of the two runs made, on a branch of its own, gets into what the kernel has, or out of it, unless
+/// somebody below made it, too (`below`). `Err` when
+/// a constant is not held by the same maps in both but for that, the checked environment of either is not computed, or the imported constants
 /// aren't the same, over which the new ones were checked (spec 014 FR105). `lists` is one for all states of a run.
 pub(crate) fn replace_local_constants(
     old: LeanEnvironment,
     new: &LeanEnvironment,
     names: &[Name],
+    below: &MadeBelow,
     lists: &ReplacedLists,
 ) -> Result<LeanEnvironment, String> {
     let (Some(ok), Some(nk)) = (old.checked().try_get(), new.checked().try_get()) else {
@@ -7368,7 +7492,13 @@ pub(crate) fn replace_local_constants(
     slean_kernel_lean::environment::has_the_imports_of(nk, ok)?;
     let mut env = old;
     for n in names {
-        for public in [false, true] {
+        // (what a proof made on its branch is nobody else's: a later command that has one of its name there made it itself)
+        let sides = if below.is_one_s(n) {
+            &[][..]
+        } else {
+            &[false, true]
+        };
+        for &public in sides {
             let pick = |e: &LeanEnvironment| -> AsyncConsts {
                 let m = e.async_consts_map();
                 if public {
@@ -7432,19 +7562,20 @@ pub(crate) fn replace_local_constants(
         else {
             return Err("a checked environment is still being computed".into());
         };
-        match (
-            ok.constants_unrecorded().local().find(n).is_some(),
-            nk.constants_unrecorded().local().find(n).cloned(),
-        ) {
-            (false, None) => {}
-            (true, Some(c)) => {
-                let k = kernel_add_from(ok, nk, n, c);
-                env = env.with_checked(Task::pure(k));
+        let here = ok.constants_unrecorded().local().find(n).cloned();
+        let k = match (here, nk.constants_unrecorded().local().find(n).cloned()) {
+            (None, None) => continue,
+            (Some(_), None) if below.has(&env, n) => continue,
+            (Some(_), None) => slean_kernel_lean::environment::without_constant(ok, n),
+            (Some(here), Some(c)) if below.has(&env, n) => {
+                if !crate::reuse::lean::same(here.as_obj(), c.as_obj()) {
+                    return Err(format!("a later command made another {n}"));
+                }
+                continue;
             }
-            _ => {
-                return Err(format!("{} is not in both runs' checked environments", n));
-            }
-        }
+            (_, Some(c)) => kernel_add_from(ok, nk, n, c),
+        };
+        env = env.with_checked(Task::pure(k));
     }
     let (mut all, realized) = {
         let of = |e: &LeanEnvironment| {
@@ -7454,16 +7585,14 @@ pub(crate) fn replace_local_constants(
     };
     let mut any = false;
     for n in names {
-        match (all.contains(quick_cmp, n), realized.get(quick_cmp, n)) {
-            (false, None) => {}
-            (true, Some(c)) => {
-                all = all.insert(quick_cmp, n.clone(), c.clone());
-                any = true;
-            }
-            _ => {
-                return Err(format!("{n} was realized in one run only"));
-            }
-        }
+        let here = all.contains(quick_cmp, n);
+        all = match realized.get(quick_cmp, n) {
+            _ if here && below.has(&env, n) => continue,
+            Some(c) => all.insert(quick_cmp, n.clone(), c.clone()),
+            None if here => all.erase(quick_cmp, n),
+            None => continue,
+        };
+        any = true;
     }
     Ok(match any {
         true => env.with_all_realizations(Task::pure(all.into_obj())),
@@ -7588,6 +7717,40 @@ pub(crate) fn replace_map_keys(
         env = env.with_checked(Task::pure(k));
     }
     Ok(env)
+}
+
+/// [`replace_map_keys`] for an extension whose state the edited commands left as it was on their own branch, and otherwise in the kernel's environment alone: what a
+/// proof said there of the constants that it made on a branch of its own. That goes as the constants do ([`replace_local_constants`]).
+pub(crate) fn replace_checked_map_keys(
+    old: LeanEnvironment,
+    new: &LeanEnvironment,
+    idx: usize,
+    keys: &[Name],
+    below: &MadeBelow,
+) -> Result<LeanEnvironment, String> {
+    let (Some(ok), Some(nk)) = (old.checked().try_get().cloned(), new.checked().try_get()) else {
+        return Err("a checked environment is still being computed".into());
+    };
+    let state = |k: &KernelEnvironment| k.extensions().get(idx).cloned();
+    let (Some(os), Some(ns)) = (state(&ok), state(nk)) else {
+        return Ok(old);
+    };
+    let os = PersistentEnvExtensionState::<Obj, Obj>::cast_ref(&os).clone();
+    let ns = PersistentEnvExtensionState::<Obj, Obj>::cast_ref(&ns);
+    let now = TreeMap::<Name, Obj>::cast_ref(ns.state());
+    let mut map = TreeMap::<Name, Obj>::cast_ref(os.state()).clone();
+    for n in keys.iter().filter(|n| !below.has(&old, n)) {
+        map = match now.get(quick_cmp, n) {
+            Some(v) => map.insert(quick_cmp, n.clone(), v.clone()),
+            None => map.erase(quick_cmp, n),
+        };
+    }
+    let state = os.with_state(map.into_obj()).into_obj();
+    let k = ok.update_extensions(|mut exts| {
+        exts.make_mut().set(idx, state);
+        exts
+    });
+    Ok(old.with_checked(Task::pure(k)))
 }
 
 /// spec 043 FR3: `final_` with the values of the declaration-keyed map extension at `idx` that
@@ -7786,9 +7949,9 @@ pub(crate) fn map_later_list_entries(
 /// (from `before`) where the snapshot's run added `old_after`'s: the later commands' entries that
 /// the edited commands now add are dropped from where those commands added them (they would not
 /// add them again). `Err` when the edited commands no longer add an entry they added (a later
-/// command may have tried to add it, unrecorded), or a list does not end with the earlier one's.
-/// The state's set (the duplicates' test) is left as it was: nothing reads it once the last
-/// command ran, and the exported entries are the list.
+/// command may have tried to add it, unrecorded), or a list does not end with the earlier one's. All that goes by their own branch: whoever adds one asks the list
+/// that he has there, and what a proof added, on a branch of its own, is in the kernel's environment alone. There the edited commands' entries, all of them,
+/// are the new run's, and the later ones' stand behind them.
 pub(crate) fn patch_dedup_list(
     final_: LeanEnvironment,
     before: &LeanEnvironment,
@@ -7797,68 +7960,68 @@ pub(crate) fn patch_dedup_list(
     idx: usize,
     same: &dyn Fn(&Obj, &Obj) -> bool,
 ) -> Result<LeanEnvironment, String> {
-    /// The entries of `l` before the list `stop` (by identity), newest first.
-    fn prefix(l: &List<Obj>, stop: &Obj) -> Result<Vec<Obj>, String> {
-        let mut out = Vec::new();
-        let mut l = l.clone();
-        loop {
-            if l.as_obj().ptr_eq(stop) {
-                return Ok(out);
-            }
-            let next = match l.view() {
-                lean_types::containers::ListView::Nil => {
-                    return Err("the extension's list does not end with the earlier one's".into());
-                }
-                lean_types::containers::ListView::Cons { head, tail } => {
-                    out.push(head.clone());
-                    tail.clone()
-                }
-            };
-            l = next;
+    /// The entries of `l` before those that `stop` has, with which it ends, newest first.
+    fn prefix(
+        l: &List<Obj>,
+        stop: &List<Obj>,
+        same: &dyn Fn(&Obj, &Obj) -> bool,
+    ) -> Result<Vec<Obj>, String> {
+        let mut later: Vec<Obj> = l.iter().cloned().collect();
+        let earlier = later.split_off(later.len().saturating_sub(stop.iter().count()));
+        match earlier.iter().zip(stop.iter()).all(|(a, b)| same(a, b)) {
+            true if earlier.len() == stop.iter().count() => Ok(later),
+            _ => Err("the extension's list does not end with the earlier one's".into()),
         }
     }
-    let list = |s: &Obj| -> List<Obj> {
-        let st = PersistentEnvExtensionState::<Obj, Obj>::cast_ref(s);
-        lean_types::Prod::<List<Obj>, Obj>::cast_ref(st.state())
+    let state = |s: &Obj| {
+        PersistentEnvExtensionState::<Obj, Obj>::cast_ref(s)
+            .state()
+            .clone()
+    };
+    let list = |s: &Obj| {
+        lean_types::Prod::<List<Obj>, Obj>::from_obj(state(s))
             .fst()
             .clone()
     };
-    let patch = |fs: Obj, bs: &Obj, os: &Obj, ns: &Obj| -> Result<Obj, String> {
-        let (lb, lk, nk, ln) = (list(bs), list(os), list(ns), list(&fs));
-        let old_adds = prefix(&lk, lb.as_obj())?;
-        let new_adds = prefix(&nk, lb.as_obj())?;
-        if !old_adds.iter().all(|o| new_adds.iter().any(|n| same(o, n))) {
-            return Err("the edited commands no longer add an entry they added".into());
-        }
-        let added: Vec<&Obj> = new_adds
-            .iter()
-            .filter(|n| !old_adds.iter().any(|o| same(o, n)))
-            .collect();
-        let later = prefix(&ln, lk.as_obj())?;
-        let mut l = nk.clone();
-        for e in later.into_iter().rev() {
-            if !added.iter().any(|a| same(a, &e)) {
-                l = List::cons(e, l);
-            }
-        }
-        let st = PersistentEnvExtensionState::<Obj, Obj>::cast_ref(&fs).clone();
-        let set = lean_types::Prod::<List<Obj>, Obj>::cast_ref(st.state())
-            .snd()
-            .clone();
-        Ok(st
-            .with_state(lean_types::Prod::new(l, set).into_obj())
-            .into_obj())
-    };
     let at = |exts: &LArray<Obj>| -> Option<Obj> { exts.get(idx).cloned() };
+    let own = |e: &LeanEnvironment| at(e.base().private().extensions());
+    let added: Vec<Obj> = match [before, old_after, new_after].map(own) {
+        [Some(b), Some(o), Some(n)] => {
+            let old_adds = prefix(&list(&o), &list(&b), same)?;
+            let new_adds = prefix(&list(&n), &list(&b), same)?;
+            if !old_adds.iter().all(|o| new_adds.iter().any(|n| same(o, n))) {
+                return Err("the edited commands no longer add an entry they added".into());
+            }
+            let is_new = |n: &Obj| !old_adds.iter().any(|o| same(o, n));
+            new_adds.into_iter().filter(is_new).collect()
+        }
+        _ => Vec::new(),
+    };
+    let all = persistent_env_extensions_ref().get();
+    let of = all
+        .iter()
+        .find(|e| e.to_env_extension().idx().to_small() == Some(idx));
+    let add = of
+        .ok_or("no extension has that index")?
+        .add_entry_fn()
+        .as_obj();
+    let add = Closure::from_obj(add.clone());
+    let patch = |fs: Obj, os: &Obj, ns: &Obj| -> Result<Obj, String> {
+        let later = prefix(&list(&fs), &list(os), same)?;
+        let later = later
+            .into_iter()
+            .rev()
+            .filter(|e| !added.iter().any(|a| same(a, e)));
+        let all = later.fold(state(ns), |all, e| add.clone().into_apply2(all, e));
+        let st = PersistentEnvExtensionState::<Obj, Obj>::cast_ref(&fs).clone();
+        Ok(st.with_state(all).into_obj())
+    };
     let mut env = final_;
-    if let (Some(fs), Some(bs), Some(os), Some(ns)) = (
-        at(env.base().private().extensions()),
-        at(before.base().private().extensions()),
-        at(old_after.base().private().extensions()),
-        at(new_after.base().private().extensions()),
-    ) && !(os.ptr_eq(&bs) && ns.ptr_eq(&bs))
+    if let (Some(fs), Some(bs), Some(os), Some(ns)) =
+        (own(&env), own(before), own(old_after), own(new_after))
+        && !(os.ptr_eq(&bs) && ns.ptr_eq(&bs))
     {
-        let patched = patch(fs, &bs, &os, &ns)?;
+        let patched = patch(fs, &os, &ns)?;
         env = env.update_base(|b| {
             b.update_private(|k| {
                 k.update_extensions(|mut exts| {
@@ -7887,7 +8050,7 @@ pub(crate) fn patch_dedup_list(
         at(nk.extensions()),
     ) && !(os.ptr_eq(&bs) && ns.ptr_eq(&bs))
     {
-        let patched = patch(fs, &bs, &os, &ns)?;
+        let patched = patch(fs, &os, &ns)?;
         let k = fk.update_extensions(|mut exts| {
             {
                 let mut a = exts.make_mut();

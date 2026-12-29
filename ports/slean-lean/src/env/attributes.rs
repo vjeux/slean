@@ -4,8 +4,7 @@
 //! Registration, the attribute table and `add`/`erase` stay Lean's.
 
 use crate::env::environment::{
-    ext_key, get_module_entries, get_module_idx_for_q, module_entries_for_names,
-    persistent_get_state,
+    get_module_entries, get_module_idx_for_q, module_entries_for_names, persistent_get_state,
 };
 use lean_obj::{LArray, Obj, Value};
 use lean_types::Prod;
@@ -64,6 +63,11 @@ fn local_state(inst: Inhabited<Obj>, ext: &Ext, env: &LeanEnvironment, decl: &Na
     let mode = ext.to_env_extension().async_mode().clone();
     persistent_get_state(inst, ext, env.clone(), &mode, decl.clone(), false)
 }
+/// A read of what that state says of `decl` alone (spec 031 FR99).
+fn read_of(ext: &Ext, env: &LeanEnvironment, decl: &Name) {
+    let ext = ext.to_env_extension();
+    crate::env::environment::record_state_read(ext, env, (ext.async_mode(), decl), true);
+}
 fn local_state_anon(inst: Inhabited<Obj>, ext: &Ext, env: &LeanEnvironment) -> Obj {
     let mode = ext.to_env_extension().async_mode().clone();
     persistent_get_state(inst, ext, env.clone(), &mode, Name::anonymous(), false)
@@ -104,9 +108,7 @@ pub fn has_tag(attr: &TagAttribute, env: LeanEnvironment, decl: Name) -> bool {
         None => {
             // spec 031 FR99: a read of the key `decl` only (whether the local state holds it), as
             // `TagDeclarationExtension.isTagged` records its reads (slean-env's env_extension).
-            if slean_record::active() {
-                slean_record::keyed::read(ext_key(ext.to_env_extension()), decl);
-            }
+            read_of(ext, env, decl);
             let s = slean_record::unrecorded(|| local_state(inst(), ext, env, decl));
             TreeSet::<Name>::cast_ref(&s).contains(quick_cmp, decl)
         }
@@ -248,9 +250,7 @@ pub fn get_value(
         }
         None => {
             // spec 031 FR99: a read of the key `decl` only, as `TagAttribute.hasTag` records it.
-            if slean_record::active() {
-                slean_record::keyed::read(ext_key(ext.to_env_extension()), decl);
-            }
+            read_of(ext, env, decl);
             let s = slean_record::unrecorded(|| local_state(state_inst(), ext, env, decl));
             TreeMap::<Name, Obj>::cast_ref(&s)
                 .get(quick_cmp, decl)
@@ -683,9 +683,7 @@ pub fn enum_set_value(
         ))
     } else if {
         // spec 031 FR99: a read of the key `decl` only (whether it has a value already).
-        if slean_record::active() {
-            slean_record::keyed::read(ext_key(&ee), &decl);
-        }
+        read_of(&ext, &env, &decl);
         let s = slean_record::unrecorded(|| local_state(state_inst(), &ext, &env, &decl));
         TreeMap::<Name, Obj>::cast_ref(&s)
             .get(quick_cmp, &decl)

@@ -70,6 +70,13 @@ pub fn read(ext: Fp, key: &Name) {
     }
 }
 
+/// [`read`] in the state that the branch has that asks ([`crate::Read::OwnExtKey`]).
+pub fn read_own(ext: Fp, key: &Name) {
+    if crate::active() {
+        crate::record_own_ext_key(ext, name_fp(key));
+    }
+}
+
 thread_local! {
     /// The walk of this thread's entry and state digests (closures and thunks by contents, XXH3:
     /// the options every digest here takes), reused so that a digest allocates nothing once its
