@@ -166,7 +166,7 @@ Who gets at what an environment has of its imports, each with its question, and 
 | the same: the comparison of two objects' words | `engines/slean-rt-core/src/sharecommon.rs` `Borrowed::sharecommon_eq` | `8efd7768` |
 | the same: the hash of an object's words | `engines/slean-rt-core/src/sharecommon.rs` `Borrowed::sharecommon_hash` | `15588a61` |
 | the same: `deepCopy` | `engines/slean-rt-core/src/io.rs` `deep_copy` | `c17d36c7` |
-| the same: the writer of the module's file, on the thread that writes it | `engines/slean-olean-abi/src/live.rs` `LiveGraph::node` | `be224589` |
+| the same: the writer of the module's file, on the thread that writes it | `engines/slean-olean-abi/src/live.rs` `LiveGraph::node` | `d4a2edb1` |
 | the same: what the writer's other threads leave to that one | `engines/slean-olean-abi/src/live.rs` `SeenByAll::plain` | `73c2a7e1` |
 | the same: whose data is the module's own | `engines/slean-olean-abi/src/externs.rs` `module_files` | `fda7cd60` |
 | `all`, where a program's code reads one of these fields itself | `ports/slean-lean/src/env/raw_fields.rs` `before_read` | `d1706bea` |

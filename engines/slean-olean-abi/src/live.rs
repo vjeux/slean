@@ -361,7 +361,8 @@ impl ObjGraph for LiveGraph<'_> {
                     // `SLEAN_DEBUG=compact`: which native value it is, by the symbol of its
                     // class's finalizer (the message stays Lean's otherwise)
                     if !slean_base::debug("compact") {
-                        return Err(err("external objects cannot be compacted"));
+                        let why = "external objects cannot be compacted";
+                        return Err(Error::Unwritable(why.into()));
                     }
                     let fin = (*lean_get_external_class(o))
                         .m_finalize
@@ -413,7 +414,7 @@ impl ObjGraph for LiveGraph<'_> {
                     };
                     #[cfg(windows)]
                     let (class, boxed) = (format!("{fin:?}"), String::new());
-                    return Err(err(format!(
+                    return Err(Error::Unwritable(format!(
                         "external objects cannot be compacted (an external object whose class finalizes with {class}{boxed})"
                     )));
                 }
