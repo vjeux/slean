@@ -1372,6 +1372,7 @@ dependencies = [
  "serde",
  "serde_json",
  "slean-base",
+ "slean-os",
  "slean-term",
  "slean-test-env",
  "windows-sys 0.61.2",

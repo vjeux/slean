@@ -348,6 +348,7 @@ Who gets at what an environment has of its imports, each with its question, and 
 | a snapshot, whose run writes that nothing can be said | `ports/slean-lean/src/elab/frontend/snapshot.rs` `read` | `ffd3deaa` |
 | a snapshot, whose run writes that nothing can be said | `ports/slean-lean/src/elab/frontend/snapshot.rs` `save` | `d05457d9` |
 | a module's file, by its path and which one it is; not how large | `ports/slean-lean/src/elab/import.rs` `changed_file` | `98272b52` |
+| a module's file, by its path and which one it is; not how large | `ports/slean-lean/src/elab/import.rs` `is_read_again` | `c33ada59` |
 | a module's file, by its path and which one it is; not how large | `ports/slean-lean/src/elab/import.rs` `in_memory_base` | `59908aeb` |
 | a module's file, by its path and which one it is; not how large | `ports/slean-lean/src/elab/import.rs` `regions_of` | `5ecb047a` |
 | `all`: a proof from the cache | `ports/slean-lean/src/elab/proof_cache.rs` `Probe::hit_or_miss` | `944e00e4` |

@@ -11,6 +11,8 @@ pub mod lend;
 pub mod objects;
 #[cfg(target_os = "linux")]
 pub mod older_c;
+#[cfg(windows)]
+pub mod places;
 
 use core::time::Duration;
 

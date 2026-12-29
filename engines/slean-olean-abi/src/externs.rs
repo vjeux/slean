@@ -512,7 +512,8 @@ unsafe fn read_region(
 /// `Lean.CompactedRegion.free region : IO Unit`: lets go of the structure. The region's bytes stay
 /// where they are for the process's life (spec 003 FR17): what slean keeps past a call may point
 /// into them, on any thread, and their addresses are never another file's. A later read of the
-/// unchanged file is given them again ([`crate::reader::read_file_with`]).
+/// unchanged file is given them again ([`crate::reader::read_file_with`]). (On Windows, where nobody can write over a file that's mapped, only the addresses
+/// stay: [`crate::reader::close_freed`].)
 ///
 /// # Safety
 /// Lean's `CompactedRegion.free` ABI: `region` an owned `CompactedRegion`; the world token unused.
@@ -526,7 +527,8 @@ pub unsafe extern "C" fn lean_compacted_region_free(region: lean_obj_arg) -> lea
             // The program may write over the file from now on, or empty it: what slean kept of it
             // (`Kept`) is forgotten, and a structure that outlives this call has no root.
             slean_rt::containers::regions::note_freed();
-            crate::reader::close_freed(region_buffer(region), region_size(region));
+            let path = str_of(lean_ctor_get(region, 0));
+            crate::reader::close_freed(&path, region_buffer(region), region_size(region));
             lean_ctor_set(region, 1, lean_box(0));
         }
         lean_dec_ref(region);

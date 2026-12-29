@@ -104,13 +104,11 @@ fn map_at_(fd: RawFile, offset: u64, len: usize, at: u64, anywhere: bool) -> Opt
     }
     #[cfg(windows)]
     {
-        use windows_sys::Win32::Foundation::CloseHandle;
+        use slean_os::places;
         use windows_sys::Win32::System::Memory::{
-            CreateFileMappingW, FILE_MAP_COPY, MEM_COMMIT, MEM_RESERVE, MapViewOfFileEx,
-            PAGE_READWRITE, PAGE_WRITECOPY, UnmapViewOfFile, VirtualAlloc,
+            MEM_COMMIT, MEM_RESERVE, PAGE_READWRITE, VirtualAlloc,
         };
-        // SAFETY: allocates private RW memory (`VirtualAlloc`) or a copy-on-write file view
-        // (`CreateFileMappingW` + `MapViewOfFileEx`, closing the mapping handle once mapped).
+        // SAFETY: allocates private RW memory (`VirtualAlloc`), or puts a view of the file into a place that was just taken for it.
         unsafe {
             if fd < 0 {
                 let p = VirtualAlloc(
@@ -140,40 +138,56 @@ fn map_at_(fd: RawFile, offset: u64, len: usize, at: u64, anywhere: bool) -> Opt
                 );
                 return (!p.is_null()).then_some(p as *mut u8);
             }
-            let hmap = CreateFileMappingW(
-                fd as _,
-                core::ptr::null(),
-                PAGE_WRITECOPY,
-                0,
-                0,
-                core::ptr::null(),
-            );
-            if hmap.is_null() {
-                return None;
+            let elsewhere = || anywhere.then(|| places::take(0, len)).flatten();
+            let place = places::take(at as usize, len).or_else(elsewhere)?;
+            let there = fill(place, fd, offset, len);
+            if !there {
+                places::leave(place);
             }
-            let hi = (offset >> 32) as u32;
-            let lo = offset as u32;
-            let mut view = MapViewOfFileEx(
-                hmap,
-                FILE_MAP_COPY,
-                hi,
-                lo,
-                len,
-                at as *mut core::ffi::c_void,
-            );
-            if view.Value.is_null() && anywhere {
-                view = MapViewOfFileEx(hmap, FILE_MAP_COPY, hi, lo, len, core::ptr::null_mut());
-            }
-            CloseHandle(hmap);
-            let p = view.Value as *mut u8;
-            // (a view that can be made writable is mapped so)
-            if !p.is_null() && let_write(p, len, false).is_err() {
-                UnmapViewOfFile(view);
-                return None;
-            }
-            (!p.is_null()).then_some(p)
+            there.then_some(place as *mut u8)
         }
     }
+}
+
+/// Windows: `len` bytes of the file `fd` from `offset` on, read-only as [`map_at`]'s, in the place at `at`: whether they're there.
+///
+/// # Safety
+/// `slean_os::places` took the place for `len` bytes, and nothing is there.
+#[cfg(windows)]
+unsafe fn fill(at: usize, fd: RawFile, offset: u64, len: usize) -> bool {
+    // SAFETY: the caller's place, and a view that nobody has yet. (One that can be made writable is mapped so.)
+    unsafe {
+        let there = slean_os::places::fill(at, fd as _, offset, len);
+        let right = there && let_write(at as *mut u8, len, false).is_ok();
+        if there && !right {
+            slean_os::places::empty(at);
+        }
+        right
+    }
+}
+
+/// Windows: takes the file out of the region at `ptr`, which [`map_at`] mapped from it. Its place stays taken, with nothing there ([`put_back`]).
+///
+/// # Safety
+/// Nothing reads there any more.
+#[cfg(windows)]
+pub unsafe fn take_out(ptr: *mut u8) {
+    MAPPED.fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
+    // SAFETY: the caller's.
+    let gone = unsafe { slean_os::places::empty(ptr as usize) };
+    assert!(gone, "a region's file can be taken out of its place");
+}
+
+/// Windows: the `len` bytes of the file `fd` in the place at `ptr`, as [`map_at`] had them there: whether they're there.
+///
+/// # Safety
+/// [`take_out`] left nothing there of a region of `len` bytes, and nobody else has the place.
+#[cfg(windows)]
+pub unsafe fn put_back(fd: RawFile, len: usize, ptr: *mut u8) -> bool {
+    // SAFETY: the caller's.
+    let there = unsafe { fill(ptr as usize, fd, 0, len) };
+    MAPPED.fetch_add(usize::from(there), std::sync::atomic::Ordering::Relaxed);
+    there
 }
 
 /// Whether the `len` bytes at `ptr`, mapped by [`map_at`], may be written from now on: a file's while a region's pointers are
@@ -235,8 +249,8 @@ pub unsafe fn unmap_at(ptr: *mut u8, len: usize) {
         assert!(r == 0, "munmap of a compacted region failed");
     }
     #[cfg(windows)]
-    // SAFETY: queries whether `ptr` is `MEM_PRIVATE` (`VirtualAlloc`) or a mapped file view
-    // (`MapViewOfFileEx`), and releases it with the matching Win32 call.
+    // SAFETY: queries whether `ptr` is `MEM_PRIVATE` (`VirtualAlloc`) or a file's view, and releases it, a view with its place, with the
+    // matching Win32 call.
     unsafe {
         let _ = len;
         use windows_sys::Win32::System::Memory::{
