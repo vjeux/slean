@@ -17,7 +17,8 @@ pub const USAGE: &str = "  small-modules-over-mathlib [--toolchain DIR] [--older
       Mathlib (or DIR) as `.olean` files: by slean's toolchain (default target/slean-toolchain) and by stock Lean's, by turns, with 32
       threads, and with 160 on a machine that has as many processors. Each side's quickest of N rounds (default 3) counts. Fails when a
       build does, and when slean's takes a sixth longer, against stock Lean's, than its line in perf/small-modules.tsv says, or its largest
-      process holds a sixth more memory; --write writes these lines. With --older, the toolchain of the release before, also when it takes
+      process holds a sixth more memory; --write writes these lines. And when slean's build of 384 such modules with 32 threads holds a
+      quarter more than the one of 96. With --older, the toolchain of the release before, also when it takes
       a sixth longer than that one's. Where slean's toolchain or Mathlib lies on a file system that doesn't tell of every change to a file,
       as a container's does, a copy on one that does is measured, which takes 8 GB there for as long (spec 004 FR91).
       --many --older DIR: 1,000 modules in place of 96, then 3,000 that `import Lean` alone, each kind by a `lake build` of its own, with
@@ -57,6 +58,12 @@ const IMPORTED: [&str; 20] = [
 /// How many modules there are, and how many each imports: another six, so that no two sessions come to the same modules in the same order.
 const MODULES: usize = 96;
 const IMPORTS: usize = 6;
+
+/// How many times as many modules another build of slean's has, with the fewest of [`THREADS`], and how much more memory its largest process may hold than that of
+/// [`MODULES`]: it goes by how many are built at once, and not by how many there are, if what a module leaves goes with it. (Dec 29, 2026: `17f8a6acd6` left that
+/// until the build's last second. 300 modules held 14.7 GiB for 7.1 and 600 26.1 for 6.9, and 96 were as quick as before, so nobody saw it.)
+const TIMES: usize = 4;
+const MORE_HELD: f64 = 1.25;
 
 /// What `--many` builds, each kind by itself.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -192,6 +199,32 @@ fn too_much(costs: &Costs, limits: &BTreeMap<usize, Limit>) -> Vec<String> {
     out
 }
 
+/// What the largest process of a build of [`TIMES`] times as many modules by `toolchain` holds, in GiB, in the workspace `ws`.
+fn held_by_more(ws: &Path, toolchain: &Path) -> Result<f64, String> {
+    let text = |i| module(i, "more");
+    let usage = build(ws, toolchain, "more", THREADS[0], TIMES * MODULES, &text)?;
+    Ok(gib(&usage))
+}
+
+/// What the largest process of a build held, in GiB.
+fn gib(usage: &Usage) -> f64 {
+    usage.max_rss_kb as f64 / f64::from(1 << 20)
+}
+
+/// What's said of a build of [`TIMES`] times as many modules that held `many` GiB, where [`MODULES`] held `few`: an error where the memory grows with the modules.
+fn grown(few: f64, many: f64) -> Result<String, String> {
+    let (count, threads, times) = (TIMES * MODULES, THREADS[0], many / few);
+    let said = format!(
+        "{count} modules, {threads} threads: slean {many:.1} GiB, {times:.2} of what {MODULES} hold"
+    );
+    match many <= few * MORE_HELD {
+        true => Ok(said),
+        false => Err(format!(
+            "{said}: what a module leaves stays while others are built"
+        )),
+    }
+}
+
 /// The toolchain of slean's in the directory `toolchain`, where it makes the types and values of its library when they're read, as on most
 /// users' disks: as it lies there, or, where that's a file system that doesn't tell of every change to a file (a container's overlay, NFS), as a
 /// copy in the new directory `copy` on one that does, for the check `check`.
@@ -310,12 +343,18 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             }
             (_, before) => {
                 let sides = [Some(slean), Some(reference.dir), before];
-                measured(&ws, &sides, rounds).map(Some)
+                let costs = measured(&ws, &sides, rounds)?;
+                let few = costs.get(&THREADS[0]).map(|cost| cost.held);
+                let more = few.map(|few| match &sides[0] {
+                    Some(slean) => held_by_more(&ws, slean).map(|many| grown(few, many)),
+                    None => Err("no toolchain of slean's".into()),
+                });
+                Ok(Some((costs, more.transpose()?)))
             }
         }
     });
     let _ = std::fs::remove_dir_all(&copies);
-    let Some(costs) = costs? else {
+    let Some((costs, more)) = costs? else {
         return Ok(());
     };
     let said = |t: Option<f64>| t.map_or("-".into(), |t| format!("{t:.1} s"));
@@ -331,7 +370,13 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         return std::fs::write(&file, list_of(&costs)).map_err(|e| format!("{LIST}: {e}"));
     }
     let list = std::fs::read_to_string(&file).map_err(|e| format!("{LIST}: {e}"))?;
-    match &too_much(&costs, &limits(&list)?)[..] {
+    let mut wrong = too_much(&costs, &limits(&list)?);
+    match more {
+        Some(Ok(said)) => println!("small-modules-over-mathlib: {said}"),
+        Some(Err(said)) => wrong.push(said),
+        None => {}
+    }
+    match &wrong[..] {
         [] => Ok(()),
         slow => Err(format!("small-modules-over-mathlib: {}", slow.join("\n"))),
     }
@@ -464,7 +509,7 @@ fn measured(ws: &Path, sides: &[Option<PathBuf>; 3], rounds: usize) -> Result<Co
                 let best = &mut cost.took[side];
                 *best = Some(best.map_or(usage.wall_s, |best| best.min(usage.wall_s)));
                 if side == 0 {
-                    cost.held = cost.held.max(usage.max_rss_kb as f64 / f64::from(1 << 20));
+                    cost.held = cost.held.max(gib(&usage));
                 }
             }
         }
@@ -585,6 +630,20 @@ mod tests {
         for line in ["32 0.9 6.0", "32\t0.9", "32\t0.9\t6.0\t1"] {
             assert!(super::limits(line).is_err(), "{line}");
         }
+    }
+
+    /// spec 004 FR91: a build of four times as many modules may hold a quarter more memory, and no more. (What was measured on Dec 29, 2026, with `17f8a6acd6` and without it.)
+    #[test]
+    fn a_build_whose_memory_grows_with_its_modules_is_said_to() {
+        assert_eq!(
+            grown(6.4, 7.1).unwrap(),
+            "384 modules, 32 threads: slean 7.1 GiB, 1.11 of what 96 hold"
+        );
+        assert!(grown(6.4, 8.0).is_ok());
+        assert_eq!(
+            grown(8.0, 18.0).unwrap_err(),
+            "384 modules, 32 threads: slean 18.0 GiB, 2.25 of what 96 hold: what a module leaves stays while others are built"
+        );
     }
 
     /// spec 004 FR91: a thousand modules go by the middle round, since the quickest hides what goes wrong by chance. slean's may take a twentieth longer than the
