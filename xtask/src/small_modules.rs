@@ -12,7 +12,7 @@ use slean_oracle::toolchain::{Reference, clean_env};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-pub const USAGE: &str = "  small-modules-over-mathlib [--toolchain DIR] [--older DIR] [--mathlib DIR] [--rounds N] [--write]
+pub const USAGE: &str = "  small-modules-over-mathlib [--toolchain DIR] [--older DIR] [--mathlib DIR] [--rounds N] [--write | --many]
       A `lake build` of 96 modules of one theorem each, with six imports each of twenty modules of Mathlib, from nothing, over the oracle's
       Mathlib (or DIR) as `.olean` files: by slean's toolchain (default target/slean-toolchain) and by stock Lean's, by turns, with 32
       threads, and with 160 on a machine that has as many processors. Each side's quickest of N rounds (default 3) counts. Fails when a
@@ -20,6 +20,10 @@ pub const USAGE: &str = "  small-modules-over-mathlib [--toolchain DIR] [--older
       process holds a sixth more memory; --write writes these lines. With --older, the toolchain of the release before, also when it takes
       a sixth longer than that one's. Where slean's toolchain or Mathlib lies on a file system that doesn't tell of every change to a file,
       as a container's does, a copy on one that does is measured, which takes 8 GB there for as long (spec 004 FR91).
+      --many --older DIR: 1,000 modules in place of 96, with as many threads as the machine has processors, 160 at least, by slean's
+      toolchain, by the release before and by stock Lean's, N rounds (six at least, the default); each round's time and the system's is
+      said. Fails when slean's takes longer than the release before by more than a twentieth by the middle one, and chance would have such
+      rounds less than once in twenty times, or is slower than stock Lean's where that wasn't. `release gate` runs it on the release's archive.
 ";
 
 /// The file with slean's time over stock Lean's, and the memory that it takes, for each number of threads.
@@ -52,6 +56,17 @@ const IMPORTED: [&str; 20] = [
 /// How many modules there are, and how many each imports: another six, so that no two sessions come to the same modules in the same order.
 const MODULES: usize = 96;
 const IMPORTS: usize = 6;
+
+/// How many there are with `--many`. (Dec 29, 2026: 1.28.0 took as long as 1.27.0 for 96 modules, and for 1,000 of them half as long again: one lock of the
+/// whole process, asked 11,000 times a module, which costs nothing until two threads meet there, and once they do, they go on meeting.)
+const MANY: usize = 1000;
+
+/// How much longer than the release before [`MANY`] may take by the middle round, how seldom chance has to have such rounds ([`slean_oracle::turns::chance`]) for
+/// more to be a loss, and how many rounds that takes. (A sixth, as for few modules, called 1.28.0 right for Lean 4.36.0: 11.7 s for 10.4, longer in five rounds
+/// of five. With both programs the same, whose rounds scatter by 3 to 5%, one release in 40 to 250 is red.)
+const LONGER: f64 = 1.05;
+const CHANCE: f64 = 0.05;
+const ROUNDS: usize = 6;
 
 /// How much more than its line says slean's build may take: what one run differs from another by, on a machine that has nothing else to do.
 const NOISE: f64 = 7.0 / 6.0;
@@ -197,7 +212,12 @@ fn is_made_late(said: &str) -> Result<(), String> {
 pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let valued = ["toolchain", "older", "mathlib", "rounds"];
     let args = Args::parse(args, &valued)?;
-    args.check(&["toolchain", "older", "mathlib", "rounds", "write"])?;
+    args.check(&["toolchain", "older", "mathlib", "rounds", "write", "many"])?;
+    if args.has("many") && (args.has("write") || args.value("older").is_none()) {
+        return Err(format!(
+            "small-modules-over-mathlib: --many goes by the release before, --older DIR, and writes no lines\n{USAGE}"
+        ));
+    }
     let root = crate::util::repo_root();
     let absolute = |d: &str| std::path::absolute(d).map_err(|e| format!("{d}: {e}"));
     let given = |name: &str| args.value(name).map(absolute).transpose();
@@ -210,8 +230,14 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             mathlib.display()
         ));
     }
-    let rounds = args.value("rounds").map_or(Ok(3), |n| n.parse());
+    let by_default = if args.has("many") { ROUNDS } else { 3 };
+    let rounds = (args.value("rounds")).map_or(Ok(by_default), |n| n.parse());
     let rounds: usize = rounds.map_err(|e| format!("--rounds: {e}"))?;
+    if args.has("many") && rounds < ROUNDS {
+        return Err(format!(
+            "small-modules-over-mathlib: --many: fewer than {ROUNDS} rounds can't tell a loss from chance"
+        ));
+    }
     let scratch = root.join("target/small-modules");
     let _ = std::fs::remove_dir_all(&scratch);
     std::fs::create_dir_all(&scratch).map_err(|e| format!("{}: {e}", scratch.display()))?;
@@ -227,14 +253,24 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let slean = as_users_have_it(toolchain, &copies.join("toolchain"));
     let costs = slean.and_then(|slean| {
         let before = older.map(|older| as_users_have_it(older, &copies.join("before")));
-        let sides = [Some(slean), Some(reference.dir), before.transpose()?];
+        let before = before.transpose()?;
         let mathlib = mathlib_as_users_have_it(mathlib, &copies.join("mathlib4"))?;
         let ws = scratch.join("w");
         crate::mathlib_edits::write_workspace(&ws, &mathlib, "W")?;
-        measured(&ws, &sides, rounds)
+        match (args.has("many"), before) {
+            (true, Some(before)) => {
+                many(&ws, &[slean, reference.dir, before], rounds).map(|()| None)
+            }
+            (_, before) => {
+                let sides = [Some(slean), Some(reference.dir), before];
+                measured(&ws, &sides, rounds).map(Some)
+            }
+        }
     });
     let _ = std::fs::remove_dir_all(&copies);
-    let costs = costs?;
+    let Some(costs) = costs? else {
+        return Ok(());
+    };
     let said = |t: Option<f64>| t.map_or("-".into(), |t| format!("{t:.1} s"));
     for (threads, Cost { took, held }) in &costs {
         let [slean, stock, older] = took.map(said);
@@ -254,9 +290,99 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
 }
 
+/// What one build of [`MANY`] modules took, in seconds, by the clock and of the system's own time.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Took {
+    wall: f64,
+    system: f64,
+}
+
+/// The sides of `--many`, in this order.
+const SIDES: [&str; 3] = ["slean", "stock Lean", "the release before"];
+
+/// What the builds of [`MANY`] modules took, by the side, a round after the other: for whoever reads it, and an error where slean's take too long by the
+/// middle one. (The quickest counts for few modules, since another program on the machine only makes a build longer. Here it would hide what's looked for: a
+/// build that goes wrong by chance, five times of six.)
+fn many_said(rounds: &[Vec<Took>; 3]) -> (Vec<String>, Vec<String>) {
+    let middle = |of: &[Took]| slean_oracle::turns::median(of.iter().map(|t| t.wall).collect());
+    let all = |of: &[Took]| {
+        let one = |t: &Took| format!("{:.1} s (system {:.0})", t.wall, t.system);
+        of.iter().map(one).collect::<Vec<_>>().join(", ")
+    };
+    let said = SIDES.iter().zip(rounds).map(|(side, of)| {
+        let middle = middle(of).unwrap_or(f64::NAN);
+        format!(
+            "{MANY} modules, {side}: {middle:.1} s by the middle one of {}",
+            all(of)
+        )
+    });
+    let mut wrong = Vec::new();
+    let [slean, _, older] = rounds;
+    let quotients: Vec<f64> = (slean.iter().zip(older))
+        .map(|(a, b)| a.wall / b.wall)
+        .collect();
+    let chance = slean_oracle::turns::chance(&quotients);
+    if let Some((by, chance)) = slean_oracle::turns::median(quotients).zip(chance)
+        && by > LONGER
+        && chance < CHANCE
+    {
+        let often = (1.0 / chance).round();
+        wrong.push(format!(
+            "{MANY} modules: {by:.2} of the release before's time by the middle round, and chance has such rounds once in {often} times"
+        ));
+    }
+    if let [Some(slean), Some(stock), Some(older)] = rounds.each_ref().map(|of| middle(of))
+        && slean > stock
+        && older <= stock
+    {
+        wrong.push(format!(
+            "{MANY} modules: {slean:.1} s, stock Lean {stock:.1}, and the release before was quicker than that: {older:.1}"
+        ));
+    }
+    (said.collect(), wrong)
+}
+
+/// The machine's processors: which numbers of [`THREADS`] it can be asked with, and how many threads a build has that gets no number, as a user's.
+fn processors() -> usize {
+    std::thread::available_parallelism().map_or(1, |n| n.get())
+}
+
+/// `--many`: [`many_said`] of builds in the workspace `ws`, by the toolchains `sides` in the order of [`SIDES`], by turns.
+fn many(ws: &Path, sides: &[PathBuf; 3], rounds: usize) -> Result<(), String> {
+    let threads = processors();
+    if threads < THREADS[1] {
+        return Err(format!(
+            "small-modules-over-mathlib: --many: this machine has {threads} processors, and what's looked for shows with {} (with 64 1.28.0 was as quick as \
+             1.27.0)",
+            THREADS[1]
+        ));
+    }
+    let mut took: [Vec<Took>; 3] = Default::default();
+    // (the first round reads the files, and isn't counted)
+    for round in 0..=rounds {
+        for side in slean_oracle::turns::order(sides.len(), round) {
+            let usage = build(ws, &sides[side], &format!("{round}_{side}"), threads, MANY)?;
+            if round > 0 {
+                took[side].push(Took {
+                    wall: usage.wall_s,
+                    system: usage.sys_s,
+                });
+            }
+        }
+    }
+    let (said, wrong) = many_said(&took);
+    println!("small-modules-over-mathlib: {threads} threads");
+    said.iter()
+        .for_each(|l| println!("small-modules-over-mathlib: {l}"));
+    match &wrong[..] {
+        [] => Ok(()),
+        slow => Err(format!("small-modules-over-mathlib: {}", slow.join("\n"))),
+    }
+}
+
 /// What the builds of the workspace `ws` cost with the toolchains `sides` (slean's, stock Lean's, the release before), by turns, `rounds` times.
 fn measured(ws: &Path, sides: &[Option<PathBuf>; 3], rounds: usize) -> Result<Costs, String> {
-    let processors = std::thread::available_parallelism().map_or(1, |n| n.get());
+    let processors = processors();
     let (here, elsewhere): (Vec<usize>, _) = THREADS.into_iter().partition(|n| *n <= processors);
     for n in elsewhere {
         println!(
@@ -274,7 +400,7 @@ fn measured(ws: &Path, sides: &[Option<PathBuf>; 3], rounds: usize) -> Result<Co
                     continue;
                 };
                 let run = format!("{round}_{side}_{at}");
-                let usage = build(ws, toolchain, &run, at)?;
+                let usage = build(ws, toolchain, &run, at, MODULES)?;
                 let cost = costs.entry(at).or_default();
                 let best = &mut cost.took[side];
                 *best = Some(best.map_or(usage.wall_s, |best| best.min(usage.wall_s)));
@@ -302,10 +428,16 @@ fn list_of(costs: &Costs) -> String {
     out
 }
 
-/// What a `lake build` of the modules, new ones, costs with the toolchain in the directory `toolchain`.
-fn build(ws: &Path, toolchain: &Path, run: &str, threads: usize) -> Result<Usage, String> {
+/// What a `lake build` of `count` modules, new ones, costs with the toolchain in the directory `toolchain`.
+fn build(
+    ws: &Path,
+    toolchain: &Path,
+    run: &str,
+    threads: usize,
+    count: usize,
+) -> Result<Usage, String> {
     let _ = std::fs::remove_dir_all(ws.join(".lake"));
-    for i in 0..MODULES {
+    for i in 0..count {
         let file = ws.join(format!("W/M{i}.lean"));
         std::fs::write(&file, module(i, run)).map_err(|e| format!("{}: {e}", file.display()))?;
     }
@@ -322,9 +454,9 @@ fn build(ws: &Path, toolchain: &Path, run: &str, threads: usize) -> Result<Usage
     let ran = process::run(&lake, &log)?;
     let said = std::fs::read_to_string(&log).unwrap_or_default();
     let modules = crate::mathlib_edits::built(&said).len();
-    if ran.exit != Exit::Code(0) || modules < MODULES {
+    if ran.exit != Exit::Code(0) || modules < count {
         return Err(format!(
-            "{}: `lake build`: {}, {modules} of {MODULES} modules built ({})",
+            "{}: `lake build`: {}, {modules} of {count} modules built ({})",
             toolchain.display(),
             ran.exit,
             log.display()
@@ -383,6 +515,55 @@ mod tests {
         for line in ["32 0.9 6.0", "32\t0.9", "32\t0.9\t6.0\t1"] {
             assert!(super::limits(line).is_err(), "{line}");
         }
+    }
+
+    /// spec 004 FR91: a thousand modules go by the middle round, since the quickest hides what goes wrong by chance. slean's may take a twentieth longer than the
+    /// release before, or more where chance has such rounds, and no longer than stock Lean's where that didn't. The rounds are of Dec 29, 2026.
+    #[test]
+    fn many_modules_go_by_the_middle_round() {
+        let of = |walls: &[f64]| -> Vec<Took> {
+            let one = |wall: &f64| Took {
+                wall: *wall,
+                system: 70.0,
+            };
+            walls.iter().map(one).collect()
+        };
+        let wrong = |slean: &[f64], stock: &[f64], before: &[f64]| {
+            many_said(&[of(slean), of(stock), of(before)]).1
+        };
+        // Lean 4.36.0: 1.27.0, 1.28.0, and stock Lean's
+        let before = [10.8, 10.4, 10.5, 10.2, 10.2, 10.4];
+        let slow = [11.8, 12.0, 11.7, 11.7, 11.7, 11.8];
+        let stock = [63.2, 63.2, 62.9, 65.0, 63.2, 63.1];
+        assert_eq!(
+            wrong(&slow, &stock, &before),
+            [
+                "1000 modules: 1.14 of the release before's time by the middle round, and chance has such rounds once in 64 times"
+            ]
+        );
+        // Lean 4.37.0, where it went wrong in five rounds of six, and it's slower than stock Lean's now
+        let before = [12.8, 11.1, 10.7, 10.8, 11.5, 10.9];
+        let slow = [15.5, 10.4, 15.7, 12.0, 15.9, 15.8];
+        let said = wrong(&slow, &[12.8; 6], &before);
+        assert!(said[0].contains("once in 32 times"), "{said:?}");
+        assert!(said[1].contains("stock Lean 12.8"), "{said:?}");
+        assert_eq!(said.len(), 2);
+        // half as long again in two rounds of six: chance has that
+        let twice = [12.8, 16.5, 10.6, 10.9, 16.9, 10.8];
+        assert_eq!(wrong(&twice, &stock, &before), [""; 0]);
+        // with the repair
+        let repaired = [10.6, 10.7, 11.6, 10.7, 10.4, 10.3];
+        assert_eq!(wrong(&repaired, &stock, &before), [""; 0]);
+        // a little longer, always: no more than another training may have it
+        let little: Vec<f64> = before.iter().map(|t| t * 1.04).collect();
+        assert_eq!(wrong(&little, &stock, &before), [""; 0]);
+        let (said, _) = many_said(&[of(&repaired), of(&stock), of(&before)]);
+        assert_eq!(said.len(), 3);
+        assert!(
+            said[0].starts_with(
+                "1000 modules, slean: 10.6 s by the middle one of 10.6 s (system 70), "
+            )
+        );
     }
 
     /// spec 004 FR91: what `--write` writes is read back, a line for each number of threads.

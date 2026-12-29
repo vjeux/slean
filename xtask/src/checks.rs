@@ -492,7 +492,7 @@ pub(crate) const TABLE: Table = &[
         Full(Alone, 7, Cycle),
     ),
     // The same by the clock alone, which any machine has: those that check `main` count no instructions, and nobody had asked for five days. (A release
-    // is timed beside its own build without a training instead: `release gate --checks training`.)
+    // is timed beside its own build without a training instead, and beside the release before: `release gate --checks training,older-operations`.)
     ("op-bench --toolchain {toolchain}", Full(Alone, 7, Main)),
     // What the full check does not run.
     (
