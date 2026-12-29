@@ -1400,8 +1400,16 @@ fn note_session_env(s: u64, env: &Arc<dyn Env>) {
     // must be atomic, or two threads updating one at once lose updates and free it early (spec 003
     // FR21: only a `SharedEnv` goes in the map).
     if let Some(shared) = env.shared() {
-        *last_session_env().write().unwrap() = Some(shared.clone());
-        session_envs().write().unwrap().insert(s, shared);
+        let last = last_session_env().write().unwrap().replace(shared.clone());
+        let its = session_envs().write().unwrap().insert(s, shared);
+        drop(its);
+        // What nobody else has any more is another session's that's over, with all that its import made. This one is in the middle of its own import, and
+        // whoever waits for its module would wait for that, too.
+        if let Some(last) = last.filter(|last| Arc::strong_count(last) == 1)
+            && let Some(hooks) = abi::session_hooks()
+        {
+            (hooks.free_elsewhere)(Arc::new(last));
+        }
     }
 }
 
@@ -4312,6 +4320,14 @@ mod session_stub_tests {
 
     unsafe fn hold(_: usize) {}
 
+    /// What was given to another thread to free ([`abi::SessionHooks::free_elsewhere`]): here a test does it.
+    static ELSEWHERE: slean_base::sync::Mutex<Vec<Arc<dyn std::any::Any + Send + Sync>>> =
+        slean_base::sync::Mutex::new(Vec::new());
+
+    fn elsewhere(what: Arc<dyn std::any::Any + Send + Sync>) {
+        ELSEWHERE.lock().unwrap().push(what);
+    }
+
     /// One of these tests at a time: they count the references of their environments, which
     /// another's search of every session's stub environments ([`holder_of`]) holds while it lasts
     /// (`the session's end released it`: 2 for 1, 6 runs of the crate's tests in 100).
@@ -4467,6 +4483,7 @@ mod session_stub_tests {
             hold,
             hold_init: hold,
             own_process: |_, _| Ok(()),
+            free_elsewhere: elsewhere,
         });
         // SAFETY: two fresh objects standing for an environment and its options, and stub closures
         // of an interpreter over them, applied to an owned argument.
@@ -4719,6 +4736,62 @@ mod session_stub_tests {
         }
     }
 
+    /// spec 044 FR27: the environment that a session which is over recorded last goes when another records its own, and not there: that one is in the middle of
+    /// its import. Until then it stays, and one whose session isn't over does too.
+    #[test]
+    fn the_environment_of_a_session_that_is_over_is_freed_elsewhere() {
+        let _turn = alone();
+        abi::load_toolchain(&Toolchain::at(
+            slean_test_env::stock_toolchain().expect("stock Lean's toolchain"),
+        ))
+        .expect("the toolchain's runtime");
+        abi::set_session_hooks(abi::SessionHooks {
+            id: session,
+            hold,
+            hold_init: hold,
+            own_process: |_, _| Ok(()),
+            free_elsewhere: elsewhere,
+        });
+        // SAFETY: fresh objects standing for three environments and their options.
+        unsafe {
+            let obj = || abi::lean_alloc_ctor(0, 0, 0);
+            let made: [(Obj, Obj); 3] = std::array::from_fn(|_| (obj(), obj()));
+            let records = |s: u64| {
+                let (env, opts) = made[s as usize - 21];
+                SESSION.with(|c| c.set(s));
+                let env: Arc<dyn Env> = Arc::new(ObjEnv {
+                    env: env as usize,
+                    opts: opts as usize,
+                    owning: false,
+                    only: None,
+                    decl_objects: false,
+                });
+                note_bound_session_env(&env);
+                SESSION.with(|c| c.set(0));
+            };
+            let has = |s: u64| (*made[s as usize - 21].0).m_rc - 1;
+            let given = || ELSEWHERE.lock().unwrap().drain(..).count();
+            records(21);
+            given();
+            assert_eq!(has(21), 2, "as the last one, and as its session's import's");
+            records(22);
+            assert_eq!((given(), has(21)), (0, 2), "its session has it still");
+            forget_session(22);
+            assert_eq!(has(22), 1, "the last one that was recorded");
+            records(23);
+            assert_eq!(has(22), 1, "whoever records the next one doesn't free it");
+            assert_eq!((given(), has(22)), (1, 0), "another does");
+            for s in [21, 23] {
+                forget_session(s);
+            }
+            assert_eq!((has(21), has(23)), (0, 1));
+            for (env, opts) in made {
+                abi::lean_dec(env);
+                abi::lean_dec(opts);
+            }
+        }
+    }
+
     /// spec 015 FR29: the error of a closure comes back as a value to the interpreter that applies it: the
     /// one that made it, another of its environment, and one of another environment; also when the closure
     /// was made in a session and holds its environment's number, and once that session is over. (No `catch`
@@ -4735,6 +4808,7 @@ mod session_stub_tests {
             hold,
             hold_init: hold,
             own_process: |_, _| Ok(()),
+            free_elsewhere: elsewhere,
         });
         // SAFETY: fresh objects standing for two environments and their options, and stub closures of an
         // interpreter over the first, each applied to an owned argument.
@@ -4802,6 +4876,7 @@ mod session_stub_tests {
             hold,
             hold_init: hold,
             own_process: |_, _| Ok(()),
+            free_elsewhere: elsewhere,
         });
         // SAFETY: fresh objects standing for two environments and their options, and a stub
         // closure of an interpreter over the first, applied to an owned argument.
@@ -4859,6 +4934,7 @@ mod session_stub_tests {
             hold,
             hold_init: hold,
             own_process: |_, _| Ok(()),
+            free_elsewhere: elsewhere,
         });
         // SAFETY: fresh objects standing for an environment and its options, and a stub closure
         // of an interpreter over them, applied to an owned argument.

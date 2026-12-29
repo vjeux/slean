@@ -204,6 +204,7 @@ fn setup() {
             hold,
             hold_init: hold,
             own_process: |_, _| Ok(()),
+            free_elsewhere: drop,
         });
     });
 }

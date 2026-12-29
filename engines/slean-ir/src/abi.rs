@@ -292,6 +292,8 @@ pub struct SessionHooks {
     /// The code running here does something for which it needs something of a process of its own, by what each is called: the error where
     /// its session shares the process with others (slean-rt-core's `runs::own_process`).
     pub own_process: fn(&'static str, &str) -> Result<(), String>,
+    /// Another thread frees this soon (slean-rt-core's `session::free_elsewhere`).
+    pub free_elsewhere: fn(std::sync::Arc<dyn std::any::Any + Send + Sync>),
 }
 
 static SESSION_HOOKS: OnceLock<SessionHooks> = OnceLock::new();
