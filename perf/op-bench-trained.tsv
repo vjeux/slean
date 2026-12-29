@@ -2,6 +2,7 @@
 # one's time over the other's (cargo xtask op-bench --untrained DIR --write; spec 004 FR21). The aim is none.
 # (An archive has Lean's library in one file, and each import makes room for all that it could build of that: 1 ms more for a small one, and
 # less for all of Lean.)
+imports Lean	closures: compose 10	1.21
 imports Lean	modules: a small import	1.99
 imports Lean	numbers of 100 digits: toString	1.13
 imports Lean	numbers of 256 digits: toString	1.11
