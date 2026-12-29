@@ -232,6 +232,7 @@ fn check_caught<P: cache_access::CachePolicy>(env: &Environment, d: &LDecl) -> V
 /// package. A declaration's own terms go with its check, loaded constants come without their
 /// values, and the stores are pooled across threads and bounded ([`with_known_for`]).
 pub(crate) fn add_checked(env: &Environment, d: &LDecl) -> R<Environment> {
+    slean_base::step::spoils("a declaration");
     let Some(log) = log_all() else {
         return decide(env, d);
     };
@@ -3695,6 +3696,7 @@ fn nbe_inductive_caught(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutco
 /// of either way (`add_inductive`, `add_quot`): slean-kernel does, as on `addDecl` (spec 014 FR15),
 /// counting the definitions it unfolds under `diagnostics`. What it doesn't check is open (spec 014 FR103).
 pub(crate) fn add_unchecked(env: &Environment, d: &LDecl) -> R<Environment> {
+    slean_base::step::spoils("a declaration");
     if matches!(decl_kind(d), DeclKind::Inductive | DeclKind::Quot) {
         return inductive(env, d, env.get_diag().is_enabled());
     }
@@ -3737,6 +3739,7 @@ pub(crate) fn kernel_query(
     q: Query,
     args: &[&Expr],
 ) -> Result<Result<Obj, Box<crate::exception::KernelError>>, String> {
+    slean_base::step::spoils("a question for the kernel");
     let Some(room) = room_to_check() else {
         return Ok(Err(Box::new(crate::exception::KernelError::OutOfStack)));
     };

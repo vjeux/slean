@@ -2215,6 +2215,7 @@ fn enter<R>(
     decl: Option<FnId>,
     f: impl FnOnce(&Interp) -> R,
 ) -> R {
+    slean_base::step::spoils("a user's code");
     let cur = CURRENT.with(|c| c.get());
     if !cur.is_null() {
         // SAFETY: CURRENT points to an interpreter alive further up this thread's stack.

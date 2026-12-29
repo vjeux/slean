@@ -58,8 +58,9 @@ pub(crate) struct SynthMemo {
     erased: Option<Obj>,
     hidden: FxHashMap<NameId, bool>,
     /// Exporting, which instances the exported environment `exported_env` hides too (kept alive:
-    /// its address is the answers' identity), with the erased set.
-    exported_env: Option<Obj>,
+    /// its address is the answers' identity), with the erased set; and the step that asked: a step
+    /// that lists what it asks (spec 027 FR75) asks itself.
+    exported_env: Option<(Obj, u64)>,
     hidden_exported: FxHashMap<NameId, bool>,
 }
 
@@ -199,9 +200,10 @@ impl SynthHost for MetaCtx<'_> {
         // Erased instances, and exporting the ones the exported environment lacks: answers kept
         // with the erased set they are for, and exporting with the environment.
         let s = state(chk);
-        let env = s.env.as_obj().clone();
+        let (env, step) = (s.env.as_obj().clone(), slean_base::step::now());
+        let same = |(of, by): &(Obj, u64)| of.ptr_eq(&env) && (step == 0 || *by == step);
         let kept = if s.exporting {
-            let same = s.memo.exported_env.as_ref().is_some_and(|e| e.ptr_eq(&env));
+            let same = s.memo.exported_env.as_ref().is_some_and(same);
             same.then(|| s.memo.hidden_exported.get(&name)).flatten()
         } else {
             s.memo.hidden.get(&name)
@@ -214,9 +216,9 @@ impl SynthHost for MetaCtx<'_> {
         let h = crate::meta::imports::name_set_contains(&s.erased, &n)
             || (s.exporting && !crate::meta::imports::environment_contains(&s.env, &n, true));
         if s.exporting {
-            if !s.memo.exported_env.as_ref().is_some_and(|e| e.ptr_eq(&env)) {
+            if !s.memo.exported_env.as_ref().is_some_and(same) {
                 s.memo.hidden_exported.clear();
-                s.memo.exported_env = Some(env);
+                s.memo.exported_env = Some((env.clone(), step));
             }
             s.memo.hidden_exported.insert(name, h);
         } else {

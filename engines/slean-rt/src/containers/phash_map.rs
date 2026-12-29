@@ -9,6 +9,7 @@
 //! of any length: a slot that is not there is Lean's `es[j]!` and `es.modify j`, spec 002 FR36.)
 
 use crate::containers::key::{Key, KeyOps, Static};
+use crate::containers::walked::Walk;
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 
@@ -791,7 +792,11 @@ pub fn foldl_obj<K: Value, V: Value, A>(
     init: A,
     mut f: impl FnMut(A, &K, &V) -> A,
 ) -> A {
-    foldl_aux(root, init, &mut f)
+    let walk = Walk::begins();
+    foldl_aux(root, init, &mut |acc, k: &K, v: &V| {
+        walk.meets(k.as_obj());
+        f(acc, k, v)
+    })
 }
 
 pub(crate) fn is_empty_obj(root: &Obj) -> bool {
@@ -872,7 +877,11 @@ impl<K: Key, V: Value> PersistentHashMapExt<K, V> for PersistentHashMap<K, V> {
     }
     #[inline]
     fn added_since(&self, old: &Self, mut f: impl FnMut(&K, &V)) {
-        added_aux(old.obj(), self.obj(), &mut f)
+        let walk = Walk::begins();
+        added_aux(old.obj(), self.obj(), &mut |k: &K, v: &V| {
+            walk.meets(k.as_obj());
+            f(k, v)
+        })
     }
     #[inline]
     fn alter(self, k: K, f: impl FnOnce(Option<V>) -> Option<V>) -> Self {
@@ -944,7 +953,7 @@ pub mod raw {
     }
     /// `foldlMAux` in `Id`: entries in slot order, children recursively, collision pairs in order.
     pub fn foldl<A>(n: &Obj, init: A, mut f: impl FnMut(A, &Obj, &Obj) -> A) -> A {
-        foldl_aux::<Obj, Obj, A>(n, init, &mut f)
+        super::foldl_obj::<Obj, Obj, A>(n, init, &mut f)
     }
 }
 

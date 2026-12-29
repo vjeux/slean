@@ -206,6 +206,12 @@ pub fn crosses_always() -> bool {
     ALWAYS.load(Ordering::Relaxed)
 }
 
+/// slean's code applies the closure `f`: where that's a user's code, the step that's being made isn't used again (spec 027 FR75).
+#[inline(always)]
+pub(crate) fn applies(f: &Obj) {
+    slean_base::step::spoils_if(|| runs_leans(f), "a user's code");
+}
+
 /// Whether the closure `f` runs code that isn't slean's own.
 fn runs_leans(f: &Obj) -> bool {
     if f.tag() != Some(slean_rt::lean::LeanClosure) {

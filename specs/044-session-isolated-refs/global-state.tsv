@@ -2744,3 +2744,9 @@ slean-tables	crate	MINE	lock	session-scoped	the tables of `simp`'s lemmas and of
 slean-tables	kinds	INSTANCES	static	process	what each module's entries put where, by the address of their array, which is never freed, and the tables of the files that run (spec 012 FR5, FR16): each table is the one that the file's own import makes, whoever ran before
 slean-tables	kinds	SIMP_LEMMAS	static	process	the same of the sets of `simp` lemmas
 slean-tables	tree	NO_ELEMENTS	lazy	immutable	the array without elements that all nodes of a tree share, a closed term in Lean
+slean-base	step	NOW	thread-local	thread	the number of the step that this thread makes (spec 027 FR75), set for the call that makes it and put back after it
+slean-base	step	SPOILED	thread-local	thread	the last step of this thread and why its result isn't used again: read by the call that made it alone, which finds its own number there or another one
+slean-base	step	COMPARED	thread-local	thread	the addresses of the cells that the step of this thread may read, set for its call and put back after it: numbers, no reference
+slean-base	step::make	LAST	atomic	process	a counter numbering the steps: no two of the process share one
+slean-base	step	MAKING	atomic	process	how many steps all threads make now (spec 027 FR75): while there are none, no thread asks for its own; each thread counts its step before it asks
+slean-rt	containers::walked	OWN	thread-local	thread	what the names begin with that the step of this thread makes, and the first one's number, set for its call and put back after it

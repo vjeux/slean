@@ -214,6 +214,7 @@ pub extern "C-unwind" fn lean_set_panic_messages(flag: bool) {
 }
 
 fn panic_eprintln(line: &[u8], force_stderr: bool) {
+    slean_base::step::spoils("a panic's message");
     if force_stderr || EXIT_ON_PANIC.load(Ordering::Relaxed) || should_abort_on_panic() {
         // If we are about to kill the process, we should skip the Lean stderr buffer. `std::cerr`,
         // as in Lean: `stdout` is flushed first, since an abort would lose what it buffers.
@@ -1338,6 +1339,7 @@ unsafe fn force_thunk(
     }
     // SAFETY: the caller's contract; `apply_1` consumes the reference the thunk held.
     unsafe {
+        slean_base::step::spoils("a thunk that nobody had asked");
         #[cfg(panic = "unwind")]
         let put_back = {
             lean_inc(c);
@@ -2489,10 +2491,23 @@ pub fn lean_st_mk_ref(a: Owned) -> Owned {
     a.st_mk_ref()
 }
 
+/// A shared cell that a step reads or writes holds what others put there (spec 027 FR75).
+///
+/// # Safety
+/// `r` is a live reference cell.
+#[inline]
+unsafe fn reached(r: b_lean_obj_arg) {
+    // SAFETY: the caller's contract.
+    if slean_base::step::now() != 0 && unsafe { ref_maybe_mt(r) } {
+        slean_base::step::reaches(r as usize);
+    }
+}
+
 #[abi(frame)]
 pub fn lean_st_ref_get(r: Borrowed<'_>) -> Owned {
     // SAFETY: a live reference cell (the function's Lean signature).
     unsafe {
+        reached(r.obj());
         crate::cell_reads::settle(r.obj());
         crate::cell_reads::read(r.obj());
         crate::states::leave(r.obj());
@@ -2543,6 +2558,7 @@ pub unsafe fn cell_put(r: b_lean_obj_arg, a: lean_obj_arg) -> lean_obj_res {
 pub fn lean_st_ref_take(r: Borrowed<'_>) -> Owned {
     // SAFETY: a live reference cell (the function's Lean signature).
     unsafe {
+        reached(r.obj());
         crate::cell_reads::settle(r.obj());
         crate::states::leave(r.obj());
     }
@@ -2553,7 +2569,10 @@ pub fn lean_st_ref_take(r: Borrowed<'_>) -> Owned {
 #[inline(always)]
 fn put_by_lean(r: Borrowed<'_>, a: Owned) -> Owned {
     // SAFETY: a live reference cell (the callers' Lean signature).
-    unsafe { crate::cell_reads::settle(r.obj()) };
+    unsafe {
+        reached(r.obj());
+        crate::cell_reads::settle(r.obj());
+    }
     let u = r.st_ref_put(a);
     // SAFETY: a live reference cell (the callers' Lean signature).
     unsafe {
@@ -2581,6 +2600,7 @@ pub fn lean_st_ref_set(r: Borrowed<'_>, a: Owned) -> Owned {
 pub fn lean_st_ref_swap(r: Borrowed<'_>, a: Owned) -> Owned {
     // SAFETY: a live reference cell (the function's Lean signature).
     unsafe {
+        reached(r.obj());
         crate::cell_reads::settle(r.obj());
         crate::states::leave(r.obj());
     }

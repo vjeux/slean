@@ -23,6 +23,7 @@ pub fn get_max_heartbeats(m: &mut CoreM<'_>) -> CoreResult<Nat> {
 #[lean_obj::lean_export("Lean.getInitHeartbeats", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn get_init_heartbeats(m: &mut CoreM<'_>) -> CoreResult<Nat> {
     asked::counted();
+    slean_base::step::spoils("where the heartbeats began");
     Ok(m.ctx().to_cold().init_heartbeats().clone())
 }
 

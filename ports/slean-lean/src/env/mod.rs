@@ -6,6 +6,7 @@
 #![forbid(unsafe_code)]
 
 pub mod add_decl;
+pub(crate) mod asked;
 pub mod attributes;
 pub mod attributes_startup;
 pub mod auto_decl;
