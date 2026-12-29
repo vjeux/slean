@@ -4,6 +4,9 @@ Thirteen theorems with long checks, and behind them two tasks: one looks whether
 theorems takes one worker, and the others are there for the tasks. The process ends in the middle, with what it has seen as its exit code: 11, it ran before the first theorem was in; 12,
 after that; 13, not in five seconds. (Its messages would be shown once the command is over, and this one never is.) `EXPONENT` is put in by whoever runs this: 14 for checks that never
 end, as good as, and 7 for ones that take a second or two.
+
+(The second task is queued once the first one has begun. Stock Lean counts a worker that it has woken as idle until that one runs, so for a task that's queued meanwhile it makes none:
+on a machine with far more to do than processors both came to one worker, and stock Lean said 13 in half of its runs.)
 -/
 open Lean Meta Elab
 set_option maxRecDepth 100000
@@ -27,12 +30,15 @@ def case : MetaM Unit := do
   let first := (← getEnv).checked
   for i in [0:12] do add (.num `long i) i EXPONENT
   IO.sleep 200
+  let begun ← IO.Promise.new (α := Unit)
   let looks ← BaseIO.asTask do
+    begun.resolve ()
     let start ← IO.monoMsNow
     repeat
       if let some late ← ran.get then return if late then 12 else 11
       if (← IO.monoMsNow) > start + 5000 then return 13
     return 13
+  let _ ← IO.wait begun.result!
   let does ← BaseIO.asTask do ran.set (some (← IO.hasFinished first))
   let says : UInt8 ← IO.wait looks
   IO.wait does
