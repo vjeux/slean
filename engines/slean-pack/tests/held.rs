@@ -802,3 +802,24 @@ fn what_says_that_stock_lake_was_there_is_observed() {
     assert_eq!(seen(&trace), ["asked", "read"]);
     let _ = std::fs::remove_dir_all(&build);
 }
+
+/// spec 017 FR54: a module's row in a package's pack is looked for in that very pack, whatever another one had there: a package installed anew has its modules in another order.
+#[test]
+fn a_module_s_row_is_of_the_very_pack() {
+    use slean_pack::held::{row_at, row_of};
+    let [a, b, c] = [name!("Pkg.A"), name!("Pkg.B"), name!("Pkg.C")].map(Name::from);
+    let own = [(&a, 1), (&b, 2)].map(|(m, n)| Pack::of_bytes(module_pack(m.clone(), n)).unwrap());
+    let [one, other] = [[0, 1], [1, 0]].map(|order| {
+        let raw = merge::package(&order.map(|i: usize| &own[i])).unwrap();
+        Pack::of_bytes(raw).unwrap()
+    });
+    assert_eq!([&a, &b].map(|m| row_of(&one, m)), [Some(0), Some(1)]);
+    assert_eq!([&a, &b].map(|m| row_of(&other, m)), [Some(1), Some(0)]);
+    for at in [None, Some(0), Some(1), Some(9)] {
+        assert_eq!(
+            [&a, &b, &c].map(|m| row_at(&other, m, at)),
+            [Some(1), Some(0), None],
+            "{at:?}"
+        );
+    }
+}

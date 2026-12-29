@@ -38,6 +38,7 @@ use slean_olean::prevalidate::{self, Ahead};
 use slean_olean_abi::reader::WentBy;
 use slean_pack::held::{Found, Held, SearchPath};
 use slean_pack::raw::{Key, Pack};
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -260,6 +261,11 @@ pub(crate) struct Walk<'a> {
     order: Vec<u32>,
     /// The packages' packs that it read something of, each with its parts, which it goes through once.
     parts: FxHashMap<Key, Arc<PartIndex>>,
+    /// Which one is at each path.
+    packages: FxHashMap<OsString, Key>,
+    /// It ended where it came to another version of a package's pack than it has modules of already: these may import others of the new one, and what both prove together may be false.
+    /// So it doesn't count, and another walk follows (spec 044 FR22).
+    has_two_versions: bool,
     loads: usize,
     /// The files that others validate ahead of it (spec 017 FR28).
     ahead: Ahead,
@@ -278,7 +284,13 @@ pub(crate) fn walk(
     // (packs are built once it's known which walk counts)
     let go = |at_once| {
         let walk = || Walk::of(imports, above, asks, arts, from, at_once);
-        crate::env::fs_view::reading(walk)
+        // (another one follows only where a build has put a package's pack there again meanwhile)
+        loop {
+            let walk = crate::env::fs_view::reading(walk);
+            if !walk.has_two_versions {
+                return walk;
+            }
+        }
     };
     let mut first = go(false);
     let built = first.build().is_ok(); // not a Lean exception: the walk below comes to it, or to one before it
@@ -321,6 +333,8 @@ impl<'a> Walk<'a> {
             began: 0,
             order: Vec::new(),
             parts: FxHashMap::default(),
+            packages: FxHashMap::default(),
+            has_two_versions: false,
             loads: 0,
             ahead: Default::default(),
             ended: Ok(()),
@@ -547,19 +561,17 @@ impl<'a> Walk<'a> {
             Some(_) => pack_read::open_pack(path)?,
             None => pack_read::open_named(path)?,
         };
-        let is_package = pack.profile == slean_pack::format::Profile::Package as u8;
-        let row = match row {
-            Some(row) => row,
-            None if is_package => {
-                slean_pack::held::row_of(&pack, &named(n).kept).ok_or_else(|| {
-                    let m = named(n).object.get();
-                    user_error(&format!("{}: no module {m}", path.display()))
-                })?
+        if pack.profile == slean_pack::format::Profile::Package as u8 {
+            let key = pack.key();
+            let first = self.packages.get(path.as_os_str()).copied();
+            if first.is_some_and(|first| first != key) {
+                self.has_two_versions = true;
+                let what = "replaced while it was read";
+                return Err(user_error(&format!("{}: {what}", path.display())));
             }
-            None => 0,
-        };
-        if !is_package {
-            pack_read::is_a_module_s(path, &pack)?;
+            if first.is_none() {
+                self.packages.insert(path.into(), key);
+            }
         }
         let record = self.record(n, path, &pack, row)?;
         self.met[at as usize].pack = Some((pack.clone(), record.clone()));
@@ -570,22 +582,28 @@ impl<'a> Walk<'a> {
         })
     }
 
-    /// What `pack`, found at `path`, says of its module `row`, which is the module `n`: read once.
+    /// What `pack`, found at `path`, says of the module `n`, which was found at `row`, if that's known: read once.
     fn record(
         &mut self,
         n: u32,
         path: &Path,
         pack: &Arc<Pack>,
-        row: u32,
+        row: Option<u32>,
     ) -> Result<Arc<Record>, IoError> {
         let its = &named(n).record;
         let known = its.lock().unwrap_or_else(|e| e.into_inner()).clone();
-        let is_it = |r: &Arc<Record>| {
-            r.key == pack.key() && r.row == row && r.path.as_os_str() == path.as_os_str()
-        };
+        let is_it = |r: &Arc<Record>| r.key == pack.key() && r.path.as_os_str() == path.as_os_str();
         if let Some(known) = known.filter(is_it) {
             return Ok(known);
         }
+        // (in this very pack: there may be another one by now than where it was looked for)
+        let row = match pack.profile == slean_pack::format::Profile::Package as u8 {
+            true => slean_pack::held::row_at(pack, &named(n).kept, row).ok_or_else(|| {
+                let m = named(n).object.get();
+                user_error(&format!("{}: no module {m}", path.display()))
+            })?,
+            false => pack_read::is_a_module_s(path, pack).map(|()| 0)?,
+        };
         let mut last: Option<(u32, Arc<[(u32, How)]>)> = None;
         let mut says = |p: &slean_pack::adapter::PartInfo| {
             // (a module's parts nearly always have one list)

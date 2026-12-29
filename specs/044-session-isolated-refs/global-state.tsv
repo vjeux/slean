@@ -2356,8 +2356,9 @@ slean-olean-abi	reader	READS	atomic	process	statistics, read only for a log
 slean-olean-abi	reader	SHARED_READS	atomic	process	a statistic, read only for a log
 slean-olean-abi	reader	SHARING	atomic	immutable	set once before a process's first import (spec 011 FR32)
 slean-olean-abi	reader	IMPORT	thread-local	thread	the state of the call running on this thread, set on entry and restored when it returns (the import whose files it reads, by the import clock)
-slean-olean-abi	reader	IMPORT_CLOCK	atomic	process	the imports the process has begun, counted (spec 044 FR22): what was asked of a file from one on answers for every import begun by then, any session's
+slean-olean-abi	reader	IMPORT_CLOCK	atomic	process	the imports the process has begun and the versions of files it has read, counted (spec 044 FR22): what was asked of a file from an import's number on answers for every import begun by then, any session's, unless that has taken a file with a later number since
 slean-olean-abi	reader	LATER	thread-local	thread	the state of the call running on this thread, emptied when it returns (the files an import's first walk leaves to be asked after it: paths, digests and identities, no Lean object)
+slean-olean-abi	reader	TOOK	thread-local	thread	the state of the call running on this thread, set on entry and restored when it returns (the numbers of the files that the import has taken, spec 044 FR22)
 slean-olean-abi	reader	ONE_IMPORT	atomic	process	whether the import that comes is likely the process's only one (spec 011 FR32): how a file is known again, never what is read
 slean-olean-abi	reader	RECORDED	atomic	process	whether something is recorded of what the process imports: what is asked of a file before it's read, never what is read
 slean-olean-abi	reader::Read::new	READS	atomic	process	a counter numbering the reads of files, so that what is learnt of one is noted at that one

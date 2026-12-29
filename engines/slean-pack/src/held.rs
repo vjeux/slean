@@ -496,17 +496,23 @@ pub(crate) fn module_at(stem: &Path) -> Option<Held> {
     })
 }
 
-/// The row of `module` in the package's pack `pack`, by its index.
-pub fn row_of(pack: &Pack, module: &Name) -> Option<u32> {
+/// The row of `module` in the package's pack `pack`, by its index, or `at`, if that's its row.
+pub fn row_at(pack: &Pack, module: &Name, at: Option<u32>) -> Option<u32> {
     let module = modname::of_files(module);
     let modules = pack.modules().ok()?;
     let tt = TermTables::of(pack).ok()?;
-    let index = crate::index::Index::of(pack).ok()?;
     let is = |row: &u32| {
         let name = modules.get(*row).ok().map(|m| m.name);
         name.is_some_and(|name| matches!(tt.is_name(name, &module), Ok(true)))
     };
-    index.modules(module.lean_hash()).find(is)
+    let index = || crate::index::Index::of(pack).ok();
+    at.filter(is)
+        .or_else(|| index()?.modules(module.lean_hash()).find(is))
+}
+
+/// The row of `module` in the package's pack `pack`.
+pub fn row_of(pack: &Pack, module: &Name) -> Option<u32> {
+    row_at(pack, module, None)
 }
 
 /// What the files beside a module's `.olean` path say of where it is ([`own_by`]).

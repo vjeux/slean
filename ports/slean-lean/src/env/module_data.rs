@@ -1680,6 +1680,8 @@ pub fn import_modules_core(
     st: &Ref<Obj, ImportState>,
 ) -> Result<Obj, IoError> {
     slean_rt::observe::outside();
+    // (an import of its own: spec 044 FR22)
+    crate::env::fs_view::begin_import();
     let st = LeanRef::<ImportState>::new(st.as_obj().clone()).expect("ImportStateM's state");
     let walk = |from: &ImportState| {
         modules_of(imports, global_level, &arts, is_exported, load_ir_sig, from)

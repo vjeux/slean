@@ -1447,8 +1447,9 @@ pub(crate) fn find_at(olean: FilePath, m: &Name) -> Result<(PathBuf, Option<Foun
     };
     let mut found = module_in(&crate::env::fs_view::Import, dir, m).map_err(unread_package)?;
     if found.is_none() {
-        // (it may have been built since the import began: stock Lean, which asks as it comes to the module, finds it)
+        // (it may have been built since the import began: stock Lean, which asks as it comes to the module, finds it. From here on nothing counts that was asked before: spec 044 FR22)
         found = module_in(&Now, dir, m).map_err(unread_package)?;
+        slean_olean_abi::reader::takes(slean_olean_abi::reader::saw_a_file());
     }
     Ok((olean, found))
 }
