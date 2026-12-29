@@ -100,7 +100,7 @@ one that has changed since it was read.
 | `theirs`, for that and for `Stored` | `ports/slean-lake/src/build/kept.rs` `Theirs::has` | `0b81385e` |
 | the same: the functions that a package's indexes don't have | `engines/slean-pack/src/changes.rs` `functions_beside` | `c5ccb498` |
 | what a module without a run gets: the same files, and a new trace | `ports/slean-lake/src/build/kept.rs` `stays` | `e227fcfd` |
-| the same: that trace | `engines/slean-pack/src/lake_traces.rs` `put_trace` | `6d634eeb` |
+| the same: that trace | `engines/slean-pack/src/lake_traces.rs` `put_trace` | `c4bdb122` |
 | which modules it's asked of | `ports/slean-lake/src/build/module_imports.rs` `elab_fetch` | `adad760f` |
 | `kept`'s `outside` | `engines/slean-base/src/record.rs` `Record::moved` | `39762e12` |
 | `Record`, written | `engines/slean-base/src/record.rs` `Record::to_bytes` | `51f7ee0a` |

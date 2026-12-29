@@ -1,0 +1,405 @@
+perf-daemon's questions about theorems' proofs, asked as a reader of the commit that tells a proof from its statement: ways in which a proof decides something
+and nobody names it.
+
+--! case the kernel takes a conjunction apart whose proof is a theorem
+--! runs
+--! file A.lean
+theorem two : True ∧ 1 = 1 := ⟨trivial, rfl⟩
+--! file B.lean
+import A
+def f : Nat := two.casesOn (motive := fun _ => Nat) fun _ _ => 5
+example : f = 5 := by first | decide +kernel | (exfalso; sorry)
+--! then
+--! file A.lean
+axiom ax : True ∧ 1 = 1
+theorem two : True ∧ 1 = 1 := ax
+
+--! case an accessibility proof in the middle
+--! runs
+--! file A.lean
+theorem acc (n : Nat) : Acc (fun a b : Nat => a < b) n := Nat.lt_wfRel.wf.apply n
+--! file M.lean
+import A
+def half (n : Nat) (h : Acc (fun a b : Nat => a < b) n) : Nat := h.rec (motive := fun _ _ => Nat) fun n _ ih => if h : n < 2 then 0 else ih (n - 2) (by show n - 2 < n; omega) + 1
+def halved (n : Nat) : Nat := half n (acc n)
+--! file B.lean
+import M
+example : halved 6 = 3 := by first | decide +kernel | (exfalso; sorry)
+--! then
+--! file A.lean
+axiom ax (n : Nat) : Acc (fun a b : Nat => a < b) n
+theorem acc (n : Nat) : Acc (fun a b : Nat => a < b) n := ax n
+
+--! case an instance that's a theorem, found and used
+--! kept
+--! file A.lean
+structure S where
+  x : Nat
+instance inst : Nonempty S := ⟨⟨1⟩⟩
+--! file B.lean
+import A
+noncomputable def s : S := Classical.choice inferInstance
+#synth Nonempty S
+theorem t : ∃ _ : S, True := inst.elim fun s => ⟨s, trivial⟩
+--! then
+--! file A.lean
+structure S where
+  x : Nat
+instance inst : Nonempty S := ⟨⟨2⟩⟩
+
+--! case `rfl` between two theorems, by what they state
+--! kept
+--! file A.lean
+theorem two (p : Prop) (h : p) : p := h
+--! file B.lean
+import A
+theorem three (p : Prop) (h : p) : p := h
+example : @two = @three := rfl
+example : two True trivial = trivial := rfl
+example (p : Prop) (h : p) : two p h = h := by first | rfl | exact proof_irrel _ _
+--! then
+--! file A.lean
+theorem two (p : Prop) (h : p) : p := id h
+
+--! case two modules with the same theorem
+--! runs
+--! file A.lean
+theorem two (p : Prop) (h : p) : p := h
+--! file M.lean
+theorem two (p : Prop) (h : p) : p := id h
+--! file B.lean
+import M
+import A
+#print two
+example (p : Prop) (h : p) : p := two p h
+--! then
+--! file A.lean
+theorem two (p : Prop) (h : p) : p := id (id h)
+
+--! case two modules with the same theorem, and nobody looks into it
+--! kept
+--! file A.lean
+theorem two (p : Prop) (h : p) : p := h
+--! file M.lean
+theorem two (p : Prop) (h : p) : p := id h
+--! file B.lean
+import M
+import A
+example (p : Prop) (h : p) : p := two p h
+--! then
+--! file A.lean
+theorem two (p : Prop) (h : p) : p := id (id h)
+
+--! case how deep and how large a theorem's proof is, by its data alone
+--! runs
+--! file A.lean
+theorem two (p : Prop) (h : p) : p := h
+--! file B.lean
+import A
+import Lean
+open Lean Elab Command
+run_cmd
+  let some c := (← getEnv).find? `two | return
+  logInfo m!"{(c.value? (allowOpaque := true)).map (·.approxDepth)} {hash (c.value! (allowOpaque := true))}"
+--! then
+--! file A.lean
+theorem two (p : Prop) (h : p) : p := id (id h)
+
+--! case which constants a theorem's proof uses
+--! runs
+--! file A.lean
+theorem two (p : Prop) (h : p) : p := h
+--! file B.lean
+import A
+import Lean
+open Lean Elab Command
+run_cmd
+  let some c := (← getEnv).find? `two | return
+  logInfo m!"{c.getUsedConstantsAsSet.toList}"
+--! then
+--! file A.lean
+theorem two (p : Prop) (h : p) : p := id (id h)
+
+--! case the kernel's own environment gives it
+--! runs
+--! file A.lean
+theorem two (p : Prop) (h : p) : p := h
+--! file B.lean
+import A
+import Lean
+open Lean Elab Command
+run_cmd
+  let env := (← getEnv).toKernelEnv
+  match env.find? `two with
+  | some (.thmInfo v) => logInfo m!"{v.value}"
+  | _ => logInfo "none"
+--! then
+--! file A.lean
+theorem two (p : Prop) (h : p) : p := id (id h)
+
+--! case a program that puts the constant into a list, and another one takes it out
+--! runs
+--! file A.lean
+theorem two (p : Prop) (h : p) : p := h
+--! file M.lean
+import Lean
+open Lean
+@[noinline] def boxes (env : Environment) : List (Option ConstantInfo × Nat) := [(env.find? `two, 1), (env.find? `Nat, 2)]
+@[noinline] def opened (l : List (Option ConstantInfo × Nat)) : List Expr := l.filterMap fun | (some (.thmInfo ⟨_, v, _⟩), _) => some v | _ => none
+--! file B.lean
+import A
+import M
+open Lean Elab Command
+run_cmd logInfo m!"{opened (boxes (← getEnv))}"
+--! then
+--! file A.lean
+theorem two (p : Prop) (h : p) : p := id (id h)
+
+--! case a program that only looks whether it's a theorem and what else is declared with it
+--! kept
+--! file A.lean
+theorem two (p : Prop) (h : p) : p := h
+--! file B.lean
+import A
+import Lean
+open Lean Elab Command
+run_cmd
+  match (← getEnv).find? `two with
+  | some (.thmInfo v) => logInfo m!"{v.all} {v.name} {v.type} {v.levelParams}"
+  | _ => logInfo "none"
+--! then
+--! file A.lean
+theorem two (p : Prop) (h : p) : p := id (id h)
+
+--! case in the module system, who imports all of it and looks in
+--! runs
+--! file A.lean
+module
+public theorem two (p : Prop) (h : p) : p := h
+--! file B.lean
+module
+import all A
+#print two
+--! then
+--! file A.lean
+module
+public theorem two (p : Prop) (h : p) : p := id (id h)
+
+--! case in the module system, who imports all of it and doesn't
+--! kept
+--! file A.lean
+module
+public theorem two (p : Prop) (h : p) : p := h
+--! file B.lean
+module
+import all A
+theorem three (p : Prop) (h : p) : p := two p h
+--! then
+--! file A.lean
+module
+public theorem two (p : Prop) (h : p) : p := id (id h)
+
+--! case the proof of a structure's own field that a user takes with `structure` defaults
+--! kept
+--! file A.lean
+theorem pos : 0 < 3 := by decide
+structure S where
+  x : Nat := 3
+  h : 0 < x := by exact pos
+--! file B.lean
+import A
+def s : S := {}
+#eval s.x
+example : s.x = 3 := rfl
+--! then
+--! file A.lean
+theorem pos : 0 < 3 := Nat.succ_pos 2
+structure S where
+  x : Nat := 3
+  h : 0 < x := by exact pos
+
+--! case a definition that's a proof, not a theorem
+--! runs
+--! file A.lean
+def two (p : Prop) (h : p) : p := h
+--! file B.lean
+import A
+import Lean
+example (p : Prop) (h : p) : p := two p h
+open Lean Elab Command in
+run_cmd logInfo m!"{((← getEnv).find? `two).map (·.value!)}"
+--! then
+--! file A.lean
+def two (p : Prop) (h : p) : p := id (id h)
+
+--! case search for a lemma, which goes through what all of them state
+--! needn't
+--! file A.lean
+opaque P : Nat → Prop
+axiom p0 : P 0
+theorem two : P 0 := p0
+--! file B.lean
+import A
+example : P 0 := by exact?
+--! then
+--! file A.lean
+opaque P : Nat → Prop
+axiom p0 : P 0
+theorem two : P 0 := id p0
+
+--! case the kernel goes by an accessibility proof, and the new one has the same axioms and stands still
+--! runs
+--! file A.lean
+theorem acc (n : Nat) : Acc (fun a b : Nat => a < b) n := Nat.lt_wfRel.wf.apply n
+--! file M.lean
+import A
+def half (n : Nat) (h : Acc (fun a b : Nat => a < b) n) : Nat := h.rec (motive := fun _ _ => Nat) fun n _ ih => if h : n < 2 then 0 else ih (n - 2) (by show n - 2 < n; omega) + 1
+def halved (n : Nat) : Nat := half n (acc n)
+--! file B.lean
+import M
+example : halved 6 = 3 := by first | decide +kernel | (exfalso; sorry)
+--! then
+--! file A.lean
+opaque hidden (n : Nat) : Acc (fun a b : Nat => a < b) n := Nat.lt_wfRel.wf.apply n
+theorem acc (n : Nat) : Acc (fun a b : Nat => a < b) n := hidden n
+
+--! case the same, and nobody computes with it
+--! kept
+--! file A.lean
+theorem acc (n : Nat) : Acc (fun a b : Nat => a < b) n := Nat.lt_wfRel.wf.apply n
+--! file M.lean
+import A
+def half (n : Nat) (h : Acc (fun a b : Nat => a < b) n) : Nat := h.rec (motive := fun _ _ => Nat) fun n _ ih => if h : n < 2 then 0 else ih (n - 2) (by show n - 2 < n; omega) + 1
+def halved (n : Nat) : Nat := half n (acc n)
+--! file B.lean
+import M
+theorem ack (n : Nat) : halved n = half n (acc n) := rfl
+--! then
+--! file A.lean
+opaque hidden (n : Nat) : Acc (fun a b : Nat => a < b) n := Nat.lt_wfRel.wf.apply n
+theorem acc (n : Nat) : Acc (fun a b : Nat => a < b) n := hidden n
+
+--! case a program asks the kernel what a term is that goes by the proof
+--! runs
+--! file A.lean
+theorem acc (n : Nat) : Acc (fun a b : Nat => a < b) n := Nat.lt_wfRel.wf.apply n
+def half (n : Nat) (h : Acc (fun a b : Nat => a < b) n) : Nat := h.rec (motive := fun _ _ => Nat) fun n _ ih => if h : n < 2 then 0 else ih (n - 2) (by show n - 2 < n; omega) + 1
+--! file B.lean
+import A
+import Lean
+open Lean Meta Elab Command
+run_cmd liftTermElabM do
+  let six := mkNatLit 6
+  let e := mkApp2 (mkConst ``half) six (mkApp (mkConst ``acc) six)
+  logInfo m!"{← ofExceptKernelException (Kernel.isDefEq (← getEnv) {} e (mkNatLit 3))}"
+--! then
+--! file A.lean
+opaque hidden (n : Nat) : Acc (fun a b : Nat => a < b) n := Nat.lt_wfRel.wf.apply n
+theorem acc (n : Nat) : Acc (fun a b : Nat => a < b) n := hidden n
+def half (n : Nat) (h : Acc (fun a b : Nat => a < b) n) : Nat := h.rec (motive := fun _ _ => Nat) fun n _ ih => if h : n < 2 then 0 else ih (n - 2) (by show n - 2 < n; omega) + 1
+
+--! case a declaration that the kernel takes only by the proof
+--! runs
+--! file A.lean
+theorem acc (n : Nat) : Acc (fun a b : Nat => a < b) n := Nat.lt_wfRel.wf.apply n
+def half (n : Nat) (h : Acc (fun a b : Nat => a < b) n) : Nat := h.rec (motive := fun _ _ => Nat) fun n _ ih => if h : n < 2 then 0 else ih (n - 2) (by show n - 2 < n; omega) + 1
+--! file B.lean
+import A
+import Lean
+open Lean Meta Elab Command
+run_cmd liftTermElabM do
+  let six := mkNatLit 6
+  let e := mkApp2 (mkConst ``half) six (mkApp (mkConst ``acc) six)
+  let ty ← mkEq e (mkNatLit 3)
+  let pf ← mkEqRefl (mkNatLit 3)
+  try addDecl <| .thmDecl { name := `by_it, levelParams := [], type := ty, value := pf }
+  catch _ => logInfo "refused"
+--! then
+--! file A.lean
+opaque hidden (n : Nat) : Acc (fun a b : Nat => a < b) n := Nat.lt_wfRel.wf.apply n
+theorem acc (n : Nat) : Acc (fun a b : Nat => a < b) n := hidden n
+def half (n : Nat) (h : Acc (fun a b : Nat => a < b) n) : Nat := h.rec (motive := fun _ _ => Nat) fun n _ ih => if h : n < 2 then 0 else ih (n - 2) (by show n - 2 < n; omega) + 1
+
+--! case a proof that a structural recursion goes through
+--! runs
+--! file A.lean
+inductive T : Nat → Prop
+  | z : T 0
+  | s {n} : T n → T (n + 1)
+theorem t3 : T 3 := .s (.s (.s .z))
+--! file B.lean
+import A
+import Lean
+open Lean Meta Elab Command
+run_cmd liftTermElabM do
+  let some c := (← getEnv).find? ``t3 | return
+  let v := c.value! (allowOpaque := true)
+  logInfo m!"{v} {← ofExceptKernelException (Kernel.whnf (← getEnv) {} (mkConst ``t3))}"
+--! then
+--! file A.lean
+inductive T : Nat → Prop
+  | z : T 0
+  | s {n} : T n → T (n + 1)
+theorem t2 : T 2 := .s (.s .z)
+theorem t3 : T 3 := .s t2
+
+--! case in the module system, a proof that isn't shown, and nobody could tell
+--! kept
+--! file A.lean
+module
+public theorem two (p : Prop) (h : p) : p := h
+--! file M.lean
+module
+public import A
+public theorem three (p : Prop) (h : p) : p := two p h
+--! file B.lean
+module
+import all A
+import M
+theorem four (p : Prop) (h : p) : p := three p (two p h)
+--! then
+--! file A.lean
+module
+public theorem two (p : Prop) (h : p) : p := id (id h)
+
+--! case a proof for `Decidable` by a theorem that's cast along
+--! kept
+--! file A.lean
+theorem same : (3 = 3) = (2 = 2) := propext ⟨fun _ => rfl, fun _ => rfl⟩
+--! file B.lean
+import A
+instance d : Decidable (2 = 2) := same ▸ (inferInstance : Decidable (3 = 3))
+theorem yes : (2 = 2) := by have := @of_decide_eq_true (2 = 2) d; exact rfl
+--! then
+--! file A.lean
+theorem same : (3 = 3) = (2 = 2) := propext ⟨fun _ => id rfl, fun _ => rfl⟩
+
+--! case a theorem behind an `@[implemented_by]` and a `partial`
+--! kept
+--! file A.lean
+theorem lt (n : Nat) (h : ¬ n = 0) : n - 1 < n := Nat.sub_lt (Nat.pos_of_ne_zero h) Nat.one_pos
+--! file B.lean
+import A
+def down (n : Nat) : Nat := if h : n = 0 then 0 else down (n - 1) + 1
+termination_by n
+decreasing_by exact lt n h
+#eval down 5
+theorem down0 : down 0 = 0 := by unfold down; rfl
+theorem down2 : down 2 = 2 := by simp [down]
+--! then
+--! file A.lean
+theorem lt (n : Nat) (h : ¬ n = 0) : n - 1 < n := id (Nat.sub_lt (Nat.pos_of_ne_zero h) Nat.one_pos)
+
+--! case the same function, and `decide`
+--! kept
+--! file A.lean
+theorem lt (n : Nat) (h : ¬ n = 0) : n - 1 < n := Nat.sub_lt (Nat.pos_of_ne_zero h) Nat.one_pos
+--! file B.lean
+import A
+def down (n : Nat) : Nat := if h : n = 0 then 0 else down (n - 1) + 1
+termination_by n
+decreasing_by exact lt n h
+example : down 3 = 3 := by decide +kernel
+--! then
+--! file A.lean
+theorem lt (n : Nat) (h : ¬ n = 0) : n - 1 < n := id (Nat.sub_lt (Nat.pos_of_ne_zero h) Nat.one_pos)

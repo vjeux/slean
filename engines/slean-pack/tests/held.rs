@@ -741,9 +741,13 @@ fn what_is_written_down_of_a_module_goes_with_it() {
     };
     let says = "{\"depHash\": \"0\"}".to_string();
     lake_traces::fill_new(&own, &[(trace.clone(), says.clone())], &[], &kept).unwrap();
+    let says_so = says.clone();
     let there = Some((says.into_bytes(), kept));
     let found = || lake_traces::kept_in(&own, &trace);
     assert_eq!(found(), there);
+    // (nor does it get a trace for other imports then, which says that it's right with them)
+    let stays = || lake_traces::put_trace(&own, &trace, says_so.as_bytes(), says_so.clone());
+    assert!(stays().unwrap());
     for (file, stocks) in [
         (lib.join("P/M.olean"), "stock Lean's"),
         (trace.clone(), "{}"),
@@ -751,6 +755,7 @@ fn what_is_written_down_of_a_module_goes_with_it() {
     ] {
         std::fs::write(&file, stocks).unwrap();
         assert_eq!(found(), None, "{}", file.display());
+        assert!(!stays().unwrap(), "{}", file.display());
         std::fs::remove_file(&file).unwrap();
         assert_eq!(found(), there);
     }

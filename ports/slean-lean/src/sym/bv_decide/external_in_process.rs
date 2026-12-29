@@ -47,15 +47,29 @@ pub fn enabled() -> bool {
 }
 
 /// Whether `solver` is the bundled `cadical`: `determineSolver`'s default, `IO.appPath`'s
-/// directory's `cadical`, by resolved path.
+/// directory's `cadical`, by resolved path. Where it's called something else (a link of the user's, which leads there), that's something outside Lean
+/// (spec 043 FR34): it can lead elsewhere the next time.
 pub fn is_bundled(solver: &str) -> bool {
-    static BUNDLED: OnceLock<Option<PathBuf>> = OnceLock::new();
+    // (as it's named there, and resolved)
+    static BUNDLED: OnceLock<Option<[PathBuf; 2]>> = OnceLock::new();
     let bundled = BUNDLED.get_or_init(|| {
         let exe = std::env::current_exe().ok()?;
         let cadical = format!("cadical{}", std::env::consts::EXE_SUFFIX);
-        std::fs::canonicalize(exe.parent()?.join(cadical)).ok()
+        let named = exe.parent()?.join(cadical);
+        Some([std::fs::canonicalize(&named).ok()?, named])
     });
-    bundled.is_some() && std::fs::canonicalize(solver).ok().as_ref() == bundled.as_ref()
+    let Some(names) = bundled else {
+        return false;
+    };
+    let is_it = std::fs::canonicalize(solver).is_ok_and(|solver| solver == names[0]);
+    if is_it
+        && !names
+            .iter()
+            .any(|name| name == std::path::Path::new(solver))
+    {
+        slean_rt::observe::did_something_outside();
+    }
+    is_it
 }
 
 /// How an in-process search ended.

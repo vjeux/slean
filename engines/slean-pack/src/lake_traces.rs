@@ -870,8 +870,7 @@ pub fn fill_new(
 /// stock Lake has built it since, or taken it from its cache, and leaves the pack there. (It's asked now: another process may have done so since this one
 /// asked.)
 pub fn kept_in(own: &Path, trace: &Path) -> Option<(Vec<u8>, Kept)> {
-    let is = own_by(&Part::Olean.beside(own), &crate::held::Observed);
-    if !matches!(is, Own::Pack(_)) {
+    if !is_the_module(own) {
         return None;
     }
     let slot = read_slot(own, SectionKind::LakeTraces)?;
@@ -891,7 +890,7 @@ pub fn grown_in(own: &Path, trace: &Path) -> Option<Grown> {
 /// spec 043 FR34: the module whose own pack is at `own`, and whose trace at `trace` says `was`, is right with other imports, too: the trace says `says`
 /// from now on. Whether that's so: not where another build has put its own there, or its trace.
 ///
-/// All of it is done to one file, which `own` still has to lead to in the end.
+/// All of it is done to one file, which `own` still has to lead to in the end; and that has to be the module then: stock Lake may have built it meanwhile.
 pub fn put_trace(own: &Path, trace: &Path, was: &[u8], says: String) -> std::io::Result<bool> {
     let Some(key) = own_key(trace) else {
         return Ok(false);
@@ -920,7 +919,16 @@ pub fn put_trace(own: &Path, trace: &Path, was: &[u8], says: String) -> std::io:
     fill_slot_in(&mut f, SectionKind::LakeTraces, &bytes, rows)?;
     written_elsewhere(trace);
     let is = slean_olean::file::place_of(&f, &f.metadata()?)?;
-    Ok(slean_olean::file::place_at(own).is_ok_and(|at| at == is))
+    let is_there = slean_olean::file::place_at(own).is_ok_and(|at| at == is);
+    Ok(is_there && is_the_module(own))
+}
+
+/// Whether the pack `own` is the module that it's named for, as all lies there now.
+fn is_the_module(own: &Path) -> bool {
+    matches!(
+        own_by(&Part::Olean.beside(own), &crate::held::Observed),
+        Own::Pack(_)
+    )
 }
 
 /// spec 031 FR139: whether the module's own pack `own` is what [`copy_with`] makes of `from` with `records`: the same bytes but for Lake's
