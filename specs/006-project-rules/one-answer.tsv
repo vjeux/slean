@@ -145,9 +145,8 @@ map	engines/slean-os/src/late.rs	1
 map	engines/slean-os/src/lib.rs	1
 map	engines/slean-pack/src/cdn/install.rs	3
 map	engines/slean-pack/src/cdn/mod.rs	1
-map	engines/slean-pack/src/ilean.rs	1
 map	engines/slean-pack/src/install.rs	3
-map	engines/slean-pack/src/lake_traces.rs	4
+map	engines/slean-pack/src/lake_traces.rs	3
 map	engines/slean-pages/src/memory.rs	2
 map	engines/slean-rt-core/src/alloc.rs	2
 map	engines/slean-rt-core/src/heap_sites.rs	1

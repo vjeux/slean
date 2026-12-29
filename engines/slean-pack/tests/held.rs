@@ -824,6 +824,52 @@ fn what_is_written_down_of_a_module_goes_with_it() {
     let _ = std::fs::remove_dir_all(build.ancestors().nth(2).unwrap());
 }
 
+/// spec 017 FR81: a setup file that can't be read says that stock Lake was there, and so does one of which nobody can say whether it's there, whoever asks. One that isn't there says nothing.
+#[cfg(unix)]
+#[test]
+fn a_setup_file_that_nobody_can_look_at_is_stock_lake_s() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let build = tmp_dir("closed");
+    let module: Name = name!("P.M").into();
+    let (lib, setup) = (build.join("lib/lean"), build.join("ir/P/M.setup.json"));
+    let own = lib.join("P/M.slean");
+    for f in [&own, &setup] {
+        std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+    }
+    std::fs::write(&own, module_pack(module.clone(), 1)).unwrap();
+    let olean = lib.join("P/M.olean");
+    let both = || {
+        let says = [
+            held::own_by(&olean, &held::Now),
+            held::own_by(&olean, &held::Observed),
+        ];
+        assert_eq!(says[0], says[1]);
+        says[0].clone()
+    };
+    let is_it = held::Own::Pack(own.clone());
+    assert_eq!(both(), is_it);
+    let mode = |path: &std::path::Path, mode| {
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
+    };
+    let dir = setup.parent().unwrap();
+    mode(dir, 0o000);
+    // (root may look into any)
+    if std::fs::metadata(&setup).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound) {
+        mode(dir, 0o755);
+        let _ = std::fs::remove_dir_all(&build);
+        return;
+    }
+    assert_eq!(both(), held::Own::Nothing, "nobody can say");
+    mode(dir, 0o755);
+    assert_eq!(both(), is_it);
+    std::fs::write(&setup, "{}").unwrap();
+    mode(&setup, 0o000);
+    assert_eq!(both(), held::Own::Nothing, "it's there, and says nothing");
+    std::fs::remove_file(&setup).unwrap();
+    assert_eq!(both(), is_it);
+    let _ = std::fs::remove_dir_all(&build);
+}
+
 /// spec 031 FR106, spec 017 FR81: a `lake build` that looks for a module says which of stock Lake's files it asked about, those
 /// that aren't there too. (The record of an earlier build held after stock Lake had failed on the module: `lake build` said it
 /// was done, and `lean` that the module had no object file.)
@@ -857,13 +903,13 @@ fn what_says_that_stock_lake_was_there_is_observed() {
     observe::set_hook(see);
     observe::set_on(true);
     assert!(held::find(&lib, &module).is_some());
-    assert_eq!(seen(&setup), ["read"], "none there");
+    assert_eq!(seen(&setup), ["asked"], "none there");
     assert!(held::find(&lib, &module).is_some());
     assert_eq!(seen(&trace), ["asked"], "none there");
     std::fs::write(&trace, "{}").unwrap();
     assert!(held::find(&lib, &module).is_none());
     observe::set_on(false);
-    assert_eq!(seen(&trace), ["asked", "read"]);
+    assert_eq!(seen(&trace), ["asked", "asked", "read"]);
     let _ = std::fs::remove_dir_all(&build);
 }
 

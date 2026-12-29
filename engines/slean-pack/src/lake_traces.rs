@@ -647,7 +647,7 @@ fn records_of(pack: &Path, whose: Whose) -> Option<Cell> {
     let known = PACKS.get(pack);
     let version = match (whose, &known) {
         (Whose::Own, _) | (Whose::Shared, Some(_)) => None,
-        _ => slean_olean::file::open(pack).ok().map(|f| f.number()),
+        _ => slean_olean::file::version(pack).ok(),
     };
     let cell = match known {
         Some((of, cell)) if whose != Whose::Now || of == version => cell,

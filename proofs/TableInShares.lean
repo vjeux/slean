@@ -46,7 +46,7 @@ there, or goes with the run that had it, and each entry is right by itself. (Fro
 | the same: one more that a job's making asked for | `ports/slean-lake/src/build/creating.rs` `Creating::asks` | `94096fc8` |
 | `Shares.get`: of one after the other, each at its moment, asked again as long as somebody waits | `ports/slean-lake/src/build/creating.rs` `Creating::needs` | `4127c6c1` |
 | `Shares.get`, `puts`: what a module's own files say of the packs that may hold it | `engines/slean-pack/src/lake_traces.rs` `own_files` | `247ccd4f` |
-| `Shares.get`, `Shares.does`: a pack's records, by its path and by its file; of two that come at once both go by the first one's | `engines/slean-pack/src/lake_traces.rs` `records_of` | `d81753e8` |
+| `Shares.get`, `Shares.does`: a pack's records, by its path and by its file; of two that come at once both go by the first one's | `engines/slean-pack/src/lake_traces.rs` `records_of` | `ac2c998f` |
 | `Shares.does`: they're read again, and each by itself | `engines/slean-pack/src/lake_traces.rs` `read_again` | `5e8e7470` |
 | `one_of_them_sees`: puts, then asks | `ports/slean-lean/src/env/pack_read.rs` `defer` | `65ee916c` |
 | the same: puts | `ports/slean-lean/src/env/pack_read.rs` `Deferred::record` | `775b38c2` |

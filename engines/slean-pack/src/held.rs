@@ -54,7 +54,10 @@ impl View for Now {
         path.is_dir()
     }
     fn is(&self, path: &Path) -> Is {
-        is(path)
+        match path.is_file() {
+            true => is(path),
+            false => Is::None,
+        }
     }
     fn pack(&self, path: &Path) -> Result<Arc<Pack>, Unread> {
         install::open(path)
@@ -63,7 +66,7 @@ impl View for Now {
         path.canonicalize().ok()
     }
     fn start(&self, path: &Path) -> Option<Vec<u8>> {
-        start(std::fs::File::open(path))
+        start(std::fs::metadata(path), || std::fs::File::open(path))
     }
     fn says_another(&self, path: &Path) -> Option<bool> {
         asked_once(path, &FileId::at(path, true)?)
@@ -93,19 +96,25 @@ impl View for Observed {
         slean_base::observe::canonicalize(path).ok()
     }
     fn start(&self, path: &Path) -> Option<Vec<u8>> {
-        start(slean_base::observe::open(path))
+        use slean_base::observe;
+        start(observe::metadata(path), || observe::open(path))
     }
     fn says_another(&self, path: &Path) -> Option<bool> {
         says_another(slean_base::observe::open(path))
     }
 }
 
-/// The first bytes of the file that was `opened`, all that's asked of what Lake writes beside a module
-/// ([`is_stock_lake_s`]). One that's there and can't be read has none.
-fn start(opened: std::io::Result<std::fs::File>) -> Option<Vec<u8>> {
+/// The first bytes of the file that `open` opens, all that's asked of what Lake writes beside a module
+/// ([`is_stock_lake_s`]). One that's there and can't be read has none, nor one of which nobody can say whether it's there. `is`: a look at it, by which nothing is opened where
+/// there's none, as mostly.
+fn start(
+    is: std::io::Result<std::fs::Metadata>,
+    open: impl FnOnce() -> std::io::Result<std::fs::File>,
+) -> Option<Vec<u8>> {
     use std::io::ErrorKind::{IsADirectory, NotADirectory, NotFound};
     let mut start = vec![0; 4096];
-    let read = opened.and_then(|mut file| std::io::Read::read(&mut file, &mut start));
+    let read = is.and_then(|_| open());
+    let read = read.and_then(|mut file| std::io::Read::read(&mut file, &mut start));
     match read {
         Ok(n) => start.truncate(n),
         Err(e) if matches!(e.kind(), NotFound | NotADirectory | IsADirectory) => return None,

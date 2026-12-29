@@ -51,6 +51,20 @@ impl<K: Eq + Hash + Clone, I: Eq + Clone, T, E: Clone> OpenCache<K, I, T, E> {
         self.inner.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// The value of `key` whose files have the identity `id`, if it's open.
+    pub fn get(&self, key: &K, id: &I) -> Option<Arc<T>> {
+        // Declared before the guard, so released after it.
+        let mut released: Vec<Arc<T>> = Vec::new();
+        let mut guard = self.lock();
+        let inner = guard.as_mut()?;
+        let State::Open(value) = &inner.entries.get(key).filter(|e| e.id == *id)?.state else {
+            return None;
+        };
+        let value = value.upgrade()?;
+        inner.keep(&value, self.keep, &mut released);
+        Some(value)
+    }
+
     /// The value of `key` whose files have the identity `id`: the one open, else the one being
     /// opened (waited for), else `open()`'s, run outside the cache's lock. An identity that
     /// changed (a file rewritten) opens it again. What the cache lets go of (a value no longer
@@ -170,6 +184,27 @@ mod tests {
     use super::*;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::time::Duration;
+
+    /// spec 011 FR33: whoever asks for a value that's open gets it, and it counts as used; none of another identity, and none that nobody has any more, or that isn't open yet.
+    #[test]
+    fn a_value_that_is_open_is_given_without_opening_it() {
+        let cache: OpenCache<&str, u8, usize> = OpenCache::new(2);
+        let opens = |key, value| cache.get_or_open(key, 1, || Ok(value)).unwrap();
+        assert!(cache.get(&"a", &1).is_none());
+        cache
+            .get_or_open("a", 1, || {
+                assert!(cache.get(&"a", &1).is_none(), "it's being opened");
+                Ok(7)
+            })
+            .unwrap();
+        assert_eq!(cache.get(&"a", &1).as_deref(), Some(&7));
+        assert!(cache.get(&"a", &2).is_none());
+        opens("b", 8);
+        // (used just now, so it's the other one that goes)
+        assert!(cache.get(&"a", &1).is_some());
+        opens("c", 9);
+        assert!(cache.get(&"a", &1).is_some() && cache.get(&"b", &1).is_none());
+    }
 
     /// spec 015 FR55: threads asking at once for one value open it once, the others waiting for
     /// it, and all get the same value.

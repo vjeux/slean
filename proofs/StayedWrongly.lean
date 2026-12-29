@@ -50,7 +50,7 @@ find is out of date (`isOut`), and none stays by what such a run asked (`goes`).
 | the same, as it's read | `engines/slean-pack/src/grown.rs` `Kept::stayed_of` | `cbe12046` |
 | the same, in an entry of the artifact cache | `ports/slean-lake/src/config/cache.rs` `write_entry` | `7b05fecc` |
 | the same, as it's read there | `ports/slean-lake/src/config/cache.rs` `had_stayed` | `3ee46b93` |
-| `pass`, once more behind a find | `ports/slean-lake/src/build/run.rs` `until_nothing_is_found` | `cc519bcf` |
+| `pass`, once more behind a find | `ports/slean-lake/src/build/run.rs` `until_nothing_is_found` | `74165376` |
 -/
 
 namespace StayedWrongly
