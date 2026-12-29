@@ -15,24 +15,16 @@ static HOLD: AtomicBool = AtomicBool::new(false);
 static HELD: AtomicBool = AtomicBool::new(false);
 static GO: AtomicBool = AtomicBool::new(false);
 
-/// (Whoever waits rests, and another one has the thread that there is: spec 010 FR116.)
 fn soon(what: &str, is: impl Fn() -> bool) {
     let since = Instant::now();
-    slean_base::desks::rests(|| {
-        while !is() {
-            assert!(since.elapsed() < Duration::from_secs(20), "{what}");
-            std::thread::sleep(Duration::from_millis(1));
-        }
-    });
-}
-
-/// (What a run left is freed by one of slean's threads, which lets go of what it has ready the same way.)
-fn is_the_worker() -> bool {
-    std::thread::current().name() == Some("lean-worker")
+    while !is() {
+        assert!(since.elapsed() < Duration::from_secs(20), "{what}");
+        std::thread::sleep(Duration::from_millis(1));
+    }
 }
 
 fn idle() {
-    if is_the_worker() && HOLD.swap(false, SeqCst) {
+    if HOLD.swap(false, SeqCst) {
         HELD.store(true, SeqCst);
         soon("the run ends", || GO.load(SeqCst));
         // (what's free is old by now, so that nothing else has the worker look again)
@@ -95,7 +87,7 @@ fn a_runs_end_reaches_the_workers_that_sleep() {
     session::freeze();
     // (this thread, which begins one run after the other, does it as well)
     session::on_session_switch(vec![|| {
-        if is_the_worker() {
+        if std::thread::current().name() == Some("lean-worker") {
             LET_GO.fetch_add(1, SeqCst);
         }
     }]);

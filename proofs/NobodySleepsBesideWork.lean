@@ -41,7 +41,7 @@ a place at any time (`Step.takesAPlace`: whoever comes back from a wait doesn't 
 | the same: for threads that aren't the desks' | `engines/slean-base/src/desks.rs` `has_back` | `401d762e` |
 | `State.arrives` | `engines/slean-base/src/desks.rs` `arrives` | `7b95eceb` |
 | `Pc.found`: it lies on his desk before `arrives` | `engines/slean-base/src/desks.rs` `Items::next` | `99ef5885` |
-| `Pc.look`, `Step.isDone` | `engines/slean-base/src/desks.rs` `sits` | `bcfad55c` |
+| `Pc.look`, `Step.isDone` | `engines/slean-base/src/desks.rs` `sits` | `7682af9d` |
 | `Step.finds`, `isThere` and `tellsOfMore`, where it leaves there what it has found | `engines/slean-base/src/desks.rs` `is_away_for` | `37d399a1` |
 | `Pc.nothing`, `Pc.listed`, `Pc.gave`, `Pc.last` | `engines/slean-base/src/desks.rs` `Sleeper::lies_down` | `55e2ab18` |
 | `Step.told` | `engines/slean-base/src/desks.rs` `Sleeper::sleeps` | `81971f30` |

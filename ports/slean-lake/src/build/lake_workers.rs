@@ -162,11 +162,13 @@ mod modules {
         /// Those that wait for a place, the highest priority first, the first to ask among equals.
         waiting: BTreeMap<(Reverse<u32>, u64), Job>,
         asked: u64,
-        /// How many places are taken: one for each piece that's at a module, or is to begin one.
+        /// How many places are taken: one for each piece that's at a module, or frees what it left.
         places: usize,
+        /// How many of these are at a module.
+        at_work: usize,
         /// How often [`ONE_LESS`] was told.
         told: u64,
-        /// The build ends, and no more places are taken.
+        /// The build ends, and nobody frees anything any more.
         ends: bool,
     }
 
@@ -174,10 +176,11 @@ mod modules {
         waiting: BTreeMap::new(),
         asked: 0,
         places: 0,
+        at_work: 0,
         told: 0,
         ends: false,
     });
-    /// A place is free, or one is taken and its piece lies in the queue.
+    /// A module has ended, or a place is free, or one is taken and its piece lies in the queue.
     static ONE_LESS: Condvar = Condvar::new();
 
     fn state() -> MutexGuard<'static, State> {
@@ -239,10 +242,20 @@ mod modules {
         };
         // The slot first: the module that then runs is the first one when it may start.
         SLOT.set(Some(Slot::take(Kind::Lean, priority, Asker::Module)));
-        let job = state().waiting.pop_first();
-        if let Some((_, job)) = job {
-            super::wait_if_ending();
-            job();
+        let mut st = state();
+        let job = st.waiting.pop_first();
+        st.at_work += usize::from(job.is_some());
+        drop(st);
+        let Some((_, job)) = job else {
+            return;
+        };
+        let at_work = AtWork;
+        super::wait_if_ending();
+        job();
+        drop(at_work);
+        // (not at the build's end: the process's end frees everything)
+        if let Some((_, after)) = super::IN_PROCESS.get() {
+            while !state().ends && after() {}
         }
     }
 
@@ -264,22 +277,37 @@ mod modules {
         }
     }
 
-    /// The build's end: once the modules that wait or run have run. (Spec 044 FR53: what they left is freed by others, whom nobody waits for; and what's queued by code that goes on beside one
-    /// that exits is nobody's to wait for either, once no place is taken.)
+    /// One of [`State::at_work`], until its module has ended.
+    struct AtWork;
+
+    impl Drop for AtWork {
+        fn drop(&mut self) {
+            let mut st = state();
+            st.at_work -= 1;
+            st.tells();
+        }
+    }
+
+    /// The build's end: once the modules that wait or run have run.
     pub(super) fn wait_for_all() {
+        // spec 044 FR53: one that frees what a module left goes with the process, and what's queued by code that goes on beside one that
+        // exits is nobody's to wait for once no module runs
+        let is_done = slean_rt::ending::is_work_done();
+        let is_over =
+            |st: &State| st.places == 0 || is_done && st.at_work == 0 && st.waiting.is_empty();
         let mut st = state();
         st.ends = true;
-        while st.places > 0 {
+        while !is_over(&st) {
             // (spec 010 FR91: it does what nobody has begun, as there may be no thread for it. Whatever changes meanwhile is told, and it looks again.)
             let told = st.told;
             drop(st);
             desks::does_what_lies_there();
             st = desks::rests(|| {
-                let st = ONE_LESS.wait_while(state(), |st| st.told == told && st.places > 0);
+                let st = ONE_LESS.wait_while(state(), |st| st.told == told && !is_over(st));
                 st.unwrap_or_else(|e| e.into_inner())
             });
         }
-        st.ends = slean_rt::ending::is_work_done();
+        st.ends = is_done;
     }
 }
 
@@ -883,11 +911,14 @@ pub enum Here {
 pub type InProcessRunner =
     fn(&str, &[String], &[(String, String)], Option<&slean_rt::runs::Run>) -> Option<Here>;
 
-static IN_PROCESS: slean_base::sync::OnceLock<InProcessRunner> = slean_base::sync::OnceLock::new();
+static IN_PROCESS: slean_base::sync::OnceLock<(InProcessRunner, fn() -> bool)> =
+    slean_base::sync::OnceLock::new();
 
-/// Installs the in-process session runner for `lake` builds (spec 044 DEC-8).
-pub fn set_in_process_runner(f: InProcessRunner) {
-    let _ = IN_PROCESS.set(f);
+/// Installs the in-process session runner for `lake` builds (spec 044 DEC-8), and what its thread does
+/// `after` each module, for as long as that says there is more: when the modules that wait for this one can
+/// run, and before its slot is free (spec 044 FR47).
+pub fn set_in_process_runner(f: InProcessRunner, after: fn() -> bool) {
+    let _ = IN_PROCESS.set((f, after));
 }
 
 thread_local! {
@@ -948,7 +979,7 @@ pub fn run(lean: &str, args: &[String], env: &[(&str, String)]) -> Option<Ran> {
         let noted = slean_rt::runs::run(file, note.as_deref());
         let noted = noted.as_ref();
         if !OUT_OF_PROCESS.with(|c| c.get())
-            && let Some(runner) = IN_PROCESS.get()
+            && let Some((runner, _)) = IN_PROCESS.get()
             // spec 010 FR58: the module holds a place in the process's thread budget, which the helpers of whoever still asks that for them leave
             // room for. (It goes when nobody does any more.)
             && let Some(here) =

@@ -287,7 +287,7 @@ pub fn run_apart<R: Send + 'static>(
     let is_begun = Arc::new(AtomicBool::new(false));
     let piece = {
         let (s, result, is_begun) = (s.clone(), result.clone(), is_begun.clone());
-        let kind = Kind::a_run(crate::init::a_runs_stack());
+        let kind = Kind::deep(crate::init::a_runs_stack()).apart();
         desks::later(kind, move || {
             is_begun.store(true, Ordering::Release);
             MAIN.set(true);

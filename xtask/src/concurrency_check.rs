@@ -44,6 +44,11 @@ const THREADS: &[(&str, usize, &str)] = &[
         "PERF-KERNEL: an export's declarations",
     ),
     (
+        "engines/slean-rt-core/src/ended.rs",
+        1,
+        "RUNTIME: what an ended session leaves",
+    ),
+    (
         "engines/slean-rt-core/src/init.rs",
         1,
         "STAYS: Lean's own threads (dedicated tasks, a run's)",

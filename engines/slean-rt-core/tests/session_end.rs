@@ -131,17 +131,14 @@ fn gate() -> (Sender<()>, impl Fn() + Send + Sync + 'static) {
     })
 }
 
-/// Waits until `f` holds. (There's one thread for everything, which another one is meanwhile: spec 010 FR116.)
+/// Waits until `f` holds.
 #[track_caller]
 fn until(what: &str, f: impl Fn() -> bool) {
     let end = Instant::now() + SOON;
-    let is_soon = slean_base::desks::rests(|| {
-        while !f() && Instant::now() < end {
-            std::thread::sleep(Duration::from_millis(1));
-        }
-        f()
-    });
-    assert!(is_soon, "not in {SOON:?}: {what}");
+    while !f() {
+        assert!(Instant::now() < end, "not in {SOON:?}: {what}");
+        std::thread::sleep(Duration::from_millis(1));
+    }
 }
 
 /// Ends `s` and lets go of it: no one waits.

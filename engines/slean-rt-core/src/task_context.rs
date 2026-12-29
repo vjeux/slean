@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// The hooks: `capture` returns the creating thread's context (0 for none), `enter` installs a
 /// captured context on the current thread while a task runs and `exit` removes it, `release`
-/// drops a captured context once its task can no longer run. That's done with the task manager's locks held, so nothing goes with it that runs code or is a task.
+/// drops a captured context once its task can no longer run. That's done with the task manager's locks held, so it frees no object of Lean's.
 #[derive(Clone, Copy)]
 pub struct TaskContextHooks {
     pub capture: fn() -> usize,
