@@ -88,7 +88,8 @@ impl Kind {
     }
 
     /// How much other work waits behind it. Of what needs a thread the highest comes first, and of one rank the oldest; and so it is for help, once nothing needs a thread
-    /// ([`Level`]). What a piece hands in has that piece's rank at least.
+    /// ([`Level`]). What a piece hands in has that piece's rank at least. (Work that no piece lends has none to hand on. So what an item of that hands in may wait behind others: who needs
+    /// it waits for it by [`Later::get`], which does it or puts it to the front, and not by a channel of his own.)
     pub fn with_rank(self, rank: u64) -> Kind {
         let rank = rank.min(Level::FIRST - 1);
         Kind { rank, ..self }
@@ -801,10 +802,14 @@ impl Job {
             Does::Lent(_) => (true, CURRENT.with_borrow(Clone::clone)),
             Does::Own(_) | Does::Promised => (false, None),
         };
-        // (What no piece hands in comes before all that waits, where its thread is there and at it. One with too little stack for it waits, and another one has his place: so that holds up
-        // nobody else's either. What waits by itself has the rank of who made it, at least.)
-        let least = CURRENT.with_borrow(|c| c.as_ref().map(|job| job.kind.rank));
-        let least = least.unwrap_or(if is_lent { Level::FIRST } else { 0 });
+        // (What's lent by no piece comes before all that waits, since its thread is there and at it. One with too little stack for it waits, and another one has his place: so that holds up
+        // nobody else's either. That's so because its maker is at it, and is nothing that an item of it could hand on: what waits by itself has the rank that it says, or that of the piece
+        // that hands it in, if that's higher.)
+        let made_by = CURRENT.with_borrow(|c| c.as_ref().map(|job| job.kind.rank));
+        let least = match is_lent {
+            true => made_by.unwrap_or(Level::FIRST),
+            false => made_by.filter(|rank| *rank < Level::FIRST).unwrap_or(0),
+        };
         let kind = Kind {
             rank: kind.rank.max(least),
             memory: if is_lent { kind.memory } else { 0 },
@@ -3601,6 +3606,68 @@ mod tests {
         let gone = crate::thread::spawn(move || drop(says));
         assert_eq!(later_.try_get(), None);
         gone.join().unwrap();
+    }
+
+    /// spec 010 FR116: what's lent by no piece comes first, and what an item of it hands in waits by the rank that it says, or that of the piece that hands it in, if that's higher. (Red
+    /// first: it had the highest rank that there is, and so had whatever that handed in, without an end. All modules of a build came before what was to come first.)
+    #[test]
+    fn what_lent_work_hands_in_waits_by_its_own_rank() {
+        alone("what_lent_work_hands_in_waits_by_its_own_rank", || {
+            // (with one thread nothing is lent)
+            crate::concurrency::set_budget(2);
+            static BEGUN: Mutex<Vec<u64>> = Mutex::new(Vec::new());
+            /// What the piece of rank 5 lends has these ranks.
+            static LENT_BY_ONE: Mutex<Vec<Option<u64>>> = Mutex::new(Vec::new());
+            static IS_AT_IT: AtomicBool = AtomicBool::new(false);
+            static MAY_GO_ON: AtomicBool = AtomicBool::new(false);
+            let comes = |what: &dyn Fn() -> bool| {
+                let from = Instant::now();
+                while !what() {
+                    assert!(from.elapsed() < Duration::from_secs(60), "{BEGUN:?}");
+                    std::thread::yield_now();
+                }
+            };
+            let hands_in = |rank: u64, says: u64| {
+                drop(later(Kind::ranked(rank), move || lock(&BEGUN).push(says)));
+            };
+            let ranks_of_lent = || {
+                each(2, |_| {
+                    CURRENT.with_borrow(|c| c.as_ref().map(|job| job.kind.rank))
+                })
+            };
+            assert_eq!(ranks_of_lent(), [Some(Level::FIRST); 2]);
+            assert_eq!(each(2, |_| ranks_of_lent()), [[Some(Level::FIRST); 2]; 2]);
+            // (the other thread is at this until all of them lie there)
+            drop(later(Kind::ranked(1000), || {
+                IS_AT_IT.store(true, Ordering::SeqCst);
+                while !MAY_GO_ON.load(Ordering::SeqCst) {
+                    std::thread::yield_now();
+                }
+            }));
+            comes(&|| IS_AT_IT.load(Ordering::SeqCst));
+            each(2, |i| {
+                if i == 0 {
+                    [1, 3, 2].into_iter().for_each(|rank| hands_in(rank, rank));
+                }
+            });
+            each(2, |i| {
+                each(2, |k| {
+                    if i + k == 0 {
+                        drop(later(Kind::ranked(5), move || {
+                            lock(&BEGUN).push(5);
+                            *lock(&LENT_BY_ONE) = ranks_of_lent();
+                            // (that one has this piece's rank, 5: it comes before 3, and behind 6)
+                            hands_in(4, 40);
+                            hands_in(6, 60);
+                        }));
+                    }
+                });
+            });
+            MAY_GO_ON.store(true, Ordering::SeqCst);
+            comes(&|| lock(&BEGUN).len() == 6);
+            assert_eq!(*lock(&BEGUN), [5, 60, 40, 3, 2, 1]);
+            assert_eq!(*lock(&LENT_BY_ONE), [Some(5); 2]);
+        });
     }
 
     /// spec 010 FR116: what needs a thread comes before help, whatever their ranks, and after a few items of that at most: here beside threads that ask for help without an end.
