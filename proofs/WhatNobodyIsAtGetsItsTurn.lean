@@ -19,12 +19,12 @@ item. What's asked of an item is just that: that it ends.
 
 | here | in the code | as read |
 |---|---|---|
-| `State.queue`: what needs a thread | `engines/slean-base/src/desks.rs` `Job::new` | `a198f7a0` |
+| `State.queue`: what needs a thread | `engines/slean-base/src/desks.rs` `Job::new` | `e17dbb56` |
 | the same: it comes before all help, whatever the ranks | `engines/slean-base/src/desks.rs` `Level::of` | `6d8ea2c2` |
 | `Step.puts` | `engines/slean-base/src/desks.rs` `Queue::puts` | `4987e8ad` |
 | `State.queue`: only what may begin, and the first of it | `engines/slean-base/src/desks.rs` `Queue::first` | `02c63a95` |
 | whether there is any (`HIGHEST`) | `engines/slean-base/src/desks.rs` `in_queue` | `164b361a` |
-| `Step.comes` | `engines/slean-base/src/desks.rs` `sits` | `7682af9d` |
+| `Step.comes` | `engines/slean-base/src/desks.rs` `sits` | `bcfad55c` |
 | `Step.takes`, `Step.seesNone`: the queue comes first | `engines/slean-base/src/desks.rs` `next` | `87cb27b8` |
 | the same | `engines/slean-base/src/desks.rs` `from_the_queue` | `34171a3e` |
 | `Step.begins`: a part of what lies on a desk | `engines/slean-base/src/desks.rs` `looks_at_the_desks` | `5281d97a` |

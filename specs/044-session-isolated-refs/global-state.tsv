@@ -2572,10 +2572,7 @@ slean-rt-core	stop	*	atomic	process	how a session is stopped without ending the 
 slean-rt-core	stop::watch	WATCHES	atomic	process	whether the thread that looks for waits without an end runs (spec 044 FR42), the process's machinery
 slean-rt-core	alloc	LOCKS_HERE	thread-local	thread	how many of the allocator's locks this thread holds (spec 044 FR10): a number
 slean-rt-core	alloc	SMALL_BINS	static	immutable	a table of block sizes, computed when slean is compiled
-slean-rt-core	ended	ENDED	lock	process	what ended sessions left, waiting to be freed (spec 044 FR47): no session reads it
 slean-rt-core	ended	FORGET	once	immutable	registered once at start-up, before any session (spec 044 OQ2): the same whatever ran before
-slean-rt-core	ended	ONE_ENDED	lock	process	wakes the thread that frees what ended sessions left (spec 044 FR47)
-slean-rt-core	ended::keep	FREEING	once	process	the thread that frees what ended sessions left, started once (spec 044 FR47)
 slean-rt-core	ending	EXIT_HOOKS	lock	process	functions run before the process exits (each registered once, by background work that saves its own data)
 slean-rt-core	ending	DONE	atomic	process	whether the process has nothing to do any more but to exit (spec 044 FR53): no session does, which ends alone
 slean-rt-core	ending::first_to_say	SAID	atomic	process	whether a thread has said why the process ends: no session does, which ends alone (spec 044 FR10)

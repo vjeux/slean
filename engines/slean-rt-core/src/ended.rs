@@ -3,13 +3,15 @@
 //! A session is freed where its last task ends, under the task manager's lock. What it leaves is a module's
 //! whole environment: freeing it there would hold up every task of the process, and for good where it frees
 //! a promise, which takes that lock. And it lets go of most of it before that, once its run is over
-//! (`Session::release`), which whoever waits for the module's answer would wait for. A thread of its own frees
-//! it all, and the threads that run modules help it ([`free_one`]) when more sessions end than it can free.
+//! (`Session::release`), which whoever waits for the module's answer would wait for. So it's a piece of work of its own for slean's threads
+//! (spec 010 FR116), before all others that wait for one: whoever has ended a module frees what's there before anybody begins the next, and a process keeps
+//! no more ended sessions than it has threads for running some.
 
 use crate::lean::{lean_dec, lean_object};
-use slean_base::sync::{Arc, Condvar, Mutex, OnceLock, PoisonError};
+use slean_base::desks::{self, Kind};
+use slean_base::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::any::Any;
-use std::collections::{BTreeSet, HashMap, VecDeque};
+use std::collections::{BTreeSet, HashMap};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// What a session held when it let go of it, or was freed.
@@ -29,7 +31,7 @@ pub(crate) struct Left {
 #[derive(Clone, Default)]
 pub(crate) struct RanOn {
     pub(crate) of_tasks: BTreeSet<usize>,
-    pub(crate) of_desks: BTreeSet<slean_base::desks::Told>,
+    pub(crate) of_desks: BTreeSet<desks::Told>,
 }
 
 /// spec 044 FR58: a run, as those have it who remember some of it: itself until it's over, and each worker of the task manager that ran something of
@@ -82,13 +84,6 @@ impl Left {
     }
 }
 
-/// What is to be freed, the first to end first.
-static ENDED: Mutex<VecDeque<Left>> = Mutex::new(VecDeque::new());
-static ONE_ENDED: Condvar = Condvar::new();
-
-/// How many wait for the thread that frees them before others help it.
-const WAITING: usize = 2;
-
 /// What other crates forget of a session when it is freed ([`on_session_end`]).
 static FORGET: OnceLock<fn(u64)> = OnceLock::new();
 
@@ -100,108 +95,18 @@ pub fn on_session_end(forget: fn(u64)) {
     let _ = FORGET.set(forget);
 }
 
-/// A session ended: what it left is freed soon.
+/// A session ended: what it left is freed soon, before anything else that waits for a thread is begun. (Any lock may be held here, and the calling thread may be about to end.)
 pub(crate) fn keep(left: Left) {
-    static FREEING: OnceLock<()> = OnceLock::new();
-    FREEING.get_or_init(|| {
-        let _ = slean_base::thread::Builder::new()
-            .name("session-forget".into())
-            .spawn(|| {
-                // (freeing wants no memory of a machine that has none left)
-                crate::alloc::settle();
-                loop {
-                    let mut ended = ENDED.lock().unwrap_or_else(|e| e.into_inner());
-                    let left = loop {
-                        match ended.pop_front() {
-                            Some(left) => break left,
-                            None => {
-                                ended = ONE_ENDED.wait(ended).unwrap_or_else(|e| e.into_inner())
-                            }
-                        }
-                    };
-                    drop(ended);
-                    left.free();
-                }
-            });
-    });
-    let mut ended = ENDED.lock().unwrap_or_else(|e| e.into_inner());
-    ended.push_back(left);
-    drop(ended);
-    ONE_ENDED.notify_one();
+    drop(desks::later(first(), || left.free()));
 }
 
-/// `what`, which holds objects of Lean's, is freed soon, by another thread: for one that has something to do that others may wait for. (Freeing
-/// a promise can run Lean code.)
+/// `what`, which a session that ended had besides, is freed the same way: for a thread that has something to do that others may wait for. (What a program made that still runs goes by
+/// [`crate::attempt::lets_go`]: that can run its code, which may never end.)
 pub fn free_elsewhere(what: Arc<dyn Any + Send + Sync>) {
-    keep(Left {
-        id: None,
-        objects: Vec::new(),
-        locals: HashMap::from([(0, what)]),
-        workers: RanOn::default(),
-    });
+    drop(desks::later(first(), || drop(what)));
 }
 
-/// spec 044 FR47: frees a session that ended when more than [`WAITING`] of them wait: whether it did. What a
-/// thread that ran a module does, bound to no session, while there are any, once the module's
-/// answer is given and before it runs another. One thread freed them all: a cold build of Mathlib on
-/// 176 cores ended modules faster than that, and after 80 s held 40 GB of 1,100 of them.
-pub fn free_one() -> bool {
-    let mut ended = ENDED.lock().unwrap_or_else(|e| e.into_inner());
-    let left = if ended.len() > WAITING {
-        ended.pop_front()
-    } else {
-        None
-    };
-    drop(ended);
-    left.map(Left::free).is_some()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::session::{Session, SessionLocal, bound};
-    use core::sync::atomic::{AtomicUsize, Ordering};
-
-    /// spec 044 FR47: the sessions that end while the thread that frees them is busy don't pile up: the
-    /// threads that ran them help, and hold no session while they do.
-    #[test]
-    fn ended_sessions_are_freed_as_fast_as_they_end() {
-        static FREED: AtomicUsize = AtomicUsize::new(0);
-        static BOUND: AtomicUsize = AtomicUsize::new(0);
-        /// The first one freed takes until this is let go.
-        static BUSY: Mutex<()> = Mutex::new(());
-        #[derive(Default)]
-        struct Counted;
-        impl Drop for Counted {
-            fn drop(&mut self) {
-                BOUND.fetch_add(usize::from(bound()), Ordering::SeqCst);
-                if FREED.fetch_add(1, Ordering::SeqCst) == 0 {
-                    drop(BUSY.lock());
-                }
-            }
-        }
-        static KEEPS: SessionLocal<Counted> = SessionLocal::new();
-        let run = || drop(Session::new().run(|| KEEPS.get()));
-        let freed = |n: usize| {
-            for _ in 0..2000 {
-                if FREED.load(Ordering::SeqCst) == n {
-                    return;
-                }
-                std::thread::sleep(std::time::Duration::from_millis(5));
-            }
-            panic!("{n} sessions should be freed, {FREED:?} are");
-        };
-        let busy = BUSY.lock();
-        run();
-        freed(1);
-        for _ in 0..10 {
-            run();
-        }
-        while free_one() {}
-        // (another test's session may wait too)
-        assert!(FREED.load(Ordering::SeqCst) >= 1 + 10 - WAITING);
-        drop(busy);
-        freed(1 + 10);
-        assert_eq!(BOUND.load(Ordering::SeqCst), 0, "freed in a session");
-    }
+/// Before all that waits, and of no run.
+fn first() -> Kind {
+    Kind::ranked(u64::MAX).apart()
 }
