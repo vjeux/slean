@@ -5,6 +5,7 @@
 //! constants it added), and the report of a run whose later commands come from the previous run.
 
 use crate::data::data::name_map::basic::name_map_find_q_as as name_map_find_q;
+use crate::env::extra_mod_uses::in_one_alone;
 use crate::reuse::fast::{Changed, Moved};
 use lean_obj::graph::Walk;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
@@ -289,7 +290,7 @@ pub fn changes(
         ..Changed::default()
     };
     let (mut beyond_proofs, mut definition) = (None, None);
-    let (mut ranges, mut maps) = (Vec::new(), Vec::new());
+    let (mut ranges, mut maps, mut uses) = (Vec::new(), Vec::new(), None);
     let (oenv, nenv) = (was.env, now.env);
     let mut parts = super::left::Parts::default();
     let compared = super::left::compared(before.env(), [oenv, nenv], &mut parts)?;
@@ -412,8 +413,8 @@ pub fn changes(
         let keys = declarations
             .as_ref()
             .map(|all| all.iter().map(keyed::name_fp).collect());
-        // (the first is the file's branch, on which the later commands go on, the second what the kernel has)
-        let [own, checked] = [0, 1].map(|i| pairs().nth(i));
+        // (the first is the file's branch, on which the later commands go on)
+        let own = pairs().next();
         if !own.is_none_or(alike) {
             let own_keys = own
                 .and_then(of)
@@ -423,13 +424,14 @@ pub fn changes(
         } else if let Some(names) = declarations.as_ref().filter(|_| is_a_name_map(ext_fp)) {
             maps.push((ext_fp, idx, names.clone()));
         }
-        let uses = || {
-            let (Some((Some(a), Some(b))), Some((Some(c), Some(d)))) = (own, checked) else {
-                return None;
-            };
-            crate::env::extra_mod_uses::noted_otherwise([a, b], [c, d])
-        };
-        changed.extension(ext_fp, keys.or_else(|| is(MOD_USES).then(uses).flatten()));
+        if is(MOD_USES) {
+            let alone = |(a, b): (Option<&Obj>, Option<&Obj>)| in_one_alone(a?, b?);
+            uses = own.and_then(alone);
+            let all = pairs().map(alone).collect::<Option<Vec<_>>>();
+            changed.extension(ext_fp, all.map(|all| all.into_iter().flatten().collect()));
+        } else {
+            changed.extension(ext_fp, keys);
+        }
         if is(RANGES) {
             ranges = declarations.ok_or("what declRangeExt has of the imports changed")?;
         }
@@ -449,6 +451,7 @@ pub fn changes(
         own_set: compared.own_set,
         ranges,
         maps,
+        uses,
         beyond_proofs,
         definition,
     })
@@ -473,6 +476,8 @@ pub struct Effects {
     /// Extensions that know something of each declaration and are otherwise in the kernel's environment alone, by their keys and indices, with the
     /// declarations.
     pub maps: Vec<(Fp, usize, Vec<Name>)>,
+    /// The modules whose use only one of the two runs noted on its own branch, by their keys. `None` where that isn't known, or no use is otherwise.
+    pub uses: Option<HashSet<Fp>>,
     /// The first constant of which more than its proof is another now, and the part. Lean keeps what it works out from
     /// a definition, the instances it finds and the definition's equations, for commands that never look at the
     /// definition: no recording says that they depend on it (spec 043 FR6). The constants that a proof's own task
@@ -541,8 +546,8 @@ const CONST_KINDS: NameLit = name!("_private.Lean.OriginalConstKind.0.Lean.priva
 
 /// The modules that a file uses beyond what its imports say of it, for the `.olean`. Elaboration asks its own branch for one of them to add none twice,
 /// and slean knows what it would have added after an edit (`patch_dedup_list`), so that question is no key that an edit changes. Who
-/// asks for all of them, or says in a trace which one it adds, does read them; and what's worked out for a constant asks the kernel's environment, which has what a proof
-/// noted, too (`noted_otherwise`).
+/// asks for all of them, or says in a trace which one it adds, does read them; and who has something worked out for a constant asks for each that comes with it
+/// (`asks_who_noted`).
 pub const MOD_USES: NameLit = name!("_private.Lean.ExtraModUses.0.Lean.extraModUses");
 
 /// Whether report text shows names a name generator made: metavariables (`?m.5`, `?u.3`),

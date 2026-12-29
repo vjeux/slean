@@ -273,14 +273,14 @@ fn uses_in(state: &Obj) -> lean_types::List<Obj> {
 }
 
 /// The uses that `new`, one of these states, has and `old` before it hadn't, by their keys (`None` for one without).
-pub(crate) fn noted_since(old: &Obj, new: &Obj) -> Vec<Option<slean_record::Fp>> {
+fn noted_since(old: &Obj, new: &Obj) -> Vec<Option<slean_record::Fp>> {
     let (old, new) = (uses_in(old), uses_in(new));
     let more = new.iter().count().saturating_sub(old.iter().count());
     new.iter().take(more).map(key_of).collect()
 }
 
-/// The kernel's environment gets the uses that `new` has and `old` hadn't, from where something was worked out for a constant (the extension's `replay?`): those
-/// that nobody noted before, a proof on its branch either. So it's asked for each.
+/// Something was worked out for a constant, or aside, which noted the uses that `new` has and `old` hadn't. The extension's `replay?` asks the kernel's list for each of
+/// them, and adds those that it has already once more. (The other extensions' `replay?`s add the ones that aren't there.)
 pub(crate) fn asks_who_noted(ext_fp: slean_record::Fp, old: &Obj, new: &Obj) {
     for key in noted_since(old, new) {
         match key {
@@ -290,19 +290,26 @@ pub(crate) fn asks_who_noted(ext_fp: slean_record::Fp, old: &Obj, new: &Obj) {
     }
 }
 
-/// The uses that the kernel's environment has in one of two runs alone, by their keys: `own` and `checked` are the states of the file's branch and of the
-/// kernel's environment in both. Without those that are otherwise on the file's branch, too, which are put right in what the commands below noted
-/// ([`patch_dedup_list`](crate::env::environment::patch_dedup_list)). `None` where one has no key.
-pub(crate) fn noted_otherwise(
-    own: [&Obj; 2],
-    checked: [&Obj; 2],
+/// Whether the use `key` is in the kernel's list in either run, since a command between the edited ones, which left `edited`, and the one that finds `here` noted it. That command
+/// doesn't in one of the runs if the file's branch has the use from the edited commands there: those are `own`, `None` where they aren't known.
+pub(crate) fn noted_between(
+    edited: &Obj,
+    here: &Obj,
+    key: slean_record::Fp,
+    own: &Option<std::collections::HashSet<slean_record::Fp>>,
+) -> bool {
+    own.as_ref().is_some_and(|own| !own.contains(&key))
+        && noted_since(edited, here).contains(&Some(key))
+}
+
+/// The uses that one of the states `a` and `b` has alone, by their keys. `None` where one has no key.
+pub(crate) fn in_one_alone(
+    a: &Obj,
+    b: &Obj,
 ) -> Option<std::collections::HashSet<slean_record::Fp>> {
     type Keys = std::collections::HashSet<slean_record::Fp>;
-    let differ = |states: [&Obj; 2]| {
-        let keys = |s: &Obj| uses_in(s).iter().map(key_of).collect::<Option<Keys>>();
-        Some(&keys(states[0])? ^ &keys(states[1])?)
-    };
-    Some(&differ(checked)? - &differ(own)?)
+    let keys = |s: &Obj| uses_in(s).iter().map(key_of).collect::<Option<Keys>>();
+    Some(&keys(a)? ^ &keys(b)?)
 }
 
 /// `recordExtraModUseFromDecl declName isMeta`: the module the declaration is imported from

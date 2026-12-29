@@ -14,12 +14,16 @@ that only one of the two runs made, unless one of the commands below up to there
 
 **`given_back`: a run of the commands below from the edited ones' new state says the same, command by command, and leaves exactly the old states so patched.**
 
+**`uses_given_back`: the lists of the modules in use are put right as well.** These aren't told apart by who made what: a module may be in the kernel's list many times, and once more for each thing worked out that
+uses it (`replayConsts` puts in what's there already, and nothing else). So who has something worked out has asked the kernel for each use that comes with it, and is run again where one is otherwise,
+noted by a proof or by the file's own branch.
+
 What this rests on, and isn't said here: that a command does the same if everything that it asked for is the same (`Cmd.Tells`: that's spec 031 FR88's records); that who puts a name on the file's
 branch has asked whether it's there (Lean refuses a second one, `Cmd.AsksFirst`); and that whoever has something worked out under a name gets the same (`Good`: `realizeConst`). A name's value here is the constant with
 all that the extensions keep by its name (`Lean.Meta.congrKindsExt`, `Lean.defeqAttr`, ..), which are made with it.
 
 The controls: a question of the kernel's for a name that the asking branch hasn't got does make a difference (`Controls.asked_by_hand`), and so does taking a name out that a command below made too
-(`Controls.taken_out_for_all`).
+(`Controls.taken_out_for_all`), and a use that only the file's branch has otherwise (`Controls.noted_by_the_file`).
 
 | here | in the code | as read |
 |---|---|---|
@@ -29,16 +33,18 @@ The controls: a question of the kernel's for a name that the asking branch hasn'
 | the same: which states a branch has | `ports/slean-lean/src/env/environment.rs` `is_own` | `4e1f9b06` |
 | the same: the kernel's, or `Meta`'s | `ports/slean-kernel-lean/src/nbe_bridge.rs` `Loader::record_read` | `9fb66b63` |
 | the same: while it works for a branch | `engines/slean-record/src/lib.rs` `record_checked` | `e78e5147` |
-| the same: whether a module's use was noted before | `ports/slean-lean/src/env/extra_mod_uses.rs` `asks_who_noted` | `6d0c88dd` |
 | `Fine` | `ports/slean-lean/src/reuse/fast.rs` `conflicts` | `95175cd6` |
-| the same: what's in either run, since a command in between made it | `ports/slean-lean/src/env/extra_mod_uses.rs` `noted_since` | `38db9a6e` |
-| `a` and `b`: what's otherwise, and where | `ports/slean-lean/src/reuse/lean.rs` `changes` | `0b78c1fa` |
+| `a` and `b`: what's otherwise, and where | `ports/slean-lean/src/reuse/lean.rs` `changes` | `735efa97` |
 | `below` | `ports/slean-lean/src/env/environment.rs` `MadeBelow::has` | `6ec3b896` |
 | the same: up to which command | `ports/slean-lean/src/env/environment.rs` `MadeBelow::of` | `4dea996c` |
 | `patched`: constants | `ports/slean-lean/src/env/environment.rs` `replace_local_constants` | `4f45d2c3` |
 | the same: what the extensions keep by their names | `ports/slean-lean/src/env/environment.rs` `replace_checked_map_keys` | `242df1b3` |
-| the same: the modules in use | `ports/slean-lean/src/env/environment.rs` `patch_dedup_list` | `a68d3128` |
 | the same: a constant is taken out of what the kernel has | `ports/slean-kernel-lean/src/environment.rs` `without_constant` | `fd223900` |
+| `Step.workedOut`, `Step.aside`: who asks the kernel for a module's use | `ports/slean-lean/src/env/extra_mod_uses.rs` `asks_who_noted` | `6d0c88dd` |
+| the same: which uses are new there | `ports/slean-lean/src/env/extra_mod_uses.rs` `noted_since` | `f5edbaf1` |
+| `Same`: the uses that one of the two runs has alone | `ports/slean-lean/src/env/extra_mod_uses.rs` `in_one_alone` | `7608a4b9` |
+| the same: or a command in between noted it | `ports/slean-lean/src/env/extra_mod_uses.rs` `noted_between` | `998efea4` |
+| `patchedUses` | `ports/slean-lean/src/env/environment.rs` `patch_dedup_list` | `a68d3128` |
 -/
 
 namespace MadeOnABranch
@@ -229,6 +235,161 @@ theorem given_back {made : Worked} {w : Name → Prop} {a b : State} {cs : List 
   simp [patched] at own_eq checked_eq ⊢
   exact ⟨own_eq, checked_eq⟩
 
+/-! ## The modules in use
+
+What the kernel has of these is a list, not such a map: a module is in it once for each branch that noted its use, a proof's or the file's own, and once more for each time that something was worked
+out which uses it (`replayConsts` adds again what's there already, and leaves out what isn't). -/
+
+abbrev Module := Nat
+
+/-- What a branch has noted, and what the kernel has, the oldest first. -/
+structure Uses where
+  own : List Module
+  checked : List Module
+
+/-- What a branch does about a module that it uses. -/
+inductive Step where
+  /-- It notes the use, unless it has noted that. -/
+  | note (m : Module)
+  /-- It has something worked out that uses it, in a context that isn't the branch's: a constant's. -/
+  | workedOut (m : Module)
+  /-- It works aside, as Aesop does, in a context that comes from the branch: there the use is noted only if it isn't on the branch. -/
+  | aside (m : Module)
+
+/-- `replayConsts`. -/
+def Uses.again (u : Uses) (m : Module) : Uses := if m ∈ u.checked then ⟨u.own, u.checked ++ [m]⟩ else u
+
+def Uses.step (u : Uses) : Step → Uses
+  | .note m => if m ∈ u.own then u else ⟨u.own ++ [m], u.checked ++ [m]⟩
+  | .workedOut m => u.again m
+  | .aside m => if m ∈ u.own then u else u.again m
+
+/-- A part of a command: a step on the file's branch, or a proof's steps on one that nobody sees again. -/
+inductive Part where
+  | here (s : Step)
+  | proof (ss : List Step)
+
+def Uses.part (u : Uses) : Part → Uses
+  | .here s => u.step s
+  | .proof ss => ⟨u.own, (ss.foldl Uses.step u).checked⟩
+
+/-- The edited commands note the use on the file's branch now (`b`), and didn't before (`a`). -/
+def isAdded (a b : Uses) (m : Module) : Bool := decide (m ∈ b.own) && !decide (m ∈ a.own)
+
+/-- The question whether the kernel has `m`, asked in the old run at `u`, has the same answer now, and isn't about a use that the file's branch has noted in one of the two runs alone. -/
+def Same (a b u : Uses) (m : Module) : Prop :=
+  isAdded a b m = false ∧ ((m ∈ a.checked ↔ m ∈ b.checked) ∨ m ∈ u.checked.drop a.checked.length)
+
+def FineStep (a b u : Uses) : Step → Prop
+  | .note _ => True
+  | .workedOut m => Same a b u m
+  | .aside m => m ∉ u.own → Same a b u m
+
+def FineSteps (a b : Uses) : Uses → List Step → Prop
+  | _, [] => True
+  | u, s :: ss => FineStep a b u s ∧ FineSteps a b (u.step s) ss
+
+def FineParts (a b : Uses) : Uses → List Part → Prop
+  | _, [] => True
+  | u, .here s :: ps => FineStep a b u s ∧ FineParts a b (u.step s) ps
+  | u, .proof ss :: ps => FineSteps a b u ss ∧ FineParts a b (u.part (.proof ss)) ps
+
+/-- What the commands below left, put right: the edited commands' uses as they are now, then those that were noted below, but for the ones that the edited commands note on the file's branch now. -/
+def patchedUses (a b u : Uses) : Uses :=
+  ⟨b.own ++ (u.own.drop a.own.length).filter (!isAdded a b ·), b.checked ++ (u.checked.drop a.checked.length).filter (!isAdded a b ·)⟩
+
+/-- The run from `a` is at `u`, and the one from `b` at `v`. -/
+structure Beside (a b u v : Uses) (own checked : List Module) : Prop where
+  own_u : u.own = a.own ++ own
+  own_v : v.own = b.own ++ own.filter (!isAdded a b ·)
+  checked_u : u.checked = a.checked ++ checked
+  checked_v : v.checked = b.checked ++ checked.filter (!isAdded a b ·)
+
+/-- A use that isn't among those is on both branches, or on none. -/
+theorem Beside.same_own {a b u v : Uses} {o c : List Module} (h : Beside a b u v o c) (keeps : ∀ m ∈ a.own, m ∈ b.own) {m : Module} (hm : isAdded a b m = false) :
+    m ∈ v.own ↔ m ∈ u.own := by
+  have : m ∈ b.own → m ∈ a.own := by simpa [isAdded] using hm
+  simp only [h.own_u, h.own_v, List.mem_append, List.mem_filter, hm, Bool.not_false, and_true]
+  exact ⟨fun h => h.imp this id, fun h => h.imp (keeps m) id⟩
+
+theorem Beside.again {a b u v : Uses} {o c : List Module} (h : Beside a b u v o c) {m : Module} (hm : Same a b u m) : ∃ c', Beside a b (u.again m) (v.again m) o c' := by
+  obtain ⟨hm, same⟩ := hm
+  have : m ∈ v.checked ↔ m ∈ u.checked := by
+    simp only [h.checked_u, List.drop_left] at same
+    simp only [h.checked_u, h.checked_v, List.mem_append, List.mem_filter, hm, Bool.not_false, and_true]
+    rcases same with same | same
+    · rw [same]
+    · simp [same]
+  by_cases hu : m ∈ u.checked
+  · refine ⟨c ++ [m], ?_⟩
+    simp only [Uses.again, hu, this.2 hu, ite_true]
+    exact ⟨h.own_u, h.own_v, by simp [h.checked_u], by simp [h.checked_v, List.filter_append, hm]⟩
+  · simp only [Uses.again, hu, mt this.1 hu, ite_false]
+    exact ⟨c, h⟩
+
+theorem Beside.step {a b u v : Uses} {o c : List Module} (keeps : ∀ m ∈ a.own, m ∈ b.own) (h : Beside a b u v o c) {s : Step} (fine : FineStep a b u s) :
+    ∃ o' c', Beside a b (u.step s) (v.step s) o' c' := by
+  cases s with
+  | workedOut m => exact ⟨o, h.again fine⟩
+  | aside m =>
+    by_cases hu : m ∈ u.own
+    · have hv : m ∈ v.own := by
+        cases hm : isAdded a b m with
+        | false => exact (h.same_own keeps hm).2 hu
+        | true =>
+          simp only [isAdded, Bool.and_eq_true, decide_eq_true_eq] at hm
+          simp [h.own_v, hm.1]
+      simp only [Uses.step, hu, hv, ite_true]
+      exact ⟨o, c, h⟩
+    · have same := fine hu
+      simp only [Uses.step, hu, mt (h.same_own keeps same.1).1 hu, ite_false]
+      exact ⟨o, h.again same⟩
+  | note m =>
+    cases hm : isAdded a b m with
+    | false =>
+      by_cases hu : m ∈ u.own
+      · simp only [Uses.step, hu, (h.same_own keeps hm).2 hu, ite_true]
+        exact ⟨o, c, h⟩
+      · simp only [Uses.step, hu, mt (h.same_own keeps hm).1 hu, ite_false]
+        exact ⟨o ++ [m], c ++ [m], by simp [h.own_u], by simp [h.own_v, List.filter_append, hm], by simp [h.checked_u], by simp [h.checked_v, List.filter_append, hm]⟩
+    | true =>
+      have hv : m ∈ v.own := by
+        have := hm
+        simp only [isAdded, Bool.and_eq_true, decide_eq_true_eq] at this
+        simp [h.own_v, this.1]
+      simp only [Uses.step, hv, ite_true]
+      by_cases hu : m ∈ u.own
+      · simp only [hu, ite_true]
+        exact ⟨o, c, h⟩
+      · simp only [hu, ite_false]
+        exact ⟨o ++ [m], c ++ [m], by simp [h.own_u], by simp [h.own_v, List.filter_append, hm], by simp [h.checked_u], by simp [h.checked_v, List.filter_append, hm]⟩
+
+theorem Beside.steps {a b : Uses} (keeps : ∀ m ∈ a.own, m ∈ b.own) :
+    ∀ {ss : List Step} {u v : Uses} {o c : List Module}, Beside a b u v o c → FineSteps a b u ss → ∃ o' c', Beside a b (ss.foldl Uses.step u) (ss.foldl Uses.step v) o' c'
+  | [], _, _, o, c, h, _ => ⟨o, c, h⟩
+  | s :: ss, _, _, _, _, h, fine => by
+    obtain ⟨_, _, next⟩ := h.step keeps fine.1
+    exact Beside.steps (ss := ss) keeps next fine.2
+
+theorem Beside.parts {a b : Uses} (keeps : ∀ m ∈ a.own, m ∈ b.own) :
+    ∀ {ps : List Part} {u v : Uses} {o c : List Module}, Beside a b u v o c → FineParts a b u ps → ∃ o' c', Beside a b (ps.foldl Uses.part u) (ps.foldl Uses.part v) o' c'
+  | [], _, _, o, c, h, _ => ⟨o, c, h⟩
+  | .here s :: ps, _, _, _, _, h, fine => by
+    obtain ⟨_, _, next⟩ := h.step keeps fine.1
+    exact Beside.parts (ps := ps) keeps next fine.2
+  | .proof ss :: ps, _, _, _, _, h, fine => by
+    obtain ⟨_, _, inside⟩ := Beside.steps keeps h fine.1
+    exact Beside.parts (ps := ps) keeps ⟨h.own_u, h.own_v, inside.checked_u, inside.checked_v⟩ fine.2
+
+/-- **The commands below leave the lists of modules in use that they left before, put right,** if the edited commands still note on the file's branch what they noted there, and nobody below who
+asks the kernel for a use asks for one that's otherwise. -/
+theorem uses_given_back {a b : Uses} {ps : List Part} (keeps : ∀ m ∈ a.own, m ∈ b.own) (fine : FineParts a b a ps) :
+    ps.foldl Uses.part b = patchedUses a b (ps.foldl Uses.part a) := by
+  obtain ⟨o, c, h⟩ := Beside.parts keeps (u := a) (v := b) (o := []) (c := []) ⟨by simp, by simp, by simp, by simp⟩ fine
+  cases hv : ps.foldl Uses.part b
+  simp only [hv] at h
+  simp [patchedUses, h.own_u, h.checked_u, ← h.own_v, ← h.checked_v]
+
 /-! ## Controls -/
 
 namespace Controls
@@ -257,10 +418,17 @@ def works_out : Cmd where
 theorem taken_out_for_all : Fine (fun _ => True) before now [] before [works_out] ∧ (runs now [works_out]).2.checked 7 = some 70 ∧ now.checked 7 = none :=
   ⟨⟨fun _ _ => rfl, fun _ h => h.elim, trivial⟩, by decide, rfl⟩
 
+/-- The edited command notes the use of the module 5 itself now, and below somebody has something worked out that uses it: the kernel's list has it twice. A run that asks only what a proof noted (`a` and
+`b` alike but for the file's branch) wouldn't be seen to be another. -/
+theorem noted_by_the_file : ([Part.here (.workedOut 5)].foldl Uses.part ⟨[5], [5]⟩).checked = [5, 5] ∧
+    (patchedUses ⟨[], []⟩ ⟨[5], [5]⟩ ([Part.here (.workedOut 5)].foldl Uses.part ⟨[], []⟩)).checked = [5] := by decide
+
 end Controls
 
 #print axioms given_back
+#print axioms uses_given_back
 #print axioms Controls.asked_by_hand
 #print axioms Controls.taken_out_for_all
+#print axioms Controls.noted_by_the_file
 
 end MadeOnABranch

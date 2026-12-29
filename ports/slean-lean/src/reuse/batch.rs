@@ -21,7 +21,7 @@
 //! text ([`crate::reuse::rebase`]) and each one's state is patched, not only the last one's, since
 //! the next version continues from them.
 
-use crate::env::extra_mod_uses::noted_since;
+use crate::env::extra_mod_uses::noted_between;
 use crate::reuse::rebase::Rebase;
 use crate::reuse::shift::{LOST, Said, Shift};
 use crate::reuse::{fast, lean as rl};
@@ -780,7 +780,6 @@ fn splice(
     let opts = crate::elab::command::options_of(new_state);
     let [ranges_key, uses_key] =
         [rl::RANGES, rl::MOD_USES].map(|n| slean_record::keyed::ext_fp(&lean_types::names::of(n)));
-    // (A module's use that a command in between noted is noted there in either run.)
     let uses_before = |at: usize| {
         let idx = index_of(rl::MOD_USES).ok()?;
         let before = oc.state_before(at);
@@ -789,7 +788,7 @@ fn splice(
     let is_noted = |at: usize, read: &Read| match *read {
         Read::ExtKey { ext, key } if ext == uses_key => {
             let of = uses_before(j).zip(uses_before(at));
-            of.is_some_and(|(old, new)| noted_since(&old, &new).contains(&Some(key)))
+            of.is_some_and(|(edited, here)| noted_between(&edited, &here, key, &effects.uses))
         }
         _ => false,
     };
