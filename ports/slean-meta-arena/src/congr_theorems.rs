@@ -589,13 +589,13 @@ impl Goal {
         });
         let code = |chk: &Checker<'_, C>, x| crate::assign::lctx_code(chk, x).expect("a variable");
         let mut on = vec![code(chk, b), code(chk, eq)];
-        if depends_on(chk, a, &on[..1]) {
+        if depends_on(chk, &[a], &on[..1]) {
             return throw(chk, Throw::Text("the variable occurs in the term"));
         }
         let mut reverted = vec![b, eq];
         for &v in &self.vars[at + 1..] {
             let ty = local(chk, v).ty;
-            if v != eq && depends_on(chk, ty, &on) {
+            if v != eq && depends_on(chk, &[ty], &on) {
                 reverted.push(v);
                 on.push(code(chk, v));
             }

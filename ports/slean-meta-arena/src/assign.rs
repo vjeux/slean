@@ -445,13 +445,28 @@ pub(crate) fn local_decl_depends_on<C: ArenaCtx>(
     // and `MkBinding.collectForwardDeps`): a nondependent `let`'s value, which its declaration here
     // doesn't have, is ignored, as the binder it becomes is a `fun`/`∀`. A `do` block's join point
     // `__do_jp` is one, whose value (the continuation) mentions the block's earlier variables.
-    depends_on(chk, d.ty, on) || d.value.is_some_and(|v| depends_on(chk, v, on))
+    match d.value {
+        Some(v) => depends_on(chk, &[d.ty, v], on),
+        None => depends_on(chk, &[d.ty], on),
+    }
 }
 
-/// `dependsOn e`: whether `e` mentions one of the variables with the codes `on`, or an unassigned metavariable whose local
-/// context has one.
-pub(crate) fn depends_on<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, on: &[u32]) -> bool {
-    let mut walk: Walk = Walk::new(e);
+/// `DependsOn.main` for each of `es`, one after the other in one state: whether one mentions one of the variables with the
+/// codes `on`, or an unassigned metavariable whose local context has one.
+pub(crate) fn depends_on<C: ArenaCtx>(chk: &mut Checker<'_, C>, es: &[ExprId], on: &[u32]) -> bool {
+    /// At the metavariable `m`, which has no value.
+    fn context_has<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: ExprId, on: &[u32]) -> bool {
+        crate::ensure_mvar(chk, m);
+        if let Some(d) = chk.ctx.mctx().decl(m) {
+            return d.lctx.iter().any(|k| on.contains(k));
+        }
+        // (The default's local context has no variable.)
+        C::undeclared_mvar(chk, m);
+        false
+    }
+    let mut walk: Walk = Walk::over(es);
+    // The applications that came to a metavariable, by `==`, for which binders' names don't count.
+    let mut came = FxHashSet::default();
     while let Some(y) = walk.next(&chk.st, |_, n| n.has_expr_mvar() || n.has_fvar()) {
         match chk.st.expr_view(y) {
             ExprView::FVar(_) => {
@@ -461,11 +476,10 @@ pub(crate) fn depends_on<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, on: &
             }
             ExprView::MVar(_) => {
                 crate::ensure_mvar(chk, y);
-                let mctx = chk.ctx.mctx();
-                match (mctx.value(y), mctx.decl(y)) {
-                    (Some(v), _) => walk.also(v),
-                    (None, Some(d)) if d.lctx.iter().any(|k| on.contains(k)) => return true,
-                    _ => {}
+                match chk.ctx.mctx().value(y) {
+                    Some(v) => walk.also(v),
+                    None if context_has(chk, y, on) => return true,
+                    None => {}
                 }
             }
             ExprView::App(..) => {
@@ -476,7 +490,13 @@ pub(crate) fn depends_on<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, on: &
                 if matches!(chk.st.expr_view(f), ExprView::MVar(_)) {
                     let y2 = inst(chk, y);
                     if chk.st.app_head(y2) != f {
-                        walk.also(y2);
+                        // (It goes on there whether that was there before or not, so a panic comes again.)
+                        if !matches!(chk.st.expr_view(y2), ExprView::MVar(_)) {
+                            walk.also(y2);
+                        } else if came.insert(crate::eqv_key_of(chk, y)) && context_has(chk, y2, on)
+                        {
+                            return true;
+                        }
                         continue;
                     }
                 }
