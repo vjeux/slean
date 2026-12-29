@@ -24,7 +24,7 @@ const AND_ETA: &str = include_str!("data/eta-struct-major-and.ndjson");
 fn verdict(text: &'static str) -> Result<(), CheckError> {
     let (tx, rx) = mpsc::channel();
     std::thread::spawn(move || {
-        let ex = slean_olean::ndjson::read_bytes(text.as_bytes(), 2).expect("read the export");
+        let ex = slean_olean::ndjson::read_bytes(text.as_bytes()).expect("read the export");
         let opts = CheckOptions {
             threads: 2,
             ..CheckOptions::default()
@@ -44,8 +44,8 @@ fn a_proof_major_without_a_weak_head_normal_form_is_expanded() {
     let r = std::thread::Builder::new()
         .stack_size(64 << 20)
         .spawn(|| {
-            let ex = slean_olean::ndjson::read_bytes(AND_NO_WHNF.as_bytes(), 1)
-                .expect("read the export");
+            let ex =
+                slean_olean::ndjson::read_bytes(AND_NO_WHNF.as_bytes()).expect("read the export");
             let env = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
             let holding = Loading::new(NoLoader);
             let mut w = Worker::<false>::with_loader(&ex.store, &env, Buffers::new(), &holding);

@@ -44,11 +44,6 @@ const THREADS: &[(&str, usize, &str)] = &[
         "PERF-KERNEL: an export's declarations",
     ),
     (
-        "engines/slean-olean/src/ndjson/read.rs",
-        1,
-        "PERF-KERNEL: an export's blocks",
-    ),
-    (
         "engines/slean-rt-core/src/ended.rs",
         1,
         "RUNTIME: what an ended session leaves",
@@ -77,11 +72,6 @@ const THREADS: &[(&str, usize, &str)] = &[
         "engines/slean-rt-core/src/stop.rs",
         2,
         "STAYS: they end the process where all others wait",
-    ),
-    (
-        "engines/slean-term/src/bulk.rs",
-        3,
-        "PERF-KERNEL: an export's tables",
     ),
     (
         "ports/slean-lake/src/build/signals.rs",

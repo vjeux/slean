@@ -1305,7 +1305,7 @@ mod tests {
     fn the_native_operations_are_checked_before_the_first_declaration() {
         let z = include_bytes!("../../tests/data/bad-prelude/nat-native.ndjson.zst");
         let text = zstd::decode_all(z.as_slice()).expect("decompress the export");
-        let ex = slean_olean::ndjson::read_bytes(&text, 1).expect("read the export");
+        let ex = slean_olean::ndjson::read_bytes(&text).expect("read the export");
         let env = crate::build_env(&ex.store, &ex.decls).expect("the environment");
         let loading = crate::loader::Loading::new(crate::loader::NoLoader);
         let mut w: Worker<'_> =
@@ -1430,7 +1430,7 @@ mod tests {
             .stack_size(256 << 20)
             .spawn(|| {
                 let text = include_str!("../../tests/data/closed-values.ndjson");
-                let ex = slean_olean::ndjson::read_bytes(text.as_bytes(), 1).expect("the export");
+                let ex = slean_olean::ndjson::read_bytes(text.as_bytes()).expect("the export");
                 let env = crate::build_env(&ex.store, &ex.decls).expect("the environment");
                 let loading = crate::loader::Loading::new(crate::loader::NoLoader);
                 let mut w: Worker<'_> =

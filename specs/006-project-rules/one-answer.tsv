@@ -76,7 +76,6 @@ thread	engines/slean-base/src/desks.rs	2
 thread	engines/slean-base/src/sync.rs	1
 thread	engines/slean-base/src/thread.rs	2
 thread	engines/slean-kernel/src/nbe/run.rs	4
-thread	engines/slean-olean/src/ndjson/read.rs	1
 thread	engines/slean-rt-core/src/ended.rs	1
 thread	engines/slean-rt-core/src/init.rs	1
 thread	engines/slean-rt-core/src/own_pid.rs	1
@@ -84,7 +83,6 @@ thread	engines/slean-rt-core/src/runs_linux.rs	1
 thread	engines/slean-rt-core/src/stop.rs	2
 thread	engines/slean-rt-core/src/task.rs	1
 thread	engines/slean-rt-core/src/uv/system.rs	1
-thread	engines/slean-term/src/bulk.rs	3
 thread	ports/slean-lake/src/build/signals.rs	1
 process	engines/slean-driver/src/build_cli.rs	1
 process	engines/slean-driver/src/lake_worker.rs	1
@@ -137,7 +135,6 @@ at-once	engines/slean-rt-core/src/uv/sys.rs	1
 at-once	engines/slean-term/src/chunked.rs	1
 at-once	ports/slean-frontend/src/leanchecker/driver.rs	2
 at-once	ports/slean-kernel-lean/src/ahead.rs	4
-at-once	ports/slean-kernel-lean/src/exported_env.rs	1
 at-once	ports/slean-lake/src/build/lake_workers.rs	6
 at-once	ports/slean-lean/src/elab/import.rs	1
 at-once	ports/slean-lean/src/server/snapshot_rpc.rs	1

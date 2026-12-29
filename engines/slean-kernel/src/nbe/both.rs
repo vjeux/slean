@@ -161,7 +161,7 @@ mod tests {
     fn the_native_operations_are_the_same_while_something_is_passed() {
         let z = include_bytes!("../../tests/data/bad-prelude/nat-native.ndjson.zst");
         let text = zstd::decode_all(z.as_slice()).expect("decompress the export");
-        let ex = slean_olean::ndjson::read_bytes(&text, 1).expect("read the export");
+        let ex = slean_olean::ndjson::read_bytes(&text).expect("read the export");
         let env = crate::build_env(&ex.store, &ex.decls).expect("the environment");
         let mut w: Vk<'_> = Vk::new(&ex.store, &env);
         let first = w.builtins().nat_ops;

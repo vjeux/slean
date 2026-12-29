@@ -17,6 +17,32 @@ const SMALL: &str = r#"{"meta":{"exporter":{"name":"lean4export","version":"3.1.
 /// An export's first line.
 const META: &str = "{\"meta\":{}}\n";
 
+/// `f`, with so many threads for all that it hands in.
+fn on<T>(threads: usize, f: impl FnOnce() -> T) -> T {
+    use slean_base::desks::{Run, in_run};
+    let run = Run::new(|| None);
+    run.keep_to(threads);
+    let before = in_run(Some(run));
+    let r = f();
+    in_run(before);
+    r
+}
+
+/// The export `data`, read on so many threads.
+fn read_bytes(data: &[u8], threads: usize) -> Result<Export, ExportError> {
+    on(threads, || super::read_bytes(data))
+}
+
+/// The export `src`, read on so many threads.
+fn read_source(
+    src: &dyn Source,
+    size: u64,
+    threads: usize,
+    opts: ReadOptions,
+) -> Result<Export, ExportError> {
+    on(threads, || super::read_source(src, size, opts))
+}
+
 /// The export `text`, read once: its ids are places, or (`renumber`) are turned into them.
 fn read_once(
     text: &str,
@@ -24,8 +50,19 @@ fn read_once(
     opts: ReadOptions,
     renumber: bool,
 ) -> Result<Export, ExportError> {
+    in_chunks_of(CHUNK, text, threads, opts, renumber)
+}
+
+/// The same with chunks of `chunk` bytes.
+fn in_chunks_of(
+    chunk: u64,
+    text: &str,
+    threads: usize,
+    opts: ReadOptions,
+    renumber: bool,
+) -> Result<Export, ExportError> {
     let (src, size) = (SliceSource(text.as_bytes()), text.len() as u64);
-    read_with(&src, size, threads, 2 * threads, opts, renumber)
+    on(threads, || read_with(&src, size, chunk, opts, renumber))
 }
 
 /// What an expression is, its names, levels and literals by what they are (their ids, which a
@@ -229,6 +266,81 @@ fn names_and_levels_across_chunks_do_not_matter() {
     }
 }
 
+/// spec 014 FR13: a file is the same export in chunks of any size, shorter than its lines among them, on any number of
+/// threads; and what's wrong with one is said in the same words.
+#[test]
+fn chunks_of_any_size_give_the_same_export() {
+    let opts = ReadOptions::default();
+    let whole = read_once(EVERY_KIND, 1, opts, false).expect("read");
+    // (a level that nobody has defined, and more that's wrong behind it)
+    let wrong = format!("{EVERY_KIND}{{\"ie\":13,\"sort\":77}}\n{EVERY_KIND}");
+    let says = |r: Result<Export, ExportError>| r.err().map(|e| (e.line, e.msg));
+    let error = says(read_once(&wrong, 1, opts, true));
+    let line = EVERY_KIND.lines().count() as u64 + 1;
+    assert_eq!(error.as_ref().map(|e| e.0), Some(Some(line)), "{error:?}");
+    for chunk in [1, 2, 13, 100, 1000] {
+        for threads in [1, 2, 8] {
+            for renumber in [false, true] {
+                let e = in_chunks_of(chunk, EVERY_KIND, threads, opts, renumber);
+                let how = format!("{chunk} bytes, {threads} threads, {renumber}");
+                assert_same(&whole, &e.expect("read"), &how);
+                let e = says(in_chunks_of(chunk, &wrong, threads, opts, renumber));
+                assert!(
+                    if renumber { e == error } else { e.is_some() },
+                    "{how}: {e:?}"
+                );
+            }
+        }
+    }
+}
+
+/// spec 014 DEC-5, FR48: each stage of each chunk is one step, which comes after those that it needs; so many chunks at most are parsed ahead of the records
+/// of one; and of a file of one chunk each step comes after the one before, so nobody is woken for it.
+#[test]
+fn each_stage_comes_after_what_it_needs() {
+    for (n, ahead) in [(1, 4), (2, 1), (3, 1), (10, 4), (40, 7), (40, 100)] {
+        let steps = Steps::new(n, ahead);
+        let of = |stage: Stage, k: usize| steps.at[k][stage as usize];
+        let all: Vec<_> = (0..n).flat_map(|k| Stage::ALL.map(|s| (s, k))).collect();
+        assert_eq!(steps.all.len(), all.len());
+        for &(stage, k) in &all {
+            assert_eq!(steps.all[of(stage, k)], (stage, k));
+        }
+        // what has to be over before a step, by those that it names and what these name
+        let mut before: Vec<std::collections::BTreeSet<usize>> = Vec::new();
+        for i in 0..all.len() {
+            let mut its = std::collections::BTreeSet::new();
+            for need in steps.needs(i) {
+                assert!(need < i, "step {i} of {n} chunks needs {need}");
+                its.insert(need);
+                its.extend(&before[need]);
+            }
+            before.push(its);
+        }
+        for &(stage, k) in &all {
+            let its = &before[of(stage, k)];
+            let has = |stage, k| its.contains(&of(stage, k));
+            // all that was done with this chunk before
+            assert!(
+                Stage::ALL
+                    .iter()
+                    .filter(|s| **s < stage)
+                    .all(|s| has(*s, k))
+            );
+            // and the same, or the records, of those before it
+            assert!((0..k).all(|b| match stage {
+                Stage::Parse => has(Stage::Records, b) == (b + ahead <= k),
+                Stage::Records | Stage::FixUp => has(Stage::Records, b),
+                Stage::Publish | Stage::Build => has(Stage::Publish, b),
+                Stage::Rest => has(Stage::Rest, b),
+            }));
+        }
+        if n == 1 {
+            assert!((1..all.len()).all(|i| steps.needs(i).eq([i - 1])));
+        }
+    }
+}
+
 /// spec 014 FR13: chunks that define no expression (theorems whose proof was written before) and
 /// lines longer than a chunk (a name of 2 MiB) come between the others, and the read ends, with
 /// every declaration and expression, on any number of threads, again and again: a chunk with nothing
@@ -269,7 +381,7 @@ fn chunks_without_expressions_and_long_lines_are_read() {
             ie += 1;
         }
     }
-    assert!(chunking(text.len() as u64, 8).0 == 1 << 20 && THEOREMS * 100 > 1 << 20);
+    assert!(THEOREMS * 100 > CHUNK, "a chunk without an expression");
     for (i, threads) in [1, 3, 8, 8, 8, 8].into_iter().enumerate() {
         let e = read_once(&text, threads, ReadOptions::default(), i % 2 == 1).expect("read");
         assert_eq!(
@@ -285,9 +397,9 @@ fn chunks_without_expressions_and_long_lines_are_read() {
     }
 }
 
-/// spec 014 FR5: the names the parsers intern themselves (while the thread interning records
-/// in file order is behind) are the names that thread would intern: the same expressions and
-/// declaration names at any thread count and either split of the work; and a name defined
+/// spec 014 FR5: the names that whoever parses a chunk interns, those whose prefixes somebody has interned by then, are the
+/// names that are interned with the records: the same expressions and
+/// declaration names at any thread count and in chunks of any size; and a name defined
 /// twice is refused either way.
 #[test]
 fn names_interned_by_parsers_do_not_matter() {
@@ -333,31 +445,31 @@ fn names_interned_by_parsers_do_not_matter() {
     }
     let src = SliceSource(text.as_bytes());
     let len = text.len() as u64;
-    assert!(chunking(len, 3).1 > 8, "several chunks per parser");
-    // The records thread interns every name.
-    let base =
-        read_with(&src, len, 1, usize::MAX, ReadOptions::default(), false).expect("one thread");
+    assert!(len > 8 * CHUNK, "several chunks per parser");
+    // (in one chunk each name's prefix is there by then)
+    let read = |threads, chunk| {
+        let opts = ReadOptions::default();
+        on(threads, || read_with(&src, len, chunk, opts, false))
+    };
+    let base = read(1, len).expect("one thread");
     assert_eq!(base.decls.len(), 60);
-    for (threads, help_lag) in [(1, 0), (3, 0), (8, 0), (3, 1), (8, usize::MAX)] {
-        let e = read_with(&src, len, threads, help_lag, ReadOptions::default(), false)
-            .expect("many threads");
-        assert_same(&base, &e, &format!("{threads} threads, {help_lag}"));
+    for (threads, chunk) in [
+        (1, CHUNK),
+        (3, CHUNK),
+        (8, CHUNK),
+        (3, 50_000),
+        (8, 5_000),
+        (64, 1_000),
+    ] {
+        let e = read(threads, chunk).expect("many threads");
+        assert_same(&base, &e, &format!("{threads} threads, {chunk} bytes"));
     }
     let twice = "{\"in\":1,\"str\":{\"pre\":0,\"str\":\"a\"}}\n\
                  {\"in\":1,\"str\":{\"pre\":0,\"str\":\"b\"}}\n\
                  {\"ie\":0,\"sort\":0}\n";
-    let src = SliceSource(twice.as_bytes());
-    assert!(
-        read_with(
-            &src,
-            twice.len() as u64,
-            1,
-            0,
-            ReadOptions::default(),
-            false
-        )
-        .is_err()
-    );
+    let (src, len) = (SliceSource(twice.as_bytes()), twice.len() as u64);
+    let opts = ReadOptions::default();
+    assert!(read_with(&src, len, CHUNK, opts, false).is_err());
     match read_bytes(twice.as_bytes(), 1) {
         Err(err) => assert!(err.to_string().contains("defined twice"), "{err}"),
         Ok(_) => panic!("a name defined twice must be rejected"),
@@ -1004,7 +1116,7 @@ fn a_reference_to_a_later_chunk_is_refused() {
         let text = text.replacen("REFERENCE", &reference, 1);
         let (src, size) = (SliceSource(text.as_bytes()), text.len() as u64);
         for threads in [1, 3, 8] {
-            assert!(chunking(size, threads).1 > 1, "several chunks");
+            assert!(size > CHUNK, "several chunks");
             for skip_binder_names in [false, true] {
                 let opts = ReadOptions {
                     skip_binder_names,
@@ -1030,7 +1142,7 @@ fn a_reference_to_a_later_chunk_is_refused() {
 #[test]
 fn an_export_from_a_pipe_is_read_twice() {
     let of = |export: &ExportFile| {
-        [(); 2].map(|()| constants(&export.read(3, ReadOptions::default()).expect("an export")))
+        [(); 2].map(|()| constants(&export.read(ReadOptions::default()).expect("an export")))
     };
     let file = std::env::temp_dir().join(format!("slean-export-file-{}", std::process::id()));
     std::fs::write(&file, EVERY_KIND).expect("the file");

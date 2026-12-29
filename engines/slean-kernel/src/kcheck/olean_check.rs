@@ -255,7 +255,7 @@ pub fn main(args: &[String]) -> i32 {
     if let Some(path) = &pack_path {
         t_open = t0.elapsed();
         let t1 = Instant::now();
-        pack_decls = match pack_input(path, threads) {
+        pack_decls = match pack_input(path) {
             Ok(p) => p,
             Err(e) => {
                 println!("rejected: {e}");
@@ -418,7 +418,7 @@ struct PackInput {
     duplicates: usize,
 }
 
-fn pack_input(path: &std::path::Path, threads: usize) -> Result<PackInput, String> {
+fn pack_input(path: &std::path::Path) -> Result<PackInput, String> {
     use slean_pack::format::{Ref, SectionKind};
     use slean_term::Terms as _;
     let e = |x: &dyn std::fmt::Display| format!("{}: {x}", path.display());
@@ -430,7 +430,7 @@ fn pack_input(path: &std::path::Path, threads: usize) -> Result<PackInput, Strin
     let at = rows.as_ptr() as usize - pack.bytes().as_ptr() as usize;
     let n = u32::try_from(n).map_err(|_| e(&"too many expressions"))?;
     let store = side
-        .freeze_over_expr_rows(pack.backing(), at..at + rows.len(), n, threads)
+        .freeze_over_expr_rows(pack.backing(), at..at + rows.len(), n)
         .map_err(|x| e(&x))?;
 
     let parts = slean_pack::adapter::part_infos(&pack).map_err(|x| e(&x))?;

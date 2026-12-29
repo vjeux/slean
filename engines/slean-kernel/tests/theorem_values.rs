@@ -55,7 +55,7 @@ impl TheoremValues for Values {
 /// The export's declarations with every theorem value left out, checked with `wrong`'s value
 /// replaced as above.
 fn check(wrong: Option<&str>, source: bool) -> (slean_kernel::CheckReport, usize) {
-    let ex = slean_olean::ndjson::read_bytes(EXPORT.as_bytes(), 1).expect("read the export");
+    let ex = slean_olean::ndjson::read_bytes(EXPORT.as_bytes()).expect("read the export");
     let mut decls = ex.decls.clone();
     let mut right = Vec::new();
     for d in &mut decls {

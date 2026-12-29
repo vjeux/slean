@@ -4266,7 +4266,7 @@ mod buffers_tests {
     fn a_check_of_the_operations_cut_short_is_made_before_the_next_declaration() {
         use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
         let text = include_bytes!("../../tests/data/bad-prelude/nat-add-native.ndjson");
-        let ex = slean_olean::ndjson::read_bytes(text, 1).expect("read the export");
+        let ex = slean_olean::ndjson::read_bytes(text).expect("read the export");
         let env = crate::build_env(&ex.store, &ex.decls).expect("the environment");
         let given_up = AtomicBool::new(true);
         let stop = || given_up.load(Relaxed).then_some(Limit::Cancelled);
