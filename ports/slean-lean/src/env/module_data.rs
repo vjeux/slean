@@ -539,7 +539,9 @@ impl Saved {
         let taken = TakenIn::of_import(&kenv, &read);
         let header = crate::env::environment::header_ref(&env);
         let main = header.main_module().clone();
-        let axioms = crate::env::collect_axioms::entries(&env);
+        // (`check_saved` compares all constants with what the kernel took in, by which this goes)
+        let compared = crate::env::collect_axioms::Compared::Later;
+        let axioms = crate::env::collect_axioms::entries(&env, compared);
         let rests_on = AxiomsSaid::of(&axioms);
         let entries_of = |env| -> Result<_, IoError> {
             let entries = compute_ext_entries_with(env, Some(&axioms))?;

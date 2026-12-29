@@ -362,6 +362,23 @@ impl TakenIn {
         }
     }
 
+    /// Where a report on axioms goes from the environment's own constant `n`, by what the kernel took in ([`slean_kernel::said::Said::leads_to`]), and whether it's
+    /// an axiom of its own. `None` where that can't be told: then Lean's objects say it. (Whether those say what the kernel took in isn't asked here: [`Self::has`].)
+    pub fn leads_to(
+        &self,
+        n: &Name,
+        names: &mut crate::names::NamesOnce,
+    ) -> Option<(bool, Vec<u32>)> {
+        let env = self.env().ok()?;
+        if env.imported(n).is_some() {
+            return None;
+        }
+        let got_in = crate::nbe_bridge::got_in(env, n)?;
+        let said = got_in.said()?;
+        let is_an_axiom = said.is_axiom() || open::is_an_axiom(&got_in, env);
+        Some((is_an_axiom, said.leads_to(names)?))
+    }
+
     fn env(&self) -> Result<&Environment, Vec<String>> {
         let taken = self.0.as_ref().map_err(|why| vec![why.clone()])?;
         Ok(&taken.env)
