@@ -36,11 +36,11 @@ nobody counts the value but as one of the two.
 | `Moves`, `used`, `closed` | `engines/slean-ir/src/field_reads.rs` `moving` | `9050afdb` |
 | `told`: by the interpreter | `engines/slean-ir/src/field_reads.rs` `field` | `f275ad8d` |
 | the same: which reads | `engines/slean-ir/src/field_reads.rs` `tell_those` | `c0b2247f` |
-| the same: by just-in-time code | `engines/slean-ir/src/jit/mod.rs` `Translator::tell_field_read` | `46cb6366` |
+| the same: by just-in-time code | `engines/slean-ir/src/jit/mod.rs` `Translator::tell_field_read` | `42d71d63` |
 | who has all of an object has the field, too | `engines/slean-ir/src/field_reads.rs` `read_whole` | `77371aa2` |
 | the two fields that are watched so | `ports/slean-lean/src/env/raw_fields.rs` `tells_of_moves` | `423b734a` |
-| `Val.isOne`: what the object holds there is a number | `engines/slean-rt-core/src/layout.rs` `Held::is_in` | `799d26fd` |
-| the same: by just-in-time code | `engines/slean-ir/src/jit/mod.rs` `Translator::go_on_if_held` | `b5fb4322` |
+| `Val.isOne`: what the object holds there is a number | `engines/slean-rt-core/src/layout.rs` `Held::is_in` | `c82e3d76` |
+| the same: by just-in-time code | `engines/slean-ir/src/jit/mod.rs` `Translator::go_on_if_held` | `cfb7fc42` |
 | the same: one that was taken | `engines/slean-rt/src/containers/asked.rs` `count_read` | `4852ddb3` |
 | `State.counts`, which only grows | `engines/slean-rt/src/containers/asked.rs` `count_taken` | `5e14f669` |
 | the same: slean's own code notes what it takes | `ports/lean-types/src/externs/init/system/io.rs` `get_num_heartbeats` | `e47bd24f` |

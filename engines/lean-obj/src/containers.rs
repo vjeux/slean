@@ -3,12 +3,13 @@
 use crate::Persistent;
 use crate::obj::{Obj, Value, sealed};
 use slean_rt::lean::{
-    lean_alloc_array, lean_alloc_string, lean_array_capacity, lean_array_cptr, lean_array_push,
-    lean_array_size, lean_box, lean_dec, lean_ensure_exclusive_array, lean_inc, lean_is_exclusive,
-    lean_is_marked_linear_core, lean_is_persistent, lean_mark_linear_core, lean_object,
-    lean_string_capacity, lean_string_cstr, lean_string_is_marked_linear, lean_string_len,
-    lean_string_mark_linear_core, lean_string_size, lean_string_wcstr, lean_to_array,
-    lean_to_string, string_is_text, string_mark_no_text, string_may_be_no_text,
+    ANY_MAY_BE_A_FILES, STRING_IS_A_FILES, lean_alloc_array, lean_alloc_string,
+    lean_array_capacity, lean_array_cptr, lean_array_push, lean_array_size, lean_box, lean_dec,
+    lean_ensure_exclusive_array, lean_inc, lean_is_exclusive, lean_is_marked_linear_core,
+    lean_is_persistent, lean_mark_linear_core, lean_object, lean_string_capacity, lean_string_cstr,
+    lean_string_is_marked_linear, lean_string_len, lean_string_mark_linear_core, lean_string_size,
+    lean_string_wcstr, lean_to_array, lean_to_string, string_is_marked_a_files, string_is_text,
+    string_mark_a_files, string_mark_no_text, string_may_be_no_text,
 };
 use std::marker::PhantomData;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -593,6 +594,26 @@ impl LString {
             unsafe { string_is_text(self.obj.as_raw()) }
         }
         text
+    }
+
+    /// spec 043 FR20: this very string is the text of a file whose commands' reads are noted, and says so from now on. Whether it can: a persistent one can't
+    /// ([`LString::any_may_be_a_files`]).
+    pub fn is_a_files(&self) -> bool {
+        self.check();
+        // SAFETY: a live string.
+        unsafe { string_mark_a_files(self.obj.as_raw()) }
+    }
+
+    /// Whether it says so.
+    pub fn is_marked_as_a_files(&self) -> bool {
+        self.check();
+        // SAFETY: a live string.
+        unsafe { string_is_marked_a_files(self.obj.as_raw()) }
+    }
+
+    /// There's such a text that doesn't say so: from now on whoever is told of one for its mark (`slean_rt::lean::Held::a_files`) is told of every string.
+    pub fn any_may_be_a_files() {
+        ANY_MAY_BE_A_FILES.store(STRING_IS_A_FILES, Ordering::Relaxed);
     }
 
     /// The UTF-8 bytes (without the NUL). Inline, as the array accessors are: `String` equality

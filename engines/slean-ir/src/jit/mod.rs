@@ -3751,7 +3751,7 @@ impl Translator<'_, '_> {
     /// was 14% slower with one). Ahead-of-time code has none.
     ///
     /// The state of a loop has the shape of a structure that's watched wherever it's a pair, or three or four values: what tells
-    /// that structure from it is asked here, in a small batch ([`Jit::inline_rc`]), and else by who is called.
+    /// that structure from it is asked here, in a small batch ([`Jit::inline_rc`]) and in one that has run often, and else by who is called.
     fn tell_field_read(&mut self, o: ir::Value, i: u32, known: Option<u32>, x: VarId) {
         if self.jit.is_aot() || self.reads.how(x) == Read::LetGo {
             return;
@@ -3785,7 +3785,7 @@ impl Translator<'_, '_> {
             let mut of_so_many = 2..=4;
             of_so_many.any(|objs| **header == crate::field_reads::header(0, objs, 0))
         };
-        if self.jit.inline_rc {
+        if self.jit.inline_rc || !self.jit.counts_runs {
             for header in headers.iter().filter(like_a_state) {
                 let [has, next] = [(); 2].map(|()| self.b.create_block());
                 let is = is(self, header);
@@ -3900,6 +3900,7 @@ impl Translator<'_, '_> {
                         first: abi::LeanArray,
                         last: abi::LeanArray,
                         boxed: abi::Boxed::None,
+                        a_files: false,
                     };
                     self.go_on_if_held(o, &array, next);
                     self.b.ins().jump(tells, &[]);
@@ -3978,7 +3979,21 @@ impl Translator<'_, '_> {
         let above = self.b.ins().iadd_imm_s(tag, -i64::from(h.first));
         let most = i64::from(h.last - h.first);
         let is = (self.b.ins()).icmp_imm_u(IntCC::UnsignedLessThanOrEqual, above, most);
-        self.b.ins().brif(is, on, &[], not, &[]);
+        if h.a_files {
+            let string = self.b.create_block();
+            self.b.ins().brif(is, string, &[], not, &[]);
+            self.b.switch_to_block(string);
+            let marks = self.b.ins().load(types::I8, NOTRAP, held, 6);
+            let any = &raw const abi::ANY_MAY_BE_A_FILES;
+            let any = self.b.ins().iconst(types::I64, any as usize as i64);
+            let any = self.b.ins().load(types::I8, NOTRAP, any, 0);
+            let marks = self.b.ins().bor(marks, any);
+            let mark = i64::from(abi::STRING_IS_A_FILES);
+            let is = self.b.ins().band_imm_u(marks, mark);
+            self.b.ins().brif(is, on, &[], not, &[]);
+        } else {
+            self.b.ins().brif(is, on, &[], not, &[]);
+        }
         self.b.switch_to_block(on);
     }
 

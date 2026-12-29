@@ -149,9 +149,9 @@ Who gets at what an environment has of its imports, each with its question, and 
 | the same: which fields, all but those that commands alone are told of | `ports/slean-ir-capi/src/lib.rs` `watch_fields` | `f98bb03b` |
 | the same: `shareCommon'` | `engines/slean-rt-core/src/sharecommon.rs` `ShareCommonQuick::enter` | `1fb79b7a` |
 | the same: `shareCommon` with a state | `engines/slean-rt-core/src/sharecommon.rs` `ShareCommonFn::visit_ctor` | `16489b1f` |
-| the same: the comparison of two objects' words | `engines/slean-rt-core/src/sharecommon.rs` `Borrowed::sharecommon_eq` | `e89b9b1d` |
-| the same: the hash of an object's words | `engines/slean-rt-core/src/sharecommon.rs` `Borrowed::sharecommon_hash` | `437831a9` |
-| the same: `deepCopy` | `engines/slean-rt-core/src/io.rs` `deep_copy` | `6453df8b` |
+| the same: the comparison of two objects' words | `engines/slean-rt-core/src/sharecommon.rs` `Borrowed::sharecommon_eq` | `8efd7768` |
+| the same: the hash of an object's words | `engines/slean-rt-core/src/sharecommon.rs` `Borrowed::sharecommon_hash` | `15588a61` |
+| the same: `deepCopy` | `engines/slean-rt-core/src/io.rs` `deep_copy` | `c17d36c7` |
 | the same: the writer of the module's file, on the thread that writes it | `engines/slean-olean-abi/src/live.rs` `LiveGraph::node` | `be224589` |
 | the same: what the writer's other threads leave to that one | `engines/slean-olean-abi/src/live.rs` `SeenByAll::plain` | `73c2a7e1` |
 | the same: whose data is the module's own | `engines/slean-olean-abi/src/externs.rs` `module_files` | `fda7cd60` |

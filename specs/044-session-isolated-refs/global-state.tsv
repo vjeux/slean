@@ -2494,6 +2494,7 @@ slean-rt-core	io	stderr	static-mut	immutable	the C library's standard stream, th
 slean-rt-core	io	stdin	static-mut	immutable	the C library's standard stream, the process's; a session's own streams stand in for it (spec 044 FR7)
 slean-rt-core	io	stdout	static-mut	immutable	the C library's standard stream, the process's; a session's own streams stand in for it (spec 044 FR7)
 slean-rt-core	io	VIRTUAL_BYTES_HOOK	once	immutable	registered once at start-up, before any session: the same whatever ran before
+slean-rt-core	layout	ANY_MAY_BE_A_FILES	atomic	process	whether some file's text has no mark that says it's one (spec 043 FR20): then who is told of a piece of a text asks the session, and code asks him of every one
 slean-rt-core	io::win_temp_candidate	SEQ	atomic	process	a counter naming temporary files, which only needs to be unique
 slean-rt-core	memcheck	BUSY	thread-local	thread	a flag of this thread, set and cleared around its own work: memory checking's own code runs on it
 slean-rt-core	memcheck	QUARANTINE	lock	process	memory checking's quarantine (`--memcheck` builds), below sessions
@@ -2770,7 +2771,7 @@ slean-test-env	slean_toolchain	FOUND	once	subprocess-only	the toolchain a test r
 slean-test-env	stock_toolchain	FOUND	once	subprocess-only	the stock Lean a test compares with, found once, in the test's own process (no session runs there)
 slean-test-env	tools::users_command	SAID	once	process	whether this process, a check or a test, has said which of slean's switches it doesn't pass on (spec 004 FR88)
 slean-lean	env::pack_read::region_of	ALL	lock	process	the process's memory for the proofs of each version of a pack's file, or that they're made at the import (spec 017 FR83): what's read there is the pack's, whoever asks
-slean-lean	env::raw_fields	TEXTS	lock	session-scoped	a SessionLocal: the addresses of the texts of the file whose commands' reads each session records (spec 043 FR35): numbers, no Lean object
+slean-lean	env::raw_fields	UNMARKED	lock	session-scoped	a SessionLocal: the addresses of the texts of files whose commands' reads each session records and that no mark in their header says it of (spec 043 FR20): numbers, no Lean object
 slean-os	late	ROOM	atomic	process	where the process's memory lies that's made when it's read, and how much it has (spec 017 FR83): written once, addresses alone
 slean-os	late	HANDLER	static	immutable	the runtime's signal handler for such reads, registered once at start-up: the same whatever ran before
 slean-os	late	MAKER	static	immutable	who makes the bytes that are read there, registered once: the same whatever ran before

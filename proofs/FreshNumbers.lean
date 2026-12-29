@@ -62,7 +62,7 @@ their limit, has asked for something that isn't here.
 | the same: a word, in the interpreter | `engines/slean-ir/src/interp.rs` `Interp::tell_what_answers` | `2c8391f5` |
 | the same: a part of a map | `engines/slean-ir/src/interp.rs` `Interp::tell_look` | `ea9ccd4b` |
 | the same: a word, in code compiled just in time | `engines/slean-ir/src/jit/mod.rs` `Translator::tell_what_it_sees` | `afcb65c6` |
-| the same: a part of a map | `engines/slean-ir/src/jit/mod.rs` `Translator::tell_look` | `e98a1b94` |
+| the same: a part of a map | `engines/slean-ir/src/jit/mod.rs` `Translator::tell_look` | `d8568925` |
 | `whichever`: a key is looked up | `engines/slean-ir/src/numbers.rs` `is_look` | `cae6ea1d` |
 | `whichever`: the others' order, wherever its own are | `engines/slean-rt/src/containers/phash_map.rs` `order_whatever_else` | `6dd4dab9` |
 | `Made.names`: in an extension's state | `ports/slean-lean/src/reuse/kept.rs` `look` | `4ebb704d` |

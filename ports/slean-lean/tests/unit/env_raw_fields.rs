@@ -5,7 +5,8 @@ use lean_obj::{Kind, LArray, LString, LTask, Nat, Obj, Value as _};
 use lean_types::init::prelude::{Name, NameApi as _};
 use lean_types::lean::environment::kinds;
 use slean_lean::env::raw_fields::{For, Shape, a_files_text, before_read, tells_of_moves, watched};
-use slean_rt::lean::{Boxed, Held};
+use slean_rt::lean::{ANY_MAY_BE_A_FILES, Boxed, Held};
+use std::sync::atomic::Ordering;
 
 fn number(n: usize) -> Obj {
     Obj::boxed(n)
@@ -124,7 +125,11 @@ fn is_of(o: &Obj, s: &Shape) -> bool {
 fn holds(o: &Obj, h: &Held) -> bool {
     let held = o.ctor().expect("a structure").field(h.field.into());
     match held.tag() {
-        Some(tag) => (h.first..=h.last).contains(&tag),
+        Some(tag) => {
+            let is_marked = || LString::cast_ref(held).is_marked_as_a_files();
+            let any = || ANY_MAY_BE_A_FILES.load(Ordering::Relaxed) != 0;
+            (h.first..=h.last).contains(&tag) && (!h.a_files || is_marked() || any())
+        }
         None => match h.boxed {
             Boxed::None => false,
             Boxed::Zero => held.unbox() == Some(0),
@@ -211,20 +216,36 @@ fn what_a_structure_is_known_by_is_what_is_asked_of_it() {
     }
 }
 
-/// spec 043 FR35: a piece of a text that isn't a file's, of a name that a program cuts up, says nothing of where something stands in one.
+/// spec 043 FR35, FR20: a piece of a text that isn't a file's, of a name that a program cuts up, says nothing of where something stands in one: code asks that in place, by the mark that the
+/// file's own text has, and nobody is called. A copy has none, and nothing else goes by it. A persistent text can't have one: then who's called asks.
 #[test]
 fn a_piece_of_another_text_is_no_place() {
+    if !crate::goes_on_alone("env_raw_fields::a_piece_of_another_text_is_no_place") {
+        return;
+    }
     use lean_types::init::prelude::kinds::SubstringRaw;
-    let [a_file_s, another] = [(); 2].map(|()| LString::new("a.b"));
-    slean_record::recording(|| a_files_text(&a_file_s));
+    let [a_file_s, another, persistent] = [(); 3].map(|()| LString::new("a.b"));
+    persistent.as_obj().mark_persistent();
+    // (which of its fields' reads are noted, and of which of them anybody is told)
     let told = |text: &LString| {
         let piece = a::<SubstringRaw>(&[text.as_obj().clone(), number(1), number(2)]);
         let of_it = watched(For::Recording).filter(|(_, _, shape, _)| is_of(&piece, shape));
-        of_it
-            .filter(|(n, field, ..)| is_noted((*n, *field), &piece))
-            .count()
+        let of_it: Vec<_> = of_it.collect();
+        let noted = of_it.iter().filter(|w| is_noted((w.0, w.1), &piece));
+        let told = of_it
+            .iter()
+            .filter(|w| w.3.iter().all(|h| holds(&piece, h)));
+        [noted.count(), told.count()]
     };
-    assert_eq!([&a_file_s, &another].map(told), [3, 0]);
+    slean_record::recording(|| a_files_text(&a_file_s));
+    assert_eq!([&a_file_s, &another].map(told), [[3, 3], [0, 0]]);
+    let copy = a_file_s.clone().append("");
+    assert!(!copy.is_marked_as_a_files() && a_file_s.is_marked_as_a_files());
+    slean_record::recording(|| a_files_text(&persistent));
+    assert_eq!(
+        [&a_file_s, &another, &persistent].map(told),
+        [[3, 3], [0, 3], [3, 3]]
+    );
 }
 
 /// spec 043 FR34: a run is told by the value that's read, whatever object has it, also one that may have lost some of its parts: a module's data by an array

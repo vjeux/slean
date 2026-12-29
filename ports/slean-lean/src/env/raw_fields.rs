@@ -102,6 +102,15 @@ const fn an(field: u8, tag: u8) -> Held {
         first: tag,
         last: tag,
         boxed: Boxed::None,
+        a_files: false,
+    }
+}
+
+/// It holds a string that can be the text of a file ([`a_files_text`]).
+const fn a_text_of_a_file(field: u8) -> Held {
+    Held {
+        a_files: true,
+        ..an(field, LeanString)
     }
 }
 
@@ -112,6 +121,7 @@ const fn a_constructor(field: u8) -> Held {
         first: 0,
         last: LeanMaxCtorTag,
         boxed: Boxed::None,
+        a_files: false,
     }
 }
 
@@ -205,7 +215,7 @@ const ASYNC_CONSTS: &[Held] = &[a_constructor(0), an(2, LeanTask)];
 const MODULES: &[Held] = &[an(4, LeanArray)];
 const FILE_MAPS: &[Held] = &[an(0, LeanString), an(1, LeanArray)];
 const INPUTS: &[Held] = &[an(0, LeanString), an(1, LeanString), a_constructor(2)];
-const PIECES: &[Held] = &[an(0, LeanString)];
+const PIECES: &[Held] = &[a_text_of_a_file(0)];
 const PARSER_STATES: &[Held] = &[a_constructor(0), an(5, LeanArray)];
 /// The byte that a command begins at ([`Field::but_not_of_moves`]).
 const COMMANDS: &[Held] = &[Held {
@@ -474,44 +484,49 @@ fn are_positions(o: &Obj) -> bool {
     o.is_array() && first().is_some_and(|p| p.unbox() == Some(0))
 }
 
-/// The texts of the file whose commands' reads a session records, by their addresses: one of each version, which its commands' syntaxes have, and what they leave
-/// for others. Another string can get the address of one that's gone: then a read is told of for nothing.
+/// The texts of files whose commands' reads a session records, of those that no mark says it of ([`LString::is_a_files`]).
 #[derive(Default)]
-struct Texts {
+struct Unmarked {
+    /// Persistent ones, by their addresses: of a program that runs Lean's frontend on a text of its own.
     known: FxHashSet<usize>,
-    /// Whether a snapshot was loaded, whose syntaxes have a text that nobody has looked for: any text can be the file's then.
+    /// Whether a snapshot was loaded, whose syntaxes have a text that nobody has looked for: any one can be the file's then.
     any: bool,
 }
 
-static TEXTS: lean_obj::session::SessionLocal<RwLock<Texts>> =
+static UNMARKED: lean_obj::session::SessionLocal<RwLock<Unmarked>> =
     lean_obj::session::SessionLocal::new();
 
-/// The file's text is `text`, whose commands are about to be parsed or elaborated.
+/// The file's text is `text`, whose commands are about to be parsed or elaborated: there's one of each version, which its commands' syntaxes have, and what
+/// they leave for others.
 pub fn a_files_text(text: &LString) {
-    let at = text.as_obj().addr();
-    if slean_record::recording_enabled() && !is_known(at) {
-        let texts = TEXTS.get();
-        let mut texts = texts.write().unwrap_or_else(|e| e.into_inner());
-        texts.known.insert(at);
+    if slean_record::recording_enabled() && !text.is_a_files() {
+        there_is_one(|texts| _ = texts.known.insert(text.as_obj().addr()));
     }
 }
 
 /// The commands of a loaded snapshot are there from now on.
 pub(crate) fn loaded_a_snapshot() {
-    let texts = TEXTS.get();
-    texts.write().unwrap_or_else(|e| e.into_inner()).any = true;
+    there_is_one(|texts| texts.any = true);
 }
 
-fn is_known(at: usize) -> bool {
-    TEXTS.with(|texts| {
-        let texts = texts.read().unwrap_or_else(|e| e.into_inner());
-        texts.any || texts.known.contains(&at)
-    })
+/// There's a text without a mark, as `f` notes.
+fn there_is_one(f: impl FnOnce(&mut Unmarked)) {
+    let texts = UNMARKED.get();
+    f(&mut texts.write().unwrap_or_else(|e| e.into_inner()));
+    LString::any_may_be_a_files();
 }
 
 /// Whether the string `o` can be a file's text.
 fn is_a_files_text(o: &Obj) -> bool {
-    slean_record::active() && is_known(o.addr())
+    let is_known = || {
+        UNMARKED.with(|texts| {
+            let texts = texts.read().unwrap_or_else(|e| e.into_inner());
+            texts.any || texts.known.contains(&o.addr())
+        })
+    };
+    slean_record::active()
+        && o.is_string()
+        && (LString::cast_ref(o).is_marked_as_a_files() || is_known())
 }
 
 fn file_map(o: &Obj) {
