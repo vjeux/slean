@@ -2425,10 +2425,11 @@ impl<O: Objects> Env for LeanEnv<O> {
         slean_ir::jit::compile_hot(Arc::new(self.shared_copy()), code, known);
     }
 
-    fn is_fixed(&self, code: &Code) -> Option<bool> {
+    fn is_fixed(&self, code: &Code, most: u64) -> Option<bool> {
         // (what the file declares can be asked for once all of it is checked: [`LeanEnv::compilers_decl`])
         let says = self.is_checked() || !code.is_the_files();
-        says.then(|| slean_ir::fixed::is_fixed(&self.shared_copy(), code))
+        let asks = || slean_ir::fixed::is_fixed_within(&self.shared_copy(), code, most);
+        says.then(asks).flatten()
     }
 
     fn extern_boxed(&self, code: &Code) -> Option<usize> {

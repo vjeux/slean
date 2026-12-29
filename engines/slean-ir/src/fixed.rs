@@ -6,6 +6,7 @@
 //! Compiled code doesn't know which call from outside it's in. So a function that can come to one of the others stays with the interpreter.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use slean_base::sync::OnceLock;
 
@@ -106,6 +107,10 @@ const RUNS_CLOSURES: &[&str] = &[
 /// The most functions whose code is looked at for one constant.
 const MOST: usize = 4096;
 
+/// What it costs to look at the code of a function for the first time, and to come to one again, in objects that a program makes in that time.
+const LOOK: u64 = 160;
+const MEET: u64 = 16;
+
 /// What a body names, each name as the function that it means there, and whether it applies an object.
 #[derive(Default, Debug)]
 struct Does {
@@ -181,6 +186,8 @@ pub(crate) struct Noted {
     /// [`tells`] and [`holds_one_that_tells`].
     tells: OnceLock<bool>,
     holds: OnceLock<bool>,
+    /// What it has cost so far to compute this constant again ([`Noted::is_computed_again`]).
+    again: AtomicU64,
 }
 
 impl Noted {
@@ -194,6 +201,27 @@ impl Noted {
             true => Some(Gives::Another),
             false => self.gives.get().copied(),
         }
+    }
+
+    /// Whether this constant of an import has one value for good, where that's known or it's time to ask: it was computed again at the cost of `cost` objects.
+    /// `asks` says it if that costs no more than it's told ([`is_fixed_within`]), and if it can be said yet.
+    ///
+    /// Most constants are computed in less than a microsecond, and to ask whether one stays can take a thousand times as long. So it's asked where the cost
+    /// of computing it again comes to the next power of two, and may cost as much as that has: all questions together cost no more than three times that. No
+    /// clock is asked: what's looked up on the way would be another thing in another run, and with it what the run says that it asked its imports (spec 043
+    /// FR34).
+    pub(crate) fn is_computed_again(
+        &self,
+        cost: u64,
+        asks: impl FnOnce(u64) -> Option<bool>,
+    ) -> Option<bool> {
+        if let Some(is) = self.is_fixed() {
+            return Some(is);
+        }
+        let before = self.again.fetch_add(cost, Ordering::Relaxed);
+        let now = before + cost;
+        let is_time = now >= LOOK && now.leading_zeros() < before.leading_zeros();
+        is_time.then(|| asks(now)).flatten()
     }
 
     pub(crate) fn panics(&self) -> bool {
@@ -270,16 +298,22 @@ fn unboxed(f: Name) -> Name {
 
 /// What computing the constant `c` gives each time, and where that may be something else, a function by which it is.
 fn gives(env: &dyn JitEnv, c: &Name) -> (Gives, Option<Name>) {
+    gives_within(env, c, u64::MAX).expect("worked out, at any cost")
+}
+
+/// [`gives`], if it costs no more than `most` ([`LOOK`]).
+fn gives_within(env: &dyn JitEnv, c: &Name, most: u64) -> Option<(Gives, Option<Name>)> {
     let code = env.given(c);
-    let (gives, by) = work_out(env, c);
+    let (gives, by) = work_out(env, c, most)?;
     if let Some(code) = code.filter(|code| is_kept(code)) {
         let _ = code.noted.gives.set(gives);
     }
-    (gives, by)
+    Some((gives, by))
 }
 
-/// [`gives`], from the code that computing `c` can run.
-fn work_out(env: &dyn JitEnv, c: &Name) -> (Gives, Option<Name>) {
+/// [`gives_within`], from the code that computing `c` can run.
+fn work_out(env: &dyn JitEnv, c: &Name, most: u64) -> Option<(Gives, Option<Name>)> {
+    let mut left = most;
     let mut met: FxSet<Name> = FxSet::default();
     let (mut todo, mut closed) = (vec![c.clone()], Vec::new());
     // (what is closed over runs only where something is applied; and what an initializer made can hold any closure)
@@ -290,18 +324,18 @@ fn work_out(env: &dyn JitEnv, c: &Name) -> (Gives, Option<Name>) {
                 todo.append(&mut closed);
                 continue;
             }
-            return match set {
+            return Some(match set {
                 Some(f) if applies => (Gives::Another, Some(f)),
                 None if closed.is_empty() => (Gives::Same, None),
                 _ => (Gives::Holds, None),
-            };
+            });
         };
         let f = unboxed(f);
         if met.contains(&f) {
             continue;
         }
         if met.len() == MOST {
-            return (Gives::Another, Some(f));
+            return Some((Gives::Another, Some(f)));
         }
         let code = env.given(&f);
         // (another constant that was asked about: a constant gets no closure of this one's)
@@ -311,14 +345,20 @@ fn work_out(env: &dyn JitEnv, c: &Name) -> (Gives, Option<Name>) {
                 met.insert(f);
                 continue;
             }
-            Some(Gives::Another) => return (Gives::Another, Some(f)),
+            Some(Gives::Another) => return Some((Gives::Another, Some(f))),
             Some(Gives::Holds) | None => {}
         }
+        // (what was looked at stays known, for the next time)
+        let is_known = |code: &Arc<Code>| code.noted.is.get().is_some();
+        left = left.checked_sub(match code.as_ref().is_some_and(is_known) {
+            true => MEET,
+            false => LOOK,
+        })?;
         match &*what(env, &f, code.as_deref()) {
             Is::Set => set = Some(f.clone()),
             Is::Same => {}
             Is::RunsClosures => applies = true,
-            Is::Other => return (Gives::Another, Some(f)),
+            Is::Other => return Some((Gives::Another, Some(f))),
             Is::Constant(does) | Is::Function(does) => {
                 applies |= does.applies;
                 todo.extend(does.calls.iter().cloned());
@@ -329,10 +369,11 @@ fn work_out(env: &dyn JitEnv, c: &Name) -> (Gives, Option<Name>) {
     }
 }
 
-/// Whether the constant of code `code` has one value for good.
-pub fn is_fixed(env: &dyn JitEnv, code: &Code) -> bool {
-    let known = code.noted.is_fixed();
-    known.unwrap_or_else(|| gives(env, &code.name).0 != Gives::Another)
+/// Whether the constant of code `code` has one value for good, if that's known, or can be worked out at the cost of `most` objects
+/// ([`Noted::is_computed_again`]).
+pub fn is_fixed_within(env: &dyn JitEnv, code: &Code, most: u64) -> Option<bool> {
+    let asks = || Some(gives_within(env, &code.name, most)?.0 != Gives::Another);
+    code.noted.is_fixed().or_else(asks)
 }
 
 /// A constant of the program's that isn't the same each time, and by which function it isn't, that the function `f` can come to: by what it
@@ -610,14 +651,57 @@ mod tests {
         assert_eq!(run, tell);
         // (one that says a panic's message as it's computed isn't kept, whatever its code is, and whoever reads it is told of it)
         let literal = env.given(&name("literal")).expect("its code");
-        assert!(is_fixed(&env, &literal));
+        assert_eq!(is_fixed_within(&env, &literal, u64::MAX), Some(true));
         literal.noted.has_panicked();
-        assert!(!is_fixed(&env, &literal));
+        assert_eq!(is_fixed_within(&env, &literal, 0), Some(false));
         assert_eq!(gives(&env, &name("literal")).0, Gives::Another);
         let holds = |c: &str| holds_one_that_tells(&env, &name(c));
         assert_eq!(
             ["literal", "holds_g", "holds_one_that_applies"].map(holds),
             [false, false, true]
         );
+    }
+
+    /// Whether a constant of an import stays is asked where the cost of computing it again comes to the next power of two, and may cost as much: together no
+    /// more than three times that. Who can't have the answer for it isn't told, and asks again.
+    #[test]
+    fn to_ask_costs_no_more_than_to_compute_again() {
+        // (as above)
+        crate::abi::load_toolchain(&slean_base::toolchain::Toolchain::at(
+            slean_test_env::stock_toolchain().expect("stock Lean's toolchain"),
+        ))
+        .expect("its runtime");
+        let decls = [
+            of_c("append", "lean_string_append"),
+            decl("first", 0, vec![calls("append")]),
+            decl("joined", 0, vec![calls("first"), calls("append")]),
+        ];
+        let decls = decls.iter().map(|d| (d.name().clone(), d.clone()));
+        let env = Decls::interpreted_in_lean(decls.collect());
+        let joined = env.given(&name("joined")).expect("its code");
+        // (what it comes to are three)
+        let within = |most| is_fixed_within(&env, &joined, most);
+        let costs = [0, LOOK, 3 * LOOK - 1, 3 * LOOK].map(within);
+        assert_eq!(costs, [None, None, None, Some(true)]);
+
+        let mut asked = vec![];
+        let mut told = None;
+        for i in 1..=1000 {
+            let asks = |most| {
+                asked.push((i, most));
+                None
+            };
+            told = told.or(joined.noted.is_computed_again(30, asks));
+        }
+        let at = |i: u64| (i, 30 * i);
+        assert_eq!(asked, [9, 18, 35, 69, 137, 274, 547].map(at));
+        for (last, (_, cost)) in asked.iter().enumerate() {
+            let all: u64 = asked[..=last].iter().map(|(_, most)| most).sum();
+            assert!(all <= 3 * cost, "{asked:?}");
+        }
+        assert_eq!(told, None);
+        // one that's dear is asked at once
+        let dear = Noted::default();
+        assert_eq!(dear.is_computed_again(50_000, within), Some(true));
     }
 }

@@ -1007,8 +1007,8 @@ impl Env for Linked {
         }
     }
 
-    fn is_fixed(&self, code: &Code) -> Option<bool> {
-        Some(crate::fixed::is_fixed(self, code))
+    fn is_fixed(&self, code: &Code, most: u64) -> Option<bool> {
+        crate::fixed::is_fixed_within(self, code, most)
     }
 
     fn extern_boxed(&self, code: &Code) -> Option<usize> {

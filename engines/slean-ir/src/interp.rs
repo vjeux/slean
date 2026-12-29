@@ -551,9 +551,9 @@ pub trait Env {
     /// compiler looks up.
     fn jit_compile(&self, _code: &Code, _known: &KnownCodes) {}
 
-    /// spec 015 FR9: whether the program's constant of code `code` has one value for good ([`crate::fixed::is_fixed`]). `None` where this environment
-    /// can't say it, or not yet.
-    fn is_fixed(&self, _code: &Code) -> Option<bool> {
+    /// spec 015 FR9: whether the program's constant of code `code` has one value for good ([`crate::fixed::is_fixed_within`]). `None` where this
+    /// environment can't say it, or not yet, or not at the cost of `most`.
+    fn is_fixed(&self, _code: &Code, _most: u64) -> Option<bool> {
         None
     }
 
@@ -1916,11 +1916,14 @@ impl Slot {
     }
 }
 
+/// What a call of code that was compiled just in time counts as in [`Interp::costs`]: such code runs often, mostly in loops, and nobody sees what it does.
+const RUN_OFTEN: u64 = 128;
+
 /// spec 015 FR9: whether each call from outside computes a constant of the program's anew.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Anew {
     No,
-    /// It does, and asks then whether it has to.
+    /// It does, and asks whether it has to where that's worth it ([`Interp::next_call`]).
     Asks,
     Always,
 }
@@ -1936,6 +1939,10 @@ struct State {
     stack: Vec<u64>,
     /// The functions of the active calls, for error stack traces.
     frames: Vec<FnId>,
+    /// How many calls were made here, and what it has cost to compute other constants again since the one was begun that's being computed again
+    /// ([`Interp::costs`]).
+    calls: u64,
+    others: u64,
     slots: SlotTable,
     /// What it knows of the environments that compiled the file's functions.
     agreed: Agreed,
@@ -2395,6 +2402,8 @@ impl Interp {
                 read: FxMap::default(),
                 stack: Vec::new(),
                 frames: Vec::new(),
+                calls: 0,
+                others: 0,
                 slots: SlotTable::default(),
                 agreed: Agreed::default(),
                 compiled: FxMap::default(),
@@ -2987,7 +2996,9 @@ impl Interp {
     }
 
     fn push_frame(&self, f: FnId) {
-        self.st().frames.push(f);
+        let st = self.st();
+        st.calls += 1;
+        st.frames.push(f);
     }
 
     fn pop_frame(&self) {
@@ -3207,6 +3218,7 @@ impl Interp {
                 args[i] = o;
             }
             uncount(code.boxes.args);
+            self.st().calls += u64::from(nat.just_in_time) * RUN_OFTEN;
             self.push_frame(f);
             let o = curry(nat.addr, args);
             self.pop_frame();
@@ -3418,10 +3430,12 @@ impl Interp {
         let value = || self.invoke(code, bp);
         let said = slean_rt_core::panics::said();
         // spec 015 FR2: what Lean runs as C has its constants before anything counts
-        let r = match self.values.is_some() || is_leans {
-            true => abi::without_heartbeats(value),
-            false => value(),
-        }?;
+        let is_asked = self.st().slots.get(f).is_some_and(|s| s.anew == Anew::Asks);
+        let (r, cost) = match self.values.is_some() || is_leans {
+            true => (abi::without_heartbeats(value)?, 0),
+            false if is_asked => self.costs(value)?,
+            false => (value()?, 0),
+        };
         if let Some(values) = &self.values {
             return Ok(self.keep(values, f, r, code.ret));
         }
@@ -3431,7 +3445,7 @@ impl Interp {
                 if slean_rt_core::panics::said() != said {
                     code.noted.has_panicked();
                 }
-                self.next_call(f, code)
+                self.next_call(f, code, cost)
             }
         };
         if let Some(s) = self.st().slots.get_mut(f) {
@@ -3444,18 +3458,33 @@ impl Interp {
         Ok(r)
     }
 
+    /// What `value` gives, which computes a constant again, and what that cost, but for other constants that it computed again: how many objects were made,
+    /// and how many calls (one of code compiled just in time is [`RUN_OFTEN`]).
+    fn costs<R>(&self, value: impl FnOnce() -> IResult<R>) -> IResult<(R, u64)> {
+        let now = || abi::heartbeats() + self.st().calls;
+        let (begun, before) = (now(), std::mem::take(&mut self.st().others));
+        let r = value()?;
+        let all = 16 + now().saturating_sub(begun);
+        let others = std::mem::replace(&mut self.st().others, before + all);
+        Ok((r, all.saturating_sub(others)))
+    }
+
     /// Whether the program's constant `f` of code `code`, whose value was just computed, is computed anew by the next call. It isn't where it's made
     /// of literals and of constants that stay, with no call of a function, nor where it's worked out that it's the same each time
-    /// ([`crate::fixed`]): somebody asks that where this interpreter computes it for the second time. Most are computed once.
-    fn next_call(&self, f: FnId, code: &Code) -> Anew {
+    /// ([`crate::fixed`]). Of one of the file's own that's asked where this interpreter computes it for the second time. An import's is known for the rest of
+    /// the process then, and asked for where computing it again has cost as much ([`crate::fixed::Noted::is_computed_again`]): it did `cost` now.
+    fn next_call(&self, f: FnId, code: &Code, cost: u64) -> Anew {
         let slots = &self.st().slots;
         let was = slots.get(f).map_or(Anew::No, |s| s.anew);
         let known = match was {
             Anew::Always => Some(false),
             Anew::No => code.noted.is_fixed(),
             Anew::Asks => {
-                let asks = || abi::without_heartbeats(|| self.env.is_fixed(code));
-                code.noted.is_fixed().or_else(asks)
+                let asks = |most| abi::without_heartbeats(|| self.env.is_fixed(code, most));
+                match code.is_the_files() {
+                    true => asks(u64::MAX),
+                    false => code.noted.is_computed_again(cost, asks),
+                }
             }
         };
         match known {
@@ -3464,8 +3493,8 @@ impl Interp {
             None if was == Anew::Asks => return Anew::Asks,
             None => {}
         }
-        let reads = code.body().and_then(Body::reads_alone);
-        match reads.is_some_and(|all| all.iter().all(|f| self.stays(*f))) {
+        let stays = |body: &Body| body.reads_alone(&|f| self.stays(f));
+        match code.body().is_some_and(stays) {
             true => Anew::No,
             false => Anew::Asks,
         }

@@ -1249,26 +1249,20 @@ pub struct Body {
 }
 
 impl Body {
-    /// The constants that it reads, where it calls no function and applies nothing, on no path; `None` where it does.
-    pub(crate) fn reads_alone(&self) -> Option<Vec<FnId>> {
-        let mut found = Vec::new();
-        let mut todo = vec![&self.entry];
-        todo.extend(self.jps.iter().map(|j| &j.body));
-        while let Some(b) = todo.pop() {
-            for op in &b.ops {
-                match op {
-                    Op::Let(_, _, Ex::Fap(..) | Ex::Ap(..)) => return None,
-                    Op::Let(_, _, Ex::Const(f)) => found.push(*f),
-                    _ => {}
-                }
-            }
-            match &b.term {
-                Term::Case(_, _, alts) => todo.extend(alts.iter().map(|(_, b)| b)),
-                Term::TailSelf(_) => return None,
-                Term::Ret(_) | Term::Jmp(..) | Term::Throw(_) => {}
+    /// Whether it calls no function and applies nothing, on no path, and `is` is so of each constant that it reads.
+    pub(crate) fn reads_alone(&self, is: &dyn Fn(FnId) -> bool) -> bool {
+        fn block(b: &Block, is: &dyn Fn(FnId) -> bool) -> bool {
+            b.ops.iter().all(|op| match op {
+                Op::Let(_, _, Ex::Fap(..) | Ex::Ap(..)) => false,
+                Op::Let(_, _, Ex::Const(f)) => is(*f),
+                _ => true,
+            }) && match &b.term {
+                Term::Case(_, _, alts) => alts.iter().all(|(_, b)| block(b, is)),
+                Term::TailSelf(_) => false,
+                Term::Ret(_) | Term::Jmp(..) | Term::Throw(_) => true,
             }
         }
-        Some(found)
+        block(&self.entry, is) && self.jps.iter().all(|j| block(&j.body, is))
     }
 
     /// The functions and constants that it names, as often as it does.
