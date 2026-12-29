@@ -324,6 +324,12 @@ pub(crate) fn import_of(env: &LeanEnvironment) -> Result<Arc<ImportRead>, IoErro
     read.map_err(|why| kernel_error(vec![why]))
 }
 
+/// Whether [`import_of`] goes by the same two objects for `a` and `b`: the map of the imported constants and the header.
+pub(crate) fn has_the_same_import(a: &LeanEnvironment, b: &LeanEnvironment) -> bool {
+    let header = |env| crate::env::environment::header_ref(env).as_obj();
+    check_goes_on(a, b).is_ok() && header(a).ptr_eq(header(b))
+}
+
 /// [`write_module`], of an environment with the constants of the import that `read` this ([`import_of`]).
 pub(crate) fn write_module_as(
     env: LeanEnvironment,

@@ -694,19 +694,11 @@ fn check_imports(
     let env = r.cmd_state().env();
     let header = crate::parser::safe::module::parse_header_again(input.clone(), env.clone())?;
     let header = lean_types::init::prelude::TSyntax::mk(header);
-    let is_module = crate::elab::import::header_is_module(&header);
-    let (asked, is_module) = match setup_q.get() {
-        Some(s) => {
-            let imports = s.imports_q().get().cloned();
-            let imports =
-                imports.unwrap_or_else(|| crate::elab::import::header_to_imports(header, true));
-            (imports, s.is_module() || is_module)
-        }
-        None => (
-            crate::elab::import::header_to_imports(header, true),
-            is_module,
-        ),
-    };
+    let setup = setup_q.get();
+    let is_module =
+        crate::elab::import::header_is_module(&header) || setup.is_some_and(|s| s.is_module());
+    let asked = setup.and_then(|s| s.imports_q().get().cloned());
+    let asked = asked.unwrap_or_else(|| crate::elab::import::header_to_imports(header, true));
     crate::elab::import::check_is_of(env, &asked)?;
     let import = |i: &lean_types::lean::setup::Import| {
         let how = [i.import_all(), i.is_exported(), i.is_meta()];
@@ -718,20 +710,21 @@ fn check_imports(
     };
     let is_the_source_s =
         |read: &ImportRead| read.itself.imports == source && read.itself.is_module == is_module;
-    let says_now = ImportRead::by(&crate::env::environment::header(written));
     let read = crate::env::module_data::import_of(written);
-    if !read
-        .as_deref()
-        .map_or(is_the_source_s(&says_now), is_the_source_s)
-    {
+    let says_now = || ImportRead::by(crate::env::environment::header_ref(written));
+    if !(read.as_deref()).map_or_else(|_| is_the_source_s(&says_now()), is_the_source_s) {
         return Err(slean_init::system::init::system::io_error::user_error(
             LString::new(
                 "import failed: the module's header isn't what its source says: the file's own code changed the environment's",
             ),
         ));
     }
-    let (read, given) = (read?, crate::env::module_data::import_of(env)?);
-    crate::elab::import::check_files(written, &read, Some((env, &given)))?;
+    let read = read?;
+    // (As a rule the commands leave the header and the map of the imported constants as they are: then each module is of the file that the header has it from.)
+    if !crate::env::module_data::has_the_same_import(env, written) {
+        let given = crate::env::module_data::import_of(env)?;
+        crate::elab::import::check_files(written, &read, Some((env, &given)))?;
+    }
     Ok(Some(read))
 }
 

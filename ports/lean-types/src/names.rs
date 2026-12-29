@@ -107,7 +107,23 @@ pub fn is(n: &Name, lit: NameLit) -> bool {
 
 /// Whether `n` is the name `own` that slean keeps, with the hash by which Lean finds it.
 pub fn is_kept(n: &Name, own: &names::Name) -> bool {
-    n.hash() == own.lean_hash() && parts(n, |parts| names::same(parts.iter().copied(), own.parts()))
+    let mut parts = own.parts().rev();
+    n.hash() == own.lean_hash()
+        && ends(n).all(|n| parts.next().is_some_and(|part| last_is(n, part)))
+        && parts.next().is_none()
+}
+
+/// Whether `part` is the last one of `n`.
+fn last_is(n: &Name, part: Part<'_>) -> bool {
+    match n.view() {
+        NameView::Str { str, .. } if str.is_text() => part == Part::Str(str.as_str()),
+        NameView::Str { str, .. } => part == Part::of_bytes(str.as_bytes()),
+        NameView::Num { i, .. } => match i.to_u64() {
+            Some(i) => part == Part::Num(i),
+            None => part == Part::Big(&digits(i)),
+        },
+        _ => false,
+    }
 }
 
 /// The last part of `n` that is a string, as it reads ([`names::last_text`]).
