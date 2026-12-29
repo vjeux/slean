@@ -130,9 +130,9 @@ GitHub runs the release workflows and nothing else (`FR37`): `release cut` dispa
    cargo xtask release publish --tag "$TAG" --draft --commit "$SHA" --notes "notes-${VER}.md"
    cargo xtask release publish --tag "$TAG" --attach DIR/slean-${VER}-slean.${REL}-linux.tar.zst        # and slean-install-linux, and so on for each platform
    ```
-1b. Gate the Linux archive (Track B, step 3), in a clean checkout of its commit, with stock Lean of its version in `$STOCK`. The checks may run side by side, on a machine that does nothing else:
+1b. Gate the Linux archive (Track B, step 3), in a clean checkout of its commit, with stock Lean of its version in `$STOCK`, on a machine that does nothing else. The checks may run side by side but for the three that take times, `training`, `older-operations` and `older-modules`: these come last, one after the other, with nothing beside them:
    ```bash
-   for check in stock-leanchecker soundness-corpus errors-alone own-files training older-operations older-modules lean-tests; do
+   for check in stock-leanchecker soundness-corpus errors-alone own-files lean-tests training older-operations older-modules; do
      cargo xtask release gate "$ARCHIVE" --checks $check --stock "$STOCK" --out target/slean-gate/$check
    done
    cargo xtask release gate --merge target/slean-gate --tag "$TAG" --commit "$(git rev-parse HEAD)"

@@ -21,7 +21,7 @@ pub const USAGE: &str = "  small-modules-over-mathlib [--toolchain DIR] [--older
       a sixth longer than that one's. Where slean's toolchain or Mathlib lies on a file system that doesn't tell of every change to a file,
       as a container's does, a copy on one that does is measured, which takes 8 GB there for as long (spec 004 FR91).
       --many --older DIR: 1,000 modules in place of 96, with as many threads as the machine has processors, 160 at least, by slean's
-      toolchain, by the release before and by stock Lean's, N rounds (six at least, the default); each round's time and the system's is
+      toolchain, by the release before and by stock Lean's, N rounds (6 to 20, 6 by default); each round's time and the system's is
       said. Fails when slean's takes longer than the release before by more than a twentieth by the middle one, and chance would have such
       rounds less than once in twenty times, or is slower than stock Lean's where that wasn't. `release gate` runs it on the release's archive.
 ";
@@ -67,6 +67,8 @@ const MANY: usize = 1000;
 const LONGER: f64 = 1.05;
 const CHANCE: f64 = 0.05;
 const ROUNDS: usize = 6;
+/// And how many are too many: each more doubles the ways to turn them.
+const MOST_ROUNDS: usize = 20;
 
 /// How much more than its line says slean's build may take: what one run differs from another by, on a machine that has nothing else to do.
 const NOISE: f64 = 7.0 / 6.0;
@@ -233,9 +235,9 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let by_default = if args.has("many") { ROUNDS } else { 3 };
     let rounds = (args.value("rounds")).map_or(Ok(by_default), |n| n.parse());
     let rounds: usize = rounds.map_err(|e| format!("--rounds: {e}"))?;
-    if args.has("many") && rounds < ROUNDS {
+    if args.has("many") && !(ROUNDS..=MOST_ROUNDS).contains(&rounds) {
         return Err(format!(
-            "small-modules-over-mathlib: --many: fewer than {ROUNDS} rounds can't tell a loss from chance"
+            "small-modules-over-mathlib: --many: {ROUNDS} to {MOST_ROUNDS} rounds, not {rounds}: fewer can't tell a loss from chance"
         ));
     }
     let scratch = root.join("target/small-modules");
