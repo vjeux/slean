@@ -680,24 +680,20 @@ pub fn identity_of(path: &str, root: usize) -> Option<Option<(FileId, Option<Tol
     }
 }
 
-/// The packs that regions were made from whose paths name no file ([`pack_of`]), by the regions' roots.
-static FROM_PACKS: slean_base::sync::Mutex<
-    slean_base::hash::table::FxHashMap<usize, slean_pack::raw::Key>,
-> = slean_base::sync::Mutex::new(slean_base::hash::table::FxHashMap::with_hasher(
-    slean_base::hash::table::FxBuildHasher,
-));
+/// The packs that regions were made from whose paths name no file ([`pack_of`]), by the regions' roots. (In shares, spec 010 FR117: whoever writes a module asks for each region of
+/// its import. Each is there before anybody has the region, and stays.)
+static FROM_PACKS: slean_base::shares::Shares<usize, slean_pack::raw::Key> =
+    slean_base::shares::Shares::new();
 
 /// The region of root `root` was made of the bytes that `pack` has for its path.
 pub(crate) fn note_pack(root: usize, pack: slean_pack::raw::Key) {
-    let mut packs = FROM_PACKS.lock().unwrap_or_else(|e| e.into_inner());
-    packs.insert(root, pack);
+    FROM_PACKS.insert(root, pack);
 }
 
 /// spec 014 FR104: the pack that the region of root `root` was made from, where a program read a module's part by the path that its file
 /// would have, and only a pack holds it (spec 017 FR57).
 pub fn pack_of(root: usize) -> Option<slean_pack::raw::Key> {
-    let packs = FROM_PACKS.lock().unwrap_or_else(|e| e.into_inner());
-    packs.get(&root).copied()
+    FROM_PACKS.get(&root)
 }
 
 /// The file that the region of root `root`, of the path `path`, was read from, whatever was read of the path since ([`identity_of`]);

@@ -34,6 +34,8 @@ there, and each entry is right by itself. (From `Turns` entries go, but nobody a
 | `Shares.get`: each by itself | `ports/slean-lean/src/env/pack_read.rs` `pack_numbers` | `d89ee37e` |
 | the same: each by itself | `ports/slean-lean/src/env/pack_read.rs` `kept_all` | `57fbc32a` |
 | the same: each by itself | `ports/slean-lean/src/env/pack_read.rs` `Job::is_built` | `214bb9fa` |
+| the same: each by itself | `engines/slean-olean-abi/src/reader.rs` `pack_of` | `91d1658c` |
+| `puts`: the pack of a region, before its reader has it | `engines/slean-olean-abi/src/reader.rs` `note_pack` | `79438fee` |
 | `one_of_them_sees`: puts, then asks | `ports/slean-lean/src/env/pack_read.rs` `defer` | `65ee916c` |
 | the same: puts | `ports/slean-lean/src/env/pack_read.rs` `Deferred::record` | `775b38c2` |
 | `one_of_them_sees`: goes through it | `ports/slean-lean/src/env/pack_read.rs` `build_all` | `c11e12f0` |
