@@ -2695,11 +2695,13 @@ fn lean_args_of(m: &Obj) -> Vec<Obj> {
 /// module's trace file that writes the module setup, clears the old outputs and their hashes,
 /// compiles the module with `lean` (the weak then regular Lean arguments, the workspace's
 /// Lean path) and computes the new artifacts. With these, whether the module is made of what its trace says (spec 017 FR88): else it has no
-/// trace, and the next build makes it again.
+/// trace, and the next build makes it again. `would`: the module as it would have stayed, if it's only built to see whether it's that; where it isn't,
+/// what was built is there, and the build ends with an error (spec 043 FR34).
 fn build_lean_in(
     jm: &mut crate::build::job_m::JobM<'_>,
     m: &Obj,
     presetup: &Obj,
+    would: Option<crate::build::kept::Would>,
 ) -> Result<(Obj, bool), crate::util::elog::Failed> {
     let dep_trace = jm.trace().clone();
     let trace_file = crate::config::module::trace_file(m.clone());
@@ -2811,6 +2813,7 @@ fn build_lean_in(
         ))
     };
     let is_kept = std::cell::Cell::new(true);
+    let is_another = std::cell::Cell::new(None);
     let write = |data: Obj| {
         let Some(making) = &making else {
             let made = crate::build::native_slean::own_lean();
@@ -2825,7 +2828,10 @@ fn build_lean_in(
         kept.asked = kept.asked.filter(|_| is_of_its_trace);
         let trace = std::path::PathBuf::from(path_s(&trace_file));
         if is_of_its_trace {
-            records.push((trace.clone(), crate::build::common::metadata_text(data)));
+            let says = crate::build::common::metadata_text(data);
+            let would = would.as_ref();
+            is_another.set(would.and_then(|would| would.is_another(&making.made, &says)));
+            records.push((trace.clone(), says));
         }
         is_kept.set(is_of_its_trace);
         let said = || crate::build::native_slean::say_where_the_setup_is(m);
@@ -2840,7 +2846,7 @@ fn build_lean_in(
     };
     // (its run notes for itself what it changes, spec 044 FR51)
     let _again = slean_rt::runs::repeatable();
-    crate::build::common::build_action_when(
+    let built = crate::build::common::build_action_when(
         jm,
         &descr_json,
         &dep_trace,
@@ -2849,8 +2855,19 @@ fn build_lean_in(
         &body,
         crate::build::job_m::BUILD,
         &write,
-    )
-    .map(|arts| (arts, is_kept.get()))
+    );
+    let is_refused = making.as_ref().is_some_and(|making| making.is_refused());
+    let how = match built {
+        Ok(_) => is_another.get(),
+        Err(_) => is_refused.then_some("it doesn't build"),
+    };
+    if let (Some(would), Some(how), Some(making)) = (would, how, &making)
+        && would.is_decided_by_what_is_there(jm, m)
+    {
+        let wrong = jm.log.error(&would.wrong(how, &making.own));
+        return Err(built.err().unwrap_or(wrong));
+    }
+    built.map(|arts| (arts, is_kept.get()))
 }
 
 /// `Module.buildLean mod presetup`.
@@ -2867,7 +2884,7 @@ pub fn module_build_lean(
     state: Obj,
 ) -> Obj {
     let mut jm = crate::build::job_m::JobM::of(&fetch, pkg, stack, store, ctx, state);
-    let r = build_lean_in(&mut jm, &m, &presetup).map(|(arts, _)| arts);
+    let r = build_lean_in(&mut jm, &m, &presetup, None).map(|(arts, _)| arts);
     jm.finish(r)
 }
 
@@ -3288,11 +3305,19 @@ fn is_of_its_trace(
     making: &crate::build::native_slean::Making,
     made_of: &slean_pack::made_of::MadeOf,
 ) -> Result<bool, crate::util::elog::Failed> {
-    let input_job = jm.fetch_info(infos::input(m.clone()))?;
-    let input = jm.await_job(input_job)?;
-    let source = crate::build::trace::fields(field(&input, 1)).3;
+    let source = source_read(jm, m)?;
     Ok(making.is_given(source) == Some(made_of.given)
         && crate::build::native_slean::names_of(jm.store()).are(&made_of.packs))
+}
+
+/// The hash of the text of the module `m` that this build has read.
+pub(crate) fn source_read(
+    jm: &mut crate::build::job_m::JobM<'_>,
+    m: &Obj,
+) -> Result<u64, crate::util::elog::Failed> {
+    let input_job = jm.fetch_info(infos::input(m.clone()))?;
+    let input = jm.await_job(input_job)?;
+    Ok(crate::build::trace::fields(field(&input, 1)).3)
 }
 
 /// spec 017 FR88: the artifacts of the module `m`, whose new pack `making` has, by what that pack says of itself, and the rest of what
@@ -3844,17 +3869,19 @@ fn elab_fetch_prepare(
 }
 
 /// [`elab_fetch_prepare`], but for a module that's what its run would make of it, though its trace names other imports (spec 043 FR34): Lake goes on with
-/// it as behind that run. (Where the build writes Lake's artifact cache, that has the module's files by its inputs as they are now, too.)
+/// it as behind that run. (Where the build writes Lake's artifact cache, that has the module's files by its inputs as they are now, too.) And one that is
+/// compiled only to see if that's right.
 fn elab_fetch(
     jm: &mut crate::build::job_m::JobM<'_>,
     m: &Obj,
     presetup: &Obj,
-) -> Result<ElabPlan, crate::util::elog::Failed> {
+) -> Result<(ElabPlan, Option<crate::build::kept::Would>), crate::util::elog::Failed> {
+    use crate::build::kept::{self, Stays};
     use crate::config::module as md;
     let dep_trace = jm.trace().clone();
     let post = match elab_fetch_prepare(jm, m, presetup)? {
-        ElabPlan::Compile(post) if crate::build::kept::is_on() => post,
-        plan => return Ok(plan),
+        ElabPlan::Compile(post) if kept::is_on() => post,
+        plan => return Ok((plan, None)),
     };
     let own = path_s(&crate::build::native_slean::output_file(&md::olean_file(
         m.clone(),
@@ -3866,9 +3893,13 @@ fn elab_fetch(
     let arts =
         |jm: &mut crate::build::job_m::JobM<'_>| compute_artifacts_in(jm, m, is_module, postpone);
     let args = lean_args_of(m);
-    match crate::build::kept::stays(jm, (m, presetup), at, &dep_trace, &args, arts) {
-        Some(arts) => after_the_build(jm, m, presetup, post, (arts, true)).map(ElabPlan::Ready),
-        None => Ok(ElabPlan::Compile(post)),
+    match kept::stays(jm, (m, presetup), at, &dep_trace, &args, arts) {
+        Some(Stays::With(arts)) => {
+            let arts = after_the_build(jm, m, presetup, post, (arts, true))?;
+            Ok((ElabPlan::Ready(arts), None))
+        }
+        Some(Stays::ToSee(would)) => Ok((ElabPlan::Compile(post), Some(would))),
+        None => Ok((ElabPlan::Compile(post), None)),
     }
 }
 
@@ -3878,9 +3909,9 @@ fn elab_run_compile(
     jm: &mut crate::build::job_m::JobM<'_>,
     m: &Obj,
     presetup: &Obj,
-    post: PostCompile,
+    (post, would): (PostCompile, Option<crate::build::kept::Would>),
 ) -> Result<Obj, crate::util::elog::Failed> {
-    let built = build_lean_in(jm, m, presetup)?;
+    let built = build_lean_in(jm, m, presetup, would)?;
     after_the_build(jm, m, presetup, post, built)
 }
 
@@ -3970,9 +4001,14 @@ pub fn module_rec_build_elab_arts(
                 let m = ms.get().clone();
                 let mut ready: Result<ElabPlan, crate::util::elog::Failed> =
                     Ok(ElabPlan::Ready(Obj::boxed(0)));
+                let mut would = None;
                 let next_state = c.with_job_m(state, |jm| {
                     jm.set_trace(field(&presetup, 0).clone());
-                    ready = elab_fetch(jm, &m, &presetup);
+                    let plan = elab_fetch(jm, &m, &presetup);
+                    ready = plan.map(|(plan, its)| {
+                        would = its;
+                        plan
+                    });
                     if matches!(ready, Ok(ElabPlan::Compile(_))) && !jm.no_build() {
                         make_directories(&m);
                     }
@@ -4016,8 +4052,8 @@ pub fn module_rec_build_elab_arts(
                             let _bind = lake_session.map(slean_rt::session::bind);
                             let out = c.with_job_m(st_s.get().clone(), |jm| {
                                 let m = m_s.get();
-                                let r =
-                                    elab_run_compile(jm, m, pre_s.get(), post).and_then(|arts| {
+                                let r = elab_run_compile(jm, m, pre_s.get(), (post, would))
+                                    .and_then(|arts| {
                                         adjust_m_time_in(
                                             jm,
                                             arts,

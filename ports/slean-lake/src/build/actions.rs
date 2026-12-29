@@ -830,6 +830,7 @@ pub(crate) fn compile_lean_module_at(
             let has_errors = log.has_error_from(out_log_pos);
             let code = out.exit_code();
             if code == 1 && has_errors {
+                making.iter().for_each(|making| making.refuse());
                 Err(Failed(log.pos()))
             } else if code != 0 || has_errors {
                 let failed = log.error(&format!("Lean exited with code {code}"));

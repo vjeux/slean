@@ -75,7 +75,7 @@ one that has changed since it was read.
 | `named`: which of some functions the code of a package's pack names | `engines/slean-pack/src/calls.rs` `named_in` | `ca211577` |
 | `Asks.alone`: the names of a module, a pack's | `engines/slean-pack/src/changes.rs` `names_in` | `bd008d83` |
 | the same of files of Lean's | `engines/slean-pack/src/changes.rs` `names_in_olean` | `71588463` |
-| which modules a run is given, and what each was then: `Asks.others`, `Asks.how` | `ports/slean-lake/src/build/kept.rs` `why_again` | `ba38e082` |
+| which modules a run is given, and what each was then: `Asks.others`, `Asks.how` | `ports/slean-lake/src/build/kept.rs` `decided` | `2e2ff870` |
 | what they are, by the files that Lean opens (proofs/WalkBelow.lean, `packs_are_the_map`) | `ports/slean-lake/src/build/kept.rs` `Given::of` | `8bbf9c63` |
 | the same, Lean's own library first | `ports/slean-lake/src/build/kept.rs` `Given::rows` | `fd28ea2f` |
 | the same: each as it was when the module ran, and its versions since | `ports/slean-lake/src/build/kept.rs` `Named::at` | `d855ed6e` |
@@ -99,9 +99,9 @@ one that has changed since it was read.
 | `Asks.names_all`: each package's code is asked, of each function that's found | `ports/slean-lake/src/build/kept.rs` `Calls::ask` | `6de7ad40` |
 | `theirs`, for that and for `Stored` | `ports/slean-lake/src/build/kept.rs` `Theirs::has` | `0b81385e` |
 | the same: the functions that a package's indexes don't have | `engines/slean-pack/src/changes.rs` `functions_beside` | `c5ccb498` |
-| what a module without a run gets: the same files, and a new trace | `ports/slean-lake/src/build/kept.rs` `stays` | `e227fcfd` |
+| what a module without a run gets: the same files, and a new trace | `ports/slean-lake/src/build/kept.rs` `stays` | `2b491577` |
 | the same: that trace | `engines/slean-pack/src/lake_traces.rs` `put_trace` | `c4bdb122` |
-| which modules it's asked of | `ports/slean-lake/src/build/module_imports.rs` `elab_fetch` | `adad760f` |
+| which modules it's asked of | `ports/slean-lake/src/build/module_imports.rs` `elab_fetch` | `c2175197` |
 | `kept`'s `outside` | `engines/slean-base/src/record.rs` `Record::moved` | `39762e12` |
 | `Record`, written | `engines/slean-base/src/record.rs` `Record::to_bytes` | `51f7ee0a` |
 | `Record`, read | `engines/slean-base/src/record.rs` `Record::from_bytes` | `e28d71a4` |

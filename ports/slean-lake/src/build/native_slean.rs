@@ -366,6 +366,8 @@ pub(crate) struct Making {
     pub(crate) own: PathBuf,
     /// The digest of the setup file that `lean` is given.
     setup: OnceLock<slean_base::hash::Digest>,
+    /// `lean` has said what's wrong with the module.
+    refused: OnceLock<()>,
 }
 
 /// The directories in which this process has looked for what builds that were stopped have left ([`slean_pack::made_of::clear`]).
@@ -383,12 +385,27 @@ impl Making {
                 slean_pack::made_of::clear(dir);
             }
         }
-        Making { made, own, setup }
+        Making {
+            made,
+            own,
+            setup,
+            refused: OnceLock::new(),
+        }
     }
 
     /// `lean` is given a setup file with the text `setup`.
     pub(crate) fn has_setup(&self, setup: &str) {
         let _ = self.setup.set(slean_base::hash::digest(setup.as_bytes()));
+    }
+
+    /// The module's `lean` has ended with errors that it found in the module.
+    pub(crate) fn refuse(&self) {
+        let _ = self.refused.set(());
+    }
+
+    /// Whether it has. (A run that a signal ended, or that couldn't start, says nothing of the module.)
+    pub(crate) fn is_refused(&self) -> bool {
+        self.refused.get().is_some()
     }
 
     /// What the module's `lean` is to be given: this setup file, and a source whose text has the hash `source`.

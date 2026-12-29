@@ -4,6 +4,9 @@
 //!
 //! The moments are held by a library that's loaded into a build ([`HOLDS`]): it stops at a file that's opened or renamed until it's told to go
 //! on. (Until Dec 26, 2026 each of them went wrong every time.)
+//!
+//! Two more for a module that would stay above an edit and is only built to see if that's right (spec 043 FR34): what's saved or built meanwhile
+//! is no sign that it wasn't.
 
 use super::{Outcome, write};
 use std::path::{Path, PathBuf};
@@ -53,6 +56,8 @@ struct Kind {
     own: &'static str,
     /// Whether its modules are of the module system.
     is_module: bool,
+    /// Whether its modules are where Lake puts them itself.
+    in_lake: bool,
 }
 
 const KINDS: [Kind; 4] = [
@@ -60,22 +65,26 @@ const KINDS: [Kind; 4] = [
         name: "plain",
         own: "",
         is_module: false,
+        in_lake: true,
     },
     Kind {
         name: "module-system",
         own: "",
         is_module: true,
+        in_lake: true,
     },
     Kind {
         name: "artifact-cache",
         own: "enableArtifactCache = true\nrestoreAllArtifacts = true\n",
         is_module: false,
+        in_lake: true,
     },
     // (no pack holds Lake's records there)
     Kind {
         name: "own-directory",
         own: "leanLibDir = \"library\"\n",
         is_module: false,
+        in_lake: false,
     },
 ];
 
@@ -101,13 +110,16 @@ impl Round<'_> {
 
     /// `Dep` says that `plain 4` is 4 and `more`.
     fn dep(&self, more: u32) -> Result<(), String> {
+        self.save("Dep.lean", &self.dep_text(more))
+    }
+
+    fn dep_text(&self, more: u32) -> String {
         let public = if self.kind.is_module {
             "@[expose] public "
         } else {
             ""
         };
-        let text = format!("{public}def plain (n : Nat) : Nat := n + {more}\n");
-        self.save("Dep.lean", &text)
+        format!("{public}def plain (n : Nat) : Nat := n + {more}\n")
     }
 
     /// `More` has the theorem that `plain 4` is `sum`.
@@ -150,6 +162,9 @@ impl Round<'_> {
             .envs([("HOLD_WHEN", when), ("HOLD_AT", at)])
             .env("HOLD_IT", &it)
             .env("HOLD_GO", &go)
+            // (each module that would stay is built all the same)
+            .env("SLEAN_DEBUG", "all-again")
+            .env("SLEAN_LOG", format!("asked={}", file("asked").display()))
             .stdout(log.try_clone().map_err(|e| e.to_string())?)
             .stderr(log);
         let mut child = command.spawn().map_err(|e| e.to_string())?;
@@ -240,6 +255,50 @@ impl Round<'_> {
         self.another_import()
     }
 
+    /// `More` would stay above an edit of `Dep`, and is built to see if that's right. By then somebody has saved it (`text`), or built another `Dep`, and it
+    /// doesn't build. Then all is there again as it was.
+    fn seen_to(&self, text: bool) -> Result<Option<String>, String> {
+        // (`.lake` has no records of a library in a directory of its own, whose modules never stay)
+        if !self.kind.in_lake {
+            return Ok(None);
+        }
+        self.dep(1)?;
+        self.more(5)?;
+        let o = self.run(&["build", "More"])?;
+        if o.code != 0 {
+            return Err(format!("More doesn't build:\n{}{}", o.out, o.err));
+        }
+        let public = if self.kind.is_module { "public " } else { "" };
+        let more = format!("{public}def nobodyAsks : Nat := 3\n");
+        let edited = || self.save("Dep.lean", &(self.dep_text(1) + &more));
+        edited()?;
+        if text {
+            let first = self.held("first", "More", "after", "/Dep.slean")?;
+            self.more(6)?;
+            first.goes_on()?;
+            self.more(5)?;
+        } else {
+            // (what it was is put aside once that's decided, just before its `lean` runs)
+            let first = self.held("first", "More", "after", "/More.slean.last")?;
+            self.dep(2)?;
+            self.run(&["build", "Dep"])?;
+            first.goes_on()?;
+            edited()?;
+        }
+        let read = |what: &str| std::fs::read_to_string(self.ws.join(format!("first.{what}")));
+        let said = read("log").map_err(|e| e.to_string())?;
+        let why = read("asked").unwrap_or_default();
+        if !why.contains("More.slean: would stay, and runs to see") {
+            return Err(format!("More isn't built to see:\n{said}\n{why}"));
+        }
+        if !said.contains("- More") || said.contains("and wrongly") {
+            return Ok(Some(format!(
+                "the build doesn't just say that More fails:\n{said}"
+            )));
+        }
+        self.ends_twice(0)
+    }
+
     /// `More` is saved while Lake, which has read it, builds `Dep`. Then its first text is there again.
     fn another_text(&self) -> Result<Option<String>, String> {
         self.dep(1)?;
@@ -282,13 +341,19 @@ pub(super) fn wrong(scratch: &Path, lake: &Path, sysroot: &str) -> Result<Vec<St
         &'static str,
         fn(&Round<'_>) -> Result<Option<String>, String>,
     );
-    let moments: [Moment; 4] = [
+    let moments: [Moment; 6] = [
         ("another-s-module", |round| round.another_s_module()),
         ("another-import", |round| round.another_import()),
         ("another-import-in-files", |round| {
             round.another_import_in_files()
         }),
         ("another-text", |round| round.another_text()),
+        ("another-text-while-it-s-seen-to", |round| {
+            round.seen_to(true)
+        }),
+        ("another-import-while-it-s-seen-to", |round| {
+            round.seen_to(false)
+        }),
     ];
     let mut wrong = Vec::new();
     for kind in &KINDS {

@@ -24,10 +24,10 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-pub const USAGE: &str = "  skip-plans [--toolchain DIR] [--stock DIR] [--seed N] [--plans N] [--steps N] [--only K] [--jobs N]
+pub const USAGE: &str = "  skip-plans [--toolchain DIR] [--stock DIR | --other DIR] [--seed N] [--plans N] [--steps N] [--only K] [--jobs N]
       Random edits of small projects, one after another, saved between builds and while one runs, also of a build that's stopped (spec 043 FR34):
       after each build that nobody disturbed every file is what a build from nothing gives. In a third of the plans stock Lake (--stock, default
-      LEAN_SYSROOT) builds there now and then, too. --only: the plan of that number alone (its directory, target/skip-plans/K, has each build's
+      LEAN_SYSROOT) builds there now and then, too, or the other slean of the toolchain --other. --only: the plan of that number alone (its directory, target/skip-plans/K, has each build's
       log). Default: 200 plans of 12 steps, seed 1.
 ";
 
@@ -779,6 +779,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let known = [
         "toolchain",
         "stock",
+        "other",
         "seed",
         "plans",
         "steps",
@@ -798,8 +799,11 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         .value("toolchain")
         .map_or_else(|| root.join("target/slean-toolchain"), PathBuf::from);
     let slean = std::path::absolute(&slean).map_err(|e| format!("{}: {e}", slean.display()))?;
-    let stock = std::path::absolute(crate::util::stock_dir(args.value("stock"))?)
-        .map_err(|e| format!("--stock: {e}"))?;
+    let another = match args.value("other") {
+        Some(other) => PathBuf::from(other),
+        None => crate::util::stock_dir(args.value("stock"))?,
+    };
+    let stock = std::path::absolute(&another).map_err(|e| format!("{}: {e}", another.display()))?;
     let (seed, plans, steps) = (
         number("seed", 1)?,
         number("plans", 200)?,

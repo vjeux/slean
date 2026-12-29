@@ -33,7 +33,7 @@ use slean_base::record::{Id, Record};
 use slean_oracle::process::{self, Exit, Spec};
 use slean_oracle::toolchain::clean_env;
 use slean_pack::calls::Callers;
-use slean_pack::changes;
+use slean_pack::{changes, lake_traces};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
@@ -400,6 +400,10 @@ impl Package<'_> {
     }
 }
 
+/// Each module that would stay is built, or none (which `lake build` does now and then, by chance).
+const AGAIN: &str = "all-again";
+const NEVER: &str = "none-again";
+
 /// What the script of [`lakefile_in_lean`] says before each of its builds.
 const NEXT: &str = "--- the next build";
 
@@ -490,6 +494,14 @@ impl Build {
         Build::ran_as(&lake, dir, &log, &why)
     }
 
+    /// The same, in which each module that would stay is built all the same, to see if that's right ([`AGAIN`]).
+    fn again(slean: &Path, dir: &Path, what: &str) -> Result<Build, String> {
+        let [log, why] = ["log", "asked"].map(|kind| dir.join(format!("{what}.{kind}")));
+        let lake = Build::lake(slean, dir, None, &["build", "--no-ansi"]);
+        let lake = lake.env("SLEAN_LOG", format!("asked={}", why.display()));
+        Build::ran_as(&lake.env("SLEAN_DEBUG", AGAIN), dir, &log, &why)
+    }
+
     /// What `lake` makes of the project in `dir`, which says what it does in `log`, and why in `why`.
     fn ran_as(lake: &Spec, dir: &Path, log: &Path, why: &Path) -> Result<Build, String> {
         let _ = std::fs::remove_file(why);
@@ -558,7 +570,7 @@ impl Build {
     fn lake(slean: &Path, dir: &Path, cache: Option<PathBuf>, args: &[&str]) -> Spec {
         let lake = clean_env(Spec::new(slean.join("bin/lake"), dir))
             .env("SLEAN_CDN", "0")
-            .env("SLEAN_DEBUG", "asked")
+            .env("SLEAN_DEBUG", NEVER)
             .env("LEAN_NUM_THREADS", "2")
             // (a panic's message has the addresses otherwise)
             .env("LEAN_BACKTRACE", "0");
@@ -860,6 +872,85 @@ fn wrong_over_a_pack(case: &Case, slean: &Path, dir: &Path) -> Result<Option<Str
         .map(|how| format!("WRONG OVER A PACKAGE'S PACK: beside a build from nothing: {how}")))
 }
 
+/// What's wrong with the case, in `dir`, where each module that would stay is built all the same, to see if that's right ([`AGAIN`]), if something
+/// is. After the edit nothing may be found. Then no record says any more that something was asked for, and the edit is taken back: every module above it would
+/// stay, and it has to be found just where one comes out as another.
+fn wrong_where_it_is_seen_to(
+    case: &Case,
+    slean: &Path,
+    dir: &Path,
+) -> Result<Option<String>, String> {
+    let modules: Vec<String> = (case.before.iter())
+        .map(|(name, _)| name.trim_end_matches(".lean").to_string())
+        .collect();
+    std::fs::create_dir_all(dir).map_err(|e| at(dir, e))?;
+    let package = Package {
+        name: "case",
+        lib: "Case",
+        roots: &modules,
+        requires: &[],
+        cache: None,
+    };
+    std::fs::write(dir.join("lakefile.toml"), package.lakefile()).map_err(|e| at(dir, e))?;
+    let write = |files: &Files| {
+        files.iter().try_for_each(|(name, text)| {
+            let file = dir.join(name);
+            std::fs::write(&file, text).map_err(|e| at(&file, e))
+        })
+    };
+    write(&case.before)?;
+    Build::run(slean, dir, "before", None)?;
+    write(&case.after)?;
+    let after = Build::again(slean, dir, "after")?;
+    const FOUND: &str = "slean would have left this module as it was, and wrongly";
+    if after.said.contains(FOUND) {
+        return Ok(Some(format!("WRONG, AS LAKE FOUND: {}", after.said)));
+    }
+    for m in &modules {
+        let [own, trace] =
+            ["slean", "trace"].map(|end| dir.join(format!(".lake/build/lib/lean/{m}.{end}")));
+        if let Some((_, mut kept)) = lake_traces::kept_in(&own, &trace) {
+            if let Some(asked) = &mut kept.asked {
+                asked.record = slean_base::record::Record::default();
+            }
+            lake_traces::fill_new(&own, &[], &[], &kept).map_err(|e| at(&own, e))?;
+        }
+    }
+    write(&case.before)?;
+    let back = Build::again(slean, dir, "back")?;
+    // (as it was after the edit, which is what would have stayed: its files, and what its run said)
+    let is_another = |m: &&String| {
+        let runs = format!("{m}.slean: would stay, and runs to see");
+        let its = |of: &Build| {
+            let its = |(f, says): (&String, &Vec<u8>)| {
+                let end = f.split_once(&format!("lib/lean/{m}."))?.1;
+                match end.ends_with(".trace") {
+                    false => Some(says.clone()),
+                    true => {
+                        let trace: serde_json::Value = serde_json::from_slice(says).ok()?;
+                        Some(format!("{} {}", trace["outputs"], trace["log"]).into_bytes())
+                    }
+                }
+            };
+            of.files.iter().filter_map(its).collect::<Vec<_>>()
+        };
+        back.why.contains(&runs) && its(&after) != its(&back)
+    };
+    let another = modules.iter().find(is_another);
+    let found = back.said.contains(FOUND);
+    Ok(match another {
+        Some(m) if !found => Some(format!(
+            "LAKE DOESN'T FIND that {m} is another: {}",
+            back.said
+        )),
+        None if found => Some(format!(
+            "LAKE FINDS ANOTHER ONE where there's none: {}",
+            back.said
+        )),
+        _ => None,
+    })
+}
+
 /// How many modules have the last one's text where they share an import ([`wrong_where_many_share`]).
 const MANY: usize = 4;
 
@@ -902,10 +993,11 @@ fn wrong_where_many_share(
             Build::lake(slean, dir, None, &args),
             dir.join(format!("{what}.log")),
         );
-        let lake = match shares {
-            true => lake.env("SLEAN_TUNE", "session-base-min-modules=1"),
-            false => lake.env("SLEAN_TUNE", "session-bases=0"),
+        let bases = match shares {
+            true => "session-base-min-modules=1",
+            false => "session-bases=0",
         };
+        let lake = lake.env("SLEAN_TUNE", bases);
         let why = dir.join(format!("{what}.asked"));
         let logs = format!("asked={},env-loader={}", why.display(), imports.display());
         let its = Build::ran_as(&lake.env("SLEAN_LOG", logs), dir, &log, &why)?;
@@ -948,7 +1040,6 @@ fn together(root: &Path, slean: &Path, dir: PathBuf, jobs: usize) -> Result<(), 
     let build = clean_env(Spec::new(slean.join("bin/lake"), &dir))
         .env("SLEAN_CDN", "0")
         .env("CI", "1")
-        .env("SLEAN_DEBUG", "asked")
         .env("SLEAN_LOG", format!("env-loader={}", imports.display()))
         .args(["build", "--no-cache"]);
     let log = dir.join("build.log");
@@ -1033,6 +1124,11 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         let wrong = || wrong_over_a_pack(case, &slean, &dir).unwrap_or_else(Some);
         (!args.has("blind")).then(wrong).flatten()
     });
+    let seen_to = par_map(&all, jobs, |(i, case)| {
+        let dir = out.join(format!("{i}/seen-to"));
+        let wrong = || wrong_where_it_is_seen_to(case, &slean, &dir).unwrap_or_else(Some);
+        (!args.has("blind")).then(wrong).flatten()
+    });
     let sharing = par_map(&all, jobs, |(i, case)| {
         let dir = out.join(format!("{i}/sharing"));
         let its = || wrong_where_many_share(case, &slean, &dir).unwrap_or_else(|e| (Some(e), 0));
@@ -1040,7 +1136,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     });
     let (sharing, taken): (Vec<_>, Vec<usize>) = sharing.into_iter().unzip();
     let mut bad = Vec::new();
-    let each = [found, in_lake, with_cache, in_one, over, sharing];
+    let each = [found, in_lake, with_cache, in_one, over, seen_to, sharing];
     for ((i, case), wrong) in each.into_iter().flat_map(|of| all.iter().zip(of)) {
         bad.extend(wrong.map(|w| format!("{} (target/skip-cases/{i}): {w}", case.title)));
     }

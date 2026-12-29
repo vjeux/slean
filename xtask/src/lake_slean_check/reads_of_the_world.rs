@@ -460,7 +460,8 @@ fn builds(
         };
         if let (Some(w_n), Some(p_n)) = (w_n, p_n) {
             if n == 1 || place == EditedPackage {
-                write("W.lean", &format!("import P\ndef w := {w_n}\n"))?;
+                // (it asks for what the edit changes: slean leaves it as it was else, spec 043 FR34)
+                write("W.lean", &format!("import P\ndef w := {w_n} + p\n"))?;
             }
             if n == 1 || place == EditedDependency {
                 write("dep/P.lean", &format!("def p := {p_n}\n"))?;

@@ -27,7 +27,7 @@ use std::time::Instant;
 pub const USAGE: &str = "  skip-replay --workspace DIR [--toolchain DIR] [--builds N] [--edits N] [--seed N] [--jobs N] [--out DIR] [--blind]
               [--alone people|asked --times LOG [--names DIR] [--decide]]
       Whether a module that asked its imports for nothing that an edit adds is as it would be again (spec 043
-      FR34). DIR is a project that `SLEAN_DEBUG=asked lake build` of the toolchain (default
+      FR34). DIR is a project that `lake build` of the toolchain (default
       target/slean-toolchain) has built. Changes a proof, a statement or a definition in most of --edits (30) of its
       modules, takes one out or gives it another name, adds one to the others, runs every module above again and
       compares those that their records would have kept; so --builds (10) times. Leaves the project as it was,

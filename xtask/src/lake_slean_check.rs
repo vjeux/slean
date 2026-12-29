@@ -741,16 +741,38 @@ fn step_5(check: &Check) -> Result<(), String> {
     let native_env = check.native_env();
     let olean_env = check.olean_env();
     let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
-    // 5. A proof-only edit: the public part is unchanged.
+    // 5. A proof-only edit: the public part is unchanged. (Modules held natively that asked for nothing that's another stay, spec 043 FR34: they're replayed
+    // where stock Lake builds them, or not named at all where they say nothing.)
     let edit = "module\n\npublic def hello := \"world\"\ntheorem t : 1 + 1 = 2 := by decide\nprivate def secret := 7\n";
     write(&native_ws.join("Foo/Basic.lean"), edit)?;
     write(&olean_ws.join("Foo/Basic.lean"), edit)?;
     let n3 = run_in(&native_ws, &lake, &["build"], &native_env)?;
     let o3 = run_in(&olean_ws, &lake, &["build"], &olean_env)?;
+    let (its, theirs) = (comparable(&n3, &native_ws), comparable(&o3, &olean_ws));
+    let is_edited = |l: &String| l.contains(" Built Foo.Basic");
+    let says = |all: &[String]| -> Vec<String> {
+        let stays = |l: &String| l.replace(" Replayed ", " Built ");
+        let mut said: Vec<String> = all.iter().map(stays).collect();
+        said.sort();
+        said
+    };
+    let (mut left, mut has_all) = (says(&theirs.1), true);
+    for l in says(&its.1) {
+        match left.iter().position(|t| *t == l) {
+            Some(at) => _ = left.remove(at),
+            None => has_all = false,
+        }
+    }
     step(
         5,
-        "proof-only edit: rebuilds what .olean's rebuilds",
-        n3.code == 0 && comparable(&n3, &native_ws) == comparable(&o3, &olean_ws),
+        "proof-only edit: rebuilds at most what .olean's rebuilds, and says the same else",
+        n3.code == 0
+            && its.0 == theirs.0
+            && its.1.iter().any(is_edited)
+            && has_all
+            && left
+                .iter()
+                .all(|l| l.starts_with('✔') && l.contains(" Built ")),
         format!(
             "native:\n{}{}\n.olean:\n{}{}",
             n3.out, n3.err, o3.out, o3.err
