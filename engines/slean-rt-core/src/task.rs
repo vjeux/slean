@@ -3913,24 +3913,16 @@ static IDLE_HOOKS: [slean_base::sync::OnceLock<fn()>; MAX_IDLE_HOOKS] =
 /// The idle hooks a process can register ([`on_worker_idle`]; a dozen today).
 const MAX_IDLE_HOOKS: usize = 64;
 
-/// Serializes [`on_worker_idle`]'s registrations, which fill [`IDLE_HOOKS`] in order.
-static IDLE_HOOKS_ADDED: slean_base::sync::Mutex<()> = slean_base::sync::Mutex::new(());
-
 /// Registers `f` to run on each task manager worker as it goes idle (see [`IDLE_HOOKS`]); a
-/// function registered twice runs once.
+/// function registered twice runs once. (It takes the first slot that nobody has, and stops at the one that has it: so
+/// two threads that register it at once find the same one.)
 pub fn on_worker_idle(f: fn()) {
-    let _added = IDLE_HOOKS_ADDED.lock().unwrap_or_else(|e| e.into_inner());
-    for slot in &IDLE_HOOKS {
-        match slot.get() {
-            Some(g) if std::ptr::fn_addr_eq(*g, f) => return,
-            Some(_) => {}
-            None => {
-                let _ = slot.set(f);
-                return;
-            }
-        }
-    }
-    panic!("more than {MAX_IDLE_HOOKS} idle hooks");
+    let is_its =
+        |slot: &slean_base::sync::OnceLock<fn()>| std::ptr::fn_addr_eq(*slot.get_or_init(|| f), f);
+    assert!(
+        IDLE_HOOKS.iter().any(is_its),
+        "more than {MAX_IDLE_HOOKS} idle hooks"
+    );
 }
 
 /// Runs the idle hooks on the calling thread. spec 044 FR3: a lake worker runs them at every
