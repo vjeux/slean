@@ -39,6 +39,8 @@ of bound variables, by which no step goes: where terms are shown or go into a de
 
 `Ours.right`: to each run of slean's there's one of Lean's with the same answer. `as_lean_says`: from nothing, Lean's kernel has just this answer, a yes
 or an error. `why_one_is_kept`: without the late question the answer would be another one.
+`as_lean_says_after_the_machine`: where a closed `Bool` was left to the machine and nobody has asked a table since, Lean's kernel has just this answer, too, or
+ends at a limit. `why_nobody_asks_after_the_machine`: whoever asked could hear another one.
 
 ## The tie
 
@@ -47,27 +49,35 @@ The functions that this is about, as they were when it was last read against the
 
 | here | in the code | as read |
 |---|---|---|
-| `Ours` | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::whnf_core_steps` | `e652e51a` |
-| `Ours`: where the count of nested calls is put back | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::whnf_core_from` | `dfe8cbab` |
+| `Ours` | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::whnf_core_steps` | `3b00333c` |
+| `Ours`: where the count of nested calls is put back | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::whnf_core_from` | `b7a289a0` |
 | what's a state | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::applied` | `6ee2c2e5` |
 | where everything is kept: `Stock` | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::keeps_all` | `8ecf9ac5` |
 | `Goes.differs` | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::can_differ` | `71faaa97` |
 | `steady` | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::asks_what_can_differ` | `3890eb90` |
-| `steady`: who asks that: a comparison | `engines/slean-kernel/src/nbe/conv.rs` `Vk::def_eq_inside` | `6ff0a867` |
+| `steady`: who asks that: a comparison | `engines/slean-kernel/src/nbe/conv.rs` `Vk::def_eq_inside` | `154ccfa4` |
 | `steady`: a form or a type that's kept | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::with_kept_answer` | `8b1def77` |
 | `ask true`: a form by `whnf` | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::whnf` | `4ad62c1d` |
-| `ask true`: a type | `engines/slean-kernel/src/nbe/infer.rs` `Vk::type_of` | `edb9a9a9` |
-| `keep`, and where `Ours` has no rule | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::keep` | `bcc32b16` |
+| `ask true`: a type | `engines/slean-kernel/src/nbe/infer.rs` `Vk::type_of` | `3e4b0c57` |
+| `keep`, and where `Ours` has no rule | `engines/slean-kernel/src/nbe/tables.rs` `Vk::keep` | `90666a22` |
 | `found`, `late`: the state's key | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::key_of_applied` | `15689bf6` |
-| `known`: what's kept for an application of a constant | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::keep_reduct_form` | `03811e9a` |
-| `known`: where it's asked for | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::reduct_form` | `1965d917` |
-| `known`: an unfolding that has it | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::unfold_with` | `97c67c20` |
+| `known`: what's kept for an application of a constant | `engines/slean-kernel/src/nbe/tables.rs` `Vk::keep_reduct_form` | `70b380d7` |
+| `known`: where it's asked for | `engines/slean-kernel/src/nbe/tables.rs` `Vk::reduct_form` | `ce2844d4` |
+| `known`: an unfolding that has it | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::unfold_with` | `93470107` |
 | `known`: a form in full, unfolding after unfolding | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::whnf_to_succ` | `4fe38481` |
 | `step`: beta | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::beta` | `64a13f5c` |
 | `step`: a recursor's rule | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::reduce_ind_rec` | `b46bdd18` |
 | `step`: a quotient's | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::reduce_quot` | `16a1b715` |
 | where a state comes from: an unfolding | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::unfold_miss` | `3d8adc32` |
 | the check made again | `engines/slean-kernel/src/nbe/decl.rs` `Vk::with_lean_s_depth` | `8047e57b` |
+| `Cut.here`: a question that's left | `engines/slean-kernel/src/nbe/closed.rs` `Vk::may_be_left` | `dd18cf42` |
+| `Rest`: nobody asks a table | `engines/slean-kernel/src/nbe/tables.rs` `Vk::ask` | `53f3c252` |
+| `Rest`: the pairs found equal | `engines/slean-kernel/src/nbe/tables.rs` `Vk::equal_before` | `03a740da` |
+| `Rest`: those found different | `engines/slean-kernel/src/nbe/tables.rs` `Vk::different_before` | `637de3c6` |
+| `Rest`: a form, a form in full, a type | `engines/slean-kernel/src/nbe/tables.rs` `Vk::found_form` | `90485bf6` |
+| the same | `engines/slean-kernel/src/nbe/tables.rs` `Vk::found_whnf` | `4f6aa8c0` |
+| the same | `engines/slean-kernel/src/nbe/tables.rs` `Vk::found_type` | `d09e0735` |
+| whose answer counts after such a rest, and the check made again where somebody asks | `engines/slean-kernel/src/nbe/closed.rs` `Vk::with_the_rules` | `ff09700a` |
 -/
 
 set_option linter.unusedSectionVars false
@@ -762,10 +772,140 @@ theorem why_one_is_kept :
   refine ⟨_, .miss rfl (.act (.act (.done _ _))) (.hit (a := 0) ?_ (.done _ _)), _, .act (.act (.done _ _))⟩
   simp [keep, entry]
 
+/-! ## Where the machine has answered (`engines/slean-kernel/src/nbe/tables.rs`, spec 014 FR111)
+
+What `decide` hands the kernel, a closed `Bool` that's compared with `true`, can be run as a program. Then the kernel's own way is left in its middle, and its
+tables lack what Lean's kernel finds on its way to that `true`. From there on nobody asks them: the rest of the check either goes by nothing that's in them,
+or it's made again. There's no rule here for a question that's left inside of another one whose answer is kept or given back, a form or a type: that one asks
+at its end (`Vk::keep`, `Vk::whnf_core_from`), so the check is made again. -/
+
+/-- The rest of what a check knows, in two parts: what's found by comparisons (`P`: the pairs found equal and different), and everything else (`V`: the
+variables, how it compares, what its checks have found).
+
+The closed `Bool`s that are compared with `true`: what the kernel does for one (`own`), and the ones of which the machine says `true`. Taken as given: Lean's
+kernel comes to `true` for these as well, whatever is in its tables, and leaves all but these as it was, or it ends at a limit, or never. (That a run of the
+machine's is right is `proofs/kernel-decide`'s; that Lean's kernel says so, too, is asked, `cargo xtask oracle decide-runs`. The next variable that it opens has
+another number by then, and nothing goes by that.) -/
+structure Machine (P V : Type) (R : Rules Q A E (P × V)) (B : Type) where
+  yes : A
+  own : B → Prog Q A E (P × V)
+  says : B → Prop
+  limit : E → Prop
+  right : ∀ b, says b → ∀ s s' r, Stock R s (own b) s' r → (r = .ok yes ∧ s'.2.2 = s.2.2) ∨ ∃ e, r = .error e ∧ limit e
+
+variable {P V B : Type} {R : Rules Q A E (P × V)}
+
+/-- The rest of a check behind a question that's left to the machine: it asks for nothing that's kept, and goes by nothing that comparisons find. (It may put
+something there.) When the machine is asked, then or at the end, makes no difference here. Another closed `Bool` can be the machine's, too; slean's leaves one
+a check. -/
+inductive Rest (M : Machine P V R B) : V → Prog Q A E (P × V) → V → Except E A → Prop
+  | done v a : Rest M v (.done a) v (.ok a)
+  | fail v e : Rest M v (.fail e) v (.error e)
+  | act {v f k v₁ p v' r} : (∀ x, (f (x, v)).2 = v₁) → (∀ x, k (x, v) = p) → Rest M v₁ p v' r → Rest M v (.act f k) v' r
+  | more {v b k v' r} : M.says b → Rest M v (k M.yes) v' r → Rest M v ((M.own b).bind k) v' r
+
+/-- A run of slean's in which the machine answers a question: as before up to there, and then such a rest. -/
+inductive Cut (M : Machine P V R B) : Table Q A × (P × V) → Prog Q A E (P × V) → V → Except E A → Prop
+  | act {T w f k v' r} : Cut M (T, f w) (k w) v' r → Cut M (T, w) (.act f k) v' r
+  | later {s c q k s₁ a n v' r} : Ours R s (.ask c q .done) s₁ (.ok a) n → Cut M s₁ (k a) v' r → Cut M s (.ask c q k) v' r
+  | here {s b k v' r} : M.says b → Rest M s.2.2 (k M.yes) v' r → Cut M s ((M.own b).bind k) v' r
+
+theorem Stock.unbind {R : Rules Q A E W} {f : A → Prog Q A E W} {p : Prog Q A E W} :
+    ∀ {s s' : Table Q A × W} {r}, Stock R s (p.bind f) s' r →
+      (∃ s₁ a, Stock R s p s₁ (.ok a) ∧ Stock R s₁ (f a) s' r) ∨ ∃ e, r = .error e ∧ Stock R s p s' (.error e) := by
+  induction p with
+  | done a => exact fun h => .inl ⟨_, a, .done _ _, h⟩
+  | fail e => intro _ _ _ h; cases h; exact .inr ⟨e, rfl, .fail _ _⟩
+  | ask c q k ih =>
+    intro s s' r h
+    cases h with
+    | hit t h =>
+      rcases ih _ h with ⟨s₁, a, h₁, h₂⟩ | ⟨e, rfl, h₁⟩
+      · exact .inl ⟨s₁, a, .hit t h₁, h₂⟩
+      · exact .inr ⟨e, rfl, .hit t h₁⟩
+    | miss t b h =>
+      rcases ih _ h with ⟨s₁, a, h₁, h₂⟩ | ⟨e, rfl, h₁⟩
+      · exact .inl ⟨s₁, a, .miss t b h₁, h₂⟩
+      · exact .inr ⟨e, rfl, .miss t b h₁⟩
+    | missFail t b => exact .inr ⟨_, rfl, .missFail t b⟩
+  | act g k ih =>
+    intro s s' r h
+    cases h with
+    | act h =>
+      rcases ih _ h with ⟨s₁, a, h₁, h₂⟩ | ⟨e, rfl, h₁⟩
+      · exact .inl ⟨s₁, a, .act h₁, h₂⟩
+      · exact .inr ⟨e, rfl, .act h₁⟩
+
+/-- Such a rest gives what Lean's kernel gives, whatever its tables have, and whatever comparisons have found: or that one ends at a limit. -/
+theorem Rest.right {M : Machine P V R B} {v p v' r} (h : Rest M v p v' r) : ∀ {T x s' r'}, Stock R (T, (x, v)) p s' r' →
+    (r' = r ∧ s'.2.2 = v') ∨ ∃ e, r' = .error e ∧ M.limit e := by
+  induction h with
+  | done v a => intro _ _ _ _ h; cases h; exact .inl ⟨rfl, rfl⟩
+  | fail v e => intro _ _ _ _ h; cases h; exact .inl ⟨rfl, rfl⟩
+  | @act v f k v₁ p v' r hf hk _ ih =>
+    intro T x s' r' h
+    cases h with
+    | act h =>
+      rw [hk] at h
+      have e : f (x, v) = ((f (x, v)).1, v₁) := by rw [← hf x]
+      rw [e] at h
+      exact ih h
+  | @more v b k v' r says _ ih =>
+    intro T x s' r' h
+    rcases h.unbind with ⟨s₁, a, h₁, h₂⟩ | ⟨e, rfl, h₁⟩
+    · rcases M.right b says _ _ _ h₁ with ⟨e, same⟩ | ⟨e, c, _⟩
+      · cases e
+        obtain ⟨T₁, x₁, v₁⟩ := s₁
+        cases (same : v₁ = v)
+        exact ih h₂
+      · cases c
+    · rcases M.right b says _ _ _ h₁ with ⟨c, _⟩ | ⟨e', c, l⟩
+      · cases c
+      · cases c; exact .inr ⟨_, rfl, l⟩
+
+/-- **Theorem.** To a run of slean's in which the machine answers there's no other answer of Lean's kernel, from any table that gives the same: it gives
+that one, or ends at a limit. -/
+theorem Cut.right {M : Machine P V R B} {s p v' r} (h : Cut M s p v' r) : Good R s.1 → ∀ T', Good R T' → Same R s.1 T' →
+    ∀ {s' r'}, Stock R (T', s.2) p s' r' → (r' = r ∧ s'.2.2 = v') ∨ ∃ e, r' = .error e ∧ M.limit e := by
+  induction h with
+  | act _ ih => intro g T' g' m s' r' h; cases h with | act h => exact ih g T' g' m h
+  | @later s c q k s₁ a n v' r h₁ _ ih =>
+    intro g T' g' m s' r' h
+    obtain ⟨T₁, r₁, j⟩ := h₁.right g T' g' m
+    obtain ⟨g₁, m₁⟩ := j _ rfl
+    have h : Stock R (T', s.2) ((Prog.ask c q .done).bind k) s' r' := h
+    rcases h.unbind with ⟨s₂, a', h₂, h₃⟩ | ⟨e, rfl, h₂⟩
+    · obtain ⟨e₁, e₂⟩ := r₁.det h₂
+      cases e₁; cases e₂
+      exact ih (h₁.leaves g).1 T₁ g₁ m₁ h₃
+    · cases (r₁.det h₂).2
+  | here says rest => intro g T' g' m s' r' h; exact (Rest.more says rest).right h
+
+/-- **Theorem.** A check begins with an empty table. Where the machine has answered in it and nobody has asked the tables since, what slean says is what
+Lean's kernel says, a yes or an error, unless that one ends at a limit (or never). -/
+theorem as_lean_says_after_the_machine {M : Machine P V R B} {w p v' r} (h : Cut M (fun _ => none, w) p v' r) {s' r'}
+    (h' : Stock R (fun _ => none, w) p s' r') : (r' = r ∧ s'.2.2 = v') ∨ ∃ e, r' = .error e ∧ M.limit e :=
+  h.right (fun _ _ e => by cases e) _ (fun _ _ e => by cases e) .rfl h'
+
+/-- **Control.** Why nobody may ask then: here the answer to the one question is how many pairs have been found equal. Lean's kernel asks for it on the way to
+`true`, with none found, and has that answer from then on. Whoever asks for the first time after a pair was found hears of one. -/
+theorem why_nobody_asks_after_the_machine :
+    let R : Rules Unit Nat Empty (Nat × Unit) := {
+      isState := fun _ => false, step := fun _ => .done 0, goes := fun _ => .differs, rest := fun _ _ _ => .done 0, steady := fun _ => .done _
+      plain := fun _ _ => .act id fun w => .done w.1 }
+    let own : Prog Unit Nat Empty (Nat × Unit) := .ask true () fun _ => .done 7
+    let last : Prog Unit Nat Empty (Nat × Unit) := .act (fun w => (w.1 + 1, w.2)) fun _ => .ask true () .done
+    (∃ s, Stock R (fun _ => none, (0, ())) (own.bind fun _ => last) s (.ok 0)) ∧ ∃ s, Stock R (fun _ => none, (0, ())) last s (.ok 1) := by
+  intro R own last
+  refine ⟨⟨_, .miss (a := 0) rfl (.act (.done _ _)) (.act (.hit (a := 0) ?_ (.done _ _)))⟩, _, .act (.miss (a := 1) rfl (.act (.done _ _)) (.done _ _))⟩
+  simp [keep, entry]
+
 #print axioms known_later
 #print axioms Re.both_modes
 #print axioms Ours.right
 #print axioms as_lean_says
 #print axioms why_one_is_kept
+#print axioms as_lean_says_after_the_machine
+#print axioms why_nobody_asks_after_the_machine
 
 end States

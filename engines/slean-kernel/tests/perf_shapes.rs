@@ -37,6 +37,8 @@
 //! theorem led_to_again : all 500 = true := by decide +kernel
 //! ```
 //!
+//! `closed-bools.ndjson.zst` is made of ClosedBools.lean, beside it.
+//!
 //! `orbit-dec.ndjson.zst` is the same of `orbit_dec`, a theorem of the CFSG project's (github.com/AxiomMath/CFSG, Apache License 2.0),
 //! CFSG/Quasithin/Background/H158TLab.lean: a labelling of 24 points is worked out in 16 rounds, for each two of 16 points once, by `decide +kernel`.
 //! Of the two definitions with a string literal in them, which `getElem!` says at an index out of bounds, only the types are there: a literal of a
@@ -149,6 +151,29 @@ fn what_many_terms_lead_to_is_worked_out_once() {
         };
         assert_eq!(checked_with(&text, 512 << 20, limits), Ok(()));
     }
+}
+
+/// spec 014 FR111: a closed `Bool` is run as a program beside the kernel's own way. That one takes 1.8 million steps for a list of 20,000 numbers that
+/// is looked at twice (`Yes.long`); the program needs more memory than it may have at first, waits for it, and is done by the time that the kernel has
+/// taken a tenth of its steps. The export's last two theorems have something else to compare behind it, and take all of the kernel's steps.
+#[test]
+fn a_long_closed_computation_is_done_long_before_the_kernels_own_way() {
+    let export = include_bytes!("data/closed-bools.ndjson.zst");
+    let text = zstd::decode_all(&export[..]).expect("decompress the export");
+    let text = String::from_utf8(text).expect("a text");
+    let without_its_last = |text: &'_ str| {
+        let at = text.rfind("\n{\"thm\":").expect("a theorem");
+        text[..=at].to_string()
+    };
+    let limits = slean_kernel::nbe::Limits {
+        steps: Some(300_000),
+        ..Default::default()
+    };
+    let checked = |text: &str| checked_with(text.as_bytes(), 512 << 20, limits);
+    let one = without_its_last(&text);
+    assert_eq!(checked(&without_its_last(&one)), Ok(()));
+    let too_long = Err((Failure::Decline, "step budget exhausted".to_string()));
+    assert_eq!(checked(&one), too_long);
 }
 
 /// spec 014 FR14: a ladder of beta redexes is checked with a linear number of inferences:

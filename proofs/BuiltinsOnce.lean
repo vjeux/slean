@@ -36,7 +36,7 @@ This file proves:
 | `shapes`, which asks for those alone | `engines/slean-kernel/src/builtins.rs` `Builtins::of` | `97fd445e` |
 | `related` | `engines/slean-term/src/decl.rs` `ConstantInfo::related` | `ef26b51a` |
 | `Finds`, and who asks: with no constants of its own (`alone`) | `engines/slean-kernel/src/nbe/mod.rs` `Vk::find_builtins` | `bd05a5aa` |
-| that with a loader the shapes are all | `engines/slean-kernel/src/nbe/prelude.rs` `Vk::verify_builtins` | `22075c6a` |
+| that with a loader the shapes are all | `engines/slean-kernel/src/nbe/prelude.rs` `Vk::verify_builtins` | `db7560fe` |
 | `Brings.known` | `engines/slean-kernel/src/nbe/mod.rs` `Vk::ensure_const` | `90cde2a1` |
 | `Brings.held`, `Brings.heldFails` | `engines/slean-kernel/src/nbe/mod.rs` `Vk::ensure_slow` | `2cefd05d` |
 | `Brings.error`, `Brings.hasNone`, `Brings.loads`, `Brings.loadsFails` | `engines/slean-kernel/src/nbe/mod.rs` `Vk::load_const` | `416924b8` |

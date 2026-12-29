@@ -4,7 +4,7 @@
 //! from its number alone, so that a number names one declaration on every machine.
 
 use rayon::prelude::*;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -13,11 +13,21 @@ use slean_oracle::asked::Cases;
 use slean_oracle::toolchain::users_command;
 
 /// What is generated: its name, the file that makes it, and what the file is asked for
-/// (`KERNEL_FUZZ_<option>=1`).
+/// (`KERNEL_FUZZ_<option>=1`, or a variable of another name with its value, `NAME=VALUE`).
 pub(crate) struct Family {
     pub(crate) name: &'static str,
     pub(crate) file: &'static str,
     options: &'static [&'static str],
+}
+
+impl Family {
+    /// What its options are in the environment.
+    fn variables(&self) -> impl Iterator<Item = (String, &'static str)> {
+        (self.options.iter()).map(|o| match o.split_once('=') {
+            Some((name, value)) => (name.to_string(), value),
+            None => (format!("KERNEL_FUZZ_{o}"), "1"),
+        })
+    }
 }
 
 pub(crate) const FAMILIES: &[Family] = &[
@@ -121,12 +131,42 @@ pub(crate) const FAMILIES: &[Family] = &[
         file: "history.lean",
         options: &[],
     },
+    // (spec 014 FR111)
+    Family {
+        name: "histories of one check with long computations",
+        file: "history.lean",
+        options: &["LONG"],
+    },
+    Family {
+        name: "histories of one check with long computations, each left at a step by chance",
+        file: "history.lean",
+        options: &["LONG", "SLEAN_DEBUG=rules-first"],
+    },
     Family {
         name: "rules met rarely",
         file: "rare.lean",
         options: &[],
     },
+    // (spec 014 FR111, by soundness-redteam)
+    Family {
+        name: "closed `Bool`s over preludes that aren't Lean's",
+        file: "preludes.lean",
+        options: &[],
+    },
+    Family {
+        name: "closed `Bool`s over preludes that aren't Lean's, each left at a step by chance",
+        file: "preludes.lean",
+        options: &["SLEAN_DEBUG=rules-first"],
+    },
+    Family {
+        name: "texts over preludes that aren't Lean's, each left at a step by chance",
+        file: "preludes.lean",
+        options: &["TEXTS", "SLEAN_DEBUG=rules-first"],
+    },
 ];
+
+/// What a generator says of a case in which the kernel came to a limit, where the two sides' limits aren't one: nothing is compared.
+const ASIDE: &str = "aside";
 
 /// How many cases of each family a run makes when it is not told.
 const CASES: usize = 1000;
@@ -163,8 +203,8 @@ pub(crate) fn answers(
         // Each case is checked, whatever an earlier run of the same cases found.
         .env("XDG_CACHE_HOME", cache)
         .env("SLEAN_PROOF_CACHE", "0");
-    for o in family.options {
-        cmd.env(format!("KERNEL_FUZZ_{o}"), "1");
+    for (name, value) in family.variables() {
+        cmd.env(name, value);
     }
     if let Some((name, value)) = broken {
         cmd.env(name, value);
@@ -273,7 +313,7 @@ fn by_case(out: &str) -> Answers {
 }
 
 /// Where the two sides differ on the cases `from..to`: the case, stock Lean's answer and slean's. A side
-/// that printed nothing for a case (it crashed) has no answer.
+/// that printed nothing for a case (it crashed) has no answer. A case that one of them puts [`ASIDE`] is none.
 pub(crate) fn differences(
     cases: Range<u64>,
     stock: &Answers,
@@ -283,7 +323,17 @@ pub(crate) fn differences(
     cases
         .map(|n| (n, of(stock, n), of(slean, n)))
         .filter(|(_, a, b)| a != b || a == "no answer")
+        .filter(|(_, a, b)| a != ASIDE && b != ASIDE || [a, b].iter().any(|x| *x == "no answer"))
         .collect()
+}
+
+/// The cases that one side puts [`ASIDE`].
+fn aside(stock: &Answers, slean: &Answers) -> BTreeSet<u64> {
+    let of = |m: &Answers| -> Vec<u64> {
+        let its = m.iter().filter(|(_, a)| *a == ASIDE);
+        its.map(|(n, _)| *n).collect()
+    };
+    of(stock).into_iter().chain(of(slean)).collect()
 }
 
 pub fn run(
@@ -344,7 +394,7 @@ pub fn run(
                 let accepted = a.values().filter(|x| x.starts_with("accept")).count();
                 let mut differ = differences(at..at + n, &a, &b);
                 differ.retain(|(n, ..)| !neither.contains(n));
-                Ok((f, accepted, differ, neither))
+                Ok((f, accepted, differ, neither, aside(&a, &b)))
             })
             .collect()
     });
@@ -353,11 +403,13 @@ pub fn run(
     let mut accepted = vec![0usize; families.len()];
     let mut differ: Vec<Vec<(u64, String, String)>> = vec![Vec::new(); families.len()];
     let mut unanswered: Vec<Vec<u64>> = vec![Vec::new(); families.len()];
+    let mut put_aside: Vec<BTreeSet<u64>> = vec![BTreeSet::new(); families.len()];
     for r in found {
-        let (f, n, d, neither) = r?;
+        let (f, n, d, neither, aside) = r?;
         accepted[f] += n;
         differ[f].extend(d);
         unanswered[f].extend(neither);
+        put_aside[f].extend(aside);
     }
     let mut key = slean_oracle::hash::KeyBuilder::new("kernel-fuzz");
     key.u64(first).u64(count);
@@ -394,8 +446,21 @@ pub fn run(
                 neither.len()
             ));
         }
+        let why = "a side came to a limit";
+        (said.left_out).extend(put_aside[f].iter().map(|n| (name(n), why.to_string())));
+        let at_a_limit = match put_aside[f].len() {
+            0 => String::new(),
+            // (more, and the generator makes what nobody can compare)
+            n if n as u64 * 20 > count.max(100) => {
+                return Err(format!(
+                    "kernel-fuzz: {}: {why} in {n} of {count} cases",
+                    family.name
+                ));
+            }
+            n => format!(", {n} at a limit"),
+        };
         println!(
-            "{}: {count} cases, {accepted} accepted by stock Lean, {} answered otherwise",
+            "{}: {count} cases, {accepted} accepted by stock Lean{at_a_limit}, {} answered otherwise",
             family.name,
             differ.len()
         );
@@ -404,7 +469,9 @@ pub fn run(
             println!("  case {n}\n    stock Lean: {a}\n    slean:      {b}");
         }
         if let Some((n, ..)) = differ.first() {
-            let options = family.options.iter().map(|o| format!("KERNEL_FUZZ_{o}=1 "));
+            let options = family
+                .variables()
+                .map(|(name, value)| format!("{name}={value} "));
             println!(
                 "  to see one: {}KERNEL_FUZZ_SHOW=1 KERNEL_FUZZ_COUNT=1 KERNEL_FUZZ_SEED={n} lean tests/kernel-fuzz/{}",
                 options.collect::<String>(),
@@ -455,6 +522,15 @@ mod tests {
             .collect();
         assert_eq!(cases, [2, 3, 5]);
         assert!(differences(1..5, &stock, &stock).is_empty());
+        // a limit that one side came to says nothing of the other's answer; no answer at all does
+        let stock = by_case("1: accept 10\n2: aside\n3: accept 01\n4: aside\n5: aside\n");
+        let slean = by_case("1: aside\n2: accept 10\n3: accept 10\n5: aside\n");
+        let cases: Vec<u64> = differences(1..6, &stock, &slean)
+            .iter()
+            .map(|d| d.0)
+            .collect();
+        assert_eq!(cases, [3, 4]);
+        assert_eq!(aside(&stock, &slean), BTreeSet::from([1, 2, 4, 5]));
     }
 
     /// spec 040 FR100: a case that goes on without an end on both sides keeps no other of its `lean` from being
@@ -550,7 +626,7 @@ mod tests {
                 .join("tests/kernel-fuzz")
                 .join(f.file);
             let text = std::fs::read_to_string(&file).expect("a generator");
-            for o in f.options {
+            for o in f.options.iter().filter(|o| !o.contains('=')) {
                 assert!(
                     text.contains(&format!("\"KERNEL_FUZZ_{o}\"")),
                     "{}: {o}",

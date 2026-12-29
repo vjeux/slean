@@ -59,7 +59,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             }
             if self.may_be_kept(v) {
                 let k = self.key(v)?;
-                let m = self.memo(k).whnf_core;
+                let m = self.found_form(k)?;
                 if !m.is_none() {
                     return Ok(m);
                 }
@@ -90,6 +90,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let before = self.deep;
         let r = self.whnf_core_steps(at, cheap);
         (self.deep, self.passing) = (before, false);
+        // (A form that isn't kept is an answer, too: none is given once the tables have less.)
+        self.ask()?;
         r
     }
 
@@ -146,31 +148,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         r
     }
 
-    /// The answer `new` for a question whose answer Lean's kernel keeps, where the table has `old`. What's there stays, as in Lean's (`insert`).
-    ///
-    /// A question can be asked again before it's answered, and get another answer then, which is kept first. From there on what is passed again and
-    /// what Lean's kernel has kept of it can differ: so the check is made again, and keeps all that Lean's keeps (spec 014 FR109).
-    #[inline(always)]
-    pub(super) fn keep(&mut self, old: V, new: V) -> R<V> {
-        self.kept += 1;
-        if old.is_none() || old == new || self.keeps_all() {
-            return Ok(if old.is_none() { new } else { old });
-        }
-        self.keep_another(old, new)
-    }
-
-    #[cold]
-    #[inline(never)]
-    fn keep_another(&mut self, old: V, new: V) -> R<V> {
-        if self.key(old)? == self.key(new)? {
-            return Ok(old);
-        }
-        self.with_all_kept()
-    }
-
     /// The check is made again with everything kept ([`Vk::with_lean_s_depth`]).
     #[cold]
-    fn with_all_kept<T>(&mut self) -> R<T> {
+    pub(super) fn with_all_kept<T>(&mut self) -> R<T> {
         at_limit(Limit::RecDepth)
     }
 
@@ -258,7 +238,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             // The key whose form this reduction may keep, if Lean keeps one for `v` at all.
             let k = if self.may_be_kept(v) {
                 let k = self.key(v)?;
-                let m = self.memo(k).whnf_core;
+                let m = self.found_form(k)?;
                 if !m.is_none() {
                     break m;
                 }
@@ -278,7 +258,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 self.passing = false;
                 // (Lean's kernel asked when it came by that one.)
                 let k = self.key_of_applied(f, args)?;
-                let m = self.memo(k).whnf_core;
+                let m = self.found_form(k)?;
                 if !m.is_none() {
                     if kept != self.kept {
                         return self.with_all_kept();
@@ -340,7 +320,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                         Some(ConstantInfo::Rec(_) | ConstantInfo::Quot(_))
                     ) =>
                 {
-                    if let Some(form) = self.reduct_form(v) {
+                    if let Some(form) = self.reduct_form(v)? {
                         at = At::Known(form);
                         continue;
                     }
@@ -367,8 +347,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         };
         if !cheap {
             for k in on_the_way {
-                let kept = self.keep(self.memo(k).whnf_core, form)?;
-                self.memo_mut(k).whnf_core = kept;
+                self.keep_form(k, form)?;
             }
             for v in reduced {
                 self.keep_reduct_form(v, form);
@@ -385,28 +364,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             At::Value(v) => self.tag(*v) == Tag::App && self.tag(self.head(*v).0) == Tag::Lam,
             At::Known(_) => false,
         }
-    }
-
-    /// Keeps `form`, what came of the lambda applied to arguments that `v`, an application of a constant, led to by its unfolding or by its recursor's
-    /// step. Lean's kernel keeps it for that lambda's application, which is passed here and asked for by nobody; but `v` leads there each time. So it's
-    /// kept for `v`, whose own place is free: Lean has no form for an application of a constant ([`Vk::may_be_kept`]). What's there stays.
-    ///
-    /// Without it a form that thousands of terms come to was worked out thousands of times, with all that follows from it (spec 014 FR109). It says
-    /// nothing that the check didn't know: the steps from `v` ask only for what has its answer by now (`Re` in proofs/StatesOfAReduction.lean).
-    #[inline(always)]
-    fn keep_reduct_form(&mut self, v: V, form: V) {
-        let m = self.memo_mut(v);
-        if m.whnf_core.is_none() {
-            m.whnf_core = form;
-        }
-    }
-
-    /// The form that [`Vk::keep_reduct_form`] has for `v`, if that's an application of a constant: any other term has its own there. (A check that keeps
-    /// all has it by Lean's own table.)
-    #[inline(always)]
-    fn reduct_form(&self, v: V) -> Option<V> {
-        let form = self.memo(v).whnf_core;
-        (!form.is_none() && self.const_head(v).is_some() && !self.keeps_all()).then_some(form)
     }
 
     /// The lambda `f` applied to `args`: as many of its binders filled as there are arguments, and its body on
@@ -506,7 +463,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             _ => return Ok(Ok(v)),
         }
         let k = self.key(v)?;
-        let m = self.memo(k).whnf;
+        let m = self.found_whnf(k)?;
         stat!(self.whnfs);
         if !m.is_none() {
             return Ok(Ok(m));
@@ -530,7 +487,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             }
             let below = match self.whnf_to_succ(at)? {
                 Ok(form) => {
-                    self.keep_whnf(at, form)?;
+                    self.keep_whnf_of(at, form)?;
                     break form;
                 }
                 Err(succ) => {
@@ -550,18 +507,16 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         };
         while let Some((v, succ)) = waiting.pop() {
             form = self.succ_of(form)?.unwrap_or(succ);
-            self.keep_whnf(v, form)?;
+            self.keep_whnf_of(v, form)?;
         }
         Ok(form)
     }
 
     /// Kept for `v` alone, as Lean's `m_whnf`, not for the terms on the way.
     #[inline]
-    fn keep_whnf(&mut self, v: V, form: V) -> R<()> {
+    fn keep_whnf_of(&mut self, v: V, form: V) -> R<()> {
         let k = self.key(v)?;
-        let kept = self.keep(self.memo(k).whnf, form)?;
-        self.memo_mut(k).whnf = kept;
-        Ok(())
+        self.keep_whnf(k, form)
     }
 
     /// The weak head normal form of `v`, or (`Err`) the built-in `Nat.succ` of something that `v` is, which may be a number.
@@ -629,7 +584,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             }
             return Ok(Some(At::Value(m)));
         }
-        if let Some(form) = self.reduct_form(v) {
+        if let Some(form) = self.reduct_form(v)? {
             return Ok(Some(At::Known(form)));
         }
         let r = self.unfold_miss(v, known)?;

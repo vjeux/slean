@@ -5,6 +5,7 @@
 //! of values, and the memos attached to a value (its weak head normal forms, its type)
 //! are shared by every route that reaches it.
 
+use super::tables::Found;
 use slean_term::*;
 
 pub(crate) use super::arena::{EnvId, NO_UNFOLD, V};
@@ -135,14 +136,8 @@ pub(crate) fn mix2(x: u64, y: u64) -> u64 {
 /// Results cached on a value.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Memo {
-    /// `whnf_core`: its full form, `V::NONE` if not found. For an application of a constant, which has none in Lean's table, that of what it led to
-    /// ([`super::Vk::keep_reduct_form`]).
-    pub whnf_core: V,
-    /// `whnf`.
-    pub whnf: V,
-    /// The value's type as it was inferred: Lean's `m_infer_type[infer_only]`, which only another
-    /// inference asks (spec 014 FR85).
-    pub ty: V,
+    /// What was found about the term whose key this value is.
+    pub found: Found,
     /// Delta: the unfolded value, `V::NONE` if not computed, [`NO_UNFOLD`] if the head
     /// does not unfold.
     pub unfold: V,
@@ -209,9 +204,7 @@ impl CheckedTag {
 
 impl Memo {
     pub const EMPTY: Memo = Memo {
-        whnf_core: V::NONE,
-        whnf: V::NONE,
-        ty: V::NONE,
+        found: Found::NOTHING,
         unfold: V::NONE,
         checked_ty: V::NONE,
         checked: CheckedTag::UNCHECKED,

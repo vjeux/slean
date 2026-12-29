@@ -737,10 +737,10 @@ pub(super) const RULES: &[Rule] = &[
         places: &[
             (
                 "nbe/whnf.rs",
-                r#"                let m = self.memo(k).whnf_core;
+                r#"                let m = self.found_form(k)?;
                 if !m.is_none() {
                     return Ok(m);"#,
-                r#"                let m = self.memo(k).whnf_core;
+                r#"                let m = self.found_form(k)?;
                 if !m.is_none() && !(BROKEN && cheap) {
                     return Ok(m);"#,
             ),
@@ -905,13 +905,6 @@ pub(super) const RULES: &[Rule] = &[
                 Ok(form)
             }"#,
             ),
-            (
-                "nbe/whnf.rs",
-                "    fn keep_reduct_form(&mut self, v: V, form: V) {\n",
-                r#"    pub(super) fn keep_reduct_form(&mut self, v: V, form: V) {
-        let _ = BROKEN;
-"#,
-            ),
         ],
     },
     Rule {
@@ -919,18 +912,17 @@ pub(super) const RULES: &[Rule] = &[
         by: "histories of one check",
         places: &[
             (
-                "nbe/whnf.rs",
-                "        let m = self.memo_mut(v);\n        if m.whnf_core.is_none() {\n",
+                "nbe/tables.rs",
+                "        let found = &mut self.memo_mut(v).found;\n",
                 r#"        let v = if BROKEN { self.head(v).0 } else { v };
-        let m = self.memo_mut(v);
-        if m.whnf_core.is_none() {
+        let found = &mut self.memo_mut(v).found;
 "#,
             ),
             (
-                "nbe/whnf.rs",
-                "        let form = self.memo(v).whnf_core;\n",
+                "nbe/tables.rs",
+                "        let form = self.found_form(v)?;\n",
                 r#"        let of = if BROKEN { self.head(v).0 } else { v };
-        let form = self.memo(of).whnf_core;
+        let form = self.found_form(of)?;
 "#,
             ),
         ],
@@ -957,15 +949,52 @@ pub(super) const RULES: &[Rule] = &[
         by: "histories of one check",
         places: &[(
             "nbe/infer.rs",
-            r#"        let m = self.memo(k).ty;
+            r#"        let m = self.found_type(k)?;
         if !m.is_none() {
             return Ok(m);"#,
-            r#"        let m = match self.memo(k) {
-            m if BROKEN && m.ty.is_none() => m.checked_ty,
-            m => m.ty,
+            r#"        let m = match self.found_type(k)? {
+            m if BROKEN && m.is_none() => self.memo(k).checked_ty,
+            m => m,
         };
         if !m.is_none() {
             return Ok(m);"#,
+        )],
+    },
+    Rule {
+        name: "nobody asks what was found once a closed `Bool` is left",
+        by: "histories of one check with long computations, each left at a step by chance",
+        places: &[(
+            "nbe/tables.rs",
+            "            Tables(Have::All) => Ok(()),\n",
+            "            Tables(Have::All) => Ok(()),\n            _ if BROKEN => Ok(()),\n",
+        )],
+    },
+    Rule {
+        name: "each text is the constructor that it comes to",
+        by: "texts over preludes that aren't Lean's, each left at a step by chance",
+        places: &[(
+            "rules/run.rs",
+            r#"        let c = self.number_of(Con {
+            of_a_text: true,
+            ..self.cons[c as usize]
+        });"#,
+            r#"        let first = self.cons.iter().position(|c| c.of_a_text);
+        let c = match first.filter(|_| BROKEN) {
+            Some(c) => c as u32,
+            None => self.number_of(Con {
+                of_a_text: true,
+                ..self.cons[c as usize]
+            }),
+        };"#,
+        )],
+    },
+    Rule {
+        name: "a text's literal is taken apart once",
+        by: "texts over preludes that aren't Lean's, each left at a step by chance",
+        places: &[(
+            "rules/run.rs",
+            "        if is_small(x) || self.is_a_text(x) {\n            return None;\n        }\n",
+            "        if BROKEN && is_small(x) {\n            return Some(x);\n        }\n        if !BROKEN && (is_small(x) || self.is_a_text(x)) {\n            return None;\n        }\n",
         )],
     },
     Rule {
@@ -973,11 +1002,11 @@ pub(super) const RULES: &[Rule] = &[
         by: "histories of one check",
         places: &[(
             "nbe/conv.rs",
-            r#"            self.deq_memo.insert(pair(kt, ks), ());
+            r#"            self.keep_equal(kt, ks);
         }
         Ok(r)"#,
             r#"            if !BROKEN {
-                self.deq_memo.insert(pair(kt, ks), ());
+                self.keep_equal(kt, ks);
             }
         }
         Ok(r)"#,
@@ -990,12 +1019,12 @@ pub(super) const RULES: &[Rule] = &[
             "nbe/conv.rs",
             r#"        let r = self.def_eq_core_in(t, s, true)?;
         // As Lean's `is_def_eq`"#,
-            r#"        if BROKEN && self.deq_fail.contains_key(&(kt.0, ks.0)) {
+            r#"        if BROKEN && self.different_before(kt, ks)? {
             return Ok(false);
         }
         let r = self.def_eq_core_in(t, s, true)?;
         if BROKEN && !r {
-            self.deq_fail.insert((kt.0, ks.0), ());
+            self.keep_different(kt, ks);
         }
         // As Lean's `is_def_eq`"#,
         )],
@@ -1005,15 +1034,15 @@ pub(super) const RULES: &[Rule] = &[
         by: "histories of one check",
         places: &[(
             "nbe/conv.rs",
-            "        if self.deq_fail.contains_key(&key) {",
-            "        if self.deq_fail.contains_key(&key) && !BROKEN {",
+            "        if self.different_before(key_t, key_s)? {",
+            "        if self.different_before(key_t, key_s)? && !BROKEN {",
         )],
     },
     Rule {
         name: "what was found about two terms holds either way round",
         by: "histories of one check",
         places: &[(
-            "nbe/conv.rs",
+            "nbe/tables.rs",
             "    if a.0 <= b.0 { (a.0, b.0) }",
             "    if a.0 <= b.0 || BROKEN { (a.0, b.0) }",
         )],

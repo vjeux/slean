@@ -43,6 +43,7 @@ mod bind;
 mod block;
 mod both;
 mod check;
+mod closed;
 mod conv;
 mod decl;
 mod eval;
@@ -56,6 +57,7 @@ mod quot;
 mod rules;
 mod run;
 mod same;
+mod tables;
 mod terms;
 mod value;
 mod whnf;
@@ -637,9 +639,8 @@ pub(crate) struct Vk<
     keep: usize,
     /// The values a session holds before the next one starts ([`Buffers`]).
     session: usize,
-    /// The pairs found equal, which Lean's kernel never forgets in a check (`m_success`), the smaller key
-    /// first.
-    deq_memo: MemoMap<(u32, u32), ()>,
+    /// The pairs of terms found equal, and those found different.
+    pairs: tables::Pairs,
     /// The values made before the question under way of an inductive block's checker
     /// ([`Vk::forget_answers`]), 0 for any other check, and those of them it found something about.
     asked_vals: u32,
@@ -666,9 +667,6 @@ pub(crate) struct Vk<
     bodies_far_in: FxHashMap<u32, bool>,
     /// Trimmed environments by environment and support ([`Vk::trim_node`]), direct-mapped.
     trim_cache: Box<[(u32, u64, u32); TRIM_CACHE]>,
-    /// Same-head applications whose arguments were found different (lazy delta), which Lean's kernel
-    /// never compares again in a check (`m_failure`).
-    deq_fail: MemoMap<(u32, u32), ()>,
     /// Whether two values are one term ([`Vk::same_term`]), by the pair.
     /// One value of each binder's and `let`'s term, by the term's hash ([`Vk::key`]).
     keys: HashTable<(u64, V)>,
@@ -760,6 +758,23 @@ pub(crate) struct Vk<
     heavy: Option<Box<heavy::Claim>>,
     /// The bytes the declaration whose check the gate put off had reached.
     heavy_put_off: Option<usize>,
+    /// Where a closed `Bool` is compared with `true`: the work ([`Vk::work`]) that had been done as that began ([`closed`]).
+    question: Option<u64>,
+    /// The work that had been done as the check began.
+    began: u64,
+    /// Whether the check may leave such a one: only while somebody sees to what's left ([`Vk::with_the_rules`]).
+    may_leave: bool,
+    /// The closed `Bool` that the check has left in its middle, and gone on as if it were `true`.
+    left: Option<closed::Left>,
+    /// The rules' machine at work on it, while the check is made again.
+    beside: Option<Box<closed::Beside>>,
+    /// Tests: how many checks the rules' answer has decided.
+    #[cfg(test)]
+    by_the_rules: u32,
+    /// Each closed `Bool` is computed by this kernel to its end, and by the machine to its own ([`Vk::asked_apart`]).
+    asks_apart: bool,
+    /// Whether the check's tables have what those of Lean's kernel have.
+    tables: tables::Tables,
 }
 
 /// Values the checker refers to.
@@ -877,8 +892,7 @@ pub struct Buffers {
 /// A worker's memo maps ([`Buffers::memos`]).
 struct MemoMaps {
     eval: MemoMap<MemoKey, V>,
-    deq: MemoMap<(u32, u32), ()>,
-    deq_fail: MemoMap<(u32, u32), ()>,
+    pairs: tables::Pairs,
     term_hashes: MemoMap<(u32, u32), u64>,
 }
 
@@ -886,8 +900,7 @@ impl MemoMaps {
     fn new() -> MemoMaps {
         MemoMaps {
             eval: MemoMap::with_capacity(1 << 10),
-            deq: MemoMap::unbounded(1 << 10),
-            deq_fail: MemoMap::unbounded(1 << 8),
+            pairs: tables::Pairs::new(),
             term_hashes: MemoMap::with_capacity(1 << 8),
         }
     }
@@ -1062,7 +1075,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             most: MOST,
             keep: b.keep,
             session: b.session,
-            deq_memo: b.memos.deq,
+            pairs: b.memos.pairs,
             support_memo: FxHashMap::default(),
             support_local: FxHashMap::default(),
             wide_sets: Vec::new(),
@@ -1071,7 +1084,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             bodies_far_in: FxHashMap::default(),
             support_cache: b.support_cache,
             trim_cache: b.trim_cache,
-            deq_fail: b.memos.deq_fail,
             term_hashes: b.memos.term_hashes,
             keys: HashTable::new(),
             syntax_data: Vec::new(),
@@ -1146,6 +1158,15 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             keep_levels: false,
             heavy: None,
             heavy_put_off: None,
+            question: None,
+            began: 0,
+            may_leave: false,
+            left: None,
+            beside: None,
+            #[cfg(test)]
+            by_the_rules: 0,
+            asks_apart: false,
+            tables: tables::Tables::default(),
             asked_vals: 0,
             asked: Vec::new(),
         };
@@ -1226,11 +1247,23 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             made.iter_mut().for_each(forget);
         }
         self.asked_vals = self.vals.len() as u32;
-        self.deq_memo.reset(self.keep / 2);
-        self.deq_fail.reset(self.keep / 4);
+        self.nothing_is_left();
+        self.tables = tables::Tables::default();
+        self.pairs.forget(self.keep);
+    }
+
+    /// Where values are forgotten, and the tables are whole again, no question is left: it goes by a value's number, and the next value of that number is
+    /// another term.
+    fn nothing_is_left(&self) {
+        assert!(
+            self.left.is_none(),
+            "a question is left, and its value forgotten"
+        );
     }
 
     fn start_session(&mut self) {
+        self.nothing_is_left();
+        self.tables = tables::Tables::default();
         self.used = false;
         (self.deep, self.passing) = (0, false);
         self.beginnings = Default::default();
@@ -1266,7 +1299,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.dirty[D_EVAL_OPEN].clear(&mut self.eval_open[..], |e| e.0 = u32::MAX);
         self.dirty[D_EVAL_CLOSED].clear(&mut self.eval_closed[..], |e| e.0 = u32::MAX);
         self.dirty[D_INST].clear(&mut self.inst_cache[..], |e| e.0 = u32::MAX);
-        self.deq_fail.reset(self.keep / 4);
         self.term_hashes.reset(self.keep / 4);
         self.keys.clear();
         self.syntax_data.clear();
@@ -1287,7 +1319,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.val_index.reset(keep);
         self.env_index.reset(keep);
         self.eval_memo.reset(keep / 2);
-        self.deq_memo.reset(keep / 2);
+        self.pairs.forget(keep);
         self.dirty[D_TRIM].clear(&mut self.trim_cache[..], |e| e.0 = u32::MAX);
         self.const_ty.clear();
         self.delta.clear();
@@ -1415,8 +1447,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             trim_cache: self.trim_cache,
             memos: MemoMaps {
                 eval: self.eval_memo,
-                deq: self.deq_memo,
-                deq_fail: self.deq_fail,
+                pairs: self.pairs,
                 term_hashes: self.term_hashes,
             },
             verified: self.verified,
@@ -1451,10 +1482,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             + self.frame_vals.bytes()
             + self.env_index.bytes()
             + map(&self.collapsed);
-        let overlay = self.st.local_bytes() + self.lctx.bytes();
+        let overlay = self.st.local_bytes() + self.lctx.bytes() + self.bytes_of_the_rules();
         let caches = self.eval_memo.bytes()
-            + self.deq_memo.bytes()
-            + self.deq_fail.bytes()
+            + self.pairs.bytes().iter().sum::<usize>()
             + self.term_hashes.bytes()
             + map(&self.sub_index)
             + map(&self.support_memo)
@@ -1511,10 +1541,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         fn map<K, T>(m: &FxHashMap<K, T>) -> usize {
             m.capacity() * (std::mem::size_of::<(K, T)>() + 1)
         }
+        let [equal, different] = self.pairs.bytes();
         let mut all = [
             ("eval", self.eval_memo.bytes()),
-            ("def-eq", self.deq_memo.bytes()),
-            ("def-eq-fail", self.deq_fail.bytes()),
+            ("def-eq", equal),
+            ("def-eq-fail", different),
             ("term-hashes", self.term_hashes.bytes()),
             ("subst", map(&self.sub_index)),
             ("support", map(&self.support_memo)),
@@ -1629,8 +1660,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     fn poll(&mut self) -> R<()> {
         self.steps = self.steps.saturating_add(u64::from(self.poll_interval));
         self.next_poll();
-        if let Some(why) = self.stopped() {
+        if let Some(why) = self.stopped_without_the_rules() {
             return at_limit(why);
+        }
+        if self.question.is_some() {
+            self.leave_the_question()?;
+        }
+        if self.beside.is_some() {
+            self.turn_of_the_rules()?;
         }
         if self.steps > self.step_budget() {
             return at_limit(Limit::Steps);
@@ -1643,13 +1680,26 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if held > (self.most() - self.most() / 8) as usize {
             return out_of_numbers();
         }
+        self.registers_what_it_holds()
+    }
+
+    /// Whether the check goes on where it's at no poll of its own: it isn't stopped, and what it holds is registered.
+    fn goes_on(&mut self) -> R<()> {
+        match self.stopped_without_the_rules() {
+            Some(why) => at_limit(why),
+            None => self.registers_what_it_holds(),
+        }
+    }
+
+    fn registers_what_it_holds(&mut self) -> R<()> {
         // A worker of under 2^18 values (its session's, when more), environment nodes and overlay
         // terms, and of big numbers of under [`heavy::HEAVY_STEP`] bytes, holds well under its
         // heavy threshold ([`heavy::heavy_from`]).
         if self.heavy.is_some()
             && ((self.vals.len() | self.envs.len() | self.st.num_local_exprs())
                 >= self.session.max(1 << 18)
-                || self.big_bytes >= heavy::HEAVY_STEP)
+                || self.big_bytes >= heavy::HEAVY_STEP
+                || self.bytes_of_the_rules() >= heavy::HEAVY_STEP)
         {
             self.heavy_poll()?;
         }
@@ -3175,7 +3225,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 stack.pop();
                 continue;
             }
-            let n = self.ex(e);
+            // (also of a term that a worker without an overlay made: [`Vk::ex`] has none of those)
+            let n = *self.st.expr(e);
             let range = n.loose_bvar_range();
             let mut words = WideSet::new();
             if let Some(m) = n.support_mask() {
@@ -3196,7 +3247,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 let last = parts.len().wrapping_sub(1);
                 let read = |(i, x): (usize, ExprId)| {
                     let crossed = under && i == last;
-                    let seen = self.ex(x).loose_bvar_range().saturating_sub(crossed.into());
+                    let seen = self
+                        .st
+                        .expr(x)
+                        .loose_bvar_range()
+                        .saturating_sub(crossed.into());
                     (seen > 0).then_some((x, seen, crossed))
                 };
                 let parts: SmallVec<[_; 3]> =

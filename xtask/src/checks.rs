@@ -1117,7 +1117,7 @@ const CAN_TURN_RED: &[Place] = &[
                 "oracle soundness-corpus --exclude tests/",
                 "oracle export-fuzz",
             ]),
-            // (the five families that ask random numbers at every length where slean takes another way: the other sixteen are the cycle's)
+            // (the five families that ask random numbers at every length where slean takes another way: the other eighteen are the cycle's)
             Asks::Part(
                 "oracle kernel-fuzz --seed {seed} --cases 4000 --filter",
                 &["numbers:"],

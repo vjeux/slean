@@ -227,6 +227,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         n: Option<NameId>,
         mut check: impl FnMut(&mut Self) -> R<T>,
     ) -> R<T> {
+        let mut check = |k: &mut Self| k.with_the_rules(&mut check);
         let mut check = |k: &mut Self| k.with_lean_s_depth(&mut check);
         let mut r = check(self);
         #[cfg(test)]
@@ -1014,6 +1015,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// From now on this worker's checks keep all that Lean's kernel keeps (spec 014 FR109).
     pub(super) fn keep_all(&mut self) {
         self.vk.keeps_all = true;
+    }
+
+    /// From now on this worker's checks go their own way to its end at each closed `Bool`, and hold what the rules say against it (spec 014 FR111).
+    pub fn ask_apart(&mut self) {
+        self.vk.asks_apart = true;
     }
 
     /// The steps that this worker's checks took so far, about: they're counted at each poll.

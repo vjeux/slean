@@ -643,6 +643,10 @@ pub const DEBUG_FLAGS: &[Entry] = &[
         "Each declaration the kernel decides on `addDecl` (its caches and its stores in play) is checked again on a store, buffers and session of its own, closed values off, and a different verdict panics (spec 014 FR81). So is each reduction and type that Meta's engine knows from an earlier question, when it is used (spec 027 FR43). And an import makes each extension's state again that it has from another thread, another file's table or a kept import (spec 017 FR10, FR25, spec 012 FR5, spec 044 FR18).",
     ),
     e(
+        "rules-first",
+        "The kernel leaves a closed `Bool` that it compares with `true` at a step drawn by chance, not once it has done much for it, and the machine that computes such ones (spec 014 FR111) answers it if it can: the test of what the kernel goes on with.",
+    ),
+    e(
         "unfold",
         "The fast kernel counts unfoldings and derived rules, and prints the values it brings to whnf.",
     ),

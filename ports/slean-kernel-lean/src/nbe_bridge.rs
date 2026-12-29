@@ -1838,6 +1838,9 @@ mod cache_access {
     }
 
     pub(super) trait CachePolicy {
+        /// Whether a closed `Bool` is computed in both ways to their ends (spec 014 FR111).
+        const ASKS_APART: bool;
+
         fn checkout(known: &mut Known) -> Buffers;
         fn checkin(known: &mut Known, buffers: Option<Buffers>);
         fn record_loaded(
@@ -1856,6 +1859,8 @@ mod cache_access {
     pub(super) struct FreshCache;
 
     impl CachePolicy for VerifiedCache {
+        const ASKS_APART: bool = false;
+
         fn checkout(known: &mut Known) -> Buffers {
             known.buffers.take()
         }
@@ -1875,6 +1880,8 @@ mod cache_access {
     }
 
     impl CachePolicy for FreshCache {
+        const ASKS_APART: bool = true;
+
         fn checkout(_known: &mut Known) -> Buffers {
             Buffers::small()
         }
@@ -2280,6 +2287,9 @@ fn check_with<P: cache_access::CachePolicy>(
                     w.set_limits(crate::interrupt::limits());
                     if let Some(claim) = crate::ahead::claim() {
                         w.share(claim);
+                    }
+                    if P::ASKS_APART {
+                        w.ask_apart();
                     }
                     setup.set(t1.elapsed());
                     // The declaration's constants, decoded into the worker's overlay at orders 1..

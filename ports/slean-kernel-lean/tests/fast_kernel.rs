@@ -381,8 +381,9 @@ run_meta do
   for k in [0:COUNT] do
     -- (the first ones are light: they say nothing of what the others hold)
     let e := mkApp2 (mkConst ``work) (mkNatLit k) (mkNatLit (if k < 6 then 80 else SIZE))
-    let type := mkApp3 (mkConst ``Eq [1]) (mkConst ``Bool) e (mkConst ``Bool.true)
-    let value := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true)
+    -- `false = !e`, not `e = true`: that one would be run as a program, too, which holds little (spec 014 FR111)
+    let type := mkApp3 (mkConst ``Eq [1]) (mkConst ``Bool) (mkConst ``Bool.false) (mkApp (mkConst ``not) e)
+    let value := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.false)
     addDecl (.thmDecl { name := .num `t k, levelParams := [], type, value })
 "#;
     // how many were found ahead of their turns, and how many had to stop
@@ -2356,7 +2357,7 @@ fn numbers_are_computed_around_a_metavariable() {
 
 /// The test files of spec 014 FR83, `conversion_<name>.lean`: each prints one line a declaration, its
 /// label and the kernel's verdict, and `<file>.expected` holds what stock Lean v4.36.0 prints.
-const CONVERSIONS: [&str; 7] = [
+const CONVERSIONS: [&str; 8] = [
     "recursors",
     "remembered",
     "projections",
@@ -2364,6 +2365,7 @@ const CONVERSIONS: [&str; 7] = [
     "lazy_delta",
     "shared",
     "turned",
+    "left",
 ];
 
 /// The verdict (`accept` or `reject`) `lean`'s kernel gives declaration `label` of `conversion_<name>.lean`.
@@ -2398,7 +2400,7 @@ fn conversion_verdicts_are_lean_s() {
             }
         }
     }
-    assert_eq!(seen, 536);
+    assert_eq!(seen, 806);
     assert_eq!(
         differs, "",
         "Lean's verdicts on the declarations that differ"

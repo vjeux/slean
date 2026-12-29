@@ -601,6 +601,8 @@ fn recheck_run<const OVERLAY: bool, const FLAT: bool, L: EnvLoader, F: Fn() -> L
             w.set_theorem_values(run.opts.theorem_values.clone());
             w.set_stack_room(crate::limits::STACK_SIZE);
             w.set_texts(run.may_look_into_texts(k));
+            // spec 014 FR111: this kernel's own way, for each `true` that the rules gave in the run to be held against it.
+            w.ask_apart();
             let (r, steps, knows) = (w.check(run.decls, k), w.steps_taken(), w.knows());
             w.keep_all();
             let (as_lean, both, lean_knows) = (w.check(run.decls, k), w.steps_taken(), w.knows());
