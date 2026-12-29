@@ -13,6 +13,7 @@ use slean_kernel::nbe::{Buffers, Worker};
 use slean_kernel::{Env, EnvLoader, Failure, Loading};
 use slean_term::decl::{AxiomVal, ConstantInfo, ConstantVal, ExportDecl, TheoremVal};
 use slean_term::{ExprId, ExprView, LevelId, LevelsId, Local, NameId, NatValue, Terms, TermsMut};
+use slean_test_env::on_threads;
 
 const AND: &str = include_str!("data/eta-struct-major-and.ndjson");
 const AND_NO_WHNF: &str = include_str!("data/eta-struct-major-and-no-whnf.ndjson");
@@ -288,16 +289,17 @@ fn a_text_is_taken_apart_only_where_that_is_declared_before() {
         (vec![0, 1, 2, 3], vec!["text0", "text1", "text3"]),
     ] {
         for threads in [1, 4] {
-            let said = slean_kernel::kcheck::olean_check::check_records_loading(
-                &store,
-                &decls,
-                (first..first + 4).collect(),
-                threads,
-                &none,
-                None,
-                [vec![], no_texts.iter().map(|k| first + k).collect()],
-                Some(&make),
-            );
+            let said = on_threads(threads, || {
+                slean_kernel::kcheck::olean_check::check_records_loading(
+                    &store,
+                    &decls,
+                    (first..first + 4).collect(),
+                    &none,
+                    None,
+                    [vec![], no_texts.iter().map(|k| first + k).collect()],
+                    Some(&make),
+                )
+            });
             let errors = said.expect("the environment").errors;
             let names: Vec<&str> = errors.iter().map(|e| e.name.as_str()).collect();
             assert_eq!(names, want, "{no_texts:?} on {threads}");
@@ -1814,16 +1816,17 @@ fn what_a_check_loads_goes_with_it() {
             said: &said,
         };
         let none = Default::default();
-        let report = slean_kernel::kcheck::olean_check::check_records_loading(
-            &store,
-            &decls,
-            (0..CHECKS).collect(),
-            threads,
-            &none,
-            None,
-            Default::default(),
-            Some(&make),
-        );
+        let report = on_threads(threads, || {
+            slean_kernel::kcheck::olean_check::check_records_loading(
+                &store,
+                &decls,
+                (0..CHECKS).collect(),
+                &none,
+                None,
+                Default::default(),
+                Some(&make),
+            )
+        });
         let report = report.expect("the environment");
         let wrong: Vec<&str> = report.errors.iter().map(|e| e.name.as_str()).collect();
         assert_eq!(wrong, ["wrong"]);

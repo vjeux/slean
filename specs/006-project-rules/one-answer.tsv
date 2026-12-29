@@ -73,7 +73,6 @@ memory	ports/slean-lean/src/env/import_census.rs	3
 thread	engines/slean-base/src/desks.rs	2
 thread	engines/slean-base/src/sync.rs	1
 thread	engines/slean-base/src/thread.rs	2
-thread	engines/slean-kernel/src/nbe/run.rs	4
 thread	engines/slean-rt-core/src/ended.rs	1
 thread	engines/slean-rt-core/src/init.rs	1
 thread	engines/slean-rt-core/src/own_pid.rs	1
@@ -113,8 +112,9 @@ at-once	engines/slean-driver/src/lake_worker.rs	4
 at-once	engines/slean-driver/src/verify_batch.rs	3
 at-once	engines/slean-ir/src/main.rs	1
 at-once	engines/slean-kernel/src/kcheck/mod.rs	1
-at-once	engines/slean-kernel/src/kcheck/olean_check.rs	2
+at-once	engines/slean-kernel/src/kcheck/olean_check.rs	1
 at-once	engines/slean-kernel/src/nbe/heavy.rs	1
+at-once	engines/slean-kernel/src/nbe/run.rs	1
 at-once	engines/slean-olean-abi/src/reader.rs	1
 at-once	engines/slean-olean/src/archive.rs	1
 at-once	engines/slean-olean/src/leantar/cli.rs	1
@@ -131,7 +131,6 @@ at-once	engines/slean-rt-core/src/stack_overflow.rs	1
 at-once	engines/slean-rt-core/src/task.rs	4
 at-once	engines/slean-rt-core/src/uv/sys.rs	1
 at-once	engines/slean-term/src/chunked.rs	1
-at-once	ports/slean-frontend/src/leanchecker/driver.rs	2
 at-once	ports/slean-kernel-lean/src/ahead.rs	1
 at-once	ports/slean-lake/src/build/lake_workers.rs	6
 at-once	ports/slean-lean/src/elab/import.rs	1
@@ -174,7 +173,6 @@ tuning	ports/slean-lean/src/server/snapshot_rpc.rs	2
 timed-wait	engines/slean-base/src/sync.rs	5
 timed-wait	engines/slean-driver/src/repl/supervise.rs	2
 timed-wait	engines/slean-driver/src/verify_batch.rs	2
-timed-wait	engines/slean-kernel/src/nbe/run.rs	3
 timed-wait	engines/slean-pack/src/cdn/mod.rs	3
 timed-wait	engines/slean-pack/src/install.rs	1
 timed-wait	engines/slean-pages/src/memory.rs	1

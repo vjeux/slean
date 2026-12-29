@@ -1,4 +1,4 @@
-//! A check of many declarations (spec 014 FR4): the threads that share them, and their one verdict.
+//! A check of many declarations (spec 014 FR4): how slean's threads share them ([`desks`]), and their one verdict.
 //!
 //! Lean's kernel checks a file's declarations one after another and ends at the first wrong one. A
 //! run says the same on any number of threads:
@@ -16,12 +16,14 @@
 //! DEC-24).
 
 use std::collections::BTreeMap;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 use std::sync::atomic::Ordering::{Relaxed, SeqCst};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
-use slean_base::sync::{Mutex, MutexGuard, OnceLock, RwLock};
+use slean_base::desks;
+use slean_base::sync::{Condvar, Mutex, MutexGuard, OnceLock, RwLock};
 use slean_term::decl::*;
 use slean_term::*;
 
@@ -33,7 +35,7 @@ use crate::loader::{EnvLoader, Loading, NoLoader};
 use crate::names::Names;
 use crate::{CheckError, CheckOptions, CheckReport};
 
-/// Checks the declarations of an export selected by `opts`, on `opts.threads` threads.
+/// Checks the declarations of an export selected by `opts`.
 pub fn check_export_nbe(store: &Frozen, decls: &[ExportDecl], opts: &CheckOptions) -> CheckReport {
     let env = match crate::constants_env(store, decls) {
         Ok(env) => env,
@@ -104,12 +106,6 @@ pub fn check_nbe_with_loader<L: EnvLoader, F: Fn() -> L + Sync>(
     }
 }
 
-/// spec 014 FR48: a check of fewer declarations than this (most of the Lean Kernel Arena's
-/// tests) starts its workers past the first only once the first has checked for
-/// [`CheckOptions::head_start`] without finishing: starting three more workers, each with its tables,
-/// took longer than checking such an export.
-const FEW_DECLARATIONS: usize = 64;
-
 /// No declaration.
 const NONE: usize = usize::MAX;
 
@@ -119,18 +115,24 @@ struct Run<'a> {
     env: &'a Env<'a>,
     decls: &'a [ExportDecl],
     opts: &'a CheckOptions,
+    /// How many may check beside one another.
+    threads: usize,
     /// The declarations to check, in the file's order, and how many of them were taken.
     todo: Vec<usize>,
     taken: AtomicUsize,
     /// The first declaration found wrong so far, or [`NONE`].
     wrong: AtomicUsize,
-    /// The declaration each thread checks, or [`NONE`], and when it began, in milliseconds.
-    checking: Vec<(AtomicUsize, AtomicU64)>,
+    /// What each of those checks that are at it ([`Run::work`]).
+    checking: Mutex<Vec<Arc<Checks>>>,
     /// The declarations put off for their memory, each with the bytes it had reached, and the budget
     /// they wait for (spec 014 FR28). Each thread looks for one before it takes another declaration, and nearly always there's none: so they
     /// look at once, and only whoever takes one or puts one off has the list alone.
     put_off: RwLock<BTreeMap<usize, usize>>,
     gate: Option<Arc<HeavyGate>>,
+    /// Whoever finds only such ones, and no room for any, waits until another one is through ([`Run::take`]): how many have been through with a declaration, and how many wait.
+    through: AtomicUsize,
+    waiting: AtomicUsize,
+    waits: (Mutex<()>, Condvar),
     checked: AtomicUsize,
     /// Those that were found right.
     right: Vec<AtomicBool>,
@@ -140,6 +142,58 @@ struct Run<'a> {
     named: OnceLock<Named>,
     left_out: Vec<AtomicBool>,
     start: Instant,
+    /// When the next line of how far it is, is due ([`CheckOptions::progress`]), in milliseconds.
+    next_line: AtomicU64,
+    /// The slowest, with their seconds.
+    slowest: Mutex<Vec<(f64, usize)>>,
+    stats: Mutex<super::Stats>,
+}
+
+/// The declaration that a thread checks, or [`NONE`], and when it began, in milliseconds.
+struct Checks {
+    at: AtomicUsize,
+    since: AtomicU64,
+}
+
+/// One of the threads that share a run, as long as it's at it.
+struct AtIt<'r, 'a> {
+    run: &'r Run<'a>,
+    its: Arc<Checks>,
+    /// Whether it's through with a declaration, and hasn't told those who wait ([`Run::take`]).
+    is_through: bool,
+    slowest: Vec<(f64, usize)>,
+}
+
+impl<'r, 'a> AtIt<'r, 'a> {
+    fn new(run: &'r Run<'a>) -> AtIt<'r, 'a> {
+        let its = Arc::new(Checks {
+            at: AtomicUsize::new(NONE),
+            since: AtomicU64::new(0),
+        });
+        lock(&run.checking).push(its.clone());
+        AtIt {
+            run,
+            its,
+            is_through: false,
+            slowest: Vec::new(),
+        }
+    }
+
+    /// Whoever waits looks again, if this one was through with a declaration since it last said so.
+    fn tells(&mut self) {
+        if std::mem::take(&mut self.is_through) {
+            self.run.is_through();
+        }
+    }
+}
+
+/// It leaves: it checks nothing any more (nor where a panic ends it in the middle of a check), and nobody waits for it.
+impl Drop for AtIt<'_, '_> {
+    fn drop(&mut self) {
+        self.is_through |= self.its.at.swap(NONE, SeqCst) != NONE;
+        self.tells();
+        lock(&self.run.slowest).append(&mut self.slowest);
+    }
 }
 
 /// Which declarations rest on one directly.
@@ -208,21 +262,6 @@ fn internal(msg: String) -> KernelError {
     KernelError::Decline(format!("internal error: {msg}"))
 }
 
-/// A thread's note that it checks a declaration, taken back when the check ends, by a panic too.
-struct Checking<'r, 'a>(&'r Run<'a>, usize, usize);
-
-impl Drop for Checking<'_, '_> {
-    fn drop(&mut self) {
-        let &mut Checking(run, i, k) = self;
-        if std::thread::panicking() {
-            run.failed(k, internal("the kernel panicked".into()));
-        }
-        if let Some((at, _)) = run.checking.get(i) {
-            at.store(NONE, SeqCst);
-        }
-    }
-}
-
 impl<'a> Run<'a> {
     fn new(
         store: &'a Frozen,
@@ -233,21 +272,23 @@ impl<'a> Run<'a> {
         let mut todo = (opts.only.clone()).unwrap_or_else(|| (0..decls.len()).collect());
         todo.sort_unstable();
         todo.dedup();
-        let threads = opts.threads.max(1);
+        let threads = slean_base::concurrency::budget();
         Run {
             store,
             env,
             decls,
             opts,
+            threads,
             todo,
             taken: AtomicUsize::new(0),
             wrong: AtomicUsize::new(NONE),
-            checking: (0..threads)
-                .map(|_| (AtomicUsize::new(NONE), AtomicU64::new(0)))
-                .collect(),
+            checking: Mutex::default(),
             put_off: RwLock::default(),
-            // The heavy declarations of a run of many workers share a budget (spec 014 FR28).
+            // The heavy declarations that several check beside one another share a budget (spec 014 FR28).
             gate: (threads > 1).then(HeavyGate::for_run).map(Arc::new),
+            through: AtomicUsize::new(0),
+            waiting: AtomicUsize::new(0),
+            waits: (Mutex::new(()), Condvar::new()),
             checked: AtomicUsize::new(0),
             right: decls.iter().map(|_| AtomicBool::new(false)).collect(),
             errors: Mutex::default(),
@@ -257,6 +298,9 @@ impl<'a> Run<'a> {
                 false => Vec::new(),
             },
             start: Instant::now(),
+            next_line: AtomicU64::new(1000 * opts.progress.unwrap_or(0).max(1)),
+            slowest: Mutex::default(),
+            stats: Mutex::default(),
         }
     }
 
@@ -291,26 +335,60 @@ impl<'a> Run<'a> {
         }
     }
 
-    /// The next declaration to check, and the bytes reserved for one that was put off; `None` once
+    /// The next declaration to check, and the bytes reserved for one that was put off, as `who` finds it; `None` once
     /// none is left. (One put off later is its own thread's to take again.)
-    fn take(&self) -> Option<(usize, Option<usize>)> {
+    ///
+    /// Where all that are left were put off and have no room, it waits until somebody is through: he has the room, or checks one before them. (Whoever waits checks none, so
+    /// somebody does: the first of the file left has room whatever the others hold.) It keeps its place among the threads at work meanwhile, and doesn't say that it rests
+    /// ([`desks::rests`]): another thread would come for it, with a worker's memory of its own, put the next declaration off, and wait as well.
+    ///
+    /// Whoever is through himself tells those who wait only once he has looked. So he goes on, if one can, whose memory is there, and not one of them, who would have to get his.
+    fn take(&self, who: &mut AtIt<'_, '_>) -> Option<(usize, Option<usize>)> {
         loop {
-            if let Some((k, bytes)) = self.take_put_off() {
-                return Some((k, Some(bytes)));
+            // (before it looks: who's through after that has perhaps left something)
+            let through = self.through.load(SeqCst);
+            let next = self.next();
+            let since = self.start.elapsed().as_millis() as u64;
+            who.its.since.store(since, Relaxed);
+            who.its.at.store(next.map_or(NONE, |(k, _)| k), SeqCst);
+            let is_done = next.is_none() && !self.has_put_off();
+            who.tells();
+            if next.is_some() || is_done {
+                return next;
             }
-            while let Some(&k) = self.todo.get(self.taken.fetch_add(1, Relaxed)) {
-                // (and so is each after it)
-                if self.after_wrong(k) {
-                    break;
-                }
-                if !self.is_left_out(k) {
-                    return Some((k, None));
-                }
+            self.waiting.fetch_add(1, SeqCst);
+            let (turn, again) = &self.waits;
+            let is_nobody = |_: &mut ()| self.through.load(SeqCst) == through;
+            drop(again.wait_while(lock(turn), is_nobody));
+            self.waiting.fetch_sub(1, SeqCst);
+        }
+    }
+
+    /// One that was put off and has room, or else the next one of the file.
+    fn next(&self) -> Option<(usize, Option<usize>)> {
+        if let Some((k, bytes)) = self.take_put_off() {
+            return Some((k, Some(bytes)));
+        }
+        while let Some(&k) = self.todo.get(self.taken.fetch_add(1, Relaxed)) {
+            // (and so is each after it)
+            if self.after_wrong(k) {
+                break;
             }
-            if !self.has_put_off() {
-                return None;
+            if !self.is_left_out(k) {
+                return Some((k, None));
             }
-            std::thread::sleep(Duration::from_millis(20));
+        }
+        None
+    }
+
+    /// The calling thread checks nothing any more, and holds no room: whoever waits for that looks again.
+    fn is_through(&self) {
+        // (one of the two sees what the other one did: `take` says that it waits, and then looks at this number once more)
+        self.through.fetch_add(1, SeqCst);
+        if self.waiting.load(SeqCst) > 0 {
+            let (turn, again) = &self.waits;
+            drop(lock(turn));
+            again.notify_all();
         }
     }
 
@@ -321,7 +399,8 @@ impl<'a> Run<'a> {
 
     /// The first declaration being checked, or [`NONE`].
     fn first_checked(&self) -> usize {
-        let at = self.checking.iter().map(|(k, _)| k.load(SeqCst));
+        let those = lock(&self.checking);
+        let at = those.iter().map(|its| its.at.load(SeqCst));
         at.min().unwrap_or(NONE)
     }
 
@@ -374,107 +453,136 @@ impl<'a> Run<'a> {
         true
     }
 
-    /// Thread `i`: checks declarations until none is left. The slowest it checked, with their seconds.
-    #[allow(clippy::indexing_slicing)] // `i` is a thread of this run
+    /// What one of the threads does that share the run: for each of `items` it checks a declaration to its end, whichever is the next one ([`Run::take`]). (An item says only that
+    /// there's one more: taken by ranges, as the desks give them out, the declarations wouldn't be checked in the file's order.)
     fn work<const OVERLAY: bool, const FLAT: bool, L: EnvLoader>(
         &self,
-        i: usize,
+        items: &mut desks::Given<'_>,
         make: &(impl Fn() -> L + Sync),
-        stats: &Mutex<super::Stats>,
-    ) -> Vec<(f64, usize)> {
-        let (at, began) = &self.checking[i];
+    ) {
+        let mut own = AtIt::new(self);
+        let its = own.its.clone();
+        let stop = || {
+            self.says_how_far();
+            (self.is_left_out(its.at.load(Relaxed))).then_some(Limit::Cancelled)
+        };
         // (sessions sized to its share, spec 014 FR17)
-        let mut buffers =
-            super::Buffers::for_workers_within(self.checking.len(), self.opts.session_budget);
-        let give_up = || (self.is_left_out(at.load(Relaxed))).then_some(Limit::Cancelled);
-        let mut slowest: Vec<(f64, usize)> = Vec::new();
-        loop {
+        let new = || super::Buffers::for_workers_within(self.threads, self.opts.session_budget);
+        let mut buffers = None;
+        let mut next = items.next();
+        while next.is_some() {
             // A loader of the thread's own (when the environment does not hold every constant), which
             // holds what its inductive blocks generate.
             let loading = Loading::new(make());
+            let buffers_ = buffers.take().unwrap_or_else(new);
             let mut w =
-                Worker::<OVERLAY, FLAT, L>::with_loader(self.store, self.env, buffers, &loading);
+                Worker::<OVERLAY, FLAT, L>::with_loader(self.store, self.env, buffers_, &loading);
             w.set_theorem_values(self.opts.theorem_values.clone());
-            w.set_stack_room(crate::limits::STACK_SIZE);
+            w.set_stack_room(slean_base::stack::left());
             w.set_limits(super::Limits {
-                stop: Some(&give_up),
+                stop: Some(&stop),
                 ..Default::default()
             });
             w.set_heavy_gate(self.gate.clone());
-            // What a check loaded stays as long as its worker. So it's the worker's last one: another one, with the buffers, goes on.
-            let has_loaded = || L::LOADS && loading.loaded() > 0;
-            while !has_loaded() {
-                let Some((k, reserved)) = self.take() else {
-                    lock(stats).add(w.stats());
-                    return slowest;
-                };
-                let t = (self.opts.slowest > 0).then(Instant::now);
-                began.store(self.start.elapsed().as_millis() as u64, Relaxed);
-                at.store(k, SeqCst);
-                let checking = Checking(self, i, k);
-                w.set_texts(self.may_look_into_texts(k));
-                let r = w.check_in_run(self.decls, k, reserved);
-                let mut is_said = true;
-                match r {
-                    Ok(_) => self.right[k].store(true, Relaxed),
-                    Err(e) => match w.take_put_off() {
-                        Some(bytes) => {
-                            let q = self.put_off.write();
-                            q.unwrap_or_else(|p| p.into_inner()).insert(k, bytes);
-                            continue;
-                        }
-                        None => is_said = self.failed(k, *e),
-                    },
-                }
-                drop(checking);
+            // What a check loaded stays as long as its worker. So it's the worker's last one: another one, with the buffers, goes on. And one that panicked has no use any more.
+            let mut is_whole = true;
+            while next.is_some() && is_whole && !(L::LOADS && loading.loaded() > 0) {
+                is_whole = self.check_one(&mut w, &mut own);
+                next = items.next();
+            }
+            lock(&self.stats).add(w.stats());
+            buffers = is_whole.then(|| w.into_buffers());
+        }
+    }
+
+    /// Checks the next declaration that's left to its end, by `w`: whether that can check another one.
+    fn check_one<const OVERLAY: bool, const FLAT: bool, L: EnvLoader>(
+        &self,
+        w: &mut Worker<'_, OVERLAY, FLAT, L>,
+        own: &mut AtIt<'_, '_>,
+    ) -> bool {
+        while let Some((k, reserved)) = self.take(own) {
+            self.says_how_far();
+            let t = (self.opts.slowest > 0).then(Instant::now);
+            w.set_texts(self.may_look_into_texts(k));
+            let r = catch_unwind(AssertUnwindSafe(|| w.check_in_run(self.decls, k, reserved)));
+            let is_whole = r.is_ok();
+            let r = r.unwrap_or_else(|_| Err(Box::new(internal("the kernel panicked".into()))));
+            let mut is_said = true;
+            let mut is_put_off = false;
+            match r {
+                Ok(()) => (self.right.get(k).into_iter()).for_each(|is| is.store(true, Relaxed)),
+                Err(e) => match is_whole.then(|| w.take_put_off()).flatten() {
+                    Some(bytes) => {
+                        let q = self.put_off.write();
+                        q.unwrap_or_else(|p| p.into_inner()).insert(k, bytes);
+                        is_put_off = true;
+                    }
+                    None => is_said = self.failed(k, *e),
+                },
+            }
+            own.its.at.store(NONE, SeqCst);
+            if !is_whole {
+                // (what its check held is free before anybody hears that it's through)
+                w.set_heavy_gate(None);
+            }
+            if !is_put_off {
                 self.checked.fetch_add(usize::from(is_said), Relaxed);
                 w.log_heavy(|| format!("{} (#{k})", self.name(k)));
                 w.end_large_sessions();
                 if let Some(t) = t {
-                    slowest.push((t.elapsed().as_secs_f64(), k));
-                    if slowest.len() >= 4 * self.opts.slowest + 64 {
-                        crate::keep_slowest(&mut slowest, self.opts.slowest);
+                    own.slowest.push((t.elapsed().as_secs_f64(), k));
+                    if own.slowest.len() >= 4 * self.opts.slowest + 64 {
+                        crate::keep_slowest(&mut own.slowest, self.opts.slowest);
                     }
                 }
             }
-            lock(stats).add(w.stats());
-            buffers = w.into_buffers();
+            own.is_through = true;
+            if !is_put_off {
+                return is_whole;
+            }
         }
+        true
     }
 
-    /// Prints what is being checked every `every` seconds until `finished`.
-    fn progress(&self, every: u64, finished: &AtomicBool) {
-        let mut last = Instant::now();
-        while !finished.load(Relaxed) {
-            std::thread::sleep(Duration::from_millis(100));
-            if last.elapsed().as_secs() < every.max(1) {
-                continue;
-            }
-            last = Instant::now();
-            let now = self.start.elapsed().as_millis() as u64;
-            let mut busy: Vec<(u64, usize)> = (self.checking.iter())
-                .map(|(k, began)| (now.saturating_sub(began.load(Relaxed)), k.load(Relaxed)))
-                .filter(|&(_, k)| k != NONE)
-                .collect();
-            // order: a report's; which of two that took as long comes first says nothing
-            busy.sort_by_key(|b| std::cmp::Reverse(b.0));
-            let names: Vec<String> = (busy.iter().take(3))
-                .map(|&(ms, k)| format!("#{k} {} ({:.1} s)", self.name(k), ms as f64 / 1000.0))
-                .collect();
-            // What the heavy workers hold, of their budget (spec 014 FR28).
-            let heavy = self.gate.as_ref().map_or_else(String::new, |g| {
-                let (used, n) = g.held();
-                let (used, budget) = (used >> 20, g.budget() >> 20);
-                format!(", heavy: {n} holding {used} of {budget} MiB")
-            });
-            slean_base::eprintln!(
-                "progress: {:.0} s, {}/{} declarations{heavy}, longest: {}",
-                now as f64 / 1000.0,
-                self.checked.load(Relaxed),
-                self.todo.len(),
-                names.join(", ")
-            );
+    /// Prints what is being checked, if it's time for that ([`CheckOptions::progress`]): whoever comes by does, at a poll of his check or between two.
+    fn says_how_far(&self) {
+        let Some(every) = self.opts.progress else {
+            return;
+        };
+        let now = self.start.elapsed().as_millis() as u64;
+        let at = self.next_line.load(Relaxed);
+        let after = now + 1000 * every.max(1);
+        if now < at || (self.next_line.compare_exchange(at, after, Relaxed, Relaxed)).is_err() {
+            return;
         }
+        let mut busy: Vec<(u64, usize)> = (lock(&self.checking).iter())
+            .map(|its| {
+                (
+                    now.saturating_sub(its.since.load(Relaxed)),
+                    its.at.load(Relaxed),
+                )
+            })
+            .filter(|&(_, k)| k != NONE)
+            .collect();
+        // order: a report's; which of two that took as long comes first says nothing
+        busy.sort_by_key(|b| std::cmp::Reverse(b.0));
+        let names: Vec<String> = (busy.iter().take(3))
+            .map(|&(ms, k)| format!("#{k} {} ({:.1} s)", self.name(k), ms as f64 / 1000.0))
+            .collect();
+        // What the heavy workers hold, of their budget (spec 014 FR28).
+        let heavy = self.gate.as_ref().map_or_else(String::new, |g| {
+            let (used, n) = g.held();
+            let (used, most) = (used >> 20, g.budget() >> 20);
+            format!(", heavy: {n} holding {used} of {most} MiB")
+        });
+        slean_base::eprintln!(
+            "progress: {:.0} s, {}/{} declarations{heavy}, longest: {}",
+            now as f64 / 1000.0,
+            self.checked.load(Relaxed),
+            self.todo.len(),
+            names.join(", ")
+        );
     }
 }
 
@@ -486,55 +594,18 @@ fn run<const OVERLAY: bool, const FLAT: bool, L: EnvLoader, F: Fn() -> L + Sync>
     make: &F,
 ) -> CheckReport {
     let run = Run::new(store, env, decls, opts);
-    let threads = run.checking.len();
     for &k in &opts.not_accepted {
         run.leave_out_after(k);
     }
-    let stats: Mutex<super::Stats> = Mutex::default();
-    let finished = AtomicBool::new(false);
-    let mut slowest = Vec::new();
-    let mut workers = 0;
-    slean_base::sync::scope(|s| {
-        let (run, stats, finished) = (&run, &stats, &finished);
-        if let Some(every) = opts.progress {
-            s.spawn(move || run.progress(every, finished));
-        }
-        let mut handles: Vec<slean_base::thread::ScopedJoinHandle<'_, _>> = Vec::new();
-        for i in 0..threads {
-            // spec 014 FR48.
-            if let [first] = &handles[..]
-                && run.todo.len() < FEW_DECLARATIONS
-            {
-                let until = Instant::now() + opts.head_start;
-                while !first.is_finished() && Instant::now() < until {
-                    std::thread::sleep(Duration::from_micros(100));
-                }
-                if first.is_finished() {
-                    break;
-                }
-            }
-            let thread = slean_base::thread::Builder::new()
-                .name(format!("slean-kernel-{i}"))
-                .stack_size(crate::limits::STACK_SIZE)
-                .spawn_scoped(s, move || run.work::<OVERLAY, FLAT, L>(i, make, stats));
-            match thread {
-                Ok(h) => handles.push(h),
-                // The system gives no more: those there are check every declaration (and with none,
-                // nothing is accepted).
-                Err(_) => break,
-            }
-        }
-        workers = handles.len();
-        for h in handles {
-            // A panic is a check's failure ([`Checking`]).
-            slowest.extend(h.join().into_iter().flatten());
-        }
-        finished.store(true, Relaxed);
+    let kind = desks::Kind::deep(crate::limits::STACK_SIZE);
+    desks::each_by(kind, run.todo.len(), |items| {
+        run.work::<OVERLAY, FLAT, L>(items, make)
     });
     // `SLEAN_LOG=nbe-stats`, or `nbe-stats-decl`, which implies it (spec 007 FR4).
     if let Some(t) = slean_base::log("nbe-stats").or_else(|| slean_base::log("nbe-stats-decl")) {
-        t.write(&format!("nbe: {:?}\n", *lock(&stats)));
+        t.write(&format!("nbe: {:?}\n", *lock(&run.stats)));
     }
+    let mut slowest = std::mem::take(&mut *lock(&run.slowest));
     crate::keep_slowest(&mut slowest, opts.slowest);
     // Of those after the first wrong one, or that rest on one, the ones found meanwhile depend on the threads.
     let mut errors = std::mem::take(&mut *lock(&run.errors));
@@ -562,7 +633,7 @@ fn run<const OVERLAY: bool, const FLAT: bool, L: EnvLoader, F: Fn() -> L + Sync>
         slowest,
         left_out: run.not_said(&errors),
         errors,
-        workers,
+        workers: lock(&run.checking).len(),
     }
 }
 
@@ -606,15 +677,15 @@ fn recheck_run<const OVERLAY: bool, const FLAT: bool, L: EnvLoader, F: Fn() -> L
         .collect();
     // (steps are counted at each poll, so either of two numbers may be one poll behind)
     let uncounted = 2 * u64::from(super::Limits::default().poll_every);
-    let next = AtomicUsize::new(0);
-    let one = || {
-        while let Some(&k) = todo.get(next.fetch_add(1, Relaxed)) {
+    let kind = desks::Kind::deep(crate::limits::STACK_SIZE);
+    desks::each_by(kind, todo.len(), |items| {
+        for &k in items.filter_map(|i| todo.get(i)) {
             let loading = Loading::new(make());
             let buffers = super::Buffers::small();
             let mut w =
                 Worker::<OVERLAY, FLAT, L>::with_loader(run.store, run.env, buffers, &loading);
             w.set_theorem_values(run.opts.theorem_values.clone());
-            w.set_stack_room(crate::limits::STACK_SIZE);
+            w.set_stack_room(slean_base::stack::left());
             w.set_texts(run.may_look_into_texts(k));
             // spec 014 FR111: this kernel's own way, for each `true` that the rules gave in the run to be held against it.
             w.ask_apart();
@@ -657,15 +728,6 @@ fn recheck_run<const OVERLAY: bool, const FLAT: bool, L: EnvLoader, F: Fn() -> L
                 );
             }
         }
-    };
-    slean_base::sync::scope(|s| {
-        for i in 0..run.checking.len().min(todo.len().max(1)) {
-            slean_base::thread::Builder::new()
-                .name(format!("slean-recheck-{i}"))
-                .stack_size(crate::limits::STACK_SIZE)
-                .spawn_scoped(s, one)
-                .expect("a recheck thread");
-        }
     });
 }
 
@@ -679,21 +741,69 @@ mod tests {
     fn whoever_looks_for_a_declaration_put_off_waits_for_nobody_who_looks() {
         let store = Names::new_store().freeze();
         let env = Env::new();
-        let opts = CheckOptions {
-            threads: 2,
-            ..CheckOptions::default()
-        };
+        let opts = CheckOptions::default();
         let run = Run::new(&store, &env, &[], &opts);
         let looks = run.put_off.read().expect("nobody panicked");
-        slean_base::sync::scope(|s| {
-            let (says, hears) = std::sync::mpsc::channel();
-            let run = &run;
-            s.spawn(move || says.send(run.take().is_none()));
-            let found_none = hears.recv_timeout(Duration::from_secs(60));
-            // (whoever still waits goes on now)
-            drop(looks);
-            assert_eq!(found_none, Ok(true));
-        });
+        // (it would never come back)
+        assert!(run.take(&mut AtIt::new(&run)).is_none());
+        drop(looks);
+    }
+
+    /// spec 014 FR28: whoever finds only declarations that were put off, and room for none, sleeps until somebody is through, and is woken then. So a run comes to its end
+    /// and each declaration is checked once, whoever is how far. (The proof is proofs/LooksBeforeItTakes.lean. One that isn't woken sleeps for good, and so does this test.)
+    /// And he keeps his place, so that nobody else comes for it: there are never more threads than the run was given, each with a worker's memory. (kernel-perf, Dec 30, 2026: 524
+    /// for 64, and 42 GiB for 12.)
+    #[test]
+    fn whoever_waits_for_room_is_woken() {
+        const ALL: usize = 60;
+        const GIVEN: usize = 4;
+        let (at_it, most) = (AtomicUsize::new(0), AtomicUsize::new(0));
+        let store = Names::new_store().freeze();
+        let env = Env::new();
+        let opts = CheckOptions {
+            only: Some((0..ALL).collect()),
+            ..CheckOptions::default()
+        };
+        for round in 0..400 {
+            let mut run = Run::new(&store, &env, &[], &opts);
+            // (room for one at a time or two, by what each had reached)
+            let gate = Arc::new(HeavyGate::new(100));
+            run.gate = Some(gate.clone());
+            let checked: Vec<_> = (0..ALL).map(|_| AtomicUsize::new(0)).collect();
+            let check = |items: &mut desks::Given<'_>| {
+                most.fetch_max(at_it.fetch_add(1, SeqCst) + 1, SeqCst);
+                let mut own = AtIt::new(&run);
+                for _ in items {
+                    while let Some((k, reserved)) = run.take(&mut own) {
+                        // (long enough for others to come, some longer than others)
+                        (0..(k + round) * 97 % 5000).for_each(|_| std::hint::spin_loop());
+                        let is_put_off = reserved.is_none() && k % 3 != round % 3;
+                        if is_put_off {
+                            run.put_off.write().unwrap().insert(k, 20 + k % 40);
+                        } else {
+                            let its = checked.get(k).expect("one of them");
+                            its.fetch_add(1, Relaxed);
+                        }
+                        own.its.at.store(NONE, SeqCst);
+                        if let Some(bytes) = reserved {
+                            gate.release(k, bytes);
+                        }
+                        own.is_through = true;
+                        if !is_put_off {
+                            break;
+                        }
+                    }
+                }
+                at_it.fetch_sub(1, SeqCst);
+            };
+            slean_test_env::on_threads(GIVEN, || {
+                desks::each_by(desks::Kind::default(), ALL, check)
+            });
+            let checked: Vec<_> = checked.into_iter().map(AtomicUsize::into_inner).collect();
+            assert_eq!(checked, [1; ALL], "{round}");
+        }
+        let most = most.into_inner();
+        assert!((2..=GIVEN).contains(&most), "{most} at once");
     }
 
     /// spec 014 FR81: two checks of one declaration disagree only when both decided, one

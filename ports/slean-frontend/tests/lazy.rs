@@ -23,8 +23,7 @@ fn only_the_targets_constants_are_decoded_before_the_checks() {
         return;
     };
     let target: Name = name!("Init.Data.List.Lemmas").into();
-    let c =
-        slean_frontend::leanchecker::fast::check(&[lib], &[target], false, 4).expect("accepted");
+    let c = slean_frontend::leanchecker::fast::check(&[lib], &[target], false).expect("accepted");
     assert!(c.records > 100, "{c:?}");
     assert!(c.decoded.0 * 4 < c.decoded.1, "{c:?}");
 }
@@ -44,7 +43,6 @@ fn a_closure_a_package_pack_holds_is_read_from_its_rows() {
         std::slice::from_ref(&lib),
         &[target.clone()],
         true,
-        4,
     )
     .expect("accepted from the .olean files");
     // The package pack of the target's closure, alone in its directory.
@@ -66,7 +64,7 @@ fn a_closure_a_package_pack_holds_is_read_from_its_rows() {
     std::fs::create_dir_all(dir.join("Init")).expect("the pack's directory");
     std::fs::write(dir.join("core.slean"), package).expect("the package pack");
     let from_pack =
-        slean_frontend::leanchecker::fast::check(std::slice::from_ref(&dir), &[target], true, 4);
+        slean_frontend::leanchecker::fast::check(std::slice::from_ref(&dir), &[target], true);
     let _ = std::fs::remove_dir_all(&dir);
     let from_pack = from_pack.expect("accepted from the package pack");
     assert_eq!(from_pack.modules, from_files.modules, "{from_pack:?}");
@@ -161,14 +159,12 @@ fn a_closure_several_packs_hold_is_read_from_their_rows() {
             std::slice::from_ref(&lib),
             &[target.clone()],
             fresh,
-            4,
         )
         .expect("accepted from the .olean files");
         let from_packs = slean_frontend::leanchecker::fast::check(
             std::slice::from_ref(&dir),
             &[target.clone()],
             fresh,
-            4,
         );
         let from_packs = match from_packs {
             Ok(c) => c,
@@ -220,14 +216,12 @@ fn a_closure_of_modules_own_packs_is_read_from_all_of_them() {
             std::slice::from_ref(&lib),
             &[target.clone()],
             fresh,
-            4,
         )
         .expect("accepted from the .olean files");
         let from_packs = slean_frontend::leanchecker::fast::check(
             std::slice::from_ref(&dir),
             &[target.clone()],
             fresh,
-            4,
         );
         let from_packs = match from_packs {
             Ok(c) => c,
@@ -270,7 +264,7 @@ fn what_is_wrong_with_a_target_is_never_left_to_the_replay() {
     };
     let said = |fresh| {
         let target = name!("Init.Coe").into();
-        match check(std::slice::from_ref(&dir), &[target], fresh, 4) {
+        match check(std::slice::from_ref(&dir), &[target], fresh) {
             Ok(_) => "accepted",
             Err(No::Unknown(_)) => "the replay's",
             Err(No::Refused { .. }) => "refused",
@@ -466,7 +460,7 @@ impl Made {
             assert!(self.modules.iter().any(|x| x == m), "{m} isn't held");
         }
         let names: Vec<Name> = targets.iter().map(Made::name).collect();
-        let said = self.held.each_ref().map(|at| check(at, &names, fresh, 4));
+        let said = self.held.each_ref().map(|at| check(at, &names, fresh));
         let why = said.each_ref().map(|said| said.as_ref().err());
         // (shown where the test fails)
         println!("{targets:?}, fresh {fresh}: {why:?}");
@@ -1022,7 +1016,7 @@ fn no_yes_rests_on_a_wrong_row_of_an_import() {
     assert_eq!(made.official("leanchecker", &["T"]), (true, String::new()));
     let own = &made.held[1];
     let target = [Made::name(&"T")];
-    let says = || slean_frontend::leanchecker::fast::check(own, &target, false, 4);
+    let says = || slean_frontend::leanchecker::fast::check(own, &target, false);
     says().expect("accepted");
     let at = own[0].join("A.slean");
     let whole = std::fs::read(&at).expect("the import's pack");
@@ -1079,7 +1073,7 @@ fn a_pack_finds_by_a_name_what_it_has() {
     let at = dir.join("core.slean");
     let says = |bytes: Vec<u8>, fresh| {
         std::fs::write(&at, slean_pack::write::sealed_again(bytes)).expect("the pack");
-        let said = check(std::slice::from_ref(&dir), &target, fresh, 4);
+        let said = check(std::slice::from_ref(&dir), &target, fresh);
         said.map(|_| ()).map_err(|no| format!("{no:?}"))
     };
     let pack = slean_pack::raw::Pack::of_bytes(package.clone()).expect("a pack");
@@ -1393,7 +1387,7 @@ fn what_a_module_says_of_its_constants_follows_from_them() {
             std::fs::copy(made.dir.join(&code), apart.join(&code)).expect("a file");
         }
         let at = vec![apart.clone(), made.stock.join("lib/lean")];
-        let said = slean_frontend::leanchecker::fast::check(&at, &[name], false, 4);
+        let said = slean_frontend::leanchecker::fast::check(&at, &[name], false);
         assert_eq!(said.is_ok(), is_right, "{m}: {:?}", said.err());
     }
     for m in ["FNone", "FKind", "OverOdd"] {

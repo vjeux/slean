@@ -70,7 +70,7 @@ What was found right follows from what it names (`Follows`): that's the kernel's
 | `Fit.right`: of which declarations a run says nothing | `engines/slean-kernel/src/nbe/run.rs` `Run::not_said` | `e901e43f` |
 | `Fit.right`: which proofs Lean's replay passes over, so that its yes is none for them | `ports/slean-frontend/src/leanchecker/lists.rs` `check` | `adbba031` |
 | the same: which of these a check found right | `ports/slean-frontend/src/leanchecker/fast.rs` `take_right` | `fa076b17` |
-| the same: where one is left, the module is refused, and of several that were checked at once each by itself | `ports/slean-frontend/src/leanchecker/fast.rs` `check` | `334ca716` |
+| the same: where one is left, the module is refused, and of several that were checked at once each by itself | `ports/slean-frontend/src/leanchecker/fast.rs` `check` | `3b92e842` |
 | `Fit.block`, `Fit.behind` | `ports/slean-frontend/src/leanchecker/lists.rs` `Walk::without_order` | `696d3cce` |
 | the constants that a term names, in `Expr.getUsedConstants`' order: `Loop` over a store's terms | `engines/slean-term/src/rests_on.rs` `used_constants` | `844085b6` |
 | the same over a proof's rows in a pack | `ports/slean-frontend/src/leanchecker/pack.rs` `Rows::named_in_proof` | `9b64775e` |

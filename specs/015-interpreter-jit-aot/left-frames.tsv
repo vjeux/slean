@@ -105,7 +105,7 @@ slean-ir	interp	CURRENT	thread-local	noted	put back
 slean-ir	interp	EVALUATION	thread-local	noted	put back
 slean-ir	interp	LEFT_WITH	thread-local	undone	the error that the evaluation is left with, taken where it is caught
 slean-kernel	nbe::heavy	Claim	drop	apart	around slean's own work: making objects, compiling, checking, starting up
-slean-kernel	nbe::run	Checking	drop	apart	around slean's own work: making objects, compiling, checking, starting up
+slean-kernel	nbe::run	AtIt	drop	apart	around slean's own work: making objects, compiling, checking, starting up
 slean-kernel	walk	Memo	drop	memory	a scratch table, which goes back to its thread's pool or is freed
 slean-kernel	walk	Seen	drop	memory	a scratch table, which goes back to its thread's pool or is freed
 slean-kernel	walk::(ExprId,ExprId)::with_pool	POOL	thread-local	memory	empty tables or a buffer for the next call, which makes others where they are gone

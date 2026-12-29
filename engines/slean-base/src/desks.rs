@@ -16,7 +16,7 @@
 //!
 //! **How a place moves over:**
 //! 1. Threads that take the next index: `each(n, |i| …)`; the results come in order. With something of each thread's own (a decoder, a buffer):
-//!    `each_with(n, init, |own, i| …)`, which goes when its thread is done. Items may be tiny.
+//!    `each_with(n, init, |own, i| …)`, which goes when its thread is done. Items may be tiny. (Where that borrows from something else of the thread's own: [`each_by`].)
 //! 2. Two halves: `both(a, b)`, in a recursion as well. (A call costs 1 to 1.5 µs, by `what_a_call_costs` below; an item 6 to 20 ns. Where halves get smaller than
 //!    that, the recursion does them by itself.)
 //! 3. A thread that's started early and joined later: `let x = later(kind, f); … x.get()`. Dropped, it's done once somebody is free, and holds up nobody.
@@ -2871,9 +2871,9 @@ pub fn each_of<S, R: Send>(
     }
     // The results that a thread has made, as runs of items that lie one after the other, each by its first.
     let runs: Mutex<Vec<(usize, Vec<R>)>> = Mutex::default();
-    let gets = |items: &Items| {
+    each_by(kind, n, |items| {
         let (mut state, mut got) = (None, Vec::<(usize, Vec<R>)>::new());
-        while let Some(i) = items.next() {
+        for i in items {
             let r = f(state.get_or_insert_with(&init), i);
             match got.last_mut() {
                 Some((first, run)) if *first + run.len() == i => run.push(r),
@@ -2882,8 +2882,7 @@ pub fn each_of<S, R: Send>(
         }
         drop(state);
         lock(&runs).append(&mut got);
-    };
-    all_of(n, kind, Out::Range, &gets, || ());
+    });
     let mut runs = runs.into_inner().unwrap_or_else(PoisonError::into_inner);
     // order: each run begins at another item
     runs.sort_unstable_by_key(|(first, _)| *first);
@@ -2893,6 +2892,36 @@ pub fn each_of<S, R: Send>(
     runs.for_each(|(_, mut run)| all.append(&mut run));
     assert_eq!(all.len(), n, "each item is done once");
     all
+}
+
+/// The items of [`each_by`] that one thread is given.
+pub struct Given<'a> {
+    items: &'a Items,
+    is_over: bool,
+}
+
+impl Iterator for Given<'_> {
+    type Item = usize;
+
+    #[inline]
+    fn next(&mut self) -> Option<usize> {
+        // (a thread that heard once that there's none leaves, also where one comes after that)
+        let i = (!self.is_over).then(|| self.items.next()).flatten();
+        self.is_over = i.is_none();
+        i
+    }
+}
+
+/// [`each_of`], for whoever keeps something from one item to the next that no value can hold, as it borrows from what lies beside it on his stack: `f` runs once on each thread that
+/// comes, and does those that it's given, for as long as there are any for it. It does all of them, since nobody else does.
+pub fn each_by(kind: Kind, n: usize, f: impl Fn(&mut Given<'_>) + Sync) {
+    let gets = |items: &Items| {
+        let is_over = false;
+        let mut given = Given { items, is_over };
+        f(&mut given);
+        assert!(given.is_over, "whoever is given items does all of them");
+    };
+    all_of(n, kind, Out::Range, &gets, || ());
 }
 
 /// `n` steps, each done once: step `i` by `f(own, i)`, once all that `needs(i)` names are over; those have lower numbers. Of those that can begin the lowest comes
@@ -3526,6 +3555,19 @@ mod tests {
         for l in left {
             assert!((900 << 20..=1 << 30).contains(&l), "{l}");
         }
+    }
+
+    /// spec 010 FR116: whoever is given items does all of them. One who left some would leave them to nobody, and whoever waits for them would wait for good: so that ends in a panic.
+    #[test]
+    fn who_is_given_items_does_all_of_them() {
+        let done = AtomicUsize::new(0);
+        let kind = Kind::default();
+        each_by(kind, 1000, |items| {
+            _ = done.fetch_add(items.count(), Ordering::Relaxed)
+        });
+        assert_eq!(done.into_inner(), 1000);
+        let leaves = |items: &mut Given<'_>| assert!(items.next().is_some());
+        assert!(catch_unwind(|| each_by(kind, 3, leaves)).is_err());
     }
 
     /// What a call costs, for the head of this file: `cargo test --release -p slean-base what_a_call_costs -- --ignored --nocapture`.

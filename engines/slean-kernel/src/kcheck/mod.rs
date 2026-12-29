@@ -51,8 +51,6 @@ pub fn store_digest(store: &slean_term::Frozen) -> u64 {
 /// How an export file is read and checked ([`read_export`], [`check_export`]).
 #[derive(Clone, Debug, Default)]
 pub struct Run {
-    /// The kernel's workers.
-    pub threads: usize,
     /// The read's and the check's times on standard error.
     pub stats: bool,
     /// The store's digest on standard error (`--digest`, spec 014 FR5).
@@ -103,11 +101,9 @@ pub fn check_export(
     only: Option<Vec<usize>>,
 ) -> Result<usize, crate::CheckError> {
     use slean_term::Terms as _;
-    let threads = run.threads.max(1);
     let (store, decls) = (&export.store, &export.decls);
     let t1 = std::time::Instant::now();
     let opts = crate::CheckOptions {
-        threads,
         only,
         slowest: run.slowest,
         progress: run.progress,
@@ -123,7 +119,7 @@ pub fn check_export(
     );
     if run.stats {
         eprintln!(
-            "checked in {:.2?} on {} of {threads} workers",
+            "checked in {:.2?} by {} threads",
             t1.elapsed(),
             report.workers
         );
@@ -215,7 +211,6 @@ fn run() -> Result<i32, String> {
     // (spec 010 FR58)
     slean_base::concurrency::set_budget(threads);
     let run = Run {
-        threads,
         stats,
         digest,
         read_only,
