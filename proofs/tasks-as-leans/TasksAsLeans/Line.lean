@@ -74,7 +74,7 @@ The functions that this is about, as they were when it was last read against the
 | `Act.phase` | `engines/slean-rt-core/src/task.rs` `TaskManager::get_task_state` | `4ac92d8e` |
 | `Act.phase`, `Act.drop`: `locked` | `engines/slean-rt-core/src/task.rs` `TaskManager::owes` | `a0fbc4e2` |
 | `Act.phase`, `Act.drop`: `locked` | `engines/slean-rt-core/src/task.rs` `TaskManager::see_ends_through` | `7e12d7f8` |
-| `Act.cancel` | `engines/slean-rt-core/src/task.rs` `Borrowed::io_cancel_core` | `1c6f56aa` |
+| `Act.cancel` | `engines/slean-rt-core/src/task.rs` `Borrowed::io_cancel_core` | `007c4c95` |
 | `Act.cancel` | `engines/slean-rt-core/src/task.rs` `TaskManager::cancel` | `fb4770fb` |
 | `Act.canceled` | `engines/slean-rt-core/src/task.rs` `lean_io_check_canceled_core` | `ba2800f0` |
 | `Act.canceled`: `shut` | `engines/slean-rt-core/src/task.rs` `TaskManager::shutting_down` | `0910c5cf` |

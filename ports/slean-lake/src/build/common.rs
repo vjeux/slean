@@ -29,6 +29,7 @@ use lean_types::lean::data::json::basic::{Json, JsonApi as _, JsonView};
 use lean_types::lean_std::data::tree_map::raw::basic::Raw;
 use lean_types::{Boxed, Option as LOption, Prod};
 use slean_base::json::P;
+use slean_base::sync::{Arc, Mutex};
 use slean_lean::data::data::json::{jarr, jstr};
 use std::env::consts::{DLL_EXTENSION, EXE_EXTENSION};
 
@@ -736,7 +737,7 @@ pub(crate) fn write_metadata_by(p: FilePath, data: Obj, made: bool) -> Result<()
         true => slean_base::made::signed(&text),
         false => text,
     };
-    slean_init::system::init::system::io::write_file(&p, &LString::new(&text)).map(|_| ())
+    crate::util::io::write_text(&p, &LString::new(&text))
 }
 
 /// `Lake.writeFetchTrace path inputHash outputs`.
@@ -836,7 +837,7 @@ pub fn write_file_hash(file: FilePath, hash: u64) -> Result<(), IoError> {
     }
     let _again = slean_rt::runs::repeatable();
     create_parent_dirs(hf.clone())?;
-    slean_init::system::init::system::io::write_file(&hf, &text).map(|_| ())
+    crate::util::io::write_text(&hf, &text)
 }
 
 /// `Lake.cacheFileHash file text`.
@@ -1086,11 +1087,16 @@ pub fn compute_artifact(
 /// one that lacks a library (spec 031 FR126).
 #[lean_obj::lean_export("Lake.restoreArtifact", world, boxed)]
 pub fn restore_artifact(file: FilePath, art: Obj, exe: bool, log: Obj) -> Obj {
+    restored(file, art, exe, false, log)
+}
+
+/// [`restore_artifact`], in the place of one that's there, too, if it's to be put there `anew`: that one stays until then (spec 017 FR77).
+fn restored(file: FilePath, art: Obj, exe: bool, anew: bool, log: Obj) -> Obj {
     let _again = slean_rt::runs::repeatable();
     let mut log = Log::of(log);
     let r = (|| {
         let art_path = FilePath::cast_ref(field(&art, 1)).clone();
-        if !crate::util::io::on_disk(&needed_file(&file, exe)) {
+        if anew || !crate::util::io::on_disk(&needed_file(&file, exe)) {
             log.push(
                 TRACE,
                 &format!("found artifact in cache: {}", path_string(&art_path)),
@@ -1098,9 +1104,11 @@ pub fn restore_artifact(file: FilePath, art: Obj, exe: bool, log: Obj) -> Obj {
             log.io(create_parent_dirs(file.clone()))?;
             if exe {
                 log.io(copy_shims(&art_path, &file))?;
-                log.io(crate::util::io::remove_file_if_exists(&file))?;
             }
-            match lean_types::externs::init::system::io::hard_link(&art_path, &file) {
+            let at = std::path::PathBuf::from(path_string(&file));
+            let beside = slean_base::replace::beside(&at);
+            let part = path(&beside.to_string_lossy());
+            match lean_types::externs::init::system::io::hard_link(&art_path, &part) {
                 Err(e) => {
                     let msg = slean_init::system::init::system::io_error::to_string(e);
                     log.push(
@@ -1110,14 +1118,20 @@ pub fn restore_artifact(file: FilePath, art: Obj, exe: bool, log: Obj) -> Obj {
                             msg.as_str()
                         ),
                     );
-                    log.io(copy_whole(&art_path, &file, |f| set_read_only(f, exe)))?;
+                    log.io(copy_whole(&art_path, &part, |f| set_read_only(f, exe)))?;
                 }
                 Ok(_) => {
                     if exe {
-                        log.io(set_read_only(&file, exe))?;
+                        log.io(set_read_only(&part, exe))?;
                     }
                 }
             }
+            crate::plan::obs::mutate("rename", &at);
+            let put = slean_base::replace::place(&beside, &at);
+            // (a link to the very file that's there is left where it is)
+            let _ = std::fs::remove_file(&beside);
+            let why = |e| IoError::user_error(LString::new(&format!("{}: {e}", at.display())));
+            log.io(put.map_err(why))?;
             log.push(
                 TRACE,
                 &format!("restored artifact from cache to: {}", path_string(&file)),
@@ -2072,9 +2086,29 @@ pub(crate) fn compute_artifact_in(
     Ok(artifact(descr, p.clone(), p.to_string().clone(), mtime))
 }
 
+/// `removeFileIfExists file; build`: `build` finds no file there. One of before stays all the same until `build` could see it, or has put the new one in its place (spec 017
+/// FR77, [`slean_base::goes`]): another `lake` may be about to read it. (Stock Lake takes it away first. Of two builds of one project at once, beside others on a full
+/// machine, 21 of 240 ended with a linker that found no archive, or an object that was gone once it was built, Dec 29.)
+fn made_anew(m: &mut JobM<'_>, file: &FilePath, build: &Obj) -> Result<Obj, Failed> {
+    let refused = Arc::new(Mutex::new(None));
+    let (gone, says) = (lean_obj::Shared::new(file.clone()), refused.clone());
+    let remove = move || {
+        let e = remove_file_if_exists(gone.get()).err();
+        *says.lock().unwrap_or_else(|e| e.into_inner()) = e.map(lean_obj::Shared::new);
+    };
+    let at = std::path::PathBuf::from(path_string(file));
+    let made = slean_base::goes::gone_for(&at, remove, || m.run(build));
+    // (one that can't be taken away is an error, as where that's done first)
+    let refused = refused.lock().unwrap_or_else(|e| e.into_inner()).take();
+    match refused {
+        Some(e) => m.log.io(Err(e.get().clone())),
+        None => made,
+    }
+}
+
 /// The file `file` as an artifact, built by `build` unless its trace `trace_file` says it is up to
-/// date with `dep_trace` (under `--old`, unless it is newer than `old`). One that stands there is removed
-/// first, as `buildArtifactUnlessUpToDate` does: stock Lake may have restored it as a link to a file of
+/// date with `dep_trace` (under `--old`, unless it is newer than `old`). One that stands there goes
+/// ([`made_anew`]), as `buildArtifactUnlessUpToDate` has it: stock Lake may have restored it as a link to a file of
 /// its cache, which nobody but root may write, and root writes every project's. A file built has its hash
 /// taken anew, before that trace is written: the one recorded beside it is of the file it replaces,
 /// whoever built that one (stock Lake's object of the module, from its C: with its `.hash` still
@@ -2098,8 +2132,7 @@ pub(crate) fn build_file_artifact_in(
         let store = Store::cast_ref(&args[3]);
         let mut m = JobM::of(&args[0], pkg, &args[2], store, &args[4], args[5].clone());
         let r = (|| {
-            m.log.io(remove_file_if_exists(built.get()))?;
-            m.run(build.get())?;
+            made_anew(&mut m, built.get(), build.get())?;
             m.log.io(cache_file_hash(built.get().clone(), false))?;
             Ok(Obj::boxed(0))
         })();
@@ -2227,8 +2260,7 @@ pub(crate) fn build_artifact_in(
             let store = Store::cast_ref(&args[3]);
             let mut m = JobM::of(&args[0], pkg, &args[2], store, &args[4], args[5].clone());
             let r = (|| {
-                m.log.io(crate::util::io::remove_file_if_exists(f.get()))?;
-                m.run(b.get())?;
+                made_anew(&mut m, f.get(), b.get())?;
                 m.log.io(clear_file_hash(f.get().clone()))?;
                 compute_artifact_in(&mut m, f.get(), e.get(), text)
             })();
@@ -2293,18 +2325,27 @@ pub(crate) fn build_artifact_in(
         let Some(art) = art else {
             return Ok(None);
         };
-        if !replay_cached_in(m, input_hash, &saved) {
-            m.log.io(crate::util::io::remove_file_if_exists(file))?;
-            let descr = crate::config::artifact::artifact_descr_to_json(field(&art, 0).clone());
+        let anew = !replay_cached_in(m, input_hash, &saved);
+        let descr = crate::config::artifact::artifact_descr_to_json(field(&art, 0).clone());
+        if anew {
+            // (the trace vouches for the file: it goes before that changes, and comes behind it. Stock Lake takes the file away, writes the trace and puts the other one there.)
+            m.log.io(remove_file_if_exists(&trace_file))?;
+            if !restore {
+                m.log.io(remove_file_if_exists(file))?;
+            }
+        }
+        let art = match restore {
+            true => {
+                let r = restored(file.clone(), art, exe, anew, m.log.take());
+                m.log.adopt(r)?
+            }
+            false => art,
+        };
+        if anew {
             m.log
                 .io(write_fetch_trace(trace_file.clone(), input_hash, descr))?;
         }
-        if restore {
-            let r = restore_artifact(file.clone(), art, exe, m.log.take());
-            Ok(Some(m.log.adopt(r)?))
-        } else {
-            Ok(Some(art))
-        }
+        Ok(Some(art))
     };
     let art = if artifact_cache_enabled(m, &pkg, false) {
         use lean_types::containers::BoxedApi;

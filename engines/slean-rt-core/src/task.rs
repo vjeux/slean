@@ -3453,6 +3453,8 @@ unsafe fn set_task_header(o: *mut lean_object) {
 
 unsafe fn alloc_task(c: lean_obj_arg, prio: u32, keep_alive: bool) -> *mut lean_task_object {
     slean_base::step::spoils("a task");
+    // (what it does may look, whatever its thread)
+    slean_base::goes::now();
     // SAFETY: T4: a fresh task cell, its fields written before it is shared; the owned closure,
     // marked multi-threaded (workers run it), moves into its fresh imp.
     unsafe {
@@ -4215,6 +4217,8 @@ impl<'a> Borrowed<'a> {
     /// [`lean_io_cancel_core`] (spec 003 FR19): a task not yet finished is canceled.
     #[inline(always)]
     pub(crate) fn io_cancel_core(self) {
+        // (the task may look once it's told)
+        slean_base::goes::now();
         // SAFETY: T3: a borrowed task (the frame's contract), whose value is read atomically;
         // `cancel` takes the lock.
         unsafe {
@@ -4303,6 +4307,8 @@ pub fn lean_io_wait_any_core(task_list: Borrowed<'_>) -> Borrowed<'_> {
 
 #[abi(frame)]
 pub fn lean_io_promise_resolve(value: Owned, promise: Borrowed<'_>) -> Owned {
+    // (a task that waits for it may look)
+    slean_base::goes::now();
     // SAFETY: a live promise (the function's Lean signature), which keeps its task.
     let task = unsafe {
         let task = (*lean_to_promise(promise.obj())).m_result as *mut lean_object;

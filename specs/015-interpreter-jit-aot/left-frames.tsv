@@ -23,6 +23,7 @@ slean-os	lend	Back	drop	refused	the thread lends its frames to others (`slean_os
 slean-os	lend	In	drop	refused	inside of a piece of work, which counts as holding something
 slean-os	lend	Lends	drop	refused	the thread lends its frames to others (`slean_os::lend::lent_above`)
 slean-base	fsgate	Closed	drop	apart	around a whole run, or a wait
+slean-base	goes	Goes	drop	noted	the thread-local that has it is put back, and the file goes with it
 slean-base	imported	Asked	drop	apart	around slean's own work with files
 slean-base	json	Tree	drop	memory	what is in the value, one after another
 slean-base	regions	Kept	drop	memory	a cache, or what one keeps
@@ -61,6 +62,8 @@ slean-base	desks	WORKS	thread-local	undone	a wait puts it back (`rests`)
 slean-base	numbers	CALLED	thread-local	thread	taken by the very next function that begins in the form that a closure has, whichever it is: nothing of a user's runs before that
 slean-os	lend	LENDS_AT	thread-local	refused	what the thread holds or lends: compared with where the evaluation began
 slean-base	fsgate	EXEMPT	thread-local	noted	put back
+slean-base	goes	FILE	thread-local	noted	put back
+slean-base	goes	APART	thread-local	noted	put back
 slean-base	panic	CATCHING	thread-local	noted	put back
 slean-base	panic	SHELL	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-base	panic	SINK	thread-local	thread	a count, a statistic, or what holds for the whole thread

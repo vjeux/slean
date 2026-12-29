@@ -52,7 +52,7 @@ const BEFORE: [Before; 3] = [
             ("unlink", "A.trace"),
             ("rename", "A.olean"),
             // (the module's files are all there then, and their trace isn't)
-            ("openat", "A.trace"),
+            ("rename", "A.trace"),
         ],
     },
 ];

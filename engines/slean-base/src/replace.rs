@@ -74,6 +74,16 @@ pub fn is_beside(part: &Path, path: &Path) -> bool {
 /// Puts at `path` what was made whole under another name on the same file system: a file or a link in place of the one
 /// there, or a directory where there's none, or an empty one.
 pub fn place(made: &Path, path: &Path) -> io::Result<()> {
+    // (Windows leaves one there that nobody may write, as what comes from Lake's cache is, where the others replace it)
+    #[cfg(windows)]
+    if let Ok(there) = std::fs::symlink_metadata(path)
+        && there.is_file()
+        && there.permissions().readonly()
+    {
+        let mut may = there.permissions();
+        may.set_readonly(false);
+        std::fs::set_permissions(path, may)?;
+    }
     std::fs::rename(made, path)
 }
 
@@ -201,6 +211,14 @@ pub fn replace_file(path: &Path, bytes: &[u8]) -> io::Result<()> {
     new.put()
 }
 
+/// [`place`], where the system may refuse to: Windows lets nobody replace a library that a program runs with. One that stands there with the same bytes, as another build
+/// has made it, is as good, and stays.
+pub fn place_or_same(made: &Path, path: &Path) -> io::Result<()> {
+    let bytes = |file: &Path| std::fs::read(file).ok();
+    let is_same = || bytes(made).is_some_and(|new| bytes(path) == Some(new));
+    place(made, path).or_else(|e| is_same().then_some(()).ok_or(e))
+}
+
 /// The file `made` put at `path` ([`replace_file`]), unless one with the same bytes stands there, which stays: Windows lets nobody replace
 /// a library that a program runs with.
 pub fn replace_other(made: &Path, path: &Path) -> io::Result<()> {
@@ -259,6 +277,45 @@ mod tests {
         }
     }
 
+    /// What `f` gives while a program has `path` loaded: nobody may replace it.
+    #[cfg(windows)]
+    fn in_use<T>(path: &std::path::Path, f: impl FnOnce() -> T) -> T {
+        use std::os::windows::fs::OpenOptionsExt as _;
+        let mut open = std::fs::File::options();
+        let _loaded = open.read(true).share_mode(1).open(path).unwrap();
+        f()
+    }
+
+    /// The same: here only its directory can refuse it.
+    #[cfg(unix)]
+    fn in_use<T>(path: &std::path::Path, f: impl FnOnce() -> T) -> T {
+        use std::os::unix::fs::PermissionsExt as _;
+        let dir = path.parent().unwrap();
+        let may = |mode| std::fs::set_permissions(dir, std::fs::Permissions::from_mode(mode));
+        may(0o555).unwrap();
+        let r = f();
+        may(0o755).unwrap();
+        r
+    }
+
+    /// spec 017 FR77: a file that nobody may replace, as Windows has it of a library that's loaded, is as good as the new one where that has the same bytes, and only there.
+    #[test]
+    fn a_file_that_cant_be_replaced_is_as_good_if_its_the_same() {
+        let d = std::env::temp_dir().join(format!("slean-in-use-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let (made, path) = (d.join("made"), d.join("there"));
+        for (there, new, is_right) in [("one", "one", true), ("one", "two", false)] {
+            std::fs::write(&path, there).unwrap();
+            std::fs::write(&made, new).unwrap();
+            let put = in_use(&path, || super::place_or_same(&made, &path));
+            let is_root = put.is_ok() && !made.exists();
+            assert!(is_root || put.is_ok() == is_right, "{put:?}");
+            let now = std::fs::read_to_string(&path).unwrap();
+            assert_eq!(now, if is_root { new } else { there });
+        }
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
     /// spec 035 FR10: a file stays the one that it is where one with the same bytes is to take its place, and goes where another is.
     #[test]
     fn a_file_with_the_same_bytes_stays() {
@@ -276,6 +333,19 @@ mod tests {
         assert!(id() != first);
         assert_eq!(std::fs::read(&path).unwrap(), b"two");
         std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// spec 017 FR77: a file that nobody may write is replaced as any other, on every system: what's restored from Lake's cache is one.
+    #[test]
+    fn a_file_that_nobody_may_write_is_replaced() {
+        let file = std::env::temp_dir().join(format!("slean-no-writer-{}", std::process::id()));
+        super::replace_file(&file, b"one").unwrap();
+        let mut may = std::fs::metadata(&file).unwrap().permissions();
+        may.set_readonly(true);
+        std::fs::set_permissions(&file, may).unwrap();
+        super::replace_file(&file, b"two").unwrap();
+        assert_eq!(std::fs::read(&file).unwrap(), b"two");
+        std::fs::remove_file(&file).unwrap();
     }
 
     /// spec 031 FR131: a file whose name is as long as a disk takes is replaced, one with letters of several

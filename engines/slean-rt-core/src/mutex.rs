@@ -104,6 +104,8 @@ where
     L: Default + Send + Sync + 'static,
     Made<L>: External,
 {
+    // (whoever waits for it may look)
+    slean_base::goes::now();
     let made: &Made<L> = o.external().expect("an object of Std.Sync's");
     if !made.global || !session::bound() {
         return f(&made.lock);

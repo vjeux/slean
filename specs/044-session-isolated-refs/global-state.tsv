@@ -12,7 +12,7 @@ slean-base	made::number	OURS	once	immutable	the hash of lines compiled in (spec 
 slean-base	made::trace_start	START	once	immutable	words with the hash of lines compiled in (spec 017 FR73)
 slean-base	natives	GENERATION	atomic	process	how many times the process's native libraries changed, which caches follow, right for every session
 slean-base	natives	INITIALIZED	lock	process	whose initializers of slean's library ran in this program, which is linked with it (spec 035 FR33): each runs once for the whole process, whatever session asks
-slean-base	natives	LIBRARIES	lock	process	what the file of each library this process loaded was when it loaded it (spec 043 FR10): the libraries are the process's, whichever run asked for them
+slean-base	natives	LIBRARIES	lock	process	what the file of each library this process loaded was when it loaded it (spec 043 FR10), and which files of Lake's go before the next one (spec 017 FR77): the libraries are the process's, whichever run asked for them
 slean-base	numbers	CALLED	thread-local	thread	the address of the function that this thread is about to call, whose caller asks by himself about what it says (spec 043 FR38): taken by the very next one that begins in the form that a closure has
 slean-base	numbers	NOTES	once	immutable	registered once when the process begins to record, the same functions whatever ran before (spec 043 FR38)
 slean-base	observe	HOOK	once	immutable	registered once at start-up, before any session: the same whatever ran before
@@ -2619,6 +2619,9 @@ slean-rt-core	uv::timer	CLASS	once	immutable	an external class, registered once:
 slean-rt-core	uv::udp	CLASS	once	immutable	an external class, registered once: the same descriptor whatever ran before
 slean-term	store	HOLE	static	immutable	constant data, no interior mutability
 slean-base	fsgate	EXEMPT	thread-local	thread	a flag of this thread, set and cleared around its own work: the install's own work, which never waits (exempt)
+slean-base	goes	COUNT	atomic	process	how many these are: while there are none, no thread asks for its own; each thread counts its file before it has it
+slean-base	goes	FILE	thread-local	thread	the file that the code on this thread makes again, and that is still there: set around that code, and none behind it (spec 017 FR77)
+slean-base	goes	APART	thread-local	thread	whether the code on this thread is Lake's own, which looks at other files alone: set for its call and put back after it
 slean-base	heartbeats	CELLS	thread-local	thread	how many cells Lean would have made of this thread's polynomials (spec 001 FR5), a part of its count of heartbeats: a number, set with that count
 slean-base	heartbeats	MADE	thread-local	thread	how many of this thread's numbers are objects in Lean (spec 001 FR5), a part of its count of heartbeats: a number, set with that count
 slean-kernel-lean	nbe_bridge	ACTIVE_META_KVT	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the Meta checker store's KVMap table while with_meta_checker runs)

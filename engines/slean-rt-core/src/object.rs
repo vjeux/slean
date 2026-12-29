@@ -2478,8 +2478,13 @@ pub fn lean_st_mk_ref(a: Owned) -> Owned {
 #[inline]
 unsafe fn reached(r: b_lean_obj_arg) {
     // SAFETY: the caller's contract.
-    if slean_base::step::now() != 0 && unsafe { ref_maybe_mt(r) } {
+    let is_shared = || unsafe { ref_maybe_mt(r) };
+    if slean_base::step::now() != 0 && is_shared() {
         slean_base::step::reaches(r as usize);
+    }
+    // (another thread may wait for what's put there, and look)
+    if slean_base::goes::is_one() && is_shared() {
+        slean_base::goes::now();
     }
 }
 
