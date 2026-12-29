@@ -44,7 +44,6 @@ systems	engines/slean-rt-core/src/os.rs	12
 systems	engines/slean-rt-core/src/own_pid.rs	2
 systems	engines/slean-rt-core/src/process.rs	20
 systems	engines/slean-rt-core/src/runs.rs	1
-systems	engines/slean-rt-core/src/second_stack.rs	1
 systems	engines/slean-rt-core/src/session.rs	17
 systems	engines/slean-rt-core/src/shell_args.rs	3
 systems	engines/slean-rt-core/src/stack_overflow.rs	23

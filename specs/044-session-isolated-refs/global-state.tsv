@@ -2585,10 +2585,10 @@ slean-rt-core	stop	HERE	thread-local	thread	the session bound to this thread, as
 slean-rt-core	stack_overflow	BEFORE_MAIN	static	immutable	a function that the system calls before `main`: it installs the handler of a stack overflow (spec 010 FR93)
 slean-rt-core	stack_overflow	STACK	thread-local	thread	where the stack is that this thread runs on, for the handler of its overflow (spec 010 FR65; spec 015 FR90: the second one while an evaluation runs on it)
 slean-rt-core	stack_overflow	DEEP_RECURSION	once	immutable	what Lean's interpreter says of a deep recursion, and how the handler asks which code that would interpret (spec 010 FR103): set as the process starts
-slean-rt-core	second_stack::switching::reservations_count	COUNT	once	immutable	whether the system counts memory that is only reserved, asked once
-slean-rt-core	second_stack::switching	FREE	thread-local	thread	the second stacks this thread has and uses for no evaluation now (spec 015 FR90): memory, no value
-slean-rt-core	second_stack::switching	INNERMOST	thread-local	thread	the evaluation running on this thread (spec 015 FR90): where on its first stack it began
-slean-rt-core	second_stack::switching	LEFT	lock	session-scoped	a SessionLocal: the stacks that errors left in the session, for as long as something of its may refer to them (spec 015 FR90)
+slean-rt-core	second_stack::imp::reservations_count	COUNT	once	immutable	whether the system counts memory that is only reserved, asked once
+slean-rt-core	second_stack	FREE	thread-local	thread	the second stacks this thread has and uses for no evaluation now (spec 015 FR90): memory, no value
+slean-rt-core	second_stack	INNERMOST	thread-local	thread	the evaluation running on this thread (spec 015 FR90): where on its first stack it began
+slean-rt-core	second_stack	LEFT	lock	session-scoped	a SessionLocal: the stacks that errors left in the session, for as long as something of its may refer to them (spec 015 FR90)
 slean-rt-core	states	FORMS	once	immutable	how each kind of state passes between its two forms, registered at start-up: the same functions whatever ran before
 slean-rt-core	task_context	CONTEXTS	lock	process	the contexts tasks captured, by task: each task carries its own
 slean-rt-core	task_context	HOOKS	once	immutable	registered once at start-up, before any session: the same whatever ran before
