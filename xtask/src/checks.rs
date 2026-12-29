@@ -244,10 +244,12 @@ pub(crate) const TABLE: Table = &[
         Full(Lean, 9, Release),
     ),
     // The proofs of 204 papers. (Their sources and Mathlib's cache are GitHub's: a machine without it takes them from
-    // another's work directory.)
+    // another's work directory. vjeux, Dec 28, 2026: "Can we chill on all the checks of big projects".)
     (
         "corpus run --tier papers --out-of-the-box --jobs 64 --slean {toolchain} --reference {stock}",
-        Full(Lean, 30, Release),
+        No(
+            "a build of one large project of other people's, 43 minutes where stock Lean's results are kept: run by hand",
+        ),
     ),
     // Public projects that showed a fault once, or have in them what neither Mathlib nor the tests have. (Stock Lean's results are
     // kept in the work directory, like the papers'. What a project needs and isn't there fails it, and so does one that builds nothing.)
@@ -3455,7 +3457,8 @@ pub(crate) mod tests {
         assert_eq!(run(&["lints"], true), Ok(()));
         let said = |only: &str, without| run(&["lints", only], without).unwrap_err();
         for (only, why) in [
-            ("corpus run --tier papers", "--release"),
+            ("corpus run --tier release", "--release"),
+            ("corpus run --tier papers", "run by hand"),
             ("oracle calls Init,Std,Lean", "85 minutes"),
             ("ide-smoke", "a landing"),
             ("abi-gen", "no check"),
