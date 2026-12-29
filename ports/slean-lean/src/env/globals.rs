@@ -674,6 +674,7 @@ pub fn core_resolve_get_open_decls_l(ctx: &Obj, _st: &Obj) -> Obj {
 /// `getCurrMacroScope := return (← read).currMacroScope`.
 #[lean_obj::lean_export("Lean.Core.instMonadQuotationCoreM._lam_0", world, boxed)]
 pub fn core_quot_get_curr_macro_scope_l(ctx: &Obj, _st: &Obj) -> Obj {
+    slean_base::step::spoils("the macro scope");
     core_ok(core_cold(ctx).curr_macro_scope().clone().into_obj())
 }
 /// `getContext := return (← read).quotContext`.

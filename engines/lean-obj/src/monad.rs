@@ -793,12 +793,22 @@ impl<T: Value> LeanRef<T> {
     /// `ST.Ref.get`: the value, with a new reference.
     #[inline]
     pub fn get(&self) -> T {
+        self.is_reached();
         self.cell.get()
+    }
+
+    /// A shared reference holds what others put there, which no list of a step's has (spec 027 FR75).
+    #[inline(always)]
+    fn is_reached(&self) {
+        if slean_base::step::now() != 0 && !self.cell.is_st() {
+            slean_base::step::reaches(self.cell.cell.addr());
+        }
     }
 
     /// `ST.Ref.set`.
     #[inline]
     pub fn set(&self, v: T) {
+        self.is_reached();
         self.cell.guard().set(v);
     }
 
@@ -806,6 +816,7 @@ impl<T: Value> LeanRef<T> {
     /// updates it in place when it is exclusive), then replaced by `f`'s result.
     #[inline]
     pub fn modify(&self, f: impl FnOnce(T) -> T) {
+        self.is_reached();
         self.cell.guard().update(f);
     }
 

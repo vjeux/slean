@@ -109,6 +109,10 @@ fn bin_search<'a>(es: &'a LArray<Obj>, k: &Name) -> Option<&'a Obj> {
 pub fn get_reducibility_status_core(env: &LeanEnvironment, n: &Name) -> ReducibilityStatus {
     use crate::env::environment::{IdMemo, id_memoized_read};
     use std::cell::{Cell, RefCell};
+    if slean_base::step::now() != 0 {
+        super::asked::reducibility(env, n);
+        return slean_base::step::beside(|| get_reducibility_status_core(env, n));
+    }
     thread_local! {
         static STATUS_MEMO: RefCell<IdMemo<Cell<(u64, ReducibilityStatus)>>> =
             const { RefCell::new(IdMemo::new()) };

@@ -642,6 +642,7 @@ impl Closure {
     /// process ends (spec 003 FR31).
     #[inline(always)]
     fn into_function(self) -> *mut lean_object {
+        crate::states::applies(&self.0);
         if self.0.tag().is_some_and(|tag| tag != LeanClosure) {
             not_a("function", &self.0);
         }
