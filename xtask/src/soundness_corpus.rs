@@ -1030,6 +1030,17 @@ pub fn run_registers(stock: Option<&Path>, allow_other: bool) -> Result<(), Stri
     crate::registers::run(&reference(stock, allow_other)?)
 }
 
+/// `oracle decide-runs` ([`crate::decide_runs`]), the same.
+pub fn run_decide_runs(
+    stock: Option<&Path>,
+    allow_other: bool,
+    jobs: Option<usize>,
+    (seed, cases): (Option<u64>, Option<usize>),
+    path: &[PathBuf],
+) -> Result<(), String> {
+    crate::decide_runs::run(&reference(stock, allow_other)?, jobs, seed, cases, path)
+}
+
 fn reference(stock: Option<&Path>, allow_other: bool) -> Result<PathBuf, String> {
     let logs = std::env::temp_dir().join("slean-soundness-ref-logs");
     let dir = slean_oracle::toolchain::Reference::locate(stock, allow_other, &logs)?.dir;

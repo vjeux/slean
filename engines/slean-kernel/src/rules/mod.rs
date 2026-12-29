@@ -14,6 +14,8 @@
 //! Nothing goes by types: an import can have a value that isn't of its type, and nobody has said so. Where the kernel compares a name, a number of
 //! levels or a proof's type, so does this, and what isn't known here goes back to the kernel.
 
+#[cfg(test)]
+pub(crate) mod followed;
 mod kind;
 mod make;
 mod run;
@@ -207,6 +209,7 @@ pub enum Ended {
 }
 
 /// What of the environment is Lean's own, as the kernel has found it.
+#[derive(Clone)]
 pub struct Own {
     /// `Nat` with its constructors.
     pub nat: bool,
@@ -344,12 +347,13 @@ impl Machine {
 
 #[cfg(test)]
 mod tests {
+    use super::followed::Kernel;
     use super::run::CALLS;
     use super::*;
     use crate::builtins::NAT_OPS;
     use crate::nbe::Vk;
     use slean_term::{BinderInfo, Local, MDataId, Shape};
-    use std::fmt::Write;
+    use std::cell::RefCell;
 
     /// Asks `f` about each closed `Bool` of tests/data/ClosedBools.lean, whose namespace says what official Lean's kernel makes of it: `Yes`, `No` or
     /// `Neither`. The second argument makes its machine.
@@ -408,6 +412,63 @@ mod tests {
         "Yes.two_names",
     ];
 
+    /// spec 014 FR111, spec 006 FR19: the programs are what `proofs/kernel-decide` proves right, each function's code by the kernel's steps from its term, and
+    /// so are their runs: once as the machine runs, once with its heap copied all the time. Those over wrong declarations, too.
+    #[test]
+    fn the_machine_is_the_proved_one() {
+        WRITTEN.set(Some(String::new()));
+        what_a_declaration_says_wrongly_is_taken_as_the_kernel_takes_it();
+        a_name_that_the_kernel_goes_by_is_known_only_where_it_is_leans();
+        each_text_is_the_constructor_that_it_comes_to();
+        let over_wrong_ones = WRITTEN.take().expect("the programs");
+        let trace = RefCell::new(over_wrong_ones);
+        each_closed_bool(|name, _, w| {
+            let of = w.st_mut().mk_name_from_dotted(name);
+            let e = w.st_mut().mk_const(of, LevelsId::EMPTY);
+            // (every other one ends by then; whole long runs are followed where all of Mathlib is checked)
+            for (copy_at, most) in [(0, 1 << 16), (7, 1 << 14)] {
+                let own = w.own_of_the_rules();
+                let (text, ..) = followed::written(w, (name, e), &own, copy_at, most);
+                trace.borrow_mut().push_str(&text);
+            }
+        });
+        let (theorems, said) = slean_test_env::tied("kernel-decide", &trace.borrow());
+        println!("{said}");
+        assert_eq!(theorems.len(), 8, "{theorems:?}");
+        assert!(said.ends_with("; 0 not right\n"), "{said}");
+        let programs = trace.borrow().lines().filter(|l| *l == ".").count();
+        assert!(programs > 200, "{programs}");
+        assert!(
+            said.starts_with(&format!("{programs} programs, ")),
+            "{said}"
+        );
+    }
+
+    /// spec 014 FR111, for `cargo xtask oracle decide-runs`: each question of a whole check goes to the proof's checker (`RULES_TIE`), and into a file for
+    /// official Lean in the directory `RULES_OUT`. The check's arguments are `slean-kcheck`'s, a line each in the file `RULES_CHECK`. `RULES_OVER` is `lean`,
+    /// `a prelude` that isn't Lean's, or `a forged one`, where the check may refuse what's asked.
+    #[test]
+    #[ignore = "xtask oracle decide-runs starts it"]
+    fn a_checks_questions_are_followed() {
+        let var = |n: &str| std::env::var(n).unwrap_or_else(|_| panic!("{n}"));
+        let what = var("RULES_OVER");
+        assert!(["lean", "a prelude", "a forged one"].contains(&&*what));
+        let is_right = what != "a forged one";
+        let over = followed::Over {
+            tie: var("RULES_TIE").into(),
+            out: var("RULES_OUT").into(),
+            by_shape: what != "lean",
+        };
+        assert!(followed::OVER.set(over).is_ok());
+        let args = std::fs::read_to_string(var("RULES_CHECK")).expect("the arguments");
+        let args: Vec<String> = args.lines().map(str::to_owned).collect();
+        let ended = crate::kcheck::olean_check::main(&args);
+        // (over a wrong one it may refuse something, or come to a limit)
+        assert!(ended == 0 || !is_right, "it ended with {ended}");
+        println!("{}", followed::CAME.said());
+        assert!(followed::CAME.all_right(is_right));
+    }
+
     /// spec 014 FR111: what the machine says is what official Lean's kernel says, or that the kernel has to answer; and it's the same when it's stopped
     /// after every few steps and its heap copied there.
     #[test]
@@ -434,159 +495,9 @@ mod tests {
         });
     }
 
-    /// A program as text, a line for each thing, for a checker outside that holds it against the kernel's steps:
-    /// - `term K E LOOK`: the closed term `K` is the expression `E`; what it is at its first look, if somebody has looked.
-    /// - `con K NAME INDUCT INDEX`, `way K NAME TO FIELDS`.
-    /// - `function K OF NAMED PARAMS VARS AT`: `const NAME LEVELS` or `term E LAMS`; the variables that the term names, from inside out.
-    /// - `ins PC …`: the instruction, its variables written out.
-    /// - `expr E …`: each expression named above and its parts, a part before whoever has it. A level is `0`, a name, or `(succ l)`, `(max l l)`, `(imax l l)`.
-    fn printed(m: &Machine, st: &impl Terms) -> String {
-        let mut out = String::new();
-        let mut line = |s: String| writeln!(out, "{s}").expect("a string takes it");
-        let name = |n: NameId| st.name_to_string(n);
-        fn level(st: &impl Terms, l: LevelId) -> String {
-            use slean_term::LevelView as Is;
-            match st.level_view(l) {
-                Is::Zero => "0".to_string(),
-                Is::Succ(l) => format!("(succ {})", level(st, l)),
-                Is::Max(a, b) => format!("(max {} {})", level(st, a), level(st, b)),
-                Is::IMax(a, b) => format!("(imax {} {})", level(st, a), level(st, b)),
-                Is::Param(n) | Is::MVar(n) => st.name_to_string(n),
-            }
-        }
-        let levels = |ls: LevelsId| {
-            let ls: Vec<String> = st.levels(ls).iter().map(|l| level(st, *l)).collect();
-            format!("[{}]", ls.join(" "))
-        };
-        let vars = |xs: Xs| format!("{:?}", &m.xs[xs.at as usize..(xs.at + xs.n) as usize]);
-        let word = |x: Word| match x {
-            HOLE => "hole".to_string(),
-            x if x >> 1 < CON => format!("number {}", x >> 1),
-            x if x >> 1 < IDLE => format!("con {}", (x >> 1) as u32),
-            x => format!("idle {}", (x >> 1) as u32),
-        };
-        let mut all = Vec::new();
-        for (k, (e, look)) in m.terms.iter().enumerate() {
-            all.push(*e);
-            let look = match look {
-                Look::Unknown => "unknown".to_string(),
-                Look::Number(n) => format!("number {n}"),
-                Look::Closure(f) => format!("closure {f}"),
-                Look::Is(f) => format!("is {f}"),
-                Look::Con(c, its) => {
-                    let its = its.iter().map(|x| match is_small(*x) {
-                        true => word(*x),
-                        false => format!("term {}", x >> 1),
-                    });
-                    format!("con {c} [{}]", its.collect::<Vec<_>>().join(", "))
-                }
-            };
-            line(format!("term {k} {} {look}", e.raw()));
-        }
-        for (k, c) in m.cons.iter().enumerate() {
-            line(format!(
-                "con {k} {} {} {}",
-                name(c.name),
-                name(c.induct),
-                c.index
-            ));
-        }
-        for (k, way) in m.ways.iter().enumerate() {
-            line(format!(
-                "way {k} {} {} {}",
-                name(way.of),
-                way.to,
-                way.fields
-            ));
-        }
-        for (k, f) in m.functions.iter().enumerate() {
-            let of = match f.of {
-                Whose::Const(n, ls) => format!("const {} {}", name(n), levels(ls)),
-                Whose::Term(e, lams) => {
-                    all.push(e);
-                    format!("term {} {lams}", e.raw())
-                }
-            };
-            let at = f.at.map_or("-".to_string(), |at| at.to_string());
-            line(format!(
-                "function {k} {of} {:?} {} {} {at}",
-                f.named, f.params, f.vars
-            ));
-        }
-        for (pc, ins) in m.code.iter().enumerate() {
-            let is = match *ins {
-                Ins::Word(x, is) => format!("word {x} {}", word(is)),
-                Ins::Closed(x, k) => format!("closed {x} {k}"),
-                Ins::Con(x, c, xs) => format!("con {x} {c} {}", vars(xs)),
-                Ins::Closure(x, f, xs) => format!("closure {x} {f} {}", vars(xs)),
-                Ins::Later(x, f, xs) => format!("later {x} {f} {}", vars(xs)),
-                Ins::Call(x, f, xs) => format!("call {x} {f} {}", vars(xs)),
-                Ins::Apply(x, f, xs) => format!("apply {x} {f} {}", vars(xs)),
-                Ins::Op(x, op, y, z) => format!("op {x} {op:?} {y} {z}"),
-                Ins::Proj(x, y, i, of) => format!("proj {x} {y} {i} {}", name(of)),
-                Ins::Case(x, ways, fields) => format!("case {x} {} {} {fields}", ways.at, ways.n),
-                Ins::Nat(x, zero, before) => format!("nat {x} {zero} {before}"),
-                Ins::Twin(x, y, to) => format!("twin {x} {y} else {to}"),
-                Ins::Ret(x) => format!("ret {x}"),
-                Ins::Goes(f, xs) => format!("goes {f} {}", vars(xs)),
-                Ins::Gives(f, xs) => format!("gives {f} {}", vars(xs)),
-                Ins::Leave => "leave".to_string(),
-            };
-            line(format!("ins {pc} {is}"));
-        }
-        // the parts first
-        let mut seen = std::collections::HashSet::new();
-        while let Some(e) = all.pop() {
-            if seen.contains(&e) {
-                continue;
-            }
-            let (is, parts) = match st.expr(e).shape() {
-                Shape::BVar(i) => (format!("bvar {i}"), vec![]),
-                Shape::Sort(l) => (format!("sort {}", level(st, l)), vec![]),
-                Shape::Const(n, ls) => (format!("const {} {}", name(n), levels(ls)), vec![]),
-                Shape::App(f, a) => (format!("app {} {}", f.raw(), a.raw()), vec![f, a]),
-                Shape::Lam(t, b) => (format!("lam {} {}", t.raw(), b.raw()), vec![t, b]),
-                Shape::Pi(t, b) => (format!("pi {} {}", t.raw(), b.raw()), vec![t, b]),
-                Shape::Let(t, v) => {
-                    let b = st.let_body(e);
-                    (
-                        format!("let {} {} {}", t.raw(), v.raw(), b.raw()),
-                        vec![t, v, b],
-                    )
-                }
-                Shape::NatSmall(n) => (format!("number {n}"), vec![]),
-                Shape::NatBig(n) => (format!("number {}", st.nat(n)), vec![]),
-                Shape::Str(s) => (format!("text {:?}", st.str(s)), vec![]),
-                Shape::MData(_, b) => (format!("mdata {}", b.raw()), vec![b]),
-                Shape::Proj(i, b) => {
-                    let of = name(st.proj_struct(e));
-                    (format!("proj {of} {i} {}", b.raw()), vec![b])
-                }
-                shape => (format!("{shape:?}"), vec![]),
-            };
-            let left: Vec<ExprId> = parts.into_iter().filter(|p| !seen.contains(p)).collect();
-            if left.is_empty() {
-                seen.insert(e);
-                line(format!("expr {} {is}", e.raw()));
-            } else {
-                all.push(e);
-                all.extend(left);
-            }
-        }
-        out
-    }
-
-    /// The programs of the closed `Bool`s, each after its run, into the directory `RULES_PROGRAMS`: by hand, for the checker in proofs/.
-    #[test]
-    #[ignore = "writes files"]
-    fn programs() {
-        let dir = std::env::var("RULES_PROGRAMS").expect("a directory");
-        each_closed_bool(|name, machine, w| {
-            let mut m = machine(w);
-            let ended = m.go(w, 1 << 26);
-            let text = format!("question {name} {ended:?}\n{}", printed(&m, w.st()));
-            std::fs::write(format!("{dir}/{name}.txt"), text).expect("the file");
-        });
+    thread_local! {
+        /// The programs of the questions that [`where_leans`] asks, and their runs, for whoever wants them.
+        static WRITTEN: RefCell<Option<String>> = const { RefCell::new(None) };
     }
 
     /// What the machine says of `question` where these constants are what `change` makes of them. `nat`, `ops`: whether `Nat` and the operations on
@@ -649,6 +560,12 @@ mod tests {
         };
         let e = w.st_mut().mk_name_from_dotted(question);
         let e = w.st_mut().mk_const(e, LevelsId::EMPTY);
+        WRITTEN.with_borrow_mut(|all| {
+            if let Some(all) = all {
+                let of = (&*format!("{question}, {those:?}"), e);
+                all.push_str(&followed::written(&mut w, of, &own, 0, 1 << 20).0);
+            }
+        });
         Machine::new(&mut w, n, own, e).go(&mut w, 1 << 20)
     }
 
@@ -999,6 +916,19 @@ mod tests {
             is(c, st.mk_lam(x, bool, of, slean_term::BinderInfo::Default));
         });
         assert_eq!(another, Some(Ended::Left));
+        // or to another type of the same arguments: `number4` says that it's of `Same Nat 0 0`
+        for (of, want) in [("Same", Ended::True), ("AtZero", Ended::Left)] {
+            let named = with_others("Yes.by_its_type", &["Is", "number4"], |c, st| {
+                if let ConstantInfo::Axiom(_) = c {
+                    return is(c, same(st, "Same", 0, 0));
+                }
+                let (bool, prop) = (con(st, "Bool", &[]), st.mk_sort(LevelId::ZERO));
+                let (x, of) = (NameId::ANONYMOUS, same(st, of, 0, 0));
+                let of = st.mk_lam(x, prop, of, slean_term::BinderInfo::Default);
+                is(c, st.mk_lam(x, bool, of, slean_term::BinderInfo::Default));
+            });
+            assert_eq!(named, Some(want), "{of}");
+        }
         // of two texts that are one literal the second one's rule, too, has to take as many fields as there are: here `fun x y => a`
         for (nfields, want) in [(2, Ended::True), (1, Ended::Left)] {
             let two = with_others("Yes.by_two", &["Yes.by_two", "U.rec"], |c, st| match c {

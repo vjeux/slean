@@ -30,6 +30,7 @@ mod coverage;
 mod cycle;
 mod damage_check;
 mod dead_code;
+mod decide_runs;
 mod determinism;
 mod dev_core;
 mod edit_plans;

@@ -177,6 +177,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: EnvLoader> Vk<'_, OVERLAY, FLAT, 
 
     /// Whether the closed `Bool` `of` is `true`: by `own`, this kernel's way, or, once that has taken as much work as all of the check before, as if it were.
     pub(super) fn may_be_left(&mut self, of: V, own: impl FnOnce(&mut Self) -> R<bool>) -> R<bool> {
+        #[cfg(test)]
+        self.is_followed(of);
         if self.asks_apart {
             return self.asked_apart(of, own);
         }
@@ -215,6 +217,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: EnvLoader> Vk<'_, OVERLAY, FLAT, 
         let Some(began) = self.question else {
             return Ok(());
         };
+        #[cfg(test)]
+        if crate::rules::followed::OVER.get().is_some() {
+            return Ok(());
+        }
         let on_it = self.work().saturating_sub(began);
         let before = began.saturating_sub(self.began);
         if on_it < before && !first_by_chance() {
@@ -393,6 +399,84 @@ impl<const OVERLAY: bool, const FLAT: bool, L: EnvLoader> Vk<'_, OVERLAY, FLAT, 
     pub(super) fn bytes_of_the_rules(&self) -> usize {
         let machine = self.beside.as_ref().and_then(|b| b.machine.as_ref());
         machine.map_or(0, |m| m.bytes())
+    }
+}
+
+#[cfg(test)]
+impl<const OVERLAY: bool, const FLAT: bool, L: EnvLoader> Vk<'_, OVERLAY, FLAT, L> {
+    /// The question whether `of` is `true`, in a check whose questions are followed: the run goes to the proof's checker. It's the machine's own question, for
+    /// that is read back from the kernel's: evaluated again it has to be the same term. And the machine has to come to the same end at one go, and by turns.
+    /// (The check itself leaves none of them.)
+    fn is_followed(&mut self, of: V) {
+        use super::value::{EnvId, Sub};
+        use crate::rules::followed::{CAME, OVER, hand_over};
+        let Some(over) = OVER.get() else { return };
+        let Some(e) = self.as_a_question(of) else {
+            return;
+        };
+        let (k, ended) = hand_over(self, e, over);
+        let again = self.eval(e, EnvId::EMPTY, Sub::ID);
+        let again = again.and_then(|v| Ok(self.key(v)? == self.key(of)?));
+        if !matches!(again, Ok(true)) {
+            CAME.wrong(k, "what was read back is another term");
+        }
+        // (one that had no end is wrong as it is)
+        if ended.is_some() {
+            let at_once = self
+                .ask_the_rules(of)
+                .and_then(|mut m| m.go(self, u64::MAX));
+            let by_turns = self.ask_the_rules(of).and_then(|mut m| {
+                // (as it gets them beside a check: as many as the kernel's work since its last poll, about)
+                (1..).find_map(|turn| m.go(self, turn << 14))
+            });
+            if at_once != ended || by_turns != ended {
+                CAME.wrong(
+                    k,
+                    &format!(
+                        "{ended:?} was followed, and it's {at_once:?} at one go and {by_turns:?} by turns"
+                    ),
+                );
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+impl<'a, const OVERLAY: bool, const FLAT: bool, L: EnvLoader> crate::rules::followed::Kernel<'a>
+    for Vk<'a, OVERLAY, FLAT, L>
+{
+    fn own_of_the_rules(&mut self) -> Own {
+        let b = self.builtins();
+        let ops = nat_ops(&self.names).into_iter().zip(NAT_OPS).enumerate();
+        Own {
+            nat: b.nat,
+            strings: b.string_expand && self.texts,
+            ops: ops
+                .filter(|(i, _)| b.nat_op(*i))
+                .map(|(_, op)| op)
+                .collect(),
+        }
+    }
+
+    fn major_of(&mut self, r: &slean_term::decl::RecursorVal) -> Option<NameId> {
+        self.major_induct(r)
+    }
+
+    fn text_as_a_constructor(&mut self, e: ExprId) -> Option<ExprId> {
+        let v = self
+            .eval(e, super::value::EnvId::EMPTY, super::value::Sub::ID)
+            .ok()?;
+        let v = self.str_to_ctor(v).ok()?;
+        let mut rb = super::terms::ReadBack::new(FxHashMap::default());
+        self.term_of(v, &mut rb).ok()
+    }
+
+    fn place(&self) -> u32 {
+        self.limit
+    }
+
+    fn place_of(&self, c: NameId) -> Option<u32> {
+        self.env_entry(c).map(|(_, order)| order)
     }
 }
 

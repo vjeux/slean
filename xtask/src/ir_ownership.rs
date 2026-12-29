@@ -208,6 +208,11 @@ fn copy_sources(from: &Path, to: &Path) -> Result<(), String> {
 /// Builds the package of proofs `from` with stock Lean in `dir`: what `lake` said.
 pub(crate) fn build_proofs(from: &Path, stock: &Path, dir: &Path) -> Result<String, String> {
     copy_sources(from, dir)?;
+    lake_build(stock, dir)
+}
+
+/// `lake build` by stock Lean in `dir`: what it said.
+pub(crate) fn lake_build(stock: &Path, dir: &Path) -> Result<String, String> {
     let bin = stock.join("bin");
     let mut cmd = Command::new(bin.join("lake"));
     let path = std::env::var("PATH").unwrap_or_default();
@@ -219,7 +224,10 @@ pub(crate) fn build_proofs(from: &Path, stock: &Path, dir: &Path) -> Result<Stri
     let (code, out) = run_capture(cmd, &dir.join("build.log"), LIMIT, false)?;
     match code {
         0 => Ok(out),
-        _ => Err(format!("stock Lean did not build the checkers:\n{out}")),
+        _ => Err(format!(
+            "stock Lean did not build {}:\n{out}",
+            dir.display()
+        )),
     }
 }
 

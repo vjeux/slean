@@ -70,7 +70,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         found: &FxHashMap<NameId, ConstantInfo>,
     ) -> Builtins {
         #[cfg(test)]
-        if self.trusted {
+        if self.trusted
+            || crate::rules::followed::OVER
+                .get()
+                .is_some_and(|o| o.by_shape)
+        {
             return b;
         }
         // The kernel on `addDecl` (a worker with a loader) checks what Lean elaborates, as Lean's

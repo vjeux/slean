@@ -142,6 +142,11 @@ pub(crate) const TABLE: Table = &[
         "oracle checker-fuzz --seed {seed} --cases 200",
         Full(Lean, 3, Cycle),
     ),
+    // (what the kernel's machine for `decide` runs in a check of all of Mathlib, held to its proof)
+    (
+        "oracle decide-runs --seed {seed} --cases 8000",
+        Full(Lean, 4, Cycle),
+    ),
     (
         "oracle elab-fuzz --strict --no-latest --slean {lean} --seed {seed}",
         Full(Lean, 1, Merge),
@@ -2210,7 +2215,7 @@ pub(crate) fn no_cores() {
 
 /// spec 040 FR118: what the checks hold at most, in GiB, all of a check's processes together, on 176 processors: the first line whose text
 /// is in the check's own holds for it, and a check without one holds [`LITTLE`]. Each check says at its end what it held ([`Found::gib`]).
-const HOLD: [(&str, u64); 51] = [
+const HOLD: [(&str, u64); 52] = [
     (
         "oracle slean-tests --strict --no-latest --slean {lean} --slean-env SLEAN_DEBUG=recheck",
         64,
@@ -2228,6 +2233,7 @@ const HOLD: [(&str, u64); 51] = [
     ("oracle goal-fuzz", 128),
     // (twenty at once, each with what it may grow to)
     ("oracle checker-fuzz", 64),
+    ("oracle decide-runs", 64),
     ("oracle soundness-corpus", 20),
     ("--filter .scenario", 180),
     ("--filter (.slean,", 130),
@@ -2313,7 +2319,8 @@ enum Needs {
 }
 
 /// The checks that need none.
-const WITHOUT: [&str; 21] = [
+const WITHOUT: [&str; 22] = [
+    "oracle decide-runs",
     "oracle ir-ownership",
     "oracle registers",
     "spec-check",

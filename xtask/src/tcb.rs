@@ -722,11 +722,20 @@ fn turn(p: &Program) -> usize {
 
 /// All the tests of `crates`, built: those that a second feature has, too.
 fn all_built(root: &Path, crates: &[&str]) -> Result<Vec<Program>, String> {
-    let mut programs = built_tests(root, crates, None)?;
+    let mut programs = built_tests(root, crates, None, &[])?;
     for (c, feature) in SECOND_FEATURES.iter().filter(|(c, _)| crates.contains(c)) {
-        programs.extend(built_tests(root, &[c], Some(feature))?);
+        programs.extend(built_tests(root, &[c], Some(feature), &[])?);
     }
     Ok(programs)
+}
+
+/// The program of the kernel's own tests, those in its sources, built as a release is: for a test that has all of Mathlib checked (`oracle decide-runs`).
+pub(crate) fn kernels_own_tests(root: &Path) -> Result<PathBuf, String> {
+    let its = built_tests(root, &["slean-kernel"], None, &["--release", "--lib"])?;
+    match &its[..] {
+        [one] => Ok(one.path.clone()),
+        all => Err(format!("cargo built {} programs, not one", all.len())),
+    }
 }
 
 /// Builds the tests of `crates` in one go, each crate with the features that its tests link with, or with `feature` besides, and
@@ -736,12 +745,14 @@ fn built_tests(
     root: &Path,
     crates: &[&str],
     feature: Option<&str>,
+    how: &[&str],
 ) -> Result<Vec<Program>, String> {
     let mut args = vec![
         "test",
         "--no-run",
         "--message-format=json-render-diagnostics",
     ];
+    args.extend(how);
     for c in crates {
         args.extend(["-p", c]);
     }
@@ -1011,7 +1022,7 @@ fn export(library: &str) -> Result<PathBuf, String> {
 
 /// The oracle's Mathlib, whose `.olean` files stock Lean compiled: its commit, and the search path of
 /// its files and its packages'.
-fn mathlib() -> Result<(String, std::ffi::OsString), String> {
+pub(crate) fn mathlib() -> Result<(String, std::ffi::OsString), String> {
     let dir = crate::oracle::work_dir(None).join("src").join("mathlib4");
     let head = Command::new("git")
         .args(["rev-parse", "--short=12", "HEAD"])

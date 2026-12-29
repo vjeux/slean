@@ -207,6 +207,41 @@ pub fn tied(name: &str, trace: &str) -> (Vec<String>, String) {
     (theorems, said.unwrap_or_else(|e| panic!("{name}: {e}")))
 }
 
+/// The program that ties a proof to its code ([`tied`]), kept running: it's asked about one text after the other.
+pub struct Tie {
+    program: std::process::Child,
+    says: std::io::BufReader<std::process::ChildStdout>,
+}
+
+impl Tie {
+    /// Starts `program`, which stock Lean built of the proof's sources, with `--pipe`.
+    pub fn start(program: &Path) -> std::io::Result<Tie> {
+        let mut cmd = Command::new(program);
+        let (gets, gives) = (std::process::Stdio::piped(), std::process::Stdio::piped());
+        let mut program = cmd.arg("--pipe").stdin(gets).stdout(gives).spawn()?;
+        let says = std::io::BufReader::new(program.stdout.take().expect("piped"));
+        Ok(Tie { program, says })
+    }
+
+    /// The line that it says of `text`; an empty one where it has ended.
+    pub fn says_of(&mut self, text: &str) -> std::io::Result<String> {
+        use std::io::{BufRead as _, Write as _};
+        let gets = self.program.stdin.as_mut().expect("piped");
+        gets.write_all(text.as_bytes())?;
+        let mut said = String::new();
+        self.says.read_line(&mut said)?;
+        Ok(said.trim_end().to_string())
+    }
+}
+
+impl Drop for Tie {
+    /// It ends when nobody has a question any more.
+    fn drop(&mut self) {
+        drop(self.program.stdin.take());
+        let _ = self.program.wait();
+    }
+}
+
 /// Builds the package at `from` by the `lake` of the toolchain `lean`, and gives what that says, of each module, whether it had to build it or not. It's
 /// built in `dir`, which stays (spec 004 FR96), from the sources of `from` as they are now and no others: Lake builds again there what isn't what these make.
 ///
