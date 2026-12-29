@@ -320,7 +320,9 @@ pub fn resolve_global_name(
     // built afresh at every resolution was kept by the elaborated terms and info trees holding it,
     // ~318 K objects (13 MiB) more in a recording lsp-proof-edit worker than in one that does not
     // record.
-    let recorded = slean_record::active().then(|| {
+    // (A step that lists what it asks reads it itself, spec 027 FR75.)
+    let reads = slean_record::active() || slean_base::step::now() != 0;
+    let recorded = reads.then(|| {
         resolve_global_name_uncached(
             env.clone(),
             opts,

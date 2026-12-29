@@ -2767,3 +2767,9 @@ slean-pages	region	TAKEN	atomic	process	how many of them there are
 slean-pages	memory::Memory::new	TAKEN	atomic	process	how much of the process's addresses for them is given out
 slean-rt-core	stack_overflow::others	THEIRS	once	process	the signal handler of a library that was loaded, which slean's hands on to: the process's, as the library is
 slean-lean	grind::types_solvers::own_solvers	OWN	once	immutable	which functions are the `internalize`s of `grind`'s own solvers, by where their code is: the binary's, the same whatever ran before
+slean-base	step	NOW	thread-local	thread	the number of the step that this thread makes (spec 027 FR75), set for the call that makes it and put back after it
+slean-base	step	SPOILED	thread-local	thread	the last step of this thread and why its result isn't used again: read by the call that made it alone, which finds its own number there or another one
+slean-base	step	COMPARED	thread-local	thread	the addresses of the cells that the step of this thread may read, set for its call and put back after it: numbers, no reference
+slean-base	step::make	LAST	atomic	process	a counter numbering the steps: no two of the process share one
+slean-base	step	MAKING	atomic	process	how many steps all threads make now (spec 027 FR75): while there are none, no thread asks for its own; each thread counts its step before it asks
+slean-rt	containers::walked	OWN	thread-local	thread	what the names begin with that the step of this thread makes, and the first one's number, set for its call and put back after it

@@ -154,6 +154,7 @@ pub fn quick_cmp_aux(a: &Name, b: &Name) -> LOrdering {
 /// `quickLt n₁ n₂`.
 #[lean_obj::lean_export("Lean.Name.quickLt", boxed)]
 pub fn quick_lt(n1: &Name, n2: &Name) -> bool {
+    slean_rt::containers::walked::compared(n1.as_obj(), n2.as_obj());
     name::quick_cmp(n1, n2) == Ordering::Less
 }
 /// The first character of a string is `_` (`String.front`, whose default is not `_`).

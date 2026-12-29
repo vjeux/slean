@@ -3429,6 +3429,7 @@ unsafe fn set_task_header(o: *mut lean_object) {
 }
 
 unsafe fn alloc_task(c: lean_obj_arg, prio: u32, keep_alive: bool) -> *mut lean_task_object {
+    slean_base::step::spoils("a task");
     // SAFETY: T4: a fresh task cell, its fields written before it is shared; the owned closure,
     // marked multi-threaded (workers run it), moves into its fresh imp.
     unsafe {

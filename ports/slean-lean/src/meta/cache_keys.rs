@@ -12,6 +12,7 @@ use lean_types::prelude::*;
 /// looked up, and replaced when its query is stored again.
 #[lean_obj::lean_export("Lean.Environment.synthCache", boxed)]
 pub fn environment_synth_cache(env: &LeanEnvironment) -> SynthInstanceCache {
+    slean_base::step::spoils("all instances that were found before");
     match env.synth_cache_raw_q().get() {
         Some(v) => SynthInstanceCache::from_obj(v.clone().into_obj()),
         None => SynthInstanceCache::mk(

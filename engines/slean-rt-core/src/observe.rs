@@ -126,6 +126,7 @@ pub fn set_effect_hook(hook: fn(Effect<'_>)) {
 }
 
 fn effect(e: Effect<'_>) {
+    slean_base::step::spoils("something outside of Lean");
     if OWN.get() == Own::ForNobody {
         return;
     }
