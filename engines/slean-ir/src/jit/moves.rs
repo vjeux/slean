@@ -76,6 +76,44 @@ struct Code {
     reads: Places,
 }
 
+/// What stands in a function whose variables have places.
+pub(super) enum Stands {
+    /// The allocator's move of this number, from the first place to the second.
+    Move(u32, Allocation, Allocation),
+    Inst(regalloc2::Inst),
+    /// A block ends.
+    End,
+}
+
+/// `does` with all that stands in the function's blocks, one after the other, by the places that `made` gives. `None` if it once is that, or if
+/// there's a move where nobody looks for one.
+pub(super) fn each_step(
+    func: &dyn Function,
+    made: &Output,
+    mut does: impl FnMut(Stands) -> Option<()>,
+) -> Option<()> {
+    let mut at = 0;
+    for b in (0..func.num_blocks()).map(Id::new) {
+        let insts = func.block_insns(b);
+        // (behind a block's last instruction there is none: the allocator's own iterator wouldn't show it)
+        let begins = ProgPoint::before(insts.first());
+        if made.edits.get(at).is_some_and(|e| e.0 < begins) {
+            return None;
+        }
+        for i in insts.iter() {
+            while let Some((_, Edit::Move { from, to })) =
+                made.edits.get(at).filter(|e| e.0 <= ProgPoint::before(i))
+            {
+                does(Stands::Move(at as u32, *from, *to))?;
+                at += 1;
+            }
+            does(Stands::Inst(i))?;
+        }
+        does(Stands::End)?;
+    }
+    (at == made.edits.len()).then_some(())
+}
+
 /// What `made` gives to the function that is shown, as far as it matters here. `None`: a machine that this doesn't know its way about on.
 fn read(shown: &Shown<'_>, made: &Output) -> Option<Code> {
     let (func, env) = (shown.func, shown.env);
@@ -123,49 +161,45 @@ fn read(shown: &Shown<'_>, made: &Output) -> Option<Code> {
             *writes |= 1 << r;
         }
     };
-    let (mut writes, mut at) = (0u32, 0);
-    for b in (0..func.num_blocks()).map(Id::new) {
-        let insts = func.block_insns(b);
-        // (behind a block's last instruction there is none: the allocator's own iterator wouldn't show it)
-        let begins = ProgPoint::before(insts.first());
-        if made.edits.get(at).is_some_and(|e| e.0 < begins) {
-            return None;
-        }
-        for i in insts.iter() {
-            while let Some((_, Edit::Move { from, to })) =
-                made.edits.get(at).filter(|e| e.0 <= ProgPoint::before(i))
-            {
-                if let (Some(from), Some(to)) = (place(*from), place(*to)) {
+    let mut writes = 0u32;
+    each_step(func, made, |stands| {
+        match stands {
+            Stands::Move(k, from, to) => {
+                if let (Some(from), Some(to)) = (place(from), place(to)) {
                     if writes != 0 {
                         steps.push(Step::Writes(std::mem::take(&mut writes)));
                     }
                     steps.push(Step::Move(from, to));
-                    code.edits.push(at as u32);
+                    code.edits.push(k);
                 } else {
                     let class = from.as_reg().or(to.as_reg())?.class();
-                    written(*to, class, &mut writes, steps);
-                    slots(*from, class).for_each(|s| code.reads.add(s));
-                }
-                at += 1;
-            }
-            for (o, a) in func.inst_operands(i).iter().zip(made.inst_allocs(i)) {
-                if o.kind() == OperandKind::Def || o.as_fixed_nonallocatable().is_some() {
-                    written(*a, o.class(), &mut writes, steps);
-                } else if a.is_stack() {
-                    slots(*a, o.class()).for_each(|s| code.reads.add(s));
+                    written(to, class, &mut writes, steps);
+                    slots(from, class).for_each(|s| code.reads.add(s));
                 }
             }
-            for r in func.inst_clobbers(i) & first {
-                writes |= 1 << r.hw_enc();
+            Stands::Inst(i) => {
+                for (o, a) in func.inst_operands(i).iter().zip(made.inst_allocs(i)) {
+                    if o.kind() == OperandKind::Def || o.as_fixed_nonallocatable().is_some() {
+                        written(*a, o.class(), &mut writes, steps);
+                    } else if a.is_stack() {
+                        slots(*a, o.class()).for_each(|s| code.reads.add(s));
+                    }
+                }
+                for r in func.inst_clobbers(i) & first {
+                    writes |= 1 << r.hw_enc();
+                }
+            }
+            Stands::End => {
+                if writes != 0 {
+                    steps.push(Step::Writes(std::mem::take(&mut writes)));
+                }
+                let (steps, moves) = (steps.len(), code.edits.len());
+                code.blocks.push(Ends { steps, moves });
             }
         }
-        if writes != 0 {
-            steps.push(Step::Writes(std::mem::take(&mut writes)));
-        }
-        let (steps, moves) = (steps.len(), code.edits.len());
-        code.blocks.push(Ends { steps, moves });
-    }
-    (at == made.edits.len()).then_some(code)
+        Some(())
+    })?;
+    Some(code)
 }
 
 /// For each place the registers that have its value too, itself among them, as far as that's known.
@@ -395,45 +429,45 @@ pub(super) fn fewer(shown: &Shown<'_>) -> Option<Vec<(ProgPoint, Edit)>> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(in crate::jit) mod tests {
     use super::super::registers;
     use super::*;
     use regalloc2::{Inst as At, InstRange, MachineEnv, Operand, SpillSlot, VReg};
 
     const INT: RegClass = RegClass::Int;
 
-    fn r(n: usize) -> Allocation {
+    pub(in crate::jit) fn r(n: usize) -> Allocation {
         Allocation::reg(PReg::new(n, INT))
     }
 
-    fn s(n: usize) -> Allocation {
+    pub(in crate::jit) fn s(n: usize) -> Allocation {
         Allocation::stack(SpillSlot::new(n))
     }
 
     /// What stands in a block: an instruction that writes the places of the first list with new values, reads those of the second and
     /// spoils the registers of the third; or a move.
     #[derive(Clone)]
-    enum Is {
+    pub(in crate::jit) enum Is {
         Inst(Vec<Allocation>, Vec<Allocation>, Vec<usize>),
         Move(Allocation, Allocation),
     }
     use Is::Move;
 
-    fn writes(a: Allocation) -> Is {
+    pub(in crate::jit) fn writes(a: Allocation) -> Is {
         Is::Inst(vec![a], vec![], vec![])
     }
-    fn reads(a: Allocation) -> Is {
+    pub(in crate::jit) fn reads(a: Allocation) -> Is {
         Is::Inst(vec![], vec![a], vec![])
     }
 
     /// A function of such blocks, each with the blocks that it may go on to.
-    struct Of {
-        insts: Vec<(Vec<Operand>, PRegSet)>,
+    pub(in crate::jit) struct Of {
+        pub insts: Vec<(Vec<Operand>, PRegSet)>,
         blocks: Vec<(InstRange, Vec<Id>)>,
-        made: Output,
+        pub made: Output,
     }
 
-    fn of(blocks: &[(&[Is], &[usize])]) -> Of {
+    pub(in crate::jit) fn of(blocks: &[(&[Is], &[usize])]) -> Of {
         let mut f = Of {
             insts: vec![],
             blocks: vec![],
@@ -520,7 +554,7 @@ mod tests {
     }
 
     /// The machine has registers with the numbers 0 to 5, of which 3 and 4 hold no variables.
-    fn env() -> MachineEnv {
+    pub(in crate::jit) fn env() -> MachineEnv {
         let ints = |all: &[usize]| all.iter().map(|n| PReg::new(*n, INT)).collect();
         let none = PRegSet::empty;
         MachineEnv {
@@ -532,7 +566,7 @@ mod tests {
     }
 
     /// (the check of registers asks for these)
-    fn not_asked(_: &Output) -> Vec<Vec<regalloc2::InstOrEdit<'_>>> {
+    pub(in crate::jit) fn not_asked(_: &Output) -> Vec<Vec<regalloc2::InstOrEdit<'_>>> {
         unreachable!()
     }
 
@@ -706,9 +740,8 @@ mod tests {
         let seen = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
         let to = seen.clone();
         let sees = move |shown: &Shown<'_>| {
-            let moves = fewer(shown);
             let made = Output {
-                edits: moves.clone().unwrap(),
+                edits: fewer(shown).unwrap(),
                 ..shown.made.clone()
             };
             let right = registers::right(&Shown {
@@ -720,7 +753,7 @@ mod tests {
             let lines = faults::lines(shown, &code, &plan);
             let less = shown.made.edits.len() - made.edits.len();
             to.borrow_mut().push((right, less, lines));
-            moves
+            Some(made)
         };
         regalloc2::shown(std::rc::Rc::new(sees), || {
             module.define_function(id, &mut ctx)

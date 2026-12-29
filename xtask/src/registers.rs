@@ -1,7 +1,7 @@
-//! `cargo xtask oracle registers` (spec 048 FR11 to FR16, FR19, FR20): the checks that slean makes of code it has finished, beside the proved
-//! ones: of the registers that a function's variables were given, of the moves between them that were left out, of the choices that were
-//! written into it without a branch, and of the tests of numbers that were left out. And where a function begins in an object is held to what
-//! was compiled ([`places`]).
+//! `cargo xtask oracle registers` (spec 048 FR11 to FR16, FR19, FR20, FR23, FR24): the checks that slean makes of code it has finished,
+//! beside the proved ones: of the registers that a function's variables were given, of the moves between them that were left out, of the
+//! slots of its frame that are one, of the choices that were written into it without a branch, and of the tests of numbers that were left
+//! out. And where a function begins in an object is held to what was compiled ([`places`]).
 //!
 //! Each check is proved (`proofs/registers`, `proofs/choices`, `proofs/known`, built here by stock Lean) and slean has it in Rust. Here slean compiles `Init`,
 //! for each platform that has a release or just in time, and writes down each function that a check is about, and copies with a fault
@@ -41,6 +41,7 @@ const LINUX: (&str, &str, Option<&str>) = ("Linux x86-64", "exe", Some("x86_64-u
 const LINUX_ARM: (&str, &str, Option<&str>) =
     ("Linux ARM64", "exe", Some("aarch64-unknown-linux-gnu"));
 const IN_TIME: (&str, &str, Option<&str>) = ("just in time", "jit", None);
+const QUICK: (&str, &str, Option<&str>) = ("just in time, quick", "quick", None);
 
 const REGISTERS: Checked = Checked {
     area: "registers",
@@ -50,7 +51,7 @@ const REGISTERS: Checked = Checked {
         ("macOS ARM64", "exe", Some("aarch64-apple-darwin")),
         ("Windows x86-64", "exe", Some("x86_64-pc-windows-gnu")),
         IN_TIME,
-        ("just in time, quick", "quick", None),
+        QUICK,
     ],
     // (an instruction that works in the register of what it reads: x86-64's have that, the few of ARM64 that `Init` needs are other ones)
     faults: (
@@ -71,6 +72,12 @@ const MOVES: Checked = Checked {
     area: "moves",
     runs: &[LINUX, LINUX_ARM, IN_TIME],
     faults: (&["goes", "stored", "taken", "believed"], &[]),
+};
+
+const SLOTS: Checked = Checked {
+    area: "frame-slots",
+    runs: &[LINUX, LINUX_ARM, IN_TIME, QUICK],
+    faults: (&["one", "step", "believed"], &[]),
 };
 
 const CHOICES: Checked = Checked {
@@ -115,8 +122,8 @@ const KNOWN: Checked = Checked {
 const PROOFS: [Proof; 3] = [
     Proof {
         dir: "registers",
-        theorems: 5,
-        checks: &[REGISTERS, MOVES],
+        theorems: 9,
+        checks: &[REGISTERS, MOVES, SLOTS],
     },
     Proof {
         dir: "choices",

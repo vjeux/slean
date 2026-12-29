@@ -9,11 +9,8 @@ use std::fmt::Write;
 use regalloc2::{Output, Shown};
 use slean_base::random::Random;
 
-use super::super::registers;
+use super::super::registers::faults::{Tried, both, lines_of_a_change};
 use super::{Code, Fate, Place, Plan, check};
-
-/// How many paths are taken through each copy.
-const PATHS: usize = 20;
 
 /// The kinds of faults.
 const KINDS: [&str; 4] = ["goes", "stored", "taken", "believed"];
@@ -59,9 +56,7 @@ fn with(kind: &str, code: &Code, plan: &Plan, any: &mut Random) -> Option<Plan> 
 /// The function with the allocator's places, what became of its moves, and what is compiled, as numbers for the check in Lean
 /// (`proofs/registers/Tie.lean`). `None`: the check of registers can't read it.
 fn numbers(shown: &Shown<'_>, code: &Code, plan: &Plan, new: &Output) -> Option<String> {
-    let func = |made: &Output| registers::read(shown, made).ok();
-    let (old, new) = (func(shown.made)?, func(new)?);
-    let mut out = registers::faults::numbers(&old, &[]);
+    let [mut out, new] = both(shown, shown.made, new)?;
     let mut put = |n: usize| write!(out, " {n}").unwrap_or_default();
     [code.regs, code.places].into_iter().for_each(&mut put);
     // (each of the allocator's moves, also those that the code doesn't have)
@@ -77,8 +72,7 @@ fn numbers(shown: &Shown<'_>, code: &Code, plan: &Plan, new: &Output) -> Option<
     fates.into_iter().for_each(&mut put);
     put(code.blocks.len());
     plan.begins.iter().for_each(|has| put(*has as usize));
-    out.push_str(&registers::faults::numbers(&new, &[]));
-    Some(out)
+    Some(out + &new)
 }
 
 /// A line for the function as it is compiled, and one for each copy with a fault planted: its kind (`none` for the function itself), whether
@@ -86,30 +80,17 @@ fn numbers(shown: &Shown<'_>, code: &Code, plan: &Plan, new: &Output) -> Option<
 pub(super) fn lines(shown: &Shown<'_>, code: &Code, plan: &Plan) -> String {
     let (edits, steps) = (shown.made.edits.len(), code.steps.len());
     let mut any = Random::of_case(edits as u64, steps as u64);
-    let mut out = String::new();
-    let mut line = |kind: &str, plan: &Plan, any: &mut Random| {
-        let new = Output {
+    let tried = |plan: &Plan| {
+        let made = Output {
             edits: code.left(&shown.made.edits, &plan.fates),
             ..shown.made.clone()
         };
-        let stray = (0..PATHS).any(|_| registers::faults::strays(shown, &new, any).is_some());
-        let judge = if stray { "stray" } else { "right" };
-        let says = if check(shown.func, code, plan) {
-            "yes"
-        } else {
-            "no"
-        };
-        match numbers(shown, code, plan, &new) {
-            Some(numbers) => writeln!(out, "{kind} {judge} {says}{numbers}"),
-            None => writeln!(out, "{kind} {judge} unread"),
+        Tried {
+            says: check(shown.func, code, plan),
+            numbers: numbers(shown, code, plan, &made),
+            made,
         }
-        .unwrap_or_default();
     };
-    line("none", plan, &mut any);
-    for kind in KINDS {
-        if let Some(bad) = (0..20).find_map(|_| with(kind, code, plan, &mut any)) {
-            line(kind, &bad, &mut any);
-        }
-    }
-    out
+    let with = |kind: &str, any: &mut Random| with(kind, code, plan, any);
+    lines_of_a_change(shown, plan, &KINDS, &mut any, with, tried)
 }

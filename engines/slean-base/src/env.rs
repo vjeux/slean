@@ -311,6 +311,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "Each function slean-ir compiles in which it leaves out a move of the register allocator's, with what becomes of each move, and copies of that with a fault planted: whether a path taken at random goes wrong in it, what slean's check of moves says, and the function, before and after, in numbers for the proved check (spec 048 FR16, `cargo xtask oracle registers`).",
     ),
     e(
+        "frame-slots",
+        "Each function slean-ir compiles in which it puts the values of the register allocator's slots into fewer ones, before and as it is compiled, with what is needed where each block begins and where that is, and copies of that with a fault planted: whether a path taken at random reads a wrong value in it, what slean's check says, and all of it as numbers for the proved check (`cargo xtask oracle registers`; spec 048 FR24).",
+    ),
+    e(
         "choices",
         "Each function slean-ir compiles in which it writes a choice without a branch, before and after, and copies of it with a fault planted there: whether a run with values made up does something else, what slean's check of choices says, and both functions in numbers for the proved check (spec 048 FR14, `cargo xtask oracle registers`).",
     ),

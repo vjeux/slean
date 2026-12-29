@@ -1,5 +1,5 @@
 name = "registers"
-defaultTargets = ["Registers", "Moves", "tie"]
+defaultTargets = ["Registers", "Moves", "Slots", "tie"]
 
 # The check of the places that a function's variables were given, and its proof.
 [[lean_lib]]
@@ -8,6 +8,10 @@ name = "Registers"
 # The check of the moves that are left out between a function's instructions, and its proof.
 [[lean_lib]]
 name = "Moves"
+
+# The check of the slots of the frame that are one, and its proof.
+[[lean_lib]]
+name = "Slots"
 
 # slean's checks compared with the proved ones.
 [[lean_exe]]

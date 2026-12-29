@@ -68,6 +68,7 @@ mod registers;
 pub mod rest;
 pub mod runtime_computes;
 pub mod shim;
+mod slots;
 mod small;
 mod stack_alloc;
 pub mod users;
@@ -1395,22 +1396,15 @@ fn define_code(
     };
     let log = slean_base::log("registers");
     let is_quick = algorithm == settings::RegallocAlgorithm::SinglePass;
-    let fewer = move |f: &regalloc2::Shown<'_>| (!is_quick).then(|| moves::fewer(f)).flatten();
+    let better = move |f: &regalloc2::Shown<'_>| made_better(f, is_quick);
     if !check_registers() && log.is_none() {
-        return match is_quick {
-            true => compiles(),
-            false => regalloc2::shown(std::rc::Rc::new(fewer), &mut compiles),
-        };
+        return regalloc2::shown(std::rc::Rc::new(better), &mut compiles);
     }
     let said = std::rc::Rc::new(std::cell::Cell::new(None));
     let to = said.clone();
     let sees = move |f: &regalloc2::Shown<'_>| {
         // (what is compiled)
-        let moves = fewer(f);
-        let new = moves.clone().map(|edits| regalloc2::Output {
-            edits,
-            ..f.made.clone()
-        });
+        let new = better(f);
         let made = new.as_ref().unwrap_or(f.made);
         let f = &regalloc2::Shown { made, ..*f };
         let before = to.take().unwrap_or(Ok(()));
@@ -1418,7 +1412,7 @@ fn define_code(
         if let Some(log) = &log {
             log.write(&registers::faults::lines(f));
         }
-        moves
+        new
     };
     let begins = regalloc2::shown(std::rc::Rc::new(sees), &mut compiles)?;
     let said = said.take();
@@ -1430,6 +1424,20 @@ fn define_code(
             Err(why)
         }
     }
+}
+
+/// What the register allocator, the quick one or the thorough one, made of the function that is shown, with one slot for those that are never
+/// needed at the same time (spec 015 FR125), and without the moves that change nothing (FR112). `None`: it stays.
+fn made_better(f: &regalloc2::Shown<'_>, is_quick: bool) -> Option<regalloc2::Output> {
+    if is_quick {
+        // (compiled again once it's hot, FR12: its moves stay until then)
+        return slots::shared(f, f.made, true);
+    }
+    let moved = moves::fewer(f).map(|edits| regalloc2::Output {
+        edits,
+        ..f.made.clone()
+    });
+    slots::shared(f, moved.as_ref().unwrap_or(f.made), false).or(moved)
 }
 
 /// How many bytes behind the beginning of what an object has of a function the function begins.
