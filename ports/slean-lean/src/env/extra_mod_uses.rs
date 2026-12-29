@@ -330,15 +330,7 @@ pub fn record_extra_mod_use_from_decl_in(
     is_meta: bool,
 ) -> CoreResult<()> {
     let env = m.host_env();
-    let header = crate::env::environment::header(&env);
-    let modules = header.modules().clone();
-    let Some(idx) = crate::env::environment::get_module_idx_for_q(&env, decl_name)
-        .get()
-        .cloned()
-    else {
-        return Ok(());
-    };
-    let Some(module) = idx.to_u64().and_then(|i| modules.get(i as usize).cloned()) else {
+    let Some((module, others)) = modules_of(&env, decl_name) else {
         return Ok(());
     };
     // `meta` declarations need no `meta` import
@@ -347,19 +339,32 @@ pub fn record_extra_mod_use_from_decl_in(
             m.host_env(),
             decl_name.clone(),
         );
-    record_extra_mod_use_core_in(m, module.to_import().module().clone(), is_meta, decl_name)?;
+    record_extra_mod_use_core_in(m, module, is_meta, decl_name)?;
+    for module in others {
+        record_extra_mod_use_core_in(m, module, false, decl_name)?;
+    }
+    Ok(())
+}
+
+/// The modules of which a use of the declaration `decl_name` is one, if it's imported: its own, and those of its indirect uses.
+fn modules_of(env: &LeanEnvironment, decl_name: &Name) -> Option<(Name, Vec<Name>)> {
     use slean_rt::containers::HashMapExt;
     type Indirect = lean_types::lean_std::data::hash_map::basic::HashMap<Name, LArray<Nat>>;
+    let header = crate::env::environment::header(env);
+    let modules = header.modules();
+    let idx = crate::env::environment::get_module_idx_for_q(env, decl_name);
+    let idx = idx.get()?.to_u64()?;
+    let module = modules.get(idx as usize)?.to_import().module().clone();
     let indirect = Indirect::from_obj(simple_state_local(
         crate::lean_globals::lean::extra_mod_uses::INDIRECT_MOD_USE_EXT.get(),
-        &env,
+        env,
         EMPTY_MAP.get().clone(),
     ));
-    let idxs: LArray<Nat> = indirect.get(decl_name).cloned().unwrap_or_else(LArray::new);
-    for i in idxs.iter() {
+    let others = indirect.get(decl_name).into_iter().flat_map(LArray::iter);
+    let others = others.map(|i| {
         // `env.header.modules[modIdx]!.module`
         let m_idx = i.to_u64().map_or(usize::MAX, |i| i as usize);
-        let module = match modules.get(m_idx) {
+        match modules.get(m_idx) {
             Some(e) => e.to_import().module().clone(),
             None => {
                 let d = lean_types::init::prelude::Inhabited::<
@@ -378,10 +383,79 @@ pub fn record_extra_mod_use_from_decl_in(
                 .module()
                 .clone()
             }
+        }
+    });
+    Some((module, others.collect()))
+}
+
+/// [`record_extra_mod_use_from_decl`] of each of `used` that `decl` says is the use of a declaration, not `meta`: a map's keys with their numbers, in its order.
+///
+/// spec 043 FR38: that order goes by the hashes of the keys, and some can be variables, whose names have other ones below an edit. The modules that these are
+/// the first uses of are written down in that order. So it shows where the others would come in another one for those variables.
+pub fn record_uses_of_a_map(
+    m: &mut crate::meta::basic::MetaM<'_>,
+    used: Vec<(Obj, Nat)>,
+    decl: impl Fn(&mut crate::core::rt::core_m::CoreM<'_>, &Obj) -> CoreResult<Option<Name>>,
+) -> CoreResult<()> {
+    use lean_types::lean::meta::tactic::simp::simp_theorems::Origin;
+    use slean_rt::containers::Key as _;
+    let mut decls: Vec<Name> = Vec::new();
+    // (of each key, the place of its declaration among these)
+    let mut places: Vec<Option<usize>> = Vec::new();
+    for (key, _) in &used {
+        let decl = decl(m.inner_mut(), key)?;
+        places.push(decl.as_ref().map(|_| decls.len()));
+        decls.extend(decl);
+    }
+    if let Some(first) = slean_base::numbers::from().filter(|_| decls.len() > 1) {
+        let keys = used.iter().zip(&places);
+        let (own, known): (Vec<_>, Vec<_>) =
+            keys.partition(|((key, _), _)| lean_obj::numbers::has_number(key, first));
+        let env = m.inner().with_state(|s| s.env().clone());
+        let its = |place: &Option<usize>, uses: &[Vec<u64>]| {
+            place.map_or_else(Vec::new, |i| uses[i].clone())
         };
-        record_extra_mod_use_core_in(m, module, false, decl_name)?;
+        let shows = !own.is_empty() && {
+            let uses = first_uses(&env, &decls);
+            let of = |((key, came), place): (&(Obj, Nat), &Option<usize>)| {
+                let hash = Origin::cast_ref(key).key_hash();
+                Some((hash, came.to_u64()?, its(place, &uses)))
+            };
+            let items: Option<Vec<(u64, u64, Vec<u64>)>> = known.into_iter().map(of).collect();
+            items.is_none_or(|items| {
+                use slean_rt::containers::phash_map::raw::order_whatever_else;
+                order_whatever_else(&items, own.len()).is_none()
+            })
+        };
+        if shows {
+            slean_base::numbers::shows();
+        }
+    }
+    for decl in &decls {
+        record_extra_mod_use_from_decl(m, decl, false)?;
     }
     Ok(())
+}
+
+/// The modules, by their names' hashes, of which `decls`, each noted by [`record_extra_mod_use_from_decl`] as a use that isn't `meta`, would be the first uses
+/// in `env`.
+fn first_uses(env: &LeanEnvironment, decls: &[Name]) -> Vec<Vec<u64>> {
+    use slean_rt::containers::PersistentHashSetExt as _;
+    type Uses = lean_types::lean::data::persistent_hash_set::PersistentHashSet<ExtraModUse>;
+    // (who notes them reads this, use by use)
+    slean_record::unrecorded(|| {
+        let ext = crate::lean_globals::lean::extra_mod_uses::EXTRA_MOD_USES.get();
+        let noted = Uses::from_obj(simple_state_local(ext, env, EMPTY_SET.get().clone()));
+        let is_new = |module: &Name| {
+            !noted.contains(&ExtraModUse::mk(module.clone(), env.is_exporting(), false))
+        };
+        let of = |decl: &Name| {
+            let all = modules_of(env, decl).into_iter();
+            let all = all.flat_map(|(own, others)| std::iter::once(own).chain(others));
+            all.filter(is_new).map(|module| module.hash()).collect()
+        };
+        decls.iter().map(of).collect()
+    })
 }
 
 // The dictionary-passing entry points: `variable [Monad m] [MonadEnv m] [MonadTrace m]

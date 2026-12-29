@@ -393,15 +393,6 @@ pub fn injections_go(
 pub mod exports {
     use super::*;
 
-    pub fn injection(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        fvar_id: FVarId,
-        new_names: List<Name>,
-    ) -> MetaResult<InjectionResult> {
-        super::injection(m, &mvar_id, &fvar_id, new_names)
-    }
-
     pub fn injections(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,

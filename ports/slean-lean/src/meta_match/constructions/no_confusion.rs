@@ -352,7 +352,7 @@ pub fn mk_no_confusion_type(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     add_decl(m, Declaration::defn_decl(dv))?;
     let n = decl_name.clone();
     modify_env(m, |env| {
-        crate::meta::completion_name::exports::add_to_completion_black_list(env, n)
+        crate::meta::completion_name::add_to_completion_black_list(env, n)
     });
     add_protected(m, &decl_name);
     set_reducible_attribute(m, &decl_name);
@@ -673,10 +673,8 @@ pub fn mk_no_confusion_ctors(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
     if !super::cases_on::is_large_eliminating(m, decl_name)? {
         return Ok(());
     }
-    if crate::meta::infer_type::exports::is_prop_former_type(
-        m,
-        ind_val.to_constant_val().r#type().clone(),
-    )? {
+    if crate::meta::infer_type::is_prop_former_type(m, &ind_val.to_constant_val().r#type().clone())?
+    {
         return Ok(());
     }
     let rec_info = crate::core::rt::monad_env::get_const_info(
@@ -812,10 +810,8 @@ pub fn mk_no_confusion_core(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
     if !super::cases_on::is_large_eliminating(m, decl_name)? {
         return Ok(());
     }
-    if crate::meta::infer_type::exports::is_prop_former_type(
-        m,
-        ind_val.to_constant_val().r#type().clone(),
-    )? {
+    if crate::meta::infer_type::is_prop_former_type(m, &ind_val.to_constant_val().r#type().clone())?
+    {
         return Ok(());
     }
     mk_no_confusion_type(m, decl_name)?;

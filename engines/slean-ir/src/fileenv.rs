@@ -1905,6 +1905,11 @@ impl Env for FileEnv {
         self.find(f).is_some_and(|(m, _)| self.is_leans(m))
     }
 
+    fn is_look(&self, f: &Name) -> bool {
+        let is_declared = |f: &Name| self.module_of(f).is_some_and(|m| m.declares(f));
+        crate::numbers::is_look(f, |g| self.stock_links(g), is_declared)
+    }
+
     fn has_init_attr(&self, f: &Name) -> bool {
         // `getInitFnNameFor?`: `[builtin_init]` or `[init]` with an initializer (not `IO Unit`).
         let with_fn = |i: Option<&Name>| i.is_some_and(|i| !i.is_anonymous());

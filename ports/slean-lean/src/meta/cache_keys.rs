@@ -38,18 +38,3 @@ pub fn environment_set_synth_cache(env: LeanEnvironment, c: SynthInstanceCache) 
     let raw = lean_types::init::core::NonScalar::from_obj(p.into_obj());
     env.with_synth_cache_raw_q(lean_types::Option::from_option(Some(raw)))
 }
-
-/// The compiled entries.
-pub mod exports {
-    use super::*;
-
-    pub fn environment_synth_cache(env: &LeanEnvironment) -> SynthInstanceCache {
-        super::environment_synth_cache(env)
-    }
-    pub fn environment_set_synth_cache(
-        env: LeanEnvironment,
-        c: SynthInstanceCache,
-    ) -> LeanEnvironment {
-        super::environment_set_synth_cache(env, c)
-    }
-}

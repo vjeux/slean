@@ -1106,9 +1106,7 @@ fn let_elab_body(
             &Occurrences::all(),
         )?;
         let motive = slean_leanobj::instantiate::instantiate1(&motive_body, x);
-        if config.nondep()
-            && !crate::meta::check::exports::is_type_correct(m.inner_mut(), motive.clone())?
-        {
+        if config.nondep() && !crate::meta::check::is_type_correct(m.inner_mut(), &motive)? {
             let msg = MessageData::compose(
                 text(
                     "failed to elaborate with `+generalize`, generalized expected type is not type correct:",

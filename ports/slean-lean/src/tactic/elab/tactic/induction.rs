@@ -1858,7 +1858,9 @@ pub fn generalize_vars(
             std::slice::from_ref(elim_expr),
             FVarIdSet::empty(),
         )?;
-        let union = forbidden2.foldl(forbidden1.clone(), |acc, k| acc.insert(cmp, k.clone()));
+        // order: a set
+        let union =
+            forbidden2.foldl_in_any_order(forbidden1.clone(), |acc, k| acc.insert(cmp, k.clone()));
         let mut s = crate::meta::generalize_vars::get_fvar_set_to_generalize(
             meta(t),
             targets,
@@ -1892,7 +1894,8 @@ pub fn generalize_vars(
             }
             s = s.insert(cmp, user_fvar_id.clone());
         }
-        let all: Vec<FVarId> = s.foldl(Vec::new(), |mut v, k| {
+        // order: sorted below by where each is in the context
+        let all: Vec<FVarId> = s.foldl_in_any_order(Vec::new(), |mut v, k| {
             v.push(k.clone());
             v
         });

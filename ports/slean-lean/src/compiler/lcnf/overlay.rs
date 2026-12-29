@@ -125,4 +125,7 @@ impl<V: Value + Clone> HashMapExt<FVarId, V> for OverlayMap<V> {
     fn fold<A>(&self, init: A, f: impl FnMut(A, &FVarId, &V) -> A) -> A {
         self.to_lean().fold(init, f)
     }
+    fn fold_in_any_order<A>(&self, init: A, f: impl FnMut(A, &FVarId, &V) -> A) -> A {
+        self.to_lean().fold_in_any_order(init, f) // order: whoever calls this says why
+    }
 }

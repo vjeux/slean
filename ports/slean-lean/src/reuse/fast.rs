@@ -87,6 +87,15 @@ pub struct Moved {
     pub bytes: bool,
 }
 
+/// Whether the generators of names stand elsewhere where the commands below an edit begin (spec 043 FR38).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Numbers {
+    /// That of fresh names (`ngen`).
+    pub fresh: bool,
+    /// That of auxiliary declarations (`auxDeclNGen`).
+    pub aux: bool,
+}
+
 /// What the edited command changed, against the previous run, as recording keys.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Changed {
@@ -114,6 +123,8 @@ pub struct Changed {
     pub names: HashMap<Fp, Name>,
     /// Where the later commands stand now.
     pub moved: Moved,
+    /// Whether the later commands' fresh names begin with another number now, and their auxiliary declarations that the file's own counter names.
+    pub numbers: Numbers,
     /// Whether what the later commands leave stays, too: their constants, states and info trees, not their messages alone.
     pub given_back: bool,
     /// Whether the later commands' recordings are another process's (a loaded snapshot's).
@@ -214,10 +225,10 @@ pub fn conflicts(r: &Read, changed: &Changed) -> bool {
             let first = changed.consts.get(&for_const);
             changed.realized.contains(&for_const) || first.is_some_and(|&p| p <= ConstPart::Kind)
         }
-        // Compared directly: the options and scopes, the name generators, the environment.
-        Read::Option { .. } | Read::FreshIdBase | Read::IoEnv { .. } | Read::TcCache { .. } => {
-            false
-        }
+        // Compared directly: the options and scopes, the environment.
+        Read::Option { .. } | Read::IoEnv { .. } | Read::TcCache { .. } => false,
+        Read::FreshIdBase => changed.numbers.fresh,
+        Read::AuxNames => changed.numbers.aux,
         Read::Position => changed.moved.lines,
         Read::Byte => changed.moved.bytes,
         Read::Label => changed.moved.lines && changed.given_back,

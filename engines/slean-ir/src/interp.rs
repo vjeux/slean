@@ -33,6 +33,7 @@ use crate::decode::{Decoder, View};
 use crate::initialized::{self, InitRan};
 use crate::name::{Name, Owner};
 use crate::native::{self, Entry, Kind, Native};
+use crate::numbers;
 use crate::own;
 
 /// The C++ class of an error `ir_interpreter.cpp` throws: `lean::exception`, or the plain
@@ -574,6 +575,13 @@ pub trait Env {
     /// calls the C function ([`crate::jit`]). Any other is the wrapper a loaded library has; without one
     /// Lean reports the missing native implementation, and so does slean (spec 015 FR79).
     fn stock_links(&self, _f: &Name) -> bool {
+        false
+    }
+
+    /// spec 043 FR38: whether the function `f` only looks a key up in a map, puts one in or takes it out: which place the key has there shows nowhere
+    /// ([`crate::numbers::is_look`]).
+    fn is_look(&self, f: &Name) -> bool {
+        let _ = f;
         false
     }
 
@@ -1891,6 +1899,8 @@ struct State {
     stack: Vec<u64>,
     /// The functions of the active calls, for error stack traces.
     frames: Vec<FnId>,
+    /// spec 043 FR38: how many there are once the function runs whose caller asks by himself about what it says ([`slean_base::numbers::asks_itself`]).
+    asked: usize,
     /// How many calls were made here, and what it has cost to compute other constants again since the one was begun that's being computed again
     /// ([`Interp::costs`]).
     calls: u64,
@@ -2362,6 +2372,7 @@ impl Interp {
                 read: FxMap::default(),
                 stack: Vec::new(),
                 frames: Vec::new(),
+                asked: 0,
                 calls: 0,
                 others: 0,
                 slots: SlotTable::default(),
@@ -2714,6 +2725,9 @@ impl Interp {
                     // Argument and parameter slots may overlap: evaluate all arguments first, at
                     // the end of the stack.
                     let top = self.st().stack.len();
+                    if numbers::is_watched() && Self::is_for_its_caller(code) {
+                        self.tell_what_answers(code, ys, bp);
+                    }
                     for a in ys.iter() {
                         let v = self.arg(bp, *a);
                         self.st().stack.push(v);
@@ -2850,19 +2864,37 @@ impl Interp {
                     }
                 }
                 Ex::Proj(i, x) => {
-                    crate::field_reads::field(self.obj(bp, *x), *i, false, false) as u64
+                    let o = self.obj(bp, *x);
+                    if numbers::is_watched() {
+                        self.tell_look(o, *i, *x, false);
+                    }
+                    crate::field_reads::field(o, *i, false, false) as u64
                 }
                 Ex::ProjMoved(i, x, opened) => {
                     crate::field_reads::field(self.obj(bp, *x), *i, *opened, true) as u64
                 }
                 Ex::ProjOpened(i, x) => {
-                    crate::field_reads::field(self.obj(bp, *x), *i, true, false) as u64
+                    let o = self.obj(bp, *x);
+                    if numbers::is_watched() {
+                        self.tell_look(o, *i, *x, true);
+                    }
+                    crate::field_reads::field(o, *i, true, false) as u64
                 }
                 Ex::LetGo(i, x) => abi::lean_ctor_get(self.obj(bp, *x), *i) as u64,
                 Ex::UProj(i, x) => abi::lean_ctor_get_usize(self.obj(bp, *x), *i) as u64,
-                Ex::SProj(off, x) => {
+                Ex::SProj(off, x, opened) => {
                     let o = self.obj(bp, *x);
                     let off = *off;
+                    if numbers::is_watched() {
+                        match t {
+                            Ty::U8 => self.tell_look(o, off / 8, *x, *opened),
+                            Ty::U64 if self.tells_of(*x) => match opened {
+                                true => numbers::cannot_look(),
+                                false => numbers::sees(o),
+                            },
+                            _ => {}
+                        }
+                    }
                     match t {
                         Ty::Float => abi::lean_ctor_get_float(o, off).to_bits(),
                         Ty::Float32 => abi::lean_ctor_get_float32(o, off).to_bits() as u64,
@@ -2873,7 +2905,15 @@ impl Interp {
                         Ty::USize | Ty::Obj => return Err(fail("invalid instruction")),
                     }
                 }
-                Ex::Fap(f, ys, by_lean) => self.call(*f, ys, bp, *by_lean)?,
+                Ex::Fap(f, ys, by_lean) => {
+                    if numbers::is_watched() {
+                        let (code, _) = self.slot(*f)?;
+                        if Self::is_for_its_caller(code) {
+                            self.tell_what_answers(code, ys, bp);
+                        }
+                    }
+                    self.call(*f, ys, bp, *by_lean)?
+                }
                 Ex::Const(f) => self.load(*f, t)?,
                 Ex::Pap(f, ys) => {
                     let mut buf = ArgBuf::new(ys.len());
@@ -2956,6 +2996,61 @@ impl Interp {
         let n = stub_env_id(s, &*self.env)?;
         self.stub_env.set((s, n));
         Some(n)
+    }
+
+    /// spec 043 FR38: whether the function that runs tells of the number that it sees of what the slot `x` has. (Not the form that a closure has of a function whose
+    /// caller asks by himself.)
+    fn tells_of(&self, x: u32) -> bool {
+        let st = self.st();
+        let running = st.frames.last().and_then(|f| self.slot(*f).ok());
+        let tells = |code: &Code| {
+            let how = code.tells_numbers.get_or_init(|| {
+                let its_own = code.body().and_then(|b| b.its_own.as_ref());
+                numbers::How::of(&code.name, its_own, || self.env.is_look(&code.name))
+            });
+            how.tells_of(x + 1)
+        };
+        match running.map_or(numbers::Tells::No, |(code, _)| tells(code)) {
+            numbers::Tells::No => false,
+            numbers::Tells::Yes => true,
+            numbers::Tells::UnlessAsked => st.asked != st.frames.len(),
+        }
+    }
+
+    /// The same: it reads field `i` of `o`, which the slot `x` has; the one behind the last stands for what `o` has beside objects. `opened`: it may have lost some of its parts.
+    fn tell_look(&self, o: Obj, i: u32, x: u32, opened: bool) {
+        // SAFETY: a live constructor's object, and what's read of it is live.
+        if unsafe { numbers::may_be_a_maps(o, i) } && self.tells_of(x) {
+            match opened {
+                true => numbers::looks_into_opened(o, i),
+                false => numbers::looks_into(o),
+            }
+        }
+    }
+
+    /// The same: whether what the function whose code is `code` says is for its caller to ask about ([`numbers::is_for_its_caller`]).
+    fn is_for_its_caller(code: &Code) -> bool {
+        let gives_a_word = code.ret == Ty::U64;
+        let is = || numbers::is_for_its_caller(&code.name, gives_a_word);
+        *code.for_its_caller.get_or_init(is)
+    }
+
+    /// The same: whether that one, about to be called in the form that a closure has, is called by one that asks by himself: by this interpreter's code
+    /// ([`Interp::tell_what_answers`]), or by a lookup that has applied a closure over it ([`Interp::run_stub`]).
+    fn asks_itself(&self, code: &Code) -> bool {
+        Self::is_for_its_caller(code) || self.st().asked == self.st().frames.len() + 1
+    }
+
+    /// The running function is about to call the one whose code is `code` with `ys`, and what that says is for it to ask about.
+    fn tell_what_answers(&self, code: &Code, ys: &[A], bp: usize) {
+        for (p, y) in code.params.iter().zip(ys) {
+            if let A::Slot(x) = y
+                && p.ty == Ty::Obj
+                && self.tells_of(*x)
+            {
+                numbers::sees(self.arg(bp, *y) as Obj);
+            }
+        }
     }
 
     fn push_frame(&self, f: FnId) {
@@ -3191,6 +3286,9 @@ impl Interp {
             }
             uncount(code.boxes.args);
             self.st().calls += u64::from(nat.just_in_time) * RUN_OFTEN;
+            if numbers::is_watched() && self.asks_itself(code) {
+                slean_base::numbers::asks_itself(nat.addr as usize);
+            }
             self.push_frame(f);
             let o = curry(nat.addr, args);
             self.pop_frame();
@@ -3650,11 +3748,16 @@ impl Interp {
             if self.st().stubs.get(d).is_none() {
                 self.stub_code(d);
             }
+            // (spec 043 FR38)
+            let is_asked = numbers::is_watched() && slean_base::numbers::is_asked(is_stub_fn);
             if let Some(code) = self.st().stubs.get(d)
                 && let Some(n) = self.jit_native(code)
                 && !n.boxed
             {
                 let (f, args) = (code.id, args(arity(code)));
+                if is_asked {
+                    slean_base::numbers::asks_itself(n.addr as usize);
+                }
                 self.push_frame(f);
                 let r = curry(n.addr, args);
                 self.pop_frame();
@@ -3665,7 +3768,14 @@ impl Interp {
             for a in args(arity(&code)) {
                 self.st().stack.push(*a as u64);
             }
-            Ok(self.invoke(&code, bp)? as Obj)
+            if !is_asked {
+                return Ok(self.invoke(&code, bp)? as Obj);
+            }
+            let runs = self.st().frames.len() + 1;
+            let before = std::mem::replace(&mut self.st().asked, runs);
+            let r = self.invoke(&code, bp);
+            self.st().asked = before;
+            Ok(r? as Obj)
         }
     }
 

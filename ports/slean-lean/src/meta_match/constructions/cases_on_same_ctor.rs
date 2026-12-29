@@ -269,7 +269,7 @@ pub fn mk_cases_on_same_ctor_het(m: &mut MetaM<'_>, decl_name: &Name, ind_name: 
     mark_aux_recursor(m, decl_name);
     let dn = decl_name.clone();
     modify_env(m, |env| {
-        crate::meta::completion_name::exports::add_to_completion_black_list(env, dn)
+        crate::meta::completion_name::add_to_completion_black_list(env, dn)
     });
     add_protected(m, decl_name);
     elab_as_elim_set_tag(m, decl_name)?;

@@ -147,7 +147,7 @@ pub fn add_simp_specs(
             m,
             m!(
                 "`vcgen` uses only post-rewrite simp lemmas as specs; ignoring the pre-rewrite lemma `",
-                crate::simp::simp_theorems::exports::origin_key(simp_thm.origin()),
+                crate::simp::simp_theorems::origin_key(simp_thm.origin()),
                 "`."
             ),
         )?;

@@ -469,10 +469,7 @@ pub fn register_eqns_info(
     use crate::core::rt::core_m::CoreOps;
     use lean_types::lean::elab::pre_definition::basic::PreDefinitionApi;
     use lean_types::lean::elab::pre_definition::structural::eqns::{EqnInfo, EqnInfoApi};
-    crate::meta::eqns::exports::ensure_eqn_reserved_names_available(
-        m,
-        pre_def.decl_name().clone(),
-    )?;
+    crate::meta::eqns::ensure_eqn_reserved_names_available(m, &pre_def.decl_name())?;
     let info = EqnInfo::mk(
         pre_def.decl_name().clone(),
         pre_def.level_params().clone(),

@@ -12,7 +12,7 @@
 //!
 //! What the first version patches: the bodies of the constants the edited commands added (a
 //! proof edited), and their entries in `declRangeExt`. An edit that moves later lines, changes
-//! the set of constants, a name generator, an extension other than `declRangeExt` or anything
+//! the set of constants, an extension other than `declRangeExt` or anything
 //! else declines: the later commands are elaborated as Lean elaborates them. `SLEAN_LOG=incr`
 //! says what was decided and why.
 //!
@@ -26,8 +26,9 @@ use crate::reuse::rebase::Rebase;
 use crate::reuse::shift::{LOST, Said, Shift};
 use crate::reuse::{fast, lean as rl};
 use lean_obj::session::SessionLocal;
-use lean_obj::{Obj, Shared, Value};
+use lean_obj::{Nat, Obj, Shared, Value};
 use lean_types::Option as LOption;
+use lean_types::init::meta_types::NameGenerator;
 use lean_types::init::prelude::Name;
 use lean_types::lean::elab::command::State as CmdState;
 use lean_types::lean::environment::LeanEnvironment;
@@ -48,7 +49,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 /// The recordings file's first bytes: `<snapshot>.rec` holds the text the snapshot's run
 /// processed, then each command's recording by the byte where the command starts.
-const MAGIC: &[u8; 8] = b"SLINCR03";
+const MAGIC: &[u8; 8] = b"SLINCR04";
 
 pub(super) fn log(what: &str) {
     slean_base::logln!("incr", "slean incr: {what}");
@@ -73,6 +74,11 @@ pub fn install_read_hooks() {
         });
         crate::env::environment::record_task_reads();
         crate::env::raw_fields::watch_recording();
+        slean_base::numbers::set(slean_base::numbers::Notes {
+            from: slean_record::numbers_looked_for,
+            shows: slean_record::a_number_shows,
+            looked: slean_record::numbers_looked_at,
+        });
     });
 }
 
@@ -392,6 +398,8 @@ struct SplicedCommands {
     count: usize,
     /// Where their lines went.
     shift: Shift,
+    /// The generators of fresh names before the edited commands, and behind them as it was and is now.
+    numbers: [Shared<NameGenerator>; 3],
 }
 
 /// What [`try_splice`] gives the run: the spliced commands, linked, and what it elaborates the
@@ -731,9 +739,9 @@ fn splice(
     effects.changed.loaded = a.lsp.is_none();
     effects.changed.given_back = true;
     let changed = &effects.changed;
-    if effects.names_moved {
-        return Err("a name generator moved (later auxiliary names would differ)".into());
-    }
+    // spec 043 FR38: a later command makes the same with other numbers, but for those that say otherwise below.
+    let numbers = Numbers::new([&oc.state_before(i), &oc.state_before(j), new_state])
+        .ok_or("the edited commands set a name generator back")?;
     // (What a proof made on a branch of its own is in the kernel's environment, and nobody below has it on his: the editor's states get
     // it and lose it. A build writes all that's there into its file, in an order that isn't known here.)
     if effects.own_set || (changed.const_set && a.lsp.is_none()) {
@@ -812,8 +820,11 @@ fn splice(
         }
         let linted = rec.linters.as_ref();
         let lint = linted.and_then(|l| conflict(at, &l.rec, again).map(|why| (l, why)));
+        // (these look at what it made then, with the numbers that it had, and go on from there)
         if let Some((l, why)) = &lint
-            && (l.in_its_cells || before_linters(&oc.state_after(at), &*l.from).is_none())
+            && (l.in_its_cells
+                || changed.numbers.fresh && l.rec.shows_a_number()
+                || before_linters(&oc.state_after(at), &*l.from).is_none())
         {
             return Err(format!("{why}, its linters did"));
         }
@@ -825,6 +836,9 @@ fn splice(
         let printed = rl::printed(&tree, &opts, looked)?;
         if let Some(why) = fast::conflict(&printed.read, changed) {
             return Err(format!("has a message whose printing {why}"));
+        }
+        if effects.names_moved && rl::shows_fresh_names(&printed.text) {
+            return Err("has a message that shows a fresh name".into());
         }
         match changed_by_its_place(a, shift, &tree, spans[at], &printed) {
             Some(why) => Err(why.into()),
@@ -996,7 +1010,10 @@ fn splice(
     let patch = |old: &CmdState| -> Result<CmdState, String> {
         let quot_ctxts = patched_quot_ctxts(&before_j, new_state, old);
         let env = patch_env(old.env())?;
-        Ok(old.clone().with_env(env).with_used_quot_ctxts(quot_ctxts))
+        let state = old.clone().with_env(env).with_used_quot_ctxts(quot_ctxts);
+        numbers
+            .behind(state)
+            .ok_or_else(|| "a later command set a name generator back".into())
     };
     let final_state = patch(&old_final)?;
     // An info context's environment in the language server: the edited constants' declaration
@@ -1021,6 +1038,10 @@ fn splice(
         file_map,
         Box::new(context_env),
     );
+    if a.lsp.is_some() {
+        let [_, was, now] = numbers.fresh.each_ref().map(|g| g.get().clone());
+        rebase.numbers = Some([was, now]);
+    }
     // The spliced commands' snapshots, the last one's state patched (in the language server each
     // one's, and each moved onto the new text), and what the run elaborates on with after them.
     let mut cmds: Vec<CommandParsedSnapshot> = Vec::with_capacity(until - j);
@@ -1052,7 +1073,12 @@ fn splice(
                 let from = rec.linters.as_ref().map(|l| l.from.clone());
                 let left = from.and_then(|from| before_linters(&state, &*from));
                 let left = left.ok_or("a later command's linters cannot run again")?;
-                relint.push((cmds.len(), left, rec, pos, before, rev_cmds.clone()));
+                let left = GivenBack {
+                    left,
+                    rec,
+                    state: state.clone(),
+                };
+                relint.push((cmds.len(), left, pos, before, rev_cmds.clone()));
             } else if let Some(rec) = a.recs.get(&(old_pos as u64)) {
                 let stx = c.stx().as_obj();
                 given.push(CollectedCommand::given(pos, stx, rec.clone()));
@@ -1081,9 +1107,8 @@ fn splice(
     }
     with_stash(|stash| stash.append(&mut given));
     let (count, linted) = (cmds.len(), relint.len());
-    for (at, left, rec, pos, before, rev_cmds) in relint {
+    for (at, given, pos, before, rev_cmds) in relint {
         let pos = lean_types::init::prelude::PosRaw::mk(lean_obj::Nat::from_u64(pos));
-        let given = GivenBack { left, rec: &rec };
         let (cmd, state) = lint_again(cmds[at].clone(), given, pos, before, rev_cmds, ctx);
         cmds[at] = cmd;
         if at + 1 == count {
@@ -1107,6 +1132,7 @@ fn splice(
         head: Shared::new(head.clone()),
         count,
         shift,
+        numbers: numbers.fresh,
     };
     Ok((
         Splice {
@@ -1128,6 +1154,8 @@ pub struct IleanShift {
     /// The loaded text, and where its lines went.
     pub old_text: String,
     pub shift: Shift,
+    /// The generators of fresh names before the edited commands, and behind them as it was and is now.
+    pub numbers: [NameGenerator; 3],
 }
 
 /// spec 043 FR2: the run's [`IleanShift`], when it spliced commands the edit moved.
@@ -1137,8 +1165,9 @@ pub fn ilean_shift() -> Option<IleanShift> {
     let a = armed.as_ref()?;
     let spliced = a.spliced.as_ref()?;
     let shift = spliced.shift;
+    let numbers = spliced.numbers.each_ref().map(|g| g.get().clone());
     // Lines can move with no byte moving: two lines joined with as many bytes as the break.
-    if a.old_len == a.new_len && shift.is_none() {
+    if a.old_len == a.new_len && shift.is_none() && numbers[1].idx() == numbers[2].idx() {
         return None;
     }
     Some(IleanShift {
@@ -1146,7 +1175,62 @@ pub fn ilean_shift() -> Option<IleanShift> {
         count: spliced.count,
         old_text: a.old_text.clone(),
         shift,
+        numbers,
     })
+}
+
+/// spec 043 FR38: how much further on the generators of names are behind the edited commands now than they were: of fresh names, of macro scopes and of auxiliary
+/// declarations. The commands below go on from there.
+struct Numbers {
+    /// The generators of fresh names before the edited commands, and behind them as it was and is now.
+    fresh: [Shared<NameGenerator>; 3],
+    /// Each generator's number behind the edited commands, as it was and is now.
+    all: [[Nat; 2]; 3],
+}
+
+impl Numbers {
+    /// By the states before the edited commands, and behind them as it was and is now. `None`: a program among these has given a generator other names, or
+    /// has set it back.
+    fn new(states: [&CmdState; 3]) -> Option<Numbers> {
+        let [before, was, now] = states.map(Numbers::of);
+        let alike = |[a, b, c]: [&Obj; 3]| rl::same(a, b) && rl::same(a, c);
+        let go_on = (0..3).all(|i| before.1[i] <= was.1[i] && before.1[i] <= now.1[i]);
+        let named = alike([&before.0, &was.0, &now.0]);
+        let all = std::array::from_fn(|i| [was.1[i].clone(), now.1[i].clone()]);
+        let fresh = states.map(|s| Shared::new(s.ngen().clone()));
+        (named && go_on).then_some(Numbers { fresh, all })
+    }
+
+    /// What the names of a state's generators have before their numbers, and these numbers.
+    fn of(state: &CmdState) -> (Obj, [Nat; 3]) {
+        let (fresh, aux) = (state.ngen(), state.aux_decl_n_gen());
+        let named = [
+            fresh.name_prefix().as_obj().clone(),
+            aux.name_prefix().as_obj().clone(),
+            aux.parent_idxs().as_obj().clone(),
+        ];
+        let numbers = [fresh.idx(), state.next_macro_scope(), aux.idx()];
+        (Obj::new_ctor(0, named, 0).finish(), numbers.map(Nat::clone))
+    }
+
+    /// `state`, which a command left that's given back, with the generators where they are now behind it. `None`: they were further on behind the edited
+    /// commands.
+    fn behind(&self, state: CmdState) -> Option<CmdState> {
+        let (_, numbers) = Numbers::of(&state);
+        let moved = |i: usize| {
+            let ([was, now], n) = (&self.all[i], &numbers[i]);
+            (n >= was).then(|| n.sub(was).add(now))
+        };
+        let [fresh, scope, aux] = [moved(0)?, moved(1)?, moved(2)?];
+        let fresh = NameGenerator::mk(state.ngen().name_prefix().clone(), fresh);
+        let aux = state.aux_decl_n_gen().clone().with_idx(aux);
+        Some(
+            state
+                .with_ngen(fresh)
+                .with_next_macro_scope(scope)
+                .with_aux_decl_n_gen(aux),
+        )
+    }
 }
 
 /// The quotation contexts of the final state `old_final`, with those the edited commands took in

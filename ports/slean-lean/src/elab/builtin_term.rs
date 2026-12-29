@@ -1868,7 +1868,7 @@ pub fn elab_infer_instance_as(
     // version-diff 4.33..4.34 (V4_34): v4.33 has no `exposeAux` and makes no such check.
     let et = expected_type.clone();
     let exposed = meta_with_exporting(m.inner_mut(), move |mm| {
-        crate::meta::basic_misc::exports::is_def_eq_guarded(mm, ty, et)
+        crate::meta::meta_basic::is_expr_def_eq_guarded(mm, ty, et)
     })?;
     let inst = crate::meta::wrap_instance::wrap_instance(
         m.inner_mut(),
@@ -1940,7 +1940,7 @@ pub fn elab_set_option(
             let r = crate::elab::builtin_term::with_save_info_context_spec(m, x.into_obj());
             // `finally`: the diagnostics report, whose error wins.
             if is_diag {
-                crate::meta::diagnostics::exports::report_diag(m.inner_mut())?;
+                crate::meta::diagnostics::report_diag(m.inner_mut())?;
             }
             Ok(Expr::from_obj(r?))
         },

@@ -321,14 +321,6 @@ pub fn is_builtin_simproc(
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
 
-    // The simproc sets' accessors.
-
-    pub fn simprocs_array_erase(
-        ss: LArray<super::Simprocs>,
-        decl_name: Name,
-    ) -> LArray<super::Simprocs> {
-        super::simprocs_array_erase(ss, &decl_name)
-    }
     #[lean_obj::lean_export("Lean.Meta.Simp.getSimprocs", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
     pub fn get_simprocs(m: &mut crate::core::rt::core_m::CoreM<'_>) -> R<super::Simprocs> {
         use crate::core::rt::core_m::CoreOps as _;
@@ -370,27 +362,6 @@ pub mod exports {
         )
     }
     use super::*;
-    type St = R<Step>;
-    type DSt = R<TransformStep>;
-
-    pub fn simproc_core(
-        m: &mut SimpM<'_>,
-        post: bool,
-        s: &DiscrTree<SimprocEntry>,
-        erased: &Obj,
-        e: Expr,
-    ) -> St {
-        super::simproc_core(m, post, s, erased, &e)
-    }
-    pub fn dsimproc_core(
-        m: &mut SimpM<'_>,
-        post: bool,
-        s: &DiscrTree<SimprocEntry>,
-        erased: &Obj,
-        e: Expr,
-    ) -> DSt {
-        super::dsimproc_core(m, post, s, erased, &e)
-    }
 }
 
 // Builtin simproc registration (`Simproc.lean`): the startup half of the module, run by the

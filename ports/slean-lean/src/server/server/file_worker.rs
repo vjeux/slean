@@ -1929,7 +1929,7 @@ pub fn handle_post_request_special_cases(
                     return Ok(r.clone());
                 };
                 let mut v: Vec<CodeAction> = code_actions.iter().cloned().collect();
-                v.push(crate::server::server::code_actions::unknown_identifier::exports::import_all_unknown_identifiers_code_action(
+                v.push(crate::server::server::code_actions::unknown_identifier::import_all_unknown_identifiers_code_action(
                     params.clone(),
                     LString::new("source.organizeImports"),
                 ));

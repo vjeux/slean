@@ -303,7 +303,7 @@ fn instantiate1(e: &Expr, x: &Expr) -> Expr {
 }
 
 /// `isPerm s t`.
-fn is_perm(m: &mut MetaM<'_>, s: &Expr, t: &Expr) -> R<bool> {
+pub(crate) fn is_perm(m: &mut MetaM<'_>, s: &Expr, t: &Expr) -> R<bool> {
     match (s.view(), t.view()) {
         (ExprView::App { r#fn: f1, arg: a1 }, ExprView::App { r#fn: f2, arg: a2 }) => {
             let (f1, a1, f2, a2) = (f1.clone(), a1.clone(), f2.clone(), a2.clone());
@@ -1566,11 +1566,6 @@ pub mod exports {
         }
     }
 
-    /// `withSimpGlobalConfig x`.
-    pub fn with_simp_global_config(m: &mut MetaM<'_>, x: lean_obj::Obj) -> R<lean_obj::Obj> {
-        super::with_simp_global_config_closure(m, x)
-    }
-
     /// `getSimpExtension? attrName`.
     #[lean_obj::lean_export("Lean.Meta.getSimpExtension?", boxed)]
     pub fn get_simp_extension_q(
@@ -1623,9 +1618,6 @@ pub mod exports {
     use super::*;
     use crate::core::rt::core_m::CoreM;
 
-    pub fn origin_key(o: &Origin) -> Name {
-        super::origin_key(o)
-    }
     /// `instBEqOrigin._lam_0`: the instance's `beq` (a hand-written instance).
     #[lean_obj::lean_export("Lean.Meta.instBEqOrigin._lam_0", boxed)]
     pub fn origin_beq_lam(a: &lean_obj::Obj, b: &lean_obj::Obj) -> u8 {
@@ -1661,15 +1653,6 @@ pub mod exports {
         use lean_obj::Value as _;
         super::origin_hash(Origin::cast_ref(a))
     }
-    pub fn is_rfl_theorem(m: &mut CoreM<'_>, n: Name) -> CoreResult<bool> {
-        super::is_rfl_theorem(m, &n)
-    }
-    pub fn is_backward_rfl_theorem(m: &mut CoreM<'_>, n: Name) -> CoreResult<bool> {
-        super::is_backward_rfl_theorem(m, &n)
-    }
-    pub fn is_perm(m: &mut MetaM<'_>, s: Expr, t: Expr) -> R<bool> {
-        super::is_perm(m, &s, &t)
-    }
     #[lean_obj::lean_export("Lean.Meta.mkSimpTheoremFromConst", boxed)]
     pub fn mk_simp_theorem_from_const(
         m: &mut MetaM<'_>,
@@ -1697,17 +1680,6 @@ pub mod exports {
             m, id, lps, p, inv, post, prio, c,
         )?))
     }
-    pub fn mk_dsimp_theorem(
-        m: &mut MetaM<'_>,
-        id: Origin,
-        lps: LArray<Name>,
-        t: Expr,
-        post: bool,
-        prio: Nat,
-        c: ConfigWithKey,
-    ) -> R<SimpTheorem> {
-        super::mk_dsimp_theorem(m, id, lps, t, post, prio, c)
-    }
     pub fn ignore_equations(m: &mut CoreM<'_>, n: Name) -> CoreResult<bool> {
         use crate::core::rt::core_m::CoreOps as _;
         let env = m.env().clone();
@@ -1721,15 +1693,6 @@ pub mod exports {
         Ok(LArray::from_vec(super::mk_simp_entry_of_decl_to_unfold(
             m, &n,
         )?))
-    }
-    pub fn add_decl_to_unfold_core(d: SimpTheorems, n: Name) -> SimpTheorems {
-        super::add_decl_to_unfold_core(d, &n)
-    }
-    pub fn unerase_simp_entry(d: SimpTheorems, e: &SimpEntry) -> SimpTheorems {
-        super::unerase_simp_entry(d, e)
-    }
-    pub fn simp_theorems_array_is_erased(a: &LArray<SimpTheorems>, o: &Origin) -> bool {
-        super::simp_theorems_array_is_erased(a, o)
     }
 }
 

@@ -42,7 +42,7 @@ fn is_target(m: &mut MetaM<'_>, lhs: &Expr, rhs: &Expr) -> MetaResult<bool> {
     {
         return Ok(false);
     }
-    crate::meta::dec_level::exports::is_constructor_app_prime(m, rhs.clone())
+    crate::meta::dec_level::is_constructor_app_prime(m, &rhs)
 }
 
 /// `acyclic.go h lhs rhs`: `sizeOf lhs < sizeOf rhs` by `simp (arith)`, then `False`.

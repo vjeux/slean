@@ -450,7 +450,7 @@ fn args_in_group_body(
         )?;
         let ind_indices = t.fst().clone();
         let r#type = t.snd().snd().clone();
-        if !crate::meta::basic_misc::exports::is_def_eq_guarded(m, r#type, x_type)? {
+        if !crate::meta::meta_basic::is_expr_def_eq_guarded(m, r#type, x_type)? {
             continue;
         }
         let mut indices = Vec::new();

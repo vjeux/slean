@@ -248,7 +248,7 @@ pub fn allow_completion(
             crate::env::environment::all_constants(env.clone()).map2(),
         )
         .contains(&decl_name)
-            && crate::meta::completion_name::exports::allow_completion(env, decl_name))
+            && crate::meta::completion_name::allow_completion(&env, &decl_name))
 }
 
 /// `builtin_initialize eligibleHeaderDeclsMutex : Std.Mutex (Option EligibleHeaderDecls) ←

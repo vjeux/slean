@@ -514,14 +514,14 @@ pub(crate) fn foldl_obj<K: Value, V: Value, A>(
     init: A,
     f: &mut impl FnMut(A, &K, &V) -> A,
 ) -> A {
-    let walk = Walk::begins();
-    foldl_aux(t, init, &mut |acc, k: &K, v: &V| {
-        walk.meets(k.as_obj());
-        f(acc, k, v)
-    })
+    foldl_aux(t, init, &mut Walk::begins().of(f))
 }
 
-fn foldl_aux<K: Value, V: Value, A>(t: &Obj, mut acc: A, f: &mut impl FnMut(A, &K, &V) -> A) -> A {
+pub(crate) fn foldl_aux<K: Value, V: Value, A>(
+    t: &Obj,
+    mut acc: A,
+    f: &mut impl FnMut(A, &K, &V) -> A,
+) -> A {
     if is_leaf(t) {
         return acc;
     }
@@ -649,10 +649,8 @@ pub mod raw {
     /// A node's key, value and subtrees, left and right; `None` for the leaf.
     pub fn node_ref(t: &Obj) -> Option<(&Obj, &Obj, &Obj, &Obj)> {
         (!is_leaf(t)).then(|| {
+            walked::looked_into(t);
             let (_, k, v, l, r) = super::node(t);
-            for part in [l, r].into_iter().filter(|part| !is_leaf(part)) {
-                walked::compared(k, super::node(part).1);
-            }
             (k, v, l, r)
         })
     }
@@ -692,16 +690,13 @@ pub(crate) fn min_key_obj(t: &Obj) -> Option<&Obj> {
     if is_leaf(t) {
         return None;
     }
+    walked::looked_into(t);
     let mut cur = t;
     loop {
-        let (_, k, _, l, r) = node(cur);
+        let (_, k, _, l, _) = node(cur);
         if is_leaf(l) {
-            if !is_leaf(r) {
-                walked::compared(k, node(r).1);
-            }
             return Some(k);
         }
-        walked::compared(k, node(l).1);
         cur = l;
     }
 }

@@ -2038,7 +2038,7 @@ pub fn elab_set_option(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                 |t| with_narrowed_arg_tactic_reuse(t, 5, eval_narrowed, stx),
             );
             if diagnostics {
-                crate::meta::diagnostics::exports::report_diag(meta(t))?;
+                crate::meta::diagnostics::report_diag(meta(t))?;
             }
             r
         },

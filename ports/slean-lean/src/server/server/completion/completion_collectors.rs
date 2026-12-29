@@ -874,7 +874,7 @@ fn for_eligible_decls_with_cancellation(
         },
     );
     for (name, c) in locals {
-        if !crate::meta::completion_name::exports::allow_completion(env.clone(), name.clone()) {
+        if !crate::meta::completion_name::allow_completion(&env, &name) {
             continue;
         }
         // The declaration and its name are the lazy fields' captures (spec 003 FR13).

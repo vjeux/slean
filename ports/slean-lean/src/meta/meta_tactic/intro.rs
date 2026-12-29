@@ -474,10 +474,6 @@ pub mod exports {
         Ok(Prod::new(f, g))
     }
 
-    pub fn intro1_underscore(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
-        super::intro1_underscore(m, &mvar_id)
-    }
-
     #[lean_obj::lean_export("Lean.Meta.getIntrosSize", boxed)]
     pub fn get_intros_size(e: &Expr) -> Nat {
         Nat::small(super::get_intros_size(e))

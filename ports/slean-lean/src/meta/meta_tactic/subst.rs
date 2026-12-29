@@ -673,12 +673,4 @@ pub mod exports {
     pub fn subst_q(m: &mut MetaM<'_>, mvar_id: MVarId, h: FVarId) -> MetaResult<LOption<MVarId>> {
         Ok(lopt(super::subst_q(m, &mvar_id, &h)?))
     }
-
-    pub fn try_subst(m: &mut MetaM<'_>, mvar_id: MVarId, h: FVarId) -> MetaResult<MVarId> {
-        super::try_subst(m, &mvar_id, &h)
-    }
-
-    pub fn subst_vars(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
-        super::subst_vars(m, &mvar_id)
-    }
 }

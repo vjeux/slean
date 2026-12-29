@@ -72,7 +72,7 @@ fn with_reducible_rfl(i: &lean_types::init::prelude::SourceInfo) -> Syntax {
 
 /// `logUnnecessaryRwa initialState ref replacement`: "`rw` already closes the goal", with a `rw`
 /// hint when the replacement replays.
-fn log_unnecessary_rwa(
+pub(crate) fn log_unnecessary_rwa(
     t: &mut TacticM<'_>,
     initial_state: &TacticSavedState,
     r#ref: &Syntax,
@@ -196,7 +196,7 @@ fn eval_rwa_core<A>(
 
 /// `closeUsingFVar fvarId`: the main goal closed by the rewritten hypothesis, which must have the
 /// goal's type.
-fn close_using_fvar(t: &mut TacticM<'_>, fvar_id: &FVarId) -> TacticResult<()> {
+pub(crate) fn close_using_fvar(t: &mut TacticM<'_>, fvar_id: &FVarId) -> TacticResult<()> {
     crate::tactic::elab::tactic::basic::with_main_context(t, |t| {
         let mvar_id = crate::tactic::elab::tactic::basic::get_main_goal(t)?;
         let fvar = Expr::fvar(fvar_id.clone());
@@ -388,18 +388,5 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Elab.Tactic.evalRwaAt", boxed)]
     pub fn eval_rwa_at(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         super::eval_rwa_at(t, &stx)
-    }
-
-    pub fn close_using_fvar(t: &mut TacticM<'_>, fvar_id: FVarId) -> TacticResult<()> {
-        super::close_using_fvar(t, &fvar_id)
-    }
-
-    pub fn log_unnecessary_rwa(
-        t: &mut TacticM<'_>,
-        initial_state: TacticSavedState,
-        r#ref: Syntax,
-        replacement: TSyntax,
-    ) -> TacticResult<()> {
-        super::log_unnecessary_rwa(t, &initial_state, &r#ref, &replacement)
     }
 }

@@ -36,7 +36,7 @@ nobody counts the value but as one of the two.
 | `Moves`, `used`, `closed` | `engines/slean-ir/src/field_reads.rs` `moving` | `9050afdb` |
 | `told`: by the interpreter | `engines/slean-ir/src/field_reads.rs` `field` | `f275ad8d` |
 | the same: which reads | `engines/slean-ir/src/field_reads.rs` `tell_those` | `c0b2247f` |
-| the same: by just-in-time code | `engines/slean-ir/src/jit/mod.rs` `Translator::tell_field_read` | `41389cd7` |
+| the same: by just-in-time code | `engines/slean-ir/src/jit/mod.rs` `Translator::tell_field_read` | `46cb6366` |
 | who has all of an object has the field, too | `engines/slean-ir/src/field_reads.rs` `read_whole` | `77371aa2` |
 | the two fields that are watched so | `ports/slean-lean/src/env/raw_fields.rs` `tells_of_moves` | `423b734a` |
 | `Val.isOne`: what the object holds there is a number | `engines/slean-rt-core/src/layout.rs` `Held::is_in` | `799d26fd` |

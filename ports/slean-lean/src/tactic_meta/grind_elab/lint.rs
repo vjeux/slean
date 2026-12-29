@@ -325,7 +325,7 @@ pub fn mk_params(
     use lean_types::lean::meta::tactic::grind::extension::ExtensionStateApi;
     use lean_types::lean::meta::tactic::grind::main::ParamsApi;
     use slean_rt::containers::TreeSetExt;
-    let params = crate::grind::main_driver::exports::mk_default_params(m, config)?;
+    let params = crate::grind::main_driver::mk_default_params(m, &config)?;
     let exts = params.extensions().clone();
     let Some(ext0) = exts.iter().next().cloned() else {
         unreachable!("the default parameters carry the `grind` extension")

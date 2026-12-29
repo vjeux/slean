@@ -1156,9 +1156,9 @@ fn eval_suggest_simp_all_trace(
             let has_suggestions_or_locals =
                 config_has_suggestions_or_locals(&tsyntax(config_stx.clone()));
             // `SimpKind.simpAll` = 1.
-            let config = crate::tactic::elab::tactic::simp::exports::elab_simp_config(
+            let config = crate::tactic::elab::tactic::simp::elab_simp_config(
                 t,
-                config_stx.clone(),
+                &config_stx,
                 lean_types::lean::elab::tactic::simp::SimpKind::from_repr(1),
             )?;
             let suggestions = {

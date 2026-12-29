@@ -114,35 +114,6 @@ pub fn mk_only_params(m: &mut MetaM<'_>, config: &Config) -> Res<Params> {
     mk_params(m, config, LArray::from_vec(vec![s]))
 }
 
-/// Exported entry points (Lean's ABI shapes; generated exports call these).
-pub mod exports {
-    use super::*;
-
-    pub fn get_default_extension_state(m: &mut MetaM<'_>) -> Res<ExtensionState> {
-        super::get_default_extension_state(m)
-    }
-
-    pub fn get_lia_extensions(m: &mut MetaM<'_>) -> Res<LArray<ExtensionState>> {
-        super::get_lia_extensions(m)
-    }
-
-    pub fn mk_params(
-        m: &mut MetaM<'_>,
-        config: Config,
-        extensions: LArray<ExtensionState>,
-    ) -> Res<Params> {
-        super::mk_params(m, &config, extensions)
-    }
-
-    pub fn mk_default_params(m: &mut MetaM<'_>, config: Config) -> Res<Params> {
-        super::mk_default_params(m, &config)
-    }
-
-    pub fn mk_only_params(m: &mut MetaM<'_>, config: Config) -> Res<Params> {
-        super::mk_only_params(m, &config)
-    }
-}
-
 // ---------------------------------------------------------------------------------------------
 // `mkMethods` (tactic-meta track).
 

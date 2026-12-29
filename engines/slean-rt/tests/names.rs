@@ -198,3 +198,130 @@ fn quick_cmp_matches_the_view_based_definition() {
         }
     }
 }
+
+/// spec 043 FR38: what a map is made of is known by its form, and a fresh name among its keys by its number: wherever the name is in the map, and whatever the
+/// other keys are. Nothing else is taken for a map with such a key, nor a map that has such a name as a value.
+#[test]
+fn a_fresh_name_is_found_among_a_maps_keys() {
+    use lean_obj::LArray;
+    use lean_obj::graph::{Node, node};
+    use lean_obj::numbers::{has_number, is_a_key};
+    use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+    use lean_types::lean::data::rb_map::RBNode;
+    use lean_types::lean_std::data::hash_map::basic::HashMap;
+    use lean_types::lean_std::data::tree_map::basic::TreeMap;
+    use slean_rt::containers::{HashMapExt, PersistentHashMapExt, RBMapExt, TreeMapExt};
+    const FIRST: u64 = 500;
+    type Pairs = Vec<(Name, Obj)>;
+    type Make = fn(Pairs) -> Obj;
+    let makes: [(&str, Make); 4] = [
+        ("HashMap", |all| {
+            let m = HashMap::<Name, Obj>::empty();
+            all.into_iter()
+                .fold(m, |m, (k, v)| m.insert(k, v))
+                .into_obj()
+        }),
+        ("PersistentHashMap", |all| {
+            let m = PersistentHashMap::<Name, Obj>::empty();
+            all.into_iter()
+                .fold(m, |m, (k, v)| m.insert(k, v))
+                .into_obj()
+        }),
+        ("TreeMap", |all| {
+            let m = TreeMap::<Name, Obj>::empty();
+            let insert = |m: TreeMap<Name, Obj>, (k, v)| m.insert(quick_cmp, k, v);
+            all.into_iter().fold(m, insert).into_obj()
+        }),
+        ("RBNode", |all| {
+            let m = RBNode::<Name, Obj>::empty();
+            let insert = |m: RBNode<Name, Obj>, (k, v)| m.insert(quick_cmp, k, v);
+            all.into_iter().fold(m, insert).into_obj()
+        }),
+    ];
+    fn parts(o: &Obj, out: &mut Vec<Obj>) {
+        out.push(o.clone());
+        match node(o) {
+            Node::Ctor { .. } => o
+                .ctor()
+                .unwrap()
+                .fields()
+                .iter()
+                .for_each(|f| parts(f, out)),
+            Node::Array(all) => all.iter().for_each(|f| parts(f, out)),
+            _ => {}
+        }
+    }
+    let is_a_node = |o: &Obj| {
+        let c = o.ctor();
+        let form = c.map(|c| (c.tag(), c.fields().len(), c.scalar_size()));
+        matches!(form, Some((0, 1 | 5, 0) | (1, 2, 0) | (1, 4, _)))
+    };
+    let mut collisions = 0;
+    for (kind, make) in makes {
+        for n in [0usize, 1, 2, 5, 40, 300] {
+            for turn in 0..24u64 {
+                // (every fourth time all keys have one hash)
+                let hash = (turn % 4 == 0).then_some(77);
+                let own = || mk(&[C::S("_uniq"), C::N(FIRST + turn)], hash);
+                let old = |i: usize| mk(&[C::S("a"), C::N(FIRST + i as u64)], hash);
+                let mut all: Pairs = (0..n).map(|i| (old(i), Obj::boxed(i))).collect();
+                let says = |m: &Obj| is_a_key(m, FIRST);
+                assert!(!says(&make(all.clone())), "{kind} {n}");
+                if let Some((_, value)) = all.first_mut() {
+                    *value = own().into_obj();
+                    let m = make(all.clone());
+                    assert!(has_number(&m, FIRST) && !says(&m), "{kind} {n}: a value");
+                }
+                all.iter_mut().for_each(|(_, v)| *v = Obj::boxed(0));
+                all.insert(turn as usize % (n + 1), (own(), Obj::boxed(0)));
+                let m = make(all);
+                assert!(says(&m), "{kind} {n} {turn}");
+                let mut its = Vec::new();
+                parts(&m, &mut its);
+                for o in &its[1..] {
+                    let has = is_a_node(o) && has_number(o, FIRST);
+                    assert_eq!(says(o), has, "{kind} {n} {turn}: {o:?}");
+                    collisions += usize::from(has && o.tag() == Some(1) && kind.starts_with('P'));
+                }
+            }
+        }
+    }
+    assert!(collisions > 10, "{collisions} nodes of keys with one hash");
+    let own = || mk(&[C::S("_uniq"), C::N(FIRST)], None).into_obj();
+    let array = |all: Vec<Obj>| LArray::from_vec(all).into_obj();
+    fn object<const N: usize>(tag: u8, fields: [Obj; N]) -> Obj {
+        Obj::new_ctor(tag, fields, 0).finish()
+    }
+    let zero = || Obj::boxed(0);
+    for o in [
+        own(),
+        array(vec![own()]),
+        object(0, [own(), zero()]),
+        object(0, [Obj::boxed(3), array(vec![own()])]),
+        object(1, [own(), object(1, [own(), zero()])]),
+        object(0, [own()]),
+        object(0, [array(vec![own()])]),
+        object(0, [Obj::boxed(3), own(), zero(), zero(), zero()]),
+    ] {
+        let c = o.ctor().map(|c| c.fields().len());
+        assert!(has_number(&o, FIRST) && !is_a_key(&o, FIRST), "{o:?} {c:?}");
+    }
+    // (a node of a discrimination tree: its children's order shows where there are two)
+    for (tag, keys, has) in [
+        (1, vec![own()], false),
+        (1, vec![zero(), own()], true),
+        (0, vec![own(), zero()], true),
+        (1, vec![zero(), Obj::boxed(1)], false),
+    ] {
+        let leaf = object(tag, [array(vec![own()]), array(vec![])]);
+        let children = keys.into_iter().map(|key| object(0, [key, leaf.clone()]));
+        let o = object(tag, [array(vec![]), array(children.collect())]);
+        assert_eq!(is_a_key(&o, FIRST), has, "{o:?}");
+    }
+    // (however large a map is, each of its keys is looked at)
+    let many = (0..30_000).map(|i| (mk(&[C::N(i)], None), zero()));
+    let many: Pairs = many.collect();
+    assert!(!is_a_key(&makes[2].1(many.clone()), FIRST));
+    let last = [(mk(&[C::S("_uniq"), C::N(FIRST)], None), zero())];
+    assert!(is_a_key(&makes[2].1([many, last.to_vec()].concat()), FIRST));
+}

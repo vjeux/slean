@@ -19,8 +19,10 @@
 
 use crate::reuse::lean::{byte_pos, first_token, same_letters};
 use crate::reuse::shift::{LOST, Said, Shift};
+use crate::server::server::references::moved;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::Option as LOption;
+use lean_types::init::meta_types::NameGenerator;
 use lean_types::init::prelude::{
     PosRaw, SourceInfo, SourceInfoView, SubstringRaw, Syntax, SyntaxView,
 };
@@ -78,6 +80,8 @@ pub struct Rebase<'a> {
     /// ranges alone ([`Rebase::whole_envs`]).
     env_patch: Box<dyn FnMut(&LeanEnvironment, bool) -> Result<LeanEnvironment, String> + 'a>,
     envs: HashMap<(usize, bool), LeanEnvironment>,
+    /// The generators that the commands being moved go on from, as it was and is now.
+    pub numbers: Option<[NameGenerator; 2]>,
     /// Whether the command being moved gets its info contexts' environments patched whole: its linters
     /// run again (spec 043 FR21), and read the edited constants there. A request reads their ranges.
     pub whole_envs: bool,
@@ -110,6 +114,7 @@ impl<'a> Rebase<'a> {
             said: shift.said_by(old_text, (from, from)),
             env_patch,
             envs: HashMap::new(),
+            numbers: None,
             whole_envs: false,
             old_text,
             first_token: 0..0,
@@ -475,13 +480,6 @@ impl<'a> Rebase<'a> {
         Ok(out)
     }
 
-    fn opt_tree(&mut self, t: &LOption<InfoTree>) -> Result<LOption<InfoTree>, String> {
-        Ok(match t.get() {
-            Some(t) => LOption::some(self.tree(t)?),
-            None => LOption::none(),
-        })
-    }
-
     /// An info state's trees and the holes' assignments moved; a lazy assignment (the info trees
     /// of a task the command spawned) is the task's finished tree, moved: the version the command
     /// comes from was reported to its end, every task of it finished.
@@ -569,9 +567,22 @@ impl<'a> Rebase<'a> {
         })
     }
 
+    /// A snapshot's info tree, with what's around it that says which numbers its names have now ([`moved::numbered`]).
+    fn numbered_tree(&mut self, t: &InfoTree) -> Result<InfoTree, String> {
+        let tree = self.tree(moved::own(t))?;
+        let tree = moved::numbered_as(tree, t);
+        Ok(match &self.numbers {
+            Some([was, now]) => moved::numbered(tree, was, now),
+            None => tree,
+        })
+    }
+
     fn snapshot(&mut self, s: &Snapshot) -> Result<Snapshot, String> {
         use lean_types::lean::language::basic::DiagnosticsApi as _;
-        let t = self.opt_tree(s.info_tree_q())?;
+        let t = match s.info_tree_q().get() {
+            Some(t) => LOption::some(self.numbered_tree(t)?),
+            None => LOption::none(),
+        };
         // Its messages move with the lines, and the names in them lead where the patched environments say. They get a fresh
         // cell for the interactive diagnostics that the reporter memorizes (the fast report of the next version reads them,
         // spec 031 FR99): the old one holds the old places.

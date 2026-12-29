@@ -277,7 +277,7 @@ pub fn changes(
     }
     // (An async declaration takes a child generator, so a new or removed theorem moves the later ones'
     // `_proof_` indices.)
-    let names_moved = !was.names.iter().zip(now.names).all(|(a, b)| same(a, b));
+    let [fresh, scope, aux] = [0, 1, 2].map(|i| !same(was.names[i], now.names[i]));
     match (&was.linter_states, &now.linter_states) {
         (None, None) => {}
         (Some(a), Some(b)) if same(a, b) => {}
@@ -286,6 +286,7 @@ pub fn changes(
     let mut changed = Changed {
         foreign: slean_base::natives::foreign_code(),
         moved,
+        numbers: super::fast::Numbers { fresh, aux },
         given_back: false,
         ..Changed::default()
     };
@@ -446,7 +447,7 @@ pub fn changes(
     Ok(Effects {
         changed,
         quot_diff: oq.symmetric_difference(&nq).cloned().collect(),
-        names_moved,
+        names_moved: fresh || scope || aux,
         counts_moved: compared.counts_moved,
         own_set: compared.own_set,
         ranges,
@@ -462,9 +463,9 @@ pub struct Effects {
     pub changed: Changed,
     /// The quotation contexts it traded (see `fast::quot_contexts_kept`).
     pub quot_diff: Vec<QuotContext>,
-    /// Its name generators moved (fresh ids, macro scopes): the later commands' elaboration does
-    /// not depend on the names, but a message showing one (`?m.5`, `?u.3`, `x✝`) would show
-    /// another (see [`shows_fresh_names`]).
+    /// Its name generators moved (fresh ids, macro scopes): a message showing a name (`?m.5`, `?u.3`, `x✝`) would show another
+    /// (see [`shows_fresh_names`]). What the later commands' elaboration makes depends on fresh names only where the recording says it
+    /// ([`Numbers`](super::fast::Numbers)), and on macro scopes nowhere: each command begins with the first of its own context.
     pub names_moved: bool,
     /// What Lean counts in the environment is another number now ([`left`](super::left)). A program that reads one
     /// of these has made a volatile read; but the later commands' states count on from them.

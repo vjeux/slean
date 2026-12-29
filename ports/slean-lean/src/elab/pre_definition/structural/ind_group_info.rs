@@ -121,7 +121,7 @@ pub fn ind_group_inst_is_def_eq(
         return Ok(false);
     }
     for (e1, e2) in igi1.params().iter().zip(igi2.params().iter()) {
-        if !crate::meta::basic_misc::exports::is_def_eq_guarded(m, e1.clone(), e2.clone())? {
+        if !crate::meta::meta_basic::is_expr_def_eq_guarded(m, e1.clone(), e2.clone())? {
             return Ok(false);
         }
     }

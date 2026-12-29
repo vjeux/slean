@@ -54,10 +54,10 @@ fn build_below_minor_premise_go(
                 mk_forall_fvars(m, args, Expr::sort(rlvl.clone()))
             })?;
             with_local_decl_d(m, name, type2, |m, arg2| {
-                let p = crate::meta::prod_n::exports::mk_pprod(
+                let p = crate::meta::prod_n::mk_pprod(
                     m,
-                    arg_type2.clone(),
-                    mk_app_n(arg2.clone(), arg_args),
+                    &arg_type2,
+                    &mk_app_n(arg2.clone(), arg_args),
                 )?;
                 let e2 = mk_forall_fvars(m, arg_args, p)?;
                 let mut prods = prods;
@@ -210,9 +210,9 @@ pub fn mk_below(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
             if !ind_val.is_rec() {
                 return Ok(());
             }
-            if crate::meta::infer_type::exports::is_prop_former_type(
+            if crate::meta::infer_type::is_prop_former_type(
                 m,
-                ind_val.to_constant_val().r#type().clone(),
+                &ind_val.to_constant_val().r#type().clone(),
             )? {
                 return Ok(());
             }
@@ -281,7 +281,7 @@ fn build_b_rec_on_minor_premise_go(
         };
         targs.push(b.clone());
         let f = mk_app_n(fs.get(idx).cloned().unwrap_or_else(default_expr), &targs);
-        return crate::meta::prod_n::exports::mk_pprod_mk(m, f, b);
+        return crate::meta::prod_n::mk_pprod_mk(m, &f, &b);
     };
     let arg_type = infer_type(m, arg)?;
     m.forall_telescope(arg_type, false, |m, arg_args, arg_type2| {
@@ -289,10 +289,10 @@ fn build_b_rec_on_minor_premise_go(
         let targs = get_app_args(&arg_type2);
         if let Some(idx) = index_of(motives, &fn_) {
             let name = fvar_user_name(m, arg)?;
-            let p = crate::meta::prod_n::exports::mk_pprod(
+            let p = crate::meta::prod_n::mk_pprod(
                 m,
-                arg_type2.clone(),
-                mk_app_n(
+                &arg_type2,
+                &mk_app_n(
                     belows.get(idx).cloned().unwrap_or_else(default_expr),
                     &targs,
                 ),
@@ -438,7 +438,7 @@ pub fn mk_b_rec_on_from_rec(
                 let arg = m.forall_telescope(mt, false, |m, targs, _| {
                     let c_type = mk_app_n(motive.clone(), targs);
                     let below_type = mk_app_n(below.clone(), targs);
-                    let arg = crate::meta::prod_n::exports::mk_pprod(m, c_type, below_type)?;
+                    let arg = crate::meta::prod_n::mk_pprod(m, &c_type, &below_type)?;
                     mk_lambda_fvars(m, targs, arg)
                 })?;
                 go_val = Expr::app(go_val, arg);
@@ -459,7 +459,7 @@ pub fn mk_b_rec_on_from_rec(
             im.push(p.major.clone());
             let motive_app = mk_app_n(p.motives[idx].clone(), &im);
             let below_app = mk_app_n(belows[idx].clone(), &im);
-            let pp = crate::meta::prod_n::exports::mk_pprod(m, motive_app.clone(), below_app)?;
+            let pp = crate::meta::prod_n::mk_pprod(m, &motive_app, &below_app)?;
             let ty = mk_forall_fvars(m, &below_params, pp)?;
             let go_val = mk_lambda_fvars(m, &below_params, go_val)?;
             let go_decl = mk_definition_val_inferring_unsafe(
@@ -478,7 +478,7 @@ pub fn mk_b_rec_on_from_rec(
                 Expr::r#const(brec_on_go_name.clone(), blvls.clone()),
                 &below_params,
             );
-            let val = crate::meta::prod_n::exports::mk_pprod_fst_m(m, brec_on_go_app.clone())?;
+            let val = crate::meta::prod_n::mk_pprod_fst_m(m, &brec_on_go_app)?;
             let val = mk_lambda_fvars(m, &below_params, val)?;
             let ty = mk_forall_fvars(m, &below_params, motive_app.clone())?;
             let decl = mk_definition_val_inferring_unsafe(
@@ -501,7 +501,7 @@ pub fn mk_b_rec_on_from_rec(
             let rhs = mk_app_n(fs.get(idx).cloned().unwrap_or_else(default_expr), &im);
             let rhs = Expr::app(
                 rhs,
-                crate::meta::prod_n::exports::mk_pprod_snd_m(m, brec_on_go_app)?,
+                crate::meta::prod_n::mk_pprod_snd_m(m, &brec_on_go_app)?,
             );
             let thm_type = mk_eq(m, lhs, rhs)?;
             let thm_val = mk_fresh_expr_synthetic_opaque_mvar(
@@ -557,9 +557,9 @@ pub fn mk_b_rec_on(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
             if !ind_val.is_rec() {
                 return Ok(());
             }
-            if crate::meta::infer_type::exports::is_prop_former_type(
+            if crate::meta::infer_type::is_prop_former_type(
                 m,
-                ind_val.to_constant_val().r#type().clone(),
+                &ind_val.to_constant_val().r#type().clone(),
             )? {
                 return Ok(());
             }

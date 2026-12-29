@@ -90,7 +90,8 @@ pub fn path(keys: &LArray<Key>, v: &Obj, i: usize) -> Trie<Obj> {
 /// `Name.quickLt a b`: lean-containers' `quickCmp` directly (the same function slean-data's
 /// export wraps), without an export crossing per key comparison.
 fn name_quick_lt(a: &lean_types::init::prelude::Name, b: &lean_types::init::prelude::Name) -> bool {
-    slean_rt::containers::walked::compared(a.as_obj(), b.as_obj());
+    // order: a key's place among a node's, which is found by halves; who goes through them says it
+    slean_rt::containers::walked::compared_in_any_order(a.as_obj(), b.as_obj());
     slean_rt::containers::name::quick_cmp(a, b) == std::cmp::Ordering::Less
 }
 

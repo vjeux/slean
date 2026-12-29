@@ -13,6 +13,8 @@ slean-base	made::trace_start	START	once	immutable	words with the hash of lines c
 slean-base	natives	GENERATION	atomic	process	how many times the process's native libraries changed, which caches follow, right for every session
 slean-base	natives	INITIALIZED	lock	process	whose initializers of slean's library ran in this program, which is linked with it (spec 035 FR33): each runs once for the whole process, whatever session asks
 slean-base	natives	LIBRARIES	lock	process	what the file of each library this process loaded was when it loaded it (spec 043 FR10): the libraries are the process's, whichever run asked for them
+slean-base	numbers	CALLED	thread-local	thread	the address of the function that this thread is about to call, whose caller asks by himself about what it says (spec 043 FR38): taken by the very next one that begins in the form that a closure has
+slean-base	numbers	NOTES	once	immutable	registered once when the process begins to record, the same functions whatever ran before (spec 043 FR38)
 slean-base	observe	HOOK	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-base	observe	ON	atomic	process	whether `lake build` records what it sees for its plan (spec 031 FR106): lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-base	env	OF_THE_RUN	once	immutable	the function that says what a run was given for a variable (spec 007 FR12), the runtime's, set with the process's first session
@@ -2726,6 +2728,9 @@ slean-ir	field_reads	HEADERS	atomic	process	the shapes and fields whose reads ar
 slean-ir	field_reads	TOLD	once	immutable	registered once, the same function whatever ran before
 slean-ir	field_reads	WATCHED	once	process	what's known of the structures whose fields' reads are told, set with their shapes: at the start and once when recording begins, the same whatever ran before (spec 043 FR20)
 slean-ir	field_reads	WHOLE	atomic	process	the shapes of the objects of which somebody is told where a function goes through all their fields, set with HEADERS, once when recording begins: the same whatever ran before (spec 043 FR34)
+slean-ir	numbers	COMPILED	atomic	process	whether code was compiled that would have told of a number (spec 043 FR38): compiled code is the process's
+slean-ir	numbers	ASKS	once	immutable	registered once when the process begins to record, the same functions whatever ran before (spec 043 FR38)
+slean-ir	numbers::known	KNOWN	once	immutable	the names of Lean's functions that only look a key up in a map, and of a map's cells (spec 043 FR38), constants of the program
 slean-ir	interp::slean_ir_add_heartbeats	ADD	once	immutable	the address of lean_add_heartbeats, set once (IR, Dec 20)
 slean-ir	places	KNOWN	once	immutable	which of Lean's functions give a place in the file and which take one (spec 043 FR35), constants of the program with the hook of its recorder: set once, the same whatever ran before
 slean-ir	jit::aot::build_id	ID	once	immutable	a name for this build of slean, from its own bytes

@@ -177,7 +177,7 @@ fn is_false_const(e: &Expr) -> bool {
 }
 
 /// `Simp.isEqnThmHypothesis e`.
-fn is_gen_diseq(e: &Expr) -> bool {
+pub(crate) fn is_gen_diseq(e: &Expr) -> bool {
     fn go(e: &Expr) -> bool {
         match e.view() {
             ExprView::ForallE {
@@ -442,11 +442,6 @@ pub mod exports {
         let r = super::elim_empty(m.inner_mut(), &mut fuel, &mvar_id, &fvar_id);
         m.state().set(lean_obj::Nat::from_u64(fuel as u64));
         r
-    }
-
-    /// `isGenDiseq e`.
-    pub fn is_gen_diseq(e: Expr) -> bool {
-        super::is_gen_diseq(&e)
     }
 
     /// `processGenDiseq mvarId localDecl`.

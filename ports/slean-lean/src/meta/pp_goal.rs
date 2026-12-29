@@ -266,8 +266,4 @@ pub mod exports {
         }
     }
     use super::*;
-
-    pub fn should_show_let_value(m: &mut MetaM<'_>, tactic: bool, e: &Expr) -> R<bool> {
-        super::should_show_let_value(m, tactic, e)
-    }
 }

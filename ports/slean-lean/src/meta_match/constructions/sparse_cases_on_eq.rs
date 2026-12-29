@@ -92,9 +92,9 @@ pub fn realize(m: &mut MetaM<'_>, sparse_cases_on_name: &Name, thm_name: &Name) 
                 return throw_error(m, m!("mkSparseCasesOnEq: unexpected hyp type ", t));
             };
             let (mask, ctor_idx_app) = (a[0].clone(), a[1].clone());
-            let mvar_id = crate::meta::meta_tactic::assert::exports::assert_ext(
+            let mvar_id = crate::meta::meta_tactic::assert::assert_ext(
                 m,
-                mvar_id,
+                &mvar_id,
                 IDX.get().clone(),
                 mk_const0(NAT.get()),
                 ctor_idx_app,

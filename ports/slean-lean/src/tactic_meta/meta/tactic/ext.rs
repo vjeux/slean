@@ -91,27 +91,6 @@ pub fn is_ext_theorem(c: &mut CoreM<'_>, decl_name: &Name) -> Res<bool> {
     Ok(ext_theorems_contains(&ext_state(c.env()), decl_name))
 }
 
-/// Exported entry points (Lean's ABI shapes; generated exports call these).
-pub mod exports {
-    use super::*;
-
-    pub fn get_ext_theorems(m: &mut MetaM<'_>, ty: Expr) -> Res<LArray<ExtTheorem>> {
-        super::get_ext_theorems(m, ty)
-    }
-
-    pub fn ext_theorems_erase_core(d: ExtTheorems, decl_name: Name) -> ExtTheorems {
-        super::ext_theorems_erase_core(d, decl_name)
-    }
-
-    pub fn ext_theorems_contains(d: &ExtTheorems, decl_name: Name) -> bool {
-        super::ext_theorems_contains(d, &decl_name)
-    }
-
-    pub fn is_ext_theorem(c: &mut CoreM<'_>, decl_name: Name) -> Res<bool> {
-        super::is_ext_theorem(c, &decl_name)
-    }
-}
-
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
 #[path = "ext/derived.rs"]
 pub mod derived;

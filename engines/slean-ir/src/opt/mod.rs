@@ -64,6 +64,10 @@ impl Env for OverlayEnv {
         !self.extra.contains_key(f) && self.base.stock_links(f)
     }
 
+    fn is_look(&self, f: &Name) -> bool {
+        self.base.is_look(f)
+    }
+
     fn has_init_attr(&self, f: &Name) -> bool {
         if self.extra.contains_key(f) {
             return false;

@@ -334,10 +334,7 @@ pub fn expr_diff_core_pi_diff(
             move |m| {
                 let mut fvars = Vec::with_capacity(s2.len());
                 for n in &s2 {
-                    fvars.push(crate::meta::basic_misc::exports::get_fvar_from_user_name(
-                        m,
-                        n.clone(),
-                    )?);
+                    fvars.push(crate::meta::basic_misc::get_fvar_from_user_name(m, &n)?);
                 }
                 let body =
                     slean_leanobj::instantiate::instantiate_rev(&body0, &LArray::from_vec(fvars));

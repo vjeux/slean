@@ -315,9 +315,9 @@ pub fn cases(m: &mut MetaM<'_>, mvar_id: MVarId, e: Expr) -> Res<List<MVarId>> {
         let new_id = if is_proof(m, e.clone())? {
             crate::meta::meta_tactic::assert::assert(m, &mvar_id, x, ty.clone(), e.clone())?
         } else {
-            crate::meta::meta_tactic::assert::exports::assert_ext(
+            crate::meta::meta_tactic::assert::assert_ext(
                 m,
-                mvar_id.clone(),
+                &mvar_id,
                 x,
                 ty.clone(),
                 e.clone(),

@@ -34,6 +34,16 @@ pub fn made_of(parts: &[Part<'_>]) -> Option<Vec<usize>> {
     before_it_was_made(parts, |of, at| of.truncate(at))
 }
 
+/// The same, with the function that a copy was made for, as that one is named itself: `f` for `g._at_.f.spec_0`, whatever `f` is made for. (Where `g` is a copy,
+/// too, it's `g`'s.)
+pub fn copied(parts: &[Part<'_>]) -> Option<(Vec<usize>, Option<Vec<usize>>)> {
+    let copied_for = std::cell::RefCell::new(None);
+    let of = before_it_was_made(parts, |of, at| {
+        copied_for.replace(Some(of.split_off(at)[1..].to_vec()));
+    })?;
+    Some((of, copied_for.into_inner()))
+}
+
 /// What's left of the name `parts` without all that the compiler added. `copy` takes the one of a copy's two functions that's asked for: it
 /// gets the name without the `spec_0`, and the place of its `_at_`.
 fn before_it_was_made(
@@ -165,6 +175,29 @@ mod tests {
         ] {
             assert!(!is(name), "{name}");
         }
+    }
+
+    /// spec 043 FR38: which function a copy is made of, and for which one.
+    #[test]
+    fn a_copy_says_what_it_is_made_of_and_for_whom() {
+        let is = |dotted: &str, of: &str, for_: Option<&str>| {
+            let all = parts(dotted);
+            let text = |of: &[usize]| of.iter().map(|&i| all[i]).collect::<Vec<_>>();
+            let (made_of, made_for) = copied(&all).expect("a name of the compiler's");
+            assert_eq!(text(&made_of), parts(of), "{dotted}");
+            assert_eq!(made_for.map(|f| text(&f)), for_.map(parts), "{dotted}");
+        };
+        is("f._redArg", "f", None);
+        is("f._lam_0._boxed", "f", None);
+        is("g._at_.M.f.spec_0", "g", Some("M.f"));
+        is("g._at_.f._redArg.spec_10._lam_1", "g", Some("f._redArg"));
+        is(
+            "g._at_.h._at_.f.spec_0.spec_1",
+            "g",
+            Some("h._at_.f.spec_0"),
+        );
+        is("g._at_.h.spec_0._at_.f.spec_1", "g", Some("h"));
+        assert!(copied(&parts("M.f")).is_none());
     }
 
     /// spec 015 FR92: which names are the compiler's, and for which function it makes them: with macro scopes, through

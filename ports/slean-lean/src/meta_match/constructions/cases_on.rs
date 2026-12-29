@@ -35,9 +35,9 @@ pub fn is_cases_on_via_projs(m: &mut MetaM<'_>, decl_name: &Name) -> R<bool> {
     if !(ind_val.ctors().len() == 1 && small(ind_val.num_indices()) == 0 && !ind_val.is_rec()) {
         return Ok(false);
     }
-    if !crate::meta::infer_type::exports::is_prop_former_type(
+    if !crate::meta::infer_type::is_prop_former_type(
         m,
-        ind_val.to_constant_val().r#type().clone(),
+        &ind_val.to_constant_val().r#type().clone(),
     )? {
         return Ok(false);
     }

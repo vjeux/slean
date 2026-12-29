@@ -722,6 +722,18 @@ impl Closure {
         decode_est_out(r)
     }
 
+    /// This one, about to be applied for a lookup in a map, whose keys go by what it says, a hash or which of two comes first: a lookup shows nothing of that
+    /// (spec 043 FR38, `slean_base::numbers::asks_itself`).
+    #[inline]
+    pub fn for_a_lookup(&self) -> &Closure {
+        if self.0.tag() == Some(LeanClosure) {
+            // SAFETY: a live closure (its tag), whose head is readable.
+            let f = unsafe { slean_rt::lean::lean_closure_fun(self.0.as_raw()) };
+            slean_base::numbers::asks_itself(f as usize);
+        }
+        self
+    }
+
     /// `f args`, a pure application (the arguments owned).
     pub fn apply(&self, args: Vec<Obj>) -> Obj {
         self.clone().into_apply(args)

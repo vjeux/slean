@@ -286,14 +286,7 @@ pub fn pull_instances() -> lean_types::lean::compiler::lcnf::pass_manager::Pass 
 /// Port entries of `Lean.Compiler.LCNF.PullLetDecls`.
 pub mod entries {
     use super::*;
-
-    fn fcmp(
-        a: &lean_types::lean::expr::FVarId,
-        b: &lean_types::lean::expr::FVarId,
-    ) -> std::cmp::Ordering {
-        use lean_types::lean::expr::FVarIdApi;
-        slean_rt::containers::name::quick_cmp(a.name(), b.name())
-    }
+    use slean_rt::containers::name::fvar_cmp;
 
     /// `withCheckpoint.go c toPull i included` run from `keep`: the declarations from `i` on that
     /// depend on `included` (growing as they are added) wrap `c`; the others are kept in order.
@@ -322,7 +315,7 @@ pub mod entries {
                 d,
                 &included,
             ) {
-                included = included.insert(fcmp, d.fvar_id().clone());
+                included = included.insert(fvar_cmp, d.fvar_id().clone());
                 wrap.push(d.clone());
             } else {
                 keep.push(d.clone());

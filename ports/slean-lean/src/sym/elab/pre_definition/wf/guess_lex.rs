@@ -1528,7 +1528,7 @@ impl<T> RecApps<'_, T> {
     fn process_rec(&mut self, m: &mut MetaM<'_>, param: &Expr, e: &Expr) -> Res<()> {
         // (`e.getAppNumArgs < fixedPrefixSize + 1`)
         if crate::data::vocab::expr::get_app_num_args(e) <= self.fixed_prefix_size {
-            let e2 = crate::meta::basic_misc::exports::eta_expand(m, e.clone())?;
+            let e2 = crate::meta::basic_misc::eta_expand(m, e.clone())?;
             return self.r#loop(m, param, &e2);
         }
         let args =

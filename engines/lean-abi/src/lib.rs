@@ -94,6 +94,9 @@ pub struct ExportArgs {
     /// no load of a field tells of: the file's text or where its lines begin; a place in it, by its byte; one by its line
     /// (spec 043 FR23, FR24); what no edit is told by (FR31); which of a program's threads comes first (FR34). Its C entries tell, and slean's own calls, which are Rust's, don't.
     pub reads: Option<String>,
+    /// `answers`: what it says goes by the hashes or the numbers of its arguments' names, which its caller has to ask about (spec 043 FR38). Compiled code
+    /// that calls it does so; for whoever applies a closure over it, its boxed form does.
+    pub answers: bool,
     /// `given(error = ErrorIs::Read)`: the function's last arguments, which the declaration doesn't have: its callers in Rust say them,
     /// and its C entries give these constants.
     pub given: Vec<(String, String)>,
@@ -189,6 +192,7 @@ impl Parse for ExportArgs {
                 }
                 "red_arg_boxed" => a.red_arg_boxed = true,
                 "slot" => a.slot = true,
+                "answers" => a.answers = true,
                 "reads" => {
                     input.parse::<Token![=]>()?;
                     let what: Ident = input.parse()?;
@@ -332,6 +336,9 @@ impl ExportArgs {
         }
         if let Some(what) = &self.reads {
             let _ = write!(s, ", reads = {what}");
+        }
+        if self.answers {
+            s.push_str(", answers");
         }
         if !self.reprs.is_empty() {
             let items: Vec<String> = self

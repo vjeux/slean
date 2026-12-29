@@ -134,7 +134,7 @@ fn propagate_ctor_homo(g: &mut GoalM<'_>, alpha: &Expr, a: &Expr, b: &Expr) -> R
             return Ok(());
         };
         let inj_decl_name =
-            crate::meta::injective::exports::mk_injective_theorem_name_for(ctor_name.clone());
+            crate::meta::injective::mk_injective_theorem_name_for(ctor_name.clone());
         let env = crate::core::rt::core_m::CoreOps::env(core(g));
         if !crate::env::environment::contains(env, inj_decl_name.clone(), true) {
             return Ok(());
@@ -235,7 +235,7 @@ fn propagate_ctor_hetero(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<()> {
     }
     let generation = max_generation(g, a, b)?;
     if n1 == n2 {
-        let hinj = crate::meta::injective::exports::mk_h_injective_theorem_name_for(n1.clone());
+        let hinj = crate::meta::injective::mk_h_injective_theorem_name_for(n1.clone());
         let env = crate::core::rt::core_m::CoreOps::env(core(g));
         if !crate::env::environment::contains_on_branch(&env, &hinj) {
             crate::meta::reserved_name_action::execute_reserved_name_action(core(g), hinj.clone())?;

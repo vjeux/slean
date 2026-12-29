@@ -854,13 +854,15 @@ pub fn run(
         return Ok(());
     }
     // every alias resolved to its base
+    // order: each key by itself
     let aliases: HashMap<FVarId, FVarId> = s
         .fvar_aliases()
-        .fold(HashMap::from_obj(raw_empty()), |acc, id, base| {
+        .fold_in_any_order(HashMap::from_obj(raw_empty()), |acc, id, base| {
             acc.insert(id.clone(), follow_aliases(s.fvar_aliases(), base.clone()))
         });
     let canon = |id: &FVarId| aliases.get(id).cloned().unwrap_or_else(|| id.clone());
-    let uses0 = aliases.fold(s.fvar_uses().clone(), |uses, id, base| {
+    // order: a set; what's put in has no other name, so nobody asks for it here
+    let uses0 = aliases.fold_in_any_order(s.fvar_uses().clone(), |uses, id, base| {
         if uses.contains(id) {
             uses.insert(base.clone())
         } else {
@@ -955,7 +957,8 @@ pub fn run(
         if !initialized {
             visit_assignments(&fvar_uses, s.assignments());
             fvar_uses.modify(|uses| {
-                let arr: Vec<FVarId> = uses.fold(Vec::new(), |mut v, id| {
+                // order: a set again
+                let arr: Vec<FVarId> = uses.fold_in_any_order(Vec::new(), |mut v, id| {
                     v.push(canon(id));
                     v
                 });

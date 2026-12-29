@@ -60,6 +60,21 @@ pub fn kept(n: &Name) -> names::Name {
     parts(n, |parts| parts.iter().copied().collect())
 }
 
+/// spec 043 FR38: whether `n` has the number `first` or a higher one of the generator `_uniq`: `_uniq.557`, or `_uniq.557.1` of a task, or a name made of one.
+pub fn has_number(n: &Name, first: u64) -> bool {
+    let is_root =
+        |n: &Name| matches!(n.view(), NameView::Str { str, .. } if str.as_bytes() == b"_uniq");
+    let has = |i: &Nat| i.to_u64().is_none_or(|i| i >= first);
+    ends(n).any(|n| matches!(n.view(), NameView::Num { pre, i } if has(i) && is_root(pre)))
+}
+
+/// spec 043 FR38: a text is made of `n`, or its numbers are taken out of it: where one of them is a fresh name's of the command's, that one shows.
+pub fn numbers_show(n: &Name) {
+    if slean_base::numbers::from().is_some_and(|first| has_number(n, first)) {
+        slean_base::numbers::shows();
+    }
+}
+
 /// What `f` makes of the parts of `n`, the first one first.
 pub fn parts<R>(n: &Name, f: impl FnOnce(&[Part<'_>]) -> R) -> R {
     // (a part borrows the digits of a number from 2^64 on)
@@ -136,13 +151,15 @@ pub fn last_text(n: &Name) -> Option<&str> {
 
 /// The text of `n` without quotes, `Name.toString (escape := false)`. With them it's what [`Display`](fmt::Display) gives.
 pub fn unquoted(n: &Name) -> String {
+    numbers_show(n);
     parts(n, |parts| names::text(parts, false))
 }
 
 /// Lean's `Name.toString`.
 impl Shown for kinds::Name {
     fn show(n: &Obj, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let text = |parts: &[Part<'_>]| names::text(parts, true);
-        f.pad(&parts(Name::cast_ref(n), text))
+        let n = Name::cast_ref(n);
+        numbers_show(n);
+        f.pad(&parts(n, |parts| names::text(parts, true)))
     }
 }

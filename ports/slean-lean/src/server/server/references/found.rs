@@ -7,7 +7,7 @@
 //! place, and of several at one place the first stays. `proofs/ReferencesOnce.lean` proves that this gives what Lean's maps do.
 
 use super::classes::Classes;
-use super::moved::Below;
+use super::moved::{Below, Numbers, numbers_of};
 use super::{Decls, LspModuleRefs, decl_info, get_module_containing_decl_q};
 use crate::data::data::lsp_utf16::Positions;
 use crate::elab::info_tree::basic::merge_into_outer_q;
@@ -93,6 +93,8 @@ pub struct Walk<'a> {
     positions: Positions<'a>,
     /// Where these are commands below an edit: what became of them, and the text now.
     below: Option<(&'a Below, &'a FileMap)>,
+    /// The numbers that the variables of the tree's command have now, where it was given back below an edit that moved them.
+    moved: Option<Numbers>,
     /// The numbers that names have got, by what else an identifier goes by: which module a constant is of, the environment's imports say.
     constants: FxHashMap<([usize; 2], Name), Option<usize>>,
     variables: FxHashMap<(usize, Name), Option<usize>>,
@@ -112,6 +114,7 @@ impl<'a> Walk<'a> {
             found,
             positions: Positions::of(text),
             below,
+            moved: None,
             constants: FxHashMap::default(),
             variables: FxHashMap::default(),
             parents: FxHashMap::default(),
@@ -120,6 +123,12 @@ impl<'a> Walk<'a> {
 
     /// The next tree. (Each is there until the walk is over: names and environments are known again by where they lie.)
     pub fn tree(&mut self, t: &'a InfoTree) {
+        let moved = numbers_of(t);
+        if moved != self.moved {
+            // (what has one name in two commands may be two variables)
+            self.variables.clear();
+            self.moved = moved;
+        }
         self.visit(None, t);
     }
 
@@ -244,6 +253,10 @@ impl Walk<'_> {
         let main = crate::env::environment::header_ref(around.env).main_module();
         let make = || {
             let [module, id] = [main, name].map(|n| name_to_string(n.clone(), true));
+            let id = match &self.moved {
+                Some(moved) => moved.now(&id)?,
+                None => id,
+            };
             let ident = RefIdent::fvar(module, id);
             let ident = match self.below {
                 Some((below, _)) => below.ident(&ident)?,

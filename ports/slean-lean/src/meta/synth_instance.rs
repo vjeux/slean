@@ -176,15 +176,6 @@ pub fn synth_pending(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
 /// exports (by its `#[lean_export]` attributes).
 pub mod exports {
 
-    /// `SynthInstance.getInstances type`: the global and local instances that may unify with `type`,
-    /// tried last first.
-    pub fn get_instances(
-        m: &mut MetaM<'_>,
-        ty: Expr,
-    ) -> MetaResult<LArray<lean_types::lean::meta::synth_instance::Instance>> {
-        crate::meta::arena::get_instances(m, &ty)
-    }
-
     use super::*;
     use lean_types::lean::data::l_option::LOption as LeanLOption;
 
@@ -334,8 +325,8 @@ pub mod cache {
     ) {
         m.inner_mut().state().update(|s| {
             let env = s.env().clone();
-            let c = crate::meta::cache_keys::exports::environment_synth_cache(&env);
-            let env = crate::meta::cache_keys::exports::environment_set_synth_cache(
+            let c = crate::meta::cache_keys::environment_synth_cache(&env);
+            let env = crate::meta::cache_keys::environment_set_synth_cache(
                 env,
                 insert_entry(c, key, entry),
             );

@@ -58,8 +58,8 @@ what's kept never changes, so it's the same as at the step's end.
 | the same: which environments answer alike | `ports/slean-lean/src/env/asked.rs` `same_answers` | `0b24713d` |
 | `answers` | `ports/slean-lean/src/env/asked.rs` `Asked::differs_in` | `54fe88a0` |
 | `answers`: of a constant | `ports/slean-lean/src/env/environment.rs` `constant_here` | `1c897fef` |
-| `Left.ordered`: a walk over a map | `engines/slean-rt/src/containers/walked.rs` `Walk::look` | `d7c332c5` |
-| `Left.ordered`: two that are compared | `engines/slean-rt/src/containers/walked.rs` `compared` | `e674f2ef` |
+| `Left.ordered`: a walk over a map | `engines/slean-rt/src/containers/walked.rs` `Walk::look` | `cce893ab` |
+| `Left.ordered`: two that are compared | `engines/slean-rt/src/containers/walked.rs` `compared` | `cbb7fc5c` |
 | that a step does nothing else | `engines/slean-base/src/step.rs` `make` | `421e02d7` |
 
 ## What's taken for granted

@@ -171,7 +171,7 @@ pub fn elab_sorry(
             Name::anonymous(),
         )?,
     };
-    crate::meta::sorry::exports::mk_labeled_sorry(m.inner_mut(), ty, false, true)
+    crate::meta::sorry::mk_labeled_sorry(m.inner_mut(), ty, false, true)
 }
 
 /// `isCDotBinderKind k`: the kinds that delimit a cdot function.
@@ -277,7 +277,7 @@ pub fn elab_noindex(
     expected_type_q: LOption<Expr>,
 ) -> TermResult<Expr> {
     let e = elab_term(m, arg(stx, 1), expected_type_q, true, true)?;
-    Ok(crate::meta::discr_tree::basic::exports::mk_noindex_annotation(e))
+    Ok(crate::meta::discr_tree::basic::mk_noindex_annotation(e))
 }
 
 static TERM_HYGIENIC_LPAREN: LeanLazy<Name> =
@@ -615,7 +615,7 @@ pub fn elab_anonymous_ctor(
                 lean_types::lean::metavar_context::MetavarKind::from_repr(0),
                 <Name as lean_types::init::prelude::NameApi>::anonymous(),
             )?;
-            let s = crate::meta::sorry::exports::mk_labeled_sorry(m.inner_mut(), ty, true, false)?;
+            let s = crate::meta::sorry::mk_labeled_sorry(m.inner_mut(), ty, true, false)?;
             args.push(crate::elab::term::term_elab_m::expr_to_syntax(m, s)?);
         }
     }
@@ -1360,7 +1360,7 @@ pub fn elab_subst(
             std::mem::swap(&mut lhs, &mut rhs);
         }
         let motive = elab_subst_mk_motive(m, &alpha, lhs, h_type_abst)?;
-        if !crate::meta::check::exports::is_type_correct(m.inner_mut(), motive.clone())? {
+        if !crate::meta::check::is_type_correct(m.inner_mut(), &motive)? {
             return throw(
                 m,
                 text("invalid `▸` notation, failed to compute motive for the substitution"),
@@ -1436,8 +1436,7 @@ pub fn elab_subst(
                         return Err(ex);
                     }
                     let motive = elab_subst_mk_motive(m, &alpha2, rhs2.clone(), h_type_abst)?;
-                    if !crate::meta::check::exports::is_type_correct(m.inner_mut(), motive.clone())?
-                    {
+                    if !crate::meta::check::is_type_correct(m.inner_mut(), &motive)? {
                         Ok((h, Some(motive)))
                     } else {
                         let symm = crate::meta::app_builder::exports::mk_eq_symm(
@@ -1461,7 +1460,7 @@ pub fn elab_subst(
     let motive = elab_subst_mk_motive(m, &alpha, lhs.clone(), expected_abst)?;
     // `if badMotive?.isSome || !(← isTypeCorrect motive)`: the `do` notation lifts
     // `isTypeCorrect` out of the `||`, so it runs (and consumes its fresh names) either way.
-    let type_correct = crate::meta::check::exports::is_type_correct(m.inner_mut(), motive.clone())?;
+    let type_correct = crate::meta::check::is_type_correct(m.inner_mut(), &motive)?;
     if bad_motive.is_none() && type_correct {
         return crate::meta::app_builder::exports::mk_eq_rec(m.inner_mut(), motive, h, heq);
     }

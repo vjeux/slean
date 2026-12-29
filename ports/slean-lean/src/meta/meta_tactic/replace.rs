@@ -532,8 +532,4 @@ pub mod exports {
         let f = lean_obj::closure::Closure::from_obj(f);
         super::modify_target_eq_lhs(m, &mvar_id, |m, e| call_expr_fn(m, f, e))
     }
-
-    pub fn clear_value(m: &mut MetaM<'_>, mvar_id: MVarId, fvar_id: FVarId) -> MetaResult<MVarId> {
-        super::clear_value(m, &mvar_id, &fvar_id)
-    }
 }

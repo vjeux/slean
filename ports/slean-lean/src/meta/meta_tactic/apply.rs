@@ -805,21 +805,7 @@ pub mod exports {
         super::apply(m, &mvar_id, e, &cfg, term.get().cloned())
     }
 
-    pub fn apply_n(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        e: Expr,
-        n: Nat,
-        use_approx_def_eq: bool,
-    ) -> MetaResult<List<MVarId>> {
-        super::apply_n(m, &mvar_id, e, &n, use_approx_def_eq)
-    }
-
     pub fn split_and(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<List<MVarId>> {
-        split_and_core(m, mvar_id)
-    }
-
-    pub fn split_and_core(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<List<MVarId>> {
         super::split_and_core(m, &mvar_id)
     }
 

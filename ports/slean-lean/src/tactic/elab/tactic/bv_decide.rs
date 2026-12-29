@@ -285,8 +285,7 @@ pub fn eval_bv_decide(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         )?;
         // `liftMetaFinishingTactic fun g => do …`
         crate::tactic::elab::tactic::basic::lift_meta_finishing_tactic(t, move |m, g| {
-            let params =
-                crate::grind::main_driver::exports::mk_default_params(m, default_grind_config())?;
+            let params = crate::grind::main_driver::mk_default_params(m, &default_grind_config())?;
             let x = Closure::from_monadic_fn_with::<GrindFamily>(
                 vec![g.into_obj(), ctx.into_obj()],
                 0,
@@ -332,8 +331,7 @@ pub fn eval_bv_normalize(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> 
     let types =
         crate::sym::bv_decide::attr::entry_elab_bv_decide_types(core(t), opt_tsyntax(types), &cfg)?;
     let g = crate::tactic::elab::tactic::basic::get_main_goal(t)?;
-    let params =
-        crate::grind::main_driver::exports::mk_default_params(meta(t), default_grind_config())?;
+    let params = crate::grind::main_driver::mk_default_params(meta(t), &default_grind_config())?;
     // `Normalize.bvNormalize.run (.new (.solve types) cfg) (.mvarIdTarget g)`
     let pctx = crate::sym::bv_decide::normalize::basic::entry_pre_process_context_new(
         Mode::solve(types),
@@ -397,53 +395,6 @@ pub fn eval_bv_normalize(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> 
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
     use super::*;
-
-    pub fn ensure_bv_decide(c: &mut CoreM<'_>) -> TacticResult<()> {
-        super::ensure_bv_decide(c)
-    }
-
-    pub fn bv_check_mk_context(
-        m: &mut TermM<'_>,
-        lrat_path: FilePath,
-        cfg: BVDecideConfig,
-        types: lean_types::Option<LArray<Name>>,
-    ) -> TacticResult<TacticContext> {
-        super::bv_check_mk_context(m, lrat_path, cfg, types)
-    }
-
-    pub fn bv_check(
-        g: &mut lean_types::monad::GrindM<'_>,
-        goal: MVarId,
-        hypotheses: LArray<Hyp>,
-        ctx: TacticContext,
-    ) -> TacticResult<()> {
-        super::bv_check(g, goal, hypotheses, ctx)
-    }
-
-    pub fn eval_bv_check(
-        g: &mut lean_types::monad::GrindM<'_>,
-        target: Target,
-        ctx: TacticContext,
-        warn: Obj,
-    ) -> TacticResult<()> {
-        super::eval_bv_check(g, target, ctx, warn)
-    }
-
-    pub fn bv_trace_mk_context(
-        m: &mut TermM<'_>,
-        cfg: BVDecideConfig,
-        types: lean_types::Option<LArray<Name>>,
-    ) -> TacticResult<TacticContext> {
-        super::bv_trace_mk_context(m, cfg, types)
-    }
-
-    pub fn eval_bv_trace(
-        g: &mut lean_types::monad::GrindM<'_>,
-        target: Target,
-        ctx: TacticContext,
-    ) -> TacticResult<lean_types::lean::elab::tactic::bv_decide::TraceResult> {
-        super::eval_bv_trace(g, target, ctx)
-    }
 
     #[lean_obj::builtin_tactic(
         "Lean.Parser.Tactic.bvDecide",
@@ -635,8 +586,7 @@ pub fn eval_bv_check_tactic(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<(
     ));
     let ctx = bv_check_mk_context(t.inner_mut(), FilePath::mk(lrat), cfg, types)?;
     let g = crate::tactic::elab::tactic::basic::get_main_goal(t)?;
-    let params =
-        crate::grind::main_driver::exports::mk_default_params(meta(t), default_grind_config())?;
+    let params = crate::grind::main_driver::mk_default_params(meta(t), &default_grind_config())?;
     let types_obj = match types_stx {
         Some(s) => lean_types::Option::some(s),
         None => lean_types::Option::none(),
@@ -1031,8 +981,7 @@ pub fn eval_bv_trace_tactic(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<(
     )?;
     let ctx = bv_trace_mk_context(t.inner_mut(), cfg, types)?;
     let g = crate::tactic::elab::tactic::basic::get_main_goal(t)?;
-    let params =
-        crate::grind::main_driver::exports::mk_default_params(meta(t), default_grind_config())?;
+    let params = crate::grind::main_driver::mk_default_params(meta(t), &default_grind_config())?;
     let types_obj = match types_stx {
         Some(s) => lean_types::Option::some(s),
         None => lean_types::Option::none(),

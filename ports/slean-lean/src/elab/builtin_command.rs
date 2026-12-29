@@ -3055,7 +3055,7 @@ fn omitted_vars(
                 OmitTarget::Name(n) => crate::data::vocab::local_context::user_name(&ldecl) == *n,
                 OmitTarget::Type(ty) => {
                     let mctx = t.inner().mctx();
-                    let r = crate::meta::basic_misc::exports::is_def_eq(
+                    let r = crate::meta::meta_basic::is_expr_def_eq(
                         t.inner_mut(),
                         ty.clone(),
                         ldecl.type_().clone(),

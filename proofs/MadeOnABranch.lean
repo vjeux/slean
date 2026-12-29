@@ -33,8 +33,8 @@ The controls: a question of the kernel's for a name that the asking branch hasn'
 | the same: which states a branch has | `ports/slean-lean/src/env/environment.rs` `is_own` | `4e1f9b06` |
 | the same: the kernel's, or `Meta`'s | `ports/slean-kernel-lean/src/nbe_bridge.rs` `Loader::record_read` | `9fb66b63` |
 | the same: while it works for a branch | `engines/slean-record/src/lib.rs` `record_checked` | `e78e5147` |
-| `Fine` | `ports/slean-lean/src/reuse/fast.rs` `conflicts` | `95175cd6` |
-| `a` and `b`: what's otherwise, and where | `ports/slean-lean/src/reuse/lean.rs` `changes` | `735efa97` |
+| `Fine` | `ports/slean-lean/src/reuse/fast.rs` `conflicts` | `0f47037b` |
+| `a` and `b`: what's otherwise, and where | `ports/slean-lean/src/reuse/lean.rs` `changes` | `8f66205e` |
 | `below` | `ports/slean-lean/src/env/environment.rs` `MadeBelow::has` | `6ec3b896` |
 | the same: up to which command | `ports/slean-lean/src/env/environment.rs` `MadeBelow::of` | `2e3935a1` |
 | `ownOnes` | `ports/slean-lean/src/env/environment.rs` `Above::added_on` | `0ddee1dc` |

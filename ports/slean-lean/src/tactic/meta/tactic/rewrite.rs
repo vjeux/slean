@@ -116,7 +116,7 @@ pub(crate) fn finish_native(
         }
     };
     let e_new = if hint {
-        crate::meta::binder_name_hint::exports::resolve_binder_name_hint(m.inner_mut(), e_new)?
+        crate::meta::binder_name_hint::resolve_binder_name_hint(m.inner_mut(), &e_new)?
     } else {
         e_new
     };

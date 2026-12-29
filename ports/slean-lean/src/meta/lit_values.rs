@@ -613,10 +613,6 @@ pub mod exports {
         )?))
     }
 
-    pub fn norm_lit_value(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
-        super::norm_lit_value(m, &e)
-    }
-
     pub fn get_float_value_q(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -633,10 +629,6 @@ pub mod exports {
             super::get_float32_value_q(m, &e)?.map(lean_types::Boxed::new),
         ))
     }
-    pub fn is_lit_value(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::is_lit_value(m, &e)
-    }
-
     // The module's sweep.
 
     fn sigma(

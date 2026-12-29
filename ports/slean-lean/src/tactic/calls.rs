@@ -259,7 +259,7 @@ pub fn mk_labeled_sorry(
     synthetic: bool,
     unique: bool,
 ) -> MetaResult<Expr> {
-    crate::meta::sorry::exports::mk_labeled_sorry(m, ty, synthetic, unique)
+    crate::meta::sorry::mk_labeled_sorry(m, ty, synthetic, unique)
 }
 
 /// `e.headBeta`.
@@ -315,7 +315,7 @@ pub fn mk_expected_type_hint(m: &mut MetaM<'_>, e: Expr, expected: Expr) -> Meta
 
 /// `isTypeCorrect e`.
 pub fn is_type_correct(m: &mut MetaM<'_>, e: Expr) -> MetaResult<bool> {
-    crate::meta::check::exports::is_type_correct(m, e)
+    crate::meta::check::is_type_correct(m, &e)
 }
 
 /// `Meta.letToHave e`.
@@ -650,7 +650,7 @@ pub fn subst(m: &mut MetaM<'_>, g: MVarId, h: FVarId) -> MetaResult<MVarId> {
 
 /// `substVars mvarId`.
 pub fn subst_vars(m: &mut MetaM<'_>, g: MVarId) -> MetaResult<MVarId> {
-    crate::tactic::meta::tactic::subst::exports::subst_vars(m, g)
+    crate::tactic::meta::tactic::subst::subst_vars(m, &g)
 }
 
 /// `pushInfoLeaf (.ofChoiceResolutionInfo { stx := choiceStx, chosenAltIdx := i })` (into the
@@ -1230,9 +1230,8 @@ pub fn metavar_context_revert(
         crate::data::vocab::mk_binding::mctx_revert(xs, id.clone(), preserve_order, &ctx, st)
             .into_obj()
     });
-    let r: Prod<Expr, LArray<Expr>> = ::lean_obj::retype(
-        crate::meta::binding::exports::lift_mk_binding_m_obj(m, x.into_obj())?,
-    );
+    let r: Prod<Expr, LArray<Expr>> =
+        ::lean_obj::retype(crate::meta::binding::lift_mk_binding_m(m, x.into_obj())?);
     Ok((r.fst().clone(), r.snd().iter().cloned().collect()))
 }
 

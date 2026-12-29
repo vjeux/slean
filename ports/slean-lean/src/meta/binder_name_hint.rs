@@ -165,13 +165,4 @@ pub fn resolve_binder_name_hint(m: &mut CoreM<'_>, e: &Expr) -> CoreResult<Expr>
     .go(m, e)
 }
 
-/// The compiled entries.
-pub mod exports {
-    use super::*;
-
-    pub fn resolve_binder_name_hint(m: &mut CoreM<'_>, e: Expr) -> CoreResult<Expr> {
-        super::resolve_binder_name_hint(m, &e)
-    }
-}
-
 fn _unused(_: LArray<Expr>) {}

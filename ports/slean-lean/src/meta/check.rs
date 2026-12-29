@@ -807,23 +807,5 @@ pub mod exports {
         Ok(lean_types::Prod::new(a, b))
     }
 
-    pub fn throw_app_type_mismatch(
-        m: &mut MetaM<'_>,
-        f: Expr,
-        a: Expr,
-    ) -> MetaResult<lean_obj::Obj> {
-        super::throw_app_type_mismatch(m, &f, &a)
-    }
-
     use super::*;
-
-    /// `Lean.Meta.isTypeCorrect`.
-    pub fn is_type_correct(m: &mut MetaM<'_>, e: Expr) -> MetaResult<bool> {
-        super::is_type_correct(m, &e)
-    }
-
-    /// `Lean.Meta.checkProj`.
-    pub fn check_proj(m: &mut MetaM<'_>, struct_name: Name, idx: Nat, e: Expr) -> MetaResult<()> {
-        super::check_proj(m, &struct_name, &idx, &e)
-    }
 }

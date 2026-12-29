@@ -2092,6 +2092,10 @@ pub fn contains_on_branch(env: &LeanEnvironment, n: &Name) -> bool {
     if slean_record::active() && !imported(env, n) {
         slean_record::record_own(keyed::name_fp(n), ConstPart::Kind);
     }
+    contains_on_branch_unrecorded(env, n)
+}
+/// The same for whoever asks for himself, and not for the command.
+pub fn contains_on_branch_unrecorded(env: &LeanEnvironment, n: &Name) -> bool {
     async_consts_find(async_consts(env), n).is_some()
         || base_get(env).constants_unrecorded().contains(n)
 }

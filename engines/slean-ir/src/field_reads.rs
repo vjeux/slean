@@ -63,7 +63,7 @@ impl Watched {
 static HEADERS: [[AtomicU32; SHAPES]; 16] = [const { [const { AtomicU32::new(0) }; SHAPES] }; 16];
 
 /// How many headers a field can be watched with.
-const SHAPES: usize = 8;
+const SHAPES: usize = 10;
 
 /// The headers of the objects of which somebody is told where a function goes through all their fields ([`Watched::whole`]):
 /// 0 after the last.
@@ -198,7 +198,7 @@ fn tell_those(o: Obj, i: u32, is_told: impl Fn(&Watched) -> bool) {
 /// # Safety
 /// `o` is a live object.
 #[inline(always)]
-unsafe fn header_at(o: Obj) -> u32 {
+pub(crate) unsafe fn header_at(o: Obj) -> u32 {
     // SAFETY: a live object's header is readable.
     let o = unsafe { &*o };
     constructor_header_rest(o.m_tag.into(), o.m_other.into(), o.m_cs_sz.into())
@@ -372,6 +372,11 @@ impl Reads {
         }
     }
 
+    /// Whether `x` is read of an object that may have lost some of its parts.
+    pub fn is_opened(&self, x: VarId) -> bool {
+        self.opened.contains(&x)
+    }
+
     /// Whether the value of `x` only moves ([`moving`]).
     pub fn moves(&self, x: VarId) -> bool {
         self.moving.contains(&x)
@@ -428,6 +433,12 @@ impl Reads {
                     }
                     (!self.is_used(*x)).then_some(*y)
                 }
+                Expr::SProj(_, _, y) => {
+                    if lost.contains(y) {
+                        self.opened.insert(*x);
+                    }
+                    None
+                }
                 Expr::IsShared(y) | Expr::Reset(_, y) => Some(*y),
                 _ => None,
             };
@@ -468,7 +479,7 @@ mod tests {
     use super::*;
     use crate::code::FxSet;
     use crate::opt::own::{self, Sig};
-    use crate::types::IrType::{Object, TObject, UInt8};
+    use crate::types::IrType::{Object, TObject, UInt8, UInt64};
     use crate::types::{Alt, Arg, CaseOf, Decl, DeclInfo, Param};
 
     fn read(x: VarId, i: u32, y: VarId) -> Instr {
@@ -609,6 +620,33 @@ mod tests {
         let params = || vec![param(1, false), param(2, false)];
         assert_eq!(whole(params(), &b, &reads), Ok(()));
         let said = whole(params(), &b, &taken_for_whole(&b)).unwrap_err();
+        assert_eq!(said, "x_3 may have lost its field 1");
+    }
+
+    /// spec 043 FR38: the same where a word is read of it that stands beside its parts, a name's hash: whoever asks which name that is looks through all of it.
+    #[test]
+    fn nobody_looks_into_it_where_its_word_is_read() {
+        // `let x_4 := proj[1] x_3; dec x_4; let x_5 := sproj[2, 0] x_3; ..`, and with the word read first
+        let word = || Instr::Vdecl(5, UInt64, Expr::SProj(2, 0, 3));
+        let lets_go = |x, i| vec![read(x, i, 3), count(x, false)];
+        let end = || vec![Instr::Del(3), Instr::Vdecl(7, Object, Expr::Box(UInt64, 5))];
+        let of = |all: [Vec<Instr>; 5]| body(all.concat(), ret(7));
+        let made = || {
+            let mut with_a_word = pair(3, 1, 2);
+            if let Instr::Vdecl(_, _, Expr::Ctor(i, _)) = &mut with_a_word {
+                i.ssize = 8;
+            }
+            vec![with_a_word]
+        };
+        let after = of([made(), lets_go(4, 1), vec![word()], lets_go(6, 0), end()]);
+        let before = of([made(), vec![word()], lets_go(4, 1), lets_go(6, 0), end()]);
+        let params = || vec![param(1, false), param(2, false)];
+        for (b, opened) in [(&after, true), (&before, false)] {
+            let reads = Reads::of(b);
+            assert_eq!(reads.is_opened(5), opened);
+            assert_eq!(whole(params(), b, &reads), Ok(()));
+        }
+        let said = whole(params(), &after, &taken_for_whole(&after)).unwrap_err();
         assert_eq!(said, "x_3 may have lost its field 1");
     }
 

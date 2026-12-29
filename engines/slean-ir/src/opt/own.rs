@@ -984,10 +984,15 @@ impl<'a> Checker<'a> {
                 }
                 self.proj(p, *i, *y, obj)?
             }
-            Expr::UProj(_, x) | Expr::SProj(_, _, x) | Expr::Unbox(x) => {
-                let w = p.var(*x)?;
+            Expr::UProj(_, y) | Expr::SProj(_, _, y) | Expr::Unbox(y) => {
+                if let Expr::SProj(..) = e
+                    && self.looked_into.is_some_and(|r| r.looked_into(x))
+                {
+                    p.has_all_its_parts(*y)?;
+                }
+                let w = p.var(*y)?;
                 if !p.alive_v(w) {
-                    return Err(format!("x_{x} is read after it may have been freed"));
+                    return Err(format!("x_{y} is read after it may have been freed"));
                 }
                 if let (Expr::Unbox(_), Val::Ref(s)) = (e, w)
                     && !small(ty)

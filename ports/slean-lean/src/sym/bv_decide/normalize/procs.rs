@@ -264,7 +264,7 @@ pub fn dsimp_proj_q(
         return Ok(DR::rfl(false));
     }
     let discr = args.get(np).cloned().expect("index checked");
-    if !crate::meta::dec_level::exports::is_constructor_app(d.meta_m_mut(), discr)? {
+    if !crate::meta::dec_level::is_constructor_app(d.meta_m_mut(), &discr)? {
         return Ok(DR::rfl(false));
     }
     crate::sym::d_simp::reduce::dsimp_proj(d, e.clone())

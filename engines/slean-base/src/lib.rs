@@ -55,6 +55,8 @@ pub mod modname;
 pub mod names;
 pub mod natives;
 pub mod number;
+/// spec 043 FR38: whether the number of a fresh name shows.
+pub mod numbers;
 /// spec 031 FR106: what the process observes, for a recorder.
 pub mod observe;
 /// spec 015 FR55: what a process has opened from files, each opened once.

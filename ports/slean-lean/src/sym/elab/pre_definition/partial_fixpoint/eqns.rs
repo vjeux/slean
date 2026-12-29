@@ -276,10 +276,7 @@ pub fn register_eqns_info(
     use lean_types::lean::elab::pre_definition::basic::PreDefinitionApi;
     use slean_rt::containers::Key;
     for p in pre_defs {
-        crate::meta::eqns::exports::ensure_eqn_reserved_names_available(
-            m.inner_mut(),
-            p.decl_name().clone(),
-        )?;
+        crate::meta::eqns::ensure_eqn_reserved_names_available(m.inner_mut(), &p.decl_name())?;
     }
     if pre_defs.iter().all(|p| p.kind() as u8 == 2) {
         return Ok(());

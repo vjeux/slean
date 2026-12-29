@@ -246,7 +246,7 @@ pub fn pick_max_fvar_q(
 /// variables).
 #[lean_obj::lean_export("_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.MutualClosure.preprocess", boxed, red_arg(x0, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn preprocess(m: &mut TermM<'_>, e: Expr) -> R<Expr> {
-    let e = crate::meta::basic_misc::exports::instantiate_mvars_profiling(m.inner_mut(), e)?;
+    let e = crate::meta::basic_misc::instantiate_mvars_profiling(m.inner_mut(), e)?;
     crate::meta::check::check(
         m.inner_mut(),
         &e,
@@ -569,7 +569,7 @@ pub fn mk_let_rec_closures(
     let mut result: Vec<LetRecClosure> = Vec::new();
     for i in 0..let_recs.len() {
         if lean_types::expr_data::ExprDataApi::has_expr_mvar(let_recs[i].val()) {
-            let val_new = crate::meta::basic_misc::exports::instantiate_mvars_profiling(
+            let val_new = crate::meta::basic_misc::instantiate_mvars_profiling(
                 m.inner_mut(),
                 let_recs[i].val().clone(),
             )?;
@@ -849,11 +849,11 @@ pub fn main(
                         &t.val(),
                         lean_types::init::meta_types::TransparencyMode::from_repr(0),
                     )?;
-                    let val = crate::meta::basic_misc::exports::instantiate_mvars_profiling(
+                    let val = crate::meta::basic_misc::instantiate_mvars_profiling(
                         m.inner_mut(),
                         t.val().clone(),
                     )?;
-                    let ty = crate::meta::basic_misc::exports::instantiate_mvars_profiling(
+                    let ty = crate::meta::basic_misc::instantiate_mvars_profiling(
                         m.inner_mut(),
                         t.r#type().clone(),
                     )?;
@@ -870,12 +870,10 @@ pub fn main(
         )?;
         let mut vals = Vec::with_capacity(main_vals.len());
         for v in main_vals.iter() {
-            vals.push(
-                crate::meta::basic_misc::exports::instantiate_mvars_profiling(
-                    m.inner_mut(),
-                    v.clone(),
-                )?,
-            );
+            vals.push(crate::meta::basic_misc::instantiate_mvars_profiling(
+                m.inner_mut(),
+                v.clone(),
+            )?);
         }
         let mut headers = Vec::with_capacity(main_headers.len());
         for h in main_headers.iter() {

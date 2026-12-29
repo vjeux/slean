@@ -4997,10 +4997,8 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
                     elab_elim_revert_args(m.inner_mut(), args, f.clone(), expected_type.clone())?;
                 f = r.fst().clone();
                 expected_type = r.snd().clone();
-                if !crate::meta::check::exports::is_type_correct(
-                    m.inner_mut().inner_mut(),
-                    expected_type.clone(),
-                )? {
+                if !crate::meta::check::is_type_correct(m.inner_mut().inner_mut(), &expected_type)?
+                {
                     let msg = MessageData::compose(
                         text(
                             "failed to elaborate eliminator, after generalizing over-applied arguments, expected type is type incorrect:",
@@ -5049,10 +5047,7 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
             })?;
             let motive_val =
                 elab_elim_mk_motive(m.inner_mut().inner_mut(), &discrs, expected_type.clone())?;
-            if !crate::meta::check::exports::is_type_correct(
-                m.inner_mut().inner_mut(),
-                motive_val.clone(),
-            )? {
+            if !crate::meta::check::is_type_correct(m.inner_mut().inner_mut(), &motive_val)? {
                 let msg = MessageData::compose(
                     text("failed to elaborate eliminator, motive is not type correct:"),
                     crate::data::vocab::message::indent_d(
@@ -5082,7 +5077,7 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
                     ),
                 )
             })?;
-            let result = crate::meta::basic_misc::exports::instantiate_mvars_profiling(
+            let result = crate::meta::basic_misc::instantiate_mvars_profiling(
                 m.inner_mut().inner_mut(),
                 result,
             )?;

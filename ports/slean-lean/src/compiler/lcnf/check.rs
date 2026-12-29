@@ -613,11 +613,8 @@ pub mod check_m_entries {
     use lean_types::lean_std::data::tree_set::basic::TreeSet;
     use lean_types::monad::LcnfCheckM;
     use slean_rt::containers::hash_set::HashSetExt;
+    use slean_rt::containers::name::fvar_cmp;
     use slean_rt::containers::tree_set::TreeSetExt;
-
-    fn fcmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
-        slean_rt::containers::name::quick_cmp(a.name(), b.name())
-    }
 
     fn to_set(t: &TreeSet<FVarId>) -> FVarSet {
         t.foldl(FVarSet::default(), |mut acc, k| {
@@ -723,7 +720,7 @@ pub mod check_m_entries {
     #[lean_obj::lean_export("Lean.Compiler.LCNF.Check.Pure.checkJpInScope", boxed, red_arg(x0, x1 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn check_jp_in_scope(c: &mut LcnfCheckM<'_>, jp: FVarId) -> Res<()> {
         // (`_redArg` has no state)
-        if c.ctx().jps().contains(fcmp, &jp) {
+        if c.ctx().jps().contains(fvar_cmp, &jp) {
             Ok(())
         } else {
             throw_out_of_scope_jp(compiler(c), &jp)
@@ -764,7 +761,7 @@ pub mod check_m_entries {
     pub fn with_fvar_id(c: &mut LcnfCheckM<'_>, f: FVarId, x: Obj) -> Res<Obj> {
         add_fvar_id(c, f.clone())?;
         let ctx = c.ctx().clone();
-        let ctx = Context::mk(ctx.jps().clone(), ctx.vars().clone().insert(fcmp, f));
+        let ctx = Context::mk(ctx.jps().clone(), ctx.vars().clone().insert(fvar_cmp, f));
         run(c, &ctx, x)
     }
 
@@ -773,7 +770,7 @@ pub mod check_m_entries {
     pub fn with_jp(c: &mut LcnfCheckM<'_>, f: FVarId, x: Obj) -> Res<Obj> {
         add_fvar_id(c, f.clone())?;
         let ctx = c.ctx().clone();
-        let ctx = Context::mk(ctx.jps().clone().insert(fcmp, f), ctx.vars().clone());
+        let ctx = Context::mk(ctx.jps().clone().insert(fvar_cmp, f), ctx.vars().clone());
         run(c, &ctx, x)
     }
 
@@ -785,7 +782,7 @@ pub mod check_m_entries {
         }
         let ctx = c.ctx().clone();
         let vars = ps.iter().fold(ctx.vars().clone(), |v, p| {
-            v.insert(fcmp, p.fvar_id().clone())
+            v.insert(fvar_cmp, p.fvar_id().clone())
         });
         let ctx = Context::mk(ctx.jps().clone(), vars);
         run(c, &ctx, x)

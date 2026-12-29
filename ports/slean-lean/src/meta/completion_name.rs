@@ -186,12 +186,6 @@ pub fn is_recursive_definition_in(env: &Environment, idx: &lean_obj::Nat, name: 
 pub mod exports {
     use super::*;
 
-    pub fn add_to_completion_black_list(env: Environment, decl_name: Name) -> Environment {
-        super::add_to_completion_black_list(env, decl_name)
-    }
-    pub fn allow_completion(env: Environment, decl_name: Name) -> bool {
-        super::allow_completion(&env, &decl_name)
-    }
     pub fn mark_as_recursive(m: &mut CoreM<'_>, decl_name: Name) -> CoreResult<()> {
         super::mark_as_recursive(m, &decl_name);
         Ok(())

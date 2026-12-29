@@ -732,7 +732,7 @@ pub fn init_fn_cbv_simproc_extension()
         let e = CbvSimprocOLeanEntry::from_obj(it.next().expect("the entry"));
         let ctx = lean_types::lean::environment::Context::from_obj(it.next().expect("the context"));
         est_out(
-            crate::tactic_meta::meta::tactic::cbv::cbv_simproc::exports::to_cbv_simproc_entry(e, &ctx)
+            crate::tactic_meta::meta::tactic::cbv::cbv_simproc::to_cbv_simproc_entry(e, &ctx)
                 .map(lean_obj::Value::into_obj)
                 .map_err(lean_obj::Value::into_obj),
         )

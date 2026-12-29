@@ -40,6 +40,7 @@ use crate::field_reads::{Read, Reads, Watched};
 use crate::interp::{self, Env, Named, SharedEnv};
 use crate::name::{Name, Owner};
 use crate::native::{self, Kind};
+use crate::numbers;
 use crate::opt::judged::Judged;
 use crate::opt::own::Granted;
 use crate::opt::{loops, reuse};
@@ -1000,6 +1001,17 @@ mod rt {
                 crate::field_reads::tell as *const u8,
             ),
             ("slean_ir_rt_place_moves", crate::places::moves as *const u8),
+            ("slean_ir_rt_sees", crate::numbers::sees as *const u8),
+            ("slean_ir_rt_looks", crate::numbers::looks_into as *const u8),
+            (
+                "slean_ir_rt_looks_opened",
+                crate::numbers::looks_into_opened as *const u8,
+            ),
+            (
+                "slean_ir_rt_cannot_look",
+                crate::numbers::cannot_look as *const u8,
+            ),
+            ("slean_ir_rt_asked", crate::numbers::asked as *const u8),
         ]
     }
 }
@@ -1338,7 +1350,7 @@ unsafe impl Send for Backend {}
 
 /// spec 015 FR61: the second half of a constructor object's header (`lean_object`'s bytes 4-7,
 /// little-endian): `m_cs_sz` `size`, `m_other` `objs`, `m_tag` `tag`.
-pub(crate) fn constructor_header_rest(tag: u32, objs: u32, size: usize) -> u32 {
+pub(crate) const fn constructor_header_rest(tag: u32, objs: u32, size: usize) -> u32 {
     (size as u32 & 0xffff) | ((objs & 0xff) << 16) | ((tag & 0xff) << 24)
 }
 
@@ -1913,6 +1925,11 @@ impl Jit {
             ("slean_ir_rt_tier_up", &[I64, I32], &[]),
             ("slean_ir_rt_field_read", &[I64, I32], &[]),
             ("slean_ir_rt_place_moves", &[], &[]),
+            ("slean_ir_rt_sees", &[I64], &[]),
+            ("slean_ir_rt_looks", &[I64], &[]),
+            ("slean_ir_rt_looks_opened", &[I64, I32], &[]),
+            ("slean_ir_rt_cannot_look", &[], &[]),
+            ("slean_ir_rt_asked", &[I64], &[I32]),
         ];
         for (name, ps, rs) in sigs {
             let mut s = self.m().make_signature();
@@ -2295,10 +2312,14 @@ impl Jit {
         callee: &dyn Fn(&Name) -> Option<Arc<Decl>>,
         right: &mut FxMap<Name, bool>,
     ) -> Option<(Decl, crate::code::FxSet<VarId>)> {
-        // (one that asks the runtime does that where it's called)
+        // (one that asks the runtime does that where it's called; and a lookup in a map is known by its name, in the middle of another function it would
+        // show where a key is: spec 043 FR38)
+        let by = was.decl().name();
+        let is_look = |f: &Name| self.env.is_look(f);
+        let shows = |f: &Name| !self.is_aot() && numbers::shows_in(by, f, is_look);
         let callee = &|f: &Name| {
             let here = self.defined.contains_key(&intern(f)) && self.computed(f).is_none();
-            here.then(|| callee(f)).flatten()
+            (here && !shows(f)).then(|| callee(f)).flatten()
         };
         let on_words = |f: &Name| self.on_words(f);
         let new = Arc::new(inline::with_callees(was.decl(), callee, &on_words)?);
@@ -2915,6 +2936,9 @@ impl Jit {
                 asks: Default::default(),
                 reads,
                 right_to_look: Default::default(),
+                its_own: numbers::its_own(name, params, d.result_type(), body),
+                tells_numbers: Default::default(),
+                asked: None,
                 facts: Facts::default(),
                 hb: 0,
                 versioned: 0,
@@ -3254,6 +3278,12 @@ struct Translator<'a, 'b> {
     /// What each read of an object's field is, and what the check says of the looks into objects ([`Jit::right_to_look`]).
     reads: Reads,
     right_to_look: std::cell::OnceCell<bool>,
+    /// What [`numbers::its_own`] says of the function, and of what it sees it tells ([`Translator::how_it_tells`]).
+    its_own: Option<crate::code::FxSet<VarId>>,
+    tells_numbers: std::cell::OnceCell<numbers::How>,
+    /// Whether its caller asks about them by himself, where it's the form that a closure has of a function: worked out as it begins
+    /// ([`Translator::ask_who_calls`]).
+    asked: Option<ir::Value>,
     /// What the code being emitted knows of its variables (the block's [`Facts`]).
     facts: Facts,
     /// spec 015 FR2: the heartbeats counted in the current straight-line run and not charged yet, or taken back
@@ -3290,12 +3320,12 @@ type JpScope = FxMap<JoinPointId, (ir::Block, Vec<VarId>)>;
 #[derive(Clone, Default)]
 struct Facts {
     /// spec 015 FR42: the variables whose constructor is known (Lean's RC pass's `ctorInfo`,
-    /// `ExplicitRC.addDec`), with that constructor's number of object fields and the second half of its
-    /// objects' header: one a heap constructor made (`ctor`, `reuse`), and a `case`'s discriminant in
+    /// `ExplicitRC.addDec`), with that constructor's number of object fields, the second half of its
+    /// objects' header and whether they say where a map has its keys ([`numbers::is_of_a_map`]): one a heap constructor made (`ctor`, `reuse`), and a `case`'s discriminant in
     /// its constructor's alternative. A `setTag` takes its variable out: the object is another
     /// constructor's then, with another header even where the number of fields is the same. No header in
     /// a block that the alternatives of several constructors share (spec 046 FR12).
-    ctors: FxMap<VarId, (u32, Option<u32>)>,
+    ctors: FxMap<VarId, (u32, Option<(u32, bool)>)>,
     /// spec 015 FR46: the variables known to be small natural numbers, by the test of each one's tag on the way here, with
     /// their room `h`: the number plus `h` is still small (at most `LEAN_MAX_SMALL_NAT`).
     small: FxMap<VarId, u64>,
@@ -3694,6 +3724,7 @@ impl Translator<'_, '_> {
             }
         }
         self.ask_the_runtime()?;
+        self.ask_who_calls();
         let header = self.b.create_block();
         self.b.ins().jump(header, &[]);
         self.b.switch_to_block(header);
@@ -3735,11 +3766,7 @@ impl Translator<'_, '_> {
         let Some((first, others)) = headers.split_first() else {
             return;
         };
-        let right = || self.jit.right_to_look(&self.reads);
-        let how = match self.reads.how(x) {
-            Read::Whole if !*self.right_to_look.get_or_init(right) => Read::Opened,
-            how => how,
-        };
+        let how = self.looks(x);
         let [ask, told, read] = [(); 3].map(|()| self.b.create_block());
         self.b.set_cold_block(told);
         // The header's second half.
@@ -3784,6 +3811,152 @@ impl Translator<'_, '_> {
         self.call_rt("slean_ir_rt_field_read", &[o, field]);
         self.b.ins().jump(read, &[]);
         self.b.switch_to_block(read);
+    }
+
+    /// spec 043 FR38: of which numbers of fresh names that it sees the function tells ([`crate::numbers`]). Asked first where the first is lowered that it may see.
+    /// (Nobody is told of what an object file's code sees.)
+    fn how_it_tells(&self) -> &numbers::How {
+        self.tells_numbers.get_or_init(|| {
+            let f = name_of(self.self_id);
+            match !self.jit.is_aot() && numbers::is_to_tell() {
+                true => numbers::How::of(f, self.its_own.as_ref(), || self.jit.env.is_look(f)),
+                false => numbers::How::Nothing,
+            }
+        })
+    }
+
+    /// The same, of what `x` holds.
+    fn tells_of(&self, x: VarId) -> bool {
+        self.how_it_tells().tells_of(x) != numbers::Tells::No
+    }
+
+    /// The same: tells of what `e`, of type `t`, sees, which `x` gets, if it's something of the kind: a load of a word, a call whose answer is for this function to ask
+    /// about, or a read of a field of a map's object.
+    fn tell_what_it_sees(&mut self, x: VarId, e: &Expr, t: &IrType) {
+        let seen: Vec<Arg> = match e {
+            Expr::Proj(i, y) if !self.multi.contains_key(y) => return self.tell_look(x, *i, *y),
+            Expr::SProj(n, 0, y) if *t == IrType::UInt8 => return self.tell_look(x, *n, *y),
+            Expr::SProj(_, _, y) if *t == IrType::UInt64 && self.looks(x) == Read::Opened => {
+                if self.tells_of(*y) {
+                    self.tell_number(*y, "slean_ir_rt_cannot_look", &[]);
+                }
+                return;
+            }
+            Expr::SProj(_, _, y) if *t == IrType::UInt64 => vec![Arg::Var(*y)],
+            Expr::Fap(f, ys)
+                if !ys.is_empty() && numbers::is_for_its_caller(f, *t == IrType::UInt64) =>
+            {
+                let Some(called) = self.jit.env.signature(f) else {
+                    return;
+                };
+                let is_object = |p: &Param| cl_ty(&p.ty) == types::I64 && !p.ty.is_scalar();
+                let of = called.params().iter().zip(ys);
+                of.filter(|(p, _)| is_object(p)).map(|(_, y)| *y).collect()
+            }
+            _ => return,
+        };
+        for y in seen {
+            if let Arg::Var(x) = y
+                && !self.multi.contains_key(&x)
+                && self.tells_of(x)
+            {
+                let o = self.get(x);
+                self.tell_number(x, "slean_ir_rt_sees", &[o]);
+            }
+        }
+    }
+
+    /// The same, of a read of field `i` of `y`, which gives `x`; the one behind the last is for what it has beside objects.
+    fn tell_look(&mut self, x: VarId, i: u32, y: VarId) {
+        let known = self.facts.ctors.get(&y).and_then(|known| known.1);
+        let forms: Vec<(u32, bool)> = numbers::of_a_map(i).collect();
+        let how = self.reads.how(x);
+        // (what's only moved, or let go of, is nothing that anybody sees)
+        if forms.is_empty()
+            || known.is_some_and(|(_, is_of_a_map)| !is_of_a_map)
+            || how == Read::LetGo
+            || self.reads.moves(x)
+            || !self.tells_of(y)
+        {
+            return;
+        }
+        let how = self.looks(x);
+        let o = self.get(y);
+        let [tells, on] = [(); 2].map(|()| self.b.create_block());
+        self.b.set_cold_block(tells);
+        // (the header's second half, and the field itself where that has to hold an array)
+        let head = self.b.ins().load(types::I32, NOTRAP, o, 4);
+        for (header, an_array) in forms {
+            let next = self.b.create_block();
+            let is = (self.b.ins()).icmp_imm_u(IntCC::Equal, head, i64::from(header));
+            match an_array {
+                false => _ = self.b.ins().brif(is, tells, &[], next, &[]),
+                true => {
+                    let ask = self.b.create_block();
+                    self.b.ins().brif(is, ask, &[], next, &[]);
+                    self.b.switch_to_block(ask);
+                    let array = abi::Held {
+                        field: i as u8,
+                        first: abi::LeanArray,
+                        last: abi::LeanArray,
+                        boxed: abi::Boxed::None,
+                    };
+                    self.go_on_if_held(o, &array, next);
+                    self.b.ins().jump(tells, &[]);
+                }
+            }
+            self.b.switch_to_block(next);
+        }
+        self.b.ins().jump(on, &[]);
+        self.b.switch_to_block(tells);
+        match how {
+            Read::Opened => {
+                let i = self.b.ins().iconst(types::I32, i64::from(i));
+                self.tell_number(y, "slean_ir_rt_looks_opened", &[o, i]);
+            }
+            _ => self.tell_number(y, "slean_ir_rt_looks", &[o]),
+        }
+        self.b.ins().jump(on, &[]);
+        self.b.switch_to_block(on);
+    }
+
+    /// What the read is that gives `x` ([`Reads::how`]): of an object that has all its parts only where the check of ownership says so, too.
+    fn looks(&self, x: VarId) -> Read {
+        let right = || self.jit.right_to_look(&self.reads);
+        match self.reads.how(x) {
+            _ if self.reads.is_opened(x) => Read::Opened,
+            Read::Whole if !*self.right_to_look.get_or_init(right) => Read::Opened,
+            how => how,
+        }
+    }
+
+    /// The same: calls `rt`, which tells, where the function tells of what it sees of `x`.
+    fn tell_number(&mut self, x: VarId, rt: &str, args: &[ir::Value]) {
+        let may_be_asked = self.how_it_tells().tells_of(x) == numbers::Tells::UnlessAsked;
+        let Some(asked) = self.asked.filter(|_| may_be_asked) else {
+            self.call_rt(rt, args);
+            return;
+        };
+        let [tells, on] = [(); 2].map(|()| self.b.create_block());
+        self.b.ins().brif(asked, on, &[], tells, &[]);
+        self.b.set_cold_block(tells);
+        self.b.switch_to_block(tells);
+        self.call_rt(rt, args);
+        self.b.ins().jump(on, &[]);
+        self.b.switch_to_block(on);
+    }
+
+    /// The same: whether the caller asks by himself, before the function, in the form that a closure has, does anything ([`slean_base::numbers::asks_itself`]).
+    fn ask_who_calls(&mut self) {
+        let f = name_of(self.self_id);
+        if f.last_str() == Some("_boxed")
+            && !matches!(self.how_it_tells(), numbers::How::Nothing)
+            && let Some((func, _)) = self.jit.defined.get(&self.self_id)
+        {
+            let own = self.func_ref(*func);
+            let own = self.b.ins().func_addr(types::I64, own);
+            self.asked = self.call_rt("slean_ir_rt_asked", &[own]);
+        }
     }
 
     /// Goes on in a new block where `o` holds that, and to `not` where it doesn't.
@@ -3890,6 +4063,7 @@ impl Translator<'_, '_> {
                 // (the remainder's code has answered it)
                 Instr::Vdecl(x, _, _) if self.asks.answers(*x) => {}
                 Instr::Vdecl(x, t, e) => {
+                    self.tell_what_it_sees(*x, e, t);
                     if let Expr::Fap(c, ys) = e
                         && k + 1 == b.instrs.len()
                         && matches!(b.term, Terminal::Ret(Arg::Var(r)) if r == *x)
@@ -3977,7 +4151,8 @@ impl Translator<'_, '_> {
                         && i.is_ref()
                     {
                         let header = crate::field_reads::header_of(i);
-                        self.facts.ctors.insert(*x, (i.size, Some(header)));
+                        // (whatever it is, the function has put into it all that it can read there)
+                        self.facts.ctors.insert(*x, (i.size, Some((header, false))));
                     }
                 }
                 Instr::Jdecl(j, xs, v) => {
@@ -4081,7 +4256,8 @@ impl Translator<'_, '_> {
                             && i.is_ref()
                         {
                             let header = crate::field_reads::header_of(i);
-                            f.ctors.insert(*x, (i.size, Some(header)));
+                            let is_of_a_map = numbers::is_of_a_map(&i.name);
+                            f.ctors.insert(*x, (i.size, Some((header, is_of_a_map))));
                         }
                         f
                     })
@@ -4777,6 +4953,11 @@ impl Translator<'_, '_> {
         if !tail && !crate::conv::mv::taken_apart(b, k, x, same) {
             return Ok(false);
         }
+        // (a map's object that this function looks into has to be one: spec 043 FR38)
+        let of_a_map = |i: &CtorInfo| numbers::is_of_a_map(&i.name);
+        if !tail && layout.ctors.iter().any(of_a_map) && self.tells_of(x) {
+            return Ok(false);
+        }
         let fr = self.func_ref(func);
         let how = self.jit.mv_convention(&decl, layout.leaves);
         let args = self.pass_args(&how, &decl, ys);
@@ -5208,7 +5389,8 @@ impl Translator<'_, '_> {
             Expr::Proj(i, y) | Expr::UProj(i, y) => {
                 let o = self.get(*y);
                 if matches!(e, Expr::Proj(..)) {
-                    let known = self.facts.ctors.get(y).and_then(|&(_, header)| header);
+                    let known = self.facts.ctors.get(y).and_then(|known| known.1);
+                    let known = known.map(|(header, _)| header);
                     self.tell_field_read(o, *i, known, x);
                 }
                 self.b.ins().load(types::I64, NOTRAP, o, (8 + 8 * i) as i32)

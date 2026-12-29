@@ -641,11 +641,6 @@ pub mod exports {
                 .map_err(lean_types::lean::exception::Exception::from_obj)
         })
     }
-    /// `saveEqnAffectingOptions declName`.
-    pub fn save_eqn_affecting_options(m: &mut MetaM<'_>, decl_name: Name) -> R<()> {
-        super::save_eqn_affecting_options(m, &decl_name)
-    }
-
     /// `registerGetEqnsFn f`: only while initializing (`Lean.initializing`: `IO.initializing` or
     /// the importing flag), `f` consed onto the getters' reference; Lean's user error otherwise.
     #[lean_obj::lean_export("Lean.Meta.registerGetEqnsFn", io, boxed)]
@@ -709,12 +704,6 @@ pub mod exports {
         let v: Vec<Name> = eq_thms.iter().cloned().collect();
         super::register_eqn_thms(m, &decl_name, &v);
         Ok(())
-    }
-    pub fn ensure_eqn_reserved_names_available(
-        m: &mut CoreM<'_>,
-        decl_name: Name,
-    ) -> CoreResult<()> {
-        super::ensure_eqn_reserved_names_available(m, &decl_name)
     }
     use super::*;
 

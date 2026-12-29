@@ -68,6 +68,7 @@ pub fn glue(
     // spec 016 FR8: a slot entry only for a port a `#[slot]` import calls (`slot`): the other
     // 27,000 of slean-lean's would be bodies to check and link that nothing reads.
     port.has_slot = a.slot;
+    port.answers = a.answers;
     port.reads = match a.reads.as_deref() {
         None => None,
         // (a `#[slot]` import calls the function past its C entry, which is what tells)

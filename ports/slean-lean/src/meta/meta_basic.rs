@@ -683,13 +683,6 @@ pub mod exports {
             .map_err(lean_types::lean::exception::Exception::from_obj)
     }
 
-    /// `mkLevelStuckErrorMessage entry`.
-    pub fn mk_level_stuck_error_message(
-        m: &mut MetaM<'_>,
-        entry: lean_types::lean::meta::basic::PostponedEntry,
-    ) -> MetaResult<crate::core::rt::message::MessageData> {
-        super::mk_level_stuck_error_message(m, &entry)
-    }
     use super::*;
 
     fn opt<T: Value>(o: Option<T>) -> lean_types::Option<T> {
@@ -820,14 +813,6 @@ pub mod exports {
     pub fn mvar_id_set_type(m: &mut MetaM<'_>, id: MVarId, ty: Expr) -> MetaResult<lean_obj::Obj> {
         m.modify_mctx(|mctx| crate::data::vocab::metavar_context::set_mvar_type(mctx, id, ty));
         Ok(lean_obj::Obj::boxed(0))
-    }
-
-    /// `MVarId.isReadOnlyOrSyntheticOpaque mvarId`.
-    pub fn mvar_id_is_read_only_or_synthetic_opaque(
-        m: &mut MetaM<'_>,
-        id: MVarId,
-    ) -> MetaResult<bool> {
-        super::mvar_id_is_read_only_or_synthetic_opaque(m, &id)
     }
 
     /// `MVarId.setUserName mvarId newUserName`.

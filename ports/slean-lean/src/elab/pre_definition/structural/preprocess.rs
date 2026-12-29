@@ -45,12 +45,8 @@ pub fn preprocess(
     rec_fn_names: LArray<Name>,
     num_fixed_params: Nat,
 ) -> CoreResult<Expr> {
-    let e = crate::meta::transform::exports::unfold_if_arg_is_app_of(
-        m,
-        rec_fn_names.clone(),
-        num_fixed_params,
-        e,
-    )?;
+    let e =
+        crate::meta::transform::unfold_if_arg_is_app_of(m, &rec_fn_names, &num_fixed_params, &e)?;
     use crate::meta::transform::Step;
     let mut pre = move |_m: &mut CoreM<'_>, e: &Expr| {
         Ok(if should_beta_reduce(e, rec_fn_names.clone()) {

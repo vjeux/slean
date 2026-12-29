@@ -392,7 +392,7 @@ fn get_simp_context_prime(
 }
 
 /// `getNumIndices mvarId`: the size of the goal's local context.
-fn get_num_indices(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<lean_obj::Nat> {
+pub(crate) fn get_num_indices(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<lean_obj::Nat> {
     m.with_mvar_context(mvar_id, |m| {
         Ok(crate::data::vocab::local_context::num_indices(
             m.lctx().clone(),
@@ -818,11 +818,6 @@ pub mod exports {
     ) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Context> {
         crate::tactic::init_ports();
         super::get_simp_context_prime(m)
-    }
-
-    /// `getNumIndices mvarId` (private; tactic-meta).
-    pub fn get_num_indices(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<lean_obj::Nat> {
-        super::get_num_indices(m, &mvar_id)
     }
 
     /// `backward.split : Option Bool` (`defValue := true`).

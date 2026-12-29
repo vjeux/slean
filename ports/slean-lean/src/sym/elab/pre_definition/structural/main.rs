@@ -806,10 +806,7 @@ pub fn structural_recursion(
         )?;
     }
     for p in &erased {
-        crate::meta::eqns::exports::save_eqn_affecting_options(
-            m.inner_mut(),
-            p.decl_name().clone(),
-        )?;
+        crate::meta::eqns::save_eqn_affecting_options(m.inner_mut(), &p.decl_name())?;
     }
     for p in &erased {
         crate::env::core_m_ops::core_enable_realizations_for_const(

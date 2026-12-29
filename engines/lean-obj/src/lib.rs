@@ -71,6 +71,7 @@ pub mod lean_main;
 mod link_section;
 pub mod monad;
 pub mod num;
+pub mod numbers;
 pub mod obj;
 pub mod ptrmap;
 pub mod sarray;

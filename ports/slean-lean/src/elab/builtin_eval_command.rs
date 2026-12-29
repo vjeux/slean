@@ -523,7 +523,7 @@ fn try_monad_hint(
     n: Name,
 ) -> R<bool> {
     let app = mk_fresh_monad_app(m.inner_mut(), n)?;
-    if crate::meta::basic_misc::exports::is_def_eq(m.inner_mut(), ty.clone(), app)? {
+    if crate::meta::meta_basic::is_expr_def_eq(m.inner_mut(), ty.clone(), app)? {
         crate::elab::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(m, false)?;
         return Ok(true);
     }

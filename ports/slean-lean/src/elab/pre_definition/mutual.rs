@@ -71,10 +71,7 @@ pub fn add_pre_def_attributes(m: &mut TermM<'_>, pre_defs: LArray<PreDefinition>
         }
     }
     for pre_def in pre_defs.iter() {
-        crate::meta::eqns::exports::save_eqn_affecting_options(
-            m.inner_mut(),
-            pre_def.decl_name().clone(),
-        )?;
+        crate::meta::eqns::save_eqn_affecting_options(m.inner_mut(), &pre_def.decl_name())?;
     }
     let mut rev: Vec<PreDefinition> = pre_defs.iter().cloned().collect();
     rev.reverse();

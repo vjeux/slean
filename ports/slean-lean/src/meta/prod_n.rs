@@ -576,26 +576,14 @@ pub mod exports {
         let (a, b, c, d) = super::get_prod_fields(m, &tuple, &tuple_ty)?;
         Ok(Prod::new(a, Prod::new(b, Prod::new(c, d))))
     }
-    pub fn mk_pprod(m: &mut MetaM<'_>, e1: Expr, e2: Expr) -> R<Expr> {
-        super::mk_pprod(m, &e1, &e2)
-    }
-    pub fn mk_pprod_mk(m: &mut MetaM<'_>, e1: Expr, e2: Expr) -> R<Expr> {
-        super::mk_pprod_mk(m, &e1, &e2)
-    }
     /// `t` is borrowed in v4.37's compiled signature (as in `mkPProdSnd`) and owned before.
     #[lean_obj::lean_export("Lean.Meta.mkPProdFst", types(x0 = "lean_types::lean::expr::Expr"))]
     pub fn mk_pprod_fst(t: impl std::borrow::Borrow<Expr>, e: Expr) -> Expr {
         super::mk_pprod_fst(t.borrow(), &e)
     }
-    pub fn mk_pprod_fst_m(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
-        super::mk_pprod_fst_m(m, &e)
-    }
     #[lean_obj::lean_export("Lean.Meta.mkPProdSnd", types(x0 = "lean_types::lean::expr::Expr"))]
     pub fn mk_pprod_snd(t: impl std::borrow::Borrow<Expr>, e: Expr) -> Expr {
         super::mk_pprod_snd(t.borrow(), &e)
-    }
-    pub fn mk_pprod_snd_m(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
-        super::mk_pprod_snd_m(m, &e)
     }
     pub fn pack(m: &mut MetaM<'_>, lvl: Level, xs: LArray<Expr>) -> R<Expr> {
         super::pack(m, &lvl, &v(&xs))
@@ -622,11 +610,5 @@ pub mod exports {
     }
     pub fn mk_lambdas(m: &mut MetaM<'_>, ty: Expr, es: LArray<Expr>) -> R<Expr> {
         super::mk_lambdas(m, &ty, &v(&es))
-    }
-    pub fn strip_projs(e: &Expr) -> Expr {
-        super::strip_projs(e)
-    }
-    pub fn reduce_projs(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
-        super::reduce_projs(m, &e)
     }
 }

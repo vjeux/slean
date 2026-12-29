@@ -357,7 +357,7 @@ pub fn should_use_simp_match(m: &mut MetaM<'_>, e: &Expr) -> Res<bool> {
                 .saturating_add(nat_usize(info.num_discrs()))
                 .min(args.len());
             for discr in args.get(lo.min(hi)..hi).unwrap_or(&[]) {
-                if crate::meta::dec_level::exports::is_constructor_app(m, discr.clone())? {
+                if crate::meta::dec_level::is_constructor_app(m, &discr)? {
                     return Ok(true);
                 }
             }
@@ -670,7 +670,8 @@ pub fn save_eqn_collect_deps(
     use slean_rt::containers::tree_set::TreeSetExt;
     let empty = crate::meta::imports::collect_fvars_state_default();
     let s = crate::data::util::collect_fvars::collect_fvars(empty, ty);
-    let found: Vec<FVarId> = s.fvar_set().foldl(Vec::new(), |mut v, k| {
+    // order: sorted below by where each is in the context
+    let found: Vec<FVarId> = s.fvar_set().foldl_in_any_order(Vec::new(), |mut v, k| {
         v.push(k.clone());
         v
     });
@@ -775,7 +776,8 @@ fn save_eqn(m: &mut MetaM<'_>, g: &MVarId, out: &mut Vec<Expr>) -> Res<()> {
             }
         }
         let mut set: FVarIdSet = st.fvar_set().clone();
-        let found: Vec<FVarId> = set.foldl(Vec::new(), |mut v, k| {
+        // order: sorted below by where each is in the context
+        let found: Vec<FVarId> = set.foldl_in_any_order(Vec::new(), |mut v, k| {
             v.push(k.clone());
             v
         });

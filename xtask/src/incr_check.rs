@@ -31,7 +31,9 @@ pub const USAGE: &str = "  incr-check [--slean BIN] [--keep] [--lake] [--edits] 
       state, and after `no state of` none; after `-- reads: outside`, it must say that the command
       reached outside Lean, and after `-- reads: nothing outside` that it did not; after `-- reads: a place`
       that its code asked where something stands in the file (spec 043 FR30), and after `no place` that it
-      did not; after `a byte` that it asked for more than a line of its own, and after `no byte` that it did not (FR35).
+      did not; after `a byte` that it asked for more than a line of its own, and after `no byte` that it did not (FR35);
+      after `a number` that the number of one of its fresh names showed, and after `no number` that none did (FR38).
+      Such a file is elaborated twice: by the interpreter alone, and with each function compiled at its first call.
       --keep leaves the scratch directory. BIN defaults to target/slean-toolchain/bin/lean.
       A `-- incr-edits: with <args>` line gives each run of its scenario these besides.
       Then snapshots over a module of the check's own (spec 043 FR25): copied whole they're read, and
@@ -237,6 +239,8 @@ enum Claimed {
     Place,
     /// The same but for the lines that the command stands on, which change only where lines above it come or go.
     Byte,
+    /// The number of one of its fresh names.
+    Number,
 }
 
 impl Claimed {
@@ -256,6 +260,7 @@ impl Claimed {
             Claimed::Outside => read == "Volatile" || read.starts_with("IoFile "),
             Claimed::Place => ["Byte", "Position", "Label", "Volatile"].contains(&read),
             Claimed::Byte => ["Byte", "Volatile"].contains(&read),
+            Claimed::Number => read == "FreshIdBase",
         }
     }
 }
@@ -281,11 +286,13 @@ fn read_claims(text: &str) -> Result<Vec<ReadClaim>, String> {
                 ("no place", ..) => (Claimed::Place, false),
                 ("a byte", ..) => (Claimed::Byte, true),
                 ("no byte", ..) => (Claimed::Byte, false),
+                ("a number", ..) => (Claimed::Number, true),
+                ("no number", ..) => (Claimed::Number, false),
                 (_, Some(it), _) => (it, true),
                 (_, _, Some(it)) => (it, false),
                 _ => {
                     return Err(format!(
-                        "a claim is `[no ]body of <name>`, `[no ]state of <extension>`, `[nothing ]outside`, `a place` or `a byte`, not `{claim}`"
+                        "a claim is `[no ]body of <name>`, `[no ]state of <extension>`, `[nothing ]outside`, `a place`, `a byte` or `a number`, not `{claim}`"
                     ));
                 }
             };
@@ -307,8 +314,24 @@ fn read_claims(text: &str) -> Result<Vec<ReadClaim>, String> {
 }
 
 /// spec 031 FR88, spec 043 FR5: `text` elaborated with every command's recording logged, each of
-/// which must hold what `claims` says.
+/// which must hold what `claims` says: by the interpreter alone, and with each function of a program's compiled the first
+/// time that it's called.
 fn reads_pass(bin: &Path, dir: &Path, text: &str, claims: &[ReadClaim]) -> Result<(), String> {
+    for by in [("SLEAN_JIT", "0"), ("SLEAN_TUNE", "jit-threshold=1")] {
+        reads_pass_by(by, bin, dir, text, claims)
+            .map_err(|e| format!("with {}={}: {e}", by.0, by.1))?;
+    }
+    Ok(())
+}
+
+/// The same with the variable `by` set.
+fn reads_pass_by(
+    by: (&str, &str),
+    bin: &Path,
+    dir: &Path,
+    text: &str,
+    claims: &[ReadClaim],
+) -> Result<(), String> {
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     std::fs::write(dir.join("Scenario.lean"), text).map_err(|e| e.to_string())?;
     let log = dir.join("record.jsonl");
@@ -318,6 +341,7 @@ fn reads_pass(bin: &Path, dir: &Path, text: &str, claims: &[ReadClaim]) -> Resul
         .env("XDG_CACHE_HOME", dir.join("cache"))
         .env("SLEAN_LOG", format!("record={}", log.display()))
         .env("SLEAN_DEBUG", "record-names")
+        .env(by.0, by.1)
         .output()
         .map_err(|e| format!("{}: {e}", bin.display()))?;
     if !out.status.success() {
@@ -347,6 +371,7 @@ fn reads_pass(bin: &Path, dir: &Path, text: &str, claims: &[ReadClaim]) -> Resul
                 Claimed::Outside => "anything outside".to_string(),
                 Claimed::Place => "where something stands".to_string(),
                 Claimed::Byte => "more than a line of its own".to_string(),
+                Claimed::Number => "a fresh name's number".to_string(),
             };
             wrong.push(format!(
                 "line {line}: its recording holds {} read of {what}",

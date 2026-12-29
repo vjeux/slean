@@ -830,25 +830,4 @@ pub mod exports {
             ),
         )
     }
-
-    /// `Lean.Meta.mkAuxDefinition`.
-    pub fn mk_aux_definition(
-        m: &mut MetaM<'_>,
-        name: Name,
-        ty: Expr,
-        value: Expr,
-        zeta_delta: bool,
-        compile: bool,
-        log_compile_errors: bool,
-    ) -> MetaResult<Expr> {
-        super::mk_aux_definition(
-            m,
-            &name,
-            &ty,
-            &value,
-            zeta_delta,
-            compile,
-            log_compile_errors,
-        )
-    }
 }

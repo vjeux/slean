@@ -281,8 +281,8 @@ fn splitting_attempts(
                     let Some(x_x2) = prove_eq_using_down(m, x, &x2)? else {
                         return failed(m);
                     };
-                    let c = crate::simp::types::exports::mk_congr(m, result_of(op.clone()), x_x2)?;
-                    crate::simp::types::exports::mk_congr_fun(m, c, y.clone())
+                    let c = crate::simp::types::mk_congr(m, &result_of(op.clone()), &x_x2)?;
+                    crate::simp::types::mk_congr_fun(m, &c, y.clone())
                 },
                 |m| {
                     let inner = mk_coe(m, &y1, &alpha)?;
@@ -290,10 +290,10 @@ fn splitting_attempts(
                     let Some(y_y2) = prove_eq_using_down(m, y, &y2)? else {
                         return failed(m);
                     };
-                    crate::simp::types::exports::mk_congr(
+                    crate::simp::types::mk_congr(
                         m,
-                        result_of(Expr::app(op.clone(), x.clone())),
-                        y_y2,
+                        &result_of(Expr::app(op.clone(), x.clone())),
+                        &y_y2,
                     )
                 },
             )
@@ -314,10 +314,10 @@ fn splitting_attempts(
                     let Some(y_y2) = prove_eq_using_down(m, y, &y2)? else {
                         return failed(m);
                     };
-                    crate::simp::types::exports::mk_congr(
+                    crate::simp::types::mk_congr(
                         m,
-                        result_of(Expr::app(op.clone(), x.clone())),
-                        y_y2,
+                        &result_of(Expr::app(op.clone(), x.clone())),
+                        &y_y2,
                     )
                 },
                 |m| {
@@ -336,12 +336,8 @@ fn splitting_attempts(
                             let Some(x_x2) = prove_eq_using_down(m, x, &x2)? else {
                                 return failed(m);
                             };
-                            let c = crate::simp::types::exports::mk_congr(
-                                m,
-                                result_of(op.clone()),
-                                x_x2,
-                            )?;
-                            crate::simp::types::exports::mk_congr_fun(m, c, y.clone())
+                            let c = crate::simp::types::mk_congr(m, &result_of(op.clone()), &x_x2)?;
+                            crate::simp::types::mk_congr_fun(m, &c, y.clone())
                         },
                         |_| Ok(result_of(expr.clone())),
                     )

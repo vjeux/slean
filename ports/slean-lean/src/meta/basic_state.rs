@@ -200,7 +200,8 @@ pub fn synth_instance_cache_roll_back(
             && *d.base_change_log_pos() <= change_log_size
             && *d.base_const_gen() <= const_gen
     };
-    c.foldl(c.clone(), |acc, key, entries| {
+    // order: a map that a question is looked up in, each key by itself
+    c.foldl_in_any_order(c.clone(), |acc, key, entries| {
         let kept: Vec<_> = entries.iter().filter(|e| valid(e)).cloned().collect();
         if kept.is_empty() {
             acc.erase(key)

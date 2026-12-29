@@ -340,17 +340,6 @@ pub mod exports {
         let (f, g) = super::note(m, &g, h, v, t.get().cloned())?;
         Ok(Prod::new(f, g))
     }
-
-    pub fn assert_ext(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        name: Name,
-        ty: Expr,
-        val: Expr,
-        h_name: Name,
-    ) -> MetaResult<MVarId> {
-        super::assert_ext(m, &mvar_id, name, ty, val, h_name)
-    }
 }
 
 /// The Lean `AssertAfterResult` of a Rust one.

@@ -67,7 +67,7 @@ pub(crate) fn mk_fresh_user_name(m: &mut DoElabM<'_>, n: Name) -> R<Name> {
 
 /// `getFVarFromUserName n` (lifted from `MetaM`).
 pub(crate) fn get_fvar_from_user_name(m: &mut DoElabM<'_>, n: Name) -> R<Expr> {
-    crate::meta::basic_misc::exports::get_fvar_from_user_name(dm::meta(m), n)
+    crate::meta::basic_misc::get_fvar_from_user_name(dm::meta(m), &n)
 }
 
 /// `getLocalDeclFromUserName n` (lifted from `MetaM`).
@@ -82,12 +82,12 @@ pub(crate) fn infer_type(m: &mut DoElabM<'_>, e: Expr) -> R<Expr> {
 
 /// `isDefEq a b` (lifted from `MetaM`).
 pub(crate) fn is_def_eq(m: &mut DoElabM<'_>, a: Expr, b: Expr) -> R<bool> {
-    crate::meta::basic_misc::exports::is_def_eq(dm::meta(m), a, b)
+    crate::meta::meta_basic::is_expr_def_eq(dm::meta(m), a, b)
 }
 
 /// `isDefEqGuarded a b` (lifted from `MetaM`).
 pub(crate) fn is_def_eq_guarded(m: &mut DoElabM<'_>, a: Expr, b: Expr) -> R<bool> {
-    crate::meta::basic_misc::exports::is_def_eq_guarded(dm::meta(m), a, b)
+    crate::meta::meta_basic::is_expr_def_eq_guarded(dm::meta(m), a, b)
 }
 
 /// `mkFreshExprMVar type? kind userName` (lifted from `MetaM`).

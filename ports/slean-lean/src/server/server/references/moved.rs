@@ -10,11 +10,15 @@ use crate::elab::language::lean::types::inst_to_snapshot_tree_command_elaboratin
 use lean_types::init::meta_types::NameGenerator;
 use lean_types::init::prelude::PosRaw;
 use lean_types::lean::data::lsp::internal::RefIdentView;
+use lean_types::lean::elab::info_tree::types::{
+    CommandContextInfo, InfoTreeView, PartialContextInfo, PartialContextInfoView,
+};
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::language::basic::Snapshot;
 use lean_types::lean::language::lean::types::{CommandParsedSnapshot, HeaderParsedSnapshot};
 
 /// Which numbers the variables below an edit have now. Each command goes on from the number that the one before it left.
+#[derive(Clone, PartialEq)]
 pub struct Numbers {
     /// What stands before a number: the generator's prefix and a dot.
     prefix: Vec<u8>,
@@ -30,16 +34,21 @@ impl Numbers {
     pub fn new(generators: [&NameGenerator; 3]) -> Option<Numbers> {
         let prefix = generators[0].name_prefix();
         let alike = generators.iter().all(|g| g.name_prefix() == prefix);
+        let [edited, was, now] = generators.map(|g| g.idx());
+        let go_on = edited <= was && edited <= now;
+        (alike && go_on).then(|| Numbers::from(prefix, [edited, was, now]))
+    }
+
+    fn from(prefix: &Name, numbers: [&Nat; 3]) -> Numbers {
         let mut prefix = name_to_string(prefix.clone(), true).as_bytes().to_vec();
         prefix.push(b'.');
-        let [edited, was, now] = generators.map(|g| g.idx().clone());
-        let go_on = edited <= was && edited <= now;
-        (alike && go_on).then_some(Numbers {
+        let [edited, was, now] = numbers.map(Nat::clone);
+        Numbers {
             prefix,
             edited,
             was,
             now,
-        })
+        }
     }
 
     /// What the variable `id` is called now. (A proof that's elaborated beside others has numbers below one of its command's: `_uniq.7.1`.)
@@ -61,6 +70,92 @@ impl Numbers {
             _ => id_as_it_was(),
         }
     }
+}
+
+/// spec 043 FR38: the info tree `tree` of a command that's given back below an edit, whose fresh names have the numbers that they had: those from `was` on are
+/// those from `now` on in the version that the edit made. Another command can have the same by now, so whoever tells variables apart by them has to know this
+/// ([`numbers_of`]). Lean's trees have no place for it, but whoever goes through one forgets a command's context at once inside another one: it's in two more
+/// of these, inside the tree's own, which stays the outermost.
+pub fn numbered(tree: InfoTree, was: &NameGenerator, now: &NameGenerator) -> InfoTree {
+    match numbers_in(&tree) {
+        // (it was given back before, and this edit is where that one was, or further up)
+        Some(([from, to], own)) if to.idx() >= was.idx() => {
+            let to = to.idx().sub(was.idx()).add(now.idx());
+            put_around(own.clone(), from, &from.clone().with_idx(to))
+        }
+        // (this one is further down: all of the command's names were behind it, too, so what moves with them begins that much later)
+        Some(([from, to], own)) => {
+            let first = from.idx().add(&was.idx().sub(to.idx()));
+            put_around(own.clone(), &from.clone().with_idx(first), now)
+        }
+        None => put_around(tree, was, now),
+    }
+}
+
+/// The same for the info tree `tree` that the command's linters have left which ran again, where `as_in` is the one that it's given back with.
+pub fn numbered_as(tree: InfoTree, as_in: &InfoTree) -> InfoTree {
+    match numbers_in(as_in) {
+        Some(([from, to], _)) => put_around(tree, from, to),
+        None => tree,
+    }
+}
+
+fn put_around(tree: InfoTree, from: &NameGenerator, to: &NameGenerator) -> InfoTree {
+    if from.idx() == to.idx() {
+        return tree;
+    }
+    let Some(info) = context_of(&tree).cloned() else {
+        return tree;
+    };
+    // (the tree's own context has the generator of the thread that made it: a proof's is a child of the command's)
+    let numbered = |g: &NameGenerator| info.clone().with_ngen(g.clone());
+    [numbered(from), numbered(to), info.clone()]
+        .into_iter()
+        .fold(tree, |tree, info| {
+            InfoTree::context(PartialContextInfo::command_ctx(info), tree)
+        })
+}
+
+/// The command's context that a tree begins with.
+fn context_of(tree: &InfoTree) -> Option<&CommandContextInfo> {
+    match tree.view() {
+        InfoTreeView::Context { i, .. } => match i.view() {
+            PartialContextInfoView::CommandCtx { info } => Some(info),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// What [`numbered`] has put around a tree: the first number that its names have, and the one that this is now; and the tree.
+fn numbers_in(tree: &InfoTree) -> Option<([&NameGenerator; 2], &InfoTree)> {
+    fn inside(tree: &InfoTree) -> Option<&InfoTree> {
+        match tree.view() {
+            InfoTreeView::Context { t, .. } => Some(t),
+            _ => None,
+        }
+    }
+    let to = inside(tree)?;
+    let from = inside(to)?;
+    let own = inside(from)?;
+    // (nobody else puts a context around the very same one)
+    if !context_of(tree)?.as_obj().ptr_eq(context_of(own)?.as_obj()) {
+        return None;
+    }
+    let [from, to] = [from, to].map(context_of);
+    Some(([from?.ngen(), to?.ngen()], own))
+}
+
+/// The tree itself, without what [`numbered`] has put around it.
+pub fn own(tree: &InfoTree) -> &InfoTree {
+    numbers_in(tree).map_or(tree, |(_, own)| own)
+}
+
+/// Which numbers the variables of the tree `tree` have now, if its command was given back below an edit that moved them ([`numbered`]).
+pub(super) fn numbers_of(tree: &InfoTree) -> Option<Numbers> {
+    let ([from, to], _) = numbers_in(tree)?;
+    let numbers = [from.idx(), from.idx(), to.idx()];
+    Some(Numbers::from(from.name_prefix(), numbers))
 }
 
 /// The commands below the edit: the text that they were elaborated from, their info trees, and what became of both.
@@ -136,10 +231,10 @@ pub fn module_refs_of_snapshots(
         text: crate::data::data::position::of_string(LString::new(&spliced.old_text)),
         trees: LArray::from_vec(later),
         shift: spliced.shift,
-        // (nothing is given back where a `variable` moved, or where variables have other numbers)
+        // (nothing is given back where a `variable` moved)
         stays: true,
         env: env.clone(),
-        numbers: None,
+        numbers: Some(Numbers::new(spliced.numbers.each_ref())?),
     };
     module_refs_with((text.clone(), trees), below, false)
 }

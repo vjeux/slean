@@ -63,8 +63,7 @@ pub fn match_pattern(
     e: &Expr,
 ) -> MetaResult<Option<(Expr, Vec<Expr>)>> {
     m.with_new_mctx_depth(false, |m| {
-        let opened =
-            crate::meta::abstract_mvars::exports::open_abstract_mvars_result(m, pattern.clone())?;
+        let opened = crate::meta::abstract_mvars::open_abstract_mvars_result(m, &pattern)?;
         let pattern = opened.snd().snd().clone();
         m.with_transparency(crate::meta::basic::TransparencyMode::Reducible, |m| {
             match_go(m, &pattern, e)

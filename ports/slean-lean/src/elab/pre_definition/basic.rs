@@ -614,10 +614,7 @@ pub fn add_non_rec_aux(
             compile_decl(m, decl)?;
         }
         if apply_attr_after_compilation {
-            crate::meta::eqns::exports::save_eqn_affecting_options(
-                m.inner_mut(),
-                pre_def.decl_name().clone(),
-            )?;
+            crate::meta::eqns::save_eqn_affecting_options(m.inner_mut(), &pre_def.decl_name())?;
             crate::env::core_m_ops::core_enable_realizations_for_const(
                 m.inner_mut().inner_mut(),
                 pre_def.decl_name().clone(),

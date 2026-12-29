@@ -312,11 +312,19 @@ pub(crate) fn erase_with(ops: &impl KeyOps, mut m: Obj, k: &Obj) -> Obj {
 
 pub(crate) fn fold_obj<K: Value, V: Value, A>(
     m: &Obj,
+    init: A,
+    f: impl FnMut(A, &K, &V) -> A,
+) -> A {
+    fold_walk(m, Walk::begins(), init, f)
+}
+
+pub(crate) fn fold_walk<K: Value, V: Value, A>(
+    m: &Obj,
+    walk: Walk,
     mut acc: A,
     mut f: impl FnMut(A, &K, &V) -> A,
 ) -> A {
     let buckets = buckets_of(m);
-    let walk = Walk::begins();
     for b in buckets.iter() {
         let mut l = b;
         while let Some((k, v, tail)) = cell(l) {
@@ -372,6 +380,8 @@ pub trait HashMapExt<K: Key, V: Value>: Sized {
     fn erase(self, k: &K) -> Self;
     /// `m.fold f init`: buckets in order, each from its head.
     fn fold<A>(&self, init: A, f: impl FnMut(A, &K, &V) -> A) -> A;
+    /// The same, where what comes of it is the same in any order: a `// order: …` comment says why (spec 043 FR38).
+    fn fold_in_any_order<A>(&self, init: A, f: impl FnMut(A, &K, &V) -> A) -> A;
 }
 
 impl<K: Key, V: Value> HashMapExt<K, V> for HashMap<K, V> {
@@ -406,12 +416,17 @@ impl<K: Key, V: Value> HashMapExt<K, V> for HashMap<K, V> {
     fn fold<A>(&self, init: A, f: impl FnMut(A, &K, &V) -> A) -> A {
         fold_obj(self.obj(), init, f)
     }
+    #[inline]
+    fn fold_in_any_order<A>(&self, init: A, f: impl FnMut(A, &K, &V) -> A) -> A {
+        fold_walk(self.obj(), Walk::begins_in_any_order(), init, f)
+    }
 }
 
 pub(crate) mod raw_ops {
     //! The operations on the map object, for `Std.HashSet`.
     pub(crate) use super::{
-        empty_obj, erase_obj, find_entry_obj, fold_obj, insert_obj, shared_empty, size_obj,
+        empty_obj, erase_obj, find_entry_obj, fold_obj, fold_walk, insert_obj, shared_empty,
+        size_obj,
     };
 }
 
@@ -431,6 +446,7 @@ pub mod raw {
     pub fn first_key(m: &Obj) -> Option<Option<&Obj>> {
         let map = m.ctor_of(0, 2, 0)?;
         let buckets = Some(map.field(1)).filter(|b| b.is_array())?;
+        lean_obj::numbers::looks_into(m);
         let buckets = LArray::<Obj>::cast_ref(buckets).iter();
         let first = buckets.filter_map(|b| b.ctor_of(1, 3, 0)).next();
         Some(first.map(|entry| entry.field(0)))
@@ -531,6 +547,7 @@ pub mod raw {
     /// The field `buckets`.
     pub fn bucket_array(m: &Obj) -> &LArray<Obj> {
         slean_base::step::spoils("a map's buckets");
+        lean_obj::numbers::looks_into(m);
         buckets_of(m)
     }
     /// The number of buckets (`Std.HashMap.Internal.numBuckets`).

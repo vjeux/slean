@@ -1326,15 +1326,11 @@ pub mod extender_entries {
     };
     use lean_types::lean_std::data::tree_set::basic::TreeSet;
     use lean_types::monad::JpExtendM;
+    use slean_rt::containers::name::fvar_cmp;
     use slean_rt::containers::tree_set::TreeSetExt;
 
     type Translator = HashMap<FVarId, Param>;
     type FVarMap = HashMap<FVarId, Translator>;
-
-    fn fcmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
-        use lean_types::lean::expr::FVarIdApi;
-        slean_rt::containers::name::quick_cmp(a.name(), b.name())
-    }
 
     fn fvar_map(e: &JpExtendM<'_>) -> FVarMap {
         e.with_state(|s| s.fvar_map().clone())
@@ -1347,11 +1343,13 @@ pub mod extender_entries {
     }
 
     fn scope_contains(e: &JpExtendM<'_>, f: &FVarId) -> bool {
-        e.inner().with_state(|s| s.contains(fcmp, f))
+        e.inner().with_state(|s| s.contains(fvar_cmp, f))
     }
 
     fn add_to_scope(e: &mut JpExtendM<'_>, f: &FVarId) {
-        e.inner_mut().state().update(|s| s.insert(fcmp, f.clone()));
+        e.inner_mut()
+            .state()
+            .update(|s| s.insert(fvar_cmp, f.clone()));
     }
 
     fn get_scope(e: &JpExtendM<'_>) -> TreeSet<FVarId> {
@@ -1387,7 +1385,7 @@ pub mod extender_entries {
     /// `replaceFVar fvar`.
     pub fn replace_fvar(e: &mut JpExtendM<'_>, fvar: FVarId) -> Res<FVarId> {
         let ctx = e.ctx().clone();
-        if ctx.candidates().contains(fcmp, &fvar) {
+        if ctx.candidates().contains(fvar_cmp, &fvar) {
             if let Some(jp) = ctx.current_jp_q().get() {
                 if let Some(p) = translator(e, jp).get(&fvar) {
                     return Ok(p.fvar_id().clone());
@@ -1415,7 +1413,7 @@ pub mod extender_entries {
     ) -> Res<R> {
         add_to_scope(e, fvar);
         if e.ctx().current_jp_q().get().is_some() {
-            let c = e.ctx().candidates().clone().insert(fcmp, fvar.clone());
+            let c = e.ctx().candidates().clone().insert(fvar_cmp, fvar.clone());
             with_candidates(e, c, x)
         } else {
             x(e)
@@ -1434,7 +1432,7 @@ pub mod extender_entries {
         let mut c = e.ctx().candidates().clone();
         for f in fvars {
             add_to_scope(e, f);
-            c = c.insert(fcmp, f.clone());
+            c = c.insert(fvar_cmp, f.clone());
         }
         with_candidates(e, c, x)
     }
@@ -1449,7 +1447,7 @@ pub mod extender_entries {
         };
         let t = translator(e, &jp);
         let in_scope = scope_contains(e, fvar);
-        if !in_scope && t.get(fvar).is_none() && e.ctx().candidates().contains(fcmp, fvar) {
+        if !in_scope && t.get(fvar).is_none() && e.ctx().candidates().contains(fvar_cmp, fvar) {
             let m = e.inner_mut().inner_mut();
             let ty = crate::compiler::lcnf::compiler_m_ports::entries::get_type(m, fvar.clone())?;
             let p = crate::compiler::lcnf::compiler_m_ports::entries::mk_aux_param(
@@ -1667,19 +1665,17 @@ pub mod common_args_entries {
     use lean_types::lean_std::data::tree_map::basic::TreeMap;
     use lean_types::lean_std::data::tree_set::basic::TreeSet;
     use lean_types::monad::{JpReduceActionM, JpReduceAnalysisM};
+    use slean_rt::containers::name::fvar_cmp;
     use slean_rt::containers::tree_map::TreeMapExt;
     use slean_rt::containers::tree_set::TreeSetExt;
 
     type Scopes = TreeMap<FVarId, TreeSet<FVarId>>;
     type JmpArgs = TreeMap<FVarId, FVarSubst>;
 
-    fn fcmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
-        use lean_types::lean::expr::FVarIdApi;
-        slean_rt::containers::name::quick_cmp(a.name(), b.name())
-    }
-
     fn add_to_scope(a: &mut JpReduceAnalysisM<'_>, f: &FVarId) {
-        a.inner_mut().state().update(|s| s.insert(fcmp, f.clone()));
+        a.inner_mut()
+            .state()
+            .update(|s| s.insert(fvar_cmp, f.clone()));
     }
 
     fn with_new_scope<R>(
@@ -1697,11 +1693,11 @@ pub mod common_args_entries {
     #[lean_obj::lean_export("Lean.Compiler.LCNF.JoinPointCommonArgs.isInJpScope", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
     pub fn is_in_jp_scope(a: &mut JpReduceAnalysisM<'_>, jp: &FVarId, var: &FVarId) -> Res<bool> {
         let scopes = Scopes::cast_ref(a.ctx().jp_scopes());
-        Ok(match scopes.get(fcmp, jp) {
-            Some(s) => s.contains(fcmp, var),
+        Ok(match scopes.get(fvar_cmp, jp) {
+            Some(s) => s.contains(fvar_cmp, var),
             None => {
                 let none = TreeSet::<FVarId>::empty();
-                crate::compiler_ir::tree_map_get_bang_missing(none).contains(fcmp, var)
+                crate::compiler_ir::tree_map_get_bang_missing(none).contains(fvar_cmp, var)
             }
         })
     }
@@ -1730,7 +1726,7 @@ pub mod common_args_entries {
                 go_analyze_fun_decl(a, decl)?;
                 let scope = a.inner().with_state(|s| s.clone());
                 let scopes = Scopes::from_obj(a.ctx().jp_scopes().clone()).insert(
-                    fcmp,
+                    fvar_cmp,
                     decl.fvar_id().clone(),
                     scope,
                 );
@@ -1767,7 +1763,7 @@ pub mod common_args_entries {
                     fvar_id.clone(),
                 )?;
                 let jmp_args = a.with_state(|s| JmpArgs::cast_ref(s.jp_jmp_args()).clone());
-                let new = if let Some(known) = jmp_args.get(fcmp, fvar_id).cloned() {
+                let new = if let Some(known) = jmp_args.get(fvar_cmp, fvar_id).cloned() {
                     let mut new_args = known;
                     for (param, arg) in decl.params().iter().zip(args.iter()) {
                         if let Some(known_val) = new_args.get(param.fvar_id()) {
@@ -1797,7 +1793,7 @@ pub mod common_args_entries {
                     }
                     interesting
                 };
-                let jmp_args = jmp_args.insert(fcmp, fvar_id.clone(), new);
+                let jmp_args = jmp_args.insert(fvar_cmp, fvar_id.clone(), new);
                 a.state().update(|_| AnalysisState::mk(jmp_args.into_obj()));
                 Ok(())
             }

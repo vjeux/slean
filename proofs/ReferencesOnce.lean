@@ -33,7 +33,7 @@ only where another one of its text was put in since.
 | the nodes in Lean's order, each with what's around it | `ports/slean-lean/src/server/server/references/found.rs` `Walk::visit` | `275c3d54` |
 | the same: `mergeIntoOuter?` | `ports/slean-lean/src/server/server/references/found.rs` `Walk::within` | `6abd2093` |
 | `Ref.ident` of a constant | `ports/slean-lean/src/server/server/references/found.rs` `Walk::constant` | `c01a84b5` |
-| `Ref.ident` of a variable | `ports/slean-lean/src/server/server/references/found.rs` `Walk::variable` | `e801fddd` |
+| `Ref.ident` of a variable | `ports/slean-lean/src/server/server/references/found.rs` `Walk::variable` | `6a30e7b2` |
 | `Ref.parent`, `parents` | `ports/slean-lean/src/server/server/references/found.rs` `Walk::parent` | `415b3ae8` |
 | `ord`, `dedup`, `groups`, `ours`, `declsOnce` | `ports/slean-lean/src/server/server/references/found.rs` `Found::into_lsp` | `5fb272b4` |
 | `keep`, and `cmp`: the order of the numbers | `ports/slean-lean/src/server/server/references/classes.rs` `Classes::in_leans_order` | `eba72d09` |
@@ -41,7 +41,7 @@ only where another one of its text was put in since.
 | the same: each command's trees as it's reported | `ports/slean-lean/src/elab/frontend.rs` `run_frontend_with_c` | `0f7452f7` |
 | the same: the trees that somebody has | `ports/slean-lean/src/server/server/references/found.rs` `module_refs` | `4083bbbd` |
 | the same: those above an edit, and then those below it | `ports/slean-lean/src/server/server/references/moved.rs` `module_refs_with` | `4a687547` |
-| each of them has nothing around it | `ports/slean-lean/src/server/server/references/found.rs` `Walk::tree` | `82169ee2` |
+| each of them has nothing around it | `ports/slean-lean/src/server/server/references/found.rs` `Walk::tree` | `e6233253` |
 -/
 
 open Std

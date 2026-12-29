@@ -625,10 +625,13 @@ pub fn info_state_substitute_lazy(
     s: lean_types::lean::elab::info_tree::types::InfoState,
 ) -> lean_types::Task<lean_types::lean::elab::info_tree::types::InfoState> {
     use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _};
-    let tasks: Vec<Obj> = s.lazy_assignment().foldl(Vec::new(), |mut v, _k, t| {
-        v.push(t.clone().into_obj());
-        v
-    });
+    // order: all of them are waited for
+    let tasks: Vec<Obj> = s
+        .lazy_assignment()
+        .foldl_in_any_order(Vec::new(), |mut v, _k, t| {
+            v.push(t.clone().into_obj());
+            v
+        });
     let (enabled, assignment, trees) = (s.enabled(), s.assignment().clone(), s.trees().clone());
     if tasks.is_empty() {
         // No lazy hole: `Task.mapList [] f` spawns `f []`, `{ s with trees := s.trees.map

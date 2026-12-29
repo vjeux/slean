@@ -55,6 +55,7 @@ slean-base	desks	OCCUPIES	thread-local	apart	around a whole run, or a wait
 slean-base	desks	RUN	thread-local	apart	around a whole run, or a wait
 slean-base	desks	THREAD	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-base	desks	WORKS	thread-local	undone	a wait puts it back (`rests`)
+slean-base	numbers	CALLED	thread-local	thread	taken by the very next function that begins in the form that a closure has, whichever it is: nothing of a user's runs before that
 slean-os	lend	LENDS_AT	thread-local	refused	what the thread holds or lends: compared with where the evaluation began
 slean-base	fsgate	EXEMPT	thread-local	noted	put back
 slean-base	panic	CATCHING	thread-local	noted	put back

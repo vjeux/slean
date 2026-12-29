@@ -685,12 +685,6 @@ pub mod exports {
         use lean_types::lean::meta::instances::InstancesApi as _;
         Ok(super::instances_state(&c.env()).discr_tree().clone())
     }
-    pub fn is_instance_core(
-        env: lean_types::lean::environment::LeanEnvironment,
-        decl_name: &Name,
-    ) -> bool {
-        super::is_instance_core(&env, decl_name)
-    }
     #[lean_obj::lean_export("Lean.Meta.isInstance", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
     pub fn is_instance(
         c: &mut crate::core::rt::core_m::CoreM<'_>,

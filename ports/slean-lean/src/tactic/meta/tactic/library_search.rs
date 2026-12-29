@@ -621,8 +621,7 @@ pub fn grind_discharger(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<Optio
             let Some(subgoal) = apply_marker(m, &g, &["Lean", "Grind", "Marker"])? else {
                 return Ok(None);
             };
-            let params =
-                crate::grind::main_driver::exports::mk_default_params(m, default_grind_config())?;
+            let params = crate::grind::main_driver::mk_default_params(m, &default_grind_config())?;
             let r = crate::grind::main_run::main(m, subgoal, params)?;
             Ok(if crate::grind::main_result::entry_result_has_failed(&r) {
                 None

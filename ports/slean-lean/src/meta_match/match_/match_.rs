@@ -2144,7 +2144,7 @@ pub fn collect_dependencies(m: &mut MetaM<'_>, input: &MkMatcherInput) -> R<Tree
             s = collect_pattern(m, s, p);
         }
     }
-    let s = crate::meta::collect_fvars::exports::add_dependencies(m, s)?;
+    let s = crate::meta::collect_fvars::add_dependencies(m, s)?;
     Ok(s.fvar_set().clone())
 }
 

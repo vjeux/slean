@@ -906,7 +906,7 @@ pub fn mk_synthetic_sorry_for(
             Name::anonymous(),
         )?,
     };
-    crate::meta::sorry::exports::mk_labeled_sorry(m.inner_mut(), expected_type, true, false)
+    crate::meta::sorry::mk_labeled_sorry(m.inner_mut(), expected_type, true, false)
 }
 
 /// `exceptionToSorry ex expectedType?`: `ex` logged, and a synthetic `sorry` in place of the
@@ -1126,7 +1126,7 @@ pub fn mk_tactic_mvar(
     ) && crate::meta::infer_type::exports::is_prop(m.inner_mut(), r#type.clone())?
     {
         return with_ref(m, &tactic_code, |m| {
-            crate::meta::sorry::exports::mk_labeled_sorry(m.inner_mut(), r#type, false, true)
+            crate::meta::sorry::mk_labeled_sorry(m.inner_mut(), r#type, false, true)
         });
     }
     let mvar = crate::meta::meta_basic::exports::mk_fresh_expr_mvar(
@@ -2284,7 +2284,7 @@ pub fn throw_type_mismatch_error(
             );
             meta_throw_error(m, msg)
         }
-        Some(f) => crate::meta::check::exports::throw_app_type_mismatch(m, f, e),
+        Some(f) => crate::meta::check::throw_app_type_mismatch(m, &f, &e),
     }
 }
 
@@ -4807,7 +4807,7 @@ pub fn add_auto_bound_implicits_inlay_hint_deferred(
         )?;
         let name = n.to_string();
         let ty = crate::meta::infer_type::infer_type_imp(m, a.clone())?;
-        let ty = crate::meta::basic_misc::exports::instantiate_mvars_profiling(m, ty)?;
+        let ty = crate::meta::basic_misc::instantiate_mvars_profiling(m, ty)?;
         let fmt = crate::meta::basic_misc::exports::pp_expr(m, ty)?;
         let s = slean_init::core_data::init::data::format::basic::pretty(
             fmt,

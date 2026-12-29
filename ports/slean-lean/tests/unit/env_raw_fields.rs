@@ -91,6 +91,8 @@ fn structures() -> Vec<Obj> {
         a::<parser::ParserCacheKey>(&[context, name(), number(3)]),
         a::<parser::ParserCacheEntry>(&[node, number(0), number(9), number(0)]),
         a::<SnapshotTask<Obj>>(&[number(0), some(number(0)), number(0), task()]),
+        // (`Name.num`)
+        made(2, &[name(), number(9)], 8),
     ]
 }
 
@@ -134,8 +136,16 @@ fn holds(o: &Obj, h: &Held) -> bool {
 /// Whether anything is noted when `field` of `o` is read, which is watched as `number`.
 fn is_noted((number, field): (u32, u32), o: &Obj) -> bool {
     let value = o.ctor().expect("a structure").field(field as usize);
-    let ((), noted) = slean_record::recording(|| before_read(number, Some(o), value));
-    !noted.reads.is_empty()
+    !reads_of(number, Some(o), value).reads.is_empty()
+}
+
+/// What a command whose fresh names begin with the number 1 notes there.
+fn reads_of(number: u32, o: Option<&Obj>, value: &Obj) -> slean_record::Recording {
+    let read = || {
+        slean_record::numbers_from(1);
+        before_read(number, o, value);
+    };
+    slean_record::recording(read).1
 }
 
 /// spec 043 FR20: the interpreter and compiled code tell of a read only where the object holds what its structure is known by. So each object whose read is noted
@@ -148,13 +158,15 @@ fn what_a_structure_is_known_by_is_what_is_asked_of_it() {
     {
         return;
     }
+    // (who has a fresh name's number noted: `slean_base::numbers`)
+    slean_lean::reuse::batch::install_read_hooks();
     // (a file's text is one as soon as its commands are recorded)
     let ((structures, others), _) = slean_record::recording(|| (structures(), others()));
     let all: Vec<_> = [For::All, For::Recording]
         .into_iter()
         .flat_map(watched)
         .collect();
-    assert_eq!(all.len(), 42);
+    assert_eq!(all.len(), 43);
     // `irBaseExts`, `serverBaseExts` and `entries`: something is built, and nothing noted
     let silent = [1, 2, 4];
     for (n, field, shape, known_by) in &all {
@@ -193,7 +205,7 @@ fn what_a_structure_is_known_by_is_what_is_asked_of_it() {
         };
         let one = of_shape().find(|o| known_by.iter().all(|h| holds(o, h)));
         let value = one.map_or(number(0), held);
-        let ((), noted) = slean_record::recording(|| before_read(*n, None, &value));
+        let noted = reads_of(*n, None, &value);
         assert_eq!(noted.is_volatile(), tells_of_moves(*n), "field {n}");
         assert!(!noted.reads.is_empty(), "field {n}");
     }

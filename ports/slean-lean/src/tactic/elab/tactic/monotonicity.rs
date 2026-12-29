@@ -314,7 +314,7 @@ fn eta_expand_if_needed(m: &mut MetaM<'_>, f: Expr) -> MetaResult<Expr> {
     if is_lambda(&f) {
         Ok(f)
     } else {
-        crate::meta::basic_misc::exports::eta_expand(m, f)
+        crate::meta::basic_misc::eta_expand(m, f)
     }
 }
 

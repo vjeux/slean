@@ -171,6 +171,13 @@ const TAG: Shape = Shape {
     scalars: 0,
 };
 
+/// `Name.num p i`, with its hash.
+const NUMBERED: Shape = Shape {
+    constructor: 2,
+    objects: 2,
+    scalars: 8,
+};
+
 /// `Expr.mdata data e`, with the word of `Expr.Data`.
 const METADATA: Shape = Shape {
     constructor: 10,
@@ -224,6 +231,11 @@ const DATA: &[Held] = &[
 const HEADERS: &[Held] = &[an(1, LeanArray), an(2, LeanArray), an(7, LeanArray)];
 const THEOREMS: &[Held] = &[a_constructor(0), a_constructor(1), that_or_none(2)];
 const ANY: &[Held] = &[];
+/// The number of a name ([`Field::but_not_of_moves`]).
+const NUMBERS: &[Held] = &[Held {
+    boxed: Boxed::Any,
+    ..an(1, LeanMPZ)
+}];
 /// The count of heartbeats: a natural number. (A `MetavarContext` has the shape, too, and a map there. A structure of a user's can have any number
 /// there: [`asked::count_read`].)
 const COUNTS: &[Held] = &[Held {
@@ -260,7 +272,7 @@ pub static ALWAYS: [(Field, Makes); 5] = [
 ];
 
 /// The fields told of besides in a process that records what commands read.
-pub static RECORDING: [Field; 37] = [
+pub static RECORDING: [Field; 38] = [
     // `constants`
     of::<kinds::KernelEnvironment>(0, kernel_environment_constants, KERNEL_ENVIRONMENTS),
     // `extGens` and `trackedGen`, and `declChangeLog`, `recordingConstGen`, `constAddedGens` and `constGen`: what Lean counts
@@ -340,6 +352,15 @@ pub static RECORDING: [Field; 37] = [
     of::<lean_types::lean::parser::types::kinds::ParserCacheEntry>(2, kept_answer, KEPT_ANSWERS),
     // `recoveredErrors`: each with its byte
     of::<lean_types::lean::parser::types::kinds::ParserState>(5, recovered_errors, PARSER_STATES),
+    // `i` of `Name.num p i`: a fresh name's number
+    Field {
+        shape: NUMBERED,
+        field: 1,
+        known_by: NUMBERS,
+        holds: anything,
+        tells_of_moves: false,
+        before_read: Notes::OfValue(number_of_a_name),
+    },
     // `reportingRange`: where the editor shows that a task still runs
     of::<lean_types::lean::language::basic::kinds::SnapshotTask<Obj>>(1, snapshot_task, SNAPSHOTS),
     // `data`: a term's metadata, a syntax or a recursive call's byte in it
@@ -786,6 +807,17 @@ fn metadata(o: &Obj) {
 pub(crate) fn holds_a_place(data: &lean_types::lean::data::kv_map::KVMap) -> bool {
     crate::data::data::kv_map::holds_a_syntax(data)
         || crate::elab::rec_app_syntax::mdata_is_rec_app(data)
+}
+
+/// `i` of `Name.num p i`: spec 043 FR38, if it can be one that the command's fresh names have. (Another name's number that's as high counts for one: the hash that a macro
+/// scope has in it. Nobody can look at the name itself here.)
+fn number_of_a_name(i: &Obj) {
+    if is_number(i)
+        && let Some(first) = slean_base::numbers::from()
+        && Nat::cast_ref(i).to_u64().is_none_or(|i| i >= first)
+    {
+        slean_base::numbers::shows();
+    }
 }
 
 fn message(o: &Obj) {

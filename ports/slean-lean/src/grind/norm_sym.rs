@@ -59,7 +59,7 @@ fn empty_theorems() -> Theorems {
 /// `thms` with a trace (not a global declaration, or not a `Sym.simp` theorem).
 fn add_norm_sym_theorem(m: &mut MetaM<'_>, thms: Theorems, thm: &SimpTheorem) -> Res<Theorems> {
     let ExprView::Const { decl_name, .. } = thm.proof().view() else {
-        let key = crate::simp::simp_theorems::exports::origin_key(thm.origin());
+        let key = crate::simp::simp_theorems::origin_key(thm.origin());
         crate::core::rt::trace::trace(m, CLS_NORM_SYM.get(), || {
             m!(
                 "skipping `",

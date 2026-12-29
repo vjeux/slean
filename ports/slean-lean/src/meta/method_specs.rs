@@ -466,7 +466,7 @@ fn gen_specs_do_realize(m: &mut MetaM<'_>, inst_name: &Name) -> R<()> {
                 add_trace(m, C_METHOD_SPECS.get(), msg)?;
             }
             let lps = LArray::from_vec(thm.level_params().iter().cloned().collect());
-            let st = crate::simp::simp_theorems::exports::mk_dsimp_theorem(
+            let st = crate::simp::simp_theorems::mk_dsimp_theorem(
                 m,
                 lean_types::lean::meta::tactic::simp::simp_theorems::Origin::other(
                     thm.name().clone(),

@@ -117,10 +117,10 @@ fn injection_any(
             let r = lean_obj::except::try_catch(
                 m,
                 |m| {
-                    crate::meta::meta_tactic::injection::exports::injection(
+                    crate::meta::meta_tactic::injection::injection(
                         m,
-                        mvar_id.clone(),
-                        local_decl.fvar_id().clone(),
+                        &mvar_id,
+                        &local_decl.fvar_id(),
                         lean_types::List::nil(),
                     )
                     .map(Ok)
@@ -200,8 +200,7 @@ pub fn solve_overlap_loop(m: &mut MetaM<'_>, mvar_id: MVarId, forbidden: TreeSet
         match injection_any(m, &mvar_id, &forbidden)? {
             InjectionAnyResult::Solved => return Ok(()),
             InjectionAnyResult::Failed => {
-                let mvar_id2 =
-                    crate::meta::meta_tactic::subst::exports::subst_vars(m, mvar_id.clone())?;
+                let mvar_id2 = crate::meta::meta_tactic::subst::subst_vars(m, &mvar_id)?;
                 if mvar_id2 == mvar_id {
                     let cfg = Config::mk(true, true, Nat::small(16), false);
                     if crate::tactic::meta::tactic::contradiction::exports::contradiction_core(

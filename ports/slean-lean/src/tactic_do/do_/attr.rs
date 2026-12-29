@@ -984,7 +984,7 @@ pub fn simp_spec_theorems(
                     result.extend(r);
                 }
                 OriginView::Stx { .. } => {
-                    let key = crate::simp::simp_theorems::exports::origin_key(thm.origin());
+                    let key = crate::simp::simp_theorems::origin_key(thm.origin());
                     let r = lean_obj::except::try_catch(
                         m,
                         |m| {

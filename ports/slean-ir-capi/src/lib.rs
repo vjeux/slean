@@ -2442,6 +2442,15 @@ impl<O: Objects> Env for LeanEnv<O> {
         self.gives(Owner::Library, f)
     }
 
+    fn is_look(&self, f: &Name) -> bool {
+        // (asked of code that runs: it waits for no proof)
+        let is_declared = |f: &Name| {
+            let f = name_obj(intern(f));
+            slean_lean::env::environment::contains_on_branch_unrecorded(self.env(), &f)
+        };
+        slean_ir::numbers::is_look(f, |g| self.stock_links(g), is_declared)
+    }
+
     // (an `Arc` because `Env` has it: the environments that threads share are others)
     #[allow(clippy::arc_with_non_send_sync)]
     fn owned(&self) -> Option<Arc<dyn Env>> {
@@ -2684,6 +2693,18 @@ fn watch_fields(whom: slean_lean::env::raw_fields::For) {
     }
     if whom == For::Recording {
         slean_ir::places::watch(slean_rt::observe::place_moves);
+        fn of(o: Obj, asks: impl Fn(&LObj) -> bool) -> bool {
+            let p = o as RawLean;
+            // SAFETY: a live object, borrowed for the call (`slean_ir::numbers`).
+            asks(unsafe { lean_obj::ffi::borrow::<LObj>(&p) })
+        }
+        let asks = slean_ir::numbers::Asks {
+            has_number: |o, first| of(o, |o| lean_obj::numbers::has_number(o, first)),
+            is_a_key: |o, first| of(o, |o| lean_obj::numbers::is_a_key(o, first)),
+        };
+        if !slean_ir::numbers::watch(asks) {
+            slean_base::natives::note_foreign_code();
+        }
     }
     if whom == For::Asked {
         // SAFETY: what both ask of an object is what they are promised of it.

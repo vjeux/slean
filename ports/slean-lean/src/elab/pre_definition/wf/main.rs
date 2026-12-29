@@ -152,11 +152,11 @@ pub fn wf_recursion(
         let names = decl_names(&pre_defs);
         let mut unfolded = Vec::with_capacity(pre_defs.len());
         for p in pre_defs.iter() {
-            let value = crate::meta::transform::exports::unfold_if_arg_is_app_of(
+            let value = crate::meta::transform::unfold_if_arg_is_app_of(
                 m.inner_mut().inner_mut(),
-                names.clone(),
-                num_section_vars.clone(),
-                p.value().clone(),
+                &names,
+                &num_section_vars,
+                &p.value(),
             )?;
             unfolded.push(p.clone().with_value(value));
         }
@@ -402,10 +402,10 @@ fn wf_rel_k(
         )
     })?;
     // `mkFix` runs `decreasing_tactic`, which may add auxiliary theorems
-    let value = crate::meta::transform::exports::unfold_decls_from(
+    let value = crate::meta::transform::unfold_decls_from(
         m.inner_mut().inner_mut(),
         env_new.clone(),
-        value,
+        &value,
     )?;
     // remember the tactics it invoked
     crate::elab::port_util::meta_modify_env(m.inner_mut(), |env| {

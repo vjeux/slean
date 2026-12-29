@@ -153,10 +153,10 @@ pub fn unfold_elim_offset(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<MVarId> {
             m!("goal's target does not contain `Nat.Internal.elimOffset`"),
         );
     }
-    crate::meta::meta_tactic::delta::exports::delta_target(
+    crate::meta::meta_tactic::delta::delta_target(
         m,
-        mvar_id.clone(),
-        name_eq_closure(NAT_INTERNAL_ELIM_OFFSET.get()),
+        &mvar_id,
+        &name_eq_closure(NAT_INTERNAL_ELIM_OFFSET.get()),
     )
 }
 
@@ -277,10 +277,10 @@ fn prove_cond_eq_thm_go_rest(
                 {
                     Some(r) => {
                         let (s1, s2) = (r.fst(), r.snd());
-                        let mvar_id1 = crate::meta::meta_tactic::subst::exports::try_subst(
+                        let mvar_id1 = crate::meta::meta_tactic::subst::try_subst(
                             m,
-                            s1.mvar_id().clone(),
-                            s1.fvar_id().clone(),
+                            &s1.mvar_id(),
+                            &s1.fvar_id(),
                         )?;
                         Ok(vec![mvar_id1, s2.mvar_id().clone()])
                     }
@@ -358,10 +358,10 @@ pub fn prove_cond_eq_thm(
                 m,
                 |m| crate::meta::meta_tactic::refl::refl(m, &mv, true).map(drop),
                 |m, _| {
-                    let mvar_id = crate::meta::meta_tactic::delta::exports::delta_target(
+                    let mvar_id = crate::meta::meta_tactic::delta::delta_target(
                         m,
-                        mv.clone(),
-                        name_eq_closure(match_decl_name),
+                        &mv,
+                        &name_eq_closure(match_decl_name),
                     )?;
                     let mvar_id = crate::meta::meta_tactic::refl::heq_of_eq(m, &mvar_id)?;
                     prove_cond_eq_thm_go(m, match_decl_name, mvar_id, 0)

@@ -790,7 +790,7 @@ impl LeanTiers {
 
     /// An entry for Meta's cache, which the question's later queries find.
     fn insert(&mut self, key: SynthInstanceCacheKey, entry: SynthInstanceCacheEntry, tier: Tier) {
-        use crate::meta::cache_keys::exports as env_cache;
+        use crate::meta::cache_keys as env_cache;
         use crate::meta::synth_instance::cache::insert_entry;
         if tier == Tier::Persistent {
             let c = insert_entry(

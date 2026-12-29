@@ -168,7 +168,7 @@ fn show_widget_spec(m: &mut TermM<'_>, w: &Syntax) -> R<()> {
         let expected = LOption::some(mk_const(widget("Module")));
         let e = crate::elab::term::term_elab_m::elab_term(m, stx, expected, true, true)?;
         let module =
-            crate::server::widget::user_widget::exports::eval_module_unsafe(m.inner_mut(), e)?;
+            crate::server::widget::user_widget::eval_module_unsafe_ported(m.inner_mut(), e)?;
         use lean_types::lean::widget::types::ModuleApi as _;
         let h = module.javascript_hash();
         // TermElabM's `modifyEnv` is MetaM's: it also clears the Meta cache.
@@ -195,7 +195,7 @@ fn show_widget_spec(m: &mut TermM<'_>, w: &Syntax) -> R<()> {
     )?)
     .get();
     let wi_expr = elab_widget_instance_spec(m, TSyntax::from_obj(spec.into_obj()))?;
-    let wi = crate::server::widget::user_widget::exports::eval_widget_instance_unsafe(
+    let wi = crate::server::widget::user_widget::eval_widget_instance_unsafe_ported(
         m.inner_mut(),
         wi_expr.clone(),
     )?;
@@ -294,7 +294,7 @@ fn elab_widget_cmd_in_term(
     lift_term_elab_m(m, move |m| {
         let (s, stx) = (caps.get().fst().clone(), caps.get().snd().clone());
         let wi = elab_widget_instance_spec(m, TSyntax::from_obj(s.into_obj()))?;
-        let wi = crate::server::widget::user_widget::exports::eval_widget_instance_unsafe(
+        let wi = crate::server::widget::user_widget::eval_widget_instance_unsafe_ported(
             m.inner_mut(),
             wi,
         )?;

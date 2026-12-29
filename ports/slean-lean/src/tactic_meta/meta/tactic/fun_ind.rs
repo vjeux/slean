@@ -774,7 +774,7 @@ fn fold_and_collect_core(
             r#struct,
         } if type_name == P_PROD.get() && idx.to_small() == Some(0) => {
             let s = fold(m, ihs, r#struct)?;
-            crate::meta::prod_n::exports::mk_pprod_fst_m(m, s)
+            crate::meta::prod_n::mk_pprod_fst_m(m, &s)
         }
         ExprView::Proj {
             type_name,
@@ -782,7 +782,7 @@ fn fold_and_collect_core(
             r#struct,
         } if type_name == P_PROD.get() && idx.to_small() == Some(1) => {
             let s = fold(m, ihs, r#struct)?;
-            crate::meta::prod_n::exports::mk_pprod_snd_m(m, s)
+            crate::meta::prod_n::mk_pprod_snd_m(m, &s)
         }
         ExprView::Proj {
             type_name,
@@ -920,7 +920,7 @@ fn cleanup_after_q(
                         let g = mvar_id.clone();
                         let f = fvar.clone();
                         if let Some(g2) = observing_q(m, |m| {
-                            crate::tactic::meta::tactic::replace::exports::clear_value(m, g, f)
+                            crate::tactic::meta::tactic::replace::clear_value(m, &g, &f)
                         })? {
                             return Ok(Some(g2));
                         } else {
@@ -1083,7 +1083,7 @@ pub fn with_rewritten_motive(
 ) -> MetaResult<Expr> {
     let r = rw(m, goal)?;
     let e = k(m, st, r.expr().clone())?;
-    crate::simp::types::exports::result_mk_eq_mpr_e(m, r, e)
+    crate::simp::types::result_mk_eq_mpr(m, &r, e)
 }
 
 /// `inLastArg rw goal`.
@@ -1091,7 +1091,7 @@ pub fn in_last_arg(m: &mut MetaM<'_>, rw: Rw<'_>, goal: &Expr) -> MetaResult<Sim
     match goal.view() {
         ExprView::App { r#fn, arg } => {
             let r = rw(m, arg)?;
-            crate::simp::types::exports::mk_congr_arg(m, r#fn.clone(), r)
+            crate::simp::types::mk_congr_arg(m, r#fn.clone(), &r)
         }
         _ => Ok(simp_result(goal.clone())),
     }
@@ -1119,8 +1119,8 @@ pub fn in_prod_lambda_last_arg(
         let r1 = in_prod_lambda_last_arg(m, rw, &args[2])?;
         let r2 = in_prod_lambda_last_arg(m, rw, &args[3])?;
         let f = crate::data::vocab::expr::app_fn_bang(&crate::data::vocab::expr::app_fn_bang(goal));
-        let r1 = crate::simp::types::exports::mk_congr_arg(m, f, r1)?;
-        return crate::simp::types::exports::mk_congr(m, r1, r2);
+        let r1 = crate::simp::types::mk_congr_arg(m, f, &r1)?;
+        return crate::simp::types::mk_congr(m, &r1, &r2);
     }
     lambda_telescope(m, goal.clone(), |m, xs, goal| {
         let r = in_last_arg(m, rw, &goal)?;
@@ -2773,11 +2773,11 @@ fn derive_induction_structural_body(
     lambda_telescope(m, body, |m, ys, body| {
         // The body is (brecOn …).2.2.1 extra1 extra2 etc; the projection is ignored here.
         let f2 = body.get_app_fn().clone();
-        let body2 = crate::meta::prod_n::exports::strip_projs(&f2);
+        let body2 = crate::meta::prod_n::strip_projs(&f2);
         let f = body2.get_app_fn().clone();
         let mut args = body2.get_app_args();
         args.extend(body.get_app_args());
-        let body = crate::meta::prod_n::exports::strip_projs(&body);
+        let body = crate::meta::prod_n::strip_projs(&body);
         let ExprView::Const {
             decl_name: brec_on_name,
             us,

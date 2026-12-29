@@ -132,7 +132,7 @@ pub fn log_decls(m: &mut CoreM<'_>, cls: Name, decls: LArray<Decl>) -> Res<Obj> 
 }
 
 /// `Lean.IR.declLt` (private): by `Name.quickLt` of the names.
-#[lean_obj::lean_export("_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.declLt", boxed)]
+#[lean_obj::lean_export("_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.declLt", boxed, answers)]
 pub fn decl_lt(a: &Decl, b: &Decl) -> bool {
     quick_cmp(decl_name_ref(a), decl_name_ref(b)).is_lt()
 }
