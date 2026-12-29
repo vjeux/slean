@@ -5,16 +5,24 @@ counts as a heartbeat (`numbers_count_as_in_stock_lean`, slean-init). A line for
 result: a `Rat`, or a cell for each term that it writes anew. Their number is said here by hand and taken off.
 -/
 
-/-- What `f` takes in heartbeats, without the `cells` that aren't numbers. (Compiled code can make something for the first call alone, so the least of two.) -/
-@[noinline] def took {α : Type} (cells : Nat) (f : Unit → α) (use : α → Bool) : IO String := do
+/-- `f ()`, made where this stands: a call that may have an effect isn't moved behind the counter's second reading, as the compiler of Lean 4.33.1 and 4.34.1 does with `f ()` itself. -/
+@[noinline] def made {α : Type} (f : Unit → α) : IO α := return f ()
+
+/-- What `f` takes in heartbeats, and whoever calls it. (Compiled code can make something for the first call alone, so the least of two.) -/
+@[noinline] def counted {α : Type} (f : Unit → α) (use : α → Bool) : IO Nat := do
   let mut least := none
   for _ in [0:2] do
     let before ← IO.getNumHeartbeats
-    let r := f ()
+    let r ← made f
     let after ← IO.getNumHeartbeats
     if use r then IO.println "(so that the result is made)"
     least := some (min (after - before) (least.getD (after - before)))
-  return s!"{least.getD 0 - cells}"
+  return least.getD 0
+
+/-- What `f` takes in heartbeats, without the `cells` that aren't numbers. -/
+@[noinline] def took {α : Type} (cells : Nat) (f : Unit → α) (use : α → Bool) : IO String := do
+  let ofNothing ← counted (fun _ => ()) (fun _ => false)
+  return s!"{(← counted f use) - ofNothing - cells}"
 
 def ofRat (q : Rat) : Bool := q.den == 0
 def ofInt (n : Int) : Bool := n == 123456789
@@ -23,6 +31,9 @@ def ofNat (n : Nat) : Bool := n == 123456789
 def numerators : List Int := [0, 1, -1, 7, 2 ^ 31 - 1, 2 ^ 31, -2 ^ 31, -2 ^ 31 - 1, 2 ^ 63 - 1, 2 ^ 63, -2 ^ 63 - 1, 3 ^ 90, -7 ^ 60]
 def denominators : List Nat := [1, 6, 2 ^ 31, 2 ^ 63 - 1, 2 ^ 63, 5 * 2 ^ 80]
 
+/-- `a < b`. (An instance that's named in a function is made where the function is, in Lean 4.34.1's compiled code.) -/
+@[noinline] def less (a b : Rat) : Bool := decide (a < b)
+
 def rationals : IO Unit := do
   let all := numerators.flatMap fun n => denominators.map (mkRat n)
   for a in all do
@@ -30,7 +41,7 @@ def rationals : IO Unit := do
       {← took 0 (fun _ => a.ceil) ofInt}"
     for b in all do
       IO.println s!"{a}, {b}: {← took 1 (fun _ => a + b) ofRat} {← took 1 (fun _ => a - b) ofRat} {← took 1 (fun _ => a * b) ofRat} {← took 1 (fun _ => a / b) ofRat} \
-        {← took 0 (fun _ => decide (a < b)) (fun _ => false)}"
+        {← took 0 (fun _ => less a b) (fun _ => false)}"
 
 abbrev Terms := List (Int × Nat)
 

@@ -1592,6 +1592,15 @@ unsafe fn finish(
     let at_base =
         r.begin as usize == r.base && r.deps.iter().all(|d| d.begin == d.base_addr) && !r.pack_refs;
     note_read(at_base, matches!(starts, StartsOf::Walked(_)));
+    // spec 017 FR28: (one that's walked for its digest alone was validated before, and so was what its module imports)
+    if matches!(starts, StartsOf::Walked(_))
+        && !id
+            .as_ref()
+            .is_some_and(|i| crate::valid_cache::known(i, Policy::DATA))
+    {
+        slean_olean::prevalidate::set_validator(parts_validate);
+        slean_olean::prevalidate::is_new(path);
+    }
     // spec 003 FR32: the reader writes what it fixes, and Lean's code a snapshot's `IO.Ref`s. Nothing else writes into a
     // region. (A file's mapping isn't writable before that, a copy is.)
     let fixed = !at_base || lib_relocs.iter().any(|l| l.1 != 0);
@@ -1655,9 +1664,6 @@ fn note_read(at_base: bool, walked: bool) {
     }
     if walked {
         READS[2].fetch_add(1, Relaxed);
-        // spec 017 FR28: a cold import; the import walk validates the files it discovers ahead.
-        slean_olean::prevalidate::set_validator(parts_validate);
-        slean_olean::prevalidate::note_walk();
     }
 }
 

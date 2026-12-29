@@ -223,9 +223,10 @@ fn repository(dir: &Path) -> Result<Vec<Obs>, String> {
         out.push(obs(&f, true));
     }
     let mut attributes = vec![git.join("info/attributes")];
-    let (files, more) = configuration(dir).map_err(|e| why(&e))?;
-    out.extend(files.iter().chain(&more).map(|f| obs(f, true)));
-    attributes.extend(more);
+    let config = configuration(dir).map_err(|e| why(&e))?;
+    let named = config.files.iter().chain(&config.attributes);
+    out.extend(named.map(|f| obs(f, true)));
+    attributes.extend(config.attributes);
     attributes.extend(homes().1.map(|x| x.join("attributes")));
     // The tracked files, their directories (a link put in place of one leads nowhere for git), and the
     // attributes files in them.
@@ -270,6 +271,14 @@ fn repository(dir: &Path) -> Result<Vec<Obs>, String> {
     if let Some(f) = attributes.iter().find(|f| filters(f)) {
         return Err(why(&format!("{} names a filter", f.display())));
     }
+    // (Such a program is asked of the files that differ alone. That none does is asked after their stamps were taken, so it holds as long as these do:
+    // proofs/NothingToShow.lean. And after it's known that no attribute names a filter: `diff-index` would start that.)
+    if let Some(setting) = config.shows {
+        let differ = asked(dir, &["diff-index", "--name-only", "-z", "HEAD"])?;
+        if differ.is_none_or(|files| !files.is_empty()) {
+            return Err(why(&setting));
+        }
+    }
     Ok(out)
 }
 
@@ -302,10 +311,19 @@ fn references(git: &Path) -> Result<Vec<PathBuf>, String> {
     Err("references that lead to one another".into())
 }
 
-/// The configuration git reads in `dir`, as git lists it: its files, with those they include or would
-/// (one that is not there, one under a condition), and the attributes files it names. An error for a
-/// setting under which the answers depend on more than [`repository`] observes.
-fn configuration(dir: &Path) -> Result<(Vec<PathBuf>, Vec<PathBuf>), String> {
+/// What [`configuration`] finds.
+struct Configuration {
+    /// Its files, with those they include or would (one that is not there, one under a condition).
+    files: Vec<PathBuf>,
+    /// The attributes files it names.
+    attributes: Vec<PathBuf>,
+    /// A setting that names a program of the user's which shows how a file differs, if it has one.
+    shows: Option<String>,
+}
+
+/// The configuration git reads in `dir`, as git lists it. An error for a setting under which the answers depend on more than
+/// [`repository`] observes.
+fn configuration(dir: &Path) -> Result<Configuration, String> {
     /// What git takes for a truth value (a number, too: that isn't recorded).
     const BOOLEANS: [&str; 9] = ["true", "false", "yes", "no", "on", "off", "1", "0", ""];
     let list = asked(dir, &["config", "--list", "--show-origin", "-z"])?
@@ -322,6 +340,7 @@ fn configuration(dir: &Path) -> Result<(Vec<PathBuf>, Vec<PathBuf>), String> {
         }
     };
     let (mut files, mut attributes) = (std::collections::BTreeSet::new(), Vec::new());
+    let mut shows = None;
     let mut fields = list.split(|&b| b == 0);
     while let (Some(origin), Some(entry)) = (fields.next(), fields.next()) {
         let end = entry.iter().position(|&b| b == b'\n');
@@ -353,14 +372,15 @@ fn configuration(dir: &Path) -> Result<(Vec<PathBuf>, Vec<PathBuf>), String> {
             "core.attributesfile" => {
                 attributes.push(value.and_then(|v| path(v, dir)).ok_or_else(shown)?);
             }
-            "core.worktree" => return Err(shown()),
-            // (whether a file differs, or changed at all, a program of the user's says, as with a filter)
-            "diff.external" => return Err(shown()),
+            // (attributes out of a tree)
+            "attr.tree" | "core.worktree" => return Err(shown()),
+            "diff.external" => shows = shows.or_else(|| Some(shown())),
             k if k.starts_with("diff.")
                 && (k.ends_with(".command") || k.ends_with(".textconv")) =>
             {
-                return Err(shown());
+                shows = shows.or_else(|| Some(shown()));
             }
+            // (which files changed at all a program of the user's says, as with a filter)
             "core.fsmonitor" if value.is_some() && !BOOLEANS.iter().any(|v| value_is(v)) => {
                 return Err(shown());
             }
@@ -376,7 +396,12 @@ fn configuration(dir: &Path) -> Result<(Vec<PathBuf>, Vec<PathBuf>), String> {
     if !files.contains(&dir.join(".git/config")) {
         return Err("no repository to git".into());
     }
-    Ok((files.into_iter().collect(), attributes))
+    let files = files.into_iter().collect();
+    Ok(Configuration {
+        files,
+        attributes,
+        shows,
+    })
 }
 
 /// The paths a git index (versions 2 to 4, SHA-1) tracks; an index this cannot read in full (a

@@ -976,7 +976,6 @@ pub fn is_lit_value(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
 pub mod exports {
 
     /// `getRatValue? e`.
-    #[lean_obj::lean_export("Lean.Meta.getRatValue?", boxed)]
     pub fn get_rat_value_q(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -1019,18 +1018,15 @@ pub mod exports {
         // `Fin n` and `BitVec n` are represented by their value.
         lean_types::Option::from_option(p.map(|(n, v)| Sigma::mk(n, lean_obj::Value::into_obj(v))))
     }
-    #[lean_obj::lean_export("Lean.Meta.getStringValue?")]
     pub fn get_string_value_q_e(e: Expr) -> lean_types::Option<LString> {
         opt(super::get_string_value_q(&e))
     }
-    #[lean_obj::lean_export("Lean.Meta.getFinValue?", boxed)]
     pub fn get_fin_value_q_e(
         m: &mut MetaM<'_>,
         e: Expr,
     ) -> R<lean_types::Option<lean_types::init::core::Sigma<Nat, lean_obj::Obj>>> {
         Ok(sigma(super::get_fin_value_q(m, &e)?))
     }
-    #[lean_obj::lean_export("Lean.Meta.getBitVecValue?", boxed)]
     pub fn get_bit_vec_value_q_e(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -1054,7 +1050,6 @@ pub mod exports {
     pub fn get_int_value_q(m: &mut MetaM<'_>, e: Expr) -> R<lean_types::Option<Int>> {
         Ok(opt(super::get_int_value_q(m, &e)?))
     }
-    #[lean_obj::lean_export("Lean.Meta.getCharValue?", boxed)]
     pub fn get_char_value_q(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -1063,7 +1058,6 @@ pub mod exports {
             super::get_char_value_q(m, &e)?.map(lean_types::Boxed::new)
         ))
     }
-    #[lean_obj::lean_export("Lean.Meta.getUInt8Value?", boxed)]
     pub fn get_uint8_value_q(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -1072,7 +1066,6 @@ pub mod exports {
             super::get_uint8_value_q(m, &e)?.map(lean_types::Boxed::new)
         ))
     }
-    #[lean_obj::lean_export("Lean.Meta.getUInt16Value?", boxed)]
     pub fn get_uint16_value_q(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -1081,7 +1074,6 @@ pub mod exports {
             super::get_uint16_value_q(m, &e)?.map(lean_types::Boxed::new)
         ))
     }
-    #[lean_obj::lean_export("Lean.Meta.getUInt32Value?", boxed)]
     pub fn get_uint32_value_q(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -1090,7 +1082,6 @@ pub mod exports {
             super::get_uint32_value_q(m, &e)?.map(lean_types::Boxed::new)
         ))
     }
-    #[lean_obj::lean_export("Lean.Meta.getUInt64Value?", boxed)]
     pub fn get_uint64_value_q(
         m: &mut MetaM<'_>,
         e: Expr,

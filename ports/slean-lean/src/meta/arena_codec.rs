@@ -342,6 +342,9 @@ struct Out<'c, 'm, 'a> {
     chk: &'c slean_meta_arena::Checker<'a, MetaCtx<'a>>,
     fresh: Fresh,
     of: Of<'c, 'm>,
+    /// The universe levels that it has made, each of two parts, one of which has two itself. (A level can have such a one several times, and
+    /// that one another, and so on.)
+    levels: FxHashMap<LevelId, Level>,
 }
 
 /// Whose object a term gets that has several.
@@ -1132,11 +1135,22 @@ impl<'o, 'c: 'o> Carry<Local<'_>, Objects<'o>> for Out<'c, '_, '_> {
         Ok(())
     }
 
-    fn known_level(&mut self, _: &mut Objects<'o>, _: LevelId) -> Option<&'o Level> {
-        None
+    fn known_level(&mut self, g: &mut Objects<'o>, l: LevelId) -> Option<&'o Level> {
+        self.levels.get(&l).map(|l| g.keep(l.clone()))
     }
 
-    fn found_level(&mut self, _: LevelId, _: &'o Level) {}
+    fn found_level(&mut self, l: LevelId, x: &'o Level) {
+        use crate::data::vocab::level::get_level_offset;
+        let of_two = |x: &Level| {
+            let x = get_level_offset(x);
+            matches!(x.view(), LevelView::Max { .. } | LevelView::Imax { .. })
+        };
+        if let LevelView::Max { a0, a1 } | LevelView::Imax { a0, a1 } = x.view()
+            && (of_two(a0) || of_two(a1))
+        {
+            self.levels.insert(l, x.clone());
+        }
+    }
 
     fn name(
         &mut self,
@@ -1248,7 +1262,12 @@ fn out<'c, 'm, 'a>(
     fresh: Fresh,
     of: Of<'c, 'm>,
 ) -> Option<Expr> {
-    let mut out = Out { chk, fresh, of };
+    let mut out = Out {
+        chk,
+        fresh,
+        of,
+        levels: FxHashMap::default(),
+    };
     // (most of the time it's there: nothing is set up for it)
     out.object(e).or_else(|| {
         let mut kept = Kept::default();
@@ -1272,6 +1291,7 @@ pub(super) fn encode_made_of(
         chk,
         fresh: Fresh::Named,
         of: Of::Made(&mut Own::of(asked, once)),
+        levels: FxHashMap::default(),
     };
     counted_once(chk, || {
         let mut kept = Kept::default();
@@ -1344,6 +1364,7 @@ pub(super) fn encode_level(chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>, l: 
         chk,
         fresh: Fresh::Named,
         of: Of::Question,
+        levels: FxHashMap::default(),
     };
     let Ok(l) = codec::level(&chk.st, &mut objects, l, &mut out) else {
         unreachable!("a level has nothing that Lean's lack")

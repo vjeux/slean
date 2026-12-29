@@ -130,50 +130,22 @@ fn raw_nat_lit(n: usize) -> Expr {
 }
 
 /// `preprocess e` (private): `shareCommon (← canon e)`.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.preprocess", boxed, red_arg(x0, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn preprocess(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
     let e = crate::sym::canon::sym_canon(sym(g), e)?;
     crate::sym::sym_m::share_common(sym(g), e)
 }
 
 /// `internalizeFn fn` (private).
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.internalizeFn", boxed, red_arg(x0, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn internalize_fn(g: &mut GoalM<'_>, f: Expr) -> Res<Expr> {
     preprocess(g, f)
 }
 
-/// `preprocessConst c` (private).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.preprocessConst",
-    boxed
-)]
-pub fn preprocess_const(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
-    let e = preprocess(g, e)?;
-    crate::grind::internalize::internalize_impl(g, e.clone(), Nat::small(0), LOption::none())?;
-    Ok(e)
-}
-
 /// `internalizeConst c` (private).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.internalizeConst",
-    boxed
-)]
 pub fn internalize_const(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
     let e = crate::sym::canon::sym_canon(sym(g), e)?;
     let e = crate::sym::sym_m::share_common(sym(g), e)?;
     crate::grind::internalize::internalize_impl(g, e.clone(), Nat::small(0), LOption::none())?;
     Ok(e)
-}
-
-/// `mkExpectedDefEqMsg a b` (private).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.mkExpectedDefEqMsg",
-    boxed,
-    red_arg(x0, x1, void),
-    red_arg_boxed
-)]
-pub fn mk_expected_def_eq_msg(_m: &mut MetaM<'_>, a: Expr, b: Expr) -> Res<MessageData> {
-    Ok(expected_msg(&a, &b))
 }
 
 fn expected_msg(a: &Expr, b: &Expr) -> MessageData {
@@ -186,10 +158,6 @@ fn expected_msg(a: &Expr, b: &Expr) -> MessageData {
 }
 
 /// `ensureDefEq a b` (private).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.ensureDefEq",
-    boxed
-)]
 pub fn ensure_def_eq(m: &mut MetaM<'_>, a: Expr, b: Expr) -> Res<()> {
     if !is_def_eq_d(m, a.clone(), b.clone())? {
         return crate::meta::synth_instance::throw_error(m, expected_msg(&a, &b));
@@ -198,7 +166,6 @@ pub fn ensure_def_eq(m: &mut MetaM<'_>, a: Expr, b: Expr) -> Res<()> {
 }
 
 /// `addZeroLtOne one` (private): `0 < 1` as the bound `-one < 0`.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.addZeroLtOne", boxed, red_arg(x0, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn add_zero_lt_one(m: &mut LinearM<'_>, one: Nat) -> Res<()> {
     let x = Natural::from(&one);
     let p = Poly::single(-Integer::ONE, x.clone());
@@ -208,7 +175,6 @@ pub fn add_zero_lt_one(m: &mut LinearM<'_>, one: Nat) -> Res<()> {
 }
 
 /// `addZeroNeOne one` (private).
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.addZeroNeOne", boxed, red_arg(x0, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn add_zero_ne_one(m: &mut LinearM<'_>, one: Nat) -> Res<()> {
     let x = Natural::from(&one);
     let p = Poly::single(Integer::ONE, x.clone());
@@ -218,19 +184,11 @@ pub fn add_zero_ne_one(m: &mut LinearM<'_>, one: Nat) -> Res<()> {
 }
 
 /// `isNonTrivialIsCharInst isCharInst?` (private).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.isNonTrivialIsCharInst",
-    boxed
-)]
 pub fn is_non_trivial_is_char_inst(c: &LOption<Prod<Expr, Nat>>) -> bool {
     c.get().is_some_and(|p| *p.snd() != Nat::small(1))
 }
 
 /// `getCommRingInst? ringId?` (private).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.getCommRingInst?",
-    boxed
-)]
 pub fn get_comm_ring_inst_q(g: &mut GoalM<'_>, ring_id: LOption<Nat>) -> Res<LOption<Expr>> {
     let Some(ring_id) = ring_id.get().cloned() else {
         return Ok(LOption::none());
@@ -251,7 +209,6 @@ fn synth_q(g: &mut GoalM<'_>, ty: Expr) -> Res<Option<Expr>> {
 }
 
 /// `mkRingInst? u type commRingInst?` (private).
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.mkRingInst?", boxed, red_arg(x0, x1, x2, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn mk_ring_inst_q(
     g: &mut GoalM<'_>,
     u: Level,
@@ -271,7 +228,6 @@ pub fn mk_ring_inst_q(
 }
 
 /// `mkIntModuleInst? u type ringInst?` (private).
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.mkIntModuleInst?", boxed, red_arg(x0, x1, x2, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn mk_int_module_inst_q(
     g: &mut GoalM<'_>,
     u: Level,
@@ -291,7 +247,6 @@ pub fn mk_int_module_inst_q(
 }
 
 /// `mkSemiringInst? u type ringInst?` (private).
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.mkSemiringInst?", boxed, red_arg(x0, x1, x2, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn mk_semiring_inst_q(
     g: &mut GoalM<'_>,
     u: Level,
@@ -311,10 +266,6 @@ pub fn mk_semiring_inst_q(
 }
 
 /// `mkOne? u type` (private): `One.one`, created eagerly and checked against the numeral `1`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.mkOne?",
-    boxed
-)]
 pub fn mk_one_q(g: &mut GoalM<'_>, u: Level, ty: Expr) -> Res<LOption<Expr>> {
     let Some(one_inst) = synth_q(g, Expr::app(c(ONE.get(), vec![u.clone()]), ty.clone()))? else {
         return Ok(LOption::none());
@@ -328,7 +279,6 @@ pub fn mk_one_q(g: &mut GoalM<'_>, u: Level, ty: Expr) -> Res<LOption<Expr>> {
 }
 
 /// `mkOrderedRingInst? u type semiringInst? leInst? ltInst? preorderInst?` (private).
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.mkOrderedRingInst?", boxed, red_arg(x0, x1, x2, x3, x4, x5, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, x15 borrowed, void), red_arg_boxed)]
 pub fn mk_ordered_ring_inst_q(
     g: &mut GoalM<'_>,
     u: Level,
@@ -363,7 +313,6 @@ pub fn mk_ordered_ring_inst_q(
 }
 
 /// `mkNoNatZeroDivInst? u type` (private).
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.mkNoNatZeroDivInst?", boxed, red_arg(x0, x1, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn mk_no_nat_zero_div_inst_q(g: &mut GoalM<'_>, u: Level, ty: Expr) -> Res<LOption<Expr>> {
     let Some(nm) = synth_q(
         g,
@@ -379,7 +328,6 @@ pub fn mk_no_nat_zero_div_inst_q(g: &mut GoalM<'_>, u: Level, ty: Expr) -> Res<L
 }
 
 /// `getInst? declName u type` (private).
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.getInst?", boxed, red_arg(x0, x1, x2, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn get_inst_q(g: &mut GoalM<'_>, decl: Name, u: Level, ty: Expr) -> Res<LOption<Expr>> {
     Ok(LOption::from_option(synth_q(
         g,
@@ -388,13 +336,11 @@ pub fn get_inst_q(g: &mut GoalM<'_>, decl: Name, u: Level, ty: Expr) -> Res<LOpt
 }
 
 /// `getInst declName u type` (private).
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.getInst", boxed, red_arg(x0, x1, x2, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn get_inst(g: &mut GoalM<'_>, decl: Name, u: Level, ty: Expr) -> Res<Expr> {
     crate::sym::synth_instance::synth_instance(sym(g), Expr::app(c(&decl, vec![u]), ty))
 }
 
 /// `getBinHomoInst declName u type` (private).
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.getBinHomoInst", boxed, red_arg(x0, x1, x2, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn get_bin_homo_inst(g: &mut GoalM<'_>, decl: Name, u: Level, ty: Expr) -> Res<Expr> {
     crate::sym::synth_instance::synth_instance(
         sym(g),
@@ -406,7 +352,6 @@ pub fn get_bin_homo_inst(g: &mut GoalM<'_>, decl: Name, u: Level, ty: Expr) -> R
 }
 
 /// `getHSMulIntInst u type` (private).
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.getHSMulIntInst", boxed, red_arg(x0, x1, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn get_hs_mul_int_inst(g: &mut GoalM<'_>, u: Level, ty: Expr) -> Res<Expr> {
     crate::sym::synth_instance::synth_instance(
         sym(g),
@@ -418,7 +363,6 @@ pub fn get_hs_mul_int_inst(g: &mut GoalM<'_>, u: Level, ty: Expr) -> Res<Expr> {
 }
 
 /// `getHSMulNatInst u type` (private).
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.getHSMulNatInst", boxed, red_arg(x0, x1, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn get_hs_mul_nat_inst(g: &mut GoalM<'_>, u: Level, ty: Expr) -> Res<Expr> {
     crate::sym::synth_instance::synth_instance(
         sym(g),
@@ -430,7 +374,6 @@ pub fn get_hs_mul_nat_inst(g: &mut GoalM<'_>, u: Level, ty: Expr) -> Res<Expr> {
 }
 
 /// `checkToFieldDefEq? leInst? parentInst? childInst? toFieldName u type` (private).
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.checkToFieldDefEq?", boxed, red_arg(x0, x1, x2, x3, x4, x5, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, x15 borrowed, void), red_arg_boxed)]
 pub fn check_to_field_def_eq_q(
     g: &mut GoalM<'_>,
     le: LOption<Expr>,
@@ -452,7 +395,6 @@ pub fn check_to_field_def_eq_q(
 }
 
 /// `ensureToFieldDefEq parentInst inst toFieldName u type` (private).
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.ensureToFieldDefEq", boxed, red_arg(x0, x1, x2, x3, x4, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, void), red_arg_boxed)]
 pub fn ensure_to_field_def_eq(
     g: &mut GoalM<'_>,
     parent: Expr,
@@ -466,7 +408,6 @@ pub fn ensure_to_field_def_eq(
 }
 
 /// `ensureToHomoFieldDefEq parentInst inst toFieldName toHeteroName u type extraType?` (private).
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.ensureToHomoFieldDefEq", boxed, red_arg(x0, x1, x2, x3, x4, x5, x6, x13 borrowed, x14 borrowed, x15 borrowed, x16 borrowed, void), red_arg_boxed)]
 pub fn ensure_to_homo_field_def_eq(
     g: &mut GoalM<'_>,
     parent: Expr,
@@ -501,13 +442,11 @@ fn smul_fn_q(g: &mut GoalM<'_>, u: Level, ty: Expr, scalar: Expr) -> Res<LOption
 }
 
 /// `getHSMulIntFn? u type` (private).
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.getHSMulIntFn?", boxed, red_arg(x0, x1, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn get_hs_mul_int_fn_q(g: &mut GoalM<'_>, u: Level, ty: Expr) -> Res<LOption<Expr>> {
     smul_fn_q(g, u, ty, int_type())
 }
 
 /// `getHSMulNatFn? u type` (private).
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.getHSMulNatFn?", boxed, red_arg(x0, x1, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn get_hs_mul_nat_fn_q(g: &mut GoalM<'_>, u: Level, ty: Expr) -> Res<LOption<Expr>> {
     smul_fn_q(g, u, ty, nat_type())
 }
@@ -638,10 +577,6 @@ fn structs_size(g: &mut GoalM<'_>) -> Res<Nat> {
 }
 
 /// `getStructId?.goQ? type base natModuleInst`: the structure of a `Nat` module's envelope.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.getStructId?.goQ?",
-    boxed
-)]
 pub fn go_q_q(g: &mut GoalM<'_>, ty: Expr, base: Expr, nat_module_inst: Expr) -> Res<LOption<Nat>> {
     let Some(u) = crate::meta::dec_level::exports::get_dec_level_q(meta(g), base.clone())?
         .get()
@@ -932,10 +867,6 @@ fn forbid(g: &mut GoalM<'_>, ty: &Expr) {
 }
 
 /// `getStructId?.goCore? type`: the structure of a type with an `IntModule`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.getStructId?.goCore?",
-    boxed
-)]
 pub fn go_core_q(g: &mut GoalM<'_>, ty: Expr) -> Res<LOption<Nat>> {
     let Some(u) = crate::meta::dec_level::exports::get_dec_level_q(meta(g), ty.clone())?
         .get()
@@ -1229,10 +1160,6 @@ pub fn go_core_q(g: &mut GoalM<'_>, ty: Expr) -> Res<LOption<Nat>> {
 }
 
 /// `getStructId?.go? type`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.getStructId?.go?",
-    boxed
-)]
 pub fn get_struct_id_q_go_q(g: &mut GoalM<'_>, ty: Expr) -> Res<LOption<Nat>> {
     if is_app_of_arity(&ty, Q.get(), 2) {
         let (base, inst) = app_fn_arg(&ty);
@@ -1242,7 +1169,6 @@ pub fn get_struct_id_q_go_q(g: &mut GoalM<'_>, ty: Expr) -> Res<LOption<Nat>> {
 }
 
 /// `getStructId? type`: `type`'s structure, created (or found absent) once and cached.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.getStructId?", boxed)]
 pub fn get_struct_id_q(g: &mut GoalM<'_>, ty: Expr) -> Res<LOption<Nat>> {
     if !config(g).linarith() {
         return Ok(LOption::none());
@@ -1267,7 +1193,6 @@ pub fn get_struct_id_q(g: &mut GoalM<'_>, ty: Expr) -> Res<LOption<Nat>> {
 }
 
 /// `mkNatModuleInst? u type` (private).
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.mkNatModuleInst?", boxed, red_arg(x0, x1, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn mk_nat_module_inst_q(g: &mut GoalM<'_>, u: Level, ty: Expr) -> Res<LOption<Expr>> {
     Ok(LOption::from_option(synth_q(
         g,
@@ -1276,10 +1201,6 @@ pub fn mk_nat_module_inst_q(g: &mut GoalM<'_>, u: Level, ty: Expr) -> Res<LOptio
 }
 
 /// `getNatStructId?.go? type`: a `Nat` module's record, over its envelope's structure.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.getNatStructId?.go?",
-    boxed
-)]
 pub fn get_nat_struct_id_q_go_q(g: &mut GoalM<'_>, ty: Expr) -> Res<LOption<Nat>> {
     let u = crate::meta::dec_level::get_dec_level(meta(g), &ty)?;
     let Some(nat_module_inst) = mk_nat_module_inst_q(g, u.clone(), ty.clone())?
@@ -1385,7 +1306,6 @@ pub fn get_nat_struct_id_q_go_q(g: &mut GoalM<'_>, ty: Expr) -> Res<LOption<Nat>
 }
 
 /// `getNatStructId? type`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.getNatStructId?", boxed)]
 pub fn get_nat_struct_id_q(g: &mut GoalM<'_>, ty: Expr) -> Res<LOption<Nat>> {
     if !config(g).linarith() {
         return Ok(LOption::none());

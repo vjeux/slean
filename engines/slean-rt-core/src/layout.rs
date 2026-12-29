@@ -57,14 +57,23 @@ pub type u_lean_obj_arg = *mut lean_object;
 pub type lean_obj_res = *mut lean_object;
 pub type b_lean_obj_res = *mut lean_object;
 
-/// What the object field `field` of a constructor's object holds: an object whose tag is from `first` to `last`, or, where `zero` says so,
-/// `box(0)`. (By this one structure is told from others of its shape.)
+/// What the object field `field` of a constructor's object holds: an object whose tag is from `first` to `last`, or a number in the word
+/// itself, where `boxed` takes it. (By this one structure is told from others of its shape.)
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Held {
     pub field: u8,
     pub first: u8,
     pub last: u8,
-    pub zero: bool,
+    pub boxed: Boxed,
+}
+
+/// Which words that are no address a field may hold ([`Held`]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Boxed {
+    None,
+    /// `box(0)`: the first constructor of a type, which has no fields.
+    Zero,
+    Any,
 }
 
 impl Held {
@@ -78,7 +87,11 @@ impl Held {
             let fields = std::ptr::addr_of!((*o.cast::<lean_ctor_object>()).m_objs);
             let held = *fields.cast::<*mut lean_object>().add(self.field.into());
             match held.addr() & 1 {
-                1 => self.zero && held.addr() == 1,
+                1 => match self.boxed {
+                    Boxed::None => false,
+                    Boxed::Zero => held.addr() == 1,
+                    Boxed::Any => true,
+                },
                 _ => (self.first..=self.last).contains(&(*held).m_tag),
             }
         }

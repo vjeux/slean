@@ -276,11 +276,9 @@ impl Import {
     /// Which of its modules the constant `n` of `env` is of, whose imported constants it gave, and where that one's data lies. (Of two that have it
     /// the first, as in Lean.)
     pub(crate) fn module_of(&self, env: &Imports, n: &Name) -> Option<(usize, usize)> {
+        slean_rt::containers::asked::name(n);
         // (the map has the module beside the constant; one more than it is, and 0 for none. A part of it may be made by the search.)
-        let Some(at) = const_trie::find_mod_idx(&env.imports_identity(), n).checked_sub(1) else {
-            slean_rt::containers::asked::nobody_has(n);
-            return None;
-        };
+        let at = const_trie::find_mod_idx(&env.imports_identity(), n).checked_sub(1)?;
         Some((at, self.read.modules.get(at)?.data))
     }
 }

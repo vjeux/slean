@@ -26,9 +26,7 @@ use lean_types::lean::meta::tactic::grind::arith::comm_ring::ring_m::Context as 
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::semiring_m::{
     Context as SemiringContext, ContextApi as _,
 };
-use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
-    EqCnstr, PolyDerivation, PolyDerivationView, State,
-};
+use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{EqCnstr, State};
 
 pub use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
     CommRingState as CompatCommRingState, CommRingStateApi as CompatCommRingStateApi,
@@ -107,16 +105,6 @@ pub fn eq_cnstr_compare(c1: &EqCnstr, c2: &EqCnstr) -> Ordering {
         .cmp(c2.sugar())
         .then_with(|| degree(c1.p()).cmp(&degree(c2.p())))
         .then_with(|| c1.id().cmp(c2.id()))
-}
-
-/// `PolyDerivation.p d`: the polynomial the derivation ends with.
-pub fn poly_derivation_p(d: &PolyDerivation) -> Poly {
-    match d.view() {
-        PolyDerivationView::Input { p } => p.clone(),
-        PolyDerivationView::Step { p, .. } => p.clone(),
-        PolyDerivationView::NormEq0 { p, .. } => p.clone(),
-        _ => unreachable!(),
-    }
 }
 
 /// `s.getD i {}` for a per-goal state array: the entry, or `dflt` beyond the array.

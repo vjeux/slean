@@ -7,6 +7,7 @@
 //! `curl` (`-fL`, resuming with `-C -`), so that slean carries no TLS stack (DEC-2). A fetched
 //! object is data: this module only downloads, checks, names and installs files.
 
+pub mod files;
 pub mod install;
 
 use serde::{Deserialize, Serialize};
@@ -20,11 +21,7 @@ use std::time::{Duration, Instant};
 /// The index schema this fetcher reads and the publisher writes (FR2).
 pub const SCHEMA: u32 = 1;
 
-/// slean's GitHub repository (`owner/name`): its releases (spec 035), and the elan toolchains they
-/// install as (`<repo>:<tag>`). With [`CDN_REPO`], the one place a repository is named.
-pub const SLEAN_REPO: &str = "vjeux/slean";
-
-/// The CDN's GitHub repository (`owner/name`), whose releases are the channels (DEC-6).
+/// The CDN's GitHub repository (`owner/name`), whose releases are the channels (DEC-6). (slean's own is [`slean_base::releases::REPO`].)
 pub const CDN_REPO: &str = "vjeux/slean-cdn";
 
 /// The CDN's revision of the channels this build reads and publishes: the second number of a
@@ -115,6 +112,9 @@ pub struct Entry {
     /// asset stays, for an install with `SLEAN_PACK=0`.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub lake_files_in_pack: bool,
+    /// spec 035 FR54: the asset that names the files which the object was made of, each by its digest ([`files`]), `<digest>.files.zst`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub files: Option<Asset>,
     /// The Lake packages the object holds, each at the git revision it was built from (DEC-5): a
     /// workspace whose `lake-manifest.json` pins every one of them at that revision can use it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -154,6 +154,11 @@ impl Entry {
     /// The name of the object's Lake files asset (DEC-4).
     pub fn lake_files_name(&self) -> String {
         format!("{}.lake.tar.zst", self.digest)
+    }
+
+    /// The name of the asset with the files that the object was made of (FR54).
+    pub fn files_name(&self) -> String {
+        format!("{}.files.zst", self.digest)
     }
 
     /// Whether the object holds every module in `imports` (FR2): an object is a closure, so it
@@ -242,11 +247,15 @@ impl Index {
     }
 }
 
+/// A file's size and BLAKE3-256 digest.
+fn digest_of(path: &Path) -> Result<(u64, slean_base::hash::Digest), String> {
+    let file = slean_olean::file::open(path).and_then(|f| Ok((f.id().size(), f.digest()?)));
+    file.map_err(|e| format!("{}: {e}", path.display()))
+}
+
 /// A file's size and BLAKE3-256 digest (lowercase hex).
 pub fn digest_file(path: &Path) -> Result<(u64, String), String> {
-    let file = slean_olean::file::open(path).and_then(|f| Ok((f.id().size(), f.digest()?)));
-    let (size, digest) = file.map_err(|e| format!("{}: {e}", path.display()))?;
-    Ok((size, slean_base::hash::hex(&digest)))
+    digest_of(path).map(|(size, digest)| (size, slean_base::hash::hex(&digest)))
 }
 
 /// Checks a downloaded object against its index entry (FR1): its size and its digest, which is
@@ -862,6 +871,7 @@ mod tests {
             modules_asset: None,
             lake_files: None,
             lake_files_in_pack: false,
+            files: None,
             packages: vec![],
         }
     }
@@ -1060,6 +1070,7 @@ mod tests {
             modules_asset: None,
             lake_files: None,
             lake_files_in_pack: false,
+            files: None,
             packages: vec![],
         };
         let index = Index {
@@ -1169,6 +1180,7 @@ mod tests {
             modules_asset: None,
             lake_files: None,
             lake_files_in_pack: false,
+            files: None,
             packages,
         };
         let index = Index {

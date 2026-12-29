@@ -5,20 +5,10 @@
 //! Safe code over lean-types handles; its C entries are generated (by its `#[lean_export]` attributes).
 
 use crate::grind::var_rename::{FoundVars, collect_var, rename};
-use lean_types::init::grind::ac::{Expr, ExprApi, ExprView, Seq, SeqApi, SeqView};
+use lean_types::init::grind::ac::{Expr, ExprApi, ExprView};
 use lean_types::lean::meta::tactic::grind::var_rename::VarRename;
 
-/// `Seq.renameVars s f`.
-#[lean_obj::lean_export("Lean.Grind.AC.Seq.renameVars", boxed)]
-pub fn seq_rename_vars(s: Seq, f: &VarRename) -> Seq {
-    match s.view() {
-        SeqView::Var { x } => Seq::var(rename(f, x)),
-        SeqView::Cons { x, s: rest } => Seq::cons(rename(f, x), seq_rename_vars(rest.clone(), f)),
-    }
-}
-
 /// `Expr.renameVars e f`.
-#[lean_obj::lean_export("Lean.Grind.AC.Expr.renameVars", boxed)]
 pub fn expr_rename_vars(e: Expr, f: &VarRename) -> Expr {
     match e.view() {
         ExprView::Var { x } => Expr::var(rename(f, x)),
@@ -29,23 +19,7 @@ pub fn expr_rename_vars(e: Expr, f: &VarRename) -> Expr {
     }
 }
 
-/// `Seq.collectVars s acc`: the variables, in order.
-#[lean_obj::lean_export("Lean.Grind.AC.Seq.collectVars")]
-pub fn seq_collect_vars(s: Seq, mut acc: FoundVars) -> FoundVars {
-    let mut s = &s;
-    loop {
-        match s.view() {
-            SeqView::Var { x } => return collect_var(x.clone(), acc),
-            SeqView::Cons { x, s: rest } => {
-                acc = collect_var(x.clone(), acc);
-                s = rest;
-            }
-        }
-    }
-}
-
 /// `Expr.collectVars e acc`: the variables, left to right.
-#[lean_obj::lean_export("Lean.Grind.AC.Expr.collectVars", lends = [0])]
 pub fn collect(e: &Expr, acc: FoundVars) -> FoundVars {
     match e.view() {
         ExprView::Var { x } => collect_var(x.clone(), acc),

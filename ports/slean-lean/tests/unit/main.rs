@@ -54,6 +54,7 @@ mod env_session_base;
 mod env_session_registries;
 mod env_v4_37_layouts;
 mod env_where_a_module_is;
+mod grind_heartbeats;
 mod grind_pool_safety;
 mod kernel_codec;
 mod meta_discr_tree;

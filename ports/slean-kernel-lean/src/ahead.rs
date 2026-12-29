@@ -2,22 +2,26 @@
 //!
 //! A file's declarations get into its environment one after another, and each check waits for the one before it. But Lean hands a
 //! theorem over as soon as it's elaborated ([`ask`]). Where the checks are the slower part, theorems stand in a row that could be
-//! checked side by side. So while one is checked in its turn, tasks check some of those that wait, in the same environment
+//! checked side by side. So while one is checked in its turn, others check some of those that wait, in the same environment
 //! ([`Theorems::help`]): that has every constant that an earlier check of the file has accepted. A yes is kept with all that its check asked
 //! of the environment ([`Asked`]). When the theorem's turn comes, it stands for the check if the environment has the very same constants by
 //! then ([`turn`]). Whatever else came of it is forgotten, and the theorem is checked in its turn.
 //!
 //! So nothing is said, and no environment made, that wouldn't be with each check in its turn: `proofs/kernel-beside`.
+//!
+//! **And nobody is held up by it.** A check may take any time, or never end, and in stock Lean it begins in its turn alone. So whoever checks ahead is no task of Lean's: that would take
+//! a worker which stock Lean has for the file's own tasks, and with as many endless checks as workers a file stood still. He's a thread of slean's own, and has no place among
+//! those either ([`desks::without_a_place`]), since a build's modules need theirs. And a turn that waits for him keeps its worker, as in stock Lean, where it checks.
 
 use crate::environment::{Environment, Imports};
 use crate::interrupt::{self, Scopes};
 use crate::open::Open;
 use crate::records::{Read, Record, Records};
-use lean_obj::closure::Closure;
 use lean_obj::session::SessionLocal;
-use lean_obj::{Nat, Obj, Shared, Value as _};
+use lean_obj::{Obj, Shared};
 use lean_types::lean::declaration::{Declaration, DeclarationView};
 use slean_base::concurrency;
+use slean_base::desks::{self, Kind};
 use slean_base::hash::Digest;
 use slean_base::hash::table::FxHashMap;
 use slean_base::regions;
@@ -207,9 +211,8 @@ impl Waiting {
                 self.left.store(true, Ordering::Relaxed);
                 return None;
             }
-            // (another worker runs what's queued meanwhile, as for a task that waits for another one)
+            // (It keeps its worker and its processor: whoever is at it has neither, and computes in its place. A program can tell whether another task gets that worker.)
             let wait = || self.done.wait_while(state, is_at_work);
-            let wait = || slean_rt::task::blocking_always(wait);
             state = gate()
                 .waiting(self.number, wait)
                 .unwrap_or_else(|e| e.into_inner());
@@ -329,9 +332,10 @@ pub(crate) fn goes_on() {
     }
 }
 
-/// Whether the check of this thread is made ahead of a turn that has come by now, and nobody waits for it.
+/// Whether the check of this thread is made ahead of a turn that has come by now, and nobody waits for it; or that never comes, as the file is over.
 pub(crate) fn is_left() -> bool {
-    AHEAD.with(|a| (a.borrow().as_ref()).is_some_and(|a| a.of.left.load(Ordering::Relaxed)))
+    let is_so = |a: &Ahead| a.of.left.load(Ordering::Relaxed) || slean_rt::session::over();
+    AHEAD.with(|a| a.borrow().as_ref().is_some_and(is_so))
 }
 
 /// For a check that's made ahead of its turn, which begins now: its claim on the memory that those have together.
@@ -621,6 +625,10 @@ impl Row {
     /// The helpers to begin now: as many as the theorems that wait are worth, on processors that have nothing to do, and with memory for them.
     fn wants(&mut self) -> Vec<Holds> {
         let set = most_ahead();
+        // (Where nobody is free to begin one they'd only lie there, and hold what a file has that's over by then. It's asked again at the next turn, and while a check goes on.)
+        if set.is_none() && !desks::is_anybody_free() {
+            return Vec::new();
+        }
         let most = set.unwrap_or(concurrency::share().saturating_sub(1));
         let more = self.worth(gate()).min(most.saturating_sub(self.helpers));
         // (the answer is some system calls away: once in a while is enough)
@@ -839,16 +847,20 @@ impl Theorems {
         Some(read)
     }
 
-    /// A helper: checks theorems for as long as makes it worth its task, one at least. Another one goes on after it, behind what the elaborator had
-    /// to do meanwhile.
+    /// A helper: checks theorems for as long as makes it worth its while, one at least. Another one goes on after it, if a processor has nothing to do by then.
     fn help(self: &Arc<Self>, holds: &Holds) {
         // (what there is by now is what the checks go by)
         part();
         let from = Instant::now();
-        let mut one = self.check_next();
+        // (nobody needs one of a file that's over)
+        let next = || match slean_rt::session::over() {
+            true => None,
+            false => self.check_next(),
+        };
+        let mut one = next();
         let mut read = one.unwrap_or_default();
         while one.is_some() && from.elapsed() < WORTH + read {
-            one = self.check_next();
+            one = next();
             read += one.unwrap_or_default();
         }
         let was_one = one.is_some();
@@ -860,27 +872,22 @@ impl Theorems {
         }
     }
 
-    /// Begins as many helpers as the row is worth, each a task of Lean's.
+    /// Begins as many helpers as the row is worth.
     fn begin(self: &Arc<Self>, mut row: MutexGuard<'_, Row>) {
-        let more = row.wants();
+        let more = if slean_rt::session::over() {
+            Vec::new()
+        } else {
+            row.wants()
+        };
         drop(row);
-        if more.is_empty() {
-            return;
-        }
-        // (the elaborator's thread counts what it allocates, and these objects aren't its own)
-        let heartbeats = slean_leanobj::abi::heartbeats();
-        for holds in more {
-            let its = self.clone();
-            let help = Closure::from_fn(1, move |_| {
-                its.help(&holds);
-                Obj::boxed(0)
-            });
-            let _ = lean_types::externs::init::system::io::base_io_as_task::<Obj>(
-                help.into_obj(),
-                Nat::small(0),
-            );
-        }
-        slean_leanobj::abi::set_heartbeats(heartbeats);
+        more.into_iter().for_each(|holds| self.gets_a_helper(holds));
+    }
+
+    /// One that was counted as begun ([`Row::wants`]) begins, as soon as somebody is free.
+    fn gets_a_helper(self: &Arc<Self>, holds: Holds) {
+        let its = self.clone();
+        let help = move || desks::without_a_place(|| its.help(&holds));
+        drop(desks::later(Kind::default().ahead(), help));
     }
 
     /// [`let_go`]
@@ -944,6 +951,7 @@ pub(crate) fn let_go() {
 mod tests {
     use super::*;
     use crate::records::tests::a_record;
+    use lean_obj::Nat;
     use lean_types::init::prelude::Name;
     use lean_types::lean::declaration::{ConstantVal, TheoremVal};
     use lean_types::lean::environment::{Diagnostics, DiagnosticsApi};
@@ -1501,6 +1509,109 @@ mod tests {
                 Some(which) => write!(to, "{name} {which} "),
                 None => write!(to, "{name} none "),
             };
+        }
+    }
+
+    /// spec 014 FR107, spec 044 FR39: once its file is over nobody checks ahead for it any more: who is at one gives up at the next poll, and no helper is begun. (One that never ends had
+    /// computed on until the build was over, and held all that the file had.)
+    #[test]
+    fn a_check_ahead_ends_with_its_file() {
+        let session = slean_rt::session::Session::new();
+        let decl = Shared::new(a_theorem(0, 0, &Tree::Says(true)));
+        let ran = session.run(|| {
+            assert!(!is_left(), "nobody checks ahead here");
+            let of = waits(decl.get(), State::AtWork);
+            AHEAD.set(Some(Ahead { of, claim: None }));
+            assert!(!is_left() && interrupt::stop_at_start().is_none());
+            // (by its own thread, as whoever holds its lock would)
+            let theorems = Arc::new(Theorems::default());
+            {
+                let mut row = theorems.row();
+                row.open
+                    .push_back(waits(decl.get(), State::Waits(Vec::new(), 0)));
+                let imports = slean_rt::containers::const_map::empty();
+                let env = an_environment(&imports, Records::default());
+                row.env = Some((Shared::new(env.obj().clone()), Records::default()));
+                row.pace = Some(Duration::from_secs(1));
+            }
+            slean_rt::session::current().expect("this one").end();
+            let is_so = is_left() && interrupt::stop_at_start().is_some();
+            AHEAD.take();
+            theorems.begin(theorems.row());
+            (is_so, theorems.row().helpers)
+        });
+        assert_eq!(ran.ok(), Some((true, 0)));
+    }
+
+    /// spec 014 FR107, spec 044 FR10: a helper that's at a check without an end, while its file is stopped in the middle or its shell returns: it ends, and nothing of the file is at work
+    /// after that.
+    #[test]
+    fn a_helper_ends_with_a_file_that_is_stopped() {
+        // (in a process of its own, which runs sessions: what ends a process ends its session alone there)
+        let alone = slean_base::env::SLEAN_INTERNAL_TEST_ALONE;
+        if alone.get().is_none() {
+            let out = std::process::Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "ahead::tests::a_helper_ends_with_a_file_that_is_stopped",
+                ])
+                .args(["--nocapture", "--test-threads=1"])
+                .env(alone.name, "1")
+                .output()
+                .unwrap();
+            let said = String::from_utf8_lossy(&[out.stdout, out.stderr].concat()).into_owned();
+            assert!(out.status.success() && said.contains("1 passed"), "{said}");
+            return;
+        }
+        slean_rt::session::enable();
+        /// How many are at such a check now, and were at one.
+        static AT_ONE: [AtomicUsize; 2] = [const { AtomicUsize::new(0) }; 2];
+        fn never_ends(_: &Environment, _: &Declaration) -> Option<Yes> {
+            AT_ONE
+                .iter()
+                .for_each(|n| _ = n.fetch_add(1, Ordering::SeqCst));
+            while interrupt::stop_at_start().is_none() {
+                std::thread::yield_now();
+            }
+            AT_ONE[0].fetch_sub(1, Ordering::SeqCst);
+            None
+        }
+        let there = || AT_ONE.each_ref().map(|n| n.load(Ordering::SeqCst));
+        let from = Instant::now();
+        let until = |is_so: &dyn Fn() -> bool| {
+            while !is_so() {
+                assert!(from.elapsed() < Duration::from_secs(60), "{:?}", there());
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        };
+        for (n, is_stopped) in [(1, true), (2, false)] {
+            let session = slean_rt::session::Session::new();
+            let ran = slean_rt::stop::run_apart(&session, move || {
+                let decl = Shared::new(a_theorem(0, 0, &Tree::Says(true)));
+                let of = waits(decl.get(), State::Waits(Vec::new(), 0));
+                let of = Waiting {
+                    check: never_ends,
+                    ..Arc::into_inner(of).expect("nobody else's")
+                };
+                let theorems = THEOREMS.get();
+                let mut row = theorems.row();
+                let imports = slean_rt::containers::const_map::empty();
+                let env = an_environment(&imports, Records::default());
+                row.env = Some((Shared::new(env.obj().clone()), Records::default()));
+                row.open.push_back(Arc::new(of));
+                drop(row);
+                theorems.row().helpers += 1;
+                theorems.gets_a_helper(Holds::of(&HELD, 1, 1, 1).remove(0));
+                while AT_ONE[1].load(Ordering::SeqCst) < n {
+                    std::thread::yield_now();
+                }
+                if is_stopped {
+                    slean_base::panic::abort();
+                }
+            });
+            let ran = ran.expect("a thread");
+            assert_eq!(ran.is_err(), is_stopped);
+            until(&|| there() == [0, n]);
         }
     }
 

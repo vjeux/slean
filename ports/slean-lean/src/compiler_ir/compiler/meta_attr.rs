@@ -74,15 +74,11 @@ pub fn is_decl_meta(env: LeanEnvironment, decl_name: &Name) -> bool {
                 idx,
                 OLeanLevel::Exported,
             );
-            let found =
-                crate::compiler_ir::bin_search_by(&es, infer_for, Name::cast_ref, |a, b| {
-                    quick_cmp(a, b).is_lt()
-                })
-                .is_some();
-            if !found {
-                slean_rt::containers::asked::nobody_has(infer_for);
-            }
-            found
+            slean_rt::containers::asked::name(infer_for);
+            crate::compiler_ir::bin_search_by(&es, infer_for, Name::cast_ref, |a, b| {
+                quick_cmp(a, b).is_lt()
+            })
+            .is_some()
         }
         None => false,
     };

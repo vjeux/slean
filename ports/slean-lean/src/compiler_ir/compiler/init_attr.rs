@@ -262,10 +262,20 @@ pub fn run_mod_init(
     pkg_q: &LOption<LString>,
     phases: IRPhases,
 ) -> Result<bool, IoError> {
+    Ok(run_native_init(module, pkg_q, phases)? != 0)
+}
+
+/// [`run_mod_init`]: 0 where there's none, 2 if it's a function of slean's program, 1 if another one.
+fn run_native_init(
+    module: Name,
+    pkg_q: &LOption<LString>,
+    phases: IRPhases,
+) -> Result<usize, IoError> {
     let sym = crate::compiler_ir::compiler::name_mangling::mk_module_initialization_function_name(
         module, pkg_q, phases,
     );
-    lean_run_mod_init_core(&sym)
+    let ran = slean_run_mod_init(&sym)?.unbox();
+    Ok(ran.expect("a small number"))
 }
 
 lean_obj::import! {
@@ -282,9 +292,8 @@ lean_obj::import! {
     fn slean_library_init(library: u32, module: &Name, phase: u8) -> core::result::Result<bool, lean_types::init::system::io_error::Error> = "slean_library_init";
     /// spec 015 FR77: whether the loaded library `library` has `module` (slean's).
     fn slean_library_has(library: u32, module: &Name) -> u8 = "slean_library_has";
-    /// `Lean.runModInitCore` (`@[extern "lean_run_mod_init_core"]`, the runtime's): runs the module
-    /// initializer named `sym` if the binary has it.
-    fn lean_run_mod_init_core(sym: &lean_obj::LString) -> core::result::Result<bool, lean_types::init::system::io_error::Error> = "lean_run_mod_init_core";
+    /// `Lean.runModInitCore`, which also says whose the initializer is that it ran ([`run_native_init`]; slean's).
+    fn slean_run_mod_init(sym: &lean_obj::LString) -> core::result::Result<Obj, lean_types::init::system::io_error::Error> = "slean_run_mod_init";
 }
 
 /// `attr.getParam? env fn`.
@@ -787,18 +796,17 @@ pub fn run_init_attr_for_mod(
     let module = m.to_import().module().clone();
     // spec 044 FR18: a module whose initializers this process found to do nothing is only recorded
     let init_runtime = runs_runtime_inits(opts, &m);
+    // (nor is one passed over that imports a module without native code, which isn't even asked for its own)
     let non_native_imp = has_non_native_import(&env, no_native, mod_idx);
-    let idle = if non_native_imp {
-        None
-    } else {
-        idle_key(&env, mod_idx, init_runtime, is_loaded(&module))
-    };
-    if let Some(key) = idle
-        && IDLE.read().unwrap_or_else(|e| e.into_inner()).is_idle(key)
-    {
-        note_idle_module(&env, &module, mod_idx, init_runtime);
-        return Ok(true);
+    let header = crate::env::environment::header(&env);
+    let at = mod_idx.to_u64().map(|i| i as usize);
+    let at = at.filter(|_| !non_native_imp);
+    let key = at.and_then(|i| idle_key(&header, i, init_runtime));
+    if let Some(idle) = key.and_then(|key| IDLE.with(|known| known(&key))) {
+        return Ok(idle.passes_over(&module, init_runtime));
     }
+    // (an initializer that's put off returns at once, and runs later: spec 031 FR85)
+    let since = (!slean_leanobj::port::deferring()).then(slean_base::natives::generation);
     exempt_scoped_registries();
     let extensions = crate::env::module_data::persistent_env_extensions();
     let (r, acted) = crate::env::session_base::acting(|| {
@@ -815,17 +823,11 @@ pub fn run_init_attr_for_mod(
     if acted || !crate::env::environment::only_grown(&extensions, &now) {
         crate::env::session_base::note_acted(|| format!("an initializer of {module}"));
     }
-    if let (Ok((true, Ran::Nothing)), Some(key)) = (&r, idle) {
-        IDLE.write().unwrap_or_else(|e| e.into_inner()).note(key);
+    let (none, idle) = r?;
+    if let (Some(since), Some(key), Some(idle)) = (since, key, idle) {
+        IDLE.note(since, key, idle);
     }
-    r.map(|(none, _)| none)
-}
-
-/// What [`run_init_attr_for_mod_inits`] found to run for a module: nothing (no native module
-/// initializer, no `[init]` entries), or something.
-enum Ran {
-    Nothing,
-    Something,
+    Ok(none)
 }
 
 /// Whether a module's runtime initializers run in this import (`Elab.inServer`, or a module not
@@ -842,74 +844,58 @@ fn in_server(opts: &lean_types::lean::data::options::Options) -> bool {
     crate::data::data::options::get(opts, crate::lean_globals::lean::core_m::IN_SERVER.get())
 }
 
-/// spec 044 FR18: the modules whose initializers this process found to do nothing: no native
-/// module initializer for the phases it runs and no `[init]` or `[builtin_init]` entries in its
-/// data, by the address of its module data (a mapped region's, kept for the process; one more in a
-/// session that finds no code of Lake's, spec 044 FR45), whether its runtime initializers run, whether
-/// the importer is a module and whether the module is a native import of the run (spec 015 FR21: its
-/// `[builtin_init]` entries run only then, and a module found to do nothing in one of Lake's in-process
-/// sessions that did not import it natively ran none of them in one that did); cleared once a library was
-/// loaded or a module initializer registered (`slean_base::natives`), or regions were freed. A
-/// session taking a base runs its modules' initializers again (FR18): 2,681 of a 2,802-module
-/// Mathlib base's modules have none, and asking each for its native initializer (its symbol
-/// name mangled and looked up) and its entries took 9.6 of the 28 ms.
-#[derive(Default)]
-struct Idle {
-    modules: slean_base::natives::Generational<IdleKey>,
+/// spec 044 FR18: what an import does with a module that it needn't ask for its initializers.
+#[derive(Clone, Copy)]
+enum Idle {
+    /// It notes that it has the module, which has none: no native one for the phases that the import runs, and no `[init]` entries.
+    Noted,
+    /// Nothing. It's a module of Lean's library, which has none either, or slean's own; these have run, and called again they return at once, as Lean's do.
+    PassedOver,
 }
-
-/// An [`Idle`] module: its module data's address, whether its runtime initializers run, whether
-/// the importer is a module, whether it is a native import of the run.
-type IdleKey = (usize, bool, bool, bool);
 
 impl Idle {
-    /// What the facts kept hold for: the libraries and initializers loaded, the regions mapped.
-    fn now() -> (u64, u64) {
-        (
-            slean_base::natives::initializers_generation(),
-            slean_rt::containers::regions::generation(),
-        )
-    }
-
-    fn is_idle(&self, key: IdleKey) -> bool {
-        self.modules.contains(Idle::now(), &key)
-    }
-
-    fn note(&mut self, key: IdleKey) {
-        self.modules.insert(Idle::now(), key);
+    /// What the import does, and whether the module has no native code (as [`run_init_attr_for_mod`] gives it).
+    fn passes_over(self, module: &Name, init_runtime: bool) -> bool {
+        match self {
+            Idle::Noted => {
+                note_module_inits(module, init_runtime);
+                true
+            }
+            Idle::PassedOver => false,
+        }
     }
 }
 
-static IDLE: crate::sync::LazyLock<crate::sync::RwLock<Idle>> =
-    crate::sync::LazyLock::new(Default::default);
+/// What an import goes by as it asks a module for its initializers: the addresses of the module's data and of its name (one file can be two modules, by two
+/// directories of the search path), one more in a session that finds no code of Lake's (spec 044 FR45); whether its runtime initializers run; whether the importer
+/// is a module; whether the module is one of the libraries that the run loaded (spec 015 FR77).
+type IdleKey = (usize, usize, bool, bool, bool);
 
-/// The [`Idle`] key of the module at `mod_idx` of `env`'s header; `None` when its data is not
-/// persistent (a module data object that can be freed, whose address another may take).
+/// The modules that this process found so. An import that goes by it does what one does that asks them (proofs/InitializersThatRan.lean). (Of the 2,900 modules of an
+/// import in the middle of Mathlib, 1,074 are Lean's own and 1,700 have none. Asking one takes 4 us for each phase: its symbol's name, and the loader's answer.)
+static IDLE: slean_base::natives::KnownInits<IdleKey, Idle> =
+    slean_base::natives::KnownInits::new();
+
+/// The key of the module at `i` of `header`; `None` when its data can be freed (it isn't persistent), whose address another one may have then. (Its name in an
+/// import is the process's own object of it, but for those that the file names itself.)
 fn idle_key(
-    env: &LeanEnvironment,
-    mod_idx: &Nat,
-    init_runtime: bool,
-    native: bool,
-) -> Option<IdleKey> {
-    idle_key_in(
-        &crate::env::environment::header(env),
-        mod_idx.to_u64()? as usize,
-        init_runtime,
-        native,
-    )
-}
-
-/// [`idle_key`] of the module at `i` of `header`.
-fn idle_key_in(
     header: &lean_types::lean::environment::EnvironmentHeader,
     i: usize,
     init_runtime: bool,
-    native: bool,
 ) -> Option<IdleKey> {
-    // (a persistent object: count 0, not a scalar)
-    let o = header.module_data().get(i)?.as_obj();
-    let at = o.addr() | usize::from(slean_rt::session::shares_process());
-    (!o.is_scalar() && o.rc() == 0).then(|| (at, init_runtime, header.is_module(), native))
+    let module = header.modules().get(i)?.to_import().module();
+    let stays = |o: &Obj| (!o.is_scalar() && o.rc() == 0).then(|| o.addr());
+    let data = stays(header.module_data().get(i)?.as_obj())?;
+    let data = data | usize::from(slean_rt::session::shares_process());
+    let own = || {
+        crate::env::import_walk::object_of(module)
+            .get()
+            .as_obj()
+            .addr()
+    };
+    let name = stays(module.as_obj()).unwrap_or_else(own);
+    let (is_module, native) = (header.is_module(), is_loaded(module));
+    Some((data, name, init_runtime, is_module, native))
 }
 
 /// `[init]` declarations can have global side effects: each run at most once. A module imported
@@ -936,26 +922,6 @@ fn note_module_inits(module: &Name, init_runtime: bool) -> bool {
         }
         true
     }
-}
-
-/// [`note_module_inits`] of a module without an initializer to run. One of `Init`, `Std` or `Lean` isn't noted: stock Lean is linked with
-/// it, whose native initializer (`runModInit`) goes ahead of `interpretedModInits`; slean's binary has none of a module that has nothing to
-/// initialize. (Its name, too, lies in the module's region, and the next import would compare its own with it once that was freed.)
-fn note_idle_module(
-    env: &LeanEnvironment,
-    module: &Name,
-    mod_idx: &Nat,
-    init_runtime: bool,
-) -> bool {
-    let package = || {
-        crate::compiler_ir::compiler::mod_pkg_ext::environment_get_module_package_by_idx_q(
-            env, mod_idx,
-        )
-    };
-    if named_as(module) == Whose::Library && package().get().is_none() {
-        return true;
-    }
-    note_module_inits(module, init_runtime)
 }
 
 /// spec 015 FR101: the registries, into which an initializer writes what it registers by a name: attributes and the maps
@@ -993,14 +959,14 @@ fn exempt_scoped_registries() {
     });
 }
 
-/// [`run_init_attr_for_mod`]'s initializers.
+/// [`run_init_attr_for_mod`]'s initializers, and what later imports do with the module, if they needn't ask it.
 fn run_init_attr_for_mod_inits(
     env: LeanEnvironment,
     opts: &lean_types::lean::data::options::Options,
     m: lean_types::lean::environment::EffectiveImport,
     mod_idx: &Nat,
     non_native_imp: bool,
-) -> Result<(bool, Ran), IoError> {
+) -> Result<(bool, Option<Idle>), IoError> {
     let module = m.to_import().module().clone();
     let init_runtime = runs_runtime_inits(opts, &m);
     let importer_is_module = crate::env::environment::header(&env).is_module();
@@ -1014,23 +980,23 @@ fn run_init_attr_for_mod_inits(
             false => run(2)?,
         };
         if ran {
-            return Ok((false, Ran::Something));
+            return Ok((false, None));
         }
     }
     let pkg = crate::compiler_ir::compiler::mod_pkg_ext::environment_get_module_package_by_idx_q(
         &env, mod_idx,
     );
-    let run = |phases| counted(|| run_mod_init(module.clone(), &pkg, phases));
-    if !non_native_imp {
-        if importer_is_module {
-            let runtime = init_runtime && run(IRPhases::Runtime)?;
-            let comptime = run(IRPhases::Comptime)?;
-            if runtime || comptime {
-                return Ok((false, Ran::Something));
-            }
-        } else if run(IRPhases::All)? {
-            return Ok((false, Ran::Something));
-        }
+    let of_leans = named_as(&module) == Whose::Library && pkg.get().is_none();
+    let run = |phases| counted(|| run_native_init(module.clone(), &pkg, phases));
+    let ran = match importer_is_module {
+        _ if non_native_imp => [0, 0],
+        true if init_runtime => [run(IRPhases::Runtime)?, run(IRPhases::Comptime)?],
+        true => [0, run(IRPhases::Comptime)?],
+        false => [0, run(IRPhases::All)?],
+    };
+    if ran != [0, 0] {
+        let idle = of_leans && !ran.contains(&1);
+        return Ok((false, idle.then_some(Idle::PassedOver)));
     }
     // No native code: `markNonNativeModule mod.module` is C++'s interpreter's hint only.
     // `[init]` declarations can have global side effects: each run at most once. A module imported
@@ -1040,10 +1006,9 @@ fn run_init_attr_for_mod_inits(
     // initializers the first did not ([`RUNTIME_ONLY`], [`INITS_RUN`]), and none twice.
     let attr = crate::lean_globals::lean::compiler::init_attr::REGULAR_INIT_ATTR.get();
     let all = module_entries(&env, mod_idx, attr);
-    let first = match all.is_empty() {
-        true => note_idle_module(&env, &module, mod_idx, init_runtime),
-        false => note_module_inits(&module, init_runtime),
-    };
+    // (stock Lean is linked with each module of its library, whose native initializer goes ahead of `interpretedModInits`;
+    // slean's program has none of one that has nothing to initialize)
+    let first = (all.is_empty() && of_leans) || note_module_inits(&module, init_runtime);
     let runs_first = |decl: &Name| {
         let inits_run = INITS_RUN.get();
         let mut run = inits_run.lock().unwrap_or_else(|e| e.into_inner());
@@ -1071,11 +1036,12 @@ fn run_init_attr_for_mod_inits(
         }
     }
     // (else whether it has any was found the first time)
-    let ran = match first && all.is_empty() {
-        true => Ran::Nothing,
-        false => Ran::Something,
+    let idle = if of_leans {
+        Idle::PassedOver
+    } else {
+        Idle::Noted
     };
-    Ok((true, ran))
+    Ok((!of_leans, (first && all.is_empty()).then_some(idle)))
 }
 
 /// The toolchain's own libraries.
@@ -1356,37 +1322,27 @@ pub fn run_init_attrs(
     // spec 044 FR18: modules found idle in this process are only recorded and push `true`.
     let in_server = in_server(&opts);
     let mut no_native = LArray::<lean_types::Boxed<bool>>::with_capacity(mods.len());
+    let mut asked = 0;
     for (i, m) in mods.iter().enumerate() {
+        let (at, module) = (Nat::from_u64(i as u64), m.to_import().module());
         let init_runtime = in_server || m.ir_phases() != IRPhases::Runtime;
-        let native = is_loaded(m.to_import().module());
-        let non_native_imp = has_non_native_import(&env, &no_native, &Nat::from_u64(i as u64));
-        let is_idle = !non_native_imp && {
-            let idle = IDLE.read().unwrap_or_else(|e| e.into_inner());
-            let generation = Idle::now();
-            matches!(
-                idle_key_in(&header, i, init_runtime, native),
-                Some(key) if idle.modules.contains(generation, &key)
-            )
-        };
-        let none = if is_idle {
-            let at = Nat::from_u64(i as u64);
-            note_idle_module(&env, m.to_import().module(), &at, init_runtime);
-            true
-        } else {
-            run_init_attr_for_mod(
-                env.clone(),
-                &opts,
-                m.clone(),
-                &Nat::from_u64(i as u64),
-                &no_native,
-            )?
+        let non_native_imp = has_non_native_import(&env, &no_native, &at);
+        let key = (!non_native_imp).then(|| idle_key(&header, i, init_runtime));
+        let idle = key.flatten().and_then(|key| IDLE.with(|known| known(&key)));
+        let none = match idle {
+            Some(idle) => idle.passes_over(module, init_runtime),
+            None => {
+                asked += 1;
+                run_init_attr_for_mod(env.clone(), &opts, m.clone(), &at, &no_native)?
+            }
         };
         // spec 015 FR77: stock Lean's program has native code for every module of Lean's own library. slean's has an
         // initializer only for one that has something to initialize, and a precompiled module that imports another one has
         // native code all the same.
-        let none = none && !of_the_toolchain(m.to_import().module());
+        let none = none && !of_the_toolchain(module);
         no_native = no_native.push(lean_types::Boxed::new(none));
     }
+    slean_base::logln!("env-loader", "initializers of {asked} of {}", mods.len());
     Ok(())
 }
 

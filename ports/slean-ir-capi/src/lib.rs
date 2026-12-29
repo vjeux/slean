@@ -15,6 +15,7 @@ mod runtime;
 
 use slean_base::code_exts::CodeExt;
 use slean_base::sync::{Arc, OnceLock, RwLock};
+use slean_rt::containers::asked;
 
 // spec 004 FR54: the unit tests link Lean's CaDiCaL bindings, which slean-lean calls.
 #[cfg(test)]
@@ -580,6 +581,31 @@ fn lazy_code(
     Code::read(sig, d.addr(), names, decl)
 }
 
+/// spec 043 FR34: the run is given whatever the code names of the file's own function that has the declaration `d`: no import's code comes to that.
+/// (Once for each declaration, as [`LOCAL_CODES`] has the code from then on.)
+fn gives_what_it_names(d: &LObj) {
+    let is_known = LOCAL_CODES.with(|c| {
+        let codes = c.0.read().unwrap();
+        codes
+            .get(d.addr())
+            .is_some_and(|(codes, _)| codes.contains_key(&HERE))
+    });
+    if is_known {
+        return;
+    }
+    abi::without_heartbeats(|| match Decoder::new().decl(LiveObj(raw(d)), None) {
+        Ok(slean_ir::types::Decl::Fdecl { body, .. }) => {
+            let mut named = Vec::new();
+            body.callees(&mut named);
+            named
+                .iter()
+                .for_each(|f| asked::code_of(&name_obj(intern(&f.plain()))));
+        }
+        Ok(slean_ir::types::Decl::Extern { .. }) => {}
+        Err(_) => asked::everything("a function whose code can't be read"),
+    });
+}
+
 /// The code of the (borrowed) `Decl` object `d` in the world `world` of its module ([`HERE`] for
 /// the current module's), compiling it on first use; `known` is the function it was found for, if
 /// any, and `names` which functions its body's names are (see [`lazy_code`]). `is_extern`: as [`decoded_decl`] asks it.
@@ -994,7 +1020,9 @@ impl<O: Objects> LeanEnv<O> {
             return m.clone();
         }
         let env = self.env();
-        let opt_idx = slean_lean::env::environment::get_module_idx_for_q(env, &name_obj(id));
+        let opt_idx = asked::by_code(|| {
+            slean_lean::env::environment::get_module_idx_for_q(env, &name_obj(id))
+        });
         let found = opt_idx.get().and_then(|idx| {
             let i = idx.to_u64()?;
             let names = slean_lean::env::environment::all_imported_module_names(env);
@@ -1480,7 +1508,11 @@ impl<O: Objects> LeanEnv<O> {
         } else {
             find_interp_decl_at
         };
-        find(self.env(), &name_obj(f), idx.map(Nat::from_u64).as_ref())
+        let find = |idx| find(self.env(), &name_obj(f), idx);
+        match idx.map(Nat::from_u64) {
+            Some(idx) => asked::by_code(|| find(Some(&idx))),
+            None => find(None),
+        }
     }
 
     /// What the modules this environment imports are, kept with the answers for its header
@@ -1549,16 +1581,13 @@ impl<O: Objects> LeanEnv<O> {
 
     /// spec 015 FR36: the codes of the imported module at `m`, which this file shares with all that have the same of it
     /// ([`codes_of`]). `None` where the module's objects aren't persistent, as another object can have their addresses
-    /// later. In a process that writes down what its runs ask in vain (spec 043 FR34) each file has codes of its own:
-    /// it asks for them itself, or its record would lack that.
+    /// later. (What the runs of a process ask, spec 043 FR34, lacks nothing by that: a run is told of the function that it was given, not of what's
+    /// looked up for its code, and what's asked of the modules' files counts for all runs, [`LeanEnv::on_disk`].)
     fn codes_in(&self, m: usize) -> Option<&ModuleCodes> {
         use lean_types::lean::environment::EnvironmentHeaderApi as _;
         use slean_lean::compiler_ir::compiler::ir::compiler_m::imported_ir_entries;
         let imports = self.imports();
         let codes = imports.codes[m].get_or_init(|| {
-            if slean_rt::containers::asked::on() {
-                return Some(Arc::default());
-            }
             let header = slean_lean::env::environment::header(self.env());
             let (data, ir) = (header.module_data(), imported_ir_entries(self.env()));
             let (data, ir) = (data.get(m)?, ir.get(m)?);
@@ -1681,7 +1710,7 @@ impl<O: Objects> LeanEnv<O> {
     fn two_among(&self, f: &Name, among: &[u32]) -> Option<slean_base::compilers_names::Two> {
         let among: Vec<usize> = among.iter().map(|m| *m as usize).collect();
         let f = name_obj(intern(&f.plain()));
-        two_of_a_name::among(self.env(), &f, &among, Which::Loaded)
+        asked::by_code(|| two_of_a_name::among(self.env(), &f, &among, Which::Loaded))
     }
 
     /// spec 015 FR92: whether the module `m` has two functions `f` ([`LeanEnv::two_among`]). Asked of each function that runs,
@@ -1795,7 +1824,8 @@ impl<O: Objects> LeanEnv<O> {
     /// path, of a module that it didn't read. `None` where they aren't there any more, or not as they were read. (What
     /// somebody finds in them, the import says nothing of. It's asked where two modules have one name.)
     fn on_disk(&self, m: &Name) -> Option<OnDisk> {
-        slean_rt::containers::asked::everything("the files of a module, for a name that two have");
+        // (the code that's made by that is all runs' of the process)
+        asked::for_all_runs();
         use slean_lean::elab::import::FilesRead;
         let read = || FilesRead::of(self.env());
         let read = self.imports().files.get_or_init(read);
@@ -1892,6 +1922,9 @@ impl<O: Objects> LeanEnv<O> {
 
     /// The code of the file's own function `f`, of which `d` is the declaration.
     fn own_code(&self, d: &LObj, f: &Name) -> Arc<Code> {
+        if asked::on() {
+            gives_what_it_names(d);
+        }
         let each = |f: &Name, _| self.the_files(f);
         let names = match self.imports().only_code.contains(&true) {
             true => Meaning::Each(&each),
@@ -1965,11 +1998,9 @@ impl<O: Objects> LeanEnv<O> {
         names: Meaning<'_>,
         is_extern: impl FnOnce() -> bool,
     ) -> Option<Arc<Code>> {
-        let (path, id, d) = slean_lean::compiler_ir::compiler::ir::compiler_m::interp_decl_row(
-            self.env(),
-            &name_obj(intern(f)),
-            &Nat::from_u64(idx),
-        )??;
+        use slean_lean::compiler_ir::compiler::ir::compiler_m::interp_decl_row;
+        let row = || interp_decl_row(self.env(), &name_obj(intern(f)), &Nat::from_u64(idx));
+        let (path, id, d) = asked::by_code(row)??;
         pack_code_at(&path, id, d, f.clone(), world, names, is_extern)
     }
 
@@ -1983,9 +2014,12 @@ impl<O: Objects> LeanEnv<O> {
         if f.owner().is_some() && place(f) != place(&f.plain()) {
             return None;
         }
-        q(self.env().clone(), name_obj(intern(f)))
-            .get()
-            .map(|n| decode_name(n.as_obj()))
+        let ask = || q(self.env().clone(), name_obj(intern(f)));
+        let its = match place(&f.plain()) {
+            Some(_) => asked::by_code(ask),
+            None => ask(),
+        };
+        its.get().map(|n| decode_name(n.as_obj()))
     }
 }
 
@@ -2056,12 +2090,13 @@ impl<O: Objects> Env for LeanEnv<O> {
         if let Some(Owner::Module(_)) = f.owner() {
             return format!("{}.{}", f.mangle("l_"), intern(f));
         }
-        slean_lean::compiler_ir::compiler::mod_pkg_ext::get_symbol_stem(
-            self.env().clone(),
-            name_obj(intern(f)),
-        )
-        .as_str()
-        .to_string()
+        use slean_lean::compiler_ir::compiler::mod_pkg_ext::get_symbol_stem;
+        let ask = || get_symbol_stem(self.env().clone(), name_obj(intern(f)));
+        let stem = match self.imported_module(f) {
+            Some(_) => asked::by_code(ask),
+            None => ask(),
+        };
+        stem.as_str().to_string()
     }
 
     fn native_names(&self, f: &Name, boxed: bool) -> (String, Option<String>) {
@@ -2390,6 +2425,12 @@ impl<O: Objects> Env for LeanEnv<O> {
         slean_ir::jit::compile_hot(Arc::new(self.shared_copy()), code, known);
     }
 
+    fn is_fixed(&self, code: &Code) -> Option<bool> {
+        // (what the file declares can be asked for once all of it is checked: [`LeanEnv::compilers_decl`])
+        let says = self.is_checked() || !code.is_the_files();
+        says.then(|| slean_ir::fixed::is_fixed(&self.shared_copy(), code))
+    }
+
     fn extern_boxed(&self, code: &Code) -> Option<usize> {
         // The wrapper calls the extern's C function only: the copy is the compiler's.
         slean_ir::jit::compile_extern_boxed(Arc::new(self.shared_copy()), code)
@@ -2686,7 +2727,16 @@ pub unsafe extern "C-unwind" fn slean_ir_note_session_env(env: Obj, opts: Obj) -
 unsafe fn asked_for(env: Obj, opts: Obj, f: FnId) -> FnId {
     // SAFETY: the caller's contract.
     let env = unsafe { LeanEnv::new(env, opts) };
-    intern(&env.the_files(name_of(f)))
+    let f = env.the_files(name_of(f));
+    is_given(&f);
+    intern(&f)
+}
+
+/// spec 043 FR34: the run is given the function `f` by its name.
+fn is_given(f: &Name) {
+    if asked::on() {
+        abi::without_heartbeats(|| asked::code_of(&name_obj(intern(&f.plain()))));
+    }
 }
 
 /// `evalConstCore (Î±) (env : @& Environment) (opts : @& Options) (constName : @& Name) :
@@ -2863,10 +2913,10 @@ pub unsafe extern "C-unwind" fn slean_run_init_of(
         // SAFETY: valid borrowed objects, which outlive it (the caller's contract).
         let env = unsafe { LeanEnv::new(env, opts) };
         let init = Some(name(&init_decl)).filter(|n| !n.is_anonymous());
-        Ok((
-            intern(&env.function_of(module, &name(&decl))),
-            init.map(|n| intern(&env.written_by(module, &n))),
-        ))
+        let decl = env.function_of(module, &name(&decl));
+        let init = init.map(|n| env.written_by(module, &n));
+        init.iter().chain([&decl]).for_each(is_given);
+        Ok((intern(&decl), init.map(|n| intern(&n))))
     };
     match catch(mean) {
         Ok((decl, init)) => with_lean_env(env, opts, decl, |i| match init {
@@ -2913,7 +2963,14 @@ pub unsafe extern "C-unwind" fn slean_init_ran(env: Obj, opts: Obj, module: u32,
         let decl = name_of(name_id(lean_obj::ffi::borrow::<LObj>(&n)));
         (decl, LeanEnv::new(env, opts))
     };
-    let decl = intern(&env_of.function_of(module, &decl));
+    let decl = env_of.function_of(module, &decl);
+    if asked::on() {
+        // (one of an earlier run did the same by the same code)
+        use slean_lean::compiler_ir::compiler::init_attr::get_init_fn_name_for_q;
+        let init = env_of.name_query(get_init_fn_name_for_q, &decl);
+        init.iter().chain([&decl]).for_each(is_given);
+    }
+    let decl = intern(&decl);
     // (asked for each constant of a later import, where it nearly always ran: no interpreter for that)
     let ran = catch(|| {
         let code = env_of.code(decl);
@@ -2963,6 +3020,7 @@ pub unsafe extern "C-unwind" fn slean_library_load(lists: Obj, dirs: Obj, plugin
         let paths = unsafe { lean_obj::ffi::borrow::<LArray<LString>>(&o) };
         paths.iter().map(|p| p.as_str().into()).collect()
     };
+    asked::everything("a library that the run loaded");
     let library = Library::open(&paths(lists), &paths(dirs));
     loaded(library.map_err(Into::into).and_then(|l| {
         l.load(plugin as usize)?;
@@ -3030,6 +3088,10 @@ pub unsafe extern "C-unwind" fn slean_late_modules(env: Obj, opts: Obj, uses: Ob
     let header = slean_lean::env::environment::header(env.env());
     let plain = header.imports().iter().filter(|i| !i.is_meta());
     let plain = plain.map(|i| name_id(i.module().as_obj()));
+    if asked::on() {
+        let named = uses.iter().flat_map(|d| d.snd().iter());
+        named.for_each(asked::code_of);
+    }
     let uses = uses.iter();
     let own = late_modules::Own {
         uses: uses
@@ -3092,6 +3154,26 @@ impl<O: Objects> slean_ir::late_modules::Imports for LeanEnv<O> {
 /// Called by Lean's compiled code with a valid borrowed string.
 #[unsafe(no_mangle)]
 pub unsafe extern "C-unwind" fn lean_run_mod_init_core(sym: Obj) -> Obj {
+    // SAFETY: the function's contract.
+    unsafe { run_mod_init(sym, &|_| 1) }
+}
+
+/// [`lean_run_mod_init_core`] for an import of slean's: 0 if there's none, 2 if it's slean's own (of a module of Lean's library,
+/// which a program initializes once), 1 if another one's.
+///
+/// # Safety
+/// Called with a valid borrowed string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C-unwind" fn slean_run_mod_init(sym: Obj) -> Obj {
+    // SAFETY: the function's contract.
+    unsafe { run_mod_init(sym, &|p| 1 + usize::from(abi::is_own(p))) }
+}
+
+/// Runs the native initializer `sym` if this process has it: 0 if not, else what `which` says of its address.
+///
+/// # Safety
+/// `sym` is a valid borrowed string.
+unsafe fn run_mod_init(sym: Obj, which: &dyn Fn(*const std::ffi::c_void) -> usize) -> Obj {
     // SAFETY: a valid borrowed string (Lean's C++ entry point's signature); the symbol is a
     // module initializer `lean_object *(uint8_t)` returning an owned IO result.
     unsafe {
@@ -3109,7 +3191,7 @@ pub unsafe extern "C-unwind" fn lean_run_mod_init_core(sym: Obj) -> Obj {
         let r = f(0);
         if abi::lean_io_result_is_ok(r) {
             abi::lean_dec(r);
-            abi::lean_io_result_mk_ok(abi::lean_box(1))
+            abi::lean_io_result_mk_ok(abi::lean_box(which(p)))
         } else {
             r
         }
@@ -3119,12 +3201,13 @@ pub unsafe extern "C-unwind" fn lean_run_mod_init_core(sym: Obj) -> Obj {
 /// The addresses of the C entry points, for binaries that link Lean's C code statically: a
 /// reference from code the binary uses makes the linker keep them (they replace the C++
 /// definitions, which the link renames out of the way).
-pub fn entry_points() -> [*const (); 12] {
+pub fn entry_points() -> [*const (); 13] {
     [
         lean_eval_const as *const (),
         lean_eval_main as *const (),
         lean_run_init as *const (),
         lean_run_mod_init_core as *const (),
+        slean_run_mod_init as *const (),
         slean_library_load as *const (),
         slean_library_init as *const (),
         slean_run_init_of as *const (),

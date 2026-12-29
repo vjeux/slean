@@ -6,7 +6,6 @@
 
 use crate::grind::handles::Res;
 use crate::meta::expr_match::safe::app_args;
-use lean_obj::closure::Closure;
 use lean_obj::{Int, LArray, Obj, Value};
 use lean_types::Prod;
 use lean_types::init::data::rat::basic::Rat;
@@ -85,7 +84,6 @@ pub fn pick_unused_value(goal: &Goal, a: &Model, e: &Expr, next: Int, already_us
 }
 
 /// `assignEqc goal e v a`: `e' := v` for each `e'` of `e`'s equivalence class.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.assignEqc", lends = [1, 2], boxed)]
 pub fn assign_eqc(goal: &Goal, e: &Expr, v: &Rat, a: Model) -> Model {
     let mut a = a;
     for x in crate::grind::split_info::goal_get_eqc(goal, e, false).iter() {
@@ -166,41 +164,6 @@ pub fn finalize_model(
 
 // C entry signatures (the target test a Lean `ENode → MetaM Bool`).
 
-/// `pickUnusedValue`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.pickUnusedValue", boxed)]
-pub fn entry_pick_unused_value(
-    goal: &Goal,
-    a: &Model,
-    e: &Expr,
-    next: Int,
-    already_used: &lean_types::lean_std::data::hash_set::basic::HashSet<Int>,
-) -> Int {
-    let used: Vec<Int> =
-        slean_rt::containers::hash_map::raw::fold(already_used.obj(), Vec::new(), |mut v, k, _| {
-            v.push(Int::cast_ref(k).clone());
-            v
-        });
-    pick_unused_value(goal, a, e, next, &used)
-}
-
-/// `finalizeModel`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.finalizeModel", boxed)]
-pub fn entry_finalize_model(
-    m: &mut MetaM<'_>,
-    goal: &Goal,
-    is_target: Obj,
-    model: Model,
-) -> Res<LArray<Prod<Expr, Rat>>> {
-    let f = Closure::cast_ref(&is_target).clone();
-    let mut test = |m: &mut MetaM<'_>, n: &ENode| -> Res<bool> {
-        let r = f
-            .call(m, vec![n.clone().into_obj()])
-            .map_err(lean_types::lean::exception::Exception::from_obj)?;
-        Ok(lean_types::Boxed::<bool>::cast_ref(&r).get())
-    };
-    finalize_model(m, goal, &mut test, model)
-}
-
 names! {
     IT_HADD = "HAdd.hAdd";
     IT_HMUL = "HMul.hMul";
@@ -224,7 +187,6 @@ names! {
 
 /// `isInterpretedTerm e`: `e` is a numeral or an application of an arithmetic, cast, `ite`/`dite`
 /// or `BitVec` conversion head the models interpret.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.isInterpretedTerm", boxed)]
 pub fn is_interpreted_term(e: &Expr) -> bool {
     use lean_types::lean::expr::ExprView;
     if crate::grind::arith::util::is_nat_num(e) || crate::grind::arith::util::is_int_num(e) {
@@ -298,15 +260,4 @@ pub fn trace_model(
         crate::core::rt::trace::add_trace(m, trace_class, msg)?;
     }
     Ok(())
-}
-
-/// `traceModel`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.traceModel", boxed)]
-pub fn entry_trace_model(
-    m: &mut lean_types::monad::MetaM<'_>,
-    trace_class: lean_types::init::prelude::Name,
-    model: &LArray<Prod<Expr, Rat>>,
-) -> Res<()> {
-    let trace_class = &trace_class;
-    trace_model(m, trace_class, model)
 }

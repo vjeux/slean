@@ -115,8 +115,10 @@ lean_obj::import! {
     pub fn create_dir(a0: &lean_types::init::system::file_path::FilePath) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "lean_io_create_dir";
 }
 
-/// `IO.getNumHeartbeats`, for slean's own code. (The C function of the name is Lean code's: a run says that a program
-/// was given the count, spec 043 FR34.)
+/// `IO.getNumHeartbeats`, for slean's own code, which may put it into a context of Lean's: a run notes the number, and hears of a program that reads one of these
+/// there (spec 043 FR34). The C function of the name is Lean code's: a run says that a program was given the count.
 pub fn get_num_heartbeats() -> lean_obj::Nat {
-    lean_obj::Nat::from_u64(lean_obj::heartbeats())
+    let count = lean_obj::heartbeats();
+    slean_rt::observe::count_taken(count);
+    lean_obj::Nat::from_u64(count)
 }

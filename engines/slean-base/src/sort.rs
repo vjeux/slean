@@ -7,7 +7,16 @@
 
 /// `Array.qsort as lt` (Init/Data/Array/QSort/Basic.lean).
 pub fn qsort<T>(v: &mut [T], lt: impl FnMut(&T, &T) -> bool) {
-    qsort_between(v, 0, v.len().saturating_sub(1), lt);
+    qsort_partitions(v, lt);
+}
+
+/// [`qsort`], and how often it called `qpartition`: Lean's makes a pair each time.
+pub fn qsort_partitions<T>(v: &mut [T], mut lt: impl FnMut(&T, &T) -> bool) -> usize {
+    let mut lt = |a: &T, b: &T| Ok::<bool, std::convert::Infallible>(lt(a, b));
+    match try_qsort_between(v, 0, v.len().saturating_sub(1), &mut lt) {
+        Ok(n) => n,
+        Err(e) => match e {},
+    }
 }
 
 /// `Array.qsort as lt lo hi`: `v[lo..=hi]` sorted. As `Array.qsort` does, it takes the array's last index for one
@@ -15,7 +24,7 @@ pub fn qsort<T>(v: &mut [T], lt: impl FnMut(&T, &T) -> bool) {
 pub fn qsort_between<T>(v: &mut [T], lo: usize, hi: usize, mut lt: impl FnMut(&T, &T) -> bool) {
     let mut lt = |a: &T, b: &T| Ok::<bool, std::convert::Infallible>(lt(a, b));
     match try_qsort_between(v, lo, hi, &mut lt) {
-        Ok(()) => {}
+        Ok(_) => {}
         Err(e) => match e {},
     }
 }
@@ -25,7 +34,7 @@ pub fn try_qsort<T, E>(
     v: &mut [T],
     mut lt: impl FnMut(&T, &T) -> Result<bool, E>,
 ) -> Result<(), E> {
-    try_qsort_between(v, 0, v.len().saturating_sub(1), &mut lt)
+    try_qsort_between(v, 0, v.len().saturating_sub(1), &mut lt).map(drop)
 }
 
 fn try_qsort_between<T, E>(
@@ -33,30 +42,32 @@ fn try_qsort_between<T, E>(
     lo: usize,
     hi: usize,
     lt: &mut impl FnMut(&T, &T) -> Result<bool, E>,
-) -> Result<(), E> {
+) -> Result<usize, E> {
     let Some(last) = v.len().checked_sub(1) else {
-        return Ok(());
+        return Ok(0);
     };
     let lo = lo.min(last);
     sort(v, lo, lo.max(hi.min(last)), lt)
 }
 
-/// `qsort.sort`: what is right of the pivot is a tail call, so a loop.
+/// `qsort.sort`: what is right of the pivot is a tail call, so a loop. How often it partitioned.
 fn sort<T, E>(
     v: &mut [T],
     mut lo: usize,
     hi: usize,
     lt: &mut impl FnMut(&T, &T) -> Result<bool, E>,
-) -> Result<(), E> {
+) -> Result<usize, E> {
+    let mut partitions = 0;
     while lo < hi {
+        partitions += 1;
         let mid = qpartition(v, lo, hi, lt)?;
         if mid >= hi {
             break;
         }
-        sort(v, lo, mid, lt)?;
+        partitions += sort(v, lo, mid, lt)?;
         lo = mid + 1;
     }
-    Ok(())
+    Ok(partitions)
 }
 
 /// `qpartition as lt lo hi`: the median of the first, the middle and the last element goes to `hi`, and is the

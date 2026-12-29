@@ -15,7 +15,6 @@ use lean_types::prelude::*;
 names! {
     K_LEMMA = "Lean.Parser.Tactic.grindLemma";
     K_LEMMA_MIN = "Lean.Parser.Tactic.grindLemmaMin";
-    K_PARAM = "Lean.Parser.Tactic.grindParam";
     K_THM = "Lean.Parser.Tactic.Grind.thm";
     K_NULL = "null";
     K_MOD = "Lean.Parser.Attr.grindMod";
@@ -65,10 +64,6 @@ fn pattern_token(i: &SourceInfo, kind: &Name, tok: &str) -> Syntax {
 }
 
 /// `globalDeclToGrindLemmaSyntax declName kind minIndexable`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.EMatchTheoremParam.0.Lean.Meta.Grind.globalDeclToGrindLemmaSyntax",
-    boxed
-)]
 pub fn global_decl_to_grind_lemma_syntax(
     m: &mut MetaM<'_>,
     decl_name: Name,
@@ -182,42 +177,7 @@ pub fn global_decl_to_grind_lemma_syntax(
     Ok(TSyntax::from_obj(stx.into_obj()))
 }
 
-/// `toGrindParam stx`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.EMatchTheoremParam.0.Lean.Meta.Grind.toGrindParam"
-)]
-pub fn to_grind_param(stx: TSyntax) -> TSyntax {
-    let stx = Syntax::from_obj(stx.into_obj());
-    TSyntax::from_obj(
-        Syntax::node(
-            SourceInfo::none(),
-            K_PARAM.get().clone(),
-            LArray::from_vec(vec![stx]),
-        )
-        .into_obj(),
-    )
-}
-
-/// `globalDeclToGrindParamSyntax declName kind minIndexable`.
-#[lean_obj::lean_export("Lean.Meta.Grind.globalDeclToGrindParamSyntax", boxed)]
-pub fn global_decl_to_grind_param_syntax(
-    m: &mut MetaM<'_>,
-    decl_name: Name,
-    kind: &EMatchTheoremKind,
-    min_indexable: bool,
-) -> Res<TSyntax> {
-    Ok(to_grind_param(global_decl_to_grind_lemma_syntax(
-        m,
-        decl_name,
-        kind,
-        min_indexable,
-    )?))
-}
-
 /// `toInstantiateParam stx`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.EMatchTheoremParam.0.Lean.Meta.Grind.toInstantiateParam"
-)]
 pub fn to_instantiate_param(stx: TSyntax) -> TSyntax {
     let stx = Syntax::from_obj(stx.into_obj());
     TSyntax::from_obj(
@@ -231,7 +191,6 @@ pub fn to_instantiate_param(stx: TSyntax) -> TSyntax {
 }
 
 /// `globalDeclToInstantiateParamSyntax declName kind minIndexable`.
-#[lean_obj::lean_export("Lean.Meta.Grind.globalDeclToInstantiateParamSyntax", boxed)]
 pub fn global_decl_to_instantiate_param_syntax(
     m: &mut MetaM<'_>,
     decl_name: Name,

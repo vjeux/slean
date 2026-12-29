@@ -3069,7 +3069,7 @@ fn added_theorems(
 ) -> Result<Vec<Aux>, &'static str> {
     use lean_types::OptionApi as _;
     use lean_types::lean::declaration::{
-        ConstantInfoView, ConstantValApi as _, TheoremValApi as _,
+        ConstantInfoView, ConstantValApi as _, TheoremProof as _, TheoremValApi as _,
     };
     use lean_types::lean::environment::LeanEnvironmentApi as _;
     let _ = (before, after);

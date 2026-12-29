@@ -32,7 +32,6 @@ pub fn is_envelope_embedding_fn(f: &Expr) -> bool {
 }
 
 /// `isCastLikeDeclName declName`: an envelope embedding, `NatCast.natCast` or `IntCast.intCast`.
-#[lean_obj::lean_export("Lean.Meta.Grind.isCastLikeDeclName", boxed)]
 pub fn is_cast_like_decl_name(decl_name: &Name) -> bool {
     is_envelope_embedding_decl_name(decl_name)
         || decl_name == NAT_CAST.get()
@@ -40,13 +39,11 @@ pub fn is_cast_like_decl_name(decl_name: &Name) -> bool {
 }
 
 /// `isCastLikeFn f`: `f` is a constant whose name is cast-like.
-#[lean_obj::lean_export("Lean.Meta.Grind.isCastLikeFn", boxed)]
 pub fn is_cast_like_fn(f: &Expr) -> bool {
     matches!(f.view(), ExprView::Const { decl_name, .. } if is_cast_like_decl_name(decl_name))
 }
 
 /// `isCastLikeApp e`: `isCastLikeFn e.getAppFn`.
-#[lean_obj::lean_export("Lean.Meta.Grind.isCastLikeApp", boxed)]
 pub fn is_cast_like_app(e: &Expr) -> bool {
     let mut f = e;
     while let ExprView::App { r#fn, .. } = f.view() {

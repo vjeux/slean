@@ -69,6 +69,7 @@ pub(crate) mod open_files;
 pub(crate) mod os;
 #[cfg(feature = "runtime")]
 pub mod own_pid;
+pub mod panics;
 #[cfg(feature = "runtime")]
 pub mod process;
 #[cfg(feature = "runtime")]

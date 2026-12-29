@@ -4,9 +4,9 @@
 use slean_base::toolchain::Toolchain;
 use slean_ir::abi;
 
-/// spec 015 FR15: every `lean_…` name of `JIT_RUNTIME_IMPORTS` is an entry of Lean's runtime (it
-/// resolves once Lean's shared runtime is loaded, as the JIT resolves it), and every `slean_…`
-/// one an export of slean-ir's binary (its dynamic symbols), which object code reaches.
+/// spec 015 FR15: every function of slean-ir's list is an entry of Lean's runtime (it resolves once Lean's shared runtime is loaded, as the JIT
+/// resolves it), but for the one that slean's own has besides, without which heartbeats are added one by one; and `slean_ir_throw`, which object code
+/// reaches, is exported by slean-ir's binary (its dynamic symbols).
 #[test]
 fn runtime_imports_resolve() {
     let dir = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
@@ -35,14 +35,9 @@ fn runtime_imports_resolve() {
                 .collect()
         }
     };
-    for name in slean_ir::jit::JIT_RUNTIME_IMPORTS {
-        if name.starts_with("slean_") {
-            assert!(exported.contains(*name), "{name}: not exported by slean-ir");
-        } else {
-            assert!(
-                !abi::lookup_symbol(name).is_null(),
-                "{name}: not an entry of Lean's runtime"
-            );
-        }
+    assert!(exported.contains("slean_ir_throw"));
+    for f in abi::Runtime::ALL {
+        let is_there = !abi::lookup_symbol(f.name()).is_null();
+        assert_eq!(is_there, *f != abi::Runtime::lean_add_heartbeats, "{f:?}");
     }
 }

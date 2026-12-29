@@ -1512,6 +1512,10 @@ fn binary_rustflags(profile: &str, instrumented: bool, pgo: &Pgo, asan: bool) ->
     let mut flags = Vec::new();
     if asan {
         flags.push("-Zsanitizer=address".to_string());
+        // A function's local variables lie on the thread's own stack. AddressSanitizer puts them elsewhere by itself, on a stack of its own in the
+        // heap, and `slean_os::end_stack_below` goes by where one lies: on Dec 28 it gave back everything between the two, other threads' memory among
+        // it, in this build alone. Not by `ASAN_OPTIONS`: Lean's own tests set that anew. (Off again once the stack's place is asked otherwise.)
+        flags.push("-Cllvm-args=-asan-use-after-return=never".to_string());
     }
     // (x86-64 Linux only: an Apple Silicon executable must be position-independent, spec 035 FR7.)
     if profile.starts_with("release") && !instrumented {
@@ -2591,7 +2595,8 @@ mod tests {
         // flags in one variable, and the second replaced the first).
         let asan = binary_rustflags("release-debug", true, &Pgo::Off, true);
         assert_eq!(asan[0], "-Zsanitizer=address");
-        assert_eq!(asan[1..], no_crosscheck[..]);
+        assert_eq!(asan[1], "-Cllvm-args=-asan-use-after-return=never");
+        assert_eq!(asan[2..], no_crosscheck[..]);
         let mut generate = static_reloc.clone();
         generate.push("-Cprofile-generate".to_string());
         assert_eq!(

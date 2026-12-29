@@ -15,11 +15,10 @@
 //! Tier 1 (SAFETY.md): the solver's `FILE *` member functions by their symbols (as the crate's
 //! in-process path calls them) and libc's `fopen`.
 
+use super::ffi;
 use super::{
-    CFile, CSolver, fclose, solver_close_proof_trace, solver_read_dimacs, solver_terminate,
-    solver_trace_proof,
+    CFile, CSolver, fclose, solver_close_proof_trace, solver_read_dimacs, solver_trace_proof,
 };
-use crate::bridge::ffi;
 use cxx::UniquePtr;
 use std::ffi::{CString, c_char, c_int};
 use std::io::Write;
@@ -136,15 +135,6 @@ pub fn witness_lines(max_var: i32, mut val: impl FnMut(i32) -> i32) -> String {
     out
 }
 
-/// A raw solver pointer for the time limit's thread, which only calls `terminate` (CaDiCaL's
-/// asynchronous termination, "useful for interrupting a search from a different thread").
-struct Terminate(*mut CSolver);
-
-// SAFETY: see `Terminate`: the thread calls `terminate` only, which raises a flag the search polls,
-// and the solver outlives the thread's handle (joined or abandoned before the solver is dropped is
-// not needed: the process exits right after the search).
-unsafe impl Send for Terminate {}
-
 /// `App::main` without printing: the exit code and the standard output, or an `APPERR`'s message.
 pub fn run(args: &[String]) -> Result<(i32, String), String> {
     if let [a] = args {
@@ -256,17 +246,16 @@ pub fn run(args: &[String]) -> Result<(i32, String), String> {
     {
         return Err(unsupported(p));
     }
-    // The limits, in the App's order: the time limit (an alarm that terminates the search), then
-    // the conflict and decision limits.
-    if let Some((secs, _)) = limits[2].2 {
-        let t = Terminate(raw);
-        slean_base::thread::spawn(move || {
-            let t = t;
-            std::thread::sleep(std::time::Duration::from_secs(secs as u64));
-            // SAFETY: see `Terminate`.
-            unsafe { solver_terminate(t.0) };
-        });
-    }
+    // The limits, in the App's order: the time limit, which begins here (the App's alarm says that it's over, and its search asks for that: `App::terminate`), then
+    // the conflict and decision limits. (An alarm of no seconds never comes.)
+    let since = std::time::Instant::now();
+    let limit = limits[2]
+        .2
+        .as_ref()
+        .map(|(secs, _)| u64::from(secs.unsigned_abs()));
+    let limit = limit
+        .filter(|&secs| secs > 0)
+        .map(std::time::Duration::from_secs);
     for (_, name, v) in &limits[..2] {
         if let Some((n, _)) = v {
             ffi::limit(&mut solver, name.to_string(), *n);
@@ -305,7 +294,9 @@ pub fn run(args: &[String]) -> Result<(i32, String), String> {
         let e = unsafe { std::ffi::CStr::from_ptr(err) };
         return Err(e.to_string_lossy().into_owned());
     }
-    let res = ffi::solve(&mut solver);
+    let res = super::solve(&mut solver, &mut || {
+        limit.is_some_and(|limit| since.elapsed() >= limit)
+    });
     if !proof_file.is_null() {
         // SAFETY: a live solver with an open proof trace; the file closed once, after it.
         unsafe {
@@ -421,6 +412,40 @@ mod tests {
                 verdicts.insert(code);
             }
         }
+        // The limits: a second for a problem that takes hours, none (which `-t 0` is), and no conflict and no decision at all.
+        let hard = {
+            let (n, m) = (600u32, 2556);
+            let mut text = format!("p cnf {n} {m}\n");
+            for _ in 0..m {
+                for _ in 0..3 {
+                    let v = i64::from(next() % n + 1);
+                    text.push_str(&format!("{} ", if next() % 2 == 0 { v } else { -v }));
+                }
+                text.push_str("0\n");
+            }
+            let path = dir.join("hard.dimacs");
+            std::fs::write(&path, text).unwrap();
+            path
+        };
+        let easy = dir.join("p4.dimacs");
+        for (problem, limit, value) in [
+            (&hard, "-t", "1"),
+            (&easy, "-t", "0"),
+            (&hard, "-c", "0"),
+            (&hard, "-c", "50"),
+            (&hard, "-d", "0"),
+            (&hard, "-d", "90"),
+        ] {
+            let args = [limit, value, "-q", problem.to_str().unwrap()].map(String::from);
+            let (code, out) = super::run(&args).unwrap();
+            let o = std::process::Command::new(&bin)
+                .args(&args)
+                .output()
+                .unwrap();
+            assert_eq!(Some(code), o.status.code(), "{limit} {value}");
+            assert_eq!(out, String::from_utf8_lossy(&o.stdout), "{limit} {value}");
+            assert_eq!(code == 0, problem == &hard, "{limit} {value}");
+        }
         // Both verdicts were exercised.
         assert!(
             verdicts.contains(&10) && verdicts.contains(&20),
@@ -463,7 +488,7 @@ mod tests {
         assert!(options[1..].iter().all(|o| solver.set_long_option(o)));
         assert!(solver.trace_proof_to_memory());
         solver.read_dimacs(problem.as_bytes(), 1).unwrap();
-        assert_eq!(solver.solving().solve(), crate::UNSATISFIABLE);
+        assert_eq!(solver.solve(&mut || false), crate::UNSATISFIABLE);
         let given = solver.take_proof();
         assert!(
             given.contains(&b'\n'),

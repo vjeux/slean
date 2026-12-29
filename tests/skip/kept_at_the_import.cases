@@ -1,0 +1,257 @@
+What an extension of a user's keeps from an import, or does at it, for whoever asks later: a file that shares its import with others
+hasn't called the extension's functions itself (spec 043 FR34, spec 044 FR17).
+
+--! case the map of all constants, kept at the import: a name is looked up
+--! runs
+--! file A.lean
+def g (n : Nat) : Nat := n + 1
+--! file M.lean
+import A
+import Lean
+open Lean
+initialize ext : PersistentEnvExtension Nat Nat (List Nat × ConstMap) ← registerPersistentEnvExtension {
+  mkInitial := return ([], {})
+  addImportedFn := fun _ => return ([], (← read).env.constants)
+  addEntryFn := fun s n => (n :: s.1, s.2)
+  exportEntriesFn := fun s => s.1.toArray }
+--! file B.lean
+import M
+import Lean
+open Lean Elab Command
+run_cmd logInfo m!"{((ext.getState (← getEnv)).2.find? `g).map (·.value!)}"
+--! then
+--! file A.lean
+def g (n : Nat) : Nat := n + 2
+
+--! case the map of all constants, kept at the import: a name that wasn't there
+--! runs
+--! file A.lean
+def g (n : Nat) : Nat := n + 1
+--! file M.lean
+import A
+import Lean
+open Lean
+initialize ext : PersistentEnvExtension Nat Nat (List Nat × ConstMap) ← registerPersistentEnvExtension {
+  mkInitial := return ([], {})
+  addImportedFn := fun _ => return ([], (← read).env.constants)
+  addEntryFn := fun s n => (n :: s.1, s.2)
+  exportEntriesFn := fun s => s.1.toArray }
+--! file B.lean
+import M
+import Lean
+open Lean Elab Command
+run_cmd logInfo m!"{(ext.getState (← getEnv)).2.contains `h}"
+--! then
+--! more A.lean
+def h : Nat := 0
+
+--! case the map of all constants, kept at the import: all of it is gone through
+--! runs
+--! file A.lean
+def g (n : Nat) : Nat := n + 1
+--! file M.lean
+import A
+import Lean
+open Lean
+initialize ext : PersistentEnvExtension Nat Nat (List Nat × ConstMap) ← registerPersistentEnvExtension {
+  mkInitial := return ([], {})
+  addImportedFn := fun _ => return ([], (← read).env.constants)
+  addEntryFn := fun s n => (n :: s.1, s.2)
+  exportEntriesFn := fun s => s.1.toArray }
+--! file B.lean
+import M
+import Lean
+open Lean Elab Command
+run_cmd logInfo m!"{(ext.getState (← getEnv)).2.fold (fun (n : Nat) name _ => if name == `h then n + 1 else n) 0}"
+--! then
+--! more A.lean
+def h : Nat := 0
+
+--! case the map of all constants, kept at the import, and nobody asks
+--! kept
+--! file A.lean
+def g (n : Nat) : Nat := n + 1
+--! file M.lean
+import A
+import Lean
+open Lean
+initialize ext : PersistentEnvExtension Nat Nat (List Nat × ConstMap) ← registerPersistentEnvExtension {
+  mkInitial := return ([], {})
+  addImportedFn := fun _ => return ([], (← read).env.constants)
+  addEntryFn := fun s n => (n :: s.1, s.2)
+  exportEntriesFn := fun s => s.1.toArray }
+--! file B.lean
+import M
+import Lean
+open Lean Elab Command
+run_cmd logInfo m!"{(ext.getState (← getEnv)).1}"
+--! then
+--! more A.lean
+def h : Nat := 0
+
+--! case the environment, kept at the import, and a function of the extension's module that asks it
+--! runs
+--! file A.lean
+def g (n : Nat) : Nat := n + 1
+--! file M.lean
+import A
+import Lean
+open Lean
+def says (env : Environment) : String := toString ((env.find? `g).map (·.value!))
+initialize ext : PersistentEnvExtension Nat Nat (List Nat × Option (Environment × (Environment → String))) ← registerPersistentEnvExtension {
+  mkInitial := return ([], none)
+  addImportedFn := fun _ => return ([], some ((← read).env, says))
+  addEntryFn := fun s n => (n :: s.1, s.2)
+  exportEntriesFn := fun s => s.1.toArray }
+--! file B.lean
+import M
+import Lean
+open Lean Elab Command
+run_cmd logInfo m!"{(ext.getState (← getEnv)).2.map fun (env, f) => f env}"
+--! then
+--! file A.lean
+def g (n : Nat) : Nat := n + 2
+
+--! case a thunk that an import made, which asks once somebody wants its value
+--! runs
+--! file A.lean
+def g (n : Nat) : Nat := n + 1
+--! file M.lean
+import A
+import Lean
+open Lean
+def says (env : Environment) : String := toString ((env.find? `g).map (·.value!))
+initialize ext : PersistentEnvExtension Nat Nat (List Nat × Thunk String) ← registerPersistentEnvExtension {
+  mkInitial := return ([], Thunk.pure "")
+  addImportedFn := fun _ => do let env := (← read).env; return ([], Thunk.mk fun _ => says env)
+  addEntryFn := fun s n => (n :: s.1, s.2)
+  exportEntriesFn := fun s => s.1.toArray }
+--! file B.lean
+import M
+import Lean
+open Lean Elab Command
+run_cmd logInfo m!"{(ext.getState (← getEnv)).2.get}"
+--! then
+--! file A.lean
+def g (n : Nat) : Nat := n + 2
+
+--! case a task that an import made
+--! runs
+--! file A.lean
+def g (n : Nat) : Nat := n + 1
+--! file M.lean
+import A
+import Lean
+open Lean
+def says (env : Environment) : String := toString ((env.find? `g).map (·.value!))
+initialize ext : PersistentEnvExtension Nat Nat (List Nat × Task String) ← registerPersistentEnvExtension {
+  mkInitial := return ([], .pure "")
+  addImportedFn := fun _ => do let env := (← read).env; return ([], Task.spawn fun _ => says env)
+  addEntryFn := fun s n => (n :: s.1, s.2)
+  exportEntriesFn := fun s => s.1.toArray }
+--! file B.lean
+import M
+import Lean
+open Lean Elab Command
+run_cmd logInfo m!"{(ext.getState (← getEnv)).2.get}"
+--! then
+--! file A.lean
+def g (n : Nat) : Nat := n + 2
+
+--! case what an extension's function writes into a reference at the import
+--! runs
+--! file A.lean
+def g (n : Nat) : Nat := n + 1
+--! file M.lean
+import A
+import Lean
+open Lean
+initialize kept : IO.Ref String ← IO.mkRef "nothing"
+initialize ext : PersistentEnvExtension Nat Nat (List Nat) ← registerPersistentEnvExtension {
+  mkInitial := return []
+  addImportedFn := fun _ => do
+    kept.set (toString (((← read).env.find? `g).map (·.value!)))
+    return []
+  addEntryFn := fun s n => n :: s
+  exportEntriesFn := fun s => s.toArray }
+--! file B.lean
+import M
+import Lean
+open Lean Elab Command
+run_cmd logInfo m!"{← kept.get}"
+--! then
+--! file A.lean
+def g (n : Nat) : Nat := n + 2
+
+--! case a function that an extension keeps at the import, whose code comes to an edited one
+--! runs
+--! file A.lean
+def g (n : Nat) : Nat := n + 1
+--! file M.lean
+import A
+import Lean
+open Lean
+@[noinline] def adds (k n : Nat) : Nat := g n + k
+initialize ext : PersistentEnvExtension Nat Nat (List Nat × (Nat → Nat)) ← registerPersistentEnvExtension {
+  mkInitial := return ([], id)
+  addImportedFn := fun _ => return ([], adds 10)
+  addEntryFn := fun s n => (n :: s.1, s.2)
+  exportEntriesFn := fun s => s.1.toArray }
+--! file B.lean
+import M
+import Lean
+open Lean Elab Command
+run_cmd logInfo m!"{(ext.getState (← getEnv)).2 5}"
+--! then
+--! file A.lean
+def g (n : Nat) : Nat := n + 2
+
+--! case the environment of the kernel, kept at the import
+--! runs
+--! file A.lean
+def g (n : Nat) : Nat := n + 1
+--! file M.lean
+import A
+import Lean
+open Lean
+initialize ext : PersistentEnvExtension Nat Nat (List Nat × Option Kernel.Environment) ← registerPersistentEnvExtension {
+  mkInitial := return ([], none)
+  addImportedFn := fun _ => return ([], some (← read).env.toKernelEnv)
+  addEntryFn := fun s n => (n :: s.1, s.2)
+  exportEntriesFn := fun s => s.1.toArray }
+--! file B.lean
+import M
+import Lean
+open Lean Elab Command
+run_cmd logInfo m!"{((ext.getState (← getEnv)).2.bind (·.find? `g)).map (·.value!)}"
+--! then
+--! file A.lean
+def g (n : Nat) : Nat := n + 2
+
+--! case at the import a function makes a cell of what it finds in an earlier extension's state
+--! runs
+--! file A.lean
+def g (n : Nat) : Nat := n + 1
+--! file M.lean
+import A
+import Lean
+open Lean
+initialize extA : PersistentEnvExtension Nat Nat (List Nat × ConstMap) ← registerPersistentEnvExtension {
+  mkInitial := return ([], {})
+  addImportedFn := fun _ => return ([], (← read).env.constants)
+  addEntryFn := fun s n => (n :: s.1, s.2)
+  exportEntriesFn := fun s => s.1.toArray }
+initialize extC : PersistentEnvExtension Nat Nat (List Nat × Option (IO.Ref String)) ← registerPersistentEnvExtension {
+  mkInitial := return ([], none)
+  addImportedFn := fun _ => do
+    return ([], some (← IO.mkRef (toString (((extA.getState (← read).env).2.find? `g).map (·.value!)))))
+  addEntryFn := fun s n => (n :: s.1, s.2)
+  exportEntriesFn := fun s => s.1.toArray }
+--! file B.lean
+import M
+import Lean
+open Lean Elab Command
+run_cmd do if let some r := (extC.getState (← getEnv)).2 then logInfo m!"{← r.get}"
+--! then
+--! file A.lean
+def g (n : Nat) : Nat := n + 2

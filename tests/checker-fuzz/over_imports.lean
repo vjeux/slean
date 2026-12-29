@@ -173,7 +173,14 @@ def firsts : List Shape :=
   ++ withY "P's first constructor is a definition, and the proof is that one" [P, foo mk, h] bool (on (mkConst `foo)) (change := of [(`foo, 1), (`P.mk, 0)])
   ++ withY "P has no constructor" [P, h] bool (on (mkConst `h)) (change := fun c => match of [(`P.mk, 1)] c with | .inductInfo v => .inductInfo (if v.name == `P then { v with ctors := [] } else v) | c => c)
 
-/-- `I.rec (motive := fun _ _ => Bool) true h`, where `h : I p q`, and `I` has one constructor, `mk : I a a`. -/
+/-- `I a b` for two of `Q`, whose one constructor is `mk : I a a`. -/
+def indI (Q : Expr) : Declaration :=
+  let mk : Constructor := { name := `I.mk, type := .forallE `a Q (mkApp2 (mkConst `I) (.bvar 0) (.bvar 0)) .default }
+  .inductDecl [] 1 [{ name := `I, type := .forallE `a Q (arrow Q (.sort 0)) .default, ctors := [mk] }] false
+
+/-- `I.rec (motive := fun _ _ => Bool) true h`, where `h : I p q`: the kernel compares `q` with `p`. -/
+def onI (Q p q h : Expr) : Expr := mkAppN (mkConst `I.rec [1]) #[p, fn Q (fn (mkApp2 (mkConst `I) p (.bvar 0)) bool), yes, q, h]
+
 def sames : List Shape :=
   let foos : List Foo := [{ what := "Foo : Type := True", type := .sort 1, value := true_ }, { what := "Foo : Type := True, a regular one", type := .sort 1, value := true_, hints := .regular 1 },
     { what := "Foo : Prop := T", type := .sort 0, value := T }, { what := "Foo : Prop := True", type := .sort 0, value := true_ }, { what := "Foo : Type := T", type := .sort 1, value := T },
@@ -186,12 +193,116 @@ def sames : List Shape :=
   let withArg (b : Bool) (e : Expr) (f : Expr → Expr) := if b then f e else e
   (foos.flatMap fun foo => ps.flatMap fun (what, ps) => [false, true].map fun arg =>
     let Foo := withArg arg (mkConst `Foo) (mkApp · (lit 1))
-    let mk : Constructor := { name := `I.mk, type := .forallE `a Foo (mkApp2 (mkConst `I) (.bvar 0) (.bvar 0)) .default }
-    let i : Declaration := .inductDecl [] 1 [{ name := `I, type := .forallE `a Foo (arrow Foo (.sort 0)) .default, ctors := [mk] }] false
-    let on (p q h : Expr) := mkAppN (mkConst `I.rec [1]) #[p, fn Foo (fn (mkApp2 (mkConst `I) p (.bvar 0)) bool), yes, q, h]
     { what := s!"I p q, where p and q are {what} of {foo.what}{if arg then ", with an argument" else ""}",
-      decls := [ab, defn `Foo (withArg arg foo.type (arrow nat)) (withArg arg foo.value (fn nat)) foo.hints] ++ ps Foo ++ [i, ax `h (mkApp2 (mkConst `I) (mkConst `p) (mkConst `q))],
-      asks := on (mkConst `p) (mkConst `q) (mkConst `h) })
+      decls := [ab, defn `Foo (withArg arg foo.type (arrow nat)) (withArg arg foo.value (fn nat)) foo.hints] ++ ps Foo ++ [indI Foo, ax `h (mkApp2 (mkConst `I) (mkConst `p) (mkConst `q))],
+      asks := onI Foo (mkConst `p) (mkConst `q) (mkConst `h) })
+
+/-! ## What the kernel does before it finds two terms the same
+
+It steps both of them, asks the first one for its type, and that one for its own; only then it unfolds. So what a term says of its type counts, and which term it is by then. (The cast is in the import:
+a term in the theorem's own module that isn't of its type is refused by itself.) -/
+
+/-- `x : T` by its cases, for two of a type. -/
+def caseT (sort : Level) (type a b x : Expr) : Expr := mkApp4 (mkConst `T.rec [sort]) (fn T type) a b x
+
+def steps : List Shape :=
+  let q := mkConst `q
+  let a := mkConst `T.a
+  let b := mkConst `T.b
+  let r := fn T (fn T true_)
+  let any := mkApp3 (mkConst ``Quot.mk [1]) T r a
+  let lift (v : Expr) := mkAppN (mkConst ``Quot.lift [1, 0]) #[T, r, true_, fn T v, fn T (fn T (fn true_ trivial_)), any]
+  let ind' (v : Expr) := mkAppN (mkConst ``Quot.ind [1]) #[T, r, fn (mkApp2 (mkConst ``Quot [1]) T r) true_, fn T v, any]
+  let byCase (v : Expr) := caseT 0 true_ v v a
+  -- the recursor says of what it gives that it's a proof of `True`, whatever its motive is
+  let says := onRec fun v => { v with type := .forallE `m (arrow T (.sort (.param `u))) (arrow (mkApp (.bvar 0) a) (arrow (mkApp (.bvar 1) b) (arrow T true_))) .default }
+  let M := mkApp (mkConst `M) a
+  let byM (v : Expr) := mkApp4 (mkConst `T.rec [0]) (mkConst `M) v v a
+  let ofM := [ax `M (arrow T (.sort 0)), ax `q M]
+  let both (what : String) (Q p : Expr) (decls : List Declaration) (change : ConstantInfo → ConstantInfo := id) : List Shape :=
+    [(", on the left", q, p), (", on the right", p, q)].map fun (side, x, y) =>
+      { what := what ++ side, decls := ab :: decls ++ [indI Q, ax `h (mkApp2 (mkConst `I) x y), defn `y bool (onI Q x y (mkConst `h))], change, asks := mkConst `y }
+  let one := [ax `q true_]
+  both "a proof lifted from a quotient" true_ (lift trivial_) one
+  ++ both "T.b lifted from a quotient for a proof" true_ (lift b) one
+  ++ both "another proposition's proof lifted from a quotient" true_ (lift (refl 1)) one
+  ++ both "a number that takes an argument, lifted from a quotient for a proof" true_ (lift (mkApp (lit 3) (lit 1))) one
+  ++ both "a proof by Quot.ind" true_ (ind' trivial_) one
+  ++ both "T.b by Quot.ind for a proof" true_ (ind' b) one
+  ++ both "a proof by T's recursor, which says that it's one" true_ (byCase trivial_) one says
+  ++ both "T.b by T's recursor, which says that it's a proof" true_ (byCase b) one says
+  ++ both "a proof by T's recursor, whose motive is a constant" M (byM (mkConst `w)) (ofM ++ [ax `w M])
+  ++ both "T.b by T's recursor, whose motive is a constant" M (byM b) ofM
+  ++ both "a definition of T.b that says it's a proof" true_ (mkConst `p) (one ++ [defn `p true_ b])
+  ++ both "an abbreviation of T.b that says it's a proof" true_ (mkConst `p) (one ++ [defn `p true_ b .abbrev])
+  ++ both "T.b by a `let`, for a proof" true_ (.letE `x true_ trivial_ b false) one
+  ++ both "T.b by a `fun`, for a proof" true_ (mkApp (fn true_ b) trivial_) one
+
+/-- `J v`, for one `v` alone: the proof's own index is compared with that one. -/
+def indexed : List Shape :=
+  let J (Q v : Expr) : Declaration := .inductDecl [] 0 [{ name := `J, type := arrow Q (.sort 0), ctors := [{ name := `J.mk, type := mkApp (mkConst `J) v }] }] false
+  let g := mkApp (mkConst `g) no
+  let of (what : String) (Q v x : Expr) (decls : List Declaration) : Shape :=
+    let y := defn `y bool (mkAppN (mkConst `J.rec [1]) #[fn Q (fn (mkApp (mkConst `J) (.bvar 0)) bool), yes, x, mkConst `h])
+    { what, decls := ab :: decls ++ [J Q v, ax `h (mkApp (mkConst `J) x), y], asks := mkConst `y }
+  let mdata (e : Expr) : Expr := .mdata {} e
+  let says (type value : Expr) := [defn `g (arrow bool type) (fn bool value)]
+  let a := mkConst `T.a
+  [of "`true` by a function" bool yes g (says bool yes),
+    of "`true` by a function that says it's a proof" bool yes g (says true_ yes),
+    of "`true` by a function, compared with one in metadata" bool (mdata yes) g (says bool yes),
+    of "`true` by a function that says it's a proof, compared with one in metadata" bool (mdata yes) g (says true_ yes),
+    of "`true` by a function that says it's of type 3, compared with one in metadata" bool (mdata yes) g (says (lit 3) yes),
+    of "T.a by a function" T a g (says T a),
+    of "T.a by a function that says it's a proof" T a g (says (equal (lit 0) (lit 0)) a),
+    of "T.a in metadata, compared with T.a" T a (mdata a) [],
+    of "T.a, compared with one in metadata" T (mdata a) a []]
+
+/-- One variable stands for one term, also once somebody has looked at another one that comes to the same. -/
+def variables : List Shape :=
+  let a := mkConst `T.a
+  let zero := equal (lit 0) (lit 0)
+  let P2 := ind `P2 [(`mk, [T, T])]
+  let mk2 (x y : Expr) := mkApp2 (mkConst `P2.mk) x y
+  let fst (type : Expr) := defn `fst (arrow (mkConst `P2) type) (fn (mkConst `P2) (.proj `P2 0 (.bvar 0))) .abbrev
+  let hh := ax `hh (.forallE `v T (.forallE `w T (mkApp2 (mkConst `I) (.bvar 1) (.bvar 0)) .default) .default)
+  let onHH (x y : Expr) := onI T x y (mkApp2 (mkConst `hh) x y)
+  let bound (type value body : Expr) := [("", mkApp (fn type body) value), (", by a `let`", .letE `w type value body false)]
+  let looks (x : Expr) := caseT 1 bool x no (.bvar 0)
+  -- `fun v => (fun w => …) (other v)`, where `w` is looked at before `v` is compared with it, or isn't
+  let words (what : String) (other : Expr → Expr) (decls : List Declaration) : List Shape :=
+    let cases := [(", looked at", looks (onHH (.bvar 1) (.bvar 0))), (", looked at, on the right", looks (onHH (.bvar 0) (.bvar 1))), (", not looked at", onHH (.bvar 1) (.bvar 0))]
+    cases.flatMap fun (how, body) => (bound T (other (.bvar 0)) body).map fun (by_, e) =>
+      { what := what ++ how ++ by_, decls := [ab, indI T] ++ decls ++ [hh, defn `u (arrow T bool) (fn T e)], asks := mkApp (mkConst `u) a }
+  -- the same of a pair that's taken apart: `other` of the pair, beside its first field
+  let fields (what : String) (other : Expr → Expr) (decls : List Declaration) : List Shape :=
+    (bound T (other (.bvar 2)) (looks (onHH (.bvar 2) (.bvar 0)))).map fun (by_, e) =>
+      let u := mkApp3 (mkConst `P2.rec [1]) (fn (mkConst `P2) bool) (fn T (fn T e)) (.bvar 0)
+      { what := what ++ by_, decls := [ab, indI T, P2] ++ decls ++ [hh, defn `u (arrow (mkConst `P2) bool) (fn (mkConst `P2) u)], asks := mkApp (mkConst `u) (mk2 a (mkConst `T.b)) }
+  -- a cast in one of `v`'s cases, along a proof whose type goes by `other v`, too
+  let known (what : String) (other : Expr → Expr) (decls : List Declaration) : List Shape :=
+    let F := defn `F (arrow T (arrow T (.sort 0))) (fn T (fn T (caseT 1 (.sort 0) (mkApp2 (mkConst `I) (.bvar 1) (.bvar 0)) (mkApp2 (mkConst `I) (.bvar 1) (.bvar 0)) (.bvar 0))))
+    [false, true].map fun swap =>
+      let two (f : Expr → Expr → Expr) := let (v, w) := (Expr.bvar 0, other (.bvar 0)); if swap then f w v else f v w
+      let hh := ax `hh (.forallE `v T (two (mkApp2 (mkConst `F))) .default)
+      let u := fn T (caseT 1 bool (two fun x y => onI T x y (mkApp (mkConst `hh) (.bvar 0))) no (.bvar 0))
+      { what := what ++ if swap then ", on the right" else "", decls := [ab, indI T] ++ decls ++ [F, hh, defn `u (arrow T bool) u], asks := mkApp (mkConst `u) a }
+  let field (v : Expr) := mkApp (mkConst `fst) (mk2 v v)
+  let same := defn `id_ (arrow T zero) (fn T (.bvar 0)) .abbrev
+  words "a field by a function" field [P2, fst T]
+  ++ words "a field by a function that says it's a proof" field [P2, fst zero]
+  ++ words "a field by a function that says it's of type 3" field [P2, fst (lit 3)]
+  ++ words "a field" (fun v => .proj `P2 0 (mk2 v v)) [P2]
+  ++ words "a function that gives its argument and says it's a proof" (fun v => mkApp (mkConst `id_) v) [same]
+  ++ words "a case that gives it and says it's a proof" (fun v => caseT 1 zero v v a) []
+  ++ words "it in metadata" (.mdata {}) []
+  ++ fields "a pair's field" (.proj `P2 0) []
+  ++ fields "a pair's field by a function that says it's a proof" (mkApp (mkConst `fst)) [fst zero]
+  ++ known "a known variable's other name, a field by a function" field [P2, fst T]
+  ++ known "a known variable's other name, a field by a function that says it's a proof" field [P2, fst zero]
+  ++ known "a known variable's other name, a field by a function that says it's of type 3" field [P2, fst (lit 3)]
+  ++ known "a known variable's other name, by a `fun`" (fun v => mkApp (fn T (.bvar 0)) v) []
+  ++ known "a known variable's other name, by a function that says it's a proof" (fun v => mkApp (mkConst `id_) v) [same]
 
 /-! ## Rules, and the numbers that a recursor, a constructor and a type go by -/
 
@@ -327,7 +438,7 @@ def kinds : List Shape :=
     { what := "an instance that is itself, not looked at", decls := [defn `i decidable (mkConst `i)],
       asks := mkApp2 (mkConst ``or) yes (mkApp2 (mkConst ``Decidable.decide) true_ (mkConst `i)) }]
 
-def shapes : List Shape := types ++ proofs ++ firsts ++ sames ++ rules ++ numbers ++ functions ++ levels ++ loose ++ kinds
+def shapes : List Shape := types ++ proofs ++ firsts ++ sames ++ steps ++ indexed ++ variables ++ rules ++ numbers ++ functions ++ levels ++ loose ++ kinds
 
 /-- `b`, once this many steps are done. -/
 def slowly (n : Nat) (b : Expr) : Expr :=

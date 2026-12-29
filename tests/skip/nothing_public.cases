@@ -1,0 +1,127 @@
+What others see of the imports can be nothing at all: a file of the module system with `prelude` (spec 043 FR34).
+
+--! case the map of the constants that others see, without any, asked for a name
+--! runs
+--! file A.lean
+module
+prelude
+--! file B.lean
+module
+prelude
+public import A
+meta import all Lean.Environment
+meta import Lean.Elab.Command
+open Lean Elab Command
+run_cmd do
+  let env ← getEnv
+  logInfo m!"{(env.base.public.constants.find? `h).isSome}"
+--! then
+--! file A.lean
+module
+prelude
+public axiom h : Type
+
+--! case the map of the constants that others see, without any, asked for a name in its first part
+--! runs
+--! file A.lean
+module
+prelude
+--! file B.lean
+module
+prelude
+public import A
+meta import all Lean.Environment
+meta import Lean.Elab.Command
+open Lean Elab Command
+run_cmd do
+  let env ← getEnv
+  logInfo m!"{env.base.public.constants.map₁.contains `h}"
+--! then
+--! file A.lean
+module
+prelude
+public axiom h : Type
+
+--! case the map of the constants that others see, without any, asked how many it has
+--! runs
+--! file A.lean
+module
+prelude
+--! file B.lean
+module
+prelude
+public import A
+meta import all Lean.Environment
+meta import Lean.Elab.Command
+open Lean Elab Command
+run_cmd do
+  let env ← getEnv
+  logInfo m!"{env.base.public.constants.map₁.size}"
+--! then
+--! file A.lean
+module
+prelude
+public axiom h : Type
+
+--! case the map of the constants that others see, without any, asked if it has any
+--! runs
+--! file A.lean
+module
+prelude
+--! file B.lean
+module
+prelude
+public import A
+meta import all Lean.Environment
+meta import Lean.Elab.Command
+open Lean Elab Command
+run_cmd do
+  let env ← getEnv
+  logInfo m!"{env.base.public.constants.map₁.isEmpty}"
+--! then
+--! file A.lean
+module
+prelude
+public axiom h : Type
+
+--! case the map of the constants that others see, without any, gone through
+--! runs
+--! file A.lean
+module
+prelude
+--! file B.lean
+module
+prelude
+public import A
+meta import all Lean.Environment
+meta import Lean.Elab.Command
+open Lean Elab Command
+run_cmd do
+  let env ← getEnv
+  logInfo m!"{env.base.public.constants.map₁.toList.length}"
+--! then
+--! file A.lean
+module
+prelude
+public axiom h : Type
+
+--! case the map of the constants that others see, without any, gone through by its own function
+--! runs
+--! file A.lean
+module
+prelude
+--! file B.lean
+module
+prelude
+public import A
+meta import all Lean.Environment
+meta import Lean.Elab.Command
+open Lean Elab Command
+run_cmd do
+  let env ← getEnv
+  logInfo m!"{env.base.public.constants.fold (fun (n : Nat) _ _ => n + 1) 0}"
+--! then
+--! file A.lean
+module
+prelude
+public axiom h : Type

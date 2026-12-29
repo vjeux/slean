@@ -123,6 +123,18 @@ pub fn opaque(v: &obj::OpaqueVal) -> decl::OpaqueVal<&Name, &Expr> {
     }
 }
 
+/// The parts of Lean's constant `c`, for who doesn't look into a theorem's proof.
+pub fn constant_as_stated(c: &obj::ConstantInfo) -> Constant<'_> {
+    match c.view() {
+        ConstantInfoView::ThmInfo { val } => decl::ConstantInfo::Thm(decl::TheoremVal {
+            cval: cval(val.to_constant_val()),
+            value: val.value_unrecorded(),
+            all: names(val.all()),
+        }),
+        _ => constant(c),
+    }
+}
+
 /// The parts of Lean's constant `c`.
 pub fn constant(c: &obj::ConstantInfo) -> Constant<'_> {
     match c.view() {

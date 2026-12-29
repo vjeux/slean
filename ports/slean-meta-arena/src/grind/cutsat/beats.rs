@@ -1,5 +1,5 @@
 //! What the parts of the solver's steps count as heartbeats (spec 001 FR5): as many objects as Lean v4.37.0's compiled functions make for each.
-//! They're charged as they are, without the quarter that [`crate::beats::charged`] takes off, since `heartbeats_of_each_step.lean` holds them to
+//! They're charged as they are, without the quarter that [`crate::beats::charged`] takes off, since `steps_of_cutsat_count_as_in_stock_lean` holds them to
 //! stock Lean's step by step: a step may count a few more, all of a search together doesn't. (While one number stood for a whole step, a search
 //! could end just below the limit where Lean stops, and its proof took minutes.) What the port makes of Lean's objects itself, names, sets of
 //! variables and terms, isn't in here, nor are the numbers that are objects in Lean ([`slean_base::heartbeats`]).

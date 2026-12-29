@@ -121,7 +121,6 @@ fn mk_and_q(args: &[Expr]) -> Option<Expr> {
 }
 
 /// `elimOptParam type`.
-#[lean_obj::lean_export("Lean.Meta.elimOptParam", lends = [0], boxed)]
 pub fn elim_opt_param(
     m: &mut crate::core::rt::core_m::CoreM<'_>,
     ty: &Expr,

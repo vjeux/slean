@@ -6,7 +6,6 @@ use slean_init::tactics::init::grind::ac::block;
 use std::cmp::Ordering;
 
 /// `Seq.compare s₁ s₂`, as compiled code passes an `Ordering`: `lt`, `eq`, `gt` = 0, 1, 2.
-#[lean_obj::lean_export("Lean.Grind.AC.Seq.compare", boxed, ret_repr = u8)]
 pub fn compare(s1: &Seq, s2: &Seq) -> u8 {
     match block(s1).compare(&block(s2)) {
         Ordering::Less => 0,

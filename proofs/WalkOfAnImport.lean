@@ -28,7 +28,8 @@ module, each with its entries in the same order, whatever the names' hashes are 
 What's taken for granted (`World`): what a module's file or pack says is one thing for the whole import (spec 017 FR82: ours keeps the very pack that it asked), a pack says
 of a part what the part says once it's built (`right`: both are read from the same rows, `imports_in` and `PackMat::parts_of_range`), and a number is
 one name's for good. The two walks over files whose identity doesn't tell of a change (spec 011 FR32) are `reading_for`'s, around both. That the walk ends isn't
-here either: Lean's is a `partial def`, and ours takes as many steps.
+here either: Lean's is a `partial def`, and ours takes as many steps. And `Walk::go` hands in the files of the modules that it is about to come to, for other threads to
+validate ahead of it (spec 017 FR28): what it reads and answers doesn't go by that, only who has read a file first.
 
 | here | in the code | as read |
 |---|---|---|
@@ -37,8 +38,8 @@ here either: Lean's is a `partial def`, and ours takes as many steps.
 | `codeAgain` | `ports/slean-lean/src/env/import_needs.rs` `Takes::code_again` | `eb37ed89` |
 | `few`, `limit` | `ports/slean-lean/src/env/import_needs.rs` `Takes::parts` | `f9d8340d` |
 | `Takes.or` | `ports/slean-lean/src/env/import_needs.rs` `Takes::and` | `ed04059b` |
-| `ourGo` | `ports/slean-lean/src/env/import_walk.rs` `Walk::go` | `6a234f00` |
-| `ourGo`: a module once more; `put` | `ports/slean-lean/src/env/import_walk.rs` `Walk::again` | `5e8bdc06` |
+| `ourGo` | `ports/slean-lean/src/env/import_walk.rs` `Walk::go` | `b7034dac` |
+| `ourGo`: a module once more; `put` | `ports/slean-lean/src/env/import_walk.rs` `Walk::again` | `0af53d87` |
 | `takeIf` | `ports/slean-lean/src/env/import_walk.rs` `Walk::take` | `5bee045b` |
 | `World.find` of data | `ports/slean-lean/src/env/import_walk.rs` `Walk::load_data` | `b34e4082` |
 | `World.find` of code | `ports/slean-lean/src/env/import_walk.rs` `Walk::load_ir` | `4bfbb196` |
@@ -52,7 +53,7 @@ here either: Lean's is a `partial def`, and ours takes as many steps.
 | the same: a part's imports | `engines/slean-pack/src/adapter.rs` `imports_in` | `86277bdd` |
 | the same: a part, built | `ports/slean-lean/src/env/pack_read.rs` `PackMat::parts_of_range` | `53a49a76` |
 | a number is one name's | `ports/slean-lean/src/env/import_walk.rs` `number` | `8dc92603` |
-| `ourAll` | `ports/slean-lean/src/env/import_walk.rs` `Walk::of` | `9760e543` |
+| `ourAll` | `ports/slean-lean/src/env/import_walk.rs` `Walk::of` | `8683162d` |
 | `walk` | `ports/slean-lean/src/env/import_walk.rs` `walk` | `f17f69d2` |
 | `Same` of the state that a program begins with | `ports/slean-lean/src/env/import_walk.rs` `Walk::begin` | `c41fb8ac` |
 | `held`: what of a module a pack holds | `ports/slean-lean/src/env/import_walk.rs` `Met::jobs` | `ae368c25` |

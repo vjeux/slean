@@ -482,17 +482,31 @@ pub fn inst_decidable_eq_toolchain_ver(a: Obj, b: Obj) -> bool {
 /// when the file does not exist; other errors are raised.
 #[lean_obj::lean_export("Lake.ToolchainVer.ofDir?", io, boxed)]
 pub fn of_dir_q(dir: FilePath) -> Result<LOption<Obj>, IoError> {
+    let named = name_in_dir(&dir)?;
+    let read = named.map(|name| of_string(LString::new(&name)));
+    Ok(LOption::from_option(read))
+}
+
+/// What the file `lean-toolchain` in the directory `dir` says, without the spaces around it, or nothing where there's none; other errors are raised.
+pub(crate) fn name_in_dir(dir: &FilePath) -> Result<Option<String>, IoError> {
     // `dir / toolchainFileName`
     let file = crate::util::path_ops::join(dir.to_string().as_str(), "lean-toolchain");
-    let file = FilePath::mk(LString::new(&file));
-    match slean_init::system::init::system::io::read_file(&file) {
-        Ok(text) => {
-            let t = trim_ascii(text.as_str());
-            Ok(LOption::some(of_string(LString::new(t))))
-        }
-        Err(e) if matches!(e.view(), IoErrorView::NoFileOrDirectory { .. }) => Ok(LOption::none()),
+    name_in(&FilePath::mk(LString::new(&file)))
+}
+
+/// [`name_in_dir`] of the file `file`.
+fn name_in(file: &FilePath) -> Result<Option<String>, IoError> {
+    match slean_init::system::init::system::io::read_file(file) {
+        Ok(text) => Ok(Some(trim_ascii(text.as_str()).to_string())),
+        Err(e) if matches!(e.view(), IoErrorView::NoFileOrDirectory { .. }) => Ok(None),
         Err(e) => Err(e),
     }
+}
+
+/// spec 031 FR145: the toolchain `name`, of a project's `lean-toolchain` or of the environment, as this Lake takes it where it compares toolchains or chooses by
+/// one: a release of slean's as the Lean that it's made for. `ToolchainVer.ofString` itself ([`of_string`]) says what Lean's definition says: a proof can run it.
+pub(crate) fn taken_as(name: &str) -> Obj {
+    of_string(LString::new(&slean_base::releases::as_its_lean(name)))
 }
 
 // ---- ComparatorOp and VerComparator -------------------------------------------------------------
@@ -957,14 +971,9 @@ pub fn pr_origin() -> LString {
 /// does not exist; other errors are raised.
 #[lean_obj::lean_export("Lake.ToolchainVer.ofFile?", io, boxed)]
 pub fn of_file_q(file: &FilePath) -> Result<LOption<Obj>, IoError> {
-    match slean_init::system::init::system::io::read_file(file) {
-        Ok(text) => {
-            let t = trim_ascii(text.as_str());
-            Ok(LOption::some(of_string(LString::new(t))))
-        }
-        Err(e) if matches!(e.view(), IoErrorView::NoFileOrDirectory { .. }) => Ok(LOption::none()),
-        Err(e) => Err(e),
-    }
+    let named = name_in(file)?;
+    let read = named.map(|name| of_string(LString::new(&name)));
+    Ok(LOption::from_option(read))
 }
 
 fn fmt_ands_str(ands: &LArray<Obj>) -> String {

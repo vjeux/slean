@@ -15,7 +15,7 @@ use crate::format::SectionKind;
 use crate::raw::{Error, Pack};
 use crate::tables::{Most, number};
 use crate::write::Section;
-use slean_base::hash::table::FxHashSet;
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::names::{self, Name};
 use slean_term::{
     DataValue, ExprId, ExprView, KVMap, LevelId, LevelNode, LevelView, LevelsId, MDataId, NameId,
@@ -23,6 +23,7 @@ use slean_term::{
     Substring, SyntaxId, SyntaxNode, Terms, TermsMut, is_big_name_number,
 };
 use std::borrow::Cow;
+use std::collections::BTreeSet;
 
 fn put_u32(b: &mut Vec<u8>, v: u32) {
     b.extend_from_slice(&v.to_le_bytes());
@@ -661,6 +662,25 @@ impl<'a> TermTables<'a> {
             }
         }
         Ok(n)
+    }
+
+    /// The rows of the names whose hashes are among `hashes`, each with that.
+    pub fn rows_of_names(&self, hashes: &BTreeSet<u64>) -> Result<FxHashMap<u32, u64>, Error> {
+        // (a package's pack has millions of rows)
+        let starts: Vec<u32> = (0..self.n_names).step_by(1 << 14).collect();
+        let found = slean_base::desks::each(starts.len(), |i| {
+            let end = starts.get(i + 1).copied().unwrap_or(self.n_names);
+            let mut found = Vec::new();
+            for id in starts[i]..end {
+                let hash = self.name(id)?.hash();
+                if hashes.contains(&hash) {
+                    found.push((id, hash));
+                }
+            }
+            Ok(found)
+        });
+        let found: Vec<Vec<(u32, u64)>> = found.into_iter().collect::<Result<_, Error>>()?;
+        Ok(found.into_iter().flatten().collect())
     }
 
     /// What `f` makes of the parts of name `id`, the first one first.

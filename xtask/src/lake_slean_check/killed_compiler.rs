@@ -52,15 +52,18 @@ const PACKAGES: [Package; 2] = [
     },
 ];
 
-/// `cc`, which writes a part of its file and is killed on the run that `last` says, of those counted in `runs`; `lake`, its
-/// parent, before it where `both` says so.
-fn compiler(runs: &Path, last: usize, both: bool) -> String {
+/// The host's C compilers, by the names that slean looks for ([`slean_ir::leanc::host_cc`]): a `clang` on the path goes before `cc`.
+const COMPILERS: [&str; 2] = ["clang", "cc"];
+
+/// `name`, one of [`COMPILERS`], which writes a part of its file and is killed on the run that `last` says, of those counted in
+/// `runs`; `lake`, its parent, before it where `both` says so.
+fn compiler(name: &str, runs: &Path, last: usize, both: bool) -> String {
     let lake_first = if both { "kill -9 $PPID; " } else { "" };
     format!(
         "#!/bin/sh\nfor a in \"$@\"; do [ \"$before\" = -o ] && out=$a; before=$a; done\n\
          case $out in *.o|*.so|*.dylib|*/bin/*) printf . >> {runs:?}; [ \"$(wc -c < {runs:?})\" -ne {last} ] || \
          {{ printf part > \"$out\"; {lake_first}kill -9 $$; }} ;; esac\n\
-         PATH=$REST exec cc \"$@\"\n"
+         PATH=$REST exec {name} \"$@\"\n"
     )
 }
 
@@ -73,6 +76,9 @@ pub(super) fn wrong(
     let _ = std::fs::remove_dir_all(scratch);
     let mut wrong = Vec::new();
     let rest = std::env::var("PATH").unwrap_or_default();
+    // (only those that the host has: one more would be another choice of slean's)
+    let has = |name: &&str| std::env::split_paths(&rest).any(|d| d.join(name).is_file());
+    let here: Vec<&str> = COMPILERS.into_iter().filter(has).collect();
     let ways = PACKAGES.iter().flat_map(|p| [(p, true), (p, false)]);
     for (i, (package, both)) in ways.enumerate() {
         // Its runs, each killed in a workspace of its own, until none is left.
@@ -84,7 +90,10 @@ pub(super) fn wrong(
             }
             let bin = ws.join("cc");
             std::fs::create_dir_all(&bin).map_err(|e| format!("{}: {e}", bin.display()))?;
-            slean_test_env::script(&bin.join("cc"), &compiler(&ws.join("runs"), last, both));
+            for name in &here {
+                let script = compiler(name, &ws.join("runs"), last, both);
+                slean_test_env::script(&bin.join(name), &script);
+            }
             let with = format!("{}:{rest}", bin.display());
             let build = |n: u32, path: &str| {
                 let (file, before, after) = package.edited;
@@ -103,7 +112,14 @@ pub(super) fn wrong(
             // (`lake` links again without `lld` where the one that ran for it was killed: that build may end well)
             let runs = std::fs::read(ws.join("runs")).unwrap_or_default().len();
             let killed = runs >= last;
-            if [codes[0], codes[2]] != [0, 0] || ran != ["1\n"; 2] || last == 1 && !killed {
+            if last == 1 && !killed {
+                // (this step asked nothing then: another program linked)
+                let what = package.what;
+                wrong.push(format!(
+                    "{what}: nothing was killed, none of {here:?} ran for it"
+                ));
+            }
+            if [codes[0], codes[2]] != [0, 0] || ran != ["1\n"; 2] {
                 let with = if both { " with `lake`" } else { "" };
                 wrong.push(format!(
                     "{}, run {last} killed{with}: the builds exit with {codes:?}, the program prints {ran:?}",

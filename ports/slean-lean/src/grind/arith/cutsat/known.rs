@@ -391,10 +391,8 @@ macro_rules! on_objects {
 }
 
 on_objects! {
-    on_eq: LEq, Eqn, lean_eq, |o| eqn(block(o.p()), EqWhy::Common(Why::Gone));
     on_dvd: LDvd, Dvd, lean_dvd, |o| dvd(o.d().into(), block(o.p()), DvdWhy::Common(Why::Gone));
     on_le: LLe, Le, lean_le, |o| le(block(o.p()), LeWhy::Common(Why::Gone));
-    on_diseq: LDiseq, Diseq, lean_diseq, |o| diseq(block(o.p()), DiseqWhy::Common(Why::Gone));
 }
 
 fn nat(n: &Natural) -> Nat {

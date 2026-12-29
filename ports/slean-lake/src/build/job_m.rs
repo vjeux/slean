@@ -70,6 +70,11 @@ impl<'a> JobM<'a> {
         }
     }
 
+    /// The build's store.
+    pub(crate) fn store(&self) -> &'a Store {
+        self.store
+    }
+
     pub(crate) fn take_state(&mut self) -> Obj {
         let log = self.log.take();
         let fields = [log, self.trace.clone(), self.build_time.clone()];

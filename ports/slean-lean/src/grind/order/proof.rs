@@ -143,7 +143,6 @@ fn trans_proof(
 }
 
 /// `mkTrans p₁ p₂ v`: `p₁` for `u → w`, `p₂` for `w → v`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.mkTrans", boxed)]
 pub fn mk_trans(m: &mut OrderM<'_>, p1: ProofInfo, p2: ProofInfo, v: &Nat) -> Res<ProofInfo> {
     let (k1, k2) = (p1.k(), p2.k());
     let k = match is_ring(m)? {
@@ -184,7 +183,6 @@ fn by_path(
 }
 
 /// `mkPropagateEqTrueProof u v k huv k'`
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.mkPropagateEqTrueProof", boxed)]
 pub fn mk_propagate_eq_true_proof(
     m: &mut OrderM<'_>,
     u: Expr,
@@ -221,7 +219,6 @@ pub fn mk_propagate_self_eq_true_proof(m: &mut OrderM<'_>, u: Expr, k: &Weight) 
 }
 
 /// `mkPropagateEqFalseProof u v k huv k'`
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.mkPropagateEqFalseProof", boxed)]
 pub fn mk_propagate_eq_false_proof(
     m: &mut OrderM<'_>,
     u: Expr,
@@ -267,7 +264,6 @@ fn by_weight(m: &mut OrderM<'_>, [le, lt]: Names<2>, u: Expr, k: &Weight) -> Res
 }
 
 /// `mkSelfUnsatProof u k h`: `False` by `h`, a path from `u` to itself of weight `k`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.mkSelfUnsatProof", boxed)]
 pub fn mk_self_unsat_proof(m: &mut OrderM<'_>, u: Expr, k: &Weight, h: Expr) -> Res<Expr> {
     let hf = match is_ring(m)? {
         true => by_weight(m, [&LE_UNSAT_K, &LT_UNSAT_K], u, k)?,
@@ -277,7 +273,6 @@ pub fn mk_self_unsat_proof(m: &mut OrderM<'_>, u: Expr, k: &Weight, h: Expr) -> 
 }
 
 /// `mkUnsatProof u v k₁ h₁ k₂ h₂`: `False` by the paths `h₁` from `u` to `v` and `h₂` back.
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.mkUnsatProof", boxed)]
 pub fn mk_unsat_proof(
     m: &mut OrderM<'_>,
     u: Expr,
@@ -302,7 +297,6 @@ pub fn mk_unsat_proof(
 }
 
 /// `mkEqProofOfLeOfLeCore u v h₁ h₂`
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.mkEqProofOfLeOfLeCore", boxed)]
 pub fn mk_eq_proof_of_le_of_le_core(
     m: &mut OrderM<'_>,
     u: Expr,
@@ -315,7 +309,6 @@ pub fn mk_eq_proof_of_le_of_le_core(
 }
 
 /// `mkEqProofOfLeOfLeOffset u v h₁ h₂`
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.mkEqProofOfLeOfLeOffset", boxed)]
 pub fn mk_eq_proof_of_le_of_le_offset(
     m: &mut OrderM<'_>,
     u: Expr,
@@ -328,7 +321,6 @@ pub fn mk_eq_proof_of_le_of_le_offset(
 }
 
 /// `mkEqProofOfLeOfLe u v h₁ h₂`
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.mkEqProofOfLeOfLe", boxed)]
 pub fn mk_eq_proof_of_le_of_le(
     m: &mut OrderM<'_>,
     u: Expr,

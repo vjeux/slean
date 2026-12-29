@@ -104,7 +104,6 @@ fn goal_get_enode(m: &mut MetaM<'_>, goal: &Goal, e: &Expr) -> Res<ENode> {
 }
 
 /// `Goal.ppENodeRef goal e`: `e` as `#n` (its E-node index, through `Grind.node_def`).
-#[lean_obj::lean_export("Lean.Meta.Grind.Goal.ppENodeRef", lends = [1], boxed)]
 pub fn goal_pp_enode_ref(m: &mut MetaM<'_>, goal: &Goal, e: &Expr) -> Res<MessageData> {
     let Some(n) = find_enode(goal, e) else {
         return Ok(of_str("_"));
@@ -123,7 +122,6 @@ pub fn goal_pp_enode_ref(m: &mut MetaM<'_>, goal: &Goal, e: &Expr) -> Res<Messag
 }
 
 /// `ppENodeRef e`.
-#[lean_obj::lean_export("Lean.Meta.Grind.ppENodeRef", boxed, red_arg(x0, x1 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn pp_enode_ref(g: &mut GoalM<'_>, e: Expr) -> Res<MessageData> {
     let goal = crate::grind::handles::get_goal(g);
     goal_pp_enode_ref(crate::grind::handles::meta(g), &goal, &e)
@@ -191,7 +189,6 @@ fn goal_pp_enode_decl(m: &mut MetaM<'_>, goal: &Goal, e: &Expr) -> Res<MessageDa
 }
 
 /// `Goal.ppState goal`: the E-nodes and the nontrivial equivalence classes.
-#[lean_obj::lean_export("Lean.Meta.Grind.Goal.ppState", boxed)]
 pub fn goal_pp_state(m: &mut MetaM<'_>, goal: &Goal) -> Res<MessageData> {
     let mut r = m!("Goal:");
     for e in crate::grind::egraph_store::goal_exprs(goal) {
@@ -217,7 +214,6 @@ pub fn goal_pp_state(m: &mut MetaM<'_>, goal: &Goal) -> Res<MessageData> {
 }
 
 /// `ppGoals goals`.
-#[lean_obj::lean_export("Lean.Meta.Grind.ppGoals", boxed)]
 pub fn pp_goals(m: &mut MetaM<'_>, goals: &List<Goal>) -> Res<MessageData> {
     let mut r = m!("");
     for goal in goals.iter() {
@@ -291,7 +287,6 @@ fn is_arith_of_cast_like(e: &Expr) -> bool {
 }
 
 /// `isSupportApp e`: a term printed with the supporting members of its class.
-#[lean_obj::lean_export("Lean.Meta.Grind.isSupportApp", lends = [0], boxed)]
 pub fn is_support_app(m: &mut MetaM<'_>, e: &Expr) -> Res<bool> {
     if is_arith_of_cast_like(e) {
         return Ok(true);
@@ -492,7 +487,6 @@ fn rat_to_string(v: &Rat) -> String {
 
 /// `Arith.Cutsat.pp? goal`: cutsat's satisfying assignment, when it is complete (the assignment
 /// is partial if the search was interrupted at the `liaSteps` threshold).
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.pp?", boxed)]
 pub fn cutsat_pp_q(m: &mut MetaM<'_>, goal: &Goal) -> Res<LOption<MessageData>> {
     use lean_types::lean::meta::tactic::grind::arith::cutsat::types::StateApi;
     let Some(s) = cutsat_state(goal) else {
@@ -729,7 +723,6 @@ pub fn goal_diag_to_message_data(
 
 /// `goalToMessageData goal config rings numBranches`: the goal, with the diagnostics report in
 /// verbose mode.
-#[lean_obj::lean_export("Lean.Meta.Grind.goalToMessageData", lends = [0, 1, 2, 3], boxed)]
 pub fn goal_to_message_data(
     m: &mut MetaM<'_>,
     goal: &Goal,
@@ -760,7 +753,6 @@ pub fn goal_to_message_data(
 // C entry signatures (owned arguments where the compiled code passes them owned).
 
 /// `ppExprArray`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.ppExprArray", boxed)]
 pub fn entry_pp_expr_array(
     cls: Name,
     header: LString,
@@ -773,45 +765,12 @@ pub fn entry_pp_expr_array(
 }
 
 /// `ppEqc`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.ppEqc")]
 pub fn entry_pp_eqc(eqc: List<Expr>, children: LArray<MessageData>) -> MessageData {
     let eqc: Vec<Expr> = eqc.iter().cloned().collect();
     pp_eqc(&eqc, children.iter().cloned().collect())
 }
 
-/// `goalDiagToMessageData`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.goalDiagToMessageData", boxed)]
-pub fn entry_goal_diag_to_message_data(
-    m: &mut MetaM<'_>,
-    goal: &Goal,
-    config: &Config,
-    rings: &Rings,
-    num_branches: &Nat,
-    header: LString,
-    collapsed_main: bool,
-) -> Res<MessageData> {
-    goal_diag_to_message_data(
-        m,
-        goal,
-        config,
-        rings,
-        num_branches,
-        header.as_str(),
-        collapsed_main,
-    )
-}
-
-/// `isGadget declName` (private, `PP.lean`).
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.PP.0.Lean.Meta.Grind.isGadget", boxed)]
-pub fn is_gadget(decl_name: &lean_types::init::prelude::Name) -> bool {
-    decl_name == NESTED_DECIDABLE.get() || decl_name == LEFT_INV.get()
-}
-
 /// `isBuiltin declName` (private, `PP.lean`).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.PP.0.Lean.Meta.Grind.isBuiltin",
-    boxed
-)]
 pub fn is_builtin(decl_name: &lean_types::init::prelude::Name) -> bool {
     decl_name == ITE.get() || decl_name == DITE.get() || decl_name == CAST.get()
 }

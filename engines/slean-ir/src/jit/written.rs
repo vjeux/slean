@@ -11,7 +11,7 @@ use super::divisor::Divisor;
 use super::leaves::Leaves;
 use super::ops::{self, Args, Known};
 use super::{Jit, aot, test_env};
-use crate::abi;
+use crate::abi::{self, Runtime::*};
 use crate::c_fn::{ArrayOp, CFn, Counts, FloatOp, IntOp, MathOp, NatOp, ScalarsOp, Word, WordOp};
 use crate::name::Name;
 
@@ -435,8 +435,8 @@ fn function(
                     },
                 };
                 let (slow, div) = match f {
-                    CFn::Nat(NatOp::Div) => ("lean_nat_big_div", true),
-                    _ => ("lean_nat_big_mod", false),
+                    CFn::Nat(NatOp::Div) => (lean_nat_big_div, true),
+                    _ => (lean_nat_big_mod, false),
                 };
                 t.nat_by_literal(values[0], values[1], small, slow, div, by)
             }

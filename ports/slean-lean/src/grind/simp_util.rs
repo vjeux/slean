@@ -18,25 +18,8 @@ use lean_types::prelude::*;
 use slean_meta_arena::simp::simproc::{grind_simp_dite, grind_simp_or};
 
 names! {
-    BOOL_AND = "Bool.and";
-    BOOL_OR = "Bool.or";
-    BOOL_NOT = "Bool.not";
-    BEQ_BEQ = "BEq.beq";
-    DECIDE = "Decidable.decide";
     INT_NOT_LE_EQ = "Int.not_le_eq";
     NAT_NOT_LE_EQ = "Nat.not_le_eq";
-}
-
-/// `isBoolEqTarget declName` (private).
-pub fn is_bool_eq_target(decl_name: &Name) -> bool {
-    [
-        BOOL_AND.get(),
-        BOOL_OR.get(),
-        BOOL_NOT.get(),
-        BEQ_BEQ.get(),
-        DECIDE.get(),
-    ]
-    .contains(&decl_name)
 }
 
 /// `simpEq e`: `Bool` equalities oriented and split into propositions, `a = a`, `p = True` and

@@ -16,10 +16,6 @@ engines/lean-obj/src/threads.rs	Shared	Send	core	a multi-threaded object (marked
 engines/lean-obj/src/threads.rs	Shared	Sync	core	a multi-threaded object (marked by Shared::new): atomic counts, read only
 engines/lean-obj/src/threads.rs	Persistent	Send	core	a persistent object or scalar: count 0, never freed
 engines/lean-obj/src/threads.rs	Persistent	Sync	core	a persistent object or scalar: count 0, never freed, read only
-engines/slean-cadical/src/app.rs	Terminate	Send	no-lean-object	CaDiCaL's terminator handle (a C library's)
-engines/slean-cadical/src/lib.rs	Solving	Send	no-lean-object	a CaDiCaL solver handle (a C library's)
-engines/slean-cadical/src/lib.rs	Terminator	Send	no-lean-object	CaDiCaL's terminator callback state (a C library's)
-engines/slean-cadical/src/lib.rs	Terminator	Sync	no-lean-object	CaDiCaL's terminator callback state (a C library's)
 engines/slean-ir/src/interp.rs	Abi	Send	no-lean-object	the runtime's entry points: code addresses
 engines/slean-ir/src/interp.rs	Abi	Sync	no-lean-object	the runtime's entry points: code addresses
 engines/slean-ir/src/jit/mod.rs	Jit	Send	no-lean-object	the Cranelift compiler's state, used by one thread at a time, and a pointer to its immutable handle (a SharedEnv and the values of constants, persistent or marked multi-threaded)

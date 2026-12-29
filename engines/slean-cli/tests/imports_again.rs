@@ -226,6 +226,33 @@ fn an_import_that_would_be_wrong_is_an_error() {
     std::fs::remove_dir_all(&workspace.dir).unwrap();
 }
 
+/// spec 015 FR101, spec 044 FR17: what an extension's function writes at the import into the reference of another module's initializer is no reason against importing
+/// that module again, built again with another one: the function runs at each import, and writes into the new one.
+#[test]
+fn what_an_extension_writes_at_each_import_comes_again() {
+    let Some(workspace) = Workspace::new("each-time") else {
+        return;
+    };
+    let lists = |first: &str| {
+        let own = format!("initialize own : IO.Ref (Array Nat) ← IO.mkRef {first}\n");
+        workspace.build("Lists.olean", &own);
+    };
+    lists("#[]");
+    let writes = "import Lean\nimport Lists\nopen Lean\n\
+                  initialize ext : PersistentEnvExtension Nat Nat Nat ← registerPersistentEnvExtension {\n  \
+                  mkInitial := return 0\n  \
+                  addImportedFn := fun _ => do own.modify (·.push 5); return 0\n  \
+                  addEntryFn := fun s _ => s\n  \
+                  exportEntriesFn := fun _ => #[] }\n";
+    workspace.build("Writes.olean", writes);
+    let mut program = workspace.run();
+    assert_eq!(program.ask("Writes"), "own #[5]");
+    lists("#[0]");
+    assert_eq!(program.ask("Writes"), "own #[0, 5]");
+    program.end();
+    std::fs::remove_dir_all(&workspace.dir).unwrap();
+}
+
 /// spec 015 FR101, spec 003 FR17: whether an initializer is the one that ran before isn't asked of an import that the program
 /// has freed, over whose files it may have written since: here a shorter one, so that what the first one said of its
 /// initializers lies past its end.

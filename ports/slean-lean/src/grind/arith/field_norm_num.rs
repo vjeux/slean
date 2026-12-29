@@ -630,9 +630,6 @@ fn eval(m: &mut MetaM<'_>, c: &Ctx, e: &Expr) -> Res<Option<(Rat, Expr)>> {
 }
 
 /// `isApplicable e`: whether `e` is built from field operations over numerals.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.FieldNormNum.0.Lean.Meta.Grind.Arith.FieldNormNum.isApplicable", lends = [0], boxed
-)]
 pub fn is_applicable(e: &Expr) -> bool {
     let Some((head, args)) = head_args(e) else {
         return false;
@@ -657,19 +654,8 @@ pub fn is_applicable(e: &Expr) -> bool {
             || &head == INT_CAST_INT_CAST.get())
 }
 
-/// `evalFieldExpr? e type`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.evalFieldExpr?", boxed)]
-pub fn eval_field_expr_q(m: &mut MetaM<'_>, e: Expr, ty: Expr) -> Res<LOption<Prod<Rat, Expr>>> {
-    if !is_applicable(&e) {
-        return Ok(LOption::none());
-    }
-    let r = run_q(m, &ty, |m, c| eval(m, c, &e))?;
-    Ok(LOption::from_option(r.map(|(v, h)| Prod::new(v, h))))
-}
-
 /// `normFieldExpr? e type`: `(r, h)` with `r` the normal form of `e`'s value (an integer cast,
 /// an inverse of a natural cast, or their product) and `h : e = r`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.normFieldExpr?", boxed)]
 pub fn norm_field_expr_q(m: &mut MetaM<'_>, e: Expr, ty: Expr) -> Res<LOption<Prod<Expr, Expr>>> {
     if !is_applicable(&e) {
         return Ok(LOption::none());

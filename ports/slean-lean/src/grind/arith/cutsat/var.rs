@@ -26,7 +26,7 @@ use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::{GoalM, MetaM};
 use lean_types::prelude::*;
-use lean_types::{Boxed, BoxedApi, List, Option as LOption, Prod};
+use lean_types::{Boxed, BoxedApi, List, Option as LOption};
 use slean_base::linear::{Poly, Term};
 use slean_base::number::Integer;
 use slean_init::arith::init::data::int::linear::lean_poly;
@@ -206,7 +206,6 @@ pub fn mk_var(g: &mut GoalM<'_>, e: Expr) -> Res<Nat> {
 }
 
 /// `isInt e`: `e`'s type is defeq to `Int`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.isInt", boxed, red_arg(x0, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn is_int(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
     let ty = infer_type(meta(g), e)?;
     is_def_eq(meta(g), ty, Expr::r#const(INT.get().clone(), List::nil()))
@@ -214,14 +213,6 @@ pub fn is_int(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
 
 fn non_standard(e: &Expr) -> lean_types::lean::message::MessageData {
     m!("found term with non-standard instance", indent_expr(e))
-}
-
-/// `isAdd? e report`: `(a, b)` when `e` is `a + b` on `Int` (reporting another instance).
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.isAdd?", boxed, red_arg(x0, x1, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
-pub fn is_add_q(g: &mut GoalM<'_>, e: Expr, report: bool) -> Res<LOption<Prod<Expr, Expr>>> {
-    Ok(LOption::from_option(
-        add(g, &e, report)?.map(|(a, b)| Prod::new(a, b)),
-    ))
 }
 
 fn add(g: &mut GoalM<'_>, e: &Expr, report: bool) -> Res<Option<(Expr, Expr)>> {
@@ -236,20 +227,6 @@ fn add(g: &mut GoalM<'_>, e: &Expr, report: bool) -> Res<Option<(Expr, Expr)>> {
         return Ok(None);
     }
     Ok(Some((a.clone(), b.clone())))
-}
-
-/// `isAdd e`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.isAdd", boxed, red_arg(x0, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-pub fn is_add(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
-    Ok(add(g, &e, false)?.is_some())
-}
-
-/// `isMul? e report`: `(k, b)` when `e` is `k * b` on `Int` with `k` a numeral.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.isMul?", boxed, red_arg(x0, x1, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
-pub fn is_mul_q(g: &mut GoalM<'_>, e: Expr, report: bool) -> Res<LOption<Prod<Int, Expr>>> {
-    Ok(LOption::from_option(
-        mul(g, &e, report)?.map(|(k, b)| Prod::new(k, b)),
-    ))
 }
 
 fn mul(g: &mut GoalM<'_>, e: &Expr, report: bool) -> Res<Option<(Int, Expr)>> {
@@ -270,12 +247,6 @@ fn mul(g: &mut GoalM<'_>, e: &Expr, report: bool) -> Res<Option<(Int, Expr)>> {
         return Ok(None);
     };
     Ok(Some((k, b.clone())))
-}
-
-/// `isMul e`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.isMul", boxed, red_arg(x0, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-pub fn is_mul(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
-    Ok(mul(g, &e, false)?.is_some())
 }
 
 /// What a monomial puts in front of a polynomial, or in place of one that's 0.
@@ -306,15 +277,6 @@ fn monomial(g: &mut GoalM<'_>, e: Expr, p_is_zero: bool) -> Res<Monomial> {
     Ok(Monomial::Term(Int::from_i64(1), mk_var(g, e)?))
 }
 
-/// `addMonomial`'s entry.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.addMonomial", boxed)]
-pub fn entry_add_monomial(g: &mut GoalM<'_>, e: Expr, p: LPoly) -> Res<LPoly> {
-    Ok(match monomial(g, e, super::util::poly_is_zero(&p))? {
-        Monomial::Term(k, x) => LPoly::add(k, x, p),
-        Monomial::Number(k) => LPoly::num(k),
-    })
-}
-
 /// `toPoly e`: the linear polynomial of the sum `e`.
 pub fn to_poly(g: &mut GoalM<'_>, mut e: Expr) -> Res<Poly> {
     // (the last term comes first)
@@ -333,12 +295,6 @@ pub fn to_poly(g: &mut GoalM<'_>, mut e: Expr) -> Res<Poly> {
     add_monomial(g, e)?;
     turned.reverse();
     Ok(Poly::new(turned, constant))
-}
-
-/// `toPoly`'s entry.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.toPoly", boxed)]
-pub fn entry_to_poly(g: &mut GoalM<'_>, e: Expr) -> Res<LPoly> {
-    Ok(lean_poly(&to_poly(g, e)?))
 }
 
 /// `isLinearArith e` (private): `toLinearExpr` decomposes `e` (a numeral, `-a`, `a + b`, `a - b`,

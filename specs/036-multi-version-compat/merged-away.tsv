@@ -1,1 +1,25 @@
-before	cf2bd6504a43ce4ac4d74af0ba0cd18b3773a55e
+before	a1804618c63458c0009de372451b5b5939979998
+proofs/AddedNames.lean	-	66a161a316d7	main's proofs/ChangedNames.lean is in its place, with 4.37's functions in its table
+tests/lean/grind/heartbeats_of_calls_by_name.lean	-	b68078ba55e4	tests/unit/grind_heartbeats_of_calls.lean of slean-lean is in its place, which asks official Lean for its counts
+tests/lean/grind/heartbeats_of_each_step.lean	-	3b6e04f1e5d7	tests/unit/grind_heartbeats_of_steps.lean of slean-lean is in its place, which asks official Lean for its counts
+engines/slean-cadical/src/app.rs	-	2701d3ba907e	the crate's root names the bridge now, 4.37's own
+engines/slean-oracle/src/corpora/growth.rs	KNOWN	9ea3e00c556a	the file isn't over the limit any more (perf-db, of 1.27.0's archive)
+ports/slean-lake/src/build/below.rs	trans_import_arts	a25802e09383	the walk is `visit_below` now, which goes by 4.37's level
+ports/slean-lake/src/build/module_imports.rs	build_lean_in	f35c7a26e800	what was kept of the last build is asked for before its files go (spec 043 FR34); 4.37's line stands behind it
+ports/slean-lake/src/build/module_imports.rs	build_lean_in	ee17ec73e879	the pack is put in place with what's written down of the module (spec 043 FR34); the rest is 4.37's
+ports/slean-lean/src/env/parallel_import.rs	start	29b699c2dab9	the states are pieces of the desks' work now, which get 4.37's context
+ports/slean-lean/src/env/parallel_import.rs	start	6b5c4e31d811	the states are pieces of the desks' work now, which get 4.37's context
+ports/slean-lean/src/env/parallel_import.rs	start	687868f3c7ca	the states are pieces of the desks' work now, which get 4.37's context
+ports/slean-lean/src/grind/arith/cutsat/model.rs	last_arg_of	62ddafbdbb8e	an export that nobody uses, gone as on main (spec 006 FR11)
+ports/slean-lean/src/grind/arith/cutsat/model.rs	entry_nat_cast_to_int_q	88f7f78a131c	an export that nobody uses, gone as on main (spec 006 FR11)
+ports/slean-lean/src/grind/arith/cutsat/util.rs	is_cutsat_type	98dba1bdbe0a	an export that nobody uses, gone as on main (spec 006 FR11)
+ports/slean-lean/src/grind/arith/cutsat/util.rs	bare_le	6a0ab8210174	an export that nobody uses, gone as on main (spec 006 FR11)
+ports/slean-lean/src/grind/arith/cutsat/util.rs	bare_dvd	c47c16a5fe1e	an export that nobody uses, gone as on main (spec 006 FR11)
+ports/slean-lean/src/grind/arith/cutsat/util.rs	entry_unsat_pp	b12e6f4fd4e5	an export that nobody uses, gone as on main (spec 006 FR11)
+ports/slean-lean/src/grind/arith/cutsat/util.rs	entry_unsat_pp	77bf69be52e5	an export that nobody uses, gone as on main (spec 006 FR11)
+ports/slean-lean/src/grind/arith/linear/model.rs	get_assignment_q	e2f4819f11d2	an export that nobody uses, gone as on main (spec 006 FR11)
+ports/slean-lean/src/grind/arith/linear/model.rs	entry_to_q_q	76095248d879	an export that nobody uses, gone as on main (spec 006 FR11)
+ports/slean-lean/src/grind/pp.rs	goal_diag_to_message_data	5073bab2ae72	an export that nobody uses, gone as on main (spec 006 FR11)
+ports/slean-lean/src/grind/pp.rs	entry_goal_diag_to_message_data	d0fd08620c6a	an export that nobody uses, gone as on main (spec 006 FR11)
+ports/slean-lean/src/grind/pp.rs	entry_goal_diag_to_message_data	3537469244fe	an export that nobody uses, gone as on main (spec 006 FR11)
+ports/slean-lean/src/grind/pp.rs	entry_goal_diag_to_message_data	7c0aebfd64ae	an export that nobody uses, gone as on main (spec 006 FR11)
