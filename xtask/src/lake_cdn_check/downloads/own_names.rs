@@ -229,8 +229,13 @@ pub(in crate::lake_cdn_check) fn wrong(s: &Setting<'_>) -> Result<Vec<String>, S
 /// `lake update` where the project's Lean is `old`, or stands in no file, and its dependency's `next`, this one, or one that slean has no release for.
 fn updates(tried: &Tried<'_>) -> Result<Vec<String>, String> {
     let mut leans = LEANS.into_iter().filter(|lean| *lean != VERSION);
-    let (Some(old), Some(next)) = (leans.next(), leans.next()) else {
+    let (Some(first), Some(next)) = (leans.next(), leans.next()) else {
         return Err("slean has releases for less than three versions of Lean".to_string());
+    };
+    // (the project's Lean is older than this one, which it goes on to in two of the cases; below the first Lean that slean has releases for: Lean's own before it)
+    let old = match LEANS[0] == VERSION {
+        true => "4.32.0",
+        false => first,
     };
     let dep = tried.dir.join("dep");
     write(
