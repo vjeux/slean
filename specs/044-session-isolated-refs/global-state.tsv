@@ -2328,14 +2328,13 @@ slean-leanobj	print	NAME_X	lazy	immutable	LeanLazy closed term: built once from 
 slean-leanobj	replace	REPLACE_CACHES	thread-local	thread	emptied tables this thread's calls reuse, holding nothing between uses (replace's caches)
 slean-meta-arena	MCtxId::default	NEXT	atomic	process	a counter making metavariable context ids unique
 slean-olean	archive::key_of	SEED	once	immutable	the seed of the process's path keys, drawn once
+slean-olean	archive	AT_IT	atomic	process	how many threads are mapping a file now: whether one more would wait there (spec 017 FR28), never what is read
 slean-olean	archive	MAPPED	atomic	process	how many regions the process has mapped, against the number it may have
 slean-olean	archive::most_mapped	MOST	once	process	how many regions the process may map, read once of /proc/sys/vm/max_map_count
 slean-olean	file	OPENED	lock	process	the versions of the files this process opened last (spec 017 FR2), by file: what one holds is read of the file there now, and a version forgotten gets another number
 slean-olean	file::open	NUMBERS	atomic	process	a counter numbering the versions of files: no two of the process share one
 slean-olean	leantar::lgz	STATS	static	process	debug statistics (feature debug), read only for a log
 slean-olean	leantar::ltar::unpack	WARNED	once	process	warns once per process, for a log
-slean-olean	prevalidate	NEW	once	process	the region files that no earlier process had validated and this one walked or has handed in (spec 017 FR28), by a hash of their paths, and what imports under way have handed in to be validated ahead, each by the walk that did, which takes its own out as it ends: only what's validated ahead goes by it, the record says what's right
-slean-olean	prevalidate	VALIDATOR	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-olean	valid_cache	RECORD	lock	process	the validated files' log writers, whose entries are keyed by file identity
 slean-olean	valid_cache	WALKS	atomic	process	how many of the process's imports walk files now: what they note is written some at a time, all of it by the last one's end
 slean-olean	valid_cache::append	APPEND	lock	process	serializes the validated files' log appends
@@ -2364,8 +2363,8 @@ slean-olean-abi	reader	RECORDED	atomic	process	whether something is recorded of 
 slean-olean-abi	reader::Read::new	READS	atomic	process	a counter numbering the reads of files, so that what is learnt of one is noted at that one
 slean-olean-abi	reader::dep_cache	C	lock	immutable	the last dependency list's views, keyed by its regions, which stay: the same views whatever ran before
 slean-olean-abi	reader::first_changed	CHECKS	atomic	process	a counter that spreads the checks of imports begun together over their files: the same answers whatever ran before
-slean-olean-abi	reader::shared	S	lock	immutable	the regions this process read, by file (spec 011 FR32): a file that holds the same bytes has the same region for every session
-slean-olean-abi	reader::validated	V	lock	immutable	the validated regions by where their bytes are, which stay: the same validation whatever ran before
+slean-olean-abi	reader::shared	S	static	immutable	the regions this process read, by file (spec 011 FR32): a file that holds the same bytes has the same region for every session
+slean-olean-abi	reader::validated	V	static	immutable	the validated regions by where their bytes are, which stay: the same validation whatever ran before
 slean-olean-abi	validate	LAST	thread-local	thread	a buffer that this thread's walks of files read into, holding nothing between uses
 slean-oracle	corpus::cmd_dir	PRUNED	once	subprocess-only	prunes the oracle's command directory once, in the oracle's own process (a test tool; no session runs there)
 slean-oracle	modules::the_reference_writes_it_too	ASKED	lock	subprocess-only	how many modules this run asked stock Lean again for, in the oracle's own process (a test tool; no session runs there)

@@ -1,27 +1,16 @@
-//! spec 044 FR22: what an import knows of the files it reads: the names in the directories of its
-//! modules (whether a module's loose parts or its own pack exist), the identities and headers of
-//! the module and package packs, the package packs of a search-path directory. An import asks the
-//! file system once and shares the answer with its other threads, and with the imports of other
-//! sessions that began before it was asked (unless they have taken a file since that was seen later: [`is_too_early`]). Before this, every session of a lake worker read the
-//! headers, listings and metadata of its whole import closure again, on each thread its import
-//! ran on: about 16,000 `statx` and 7,700 `open`s for a Mathlib module (Dec 19), and with many
-//! sessions in one process the file system's locks turned them into its system time.
+//! spec 044 FR22: what an import knows of the files it reads: the names in the directories of its modules (whether a module's loose parts or its own pack exist), the
+//! identities and headers of the module and package packs, the package packs of a search-path directory. An import asks the file system once, and shares the answer with its other
+//! threads and with the imports of other sessions that began before it was asked (unless they have taken a file since that was seen later: [`is_too_early`]). (Each session of a lake
+//! worker once asked for all of it by itself: 16,000 `statx` and 7,700 `open`s for a module of Mathlib.)
 //!
-//! An import reads files that are complete when it starts (Lake builds a module after the modules
-//! it imports), so what it saw holds while it runs. The next import asks again, everything: each
-//! directory listed, each file's identity taken. (A directory's identity once answered for its
-//! listing and for its files' identities, for every later import of the process. A file rewritten in
-//! place changes no directory, and one renamed in within the tick of the clock the listing was made
-//! in leaves its time as it was: a process went on with the modules there before, Dec 21.) A pack is
-//! kept while its file is the same version ([`pack`]). Under a
-//! search-path directory, a directory its parent lacks is not asked of the file system at all: one
-//! listing of an installed package's `lib/lean`, holding only its package pack, answers for every
-//! module of it. A thread outside any import asks every time.
+//! An import reads files that are complete when it starts (Lake builds a module after the modules it imports), so what it saw holds while it runs. Where it matters that a build
+//! puts others there meanwhile, it begins once more ([`begin_again`]). The next import asks again, everything: each directory listed, each file's identity taken. A pack is kept while
+//! its file is the same version ([`pack`]). Under a search-path directory, a directory its parent lacks is not asked of the file system at all: one listing of an installed package's
+//! `lib/lean`, holding only its package pack, answers for every module of it. A thread outside any import asks every time.
 //!
-//! What a file's import saw stays for the parts of its modules that are read later (code, proofs,
-//! the entries of an extension): they must be those of the files it read. It answers nothing else:
-//! a program running in the file, or in its import (`initialize`), that asks the search path for a
-//! module gets what is there then ([`now`]), as Lean's does, a module it has just built included.
+//! What a file's import saw stays for the parts of its modules that are read later (code, proofs, the entries of an extension): they must be those of the files it read. It answers
+//! nothing else: a program running in the file, or in its import (`initialize`), that asks the search path for a module gets what is there then ([`now`]), as Lean's does, a module it
+//! has just built included.
 
 use slean_base::file::FileId;
 use slean_base::hash::table::FxHashSet;
@@ -91,12 +80,21 @@ pub fn begin_import_in(roots: Vec<PathBuf>) {
         .flat_map(|r| [setups(&r), Some(r)])
         .flatten()
         .collect();
+    begins(|_| Arc::new(roots));
+}
+
+/// The import that the calling thread works for begins once more, in the same directories: nothing counts that was asked of the files so far.
+pub(crate) fn begin_again() {
+    begins(|roots| roots.clone());
+}
+
+fn begins(roots: impl FnOnce(&Arc<Vec<PathBuf>>) -> Arc<Vec<PathBuf>>) {
     IMPORTS.with(|i| {
         let mut r = i.roots.lock().unwrap_or_else(|e| e.into_inner());
         // (counted under the lock: of two threads' imports begun at once, the later one's stays)
         let n = IMPORT_CLOCK.fetch_add(1, Ordering::AcqRel) + 1;
         i.since.store(n, Ordering::Release);
-        *r = (n, Arc::new(roots));
+        *r = (n, roots(&r.1));
     });
 }
 

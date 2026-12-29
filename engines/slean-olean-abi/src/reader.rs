@@ -11,10 +11,12 @@ use crate::validate::{Dep, Policy, Starts, object_starts, validate, validate_fil
 use slean_base::file::FileId;
 use slean_base::names::Name;
 use slean_base::part::Part;
+use slean_base::shares::Shares;
 use slean_base::sync::OnceLock;
 use slean_olean::file::Told;
 use slean_rt::lean::*;
 use slean_rt::turns::{Turn, Turns};
+use std::collections::hash_map::Entry;
 #[cfg(unix)]
 use std::ffi::CString;
 #[cfg(unix)]
@@ -123,6 +125,10 @@ struct Read {
     /// What the file's identity told of its later changes, asked before its bytes were read. `None`: it
     /// wasn't ([`told_if_needed`]).
     told: Option<Told>,
+    /// Whether the file had last been changed before the step of the clock in which it was read: then each version that comes to its place later has another identity.
+    is_dated: bool,
+    /// [`slean_olean::file::is_told_by_path`]
+    is_told_by_path: bool,
     /// The digest of the region's bytes, where one is taken: that tells where its identity doesn't tell all.
     digest: Option<std::sync::Arc<Digest>>,
     /// Which of the process's reads it is.
@@ -324,6 +330,14 @@ pub fn reading_for<R>(since: u64, mut walk: impl FnMut() -> R) -> R {
     walk()
 }
 
+/// Runs `f`, which reads files on this thread for the import that began at `since` of the [`IMPORT_CLOCK`]: once, where [`reading_for`] may run it twice. A file that has to be
+/// asked by its bytes is asked as it's read.
+pub fn reading_once<R>(since: u64, f: impl FnOnce() -> R) -> R {
+    let _import = ReadsFor::new(since);
+    let _outer = slean_base::scoped::replace(&LATER, None);
+    f()
+}
+
 /// Whether the walk that this thread makes is an import's first, for one that has come again to a module that
 /// it is in the middle of: it goes no further there, and another walk follows. (What one version of a
 /// module's file imports, and what is guessed of another's, can lead round where no version does.) The
@@ -334,12 +348,18 @@ pub fn going_round() -> bool {
 
 impl Read {
     /// Of `source`, which told `told`, with the digest `digest` of its bytes.
-    fn new(source: Source, told: Option<Told>, digest: Option<std::sync::Arc<Digest>>) -> Read {
+    fn new(
+        source: Source,
+        (told, is_dated, is_told_by_path): (Option<Told>, bool, bool),
+        digest: Option<std::sync::Arc<Digest>>,
+    ) -> Read {
         static READS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let nth = READS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         Read {
             source,
             told,
+            is_dated,
+            is_told_by_path,
             digest,
             nth,
         }
@@ -364,16 +384,8 @@ impl Read {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WentBy {
     pub is_module: bool,
-    pub imports: Vec<Imported>,
-}
-
-/// One import of a module, as its `ModuleData` holds it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Imported {
-    pub module: Name,
-    pub import_all: bool,
-    pub is_exported: bool,
-    pub is_meta: bool,
+    /// Each with whether it's by `import all`, `public import` and `meta import`.
+    pub imports: Vec<(Name, [bool; 3])>,
 }
 
 /// spec 017 FR27: what the file `path` says that an import's walk has read, `made` of the region's root, where the region
@@ -389,17 +401,15 @@ pub fn gone_by(
     made: impl FnOnce(&lean_obj::Obj) -> WentBy,
 ) -> std::sync::Arc<WentBy> {
     let key = slean_olean::archive::path_key(path.as_bytes());
-    let table = || shared().read().unwrap_or_else(|e| e.into_inner());
     let left = LATER.with_borrow(|l| {
         let l = l.as_ref()?;
         l.at.get(&(key, root)).map(|&i| l.files[i].clone())
     });
     if let Some(file) = left {
-        let guess = {
-            let t = table();
-            let r = t.get(&key).filter(|r| r.root == root);
-            r.and_then(|r| r.went_by.get().cloned())
-        };
+        let guess = shared().look(&key, |r| {
+            r.filter(|r| r.root == root)
+                .and_then(|r| r.went_by.get().cloned())
+        });
         if let Some(guess) = guess {
             return guess;
         }
@@ -414,9 +424,10 @@ pub fn gone_by(
     let at = root as *mut lean_object;
     // SAFETY: a region's root, which stays (spec 003 FR17), its bytes a valid region's when it was asked.
     let says = std::sync::Arc::new(made(unsafe { lean_obj::ffi::borrow(&at) }));
-    if let Some(r) = table().get(&key).filter(|r| r.root == root) {
-        let _ = r.went_by.set(says.clone());
-    }
+    shared().look(&key, |r| {
+        r.filter(|r| r.root == root)
+            .map(|r| r.went_by.set(says.clone()))
+    });
     says
 }
 
@@ -455,14 +466,10 @@ impl SharedRegion {
     }
 }
 
-/// The latest region of each file ([`slean_olean::archive::path_key`] of its path), read by every
-/// read of an import's walk under a shared lock (a mutex, taken twice a read, was the walk's
-/// contended lock: perf-daemon's cold cone profile, Dec 19).
-type SharedRegions = slean_base::hash::table::FxHashMap<u128, SharedRegion>;
-
-fn shared() -> &'static slean_base::sync::RwLock<SharedRegions> {
-    static S: OnceLock<slean_base::sync::RwLock<SharedRegions>> = OnceLock::new();
-    S.get_or_init(Default::default)
+/// The latest region of each file, by the [`slean_olean::archive::path_key`] of its path. (Read by each read of a file, and many threads read an import's.)
+fn shared() -> &'static Shares<u128, SharedRegion> {
+    static S: Shares<u128, SharedRegion> = Shares::new();
+    &S
 }
 
 /// How many reads a region an earlier read loaded served (spec 011 FR32).
@@ -561,11 +568,10 @@ fn leave(path: &str, key: u128, root: usize, read: &Read, compare: bool) -> bool
 /// validated or fixed up again (a second fixup of the bytes the first one fixed would corrupt them). So an
 /// address in a region stands for one content for the process's life, whatever is kept by it.
 fn shared_read(path: &str, key: u128, deps: &[RegionView]) -> Option<Loaded> {
-    let (read, loaded, known, seen) = {
-        let t = shared().read().unwrap_or_else(|e| e.into_inner());
-        let r = t.get(&key).filter(|r| r.is_of(deps))?;
-        (r.read.clone(), r.loaded(), r.found_the_same(), r.seen)
-    };
+    let (read, loaded, known, seen) = shared().look(&key, |r| {
+        let r = r.filter(|r| r.is_of(deps))?;
+        Some((r.read.clone(), r.loaded(), r.found_the_same(), r.seen))
+    })?;
     let leave = |compare| leave(path, key, loaded.root as usize, &read, compare);
     // (the file is asked outside the table's lock)
     let same = if known {
@@ -620,11 +626,9 @@ pub fn first_changed(
     let mut by_digest = Vec::new();
     for (i, (path, root)) in regions.iter().enumerate() {
         let key = slean_olean::archive::path_key(path.as_bytes());
-        let latest = {
-            let t = shared().read().unwrap_or_else(|e| e.into_inner());
-            t.get(&key)
-                .map(|r| (r.read.clone(), r.root == *root, r.found_the_same()))
-        };
+        let latest = shared().look(&key, |r| {
+            r.map(|r| (r.read.clone(), r.root == *root, r.found_the_same()))
+        });
         let same = match latest {
             None => other(i),
             Some((r, ..)) if matches!(r.source, Source::Bytes(_)) => other(i),
@@ -668,16 +672,40 @@ pub fn first_changed(
 /// had read since: what was found out of the old bytes was kept, and recorded, as of the new. And an import's region was of no
 /// known file any more once the process had read the same file again: a file that nobody had touched counted as changed.)
 pub fn identity_of(path: &str, root: usize) -> Option<Option<(FileId, Option<Told>)>> {
+    of_file(path, root, |id, read| (id, read.told))
+}
+
+/// Whether `path` leads to the file that the region of root `root` was read from, asked of the file system now. No, too, where nobody can say so: two versions can come within one step of the
+/// clock, and the second one get the number of the first, which is gone by then. `None`: it was read from no file ([`identity_of`]).
+pub fn is_still_at(path: &str, root: usize) -> Option<bool> {
+    let its = of_file(path, root, |id, read| {
+        // (or its bytes were found the same by a later import, which asked that before: `same_digest`)
+        let is_dated = read.is_dated || read.told.is_some_and(Told::lasts);
+        (id, is_dated, read.is_told_by_path)
+    })?;
+    Some(its.is_some_and(|(id, is_dated, is_told_by_path)| {
+        let opened = || std::fs::File::open(path).and_then(|file| file.metadata());
+        let now = match is_told_by_path {
+            true => FileId::at(path.as_ref(), true),
+            false => opened().ok().map(|md| FileId::of(&md)),
+        };
+        is_dated && now == Some(id)
+    }))
+}
+
+/// [`identity_of`], with `f` of the file's identity and of what was read.
+fn of_file<T>(path: &str, root: usize, f: impl FnOnce(FileId, &Read) -> T) -> Option<Option<T>> {
     let key = slean_olean::archive::path_key(path.as_bytes());
-    let t = shared().read().unwrap_or_else(|e| e.into_inner());
-    let r = t.get(&key)?;
-    let Some(read) = r.read_into(root) else {
-        return matches!(r.read.source, Source::File(_)).then_some(None);
-    };
-    match read.source {
-        Source::File(id) => Some(Some((id, read.told))),
-        Source::Bytes(_) => None,
-    }
+    shared().look(&key, |r| {
+        let r = r?;
+        let Some(read) = r.read_into(root) else {
+            return matches!(r.read.source, Source::File(_)).then_some(None);
+        };
+        match read.source {
+            Source::File(id) => Some(Some(f(id, read))),
+            Source::Bytes(_) => None,
+        }
+    })
 }
 
 /// The packs that regions were made from whose paths name no file ([`pack_of`]), by the regions' roots. (In shares, spec 010 FR117: whoever writes a module asks for each region of
@@ -717,11 +745,8 @@ pub fn told_identity(path: &str, root: usize) -> Option<FileId> {
 /// its base address.)
 pub fn bytes_of(path: &str, root: usize) -> Option<[u8; 32]> {
     let id = file_of(path, root)?;
-    let read = {
-        let t = shared().read().unwrap_or_else(|e| e.into_inner());
-        let r = t.get(&slean_olean::archive::path_key(path.as_bytes()))?;
-        r.read_into(root)?.clone()
-    };
+    let key = slean_olean::archive::path_key(path.as_bytes());
+    let read = shared().look(&key, |r| r?.read_into(root).cloned())?;
     let taken = read.digest.is_some().then(|| read.take_digest()).flatten();
     taken.or_else(|| crate::valid_cache::digest_file(path, &id))
 }
@@ -766,10 +791,11 @@ fn same_identity(path: &str, key: u128, read: &Read) -> Option<bool> {
 
 /// Notes that the file of key `key`, asked from `at` of the [`IMPORT_CLOCK`] on, is as the read `read` had it.
 fn found_the_same(key: u128, read: &Read, at: u64) {
-    let t = shared().read().unwrap_or_else(|e| e.into_inner());
-    if let Some(r) = t.get(&key).filter(|r| r.read.nth == read.nth) {
-        r.same_at.fetch_max(at, std::sync::atomic::Ordering::AcqRel);
-    }
+    shared().look(&key, |r| {
+        if let Some(r) = r.filter(|r| r.read.nth == read.nth) {
+            r.same_at.fetch_max(at, std::sync::atomic::Ordering::AcqRel);
+        }
+    });
 }
 
 /// spec 011 FR32: whether the file `path`, of key `key`, holds the bytes it held at the read `read`: all of
@@ -796,10 +822,13 @@ fn same_digest(path: &str, key: u128, read: &Read) -> bool {
     found_the_same(key, read, at);
     // (by its identity from now on, once that tells)
     if read.told != Some(told) {
-        let mut t = shared().write().unwrap_or_else(|e| e.into_inner());
-        if let Some(r) = t.get_mut(&key).filter(|r| r.read.nth == read.nth) {
-            r.read.told = Some(told);
-        }
+        shared().change(key, |r| {
+            if let Entry::Occupied(mut r) = r
+                && r.get().read.nth == read.nth
+            {
+                r.get_mut().read.told = Some(told);
+            }
+        });
     }
     true
 }
@@ -823,18 +852,20 @@ fn shared_note(key: u128, at: u64, read: Read, deps: &[RegionView], loaded: &Loa
         sealed: loaded.sealed.clone(),
         earlier: Vec::new(),
     };
-    let mut t = shared().write().unwrap_or_else(|e| e.into_inner());
-    let Some(was) = t.insert(key, region) else {
-        return;
-    };
-    let mut earlier = was.earlier;
-    if matches!(was.read.source, Source::File(_)) {
-        let (root, read) = (was.root, was.read);
-        earlier.push(Earlier { root, read });
-    }
-    if let Some(now) = t.get_mut(&key) {
-        now.earlier = earlier;
-    }
+    shared().change(key, |place| match place {
+        Entry::Vacant(place) => {
+            place.insert(region);
+        }
+        Entry::Occupied(mut now) => {
+            let was = now.insert(region);
+            let mut earlier = was.earlier;
+            if matches!(was.read.source, Source::File(_)) {
+                let (root, read) = (was.root, was.read);
+                earlier.push(Earlier { root, read });
+            }
+            now.get_mut().earlier = earlier;
+        }
+    });
 }
 
 /// Where a region's bytes lie.
@@ -956,6 +987,7 @@ pub unsafe fn read_file_with(
     // the walk was through. (At the last it's walked where it's mapped, whatever becomes of it.)
     slean_base::toolchain::note_another_s_module(path.as_ref());
     let fresh = |last: bool| -> Result<Option<(Loaded, Read)>, String> {
+        let step = slean_olean::file::clock_step();
         #[cfg(unix)]
         let (file, file_id, told, size, header, buffer, lies, head, began) = {
             let cpath = CString::new(path)
@@ -1085,10 +1117,7 @@ pub unsafe fn read_file_with(
             && LATER.with_borrow(Option::is_some)
             && told.is_none_or(Told::lasts)
             && crate::valid_cache::known(&file_id, Policy::DATA)
-            && !shared()
-                .read()
-                .unwrap_or_else(|e| e.into_inner())
-                .contains_key(&key);
+            && shared().look(&key, |r| r.is_none());
         let bytes = Bytes {
             at: buffer as usize,
             size,
@@ -1102,7 +1131,9 @@ pub unsafe fn read_file_with(
             return Ok(None);
         }
         let digested = wanted.then(|| Digest::new(digest, bytes));
-        let read = Read::new(Source::File(file_id), told, digested);
+        let is_told_by_path = slean_olean::file::is_told_by_path(&file);
+        let of_later = (told, file_id.changed_before(step), is_told_by_path);
+        let read = Read::new(Source::File(file_id), of_later, digested);
         // (at the last try, one that changed under each read is known by no identity: it's walked, spec 017
         // FR22, and nothing is recorded of it)
         let id = (digest != Some(None)).then_some(file_id);
@@ -1165,13 +1196,11 @@ pub unsafe fn read_bytes_with(
     let source = shareable.then(|| Source::Bytes(slean_base::hash::digest(bytes)));
     let key = slean_olean::archive::path_key(path.as_bytes());
     if let Some(source) = source {
-        let t = shared().read().unwrap_or_else(|e| e.into_inner());
-        if let Some(r) = t
-            .get(&key)
-            .filter(|r| r.read.source == source && r.is_of(&deps))
-        {
+        let its = |r: &&SharedRegion| r.read.source == source && r.is_of(&deps);
+        let known = shared().look(&key, |r| r.filter(its).map(SharedRegion::loaded));
+        if let Some(loaded) = known {
             SHARED_READS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            return Ok(r.loaded());
+            return Ok(loaded);
         }
     }
     let dep_views = deps.clone();
@@ -1192,7 +1221,7 @@ pub unsafe fn read_bytes_with(
         )?;
         let loaded = loaded.expect("no file that could change");
         if let Some(source) = source {
-            let read = Read::new(source, Some(Told::All), None);
+            let read = Read::new(source, (Some(Told::All), true, true), None);
             shared_note(key, 0, read, &dep_views, &loaded);
         }
         Ok(loaded)
@@ -1320,10 +1349,7 @@ fn dep_views(deps: &[RegionView]) -> Result<std::sync::Arc<Vec<Dep>>, String> {
     {
         return Ok(v.clone());
     }
-    let records: Vec<Option<Validated>> = {
-        let v = validated().lock().unwrap();
-        deps.iter().map(|d| v.get(&d.begin).cloned()).collect()
-    };
+    let records = deps.iter().map(|d| validated().get(&d.begin));
     let mut views = Vec::with_capacity(deps.len());
     for (d, rec) in deps.iter().zip(records) {
         let Some(r) = rec else {
@@ -1360,21 +1386,20 @@ fn starts_of(key: usize, r: &Validated) -> Result<Option<std::sync::Arc<Starts>>
             let s = std::sync::Arc::new(
                 object_starts(data, r.data_base, r.policy).map_err(|e| e.to_string())?,
             );
-            if let Some(v) = validated().lock().unwrap().get_mut(&key) {
-                v.starts = StartsOf::Walked(s.clone());
-            }
+            validated().change(key, |r| {
+                if let Entry::Occupied(mut r) = r {
+                    r.get_mut().starts = StartsOf::Walked(s.clone());
+                }
+            });
             Ok(Some(s))
         }
     }
 }
 
 /// The validated regions, by where their bytes are (`RegionView::begin`), which stay.
-fn validated()
--> &'static slean_base::sync::Mutex<slean_base::hash::table::FxHashMap<usize, Validated>> {
-    static V: OnceLock<
-        slean_base::sync::Mutex<slean_base::hash::table::FxHashMap<usize, Validated>>,
-    > = OnceLock::new();
-    V.get_or_init(Default::default)
+fn validated() -> &'static Shares<usize, Validated> {
+    static V: Shares<usize, Validated> = Shares::new();
+    &V
 }
 
 /// How far each library has moved since a region with closures was saved, by its address then: from the library table,
@@ -1522,14 +1547,7 @@ unsafe fn finish(
         }
         _ => crate::valid_cache::Seen::New,
     };
-    let mut seen = check();
-    // spec 017 FR28: a file a worker is validating ahead is waited for rather than walked twice.
-    if seen != crate::valid_cache::Seen::Known
-        && !policy.allow_code
-        && slean_olean::prevalidate::before_walk(path)
-    {
-        seen = check();
-    }
+    let seen = check();
     let cached = seen == crate::valid_cache::Seen::Known;
     let starts = if policy.allow_code {
         // A sealed snapshot (spec 017 FR22): its seal vouches for its bytes, and no region is read
@@ -1595,15 +1613,6 @@ unsafe fn finish(
     let at_base =
         r.begin as usize == r.base && r.deps.iter().all(|d| d.begin == d.base_addr) && !r.pack_refs;
     note_read(at_base, matches!(starts, StartsOf::Walked(_)));
-    // spec 017 FR28: (one that's walked for its digest alone was validated before, and so was what its module imports)
-    if matches!(starts, StartsOf::Walked(_))
-        && !id
-            .as_ref()
-            .is_some_and(|i| crate::valid_cache::known(i, Policy::DATA))
-    {
-        slean_olean::prevalidate::set_validator(parts_validate);
-        slean_olean::prevalidate::is_new(path);
-    }
     // spec 003 FR32: the reader writes what it fixes, and Lean's code a snapshot's `IO.Ref`s. Nothing else writes into a
     // region. (A file's mapping isn't writable before that, a copy is.)
     let fixed = !at_base || lib_relocs.iter().any(|l| l.1 != 0);
@@ -1627,7 +1636,7 @@ unsafe fn finish(
             {
                 return fail(slean_base::mem::why_not_mapped(&e));
             }
-            validated().lock().unwrap().insert(
+            validated().insert(
                 buffer as usize,
                 Validated {
                     data_base,
@@ -2147,8 +2156,7 @@ mod tests {
                 (by, text_at(root), root)
             };
             let digested = || {
-                let t = shared().read().unwrap();
-                let digest = t[&key].read.digest.clone();
+                let digest = shared().look(&key, |r| r.unwrap().read.digest.clone());
                 digest.is_none_or(|d| d.of.get().is_some())
             };
 
@@ -2192,7 +2200,7 @@ mod tests {
             assert_eq!((by_x, walks), (true, 2), "in {dir:?}");
             // damaged: none of its bytes is read before they are compared
             assert_eq!(text_at(read().root as usize), "x");
-            shared().write().unwrap().remove(&key);
+            shared().remove(&key);
             assert_eq!(text_at(read().root as usize), "x");
             map[HEADER_SIZE..].fill(0x12);
             let refused = reading_for(an_import(), || {
@@ -2510,10 +2518,14 @@ mod tests {
         // The file has the identity it had, which told little then; the digest of `was` was taken, if any.
         let unseen = |was: Option<&[u8]>| {
             let now = Source::File(slean_base::observe::file_id(&path).unwrap());
-            let mut t = shared().write().unwrap();
-            let r = &mut t.get_mut(&key).expect("read before").read;
-            (r.source, r.told) = (now, Some(Told::Most));
-            r.digest = was.map(|b| taken(slean_base::hash::digest(b)));
+            let was = was.map(|b| taken(slean_base::hash::digest(b)));
+            shared().change(key, |r| {
+                let Entry::Occupied(mut r) = r else {
+                    panic!("read before");
+                };
+                let r = &mut r.get_mut().read;
+                (r.source, r.told, r.digest) = (now, Some(Told::Most), was);
+            });
         };
         let (x, y) = (region(b"x"), region(b"y"));
 
@@ -2587,9 +2599,13 @@ mod tests {
             // SAFETY: regions of the test's own.
             let l = unsafe { read_file_with(&path, vec![], Policy::DATA) };
             let root = l.unwrap().root as usize;
-            let mut t = shared().write().unwrap();
-            let r = &mut t.get_mut(&key).expect("just read").read;
-            (r.told, r.digest) = (None, None);
+            shared().change(key, |r| {
+                let Entry::Occupied(mut r) = r else {
+                    panic!("just read");
+                };
+                let r = &mut r.get_mut().read;
+                (r.told, r.digest) = (None, None);
+            });
             root
         };
         let now = || slean_base::observe::file_id(&path).unwrap();
@@ -2619,6 +2635,57 @@ mod tests {
         assert_eq!(bytes_of(&path, third), digest(&y));
         assert_eq!([known(0), told_identity(&path, first)], [None; 2]);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// spec 017 FR28: whether a region's file is there still. No, where it was put there within the step of the clock in which it was read: the next one can have its time, and its number, too.
+    /// No, where another one is there by now, or none. (On a disk and on tmpfs, where the file is opened for it.)
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn a_file_is_there_still_only_where_no_later_one_looks_like_it() {
+        use slean_olean::file::clock_step;
+        let its = format!("slean-there-still-{}", std::process::id());
+        for dir in [std::env::temp_dir(), "/dev/shm".into()] {
+            if !dir.is_dir() {
+                continue;
+            }
+            let dir = dir.join(&its);
+            std::fs::create_dir_all(&dir).unwrap();
+            let (path, next) = (dir.join("M.olean"), dir.join("next"));
+            let put = |text: &'static [u8]| {
+                std::fs::write(&next, region_of(text, 0x2800_0000)).unwrap();
+                std::fs::rename(&next, &path).unwrap();
+            };
+            let path = path.to_str().unwrap();
+            // (as an import that begins now)
+            let read = || {
+                // SAFETY: regions of the test's own.
+                let l = || unsafe { read_file_with(path, vec![], Policy::DATA) };
+                reading_once(an_import(), l).unwrap().root as usize
+            };
+            let within_a_step = |text| {
+                let step = clock_step();
+                put(text);
+                let root = read();
+                (clock_step() == step).then_some(root)
+            };
+            let mut texts = [b"x", b"y"].into_iter().cycle();
+            let root = texts.find_map(|text| within_a_step(text)).unwrap();
+            assert_eq!(is_still_at(path, root), Some(false));
+            put(b"z");
+            // (that step comes late now and then, and a change can have a finer time than the steps)
+            let id = FileId::at(path.as_ref(), true).unwrap();
+            while !id.changed_before(clock_step()) {
+                std::thread::yield_now();
+            }
+            let root = read();
+            assert_eq!(is_still_at(path, root), Some(true));
+            put(b"w");
+            assert_eq!(is_still_at(path, root), Some(false));
+            std::fs::remove_file(path).unwrap();
+            assert_eq!(is_still_at(path, root), Some(false));
+            assert_eq!(is_still_at(next.to_str().unwrap(), root), None);
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
     }
 
     /// spec 011 FR32: two regions of a file that was changed between their reads, and kept its identity (a store through a mapping, which
@@ -2764,7 +2831,13 @@ mod tests {
         let id = slean_base::observe::file_id(&path).unwrap();
         let key = slean_olean::archive::path_key(path.as_bytes());
         let of = crate::valid_cache::digest_file(path, &id).unwrap();
-        let read = |of| Read::new(Source::File(id), Some(Told::Most), Some(taken(of)));
+        let read = |of| {
+            Read::new(
+                Source::File(id),
+                (Some(Told::Most), true, true),
+                Some(taken(of)),
+            )
+        };
         let loaded = Loaded {
             root: std::ptr::null_mut(),
             buffer: std::ptr::null_mut(),
@@ -2786,11 +2859,12 @@ mod tests {
         assert!(same_for(at - 1) && same_for(at) && !same_for(at + 1) && !same_for(0));
         found_the_same(key, &its, at);
         let known_to = |import| {
-            let t = shared().read().unwrap();
-            reading_for(import, || t.get(&key).unwrap().found_the_same())
+            reading_for(import, || {
+                shared().look(&key, |r| r.unwrap().found_the_same())
+            })
         };
         assert!(known_to(at - 1) && known_to(at) && !known_to(at + 1) && !known_to(0));
-        shared().write().unwrap().remove(&key);
+        shared().remove(&key);
     }
 
     /// `bytes` read as a region file's (`read_bytes_with`, nothing recorded), under `policy`: the

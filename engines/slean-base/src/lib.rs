@@ -10,6 +10,8 @@
 
 /// spec 027 FR81: the sequences of variables of `grind`'s solver for associative operators.
 pub mod ac;
+/// spec 017 FR28: things that are made ahead of whoever needs them.
+pub mod ahead;
 /// spec 031 FR141: what another program answers that slean asks something.
 pub mod asked;
 /// spec 002 FR40: where Lean's `Std.HashMap` keeps an entry.

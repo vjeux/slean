@@ -7,9 +7,7 @@
 #![allow(unsafe_code)]
 
 use crate::archive::{ReadOnlyMap, map_file};
-#[cfg(target_os = "linux")]
-use slean_base::file::Time;
-use slean_base::file::{FileId, Place};
+use slean_base::file::{FileId, Place, Time};
 use slean_base::sync::{Arc, Mutex, RwLock, Weak};
 use std::collections::HashMap;
 use std::io;
@@ -426,17 +424,50 @@ fn leases_tell(fd: RawFd) -> bool {
     matches!(kind, Some(EXT | XFS | BTRFS))
 }
 
-/// The present step (seconds, nanoseconds) of the clock Linux dates changes by, which moves once a
-/// tick.
-#[cfg(target_os = "linux")]
-fn clock_step() -> Time {
-    let mut t = libc::timespec {
-        tv_sec: 0,
-        tv_nsec: 0,
-    };
-    // SAFETY: `t` is the calling thread's, written by the call; as it was made, if that fails.
-    unsafe { libc::clock_gettime(libc::CLOCK_REALTIME_COARSE, &mut t) };
-    (t.tv_sec as i64, t.tv_nsec as u32)
+/// The present step (seconds, nanoseconds) of the clock that a file's changes are dated by, which on Linux moves once a tick. Whatever is changed from now on has this time or a later one, so a
+/// file that last changed before it ([`FileId::changed_before`]) has another identity after its next change.
+pub fn clock_step() -> Time {
+    #[cfg(target_os = "linux")]
+    {
+        let mut t = libc::timespec {
+            tv_sec: 0,
+            tv_nsec: 0,
+        };
+        // SAFETY: `t` is the calling thread's, written by the call; as it was made, if that fails.
+        unsafe { libc::clock_gettime(libc::CLOCK_REALTIME_COARSE, &mut t) };
+        (t.tv_sec as i64, t.tv_nsec as u32)
+    }
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::Foundation::FILETIME;
+        use windows_sys::Win32::System::SystemInformation::GetSystemTimeAsFileTime;
+        let mut t = FILETIME {
+            dwLowDateTime: 0,
+            dwHighDateTime: 0,
+        };
+        // SAFETY: `t` is the calling thread's, written by the call.
+        unsafe { GetSystemTimeAsFileTime(&mut t) };
+        // (100 ns each, since 1601)
+        let t = u64::from(t.dwHighDateTime) << 32 | u64::from(t.dwLowDateTime);
+        let (seconds, rest) = (t / 10_000_000, t % 10_000_000);
+        (seconds as i64 - 11_644_473_600, rest as u32 * 100)
+    }
+    #[cfg(not(any(target_os = "linux", windows)))]
+    slean_base::file::time_of(std::time::SystemTime::now())
+}
+
+/// Whether whoever asks for the identity of the open file `file` by its path is told of every change until then, another machine's, too: on a file system that's this machine's alone. (NFS
+/// answers by what it heard seconds ago, and asks its server where the file is opened.)
+pub fn is_told_by_path(file: &std::fs::File) -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        leases_tell(file.as_raw_fd())
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = file;
+        false
+    }
 }
 
 /// Whether nobody can write the file that `file`, open for reading, is of: the kernel grants a read

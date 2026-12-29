@@ -216,10 +216,15 @@ impl FileId {
     /// Whether the file last changed before the step `now` of the clock that dates its changes: the next one has
     /// another time.
     pub fn changed_before(&self, now: Time) -> bool {
-        match self.changed.1 {
+        // (Windows says when it was made and when it was modified)
+        let last = match cfg!(unix) {
+            true => self.changed,
+            false => self.modified.max(self.changed),
+        };
+        match last.1 {
             // (a file system may keep whole seconds)
-            0 => now.0 > self.changed.0,
-            _ => now > self.changed,
+            0 => now.0 > last.0,
+            _ => now > last,
         }
     }
 }

@@ -1441,9 +1441,14 @@ pub(crate) fn find(m: &Name) -> Result<(PathBuf, Option<Found>), IoError> {
 /// The module `m`, whose first `.olean` file would be `olean`.
 pub(crate) fn find_at(olean: FilePath, m: &Name) -> Result<(PathBuf, Option<Found>), IoError> {
     let olean = PathBuf::from(olean.to_string().as_str());
-    let m = &lean_types::names::kept(m);
-    let Some(dir) = slean_base::modname::dir_of(&olean, m) else {
-        return Ok((olean, None));
+    let found = module_at(&olean, &lean_types::names::kept(m))?;
+    Ok((olean, found))
+}
+
+/// Where it is, if it's there.
+pub(crate) fn module_at(olean: &Path, m: &names::Name) -> Result<Option<Found>, IoError> {
+    let Some(dir) = slean_base::modname::dir_of(olean, m) else {
+        return Ok(None);
     };
     let mut found = module_in(&crate::env::fs_view::Import, dir, m).map_err(unread_package)?;
     if found.is_none() {
@@ -1451,7 +1456,7 @@ pub(crate) fn find_at(olean: FilePath, m: &Name) -> Result<(PathBuf, Option<Foun
         found = module_in(&Now, dir, m).map_err(unread_package)?;
         slean_olean_abi::reader::takes(slean_olean_abi::reader::saw_a_file());
     }
-    Ok((olean, found))
+    Ok(found)
 }
 
 /// Whether the file at `path` is a pack: a module's, a package's, or another slean's.

@@ -21,21 +21,21 @@ the later one does (`given_again`), whoever asked, and in whichever order.
 | `Answer.seen`, `Answer.numbered` | `engines/slean-olean-abi/src/reader.rs` `saw_a_file` | `72c3404b` |
 | `Took.takes` | `engines/slean-olean-abi/src/reader.rs` `takes` | `065dbd26` |
 | `Took.isTooEarly` | `engines/slean-olean-abi/src/reader.rs` `is_too_early` | `40a57165` |
-| `Takes`, of a module's own files; `Answer`: asked again, and the same | `engines/slean-olean-abi/src/reader.rs` `shared_read` | `2e54f6c1` |
-| `Answer`: read now, and nobody had this version before | `engines/slean-olean-abi/src/reader.rs` `shared_note` | `17d72032` |
+| `Takes`, of a module's own files; `Answer`: asked again, and the same | `engines/slean-olean-abi/src/reader.rs` `shared_read` | `9d05fb30` |
+| `Answer`: read now, and nobody had this version before | `engines/slean-olean-abi/src/reader.rs` `shared_note` | `119e53c1` |
 | `since ≤ asked`, and `Took.isTooEarly` of a region | `engines/slean-olean-abi/src/reader.rs` `SharedRegion::found_the_same` | `49ca9b61` |
 | `Answer.clocked`: what the clock said before the question | `engines/slean-olean-abi/src/reader.rs` `same_identity` | `22cc104f` |
-| the same, where the bytes are compared | `engines/slean-olean-abi/src/reader.rs` `same_digest` | `2335bad2` |
+| the same, where the bytes are compared | `engines/slean-olean-abi/src/reader.rs` `same_digest` | `e4289358` |
 | `Took` of an import's walk, and of the one that follows it: `⟨0, 0⟩`; between the two, of each file whose bytes are compared for the second, what the first had taken before it | `engines/slean-olean-abi/src/reader.rs` `reading_for` | `f586ed80` |
 | all of these, of packs | `ports/slean-lean/src/env/fs_view.rs` `pack` | `bfbaa384` |
 | the same, of which file is at a path | `ports/slean-lean/src/env/fs_view.rs` `asked` | `a0166546` |
 | the same, of a directory, by which something isn't there | `ports/slean-lean/src/env/fs_view.rs` `has` | `73322625` |
 | `Answer` of a directory: listed now, or asked again and the same | `ports/slean-lean/src/env/fs_view.rs` `listed` | `ad212894` |
-| the same: no directory had the module when the import asked, and one has it now | `ports/slean-lean/src/env/pack_read.rs` `find_at` | `b385e47e` |
-| one version of a package's pack | `ports/slean-lean/src/env/import_walk.rs` `Walk::in_pack` | `f80984aa` |
-| `given_again`: each file asked again | `engines/slean-olean-abi/src/reader.rs` `first_changed` | `75f714ee` |
+| the same: no directory had the module when the import asked, and one has it now | `ports/slean-lean/src/env/pack_read.rs` `module_at` | `b2fe01f6` |
+| one version of a package's pack | `ports/slean-lean/src/env/import_walk.rs` `Reads::in_pack` | `f839d8b3` |
+| `given_again`: each file asked again | `engines/slean-olean-abi/src/reader.rs` `first_changed` | `834f9964` |
 | the same: of an environment that a process keeps | `ports/slean-lean/src/elab/import.rs` `stale_file` | `7c5a45d2` |
-| `since`, which the clock hadn't come to before | `ports/slean-lean/src/env/fs_view.rs` `begin_import_in` | `ce48542c` |
+| `since`, which the clock hadn't come to before | `ports/slean-lean/src/env/fs_view.rs` `begins` | `3dc5f41d` |
 | the same: of a program that goes through the imports itself | `ports/slean-lean/src/env/module_data.rs` `import_modules_core` | `af6a7adb` |
 
 What's taken for granted (`Files.stays`): a path that has led to another version meanwhile doesn't lead back to the one before; and a file is the same version if its identity is, where the
@@ -43,9 +43,10 @@ kernel has said that this tells of every change (`Told::All`), and else if its b
 it has; any other one is asked for each name that its listing lacks.
 
 Not here: an old module over a new one that it imports. Who reads one after the other finds that, too, if a build comes in between, and what the two prove together may be false, as in stock Lean. But where both
-lie in one pack ours hasn't got that: an import that comes to another version of a package's pack than it has modules of already is walked once more (`Walk::in_pack`). And
+lie in one pack ours hasn't got that: an import that comes to another version of a package's pack than it has modules of already is walked once more (`Reads::in_pack`). And
 that a name is there is no answer that anything goes by, since whoever reads the file asks it itself. In which directory of the search path a package lies is asked once an import
-(proofs/PackageOnce.lean); stock Lean 4.36 asks it once a process. And a walk whose files others read ahead of it says itself, once it's over, that each is still there.
+(proofs/PackageOnce.lean); stock Lean 4.36 asks it once a process. And after a walk whose files others read ahead of it, each is asked again, so that it needs none of this
+(proofs/WalkOfAnImport.lean: `ahead_is_found`).
 -/
 
 namespace MomentsOfAnImport
