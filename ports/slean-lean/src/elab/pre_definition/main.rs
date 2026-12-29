@@ -616,9 +616,9 @@ pub fn check_termination_by_hints(
                             "incomplete set of termination hints:\nThis function is mutually recursive with ",
                         ),
                         list,
-                        text(&format!(
-                            ", which {does} not have a termination hint.\nThe present clause is ignored."
-                        )),
+                        text(", which "),
+                        text(does),
+                        text(" not have a termination hint.\nThe present clause is ignored."),
                     ]),
                 )?;
             }

@@ -180,11 +180,10 @@ pub(crate) fn register_let_type_infos(
         LevelMVarErrorInfo, LevelMVarErrorInfoApi as _,
     };
     let let_msg = if nondep { "have" } else { "let" };
-    let failed = text(&format!("failed to infer `{let_msg}` declaration type"));
-    register_custom_error_if_mvar(m, &r#type, type_stx.clone(), failed)?;
-    let levels = text(&format!(
-        "failed to infer universe levels in `{let_msg}` declaration type"
-    ));
+    let of =
+        |what| crate::elab_decl::dm::msg([what, let_msg, "` declaration type"].map(text).into());
+    register_custom_error_if_mvar(m, &r#type, type_stx.clone(), of("failed to infer `"))?;
+    let levels = of("failed to infer universe levels in `");
     let info = LevelMVarErrorInfo::mk(lctx, r#type, type_stx, LOption::some(levels));
     crate::elab::term::term_elab_m::register_level_mvar_error_info(m, info)
 }

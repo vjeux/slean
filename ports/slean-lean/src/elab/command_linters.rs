@@ -589,18 +589,23 @@ pub fn run_stateful_linters(
                                on_error: &dyn Fn(&mut CommandM<'_>) -> R<Obj>,
                                act: &dyn Fn(&mut CommandM<'_>) -> R<Obj>|
                  -> R<Obj> {
-                    let what = format!("stateful linter #{number} ({phase})");
+                    let number = number.to_string();
+                    let what = |begins: &str, ends: &str| {
+                        crate::elab_decl::dm::msg(
+                            [begins, &number[..], " (", phase, ends].map(text).into(),
+                        )
+                    };
                     with_trace_node(
                         m,
                         ELAB_LINT.get(),
                         crate::core::rt::trace::default_trace_result,
-                        |_, _| Ok(text(&format!("running {what}"))),
+                        |_, _| Ok(what("running stateful linter #", ")")),
                         |m| {
                             let saved = m.get_state();
                             let original_size = saved.info_state().trees().size().to_small();
                             let r = run_logging(
                                 m,
-                                || text(&format!("{what} failed: ")),
+                                || what("stateful linter #", ") failed: "),
                                 |m| act(m),
                                 |m| on_error(m),
                             );
@@ -608,7 +613,7 @@ pub fn run_stateful_linters(
                             r
                         },
                         true,
-                        &number.to_string(),
+                        &number,
                     )
                 };
                 let mut pre_st: Vec<Obj> =
