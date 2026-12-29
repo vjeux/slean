@@ -35,21 +35,21 @@ a place at any time (`Step.takesAPlace`: whoever comes back from a wait doesn't 
 | `Pc.more`, `Step.givesAPlace` | `engines/slean-base/src/desks.rs` `looks_for_one` | `fda2b434` |
 | `Step.givesAPlace`: who rests | `engines/slean-base/src/desks.rs` `rests` | `c6980763` |
 | the same: who worked beside others | `engines/slean-base/src/desks.rs` `occupies` | `b9b9052d` |
-| the same: whoever ends a run, for the threads that are in it | `engines/slean-base/src/desks.rs` `Run::gives_its_places` | `f2900722` |
+| the same: whoever ends a run, for the threads that are in it | `engines/slean-base/src/desks.rs` `Run::gives_its_places` | `51d96ef5` |
 | the same: who goes into a run that's over, or out of one while he rests | `engines/slean-base/src/desks.rs` `in_run` | `7db24861` |
-| the same: whether that's so | `engines/slean-base/src/desks.rs` `Desk::is_in` | `aaeddfa5` |
+| the same: whether that's so | `engines/slean-base/src/desks.rs` `Desk::is_in` | `1573cbe1` |
 | the same: for threads that aren't the desks' | `engines/slean-base/src/desks.rs` `has_back` | `401d762e` |
 | `State.arrives` | `engines/slean-base/src/desks.rs` `arrives` | `7b95eceb` |
 | `Pc.found`: it lies on his desk before `arrives` | `engines/slean-base/src/desks.rs` `Items::next` | `99ef5885` |
-| `Pc.look`, `Step.isDone` | `engines/slean-base/src/desks.rs` `sits` | `786411b0` |
-| `Step.finds`, `isThere` and `tellsOfMore`, where it leaves there what it has found | `engines/slean-base/src/desks.rs` `is_away_for` | `8f0f9681` |
+| `Pc.look`, `Step.isDone` | `engines/slean-base/src/desks.rs` `sits` | `7682af9d` |
+| `Step.finds`, `isThere` and `tellsOfMore`, where it leaves there what it has found | `engines/slean-base/src/desks.rs` `is_away_for` | `6c169309` |
 | `Pc.nothing`, `Pc.listed`, `Pc.gave`, `Pc.last` | `engines/slean-base/src/desks.rs` `Sleeper::lies_down` | `259c4e01` |
 | `Step.told` | `engines/slean-base/src/desks.rs` `Sleeper::sleeps` | `8c6d5c44` |
 | `Step.ends`: only one that's past his last look | `engines/slean-base/src/desks.rs` `is_asleep` | `0ff869d8` |
 | the same: for a process | `engines/slean-base/src/desks.rs` `end` | `2a411ad9` |
 | the same: to do what a refused thread was to do, and no more as one of the desks' | `engines/slean-base/src/desks.rs` `goes_over` | `6be8e21d` |
 | the same: he does that | `engines/slean-base/src/desks.rs` `Sleeper::does` | `c689fe19` |
-| `Step.lost` | `engines/slean-base/src/desks.rs` `is_lost` | `798d91ac` |
+| `Step.lost` | `engines/slean-base/src/desks.rs` `is_lost` | `71f10d10` |
 | `Step.lost`: somebody looks after it | `engines/slean-base/src/desks.rs` `looks_again` | `99d20362` |
 
 A thread that keeps something of the run that it worked for last takes nothing of another one's before it has let go of that, and it does the same before it lies down. That can take any

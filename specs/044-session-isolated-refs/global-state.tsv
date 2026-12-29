@@ -2693,6 +2693,7 @@ slean-base	desks	DESKS	static	process	what each thread is at, for others to take
 slean-base	desks	HAS_ROOM	thread-local	thread	whether this thread is at work in the run that it's in (spec 010 FR116), put back once a wait is over
 slean-base	desks	HEARTBEATS	once	immutable	how a thread's heartbeats are read and set (spec 010 FR116), registered once at start-up
 slean-base	desks	HIGHEST	atomic	process	how urgent the most urgent of the queue is (spec 010 FR116), the process's machinery
+slean-base	desks	IS_AWAY	thread-local	thread	whether this thread of the desks lets go of something and counts among those at work all the same (spec 010 FR118), put back after that
 slean-base	desks	IS_DESKS	thread-local	thread	whether this is one of the desks' threads (spec 010 FR116), said as it starts
 slean-base	desks	IS_ONE_OF_ITS	thread-local	thread	whether this thread is one of those that its run was given (spec 010 FR116), said by whoever binds the run
 slean-base	desks	LEAVES	static	immutable	what a thread of the desks does before it takes work of another run (spec 010 FR116), registered once at start-up

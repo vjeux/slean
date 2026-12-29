@@ -750,6 +750,59 @@ fn run_test(
         || format!("{refused:?} / {sping:?}"),
     );
 
+    // FR10, spec 010 FR118: as many candidates that never stop as the file has threads, and one more: the request is answered, an ordinary candidate beside them closes, a later request is answered as
+    // well, and the file elaborates what's typed after that. (Each held one of the file's workers for good: with `-j1` and one such candidate the file said nothing any more.)
+    for threads in [1, 2, 4] {
+        let how = format!("-j{threads}");
+        let many = (
+            "SLEAN_TUNE".to_string(),
+            "snapshot-max-stuck=1000".to_string(),
+        );
+        let mut few = SnapshotSession::open_with(&slean, &[&how], &rfile, &[many], None)?;
+        few.patience = Duration::from_secs(20);
+        let hole = &rholes[1];
+        let cap = few
+            .capture(hole.line, hole.character, Some(600_000))
+            .map_err(|e| format!("capture ({how}): {e}"))?;
+        let id = cap["snapshotId"].as_str().unwrap_or_default().to_string();
+        let mut candidates = vec![spin.clone(); threads + 1];
+        candidates.push("decide".to_string());
+        let limit = BranchArgs {
+            timeout_ms: Some(500),
+            ..Default::default()
+        };
+        let first = few.branch(&id, &candidates, &limit);
+        let later = few.branch(&id, &["decide".to_string()], &BranchArgs::default());
+        few.did_change(&format!("{}\n#eval 40 + 2\n", few.text))
+            .map_err(|e| format!("didChange ({how}): {e}"))?;
+        let version = few.version;
+        let said = few.client.wait_notification(
+            |n| {
+                n["method"] == "textDocument/publishDiagnostics"
+                    && n["params"]["version"] == version
+                    && (n["params"]["diagnostics"].as_array())
+                        .is_some_and(|all| all.iter().any(|d| d["message"] == "42"))
+            },
+            Duration::from_secs(30),
+        );
+        few.close();
+        let all_stuck = |b: &Value| {
+            (0..=threads).all(|k| {
+                let error = b["results"][k]["error"].as_str();
+                error.is_some_and(|t| t.starts_with("timeout: the candidate did not stop"))
+            }) && b["stuckCandidates"] == threads + 1
+        };
+        c.check(
+            &format!("with {how} a file goes on after more endless candidates than it has threads"),
+            first
+                .as_ref()
+                .is_ok_and(|b| all_stuck(b) && closed(b, "decide"))
+                && later.as_ref().is_ok_and(|b| closed(b, "decide"))
+                && said.is_ok(),
+            || format!("{first:?} / {later:?} / {said:?}"),
+        );
+    }
+
     // FR3: branches, parallel and sequential, identical verdicts.
     let mut verdicts: Vec<Vec<bool>> = vec![];
     for (i, id) in ids.iter().enumerate() {

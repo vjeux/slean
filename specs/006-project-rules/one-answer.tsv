@@ -53,7 +53,6 @@ at-once	engines/slean-base/src/mem.rs	9
 at-once	engines/slean-base/src/sync.rs	1
 at-once	engines/slean-driver/src/build_cli.rs	1
 at-once	engines/slean-driver/src/lake_worker.rs	4
-at-once	engines/slean-driver/src/repl/ext.rs	2
 at-once	engines/slean-driver/src/verify_batch.rs	4
 at-once	engines/slean-ir/src/jit/shim.rs	1
 at-once	engines/slean-ir/src/main.rs	2
@@ -119,7 +118,6 @@ tuning	ports/slean-lean/src/elab/proof_cache.rs	1
 tuning	ports/slean-lean/src/env/session_base.rs	2
 tuning	ports/slean-lean/src/server/snapshot_rpc.rs	2
 timed-wait	engines/slean-base/src/sync.rs	5
-timed-wait	engines/slean-driver/src/repl/ext.rs	1
 timed-wait	engines/slean-driver/src/repl/supervise.rs	2
 timed-wait	engines/slean-driver/src/verify_batch.rs	2
 timed-wait	engines/slean-kernel/src/nbe/run.rs	3
@@ -128,6 +126,7 @@ timed-wait	engines/slean-pack/src/install.rs	1
 timed-wait	engines/slean-pages/src/memory.rs	1
 timed-wait	engines/slean-pages/src/version.rs	1
 timed-wait	engines/slean-pages/src/words.rs	2
+timed-wait	engines/slean-rt-core/src/attempt.rs	1
 timed-wait	engines/slean-rt-core/src/ending.rs	1
 timed-wait	engines/slean-rt-core/src/init.rs	1
 timed-wait	engines/slean-rt-core/src/open_files.rs	1
@@ -146,7 +145,6 @@ timed-wait	ports/slean-lake/src/build/machine_lanes.rs	1
 timed-wait	ports/slean-lake/src/build/run.rs	1
 timed-wait	ports/slean-lean/src/reuse/batch.rs	1
 timed-wait	ports/slean-lean/src/server/server/file_worker/fast_report.rs	1
-timed-wait	ports/slean-lean/src/server/snapshot_rpc.rs	1
 timed-wait	ports/slean-lean/src/server/snapshot_rpc/proof_state.rs	1
 kept	specs/044-session-isolated-refs/global-state.tsv	134
 process-end	engines/slean-start/src/main.rs	2

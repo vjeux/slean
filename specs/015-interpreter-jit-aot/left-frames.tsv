@@ -10,7 +10,7 @@ lean-types	derive_via	INSTS	thread-local	noted	put back
 regalloc2	shown	Before	drop	apart	around slean's own work: making objects, compiling, checking, starting up
 regalloc2	crate	SEES	thread-local	apart	around slean's own work: making objects, compiling, checking, starting up
 slean-base	concurrency	Permits	drop	apart	slean's threads run what it lends them to, none of it a user's
-slean-base	desks	AtTheEnd	drop	refused	around a piece of work or a wait: a thread at a piece counts as holding something (`work` in desks.rs), so an evaluation that began before it isn't left from there; a wait says itself what is to be done (`scoped::if_left`), and the third use is around a whole run (`occupies`)
+slean-base	desks	AtTheEnd	drop	refused	around a piece of work or a wait: a thread at a piece counts as holding something (`work` in desks.rs), so an evaluation that began before it isn't left from there; a wait says itself what is to be done (`scoped::if_left`), the third use is around a whole run (`occupies`), and the fourth where a thread of the desks lets go of something, with no evaluation below that on its stack (`is_away_for`)
 slean-base	desks	Lies	drop	refused	around a piece of work, which counts as holding something
 slean-base	desks	Mine	drop	thread	given back when the thread ends
 slean-base	desks	Promise	drop	memory	what was promised: whoever waits is told that nobody will say it
@@ -46,6 +46,7 @@ slean-base	desks	COMES	thread-local	thread	no more once the thread has found som
 slean-base	desks	COUNTED	thread-local	undone	what the thread counts for: a wait puts it back (`rests`), and what else changes it is around a whole run
 slean-base	desks	CURRENT	thread-local	refused	around a piece of work, which counts as holding something
 slean-base	desks	HAS_ROOM	thread-local	undone	a wait puts it back (`rests`), and what else changes it is around a whole run
+slean-base	desks	IS_AWAY	thread-local	apart	around slean's own work: a thread of the desks sets it with nothing else on its stack, or in a piece that only such a thread begins (`Kind::on_its_own`)
 slean-base	desks	IS_DESKS	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-base	desks	IS_ONE_OF_ITS	thread-local	apart	around a whole run, or a wait
 slean-base	desks	KEEPS_OF	thread-local	apart	around slean's own work: a thread of the desks sets it with nothing else on its stack

@@ -444,18 +444,7 @@ pub fn run_input(state: &mut State, input: Input) -> Result<Json, Uncaught> {
             if unknown_env(state, &env) {
                 return Ok(error_value("Unknown environment."));
             }
-            match limit_ms {
-                // Without a time limit, on this thread as a reference command.
-                None => command::run_command_with(state, &opts, env, &cmd, cheat),
-                Some(ms) => Ok(ext::command_batch_results(
-                    state,
-                    vec![Ok((opts, env, cmd))],
-                    Some(ms),
-                    cheat,
-                )
-                .pop()
-                .expect("one result")),
-            }
+            ext::one_command(state, (&opts, env, &cmd), limit_ms, cheat)
         }
         Input::Command { opts, env, cmd } => {
             if unknown_env(state, &env) {
