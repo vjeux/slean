@@ -17,6 +17,9 @@
 //! 3. **A library that slean uses has a line in [`LIBRARIES`]:** what it decides for us, and what says that the
 //!    answer is right.
 //!
+//! What Linux has and macOS or Windows hasn't (FR20) is one of the questions, by the conditions in the code
+//! ([`crate::systems`]).
+//!
 //! It reads code: comments don't count, nor do tests, and a name is followed through `use`. What it can't find is
 //! the same thing under another name and in other words; a reader has to.
 
@@ -32,7 +35,8 @@ pub const USAGE: &str =
       Refuses a second answer to a question, a second function for one algorithm and a library
       without a reason (spec 006 FR18): what a question's owner alone may contain is found
       elsewhere, more often than specs/006-project-rules/one-answer.tsv says, or less often; a
-      library has no line in specs/006-project-rules/libraries.tsv. --since asks also whether
+      library has no line in specs/006-project-rules/libraries.tsv. The question `systems` is what
+      Linux has and macOS or Windows hasn't (FR20). --since asks also whether
       that list has grown since COMMIT, and whether the functions and types added after it are
       there already (every push does).
       --lower takes from the list what's gone. --start writes today's places of a question that
@@ -108,9 +112,18 @@ struct Question {
 /// The question whose places are the lines of `global-state.tsv` that say what a process has for all its runs ([`kept`]).
 const KEPT: &str = "kept";
 
+/// The question whose places are what isn't on Linux, macOS and Windows alike ([`crate::systems`], FR20).
+const SYSTEMS: &str = "systems";
+
 use Word::{AtDot, Call, Dot, Else, Ending, Ends, Impl, Is, Number, Path as In, Starts};
 
 const QUESTIONS: &[Question] = &[
+    Question {
+        name: "systems",
+        asks: "what does Linux have here that macOS or Windows hasn't?",
+        owner: &["engines/slean-os"],
+        words: &[],
+    },
     Question {
         name: "same-file",
         asks: "is this still the same file?",
@@ -851,7 +864,15 @@ fn places(tree: &Tree) -> BTreeMap<(usize, &str), Vec<Found>> {
         }
     }
     let readers = readers(tree);
-    let found = tree.map(|file, text| words_in(file, text, &readers));
+    let systems = QUESTIONS.iter().position(|q| q.name == SYSTEMS);
+    let unlike = |text: &str| -> Vec<Found> {
+        let found = systems.map(|q| (q, crate::systems::unlike(text)));
+        let found = found
+            .into_iter()
+            .flat_map(|(q, of)| of.into_iter().map(move |f| (q, f)));
+        found.map(|(q, (line, what))| (q, line, what)).collect()
+    };
+    let found = tree.map(|file, text| [words_in(file, text, &readers), unlike(text)].concat());
     for ((file, _), found) in tree.0.iter().zip(found) {
         for f in found {
             let owned = |o: &&str| file == *o || file.starts_with(&format!("{o}/"));
@@ -1124,6 +1145,12 @@ fn check_places(root: &Path, tree: &Tree) -> Result<(Vec<String>, usize, usize),
         files.insert(*file);
         if found.len() > had {
             let owner = match (area(question.name), question.owner) {
+                _ if question.name == SYSTEMS => {
+                    "what a commit gives Linux it gives macOS and Windows as well, and neither of them a way around that does less or is slower. What only one \
+                     system has goes into engines/slean-os, behind a function that all three have. No new place goes into the list; one that only moved here from \
+                     another file takes its line with it (spec 006 FR20)"
+                        .to_string()
+                }
                 (Some(who), _) => format!(
                     "one design decides this for all of slean, and no new place does, whatever its numbers. Ask {who}, who own it; what's \
                      planned is on the page `threads-memory-files`. Don't add it to the list (spec 006 FR18, FR19)"
@@ -1293,7 +1320,7 @@ fn is_doc(attribute: TokenStream) -> bool {
 }
 
 /// Whether an attribute says that what it's on is only there for tests: `test`, `cfg(test)`, `cfg(all(test, …))`.
-fn for_tests(attribute: TokenStream) -> bool {
+pub(crate) fn for_tests(attribute: TokenStream) -> bool {
     let mut toks = Vec::new();
     let plain: TokenStream = attribute.into_iter().collect();
     flat(plain, &mut toks);

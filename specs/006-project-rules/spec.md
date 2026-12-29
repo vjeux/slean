@@ -53,6 +53,12 @@ The rules every contributor follows, recorded as a spec so they have one authori
 
   A model that nothing holds against the code proves nothing of the code. A change that leaves the computation as it was (a copy fewer, a table that begins larger) needs no proof, and its message says that it is one. What slean had before this rule is listed with what holds it, and gets its proof in that order, the most dangerous first; one that gives a wrong answer goes at once.
 
+- **FR20 — Linux, macOS and Windows behave alike (DEC-15).** *(review)* What slean does on one of the three it MUST do on the other two: the same answers, messages, files and exit codes, the same features on by default, and each speed-up. A commit that gives Linux something MUST give it to macOS and Windows as well, and its message says what ran on each. The work may be done by other calls of the system on each, in an arm of its own. An arm that does nothing, or less, or is the slower way that Linux has left behind is a difference, whatever a comment says of it. What only one system has (`epoll`, ELF, glibc's `malloc_trim`) MUST lie in `slean-os`, behind a function that all three have. `cargo xtask one-answer` (FR18) counts the places outside `slean-os`, by the conditions in the code, as its question `systems`:
+  1. Linux has something, by its name, that macOS or Windows hasn't.
+  2. Linux has a way of its own, and the other two share one.
+
+  A way for each of the three is no place, and neither is what macOS or Windows alone needs. Those of Dec 29, 2026 are in `one-answer.tsv`: 243, in 65 files. Not each of them is a difference that somebody sees; each that is goes. As for every question there, the number MUST only fall. The check can't tell what an arm does, so the reader of a commit (FR17) MUST ask whether those of the three do the same.
+
 ## Verification plan
 
 | Req | Verification | Level |
@@ -76,6 +82,7 @@ The rules every contributor follows, recorded as a spec so they have one authori
 | FR17 | `only_a_checked_commit_lands` (xtask land, spec 004 FR79) | unit, every landing |
 | FR18 | xtask one_answer `the_workspace_answers_each_question_once`, `a_question_s_word_is_found_however_it_is_imported`, `what_only_looks_like_a_question_s_word_is_left_alone`, `strings_numbers_and_methods_are_found`, `a_version_s_branch_has_a_list_of_its_own`, `a_list_only_becomes_shorter`, `what_a_process_keeps_is_counted_by_its_list`, `a_second_function_for_one_declaration_of_lean_s_is_refused`, `a_function_with_an_old_one_s_name_and_words_is_refused`, `a_second_type_with_the_same_parts_is_refused`, `two_copies_need_a_reason`; `xtask one-answer` (pre-push) | unit, every push |
 | FR19 | `review: the message of a commit made for speed or memory names the theorem and what holds the code to it, or says that the computation is as it was`; `xtask proof-check` (every proof of the tree: no gap, the standard axioms alone); `a_proof_with_an_axiom_of_its_own_is_none` (slean-test-env: what a test runs beside its proof rests on the standard axioms alone); `xtask oracle ir-ownership` (kind 1: spec 048 FR4, FR8) | review, the full check |
+| FR20 | xtask systems `what_each_system_has_is_no_place`, `what_a_system_is_without_is_a_place`; one_answer `the_workspace_answers_each_question_once` (each place is in the list, and nothing else is); `xtask one-answer` (pre-push); `xtask other-systems` (all of it compiles for the three, spec 004 FR57); `review: the arms of the three do the same, and the commit's message says what ran on macOS and on Windows` | unit, every push, review |
 
 ## Decision log
 
@@ -144,3 +151,7 @@ The rule before this one (the coordinator, Dec 22) took any of three as enough: 
 A proof about a model written by hand is half of it. slean had such proofs of its kernel, its allocator and its scheduler before, and what was wrong lay beside the models: a loop where the theorem had a straight list, a read that the theorem took for recorded. So the tie is asked for by name: the proved check runs on what was really made (spec 048), or the model runs beside the code on the same inputs, or the model is made from the code.
 
 The rule is for what comes from now on, as vjeux's words are. What slean had before it is listed, with what holds each piece, and is proved in the order of what a wrong answer would cost; a piece that gives one goes at once. Whether the rest must go if nobody proves it is vjeux's to decide (the coordinator asks him after release 1.13).
+
+### DEC-15 — No differences between Linux, macOS and Windows
+
+On Dec 29, 2026, vjeux: "Please stop having divergences in behavior between the three platforms. Do the work completely." slean is written and tried on Linux, so what was quicker or safer came there first, and macOS and Windows got a way around it. A look at `main` on that day found eight such things: builds that run many modules in one process, objects of a module that are made when they're first read, the language server's quick start, the kernel's allocator, the allocator's number for a thread, Lake's outputs that are written elsewhere and moved into place, the names of slean's that a plugin finds, and what a program with C code in it can call. All of them are done on all three, with runs on macOS and on Windows, and nothing new comes to Linux alone (FR20). Dec 29, 2026.
