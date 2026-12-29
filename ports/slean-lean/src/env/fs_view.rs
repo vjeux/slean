@@ -3,10 +3,10 @@
 //! threads and with the imports of other sessions that began before it was asked (unless they have taken a file since that was seen later: [`is_too_early`]). (Each session of a lake
 //! worker once asked for all of it by itself: 16,000 `statx` and 7,700 `open`s for a module of Mathlib.)
 //!
-//! An import reads files that are complete when it starts (Lake builds a module after the modules it imports), so what it saw holds while it runs. Where it matters that a build
-//! puts others there meanwhile, it begins once more ([`begin_again`]). The next import asks again, everything: each directory listed, each file's identity taken. A pack is kept while
-//! its file is the same version ([`pack`]). Under a search-path directory, a directory its parent lacks is not asked of the file system at all: one listing of an installed package's
-//! `lib/lean`, holding only its package pack, answers for every module of it. A thread outside any import asks every time.
+//! An import reads files that are complete when it starts (Lake builds a module after the modules it imports), so what it saw holds while it runs. The next import asks again,
+//! everything: each directory listed, each file's identity taken. A pack is kept while its file is the same version ([`pack`]). Under a search-path directory, a directory its parent
+//! lacks is not asked of the file system at all: one listing of an installed package's `lib/lean`, holding only its package pack, answers for every module of it. A thread outside any
+//! import asks every time.
 //!
 //! What a file's import saw stays for the parts of its modules that are read later (code, proofs, the entries of an extension): they must be those of the files it read. It answers
 //! nothing else: a program running in the file, or in its import (`initialize`), that asks the search path for a module gets what is there then ([`now`]), as Lean's does, a module it
@@ -80,21 +80,12 @@ pub fn begin_import_in(roots: Vec<PathBuf>) {
         .flat_map(|r| [setups(&r), Some(r)])
         .flatten()
         .collect();
-    begins(|_| Arc::new(roots));
-}
-
-/// The import that the calling thread works for begins once more, in the same directories: nothing counts that was asked of the files so far.
-pub(crate) fn begin_again() {
-    begins(|roots| roots.clone());
-}
-
-fn begins(roots: impl FnOnce(&Arc<Vec<PathBuf>>) -> Arc<Vec<PathBuf>>) {
     IMPORTS.with(|i| {
         let mut r = i.roots.lock().unwrap_or_else(|e| e.into_inner());
         // (counted under the lock: of two threads' imports begun at once, the later one's stays)
         let n = IMPORT_CLOCK.fetch_add(1, Ordering::AcqRel) + 1;
         i.since.store(n, Ordering::Release);
-        *r = (n, roots(&r.1));
+        *r = (n, Arc::new(roots));
     });
 }
 

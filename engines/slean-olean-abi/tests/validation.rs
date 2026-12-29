@@ -517,6 +517,55 @@ fn an_import_s_end_writes_the_record_of_its_files() {
     assert_eq!(written() - after, 3 * an_entry);
 }
 
+/// spec 017 FR28: the files of the modules that a module imports are found ahead of the import walk as that finds them
+/// ([`slean_olean::prevalidate::Ahead::submit`]): each imported module's `.olean` with the `.server`
+/// and `.private` parts it has, then its `.ir.sig` and `.ir`, in the order the module names its imports.
+#[test]
+fn a_modules_imports_are_found_as_the_walk_finds_them() {
+    let _serial = serial();
+    init();
+    let lib = lib_lean();
+    let find = slean_olean::closure::in_library(&lib);
+    let core = lib.join("Init/Core.olean");
+    let img = slean_olean::image::Image::open_module(&core).unwrap();
+    let data = slean_olean::module::ModuleData::read(&img, img.root()).unwrap();
+    let names = slean_olean::closure::imports_of(&img, &data).unwrap();
+    assert!(!names.is_empty(), "Init.Core imports modules");
+    let text = |p: PathBuf| p.to_str().unwrap().to_string();
+    let mut expected = Vec::new();
+    for m in &names {
+        let o = slean_base::modname::path(&lib, m, slean_base::part::Part::Olean);
+        let mut parts = vec![text(o.clone())];
+        for ext in ["olean.server", "olean.private"] {
+            let p = o.with_extension(ext);
+            if p.is_file() {
+                parts.push(text(p));
+            }
+        }
+        expected.push(parts);
+        let ir: Vec<String> = ["ir.sig", "ir"]
+            .iter()
+            .map(|x| o.with_extension(x))
+            .take_while(|p| p.is_file())
+            .map(text)
+            .collect();
+        if !ir.is_empty() {
+            expected.push(ir);
+        }
+    }
+    assert_eq!(
+        slean_olean::prevalidate::imported_chains(&find, core.to_str().unwrap(), |_| false),
+        expected
+    );
+    // A file that is no module file has no imports to find.
+    let junk = temp_dir().join("not-a-module.olean");
+    std::fs::write(&junk, b"not an olean").unwrap();
+    assert!(
+        slean_olean::prevalidate::imported_chains(&find, junk.to_str().unwrap(), |_| false)
+            .is_empty()
+    );
+}
+
 /// spec 017 FR22: regions read with the same dependency list share its views, built once: also
 /// once the regions of the list were freed and read again (they are the same, spec 011 FR32).
 #[test]

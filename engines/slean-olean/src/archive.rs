@@ -5,7 +5,6 @@
 
 use slean_base::file::Place;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::AtomicUsize;
 
 /// Platform file handle accepted by [`map_at`]: `RawFd` on Unix (`< 0` for anonymous memory) or
 /// Win32 `HANDLE` as `isize` on Windows (`< 0` for anonymous memory).
@@ -23,7 +22,7 @@ const AT_BASE: libc::c_int = libc::MAP_FIXED_NOREPLACE;
 const AT_BASE: libc::c_int = 0;
 
 /// How many mappings of files the process has: regions ([`map_at`]) and whole files ([`map_file`]).
-static MAPPED: AtomicUsize = AtomicUsize::new(0);
+static MAPPED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 /// How many it may have (spec 010 FR93): Linux gives a process `vm.max_map_count` mappings in all, 65,530
 /// where nobody raised it, and one that has them all gets no memory for its heap or a thread's stack
@@ -49,15 +48,6 @@ fn is_full() -> bool {
     false
 }
 
-/// How many are in [`map_at_`] now. The system has one lock for a process's memory: one of them has it, and the others wait.
-static AT_IT: AtomicUsize = AtomicUsize::new(0);
-
-/// Whether somebody waits for another one's [`map_at`]. Whoever does takes a processor meanwhile: with 176 threads that read an import's 45,000 files, those calls took 17 s of
-/// processor time.
-pub fn is_crowded() -> bool {
-    AT_IT.load(std::sync::atomic::Ordering::Relaxed) > 1
-}
-
 /// Maps `len` bytes of the file `fd` from `offset`, read-only until [`let_write`] says otherwise, or
 /// anonymous memory to be written, with `fd` negative, at the address `at` exactly, as Lean's region
 /// reader maps a region at its base address, or, `anywhere`, else where the kernel puts it (the caller
@@ -67,9 +57,7 @@ pub fn map_at(fd: RawFile, offset: u64, len: usize, at: u64, anywhere: bool) -> 
     if is_full() {
         return None;
     }
-    AT_IT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let mapped = map_at_(fd, offset, len, at, anywhere);
-    AT_IT.fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
     if mapped.is_some() {
         MAPPED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     }

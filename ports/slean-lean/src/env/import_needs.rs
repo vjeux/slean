@@ -3,6 +3,8 @@
 //! it takes of a pack's modules is built, and nothing else.
 
 use lean_types::lean::environment::OLeanLevel;
+use lean_types::lean::setup::{Import, ImportApi as _};
+use slean_olean_abi::reader::Imported;
 
 /// How a module imports another one: `import all`, `public import`, `meta import`.
 #[derive(Clone, Copy, Debug)]
@@ -12,12 +14,22 @@ pub struct How {
     pub meta: bool,
 }
 
-impl From<[bool; 3]> for How {
-    fn from([all, exported, meta]: [bool; 3]) -> How {
+impl From<&Import> for How {
+    fn from(i: &Import) -> How {
         How {
-            all,
-            exported,
-            meta,
+            all: i.import_all(),
+            exported: i.is_exported(),
+            meta: i.is_meta(),
+        }
+    }
+}
+
+impl From<&Imported> for How {
+    fn from(i: &Imported) -> How {
+        How {
+            all: i.import_all,
+            exported: i.is_exported,
+            meta: i.is_meta,
         }
     }
 }

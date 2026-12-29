@@ -132,9 +132,9 @@ const PLACES: &[Place] = &[
     },
     Place {
         name: "import",
-        code: "slean-lean env/pack_read.rs, env/parallel_import.rs, env/import_walk.rs (`Reads::ahead`); slean-olean-abi import.rs",
+        code: "slean-lean env/pack_read.rs, env/parallel_import.rs; slean-olean-abi import.rs, reader.rs; slean-olean prevalidate.rs",
         piece: "a module's parts out of a pack; an extension's state (from 1,000 entries on, on idle processors only); a run of one of the \
-                environment's maps; a module's files, read ahead of the walk",
+                environment's maps; a file that nobody has validated yet",
         left: "the walk over the modules, which one thread does; what waits for a table that another thread fills",
         gains: Input {
             what: "`import Lean` alone",

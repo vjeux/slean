@@ -538,11 +538,6 @@ impl<T: ?Sized> Mutex<T> {
     }
 }
 
-/// What `m` holds, also where somebody panicked with it: for what's whole at every step.
-pub fn lock<T: ?Sized>(m: &Mutex<T>) -> MutexGuard<'_, T> {
-    m.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
 /// What std's `Mutex` has besides (`get_mut`, `clear_poison`).
 impl<T: ?Sized> Deref for Mutex<T> {
     type Target = std::sync::Mutex<T>;

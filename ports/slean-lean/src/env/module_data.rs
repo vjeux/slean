@@ -29,7 +29,7 @@ use slean_kernel_lean::headers::{ImportRead, Module};
 use slean_kernel_lean::open;
 use slean_olean::equiv::EXPORTED_AXIOMS;
 use slean_olean::image::Image;
-use slean_olean_abi::reader::WentBy;
+use slean_olean_abi::reader::{Imported, WentBy};
 use slean_pack::held::{Found, Held};
 use std::sync::Arc;
 
@@ -1271,10 +1271,14 @@ fn listed(file: &str, d: &ModuleData) -> Result<(), IoError> {
     }
 }
 
-/// `i`, kept: its module, and whether it's by `import all`, `public import` and `meta import`.
-pub(crate) fn imported(i: &Import) -> (slean_base::names::Name, [bool; 3]) {
-    let how = [i.import_all(), i.is_exported(), i.is_meta()];
-    (lean_types::names::kept(i.module()), how)
+/// `i`, kept.
+pub(crate) fn imported(i: &Import) -> Imported {
+    Imported {
+        module: lean_types::names::kept(i.module()),
+        import_all: i.import_all(),
+        is_exported: i.is_exported(),
+        is_meta: i.is_meta(),
+    }
 }
 
 /// Whether the module of `d` is in the module system, and its imports.
@@ -1462,6 +1466,50 @@ pub fn import_artifacts_ir_parts(arts: &Obj) -> LArray<FilePath> {
         .get(1)
         .cloned()
         .unwrap_or_else(LArray::new)
+}
+
+/// spec 017 FR28: the chains of region files of the module `m` (its `.olean` parts, its
+/// `.ir.sig` and `.ir`), for validation ahead of the walk; none for a module in a `.slean`. `arts`: what `--setup` names for it.
+pub(crate) fn part_chains(m: &Name, arts: Option<Obj>, in_server: bool) -> Vec<Vec<String>> {
+    let strings = |fs: &LArray<FilePath>| -> Vec<String> {
+        fs.iter()
+            .map(|f| f.to_string().as_str().to_owned())
+            .collect()
+    };
+    let chains = match arts {
+        Some(a) if crate::env::native_slean::setup_slean(art(&a, 0, 0).as_ref()).is_some() => {
+            return Vec::new();
+        }
+        Some(a) => vec![
+            strings(&import_artifacts_olean_parts(in_server, &a)),
+            strings(&import_artifacts_ir_parts(&a)),
+        ],
+        None => {
+            let Ok(m_file) = crate::data::util::path::find_olean_own(m.clone()) else {
+                return Vec::new();
+            };
+            if !on_disk(&m_file) {
+                return Vec::new();
+            }
+            let mut olean = vec![m_file.clone()];
+            for level in [OLeanLevel::Server, OLeanLevel::Private] {
+                let f = adjust_file_name(m_file.clone(), level);
+                if on_disk(&f) {
+                    olean.push(f);
+                }
+            }
+            let ir: Vec<FilePath> = Part::CODE
+                .into_iter()
+                .map(|part| part_beside(&m_file, part))
+                .take_while(on_disk)
+                .collect();
+            vec![
+                strings(&LArray::from_vec(olean)),
+                strings(&LArray::from_vec(ir)),
+            ]
+        }
+    };
+    chains.into_iter().filter(|c| !c.is_empty()).collect()
 }
 
 /// `importModulesCore (globalLevel := level) imports arts |>.run`, from `{}`, by the rule for an

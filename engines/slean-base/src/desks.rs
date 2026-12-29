@@ -1047,24 +1047,18 @@ pub fn counts_heartbeats(get: fn() -> u64, set: fn(u64)) {
     let _ = HEARTBEATS.set((get, set));
 }
 
-/// `f`, and what it took; the thread's own count is as before.
-pub(crate) fn heartbeats_of<R>(f: impl FnOnce() -> R) -> (R, u64) {
+/// What `f` takes, and the thread's own count is as before.
+fn heartbeats_of(f: impl FnOnce()) -> u64 {
     let Some((get, set)) = HEARTBEATS.get() else {
-        return (f(), 0);
+        f();
+        return 0;
     };
     let before = get();
     set(0);
-    let made = f();
+    f();
     let took = get();
     set(before);
-    (made, took)
-}
-
-/// This thread is charged for what another one took ([`heartbeats_of`]).
-pub(crate) fn is_charged_for(took: u64) {
-    if let Some((get, set)) = HEARTBEATS.get() {
-        set(get().wrapping_add(took));
-    }
+    took
 }
 
 // ---- The desks --------------------------------------------------------------------------------------------------------------------------------------
@@ -1747,7 +1741,7 @@ fn work(lies: &Rc<Lies>, as_: As, _: Pass) {
 
 /// `f`, whose heartbeats are the maker's of `job`.
 fn charges(job: &Job, f: &mut dyn FnMut()) {
-    let ((), took) = heartbeats_of(f);
+    let took = heartbeats_of(f);
     job.heartbeats.fetch_add(took, Ordering::Relaxed);
 }
 
@@ -2680,7 +2674,9 @@ fn all_of<X>(
                 drop(at.and_then(|at| all.takes(run, &at)));
             });
         }
-        is_charged_for(job.heartbeats.load(Ordering::Relaxed));
+        if let Some((get, set)) = HEARTBEATS.get() {
+            set(get().wrapping_add(job.heartbeats.load(Ordering::Relaxed)));
+        }
         let failed = job.failed();
         if matches!(failed, Some(Failed::Lost)) {
             // (here, where the loan is open still: that thread is inside for good)

@@ -9,7 +9,6 @@ lean-types	derive_via	Frame	drop	noted	the thread-local it puts back is
 lean-types	derive_via	INSTS	thread-local	noted	put back
 regalloc2	shown	Before	drop	apart	around slean's own work: making objects, compiling, checking, starting up
 regalloc2	crate	SEES	thread-local	apart	around slean's own work: making objects, compiling, checking, starting up
-slean-base	ahead	Ahead	drop	apart	around slean's own work with files
 slean-base	concurrency	Permits	drop	apart	slean's threads run what it lends them to, none of it a user's
 slean-base	desks	AtTheEnd	drop	refused	around a piece of work or a wait: a thread at a piece counts as holding something (`work` in desks.rs), so an evaluation that began before it isn't left from there; a wait says itself what is to be done (`scoped::if_left`), the third use is around a whole run (`occupies`), and the fourth where a thread of the desks lets go of something, with no evaluation below that on its stack (`is_away_for`)
 slean-base	desks	Lies	drop	refused	around a piece of work, which counts as holding something
@@ -254,6 +253,7 @@ slean-meta-arena	crate	TRACE	thread-local	thread	a count, a statistic, or what h
 slean-meta-arena	omega::problem	Justification	drop	memory	a tree of steps, freed one after the other
 slean-olean	archive	Bytes	drop	memory	a mapping of a file goes, and the count of them is one less
 slean-olean	archive	PrivateDir	drop	apart	around slean's own work with files
+slean-olean	prevalidate	Ahead	drop	apart	around slean's own work with files
 slean-olean	valid_cache	Walk	drop	apart	around slean's own work with files
 slean-olean-abi	reader	ReadsFor	drop	noted	the thread-local it puts back is
 slean-olean-abi	reader	IMPORT	thread-local	noted	put back

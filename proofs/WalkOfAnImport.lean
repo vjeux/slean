@@ -21,24 +21,16 @@ module, each with its entries in the same order, whatever the names' hashes are 
   others (`main_of_few`).
 * **Asked again.** Where a module comes up once more, Lean loads again what it had found nothing of, a module's code that isn't there, though no
   flag changes; ours doesn't. It's the same module's, so nothing comes of it (`loadIf_again`).
-* **Read ahead.** `Walk::go` asks for the modules that it's about to come to, and who has nothing else to do reads them ahead of it (spec 017 FR28), by the functions that the
-  walk has. A build can put a module there between that and the walk, and what others have asked of it answers the walk's own questions, too (spec 044 FR22). So once a walk is
-  over that anybody helped, everything is asked again, as an import that begins then would ask it: where each module is, whether its code lies apart, and each file. What's the
-  same then was the same where the walk came to it, and it's what the walk finds there itself (`ahead_is_found`). If anything isn't, or somebody came to two versions of a
-  package's pack, the import begins once more, and nobody reads ahead of it. Where nobody has read anything for it, the walk has read all of it itself, by what it had taken before
-  (`nobody_helped`): what others have asked for and nobody has begun it reads as if nobody had. What a walk that's alone takes is what somebody finds who reads one file after the other
-  (proofs/MomentsOfAnImport.lean), in an import's second round, too (spec 011 FR32). A control has what comes of it otherwise (`Controls.a_new_module_over_an_old_one`). Of a
-  module with which anything is wrong nothing is handed on: it's the walk that finds that.
 * **A state that a program made.** `importModulesCore` can go on from any state. What's proved is from the empty one, which is where `lean` begins, and from any that such a walk
   left (`go_same` is about any two that are the same). Of a module that a program itself put there ours asks again where Lean does (`Walk::again`), since its files needn't be what the
   state says; that's by reading alone.
 
-What's taken for granted (`World`): what an import has of a module is what its file or pack says where the walk comes to it first (spec 017 FR82: ours keeps the very pack that
-it asked; and a walk that came to two versions of a package's pack doesn't count, another one follows, `Reads::has_two_versions`), a pack says of a part what the part says once
-it's built (`right`: both are read from the same rows, `imports_in` and `PackMat::parts_of_range`), and a number is one name's for good. And of files (`Files.stays`): one that
-comes to another's place has another identity (`is_still_at` says no where two could have the same one); nobody changes one through a mapping of it while the import goes on (such
-a store needn't be dated, and stock Lean, which has the file mapped as well, reads neither version then); and a path that has led to another file meanwhile doesn't lead back to
-the first one, as it would where somebody moves a directory away and back again. That the walk ends isn't here either: Lean's is a `partial def`, and ours takes as many steps.
+What's taken for granted (`World`): what a module's file or pack says is one thing for the whole import (spec 017 FR82: ours keeps the very pack that it asked; and a walk that came to two versions
+of a package's pack doesn't count, another one follows, `has_two_versions`), a pack says
+of a part what the part says once it's built (`right`: both are read from the same rows, `imports_in` and `PackMat::parts_of_range`), and a number is
+one name's for good. The two walks over files whose identity doesn't tell of a change (spec 011 FR32) are `reading_for`'s, around both. That the walk ends isn't
+here either: Lean's is a `partial def`, and ours takes as many steps. And `Walk::go` hands in the files of the modules that it is about to come to, for other threads to
+validate ahead of it (spec 017 FR28): what it reads and answers doesn't go by that, only who has read a file first.
 
 | here | in the code | as read |
 |---|---|---|
@@ -47,37 +39,28 @@ the first one, as it would where somebody moves a directory away and back again.
 | `codeAgain` | `ports/slean-lean/src/env/import_needs.rs` `Takes::code_again` | `eb37ed89` |
 | `few`, `limit` | `ports/slean-lean/src/env/import_needs.rs` `Takes::parts` | `f9d8340d` |
 | `Takes.or` | `ports/slean-lean/src/env/import_needs.rs` `Takes::and` | `ed04059b` |
-| `ourGo` | `ports/slean-lean/src/env/import_walk.rs` `Walk::go` | `303509ba` |
-| `ourGo`: a module once more; `put` | `ports/slean-lean/src/env/import_walk.rs` `Walk::again` | `98d4c93b` |
-| `takeIf`, of a module that's new | `ports/slean-lean/src/env/import_walk.rs` `Reads::reads` | `85466d9e` |
-| `Reading`: of others by the functions of the walk, and nothing of an error | `ports/slean-lean/src/env/import_walk.rs` `Reads::ahead` | `3d175b0c` |
-| `Step.takes`, `Step.reads`: what the walk has of others, and what it reads itself | `engines/slean-base/src/ahead.rs` `Things::get` | `aefda465` |
-| `Step.makes`: whoever reads something for it is noted before | `engines/slean-base/src/ahead.rs` `Things::makes` | `092f5caf` |
-| `Files.AreStill` | `ports/slean-lean/src/env/import_walk.rs` `Walk::is_as_now` | `dd4d7cb5` |
-| the same: of one module, where it is | `ports/slean-lean/src/env/import_walk.rs` `Reads::is_as_now` | `ebdaadb5` |
-| the same: its files, or its pack | `ports/slean-lean/src/env/import_walk.rs` `Has::is_as_now` | `e5cf1df6` |
-| the same: that no later version of a file has its identity | `engines/slean-olean-abi/src/reader.rs` `is_still_at` | `fd57b2cc` |
-| the same: by the clock that files are dated by | `engines/slean-olean/src/file.rs` `clock_step` | `ef8ead18` |
-| the same: where a module is, by the names in its directory | `ports/slean-lean/src/env/pack_read.rs` `module_at` | `b2fe01f6` |
-| `World.find` of data | `ports/slean-lean/src/env/import_walk.rs` `Reads::data` | `ea55fd6d` |
-| `World.find` of code | `ports/slean-lean/src/env/import_walk.rs` `Reads::code` | `a328e6a7` |
-| the same: in a pack | `ports/slean-lean/src/env/import_walk.rs` `Reads::in_pack` | `f839d8b3` |
-| `limit`: all of a module that was taken in part | `ports/slean-lean/src/env/import_walk.rs` `Reads::whole` | `da22cec2` |
-| `main` | `ports/slean-lean/src/env/import_walk.rs` `Its::main` | `e0b60e4b` |
-| `Has.seen` | `ports/slean-lean/src/env/import_walk.rs` `Has::says` | `1dcb5a88` |
-| the same: code in files, asked where the walk goes by it | `ports/slean-lean/src/env/import_walk.rs` `goes_by` | `e6ca5dc3` |
-| `Has.isEmpty` | `ports/slean-lean/src/env/import_walk.rs` `Has::len` | `8e0c2a27` |
-| `World.right`: what a pack says of a module | `ports/slean-lean/src/env/import_walk.rs` `Reads::record` | `0eeda9c3` |
+| `ourGo` | `ports/slean-lean/src/env/import_walk.rs` `Walk::go` | `b7034dac` |
+| `ourGo`: a module once more; `put` | `ports/slean-lean/src/env/import_walk.rs` `Walk::again` | `0af53d87` |
+| `takeIf` | `ports/slean-lean/src/env/import_walk.rs` `Walk::take` | `5bee045b` |
+| `World.find` of data | `ports/slean-lean/src/env/import_walk.rs` `Walk::load_data` | `b34e4082` |
+| `World.find` of code | `ports/slean-lean/src/env/import_walk.rs` `Walk::load_ir` | `4bfbb196` |
+| the same: in a pack | `ports/slean-lean/src/env/import_walk.rs` `Walk::in_pack` | `f80984aa` |
+| `limit`: all of a module that was taken in part | `ports/slean-lean/src/env/import_walk.rs` `Walk::whole` | `05dd9d91` |
+| `main`, `Met.main` | `ports/slean-lean/src/env/import_walk.rs` `main_of` | `4dcf396a` |
+| `Has.seen` | `ports/slean-lean/src/env/import_walk.rs` `Has::says` | `4b6a9c04` |
+| the same: code in files, asked where the walk goes by it | `ports/slean-lean/src/env/import_walk.rs` `Walk::goes_by_code` | `119bfaae` |
+| `Has.isEmpty` | `ports/slean-lean/src/env/import_walk.rs` `Has::len` | `41faf530` |
+| `World.right`: what a pack says of a module | `ports/slean-lean/src/env/import_walk.rs` `Walk::record` | `a0d15e72` |
 | the same: a part's imports | `engines/slean-pack/src/adapter.rs` `imports_in` | `86277bdd` |
 | the same: a part, built | `ports/slean-lean/src/env/pack_read.rs` `PackMat::parts_of_range` | `0fccab3e` |
 | a number is one name's | `ports/slean-lean/src/env/import_walk.rs` `number` | `3d13ad64` |
-| `ourAll` | `ports/slean-lean/src/env/import_walk.rs` `Walk::of` | `dd159d23` |
-| `walk` | `ports/slean-lean/src/env/import_walk.rs` `walk` | `2b4db4f5` |
-| `Same` of the state that a program begins with | `ports/slean-lean/src/env/import_walk.rs` `Walk::begin` | `599d80b8` |
-| `held`: what of a module a pack holds | `ports/slean-lean/src/env/import_walk.rs` `Its::jobs` | `3094942e` |
-| `bad` | `ports/slean-lean/src/env/import_walk.rs` `Walk::build` | `7e2df3d2` |
-| `takeIf`, with `now` | `ports/slean-lean/src/env/import_walk.rs` `built` | `4be1d68c` |
-| `left`, `Met.whole` | `ports/slean-lean/src/env/import_walk.rs` `Walk::left` | `1b0f1444` |
+| `ourAll` | `ports/slean-lean/src/env/import_walk.rs` `Walk::of` | `865a1fed` |
+| `walk` | `ports/slean-lean/src/env/import_walk.rs` `walk` | `de3ac3e0` |
+| `Same` of the state that a program begins with | `ports/slean-lean/src/env/import_walk.rs` `Walk::begin` | `c41fb8ac` |
+| `held`: what of a module a pack holds | `ports/slean-lean/src/env/import_walk.rs` `Met::jobs` | `ae368c25` |
+| `bad` | `ports/slean-lean/src/env/import_walk.rs` `Walk::build` | `e828a228` |
+| `takeIf`, with `now` | `ports/slean-lean/src/env/import_walk.rs` `built` | `883f8428` |
+| `left`, `Met.whole` | `ports/slean-lean/src/env/import_walk.rs` `Walk::left` | `b4392177` |
 | the state after an error | `ports/slean-lean/src/env/module_data.rs` `import_modules_core` | `af6a7adb` |
 | `World.build`: many of them, on threads | `ports/slean-lean/src/env/pack_read.rs` `build_all_of` | `4f1738f6` |
 | `mapOf`, once | `ports/slean-lean/src/env/import_walk.rs` `state` | `7a185a3b` |
@@ -341,109 +324,6 @@ def ourAll [DecidableEq N] (w : World N P Err) (a : Asks) (once : Bool) (fuel : 
     match is.find? fun i => !a.isPrivate && ((find f.order i.of).bind (·.main w a)).any (!·.isModule) with
     | some i => (f, some (some (w.notAModule i.of)))
     | none => (f, none)
-
-/-! ## Read ahead of the walk -/
-
-section
-variable {T Path File R : Type}
-
-/-- What reads a module, as the questions that it asks of files, one after the other: which one comes next goes by what those before it said. -/
-inductive Reading (Path File R : Type) where
-  | done (r : R)
-  | ask (p : Path) (next : File → Reading Path File R)
-
-/-- What comes of it where `told k p` is at the path `p` for its `k`th question, and which files it asked, each as it was. -/
-def Reading.run (told : Nat → Path → File) : Nat → Reading Path File R → R × List (Path × File)
-  | _, .done r => (r, [])
-  | k, .ask p next =>
-    let r := (next (told k p)).run told (k + 1)
-    (r.1, (p, told k p) :: r.2)
-
-/-- What's at each path at each moment (a `File` is one version of one, or that there's none). A path that has led to another one meanwhile doesn't lead back to the one before. -/
-structure Files (T Path File : Type) [LE T] where
-  there : T → Path → File
-  stays : ∀ {p t t' t''}, t ≤ t' → t' ≤ t'' → there t p = there t'' p → there t' p = there t p
-
-/-- `Walk::is_as_now`: each file that was asked is the same when it's asked again, once the walk is `over`. -/
-def Files.AreStill [LE T] (fs : Files T Path File) (asked : List (Path × File)) (over : Path → T) : Prop := ∀ x ∈ asked, fs.there (over x.1) x.1 = x.2
-
-/-- **What others have read of a module before the walk comes to it, at moments of their own, is what the walk finds there itself,** if the files are the same once it's over. So
-`World.find` above, which is what's there where the walk comes to a module, stands for both. Else the import begins once more, and nobody reads ahead of it. -/
-theorem ahead_is_found [LE T] (fs : Files T Path File) (reading : Reading Path File R) {ahead walk : Nat → T} {over : Path → T} (k : Nat)
-    (before : ∀ k, ahead k ≤ walk k) (after : ∀ k p, walk k ≤ over p) (still : fs.AreStill (reading.run (fun k => fs.there (ahead k)) k).2 over) :
-    (reading.run (fun k => fs.there (walk k)) k).1 = (reading.run (fun k => fs.there (ahead k)) k).1 := by
-  induction reading generalizing k with
-  | done r => rfl
-  | ask p next ih =>
-    have same : fs.there (walk k) p = fs.there (ahead k) p := fs.stays (before k) (after k p) (still (p, _) (by simp [Reading.run])).symm
-    simp only [Reading.run, same]
-    exact ih _ _ fun x h => still x (by simp only [Reading.run]; exact List.mem_cons_of_mem _ h)
-
-end
-
-/-! ## Who has read what -/
-
-section
-variable {N R : Type} [DecidableEq N]
-
-/-- A module of `Things`: nobody has come to it, or the walk has first, or somebody else has read it. (Who's at it is waited for: `made` is written once, and at once.) -/
-inductive Thing (R : Type) where
-  | free
-  | walks
-  | others (r : R)
-
-/-- What the walk and those who read for it have together, and what the walk has taken: of each module what somebody else has read, or `none`, where it reads it itself. -/
-structure Things (N R : Type) where
-  of : N → Thing R := fun _ => .free
-  /-- `is_any` -/
-  isAny : Bool := false
-  took : List (N × Option R) := []
-
-/-- One step, of anybody, at any moment. The walk `reads` a module itself where nobody has come to it, which it notes there (but for one that nobody has asked for either), and where somebody has, but
-with other parts of it than it needs. -/
-inductive Step (s : Things N R) : Things N R → Prop where
-  | makes (n : N) (r : R) (free : s.of n = .free) : Step s { s with of := fun m => if m = n then .others r else s.of m, isAny := true }
-  | takes (n : N) (r : R) (its : s.of n = .others r) : Step s { s with took := (n, some r) :: s.took }
-  | reads (n : N) (now : Thing R) (is : now = s.of n ∨ s.of n = .free ∧ now = .walks) :
-      Step s { s with of := fun m => if m = n then now else s.of m, took := (n, none) :: s.took }
-
-inductive Reached : Things N R → Prop where
-  | start : Reached {}
-  | step {s t : Things N R} : Reached s → Step s t → Reached t
-
-/-- **Where nobody has read anything for the walk, it has read itself all that it took,** each where it came to it: then nothing needs to be asked at its end
-(proofs/MomentsOfAnImport.lean: `one_after_the_other`). -/
-theorem nobody_helped {s : Things N R} (h : Reached s) (nobody : s.isAny = false) : ∀ x ∈ s.took, x.2 = none := by
-  suffices (∀ n r, s.of n = .others r → s.isAny = true) ∧ ∀ x ∈ s.took, x.2 ≠ none → s.isAny = true by
-    intro x hx
-    match e : x.2 with
-    | none => rfl
-    | some r => exact absurd (this.2 x hx (by simp [e])) (by simp [nobody])
-  clear nobody
-  induction h with
-  | start => exact ⟨fun _ _ h => (nomatch h), fun _ h => (nomatch h)⟩
-  | step _ step ih =>
-    cases step with
-    | makes n r free => exact ⟨fun _ _ _ => rfl, fun _ _ _ => rfl⟩
-    | takes n r its =>
-      refine ⟨ih.1, fun x hx some => ?_⟩
-      rcases List.mem_cons.1 hx with rfl | hx
-      · exact ih.1 n r its
-      · exact ih.2 x hx some
-    | reads n now is =>
-      refine ⟨fun m r h => ?_, fun x hx some => ?_⟩
-      · dsimp only at h
-        split at h
-        · next e =>
-          rcases is with is | ⟨_, is⟩
-          · exact ih.1 n r (is.symm.trans h)
-          · exact nomatch is.symm.trans h
-        · exact ih.1 m r h
-      · rcases List.mem_cons.1 hx with rfl | hx
-        · exact absurd rfl some
-        · exact ih.2 x hx some
-
-end
 
 /-- The first of these that can't be built. -/
 def bad (w : World N P Err) (held : List (N × Bool)) : Option Err :=
@@ -1351,23 +1231,6 @@ def root : Takes := ⟨true, true, true, false⟩
 /-- `0` is broken, `1` isn't, and `9` is nowhere. Lean reads `0` before it looks for `9`. -/
 def two : World Nat (Says Nat) String := packs (fun _ => []) (· = 0)
 
-/-- At `0` there's the old version of each module, `7` and `8`; at `1` a build has put the new ones there. -/
-def replaced : Files Nat Nat Nat where
-  there t _ := min t 1
-  stays h h' e := by omega
-
-/-- What the module says: its version. -/
-def version (n : Nat) : Reading Nat Nat Nat := .ask n .done
-
-/-- `8` was read at `0`, ahead of the walk. That comes at `1`, first to `7`, which is new and imports `8`, and then to `8`, which is new, too. Whoever doesn't ask again has the new one over
-the old one: with `x := 1` in the old `8` and `theorem t : x = 2` in the new `7`, a proof of `1 = 2`. (md-block, Dec 28, 2026: the kernel took one of `9518 = 9519`.) -/
-theorem a_new_module_over_an_old_one :
-    ((version 7).run (fun _ => replaced.there 1) 0).1 = 1 ∧ ((version 8).run (fun _ => replaced.there 1) 0).1 = 1 ∧
-    ((version 8).run (fun _ => replaced.there 0) 0).1 = 0 ∧ ¬replaced.AreStill ((version 8).run (fun _ => replaced.there 0) 0).2 fun _ => 1 := by
-  refine ⟨rfl, rfl, rfl, fun h => ?_⟩
-  have := h (8, 0) (by simp [version, Reading.run, replaced])
-  simp [replaced] at this
-
 /-- What the walk ends with that builds nothing on its way is another error than Lean's, and another state: it has come to `0` and `1`, Lean to nothing. -/
 theorem the_walk_goes_on_past_what_cannot_be_built :
     (leanAll two asks 9 [pub 0, pub 1, pub 9] root).2 = some (some "0 is broken") ∧
@@ -1392,10 +1255,7 @@ end WalkOfAnImport
 #print axioms WalkOfAnImport.go_same
 #print axioms WalkOfAnImport.lazy_same
 #print axioms WalkOfAnImport.walk_same
-#print axioms WalkOfAnImport.ahead_is_found
-#print axioms WalkOfAnImport.nobody_helped
 #print axioms WalkOfAnImport.same_map
 #print axioms WalkOfAnImport.map_same
-#print axioms WalkOfAnImport.Controls.a_new_module_over_an_old_one
 #print axioms WalkOfAnImport.Controls.the_walk_goes_on_past_what_cannot_be_built
 #print axioms WalkOfAnImport.Controls.an_error_leaves_what_was_there
