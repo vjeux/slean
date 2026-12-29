@@ -8,6 +8,8 @@
 //! any moment, and one process can build twice, with an edit between. After a build that nobody disturbed each file has to be what a build from nothing
 //! gives, or, where that fails, each file that it leaves. In some plans stock Lake builds in the same directory between two of slean's builds, and the text may
 //! go back to what slean built last: from then on each build has to say what one from nothing says.
+//! Where a process of a build from nothing ends because it runs a function whose code it hasn't ([`HAS_NO_CODE`]), stock Lean's build of the same files has to say
+//! the same: both of the builds that are compared otherwise are slean's.
 //!
 //! The plans go through both kinds of modules, those of the module system and the others, and through builds with Lake's artifact cache and without. In half
 //! of them the first modules are those of packages beside the project; modules with the same imports share these, and some have an extension that keeps something of
@@ -84,6 +86,9 @@ where
 
 /// Has the function that the module's own [`DEEP`] calls run while it's elaborated, by which it comes to all that that comes to.
 const RUNS_DEEP: &str = "open Lean Elab Tactic in\nelab \"OWN\" : tactic => do logInfo m!\"it says {CALLS 5}\"\n#check (by OWN; trivial : True)";
+/// What a process says that ends so: [`RUNS_DEEP`] runs a function that's imported with its code and calls one that's imported without. Stock Lean has no
+/// error for that. (`checks::ASKED_FOR` lets the line pass that slean leaves of it.)
+const HAS_NO_CODE: &str = "native implementation of external declaration 'deep";
 
 /// `OWN` is a name of the command's own. (Each does well whatever is there.)
 const ASKS: &[&str] = &[
@@ -575,6 +580,8 @@ struct Came {
     compared: usize,
     stayed: usize,
     failed: usize,
+    /// How many builds stock Lean made, too, for a process of slean's had ended without a function's code.
+    by_both: usize,
 }
 
 /// Goes through the plan `of` in `dir`; an error where a build leaves something else than one from nothing.
@@ -700,12 +707,27 @@ fn run(
                 .try_for_each(of)
         };
         moved(".lake", "lake-aside")?;
+        let forget = || {
+            moved(".lake", "lake-new")?;
+            for package in [dir.to_owned()].into_iter().chain(beside(dir)) {
+                let _ = std::fs::remove_dir_all(package.join("lake-new"));
+            }
+            let _ = std::fs::remove_dir_all(dir.join("new-cache"));
+            Ok::<_, String>(())
+        };
         let mut new = build(&format!("{step}.new"), "new-cache")?;
-        moved(".lake", "lake-new")?;
-        for package in [dir.to_owned()].into_iter().chain(beside(dir)) {
-            let _ = std::fs::remove_dir_all(package.join("lake-new"));
+        forget()?;
+        if new.said.contains(HAS_NO_CODE) {
+            let stocks = Build::run(stock, dir, &format!("{step}.stock-new"), cache("new-cache"))?;
+            forget()?;
+            came.by_both += 1;
+            if let Some(how) = new.says_otherwise(&stocks, false) {
+                return Err(format!(
+                    "a process ends without a function's code in build {step} from nothing, and stock Lean's isn't the same (`from nothing` is that one here): {how}\n  {}",
+                    said.join("\n  ")
+                ));
+            }
         }
-        let _ = std::fs::remove_dir_all(dir.join("new-cache"));
         moved("lake-aside", ".lake")?;
         let mut its = its.without(&left);
         for package in &installed {
@@ -788,20 +810,23 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
                 compared,
                 stayed,
                 failed,
+                by_both,
             }) => {
                 all.compared += compared;
                 all.stayed += stayed;
                 all.failed += failed;
+                all.by_both += by_both;
             }
             Err(e) => bad.push(e),
         }
     }
     println!(
-        "skip-plans: {} plans, {} builds compared, {} of them failed; {} times a module stayed above one that changed",
+        "skip-plans: {} plans, {} builds compared, {} of them failed; {} times a module stayed above one that changed; {} ended without a function's code, as stock Lean's",
         which.len(),
         all.compared,
         all.failed,
-        all.stayed
+        all.stayed,
+        all.by_both
     );
     if bad.is_empty() && which.len() > 10 && all.stayed == 0 {
         return Err("skip-plans: no module stayed, so it shows nothing".to_string());

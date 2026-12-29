@@ -716,7 +716,7 @@ const ASKED_FOR: &[(&str, &str)] = &[
         ".lean: a check of slean's own failed: libc++abi: ",
     ),
     // A module that runs another one's function while it's elaborated, and imports that one without the code of what it calls: official Lean's process ends
-    // there, too, of all versions (Dec 29: plan 10 of the number 3190123317). What slean's builds leave of such a module is compared.
+    // there, too, of all versions (Dec 29: plan 10 of the number 3190123317). Whether it does is asked by the check itself, which has it build the same files.
     (
         "skip-plans",
         " native implementation of external declaration 'deep",
