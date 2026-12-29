@@ -600,7 +600,6 @@ pub fn init_search_path_internal() -> Result<lean_obj::Obj, IoError> {
     init_search_path(get_build_dir()?, List::nil())
 }
 
-#[allow(dead_code)]
 fn search_path_eq(a: &List<FilePath>, b: &List<FilePath>) -> bool {
     let (mut a, mut b) = (a.iter(), b.iter());
     loop {

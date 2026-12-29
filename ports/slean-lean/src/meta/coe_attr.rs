@@ -90,7 +90,6 @@ pub mod exports {
     }
 }
 
-#[allow(dead_code)]
 fn _unused(m: &mut MetaM<'_>) -> Environment {
     m.env()
 }

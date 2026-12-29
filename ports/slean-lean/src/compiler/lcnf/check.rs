@@ -594,7 +594,6 @@ pub fn decl_check(m: &mut CompilerM<'_>, pu: Purity, decl: &Decl) -> Res<()> {
 pub mod entries {
     use super::*;
 
-    #[allow(dead_code)]
     fn _a(c: &Code) -> &Code {
         let _ = alt_code;
         c

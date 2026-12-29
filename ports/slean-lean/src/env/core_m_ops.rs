@@ -284,22 +284,6 @@ fn modify_recorded_deps(
     m.state().update(|s| s.update_recorded_deps(f));
 }
 
-/// `Core.checkMaxHeartbeatsCore moduleName optionName max`.
-pub fn check_max_heartbeats_core(
-    m: &mut CoreM<'_>,
-    module_name: lean_obj::LString,
-    option_name: Name,
-    max: &Nat,
-) -> CoreResult<Obj> {
-    crate::core::rt::imports::core_check_max_heartbeats_core(
-        m,
-        module_name.as_str(),
-        &option_name,
-        max,
-    )
-    .map(|()| unit())
-}
-
 /// `getRecordedOption opt` (src/Lean/CoreM.lean) for a `Nat` option: its raw value in the
 /// context's options (`getOptionsUnrestricted`), the access recorded, read as a `Nat`
 /// (`KVMap.Value.ofDataValue?`), else the option's default.

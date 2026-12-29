@@ -1218,15 +1218,6 @@ pub fn is_lemma(d: &SimpTheorems, thm_id: &Origin) -> bool {
     names::is_lemma(d, thm_id)
 }
 
-/// `SimpTheorems.registerDeclToUnfoldThms d declName eqThms`.
-pub fn register_decl_to_unfold_thms(
-    d: SimpTheorems,
-    decl_name: &Name,
-    eq_thms: LArray<Name>,
-) -> SimpTheorems {
-    names::add_to_unfold_by(d, decl_name, eq_thms)
-}
-
 /// `SimpTheorems.erase d thmId` in `MetaM`.
 pub fn erase(m: &mut MetaM<'_>, d: SimpTheorems, thm_id: &Origin) -> R<SimpTheorems> {
     let direct = is_lemma(&d, thm_id)

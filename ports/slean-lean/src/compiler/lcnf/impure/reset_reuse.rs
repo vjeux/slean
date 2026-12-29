@@ -474,7 +474,6 @@ pub fn decl_insert_reset_reuse(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
     insert_reset_reuse_core(m, true, &ownedness, decl)
 }
 
-#[allow(dead_code)]
 fn _unused(_: Nat) {}
 
 /// `def insertResetReuse : Pass := Pass.mkPerDeclaration `resetReuse .impure Decl.insertResetReuse 0` (own constant, spec 002 FR16).

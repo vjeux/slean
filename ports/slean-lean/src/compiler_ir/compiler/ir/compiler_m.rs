@@ -599,7 +599,6 @@ pub fn get_ir_extra_const_names(
     )
 }
 
-#[allow(dead_code)]
 fn _unused(n: &Name) -> bool {
     matches!(n.view(), NameView::Anonymous)
 }

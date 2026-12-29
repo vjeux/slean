@@ -1654,7 +1654,6 @@ pub fn apply_folders(
 pub mod entries {
     use super::*;
 
-    #[allow(dead_code)]
     fn _c(c: Closure) -> Closure {
         c
     }

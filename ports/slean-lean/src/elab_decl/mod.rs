@@ -16,9 +16,7 @@ pub mod inductive;
 pub mod mutual_inductive;
 pub mod pattern_var;
 pub mod structure;
-#[allow(dead_code)]
 pub(crate) mod term;
-#[allow(dead_code)]
 pub(crate) mod util;
 pub mod util_commands;
 

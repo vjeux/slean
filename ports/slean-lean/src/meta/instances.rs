@@ -685,13 +685,6 @@ pub mod exports {
         use lean_types::lean::meta::instances::InstancesApi as _;
         Ok(super::instances_state(&c.env()).discr_tree().clone())
     }
-    pub fn get_erased_instances(
-        c: &mut crate::core::rt::core_m::CoreM<'_>,
-    ) -> MetaResult<lean_obj::Obj> {
-        use crate::core::rt::core_m::CoreOps as _;
-        use lean_types::lean::meta::instances::InstancesApi as _;
-        Ok(super::instances_state(&c.env()).erased().clone())
-    }
     pub fn is_instance_core(
         env: lean_types::lean::environment::LeanEnvironment,
         decl_name: &Name,

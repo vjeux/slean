@@ -109,5 +109,4 @@ pub fn to_ir_type(ty: &Expr) -> IRType {
     }
 }
 
-#[allow(dead_code)]
 fn _obj(_: Obj) {}

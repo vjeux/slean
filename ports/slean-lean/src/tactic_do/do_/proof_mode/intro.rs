@@ -202,6 +202,5 @@ pub mod exports {
         super::elab_m_intro(t, &stx)
     }
 
-    #[allow(dead_code)]
     fn _names(_: Name) {}
 }

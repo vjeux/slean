@@ -296,7 +296,6 @@ pub fn syntax_range_to_lsp_range(text: FileMap, r: SyntaxRange) -> Range {
     crate::data::data::lsp_utf16::Positions::of(&text).range(&r)
 }
 
-#[allow(dead_code)]
 fn _unused(_: Nat) {}
 
 // The module's constants and instances, built here (spec 002 FR16).

@@ -228,7 +228,6 @@ pub fn elab_macro(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
 pub mod entries {
     use super::*;
 
-    #[allow(dead_code)]
     fn _o(o: Obj) -> Obj {
         o
     }

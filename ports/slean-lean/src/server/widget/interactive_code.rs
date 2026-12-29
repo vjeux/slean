@@ -125,7 +125,6 @@ pub fn pp_expr_tagged(
     Ok(tag_code_infos(ctx, fwi.infos().clone().into_obj(), tt))
 }
 
-#[allow(dead_code)]
 fn _unused(_: List<Obj>) {}
 
 // The module's constants and instances, built here (spec 002 FR16).

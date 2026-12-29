@@ -491,7 +491,6 @@ pub mod exports {
         super::eval_solve_by_elim(t, &stx)
     }
 
-    #[allow(dead_code)]
     fn _obj(o: Obj) -> Obj {
         o
     }

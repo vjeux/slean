@@ -651,7 +651,6 @@ pub mod monad_entries {
         go(b.inner_mut(), decls, &code)
     }
 
-    #[allow(dead_code)]
     fn _state_type_check(st: &LeanFloatState) -> &DecisionMap {
         st.decision()
     }

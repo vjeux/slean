@@ -480,7 +480,6 @@ fn is_pattern_like(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
 }
 
 /// `tryToProveFalse.go e`: a term equal to `e` built from constructor applications and literals.
-#[allow(dead_code)]
 fn prove_false_go(g: &mut GoalM<'_>, e: &Expr) -> Res<Expr> {
     let root = crate::grind::goal_types::entry_get_root_enode(g, e.clone())?;
     if root.ctor() {

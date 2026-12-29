@@ -671,7 +671,6 @@ pub fn infer_rec_arg_pos(
     )
 }
 
-#[allow(dead_code)]
 fn _uses(_: ConstantInfoView<'_>, _: bool) {
     let _ = caught;
 }

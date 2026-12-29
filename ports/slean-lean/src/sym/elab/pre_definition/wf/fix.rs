@@ -636,7 +636,6 @@ pub fn entry_is_nat_lt_wf(m: &mut MetaM<'_>, wf_rel: Expr) -> Res<lean_types::Op
     })
 }
 
-#[allow(dead_code)]
 fn _uses(_: Obj) {}
 use lean_obj::Obj;
 

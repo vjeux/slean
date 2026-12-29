@@ -777,7 +777,6 @@ pub fn run(m: &mut CompilerM<'_>, decls: LArray<Decl>) -> Res<LArray<Decl>> {
     add_boxed_versions(m, LArray::from_vec(out))
 }
 
-#[allow(dead_code)]
 fn _unused(n: &Name) -> bool {
     matches!(n.view(), NameView::Anonymous)
 }

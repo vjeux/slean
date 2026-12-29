@@ -189,32 +189,6 @@ pub(crate) fn with_local_decl<T>(
     with_meta_ctx(m, &ctx, |m| with_new_fvar(m, fvar, ty, k))
 }
 
-/// `withLetDecl n type val k nondep kind` in `TermElabM`.
-pub(crate) fn with_let_decl<T>(
-    m: &mut TermM<'_>,
-    n: Name,
-    ty: Expr,
-    val: Expr,
-    nondep: bool,
-    kind: u8,
-    k: impl FnOnce(&mut TermM<'_>, Expr) -> R<T>,
-) -> R<T> {
-    let fvar_id = crate::elab::binders::mk_fresh_fvar_id_typed(m)?;
-    let ctx = m.inner().ctx().clone();
-    let lctx = crate::data::vocab::local_context::mk_let_decl(
-        ctx.lctx().clone(),
-        fvar_id.clone(),
-        n,
-        ty.clone(),
-        val,
-        nondep,
-        lean_types::lean::local_context::LocalDeclKind::from_repr(kind),
-    );
-    let fvar = crate::data::vocab::expr::mk_fvar(fvar_id);
-    let ctx = ctx.with_lctx(lctx);
-    with_meta_ctx(m, &ctx, |m| with_new_fvar(m, fvar, ty, k))
-}
-
 /// `instantiateMVars e` at `MetaM` (`instantiateMVarsCore` on the metavariable context, which is
 /// updated with the delayed assignments it resolved).
 pub(crate) fn instantiate_mvars(m: &mut MetaM<'_>, e: Expr) -> Expr {

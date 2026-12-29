@@ -113,7 +113,6 @@ fn kind(stx: &Syntax) -> Name {
 static CHOICE_KIND: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| name(&["choice"]));
 static NULL_KIND: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| name(&["null"]));
 static IDENT_KIND: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| name(&["ident"]));
-#[allow(dead_code)]
 static FOO_CAT: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| name(&["foo"]));
 static RAW_STX_CAT: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| name(&["rawStx"]));
 static INTERPOLATED_STR_LIT_KIND: lean_obj::LeanLazy<Name> =

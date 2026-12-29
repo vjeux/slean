@@ -125,7 +125,6 @@ pub fn decl_coalesce_rc(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
     Ok(decl.with_value(value))
 }
 
-#[allow(dead_code)]
 fn _unused(_: Obj) {}
 
 /// `def coalesceRC : Pass := .mkPerDeclaration `coalesceRc .impure Decl.coalesceRC` (own constant, spec 002 FR16).

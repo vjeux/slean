@@ -1092,13 +1092,6 @@ pub mod exports {
         super::eta_expand(m, e)
     }
 
-    pub fn fvar_id_throw_unknown(
-        c: &mut crate::core::rt::core_m::CoreM<'_>,
-        id: lean_types::lean::expr::FVarId,
-    ) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
-        super::fvar_id_throw_unknown(c, &id)
-    }
-
     pub fn throw_is_def_eq_stuck_obj(_m: &mut MetaM<'_>) -> MetaResult<lean_obj::Obj> {
         super::throw_is_def_eq_stuck()
     }

@@ -96,5 +96,4 @@ pub fn propagate_proj_eq(g: &mut GoalM<'_>, parent: Expr) -> Res<()> {
     Ok(())
 }
 
-#[allow(dead_code)]
 fn _uses(_: Nat) {}

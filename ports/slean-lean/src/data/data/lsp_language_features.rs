@@ -468,7 +468,6 @@ pub fn to_json_signature_help_trigger_kind(a: u8) -> Obj {
     enum_to_json(a)
 }
 
-#[allow(dead_code)]
 fn _unused(_: Name) {}
 
 /// `m < 0`.

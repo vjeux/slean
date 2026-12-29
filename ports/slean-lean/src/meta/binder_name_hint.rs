@@ -174,5 +174,4 @@ pub mod exports {
     }
 }
 
-#[allow(dead_code)]
 fn _unused(_: LArray<Expr>) {}

@@ -618,5 +618,4 @@ pub fn diff_interactive_goals(
     Ok(InteractiveGoals::mk(LArray::from_vec(goals)))
 }
 
-#[allow(dead_code)]
 fn _unused(_: List<Obj>, _: NameView<'_>) {}

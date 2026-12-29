@@ -854,7 +854,6 @@ pub fn is_theorem_instance_proof_q(proof: &Expr) -> LOption<Name> {
     }
 }
 
-#[allow(dead_code)]
 fn _assert_types(_: SearchState) {}
 
 // C entry signatures (owned arguments where the compiled code passes them owned).

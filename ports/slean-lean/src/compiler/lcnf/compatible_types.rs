@@ -229,7 +229,6 @@ pub mod entries {
             &e,
         )?))
     }
-    #[allow(dead_code)]
     fn _e() -> LocalContext {
         empty_lctx()
     }

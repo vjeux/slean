@@ -1589,15 +1589,6 @@ pub mod builtin_entries {
     ) -> IoResult<()> {
         super::add_builtin_parser(cat_name, decl_name, false, p, prio)
     }
-    /// `runParserAttributeHooks`.
-    pub fn run_parser_attribute_hooks(
-        m: &mut lean_types::monad::CoreM<'_>,
-        cat_name: Name,
-        decl_name: Name,
-        builtin: bool,
-    ) -> Result<(), lean_types::lean::exception::Exception> {
-        super::run_parser_attribute_hooks(m, cat_name, decl_name, builtin)
-    }
 }
 
 // ---------------------------------------------------------------------------------------------

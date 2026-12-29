@@ -656,7 +656,6 @@ pub fn route_lsp_request(
     ))
 }
 
-#[allow(dead_code)]
 fn _unused(
     _: List<Obj>,
     _: Boxed<u8>,

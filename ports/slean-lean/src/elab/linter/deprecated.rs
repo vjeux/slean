@@ -224,7 +224,6 @@ pub mod entries {
     }
 }
 
-#[allow(dead_code)]
 fn _nat(n: usize) -> Nat {
     Nat::small(n)
 }

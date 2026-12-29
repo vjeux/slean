@@ -256,7 +256,6 @@ lean_obj::import! {
 }
 
 /// `ext.add b kind` at `CoreM` (`ScopedEnvExtension.add`: the entry at the current namespace).
-#[allow(dead_code)]
 fn scoped_add_core(
     c: &mut lean_types::monad::CoreM<'_>,
     ext: &lean_obj::Obj,

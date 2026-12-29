@@ -1589,7 +1589,6 @@ pub mod exports {
     }
 }
 
-#[allow(dead_code)]
 fn _trace_used(m: &mut MetaM<'_>) -> MetaResult<()> {
     trace(m, TRACE_SPEC_ATTR.get(), || m!(""))?;
     Ok(())

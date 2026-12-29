@@ -128,5 +128,4 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()>
     })
 }
 
-#[allow(dead_code)]
 fn _n(_: Nat) {}

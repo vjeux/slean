@@ -322,7 +322,6 @@ pub fn register_builtin_rpc_procedure(
     Ok(Obj::boxed(0))
 }
 
-#[allow(dead_code)]
 fn _unused(_: LOption<Obj>) {}
 
 /// `evalRpcProcedureUnsafe env opts procName` (`evalRpcProcedure`'s implementation): the

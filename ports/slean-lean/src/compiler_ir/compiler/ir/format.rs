@@ -513,7 +513,6 @@ pub fn decl_to_string(d: Decl) -> LString {
     pretty(format_decl(&d, &Nat::small(2)))
 }
 
-#[allow(dead_code)]
 fn _int(_: Int) {}
 
 // Own constants (spec 002 FR16): this module's instances, built in Rust instead of copied from the

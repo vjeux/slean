@@ -1816,25 +1816,6 @@ pub fn newline_or_unexpected(msg: &LString, c: &ParserContext, s: ParserState) -
     }
 }
 
-/// Entries for `argFn`'s local definitions.
-pub mod arg_parts {
-    use super::*;
-    /// `argFn.flag tail`.
-    pub fn flag(tail: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
-        super::flag(tail, c, s)
-    }
-    /// `argFn.recovering closes iniSz p`.
-    pub fn recovering(
-        closes: &Closure,
-        ini_sz: usize,
-        p: &Closure,
-        c: &ParserContext,
-        s: ParserState,
-    ) -> ParserState {
-        super::recovering(closes, ini_sz, p, c, s)
-    }
-}
-
 // ---------------------------------------------------------------------------------------------
 // Part 5: the inline parsers (lines 270-318 and 1060-1385)
 

@@ -87,22 +87,6 @@ pub fn core_check_interrupted(m: &mut CoreM<'_>) -> CoreResult<()> {
     Ok(())
 }
 
-/// `Lean.Core.checkMaxHeartbeatsCore moduleName optionName max` (src/Lean/CoreM.lean): unless
-/// `max` is `0`, the heartbeat error once more than `max` heartbeats ran since the context's
-/// initial count.
-pub fn core_check_max_heartbeats_core(
-    m: &mut CoreM<'_>,
-    module: &str,
-    option_name: &Name,
-    max: &Nat,
-) -> CoreResult<()> {
-    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-    if heartbeats_over(m.ctx().to_cold().init_heartbeats(), max) {
-        return throw_max_heartbeat_at(m, module, option_name, max);
-    }
-    Ok(())
-}
-
 /// `Lean.replaceRef ref oldRef`: `ref` when it has a position, else `oldRef`.
 pub fn replace_ref(r: &Syntax, old: &Syntax) -> Syntax {
     slean_init::core_data::init::prelude::replace_ref(r, old)

@@ -208,16 +208,6 @@ pub fn collect_fvars_state_default() -> lean_types::lean::util::collect_f_vars::
         .clone()
 }
 
-/// `Lean.Expr.isTrue e` (direct Rust call).
-pub fn expr_is_true(e: &Expr) -> bool {
-    crate::data::vocab::expr2::is_true(e.clone())
-}
-
-/// `Lean.Expr.isFalse e` (direct Rust call).
-pub fn expr_is_false(e: &Expr) -> bool {
-    crate::data::vocab::expr2::is_false(e.clone())
-}
-
 /// `Lean.Expr.instantiateRev e subst`.
 pub fn expr_instantiate_rev(e: &Expr, subst: &LArray<Expr>) -> Expr {
     slean_leanobj::instantiate::instantiate_rev(e, subst)
@@ -317,11 +307,6 @@ pub fn get_global_instances_index(
     c: &mut CoreM<'_>,
 ) -> MetaResult<lean_types::lean::meta::discr_tree::types::DiscrTree<InstanceEntry>> {
     crate::meta::instances::exports::get_global_instances_index(c)
-}
-
-/// `Lean.Meta.getErasedInstances` (a `PHashSet Name`).
-pub fn get_erased_instances(c: &mut CoreM<'_>) -> MetaResult<Obj> {
-    crate::meta::instances::exports::get_erased_instances(c)
 }
 
 /// `Lean.Environment.contains env n skipRealize`: slean-env's native lookup.

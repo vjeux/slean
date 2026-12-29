@@ -1,17 +1,13 @@
 //! Lean/Meta/Basic.lean: the type class resolution state stored outside `Meta.State`:
 //! `Environment.synthCache`/`setSynthCache` (the cache's persistent tier, tagged with the
-//! environment's `trackedGen`) and `MetavarContext.synthNormMemo?`/`setSynthNormMemo` (the
-//! free-variable normalization memo). The cache keys' derived `BEq`/`Hashable` instances stay with
+//! environment's `trackedGen`). The cache keys' derived `BEq`/`Hashable` instances stay with
 //! lean-derive (never hand-port a derived instance).
 
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::meta::basic::{
     PersistentSynthInstanceCache, PersistentSynthInstanceCacheApi as _, SynthInstanceCacheEntry,
-    SynthInstanceCacheKey, SynthNormClosureMemo,
-};
-use lean_types::lean::metavar_context::{
-    MetavarContext, SynthNormMemoSlot, SynthNormMemoSlotApi as _,
+    SynthInstanceCacheKey,
 };
 use lean_types::prelude::*;
 
@@ -43,29 +39,6 @@ pub fn environment_set_synth_cache(env: LeanEnvironment, c: SynthInstanceCache) 
     env.with_synth_cache_raw_q(lean_types::Option::from_option(Some(raw)))
 }
 
-/// `MetavarContext.synthNormMemo? mctx`.
-pub fn metavar_context_synth_norm_memo_q(
-    mctx: &MetavarContext,
-) -> lean_types::Option<SynthNormClosureMemo> {
-    lean_types::Option::from_option(
-        mctx.synth_norm_memo()
-            .raw_q()
-            .get()
-            .map(|v| SynthNormClosureMemo::from_obj(v.clone().into_obj())),
-    )
-}
-
-/// `MetavarContext.setSynthNormMemo mctx memo`.
-pub fn metavar_context_set_synth_norm_memo(
-    mctx: MetavarContext,
-    memo: SynthNormClosureMemo,
-) -> MetavarContext {
-    let raw = lean_types::init::core::NonScalar::from_obj(memo.into_obj());
-    mctx.with_synth_norm_memo(SynthNormMemoSlot::mk(lean_types::Option::from_option(
-        Some(raw),
-    )))
-}
-
 /// The compiled entries.
 pub mod exports {
     use super::*;
@@ -78,16 +51,5 @@ pub mod exports {
         c: SynthInstanceCache,
     ) -> LeanEnvironment {
         super::environment_set_synth_cache(env, c)
-    }
-    pub fn metavar_context_synth_norm_memo_q(
-        mctx: &MetavarContext,
-    ) -> lean_types::Option<SynthNormClosureMemo> {
-        super::metavar_context_synth_norm_memo_q(mctx)
-    }
-    pub fn metavar_context_set_synth_norm_memo(
-        mctx: MetavarContext,
-        memo: SynthNormClosureMemo,
-    ) -> MetavarContext {
-        super::metavar_context_set_synth_norm_memo(mctx, memo)
     }
 }

@@ -890,7 +890,6 @@ fn realize_eqn_pap(
 
 /// `withEqnOptions declName x` (Lean's compiled wrapper) around the Rust action `x` over the Lean
 /// values `caps` (the closure's captures, spec 003 FR13).
-#[allow(dead_code)]
 fn with_eqn_options<T: lean_obj::Value>(
     m: &mut MetaM<'_>,
     decl_name: &Name,

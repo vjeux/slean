@@ -918,7 +918,6 @@ pub mod exports {
         )
     }
 
-    #[allow(dead_code)]
     fn _value_in_scope(e: &Expr) -> &lean_obj::Obj {
         e.as_obj()
     }

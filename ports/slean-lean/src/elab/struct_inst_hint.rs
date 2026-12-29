@@ -112,7 +112,6 @@ pub mod entries {
         lean_types::Option::from_option(super::mk_fields_hint_view_q(&stx))
     }
 
-    #[allow(dead_code)]
     fn _o(o: Obj) -> Obj {
         o
     }

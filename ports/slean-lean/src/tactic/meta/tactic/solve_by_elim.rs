@@ -827,7 +827,6 @@ pub mod exports {
         super::apply_rules(m, cfg, lemmas, only, g)
     }
 
-    #[allow(dead_code)]
     fn _nat(n: Nat) -> Nat {
         n
     }

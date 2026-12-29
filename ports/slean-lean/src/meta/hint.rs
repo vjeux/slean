@@ -605,7 +605,6 @@ pub mod exports {
     }
 }
 
-#[allow(dead_code)]
 fn _unused(_: Obj) -> Option<LArray<Obj>> {
     None.map(Value::from_obj)
 }

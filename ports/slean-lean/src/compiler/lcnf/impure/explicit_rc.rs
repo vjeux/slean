@@ -996,7 +996,6 @@ pub fn explicit_rc_pass() -> lean_types::lean::compiler::lcnf::pass_manager::Pas
     V.get().clone()
 }
 
-#[allow(dead_code)]
 fn _purity(_: Purity) {}
 
 /// `Option.get!` on `none`: Lean's panic, then `default`.

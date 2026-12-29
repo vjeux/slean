@@ -201,7 +201,6 @@ pub mod exports {
     }
 }
 
-#[allow(dead_code)]
 fn _unused(m: &mut crate::meta::basic::MetaM<'_>) -> Environment {
     m.env()
 }

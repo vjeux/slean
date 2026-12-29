@@ -778,7 +778,6 @@ pub fn get_exprs(g: &mut GoalM<'_>) -> Vec<Expr> {
     g.with_state(|goal| crate::grind::egraph_store::goal_exprs(goal))
 }
 
-#[allow(dead_code)]
 fn _c(g: &mut GoalM<'_>) {
     let _ = core(g);
 }

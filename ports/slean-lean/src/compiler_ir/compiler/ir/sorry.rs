@@ -161,5 +161,4 @@ pub fn update_sorry_dep(m: &mut CoreM<'_>, decls: LArray<Decl>) -> Res<LArray<De
     ))
 }
 
-#[allow(dead_code)]
 fn _obj(_: Obj) {}

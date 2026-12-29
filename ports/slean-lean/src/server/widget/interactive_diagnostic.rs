@@ -643,7 +643,6 @@ fn has_tag(m: &BaseMessage<MessageData>, n: &'static Name) -> bool {
     crate::data::vocab::message::has_tag(p.into_obj(), m.data().clone())
 }
 
-#[allow(dead_code)]
 fn _unused(_: Obj) -> Result<Obj, Obj> {
     decode_est_out(Obj::boxed(0))
 }

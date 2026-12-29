@@ -282,37 +282,6 @@ fn name_map_ext_find(
     }
 }
 
-/// `do let env ← getEnv; pure (f caps env)` at a monad with `Monad` and `MonadEnv` (`f` sees the
-/// captured values `caps`).
-fn with_env_pure(
-    inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
-    inst_env: lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
-    caps: Vec<lean_obj::Obj>,
-    f: fn(&[lean_obj::Obj], LeanEnvironment) -> lean_obj::Obj,
-) -> lean_obj::Obj {
-    use lean_obj::Value as _;
-    use lean_obj::closure::Closure;
-    use lean_types::init::prelude::{
-        ApplicativeApi as _, BindApi as _, MonadApi as _, PureApi as _,
-    };
-    use lean_types::lean::environment::MonadEnvApi as _;
-    let pure = inst_monad.to_applicative().to_pure().pure().clone();
-    let mut caps = caps;
-    caps.push(pure);
-    let k = Closure::from_fn_with(caps, 1, move |caps, mut args| {
-        let env = LeanEnvironment::from_obj(args[0].take());
-        let n = caps.len();
-        let v = f(&caps[..n - 1], env);
-        Closure::cast_ref(&caps[n - 1]).apply2(lean_obj::Obj::boxed(0), v)
-    });
-    Closure::cast_ref(inst_monad.to_bind().bind()).apply4(
-        lean_obj::Obj::boxed(0),
-        lean_obj::Obj::boxed(0),
-        inst_env.get_env().clone(),
-        k.into_obj(),
-    )
-}
-
 /// `customTacticName tac` on an environment (the generic entry's pure core): the tactic's custom
 /// name in `tacticNameExt`.
 pub fn custom_tactic_name_in(env: LeanEnvironment, tac: &Name) -> Option<lean_obj::LString> {
@@ -370,24 +339,6 @@ pub mod enumerate_entries {
             }
         }
         out
-    }
-
-    /// `aliases tac`: the tactics whose canonical form is `tac` (`tacticAlternativeExt`).
-    pub fn aliases(
-        inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
-        inst_env: lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
-        tac: Name,
-    ) -> lean_obj::Obj {
-        with_env_pure(inst_monad, inst_env, vec![tac.into_obj()], |caps, env| {
-            let tac = Name::cast_ref(&caps[0]);
-            let mut found = empty_name_set();
-            for (src, tgt) in ext_entries(TACTIC_ALTERNATIVE_EXT.get(), env) {
-                if Name::cast_ref(&tgt) == tac {
-                    found = crate::data::data::name_map::basic::name_set_insert(found, src);
-                }
-            }
-            found.into_obj()
-        })
     }
 
     /// `allTags` on an environment (the generic entry's pure core): the known tags, sorted by

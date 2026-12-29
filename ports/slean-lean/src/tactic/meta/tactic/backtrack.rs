@@ -339,7 +339,6 @@ pub mod exports {
         super::backtrack(m, cfg, trace, next, goals)
     }
 
-    #[allow(dead_code)]
     fn _names_in_scope() -> Name {
         names::anonymous()
     }

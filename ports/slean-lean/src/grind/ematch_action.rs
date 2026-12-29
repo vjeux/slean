@@ -427,7 +427,6 @@ fn call(m: &mut GrindM<'_>, k: Obj, goal: Goal) -> Res<ActionResult> {
     Ok(ActionResult::from_obj(r))
 }
 
-#[allow(dead_code)]
 fn _saved(_: SavedState) {}
 
 /// `throwError msg` in `CoreM`.

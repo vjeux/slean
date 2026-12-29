@@ -518,7 +518,6 @@ type LocalContext = lean_types::lean::compiler::ir::basic::LocalContext;
 type JpCheckArg<'a> = &'a JoinPointId;
 type VarCheckArg<'a> = &'a VarId;
 
-#[allow(dead_code)]
 type JpEntry = Prod<LArray<Param>, FnBody>;
 
 /// `Lean.IR.LocalContext.addLocal`.
@@ -1113,7 +1112,6 @@ pub fn get_unbox_op_name(t: &IRType) -> LString {
     LString::new(get_unbox_op_name_str(t))
 }
 
-#[allow(dead_code)]
 fn _types(_: ExternAttrData, _: Name) {}
 
 // Own constants (spec 002 FR16): the instances this module writes by hand (its `deriving`

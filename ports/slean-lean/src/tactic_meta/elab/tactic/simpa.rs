@@ -966,6 +966,5 @@ pub mod exports {
         super::eval_simpa_using_bang(t, &stx).map(|()| Obj::boxed(0))
     }
 
-    #[allow(dead_code)]
     fn _names(_: Name) {}
 }

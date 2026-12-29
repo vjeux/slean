@@ -281,7 +281,6 @@ pub mod entries {
     pub fn lam_1(m: &mut CommandM<'_>, _f: Obj, stx: Obj) -> R<Obj> {
         super::run(m, &Syntax::from_obj(stx)).map(|()| Obj::boxed(0))
     }
-    #[allow(dead_code)]
     fn _a(a: LArray<Obj>, n: NameView<'_>) -> LArray<Obj> {
         let _ = n;
         a

@@ -801,7 +801,6 @@ pub fn decl_detect_simple_ground(m: &mut CompilerM<'_>, d: &Decl) -> Result<Obj,
     Ok(Obj::boxed(0))
 }
 
-#[allow(dead_code)]
 fn _unused(n: &Name) -> Option<&str> {
     name1(n)
 }

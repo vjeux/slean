@@ -160,7 +160,6 @@ pub fn get_ir_phases(env: LeanEnvironment, decl_name: Name) -> IRPhases {
     }
 }
 
-#[allow(dead_code)]
 fn _unused(p: lean_types::Prod<Obj, Obj>) -> Obj {
     p.fst().clone()
 }

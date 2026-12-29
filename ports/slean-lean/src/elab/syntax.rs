@@ -1320,7 +1320,6 @@ pub(crate) mod es_imports {
 }
 
 /// The namespaces open at `elabSyntax`'s quotations.
-#[allow(dead_code)]
 const CMD_OPENS: &[&[&str]] = &[
     &["Lean", "Elab", "Command"],
     &["Lean", "Parser", "Command"],

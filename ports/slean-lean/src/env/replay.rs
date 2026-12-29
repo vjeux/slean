@@ -375,5 +375,4 @@ fn replay(
     Ok(r)
 }
 
-#[allow(dead_code)]
 fn _nat(_: Nat) {}

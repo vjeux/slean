@@ -139,7 +139,6 @@ pub mod entries {
     pub fn elab_derive_eval_expr_using_meta(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         super::elab_derive_eval_expr_using_meta(m, &stx)
     }
-    #[allow(dead_code)]
     fn _n(n: Name) -> Name {
         n
     }

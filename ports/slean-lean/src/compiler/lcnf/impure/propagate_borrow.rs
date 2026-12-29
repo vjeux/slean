@@ -302,5 +302,4 @@ pub fn decl_apply_ownedness(
     }
 }
 
-#[allow(dead_code)]
 fn _unused(_: Obj) {}

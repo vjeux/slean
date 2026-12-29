@@ -170,7 +170,6 @@ pub mod entries {
         )
     }
 
-    #[allow(dead_code)]
     fn _n(n: Name) -> Name {
         n
     }

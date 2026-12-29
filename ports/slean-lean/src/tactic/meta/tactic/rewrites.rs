@@ -727,7 +727,6 @@ pub mod exports {
         super::add_suggestion(t, r#ref, &r, check_state_q)
     }
 
-    #[allow(dead_code)]
     fn _err(m: &mut MetaM<'_>) -> MetaResult<()> {
         throw_error(m, calls::string_to_message_data(""))
     }

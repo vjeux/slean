@@ -754,5 +754,4 @@ pub mod exports {
     }
 }
 
-#[allow(dead_code)]
 fn _nat(_: Nat) {}

@@ -119,7 +119,6 @@ pub mod exports {
         })
     }
 
-    #[allow(dead_code)]
     fn _obj(o: Obj) -> Obj {
         o
     }

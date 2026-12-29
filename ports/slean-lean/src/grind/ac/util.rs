@@ -508,7 +508,6 @@ pub fn is_idempotent(m: &mut ACM<'_>) -> Res<bool> {
     Ok(get_struct(m)?.idempotent_inst_q().get().is_some())
 }
 
-#[allow(dead_code)]
 fn _ctx(g: &mut GoalM<'_>) -> bool {
     grind_ctx(g).config().ring()
 }

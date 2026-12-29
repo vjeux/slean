@@ -1804,7 +1804,6 @@ mod def_deriving {
         Ok(())
     }
 
-    #[allow(dead_code)]
     fn _name(_: Name) {}
 }
 
