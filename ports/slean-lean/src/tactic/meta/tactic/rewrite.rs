@@ -12,6 +12,7 @@ use crate::tactic::calls;
 use crate::tactic::meta::tactic::apply::{append_parent_tag, postprocess_app_mvars};
 use crate::tactic::meta::tactic::util::{check_not_assigned, throw_error, throw_tactic_ex};
 use crate::tactic::names;
+use crate::tactic::names::dotted;
 use lean_obj::LeanStatic;
 use lean_types::List;
 use lean_types::init::meta::defs::{Config as RewriteConfig, ConfigApi as RewriteConfigApi};
@@ -25,12 +26,6 @@ static NAME_REWRITE: LeanStatic<Name> = LeanStatic::new();
 static NAME_CONGR_ARG: LeanStatic<Name> = LeanStatic::new();
 static NAME_EQ_MPR: LeanStatic<Name> = LeanStatic::new();
 static NAME_DECIDABLE: LeanStatic<Name> = LeanStatic::new();
-
-fn dotted(parts: &[&str]) -> Name {
-    parts.iter().fold(names::anonymous(), |n, s| {
-        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
-    })
-}
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {

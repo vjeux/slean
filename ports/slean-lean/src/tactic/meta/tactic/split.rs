@@ -15,6 +15,7 @@ use crate::tactic::meta::tactic::split_if::{
 };
 use crate::tactic::meta::tactic::util::throw_error;
 use crate::tactic::names;
+use crate::tactic::names::dotted;
 use lean_obj::{LArray, LeanStatic, Nat};
 use lean_types::List;
 
@@ -36,12 +37,6 @@ use lean_types::prelude::*;
 
 static TRACE_SPLIT_DEBUG: LeanStatic<Name> = LeanStatic::new();
 static TRACE_SPLIT_FAILURE: LeanStatic<Name> = LeanStatic::new();
-
-fn dotted(parts: &[&str]) -> Name {
-    parts.iter().fold(names::anonymous(), |n, s| {
-        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
-    })
-}
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {

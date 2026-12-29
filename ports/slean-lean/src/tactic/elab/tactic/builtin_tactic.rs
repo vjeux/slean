@@ -21,6 +21,7 @@ use crate::tactic::elab::tactic::basic::{
 use crate::tactic::elab::tactic::elab_term::{get_fvar_id, get_fvar_ids, throw_unsupported_syntax};
 use crate::tactic::meta::tactic::util::throw_error;
 use crate::tactic::names;
+use crate::tactic::names::dotted;
 use crate::tactic::runtime::{TacticOps, TacticResult};
 use crate::tactic::syntax;
 use lean_obj::{LArray, LeanStatic, Nat};
@@ -39,12 +40,6 @@ static KIND_SUBST: LeanStatic<Name> = LeanStatic::new();
 static KIND_FAIL: LeanStatic<Name> = LeanStatic::new();
 static NAME_LEFT: LeanStatic<Name> = LeanStatic::new();
 static NAME_RIGHT: LeanStatic<Name> = LeanStatic::new();
-
-fn dotted(parts: &[&str]) -> Name {
-    parts.iter().fold(names::anonymous(), |n, s| {
-        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
-    })
-}
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {

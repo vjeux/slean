@@ -17,6 +17,7 @@ use crate::meta::tactic_util::{
     mk_fresh_expr_synthetic_opaque_mvar, set_tag, throw_error, throw_tactic_ex,
 };
 use crate::tactic::expr_util::{app_fn_args, mk_app_n};
+use crate::tactic::names::dotted;
 use crate::tactic::{calls, names};
 use lean_obj::{LeanStatic, Nat};
 use lean_types::List;
@@ -42,12 +43,6 @@ static NAME_SUBSINGLETON_ELIM: LeanStatic<Name> = LeanStatic::new();
 static NAME_SUBSINGLETON_ELIM_TACTIC: LeanStatic<Name> = LeanStatic::new();
 static MSG_FAILED_TO_ASSIGN: LeanStatic<MessageData> = LeanStatic::new();
 static MSG_NOT_INDUCTIVE: LeanStatic<MessageData> = LeanStatic::new();
-
-fn dotted(parts: &[&str]) -> Name {
-    parts.iter().fold(names::anonymous(), |n, s| {
-        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
-    })
-}
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {

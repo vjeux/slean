@@ -12,6 +12,7 @@ use crate::meta::imports::MetaResult;
 use crate::tactic::calls;
 use crate::tactic::meta::tactic::util::throw_error;
 use crate::tactic::names;
+use crate::tactic::names::dotted;
 use lean_obj::closure::Closure;
 use lean_obj::{LeanStatic, Nat, Obj, Value};
 use lean_types::List;
@@ -27,12 +28,6 @@ use lean_types::monad::{MetaFamily, MetaM, TermFamily};
 use lean_types::prelude::*;
 
 static TRACE_SOLVE_BY_ELIM: LeanStatic<Name> = LeanStatic::new();
-
-fn dotted(parts: &[&str]) -> Name {
-    parts.iter().fold(names::anonymous(), |n, s| {
-        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
-    })
-}
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {

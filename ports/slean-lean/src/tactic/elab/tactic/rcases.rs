@@ -25,6 +25,7 @@ use crate::tactic::meta::tactic::revert::revert;
 use crate::tactic::meta::tactic::subst::subst_eq;
 use crate::tactic::meta::tactic::util::{get_tag, throw_error};
 use crate::tactic::names;
+use crate::tactic::names::dotted;
 use crate::tactic::runtime::{TacticOps, TacticResult};
 use crate::tactic::syntax;
 use lean_obj::{LArray, LeanStatic};
@@ -59,12 +60,6 @@ static KIND_RINTRO_BINDER: LeanStatic<Name> = LeanStatic::new();
 static KIND_RCASES: LeanStatic<Name> = LeanStatic::new();
 static KIND_OBTAIN: LeanStatic<Name> = LeanStatic::new();
 static KIND_RINTRO: LeanStatic<Name> = LeanStatic::new();
-
-fn dotted(parts: &[&str]) -> Name {
-    parts.iter().fold(names::anonymous(), |n, s| {
-        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
-    })
-}
 
 fn tactic_kind(parts: &[&str]) -> Name {
     let mut all = vec!["Lean", "Parser", "Tactic"];

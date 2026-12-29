@@ -20,6 +20,7 @@ use crate::tactic::meta::tactic::cleanup::cleanup_core;
 use crate::tactic::meta::tactic::revert::revert;
 use crate::tactic::meta::tactic::util::throw_error;
 use crate::tactic::names;
+use crate::tactic::names::dotted;
 use crate::tactic::runtime::{TacticResult, meta};
 use crate::tactic::syntax;
 use lean_obj::closure::Closure;
@@ -40,12 +41,6 @@ static NAME_TRUE: LeanStatic<Name> = LeanStatic::new();
 static NAME_EQ: LeanStatic<Name> = LeanStatic::new();
 static NAME_BOOL: LeanStatic<Name> = LeanStatic::new();
 static NAME_OF_DECIDE_EQ_TRUE: LeanStatic<Name> = LeanStatic::new();
-
-fn dotted(parts: &[&str]) -> Name {
-    parts.iter().fold(names::anonymous(), |n, s| {
-        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
-    })
-}
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {

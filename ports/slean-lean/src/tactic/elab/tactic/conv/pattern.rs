@@ -12,6 +12,7 @@ use crate::tactic::elab::tactic::conv::basic::{get_lhs, get_rhs, mk_conv_goal_fo
 use crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax;
 use crate::tactic::meta::tactic::util::throw_error;
 use crate::tactic::names;
+use crate::tactic::names::dotted;
 use crate::tactic::runtime::{TacticCtxOps, TacticResult};
 use crate::tactic::syntax;
 use lean_obj::closure::Closure;
@@ -34,12 +35,6 @@ static KIND_PATTERN: LeanStatic<Name> = LeanStatic::new();
 static KIND_OCCS: LeanStatic<Name> = LeanStatic::new();
 static KIND_OCCS_WILDCARD: LeanStatic<Name> = LeanStatic::new();
 static KIND_OCCS_INDEXED: LeanStatic<Name> = LeanStatic::new();
-
-fn dotted(parts: &[&str]) -> Name {
-    parts.iter().fold(names::anonymous(), |n, s| {
-        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
-    })
-}
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {

@@ -12,6 +12,7 @@ use crate::meta::imports::MetaResult;
 use crate::tactic::calls;
 use crate::tactic::meta::tactic::util::throw_error;
 use crate::tactic::names;
+use crate::tactic::names::dotted;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LeanStatic, Obj, Value};
 use lean_types::List;
@@ -33,12 +34,6 @@ static NAME_PPROD_MONOTONE_FST: LeanStatic<Name> = LeanStatic::new();
 static NAME_PPROD_MONOTONE_SND: LeanStatic<Name> = LeanStatic::new();
 static NAME_F: LeanStatic<Name> = LeanStatic::new();
 static TRACE_MONO: LeanStatic<Name> = LeanStatic::new();
-
-fn dotted(parts: &[&str]) -> Name {
-    parts.iter().fold(names::anonymous(), |n, s| {
-        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
-    })
-}
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {

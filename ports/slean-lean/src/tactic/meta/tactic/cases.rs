@@ -20,6 +20,7 @@ use crate::tactic::meta::tactic::util::{
 };
 use crate::tactic::meta::tactic::{clear, intro};
 use crate::tactic::names;
+use crate::tactic::names::dotted;
 use lean_obj::{LArray, LeanStatic, Nat};
 use lean_types::List;
 use lean_types::init::prelude::Name;
@@ -60,12 +61,6 @@ static MSG_INDEXED_EXPECTED: LeanStatic<MessageData> = LeanStatic::new();
 static MSG_ILL_FORMED: LeanStatic<MessageData> = LeanStatic::new();
 static MSG_NOT_APPLICABLE: LeanStatic<MessageData> = LeanStatic::new();
 static MSG_NOT_PROP: LeanStatic<MessageData> = LeanStatic::new();
-
-fn dotted(parts: &[&str]) -> Name {
-    parts.iter().fold(names::anonymous(), |n, s| {
-        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
-    })
-}
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {

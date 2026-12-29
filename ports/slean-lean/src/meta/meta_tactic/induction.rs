@@ -14,6 +14,7 @@ use crate::meta::tactic_util::{
     throw_error, throw_tactic_ex,
 };
 use crate::tactic::expr_util::app_fn_args;
+use crate::tactic::names::dotted;
 use crate::tactic::{calls, names};
 use lean_obj::{LArray, LeanStatic, Nat};
 use lean_types::List;
@@ -33,12 +34,6 @@ static ERR_PROP_REC_LARGE_ELIM: LeanStatic<Name> = LeanStatic::new();
 static MSG_ILL_FORMED: LeanStatic<MessageData> = LeanStatic::new();
 static MSG_INST: LeanStatic<MessageData> = LeanStatic::new();
 static MSG_NOT_C: LeanStatic<MessageData> = LeanStatic::new();
-
-fn dotted(parts: &[&str]) -> Name {
-    parts.iter().fold(names::anonymous(), |n, s| {
-        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
-    })
-}
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {

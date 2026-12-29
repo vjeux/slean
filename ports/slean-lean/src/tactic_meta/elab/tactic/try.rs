@@ -3037,14 +3037,8 @@ fn register_try_tactic_cmd(
     name_id: &Syntax,
     tac_text: &Syntax,
 ) -> Syntax {
+    use crate::tactic::names::dotted;
     use lean_types::init::prelude::{Preresolved, PreresolvedApi as _};
-    fn dotted(parts: &[&str]) -> Name {
-        parts
-            .iter()
-            .fold(crate::tactic::names::anonymous(), |n, s| {
-                Name::str(n, lean_obj::LString::new(s))
-            })
-    }
     // Built bottom-up, one node per binding (a single nested expression takes rustfmt minutes).
     let s0 = q.ident(
         "Lean",

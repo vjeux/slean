@@ -17,6 +17,7 @@ use crate::meta::tactic_util::{
 use crate::meta_match::util::local_decl_user_name as decl_user_name;
 use crate::tactic::calls::local_decl_fvar_id as decl_fvar_id;
 use crate::tactic::elab::tactic::rcases::fvar_of;
+use crate::tactic::names::dotted;
 use crate::tactic::{calls, names};
 use crate::tactic_meta::meta::tactic::fun_ind::observing_q as observing;
 use lean_obj::LeanStatic;
@@ -38,12 +39,6 @@ static EQ_NDREC_SYMM: LeanStatic<Name> = LeanStatic::new();
 static HEQ_HOMO_NDREC: LeanStatic<Name> = LeanStatic::new();
 static HEQ_HOMO_NDREC_SYMM: LeanStatic<Name> = LeanStatic::new();
 static MSG_NOT_EQ: LeanStatic<MessageData> = LeanStatic::new();
-
-fn dotted(parts: &[&str]) -> Name {
-    parts.iter().fold(names::anonymous(), |n, s| {
-        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
-    })
-}
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {

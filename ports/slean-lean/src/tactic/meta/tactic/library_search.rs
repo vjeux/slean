@@ -11,7 +11,7 @@ use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
 use crate::tactic::calls;
 use crate::tactic::meta::tactic::util::throw_error;
-use crate::tactic::names;
+use crate::tactic::names::dotted;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LeanStatic, Nat, Obj, Value};
 use lean_types::init::meta::defs::{ApplyConfig, ApplyNewGoals};
@@ -28,12 +28,6 @@ static NAME_IFF_MP: LeanStatic<Name> = LeanStatic::new();
 static NAME_IFF_MPR: LeanStatic<Name> = LeanStatic::new();
 static NAME_IFF: LeanStatic<Name> = LeanStatic::new();
 static NAME_TRUE: LeanStatic<Name> = LeanStatic::new();
-
-fn dotted(parts: &[&str]) -> Name {
-    parts.iter().fold(names::anonymous(), |n, s| {
-        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
-    })
-}
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {

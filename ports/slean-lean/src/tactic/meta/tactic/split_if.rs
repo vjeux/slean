@@ -15,6 +15,7 @@ use crate::meta_match::match_::match_::commit_when_some;
 use crate::tactic::calls;
 use crate::tactic::meta::tactic::cases::by_cases_dec;
 use crate::tactic::names;
+use crate::tactic::names::dotted;
 use lean_obj::{LArray, LeanStatic};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
@@ -30,12 +31,6 @@ static NAME_H: LeanStatic<Name> = LeanStatic::new();
 static TRACE_SPLIT_DEBUG: LeanStatic<Name> = LeanStatic::new();
 static TRACE_SPLIT_IF: LeanStatic<Name> = LeanStatic::new();
 static TRACE_SPLIT_FAILURE: LeanStatic<Name> = LeanStatic::new();
-
-fn dotted(parts: &[&str]) -> Name {
-    parts.iter().fold(names::anonymous(), |n, s| {
-        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
-    })
-}
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {

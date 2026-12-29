@@ -963,12 +963,7 @@ pub mod inst_values {
         )
     }
 
-    fn dotted(parts: &[&str]) -> Name {
-        parts
-            .iter()
-            .fold(Name::anonymous(), |n, p| Name::str(n, LString::new(p)))
-    }
-
+    use crate::tactic::names::dotted;
     /// `Expr.app (Expr.const c [0]) t`.
     fn app0(c: &str, t: Expr) -> Expr {
         let k = crate::data::vocab::expr::mk_const(

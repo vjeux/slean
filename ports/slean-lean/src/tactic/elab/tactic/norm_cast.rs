@@ -12,6 +12,7 @@ use crate::meta::imports::MetaResult;
 use crate::tactic::calls;
 use crate::tactic::meta::tactic::util::throw_error;
 use crate::tactic::names;
+use crate::tactic::names::dotted;
 use lean_obj::{LArray, LeanStatic, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::l_option::LOptionView;
@@ -28,12 +29,6 @@ static TRACE_NORM_CAST: LeanStatic<Name> = LeanStatic::new();
 static K_NORM_CAST0: LeanStatic<Name> = LeanStatic::new();
 static K_MOD_CAST: LeanStatic<Name> = LeanStatic::new();
 static K_NORM_CAST_ADD_ELIM: LeanStatic<Name> = LeanStatic::new();
-
-fn dotted(parts: &[&str]) -> Name {
-    parts.iter().fold(names::anonymous(), |n, s| {
-        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
-    })
-}
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {
