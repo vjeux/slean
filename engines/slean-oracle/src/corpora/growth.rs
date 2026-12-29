@@ -540,12 +540,10 @@ pub type Known = [(&'static str, &'static str)];
 
 /// Those there are: they don't make the check red, but another one that's wrong does, and so does one of these that isn't any more, until
 /// its line goes (spec 040 FR121).
-pub const KNOWN: &Known = &[
-    (
-        "tests/elab_bench/bv_epr_tptp_msc015-1-010.lean",
-        "44.8 s, the reference's 18.9 (Dec 25, 2026): `bv_decide +epr` finds the instances of a quantifier; slean 1.12.0 40.2 s",
-    ),
-];
+pub const KNOWN: &Known = &[(
+    "tests/elab_bench/bv_epr_tptp_msc015-1-010.lean",
+    "44.8 s, the reference's 18.9 (Dec 25, 2026): `bv_decide +epr` finds the instances of a quantifier; slean 1.12.0 40.2 s",
+)];
 
 /// What `wrong` says once the files of `of` ([`KNOWN`]) are taken out: what's wrong besides them, and the known ones that were measured
 /// and aren't wrong any more (`measured`: the ids that have a time).
