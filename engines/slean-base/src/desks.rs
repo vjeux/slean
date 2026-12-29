@@ -7,7 +7,8 @@
 //! - [`later`], [`after`]: begun as soon as somebody is free, and fetched later ([`Later::get`]). Whoever fetches one that nobody has begun does it himself.
 //! - [`promised`]: over as soon as anybody says so ([`Says::is`]): the end of a child, of a download, of a run whose thread was lost.
 //! - [`rests`]: a wait for anything else, said anywhere in the middle of a piece, on any thread. Another thread works meanwhile.
-//! - [`without_a_place`]: what's done ahead of whoever needs it, and may never end. It computes beside all others and holds up nobody.
+//! - [`may_begin_ahead`]: what's done ahead of whoever needs it, and may never end ([`MayBegin::begins`]). It computes beside all others and holds up nobody
+//!   ([`without_a_place`]), and only as many are begun as there's room for.
 //! - [`Run::part`]: one try of several, of which each may never end: whoever waits for it gives it up by itself, and it holds up nobody after that.
 //! - [`outside`]: a thread of its own, with a name and a reason, for what isn't work: it waits for something outside of the process, for all its life.
 //!
@@ -58,6 +59,7 @@ use std::sync::atomic::{
 };
 use std::sync::{Arc, Weak};
 use std::thread::Thread;
+use std::time::{Duration, Instant};
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
@@ -195,6 +197,12 @@ pub struct Run {
     promised: Mutex<Vec<Weak<Job>>>,
     /// None for the process's own work.
     is: Option<Arc<dyn Fn() -> Option<Arc<dyn Runs>> + Send + Sync>>,
+    /// How many of Lean's tasks in it compute, or wait for a thread to do that ([`Run::has_tasks`]).
+    tasks: AtomicUsize,
+    /// How many are at work in it, and in its parts, ahead of whoever needs them ([`may_begin_ahead`]).
+    ahead: AtomicUsize,
+    /// For how many of these the machine had processors as somebody of the run asked last, and when that was.
+    processors: Mutex<Option<(Instant, usize)>>,
 }
 
 /// As good as no bound.
@@ -215,6 +223,9 @@ impl Run {
             parts: Mutex::default(),
             promised: Mutex::default(),
             is,
+            tasks: AtomicUsize::new(0),
+            ahead: AtomicUsize::new(0),
+            processors: Mutex::default(),
         })
     }
 
@@ -293,6 +304,8 @@ impl Run {
     pub fn is_lost(&self) {
         self.is_over.store(true, Ordering::SeqCst);
         self.gives_its_places();
+        // (nor does what's ahead of whoever needs it count any more: [`IsAhead`])
+        AHEAD.fetch_sub(self.ahead.swap(0, Ordering::Relaxed), Ordering::Relaxed);
         let run = number_of(self);
         let gone: Vec<_> = in_queue(|all| {
             let ats: Vec<At> = all
@@ -431,7 +444,7 @@ pub fn in_run(to: impl Into<In>) -> In {
 }
 
 /// The process's own work is a run, too.
-fn nobodys() -> Arc<Run> {
+pub fn nobodys() -> Arc<Run> {
     static NOBODYS: OnceLock<Arc<Run>> = OnceLock::new();
     NOBODYS.get_or_init(|| Run::with(None, None)).clone()
 }
@@ -2524,11 +2537,147 @@ pub fn rests<R>(f: impl FnOnce() -> R) -> R {
     f()
 }
 
-/// `f`, which computes ahead of whoever needs it, and may take any time or never end (a check of the kernel's): beside all that have places, and not in the place of one. So whatever needs a
-/// thread or helps goes on as if this weren't there, but for the processors that the system shares out. (With a place in its hand it would hold up what somebody waits for: for good, where
-/// it has no end.) The desks don't count these: whoever begins them sees to it that there are no more than processors with nothing to do.
-pub fn without_a_place<R>(f: impl FnOnce() -> R) -> R {
+/// `f`, which may take any time or never end: beside all that have places, and not in the place of one. So whatever needs a thread or helps goes on as if this weren't there, but for the
+/// processors that the system shares out. (With a place in its hand it would hold up what somebody waits for: for good, where it has no end.)
+fn without_a_place<R>(f: impl FnOnce() -> R) -> R {
     rests(f)
+}
+
+/// How many are at work ahead of whoever needs them, those of all runs ([`Run::ahead`]); and how many of these nobody has begun yet.
+static AHEAD: AtomicUsize = AtomicUsize::new(0);
+static COMING: AtomicUsize = AtomicUsize::new(0);
+
+/// One of [`AHEAD`], and of its run's, for as long as this lives.
+struct IsAhead(Arc<Run>);
+
+impl Drop for IsAhead {
+    fn drop(&mut self) {
+        // (those of a run that was lost were taken off together: [`Run::is_lost`])
+        let less = |n: usize| n.checked_sub(1);
+        let ahead = &self.0.ahead;
+        if (ahead.try_update(Ordering::Relaxed, Ordering::Relaxed, less)).is_ok() {
+            AHEAD.fetch_sub(1, Ordering::Relaxed);
+        }
+    }
+}
+
+/// One of [`COMING`], for as long as this lives.
+struct IsComing;
+
+impl Drop for IsComing {
+    fn drop(&mut self) {
+        COMING.fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
+/// That one thing may begin ahead of whoever needs it: it counts as at work from now on, until it's over or this is dropped.
+#[must_use = "it counts as at work for as long as this is there"]
+pub struct MayBegin(IsAhead, IsComing);
+
+impl MayBegin {
+    /// `f`, which may take any time or never end (a check of the kernel's), by a thread that has nothing else to do, [`without_a_place`]. Once it's over and counts no more, `then` with what
+    /// it gave.
+    pub fn begins<R>(
+        self,
+        f: impl FnOnce() -> R + Send + 'static,
+        then: impl FnOnce(R) + Send + 'static,
+    ) {
+        let MayBegin(is_ahead, comes) = self;
+        let one = move || {
+            drop(comes);
+            let r = without_a_place(f);
+            drop(is_ahead);
+            then(r);
+        };
+        drop(later(Kind::default().ahead(), one));
+    }
+}
+
+/// How many threads Lean's tasks leave, those of all runs, of those that the process was given (`-j n`). These aren't the desks': the runtime says it, and how many are at work in a run
+/// ([`Run::has_tasks`]). (A thread whose task waits is another task's meanwhile, if there's one. So it isn't at work, and it's no free one either: what counts is how many threads the
+/// process and the run were given, and not how many there are.)
+static LEFT_BY_TASKS: OnceLock<fn() -> Option<usize>> = OnceLock::new();
+
+/// ([`LEFT_BY_TASKS`]: said once)
+pub fn knows_what_tasks_leave(left: fn() -> Option<usize>) {
+    let _ = LEFT_BY_TASKS.set(left);
+}
+
+impl Run {
+    /// `n` of Lean's tasks in it compute from now on, or wait for a thread to do that. (It's a word that whoever asks reads: the runtime counts them behind a lock that all tasks need.)
+    pub fn has_tasks(&self, n: usize) {
+        self.tasks.store(n, Ordering::Relaxed);
+    }
+
+    /// ([`Run::has_tasks`])
+    pub fn tasks(&self) -> usize {
+        self.tasks.load(Ordering::Relaxed)
+    }
+}
+
+/// Up to `most` things that may begin now ahead of whoever needs them, in the run that the calling thread is in: as many as there are processors with nothing to do; and no more than that
+/// run has threads ([`crate::concurrency::share`]) besides its tasks and what's at work in it so, nor than the process was given besides those of all runs. Nobody else counts them, and
+/// whoever has something to begin says only how much of it is worth that.
+pub fn may_begin_ahead(most: usize) -> Vec<MayBegin> {
+    /// For how long the machine's answer is gone by: it's some system calls away, more on a busy machine than a short check takes.
+    const HOLDS: Duration = Duration::from_millis(3);
+    begin_ahead(most, || {
+        let run = here();
+        let mut said = lock(&run.whole().processors);
+        let is = said.filter(|(at, _)| at.elapsed() < HOLDS);
+        let ask = || {
+            (
+                Instant::now(),
+                processors_for_ahead(crate::concurrency::idle()),
+            )
+        };
+        said.insert(is.unwrap_or_else(ask)).1
+    })
+}
+
+/// For how many there are processors where `idle` have nothing to do, if the system tells: for those, and for all that are at work already. (It doesn't know yet of any that nobody has begun.)
+fn processors_for_ahead(idle: Option<usize>) -> usize {
+    let [all, coming] = [&AHEAD, &COMING].map(|n| n.load(Ordering::Relaxed));
+    idle.map_or(usize::MAX, |idle| idle + all.saturating_sub(coming))
+}
+
+/// So many of them, whatever else there is: for tests, which would have none on a machine that's busy.
+pub fn may_begin_all_the_same(n: usize) -> Vec<MayBegin> {
+    takes_ahead(n, [usize::MAX; 2])
+}
+
+/// [`may_begin_ahead`], where there are processors `for_all` of them.
+fn begin_ahead(most: usize, for_all: impl FnOnce() -> usize) -> Vec<MayBegin> {
+    // (Where nobody is free to begin one it would only lie there, and hold what a run has that's over by then.)
+    if most == 0 || !is_anybody_free() {
+        return Vec::new();
+    }
+    let has_room = |n: &AtomicUsize, of: usize| n.load(Ordering::Relaxed) < of;
+    let left = LEFT_BY_TASKS.get().and_then(|left| left());
+    let left = left.unwrap_or(usize::MAX);
+    let run = here();
+    let its = crate::concurrency::share().saturating_sub(run.whole().tasks());
+    match has_room(&AHEAD, left) && has_room(&run.whole().ahead, its) {
+        // (the processors last: that's some system calls away)
+        true => takes_ahead(most, [its, left.min(for_all())]),
+        false => Vec::new(),
+    }
+}
+
+/// Up to `most`, so that there are no more than `of` in the calling thread's run and in all. (Others take some at the same time.)
+fn takes_ahead(most: usize, of: [usize; 2]) -> Vec<MayBegin> {
+    let run = here().whole().clone();
+    let takes = |n: &AtomicUsize, most: usize, of: usize| {
+        let fits = |n: usize| most.min(of.saturating_sub(n));
+        fits(n.update(Ordering::Relaxed, Ordering::Relaxed, |n| n + fits(n)))
+    };
+    // (Counted in all before it is in its run, and longer: so there are never fewer in all than in a run.)
+    let in_all = takes(&AHEAD, most, of[1]);
+    let n = takes(&run.ahead, in_all, of[0]);
+    AHEAD.fetch_sub(in_all - n, Ordering::Relaxed);
+    COMING.fetch_add(n, Ordering::Relaxed);
+    let one = || MayBegin(IsAhead(run.clone()), IsComing);
+    std::iter::repeat_with(one).take(n).collect()
 }
 
 /// `f`, which works beside others for as long as that takes (a module's session), on a thread that has one place for that: the one that it has already, as one of the desks' at
@@ -3068,7 +3217,6 @@ fn waits_for(piece: &Arc<Piece>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::{Duration, Instant};
 
     /// `f` in a process of its own: for a test that needs all places at once, or that ends what others are at.
     fn alone(name: &str, f: fn()) {
@@ -3497,6 +3645,141 @@ mod tests {
             helped.sort_unstable();
             assert!(helped[50] < 1000, "{helped:?} items of help came before it");
         });
+    }
+
+    /// spec 010 FR116: how many may begin ahead of whoever needs them: as many as there are processors for, and no more than a run has threads besides its tasks and what's at work so in
+    /// it, nor in all runs together than the tasks leave of the process's. Each counts from the moment that it may begin until it's over or never begins, or its run is lost.
+    #[test]
+    fn no_more_begin_ahead_than_there_is_room_for() {
+        alone("no_more_begin_ahead_than_there_is_room_for", || {
+            crate::concurrency::set_budget(6);
+            /// How many threads the tasks of all runs leave.
+            static LEFT: AtomicUsize = AtomicUsize::new(6);
+            /// How many of those that began may end, and how many of them ended.
+            static ENDS: [AtomicUsize; 2] = [const { AtomicUsize::new(0) }; 2];
+            let from = Instant::now();
+            let until = |is_so: &dyn Fn() -> bool| {
+                while !is_so() {
+                    assert!(from.elapsed() < Duration::from_secs(60), "it never comes");
+                    std::thread::yield_now();
+                }
+            };
+            // (what it may begin is dropped here, and counts no more)
+            let may = |most| begin_ahead(most, || usize::MAX).len();
+            assert_eq!(may(9), 6, "there are no tasks yet");
+            knows_what_tasks_leave(|| Some(LEFT.load(Ordering::SeqCst)));
+            let own = here();
+            assert_eq!([0, 1, 4, 9].map(may), [0, 1, 4, 6]);
+            assert_eq!([0, 2, 9].map(|n| begin_ahead(9, || n).len()), [0, 2, 6]);
+            own.has_tasks(4);
+            assert_eq!(may(9), 2, "its tasks have the others");
+            LEFT.store(1, Ordering::SeqCst);
+            assert_eq!(may(9), 1, "and those of other runs");
+            own.has_tasks(9);
+            assert_eq!(may(9), 0, "more tasks wait than it has threads");
+            own.has_tasks(0);
+            LEFT.store(6, Ordering::SeqCst);
+
+            // some that nobody has begun: the system doesn't know of them yet
+            let mut all = begin_ahead(2, || usize::MAX);
+            assert_eq!((all.len(), may(9)), (2, 4));
+            assert_eq!([Some(3), None].map(processors_for_ahead), [3, usize::MAX]);
+            all.extend(may_begin_all_the_same(5));
+            assert_eq!((all.len(), may(9)), (7, 0));
+            all.truncate(1);
+            assert_eq!(may(9), 5);
+
+            let begins = |one: MayBegin, ends_well: bool| {
+                let does = move || {
+                    let one_may = |n: usize| n.checked_sub(1);
+                    let (is, set) = (Ordering::SeqCst, &ENDS[0]);
+                    while set.try_update(is, is, one_may).is_err() {
+                        std::thread::yield_now();
+                    }
+                    assert!(ends_well, "in the middle of it");
+                };
+                one.begins(does, |()| _ = ENDS[1].fetch_add(1, Ordering::SeqCst));
+            };
+            let have_ended = |n: usize| until(&|| ENDS[1].load(Ordering::SeqCst) == n);
+            all.drain(..).for_each(|one| begins(one, true));
+            assert_eq!(may(9), 5);
+            until(&|| processors_for_ahead(Some(3)) == 4);
+            ENDS[0].store(1, Ordering::SeqCst);
+            have_ended(1);
+            assert_eq!(may(9), 6, "whoever is told of its end finds the room");
+            // (and one that ends in a panic)
+            let one = begin_ahead(1, || usize::MAX);
+            one.into_iter().for_each(|one| begins(one, false));
+            assert_eq!(may(9), 5);
+            ENDS[0].store(1, Ordering::SeqCst);
+            until(&|| may(9) == 6);
+
+            // those of two runs, of which one is lost
+            let begin = |n| {
+                let some = begin_ahead(n, || usize::MAX).into_iter();
+                some.for_each(|one| begins(one, true));
+            };
+            begin(2);
+            let run = Run::new(|| None);
+            let before = in_run(Some(run.clone()));
+            assert_eq!(may(9), 4, "all have six threads together");
+            LEFT.store(usize::MAX, Ordering::SeqCst);
+            own.has_tasks(5);
+            assert_eq!(may(9), 6, "and each run its own, with its own tasks");
+            own.has_tasks(0);
+            begin(1);
+            assert_eq!(may(9), 5);
+            drop(in_run(before));
+            assert_eq!(may(9), 4);
+            LEFT.store(6, Ordering::SeqCst);
+            assert_eq!(may(9), 3);
+            until(&|| COMING.load(Ordering::SeqCst) == 0);
+            run.is_lost();
+            assert_eq!(may(9), 4, "what a lost run was at counts no more");
+            // (all three at once, whichever sees it first)
+            ENDS[0].store(3, Ordering::SeqCst);
+            have_ended(4);
+            assert_eq!(may(9), 6);
+            assert_eq!(
+                AHEAD.load(Ordering::SeqCst),
+                0,
+                "nothing is taken off twice"
+            );
+        });
+    }
+
+    /// spec 010 FR116: however many ask at the same time, there are never more than there's room for, in a run and in all, and every place is free again in the end.
+    #[test]
+    fn who_asks_beside_others_gets_no_more_than_there_is_room_for() {
+        alone(
+            "who_asks_beside_others_gets_no_more_than_there_is_room_for",
+            || {
+                let most = [const { AtomicUsize::new(0) }; 2];
+                let runs = [Run::new(|| None), Run::new(|| None)];
+                crate::sync::scope(|s| {
+                    for k in 0..8 {
+                        let (runs, most) = (&runs, &most);
+                        s.spawn(move || {
+                            let before = in_run(Some(runs[k % 2].clone()));
+                            for i in 0..20_000 {
+                                let some = takes_ahead(1 + (i + k) % 4, [5, 7]);
+                                let there = [&runs[k % 2].ahead, &AHEAD];
+                                for (n, most) in there.iter().zip(most) {
+                                    most.fetch_max(n.load(Ordering::Relaxed), Ordering::Relaxed);
+                                }
+                                drop(some);
+                            }
+                            drop(in_run(before));
+                        });
+                    }
+                });
+                let most = most.map(|n| n.load(Ordering::Relaxed));
+                assert!(most[0] <= 5 && most[1] <= 7 && most[0] > 0, "{most:?}");
+                let left = runs.iter().map(|run| run.ahead.load(Ordering::Relaxed));
+                assert_eq!(left.sum::<usize>(), 0);
+                assert_eq!([&AHEAD, &COMING].map(|n| n.load(Ordering::Relaxed)), [0; 2]);
+            },
+        );
     }
 
     /// spec 010 FR116: what's done ahead is help, whatever its rank: a thread that's free takes what needs one first, and whoever fetches it does it himself.

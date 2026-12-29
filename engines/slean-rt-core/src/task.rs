@@ -666,9 +666,18 @@ struct OfSession {
     idle_since: Option<Instant>,
     /// Those that are queued.
     lines: Vec<Line>,
+    /// Whose work they are, by which others know how many are at work ([`OfSession::says`]).
+    run: Option<Arc<slean_base::desks::Run>>,
 }
 
 impl OfSession {
+    /// Another number of them compute, or are queued: that's told to those who ask it without the manager's lock (`slean_base::desks`).
+    fn says(&self) {
+        if let Some(run) = &self.run {
+            run.has_tasks((self.compute + self.queued) as usize);
+        }
+    }
+
     /// spec 010 FR77, FR110: whether Lean's runtime, which makes `workers` at most for these tasks, or `seats`, would have one for one more
     /// of them.
     fn has_worker_left(&self, workers: Option<u32>) -> bool {
@@ -789,6 +798,7 @@ impl State {
             }
         }
         let r = f(its);
+        its.says();
         for l in &its.lines {
             if let Some(turn) = its.turn(l) {
                 let workers = l.workers;
@@ -802,6 +812,10 @@ impl State {
     fn queue(&mut self, prio: usize, whose: Whose, ready: Ready) {
         let Whose { session, workers } = whose;
         let its = self.of_sessions.entry(session).or_default();
+        its.run.get_or_insert_with(|| {
+            let run = ready.session.as_ref().map(|s| s.as_a_run().clone());
+            run.unwrap_or_else(slean_base::desks::nobodys)
+        });
         let round = its.next_round.max(self.round);
         its.next_round = round + 1;
         let queued = Queued {
@@ -815,6 +829,7 @@ impl State {
         let limit = workers.unwrap_or(self.seats);
         its.looks(self.entry, limit);
         its.queued += 1;
+        its.says();
         if its.idle == 0 && its.made < limit + its.raises && !self.is_over {
             self.change(session, |its| its.made += 1);
         }

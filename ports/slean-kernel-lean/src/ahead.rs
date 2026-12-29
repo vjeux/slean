@@ -11,7 +11,7 @@
 //!
 //! **And nobody is held up by it.** A check may take any time, or never end, and in stock Lean it begins in its turn alone. So whoever checks ahead is no task of Lean's: that would take
 //! a worker which stock Lean has for the file's own tasks, and with as many endless checks as workers a file stood still. He's a thread of slean's own, and has no place among
-//! those either ([`desks::without_a_place`]), since a build's modules need theirs. And a turn that waits for him keeps its worker, as in stock Lean, where it checks.
+//! those either ([`desks::MayBegin`]), since a build's modules need theirs. And a turn that waits for him keeps its worker, as in stock Lean, where it checks.
 
 use crate::environment::{Environment, Imports};
 use crate::interrupt::{self, Scopes};
@@ -21,7 +21,7 @@ use lean_obj::session::SessionLocal;
 use lean_obj::{Obj, Shared};
 use lean_types::lean::declaration::{Declaration, DeclarationView};
 use slean_base::concurrency;
-use slean_base::desks::{self, Kind};
+use slean_base::desks::{self, MayBegin};
 use slean_base::hash::Digest;
 use slean_base::hash::table::FxHashMap;
 use slean_base::regions;
@@ -401,23 +401,16 @@ struct Holds {
 }
 
 impl Holds {
-    /// Those of up to `most` helpers with `each` bytes: so many that there are no more than `at_once` with those that `all` counts, and as many as `part` has room for beside them. By one
-    /// step, since several sessions ask at the same time.
-    fn of(
-        all: &'static AtomicU64,
-        most: usize,
-        at_once: usize,
-        each: usize,
-        part: usize,
-    ) -> Vec<Holds> {
+    /// Those of up to `most` helpers with `each` bytes: as many as `part` has room for beside those that `all` counts. By one step, since several sessions ask at the same time.
+    fn of(all: &'static AtomicU64, most: usize, each: usize, part: usize) -> Vec<Holds> {
         // (what the word has room for: nobody has as many threads, or as much memory)
-        let (at_once, each, part) = (at_once.min(1 << 15), each.min(1 << 40), part.min(1 << 47));
+        let (most, each, part) = (most.min(1 << 14), each.min(1 << 40), part.min(1 << 47));
         let fits = |all: u64| {
             let (there, held) = ((all / A_HELPER) as usize, (all % A_HELPER) as usize);
             // (one in any case: what the last checks held says nothing for certain of the next, and nobody would find out)
             let least = usize::from(there == 0);
             let has_room = (part.saturating_sub(held) / each.max(1)).max(least);
-            most.min(at_once.saturating_sub(there)).min(has_room)
+            most.min(has_room)
         };
         let took = all.try_update(Ordering::Relaxed, Ordering::Relaxed, |all| {
             Some(all + fits(all) as u64 * (A_HELPER + each as u64))
@@ -502,9 +495,6 @@ struct Row {
     /// What a helper read constants for, by the last ones, and by the last ones with a new store: at once more where one read for longer, and less
     /// by and by.
     price: [Duration; 2],
-    /// How many processors had nothing to do when the system was asked last, less the helpers begun since, and when that was.
-    idle: usize,
-    looked: Option<Instant>,
     /// The environment of the turn that it is, or of the last one if some wait still.
     env: Option<(Shared<Obj>, Records)>,
     /// How many regions had been freed when the first of them came ([`regions::generation`]).
@@ -639,35 +629,26 @@ impl Row {
         }
     }
 
-    /// The helpers to begin now: as many as the theorems that wait are worth, on processors that have nothing to do, with memory for them, and no more of all sessions together than Lean's
-    /// workers leave of the threads that the process was given (`-j n`).
-    fn wants(&mut self) -> Vec<Holds> {
+    /// The helpers to begin now: as many as the theorems that wait are worth, if they may begin and there's memory for them.
+    fn wants(&mut self) -> Vec<(MayBegin, Holds)> {
         let set = most_ahead();
-        // (Where nobody is free to begin one they'd only lie there, and hold what a file has that's over by then. It's asked again at the next turn, and while a check goes on.)
+        // (where nobody is free the rest needn't be asked. It's asked again at the next turn, and while a check goes on)
         if set.is_none() && !desks::is_anybody_free() {
             return Vec::new();
         }
-        let most = set.unwrap_or(concurrency::share().saturating_sub(1));
-        let more = self.worth(gate()).min(most.saturating_sub(self.helpers));
-        // (the answer is some system calls away: once in a while is enough)
-        if more > 0 && self.looked.is_none_or(|at| at.elapsed() >= WORTH) {
-            // (of the machine's)
-            let idle = concurrency::idle(concurrency::processors()).unwrap_or(most);
-            self.idle = set.map_or(idle, |_| usize::MAX);
-            self.looked = Some(Instant::now());
-        }
-        let more = more.min(self.idle);
-        if more == 0 {
+        let more = self.worth(gate());
+        let may = match set {
+            None => desks::may_begin_ahead(more),
+            Some(most) => {
+                desks::may_begin_all_the_same(more.min(most.saturating_sub(self.helpers)))
+            }
+        };
+        if may.is_empty() {
             return Vec::new();
         }
-        // (one word, which is asked each time: the workers have other tasks from one moment to the next)
-        let left = match set {
-            Some(_) => usize::MAX,
-            None => slean_rt::task::workers_left().unwrap_or(usize::MAX),
-        };
-        let mut all = Holds::of(&HELD, more, left, self.each(), part());
-        self.idle -= all.len();
-        for holds in &mut all {
+        let holds = Holds::of(&HELD, may.len(), self.each(), part());
+        let mut all: Vec<_> = may.into_iter().zip(holds).collect();
+        for (_, holds) in &mut all {
             self.helpers += 1;
             holds.is_new = self.helpers > self.stores;
             self.stores = self.stores.max(self.helpers);
@@ -707,8 +688,6 @@ impl Row {
         let price = &mut self.price[usize::from(is_new)];
         *price = read.max(*price / 2);
         self.helpers -= 1;
-        // (its thread's processor; there's no end of them where somebody asks for a number of helpers)
-        self.idle = self.idle.saturating_add(1);
     }
 }
 
@@ -870,8 +849,8 @@ impl Theorems {
         Some(read)
     }
 
-    /// A helper: checks theorems for as long as makes it worth its while, one at least. Another one goes on after it, if a processor has nothing to do by then.
-    fn help(self: &Arc<Self>, holds: &Holds) {
+    /// A helper: checks theorems for as long as makes it worth its while, one at least. Whether there were more: another one goes on after it, if it may begin by then.
+    fn help(&self, holds: &Holds) -> bool {
         // (what there is by now is what the checks go by)
         part();
         let from = Instant::now();
@@ -886,13 +865,9 @@ impl Theorems {
             one = next();
             read += one.unwrap_or_default();
         }
-        let was_one = one.is_some();
         holds.is_over();
-        let mut row = self.row();
-        row.ends(read, holds.is_new);
-        if was_one {
-            self.begin(row);
-        }
+        self.row().ends(read, holds.is_new);
+        one.is_some()
     }
 
     /// Begins as many helpers as the row is worth.
@@ -903,14 +878,21 @@ impl Theorems {
             row.wants()
         };
         drop(row);
-        more.into_iter().for_each(|holds| self.gets_a_helper(holds));
+        more.into_iter()
+            .for_each(|(may, holds)| self.gets_a_helper(may, holds));
     }
 
     /// One that was counted as begun ([`Row::wants`]) begins, as soon as somebody is free.
-    fn gets_a_helper(self: &Arc<Self>, holds: Holds) {
-        let its = self.clone();
-        let help = move || desks::without_a_place(|| its.help(&holds));
-        drop(desks::later(Kind::default().ahead(), help));
+    fn gets_a_helper(self: &Arc<Self>, may: MayBegin, holds: Holds) {
+        let (its, next) = (self.clone(), self.clone());
+        may.begins(
+            move || its.help(&holds),
+            move |is_more| {
+                if is_more {
+                    next.begin(next.row());
+                }
+            },
+        );
     }
 
     /// [`let_go`]
@@ -1273,14 +1255,14 @@ mod tests {
         assert_eq!(worth(0, [nothing, ms(200)]), 0);
         // the last ones say it: one that read for longer at once, and one that read less by and by
         row.price = [ms(5), nothing];
-        (row.helpers, row.idle) = (5, usize::MAX - 1);
+        row.helpers = 5;
         for (read, price) in [(8, 8), (2, 4), (0, 2), (30, 30)] {
             row.ends(ms(read), true);
             assert_eq!(row.price, [ms(5), ms(price)]);
         }
         row.ends(ms(1), false);
         assert_eq!(row.price, [ms(5) / 2, ms(30)]);
-        assert_eq!((row.helpers, row.idle), (0, usize::MAX));
+        assert_eq!(row.helpers, 0);
         // and what's read within a check is counted once
         let check = Checking::begins();
         reading(|| reading(|| std::thread::sleep(ms(20))));
@@ -1445,13 +1427,12 @@ mod tests {
         assert_eq!((row.each(), row.pace), (5 * GIB / 4, Some(3 * WORTH)));
         // (a count of its own: other tests of this process begin helpers, too)
         static HELD: AtomicU64 = AtomicU64::new(0);
-        const ANY: usize = usize::MAX;
         let there = |all: &AtomicU64| {
             let all = all.load(Ordering::Relaxed);
             ((all / A_HELPER) as usize, (all % A_HELPER) as usize)
         };
         let held = || there(&HELD).1 / GIB;
-        let begin = |most, part| Holds::of(&HELD, most, ANY, GIB, part * GIB);
+        let begin = |most, part| Holds::of(&HELD, most, GIB, part * GIB);
         let three = begin(9, 3);
         assert_eq!((three.len(), held()), (3, 3));
         assert_eq!(
@@ -1462,28 +1443,19 @@ mod tests {
         let two = begin(2, 9);
         assert_eq!((two.len(), held()), (2, 5), "no more are wanted");
         assert_eq!(
-            Holds::of(&HELD, 9, ANY, GIB, GIB - 1).len(),
+            Holds::of(&HELD, 9, GIB, GIB - 1).len(),
             0,
             "a part that holds none"
         );
         // (where nobody has any there's one all the same: a large check says nothing of the small ones behind it)
         static NOBODY: AtomicU64 = AtomicU64::new(0);
-        let one = Holds::of(&NOBODY, 9, ANY, GIB, GIB - 1);
+        let one = Holds::of(&NOBODY, 9, GIB, GIB - 1);
         assert_eq!(
-            [one.len(), Holds::of(&NOBODY, 9, ANY, GIB, GIB - 1).len()],
+            [one.len(), Holds::of(&NOBODY, 9, GIB, GIB - 1).len()],
             [1, 0]
         );
         drop(one);
-        assert_eq!(Holds::of(&NOBODY, 0, ANY, GIB, GIB - 1).len(), 0);
-        // (no more at once than there are threads for them, those of other sessions among these, whatever memory there is)
-        let of = |at_once, gib| Holds::of(&NOBODY, 9, at_once, GIB, gib * GIB);
-        let its = of(3, 90);
-        assert_eq!([its.len(), of(3, 90).len(), of(0, 90).len()], [3, 0, 0]);
-        assert_eq!(of(5, 90).len(), 2);
-        assert_eq!(of(5, 4).len(), 1);
-        its[0].is_over();
-        assert_eq!(of(3, 90).len(), 1);
-        drop(its);
+        assert_eq!(Holds::of(&NOBODY, 0, GIB, GIB - 1).len(), 0);
         assert_eq!(there(&NOBODY), (0, 0));
         // one runs, and others never do
         three[0].is_over();
@@ -1639,7 +1611,8 @@ mod tests {
                 row.open.push_back(Arc::new(of));
                 drop(row);
                 theorems.row().helpers += 1;
-                theorems.gets_a_helper(Holds::of(&HELD, 1, usize::MAX, 1, 1).remove(0));
+                let may = desks::may_begin_all_the_same(1).remove(0);
+                theorems.gets_a_helper(may, Holds::of(&HELD, 1, 1, 1).remove(0));
                 while AT_ONE[1].load(Ordering::SeqCst) < n {
                     std::thread::yield_now();
                 }

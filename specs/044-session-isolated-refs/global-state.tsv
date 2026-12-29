@@ -2716,6 +2716,9 @@ slean-base	desks	USED	atomic	process	how many desks were ever used (spec 010 FR1
 slean-base	desks	OCCUPIES	thread-local	thread	whether this thread said that it works beside others, and has a place for that (spec 010 FR116), put back after that
 slean-base	desks	WORKS	thread-local	thread	whether this thread is at work, so that another one can have its place while it waits (spec 010 FR116), put back after that
 slean-base	desks::nobodys	NOBODYS	once	process	the process's own work as a run of its own (spec 010 FR116): what no session made
+slean-base	desks	AHEAD	atomic	process	how many threads are at work ahead of whoever needs that (spec 010 FR116), the process's machinery
+slean-base	desks	COMING	atomic	process	how many of these nobody has begun yet (spec 010 FR116), the process's machinery
+slean-base	desks	LEFT_BY_TASKS	once	immutable	whom the desks ask how many threads Lean's tasks leave (spec 010 FR116), registered once at start-up
 slean-base	stack	LEANS	atomic	process	the stack that Lean gives its threads (spec 010 FR116): the program's own number, as `LEAN_STACK_SIZE_KB` and `--tstack` say it to a process of one `lean`
 slean-os	lend	LENDS_AT	thread-local	thread	where on this thread's stack the innermost function is that lends to others (spec 010 FR116, spec 044 FR10): a number, no Lean object
 slean-base	mem	INTERPRETER_CHECK	once	immutable	the function that asks how much memory the process holds, registered with a limit (`lean -M`), which a process of sessions declines: the same whatever ran before

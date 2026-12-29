@@ -83,7 +83,7 @@ The functions that this is about, as they were when it was last read against the
 | `givesOut`, `handsOut` | `engines/slean-rt-core/src/task.rs` `TaskManager::gives_out` | `c5d2cf08` |
 | `settles`, `begins` | `engines/slean-rt-core/src/task.rs` `TaskManager::settles_all` | `2a14f8c4` |
 | `begins` | `engines/slean-rt-core/src/task.rs` `TaskManager::entry_ends` | `9c749459` |
-| `queues`, `changes`: how many of them may run | `engines/slean-rt-core/src/task.rs` `State::queue` | `9239f532` |
+| `queues`, `changes`: how many of them may run | `engines/slean-rt-core/src/task.rs` `State::queue` | `6f89ed31` |
 | `queues`, `changes`: how many of them may run | `engines/slean-rt-core/src/task.rs` `State::count` | `7331b38f` |
 | `settles`: one that looks by the clock | `engines/slean-rt-core/src/task.rs` `TaskManager::looks_again` | `1ebba64c` |
 | `handsOut`: one that looks after the row | `engines/slean-rt-core/src/task.rs` `TaskManager::looks_after_the_row` | `fa14011b` |

@@ -106,7 +106,7 @@ process	ports/slean-lake/src/plan/git.rs	1
 process	ports/slean-lake/src/toolchain.rs	1
 process	ports/slean-lake/src/util/git_prefetch.rs	1
 at-once	engines/slean-base/src/concurrency.rs	2
-at-once	engines/slean-base/src/desks.rs	1
+at-once	engines/slean-base/src/desks.rs	3
 at-once	engines/slean-base/src/imported.rs	1
 at-once	engines/slean-base/src/mem.rs	9
 at-once	engines/slean-base/src/sync.rs	1
@@ -134,7 +134,7 @@ at-once	engines/slean-rt-core/src/task.rs	4
 at-once	engines/slean-rt-core/src/uv/sys.rs	1
 at-once	engines/slean-term/src/chunked.rs	1
 at-once	ports/slean-frontend/src/leanchecker/driver.rs	2
-at-once	ports/slean-kernel-lean/src/ahead.rs	4
+at-once	ports/slean-kernel-lean/src/ahead.rs	1
 at-once	ports/slean-lake/src/build/lake_workers.rs	6
 at-once	ports/slean-lean/src/elab/import.rs	1
 at-once	ports/slean-lean/src/server/snapshot_rpc.rs	1

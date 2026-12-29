@@ -43,12 +43,12 @@ The functions that this is about, as they were when it was last read against the
 | `works1` | `engines/slean-rt-core/src/task.rs` `TaskManager::does` | `666484be` |
 | `hand` | `engines/slean-rt-core/src/task.rs` `TaskManager::places` | `73e6464e` |
 | `hand`: it's queued | `engines/slean-rt-core/src/task.rs` `TaskManager::queue` | `bce6fcf4` |
-| `hand`: it's queued; `one` | `engines/slean-rt-core/src/task.rs` `State::queue` | `9239f532` |
+| `hand`: it's queued; `one` | `engines/slean-rt-core/src/task.rs` `State::queue` | `6f89ed31` |
 | `none_` | `engines/slean-rt-core/src/task.rs` `OfSession::looks` | `df6308f2` |
 | `withTask`, `lent`, `spare` | `engines/slean-rt-core/src/task.rs` `State::count` | `7331b38f` |
 | `goes`, `gives`: how a worker's task runs from now on | `engines/slean-rt-core/src/task.rs` `State::sits` | `0e189ef7` |
 | `end_`: a worker has none any more | `engines/slean-rt-core/src/task.rs` `State::ends` | `788336f9` |
-| `withTask`, `lent`, `queue`: they change by it | `engines/slean-rt-core/src/task.rs` `State::change` | `6a8f395e` |
+| `withTask`, `lent`, `queue`: they change by it | `engines/slean-rt-core/src/task.rs` `State::change` | `c85e3698` |
 | `starts`, `allLeave` | `engines/slean-rt-core/src/task.rs` `TaskManager::entry_ends` | `9c749459` |
 | `starts` | `engines/slean-rt-core/src/task.rs` `TaskManager::settles_all` | `2a14f8c4` |
 | `starts` | `engines/slean-rt-core/src/task.rs` `TaskManager::settles_next` | `9043f210` |
