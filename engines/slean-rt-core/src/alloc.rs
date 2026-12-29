@@ -1767,6 +1767,16 @@ fn big_persistent(sz: usize) -> *mut lean_object {
     pages.start as *mut lean_object
 }
 
+/// Whether the object at `p` is one of [`BIG`].
+#[cfg(feature = "runtime")]
+fn is_big(p: usize) -> bool {
+    BIGS.load(Ordering::Relaxed) != 0
+        && BIG
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .contains_key(&p)
+}
+
 /// Gives the pages of the object at `p` back, if it's one of [`BIG`]: whether it was. (An import that failed.)
 #[cfg(feature = "runtime")]
 fn free_big(p: usize) -> bool {
@@ -2019,6 +2029,9 @@ pub fn tune_system_heap(mmap_threshold_kib: u32) {
                 1024,
             ),
         ];
+        // (without a fixed threshold nobody knows which blocks have pages of their own)
+        let alone = settings[1].1.map_or(usize::MAX, |kib| (kib as usize) << 10);
+        GROW_ALONE.store(alone, Ordering::Relaxed);
         for (param, value, unit) in settings {
             if let Some(v) = value {
                 // SAFETY: `mallopt` sets one of the C library allocator's parameters under its lock; any
@@ -2710,6 +2723,46 @@ pub unsafe fn dealloc(o: *mut lean_object, sz: usize) {
             free_malloc(o as *mut u8, sz)
         }
     }
+}
+
+/// Whether an object of `sz` bytes may have a block that [`grown`] makes longer. (Most that grow are smaller, and nobody has to ask for more.)
+#[inline(always)]
+pub fn may_grow(sz: usize) -> bool {
+    sz > MEDIUM_MAX
+}
+
+/// Objects of more bytes than this have blocks that the C library makes longer while no other thread waits for that ([`grown`]).
+static GROW_ALONE: AtomicUsize = AtomicUsize::new(MEDIUM_MAX);
+
+/// The object `o` of `sz` bytes with room for `more`, and all that it holds: it may lie elsewhere then. None where its block is no larger one of the C
+/// library's, or doesn't get longer: `o` stays, and the caller copies it.
+///
+/// spec 010 FR119: an array that grows and is nobody else's takes its pages along. A block that the system gave pages of its own for moves with them
+/// (`mremap`, by glibc), and one with free memory behind it gets longer where it lies. So nothing is copied, and nothing is there twice meanwhile.
+///
+/// Where the threads of a process share a few arenas of glibc's ([`tune_system_heap`]) that's for blocks with pages of their own alone. `realloc` holds the
+/// lock of the others' arena while it copies: with 170 threads that make arrays each of them took three times as long, and one that asked for 40 KiB meanwhile
+/// waited up to a third of a second.
+///
+/// # Safety
+/// The caller has the only reference to `o`, whose bytes [`lean_alloc_object`] was asked for as `sz`.
+#[cfg(feature = "runtime")]
+#[inline(never)]
+pub unsafe fn grown(o: *mut lean_object, sz: usize, more: usize) -> Option<*mut lean_object> {
+    // SAFETY: I3: the thread's heap, its region's or a static one.
+    let persistent = unsafe { (*For::Objects.heap()).persistent };
+    let alone = sz > GROW_ALONE.load(Ordering::Relaxed);
+    let stays = !alone || more <= sz || persistent || is_big(o as usize);
+    // (`memcheck` has to see the old block go)
+    if stays || cfg!(feature = "memcheck") {
+        return None;
+    }
+    // SAFETY: I5: a block of the C library's ([`raw_alloc`]), which only the caller has.
+    let p = unsafe { libc::realloc(o as *mut libc::c_void, asked_of_c(more)) };
+    if p.is_null() {
+        out_of_memory(more, last_error());
+    }
+    Some(p as *mut lean_object)
 }
 
 #[cfg(feature = "runtime")]

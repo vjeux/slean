@@ -2442,6 +2442,7 @@ slean-rt-core	alloc	BIG	lock	process	the allocator's machinery, below sessions: 
 slean-rt-core	alloc	BIGS	atomic	process	the allocator's machinery, below sessions: no session observes it
 slean-rt-core	alloc	EMPTY_HEAP	static	process	the allocator's machinery, below sessions: no session observes it
 slean-rt-core	alloc	EMPTY_PAGE	static	process	the allocator's machinery, below sessions: no session observes it
+slean-rt-core	alloc	GROW_ALONE	atomic	process	from which size on the C library makes a block longer without a lock that others wait for: set with its thresholds, as the process begins
 slean-rt-core	alloc	HEAP_KEY	atomic	process	the allocator's machinery, below sessions: no session observes it
 slean-rt-core	alloc	MADE	thread-local	thread	`SLEAN_DEBUG=recheck`: where the persistent objects lie that this thread made since it last closed them: the allocator's machinery
 slean-rt-core	alloc	PERSISTENT_HEAP	static	process	the allocator's machinery, below sessions: no session observes it
