@@ -31,6 +31,7 @@ mod cxx;
 mod damaged;
 mod directories;
 mod each_input;
+mod elsewhere;
 #[cfg(target_os = "linux")]
 mod few_mappings;
 #[cfg(target_os = "linux")]
@@ -8222,6 +8223,20 @@ fn step_170(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 171 of [`run`].
+fn step_171(check: &Check) -> Result<(), String> {
+    // 171. A module above an edit whose program asks where something lies, once that lies elsewhere (spec 043 FR34): see [`elsewhere`].
+    let dir = check.scratch.join("elsewhere");
+    let wrong = elsewhere::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        171,
+        "no module stays above an edit whose program would be told of another place now (spec 043 FR34)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 98 of [`run`].
 fn step_98(check: &Check) -> Result<(), String> {
     let scratch = &check.scratch;
@@ -8802,6 +8817,7 @@ const STEPS: &[Step] = &[
     (169, step_169),
     #[cfg(target_os = "linux")]
     (170, step_170),
+    (171, step_171),
     #[cfg(target_os = "linux")]
     (166, step_166),
     (131, step_131),

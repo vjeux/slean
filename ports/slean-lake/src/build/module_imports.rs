@@ -2834,7 +2834,7 @@ fn build_lean_in(
             let log = crate::build::common::log_of(&data).clone();
             let says = crate::build::common::metadata_text(data);
             let would = would.as_ref();
-            is_another.set(would.and_then(|would| would.is_another(&making.made, &says, &log)));
+            is_another.set(would.and_then(|would| would.is_another(&making.made, &log)));
             records.push((trace.clone(), says));
         }
         is_kept.set(is_of_its_trace);

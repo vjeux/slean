@@ -35,6 +35,7 @@ one that has changed since it was read.
 - That nobody asks beside a function (`Known.beside`) but of the module that has it. Which module has a name `f._boxed` is asked of all, too; the answer only
   says by which number the process knows the code of `f`'s own boxed version.
 - Which modules are loaded, in which order, and with which flags: from the imports of each, which `compare` asks to be the same.
+- Where a module's source, its packages and `lean` lie, what it's run with, and the variables that Lean itself goes by: `Given::of`, which has to be the same.
 - That `Known.stated` is all of a theorem's constant but its proof (`changes.rs`: `statement`), and that nobody in slean's own code gets at that but by the function that notes it: the field
   has another name (`value_unrecorded`), and each that uses it is in the table.
 - What a program gets by taking one of Lean's objects apart by hand: the interpreter and just-in-time code tell of each such read
@@ -76,8 +77,8 @@ one that has changed since it was read.
 | `named`: which of some functions the code of a package's pack names | `engines/slean-pack/src/calls.rs` `named_in` | `ca211577` |
 | `Asks.alone`: the names of a module, a pack's | `engines/slean-pack/src/changes.rs` `names_in` | `bd008d83` |
 | the same of files of Lean's | `engines/slean-pack/src/changes.rs` `names_in_olean` | `71588463` |
-| which modules a run is given, and what each was then: `Asks.others`, `Asks.how` | `ports/slean-lake/src/build/kept.rs` `decided` | `2e2ff870` |
-| what they are, by the files that Lean opens (proofs/WalkBelow.lean, `packs_are_the_map`) | `ports/slean-lake/src/build/kept.rs` `Given::of` | `8bbf9c63` |
+| which modules a run is given, and what each was then: `Asks.others`, `Asks.how` | `ports/slean-lake/src/build/kept.rs` `decided` | `79314eed` |
+| what they are, by the files that Lean opens (proofs/WalkBelow.lean, `packs_are_the_map`) | `ports/slean-lake/src/build/kept.rs` `Given::of` | `738d58fd` |
 | the same, Lean's own library first | `ports/slean-lake/src/build/kept.rs` `Given::rows` | `fd28ea2f` |
 | the same: each as it was when the module ran, and its versions since | `ports/slean-lake/src/build/kept.rs` `Named::at` | `d855ed6e` |
 | the same: what was written down of one, if that's of the pack that this build's traces name | `ports/slean-lake/src/build/kept.rs` `Named::grown` | `f5d5ef15` |
@@ -100,7 +101,7 @@ one that has changed since it was read.
 | `Asks.names_all`: each package's code is asked, of each function that's found | `ports/slean-lake/src/build/kept.rs` `Calls::ask` | `6de7ad40` |
 | `theirs`, for that and for `Stored` | `ports/slean-lake/src/build/kept.rs` `Theirs::has` | `0b81385e` |
 | the same: the functions that a package's indexes don't have | `engines/slean-pack/src/changes.rs` `functions_beside` | `c5ccb498` |
-| what a module without a run gets: the same files, and a new trace | `ports/slean-lake/src/build/kept.rs` `stays` | `2ef0fb2d` |
+| what a module without a run gets: the same files, and a new trace | `ports/slean-lake/src/build/kept.rs` `stays` | `461eaff6` |
 | the same: that trace | `engines/slean-pack/src/lake_traces.rs` `put_trace` | `c4bdb122` |
 | which modules it's asked of | `ports/slean-lake/src/build/module_imports.rs` `elab_fetch` | `c2175197` |
 | `kept`'s `outside` | `engines/slean-base/src/record.rs` `Record::moved` | `39762e12` |

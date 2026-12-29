@@ -23,6 +23,7 @@ use slean_base::record::{Id, Record};
 use slean_base::sync::{Arc, LazyLock, OnceLock, RwLock};
 use slean_pack::calls::{self, Callers};
 use slean_pack::changes::{self, View};
+use slean_pack::format::SectionKind;
 use slean_pack::grown::{Asked, Grown, Kept, Seen, Version};
 use slean_pack::lake_traces;
 use slean_pack::terms::TermTables;
@@ -359,7 +360,24 @@ enum Stands {
 
 type Row<'a> = crate::build::below::Row<&'a Arc<Named>>;
 
-/// What the run of a module is given: the modules below it, and what else it goes by that its trace doesn't name.
+/// The variables that Lean itself goes by in a module's run, whatever its programs ask: where its packages are, the manual that messages link to, how large a number the kernel works out, how deep the stack is, and
+/// what a panic says and does.
+const LEANS_OWN: [slean_base::env::Var; 9] = {
+    use slean_base::env::*;
+    [
+        LEAN_PATH,
+        LEAN_MANUAL_ROOT,
+        LEAN_NAT_MAX_SIZE,
+        LEAN_STACK_SIZE_KB,
+        LEAN_MAIN_USE_THREAD,
+        LEAN_BACKTRACE,
+        LEAN_BACKTRACE_RAW,
+        LEAN_ABORT_ON_PANIC,
+        LEAN_ABORT_ON_NONLINEAR,
+    ]
+};
+
+/// What the run of a module is given: the modules below it, and what else it goes by that its trace doesn't name: this slean, where its source and `lean` lie, Lean's variables ([`LEANS_OWN`]) and its arguments.
 pub(crate) struct Given {
     /// A time at which all of it is there.
     time: u64,
@@ -382,11 +400,27 @@ impl Given {
             names.at(&core)
         })?;
         let below = crate::build::module_imports::packs_below(jm, m, presetup)?;
+        // (a program can say where its file lies, its packages or `lean`: `getFileName`, `searchPathRef`, `IO.appPath`)
+        use lean_types::init::system::file_path::FilePathApi as _;
+        let source = crate::config::module::lean_file(m.clone());
+        let source = source.to_string();
+        let lean = slean_base::toolchain::Toolchain::own()?.program("lean");
+        let build = slean_ir::jit::aot::build_id();
         let mut rest = Vec::new();
-        let args = args.iter().map(|arg| LString::cast_ref(arg).as_str());
-        for text in std::iter::once(slean_ir::jit::aot::build_id()).chain(args) {
+        let mut with = |text: &[u8]| {
             rest.extend((text.len() as u64).to_le_bytes());
-            rest.extend(text.as_bytes());
+            rest.extend(text);
+        };
+        with(build.as_bytes());
+        with(source.as_str().as_bytes());
+        with(lean.as_os_str().as_encoded_bytes());
+        for of in LEANS_OWN {
+            let value = variable(jm, of.name.as_ref());
+            with(&[u8::from(value.is_some())]);
+            with(value.unwrap_or_default().as_encoded_bytes());
+        }
+        for arg in args {
+            with(LString::cast_ref(arg).as_str().as_bytes());
         }
         Some(Given {
             time: now(),
@@ -594,7 +628,8 @@ pub(crate) fn stays(
     let log = LArray::<Obj>::cast_ref(field(&saved, 2));
     if is_seen_to(jm) && log.iter().all(comes_again) && !by.record.races {
         slean_base::logln!("asked", "{}: would stay, and runs to see", own.display());
-        return Would::of(own, says, by).map(Stays::ToSee);
+        let said = messages(field(&saved, 2));
+        return Would::of(own, said, by).map(Stays::ToSee);
     }
     if !lake_traces::put_trace(own, trace, &text, says).unwrap_or(false) {
         return None;
@@ -663,19 +698,23 @@ struct By {
     record: Record<Id>,
 }
 
-/// A module as it would stay: what its trace says, and its pack, with what's written down of it.
+/// A module as it would stay: what its run said, its files, and its pack, with what's written down of it.
 pub(crate) struct Would {
-    says: String,
-    id: [u8; 32],
+    said: Vec<(u8, String)>,
+    files: Files,
     pack: Vec<u8>,
     by: By,
 }
 
 impl Would {
-    fn of(own: &Path, says: String, by: By) -> Option<Would> {
-        let id = slean_pack::install::open(own).ok()?.key().content_id();
-        let pack = std::fs::read(own).ok()?;
-        Some(Would { says, id, pack, by })
+    fn of(own: &Path, said: Vec<(u8, String)>, by: By) -> Option<Would> {
+        let (files, pack) = (files_in(own)?, std::fs::read(own).ok()?);
+        Some(Would {
+            said,
+            files,
+            pack,
+            by,
+        })
     }
 
     /// Whether everything is still so by which the module `m` would have stayed: its text, the packs below it, and what its last run asked outside Lean. Where
@@ -693,15 +732,15 @@ impl Would {
             && moved(jm, &self.by.record).is_none()
     }
 
-    /// How the module that was built now isn't that one, whose pack is `made`, whose trace says `says`, and whose run has logged `log`.
-    pub(crate) fn is_another(&self, made: &Path, says: &str, log: &Obj) -> Option<Another> {
-        let id = id_of(made)?;
-        let how = match (id == self.id, says == self.says) {
+    /// How the module that was built now isn't that one, whose pack is `made`, and whose run has logged `log`.
+    pub(crate) fn is_another(&self, made: &Path, log: &Obj) -> Option<Another> {
+        let (files, said) = (files_in(made)?, messages(log));
+        let how = match (files == self.files, said == self.said) {
             (false, _) => "its `.slean` is another",
             (true, false) => "it says something else",
             (true, true) => return None,
         };
-        let comes = Some((id, messages(log)));
+        let comes = Some((files, said));
         Some(Another { how, comes })
     }
 
@@ -721,11 +760,18 @@ impl Would {
     }
 }
 
-fn id_of(pack: &Path) -> Option<[u8; 32]> {
-    Some(slean_pack::install::open(pack).ok()?.key().content_id())
+/// What stands for a module's files: its pack's content id, for what Lean reads of it, and the `.ilean`'s and the C's own, which that says nothing of (what a word of the file
+/// refers to can be another declaration, where the module says the same).
+type Files = ([u8; 32], [Option<[u8; 16]>; 2]);
+
+/// Those in the pack `pack`.
+fn files_in(pack: &Path) -> Option<Files> {
+    let id = slean_pack::install::open(pack).ok()?.key().content_id();
+    let beside = [SectionKind::Ilean, SectionKind::CText];
+    Some((id, beside.map(|kind| lake_traces::slot_id(pack, kind))))
 }
 
-/// What a module's run has logged, but for its command: each writes the module into another file.
+/// What a module's run has logged, but for its command: that says where its packages lie, and each writes the module into another file.
 fn messages(log: &Obj) -> Vec<(u8, String)> {
     let entry = |e: &Obj| {
         let level = e.ctor().expect("a log entry").u8(0);
@@ -744,8 +790,8 @@ pub(crate) struct Another {
     comes: Comes,
 }
 
-/// What a module comes out as: its pack's content, and what its run said; none where it doesn't build.
-type Comes = Option<([u8; 32], Vec<(u8, String)>)>;
+/// What a module comes out as: its files, and what its run said; none where it doesn't build.
+type Comes = Option<(Files, Vec<(u8, String)>)>;
 
 impl Another {
     /// Its `lean` has found errors in it.
@@ -769,9 +815,9 @@ impl Another {
             Some(
                 match crate::build::actions::run_again(&again, alone, rel)? {
                     Ok(log) => {
-                        let id = id_of(&again.made);
+                        let files = files_in(&again.made);
                         slean_pack::install::let_go(&again.made);
-                        Some((id?, messages(&log)))
+                        Some((files?, messages(&log)))
                     }
                     Err(()) => None,
                 },
@@ -826,7 +872,9 @@ fn decided(
     let is_so =
         |then: &Vec<(Stands, _)>| given.digest(&rows, then.iter().map(|(is, _)| *is)) == was;
     let Some(then) = then.filter(is_so) else {
-        return again("it's given other modules, or nobody knows what one of them was");
+        return again(
+            "it's given other modules, another place or another setting, or nobody knows what one of the modules was",
+        );
     };
     if let Some(at) = then.iter().position(|(_, after)| after.is_none()) {
         return Err(format!("{} is otherwise", rows[at].pack.pack.display()));
