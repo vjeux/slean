@@ -16,9 +16,9 @@ use lean_types::Option as LOption;
 use lean_types::containers::{BoxedApi, OptionApi};
 use lean_types::init::prelude::{Name, NameApi};
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
-use slean_base::sync::Arc;
+use slean_base::shares::Shares;
+use slean_base::sync::{Arc, OnceLock};
 use std::cmp::Ordering;
-use std::collections::{BTreeSet, HashMap};
 
 fn field(o: &Obj, i: usize) -> &Obj {
     o.ctor().expect("a structure").field(i)
@@ -495,8 +495,9 @@ pub fn workspace_find_module_q(m: Name, ws: &Obj) -> LOption<Obj> {
 /// FR122: answered once per module name for a workspace ([`Known`]).
 #[lean_obj::lean_export("Lake.Workspace.findModules", boxed)]
 pub fn workspace_find_modules(m: Name, ws: &Obj) -> LArray<Obj> {
-    if let Some(found) = found(ws, &m) {
-        return found;
+    let (known, key) = (known_of(ws), NameKey::of(&m));
+    if let Some(found) = known.modules.get(&key) {
+        return LArray::cast_ref(found.get()).clone();
     }
     let mods = LArray::from_vec(
         packages(ws)
@@ -504,7 +505,9 @@ pub fn workspace_find_modules(m: Name, ws: &Obj) -> LArray<Obj> {
             .filter_map(|p| package_find_module(&m, p))
             .collect(),
     );
-    remember(ws, &m, &mods);
+    known
+        .modules
+        .insert(key, Shared::new(mods.as_obj().clone()));
     mods
 }
 
@@ -531,18 +534,13 @@ pub(crate) fn is_a_root(m: &Obj) -> bool {
 /// The roots of the workspace's executables, as [`imported_root`]s, those of its first package first and of a package's last
 /// target first, as Lake looks through them.
 fn roots(ws: &Obj) -> Arc<Vec<Shared<Obj>>> {
-    let known = |k: &mut Known| k.roots.clone();
-    if let Some(roots) = of_workspace(ws, known) {
-        return roots;
-    }
     let of = |p: &Obj| {
         let exes = config_targets_of(&lean_exe_kind(), p).into_iter().rev();
         exes.map(|e| Shared::new(imported_root(&e, &root_of(&e))))
             .collect::<Vec<_>>()
     };
-    let roots = Arc::new(packages(ws).iter().flat_map(of).collect::<Vec<_>>());
-    of_workspace(ws, |k| k.roots = Some(roots.clone()));
-    roots
+    let all = || Arc::new(packages(ws).iter().flat_map(of).collect::<Vec<_>>());
+    known_of(ws).roots.get_or_init(all).clone()
 }
 
 /// spec 031 FR138: the modules that an import of `m` means in a module of the package of key `own`: the libraries'
@@ -573,60 +571,68 @@ pub fn workspace_find_imported(m: Name, own: Option<&Name>, ws: &Obj) -> LArray<
 }
 
 /// What is known of the workspace last asked, kept with it (so that no other workspace takes its address). Its packages and their
-/// targets don't change once it's loaded.
+/// targets don't change once it's loaded. All threads of a build ask at the same moment, twice for each import of each module.
 struct Known {
     ws: Shared<Obj>,
-    /// spec 031 FR122: the answers of [`workspace_find_modules`], by the module name's hash. A build asks twice for each
-    /// import of each module (Mathlib: about 180,000 lookups of 9,117 names, each making every package's library targets
-    /// and matching their globs).
-    modules: HashMap<u64, Vec<(Shared<Obj>, Shared<Obj>)>>,
-    roots: Option<Arc<Vec<Shared<Obj>>>>,
+    /// spec 031 FR122: the answers of [`workspace_find_modules`], by the module's name. (Mathlib: about 180,000 lookups of 9,117 names,
+    /// each making every package's library targets and matching their globs.)
+    modules: Shares<NameKey, Shared<Obj>>,
+    roots: OnceLock<Arc<Vec<Shared<Obj>>>>,
     /// spec 031 FR138: the first parts of names below which every module is of Lean's own library, no package having one
     /// (`crate::build::nobodys`).
-    leans: BTreeSet<slean_base::names::Name>,
+    leans: Shares<slean_base::names::Name, ()>,
 }
 
-static KNOWN: slean_base::sync::Mutex<Option<Known>> = slean_base::sync::Mutex::new(None);
+static KNOWN: slean_base::sync::RwLock<Option<Arc<Known>>> = slean_base::sync::RwLock::new(None);
 
-/// What `f` does with what's known of the workspace `ws`.
-fn of_workspace<R>(ws: &Obj, f: impl FnOnce(&mut Known) -> R) -> R {
-    let mut known = KNOWN.lock().unwrap_or_else(|e| e.into_inner());
-    if !known.as_ref().is_some_and(|k| k.ws.get().ptr_eq(ws)) {
-        *known = Some(Known {
-            ws: Shared::new(ws.clone()),
-            modules: HashMap::new(),
-            roots: None,
-            leans: BTreeSet::new(),
-        });
-    }
-    f(known.as_mut().expect("made above"))
-}
-
-/// Whether every module below `root` is known to be of Lean's own library.
-pub(crate) fn is_known_as_leans(root: &slean_base::names::Name, ws: &Obj) -> bool {
-    of_workspace(ws, |k| k.leans.contains(root))
-}
-
-/// Notes that every module below `root` is of Lean's own library.
-pub(crate) fn note_as_leans(root: slean_base::names::Name, ws: &Obj) {
-    of_workspace(ws, |k| k.leans.insert(root));
-}
-
-fn found(ws: &Obj, m: &Name) -> Option<LArray<Obj>> {
-    of_workspace(ws, |k| {
-        k.modules.get(&m.hash())?.iter().find_map(|(n, mods)| {
-            lean_types::externs::init::prelude::name_beq(Name::cast_ref(n.get()), m)
-                .then(|| LArray::cast_ref(mods.get()).clone())
+/// What's known of the workspace `ws`.
+fn known_of(ws: &Obj) -> Arc<Known> {
+    let its = |known: &Option<Arc<Known>>| known.clone().filter(|k| k.ws.get().ptr_eq(ws));
+    let there = its(&KNOWN.read().unwrap_or_else(|e| e.into_inner()));
+    there.unwrap_or_else(|| {
+        let mut known = KNOWN.write().unwrap_or_else(|e| e.into_inner());
+        its(&known).unwrap_or_else(|| {
+            let new = Arc::new(Known {
+                ws: Shared::new(ws.clone()),
+                modules: Shares::new(),
+                roots: OnceLock::new(),
+                leans: Shares::new(),
+            });
+            *known = Some(new.clone());
+            new
         })
     })
 }
 
-fn remember(ws: &Obj, m: &Name, mods: &LArray<Obj>) {
-    let of = (
-        Shared::new(m.as_obj().clone()),
-        Shared::new(mods.as_obj().clone()),
-    );
-    of_workspace(ws, |k| k.modules.entry(m.hash()).or_default().push(of));
+/// A name of Lean's as a key of a table that all threads look into. (Its hash is in it, and none is written out: a build asks for each import of each module.)
+struct NameKey(Shared<Obj>);
+
+impl NameKey {
+    fn of(name: &Name) -> NameKey {
+        NameKey(Shared::new(name.as_obj().clone()))
+    }
+}
+
+impl PartialEq for NameKey {
+    fn eq(&self, o: &NameKey) -> bool {
+        lean_types::externs::init::prelude::name_beq(name(self.0.get()), name(o.0.get()))
+    }
+}
+impl Eq for NameKey {}
+impl std::hash::Hash for NameKey {
+    fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
+        h.write_u64(NameApi::hash(name(self.0.get())));
+    }
+}
+
+/// Whether every module below `root` is known to be of Lean's own library.
+pub(crate) fn is_known_as_leans(root: &slean_base::names::Name, ws: &Obj) -> bool {
+    known_of(ws).leans.look(root, |its| its.is_some())
+}
+
+/// Notes that every module below `root` is of Lean's own library.
+pub(crate) fn note_as_leans(root: slean_base::names::Name, ws: &Obj) {
+    known_of(ws).leans.insert(root, ());
 }
 
 /// `Lake.Workspace.findTargetModule? mod self`.

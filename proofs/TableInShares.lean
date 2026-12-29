@@ -41,6 +41,10 @@ there, or goes with the run that had it, and each entry is right by itself. (Fro
 | `puts`: a run's own tables, made as it first asks | `engines/slean-ir/src/own.rs` `of` | `ebe3f96b` |
 | `Shares.does`: they go | `engines/slean-ir/src/own.rs` `take` | `51f8aa23` |
 | `Shares.get`: an environment by its number | `engines/slean-ir/src/interp.rs` `stub_env` | `f38f1831` |
+| `Shares.get`, `puts`: which modules a name means in a build's workspace | `ports/slean-lake/src/config/config_target.rs` `workspace_find_modules` | `feae4766` |
+| `Shares.does`: a key is taken by who finds nobody at it, and given back | `ports/slean-lake/src/build/creating.rs` `Creating::find_or_create` | `baaef992` |
+| the same: one more that a job's making asked for | `ports/slean-lake/src/build/creating.rs` `Creating::asks` | `94096fc8` |
+| `Shares.get`: of one after the other, each at its moment, asked again as long as somebody waits | `ports/slean-lake/src/build/creating.rs` `Creating::needs` | `4127c6c1` |
 | `one_of_them_sees`: puts, then asks | `ports/slean-lean/src/env/pack_read.rs` `defer` | `65ee916c` |
 | the same: puts | `ports/slean-lean/src/env/pack_read.rs` `Deferred::record` | `775b38c2` |
 | `one_of_them_sees`: goes through it | `ports/slean-lean/src/env/pack_read.rs` `build_all` | `c11e12f0` |

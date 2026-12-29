@@ -10,13 +10,13 @@
 
 use slean_base::names::Name;
 use slean_base::sync::Mutex;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
-/// The modules fetched so far, each with the modules importing it, and the priorities computed
+/// The modules fetched so far, each with the modules importing it (thousands, for some of a large library's), and the priorities computed
 /// from them (cleared whenever an import is added).
 #[derive(Default)]
 struct Graph {
-    importers: HashMap<Name, Vec<Name>>,
+    importers: HashMap<Name, HashSet<Name>>,
     depth: HashMap<Name, u32>,
 }
 
@@ -28,11 +28,7 @@ pub fn note_imports(module: &Name, imports: impl IntoIterator<Item = Name>) {
     let g = g.get_or_insert_with(Graph::default);
     let mut added = false;
     for imp in imports {
-        let users = g.importers.entry(imp).or_default();
-        if !users.contains(module) {
-            users.push(module.clone());
-            added = true;
-        }
+        added |= g.importers.entry(imp).or_default().insert(module.clone());
     }
     if added {
         g.depth.clear();
@@ -53,7 +49,7 @@ fn depth(g: &mut Graph, module: &Name) -> u32 {
     }
     // Post-order over the importers: a module's depth once all of its importers' are known. An
     // import cycle (which Lake reports) counts the module closing it as 0.
-    let mut visiting = std::collections::HashSet::new();
+    let mut visiting = HashSet::new();
     let mut stack: Vec<(Name, bool)> = vec![(module.clone(), false)];
     while let Some((m, expanded)) = stack.pop() {
         if g.depth.contains_key(&m) {
@@ -70,6 +66,7 @@ fn depth(g: &mut Graph, module: &Name) -> u32 {
             g.depth.insert(m, d);
         } else if visiting.insert(m.clone()) {
             stack.push((m, true));
+            // order: a module's priority is the longest way's, whichever is looked at first
             for u in users {
                 if !g.depth.contains_key(&u) && !visiting.contains(&u) {
                     stack.push((u, false));
