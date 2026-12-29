@@ -194,13 +194,17 @@ fn too_much(costs: &Costs, limits: &BTreeMap<usize, Limit>) -> Vec<String> {
 
 /// The toolchain of slean's in the directory `toolchain`, where it makes the types and values of its library when they're read, as on most
 /// users' disks: as it lies there, or, where that's a file system that doesn't tell of every change to a file (a container's overlay, NFS), as a
-/// copy in the new directory `copy` on one that does.
-fn as_users_have_it(toolchain: PathBuf, copy: &Path) -> Result<PathBuf, String> {
+/// copy in the new directory `copy` on one that does, for the check `check`.
+pub(crate) fn as_users_have_it(
+    check: &str,
+    toolchain: PathBuf,
+    copy: &Path,
+) -> Result<PathBuf, String> {
     let Err(why) = makes_terms_late(&toolchain) else {
         return Ok(toolchain);
     };
-    println!("small-modules-over-mathlib: {why}");
-    println!("small-modules-over-mathlib: a copy in {}", copy.display());
+    println!("{check}: {why}");
+    println!("{check}: a copy in {}", copy.display());
     crate::terms_check::install(&toolchain, copy)?;
     makes_terms_late(copy)?;
     Ok(copy.to_path_buf())
@@ -289,9 +293,13 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     let copies = crate::terms_check::disk_that_tells(None).unwrap_or(scratch.clone());
     let copies = crate::terms_check::own_directory(&copies, "small-modules");
-    let slean = as_users_have_it(toolchain, &copies.join("toolchain"));
+    let as_users = |dir, name| {
+        let copy = copies.join(name);
+        as_users_have_it("small-modules-over-mathlib", dir, &copy)
+    };
+    let slean = as_users(toolchain, "toolchain");
     let costs = slean.and_then(|slean| {
-        let before = older.map(|older| as_users_have_it(older, &copies.join("before")));
+        let before = older.map(|older| as_users(older, "before"));
         let before = before.transpose()?;
         let mathlib = mathlib_as_users_have_it(mathlib, &copies.join("mathlib4"))?;
         let ws = scratch.join("w");
@@ -383,7 +391,7 @@ fn many_said(of: Many, rounds: &[Vec<Took>; 3]) -> (Vec<String>, Vec<String>) {
 }
 
 /// The machine's processors: which numbers of [`THREADS`] it can be asked with, and how many threads a build has that gets no number, as a user's.
-fn processors() -> usize {
+pub(crate) fn processors() -> usize {
     std::thread::available_parallelism().map_or(1, |n| n.get())
 }
 

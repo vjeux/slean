@@ -171,6 +171,7 @@ mod upstream_audit;
 mod util;
 mod verify_batch;
 mod whole_library;
+mod whole_mathlib;
 mod win_dll;
 
 /// Each task's own usage text, concatenated: a list rather than a format string with one
@@ -261,6 +262,7 @@ fn usage() -> String {
         skip_cases::USAGE,
         skip_plans::USAGE,
         small_modules::USAGE,
+        whole_mathlib::USAGE,
         lake_tests::USAGE,
         errors_alone::USAGE,
         lake_smoke::USAGE,
@@ -320,6 +322,7 @@ const ACTING: &[&str] = &[
     "skip-plans",
     "import-doors",
     "small-modules-over-mathlib",
+    "whole-mathlib",
     "module-ab",
     "alike",
     "parallel-places",
@@ -554,6 +557,7 @@ fn main() {
         Some("skip-cases") => skip_cases::run_cmd(args),
         Some("skip-plans") => skip_plans::run_cmd(args),
         Some("small-modules-over-mathlib") => small_modules::run_cmd(args),
+        Some("whole-mathlib") => whole_mathlib::run_cmd(args),
         Some("lake-tests-check") => lake_tests::run_cmd(args),
         Some("lake-smoke") => lake_smoke::cli(args),
         Some("session-stress") => session_stress::run_cmd(args),

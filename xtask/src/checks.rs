@@ -491,6 +491,11 @@ pub(crate) const TABLE: Table = &[
         "op-bench --costs --toolchain {toolchain}",
         Full(Alone, 7, Cycle),
     ),
+    // (twice by this commit and twice by an older one, whose toolchain is built once on each machine)
+    (
+        "whole-mathlib --toolchain {toolchain}",
+        Full(Alone, 24, Main),
+    ),
     // The same by the clock alone, which any machine has: those that check `main` count no instructions, and nobody had asked for five days. (A release
     // is timed beside its own build without a training instead, and beside the release before: `release gate --checks training,older-operations`.)
     ("op-bench --toolchain {toolchain}", Full(Alone, 7, Main)),
@@ -2178,7 +2183,7 @@ pub(crate) fn no_cores() {
 
 /// spec 040 FR118: what the checks hold at most, in GiB, all of a check's processes together, on 176 processors: the first line whose text
 /// is in the check's own holds for it, and a check without one holds [`LITTLE`]. Each check says at its end what it held ([`Found::gib`]).
-const HOLD: [(&str, u64); 50] = [
+const HOLD: [(&str, u64); 51] = [
     (
         "oracle slean-tests --strict --no-latest --slean {lean} --slean-env SLEAN_DEBUG=recheck",
         64,
@@ -2233,6 +2238,7 @@ const HOLD: [(&str, u64); 50] = [
     ("corpus run", 150),
     ("mathlib-edit-check", 48),
     ("small-modules-over-mathlib", 48),
+    ("whole-mathlib", 48),
     // (with 32 tests of a program at a time: 130 where slean-cli's, slean-kernel-lean's and slean-rt-core's come together, whose stacks run over by a gigabyte each)
     ("crate-tests", 130),
     ("lake-slean-check", 62),
@@ -2306,9 +2312,10 @@ const WITHOUT: [&str; 21] = [
 
 /// The checks that go by what a release's build alone has: its time and instructions ([`counts`]), its own core library, how a
 /// process of it ends (it can't unwind), how deep its stack is and what it counts as heartbeats.
-const AS_RELEASED: [&str; 15] = [
+const AS_RELEASED: [&str; 16] = [
     "op-bench",
     "small-modules-over-mathlib",
+    "whole-mathlib",
     "oracle lean-tests",
     "oracle library",
     "oracle heartbeats",
