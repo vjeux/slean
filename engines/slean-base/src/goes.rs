@@ -1,7 +1,7 @@
 //! spec 017 FR77: the file that Lake is about to have made again. Lake takes it away first, and whoever makes the new one may count on that: a script that adds to
 //! what's there, or asks whether there is anything. But another `lake build` of the same project comes for the file meanwhile, to link or to load it, and finds none.
 //!
-//! So it stays until the code that makes the new one looks at anything outside Lean, starts a program or a task, or tells another thread something: then it goes, first ([`now`]). slean's own code besides, which
+//! So it stays until the code that makes the new one looks at anything outside Lean, starts a program or a task, or tells another thread something or waits to hear from one: then it goes, first ([`now`]). slean's own code besides, which
 //! reads that code from a module's file, say, has it go only where it comes to the file itself ([`before`]). Lake's own commands put the new file in its place by a rename, and tell
 //! nobody of the old one: they take it over ([`take`]), and nobody ever finds the place empty.
 
@@ -70,7 +70,8 @@ pub fn is_one() -> bool {
     COUNT.0.load(Ordering::Relaxed) != 0
 }
 
-/// Lean code on this thread is about to look at something outside Lean, to start a program or a task, or to tell another thread something, which may look then.
+/// Lean code on this thread is about to look at something outside Lean, to start a program or a task, or to tell another thread something or ask one for something, which may look
+/// then.
 #[inline(always)]
 pub fn now() {
     if is_one() {
@@ -121,7 +122,8 @@ pub(crate) fn lock<T>(of: &Mutex<T>) -> MutexGuard<'_, T> {
 
 pub(crate) fn run(remove: &mut Option<Box<dyn FnOnce() + Send>>) {
     if let Some(remove) = remove.take() {
-        remove();
+        // (it has this one's lock, and doesn't come here again)
+        apart(remove);
     }
 }
 
@@ -243,6 +245,17 @@ mod tests {
             assert_eq!(there(), None);
         };
         assert_eq!(gone_for(&brings), None);
+        // this one does, and what takes the file away says that it looks
+        old();
+        let at = path.clone();
+        let remove = move || {
+            now();
+            std::fs::remove_file(at).unwrap();
+        };
+        super::gone_for(&path, remove, || {
+            natives::one_comes();
+            assert_eq!(there(), None);
+        });
         // somebody else has put one there
         let anothers = || crate::replace::replace_file(&path, b"another's").unwrap();
         assert_eq!(gone_for(&anothers).as_deref(), Some("another's"));

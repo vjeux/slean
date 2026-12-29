@@ -3783,6 +3783,8 @@ unsafe fn io_bind_task_raw(
 
 #[abi]
 pub extern "C-unwind" fn lean_io_check_canceled() -> u8 {
+    // (whoever cancels it may look first)
+    slean_base::goes::now();
     lean_io_check_canceled_core() as u8
 }
 
@@ -4140,6 +4142,8 @@ impl<'a> Borrowed<'a> {
                 if !v.is_null() {
                     break 'raw v;
                 }
+                // (the task may look before it ends)
+                slean_base::goes::now();
                 self.has_a_value_unless(None);
                 (*lean_to_task(t)).m_value.load(Ordering::Acquire)
             })

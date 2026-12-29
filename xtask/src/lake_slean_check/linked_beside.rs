@@ -47,7 +47,8 @@ fn slowly(tool: &str) -> String {
 }
 
 /// A package whose targets make files by code of their own, each of which shows whether there was one before: by a program that adds to it, by asking, by a task that asks,
-/// by a thread that asks once it's told, and one of those that Lake doesn't take away first.
+/// by a thread that asks once it's told, by one that was there before and that the maker waits for or asks whether it has ended, and one of those that Lake doesn't take away
+/// first.
 const OF_THEIR_OWN: &str = r#"import Lake
 open Lake DSL System
 package own
@@ -72,6 +73,21 @@ target onceTold pkg : FilePath := after pkg.toPackage "once-told" fun file => do
   let task ← IO.mapTask (fun _ => says file) told.result!
   told.resolve ()
   IO.ofExcept (← IO.wait task)
+def waitsFor (pkg : Package) (name : String) (wait : Task (Except IO.Error Bool) → IO Unit) :
+    FetchM (Job FilePath) := do
+  let file := pkg.buildDir / name
+  let gone ← IO.asTask do
+    for _ in [0:1000] do
+      unless ← file.pathExists do return true
+      IO.sleep 10
+    return false
+  after pkg name fun file => do
+    wait gone
+    createParentDirs file
+    IO.FS.writeFile file s!"{← IO.ofExcept (← IO.wait gone)}"
+target waited pkg : FilePath := waitsFor pkg.toPackage "waited" fun gone => discard <| IO.wait gone
+target polled pkg : FilePath := waitsFor pkg.toPackage "polled" fun gone => do
+  while !(← IO.hasFinished gone) do pure ()
 target added.stays pkg : FilePath := do
   let src ← inputTextFile <| pkg.dir / "c.c"
   let file := pkg.buildDir / "stays"
@@ -83,11 +99,13 @@ target added.stays pkg : FilePath := do
 "#;
 
 /// The files of [`OF_THEIR_OWN`]'s targets.
-const ITS_FILES: [(&str, &str); 5] = [
+const ITS_FILES: [(&str, &str); 7] = [
     ("added", "added"),
     ("asked", "asked"),
     ("inATask", "in-a-task"),
     ("onceTold", "once-told"),
+    ("waited", "waited"),
+    ("polled", "polled"),
     ("added.stays", "stays"),
 ];
 
@@ -123,6 +141,8 @@ fn of_their_own(ws: &Path, lake: &Path, sysroot: &str) -> Result<Vec<String>, St
         "false",
         "false",
         "false",
+        "true",
+        "true",
         "a line\\na line\\na line\\n\")",
     ];
     if let Some((said, _)) = last.iter().zip(shows).find(|(s, k)| !s.contains(k)) {

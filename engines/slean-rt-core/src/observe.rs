@@ -103,6 +103,8 @@ pub fn looks_into_a_proof(name: u64) {
 /// Lean code makes a task, or asks if one has ended: what comes of that can go by which thread is first ([`Asked::races`]). (slean's own code makes its tasks by
 /// functions of its own, `slean_io_as_task` and its like, and what comes of those doesn't.)
 pub(crate) fn races() {
+    // (the other one may look, and this one go by what it has done)
+    slean_base::goes::now();
     if let Some(asked) = ASKED.get() {
         (asked.races)();
     }

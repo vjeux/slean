@@ -60,7 +60,7 @@ The functions that this is about, as they were when it was last read against the
 | `first` | `engines/slean-rt-core/src/task.rs` `State::take` | `78425928` |
 | `first`, as the process ends | `engines/slean-rt-core/src/task.rs` `State::first_at_the_end` | `95b0e0fe` |
 | `allLeave` | `engines/slean-rt-core/src/task.rs` `State::idle_ones_leave` | `6c5f3f40` |
-| `Act.wait` | `engines/slean-rt-core/src/task.rs` `Borrowed::task_get` | `12c56c6e` |
+| `Act.wait` | `engines/slean-rt-core/src/task.rs` `Borrowed::task_get` | `9ff92f07` |
 | `Act.wait` | `engines/slean-rt-core/src/task.rs` `TaskManager::wait_for` | `bc48a0e5` |
 | `Entry.waits` | `engines/slean-rt-core/src/task.rs` `TaskManager::begins_to_wait` | `3de01634` |
 | `Entry.waits` | `engines/slean-rt-core/src/task.rs` `State::gets` | `57c7eea1` |
