@@ -309,12 +309,18 @@ pub(crate) const TABLE: Table = &[
     ),
     // slean's own `unsafe` code, and the C code in it, under AddressSanitizer. (Of the first one left out the list of
     // differences says that it runs no slean, which with these two builds it does. The second goes deeper than the
-    // stack with the sanitizer's frames. The others panic on an evaluation's own stack, of which it says that it doesn't know it.)
+    // stack with the sanitizer's frames. The next three panic on an evaluation's own stack, of which it says that it doesn't know it. The last
+    // one's SAT solver gets 10 s by the clock, as in stock Lean: with the sanitizer it takes 6 where nothing else runs, and more beside 40 others.
+    // So that one is asked alone.)
     (
         "oracle lean-tests --strict --no-latest --slean {asan} -j 40 --exclude tests/pkg/lean-beam \
          --exclude tests/elab_bench/simp_congr --exclude mark_linear_panic --exclude mark_linear_grow_panic \
-         --exclude vector_propagate_mark_panic",
+         --exclude vector_propagate_mark_panic --exclude bv_bitblast_stress",
         Full(Lean, 60, Release),
+    ),
+    (
+        "oracle lean-tests --strict --no-latest --slean {asan} -j 1 --filter bv_bitblast_stress",
+        Full(Alone, 1, Release),
     ),
     // Lake, the editor, and what modules and packs hold.
     ("lake-slean-check", Full(Lake, 8, Cycle)),
