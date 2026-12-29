@@ -3,14 +3,15 @@
 //! cannot change one of them unseen (spec 036 FR13): a rule that starts to differ moves here, and gets a file in
 //! slean-kernel-lean's `tests/data/kernel_rules/` with every version's answers (spec 036 FR12).
 
-use slean_term::ExprId;
 use slean_term::decl::{ConstructorVal, RecursorVal};
+use slean_term::{ExprId, NameId};
 
 use super::Vk;
 use super::block::BlockTc;
 use super::value::V;
 use crate::error::{R, reject};
 use crate::loader::EnvLoader;
+use crate::names::Names;
 
 impl<const OVERLAY: bool, const FLAT: bool, L: EnvLoader> Vk<'_, OVERLAY, FLAT, L> {
     /// `reduce_native` (src/kernel/type_checker.cpp), asked where v4.34.1's `whnf` and `lazy_delta_reduction`
@@ -56,6 +57,16 @@ impl<const OVERLAY: bool, const FLAT: bool, L: EnvLoader> Vk<'_, OVERLAY, FLAT, 
     pub(super) fn eta_struct_short(&mut self, _t: V, _s: V, _c: &ConstructorVal) -> R<bool> {
         Ok(false)
     }
+}
+
+/// spec 014 FR111: whether a check may leave a closed `Bool` to the machine that runs it as a program ([`crate::rules`]): yes, the machine's steps are v4.36.0's. (In v4.37.0 a
+/// recursor asks what type its major premise has, and takes a proof as it stands. The machine goes by no type.)
+pub const HAS_THE_MACHINES_STEPS: bool = true;
+
+/// The names that this release's kernel has a rule for, whatever constant has one, beside those of all releases (`Quot.lift`, `Quot.ind`, the operations on `Nat`): none. (Up to
+/// v4.34.1 `Lean.reduceBool` and `Lean.reduceNat`: [`Vk::reduce_native`].)
+pub(crate) fn names_with_a_rule(_n: &Names) -> [NameId; 0] {
+    []
 }
 
 /// `environment::add_inductive` (src/kernel/inductive.cpp): what each type of the block and of its constructors

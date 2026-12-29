@@ -54,7 +54,7 @@ mod locals;
 mod memomap;
 mod prelude;
 mod quot;
-mod rules;
+pub(crate) mod rules;
 mod run;
 mod same;
 mod tables;
@@ -65,6 +65,7 @@ mod whnf;
 pub use self::Buffers as WorkerBuffers;
 pub use decl::Worker;
 pub use heavy::{Claim, Gate};
+pub use rules::HAS_THE_MACHINES_STEPS;
 pub use run::{check_export_nbe, check_nbe_with_env, check_nbe_with_loader};
 pub use terms::{Query, QueryAnswer, QueryTerms, Stranger};
 

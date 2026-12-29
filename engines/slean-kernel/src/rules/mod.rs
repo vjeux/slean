@@ -22,6 +22,7 @@ mod run;
 
 use crate::builtins::{NatOp, nat_ops};
 use crate::names::Names;
+use crate::nbe::rules::names_with_a_rule;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::number::Natural;
 use slean_term::decl::ConstantInfo;
@@ -280,6 +281,16 @@ pub struct Machine {
     steps: u64,
 }
 
+/// The names that the kernel has rules of its own for, but for what's Lean's own: whatever constant has one, it's the kernel's.
+fn names_of_the_kernels(n: &Names, own: &Own) -> FxHashSet<NameId> {
+    let ops = nat_ops(n).into_iter();
+    let ops = ops.filter(|c| !own.ops.contains_key(c));
+    let numbers = [n.nat_zero, n.nat_succ].into_iter();
+    let numbers = numbers.filter(|_| !own.nat);
+    let all = ops.chain(numbers).chain([n.quot_lift, n.quot_ind]);
+    all.chain(names_with_a_rule(n)).collect()
+}
+
 /// Whether `e` stands alone: it has no loose variable, no free one and no metavariable. Each term of a program does. (A metavariable among its levels is
 /// left: the kernel has no rule that asks for one.)
 pub fn stands_alone(st: &impl Terms, e: ExprId) -> bool {
@@ -290,13 +301,8 @@ pub fn stands_alone(st: &impl Terms, e: ExprId) -> bool {
 impl Machine {
     /// The question whether the closed `Bool` `e` is `true`. `n`: the names in its terms.
     pub fn new<'a, W: World<'a>>(w: &mut W, n: Names, own: Own, e: ExprId) -> Machine {
-        let ops = nat_ops(&n).into_iter();
-        let ops = ops.filter(|c| !own.ops.contains_key(c));
-        let numbers = [n.nat_zero, n.nat_succ].into_iter();
-        let numbers = numbers.filter(|_| !own.nat);
-        let by_name = ops.chain(numbers).chain([n.quot_lift, n.quot_ind]);
         let mut m = Machine {
-            by_name: by_name.collect(),
+            by_name: names_of_the_kernels(&n, &own),
             n,
             own,
             code: vec![Ins::Leave],

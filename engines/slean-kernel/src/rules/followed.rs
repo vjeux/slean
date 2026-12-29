@@ -224,11 +224,7 @@ impl Written {
         w: &mut W,
         asked: &[NameId],
     ) {
-        let mut by_name = vec![n.quot_lift, n.quot_ind];
-        by_name.extend(nat_ops(n).into_iter().filter(|c| !own.ops.contains_key(c)));
-        if !own.nat {
-            by_name.extend([n.nat_zero, n.nat_succ]);
-        }
+        let by_name = names_of_the_kernels(n, own);
         let is_asked: HashSet<NameId> = asked.iter().copied().collect();
         let mut named = asked.iter();
         loop {

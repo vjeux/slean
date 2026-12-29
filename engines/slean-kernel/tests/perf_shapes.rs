@@ -155,7 +155,8 @@ fn what_many_terms_lead_to_is_worked_out_once() {
 
 /// spec 014 FR111: a closed `Bool` is run as a program beside the kernel's own way. That one takes 1.8 million steps for a list of 20,000 numbers that
 /// is looked at twice (`Yes.long`); the program needs more memory than it may have at first, waits for it, and is done by the time that the kernel has
-/// taken a tenth of its steps. The export's last two theorems have something else to compare behind it, and take all of the kernel's steps.
+/// taken a tenth of its steps. The export's last two theorems have something else to compare behind it, and take all of the kernel's steps. (So does everything where a
+/// release's kernel goes by other steps than the program's.)
 #[test]
 fn a_long_closed_computation_is_done_long_before_the_kernels_own_way() {
     let export = include_bytes!("data/closed-bools.ndjson.zst");
@@ -171,8 +172,10 @@ fn a_long_closed_computation_is_done_long_before_the_kernels_own_way() {
     };
     let checked = |text: &str| checked_with(text.as_bytes(), 512 << 20, limits);
     let one = without_its_last(&text);
-    assert_eq!(checked(&without_its_last(&one)), Ok(()));
     let too_long = Err((Failure::Decline, "step budget exhausted".to_string()));
+    let has_it = slean_kernel::nbe::HAS_THE_MACHINES_STEPS;
+    let alone = if has_it { Ok(()) } else { too_long.clone() };
+    assert_eq!(checked(&without_its_last(&one)), alone);
     assert_eq!(checked(&one), too_long);
 }
 

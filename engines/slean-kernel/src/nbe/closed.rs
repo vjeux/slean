@@ -259,7 +259,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: EnvLoader> Vk<'_, OVERLAY, FLAT, 
         self.polls_from_here();
         let taken = (self.steps, self.poll_left, self.poll_interval);
         self.began = self.work();
-        self.may_leave = true;
+        // (this crate's own tests ask the machine on every release)
+        self.may_leave = super::rules::HAS_THE_MACHINES_STEPS || cfg!(test);
         let r = check(self);
         self.may_leave = false;
         let Some(left) = self.left.take() else {
