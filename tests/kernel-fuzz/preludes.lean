@@ -471,12 +471,7 @@ def constantsOf (env : Environment) (forged gone : Bool) : M (Array ConstantInfo
       let mut k ← rnd its.size
       for _ in [0:3] do if !(its[k]! matches .recInfo _ | .ctorInfo _) then k ← rnd its.size
       its ← change its k gone
-  -- (A structure's constructor that says another number of arguments than its type has gets the right one back: Lean 4.37's `try_eta_struct_core` goes by that
-  -- number, and ends where there's no such field; slean's kernel says there that the two aren't equal by this rule, and goes on. Spec 014 FR113)
-  let alone := its.filterMap fun | .inductInfo v => if v.ctors.length == 1 then some v.name else none | _ => none
-  return its.map fun
-    | c@(.ctorInfo v) => if alone.contains v.induct && v.numParams + v.numFields != v.type.getNumHeadForalls then (env.find? v.name).getD c else c
-    | c => c
+  return its
 
 def writeModule (dir : System.FilePath) (name : String) (imports : Array Import) (its : Array ConstantInfo) : IO Unit :=
   -- (`saveModuleData` would leave out the trees of names by which Lean 4.37 finds the constants: then an import has none)

@@ -36,7 +36,8 @@ unsafe def run : IO Unit := do
   for said in said do IO.print said
   -- (written in place, as a program does that has freed the file)
   let write (m : ModuleData) : IO Unit := do
-    saveModuleData "KeptNew.olean" `KeptOne m
+    -- (`saveModuleData` would leave out the trees of names by which Lean 4.37 finds the constants)
+    saveModuleDataParts `KeptOne #[("KeptNew.olean", m)]
     IO.FS.writeBinFile "KeptOne.olean" (← IO.FS.readBinFile "KeptNew.olean")
   -- (The packages come first: stock Lean keeps the names by which it found one, and would have those in the module's own list of imports.)
   let get : IO Environment := do
