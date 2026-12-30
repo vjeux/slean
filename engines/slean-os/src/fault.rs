@@ -112,6 +112,34 @@ pub fn ends_the_process(number: i32) -> bool {
     .contains(&number)
 }
 
+/// What's said last where memory was there and didn't allow what the thread wanted (`may_not`).
+pub const NOT_ALLOWED: &[u8] = b"\nAn access that this memory doesn't allow. (What is read of a module's file is read-only: unsafe or \
+foreign code may have written into an object that isn't its own.) Aborting.\n";
+
+/// Whether the exception came as the memory that the thread wanted is there, and not for what it wanted: a page that nobody can write, or none can read.
+///
+/// # Safety
+/// `info` is what Windows gave its handler.
+#[cfg(windows)]
+pub unsafe fn may_not(
+    info: *const windows_sys::Win32::System::Diagnostics::Debug::EXCEPTION_POINTERS,
+) -> bool {
+    use windows_sys::Win32::Foundation::EXCEPTION_ACCESS_VIOLATION;
+    use windows_sys::Win32::System::Memory as mem;
+    // SAFETY: the caller's contract; and a question about an address, which needn't be one.
+    unsafe {
+        let its = &*(*info).ExceptionRecord;
+        if its.ExceptionCode != EXCEPTION_ACCESS_VIOLATION || its.NumberParameters < 2 {
+            return false;
+        }
+        let mut there: mem::MEMORY_BASIC_INFORMATION = core::mem::zeroed();
+        // (the first says whether it was a read, a write or a jump, the second where)
+        let at = its.ExceptionInformation[1] as *const core::ffi::c_void;
+        mem::VirtualQuery(at, &mut there, size_of_val(&there)) != 0
+            && there.State == mem::MEM_COMMIT
+    }
+}
+
 #[cfg(windows)]
 mod windows {
     use super::{ABORT, AtomicUsize, Ordering, tells};
@@ -148,6 +176,9 @@ mod windows {
         unsafe {
             let number = (*(*info).ExceptionRecord).ExceptionCode;
             if super::ends_the_process(number) {
+                if super::may_not(info) {
+                    crate::says(super::NOT_ALLOWED);
+                }
                 tells(number);
             }
             match BEFORE.load(Ordering::Acquire) {

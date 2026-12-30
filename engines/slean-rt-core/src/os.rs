@@ -2,7 +2,7 @@
 //! thread's `errno` cell, descriptors made close-on-exec and non-blocking, and zero-initialized C
 //! structs.
 
-use core::ffi::{c_int, c_void};
+use core::ffi::c_int;
 
 /// The calling thread's `errno` cell (`__errno_location` on Linux, `__error` on Darwin, `_errno`
 /// on Windows UCRT).
@@ -136,12 +136,12 @@ pub(crate) fn fill_random(buf: &mut [u8]) -> Result<(), c_int> {
         let rest = &mut buf[done..];
         #[cfg(target_os = "linux")]
         // SAFETY: `getrandom` writes at most `rest.len()` bytes, into `rest`.
-        let n = unsafe { libc::getrandom(rest.as_mut_ptr() as *mut c_void, rest.len(), 0) };
+        let n = unsafe { libc::getrandom(rest.as_mut_ptr().cast(), rest.len(), 0) };
         #[cfg(target_os = "macos")]
         let n = {
             let k = rest.len().min(256);
             // SAFETY: `getentropy` writes `k` (at most 256) bytes, into `rest`.
-            if unsafe { libc::getentropy(rest.as_mut_ptr() as *mut c_void, k) } == 0 {
+            if unsafe { libc::getentropy(rest.as_mut_ptr().cast(), k) } == 0 {
                 k as isize
             } else {
                 -1

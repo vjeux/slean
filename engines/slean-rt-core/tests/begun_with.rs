@@ -339,8 +339,11 @@ fn a_run_with_its_imports_code_alone_leaves_before_it_changes_anything() {
                     let path = Owned::string(at.as_os_str().as_encoded_bytes()).into_raw();
                     let r = Owned::from_raw(io::lean_io_prim_handle_mk(path, 3));
                     lean_dec(path);
+                    let is_open = r.borrow().ctor_tag() == Some(0);
+                    // (Windows lets nobody remove it as long as it's open)
+                    drop(r);
                     std::fs::remove_file(at).unwrap();
-                    r.borrow().ctor_tag() == Some(0)
+                    is_open
                 }),
             ];
             for (what, does) in does {
@@ -419,7 +422,7 @@ fn a_run_can_be_told_to_leave() {
                 let s = Session::new();
                 s.only_imports_run();
                 #[cfg(unix)]
-                s.capture(1, std::fs::File::create("/dev/null").unwrap().into())
+                s.capture(1, std::fs::File::create("/dev/null").unwrap())
                     .unwrap();
                 let clock = {
                     let (s, gone) = (s.clone(), gone.clone());

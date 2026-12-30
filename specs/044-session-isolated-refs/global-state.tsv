@@ -282,6 +282,8 @@ slean-os	objects::Table::own	OWN	static	immutable	where slean's own table of nam
 slean-os	objects::at_first	FIRST	static	immutable	which libraries came with the process, noted before the first is loaded (macOS, Windows)
 slean-os	objects	TOLD	atomic	process	how many libraries the loader has loaded and unloaded (macOS, Windows), as it counts itself on Linux
 slean-os	objects::changes_so_far	ASKED	atomic	immutable	whether the loader was asked to tell of what it loads (macOS, Windows), once for the process
+slean-os	descriptors	NULL	atomic	process	the null device, which takes the place of what an ended session had open (spec 044 FR46)
+slean-os	descriptors::imp	USERS	atomic	process	how many threads read or write by each descriptor (Windows, spec 044 FR46): the last one closes the file of a run that is over
 slean-os	objects::is_own_code	CODE	static	immutable	where slean's own code is loaded, read once: the same whatever ran before
 slean-os	objects::pe::own_table	TABLE	static	immutable	the executable's symbol table (Windows), read once
 slean-os	start	FEW_FILES	atomic	process	how many files this process was allowed to have open before `lake` raised that, noted once, before the first module runs in it (spec 031 FR149): what each program that it starts is given back
@@ -2583,7 +2585,6 @@ slean-rt-core	task	SERVES	thread-local	thread	the queue whose task this worker r
 slean-rt-core	task	TASK_MANAGER	atomic	process	the task manager, the process's (a session keeps it as it is)
 slean-rt-core	task	WORKER	thread-local	thread	the place of this thread among the task manager's standard workers, set once when it starts: the runtime's machinery (spec 010 FR77)
 slean-rt-core	open_files	COUNT	atomic	process	how many descriptors sessions have open (spec 044 FR46), the process's machinery
-slean-rt-core	open_files	NULL	once	process	/dev/null, which takes the place of what an ended session had open (spec 044 FR46), the process's machinery
 slean-rt-core	open_files	OWNERS	lock	process	whose each descriptor is that a session has open (spec 044 FR46), the process's machinery
 slean-rt-core	stop	*	atomic	process	how a session is stopped without ending the process (spec 044 FR10, FR42): the process's machinery, no value of a session
 slean-rt-core	stop	SYSTEM_CODE	once	immutable	where the code of the libraries lies that the process started with (spec 044 FR10), noted once before any session: the same whatever ran before

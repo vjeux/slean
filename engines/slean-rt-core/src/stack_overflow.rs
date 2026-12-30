@@ -10,7 +10,6 @@ use slean_base::sync::OnceLock;
 use slean_os::fault::{may_not, stopped_at};
 
 /// The stack that a thread runs on, for the end of a run on it.
-#[cfg(unix)]
 #[derive(Clone, Copy)]
 pub(crate) struct Stack {
     /// Its lowest address, 0 when not noted.
@@ -53,6 +52,15 @@ fn known_stack() -> Option<Stack> {
         said: true,
         first: slean_base::stack::noted_first()?,
     })
+}
+
+/// As on the others. (The thread's own record says it, for a handler, too, which runs on the same stack: there's nothing of the thread's own above its first frame.)
+#[cfg(windows)]
+fn known_stack() -> Option<Stack> {
+    let (low, size) = slean_os::stack()?;
+    let first = low + size;
+    let said = true;
+    Some(Stack { low, said, first })
 }
 
 /// The stack that the calling thread runs on. (Not for a signal handler: [`known_stack`].)
@@ -170,36 +178,53 @@ fn ran_over(deep: Option<&'static DeepRecursion>, ends_alone: bool) -> ! {
     unsafe { libc::abort() }
 }
 
-/// How much of a stopped thread's stack stays beside what others may read: frames whose size is not
+/// How much of a thread's stack stays beside what's needed of it: frames whose size is not
 /// known to the byte.
-#[cfg(unix)]
 const KEPT: usize = 64 * 1024;
 
-/// spec 044 FR10: gives back the memory of the calling thread's stack, a runaway recursion's 1 GiB:
-/// the thread never runs again. What other threads may read stays: the frames from its innermost
-/// scope up ([`slean_base::sync::scope`]), and the thread's own data above its first frame. Usable
+/// The stack that the calling thread runs on, and down to where others may read it: the frames from its innermost scope up ([`slean_base::sync::scope`]), and the thread's own data above its first frame.
+fn kept_of_stack() -> Option<(Stack, usize)> {
+    let on = known_stack().filter(|on| on.said)?;
+    let lent = slean_base::sync::lent_above();
+    Some((on, lent.map_or(on.first, |lent| lent.min(on.first))))
+}
+
+/// spec 044 FR58: gives back the memory that the calling thread's stack has below where it is, a deep recursion's 1 GiB, but for what others may read. Usable
 /// in a signal handler.
-#[cfg(unix)]
 pub(crate) fn give_back_stack() {
-    let Some(Stack {
-        low,
-        first,
-        said: true,
-    }) = known_stack()
-    else {
+    let Some((Stack { low, first, .. }, kept)) = kept_of_stack() else {
         return;
     };
     let here = slean_base::stack::here();
-    // (a stack overflow's handler runs on a stack of its own)
-    let used = (low..first).contains(&here).then_some(here);
-    let kept_from = [Some(first), used, slean_base::sync::lent_above()];
-    let kept_from = kept_from.into_iter().flatten().min().unwrap_or(first);
-    let end = kept_from.saturating_sub(KEPT) & !(slean_os::page_size() - 1);
+    // (a stack overflow's handler runs on a stack of its own on Linux and macOS)
+    let kept = match (low..first).contains(&here) {
+        true => kept.min(here),
+        false => kept,
+    };
+    let end = kept.saturating_sub(KEPT) & !(slean_os::page_size() - 1);
     if end > low {
         // SAFETY: whole pages of the calling thread's own stack, below every frame that is used
         // again or read by another thread.
-        unsafe { slean_os::pages::anew(low, end - low) };
+        unsafe { slean_os::give_back_stack(low, end) };
     }
+}
+
+/// spec 044 FR10: the calling thread never runs again. It sleeps for good, and before that it gives back the memory of its stack ([`give_back_stack`]), a runaway recursion's 1 GiB: it goes up for that as far as it can, as it may be anywhere on it. Usable in a signal handler.
+pub(crate) fn leave() -> ! {
+    extern "C" fn sleeps() -> ! {
+        give_back_stack();
+        slean_os::sleeps_for_good()
+    }
+    if let Some((Stack { low, first, .. }, kept)) = kept_of_stack() {
+        let here = slean_base::stack::here();
+        let top = kept.saturating_sub(KEPT);
+        let is_below = here < top || !(low..first).contains(&here);
+        if is_below && top > low + 2 * KEPT {
+            // SAFETY: an address on the thread's own stack, below which nobody reads anything; it has been further down, or has memory there as it comes; and this thread, stopped anywhere, drops nothing any more.
+            unsafe { slean_os::goes_on_at(top, sleeps) }
+        }
+    }
+    sleeps()
 }
 
 /// The lowest address of the calling thread's stack, if `addr` is one of its guard's: the stack has run over.
@@ -299,9 +324,7 @@ fn crashed(signum: i32, info: *mut libc::siginfo_t, context: *mut c_void) {
         } else {
             // spec 003 FR32
             if may_not(signum, info, context) {
-                let msg = b"\nAn access that this memory doesn't allow. (What is read of a module's file is read-only: unsafe or \
-foreign code may have written into an object that isn't its own.) Aborting.\n";
-                slean_os::says(msg);
+                slean_os::says(slean_os::fault::NOT_ALLOWED);
             }
             slean_base::crash::note_signal(signum);
             crate::runs::fatal(signum, true);
@@ -338,6 +361,10 @@ unsafe extern "system" fn veh_handler(
         // (Windows' own libraries take some of what they do themselves. What nobody takes comes to `slean_os::fault::before_the_end`.)
         let takes = slean_os::fault::ends_the_process(number) && !in_system_code;
         if takes && !is_the_system_s() {
+            // spec 003 FR32
+            if slean_os::fault::may_not(info) {
+                slean_os::says(slean_os::fault::NOT_ALLOWED);
+            }
             slean_base::crash::note_signal(number);
             crate::runs::fatal(number, true);
         }
