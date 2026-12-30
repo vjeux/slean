@@ -82,17 +82,21 @@ theorem and_low (a : BitVec 60) (x m : BitVec 4) : (a ++ x) &&& (0#60 ++ m) = 0#
 theorem and_not_low (a : BitVec 60) (x m : BitVec 4) : (a ++ x) &&& ~~~(0#60 ++ m) = a ++ (x &&& ~~~m) := by
   rw [BitVec.not_append, BitVec.and_append, BitVec.not_zero, BitVec.and_allOnes]
 
+/-- Lean's library has it (`BitVec.toNat_append_eq_mul_add`) from v4.36 on. -/
+theorem toNat_append_eq_mul_add {m n : Nat} (x : BitVec m) (y : BitVec n) : (x ++ y).toNat = x.toNat * 2 ^ n + y.toNat := by
+  rw [BitVec.toNat_append, ← Nat.shiftLeft_add_eq_or_of_lt y.isLt, Nat.shiftLeft_eq]
+
 theorem low_eq (x y : BitVec 4) : 0#60 ++ x = (0#60 ++ y : BitVec 64) ↔ x = y := by
   constructor
   · intro h
     have h := congrArg BitVec.toNat h
-    rw [BitVec.toNat_append_eq_mul_add, BitVec.toNat_append_eq_mul_add] at h
+    rw [toNat_append_eq_mul_add, toNat_append_eq_mul_add] at h
     exact BitVec.eq_of_toNat_eq (by simpa using h)
   · rintro rfl; rfl
 
 theorem toNat_word (f : Fields) (h : f.active < 2 ^ 60) : (word f).toNat = 16 * f.active + f.flags.toNat := by
   unfold word
-  rw [BitVec.toNat_append_eq_mul_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]; omega
+  rw [toNat_append_eq_mul_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]; omega
 
 theorem toNat_A_TASK : A_TASK.toNat = 16 := rfl
 
