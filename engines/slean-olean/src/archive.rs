@@ -437,13 +437,6 @@ impl Drop for PrivateDir {
     }
 }
 
-/// A new empty file in memory, opened to read and write, which goes with its last descriptor.
-#[cfg(target_os = "linux")]
-pub fn memory_file() -> std::io::Result<std::fs::File> {
-    use nix::sys::memfd::{MFdFlags, memfd_create};
-    Ok(memfd_create("slean", MFdFlags::MFD_CLOEXEC)?.into())
-}
-
 /// `file`, opened to read and write, mapped shared and writable, whole: how a file changes without a write that somebody could see, which tests of who reads files ask for. (slean itself writes
 /// no file so.)
 pub fn map_writable(file: &std::fs::File) -> std::io::Result<WritableMap> {

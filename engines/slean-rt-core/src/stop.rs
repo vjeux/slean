@@ -248,7 +248,7 @@ pub(crate) fn stop(how: Stop, message: &[u8]) {
         state.main.store(LOST, Ordering::Release);
     }
     runner.unpark();
-    #[cfg(target_os = "linux")]
+    #[cfg(unix)]
     crate::stack_overflow::give_back_stack();
     stay()
 }
@@ -401,32 +401,26 @@ fn end_process(why: &str) -> ! {
 
 /// The code of the libraries the process started with, the C library's first of all: where each part
 /// begins and ends.
-static SYSTEM_CODE: [[AtomicUsize; 2]; 32] =
-    [const { [AtomicUsize::new(0), AtomicUsize::new(0)] }; 32];
+static SYSTEM_CODE: slean_base::sync::OnceLock<Vec<core::ops::Range<usize>>> =
+    slean_base::sync::OnceLock::new();
 
 /// Whether the instruction at `pc` is one of [`SYSTEM_CODE`]'s: a thread there may hold a lock that
-/// [`watch`] can't see others wait for (`malloc`'s, a C stream's).
+/// [`watch`] can't see others wait for (`malloc`'s, a C stream's). For a signal handler, too.
 pub(crate) fn in_system_code(pc: usize) -> bool {
-    SYSTEM_CODE
-        .iter()
-        .any(|[from, to]| from.load(Ordering::Relaxed) <= pc && pc < to.load(Ordering::Relaxed))
+    let all = SYSTEM_CODE.get();
+    all.is_some_and(|all| all.iter().any(|part| part.contains(&pc)))
 }
 
 /// Notes [`SYSTEM_CODE`]: the code of all but the process's program and the object with this one.
-#[cfg(target_os = "linux")]
 fn note_system_code() {
     let here = note_system_code as *const () as usize;
     let others = slean_os::objects::objects().into_iter().skip(1);
     let code = others.filter(|o| !o.has(here)).flat_map(|o| o.code);
-    for ([from, to], part) in SYSTEM_CODE.iter().zip(code) {
-        from.store(part.start, Ordering::Relaxed);
-        to.store(part.end, Ordering::Relaxed);
-    }
+    let _ = SYSTEM_CODE.set(code.collect());
 }
 
 /// Sets up a process that will run sessions, before it runs one.
 pub(crate) fn prepare() {
-    #[cfg(target_os = "linux")]
     note_system_code();
     // A setting read by the first thread that needs it would keep the others waiting for good, were
     // that thread stopped then.

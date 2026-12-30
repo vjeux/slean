@@ -2580,6 +2580,7 @@ slean-rt-core	open_files	COUNT	atomic	process	how many descriptors sessions have
 slean-rt-core	open_files	NULL	once	process	/dev/null, which takes the place of what an ended session had open (spec 044 FR46), the process's machinery
 slean-rt-core	open_files	OWNERS	lock	process	whose each descriptor is that a session has open (spec 044 FR46), the process's machinery
 slean-rt-core	stop	*	atomic	process	how a session is stopped without ending the process (spec 044 FR10, FR42): the process's machinery, no value of a session
+slean-rt-core	stop	SYSTEM_CODE	once	immutable	where the code of the libraries lies that the process started with (spec 044 FR10), noted once before any session: the same whatever ran before
 slean-rt-core	stop::watch	WATCHES	atomic	process	whether the thread that looks for waits without an end runs (spec 044 FR42), the process's machinery
 slean-rt-core	alloc	LOCKS_HERE	thread-local	thread	how many of the allocator's locks this thread holds (spec 044 FR10): a number
 slean-rt-core	alloc	SMALL_BINS	static	immutable	a table of block sizes, computed when slean is compiled

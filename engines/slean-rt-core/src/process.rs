@@ -464,6 +464,7 @@ unsafe fn posix_spawn_child(
     own: &SessionStreams,
     cwd: &Option<CString>,
     do_setsid: bool,
+    keeps: Option<c_int>,
 ) -> Option<Pid> {
     if cfg!(not(target_os = "linux")) && do_setsid {
         return None;
@@ -473,8 +474,8 @@ unsafe fn posix_spawn_child(
     let program = program(unsafe { CStr::from_ptr(argv[0]) }, &envp_c)?;
     let mut envp: Vec<*mut c_char> = envp_c.iter().map(|c| c.as_ptr() as *mut c_char).collect();
     envp.push(core::ptr::null_mut());
-    // (spec 031 FR149: `posix_spawn` would give it this process's limit of open files, which `lake` has raised)
-    if slean_os::start::needs_its_limit_back() {
+    // (spec 031 FR149: `posix_spawn` would give it this process's limit of open files, which `lake` has raised. And it has no way to let a program have an open file that no other one gets.)
+    if keeps.is_some() || slean_os::start::needs_its_limit_back() {
         use slean_os::start::{Start, Stream, start};
         let stream = |target: usize| match (&pipes[target], modes[target], own[target]) {
             (Some(p), ..) => Stream::Of(if target == 0 { p.read } else { p.write }),
@@ -495,6 +496,7 @@ unsafe fn posix_spawn_child(
             streams: std::array::from_fn(stream),
             directory: cwd.as_deref(),
             leads_a_session: do_setsid,
+            keeps,
         };
         // SAFETY: `argv` and `envp` are null-terminated texts that outlive the call, and end with a null.
         return unsafe { start(&it) }.ok();
@@ -623,6 +625,8 @@ fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, c_int> {
             }
         }
     };
+    // spec 044 FR41: a module's own process notes what it changes outside in the build's table
+    let keeps = crate::runs::goes_along(&a.env);
     let argv_b: Vec<&[u8]> = argv_c.iter().map(|s| s.as_bytes()).collect();
     seen.is(|| slean_base::observe::Event::Spawn {
         argv: &argv_b,
@@ -653,6 +657,7 @@ fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, c_int> {
                 &own,
                 &cwd_c,
                 do_setsid,
+                keeps,
             );
             match spawned.unwrap_or_else(|| libc::fork()) {
                 -1 => Err(std::io::Error::last_os_error()),
@@ -696,6 +701,9 @@ fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, c_int> {
             }
             if do_setsid && libc::setsid() < 0 {
                 child_fail(&own, &[b"setsid failed\n"]);
+            }
+            if let Some(file) = keeps {
+                slean_os::start::goes_along(file);
             }
             // (spec 031 FR149; last of all, as this process has all of its parent's files)
             slean_os::start::give_the_limit_back();

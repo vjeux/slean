@@ -61,6 +61,7 @@ pub fn note_signal(signal: i32) {
     // (their numbers on Linux and macOS, but for a bus error's on Linux)
     let said: &[u8] = match signal {
         4 => b"an illegal instruction",
+        5 => b"a trap",
         6 => b"SIGABRT",
         8 => b"a division by zero",
         11 => b"a segmentation fault",

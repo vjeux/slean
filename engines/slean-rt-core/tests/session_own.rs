@@ -1,7 +1,7 @@
 //! What a process has one of, for a run that shares its process with others (spec 044 FR7, FR9, FR43, FR44, FR48,
 //! FR49).
 //! Each test is a child process, whose sessions are its own.
-#![cfg(all(feature = "abi", target_os = "linux"))]
+#![cfg(all(feature = "abi", unix))]
 
 // the `IO.Error` constructors the runtime calls (slean-init's ports of `Init`'s)
 use slean_init as _;
@@ -396,7 +396,8 @@ fn process_id() -> u32 {
 #[test]
 fn a_run_s_process_id_is_its_own() {
     in_a_child("a_run_s_process_id_is_its_own", || {
-        let exists = |id: u32| Path::new(&format!("/proc/{id}")).exists();
+        // SAFETY: asks whether there's such a process, and sends nothing.
+        let exists = |id: u32| unsafe { libc::kill(id as i32, 0) } == 0;
         let ids = Mutex::new(Vec::new());
         for _ in 0..3 {
             let s = sharing(false);
@@ -485,8 +486,12 @@ fn the_process_of_a_run_s_id_ends_with_a_killed_build() {
             });
         });
     }
-    /// Whether the process `id` runs. (One that ended stays until its new parent has asked for it.)
+    /// Whether the process `id` runs. (One that ended stays until its new parent has asked for it, which can take its time in a container: Linux says so of it.)
     fn runs(id: &str) -> bool {
+        if cfg!(not(target_os = "linux")) {
+            // SAFETY: asks whether there's such a process, and sends nothing.
+            return unsafe { libc::kill(id.parse().unwrap(), 0) } == 0;
+        }
         let stat = std::fs::read_to_string(format!("/proc/{id}/stat")).unwrap_or_default();
         let state = stat.rsplit_once(") ").and_then(|(_, s)| s.chars().next());
         state.is_some_and(|s| s != 'Z' && s != 'X')

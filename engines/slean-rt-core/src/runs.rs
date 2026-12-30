@@ -17,13 +17,13 @@
 use slean_base::imported::Says;
 use std::path::{Component, Path, PathBuf};
 
-#[cfg(target_os = "linux")]
-#[path = "runs_linux.rs"]
+#[cfg(unix)]
+#[path = "runs_unix.rs"]
 pub(crate) mod imp;
 
-/// Elsewhere every module's run is a process of its own, and no build goes on in a new one: there is no table. A run says itself whether it had effects, to the build that has
+/// On Windows every module's run is a process of its own, and no build goes on in a new one: there is no table. A run says itself whether it had effects, to the build that has
 /// started it ([`Says`]).
-#[cfg(not(target_os = "linux"))]
+#[cfg(windows)]
 pub(crate) mod imp {
     pub(super) const SAYS_IT_ITSELF: bool = true;
     pub struct Run;
@@ -78,9 +78,7 @@ pub(crate) mod imp {
     pub fn until_traced<R, E>(f: impl FnOnce() -> Result<R, E>) -> Result<R, E> {
         f()
     }
-    pub fn worker_variable() -> Option<(&'static str, String)> {
-        None
-    }
+    pub fn goes_along_with_a_worker(_: &mut std::process::Command) {}
     pub fn note_served(_: &crate::session::Session, _: usize) {}
     /// spec 044 FR41: this process is about to change something outside (a file, another process, the network), with the system call that follows. Whoever is about to
     /// do so beside it waits until that's said.
@@ -92,18 +90,14 @@ pub(crate) mod imp {
     pub fn set_up(_: fn()) {}
     pub(crate) fn fatal(_: i32, _: bool) {}
     pub(crate) fn stopped(_: usize) {}
-    #[cfg(unix)]
-    pub(crate) fn needs(_: i32) {}
-    #[cfg(unix)]
-    pub(crate) fn before_reaping(_: i32, _: bool) {}
 }
 
 pub use imp::{
-    OfLakes, Run, before, effect, goes_to_its_end, note_served, repeatable, run, set_up,
-    targets_run, to_its_end, until_traced, worker_variable,
+    OfLakes, Run, before, effect, goes_along_with_a_worker, goes_to_its_end, note_served,
+    repeatable, run, set_up, targets_run, to_its_end, until_traced,
 };
 #[cfg(unix)]
-pub(crate) use imp::{before_reaping, needs};
+pub(crate) use imp::{before_reaping, goes_along, needs};
 pub(crate) use imp::{fatal, of_a_task, reads_input, starting, stopped};
 
 /// Reads what the build that started this process wants to know of its run, or says of its runs: first thing in `main`, before another thread starts, for it takes the variables that say
