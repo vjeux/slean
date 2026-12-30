@@ -1240,13 +1240,8 @@ pub(crate) fn rt_static_command(cargo: &str, root: &Path, checked: bool) -> (Com
         flags.insert(0, "-Ztls-model=initial-exec");
         cmd.env("RUSTC_BOOTSTRAP", "1");
     }
-    // spec 015 FR113: a program's own functions say where their loops have to lie, and so these do, each at a multiple of 64
-    if matches!(made_for(), Platform::Linux | Platform::Windows) {
-        flags.push("-Cllvm-args=-align-all-functions=6");
-    }
-    if made_for().is_x86_64() {
-        flags.push(EMPTIES_REGISTERS);
-    }
+    let of_the_processor = of_the_processor();
+    flags.extend(of_the_processor.iter().map(String::as_str));
     if !flags.is_empty() {
         cmd.env("CARGO_ENCODED_RUSTFLAGS", flags.join("\x1f"));
     }
@@ -1431,6 +1426,13 @@ fn place_starters(bin: &Path, tools: &[&str], starter: &Path) -> Result<(), Stri
 /// the function hasn't written counts as written 2^21 instructions ago, whatever the caller left in it. This is above that, so each is emptied.
 const EMPTIES_REGISTERS: &str = "-Cllvm-args=-partial-reg-update-clearance=16777216";
 
+/// spec 015 FR113: a function begins at a multiple of 64, so where its loops and calls lie among the pieces by which a CPU takes instructions depends on the function alone, not on what the linker puts
+/// before it: the same code took up to 1.5 times as long in one build of slean as in the next.
+const BEGINS_AT_64: &str = "-Cllvm-args=-align-all-functions=6";
+
+/// spec 015 FR113: a loop that has no other one in it begins at a multiple of 32, so none of 32 bytes or less lies across a border of 64. (One of 18 bytes over an array's elements takes twice as long there.)
+const LOOPS_BEGIN_AT_32: &str = "-Cllvm-args=-x86-experimental-pref-innermost-loop-alignment=5";
+
 /// Profile-guided optimization (spec 004 FR21): `--pgo-generate` builds slean, its tools and
 /// Lean's generated C instrumented (LLVM's `-Cprofile-generate` / `-fprofile-generate`), each
 /// process writing a raw profile (`LLVM_PROFILE_FILE`); `--pgo-use FILE` builds them optimized
@@ -1447,7 +1449,7 @@ impl Pgo {
     /// Its rustc flags, for every crate of a build. What the training hardly ran stays as quick as without one (spec 004 FR21).
     fn rustflags(&self) -> Vec<String> {
         let use_flags = |p: &Path| {
-            let mut flags = vec![
+            vec![
                 format!("-Cprofile-use={}", p.display()),
                 // (LLVM would make small whatever isn't among the hottest: of a program as large as slean everything but a twentieth of what its
                 // training counts, so also what other work than the training's runs all the time)
@@ -1455,15 +1457,7 @@ impl Pgo {
                 // (and it compiles a call that the training hardly came to into its caller only if that's next to nothing: at 45, where a call
                 // that no profile has counts for has 250, LLVM's own number at `-O3`. `x :: xs` was a call then, and took 1.4 times as long)
                 "-Cllvm-args=-inline-cold-callsite-threshold=250".to_string(),
-            ];
-            // (Where a loop lies goes by all that's linked before it. One of 18 bytes over an array's elements takes twice as long across a border of
-            // 64 bytes; at a multiple of 32 none of 32 bytes or less lies across one)
-            if made_for().is_x86_64() {
-                flags.push(
-                    "-Cllvm-args=-x86-experimental-pref-innermost-loop-alignment=5".to_string(),
-                );
-            }
-            flags
+            ]
         };
         match self {
             Pgo::Off => vec![],
@@ -1550,11 +1544,11 @@ fn binary_rustflags(profile: &str, instrumented: bool, pgo: &Pgo, asan: bool) ->
     flags
 }
 
-/// spec 004 FR21: the flags of each optimized build that go by its processor, trained or not: a trained one is compared with one that isn't
-/// (`op-bench --untrained`), and what differs has to be the training's.
-fn of_the_processor() -> Option<String> {
-    let x86_64 = made_for().is_x86_64();
-    x86_64.then(|| EMPTIES_REGISTERS.to_string())
+/// spec 004 FR21: the flags of each optimized build that go by its processor, trained or not, and of the runtime's archive: a trained one is compared
+/// with one that isn't (`op-bench --untrained`), and what differs has to be the training's.
+fn of_the_processor() -> Vec<String> {
+    let all = [EMPTIES_REGISTERS, BEGINS_AT_64, LOOPS_BEGIN_AT_32].map(String::from);
+    all.into_iter().filter(|_| made_for().is_x86_64()).collect()
 }
 
 /// spec 035 FR10: the Rust codegen flags of [`own_shared_command`]: the binary's but for the position-independent code that
@@ -2059,12 +2053,9 @@ mod tests {
         let on_linux = cfg!(target_os = "linux");
         let flags = [
             (on_linux, "-Ztls-model=initial-exec"),
-            // (spec 015 FR113)
-            (
-                cfg!(target_arch = "x86_64") && !cfg!(target_os = "macos"),
-                "-Cllvm-args=-align-all-functions=6",
-            ),
             (cfg!(target_arch = "x86_64"), super::EMPTIES_REGISTERS),
+            (cfg!(target_arch = "x86_64"), super::BEGINS_AT_64),
+            (cfg!(target_arch = "x86_64"), super::LOOPS_BEGIN_AT_32),
         ];
         let flags = flags.into_iter().filter(|(here, _)| *here);
         let flags: Vec<&str> = flags.map(|(_, flag)| flag).collect();
@@ -2556,7 +2547,7 @@ mod tests {
         for pgo in [Pgo::Off, Pgo::Use("/p.profdata".into())] {
             let mut binary = binary_rustflags("release", false, &pgo, false);
             assert_eq!(binary.iter().any(of_position), super::static_relocation());
-            let of_both = [Vec::from_iter(of_the_processor()), pgo.rustflags()].concat();
+            let of_both = [of_the_processor(), pgo.rustflags()].concat();
             binary.retain(|f| of_both.contains(f));
             assert_eq!(binary, of_both);
             let library = library_rustflags(&pgo);
@@ -2582,7 +2573,7 @@ mod tests {
         };
         static_reloc.extend(super::of_the_processor());
         assert_eq!(
-            super::of_the_processor().is_some(),
+            !super::of_the_processor().is_empty(),
             cfg!(target_arch = "x86_64")
         );
         assert_eq!(
@@ -2615,14 +2606,11 @@ mod tests {
             generate[..]
         );
         let p = std::path::PathBuf::from("/t/slean.profdata");
-        let mut trained = vec![
+        let trained = [
             "-Cprofile-use=/t/slean.profdata",
             "-Cllvm-args=-pgso=false",
             "-Cllvm-args=-inline-cold-callsite-threshold=250",
         ];
-        if super::made_for().is_x86_64() {
-            trained.push("-Cllvm-args=-x86-experimental-pref-innermost-loop-alignment=5");
-        }
         let p = Pgo::Use(p);
         assert_eq!(
             binary_rustflags("release", false, &p, false)[static_reloc.len()..],
@@ -2670,6 +2658,59 @@ mod tests {
         let (with, without) = (made(&[super::EMPTIES_REGISTERS]), made(&[]));
         assert!(emptied(&with), "{with:?}");
         assert!(!emptied(&without), "the flag isn't needed: {without:?}");
+        std::fs::remove_dir_all(&dir).expect("removed");
+    }
+
+    /// spec 015 FR113: with [`super::BEGINS_AT_64`] each function begins at a multiple of 64, and with [`super::LOOPS_BEGIN_AT_32`] a loop that has no
+    /// other one in it at a multiple of 32, whatever stands before them; without these not (or else LLVM does it by itself, and the flag can go).
+    #[test]
+    fn functions_and_loops_begin_where_a_cpu_takes_them_whole() {
+        if !super::made_for().is_x86_64() {
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("slean-begins-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("a directory");
+        let (source, asm) = (dir.join("counts.rs"), dir.join("counts.s"));
+        // (it goes over an array's elements and does something of those that are objects)
+        let text = r#"#![crate_type = "lib"]
+#[unsafe(no_mangle)]
+pub unsafe fn counts(its: *const *mut i32, n: usize) {
+    unsafe {
+        for i in 0..n {
+            let x = *its.add(i);
+            if x as usize & 1 == 0 {
+                *x += 1;
+            }
+        }
+    }
+}
+"#;
+        std::fs::write(&source, text).expect("the source");
+        // (where the function has to begin, and some of what's in it, as powers of two)
+        let places = |flags: &[&str]| -> (u32, Vec<u32>) {
+            let mut cmd = std::process::Command::new("rustc");
+            cmd.args(["--edition=2024", "-O", "--emit=asm", "-o"])
+                .arg(&asm);
+            let ran = cmd.args(flags).arg(&source).output().expect("rustc");
+            let says = String::from_utf8_lossy(&ran.stderr);
+            assert!(ran.status.success(), "{says}");
+            let text = std::fs::read_to_string(&asm).expect("the function");
+            let (before, its) = text.split_once("counts:").expect("it");
+            let of = |text: &str| -> Vec<u32> {
+                let lines = text
+                    .lines()
+                    .filter_map(|l| l.trim().strip_prefix(".p2align"));
+                let first = lines.filter_map(|l| l.trim().split([',', ' ', '\t']).next());
+                first.filter_map(|n| n.parse().ok()).collect()
+            };
+            (of(before).pop().unwrap_or(0), of(its))
+        };
+        let (begins, loops) = places(&[super::BEGINS_AT_64]);
+        assert!(begins == 6 && !loops.contains(&5), "{begins}, {loops:?}");
+        let (begins, loops) = places(&[super::LOOPS_BEGIN_AT_32]);
+        assert!(begins < 6 && loops.contains(&5), "{begins}, {loops:?}");
+        let (begins, loops) = places(&[]);
+        assert!(begins < 6 && !loops.contains(&5), "{begins}, {loops:?}");
         std::fs::remove_dir_all(&dir).expect("removed");
     }
 
