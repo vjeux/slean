@@ -19,6 +19,8 @@ use lean_types::init::prelude::{Name, PosRaw};
 use lean_types::lean::data::options::Options;
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::message::{BaseMessage, MessageData, MessageLog};
+use lean_types::lean::parser::module::{ModuleParserState, ModuleParserStateApi as _};
+use lean_types::lean::parser::types::{InputContext, InputContextApi as _};
 use lean_types::prelude::*;
 use serde_json::{Value as Json, json};
 use slean_base::desks;
@@ -28,6 +30,8 @@ use slean_rt::session::Session;
 use std::io::{BufRead, Write};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::time::Instant;
+
+use crate::expected::Expected;
 
 type Message = BaseMessage<MessageData>;
 
@@ -42,7 +46,11 @@ FILE.lean...    these files, and of a DIR all that are below it (but for names t
                 dot, so not a project's `.lake`). It prints what `lean` prints of each, in order.
 LIST.jsonl, -   a list, or one from standard input: a line of JSON for each file,
                 {\"id\": ..., \"code\": \"<a Lean file>\"} or {\"id\": ..., \"path\": \"<file>\"}; with both, that
-                text is taken for that file's. It writes a line of JSON for each, in the same order:
+                text is taken for that file's. Or a proof of a statement that somebody else wrote,
+                {\"id\": ..., \"header\": ..., \"statement\": ..., \"target\": ..., \"cmd\": \"<the proof>\"}: a file of the
+                header and the proof behind it, which has to add the theorem `target`, and that has to say what
+                the statement says behind the header, before anything of the proof is read.
+                It writes a line of JSON for each, in the same order:
   {\"id\", \"ok\", \"errors\", \"sorry\", \"declarations\", \"axioms\", \"messages\": [{\"severity\", \"line\", \"column\", \"text\"}], \"elapsedMs\"}
                 `declarations` are the names of what the file declared: a file whose theorem is not
                 among them did not declare it.
@@ -63,9 +71,10 @@ LIST.jsonl, -   a list, or one from standard input: a line of JSON for each file
   --out F         write to F instead of standard output
 
 --strict checks proofs. It does not say that a file proves what its text seems to say (a file can
-change what `theorem` means), and it does not contain a hostile program: a file's code runs as you
-(`#eval`, metaprograms), in a process of its own, and can reach that one's memory and your files. Check files you do not
-trust in a sandbox, and compare what they prove with `lake comparator`.
+change what `theorem` means): say it yourself, by \"statement\" and \"target\". And it does not contain a
+hostile program: a file's code runs as you (`#eval`, metaprograms), in a process of its own, and can
+reach that one's memory and your files. Check files you do not trust in a sandbox, and compare what they
+prove with `lake comparator`.
 A file that imports modules itself (`importModules`) and declares something on them is refused: what
 it declared cannot be judged from its own imports.";
 
@@ -75,6 +84,8 @@ struct Snippet {
     id: Json,
     code: String,
     path: Option<String>,
+    /// What it has to prove, if that was said.
+    expected: Option<Expected>,
     /// Why there's no text to check.
     lacks: Option<String>,
 }
@@ -95,9 +106,25 @@ impl Snippet {
         its.unwrap_or_else(nameless)
     }
 
+    /// The text whose imports are the file's: of one with something to prove that's its header alone, whatever the proof says.
+    fn header(&self) -> &str {
+        let to = self.expected.as_ref().map_or(self.code.len(), |x| x.from);
+        &self.code[..to]
+    }
+
     /// As a worker is given it, in a line.
     fn line(&self) -> Json {
-        json!({"id": self.id, "code": self.code, "path": self.path})
+        match &self.expected {
+            None => json!({"id": self.id, "code": self.code, "path": self.path}),
+            Some(x) => json!({
+                "id": self.id,
+                "path": self.path,
+                "header": self.header(),
+                "statement": x.statement,
+                "target": x.target,
+                "cmd": self.code[x.from..],
+            }),
+        }
     }
 
     /// The file at `path`, read as `lean` reads it.
@@ -132,6 +159,27 @@ impl Snippet {
             code,
             path,
             lacks,
+            ..Snippet::default()
+        }
+    }
+
+    /// The file with the text `header`, and behind it `proof`, which has to add the theorem `target` that says `statement`.
+    fn proving(self, proof: &str, statement: String, target: String) -> Snippet {
+        let mut code = self.code;
+        if !code.is_empty() && !code.ends_with('\n') {
+            code.push('\n');
+        }
+        let from = code.len();
+        code.push_str(proof);
+        let expected = Some(Expected {
+            statement,
+            target,
+            from,
+        });
+        Snippet {
+            code,
+            expected,
+            ..self
         }
     }
 }
@@ -355,10 +403,22 @@ fn read_list(text: &str, files: &mut Vec<Snippet>) -> Result<(), String> {
         let v: Json = serde_json::from_str(line).map_err(|e| format!("line {}: {e}", k + 1))?;
         let id = v.get("id").cloned().unwrap_or(json!(files.len()));
         let text = |field| v.get(field).and_then(Json::as_str).map(str::to_string);
-        files.push(match (text("code"), text("path")) {
-            (Some(code), path) => Snippet::of(id, code, path),
-            (None, Some(path)) => Snippet::at(id, &path),
-            _ => return Err(format!("line {}: neither `code` nor `path`", k + 1)),
+        let wrong = |why| Err(format!("line {}: {why}", k + 1));
+        // (nobody is to take a file for a proof of a statement that wasn't looked at)
+        let proves = ["header", "statement", "target", "cmd"].map(text);
+        files.push(match (text("code"), text("path"), proves) {
+            (Some(code), path, [None, None, None, None]) => Snippet::of(id, code, path),
+            (None, Some(path), [None, None, None, None]) => Snippet::at(id, &path),
+            (None, None, [None, None, None, None]) => return wrong("neither `code` nor `path`"),
+            (None, path, [header, Some(says), Some(target), Some(proof)]) => {
+                let header = Snippet::of(id, header.unwrap_or_default(), path);
+                header.proving(&proof, says, target)
+            }
+            _ => {
+                return wrong(
+                    "`header`, `statement`, `target` and `cmd` go together, without `code`",
+                );
+            }
         });
     }
     Ok(())
@@ -440,7 +500,7 @@ fn run(args: &[String]) -> Result<i32, String> {
     let files = input.files()?;
     let headers = files.iter().enumerate();
     let by_itself = |i: usize| format!("the header of file {i}");
-    let headers = headers.map(|(i, s)| imports_of(&s.code).unwrap_or_else(|| by_itself(i)));
+    let headers = headers.map(|(i, s)| imports_of(s.header()).unwrap_or_else(|| by_itself(i)));
     let headers: Vec<String> = headers.collect();
     let answers = check_all(&files, &headers)?;
     let mut text = Vec::new();
@@ -1066,22 +1126,25 @@ pub(crate) fn init(_builtin: u8) -> Obj {
 struct Read {
     header: lean_types::init::prelude::TSyntax,
     /// Where its commands begin.
-    behind: lean_types::lean::parser::module::ModuleParserState,
+    behind: ModuleParserState,
     /// What the parser says of the header.
     said: MessageLog,
-    input: lean_types::lean::parser::types::InputContext,
+    /// The text: of a file with something to prove the header that goes before the proof.
+    input: InputContext,
+    /// The whole of it then, whose proof begins where the other one ends.
+    proof: Option<InputContext>,
 }
 
 impl Read {
     /// `s`, `begins_with` an environment where there's one: Lean's parser makes an empty one for each header otherwise, and asks it for nothing.
     fn of(s: &Snippet, begins_with: Option<&LeanEnvironment>) -> Result<Read, String> {
         use slean_lean::parser::safe::module::{parse_header, parse_header_in};
-        let input = slean_lean::parser::safe::extension::mk_input_context(
-            &LString::new(&s.code),
-            &LString::new(s.name()),
-            true,
-            &PosRaw::mk(Nat::small(s.code.len())),
-        );
+        let (code, name) = (LString::new(&s.code), LString::new(s.name()));
+        let up_to = |end: usize| {
+            let end = PosRaw::mk(Nat::small(end));
+            slean_lean::parser::safe::extension::mk_input_context(&code, &name, true, &end)
+        };
+        let input = up_to(s.header().len());
         let parsed = match begins_with {
             Some(env) => parse_header_in(input.clone(), env.clone()),
             None => parse_header(input.clone()),
@@ -1092,6 +1155,7 @@ impl Read {
             behind: r.snd().fst().clone(),
             said: r.snd().snd().clone(),
             input,
+            proof: s.expected.as_ref().map(|_| up_to(s.code.len())),
         })
     }
 
@@ -1124,11 +1188,14 @@ impl Read {
 
     /// Where the header begins: there `lean` says that an import failed (`processHeaderCore`).
     fn begins(&self) -> [usize; 2] {
+        self.place(&slean_lean::elab::import::header_start_pos(&self.header))
+    }
+
+    /// Line and column of `at`.
+    fn place(&self, at: &PosRaw) -> [usize; 2] {
         use lean_types::lean::data::position::PositionApi as _;
-        use lean_types::lean::parser::types::InputContextApi as _;
-        let begins = slean_lean::elab::import::header_start_pos(&self.header);
         let map = self.input.file_map().clone();
-        let at = slean_lean::data::data::position::to_position(map, &begins);
+        let at = slean_lean::data::data::position::to_position(map, at);
         [at.line(), at.column()].map(|n| n.to_small().unwrap_or(0))
     }
 }
@@ -1710,19 +1777,34 @@ impl Work {
         let replay = asked().kernel_replay;
         let asks = text.as_ref().is_some_and(AtWork::asks);
         // spec 033 FR12: what the file declares, also what its last environment lacks
-        let claims = slean_lean::env::claims::Recording::of_all();
+        let mut claims = Vec::new();
+        let mut elaborates = |input: &InputContext, from: &ModuleParserState, state| {
+            let declared = slean_lean::env::claims::Recording::of_all();
+            let (input, from) = (input.clone(), from.clone());
+            let ended = slean_lean::elab::frontend::io_process_commands(input, from, state);
+            let ended = ended.map_err(said_of)?;
+            said.log(ended.command_state().messages(), opts);
+            claims.extend(declared.finish());
+            Ok::<_, String>((ended.command_state().clone(), ended.parser_state().clone()))
+        };
         let state = slean_lean::elab::command::mk_state(env.clone(), no_messages(), opts.clone());
-        let r = slean_lean::elab::frontend::io_process_commands(
-            read.input.clone(),
-            read.behind.clone(),
-            state,
-        );
-        let ended = match r {
-            Ok(ended) => ended.command_state().clone(),
-            Err(e) => return failure(s, &said_of(e), ms(started)),
+        let ended = elaborates(&read.input, &read.behind, state).and_then(|(ended, parsed)| {
+            let Some((expected, proof)) = s.expected.as_ref().zip(read.proof.as_ref()) else {
+                return Ok((ended, None));
+            };
+            // spec 033 FR14: what's to be proved is understood before anything of the proof is read (and it's no declaration of the file's)
+            let stated = expected.stated(&ended);
+            let begins = read.input.end_pos().clone();
+            let at = read.place(&begins);
+            let begins = parsed.with_pos(begins).with_recovering(false);
+            let (ended, _) = elaborates(proof, &begins, ended)?;
+            Ok((ended, Some((expected, stated, at))))
+        });
+        let (ended, proves) = match ended {
+            Ok(ended) => ended,
+            Err(why) => return failure(s, &why, ms(started)),
         };
         let env_after = ended.env().clone();
-        said.log(ended.messages(), opts);
         // spec 014 FR99, FR103, FR105: what `lean` asks at the end of a run, and that it's the batch's import still which the file's
         // declarations are judged over
         use slean_lean::env::module_data::{check_declared, check_goes_on};
@@ -1735,7 +1817,7 @@ impl Work {
         // `--kernel-replay`: what the file declared checked again by the kernel, from the imported
         // environment (`Lean.Kernel.Environment.replay`, as `leanchecker` does), whatever options
         // or metaprograms added it (`debug.skipKernelTC`, `addDecl` from `run_cmd`).
-        let judged = slean_lean::env::claims::judge(&env, &env_after, &claims.finish(), replay);
+        let judged = slean_lean::env::claims::judge(&env, &env_after, &claims, replay);
         if let Some(e) = judged.kernel {
             said.error(s, BEGIN, &format!("kernel replay: {e}"));
         }
@@ -1758,6 +1840,16 @@ impl Work {
             said.error(s, BEGIN, "a declaration depends on `sorryAx`, through a declaration whose error or `sorry` warning no message reports");
         }
         let sorry = said.of_sorry || hidden_sorry;
+        if let Some((expected, stated, at)) = proves {
+            // (a proof with an error says that, and nobody asks further)
+            let proved = match stated {
+                Ok(stated) if said.errors.is_zero() => expected.is_proved(&stated, &ended),
+                stated => stated.map(drop),
+            };
+            if let Err(why) = proved {
+                said.error(s, at, &why);
+            }
+        }
         let too_many = asked().forbid_axioms && !axioms.is_empty();
         if too_many {
             let names = axioms.join("`, `");
