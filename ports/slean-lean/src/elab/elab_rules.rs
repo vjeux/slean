@@ -7,7 +7,11 @@
 use super::macro_rules::attributes;
 use crate::elab::macro_arg_util::command_quot;
 use crate::elab::quot::{Quot, arg, args, is_none, is_of_kind, matches_null, name};
+use crate::elab::quotation::match_syntax::term_kind as term;
+use crate::elab::quotation::precheck::unsupported;
+use crate::elab::syntax::cmd_k as cmd;
 use crate::elab::syntax::{expand_no_kind_macro_rules_aux, opt_node};
+use crate::elab_decl::util::text as s;
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::List;
 use lean_types::init::prelude::{Name, Preresolved, Syntax};
@@ -25,24 +29,8 @@ lean_obj::import! {
     pap fn eval_opt_prio_pap(prio: Obj) -> lean_obj::closure::Closure = "l_Lean_evalOptPrio___boxed" / 3;
 }
 
-fn term(k: &str) -> Name {
-    name(&["Lean", "Parser", "Term", k])
-}
-
-fn cmd(k: &str) -> Name {
-    name(&["Lean", "Parser", "Command", k])
-}
-
-fn unsupported<T>() -> R<T> {
-    Err(crate::elab::exception::unsupported_syntax_exception())
-}
-
 fn msg(parts: Vec<MessageData>) -> MessageData {
     parts.into_iter().reduce(MessageData::compose).unwrap()
-}
-
-fn s(t: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(t))
 }
 
 /// `throwError msg` at `CommandElabM`.

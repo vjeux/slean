@@ -7,5 +7,6 @@
 
 pub mod driver;
 pub mod fast;
+mod lists;
 mod pack;
 mod words;

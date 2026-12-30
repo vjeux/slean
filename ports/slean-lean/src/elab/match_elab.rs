@@ -3,7 +3,13 @@
 //! elimination and alternative elaboration stay compiled for now.
 
 use crate::elab::options::name_of;
+use crate::elab::port_util::arg;
+use crate::elab::quot::is_of_kind;
 use crate::elab::term::term_elab_m as tem;
+use crate::elab_decl::do_::basic::fvar_id_eq;
+use crate::elab_decl::util::text as mtext;
+use crate::elab_decl::util::{is_none as is_none_stx, num_args};
+use crate::tactic::calls::expr_eqv;
 use lean_obj::closure::Closure;
 use lean_obj::monad::MonadHandle;
 use lean_obj::{LeanLazy, Nat, Obj, Value};
@@ -24,14 +30,6 @@ static TERM_EXPLICIT: LeanLazy<Name> =
 static TERM_SYNTHETIC_HOLE: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "syntheticHole"]));
 static H: LeanLazy<Name> = LeanLazy::new(|| name_of(&["h"]));
-
-fn arg(stx: &Syntax, i: u64) -> Syntax {
-    slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(i))
-}
-
-fn is_of_kind(stx: &Syntax, k: &Name) -> bool {
-    slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), k)
-}
 
 /// `mkUserNameFor e`: a fresh user name for a discriminant, after the variable's own name.
 #[lean_obj::lean_export("_private.Lean.Elab.Match.0.Lean.Elab.Term.mkUserNameFor", boxed)]
@@ -154,10 +152,6 @@ static TERM_MATCH_ALTS: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "matchAlts"]));
 static NULL_KIND: LeanLazy<Name> = LeanLazy::new(|| name_of(&["null"]));
 
-fn mtext(s: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
-}
-
 fn mcat(a: MessageData, b: MessageData) -> MessageData {
     MessageData::compose(a, b)
 }
@@ -166,25 +160,8 @@ fn is_node_of_null(stx: &Syntax, n: usize) -> bool {
     is_of_kind(stx, NULL_KIND.get()) && num_args(stx) == n
 }
 
-fn num_args(stx: &Syntax) -> usize {
-    use lean_types::init::prelude::SyntaxView;
-    match stx.view() {
-        SyntaxView::Node { args, .. } => args.len(),
-        _ => 0,
-    }
-}
-
 fn get_args(stx: &Syntax) -> LArray<Syntax> {
     slean_init::core_data::init::prelude::syntax_get_args(stx)
-}
-
-fn is_none_stx(stx: &Syntax) -> bool {
-    use lean_types::init::prelude::SyntaxView;
-    match stx.view() {
-        SyntaxView::Node { kind, args, .. } => kind == NULL_KIND.get() && args.is_empty(),
-        SyntaxView::Missing => true,
-        _ => false,
-    }
 }
 
 /// `stx.getSepArgs` / `TSepArray.getElems`: the arguments at even positions.
@@ -835,20 +812,12 @@ fn msg_of_exprs(xs: &LArray<Expr>) -> MessageData {
     crate::data::vocab::message::message_of_list(LList::from_vec(ms))
 }
 
-fn expr_eqv(a: &Expr, b: &Expr) -> bool {
-    slean_leanobj::expr_eq::expr_eqv(a, b)
-}
-
 fn is_fvar(e: &Expr) -> bool {
     matches!(e.view(), ExprView::Fvar { .. })
 }
 
 fn is_mvar(e: &Expr) -> bool {
     matches!(e.view(), ExprView::Mvar { .. })
-}
-
-fn fvar_id_eq(a: &lean_types::lean::expr::FVarId, b: &lean_types::lean::expr::FVarId) -> bool {
-    a.name() == b.name()
 }
 
 /// `ToDepElimPattern.throwInvalidPattern e`.
@@ -943,7 +912,7 @@ pub fn apply_ref_map(e: &Expr, map: Obj) -> Expr {
 )]
 pub fn whnf_preserving_pattern_ref(m: &mut MetaM<'_>, e: Expr) -> Result<Expr> {
     let e_new = crate::meta::whnf::whnf_imp(m, e.clone())?;
-    if crate::meta::dec_level::exports::is_constructor_app(m, e_new.clone())? {
+    if crate::meta::dec_level::is_constructor_app(m, &e_new)? {
         Ok(e_new)
     } else {
         let map = crate::elab::match_elab::mk_pattern_ref_map(e);
@@ -1044,9 +1013,9 @@ pub fn normalize(m: &mut ToDepElimPatternM<'_>, e: Expr) -> Result<Expr> {
     match match_const_ctor(&env, &e) {
         None => {
             let e = instantiate_mvars_meta(m.inner_mut().inner_mut(), e);
-            let e = crate::meta::transform::exports::erase_inaccessible_annotations(
+            let e = crate::meta::transform::erase_inaccessible_annotations(
                 m.inner_mut().inner_mut().inner_mut(),
-                e,
+                &e,
             )?;
             Ok(crate::data::vocab::expr3::mk_inaccessible(e))
         }
@@ -1081,9 +1050,9 @@ fn nat_usize_m(n: &Nat) -> usize {
 /// `normalize.addVar e`: records a pattern variable, once.
 #[lean_obj::lean_export("_private.Lean.Elab.Match.0.Lean.Elab.Term.ToDepElimPattern.normalize.addVar", boxed, red_arg(x0, x2 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn add_var(m: &mut ToDepElimPatternM<'_>, e: Expr) -> Result<()> {
-    let e = crate::meta::transform::exports::erase_pattern_ref_annotations(
+    let e = crate::meta::transform::erase_pattern_ref_annotations(
         m.inner_mut().inner_mut().inner_mut(),
-        e,
+        &e,
     )?;
     let seen = m.with_state(|s| s.pattern_vars().iter().any(|x| expr_eqv(x, &e)));
     if !seen {
@@ -1099,15 +1068,15 @@ pub fn add_var(m: &mut ToDepElimPatternM<'_>, e: Expr) -> Result<()> {
 /// `normalize.processVar e`: a pattern variable (inaccessible when it occurred before).
 #[lean_obj::lean_export("_private.Lean.Elab.Match.0.Lean.Elab.Term.ToDepElimPattern.normalize.processVar", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn process_var(m: &mut ToDepElimPatternM<'_>, e: Expr) -> Result<Expr> {
-    let e2 = crate::meta::transform::exports::erase_pattern_ref_annotations(
+    let e2 = crate::meta::transform::erase_pattern_ref_annotations(
         m.inner_mut().inner_mut().inner_mut(),
-        e.clone(),
+        &e,
     )?;
     let seen = m.with_state(|s| s.pattern_vars().iter().any(|x| expr_eqv(x, &e2)));
     if seen {
-        let e = crate::meta::transform::exports::erase_inaccessible_annotations(
+        let e = crate::meta::transform::erase_inaccessible_annotations(
             m.inner_mut().inner_mut().inner_mut(),
-            e,
+            &e,
         )?;
         return Ok(crate::data::vocab::expr3::mk_inaccessible(e));
     }
@@ -1132,9 +1101,9 @@ pub fn process_var(m: &mut ToDepElimPatternM<'_>, e: Expr) -> Result<Expr> {
     boxed
 )]
 pub fn process_inaccessible(m: &mut ToDepElimPatternM<'_>, e: Expr) -> Result<Expr> {
-    let e2 = crate::meta::transform::exports::erase_pattern_ref_annotations(
+    let e2 = crate::meta::transform::erase_pattern_ref_annotations(
         m.inner_mut().inner_mut().inner_mut(),
-        e.clone(),
+        &e,
     )?;
     if is_fvar(&e2) {
         if is_explicit_pattern_var(m, &e2)? {
@@ -1157,9 +1126,9 @@ pub fn process_inaccessible(m: &mut ToDepElimPatternM<'_>, e: Expr) -> Result<Ex
         }
     } else {
         let e = instantiate_mvars_meta(m.inner_mut().inner_mut(), e);
-        let e = crate::meta::transform::exports::erase_inaccessible_annotations(
+        let e = crate::meta::transform::erase_inaccessible_annotations(
             m.inner_mut().inner_mut().inner_mut(),
-            e,
+            &e,
         )?;
         Ok(crate::data::vocab::expr3::mk_inaccessible(e))
     }
@@ -1239,7 +1208,7 @@ pub fn to_pattern(m: &mut MetaM<'_>, e: Expr) -> Result<Pattern> {
         };
     }
     if crate::meta_match::match_::value::is_match_value(m, &e)? {
-        let v = crate::meta::lit_values::exports::norm_lit_value(m, e)?;
+        let v = crate::meta::lit_values::norm_lit_value(m, &e)?;
         return Ok(Pattern::val(v));
     }
     if let ExprView::Fvar { fvar_id } = e.view() {
@@ -1593,13 +1562,13 @@ fn unpack_core(
             ..
         } => {
             let (n, d, b) = (binder_name.clone(), binder_type.clone(), body.clone());
-            let d = crate::meta::transform::exports::erase_inaccessible_annotations(
+            let d = crate::meta::transform::erase_inaccessible_annotations(
                 m.inner_mut().inner_mut(),
-                d,
+                &d,
             )?;
-            let d = crate::meta::transform::exports::erase_pattern_ref_annotations(
+            let d = crate::meta::transform::erase_pattern_ref_annotations(
                 m.inner_mut().inner_mut(),
-                d,
+                &d,
             )?;
             let kind = crate::data::vocab::local_context::kind_of_binder_name(&n) as u8;
             with_local_decl_t(
@@ -1617,13 +1586,13 @@ fn unpack_core(
         _ => {
             let r = unpack_match_type_patterns(packed);
             let (match_type, patterns) = (r.fst().clone(), r.snd().clone());
-            let match_type = crate::meta::transform::exports::erase_inaccessible_annotations(
+            let match_type = crate::meta::transform::erase_inaccessible_annotations(
                 m.inner_mut().inner_mut(),
-                match_type,
+                &match_type,
             )?;
-            let match_type = crate::meta::transform::exports::erase_pattern_ref_annotations(
+            let match_type = crate::meta::transform::erase_pattern_ref_annotations(
                 m.inner_mut().inner_mut(),
-                match_type,
+                &match_type,
             )?;
             let mut ps = Vec::with_capacity(patterns.len());
             for p in patterns.iter() {
@@ -1911,7 +1880,7 @@ pub fn generalize(
             lean_types::lean::expr::BinderInfo::Implicit,
         )
     })?;
-    if !crate::meta::check::exports::is_type_correct(m.inner_mut(), match_type2.clone())? {
+    if !crate::meta::check::is_type_correct(m.inner_mut(), &match_type2)? {
         return Ok(unchanged(discrs, match_type, alt_views));
     }
     let mut new_discrs: Vec<Discr> = discrs.iter().cloned().collect();
@@ -2060,8 +2029,9 @@ pub fn collect_deps(
         .map(crate::data::vocab::expr::fvar_id_bang)
         .collect();
     let mut to_add: Vec<lean_types::lean::expr::FVarId> = Vec::new();
+    // order: sorted below by where each is in the context
     let fvar_set: Vec<lean_types::lean::expr::FVarId> =
-        s.fvar_set().foldl(Vec::new(), |mut v, x| {
+        s.fvar_set().foldl_in_any_order(Vec::new(), |mut v, x| {
             v.push(x.clone());
             v
         });
@@ -4287,10 +4257,7 @@ pub fn main_pack(
     let mut mvar_ids: Vec<lean_types::lean::expr::MVarId> = Vec::new();
     let r = (|| -> Result<Expr> {
         for p in ps.iter().collect::<Vec<_>>().into_iter().rev() {
-            let e = crate::meta::transform::exports::erase_pattern_ref_annotations(
-                m.inner_mut(),
-                p.clone(),
-            )?;
+            let e = crate::meta::transform::erase_pattern_ref_annotations(m.inner_mut(), &p)?;
             let ids = crate::meta::for_each_expr::exports::set_mvar_user_names_at(
                 m,
                 e,

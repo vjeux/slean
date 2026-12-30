@@ -28,6 +28,7 @@ pub mod names;
 pub mod nbe_bridge;
 pub mod open;
 mod records;
+pub mod rests_on;
 mod saved;
 pub mod stack;
 pub(crate) mod stored_recursor;

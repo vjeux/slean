@@ -76,9 +76,13 @@ fn sessions_neither_tag_nor_read_the_registries_tags() {
     let guard = at(gives, "if lean_obj::session::bound() {", "give_name");
     let write = at(gives, "REGISTRANTS.lock()", "give_name");
     assert!(guard < write, "a name is given in a session");
+    let owns = body(src, "fn is_leans_own(idx: usize) -> bool");
+    let guard = at(owns, "if lean_obj::session::bound() {", "is_leans_own");
+    let read = at(owns, "REGISTRANTS.lock()", "is_leans_own");
+    assert!(guard < read, "whose an extension is, is read in a session");
     assert_eq!(
         src.matches("REGISTRANTS.lock()").count(),
-        3,
+        4,
         "nothing else writes or reads REGISTRANTS"
     );
 }

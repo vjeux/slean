@@ -1,6 +1,7 @@
 //! `Lake.Build.*`.
 
 pub mod actions;
+pub(crate) mod ahead;
 
 pub mod archive;
 pub(crate) mod below;
@@ -13,6 +14,7 @@ pub mod data;
 pub mod enum_helpers;
 pub mod facet_names;
 pub mod fetch;
+pub(crate) mod finds;
 pub mod in_memory;
 pub mod infos;
 pub mod init_facets;

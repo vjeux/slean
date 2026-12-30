@@ -31,12 +31,12 @@ What's taken for granted, and where it's from:
 | the same for `meta` | `ports/slean-leanobj/src/port.rs` `run_meta` | `86b8c6c0` |
 | the same of both, with the imports' | `ports/slean-leanobj/src/port.rs` `run_init` | `9ff0bcd0` |
 | the same where it's put off | `ports/slean-leanobj/src/port.rs` `defer_now` | `ea3c534b` |
-| the same of what slean's compiler makes of `Init` and `Std` | `engines/slean-ir/src/jit/aot.rs` `init_fn` | `19416155` |
+| the same of what slean's compiler makes of `Init` and `Std` | `engines/slean-ir/src/jit/aot.rs` `init_fn` | `b77646ec` |
 | the same of a module whose initializer nothing needs: it does nothing, the first time as later | `engines/slean-rt-core/src/init.rs` `slean_noop_module_initializer` | `f421ce50` |
 | `Import.finds`: by its name, and whose it is | `ports/slean-ir-capi/src/lib.rs` `run_mod_init` | `64dce02e` |
 | the same: the name | `ports/slean-lean/src/compiler_ir/compiler/init_attr.rs` `run_native_init` | `fb40eae2` |
-| `Asks`: a module without the table; `found`: what's worth a note | `ports/slean-lean/src/compiler_ir/compiler/init_attr.rs` `run_init_attr_for_mod_inits` | `c14bf2f8` |
-| `Step.asks`: the number is taken before | `ports/slean-lean/src/compiler_ir/compiler/init_attr.rs` `run_init_attr_for_mod` | `64999932` |
+| `Asks`: a module without the table; `found`: what's worth a note | `ports/slean-lean/src/compiler_ir/compiler/init_attr.rs` `run_init_attr_for_mod_inits` | `cc0ce67a` |
+| `Step.asks`: the number is taken before | `ports/slean-lean/src/compiler_ir/compiler/init_attr.rs` `run_init_attr_for_mod` | `721be6a8` |
 | `Step.notes` | `engines/slean-base/src/natives.rs` `KnownInits::note` | `5603b334` |
 | `System.says` | `engines/slean-base/src/natives.rs` `KnownInits::with` | `7d5bdd45` |
 | `System.now` | `engines/slean-base/src/natives.rs` `generation` | `4aa3dd75` |

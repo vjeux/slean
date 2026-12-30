@@ -5,7 +5,11 @@
 //! parent instances stay compiled for now.
 
 use crate::elab::options::name_of;
+use crate::elab::port_util::arg as sarg;
+use crate::elab::port_util::coerced_text as fmt_text;
 use crate::elab::port_util::text;
+use crate::elab_decl::mutual_inductive::of_format_line as fmt_line;
+use crate::elab_decl::util::text as str_msg;
 use lean_obj::closure::Closure;
 use lean_obj::{LeanLazy, Obj, Value};
 use lean_types::Option as LOption;
@@ -331,10 +335,10 @@ fn finalize_body(m: &mut StructInstM<'_>) -> Result<Expr> {
                 _ => panic!("liftedFVars holds free variables"),
             })
             .collect();
-        crate::meta::transform::exports::zeta_delta_fvars(
+        crate::meta::transform::zeta_delta_fvars(
             m.inner_mut().inner_mut(),
-            val,
-            lean_obj::LArray::from_vec(fvar_ids),
+            &val,
+            &lean_obj::LArray::from_vec(fvar_ids),
         )
     } else {
         crate::meta::binding::exports::mk_let_fvars(
@@ -639,10 +643,6 @@ static STRUCT_INST_FIELD_DEF: LeanLazy<Name> =
 static STRUCT_INST_ARRAY_REF: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "structInstArrayRef"]));
 
-fn sarg(stx: &Syntax, i: u64) -> Syntax {
-    slean_init::core_data::init::prelude::syntax_get_arg(stx, &lean_obj::Nat::from_u64(i))
-}
-
 pub(crate) fn kind_is(stx: &Syntax, k: &Name) -> bool {
     slean_init::core_data::init::prelude::syntax_get_kind(stx.clone()) == *k
 }
@@ -716,7 +716,7 @@ pub fn get_struct_sources(
                 let src_type = crate::meta::whnf::whnf_imp(m.inner_mut(), src_type)?;
                 crate::elab::term::term_elab_m::try_postpone_if_mvar(m, src_type.clone())?;
                 let struct_name =
-                    crate::meta::structure::exports::get_structure_name(m.inner_mut(), &src_type)?;
+                    crate::meta::structure::get_structure_name(m.inner_mut(), &src_type)?;
                 explicit.push(ExplicitSourceView::mk(stx.clone(), src, struct_name));
             }
         }
@@ -2433,7 +2433,7 @@ fn process_proj_aux(
             field_name.clone(),
         )?;
         let e_type = crate::meta::imports::infer_type(meta, e.clone())?;
-        if !crate::meta::basic_misc::exports::is_def_eq(meta, e_type.clone(), field_type.clone())? {
+        if !crate::meta::meta_basic::is_expr_def_eq(meta, e_type.clone(), field_type.clone())? {
             let msg = crate::meta::check::mk_has_type_but_is_expected_msg(
                 meta,
                 e_type,
@@ -3013,7 +3013,7 @@ pub fn add_parent_instance_fields(m: &mut StructInstM<'_>) -> Result<()> {
                                     crate::meta::imports::infer_type(meta, proj.clone())?;
                                 let field_type =
                                     crate::meta::imports::infer_type(meta, field_val.clone())?;
-                                if !crate::meta::basic_misc::exports::is_def_eq(
+                                if !crate::meta::meta_basic::is_expr_def_eq(
                                     meta,
                                     proj_type,
                                     field_type.clone(),
@@ -3036,7 +3036,7 @@ pub fn add_parent_instance_fields(m: &mut StructInstM<'_>) -> Result<()> {
                                     return Err(throw_struct_inst_error(m, msg));
                                 }
                                 let meta = m.inner_mut().inner_mut();
-                                if !crate::meta::basic_misc::exports::is_def_eq(
+                                if !crate::meta::meta_basic::is_expr_def_eq(
                                     meta,
                                     proj.clone(),
                                     ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
@@ -3350,7 +3350,7 @@ fn synth_opt_param_fields_body(
                 let field_type = selected.field_type.clone();
                 let meta = m.inner_mut().inner_mut();
                 let selected_type = crate::meta::imports::infer_type(meta, selected_val.clone())?;
-                if crate::meta::basic_misc::exports::is_def_eq(
+                if crate::meta::meta_basic::is_expr_def_eq(
                     meta,
                     field_type.clone(),
                     selected_type.clone(),
@@ -3499,7 +3499,7 @@ fn synth_opt_param_fields_handle_stuck_r(
             if let Some(mvar_id) = is_field_not_solved_q(m, &p.field_name)?.get().cloned() {
                 let meta = m.inner_mut().inner_mut();
                 let ty = meta.get_mvar_decl(&mvar_id)?.r#type().clone();
-                let s = crate::meta::sorry::exports::mk_labeled_sorry(meta, ty, true, true)?;
+                let s = crate::meta::sorry::mk_labeled_sorry(meta, ty, true, true)?;
                 crate::meta::imports::mvar_id_assign(meta, mvar_id, s)?;
             }
         }
@@ -4362,16 +4362,6 @@ pub fn expand_struct_inst_field(
 
 // ---- the `ToMessageData` instances of the views and the expanded fields (trace messages) ----
 
-fn fmt_text(s: &str) -> MessageData {
-    use lean_types::init::data::format::basic::{Format, FormatApi as _};
-    crate::data::vocab::message::of_format(Format::text(lean_obj::LString::new(s)))
-}
-
-fn fmt_line() -> MessageData {
-    use lean_types::init::data::format::basic::{Format, FormatApi as _};
-    crate::data::vocab::message::of_format(Format::line())
-}
-
 /// `m!",{Format.line}"`.
 fn comma_line() -> MessageData {
     MessageData::compose(text(","), fmt_line())
@@ -4684,11 +4674,6 @@ pub fn inst_monad_backtrack_saved_state_struct_inst_m() -> Obj {
 
 static ELAB_STRUCT_INST_MODIFY_OP: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Elab", "structInst", "modifyOp"]));
-
-/// `stringToMessageData s`.
-fn str_msg(s: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(s))
-}
 
 /// The `Lean.Parser.Term.<s>` kind.
 fn term_kind(s: &str) -> Name {

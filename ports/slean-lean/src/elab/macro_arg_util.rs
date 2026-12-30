@@ -5,7 +5,8 @@
 #![forbid(unsafe_code)]
 
 use crate::elab::quot::{Quot, arg, args, is_none, is_of_kind, matches_ident, matches_null, name};
-use lean_obj::{LString, Nat, Obj, Value};
+use crate::elab::quotation::precheck::unsupported;
+use lean_obj::{LString, Nat, Value};
 use lean_types::Prod;
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::exception::Exception;
@@ -56,10 +57,6 @@ pub fn command_quot(m: &CommandM<'_>) -> Quot {
 
 fn syntax_kind(k: &str) -> Name {
     name(&["Lean", "Parser", "Syntax", k])
-}
-
-fn unsupported<T>() -> R<T> {
-    Err(crate::elab::exception::unsupported_syntax_exception())
 }
 
 /// `mkAntiquotNode kind term (isPseudoKind := pseudo)`.
@@ -396,9 +393,5 @@ pub mod entries {
     )]
     pub fn mk_antiquot_node(m: &mut CommandM<'_>, stx: TS, term: TS) -> R<TS> {
         super::mk_antiquot_node(m, stx.raw(), term.raw()).map(ts)
-    }
-    #[allow(dead_code)]
-    fn _o(o: Obj) -> Obj {
-        o
     }
 }

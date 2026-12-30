@@ -917,7 +917,7 @@ fn char_upper(c: u32) -> u32 {
 }
 
 /// `Char.ofNat n`: the character, `'\0'` for an invalid code point.
-fn char_of_nat(n: &Nat) -> u32 {
+pub(crate) fn char_of_nat(n: &Nat) -> u32 {
     match n.to_u64() {
         Some(v) if v < 0xd800 || (0xdfff < v && v < 0x110000) => v as u32,
         _ => 0,

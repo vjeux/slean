@@ -236,7 +236,7 @@ pub fn add_interactive_hypothesis_bundle_pp_let_value_expr_tagged(
     tactic: bool,
     value: Expr,
 ) -> Result<CodeWithInfos, Exception> {
-    if crate::meta::pp_goal::exports::should_show_let_value(m, tactic, &value)? {
+    if crate::meta::pp_goal::should_show_let_value(m, tactic, &value)? {
         pp_expr_tagged(m, value, default_delab())
     } else {
         let reason = if tactic {

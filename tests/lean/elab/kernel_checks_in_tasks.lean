@@ -26,27 +26,26 @@ theorem usesBad : 1 = 2 := bad.elim
 -- A check that times out in the kernel, and one within the limit: the kernel's check of
 -- `sumUpTo 30000` is far past `maxHeartbeats 264` (slean's kernel does not count Lean's heartbeats,
 -- spec 014 DEC-16, so no check near the limit), `sumUpTo 3000`'s within 300. Both wait behind
--- `slowFirst`'s long check, and count from zero.
-def addKernelDecide (n : Name) (len : Nat) : Elab.Term.TermElabM Unit := do
+-- `slowFirst`'s long check, and count from zero. (Two numbers are compared, and no `decide` stands
+-- there: that is a closed `Bool`, which slean's kernel runs as a program, long before the limit; FR111.)
+def addKernelRfl (n : Name) (len : Nat) : Elab.Term.TermElabM Unit := do
   let total := len * (len - 1) / 2
   let type ← Elab.Term.elabType (← `((List.range $(quote len)).foldl (· + ·) 0 = $(quote total)))
   Elab.Term.synthesizeSyntheticMVarsNoPostponing
   let type ← instantiateMVars type
-  let inst ← Meta.synthInstance (mkApp (mkConst ``Decidable) type)
-  let value := mkApp3 (mkConst ``of_decide_eq_true) type inst
-    (mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true))
+  let value := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Nat) type.appArg!
   addDecl (.thmDecl { name := n, levelParams := [], type, value })
 
 set_option maxHeartbeats 0 in
-run_elab addKernelDecide `slowFirst 12000
+run_elab addKernelRfl `slowFirst 12000
 
 /-- error: (kernel) deterministic timeout -/
 #guard_msgs in
 set_option maxHeartbeats 264 in
-run_elab addKernelDecide `sumUpTo30000Timeout 30000
+run_elab addKernelRfl `sumUpTo30000Timeout 30000
 
 set_option maxHeartbeats 300 in
-run_elab addKernelDecide `sumUpTo3000 3000
+run_elab addKernelRfl `sumUpTo3000 3000
 
 def double (n : Nat) : Nat := n + n
 theorem double_two : double 2 = 4 := rfl

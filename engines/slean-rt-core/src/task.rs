@@ -666,9 +666,18 @@ struct OfSession {
     idle_since: Option<Instant>,
     /// Those that are queued.
     lines: Vec<Line>,
+    /// Whose work they are, by which others know how many are at work ([`OfSession::says`]).
+    run: Option<Arc<slean_base::desks::Run>>,
 }
 
 impl OfSession {
+    /// Another number of them compute, or are queued: that's told to those who ask it without the manager's lock (`slean_base::desks`).
+    fn says(&self) {
+        if let Some(run) = &self.run {
+            run.has_tasks((self.compute + self.queued) as usize);
+        }
+    }
+
     /// spec 010 FR77, FR110: whether Lean's runtime, which makes `workers` at most for these tasks, or `seats`, would have one for one more
     /// of them.
     fn has_worker_left(&self, workers: Option<u32>) -> bool {
@@ -789,6 +798,7 @@ impl State {
             }
         }
         let r = f(its);
+        its.says();
         for l in &its.lines {
             if let Some(turn) = its.turn(l) {
                 let workers = l.workers;
@@ -802,6 +812,10 @@ impl State {
     fn queue(&mut self, prio: usize, whose: Whose, ready: Ready) {
         let Whose { session, workers } = whose;
         let its = self.of_sessions.entry(session).or_default();
+        its.run.get_or_insert_with(|| {
+            let run = ready.session.as_ref().map(|s| s.as_a_run().clone());
+            run.unwrap_or_else(slean_base::desks::nobodys)
+        });
         let round = its.next_round.max(self.round);
         its.next_round = round + 1;
         let queued = Queued {
@@ -815,6 +829,7 @@ impl State {
         let limit = workers.unwrap_or(self.seats);
         its.looks(self.entry, limit);
         its.queued += 1;
+        its.says();
         if its.idle == 0 && its.made < limit + its.raises && !self.is_over {
             self.change(session, |its| its.made += 1);
         }
@@ -1207,6 +1222,8 @@ pub(crate) struct TaskManager {
     line: Mutex<HandedIn>,
     /// Whether anything stands in the line, set and cleared with its lock held.
     more: AtomicBool,
+    /// How many of its workers had no task that computes when its lock was given back last ([`workers_left`]).
+    left: AtomicU32,
     /// Whether the one that has the manager's lock is doing what an end that can be seen owes. Only that one writes it: it's set before the
     /// entry leaves the line, or before the value can be seen that never had one there ([`TaskManager::ends_first`]), or the process's end.
     doing: AtomicBool,
@@ -1323,6 +1340,7 @@ impl Lock {
             }
             // (what the next one does with the lock is another entry)
             self.m.locked(self).entry += 1;
+            self.says_what_is_left();
             self.g = None;
             in_order(MANAGER_S, false);
             // (who waited goes on now, and the rest may take longer)
@@ -1411,6 +1429,12 @@ impl Lock {
             false => it.now(),
         }
     }
+    /// The lock goes back: for those who ask without it ([`workers_left`]).
+    fn says_what_is_left(&mut self) {
+        let st = self.m.locked(self);
+        let left = st.seats.saturating_sub(st.seats_taken + st.long);
+        self.m.left.store(left, Ordering::Relaxed);
+    }
     /// Whether nothing is left to do for the calling thread, which gives the lock back by going to sleep. If something was, it's done, and
     /// whoever calls this looks again.
     fn may_sleep(&mut self) -> bool {
@@ -1420,6 +1444,7 @@ impl Lock {
         if self.later.is_empty() {
             self.others_wait();
             if self.m.owes_nothing() {
+                self.says_what_is_left();
                 return true;
             }
         }
@@ -3215,6 +3240,7 @@ fn start_task_manager(num_workers: u32) {
         waited: AtomicBool::new(false),
         line: Mutex::new(HandedIn::default()),
         more: AtomicBool::new(false),
+        left: AtomicU32::new(num_workers),
         doing: AtomicBool::new(false),
         they_wait: AtomicBool::new(false),
         task_finished_cv: Condvar::new(),
@@ -3430,6 +3456,8 @@ unsafe fn set_task_header(o: *mut lean_object) {
 
 unsafe fn alloc_task(c: lean_obj_arg, prio: u32, keep_alive: bool) -> *mut lean_task_object {
     slean_base::step::spoils("a task");
+    // (what it does may look, whatever its thread)
+    slean_base::goes::now();
     // SAFETY: T4: a fresh task cell, its fields written before it is shared; the owned closure,
     // marked multi-threaded (workers run it), moves into its fresh imp.
     unsafe {
@@ -3758,6 +3786,8 @@ unsafe fn io_bind_task_raw(
 
 #[abi]
 pub extern "C-unwind" fn lean_io_check_canceled() -> u8 {
+    // (whoever cancels it may look first)
+    slean_base::goes::now();
     lean_io_check_canceled_core() as u8
 }
 
@@ -3799,6 +3829,12 @@ pub(crate) fn waiting<R>(f: impl FnOnce() -> R) -> R {
 /// Whether tasks run beside the thread that starts them: without a task manager, each runs there and then.
 pub fn has_workers() -> bool {
     tm().is_some()
+}
+
+/// spec 014 FR107: how many of the workers have no task that computes now, or a moment ago: for what computes beside the tasks and takes no worker from them, but only as many threads as they
+/// leave. (A task that waits leaves its worker's, and one that has taken so long that another one runs beside it doesn't: [`Seat`].) None without a task manager.
+pub fn workers_left() -> Option<usize> {
+    tm().map(|m| m.left.load(Ordering::Relaxed) as usize)
 }
 
 /// Lean's `dbgSleep` and `IO.sleep` ([`waiting`]).
@@ -3882,24 +3918,16 @@ static IDLE_HOOKS: [slean_base::sync::OnceLock<fn()>; MAX_IDLE_HOOKS] =
 /// The idle hooks a process can register ([`on_worker_idle`]; a dozen today).
 const MAX_IDLE_HOOKS: usize = 64;
 
-/// Serializes [`on_worker_idle`]'s registrations, which fill [`IDLE_HOOKS`] in order.
-static IDLE_HOOKS_ADDED: slean_base::sync::Mutex<()> = slean_base::sync::Mutex::new(());
-
 /// Registers `f` to run on each task manager worker as it goes idle (see [`IDLE_HOOKS`]); a
-/// function registered twice runs once.
+/// function registered twice runs once. (It takes the first slot that nobody has, and stops at the one that has it: so
+/// two threads that register it at once find the same one.)
 pub fn on_worker_idle(f: fn()) {
-    let _added = IDLE_HOOKS_ADDED.lock().unwrap_or_else(|e| e.into_inner());
-    for slot in &IDLE_HOOKS {
-        match slot.get() {
-            Some(g) if std::ptr::fn_addr_eq(*g, f) => return,
-            Some(_) => {}
-            None => {
-                let _ = slot.set(f);
-                return;
-            }
-        }
-    }
-    panic!("more than {MAX_IDLE_HOOKS} idle hooks");
+    let is_its =
+        |slot: &slean_base::sync::OnceLock<fn()>| std::ptr::fn_addr_eq(*slot.get_or_init(|| f), f);
+    assert!(
+        IDLE_HOOKS.iter().any(is_its),
+        "more than {MAX_IDLE_HOOKS} idle hooks"
+    );
 }
 
 /// Runs the idle hooks on the calling thread. spec 044 FR3: a lake worker runs them at every
@@ -4117,6 +4145,8 @@ impl<'a> Borrowed<'a> {
                 if !v.is_null() {
                     break 'raw v;
                 }
+                // (the task may look before it ends)
+                slean_base::goes::now();
                 self.has_a_value_unless(None);
                 (*lean_to_task(t)).m_value.load(Ordering::Acquire)
             })
@@ -4186,6 +4216,8 @@ impl<'a> Borrowed<'a> {
     /// [`lean_io_cancel_core`] (spec 003 FR19): a task not yet finished is canceled.
     #[inline(always)]
     pub(crate) fn io_cancel_core(self) {
+        // (the task may look once it's told)
+        slean_base::goes::now();
         // SAFETY: T3: a borrowed task (the frame's contract), whose value is read atomically;
         // `cancel` takes the lock.
         unsafe {
@@ -4274,6 +4306,8 @@ pub fn lean_io_wait_any_core(task_list: Borrowed<'_>) -> Borrowed<'_> {
 
 #[abi(frame)]
 pub fn lean_io_promise_resolve(value: Owned, promise: Borrowed<'_>) -> Owned {
+    // (a task that waits for it may look)
+    slean_base::goes::now();
     // SAFETY: a live promise (the function's Lean signature), which keeps its task.
     let task = unsafe {
         let task = (*lean_to_promise(promise.obj())).m_result as *mut lean_object;
@@ -4300,18 +4334,39 @@ pub fn lean_option_get_or_block(o: Owned) -> Owned {
 /// `asTask {α : Type} (act : BaseIO α) (prio : Nat) : BaseIO (Task α)`
 #[abi(frame)]
 pub fn lean_io_as_task(act: Owned, prio: Owned) -> Owned {
+    crate::observe::races();
+    act.io_as_task(prio)
+}
+
+/// [`lean_io_as_task`] for slean's own code, which tells nobody (`observe::races`).
+#[abi(frame)]
+pub fn slean_io_as_task(act: Owned, prio: Owned) -> Owned {
     act.io_as_task(prio)
 }
 
 /// `mapTask (f : α → BaseIO β) (t : Task α) (prio : Nat) (sync : Bool) : BaseIO (Task β)`
 #[abi(frame)]
 pub fn lean_io_map_task(f: Owned, t: Owned, prio: Owned, sync: u8) -> Owned {
+    crate::observe::races();
+    f.io_map_task(t, prio, sync)
+}
+
+/// [`lean_io_map_task`] for slean's own code.
+#[abi(frame)]
+pub fn slean_io_map_task(f: Owned, t: Owned, prio: Owned, sync: u8) -> Owned {
     f.io_map_task(t, prio, sync)
 }
 
 /// `bindTask (t : Task α) (f : α → BaseIO (Task β)) (prio : Nat) (sync : Bool) : BaseIO (Task β)`
 #[abi(frame)]
 pub fn lean_io_bind_task(t: Owned, f: Owned, prio: Owned, sync: u8) -> Owned {
+    crate::observe::races();
+    t.io_bind_task(f, prio, sync)
+}
+
+/// [`lean_io_bind_task`] for slean's own code.
+#[abi(frame)]
+pub fn slean_io_bind_task(t: Owned, f: Owned, prio: Owned, sync: u8) -> Owned {
     t.io_bind_task(f, prio, sync)
 }
 
@@ -4322,6 +4377,14 @@ pub fn lean_io_cancel(t: Borrowed<'_>) -> Owned {
 
 #[abi(frame)]
 pub fn lean_io_get_task_state(t: Borrowed<'_>) -> u8 {
+    crate::observe::races();
+    asked(t);
+    t.io_get_task_state()
+}
+
+/// [`lean_io_get_task_state`] for slean's own code.
+#[abi(frame)]
+pub fn slean_io_get_task_state(t: Borrowed<'_>) -> u8 {
     asked(t);
     t.io_get_task_state()
 }
@@ -4333,6 +4396,7 @@ pub fn lean_io_wait(t: Owned) -> Owned {
 
 #[abi(frame)]
 pub fn lean_io_wait_any(task_list: Borrowed<'_>) -> Owned {
+    crate::observe::races();
     let mut l = task_list.obj();
     while !lean_is_scalar(l) {
         // SAFETY: a list of tasks (the function's Lean signature), borrowed for the call.

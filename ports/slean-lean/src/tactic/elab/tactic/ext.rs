@@ -56,7 +56,7 @@ pub fn apply_ext_theorem_at(m: &mut MetaM<'_>, goal: &MVarId) -> MetaResult<List
         let ty = tgt.get_app_args().into_iter().next().expect("three arguments");
         let s = m.save_state()?;
         let lemmas: LArray<ExtTheorem> =
-            crate::tactic_meta::meta::tactic::ext::exports::get_ext_theorems(m, ty.clone())?;
+            crate::tactic_meta::meta::tactic::ext::get_ext_theorems(m, ty.clone())?;
         for lem in lemmas.iter() {
             let decl_name = lem.decl_name().clone();
             let attempt = lean_obj::except::try_catch(
@@ -1359,7 +1359,7 @@ pub fn ext_attr_erase(
         &async_mode,
         false,
     );
-    if !crate::tactic_meta::meta::tactic::ext::exports::ext_theorems_contains(&s, decl.clone()) {
+    if !crate::tactic_meta::meta::tactic::ext::ext_theorems_contains(&s, &decl) {
         return crate::core::rt::monad_env::throw_error(
             c,
             m!(
@@ -1369,7 +1369,7 @@ pub fn ext_attr_erase(
             ),
         );
     }
-    let s = crate::tactic_meta::meta::tactic::ext::exports::ext_theorems_erase_core(s, decl);
+    let s = crate::tactic_meta::meta::tactic::ext::ext_theorems_erase_core(s, decl);
     let f =
         lean_obj::closure::Closure::from_fn_with(vec![s.into_obj()], 1, |caps, _| caps[0].take())
             .into_obj();

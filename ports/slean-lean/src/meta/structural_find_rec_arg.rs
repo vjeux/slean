@@ -6,9 +6,12 @@
 //! rest of the module is slean-elab's). Moved from slean-sym (elab-decl, agreed with
 //! kernel-perf and the coordinator, Dec 10).
 
+use crate::compiler::lcnf::types::caught;
 use crate::core::rt::message::{MessageData, indent_d, indent_expr, of_str};
 use crate::core::rt::trace::trace;
 use crate::meta::basic::MetaOps;
+use crate::sym::elab::pre_definition::structural::b_rec_on::get_app;
+use crate::tactic::calls::expr_eqv as eqv;
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::declaration::ConstantInfoView;
@@ -56,29 +59,9 @@ fn get_fvar_local_decl(m: &mut MetaM<'_>, x: &Expr) -> Res<LocalDecl> {
     crate::meta::imports::fvar_id_get_decl(m, id)
 }
 
-/// `e.getAppFn` and `e.getAppArgs`.
-fn get_app(e: &Expr) -> (Expr, Vec<Expr>) {
-    let mut args = Vec::new();
-    let mut f = e.clone();
-    while let ExprView::App { r#fn, arg } = f.view() {
-        args.push(arg.clone());
-        let next = r#fn.clone();
-        f = next;
-    }
-    args.reverse();
-    (f, args)
-}
-
 /// `FixedParamPerm.isFixed perm i`.
 fn perm_is_fixed(perm: &LArray<lean_types::Option<Nat>>, i: usize) -> bool {
     matches!(perm.get(i).map(|o| o.get().is_some()), Some(true))
-}
-
-/// Whether a `try … catch` handler sees `ex` (`Core.tryCatch` rethrows interrupts and runtime
-/// exceptions).
-fn caught(ex: &Exception) -> bool {
-    use lean_obj::except::LeanException;
-    !(ex.is_interrupt() || ex.is_runtime())
 }
 
 /// `throwError msg` in `MetaM`.
@@ -101,10 +84,6 @@ fn of_name(n: &Name) -> MessageData {
 
 fn of_nat(n: usize) -> MessageData {
     nat_msg(&Nat::from_u64(n as u64))
-}
-
-fn eqv(a: &Expr, b: &Expr) -> bool {
-    slean_leanobj::expr_eq::expr_eqv(a, b)
 }
 
 fn group_msg(g: &IndGroupInst) -> MessageData {

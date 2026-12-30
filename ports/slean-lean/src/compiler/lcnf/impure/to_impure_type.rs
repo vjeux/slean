@@ -626,7 +626,7 @@ fn run_meta<T>(
 )]
 pub fn impure_irrelevant_type(m: &mut lean_types::monad::MetaM<'_>, ty: Expr) -> Res<bool> {
     Ok(crate::meta::infer_type::exports::is_prop(m, ty.clone())?
-        || crate::meta::infer_type::exports::is_type_former_type(m, ty.clone())?
+        || crate::meta::infer_type::is_type_former_type(m, &ty)?
         || is_void_type(&crate::meta::meta_basic::exports::whnf_d(m, ty)?))
 }
 
@@ -884,7 +884,7 @@ pub fn compile_inductives(m: &mut CoreM<'_>, type_names: &LArray<Name>) -> Res<(
         let ty = val.to_constant_val().r#type().clone();
         let ctors: Vec<Name> = val.ctors().iter().cloned().collect();
         let is_pred = run_meta(m, |mm| {
-            crate::meta::infer_type::exports::is_prop_former_type(mm, ty)
+            crate::meta::infer_type::is_prop_former_type(mm, &ty)
         })?;
         for c in ctors {
             crate::compiler::lcnf::mono_types::set_other_decl_mono_type(m, c.clone())?;

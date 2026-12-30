@@ -48,6 +48,19 @@ const NO_DATA: [(&str, &str); 3] = [
     ),
 ];
 
+/// What makes an entry that holds itself: a cell, and a task that got its value from one.
+const HOLDS_ITSELF: [&str; 2] = [
+    "← (do let r ← IO.mkRef (default : NonScalar); r.set (unsafeCast r); return r : BaseIO (IO.Ref NonScalar))",
+    "← (do
+      let r ← IO.mkRef (default : NonScalar)
+      let p ← IO.Promise.new (α := Unit)
+      let t ← BaseIO.mapTask (t := p.result!) fun _ => r.get
+      r.set (unsafeCast t)
+      p.resolve ()
+      let _ := t.get
+      return t : BaseIO (Task NonScalar))",
+];
+
 struct Dir(PathBuf);
 
 impl Drop for Dir {
@@ -112,4 +125,28 @@ fn a_module_s_pack_holds_values_and_no_cells() {
         );
         assert!(!dir.0.join("Bad.slean").exists(), "{made}");
     }
+    // (stock Lean's stack overflows; until Dec 29, 2026 slean went on until the memory was full)
+    for (made, file) in HOLDS_ITSELF
+        .map(|made| ["Bad.olean", "Bad.slean"].map(|f| (made, f)))
+        .as_flattened()
+    {
+        let (code, said) = lean("Bad.lean", &entry(made), &["-o", file]);
+        let why = "failed to write 'Bad.olean': an object that holds itself cannot be compacted.";
+        assert!(
+            code == Some(1) && said.contains(why),
+            "{made}: {code:?} {said}"
+        );
+        assert!(!dir.0.join(file).exists(), "{made}");
+    }
+    // (as stock Lean says it)
+    let (code, said) = lean(
+        "Bad.lean",
+        &entry("fun (x : Nat) => x + 1"),
+        &["-o", "Bad.olean"],
+    );
+    assert_eq!(code, Some(1), "{said}");
+    assert!(
+        said.starts_with("failed to write 'Bad.olean': Closures cannot be compacted (unless"),
+        "{said}"
+    );
 }

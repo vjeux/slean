@@ -1667,16 +1667,6 @@ pub fn apply_folders(
     Ok(Some(LArray::from_vec(aux)))
 }
 
-/// Port entries of `Lean.Compiler.LCNF.Simp.ConstantFold`.
-pub mod entries {
-    use super::*;
-
-    #[allow(dead_code)]
-    fn _c(c: Closure) -> Closure {
-        c
-    }
-}
-
 lean_obj::import! {
     pap fn uint_get_lit(match_lit: Obj) -> lean_obj::closure::Closure =
         "l_Lean_Compiler_LCNF_Simp_ConstantFold_mkUIntInstance___redArg___lam__0___boxed" / 7;

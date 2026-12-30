@@ -108,14 +108,9 @@ fn run(
     if let Some(r) = ctx.cache.get::<Run>(ns, &key) {
         return Ok(r);
     }
-    let mut path = std::ffi::OsString::from(&bin);
-    if let Some(p) = std::env::var_os("PATH") {
-        path.push(":");
-        path.push(p);
-    }
     let mut spec = toolchain::clean_env(Spec::new(bin.join("lean"), &t.dir))
         .args(&t.args)
-        .env("PATH", path)
+        .env("PATH", toolchain::path_with(&bin))
         .env("LEAN_BACKTRACE", "0")
         .timeout(t.timeout);
     for (key, v) in &extra {

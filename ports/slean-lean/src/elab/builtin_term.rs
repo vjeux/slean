@@ -5,7 +5,9 @@
 //! `set_option` elaborators stay compiled for now.
 
 use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
+use crate::elab::app::nat_msg;
 use crate::elab::options::name_of;
+use crate::elab::port_util::arg;
 use crate::elab::port_util::text;
 use crate::elab::term::term_elab_m as tem;
 use lean_obj::{LString, LeanLazy, Nat, Value};
@@ -27,10 +29,6 @@ fn throw_error<T>(m: &mut TermM<'_>, msg: MessageData) -> Result<T> {
 /// `throwIllFormedSyntax`.
 fn throw_ill_formed<T>(m: &mut TermM<'_>) -> Result<T> {
     throw_error(m, text("ill-formed syntax"))
-}
-
-fn arg(stx: &Syntax, i: u64) -> Syntax {
-    slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(i))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -368,11 +366,6 @@ pub fn mk_lit_type_for(m: &mut TermM<'_>, expected_type_q: LOption<Expr>) -> Res
             Name::anonymous(),
         ),
     }
-}
-
-fn nat_msg(n: &Nat) -> MessageData {
-    use lean_types::init::data::format::basic::{Format, FormatApi};
-    crate::data::vocab::message::of_format(Format::text(LString::new(&n.to_string())))
 }
 
 /// `elabNumLit`'s `extraMsg`: what the failure to synthesize the instance of the numeral `val` at
@@ -1866,7 +1859,7 @@ pub fn elab_infer_instance_as(
     // `withExporting <| isDefEqGuarded type expectedType`.
     let et = expected_type.clone();
     let exposed = meta_with_exporting(m.inner_mut(), move |mm| {
-        crate::meta::basic_misc::exports::is_def_eq_guarded(mm, ty, et)
+        crate::meta::meta_basic::is_expr_def_eq_guarded(mm, ty, et)
     })?;
     let inst = crate::meta::wrap_instance::wrap_instance(
         m.inner_mut(),
@@ -1938,7 +1931,7 @@ pub fn elab_set_option(
             let r = crate::elab::builtin_term::with_save_info_context_spec(m, x.into_obj());
             // `finally`: the diagnostics report, whose error wins.
             if is_diag {
-                crate::meta::diagnostics::exports::report_diag(m.inner_mut())?;
+                crate::meta::diagnostics::report_diag(m.inner_mut())?;
             }
             Ok(Expr::from_obj(r?))
         },

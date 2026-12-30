@@ -23,6 +23,55 @@ unsafe fn field(o: *mut lean_object, i: u32) -> *mut lean_object {
     unsafe { lean_ctor_get(o, i) }
 }
 
+/// spec 043 FR20: whether a string is the text of a file is known by its header, and says nothing of the string: two of the same letters are one, and have one hash, whichever of them is a
+/// file's. (That a string's bytes may be no text is its own.) A copy that's made of an object whatever it is keeps both marks.
+#[test]
+fn a_string_is_the_same_whether_it_is_a_files_or_not() {
+    use slean_rt_core::sharecommon::{lean_sharecommon_eq, lean_sharecommon_hash};
+    // SAFETY: strings made and owned here; nothing else holds them.
+    unsafe {
+        let [own, other, no_text] = [(); 3].map(|()| {
+            let o = lean_alloc_string(2, 2, 1);
+            lean_string_wcstr(o)
+                .cast::<u8>()
+                .copy_from_nonoverlapping(b"a\0".as_ptr(), 2);
+            o
+        });
+        string_mark_no_text(no_text);
+        assert!(string_mark_a_files(own) && string_is_marked_a_files(own));
+        assert!(string_may_be_a_files(own) && !string_may_be_a_files(other));
+        assert_eq!(lean_sharecommon_eq(own, other), 1);
+        assert_eq!(lean_sharecommon_eq(own, no_text), 0);
+        assert_eq!(lean_sharecommon_hash(own), lean_sharecommon_hash(other));
+        lean_inc(own);
+        lean_inc(other);
+        let two = ctor(0, &[own, other], &[]);
+        let r = lean_sharecommon_quick(two);
+        assert_eq!(
+            [field(r, 0), field(r, 1)],
+            [own; 2],
+            "the first one is both"
+        );
+        for (of, marks) in [
+            (own, [true, false]),
+            (other, [false, false]),
+            (no_text, [false, true]),
+        ] {
+            let copy = lean_alloc_string(2, 2, 1);
+            string_marks_go_along(of, copy);
+            let has = [string_is_marked_a_files(copy), string_may_be_no_text(copy)];
+            assert_eq!(has, marks);
+            lean_free_object(copy);
+        }
+        // (one that's never freed may lie where nobody can write)
+        lean_mark_persistent(other);
+        assert!(!string_mark_a_files(other) && !string_is_marked_a_files(other));
+        for o in [r, two, own, no_text] {
+            lean_dec(o);
+        }
+    }
+}
+
 /// spec 010 FR40: equal subterms of the input come out as one object, whatever their address,
 /// while objects that differ in a tag, a field or a scalar byte stay apart; the input is unchanged.
 #[test]

@@ -173,42 +173,10 @@ pub mod exports {
     #[allow(unused_imports)]
     use lean_types::prelude::*;
 
-    pub fn is_empty(s: &FVarSubst) -> bool {
-        super::is_empty(s)
-    }
-
-    pub fn contains(s: &FVarSubst, fvar_id: &FVarId) -> bool {
-        super::contains(s, fvar_id)
-    }
-
-    pub fn insert(s: FVarSubst, fvar_id: FVarId, v: Expr) -> FVarSubst {
-        super::insert(s, fvar_id, v)
-    }
-
-    pub fn erase(s: FVarSubst, fvar_id: &FVarId) -> FVarSubst {
-        super::erase(&s, fvar_id)
-    }
-
     pub fn find_q(s: &FVarSubst, fvar_id: &FVarId) -> lean_types::Option<Expr> {
         match super::find(s, fvar_id) {
             Some(e) => lean_types::Option::some(e),
             None => lean_types::Option::none(),
         }
-    }
-
-    pub fn domain(s: &FVarSubst) -> List<FVarId> {
-        super::domain(s)
-    }
-
-    pub fn append(s: FVarSubst, t: FVarSubst) -> FVarSubst {
-        super::append(&s, &t)
-    }
-
-    pub fn local_decl_apply(s: FVarSubst, d: LocalDecl) -> LocalDecl {
-        super::local_decl_apply(&s, &d)
-    }
-
-    pub fn expr_apply(s: FVarSubst, e: &Expr) -> Expr {
-        super::apply(&s, e)
     }
 }

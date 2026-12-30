@@ -53,10 +53,10 @@ pub fn eval_unfold(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                         }
                         let lhs = get_lhs(t)?;
                         let lhs = t.inner_mut().inner_mut().instantiate_mvars(lhs);
-                        let e2 = crate::meta::transform::exports::zeta_delta_fvars(
+                        let e2 = crate::meta::transform::zeta_delta_fvars(
                             t.inner_mut().inner_mut(),
-                            lhs,
-                            LArray::from_vec(vec![fvar_id]),
+                            &lhs,
+                            &LArray::from_vec(vec![fvar_id]),
                         )?;
                         change_lhs(t, e2)
                     }

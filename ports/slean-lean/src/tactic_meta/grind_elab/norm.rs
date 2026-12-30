@@ -199,10 +199,8 @@ pub fn eval_grind_norm(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
         let mvar_id = crate::tactic::elab::tactic::basic::exports::get_main_goal(t)?;
         let ty = crate::meta::tactic_util::get_type(t.inner_mut().inner_mut(), &mvar_id)?;
         let target = t.inner_mut().inner_mut().instantiate_mvars(ty);
-        let params = crate::grind::main_driver::exports::mk_default_params(
-            t.inner_mut().inner_mut(),
-            config,
-        )?;
+        let params =
+            crate::grind::main_driver::mk_default_params(t.inner_mut().inner_mut(), &config)?;
         let body = Closure::from_monadic_fn_with::<GrindFamily>(
             vec![target.clone().into_obj()],
             0,

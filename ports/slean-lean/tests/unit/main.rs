@@ -50,7 +50,6 @@ mod env_late_terms;
 mod env_native_slean;
 mod env_pack_read;
 mod env_raw_fields;
-mod env_session_base;
 mod env_session_registries;
 mod env_v4_37_layouts;
 mod env_where_a_module_is;

@@ -8,7 +8,8 @@ use crate::core::rt::names::name;
 use crate::elab::linter::rt_helpers::{
     get_info_trees, get_linter_options, get_main_module, log_lint, log_warning_at,
 };
-use lean_obj::{LArray, LString, Obj, Value};
+use crate::elab_decl::util::text as s;
+use lean_obj::{LArray, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::message::MessageData;
@@ -24,10 +25,6 @@ lean_obj::global! {
     pub static LINTER_DEPRECATED_COERCIONS: Obj = "l_Lean_Linter_Coe_linter_deprecatedCoercions";
     /// `coercionsBannedInCore : Array Name`.
     pub static COERCIONS_BANNED_IN_CORE: Obj = "l_Lean_Linter_Coe_coercionsBannedInCore";
-}
-
-fn s(text: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(text))
 }
 
 /// `coeLinter.run`: every coercion a term of the command expanded (the `CoeExpansionTrace`s of

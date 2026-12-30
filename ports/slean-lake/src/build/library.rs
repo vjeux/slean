@@ -3,6 +3,7 @@
 //! its modules' facet jobs) and its default facets. Module collection, static and shared
 //! libraries and extra dependency targets stay compiled for now.
 
+use crate::build::ahead::{self, Asked};
 use crate::build::fetch::build_info_fetch;
 use crate::build::infos;
 use crate::build::job_m::Store;
@@ -17,11 +18,12 @@ fn eresult(tag: u8, a: Obj, s: Obj) -> Obj {
 }
 
 /// `do let mods ← (← self.modules.fetch).await; mods.foldlM (init := Job.nil) fun job mod =>
-/// return job.mix (← (facet mod).fetch)`.
+/// return job.mix (← (facet mod).fetch)`. `asked`: the facet as [`ahead`] knows it, if that's to make its jobs.
 #[allow(clippy::too_many_arguments)]
 fn mix_module_facets(
     lib: Obj,
     facet: fn(Obj) -> Obj,
+    asked: Option<Asked>,
     fetch: Obj,
     pkg: &LOption<Obj>,
     stack: &Obj,
@@ -39,8 +41,20 @@ fn mix_module_facets(
         log,
     ))?;
     let (mods, mut log) = parts(crate::build::job_monad::job_await(job, log))?;
+    let mods = LArray::<Obj>::cast_ref(&mods);
     let mut acc = crate::build::job_basic::nil(LString::new("<nil>"));
-    for m in LArray::<Obj>::cast_ref(&mods).iter() {
+    let cx = crate::build::in_memory::Cx {
+        fetch: fetch.clone(),
+        pkg,
+        stack,
+        store,
+        ctx,
+    };
+    let root = |m: &Obj| asked.map(|asked| (m.clone(), asked));
+    let roots: Vec<_> = mods.iter().filter_map(root).collect();
+    let mut ahead = ahead::make(&roots, &cx);
+    for m in mods.iter() {
+        ahead.comes_to(m);
         let (j, l) = parts(build_info_fetch(
             facet(m.clone()),
             fetch.clone(),
@@ -74,17 +88,9 @@ pub fn lean_lib_rec_build_elab_arts(
     log: Obj,
 ) -> Obj {
     crate::build::register::ensure_job_rs(DATA_KIND_UNIT_L.get().clone(), log, |log| {
-        mix_module_facets(
-            lib,
-            infos::module_elab_arts,
-            fetch,
-            pkg,
-            stack,
-            store,
-            ctx,
-            log,
-        )
-        .unwrap_or_else(|r| r)
+        let facet = infos::module_elab_arts;
+        mix_module_facets(lib, facet, None, fetch, pkg, stack, store, ctx, log)
+            .unwrap_or_else(|r| r)
     })
 }
 
@@ -106,17 +112,9 @@ pub fn lean_lib_rec_build_ir_arts(
     log: Obj,
 ) -> Obj {
     crate::build::register::ensure_job_rs(DATA_KIND_UNIT_L.get().clone(), log, |log| {
-        mix_module_facets(
-            lib,
-            infos::module_ir_arts,
-            fetch,
-            pkg,
-            stack,
-            store,
-            ctx,
-            log,
-        )
-        .unwrap_or_else(|r| r)
+        let (facet, asked) = (infos::module_ir_arts, Some(Asked::Ir));
+        mix_module_facets(lib, facet, asked, fetch, pkg, stack, store, ctx, log)
+            .unwrap_or_else(|r| r)
     })
 }
 
@@ -218,8 +216,7 @@ pub fn lean_lib_rec_build_extra_dep_targets(
             job = crate::build::job_monad::mix(job, j);
             log = l;
         }
-        let cfg = lib.ctor().expect("a LeanLib").field(2).clone();
-        for key in LArray::<Obj>::cast_ref(cfg.ctor().expect("a LeanLibConfig").field(5)).iter() {
+        for key in crate::config::lean_lib::needs(&lib).iter() {
             let r = crate::build::target_fetch::partial_build_key_fetch_in(
                 p.clone(),
                 key.clone(),

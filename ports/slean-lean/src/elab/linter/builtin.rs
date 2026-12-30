@@ -5,8 +5,11 @@
 #![forbid(unsafe_code)]
 
 use crate::core::rt::names::name;
+use crate::doc::elab::doc_string::arg;
 use crate::elab::linter::rt_helpers::{get_linter_options, log_lint};
-use lean_obj::{LString, Nat, Obj};
+use crate::elab::linter::unused_variables_startup::kind_is;
+use crate::parser::safe::view::matches_null;
+use lean_obj::{LString, Obj};
 use lean_types::init::prelude::Syntax;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::linter::init::LinterOptions;
@@ -26,18 +29,6 @@ pub fn get_linter_suspicious_unexpander_patterns(o: &LinterOptions) -> bool {
         crate::lean_globals::lean::linter::builtin::LINTER_SUSPICIOUS_UNEXPANDER_PATTERNS.get(),
         o,
     )
-}
-
-fn arg(s: &Syntax, i: usize) -> Syntax {
-    slean_init::core_data::init::prelude::syntax_get_arg(s, &Nat::small(i))
-}
-
-fn kind_is(s: &Syntax, k: &[&str]) -> bool {
-    slean_init::core_data::init::prelude::syntax_is_of_kind(s.clone(), &name(k))
-}
-
-fn matches_null(s: &Syntax, n: usize) -> bool {
-    slean_init::core_data::init::prelude::syntax_matches_null(s.clone(), &Nat::small(n))
 }
 
 /// The command's `@[$[$attrs:attr],*]` attributes and `| $pat => _` patterns when it has the

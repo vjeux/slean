@@ -279,7 +279,13 @@ fn read(
         return Ok(None);
     }
     let _packs = crate::env::pack_read::snapshot_packs(&packs);
-    let r = region_imports::snapshot_region_read(path, &regions, &LString::new(seal))?;
+    let r = {
+        let _making = slean_rt::making::making();
+        region_imports::snapshot_region_read(path, &regions, &LString::new(seal))
+    };
+    // (what it refers to is made of rows that others may be making as well)
+    crate::env::pack_read::packs_closed(&packs);
+    let r = r?;
     let (root, taken) = split_names_taken(r.fst().clone());
     let (root, environments) = match split_root(&root, ENVIRONMENTS) {
         Some((root, said)) => (root, lean_obj::LByteArray::from_obj(said)),

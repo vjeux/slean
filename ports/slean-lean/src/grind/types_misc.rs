@@ -123,7 +123,7 @@ pub fn get_ext_theorems(g: &mut GoalM<'_>, ty: Expr) -> Res<LArray<ExtTheorem>> 
     if let Some(thms) = cached {
         return Ok(thms);
     }
-    let thms = crate::tactic_meta::meta::tactic::ext::exports::get_ext_theorems(meta(g), ty)?;
+    let thms = crate::tactic_meta::meta::tactic::ext::get_ext_theorems(meta(g), ty)?;
     let thms = if config(g).ext_all() {
         thms
     } else {

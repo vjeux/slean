@@ -24,7 +24,7 @@ const AND_ETA: &str = include_str!("data/eta-struct-major-and.ndjson");
 fn verdict(text: &'static str) -> Result<(), CheckError> {
     let (tx, rx) = mpsc::channel();
     std::thread::spawn(move || {
-        let ex = slean_olean::ndjson::read_bytes(text.as_bytes(), 2).expect("read the export");
+        let ex = slean_olean::ndjson::read_bytes(text.as_bytes()).expect("read the export");
         let opts = CheckOptions {
             threads: 2,
             ..CheckOptions::default()

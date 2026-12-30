@@ -33,6 +33,7 @@ pub mod loader;
 pub mod names;
 pub mod nbe;
 pub mod own;
+mod rules;
 pub mod said;
 pub mod walk;
 
@@ -268,6 +269,9 @@ pub struct CheckReport {
     /// The failures in the file's order: up to the first rejection, or with
     /// [`CheckOptions::keep_going`] every one, but of what rests on another one.
     pub errors: Vec<CheckError>,
+    /// Those of the declarations that were to be checked that weren't found right and aren't among the failures: they rest on one of these or on one of
+    /// [`CheckOptions::not_accepted`], they come after the first rejection, or no thread was left to check them.
+    pub left_out: Vec<usize>,
     /// The workers that checked, at most [`CheckOptions::threads`]: a check of few declarations
     /// that its first worker finishes alone starts no other (spec 014 FR48).
     pub workers: usize,

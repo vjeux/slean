@@ -386,13 +386,13 @@ fn build_group(
         let tools = build_tools(ctx, &src, &logs)?;
         let tool = |name: &str, dir: &Path| {
             crate::toolchain::clean_env(Spec::new(tools.bin.join(name), dir))
-                .env("PATH", path_with(&tools.bin))
+                .env("PATH", crate::toolchain::path_with(&tools.bin))
         };
         if let Some(pre) = &first.def.pre_build {
             let spec = crate::toolchain::clean_env(Spec::new("sh", &src))
                 .arg("-c")
                 .arg(pre)
-                .env("PATH", path_with(&tools.bin))
+                .env("PATH", crate::toolchain::path_with(&tools.bin))
                 .timeout(Duration::from_secs(4 * 3600));
             process::run_checked(
                 &spec,
@@ -409,7 +409,7 @@ fn build_group(
             let spec = crate::toolchain::clean_env(Spec::new("sh", &src))
                 .arg("-c")
                 .arg(t.def.run.as_ref().unwrap())
-                .env("PATH", path_with(&tools.bin))
+                .env("PATH", crate::toolchain::path_with(&tools.bin))
                 .env("OUT", &tmp)
                 .timeout(Duration::from_secs(4 * 3600));
             process::run_checked(&spec, &logs.join("run.log"), &format!("run of {}", t.name))?;
@@ -574,7 +574,7 @@ fn build_tools(ctx: &Ctx, src: &Path, logs: &Path) -> Result<BuildTools, String>
         process::run_checked(
             &crate::toolchain::clean_env(Spec::new(bin.join("lake"), &le))
                 .arg("build")
-                .env("PATH", path_with(&bin))
+                .env("PATH", crate::toolchain::path_with(&bin))
                 .timeout(Duration::from_secs(3600)),
             &logs.join("lean4export-build.log"),
             &format!("lake build of lean4export for {full}"),
@@ -584,16 +584,6 @@ fn build_tools(ctx: &Ctx, src: &Path, logs: &Path) -> Result<BuildTools, String>
         bin,
         leanexport: exe,
     })
-}
-
-/// `PATH` with `bin` first.
-fn path_with(bin: &Path) -> std::ffi::OsString {
-    let mut p = std::ffi::OsString::from(bin);
-    if let Some(rest) = std::env::var_os("PATH") {
-        p.push(":");
-        p.push(rest);
-    }
-    p
 }
 
 /// Makes `src` the source directory of a test, like `lka.py`'s `setup_source_directory`.

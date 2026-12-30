@@ -124,10 +124,11 @@ pub(crate) fn inputs(dirs: &[PathBuf]) -> Result<Vec<Obs>, String> {
         }
     }
     let mut files = machine(first)?;
-    // The git program `PATH` finds.
+    // The git program `PATH` finds, by its name on this system.
+    let git = format!("git{}", std::env::consts::EXE_SUFFIX);
     if let Some(path) = env::PATH.in_the_process() {
         for d in std::env::split_paths(&path) {
-            let candidate = d.join("git");
+            let candidate = d.join(&git);
             let found = FileId::at(&candidate, true).is_some_and(|s| s.kind() == Kind::File);
             files.push(candidate);
             if found {

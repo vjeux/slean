@@ -221,11 +221,12 @@ impl<'a> Walk<'a> {
         }
         let before = log_len(&log);
         let (value, log) = (self.asks)(info(), log)?;
-        let said = of(&value);
         if self.keeps && log_len(&log) == before {
-            return Ok((Cow::Borrowed(kept.get_or_init(|| said)), log));
+            // (one thread makes it, and who comes meanwhile waits for that. All that are walked at once have the same modules below them, in the same order: they
+            // all numbered the same imports at the same moment, each of these under one lock.)
+            return Ok((Cow::Borrowed(kept.get_or_init(|| of(&value))), log));
         }
-        Ok((Cow::Owned(said), log))
+        Ok((Cow::Owned(of(&value)), log))
     }
 
     fn known(&mut self, name: u32) -> &mut u8 {
@@ -593,6 +594,50 @@ mod tests {
             [0, 1, 2, 3].map(its),
             [of(0, "M"), of(0, "M"), of(0, "M"), of(1, "N")]
         );
+    }
+
+    /// spec 031 FR143: many threads come to a module at the same moment, as those do whose modules have the same ones below them: one of them makes what's kept of what its
+    /// job said, and each has that.
+    #[test]
+    fn what_a_job_said_is_made_once() {
+        const ASKERS: usize = 8;
+        let (table, kept, made) = (Table::default(), OnceLock::new(), AtomicUsize::new(0));
+        let all_here = std::sync::Barrier::new(ASKERS);
+        let said = || {
+            // (all have asked before anybody makes it)
+            let asks = |_: Obj, log: Obj| {
+                all_here.wait();
+                Ok((Obj::boxed(7), log))
+            };
+            let ws = Obj::boxed(0);
+            let walk = Walk {
+                table: &table,
+                keeps: true,
+                asks: &asks,
+                level: OLeanLevel::Exported,
+                ws: &ws,
+                nobodys: nobodys::Below::default(),
+                names: &Names::default(),
+                q: Vec::new(),
+                known: Vec::new(),
+            };
+            let of = |v: &Obj| {
+                std::thread::sleep(std::time::Duration::from_millis(20));
+                (made.fetch_add(1, Relaxed), v.unbox())
+            };
+            let log = LArray::<Obj>::new().into_obj();
+            let said = walk.said(&kept, || Obj::boxed(0), of, log);
+            said.ok().map(|(v, _)| *v)
+        };
+        let all = slean_base::sync::scope(|s| {
+            let all: Vec<_> = (0..ASKERS).map(|_| s.spawn(said)).collect();
+            all.into_iter()
+                .map(|t| t.join().unwrap())
+                .collect::<Vec<_>>()
+        });
+        assert_eq!(all, [Some((0, Some(7))); ASKERS]);
+        // (they'd have one value, too, where each had made it and all took the first)
+        assert_eq!(made.load(Relaxed), 1);
     }
 
     /// spec 031 FR143: a job is asked until it has said something without logging. One that logs is asked by each importer, whose log

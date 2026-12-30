@@ -8,6 +8,9 @@
 use crate::core::rt::monad_env::{eval_const, throw_error};
 use crate::elab::macro_arg_util::command_quot;
 use crate::elab::quot::{arg, is_of_kind, name};
+use crate::elab::quotation::precheck::unsupported;
+use crate::elab::term::term_elab_m::uncatchable as is_uncatchable;
+use crate::elab_decl::util::text as msg_text;
 use lean_obj::LString;
 use lean_types::init::prelude::{Name, Preresolved, Syntax};
 use lean_types::lean::exception::Exception;
@@ -15,10 +18,6 @@ use lean_types::monad::CommandM;
 use lean_types::prelude::*;
 
 type R<T> = Result<T, Exception>;
-
-fn unsupported<T>() -> R<T> {
-    Err(crate::elab::exception::unsupported_syntax_exception())
-}
 
 /// `#eval%$tk $term` / `#eval!%$tk $term`: `elabEvalCore bang tk term none mkMessageData`.
 fn elab_eval_cmd(m: &mut CommandM<'_>, stx: &Syntax, kind: &str, bang: bool) -> R<()> {
@@ -172,11 +171,6 @@ pub mod entries {
             "Lean.Meta.Basic",
         )
     }
-
-    #[allow(dead_code)]
-    fn _n(n: Name) -> Name {
-        n
-    }
 }
 
 // ----- `mkToString`, `mkRepr`, `mkToExpr`: `mkDeltaInstProj` at a class and its projection
@@ -292,11 +286,6 @@ lean_obj::import! {
     fn meta_restore(m: &mut lean_types::monad::MetaM<'_>, s: lean_obj::Obj) -> Result<lean_obj::Obj, Exception> = "l_Lean_Meta_SavedState_restore"(s, m..4);
 }
 
-/// Whether `ex` must propagate through `<|>` (an interrupt or a runtime exception).
-fn is_uncatchable(ex: &Exception) -> bool {
-    crate::env::exception::is_interrupt(ex) || crate::env::core_m::is_runtime(ex.clone())
-}
-
 /// `mkMessageData`'s first alternative: `guard eval.pp; mkAppM ``MessageData.ofExpr #[← mkToExpr e]`.
 fn message_data_of_expr(
     m: &mut lean_types::monad::MetaM<'_>,
@@ -372,11 +361,6 @@ lean_obj::import! {
     /// `resetSynthInstanceCache` (MetaM).
     fn reset_synth_instance_cache(m: &mut lean_types::monad::MetaM<'_>) -> Result<lean_obj::Obj, Exception> =
         "l_Lean_Meta_resetSynthInstanceCache"(m..4);
-}
-
-/// An `m!` literal chunk.
-fn msg_text(s: &str) -> lean_types::lean::message::MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 /// `trace[Elab.eval] msg`.
@@ -527,7 +511,7 @@ fn try_monad_hint(
     n: Name,
 ) -> R<bool> {
     let app = mk_fresh_monad_app(m.inner_mut(), n)?;
-    if crate::meta::basic_misc::exports::is_def_eq(m.inner_mut(), ty.clone(), app)? {
+    if crate::meta::meta_basic::is_expr_def_eq(m.inner_mut(), ty.clone(), app)? {
         crate::elab::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(m, false)?;
         return Ok(true);
     }

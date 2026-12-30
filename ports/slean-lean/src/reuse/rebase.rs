@@ -11,16 +11,18 @@
 //! the new text's file map and its environment as the patched states have it (the edited
 //! constants' declaration ranges, and when the edit moved lines the later declarations' ranges),
 //! and when lines moved, moves every message down by as many lines and drops the cached interactive
-//! diagnostics (their ranges are lines). The edit kept every later line's columns: the later
-//! commands start lines of their own.
+//! diagnostics (their ranges are lines). The edit kept every later line's columns
+//! ([`Shift::of`]).
 //!
 //! An info node whose payload this module cannot see into (a `CustomInfo`'s `Dynamic` value, a
-//! widget's properties) may hold positions of its own: [`Rebase::command`] then declines.
+//! widget's properties that are made when they're asked for) may hold positions of its own: [`Rebase::command`] then declines.
 
 use crate::reuse::lean::{byte_pos, first_token, same_letters};
 use crate::reuse::shift::{LOST, Said, Shift};
+use crate::server::server::references::moved;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::Option as LOption;
+use lean_types::init::meta_types::NameGenerator;
 use lean_types::init::prelude::{
     PosRaw, SourceInfo, SourceInfoView, SubstringRaw, Syntax, SyntaxView,
 };
@@ -82,6 +84,8 @@ pub struct Rebase<'a> {
     /// ranges alone ([`Rebase::whole_envs`]).
     env_patch: Box<dyn FnMut(&LeanEnvironment, bool) -> Result<LeanEnvironment, String> + 'a>,
     envs: HashMap<(usize, bool), LeanEnvironment>,
+    /// The generators that the commands being moved go on from, as it was and is now.
+    pub numbers: Option<[NameGenerator; 2]>,
     /// Whether the command being moved gets its info contexts' environments patched whole: its linters
     /// run again (spec 043 FR21), and read the edited constants there. A request reads their ranges.
     pub whole_envs: bool,
@@ -114,6 +118,7 @@ impl<'a> Rebase<'a> {
             said: shift.said_by(old_text, (from, from)),
             env_patch,
             envs: HashMap::new(),
+            numbers: None,
             whole_envs: false,
             old_text,
             first_token: 0..0,
@@ -365,8 +370,14 @@ impl<'a> Rebase<'a> {
                     ));
                 }
             }
-            InfoView::OfUserWidgetInfo { .. } => {
-                return Err("a later command's info tree holds a widget".into());
+            InfoView::OfUserWidgetInfo { i } => {
+                use lean_types::lean::elab::info_tree::types::UserWidgetInfoApi as _;
+                let widget = i.to_widget_instance().as_obj();
+                if crate::reuse::kept::widget_may_move(widget, !self.shift.is_none()) {
+                    return Err("a later command's info tree holds a widget".into());
+                }
+                let stx = self.syntax(i.stx());
+                Info::of_user_widget_info(i.clone().with_stx(stx))
             }
             _ => return Err("a later command's info tree holds an unknown node".into()),
         })
@@ -390,8 +401,8 @@ impl<'a> Rebase<'a> {
         ))
     }
 
-    /// A `TryThisInfo` dynamic value with its edit's range moved by the edit's lines (the later
-    /// commands start lines of their own, so their characters stay).
+    /// A `TryThisInfo` dynamic value with its edit's range moved by the edit's lines (their
+    /// characters stay).
     fn try_this(
         &self,
         value: &lean_obj::Obj,
@@ -494,13 +505,6 @@ impl<'a> Rebase<'a> {
         Ok(out)
     }
 
-    fn opt_tree(&mut self, t: &LOption<InfoTree>) -> Result<LOption<InfoTree>, String> {
-        Ok(match t.get() {
-            Some(t) => LOption::some(self.tree(t)?),
-            None => LOption::none(),
-        })
-    }
-
     /// An info state's trees and the holes' assignments moved; a lazy assignment (the info trees
     /// of a task the command spawned) is the task's finished tree, moved: the version the command
     /// comes from was reported to its end, every task of it finished.
@@ -588,9 +592,22 @@ impl<'a> Rebase<'a> {
         })
     }
 
+    /// A snapshot's info tree, with what's around it that says which numbers its names have now ([`moved::numbered`]).
+    fn numbered_tree(&mut self, t: &InfoTree) -> Result<InfoTree, String> {
+        let tree = self.tree(moved::own(t))?;
+        let tree = moved::numbered_as(tree, t);
+        Ok(match &self.numbers {
+            Some([was, now]) => moved::numbered(tree, was, now),
+            None => tree,
+        })
+    }
+
     fn snapshot(&mut self, s: &Snapshot) -> Result<Snapshot, String> {
         use lean_types::lean::language::basic::DiagnosticsApi as _;
-        let t = self.opt_tree(s.info_tree_q())?;
+        let t = match s.info_tree_q().get() {
+            Some(t) => LOption::some(self.numbered_tree(t)?),
+            None => LOption::none(),
+        };
         // Its messages move with the lines, and the names in them lead where the patched environments say. They get a fresh
         // cell for the interactive diagnostics that the reporter memorizes (the fast report of the next version reads them,
         // spec 031 FR99): the old one holds the old places.

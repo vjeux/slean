@@ -469,6 +469,8 @@ fn init_runtime_and_tasks() {
 fn tcp_close_cancels_pending_operations_and_fails_later_ones() {
     use slean_rt_core::lean::*;
     use slean_rt_core::uv::tcp::*;
+    // (the allocator has one, too)
+    use slean_rt_core::uv::tcp::close;
     init_runtime_and_tasks();
     unsafe {
         let ok = |r: *mut lean_object| -> *mut lean_object {

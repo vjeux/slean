@@ -54,7 +54,7 @@ pub fn is_unknown(e: &Expr) -> bool {
 #[lean_obj::lean_export("_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.mkBinOp", boxed)]
 pub fn mk_bin_op(m: &mut TermM<'_>, lazy: bool, f: Expr, lhs: Expr, rhs: Expr) -> Result<Expr> {
     let rhs = if lazy {
-        crate::meta::basic_misc::exports::mk_fun_unit(m.inner_mut(), rhs)?
+        crate::meta::basic_misc::mk_fun_unit(m.inner_mut(), rhs)?
     } else {
         rhs
     };
@@ -391,7 +391,7 @@ pub fn apply_coe_go(
                     }
                 }
             }
-            if crate::meta::basic_misc::exports::is_def_eq_guarded(
+            if crate::meta::meta_basic::is_expr_def_eq_guarded(
                 m.inner_mut(),
                 max_type.clone(),
                 ty.clone(),
@@ -507,7 +507,7 @@ pub fn to_expr(m: &mut TermM<'_>, tree: Tree, expected_type_q: LOption<Expr>) ->
     let result = to_expr_core(m, tree)?;
     if !r.has_unknown() {
         let ty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), result.clone())?;
-        crate::meta::basic_misc::exports::is_def_eq_guarded(m.inner_mut(), ty, max_type)?;
+        crate::meta::meta_basic::is_expr_def_eq_guarded(m.inner_mut(), ty, max_type)?;
     }
     let res2 = result.clone();
     crate::core::rt::trace::trace(m, ELAB_BINOP.get(), move || {
@@ -654,7 +654,7 @@ pub fn elab_default_or_nonempty(
         ]);
         return crate::core::rt::monad_env::throw_error(m, msg);
     }
-    crate::meta::sorry::exports::mk_labeled_sorry(m.inner_mut(), expected_type, false, true)
+    crate::meta::sorry::mk_labeled_sorry(m.inner_mut(), expected_type, false, true)
 }
 
 static ELAB_BINREL: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Elab", "binrel"]));
@@ -1083,7 +1083,7 @@ fn analyze_go(m: &mut TermM<'_>, st: &mut (Option<Expr>, bool, bool), t: &Tree) 
                 );
                 let (a, b) = (mx.clone(), ty2.clone());
                 mm.with_ctx(&ctx, move |mm| {
-                    crate::meta::basic_misc::exports::is_def_eq_guarded(mm, a, b)
+                    crate::meta::meta_basic::is_expr_def_eq_guarded(mm, a, b)
                 })
                 .map(|v| lean_types::Boxed::new(v).into_obj())
                 .map_err(|e| e.into_obj())
@@ -1391,7 +1391,7 @@ fn elab_list_lit_aux_get_list_info(
     )?;
     let mut list_type = list(&u, &alpha);
     if let Some(expected_type) = expected_type_q.get() {
-        crate::meta::basic_misc::exports::is_def_eq(
+        crate::meta::meta_basic::is_expr_def_eq(
             m.inner_mut(),
             expected_type.clone(),
             list(&u, &alpha),

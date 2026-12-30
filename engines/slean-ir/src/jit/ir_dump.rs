@@ -734,6 +734,117 @@ pub(super) fn damaged_inline(
     out
 }
 
+/// How many damaged copies [`damaged_take`] writes of one function, at most: of the new code, of the old one, and of both.
+const TAKE_DAMAGE: [usize; 3] = [60, 20, 60];
+
+/// `old`, and `new`, which takes fields out at the places `sites`, with what the check says of the two (spec 048 FR22), and the same of copies damaged on purpose:
+/// of the new code, of the old one, and of both alike, where nothing but a second read of a field may be wrong. With each that's refused before the check has a
+/// certificate comes that of the undamaged one. After each old function comes what the first check says of it.
+pub(super) fn damaged_take(
+    old: &Decl,
+    new: &Decl,
+    sites: &[own::Site],
+    path: Path,
+    env: &dyn super::JitEnv,
+    sigs: &Sigs,
+) -> String {
+    let (Decl::Fdecl { body: was, .. }, Decl::Fdecl { body: now, .. }) = (old, new) else {
+        return String::new();
+    };
+    let with = |d: &Decl, body: &FnBody| {
+        let mut d = d.clone();
+        if let Decl::Fdecl { body: b, .. } = &mut d {
+            *b = body.clone();
+        }
+        d
+    };
+    let notes = Notes::default();
+    let written = |d: &Decl| line(d, path, &notes, env, sigs);
+    let from = |out: &mut String, old: &Decl| {
+        let own = verdict(old, &notes, sigs).replace('\n', " ");
+        *out += &format!("before {}\nown {own}\n", written(old));
+    };
+    let first = own::taken(old, new, sites, sigs).1;
+    let say = |out: &mut String, what: &str, old: &Decl, new: &Decl, sites: &[own::Site]| {
+        let (said, found) = own::taken(old, new, sites, sigs);
+        let told = said.map_or_else(|e| format!("no {e}"), |()| "yes".into());
+        let found = found.or(&first);
+        *out += &format!(
+            "after {}\ntook {found}\ntake {what}: {told}\n",
+            written(new)
+        );
+    };
+    let reads = |f: &Name| sigs(f).is_some_and(|s| s.element.is_some());
+    let some = |copies: Vec<(String, FnBody)>, n: usize| {
+        let step = copies.len().div_ceil(n).max(1);
+        copies.into_iter().step_by(step)
+    };
+    let mut out = String::new();
+    from(&mut out, old);
+    say(&mut out, "nothing", old, new, sites);
+    // (what's said to be taken where)
+    for (k, s) in sites.iter().enumerate() {
+        let mut said = |what: &str, s: Option<own::Site>| {
+            let mut sites = sites.to_vec();
+            sites.splice(k..=k, s);
+            say(&mut out, what, old, new, &sites);
+        };
+        said("a place not told of", None);
+        let more = |change: &dyn Fn(&mut own::Site)| {
+            let mut s = s.clone();
+            change(&mut s);
+            Some(s)
+        };
+        said("a place with another field", more(&|s| s.takes[0].i += 1));
+        said("a place with another object", more(&|s| s.x = s.takes[0].y));
+        said("a place with another count", more(&|s| s.takes[0].y = s.x));
+        said(
+            "a place with a field twice",
+            more(&|s| s.takes.push(s.takes[0])),
+        );
+        said("a place with a field less", more(&|s| _ = s.takes.pop()));
+    }
+    let [of_new, of_old, of_both] = TAKE_DAMAGE;
+    let copies = |b: &FnBody| {
+        let mut copies = super::damage::changed_copies(b, &reads);
+        copies.extend(super::damage::other_ends(b));
+        let two = super::damage::ambiguous(b, &join_numbers(b)).into_iter();
+        copies.extend(two.map(|b| ("a join point given another's number".to_string(), b)));
+        copies
+    };
+    for (what, b) in some(copies(now), of_new) {
+        say(&mut out, &what, old, &with(new, &b), sites);
+    }
+    let mut both = |what: &str, b: &FnBody| {
+        let old = with(old, &super::damage::untaken(b, sites));
+        from(&mut out, &old);
+        say(
+            &mut out,
+            &format!("in both, {what}"),
+            &old,
+            &with(new, b),
+            sites,
+        );
+    };
+    for s in sites {
+        let copies = super::damage::reads_again(now, s.x, s.takes[0].i);
+        some(copies, of_both).for_each(|(what, b)| both(&what, &b));
+    }
+    some(copies(now), of_both).for_each(|(what, b)| both(&what, &b));
+    for (what, b) in some(super::damage::changed_copies(was, &reads), of_old) {
+        let old = with(old, &b);
+        from(&mut out, &old);
+        say(
+            &mut out,
+            &format!("in the old code, {what}"),
+            &old,
+            new,
+            sites,
+        );
+    }
+    out
+}
+
 /// The line for `d`, compiled on `path` with `notes`; `env` has its callees (a constant's body says what it holds,
 /// unless an initializer sets it), and `sigs` says what each promises.
 fn line(d: &Decl, path: Path, notes: &Notes, env: &dyn super::JitEnv, sigs: &Sigs) -> String {

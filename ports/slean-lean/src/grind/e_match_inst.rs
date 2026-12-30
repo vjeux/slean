@@ -413,7 +413,7 @@ fn check_def_eq(
             &LOption::some(rhs.num_m_vars().clone()),
         )?;
         let body = r.snd().snd().clone();
-        let d = crate::meta::basic_misc::exports::is_def_eq_guarded(meta(g), lhs.clone(), body)?;
+        let d = crate::meta::meta_basic::is_expr_def_eq_guarded(meta(g), lhs.clone(), body)?;
         Ok(d == expected)
     })
 }
@@ -502,7 +502,7 @@ pub fn is_value(m: &mut MetaM<'_>, e: &Expr, strict: bool) -> Res<bool> {
         if matches!(e.view(), ExprView::Lam { .. }) && !strict {
             return Ok(true);
         }
-        if crate::meta::lit_values::exports::is_lit_value(m, e.clone())? {
+        if crate::meta::lit_values::is_lit_value(m, &e)? {
             return Ok(true);
         }
         let r = crate::meta::dec_level::exports::constructor_app_prime_q(m, e.clone())?;

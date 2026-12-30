@@ -1307,14 +1307,16 @@ fn known_assignments(
     use lean_types::lean::metavar_context::MetavarContextApi as _;
     let (mut exprs, mut levels) = (Vec::new(), Vec::new());
     let (was, is) = (before.e_assignment(), mctx.e_assignment());
-    is.added_since(was, |m, v| {
+    // order: each gets its own value, whichever comes first (and so below)
+    is.added_since_in_any_order(was, |m, v| {
         // (Not a value that `instantiateMVars` wrote again with what's in it.)
         if !was.contains(m) {
             exprs.push((Expr::mvar(m.clone()), v.clone()));
         }
     });
     let (was, is) = (before.l_assignment(), mctx.l_assignment());
-    is.added_since(was, |m, v| {
+    // order: as above
+    is.added_since_in_any_order(was, |m, v| {
         if !was.contains(m) {
             levels.push((m.clone(), v.clone()));
         }

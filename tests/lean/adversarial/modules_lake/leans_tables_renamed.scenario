@@ -1,0 +1,66 @@
+A module's initializer gives every table of Lean's own another name, so an import that comes after it finds no entries for any of them: the names are what a
+module's entries go by. A program imports a module before and after that, and beside it; and another program that module itself, again and again: the
+second time its entries have no table. (slean has an import's constants and entries from an earlier one of the same modules, or goes on from it: it took the
+tables' states from there, whatever entries they have now, and until Dec 29, 2026 the entries by the names that the tables had in the end, not by those under
+which they had got them, spec 011 FR31, FR32.)
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Adv"]
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+--! file Adv/Things.lean
+/-- A thing. -/
+structure Adv.Own.Thing where
+  x : Nat := 0
+  deriving Inhabited
+namespace Adv.Own
+def one (t : Thing) : Nat := t.x + 0
+@[simp] theorem one_eq (t : Thing) : one t = t.x := rfl
+@[reducible] def two := 2
+instance : Add Thing := ⟨fun a b => ⟨a.x + b.x⟩⟩
+macro "ours" : term => `(two)
+notation "thing!" => Thing.mk 5
+end Adv.Own
+--! file Adv/More.lean
+import Adv.Things
+namespace Adv.Own
+@[simp] theorem two_eq : two = 2 := rfl
+macro "theirs" : term => `(two)
+end Adv.Own
+--! file Adv/Renames.lean
+import Lean.EnvExtension
+import Adv.Things
+open Lean
+initialize
+  persistentEnvExtensionsRef.modify fun all => all.map fun e => { e with name := `other ++ e.name }
+--! file program.txt
+import Lean.Elab.Command
+open Lean
+def seen (env : Environment) : IO String := do
+  let own := `Adv.Own.Thing
+  let doc := (← findDocString? env own).isSome
+  let simps := (Meta.simpExtension.getState env).lemmaNames.toList.length
+  let isSimp := (Meta.simpExtension.getState env).isLemma (.decl `Adv.Own.one_eq)
+  let insts := (Meta.instanceExtension.getState env).instanceNames.toList.length
+  let token := ((Parser.getTokenTable env).find? "thing!").isSome
+  let its := [env.isNamespace own, isStructure env own, isClass env `Add, doc, token, (env.getProjectionFnInfo? `Adv.Own.Thing.x).isSome,
+    getReducibilityStatusCore env `Adv.Own.two == .reducible, isSimp]
+  let macros := [`Adv.Own.termOurs, `Adv.Own.termTheirs].map fun k => (Elab.macroAttribute.getEntries env k).length
+  return s!"{its}, simp {simps}, instances {insts}, macros {macros}"
+unsafe def main (args : List String) : IO Unit := do
+  initSearchPath (← findSysroot)
+  for a in args do
+    let ms := (a.splitOn "+").map (`Adv ++ ·.toName)
+    enableInitializersExecution
+    let env ← importModules (ms.toArray.map fun m => ({ module := m } : Import)) {} (leakEnv := true) (loadExts := true)
+    IO.println s!"{ms}: {← seen env}"
+--! run lake env lean --run program.txt Things Things More Renames Things Things More Things+Renames
+--! run lake env lean --run program.txt Renames Renames Renames Things Renames
+--! run lake env lean --run program.txt Renames+More Renames+More More
+--! probe
+#check thing!
+--! step a lemma less
+--! edit Adv/Things.lean: @[simp] theorem one_eq ==> theorem one_eq

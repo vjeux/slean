@@ -1,8 +1,9 @@
 //! Port of Lean v4.37.0's `src/Lean/Elab/WhereFinally.lean` (Copyright Lean FRO, Apache 2.0):
 //! the `where ... finally` view.
 
+use crate::doc::elab::doc_string::arg;
 use lean_obj::closure::Closure;
-use lean_obj::{Nat, Obj, Value};
+use lean_obj::{Obj, Value};
 use lean_types::init::prelude::{Syntax, TSyntax};
 use lean_types::lean::elab::where_finally::{WhereFinallyView, WhereFinallyViewApi};
 use lean_types::lean::exception::MonadError;
@@ -20,10 +21,6 @@ pub fn none() -> WhereFinallyView {
 pub fn is_none(o: &WhereFinallyView) -> bool {
     slean_init::core_data::init::prelude::syntax_is_missing(o.r#ref())
         && slean_init::core_data::init::prelude::syntax_is_missing(o.tactic().raw())
-}
-
-fn arg(stx: &Syntax, i: usize) -> Syntax {
-    slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::small(i))
 }
 
 /// The error for a named sub-section (the module's closed term).

@@ -43,7 +43,7 @@ fn verdict(decls: &[String]) -> Option<String> {
         text.push_str(&l);
     }
     text.push('\n');
-    let ex = slean_olean::ndjson::read_bytes(text.as_bytes(), 1).expect("read the export");
+    let ex = slean_olean::ndjson::read_bytes(text.as_bytes()).expect("read the export");
     let opts = CheckOptions {
         threads: 1,
         ..CheckOptions::default()

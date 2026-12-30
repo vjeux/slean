@@ -369,7 +369,7 @@ pub fn ensure_no_unassigned_mvars_at_pre_def(
     }
     let ty = pre_def.r#type().clone();
     let sorry = crate::elab::term::term_elab_m::with_ref(m, &pre_def.r#ref().clone(), |m| {
-        crate::meta::sorry::exports::mk_labeled_sorry(m.inner_mut(), ty, true, true)
+        crate::meta::sorry::mk_labeled_sorry(m.inner_mut(), ty, true, true)
     })?;
     let pre_def = pre_def.with_value(sorry);
     if get_mvars_at_pre_def(m.inner_mut(), pre_def.clone())?.is_empty() {
@@ -444,12 +444,7 @@ pub fn add_and_compile_partial(
             let value = if use_sorry {
                 let s =
                     crate::elab::term::term_elab_m::with_ref(m, &pre_def.r#ref().clone(), |m| {
-                        crate::meta::sorry::exports::mk_labeled_sorry(
-                            m.inner_mut(),
-                            ty.clone(),
-                            true,
-                            true,
-                        )
+                        crate::meta::sorry::mk_labeled_sorry(m.inner_mut(), ty.clone(), true, true)
                     })?;
                 crate::meta::binding::mk_lambda_fvars(
                     m.inner_mut(),
@@ -616,9 +611,9 @@ pub fn check_termination_by_hints(
                             "incomplete set of termination hints:\nThis function is mutually recursive with ",
                         ),
                         list,
-                        text(&format!(
-                            ", which {does} not have a termination hint.\nThe present clause is ignored."
-                        )),
+                        text(", which "),
+                        text(does),
+                        text(" not have a termination hint.\nThe present clause is ignored."),
                     ]),
                 )?;
             }
@@ -934,9 +929,9 @@ fn add_pre_definitions_core(
         if pre_defs.len() == 1 && is_non_recursive(get_pre_def(&pre_defs, 0)) {
             let pre_def =
                 b::erase_rec_app_syntax(m.inner_mut().inner_mut(), get_pre_def(&pre_defs, 0))?;
-            crate::meta::eqns::exports::ensure_eqn_reserved_names_available(
+            crate::meta::eqns::ensure_eqn_reserved_names_available(
                 m.inner_mut().inner_mut(),
-                pre_def.decl_name().clone(),
+                &pre_def.decl_name(),
             )?;
             let all = List::from_vec(vec![pre_def.decl_name().clone()]);
             if crate::elab::decl_modifiers::modifiers_is_noncomputable(pre_def.modifiers()) {

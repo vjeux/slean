@@ -244,7 +244,6 @@ lean_obj::import! {
 }
 
 /// `ext.add b kind` at `CoreM` (`ScopedEnvExtension.add`: the entry at the current namespace).
-#[allow(dead_code)]
 fn scoped_add_core(
     c: &mut lean_types::monad::CoreM<'_>,
     ext: &lean_obj::Obj,
@@ -688,11 +687,9 @@ pub fn init_fn_cbv_simproc_extension()
         let e = CbvSimprocOLeanEntry::from_obj(it.next().expect("the entry"));
         let ctx = lean_types::lean::environment::Context::from_obj(it.next().expect("the context"));
         est_out(
-            crate::tactic_meta::meta::tactic::cbv::cbv_simproc::exports::to_cbv_simproc_entry(
-                e, &ctx,
-            )
-            .map(lean_obj::Value::into_obj)
-            .map_err(lean_obj::Value::into_obj),
+            crate::tactic_meta::meta::tactic::cbv::cbv_simproc::to_cbv_simproc_entry(e, &ctx)
+                .map(lean_obj::Value::into_obj)
+                .map_err(lean_obj::Value::into_obj),
         )
     });
     let to_olean = Closure::from_fn(1, |mut args| {

@@ -230,7 +230,7 @@ pub fn add_arg(m: &mut MetaM<'_>, ma: &MatcherApp, e: &Expr) -> R<MatcherApp> {
         };
         let motive = mk_lambda_fvars(m, motive_args, motive_body)?;
         let aux = mk_aux(ma, &matcher_levels, motive.clone());
-        if !crate::meta::check::exports::is_type_correct(m, aux.clone())? {
+        if !crate::meta::check::is_type_correct(m, &aux)? {
             return throw_error(
                 m,
                 m!(
@@ -299,7 +299,7 @@ pub fn refine_through(m: &mut MetaM<'_>, ma: &MatcherApp, e: &Expr) -> R<Vec<Exp
         };
         let motive = mk_lambda_fvars(m, motive_args, e_eq)?;
         let aux = mk_aux(ma, &matcher_levels, motive);
-        if !crate::meta::check::exports::is_type_correct(m, aux.clone())? {
+        if !crate::meta::check::is_type_correct(m, &aux)? {
             return throw_error(
                 m,
                 m!(

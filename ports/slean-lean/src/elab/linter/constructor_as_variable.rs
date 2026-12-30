@@ -5,7 +5,8 @@
 #![forbid(unsafe_code)]
 
 use crate::elab::linter::rt_helpers::{get_linter_options, log_lint, to_linter_options};
-use lean_obj::{LString, Nat, Obj, Value};
+use crate::elab_decl::util::text as s;
+use lean_obj::{Nat, Obj, Value};
 use lean_types::init::prelude::{Name, NameView, SourceInfoView, Syntax};
 use lean_types::lean::elab::info_tree::types::{InfoTree, InfoView};
 use lean_types::lean::exception::Exception;
@@ -31,10 +32,6 @@ lean_obj::global! {
     pub static LINTER_CTOR_NAME_AS_VARIABLE: Obj = "l_Lean_Linter_linter_constructorNameAsVariable";
 }
 
-fn s(text: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(text))
-}
-
 fn cat(parts: Vec<MessageData>) -> MessageData {
     parts
         .into_iter()
@@ -57,7 +54,7 @@ fn is_original_head(stx: &Syntax) -> bool {
 }
 
 /// `liftIO`: an I/O error becomes an error at the command's reference.
-fn lift_io<T>(m: &CommandM<'_>, r: Result<T, IoError>) -> R<T> {
+pub(crate) fn lift_io<T>(m: &CommandM<'_>, r: Result<T, IoError>) -> R<T> {
     use lean_types::lean::elab::command::ContextApi as _;
     use lean_types::lean::exception::ExceptionApi as _;
     r.map_err(|e| {

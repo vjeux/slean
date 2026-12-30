@@ -158,6 +158,14 @@ impl Records {
         }
     }
 
+    /// These but the one whose name has the fingerprint `name`, as they'd be if it had never got in.
+    pub(crate) fn without(&self, name: &Digest) -> Records {
+        Records {
+            any_open: self.any_open,
+            all: self.all.as_ref().and_then(|n| n.without(name, 0)),
+        }
+    }
+
     /// Whether one of them may be open.
     pub(crate) fn any_open(&self) -> bool {
         self.any_open
@@ -254,6 +262,43 @@ impl Node {
                     }
                 }
             },
+        })
+    }
+}
+
+impl Node {
+    /// This node, `level` levels down, without what has that name; `None` where nothing is left of it. (Two names part as soon as they can, and
+    /// one that's left alone stands where it would if there had never been another.)
+    fn without(self: &Arc<Node>, name: &Digest, level: usize) -> Option<Arc<Node>> {
+        let (which, below) = match &**self {
+            Node::One(r) => return (r.fingerprint.name != *name).then(|| self.clone()),
+            Node::More { which, below } => (*which, below),
+        };
+        let s = slot(name, level);
+        let Some(i) = place(which, s) else {
+            return Some(self.clone());
+        };
+        let mut left = below.to_vec();
+        let which = match left[i].without(name, level + 1) {
+            Some(n) => {
+                left[i] = n;
+                which
+            }
+            None => {
+                left.remove(i);
+                which & !(1 << s)
+            }
+        };
+        if let [one] = &left[..]
+            && matches!(**one, Node::One(_))
+        {
+            return Some(one.clone());
+        }
+        (which != 0).then(|| {
+            Arc::new(Node::More {
+                which,
+                below: left.into(),
+            })
         })
     }
 }
@@ -500,6 +545,29 @@ pub(crate) mod tests {
         let again = last.with(a_record(5, 250));
         assert_eq!((says(&again, 5), says(last, 5)), (Some(250), Some(5)));
         assert_eq!((says(&again, 6), says(&again, 601)), (Some(6), None));
+    }
+
+    /// spec 014 FR98, spec 043 FR3: an environment without one of its constants is the one that never had it, whichever others it has.
+    #[test]
+    fn one_that_is_taken_out_never_got_in() {
+        let of = |all: &mut dyn Iterator<Item = u64>| {
+            all.fold(Records::default(), |rs, i| rs.with(a_record(i, 1)))
+        };
+        let digest = |rs: &Records| rs.digest(&mut FxHashMap::default());
+        for many in [1, 2, 3, 40, 300] {
+            let all = of(&mut (0..many));
+            for i in 0..many.min(60) {
+                let left = all.without(&key(i));
+                assert_eq!(
+                    digest(&left),
+                    digest(&of(&mut (0..many).filter(|&j| j != i)))
+                );
+                assert!(left.get(&key(i)).is_none());
+            }
+            assert_eq!(digest(&all.without(&key(many))), digest(&all));
+            let none = (0..many).fold(all, |rs, i| rs.without(&key(i)));
+            assert_eq!(digest(&none), digest(&Records::default()));
+        }
     }
 
     /// spec 014 FR98: two environments have one digest exactly if they have the same constants, whatever the order they got in.

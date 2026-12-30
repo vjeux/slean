@@ -11,7 +11,7 @@ use crate::core::rt::views::*;
 use crate::m;
 use crate::meta::basic::{LOption, MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
-use lean_obj::{LArray, LString};
+use lean_obj::LArray;
 use lean_types::lean::data::l_option::LOption as LeanLOption;
 
 type R<T> = MetaResult<T>;
@@ -376,13 +376,13 @@ pub fn coerce_monad_lift_q(m: &mut MetaM<'_>, e: &Expr, expected_type: &Expr) ->
             let Some((un1, un2)) = sorts(m, &n)? else {
                 return Ok(None);
             };
-            let u = crate::meta::dec_level::exports::dec_level(m, um1)?;
-            let du = crate::meta::dec_level::exports::dec_level(m, un1)?;
+            let u = crate::meta::dec_level::dec_level(m, &um1)?;
+            let du = crate::meta::dec_level::dec_level(m, &un1)?;
             if !crate::meta::meta_basic::is_level_def_eq(m, u.clone(), du)? {
                 return Ok(None);
             }
-            let v = crate::meta::dec_level::exports::dec_level(m, um2)?;
-            let w = crate::meta::dec_level::exports::dec_level(m, un2)?;
+            let v = crate::meta::dec_level::dec_level(m, &um2)?;
+            let w = crate::meta::dec_level::dec_level(m, &un2)?;
             let monad_lift_type = app_n(
                 mk_const(N_MONAD_LIFT_T.get(), &[u, v, w]),
                 &[mo.clone(), n.clone()],
@@ -561,6 +561,3 @@ pub mod exports {
         Ok(lopt(super::coerce_q(m, &expr, &expected_type)?))
     }
 }
-
-#[allow(dead_code)]
-fn _unused(_: LString) {}

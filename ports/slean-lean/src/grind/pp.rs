@@ -129,9 +129,7 @@ pub fn pp_enode_ref(g: &mut GoalM<'_>, e: Expr) -> Res<MessageData> {
 
 /// `Goal.ppENodeDeclValue goal e` (private): an application with its arguments as references.
 fn goal_pp_enode_decl_value(m: &mut MetaM<'_>, goal: &Goal, e: &Expr) -> Res<MessageData> {
-    if matches!(e.view(), ExprView::App { .. })
-        && !crate::meta::lit_values::exports::is_lit_value(m, e.clone())?
-    {
+    if matches!(e.view(), ExprView::App { .. }) && !crate::meta::lit_values::is_lit_value(m, &e)? {
         let mut args = Vec::new();
         let mut f = e;
         while let ExprView::App { r#fn, arg } = f.view() {
@@ -307,7 +305,7 @@ pub fn is_support_app(m: &mut MetaM<'_>, e: &Expr) -> Res<bool> {
         use lean_types::lean::proj_fns::ProjectionFunctionInfoApi;
         if Nat::from_u64(num_args as u64) == info.num_params().add(&Nat::small(1)) {
             let arg = crate::data::vocab::expr::app_arg_bang(e);
-            if crate::meta::dec_level::exports::is_constructor_app(m, arg)? {
+            if crate::meta::dec_level::is_constructor_app(m, &arg)? {
                 return Ok(true);
             }
         }

@@ -119,7 +119,7 @@ pub fn eval_bv_decide(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     else {
         return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
     };
-    crate::tactic::elab::tactic::bv_decide::exports::ensure_bv_decide(core(t))?;
+    crate::tactic::elab::tactic::bv_decide::ensure_bv_decide(core(t))?;
     let g = get_main_goal(t)?;
     let cfg = elab_bv_decide_config(
         crate::tactic_meta::grind_elab::runtime::term(t),
@@ -205,7 +205,7 @@ pub fn eval_bv_normalize(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     else {
         return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
     };
-    crate::tactic::elab::tactic::bv_decide::exports::ensure_bv_decide(core(t))?;
+    crate::tactic::elab::tactic::bv_decide::ensure_bv_decide(core(t))?;
     let g = get_main_goal(t)?;
     let cfg = elab_bv_decide_config(
         crate::tactic_meta::grind_elab::runtime::term(t),
@@ -256,7 +256,7 @@ pub fn eval_bv_push(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     if !stx_is_of_kind(&stx, K_BV_DECIDE_PUSH.get()) || !stx_is_of_kind(&cfg, K_OPT_CONFIG.get()) {
         return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
     }
-    crate::tactic::elab::tactic::bv_decide::exports::ensure_bv_decide(core(t))?;
+    crate::tactic::elab::tactic::bv_decide::ensure_bv_decide(core(t))?;
     let g = get_main_goal(t)?;
     let cfg = elab_bv_decide_config(
         crate::tactic_meta::grind_elab::runtime::term(t),
@@ -431,7 +431,7 @@ pub fn eval_bv_check(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     }
     let tk = arg(&stx, 0);
     let warn = bv_check_warn(cfg_stx.clone(), tk, types_stx.clone());
-    crate::tactic::elab::tactic::bv_decide::exports::ensure_bv_decide(core(t))?;
+    crate::tactic::elab::tactic::bv_decide::ensure_bv_decide(core(t))?;
     let g = get_main_goal(t)?;
     let cfg = elab_bv_decide_config(
         crate::tactic_meta::grind_elab::runtime::term(t),
@@ -447,14 +447,14 @@ pub fn eval_bv_check(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     let file = slean_init::core_data::init::meta::defs::tsyntax_get_string(&TSyntax::from_obj(
         path.into_obj(),
     ));
-    let ctx = crate::tactic::elab::tactic::bv_decide::exports::bv_check_mk_context(
+    let ctx = crate::tactic::elab::tactic::bv_decide::bv_check_mk_context(
         crate::tactic_meta::grind_elab::runtime::term(t),
         lean_types::init::system::file_path::FilePath::mk(file),
         cfg,
         types,
     )?;
     lift_grind_m(t, move |gm| {
-        crate::tactic::elab::tactic::bv_decide::exports::eval_bv_check(
+        crate::tactic::elab::tactic::bv_decide::eval_bv_check(
             gm,
             Target::grind_target(g),
             ctx,
@@ -667,7 +667,7 @@ pub fn eval_bv_trace(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
     };
     let tk = arg(&stx, 0);
-    crate::tactic::elab::tactic::bv_decide::exports::ensure_bv_decide(core(t))?;
+    crate::tactic::elab::tactic::bv_decide::ensure_bv_decide(core(t))?;
     let g = get_main_goal(t)?;
     let cfg = elab_bv_decide_config(
         crate::tactic_meta::grind_elab::runtime::term(t),
@@ -680,18 +680,14 @@ pub fn eval_bv_trace(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         opt_tsyntax(types_stx.clone()),
         &cfg,
     )?;
-    let ctx = crate::tactic::elab::tactic::bv_decide::exports::bv_trace_mk_context(
+    let ctx = crate::tactic::elab::tactic::bv_decide::bv_trace_mk_context(
         crate::tactic_meta::grind_elab::runtime::term(t),
         cfg,
         types,
     )?;
     let g2 = g.clone();
     let trace = lift_grind_m(t, move |gm| {
-        crate::tactic::elab::tactic::bv_decide::exports::eval_bv_trace(
-            gm,
-            Target::grind_target(g2),
-            ctx,
-        )
+        crate::tactic::elab::tactic::bv_decide::eval_bv_trace(gm, Target::grind_target(g2), ctx)
     })?;
     let r = crate::tactic_meta::grind_elab::runtime::core_ctx(t)
         .r#ref()

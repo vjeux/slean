@@ -63,8 +63,20 @@ pub(super) fn wrong(ws: &Path, lake: &Path, sysroot: (&str, &str)) -> Result<Vec
     let mut wrong = Vec::new();
     if code != Some(0) || built != MODULES {
         let last: Vec<&str> = out.lines().rev().take(12).collect();
+        // (and what each module that failed says)
+        let mut fails = false;
+        let failed = out.lines().filter(|line| {
+            fails = if line.contains("] ") && line.contains(" Few.") {
+                line.starts_with('✖')
+            } else {
+                fails
+            };
+            fails
+        });
+        let failed: Vec<&str> = failed.take(40).collect();
         wrong.push(format!(
-            "exit {code:?}, {built} of {MODULES} modules built, {refused} times refused:\n{}",
+            "exit {code:?}, {built} of {MODULES} modules built, {refused} times refused:\n{}\n{}",
+            failed.join("\n"),
             last.into_iter().rev().collect::<Vec<_>>().join("\n")
         ));
     }

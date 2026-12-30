@@ -12,6 +12,7 @@ use crate::meta::imports::MetaResult;
 use crate::tactic::calls;
 use crate::tactic::meta::tactic::util::throw_error;
 use crate::tactic::names;
+use crate::tactic::names::dotted;
 use lean_obj::{LArray, LeanStatic, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::l_option::LOptionView;
@@ -28,12 +29,6 @@ static TRACE_NORM_CAST: LeanStatic<Name> = LeanStatic::new();
 static K_NORM_CAST0: LeanStatic<Name> = LeanStatic::new();
 static K_MOD_CAST: LeanStatic<Name> = LeanStatic::new();
 static K_NORM_CAST_ADD_ELIM: LeanStatic<Name> = LeanStatic::new();
-
-fn dotted(parts: &[&str]) -> Name {
-    parts.iter().fold(names::anonymous(), |n, s| {
-        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
-    })
-}
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {
@@ -281,8 +276,8 @@ fn splitting_attempts(
                     let Some(x_x2) = prove_eq_using_down(m, x, &x2)? else {
                         return failed(m);
                     };
-                    let c = crate::simp::types::exports::mk_congr(m, result_of(op.clone()), x_x2)?;
-                    crate::simp::types::exports::mk_congr_fun(m, c, y.clone())
+                    let c = crate::simp::types::mk_congr(m, &result_of(op.clone()), &x_x2)?;
+                    crate::simp::types::mk_congr_fun(m, &c, y.clone())
                 },
                 |m| {
                     let inner = mk_coe(m, &y1, &alpha)?;
@@ -290,10 +285,10 @@ fn splitting_attempts(
                     let Some(y_y2) = prove_eq_using_down(m, y, &y2)? else {
                         return failed(m);
                     };
-                    crate::simp::types::exports::mk_congr(
+                    crate::simp::types::mk_congr(
                         m,
-                        result_of(Expr::app(op.clone(), x.clone())),
-                        y_y2,
+                        &result_of(Expr::app(op.clone(), x.clone())),
+                        &y_y2,
                     )
                 },
             )
@@ -314,10 +309,10 @@ fn splitting_attempts(
                     let Some(y_y2) = prove_eq_using_down(m, y, &y2)? else {
                         return failed(m);
                     };
-                    crate::simp::types::exports::mk_congr(
+                    crate::simp::types::mk_congr(
                         m,
-                        result_of(Expr::app(op.clone(), x.clone())),
-                        y_y2,
+                        &result_of(Expr::app(op.clone(), x.clone())),
+                        &y_y2,
                     )
                 },
                 |m| {
@@ -336,12 +331,8 @@ fn splitting_attempts(
                             let Some(x_x2) = prove_eq_using_down(m, x, &x2)? else {
                                 return failed(m);
                             };
-                            let c = crate::simp::types::exports::mk_congr(
-                                m,
-                                result_of(op.clone()),
-                                x_x2,
-                            )?;
-                            crate::simp::types::exports::mk_congr_fun(m, c, y.clone())
+                            let c = crate::simp::types::mk_congr(m, &result_of(op.clone()), &x_x2)?;
+                            crate::simp::types::mk_congr_fun(m, &c, y.clone())
                         },
                         |_| Ok(result_of(expr.clone())),
                     )

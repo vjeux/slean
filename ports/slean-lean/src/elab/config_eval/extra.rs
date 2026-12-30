@@ -5,6 +5,7 @@
 #![forbid(unsafe_code)]
 
 use super::basic::{check_not_bool, eval_term_or_expr_with_elab, get_curr_option_name, prev_root};
+use crate::elab_decl::util::text as md;
 use lean_obj::{LArray, Obj};
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::kv_map::DataValueView;
@@ -37,10 +38,6 @@ lean_obj::global! {
     pub static VALUE_INT: Obj = "l_Lean_KVMap_instValueInt";
     pub static VALUE_STRING: Obj = "l_Lean_KVMap_instValueString";
     pub static VALUE_NAME: Obj = "l_Lean_KVMap_instValueName";
-}
-
-fn md(t: &str) -> lean_types::lean::message::MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(t))
 }
 
 /// `EvalConfigItem.evalSetOptions optionPrefix opts item`: `opts` with the option

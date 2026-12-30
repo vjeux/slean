@@ -8,13 +8,16 @@ name: release-gate
 #   files, stock Lean's exports in the archive's libleanshared (`xtask stock-exports`), the
 #   adversarial soundness corpus (`oracle soundness-corpus`) against stock Lean, a
 #   `lake build` in which some modules end in the middle (`errors-alone`), a look at every
-#   file that slean leaves (`own-files`), and what programs do beside a build of the same commit without
-#   a training, which that job makes (`training`). They shared a job until
+#   file that slean leaves (`own-files`), what programs do beside a build of the same commit without
+#   a training, which that job makes (`training`), and beside slean's release before (`older-operations`). They shared a job until
 #   Dec 23, when that job lost its runner 55 minutes in and its log with it, so nobody could say
 #   which check it was in;
 # - 1/4 .. 4/4: Lean's tests (`oracle lean-tests --strict`, a quarter each:
 #   about 7.4 CPU-hours in all, over 2.5 hours on one runner), each passing or declining for a
 #   standing or documented reason.
+# One check of the gate has no job here, `older-modules`: a build of 1,000 small modules over Mathlib beside the release
+# before, which shows what it looks for with 160 processors. A machine of ours runs it, and `release gate --merge` joins its
+# verdict with these; until then the verdict job is red and names it.
 # The verdict job joins their verdicts into slean-gate-<tag>.json, the artifact `release publish
 # --finalize` downloads, and fails unless every check ran at the commit and passed. Never writes
 # to the repository or its releases.
@@ -51,7 +54,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ["stock-leanchecker", "stock-exports", "soundness-corpus", "errors-alone", "own-files", "training", "1/4", "2/4", "3/4", "4/4"]
+        part: ["stock-leanchecker", "stock-exports", "soundness-corpus", "errors-alone", "own-files", "training", "older-operations", "1/4", "2/4", "3/4", "4/4"]
     runs-on: ubuntu-22.04
     timeout-minutes: 300
     steps:

@@ -106,10 +106,6 @@ pub fn delta_target(m: &mut MetaM<'_>, mvar_id: &MVarId, p: &Obj) -> MetaResult<
 pub mod exports {
     use super::*;
 
-    pub fn delta_target(m: &mut MetaM<'_>, mvar_id: MVarId, p: Obj) -> MetaResult<MVarId> {
-        super::delta_target(m, &mvar_id, &p)
-    }
-
     #[lean_obj::lean_export("Lean.Meta.delta?", boxed)]
     pub fn delta_q(
         m: &mut lean_types::monad::CoreM<'_>,

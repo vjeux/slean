@@ -535,7 +535,164 @@ impl Text {
     }
 }
 
+/// Somebody's names, for who goes through a text: what stands for one is made of what stands for its prefix, and of its last part.
+pub trait Names {
+    /// What stands for a name.
+    type Name: Copy;
+    /// What stands for the anonymous one.
+    fn anonymous(&mut self) -> Self::Name;
+    /// What stands for `n`; `None` where nothing does.
+    fn name(&mut self, n: NameIn<'_, Self::Name>) -> Option<Self::Name>;
+}
+
+/// The names of a text, and what stands for those that were asked for.
+struct NamesOf<'a, N> {
+    all: Vec<NameIn<'a, u32>>,
+    made: Vec<Option<N>>,
+}
+
+impl<N: Copy> NamesOf<'_, N> {
+    fn get(&mut self, n: u32, names: &mut impl Names<Name = N>) -> Option<N> {
+        let (mut new, mut at) = (SmallVec::<[usize; 8]>::new(), n);
+        let mut is = loop {
+            let Some(i) = usize::try_from(at).ok()?.checked_sub(1) else {
+                break names.anonymous();
+            };
+            if let Some(made) = *self.made.get(i)? {
+                break made;
+            }
+            new.push(i);
+            at = match &self.all.get(i)?.0 {
+                NameView::Str(prefix, _) | NameView::Num(prefix, _) => *prefix,
+                NameView::Anonymous => return None,
+            };
+        };
+        for i in new.into_iter().rev() {
+            let (n, hash) = &self.all[i];
+            let n = match n {
+                NameView::Str(_, s) => NameView::Str(is, *s),
+                NameView::Num(_, i) => NameView::Num(is, i.clone()),
+                NameView::Anonymous => return None,
+            };
+            is = names.name((n, *hash))?;
+            self.made[i] = Some(is);
+        }
+        Some(is)
+    }
+}
+
+/// A term of a text, as far as the constants in it go.
+#[derive(Clone, Copy)]
+enum Within {
+    Nothing,
+    Const(u32),
+    /// Its parts, the first one first; 0 for none.
+    Terms([u32; 3]),
+    /// A projection: its structure's name, and what it's a part of.
+    Proj(u32, u32),
+}
+
+impl Text {
+    fn names<N: Copy>(&self) -> Option<NamesOf<'_, N>> {
+        let mut back = Back(self.bytes.get(..self.ends[0])?);
+        let count = usize::try_from(self.counts[0]).ok()?;
+        let mut all: Vec<_> = (0..count).map(|_| back.name()).collect::<Option<_>>()?;
+        all.reverse();
+        let made = vec![None; count];
+        Some(NamesOf { all, made })
+    }
+
+    /// The constants that the term with this number names, each once, by the numbers of their names: in the order in which `Expr.foldConsts` finds them,
+    /// depth first, a part before what follows it, and a projection's structure before what it's a part of.
+    fn constants(&self, term: u32) -> Option<Vec<u32>> {
+        let [names, _, terms] = self.counts.map(|n| n as usize + 1);
+        let mut within = vec![Within::Nothing; terms];
+        let mut back = Back(self.bytes.get(self.ends[1]..)?);
+        for at in within.iter_mut().skip(1).rev() {
+            *at = match back.expr()? {
+                View::Const(n, _) => Within::Const(n),
+                View::App(f, a) => Within::Terms([f, a, 0]),
+                View::Lam(_, t, b, _) | View::Pi(_, t, b, _) => Within::Terms([t, b, 0]),
+                View::Let(_, t, v, b, _) => Within::Terms([t, v, b]),
+                View::MData((), e) => Within::Terms([e, 0, 0]),
+                View::Proj(s, _, e) => Within::Proj(s, e),
+                View::BVar(_)
+                | View::FVar(())
+                | View::MVar(_)
+                | View::Sort(_)
+                | View::Nat(_)
+                | View::Str(_) => Within::Nothing,
+            };
+        }
+        let (mut went, mut has) = (vec![false; terms], vec![false; names]);
+        let (mut todo, mut all) = (vec![term], Vec::new());
+        while let Some(e) = todo.pop() {
+            let e = e as usize;
+            if e == 0 || std::mem::replace(went.get_mut(e)?, true) {
+                continue;
+            }
+            let named = match within[e] {
+                Within::Nothing => continue,
+                Within::Const(n) => n,
+                Within::Terms(parts) => {
+                    todo.extend(parts.into_iter().rev());
+                    continue;
+                }
+                Within::Proj(n, e) => {
+                    todo.push(e);
+                    n
+                }
+            };
+            if !std::mem::replace(has.get_mut(named as usize)?, true) {
+                all.push(named);
+            }
+        }
+        Some(all)
+    }
+}
+
 impl Said {
+    /// Whether it's an axiom.
+    pub fn is_axiom(&self) -> bool {
+        matches!(self.shape, ConstantInfo::Axiom(_))
+    }
+
+    /// Where a report on axioms goes from here, in its order (`CollectAxioms.collect`): to the constants that the type names, to those that the value does,
+    /// and to an inductive type's constructors. To none from one of the quotient package. `None`: it isn't known what the value is, or something in it stands
+    /// for nothing in `names`.
+    pub fn leads_to<T: Names>(&self, names: &mut T) -> Option<Vec<T::Name>> {
+        let mut to = Vec::new();
+        if matches!(self.shape, ConstantInfo::Quot(_)) {
+            return Some(to);
+        }
+        // (one whose value was left out says nothing of it)
+        if self.shape.value().is_some() != self.value.is_some() {
+            return None;
+        }
+        // (the type is its first term)
+        let ty = *self.parts.exprs.first()?;
+        let ctors = match &self.shape {
+            ConstantInfo::Induct(v) => v.ctors.len(),
+            _ => 0,
+        };
+        // (and an inductive type's constructors are the last of its names)
+        let ctors = self.parts.names.len().checked_sub(ctors)?;
+        let mut stated = self.statement.names()?;
+        for n in self.statement.constants(ty)? {
+            to.push(stated.get(n, names)?);
+        }
+        if let Some(value) = &self.value {
+            let mut its = value.names()?;
+            for n in value.constants(value.counts[2])? {
+                to.push(its.get(n, names)?);
+            }
+        }
+        for n in &self.parts.names[ctors..] {
+            to.push(stated.get(*n, names)?);
+        }
+        Some(to)
+    }
+
     /// How much memory it takes.
     pub fn bytes(&self) -> usize {
         let value = self.value.as_ref().map_or(0, |v| v.bytes.len());
@@ -1350,6 +1507,146 @@ mod tests {
         println!("{said}{answers:?}");
         assert!(said.ends_with("; 0 differ\n"), "{said}");
         assert!(answers.iter().flatten().all(|&n| n > 1_000), "{answers:?}");
+    }
+
+    /// spec 014 FR99: where a report on axioms goes from a constant by the text that is kept of it is where Lean goes (`CollectAxioms.collect`): to
+    /// the constants that its type names, to those that its value does, each time as `Expr.getUsedConstants` has them, and to a type's constructors; from one of
+    /// the quotient package nowhere. Lean's walk is written down here once more, over the kernel's own terms, for constants of each kind made at random.
+    #[test]
+    fn a_text_leads_where_lean_goes() {
+        /// Names as texts, each with all that it's made of.
+        struct Texts(Vec<String>);
+        fn with(prefix: &str, part: &NameView<(), &[u8], Number<'_>>) -> String {
+            match part {
+                NameView::Anonymous => String::new(),
+                NameView::Str((), s) => format!("{prefix} {s:?}"),
+                NameView::Num((), i) => format!("{prefix} #{i:?}"),
+            }
+        }
+        impl Names for Texts {
+            type Name = usize;
+            fn anonymous(&mut self) -> usize {
+                0
+            }
+            fn name(&mut self, (n, _): NameIn<'_, usize>) -> Option<usize> {
+                let (prefix, part) = match n {
+                    NameView::Anonymous => return None,
+                    NameView::Str(p, s) => (p, NameView::Str((), s)),
+                    NameView::Num(p, i) => (p, NameView::Num((), i)),
+                };
+                self.0.push(with(&self.0[prefix], &part));
+                Some(self.0.len() - 1)
+            }
+        }
+        fn text(t: &impl Terms, n: NameId) -> String {
+            match t.name_view(n) {
+                NameView::Anonymous => String::new(),
+                NameView::Str(p, s) => with(&text(t, p), &NameView::Str((), t.str(s).as_bytes())),
+                NameView::Num(p, i) => {
+                    let limbs = t.name_number_limbs(i).to_vec();
+                    let i = Number::from(&Natural::from_limbs(limbs));
+                    with(&text(t, p), &NameView::Num((), i))
+                }
+            }
+        }
+        /// `FoldConstsImpl.fold`
+        struct Fold<'t, T>(&'t T, Vec<ExprId>, Vec<NameId>);
+        impl<T: Terms> Fold<'_, T> {
+            fn constant(&mut self, n: NameId) {
+                if !self.2.contains(&n) {
+                    self.2.push(n);
+                }
+            }
+            fn visit(&mut self, e: ExprId) {
+                if self.1.contains(&e) {
+                    return;
+                }
+                self.1.push(e);
+                match self.0.expr_view(e) {
+                    ExprView::Lam(_, d, b, _) | ExprView::Pi(_, d, b, _) => {
+                        self.visit(d);
+                        self.visit(b);
+                    }
+                    ExprView::MData(_, b) => self.visit(b),
+                    ExprView::Let(_, t, v, b, _) => {
+                        self.visit(t);
+                        self.visit(v);
+                        self.visit(b);
+                    }
+                    ExprView::App(f, a) => {
+                        self.visit(f);
+                        self.visit(a);
+                    }
+                    ExprView::Proj(s, _, b) => {
+                        self.constant(s);
+                        self.visit(b);
+                    }
+                    ExprView::Const(c, _) => self.constant(c),
+                    _ => {}
+                }
+            }
+        }
+        fn used(t: &impl Terms, e: ExprId) -> Vec<NameId> {
+            let mut fold = Fold(t, Vec::new(), Vec::new());
+            fold.visit(e);
+            fold.2
+        }
+        let mut most = 0;
+        for case in 0..400 {
+            let r = &mut Random::of_case(99, case);
+            let store = Store::new();
+            let mut b = store.builder();
+            let all = made(&mut b, r);
+            for _ in 0..16 {
+                let c = all.constant(r);
+                let mut goes_to = used(&b, c.cval().ty);
+                match &c {
+                    ConstantInfo::Quot(_) => goes_to.clear(),
+                    ConstantInfo::Induct(v) => goes_to.extend(&v.ctors),
+                    _ => goes_to.extend(c.value().into_iter().flat_map(|v| used(&b, v))),
+                }
+                let (_, said) = Fingerprints::default().keeping(&b, &|_| None, &c);
+                let said = said.expect("a text");
+                let mut texts = Texts(vec![String::new()]);
+                let to = said.leads_to(&mut texts).expect("each has a text");
+                let to: Vec<&String> = to.iter().map(|n| &texts.0[*n]).collect();
+                let goes_to: Vec<String> = goes_to.iter().map(|n| text(&b, *n)).collect();
+                assert_eq!(to, goes_to.iter().collect::<Vec<_>>(), "{c:?}");
+                assert_eq!(said.is_axiom(), matches!(c, ConstantInfo::Axiom(_)));
+                most = most.max(to.len());
+            }
+        }
+        assert!(most > 5, "{most}");
+    }
+
+    /// spec 014 FR99: of a constant whose value was left out nobody can say from its text what that names.
+    #[test]
+    fn a_text_without_the_value_leads_nowhere() {
+        let store = Store::new();
+        let mut b = store.builder();
+        let ty = b.mk_sort(LevelId::ZERO);
+        let leads = |value| {
+            let cval = ConstantVal {
+                name: NameId::ANONYMOUS,
+                level_params: vec![],
+                ty,
+            };
+            let all = vec![];
+            let c = ConstantInfo::Thm(TheoremVal { cval, value, all });
+            let said = Fingerprints::default().keeping(&b, &|_| None, &c).1;
+            said.expect("a text").leads_to(&mut Nobodys)
+        };
+        /// Names that nothing stands for.
+        struct Nobodys;
+        impl Names for Nobodys {
+            type Name = ();
+            fn anonymous(&mut self) {}
+            fn name(&mut self, _: NameIn<'_, ()>) -> Option<()> {
+                None
+            }
+        }
+        assert_eq!(leads(ty), Some(vec![]));
+        assert_eq!(leads(ExprId::NONE), None);
     }
 
     /// spec 014 FR98: nothing is kept of a constant that has something no object is compared with, a free variable or a field from 2^31 on:

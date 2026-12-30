@@ -20,10 +20,7 @@ pub fn register_eqns_info(
     args_packer: &ArgsPacker,
 ) -> Res<()> {
     for p in pre_defs {
-        crate::meta::eqns::exports::ensure_eqn_reserved_names_available(
-            m.inner_mut(),
-            p.decl_name().clone(),
-        )?;
+        crate::meta::eqns::ensure_eqn_reserved_names_available(m.inner_mut(), &p.decl_name())?;
     }
     if pre_defs.iter().all(|p| p.kind() as u8 == 2) {
         return Ok(());

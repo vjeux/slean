@@ -39,11 +39,6 @@ const ALLOWED_STD_LOCKS: &[&str] = &[
 /// says whose turn it is, or that it stays.
 const THREADS: &[(&str, usize, &str)] = &[
     (
-        "engines/slean-ir/src/jit/aot.rs",
-        1,
-        "PERF-JIT: a module's functions",
-    ),
-    (
         "engines/slean-kernel/src/nbe/run.rs",
         6,
         "PERF-KERNEL: an export's declarations",
@@ -53,11 +48,6 @@ const THREADS: &[(&str, usize, &str)] = &[
         "engines/slean-olean/src/leantar/cli.rs",
         1,
         "STAYS: leangz runs all of `leantar` on a stack of a gigabyte",
-    ),
-    (
-        "engines/slean-olean/src/ndjson/read.rs",
-        1,
-        "PERF-KERNEL: an export's blocks",
     ),
     (
         "engines/slean-rt-core/src/ended.rs",
@@ -86,11 +76,6 @@ const THREADS: &[(&str, usize, &str)] = &[
         "STAYS: ends a run whose process is over",
     ),
     (
-        "engines/slean-rt-core/src/uv/dns.rs",
-        1,
-        "RUNTIME: the system's names, a call that waits",
-    ),
-    (
         "engines/slean-rt-core/src/uv/system.rs",
         1,
         "STAYS: a thread's priority is asked on it",
@@ -101,29 +86,9 @@ const THREADS: &[(&str, usize, &str)] = &[
         "STAYS: they end the process where all others wait",
     ),
     (
-        "engines/slean-snapshot/src/lsp.rs",
-        1,
-        "PERF-SNAPSHOT: a reader of the input",
-    ),
-    (
-        "engines/slean-term/src/bulk.rs",
-        3,
-        "PERF-KERNEL: an export's tables",
-    ),
-    (
-        "ports/slean-kernel-lean/src/stack.rs",
-        3,
-        "KERNEL-PERF: a check with a deeper stack than its thread's",
-    ),
-    (
         "ports/slean-lake/src/build/signals.rs",
         1,
         "STAYS: waits for Ctrl-C",
-    ),
-    (
-        "ports/slean-lean/src/grind/egraph_store.rs",
-        1,
-        "TACTICS: lets go of a state",
     ),
 ];
 

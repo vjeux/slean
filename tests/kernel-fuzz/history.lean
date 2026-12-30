@@ -14,6 +14,11 @@ some others, which all succeed whatever is found; and ten last questions: `1` fo
 after that history; and then the same with the history in one definition of a `partial` block and the question in the
 next one, whose values one `type_checker` checks.
 
+With `KERNEL_FUZZ_LONG` there are closed `Bool`s among the questions that compute for some thousand steps before they look at one of the case's terms
+(spec 014 FR111, by adversarial-tests): slean's kernel may leave such a one before it has the form of that term, and Lean's has it from then on. The terms
+have a pair among them that's cast along an equation of functions, and there are eight more last questions about it. (A family of its own: what the others
+notice of the kernel's rules, `oracle kernel-rules`, they notice in few of their cases, and with these among them in fewer.)
+
 `KERNEL_FUZZ_SEED` (the first case), `KERNEL_FUZZ_COUNT` (how many), `KERNEL_FUZZ_SHOW` (the terms). -/
 set_option linter.unusedVariables false
 
@@ -28,6 +33,7 @@ def g (p : Acc R ()) : Nat := Acc.rec (motive := fun _ _ => Nat) (fun _ _ _ => 0
 def s1 (p : Acc R ()) : S := Acc.rec (motive := fun _ _ => S) (fun _ _ _ => ⟨0, 0⟩) p
 def skipNat (_ n : Nat) : Nat := n
 def skipFn (_ : Nat → Nat) (n : Nat) : Nat := n
+def skipB (_ : Bool) (n : Nat) : Nat := n
 /-- A proposition, and a function to one, proofs of which are compared. -/
 axiom PN0 : Prop
 axiom oth : Nat → PN0
@@ -89,6 +95,11 @@ run_meta do
   ax `hx (eqn gx (lit 0))
   for (h, i) in [ReducibilityHints.abbrev, .regular 1, .opaque].zipIdx do
     addDecl (.defnDecl { name := .num `atAx i, levelParams := [], type := mkForall `f .default funs nat, value := mkLambda `f .default funs (mkApp (.bvar 0) (mkConst `hx)), hints := h, safety := .safe })
+  -- a pair that's cast along an equation of functions, whose fields need the definition: along `s k = s k` it computes, along `s k = t k` it doesn't, and the two have equal arguments
+  for k in [0, 1] do
+    ax (.num `ss k) (feq (s k) (s k)); ax (.num `tt k) (feq (t k) (t k)); ax (.num `ts k) (feq (t k) (s k))
+  for (h, i) in [ReducibilityHints.abbrev, .regular 1, .opaque].zipIdx do
+    addDecl (.defnDecl { name := .num `s2 i, levelParams := [], type := mkForall `a .default funs (mkForall `b .default funs (mkForall `h .default (feq (.bvar 1) (.bvar 0)) (mkConst ``S))), value := mkLambda `a .default funs (mkLambda `b .default funs (mkLambda `h .default (feq (.bvar 1) (.bvar 0)) (mkAppN (mkConst ``Eq.rec [1, 1]) #[funs, .bvar 2, mkLambda `b .default funs (mkLambda `h .default (feq (.bvar 3) (.bvar 0)) (mkConst ``S)), mkApp2 (mkConst ``S.mk) (lit 0) (lit 0), .bvar 1, .bvar 0]))), hints := h, safety := .safe })
   ax `hf (mkForall `x .default nat (castField 0 1 (mkSort 0) P (.bvar 0)))
 
 structure G where
@@ -209,6 +220,13 @@ def learn (k : Nat) : Step := (feq (s k) (t k), mkApp2 (mkConst ``Eq.refl [1]) f
 def compared (skip : Name) (a b : Expr) : Step := equal (mkApp2 (mkConst skip) a (lit 0)) (mkApp2 (mkConst skip) b (lit 0))
 
 def plus (e : Expr) := mkApp2 (mkConst ``Nat.add) e (lit 1)
+/-- `b` after a long computation, which is `true`. -/
+def slowly (b : Expr) : Expr :=
+  mkApp2 (mkConst ``and) (mkApp4 (mkConst ``Nat.rec [1]) (mkLambda `x .default nat (mkConst ``Bool)) (mkConst ``true) (mkLambda `k .default nat (mkLambda `r .default (mkConst ``Bool) (mkApp2 (mkConst ``and) (.bvar 0) (mkConst ``true)))) (lit 700)) b
+/-- A closed `Bool` compared with `true`, whatever comes of it. -/
+def asked (b : Expr) (turned : Bool) : Step :=
+  let (x, y) := (slowly b, mkConst ``true)
+  if turned then equal (mkApp2 (mkConst ``skipB) y (lit 0)) (mkApp2 (mkConst ``skipB) x (lit 0)) else equal (mkApp2 (mkConst ``skipB) x (lit 0)) (mkApp2 (mkConst ``skipB) y (lit 0))
 /-- A recursion on `e`, `gQ` if `e` is a number: its major premise is brought to `whnf`. -/
 def recursion (e : Expr) := mkAppN (mkConst ``Nat.rec [1]) #[constant nat, gQ, constant (constant gQ), e]
 
@@ -223,9 +241,15 @@ def led (e : Expr) : M Expr := do
   | _ => return .app (mkConst `field1) (← pick [lit 0, lit 1])
 
 /-- One question of a history, about numbers and functions of the case's; `k`: its cast's equation; `two`: two
-applications of one definition, to its sides. -/
-def question (k : Nat) (ns fs : List Expr) (two : Expr × Expr) : M Step := do
-  match ← below 16 with
+applications of one definition, to its sides. `long`: also a closed `Bool` that computes for long. -/
+def question (long : Bool) (k : Nat) (ns fs : List Expr) (two : Expr × Expr) : M Step := do
+  match ← below (if long then 24 else 16) with
+  | 16 | 17 | 18 => return asked (mkApp2 (mkConst ``Nat.beq) (← use ns) (lit 0)) ((← below 2) == 0)
+  | 19 => return asked (mkApp2 (mkConst ``Nat.beq) (← use ns) (← use ns)) ((← below 2) == 0)
+  | 20 => return asked (mkApp2 (mkConst ``Nat.ble) (← use ns) (← use ns)) ((← below 2) == 0)
+  | 21 => return asked (mkApp2 (mkConst ``Nat.beq) (plus (← use ns)) (lit 1)) ((← below 2) == 0)
+  | 22 => return asked (mkApp2 (mkConst ``Nat.beq) (.app (← use fs) (← use ns)) (← use ns)) ((← below 2) == 0)
+  | 23 => return asked (mkAppN (mkConst ``Eq.rec [1, 1]) #[nat, ← use ns, mkLambda `y .default nat (mkLambda `h .default (eqn (← use ns) (.bvar 0)) (mkConst ``Bool)), mkConst ``true, ← use ns, refl (← use ns)]) ((← below 2) == 0)
   | 0 | 1 | 2 => return learn k
   | 3 => return learn (1 - k)
   | 4 => return compared `skipFuns (t k) (s k)
@@ -238,8 +262,10 @@ def question (k : Nat) (ns fs : List Expr) (two : Expr × Expr) : M Step := do
   | 14 => return compared ``skipNat two.1 two.2
   | _ => return compared ``skipNat two.2 two.1
 
+/-- A field of the pair that's cast along `h : a = b`. -/
+def castPair (d i k : Nat) (a b : Nat → Expr) (h : Name) : Expr := .proj ``S i (mkApp3 (mkConst (.num `s2 d)) (a k) (b k) (mkConst (.num h k)))
 /-- The variable the whole theorem is under, a `let`'s, if any; the history; the last questions. -/
-def case : M (Option (Expr × Expr) × List Step × List Step) := do
+def case (long : Bool) : M (Option (Expr × Expr) × List Step × List Step) := do
   let x := var `x
   let k ← below 2
   let cast := castFuns k nat gQ
@@ -257,7 +283,12 @@ def case : M (Option (Expr × Expr) × List Step × List Step) := do
     | 0 | 1 => pure (some (nat, ← pick tower), [x])
     | 2 => pure (some (mkConst ``S, castFuns k (mkConst ``S) (mkApp2 (mkConst ``S.mk) (← pick tower) (← num 1 []))), [.proj ``S 0 x, .proj ``S 1 x])
     | _ => pure (none, [])
-  let ns := vs ++ tower
+  let its ← if long then
+      let d ← below 3
+      let i ← below 2
+      pure [castPair d i k s s `ss, castPair d i k s t `st, castPair d i k t t `tt, castPair d i k t s `ts]
+    else pure []
+  let ns := vs ++ tower ++ its ++ its
   let others := [gQ, gx, A 0, field 0 (mkConst ``ax), ← num 3 vs, ← num 2 vs]
   -- A function that a cast is inside of, one it is found equal to, and that one's expansion written out.
   let h := mkConst ``fn
@@ -274,7 +305,10 @@ def case : M (Option (Expr × Expr) × List Step × List Step) := do
       | true, 0 | true, 1 => pure (compared ``skipFn f h)
       | true, 2 => pure (compared ``skipNat (plus (A k)) (lit 0))
       | false, 0 => pure (compared ``skipNat (plus ns.head!) (lit 0))
-      | _, _ => question k (ns ++ ns ++ others) fs two
+      | _, 3 | _, 4 =>
+        if long then pure (asked (mkApp2 (mkConst ``Nat.beq) (← use (ns ++ tower)) (lit 0)) ((← below 2) == 0))
+        else question long k (ns ++ ns ++ others) fs two
+      | _, _ => question long k (ns ++ ns ++ others) fs two
     history := q :: history
   -- before all others (the first question is asked first): the head of the tower compared as it stands
   if ofForms then history := history ++ [compared ``skipNat tower.head! (lit 0)]
@@ -288,15 +322,19 @@ def case : M (Option (Expr × Expr) × List Step × List Step) := do
   let last := [equal ns.head! gx, equal (ns.getD 1 e) gx, equal gx e, number,
     equal e (← pick [lit 0, field 0 (mkConst ``ax), .app (mkConst ``useP) (mkConst ``oth)]), equal (← use (ns ++ others)) (← use (ns ++ others)),
     equalFns f fs[2]!, equalFns g (← use fs), equal two.1 two.2, equal two.2 two.1]
-  return (bound, history, last)
+  let ofPairs := match its with
+    | [ss, st, tt, ts] => [equal ss st, equal st ss, equal tt ts, equal ts tt, equal ss ts, equal tt st, equal st tt, equal st ts]
+    | _ => []
+  return (bound, history, last ++ ofPairs)
 
 run_meta do
   let env ← getEnv
   let num (n : String) (d : Nat) : IO Nat := return ((← IO.getEnv n).bind (·.toNat?)).getD d
   let first ← num "KERNEL_FUZZ_SEED" 1
   let count ← num "KERNEL_FUZZ_COUNT" 200
+  let long := (← IO.getEnv "KERNEL_FUZZ_LONG").isSome
   for i in [first : first + count] do
-    let (bound, history, last) := (case.run { s := UInt64.ofNat (i * 2 + 1) * 0x9E3779B97F4A7C15 }).1
+    let (bound, history, last) := ((case long).run { s := UInt64.ofNat (i * 2 + 1) * 0x9E3779B97F4A7C15 }).1
     let close (e : Expr) : Expr := match bound with
       | some (type, v) => letE `x type v e
       | none => e

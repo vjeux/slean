@@ -340,6 +340,55 @@ pub unsafe fn string_is_text(o: b_lean_obj_arg) {
     unsafe { string_marks(o) }.fetch_and(!STRING_MAY_BE_NO_TEXT, Ordering::Relaxed);
 }
 
+/// What the header of the string `o` says of the string itself: all marks but [`STRING_IS_A_FILES`], which two strings that are the same needn't have both.
+///
+/// # Safety
+/// `o` is a live string object.
+pub unsafe fn string_own_marks(o: b_lean_obj_arg) -> u8 {
+    // SAFETY: the function's contract.
+    unsafe { string_marks(o) }.load(Ordering::Relaxed) & !STRING_IS_A_FILES
+}
+
+/// spec 043 FR20: the string `o` is the text of a file whose commands' reads are noted: it says so from now on ([`STRING_IS_A_FILES`]). Whether it can: a persistent one may lie
+/// in memory that can't be written.
+///
+/// # Safety
+/// `o` is a live string object.
+pub unsafe fn string_mark_a_files(o: b_lean_obj_arg) -> bool {
+    // SAFETY: the function's contract. Whoever reads the byte at the same time asks for another mark.
+    unsafe {
+        // (once: other threads have it from the first command on)
+        let has = string_is_marked_a_files(o);
+        let can = has || !lean_is_persistent(o);
+        if can && !has {
+            string_marks(o).fetch_or(STRING_IS_A_FILES, Ordering::Relaxed);
+        }
+        can
+    }
+}
+
+/// `copy` is a copy of the string `o`, made by a function that copies an object whatever it is: it has each mark that `o` has but the linear one. (Nobody was told that somebody read the
+/// file's text, so the copy is as good as that.)
+///
+/// # Safety
+/// `o` is a live string object, and `copy` one that nothing else holds.
+pub unsafe fn string_marks_go_along(o: b_lean_obj_arg, copy: u_lean_obj_arg) {
+    // SAFETY: the function's contract.
+    unsafe {
+        let marks = string_marks(o).load(Ordering::Relaxed);
+        (*copy).m_other |= marks & (STRING_MAY_BE_NO_TEXT | STRING_IS_A_FILES);
+    }
+}
+
+/// Whether it does.
+///
+/// # Safety
+/// `o` is a live string object.
+pub unsafe fn string_is_marked_a_files(o: b_lean_obj_arg) -> bool {
+    // SAFETY: the function's contract.
+    unsafe { string_marks(o) }.load(Ordering::Relaxed) & STRING_IS_A_FILES != 0
+}
+
 /// # Safety
 /// `s` is an owned string object; returns an exclusive one (`s` itself or a copy).
 #[inline(always)]

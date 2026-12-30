@@ -11,8 +11,12 @@
 #![forbid(unsafe_code)]
 
 use crate::core::rt::names::name;
+use crate::doc::elab::doc_string::arg;
+use crate::elab::linter::unused_variables_startup::kind_is as is_of_kind;
 use crate::elab::print::cat;
-use lean_obj::{LArray, LString, Obj, Value};
+use crate::elab_decl::util::text as s;
+use crate::parser::safe::view::matches_null;
+use lean_obj::{LArray, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax, SyntaxView};
 use lean_types::lean::elab::quotation::precheck::ContextApi;
 use lean_types::lean::exception::Exception;
@@ -23,10 +27,6 @@ use lean_types::prelude::*;
 use slean_rt::containers::{TreeMapExt as _, TreeSetExt as _};
 
 type R<T> = Result<T, Exception>;
-
-fn s(text: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(text))
-}
 
 lean_obj::import! {
     /// `expandMacro? stx` as a `MacroM` action.
@@ -73,7 +73,7 @@ fn with_ref<T>(
 }
 
 /// `throwUnsupportedSyntax`.
-fn unsupported<T>() -> R<T> {
+pub(crate) fn unsupported<T>() -> R<T> {
     Err(crate::elab::exception::unsupported_syntax_exception())
 }
 
@@ -373,15 +373,6 @@ pub fn precheck_ident(m: &mut PrecheckM<'_>, stx: &Syntax) -> R<()> {
     crate::elab::port_util::throw_error(m, msg)
 }
 
-/// `stx[i]`.
-fn arg(stx: &Syntax, i: usize) -> Syntax {
-    slean_init::core_data::init::prelude::syntax_get_arg(stx, &lean_obj::Nat::small(i))
-}
-
-fn is_of_kind(stx: &Syntax, k: &[&str]) -> bool {
-    slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), &name(k))
-}
-
 /// `precheckApp`: `$f $args*`: the function and every argument (a named argument's value; `..`
 /// skipped).
 pub fn precheck_app(m: &mut PrecheckM<'_>, stx: &Syntax) -> R<()> {
@@ -400,10 +391,6 @@ pub fn precheck_app(m: &mut PrecheckM<'_>, stx: &Syntax) -> R<()> {
         }
     }
     Ok(())
-}
-
-fn matches_null(stx: &Syntax, n: usize) -> bool {
-    slean_init::core_data::init::prelude::syntax_matches_null(stx.clone(), &lean_obj::Nat::small(n))
 }
 
 /// `precheckTypeAscription`: `($e : $type)` (both) or `($e :)`.

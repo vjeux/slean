@@ -1054,27 +1054,6 @@ pub mod exports {
         Ok(lean_types::Prod::new(lean_obj::LArray::from_vec(res), e))
     }
 
-    pub fn instantiate_mvars_profiling(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
-        super::instantiate_mvars_profiling(m, e)
-    }
-
-    pub fn pp_context_run_core_m(
-        pp: lean_types::lean::data::pp_context::PPContext,
-        x: lean_obj::Obj,
-    ) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-        super::pp_context_run_core_m(&pp, x)
-    }
-    pub fn pp_context_run_meta_m(
-        pp: lean_types::lean::data::pp_context::PPContext,
-        x: lean_obj::Obj,
-    ) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-        super::pp_context_run_meta_m(&pp, x)
-    }
-
-    pub fn fvar_id_has_forward_deps(m: &mut MetaM<'_>, fvar_id: FVarId) -> MetaResult<bool> {
-        super::fvar_id_has_forward_deps(m, &fvar_id)
-    }
-
     #[lean_obj::lean_export("Lean.Meta.getPPContext", boxed)]
     pub fn get_pp_context(
         m: &mut MetaM<'_>,
@@ -1103,17 +1082,6 @@ pub mod exports {
     ) -> MetaResult<()> {
         super::set_inline_attribute(m, decl_name, kind as u8)
     }
-    pub fn eta_expand(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
-        super::eta_expand(m, e)
-    }
-
-    pub fn fvar_id_throw_unknown(
-        c: &mut crate::core::rt::core_m::CoreM<'_>,
-        id: lean_types::lean::expr::FVarId,
-    ) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
-        super::fvar_id_throw_unknown(c, &id)
-    }
-
     pub fn throw_is_def_eq_stuck_obj(_m: &mut MetaM<'_>) -> MetaResult<lean_obj::Obj> {
         super::throw_is_def_eq_stuck()
     }
@@ -1141,9 +1109,6 @@ pub mod exports {
         super::add_zeta_delta_fvar_id(m, fvar_id);
         Ok(())
     }
-    pub fn get_fvar_from_user_name(m: &mut MetaM<'_>, user_name: Name) -> MetaResult<Expr> {
-        super::get_fvar_from_user_name(m, &user_name)
-    }
     #[lean_obj::lean_export("Lean.Meta.instantiateForall", boxed)]
     pub fn instantiate_forall(m: &mut MetaM<'_>, e: Expr, ps: &LArray<Expr>) -> MetaResult<Expr> {
         let ps: Vec<Expr> = ps.iter().cloned().collect();
@@ -1152,15 +1117,6 @@ pub mod exports {
     pub fn instantiate_lambda(m: &mut MetaM<'_>, e: Expr, ps: &LArray<Expr>) -> MetaResult<Expr> {
         let ps: Vec<Expr> = ps.iter().cloned().collect();
         super::instantiate_lambda_aux(m, &ps, 0, e)
-    }
-    pub fn mk_fun_unit(m: &mut MetaM<'_>, a: Expr) -> MetaResult<Expr> {
-        super::mk_fun_unit(m, a)
-    }
-    pub fn is_inductive_predicate_val(
-        m: &mut MetaM<'_>,
-        ind_val: InductiveVal,
-    ) -> MetaResult<bool> {
-        super::is_inductive_predicate_val(m, &ind_val)
     }
     pub fn is_inductive_predicate_q(
         m: &mut MetaM<'_>,
@@ -1182,11 +1138,5 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Meta.getParamNames", boxed)]
     pub fn get_param_names(m: &mut MetaM<'_>, decl_name: Name) -> MetaResult<LArray<Name>> {
         Ok(LArray::from_vec(super::get_param_names(m, &decl_name)?))
-    }
-    pub fn is_def_eq(m: &mut MetaM<'_>, t: Expr, s: Expr) -> MetaResult<bool> {
-        crate::meta::meta_basic::is_expr_def_eq(m, t, s)
-    }
-    pub fn is_def_eq_guarded(m: &mut MetaM<'_>, t: Expr, s: Expr) -> MetaResult<bool> {
-        crate::meta::meta_basic::is_expr_def_eq_guarded(m, t, s)
     }
 }

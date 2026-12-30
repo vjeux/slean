@@ -16,6 +16,7 @@ use crate::tactic::meta::tactic::assumption::find_local_decl_with_type;
 use crate::tactic::meta::tactic::cases::{cases, match_const_induct};
 use crate::tactic::meta::tactic::util::{check_not_assigned, get_type, throw_tactic_ex};
 use crate::tactic::names;
+use crate::tactic::names::dotted;
 use lean_obj::closure::Closure;
 use lean_obj::{LeanStatic, Obj, Value};
 use lean_types::init::prelude::Name;
@@ -30,12 +31,6 @@ static NAME_FALSE_ELIM: LeanStatic<Name> = LeanStatic::new();
 static NAME_FALSE: LeanStatic<Name> = LeanStatic::new();
 static NAME_OF_DECIDE_EQ_FALSE: LeanStatic<Name> = LeanStatic::new();
 static TRACE_CONTRADICTION: LeanStatic<Name> = LeanStatic::new();
-
-fn dotted(parts: &[&str]) -> Name {
-    parts.iter().fold(names::anonymous(), |n, s| {
-        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
-    })
-}
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {
@@ -176,7 +171,7 @@ fn is_eq_or_heq(e: &Expr) -> bool {
 }
 
 /// `isGenDiseq e` (private): `Simp.isEqnThmHypothesis e`.
-fn is_gen_diseq(e: &Expr) -> bool {
+pub(crate) fn is_gen_diseq(e: &Expr) -> bool {
     crate::simp::rewrite::is_eqn_thm_hypothesis(e)
 }
 
@@ -477,11 +472,6 @@ pub mod exports {
         let r = super::elim_empty(m.inner_mut(), &mut fuel, &mvar_id, &fvar_id);
         m.state().set(lean_obj::Nat::from_u64(fuel as u64));
         r
-    }
-
-    /// `isGenDiseq e`.
-    pub fn is_gen_diseq(e: &Expr) -> bool {
-        super::is_gen_diseq(e)
     }
 
     /// `processGenDiseq mvarId localDecl`.

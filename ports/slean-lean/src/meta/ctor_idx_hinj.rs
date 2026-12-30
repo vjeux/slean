@@ -212,11 +212,3 @@ pub fn mk_ctor_idx_hinj_theorem_name_for(ind_name: &Name) -> Name {
     let ctor_idx = Name::str(ind_name.clone(), lean_obj::LString::new("ctorIdx"));
     Name::str(ctor_idx, lean_obj::LString::new("hinj"))
 }
-
-pub mod exports {
-
-    pub fn mk_ctor_idx_hinj_theorem_name_for(ind_name: Name) -> Name {
-        super::mk_ctor_idx_hinj_theorem_name_for(&ind_name)
-    }
-    use super::*;
-}

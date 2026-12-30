@@ -704,7 +704,7 @@ fn mk_size_of_aux_lemma_proof_mk_size_of(
             ),
             ys,
         );
-        if crate::meta::check::exports::is_type_correct(m, candidate.clone())? {
+        if crate::meta::check::is_type_correct(m, &candidate)? {
             return Ok(candidate);
         }
     }

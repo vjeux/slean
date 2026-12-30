@@ -22,6 +22,7 @@ use crate::tactic::meta::tactic::revert::revert;
 use crate::tactic::meta::tactic::subst::subst_eq;
 use crate::tactic::meta::tactic::util::{get_tag, throw_error};
 use crate::tactic::names;
+use crate::tactic::names::dotted;
 use crate::tactic::runtime::{TacticOps, TacticResult};
 use crate::tactic::syntax;
 use lean_obj::{LArray, LeanStatic};
@@ -56,12 +57,6 @@ static KIND_RINTRO_BINDER: LeanStatic<Name> = LeanStatic::new();
 static KIND_RCASES: LeanStatic<Name> = LeanStatic::new();
 static KIND_OBTAIN: LeanStatic<Name> = LeanStatic::new();
 static KIND_RINTRO: LeanStatic<Name> = LeanStatic::new();
-
-fn dotted(parts: &[&str]) -> Name {
-    parts.iter().fold(names::anonymous(), |n, s| {
-        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
-    })
-}
 
 fn tactic_kind(parts: &[&str]) -> Name {
     let mut all = vec!["Lean", "Parser", "Tactic"];
@@ -160,7 +155,7 @@ fn synthesize_no_postponing(t: &mut TermM<'_>) -> MetaResult<()> {
     crate::elab::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(t, false).map(drop)
 }
 
-fn fvar_of(e: &Expr) -> Option<FVarId> {
+pub(crate) fn fvar_of(e: &Expr) -> Option<FVarId> {
     match e.view() {
         ExprView::Fvar { fvar_id } => Some(fvar_id.clone()),
         _ => None,

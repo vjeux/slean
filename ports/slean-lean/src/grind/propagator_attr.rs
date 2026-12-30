@@ -78,7 +78,7 @@ pub fn register_builtin_downward_propagator(decl_name: Name, proc_: Obj) -> Resu
 }
 
 /// `withRef ref x` at `MetaM`: `x` with Core's reference at `ref` when it has a position.
-fn with_ref<R>(m: &mut MetaM<'_>, r: &Syntax, f: impl FnOnce(&mut MetaM<'_>) -> R) -> R {
+pub(crate) fn with_ref<R>(m: &mut MetaM<'_>, r: &Syntax, f: impl FnOnce(&mut MetaM<'_>) -> R) -> R {
     use lean_types::lean::core_m::ContextApi as _;
     let core_ctx = m.inner().ctx().clone();
     let new_ref = slean_init::core_data::init::prelude::replace_ref(r, core_ctx.r#ref());

@@ -7,6 +7,7 @@
 #![forbid(unsafe_code)]
 
 use crate::core::rt::names::name;
+use crate::elab::linter::info_util::to_lean_option;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, NameView, SourceInfoView, Syntax, SyntaxView};
 use lean_types::lean::data::options::Options;
@@ -339,13 +340,6 @@ fn collect_macro_expansions_go(
             }
         },
         _ => None,
-    }
-}
-
-fn to_lean_option<T: Value>(o: Option<T>) -> lean_types::Option<T> {
-    match o {
-        Some(v) => lean_types::Option::some(v),
-        None => lean_types::Option::none(),
     }
 }
 
@@ -854,13 +848,15 @@ pub fn run(
         return Ok(());
     }
     // every alias resolved to its base
+    // order: each key by itself
     let aliases: HashMap<FVarId, FVarId> = s
         .fvar_aliases()
-        .fold(HashMap::from_obj(raw_empty()), |acc, id, base| {
+        .fold_in_any_order(HashMap::from_obj(raw_empty()), |acc, id, base| {
             acc.insert(id.clone(), follow_aliases(s.fvar_aliases(), base.clone()))
         });
     let canon = |id: &FVarId| aliases.get(id).cloned().unwrap_or_else(|| id.clone());
-    let uses0 = aliases.fold(s.fvar_uses().clone(), |uses, id, base| {
+    // order: a set; what's put in has no other name, so nobody asks for it here
+    let uses0 = aliases.fold_in_any_order(s.fvar_uses().clone(), |uses, id, base| {
         if uses.contains(id) {
             uses.insert(base.clone())
         } else {
@@ -955,7 +951,8 @@ pub fn run(
         if !initialized {
             visit_assignments(&fvar_uses, s.assignments());
             fvar_uses.modify(|uses| {
-                let arr: Vec<FVarId> = uses.fold(Vec::new(), |mut v, id| {
+                // order: a set again
+                let arr: Vec<FVarId> = uses.fold_in_any_order(Vec::new(), |mut v, id| {
                     v.push(canon(id));
                     v
                 });

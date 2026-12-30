@@ -49,9 +49,10 @@ pub fn mk_key(m: &mut MetaM<'_>, e: &Expr, simp: bool) -> MetaResult<LArray<Key>
         })();
         r.map(|k| k.into_obj()).map_err(|e| e.into_obj())
     });
-    ::lean_obj::retype_result(
-        crate::simp::simp_theorems::exports::with_simp_global_config(m, x.into_obj()),
-    )
+    ::lean_obj::retype_result(crate::simp::simp_theorems::with_simp_global_config_closure(
+        m,
+        x.into_obj(),
+    ))
 }
 
 /// `getType t`: the type of the local or global constant `t` names, else of the term `t`.

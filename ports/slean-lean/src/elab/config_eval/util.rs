@@ -204,8 +204,7 @@ fn go(
             class_name.clone(),
             LArray::from_vec(vec![ty.clone()]),
         )?;
-        let insts =
-            crate::meta::synth_instance::exports::get_instances(m.inner_mut(), cls.clone())?;
+        let insts = crate::meta::arena::get_instances(m.inner_mut(), &cls)?;
         {
             let (c, n) = (cls.clone(), insts.len());
             crate::core::rt::trace::trace(m, &trace_cls(), || m!("num insts for `", c, "`: ", n))?;

@@ -19,9 +19,7 @@ use lean_types::lean::meta::tactic::grind::extension::{
     EMatchTheorem, EMatchTheoremKind, EMatchTheoremKindView,
 };
 use lean_types::lean::meta::tactic::grind::theorems::{Origin, OriginView};
-use lean_types::lean::meta::tactic::grind::types::{
-    ActionResult, ActionResultView, Goal, SavedState,
-};
+use lean_types::lean::meta::tactic::grind::types::{ActionResult, ActionResultView, Goal};
 use lean_types::lean_std::data::hash_map::basic::HashMap as LeanHashMap;
 use lean_types::monad::{CoreM, GrindM, MetaM};
 use lean_types::prelude::*;
@@ -426,9 +424,6 @@ fn call(m: &mut GrindM<'_>, k: Obj, goal: Goal) -> Res<ActionResult> {
         .map_err(Exception::from_obj)?;
     Ok(ActionResult::from_obj(r))
 }
-
-#[allow(dead_code)]
-fn _saved(_: SavedState) {}
 
 /// `throwError msg` in `CoreM`.
 fn throw_core<T>(m: &mut CoreM<'_>, msg: lean_types::lean::message::MessageData) -> Res<T> {

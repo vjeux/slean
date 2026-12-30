@@ -1050,6 +1050,7 @@ pub(crate) fn desks_know_the_runtime() {
     );
     desks::as_one_leaves(a_desk_leaves);
     desks::as_one_lets_go(a_desk_lets_go);
+    desks::knows_what_tasks_leave(crate::task::workers_left);
 }
 
 /// Whether a session is bound to the calling thread.

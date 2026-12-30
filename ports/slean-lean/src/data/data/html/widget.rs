@@ -27,10 +27,10 @@ pub fn to_message_data(h: Html) -> MessageData {
         crate::meta::hint::json_field("html", Json::str(s.clone())),
     ]));
     crate::meta::hint::widget_message(
-        crate::meta::hint::mk_name(&["Lean", "Html", "htmlWidget"]),
+        crate::data::names::name_fresh(&["Lean", "Html", "htmlWidget"]),
         &lean_consts::c_l_lean_html_htmlwidget(),
         json,
-        crate::meta::hint::of_text(s),
+        crate::parser::safe::extension::msg_of_string(s),
     )
 }
 

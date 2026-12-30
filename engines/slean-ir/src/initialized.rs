@@ -3,10 +3,10 @@
 //! imports it again. So each value is kept with the build of the constant's module, and with the initializer that gave it: an
 //! import that has another one runs that, and each environment reads what its own build's gave.
 
-use crate::abi;
 use crate::code::{Code, FnId, FxMap, FxSet, HERE, World, has_all_of, intern, name_of};
 use crate::interp::Env;
 use crate::name::{Name, Owner};
+use crate::own;
 use crate::types::Decl;
 use slean_base::sync::{Mutex, OnceLock, RwLock};
 use slean_rt_core::init_did::Did;
@@ -29,8 +29,6 @@ pub trait Builds: Send + Sync {
 
 /// An initializer that ran.
 struct Ran {
-    /// The session it ran in (spec 044 FR5): 0 outside any.
-    session: u64,
     /// The world that the constant's module had there.
     world: World,
     by: Name,
@@ -42,10 +40,16 @@ struct Ran {
     known: Mutex<FxMap<World, bool>>,
 }
 
-/// Every initializer that ran, by the constant that it's for, whose name says its module ([`Env::whose`]): the last one last.
-fn ran() -> &'static RwLock<FxMap<FnId, Vec<Arc<Ran>>>> {
-    static R: OnceLock<RwLock<FxMap<FnId, Vec<Arc<Ran>>>>> = OnceLock::new();
-    R.get_or_init(Default::default)
+/// The initializers that ran in a session (spec 044 FR5), or outside any, by the constant that each is for, whose name says its module ([`Env::whose`]): the last one last. Nothing where
+/// none did, which costs whoever asks no lock.
+#[derive(Default)]
+pub(crate) struct Its(OnceLock<RwLock<FxMap<FnId, Vec<Arc<Ran>>>>>);
+
+impl Its {
+    /// Those that ran for the constant whose name is `whose`, if any did.
+    fn of(&self, whose: FnId) -> Option<Vec<Arc<Ran>>> {
+        self.0.get()?.read().unwrap().get(&whose).cloned()
+    }
 }
 
 /// The constant `code` of an environment, as its module declares it there.
@@ -77,16 +81,7 @@ impl<'a> Constant<'a> {
 
     /// The initializers that ran for it in the bound session, or, when none did, outside any.
     fn ran(&self) -> Vec<Arc<Ran>> {
-        let all = ran().read().unwrap();
-        let Some(all) = all.get(&self.whose) else {
-            return Vec::new();
-        };
-        let of = |session: u64| all.iter().filter(move |r| r.session == session).cloned();
-        let bound: Vec<_> = of(abi::session_id()).collect();
-        match bound.is_empty() {
-            true => of(0).collect(),
-            false => bound,
-        }
+        own::find(|own| own.ran.of(self.whose)).unwrap_or_default()
     }
 
     /// Whether `r` is what initializes it here: in the same build of its module, or one whose initializer for it is the same
@@ -181,9 +176,8 @@ fn without_names(d: &Decl) -> (Decl, Vec<Name>) {
 
 /// The value of the constant `code` in `env`, `Err` with why it has none; `None` when no initializer ran for it.
 pub(crate) fn given(env: &dyn Env, code: &Code) -> Option<Result<usize, String>> {
-    if ran().read().unwrap().is_empty() {
-        return None;
-    }
+    // (where none ran for anything, nobody asks whose this one is)
+    own::find(|own| own.ran.0.get().map(|_| ()))?;
     let c = Constant::of(env, code)?;
     let ran = c.ran();
     if let Some(its) = ran.iter().find(|r| c.has(r)) {
@@ -240,7 +234,6 @@ pub(crate) fn note(env: &dyn Env, code: &Code, by: &Name, gave: Result<usize, St
         return;
     }
     let r = Ran {
-        session: abi::session_id(),
         world: code.world,
         by: by.plain(),
         builds,
@@ -248,30 +241,23 @@ pub(crate) fn note(env: &dyn Env, code: &Code, by: &Name, gave: Result<usize, St
         did,
         known: Default::default(),
     };
-    let mut ran = ran().write().unwrap();
-    let of = ran.entry(c.whose).or_default();
-    if let Some(failed) = its {
-        of.retain(|r| !Arc::ptr_eq(r, failed));
-    }
-    of.push(Arc::new(r));
-}
-
-/// Forgets what ran in the session `session`, which has ended.
-pub(crate) fn forget_session(session: u64) {
-    let mut ended = Vec::new();
-    let mut ran = ran().write().unwrap();
-    ran.retain(|_, of| {
-        ended.extend(of.extract_if(.., |r| r.session == session));
-        !of.is_empty()
+    own::with(|own| {
+        let mut ran = own.ran.0.get_or_init(Default::default).write().unwrap();
+        let of = ran.entry(c.whose).or_default();
+        // (one that failed outside any session stays there)
+        if let Some(failed) = its {
+            of.retain(|r| !Arc::ptr_eq(r, failed));
+        }
+        of.push(Arc::new(r));
     });
-    // (what they hold of the session's environment is freed once the table isn't locked any more)
-    drop(ran);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::abi;
     use crate::code::{ReadFrom, SeenModule, compile, worlds};
+    use crate::interp::{forget_session, session_stub_tests::bind};
     use crate::types::{Arg, DeclInfo, Expr, FnBody, Instr, IrType, LitVal, Nat, Terminal};
 
     /// A module in the build `nth`: its functions, without parameters, each with what it returns; and which of them
@@ -585,6 +571,69 @@ mod tests {
         shared(1).ran(Ok(1), Did::default());
         assert_eq!(shared(1).given(), Ok(1));
         is_changed(&shared(2));
+    }
+
+    /// spec 044 FR5, FR59: a session has what its own initializers gave, else what those gave that ran outside any, and never another one's. What it had goes with it, and what's outside
+    /// stays as it is, whatever a session does.
+    #[test]
+    fn each_session_has_what_its_own_initializers_gave() {
+        let m = imports([module("InSessions", 1).constant("c", "mk", number(1))]);
+        let none_ran = || Err("none ran".to_string());
+        let failed = |why: &str| Err(format!("its initializer failed: {why}"));
+        let in_session = |s: u64| {
+            bind(s);
+            let found = (m.given(), m.has_run());
+            bind(0);
+            found
+        };
+        let ran_in = |s: u64, gave| {
+            bind(s);
+            m.ran(gave, Did::default());
+            bind(0);
+        };
+        ran_in(901, Ok(1));
+        assert_eq!(in_session(901), (Ok(1), InitRan::Its));
+        assert_eq!(in_session(902), (none_ran(), none()));
+        assert_eq!(in_session(0), (none_ran(), none()));
+        ran_in(902, Ok(2));
+        ran_in(0, Err("no such file"));
+        assert_eq!([901, 902].map(|s| in_session(s).0), [Ok(1), Ok(2)]);
+        assert_eq!(in_session(903), (failed("no such file"), InitRan::Its));
+        // (one that comes to a value where the one outside had failed)
+        ran_in(903, Ok(3));
+        assert_eq!(in_session(903).0, Ok(3));
+        assert_eq!(in_session(0).0, failed("no such file"));
+        forget_session(901);
+        assert_eq!(in_session(901).0, failed("no such file"));
+        ran_in(0, Ok(4));
+        let all = [901, 902, 903, 904, 0].map(|s| in_session(s).0);
+        assert_eq!(all, [Ok(4), Ok(2), Ok(3), Ok(4), Ok(4)]);
+        for s in 901..=904 {
+            forget_session(s);
+        }
+    }
+
+    /// spec 044 FR59: whoever is at what one session has holds up nobody who works for another one. (With one table for all this stands still.)
+    #[test]
+    fn who_notes_for_one_session_holds_up_nobody_of_another() {
+        let m = imports([module("BesideOthers", 1).constant("c", "mk", number(1))]);
+        bind(921);
+        m.ran(Ok(1), Did::default());
+        bind(0);
+        let one = own::of(921);
+        let locked = one.ran.0.get().expect("one ran").write().unwrap();
+        let (says, told) = std::sync::mpsc::channel();
+        slean_base::thread::spawn(move || {
+            bind(922);
+            m.ran(Ok(2), Did::default());
+            let _ = says.send(m.given());
+        });
+        let said = told.recv_timeout(std::time::Duration::from_secs(60));
+        assert_eq!(said, Ok(Ok(2)));
+        drop(locked);
+        for s in [921, 922] {
+            forget_session(s);
+        }
     }
 
     /// spec 015 FR101: where an edit is undone, the first value is the constant's again; but not one that was registered,

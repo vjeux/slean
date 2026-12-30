@@ -4,6 +4,7 @@
 //! constant rows and their names' rows: [`crate::merge`] builds it, the compact encoding leaves
 //! it out and its unpack builds it again (FR52), both with [`index_bytes`].
 
+use crate::adapter::PartInfo;
 use crate::format::*;
 use crate::raw::{Error, Pack};
 use crate::tables::number;
@@ -11,6 +12,8 @@ use crate::terms::TermTables;
 use crate::write::Section;
 use slean_base::code_exts::CodeExt;
 use slean_term::NameNode;
+use std::cmp::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
 /// An index entry: a name's hash (u64), then the row (u32).
 const ENTRY: usize = 12;
@@ -185,6 +188,32 @@ impl<'a> Index<'a> {
     }
 }
 
+/// Says each function of a part's `entries` to `its`, an array of (extension name, its entries) pairs: its name, and the value that it is.
+fn each_function(
+    entries: u32,
+    fields: &dyn Fn(u32) -> Result<Vec<Ref>, Error>,
+    is_decl_map: &dyn Fn(u32) -> bool,
+    its: &mut dyn FnMut(u32, u32) -> Result<(), Error>,
+) -> Result<(), Error> {
+    for pair in fields(entries)? {
+        let Ref::Value(pair) = pair else { continue };
+        let p = fields(pair)?;
+        let (Some(Ref::Name(ext)), Some(Ref::Value(decls))) = (p.first(), p.get(1)) else {
+            continue;
+        };
+        if !is_decl_map(*ext) {
+            continue;
+        }
+        for d in fields(*decls)? {
+            let Ref::Value(d) = d else { continue };
+            if let Some(Ref::Name(n)) = fields(d)?.first() {
+                its(*n, d)?;
+            }
+        }
+    }
+    Ok(())
+}
+
 /// The IRINDEX section's bytes: the IR declarations of a pack's IR parts (the entries of
 /// `Lean.IR.declMapExt` in each part of level [`Level::Ir`] or later; a declaration is a value row
 /// whose first field is its name), as a count (u32) then `(hash, value row)` entries sorted by
@@ -198,23 +227,10 @@ pub fn ir_index_bytes(
 ) -> Result<Vec<u8>, Error> {
     let mut v: Vec<(u64, u32)> = Vec::new();
     for entries in ir_entries {
-        // `entries`: an array of (extension name, its entries) pairs.
-        for pair in fields(entries)? {
-            let Ref::Value(pair) = pair else { continue };
-            let p = fields(pair)?;
-            let (Some(Ref::Name(ext)), Some(Ref::Value(decls))) = (p.first(), p.get(1)) else {
-                continue;
-            };
-            if !is_decl_map(*ext) {
-                continue;
-            }
-            for d in fields(*decls)? {
-                let Ref::Value(d) = d else { continue };
-                if let Some(Ref::Name(n)) = fields(d)?.first() {
-                    v.push((hash(*n)?, d));
-                }
-            }
-        }
+        each_function(entries, fields, is_decl_map, &mut |name, row| {
+            v.push((hash(name)?, row));
+            Ok(())
+        })?;
     }
     v.sort_unstable();
     v.dedup();
@@ -253,14 +269,119 @@ impl<'a> IrIndex<'a> {
     }
 }
 
+/// Entry `i` of an index's table: the hash, and the row.
+fn entry(table: &[u8], i: usize) -> (u64, u32) {
+    let e = &table[i * ENTRY..(i + 1) * ENTRY];
+    let hash = u64::from_le_bytes(e[..8].try_into().expect("8 bytes"));
+    (hash, u32_at(e, 8))
+}
+
+/// Whether each entry of `table` is behind the one before it, so that a search finds it and none is there twice, and `is` it one that belongs there: its hash, and its row.
+fn is_in_order(
+    table: &[u8],
+    is: impl Fn(u64, u32) -> Result<bool, Error> + Sync,
+) -> Result<bool, Error> {
+    crate::terms::all_rows(table.len() / ENTRY, |i| {
+        let its = entry(table, i);
+        let is_behind = i
+            .checked_sub(1)
+            .is_none_or(|before| entry(table, before) < its);
+        Ok(is_behind && is(its.0, its.1)?)
+    })
+}
+
+/// spec 014 FR90: an error unless `pack` finds its modules, its constants and its functions by their names, each of them and no other: a name by the hash that it has, those by the pack's
+/// indexes, and a constant's module by what its row says. An import and the interpreter go by these, and who checks a pack goes by its tables.
+pub fn agree(pack: &Pack) -> Result<(), Error> {
+    let or = |is: bool, what| is.then_some(()).ok_or(Error::TwoThings(what));
+    let names = crate::terms::TermTables::of(pack)?;
+    or(names.have_their_hashes()?, "a name's hash")?;
+    let hash = |name: u32| Ok::<_, Error>(names.name(name)?.hash());
+    let (consts, modules) = (pack.consts()?, pack.modules()?);
+    let parts = crate::adapter::part_infos(pack).map_err(crate::adapter::Error::of_the_pack)?;
+    // (no two parts are of one level of one module, so none has another one's constant if each is as its row says)
+    let of_parts = parts.iter().map(|p| u64::from(p.consts.1 - p.consts.0));
+    let is_its = |k: usize| {
+        let part = &parts[k];
+        let its = |c| {
+            let c = consts.get(c)?;
+            Ok((c.module, c.level) == (part.module, part.level))
+        };
+        (part.consts.0..part.consts.1).try_fold(true, |all, c| Ok(all && its(c)?))
+    };
+    let each_has_one = of_parts.sum::<u64>() == u64::from(consts.len());
+    or(
+        each_has_one && crate::terms::all(parts.len(), is_its)?,
+        "a constant's module",
+    )?;
+
+    // (as many entries as rows, and none of them twice)
+    let index = match Index::of(pack) {
+        Err(Error::Missing(_)) => None,
+        index => Some(index?),
+    };
+    if let Some(index) = index {
+        let has = |table: &[u8], rows: u32| table.len() / ENTRY == rows as usize;
+        let is_right = has(index.modules, modules.len())
+            && has(index.consts, consts.len())
+            && is_in_order(index.modules, |h, row| {
+                Ok(hash(modules.get(row)?.name)? == h)
+            })?
+            && is_in_order(index.consts, |h, row| Ok(hash(consts.get(row)?.name)? == h))?;
+        or(is_right, "its index of modules and constants")?;
+    }
+    // Each function is in the index, and each entry of that is one's. (A function may be in two of a module's files.)
+    let index = match IrIndex::of(pack) {
+        Err(Error::Missing(_)) => None,
+        index => Some(index?.decls),
+    };
+    if let Some(index) = index {
+        let n = index.len() / ENTRY;
+        let seen: Vec<AtomicBool> = (0..n).map(|_| AtomicBool::new(false)).collect();
+        let (values, functions) = (pack.values()?, CodeExt::Functions.name().into());
+        let with_code = |p: &&PartInfo| p.level >= Level::Ir as u8 && p.entries != NONE;
+        let with_code: Vec<&PartInfo> = parts.iter().filter(with_code).collect();
+        let are_there = |k: usize| {
+            let mut are_there = true;
+            let fields = |v: u32| values.get(v)?.fields().collect();
+            let is_decl_map = |n: u32| names.is_name(n, &functions).unwrap_or(false);
+            each_function(
+                with_code[k].entries,
+                &fields,
+                &is_decl_map,
+                &mut |name, row| {
+                    let its = (hash(name)?, row);
+                    let (mut lo, mut hi) = (0, n);
+                    while lo < hi {
+                        let mid = (lo + hi) / 2;
+                        match entry(index, mid).cmp(&its) {
+                            Ordering::Less => lo = mid + 1,
+                            Ordering::Greater => hi = mid,
+                            Ordering::Equal => {
+                                seen[mid].store(true, Relaxed);
+                                return Ok(());
+                            }
+                        }
+                    }
+                    are_there = false;
+                    Ok(())
+                },
+            )?;
+            Ok(are_there)
+        };
+        let is_right = is_in_order(index, |_, _| Ok(true))?
+            && crate::terms::all(with_code.len(), are_there)?
+            && seen.iter().all(|seen| seen.load(Relaxed));
+        or(is_right, "its index of functions")?;
+    }
+    Ok(())
+}
+
 /// [`ir_index_bytes`] of a pack, read through its own tables.
 pub fn ir_index_of(pack: &Pack) -> Result<Vec<u8>, Error> {
     let tt = crate::terms::TermTables::of(pack)?;
     let values = pack.values()?;
-    let parts = crate::adapter::part_infos(pack).map_err(|e| match e {
-        crate::adapter::Error::Pack(p) => p,
-        other => Error::Header(other.to_string()),
-    })?;
+    let parts = crate::adapter::part_infos(pack).map_err(crate::adapter::Error::of_the_pack)?;
     let functions = CodeExt::Functions.name().into();
     ir_index_bytes(
         parts

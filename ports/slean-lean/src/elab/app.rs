@@ -8,6 +8,7 @@ use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::elab::options::name_of;
 use crate::elab::port_util::text;
 use crate::elab::term::term_elab_m::{ErrorIs, elab_term, ensure_has_type};
+use crate::tactic::calls::expr_eqv as expr_eq_app;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
@@ -195,7 +196,7 @@ static TERM_BY_TACTIC: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "byTactic"]));
 
 /// `m!"{n}"` for a natural number.
-fn nat_msg(n: &Nat) -> MessageData {
+pub(crate) fn nat_msg(n: &Nat) -> MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi};
     crate::data::vocab::message::of_format(Format::text(LString::new(&n.to_string())))
 }
@@ -861,10 +862,6 @@ pub fn is_out_param_of(
         c_type = b;
         i = i.add(&Nat::from_u64(1));
     }
-}
-
-fn expr_eq_app(a: &Expr, b: &Expr) -> bool {
-    slean_leanobj::expr_eq::expr_eqv(a, b)
 }
 
 /// `isNextOutParamOfLocalInstanceAndResult.isOutParamOfLocalInstance x type`.
@@ -1942,7 +1939,7 @@ pub fn elab_elim_revert_args(
 static INTERNAL_COE_M: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Internal", "coeM"]));
 
 /// `ToMessageData Arg`.
-fn arg_msg(a: &Arg) -> MessageData {
+pub(crate) fn arg_msg(a: &Arg) -> MessageData {
     match a.view() {
         ArgView::Stx { val } => crate::data::vocab::message_format::of_syntax(val.clone()),
         ArgView::Expr { val } => crate::data::vocab::message_format::of_expr_port(val.clone()),
@@ -5068,10 +5065,8 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
                     elab_elim_revert_args(m.inner_mut(), args, f.clone(), expected_type.clone())?;
                 f = r.fst().clone();
                 expected_type = r.snd().clone();
-                if !crate::meta::check::exports::is_type_correct(
-                    m.inner_mut().inner_mut(),
-                    expected_type.clone(),
-                )? {
+                if !crate::meta::check::is_type_correct(m.inner_mut().inner_mut(), &expected_type)?
+                {
                     let msg = MessageData::compose(
                         text(
                             "failed to elaborate eliminator, after generalizing over-applied arguments, expected type is type incorrect:",
@@ -5120,10 +5115,7 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
             })?;
             let motive_val =
                 elab_elim_mk_motive(m.inner_mut().inner_mut(), &discrs, expected_type.clone())?;
-            if !crate::meta::check::exports::is_type_correct(
-                m.inner_mut().inner_mut(),
-                motive_val.clone(),
-            )? {
+            if !crate::meta::check::is_type_correct(m.inner_mut().inner_mut(), &motive_val)? {
                 let msg = MessageData::compose(
                     text("failed to elaborate eliminator, motive is not type correct:"),
                     crate::data::vocab::message::indent_d(
@@ -5153,7 +5145,7 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
                     ),
                 )
             })?;
-            let result = crate::meta::basic_misc::exports::instantiate_mvars_profiling(
+            let result = crate::meta::basic_misc::instantiate_mvars_profiling(
                 m.inner_mut().inner_mut(),
                 result,
             )?;

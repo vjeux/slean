@@ -69,6 +69,12 @@ pub fn mk_unique_name(
     g: DeclNameGenerator,
     infix: Name,
 ) -> Prod<Name, DeclNameGenerator> {
+    // spec 043 FR38: a name by the file's own counter, not by one that a declaration begins for itself
+    if slean_record::active()
+        && *g.name_prefix() == crate::core::modifiers::mk_private_name(&env, Name::anonymous())
+    {
+        slean_record::record(slean_record::Read::AuxNames, 0);
+    }
     let infix = if slean_init::core_data::init::prelude::name_has_macro_scopes(g.name_prefix())
         && slean_init::core_data::init::prelude::name_has_macro_scopes(&infix)
     {
@@ -282,22 +288,6 @@ fn modify_recorded_deps(
     f: impl FnOnce(lean_types::lean::core_m::RecordedDeps) -> lean_types::lean::core_m::RecordedDeps,
 ) {
     m.state().update(|s| s.update_recorded_deps(f));
-}
-
-/// `Core.checkMaxHeartbeatsCore moduleName optionName max`.
-pub fn check_max_heartbeats_core(
-    m: &mut CoreM<'_>,
-    module_name: lean_obj::LString,
-    option_name: Name,
-    max: &Nat,
-) -> CoreResult<Obj> {
-    crate::core::rt::imports::core_check_max_heartbeats_core(
-        m,
-        module_name.as_str(),
-        &option_name,
-        max,
-    )
-    .map(|()| unit())
 }
 
 /// `getRecordedOption opt` (src/Lean/CoreM.lean) for a `Nat` option: its raw value in the
@@ -767,7 +757,7 @@ pub fn with_curr_heartbeats_lam_0(
 
 lean_obj::import! {
     /// `IO.getTaskState t` (`.waiting`, `.running`, `.finished` = 2).
-    fn io_get_task_state_c(t: &Obj) -> u8 = "lean_io_get_task_state";
+    fn io_get_task_state_c(t: &Obj) -> u8 = "slean_io_get_task_state";
 }
 
 /// `traceBlock tag t`: a finished task's value; an unfinished one waited for under an

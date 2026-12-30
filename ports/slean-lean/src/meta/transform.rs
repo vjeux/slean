@@ -714,42 +714,6 @@ pub fn unfold_if_arg_is_app_of(
     })
 }
 
-/// The compiled entries.
-pub mod exports {
-
-    /// `Lean.Meta.unfoldDeclsFrom`.
-    pub fn unfold_decls_from(
-        m: &mut CoreM<'_>,
-        bigger_env: Environment,
-        e: Expr,
-    ) -> CoreResult<Expr> {
-        super::unfold_decls_from(m, bigger_env, &e)
-    }
-    /// `Lean.Meta.unfoldIfArgIsAppOf`.
-    pub fn unfold_if_arg_is_app_of(
-        m: &mut CoreM<'_>,
-        fn_names: LArray<Name>,
-        num_section_vars: Nat,
-        e: Expr,
-    ) -> CoreResult<Expr> {
-        super::unfold_if_arg_is_app_of(m, &fn_names, &num_section_vars, &e)
-    }
-    use super::*;
-
-    /// `Lean.Meta.zetaDeltaFVars`.
-    pub fn zeta_delta_fvars(m: &mut MetaM<'_>, e: Expr, fvars: LArray<FVarId>) -> MetaResult<Expr> {
-        super::zeta_delta_fvars(m, &e, &fvars)
-    }
-    /// `Lean.Meta.eraseInaccessibleAnnotations`.
-    pub fn erase_inaccessible_annotations(m: &mut CoreM<'_>, e: Expr) -> CoreResult<Expr> {
-        super::erase_inaccessible_annotations(m, &e)
-    }
-    /// `Lean.Meta.erasePatternRefAnnotations`.
-    pub fn erase_pattern_ref_annotations(m: &mut CoreM<'_>, e: Expr) -> CoreResult<Expr> {
-        super::erase_pattern_ref_annotations(m, &e)
-    }
-}
-
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
 #[path = "transform/derived.rs"]
 pub mod derived;

@@ -285,14 +285,10 @@ pub mod state_entries {
     use lean_types::lean::expr::FVarId;
     use lean_types::lean_std::data::tree_map::basic::TreeMap;
 
+    use slean_rt::containers::name::fvar_cmp;
     use slean_rt::containers::tree_map::TreeMapExt;
 
     type Assignment = TreeMap<FVarId, LAbs>;
-
-    fn fcmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
-        use lean_types::lean::expr::FVarIdApi;
-        slean_rt::containers::name::quick_cmp(a.name(), b.name())
-    }
 
     fn assignment(ctx: &Context) -> &Assignment {
         Assignment::cast_ref(ctx.assignment())
@@ -318,7 +314,7 @@ pub mod state_entries {
         if !slean_rt::containers::key::Key::key_eq(ret, l.fvar_id()) {
             return None;
         }
-        let v = assignment(ctx).get(fcmp, fun_fvar)?;
+        let v = assignment(ctx).get(fvar_cmp, fun_fvar)?;
         let AbsValueView::Val { i: fun_idx } = v.view() else {
             return None;
         };

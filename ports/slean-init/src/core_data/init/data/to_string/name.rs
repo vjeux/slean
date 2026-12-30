@@ -39,6 +39,7 @@ pub fn to_string_with_sep(
     n: &Name,
     is_token: &mut dyn FnMut(&[u8]) -> bool,
 ) -> LString {
+    lean_types::names::numbers_show(n);
     let string = |parts: &[Part<'_>]| names::joined(parts, sep, esc, is_token);
     LString::from_bytes(&lean_types::names::parts(n, string))
 }
@@ -49,6 +50,7 @@ pub fn to_string_with_token_fn(
     esc: bool,
     is_token: &mut dyn FnMut(&[u8]) -> bool,
 ) -> LString {
+    lean_types::names::numbers_show(n);
     let string = |parts: &[Part<'_>]| names::string(parts, esc, is_token);
     LString::from_bytes(&lean_types::names::parts(n, string))
 }

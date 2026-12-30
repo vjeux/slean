@@ -36,6 +36,8 @@ pub trait ConstMapExt: Sized {
     }
     /// `insert n c`: into the current module's map.
     fn insert(self, n: Name, c: ConstantInfo) -> Self;
+    /// `erase n`: out of the current module's map (Lean has no such function).
+    fn erase(self, n: &Name) -> Self;
     /// `fold f init` (`ConstMap.fold`): every constant, the imported ones first,
     /// `map₂.foldl f (map₁.foldl f init)`, `map₁` in its tries' order.
     fn fold<S>(&self, init: S, f: impl FnMut(S, &Name, &ConstantInfo) -> S) -> S;
@@ -76,6 +78,13 @@ impl ConstMapExt for ConstMap {
         let map2 = PersistentHashMap::<Name, ConstantInfo>::cast_ref(self.map2())
             .clone()
             .insert(n, c);
+        self.with_map2(map2.into_obj())
+    }
+
+    fn erase(self, n: &Name) -> Self {
+        let map2 = PersistentHashMap::<Name, ConstantInfo>::cast_ref(self.map2())
+            .clone()
+            .erase(n);
         self.with_map2(map2.into_obj())
     }
 }

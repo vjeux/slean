@@ -1,7 +1,7 @@
 //! An object as it's written.
 
 use super::Node;
-use crate::error::{Result, corrupt};
+use crate::error::{Error, Result, corrupt};
 use crate::image::{
     TAG_ARRAY, TAG_CLOSURE, TAG_MAX_CTOR, TAG_MPZ, TAG_PROMISE, TAG_REF, TAG_SCALAR_ARRAY,
     TAG_STRING, TAG_TASK, TAG_THUNK,
@@ -81,11 +81,12 @@ pub(super) fn put<Id>(
             ref fixed,
         } => {
             if !closures {
-                return Err(corrupt(
+                return Err(Error::Unwritable(
                     "Closures cannot be compacted (unless explicitly calling \
                      `CompactedRegion.save (allowClosures := true)`). One possible cause of \
                      this error is trying to store a function in a persistent environment \
-                     extension.",
+                     extension."
+                        .into(),
                 ));
             }
             let size = 24 + 8 * fixed.len();

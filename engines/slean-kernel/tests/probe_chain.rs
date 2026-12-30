@@ -111,7 +111,7 @@ fn a_chain_of_one_definition_compares_in_linear_steps() {
     std::thread::Builder::new()
         .stack_size(64 << 20)
         .spawn(move || {
-            let ex = slean_olean::ndjson::read_bytes(text.as_bytes(), 2).expect("read the export");
+            let ex = slean_olean::ndjson::read_bytes(text.as_bytes()).expect("read the export");
             let opts = CheckOptions {
                 threads: 1,
                 ..CheckOptions::default()

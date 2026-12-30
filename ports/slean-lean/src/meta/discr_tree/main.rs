@@ -133,9 +133,4 @@ pub mod exports {
     pub fn reduce(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         super::reduce_dt(m, e, false)
     }
-
-    /// `reduceDT e root`.
-    pub fn reduce_dt(m: &mut MetaM<'_>, e: Expr, root: bool) -> MetaResult<Expr> {
-        super::reduce_dt(m, e, root)
-    }
 }

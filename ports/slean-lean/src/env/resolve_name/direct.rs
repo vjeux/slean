@@ -13,6 +13,7 @@ use crate::core::rt::monad_env::throw_error_at;
 use crate::core::rt::trace::{MetaStack, TraceM};
 use crate::data::data::name::{components_rev, get_prefix, is_prefix_of};
 use crate::data::vocab::local_context as ld;
+use crate::elab::port_util::coerced_text as text_msg;
 use lean_obj::{LString, Obj, Value};
 use lean_types::init::prelude::{
     MacroScopesView, Name, NameView, PreresolvedView, Syntax, SyntaxView,
@@ -22,7 +23,6 @@ use lean_types::lean::data::options::Options;
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::local_context::{LocalContext, LocalDecl};
-use lean_types::lean::message::MessageData;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
 use std::cell::RefCell;
@@ -540,13 +540,6 @@ pub fn unresolve_name_global_avoiding_locals<'a, H: TraceM<'a> + MetaStack<'a>>(
 ) -> CoreResult<Name> {
     let lctx = lctx_of(h);
     unresolve_name_global_avoiding_locals_in(h, &lctx, n0, full_names)
-}
-
-/// `m!s` for a plain string (`MessageData.ofFormat (.text s)`).
-fn text_msg(s: &str) -> MessageData {
-    crate::data::vocab::message::of_format(lean_types::init::data::format::basic::Format::text(
-        LString::new(s),
-    ))
 }
 
 /// `withRef r` of a reference: `replaceRef r (← getRef)`.

@@ -7,8 +7,9 @@
 #![forbid(unsafe_code)]
 
 use crate::core::rt::names::name;
+use crate::elab_decl::util::text as s;
 use lean_obj::closure::Closure;
-use lean_obj::{LArray, LString, Nat, Obj, Value};
+use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::declaration::ConstantVal;
@@ -195,10 +196,6 @@ pub fn is_decidable_variant(ty: &Expr) -> bool {
         },
         ty,
     )
-}
-
-fn s(t: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(t))
 }
 
 fn nat_msg(n: Nat) -> MessageData {

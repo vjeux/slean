@@ -1515,11 +1515,9 @@ pub mod entries {
                     .into_apply(vec![a, decl_name.clone().into_obj()]),
             )
         };
-        crate::env::environment::record_state_read(lean_types::lean::environment::EnvExtension::<
-            Obj,
-        >::cast_ref(
-            ext.to_env_extension().as_obj()
-        ));
+        let async_mode = ext.to_env_extension().async_mode().clone();
+        let of = (&async_mode, &Name::anonymous());
+        crate::env::environment::record_state_read(ext.to_env_extension(), &env, of, false);
         slean_record::unrecorded(|| {
             if let Some(idx) = crate::env::environment::get_module_idx_for_q(&env, &decl_name).get()
             {
@@ -1545,7 +1543,6 @@ pub mod entries {
                     return r;
                 }
             }
-            let async_mode = ext.to_env_extension().async_mode().clone();
             let st = crate::env::environment::persistent_get_state(
                 inst,
                 ext,

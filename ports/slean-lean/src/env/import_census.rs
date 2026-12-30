@@ -38,13 +38,6 @@ fn kind(path: &str) -> &'static str {
     }
 }
 
-/// The address ranges of the process's file mappings (module regions, code), from its maps:
-/// objects in them are not the heap's (spec 044's shared import bases walk only the heap); smaps'
-/// page counts held the memory-map lock all `mmap`s and page faults wait on (659 s a build).
-pub fn mapped_file_ranges() -> Vec<(usize, usize)> {
-    mappings("/proc/self/maps").1
-}
-
 /// `file` (`/proc/self/smaps`, or `maps`) summed by [`kind`], and the address ranges of files.
 fn mappings(file: &str) -> (Vec<(&'static str, Resident)>, Vec<(usize, usize)>) {
     let text = std::fs::read_to_string(file).unwrap_or_default();

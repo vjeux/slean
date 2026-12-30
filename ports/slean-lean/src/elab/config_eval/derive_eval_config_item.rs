@@ -5,7 +5,9 @@
 #![forbid(unsafe_code)]
 
 use super::basic::eval_term_or_expr_with_elab;
+use crate::elab::extra::bool_msg as bool_text;
 use crate::elab::port_util::text;
+use crate::elab::quotation::match_syntax::{decl as decl_pre, namespace as ns_pre, term_kind};
 use lean_obj::Obj;
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::elab::config_eval::types::ConfigItem;
@@ -91,7 +93,7 @@ pub fn add_const_info_prime(m: &mut TermM<'_>, r: &Syntax, proj_fn: &Name) -> R<
 use super::basic::info_enabled;
 use crate::elab::quot::{Quot, name};
 use lean_obj::{LArray, LString, Value as _};
-use lean_types::init::prelude::{NameView, Preresolved, TSyntax};
+use lean_types::init::prelude::{NameView, TSyntax};
 use lean_types::lean::elab::config_eval::derive_eval_config_item::{
     EvalConfigItemHandler, EvalConfigItemHandlerApi, EvalConfigItemHandlerKind as Kind,
     EvalConfigItemView, EvalConfigItemViewApi, HandlerTrie, HandlerTrieApi,
@@ -370,18 +372,6 @@ const OPENS: &[&[&str]] = &[
     &["Lean", "Meta"],
 ];
 
-fn term_kind(k: &str) -> Name {
-    name(&["Lean", "Parser", "Term", k])
-}
-
-fn decl_pre(parts: &[&str]) -> Preresolved {
-    Preresolved::decl(name(parts), lean_types::List::nil())
-}
-
-fn ns_pre(parts: &[&str]) -> Preresolved {
-    Preresolved::namespace(name(parts))
-}
-
 fn app(q: &Quot, f: Syntax, xs: Vec<Syntax>) -> Syntax {
     q.node(term_kind("app"), vec![f, q.null(xs)])
 }
@@ -464,15 +454,6 @@ fn trace(m: &mut TermM<'_>, msg: impl FnOnce() -> MessageData) -> R<()> {
         crate::core::rt::trace::add_trace(m, &cls, msg())?;
     }
     Ok(())
-}
-
-fn bool_text(b: bool) -> MessageData {
-    use lean_types::init::data::format::basic::Format;
-    crate::data::vocab::message::of_format(Format::text(LString::new(if b {
-        "true"
-    } else {
-        "false"
-    })))
 }
 
 /// A synthesized handler for `key`.

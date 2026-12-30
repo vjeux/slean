@@ -4,11 +4,12 @@
 
 use crate::core::rt::core_m::{CoreM, CoreResult};
 use crate::core::rt::message::{indent_d, indent_expr, of_name, of_str};
+use crate::elab_decl::util::run_meta_default as run_meta;
 use crate::meta::basic::{MetaM, MetaOps};
+use crate::meta::eqns::with_options_meta as with_options;
 use crate::meta::imports::MetaResult;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LeanLazy, Nat, Obj, Value};
-use lean_types::List;
 use lean_types::init::meta_types::TransparencyMode;
 use lean_types::init::prelude::Name;
 use lean_types::lean::attributes::TagAttribute;
@@ -26,23 +27,6 @@ names! {
     EQ_REFL = "Eq.refl";
     RFL = "rfl";
     EQ_SYMM = "Eq.symm";
-}
-
-/// `withOptions f x` in `MetaM`: `f` replaced by the violation report inside a computation that
-/// records its dependencies, as `MonadWithOptions CoreM` does.
-fn with_options<T>(
-    m: &mut MetaM<'_>,
-    f: impl FnOnce(Options) -> Options,
-    k: &dyn Fn(&mut MetaM<'_>) -> MetaResult<T>,
-) -> MetaResult<T> {
-    if lean_types::lean::core_m::ContextApi::is_recording_deps(m.inner().ctx()) {
-        return crate::meta::synth_instance::with_options_unrestricted_meta(
-            m,
-            crate::env::globals::core_report_violation,
-            k,
-        );
-    }
-    crate::meta::synth_instance::with_options_unrestricted_meta(m, f, k)
 }
 
 /// `smartUnfolding.set · false`.
@@ -86,25 +70,6 @@ fn with_eq_lhs_rhs_core<T>(
             k(m, sides.fst().clone(), sides.snd().clone())
         })
     })
-}
-
-/// `MetaM.run' x` from `CoreM`, on Meta.Context/State `{}`.
-fn run_meta<T>(
-    core: &mut CoreM<'_>,
-    f: impl FnOnce(&mut MetaM<'_>) -> MetaResult<T>,
-) -> CoreResult<T> {
-    use lean_obj::monad::MonadHandle as _;
-    let ctx = crate::lean_globals::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
-        .get()
-        .clone();
-    let st = crate::lean_globals::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
-        .get()
-        .clone();
-    let (r, _) = lean_obj::monad::Layer::run(&ctx, st, core.reborrow(), |m2| {
-        let mut m3 = m2.reborrow();
-        f(&mut m3)
-    });
-    r
 }
 
 const V436: bool = true;
@@ -334,6 +299,3 @@ pub fn infer_def_eq_attr(m: &mut MetaM<'_>, decl_name: Name) -> MetaResult<()> {
         )
     })
 }
-
-#[allow(unused)]
-fn _unused(_: List<Obj>) {}

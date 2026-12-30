@@ -21,40 +21,8 @@ use lean_types::monad::{FormatterM, ParenthesizerM};
 use lean_types::prelude::*;
 
 use slean_lean::core::rt::names::name;
-use slean_lean::pp::direct::{fclo, fclo_static, frun, pclo, pclo_static, prun};
-
-/// The module's functions, laid out one line each by the generator.
-macro_rules! pp_fns {
-    ($($i:item)*) => {
-        $($i)*
-    };
-}
-
-/// The hoisted closures: `F`ormatters and `P`arenthesizers, each a function of the handle and the
-/// persistent static `PP_C*` built from it (`fclo_static`/`pclo_static`).
-macro_rules! pp_closures {
-    ($($k:ident $s:ident $f:ident |$m:ident| $body:block;)*) => {
-        $(pp_closures!(@one $k $s $f $m $body);)*
-    };
-    (@one F $s:ident $f:ident $m:ident $body:block) => {
-        fn $f($m: &mut FormatterM<'_>) -> Result<(), Exception> $body
-        static $s: lean_obj::LeanLazyWith<slean_lean::pp::direct::DirectFormatter, Obj> =
-            lean_obj::LeanLazyWith::new(fclo_static, $f);
-    };
-    (@one P $s:ident $f:ident $m:ident $body:block) => {
-        fn $f($m: &mut ParenthesizerM<'_>) -> Result<(), Exception> $body
-        static $s: lean_obj::LeanLazyWith<slean_lean::pp::direct::DirectParenthesizer, Obj> =
-            lean_obj::LeanLazyWith::new(pclo_static, $f);
-    };
-}
-
-/// The string literals, each a persistent static `PP_S*` built once.
-macro_rules! pp_strs {
-    ($($s:ident = $v:expr;)*) => {
-        $(static $s: lean_obj::LeanLazyWith<&'static str, LString> =
-            lean_obj::LeanLazyWith::new(LString::new, $v);)*
-    };
-}
+use slean_lean::pp::direct::{fclo, frun, pclo, prun};
+use slean_lean::pp::generated::{pp_closures, pp_fns, pp_names, pp_strs};
 
 pp_fns! {
 /// `Lean.Doc.Parser.withoutVersoSyntax.formatter`
@@ -62,20 +30,12 @@ pp_fns! {
 pub fn lean_doc_parser_without_verso_syntax_formatter(m: &mut FormatterM<'_>, p: Obj) -> Result<(), Exception> { frun(m,
         &p) }
 
-/// `Lean.Doc.Parser.metadataContents.formatter`
-pub fn lean_doc_parser_metadata_contents_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::term_basic::term_struct_inst_fields_formatter(m,
-        PP_C2.get().clone()).map(drop) }
 
 /// `Lean.Doc.Parser.withoutVersoSyntax.parenthesizer`
 #[lean_obj::lean_export("Lean.Doc.Parser.withoutVersoSyntax.parenthesizer", boxed)]
 pub fn lean_doc_parser_without_verso_syntax_parenthesizer(m: &mut ParenthesizerM<'_>, p: Obj) -> Result<(),
         Exception> { prun(m, &p) }
 
-/// `Lean.Doc.Parser.metadataContents.parenthesizer`
-pub fn lean_doc_parser_metadata_contents_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::term_basic::term_struct_inst_fields_parenthesizer(m,
-        PP_C5.get().clone()).map(drop) }
 }
 
 pp_closures! {

@@ -62,6 +62,7 @@ pub fn get_num_parts(n: &Name) -> Nat {
 /// `updatePrefix n newP`.
 #[lean_obj::lean_export("Lean.Name.updatePrefix")]
 pub fn update_prefix(n: Name, new_p: Name) -> Name {
+    lean_types::names::numbers_show(&n);
     match n.view() {
         NameView::Anonymous => Name::anonymous(),
         NameView::Str { str, .. } => Name::str(new_p, str.clone()),
@@ -70,6 +71,7 @@ pub fn update_prefix(n: Name, new_p: Name) -> Name {
 }
 /// The components from the last one, each as an atomic name.
 fn components_rev_vec(n: &Name) -> Vec<Name> {
+    lean_types::names::numbers_show(n);
     let mut out = Vec::new();
     let mut cur = n;
     loop {
@@ -137,22 +139,28 @@ pub fn is_suffix_of(a: &Name, b: &Name) -> bool {
     }
 }
 /// `cmp a b`.
-#[lean_obj::lean_export("Lean.Name.cmp", boxed, ret_repr = u8)]
+#[lean_obj::lean_export("Lean.Name.cmp", boxed, answers, ret_repr = u8)]
 pub fn cmp(a: &Name, b: &Name) -> LOrdering {
     lean_ordering(name_cmp(a, b))
 }
 /// `lt x y`.
-#[lean_obj::lean_export("Lean.Name.lt", boxed)]
+#[lean_obj::lean_export("Lean.Name.lt", boxed, answers)]
 pub fn lt(x: &Name, y: &Name) -> bool {
     name_cmp(x, y) == Ordering::Less
 }
 /// `quickCmpAux a b`.
-#[lean_obj::lean_export("Lean.Name.quickCmpAux", boxed, ret_repr = u8)]
+#[lean_obj::lean_export("Lean.Name.quickCmpAux", boxed, answers, ret_repr = u8)]
 pub fn quick_cmp_aux(a: &Name, b: &Name) -> LOrdering {
     lean_ordering(name::quick_cmp_aux(a, b))
 }
 /// `quickLt n₁ n₂`.
-#[lean_obj::lean_export("Lean.Name.quickLt", boxed)]
+#[lean_obj::lean_export("Lean.Name.quickLt", boxed, answers)]
+pub fn quick_lt_answered(n1: &Name, n2: &Name) -> bool {
+    // order: for the caller to ask about (`answers`)
+    slean_rt::containers::walked::compared_in_any_order(n1.as_obj(), n2.as_obj());
+    name::quick_cmp(n1, n2) == Ordering::Less
+}
+/// The same for slean's own code that sorts by it.
 pub fn quick_lt(n1: &Name, n2: &Name) -> bool {
     slean_rt::containers::walked::compared(n1.as_obj(), n2.as_obj());
     name::quick_cmp(n1, n2) == Ordering::Less
@@ -292,7 +300,12 @@ pub fn is_metaprogramming(n: Name) -> bool {
 
 /// `quickCmpImpl n₁ n₂` (private, `quickCmp`'s `@[implemented_by]`): pointer equality first,
 /// then the hashes, then `quickCmpAux`.
-#[lean_obj::lean_export("_private.Lean.Data.Name.0.Lean.Name.quickCmpImpl", boxed, ret_repr = u8)]
+#[lean_obj::lean_export(
+    "_private.Lean.Data.Name.0.Lean.Name.quickCmpImpl",
+    boxed,
+    answers,
+    ret_repr = u8
+)]
 pub fn quick_cmp_impl(n1: &Name, n2: &Name) -> LOrdering {
     lean_ordering(name::quick_cmp(n1, n2))
 }

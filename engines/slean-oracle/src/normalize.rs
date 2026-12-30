@@ -41,6 +41,25 @@ fn is_word(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_'
 }
 
+/// The ways in which a program writes the directory `dir`: as it is; and on Windows with its drive's letter small or large, with either separator, with
+/// each `\` twice, as in JSON, and as the address of a file (`file:///z%3A/x`).
+pub fn spelled(dir: &std::path::Path) -> Vec<String> {
+    let text = dir.to_string_lossy();
+    let text = text.strip_prefix(r"\\?\").unwrap_or(&text);
+    let Some((drive, rest)) = text.split_once(':').filter(|(d, _)| d.len() == 1) else {
+        return vec![text.to_string()];
+    };
+    let mut all = Vec::new();
+    for drive in [drive.to_uppercase(), drive.to_lowercase()] {
+        let slashes = rest.replace('\\', "/");
+        all.push(format!("{drive}:{}", rest.replace('\\', r"\\")));
+        all.push(format!("{drive}:{rest}"));
+        all.push(format!("{drive}:{slashes}"));
+        all.push(format!("{drive}%3A{slashes}"));
+    }
+    all
+}
+
 /// `perl -p -e 's/(\?(\w|_\w+))\.[0-9]+/\1/g'`: strips the numeric suffix of metavariable
 /// names such as `?m.123` (one word character after the `?`) and `?_uniq.45` (`_` followed
 /// by word characters). Perl's `\w` on bytes is ASCII-only, as here.
@@ -752,6 +771,30 @@ fn messages(lines: &[&str]) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 040 FR137: a directory is found however a program writes it.
+    #[test]
+    fn a_directory_is_found_in_each_of_its_spellings() {
+        let said = |dir: &str, text: &str| {
+            (spelled(std::path::Path::new(dir)).iter())
+                .fold(text.to_string(), |text, d| text.replace(d, "<x>"))
+        };
+        assert_eq!(
+            said("/a/b", "file:///a/b/c.lean /a/b"),
+            "file://<x>/c.lean <x>"
+        );
+        let dir = r"\\?\Z:\a b\c";
+        for text in [
+            r"Z:\a b\c",
+            r"z:\a b\c",
+            r"z:\\a b\\c",
+            "Z:/a b/c",
+            "z%3A/a b/c",
+        ] {
+            assert_eq!(said(dir, &format!("in {text}!")), "in <x>!", "{text}");
+        }
+        assert_eq!(said(dir, r"Y:\a b\c"), r"Y:\a b\c");
+    }
 
     /// spec 040 FR102: a panic's stack is left out of a comparison, its message is not.
     #[test]

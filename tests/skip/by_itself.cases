@@ -1,0 +1,129 @@
+A module that says something else in each run by itself, though its imports are the same: its tasks race, or it prints an address. An edit that it didn't ask about leaves it as it was, and
+rightly: any of its outcomes is as good as another one. But who builds it once more to see whether that was right (spec 043 FR34) finds another one, and mustn't call that a mistake.
+`--! varies`: official Lean, too, says something else from run to run.
+
+--! case tasks that write into a reference as they come
+--! varies
+--! file A.lean
+def g (n : Nat) : Nat := n
+--! file B.lean
+import A
+def race : IO (List Nat) := do
+  let r ← IO.mkRef []
+  let ts ← (List.range 64).mapM fun i => IO.asTask (r.modify (i :: ·))
+  for t in ts do discard <| IO.wait t
+  r.get
+#eval race
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case tasks that print as they come
+--! varies
+--! file A.lean
+def g (n : Nat) : Nat := n
+--! file B.lean
+import A
+def says : IO Unit := do
+  let ts ← (List.range 64).mapM fun i => IO.asTask (IO.println s!"test {i}: ok")
+  for t in ts do discard <| IO.wait t
+#eval says
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case messages about what tasks have pushed
+--! varies
+--! file A.lean
+def g (n : Nat) : Nat := n
+--! file B.lean
+import A
+import Lean
+open Lean Elab Command
+elab "say_who_came" : command => do
+  let r ← IO.mkRef #[]
+  let ts ← (List.range 64).mapM fun i => IO.asTask (r.modify (·.push i))
+  for t in ts do discard <| IO.wait t
+  for i in ← r.get do logInfo m!"{i}"
+say_who_came
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case which of 32 tasks has ended first
+--! varies
+--! file A.lean
+def g (n : Nat) : Nat := n
+--! file B.lean
+import A
+def work (i : Nat) : IO Nat := do
+  let mut n := i
+  for k in [0:20000 + (i * 7919) % 1000] do n := (n * 31 + k) % 1000003
+  return if n > 1000003 then n else i
+def first : IO Nat := do
+  let ts ← (List.range 32).mapM fun i => IO.asTask (work i)
+  if h : 0 < ts.length then IO.ofExcept (← IO.waitAny ts h) else return 0
+#eval do
+  let mut all := #[]
+  for _ in [0:100] do all := all.push (← first)
+  return all
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case an object's address
+--! varies
+--! file A.lean
+def g (n : Nat) : Nat := n
+--! file B.lean
+import A
+#eval unsafe (ptrAddrUnsafe "abc" : USize)
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case a task whose end is asked for
+--! varies
+--! file A.lean
+def g (n : Nat) : Nat := n
+--! file B.lean
+import A
+def turns : IO Nat := do
+  let t ← IO.asTask (IO.sleep 5)
+  let mut n := 0
+  while !(← IO.hasFinished t) do n := n + 1
+  return n
+#eval turns
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case proofs side by side that write into one reference as they come
+--! varies
+--! file A.lean
+import Lean
+def g (n : Nat) : Nat := n
+initialize order : IO.Ref (Array Nat) ← IO.mkRef #[]
+elab "comes " n:num : tactic => do
+  for _ in [0:10] do
+    IO.sleep 1
+    order.modify (·.push n.getNat)
+elab "say_order" : command => do Lean.logInfo m!"{← order.get}"
+--! file B.lean
+import A
+theorem t1 : 1 = 1 := by comes 1; rfl
+theorem t2 : 1 = 1 := by comes 2; rfl
+theorem t3 : 1 = 1 := by comes 3; rfl
+theorem t4 : 1 = 1 := by comes 4; rfl
+theorem t5 : 1 = 1 := by comes 5; rfl
+theorem t6 : 1 = 1 := by comes 6; rfl
+#print axioms t1
+#print axioms t2
+#print axioms t3
+#print axioms t4
+#print axioms t5
+#print axioms t6
+say_order
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl

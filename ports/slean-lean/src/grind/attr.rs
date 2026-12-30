@@ -955,7 +955,7 @@ pub fn mk_norm_sym_theorem_q(
     // constants: `mkSimpTheoremFromConst` creates an auxiliary lemma when it has to adapt the
     // statement.
     let ExprView::Const { decl_name, .. } = thm.proof().view() else {
-        let key = crate::simp::simp_theorems::exports::origin_key(thm.origin());
+        let key = crate::simp::simp_theorems::origin_key(thm.origin());
         crate::core::rt::trace::trace(m, CLS_NORM_SYM.get(), || {
             m!(
                 "skipping `",

@@ -3,6 +3,7 @@
 
 #![forbid(unsafe_code)]
 
+use crate::elab_decl::util::text as msg;
 use lean_obj::{LArray, LString, Nat, Value};
 use lean_types::Prod;
 use lean_types::init::data::format::basic::Format;
@@ -99,10 +100,6 @@ fn decls_in_package(m: &mut CoreM<'_>, pkg: &Name) -> Vec<Name> {
 
 type R<T> = Result<T, Exception>;
 type HashMapOf<V> = lean_types::lean_std::data::hash_map::basic::HashMap<Name, V>;
-
-fn msg(t: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(t))
-}
 
 /// `m!"…"`: the pieces composed from the left.
 fn cat(parts: Vec<MessageData>) -> MessageData {

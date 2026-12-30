@@ -2,6 +2,7 @@
 //! 2.0): which names may be auto-bound as implicits, and the auto-bound context. The options and
 //! the context's `Inhabited`/`EmptyCollection` instances are the module's (initializer) constants.
 
+use crate::elab_decl::util::text as msg;
 use lean_obj::{LString, LeanLazy, Value};
 use lean_types::Boxed;
 use lean_types::init::prelude::Except;
@@ -24,10 +25,6 @@ pub fn is_valid_auto_bound_suffix(s: LString) -> bool {
         .chars()
         .skip(1)
         .all(|c| c.is_ascii_digit() || is_sub_script_alnum(c) || c == '_' || c == '\'')
-}
-
-fn msg(s: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 static NOT_POSSIBLE: LeanLazy<MessageData> = LeanLazy::new(|| msg("It is not possible to treat `"));

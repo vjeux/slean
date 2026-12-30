@@ -89,7 +89,7 @@ pub fn handle_put_str_ln(h: &Obj, s: LString) -> IoResult<()> {
 }
 
 /// `IO.hasFinished task` (BaseIO): whether the task's state is `finished`.
-#[lean_obj::lean_export("IO.hasFinished", erased = [0], world, boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("IO.hasFinished", erased = [0], world, boxed, reads = threads, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn has_finished(task: &Task<Obj>) -> bool {
     lean_types::externs::init::system::io::get_task_state(task) == 2
 }
@@ -311,13 +311,13 @@ fn map_to_base_io_closure(f: Obj) -> Closure {
 }
 
 /// `EIO.asTask act prio` (BaseIO): `act.toBaseIO.asTask prio`, a task of its `Except`.
-#[lean_obj::lean_export("EIO.asTask", erased = [0, 1], world, boxed, red_arg(x2, x3, void), red_arg_boxed)]
+#[lean_obj::lean_export("EIO.asTask", erased = [0, 1], world, boxed, reads = threads, red_arg(x2, x3, void), red_arg_boxed)]
 pub fn eio_as_task(act: Obj, prio: Nat) -> Task<Except<Obj, Obj>> {
     lean_types::externs::init::system::io::base_io_as_task(to_base_io_closure(act).into_obj(), prio)
 }
 
 /// `EIO.mapTask f t prio sync` (BaseIO): `BaseIO.mapTask (fun a => f a |>.toBaseIO) t prio sync`.
-#[lean_obj::lean_export("EIO.mapTask", erased = [0, 1, 2], world, boxed, red_arg(x3, x4, x5, x6, void), red_arg_boxed)]
+#[lean_obj::lean_export("EIO.mapTask", erased = [0, 1, 2], world, boxed, reads = threads, red_arg(x3, x4, x5, x6, void), red_arg_boxed)]
 pub fn eio_map_task(f: Obj, t: Task<Obj>, prio: Nat, sync: bool) -> Task<Except<Obj, Obj>> {
     lean_types::externs::init::system::io::base_io_map_task(
         map_to_base_io_closure(f).into_obj(),
@@ -329,7 +329,7 @@ pub fn eio_map_task(f: Obj, t: Task<Obj>, prio: Nat, sync: bool) -> Task<Except<
 
 /// `EIO.bindTask t f prio sync` (BaseIO): `BaseIO.bindTask t (fun a => f a |>.catchExceptions fun
 /// e => return Task.pure (.error e)) prio sync`.
-#[lean_obj::lean_export("EIO.bindTask", erased = [0, 1, 2], world, boxed, red_arg(x3, x4, x5, x6, void), red_arg_boxed)]
+#[lean_obj::lean_export("EIO.bindTask", erased = [0, 1, 2], world, boxed, reads = threads, red_arg(x3, x4, x5, x6, void), red_arg_boxed)]
 pub fn eio_bind_task(t: Task<Obj>, f: Obj, prio: Nat, sync: bool) -> Task<Except<Obj, Obj>> {
     let k = Closure::from_fn_with(vec![f], 2, |caps, mut args| {
         let f = Closure::from_obj(caps[0].take());
@@ -342,39 +342,39 @@ pub fn eio_bind_task(t: Task<Obj>, f: Obj, prio: Nat, sync: bool) -> Task<Except
 }
 
 /// `EIO.chainTask t f prio sync`: `discard <| EIO.mapTask f t prio sync`.
-#[lean_obj::lean_export("EIO.chainTask", erased = [0, 1], io, boxed, red_arg(x2, x3, x4, x5, void), red_arg_boxed)]
+#[lean_obj::lean_export("EIO.chainTask", erased = [0, 1], io, boxed, reads = threads, red_arg(x2, x3, x4, x5, void), red_arg_boxed)]
 pub fn eio_chain_task(t: Task<Obj>, f: Obj, prio: Nat, sync: bool) -> Result<(), Obj> {
     drop(eio_map_task(f, t, prio, sync));
     Ok(())
 }
 
 /// `IO.asTask act prio` (BaseIO): `EIO.asTask act prio`.
-#[lean_obj::lean_export("IO.asTask", erased = [0], world, boxed, red_arg(x1, x2, void), red_arg_boxed)]
+#[lean_obj::lean_export("IO.asTask", erased = [0], world, boxed, reads = threads, red_arg(x1, x2, void), red_arg_boxed)]
 pub fn io_as_task(act: Obj, prio: Nat) -> Task<Except<Error, Obj>> {
     Task::from_obj(eio_as_task(act, prio).into_obj())
 }
 
 /// `IO.mapTask f t prio sync` (BaseIO): `EIO.mapTask f t prio sync`.
-#[lean_obj::lean_export("IO.mapTask", erased = [0, 1], world, boxed, red_arg(x2, x3, x4, x5, void), red_arg_boxed)]
+#[lean_obj::lean_export("IO.mapTask", erased = [0, 1], world, boxed, reads = threads, red_arg(x2, x3, x4, x5, void), red_arg_boxed)]
 pub fn io_map_task(f: Obj, t: Task<Obj>, prio: Nat, sync: bool) -> Task<Except<Error, Obj>> {
     Task::from_obj(eio_map_task(f, t, prio, sync).into_obj())
 }
 
 /// `IO.bindTask t f prio sync` (BaseIO): `EIO.bindTask t f prio sync`.
-#[lean_obj::lean_export("IO.bindTask", erased = [0, 1], world, boxed, red_arg(x2, x3, x4, x5, void), red_arg_boxed)]
+#[lean_obj::lean_export("IO.bindTask", erased = [0, 1], world, boxed, reads = threads, red_arg(x2, x3, x4, x5, void), red_arg_boxed)]
 pub fn io_bind_task(t: Task<Obj>, f: Obj, prio: Nat, sync: bool) -> Task<Except<Error, Obj>> {
     Task::from_obj(eio_bind_task(t, f, prio, sync).into_obj())
 }
 
 /// `IO.chainTask t f prio sync`: `EIO.chainTask t f prio sync`.
-#[lean_obj::lean_export("IO.chainTask", erased = [0], io, boxed, red_arg(x1, x2, x3, x4, void), red_arg_boxed)]
+#[lean_obj::lean_export("IO.chainTask", erased = [0], io, boxed, reads = threads, red_arg(x1, x2, x3, x4, void), red_arg_boxed)]
 pub fn io_chain_task(t: Task<Obj>, f: Obj, prio: Nat, sync: bool) -> IoResult<()> {
     drop(eio_map_task(f, t, prio, sync));
     Ok(())
 }
 
 /// `BaseIO.chainTask t f prio sync` (BaseIO): `discard <| BaseIO.mapTask f t prio sync`.
-#[lean_obj::lean_export("BaseIO.chainTask", erased = [0], world, boxed, red_arg(x1, x2, x3, x4, void), red_arg_boxed)]
+#[lean_obj::lean_export("BaseIO.chainTask", erased = [0], world, boxed, reads = threads, red_arg(x1, x2, x3, x4, void), red_arg_boxed)]
 pub fn base_io_chain_task(t: Task<Obj>, f: Obj, prio: Nat, sync: bool) {
     drop(lean_types::externs::init::system::io::base_io_map_task::<
         Obj,
@@ -383,7 +383,7 @@ pub fn base_io_chain_task(t: Task<Obj>, f: Obj, prio: Nat, sync: bool) {
 }
 
 /// `IO.waitAny' tasks` (BaseIO): the value of the first task to finish, with the other tasks.
-#[lean_obj::lean_export("IO.waitAny'", erased = [0, 2], world, boxed, red_arg(x1, void), red_arg_boxed)]
+#[lean_obj::lean_export("IO.waitAny'", erased = [0, 2], world, boxed, reads = threads, red_arg(x1, void), red_arg_boxed)]
 pub fn wait_any_prime(tasks: List<Task<Obj>>) -> Prod<Obj, List<Task<Obj>>> {
     // `tasks.mapIdx fun i t => t.map (sync := true) fun a => (i, a)`
     let indexed: Vec<Task<Obj>> = tasks

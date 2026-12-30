@@ -147,32 +147,3 @@ pub fn reindented(i: usize, src: &str) -> String {
     }
     out
 }
-
-/// Entries over slices and syntax.
-pub mod entries2 {
-    use lean_obj::Nat;
-    use lean_types::init::data::string::defs::{Slice, SliceView, StringPosApi};
-
-    fn slice_str(s: &Slice) -> String {
-        let SliceView {
-            str,
-            start_inclusive,
-            end_exclusive,
-            ..
-        } = s.view();
-        let (b, e) = (
-            super::super::types::pos_usize(start_inclusive.offset()),
-            super::super::types::pos_usize(end_exclusive.offset()),
-        );
-        str.as_str().get(b..e).unwrap_or("").to_owned()
-    }
-
-    /// `blank`.
-    pub fn blank(s: &Slice) -> bool {
-        super::blank(&slice_str(s))
-    }
-    /// `indentation`.
-    pub fn indentation(s: &Slice) -> Nat {
-        Nat::small(super::indentation(&slice_str(s)))
-    }
-}

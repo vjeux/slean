@@ -166,7 +166,8 @@ theorem setTag_ok (h : Sat P H F top W [] α e p) {x k a c} (hq : step sigs find
 
 /-- The numbers in a cell of the function's own change: nothing said of the heap depends on them. -/
 theorem nums_ok (h : Sat P H F top W gv α e p) {a c w} (hnp : ¬ W.priv a) (hc : H a = some c) : Sat P (H.set a (some { c with nums := w })) F top W gv α e p ∧
-      Adv W H F (H.set a (some { c with nums := w })) F := by
+      (¬ Prot H F W.rest a → Adv W H F (H.set a (some { c with nums := w })) F) := by
+  have others : ∀ b, b ≠ a → (H.set a (some { c with nums := w })) b = H b := fun b e => Heap.set_ne _ _ e
   have fwd : ∀ {b d}, H b = some d → ∃ d', (H.set a (some { c with nums := w })) b = some d' ∧
       d'.count = d.count ∧ d'.tag = d.tag ∧ d'.fields = d.fields := by
     intro b d hb
@@ -205,7 +206,7 @@ theorem nums_ok (h : Sat P H F top W gv α e p) {a c w} (hnp : ¬ W.priv a) (hc 
       exact ⟨h1, .inr ⟨h2, b, d', h3, h6, h7.trans h5⟩⟩
   refine ⟨⟨⟨fun b hb => non (h.inv.bound b hb), fun b hb => h.inv.dead b (non' hb), fun b d hb => ?_, fun b d hb hne => ?_,
     fun b hb => ?_, fun b d hb h0 x hx => ?_⟩, fun b d hb hne => ?_, fun x w hx => rel (h.env x w hx), fun t ht => ?_,
-    ⟨fun f b hb => ?_, h.const.held⟩, fun b hb => ?_⟩, ⟨fun b _ d hb => ?_, priv'⟩⟩
+    ⟨fun f b hb => ?_, h.const.held⟩, fun b hb => ?_⟩, fun hnr => ⟨fun b hp d hb => ?_, priv'⟩⟩
   · obtain ⟨d1, h1, _, h3⟩ := bwd hb; rw [h3]; exact h.inv.mask b d1 h1
   · obtain ⟨d1, h1, h2, h3⟩ := bwd hb; rw [h3] at hne; rw [h2]; exact h.inv.full b d1 h1 hne
   · obtain ⟨d1, h1, h2⟩ := h.inv.acc b hb
@@ -248,7 +249,7 @@ theorem nums_ok (h : Sat P H F top W gv α e p) {a c w} (hnp : ¬ W.priv a) (hc 
   · obtain ⟨h1, h2, ⟨d, h3, h4⟩, h5⟩ := h.priv b hb
     obtain ⟨d', h6, h7, _⟩ := fwd h3
     exact ⟨h1, h2, ⟨d', h6, by rw [h7]; exact h4⟩, h5⟩
-  · obtain ⟨d', h1, h2, h3, h4⟩ := fwd hb; exact ⟨rfl, d', h1, h3, h4, by rw [h2]⟩
+  · exact ⟨rfl, d, by rw [others b fun e => hnr (e ▸ hp)]; exact hb, rfl, rfl, Iff.rfl, rfl⟩
 
 theorem sset_ok (h : Sat P H F top W [] α e p) {x k y a c w} (hq : step sigs find p (.sset x k y) = .ok q)
     (hx : e x = .ptr a) (hc : H a = some c) :
@@ -258,9 +259,10 @@ theorem sset_ok (h : Sat P H F top W [] α e p) {x k y a c w} (hq : step sigs fi
   obtain ⟨s, h1, hq⟩ := bind_ok hq
   cases hq
   obtain ⟨hop, ha, _⟩ := own1_ok h h1 hx
-  refine ⟨F, nums_ok h (fun hp => ?_) hc⟩
-  obtain ⟨_, _, _, _, _, _, hr, _⟩ := h.opened_one hop ha
-  have := (h.priv a hp).2.1; omega
+  obtain ⟨d, hd, h1, _, _, hz, hr, _⟩ := h.opened_one hop ha
+  rw [hc] at hd; cases hd
+  obtain ⟨s1, a1⟩ := nums_ok h (w := w) (fun hp => by have := (h.priv a hp).2.1; omega) hc
+  exact ⟨F, s1, a1 (not_prot h.inv (rest := W.rest) h.rest_le hc (by omega) hz hr)⟩
 
 /-- What counting does, if the checker says yes. -/
 theorem inc_step (h : Sat P H F top W [] α e p) {x n} (hq : step sigs find p (.inc x n) = .ok q) :

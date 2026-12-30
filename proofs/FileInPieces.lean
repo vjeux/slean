@@ -23,7 +23,8 @@ the ones before it keep.
   an address, and of two equal values there's one address: so bytes are compared, with a value's place for each word (`there_before`: `stands`).
   Only a big number says where it lies itself, and that word is left out of every comparison and hash (`put.rs`: `OWN`). A hash only says where to
   look: what's found is compared.
-* **The objects don't change while the file is written**, and none leads back to itself (`Heap.below`): they're values of Lean's. What can change, a cell or a
+* **The objects don't change while the file is written**, and none leads back to itself (`Heap.below`): they're values of Lean's. (A cell or a task can, and there's no file then, but an
+  error: a walk that goes ever deeper asks whether it's in one object twice, `Round`, in a piece, too, and a piece with an error is left to the one thread.) What can change, a cell or a
   promise, or runs code when it's read, is `None` for a piece (`Shared::plain`), and so is an object of which somebody has to hear on the one thread
   (`is_told_of`). The piece stops there.
 * **A round ends at the first piece that stopped**, for whatever reason: something only the one thread may read, an error, or as much memory as the
@@ -40,7 +41,7 @@ How much memory the pieces hold is no matter of what comes out, and isn't proved
 
 | here | in the code | as read |
 |---|---|---|
-| `Walk`, `elements_first` | `engines/slean-olean/src/writer.rs` `walk` | `1a276da8` |
+| `Walk`, `elements_first` | `engines/slean-olean/src/writer.rs` `walk` | `84bad13b` |
 | `add` | `engines/slean-olean/src/writer.rs` `Compactor::write` | `f655975d` |
 | `Goes` | `engines/slean-olean/src/writer.rs` `Compactor::compact_root` | `9d6f03b7` |
 | `pieces`: which run is whose, and which count | `engines/slean-olean/src/writer/pieces.rs` `Compactor::in_pieces` | `d11d0208` |
@@ -49,7 +50,7 @@ How much memory the pieces hold is no matter of what comes out, and isn't proved
 | `kept`: which two can be equal | `engines/slean-olean/src/writer/pieces.rs` `in_two` | `023bcbc9` |
 | `kept`: which are | `engines/slean-olean/src/writer/pieces.rs` `there_before` | `b982b298` |
 | `together_keeps`, `place_in_piece` | `engines/slean-olean/src/writer/pieces.rs` `Compactor::put_behind` | `01e93a56` |
-| `bytes`: `put` | `engines/slean-olean/src/writer/put.rs` `put` | `74c1121a` |
+| `bytes`: `put` | `engines/slean-olean/src/writer/put.rs` `put` | `b25ec96f` |
 | `bytes`: `put`, its own place | `engines/slean-olean/src/writer/put.rs` `lies_at` | `451e33f0` |
 | the words that say what's held | `engines/slean-olean/src/writer/put.rs` `held` | `00811703` |
 | two values are equal | `engines/slean-olean/src/writer/put.rs` `is_same` | `58df1d30` |

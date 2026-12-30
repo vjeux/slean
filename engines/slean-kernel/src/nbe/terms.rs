@@ -630,7 +630,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// Whether a definition of the block that's checked has such a variable or a metavariable in its value.
-    fn block_has_some(&self) -> bool {
+    pub(super) fn block_has_some(&self) -> bool {
         self.block_defs.iter().any(|&n| match self.decl_any(n) {
             Some(slean_term::decl::ConstantInfo::Defn(d)) if d.value != ExprId::NONE => {
                 let value = self.ex(d.value);

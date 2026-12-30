@@ -265,8 +265,8 @@ theorem unchanged_does {of : String → String} (hR : Replaced P Q of) {N} (hcal
   | jmp hb hl _ ih =>
     intro hle hnm cert F top W α p hg h hq
     simp only [chkI, chkT] at hq
-    obtain ⟨q, L, α', h1, s1⟩ := jump_ok h hq hb
-    obtain ⟨m, h3, h4⟩ := ih (by omega) hnm cert F top _ α' q hg s1 (cert_mem hg.certified h1 hb)
+    obtain ⟨q, F1, L, α', h1, _, s1⟩ := jump_ok h hq hb
+    obtain ⟨m, h3, h4⟩ := ih (by omega) hnm cert F1 top _ α' q hg s1 (cert_mem hg.certified h1 hb)
     exact ⟨m + 1, old_succ h3, .jmp hb hl h4⟩
   | caseBad hx hc => intro _ _ _ _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .caseBad hx hc⟩
   | caseCtor ht hp _ ih =>

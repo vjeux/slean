@@ -981,7 +981,7 @@ pub fn suggest_invariant(
                 let q = Quot::new(t.inner().inner());
                 let tac = q.node(KIND_MLEAVE.get(), vec![q.atom("mleave")]);
                 let dup = duplicate_mvar(t.inner_mut().inner_mut(), vc)?;
-                let gs = crate::tactic::elab::tactic::basic::exports::eval_tactic_at(t, tac, dup)?;
+                let gs = crate::tactic::elab::tactic::basic::eval_tactic_at(t, tac, dup)?;
                 Ok(gs.iter().cloned().collect::<Vec<MVarId>>())
             },
             |_t, _e| Ok(vec![vc.clone()]),

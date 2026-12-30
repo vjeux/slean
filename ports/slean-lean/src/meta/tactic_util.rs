@@ -429,10 +429,6 @@ pub mod exports {
         Ok(())
     }
 
-    pub fn append_tag_suffix(m: &mut MetaM<'_>, mvar_id: MVarId, suffix: &Name) -> MetaResult<()> {
-        super::append_tag_suffix(m, &mvar_id, suffix)
-    }
-
     #[lean_obj::lean_export("Lean.MVarId.getNondepPropHyps", boxed)]
     pub fn get_nondep_prop_hyps(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<LArray<FVarId>> {
         Ok(LArray::from_vec(super::get_nondep_prop_hyps(m, &mvar_id)?))
@@ -543,7 +539,7 @@ mod calls {
         synthetic: bool,
         unique: bool,
     ) -> MetaResult<Expr> {
-        crate::meta::sorry::exports::mk_labeled_sorry(m, ty, synthetic, unique)
+        crate::meta::sorry::mk_labeled_sorry(m, ty, synthetic, unique)
     }
 
     /// `e.headBeta`.

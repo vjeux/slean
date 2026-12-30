@@ -42,7 +42,7 @@ fn key_ctor_idx(k: &Key) -> u8 {
 }
 
 /// `Key.lt`: the order of a node's children.
-#[lean_obj::lean_export("Lean.Meta.DiscrTree.Key.lt", boxed)]
+#[lean_obj::lean_export("Lean.Meta.DiscrTree.Key.lt", boxed, answers)]
 pub fn key_lt(a: &Key, b: &Key) -> bool {
     match (a.view(), b.view()) {
         (KeyView::Lit { a0: v1 }, KeyView::Lit { a0: v2 }) => lit_lt(v1, v2),
@@ -820,11 +820,6 @@ pub mod exports {
     pub fn inst_inhabited() -> lean_types::init::prelude::Inhabited<DiscrTree<Obj>> {
         use lean_types::init::prelude::InhabitedApi as _;
         lean_types::init::prelude::Inhabited::mk(super::empty())
-    }
-
-    /// `mkNoindexAnnotation e`.
-    pub fn mk_noindex_annotation(e: Expr) -> Expr {
-        super::mk_noindex_annotation(e)
     }
 
     /// `DiscrTree.empty` (its type argument erased).

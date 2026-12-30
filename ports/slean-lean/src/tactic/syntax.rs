@@ -2,6 +2,7 @@
 //! over lean-types' views: `stx[i]`, `getArgs`, `getKind`, `isOfKind`, `isNone`, `getId`,
 //! `getOptional?`, `getPos?` and `replaceRef`.
 
+pub(crate) use crate::elab_decl::util::{is_none, num_args};
 use lean_obj::{LArray, LString, LeanStatic};
 use lean_types::init::prelude::{Name, SourceInfo, Syntax, SyntaxView};
 use lean_types::prelude::*;
@@ -55,14 +56,6 @@ pub fn args(stx: &Syntax) -> LArray<Syntax> {
     }
 }
 
-/// `stx.getNumArgs`.
-pub fn num_args(stx: &Syntax) -> usize {
-    match stx.view() {
-        SyntaxView::Node { args, .. } => args.len(),
-        _ => 0,
-    }
-}
-
 /// `stx.getKind`: a node's kind, or the pseudo-kinds `` `missing ``, the atom's text and `ident`.
 pub fn kind(stx: &Syntax) -> Name {
     match stx.view() {
@@ -90,15 +83,6 @@ pub fn is_of_kind(stx: &Syntax, k: &Name) -> bool {
 /// FR93). Not `Syntax.isNodeOf`, which Lean's elaborators do not call.
 pub fn is_node_of(stx: &Syntax, k: &Name, n: usize) -> bool {
     is_of_kind(stx, k) && (k != NULL_KIND.get() || num_args(stx) == n)
-}
-
-/// `stx.isNone`: an empty null node, or `missing`.
-pub fn is_none(stx: &Syntax) -> bool {
-    match stx.view() {
-        SyntaxView::Node { kind, args, .. } => kind == NULL_KIND.get() && args.is_empty(),
-        SyntaxView::Missing => true,
-        _ => false,
-    }
 }
 
 /// `$[ … ]?` of `n` parts, as a quotation pattern matches it (Lean v4.36.0's

@@ -3,7 +3,7 @@
 //! (slean-ir's `abi`); no function, so that it needs none of either.
 
 use core::ffi::c_void;
-use core::sync::atomic::{AtomicI32, AtomicPtr, AtomicU8};
+use core::sync::atomic::{AtomicI32, AtomicPtr, AtomicU8, Ordering};
 
 #[cfg(target_endian = "big")]
 compile_error!("slean-rt assumes a little-endian target (lean_object bitfield layout)");
@@ -42,6 +42,25 @@ pub const LEAN_MAX_SMALL_NAT: usize = usize::MAX >> 1;
 pub const LEAN_MAX_SMALL_INT: i64 = i32::MAX as i64;
 pub const LEAN_MIN_SMALL_INT: i64 = i32::MIN as i64;
 
+/// spec 043 FR20: the bit of a string's `m_other` that says that it's the text of a file whose commands' reads are noted: a piece of such a one says where something stands in the
+/// file, and one of any other string doesn't. (Nothing that Lean code can see goes by it, and no other string gets it.)
+pub const STRING_IS_A_FILES: u8 = 0x20;
+
+/// The same bit where there are such texts without it, in this process, so that any string may be one; else 0.
+pub static ANY_MAY_BE_A_FILES: AtomicU8 = AtomicU8::new(0);
+
+/// Whether the string `o` may be the text of a file ([`STRING_IS_A_FILES`]).
+///
+/// # Safety
+/// `o` is a live string object.
+#[inline(always)]
+pub unsafe fn string_may_be_a_files(o: b_lean_obj_arg) -> bool {
+    // SAFETY: the function's contract: its header is readable. Another thread may set or take away another mark at the same time.
+    let marks = unsafe { AtomicU8::from_ptr(&raw mut (*o).m_other) };
+    (marks.load(Ordering::Relaxed) | ANY_MAY_BE_A_FILES.load(Ordering::Relaxed)) & STRING_IS_A_FILES
+        != 0
+}
+
 /// Object header: `int m_rc; unsigned m_cs_sz:16, m_other:8, m_tag:8`.
 #[repr(C)]
 pub struct lean_object {
@@ -65,6 +84,8 @@ pub struct Held {
     pub first: u8,
     pub last: u8,
     pub boxed: Boxed,
+    /// Whether that's a string that may be the text of a file ([`string_may_be_a_files`]), and no other.
+    pub a_files: bool,
 }
 
 /// Which words that are no address a field may hold ([`Held`]).
@@ -92,7 +113,10 @@ impl Held {
                     Boxed::Zero => held.addr() == 1,
                     Boxed::Any => true,
                 },
-                _ => (self.first..=self.last).contains(&(*held).m_tag),
+                _ => {
+                    (self.first..=self.last).contains(&(*held).m_tag)
+                        && (!self.a_files || string_may_be_a_files(held))
+                }
             }
         }
     }

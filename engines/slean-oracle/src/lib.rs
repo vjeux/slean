@@ -51,3 +51,24 @@ pub mod tree;
 pub mod turns;
 pub mod workers;
 mod written;
+
+use std::path::{Path, PathBuf};
+
+/// The repository: the checkout that this program was built in or, on another machine than the one that built it (spec 035 FR42),
+/// the directory that it was started in.
+pub fn repo_root() -> PathBuf {
+    let built_in = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .ancestors()
+        .nth(2)
+        .expect("engines/slean-oracle sits two levels below the repository root");
+    match built_in.join("Cargo.lock").is_file() {
+        true => built_in.to_path_buf(),
+        false => std::env::current_dir().unwrap_or_default(),
+    }
+}
+
+/// The file or directory `path` as an item's name has it, the same on every system.
+pub fn as_named(path: &Path) -> String {
+    let text = path.to_string_lossy();
+    text.replace(std::path::MAIN_SEPARATOR, "/")
+}
