@@ -493,7 +493,7 @@ fn every_node_rebuilds_from_its_structural_fields() {
             |p| r.names[p.0 as usize].hash(),
             |s| hash::lean_string_hash(f.str(s)),
         );
-        assert_eq!(n.to_le_bytes(), stored.to_le_bytes(), "name {i}");
+        assert_eq!(n, stored, "name {i}");
         r.names.push(n);
     }
     for i in 0..counts.levels {
@@ -503,7 +503,7 @@ fn every_node_rebuilds_from_its_structural_fields() {
             |c| r.levels[c.0 as usize],
             |n| r.names[n.0 as usize].hash(),
         );
-        assert_eq!(l.to_le_bytes(), stored.to_le_bytes(), "level {i}");
+        assert_eq!(l, stored, "level {i}");
         let flags = (if l.has_param() { LEVEL_HAS_PARAM } else { 0 })
             | (if l.has_mvar() { LEVEL_HAS_MVAR } else { 0 });
         r.levels.push((l.hash(), flags));
@@ -511,7 +511,7 @@ fn every_node_rebuilds_from_its_structural_fields() {
     for i in 0..counts.exprs {
         let stored = *f.expr(ExprId(i));
         let (e, cold) = ExprNode::build(f.expr_view(ExprId(i)), &r);
-        assert_eq!(e.to_le_bytes(), stored.to_le_bytes(), "expr {i}");
+        assert_eq!(e, stored, "expr {i}");
         if e.has_cold() {
             assert_eq!(cold, f.cold(ExprId(i)), "expr {i}'s cold fields");
         }

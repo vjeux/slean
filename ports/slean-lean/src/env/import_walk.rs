@@ -39,18 +39,33 @@ use slean_olean::prevalidate::{self, Ahead};
 use slean_olean_abi::reader::WentBy;
 use slean_pack::held::{Found, Held, SearchPath};
 use slean_pack::raw::{Key, Pack};
+use slean_pack::terms::TermTables;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 /// A module's name, as the process has met it.
 struct Named {
     kept: names::Name,
-    object: Persistent<Name>,
+    object: OnceLock<Persistent<Name>>,
     /// What the pack says that had it last.
     record: Mutex<Option<Arc<Record>>>,
+}
+
+impl Named {
+    /// The process's own object of it, which is never freed: made when somebody first asks for it.
+    fn object(&self) -> Persistent<Name> {
+        *self.object.get_or_init(|| {
+            let object = slean_rt::alloc::persistent(|| {
+                let object = lean_types::names::object(&self.kept);
+                object.as_obj().mark_persistent();
+                object
+            });
+            Persistent::of(&object).expect("it was marked")
+        })
+    }
 }
 
 static NAMED: Slots<OnceLock<Named>> = Slots::new();
@@ -61,16 +76,10 @@ fn number(name: &names::Name) -> u32 {
     static GIVEN: AtomicU32 = AtomicU32::new(0);
     let new = || {
         let n = GIVEN.fetch_add(1, Ordering::Relaxed);
-        let object = slean_rt::alloc::persistent(|| {
-            let object = lean_types::names::object(name);
-            object.as_obj().mark_persistent();
-            object
-        });
-        let object = Persistent::of(&object).expect("it was marked");
         // (there before its number is told)
         NAMED.slot(n).get_or_init(|| Named {
             kept: name.clone(),
-            object,
+            object: OnceLock::new(),
             record: Mutex::new(None),
         });
         n
@@ -82,7 +91,7 @@ fn number(name: &names::Name) -> u32 {
 
 /// The process's own object of the name `name`, which is never freed.
 pub(crate) fn object_of(name: &Name) -> Persistent<Name> {
-    named(number(&lean_types::names::kept(name))).object
+    named(number(&lean_types::names::kept(name))).object()
 }
 
 fn named(n: u32) -> &'static Named {
@@ -97,15 +106,117 @@ struct Says {
     imports: Arc<[(u32, How)]>,
     /// Whether it lists a constant.
     has_constants: bool,
+    /// In a pack: the list of its `extraConstNames`.
+    extra: u32,
+}
+
+/// What an import has of a package's pack: its parts, which it goes through once, and the numbers of modules ([`number`]) by the rows that the pack has their names in, and
+/// one more: 0 while nobody has asked. (An import of Mathlib comes to each name six times.)
+struct OfPack {
+    parts: Arc<PartIndex>,
+    numbers: Box<[AtomicU32]>,
 }
 
 /// What a pack says of a module that's in it.
-struct Record {
+pub(crate) struct Record {
     path: Arc<Path>,
     key: Key,
     row: u32,
     /// Of each of its data parts, and of its code's.
     parts: [Vec<Says>; 2],
+    /// Whether an import has the module by now: who only reads its file ahead of others ([`read_ahead`]) has not.
+    is_taken: AtomicBool,
+}
+
+impl Record {
+    /// What `pack`, found at `path`, says of its module `row`, whose parts are these. `number_of`: the number of the module whose name is at a row of it.
+    fn read(
+        path: &Path,
+        pack: &Pack,
+        row: u32,
+        parts: &PartIndex,
+        number_of: impl Fn(u32) -> Result<u32, slean_pack::raw::Error>,
+    ) -> Result<Record, IoError> {
+        let mut last: Option<(u32, Arc<[(u32, How)]>)> = None;
+        let mut says = |p: &slean_pack::adapter::PartInfo| {
+            // (a module's parts nearly always have one list)
+            let imports = match &last {
+                Some((row, imports)) if *row == p.imports => imports.clone(),
+                _ => {
+                    let of = |name, [all, exported, meta]: [bool; 3]| {
+                        let how = How {
+                            all,
+                            exported,
+                            meta,
+                        };
+                        Ok((number_of(name)?, how))
+                    };
+                    let all = slean_pack::adapter::each_import(pack, p.imports, of);
+                    let imports: Arc<[_]> = all.map_err(|e| pack_read::fail(path, &e))?.into();
+                    last = Some((p.imports, imports.clone()));
+                    imports
+                }
+            };
+            Ok::<_, IoError>(Says {
+                is_module: p.is_module,
+                imports,
+                has_constants: p.consts.0 != p.consts.1,
+                extra: p.extra,
+            })
+        };
+        let [data, code] = pack_read::part_rows(parts, row);
+        let data = data.map(&mut says).collect::<Result<_, _>>()?;
+        let code = code.map(&mut says).collect::<Result<_, _>>()?;
+        Ok(Record {
+            path: path.into(),
+            key: pack.key(),
+            row,
+            parts: [data, code],
+            is_taken: AtomicBool::new(false),
+        })
+    }
+
+    /// The one that the process has of the module `n`, if it's of `pack`, found at `path`.
+    fn there(n: u32, path: &Path, pack: &Pack) -> Option<Arc<Record>> {
+        let its = named(n).record.lock().unwrap_or_else(|e| e.into_inner());
+        let is_it =
+            |r: &&Arc<Record>| r.key == pack.key() && r.path.as_os_str() == path.as_os_str();
+        its.as_ref().filter(is_it).cloned()
+    }
+
+    /// The process has it of the module `n` from now on.
+    fn put(self, n: u32) -> Arc<Record> {
+        let new = Arc::new(self);
+        *named(n).record.lock().unwrap_or_else(|e| e.into_inner()) = Some(new.clone());
+        new
+    }
+
+    /// What `pack`, found at `path`, says of the module `n`, whose own it is. All that an import needs of the file is read with it, and the file isn't open from then on.
+    fn of_its_own(n: u32, path: &Path, pack: &Pack) -> Result<Arc<Record>, IoError> {
+        if let Some(known) = Record::there(n, path, pack) {
+            return Ok(known);
+        }
+        pack_read::is_a_module_s(path, pack)?;
+        let unread = |e: &dyn std::fmt::Display| pack_read::fail(path, e);
+        pack.hold().map_err(|e| unread(&e))?;
+        let parts = pack_read::part_index(pack).map_err(|e| unread(&e))?;
+        let names = TermTables::of(pack).map_err(|e| unread(&e))?;
+        let record = Record::read(path, pack, 0, &parts, |name| {
+            Ok(number(&names.kept_name(name)?))
+        })?;
+        Ok(record.put(n))
+    }
+
+    /// spec 017 FR27: whether `mainModule?` of the module, of which this is taken, is in the module system, and the imports `goRec` walks for it.
+    fn main(&self, takes: Takes) -> Option<&Says> {
+        let [data, code] = &self.parts;
+        let public = data.get(OLeanLevel::Exported as usize);
+        match takes {
+            Takes { data: false, .. } => code.last(),
+            Takes { all: true, .. } if public?.is_module => data.get(OLeanLevel::Private as usize),
+            _ => public,
+        }
+    }
 }
 
 /// What the import has of a module's data, or of its code.
@@ -142,6 +253,7 @@ impl Has {
                     imports: (s.imports.iter().map(|i| (number(&i.module), How::from(i))))
                         .collect(),
                     has_constants: false,
+                    extra: 0,
                 };
                 let part = part.fst();
                 Some(match said.get(i).and_then(Option::as_deref) {
@@ -150,6 +262,7 @@ impl Has {
                         is_module: part.is_module(),
                         imports: numbered(part.imports()),
                         has_constants: !part.constants().is_empty(),
+                        extra: 0,
                     },
                 })
             }
@@ -185,6 +298,8 @@ struct Met {
     found: Option<Rc<(PathBuf, Option<Found>)>>,
     /// The pack that holds it, once one was opened: its code comes from the one that its data came from.
     pack: Option<(Arc<Pack>, Arc<Record>)>,
+    /// Whether its code lies in files of its own (`leanir`'s, of a module compiled later), whatever holds its data.
+    has_code_apart: bool,
 }
 
 impl Met {
@@ -237,8 +352,8 @@ impl Met {
 
 /// What `arts`, `--setup`'s map, names for the module `n`.
 fn named_for(arts: &Obj, n: u32) -> Option<Obj> {
-    let m = named(n).object.get();
-    let its = crate::data::data::name_map::basic::name_map_find_q(arts, m);
+    let m = named(n).object();
+    let its = crate::data::data::name_map::basic::name_map_find_q(arts, m.get());
     its.get().cloned()
 }
 
@@ -260,8 +375,8 @@ pub(crate) struct Walk<'a> {
     began: usize,
     /// What comes into `moduleNames`: the modules' places in `met`.
     order: Vec<u32>,
-    /// The packages' packs that it read something of, each with its parts, which it goes through once.
-    parts: FxHashMap<Key, Arc<PartIndex>>,
+    /// The packages' packs that it read something of.
+    parts: FxHashMap<Key, Arc<OfPack>>,
     /// Which one is at each path.
     packages: FxHashMap<OsString, Key>,
     /// It ended where it came to another version of a package's pack than it has modules of already: these may import others of the new one, and what both prove together may be false.
@@ -272,6 +387,97 @@ pub(crate) struct Walk<'a> {
     ahead: Ahead,
     /// The error that it ended with, if one.
     ended: Result<(), IoError>,
+}
+
+/// Reads the modules' own files that the walk from `imports` on is about to come to, on all threads that are free: those that nobody in the process has read yet, and what these import. The packs.
+///
+/// It does what another import of the process would that asks for the same files now. The walk asks for each file where it comes to it, all the same, and mostly finds that it's still the one that was
+/// read here (proofs/MomentsOfAnImport.lean). So whatever is wrong here is the walk's to find.
+fn read_ahead(imports: &[(u32, How)], above: Takes, asks: Asks, arts: &Obj) -> Vec<Arc<Pack>> {
+    let below = |imports: &[(u32, How)], above: Takes| {
+        let its = imports
+            .iter()
+            .map(move |&(n, how)| Some((n, above.below(how, asks)?)));
+        its.flatten().collect::<Vec<_>>()
+    };
+    let is_read = |n: u32| {
+        named(n)
+            .record
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .is_some()
+    };
+    let (mut left, mut packs) = (below(imports, above), Vec::new());
+    left.retain(|(n, _)| !is_read(*n));
+    if left.is_empty() {
+        return packs;
+    }
+    let dirs = crate::data::util::path::search_path_dirs();
+    let dirs: Vec<PathBuf> = dirs.into_iter().map(PathBuf::from).collect();
+    let arts = lean_obj::Shared::new(arts.clone());
+    let read = |n: u32| {
+        let its = named(n);
+        let path = match named_for(arts.get(), n) {
+            Some(arts) => crate::env::native_slean::setup_slean(art(&arts, 0, 0).as_ref())?,
+            None => {
+                let at = crate::env::fs_view::package(&dirs, its.kept.parts().next()?).ok()??;
+                match slean_pack::held::module_in(
+                    &crate::env::fs_view::Import,
+                    &dirs[at],
+                    &its.kept,
+                )
+                .ok()??
+                {
+                    Found::Held(Held::Own(path)) => path,
+                    _ => return None,
+                }
+            }
+        };
+        let pack = pack_read::open_pack(&path).ok()?;
+        let record = Record::of_its_own(n, &path, &pack).ok()?;
+        Some((pack, record))
+    };
+    // What's taken of each that was read here, and what it says.
+    let mut met = FxHashMap::<u32, (Takes, Option<Arc<Record>>)>::default();
+    let mut rounds = 0;
+    while !left.is_empty() && slean_base::desks::is_anybody_free() {
+        rounds += 1;
+        let (mut new, mut next) = (Vec::new(), Vec::new());
+        for (n, takes) in left {
+            match met.get_mut(&n) {
+                Some((had, record)) => {
+                    let now = had.and(takes);
+                    if std::mem::replace(had, now) != now
+                        && let Some(main) = record.as_ref().and_then(|record| record.main(takes))
+                    {
+                        next.extend(below(&main.imports, takes));
+                    }
+                }
+                None => {
+                    met.insert(n, (takes, None));
+                    if !is_read(n) {
+                        new.push((n, takes));
+                    }
+                }
+            }
+        }
+        let its = slean_base::desks::each(new.len(), |i| read(new[i].0));
+        for ((n, takes), its) in new.into_iter().zip(its) {
+            let Some((pack, record)) = its else { continue };
+            if let Some(main) = record.main(takes) {
+                next.extend(below(&main.imports, takes));
+            }
+            met.insert(n, (takes, Some(record)));
+            packs.push(pack);
+        }
+        left = next;
+    }
+    slean_base::logln!(
+        "env-loader",
+        "walk: {} modules' own files read ahead, in {rounds} rounds",
+        packs.len()
+    );
+    packs
 }
 
 /// What `importModulesCore imports` makes of the state `from`, and the error that it ends with, if one.
@@ -345,6 +551,8 @@ impl<'a> Walk<'a> {
         walk.begin(from);
         let statements = imports;
         let imports = numbered(statements);
+        // (they stay open as long as the walk may ask for them)
+        let _packs = read_ahead(&imports, above, asks, arts);
         walk.ended = walk.go(&imports, above, None).and_then(|()| {
             if asks.level as u8 == OLeanLevel::Private as u8 {
                 return Ok(());
@@ -356,7 +564,7 @@ impl<'a> Walk<'a> {
             match imports.iter().find(|(n, _)| !is_module(*n)) {
                 Some((n, _)) => Err(user_error(&format!(
                     "cannot import non-`module` {} from `module`",
-                    named(*n).object.get()
+                    named(*n).object().get()
                 ))),
                 None => Ok(()),
             }
@@ -397,6 +605,7 @@ impl<'a> Walk<'a> {
                 arts: None,
                 found: None,
                 pack: None,
+                has_code_apart: false,
             });
         });
         self.began = self.met.len();
@@ -449,6 +658,7 @@ impl<'a> Walk<'a> {
                 arts: None,
                 found: None,
                 pack: None,
+                has_code_apart: false,
             });
             if takes.data {
                 self.met[at as usize].data = self.take(at, false, takes)?;
@@ -539,7 +749,7 @@ impl<'a> Walk<'a> {
         if let Some(found) = &m.found {
             return Ok(found.clone());
         }
-        let found = Rc::new(pack_read::find(named(m.number).object.get())?);
+        let found = Rc::new(pack_read::find(named(m.number).object().get())?);
         m.found = Some(found.clone());
         Ok(found)
     }
@@ -594,71 +804,49 @@ impl<'a> Walk<'a> {
         pack: &Arc<Pack>,
         row: Option<u32>,
     ) -> Result<Arc<Record>, IoError> {
-        let its = &named(n).record;
-        let known = its.lock().unwrap_or_else(|e| e.into_inner()).clone();
-        let is_it = |r: &Arc<Record>| r.key == pack.key() && r.path.as_os_str() == path.as_os_str();
-        if let Some(known) = known.filter(is_it) {
+        let is_package = pack.profile == slean_pack::format::Profile::Package as u8;
+        if !is_package {
+            let its = Record::of_its_own(n, path, pack)?;
+            // spec 017 FR48: a module's own pack may have proofs
+            if !its.is_taken.load(Ordering::Relaxed) && !its.is_taken.swap(true, Ordering::Relaxed)
+            {
+                crate::env::native_slean::note_held(path);
+            }
+            return Ok(its);
+        }
+        if let Some(known) = Record::there(n, path, pack) {
             return Ok(known);
         }
+        let unread = |e: &dyn std::fmt::Display| pack_read::fail(path, e);
         // (in this very pack: there may be another one by now than where it was looked for)
-        let row = match pack.profile == slean_pack::format::Profile::Package as u8 {
-            true => slean_pack::held::row_at(pack, &named(n).kept, row).ok_or_else(|| {
-                let m = named(n).object.get();
-                user_error(&format!("{}: no module {m}", path.display()))
-            })?,
-            false => pack_read::is_a_module_s(path, pack).map(|()| 0)?,
+        let row = slean_pack::held::row_at(pack, &named(n).kept, row);
+        let row = row.map_err(|e| unread(&e))?.ok_or_else(|| {
+            let m = named(n).object();
+            user_error(&format!("{}: no module {}", path.display(), m.get()))
+        })?;
+        let names = TermTables::of(pack).map_err(|e| unread(&e))?;
+        let of_pack = match self.parts.get(&pack.key()) {
+            Some(known) => known.clone(),
+            None => {
+                let parts = pack_read::part_index(pack).map_err(|e| unread(&e))?;
+                let numbers = (0..names.n_names).map(|_| AtomicU32::new(0)).collect();
+                let new = Arc::new(OfPack { parts, numbers });
+                self.parts.insert(pack.key(), new.clone());
+                new
+            }
         };
-        let mut last: Option<(u32, Arc<[(u32, How)]>)> = None;
-        let mut says = |p: &slean_pack::adapter::PartInfo| {
-            // (a module's parts nearly always have one list)
-            let imports = match &last {
-                Some((row, imports)) if *row == p.imports => imports.clone(),
-                _ => {
-                    let all = slean_pack::adapter::imports_in(pack, p.imports)
-                        .map_err(|e| pack_read::fail(path, &e))?;
-                    let of = |(m, [all, exported, meta]): &(names::Name, [bool; 3])| {
-                        let (all, exported, meta) = (*all, *exported, *meta);
-                        let how = How {
-                            all,
-                            exported,
-                            meta,
-                        };
-                        (number(m), how)
-                    };
-                    let imports: Arc<[_]> = all.iter().map(of).collect();
-                    last = Some((p.imports, imports.clone()));
-                    imports
-                }
-            };
-            Ok::<_, IoError>(Says {
-                is_module: p.is_module,
-                imports,
-                has_constants: p.consts.0 != p.consts.1,
-            })
+        let number_of = |name: u32| {
+            let known = of_pack.numbers.get(name as usize);
+            if let Some(n) = known.and_then(|n| n.load(Ordering::Relaxed).checked_sub(1)) {
+                return Ok(n);
+            }
+            let n = number(&names.kept_name(name)?);
+            if let Some(known) = known {
+                known.store(n + 1, Ordering::Relaxed);
+            }
+            Ok(n)
         };
-        let is_package = pack.profile == slean_pack::format::Profile::Package as u8;
-        let parts = match self.parts.get(&pack.key()) {
-            Some(parts) => parts.clone(),
-            None => pack_read::part_index(pack).map_err(|e| pack_read::fail(path, &e))?,
-        };
-        if is_package {
-            self.parts.insert(pack.key(), parts.clone());
-        }
-        let [data, code] = pack_read::part_rows(&parts, row);
-        let data = data.iter().map(&mut says).collect::<Result<_, _>>()?;
-        let code = code.iter().map(&mut says).collect::<Result<_, _>>()?;
-        let new = Arc::new(Record {
-            path: path.into(),
-            key: pack.key(),
-            row,
-            parts: [data, code],
-        });
-        // spec 017 FR48: a module's own pack may have proofs
-        if !is_package {
-            crate::env::native_slean::note_held(path);
-        }
-        *its.lock().unwrap_or_else(|e| e.into_inner()) = Some(new.clone());
-        Ok(new)
+        Ok(Record::read(path, pack, row, &of_pack.parts, number_of)?.put(n))
     }
 
     fn load_data(&mut self, at: u32, takes: Takes) -> Result<Has, IoError> {
@@ -691,7 +879,7 @@ impl<'a> Walk<'a> {
                 self.in_pack(at, held.path(), Some(held.row()), reads.min(3))
             }
             Some(Found::Other(own)) => Err(pack_read::made_by_another(own)),
-            None => Err(no_object_file(&found.0, named(n).object.get())),
+            None => Err(no_object_file(&found.0, named(n).object().get())),
         }
     }
 
@@ -723,6 +911,7 @@ impl<'a> Walk<'a> {
                 },
             }
         };
+        self.met[at as usize].has_code_apart = matches!(has, Has::Files(..));
         // spec 014 FR90: a module's code holds no constant.
         let last = has.len(true).checked_sub(1);
         let (holds, file) = match (&has, last) {
@@ -776,7 +965,7 @@ impl<'a> Walk<'a> {
             },
             Has::Files(parts, said) => {
                 // (one that the import began with can be a pack's)
-                match pack_read::whole(named(n).object.get(), parts, named_parts)? {
+                match pack_read::whole(named(n).object().get(), parts, named_parts)? {
                     Some(all) => Has::Files(all, Said::new()),
                     // (its own files were all read where the import came to it first)
                     None => {
@@ -804,8 +993,12 @@ impl<'a> Walk<'a> {
         };
         let new = imports.iter().filter(|(n, _)| self.at(*n).is_none());
         let chains = new.flat_map(|(n, _)| {
-            let m = named(*n).object.get();
-            crate::env::module_data::part_chains(m, named_for(self.arts, *n), self.in_server())
+            let m = named(*n).object();
+            crate::env::module_data::part_chains(
+                m.get(),
+                named_for(self.arts, *n),
+                self.in_server(),
+            )
         });
         self.ahead.submit(chains.collect(), finder);
     }
@@ -861,13 +1054,16 @@ impl<'a> Walk<'a> {
                 Has::Nothing | Has::Held { .. } => LArray::new(),
             };
             let (n, t) = (named(m.number), m.takes);
-            let name = m.name.clone().unwrap_or_else(|| n.object.to_owned());
+            let object = n.object();
+            let name = m.name.clone().unwrap_or_else(|| object.to_owned());
             let import = Import::mk(name, t.all, t.exported, m.is_meta);
             let import = EffectiveImport::mk(import, m.ir_phases, t.data);
             Whole {
                 name: n.kept.clone(),
-                object: n.object,
+                object,
                 module: ImportedModule::mk(import, parts(&m.data), parts(&m.code), t.code_below),
+                // (whose data's file knows nothing of functions that lie apart from it)
+                held: m.pack.clone().filter(|_| !m.has_code_apart),
             }
         };
         let left = Left {
@@ -906,6 +1102,36 @@ pub(crate) struct Whole {
     pub(crate) name: names::Name,
     pub(crate) object: Persistent<Name>,
     pub(crate) module: ImportedModule,
+    /// The pack that holds all of it, and what that says of it.
+    held: Option<(Arc<Pack>, Arc<Record>)>,
+}
+
+impl Whole {
+    /// Where it is, for who finds its constants by their names, and what an import has of it: with an importing `module`, which shows some of them, or without one.
+    pub(crate) fn by_name(
+        &self,
+        is_module: bool,
+    ) -> Option<crate::env::pack_read::by_name::Module> {
+        use slean_pack::together::Functions;
+        let (pack, its) = self.held.as_ref()?;
+        let levels = crate::env::module_data::levels_of(&self.module, is_module);
+        let main = crate::env::module_data::main_module(&self.module)?;
+        let functions = match (main.is_module(), levels[0]) {
+            (false, _) => Functions::Others,
+            (true, Some(level)) if self.module.ir_parts().is_empty() => {
+                Functions::Listed(its.parts[0].get(usize::from(level))?.extra)
+            }
+            (true, _) => Functions::All,
+        };
+        Some(crate::env::pack_read::by_name::Module {
+            name: number(&self.name),
+            path: its.path.clone(),
+            pack: pack.clone(),
+            row: its.row,
+            levels,
+            functions,
+        })
+    }
 }
 
 /// The state that Lean's walk leaves, which began with `from`. Lean puts a module into the map where it comes into `moduleNames`, and again, in

@@ -52,12 +52,17 @@ What's proved, for any extensions, functions, entries, lists and worlds:
 * What a reference holds is compared as an object, not by its contents: where it's the very same one, it holds the same.
 * An extension's entries are those that the modules have under its name as the import gives them out. An initializer can give it another name afterwards: the kept import notes the names as they were
   (`Notes::gets`), and says nothing of one that got its entries under two.
+* A module's entries can wait in its file until somebody reads them (spec 017 FR59): `entries` are those that the file has. Whoever calls a function that may look at them has them built before
+  (`imported_state`), and one that isn't known never to look counts as one that may. Two of Lean's own only keep them, and are known by what they hold (`hands_on`): the axioms that constants
+  rest on (`exportedAxiomsExt`), and the copies that `specialize` made, which are put into their map once somebody asks for one, and built before that. Whoever gives a program's code what such
+  a function made has them built then (`build_what_it_made`). Building them is no part of a step: they're built once, for good, of what the file says, so whoever calls the function again finds the very
+  same objects (`build_many`).
 * Two states that are made of the same by the same function are the same to a program; what it can tell is the address (`ptrEq`).
 * `SLEAN_DEBUG=recheck` makes each state that's taken once more, and compares: closures by the function that they run and by what it's given (`lean_obj::graph::Walk::runs`).
 
 | here | in the code | as read |
 |---|---|---|
-| `Known.takes`: which state is taken, and `Made.beats`: with the heartbeats that it took | `ports/slean-lean/src/env/module_data.rs` `handed_on` | `1de8c799` |
+| `Known.takes`: which state is taken, and `Made.beats`: with the heartbeats that it took | `ports/slean-lean/src/env/module_data.rs` `handed_on` | `e5b6bff9` |
 | the same: that it's Lean's own function, and the import one of the same modules | `ports/slean-lean/src/env/module_data.rs` `ExtendBase::has_state_of` | `836f5301` |
 | `Asks.held`, and that all that was evaluated is everyone's | `ports/slean-lean/src/env/made_of.rs` `MadeOf::is_the_same_now` | `756c8c61` |
 | `Asks.held` | `ports/slean-lean/src/env/made_of.rs` `MadeOf::holds_the_same` | `cce3fce6` |
@@ -70,10 +75,10 @@ What's proved, for any extensions, functions, entries, lists and worlds:
 | the same, where it's evaluated | `ports/slean-lean/src/env/environment.rs` `eval_const` | `281d8cbc` |
 | `Known.is`, `Known.right` | `engines/slean-ir/src/fixed.rs` `is_everyones` | `743838dc` |
 | the same, of all that was evaluated | `ports/slean-ir-capi/src/lib.rs` `slean_ir_are_everyones` | `7177717a` |
-| `giveOne`, `give`: the entries of each extension, by its name; `a_later_pass` | `ports/slean-lean/src/env/module_data.rs` `set_imported_entries_in` | `7581f11a` |
+| `giveOne`, `give`: the entries of each extension, by its name; `a_later_pass` | `ports/slean-lean/src/env/module_data.rs` `set_imported_entries_in` | `c7970415` |
 | `a_later_pass`: what the first pass left | `ports/slean-lean/src/env/module_data.rs` `begins` | `4fb89a12` |
 | the same: what a later one asks | `ports/slean-lean/src/env/module_data.rs` `take` | `6c181da8` |
-| `loop` | `ports/slean-lean/src/env/module_data.rs` `finalize_loop` | `1ec5ce3f` |
+| `loop` | `ports/slean-lean/src/env/module_data.rs` `finalize_loop` | `2dd51f6b` |
 | the same: an import of the same modules begins as a new one | `ports/slean-lean/src/env/module_data.rs` `import_again` | `96a1d674` |
 | the same: that it can, having all entries | `ports/slean-lean/src/env/session_base.rs` `Kept::has_all_entries` | `4c3ddd6b` |
 | `put`: what's noted of a state | `ports/slean-lean/src/env/session_base.rs` `Notes::is_made` | `601d3438` |
@@ -85,10 +90,19 @@ What's proved, for any extensions, functions, entries, lists and worlds:
 | `Own.reads` of the parsers' | `ports/slean-lean/src/parser/parser_ext_startup.rs` `init_fn_parser_extension` | `e6eebd05` |
 | `Own.reads` of an attribute's | `ports/slean-lean/src/env/keyed_decls_attribute.rs` `init` | `2149ad32` |
 | `Own.reads` of the namespaces': none | `ports/slean-lean/src/env/olean_db_startup.rs` `init_fn_namespaces_ext` | `fc1567a2` |
-| `Known.takes`, of a state made ahead | `ports/slean-lean/src/env/parallel_import.rs` `Prefetch::take` | `6bc857b2` |
-| the same: what it's made of | `ports/slean-lean/src/env/parallel_import.rs` `start` | `f7585310` |
+| `Known.takes`, of a state made ahead | `ports/slean-lean/src/env/parallel_import.rs` `Prefetch::take` | `7b4ae85d` |
+| the same: what it's made of | `ports/slean-lean/src/env/parallel_import.rs` `start` | `be486784` |
+| `Known.makes`: every function is called there, in the loop and on another thread, and has the entries built before if it may look at them | `ports/slean-lean/src/env/env_extension.rs` `imported_state` | `04b524ae` |
+| the same: it may, unless it's one that gives one thing whatever they are, or only hands them on, or runs `mkInitial` again | `ports/slean-lean/src/env/env_extension.rs` `looks_at_entries` | `ca47c2e0` |
+| the same: they're built beside the step | `ports/slean-lean/src/env/pack_read.rs` `build_many` | `20d26f3f` |
+| the same: one that only hands them on | `ports/slean-lean/src/env/env_extension.rs` `hands_on` | `7d0fb37e` |
+| the same: the copies, which are looked at only once they're built | `ports/slean-lean/src/compiler/lcnf/specialize.rs` `Imported::state` | `cea9e469` |
+| the same: a program's code is given what such a one made, with all that waits in it built | `ports/slean-lean/src/env/pack_read.rs` `build_what_it_made` | `e751e00f` |
+| the same: a function is, unless nothing but slean's own code runs in it | `ports/slean-lean/src/env/pack_read.rs` `build_what_it_made_for` | `a9e6ffb1` |
+| the same: such a one | `engines/lean-obj/src/closure.rs` `Closure::always` | `e431adb1` |
+| the same: how it's known | `engines/lean-obj/src/closure.rs` `Closure::is_always` | `85e705fe` |
 | that it did nothing but give the state | `ports/slean-lean/src/env/session_base.rs` `acting` | `7c2139d1` |
-| the same of one that another thread calls | `ports/slean-lean/src/env/parallel_import.rs` `run` | `60037cf2` |
+| the same of one that another thread calls | `ports/slean-lean/src/env/parallel_import.rs` `run` | `0a7efc68` |
 -/
 
 namespace StatesHandedOn

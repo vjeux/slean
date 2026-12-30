@@ -40,11 +40,12 @@ mod elab_proof_cache;
 mod elab_quotation_elab;
 mod elab_scoped;
 mod env_digest_of;
+mod env_extensions_that_wait;
 mod env_folds_of_an_import;
 mod env_fs_view;
 mod env_import_needs;
 mod env_import_walk;
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+#[cfg(target_os = "linux")]
 mod env_late_terms;
 mod env_native_slean;
 mod env_pack_read;

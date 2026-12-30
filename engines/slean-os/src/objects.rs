@@ -1049,7 +1049,8 @@ pub fn came_with_this(objects: &[Object]) -> Vec<bool> {
         let own = objects.iter().position(|o| o.has(here));
         let mut came = came_with(objects, own);
         for (came, o) in came.iter_mut().zip(objects) {
-            *came |= o.base == kernels;
+            // (by what it has, not by its base: that one is 0 in an emulator that has given its parts their addresses itself)
+            *came |= o.has(kernels);
         }
         came
     }

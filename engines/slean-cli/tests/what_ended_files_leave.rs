@@ -100,11 +100,16 @@ fn waits_for(name: &str) -> String {
     format!("run_cmd (do while !(← {is_there}) do IO.sleep 5 : IO Unit)\n")
 }
 
-/// A file's beginning: it checks something of its own and runs code of its own in its environment, and says then that it's there.
+/// A file's beginning: it checks something of its own and runs code of its own in its environment, goes through the maps of its import (which are made for that: spec 012
+/// FR45), and says then that it's there.
 fn begins(name: &str) -> String {
     let own =
         format!("theorem t_{name} : 1 + 1 = 2 := by decide\ndef n_{name} := 3\n#eval n_{name}");
-    format!("import Lean\n{own}\nrun_cmd (IO.FS.writeFile \"{name}-is-there\" \"\" : IO Unit)\n")
+    let many = "env.constants.map₁.fold (fun n _ _ => n + 1) 0 > 1000";
+    let maps = format!("run_cmd (do let env ← Lean.getEnv; unless {many} do throwError \"few\")");
+    format!(
+        "import Lean\n{own}\n{maps}\nrun_cmd (IO.FS.writeFile \"{name}-is-there\" \"\" : IO Unit)\n"
+    )
 }
 
 /// spec 012 FR18, spec 044 FR47: the maps that an ended file's import made go though another file of the

@@ -19,8 +19,9 @@ find is out of date (`isOut`), and none stays by what such a run asked (`goes`).
 
 **What it takes from the code:**
 
-* That a module and what's written down of it get into their place in one step (spec 017 FR88). `stayed` and the trace that has the new inputs go into the pack in one write, and one id in its directory
-  stands for both. A build reads them once, together, and goes by what it read then: where that id isn't theirs, for another process is writing them or was stopped at it, the module has no trace, and is made.
+* That a module and what's written down of it get into their place in one step (spec 017 FR88). `stayed` and the trace that has the new inputs go behind the pack's pieces in one write, and one checksum
+  in front of them stands for both (`slean_pack::form::behind`). A build reads them once, together, and goes by what it read then: where that isn't theirs, for another process is writing them or was
+  stopped at it, the module has no trace, and is made. What a module's `lean` has left there for its Lake is no trace either.
 * That a module stays only if what the pack says of it is still what that was decided by, all of it (`put_trace`): `leaves` and `At.knew` are of one run.
 * That a find's number is one that no run knew of: 64 bits drawn by chance.
 * That a run on the same inputs makes the same. (Where one doesn't, each of its results is as right as any other: `Another::is_each_time`.)
@@ -35,17 +36,17 @@ find is out of date (`isOut`), and none stays by what such a run asked (`goes`).
 | `isOut` | `ports/slean-lake/src/build/finds.rs` `is_out` | `b28566ad` |
 | `goes`: asked of the module that's there | `ports/slean-lake/src/build/module_imports.rs` `module_trace` | `e11e8129` |
 | the same: asked of the one in the artifact cache | `ports/slean-lake/src/build/module_imports.rs` `fetch_from_cache` | `4991de51` |
-| the same: that one gets into its place, and `stayed` with it | `ports/slean-lake/src/build/module_imports.rs` `put_module` | `d72bc5b0` |
+| the same: that one gets into its place, and `stayed` with it | `ports/slean-lake/src/build/module_imports.rs` `put_module` | `faa38388` |
 | the same: what's read of it, trace and `At.stayed` at once | `ports/slean-lake/src/build/common.rs` `read_trace` | `a65c03f2` |
 | the same, out of the module's pack | `engines/slean-pack/src/lake_traces.rs` `trace_of` | `24221869` |
-| the same: both of one write, or neither | `engines/slean-pack/src/lake_traces.rs` `traces_in` | `6b44e7a4` |
-| the same: read again once nobody writes | `engines/slean-pack/src/lake_traces.rs` `read_whole` | `97e0a865` |
+| the same: both of one write, or neither | `engines/slean-pack/src/lake_traces.rs` `traces_in` | `fd499f04` |
+| the same: read again once nobody writes | `engines/slean-pack/src/lake_traces.rs` `read_whole` | `68939dbb` |
 | the same: a module's entry in the cache | `ports/slean-lake/src/build/module_imports.rs` `own_entry` | `6d281996` |
 | the same: the one that comes out of there | `ports/slean-lake/src/build/module_imports.rs` `restore_native_in` | `994e1467` |
-| the same: what's kept of that | `ports/slean-lake/src/build/kept.rs` `of_cached` | `103dfe48` |
+| the same: what's kept of that | `ports/slean-lake/src/build/kept.rs` `of_cached` | `b31ac347` |
 | the same: `leaves` counts only where the run knew of the last find | `ports/slean-lake/src/build/kept.rs` `decided` | `038e2df3` |
-| the same: what a run keeps | `ports/slean-lake/src/build/kept.rs` `of_made` | `d140b50f` |
-| `At.stayed`, once a module stays | `engines/slean-pack/src/lake_traces.rs` `put_trace` | `ed2f329c` |
+| the same: what a run keeps | `ports/slean-lake/src/build/kept.rs` `of_made` | `155b8370` |
+| `At.stayed`, once a module stays | `engines/slean-pack/src/lake_traces.rs` `put_trace` | `ea6d36f0` |
 | the same, as it's written | `engines/slean-pack/src/grown.rs` `Kept::once_it_stayed` | `32ea6f65` |
 | the same, as it's read | `engines/slean-pack/src/grown.rs` `Kept::stayed_of` | `cbe12046` |
 | the same, in an entry of the artifact cache | `ports/slean-lake/src/config/cache.rs` `write_entry` | `7b05fecc` |

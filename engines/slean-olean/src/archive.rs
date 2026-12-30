@@ -297,11 +297,6 @@ impl ReadOnlyMap {
     pub fn place(&self) -> Place {
         self.1
     }
-
-    /// Whether it's mapped, and not read into memory.
-    pub fn is_mapped(&self) -> bool {
-        matches!(self.0, Bytes::Mapped(_))
-    }
 }
 
 impl std::ops::Deref for ReadOnlyMap {
@@ -363,8 +358,7 @@ pub(crate) fn map_file(file: &std::fs::File, place: Place) -> std::io::Result<Re
     Ok(ReadOnlyMap(Bytes::Mapped(map), place))
 }
 
-/// A whole file mapped shared and writable ([`map_writable`]): its bytes, written through to the
-/// file.
+/// A whole file mapped shared and writable ([`map_writable`]), for tests: its bytes, written through to the file.
 pub struct WritableMap(memmap2::MmapMut);
 
 impl std::ops::Deref for WritableMap {
@@ -378,47 +372,6 @@ impl std::ops::DerefMut for WritableMap {
     fn deref_mut(&mut self) -> &mut [u8] {
         &mut self.0
     }
-}
-
-impl AsRef<[u8]> for WritableMap {
-    fn as_ref(&self) -> &[u8] {
-        &self.0
-    }
-}
-
-impl AsMut<[u8]> for WritableMap {
-    fn as_mut(&mut self) -> &mut [u8] {
-        &mut self.0
-    }
-}
-
-impl WritableMap {
-    /// Writes the mapping's changed pages back to its file and waits for them.
-    pub fn flush(&self) -> std::io::Result<()> {
-        self.0.flush()
-    }
-}
-
-/// Makes `file`, new and opened to write, `len` bytes long, all of them its own on the disk: a write
-/// through a mapping ([`map_writable`]) finds no disk full, which would end the process.
-pub fn set_len_reserved(file: &std::fs::File, len: u64) -> std::io::Result<()> {
-    file.set_len(len)?;
-    #[cfg(target_os = "linux")]
-    if let Ok(n) = i64::try_from(len)
-        && n > 0
-    {
-        nix::fcntl::posix_fallocate(file, 0, n)?;
-    }
-    Ok(())
-}
-
-/// Whether this user can write in the directory `dir`, which is made when it is missing.
-pub fn writable_dir(dir: &Path) -> bool {
-    #[cfg(unix)]
-    let may = |dir| nix::unistd::access(dir, nix::unistd::AccessFlags::W_OK).is_ok();
-    #[cfg(not(unix))]
-    let may = |_: &Path| true;
-    std::fs::create_dir_all(dir).is_ok() && may(dir)
 }
 
 /// Where `cache` is for a user without a home (spec 007 FR11): the directory `slean-<its name>-<user>` in the system's
@@ -491,23 +444,12 @@ pub fn memory_file() -> std::io::Result<std::fs::File> {
     Ok(memfd_create("slean", MFdFlags::MFD_CLOEXEC)?.into())
 }
 
-/// `file` mapped shared and writable, whole: a file this process created under a name of its own,
-/// opened to read and write and already of the length mapped, renamed into place only once the
-/// mapping is dropped (spec 017 FR67: a compact pack decoded into the file it is unpacked to, its
-/// raw bytes the page cache's to write back rather than the process's memory).
+/// `file`, opened to read and write, mapped shared and writable, whole: how a file changes without a write that somebody could see, which tests of who reads files ask for. (slean itself writes
+/// no file so.)
 pub fn map_writable(file: &std::fs::File) -> std::io::Result<WritableMap> {
-    // SAFETY: a shared writable mapping (MAP_SHARED, PROT_READ | PROT_WRITE) of the whole file. Its
-    // callers create the file new under a name no other process uses and rename it into place
-    // only after dropping the mapping, so nothing else writes or truncates it while it is mapped:
-    // the bytes read through the mapping are the ones written through it.
+    // SAFETY: a shared writable mapping (MAP_SHARED, PROT_READ | PROT_WRITE) of the whole file, which nobody makes shorter while a test has it mapped, and which nothing else writes: the bytes
+    // read through the mapping are the ones written through it.
     let map = unsafe { memmap2::MmapOptions::new().map_mut(file) }?;
-    // Its pages made writable at once, on this thread (Linux 5.14's MADV_POPULATE_WRITE; an older
-    // kernel declines, and each page then faults on its first write): a decode writing the mapping
-    // on many threads otherwise takes each page's first write as a fault of its own, all of them
-    // contending for the file's locks (spec 017 FR67: a 2.6 GB pack on 176 threads spent 236 s of
-    // system time in them, 1.7 s of wall time; 5 s and 0.2 s once populated).
-    #[cfg(target_os = "linux")]
-    let _ = map.advise(memmap2::Advice::PopulateWrite);
     Ok(WritableMap(map))
 }
 

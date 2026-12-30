@@ -424,6 +424,43 @@ impl TakenIn {
         }
     }
 
+    /// [`TakenIn::check_saved`] of the module's own file `pack`, which is about to be written (spec 017 DEC-15): read as an importer reads it. A yes is right. Where
+    /// it isn't one, the module's official files are made of this file, and what's asked of these says what's wrong with it, if anything is.
+    pub fn check_file(
+        &self,
+        pack: &slean_pack::raw::Pack,
+        header: &slean_olean::agree::Header,
+        axioms: &AxiomsSaid,
+    ) -> Result<(), Vec<String>> {
+        let isnt =
+            |why: &dyn std::fmt::Display| vec![format!("the module isn't what was checked: {why}")];
+        let file = crate::in_file::InFile::of(pack).map_err(|e| isnt(&e))?;
+        let (whole, shown) = file.constants().map_err(|e| isnt(&e))?;
+        let says_header = |p: &slean_pack::adapter::PartInfo| {
+            let imports = slean_pack::adapter::imports_in(pack, p.imports);
+            p.is_module == header.is_module && imports.is_ok_and(|its| its == header.imports)
+        };
+        let data = file
+            .parts
+            .iter()
+            .filter(|p| p.level < slean_pack::format::Level::Ir as u8);
+        if crate::nbe_bridge::are_as_read(self.env()?, &file, &whole, &shown)
+            && file.has_each_once()
+            && data.clone().all(says_header)
+            && file.says_axioms(axioms)
+            && file.says_kinds(&whole)
+        {
+            return Ok(());
+        }
+        let files = slean_pack::adapter::module_files_of(pack, 0).map_err(|e| isnt(&e))?;
+        let data = files
+            .into_iter()
+            .filter(|(p, _)| p.level < slean_pack::format::Level::Ir as u8);
+        let data = data.map(|(p, bytes)| (format!("part {}", p.level), bytes));
+        let img = slean_olean::image::Image::of_saved(data).map_err(|e| isnt(&e))?;
+        self.check_saved(&img, header, axioms)
+    }
+
     /// The same of the module in `img`, whose files are about to be written: unless they hold the environment's own constants, all of
     /// them as they got in, each as it is or as a module shows it to its importers, and say of themselves what they are, in the numbers
     /// that Lean keeps beside its names, levels and terms and believes; and unless each says what `header` and `axioms` do, and of no constant that it was declared as another

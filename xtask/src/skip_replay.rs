@@ -18,8 +18,6 @@ use slean_oracle::process::{self, Exit, Spec};
 use slean_oracle::toolchain::clean_env;
 use slean_pack::calls::Callers;
 use slean_pack::changes::{self, Changed};
-use slean_pack::format::SectionKind;
-use slean_pack::lake_traces::read_slot;
 use std::collections::{BTreeMap, BTreeSet, BinaryHeap};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -835,13 +833,12 @@ impl Project {
                 Ok(changed) => says(&changed),
             });
         }
-        for (kind, what) in [
-            (SectionKind::Ilean, "its .ilean"),
-            (SectionKind::CText, "its C"),
-        ] {
-            if read_slot(&old, kind) != read_slot(&new, kind) {
-                how.push(what.to_string());
-            }
+        let ilean = |p: &Path| slean_pack::ilean::of_module_pack(p);
+        if ilean(&old) != ilean(&new) {
+            how.push("its .ilean".to_string());
+        }
+        if slean_pack::c_text::id(&old) != slean_pack::c_text::id(&new) {
+            how.push("its C".to_string());
         }
         if said {
             let text = |build: &str| {

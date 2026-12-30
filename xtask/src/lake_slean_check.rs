@@ -13,6 +13,7 @@ mod alone;
 mod another_lean;
 mod another_slean;
 mod archives;
+mod below_official;
 mod boxed_names;
 #[cfg(target_os = "linux")]
 mod bundled_libraries;
@@ -8205,6 +8206,20 @@ fn step_169(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 177 of [`run`].
+fn step_177(check: &Check) -> Result<(), String> {
+    // 177. A file edited below modules that official Lean built, as Mathlib's cache has them (spec 017 FR50): see [`below_official`].
+    let dir = check.scratch.join("below-official");
+    let wrong = below_official::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        177,
+        "beside modules that official Lean built slean's Lake leaves what official Lake leaves (spec 017 FR50)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Whether the toolchain at `sysroot` has slean's library in parts, of which a program takes what it uses (spec 035 FR51): one for Linux on x86-64
 /// that was built where the C++ library is an archive.
 fn has_parts(sysroot: &str) -> bool {
@@ -8903,6 +8918,7 @@ const STEPS: &[Step] = &[
     (170, step_170),
     (171, step_171),
     (172, step_172),
+    (177, step_177),
     (174, step_174),
     (175, step_175),
     #[cfg(target_os = "linux")]

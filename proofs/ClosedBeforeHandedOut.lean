@@ -22,7 +22,7 @@ A thread may be on the lists of several files, and two files may have one list: 
 | `Waited` | `engines/slean-rt-core/src/making.rs` `Makers::are_done` | `3306f874` |
 | the same: he has closed his own by then | `engines/slean-rt-core/src/making.rs` `closed_of` | `528d3aed` |
 | the same, for several files | `engines/slean-rt-core/src/making.rs` `closed_of_each` | `57365252` |
-| `Step.close`, before `Step.leave` | `engines/slean-rt-core/src/alloc.rs` `close` | `6306a702` |
+| `Step.close`, before `Step.leave` | `engines/slean-rt-core/src/alloc.rs` `close` | `fcc999dd` |
 
 What's taken for granted: each of the steps is one step for all threads (the list's lock, and the order that all of these atomic operations have, `SeqCst`): `first` is written with the list, and `last`
 after both, so whoever sees a number sees that it's on the list. What a file's objects refer to is the same file's. And a thread that waits is on no list, by an assertion in the code, and one that's on

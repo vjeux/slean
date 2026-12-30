@@ -396,9 +396,7 @@ pub fn main(args: &[String]) -> i32 {
     }
 }
 
-/// spec 017 FR55: a self-contained pack's declarations: its
-/// expression rows read in place as the store's expressions (neither copied nor interned:
-/// slean-term's `Store::freeze_over_expr_rows`), its other term tables interned in id order, and
+/// spec 017 FR55: a self-contained pack's declarations: its terms, put into a store under their rows' numbers, and
 /// each module's constants (its last data part's, which declares every one) grouped in an order
 /// where each module comes after the modules it imports.
 struct PackInput {
@@ -409,19 +407,14 @@ struct PackInput {
 }
 
 fn pack_input(path: &std::path::Path) -> Result<PackInput, String> {
-    use slean_pack::format::{Ref, SectionKind};
+    use slean_pack::format::Ref;
     use slean_term::Terms as _;
     let e = |x: &dyn std::fmt::Display| format!("{}: {x}", path.display());
     let pack = slean_pack::install::open(path).map_err(|e| e.to_string())?;
     let tt = slean_pack::terms::TermTables::of(&pack).map_err(|x| e(&x))?;
-    let side = slean_term::Store::new();
-    tt.thaw_side(&mut side.builder()).map_err(|x| e(&x))?;
-    let (rows, n) = pack.section(SectionKind::Expr).map_err(|x| e(&x))?;
-    let at = rows.as_ptr() as usize - pack.bytes().as_ptr() as usize;
-    let n = u32::try_from(n).map_err(|_| e(&"too many expressions"))?;
-    let store = side
-        .freeze_over_expr_rows(pack.backing(), at..at + rows.len(), n)
-        .map_err(|x| e(&x))?;
+    let store = slean_term::Store::new();
+    tt.thaw_all(&mut store.builder()).map_err(|x| e(&x))?;
+    let store = store.freeze();
 
     let parts = slean_pack::adapter::part_infos(&pack).map_err(|x| e(&x))?;
     let modules = pack.modules().map_err(|x| e(&x))?;

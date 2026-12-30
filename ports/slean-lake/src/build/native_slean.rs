@@ -161,9 +161,10 @@ pub fn say_where_the_setup_is(m: &Obj) -> std::io::Result<()> {
 }
 
 /// The hashes of the parts ([`Part::LEVELS`]) of module `m`, held at `held`, as Lake's `u64` hashes. A module's own pack
-/// records them itself (the trace may be that of the build before: Lake writes the new one after this). For a module of
-/// its package's pack they are in the trace that the install wrote with it. Where neither says them, or the build believes
-/// no record (`trust` is false: `lake build --rehash`), the parts are made from the pack, and hashed. (Of a package's
+/// says them itself; where the build believes nothing that's written down (`trust` is false: `lake build --rehash`), all of it is read
+/// first, and they're worked out again. For a module of
+/// its package's pack they are in the trace that the install wrote with it; where that doesn't say them, the parts are made from the pack, and
+/// hashed. (Of a package's
 /// pack a module's record is believed by `--rehash` too: its modules are one file with one content id.)
 pub(crate) fn part_hashes(
     names: &Names,
@@ -171,63 +172,38 @@ pub(crate) fn part_hashes(
     held: &Held,
     trust: bool,
 ) -> Result<HashMap<Part, PartHash>, String> {
-    let content = |pack: &Path| slean_pack::held::part_hashes_of(pack).map(|(_, id)| id);
-    let before = match held {
-        Held::Own(pack) if !trust => content(pack),
-        _ => None,
-    };
-    let recorded = match held {
-        Held::Own(_) if !trust => None,
-        Held::Own(pack) => slean_pack::held::part_hashes_of(pack).map(|(hashes, id)| {
-            let of = |(p, h)| (p, PartHash::new(h));
+    let of = |(p, h)| (p, PartHash::new(h));
+    let pack = match held {
+        Held::Own(pack) => {
+            let (hashes, id) = match trust {
+                true => {
+                    let none = || format!("{}: no module's own pack", pack.display());
+                    slean_pack::held::part_hashes_of(pack).ok_or_else(none)?
+                }
+                false => slean_pack::held::part_hashes_looked_at(pack)?,
+            };
             let hashes: HashMap<Part, PartHash> = hashes.into_iter().map(of).collect();
             names.name(pack, Some(id), Of::Module(seen(hashes.iter())));
-            hashes
-        }),
-        Held::Package(pack, _) => {
-            // (another install may put its own there meanwhile)
-            let id = || {
-                slean_pack::install::open(pack)
-                    .ok()
-                    .map(|p| p.key().content_id())
-            };
-            let before = id();
-            let recorded = recorded_part_hashes(&path(&md::trace_file(m.clone())));
-            let one = before.filter(|before| id() == Some(*before));
-            names.name(pack, one, Of::Package);
-            recorded
+            return Ok(hashes);
         }
+        Held::Package(pack, _) => pack,
     };
+    // (another install may put its own there meanwhile)
+    let id = || {
+        slean_pack::install::open(pack)
+            .ok()
+            .map(|p| p.key().content_id())
+    };
+    let before = id();
+    let recorded = recorded_part_hashes(&path(&md::trace_file(m.clone())));
+    let one = before.filter(|before| id() == Some(*before));
+    names.name(pack, one, Of::Package);
     if let Some(recorded) = recorded {
         return Ok(recorded);
     }
     let files = slean_pack::held::module_files(held)?;
-    let found: HashMap<Part, u64> = files
-        .iter()
-        .map(|(p, b)| (*p, crate::build::trace::of_bytes(b)))
-        .collect();
-    // (as stock Lake writes a file's `.hash` again. A build that puts another pack in this one's place meanwhile gets these
-    // hashes, and builds the module again next time.)
-    if let (Held::Own(pack), Some(said)) = (held, slean_pack::held::part_hashes(held)) {
-        let is = |(p, h): &(Part, u64)| (*p, found.get(p).copied().unwrap_or(*h));
-        let now: Vec<_> = said.iter().map(is).collect();
-        if now != said {
-            slean_pack::held::record_part_hashes(pack, &now)?;
-        }
-    }
-    let of = |(p, h): (&Part, &u64)| (*p, PartHash::new(*h));
-    let all: HashMap<Part, PartHash> = found.iter().map(of).collect();
-    if let Held::Own(pack) = held {
-        // (the record may be another now, and with it the content id. Where another build's pack was put there meanwhile, nobody
-        // knows which of the two was hashed: then it's none that an importer can have read.)
-        let now = content(pack);
-        let is_one = before == now
-            || slean_pack::held::part_hashes(held)
-                .is_some_and(|said| said.iter().all(|(p, h)| found.get(p) == Some(h)));
-        let of = Of::Module(seen(all.iter()));
-        names.name(pack, now.filter(|_| is_one), of);
-    }
-    Ok(all)
+    let hash = |(p, b): (Part, Vec<u8>)| of((p, crate::build::trace::of_bytes(&b)));
+    Ok(files.into_iter().map(hash).collect())
 }
 
 /// spec 017 FR88: the pack at a place whose hashes the traces of a build name; or a module's files, where it's in none ([`Of::Files`]): `pack` is the first of them then,
@@ -560,7 +536,7 @@ impl Making {
 
 impl Drop for Making {
     fn drop(&mut self) {
-        slean_pack::made_of::remove(&self.made);
+        let _ = std::fs::remove_file(&self.made);
     }
 }
 

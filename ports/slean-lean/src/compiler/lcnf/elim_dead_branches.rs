@@ -1952,9 +1952,6 @@ pub mod entries {
 
     mod paps {
         lean_obj::import! {
-            /// `findAtSorted?` (exported below), for `findExtEntry?`.
-            pub pap fn find_at_sorted() -> lean_obj::closure::Closure =
-                "l___private_Lean_Compiler_LCNF_ElimDeadBranches_0__Lean_Compiler_LCNF_UnreachableBranches_findAtSorted_x3f___boxed" / 2;
             /// `Value.beq` (exported below), `instBEq`'s function.
             pub pap fn value_beq() -> lean_obj::closure::Closure =
                 "l_Lean_Compiler_LCNF_UnreachableBranches_Value_beq___boxed" / 2;
@@ -2130,30 +2127,9 @@ pub mod entries {
         boxed
     )]
     pub fn find_at_sorted_q(entries: &LArray<Prod<Name, Value>>, fid: Name) -> LOption<Value> {
-        use std::cmp::Ordering::Less;
-        let n = entries.len();
-        if n == 0 {
-            return LOption::none();
-        }
-        let (mut lo, mut hi) = (0usize, n - 1);
-        loop {
-            let m = (lo + hi) / 2;
-            let a = entries.get(m).expect("in range");
-            if slean_rt::containers::name::quick_cmp(a.fst(), &fid) == Less {
-                if m < hi {
-                    lo = m + 1;
-                } else {
-                    return LOption::none();
-                }
-            } else if slean_rt::containers::name::quick_cmp(&fid, a.fst()) == Less {
-                if m == 0 || m - 1 < lo {
-                    return LOption::none();
-                }
-                hi = m - 1;
-            } else {
-                return LOption::some(a.snd().clone());
-            }
-        }
+        let lt = crate::data::data::name::quick_lt;
+        let found = crate::compiler_ir::bin_search_by(entries, &fid, |e| e.fst(), lt);
+        LOption::from_option(found.map(|e| e.snd().clone()))
     }
 
     fn summaries_ext() -> PersistentEnvExtension<Obj, Prod<Name, Value>, Obj> {
@@ -2221,7 +2197,7 @@ pub mod entries {
             env,
             &ext,
             fid,
-            paps::find_at_sorted().into_obj(),
+            |e| e.snd().clone(),
             find_in_state.into_obj(),
         )
     }

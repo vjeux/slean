@@ -689,6 +689,7 @@ const TAKEN_IN: &[&str] = &[
     ".github/workflows/",
     "Cargo.",
     "clippy.toml",
+    "fuzz/Cargo.toml",
     "rust-toolchain",
     "specs/044-session-isolated-refs/global-state.tsv",
     "stdlib/",

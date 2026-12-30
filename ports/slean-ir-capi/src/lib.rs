@@ -561,9 +561,15 @@ fn lazy_code(
     is_extern: impl FnOnce() -> bool,
 ) -> Result<Code, String> {
     let name = name_of(known.unwrap_or_else(|| name_id(decl_name_obj(d))));
+    // (which file an imported one is of, the object doesn't say)
+    let (whose, imported) = (name.clone(), is_persistent(d));
+    let wrong = move |e: String| match imported {
+        true => format!("failed to read the code of '{whose}': {e}"),
+        false => e,
+    };
     let sig = Decoder::new()
         .decl_signature(LiveObj(raw(d)), Some(name.clone()))
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| wrong(e.to_string()))?;
     let is_seen_alone = sig.is_extern && !is_extern();
     let sig = match is_seen_alone {
         true => sig.as_no_extern(),
@@ -578,7 +584,7 @@ fn lazy_code(
             .decl(LiveObj(raw(r.get())), Some(decl_name.clone()))
             .map_err(|e| e.to_string())
     };
-    Code::read(sig, d.addr(), names, decl)
+    Code::read(sig, d.addr(), names, decl, wrong)
 }
 
 /// spec 043 FR34: the run is given whatever the code names of the file's own function that has the declaration `d`: no import's code comes to that.
@@ -630,15 +636,14 @@ fn decl_code(
     if let Some(code) = found {
         return code;
     }
-    let code = kept_apart(
-        lazy_code(d, known, names, is_extern).unwrap_or_else(|e| {
-            interp::throw(format!(
-                "decoding the IR of {}: {e}",
-                name_of(name_id(decl_name_obj(d)))
-            ))
-        }),
-        world,
-    );
+    let code = lazy_code(d, known, names, is_extern).unwrap_or_else(|e| match persistent {
+        true => interp::unreadable(e),
+        false => interp::throw(format!(
+            "decoding the IR of {}: {e}",
+            name_of(name_id(decl_name_obj(d)))
+        )),
+    });
+    let code = kept_apart(code, world);
     if persistent {
         let mut codes = persistent_codes().write().unwrap();
         let worlds = codes.current().entry(addr).or_default();
@@ -729,7 +734,7 @@ fn pack_code_at(
         return known;
     }
     let code = slean_ir::packobj::pack_decl_code(&src, d, name.clone(), names, is_extern())
-        .unwrap_or_else(|e| interp::throw(format!("decoding the IR of {name}: {e}")))?;
+        .unwrap_or_else(|e| interp::unreadable(e))?;
     Some(
         pack_codes()
             .write()
@@ -1264,8 +1269,7 @@ impl<O: Objects> LeanEnv<O> {
             Some(ImportedModule { idx, name })
         });
         let by_leans = || {
-            let f =
-                slean_ir::jit::plugin::leans(c).unwrap_or_else(|e| slean_ir::interp::throw(e))?;
+            let f = slean_ir::jit::plugin::leans(c).unwrap_or_else(|e| interp::unreadable(e))?;
             self.imported_module(&f)
         };
         let is_symbol = c.starts_with("l_") || c.starts_with(slean_base::symbol::OF_A_PACKAGE);
@@ -1984,7 +1988,8 @@ impl<O: Objects> LeanEnv<O> {
     /// pack. spec 015 FR73: in the world [`ALONE`], as the pack is read now, not by the import.
     fn library_code(&self, f: &Name) -> Option<Arc<Code>> {
         let (path, id) = self.imports().pack.as_ref()?;
-        let row = decoded_pack(path, *id)?.ir_row(f)?;
+        let row = decoded_pack(path, *id)?.ir_row(f);
+        let row = row.unwrap_or_else(|e| interp::unreadable(e))?;
         pack_code_at(path, *id, row, f.clone(), ALONE, LEANS, || true)
     }
 
@@ -2626,7 +2631,10 @@ pub fn install() {
     if slean_base::env::SLEAN_INTERNAL_MADE_AT.is_set() || slean_base::env::debug("asked") {
         raw_fields::watch_asked();
     }
-    slean_base::natives::before_foreign_code(slean_lean::env::pack_read::build_all);
+    slean_base::natives::before_foreign_code(|| {
+        slean_lean::env::pack_read::build_all();
+        lean_obj::later::make_all();
+    });
     slean_lean::compiler::lcnf::names_here::ask_the_files_by(|env, opts, m, of| {
         // SAFETY: borrowed objects, which outlive the environment.
         let env = unsafe { LeanEnv::new(raw(env), raw(opts)) };

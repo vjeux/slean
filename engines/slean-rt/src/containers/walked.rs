@@ -55,7 +55,7 @@ pub struct Looked<'a> {
 pub enum Unsure {
     /// There are more objects than are looked at.
     TooMany,
-    /// A task, a thunk that nobody has asked, a value of a program's own, a module's entries that nobody has read yet.
+    /// A task, a thunk that nobody has asked, a value of a program's own, something that waits for what a file says and can't tell what that is.
     Closed,
 }
 
@@ -82,14 +82,31 @@ impl<'a> Looked<'a> {
     /// before the step, so none of the names is its own, whatever its number. An import is looked through as well: a pattern of `grind`'s has
     /// the names of its level variables from when it was made. (Where none of the numbers is one of the step's, [`Looked::finds`] needn't look
     /// at these objects again.)
+    ///
+    /// `in_file` adds the numbers of an array that waits for a module's entries, or says why nobody can: they're in a file, and none is made for
+    /// this. It's given how many objects may still be looked at, and says how many are left.
     pub fn were_there<'b>(
         &mut self,
         these: impl Iterator<Item = &'b Obj>,
+        mut in_file: impl FnMut(&LArray<Obj>, &mut usize, &mut BTreeSet<u64>) -> Result<(), Unsure>,
     ) -> Option<BTreeSet<u64>> {
         let mut numbers = BTreeSet::new();
         let mut todo: Vec<&Obj> = these.collect();
         while let Some(o) = todo.pop() {
             if o.is_scalar() || o.rc() != 1 && self.seen.insert(o.addr(), false).is_some() {
+                continue;
+            }
+            if let Some(map) = lean_obj::later::of(o) {
+                match map.made_of() {
+                    Some(its) => todo.push(its),
+                    None => return self.isnt_sure(Unsure::Closed),
+                }
+                continue;
+            }
+            if let Some(entries) = waits_for_entries(o) {
+                if let Err(why) = in_file(entries, &mut self.left, &mut numbers) {
+                    return self.isnt_sure(why);
+                }
                 continue;
             }
             match self.number(o) {
@@ -152,9 +169,10 @@ impl<'a> Looked<'a> {
         let node = node(o);
         self.met_a_cell |= matches!(node, Node::Ref(_));
         match node {
+            // (made of what files say, now or later: no step's name is in it)
+            Node::Ctor { .. } if lean_obj::later::of(o).is_some() => Some(&[]),
             // (what slean keeps behind a type's fields is looked at by whoever knows it)
             Node::Ctor { .. } => Some(o.ctor().expect("a constructor").own_fields()),
-            Node::Array([]) if is_for_entries(o) => self.isnt_sure(Unsure::Closed),
             Node::Array(fields) => Some(fields),
             Node::Closure { fixed, .. } => Some(fixed),
             // (a cell that's never freed can hold what's new. No step that's kept reads one: `step::reaches`)
@@ -186,11 +204,10 @@ impl<'a> Looked<'a> {
     }
 }
 
-/// Whether the array `o`, just seen without elements, is one that a module's entries go into once somebody reads them. (Another thread may
-/// have done so meanwhile.)
-fn is_for_entries(o: &Obj) -> bool {
-    let o = LArray::<Obj>::cast_ref(o);
-    o.may_wait() || o.filled()
+/// The array `o`, if it's one that a module's entries go into once somebody reads them. (Such an array is never freed.)
+fn waits_for_entries(o: &Obj) -> Option<&LArray<Obj>> {
+    let array = || LArray::<Obj>::cast_ref(o);
+    (o.is_array() && array().may_wait()).then(array)
 }
 
 /// Whether `o` is never freed.

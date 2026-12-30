@@ -1586,6 +1586,8 @@ thread_local! {
 /// it's one mapping with its neighbours.) Where the system refuses, as the process has as many mappings as it may, the
 /// memory stays as it is.
 pub fn close() {
+    #[cfg(feature = "runtime")]
+    crate::given::close();
     close_big();
     if slean_base::env::rechecking() {
         for (p, size) in MADE.take() {
@@ -1701,7 +1703,7 @@ impl Pages {
 }
 
 /// `len` bytes of zeroed pages from the system, a multiple of a page's size and more than 0.
-fn os_pages(len: usize) -> usize {
+pub(crate) fn os_pages(len: usize) -> usize {
     #[cfg(unix)]
     // SAFETY: a fresh private anonymous mapping.
     unsafe {
@@ -1811,9 +1813,8 @@ fn close_big() {
         // SAFETY: the object's own pages; it's persistent (`close`'s contract).
         unsafe {
             let count = *(p as *const i32);
-            let right = count == 0 || !slean_base::env::rechecking();
             assert!(
-                right,
+                count == 0,
                 "an object of {len} bytes with the count {count} is about to be closed"
             );
             slean_os::read_only(p as *mut u8, len);

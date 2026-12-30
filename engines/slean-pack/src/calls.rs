@@ -4,8 +4,9 @@
 //! process. So its record says which functions it was given, and whether one of them comes to a function whose code changed is asked here, once
 //! somebody edits that one (`proofs/ChangedNames.lean`: `Comes`).
 
-use crate::adapter::{Error, PartInfo, part_infos, try_name};
+use crate::adapter::{Error, PartInfo, part_infos};
 use crate::changes::{As, BY_NAME, images_of};
+use crate::form::own::Names;
 use crate::format::Ref;
 use crate::raw::{Error as PackError, Pack, Values};
 use crate::terms::TermTables;
@@ -15,7 +16,8 @@ use slean_base::names::{self, Name, Part};
 use slean_base::part::Part as FilePart;
 use slean_olean::ModuleData;
 use slean_olean::image::{TAG_ARRAY, TAG_TASK, TAG_THUNK};
-use slean_term::{Store, Terms as _};
+use slean_olean::writer::ImageGraph;
+use slean_term::Store;
 use std::collections::BTreeSet;
 use std::path::Path;
 
@@ -41,7 +43,7 @@ pub fn calls_in(pack: &Pack) -> Result<Vec<(u64, u64)>> {
             }
             seen.clear();
             each_name(&values, function, &mut seen, |name| {
-                all.push((terms.name(name)?.hash(), caller));
+                all.push((terms.name_hash(name)?, caller));
                 Ok(())
             })
         })?;
@@ -81,9 +83,8 @@ pub fn named_in(pack: &Pack, functions: &BTreeSet<u64>) -> Result<BTreeSet<u64>>
 pub fn names_in_code_of(files: &[(FilePart, &Path)]) -> Result<Vec<u64>> {
     let mut all = Vec::new();
     for img in images_of(files)? {
-        let store = Store::new();
-        let mut b = store.builder();
-        let (mut names, mut seen) = (FxHashMap::default(), FxHashSet::default());
+        let (store, graph) = (Store::new(), ImageGraph { img: &img });
+        let (mut names, mut seen) = (Names::of(&graph, store.builder()), FxHashSet::default());
         for part in img.parts() {
             let m = ModuleData::read(&img, part.root())?;
             let mut left = Vec::new();
@@ -94,8 +95,8 @@ pub fn names_in_code_of(files: &[(FilePart, &Path)]) -> Result<Vec<u64>> {
                 if at.is_scalar() || !seen.insert(at.0) {
                     continue;
                 }
-                if let Some(name) = try_name(&img, &mut b, &mut names, at) {
-                    all.push(b.name_hash(name));
+                if let Some(hash) = names.hash(at)? {
+                    all.push(hash);
                     continue;
                 }
                 let o = img.obj(at)?;
@@ -141,10 +142,8 @@ fn each_function(
             let Ref::Value(function) = function? else {
                 return Err(bad());
             };
-            let Ref::Name(name) = values.get(function)?.field(0)? else {
-                return Err(bad());
-            };
-            f(name, function)?;
+            let name = values.get(function)?.field(0)?.name();
+            f(name.ok_or_else(bad)?, function)?;
         }
     }
     Ok(())

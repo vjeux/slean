@@ -164,6 +164,21 @@ impl<E: ScalarElem> LScalarArray<E> {
     }
 }
 
+impl Obj {
+    /// A new scalar array of elements of `size` bytes each, which `data` are one after the other: an object read back from storage whole, what its elements are known only when it is
+    /// read (spec 017 DEC-9: a pack's value rows).
+    pub fn new_sarray_from(size: u8, data: &[u8]) -> Obj {
+        assert!(matches!(size, 1 | 2 | 4 | 8) && data.len().is_multiple_of(size.into()));
+        let n = data.len() / usize::from(size);
+        // SAFETY: the allocation has room for `n` elements of `size` bytes, which are all of `data` (checked above), and all written here.
+        unsafe {
+            let o = lean_alloc_sarray(size.into(), n, n);
+            std::ptr::copy_nonoverlapping(data.as_ptr(), lean_sarray_cptr(o), data.len());
+            Obj::from_raw(o)
+        }
+    }
+}
+
 impl<E: ScalarElem> Default for LScalarArray<E> {
     fn default() -> Self {
         Self::new()

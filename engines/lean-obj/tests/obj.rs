@@ -535,6 +535,13 @@ fn scalar_arrays() {
     c.make_mut()[0] = 9;
     assert_eq!(c.as_slice(), &[9, 2, 3, 4, 5]);
     assert_eq!(b.as_slice(), &[1, 2, 3, 4, 5]);
+    // (one that's read back from storage, whatever its numbers are: spec 017 DEC-9)
+    let stored = LByteArray::from_obj(Obj::new_sarray_from(1, &[1, 2, 3]));
+    assert_eq!(stored.as_slice(), a.as_slice());
+    let bytes = [1.5f64, -2.0].map(f64::to_le_bytes).concat();
+    let stored = LFloatArray::from_obj(Obj::new_sarray_from(8, &bytes));
+    assert_eq!(stored.as_slice(), [1.5, -2.0]);
+    assert!(LFloatArray::from_obj(Obj::new_sarray_from(8, &[])).is_empty());
     let f = LFloatArray::new().push(1.5).push(-2.0);
     assert_eq!(f.as_slice(), &[1.5, -2.0]);
     assert_eq!(f.len(), 2);

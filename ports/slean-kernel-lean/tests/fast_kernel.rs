@@ -854,9 +854,9 @@ fn quoted(text: &str) -> String {
     format!("\"{}\"", text.replace('\n', "\\n"))
 }
 
-/// Runs `lean` on each of the `count` cases of `file`, beside the modules `beside`: with a module to write, without one, and with a
-/// snapshot to save. It has to say the lines that end as those after `-- says: ` do, and end as `-- ends: ` says, or, where it writes a
-/// module, as `-- writes: ` does. (Each case in a directory of its own with the modules beside it, eight at once.)
+/// Runs `lean` on each of the `count` cases of `file`, beside the modules `beside`: with a module to write, in official files and in a file of its own, without one, and
+/// with a snapshot to save. It has to say the lines that end as those after `-- says: ` do, and end as `-- ends: ` says, or, where it writes a
+/// module, as `-- writes: ` does, and where that's a file of its own, as `-- own file: ` does. (Each case in a directory of its own with the modules beside it, eight at once.)
 fn each_case_ends_as_it_says(file: &str, count: usize, beside: &[(&str, &str)]) {
     let Some(lean) = lean() else { return };
     let dir = std::env::temp_dir().join(format!("slean-{file}-{}", std::process::id()));
@@ -883,10 +883,18 @@ fn each_case_ends_as_it_says(file: &str, count: usize, beside: &[(&str, &str)]) 
 /// [`each_case_ends_as_it_says`] of one, in the directory `dir`.
 fn a_case_ends_as_it_says(lean: &std::path::Path, dir: &std::path::Path, name: &str, text: &str) {
     let of = |name: &str| dir.join(name);
-    let (file, module, snapshot) = (of("Case.lean"), of("Case.olean"), of("Case.incr"));
+    let (file, snapshot) = (of("Case.lean"), of("Case.incr"));
     std::fs::write(&file, text).expect("the case");
     let said = |what: &'static str| text.lines().filter_map(move |l| l.strip_prefix(what));
-    for (writes, saves) in [(true, false), (false, false), (true, true)] {
+    let (olean, own) = ("Case.olean", "Case.slean");
+    for (writes, saves, module) in [
+        (true, false, olean),
+        (false, false, olean),
+        (true, true, olean),
+        (true, false, own),
+        (true, true, own),
+    ] {
+        let module = of(module);
         for old in [&module, &snapshot] {
             let _ = std::fs::remove_file(old);
         }
@@ -901,12 +909,22 @@ fn a_case_ends_as_it_says(lean: &std::path::Path, dir: &std::path::Path, name: &
         }
         let o = c.output().expect("run lean");
         let out = String::from_utf8_lossy(&o.stdout) + String::from_utf8_lossy(&o.stderr);
-        let run = format!("{name}, a module written: {writes}, a snapshot saved: {saves}");
+        let at = module.display();
+        let run = format!("{name}, a module written at {at}: {writes}, a snapshot saved: {saves}");
         for says in said("-- says: ") {
             let there = out.lines().any(|l| l.ends_with(says));
             assert!(there, "{run}: no {says}\n{out}");
         }
         let left = (module.exists(), snapshot.exists());
+        // (what official files have room for, and slean's own don't)
+        if let Some(why) = said("-- own file: ")
+            .next()
+            .filter(|_| at.to_string().ends_with(own))
+        {
+            let right = !o.status.success() && out.contains(why) && left == (false, saves);
+            assert!(right, "{run}: {}, left: {left:?}\n{out}", o.status);
+            continue;
+        }
         for end in said("-- ends: ") {
             let right = match end {
                 "well" => o.status.success() && left == (writes, saves),
@@ -1182,11 +1200,13 @@ fn what_saving_a_module_runs_is_in_vain() {
     std::fs::create_dir_all(&dir).expect("a directory");
     let cases = cases(WHAT_SAVING_RUNS);
     assert_eq!(cases.len(), 4);
-    for (name, text) in cases {
-        std::fs::write(dir.join("Case.lean"), &text).expect("the case");
+    // (in official files, and in a file of its own)
+    let of = |module: &'static str| cases.iter().map(move |(name, text)| (name, text, module));
+    for (name, text, module) in of("Case.olean").chain(of("Case.slean")) {
+        std::fs::write(dir.join("Case.lean"), text).expect("the case");
         let mut c = users_command(&lean);
         c.env("SLEAN_PROOF_CACHE", "0").current_dir(&dir);
-        let o = c.args(["Case.lean", "-o", "Case.olean"]).output();
+        let o = c.args(["Case.lean", "-o", module]).output();
         let o = o.expect("run lean");
         let out = String::from_utf8_lossy(&o.stdout) + String::from_utf8_lossy(&o.stderr);
         let mut lines = text.lines();
@@ -1194,11 +1214,14 @@ fn what_saving_a_module_runs_is_in_vain() {
         let ends = ends.expect("how the case ends");
         assert!(
             !o.status.success() && out.contains(ends),
-            "{name}: {}: {out}",
+            "{name}, {module}: {}: {out}",
             o.status
         );
         let there = std::fs::read_dir(&dir).expect("the directory").count();
-        assert_eq!(there, 1, "{name}: files that a run which failed left");
+        assert_eq!(
+            there, 1,
+            "{name}, {module}: files that a run which failed left"
+        );
     }
     let _ = std::fs::remove_dir_all(&dir);
 }

@@ -228,11 +228,9 @@ lean_obj::import! {
     pap fn indirect_mod_use_ext_add_imported_pap() -> Closure = "l___private_Lean_ExtraModUses_0__Lean_initFn___lam__2_00___x40_Lean_ExtraModUses_1766255300____hygCtx___hyg_2____boxed" / 1;
     pap fn extra_mod_uses_export_pap() -> Closure = "l___private_Lean_ExtraModUses_0__Lean_initFn___lam__0_00___x40_Lean_ExtraModUses_231983239____hygCtx___hyg_2____boxed" / 3;
     pap fn extra_mod_uses_to_array_pap() -> Closure = "l___private_Lean_ExtraModUses_0__Lean_initFn___lam__1_00___x40_Lean_ExtraModUses_231983239____hygCtx___hyg_2_" / 1;
-    pap fn extra_mod_uses_add_imported_pap() -> Closure = "l___private_Lean_ExtraModUses_0__Lean_initFn___lam__2_00___x40_Lean_ExtraModUses_231983239____hygCtx___hyg_2____boxed" / 1;
     pap fn extra_mod_uses_add_entry_pap() -> Closure = "l___private_Lean_ExtraModUses_0__Lean_initFn___lam__3_00___x40_Lean_ExtraModUses_231983239____hygCtx___hyg_2_" / 2;
     pap fn extra_mod_uses_contains_pap() -> Closure = "l_Lean_PersistentHashMap_contains___at___00__private_Lean_ExtraModUses_0__Lean_initFn_00___x40_Lean_ExtraModUses_231983239____hygCtx___hyg_2__spec__0___redArg___boxed" / 2;
     pap fn is_extra_rev_mod_use_ext_add_entry_pap() -> Closure = "l___private_Lean_ExtraModUses_0__Lean_initFn___lam__0_00___x40_Lean_ExtraModUses_2233475121____hygCtx___hyg_2_" / 2;
-    pap fn is_extra_rev_mod_use_ext_add_imported_pap() -> Closure = "l___private_Lean_ExtraModUses_0__Lean_initFn___lam__1_00___x40_Lean_ExtraModUses_2233475121____hygCtx___hyg_2____boxed" / 1;
     pap fn is_extra_rev_mod_use_ext_to_array_pap() -> Closure = "l___private_Lean_ExtraModUses_0__Lean_initFn___lam__2_00___x40_Lean_ExtraModUses_2233475121____hygCtx___hyg_2_" / 1;
     /// `SimplePersistentEnvExtension.replayOfFilter p f` (its two type arguments erased).
     pap fn replay_of_filter_pap(a: Obj, b: Obj, p: Obj, f: Obj) -> Closure = "l_Lean_SimplePersistentEnvExtension_replayOfFilter___boxed" / 7;
@@ -312,13 +310,16 @@ pub fn init_fn_extra_mod_uses() -> Result<Obj, IoError> {
         extra_mod_uses_contains_pap().into_obj(),
         extra_mod_uses_add_entry_pap().into_obj(),
     );
-    register_simple(
+    let empty =
         lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Name, lean_obj::Nat>::empty()
-            .into_obj(),
+            .into_obj();
+    register_simple(
+        empty.clone(),
         simple_descr(
             extra_mod_uses_private("extraModUses"),
             extra_mod_uses_add_entry_pap(),
-            extra_mod_uses_add_imported_pap(),
+            // `fun _ => {}`
+            Closure::always(empty, 1),
             extra_mod_uses_to_array_pap(),
             Some(extra_mod_uses_export_pap()),
             Some(replay.into_obj()),
@@ -347,17 +348,6 @@ pub fn extra_mod_uses_export(_env: &Obj, _s: &Obj, entries: Obj) -> Obj {
 )]
 pub fn extra_mod_uses_to_array(es: Obj) -> Obj {
     list_to_array(es)
-}
-
-/// `extraModUses`' `addImportedFn _ := {}`.
-#[lean_obj::lean_export(
-    "_private.Lean.ExtraModUses.0.Lean.initFn._lam_2._@.Lean.ExtraModUses.231983239._hygCtx._hyg.2",
-    boxed
-)]
-pub fn extra_mod_uses_add_imported(_es: &Obj) -> Obj {
-    use slean_rt::containers::PersistentHashMapExt as _;
-    lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Name, lean_obj::Nat>::empty()
-        .into_obj()
 }
 
 /// `extraModUses`' `addEntryFn m k := m.insert k` (`instBEqExtraModUse`, `instHashableExtraModUse`).
@@ -419,7 +409,8 @@ pub fn init_fn_is_extra_rev_mod_use_ext() -> Result<Obj, IoError> {
         simple_descr(
             extra_mod_uses_private("isExtraRevModUseExt"),
             is_extra_rev_mod_use_ext_add_entry_pap(),
-            is_extra_rev_mod_use_ext_add_imported_pap(),
+            // `fun _ => ()`
+            Closure::always(Obj::boxed(0), 1),
             is_extra_rev_mod_use_ext_to_array_pap(),
             None,
             None,
@@ -432,15 +423,6 @@ pub fn init_fn_is_extra_rev_mod_use_ext() -> Result<Obj, IoError> {
     "_private.Lean.ExtraModUses.0.Lean.initFn._lam_0._@.Lean.ExtraModUses.2233475121._hygCtx._hyg.2"
 )]
 pub fn is_extra_rev_mod_use_ext_add_entry(_s: Obj, _e: Obj) -> Obj {
-    Obj::boxed(0)
-}
-
-/// `isExtraRevModUseExt`'s `addImportedFn _ := ()`.
-#[lean_obj::lean_export(
-    "_private.Lean.ExtraModUses.0.Lean.initFn._lam_1._@.Lean.ExtraModUses.2233475121._hygCtx._hyg.2",
-    boxed
-)]
-pub fn is_extra_rev_mod_use_ext_add_imported(_es: &Obj) -> Obj {
     Obj::boxed(0)
 }
 

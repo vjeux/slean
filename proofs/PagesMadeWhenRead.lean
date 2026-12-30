@@ -2,23 +2,29 @@
 # Pages of a pack's objects that are made when they're first read (spec 017 FR83)
 
 An import makes everything as before, but its constants' terms: their types, their values, the right sides of recursors' rules. Each of these points into
-a range of addresses where nothing is yet. Whoever reads
+a range of addresses where nothing is yet: a library's, or a module's own, for each of thousands of modules. Whoever reads
 there first gets that page made, of the pack's rows. This file proves that no program can tell, in two halves that meet at one sentence: *the range
 is memory whose bytes are what they have to be from the opening of the pack on, and never change.*
 
-**The pages** (`Step`, `Run`). Any number of threads and processes, in any order of their steps, and somebody who writes into the packs' files
-meanwhile. A page is any bytes at all here.
+**The pages** (`Step`, `Run`). Any number of threads and processes, in any order of their steps. A page is any bytes at all here.
 * `same_as_made_at_once`: whatever can be seen of a run can be seen as well where every page was there from the start (`AtOnce`).
-* `Good.whole`, `Good.texts`: a page that anybody may read is whole and right, made of the bytes that were compared; and the texts that it points
-  to can be read, too, so that the system finds them where it reads by itself. `never_changes`: it holds that for good.
+* `Good.whole`, `Good.texts`: a page that anybody may read is whole and right; and the texts and numbers that it points
+  to can be read, too, so that the system finds them where it reads by itself, and nobody ever asks for them. `never_changes`: it holds that for good.
 * `goes_on`, `comes_through`, `back`, `stays`: a thread that was stopped at a page always has a next step, whatever the others do and wherever they
-  stopped; it's back after so many steps of its own at most; then it can read that page, for good. (Or the process ends: where the file holds
-  something else, or changes all the time.)
-* `Controls`: without any one of the thirteen rules (`Rule`) there's a run that goes wrong: for each the run is here.
+  stopped; it's back after so many steps of its own at most; then it can read that page, for good. (Or the process ends: where the file, or the system's memory, doesn't
+  give what it needs.)
+* `a_reader_is_answered`, `only_a_writer_is_refused`: whoever reads on a page on which he can have an address (`Given`) is never refused, though nobody says to the handler whether it was a read, and
+  though it answers for pages of objects alone. `a_writer_is_refused`: whoever
+  stores there, or runs what's there as code, is, the second time at the latest.
+* `Controls`: without any one of the eight rules (`Rule`) there's a run that goes wrong: for each the run is here.
 
-**Where the objects lie** (`Layout`). `apart`: no two of them have a byte in common. `object_is_whole`: each is whole, over however many pages it
-goes, whoever made which of them and when. `block_one`, `finish_has_all`: which pages are made together, and that all of them come to be made where
-nobody may be left waiting for one.
+**Where the objects lie** (`Layout`).
+* `apart`: no two of a region's have a byte in common. `numbers_lie_there`: nor do any two of the numbers in its mirror. `objects_apart`: nor any two of the process, of whichever
+  regions. `texts_alone`: no page has texts and anything else.
+* `one_pack`: whichever processes have a region at an address, it's one region, of one pack: what one of them writes there the other one would have written, too.
+* `region_at_right`: each address that somebody has leads to its own region and its own page, and one that nobody was given to none, whatever regions there are.
+* `object_is_whole`: each object is whole, over however many pages it goes, whoever made which of them and when.
+* `block_one`, `finish_has_all`: which pages are made together, and that all of them come to be made where nobody may be left waiting for one.
 
 **What a program does with them** (`Objects`). Any program that loads, stores, counts, marks, frees, compares and imports.
 * `counts`: what the runtime does with a count, on 32 bits: nothing, if it's 0.
@@ -40,27 +46,27 @@ that compare or keep an address, and Lean's own `ptrEq` and `isSameExpr`. A "no"
 What shows how much is shared can say another number: `Expr.numObjs` of a constant's type and a term out of an extension's entry together, and an unsafe
 program of the user's own.
 
-**What's worked out once and kept** (`Known`, `State.table`): whoever finds the bit beside a hash word finds the right word there; and what was worked
-out from one version of the file isn't asked while it has another one.
+**What's worked out once and kept** (`Known`): whoever finds the bit beside a hash word finds the right word there. A region has three such tables: of its
+names, its levels and its expressions.
 
 ## What a step is
 
 One instruction of the processor's, or one call of the system. `pwrite` is a step for each byte, in any order; `mprotect` one for each page, in any
-order, so somebody else can read one page of a range while another one is still closed (`written`, `opens`). The versions of files only go up.
+order, so somebody else can read one page of a range while another one is still closed (`written`, `opens`).
 
 | here | in the code |
 |---|---|
-| `Step.opensPack` | the pack's bytes are compared, its range is reserved and entered; only then does anybody get an address there |
-| `Step.faults`, `asks` | SIGSEGV: the handler, on that thread, for the page |
+| `Step.opensPack` | the front is compared with the file's identity, the pack's range is taken from the process's one memory and entered; only then does anybody get an address there |
+| `Step.faults`, `asks` | SIGSEGV: the handler, on that thread, for the page, one of objects |
 | `isThere`, `begins`, `isMade`, `looks`, `sees`, `givesUp` | the page's word: taken, looked at so many times, and made all the same |
-| `begins` with others (`World.wider`) | once pages were opened often, or near the limit of mappings, the pages around it are made with it |
-| `makes` | the page's bytes, and where the texts lie that it points to, in memory of the thread's own |
-| `checks` | `fstat`: still the version from before it began, one that's known |
-| `compares`, `enters` | nobody knows that version: the file is compared with its content id, and still has it then |
-| `again`, `fails` | it has another one by now: from the start; or the process ends and names the file |
-| `asks` with a text's pages (`TextsOf`) | the texts' pages are made and opened, and then the page itself (`goesOn`) |
+| `begins` with others (`World.wider`) | the pages around it, where more than a quarter of a block can be read with it, or near the limit of mappings |
+| `makes` | the page's bytes, and where the texts and the numbers lie that it points to (`TextsOf`), in memory of the thread's own |
+| `fails` | a piece isn't what the front says, or the system gives no memory: the process ends and names the file |
+| `asks` with their pages | these are made and opened, and then the page itself (`goesOn`) |
 | `writes`, `written`, `opens`, `opened`, `says` | `pwrite` through the second way to the memory; `mprotect`; the word |
-| `Step.fork` | the child has the open pages, a copy of the words and of the tables, and the same memory below |
+| `returns`, `State.told` | the handler notes on which page the thread can read now, and the thread does what it was about to do once more |
+| `refused`, `strays` | it's stopped at that very page; it's stopped where no region is, or no objects are: the process ends as at any other address |
+| `Step.fork` | the child has the open pages, a copy of the words and of the tables, and the same memory below; and its thread is a copy, what it was told last with it |
 
 ## What it takes for granted, and who sees to that
 
@@ -72,11 +78,16 @@ order, so somebody else can read one page of a range while another one is still 
   system's own (`Step.system`), which finds a "bad address": so the texts come first. A child of `fork` has the memory as it was at one moment, for
   all
   other threads' writes wait meanwhile: so where a table's bit is in its copy, the word is, too.
-* **The file's version changes no later than its bytes** (`Step.changes`), and never comes back. That's so on Linux's ext4, XFS and btrfs with a read
-  lease granted, `Told::All` of `slean-olean`'s `told_of` (FR74), once the clock's step is past the last change: a version is gone by only when that
-  was so, since two writes in one step of the clock have one. Everywhere else everything is made at once: other file systems, an overlay, a
-  network disk, another user's file, macOS, Windows, and Linux on ARM. A version can change without the bytes (a link that's made, a file that's
-  replaced while this one is open): then the file is compared again (`compares`).
+* **What's read of a file is what the pack says, whatever becomes of the file.** Each piece is compared with the checksum that the front says of it as it's read, the front was
+  compared with the file's identity when the file was opened, and both are kept: so nobody asks whether the file has changed, and it's so on every file system. A piece that isn't
+  what the front says ends the process (`fails`). A module's own file is read at once, all that its terms need, and isn't open from then on (`Pack::hold`): there may be
+  thousands. That a piece is kept whole and never changes is `proofs/RoomForBytes.lean`; that each row is the one that was written, and where a text or a list of levels
+  begins, `proofs/rows-of-a-file`.
+* **Only the process that made the memory opens packs in it** (`Memory::is_own`, what `one_pack` goes by). One that comes out of it by a `fork`, and goes on, reads what's in the regions that both have,
+  and has the terms of every other pack made at the import. That a process can tell which of the two it is is the system's word (`slean_os::fork::Mark`): a page that Linux wipes in each new process
+  (`MADV_WIPEONFORK`), a function that macOS calls in it, tested by `a_mark_is_not_there_in_a_process_that_came_out_of_this_one`.
+* **Whether somebody read or wrote follows from the page** (`region.rs`, `read`): one that can be read stays so for good. So a thread that's stopped at the page of which it was
+  told that last hasn't read there, and isn't answered: whoever reads always is, whoever writes is refused the second time at the latest. No processor has to say it.
 * **Our handler is still the first one that's called, and SIGSEGV isn't blocked** where an object of the range can be touched. It's so only in
   slean's own programs, unless whoever started it has the signal blocked or ignored there (`is_ours_in_place` asks both); in one that a user
   compiled everything is made at once. A library in whose table of names is one of a function by which
@@ -85,13 +96,13 @@ order, so somebody else can read one page of a range while another one is still 
   (`Std.Async.Signal`). After it's opened, and after its initializer, slean asks the system whether the handler is still its own; if not, it puts
   its own in front, which hands on what isn't in a range. What's left: a library that it needs, or one that's named without a directory, puts a
   handler there while it's being opened, and another thread touches a page in that moment; or one finds such a function by its name long after it
-  was opened (`dlsym`), or asks the kernel by a number. There's room on the stack for the handler's frame (it took 23,456 bytes at most of the
-  65,536 of a thread's signal stack, in a build without optimisation, where the file was compared again), and it leaves `errno` as it was.
+  was opened (`dlsym`), or asks the kernel by a number. There's room on the stack for the handler's frame (of the 65,536 bytes
+  of a thread's signal stack it took 28,336 at most, in a build without optimisation, where a piece was read for it; 7,808 with it, on ARM; `a_handler_has_room_for_it`), and it leaves `errno` as it was.
 * **The handler** takes no lock, allocates nothing by the program's allocator, and touches no address of any range: the signal is blocked then. It
   has a place to work before anybody has an address (`Rooms`), never asks for a second one, and waits for one only so long.
-* **What's made for a page is a function** (`World.make`, and `World.needs` for its texts) of the pack's bytes and of what's there before the range is
-  entered and never changes: where the range lies; the addresses of numbers past 64 bits and of metadata, of which none points into the range; the
-  levels' hash words. (The file is asked after these were read of it, too: `Region::open`.) A pack refers to no other pack's rows. In place of a row
+* **What's made for a page is a function** (`World.right`, and `World.texts` for its texts) of the pack's bytes and of what's there before the range is
+  entered and never changes: where the range lies, and the addresses of numbers past 64 bits and of metadata, of which none points into the range.
+  A pack refers to no other pack's rows. In place of a row
   that no object can be made of (a bound variable past Lean's limit), and of one that has such a row below it, lies a metavariable whose name's
   address is on a page that never opens: whoever really reads it ends the process, which says which file it is.
 * **And it's the function by which the import makes its objects** (`Objects.Fits`, by `Objects.one_maker`): which constructor a row is, its fields in
@@ -100,13 +111,15 @@ order, so somebody else can read one page of a range while another one is still 
   of a list comes next. That the two agree there isn't proved: `every_kind_of_term_is_leans` compares both with the file that official Lean
   writes, on every kind of row and at its edges. (One thing differs: a text's header says the size 1 on a page, as in a file, and 0 in the heap.
   Nobody reads that of a text, whose size is worked out from its length.)
-* **Only what's reached from a constant's `type`, its `value` or a rule's `rhs` has an address in the range**, and a text's leaves in no other way than
-  on a page (or by `Op.text`).
+* **Only what's reached from a constant's `type`, its `value` or a rule's `rhs` has an address in the range** (`Region::term`), and that of a text or of a number leaves in no other way than
+  on a page: that's `Given`.
 * **Nothing goes over all objects without a reason to read these.** The constant that has such a term is marked as never counted without a look at the
   term (`Obj::mark_persistent_over_late`), and whoever marks later what holds it stops there. A walk that comes to the term all the same makes its
   pages, and finds what the import would have made: that costs time and changes nothing.
-* **A place in the range is an address of nobody else's**: the range is part of one reservation, wherever the system gives it, and `is_late` goes by
-  where that is.
+* **A place in the range is an address of nobody else's**: all ranges are parts of one reservation, wherever the system gives it, each is taken once (`Memory::take`), and `is_late`
+  goes by where that is. An address there that no region has is nobody's: whoever reads at it by mistake isn't answered.
+* **A number from 2^63 to 2^64 is no scalar**, and hardly any name or literal has one. Its object lies in the mirror, the memory's second half, as far behind its name or its expression as
+  the mirror is long, and takes no more room there than that one here (`Rows::make_numbers`).
 * **A range is never given back**: `Environment.freeRegions` leaves a pack's alone.
 * **Of the objects:** what else is done with one is a load. Nothing asks for the address of an object but `ptrEq`; an answer that hangs on the address
   itself (`ptrAddrUnsafe`) can be another in each run of today's import, too. No object of the range is a cell (`IO.Ref`, a thunk, a task), and
@@ -116,48 +129,62 @@ order, so somebody else can read one page of a range while another one is still 
 
 | here | in the code | as read |
 |---|---|---|
-| `Step.opensPack` | `engines/slean-pages/src/region.rs` `Region::open` | `8172322d` |
-| `Step.faults`, `fails` | `engines/slean-rt-core/src/stack_overflow.rs` `made_now` | `47382a93` |
-| `isThere`, `begins`, `isMade`, `sees`, `goesOn`; `TextsOf` | `engines/slean-pages/src/region.rs` `Region::fill` | `f0bdc694` |
-| `World.wider` | `engines/slean-pages/src/region.rs` `Region::together` | `94617cb5` |
-| `checks`, `compares`, `enters`, `again` | `engines/slean-pages/src/version.rs` `Compared::while_same` | `90735d84` |
-| `State.known` | `engines/slean-pages/src/version.rs` `Compared::known` | `37e99ff6` |
-| `enters`, `State.table` | `engines/slean-pages/src/version.rs` `Compared::enter` | `5945bf40` |
-| `compares` | `engines/slean-pack/src/raw.rs` `Pack::is_still_what_it_says` | `e1e44e33` |
-| `Step.changes`: which version may be gone by | `engines/slean-pages/src/version.rs` `Compared::settled` | `96c6cf6a` |
-| `Step.changes` | `engines/slean-olean/src/file.rs` `told_of` | `3f61f05a` |
-| `State.version` | `engines/slean-olean/src/file.rs` `Opened::id_now` | `be39f91c` |
-| `State.version` | `engines/slean-base/src/file.rs` `FileId::of` | `24e94514` |
-| `Said` | `engines/slean-pages/src/words.rs` `Words::is_open` | `9d9c2f58` |
+| `Step.opensPack` | `engines/slean-pages/src/region.rs` `Region::open` | `0d1d7d71` |
+| `Step.faults`, `fails` | `engines/slean-rt-core/src/stack_overflow.rs` `made_now` | `694c4e1c` |
+| `Step.faults`, `refused`, `strays`, `returns`; `State.told` | `engines/slean-pages/src/region.rs` `read` | `c7663de9` |
+| `isThere`, `begins`, `isMade`, `sees`, `goesOn`; `TextsOf` | `engines/slean-pages/src/region.rs` `Region::fill` | `58820434` |
+| `World.wider`, `Layout.block` | `engines/slean-pages/src/region.rs` `Region::together` | `a402a909` |
+| `Layout.block`: the parts, one of objects, one of texts (`texts_alone`), one in the mirror | `engines/slean-pages/src/region.rs` `Region::parts` | `8cd65d5e` |
+| `Layout.Shared.opens`: only the process that made the memory | `engines/slean-pages/src/memory.rs` `Memory::is_own` | `e01fe2ff` |
+| what's read of a module's own file | `engines/slean-pack/src/form/read.rs` `Form::hold` | `ec547b10` |
+| the same pack, none of its pieces read | `engines/slean-pack/src/form/read.rs` `Form::again` | `1858844a` |
+| `Said` | `engines/slean-pages/src/words.rs` `Words::is_open` | `4aebb942` |
 | `looks`, `givesUp` | `engines/slean-pages/src/words.rs` `Words::wait` | `8f972fbf` |
-| `says` | `engines/slean-pages/src/words.rs` `Words::open` | `1368da2d` |
-| `writes`, `opens` | `engines/slean-pages/src/region.rs` `Region::open_pages` | `cc6934ea` |
+| `says` | `engines/slean-pages/src/words.rs` `Words::open` | `1bb711d6` |
+| `writes`, `opens` | `engines/slean-pages/src/region.rs` `Region::open_pages` | `859f3405` |
 | `says` of each of them | `engines/slean-pages/src/region.rs` `opened` | `2d41fd90` |
-| `Start.may`: nobody can read there at first | `engines/slean-pages/src/memory.rs` `Memory::new` | `e7498453` |
+| `Start.may`: nobody can read there at first | `engines/slean-pages/src/memory.rs` `Memory::new` | `b6b66ee8` |
+| `Step.opensPack`: a range that nobody else has: `Layout.take` | `engines/slean-pages/src/memory.rs` `Memory::take` | `491de1da` |
+| the same: its tables, zeros | `engines/slean-pages/src/memory.rs` `Grows::take` | `2ff84fb4` |
+| the page that nobody can ever read: `Layout.Has.never` | `engines/slean-pages/src/memory.rs` `Memory::never` | `d782847d` |
+| whose an address is: `Layout.regionAt` | `engines/slean-pages/src/memory.rs` `Memory::region_at` | `5fba5103` |
+| the same: `Layout.has` | `engines/slean-pages/src/region.rs` `Region::has` | `07f66ac2` |
 | `makes`: in memory of the thread's own | `engines/slean-pages/src/memory.rs` `Rooms::take` | `e9da0db6` |
-| `writes` | `engines/slean-pages/src/memory.rs` `Memory::write` | `40adf8dd` |
-| `opens` | `engines/slean-pages/src/memory.rs` `Memory::let_read` | `a1f14549` |
-| `makes`: `World.make`, `Layout.page` | `engines/slean-pages/src/make.rs` `Making::make` | `2de64ffb` |
-| `makes`: `World.needs` | `engines/slean-pages/src/make.rs` `Rows::texts` | `546422dd` |
+| the same: a place for so many numbers | `engines/slean-pages/src/memory.rs` `Memory::rooms` | `a20547bd` |
+| `writes` | `engines/slean-pages/src/memory.rs` `Memory::write` | `fd20afd8` |
+| `opens` | `engines/slean-pages/src/memory.rs` `Memory::let_read` | `99debc4e` |
+| `makes` | `engines/slean-pages/src/region.rs` `Region::make` | `953d769e` |
+| `makes`: `World.right`, `Layout.page` | `engines/slean-pages/src/make.rs` `Making::make` | `09e0397a` |
+| the same, of one stretch | `engines/slean-pages/src/make.rs` `Making::make_of` | `7677edb7` |
+| the same: which rows lie there | `engines/slean-pages/src/make.rs` `Rows::rows_at` | `ec2f09da` |
+| the mirror's numbers: `Layout.mirrored` | `engines/slean-pages/src/make.rs` `Rows::numbers` | `5b9e0bb6` |
+| the same: their bytes | `engines/slean-pages/src/make.rs` `Rows::make_numbers` | `e70331cf` |
+| `makes`: `World.texts` | `engines/slean-pages/src/make.rs` `Rows::beside` | `b00fde64` |
 | `makes`: what it leaves in the table | `engines/slean-pages/src/make.rs` `Making::word` | `9bee626e` |
-| `Known.Step`: `right` | `engines/slean-pages/src/make.rs` `Making::name_hash` | `2c07efe6` |
-| `Known.Step.puts`, `Known.Step.says` | `engines/slean-pages/src/known.rs` `Known::put` | `64a71287` |
-| `Known.Good` | `engines/slean-pages/src/known.rs` `Known::get` | `64176f6b` |
-| `World.make`: a row that no object can be made of | `engines/slean-pages/src/make.rs` `Making::put_expr` | `940baded` |
+| the same, of a level | `engines/slean-pages/src/make.rs` `Making::level_word` | `9abfac0a` |
+| the same, of a list of levels | `engines/slean-pages/src/make.rs` `Making::levels_words` | `090588d4` |
+| the same: a large number's lowest digits | `engines/slean-pack/src/terms.rs` `TermTables::lowest_digit` | `de4fda60` |
+| `Known.Step`: `right` | `engines/slean-pages/src/make.rs` `Making::name_hash` | `55d42fc1` |
+| `Known.Step.puts`, `Known.Step.says` | `engines/slean-pages/src/known.rs` `Known::put` | `93d4e94f` |
+| `Known.Good` | `engines/slean-pages/src/known.rs` `Known::get` | `10963628` |
+| `World.right`: a row that no object can be made of | `engines/slean-pages/src/make.rs` `Making::put_expr` | `0cdaf61e` |
 | `Objects.late`, `Objects.today`: `made` | `engines/slean-term/src/objects.rs` `name` | `7a4b428d` |
 | `Objects.late`, `Objects.today`: `made` | `engines/slean-term/src/objects.rs` `level` | `d7faf805` |
 | `Objects.late`, `Objects.today`: `made`; `Known.Step`: `right` | `engines/slean-term/src/objects.rs` `expr` | `d42ef357` |
 | `Objects.late`: how a constructor is put down | `engines/slean-pages/src/make.rs` `Out::object` | `de4e4d1e` |
 | `Objects.today`: how a constructor is put down | `engines/lean-obj/src/obj.rs` `Obj::of_ctor` | `989e5c12` |
-| `Layout.fixed`, `Layout.rounded`, `Layout.start` | `engines/slean-pages/src/plan.rs` `Plan::of` | `23a82d55` |
+| `Layout.fixed`, `Layout.up`, `Layout.start` | `engines/slean-pages/src/plan.rs` `Plan::of` | `1ec3d5b7` |
 | `Layout.strings` | `engines/slean-pages/src/plan.rs` `string_at` | `5d7abb0c` |
-| `Layout.strings`: `h` | `engines/slean-pages/src/cuts.rs` `Cuts::new` | `80c14dc1` |
-| `Layout.written`: `rows` | `engines/slean-pages/src/plan.rs` `Plan::strings_in` | `20d1d4e0` |
+| `Layout.strings`: `h` | `engines/slean-pages/src/cuts.rs` `Cuts::new` | `5c4262d6` |
+| the same, whatever is in the file: `begins_go_up` and `row_is_between` of `proofs/rows-of-a-file` | `engines/slean-pack/src/terms.rs` `TermTables::string_begins` | `c062f428` |
+| the same of the lists of levels | `engines/slean-pack/src/terms.rs` `TermTables::level_list_begins` | `c9e516b3` |
+| `Layout.written`: `rows` | `engines/slean-pages/src/plan.rs` `Plan::strings_in` | `dcead3dc` |
+| the same: the last one that begins at a place or before it | `engines/slean-pages/src/cuts.rs` `Cuts::holding` | `96a93a72` |
+| the same | `engines/slean-pages/src/cuts.rs` `last_but` | `9d2e1917` |
 | `Layout.written` | `engines/slean-pages/src/make.rs` `Out::put` | `c1438fb5` |
 | `Layout.written` | `engines/slean-pages/src/make.rs` `Out::text` | `4f6ee536` |
-| what has an address: a `type`, a `value`, a `rhs` | `engines/slean-pages/src/region.rs` `Region::term` | `6cca2ea4` |
-| our handler is the first one: `Layout.finish_has_all` | `engines/slean-pages/src/region.rs` `Region::finish` | `8f3fb29c` |
-| our handler is the first one: a page that nothing lies on | `engines/slean-pages/src/make.rs` `Rows::has_any` | `96c862dd` |
+| what has an address: a `type`, a `value`, a `rhs` | `engines/slean-pages/src/region.rs` `Region::term` | `4dd5a0fe` |
+| our handler is the first one: `Layout.finish_has_all` | `engines/slean-pages/src/region.rs` `Region::finish` | `b870a4f5` |
 | our handler is the first one | `engines/slean-os/src/late.rs` `no_more` | `b82d3708` |
 | our handler is the first one: which libraries | `engines/slean-os/src/late.rs` `has_one` | `9751c28a` |
 | our handler is the first one | `engines/slean-os/src/late.rs` `loaded` | `c2973cae` |
@@ -176,7 +203,7 @@ order, so somebody else can read one page of a range while another one is still 
 | `Objects.counts` `persistent` | `engines/slean-rt-core/src/object.rs` `freeze_count` | `72001217` |
 | `Objects.counts` `persistent` | `engines/slean-rt-core/src/object.rs` `lean_mark_persistent_node` | `8cb46963` |
 | `Objects.counts` `shared`, `Counts.does` | `engines/slean-rt-core/src/object.rs` `lean_mark_mt` | `be11078d` |
-| `Counts.does`: what comes on the list | `engines/slean-rt-core/src/object.rs` `push_children` | `e2aaaca9` |
+| `Counts.does`: what comes on the list | `engines/slean-rt-core/src/object.rs` `push_children` | `ccf4e6ce` |
 | `Step.own`, `Step.write` | `engines/lean-obj/src/obj.rs` `Obj::make_mut` | `f9d87f6c` |
 | a constant's count is 0 from the start: no mark goes on to its terms | `engines/lean-obj/src/obj.rs` `Obj::mark_persistent_over_late` | `214a2f2b` |
 -/
@@ -197,68 +224,53 @@ theorem set_cases [DecidableEq α] (f : α → β) (a : α) (b : β) (x : α) :
 
 /-- What the code sees to. Each rule can be broken (`World.broken`), and without any one of them it's false (`Controls`). -/
 inductive Rule where
-  /-- Before a page's bytes go where others can read them, the file is asked which version it is. -/
-  | version
-  /-- That's asked after all that was read of the file, not before. -/
-  | after
-  /-- It has to be the version that the file had before the thread began to read there, not just one that's known. -/
-  | before
-  /-- A version of which nobody knows that it holds what was compared is compared first. -/
-  | compared
-  /-- The file has one version from before the page is made until after it was compared. -/
-  | one
-  /-- What was worked out from one version of the file isn't asked while it has another one. -/
-  | table
   /-- A page can be read only when it has all of its bytes. -/
   | whole
   /-- A page's word says that it can be read only when it can. -/
   | word
-  /-- The texts that a page points to can be read before the page can. -/
+  /-- The texts and the numbers that a page points to can be read before the page can. -/
   | texts
-  /-- Where these lie is read of the file along with the page, not after it was asked which version it has. -/
-  | places
   /-- What's made is a function of the pack: nothing of who makes it, or when, goes in. -/
   | same
   /-- No page can be written. -/
   | closed
   /-- Whoever waits for another thread to make a page waits only so long. -/
   | ends
+  /-- A thread is told that it can read a page now only where it can. -/
+  | told
+  /-- A thread that's stopped at the page of which it was told that last isn't answered. -/
+  | once
 deriving DecidableEq
 
-/-- What stays as it is through a run. `Pack` is an opening of a pack: a range of addresses, and the file as it was compared
-then. -/
-structure World (T P Pack Page F B : Type) (size : Nat) where
+/-- What stays as it is through a run. `Pack` is an opening of a pack: its range of addresses, and its rows, as the front of its file says them. -/
+structure World (T P Pack Page B : Type) (size : Nat) where
   /-- The process that a thread belongs to. -/
   proc : T → P
+  /-- One for all processes: `Layout.one_pack`. -/
   packOf : Page → Pack
-  /-- What is made for a page, of what is in the pack's file. -/
-  make : F → Page → Fin size → B
-  /-- What was compared with the content id when the pack was opened. -/
-  contents : Pack → F
-  /-- The pages of the texts that a page's objects point to, by what is in the pack's file. -/
-  needs : F → Page → List Page
+  /-- What a page has to hold: what is made for it of the pack's rows. (A piece of the file that isn't what the front says ends the process, `Step.fails`.) -/
+  right : Page → Fin size → B
+  /-- Whether it's one of a region's pages of objects, on which a constant's term can lie. The others have texts, and the few numbers that need an object of their own: where one of these is, only a page
+  of objects says. -/
+  objects : Page → Bool
+  /-- The pages of the texts, and of the numbers, that a page's objects point to. -/
+  texts : Page → List Page
   /-- How often a thread looks whether somebody else has made a page, before it makes the page itself. -/
   looks : Nat
-  /-- How often a thread makes some pages again, because the file has changed meanwhile, before the process ends. -/
-  times : Nat
   /-- How many pages are made together at most, and how many pages of texts these refer to. -/
   large : Nat
   refs : Nat
   /-- The rule that the code breaks, if it breaks one. -/
   broken : Option Rule := none
 
-/-- What a page has to hold, and the pages of the texts that it points to then. -/
-def World.right (w : World T P Pack Page F B size) (p : Page) : Fin size → B := w.make (w.contents (w.packOf p)) p
-def World.texts (w : World T P Pack Page F B size) (p : Page) : List Page := w.needs (w.contents (w.packOf p)) p
-
 /-- What holds of every pack, whatever is in its file. -/
-structure World.Fits (w : World T P Pack Page F B size) : Prop where
+structure World.Fits (w : World T P Pack Page B size) : Prop where
   one : 1 ≤ w.large
   few : ∀ p, (w.texts p).length ≤ w.refs
-  /-- A page's texts are in the same pack. -/
+  /-- What a page points to is in the same pack. -/
   pack : ∀ p, ∀ p' ∈ w.texts p, w.packOf p' = w.packOf p
-  /-- Texts point to nothing. -/
-  last : ∀ p, ∀ p' ∈ w.texts p, ∀ x, w.needs x p' = []
+  /-- Texts and numbers point to nothing. -/
+  last : ∀ p, ∀ p' ∈ w.texts p, w.texts p' = []
 
 /-- A page's word: each process has its own. -/
 inductive Word where
@@ -267,17 +279,17 @@ deriving DecidableEq
 
 inductive Life where
   | unborn | runs
-  /-- It stored into a page. -/
+  /-- It stored into a page, or ran what's there as code: it ended as at any other address where it may not do that. -/
   | stored
-  /-- A page couldn't be made: the pack wasn't any more what had been compared, or was damaged, or the system gave no memory.
-  The process has said so, and ended. (Where it runs several sessions only the one that read there ends: its thread stays in the handler
-  for good, which is a run where it makes no more steps, and the others go on.) -/
+  /-- A page couldn't be made: a piece of the file wasn't what the front says, or a row is damaged, or the system gave no memory.
+  The process has said so, and ended. (Where it runs several sessions only the one that read there ends. What its thread does after that counts as another thread's
+  here: this one stays in the handler for good, which is a run where it makes no more steps. And the other one hasn't been told of any page, `Start.told`.) -/
   | gaveUp
 deriving DecidableEq
 
 /-- What a thread still has to see to in the handler. -/
 inductive Job (Page B : Type) (size : Nat) where
-  /-- The pages `b` have to be there. `main`: the page that the thread was stopped at. Otherwise they're a text's, and refer to nothing. -/
+  /-- The pages `b` have to be there. `main`: the page that the thread was stopped at. Otherwise they're a text's or a number's, and refer to nothing. -/
   | make (main : Bool) (b : List Page)
   /-- The pages `b` are made, in memory of the thread's own. They have to go where others can read them. -/
   | ready (b : List Page) (bytes : Page → Fin size → B)
@@ -287,22 +299,15 @@ def Job.what : Job Page B size → Bool × List Page
   | .make _ b => (false, b)
   | .ready b _ => (true, b)
 
-/-- Where a thread is. In the handler `f` is the page that it was stopped at. It makes pages in blocks: a page alone, or, where
-the process has nearly as many mappings as it may, a whole range (`b`). The jobs at `rest` come after that. -/
-inductive At (Pack Page B : Type) (size : Nat) where
+/-- Where a thread is. In the handler `f` is the page that it was stopped at. It makes pages in blocks: a page alone, or some that lie beside each other, where much of
+them is read or the process has nearly as many mappings as it may (`b`). The jobs at `rest` come after that. -/
+inductive At (Page B : Type) (size : Nat) where
   | program
   | asks (f : Page) (todo : List (Job Page B size))
   /-- It waits for somebody else to make `b`, and looks `k` times more at most. -/
   | waits (f : Page) (b : List Page) (k : Nat) (rest : List (Job Page B size))
-  /-- It makes `b`. When it began, the packs' files had the versions `since`. If they have others by the end, it begins again, `k` times at
-  most. -/
-  | makes (f : Page) (b : List Page) (since : Pack → Nat) (k : Nat) (rest : List (Job Page B size))
-  /-- `b` is made, in memory of the thread's own, and `refs` are the pages of the texts that each of them points to. -/
-  | made (f : Page) (b : List Page) (since : Pack → Nat) (bytes : Page → Fin size → B) (refs : Page → List Page) (k : Nat)
-      (rest : List (Job Page B size))
-  /-- And the file was compared with its content id again, for nobody knew it by the version `since`. -/
-  | compared (f : Page) (b : List Page) (since : Pack → Nat) (bytes : Page → Fin size → B) (refs : Page → List Page) (k : Nat)
-      (rest : List (Job Page B size))
+  /-- It makes `b`, and finds which texts these pages point to. -/
+  | makes (f : Page) (b : List Page) (rest : List (Job Page B size))
   /-- The bytes go to where everybody reads; those at `left` aren't there yet. -/
   | writes (f : Page) (b : List Page) (bytes : Page → Fin size → B) (left : List (Page × Fin size)) (rest : List (Job Page B size))
   /-- `mprotect`: the pages at `left` can't be read yet. -/
@@ -311,25 +316,23 @@ inductive At (Pack Page B : Type) (size : Nat) where
   | says (f : Page) (b left : List Page) (rest : List (Job Page B size))
 
 /-- What a thread sees to: which pages, and whether they're made. -/
-def At.todo : At Pack Page B size → List (Bool × List Page)
+def At.todo : At Page B size → List (Bool × List Page)
   | .program => []
   | .asks _ l => l.map Job.what
-  | .waits _ b _ l | .makes _ b _ _ l | .made _ b _ _ _ _ l | .compared _ b _ _ _ _ l => (false, b) :: l.map Job.what
+  | .waits _ b _ l | .makes _ b l => (false, b) :: l.map Job.what
   | .writes _ b _ _ l | .opens _ b _ l | .says _ b _ l => (true, b) :: l.map Job.what
 
 /-- The jobs that come after what a thread does now. -/
-def At.jobs : At Pack Page B size → List (Job Page B size)
+def At.jobs : At Page B size → List (Job Page B size)
   | .program => []
-  | .asks _ l | .waits _ _ _ l | .makes _ _ _ _ l | .made _ _ _ _ _ _ l | .compared _ _ _ _ _ _ l | .writes _ _ _ _ l | .opens _ _ _ l
-  | .says _ _ _ l => l
+  | .asks _ l | .waits _ _ _ l | .makes _ _ l | .writes _ _ _ _ l | .opens _ _ _ l | .says _ _ _ l => l
 
 /-- The page that a thread was stopped at. -/
-def At.for? : At Pack Page B size → Option Page
+def At.for? : At Page B size → Option Page
   | .program => none
-  | .asks f _ | .waits f _ _ _ | .makes f _ _ _ _ | .made f _ _ _ _ _ _ | .compared f _ _ _ _ _ _ | .writes f _ _ _ _ | .opens f _ _ _
-  | .says f _ _ _ => some f
+  | .asks f _ | .waits f _ _ _ | .makes f _ _ | .writes f _ _ _ _ | .opens f _ _ _ | .says f _ _ _ => some f
 
-structure State (T P Pack Page F B G : Type) (size : Nat) where
+structure State (T P Pack Page B G : Type) (size : Nat) where
   /-- All that the program has: every thread's registers, and all memory but the pages. -/
   prog : G
   life : P → Life
@@ -340,14 +343,9 @@ structure State (T P Pack Page F B G : Type) (size : Nat) where
   /-- Whether the process may read a page (`mprotect`). -/
   may : P → Page → Bool
   word : P → Page → Word
-  at_ : T → At Pack Page B size
-  /-- What is in a pack's file now, and which version of the file that is. -/
-  file : Pack → F
-  version : Pack → Nat
-  /-- The versions with which the process has found that the file holds what the content id says. -/
-  known : P → Pack → Nat → Bool
-  /-- Whether all is right in the table of what was worked out while the file had that version (`Known`: an expression's hash word). -/
-  table : P → Pack → Nat → Bool
+  at_ : T → At Page B size
+  /-- The page of which a thread was told last that it can be read now. -/
+  told : T → Option Page
 
 /-- What a thread of the program does next. -/
 inductive Op (P Pack Page B G : Type) (size : Nat) where
@@ -356,184 +354,157 @@ inductive Op (P Pack Page B G : Type) (size : Nat) where
   /-- It loads a byte of a page, and goes on with what it gets. (More than one byte: one after the other. So nothing is taken for
   granted of loads that take several at once.) -/
   | load (p : Page) (i : Fin size) (next : B → G)
-  /-- It stores into a page. -/
+  /-- It stores into a page, or runs what's there as code. -/
   | store (p : Page) (i : Fin size)
   /-- It gives the system the address of a text (`write`, `open`), and the system reads there: a byte, or "bad address". -/
   | system (p : Page) (i : Fin size) (next : Option B → G)
-  /-- It asks for a text's address by the text's number, and is given it when the text's pages are there. -/
-  | text (p : Page) (g : G)
   | opens (d : Pack) (g : G)
   | fork (child : P) (g : G)
 
 /-- The page whose memory it needs for that. -/
 def Op.page : Op P Pack Page B G size → Option Page
-  | .load p _ _ | .store p _ | .text p _ => some p
+  | .load p _ _ | .store p _ => some p
   | _ => none
+
+/-- Whether that's more than a page is ever good for. -/
+def Op.stores : Op P Pack Page B G size → Bool
+  | .store _ _ => true
+  | _ => false
 
 /-- Any program at all: what a thread may do next, by all that the program has. -/
 abbrev Program (T P Pack Page B G : Type) (size : Nat) := T → G → Op P Pack Page B G size → Prop
 
 /-- Of what's to be seen to, one after the other: the pages that are made have their texts where `there` says so, or in what comes before. -/
-def InOrder (w : World T P Pack Page F B size) : (Page → Prop) → List (Bool × List Page) → Prop
+def InOrder (w : World T P Pack Page B size) : (Page → Prop) → List (Bool × List Page) → Prop
   | _, [] => True
   | there, (made, b) :: l => (made = true → ∀ p ∈ b, ∀ p' ∈ w.texts p, there p') ∧ InOrder w (fun x => there x ∨ x ∈ b) l
 
-variable {T P Pack Page F B G : Type} [DecidableEq T] [DecidableEq P] [DecidableEq Pack] [DecidableEq Page] {size : Nat}
+section Machine
+variable {T P Pack Page B G : Type} [DecidableEq T] [DecidableEq P] [DecidableEq Pack] [DecidableEq Page] {size : Nat}
 
 /-- Whether all pages of `b` can be read, by the words. -/
-def Said (w : World T P Pack Page F B size) (s : State T P Pack Page F B G size) (t : T) (b : List Page) : Prop :=
+def Said (w : World T P Pack Page B size) (s : State T P Pack Page B G size) (t : T) (b : List Page) : Prop :=
   ∀ p ∈ b, s.word (w.proc t) p = .opened
 
+/-- Whether the thread can have an address on the page `p`: on one of objects since the region is open, on any other one if it has found it on a page that it could read. -/
+def Given (w : World T P Pack Page B size) (s : State T P Pack Page B G size) (t : T) (p : Page) : Prop :=
+  s.has (w.proc t) (w.packOf p) = true ∧ (w.objects p = true ∨ ∃ p₀, s.may (w.proc t) p₀ = true ∧ p ∈ w.texts p₀)
+
 /-- `b'` can be made in place of `b`: with other pages of the same pack around it, where many are made together. -/
-def World.wider (w : World T P Pack Page F B size) (main : Bool) (b b' : List Page) : Prop :=
+def World.wider (w : World T P Pack Page B size) (main : Bool) (b b' : List Page) : Prop :=
   (∀ p ∈ b, p ∈ b') ∧ (∀ p' ∈ b', ∃ p ∈ b, w.packOf p' = w.packOf p) ∧ b'.length ≤ w.large ∧ (b'.flatMap w.texts).length ≤ w.refs ∧
-    (main = false → ∀ p ∈ b', ∀ x, w.needs x p = [])
+    (main = false → ∀ p ∈ b', w.texts p = [])
 
-/-- The jobs that make the texts of `b`, of which `refs` says where they lie: pages of its pack, which point to nothing. (Those that can be read
-already may be missing.) -/
-structure TextsOf (w : World T P Pack Page F B size) (may : Page → Bool) (b : List Page) (refs : Page → List Page) (more : List (List Page)) :
-    Prop where
-  all : w.broken ≠ some .texts → ∃ refs' : Page → List Page, (w.broken ≠ some .places → refs' = refs) ∧
-    ∀ p ∈ b, ∀ p' ∈ refs' p, may p' = true ∨ ∃ b' ∈ more, p' ∈ b'
+/-- The jobs that make the texts of `b`: pages of its pack, which point to nothing. (Those that can be read already may be missing.) -/
+structure TextsOf (w : World T P Pack Page B size) (may : Page → Bool) (b : List Page) (more : List (List Page)) : Prop where
+  all : w.broken ≠ some .texts → ∀ p ∈ b, ∀ p' ∈ w.texts p, may p' = true ∨ ∃ b' ∈ more, p' ∈ b'
   packs : ∀ b' ∈ more, ∀ p' ∈ b', ∃ p ∈ b, w.packOf p' = w.packOf p
-  few : more.length ≤ (b.flatMap refs).length
+  few : more.length ≤ (b.flatMap w.texts).length
   large : ∀ b' ∈ more, b'.length ≤ w.large
-  last : ∀ b' ∈ more, ∀ p ∈ b', ∀ x, w.needs x p = []
+  last : ∀ b' ∈ more, ∀ p ∈ b', w.texts p = []
 
-/-- The version of a file whose table a thread asks that began when it had the version `v`. -/
-def World.asked (w : World T P Pack Page F B size) (v : Nat) : Nat := if w.broken = some .table then 0 else v
-
-/-- One step, and whose it is: a thread's, or (`none`) that of somebody who writes into a pack's file. -/
-inductive Step (w : World T P Pack Page F B size) (prog : Program T P Pack Page B G size) (s : State T P Pack Page F B G size) :
-    Option T → State T P Pack Page F B G size → Prop where
-  | other {t g} : s.at_ t = .program → s.life (w.proc t) = .runs → prog t s.prog (.other g) →
-      Step w prog s (some t) { s with prog := g }
-  /-- The pack's bytes were compared, its range is reserved, and only now does the program get addresses there. (Somebody may have
-  written into the file since the comparison.) -/
-  | opensPack {t d g v} : s.at_ t = .program → s.life (w.proc t) = .runs → prog t s.prog (.opens d g) →
-      v ≤ s.version d → (s.version d = v → s.file d = w.contents d) →
-      Step w prog s (some t) { s with
-        prog := g, has := set s.has (w.proc t) (set (s.has (w.proc t)) d true)
-        known := set s.known (w.proc t) (set (s.known (w.proc t)) d (set (s.known (w.proc t) d) v true)) }
+/-- One step of the thread `t`. -/
+inductive Step (w : World T P Pack Page B size) (prog : Program T P Pack Page B G size) (s : State T P Pack Page B G size) (t : T) :
+    State T P Pack Page B G size → Prop where
+  | other {g} : s.at_ t = .program → s.life (w.proc t) = .runs → prog t s.prog (.other g) →
+      Step w prog s t { s with prog := g }
+  /-- The pack's range is reserved, and only now does the program get addresses there. -/
+  | opensPack {d g} : s.at_ t = .program → s.life (w.proc t) = .runs → prog t s.prog (.opens d g) →
+      Step w prog s t { s with prog := g, has := set s.has (w.proc t) (set (s.has (w.proc t)) d true) }
   /-- The child has the packs, the open pages and the memory of the one that forked. Its words are a copy, too: whichever it got,
-  none says that a page is open that isn't. -/
-  | fork {t c g words} : s.at_ t = .program → s.life (w.proc t) = .runs → prog t s.prog (.fork c g) → s.life c = .unborn →
+  none says that a page is open that isn't. And its thread is a copy of the one that forked. -/
+  | fork {c g words told} : s.at_ t = .program → s.life (w.proc t) = .runs → prog t s.prog (.fork c g) → s.life c = .unborn →
       (w.broken ≠ some .word → ∀ p, words p = .opened → s.may (w.proc t) p = true) →
-      Step w prog s (some t) { s with
+      (∀ t', if w.proc t' = c then told t' = none ∨ told t' = s.told t else told t' = s.told t') →
+      Step w prog s t { s with
         prog := g, life := set s.life c .runs, has := set s.has c (s.has (w.proc t))
-        may := set s.may c (s.may (w.proc t)), word := set s.word c words
-        known := set s.known c (s.known (w.proc t)), table := set s.table c (s.table (w.proc t)) }
-  | load {t p i next} : s.at_ t = .program → s.life (w.proc t) = .runs → prog t s.prog (.load p i next) →
-      s.may (w.proc t) p = true → Step w prog s (some t) { s with prog := next (s.mem p i) }
-  /-- The program has a text's address from a page that it could read (`p₀`), or from who made the text's pages for it first. -/
-  | system {t p p₀ i next} : s.at_ t = .program → s.life (w.proc t) = .runs → prog t s.prog (.system p i next) →
+        may := set s.may c (s.may (w.proc t)), word := set s.word c words, told := told }
+  | load {p i next} : s.at_ t = .program → s.life (w.proc t) = .runs → prog t s.prog (.load p i next) →
+      s.may (w.proc t) p = true → Step w prog s t { s with prog := next (s.mem p i) }
+  /-- The program has a text's address from a page that it could read (`p₀`). -/
+  | system {p p₀ i next} : s.at_ t = .program → s.life (w.proc t) = .runs → prog t s.prog (.system p i next) →
       p ∈ p₀ :: w.texts p₀ → s.may (w.proc t) p₀ = true →
-      Step w prog s (some t) { s with prog := next (if s.may (w.proc t) p = true then some (s.mem p i) else none) }
-  | text {t p g} : s.at_ t = .program → s.life (w.proc t) = .runs → prog t s.prog (.text p g) →
-      s.may (w.proc t) p = true → Step w prog s (some t) { s with prog := g }
-  /-- The page can't be read: the system calls the handler. (A store may be taken for a load here. It comes again, and then the page can
-  be read.) -/
-  | faults {t p op} : s.at_ t = .program → s.life (w.proc t) = .runs → prog t s.prog op → op.page = some p →
-      s.has (w.proc t) (w.packOf p) = true → s.may (w.proc t) p = false →
-      Step w prog s (some t) { s with at_ := set s.at_ t (.asks p [.make true [p]]) }
-  /-- No page can be written, and the handler doesn't help. -/
-  | store {t p i} : s.at_ t = .program → s.life (w.proc t) = .runs → prog t s.prog (.store p i) →
-      Step w prog s (some t) { s with life := set s.life (w.proc t) .stored }
-  | writesThere {t p i x} : w.broken = some .closed → s.at_ t = .program → s.life (w.proc t) = .runs →
+      Step w prog s t { s with prog := next (if s.may (w.proc t) p = true then some (s.mem p i) else none) }
+  /-- The page can't be read, or it stores there: the system calls the handler, which can't tell which of the two it is. It goes by the page of which the thread
+  was told last. Only a page of objects is ever asked for. -/
+  | faults {p op} : s.at_ t = .program → s.life (w.proc t) = .runs → prog t s.prog op → op.page = some p →
+      s.has (w.proc t) (w.packOf p) = true → w.objects p = true → s.may (w.proc t) p = false ∨ op.stores = true → s.told t ≠ some p ∨ w.broken = some .once →
+      Step w prog s t { s with at_ := set s.at_ t (.asks p [.make true [p]]) }
+  /-- It's this page: the handler doesn't answer, and the process ends as at any other address. -/
+  | refused {p op} : s.at_ t = .program → s.life (w.proc t) = .runs → prog t s.prog op → op.page = some p →
+      s.has (w.proc t) (w.packOf p) = true → s.may (w.proc t) p = false ∨ op.stores = true → s.told t = some p → w.broken ≠ some .once →
+      Step w prog s t { s with life := set s.life (w.proc t) .stored }
+  /-- It stores where the handler answers nobody: no region of the process's has that address, or it's a page of texts or of numbers. -/
+  | strays {p i} : s.at_ t = .program → s.life (w.proc t) = .runs → prog t s.prog (.store p i) →
+      s.has (w.proc t) (w.packOf p) = false ∨ w.objects p = false →
+      Step w prog s t { s with life := set s.life (w.proc t) .stored }
+  | writesThere {p i x} : w.broken = some .closed → s.at_ t = .program → s.life (w.proc t) = .runs →
       prog t s.prog (.store p i) → s.may (w.proc t) p = true →
-      Step w prog s (some t) { s with mem := set s.mem p (set (s.mem p) i x) }
-  | returns {t f} : s.at_ t = .asks f [] → s.life (w.proc t) = .runs → Step w prog s (some t) { s with at_ := set s.at_ t .program }
-  | isThere {t f m b rest} : s.at_ t = .asks f (.make m b :: rest) → s.life (w.proc t) = .runs → Said w s t b →
-      Step w prog s (some t) { s with at_ := set s.at_ t (.asks f rest) }
-  /-- It says that it makes a page, where nobody has said that yet (of a text's it says nothing), and asks which versions the files have.
-  (The code takes the word first. In between the others can only wait, or make the page, too: nobody goes by a word that says "making".) -/
-  | begins {t f m b b' rest words} : s.at_ t = .asks f (.make m b :: rest) → s.life (w.proc t) = .runs → ¬ Said w s t b → w.wider m b b' →
+      Step w prog s t { s with mem := set s.mem p (set (s.mem p) i x) }
+  /-- All is there. The thread is told so, and does what it was about to do once more. -/
+  | returns {f} : s.at_ t = .asks f [] → s.life (w.proc t) = .runs →
+      Step w prog s t { s with at_ := set s.at_ t .program, told := set s.told t (some f) }
+  | returnsSooner {f todo} : w.broken = some .told → s.at_ t = .asks f todo → s.life (w.proc t) = .runs →
+      Step w prog s t { s with at_ := set s.at_ t .program, told := set s.told t (some f) }
+  | isThere {f m b rest} : s.at_ t = .asks f (.make m b :: rest) → s.life (w.proc t) = .runs → Said w s t b →
+      Step w prog s t { s with at_ := set s.at_ t (.asks f rest) }
+  /-- It says that it makes a page, where nobody has said that yet (of a text's it says nothing). -/
+  | begins {f m b b' rest words} : s.at_ t = .asks f (.make m b :: rest) → s.life (w.proc t) = .runs → ¬ Said w s t b → w.wider m b b' →
       (∀ p, words p = .opened → s.word (w.proc t) p = .opened) →
-      Step w prog s (some t) { s with word := set s.word (w.proc t) words, at_ := set s.at_ t (.makes f b' s.version w.times rest) }
+      Step w prog s t { s with word := set s.word (w.proc t) words, at_ := set s.at_ t (.makes f b' rest) }
   /-- Somebody else makes one of them. -/
-  | isMade {t f b rest} : s.at_ t = .asks f (.make true b :: rest) → s.life (w.proc t) = .runs → ¬ Said w s t b →
-      Step w prog s (some t) { s with at_ := set s.at_ t (.waits f b w.looks rest) }
-  | looks {t f b k rest} : s.at_ t = .waits f b (k + 1) rest → s.life (w.proc t) = .runs → ¬ Said w s t b →
-      Step w prog s (some t) { s with at_ := set s.at_ t (.waits f b k rest) }
-  | sees {t f b k rest} : s.at_ t = .waits f b k rest → s.life (w.proc t) = .runs → Said w s t b →
-      Step w prog s (some t) { s with at_ := set s.at_ t (.asks f rest) }
-  | givesUp {t f b b' rest} : w.broken ≠ some .ends → s.at_ t = .waits f b 0 rest → s.life (w.proc t) = .runs → ¬ Said w s t b →
-      w.wider true b b' → Step w prog s (some t) { s with at_ := set s.at_ t (.makes f b' s.version w.times rest) }
-  | waitsOn {t f b rest} : w.broken = some .ends → s.at_ t = .waits f b 0 rest → s.life (w.proc t) = .runs → ¬ Said w s t b →
-      Step w prog s (some t) s
-  /-- What it makes is right if nobody wrote into the file meanwhile, and nothing wrong was in the table that it asked. Otherwise it can be
-  anything, and so can what it leaves in that table (`right`: whether that's right). -/
-  | makes {t f b since bytes refs k rest} {right : Pack → Bool} : s.at_ t = .makes f b since k rest → s.life (w.proc t) = .runs →
-      (∀ p ∈ b, s.version (w.packOf p) = since (w.packOf p) → refs p = w.needs (s.file (w.packOf p)) p ∧
-        (w.broken ≠ some .same → s.table (w.proc t) (w.packOf p) (w.asked (since (w.packOf p))) = true →
-          bytes p = w.make (s.file (w.packOf p)) p)) →
-      (∀ d, s.version d = since d → right d = s.table (w.proc t) d (w.asked (since d))) →
-      Step w prog s (some t) { s with
-        at_ := set s.at_ t (.made f b since bytes refs k rest)
-        table := set s.table (w.proc t) fun d => set (s.table (w.proc t) d) (w.asked (since d)) (right d) }
-  /-- It asks which version of the file that is: still the one that it was before it began, and that one is known. Before the pages go to
-  where others read, it sees to the texts that they point to. -/
-  | checks {t f b since bytes refs k rest more} : s.at_ t = .made f b since bytes refs k rest → s.life (w.proc t) = .runs →
-      (w.broken ≠ some .version → w.broken ≠ some .after → w.broken ≠ some .before → ∀ p ∈ b, s.version (w.packOf p) = since (w.packOf p)) →
-      (w.broken ≠ some .version → w.broken ≠ some .compared → ∀ p ∈ b, s.known (w.proc t) (w.packOf p)
-        (if w.broken = some .before then s.version (w.packOf p) else since (w.packOf p)) = true) →
-      TextsOf w (s.may (w.proc t)) b refs more →
-      Step w prog s (some t) { s with at_ := set s.at_ t (.asks f (more.map (.make false) ++ .ready b bytes :: rest)) }
-  /-- Nobody knows that version yet. It reads all of the file, and finds what the content id says: that's so if nobody wrote there. -/
-  | compares {t f b since bytes refs k rest} : s.at_ t = .made f b since bytes refs k rest → s.life (w.proc t) = .runs →
-      (∀ p ∈ b, s.version (w.packOf p) = since (w.packOf p) ∨ w.broken = some .one → s.file (w.packOf p) = w.contents (w.packOf p)) →
-      Step w prog s (some t) { s with
-        at_ := set s.at_ t (.compared f b (if w.broken = some .one then s.version else since) bytes refs k rest) }
-  /-- And it still has that version, which is known from now on. -/
-  | enters {t f b since bytes refs k rest more known} : s.at_ t = .compared f b since bytes refs k rest → s.life (w.proc t) = .runs →
-      (∀ p ∈ b, s.version (w.packOf p) = since (w.packOf p)) →
-      (∀ d v, known d v = true → s.known (w.proc t) d v = true ∨ ∃ p ∈ b, d = w.packOf p ∧ v = since d) →
-      TextsOf w (s.may (w.proc t)) b refs more →
-      Step w prog s (some t) { s with
-        known := set s.known (w.proc t) known, at_ := set s.at_ t (.asks f (more.map (.make false) ++ .ready b bytes :: rest)) }
-  /-- The file has another version by now: it begins again. -/
-  | again {t f b since bytes refs k rest} :
-      s.at_ t = .made f b since bytes refs (k + 1) rest ∨ s.at_ t = .compared f b since bytes refs (k + 1) rest →
-      s.life (w.proc t) = .runs → Step w prog s (some t) { s with at_ := set s.at_ t (.makes f b s.version k rest) }
+  | isMade {f b rest} : s.at_ t = .asks f (.make true b :: rest) → s.life (w.proc t) = .runs → ¬ Said w s t b →
+      Step w prog s t { s with at_ := set s.at_ t (.waits f b w.looks rest) }
+  | looks {f b k rest} : s.at_ t = .waits f b (k + 1) rest → s.life (w.proc t) = .runs → ¬ Said w s t b →
+      Step w prog s t { s with at_ := set s.at_ t (.waits f b k rest) }
+  | sees {f b k rest} : s.at_ t = .waits f b k rest → s.life (w.proc t) = .runs → Said w s t b →
+      Step w prog s t { s with at_ := set s.at_ t (.asks f rest) }
+  | givesUp {f b b' rest} : w.broken ≠ some .ends → s.at_ t = .waits f b 0 rest → s.life (w.proc t) = .runs → ¬ Said w s t b →
+      w.wider true b b' → Step w prog s t { s with at_ := set s.at_ t (.makes f b' rest) }
+  | waitsOn {f b rest} : w.broken = some .ends → s.at_ t = .waits f b 0 rest → s.life (w.proc t) = .runs → ¬ Said w s t b →
+      Step w prog s t s
+  /-- What it makes is what the pack says. (What others have worked out by then and what it leaves for them is right, too: `Known`.) Before the pages go to where others
+  read, it sees to the texts that they point to. -/
+  | makes {f b bytes rest more} : s.at_ t = .makes f b rest → s.life (w.proc t) = .runs → (w.broken ≠ some .same → ∀ p ∈ b, bytes p = w.right p) →
+      TextsOf w (s.may (w.proc t)) b more →
+      Step w prog s t { s with at_ := set s.at_ t (.asks f (more.map (.make false) ++ .ready b bytes :: rest)) }
   /-- The texts are there. (The system may write the bytes in any order.) -/
-  | goesOn {t f b bytes left rest} : s.at_ t = .asks f (.ready b bytes :: rest) → s.life (w.proc t) = .runs →
+  | goesOn {f b bytes left rest} : s.at_ t = .asks f (.ready b bytes :: rest) → s.life (w.proc t) = .runs →
       (∀ p ∈ b, ∀ i, (p, i) ∈ left) → (∀ x ∈ left, x.1 ∈ b) → left.length = b.length * size →
-      Step w prog s (some t) { s with at_ := set s.at_ t (.writes f b bytes left rest) }
-  | writes {t f b bytes p i left rest} : s.at_ t = .writes f b bytes ((p, i) :: left) rest → s.life (w.proc t) = .runs →
-      Step w prog s (some t) { s with
+      Step w prog s t { s with at_ := set s.at_ t (.writes f b bytes left rest) }
+  | writes {f b bytes p i left rest} : s.at_ t = .writes f b bytes ((p, i) :: left) rest → s.life (w.proc t) = .runs →
+      Step w prog s t { s with
         mem := set s.mem p (set (s.mem p) i (bytes p i)), at_ := set s.at_ t (.writes f b bytes left rest) }
   /-- The bytes are all there. The system opens the pages one after the other, in any order. -/
-  | written {t f b bytes left rest} : s.at_ t = .writes f b bytes [] rest → s.life (w.proc t) = .runs →
+  | written {f b bytes left rest} : s.at_ t = .writes f b bytes [] rest → s.life (w.proc t) = .runs →
       (∀ p, p ∈ left ↔ p ∈ b) → left.length = b.length →
-      Step w prog s (some t) { s with at_ := set s.at_ t (.opens f b left rest) }
-  | opens {t f b p left rest} : s.at_ t = .opens f b (p :: left) rest → s.life (w.proc t) = .runs →
-      Step w prog s (some t) { s with
+      Step w prog s t { s with at_ := set s.at_ t (.opens f b left rest) }
+  | opens {f b p left rest} : s.at_ t = .opens f b (p :: left) rest → s.life (w.proc t) = .runs →
+      Step w prog s t { s with
         may := set s.may (w.proc t) (set (s.may (w.proc t)) p true), at_ := set s.at_ t (.opens f b left rest) }
-  | opensSooner {t f b bytes p left rest} : w.broken = some .whole → s.at_ t = .writes f b bytes left rest →
+  | opensSooner {f b bytes p left rest} : w.broken = some .whole → s.at_ t = .writes f b bytes left rest →
       s.life (w.proc t) = .runs → p ∈ b →
-      Step w prog s (some t) { s with may := set s.may (w.proc t) (set (s.may (w.proc t)) p true) }
-  | opened {t f b left rest} : s.at_ t = .opens f b [] rest → s.life (w.proc t) = .runs →
+      Step w prog s t { s with may := set s.may (w.proc t) (set (s.may (w.proc t)) p true) }
+  | opened {f b left rest} : s.at_ t = .opens f b [] rest → s.life (w.proc t) = .runs →
       (∀ p, p ∈ left ↔ p ∈ b) → left.length = b.length →
-      Step w prog s (some t) { s with at_ := set s.at_ t (.says f b left rest) }
-  | says {t f b p left rest} : s.at_ t = .says f b (p :: left) rest → s.life (w.proc t) = .runs →
-      Step w prog s (some t) { s with
+      Step w prog s t { s with at_ := set s.at_ t (.says f b left rest) }
+  | says {f b p left rest} : s.at_ t = .says f b (p :: left) rest → s.life (w.proc t) = .runs →
+      Step w prog s t { s with
         word := set s.word (w.proc t) (set (s.word (w.proc t)) p .opened), at_ := set s.at_ t (.says f b left rest) }
-  | saysSooner {t f b bytes p left rest} : w.broken = some .word → s.at_ t = .writes f b bytes left rest →
+  | saysSooner {f b bytes p left rest} : w.broken = some .word → s.at_ t = .writes f b bytes left rest →
       s.life (w.proc t) = .runs → p ∈ b →
-      Step w prog s (some t) { s with word := set s.word (w.proc t) (set (s.word (w.proc t)) p .opened) }
-  | said {t f b rest} : s.at_ t = .says f b [] rest → s.life (w.proc t) = .runs →
-      Step w prog s (some t) { s with at_ := set s.at_ t (.asks f rest) }
-  /-- Another file than what was compared, one that changes all the time, a damaged row, no memory: the process ends, and says why. -/
-  | fails {t} : s.at_ t ≠ .program → s.life (w.proc t) = .runs →
-      Step w prog s (some t) { s with life := set s.life (w.proc t) .gaveUp }
-  /-- Somebody writes into a pack's file. That gives it a version that it never had before. -/
-  | changes {d v x} : s.version d < v → Step w prog s none { s with file := set s.file d x, version := set s.version d v }
+      Step w prog s t { s with word := set s.word (w.proc t) (set (s.word (w.proc t)) p .opened) }
+  | said {f b rest} : s.at_ t = .says f b [] rest → s.life (w.proc t) = .runs →
+      Step w prog s t { s with at_ := set s.at_ t (.asks f rest) }
+  /-- A piece that isn't what the front says, a damaged row, no memory: the process ends, and says why. -/
+  | fails : s.at_ t ≠ .program → s.life (w.proc t) = .runs →
+      Step w prog s t { s with life := set s.life (w.proc t) .gaveUp }
 
-/-- Any number of steps, of anybody, in any order. -/
-inductive Run (w : World T P Pack Page F B size) (prog : Program T P Pack Page B G size) :
-    State T P Pack Page F B G size → State T P Pack Page F B G size → Prop where
+/-- Any number of steps, of any threads, in any order. -/
+inductive Run (w : World T P Pack Page B size) (prog : Program T P Pack Page B G size) :
+    State T P Pack Page B G size → State T P Pack Page B G size → Prop where
   | refl {s} : Run w prog s s
-  | step {s s' s'' who} : Run w prog s s' → Step w prog s' who s'' → Run w prog s s''
+  | step {s s' s'' t} : Run w prog s s' → Step w prog s' t s'' → Run w prog s s''
 
 /-! ## The machine where every page was there from the start -/
 
@@ -544,7 +515,7 @@ structure Seen (P Pack G : Type) where
   has : P → Pack → Bool
 
 /-- One step where every page holds what it has to from the opening of its pack on, for good, and everybody can read it. -/
-inductive AtOnce.Step (w : World T P Pack Page F B size) (prog : Program T P Pack Page B G size) (s : Seen P Pack G) :
+inductive AtOnce.Step (w : World T P Pack Page B size) (prog : Program T P Pack Page B G size) (s : Seen P Pack G) :
     Seen P Pack G → Prop where
   | other {t g} : s.life (w.proc t) = .runs → prog t s.prog (.other g) → AtOnce.Step w prog s { s with prog := g }
   | opensPack {t d g} : s.life (w.proc t) = .runs → prog t s.prog (.opens d g) →
@@ -555,12 +526,10 @@ inductive AtOnce.Step (w : World T P Pack Page F B size) (prog : Program T P Pac
       AtOnce.Step w prog s { s with prog := next (w.right p i) }
   | system {t p i next} : s.life (w.proc t) = .runs → prog t s.prog (.system p i next) →
       s.has (w.proc t) (w.packOf p) = true → AtOnce.Step w prog s { s with prog := next (some (w.right p i)) }
-  | text {t p g} : s.life (w.proc t) = .runs → prog t s.prog (.text p g) → s.has (w.proc t) (w.packOf p) = true →
-      AtOnce.Step w prog s { s with prog := g }
   | store {t p i} : s.life (w.proc t) = .runs → prog t s.prog (.store p i) →
       AtOnce.Step w prog s { s with life := set s.life (w.proc t) .stored }
 
-inductive AtOnce.Run (w : World T P Pack Page F B size) (prog : Program T P Pack Page B G size) :
+inductive AtOnce.Run (w : World T P Pack Page B size) (prog : Program T P Pack Page B G size) :
     Seen P Pack G → Seen P Pack G → Prop where
   | refl {s} : AtOnce.Run w prog s s
   | step {s s' s''} : AtOnce.Run w prog s s' → AtOnce.Step w prog s' s'' → AtOnce.Run w prog s s''
@@ -569,19 +538,14 @@ inductive AtOnce.Run (w : World T P Pack Page F B size) (prog : Program T P Pack
 def Life.seen : Life → Life
   | .gaveUp => .runs
   | l => l
-def State.seen (s : State T P Pack Page F B G size) : Seen P Pack G :=
+def State.seen (s : State T P Pack Page B G size) : Seen P Pack G :=
   { prog := s.prog, life := fun q => (s.life q).seen, has := s.has }
 
 /-! ## What always holds -/
 
 /-- What holds of a thread of the process `q`, wherever it is. -/
-def Fine (w : World T P Pack Page F B size) (s : State T P Pack Page F B G size) (q : P) : At Pack Page B size → Prop
+def Fine (w : World T P Pack Page B size) (s : State T P Pack Page B G size) (q : P) : At Page B size → Prop
   | .waits _ b _ _ => w.wider true b b
-  | .makes _ _ since _ _ => ∀ d, since d ≤ s.version d
-  | .made _ b since bytes refs _ _ => (∀ d, since d ≤ s.version d) ∧ ∀ p ∈ b, s.version (w.packOf p) = since (w.packOf p) →
-    bytes p = w.make (s.file (w.packOf p)) p ∧ refs p = w.needs (s.file (w.packOf p)) p
-  | .compared _ b since bytes refs _ _ => (∀ d, since d ≤ s.version d) ∧ ∀ p ∈ b, s.version (w.packOf p) = since (w.packOf p) →
-    bytes p = w.right p ∧ refs p = w.texts p ∧ s.file (w.packOf p) = w.contents (w.packOf p)
   | .writes _ b bytes left _ => (∀ p ∈ b, bytes p = w.right p) ∧ (∀ x ∈ left, x.1 ∈ b) ∧
     ∀ p ∈ b, ∀ i, (p, i) ∈ left ∨ s.mem p i = w.right p i
   | .opens _ b left _ => (∀ p ∈ b, ∀ i, s.mem p i = w.right p i) ∧ (∀ p ∈ left, p ∈ b) ∧ ∀ p ∈ b, p ∈ left ∨ s.may q p = true
@@ -589,19 +553,15 @@ def Fine (w : World T P Pack Page F B size) (s : State T P Pack Page F B G size)
   | _ => True
 
 /-- What holds of what a thread still has to see to. -/
-def Job.fine (w : World T P Pack Page F B size) : Job Page B size → Prop
+def Job.fine (w : World T P Pack Page B size) : Job Page B size → Prop
   | .make m b => w.wider m b b
   | .ready b bytes => ∀ p ∈ b, bytes p = w.right p
 
 /-- What holds from the start on, whatever happens. -/
-structure Good (w : World T P Pack Page F B size) (s : State T P Pack Page F B G size) : Prop where
+structure Good (w : World T P Pack Page B size) (s : State T P Pack Page B G size) : Prop where
   /-- The code breaks no rule. -/
   rules : w.broken = none
   fits : w.Fits
-  /-- As long as a file has a version that's known, it holds what was compared. -/
-  file : ∀ q d v, s.known q d v = true → v ≤ s.version d ∧ (s.version d = v → s.file d = w.contents d)
-  /-- What was worked out while a file had the version that it has now is right. (And nothing was, of those that it can still get.) -/
-  table : ∀ q d v, s.version d ≤ v → s.table q d v = true
   /-- **A page that anybody may read is whole and right.** -/
   whole : ∀ q p, s.may q p = true → ∀ i, s.mem p i = w.right p i
   /-- Only an open pack's pages can be read. -/
@@ -609,6 +569,8 @@ structure Good (w : World T P Pack Page F B size) (s : State T P Pack Page F B G
   /-- A page that can be read has its texts beside it. -/
   texts : ∀ q p, s.may q p = true → ∀ p' ∈ w.texts p, s.may q p' = true
   word : ∀ q p, s.word q p = .opened → s.may q p = true
+  /-- The page of which a thread was told last can be read. -/
+  told : ∀ t p, s.told t = some p → s.may (w.proc t) p = true
   fine : ∀ t, Fine w s (w.proc t) (s.at_ t)
   order : ∀ t, InOrder w (fun p => s.may (w.proc t) p = true) (s.at_ t).todo
   jobs : ∀ t, ∀ j ∈ (s.at_ t).jobs, j.fine w
@@ -618,7 +580,7 @@ structure Good (w : World T P Pack Page F B size) (s : State T P Pack Page F B G
   unborn : ∀ t, s.life (w.proc t) = .unborn → s.at_ t = .program
 
 section
-variable {w : World T P Pack Page F B size} {prog : Program T P Pack Page B G size} {s s' : State T P Pack Page F B G size}
+variable {w : World T P Pack Page B size} {prog : Program T P Pack Page B G size} {s s' : State T P Pack Page B G size}
 
 omit [DecidableEq T] [DecidableEq P] [DecidableEq Pack] [DecidableEq Page] in
 theorem InOrder.mono {there there' : Page → Prop} (h : ∀ p, there p → there' p) : {l : List (Bool × List Page)} →
@@ -646,48 +608,32 @@ theorem InOrder.before {l : List (Bool × List Page)} : ∀ {more : List (List P
       · exact .inr ⟨b', hb, hx⟩
 
 omit [DecidableEq T] [DecidableEq P] [DecidableEq Pack] [DecidableEq Page] in
-/-- What holds of a thread stays so where pages are only opened, and only right bytes are written, and versions only go up. -/
-theorem Fine.mono {q : P} {a : At Pack Page B size} (may : ∀ p, s.may q p = true → s'.may q p = true)
-    (mem : ∀ p i, s'.mem p i = s.mem p i ∨ s'.mem p i = w.right p i) (version : ∀ d, s.version d ≤ s'.version d)
-    (file : ∀ d, s'.version d = s.version d → s'.file d = s.file d) : Fine w s q a → Fine w s' q a := by
+/-- What holds of a thread stays so where pages are only opened, and only right bytes are written. -/
+theorem Fine.mono {q : P} {a : At Page B size} (may : ∀ p, s.may q p = true → s'.may q p = true)
+    (mem : ∀ p i, s'.mem p i = s.mem p i ∨ s'.mem p i = w.right p i) : Fine w s q a → Fine w s' q a := by
   have keeps {p i} (h : s.mem p i = w.right p i) : s'.mem p i = w.right p i := (mem p i).elim (·.trans h) id
-  -- (whoever finds the version that it began with finds that nothing has changed in between)
-  have same {since : Pack → Nat} (h : ∀ d, since d ≤ s.version d) {d} (e : s'.version d = since d) :
-      s.version d = since d ∧ s'.file d = s.file d := by
-    have := Nat.le_antisymm (e ▸ version d) (h d)
-    exact ⟨this, file _ (e.trans this.symm)⟩
   cases a with
-  | makes f b since k rest => exact fun h d => Nat.le_trans (h d) (version d)
-  | made f b since bytes refs k rest =>
-    refine fun h => ⟨fun d => Nat.le_trans (h.1 d) (version d), fun p hp e => ?_⟩
-    obtain ⟨e', f'⟩ := same h.1 e
-    rw [f']; exact h.2 p hp e'
-  | compared f b since bytes refs k rest =>
-    refine fun h => ⟨fun d => Nat.le_trans (h.1 d) (version d), fun p hp e => ?_⟩
-    obtain ⟨e', f'⟩ := same h.1 e
-    rw [f']; exact h.2 p hp e'
   | writes f b bytes left rest => exact fun h => ⟨h.1, h.2.1, fun p hp i => (h.2.2 p hp i).imp id keeps⟩
   | opens f b left rest => exact fun h => ⟨fun p hp i => keeps (h.1 p hp i), h.2.1, fun p hp => (h.2.2 p hp).imp id (may p)⟩
   | says f b left rest => exact fun h => ⟨h.1, fun p hp => may p (h.2 p hp)⟩
   | _ => exact fun h => h
 
 omit [DecidableEq P] [DecidableEq Pack] [DecidableEq Page] in
-/-- `Good` where one thread moves, and nothing else changes but the words, the versions that are known, and the tables. -/
-theorem Good.moves (g : Good w s) (t : T) (a : At Pack Page B size) (alive : s.life (w.proc t) = .runs)
-    (word : P → Page → Word) (hw : ∀ q p, word q p = .opened → s.may q p = true) (known : P → Pack → Nat → Bool)
-    (hk : ∀ q d v, known q d v = true → v ≤ s.version d ∧ (s.version d = v → s.file d = w.contents d))
-    (table : P → Pack → Nat → Bool) (ht : ∀ q d v, s.version d ≤ v → table q d v = true)
+/-- `Good` where one thread moves, and nothing else changes but the words, and the page of which that thread was told last. -/
+theorem Good.moves (g : Good w s) (t : T) (a : At Page B size) (alive : s.life (w.proc t) = .runs)
+    (word : P → Page → Word) (hw : ∀ q p, word q p = .opened → s.may q p = true)
+    (told : T → Option Page) (ht : ∀ t p, told t = some p → s.may (w.proc t) p = true)
     (fine : Fine w s (w.proc t) a) (order : InOrder w (fun p => s.may (w.proc t) p = true) a.todo) (jobs : ∀ j ∈ a.jobs, j.fine w)
     (packs : ∀ b ∈ a.todo, ∀ p ∈ b.2, s.has (w.proc t) (w.packOf p) = true)
     (comes : ∀ f, a.for? = some f → (∃ b ∈ a.todo, f ∈ b.2) ∨ s.may (w.proc t) f = true) :
-    Good w { s with word := word, known := known, table := table, at_ := set s.at_ t a } := by
+    Good w { s with word := word, told := told, at_ := set s.at_ t a } := by
   have at_ (t') : (t' = t ∧ set s.at_ t a t' = a) ∨ (t' ≠ t ∧ set s.at_ t a t' = s.at_ t') := set_cases ..
-  refine { rules := g.rules, fits := g.fits, file := hk, table := ht, whole := g.whole, opened := g.opened, texts := g.texts, word := hw
+  refine { rules := g.rules, fits := g.fits, whole := g.whole, opened := g.opened, texts := g.texts, word := hw, told := ht
            fine := fun t' => ?_, order := fun t' => ?_, jobs := fun t' => ?_, packs := fun t' => ?_, comes := fun t' => ?_
            unborn := fun t' h => ?_ }
   all_goals rcases at_ t' with ⟨rfl, e⟩ | ⟨ne, e⟩ <;> simp only [e]
-  · exact Fine.mono (s := s) (fun _ h => h) (fun _ _ => .inl rfl) (fun _ => Nat.le_refl _) (fun _ _ => rfl) fine
-  · exact Fine.mono (s := s) (fun _ h => h) (fun _ _ => .inl rfl) (fun _ => Nat.le_refl _) (fun _ _ => rfl) (g.fine t')
+  · exact Fine.mono (s := s) (fun _ h => h) (fun _ _ => .inl rfl) fine
+  · exact Fine.mono (s := s) (fun _ h => h) (fun _ _ => .inl rfl) (g.fine t')
   · exact order
   · exact g.order t'
   · exact jobs
@@ -707,7 +653,7 @@ theorem Good.next (g : Good w s) (t : T) {f : Page} {b : Bool × List Page} {res
     Good w { s with at_ := set s.at_ t (.asks f rest) } := by
   have od := g.order t; have pk := g.packs t; have cm := g.comes t f hf
   rw [todo] at od pk cm
-  refine g.moves t (.asks f rest) alive s.word g.word s.known g.file s.table g.table trivial (od.tail there fun _ h => h) jobs
+  refine g.moves t (.asks f rest) alive s.word g.word s.told g.told trivial (od.tail there fun _ h => h) jobs
     (fun b' hb => pk b' (List.mem_cons_of_mem _ hb)) fun x hx => ?_
   cases hx
   rcases cm with ⟨b', hb, h⟩ | h
@@ -720,11 +666,11 @@ omit [DecidableEq P] [DecidableEq Pack] [DecidableEq Page] in
 /-- It makes `b'` in place of the first block `b`, and begins now. -/
 theorem Good.wider (g : Good w s) (t : T) {f : Page} {m : Bool} {b b' : List Page} {rest : List (Job Page B size)}
     (alive : s.life (w.proc t) = .runs) (todo : (s.at_ t).todo = (false, b) :: rest.map Job.what) (hf : (s.at_ t).for? = some f)
-    (jobs : ∀ j ∈ rest, j.fine w) (wi : w.wider m b b') (word : P → Page → Word) (hw : ∀ q p, word q p = .opened → s.may q p = true)
-    (k : Nat) : Good w { s with word := word, at_ := set s.at_ t (.makes f b' s.version k rest) } := by
+    (jobs : ∀ j ∈ rest, j.fine w) (wi : w.wider m b b') (word : P → Page → Word) (hw : ∀ q p, word q p = .opened → s.may q p = true) :
+    Good w { s with word := word, at_ := set s.at_ t (.makes f b' rest) } := by
   have od := g.order t; have pk := g.packs t; have cm := g.comes t f hf
   rw [todo] at od pk cm
-  refine g.moves t (.makes f b' s.version k rest) alive word hw s.known g.file s.table g.table (fun _ => Nat.le_refl _)
+  refine g.moves t (.makes f b' rest) alive word hw s.told g.told trivial
     ⟨by simp, od.2.mono fun x hx => hx.imp id (wi.1 x)⟩ jobs (fun b₀ hb p hp => ?_) fun x hx => ?_
   · rcases List.mem_cons.mp hb with rfl | hb
     · obtain ⟨p', hp', e⟩ := wi.2.1 p hp
@@ -737,87 +683,28 @@ theorem Good.wider (g : Good w s) (t : T) {f : Page} {m : Bool} {b b' : List Pag
       · exact .inl ⟨b₀, by simp only [At.todo]; exact List.mem_cons_of_mem _ hb, h⟩
     · exact .inr h
 
-omit [DecidableEq P] [DecidableEq Pack] [DecidableEq Page] in
-/-- What it has made of `b` is right. It sees to the texts, and then the pages go to where others read. -/
-theorem Good.ready (g : Good w s) (t : T) {f : Page} {b : List Page} {bytes : Page → Fin size → B} {refs : Page → List Page}
-    {rest : List (Job Page B size)} {more : List (List Page)} (alive : s.life (w.proc t) = .runs)
-    (todo : (s.at_ t).todo = (false, b) :: rest.map Job.what) (hf : (s.at_ t).for? = some f) (jobs : ∀ j ∈ rest, j.fine w)
-    (right : ∀ p ∈ b, bytes p = w.right p ∧ refs p = w.texts p) (tx : TextsOf w (s.may (w.proc t)) b refs more)
-    (known : P → Pack → Nat → Bool)
-    (hk : ∀ q d v, known q d v = true → v ≤ s.version d ∧ (s.version d = v → s.file d = w.contents d)) :
-    Good w { s with known := known, at_ := set s.at_ t (.asks f (more.map (.make false) ++ .ready b bytes :: rest)) } := by
-  have od := g.order t; have pk := g.packs t; have cm := g.comes t f hf
-  rw [todo] at od pk cm
-  have e : (At.asks f (more.map (.make false) ++ .ready b bytes :: rest) : At Pack Page B size).todo =
-      more.map (fun b => (false, b)) ++ (true, b) :: rest.map Job.what := by
-    simp [At.todo, Job.what, Function.comp_def]
-  have rules (r : Rule) : w.broken ≠ some r := by simp [g.rules]
-  refine g.moves t _ alive s.word g.word known hk s.table g.table trivial (e ▸ InOrder.before ⟨fun _ p hp p' hp' => ?_, ?_⟩) (fun j hj => ?_)
-    (fun b₀ hb p hp => ?_) fun x hx => ?_
-  · obtain ⟨refs', e', all⟩ := tx.all (rules _)
-    cases e' (rules _)
-    exact all p hp p' ((right p hp).2 ▸ hp')
-  · exact od.2.mono fun x hx => hx.imp .inl id
-  · rcases List.mem_append.mp hj with hj | hj
-    · obtain ⟨b₀, hb, rfl⟩ := List.mem_map.mp hj
-      have none : ∀ p ∈ b₀, w.texts p = [] := fun p hp => tx.last b₀ hb p hp _
-      refine ⟨fun p hp => hp, fun p hp => ⟨p, hp, rfl⟩, tx.large b₀ hb, ?_, fun _ => tx.last b₀ hb⟩
-      rw [List.flatMap_eq_nil_iff.mpr none]; exact Nat.zero_le _
-    · rcases List.mem_cons.mp hj with rfl | hj
-      · exact fun p hp => (right p hp).1
-      · exact jobs j hj
-  · rw [e] at hb
-    rcases List.mem_append.mp hb with hb | hb
-    · obtain ⟨b₁, h₁, rfl⟩ := List.mem_map.mp hb
-      obtain ⟨p', hp', e'⟩ := tx.packs b₁ h₁ p hp
-      rw [e']; exact pk (false, b) (by simp) p' hp'
-    · rcases List.mem_cons.mp hb with rfl | hb
-      · exact pk (false, b) (by simp) p hp
-      · exact pk b₀ (List.mem_cons_of_mem _ hb) p hp
-  · cases hx
-    rw [e]
-    rcases cm with ⟨b₀, hb, h⟩ | h
-    · rcases List.mem_cons.mp hb with rfl | hb
-      · exact .inl ⟨(true, b), by simp, h⟩
-      · exact .inl ⟨b₀, by simp only [List.mem_append, List.mem_cons]; exact .inr (.inr hb), h⟩
-    · exact .inr h
-
-theorem Good.step (g : Good w s) (st : Step w prog s who s') : Good w s' := by
+theorem Good.step {t : T} (g : Good w s) (st : Step w prog s t s') : Good w s' := by
   have rules (r : Rule) : w.broken ≠ some r := by simp [g.rules]
   cases st with
-  | writesThere r | waitsOn r | opensSooner r | saysSooner r => exact absurd r (rules _)
-  | text a l h m => exact { g with }
+  | writesThere r | waitsOn r | opensSooner r | saysSooner r | returnsSooner r => exact absurd r (rules _)
   | other a l h => exact { g with }
   | system a l h n m => exact { g with }
   | load a l h m => exact { g with }
-  | @opensPack t d g' v a l h hv f =>
+  | @opensPack d g' a l h =>
     have has (q d') (h : s.has q d' = true) : set s.has (w.proc t) (set (s.has (w.proc t)) d true) q d' = true := by
       rcases set_cases s.has (w.proc t) (set (s.has (w.proc t)) d true) q with ⟨rfl, e⟩ | ⟨_, e⟩ <;> rw [e]
       · rcases set_cases (s.has (w.proc t)) d true d' with ⟨rfl, e⟩ | ⟨_, e⟩ <;> rw [e]
         exact h
       · exact h
-    refine { g with file := fun q d' v' h => ?_, opened := fun q p h => has _ _ (g.opened q p h)
-                    packs := fun t' b hb p hp => has _ _ (g.packs t' b hb p hp) }
-    show v' ≤ s.version d' ∧ (s.version d' = v' → s.file d' = _)
-    replace h : set s.known (w.proc t) (set (s.known (w.proc t)) d (set (s.known (w.proc t) d) v true)) q d' v' = true := h
-    rcases set_cases s.known (w.proc t) (set (s.known (w.proc t)) d (set (s.known (w.proc t) d) v true)) q with ⟨rfl, e⟩ | ⟨_, e⟩ <;>
-      rw [e] at h
-    · rcases set_cases (s.known (w.proc t)) d (set (s.known (w.proc t) d) v true) d' with ⟨rfl, e⟩ | ⟨_, e⟩ <;> rw [e] at h
-      · rcases set_cases (s.known (w.proc t) d') v true v' with ⟨rfl, e⟩ | ⟨_, e⟩ <;> rw [e] at h
-        · exact ⟨hv, f⟩
-        · exact g.file _ _ _ h
-      · exact g.file _ _ _ h
-    · exact g.file _ _ _ h
-  | @fork t c g' words a l h n ws =>
+    exact { g with opened := fun q p h => has _ _ (g.opened q p h), packs := fun t' b hb p hp => has _ _ (g.packs t' b hb p hp) }
+  | @fork c g' words told a l h n ws ts =>
     have life (t') : set s.life c Life.runs (w.proc t') = .unborn → s.life (w.proc t') = .unborn := by
       rcases set_cases s.life c .runs (w.proc t') with ⟨_, e⟩ | ⟨_, e⟩ <;> rw [e] <;> simp
     -- (a process that isn't there yet has no thread in the handler)
     have rest (t') : w.proc t' = c → s.at_ t' = .program := fun h => g.unborn t' (h ▸ n)
-    refine { rules := g.rules, fits := g.fits, file := fun q d => ?_, table := fun q d => ?_, whole := fun q p => ?_, opened := fun q p => ?_
-             texts := fun q p => ?_, word := fun q p => ?_, fine := fun t' => ?_, order := fun t' => ?_, jobs := g.jobs
+    refine { rules := g.rules, fits := g.fits, whole := fun q p => ?_, opened := fun q p => ?_
+             texts := fun q p => ?_, word := fun q p => ?_, told := fun t' p h => ?_, fine := fun t' => ?_, order := fun t' => ?_, jobs := g.jobs
              packs := fun t' => ?_, comes := fun t' => ?_, unborn := fun t' h => g.unborn t' (life t' h) }
-    · rcases set_cases s.known c (s.known (w.proc t)) q with ⟨_, e⟩ | ⟨_, e⟩ <;> simp only [e] <;> exact g.file _ d
-    · rcases set_cases s.table c (s.table (w.proc t)) q with ⟨_, e⟩ | ⟨_, e⟩ <;> simp only [e] <;> exact g.table _ d
     · rcases set_cases s.may c (s.may (w.proc t)) q with ⟨_, e⟩ | ⟨_, e⟩ <;> simp only [e] <;> exact g.whole _ p
     · rcases set_cases s.may c (s.may (w.proc t)) q with ⟨rfl, e⟩ | ⟨ne, e⟩ <;> simp only [e]
       · simpa using g.opened _ p
@@ -826,121 +713,119 @@ theorem Good.step (g : Good w s) (st : Step w prog s who s') : Good w s' := by
     · rcases set_cases s.may c (s.may (w.proc t)) q with ⟨rfl, e⟩ | ⟨ne, e⟩ <;> simp only [e]
       · simpa using ws (rules _) p
       · rw [set_other _ _ ne]; exact g.word q p
+    · have ts := ts t'
+      show set s.may c (s.may (w.proc t)) (w.proc t') p = true
+      replace h : told t' = some p := h
+      by_cases hc : w.proc t' = c
+      · rw [ite_eq_left hc, h] at ts
+        rw [hc, set_same]
+        exact ts.elim nofun fun e => g.told t p e.symm
+      · rw [ite_eq_right hc, h] at ts
+        rw [set_other _ _ hc]; exact g.told t' p ts.symm
     all_goals
       by_cases hc : w.proc t' = c
       · simp [rest t' hc, Fine, At.todo, InOrder, At.for?]
       · simp only [set_other _ _ hc]
         first
-          | exact Fine.mono (s := s) (fun _ h => by simpa only [set_other _ _ hc] using h) (fun _ _ => .inl rfl) (fun _ => Nat.le_refl _)
-              (fun _ _ => rfl) (g.fine t')
+          | exact Fine.mono (s := s) (fun _ h => by simpa only [set_other _ _ hc] using h) (fun _ _ => .inl rfl) (g.fine t')
           | exact g.order t'
           | exact g.packs t'
           | exact g.comes t'
-  | @faults t p op a l h o hp m =>
-    refine g.moves t _ l s.word g.word s.known g.file s.table g.table trivial ⟨by simp, trivial⟩ (fun j hj => ?_)
+  | @faults p op a l h o hp _ m n =>
+    refine g.moves t _ l s.word g.word s.told g.told trivial ⟨by simp, trivial⟩ (fun j hj => ?_)
       (fun b hb p' hp' => ?_) fun f hf => .inl ?_
     · rw [List.mem_singleton.mp hj]
       exact ⟨fun _ h => h, fun x hx => ⟨x, hx, rfl⟩, g.fits.one, by simpa using g.fits.few p, by simp⟩
     · simp only [At.todo, List.map_cons, List.map_nil, Job.what, List.mem_singleton] at hb; subst hb
       rw [List.mem_singleton.mp hp']; exact hp
     · cases hf; exact ⟨(false, [p]), by simp [At.todo, Job.what], by simp⟩
-  | @store t p i a l h =>
+  | refused a l | strays a l =>
     refine { g with unborn := fun t' h => g.unborn t' ?_ }
     rcases set_cases s.life (w.proc t) .stored (w.proc t') with ⟨_, e⟩ | ⟨_, e⟩ <;> simp only [e] at h
     · cases h
     · exact h
-  | @fails t a l =>
+  | fails a l =>
     refine { g with unborn := fun t' h => g.unborn t' ?_ }
     rcases set_cases s.life (w.proc t) .gaveUp (w.proc t') with ⟨_, e⟩ | ⟨_, e⟩ <;> simp only [e] at h
     · cases h
     · exact h
-  | returns a l => exact g.moves _ _ l s.word g.word s.known g.file s.table g.table trivial trivial (by simp [At.jobs]) (by simp [At.todo]) (by simp
-      [At.for?])
-  | @isThere t f m b rest a l o =>
+  | @returns f a l =>
+    refine g.moves t .program l s.word g.word _ (fun t' p h => ?_) trivial trivial (by simp [At.jobs]) (by simp [At.todo]) (by simp [At.for?])
+    rcases set_cases s.told t (some f) t' with ⟨rfl, e⟩ | ⟨_, e⟩ <;> rw [e] at h
+    · cases h
+      have := g.comes t' f (by rw [a]; rfl)
+      rw [a] at this
+      exact this.resolve_left (by simp [At.todo])
+    · exact g.told t' p h
+  | @isThere f m b rest a l o =>
     have jb := g.jobs t
     rw [a] at jb
     exact g.next _ l (by rw [a]; rfl) (by rw [a]; rfl) (fun j hj => jb j (List.mem_cons_of_mem _ hj)) fun p hp => g.word _ _ (o p hp)
-  | @sees t f b k rest a l o =>
+  | @sees f b k rest a l o =>
     have jb := g.jobs t
     rw [a] at jb
     exact g.next _ l (by rw [a]; rfl) (by rw [a]; rfl) jb fun p hp => g.word _ _ (o p hp)
-  | @said t f b rest a l =>
+  | @said f b rest a l =>
     have fn := g.fine t; have jb := g.jobs t
     rw [a] at fn jb
     exact g.next _ l (by rw [a]; rfl) (by rw [a]; rfl) jb fn.2
-  | @begins t f m b b' rest words a l o wi ws =>
+  | @begins f m b b' rest words a l o wi ws =>
     have jb := g.jobs t
     rw [a] at jb
-    refine g.wider t l (by rw [a]; rfl) (by rw [a]; rfl) (fun j hj => jb j (List.mem_cons_of_mem _ hj)) wi _ (fun q p h => ?_) _
+    refine g.wider t l (by rw [a]; rfl) (by rw [a]; rfl) (fun j hj => jb j (List.mem_cons_of_mem _ hj)) wi _ (fun q p h => ?_)
     rcases set_cases s.word (w.proc t) words q with ⟨rfl, e⟩ | ⟨_, e⟩ <;> rw [e] at h
     · exact g.word _ _ (ws p h)
     · exact g.word _ _ h
-  | @givesUp t f b b' rest _ a l o wi =>
+  | @givesUp f b b' rest _ a l o wi =>
     have jb := g.jobs t
     rw [a] at jb
-    exact g.wider t l (by rw [a]; rfl) (by rw [a]; rfl) jb wi s.word g.word _
-  | @again t f b since bytes refs k rest a l =>
-    have jb := g.jobs t
-    have wi : w.wider true b b → Good w _ := fun wi =>
-      g.wider t (f := f) (rest := rest) l (by rcases a with a | a <;> rw [a] <;> rfl) (by rcases a with a | a <;> rw [a] <;> rfl)
-        (by rcases a with a | a <;> rw [a] at jb <;> exact jb) wi s.word g.word k
-    have od := g.order t; have pk := g.packs t; have cm := g.comes t
-    rcases a with a | a <;> simp only [a, At.todo, At.for?, At.jobs] at od pk cm jb <;>
-      exact g.moves t _ l s.word g.word s.known g.file s.table g.table (fun _ => Nat.le_refl _) od jb pk cm
-  | @isMade t f b rest a l o =>
+    exact g.wider t l (by rw [a]; rfl) (by rw [a]; rfl) jb wi s.word g.word
+  | @isMade f b rest a l o =>
     have od := g.order t; have pk := g.packs t; have cm := g.comes t; have jb := g.jobs t
     simp only [a, At.todo, At.for?, At.jobs] at od pk cm jb
-    exact g.moves t _ l s.word g.word s.known g.file s.table g.table (jb (.make true b) (by simp)) od (fun j hj => jb j
-        (List.mem_cons_of_mem _ hj)) pk cm
-  | @looks t f b k rest a l o =>
+    exact g.moves t _ l s.word g.word s.told g.told (jb (.make true b) (by simp)) od (fun j hj => jb j (List.mem_cons_of_mem _ hj)) pk cm
+  | @looks f b k rest a l o =>
     have od := g.order t; have pk := g.packs t; have cm := g.comes t; have jb := g.jobs t; have fn := g.fine t
     simp only [a, At.todo, At.for?, At.jobs, Fine] at od pk cm jb fn
-    exact g.moves t _ l s.word g.word s.known g.file s.table g.table fn od jb pk cm
-  | @makes t f b since bytes refs k rest right a l m r =>
-    have od := g.order t; have pk := g.packs t; have cm := g.comes t; have jb := g.jobs t; have fn := g.fine t
-    simp only [a, At.todo, At.for?, At.jobs, Fine] at od pk cm jb fn
-    have asked (v) : w.asked v = v := by simp [World.asked, g.rules]
-    simp only [asked] at m r ⊢
-    refine g.moves t _ l s.word g.word s.known g.file _ (fun q d v h => ?_) ⟨fn, fun p hp e => ?_⟩ od jb pk cm
-    · rcases set_cases s.table (w.proc t) (fun d => set (s.table (w.proc t) d) (since d) (right d)) q with ⟨rfl, e⟩ | ⟨_, e⟩ <;> rw [e]
-      · rcases set_cases (s.table (w.proc t) d) (since d) (right d) v with ⟨rfl, e⟩ | ⟨_, e⟩ <;> simp only [e]
-        · rw [r d (Nat.le_antisymm h (fn d))]; exact g.table _ _ _ h
-        · exact g.table _ _ _ h
-      · exact g.table _ _ _ h
-    · obtain ⟨m1, m2⟩ := m p hp e
-      exact ⟨m2 (rules _) (g.table _ _ _ (Nat.le_of_eq e)), m1⟩
-  | @checks t f b since bytes refs k rest more a l v kn tx =>
-    have jb := g.jobs t; have fn := g.fine t
-    simp only [a, At.jobs, Fine] at jb fn
-    refine g.ready t l (by rw [a]; rfl) (by rw [a]; rfl) jb (fun p hp => ?_) tx s.known g.file
-    simp only [g.rules, reduceCtorEq, ite_false] at kn
-    have e := v (rules _) (rules _) (rules _) p hp
-    have c := (g.file _ _ _ (kn (by simp) (by simp) p hp)).2 e
-    have := fn.2 p hp e
-    rw [c] at this; exact this
-  | @compares t f b since bytes refs k rest a l c =>
-    have od := g.order t; have pk := g.packs t; have cm := g.comes t; have jb := g.jobs t; have fn := g.fine t
-    simp only [a, At.todo, At.for?, At.jobs, Fine] at od pk cm jb fn
-    simp only [g.rules, reduceCtorEq, ite_false]
-    refine g.moves t _ l s.word g.word s.known g.file s.table g.table ⟨fn.1, fun p hp e => ?_⟩ od jb pk cm
-    have c := c p hp (.inl e)
-    have := fn.2 p hp e
-    rw [c] at this; exact ⟨this.1, this.2, c⟩
-  | @enters t f b since bytes refs k rest more known a l v kn tx =>
-    have jb := g.jobs t; have fn := g.fine t
-    simp only [a, At.jobs, Fine] at jb fn
-    refine g.ready t l (by rw [a]; rfl) (by rw [a]; rfl) jb (fun p hp => ⟨(fn.2 p hp (v p hp)).1, (fn.2 p hp (v p hp)).2.1⟩) tx _ fun q d v' h => ?_
-    rcases set_cases s.known (w.proc t) known q with ⟨rfl, e⟩ | ⟨_, e⟩ <;> rw [e] at h
-    · rcases kn d v' h with h | ⟨p, hp, rfl, rfl⟩
-      · exact g.file _ _ _ h
-      · exact ⟨fn.1 _, fun e => (fn.2 p hp e).2.2⟩
-    · exact g.file _ _ _ h
-  | @goesOn t f b bytes left rest a l all in_ len =>
+    exact g.moves t _ l s.word g.word s.told g.told fn od jb pk cm
+  | @makes f b bytes rest more a l right tx =>
+    have od := g.order t; have pk := g.packs t; have cm := g.comes t f (by rw [a]; rfl); have jb := g.jobs t
+    simp only [a, At.todo, At.jobs] at od pk cm jb
+    have right := right (rules _)
+    have e : (At.asks f (more.map (.make false) ++ .ready b bytes :: rest) : At Page B size).todo =
+        more.map (fun b => (false, b)) ++ (true, b) :: rest.map Job.what := by
+      simp [At.todo, Job.what, Function.comp_def]
+    refine g.moves t _ l s.word g.word s.told g.told trivial (e ▸ InOrder.before ⟨fun _ => tx.all (rules _), ?_⟩) (fun j hj => ?_)
+      (fun b₀ hb p hp => ?_) fun x hx => ?_
+    · exact od.2.mono fun x hx => hx.imp .inl id
+    · rcases List.mem_append.mp hj with hj | hj
+      · obtain ⟨b₀, hb, rfl⟩ := List.mem_map.mp hj
+        refine ⟨fun p hp => hp, fun p hp => ⟨p, hp, rfl⟩, tx.large b₀ hb, ?_, fun _ => tx.last b₀ hb⟩
+        rw [List.flatMap_eq_nil_iff.mpr (tx.last b₀ hb)]; exact Nat.zero_le _
+      · rcases List.mem_cons.mp hj with rfl | hj
+        · exact right
+        · exact jb j hj
+    · rw [e] at hb
+      rcases List.mem_append.mp hb with hb | hb
+      · obtain ⟨b₁, h₁, rfl⟩ := List.mem_map.mp hb
+        obtain ⟨p', hp', e'⟩ := tx.packs b₁ h₁ p hp
+        rw [e']; exact pk (false, b) (by simp) p' hp'
+      · rcases List.mem_cons.mp hb with rfl | hb
+        · exact pk (false, b) (by simp) p hp
+        · exact pk b₀ (List.mem_cons_of_mem _ hb) p hp
+    · cases hx
+      rw [e]
+      rcases cm with ⟨b₀, hb, h⟩ | h
+      · rcases List.mem_cons.mp hb with rfl | hb
+        · exact .inl ⟨(true, b), by simp, h⟩
+        · exact .inl ⟨b₀, by simp only [List.mem_append, List.mem_cons]; exact .inr (.inr hb), h⟩
+      · exact .inr h
+  | @goesOn f b bytes left rest a l all in_ len =>
     have od := g.order t; have pk := g.packs t; have cm := g.comes t; have jb := g.jobs t
     simp only [a, At.todo, At.for?, At.jobs] at od pk cm jb
-    exact g.moves t _ l s.word g.word s.known g.file s.table g.table
+    exact g.moves t _ l s.word g.word s.told g.told
       ⟨jb (.ready b bytes) (by simp), in_, fun p hp i => .inl (all p hp i)⟩ od (fun j hj => jb j (List.mem_cons_of_mem _ hj)) pk cm
-  | @writes t f b bytes p i left rest a l =>
+  | @writes f b bytes p i left rest a l =>
     have od := g.order t; have pk := g.packs t; have cm := g.comes t; have fn := g.fine t; have jb := g.jobs t
     simp only [a, At.todo, At.for?, At.jobs, Fine] at od pk cm fn jb
     have pb : p ∈ b := fn.2.1 (p, i) (by simp)
@@ -953,9 +838,9 @@ theorem Good.step (g : Good w s) (st : Step w prog s who s') : Good w s' := by
         · exact .inl rfl
       · exact .inl rfl
     have at_ (t') := set_cases s.at_ t (.writes f b bytes left rest) t'
-    refine { rules := g.rules, fits := g.fits, file := g.file, table := g.table
+    refine { rules := g.rules, fits := g.fits
              whole := fun q p' m j => (mem p' j).elim (·.trans (g.whole q p' m j)) id
-             opened := g.opened, texts := g.texts, word := g.word, fine := fun t' => ?_, order := fun t' => ?_, jobs := fun t' => ?_
+             opened := g.opened, texts := g.texts, word := g.word, told := g.told, fine := fun t' => ?_, order := fun t' => ?_, jobs := fun t' => ?_
              packs := fun t' => ?_, comes := fun t' => ?_, unborn := fun t' h => ?_ }
     all_goals rcases at_ t' with ⟨rfl, e⟩ | ⟨ne, e⟩ <;> simp only [e]
     · refine ⟨fn.1, fun x hx => fn.2.1 x (by simp [hx]), fun p' hp' j => ?_⟩
@@ -965,7 +850,7 @@ theorem Good.step (g : Good w s) (st : Step w prog s who s') : Good w s' := by
         · refine .inl ((List.mem_cons.mp h).resolve_left fun h => hj ?_)
           cases h; exact ⟨rfl, rfl⟩
         · exact .inr ((mem p' j).elim (·.trans h) id)
-    · exact Fine.mono (s := s) (fun _ h => h) mem (fun _ => Nat.le_refl _) (fun _ _ => rfl) (g.fine t')
+    · exact Fine.mono (s := s) (fun _ h => h) mem (g.fine t')
     · exact od
     · exact g.order t'
     · exact jb
@@ -976,12 +861,12 @@ theorem Good.step (g : Good w s) (st : Step w prog s who s') : Good w s' := by
     · exact g.comes t'
     · exact absurd h (by simp [l])
     · exact g.unborn t' h
-  | @written t f b bytes left rest a l lb len =>
+  | @written f b bytes left rest a l lb len =>
     have od := g.order t; have pk := g.packs t; have cm := g.comes t; have fn := g.fine t; have jb := g.jobs t
     simp only [a, At.todo, At.for?, At.jobs, Fine] at od pk cm fn jb
-    exact g.moves t _ l s.word g.word s.known g.file s.table g.table
+    exact g.moves t _ l s.word g.word s.told g.told
       ⟨fun p hp i => (fn.2.2 p hp i).resolve_left (by simp), fun p hp => (lb p).mp hp, fun p hp => .inl ((lb p).mpr hp)⟩ od jb pk cm
-  | @opens t f b p left rest a l =>
+  | @opens f b p left rest a l =>
     have od := g.order t; have pk := g.packs t; have cm := g.comes t; have fn := g.fine t; have jb := g.jobs t
     simp only [a, At.todo, At.for?, At.jobs, Fine] at od pk cm fn jb
     have pb : p ∈ b := fn.2.1 p (by simp)
@@ -998,9 +883,10 @@ theorem Good.step (g : Good w s) (st : Step w prog s who s') : Good w s' := by
         · rw [e] at h; exact .inl h
       · exact .inl h
     have at_ (t') := set_cases s.at_ t (.opens f b left rest) t'
-    refine { rules := g.rules, fits := g.fits, file := g.file, table := g.table, whole := fun q x h i => ?_, opened := fun q x h => ?_
-             texts := fun q x h x' hx => ?_, word := fun q x h => more q x (g.word q x h), fine := fun t' => ?_
-             order := fun t' => ?_, jobs := fun t' => ?_, packs := fun t' => ?_, comes := fun t' => ?_, unborn := fun t' h => ?_ }
+    refine { rules := g.rules, fits := g.fits, whole := fun q x h i => ?_, opened := fun q x h => ?_
+             texts := fun q x h x' hx => ?_, word := fun q x h => more q x (g.word q x h), told := fun t' x h => more _ x (g.told t' x h)
+             fine := fun t' => ?_, order := fun t' => ?_, jobs := fun t' => ?_, packs := fun t' => ?_, comes := fun t' => ?_
+             unborn := fun t' h => ?_ }
     · rcases new q x h with h | ⟨rfl, rfl⟩
       · exact g.whole q x h i
       · exact fn.1 _ pb i
@@ -1017,7 +903,7 @@ theorem Good.step (g : Good w s) (st : Step w prog s who s') : Good w s' := by
         · right; show set s.may (w.proc _) _ (w.proc _) x = true; simp
         · exact .inl h
       · exact .inr (more _ _ h)
-    · exact Fine.mono (s := s) (more _) (fun _ _ => .inl rfl) (fun _ => Nat.le_refl _) (fun _ _ => rfl) (g.fine t')
+    · exact Fine.mono (s := s) (more _) (fun _ _ => .inl rfl) (g.fine t')
     · exact InOrder.mono (l := (true, b) :: rest.map Job.what) (more _) od
     · exact (g.order t').mono (more _)
     · exact jb
@@ -1028,37 +914,20 @@ theorem Good.step (g : Good w s) (st : Step w prog s who s') : Good w s' := by
     · exact fun x hx => (g.comes t' x hx).imp id (more _ x)
     · exact absurd h (by simp [l])
     · exact g.unborn t' h
-  | @opened t f b left rest a l lb len =>
+  | @opened f b left rest a l lb len =>
     have od := g.order t; have pk := g.packs t; have cm := g.comes t; have fn := g.fine t; have jb := g.jobs t
     simp only [a, At.todo, At.for?, At.jobs, Fine] at od pk cm fn jb
-    exact g.moves t _ l s.word g.word s.known g.file s.table g.table
+    exact g.moves t _ l s.word g.word s.told g.told
       ⟨fun p hp => (lb p).mp hp, fun p hp => (fn.2.2 p hp).resolve_left (by simp)⟩ od jb pk cm
-  | @says t f b p left rest a l =>
+  | @says f b p left rest a l =>
     have od := g.order t; have pk := g.packs t; have cm := g.comes t; have fn := g.fine t; have jb := g.jobs t
     simp only [a, At.todo, At.for?, At.jobs, Fine] at od pk cm fn jb
-    refine g.moves t _ l _ (fun q p' h => ?_) s.known g.file s.table g.table ⟨fun x hx => fn.1 x (by simp [hx]), fn.2⟩ od jb pk cm
+    refine g.moves t _ l _ (fun q p' h => ?_) s.told g.told ⟨fun x hx => fn.1 x (by simp [hx]), fn.2⟩ od jb pk cm
     rcases set_cases s.word (w.proc t) (set (s.word (w.proc t)) p .opened) q with ⟨rfl, e⟩ | ⟨_, e⟩ <;> rw [e] at h
     · rcases set_cases (s.word (w.proc t)) p .opened p' with ⟨rfl, e⟩ | ⟨_, e⟩ <;> rw [e] at h
       · exact fn.2 _ (fn.1 _ (by simp))
       · exact g.word _ _ h
     · exact g.word _ _ h
-  | @changes d v f h =>
-    have up (d') : s.version d' ≤ set s.version d v d' := by
-      rcases set_cases s.version d v d' with ⟨rfl, e⟩ | ⟨_, e⟩ <;> rw [e]
-      · exact Nat.le_of_lt h
-      · exact Nat.le_refl _
-    refine { g with file := fun q d' v' hd => ?_, table := fun q d' v' h' => g.table q d' v' (Nat.le_trans (up d') h'), fine := fun t' => ?_ }
-    · have := g.file q d' v' hd
-      refine ⟨Nat.le_trans this.1 (up d'), fun (e : set s.version d v d' = _) => ?_⟩
-      show set s.file d f d' = _
-      rcases set_cases s.version d v d' with ⟨rfl, e'⟩ | ⟨ne, e'⟩ <;> rw [e'] at e
-      · exact absurd (e ▸ h) (Nat.not_lt.mpr this.1)
-      · rw [set_other _ _ ne]; exact this.2 e
-    · refine Fine.mono (s := s) (fun _ h => h) (fun _ _ => .inl rfl) up (fun d' (e : set s.version d v d' = _) => ?_) (g.fine t')
-      show set s.file d f d' = _
-      rcases set_cases s.version d v d' with ⟨rfl, e'⟩ | ⟨ne, e'⟩ <;> rw [e'] at e
-      · exact absurd h (by omega)
-      · exact set_other _ _ ne
 
 theorem Good.run (g : Good w s) (r : Run w prog s s') : Good w s' := by
   induction r with
@@ -1068,30 +937,27 @@ theorem Good.run (g : Good w s) (r : Run w prog s s') : Good w s' := by
 end
 
 section
-variable {w : World T P Pack Page F B size} {prog : Program T P Pack Page B G size} {s s' : State T P Pack Page F B G size}
+variable {w : World T P Pack Page B size} {prog : Program T P Pack Page B G size} {s s' : State T P Pack Page B G size} {t : T} {p : Page}
 
-/-- How it begins: no pack is open, and nothing can be read. What's in the memory is anything. (That nothing is in a table yet counts as
-right: `known.rs` says of each word whether it's there.) -/
-structure Start (w : World T P Pack Page F B size) (s : State T P Pack Page F B G size) : Prop where
+/-- How it begins: no pack is open, nothing can be read, and no thread was told of anything. What's in the memory is anything. -/
+structure Start (w : World T P Pack Page B size) (s : State T P Pack Page B G size) : Prop where
   rules : w.broken = none
   fits : w.Fits
   at_ : ∀ t, s.at_ t = .program
   has : ∀ q d, s.has q d = false
   may : ∀ q p, s.may q p = false
   word : ∀ q p, s.word q p = .empty
-  known : ∀ q d v, s.known q d v = false
-  table : ∀ q d v, s.table q d v = true
+  told : ∀ t, s.told t = none
 
 omit [DecidableEq T] [DecidableEq P] [DecidableEq Pack] [DecidableEq Page] in
 theorem Start.good (h : Start w s) : Good w s where
   rules := h.rules
   fits := h.fits
-  file q d v := by simp [h.known]
-  table q d v _ := h.table q d v
   whole q p := by simp [h.may]
   opened q p := by simp [h.may]
   texts q p := by simp [h.may]
   word q p := by simp [h.word]
+  told t p := by simp [h.told]
   fine t := by simp [h.at_, Fine]
   order t := by simp [h.at_, At.todo, InOrder]
   jobs t := by simp [h.at_, At.jobs]
@@ -1099,20 +965,99 @@ theorem Start.good (h : Start w s) : Good w s where
   comes t := by simp [h.at_, At.for?]
   unborn t _ := h.at_ t
 
+/-! ## Who reads and who writes -/
+
+/-- **Whoever reads is never refused,** wherever he can have an address: if he can't read there, objects lie there, for the texts and the numbers that a page points to can be read before that page can; and he
+wasn't told of the page last. So the handler answers. -/
+theorem a_reader_is_answered (g : Good w s) (a : s.at_ t = .program) (l : s.life (w.proc t) = .runs) (o : prog t s.prog (.load p i next)) (h : Given w s t p) :
+    s.may (w.proc t) p = true ∨ Step w prog s t { s with at_ := set s.at_ t (.asks p [.make true [p]]) } := by
+  cases m : s.may (w.proc t) p with
+  | true => exact .inl rfl
+  | false =>
+    have there : w.objects p = true := h.2.resolve_right fun ⟨p₀, may, points⟩ => by rw [g.texts _ p₀ may p points] at m; cases m
+    exact .inr (.faults a l o rfl h.1 there (.inl m) (.inl fun e => by rw [g.told t p e] at m; cases m))
+
+/-- So a process ends in that way only if its thread stores into a page, or runs what's there. -/
+theorem only_a_writer_is_refused (g : Good w s) (st : Step w prog s t s') (l : s'.life (w.proc t) = .stored) : ∃ p i, prog t s.prog (.store p i) := by
+  have old (h : s.life (w.proc t) = .runs) (h' : s.life (w.proc t) = .stored) : False := by rw [h] at h'; cases h'
+  cases st with
+  | @refused p op a l' o hp h m n _ =>
+    cases op with
+    | store p' i => exact ⟨p', i, o⟩
+    | load p' i next =>
+      cases hp
+      have := g.told t _ n
+      simp [Op.stores, this] at m
+    | other | system | opens | fork => cases hp
+  | strays a l' o h => exact ⟨_, _, o⟩
+  | fails a l' => simp at l
+  | fork a l' o n =>
+    replace l : set s.life _ Life.runs (w.proc t) = .stored := l
+    rcases set_cases s.life _ Life.runs (w.proc t) with ⟨_, e⟩ | ⟨_, e⟩ <;> rw [e] at l
+    · cases l
+    · exact (old l' l).elim
+  | other a l' | opensPack a l' | load a l' | system a l' | faults a l' | writesThere _ a l' | returns a l' | returnsSooner _ a l' | isThere a l'
+  | begins a l' | isMade a l' | looks a l' | sees a l' | givesUp _ a l' | waitsOn _ a l' | makes a l' | goesOn a l' | writes a l' | written a l' | opens a l'
+  | opensSooner _ a l' | opened a l' | says a l' | saysSooner _ a l' | said a l' => exact (old l' l).elim
+
+/-- When a thread is back it was told of the page that it was stopped at, -/
+theorem told_when_back (g : Good w s) (st : Step w prog s t s') (f : (s.at_ t).for? = some p) (h : s'.at_ t = .program) : s'.told t = some p := by
+  have rules (r : Rule) : w.broken ≠ some r := by simp [g.rules]
+  cases st with
+  | writesThere r | waitsOn r | opensSooner r | saysSooner r | returnsSooner r => exact absurd r (rules _)
+  | @returns f' a l =>
+    rw [a] at f; cases f; simp
+  | fails a => exact absurd h a
+  | other a | opensPack a | fork a | load a | system a | faults a | refused a | strays a => simp [a, At.for?] at f
+  | isThere a | begins a | isMade a | looks a | sees a | givesUp _ a | makes a | goesOn a
+  | writes a | written a | opens a | opened a | says a | said a => simp at h
+
+/-- which stays so as long as it isn't stopped at another one, -/
+theorem told_stays {who : T} (g : Good w s) (st : Step w prog s who s') (a : s.at_ t = .program) (l : s.life (w.proc t) ≠ .unborn) : s'.told t = s.told t := by
+  have rules (r : Rule) : w.broken ≠ some r := by simp [g.rules]
+  cases st with
+  | writesThere r | waitsOn r | opensSooner r | saysSooner r | returnsSooner r => exact absurd r (rules _)
+  | @returns f' a' l' => exact set_other _ _ fun e => by rw [e, a'] at a; cases a
+  | @fork c g' words told a' l' o n ws ts =>
+    have ts := ts t
+    rwa [ite_eq_right fun e : w.proc t = c => l (e ▸ n)] at ts
+  | _ => rfl
+
+/-- **and whoever stores there now is refused: the second time at the latest,** where nothing in between has read on another page (a signal's handler of the program's own). -/
+theorem a_writer_is_refused (g : Good w s) (a : s.at_ t = .program) (told : s.told t = some p) (only : ∀ op, prog t s.prog op → ∃ i, op = .store p i)
+    (st : Step w prog s t s') : s'.life (w.proc t) = .stored := by
+  have rules (r : Rule) : w.broken ≠ some r := by simp [g.rules]
+  cases st with
+  | writesThere r | waitsOn r | opensSooner r | saysSooner r | returnsSooner r => exact absurd r (rules _)
+  | refused | strays => simp
+  | @faults p' op _ _ o hp _ _ _ n =>
+    obtain ⟨i, rfl⟩ := only _ o
+    cases hp
+    exact (n.resolve_right (rules _) told).elim
+  | other _ _ o | opensPack _ _ o | fork _ _ o | load _ _ o | system _ _ o => obtain ⟨_, e⟩ := only _ o; cases e
+  | fails a' => exact absurd a a'
+  | returns a' | isThere a' | begins a' | isMade a' | looks a' | sees a' | givesUp _ a' | makes a' | goesOn a'
+  | writes a' | written a' | opens a' | opened a' | says a' | said a' => rw [a] at a'; cases a'
+
 /-! ## What a program sees -/
 
-theorem Step.seen (g : Good w s) (st : Step w prog s who s') : s'.seen = s.seen ∨ AtOnce.Step w prog s.seen s'.seen := by
+theorem Step.seen (g : Good w s) (st : Step w prog s t s') : s'.seen = s.seen ∨ AtOnce.Step w prog s.seen s'.seen := by
   have runs {q} (h : s.life q = .runs) : s.seen.life q = .runs := by simp [State.seen, h, Life.seen]
   have life (q l) : (fun x => (set s.life q l x).seen) = set s.seen.life q l.seen := by
     funext x; rcases set_cases s.life q l x with ⟨rfl, e⟩ | ⟨ne, e⟩ <;> simp only [e]
     · simp
     · simp [set_other _ _ ne, State.seen]
   have rules (r : Rule) : w.broken ≠ some r := by simp [g.rules]
+  have ends (l : s.life (w.proc t) = .runs) (h : ∃ p i, prog t s.prog (.store p i)) :
+      AtOnce.Step w prog s.seen (State.seen { s with life := set s.life (w.proc t) .stored }) := by
+    obtain ⟨p, i, o⟩ := h
+    show AtOnce.Step w prog _ ⟨_, _, _⟩
+    rw [life]
+    exact .store (runs l) o
   cases st with
-  | writesThere r | waitsOn r | opensSooner r | saysSooner r => exact absurd r (rules _)
-  | text a l h m => exact .inr (.text (runs l) h (g.opened _ _ m))
+  | writesThere r | waitsOn r | opensSooner r | saysSooner r | returnsSooner r => exact absurd r (rules _)
   | other a l h => exact .inr (.other (runs l) h)
-  | opensPack a l h _ _ => exact .inr (.opensPack (runs l) h)
+  | opensPack a l h => exact .inr (.opensPack (runs l) h)
   | fork a l h n _ =>
     refine .inr ?_
     show AtOnce.Step w prog _ ⟨_, _, _⟩
@@ -1123,19 +1068,16 @@ theorem Step.seen (g : Good w s) (st : Step w prog s who s') : s'.seen = s.seen 
     show AtOnce.Step w prog _ ⟨_, _, _⟩
     rw [g.whole _ _ m]
     exact .load (runs l) h (g.opened _ _ m)
-  | @system t p p₀ i next a l h n m =>
+  | @system p p₀ i next a l h n m =>
     -- the text's page is there, for the page that points to it is
     have m' : s.may (w.proc t) p = true := (List.mem_cons.mp n).elim (· ▸ m) (g.texts _ _ m p)
     refine .inr ?_
     show AtOnce.Step w prog _ ⟨_, _, _⟩
     rw [ite_eq_left m', g.whole _ _ m']
     exact .system (runs l) h (g.opened _ _ m')
-  | store a l h =>
-    refine .inr ?_
-    show AtOnce.Step w prog _ ⟨_, _, _⟩
-    rw [life]
-    exact .store (runs l) h
-  | @fails t a l =>
+  | refused a l h hp h' m n r => exact .inr (ends l (only_a_writer_is_refused g (.refused a l h hp h' m n r) (by simp)))
+  | strays a l h h' => exact .inr (ends l ⟨_, _, h⟩)
+  | fails a l =>
     refine .inl ?_
     show (⟨_, _, _⟩ : Seen P Pack G) = ⟨_, _, _⟩
     rw [life]
@@ -1146,8 +1088,7 @@ theorem Step.seen (g : Good w s) (st : Step w prog s who s') : s'.seen = s.seen 
   | _ => exact .inl rfl
 
 /-- **Whatever can be seen of a program where pages are made at their first read can be seen of it as well where every page was
-there from the start, with what it has to hold**: for any program, any number of threads and processes, in any order of their
-steps, whoever writes into the packs' files meanwhile. -/
+there from the start, with what it has to hold**: for any program, any number of threads and processes, in any order of their steps. -/
 theorem same_as_made_at_once (g : Good w s) (r : Run w prog s s') : AtOnce.Run w prog s.seen s'.seen := by
   induction r with
   | refl => exact .refl
@@ -1156,127 +1097,97 @@ theorem same_as_made_at_once (g : Good w s) (r : Run w prog s s') : AtOnce.Run w
 /-! ## Whoever reads gets through -/
 
 /-- The most steps that a thread makes for `n` pages that are made, until all others can read them, -/
-def World.opening (_w : World T P Pack Page F B size) (n : Nat) : Nat := n * (size + 2) + 6
-/-- and to make some and see to it that the file was still what was compared, -/
-def World.making (w : World T P Pack Page F B size) : Nat := 3 * w.times + w.opening w.large + 4
+def World.opening (_w : World T P Pack Page B size) (n : Nat) : Nat := n * (size + 2) + 6
+/-- and to make some, -/
+def World.making (w : World T P Pack Page B size) : Nat := w.opening w.large + 1
 /-- and for a page that somebody wants: it, and the texts that it points to, or those of all that are made with it. -/
-def World.whole (w : World T P Pack Page F B size) : Nat := w.looks + w.making + w.refs * (w.making + 1) + 2
+def World.whole (w : World T P Pack Page B size) : Nat := w.looks + w.making + w.refs * (w.making + 1) + 2
 
-def World.job (w : World T P Pack Page F B size) : Job Page B size → Nat
+def World.job (w : World T P Pack Page B size) : Job Page B size → Nat
   | .make true _ => w.whole
   | .make false _ => w.making + 1
   | .ready b _ => w.opening b.length
 
-def World.jobs (w : World T P Pack Page F B size) (l : List (Job Page B size)) : Nat := (l.map w.job).sum
+def World.jobs (w : World T P Pack Page B size) (l : List (Job Page B size)) : Nat := (l.map w.job).sum
 
 /-- What the texts of `b` take. -/
-def World.after (w : World T P Pack Page F B size) (b : List Page) : Nat := (b.flatMap w.texts).length * (w.making + 1)
+def World.after (w : World T P Pack Page B size) (b : List Page) : Nat := (b.flatMap w.texts).length * (w.making + 1)
 
-/-- The most steps that a thread makes before it is back in the program. (While it makes `b`, the texts that it finds are those that `b`
-has, or it begins again.) -/
-def At.left (w : World T P Pack Page F B size) : At Pack Page B size → Nat
+/-- The most steps that a thread makes before it is back in the program. -/
+def At.left (w : World T P Pack Page B size) : At Page B size → Nat
   | .program => 0
   | .asks _ l => w.jobs l + 1
   | .waits _ _ k l => w.jobs l + k + w.making + w.refs * (w.making + 1) + 2
-  | .makes _ b _ k l => w.jobs l + 3 * k + w.opening w.large + w.after b + 4
-  | .made _ b _ _ _ k l => w.jobs l + 3 * k + w.opening w.large + w.after b + 3
-  | .compared _ b _ _ _ k l => w.jobs l + 3 * k + w.opening w.large + w.after b + 2
+  | .makes _ b l => w.jobs l + w.opening w.large + w.after b + 2
   | .writes _ b _ left l => w.jobs l + left.length + b.length * 2 + 5
   | .opens _ b left l => w.jobs l + left.length + b.length + 4
   | .says _ _ left l => w.jobs l + left.length + 3
 
 omit [DecidableEq T] [DecidableEq P] [DecidableEq Pack] [DecidableEq Page] in
-theorem World.after_le {w : World T P Pack Page F B size} {m : Bool} {b b' : List Page} (h : w.wider m b b') :
+theorem World.after_le {w : World T P Pack Page B size} {m : Bool} {b b' : List Page} (h : w.wider m b b') :
     w.after b' ≤ w.refs * (w.making + 1) ∧ (m = false → w.after b' = 0) := by
   refine ⟨Nat.mul_le_mul_right _ h.2.2.2.1, fun e => ?_⟩
-  have : b'.flatMap w.texts = [] := List.flatMap_eq_nil_iff.mpr fun p hp => h.2.2.2.2 e p hp _
+  have : b'.flatMap w.texts = [] := List.flatMap_eq_nil_iff.mpr (h.2.2.2.2 e)
   simp [World.after, this]
-
-theorem flatMap_congr {l : List α} {f g : α → List β} (h : ∀ x ∈ l, f x = g x) : l.flatMap f = l.flatMap g := by
-  rw [List.flatMap_def, List.flatMap_def, List.map_congr_left h]
 
 omit [DecidableEq T] [DecidableEq P] [DecidableEq Pack] [DecidableEq Page] in
 /-- What a thread still has to do once a block is made is what was counted for it. -/
-theorem World.jobs_ready {w : World T P Pack Page F B size} {b : List Page} {bytes : Page → Fin size → B} {refs : Page → List Page}
-    {may : Page → Bool} {more : List (List Page)} {rest : List (Job Page B size)} (tx : TextsOf w may b refs more)
-    (h : ∀ p ∈ b, refs p = w.texts p) (len : b.length ≤ w.large) :
+theorem World.jobs_ready {w : World T P Pack Page B size} {b : List Page} {bytes : Page → Fin size → B}
+    {may : Page → Bool} {more : List (List Page)} {rest : List (Job Page B size)} (tx : TextsOf w may b more) (len : b.length ≤ w.large) :
     w.jobs (more.map (.make false) ++ .ready b bytes :: rest) ≤ w.jobs rest + w.opening w.large + w.after b := by
-  have e : b.flatMap refs = b.flatMap w.texts := flatMap_congr h
   have m : ∀ l : List (List Page), ((l.map (Job.make (B := B) (size := size) false)).map w.job).sum = l.length * (w.making + 1) := by
     intro l; induction l with
     | nil => simp
     | cons b l ih => simp only [List.map_cons, List.sum_cons, ih, World.job, List.length_cons, Nat.add_mul]; omega
-  have a : more.length * (w.making + 1) ≤ w.after b := by
-    have := tx.few; rw [e] at this; exact Nat.mul_le_mul_right _ this
+  have a : more.length * (w.making + 1) ≤ w.after b := Nat.mul_le_mul_right _ tx.few
   have o : w.opening b.length ≤ w.opening w.large := by
     have := Nat.mul_le_mul_right (size + 2) len; simp only [World.opening]; omega
   simp only [World.jobs, List.map_append, List.sum_append, List.map_cons, List.sum_cons, m, World.job]
   omega
 
 /-- What's made is at most as much as is made together. -/
-def At.few (w : World T P Pack Page F B size) : At Pack Page B size → Prop
-  | .makes _ b _ _ _ | .made _ b _ _ _ _ _ | .compared _ b _ _ _ _ _ => b.length ≤ w.large
-  | _ => True
-
-/-- The packs' files hold what was compared: what a thread finds of a block's texts is right then. -/
-def At.right (w : World T P Pack Page F B size) (s : State T P Pack Page F B G size) : At Pack Page B size → Prop
-  | .made _ b since _ _ _ _ | .compared _ b since _ _ _ _ => ∀ p ∈ b, s.version (w.packOf p) = since (w.packOf p)
+def At.few (w : World T P Pack Page B size) : At Page B size → Prop
+  | .makes _ b _ => b.length ≤ w.large
   | _ => True
 
 /-- Each step that a thread makes in the handler brings it nearer to the program, -/
-theorem nearer (g : Good w s) (few : (s.at_ t).few w) (st : Step w prog s (some t) s') (h : s.at_ t ≠ .program)
+theorem nearer (g : Good w s) (few : (s.at_ t).few w) (st : Step w prog s t s') (h : s.at_ t ≠ .program)
     (l : s'.life (w.proc t) = .runs) : (s'.at_ t).left w < (s.at_ t).left w ∧ (s'.at_ t).few w := by
   have rules (r : Rule) : w.broken ≠ some r := by simp [g.rules]
-  have fn := g.fine t; have jb := g.jobs t
   cases st with
-  | writesThere r | waitsOn r | opensSooner r | saysSooner r => exact absurd r (rules _)
+  | writesThere r | waitsOn r | opensSooner r | saysSooner r | returnsSooner r => exact absurd r (rules _)
   | fails => simp at l
-  | other a | opensPack a | fork a | load a | system a | text a | faults a | store a => exact absurd a h
+  | other a | opensPack a | fork a | load a | system a | faults a | refused a | strays a => exact absurd a h
   | returns a | sees a | looks a | writes a | opens a | says a | said a =>
     simp only [a, set_same, At.left, At.few, List.length_cons, World.jobs, List.map_nil, List.sum_nil, and_true]
     omega
-  | @isThere t f m b rest a l o =>
+  | @isThere f m b rest a l o =>
     simp only [a, set_same, At.left, At.few, World.jobs, List.map_cons, List.sum_cons, and_true]
     cases m <;> simp only [World.job, World.whole] <;> omega
   | isMade a =>
     simp only [a, set_same, At.left, At.few, World.jobs, List.map_cons, List.sum_cons, World.job, World.whole, and_true]; omega
-  | @begins t f m b b' rest words a l o wi ws =>
+  | @begins f m b b' rest words a l o wi ws =>
     have := w.after_le wi
     simp only [a, set_same, At.left, At.few, World.jobs, List.map_cons, List.sum_cons]
     refine ⟨?_, wi.2.2.1⟩
     cases m
     · simp only [World.job, World.making, this.2 rfl]; omega
     · simp only [World.job, World.whole, World.making] at this ⊢; omega
-  | @givesUp t f b b' rest _ a l o wi =>
+  | @givesUp f b b' rest _ a l o wi =>
     have := w.after_le wi
     simp only [a, set_same, At.left, At.few, World.making] at this ⊢
     exact ⟨by omega, wi.2.2.1⟩
-  | again a =>
-    rcases a with a | a <;> simp only [a, set_same, At.left, At.few] at few ⊢ <;> exact ⟨by omega, few⟩
-  | makes a => simp only [a, set_same, At.left, At.few] at few ⊢; exact ⟨by omega, few⟩
-  | compares a => simp only [a, set_same, At.left, At.few] at few ⊢; exact ⟨by omega, few⟩
-  | @checks t f b since bytes refs k rest more a l v kn tx =>
-    simp only [a, set_same, At.left, At.few, Fine] at few fn ⊢
-    refine ⟨?_, trivial⟩
-    simp only [g.rules, reduceCtorEq, ite_false] at kn
-    have e p (hp : p ∈ b) : refs p = w.texts p := by
-      have e := v (rules _) (rules _) (rules _) p hp
-      have := (fn.2 p hp e).2
-      rw [(g.file _ _ _ (kn (by simp) (by simp) p hp)).2 e] at this; exact this
-    have := w.jobs_ready (bytes := bytes) (rest := rest) tx e few
-    omega
-  | @enters t f b since bytes refs k rest more known a l v kn tx =>
-    simp only [a, set_same, At.left, At.few, Fine] at few fn ⊢
-    refine ⟨?_, trivial⟩
-    have := w.jobs_ready (bytes := bytes) (rest := rest) tx (fun p hp => (fn.2 p hp (v p hp)).2.1) few
-    omega
+  | @makes f b bytes rest more a l _ tx =>
+    simp only [a, set_same, At.left, At.few] at few ⊢
+    have := w.jobs_ready (bytes := bytes) (rest := rest) tx few
+    exact ⟨by omega, trivial⟩
   | goesOn a _ _ _ n =>
     simp only [a, set_same, At.left, At.few, World.jobs, List.map_cons, List.sum_cons, World.job, World.opening, n, Nat.mul_add, and_true]; omega
   | written a _ _ n | opened a _ _ n => simp only [a, set_same, At.left, At.few, n, List.length_nil, and_true]; omega
 
 /-- and what the others do doesn't take it further away. -/
-theorem others (st : Step w prog s who s') (h : who ≠ some t) : s'.at_ t = s.at_ t := by
-  cases st <;> first | rfl | exact set_other _ _ fun e => h (e ▸ rfl)
+theorem others {who : T} (st : Step w prog s who s') (h : who ≠ t) : s'.at_ t = s.at_ t := by
+  cases st <;> first | rfl | exact set_other _ _ (Ne.symm h)
 
 omit [DecidableEq T] [DecidableEq P] [DecidableEq Pack] [DecidableEq Page] in
 theorem places (b : List Page) : ∃ l : List (Page × Fin size),
@@ -1293,30 +1204,10 @@ theorem places (b : List Page) : ∃ l : List (Page × Fin size),
       · obtain ⟨i, _, rfl⟩ := List.mem_map.mp hx; simp
       · simp [h2 x hx]
 
-/-- It always has a step to make, whatever the others do and wherever they stopped: one that doesn't end the process, if the
-packs' files hold what was compared, and don't change just now or it hasn't tried as often as it may (`still`). -/
-theorem goes_on (g : Good w s) (h : s.at_ t ≠ .program) (l : s.life (w.proc t) = .runs)
-    (still : match s.at_ t with
-      | .made _ _ since _ _ k _ => k ≠ 0 ∨ since = s.version ∧ s.file = w.contents
-      | .compared _ _ since _ _ k _ => k ≠ 0 ∨ since = s.version
-      | _ => True) :
-    ∃ s', Step w prog s (some t) s' ∧ s'.life (w.proc t) = .runs := by
+/-- It always has a step to make, whatever the others do and wherever they stopped: one that doesn't end the process. -/
+theorem goes_on (g : Good w s) (h : s.at_ t ≠ .program) (l : s.life (w.proc t) = .runs) : ∃ s', Step w prog s t s' ∧ s'.life (w.proc t) = .runs := by
   have rules (r : Rule) : w.broken ≠ some r := by simp [g.rules]
   have fn := g.fine t; have jb := g.jobs t
-  -- (a page alone for each text that isn't there)
-  have texts (b : List Page) (refs : Page → List Page) (h : ∀ p ∈ b, refs p = w.texts p) :
-      TextsOf w (s.may (w.proc t)) b refs ((b.flatMap refs).map fun p => [p]) := by
-    have e : b.flatMap refs = b.flatMap w.texts := flatMap_congr h
-    refine ⟨fun _ => ⟨refs, fun _ => rfl, fun p hp p' hp' => .inr ⟨[p'], ?_, by simp⟩⟩, ?_, by simp, ?_, ?_⟩
-    · exact List.mem_map.mpr ⟨p', List.mem_flatMap.mpr ⟨p, hp, hp'⟩, rfl⟩
-    all_goals
-      intro b' hb'
-      obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hb'
-      rw [e] at hx
-      obtain ⟨p, hp, hx⟩ := List.mem_flatMap.mp hx
-    · exact fun p' hp' => ⟨p, hp, by rw [List.mem_singleton.mp hp']; exact g.fits.pack p x hx⟩
-    · exact g.fits.one
-    · exact fun p' hp' y => by rw [List.mem_singleton.mp hp']; exact g.fits.last p x hx y
   cases a : s.at_ t with
   | program => exact absurd a h
   | asks f todo =>
@@ -1339,24 +1230,18 @@ theorem goes_on (g : Good w s) (h : s.at_ t ≠ .program) (l : s.life (w.proc t)
     · cases k with
       | zero => exact ⟨_, .givesUp (rules _) a l o fn, l⟩
       | succ k => exact ⟨_, .looks a l o, l⟩
-  | makes f b since k rest =>
-    refine ⟨_, .makes (bytes := fun p => w.make (s.file (w.packOf p)) p) (refs := fun p => w.needs (s.file (w.packOf p)) p)
-      (right := fun d => s.table (w.proc t) d (w.asked (since d))) a l (fun _ _ _ => ⟨rfl, fun _ _ => rfl⟩) (fun _ _ => rfl), l⟩
-  | made f b since bytes refs k rest =>
-    simp only [a] at still
-    cases k with
-    | succ k => exact ⟨_, .again (.inl a) l, l⟩
-    | zero =>
-      obtain ⟨e, c⟩ := still.resolve_left (by simp)
-      exact ⟨_, .compares a l fun p _ _ => congrFun c _, l⟩
-  | compared f b since bytes refs k rest =>
-    simp only [a, Fine] at still fn
-    cases k with
-    | succ k => exact ⟨_, .again (.inr a) l, l⟩
-    | zero =>
-      have e := still.resolve_left (by simp)
-      exact ⟨_, .enters (known := s.known (w.proc t)) a l (fun p _ => (congrFun e _).symm) (fun _ _ h => .inl h)
-        (texts b refs fun p hp => (fn.2 p hp (congrFun e _).symm).2.1), l⟩
+  | makes f b rest =>
+    -- (a page alone for each text that isn't there)
+    refine ⟨_, .makes (bytes := w.right) (more := (b.flatMap w.texts).map fun p => [p]) a l (fun _ _ _ => rfl)
+      ⟨fun _ p hp p' hp' => .inr ⟨[p'], ?_, by simp⟩, ?_, by simp, ?_, ?_⟩, l⟩
+    · exact List.mem_map.mpr ⟨p', List.mem_flatMap.mpr ⟨p, hp, hp'⟩, rfl⟩
+    all_goals
+      intro b' hb'
+      obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hb'
+      obtain ⟨p, hp, hx⟩ := List.mem_flatMap.mp hx
+    · exact fun p' hp' => ⟨p, hp, by rw [List.mem_singleton.mp hp']; exact g.fits.pack p x hx⟩
+    · exact g.fits.one
+    · exact fun p' hp' => by rw [List.mem_singleton.mp hp']; exact g.fits.last p x hx
   | writes f b bytes left rest =>
     cases left with
     | nil => exact ⟨_, .written a l (fun _ => .rfl) rfl, l⟩
@@ -1371,51 +1256,39 @@ theorem goes_on (g : Good w s) (h : s.at_ t ≠ .program) (l : s.life (w.proc t)
     | cons p left => exact ⟨_, .says a l, l⟩
 
 /-- And when it's back, it can read the page that it was stopped at. -/
-theorem back (g : Good w s) (st : Step w prog s (some t) s') (f : (s.at_ t).for? = some p) (h : s'.at_ t = .program) :
-    s'.may (w.proc t) p = true := by
-  have rules (r : Rule) : w.broken ≠ some r := by simp [g.rules]
-  cases st with
-  | writesThere r | waitsOn r | opensSooner r | saysSooner r => exact absurd r (rules _)
-  | returns a l =>
-    have := g.comes t p f
-    rw [a] at this
-    exact this.resolve_left (by simp [At.todo])
-  | fails a => exact absurd h a
-  | other a | opensPack a | fork a | load a | system a | text a | faults a | store a => simp [a, At.for?] at f
-  | isThere a | begins a | isMade a | looks a | sees a | givesUp _ a | makes a | checks a | compares a | enters a | again a | goesOn a
-  | writes a | written a | opens a | opened a | says a | said a => simp at h
+theorem back (g : Good w s) (st : Step w prog s t s') (f : (s.at_ t).for? = some p) (h : s'.at_ t = .program) :
+    s'.may (w.proc t) p = true := (g.step st).told t p (told_when_back g st f h)
 
 /-- What can be read once can be read for good. -/
-theorem stays (g : Good w s) (st : Step w prog s who s') (h : s.may (w.proc t) p = true) (l : s.life (w.proc t) ≠ .unborn) :
+theorem stays {who : T} (g : Good w s) (st : Step w prog s who s') (h : s.may (w.proc t) p = true) (l : s.life (w.proc t) ≠ .unborn) :
     s'.may (w.proc t) p = true := by
   have rules (r : Rule) : w.broken ≠ some r := by simp [g.rules]
   cases st with
-  | writesThere r | waitsOn r | opensSooner r | saysSooner r => exact absurd r (rules _)
-  | @fork t' c g words a l' h' n ws =>
-    rcases set_cases s.may c (s.may (w.proc t')) (w.proc t) with ⟨e, _⟩ | ⟨_, e⟩
+  | writesThere r | waitsOn r | opensSooner r | saysSooner r | returnsSooner r => exact absurd r (rules _)
+  | @fork c g words told a l' h' n ws =>
+    rcases set_cases s.may c (s.may (w.proc who)) (w.proc t) with ⟨e, _⟩ | ⟨_, e⟩
     · exact absurd (e ▸ n) l
     · simp only [e]; exact h
-  | @opens t' f b p' left rest a l' =>
+  | @opens f b p' left rest a l' =>
     show set s.may _ _ _ _ = true
-    rcases set_cases s.may (w.proc t') (set (s.may (w.proc t')) p' true) (w.proc t) with ⟨e, e'⟩ | ⟨_, e⟩
-    · rw [e']; rcases set_cases (s.may (w.proc t')) p' true p with ⟨_, e''⟩ | ⟨_, e''⟩ <;> rw [e'']
+    rcases set_cases s.may (w.proc who) (set (s.may (w.proc who)) p' true) (w.proc t) with ⟨e, e'⟩ | ⟨_, e⟩
+    · rw [e']; rcases set_cases (s.may (w.proc who)) p' true p with ⟨_, e''⟩ | ⟨_, e''⟩ <;> rw [e'']
       exact e ▸ h
     · rw [e]; exact h
   | _ => exact h
 
 /-- Steps of anybody, in which the process of `t` goes on: `n` of them `t`'s, all in the handler. -/
-inductive Handles (w : World T P Pack Page F B size) (prog : Program T P Pack Page B G size) (t : T) :
-    Nat → State T P Pack Page F B G size → State T P Pack Page F B G size → Prop where
+inductive Handles (w : World T P Pack Page B size) (prog : Program T P Pack Page B G size) (t : T) :
+    Nat → State T P Pack Page B G size → State T P Pack Page B G size → Prop where
   | refl {a} : Handles w prog t 0 a a
-  | own {n a b c} : Handles w prog t n a b → b.at_ t ≠ .program → Step w prog b (some t) c → c.life (w.proc t) = .runs →
+  | own {n a b c} : Handles w prog t n a b → b.at_ t ≠ .program → Step w prog b t c → c.life (w.proc t) = .runs →
       Handles w prog t (n + 1) a c
-  | other {n a b c who} : Handles w prog t n a b → who ≠ some t → Step w prog b who c → Handles w prog t n a c
+  | other {n a b c who} : Handles w prog t n a b → who ≠ t → Step w prog b who c → Handles w prog t n a c
 
 /-- **A thread that was stopped at a page makes at most so many steps of its own before it's back, whatever the others do:** as many as it looks for
-others, three for each time that it may begin again, two for each page that's made and one for each of its bytes, and the same for the
-texts that these point to. -/
+others, two for each page that's made and one for each of its bytes, and the same for the texts that these point to. -/
 theorem comes_through (g : Good w s) (h : Handles w prog t n s s') (a : s.at_ t = .asks p [.make true [p]]) :
-    n ≤ w.looks + (w.refs + 1) * (3 * w.times + w.large * (size + 2) + 11) + 3 := by
+    n ≤ w.looks + (w.refs + 1) * (w.large * (size + 2) + 8) + 2 := by
   have : Good w s' ∧ (s'.at_ t).few w ∧ n + (s'.at_ t).left w ≤ (s.at_ t).left w := by
     have few : (s.at_ t).few w := by simp [a, At.few]
     clear a
@@ -1428,1510 +1301,16 @@ theorem comes_through (g : Good w s) (h : Handles w prog t n s s') (a : s.at_ t 
   simp only [At.left, World.jobs, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, World.job, World.whole, World.making,
     World.opening] at this
   rw [Nat.add_mul (w.refs)]
-  have e : 3 * w.times + (w.large * (size + 2) + 6) + 4 + 1 = 3 * w.times + w.large * (size + 2) + 11 := by omega
+  have e : w.large * (size + 2) + 6 + 1 + 1 = w.large * (size + 2) + 8 := by omega
   rw [e] at this
   omega
 
-end
-
-/-! ## Without any one of the rules it's false -/
-
-namespace Controls
-
-inductive Thread where
-  | one | two
-  /-- That of the second process, which the first one makes. -/
-  | child
-deriving DecidableEq
-
-/-- The page (`false`) points to a text on another one (`true`). -/
-def found : Bool → List Bool := fun p => if p then [] else [true]
-
-/-- A pack with these two pages. A page is one byte, and has to be `false`. -/
-def world (r : Option Rule) : World Thread Bool Unit Bool Bool Bool 1 where
-  proc t := t = .child
-  packOf _ := ()
-  make f _ _ := f
-  contents _ := false
-  needs _ := found
-  looks := 0
-  times := 1
-  large := 1
-  refs := 1
-  broken := r
-
-/-- A program that has the last byte that it got: from the page, or from the system, which read the text. (`true`: another byte
-than there has to be, or none.) -/
-def prog : Program Thread Bool Unit Bool Bool (Option Bool) 1 := fun _ g => fun
-  | .opens _ g' => g' = g
-  | .load p _ next => p = false ∧ next = some
-  | .system p _ next => p = true ∧ next = fun b => some (b.getD true)
-  | .store p _ => p = false
-  | .fork c g' => c = true ∧ g' = g
-  | _ => False
-
-abbrev States := State Thread Bool Unit Bool Bool Bool (Option Bool) 1
-
-/-- The second process isn't there yet. Where the pages will be is something else than what they have to hold. -/
-def start : States where
-  prog := none
-  life q := if q then .unborn else .runs
-  has _ _ := false
-  mem _ _ := true
-  may _ _ := false
-  word _ _ := .empty
-  at_ _ := .program
-  file _ := false
-  version _ := 0
-  known _ _ _ := false
-  table _ _ _ := true
-
-/-- Where every page was there from the start the program never gets `true`. -/
-theorem at_once {s s' : Seen Bool Unit (Option Bool)} (h : AtOnce.Run (world r) prog s s') (b : s.prog ≠ some true) : s'.prog ≠ some true := by
-  induction h with
-  | refl => exact b
-  | step _ st ih => cases st with
-    | other _ h | text _ h _ => exact h.elim
-    | opensPack _ h => exact (show _ = _ from h) ▸ ih
-    | fork _ h _ => exact (show _ ∧ _ from h).2 ▸ ih
-    | load _ h _ | system _ h _ => obtain ⟨_, rfl⟩ := (show _ ∧ _ from h); simp [World.right, world]
-    | store _ _ => exact ih
-
-abbrev R (r : Option Rule) := Run (world r) prog start
-
-/-- What there is of a state: the last byte, each thread, what the page and the text hold, whether the first process can read them, and
-their words. -/
-structure S where
-  last : Option Bool := none
-  one : At Unit Bool Bool 1 := .program
-  two : At Unit Bool Bool 1 := .program
-  child : At Unit Bool Bool 1 := .program
-  born : Bool := false
-  page : Bool := true
-  text : Bool := true
-  pageMay : Bool := false
-  textMay : Bool := false
-  pageWord : Word := .empty
-  textWord : Word := .empty
-  /-- The page's in the second process. -/
-  childWord : Word := .empty
-  file : Bool := false
-  version : Nat := 0
-  known : Nat → Bool := set (fun _ => false) 0 true
-  table : Nat → Bool := fun _ => true
-
-def S.state (x : S) : States where
-  prog := x.last
-  life q := if q then if x.born then .runs else .unborn else .runs
-  has q _ := !q || x.born
-  mem p _ := if p then x.text else x.page
-  may q p := !q && if p then x.textMay else x.pageMay
-  word q p := if q then if p then .empty else x.childWord else if p then x.textWord else x.pageWord
-  at_ | .one => x.one | .two => x.two | .child => x.child
-  file _ := x.file
-  version _ := x.version
-  known q _ := if q && !x.born then fun _ => false else x.known
-  table q _ := if q then fun _ => true else x.table
-
-theorem ext {a b : States} (prog : a.prog = b.prog) (life : ∀ q, a.life q = b.life q) (has : ∀ q d, a.has q d = b.has q d)
-    (mem : ∀ p i, a.mem p i = b.mem p i) (may : ∀ q p, a.may q p = b.may q p) (word : ∀ q p, a.word q p = b.word q p)
-    (at_ : ∀ t, a.at_ t = b.at_ t) (file : ∀ d, a.file d = b.file d) (version : ∀ d, a.version d = b.version d)
-    (known : ∀ q d, a.known q d = b.known q d) (table : ∀ q d v, a.table q d v = b.table q d v) : a = b := by
-  cases a; cases b
-  simp only [State.mk.injEq]
-  exact ⟨prog, funext life, funext fun q => funext (has q), funext fun p => funext (mem p), funext fun q => funext (may q),
-    funext fun q => funext (word q), funext at_, funext file, funext version, funext fun q => funext (known q),
-    funext fun q => funext fun d => funext (table q d)⟩
-
-/-- A step from a state to another one. -/
-theorem _root_.PagesMadeWhenRead.Run.to {r} {x : States} (h : R r x) (y : S) {who s'} (st : Step (world r) prog x who s')
-    (e : s' = y.state) : R r y.state :=
-  e ▸ .step h st
-
-macro "same" : tactic => `(tactic|
-  apply ext <;> (try simp only [S.state, start, set, world, Bool.forall_bool, forall_const]) <;> first
-    | rfl
-    | (intro t; cases t <;> rfl)
-    | simp [set, World.asked])
-
-/-- The first process opens the pack. -/
-theorem opened (r) : R r (S.state {}) :=
-  (.refl : R r start).to {} (.opensPack (t := .one) (d := ()) (g := none) (v := 0) rfl rfl rfl (Nat.le_refl 0) fun _ => rfl) (by same)
-
-/-- Nobody else is there in the child, so nobody changes what its thread waits for. -/
-theorem stays_there {s s' : States} (h : Run (world (some .ends)) prog s s') : s.at_ .child = .waits false [false] 0 [] →
-    s.word true false = .making → s.life true ≠ .unborn →
-    s'.at_ .child = .waits false [false] 0 [] ∧ s'.word true false = .making ∧ s'.life true ≠ .unborn := by
-  induction h with
-  | refl => exact fun a m o => ⟨a, m, o⟩
-  | @step b c who _ st ih =>
-    intro a m o
-    obtain ⟨a, m, o⟩ := ih a m o
-    cases who with
-    | none => cases st; exact ⟨a, m, o⟩
-    | some t =>
-      by_cases ht : t = .child
-      · subst ht
-        cases st <;> simp_all [world, Said]
-      · have p : true ≠ (world (some .ends)).proc t := by cases t <;> simp_all [world]
-        cases st
-        case fork =>
-          rename_i c _ _ n _ _ h _
-          have : c = true := (show _ ∧ _ from h).1
-          exact absurd (this ▸ n) o
-        all_goals first
-          | exact ⟨a, m, o⟩
-          | (simp only [set_other _ _ p, set_other _ _ (Ne.symm ht)]; exact ⟨a, m, o⟩)
-
-theorem alone {r} (m p : Bool) (h : m = false → p = true) : (world r).wider m [p] [p] :=
-  ⟨fun _ h => h, fun x hx => ⟨x, hx, rfl⟩, Nat.le_refl 1, by cases p <;> simp [World.texts, world, found], fun e q hq x => by simp
-      [List.mem_singleton.mp hq, h e, world, found]⟩
-
-/-- The page's text, -/
-theorem page_s {r may} : TextsOf (world r) may [false] found [[true]] :=
-  ⟨fun _ => ⟨found, fun _ => rfl, by simp [found]⟩, by simp [world], by simp [found], by simp [world], by simp [world, found]⟩
-/-- and the text's. -/
-theorem text_s {r may} : TextsOf (world r) may [true] found [] :=
-  ⟨fun _ => ⟨found, fun _ => rfl, by simp [found]⟩, by simp, by simp, by simp, by simp⟩
-theorem not_asked {may} : TextsOf (world (some .texts)) may [false] found [] :=
-  ⟨fun h => absurd rfl h, by simp, by simp, by simp, by simp⟩
-theorem lost {may} : TextsOf (world (some .places)) may [false] found [] :=
-  ⟨fun _ => ⟨fun _ => [], fun h => absurd rfl h, by simp⟩, by simp, by simp, by simp, by simp⟩
-
-theorem learns {k : Nat → Bool} {n : Nat} {b : List Bool} {p : Bool} (h : p ∈ b) (d : Unit) (v : Nat) (e : set k n true v = true) :
-    k v = true ∨ ∃ p ∈ b, d = () ∧ v = n := by
-  rcases set_cases k n true v with ⟨rfl, _⟩ | ⟨_, q⟩
-  · exact .inr ⟨p, h, rfl, rfl⟩
-  · exact .inl (q ▸ e)
-
-/-- Nobody asks which version of the file that is, and somebody has written into it. -/
-theorem without_version : ∃ s, R (some .version) s ∧ s.prog = some true := by
-  have h := opened (some .version)
-  have h := h.to
-    { one := .asks false [.make true [false]] }
-    (.faults (t := .one) (p := false) (op := .load false 0 some) rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) (by same)
-  have h := h.to
-    { one := .asks false [.make true [false]], file := true, version := 1 }
-    (.changes (d := ()) (v := 1) (x := true) (by decide)) (by same)
-  have h := h.to
-    { one := .makes false [false] (fun _ => 1) 1 [], pageWord := .making, file := true, version := 1 }
-    (.begins (t := .one) (words := fun p => if p then .empty else .making) rfl rfl (by simp [Said, S.state, world])
-      (alone true false (by simp)) (by simp [S.state, world])) (by same)
-  have h := h.to
-    { one := .made false [false] (fun _ => 1) (fun _ _ => true) found 1 [], pageWord := .making, file := true,
-      version := 1 }
-    (.makes (t := .one) (bytes := fun _ _ => true) (refs := found) (right := fun _ => true) rfl rfl
-      (fun _ _ _ => ⟨rfl, fun _ _ => rfl⟩) (fun _ _ => rfl)) (by same)
-  have h := h.to
-    { one := .asks false [.make false [true], .ready [false] (fun _ _ => true)], pageWord := .making, file := true,
-      version := 1 }
-    (.checks (t := .one) rfl rfl (by simp [S.state, world]) (by simp [S.state, world, set]) page_s) (by same)
-  have h := h.to
-    { one := .makes false [true] (fun _ => 1) 1 [.ready [false] (fun _ _ => true)], pageWord := .making,
-      file := true, version := 1 }
-    (.begins (t := .one) (words := fun p => if p then .empty else .making) rfl rfl (by simp [Said, S.state, world])
-      (alone false true (by simp)) (by simp [S.state, world])) (by same)
-  have h := h.to
-    { one := .made false [true] (fun _ => 1) (fun _ _ => true) found 1 [.ready [false] (fun _ _ => true)],
-      pageWord := .making, file := true, version := 1 }
-    (.makes (t := .one) (bytes := fun _ _ => true) (refs := found) (right := fun _ => true) rfl rfl
-      (fun _ _ _ => ⟨rfl, fun _ _ => rfl⟩) (fun _ _ => rfl)) (by same)
-  have h := h.to
-    { one := .asks false [.ready [true] (fun _ _ => true), .ready [false] (fun _ _ => true)], pageWord := .making,
-      file := true, version := 1 }
-    (.checks (t := .one) rfl rfl (by simp [S.state, world]) (by simp [S.state, world, set]) text_s) (by same)
-  have h := h.to
-    { one := .writes false [true] (fun _ _ => true) [(true, 0)] [.ready [false] (fun _ _ => true)],
-      pageWord := .making, file := true, version := 1 }
-    (.goesOn (t := .one) (left := [(true, 0)]) rfl rfl (by simp) (by simp) rfl) (by same)
-  have h := h.to
-    { one := .writes false [true] (fun _ _ => true) [] [.ready [false] (fun _ _ => true)], pageWord := .making,
-      file := true, version := 1 }
-    (.writes (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .opens false [true] [true] [.ready [false] (fun _ _ => true)], pageWord := .making, file := true,
-      version := 1 }
-    (.written (t := .one) (left := [true]) rfl rfl (by simp) rfl) (by same)
-  have h := h.to
-    { one := .opens false [true] [] [.ready [false] (fun _ _ => true)], textMay := true, pageWord := .making,
-      file := true, version := 1 }
-    (.opens (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .says false [true] [true] [.ready [false] (fun _ _ => true)], textMay := true, pageWord := .making,
-      file := true, version := 1 }
-    (.opened (t := .one) (left := [true]) rfl rfl (by simp) rfl) (by same)
-  have h := h.to
-    { one := .says false [true] [] [.ready [false] (fun _ _ => true)], textMay := true, pageWord := .making,
-      textWord := .opened, file := true, version := 1 }
-    (.says (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .asks false [.ready [false] (fun _ _ => true)], textMay := true, pageWord := .making,
-      textWord := .opened, file := true, version := 1 }
-    (.said (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .writes false [false] (fun _ _ => true) [(false, 0)] [], textMay := true, pageWord := .making,
-      textWord := .opened, file := true, version := 1 }
-    (.goesOn (t := .one) (left := [(false, 0)]) rfl rfl (by simp) (by simp) rfl) (by same)
-  have h := h.to
-    { one := .writes false [false] (fun _ _ => true) [] [], textMay := true, pageWord := .making,
-      textWord := .opened, file := true, version := 1 }
-    (.writes (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .opens false [false] [false] [], textMay := true, pageWord := .making, textWord := .opened,
-      file := true, version := 1 }
-    (.written (t := .one) (left := [false]) rfl rfl (by simp) rfl) (by same)
-  have h := h.to
-    { one := .opens false [false] [] [], pageMay := true, textMay := true, pageWord := .making,
-      textWord := .opened, file := true, version := 1 }
-    (.opens (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .says false [false] [false] [], pageMay := true, textMay := true, pageWord := .making,
-      textWord := .opened, file := true, version := 1 }
-    (.opened (t := .one) (left := [false]) rfl rfl (by simp) rfl) (by same)
-  have h := h.to
-    { one := .says false [false] [] [], pageMay := true, textMay := true, pageWord := .opened, textWord := .opened,
-      file := true, version := 1 }
-    (.says (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .asks false [], pageMay := true, textMay := true, pageWord := .opened, textWord := .opened,
-      file := true, version := 1 }
-    (.said (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { pageMay := true, textMay := true, pageWord := .opened, textWord := .opened, file := true, version := 1 }
-    (.returns (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { last := some true, pageMay := true, textMay := true, pageWord := .opened, textWord := .opened, file := true,
-      version := 1 }
-    (.load (t := .one) (p := false) (i := 0) (next := some) rfl rfl ⟨rfl, rfl⟩ rfl) (by same)
-  exact ⟨_, h, rfl⟩
-
-/-- It asks before it reads there, and somebody writes into the file while it does. -/
-theorem without_after : ∃ s, R (some .after) s ∧ s.prog = some true := by
-  have h := opened (some .after)
-  have h := h.to
-    { one := .asks false [.make true [false]] }
-    (.faults (t := .one) (p := false) (op := .load false 0 some) rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) (by same)
-  have h := h.to
-    { one := .makes false [false] (fun _ => 0) 1 [], pageWord := .making }
-    (.begins (t := .one) (words := fun p => if p then .empty else .making) rfl rfl (by simp [Said, S.state, world])
-      (alone true false (by simp)) (by simp [S.state, world])) (by same)
-  have h := h.to
-    { one := .makes false [false] (fun _ => 0) 1 [], pageWord := .making, file := true, version := 1 }
-    (.changes (d := ()) (v := 1) (x := true) (by decide)) (by same)
-  have h := h.to
-    { one := .made false [false] (fun _ => 0) (fun _ _ => true) found 1 [], pageWord := .making, file := true,
-      version := 1 }
-    (.makes (t := .one) (bytes := fun _ _ => true) (refs := found) (right := fun _ => true) rfl rfl
-      (fun _ _ e => absurd e (by simp [S.state])) (fun _ e => absurd e (by simp [S.state]))) (by same)
-  have h := h.to
-    { one := .asks false [.make false [true], .ready [false] (fun _ _ => true)], pageWord := .making, file := true,
-      version := 1 }
-    (.checks (t := .one) rfl rfl (by simp [S.state, world]) (by simp [S.state, world, set]) page_s) (by same)
-  have h := h.to
-    { one := .asks false [.make false [true], .ready [false] (fun _ _ => true)], pageWord := .making, version := 2 }
-    (.changes (d := ()) (v := 2) (x := false) (by decide)) (by same)
-  have h := h.to
-    { one := .makes false [true] (fun _ => 2) 1 [.ready [false] (fun _ _ => true)], pageWord := .making,
-      version := 2 }
-    (.begins (t := .one) (words := fun p => if p then .empty else .making) rfl rfl (by simp [Said, S.state, world])
-      (alone false true (by simp)) (by simp [S.state, world])) (by same)
-  have h := h.to
-    { one := .made false [true] (fun _ => 2) (fun _ _ => false) found 1 [.ready [false] (fun _ _ => true)],
-      pageWord := .making, version := 2 }
-    (.makes (t := .one) (bytes := fun _ _ => false) (refs := found) (right := fun _ => true) rfl rfl
-      (fun _ _ _ => ⟨rfl, fun _ _ => rfl⟩) (fun _ _ => rfl)) (by same)
-  have h := h.to
-    { one := .compared false [true] (fun _ => 2) (fun _ _ => false) found 1 [.ready [false] (fun _ _ => true)],
-      pageWord := .making, version := 2 }
-    (.compares (t := .one) rfl rfl (fun _ _ _ => rfl)) (by same)
-  have h := h.to
-    { one := .asks false [.ready [true] (fun _ _ => false), .ready [false] (fun _ _ => true)], pageWord := .making,
-      version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.enters (t := .one) (known := fun _ => set (set (fun _ => false) 0 true) 2 true) rfl rfl (fun _ _ => rfl)
-      (learns (p := true) (by simp)) text_s) (by same)
-  have h := h.to
-    { one := .writes false [true] (fun _ _ => false) [(true, 0)] [.ready [false] (fun _ _ => true)],
-      pageWord := .making, version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.goesOn (t := .one) (left := [(true, 0)]) rfl rfl (by simp) (by simp) rfl) (by same)
-  have h := h.to
-    { one := .writes false [true] (fun _ _ => false) [] [.ready [false] (fun _ _ => true)], text := false,
-      pageWord := .making, version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.writes (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .opens false [true] [true] [.ready [false] (fun _ _ => true)], text := false, pageWord := .making,
-      version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.written (t := .one) (left := [true]) rfl rfl (by simp) rfl) (by same)
-  have h := h.to
-    { one := .opens false [true] [] [.ready [false] (fun _ _ => true)], text := false, textMay := true,
-      pageWord := .making, version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.opens (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .says false [true] [true] [.ready [false] (fun _ _ => true)], text := false, textMay := true,
-      pageWord := .making, version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.opened (t := .one) (left := [true]) rfl rfl (by simp) rfl) (by same)
-  have h := h.to
-    { one := .says false [true] [] [.ready [false] (fun _ _ => true)], text := false, textMay := true,
-      pageWord := .making, textWord := .opened, version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.says (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .asks false [.ready [false] (fun _ _ => true)], text := false, textMay := true, pageWord := .making,
-      textWord := .opened, version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.said (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .writes false [false] (fun _ _ => true) [(false, 0)] [], text := false, textMay := true,
-      pageWord := .making, textWord := .opened, version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.goesOn (t := .one) (left := [(false, 0)]) rfl rfl (by simp) (by simp) rfl) (by same)
-  have h := h.to
-    { one := .writes false [false] (fun _ _ => true) [] [], text := false, textMay := true, pageWord := .making,
-      textWord := .opened, version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.writes (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .opens false [false] [false] [], text := false, textMay := true, pageWord := .making,
-      textWord := .opened, version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.written (t := .one) (left := [false]) rfl rfl (by simp) rfl) (by same)
-  have h := h.to
-    { one := .opens false [false] [] [], text := false, pageMay := true, textMay := true, pageWord := .making,
-      textWord := .opened, version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.opens (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .says false [false] [false] [], text := false, pageMay := true, textMay := true, pageWord := .making,
-      textWord := .opened, version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.opened (t := .one) (left := [false]) rfl rfl (by simp) rfl) (by same)
-  have h := h.to
-    { one := .says false [false] [] [], text := false, pageMay := true, textMay := true, pageWord := .opened,
-      textWord := .opened, version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.says (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .asks false [], text := false, pageMay := true, textMay := true, pageWord := .opened,
-      textWord := .opened, version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.said (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { text := false, pageMay := true, textMay := true, pageWord := .opened, textWord := .opened, version := 2,
-      known := set (set (fun _ => false) 0 true) 2 true }
-    (.returns (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { last := some true, text := false, pageMay := true, textMay := true, pageWord := .opened, textWord := .opened,
-      version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.load (t := .one) (p := false) (i := 0) (next := some) rfl rfl ⟨rfl, rfl⟩ rfl) (by same)
-  exact ⟨_, h, rfl⟩
-
-/-- Somebody writes into the file, and puts back what was there. The one that has read what was there in between asks only after another thread
-has compared the file again: now it has a version that's known. -/
-theorem without_before : ∃ s, R (some .before) s ∧ s.prog = some true := by
-  have h := opened (some .before)
-  have h := h.to
-    { one := .asks false [.make true [false]] }
-    (.faults (t := .one) (p := false) (op := .load false 0 some) rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) (by same)
-  have h := h.to
-    { one := .makes false [false] (fun _ => 0) 1 [], pageWord := .making }
-    (.begins (t := .one) (words := fun p => if p then .empty else .making) rfl rfl (by simp [Said, S.state, world])
-      (alone true false (by simp)) (by simp [S.state, world])) (by same)
-  have h := h.to
-    { one := .makes false [false] (fun _ => 0) 1 [], pageWord := .making, file := true, version := 1 }
-    (.changes (d := ()) (v := 1) (x := true) (by decide)) (by same)
-  have h := h.to
-    { one := .made false [false] (fun _ => 0) (fun _ _ => true) found 1 [], pageWord := .making, file := true,
-      version := 1 }
-    (.makes (t := .one) (bytes := fun _ _ => true) (refs := found) (right := fun _ => true) rfl rfl
-      (fun _ _ e => absurd e (by simp [S.state])) (fun _ e => absurd e (by simp [S.state]))) (by same)
-  have h := h.to
-    { one := .made false [false] (fun _ => 0) (fun _ _ => true) found 1 [], pageWord := .making, version := 2 }
-    (.changes (d := ()) (v := 2) (x := false) (by decide)) (by same)
-  have h := h.to
-    { one := .made false [false] (fun _ => 0) (fun _ _ => true) found 1 [],
-      two := .asks false [.make true [false]], pageWord := .making, version := 2 }
-    (.faults (t := .two) (p := false) (op := .load false 0 some) rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) (by same)
-  have h := h.to
-    { one := .made false [false] (fun _ => 0) (fun _ _ => true) found 1 [],
-      two := .makes false [false] (fun _ => 2) 1 [], pageWord := .making, version := 2 }
-    (.begins (t := .two) (words := fun p => if p then .empty else .making) rfl rfl (by simp [Said, S.state, world])
-      (alone true false (by simp)) (by simp [S.state, world])) (by same)
-  have h := h.to
-    { one := .made false [false] (fun _ => 0) (fun _ _ => true) found 1 [],
-      two := .made false [false] (fun _ => 2) (fun _ _ => false) found 1 [], pageWord := .making, version := 2 }
-    (.makes (t := .two) (bytes := fun _ _ => false) (refs := found) (right := fun _ => true) rfl rfl
-      (fun _ _ _ => ⟨rfl, fun _ _ => rfl⟩) (fun _ _ => rfl)) (by same)
-  have h := h.to
-    { one := .made false [false] (fun _ => 0) (fun _ _ => true) found 1 [],
-      two := .compared false [false] (fun _ => 2) (fun _ _ => false) found 1 [], pageWord := .making, version := 2 }
-    (.compares (t := .two) rfl rfl (fun _ _ _ => rfl)) (by same)
-  have h := h.to
-    { one := .made false [false] (fun _ => 0) (fun _ _ => true) found 1 [],
-      two := .asks false [.make false [true], .ready [false] (fun _ _ => false)], pageWord := .making,
-      version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.enters (t := .two) (known := fun _ => set (set (fun _ => false) 0 true) 2 true) rfl rfl (fun _ _ => rfl)
-      (learns (p := false) (by simp)) page_s) (by same)
-  have h := h.to
-    { one := .asks false [.make false [true], .ready [false] (fun _ _ => true)],
-      two := .asks false [.make false [true], .ready [false] (fun _ _ => false)], pageWord := .making,
-      version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.checks (t := .one) rfl rfl (by simp [S.state, world]) (by simp [S.state, world, set]) page_s) (by same)
-  have h := h.to
-    { one := .makes false [true] (fun _ => 2) 1 [.ready [false] (fun _ _ => true)],
-      two := .asks false [.make false [true], .ready [false] (fun _ _ => false)], pageWord := .making,
-      version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.begins (t := .one) (words := fun p => if p then .empty else .making) rfl rfl (by simp [Said, S.state, world])
-      (alone false true (by simp)) (by simp [S.state, world])) (by same)
-  have h := h.to
-    { one := .made false [true] (fun _ => 2) (fun _ _ => false) found 1 [.ready [false] (fun _ _ => true)],
-      two := .asks false [.make false [true], .ready [false] (fun _ _ => false)], pageWord := .making,
-      version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.makes (t := .one) (bytes := fun _ _ => false) (refs := found) (right := fun _ => true) rfl rfl
-      (fun _ _ _ => ⟨rfl, fun _ _ => rfl⟩) (fun _ _ => rfl)) (by same)
-  have h := h.to
-    { one := .asks false [.ready [true] (fun _ _ => false), .ready [false] (fun _ _ => true)],
-      two := .asks false [.make false [true], .ready [false] (fun _ _ => false)], pageWord := .making,
-      version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.checks (t := .one) rfl rfl (by simp [S.state, world]) (by simp [S.state, world, set]) text_s) (by same)
-  have h := h.to
-    { one := .writes false [true] (fun _ _ => false) [(true, 0)] [.ready [false] (fun _ _ => true)],
-      two := .asks false [.make false [true], .ready [false] (fun _ _ => false)], pageWord := .making,
-      version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.goesOn (t := .one) (left := [(true, 0)]) rfl rfl (by simp) (by simp) rfl) (by same)
-  have h := h.to
-    { one := .writes false [true] (fun _ _ => false) [] [.ready [false] (fun _ _ => true)],
-      two := .asks false [.make false [true], .ready [false] (fun _ _ => false)], text := false,
-      pageWord := .making, version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.writes (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .opens false [true] [true] [.ready [false] (fun _ _ => true)],
-      two := .asks false [.make false [true], .ready [false] (fun _ _ => false)], text := false,
-      pageWord := .making, version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.written (t := .one) (left := [true]) rfl rfl (by simp) rfl) (by same)
-  have h := h.to
-    { one := .opens false [true] [] [.ready [false] (fun _ _ => true)],
-      two := .asks false [.make false [true], .ready [false] (fun _ _ => false)], text := false, textMay := true,
-      pageWord := .making, version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.opens (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .says false [true] [true] [.ready [false] (fun _ _ => true)],
-      two := .asks false [.make false [true], .ready [false] (fun _ _ => false)], text := false, textMay := true,
-      pageWord := .making, version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.opened (t := .one) (left := [true]) rfl rfl (by simp) rfl) (by same)
-  have h := h.to
-    { one := .says false [true] [] [.ready [false] (fun _ _ => true)],
-      two := .asks false [.make false [true], .ready [false] (fun _ _ => false)], text := false, textMay := true,
-      pageWord := .making, textWord := .opened, version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.says (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .asks false [.ready [false] (fun _ _ => true)],
-      two := .asks false [.make false [true], .ready [false] (fun _ _ => false)], text := false, textMay := true,
-      pageWord := .making, textWord := .opened, version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.said (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .writes false [false] (fun _ _ => true) [(false, 0)] [],
-      two := .asks false [.make false [true], .ready [false] (fun _ _ => false)], text := false, textMay := true,
-      pageWord := .making, textWord := .opened, version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.goesOn (t := .one) (left := [(false, 0)]) rfl rfl (by simp) (by simp) rfl) (by same)
-  have h := h.to
-    { one := .writes false [false] (fun _ _ => true) [] [],
-      two := .asks false [.make false [true], .ready [false] (fun _ _ => false)], text := false, textMay := true,
-      pageWord := .making, textWord := .opened, version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.writes (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .opens false [false] [false] [],
-      two := .asks false [.make false [true], .ready [false] (fun _ _ => false)], text := false, textMay := true,
-      pageWord := .making, textWord := .opened, version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.written (t := .one) (left := [false]) rfl rfl (by simp) rfl) (by same)
-  have h := h.to
-    { one := .opens false [false] [] [],
-      two := .asks false [.make false [true], .ready [false] (fun _ _ => false)], text := false, pageMay := true,
-      textMay := true, pageWord := .making, textWord := .opened, version := 2,
-      known := set (set (fun _ => false) 0 true) 2 true }
-    (.opens (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .says false [false] [false] [],
-      two := .asks false [.make false [true], .ready [false] (fun _ _ => false)], text := false, pageMay := true,
-      textMay := true, pageWord := .making, textWord := .opened, version := 2,
-      known := set (set (fun _ => false) 0 true) 2 true }
-    (.opened (t := .one) (left := [false]) rfl rfl (by simp) rfl) (by same)
-  have h := h.to
-    { one := .says false [false] [] [], two := .asks false [.make false [true], .ready [false] (fun _ _ => false)],
-      text := false, pageMay := true, textMay := true, pageWord := .opened, textWord := .opened, version := 2,
-      known := set (set (fun _ => false) 0 true) 2 true }
-    (.says (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .asks false [], two := .asks false [.make false [true], .ready [false] (fun _ _ => false)],
-      text := false, pageMay := true, textMay := true, pageWord := .opened, textWord := .opened, version := 2,
-      known := set (set (fun _ => false) 0 true) 2 true }
-    (.said (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { two := .asks false [.make false [true], .ready [false] (fun _ _ => false)], text := false, pageMay := true,
-      textMay := true, pageWord := .opened, textWord := .opened, version := 2,
-      known := set (set (fun _ => false) 0 true) 2 true }
-    (.returns (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { last := some true, two := .asks false [.make false [true], .ready [false] (fun _ _ => false)], text := false,
-      pageMay := true, textMay := true, pageWord := .opened, textWord := .opened, version := 2,
-      known := set (set (fun _ => false) 0 true) 2 true }
-    (.load (t := .one) (p := false) (i := 0) (next := some) rfl rfl ⟨rfl, rfl⟩ rfl) (by same)
-  exact ⟨_, h, rfl⟩
-
-/-- Nobody knows the version that it has, and it goes by it all the same. -/
-theorem without_compared : ∃ s, R (some .compared) s ∧ s.prog = some true := by
-  have h := opened (some .compared)
-  have h := h.to
-    { one := .asks false [.make true [false]] }
-    (.faults (t := .one) (p := false) (op := .load false 0 some) rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) (by same)
-  have h := h.to
-    { one := .asks false [.make true [false]], file := true, version := 1 }
-    (.changes (d := ()) (v := 1) (x := true) (by decide)) (by same)
-  have h := h.to
-    { one := .makes false [false] (fun _ => 1) 1 [], pageWord := .making, file := true, version := 1 }
-    (.begins (t := .one) (words := fun p => if p then .empty else .making) rfl rfl (by simp [Said, S.state, world])
-      (alone true false (by simp)) (by simp [S.state, world])) (by same)
-  have h := h.to
-    { one := .made false [false] (fun _ => 1) (fun _ _ => true) found 1 [], pageWord := .making, file := true,
-      version := 1 }
-    (.makes (t := .one) (bytes := fun _ _ => true) (refs := found) (right := fun _ => true) rfl rfl
-      (fun _ _ _ => ⟨rfl, fun _ _ => rfl⟩) (fun _ _ => rfl)) (by same)
-  have h := h.to
-    { one := .asks false [.make false [true], .ready [false] (fun _ _ => true)], pageWord := .making, file := true,
-      version := 1 }
-    (.checks (t := .one) rfl rfl (by simp [S.state, world]) (by simp [S.state, world, set]) page_s) (by same)
-  have h := h.to
-    { one := .makes false [true] (fun _ => 1) 1 [.ready [false] (fun _ _ => true)], pageWord := .making,
-      file := true, version := 1 }
-    (.begins (t := .one) (words := fun p => if p then .empty else .making) rfl rfl (by simp [Said, S.state, world])
-      (alone false true (by simp)) (by simp [S.state, world])) (by same)
-  have h := h.to
-    { one := .made false [true] (fun _ => 1) (fun _ _ => true) found 1 [.ready [false] (fun _ _ => true)],
-      pageWord := .making, file := true, version := 1 }
-    (.makes (t := .one) (bytes := fun _ _ => true) (refs := found) (right := fun _ => true) rfl rfl
-      (fun _ _ _ => ⟨rfl, fun _ _ => rfl⟩) (fun _ _ => rfl)) (by same)
-  have h := h.to
-    { one := .asks false [.ready [true] (fun _ _ => true), .ready [false] (fun _ _ => true)], pageWord := .making,
-      file := true, version := 1 }
-    (.checks (t := .one) rfl rfl (by simp [S.state, world]) (by simp [S.state, world, set]) text_s) (by same)
-  have h := h.to
-    { one := .writes false [true] (fun _ _ => true) [(true, 0)] [.ready [false] (fun _ _ => true)],
-      pageWord := .making, file := true, version := 1 }
-    (.goesOn (t := .one) (left := [(true, 0)]) rfl rfl (by simp) (by simp) rfl) (by same)
-  have h := h.to
-    { one := .writes false [true] (fun _ _ => true) [] [.ready [false] (fun _ _ => true)], pageWord := .making,
-      file := true, version := 1 }
-    (.writes (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .opens false [true] [true] [.ready [false] (fun _ _ => true)], pageWord := .making, file := true,
-      version := 1 }
-    (.written (t := .one) (left := [true]) rfl rfl (by simp) rfl) (by same)
-  have h := h.to
-    { one := .opens false [true] [] [.ready [false] (fun _ _ => true)], textMay := true, pageWord := .making,
-      file := true, version := 1 }
-    (.opens (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .says false [true] [true] [.ready [false] (fun _ _ => true)], textMay := true, pageWord := .making,
-      file := true, version := 1 }
-    (.opened (t := .one) (left := [true]) rfl rfl (by simp) rfl) (by same)
-  have h := h.to
-    { one := .says false [true] [] [.ready [false] (fun _ _ => true)], textMay := true, pageWord := .making,
-      textWord := .opened, file := true, version := 1 }
-    (.says (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .asks false [.ready [false] (fun _ _ => true)], textMay := true, pageWord := .making,
-      textWord := .opened, file := true, version := 1 }
-    (.said (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .writes false [false] (fun _ _ => true) [(false, 0)] [], textMay := true, pageWord := .making,
-      textWord := .opened, file := true, version := 1 }
-    (.goesOn (t := .one) (left := [(false, 0)]) rfl rfl (by simp) (by simp) rfl) (by same)
-  have h := h.to
-    { one := .writes false [false] (fun _ _ => true) [] [], textMay := true, pageWord := .making,
-      textWord := .opened, file := true, version := 1 }
-    (.writes (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .opens false [false] [false] [], textMay := true, pageWord := .making, textWord := .opened,
-      file := true, version := 1 }
-    (.written (t := .one) (left := [false]) rfl rfl (by simp) rfl) (by same)
-  have h := h.to
-    { one := .opens false [false] [] [], pageMay := true, textMay := true, pageWord := .making,
-      textWord := .opened, file := true, version := 1 }
-    (.opens (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .says false [false] [false] [], pageMay := true, textMay := true, pageWord := .making,
-      textWord := .opened, file := true, version := 1 }
-    (.opened (t := .one) (left := [false]) rfl rfl (by simp) rfl) (by same)
-  have h := h.to
-    { one := .says false [false] [] [], pageMay := true, textMay := true, pageWord := .opened, textWord := .opened,
-      file := true, version := 1 }
-    (.says (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .asks false [], pageMay := true, textMay := true, pageWord := .opened, textWord := .opened,
-      file := true, version := 1 }
-    (.said (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { pageMay := true, textMay := true, pageWord := .opened, textWord := .opened, file := true, version := 1 }
-    (.returns (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { last := some true, pageMay := true, textMay := true, pageWord := .opened, textWord := .opened, file := true,
-      version := 1 }
-    (.load (t := .one) (p := false) (i := 0) (next := some) rfl rfl ⟨rfl, rfl⟩ rfl) (by same)
-  exact ⟨_, h, rfl⟩
-
-/-- It makes the page of what somebody has written there, that one puts back what was there, and only then it compares the file. -/
-theorem without_one : ∃ s, R (some .one) s ∧ s.prog = some true := by
-  have h := opened (some .one)
-  have h := h.to
-    { one := .asks false [.make true [false]] }
-    (.faults (t := .one) (p := false) (op := .load false 0 some) rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) (by same)
-  have h := h.to
-    { one := .asks false [.make true [false]], file := true, version := 1 }
-    (.changes (d := ()) (v := 1) (x := true) (by decide)) (by same)
-  have h := h.to
-    { one := .makes false [false] (fun _ => 1) 1 [], pageWord := .making, file := true, version := 1 }
-    (.begins (t := .one) (words := fun p => if p then .empty else .making) rfl rfl (by simp [Said, S.state, world])
-      (alone true false (by simp)) (by simp [S.state, world])) (by same)
-  have h := h.to
-    { one := .made false [false] (fun _ => 1) (fun _ _ => true) found 1 [], pageWord := .making, file := true,
-      version := 1 }
-    (.makes (t := .one) (bytes := fun _ _ => true) (refs := found) (right := fun _ => true) rfl rfl
-      (fun _ _ _ => ⟨rfl, fun _ _ => rfl⟩) (fun _ _ => rfl)) (by same)
-  have h := h.to
-    { one := .made false [false] (fun _ => 1) (fun _ _ => true) found 1 [], pageWord := .making, version := 2 }
-    (.changes (d := ()) (v := 2) (x := false) (by decide)) (by same)
-  have h := h.to
-    { one := .compared false [false] (fun _ => 2) (fun _ _ => true) found 1 [], pageWord := .making, version := 2 }
-    (.compares (t := .one) rfl rfl (fun _ _ _ => rfl)) (by same)
-  have h := h.to
-    { one := .asks false [.make false [true], .ready [false] (fun _ _ => true)], pageWord := .making, version := 2,
-      known := set (set (fun _ => false) 0 true) 2 true }
-    (.enters (t := .one) (known := fun _ => set (set (fun _ => false) 0 true) 2 true) rfl rfl (fun _ _ => rfl)
-      (learns (p := false) (by simp)) page_s) (by same)
-  have h := h.to
-    { one := .makes false [true] (fun _ => 2) 1 [.ready [false] (fun _ _ => true)], pageWord := .making,
-      version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.begins (t := .one) (words := fun p => if p then .empty else .making) rfl rfl (by simp [Said, S.state, world])
-      (alone false true (by simp)) (by simp [S.state, world])) (by same)
-  have h := h.to
-    { one := .made false [true] (fun _ => 2) (fun _ _ => false) found 1 [.ready [false] (fun _ _ => true)],
-      pageWord := .making, version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.makes (t := .one) (bytes := fun _ _ => false) (refs := found) (right := fun _ => true) rfl rfl
-      (fun _ _ _ => ⟨rfl, fun _ _ => rfl⟩) (fun _ _ => rfl)) (by same)
-  have h := h.to
-    { one := .asks false [.ready [true] (fun _ _ => false), .ready [false] (fun _ _ => true)], pageWord := .making,
-      version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.checks (t := .one) rfl rfl (by simp [S.state, world]) (by simp [S.state, world, set]) text_s) (by same)
-  have h := h.to
-    { one := .writes false [true] (fun _ _ => false) [(true, 0)] [.ready [false] (fun _ _ => true)],
-      pageWord := .making, version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.goesOn (t := .one) (left := [(true, 0)]) rfl rfl (by simp) (by simp) rfl) (by same)
-  have h := h.to
-    { one := .writes false [true] (fun _ _ => false) [] [.ready [false] (fun _ _ => true)], text := false,
-      pageWord := .making, version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.writes (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .opens false [true] [true] [.ready [false] (fun _ _ => true)], text := false, pageWord := .making,
-      version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.written (t := .one) (left := [true]) rfl rfl (by simp) rfl) (by same)
-  have h := h.to
-    { one := .opens false [true] [] [.ready [false] (fun _ _ => true)], text := false, textMay := true,
-      pageWord := .making, version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.opens (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .says false [true] [true] [.ready [false] (fun _ _ => true)], text := false, textMay := true,
-      pageWord := .making, version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.opened (t := .one) (left := [true]) rfl rfl (by simp) rfl) (by same)
-  have h := h.to
-    { one := .says false [true] [] [.ready [false] (fun _ _ => true)], text := false, textMay := true,
-      pageWord := .making, textWord := .opened, version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.says (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .asks false [.ready [false] (fun _ _ => true)], text := false, textMay := true, pageWord := .making,
-      textWord := .opened, version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.said (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .writes false [false] (fun _ _ => true) [(false, 0)] [], text := false, textMay := true,
-      pageWord := .making, textWord := .opened, version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.goesOn (t := .one) (left := [(false, 0)]) rfl rfl (by simp) (by simp) rfl) (by same)
-  have h := h.to
-    { one := .writes false [false] (fun _ _ => true) [] [], text := false, textMay := true, pageWord := .making,
-      textWord := .opened, version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.writes (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .opens false [false] [false] [], text := false, textMay := true, pageWord := .making,
-      textWord := .opened, version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.written (t := .one) (left := [false]) rfl rfl (by simp) rfl) (by same)
-  have h := h.to
-    { one := .opens false [false] [] [], text := false, pageMay := true, textMay := true, pageWord := .making,
-      textWord := .opened, version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.opens (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .says false [false] [false] [], text := false, pageMay := true, textMay := true, pageWord := .making,
-      textWord := .opened, version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.opened (t := .one) (left := [false]) rfl rfl (by simp) rfl) (by same)
-  have h := h.to
-    { one := .says false [false] [] [], text := false, pageMay := true, textMay := true, pageWord := .opened,
-      textWord := .opened, version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.says (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .asks false [], text := false, pageMay := true, textMay := true, pageWord := .opened,
-      textWord := .opened, version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.said (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { text := false, pageMay := true, textMay := true, pageWord := .opened, textWord := .opened, version := 2,
-      known := set (set (fun _ => false) 0 true) 2 true }
-    (.returns (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { last := some true, text := false, pageMay := true, textMay := true, pageWord := .opened, textWord := .opened,
-      version := 2, known := set (set (fun _ => false) 0 true) 2 true }
-    (.load (t := .one) (p := false) (i := 0) (next := some) rfl rfl ⟨rfl, rfl⟩ rfl) (by same)
-  exact ⟨_, h, rfl⟩
-
-/-- What it works out while the file holds something else stays in the one table that there is. The page isn't used, but the next one, which it makes
-of
-the right rows, goes by that table. -/
-theorem without_table : ∃ s, R (some .table) s ∧ s.prog = some true := by
-  have h := opened (some .table)
-  have h := h.to
-    { one := .asks false [.make true [false]] }
-    (.faults (t := .one) (p := false) (op := .load false 0 some) rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) (by same)
-  have h := h.to
-    { one := .makes false [false] (fun _ => 0) 1 [], pageWord := .making }
-    (.begins (t := .one) (words := fun p => if p then .empty else .making) rfl rfl (by simp [Said, S.state, world])
-      (alone true false (by simp)) (by simp [S.state, world])) (by same)
-  have h := h.to
-    { one := .makes false [false] (fun _ => 0) 1 [], pageWord := .making, file := true, version := 1 }
-    (.changes (d := ()) (v := 1) (x := true) (by decide)) (by same)
-  have h := h.to
-    { one := .made false [false] (fun _ => 0) (fun _ _ => true) found 1 [], pageWord := .making, file := true,
-      version := 1, table := set (fun _ => true) 0 false }
-    (.makes (t := .one) (bytes := fun _ _ => true) (refs := found) (right := fun _ => false) rfl rfl
-      (fun _ _ e => absurd e (by simp [S.state])) (fun _ e => absurd e (by simp [S.state]))) (by same)
-  have h := h.to
-    { one := .made false [false] (fun _ => 0) (fun _ _ => true) found 1 [], pageWord := .making, version := 2,
-      table := set (fun _ => true) 0 false }
-    (.changes (d := ()) (v := 2) (x := false) (by decide)) (by same)
-  have h := h.to
-    { one := .makes false [false] (fun _ => 2) 0 [], pageWord := .making, version := 2,
-      table := set (fun _ => true) 0 false }
-    (.again (t := .one) (.inl rfl) rfl) (by same)
-  have h := h.to
-    { one := .made false [false] (fun _ => 2) (fun _ _ => true) found 0 [], pageWord := .making, version := 2,
-      table := set (set (fun _ => true) 0 false) 0 false }
-    (.makes (t := .one) (bytes := fun _ _ => true) (refs := found) (right := fun _ => false) rfl rfl
-      (fun _ _ _ => ⟨rfl, fun _ h => absurd h (by simp [S.state, World.asked, world, set])⟩) (fun _ _ => rfl)) (by same)
-  have h := h.to
-    { one := .compared false [false] (fun _ => 2) (fun _ _ => true) found 0 [], pageWord := .making, version := 2,
-      table := set (set (fun _ => true) 0 false) 0 false }
-    (.compares (t := .one) rfl rfl (fun _ _ _ => rfl)) (by same)
-  have h := h.to
-    { one := .asks false [.make false [true], .ready [false] (fun _ _ => true)], pageWord := .making, version := 2,
-      known := set (set (fun _ => false) 0 true) 2 true, table := set (set (fun _ => true) 0 false) 0 false }
-    (.enters (t := .one) (known := fun _ => set (set (fun _ => false) 0 true) 2 true) rfl rfl (fun _ _ => rfl)
-      (learns (p := false) (by simp)) page_s) (by same)
-  have h := h.to
-    { one := .makes false [true] (fun _ => 2) 1 [.ready [false] (fun _ _ => true)], pageWord := .making,
-      version := 2, known := set (set (fun _ => false) 0 true) 2 true,
-      table := set (set (fun _ => true) 0 false) 0 false }
-    (.begins (t := .one) (words := fun p => if p then .empty else .making) rfl rfl (by simp [Said, S.state, world])
-      (alone false true (by simp)) (by simp [S.state, world])) (by same)
-  have h := h.to
-    { one := .made false [true] (fun _ => 2) (fun _ _ => false) found 1 [.ready [false] (fun _ _ => true)],
-      pageWord := .making, version := 2, known := set (set (fun _ => false) 0 true) 2 true,
-      table := set (set (set (fun _ => true) 0 false) 0 false) 0 false }
-    (.makes (t := .one) (bytes := fun _ _ => false) (refs := found) (right := fun _ => false) rfl rfl
-      (fun _ _ _ => ⟨rfl, fun _ h => absurd h (by simp [S.state, World.asked, world, set])⟩) (fun _ _ => rfl)) (by same)
-  have h := h.to
-    { one := .asks false [.ready [true] (fun _ _ => false), .ready [false] (fun _ _ => true)], pageWord := .making,
-      version := 2, known := set (set (fun _ => false) 0 true) 2 true,
-      table := set (set (set (fun _ => true) 0 false) 0 false) 0 false }
-    (.checks (t := .one) rfl rfl (by simp [S.state, world]) (by simp [S.state, world, set]) text_s) (by same)
-  have h := h.to
-    { one := .writes false [true] (fun _ _ => false) [(true, 0)] [.ready [false] (fun _ _ => true)],
-      pageWord := .making, version := 2, known := set (set (fun _ => false) 0 true) 2 true,
-      table := set (set (set (fun _ => true) 0 false) 0 false) 0 false }
-    (.goesOn (t := .one) (left := [(true, 0)]) rfl rfl (by simp) (by simp) rfl) (by same)
-  have h := h.to
-    { one := .writes false [true] (fun _ _ => false) [] [.ready [false] (fun _ _ => true)], text := false,
-      pageWord := .making, version := 2, known := set (set (fun _ => false) 0 true) 2 true,
-      table := set (set (set (fun _ => true) 0 false) 0 false) 0 false }
-    (.writes (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .opens false [true] [true] [.ready [false] (fun _ _ => true)], text := false, pageWord := .making,
-      version := 2, known := set (set (fun _ => false) 0 true) 2 true,
-      table := set (set (set (fun _ => true) 0 false) 0 false) 0 false }
-    (.written (t := .one) (left := [true]) rfl rfl (by simp) rfl) (by same)
-  have h := h.to
-    { one := .opens false [true] [] [.ready [false] (fun _ _ => true)], text := false, textMay := true,
-      pageWord := .making, version := 2, known := set (set (fun _ => false) 0 true) 2 true,
-      table := set (set (set (fun _ => true) 0 false) 0 false) 0 false }
-    (.opens (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .says false [true] [true] [.ready [false] (fun _ _ => true)], text := false, textMay := true,
-      pageWord := .making, version := 2, known := set (set (fun _ => false) 0 true) 2 true,
-      table := set (set (set (fun _ => true) 0 false) 0 false) 0 false }
-    (.opened (t := .one) (left := [true]) rfl rfl (by simp) rfl) (by same)
-  have h := h.to
-    { one := .says false [true] [] [.ready [false] (fun _ _ => true)], text := false, textMay := true,
-      pageWord := .making, textWord := .opened, version := 2, known := set (set (fun _ => false) 0 true) 2 true,
-      table := set (set (set (fun _ => true) 0 false) 0 false) 0 false }
-    (.says (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .asks false [.ready [false] (fun _ _ => true)], text := false, textMay := true, pageWord := .making,
-      textWord := .opened, version := 2, known := set (set (fun _ => false) 0 true) 2 true,
-      table := set (set (set (fun _ => true) 0 false) 0 false) 0 false }
-    (.said (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .writes false [false] (fun _ _ => true) [(false, 0)] [], text := false, textMay := true,
-      pageWord := .making, textWord := .opened, version := 2, known := set (set (fun _ => false) 0 true) 2 true,
-      table := set (set (set (fun _ => true) 0 false) 0 false) 0 false }
-    (.goesOn (t := .one) (left := [(false, 0)]) rfl rfl (by simp) (by simp) rfl) (by same)
-  have h := h.to
-    { one := .writes false [false] (fun _ _ => true) [] [], text := false, textMay := true, pageWord := .making,
-      textWord := .opened, version := 2, known := set (set (fun _ => false) 0 true) 2 true,
-      table := set (set (set (fun _ => true) 0 false) 0 false) 0 false }
-    (.writes (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .opens false [false] [false] [], text := false, textMay := true, pageWord := .making,
-      textWord := .opened, version := 2, known := set (set (fun _ => false) 0 true) 2 true,
-      table := set (set (set (fun _ => true) 0 false) 0 false) 0 false }
-    (.written (t := .one) (left := [false]) rfl rfl (by simp) rfl) (by same)
-  have h := h.to
-    { one := .opens false [false] [] [], text := false, pageMay := true, textMay := true, pageWord := .making,
-      textWord := .opened, version := 2, known := set (set (fun _ => false) 0 true) 2 true,
-      table := set (set (set (fun _ => true) 0 false) 0 false) 0 false }
-    (.opens (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .says false [false] [false] [], text := false, pageMay := true, textMay := true, pageWord := .making,
-      textWord := .opened, version := 2, known := set (set (fun _ => false) 0 true) 2 true,
-      table := set (set (set (fun _ => true) 0 false) 0 false) 0 false }
-    (.opened (t := .one) (left := [false]) rfl rfl (by simp) rfl) (by same)
-  have h := h.to
-    { one := .says false [false] [] [], text := false, pageMay := true, textMay := true, pageWord := .opened,
-      textWord := .opened, version := 2, known := set (set (fun _ => false) 0 true) 2 true,
-      table := set (set (set (fun _ => true) 0 false) 0 false) 0 false }
-    (.says (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .asks false [], text := false, pageMay := true, textMay := true, pageWord := .opened,
-      textWord := .opened, version := 2, known := set (set (fun _ => false) 0 true) 2 true,
-      table := set (set (set (fun _ => true) 0 false) 0 false) 0 false }
-    (.said (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { text := false, pageMay := true, textMay := true, pageWord := .opened, textWord := .opened, version := 2,
-      known := set (set (fun _ => false) 0 true) 2 true,
-      table := set (set (set (fun _ => true) 0 false) 0 false) 0 false }
-    (.returns (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { last := some true, text := false, pageMay := true, textMay := true, pageWord := .opened, textWord := .opened,
-      version := 2, known := set (set (fun _ => false) 0 true) 2 true,
-      table := set (set (set (fun _ => true) 0 false) 0 false) 0 false }
-    (.load (t := .one) (p := false) (i := 0) (next := some) rfl rfl ⟨rfl, rfl⟩ rfl) (by same)
-  exact ⟨_, h, rfl⟩
-
-/-- The page can be read before it has its bytes: another thread reads what was there. -/
-theorem without_whole : ∃ s, R (some .whole) s ∧ s.prog = some true := by
-  have h := opened (some .whole)
-  have h := h.to
-    { one := .asks false [.make true [false]] }
-    (.faults (t := .one) (p := false) (op := .load false 0 some) rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) (by same)
-  have h := h.to
-    { one := .makes false [false] (fun _ => 0) 1 [], pageWord := .making }
-    (.begins (t := .one) (words := fun p => if p then .empty else .making) rfl rfl (by simp [Said, S.state, world])
-      (alone true false (by simp)) (by simp [S.state, world])) (by same)
-  have h := h.to
-    { one := .made false [false] (fun _ => 0) (fun _ _ => false) found 1 [], pageWord := .making }
-    (.makes (t := .one) (bytes := fun _ _ => false) (refs := found) (right := fun _ => true) rfl rfl
-      (fun _ _ _ => ⟨rfl, fun _ _ => rfl⟩) (fun _ _ => rfl)) (by same)
-  have h := h.to
-    { one := .asks false [.make false [true], .ready [false] (fun _ _ => false)], pageWord := .making }
-    (.checks (t := .one) rfl rfl (by simp [S.state, world]) (by simp [S.state, world, set]) page_s) (by same)
-  have h := h.to
-    { one := .makes false [true] (fun _ => 0) 1 [.ready [false] (fun _ _ => false)], pageWord := .making }
-    (.begins (t := .one) (words := fun p => if p then .empty else .making) rfl rfl (by simp [Said, S.state, world])
-      (alone false true (by simp)) (by simp [S.state, world])) (by same)
-  have h := h.to
-    { one := .made false [true] (fun _ => 0) (fun _ _ => false) found 1 [.ready [false] (fun _ _ => false)],
-      pageWord := .making }
-    (.makes (t := .one) (bytes := fun _ _ => false) (refs := found) (right := fun _ => true) rfl rfl
-      (fun _ _ _ => ⟨rfl, fun _ _ => rfl⟩) (fun _ _ => rfl)) (by same)
-  have h := h.to
-    { one := .asks false [.ready [true] (fun _ _ => false), .ready [false] (fun _ _ => false)],
-      pageWord := .making }
-    (.checks (t := .one) rfl rfl (by simp [S.state, world]) (by simp [S.state, world, set]) text_s) (by same)
-  have h := h.to
-    { one := .writes false [true] (fun _ _ => false) [(true, 0)] [.ready [false] (fun _ _ => false)],
-      pageWord := .making }
-    (.goesOn (t := .one) (left := [(true, 0)]) rfl rfl (by simp) (by simp) rfl) (by same)
-  have h := h.to
-    { one := .writes false [true] (fun _ _ => false) [] [.ready [false] (fun _ _ => false)], text := false,
-      pageWord := .making }
-    (.writes (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .opens false [true] [true] [.ready [false] (fun _ _ => false)], text := false, pageWord := .making }
-    (.written (t := .one) (left := [true]) rfl rfl (by simp) rfl) (by same)
-  have h := h.to
-    { one := .opens false [true] [] [.ready [false] (fun _ _ => false)], text := false, textMay := true,
-      pageWord := .making }
-    (.opens (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .says false [true] [true] [.ready [false] (fun _ _ => false)], text := false, textMay := true,
-      pageWord := .making }
-    (.opened (t := .one) (left := [true]) rfl rfl (by simp) rfl) (by same)
-  have h := h.to
-    { one := .says false [true] [] [.ready [false] (fun _ _ => false)], text := false, textMay := true,
-      pageWord := .making, textWord := .opened }
-    (.says (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .asks false [.ready [false] (fun _ _ => false)], text := false, textMay := true, pageWord := .making,
-      textWord := .opened }
-    (.said (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .writes false [false] (fun _ _ => false) [(false, 0)] [], text := false, textMay := true,
-      pageWord := .making, textWord := .opened }
-    (.goesOn (t := .one) (left := [(false, 0)]) rfl rfl (by simp) (by simp) rfl) (by same)
-  have h := h.to
-    { one := .writes false [false] (fun _ _ => false) [(false, 0)] [], text := false, pageMay := true,
-      textMay := true, pageWord := .making, textWord := .opened }
-    (.opensSooner rfl (t := .one) (p := false) rfl rfl (by simp)) (by same)
-  have h := h.to
-    { last := some true, one := .writes false [false] (fun _ _ => false) [(false, 0)] [], text := false,
-      pageMay := true, textMay := true, pageWord := .making, textWord := .opened }
-    (.load (t := .two) (p := false) (i := 0) (next := some) rfl rfl ⟨rfl, rfl⟩ rfl) (by same)
-  exact ⟨_, h, rfl⟩
-
-/-- The text is not made before the page that points to it: the system finds a bad address. -/
-theorem without_texts : ∃ s, R (some .texts) s ∧ s.prog = some true := by
-  have h := opened (some .texts)
-  have h := h.to
-    { one := .asks false [.make true [false]] }
-    (.faults (t := .one) (p := false) (op := .load false 0 some) rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) (by same)
-  have h := h.to
-    { one := .makes false [false] (fun _ => 0) 1 [], pageWord := .making }
-    (.begins (t := .one) (words := fun p => if p then .empty else .making) rfl rfl (by simp [Said, S.state, world])
-      (alone true false (by simp)) (by simp [S.state, world])) (by same)
-  have h := h.to
-    { one := .made false [false] (fun _ => 0) (fun _ _ => false) found 1 [], pageWord := .making }
-    (.makes (t := .one) (bytes := fun _ _ => false) (refs := found) (right := fun _ => true) rfl rfl
-      (fun _ _ _ => ⟨rfl, fun _ _ => rfl⟩) (fun _ _ => rfl)) (by same)
-  have h := h.to
-    { one := .asks false [.ready [false] (fun _ _ => false)], pageWord := .making }
-    (.checks (t := .one) rfl rfl (by simp [S.state, world]) (by simp [S.state, world, set]) not_asked) (by same)
-  have h := h.to
-    { one := .writes false [false] (fun _ _ => false) [(false, 0)] [], pageWord := .making }
-    (.goesOn (t := .one) (left := [(false, 0)]) rfl rfl (by simp) (by simp) rfl) (by same)
-  have h := h.to
-    { one := .writes false [false] (fun _ _ => false) [] [], page := false, pageWord := .making }
-    (.writes (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .opens false [false] [false] [], page := false, pageWord := .making }
-    (.written (t := .one) (left := [false]) rfl rfl (by simp) rfl) (by same)
-  have h := h.to
-    { one := .opens false [false] [] [], page := false, pageMay := true, pageWord := .making }
-    (.opens (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .says false [false] [false] [], page := false, pageMay := true, pageWord := .making }
-    (.opened (t := .one) (left := [false]) rfl rfl (by simp) rfl) (by same)
-  have h := h.to
-    { one := .says false [false] [] [], page := false, pageMay := true, pageWord := .opened }
-    (.says (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .asks false [], page := false, pageMay := true, pageWord := .opened }
-    (.said (t := .one) rfl rfl) (by same)
-  have h := h.to { page := false, pageMay := true, pageWord := .opened } (.returns (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { last := some true, page := false, pageMay := true, pageWord := .opened }
-    (.system (t := .one) (p := true) (p₀ := false) (i := 0) (next := fun b => some (b.getD true)) rfl rfl ⟨rfl, rfl⟩
-      (by decide) rfl) (by same)
-  exact ⟨_, h, rfl⟩
-
-/-- Where the text lies is read once more, after the file was asked for its version, and somebody has written there: another page is made
-in the text's place. -/
-theorem without_places : ∃ s, R (some .places) s ∧ s.prog = some true := by
-  have h := opened (some .places)
-  have h := h.to
-    { one := .asks false [.make true [false]] }
-    (.faults (t := .one) (p := false) (op := .load false 0 some) rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) (by same)
-  have h := h.to
-    { one := .makes false [false] (fun _ => 0) 1 [], pageWord := .making }
-    (.begins (t := .one) (words := fun p => if p then .empty else .making) rfl rfl (by simp [Said, S.state, world])
-      (alone true false (by simp)) (by simp [S.state, world])) (by same)
-  have h := h.to
-    { one := .made false [false] (fun _ => 0) (fun _ _ => false) found 1 [], pageWord := .making }
-    (.makes (t := .one) (bytes := fun _ _ => false) (refs := found) (right := fun _ => true) rfl rfl
-      (fun _ _ _ => ⟨rfl, fun _ _ => rfl⟩) (fun _ _ => rfl)) (by same)
-  have h := h.to
-    { one := .asks false [.ready [false] (fun _ _ => false)], pageWord := .making }
-    (.checks (t := .one) rfl rfl (by simp [S.state, world]) (by simp [S.state, world, set]) lost) (by same)
-  have h := h.to
-    { one := .writes false [false] (fun _ _ => false) [(false, 0)] [], pageWord := .making }
-    (.goesOn (t := .one) (left := [(false, 0)]) rfl rfl (by simp) (by simp) rfl) (by same)
-  have h := h.to
-    { one := .writes false [false] (fun _ _ => false) [] [], page := false, pageWord := .making }
-    (.writes (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .opens false [false] [false] [], page := false, pageWord := .making }
-    (.written (t := .one) (left := [false]) rfl rfl (by simp) rfl) (by same)
-  have h := h.to
-    { one := .opens false [false] [] [], page := false, pageMay := true, pageWord := .making }
-    (.opens (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .says false [false] [false] [], page := false, pageMay := true, pageWord := .making }
-    (.opened (t := .one) (left := [false]) rfl rfl (by simp) rfl) (by same)
-  have h := h.to
-    { one := .says false [false] [] [], page := false, pageMay := true, pageWord := .opened }
-    (.says (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .asks false [], page := false, pageMay := true, pageWord := .opened }
-    (.said (t := .one) rfl rfl) (by same)
-  have h := h.to { page := false, pageMay := true, pageWord := .opened } (.returns (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { last := some true, page := false, pageMay := true, pageWord := .opened }
-    (.system (t := .one) (p := true) (p₀ := false) (i := 0) (next := fun b => some (b.getD true)) rfl rfl ⟨rfl, rfl⟩
-      (by decide) rfl) (by same)
-  exact ⟨_, h, rfl⟩
-
-/-- Something of the one that makes it goes into the page. -/
-theorem without_same : ∃ s, R (some .same) s ∧ s.prog = some true := by
-  have h := opened (some .same)
-  have h := h.to
-    { one := .asks false [.make true [false]] }
-    (.faults (t := .one) (p := false) (op := .load false 0 some) rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) (by same)
-  have h := h.to
-    { one := .makes false [false] (fun _ => 0) 1 [], pageWord := .making }
-    (.begins (t := .one) (words := fun p => if p then .empty else .making) rfl rfl (by simp [Said, S.state, world])
-      (alone true false (by simp)) (by simp [S.state, world])) (by same)
-  have h := h.to
-    { one := .made false [false] (fun _ => 0) (fun _ _ => true) found 1 [], pageWord := .making }
-    (.makes (t := .one) (bytes := fun _ _ => true) (refs := found) (right := fun _ => true) rfl rfl
-      (fun _ _ _ => ⟨rfl, fun h => absurd rfl h⟩) (fun _ _ => rfl)) (by same)
-  have h := h.to
-    { one := .asks false [.make false [true], .ready [false] (fun _ _ => true)], pageWord := .making }
-    (.checks (t := .one) rfl rfl (by simp [S.state, world]) (by simp [S.state, world, set]) page_s) (by same)
-  have h := h.to
-    { one := .makes false [true] (fun _ => 0) 1 [.ready [false] (fun _ _ => true)], pageWord := .making }
-    (.begins (t := .one) (words := fun p => if p then .empty else .making) rfl rfl (by simp [Said, S.state, world])
-      (alone false true (by simp)) (by simp [S.state, world])) (by same)
-  have h := h.to
-    { one := .made false [true] (fun _ => 0) (fun _ _ => false) found 1 [.ready [false] (fun _ _ => true)],
-      pageWord := .making }
-    (.makes (t := .one) (bytes := fun _ _ => false) (refs := found) (right := fun _ => true) rfl rfl
-      (fun _ _ _ => ⟨rfl, fun h => absurd rfl h⟩) (fun _ _ => rfl)) (by same)
-  have h := h.to
-    { one := .asks false [.ready [true] (fun _ _ => false), .ready [false] (fun _ _ => true)], pageWord := .making }
-    (.checks (t := .one) rfl rfl (by simp [S.state, world]) (by simp [S.state, world, set]) text_s) (by same)
-  have h := h.to
-    { one := .writes false [true] (fun _ _ => false) [(true, 0)] [.ready [false] (fun _ _ => true)],
-      pageWord := .making }
-    (.goesOn (t := .one) (left := [(true, 0)]) rfl rfl (by simp) (by simp) rfl) (by same)
-  have h := h.to
-    { one := .writes false [true] (fun _ _ => false) [] [.ready [false] (fun _ _ => true)], text := false,
-      pageWord := .making }
-    (.writes (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .opens false [true] [true] [.ready [false] (fun _ _ => true)], text := false, pageWord := .making }
-    (.written (t := .one) (left := [true]) rfl rfl (by simp) rfl) (by same)
-  have h := h.to
-    { one := .opens false [true] [] [.ready [false] (fun _ _ => true)], text := false, textMay := true,
-      pageWord := .making }
-    (.opens (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .says false [true] [true] [.ready [false] (fun _ _ => true)], text := false, textMay := true,
-      pageWord := .making }
-    (.opened (t := .one) (left := [true]) rfl rfl (by simp) rfl) (by same)
-  have h := h.to
-    { one := .says false [true] [] [.ready [false] (fun _ _ => true)], text := false, textMay := true,
-      pageWord := .making, textWord := .opened }
-    (.says (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .asks false [.ready [false] (fun _ _ => true)], text := false, textMay := true, pageWord := .making,
-      textWord := .opened }
-    (.said (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .writes false [false] (fun _ _ => true) [(false, 0)] [], text := false, textMay := true,
-      pageWord := .making, textWord := .opened }
-    (.goesOn (t := .one) (left := [(false, 0)]) rfl rfl (by simp) (by simp) rfl) (by same)
-  have h := h.to
-    { one := .writes false [false] (fun _ _ => true) [] [], text := false, textMay := true, pageWord := .making,
-      textWord := .opened }
-    (.writes (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .opens false [false] [false] [], text := false, textMay := true, pageWord := .making,
-      textWord := .opened }
-    (.written (t := .one) (left := [false]) rfl rfl (by simp) rfl) (by same)
-  have h := h.to
-    { one := .opens false [false] [] [], text := false, pageMay := true, textMay := true, pageWord := .making,
-      textWord := .opened }
-    (.opens (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .says false [false] [false] [], text := false, pageMay := true, textMay := true, pageWord := .making,
-      textWord := .opened }
-    (.opened (t := .one) (left := [false]) rfl rfl (by simp) rfl) (by same)
-  have h := h.to
-    { one := .says false [false] [] [], text := false, pageMay := true, textMay := true, pageWord := .opened,
-      textWord := .opened }
-    (.says (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .asks false [], text := false, pageMay := true, textMay := true, pageWord := .opened,
-      textWord := .opened }
-    (.said (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { text := false, pageMay := true, textMay := true, pageWord := .opened, textWord := .opened }
-    (.returns (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { last := some true, text := false, pageMay := true, textMay := true, pageWord := .opened, textWord := .opened }
-    (.load (t := .one) (p := false) (i := 0) (next := some) rfl rfl ⟨rfl, rfl⟩ rfl) (by same)
-  exact ⟨_, h, rfl⟩
-
-/-- A page can be written. -/
-theorem without_closed : ∃ s, R (some .closed) s ∧ s.prog = some true := by
-  have h := opened (some .closed)
-  have h := h.to
-    { one := .asks false [.make true [false]] }
-    (.faults (t := .one) (p := false) (op := .load false 0 some) rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) (by same)
-  have h := h.to
-    { one := .makes false [false] (fun _ => 0) 1 [], pageWord := .making }
-    (.begins (t := .one) (words := fun p => if p then .empty else .making) rfl rfl (by simp [Said, S.state, world])
-      (alone true false (by simp)) (by simp [S.state, world])) (by same)
-  have h := h.to
-    { one := .made false [false] (fun _ => 0) (fun _ _ => false) found 1 [], pageWord := .making }
-    (.makes (t := .one) (bytes := fun _ _ => false) (refs := found) (right := fun _ => true) rfl rfl
-      (fun _ _ _ => ⟨rfl, fun _ _ => rfl⟩) (fun _ _ => rfl)) (by same)
-  have h := h.to
-    { one := .asks false [.make false [true], .ready [false] (fun _ _ => false)], pageWord := .making }
-    (.checks (t := .one) rfl rfl (by simp [S.state, world]) (by simp [S.state, world, set]) page_s) (by same)
-  have h := h.to
-    { one := .makes false [true] (fun _ => 0) 1 [.ready [false] (fun _ _ => false)], pageWord := .making }
-    (.begins (t := .one) (words := fun p => if p then .empty else .making) rfl rfl (by simp [Said, S.state, world])
-      (alone false true (by simp)) (by simp [S.state, world])) (by same)
-  have h := h.to
-    { one := .made false [true] (fun _ => 0) (fun _ _ => false) found 1 [.ready [false] (fun _ _ => false)],
-      pageWord := .making }
-    (.makes (t := .one) (bytes := fun _ _ => false) (refs := found) (right := fun _ => true) rfl rfl
-      (fun _ _ _ => ⟨rfl, fun _ _ => rfl⟩) (fun _ _ => rfl)) (by same)
-  have h := h.to
-    { one := .asks false [.ready [true] (fun _ _ => false), .ready [false] (fun _ _ => false)],
-      pageWord := .making }
-    (.checks (t := .one) rfl rfl (by simp [S.state, world]) (by simp [S.state, world, set]) text_s) (by same)
-  have h := h.to
-    { one := .writes false [true] (fun _ _ => false) [(true, 0)] [.ready [false] (fun _ _ => false)],
-      pageWord := .making }
-    (.goesOn (t := .one) (left := [(true, 0)]) rfl rfl (by simp) (by simp) rfl) (by same)
-  have h := h.to
-    { one := .writes false [true] (fun _ _ => false) [] [.ready [false] (fun _ _ => false)], text := false,
-      pageWord := .making }
-    (.writes (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .opens false [true] [true] [.ready [false] (fun _ _ => false)], text := false, pageWord := .making }
-    (.written (t := .one) (left := [true]) rfl rfl (by simp) rfl) (by same)
-  have h := h.to
-    { one := .opens false [true] [] [.ready [false] (fun _ _ => false)], text := false, textMay := true,
-      pageWord := .making }
-    (.opens (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .says false [true] [true] [.ready [false] (fun _ _ => false)], text := false, textMay := true,
-      pageWord := .making }
-    (.opened (t := .one) (left := [true]) rfl rfl (by simp) rfl) (by same)
-  have h := h.to
-    { one := .says false [true] [] [.ready [false] (fun _ _ => false)], text := false, textMay := true,
-      pageWord := .making, textWord := .opened }
-    (.says (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .asks false [.ready [false] (fun _ _ => false)], text := false, textMay := true, pageWord := .making,
-      textWord := .opened }
-    (.said (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .writes false [false] (fun _ _ => false) [(false, 0)] [], text := false, textMay := true,
-      pageWord := .making, textWord := .opened }
-    (.goesOn (t := .one) (left := [(false, 0)]) rfl rfl (by simp) (by simp) rfl) (by same)
-  have h := h.to
-    { one := .writes false [false] (fun _ _ => false) [] [], page := false, text := false, textMay := true,
-      pageWord := .making, textWord := .opened }
-    (.writes (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .opens false [false] [false] [], page := false, text := false, textMay := true, pageWord := .making,
-      textWord := .opened }
-    (.written (t := .one) (left := [false]) rfl rfl (by simp) rfl) (by same)
-  have h := h.to
-    { one := .opens false [false] [] [], page := false, text := false, pageMay := true, textMay := true,
-      pageWord := .making, textWord := .opened }
-    (.opens (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .says false [false] [false] [], page := false, text := false, pageMay := true, textMay := true,
-      pageWord := .making, textWord := .opened }
-    (.opened (t := .one) (left := [false]) rfl rfl (by simp) rfl) (by same)
-  have h := h.to
-    { one := .says false [false] [] [], page := false, text := false, pageMay := true, textMay := true,
-      pageWord := .opened, textWord := .opened }
-    (.says (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .asks false [], page := false, text := false, pageMay := true, textMay := true, pageWord := .opened,
-      textWord := .opened }
-    (.said (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { page := false, text := false, pageMay := true, textMay := true, pageWord := .opened, textWord := .opened }
-    (.returns (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { text := false, pageMay := true, textMay := true, pageWord := .opened, textWord := .opened }
-    (.writesThere rfl (t := .two) (p := false) (i := 0) (x := true) rfl rfl rfl rfl) (by same)
-  have h := h.to
-    { last := some true, text := false, pageMay := true, textMay := true, pageWord := .opened, textWord := .opened }
-    (.load (t := .one) (p := false) (i := 0) (next := some) rfl rfl ⟨rfl, rfl⟩ rfl) (by same)
-  exact ⟨_, h, rfl⟩
-
-/-- The word says that the page can be read before it can: another thread goes back to where it was stopped, and is stopped there
-again. -/
-theorem without_word : ∃ s s' : States, R (some .word) s ∧ (s.at_ .two).for? = some false ∧ Step (world (some .word)) prog s (some .two) s' ∧
-    s'.at_ .two = .program ∧ s'.may false false = false := by
-  have h := opened (some .word)
-  have h := h.to
-    { one := .asks false [.make true [false]] }
-    (.faults (t := .one) (p := false) (op := .load false 0 some) rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) (by same)
-  have h := h.to
-    { one := .makes false [false] (fun _ => 0) 1 [], pageWord := .making }
-    (.begins (t := .one) (words := fun p => if p then .empty else .making) rfl rfl (by simp [Said, S.state, world])
-      (alone true false (by simp)) (by simp [S.state, world])) (by same)
-  have h := h.to
-    { one := .made false [false] (fun _ => 0) (fun _ _ => false) found 1 [], pageWord := .making }
-    (.makes (t := .one) (bytes := fun _ _ => false) (refs := found) (right := fun _ => true) rfl rfl
-      (fun _ _ _ => ⟨rfl, fun _ _ => rfl⟩) (fun _ _ => rfl)) (by same)
-  have h := h.to
-    { one := .asks false [.make false [true], .ready [false] (fun _ _ => false)], pageWord := .making }
-    (.checks (t := .one) rfl rfl (by simp [S.state, world]) (by simp [S.state, world, set]) page_s) (by same)
-  have h := h.to
-    { one := .makes false [true] (fun _ => 0) 1 [.ready [false] (fun _ _ => false)], pageWord := .making }
-    (.begins (t := .one) (words := fun p => if p then .empty else .making) rfl rfl (by simp [Said, S.state, world])
-      (alone false true (by simp)) (by simp [S.state, world])) (by same)
-  have h := h.to
-    { one := .made false [true] (fun _ => 0) (fun _ _ => false) found 1 [.ready [false] (fun _ _ => false)],
-      pageWord := .making }
-    (.makes (t := .one) (bytes := fun _ _ => false) (refs := found) (right := fun _ => true) rfl rfl
-      (fun _ _ _ => ⟨rfl, fun _ _ => rfl⟩) (fun _ _ => rfl)) (by same)
-  have h := h.to
-    { one := .asks false [.ready [true] (fun _ _ => false), .ready [false] (fun _ _ => false)],
-      pageWord := .making }
-    (.checks (t := .one) rfl rfl (by simp [S.state, world]) (by simp [S.state, world, set]) text_s) (by same)
-  have h := h.to
-    { one := .writes false [true] (fun _ _ => false) [(true, 0)] [.ready [false] (fun _ _ => false)],
-      pageWord := .making }
-    (.goesOn (t := .one) (left := [(true, 0)]) rfl rfl (by simp) (by simp) rfl) (by same)
-  have h := h.to
-    { one := .writes false [true] (fun _ _ => false) [] [.ready [false] (fun _ _ => false)], text := false,
-      pageWord := .making }
-    (.writes (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .opens false [true] [true] [.ready [false] (fun _ _ => false)], text := false, pageWord := .making }
-    (.written (t := .one) (left := [true]) rfl rfl (by simp) rfl) (by same)
-  have h := h.to
-    { one := .opens false [true] [] [.ready [false] (fun _ _ => false)], text := false, textMay := true,
-      pageWord := .making }
-    (.opens (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .says false [true] [true] [.ready [false] (fun _ _ => false)], text := false, textMay := true,
-      pageWord := .making }
-    (.opened (t := .one) (left := [true]) rfl rfl (by simp) rfl) (by same)
-  have h := h.to
-    { one := .says false [true] [] [.ready [false] (fun _ _ => false)], text := false, textMay := true,
-      pageWord := .making, textWord := .opened }
-    (.says (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .asks false [.ready [false] (fun _ _ => false)], text := false, textMay := true, pageWord := .making,
-      textWord := .opened }
-    (.said (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .writes false [false] (fun _ _ => false) [(false, 0)] [], text := false, textMay := true,
-      pageWord := .making, textWord := .opened }
-    (.goesOn (t := .one) (left := [(false, 0)]) rfl rfl (by simp) (by simp) rfl) (by same)
-  have h := h.to
-    { one := .writes false [false] (fun _ _ => false) [(false, 0)] [], text := false, textMay := true,
-      pageWord := .opened, textWord := .opened }
-    (.saysSooner rfl (t := .one) (p := false) rfl rfl (by simp)) (by same)
-  have h := h.to
-    { one := .writes false [false] (fun _ _ => false) [(false, 0)] [], two := .asks false [.make true [false]],
-      text := false, textMay := true, pageWord := .opened, textWord := .opened }
-    (.faults (t := .two) (p := false) (op := .load false 0 some) rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) (by same)
-  have h := h.to
-    { one := .writes false [false] (fun _ _ => false) [(false, 0)] [], two := .asks false [], text := false,
-      textMay := true, pageWord := .opened, textWord := .opened }
-    (.isThere (t := .two) rfl rfl (by simp [Said, S.state, world])) (by same)
-  exact ⟨_, _, h, rfl, .returns (t := Thread.two) (f := false) rfl rfl, by simp [set], rfl⟩
-
-/-- Whoever finds that somebody makes a page waits until it's there. A child of `fork` has the word, but nobody who makes the page:
-its thread waits for good, whatever anybody does. -/
-theorem without_ends : ∃ s, R (some .ends) s ∧ ∀ s', Run (world (some .ends)) prog s s' → s'.at_ .child = .waits false [false] 0 [] := by
-  have h := opened (some .ends)
-  have h := h.to
-    { one := .asks false [.make true [false]] }
-    (.faults (t := .one) (p := false) (op := .load false 0 some) rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) (by same)
-  have h := h.to
-    { one := .makes false [false] (fun _ => 0) 1 [], pageWord := .making }
-    (.begins (t := .one) (words := fun p => if p then .empty else .making) rfl rfl (by simp [Said, S.state, world])
-      (alone true false (by simp)) (by simp [S.state, world])) (by same)
-  have h := h.to
-    { one := .makes false [false] (fun _ => 0) 1 [], born := true, pageWord := .making, childWord := .making }
-    (.fork (t := .two) (c := true) (g := none) (words := fun p => if p then .empty else .making) rfl rfl ⟨rfl, rfl⟩
-      rfl (by simp)) (by same)
-  have h := h.to
-    { one := .makes false [false] (fun _ => 0) 1 [], child := .asks false [.make true [false]], born := true,
-      pageWord := .making, childWord := .making }
-    (.faults (t := .child) (p := false) (op := .load false 0 some) rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) (by same)
-  have h := h.to
-    { one := .makes false [false] (fun _ => 0) 1 [], child := .waits false [false] 0 [], born := true,
-      pageWord := .making, childWord := .making }
-    (.isMade (t := .child) rfl rfl (by simp [Said, S.state, world])) (by same)
-  exact ⟨_, h, fun s' r => (stays_there r rfl rfl (by simp [S.state])).1⟩
-
-/-- With all rules, though the file has other bytes for a while, and what was worked out of these stays in a table: the page is right. -/
-theorem with_all : ∃ s, R none s ∧ s.prog = some false := by
-  have h := opened none
-  have h := h.to
-    { one := .asks false [.make true [false]] }
-    (.faults (t := .one) (p := false) (op := .load false 0 some) rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) (by same)
-  have h := h.to
-    { one := .makes false [false] (fun _ => 0) 1 [], pageWord := .making }
-    (.begins (t := .one) (words := fun p => if p then .empty else .making) rfl rfl (by simp [Said, S.state, world])
-      (alone true false (by simp)) (by simp [S.state, world])) (by same)
-  have h := h.to
-    { one := .makes false [false] (fun _ => 0) 1 [], pageWord := .making, file := true, version := 1 }
-    (.changes (d := ()) (v := 1) (x := true) (by decide)) (by same)
-  have h := h.to
-    { one := .made false [false] (fun _ => 0) (fun _ _ => true) found 1 [], pageWord := .making, file := true,
-      version := 1, table := set (fun _ => true) 0 false }
-    (.makes (t := .one) (bytes := fun _ _ => true) (refs := found) (right := fun _ => false) rfl rfl
-      (fun _ _ e => absurd e (by simp [S.state])) (fun _ e => absurd e (by simp [S.state]))) (by same)
-  have h := h.to
-    { one := .made false [false] (fun _ => 0) (fun _ _ => true) found 1 [], pageWord := .making, version := 2,
-      table := set (fun _ => true) 0 false }
-    (.changes (d := ()) (v := 2) (x := false) (by decide)) (by same)
-  have h := h.to
-    { one := .makes false [false] (fun _ => 2) 0 [], pageWord := .making, version := 2,
-      table := set (fun _ => true) 0 false }
-    (.again (t := .one) (.inl rfl) rfl) (by same)
-  have h := h.to
-    { one := .made false [false] (fun _ => 2) (fun _ _ => false) found 0 [], pageWord := .making, version := 2,
-      table := set (set (fun _ => true) 0 false) 2 true }
-    (.makes (t := .one) (bytes := fun _ _ => false) (refs := found) (right := fun _ => true) rfl rfl
-      (fun _ _ _ => ⟨rfl, fun _ _ => rfl⟩) (fun _ _ => rfl)) (by same)
-  have h := h.to
-    { one := .compared false [false] (fun _ => 2) (fun _ _ => false) found 0 [], pageWord := .making, version := 2,
-      table := set (set (fun _ => true) 0 false) 2 true }
-    (.compares (t := .one) rfl rfl (fun _ _ _ => rfl)) (by same)
-  have h := h.to
-    { one := .asks false [.make false [true], .ready [false] (fun _ _ => false)], pageWord := .making,
-      version := 2, known := set (set (fun _ => false) 0 true) 2 true,
-      table := set (set (fun _ => true) 0 false) 2 true }
-    (.enters (t := .one) (known := fun _ => set (set (fun _ => false) 0 true) 2 true) rfl rfl (fun _ _ => rfl)
-      (learns (p := false) (by simp)) page_s) (by same)
-  have h := h.to
-    { one := .makes false [true] (fun _ => 2) 1 [.ready [false] (fun _ _ => false)], pageWord := .making,
-      version := 2, known := set (set (fun _ => false) 0 true) 2 true,
-      table := set (set (fun _ => true) 0 false) 2 true }
-    (.begins (t := .one) (words := fun p => if p then .empty else .making) rfl rfl (by simp [Said, S.state, world])
-      (alone false true (by simp)) (by simp [S.state, world])) (by same)
-  have h := h.to
-    { one := .made false [true] (fun _ => 2) (fun _ _ => false) found 1 [.ready [false] (fun _ _ => false)],
-      pageWord := .making, version := 2, known := set (set (fun _ => false) 0 true) 2 true,
-      table := set (set (set (fun _ => true) 0 false) 2 true) 2 true }
-    (.makes (t := .one) (bytes := fun _ _ => false) (refs := found) (right := fun _ => true) rfl rfl
-      (fun _ _ _ => ⟨rfl, fun _ _ => rfl⟩) (fun _ _ => rfl)) (by same)
-  have h := h.to
-    { one := .asks false [.ready [true] (fun _ _ => false), .ready [false] (fun _ _ => false)],
-      pageWord := .making, version := 2, known := set (set (fun _ => false) 0 true) 2 true,
-      table := set (set (set (fun _ => true) 0 false) 2 true) 2 true }
-    (.checks (t := .one) rfl rfl (by simp [S.state, world]) (by simp [S.state, world, set]) text_s) (by same)
-  have h := h.to
-    { one := .writes false [true] (fun _ _ => false) [(true, 0)] [.ready [false] (fun _ _ => false)],
-      pageWord := .making, version := 2, known := set (set (fun _ => false) 0 true) 2 true,
-      table := set (set (set (fun _ => true) 0 false) 2 true) 2 true }
-    (.goesOn (t := .one) (left := [(true, 0)]) rfl rfl (by simp) (by simp) rfl) (by same)
-  have h := h.to
-    { one := .writes false [true] (fun _ _ => false) [] [.ready [false] (fun _ _ => false)], text := false,
-      pageWord := .making, version := 2, known := set (set (fun _ => false) 0 true) 2 true,
-      table := set (set (set (fun _ => true) 0 false) 2 true) 2 true }
-    (.writes (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .opens false [true] [true] [.ready [false] (fun _ _ => false)], text := false, pageWord := .making,
-      version := 2, known := set (set (fun _ => false) 0 true) 2 true,
-      table := set (set (set (fun _ => true) 0 false) 2 true) 2 true }
-    (.written (t := .one) (left := [true]) rfl rfl (by simp) rfl) (by same)
-  have h := h.to
-    { one := .opens false [true] [] [.ready [false] (fun _ _ => false)], text := false, textMay := true,
-      pageWord := .making, version := 2, known := set (set (fun _ => false) 0 true) 2 true,
-      table := set (set (set (fun _ => true) 0 false) 2 true) 2 true }
-    (.opens (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .says false [true] [true] [.ready [false] (fun _ _ => false)], text := false, textMay := true,
-      pageWord := .making, version := 2, known := set (set (fun _ => false) 0 true) 2 true,
-      table := set (set (set (fun _ => true) 0 false) 2 true) 2 true }
-    (.opened (t := .one) (left := [true]) rfl rfl (by simp) rfl) (by same)
-  have h := h.to
-    { one := .says false [true] [] [.ready [false] (fun _ _ => false)], text := false, textMay := true,
-      pageWord := .making, textWord := .opened, version := 2, known := set (set (fun _ => false) 0 true) 2 true,
-      table := set (set (set (fun _ => true) 0 false) 2 true) 2 true }
-    (.says (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .asks false [.ready [false] (fun _ _ => false)], text := false, textMay := true, pageWord := .making,
-      textWord := .opened, version := 2, known := set (set (fun _ => false) 0 true) 2 true,
-      table := set (set (set (fun _ => true) 0 false) 2 true) 2 true }
-    (.said (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .writes false [false] (fun _ _ => false) [(false, 0)] [], text := false, textMay := true,
-      pageWord := .making, textWord := .opened, version := 2, known := set (set (fun _ => false) 0 true) 2 true,
-      table := set (set (set (fun _ => true) 0 false) 2 true) 2 true }
-    (.goesOn (t := .one) (left := [(false, 0)]) rfl rfl (by simp) (by simp) rfl) (by same)
-  have h := h.to
-    { one := .writes false [false] (fun _ _ => false) [] [], page := false, text := false, textMay := true,
-      pageWord := .making, textWord := .opened, version := 2, known := set (set (fun _ => false) 0 true) 2 true,
-      table := set (set (set (fun _ => true) 0 false) 2 true) 2 true }
-    (.writes (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .opens false [false] [false] [], page := false, text := false, textMay := true, pageWord := .making,
-      textWord := .opened, version := 2, known := set (set (fun _ => false) 0 true) 2 true,
-      table := set (set (set (fun _ => true) 0 false) 2 true) 2 true }
-    (.written (t := .one) (left := [false]) rfl rfl (by simp) rfl) (by same)
-  have h := h.to
-    { one := .opens false [false] [] [], page := false, text := false, pageMay := true, textMay := true,
-      pageWord := .making, textWord := .opened, version := 2, known := set (set (fun _ => false) 0 true) 2 true,
-      table := set (set (set (fun _ => true) 0 false) 2 true) 2 true }
-    (.opens (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .says false [false] [false] [], page := false, text := false, pageMay := true, textMay := true,
-      pageWord := .making, textWord := .opened, version := 2, known := set (set (fun _ => false) 0 true) 2 true,
-      table := set (set (set (fun _ => true) 0 false) 2 true) 2 true }
-    (.opened (t := .one) (left := [false]) rfl rfl (by simp) rfl) (by same)
-  have h := h.to
-    { one := .says false [false] [] [], page := false, text := false, pageMay := true, textMay := true,
-      pageWord := .opened, textWord := .opened, version := 2, known := set (set (fun _ => false) 0 true) 2 true,
-      table := set (set (set (fun _ => true) 0 false) 2 true) 2 true }
-    (.says (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { one := .asks false [], page := false, text := false, pageMay := true, textMay := true, pageWord := .opened,
-      textWord := .opened, version := 2, known := set (set (fun _ => false) 0 true) 2 true,
-      table := set (set (set (fun _ => true) 0 false) 2 true) 2 true }
-    (.said (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { page := false, text := false, pageMay := true, textMay := true, pageWord := .opened, textWord := .opened,
-      version := 2, known := set (set (fun _ => false) 0 true) 2 true,
-      table := set (set (set (fun _ => true) 0 false) 2 true) 2 true }
-    (.returns (t := .one) rfl rfl) (by same)
-  have h := h.to
-    { last := some false, page := false, text := false, pageMay := true, textMay := true, pageWord := .opened,
-      textWord := .opened, version := 2, known := set (set (fun _ => false) 0 true) 2 true,
-      table := set (set (set (fun _ => true) 0 false) 2 true) 2 true }
-    (.load (t := .one) (p := false) (i := 0) (next := some) rfl rfl ⟨rfl, rfl⟩ rfl) (by same)
-  exact ⟨_, h, rfl⟩
-
-/-- All that the theorems ask for at the start can be so at once: it is in this very world, with all rules. -/
-example : Start (world none) start where
-  rules := rfl
-  fits := ⟨by decide, fun p => by cases p <;> decide, fun _ _ _ => rfl, fun p p' h x => by cases p <;> simp_all [World.texts, world, found]⟩
-  at_ _ := rfl
-  has _ _ := rfl
-  may _ _ := rfl
-  word _ _ := rfl
-  known _ _ _ := rfl
-  table _ _ _ := rfl
-
-end Controls
-
-section
-variable {w : World T P Pack Page F B size} {prog : Program T P Pack Page B G size} {s s' : State T P Pack Page F B G size}
-
 /-- A byte that's right stays so: whoever still writes there writes that byte. -/
-theorem Good.keeps (g : Good w s) (st : Step w prog s who s') (h : s.mem p i = w.right p i) : s'.mem p i = w.right p i := by
+theorem Good.keeps (g : Good w s) (st : Step w prog s t s') (h : s.mem p i = w.right p i) : s'.mem p i = w.right p i := by
   have rules (r : Rule) : w.broken ≠ some r := by simp [g.rules]
   cases st with
-  | writesThere r | waitsOn r | opensSooner r | saysSooner r => exact absurd r (rules _)
-  | @writes t f b bytes p' i' left rest a l =>
+  | writesThere r | waitsOn r | opensSooner r | saysSooner r | returnsSooner r => exact absurd r (rules _)
+  | @writes f b bytes p' i' left rest a l =>
     have fn := g.fine t
     simp only [a, Fine] at fn
     show set s.mem p' _ p i = _
@@ -2951,19 +1330,364 @@ theorem never_changes (g : Good w s) (r : Run w prog s s') (h : s.may q p = true
 
 end
 
+end Machine
+
+/-! ## Without any one of the rules it's false -/
+
+namespace Controls
+
+inductive Thread where
+  | one | two
+  /-- That of the second process, which the first one makes. -/
+  | child
+deriving DecidableEq
+
+/-- The page (`false`) points to a text on another one (`true`). -/
+def found : Bool → List Bool := fun p => if p then [] else [true]
+
+/-- A pack with these two pages. A page is one byte, and has to be `false`. -/
+def world (r : Option Rule) : World Thread Bool Unit Bool Bool 1 where
+  proc t := t = .child
+  packOf _ := ()
+  right _ _ := false
+  objects p := !p
+  texts := found
+  looks := 0
+  large := 1
+  refs := 1
+  broken := r
+
+/-- A program that has the last byte that it got: from the page, or from the system, which read the text. (`true`: another byte
+than there has to be, or none.) -/
+def prog : Program Thread Bool Unit Bool Bool (Option Bool) 1 := fun _ g => fun
+  | .opens _ g' => g' = g
+  | .load p _ next => p = false ∧ next = some
+  | .system p _ next => p = true ∧ next = fun b => some (b.getD true)
+  | .store p _ => p = false
+  | .fork c g' => c = true ∧ g' = g
+  | _ => False
+
+abbrev States := State Thread Bool Unit Bool Bool (Option Bool) 1
+
+/-- The second process isn't there yet. Where the pages will be is something else than what they have to hold. -/
+def start : States where
+  prog := none
+  life q := if q then .unborn else .runs
+  has _ _ := false
+  mem _ _ := true
+  may _ _ := false
+  word _ _ := .empty
+  at_ _ := .program
+  told _ := none
+
+/-- Where every page was there from the start the program never gets `true`. -/
+theorem at_once {s s' : Seen Bool Unit (Option Bool)} (h : AtOnce.Run (world r) prog s s') (b : s.prog ≠ some true) : s'.prog ≠ some true := by
+  induction h with
+  | refl => exact b
+  | step _ st ih => cases st with
+    | other _ h => exact h.elim
+    | opensPack _ h => exact (show _ = _ from h) ▸ ih
+    | fork _ h _ => exact (show _ ∧ _ from h).2 ▸ ih
+    | load _ h _ | system _ h _ => obtain ⟨_, rfl⟩ := (show _ ∧ _ from h); simp [world]
+    | store _ _ => exact ih
+
+abbrev R (r : Option Rule) := Run (world r) prog start
+
+/-- What there is of a state: the last byte, each thread, what the page and the text hold, whether the first process can read them,
+their words, and of which page the first two threads were told last. -/
+structure S where
+  last : Option Bool := none
+  one : At Bool Bool 1 := .program
+  two : At Bool Bool 1 := .program
+  child : At Bool Bool 1 := .program
+  born : Bool := false
+  page : Bool := true
+  text : Bool := true
+  pageMay : Bool := false
+  textMay : Bool := false
+  pageWord : Word := .empty
+  textWord : Word := .empty
+  /-- The page's in the second process. -/
+  childWord : Word := .empty
+  toldOne : Option Bool := none
+  toldTwo : Option Bool := none
+
+def S.state (x : S) : States where
+  prog := x.last
+  life q := if q then if x.born then .runs else .unborn else .runs
+  has q _ := !q || x.born
+  mem p _ := if p then x.text else x.page
+  may q p := !q && if p then x.textMay else x.pageMay
+  word q p := if q then if p then .empty else x.childWord else if p then x.textWord else x.pageWord
+  at_ | .one => x.one | .two => x.two | .child => x.child
+  told | .one => x.toldOne | .two => x.toldTwo | .child => none
+
+theorem ext {a b : States} (prog : a.prog = b.prog) (life : ∀ q, a.life q = b.life q) (has : ∀ q d, a.has q d = b.has q d)
+    (mem : ∀ p i, a.mem p i = b.mem p i) (may : ∀ q p, a.may q p = b.may q p) (word : ∀ q p, a.word q p = b.word q p)
+    (at_ : ∀ t, a.at_ t = b.at_ t) (told : ∀ t, a.told t = b.told t) : a = b := by
+  cases a; cases b
+  simp only [State.mk.injEq]
+  exact ⟨prog, funext life, funext fun q => funext (has q), funext fun p => funext (mem p), funext fun q => funext (may q),
+    funext fun q => funext (word q), funext at_, funext told⟩
+
+/-- A step from a state to another one. -/
+theorem _root_.PagesMadeWhenRead.Run.to {r} {x : States} (h : R r x) (y : S) {t s'} (st : Step (world r) prog x t s') (e : s' = y.state) : R r y.state :=
+  e ▸ .step h st
+
+macro "same" : tactic => `(tactic|
+  apply ext <;> (try simp only [S.state, start, set, world, Bool.forall_bool, forall_const]) <;> first
+    | rfl
+    | (intro t; cases t <;> rfl)
+    | simp [set])
+
+/-- The first process opens the pack. -/
+theorem opened (r) : R r (S.state {}) :=
+  (.refl : R r start).to {} (.opensPack (t := .one) (d := ()) (g := none) rfl rfl rfl) (by same)
+
+theorem alone {r} (m p : Bool) (h : m = false → p = true) : (world r).wider m [p] [p] :=
+  ⟨fun _ h => h, fun x hx => ⟨x, hx, rfl⟩, Nat.le_refl 1, by cases p <;> simp [world, found], fun e q hq => by simp
+      [List.mem_singleton.mp hq, h e, world, found]⟩
+
+/-- The page's text, -/
+theorem page_s {r may} : TextsOf (world r) may [false] [[true]] :=
+  ⟨fun _ => by simp [world, found], by simp [world], by simp [world, found], by simp [world], by simp [world, found]⟩
+/-- and the text's. -/
+theorem text_s {r may} : TextsOf (world r) may [true] [] :=
+  ⟨fun _ => by simp [world, found], by simp, by simp, by simp, by simp⟩
+theorem not_asked {may} : TextsOf (world (some .texts)) may [false] [] :=
+  ⟨fun h => absurd rfl h, by simp, by simp, by simp, by simp⟩
+
+/-- A thread was stopped at the page. It has made it, with the byte `x`, and the text is there. -/
+theorem nearly {r} (x : Bool) (h : r ≠ some .same → x = false) :
+    R r (S.state { one := .asks false [.ready [false] fun _ _ => x], text := false, textMay := true, pageWord := .making, textWord := .opened }) := by
+  have right : (world r).broken ≠ some .same → ∀ p ∈ [false], (fun (_ : Bool) (_ : Fin 1) => x) p = (world r).right p := fun n p _ => funext fun _ => h n
+  exact (opened r)
+    |>.to { one := .asks false [.make true [false]] }
+      (.faults (t := .one) (p := false) (op := .load false 0 some) rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl (.inl rfl) (.inl nofun)) (by same)
+    |>.to { one := .makes false [false] [], pageWord := .making }
+      (.begins (t := .one) (words := fun p => if p then .empty else .making) rfl rfl (by simp [Said, S.state, world])
+        (alone true false (by simp)) (by simp [S.state, world])) (by same)
+    |>.to { one := .asks false [.make false [true], .ready [false] fun _ _ => x], pageWord := .making }
+      (.makes (t := .one) (bytes := fun _ _ => x) rfl rfl right page_s) (by same)
+    |>.to { one := .makes false [true] [.ready [false] fun _ _ => x], pageWord := .making }
+      (.begins (t := .one) (words := fun p => if p then .empty else .making) rfl rfl (by simp [Said, S.state, world])
+        (alone false true (by simp)) (by simp [S.state, world])) (by same)
+    |>.to { one := .asks false [.ready [true] fun _ _ => false, .ready [false] fun _ _ => x], pageWord := .making }
+      (.makes (t := .one) (bytes := fun _ _ => false) rfl rfl (fun _ _ _ => rfl) text_s) (by same)
+    |>.to { one := .writes false [true] (fun _ _ => false) [(true, 0)] [.ready [false] fun _ _ => x], pageWord := .making }
+      (.goesOn (t := .one) (left := [(true, 0)]) rfl rfl (by simp) (by simp) rfl) (by same)
+    |>.to { one := .writes false [true] (fun _ _ => false) [] [.ready [false] fun _ _ => x], text := false, pageWord := .making }
+      (.writes (t := .one) rfl rfl) (by same)
+    |>.to { one := .opens false [true] [true] [.ready [false] fun _ _ => x], text := false, pageWord := .making }
+      (.written (t := .one) (left := [true]) rfl rfl (by simp) rfl) (by same)
+    |>.to { one := .opens false [true] [] [.ready [false] fun _ _ => x], text := false, textMay := true, pageWord := .making }
+      (.opens (t := .one) rfl rfl) (by same)
+    |>.to { one := .says false [true] [true] [.ready [false] fun _ _ => x], text := false, textMay := true, pageWord := .making }
+      (.opened (t := .one) (left := [true]) rfl rfl (by simp) rfl) (by same)
+    |>.to { one := .says false [true] [] [.ready [false] fun _ _ => x], text := false, textMay := true, pageWord := .making, textWord := .opened }
+      (.says (t := .one) rfl rfl) (by same)
+    |>.to _ (.said (t := .one) rfl rfl) (by same)
+
+/-- And it's back: the page is there, too. -/
+theorem there {r} (x : Bool) (h : r ≠ some .same → x = false) :
+    R r (S.state { page := x, text := false, pageMay := true, textMay := true, pageWord := .opened, textWord := .opened, toldOne := some false }) :=
+  (nearly x h)
+    |>.to { one := .writes false [false] (fun _ _ => x) [(false, 0)] [], text := false, textMay := true, pageWord := .making, textWord := .opened }
+      (.goesOn (t := .one) (left := [(false, 0)]) rfl rfl (by simp) (by simp) rfl) (by same)
+    |>.to { one := .writes false [false] (fun _ _ => x) [] [], page := x, text := false, textMay := true, pageWord := .making, textWord := .opened }
+      (.writes (t := .one) rfl rfl) (by same)
+    |>.to { one := .opens false [false] [false] [], page := x, text := false, textMay := true, pageWord := .making, textWord := .opened }
+      (.written (t := .one) (left := [false]) rfl rfl (by simp) rfl) (by same)
+    |>.to { one := .opens false [false] [] [], page := x, text := false, pageMay := true, textMay := true, pageWord := .making, textWord := .opened }
+      (.opens (t := .one) rfl rfl) (by same)
+    |>.to { one := .says false [false] [false] [], page := x, text := false, pageMay := true, textMay := true, pageWord := .making, textWord := .opened }
+      (.opened (t := .one) (left := [false]) rfl rfl (by simp) rfl) (by same)
+    |>.to { one := .says false [false] [] [], page := x, text := false, pageMay := true, textMay := true, pageWord := .opened, textWord := .opened }
+      (.says (t := .one) rfl rfl) (by same)
+    |>.to { one := .asks false [], page := x, text := false, pageMay := true, textMay := true, pageWord := .opened, textWord := .opened }
+      (.said (t := .one) rfl rfl) (by same)
+    |>.to _ (.returns (t := .one) rfl rfl) (by same)
+
+/-- What the first thread finds on the page then. -/
+theorem reads {r} {y : Bool}
+    (h : R r (S.state { page := y, text := false, pageMay := true, textMay := true, pageWord := .opened, textWord := .opened, toldOne := some false })) :
+    ∃ s, R r s ∧ s.prog = some y :=
+  ⟨_, .step h (.load (t := .one) (p := false) (i := 0) (next := some) rfl rfl ⟨rfl, rfl⟩ rfl), rfl⟩
+
+/-- With all rules the page is right. -/
+theorem with_all : ∃ s, R none s ∧ s.prog = some false := reads (there false fun _ => rfl)
+
+/-- Something of the one that makes it goes into the page. -/
+theorem without_same : ∃ s, R (some .same) s ∧ s.prog = some true := reads (there true fun h => absurd rfl h)
+
+/-- A page can be written. -/
+theorem without_closed : ∃ s, R (some .closed) s ∧ s.prog = some true :=
+  reads (y := true) ((there (r := some .closed) false fun _ => rfl).to _
+    (.writesThere rfl (t := .two) (p := false) (i := 0) (x := true) rfl rfl rfl rfl) (by same))
+
+/-- The page can be read before it has its bytes: another thread reads what was there. -/
+theorem without_whole : ∃ s, R (some .whole) s ∧ s.prog = some true := by
+  have h := nearly (r := some .whole) false fun _ => rfl
+  have h := h.to { one := .writes false [false] (fun _ _ => false) [(false, 0)] [], text := false, textMay := true, pageWord := .making, textWord := .opened }
+    (.goesOn (t := .one) (left := [(false, 0)]) rfl rfl (by simp) (by simp) rfl) (by same)
+  have h := h.to
+    { one := .writes false [false] (fun _ _ => false) [(false, 0)] [], text := false, pageMay := true, textMay := true, pageWord := .making, textWord := .opened }
+    (.opensSooner rfl (t := .one) (p := false) rfl rfl (by simp)) (by same)
+  exact ⟨_, .step h (.load (t := .two) (p := false) (i := 0) (next := some) rfl rfl ⟨rfl, rfl⟩ rfl), rfl⟩
+
+/-- The text is not made before the page that points to it: the system finds a bad address. -/
+theorem without_texts : ∃ s, R (some .texts) s ∧ s.prog = some true := by
+  have h := (opened (some .texts))
+    |>.to { one := .asks false [.make true [false]] }
+      (.faults (t := .one) (p := false) (op := .load false 0 some) rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl (.inl rfl) (.inl nofun)) (by same)
+    |>.to { one := .makes false [false] [], pageWord := .making }
+      (.begins (t := .one) (words := fun p => if p then .empty else .making) rfl rfl (by simp [Said, S.state, world])
+        (alone true false (by simp)) (by simp [S.state, world])) (by same)
+    |>.to { one := .asks false [.ready [false] fun _ _ => false], pageWord := .making }
+      (.makes (t := .one) (bytes := fun _ _ => false) rfl rfl (fun _ _ _ => rfl) not_asked) (by same)
+    |>.to { one := .writes false [false] (fun _ _ => false) [(false, 0)] [], pageWord := .making }
+      (.goesOn (t := .one) (left := [(false, 0)]) rfl rfl (by simp) (by simp) rfl) (by same)
+    |>.to { one := .writes false [false] (fun _ _ => false) [] [], page := false, pageWord := .making } (.writes (t := .one) rfl rfl) (by same)
+    |>.to { one := .opens false [false] [false] [], page := false, pageWord := .making }
+      (.written (t := .one) (left := [false]) rfl rfl (by simp) rfl) (by same)
+    |>.to { one := .opens false [false] [] [], page := false, pageMay := true, pageWord := .making } (.opens (t := .one) rfl rfl) (by same)
+  exact ⟨_, .step h (.system (t := .two) (p := true) (p₀ := false) (i := 0) (next := fun b => some (b.getD true)) rfl rfl ⟨rfl, rfl⟩ (by decide) rfl), rfl⟩
+
+/-- The word says that the page can be read before it can: another thread goes back to where it was stopped, and can't read there. -/
+theorem without_word : ∃ s s' : States, R (some .word) s ∧ (s.at_ .two).for? = some false ∧ Step (world (some .word)) prog s .two s' ∧
+    s'.at_ .two = .program ∧ s'.may false false = false := by
+  have h := (nearly (r := some .word) false fun _ => rfl)
+    |>.to { one := .writes false [false] (fun _ _ => false) [(false, 0)] [], text := false, textMay := true, pageWord := .making, textWord := .opened }
+      (.goesOn (t := .one) (left := [(false, 0)]) rfl rfl (by simp) (by simp) rfl) (by same)
+    |>.to { one := .writes false [false] (fun _ _ => false) [(false, 0)] [], text := false, textMay := true, pageWord := .opened, textWord := .opened }
+      (.saysSooner rfl (t := .one) (p := false) rfl rfl (by simp)) (by same)
+    |>.to
+      { one := .writes false [false] (fun _ _ => false) [(false, 0)] [], two := .asks false [.make true [false]], text := false, textMay := true,
+        pageWord := .opened, textWord := .opened }
+      (.faults (t := .two) (p := false) (op := .load false 0 some) rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl (.inl rfl) (.inl nofun)) (by same)
+    |>.to
+      { one := .writes false [false] (fun _ _ => false) [(false, 0)] [], two := .asks false [], text := false, textMay := true,
+        pageWord := .opened, textWord := .opened }
+      (.isThere (t := .two) rfl rfl (by simp [Said, S.state, world])) (by same)
+  exact ⟨_, _, h, rfl, .returns (t := Thread.two) (f := false) rfl rfl, by simp [set], rfl⟩
+
+/-- Nobody is there in the child, so nobody changes what its thread waits for. -/
+theorem stays_there {s s' : States} (h : Run (world (some .ends)) prog s s') : s.at_ .child = .waits false [false] 0 [] →
+    s.word true false = .making → s.life true ≠ .unborn →
+    s'.at_ .child = .waits false [false] 0 [] ∧ s'.word true false = .making ∧ s'.life true ≠ .unborn := by
+  induction h with
+  | refl => exact fun a m o => ⟨a, m, o⟩
+  | @step b c t _ st ih =>
+    intro a m o
+    obtain ⟨a, m, o⟩ := ih a m o
+    by_cases ht : t = .child
+    · subst ht
+      cases st <;> simp_all [world, Said]
+    · have p : true ≠ (world (some .ends)).proc t := by cases t <;> simp_all [world]
+      cases st
+      case fork =>
+        rename_i c _ _ _ _ _ h n _ _
+        have : c = true := (show _ ∧ _ from h).1
+        exact absurd (this ▸ n) o
+      all_goals first
+        | exact ⟨a, m, o⟩
+        | (simp only [set_other _ _ p, set_other _ _ (Ne.symm ht)]; exact ⟨a, m, o⟩)
+
+/-- Whoever finds that somebody makes a page waits until it's there. A child of `fork` has the word, but nobody who makes the page:
+its thread waits for good, whatever anybody does. -/
+theorem without_ends : ∃ s, R (some .ends) s ∧ ∀ s', Run (world (some .ends)) prog s s' → s'.at_ .child = .waits false [false] 0 [] := by
+  have h := (opened (some .ends))
+    |>.to { one := .asks false [.make true [false]] }
+      (.faults (t := .one) (p := false) (op := .load false 0 some) rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl (.inl rfl) (.inl nofun)) (by same)
+    |>.to { one := .makes false [false] [], pageWord := .making }
+      (.begins (t := .one) (words := fun p => if p then .empty else .making) rfl rfl (by simp [Said, S.state, world])
+        (alone true false (by simp)) (by simp [S.state, world])) (by same)
+    |>.to { one := .makes false [false] [], born := true, pageWord := .making, childWord := .making }
+      (.fork (t := .two) (c := true) (g := none) (words := fun p => if p then .empty else .making) (told := fun _ => none) rfl rfl ⟨rfl, rfl⟩
+        rfl (by simp) (fun t => by cases t <;> simp [world, S.state])) (by same)
+    |>.to { one := .makes false [false] [], child := .asks false [.make true [false]], born := true, pageWord := .making, childWord := .making }
+      (.faults (t := .child) (p := false) (op := .load false 0 some) rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl (.inl rfl) (.inl nofun)) (by same)
+    |>.to { one := .makes false [false] [], child := .waits false [false] 0 [], born := true, pageWord := .making, childWord := .making }
+      (.isMade (t := .child) rfl rfl (by simp [Said, S.state, world])) (by same)
+  exact ⟨_, h, fun s' r => (stays_there r rfl rfl (by simp [S.state])).1⟩
+
+/-- A thread is told of the page before it's made. It comes back to it, and though it only reads there it's refused: the process ends. -/
+theorem without_told : ∃ s s' : States, R (some .told) s ∧ s.prog = none ∧ prog .one s.prog (.load false 0 some) ∧
+    Step (world (some .told)) prog s .one s' ∧ s'.life false = .stored := by
+  have h := (opened (some .told))
+    |>.to { one := .asks false [.make true [false]] }
+      (.faults (t := .one) (p := false) (op := .load false 0 some) rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl (.inl rfl) (.inl nofun)) (by same)
+    |>.to { toldOne := some false } (.returnsSooner rfl (t := .one) (f := false) rfl rfl) (by same)
+  have st := Step.refused (w := world (some .told)) (prog := prog) (s := S.state { toldOne := some false }) (t := .one) (p := false) (op := .load false 0 some)
+    rfl rfl ⟨rfl, rfl⟩ rfl rfl (.inl rfl) rfl (by simp [world])
+  exact ⟨_, _, h, rfl, ⟨rfl, rfl⟩, st, by simp [set, world]⟩
+
+/-- A thread is answered as often as it's stopped at a page. One that stores there is never refused, whatever anybody does and however often it tries. -/
+theorem without_once : ∃ s, R (some .once) s ∧ ∀ s', Run (world (some .once)) prog s s' → ∀ q, s'.life q ≠ .stored := by
+  refine ⟨_, opened _, fun s' r => ?_⟩
+  suffices (∀ q, s'.life q ≠ .unborn → s'.has q () = true) ∧ ∀ q, s'.life q ≠ .stored from this.2
+  induction r with
+  | refl => exact ⟨fun q => by cases q <;> simp [S.state], fun q => by cases q <;> simp [S.state]⟩
+  | @step b c t _ st ih =>
+    obtain ⟨h, n⟩ := ih
+    have mine (l : b.life ((world (some .once)).proc t) = .runs) : b.has ((world (some .once)).proc t) () = true := h _ (by simp [l])
+    cases st with
+    | refused _ _ _ _ _ _ _ r => exact absurd rfl r
+    | strays _ l o h' =>
+      have p : _ = false := o
+      exact h'.elim (fun h' => absurd (mine l) (by simp [show b.has _ () = false from h'])) fun h' => by rw [p] at h'; cases h'
+    | @opensPack d _ _ _ _ =>
+      refine ⟨fun q u => ?_, n⟩
+      show set b.has _ (set _ d true) q () = true
+      by_cases e : q = (world (some .once)).proc t
+      · rw [e, set_same]; exact set_same ..
+      · rw [set_other _ _ e]; exact h q u
+    | @fork c _ _ _ _ l _ _ _ _ =>
+      refine ⟨fun q (u : set b.life c Life.runs q ≠ _) => ?_, fun q => ?_⟩
+      · show set b.has c _ q () = true
+        by_cases e : q = c
+        · rw [e, set_same]; exact mine l
+        · rw [set_other _ _ e] at u ⊢; exact h q u
+      · show set b.life c Life.runs q ≠ _
+        by_cases e : q = c
+        · rw [e, set_same]; simp
+        · rw [set_other _ _ e]; exact n q
+    | fails _ l =>
+      refine ⟨fun q (u : set b.life _ Life.gaveUp q ≠ _) => ?_, fun q => ?_⟩
+      · by_cases e : q = (world (some .once)).proc t
+        · rw [e]; exact mine l
+        · rw [set_other _ _ e] at u; exact h q u
+      · show set b.life _ Life.gaveUp q ≠ _
+        by_cases e : q = (world (some .once)).proc t
+        · rw [e, set_same]; simp
+        · rw [set_other _ _ e]; exact n q
+    | _ => exact ⟨h, n⟩
+
+/-- All that the theorems ask for at the start can be so at once: it is in this very world, with all rules. -/
+example : Start (world none) start where
+  rules := rfl
+  fits := ⟨by decide, fun p => by cases p <;> decide, fun _ _ _ => rfl, fun p p' h => by cases p <;> simp_all [world, found]⟩
+  at_ _ := rfl
+  has _ _ := rfl
+  may _ _ := rfl
+  word _ _ := rfl
+  told _ := rfl
+
+end Controls
+
 /-! ## What's worked out once and kept -/
 
 namespace Known
 
-/-- What one table has (`State.table` says for which version of the file): the hash words of a pack's expressions, or of its names, by their
-number, and a bit beside each that says that it's there. -/
+/-- What one table has, one of a region's three: the hashes of its names, or the words `data` of its levels or of its expressions, by their number, and a bit beside each
+that says that it's there. -/
 structure Words (E W : Type) where
   word : E → W
   there : E → Bool
 
 variable {E W : Type} [DecidableEq E]
 
-/-- `right`: the word that an expression has. Whoever writes one has worked it out, of the expression's row and of its parts' words. The bit is set
+/-- `right`: the word that a row has. Whoever writes one has worked it out, of the row and of its parts' words. The bit is set
 after the word (`Release`), and whoever finds it set sees the word (`Acquire`). -/
 inductive Step (right : E → W) (s : Words E W) : Words E W → Prop where
   | puts {e} : Step right s { s with word := set s.word e (right e) }
@@ -2993,13 +1717,21 @@ end Known
 
 namespace Layout
 
-/-- A stretch of the range: things of one kind, one after the other. The `i`-th of `n` begins `at_ i` bytes after the stretch does and is
-`len i` long, and the stretch is `long`. -/
+/-- `next_multiple_of`: `x` rounded up to a multiple of `r`. -/
+def up (r x : Nat) : Nat := (x + r - 1) / r * r
+theorem le_up (h : 0 < r) (x : Nat) : x ≤ up r x := by
+  have := Nat.lt_div_mul_add h (a := x + r - 1); simp only [up]; omega
+theorem up_mod (r x : Nat) : up r x % r = 0 := Nat.mul_mod_left ..
+
+/-- A stretch of a region: things of one kind, one after the other. It begins at a multiple of `begin`. The `i`-th of `n` begins `at_ i` bytes after the stretch does and
+is `len i` long, and the stretch is `long`. -/
 structure Stretch where
+  begin : Nat
   n : Nat
   at_ : Nat → Nat
   len : Nat → Nat
   long : Nat
+  pos : 0 < begin
   next : ∀ i, i + 1 < n → at_ i + len i ≤ at_ (i + 1)
   last : ∀ i, i < n → at_ i + len i ≤ long
 
@@ -3013,28 +1745,31 @@ theorem Stretch.before (s : Stretch) (ij : i < j) (jn : j < s.n) : s.at_ i + s.l
     · have : i = j := by omega
       subst this; exact s.next i jn
 
-/-- `each` bytes for each: names, levels, expressions (with the literal and the number that one is), the digits of a number that needs
-more room, the cells of lists. -/
+/-- `each` bytes for each: names, levels, the cells of lists, and expressions (with the literal that one is). -/
 def fixed (each n : Nat) (len : Nat → Nat) (h : ∀ i, len i ≤ each) : Stretch where
+  begin := 8
   n := n
   at_ i := each * i
   len := len
   long := each * n
+  pos := by decide
   next i _ := by have := h i; show each * i + _ ≤ each * (i + 1); rw [Nat.mul_succ]; omega
   last i hi := by
     have := h i; have := Nat.mul_le_mul_left each (show i + 1 ≤ n from hi); rw [Nat.mul_succ] at this; omega
 
-/-- `words` of `plan.rs`: whole words of `x` bytes. -/
+/-- Whole words of `x` bytes (`string_at`). -/
 def words (x : Nat) : Nat := x / 8 * 8
 
-/-- The strings: 48 bytes for each, and their texts, which lie one after the other in the pack: `begins i` is where the `i`-th one begins there,
-and `begins n` where the last one ends (`Cuts::new` has seen to it that each begins at or after the one before). A string takes a header of 32
-bytes, its text and a NUL. -/
-def strings (n : Nat) (begins : Nat → Nat) (h : ∀ i, begins i ≤ begins (i + 1)) : Stretch where
+/-- The strings, from a page's start on: 48 bytes for each, and their texts, which lie one after the other in the pack: `begins i` is where the `i`-th one begins there,
+and `begins n` where the last one ends (`Cuts::new` has seen to it that each begins at or after the one before, or `proofs/rows-of-a-file` says so: `begins_go_up`). A
+string takes a header of 32 bytes, its text and a NUL. -/
+def strings (page : Nat) (hp : 0 < page) (n : Nat) (begins : Nat → Nat) (h : ∀ i, begins i ≤ begins (i + 1)) : Stretch where
+  begin := page
   n := n
   at_ i := 48 * i + words (begins i)
   len i := 32 + (begins (i + 1) - begins i) + 1
   long := 48 * n + words (begins n) + 8
+  pos := hp
   next i _ := by have := h i; simp only [words]; omega
   last i hi := by
     have := h i
@@ -3052,81 +1787,140 @@ def strings (n : Nat) (begins : Nat → Nat) (h : ∀ i, begins i ≤ begins (i 
 /-- With 32 bytes for a string instead of 48 two of them would overlap. -/
 example : ¬ 32 * 0 + words 0 + (32 + 8 + 1) ≤ 32 * 1 + words 8 := by decide
 
-/-- `next_multiple_of(LARGEST_PAGE)`: no page has things of two stretches, however large a processor's pages are. -/
-def rounded (x : Nat) : Nat := (x + 65535) / 65536 * 65536
-theorem le_rounded (x : Nat) : x ≤ rounded x := by simp only [rounded]; omega
+/-- Where the `k`-th stretch begins, the first one at `x` or behind it: each right behind the one before it, at a multiple of what it begins at. Behind the last one:
+where the region ends. -/
+def start : List Stretch → Nat → Nat → Nat
+  | s :: _, x, 0 => up s.begin x
+  | s :: l, x, k + 1 => start l (up 8 (up s.begin x + s.long)) k
+  | [], x, _ => x
 
-/-- Where the `k`-th stretch begins: each after the one before it. -/
-def start : List Stretch → Nat → Nat
-  | s :: l, k + 1 => rounded s.long + start l k
-  | _, _ => 0
+theorem le_start : ∀ (l : List Stretch) (x k : Nat), x ≤ start l x k
+  | [], _, _ => Nat.le_refl _
+  | s :: _, x, 0 => le_up s.pos x
+  | s :: l, x, k + 1 => by
+    have := le_start l (up 8 (up s.begin x + s.long)) k; have := le_up (r := 8) (by decide) (up s.begin x + s.long); have := le_up s.pos x
+    simp only [start]; omega
 
-/-- A thing of the range: its stretch, and its number there. -/
+/-- A thing of the region: its stretch, and its number there. -/
 abbrev Thing (l : List Stretch) := { r : Nat × Nat // ∃ s, l[r.1]? = some s ∧ r.2 < s.n }
 
 def Thing.stretch {l : List Stretch} (r : Thing l) : Option Stretch := l[r.1.1]?
-/-- Where it lies, and how long it is. -/
-def Thing.place {l : List Stretch} (r : Thing l) : Nat := start l r.1.1 + (r.stretch.elim 0 fun s => s.at_ r.1.2)
+/-- Where it lies in the region, and how long it is. -/
+def Thing.place {l : List Stretch} (r : Thing l) : Nat := start l 0 r.1.1 + (r.stretch.elim 0 fun s => s.at_ r.1.2)
 def Thing.long {l : List Stretch} (r : Thing l) : Nat := r.stretch.elim 0 fun s => s.len r.1.2
 
-theorem after : ∀ {l : List Stretch} {k k' : Nat} {s : Stretch}, l[k]? = some s → k < k' → k' < l.length → start l k + s.long ≤ start l k'
-  | s' :: l, 0, k' + 1, s, h, _, _ => by
+theorem after : ∀ {l : List Stretch} {x k k' : Nat} {s : Stretch}, l[k]? = some s → k < k' → start l x k + s.long ≤ start l x k'
+  | s' :: l, x, 0, k' + 1, s, h, _ => by
     simp only [List.getElem?_cons_zero, Option.some.injEq] at h; subst h
-    have := le_rounded s'.long; simp only [start]; omega
-  | s' :: l, k + 1, k' + 1, s, h, kk, hk' => by
-    simp only [List.getElem?_cons_succ] at h
-    have := after h (Nat.lt_of_succ_lt_succ kk) (Nat.lt_of_succ_lt_succ hk')
+    have := le_start l (up 8 (up s'.begin x + s'.long)) k'; have := le_up (r := 8) (by decide) (up s'.begin x + s'.long)
     simp only [start]; omega
+  | s' :: l, x, k + 1, k' + 1, s, h, kk => by
+    simp only [List.getElem?_cons_succ] at h
+    simp only [start]
+    exact after h (Nat.lt_of_succ_lt_succ kk)
 
-/-- **No two things of the range have a byte in common.** -/
+/-- **No two things of a region have a byte in common,** -/
 theorem apart {l : List Stretch} (r r' : Thing l) (ne : r ≠ r') : r.place + r.long ≤ r'.place ∨ r'.place + r'.long ≤ r.place := by
   obtain ⟨⟨k, i⟩, s, hk, hi⟩ := r
   obtain ⟨⟨k', i'⟩, s', hk', hi'⟩ := r'
   simp only at hk hk' hi hi'
   simp only [Thing.place, Thing.long, Thing.stretch, hk, hk', Option.elim]
   rcases Nat.lt_trichotomy k k' with lt | rfl | lt
-  · have := after hk lt (List.getElem?_eq_some_iff.mp hk').1; have := s.last i hi; left; omega
+  · have := after (x := 0) hk lt; have := s.last i hi; left; omega
   · rw [hk] at hk'; cases hk'
     have ne : i ≠ i' := fun e => ne (by subst e; rfl)
     rcases Nat.lt_or_ge i i' with lt | ge
     · have := s.before lt hi'; left; omega
     · have := s.before (show i' < i by omega) hi; right; omega
-  · have := after hk' lt (List.getElem?_eq_some_iff.mp hk).1; have := s'.last i' hi'; right; omega
+  · have := after (x := 0) hk' lt; have := s'.last i' hi'; right; omega
+
+/-- and all of them end before the region does. -/
+theorem ends {l : List Stretch} (r : Thing l) : r.place + r.long ≤ start l 0 l.length := by
+  obtain ⟨⟨k, i⟩, s, hk, hi⟩ := r
+  simp only at hk hi
+  simp only [Thing.place, Thing.long, Thing.stretch, hk, Option.elim]
+  have := after (x := 0) hk (List.getElem?_eq_some_iff.mp hk).1; have := s.last i hi; omega
+
+/-- **A page has texts or other things, and never both:** nothing that lies before the stretch `k` is on a page with anything of it, if that begins a page. So whoever finds
+which texts a page points to finds none for a page of texts (`World.Fits.last`). -/
+theorem texts_alone : ∀ {l : List Stretch} {z k : Nat} {s : Stretch}, l[k]? = some s → x < start l z k → start l z k ≤ y → x / s.begin < y / s.begin
+  | s' :: l, z, 0, s, h, hx, hy => by
+    simp only [List.getElem?_cons_zero, Option.some.injEq] at h; subst h
+    simp only [start] at hx hy
+    exact (Nat.div_lt_iff_lt_mul s'.pos).mpr (Nat.lt_of_lt_of_le hx (Nat.le_trans (by simp only [up]; exact Nat.le_refl _)
+      (Nat.mul_le_mul_right _ ((Nat.le_div_iff_mul_le s'.pos).mpr hy))))
+  | s' :: l, z, k + 1, s, h, hx, hy => texts_alone (l := l) (by simpa using h) hx hy
+
+/-! ### The numbers from 2^63 to 2^64
+
+A name can end with one, and a literal can be one. It's no scalar, and lies as far into the region's mirror (`Memory`) as the name or the expression lies into the region:
+32 bytes, no more than those take. -/
+
+/-- The stretch `s`, but of each thing something else, no longer than `each`. -/
+def Stretch.with (s : Stretch) (len : Nat → Nat) (h : ∀ i, len i ≤ s.len i) : Stretch :=
+  { s with len, next := fun i hi => by have := s.next i hi; have := h i; omega, last := fun i hi => by have := s.last i hi; have := h i; omega }
+
+/-- What lies in the mirror: of each thing `r` of a region what's `len r` long, no longer than the thing. -/
+def mirrored : List Stretch → (Nat → Nat → Nat) → List Stretch
+  | [], _ => []
+  | s :: l, len => s.with (fun i => min (len 0 i) (s.len i)) (fun _ => Nat.min_le_right ..) :: mirrored l fun k => len (k + 1)
+
+theorem mirrored_start : ∀ (l : List Stretch) (len : Nat → Nat → Nat) (x k : Nat), start (mirrored l len) x k = start l x k
+  | [], _, _, _ => rfl
+  | _ :: _, _, _, 0 => rfl
+  | s :: l, _, x, k + 1 => mirrored_start l _ (up 8 (up s.begin x + s.long)) k
+
+theorem mirrored_get : ∀ (l : List Stretch) (len : Nat → Nat → Nat) (k : Nat),
+    (mirrored l len)[k]? = (l[k]?).map fun s => s.with (fun i => min (len k i) (s.len i)) fun _ => Nat.min_le_right ..
+  | [], _, _ => by simp [mirrored]
+  | _ :: _, _, 0 => rfl
+  | s :: l, len, k + 1 => by simpa [mirrored] using mirrored_get l (fun k => len (k + 1)) k
+
+/-- **Each number lies as far into the mirror as its name or expression into the region, and no two of them have a byte in common** (`apart`, of `mirrored`). -/
+theorem numbers_lie_there {l : List Stretch} (len : Nat → Nat → Nat) (r : Thing l) :
+    ∃ r' : Thing (mirrored l len), r'.1 = r.1 ∧ r'.place = r.place ∧ (len r.1.1 r.1.2 ≤ r.long → r'.long = len r.1.1 r.1.2) := by
+  obtain ⟨⟨k, i⟩, s, hk, hi⟩ := r
+  have hk' : l[k]? = some s := hk
+  have e : (mirrored l len)[k]? = some (s.with (fun i => min (len k i) (s.len i)) fun _ => Nat.min_le_right ..) := by rw [mirrored_get, hk']; rfl
+  refine ⟨⟨(k, i), _, e, hi⟩, rfl, ?_, fun h => ?_⟩
+  · simp only [Thing.place, Thing.stretch, hk', e, Option.elim, mirrored_start]; rfl
+  · simp only [Thing.long, Thing.stretch, hk', e, Option.elim] at h ⊢
+    exact Nat.min_eq_left h
 
 /-! ### The pages that are made together -/
 
-/-- `Region::together` with the pages around `p`: `k` of them, from the multiple of `k` on that's at `p` or before it, as far as they're in the
-stretch
-from page `a` up to `b`. (One page alone: `k = 1`. How many it is may be another number each time: a page whose word says that somebody makes it,
-and that nobody opens, is made by whoever waits for it. The code leaves out those at both ends that can be read by then.) -/
-def block (a b k p : Nat) : Nat × Nat := (max (p / k * k) a, min (p / k * k + k) b)
+/-- `Region::together` with the pages around `p`: `k` of them, from the multiple of `k` on that's at `p` or before it, counted from where the part begins, and as far as
+they're in the part, from page `a` up to `b`: the region's objects, its texts, or what it has in the mirror. (One page alone: `k = 1`. How many it is may be another number
+each time, for it goes by what can be read there by then; and a page whose word says that somebody makes it, and that nobody opens, is made by whoever waits for it. The code leaves out those at both
+ends that can be read by then.) -/
+def block (a b k p : Nat) : Nat × Nat := (a + (p - a) / k * k, min (a + (p - a) / k * k + k) b)
 
 theorem block_has (h : 0 < k) (ha : a ≤ p) (hb : p < b) : (block a b k p).1 ≤ p ∧ p < (block a b k p).2 := by
-  have := Nat.div_mul_le_self p k; have := Nat.lt_div_mul_add h (a := p)
+  have := Nat.div_mul_le_self (p - a) k; have := Nat.lt_div_mul_add h (a := p - a)
   simp only [block]; omega
-/-- No page of another stretch is in it, and there are `k` at most. -/
+/-- No page of another part is in it, and there are `k` at most. -/
 theorem block_in : a ≤ (block a b k p).1 ∧ (block a b k p).2 ≤ b ∧ (block a b k p).2 ≤ (block a b k p).1 + k := by
   simp only [block]; omega
-/-- **Each page is in one alone:** whoever comes for another page of it makes the same ones. -/
+/-- **Each page is in one alone,** of so many: whoever comes for another page of it makes the same ones. -/
 theorem block_one (l : (block a b k p).1 ≤ q) (u : q < (block a b k p).2) : block a b k q = block a b k p := by
-  have e : q / k = p / k := by
+  have e : (q - a) / k = (p - a) / k := by
     simp only [block] at l u
     refine Nat.div_eq_of_lt_le (by omega) ?_
     rw [Nat.succ_mul]; omega
   simp only [block, e]
 
-/-- **`Region::finish` comes to every page of a stretch:** its threads take the numbers from `a / k` up to `b / k` rounded up, each once, and with the
-number `r` the pages from `r * k` to `(r + 1) * k`, as far as they're in the stretch. -/
-theorem finish_has_all (h : 0 < k) (ha : a ≤ p) (hb : p < b) :
-    ∃ r, a / k ≤ r ∧ r < (b + k - 1) / k ∧ max (r * k) a ≤ p ∧ p < min ((r + 1) * k) b := by
-  have l := Nat.div_mul_le_self p k; have u := Nat.lt_div_mul_add h (a := p)
-  refine ⟨p / k, Nat.div_le_div_right ha, ?_, by omega, ?_⟩
-  · refine (Nat.lt_div_iff_mul_lt h).mpr ?_
-    omega
-  · rw [Nat.succ_mul]; omega
+/-- **`Region::finish` comes to every page of a part:** its threads take the numbers up to the `b - a` pages' `k`-th part, rounded up, each once, and with the number `i`
+the pages from `a + i * k` on, `k` of them, as far as they're in the part. -/
+theorem finish_has_all (h : 0 < k) (ha : a ≤ p) (hb : p < b) : ∃ i, i < (b - a + k - 1) / k ∧ a + i * k ≤ p ∧ p < min (a + i * k + k) b := by
+  have l := Nat.div_mul_le_self (p - a) k; have u := Nat.lt_div_mul_add h (a := p - a)
+  refine ⟨(p - a) / k, ?_, by omega, by omega⟩
+  refine (Nat.lt_div_iff_mul_lt h).mpr ?_
+  omega
 
-/-- What's on the byte `x` of the range when the things `rows` have been written into zeros, one after the other, as far as they're on the page
-that's made (`Out::put`, `Out::bytes`). -/
+/-! ### What's on a page -/
+
+/-- What's on the byte `x` of the region when the things `rows` have been written into zeros, one after the other, as far as they're on the pages
+that are made (`Out::put`, `Out::text`). -/
 def written {l : List Stretch} (bytes : Thing l → Nat → B) (zero : B) (rows : List (Thing l)) (x : Nat) : B :=
   rows.foldl (fun b r => if r.place ≤ x ∧ x < r.place + r.long then bytes r (x - r.place) else b) zero
 
@@ -3149,7 +1943,7 @@ def page {l : List Stretch} (bytes : Thing l → Nat → B) (zero : B) (each : N
   written bytes zero (rows p) (p * each + i)
 
 /-- **Every object is whole, over however many pages it goes:** its byte `k` is on the page that has that address, whoever made that page and
-when, and whatever else is on it. -/
+when, and whatever else is on it. (Of the region's own objects, and of the numbers in its mirror: `mirrored`.) -/
 theorem object_is_whole {l : List Stretch} (bytes : Thing l → Nat → B) (zero : B) (each : Nat) (h : 0 < each)
     (rows : Nat → List (Thing l)) (all : ∀ p r, (∃ x, r.place ≤ x ∧ x < r.place + r.long ∧ x / each = p) → r ∈ rows p) (r : Thing l)
     (k : Nat) (hk : k < r.long) :
@@ -3157,6 +1951,288 @@ theorem object_is_whole {l : List Stretch} (bytes : Thing l → Nat → B) (zero
   show written _ _ _ (_ * each + (r.place + k) % each) = _
   rw [Nat.mul_comm, Nat.div_add_mod]
   exact written_there k hk (.inl (all _ r ⟨r.place + k, by omega, by omega, rfl⟩))
+
+/-! ### The one memory of all regions
+
+`H` bytes has each half of it, whole pages of `P` bytes. The first half has the regions, one right behind the other, as they were opened. The second half has each region's
+mirror, as far into it as the region lies into the first one; and from its end downwards a page for each region that nobody can ever read: where a name would be that no
+name is. -/
+
+/-- `Memory::take`: the regions so far, the first one first, each by where it begins and how long it is, and one more of `len` bytes. `none` where there's no room. -/
+def take (H P : Nat) (rs : List (Nat × Nat)) (len : Nat) : Option (List (Nat × Nat)) :=
+  let off := rs.getLast?.elim 0 fun r => r.1 + r.2
+  if off + len > H - (rs.length + 1) * P then none else some (rs ++ [(off, len)])
+
+/-- The regions that somebody has got, in whatever order they were asked for. (The code takes whole pages alone, and stops at anything else.) -/
+inductive Taken (H P : Nat) : List (Nat × Nat) → Prop where
+  | none : Taken H P []
+  | more {rs rs' : List (Nat × Nat)} {n : Nat} : Taken H P rs → 0 < n → P ∣ n → take H P rs n = some rs' → Taken H P rs'
+
+/-- What a place of the memory is: the region `i` has it, on this page, as its own or in the mirror; or it's on the page that nobody can ever read there. -/
+inductive Has (H P : Nat) (rs : List (Nat × Nat)) (off : Nat) : Nat → Option Nat → Prop where
+  | own {i r} : rs[i]? = some r → r.1 ≤ off → off < r.1 + r.2 → Has H P rs off i (some (off / P))
+  | mirror {i r} : rs[i]? = some r → H + r.1 ≤ off → off < H + r.1 + r.2 → Has H P rs off i (some (off / P))
+  | never {i} : i < rs.length → 2 * H - (i + 1) * P ≤ off → off < 2 * H - i * P → Has H P rs off i none
+
+/-- `Region::has`: whether the page is one of the region's or of these in the mirror. -/
+def has (H P : Nat) (r : Nat × Nat) (page : Nat) : Bool :=
+  (r.1 / P ≤ page && page < (r.1 + r.2) / P) || (r.1 / P + H / P ≤ page && page < (r.1 + r.2) / P + H / P)
+
+/-- `Memory::region_at`. (`partition_point` finds how many of the first ones begin at the place or before it: they lie one behind the other.) -/
+def regionAt (H P : Nat) (rs : List (Nat × Nat)) (off : Nat) : Option (Nat × Option Nat) :=
+  let fromEnd := (2 * H - 1 - off) / P
+  if fromEnd < rs.length then some (fromEnd, none)
+  else
+    let i := (rs.takeWhile fun r => decide (r.1 ≤ off % H)).length
+    if i = 0 then none else (rs[i - 1]?).bind fun r => if has H P r (off / P) then some (i - 1, some (off / P)) else none
+
+/-- What's so of all regions together. -/
+structure Lie (H P : Nat) (rs : List (Nat × Nat)) : Prop where
+  whole : ∀ {i : Nat} {r : Nat × Nat}, rs[i]? = some r → 0 < r.2 ∧ P ∣ r.1 ∧ P ∣ r.2
+  after : ∀ {i j : Nat} {r r' : Nat × Nat}, i < j → rs[i]? = some r → rs[j]? = some r' → r.1 + r.2 ≤ r'.1
+  /-- There's room behind each for the pages that nobody can ever read. -/
+  room : ∀ {i : Nat} {r : Nat × Nat}, rs[i]? = some r → r.1 + r.2 + rs.length * P ≤ H
+
+theorem Taken.lie (t : Taken H P rs) : Lie H P rs := by
+  induction t with
+  | none => exact ⟨by simp, by simp, by simp⟩
+  | @more rs rs' len t pos dvd h ih =>
+    simp only [take] at h
+    split at h
+    · cases h
+    · rename_i le
+      cases h
+      -- (where the last one ends)
+      have off : ∀ {i : Nat} {r : Nat × Nat}, rs[i]? = some r → r.1 + r.2 ≤ rs.getLast?.elim 0 fun r => r.1 + r.2 := fun {i r} h => by
+        have lt := (List.getElem?_eq_some_iff.mp h).1
+        cases e : rs.getLast? with
+        | none => rw [List.getLast?_eq_none_iff] at e; subst e; simp at h
+        | some last =>
+          rw [List.getLast?_eq_getElem?] at e
+          show _ ≤ last.1 + last.2
+          rcases Nat.lt_or_ge i (rs.length - 1) with l | l
+          · have := ih.after l h e; have := ih.whole e; omega
+          · have : i = rs.length - 1 := by omega
+            subst this; rw [h] at e; cases e; exact Nat.le_refl _
+      have dvd' : P ∣ rs.getLast?.elim 0 fun r => r.1 + r.2 := by
+        cases e : rs.getLast? with
+        | none => exact Nat.dvd_zero P
+        | some last =>
+          rw [List.getLast?_eq_getElem?] at e
+          exact Nat.dvd_add (ih.whole e).2.1 (ih.whole e).2.2
+      have new {i : Nat} {r : Nat × Nat} (h : (rs ++ [((rs.getLast?.elim 0 fun r => r.1 + r.2), len)])[i]? = some r) :
+          rs[i]? = some r ∨ i = rs.length ∧ r = ((rs.getLast?.elim 0 fun r => r.1 + r.2), len) := by
+        rcases Nat.lt_or_ge i rs.length with l | l
+        · rw [List.getElem?_append_left l] at h; exact .inl h
+        · rw [List.getElem?_append_right l] at h
+          obtain ⟨lt, e⟩ := List.getElem?_eq_some_iff.mp h
+          simp only [List.length_singleton] at lt
+          have : i = rs.length := by omega
+          subst this
+          simp at e
+          exact .inr ⟨rfl, e.symm⟩
+      refine ⟨fun h => ?_, fun ij h h' => ?_, fun h => ?_⟩
+      · rcases new h with h | ⟨_, rfl⟩
+        · exact ih.whole h
+        · exact ⟨pos, dvd', dvd⟩
+      · rcases new h' with h' | ⟨rfl, rfl⟩
+        · have := (List.getElem?_eq_some_iff.mp h').1
+          rcases new h with h | ⟨rfl, _⟩
+          · exact ih.after ij h h'
+          · omega
+        · rcases new h with h | ⟨rfl, _⟩
+          · exact off h
+          · omega
+      · simp only [List.length_append, List.length_singleton]
+        rcases new h with h | ⟨_, rfl⟩
+        · have := off h; omega
+        · show _ + len + _ ≤ H; omega
+
+/-- The subtraction in `take` doesn't go below 0, whatever was taken before: there's a page of its own in the mirror's half for each region, and one more. -/
+theorem Taken.no_less (t : Taken H P rs) (p : P ≤ H) : (rs.length + 1) * P ≤ H := by
+  have g := t.lie
+  cases e : rs.getLast? with
+  | none => rw [List.getLast?_eq_none_iff] at e; subst e; simpa using p
+  | some last =>
+    rw [List.getLast?_eq_getElem?] at e
+    have := g.room e; have := g.whole e; have := Nat.le_of_dvd this.1 this.2.2
+    rw [Nat.succ_mul]; omega
+
+theorem point : ∀ {l : List α} {f : α → Bool} {i : Nat} {a : α}, l[i]? = some a → (∀ j b, j ≤ i → l[j]? = some b → f b = true) → (∀ b, l[i + 1]? = some b → f b = false) →
+    (l.takeWhile f).length = i + 1
+  | b :: l, f, 0, a, _, h, n => by
+    rw [List.takeWhile_cons, ite_eq_left (h 0 b (Nat.le_refl _) rfl)]
+    cases l with
+    | nil => rfl
+    | cons c l => rw [List.takeWhile_cons, ite_eq_right (by simp [n c rfl])]; rfl
+  | b :: l, f, i + 1, a, e, h, n => by
+    rw [List.takeWhile_cons, ite_eq_left (h 0 b (Nat.zero_le _) rfl), List.length_cons]
+    exact congrArg (· + 1) (point (by simpa using e) (fun j c hj hc => h (j + 1) c (by omega) (by simpa using hc)) fun c hc => n c (by simpa using hc))
+
+/-- **Each address that somebody has leads to its own region and its own page, and to no other; and one that nobody was given leads to none.** So no two regions have a byte in
+common, nor two mirrors, nor a region and a mirror, nor any of them and a page that nobody can ever read. -/
+theorem region_at_right (t : Taken H P rs) (hp : 0 < P) (dvd : P ∣ H) (lt : off < 2 * H) : regionAt H P rs off = some (i, x) ↔ Has H P rs off i x := by
+  have g := t.lie
+  have few := t.no_less (Nat.le_of_dvd (by omega) dvd)
+  rw [Nat.succ_mul] at few
+  -- (pages and bytes: what begins and ends at a page's start)
+  have ge {a b : Nat} (d : P ∣ a) : a / P ≤ b / P ↔ a ≤ b := by
+    rw [Nat.le_div_iff_mul_le hp, Nat.div_mul_cancel d]
+  have lt' {a b : Nat} (d : P ∣ a) : b / P < a / P ↔ b < a := by
+    rw [Nat.div_lt_iff_lt_mul hp, Nat.div_mul_cancel d]
+  have both {a : Nat} (d : P ∣ a) : a / P + H / P = (H + a) / P := by
+    obtain ⟨m, rfl⟩ := dvd
+    rw [Nat.mul_add_div hp, Nat.mul_div_cancel_left _ hp, Nat.add_comm]
+  constructor
+  · intro h
+    simp only [regionAt] at h
+    split at h
+    · rename_i l
+      cases h
+      have := Nat.div_mul_le_self (2 * H - 1 - off) P; have := Nat.lt_div_mul_add hp (a := 2 * H - 1 - off)
+      have : ((2 * H - 1 - off) / P + 1) * P = (2 * H - 1 - off) / P * P + P := Nat.succ_mul ..
+      exact .never l (by omega) (by omega)
+    · split at h
+      · cases h
+      · cases e : rs[(rs.takeWhile fun r => decide (r.1 ≤ off % H)).length - 1]? with
+        | none => rw [e] at h; cases h
+        | some r =>
+          rw [e, Option.bind_some] at h
+          split at h
+          · rename_i o
+            cases h
+            obtain ⟨-, d1, d2⟩ := g.whole e
+            have d3 := Nat.dvd_add d1 d2
+            simp only [has, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, both d1, both d3] at o
+            rw [ge d1, lt' d3, ge (Nat.dvd_add dvd d1), lt' (Nat.dvd_add dvd d3)] at o
+            rcases o with o | o
+            · exact .own e o.1 o.2
+            · exact .mirror e o.1 (by omega)
+          · cases h
+  · intro h
+    -- (a place of the region `r`, `o` bytes into its half)
+    have its {r : Nat × Nat} (e : rs[i]? = some r) (o : off % H < r.1 + r.2) (o' : r.1 ≤ off % H) (l : off + rs.length * P < 2 * H) (h : has H P r (off / P) = true) :
+        regionAt H P rs off = some (i, some (off / P)) := by
+      have n : ¬ (2 * H - 1 - off) / P < rs.length := Nat.not_lt.mpr ((Nat.le_div_iff_mul_le hp).mpr (by omega))
+      have p : (rs.takeWhile fun r => decide (r.1 ≤ off % H)).length = i + 1 := by
+        refine point e (fun j b hj hb => ?_) fun b hb => ?_
+        · rcases Nat.lt_or_ge j i with lt | ge
+          · have := g.after lt hb e; exact decide_eq_true (by omega)
+          · have : j = i := by omega
+            subst this; rw [hb] at e; cases e; exact decide_eq_true o'
+        · have := g.after (Nat.lt_succ_self i) e hb; exact decide_eq_false (by omega)
+      simp only [regionAt, ite_eq_right n, p, Nat.add_sub_cancel, e, Option.bind_some, ite_eq_left h]
+      rfl
+    cases h with
+    | never l h1 h2 =>
+      have : (i + 1) * P ≤ rs.length * P := Nat.mul_le_mul_right _ l
+      have : (i + 1) * P = i * P + P := Nat.succ_mul ..
+      have e : (2 * H - 1 - off) / P = i := Nat.div_eq_of_lt_le (by omega) (by omega)
+      simp only [regionAt, e, ite_eq_left l]
+    | @own r e h1 h2 =>
+      have := g.room e
+      have m : off % H = off := Nat.mod_eq_of_lt (by omega)
+      obtain ⟨-, d1, d2⟩ := g.whole e
+      have d3 := Nat.dvd_add d1 d2
+      refine its e (by omega) (by omega) (by omega) ?_
+      simp only [has, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, ge d1, lt' d3]
+      exact .inl ⟨h1, h2⟩
+    | @mirror r e h1 h2 =>
+      have := g.room e
+      obtain ⟨o, rfl⟩ : ∃ o, off = H + o := ⟨off - H, by omega⟩
+      have m : (H + o) % H = o := by rw [Nat.add_mod_left, Nat.mod_eq_of_lt (by omega)]
+      obtain ⟨-, d1, d2⟩ := g.whole e
+      have d3 := Nat.dvd_add d1 d2
+      refine its e (by omega) (by omega) (by omega) ?_
+      simp only [has, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, both d1, both d3]
+      rw [ge (Nat.dvd_add dvd d1), lt' (Nat.dvd_add dvd d3)]
+      exact .inr ⟨h1, by omega⟩
+
+/-- So one that two have is one's twice. -/
+theorem one_has_it (t : Taken H P rs) (hp : 0 < P) (dvd : P ∣ H) (lt : off < 2 * H) (a : Has H P rs off i x) (b : Has H P rs off j y) : i = j ∧ x = y := by
+  have := ((region_at_right t hp dvd lt).mpr a).symm.trans ((region_at_right t hp dvd lt).mpr b)
+  cases this; exact ⟨rfl, rfl⟩
+
+/-- **No two objects of the process have a byte in common,** whichever regions they're of, and whether they lie there or in the mirror. `objs far i`: what the region `i` has, and
+(`far`) what it has in the mirror, neither longer than the region (`ends`). -/
+theorem objects_apart (t : Taken H P rs) (hp : 0 < P) (dvd : P ∣ H) (objs : Bool → Nat → List Stretch)
+    (fit : ∀ far i r, rs[i]? = some r → start (objs far i) 0 (objs far i).length ≤ r.2) {far far' : Bool} {i j : Nat} {r r' : Nat × Nat}
+    (a : Thing (objs far i)) (b : Thing (objs far' j)) (ha : rs[i]? = some r) (hb : rs[j]? = some r') (hk : k < a.long) (hk' : k' < b.long)
+    (e : (if far then H else 0) + (r.1 + a.place + k) = (if far' then H else 0) + (r'.1 + b.place + k')) : far = far' ∧ i = j ∧ a.1 = b.1 := by
+  have g := t.lie
+  have := ends a; have := fit far i r ha; have := g.room ha
+  have := ends b; have := fit far' j r' hb; have := g.room hb
+  have ef : far = far' := by cases far <;> cases far' <;> simp at e ⊢ <;> omega
+  subst ef
+  have e := Nat.add_left_cancel e
+  have mine : Has H P rs (r.1 + a.place + k) i (some ((r.1 + a.place + k) / P)) := .own ha (by omega) (by omega)
+  have other : Has H P rs (r.1 + a.place + k) j (some ((r.1 + a.place + k) / P)) := .own hb (by omega) (by omega)
+  have h := (one_has_it t hp dvd (by omega) mine other).1
+  subst h
+  rw [ha] at hb; cases hb
+  refine ⟨rfl, rfl, Classical.byContradiction fun ne => ?_⟩
+  have := apart a b fun h => ne (congrArg Subtype.val h)
+  omega
+
+/-! ### Several processes
+
+A process that comes out of another one by a `fork`, and goes on, has the same memory below the pages and a copy of what that one had noted of its regions. If both opened packs, each would give out the same
+addresses by itself, and one would write into the pages that the other one reads (md-block, Dec 29, 2026). So only the process that made the memory opens any (`Memory::is_own`). -/
+
+/-- What each process has noted: its regions, the first one first, each with its pack; `none` of one that isn't there yet. `own` is the process that made the memory. -/
+inductive Shared {Q D : Type} [DecidableEq Q] (H P : Nat) (own : Q) : (Q → Option (List ((Nat × Nat) × D))) → Prop where
+  | begins : Shared H P own (set (fun _ => none) own (some []))
+  | opens {f : Q → Option (List ((Nat × Nat) × D))} {rs : List ((Nat × Nat) × D)} {n : Nat} {r : Nat × Nat} (d : D) : Shared H P own f → f own = some rs → 0 < n → P ∣ n →
+      take H P (rs.map (·.1)) n = some (rs.map (·.1) ++ [r]) → Shared H P own (set f own (some (rs ++ [(r, d)])))
+  | forks {f : Q → Option (List ((Nat × Nat) × D))} {q c : Q} : Shared H P own f → f q ≠ none → f c = none → Shared H P own (set f c (f q))
+
+section
+variable {Q D : Type} [DecidableEq Q] {own q q' : Q} {f : Q → Option (List ((Nat × Nat) × D))} {rs rs' : List ((Nat × Nat) × D)}
+
+/-- What a process has noted is what the one that made the memory had noted first. -/
+theorem Shared.first (s : Shared H P own f) : ∃ all, f own = some all ∧ Taken H P (all.map (·.1)) ∧ ∀ q rs, f q = some rs → rs <+: all := by
+  induction s with
+  | begins =>
+    refine ⟨[], set_same .., .none, fun q rs h => ?_⟩
+    rcases set_cases (fun _ => none) own (some []) q with ⟨_, e⟩ | ⟨_, e⟩ <;> rw [e] at h <;> cases h
+    exact List.prefix_refl _
+  | @opens f rs n r d _ h pos dvd t ih =>
+    obtain ⟨all, e, tk, pre⟩ := ih
+    rw [h] at e; cases e
+    refine ⟨_, set_same .., by rw [List.map_append]; exact .more tk pos dvd t, fun q rs' h' => ?_⟩
+    rcases set_cases f own (some (rs ++ [(r, d)])) q with ⟨_, e⟩ | ⟨_, e⟩ <;> rw [e] at h'
+    · cases h'; exact List.prefix_refl _
+    · exact (pre q rs' h').trans (List.prefix_append ..)
+  | @forks f q c _ h n ih =>
+    obtain ⟨all, e, tk, pre⟩ := ih
+    refine ⟨all, by rw [set_other _ _ fun e' => by rw [e', n] at e; cases e]; exact e, tk, fun q' rs' h' => ?_⟩
+    rcases set_cases f c (f q) q' with ⟨_, e⟩ | ⟨_, e⟩ <;> rw [e] at h'
+    · exact pre q rs' h'
+    · exact pre q' rs' h'
+
+/-- **Whichever processes have a region at an address, it's one region, of one pack.** So what one of them writes there the other one would have written, too. -/
+theorem one_pack (s : Shared H P own f) (a : f q = some rs) (b : f q' = some rs') {i j : Nat} {r r' : Nat × Nat} {d d' : D} (ha : rs[i]? = some (r, d)) (hb : rs'[j]? = some (r', d'))
+    (la : r.1 ≤ off) (ua : off < r.1 + r.2) (lb : r'.1 ≤ off) (ub : off < r'.1 + r'.2) : i = j ∧ r = r' ∧ d = d' := by
+  obtain ⟨all, _, tk, pre⟩ := s.first
+  have get {rs : List ((Nat × Nat) × D)} {i : Nat} {x : (Nat × Nat) × D} (p : rs <+: all) (h : rs[i]? = some x) : all[i]? = some x := by
+    obtain ⟨more, rfl⟩ := p
+    rw [List.getElem?_append_left (List.getElem?_eq_some_iff.mp h).1]; exact h
+  have ga := get (pre _ _ a) ha; have gb := get (pre _ _ b) hb
+  have g := tk.lie
+  have ma : (all.map (·.1))[i]? = some r := by rw [List.getElem?_map, ga]; rfl
+  have mb : (all.map (·.1))[j]? = some r' := by rw [List.getElem?_map, gb]; rfl
+  have e : i = j := by
+    rcases Nat.lt_trichotomy i j with l | e | l
+    · have := g.after l ma mb; omega
+    · exact e
+    · have := g.after l mb ma; omega
+  subst e
+  rw [ga] at gb; cases gb
+  exact ⟨rfl, rfl, rfl⟩
+end
+
+/-- Without that rule: a process and its child, each of which opens a pack of its own. Both have it at the first address. -/
+example : take 4 1 [] 1 = some [(0, 1)] ∧ ∃ d d' : Bool, d ≠ d' ∧ [((0, 1), d)][0]? = some ((0, 1), d) ∧ [((0, 1), d')][0]? = some ((0, 1), d') := ⟨rfl, true, false, by decide, rfl, rfl⟩
 
 end Layout
 
@@ -3644,31 +2720,41 @@ end PagesMadeWhenRead
 #print axioms PagesMadeWhenRead.Good.run
 #print axioms PagesMadeWhenRead.same_as_made_at_once
 #print axioms PagesMadeWhenRead.never_changes
+#print axioms PagesMadeWhenRead.a_reader_is_answered
+#print axioms PagesMadeWhenRead.only_a_writer_is_refused
+#print axioms PagesMadeWhenRead.told_when_back
+#print axioms PagesMadeWhenRead.told_stays
+#print axioms PagesMadeWhenRead.a_writer_is_refused
 #print axioms PagesMadeWhenRead.goes_on
 #print axioms PagesMadeWhenRead.comes_through
 #print axioms PagesMadeWhenRead.back
 #print axioms PagesMadeWhenRead.stays
 #print axioms PagesMadeWhenRead.Controls.at_once
 #print axioms PagesMadeWhenRead.Controls.with_all
-#print axioms PagesMadeWhenRead.Controls.without_version
-#print axioms PagesMadeWhenRead.Controls.without_after
-#print axioms PagesMadeWhenRead.Controls.without_before
-#print axioms PagesMadeWhenRead.Controls.without_compared
-#print axioms PagesMadeWhenRead.Controls.without_one
-#print axioms PagesMadeWhenRead.Controls.without_table
 #print axioms PagesMadeWhenRead.Controls.without_whole
 #print axioms PagesMadeWhenRead.Controls.without_word
 #print axioms PagesMadeWhenRead.Controls.without_texts
-#print axioms PagesMadeWhenRead.Controls.without_places
 #print axioms PagesMadeWhenRead.Controls.without_same
 #print axioms PagesMadeWhenRead.Controls.without_closed
 #print axioms PagesMadeWhenRead.Controls.without_ends
+#print axioms PagesMadeWhenRead.Controls.without_told
+#print axioms PagesMadeWhenRead.Controls.without_once
 #print axioms PagesMadeWhenRead.Known.Good.start
 #print axioms PagesMadeWhenRead.Known.Good.step
 #print axioms PagesMadeWhenRead.Layout.apart
+#print axioms PagesMadeWhenRead.Layout.ends
+#print axioms PagesMadeWhenRead.Layout.texts_alone
+#print axioms PagesMadeWhenRead.Layout.numbers_lie_there
+#print axioms PagesMadeWhenRead.Layout.block_has
+#print axioms PagesMadeWhenRead.Layout.block_in
 #print axioms PagesMadeWhenRead.Layout.block_one
 #print axioms PagesMadeWhenRead.Layout.finish_has_all
 #print axioms PagesMadeWhenRead.Layout.object_is_whole
+#print axioms PagesMadeWhenRead.Layout.Taken.no_less
+#print axioms PagesMadeWhenRead.Layout.region_at_right
+#print axioms PagesMadeWhenRead.Layout.one_has_it
+#print axioms PagesMadeWhenRead.Layout.objects_apart
+#print axioms PagesMadeWhenRead.Layout.one_pack
 #print axioms PagesMadeWhenRead.Objects.counts
 #print axioms PagesMadeWhenRead.Objects.stores_elsewhere
 #print axioms PagesMadeWhenRead.Objects.same_as_today

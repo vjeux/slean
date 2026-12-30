@@ -1,7 +1,7 @@
 //! slean-cdn (spec 035): the index of prebuilt package packs a channel publishes, and their
 //! verified, resumable fetch into the cache, shared by slean and the bootstrapper (DEC-2).
 //!
-//! An object is a compact package pack (FR22, spec 017 FR52, FR53) named by its file's BLAKE3-256
+//! An object is the file of a library ([`object`], FR22, spec 017 DEC-15), as a project has it, named by its BLAKE3-256
 //! digest (FR1, DEC-1); a channel is one Lean build and pack revision (Lean version and githash,
 //! `crate::format::REVISION`), with one `index.json` (FR2). Downloads go through the system's
 //! `curl` (`-fL`, resuming with `-C -`), so that slean carries no TLS stack (DEC-2). A fetched
@@ -9,6 +9,7 @@
 
 pub mod files;
 pub mod install;
+pub mod object;
 
 use serde::{Deserialize, Serialize};
 use slean_base::Cache;
@@ -25,15 +26,13 @@ pub const SCHEMA: u32 = 1;
 pub const CDN_REPO: &str = "vjeux/slean-cdn";
 
 /// The CDN's revision of the channels this build reads and publishes: the second number of a
-/// channel's tag (FR3, DEC-7, FR22). `v4.36.0-pk2.2` serves the toolchains whose Lean core is a
-/// package pack of pack revision 2, with objects that hold their Lake files (FR23); `-pk2.1`'s
-/// objects did not, and served the releases up to 1.6. (The channels of value stores,
-/// `v4.36.0-f6.3` to `-f7.5`, served the releases up to 1.5, whose objects were deltas over their
-/// Lean core's store.)
-pub const REVISION: u32 = 2;
+/// channel's tag (FR3, DEC-7, FR22). An object of `v4.36.0-pk2.3` is the file that a project reads. (`-pk2.2`'s, for the releases up to 1.28, was packed once more
+/// and unpacked on each machine; `-pk2.1`'s, up to 1.6, didn't hold its Lake files. The channels of value stores, `v4.36.0-f6.3` to `-f7.5`, served the releases up to
+/// 1.5, whose objects were deltas over their Lean core's store.)
+pub const REVISION: u32 = 3;
 
-/// The pack revision this slean reads and publishes (FR22).
-pub const PACK: u32 = crate::format::REVISION;
+/// The first number of a channel's tag (FR22): the pack revision of the time before there was one form, and the form itself since.
+pub const PACK: u32 = 2;
 
 /// The Lean core's package pack in a toolchain's `lib/lean` (spec 017 FR52).
 pub const CORE_PACK: &str = crate::install::CORE;
@@ -103,15 +102,9 @@ pub struct Entry {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modules_asset: Option<String>,
     /// The asset of the modules' Lake files (`.trace`, `.hash` files, `.ilean`) as Lake wrote them
-    /// when the project was built for publishing, `<digest>.lake.tar.zst` (spec 035 DEC-13).
+    /// when the project was built for publishing, `<digest>.lake.tar.zst` (spec 035 DEC-13): for an install of `.olean` files (`SLEAN_PACK=0`). The object holds its own (FR23).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lake_files: Option<Asset>,
-    /// spec 035 FR23: whether the object's package pack holds its modules' Lake files in sections
-    /// of its own (spec 017 DEC-10: each `.ilean` in `Ilean`, every other file but their C in
-    /// `LakeTraces`), so that an install as a package pack fetches the object alone; the Lake files
-    /// asset stays, for an install with `SLEAN_PACK=0`.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub lake_files_in_pack: bool,
     /// spec 035 FR54: the asset that names the files which the object was made of, each by its digest ([`files`]), `<digest>.files.zst`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub files: Option<Asset>,
@@ -398,6 +391,9 @@ impl Fetcher {
             lock.as_ref(),
             &|p| verify_asset(p, asset),
         )?;
+        // (each project that has it shares it with the cache)
+        slean_base::replace::is_not_written_any_more(&part)
+            .map_err(|e| format!("{}: {e}", part.display()))?;
         slean_base::replace::place(&part, &dst).map_err(|e| format!("{}: {e}", dst.display()))?;
         log(&format!(
             "slean-cdn: fetched {what} ({} bytes) from {url}",
@@ -879,7 +875,6 @@ mod tests {
             modules: modules.iter().map(|s| s.to_string()).collect(),
             modules_asset: None,
             lake_files: None,
-            lake_files_in_pack: false,
             files: None,
             packages: vec![],
         }
@@ -1078,7 +1073,6 @@ mod tests {
             modules: vec!["Lean".into(), "Init".into()],
             modules_asset: None,
             lake_files: None,
-            lake_files_in_pack: false,
             files: None,
             packages: vec![],
         };
@@ -1151,6 +1145,8 @@ mod tests {
         assert!(verify(&path, &entry).is_ok());
         std::fs::remove_file(release.join(entry.file_name())).unwrap();
         assert_eq!(f.fetch(&entry).unwrap(), path, "reused without a download");
+        // (nobody may write into it: so somebody has put another one there)
+        std::fs::remove_file(&path).unwrap();
         std::fs::write(&path, b"tampered").unwrap();
         assert!(
             f.fetch(&entry).is_err(),
@@ -1188,7 +1184,6 @@ mod tests {
             modules: vec![],
             modules_asset: None,
             lake_files: None,
-            lake_files_in_pack: false,
             files: None,
             packages,
         };

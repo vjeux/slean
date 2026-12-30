@@ -177,29 +177,8 @@ pub(crate) const TABLE: Table = &[
         "oracle edits --strict --no-latest --slean {lean}",
         Full(Lean, 5, Cycle),
     ),
-    // A constant's types and values made when somebody reads them, as on most users' disks, and at the import, as in containers (spec 017 FR83).
-    // The other checks go by the disk that they run on, so each way is asked for here by its name, and `terms-check` asks which one slean takes
-    // by itself. (Dec 26: all checks of 1.23.0 had run in containers, until somebody looked at which way it was.)
-    (
-        "oracle slean-tests --strict --no-latest --slean {lean} --exclude .scenario --slean-env SLEAN_DEBUG=terms-late",
-        Full(Lean, 3, Cycle),
-    ),
-    (
-        "oracle lean-tests --strict --no-latest --slean {lean} --slean-env SLEAN_DEBUG=terms-late",
-        Full(Lean, 4, Cycle),
-    ),
-    (
-        "oracle soundness-corpus --filter tests/soundness/lean/ --slean-env SLEAN_DEBUG=terms-late",
-        Full(Lean, 1, Cycle),
-    ),
-    (
-        "oracle edits --strict --no-latest --slean {lean} --slean-env SLEAN_DEBUG=terms-late",
-        Full(Lean, 5, Cycle),
-    ),
-    (
-        "oracle mathlib-modules --strict --no-latest --slean {lean} --slean-env SLEAN_DEBUG=terms-late",
-        Full(Lean, 6, Release),
-    ),
+    // A constant's types and values made at the import, as on Macs, on Windows and in users' programs (spec 017 FR83). On Linux they're made when somebody reads them,
+    // whatever the disk: that's what all other checks ask, and `terms-check` asks which way slean takes by itself.
     (
         "oracle slean-tests --strict --no-latest --slean {lean} --exclude .scenario --slean-env SLEAN_DEBUG=terms-now",
         Full(Lean, 3, Release),
@@ -603,7 +582,6 @@ pub(crate) const TABLE: Table = &[
     ("pack-convert", Tool),
     ("pack-package", Tool),
     ("pack-stats", Tool),
-    ("pack-unpack", Tool),
     ("parallel-places", Tool),
     ("pre-push", Tool),
     ("undone", In("land.rs")),
@@ -1182,6 +1160,7 @@ const READ_PROOFS: Asks = Asks::Part(
         "slean-ir",
         "slean-kernel",
         "slean-kernel-lean",
+        "slean-pack",
         "slean-rt",
         "slean-rt-core",
         "slean-term",
@@ -2234,7 +2213,7 @@ pub(crate) fn few_open_files() {
 
 /// spec 040 FR118: what the checks hold at most, in GiB, all of a check's processes together, on 176 processors: the first line whose text
 /// is in the check's own holds for it, and a check without one holds [`LITTLE`]. Each check says at its end what it held ([`Found::gib`]).
-const HOLD: [(&str, u64); 52] = [
+const HOLD: [(&str, u64); 51] = [
     (
         "oracle slean-tests --strict --no-latest --slean {lean} --slean-env SLEAN_DEBUG=recheck",
         64,
@@ -2260,10 +2239,6 @@ const HOLD: [(&str, u64); 52] = [
     (
         "oracle lean-tests --strict --no-latest --slean {lean} --slean-env SLEAN_DEBUG=recheck",
         64,
-    ),
-    (
-        "oracle lean-tests --strict --no-latest --slean {lean} --slean-env SLEAN_DEBUG=terms-late",
-        48,
     ),
     ("oracle lean-tests --strict --costs", 48),
     ("oracle lean-tests", 8),
@@ -3304,8 +3279,8 @@ pub(crate) mod tests {
         }
         assert!(!numbers.contains(&"lake-tests-check".into()));
         let own = [
-            "crate-tests slean-ir slean-kernel-lean slean-rt-core xtask",
-            "crate-tests slean-kernel slean-rt slean-term",
+            "crate-tests slean-ir slean-kernel-lean slean-rt slean-term",
+            "crate-tests slean-kernel slean-pack slean-rt-core xtask",
         ];
         let its = "proof-check --lean {stock}/bin/lean proofs/TreeMaps.lean";
         assert_eq!(

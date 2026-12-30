@@ -25,7 +25,6 @@ use slean_base::record::{Id, Record};
 use slean_base::sync::{Arc, LazyLock, Mutex, OnceLock, RwLock};
 use slean_pack::calls::{self, Callers};
 use slean_pack::changes::{self, View};
-use slean_pack::format::SectionKind;
 use slean_pack::grown::{Asked, Grown, Kept, Seen, Version};
 use slean_pack::lake_traces;
 use slean_pack::terms::TermTables;
@@ -331,7 +330,9 @@ impl Calls {
         let Some(theirs) = theirs.collect::<Option<Vec<_>>>() else {
             return Ok(None);
         };
-        let is_it = |f: u64| given.contains(&Id::of(f)) || theirs.iter().any(|its| its.has(f));
+        // (one of which nobody can say whether it's theirs may have been given)
+        let is_theirs = |f: u64| theirs.iter().any(|its| its.has(f) != Some(false));
+        let is_it = |f: u64| given.contains(&Id::of(f)) || is_theirs(f);
         let Ok(back) = said.callers.back_from(changed, is_it) else {
             return Ok(Some(true));
         };
@@ -589,10 +590,11 @@ impl<'a> Theirs<'a> {
         Some(Theirs(constants, functions, beside.as_deref()?))
     }
 
-    fn has(&self, name: u64) -> bool {
+    /// None where nobody can say it, in a pack that's damaged.
+    fn has(&self, name: u64) -> Option<bool> {
         let Theirs(constants, functions, beside) = self;
-        let mut its = constants.consts(name).chain(functions.decls(name));
-        its.next().is_some() || beside.binary_search(&name).is_ok()
+        let is_one = constants.has(name).ok()? || functions.has(name).ok()?;
+        Some(is_one || beside.binary_search(&name).is_ok())
     }
 }
 
@@ -610,7 +612,7 @@ fn without_the_packages(mut record: Record, rows: &[Row<'_>]) -> Record {
             continue;
         };
         for names in [&mut record.names, &mut record.codes] {
-            let is_left = |name: &u64| !theirs.has(*name);
+            let is_left = |name: &u64| theirs.has(*name) != Some(true);
             *names = std::mem::take(names).into_iter().filter(is_left).collect();
         }
     }
@@ -663,6 +665,7 @@ pub(crate) fn of_made(
     let last = crate::build::native_slean::last_of(own);
     let grown = grown_since(&last, made, trace, seen);
     Kept {
+        hashes: None,
         finds,
         stayed: false,
         asked,
@@ -678,6 +681,7 @@ pub(crate) fn of_cached(cached: &Path, own: &Path, trace: &Path, stayed: Option<
     let last = crate::build::native_slean::last_made(own, trace);
     let grown = |(hashes, _)| grown_since(&last, cached, trace, seen_as(hashes));
     Kept {
+        hashes: None,
         finds: stayed.unwrap_or(0),
         stayed: stayed.is_some(),
         asked: None,
@@ -737,6 +741,11 @@ pub(crate) fn stays(
     let (there, kept) = lake_traces::kept_in(own, trace)?;
     let log = jm.log.snapshot();
     let by = decided(jm, of, &there.trace, kept, dep_trace, args);
+    // (what it would make may be there with a piece that was damaged since: `check_artifacts_exist` asks that of a module that's up to date)
+    let by = by.and_then(|by| match slean_pack::install::is_whole(own) {
+        true => Ok(by),
+        false => Err("its file was damaged".to_string()),
+    });
     // (before the trace is written: the pack is another file then, and would be read whole)
     let by = by.and_then(|by| match arts(jm) {
         Ok(arts) => Ok((by, arts)),
@@ -894,15 +903,20 @@ impl Would {
     }
 }
 
-/// What stands for a module's files: its pack's content id, for what Lean reads of it, and the `.ilean`'s and the C's own, which that says nothing of (what a word of the file
-/// refers to can be another declaration, where the module says the same).
-type Files = ([u8; 32], [Option<[u8; 16]>; 2]);
+/// What stands for a module's files: what the module's pack says of those that Lean reads, and Lake's hashes of the `.ilean` and the C, which that says nothing of (what a
+/// word of the file refers to can be another declaration, where the module says the same).
+type Files = (Vec<(slean_base::part::Part, u64)>, [Option<u64>; 2]);
 
 /// Those in the pack `pack`.
 fn files_in(pack: &Path) -> Option<Files> {
-    let id = slean_pack::install::open(pack).ok()?.key().content_id();
-    let beside = [SectionKind::Ilean, SectionKind::CText];
-    Some((id, beside.map(|kind| lake_traces::slot_id(pack, kind))))
+    // (not Lake's hashes, which nobody has written down yet for one that was just made)
+    let (sums, _) = slean_pack::held::part_sums_of(pack)?;
+    let beside = [
+        slean_pack::ilean::of_module_pack(pack),
+        slean_pack::c_text::of(pack),
+    ];
+    let hash = |its: Vec<u8>| slean_pack::records::lake_hash(&its);
+    Some((sums, beside.map(|its| its.map(hash))))
 }
 
 /// What a module's run has logged, but for its command: that says where its packages lie, and each writes the module into another file.
@@ -1178,14 +1192,9 @@ mod tests {
         let lib = d.join("ws/.lake/build/lib/lean");
         std::fs::create_dir_all(&lib).unwrap();
         let (own, trace) = (lib.join("M.slean"), lib.join("M.trace"));
-        let hashes = vec![(Part::Olean, 7), (Part::Ir, 8)];
-        let record = slean_pack::records::record_of_part_hashes(&hashes);
-        let sections = [
-            slean_pack::adapter::part_hashes_section(record),
-            lake_traces::slot_section(),
-        ];
-        let profile = slean_pack::format::Profile::Module;
-        std::fs::write(&own, slean_pack::write::to_bytes(profile, "t", &sections).0).unwrap();
+        let module = slean_pack::adapter::empty_module(&slean_base::name!("M").into(), Vec::new());
+        std::fs::write(&own, module).unwrap();
+        let hashes = slean_pack::held::part_hashes_of(&own).unwrap().0;
         let (is, was) = (seen_as(hashes), [1, 2]);
         let told_by = |by: u64| {
             let more = Changed {

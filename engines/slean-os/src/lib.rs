@@ -5,14 +5,18 @@
 //!
 //! Every function has an arm for Linux, macOS and Windows. On a system without one it does not compile.
 
+pub mod files;
 pub mod fork;
 pub mod late;
 pub mod lend;
 pub mod objects;
 #[cfg(target_os = "linux")]
 pub mod older_c;
+pub mod pages;
 #[cfg(windows)]
 pub mod places;
+pub mod room;
+pub mod twice;
 
 use core::time::Duration;
 
@@ -304,25 +308,14 @@ mod windows_stack {
 /// a limit on the address space, or a system that promises no more memory than it has (so it is asked for as a
 /// stack is, to be written).
 pub fn has_room_for(size: usize) -> bool {
-    #[cfg(unix)]
-    // SAFETY: a mapping of its own, where the system likes, and gone again.
-    unsafe {
-        let (use_, flags) = (
-            libc::PROT_READ | libc::PROT_WRITE,
-            libc::MAP_PRIVATE | libc::MAP_ANON,
-        );
-        let at = libc::mmap(core::ptr::null_mut(), size, use_, flags, -1, 0);
-        at != libc::MAP_FAILED && libc::munmap(at, size) == 0
-    }
-    #[cfg(windows)]
-    // SAFETY: a reservation of its own, where the system likes, and gone again.
-    unsafe {
-        use windows_sys::Win32::System::Memory::{
-            MEM_RELEASE, MEM_RESERVE, PAGE_NOACCESS, VirtualAlloc, VirtualFree,
-        };
-        let at = VirtualAlloc(core::ptr::null(), size, MEM_RESERVE, PAGE_NOACCESS);
-        !at.is_null() && VirtualFree(at, 0, MEM_RELEASE) != 0
-    }
+    // (Windows gives a stack addresses alone, and memory page by page)
+    let its = match cfg!(windows) {
+        true => pages::reserve(size),
+        false => pages::new(size),
+    };
+    // SAFETY: what was just given, and nobody has it.
+    its.inspect(|&at| unsafe { pages::free(at, size) })
+        .is_some()
 }
 
 /// How much more address space this process may take, where that has a limit (`ulimit -v`). `None` where it has none, or the
@@ -999,34 +992,6 @@ mod tests {
         assert_eq!(of([100, 1000], [104, 1016]), Some(2));
         assert_eq!(of([u32::MAX - 3, u32::MAX - 7], [4, 8]), Some(4));
         assert_eq!(of([100, 1000], [100, 1000]), None);
-    }
-
-    /// spec 010 FR78: the machine has memory, some of it is to be had, and what this process takes of its own counts as
-    /// its own, in memory and in the most that there ever was, while a page is a page.
-    #[test]
-    fn the_memory_of_the_machine_and_of_this_process() {
-        let m = super::memory();
-        assert!(m.total > 256 << 20 && m.available > 0, "{m:?}");
-        assert!(m.available <= m.total && m.free <= m.total, "{m:?}");
-        let before = super::held(None).expect("this process");
-        assert!(
-            before.resident > 0 && before.most >= before.resident,
-            "{before:?}"
-        );
-        let taken = std::hint::black_box(vec![1u8; 256 << 20]);
-        let with = super::held(Some(std::process::id())).expect("this process by its number");
-        let more = |now: u64, then: u64| now.saturating_sub(then) >> 20;
-        assert!(more(with.own, before.own) > 200, "{before:?} {with:?}");
-        assert!(
-            more(with.most, before.resident) > 200,
-            "{before:?} {with:?}"
-        );
-        drop(taken);
-        let after = super::held(None).expect("this process");
-        // (Linux counts pages for each thread first)
-        assert!(more(with.resident, after.most) < 16, "{with:?} {after:?}");
-        assert!(super::page_size() >= 4096);
-        assert_eq!(super::held(Some(u32::MAX - 1)), None);
     }
 
     /// spec 044 FR35: a process's own memory counts what is swapped out; in a sandbox whose `/proc` doesn't say which

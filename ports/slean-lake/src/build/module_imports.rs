@@ -3272,10 +3272,14 @@ fn put_module(
         let trace = in_pack.iter().map(|(file, _)| &**file);
         let trace = trace.into_iter().find(|file| Part::Trace.is(file));
         let kept = trace.map(|trace| crate::build::kept::of_cached(cached, own, trace, had_stayed));
+        let kept = slean_pack::grown::Kept {
+            hashes: lake_traces::hashes_in(cached),
+            ..kept.unwrap_or_default()
+        };
         crate::plan::obs::mutate("write", own);
         slean_pack::install::let_go(own);
         slean_base::replace::replace_with(own, |part| {
-            lake_traces::copy_with(cached, part, &in_pack, left, &kept.unwrap_or_default())
+            lake_traces::copy_with(cached, part, &in_pack, left, &kept)
         })?;
         clear_away(&crate::build::native_slean::last_of(own))?;
         for (file, _) in &in_pack {
@@ -3390,9 +3394,12 @@ fn artifacts_of_made(
     let none = |jm: &mut crate::build::job_m::JobM<'_>, what: &str| {
         jm.log.error(&format!("{}: {what}", making.own.display()))
     };
-    let Some((hashes, id)) = slean_pack::held::part_hashes_of(made) else {
+    if slean_pack::held::part_sums_of(made).is_none() {
         return Err(none(jm, "no module's pack was written"));
-    };
+    }
+    // spec 017 FR50: a module above may be official Lean's, or the CDN's, and its trace names this one by the files that official Lean makes of it.
+    let hashes = slean_pack::held::official_hashes(made).map_err(|e| jm.log.error(&e))?;
+    let id = hashes.of;
     let Some(ilean) = slean_pack::ilean::of_module_pack(made) else {
         return Err(none(jm, "the module's pack has no `.ilean`"));
     };
@@ -3415,15 +3422,15 @@ fn artifacts_of_made(
         file.to_string().clone(),
         mtime.clone(),
     );
-    let parts = hashes
-        .into_iter()
-        .map(|(p, h)| (p, crate::build::module_hash::PartHash::new(h)));
+    let parts =
+        (hashes.each.iter()).map(|(p, h)| (*p, crate::build::module_hash::PartHash::new(*h)));
     let parts: std::collections::HashMap<_, _> = parts.collect();
     let seen = native::seen(parts.iter());
     let trace = std::path::PathBuf::from(path_s(&crate::config::module::trace_file(m.clone())));
     let at = (&*making.own, &*making.made, &*trace);
     let asked = made_of.asked.take();
-    let kept = crate::build::kept::of_made(at, given, &made_of.packs, asked, seen);
+    let mut kept = crate::build::kept::of_made(at, given, &made_of.packs, asked, seen);
+    kept.hashes = Some(hashes);
     let of = (parts, own, mtime, mod_name_str(m));
     let arts = artifacts_of_parts(jm, m, (is_module, skip_ir), of, |_| Ok(of_ilean))?;
     native::names_of(jm.store()).name_made(&making.own, id, seen);
@@ -6602,18 +6609,10 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
-    /// A module's pack whose text is `text`, with room for Lake's records.
+    /// A module's pack whose C is `text`.
     fn pack(text: u8) -> Vec<u8> {
-        use slean_pack::format::{Profile, SectionKind};
-        use slean_pack::write::{Section, to_bytes};
-        let table = Section {
-            kind: SectionKind::Str,
-            level: 0,
-            rows: 1,
-            bytes: vec![text; 100],
-        };
-        let slot = slean_pack::lake_traces::slot_section();
-        to_bytes(Profile::Module, "t", &[table, slot]).0
+        let c = slean_pack::c_text::section(&[text; 100]);
+        slean_pack::adapter::empty_module(&slean_base::name!("M").into(), vec![c])
     }
 
     /// The trace of a build of `inputs` that logged `log`.

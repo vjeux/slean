@@ -26,6 +26,10 @@ the later one: none of the names is in what the step begins with or in what the 
 there included, and none is a metavariable's already. More than that only their hashes show. So a step that asks for an order of two of
 them isn't kept.
 
+Much of what an import has isn't made yet when that's asked (spec 017 FR59, FR101): the entries that a module has of a table wait in its
+file until somebody reads them. Then their rows are gone through there, and none is made. The numbers are those that the objects would have
+(`a_file_says_the_same`), however many arrays of one file are asked, one after another.
+
 **None of them is in what's put in place**, so it doesn't matter which they were (`its_names_dont_matter`), and nobody can meet one there
 later. Only caches have some, those of `simp` and `Sym.canon`, `Meta`'s and `Core`'s. An entry with one in its key is left out
 (`without`): it's only found by that key, and the names in it are nobody's any more. If one is in what another entry gives, or anywhere
@@ -44,10 +48,14 @@ what's kept never changes, so it's the same as at the step's end.
 | `answers`, `within`, and that the names are new ones: whether it stands for the step | `ports/slean-lean/src/grind/kept_start.rs` `Kept::differs` | `ea11cd96` |
 | that the names are new ones: no metavariable has one | `ports/slean-lean/src/grind/kept_start.rs` `are_new` | `5e7c7c6e` |
 | the same: which numbers they have | `ports/slean-lean/src/grind/kept_start.rs` `Kept::numbers_from` | `8b6f34b2` |
-| the same: that none is in what was there before | `engines/slean-rt/src/containers/walked.rs` `Looked::were_there` | `030d7adb` |
+| the same: that none is in what was there before | `engines/slean-rt/src/containers/walked.rs` `Looked::were_there` | `b4e8170c` |
 | the same: which name has a number of the step's kind | `engines/slean-rt/src/containers/walked.rs` `Looked::number` | `ed177b9b` |
+| the same: an array that waits is asked of its file, a map of what it's made of | `engines/slean-rt/src/containers/walked.rs` `waits_for_entries` | `4f7a3608` |
+| `InFiles.Rows.walk`: what's below a row, by the rows | `engines/slean-pack/src/below.rs` `Below::numbers` | `2c8ba308` |
+| `InFiles.Rows.refs`: what a row refers to, noted as it's read | `engines/slean-pack/src/below.rs` `ToDo::at` | `72a6d449` |
+| `InFiles.Closed`: what was gone through of each file, for all arrays of one question | `ports/slean-lean/src/env/pack_read.rs` `numbers_in_files` | `c5124247` |
 | the same: which of the environment's answers can have one | `ports/slean-lean/src/env/asked.rs` `Asked::with_names` | `b39f7609` |
-| `Kept.Of`: that none of its names is in its state | `ports/slean-lean/src/grind/kept_start.rs` `Kept::without_names` | `032171ce` |
+| `Kept.Of`: that none of its names is in its state | `ports/slean-lean/src/grind/kept_start.rs` `Kept::without_names` | `130f77b3` |
 | the same: that whoever looks is sure, else nothing is taken over | `ports/slean-lean/src/grind/kept_start.rs` `Kept::stands_for` | `8295f183` |
 | `without`, `Free`: of a persistent map | `ports/slean-lean/src/grind/kept_start.rs` `without` | `8a6b44c0` |
 | `without`, `Free`: of a `Std.HashMap` | `ports/slean-lean/src/grind/kept_start.rs` `without_in` | `adf6674d` |
@@ -306,6 +314,173 @@ theorem the_rest_is_the_same [DecidableEq (Made X Nat)] {k : Kept Q A X} {p : Pr
   have i_lt : i.val < k.left.names := Nat.lt_of_lt_of_eq i.isLt names
   omega
 
+/-! ## The numbers of the names that an import has, where they wait in its files -/
+
+namespace InFiles
+
+/-- What a walk sees of an object: its number, where it's a name that begins as the step's do (`Looked::number`), and its parts. -/
+inductive Tree where
+  | node (number : Option Nat) (parts : List Tree)
+
+/-- The numbers in it. Nobody looks below a name that has one: what's before its number is what the step's names begin with. -/
+def Tree.numbers : Tree → List Nat
+  | .node (some n) _ => [n]
+  | .node none parts => parts.attach.flatMap fun ⟨t, _⟩ => t.numbers
+
+/-- A file: which number each of its rows has, where it's such a name, and what it refers to. That's earlier rows alone, as the readers see to
+(`RowsAsked.lean`, whose order this is: of all tables together). -/
+structure Rows where
+  number : Nat → Option Nat
+  refs : Nat → List Nat
+  earlier : ∀ {r p}, p ∈ refs r → p < r
+
+/-- What's made of a row: its parts are what's made of the rows that it refers to. -/
+def Rows.object (f : Rows) (r : Nat) : Tree :=
+  .node (f.number r) ((f.refs r).attach.map fun ⟨p, h⟩ => have := f.earlier h; f.object p)
+termination_by r
+
+/-- The walk: the rows that are to be gone through, those that were (`seen`), and the numbers so far (`told`). It ends without an answer where more
+than `left` rows were to be looked at. (Over objects, by their addresses, it's the same: `Looked::were_there`.) -/
+def Rows.walk (f : Rows) (left : Nat) (todo seen told : List Nat) : Option (List Nat × List Nat) :=
+  match todo with
+  | [] => some (seen, told)
+  | r :: todo =>
+    if r ∈ seen then f.walk left todo seen told
+    else match left with
+      | 0 => none
+      | left + 1 => match f.number r with
+        | some n => f.walk left todo (r :: seen) (n :: told)
+        | none => f.walk left ((f.refs r).reverse ++ todo) (r :: seen) told
+termination_by (left, todo.length)
+
+/-- What was gone through is all told, or stands among what's still to be. -/
+def Closed (f : Rows) (seen todo told : List Nat) : Prop :=
+  ∀ r ∈ seen, (∀ n, f.number r = some n → n ∈ told) ∧ (f.number r = none → ∀ p ∈ f.refs r, p ∈ seen ∨ p ∈ todo)
+
+theorem numbers_of (f : Rows) (r n : Nat) :
+    n ∈ (f.object r).numbers ↔ f.number r = some n ∨ f.number r = none ∧ ∃ p ∈ f.refs r, n ∈ (f.object p).numbers := by
+  rw [Rows.object]
+  cases f.number r with
+  | some m => simp [Tree.numbers, eq_comm]
+  | none =>
+    simp only [Tree.numbers, List.mem_flatMap, List.mem_attach, true_and, Subtype.exists, List.mem_map, reduceCtorEq, false_or]
+    constructor
+    · rintro ⟨_, ⟨p, hp, rfl⟩, h⟩
+      exact ⟨p, hp, h⟩
+    · rintro ⟨p, hp, h⟩
+      exact ⟨_, ⟨p, hp, rfl⟩, h⟩
+
+theorem walk_goes (f : Rows) (left : Nat) (todo seen told : List Nat) {seen' told' : List Nat}
+    (ends : f.walk left todo seen told = some (seen', told')) (closed : Closed f seen todo told) :
+    Closed f seen' [] told' ∧ (∀ r, r ∈ seen ∨ r ∈ todo → r ∈ seen') ∧ (∀ n ∈ told, n ∈ told') ∧
+      ∀ n ∈ told', n ∈ told ∨ ∃ r ∈ todo, n ∈ (f.object r).numbers := by
+  fun_induction Rows.walk f left todo seen told with
+  | case1 left seen told =>
+    obtain ⟨rfl, rfl⟩ : seen = seen' ∧ told = told' := by simpa using ends
+    exact ⟨closed, by simp, fun _ h => h, fun _ h => .inl h⟩
+  | case2 left seen told r todo known ih =>
+    have here : Closed f seen todo told := fun s hs => ⟨(closed s hs).1, fun none p hp => by
+      rcases (closed s hs).2 none p hp with h | h
+      · exact .inl h
+      · rcases List.mem_cons.1 h with rfl | h
+        · exact .inl known
+        · exact .inr h⟩
+    obtain ⟨c, all, before, only⟩ := ih ends here
+    refine ⟨c, fun s hs => ?_, before, fun n hn => (only n hn).imp_right fun ⟨s, hs, h⟩ => ⟨s, List.mem_cons_of_mem _ hs, h⟩⟩
+    rcases hs with h | h
+    · exact all s (.inl h)
+    · rcases List.mem_cons.1 h with rfl | h
+      · exact all _ (.inl known)
+      · exact all s (.inr h)
+  | case3 => cases ends
+  | case4 seen told r todo new left m is ih =>
+    have here : Closed f (r :: seen) todo (m :: told) := fun s hs => by
+      rcases List.mem_cons.1 hs with rfl | hs
+      · exact ⟨fun n h => by simp [is] at h; simp [h], fun none => by simp [is] at none⟩
+      · refine ⟨fun n h => List.mem_cons_of_mem _ ((closed s hs).1 n h), fun none p hp => ?_⟩
+        rcases (closed s hs).2 none p hp with h | h
+        · exact .inl (List.mem_cons_of_mem _ h)
+        · rcases List.mem_cons.1 h with rfl | h
+          · exact .inl (List.mem_cons_self ..)
+          · exact .inr h
+    obtain ⟨c, all, before, only⟩ := ih ends here
+    refine ⟨c, fun s hs => ?_, fun n hn => before n (List.mem_cons_of_mem _ hn), fun n hn => ?_⟩
+    · rcases hs with h | h
+      · exact all s (.inl (List.mem_cons_of_mem _ h))
+      · rcases List.mem_cons.1 h with rfl | h
+        · exact all _ (.inl (List.mem_cons_self ..))
+        · exact all s (.inr h)
+    · rcases only n hn with h | ⟨s, hs, h⟩
+      · rcases List.mem_cons.1 h with rfl | h
+        · exact .inr ⟨r, List.mem_cons_self .., (numbers_of f r n).2 (.inl is)⟩
+        · exact .inl h
+      · exact .inr ⟨s, List.mem_cons_of_mem _ hs, h⟩
+  | case5 seen told r todo new left is ih =>
+    have here : Closed f (r :: seen) ((f.refs r).reverse ++ todo) told := fun s hs => by
+      rcases List.mem_cons.1 hs with rfl | hs
+      · exact ⟨fun n h => by simp [is] at h, fun _ p hp => .inr (by simp [hp])⟩
+      · refine ⟨(closed s hs).1, fun none p hp => ?_⟩
+        rcases (closed s hs).2 none p hp with h | h
+        · exact .inl (List.mem_cons_of_mem _ h)
+        · rcases List.mem_cons.1 h with rfl | h
+          · exact .inl (List.mem_cons_self ..)
+          · exact .inr (by simp [h])
+    obtain ⟨c, all, before, only⟩ := ih (by simpa using ends) (by simpa using here)
+    refine ⟨c, fun s hs => ?_, before, fun n hn => ?_⟩
+    · rcases hs with h | h
+      · exact all s (.inl (List.mem_cons_of_mem _ h))
+      · rcases List.mem_cons.1 h with rfl | h
+        · exact all _ (.inl (List.mem_cons_self ..))
+        · exact all s (.inr (by simp [h]))
+    · rcases only n hn with h | ⟨s, hs, h⟩
+      · exact .inl h
+      · rcases List.mem_append.1 (by simpa using hs : s ∈ (f.refs r).reverse ++ todo) with hs | hs
+        · exact .inr ⟨r, List.mem_cons_self .., (numbers_of f r n).2 (.inr ⟨is, s, by simpa using hs, h⟩)⟩
+        · exact .inr ⟨s, List.mem_cons_of_mem _ hs, h⟩
+
+/-- Once nothing is left to be gone through, all numbers below what was are told. -/
+theorem all_told (f : Rows) {seen told : List Nat} (closed : Closed f seen [] told) (r : Nat) (hr : r ∈ seen) :
+    ∀ n ∈ (f.object r).numbers, n ∈ told := by
+  induction r using Nat.strongRecOn with
+  | ind r ih =>
+    intro n hn
+    rcases (numbers_of f r n).1 hn with is | ⟨none, p, hp, h⟩
+    · exact (closed r hr).1 n is
+    · rcases (closed r hr).2 none p hp with there | there
+      · exact ih p (f.earlier hp) there n h
+      · cases there
+
+/-- **Theorem 6.** What the walk adds for a row are the numbers of the object that would be made of it, no more and no less, whichever rows of the
+file were gone through before for another array; and so it stays for the next one. -/
+theorem a_file_says_the_same (f : Rows) (left r : Nat) {seen told seen' told' : List Nat} (closed : Closed f seen [] told)
+    (ends : f.walk left [r] seen told = some (seen', told')) :
+    Closed f seen' [] told' ∧ ∀ n, n ∈ told' ↔ n ∈ told ∨ n ∈ (f.object r).numbers := by
+  have here : Closed f seen [r] told := fun s hs => ⟨(closed s hs).1, fun none p hp => ((closed s hs).2 none p hp).imp_right fun h => by cases h⟩
+  obtain ⟨c, all, before, only⟩ := walk_goes f left [r] seen told ends here
+  refine ⟨c, fun n => ⟨fun hn => ?_, fun hn => ?_⟩⟩
+  · rcases only n hn with h | ⟨s, hs, h⟩
+    · exact .inl h
+    · obtain rfl : s = r := by simpa using hs
+      exact .inr h
+  · exact hn.elim (before n) (all_told f c r (all r (.inr (List.mem_singleton_self r))) n)
+
+/-- Nothing was gone through at first. -/
+theorem at_first (f : Rows) : Closed f [] [] [] := fun _ h => by cases h
+
+/-- **Control 6.** Rows that count as gone through though nobody told their numbers, as those of another question would: a number is missed. -/
+theorem why_each_question_begins_anew :
+    ∃ (f : Rows) (seen' told' : List Nat), f.walk 10 [1] [0] [] = some (seen', told') ∧ 7 ∈ (f.object 1).numbers ∧ 7 ∉ told' := by
+  refine ⟨⟨fun r => if r = 0 then some 7 else none, fun r => if r = 1 then [0] else [], fun {r p} h => ?_⟩, [1, 0], [], ?_, ?_, by simp⟩
+  · split at h
+    · simp only [List.mem_singleton] at h; omega
+    · cases h
+  · simp [Rows.walk]
+  · rw [numbers_of]; right
+    refine ⟨by simp, 0, by simp, ?_⟩
+    rw [numbers_of]; left; simp
+
+end InFiles
+
 /-! ## Controls: what the conditions are for -/
 
 /-- **Control 1.** An answer that's another one now: the step would leave something else. -/
@@ -365,5 +540,7 @@ example : ∃ (p : Prog Bool Nat Unit 0) (k : Kept Bool Nat Unit) (lt : Nat → 
 #print axioms why_a_state_is_looked_through
 #print axioms why_an_entry_is_looked_through
 #print axioms why_names_have_to_be_new
+#print axioms InFiles.a_file_says_the_same
+#print axioms InFiles.why_each_question_begins_anew
 
 end KeptStart

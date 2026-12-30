@@ -2229,7 +2229,6 @@ pub fn mk_parser_of_constant_unsafe(
     ctx: &lean_types::lean::environment::Context,
 ) -> IoResult<(bool, Parser)> {
     use lean_types::lean::environment::ContextApi as _;
-    use lean_types::lean::expr::ExprView;
     let env = ctx.env();
     let opts = ctx.opts();
     let shown = || const_name.to_string();
@@ -2239,12 +2238,9 @@ pub fn mk_parser_of_constant_unsafe(
     else {
         return Err(user_error(format!("Unknown constant `{}`", shown())));
     };
-    let ty = crate::data::vocab::declaration::ci_type(&info);
-    let head = match ty.view() {
-        ExprView::Const { decl_name, .. } => decl_name.clone(),
-        _ => Name::anonymous(),
+    let is = |n: &'static lean_obj::LeanLazy<Name>| {
+        crate::data::vocab::declaration::type_is(&info, n.get())
     };
-    let is = |n: &'static lean_obj::LeanLazy<Name>| head == *n.get();
     // `IO.ofExcept (env.evalConst α opts constName)`
     let eval = || -> IoResult<Obj> {
         match crate::env::environment::eval_const(env, opts, &const_name, true).view() {

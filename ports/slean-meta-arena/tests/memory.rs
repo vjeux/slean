@@ -38,9 +38,9 @@ fn peak_mib(lean: &Path, file: &Path) -> u64 {
     }
 }
 
-/// spec 027 FR54: 24 theorems, each proved by an evaluation that takes 36 MiB, take on four threads little
-/// more than four such evaluations beside what an empty file takes: 150 MiB. The threads kept what they had
-/// evaluated: 860 MiB (GitHub issue #37).
+/// spec 027 FR54: 24 theorems, each proved by an evaluation, take on four threads little more than three such evaluations beside what
+/// the first of them takes alone: 270 MiB. The threads kept what they had evaluated (GitHub issue #37). (Not beside an empty file: what an
+/// import leaves for later counts for whoever reads it first.)
 #[test]
 fn a_file_of_evaluations_takes_the_memory_of_one_for_each_thread() {
     let Some(toolchain) = slean_test_env::slean_toolchain() else {
@@ -48,12 +48,19 @@ fn a_file_of_evaluations_takes_the_memory_of_one_for_each_thread() {
     };
     let lean = toolchain.join("bin/lean");
     let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/memory");
-    let empty = peak_mib(&lean, Path::new("/dev/null"));
-    let evaluations = peak_mib(&lean, &data.join("evaluations.lean"));
-    let more = evaluations.saturating_sub(empty);
+    let evaluations = data.join("evaluations.lean");
+    let text = std::fs::read_to_string(&evaluations).unwrap();
+    let (before, theorems) = text.split_once("\ntheorem ").unwrap();
+    let first = theorems.lines().next().unwrap();
+    let one =
+        std::env::temp_dir().join(format!("slean-one-evaluation-{}.lean", std::process::id()));
+    std::fs::write(&one, format!("{before}\ntheorem {first}\n")).unwrap();
+    let alone = peak_mib(&lean, &one);
+    std::fs::remove_file(&one).unwrap();
+    let more = peak_mib(&lean, &evaluations).saturating_sub(alone);
     assert!(
         more < 400,
-        "{more} MiB more than the {empty} of an empty file"
+        "{more} MiB more than the {alone} of one evaluation"
     );
 }
 

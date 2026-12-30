@@ -163,15 +163,9 @@ pub fn read_object(path: &Path) -> Result<(lean_obj::Obj, CompactedRegion), IoEr
     use lean_types::lean::environment::ModuleDataApi as _;
     let parts = crate::env::pack_read::read_parts(path, false, 1)?;
     let value = |part: &Prod<ModuleData, CompactedRegion>| {
-        let entry = part
-            .fst()
-            .entries()
-            .iter()
-            .next()?
-            .snd()
-            .iter()
-            .next()?
-            .clone();
+        // (nobody registers an extension of that name, so it waits)
+        let its = part.fst().entries().iter().next()?.snd().clone();
+        let entry = crate::env::pack_read::built(its).iter().next()?.clone();
         Some((entry, part.snd().clone()))
     };
     parts.iter().next().and_then(value).ok_or_else(|| {

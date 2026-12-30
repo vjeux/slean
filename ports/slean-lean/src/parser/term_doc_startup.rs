@@ -14,7 +14,6 @@ use lean_types::init::system::io_error::Error as IoError;
 fn register(
     name: &[&str],
     mk_initial: Closure,
-    add_imported: Closure,
     add_entry: Closure,
     export_entries_ex: Closure,
     stats: Closure,
@@ -29,7 +28,7 @@ fn register(
     let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
         crate::core::rt::names::name(name),
         mk_initial.into_obj(),
-        add_imported.into_obj(),
+        crate::env::env_extension::imports_as(default.clone()).into_obj(),
         add_entry.into_obj(),
         export_entries_ex.into_obj(),
         stats.into_obj(),
@@ -82,7 +81,6 @@ pub fn init_fn_recommended_spelling_ext() -> Result<Obj, IoError> {
     register(
         &["Lean", "Parser", "Term", "Doc", "recommendedSpellingExt"],
         rs_mk_initial(empty()),
-        rs_add_imported(empty()),
         push,
         rs_export_entries_ex(),
         rs_stats(),
@@ -118,16 +116,6 @@ pub fn rs_lam_1(_env: &Obj, s: Obj) -> Obj {
 )]
 pub fn rs_lam_2(_s: &Obj) -> Obj {
     stats_nil()
-}
-
-/// `recommendedSpellingExt`'s `addImportedFn` (`initFn._lam_4`).
-#[lean_obj::lean_export(
-    "_private.Lean.Parser.Term.Doc.0.Lean.Parser.Term.Doc.initFn._lam_4._@.Lean.Parser.Term.Doc.205972326._hygCtx._hyg.2",
-    world,
-    boxed
-)]
-pub fn rs_lam_4(v: Obj, _imported: &Obj, _ctx: &Obj) -> Obj {
-    pure_initial(v)
 }
 
 type ByName = lean_types::lean_std::data::tree_map::basic::TreeMap<Name, lean_obj::LArray<Obj>>;
@@ -170,7 +158,6 @@ pub fn init_fn_recommended_spelling_by_name_ext() -> Result<Obj, IoError> {
             "recommendedSpellingByNameExt",
         ],
         rsn_mk_initial(Obj::boxed(1)),
-        rsn_add_imported(Obj::boxed(1)),
         rsn_add_entry(),
         rsn_export_entries_ex(),
         rsn_stats(),
@@ -240,26 +227,14 @@ pub fn rsn_lam_4(v: Obj) -> Obj {
     pure_initial(v)
 }
 
-/// `recommendedSpellingByNameExt`'s `addImportedFn` (`initFn._lam_5`).
-#[lean_obj::lean_export(
-    "_private.Lean.Parser.Term.Doc.0.Lean.Parser.Term.Doc.initFn._lam_5._@.Lean.Parser.Term.Doc.383197578._hygCtx._hyg.2",
-    world,
-    boxed
-)]
-pub fn rsn_lam_5(v: Obj, _imported: &Obj, _ctx: &Obj) -> Obj {
-    pure_initial(v)
-}
-
 lean_obj::import! {
     pap fn rs_export_entries() -> Closure = "l___private_Lean_Parser_Term_Doc_0__Lean_Parser_Term_Doc_initFn___lam__0_00___x40_Lean_Parser_Term_Doc_205972326____hygCtx___hyg_2____boxed" / 1;
     pap fn rs_export_entries_ex() -> Closure = "l___private_Lean_Parser_Term_Doc_0__Lean_Parser_Term_Doc_initFn___lam__1_00___x40_Lean_Parser_Term_Doc_205972326____hygCtx___hyg_2____boxed" / 2;
     pap fn rs_stats() -> Closure = "l___private_Lean_Parser_Term_Doc_0__Lean_Parser_Term_Doc_initFn___lam__2_00___x40_Lean_Parser_Term_Doc_205972326____hygCtx___hyg_2____boxed" / 1;
     pap fn rs_mk_initial(v: Obj) -> Closure = "l___private_Lean_Parser_Term_Doc_0__Lean_Parser_Term_Doc_initFn___lam__3_00___x40_Lean_Parser_Term_Doc_205972326____hygCtx___hyg_2____boxed" / 2;
-    pap fn rs_add_imported(v: Obj) -> Closure = "l___private_Lean_Parser_Term_Doc_0__Lean_Parser_Term_Doc_initFn___lam__4_00___x40_Lean_Parser_Term_Doc_205972326____hygCtx___hyg_2____boxed" / 4;
     pap fn rsn_add_entry() -> Closure = "l___private_Lean_Parser_Term_Doc_0__Lean_Parser_Term_Doc_initFn___lam__0_00___x40_Lean_Parser_Term_Doc_383197578____hygCtx___hyg_2_" / 2;
     pap fn rsn_export_entries_ex() -> Closure = "l___private_Lean_Parser_Term_Doc_0__Lean_Parser_Term_Doc_initFn___lam__1_00___x40_Lean_Parser_Term_Doc_383197578____hygCtx___hyg_2____boxed" / 2;
     pap fn rsn_stats() -> Closure = "l___private_Lean_Parser_Term_Doc_0__Lean_Parser_Term_Doc_initFn___lam__2_00___x40_Lean_Parser_Term_Doc_383197578____hygCtx___hyg_2____boxed" / 1;
     pap fn rsn_export_entries() -> Closure = "l___private_Lean_Parser_Term_Doc_0__Lean_Parser_Term_Doc_initFn___lam__3_00___x40_Lean_Parser_Term_Doc_383197578____hygCtx___hyg_2____boxed" / 1;
     pap fn rsn_mk_initial(v: Obj) -> Closure = "l___private_Lean_Parser_Term_Doc_0__Lean_Parser_Term_Doc_initFn___lam__4_00___x40_Lean_Parser_Term_Doc_383197578____hygCtx___hyg_2____boxed" / 2;
-    pap fn rsn_add_imported(v: Obj) -> Closure = "l___private_Lean_Parser_Term_Doc_0__Lean_Parser_Term_Doc_initFn___lam__5_00___x40_Lean_Parser_Term_Doc_383197578____hygCtx___hyg_2____boxed" / 4;
 }

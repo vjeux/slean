@@ -2685,6 +2685,46 @@ pub(crate) struct Held<At> {
     pub(crate) as_read: FxHashSet<At>,
 }
 
+/// Of each of the constants `of` among `all` what stands for its name, where it is what the kernel read of `env`'s own one of that name, in one of the ways `how`: on
+/// as many threads as there are for it.
+fn as_read<C: Somebodys + ?Sized>(
+    env: &Environment,
+    all: &C,
+    of: &[C::At],
+    how: &[As],
+) -> Vec<Option<slean_base::hash::Digest>> {
+    let own = env.own();
+    slean_base::desks::each(of.len(), |i| {
+        let name = all.name(of[i])?;
+        let said = own.get(&name)?.said()?;
+        let is_one = how.iter().any(|&how| all.is(of[i], said, how));
+        is_one.then_some(name)
+    })
+}
+
+/// Whether `whole`, of the constants `all`, are `env`'s own, all of them, each once and what the kernel read of it, and `shown` what a module shows of them, as seen
+/// by comparing them with that alone. A yes is right; where it's no, [`written_otherwise`] says more.
+pub(crate) fn are_as_read<C: Somebodys + ?Sized>(
+    env: &Environment,
+    all: &C,
+    whole: &[C::At],
+    shown: &[C::At],
+) -> bool {
+    let Some(names) = as_read(env, all, whole, &[As::Itself])
+        .into_iter()
+        .collect::<Option<Vec<_>>>()
+    else {
+        return false;
+    };
+    let once: FxHashSet<_> = names.iter().copied().collect();
+    let mut is = once.len() == names.len();
+    env.own()
+        .each(&mut |r| is &= once.contains(&r.fingerprint.name));
+    is && as_read(env, all, shown, &[As::Shown, As::Itself])
+        .iter()
+        .all(Option::is_some)
+}
+
 /// Whether `whole`, of the constants `all`, are `env`'s own, all of them and each as it got in, and `shown`, some of them as a module shows
 /// them to its importers, are right so (spec 014 FR99). Each is compared with what the kernel read, on as many threads as there are for it;
 /// where that isn't a yes, it's read again, as the object that `object` gives.
@@ -2698,18 +2738,9 @@ pub(crate) fn written_otherwise<C: Somebodys + ?Sized, E>(
     use crate::unfit::constant as made_of;
     use slean_olean::agree::{code_of, shown as shown_as};
     let own = env.own();
-    // Those of them that are so what the kernel read, by what stands for their names.
-    let as_read = |of: &[C::At], how: &[As]| {
-        slean_base::desks::each(of.len(), |i| {
-            let name = all.name(of[i])?;
-            let said = own.get(&name)?.said()?;
-            let is_one = how.iter().any(|&how| all.is(of[i], said, how));
-            is_one.then_some(name)
-        })
-    };
     let (whole_read, shown_read) = (
-        as_read(whole, &[As::Itself]),
-        as_read(shown, &[As::Shown, As::Itself]),
+        as_read(env, all, whole, &[As::Itself]),
+        as_read(env, all, shown, &[As::Shown, As::Itself]),
     );
     let mut held = Held {
         otherwise: Vec::new(),

@@ -1349,7 +1349,8 @@ pub struct Code {
     /// spec 043 FR38: whether what it gives is for its caller to ask about, and of what it sees it tells.
     pub(crate) for_its_caller: slean_base::sync::OnceLock<bool>,
     pub(crate) tells_numbers: slean_base::sync::OnceLock<crate::numbers::How>,
-    body: slean_base::sync::OnceLock<Body>,
+    /// Its body, once somebody asked for it; or why that can't be read, which stays so.
+    body: slean_base::sync::OnceLock<Result<Body, String>>,
     source: Option<BodySource>,
 }
 
@@ -1424,26 +1425,28 @@ impl Code {
     }
 
     /// The code of the declaration of signature `sig`, which `decl` reads: when the body first runs, or now, where the
-    /// functions it means are to be said now ([`Meaning::Each`]). `origin`: see [`Code::origin`].
+    /// functions it means are to be said now ([`Meaning::Each`]). `origin`: see [`Code::origin`]. `wrong`: what's said of what can't be read of it.
     pub fn read(
         sig: DeclSig,
         origin: usize,
         names: Meaning<'_>,
         decl: impl Fn() -> Result<Decl, String> + Send + Sync + 'static,
+        wrong: impl Fn(String) -> String + Clone + Send + Sync + 'static,
     ) -> Result<Code, String> {
-        match names {
+        let whose = wrong.clone();
+        let code = match names {
             Meaning::Of(names) => {
                 let leans = names == Some(Owner::Library);
-                let source = move || compile_body(&crate::packobj::as_run(decl()?, leans), names);
-                Code::lazy(sig, origin, names, Box::new(source))
+                let body = move || compile_body(&crate::packobj::as_run(decl()?, leans), names);
+                Code::lazy(sig, origin, names, Box::new(move || body().map_err(&whose)))
             }
-            Meaning::Each(meant) => {
-                let mut d = decl()?;
+            Meaning::Each(meant) => decl().and_then(|mut d| {
                 d.map_callees(meant);
-                let source = move || compile_body(&d, None);
-                Code::lazy(sig, origin, None, Box::new(source))
-            }
-        }
+                let body = move || compile_body(&d, None);
+                Code::lazy(sig, origin, None, Box::new(move || body().map_err(&whose)))
+            }),
+        };
+        code.map_err(wrong)
     }
 
     /// The native code callers should use: the thoroughly compiled version once there is one, else
@@ -1496,21 +1499,29 @@ impl std::fmt::Debug for Code {
 }
 
 impl Code {
-    /// The body, compiled on first use; `None` for `extern` declarations. Compilation errors are
-    /// thrown as interpreter errors.
-    pub fn body(&self) -> Option<&Body> {
-        if self.is_extern {
-            return None;
+    /// The body, read and compiled on first use; `None` for `extern` declarations. One that can't be read is an error of the interpreter's for whoever runs it (spec 017
+    /// FR74), and gives it back: raised here it would have to leave the lock behind.
+    pub fn body(&self) -> crate::interp::IResult<Option<&Body>> {
+        if let Some(Ok(body)) = self.body.get() {
+            return Ok(Some(body));
         }
-        Some(self.body.get_or_init(|| {
-            let src = self.source.as_ref().expect("a body or its source");
-            src().unwrap_or_else(|e| crate::interp::throw(e))
-        }))
+        if self.is_extern {
+            return Ok(None);
+        }
+        let read = || self.source.as_ref().expect("a body or its source")();
+        match self.body.get_or_init(read) {
+            Ok(body) => Ok(Some(body)),
+            // (what's wrong with a function of the file that's being elaborated is no file's: it was made here)
+            Err(why) => Err(match self.origin == 0 || self.is_imported() {
+                true => crate::interp::fail_to_read(why.clone()),
+                false => crate::interp::fail(why.clone()),
+            }),
+        }
     }
 
     /// The body, if somebody has run it.
     pub(crate) fn body_made(&self) -> Option<&Body> {
-        self.body.get()
+        self.body.get()?.as_ref().ok()
     }
 
     /// A declaration whose body `source` compiles on first use. `params` and `ret` come from the
@@ -1942,7 +1953,7 @@ pub fn compile_in(names: Option<Owner>, d: &Decl) -> Result<Code, String> {
                 for_its_caller: Default::default(),
                 tells_numbers: Default::default(),
                 calls: std::sync::atomic::AtomicU32::new(0),
-                body: slean_base::sync::OnceLock::from(compiled),
+                body: slean_base::sync::OnceLock::from(Ok(compiled)),
                 source: None,
             })
         }
@@ -2115,6 +2126,54 @@ mod by_addr_tests {
             before + 2,
             "a stale forgetting map releases nothing when dropped"
         );
+    }
+}
+
+#[cfg(test)]
+mod unread_tests {
+    use super::*;
+
+    /// spec 017 FR74: code that can't be read is an error for each one who runs it, as often as it's run, and names the file; it's read once.
+    #[test]
+    fn a_body_that_can_t_be_read_is_an_error_each_time() {
+        let read = std::sync::Arc::new(AtomicUsize::new(0));
+        let sig = || DeclSig {
+            name: Name::from_dotted("Slean.Test.unread"),
+            params: Vec::new(),
+            ty: IrType::Object,
+            is_extern: false,
+            has_boxed: false,
+            body_is_unreachable: false,
+            sorry_dep: None,
+            on_values: None,
+        };
+        let decl = |read: std::sync::Arc<AtomicUsize>| {
+            move || {
+                read.fetch_add(1, Ordering::Relaxed);
+                Err("its rows are damaged".to_string())
+            }
+        };
+        let wrong = |e: String| format!("failed to read 'A.slean': {e}");
+        let code = Code::read(
+            sig(),
+            PACK_ORIGIN,
+            Meaning::Of(None),
+            decl(read.clone()),
+            wrong,
+        )
+        .unwrap();
+        for _ in 0..3 {
+            let e = code.body().expect_err("it can't be read");
+            assert_eq!(e.0, "failed to read 'A.slean': its rows are damaged");
+            assert_eq!(e.1, crate::interp::ErrorKind::Unreadable);
+        }
+        assert_eq!(read.load(Ordering::Relaxed), 1);
+        assert!(code.body_made().is_none());
+        // (with the functions that it names it's read at once)
+        let each = |n: &Name, _: bool| n.clone();
+        let e = Code::read(sig(), PACK_ORIGIN, Meaning::Each(&each), decl(read), wrong)
+            .expect_err("it can't be read");
+        assert_eq!(e, "failed to read 'A.slean': its rows are damaged");
     }
 }
 

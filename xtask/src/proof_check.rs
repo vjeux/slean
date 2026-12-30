@@ -17,7 +17,7 @@ pub const USAGE: &str = "  proof-check [--lean BIN] [FILE|DIRECTORY...] | --ties
       propext, Classical.choice, and Quot.sound.
       spec 003 FR35: and each function in a proof's table of the code (`| here | in the code | as read |`)
       is the one that the proof was read against: --ties asks that alone, of every proof, and runs no Lean.
-      `--digest` prints the row of FUNCTION (`name` or `Type::name`) of FILE as it is now.
+      `--digest` prints the row of FUNCTION (`name`, `Type::name` or `module::name`) of FILE as it is now.
 ";
 
 const ALLOWED_AXIOMS: &[&str] = &["propext", "Classical.choice", "Quot.sound"];
@@ -32,7 +32,6 @@ const UNTIED: &[&str] = &[
     "IrUniquenessBounds.lean",
     "LspSnapshotProtocol.lean",
     "MetaArenaRollback.lean",
-    "PackFormat.lean",
     "SessionRefcount.lean",
     "ShareCommonThunk.lean",
     "TreeMaps.lean",
@@ -44,7 +43,7 @@ const UNTIED: &[&str] = &[
 pub struct Tie {
     pub models: String,
     pub file: String,
-    /// `name`, or `Type::name` for a type's own.
+    /// `name`, `Type::name` for a type's own, or `module::name` for one of a module within the file.
     pub function: String,
     pub digits: String,
 }
@@ -144,19 +143,47 @@ fn is_row(l: &str) -> bool {
 }
 
 /// The digest of the function `function` of the Rust source `text` (`name`, or `Type::name` for the one of a type's
-/// `impl`), or of the constant or static of that name, by its tokens, documentation, comments and what's only for tests
-/// left out ([`crate::one_answer::flat`]): what a proof is read against. `None` where there is none, and an error where
-/// there are two.
+/// `impl`, or `Trait::name` for one that a trait itself has), or of the constant, static, type or module within the file of that name, by its
+/// tokens, documentation, comments and what's only for tests left out ([`crate::one_answer::flat`]): what a proof is read against. One of such a
+/// module is `module::name` where others have its name. `None` where there is none, and an error where there are two.
 pub fn fingerprint(text: &str, function: &str) -> Result<Option<String>, String> {
-    use quote::ToTokens as _;
     use syn::visit::Visit;
+    /// What an item is in: a type's `impl`, a trait, or a module within the file.
+    #[derive(PartialEq)]
+    enum In {
+        Type(String),
+        Module(String),
+    }
     struct Find<'a> {
         name: &'a str,
         within: Option<&'a str>,
         at: Vec<proc_macro2::TokenStream>,
-        here: Vec<String>,
+        here: Vec<In>,
     }
-    impl<'a, 'b> Visit<'b> for Find<'a> {
+    impl Find<'_> {
+        /// Notes the item `t` of the name `name`, which is of no type's `impl`, if it's one that's asked for.
+        fn item(&mut self, name: &syn::Ident, attrs: &[syn::Attribute], t: &impl quote::ToTokens) {
+            let here = match (self.within, self.here.last()) {
+                (None, _) => true,
+                (Some(within), Some(In::Module(m))) => m == within,
+                _ => false,
+            };
+            if here && name == self.name && !crate::one_answer::only_for_tests(attrs) {
+                self.at.push(t.to_token_stream());
+            }
+        }
+        /// The same of a function of a type's `impl` or of a trait.
+        fn its(&mut self, name: &syn::Ident, attrs: &[syn::Attribute], t: &impl quote::ToTokens) {
+            let is_its = match (self.within, self.here.last()) {
+                (Some(within), Some(In::Type(of))) => of == within,
+                _ => false,
+            };
+            if is_its && name == self.name && !crate::one_answer::only_for_tests(attrs) {
+                self.at.push(t.to_token_stream());
+            }
+        }
+    }
+    impl<'b> Visit<'b> for Find<'_> {
         fn visit_item_impl(&mut self, i: &'b syn::ItemImpl) {
             if crate::one_answer::only_for_tests(&i.attrs) {
                 return;
@@ -165,41 +192,47 @@ pub fn fingerprint(text: &str, function: &str) -> Result<Option<String>, String>
                 syn::Type::Path(p) => p.path.segments.last().map(|s| s.ident.to_string()),
                 _ => None,
             };
-            self.here.push(ty.unwrap_or_default());
+            self.here.push(In::Type(ty.unwrap_or_default()));
             syn::visit::visit_item_impl(self, i);
             self.here.pop();
         }
         fn visit_item_mod(&mut self, m: &'b syn::ItemMod) {
             if !crate::one_answer::only_for_tests(&m.attrs) {
+                self.item(&m.ident, &m.attrs, m);
+                self.here.push(In::Module(m.ident.to_string()));
                 syn::visit::visit_item_mod(self, m);
+                self.here.pop();
             }
         }
         fn visit_item_fn(&mut self, f: &'b syn::ItemFn) {
-            if !crate::one_answer::only_for_tests(&f.attrs)
-                && self.within.is_none()
-                && f.sig.ident == self.name
-            {
-                self.at.push(f.to_token_stream());
-            }
+            self.item(&f.sig.ident, &f.attrs, f);
         }
         fn visit_item_const(&mut self, c: &'b syn::ItemConst) {
-            if self.within.is_none() && c.ident == self.name {
-                self.at.push(c.to_token_stream());
-            }
+            self.item(&c.ident, &c.attrs, c);
         }
         fn visit_item_static(&mut self, s: &'b syn::ItemStatic) {
-            if self.within.is_none() && s.ident == self.name {
-                self.at.push(s.to_token_stream());
-            }
+            self.item(&s.ident, &s.attrs, s);
+        }
+        fn visit_item_struct(&mut self, s: &'b syn::ItemStruct) {
+            self.item(&s.ident, &s.attrs, s);
+        }
+        fn visit_item_enum(&mut self, e: &'b syn::ItemEnum) {
+            self.item(&e.ident, &e.attrs, e);
         }
         fn visit_impl_item_fn(&mut self, f: &'b syn::ImplItemFn) {
-            let of = self.here.last().map(String::as_str);
-            if !crate::one_answer::only_for_tests(&f.attrs)
-                && self.within.is_some()
-                && of == self.within
-                && f.sig.ident == self.name
-            {
-                self.at.push(f.to_token_stream());
+            self.its(&f.sig.ident, &f.attrs, f);
+        }
+        fn visit_item_trait(&mut self, t: &'b syn::ItemTrait) {
+            if !crate::one_answer::only_for_tests(&t.attrs) {
+                self.here.push(In::Type(t.ident.to_string()));
+                syn::visit::visit_item_trait(self, t);
+                self.here.pop();
+            }
+        }
+        fn visit_trait_item_fn(&mut self, f: &'b syn::TraitItemFn) {
+            // (one that has no body is each type's own)
+            if f.default.is_some() {
+                self.its(&f.sig.ident, &f.attrs, f);
             }
         }
     }
@@ -801,6 +834,37 @@ mod tests {
         let p = dir.join("Mine.lean");
         assert_eq!(check_ties(&dir, &p, &proof(&free, "step")), Ok(1));
         assert_eq!(check_ties(&dir, &p, &proof(&own, "S::step")), Ok(1));
+        // of three modules' functions of one name each is asked by its module's name, and a type and a whole module as a function is, without documentation
+        let more = "/// Doc.\n#[repr(u8)]\nenum Kind { A = 0, B = 1 }\npub mod a {\n    pub const N: usize = 1;\n    pub fn walk() -> usize { N }\n    pub struct Walk;\n    impl Walk { pub fn walk(&self) -> u8 { 5 } }\n}\nmod b {\n    const N: usize = 2;\n    fn walk() -> u8 { 4 }\n}\n#[cfg(test)]\nmod c {\n    fn walk() {}\n}\n";
+        let digits = |function: &str| fingerprint(more, function).unwrap().unwrap();
+        let names = "a::walk b::walk Walk::walk a::N b::N Kind a::Walk a b";
+        let each: Vec<String> = names.split(' ').map(digits).collect();
+        assert!(
+            (0..each.len()).all(|i| !each[..i].contains(&each[i])),
+            "{each:?}"
+        );
+        for two in ["walk", "N"] {
+            assert!(fingerprint(more, two).unwrap_err().contains("2 functions"));
+        }
+        assert_eq!(fingerprint(more, "c::walk"), Ok(None));
+        let other = |from: &str, to: &str| {
+            fingerprint(&more.replace(from, to), "Kind")
+                .unwrap()
+                .unwrap()
+        };
+        assert_eq!(other("Doc.", "Other words."), digits("Kind"));
+        assert_ne!(other("B = 1", "B = 2"), digits("Kind"));
+        // a function that a trait itself has is asked by the trait's name, and one that it only asks for is each type's own
+        let of_a_trait = "trait Asks {\n    fn count(&self) -> u32;\n    /// Doc.\n    fn all(&self) -> u32 { self.count() }\n}\nstruct S;\nimpl Asks for S {\n    fn count(&self) -> u32 { 1 }\n}\n";
+        let its = fingerprint(of_a_trait, "Asks::all").unwrap().unwrap();
+        let without = of_a_trait.replace("    /// Doc.\n", "");
+        assert_eq!(fingerprint(&without, "Asks::all"), Ok(Some(its.clone())));
+        let another = of_a_trait.replace("self.count()", "self.count() + 1");
+        assert_ne!(fingerprint(&another, "Asks::all"), Ok(Some(its)));
+        assert!(fingerprint(of_a_trait, "S::count").unwrap().is_some());
+        for none in ["Asks::count", "S::all", "all", "count"] {
+            assert_eq!(fingerprint(of_a_trait, none), Ok(None), "{none}");
+        }
         // a row without its last bar, and rows after a blank line, are not left out: an error, and the second table is asked too
         let two = |second: &str| {
             format!(

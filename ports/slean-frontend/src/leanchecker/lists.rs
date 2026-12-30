@@ -141,7 +141,7 @@ impl<'a> Raw<'a> {
                 let o = img.ctor(Ptr(at), "a Name").map_err(text)?;
                 o.scalar_u64(0).map_err(text)
             }
-            (Half::At(at), Raw::Rows(names, _)) => Ok(names.name(row(at)?).map_err(text)?.hash()),
+            (Half::At(at), Raw::Rows(names, _)) => names.name_hash(row(at)?).map_err(text),
         }
     }
 
@@ -401,7 +401,7 @@ impl Lists<'_> {
         let Some(list) = self.axioms(m)? else {
             return Ok(None);
         };
-        let at = slean_lean::compiler_ir::bin_search_at(raw.len(list)?, |i| {
+        let at = slean_rt::containers::sorted::bin_search_at(raw.len(list)?, |i| {
             let name = raw.entry(list, i)?.0;
             match raw.hash(name)?.cmp(&hash) {
                 Ordering::Equal => Ok(in_order((hash, &raw.name(name)?), (hash, n))),

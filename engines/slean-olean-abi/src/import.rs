@@ -643,8 +643,10 @@ type Get<'a> = dyn FnMut(&Object) -> Option<Object> + 'a;
 /// `subsumesInfo` (lean4 `src/Lean/Environment.lean`) of two `ConstantInfo`s.
 fn subsumes(get: &mut Get<'_>, eqv: &mut Eqv, c1: &Object, c2: &Object) -> bool {
     let (v1, v2) = (cinfo_cval(c1), cinfo_cval(c2));
+    // (asked of the rows where they're there: two types that nobody has read aren't made for it, spec 017 FR83)
+    let mut same = |a: &Object, b: &Object| slean_pages::same(a, b).unwrap_or_else(|| eqv.eq(a, b));
     if !lean_name_eq(v1.field(0), v2.field(0))
-        || !eqv.eq(v1.field(2), v2.field(2))
+        || !same(v1.field(2), v2.field(2))
         || !obj_eq(v1.field(1), v2.field(1))
     {
         return false;

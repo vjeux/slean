@@ -24,8 +24,8 @@
 
 use super::handles::Res;
 use crate::core::rt::views::ExprExt as _;
-use crate::env::asked::{self, Asked};
 use crate::env::environment as at;
+use crate::env::{asked, asked::Asked, pack_read::numbers_in_files as in_files};
 use crate::meta::arena::OffTheCount;
 use crate::meta::basic::MetaOps as _;
 use lean_obj::graph::Walk;
@@ -971,8 +971,9 @@ impl Kept {
     /// name later is another one.)
     fn without_names(self, looked: &mut Looked<'_>) -> Option<Kept> {
         use lean_obj::external::ManagedValue as _;
-        let parts = self.start.parts.iter().map(|(_, o)| o);
-        let before = looked.were_there(parts.chain(self.asked.with_names()))?;
+        let its = self.start.parts.iter().map(|(_, o)| o);
+        let before =
+            looked.were_there(its.chain(self.asked.with_names()), in_files(&self.prefix))?;
         if before.range(self.numbers_from(self.first)).next().is_some() {
             return None;
         }

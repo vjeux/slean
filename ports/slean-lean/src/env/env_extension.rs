@@ -21,7 +21,6 @@ use lean_types::prelude::*;
 use lean_types::{List, Prod};
 use slean_rt::containers::asked;
 use slean_rt::containers::{TreeMapExt, TreeSetExt, name::quick_cmp};
-use std::cmp::Ordering;
 
 /// A `SimplePersistentEnvExtension α σ`: `PersistentEnvExtension α α (List α × σ)`.
 type Simple = PersistentEnvExtension<Obj, Obj, Prod<List<Obj>, Obj>>;
@@ -124,45 +123,6 @@ fn panic_env(
     lean_types::externs::init::prelude::panic_core(&Inhabited::mk(environment), LString::new(&m))
 }
 
-/// `Name.quickLt` as an ordering test.
-fn quick_lt(a: &Name, b: &Name) -> bool {
-    quick_cmp(a, b) == Ordering::Less
-}
-
-/// `Array.binSearchContains`: whether a sorted array has an element neither less nor greater
-/// than the key.
-fn bin_search<T: Value>(
-    a: &LArray<T>,
-    lt_k: impl Fn(&T) -> bool,
-    k_lt: impl Fn(&T) -> bool,
-) -> Option<&T> {
-    // `Array.binSearchAux` over `[0, n - 1]`, read in place (no copy of the entries).
-    if a.is_empty() {
-        return None;
-    }
-    let (mut lo, mut hi) = (0usize, a.len() - 1);
-    loop {
-        let m = (lo + hi) / 2;
-        let x = a.get(m)?;
-        if lt_k(x) {
-            if m + 1 > hi {
-                return None;
-            }
-            lo = m + 1;
-        } else if k_lt(x) {
-            if m == 0 || m - 1 < lo {
-                return None;
-            }
-            hi = m - 1;
-        } else {
-            return Some(x);
-        }
-        if lo > hi {
-            return None;
-        }
-    }
-}
-
 /// `mkStateFromImportedEntries addEntryFn initState as`.
 #[lean_obj::lean_export("Lean.mkStateFromImportedEntries", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn mk_state_from_imported_entries(
@@ -212,7 +172,9 @@ pub fn simple_get_state(
     decl: &Name,
 ) -> Obj {
     crate::env::environment::given_state(lean_obj::Value::cast_ref(ext));
-    simple_state_ref(inst, ext, environment, mode, decl)
+    let whole = simple_whole_state(inst, ext, environment, mode, decl);
+    crate::env::pack_read::build_what_it_made(whole.as_obj());
+    Prod::<Obj, Obj>::cast_ref(whole.state()).snd().clone()
 }
 /// spec 031 FR99: `SimplePersistentEnvExtension.getState` for a caller that reads the state at the
 /// declaration `decl` only (a map keyed by declaration names, as `Match.Extension.getMatcherInfo?`
@@ -238,17 +200,27 @@ pub(crate) fn simple_state_ref(
     mode: &AsyncMode,
     decl: &Name,
 ) -> Obj {
+    let whole = simple_whole_state(inst, ext, environment, mode, decl);
+    Prod::<Obj, Obj>::cast_ref(whole.state()).snd().clone()
+}
+
+fn simple_whole_state(
+    inst: Inhabited<Obj>,
+    ext: &Obj,
+    environment: &LeanEnvironment,
+    mode: &AsyncMode,
+    decl: &Name,
+) -> lean_types::lean::environment::PersistentEnvExtensionState<Obj, Obj> {
     let pext =
         lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext);
-    let s = crate::env::environment::persistent_state_ref(
+    crate::env::environment::persistent_whole_state(
         || simple_default(inst).into_obj(),
         pext,
         environment,
         mode,
         decl,
         false,
-    );
-    Prod::<Obj, Obj>::cast_ref(&s).snd().clone()
+    )
 }
 
 /// `PersistentEnvExtension.modifyState ext env g` with its defaults (the extension's async mode,
@@ -400,13 +372,7 @@ pub fn is_tagged_in(ext: &Obj, environment: &LeanEnvironment, m: &Nat, decl: &Na
         m,
         OLeanLevel::Exported,
     );
-    let entries = crate::env::pack_read::built(entries);
-    bin_search(
-        &entries,
-        |a| quick_lt(Name::cast_ref(a), decl),
-        |a| quick_lt(decl, Name::cast_ref(a)),
-    )
-    .is_some()
+    crate::env::pack_read::has_name(&entries, decl)
 }
 
 /// `MapDeclarationExtension.insert ext env declName val allowOverwrite`.
@@ -480,7 +446,7 @@ pub fn map_insert(
     })
 }
 
-/// The entry of `decl` that imported module `m` holds of `ext`, for a lookup of `decl` only: found
+/// What imported module `m` holds of `ext` for `decl`, for a lookup of `decl` only: found
 /// in the module's sorted entries by `Name.quickLt` on the keys, or built alone where they are a
 /// pack's deferred ones (spec 017 FR59: one go-to-definition or hover built every declaration range
 /// or docstring of the module it looked in).
@@ -490,16 +456,11 @@ fn map_entry(
     m: &Nat,
     level: OLeanLevel,
     decl: &Name,
-) -> Option<Prod<Name, Obj>> {
+) -> Option<Obj> {
     let default = TreeMap::<Name, Obj>::empty().into_obj();
     let pext = ext.to_persistent_env_extension();
     let entries = module_entries(default, pext, environment, m, level);
-    crate::env::pack_read::module_entry(entries, decl, |xs| {
-        let xs = LArray::<Prod<Name, Obj>>::cast_ref(xs.as_obj());
-        let less = |a: &Prod<Name, Obj>| quick_lt(a.fst(), decl);
-        bin_search(xs, less, |a| quick_lt(decl, a.fst())).map(|e| e.clone().into_obj())
-    })
-    .map(Prod::from_obj)
+    crate::env::pack_read::module_pair(entries, decl)
 }
 
 /// `MapDeclarationExtension.find? ext env declName asyncMode level`.
@@ -561,7 +522,7 @@ pub fn map_find_with<R>(
                 asked::place_of(decl);
             }
             let entry = map_entry(ext, environment, &m, level, decl);
-            f(entry.as_ref().map(|e| e.snd()))
+            f(entry.as_ref())
         }
     }
 }
@@ -694,6 +655,73 @@ pub fn rspe_add_imported_lam(add_imported_fn: Obj, nil: Obj, as_: Obj, _ctx: &Ob
     lean_obj::closure::est_out(Ok(Prod::<Obj, Obj>::new(nil, st).into_obj()))
 }
 
+/// An extension's `addImportedFn := fun _ => pure s`, an `ImportM` action: whatever the modules' entries are, which nobody has to make
+/// for it ([`looks_at_entries`]).
+pub fn imports_as(s: Obj) -> Closure {
+    Closure::always(lean_obj::closure::est_out(Ok(s)), 3)
+}
+
+/// An extension's `addImportedFn := fun _ => mkInitial`, whatever the modules' entries are ([`looks_at_entries`]). It runs `mkInitial` once more, which may give
+/// something else by then: the builtin simprocs are there when a file's imports are, and most of them aren't yet when their extension is registered.
+pub fn imports_as_at_first(mk_initial: &Closure) -> Closure {
+    crate::compiler_ir::compiler::mod_pkg_ext::module_ext_add_imported(mk_initial.as_obj().clone())
+}
+
+/// What a function of [`hands_on`] holds, and nobody else: so it's known by that.
+static HANDS_ON: lean_obj::LeanLazy<Obj> =
+    lean_obj::LeanLazy::new(|| lean_obj::LString::new("hands on").into_obj());
+
+/// A function of an extension's import, of so many arguments, that gets the modules' entries and doesn't look at them: it only gives them to
+/// whoever reads the state it makes ([`looks_at_entries`]).
+pub fn hands_on(arity: usize, f: impl Fn(Vec<Obj>) -> Obj + Send + Sync + 'static) -> Closure {
+    Closure::from_fn_with([HANDS_ON.get().clone()], arity, move |_, args| f(args))
+}
+
+/// spec 017 FR59: whether the import of `ext` may look at the modules' entries. It doesn't where its function gives one thing whatever they
+/// are ([`Closure::always`]), or only hands them on ([`hands_on`]), or hands them to such a function, as `registerSimplePersistentEnvExtension`'s
+/// does, or runs `mkInitial` once more ([`imports_as_at_first`], `registerModuleEnvExtension`).
+pub fn looks_at_entries(
+    ext: &lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj>,
+) -> bool {
+    use lean_types::lean::environment::PersistentEnvExtensionApi as _;
+    let is = |f: &Closure, of: Closure| {
+        let code = |f: &Closure| f.parts().map(|(code, _)| code);
+        code(f) == code(&of)
+    };
+    let (f, any) = (Closure::cast_ref(ext.add_imported_fn()), || Obj::boxed(0));
+    let gets_them = match f.parts() {
+        Some((_, [inner, _])) if is(f, rspe_add_imported_lam_pap(any(), any())) => {
+            Closure::cast_ref(inner)
+        }
+        _ => f,
+    };
+    let held = |f: &Closure| {
+        let of = f.parts().map_or(&[][..], |(_, held)| held);
+        of.iter().any(|x| x.ptr_eq(HANDS_ON.get()))
+    };
+    !gets_them.is_always()
+        && !held(gets_them)
+        && !is(
+            f,
+            crate::compiler_ir::compiler::mod_pkg_ext::module_ext_add_imported(any()),
+        )
+}
+
+/// What the import of `ext` makes of the modules' `entries`: its `addImportedFn` in the context `ctx`. Those that wait are built first, if it
+/// may look at them.
+pub fn imported_state(
+    ext: &lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj>,
+    entries: &LArray<LArray<Obj>>,
+    ctx: Obj,
+) -> Result<Obj, Obj> {
+    use lean_types::lean::environment::PersistentEnvExtensionApi as _;
+    if looks_at_entries(ext) {
+        crate::env::pack_read::build_each(entries.iter());
+    }
+    let f = Closure::cast_ref(ext.add_imported_fn());
+    lean_obj::closure::decode_est_out(f.apply3(entries.clone().into_obj(), ctx, Obj::boxed(0)))
+}
+
 /// `registerSimplePersistentEnvExtension`'s replay wrapper (`_lam_5`, given the descriptor's
 /// `replay`): the entries `newState` adds over `oldState` replayed on `s`, in front of `s`'s own.
 #[lean_obj::lean_export("Lean.registerSimplePersistentEnvExtension._redArg._lam_5", boxed)]
@@ -787,12 +815,6 @@ pub fn register_simple_persistent_env_extension(
 
 // ----- `mkTagDeclarationExtension` (its closures paps of its exported lambdas) -----
 
-/// `mkTagDeclarationExtension`'s `addImportedFn` (`_lam_0`): `fun _ => {}`.
-#[lean_obj::lean_export("Lean.mkTagDeclarationExtension._lam_0", boxed)]
-pub fn mtde_add_imported_lam(_as: &Obj) -> Obj {
-    TreeSet::<Name>::empty().into_obj()
-}
-
 /// `mkTagDeclarationExtension`'s `toArrayFn` (`_lam_1`): `fun es => es.toArray.qsort
 /// Name.quickLt`.
 #[lean_obj::lean_export("Lean.mkTagDeclarationExtension._lam_1")]
@@ -811,7 +833,6 @@ pub fn mtde_not_contains_lam(s: &Obj, n: &Obj) -> u8 {
 
 lean_obj::import! {
     pap fn name_set_insert_pap() -> Closure = "l_Lean_NameSet_insert" / 2;
-    pap fn mtde_add_imported_lam_pap() -> Closure = "l_Lean_mkTagDeclarationExtension___lam__0___boxed" / 1;
     pap fn mtde_to_array_lam_pap() -> Closure = "l_Lean_mkTagDeclarationExtension___lam__1" / 1;
     pap fn mtde_not_contains_lam_pap() -> Closure = "l_Lean_mkTagDeclarationExtension___lam__2___boxed" / 2;
     pap fn replay_of_filter_pap(a: Obj, b: Obj, p: Obj, f: Obj) -> Closure =
@@ -838,7 +859,8 @@ pub fn mk_tag_declaration_extension(
     let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
         name,
         name_set_insert_pap().into_obj(),
-        mtde_add_imported_lam_pap().into_obj(),
+        // `fun _ => {}`
+        Closure::always(TreeSet::<Name>::empty().into_obj(), 1).into_obj(),
         mtde_to_array_lam_pap().into_obj(),
         lean_types::Option::none(),
         async_mode,
@@ -909,13 +931,6 @@ pub fn mmde_mk_initial_lam(empty: Obj) -> Obj {
     lean_obj::closure::est_out(Ok(empty))
 }
 
-/// `mkMapDeclarationExtension`'s `addImportedFn` (`_lam_5`, given `{}`; an `ImportM` action
-/// returning its `EST.Out` cell).
-#[lean_obj::lean_export("Lean.mkMapDeclarationExtension._redArg._lam_5", world, boxed)]
-pub fn mmde_add_imported_lam(empty: Obj, _as: &Obj, _ctx: &Obj) -> Obj {
-    lean_obj::closure::est_out(Ok(empty))
-}
-
 lean_obj::import! {
     pap fn mmde_add_entry_lam_pap() -> Closure =
         "l_Lean_mkMapDeclarationExtension___redArg___lam__0" / 2;
@@ -927,8 +942,6 @@ lean_obj::import! {
         "l_Lean_mkMapDeclarationExtension___redArg___lam__3___boxed" / 4;
     pap fn mmde_mk_initial_lam_pap(empty: Obj) -> Closure =
         "l_Lean_mkMapDeclarationExtension___redArg___lam__4___boxed" / 2;
-    pap fn mmde_add_imported_lam_pap(empty: Obj) -> Closure =
-        "l_Lean_mkMapDeclarationExtension___redArg___lam__5___boxed" / 4;
     // The descriptor's default `statsFn` (`fun _ => .nil`), as compiled: the `deriving
     // Inhabited` default's lambda, which Lean's compiled code shares. The ported lambda of the
     // same body (`TagDeclarationExtension`'s `Inhabited`) stands in for it: the derived
@@ -957,7 +970,7 @@ pub fn mk_map_declaration_extension(
     let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
         name,
         mmde_mk_initial_lam_pap(empty()).into_obj(),
-        mmde_add_imported_lam_pap(empty()).into_obj(),
+        imports_as(empty()).into_obj(),
         mmde_add_entry_lam_pap().into_obj(),
         mmde_export_entries_lam_pap(export_entries_fn).into_obj(),
         mmde_stats_pap().into_obj(),

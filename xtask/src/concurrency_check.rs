@@ -2,7 +2,7 @@
 //! Refused outside slean-base: a thread (`thread::spawn`, `Builder`, `sync::scope`), but for the places in [`THREADS`], which are to go or say why they stay; the
 //! processor count (`std::thread::available_parallelism`), a thread pool of a crate's own (rayon's `ThreadPoolBuilder`), a `const …_THREADS`, a cap or a clamp on
 //! the number of threads (`budget().min(…)`, `budget().clamp(…)`), a literal count of helpers asked (`acquire_for_work(8)`), and a bound by the memory that there
-//! is at some moment (`Kind::until_the_purse_holds`), but in [`BY_MEMORY`]. Pre-push runs it.
+//! is at some moment (`Kind::until_the_purse_holds`). Pre-push runs it.
 //!
 //! xtask and slean-oracle, which start processes and no threads of slean's, go by the memory, too (spec 040 FR118): how many run at once
 //! comes from slean-oracle's `room`. The processor count is refused there but for the places in [`BY_PROCESSORS`], each with its reason.
@@ -32,8 +32,9 @@ const LEFT_OUT_CRATES: &[&str] = &["lean-abi", "slean-base", "slean-oracle", "sl
 /// settings are read as the process starts (noting a wait could allocate).
 const ALLOWED_STD_LOCKS: &[&str] = &[
     "engines/slean-base/src/sync.rs",
-    // (below slean-base: a test's)
+    // (below slean-base: tests')
     "engines/slean-os/src/lend.rs",
+    "engines/slean-os/src/room.rs",
     "engines/slean-rt-core/src/alloc.rs",
 ];
 
@@ -72,9 +73,6 @@ const THREADS: &[(&str, usize, &str)] = &[
         "STAYS: waits for Ctrl-C",
     ),
 ];
-
-/// spec 010 FR116: the files where threads are bounded by the memory of the moment, until the purse is there.
-const BY_MEMORY: &[&str] = &["engines/slean-pack/src/compact.rs"];
 
 /// The crates that start threads by std: slean-base's `thread` is made of it, and slean-os is below that.
 const STD_THREADS: &[&str] = &["engines/slean-base/src/thread.rs", "engines/slean-os/src/"];
@@ -531,9 +529,9 @@ pub fn check(root: &Path) -> Result<usize, String> {
                  take it off the list"
             ));
         }
-        if text.contains("until_the_purse_holds(") && !BY_MEMORY.contains(&rel.as_str()) {
+        if text.contains("until_the_purse_holds(") {
             errors.push(format!(
-                "{rel}: Kind::until_the_purse_holds is a guess that nobody new may make (spec 010 FR116)"
+                "{rel}: Kind::until_the_purse_holds is a guess that nobody makes any more (spec 010 FR116)"
             ));
         }
     }

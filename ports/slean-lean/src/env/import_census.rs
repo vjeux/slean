@@ -103,6 +103,8 @@ impl Census {
             // (spec 017 FR83: a term that nobody has read is no object yet)
             let there = |f: &&Obj| !slean_os::late::is_late(f.addr());
             match n {
+                // (one that waits for somebody to read it (FR101) has nothing yet, and what it will be made of is counted where it lies)
+                Node::Ctor { .. } if !lean_obj::later::is_made(&o) => {}
                 Node::Ctor { fields, .. } | Node::Array(fields) => {
                     todo.extend(fields.iter().filter(there).cloned())
                 }

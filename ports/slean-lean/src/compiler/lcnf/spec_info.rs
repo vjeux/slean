@@ -250,9 +250,6 @@ pub mod entries {
 
     mod paps {
         lean_obj::import! {
-            /// `findAtSorted?` (exported below), for `findExtEntry?`.
-            pub pap fn find_at_sorted() -> lean_obj::closure::Closure =
-                "l___private_Lean_Compiler_LCNF_SpecInfo_0__Lean_Compiler_LCNF_findAtSorted_x3f___boxed" / 2;
             /// `instToMessageDataSpecParamInfo`'s function (exported below).
             pub pap fn spec_param_info_msg() -> lean_obj::closure::Closure =
                 "l_Lean_Compiler_LCNF_instToMessageDataSpecParamInfo___lam__0___boxed" / 1;
@@ -468,14 +465,7 @@ pub mod entries {
             Obj,
             SpecEntry,
             SpecEntry,
-        >(
-            inst,
-            env,
-            ext,
-            decl_name,
-            paps::find_at_sorted().into_obj(),
-            find_in_state.into_obj(),
-        )
+        >(inst, env, ext, decl_name, |e| e, find_in_state.into_obj())
     }
 
     /// `getSpecEntry? declName`: `return getSpecEntryCore? (← getEnv) declName` through the

@@ -748,9 +748,9 @@ impl Parts<Ptr, Ptr, Ptr> for &mut Fields<'_> {
 mod tests {
     use super::*;
     use crate::decode::ConstantInfo;
-    use crate::encode::{Encoder, HybridGraph};
+    use crate::encode::Encoder;
     use crate::image::Part;
-    use crate::writer::{Child, Compactor};
+    use crate::writer::Compactor;
     use slean_term::decl::{AxiomVal, ConstantVal, DefinitionVal, ReducibilityHints, TheoremVal};
     use slean_term::{ExprId, LevelId, LevelsId, NameId, Store, Terms as _, TermsMut as _};
 
@@ -843,33 +843,29 @@ mod tests {
             .collect();
         let ids: Vec<NameId> = dotted.iter().map(|n| b.mk_name_from_dotted(n)).collect();
         let id = |n: &str| ids[dotted.iter().position(|m| *m == n).expect("a name")];
-        let mut enc = Encoder::new(&b);
-        let mut roots = Vec::new();
+        let mut enc = Encoder::new(&b, Compactor::<()>::new(0x1000_0000));
+        let mut files = Vec::new();
         for h in &parts {
+            let part = enc.to.open_part(crate::header::FORMATS[0]).unwrap();
             let consts: Vec<_> = h
                 .constants
                 .iter()
                 .map(|c| enc.constant(c).unwrap())
                 .collect();
-            let list = |enc: &mut Encoder<'_, _>, ns: &[&str]| -> Vec<_> {
+            let list = |enc: &mut Encoder<'_, _, _>, ns: &[&str]| -> Vec<_> {
                 ns.iter().map(|n| enc.name(id(n)).unwrap()).collect()
             };
             let names = list(&mut enc, &h.names);
             let imports = list(&mut enc, &h.imports);
             let imports = imports
                 .into_iter()
-                .map(|n| enc.ctor(0, vec![n], vec![0, 1, 0]));
-            let imports = imports.collect();
+                .map(|n| enc.ctor(0, &[n], &[0, 1, 0]).unwrap());
+            let imports: Vec<_> = imports.collect();
             // (an extension that has nothing to say)
-            let (ext, none) = (enc.name(id("ext")).unwrap(), enc.array(vec![]));
-            let entries = vec![enc.ctor(0, vec![ext, none], vec![])];
-            let mut fields = vec![
-                enc.array(imports),
-                enc.array(names),
-                enc.array(consts.clone()),
-                enc.array(vec![]),
-                enc.array(entries),
-            ];
+            let (ext, none) = (enc.name(id("ext")).unwrap(), enc.array(&[]).unwrap());
+            let entries = enc.ctor(0, &[ext, none], &[]).unwrap();
+            let arrays: [&[u64]; 5] = [&imports, &names, &consts, &[], &[entries]];
+            let mut fields = arrays.map(|its| enc.array(its).unwrap()).to_vec();
             if let Some(order) = h.tree {
                 // `X`'s node above a leaf for each constant; or several such nodes, where `order` puts a [`NEXT_X`] in between.
                 let mut leaves: Vec<_> = h.names.iter().copied().zip(0..).collect();
@@ -878,36 +874,48 @@ mod tests {
                 let nodes = leaves.split(|(n, _)| *n == NEXT_X).map(|leaves| {
                     let leaves = leaves.iter().map(|&(n, i)| {
                         let key = enc.name(id(n)).unwrap();
-                        enc.ctor(0, vec![key, consts[i]], vec![])
+                        enc.ctor(0, &[key, consts[i]], &[]).unwrap()
                     });
-                    let leaves = leaves.collect();
-                    let (key, leaves) = (enc.name(id("X")).unwrap(), enc.array(leaves));
-                    enc.ctor(1, vec![key, leaves], vec![])
+                    let leaves: Vec<_> = leaves.collect();
+                    let (key, leaves) = (enc.name(id("X")).unwrap(), enc.array(&leaves).unwrap());
+                    enc.ctor(1, &[key, leaves], &[]).unwrap()
                 });
-                let nodes = nodes.collect();
-                let top = enc.array(nodes);
-                let root = enc.ctor(1, vec![Child::Scalar(1), top], vec![]);
-                let none = enc.array(vec![]);
-                let extra = enc.ctor(1, vec![Child::Scalar(1), none], vec![]);
-                let tree = enc.ctor(1, vec![root], vec![]);
-                fields.push(if h.no_tree { Child::Scalar(1) } else { tree });
-                fields.push(enc.ctor(1, vec![extra], vec![]));
+                let nodes: Vec<_> = nodes.collect();
+                let top = enc.array(&nodes).unwrap();
+                let root = enc.ctor(1, &[ANONYMOUS, top], &[]).unwrap();
+                let extra = enc.ctor(1, &[ANONYMOUS, none], &[]).unwrap();
+                let tree = enc.ctor(1, &[root], &[]).unwrap();
+                fields.push(if h.no_tree { ANONYMOUS } else { tree });
+                fields.push(enc.ctor(1, &[extra], &[]).unwrap());
             }
-            roots.push(enc.ctor(0, fields, vec![1]));
+            let root = enc.ctor(0, &fields, &[1]).unwrap();
+            files.push(closed(&mut enc, part, root));
         }
-        let empty = Image::from_parts(vec![]).unwrap();
-        let graph = HybridGraph::new(&empty, &enc);
-        let mut c = Compactor::new(0x1000_0000);
-        let (version, commit) = (
-            slean_base::lean_release::VERSION,
-            slean_base::lean_release::GITHASH,
-        );
-        let format = crate::header::FORMATS[0];
-        let write = |root| {
-            c.write_part(&graph, root, version, commit, 1, format)
-                .unwrap()
-        };
-        roots.into_iter().map(write).collect()
+        files
+    }
+
+    /// The word of the anonymous name, and of any other object without a field.
+    const ANONYMOUS: u64 = 1;
+
+    /// The file of the part that `enc` writes, whose root is `root`.
+    fn closed<T: crate::encode::TermRows>(
+        enc: &mut Encoder<'_, T, ()>,
+        part: crate::writer::PartStart,
+        root: u64,
+    ) -> Vec<u8> {
+        use slean_base::lean_release::{GITHASH, VERSION};
+        enc.to.close_part(part, root, VERSION, GITHASH, 1)
+    }
+
+    /// The one file of what `make` writes, whose root it gives.
+    fn alone<T: crate::encode::TermRows>(
+        terms: &T,
+        make: impl FnOnce(&mut Encoder<'_, T, ()>) -> u64,
+    ) -> Image {
+        let mut enc = Encoder::new(terms, Compactor::new(0x1000_0000));
+        let part = enc.to.open_part(crate::header::FORMATS[0]).unwrap();
+        let root = make(&mut enc);
+        opened(vec![closed(&mut enc, part, root)])
     }
 
     fn opened(files: Vec<Vec<u8>>) -> Image {
@@ -1240,39 +1248,30 @@ mod tests {
     fn a_name_below_zero_is_in_the_tree() {
         let store = Store::new();
         let b = store.builder();
-        let mut enc = Encoder::new(&b);
-        let big = |enc: &mut Encoder<'_, _>, below_zero| {
-            let digits = enc.big(below_zero, vec![5, 1]);
-            let hash = mix_hash(ANONYMOUS_HASH, BIG_NUMBER_HASH);
-            let hash = hash.to_le_bytes().to_vec();
-            enc.ctor(2, vec![Child::Scalar(1), digits], hash)
-        };
-        let names = [true, false].map(|below_zero| big(&mut enc, below_zero));
-        // (any objects)
-        let constants = ["a", "b"].map(|s| enc.string(s));
-        let tree = |enc: &mut Encoder<'_, _>, order: &[usize]| {
-            let leaf = |&i: &usize| enc.ctor(0, vec![names[i], constants[i]], vec![]);
-            let leaves = order.iter().map(leaf).collect();
-            let leaves = enc.array(leaves);
-            let root = enc.ctor(1, vec![Child::Scalar(1), leaves], vec![]);
-            enc.ctor(1, vec![root], vec![])
-        };
         let trees: [&[usize]; 5] = [&[0, 1], &[1, 0], &[0], &[1], &[0, 0, 1]];
-        let mut all: Vec<_> = trees.iter().map(|order| tree(&mut enc, order)).collect();
-        all.extend(names);
-        all.extend(constants);
-        let root = enc.array(all);
-        let empty = Image::from_parts(vec![]).unwrap();
-        let graph = HybridGraph::new(&empty, &enc);
-        let (version, commit) = (
-            slean_base::lean_release::VERSION,
-            slean_base::lean_release::GITHASH,
-        );
-        let mut c = Compactor::new(0x1000_0000);
-        let format = crate::header::FORMATS[0];
-        let file = c.write_part(&graph, root, version, commit, 1, format);
-        let file = file.unwrap();
-        let img = opened(vec![file]);
+        let img = alone(&b, |enc| {
+            let big = |below_zero| {
+                let digits = crate::writer::Says::Big(below_zero, &[5, 1]);
+                let digits = enc.to.add(digits, &[]).unwrap();
+                let hash = mix_hash(ANONYMOUS_HASH, BIG_NUMBER_HASH);
+                let hash = hash.to_le_bytes();
+                enc.ctor(2, &[ANONYMOUS, digits], &hash).unwrap()
+            };
+            let names = [true, false].map(big);
+            // (any objects)
+            let constants = ["a", "b"].map(|s| enc.string(s).unwrap());
+            let tree = |order: &&[usize]| {
+                let leaf = |&i: &usize| enc.ctor(0, &[names[i], constants[i]], &[]).unwrap();
+                let leaves: Vec<_> = order.iter().map(leaf).collect();
+                let leaves = enc.array(&leaves).unwrap();
+                let root = enc.ctor(1, &[ANONYMOUS, leaves], &[]).unwrap();
+                enc.ctor(1, &[root], &[]).unwrap()
+            };
+            let mut all: Vec<_> = trees.iter().map(tree).collect();
+            all.extend(names);
+            all.extend(constants);
+            enc.array(&all).unwrap()
+        });
         let all: Vec<Ptr> = img.array(img.root()).unwrap().collect();
         let (trees, rest) = all.split_at(trees.len());
         let listed = vec![(rest[0], Some(rest[2])), (rest[1], Some(rest[3]))];
@@ -1306,48 +1305,34 @@ mod tests {
         let zero = LevelId::ZERO;
         let nat = b.mk_const(x, LevelsId::EMPTY);
         let bvar = b.mk_bvar(0);
-        let mut enc = Encoder::new(&b);
         // Each with the number that it keeps beside it, as it should be: only a field more or less makes it wrong.
-        let hash = |n: u64| n.to_le_bytes().to_vec();
-        let (name, text) = (enc.name(u).unwrap(), enc.string("s"));
-        let of_name = mix_hash(b.name_hash(u), lean_string_hash("s"));
-        let (level, beside) = enc.level(zero).unwrap();
-        let of_level = term_data::level_succ(beside).unwrap();
-        let [(f, of_f), (a, of_a)] = [nat, bvar].map(|e| enc.expr(e).unwrap());
-        let of_app = term_data::expr_app(of_f, of_a);
-        let of_lit = term_data::expr_lit(term_data::nat_hash(&[7]));
-        // (these are the words, twice the number and one)
-        let seven = Child::Scalar(15);
-        let odd = Child::Scalar(3);
-        let mut all = Vec::new();
-        for more in [None, Some(odd)] {
-            let objects = [
-                (1, vec![name, text], of_name),
-                (1, vec![level], of_level),
-                (5, vec![f, a], of_app),
-            ];
-            for (tag, mut fields, number) in objects {
-                fields.extend(more);
-                all.push(enc.ctor(tag, fields, hash(number)));
+        let img = alone(&b, |enc| {
+            let (name, text) = (enc.name(u).unwrap(), enc.string("s").unwrap());
+            let of_name = mix_hash(b.name_hash(u), lean_string_hash("s"));
+            let (level, beside) = enc.level(zero).unwrap();
+            let of_level = term_data::level_succ(beside).unwrap();
+            let [(f, of_f), (a, of_a)] = [nat, bvar].map(|e| enc.expr(e).unwrap());
+            let of_app = term_data::expr_app(of_f, of_a);
+            let of_lit = term_data::expr_lit(term_data::nat_hash(&[7]));
+            // (these are the words, twice the number and one)
+            let (seven, odd) = (15, 3);
+            let mut all = Vec::new();
+            for more in [None, Some(odd)] {
+                let objects = [
+                    (1, vec![name, text], of_name),
+                    (1, vec![level], of_level),
+                    (5, vec![f, a], of_app),
+                ];
+                for (tag, mut fields, number) in objects {
+                    fields.extend(more);
+                    all.push(enc.ctor(tag, &fields, &u64::to_le_bytes(number)).unwrap());
+                }
+                let literal: Vec<_> = [Some(seven), more].into_iter().flatten().collect();
+                let literal = enc.ctor(0, &literal, &[]).unwrap();
+                all.push(enc.ctor(9, &[literal], &u64::to_le_bytes(of_lit)).unwrap());
             }
-            let literal = enc.ctor(
-                0,
-                [Some(seven), more].into_iter().flatten().collect(),
-                vec![],
-            );
-            all.push(enc.ctor(9, vec![literal], hash(of_lit)));
-        }
-        let root = enc.array(all);
-        let empty = Image::from_parts(vec![]).unwrap();
-        let graph = HybridGraph::new(&empty, &enc);
-        let (version, commit) = (
-            slean_base::lean_release::VERSION,
-            slean_base::lean_release::GITHASH,
-        );
-        let mut c = Compactor::new(0x1000_0000);
-        let format = crate::header::FORMATS[0];
-        let file = c.write_part(&graph, root, version, commit, 1, format);
-        let img = opened(vec![file.unwrap()]);
+            enc.array(&all).unwrap()
+        });
         let all: Vec<Ptr> = img.array(img.root()).unwrap().collect();
         let nodes = Nodes(&img);
         let said = |of: &[Ptr]| {

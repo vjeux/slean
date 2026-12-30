@@ -228,6 +228,9 @@ unsafe fn zst_entry<F: Fn(&mut [Obj], Vec<Obj>) -> Obj>(caps: &mut [Obj], args: 
     f(caps, args)
 }
 
+/// The entry of [`Closure::always`], whose address says what the function is: the one thing that it holds.
+static THE_ONE: ZstEntry = |held, _| held[0].take();
+
 /// The trampolines of zero-sized closures' Lean closures, one per parameter count: Lean applies
 /// such a closure with its fixed arguments (its entry's address and its capture count, boxed,
 /// then the captures) and its own arguments, all owned (the boxed calling convention). Each lends
@@ -357,21 +360,29 @@ impl Closure {
         arity: usize,
         f: F,
     ) -> Closure {
-        let n = captures.len();
-        assert!(zst_fits(&f, n, arity));
-        let fun = zst_trampoline(n + arity);
+        // (the entry's contract holds: `F` is zero-sized without drop glue, and its value is forgotten)
+        assert!(zst_fits(&f, captures.len(), arity));
         std::mem::forget(f);
-        let entry = zst_entry::<F> as ZstEntry as usize;
+        Closure::of_entry(captures, arity, zst_entry::<F>)
+    }
+
+    /// The Lean closure of `arity` arguments that `entry` is applied to over `captures`.
+    fn of_entry(
+        captures: impl ExactSizeIterator<Item = Obj>,
+        arity: usize,
+        entry: ZstEntry,
+    ) -> Closure {
+        let (n, entry) = (captures.len(), entry as usize);
+        assert!(arity >= 1 && n + arity <= ZST_MAX);
+        let fun = zst_trampoline(n + arity);
         // `lean_box` keeps 63 bits: a code address does (user space is far below 2^63).
         assert!(entry >> 63 == 0, "Closure: a code address above 2^63");
         // SAFETY: a closure of `n + arity + 2` parameters whose first `n + 2`, fixed, are the
         // entry's address and `n` (boxed scalars, which own nothing) and the captures (each moving
         // its owned reference into the closure); the trampoline takes exactly `n + arity + 2`
-        // arguments, and `arity >= 1` leaves one unfixed, as `lean_alloc_closure` requires. The
-        // entry's contract holds: `F` is zero-sized without drop glue (checked above), and its
-        // value was forgotten.
+        // arguments, and `arity >= 1` leaves one unfixed, as `lean_alloc_closure` requires.
         unsafe {
-            // fits: `zst_fits` allows 14 captures and arguments
+            // fits: at most 14 captures and arguments
             let c = lean_alloc_closure(fun as *mut c_void, (n + arity + 2) as u32, (n + 2) as u32);
             lean_closure_set(c, 0, lean_box(entry));
             lean_closure_set(c, 1, lean_box(n));
@@ -472,6 +483,19 @@ impl Closure {
                 f(&mut args, own)
             }),
         )
+    }
+
+    /// The function of `arity` arguments that gives `value`, whatever they are.
+    pub fn always(value: Obj, arity: usize) -> Closure {
+        Closure::of_entry([value].into_iter(), arity, THE_ONE)
+    }
+
+    /// Whether the function is one of [`Closure::always`]: it looks at none of its arguments.
+    pub fn is_always(&self) -> bool {
+        self.parts().is_some_and(|(code, held)| {
+            let entry = held.first().and_then(Obj::unbox);
+            is_unboxed_trampoline(code.fun) && entry == Some(THE_ONE as usize)
+        })
     }
 
     /// A function of `arity` arguments that holds `held`, which `f` gets anew each time, with the arguments. The compiler refuses one
@@ -652,17 +676,30 @@ impl Closure {
     /// The function that this closure is, if it has none of its arguments yet: who knows that function calls it by itself.
     #[inline]
     pub fn code(&self) -> Option<Code> {
-        use slean_rt::lean::{lean_closure_arity, lean_closure_fun, lean_closure_num_fixed};
+        let (code, held) = self.parts()?;
+        held.is_empty().then_some(code)
+    }
+
+    /// The function that this closure is, and the arguments that it has already.
+    #[inline]
+    pub fn parts(&self) -> Option<(Code, &[Obj])> {
+        use slean_rt::lean::{
+            lean_closure_arg_cptr, lean_closure_arity, lean_closure_fun, lean_closure_num_fixed,
+        };
         if self.0.tag() != Some(LeanClosure) {
             return None;
         }
         let c = self.0.as_raw();
-        // SAFETY: `c` is a live closure (its tag), whose head is readable.
+        // SAFETY: `c` is a live closure (its tag), whose head and first arguments are readable for as long as `self` is borrowed; they stay
+        // what they are, and an `Obj` is a pointer to one.
         unsafe {
-            (lean_closure_num_fixed(c) == 0).then(|| Code {
+            let code = Code {
                 fun: lean_closure_fun(c) as usize,
                 arity: lean_closure_arity(c),
-            })
+            };
+            let held = lean_closure_num_fixed(c) as usize;
+            let held = std::slice::from_raw_parts(lean_closure_arg_cptr(c).cast::<Obj>(), held);
+            Some((code, held))
         }
     }
 

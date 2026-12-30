@@ -1,20 +1,20 @@
 //! Putting a fetched object to use in a Lake workspace (spec 035 FR16, DEC-13, DEC-14, FR20): the
 //! workspace's packages by Lake's names, the revisions it pins, and the install of an object's
-//! modules and Lake files into its packages' build directories, never overwriting a file, so that
-//! `lake build` replays what the object holds. `xtask cdn get` and lake's own use share it.
+//! modules into its packages' build directories, never overwriting a file, so that `lake build` replays
+//! what the object holds. `xtask cdn get` and lake's own use share it.
 
 use crate::cdn::{Entry, PackageRev};
-use crate::install::Source;
+use crate::raw::Pack;
 use slean_base::desks::{Kind, Later, both, later};
-use slean_base::hash::Digest;
+use slean_base::hash::hex;
 use slean_base::json::Tree;
 use slean_base::layout::{LEAN_LIB, Layout, Workspace, in_lake_dir};
 use slean_base::part::Part;
-use slean_base::replace::{New, place, replace_with};
-use slean_olean::archive::WritableMap;
-use slean_olean::{file, seal};
+use slean_base::replace::{place, replace_with};
+use slean_olean::file;
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 /// The CDN repository on GitHub (live since Dec 13 2026), whose releases are the channels.
 pub const OFFICIAL_REPO: &str = crate::cdn::CDN_REPO;
@@ -183,9 +183,8 @@ pub enum Mode {
     /// Each module's `.olean` files written back beside its trace, straight from the object, for a build that reads
     /// them (stock Lake, `SLEAN_PACK=0`).
     Hydrate,
-    /// The object, a compact package pack, as a package pack of every package it holds modules
-    /// of, `<lib dir>/cdn.package.slean` ([`PACK_FILE`]), raw: made raw once (spec 017 FR52), the
-    /// other packages' files links to it; `lean` finds the modules there by name (spec 017 FR54).
+    /// The object itself, as the pack of every package that it holds modules of, `<lib dir>/cdn.package.slean` ([`PACK_FILE`]): each a link to the one copy
+    /// in the cache. `lean` finds the modules there by name (spec 017 FR54).
     Pack,
 }
 
@@ -203,13 +202,8 @@ pub fn mode_from_env() -> Mode {
     }
 }
 
-fn hex(b: &[u8]) -> String {
-    b.iter().map(|x| format!("{x:02x}")).collect()
-}
-
 /// The packages that `entry`'s object is installed into (spec 017 FR45): those of the workspace that it names, or the
-/// workspace's own when it names none. The first is where the object is installed, the others link to it. Their indexes in
-/// `packages`, those that can take an install ([`served`]).
+/// workspace's own when it names none. Their indexes in `packages`, those that can take an install ([`served`]).
 fn holders(entry: &Entry, ws: &Workspace, packages: &[&Layout]) -> Vec<usize> {
     let named: std::collections::HashSet<&str> =
         entry.packages.iter().map(|p| p.name.as_str()).collect();
@@ -221,90 +215,49 @@ fn holders(entry: &Entry, ws: &Workspace, packages: &[&Layout]) -> Vec<usize> {
     holders.map(|(i, _)| i).collect()
 }
 
-/// spec 017 FR67: the raw pack that `object`, a compact one fetched for `entry`, decodes to, with `slots` laid out with its
-/// DEC-10 slots ([`crate::install::decode_into`]): the new file that it was written into, which is to stand at `to` or to go
-/// once the bytes are read, and the mapping of it that they were written through (which keeps its pages). Neither the object
-/// nor the raw pack is read into the process's memory: a 447 MB object decoded in memory held 6.35 GB to make its 2.65 GB
-/// raw pack.
-///
-/// What's read is what the index names, by its digest and by its content id, whatever it was when it was fetched. Nobody
-/// else can open the new file, which has the bytes that were checked.
-fn raw_of(
-    object: &Path,
-    entry: &Entry,
-    to: &Path,
-    slots: bool,
-) -> Result<(WritableMap, New), String> {
-    use crate::install::{Unpack, decode_into};
-    let at = |p: &Path, e: &dyn std::fmt::Display| format!("{}: {e}", p.display());
-    let bytes = file::open(object).and_then(|f| f.mapped());
-    let bytes = bytes.map_err(|e| at(object, &e))?;
-    let digest = slean_base::hash::hex(&slean_base::hash::digest(&bytes));
+/// The object `at`, fetched for `entry`, open: what the index names, by its digest, whatever it was when it was fetched, and by the content id of its pack.
+fn open(at: &Path, entry: &Entry) -> Result<(file::Opened, Arc<Pack>), String> {
+    let of = |e: &dyn std::fmt::Display| format!("{}: {e}", at.display());
+    let file = file::open(at).map_err(|e| of(&e))?;
+    let digest = hex(&file.digest().map_err(|e| of(&e))?);
     if digest != entry.digest {
         let e = format!("its digest is {digest}, the index names {}", entry.digest);
-        return Err(at(object, &e));
+        return Err(of(&e));
     }
-    let bytes: crate::raw::Backing = bytes;
-    let new = New::private(to).map_err(|e| at(to, &e))?;
-    let raw = decode_into(&bytes, &new, slots).map_err(|e| match e {
-        Unpack::Decode(e) => at(object, &e),
-        Unpack::Io(e) => at(to, &e),
-    })?;
-    let id = raw.get(48..64).map(hex).unwrap_or_default();
-    if id != entry.content_id {
+    let pack = crate::install::open(at).map_err(|e| e.to_string())?;
+    let id = hex(&pack.content_id);
+    if !id.starts_with(&entry.content_id) {
         let e = format!("the pack is {id}, the index names {}", entry.content_id);
         return Err(format!("{}: {e}", entry.project));
     }
-    Ok((raw, new))
+    Ok((file, pack))
 }
 
-/// spec 035 FR22: `object` (a compact package pack fetched for `entry`) as [`PACK_FILE`] in the
-/// `lib/lean` of every staging directory of `holders` ([`holders`]): made raw in the first (spec
-/// 017 FR52; the cache keeps the compact object), then linked into the others. To be `kept` too ([`KeptRaw::keep`]), it's
-/// read-only, and what stands for its bytes is given back: of those that were checked, not of what its path leads to by now.
-fn stage_pack(
-    object: &Path,
-    entry: &Entry,
-    holders: &[&Path],
-    kept: bool,
-) -> Result<Option<Digest>, String> {
-    let primary = holders.first().ok_or("no package takes it")?;
-    let err = |p: &Path, e: &dyn std::fmt::Display| format!("{}: {e}", p.display());
-    let lib_of = |staging: &Path| -> Result<PathBuf, String> {
+/// spec 035 FR22, FR24: the object `at`, which `file` is, as [`PACK_FILE`] in the `lib/lean` of each staging directory of `holders`: a link to it, or on another
+/// file system a copy, one for all of them. Nobody writes into such a file ([`crate::lake_traces`] writes a module's own alone), so all that have it share it.
+fn link(at: &Path, file: &file::Opened, entry: &Entry, holders: &[&Path]) -> Result<(), String> {
+    let of = |p: &Path, e: &dyn std::fmt::Display| format!("{}: {e}", p.display());
+    let another = || of(at, &"it became another file while it was installed");
+    let mut from = at.to_path_buf();
+    for staging in holders {
         let lib = staging.join(LEAN_LIB);
-        std::fs::create_dir_all(&lib).map_err(|e| err(&lib, &e))?;
-        Ok(lib.join(PACK_FILE))
-    };
-    let dst = lib_of(primary)?;
-    // spec 017 FR67: a compact object decoded beside the pack it becomes, through a mapping of
-    // its file, with its slots (which [`stage_from`] fills), then renamed into place: its raw bytes never in the
-    // process's memory, nor copied a second time.
-    let (raw, new) = raw_of(object, entry, &dst, true)?;
-    let digest = kept.then(|| slean_base::hash::digest(&raw));
-    // Unmapped first (Windows renames no mapped file).
-    drop(raw);
-    open_to_others(&new, dst.parent(), kept).map_err(|e| err(&dst, &e))?;
-    new.put().map_err(|e| err(&dst, &e))?;
-    for staging in &holders[1..] {
-        let to = lib_of(staging)?;
-        if std::fs::hard_link(&dst, &to).is_err() {
-            std::fs::copy(&dst, &to).map_err(|e| err(&to, &e))?;
+        std::fs::create_dir_all(&lib).map_err(|e| of(&lib, &e))?;
+        let to = lib.join(PACK_FILE);
+        if std::fs::hard_link(&from, &to).is_err() {
+            std::fs::copy(&from, &to).map_err(|e| of(&to, &e))?;
+            let copy = file::open(&to).and_then(|copy| copy.digest());
+            if hex(&copy.map_err(|e| of(&to, &e))?) != entry.digest {
+                return Err(another());
+            }
+            from = to;
+            continue;
+        }
+        // (the file that was looked at, and no other that has come to its place meanwhile)
+        let same = |to: &Path| file::place_at(to).is_ok_and(|its| its == file.place());
+        if from == at && !same(&to) {
+            return Err(another());
         }
     }
-    Ok(digest)
-}
-
-/// Gives the private file `new` the rights that a file made in the directory `dir`, itself made a moment ago, has; none to
-/// write it when it's `kept`. (Not on Windows, where a read-only file cannot be deleted: `lake clean` must.)
-fn open_to_others(new: &New, dir: Option<&Path>, kept: bool) -> std::io::Result<()> {
-    #[cfg(unix)]
-    if let Some(dir) = dir {
-        use std::os::unix::fs::PermissionsExt as _;
-        let most = if kept { 0o444 } else { 0o666 };
-        let mode = std::fs::metadata(dir)?.permissions().mode() & most;
-        new.set_permissions(std::fs::Permissions::from_mode(mode))?;
-    }
-    let _ = (new, dir, kept);
     Ok(())
 }
 
@@ -336,8 +289,8 @@ fn write_modules(
 }
 
 /// spec 035 FR21: an install prepared in the workspace's `.lake` ([`stage`]): each package's
-/// files (its Lake files, the raw pack of a package the object holds modules of, or its
-/// `.olean` files) in a staging directory of `.lake/slean-cdn.<pid>`, which Lake never
+/// files (the pack of a package that the object holds modules of, or its `.olean` files and Lake's)
+/// in a staging directory of `.lake/slean-cdn.<pid>`, which Lake never
 /// reads (nor clones a package into: a package Lake has yet to clone gets nothing before its
 /// clone), until [`Staged::commit`] puts them where Lake wrote them. Dropped uncommitted, it
 /// removes what it staged.
@@ -367,7 +320,7 @@ const STAGING: &str = "slean-cdn.";
 
 /// spec 035 FR39: a staging directory of this process's own in `lake_dir` (a workspace's `.lake`), not
 /// made yet, and its lock, held until the install is in place or given up. Those whose lock nobody
-/// holds, which killed builds left (a raw pack of gigabytes in each), are removed.
+/// holds, which killed builds left, are removed.
 fn staging_in(lake_dir: &Path) -> Result<(PathBuf, std::fs::File), String> {
     let lock_of = |root: &Path| root.with_added_extension("lock");
     for e in std::fs::read_dir(lake_dir).into_iter().flatten().flatten() {
@@ -473,6 +426,8 @@ fn merge(staging: &Path, build: &Path) -> Result<(usize, usize), String> {
         }
         crate::install::let_go(&to);
         move_file(&staging.join(&pack), &to).map_err(|e| err(&to, &e))?;
+        // (still there where the one there is this one: a rename of a file over itself does nothing)
+        let _ = std::fs::remove_file(staging.join(&pack));
     }
     let (mut written, mut kept) = (0, 0);
     let mut made = std::collections::HashSet::new();
@@ -505,12 +460,9 @@ fn merge(staging: &Path, build: &Path) -> Result<(usize, usize), String> {
     Ok((written, kept))
 }
 
-/// spec 035 FR21: prepares the install of `object` (fetched for `entry`) and its Lake files
-/// (`<package>/lib/lean/...`, `<package>/ir/...`, DEC-4) into the packages of `ws`, in its `.lake` ([`Staged`]), nothing
-/// Lake reads changed
-/// until it is committed: with [`Mode::Pack`] the object made raw as the package pack of the
-/// packages it holds modules of while the Lake files are unpacked; with [`Mode::Hydrate`], each
-/// module whose trace the Lake files hold gets its `.olean` files beside it.
+/// spec 035 FR21: prepares the install of `object` (fetched for `entry`) into the packages of `ws`, in its `.lake` ([`Staged`]), nothing Lake reads changed
+/// until it is committed: with [`Mode::Pack`] the object as the pack of the packages that it holds modules of; with [`Mode::Hydrate`] its Lake files
+/// (`<package>/lib/lean/...`, `<package>/ir/...`, DEC-4), and each module whose trace these hold gets its `.olean` files beside it.
 pub fn stage(
     object: &Path,
     entry: &Entry,
@@ -522,7 +474,6 @@ pub fn stage(
         entry,
         ws,
         mode,
-        object.parent(),
         || Ok(object.to_path_buf()),
         || {
             lake_files
@@ -532,12 +483,9 @@ pub fn stage(
     )
 }
 
-/// spec 035 FR21: [`stage`] of `entry`'s object and Lake files fetched with `fetcher`, both
-/// downloads at once (each reused when a verified copy is in the cache), each staged once it is
-/// verified: with [`Mode::Pack`] the Lake files are unpacked while the object still downloads.
-/// Nothing is staged from a download not verified, and nothing is in place before the [`Staged`]
-/// is committed, so that a failed download installs nothing (a trace without its module would
-/// claim it built).
+/// spec 035 FR21: [`stage`] of `entry`'s object fetched with `fetcher` (reused when a verified copy is in the cache), and with [`Mode::Hydrate`] of its Lake
+/// files, both downloads at once, each staged once it is verified. Nothing is staged from a download not verified, and nothing is in place before the
+/// [`Staged`] is committed, so that a failed download installs nothing (a trace without its module would claim it built).
 pub fn fetch_stage(
     fetcher: &crate::cdn::Fetcher,
     entry: &Entry,
@@ -548,7 +496,6 @@ pub fn fetch_stage(
         entry,
         ws,
         mode,
-        Some(&fetcher.cache),
         || fetcher.fetch(entry),
         || {
             fetcher
@@ -558,13 +505,11 @@ pub fn fetch_stage(
     )
 }
 
-/// [`stage`] of the object and Lake files `object` and `lake_files` give, on a thread each, each staged
-/// as soon as it is given; with [`Mode::Hydrate`] the modules' `.olean` files go beside their traces after that.
+/// [`stage`] of the object that `object` gives, and of the Lake files that `lake_files` does, which are asked for only where the modules' `.olean` files are.
 fn stage_from(
     entry: &Entry,
     ws: &Workspace,
     mode: Mode,
-    cache: Option<&Path>,
     object: impl FnOnce() -> Result<PathBuf, String> + Send,
     lake_files: impl FnOnce() -> Result<PathBuf, String> + Send,
 ) -> Result<Staged, String> {
@@ -597,95 +542,46 @@ fn stage_from(
         .zip(&staged.dirs)
         .map(|(p, d)| (p.key(), d.staging.clone()))
         .collect();
-    let stagings: Vec<&Path> = holders.iter().map(|&i| targets[i].1.as_path()).collect();
-    // spec 035 FR23: an object holding its Lake files installs as a package pack on its own.
-    if mode == Mode::Pack && entry.lake_files_in_pack {
-        // FR24: with no local build, the raw pack an earlier install made, from the cache (the
-        // object neither fetched nor decoded again); else the object made raw, kept for the next.
-        let fresh = local_builds(packages).is_empty();
-        let kept = cache
-            .filter(|_| fresh)
-            .zip(slean_base::Cache::Cdn.key().ok());
-        let kept = kept.map(|(cache, key)| KeptRaw::of(cache, entry, key));
-        if !kept.as_ref().is_some_and(|k| k.link(&stagings)) {
-            let digest = stage_pack(&object()?, entry, &stagings, kept.is_some())?;
-            if let Some((kept, digest)) = kept.zip(digest) {
-                kept.keep(stagings[0], &digest);
-            }
-        }
-        let (modules, files) = lake_files_from_pack(packages, &targets, &stagings)?;
+    if mode == Mode::Pack {
+        let object = object()?;
+        let (file, _) = open(&object, entry)?;
+        let traces = traces_of(&object, &targets)?;
+        let stagings: Vec<&Path> = holders.iter().map(|&i| targets[i].1.as_path()).collect();
+        link(&object, &file, entry, &stagings)?;
         staged.pack = holders.first().map(|&i| packages[i].lib.join(PACK_FILE));
-        staged.modules = modules;
-        for (d, n) in staged.dirs.iter_mut().zip(files) {
-            d.files = n;
-        }
+        staged.modules = traces;
         return Ok(staged);
     }
     let targets = &targets;
-    let unpacked = staged.root.join("object.raw");
-    // The Lake files are staged beside the object's decoding.
-    let (lake, placed) = both(
-        move || -> Result<_, String> {
-            let mut lake = unpack_lake_files(&lake_files()?, targets, mode)?;
-            // The `.ilean` files encoded here, while the object is decoded; none for a
-            // file a local build left in the build directory itself (a local build wins).
-            let local = local_builds(packages);
-            let mut ileans = std::mem::take(&mut lake.ileans);
-            ileans.retain(|(key, _, _)| unbuilt(key, &local));
-            Ok((lake, crate::ilean::encode_prepared(ileans)))
-        },
-        || {
-            let object = object()?;
-            if mode == Mode::Pack {
-                return stage_pack(&object, entry, &stagings, false).map(|_| None);
-            }
-            let made = unpacked.parent().map_or(Ok(()), std::fs::create_dir_all);
-            made.map_err(|e| format!("{}: {e}", unpacked.display()))?;
-            // (its file goes at the end of this, or with the rest on Windows, which removes no mapped one)
-            let (raw, _new) = raw_of(&object, entry, &unpacked, false)?;
-            let pack = crate::raw::Pack::open(std::sync::Arc::new(raw));
-            pack.map(Some)
-                .map_err(|e| format!("{}: {e}", object.display()))
-        },
+    // (the Lake files are unpacked while the object still comes)
+    let (lake, pack) = both(
+        || unpack_lake_files(&lake_files()?, targets),
+        || open(&object()?, entry).map(|(_, pack)| pack),
     );
-    let (lake, pack) = (lake?, placed?);
-    let (
-        Unpacked {
-            modules,
-            mut files,
-            mut records,
-            ileans: _,
-            traced,
-        },
-        ilean_section,
-    ) = lake;
-    if let Some(pack) = pack {
-        write_modules(&pack, &traced, targets, &mut files)
-            .map_err(|e| format!("{}: {e}", entry.project))?;
-    } else {
-        staged.pack = holders.first().map(|&i| packages[i].lib.join(PACK_FILE));
-        // spec 017 DEC-10: Lake's records into the pack's slot, but none for a file Lake left in
-        // the build directory itself (a local build wins).
-        let local = local_builds(packages);
-        records.retain(|key, _| unbuilt(key, &local));
-        if let Some(&first) = stagings.first() {
-            let pack = first.join(LEAN_LIB).join(PACK_FILE);
-            // The `Ilean` section first: `LakeTraces` comes after it.
-            let rows = crate::ilean::open(&ilean_section).map_or(0, |s| s.keys().count() as u64);
-            crate::lake_traces::fill_slot(
-                &pack,
-                crate::format::SectionKind::Ilean,
-                &ilean_section,
-                rows,
-            )?;
-            crate::lake_traces::fill_pack(&pack, &records)?;
-        }
-    }
-    staged.modules = modules;
-    for (d, n) in staged.dirs.iter_mut().zip(files) {
+    let (mut lake, pack) = (lake?, pack?);
+    write_modules(&pack, &lake.traced, targets, &mut lake.files)
+        .map_err(|e| format!("{}: {e}", entry.project))?;
+    staged.modules = lake.modules;
+    for (d, n) in staged.dirs.iter_mut().zip(lake.files) {
         d.files = n;
     }
     Ok(staged)
+}
+
+/// How many modules of the packages of `targets` the object `at` has Lake's traces of. An error where it has none of Lake's records, or one that isn't the path of a
+/// package's file.
+fn traces_of(at: &Path, targets: &[(String, PathBuf)]) -> Result<usize, String> {
+    let of = |e: &dyn std::fmt::Display| format!("{}: {e}", at.display());
+    let records = crate::lake_traces::read_pack(at).filter(|r| !r.is_empty());
+    let records = records.ok_or_else(|| of(&"the object holds no Lake files (spec 035 FR23)"))?;
+    let mut traces = 0;
+    for key in records.keys() {
+        let (package, rel) = placed(key).map_err(|e| of(&e))?;
+        let its = rel.strip_prefix("lib/lean/").and_then(Part::split);
+        let is_a_trace = matches!(its, Some((_, Part::Trace)));
+        traces += usize::from(is_a_trace && targets.iter().any(|(name, _)| name == package));
+    }
+    Ok(traces)
 }
 
 /// Installs `object` (fetched for `entry`) and its Lake files into the packages of `ws`: [`stage`], then
@@ -711,75 +607,61 @@ pub fn fetch_install(
     fetch_stage(fetcher, entry, ws, mode)?.commit()
 }
 
-/// What [`unpack_lake_files`] unpacked: the modules whose traces it holds, how many files went to
-/// each target, and, for a package pack, Lake's records (keyed by package: [`crate::lake_traces`]).
+/// What [`unpack_lake_files`] unpacked: the modules whose traces it holds, and how many files went to each target.
 struct Unpacked {
     modules: usize,
     files: Vec<usize>,
-    records: crate::lake_traces::Records,
-    /// For a package pack, each module's `.ilean`, parsed as it was read (spec 017 FR62).
-    ileans: Vec<(String, Vec<u8>, crate::ilean::Prepared)>,
-    /// For loose files, the modules with a trace, each by its path in `lib/lean` without the extension, and which
-    /// target that is in.
+    /// The modules with a trace, each by its path in `lib/lean` without the extension, and which target that is in.
     traced: std::collections::HashMap<String, usize>,
 }
 
-/// One file of the Lake files.
-enum Job {
-    /// An archive entry's bytes, its modification time and mode (as tar's own unpack sets them).
-    Write {
-        to: PathBuf,
-        bytes: Vec<u8>,
-        mtime: Option<u64>,
-        mode: Option<u32>,
-    },
-    /// A module's `.ilean` for the package pack's `Ilean` section, which is parsed ([`crate::ilean::prepare`]).
-    Ilean { key: String, bytes: Vec<u8> },
+/// One file of the Lake files: its bytes, its modification time and mode (as tar's own unpack sets them).
+struct Job {
+    to: PathBuf,
+    bytes: Vec<u8>,
+    mtime: Option<u64>,
+    mode: Option<u32>,
 }
 
 impl Job {
-    fn run(&self) -> Result<Option<crate::ilean::Prepared>, String> {
-        let err = |p: &Path, e: &dyn std::fmt::Display| format!("{}: {e}", p.display());
-        match self {
-            Job::Ilean { bytes, .. } => Ok(Some(crate::ilean::prepare(bytes))),
-            Job::Write {
-                to,
-                bytes,
-                mtime,
-                mode,
-            } => {
-                use std::io::Write as _;
-                let mut f = std::fs::File::create(to).map_err(|e| err(to, &e))?;
-                f.write_all(bytes).map_err(|e| err(to, &e))?;
-                if let &Some(m) = mtime {
-                    let t = std::time::UNIX_EPOCH + std::time::Duration::from_secs(m);
-                    f.set_modified(t).map_err(|e| err(to, &e))?;
-                }
-                if let &Some(mode) = mode {
-                    #[cfg(unix)]
-                    let perms = {
-                        use std::os::unix::fs::PermissionsExt as _;
-                        std::fs::Permissions::from_mode(mode & 0o777)
-                    };
-                    #[cfg(not(unix))]
-                    let perms = {
-                        let mut p = f.metadata().map_err(|e| err(to, &e))?.permissions();
-                        p.set_readonly(mode & 0o200 == 0);
-                        p
-                    };
-                    f.set_permissions(perms).map_err(|e| err(to, &e))?;
-                }
-                Ok(None)
-            }
+    fn run(&self) -> Result<(), String> {
+        let Job {
+            to,
+            bytes,
+            mtime,
+            mode,
+        } = self;
+        let err = |e: std::io::Error| format!("{}: {e}", to.display());
+        use std::io::Write as _;
+        let mut f = std::fs::File::create(to).map_err(err)?;
+        f.write_all(bytes).map_err(err)?;
+        if let &Some(m) = mtime {
+            let t = std::time::UNIX_EPOCH + std::time::Duration::from_secs(m);
+            f.set_modified(t).map_err(err)?;
         }
+        if let &Some(mode) = mode {
+            #[cfg(unix)]
+            let perms = {
+                use std::os::unix::fs::PermissionsExt as _;
+                std::fs::Permissions::from_mode(mode & 0o777)
+            };
+            #[cfg(not(unix))]
+            let perms = {
+                let mut p = f.metadata().map_err(err)?.permissions();
+                p.set_readonly(mode & 0o200 == 0);
+                p
+            };
+            f.set_permissions(perms).map_err(err)?;
+        }
+        Ok(())
     }
 }
 
 /// The bytes of a block of the Lake files: so much of them is read at once, and written by whoever is free.
 const BLOCK: usize = 1 << 20;
 
-/// What becomes of a block's files: each `.ilean`, parsed, or the first error.
-type Written = Result<Vec<(String, Vec<u8>, crate::ilean::Prepared)>, String>;
+/// What becomes of a block's files: the first error.
+type Written = Result<(), String>;
 
 /// The blocks that were read, in the archive's order, whose results nobody has fetched yet.
 #[derive(Default)]
@@ -794,21 +676,15 @@ impl Drop for Read {
 
 /// The Lake files unpacked into `targets` (a package's [`Layout::key`], the directory its files go into),
 /// each where Lake wrote it under its package's. The archive is read in order, on this thread, and each block's files
-/// are written by whoever is free (a Mathlib install's 91 173 files), who parses its `.ilean` files, too: with a package pack that's most of the work. No more
-/// blocks are read and not written than there are threads to write them.
-fn unpack_lake_files(
-    lake_files: &Path,
-    targets: &[(String, PathBuf)],
-    mode: Mode,
-) -> Result<Unpacked, String> {
-    unpack_by_blocks(lake_files, targets, mode, BLOCK)
+/// are written by whoever is free (a Mathlib install's 91 173 files). No more blocks are read and not written than there are threads to write them.
+fn unpack_lake_files(lake_files: &Path, targets: &[(String, PathBuf)]) -> Result<Unpacked, String> {
+    unpack_by_blocks(lake_files, targets, BLOCK)
 }
 
 /// [`unpack_lake_files`], in blocks of `size` bytes.
 fn unpack_by_blocks(
     lake_files: &Path,
     targets: &[(String, PathBuf)],
-    mode: Mode,
     size: usize,
 ) -> Result<Unpacked, String> {
     let err = |p: &Path, e: &dyn std::fmt::Display| format!("{}: {e}", p.display());
@@ -823,8 +699,6 @@ fn unpack_by_blocks(
     let mut out = Unpacked {
         modules: 0,
         files: vec![0; targets.len()],
-        records: crate::lake_traces::Records::new(),
-        ileans: Vec::new(),
         traced: Default::default(),
     };
     let mut made = std::collections::HashSet::new();
@@ -864,38 +738,13 @@ fn unpack_by_blocks(
             // A module's trace names its module: its `.olean` files go beside it ([`write_modules`]).
             if let Some((stem, Part::Trace)) = rel.strip_prefix("lib/lean/").and_then(Part::split) {
                 out.modules += 1;
-                if mode == Mode::Hydrate {
-                    out.traced.insert(stem.to_string(), t);
-                }
-            }
-            // spec 017 FR63 (DEC-10 slice 3): with the package pack, no module's C (nor its
-            // hash): a target that compiles C has its modules' C compiled.
-            if mode == Mode::Pack && is_c(rel) {
-                continue;
+                out.traced.insert(stem.to_string(), t);
             }
             let mut bytes = Vec::with_capacity(e.size() as usize);
             e.read_to_end(&mut bytes).map_err(|e| err(&to, &e))?;
             let (mtime, bits) = (e.header().mtime().ok(), e.header().mode().ok());
             held += bytes.len();
-            // spec 017 DEC-10: with the package pack (no `.olean` files), each module's
-            // `.ilean` goes to the pack's `Ilean` (FR62), and its trace and its artifacts'
-            // hashes to its `LakeTraces` (FR60), not files of their own.
-            if mode == Mode::Pack && Part::Ilean.is(rel.as_ref()) {
-                let key = format!("{pkg}/{rel}");
-                block.push(Job::Ilean { key, bytes });
-                continue;
-            }
-            if mode == Mode::Pack && crate::lake_traces::is_record_path(rel) {
-                out.records.insert(
-                    format!("{pkg}/{rel}"),
-                    crate::lake_traces::Record {
-                        data: bytes,
-                        mtime: (mtime.map_or(0, |m| m as i64), 0),
-                    },
-                );
-                continue;
-            }
-            block.push(Job::Write {
+            block.push(Job {
                 to,
                 bytes,
                 mtime,
@@ -905,22 +754,13 @@ fn unpack_by_blocks(
         }
         Ok(Some(block))
     };
-    let write = |block: Vec<Job>| -> Written {
-        let mut ileans = vec![];
-        for job in block {
-            let prepared = job.run()?;
-            if let (Job::Ilean { key, bytes }, Some(prepared)) = (job, prepared) {
-                ileans.push((key, bytes, prepared));
-            }
-        }
-        Ok(ileans)
-    };
+    let write = |block: Vec<Job>| -> Written { block.iter().try_for_each(Job::run) };
     let mut ahead = Read::default();
     // (in the archive's order, and so is the error that comes out)
-    let fetch = |out: &mut Unpacked, ahead: &mut Read| -> Result<bool, String> {
+    let fetch = |ahead: &mut Read| -> Result<bool, String> {
         let first = ahead.0.pop_front();
         let is_one = first.is_some();
-        out.ileans.extend(first.map_or(Ok(vec![]), Later::get)?);
+        first.map_or(Ok(()), Later::get)?;
         Ok(is_one)
     };
     while let Some(block) = read(&mut out)? {
@@ -928,16 +768,11 @@ fn unpack_by_blocks(
         ahead.0.push_back(written);
         // (a block more than there are threads to write them would only lie there)
         if ahead.0.len() >= slean_base::concurrency::budget() {
-            fetch(&mut out, &mut ahead)?;
+            fetch(&mut ahead)?;
         }
     }
-    while fetch(&mut out, &mut ahead)? {}
+    while fetch(&mut ahead)? {}
     Ok(out)
-}
-
-/// Whether the file `rel` of a build directory is a module's C, or its hash.
-fn is_c(rel: &str) -> bool {
-    Part::C.is(rel.strip_suffix(".hash").unwrap_or(rel).as_ref())
 }
 
 /// Whether the file `rel` of a build directory is what Lake gave a run of `lean` or `leanir`. No install writes one (an
@@ -945,266 +780,6 @@ fn is_c(rel: &str) -> bool {
 /// ([`crate::held::own_by`]).
 fn is_setup(rel: &str) -> bool {
     Part::Setup.is(rel.as_ref()) || Part::IrSetup.is(rel.as_ref())
-}
-
-/// spec 035 FR23: the raw package pack `raw` holding `files`, the Lake files of its modules
-/// (each `<package>/<path in its build directory>` and its bytes, as the publisher collects them
-/// for the Lake files asset), in sections of its own, last (spec 017 DEC-10, outside its content
-/// id): each `.ilean` in its `Ilean` section (FR62), every other file in its `LakeTraces` (FR60:
-/// the traces and hashes, and the few other files Lake wrote, which an install writes out), but no
-/// module's C nor its hash (FR63). Laid out as a pack's writer lays it out, so that the compact
-/// encoding takes it.
-pub fn with_lake_files(
-    raw: &[u8],
-    files: impl IntoIterator<Item = (String, Vec<u8>)>,
-) -> Result<Vec<u8>, String> {
-    use crate::format::SectionKind;
-    let mut ileans = std::collections::BTreeMap::new();
-    let mut records = crate::lake_traces::Records::new();
-    for (key, data) in files {
-        let rel = key.split_once('/').map_or("", |(_, rel)| rel);
-        if is_c(rel) {
-            continue;
-        }
-        if Part::Ilean.is(rel.as_ref()) {
-            ileans.insert(key, data);
-            continue;
-        }
-        records.insert(
-            key,
-            crate::lake_traces::Record {
-                data,
-                mtime: (0, 0),
-            },
-        );
-    }
-    let ilean = crate::ilean::encode(&ileans);
-    let ilean_rows = crate::ilean::open(&ilean).map_or(0, |s| s.keys().count() as u64);
-    let traces = crate::lake_traces::encode(&records);
-    with_trailing(
-        raw,
-        &[
-            (SectionKind::Ilean, ilean_rows, &ilean),
-            (SectionKind::LakeTraces, records.len() as u64, &traces),
-        ],
-    )
-}
-
-/// The raw pack `raw` with `trailing` (each section's kind, rows and bytes) as its last sections,
-/// in place of the trailing sections it had (spec 017 DEC-10: outside its content id), laid out
-/// as a pack's writer lays it out, so that the compact encoding takes it.
-pub(crate) fn with_trailing(
-    raw: &[u8],
-    trailing: &[(crate::format::SectionKind, u64, &[u8])],
-) -> Result<Vec<u8>, String> {
-    use crate::format::Codec;
-    let pack =
-        crate::raw::Pack::of_bytes(raw.to_vec()).map_err(|e| format!("not a raw pack: {e}"))?;
-    let bytes = pack.bytes();
-    let mut placed: Vec<crate::write::Placed<'_>> = pack
-        .sections
-        .iter()
-        .filter(|s| !crate::lake_traces::TRAILING.contains(&s.kind))
-        .map(|s| crate::write::Placed {
-            kind: s.kind,
-            level: s.level,
-            codec: Codec::Raw,
-            rows: s.rows,
-            logical: s.logical,
-            id: s.id,
-            bytes: &bytes[s.range.clone()],
-        })
-        .collect();
-    for &(kind, rows, b) in trailing {
-        placed.push(crate::write::Placed {
-            kind,
-            level: 0,
-            codec: Codec::Raw,
-            rows,
-            logical: b.len() as u64,
-            id: crate::write::section_id(b),
-            bytes: b,
-        });
-    }
-    Ok(crate::write::container(
-        pack.profile,
-        Codec::Raw,
-        &pack.toolchain,
-        &pack.content_id,
-        &placed,
-    ))
-}
-
-/// spec 035 FR23: the Lake files the package pack staged in `stagings`' first holds ([`with_lake_files`]),
-/// made what installing the Lake files asset as a package pack makes them: each record that is not
-/// a trace or a hash (nor a setup file) written out where Lake wrote it, in `targets` (the pack keeps
-/// it, which nothing reads: only traces and hashes are served from a pack), and, only when a local
-/// build left files in the build directory itself, no record nor `.ilean` kept for those (a local
-/// build wins: the pack filled again, never one [`KeptRaw::link`] linked). Returns how many modules it
-/// holds the traces of and how many files went to each target.
-fn lake_files_from_pack(
-    packages: &[&Layout],
-    targets: &[(String, PathBuf)],
-    stagings: &[&Path],
-) -> Result<(usize, Vec<usize>), String> {
-    let err = |p: &Path, e: &dyn std::fmt::Display| format!("{}: {e}", p.display());
-    let mut files = vec![0; targets.len()];
-    let Some(first) = stagings.first() else {
-        return Ok((0, files));
-    };
-    let pack = first.join(LEAN_LIB).join(PACK_FILE);
-    let mut records = crate::lake_traces::read_pack(&pack)
-        .ok_or_else(|| err(&pack, &"the object holds no Lake files (spec 035 FR23)"))?;
-    let local = local_builds(packages);
-    let mut modules = 0;
-    let mut changed = false;
-    let mut made = std::collections::HashSet::new();
-    let keys: Vec<String> = records.keys().cloned().collect();
-    for key in &keys {
-        placed(key).map_err(|e| err(&pack, &e))?;
-    }
-    for key in keys {
-        let (pkg, rel) = placed(&key)?;
-        // A package the workspace does not have: nothing of it is installed.
-        let Some(t) = targets.iter().position(|(n, _)| n == pkg) else {
-            continue;
-        };
-        if matches!(
-            rel.strip_prefix("lib/lean/").and_then(Part::split),
-            Some((_, Part::Trace))
-        ) {
-            modules += 1;
-        }
-        if !unbuilt(&key, &local) {
-            records.remove(&key);
-            changed = true;
-            continue;
-        }
-        if crate::lake_traces::is_record_path(rel) || is_setup(rel) {
-            continue;
-        }
-        let r = &records[&key];
-        let to = targets[t].1.join(rel);
-        if let Some(parent) = to.parent()
-            && made.insert(parent.to_path_buf())
-        {
-            std::fs::create_dir_all(parent).map_err(|e| err(parent, &e))?;
-        }
-        std::fs::write(&to, &r.data).map_err(|e| err(&to, &e))?;
-        let at = std::time::UNIX_EPOCH
-            + std::time::Duration::new(u64::try_from(r.mtime.0).unwrap_or(0), r.mtime.1);
-        std::fs::File::options()
-            .write(true)
-            .open(&to)
-            .and_then(|f| f.set_modified(at))
-            .map_err(|e| err(&to, &e))?;
-        files[t] += 1;
-    }
-    if !local.is_empty()
-        && let Some(section) =
-            crate::lake_traces::read_slot(&pack, crate::format::SectionKind::Ilean)
-        && let Some(s) = crate::ilean::open(&section)
-        && s.keys().any(|k| !unbuilt(k, &local))
-    {
-        let kept: std::collections::BTreeMap<String, Vec<u8>> = s
-            .keys()
-            .filter(|k| unbuilt(k, &local))
-            .filter_map(|k| Some((k.to_string(), s.get(k)?)))
-            .collect();
-        let bytes = crate::ilean::encode(&kept);
-        crate::lake_traces::fill_slot(
-            &pack,
-            crate::format::SectionKind::Ilean,
-            &bytes,
-            kept.len() as u64,
-        )?;
-        // (Filling `Ilean` empties the `LakeTraces` after it.)
-        changed = true;
-    }
-    if changed {
-        crate::lake_traces::fill_pack(&pack, &records)?;
-    }
-    Ok((modules, files))
-}
-
-/// spec 035 FR24: the raw package pack that an install made of an object, kept in the cache beside it:
-/// `<digest>.raw.slean`. It's believed by its seal alone (spec 003 FR14), which says that this user's slean made it of
-/// that object, and what it holds: Lake's records too, which its content id leaves out.
-struct KeptRaw {
-    at: PathBuf,
-    of: Source,
-    key: seal::Key,
-}
-
-impl KeptRaw {
-    /// The one of `entry`'s object in `cache`.
-    fn of(cache: &Path, entry: &Entry, key: seal::Key) -> KeptRaw {
-        KeptRaw {
-            at: cache.join(Part::Slean.name(&format!("{}.raw", entry.digest))),
-            of: Source::object(&entry.digest, &entry.content_id),
-            key,
-        }
-    }
-
-    /// Links it as [`PACK_FILE`] into the staging directories of `holders`, the first from the
-    /// cache and the others from the first, as [`stage_pack`] links them; false (nothing linked) when
-    /// none is kept, it isn't what its seal says, or the cache is on another file system than the workspace. All of it is
-    /// read for that: a link is a change to a file, so that its version says nothing afterwards.
-    fn link(&self, holders: &[&Path]) -> bool {
-        let lib_of = |staging: &Path| {
-            let lib = staging.join(LEAN_LIB);
-            std::fs::create_dir_all(&lib)
-                .ok()
-                .map(|()| lib.join(PACK_FILE))
-        };
-        let Some(dst) = holders.first().and_then(|first| lib_of(first)) else {
-            return false;
-        };
-        let Ok(kept) = file::open(&self.at) else {
-            return false;
-        };
-        let read = seal::read(
-            &self.key,
-            &self.at,
-            &kept,
-            std::slice::from_ref(self.of.line()),
-        );
-        // (the file that was read, and no other that came to its place meanwhile)
-        let linked = read.is_ok()
-            && std::fs::hard_link(&self.at, &dst).is_ok()
-            && file::open(&dst).is_ok_and(|f| f.place() == kept.place());
-        if !linked {
-            let _ = std::fs::remove_file(&dst);
-            return false;
-        }
-        slean_base::cache::mark_used(&self.at);
-        holders[1..].iter().all(|staging| {
-            lib_of(staging).is_some_and(|to| {
-                std::fs::hard_link(&dst, &to).is_ok() || std::fs::copy(&dst, &to).is_ok()
-            })
-        })
-    }
-
-    /// Keeps the raw package pack that [`stage_pack`] has just made in the staging directory `first`, of the digest
-    /// `digest`, in the place of one that isn't what its seal says: a link to it, put there whole. The workspaces linking
-    /// it share its one copy (a package pack is never written once installed). Nothing when the cache is on another file
-    /// system. (The seal notes no version of it: it isn't on the disk yet, and would be another after a link anyway.)
-    fn keep(&self, first: &Path, digest: &Digest) {
-        let pack = first.join(LEAN_LIB).join(PACK_FILE);
-        if replace_with(&self.at, |part| std::fs::hard_link(&pack, part)).is_ok() {
-            let said = [seal::holds(digest), self.of.line().clone()];
-            let _ = seal::seal(&self.key, &self.at, &said);
-        }
-    }
-}
-
-/// The packages whose build directory a local build wrote into (it is not empty), and whose files are read.
-fn local_builds<'a>(packages: &[&'a Layout]) -> Vec<&'a Layout> {
-    let built = |build: &Path| std::fs::read_dir(build).is_ok_and(|mut rd| rd.next().is_some());
-    let packages = packages.iter().copied();
-    packages
-        .filter(|p| built(&p.build) && !outdated(&p.build))
-        .collect()
 }
 
 /// spec 017 FR73: whether what was built in the build directory `build` is of another number, and will be
@@ -1246,663 +821,394 @@ pub fn outdated(build: &Path) -> bool {
     }
 }
 
-/// Whether the file `key` (`<package>/<path in its build directory>`) is not in the build
-/// directory of a package of `local` ([`local_builds`]), whose files win.
-fn unbuilt(key: &str, local: &[&Layout]) -> bool {
-    key.split_once('/').is_none_or(|(pkg, rel)| {
-        local
-            .iter()
-            .find(|p| p.key() == pkg)
-            .is_none_or(|p| p.build.join(rel).symlink_metadata().is_err())
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use slean_base::names::Name;
 
-    /// The `.ilean` of `Dep` the package pack in the build (or staging) directory `dir` holds
-    /// (spec 017 FR62).
-    fn ilean_of(dir: &Path) -> Option<Vec<u8>> {
-        let pack = dir.join("lib/lean").join(PACK_FILE);
-        let section = crate::lake_traces::read_slot(&pack, crate::format::SectionKind::Ilean)?;
-        crate::ilean::decode_one(&section, "dep/lib/lean/Dep.ilean")
+    /// These modules' own files, each with its package, and nothing in them.
+    fn modules<'a>(all: &[(&'a str, &str)]) -> Vec<(&'a str, Pack)> {
+        let one = |module: &str| {
+            let name: Name = slean_base::names::printed(module).collect();
+            Pack::of_bytes(crate::adapter::empty_module(&name, Vec::new())).unwrap()
+        };
+        all.iter()
+            .map(|(package, module)| (*package, one(module)))
+            .collect()
     }
 
-    /// Whether the package pack in the build (or staging) directory `dir` holds the record `rel`
-    /// of package `dep` (spec 017 DEC-10), and `dir` no file of its own for it.
-    fn traced(dir: &Path, rel: &str) -> bool {
-        let pack = dir.join("lib/lean").join(PACK_FILE);
-        crate::lake_traces::read_pack(&pack).is_some_and(|r| r.contains_key(&format!("dep/{rel}")))
-            && !dir.join(rel).exists()
+    /// Lake's files `all`, by their paths.
+    fn of_lake(all: &[(&str, &str)]) -> Vec<(String, Vec<u8>)> {
+        let one = |(key, text): &(&str, &str)| (key.to_string(), text.as_bytes().to_vec());
+        all.iter().map(one).collect()
     }
 
-    /// A compact package pack (no modules) and its content id, standing for an object.
-    fn compact_object() -> (Vec<u8>, String) {
-        use crate::format::{Profile, Ref, value_kind};
-        let mut v = crate::tables::ValueTable::default();
-        let a = v
-            .intern(value_kind::CTOR, 0, &[Ref::Scalar(1), Ref::Scalar(2)], &[])
-            .unwrap();
-        v.intern(value_kind::ARRAY, 0, &[Ref::Value(a)], &[3; 9])
-            .unwrap();
-        let sections: Vec<crate::write::Section> = crate::write::value_sections(&v)
-            .unwrap()
-            .into_iter()
-            .collect();
-        let raw = crate::write::to_bytes(Profile::Package, "lean v4.36.0", &sections).0;
-        let id = hex(&raw[48..64]);
-        let pack = crate::raw::Pack::of_bytes(raw).unwrap();
-        (crate::compact::encode(&pack, 3).unwrap(), id)
+    /// The object of `dep`'s modules `Dep` and `Dep.Sub` and `dep2`'s module `Two`, with what Lake wrote for them.
+    fn object() -> Vec<u8> {
+        let modules = modules(&[("dep", "Dep"), ("dep", "Dep.Sub"), ("dep2", "Two")]);
+        let files = of_lake(&[
+            ("dep/lib/lean/Dep.trace", "{}"),
+            ("dep/lib/lean/Dep.olean.hash", "7"),
+            ("dep/lib/lean/Dep.ilean", "i"),
+            ("dep/ir/Dep.c", "c"),
+            ("dep/ir/Dep.c.hash", "1"),
+            ("dep/lib/lean/Dep/Sub.trace", "{\"sub\":1}"),
+            ("dep/lib/lean/Dep/Sub.ilean", "s"),
+            ("dep2/lib/lean/Two.trace", "{\"two\":2}"),
+        ]);
+        crate::cdn::object::make(modules, files).unwrap()
     }
 
-    /// What names the object `bytes`.
-    fn digest_of(bytes: &[u8]) -> String {
-        hex(&slean_base::hash::digest(bytes))
-    }
-
-    /// The project `dep`'s object in `d`'s cache, which holds its Lake files, and its entry.
-    fn object_with_its_lake_files(d: &Path) -> (PathBuf, Entry) {
-        let (compact, id) = compact_object();
-        let raw = crate::compact::decode_owned(compact).unwrap();
-        let held = with_lake_files(
-            &raw,
-            [
-                ("dep/lib/lean/Dep.trace", &b"{}"[..]),
-                ("dep/lib/lean/Dep.ilean", b"i"),
-                ("dep/lib/lean/Dep.trace.nobuild", b"{}"),
-            ]
-            .map(|(k, v)| (k.to_string(), v.to_vec())),
-        )
-        .unwrap();
-        let pack = crate::raw::Pack::of_bytes(held).unwrap();
-        let compact = crate::compact::encode(&pack, 3).unwrap();
-        let entry = Entry {
+    /// The index's entry of the object `bytes`, of the packages of the workspace that [`workspace`] makes.
+    fn entry_of(bytes: &[u8]) -> Entry {
+        let rev = |name: &str, rev: &str| PackageRev {
+            name: name.into(),
+            rev: rev.into(),
+        };
+        Entry {
             project: "dep".into(),
-            digest: digest_of(&compact),
-            size: compact.len() as u64,
-            content_id: id,
+            digest: hex(&slean_base::hash::digest(bytes)),
+            size: bytes.len() as u64,
+            content_id: hex(&Pack::of_bytes(bytes.to_vec()).unwrap().content_id)[..32].into(),
             roots: vec![],
-            modules: vec!["Dep".into()],
+            modules: vec!["Dep".into(), "Dep.Sub".into(), "Two".into()],
             modules_asset: None,
             lake_files: None,
-            lake_files_in_pack: true,
             files: None,
-            packages: vec![PackageRev {
-                name: "dep".into(),
-                rev: "abc".into(),
-            }],
-        };
-        let cache = d.join("cache");
-        std::fs::create_dir_all(&cache).unwrap();
-        let object = cache.join(entry.file_name());
-        std::fs::write(&object, &compact).unwrap();
-        (object, entry)
-    }
-
-    /// The workspace `name` in `d`, which requires `dep`, and where an install puts `dep`'s pack.
-    fn workspace(d: &Path, name: &str) -> (PathBuf, PathBuf) {
-        let ws = d.join(name);
-        std::fs::create_dir_all(&ws).unwrap();
-        std::fs::write(
-            ws.join("lake-manifest.json"),
-            r#"{"name": "root", "packages": [{"name": "dep", "type": "git", "rev": "abc"}]}"#,
-        )
-        .unwrap();
-        let ws = ws.canonicalize().unwrap();
-        let pack = ws.join(".lake/packages/dep/.lake/build/lib/lean");
-        (ws, pack.join(PACK_FILE))
-    }
-
-    /// Lake files holding `dep`'s module `Dep`: its trace and `.ilean`.
-    fn lake_files(d: &Path) -> PathBuf {
-        let mut tar = tar::Builder::new(Vec::new());
-        for (path, bytes) in [
-            ("dep/lib/lean/Dep.trace", &b"{}"[..]),
-            ("dep/lib/lean/Dep.ilean", b"i"),
-            ("dep/ir/Dep.c", b"c"),
-            ("dep/ir/Dep.c.hash", b"1"),
-        ] {
-            let mut h = tar::Header::new_gnu();
-            h.set_size(bytes.len() as u64);
-            h.set_mode(0o644);
-            h.set_cksum();
-            tar.append_data(&mut h, path, bytes).unwrap();
+            packages: vec![rev("dep", "abc"), rev("dep2", "def")],
         }
-        let lake = d.join("lake.tar.zst");
-        std::fs::write(
-            &lake,
-            zstd::encode_all(&tar.into_inner().unwrap()[..], 1).unwrap(),
-        )
-        .unwrap();
-        lake
     }
 
-    /// spec 010 FR116: what the Lake files are unpacked to is the same whatever is read at once, down to one file: each file's bytes, the records and
-    /// the `.ilean` files, in the archive's order, also where a block has nothing to write; and an error of a file that can't be written comes out.
-    #[test]
-    fn the_lake_files_are_unpacked_block_by_block() {
-        let d = std::env::temp_dir().join(format!("slean-cdn-blocks-{}", std::process::id()));
+    /// The object `bytes` in the new directory `cache`, as a fetch leaves it there, and its entry.
+    fn cached(cache: &Path, bytes: &[u8]) -> (PathBuf, Entry) {
+        let entry = entry_of(bytes);
+        std::fs::create_dir_all(cache).unwrap();
+        let at = cache.join(entry.file_name());
+        std::fs::write(&at, bytes).unwrap();
+        (at, entry)
+    }
+
+    /// A new directory for the test `name`.
+    fn scratch(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("slean-cdn-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
-        let mut tar = tar::Builder::new(Vec::new());
-        let mut wanted = vec![];
-        for m in 0..40 {
-            for (rel, bytes) in [
-                (format!("lib/lean/M{m}.trace"), format!("{{\"m\": {m}}}")),
-                (format!("lib/lean/M{m}.ilean"), format!("ilean {m}")),
-                (format!("ir/M{m}.c"), "c".repeat(m)),
-                (format!("lib/lean/M{m}.other"), "x".repeat(m * 7 % 50)),
-            ] {
-                let mut h = tar::Header::new_gnu();
-                h.set_size(bytes.len() as u64);
-                h.set_mode(0o644);
-                h.set_cksum();
-                let path = format!("dep/{rel}");
-                tar.append_data(&mut h, path, bytes.as_bytes()).unwrap();
-                wanted.push((rel, bytes));
-            }
-        }
-        let lake = d.join("lake.tar.zst");
-        let tar = tar.into_inner().unwrap();
-        std::fs::write(&lake, zstd::encode_all(&tar[..], 1).unwrap()).unwrap();
-        let unpacked = |mode: Mode, size: usize| -> (Vec<String>, Unpacked) {
-            let to = d.join(format!("{}-{size}", mode == Mode::Pack));
-            let out = unpack_by_blocks(&lake, &[("dep".into(), to.clone())], mode, size).unwrap();
-            let there = |(rel, bytes): &(String, String)| {
-                (std::fs::read(to.join(rel)).ok()? == bytes.as_bytes()).then(|| rel.clone())
-            };
-            (wanted.iter().filter_map(there).collect(), out)
-        };
-        for size in [1, 100, BLOCK] {
-            let (files, out) = unpacked(Mode::Hydrate, size);
-            assert_eq!((files.len(), out.files[0], out.modules), (160, 160, 40));
-            let (files, out) = unpacked(Mode::Pack, size);
-            assert!(files.iter().all(|f| f.ends_with(".other")), "{files:?}");
-            assert_eq!((files.len(), out.files[0], out.modules), (40, 40, 40));
-            assert_eq!(out.records.len(), 40);
-            let ileans = out
-                .ileans
-                .iter()
-                .map(|(key, bytes, _)| (key.clone(), bytes.clone()));
-            let all = (0..40).map(|m| {
-                let bytes = format!("ilean {m}").into_bytes();
-                (format!("dep/lib/lean/M{m}.ilean"), bytes)
-            });
-            assert!(ileans.eq(all));
-        }
-        let to = d.join("in-the-way");
-        std::fs::create_dir_all(to.join("lib/lean/M7.other")).unwrap();
-        for size in [1, BLOCK] {
-            let to = [("dep".to_string(), to.clone())];
-            let wrong = unpack_by_blocks(&lake, &to, Mode::Hydrate, size)
-                .err()
-                .unwrap();
-            assert!(wrong.contains("M7.other"), "{wrong}");
-        }
-        std::fs::remove_dir_all(&d).unwrap();
+        d
     }
 
-    /// spec 035 FR22, spec 017 FR45: with [`Mode::Pack`], an object becomes the package pack of
-    /// every dependency it pins, `lib/lean/cdn.package.slean`, made raw in the first and linked
-    /// into the others (the cache's compact copy kept as it is), its Lake files go where Lake wrote
-    /// them but its modules' C (FR63), and no `.olean` file is written; an object that is not the content id its entry names is
-    /// refused.
-    #[test]
-    fn objects_install_as_a_package_pack_for_native_builds() {
-        let d = std::env::temp_dir().join(format!("slean-cdn-pack-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
-        let ws = d.join("ws");
+    /// The workspace `name` in `d`, which requires `dep`, `dep2` and `other`.
+    fn workspace(d: &Path, name: &str) -> PathBuf {
+        let ws = d.join(name);
         std::fs::create_dir_all(&ws).unwrap();
         std::fs::write(
             ws.join("lake-manifest.json"),
             r#"{"name": "root", "packages": [{"name": "dep", "type": "git", "rev": "abc"}, {"name": "dep2", "type": "git", "rev": "def"}, {"name": "other", "type": "git", "rev": "ghi"}]}"#,
         )
         .unwrap();
-        let (compact, id) = compact_object();
-        let object = d.join("object.slean");
-        std::fs::write(&object, &compact).unwrap();
-        let lake = lake_files(&d);
-        let mut entry = Entry {
-            project: "dep".into(),
-            digest: digest_of(&compact),
-            size: compact.len() as u64,
-            content_id: id,
-            roots: vec![],
-            modules: vec!["Dep".into()],
-            modules_asset: None,
-            lake_files: None,
-            lake_files_in_pack: false,
-            files: None,
-            packages: vec![
-                PackageRev {
-                    name: "dep".into(),
-                    rev: "abc".into(),
-                },
-                PackageRev {
-                    name: "dep2".into(),
-                    rev: "def".into(),
-                },
-            ],
-        };
-        let packages = expected(&ws).unwrap();
-        let done = install(&object, &entry, Some(&lake), &packages, Mode::Pack).unwrap();
-        let pkgs = ws.canonicalize().unwrap().join(".lake/packages");
-        let lib = pkgs.join("dep/.lake/build/lib/lean");
-        assert_eq!(done.pack.as_deref(), Some(lib.join(PACK_FILE).as_path()));
-        let raw = std::fs::read(lib.join(PACK_FILE)).unwrap();
-        assert!(crate::raw::is_pack(&raw) && !crate::compact::is_compact(&raw));
-        assert_eq!(std::fs::read(&object).unwrap(), compact, "the cache's copy");
-        assert_eq!(
-            ilean_of(&pkgs.join("dep/.lake/build")).as_deref(),
-            Some(&b"i"[..])
-        );
-        assert!(traced(&pkgs.join("dep/.lake/build"), "lib/lean/Dep.trace"));
-        // spec 017 FR63: no module's C, nor its hash.
-        assert!(!pkgs.join("dep/.lake/build/ir/Dep.c").exists(), "no C");
-        assert!(!traced(&pkgs.join("dep/.lake/build"), "ir/Dep.c.hash"));
-        assert!(!lib.join("Dep.olean").exists(), "no `.olean` file");
-        assert_eq!((done.modules, done.written), (1, 0));
-        // Every pinned package holds it too, so that `lake env lean` finds its modules by the
-        // search path's per-directory rule; a package the object does not hold has none.
-        let dep2 = pkgs.join("dep2/.lake/build/lib/lean").join(PACK_FILE);
-        assert_eq!(std::fs::read(&dep2).unwrap(), raw);
-        assert!(
-            !pkgs
-                .join("other/.lake/build/lib/lean")
-                .join(PACK_FILE)
-                .exists()
-        );
-        // Another content id than the entry's is refused.
-        entry.content_id = "1".repeat(32);
-        let e = install(&object, &entry, Some(&lake), &packages, Mode::Pack).unwrap_err();
-        assert!(e.contains("the index names"), "{e}");
-        let _ = std::fs::remove_dir_all(d);
+        ws.canonicalize().unwrap()
     }
 
-    /// spec 035 FR23: an object whose package pack holds its Lake files installs as a package
-    /// pack on its own, the Lake files asset never read: the publisher puts each `.ilean` in the
-    /// pack's `Ilean`, the other files in its `LakeTraces` but the modules' C and its hash; the
-    /// install keeps the traces and hashes there, writes the other files out where Lake wrote them
-    /// (a record of a build that `--no-build` ended, with the time the asset gives its files), and keeps neither a record nor an
-    /// `.ilean` for a file a local build left in the build directory.
-    #[test]
-    fn an_object_holding_its_lake_files_installs_alone() {
-        let d = std::env::temp_dir().join(format!("slean-cdn-inpack-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
-        std::fs::create_dir_all(&d).unwrap();
-        let (compact, id) = compact_object();
-        let raw = crate::compact::decode_owned(compact).unwrap();
-        let held = with_lake_files(
-            &raw,
-            [
-                ("dep/lib/lean/Dep.trace", &b"{}"[..]),
-                ("dep/lib/lean/Dep.olean.hash", b"7"),
-                ("dep/lib/lean/Dep.ilean", b"i"),
-                ("dep/lib/lean/Dep/Sub.trace", b"{}"),
-                ("dep/lib/lean/Dep/Sub.ilean", b"s"),
-                ("dep/ir/Dep.c", b"c"),
-                ("dep/ir/Dep.c.hash", b"1"),
-                ("dep/ir/Dep.setup.json", b"{\"name\":\"Dep\"}"),
-                ("dep/lib/lean/Dep.trace.nobuild", b"{\"depHash\":\"0\"}"),
-            ]
-            .map(|(k, v)| (k.to_string(), v.to_vec())),
+    /// Where the workspace `ws` has the modules of its package `package`.
+    fn lib(ws: &Path, package: &str) -> PathBuf {
+        ws.join(".lake/packages")
+            .join(package)
+            .join(".lake/build/lib/lean")
+    }
+
+    /// What Lake reads of the record `file`, and the language server of an `.ilean`, where a pack has it.
+    fn says(file: &Path) -> Option<String> {
+        let its = match Part::Ilean.is(file) {
+            true => crate::ilean::get(file),
+            false => crate::lake_traces::get_now(file).map(|record| record.data),
+        };
+        its.map(|bytes| String::from_utf8(bytes).unwrap())
+    }
+
+    /// Everything in `dir`, by the paths below it.
+    fn listed(dir: &Path) -> Vec<String> {
+        let (mut all, mut stack) = (Vec::new(), vec![dir.to_path_buf()]);
+        while let Some(d) = stack.pop() {
+            for e in std::fs::read_dir(d).into_iter().flatten().flatten() {
+                match e.path().is_dir() {
+                    true => stack.push(e.path()),
+                    false => all.push(e.path().strip_prefix(dir).unwrap().display().to_string()),
+                }
+            }
+        }
+        all.sort();
+        all
+    }
+
+    /// The Lake files of `dep`'s module `Dep` as an archive, for an install of `.olean` files.
+    fn lake_files(d: &Path) -> PathBuf {
+        archive(
+            d,
+            &[
+                ("dep/lib/lean/Dep.trace", "{}"),
+                ("dep/lib/lean/Dep.ilean", "i"),
+                ("dep/ir/Dep.c", "c"),
+                ("dep/ir/Dep.c.hash", "1"),
+            ],
         )
-        .unwrap();
-        let held = std::sync::Arc::new(held);
-        let pack = crate::raw::Pack::open(held.clone()).unwrap();
-        assert_eq!(pack.content_id[..], raw[48..80], "the content id unchanged");
-        let traces = pack
-            .sections
-            .iter()
-            .find(|s| s.kind == crate::format::SectionKind::LakeTraces)
-            .unwrap()
-            .range
-            .clone();
-        let records = crate::lake_traces::decode(&held[traces]).unwrap();
-        assert_eq!(
-            records.keys().map(String::as_str).collect::<Vec<_>>(),
+    }
+
+    fn archive(d: &Path, files: &[(&str, &str)]) -> PathBuf {
+        let mut tar = tar::Builder::new(Vec::new());
+        for (path, bytes) in files {
+            let mut h = tar::Header::new_gnu();
+            h.set_size(bytes.len() as u64);
+            h.set_mode(0o644);
+            // (by hand: `append_data` refuses a path that leads out)
+            h.as_gnu_mut().unwrap().name[..path.len()].copy_from_slice(path.as_bytes());
+            h.set_cksum();
+            tar.append(&h, bytes.as_bytes()).unwrap();
+        }
+        let to = d.join("lake.tar.zst");
+        let bytes = zstd::encode_all(&tar.into_inner().unwrap()[..], 1).unwrap();
+        std::fs::write(&to, bytes).unwrap();
+        to
+    }
+
+    /// spec 010 FR116: what the Lake files are unpacked to is the same whatever is read at once, down to one file: each file's bytes, also where a block has
+    /// nothing to write; and an error of a file that can't be written comes out.
+    #[test]
+    fn the_lake_files_are_unpacked_block_by_block() {
+        let d = scratch("blocks");
+        let of = |m: usize| {
             [
-                "dep/ir/Dep.setup.json",
+                (format!("lib/lean/M{m}.trace"), format!("{{\"m\": {m}}}")),
+                (format!("lib/lean/M{m}.ilean"), format!("ilean {m}")),
+                (format!("ir/M{m}.c"), "c".repeat(m)),
+                (format!("lib/lean/M{m}.other"), "x".repeat(m * 7 % 50)),
+            ]
+        };
+        let wanted: Vec<(String, String)> = (0..40).flat_map(of).collect();
+        let in_dep: Vec<(String, &str)> = (wanted.iter())
+            .map(|(rel, text)| (format!("dep/{rel}"), &**text))
+            .collect();
+        let in_dep: Vec<(&str, &str)> = in_dep.iter().map(|(at, text)| (&**at, *text)).collect();
+        let lake = archive(&d, &in_dep);
+        for size in [1, 100, BLOCK] {
+            let to = d.join(size.to_string());
+            let out = unpack_by_blocks(&lake, &[("dep".into(), to.clone())], size).unwrap();
+            assert_eq!((out.files[0], out.modules), (160, 40));
+            for (rel, text) in &wanted {
+                assert_eq!(
+                    &std::fs::read_to_string(to.join(rel)).unwrap(),
+                    text,
+                    "{rel}"
+                );
+            }
+        }
+        let to = d.join("in-the-way");
+        std::fs::create_dir_all(to.join("lib/lean/M7.other")).unwrap();
+        for size in [1, BLOCK] {
+            let to = [("dep".to_string(), to.clone())];
+            let wrong = unpack_by_blocks(&lake, &to, size).err().unwrap();
+            assert!(wrong.contains("M7.other"), "{wrong}");
+        }
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// spec 035 FR23: an object is a library's file, whose modules each have their package and their `.ilean`, with Lake's traces and hashes behind it: no module's C, nor
+    /// its hash. What the file is, by its content id, doesn't depend on what Lake wrote. It's the same file whenever it's made, and refuses what it has no place for.
+    #[test]
+    fn an_object_is_a_library_s_file_with_what_lake_wrote() {
+        let d = scratch("object");
+        let bytes = object();
+        assert_eq!(bytes, object());
+        let (at, _) = cached(&d, &bytes);
+        let records = crate::lake_traces::read_pack(&at).unwrap();
+        let keys: Vec<&str> = records.keys().map(String::as_str).collect();
+        assert_eq!(
+            keys,
+            [
                 "dep/lib/lean/Dep.olean.hash",
                 "dep/lib/lean/Dep.trace",
-                "dep/lib/lean/Dep.trace.nobuild",
-                "dep/lib/lean/Dep/Sub.trace"
-            ],
-            "no C nor its hash"
+                "dep/lib/lean/Dep/Sub.trace",
+                "dep2/lib/lean/Two.trace",
+            ]
         );
-        let compact = crate::compact::encode(&pack, 3).unwrap();
-        let object = d.join("object.slean");
-        std::fs::write(&object, &compact).unwrap();
-        let entry = |id: &str| Entry {
-            project: "dep".into(),
-            digest: digest_of(&compact),
-            size: compact.len() as u64,
-            content_id: id.to_string(),
-            roots: vec![],
-            modules: vec!["Dep".into(), "Dep.Sub".into()],
-            modules_asset: None,
-            lake_files: None,
-            lake_files_in_pack: true,
-            files: None,
-            packages: vec![PackageRev {
-                name: "dep".into(),
-                rev: "abc".into(),
-            }],
-        };
-        let workspace = |name: &str| {
-            let ws = d.join(name);
-            std::fs::create_dir_all(&ws).unwrap();
-            std::fs::write(
-                ws.join("lake-manifest.json"),
-                r#"{"name": "root", "packages": [{"name": "dep", "type": "git", "rev": "abc"}]}"#,
-            )
-            .unwrap();
-            ws
-        };
-        // A fresh workspace.
-        let ws = workspace("fresh");
-        let done = install(
-            &object,
-            &entry(&id),
-            None,
-            &expected(&ws).unwrap(),
-            Mode::Pack,
-        )
-        .unwrap();
-        let build = ws
-            .canonicalize()
-            .unwrap()
-            .join(".lake/packages/dep/.lake/build");
-        assert_eq!(ilean_of(&build).as_deref(), Some(&b"i"[..]));
-        assert!(traced(&build, "lib/lean/Dep.trace"));
-        assert!(traced(&build, "lib/lean/Dep.olean.hash"));
-        assert!(!traced(&build, "ir/Dep.c.hash") && !build.join("ir/Dep.c").exists());
-        let other = build.join("lib/lean/Dep.trace.nobuild");
-        assert_eq!(std::fs::read(&other).unwrap(), b"{\"depHash\":\"0\"}");
+        let pack = crate::install::open(&at).unwrap();
+        let ilean = |row| crate::ilean::of_row(&pack, row).map(|b| String::from_utf8(b).unwrap());
+        let of = |row| (pack.package_of(row).unwrap().to_string(), ilean(row));
+        let i = |package: &str, ilean: Option<&str>| (package.to_string(), ilean.map(Into::into));
         assert_eq!(
-            std::fs::metadata(&other).unwrap().modified().unwrap(),
-            std::time::UNIX_EPOCH
+            [0, 1, 2].map(of),
+            [i("dep", Some("i")), i("dep", Some("s")), i("dep2", None)]
         );
-        assert!(
-            crate::lake_traces::read_pack(&build.join("lib/lean").join(PACK_FILE))
-                .unwrap()
-                .contains_key("dep/lib/lean/Dep.trace.nobuild"),
-            "written out, the pack unchanged (only traces and hashes are served from it)"
-        );
-        // spec 017 FR81: the module would be stock Lake's.
-        assert!(!build.join("ir/Dep.setup.json").exists());
-        assert_eq!((done.modules, done.written), (2, 1));
-        // A workspace where a local build left `Dep/Sub`'s files: theirs win.
-        let ws = workspace("local");
-        let local = ws.join(".lake/packages/dep/.lake/build/lib/lean/Dep");
-        std::fs::create_dir_all(&local).unwrap();
-        std::fs::write(local.join("Sub.trace"), "{}").unwrap();
-        std::fs::write(local.join("Sub.ilean"), "local").unwrap();
-        install(
-            &object,
-            &entry(&id),
-            None,
-            &expected(&ws).unwrap(),
-            Mode::Pack,
-        )
-        .unwrap();
-        let build = ws
-            .canonicalize()
-            .unwrap()
-            .join(".lake/packages/dep/.lake/build");
-        let pack = build.join("lib/lean").join(PACK_FILE);
-        let records = crate::lake_traces::read_pack(&pack).unwrap();
-        assert!(records.contains_key("dep/lib/lean/Dep.trace"));
-        assert!(!records.contains_key("dep/lib/lean/Dep/Sub.trace"));
-        let section =
-            crate::lake_traces::read_slot(&pack, crate::format::SectionKind::Ilean).unwrap();
-        assert_eq!(
-            crate::ilean::decode_one(&section, "dep/lib/lean/Dep.ilean").as_deref(),
-            Some(&b"i"[..])
-        );
-        assert_eq!(
-            crate::ilean::decode_one(&section, "dep/lib/lean/Dep/Sub.ilean"),
-            None
-        );
-        // An object whose content id is not the entry's is refused, as any.
-        let e = install(
-            &object,
-            &entry(&"1".repeat(32)),
-            None,
-            &expected(&ws).unwrap(),
-            Mode::Pack,
-        )
-        .unwrap_err();
-        assert!(e.contains("the index names"), "{e}");
-        let _ = std::fs::remove_dir_all(d);
-    }
-
-    /// spec 035 FR24: the first install of an object holding its Lake files, with no local
-    /// build, keeps the raw pack it made in the cache beside the object, read-only; the next such
-    /// install links it (one copy for both workspaces) without reading the object, its other Lake
-    /// files written out as before; an install with a local build decodes the object into a pack
-    /// of its own, which it fills, the kept one untouched; a kept pack that is not the one the
-    /// entry names is not linked.
-    #[cfg(unix)]
-    #[test]
-    fn a_second_install_links_the_raw_pack_the_first_kept() {
-        use std::os::unix::fs::MetadataExt as _;
-        let d = std::env::temp_dir().join(format!("slean-cdn-rawkept-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
-        let (object, entry) = object_with_its_lake_files(&d);
-        let cache = object.parent().unwrap();
-        let inode = |p: &Path| std::fs::metadata(p).unwrap().ino();
-        let kept = cache.join(format!("{}.raw.slean", entry.digest));
-        // The first: made raw, kept.
-        let (one, of_one) = workspace(&d, "one");
-        install(&object, &entry, None, &expected(&one).unwrap(), Mode::Pack).unwrap();
-        assert_eq!(inode(&kept), inode(&of_one), "kept, a link");
-        assert!(std::fs::metadata(&kept).unwrap().permissions().readonly());
-        // The second: linked, the object not read (gone).
-        std::fs::rename(&object, d.join("away.slean")).unwrap();
-        let (two, of_two) = workspace(&d, "two");
-        let done = install(&object, &entry, None, &expected(&two).unwrap(), Mode::Pack).unwrap();
-        assert_eq!(inode(&kept), inode(&of_two), "linked");
-        assert_eq!((done.modules, done.written), (1, 1));
-        let build = two.join(".lake/packages/dep/.lake/build");
-        assert_eq!(
-            std::fs::read(build.join("lib/lean/Dep.trace.nobuild")).unwrap(),
-            b"{}"
-        );
-        assert_eq!(ilean_of(&build).as_deref(), Some(&b"i"[..]));
-        assert!(traced(&build, "lib/lean/Dep.trace"));
-        // With a local build: a pack of its own, filled; the kept one untouched.
-        std::fs::rename(d.join("away.slean"), &object).unwrap();
-        let before = std::fs::read(&kept).unwrap();
-        let (three, of_three) = workspace(&d, "three");
-        let local = three.join(".lake/packages/dep/.lake/build/lib/lean");
-        std::fs::create_dir_all(&local).unwrap();
-        std::fs::write(local.join("Dep.trace"), "{}").unwrap();
-        install(
-            &object,
-            &entry,
-            None,
-            &expected(&three).unwrap(),
-            Mode::Pack,
-        )
-        .unwrap();
-        assert_ne!(inode(&kept), inode(&of_three), "its own");
-        assert!(
-            !crate::lake_traces::read_pack(&of_three)
-                .unwrap()
-                .contains_key("dep/lib/lean/Dep.trace"),
-            "the local build's trace wins"
-        );
-        assert_eq!(
-            std::fs::read(&kept).unwrap(),
-            before,
-            "the kept pack untouched"
-        );
-        // A kept pack that is not the entry's is not linked.
-        let mut other = entry.clone();
-        other.content_id = "2".repeat(32);
-        let (four, _) = workspace(&d, "four");
-        let e = install(&object, &other, None, &expected(&four).unwrap(), Mode::Pack).unwrap_err();
-        assert!(e.contains("the index names"), "{e}");
-        let _ = std::fs::remove_dir_all(d);
-    }
-
-    /// spec 035 FR24, spec 003 FR14: a kept raw pack is linked only while it is what this user's slean made of the
-    /// object: not with one of Lake's records in it changed, in place and with its time put back or in another file, nor
-    /// without its seal, nor with one that another key made. The object is made raw again then, and that is kept. What
-    /// somebody puts at its path before it's kept isn't sealed, and nobody else can write to it from the start.
-    #[cfg(unix)]
-    #[test]
-    fn a_kept_raw_pack_is_believed_by_its_seal_alone() {
-        use std::os::unix::fs::PermissionsExt as _;
-        let d = std::env::temp_dir().join(format!("slean-cdn-forged-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
-        let (object, entry) = object_with_its_lake_files(&d);
-        let kept = object.with_file_name(format!("{}.raw.slean", entry.digest));
-        let install_in = |name: &str| {
-            let (ws, pack) = workspace(&d, name);
-            install(&object, &entry, None, &expected(&ws).unwrap(), Mode::Pack).unwrap();
-            std::fs::read(pack).unwrap()
-        };
-        let right = install_in("first");
-        assert_eq!(std::fs::read(&kept).unwrap(), right);
-        // The same but for a byte of Lake's records: its header, its directory and its content id are the right one's.
-        let mut other = right.clone();
-        let pack = crate::raw::Pack::of_bytes(right.clone()).unwrap();
-        let of_lake =
-            |s: &&crate::raw::SectionEntry| s.kind == crate::format::SectionKind::LakeTraces;
-        other[pack.sections.iter().find(of_lake).unwrap().range.end - 1] ^= 1;
-        let seal = seal::seal_path(&kept);
-        let in_place = || {
-            std::fs::set_permissions(&kept, std::fs::Permissions::from_mode(0o644)).unwrap();
-            slean_test_env::store_over(&kept, &other);
-        };
-        let replaced = || {
-            std::fs::write(d.join("other"), &other).unwrap();
-            std::fs::rename(d.join("other"), &kept).unwrap();
-        };
-        let harms: [(&str, &dyn Fn()); 4] = [
-            ("in-place", &in_place),
-            ("replaced", &replaced),
-            ("unsealed", &|| std::fs::remove_file(&seal).unwrap()),
-            ("another-s-key", &|| {
-                replaced();
-                let of = Source::object(&entry.digest, &entry.content_id);
-                let said = [
-                    seal::holds(&slean_base::hash::digest(&other)),
-                    of.line().clone(),
-                ];
-                seal::seal(&[9; 32], &kept, &said).unwrap();
-            }),
+        let modules = modules(&[("dep", "Dep"), ("dep", "Dep.Sub"), ("dep2", "Two")]);
+        let ileans = [
+            ("dep/lib/lean/Dep.ilean", "i"),
+            ("dep/lib/lean/Dep/Sub.ilean", "s"),
         ];
-        for (name, harm) in harms {
-            harm();
-            assert!(install_in(name) == right, "{name}");
-            assert!(std::fs::read(&kept).unwrap() == right, "{name}: kept again");
-        }
-        let staged = |name: &str, kept: bool| {
-            let staging = d.join(name);
-            let digest = stage_pack(&object, &entry, &[&staging], kept).unwrap();
-            let at = staging.join("lib/lean").join(PACK_FILE);
-            let mode = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
-            std::fs::write(d.join("usual"), "").unwrap();
-            let usual = mode(&d.join("usual"));
-            assert_eq!(mode(&at), if kept { usual & 0o444 } else { usual });
-            (staging, at, digest)
+        let make = |more: &[(&str, &str)]| {
+            let modules = modules.iter().map(|(package, pack)| (*package, pack));
+            crate::cdn::object::make(modules, of_lake(&[&ileans[..], more].concat()))
         };
-        assert!(staged("not kept", false).2.is_none());
-        let (staging, at, digest) = staged("kept", true);
-        std::fs::write(d.join("other"), &other).unwrap();
-        std::fs::rename(d.join("other"), &at).unwrap();
-        let by = KeptRaw::of(
-            kept.parent().unwrap(),
-            &entry,
-            slean_base::Cache::Cdn.key().unwrap(),
-        );
-        by.keep(&staging, &digest.unwrap());
-        assert!(!by.link(&[&d.join("next")]));
-        let _ = std::fs::remove_dir_all(d);
+        let id = |bytes: Vec<u8>| Pack::of_bytes(bytes).unwrap().content_id;
+        assert_eq!(id(make(&[]).unwrap()), pack.content_id);
+        assert_ne!(make(&[]).unwrap(), bytes);
+        let wrong = make(&[("dep/lib/lean/Dep.other", "?")]).unwrap_err();
+        assert!(wrong.starts_with("dep/lib/lean/Dep.other: "), "{wrong}");
+        // (a file for a module that isn't in it)
+        assert!(make(&[("dep/lib/lean/Nobody.ilean", "n")]).is_err());
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
-    /// spec 035 FR21: a fetch and install downloads the object and its Lake files at once and
-    /// installs both, each staged once verified (the Lake files unpacked while the object still
-    /// downloads, then while the pack is made raw); nothing is installed when either download
-    /// fails, so no trace claims a module whose pack is missing.
+    /// spec 035 FR22 to FR24, spec 017 FR45: with [`Mode::Pack`] an object is put into each package that it holds modules of, as it came: every project has the one
+    /// copy that's in the cache, and nothing else is written. Lake's records and the `.ilean`s are read there. One that isn't what the index names, or that's
+    /// another by now, isn't put anywhere.
+    #[test]
+    fn every_project_has_the_copy_that_is_in_the_cache() {
+        let d = scratch("one-copy");
+        let bytes = object();
+        let (at, entry) = cached(&d.join("cache"), &bytes);
+        let install_in = |name: &str| {
+            let ws = workspace(&d, name);
+            let done = install(&at, &entry, None, &expected(&ws).unwrap(), Mode::Pack);
+            done.map(|done| (ws, done))
+        };
+        for name in ["one", "two"] {
+            let (ws, done) = install_in(name).unwrap();
+            assert_eq!((done.modules, done.written, done.kept), (3, 0, 0));
+            assert_eq!(done.pack, Some(lib(&ws, "dep").join(PACK_FILE)));
+            let packages = ["dep", "dep2"].map(|package| lib(&ws, package));
+            for lib in &packages {
+                assert_eq!(listed(lib), [PACK_FILE]);
+                assert!(file::same_file(&lib.join(PACK_FILE), &at), "one copy");
+            }
+            assert!(!lib(&ws, "other").exists() && !ws.join(".lake/build").exists());
+            assert_eq!(says(&packages[0].join("Dep.trace")).as_deref(), Some("{}"));
+            assert_eq!(says(&packages[0].join("Dep.ilean")).as_deref(), Some("i"));
+            assert_eq!(
+                says(&packages[1].join("Two.trace")).as_deref(),
+                Some("{\"two\":2}")
+            );
+            assert_eq!(
+                says(&packages[1].join("Dep.trace")),
+                None,
+                "another's module"
+            );
+        }
+        assert_eq!(listed(&d.join("cache")), [entry.file_name()]);
+        // What another file system has is a copy, one for all packages.
+        #[cfg(target_os = "linux")]
+        {
+            use std::os::unix::fs::MetadataExt as _;
+            let shm = Path::new("/dev/shm").join(d.file_name().unwrap());
+            let device = |p: &Path| std::fs::metadata(p).map(|m| m.dev()).ok();
+            if device(Path::new("/dev/shm")).is_some_and(|its| Some(its) != device(&d)) {
+                let (at, entry) = cached(&shm, &bytes);
+                let ws = workspace(&d, "elsewhere");
+                install(&at, &entry, None, &expected(&ws).unwrap(), Mode::Pack).unwrap();
+                let packs = ["dep", "dep2"].map(|package| lib(&ws, package).join(PACK_FILE));
+                assert!(file::same_file(&packs[0], &packs[1]) && !file::same_file(&packs[0], &at));
+                assert_eq!(std::fs::read(&packs[0]).unwrap(), bytes);
+                std::fs::remove_dir_all(&shm).unwrap();
+            }
+        }
+        // Another file than the index names, by its digest or by its content id; and one that a byte was changed in, whatever its time says.
+        let mut other = entry.clone();
+        other.content_id = "1".repeat(32);
+        let ws = workspace(&d, "three");
+        let packages = expected(&ws).unwrap();
+        let e = install(&at, &other, None, &packages, Mode::Pack).unwrap_err();
+        assert!(e.contains("the index names"), "{e}");
+        let time = std::fs::metadata(&at).unwrap().modified().unwrap();
+        let mut changed = bytes.clone();
+        *changed.last_mut().unwrap() ^= 1;
+        slean_test_env::store_over(&at, &changed);
+        let of = std::fs::File::options().write(true).open(&at).unwrap();
+        of.set_modified(time).unwrap();
+        let e = install(&at, &entry, None, &packages, Mode::Pack).unwrap_err();
+        assert!(e.contains("its digest is"), "{e}");
+        assert!(!lib(&ws, "dep").exists());
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// spec 035 FR21: where a local build has built a module, its files are that module, in whichever order the two came: neither a record nor an `.ilean` of the
+    /// object's is given for it, and the object's are for the others.
+    #[test]
+    fn what_a_local_build_built_is_its_own() {
+        let d = scratch("local");
+        let (at, entry) = cached(&d.join("cache"), &object());
+        for before in [true, false] {
+            let ws = workspace(&d, if before { "before" } else { "after" });
+            let lib = lib(&ws, "dep");
+            let build = || {
+                std::fs::create_dir_all(lib.join("Dep")).unwrap();
+                for file in ["Sub.olean", "Sub.trace", "Sub.ilean"] {
+                    std::fs::write(lib.join("Dep").join(file), "local").unwrap();
+                }
+            };
+            if before {
+                build();
+            }
+            let packages = expected(&ws).unwrap();
+            let done = install(&at, &entry, None, &packages, Mode::Pack).unwrap();
+            assert_eq!((done.modules, done.written, done.kept), (3, 0, 0));
+            if !before {
+                build();
+            }
+            for file in ["Dep/Sub.trace", "Dep/Sub.ilean"] {
+                assert_eq!(says(&lib.join(file)), None, "{file}");
+                assert_eq!(std::fs::read(lib.join(file)).unwrap(), b"local");
+            }
+            assert_eq!(says(&lib.join("Dep.trace")).as_deref(), Some("{}"));
+        }
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// spec 035 FR21, FR22: a fetch and install of `.olean` files downloads the object and its Lake files at once, and installs both; nothing is installed when either
+    /// download fails, so no trace claims a module that isn't there. An install of the pack asks for the object alone.
     #[test]
     fn fetch_install_overlaps_and_installs_nothing_half_fetched() {
-        let d = std::env::temp_dir().join(format!("slean-cdn-fetchinst-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
-        let (ws, release) = (d.join("ws"), d.join("release"));
-        std::fs::create_dir_all(&ws).unwrap();
+        let d = scratch("fetchinst");
+        let (ws, release) = (workspace(&d, "ws"), d.join("release"));
         std::fs::create_dir_all(&release).unwrap();
-        std::fs::write(
-            ws.join("lake-manifest.json"),
-            r#"{"name": "root", "packages": [{"name": "dep", "type": "git", "rev": "abc"}]}"#,
-        )
-        .unwrap();
-        let (compact, id) = compact_object();
-        let object = d.join("object.slean");
-        std::fs::write(&object, &compact).unwrap();
-        let (size, digest) = crate::cdn::digest_file(&object).unwrap();
+        let (object, mut entry) = cached(&d.join("made"), &object());
         let lake = lake_files(&d);
-        let (lake_size, lake_digest) = crate::cdn::digest_file(&lake).unwrap();
-        let mut entry = Entry {
-            project: "dep".into(),
-            digest,
-            size,
-            content_id: id,
-            roots: vec![],
-            modules: vec!["Dep".into()],
-            modules_asset: None,
-            lake_files: None,
-            lake_files_in_pack: false,
-            files: None,
-            packages: vec![PackageRev {
-                name: "dep".into(),
-                rev: "abc".into(),
-            }],
-        };
+        let (size, digest) = crate::cdn::digest_file(&lake).unwrap();
         entry.lake_files = Some(crate::cdn::Asset {
             name: entry.lake_files_name(),
-            size: lake_size,
-            digest: lake_digest,
+            size,
+            digest,
         });
-        let fetcher = crate::cdn::Fetcher {
+        let fetcher = |cache: &str| crate::cdn::Fetcher {
             base_url: format!("file://{}", release.display()),
-            cache: d.join("cache"),
+            cache: d.join(cache),
             curl: "curl".into(),
         };
         let packages = expected(&ws).unwrap();
-        let lib = ws
-            .canonicalize()
-            .unwrap()
-            .join(".lake/packages/dep/.lake/build/lib/lean");
+        let lib = lib(&ws, "dep");
         // Only the Lake files on the channel: staged while the object's download fails, then
         // nothing in place and nothing of the staging left.
         std::fs::copy(&lake, release.join(entry.lake_files_name())).unwrap();
-        assert!(fetch_install(&fetcher, &entry, &packages, Mode::Pack).is_err());
-        assert!(!lib.join("Dep.trace").exists(), "a trace without its pack");
-        assert!(!lib.join(PACK_FILE).exists());
-        let lake_dir = ws.canonicalize().unwrap().join(".lake");
-        assert!(
-            !std::fs::read_dir(&lake_dir)
-                .unwrap()
-                .flatten()
-                .any(|e| e.file_name().to_string_lossy().starts_with(STAGING)),
-            "no staging left"
-        );
-        // Both: the pack placed and the Lake files unpacked.
+        for mode in [Mode::Hydrate, Mode::Pack] {
+            assert!(fetch_install(&fetcher("cache"), &entry, &packages, mode).is_err());
+            assert!(!lib.exists(), "a trace without its module");
+            let left = listed(&ws.join(".lake"));
+            assert!(!left.iter().any(|f| f.starts_with(STAGING)), "{left:?}");
+        }
+        // Both: the module's files beside its Lake files.
         std::fs::copy(&object, release.join(entry.file_name())).unwrap();
+        let done = fetch_install(&fetcher("cache"), &entry, &packages, Mode::Hydrate).unwrap();
+        assert_eq!((done.modules, done.written, done.pack), (1, 5, None));
+        assert_eq!(listed(&lib), ["Dep.ilean", "Dep.olean", "Dep.trace"]);
+        assert!(!says(&lib.join("Dep.trace")).is_some());
+        // The object alone, without the Lake files.
+        std::fs::remove_file(release.join(entry.lake_files_name())).unwrap();
+        let ws = workspace(&d, "pack");
+        let packages = expected(&ws).unwrap();
+        let fetcher = fetcher("another");
         let done = fetch_install(&fetcher, &entry, &packages, Mode::Pack).unwrap();
-        assert_eq!((done.modules, done.written), (1, 0));
-        assert_eq!(done.pack.as_deref(), Some(lib.join(PACK_FILE).as_path()));
-        assert!(crate::raw::is_pack(
-            &std::fs::read(lib.join(PACK_FILE)).unwrap()
-        ));
-        assert_eq!(ilean_of(&lib.join("../..")).as_deref(), Some(&b"i"[..]));
-        assert!(traced(&lib.join("../.."), "lib/lean/Dep.trace"));
-        let _ = std::fs::remove_dir_all(d);
+        assert_eq!((done.modules, done.written), (3, 0));
+        let pack = done.pack.unwrap();
+        assert!(file::same_file(&pack, &fetcher.object_path(&entry)));
+        #[cfg(unix)]
+        assert!(std::fs::metadata(&pack).unwrap().permissions().readonly());
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     /// spec 035 FR21: a staged install changes nothing Lake reads until it is committed (nothing
@@ -1913,71 +1219,43 @@ mod tests {
     /// removed by the next install in the workspace.
     #[test]
     fn a_staged_install_is_in_place_only_once_committed() {
-        let d = std::env::temp_dir().join(format!("slean-cdn-stage-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
-        let ws = d.join("ws");
-        std::fs::create_dir_all(&ws).unwrap();
-        std::fs::write(
-            ws.join("lake-manifest.json"),
-            r#"{"name": "root", "packages": [{"name": "dep", "type": "git", "rev": "abc"}]}"#,
-        )
-        .unwrap();
-        let (compact, id) = compact_object();
-        let object = d.join("object.slean");
-        std::fs::write(&object, &compact).unwrap();
-        let lake = lake_files(&d);
-        let entry = Entry {
-            project: "dep".into(),
-            digest: digest_of(&compact),
-            size: compact.len() as u64,
-            content_id: id,
-            roots: vec![],
-            modules: vec!["Dep".into()],
-            modules_asset: None,
-            lake_files: None,
-            lake_files_in_pack: false,
-            files: None,
-            packages: vec![PackageRev {
-                name: "dep".into(),
-                rev: "abc".into(),
-            }],
-        };
+        let d = scratch("stage");
+        let ws = workspace(&d, "ws");
+        let (object, entry) = cached(&d.join("cache"), &object());
         let packages = expected(&ws).unwrap();
-        let build = ws
-            .canonicalize()
-            .unwrap()
-            .join(".lake/packages/dep/.lake/build");
-        let lib = build.join("lib/lean");
-        let staged = stage(&object, &entry, Some(&lake), &packages, Mode::Pack).unwrap();
-        // (`dep`'s alone: the workspace's own package, `root`, isn't in a directory of that name)
-        let [dir] = &staged.dirs[..] else {
-            panic!("one package")
-        };
-        let staging = dir.staging.clone();
-        assert!(staging.starts_with(ws.canonicalize().unwrap().join(".lake")));
-        assert!(!build.exists(), "nothing in place before the commit");
+        let lib = lib(&ws, "dep");
+        let build = lib.parent().unwrap().parent().unwrap().to_path_buf();
+        let staged = stage(&object, &entry, None, &packages, Mode::Pack).unwrap();
+        // (not the workspace's own package, `root`, which isn't in a directory of that name)
+        let its = staged.dirs.iter().find(|its| its.build == build).unwrap();
+        assert_eq!(staged.dirs.len(), 3);
+        let staging = its.staging.clone();
+        assert!(staging.starts_with(ws.join(".lake")));
         assert!(
             !build.parent().unwrap().exists(),
             "nothing in a package Lake has yet to clone"
         );
         assert!(staging.join("lib/lean").join(PACK_FILE).is_file());
-        assert!(traced(&staging, "lib/lean/Dep.trace"));
         drop(staged);
         assert!(!staging.exists(), "an uncommitted install leaves nothing");
-        let staged = stage(&object, &entry, Some(&lake), &packages, Mode::Pack).unwrap();
+        let staged = stage(&object, &entry, None, &packages, Mode::Pack).unwrap();
         assert!(staged.is_for(&packages));
         // An empty build directory (made first while a build goes on) is renamed over whole.
         std::fs::create_dir_all(&build).unwrap();
         let done = staged.commit().unwrap();
-        assert_eq!((done.modules, done.written, done.kept), (1, 0, 0));
+        assert_eq!((done.modules, done.written, done.kept), (3, 0, 0));
         assert_eq!(done.pack.as_deref(), Some(lib.join(PACK_FILE).as_path()));
-        assert!(traced(&build, "lib/lean/Dep.trace") && !staging.exists());
-        assert_eq!(ilean_of(&build).as_deref(), Some(&b"i"[..]));
-        // Into a build directory a local build wrote files into (its own trace among them): its
-        // files kept, the pack replaced, with no record for the trace it has.
-        std::fs::write(lib.join("Dep.ilean"), b"local").unwrap();
-        std::fs::write(lib.join("Dep.trace"), b"local trace").unwrap();
-        std::fs::write(lib.join(PACK_FILE), b"old").unwrap();
+        assert!(says(&lib.join("Dep.trace")).is_some() && !staging.exists());
+        // Into a build directory a local build wrote files into: its files kept, the pack replaced.
+        let there = [
+            ("Dep.ilean", "local"),
+            ("Dep.trace", "local trace"),
+            (PACK_FILE, "old"),
+        ];
+        for (file, text) in there {
+            let _ = std::fs::remove_file(lib.join(file));
+            std::fs::write(lib.join(file), text).unwrap();
+        }
         #[cfg(unix)]
         let stale = {
             let stale = ws.join(".lake/slean-cdn.1");
@@ -1989,27 +1267,19 @@ mod tests {
                 .unwrap();
             stale
         };
+        let lake = lake_files(&d);
         let done = install(&object, &entry, Some(&lake), &packages, Mode::Pack).unwrap();
         assert_eq!((done.written, done.kept), (0, 0));
         assert_eq!(std::fs::read(lib.join("Dep.ilean")).unwrap(), b"local");
-        assert_eq!(ilean_of(&build), None, "none for the local one");
         assert_eq!(
             std::fs::read(lib.join("Dep.trace")).unwrap(),
             b"local trace"
         );
-        let held = crate::lake_traces::read_pack(&lib.join(PACK_FILE));
-        assert_eq!(
-            held.map(|r| r.len()),
-            Some(0),
-            "no record for the local trace"
-        );
-        assert!(crate::raw::is_pack(
-            &std::fs::read(lib.join(PACK_FILE)).unwrap()
-        ));
+        assert!(file::same_file(&lib.join(PACK_FILE), &object));
         assert!(!staging.exists() && !staging.parent().unwrap().exists());
         #[cfg(unix)]
         assert!(!stale.exists(), "a stale staging directory removed");
-        let _ = std::fs::remove_dir_all(d);
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     /// spec 035 FR16: fetching is on by default: `SLEAN_CDN` unset, empty or `1` is the official
@@ -2058,62 +1328,35 @@ mod tests {
     /// in the workspace's own package either, which the object has nothing of.
     #[test]
     fn a_package_with_directories_of_its_own_gets_nothing() {
-        let d = std::env::temp_dir().join(format!("slean-cdn-own-dirs-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
-        std::fs::create_dir_all(d.join("ws")).unwrap();
-        std::fs::write(
-            d.join("ws/lake-manifest.json"),
-            r#"{"name": "ws", "packages": [{"name": "dep", "type": "git", "rev": "abc"}, {"name": "dep2", "type": "git", "rev": "def"}]}"#,
-        )
-        .unwrap();
-        let (compact, id) = compact_object();
-        let object = d.join("object.slean");
-        std::fs::write(&object, &compact).unwrap();
-        let lake = lake_files(&d);
-        let pin = |name: &str, rev: &str| PackageRev {
-            name: name.into(),
-            rev: rev.into(),
-        };
-        let entry = Entry {
-            project: "dep".into(),
-            digest: digest_of(&compact),
-            size: compact.len() as u64,
-            content_id: id,
-            roots: vec![],
-            modules: vec!["Dep".into()],
-            modules_asset: None,
-            lake_files: None,
-            lake_files_in_pack: false,
-            files: None,
-            packages: vec![pin("dep", "abc"), pin("dep2", "def")],
-        };
-        let by_manifest = expected(&d.join("ws")).unwrap();
+        let d = scratch("own-dirs");
+        let (object, entry) = cached(&d.join("cache"), &object());
+        let by_manifest = expected(&workspace(&d, "root")).unwrap();
         let mut by_lake = by_manifest.clone();
         let dep = &mut by_lake.packages[1];
         dep.build = dep.dir.join("out");
         dep.lib = dep.build.join(LEAN_LIB);
         dep.ir = dep.build.join("ir");
-        let early = stage(&object, &entry, Some(&lake), &by_manifest, Mode::Pack).unwrap();
+        let early = stage(&object, &entry, None, &by_manifest, Mode::Pack).unwrap();
         assert!(early.is_for(&by_manifest) && !early.is_for(&by_lake));
         drop(early);
-        let done = install(&object, &entry, Some(&lake), &by_lake, Mode::Pack).unwrap();
-        let [_, dep, dep2] = &by_lake.packages[..] else {
-            panic!("three packages")
+        let done = install(&object, &entry, None, &by_lake, Mode::Pack).unwrap();
+        let [_, dep, dep2, _] = &by_lake.packages[..] else {
+            panic!("four packages")
         };
         assert!(!dep.dir.exists(), "{}", dep.dir.display());
-        assert_eq!(done.modules, 0);
+        assert_eq!(done.modules, 1);
         assert_eq!(done.pack, Some(dep2.lib.join(PACK_FILE)));
         assert!(dep2.lib.join(PACK_FILE).is_file());
         let mut none = by_lake.clone();
         none.packages[2].lib = none.packages[2].build.join("modules");
         assert!(none.packages[0].takes_an_install());
-        let nobody = install(&object, &entry, Some(&lake), &none, Mode::Pack).unwrap_err();
+        let nobody = install(&object, &entry, None, &none, Mode::Pack).unwrap_err();
         assert!(
             nobody.starts_with("no package of the workspace takes what dep has"),
             "{nobody}"
         );
         assert!(!none.packages[0].build.exists());
-        let _ = std::fs::remove_dir_all(&d);
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     /// spec 035 FR39: an object with a file that would lie outside of its package's build directory is refused, whatever it
@@ -2136,54 +1379,27 @@ mod tests {
         ] {
             assert_eq!(placed(key).ok(), is, "{key}");
         }
-        let d = std::env::temp_dir().join(format!("slean-cdn-plain-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
-        std::fs::create_dir_all(d.join("ws")).unwrap();
-        std::fs::write(
-            d.join("ws/lake-manifest.json"),
-            r#"{"name": "root", "packages": [{"name": "dep", "type": "git", "rev": "abc"}]}"#,
-        )
-        .unwrap();
+        let d = scratch("plain");
+        let ws = workspace(&d, "ws");
+        let packages = expected(&ws).unwrap();
         let outside = d.join("outside");
-        let mut tar = tar::Builder::new(Vec::new());
-        for path in [
-            "dep/lib/lean/Dep.trace",
-            &format!("dep/{}", outside.display()),
-        ] {
-            let mut h = tar::Header::new_gnu();
-            h.set_size(2);
-            h.set_mode(0o644);
-            h.as_gnu_mut().unwrap().name[..path.len()].copy_from_slice(path.as_bytes());
-            h.set_cksum();
-            tar.append(&h, &b"{}"[..]).unwrap();
-        }
-        let lake = d.join("lake.tar.zst");
-        let bytes = zstd::encode_all(&tar.into_inner().unwrap()[..], 1).unwrap();
-        std::fs::write(&lake, bytes).unwrap();
-        let (compact, id) = compact_object();
-        let object = d.join("object.slean");
-        std::fs::write(&object, &compact).unwrap();
-        let entry = Entry {
-            project: "dep".into(),
-            digest: digest_of(&compact),
-            size: compact.len() as u64,
-            content_id: id,
-            roots: vec![],
-            modules: vec!["Dep".into()],
-            modules_asset: None,
-            lake_files: None,
-            lake_files_in_pack: false,
-            files: None,
-            packages: vec![PackageRev {
-                name: "dep".into(),
-                rev: "abc".into(),
-            }],
+        let refused = |object: &Path, entry: &Entry, lake: Option<&Path>, mode| {
+            let e = install(object, entry, lake, &packages, mode).unwrap_err();
+            assert!(e.contains("not the path"), "{e}");
+            assert!(!outside.exists() && !lib(&ws, "dep").exists());
         };
-        let ws = expected(&d.join("ws")).unwrap();
-        let e = install(&object, &entry, Some(&lake), &ws, Mode::Pack).unwrap_err();
-        assert!(e.contains("outside") && e.contains("not the path"), "{e}");
-        assert!(!outside.exists() && !ws.packages[1].build.exists());
-        let _ = std::fs::remove_dir_all(&d);
+        let (object, entry) = cached(&d.join("cache"), &object());
+        let out = format!("dep/{}", outside.display());
+        let lake = archive(&d, &[("dep/lib/lean/Dep.trace", "{}"), (&out, "{}")]);
+        refused(&object, &entry, Some(&lake), Mode::Hydrate);
+        let files = of_lake(&[
+            ("dep/lib/lean/Dep.trace", "{}"),
+            ("dep/../../x.trace", "{}"),
+        ]);
+        let made = crate::cdn::object::make(modules(&[("dep", "Dep")]), files).unwrap();
+        let (object, entry) = cached(&d.join("another"), &made);
+        refused(&object, &entry, None, Mode::Pack);
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     /// spec 035 DEC-13, DEC-14: a workspace's packages are Lake's names (the manifest's, else the

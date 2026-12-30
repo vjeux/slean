@@ -710,7 +710,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     // spec 004 FR31: Lean's core. With --library-from-source, the library built again from its
     // sources by this toolchain, each module's `.slean` (a release's input); else the core as one
-    // raw pack, from the user's cache, built once by this toolchain when the cache has none.
+    // file, from the user's cache, built once by this toolchain when the cache has none.
     if let Some(from) = args.value("library-from") {
         crate::library_src::wait_for(Path::new(from))?;
         let n = crate::library_src::install_from(
@@ -775,7 +775,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         };
         // (a release's as its packs are, others quickly: 13 s and 2 s)
         let level = match args.has("lto") || pgo != Pgo::Off {
-            true => slean_pack::compact::RELEASE_LEVEL,
+            true => crate::whole_library::RELEASE_LEVEL,
             false => 3,
         };
         crate::whole_library::complete(&library, &toolchain, host.map(Path::new), (&cc, level))?;

@@ -2,6 +2,16 @@
 # file<TAB>function<TAB>path<TAB>class<TAB>note (xtask/src/global_state.rs says what a use is).
 # class: session (the note starts with the session field the use will read: stdin, stdout, stderr, cwd, env, heartbeats, cancel, interrupt, exit, panic, rng), subprocess-only, or process (no state a session has its own of: the process's memory, threads, signals, clocks and event loop, which every session shares by design; an object the run holds, a handle or a socket; or the pristine phase; the note says which).
 # TODO lines are still to class.
+engines/slean-os/src/files.rs	lock	libc::flock	process	a file that the caller has open (spec 017 FR60: a pack whose records are filled): no state of the process's
+engines/slean-os/src/files.rs	read_only::replace	std::fs::File::options	process	two names of slean's own files that the caller hands over (spec 035 FR24: a file that was made whole takes the place of another; the process's id only for a name that nobody else takes meanwhile): no state of the process's
+engines/slean-os/src/files.rs	read_only::replace	std::fs::canonicalize	process	two names of slean's own files that the caller hands over (spec 035 FR24: a file that was made whole takes the place of another; the process's id only for a name that nobody else takes meanwhile): no state of the process's
+engines/slean-os/src/files.rs	read_only::replace_in_two	std::fs::metadata	process	two names of slean's own files that the caller hands over (spec 035 FR24: a file that was made whole takes the place of another; the process's id only for a name that nobody else takes meanwhile): no state of the process's
+engines/slean-os/src/files.rs	read_only::replace_in_two	std::fs::remove_file	process	two names of slean's own files that the caller hands over (spec 035 FR24: a file that was made whole takes the place of another; the process's id only for a name that nobody else takes meanwhile): no state of the process's
+engines/slean-os/src/files.rs	read_only::replace_in_two	std::fs::rename	process	two names of slean's own files that the caller hands over (spec 035 FR24: a file that was made whole takes the place of another; the process's id only for a name that nobody else takes meanwhile): no state of the process's
+engines/slean-os/src/files.rs	read_only::replace_in_two	std::fs::set_permissions	process	two names of slean's own files that the caller hands over (spec 035 FR24: a file that was made whole takes the place of another; the process's id only for a name that nobody else takes meanwhile): no state of the process's
+engines/slean-os/src/files.rs	read_only::replace_in_two	std::process::id	process	two names of slean's own files that the caller hands over (spec 035 FR24: a file that was made whole takes the place of another; the process's id only for a name that nobody else takes meanwhile): no state of the process's
+engines/slean-os/src/files.rs	rename	std::fs::rename	process	two names of slean's own files that the caller hands over (spec 035 FR24: a file that was made whole takes the place of another; the process's id only for a name that nobody else takes meanwhile): no state of the process's
+engines/slean-os/src/files.rs	rename	std::fs::symlink_metadata	process	two names of slean's own files that the caller hands over (spec 035 FR24: a file that was made whole takes the place of another; the process's id only for a name that nobody else takes meanwhile): no state of the process's
 engines/slean-os/src/lib.rs	allow_many_open_files	extern "C" fn _setmaxstdio	process	as `setrlimit`, for the C library's streams on Windows
 engines/slean-os/src/lib.rs	allow_many_open_files	libc::getrlimit	process	the process's own limit, asked by `lake` as it begins (spec 031 FR149)
 engines/slean-os/src/lib.rs	allow_many_open_files	libc::setrlimit	process	the process's own limit, raised by `lake` as it begins, before any session (spec 031 FR149)
@@ -11,11 +21,9 @@ engines/slean-os/src/lib.rs	end_stack_below	libc::madvise	process	the calling th
 engines/slean-os/src/lib.rs	end_stack_below	libc::mprotect	process	the calling thread's own stack ends where one of Lean's does (spec 010 FR116): pages that no frame is on
 engines/slean-os/src/lib.rs	rest_of_stack	libc::sysconf	process	how large a page is
 engines/slean-os/src/lib.rs	whole_stack	libc::mprotect	process	all of the calling thread's own stack is there again (spec 010 FR116)
-engines/slean-os/src/lib.rs	has_room_for	libc::mmap	process	the address space is the process's: a reservation given back at once
-engines/slean-os/src/lib.rs	has_room_for	libc::munmap	process	the address space is the process's: a reservation given back at once
 engines/slean-os/src/lib.rs	mappings	std::fs::File::open	process	how many mappings the process has: a number that no module goes by (spec 010 FR93)
 engines/slean-os/src/lib.rs	read_only	libc::mprotect	process	pages of the runtime's own, read-only from then on: the process's memory, every session's (spec 003 FR33)
-engines/slean-os/src/lib.rs	writable	libc::mprotect	process	pages of a library's data that its loader made read-only, writable while slean says what its names lead to: the process's memory (spec 015 FR18)
+engines/slean-os/src/lib.rs	writable	libc::mprotect	process	pages of the process's memory, writable while slean writes there: a library's data that its loader made read-only (spec 015 FR18), and what an import made that somebody fills later (spec 003 FR33)
 engines/slean-os/src/lib.rs	has_variable	libc::getenv	process	whether the process has a variable set, asked when it has no memory left (`LEAN_ABORT_ON_PANIC`): the process's own, whatever a run was given
 engines/slean-os/src/lib.rs	held	libc::proc_pid_rusage	process	how much memory the machine or a process has: numbers that no module changes
 engines/slean-os/src/lib.rs	held	std::fs::read_to_string	process	how much memory the machine or a process has: numbers that no module changes
@@ -148,6 +156,7 @@ engines/slean-rt-core/src/io.rs	lean_io_read_dir	std::fs::metadata	session	cwd: 
 engines/slean-rt-core/src/io.rs	lean_io_read_dir	std::fs::read_dir	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	lean_io_realpath	std::fs::canonicalize	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	lean_io_remove_dir	std::fs::remove_dir	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
+engines/slean-rt-core/src/io.rs	lean_io_rename	std::fs::metadata	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	saw_nothing_at	std::fs::symlink_metadata	process	an absent path told to Lake's plan, which holds nothing once a run of Lake's changed its directory (spec 031 FR106)
 engines/slean-rt-core/src/io.rs	opened_to_ask	std::fs::File::options	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	found	std::fs::metadata	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
@@ -431,7 +440,6 @@ engines/slean-rt-core/src/ending.rs	after_streams	std::io::stdout	session	exit: 
 engines/slean-rt-core/src/ending.rs	after_streams	std::process::exit	session	exit: the process's, reached with no session bound or for its process's own command (a session's exit ends the session: `session::end_by_exit`, FR10)
 engines/slean-rt-core/src/ending.rs	force_exit	libc::_exit	session	exit: the process's, reached with no session bound or for its process's own command (a session's exit ends the session: `session::end_by_exit`, FR10)
 engines/slean-rt-core/src/ending.rs	force_exit	std::process::abort	session	exit: the process's, reached with no session bound or for its process's own command (a session's exit ends the session: `session::end_by_exit`, FR10)
-engines/slean-os/src/late.rs	reserve	libc::mmap	process	addresses for memory that's made when it's read (spec 017 FR83): the process's memory
 engines/slean-rt-core/src/stack_overflow.rs	all_but_a_cut_file	libc::sigfillset	process	a set of signals of the caller's own: no state
 engines/slean-rt-core/src/stack_overflow.rs	all_but_a_cut_file	libc::sigdelset	process	a set of signals of the caller's own: no state
 engines/slean-rt-core/src/stack_overflow.rs	others::now	libc::sigaction	process	whose signal handler is in place: the process's (spec 017 FR83)
@@ -442,9 +450,24 @@ engines/slean-rt-core/src/stack_overflow.rs	others::pass_on	libc::pthread_sigmas
 engines/slean-rt-core/src/stack_overflow.rs	others::pass_on	libc::sigaddset	process	a set of signals of the caller's own: no state
 engines/slean-rt-core/src/stack_overflow.rs	others::pass_on	libc::sigismember	process	a set of signals of the caller's own: no state
 engines/slean-rt-core/src/stack_overflow.rs	made_now	libc::write	process	a proof that can't be made ends the process, or its session (spec 017 FR83), and says why first
-engines/slean-os/src/late.rs	room	libc::munmap	process	addresses that another thread had reserved first, given back (spec 017 FR83): the process's memory
-engines/slean-os/src/late.rs	reserve	libc::madvise	process	those addresses are left out of a dump of the process (spec 017 FR83): the process's memory
 engines/slean-os/src/objects.rs	elf::names_in	std::fs::File::open	process	a library that the process loads, read to see whether it has signal handlers (spec 017 FR83): the process's, whichever run asked for it
+engines/slean-os/src/pages.rs	map	libc::mmap	process	memory is the process's, taken and given back in whole pages: whoever asks for some has its own
+engines/slean-os/src/pages.rs	let_write	libc::mprotect	process	memory is the process's, taken and given back in whole pages: whoever asks for some has its own
+engines/slean-os/src/pages.rs	free	libc::munmap	process	memory is the process's, taken and given back in whole pages: whoever asks for some has its own
+engines/slean-os/src/pages.rs	advise	libc::madvise	process	advice about pages of the process's own: their bytes stay what they are
+engines/slean-os/src/twice.rs	Copied::drop	libc::close	process	memory that the process has twice, as a file in memory that has no name (spec 003 FR33): the process's own
+engines/slean-os/src/twice.rs	has_room	libc::ftruncate	process	memory that the process has twice, as a file in memory that has no name (spec 003 FR33): the process's own
+engines/slean-os/src/twice.rs	has_room	libc::getrlimit	process	how long a file of the process's may get (`ulimit -f`), asked before one gets longer (spec 003 FR33): the process's limit
+engines/slean-os/src/twice.rs	new_file	libc::memfd_create	process	memory that the process has twice, as a file in memory that has no name (spec 003 FR33): the process's own
+engines/slean-os/src/twice.rs	new_file	libc::shm_open	process	memory that the process has twice, as a file in memory that has no name (spec 003 FR33): the process's own
+engines/slean-os/src/twice.rs	new_file	libc::shm_unlink	process	memory that the process has twice, as a file in memory that has no name (spec 003 FR33): the process's own
+engines/slean-os/src/twice.rs	new_file	std::process::id	process	a name that no other process gives one, gone again at once (macOS, spec 003 FR33)
+engines/slean-os/src/twice.rs	of_a_file	libc::close	process	memory that the process has twice, as a file in memory that has no name (spec 003 FR33): the process's own
+engines/slean-rt-core/src/given.rs	Stretch::is_own	std::process::id	process	whose memory it is that everybody reads and nobody writes: this process's, or that of one that it came out of by a `fork` (spec 003 FR33)
+engines/slean-rt-core/src/given.rs	Stretch::new	std::process::id	process	whose memory it is that everybody reads and nobody writes: this process's, or that of one that it came out of by a `fork` (spec 003 FR33)
+engines/slean-rt-core/src/given.rs	in_the_new_process	std::process::id	process	whose memory it is that everybody reads and nobody writes: this process's, or that of one that it came out of by a `fork` (spec 003 FR33)
+engines/slean-os/src/fork.rs	imp::Mark::new	libc::madvise	process	a page that's zeros in each process that comes out of this one: which process has the memory of what is made late (spec 017 FR83)
+engines/slean-os/src/fork.rs	imp::Mark::new	libc::pthread_atfork	process	the same on macOS: a number that goes up in each process that comes out of this one (spec 017 FR83)
 engines/slean-os/src/older_c.rs	slean_closefrom	libc::SYS_close_range	subprocess-only	the child of a program that slean is linked into, between `fork` and `exec` (CaDiCaL's pipes, spec 035 FR51)
 engines/slean-os/src/older_c.rs	slean_closefrom	libc::close	subprocess-only	the child of a program that slean is linked into, between `fork` and `exec` (CaDiCaL's pipes, spec 035 FR51)
 engines/slean-os/src/older_c.rs	slean_closefrom	libc::syscall	subprocess-only	the child of a program that slean is linked into, between `fork` and `exec` (CaDiCaL's pipes, spec 035 FR51)

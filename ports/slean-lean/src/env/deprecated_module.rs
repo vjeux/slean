@@ -59,13 +59,10 @@ pub fn get_deprecated_module_by_idx_q(
 ) -> lean_types::Option<DeprecatedModuleEntry> {
     use lean_obj::{Obj, Value};
     use lean_types::OptionApi;
-    use lean_types::lean::environment::{OLeanLevel, PersistentEnvExtension};
-    let ext = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(
-        crate::lean_globals::lean::deprecated_module::DEPRECATED_MODULE_EXT.get(),
-    );
+    let ext = crate::lean_globals::lean::deprecated_module::DEPRECATED_MODULE_EXT.get();
     let inst = lean_types::init::prelude::Inhabited::mk(Obj::boxed(0));
-    let es = crate::env::environment::get_module_entries(inst, ext, env, idx, OLeanLevel::Exported);
-    match es.iter().next() {
+    let of_it = crate::compiler_ir::compiler::mod_pkg_ext::module_env_extension_get_state_by_idx_q;
+    match of_it(inst, ext, env, idx).get() {
         Some(o) => lean_types::Option::<DeprecatedModuleEntry>::cast_ref(o).clone(),
         None => lean_types::Option::none(),
     }

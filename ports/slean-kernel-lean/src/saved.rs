@@ -183,19 +183,23 @@ pub(crate) fn says_kinds(img: &Image, parts: &[ModuleData], whole: &[Ptr]) -> Re
         });
         let entries = entries.collect::<Result<Vec<_>>>()?;
         names_have_their_hashes(img, entries.iter().map(|(name, _)| *name))?;
-        let mut last: Option<lean_types::init::prelude::Name> = None;
-        for (name, kind) in entries {
-            let name = img.name(name)?;
-            let is_so = kind.is_some() && kinds.get(&name).copied() == kind;
-            let name = object(&name);
-            let is_behind = last.is_none_or(|last| quick_cmp(&last, &name).is_lt());
-            if !is_so || !is_behind {
-                return Ok(false);
-            }
-            last = Some(name);
+        let said = entries
+            .into_iter()
+            .map(|(name, kind)| Ok((img.name(name)?, kind)));
+        if !are_so(&said.collect::<Result<Vec<_>>>()?, &kinds) {
+            return Ok(false);
         }
     }
     Ok(true)
+}
+
+/// Whether what a list says that constants were declared as, `said`, is so of the module's own, whose `kinds` these are, and of no other, and is said once of each, where a search by
+/// halves finds it (spec 014 FR112).
+pub(crate) fn are_so(said: &[(Name, Option<u64>)], kinds: &FxHashMap<Name, u64>) -> bool {
+    let is_so =
+        |(name, kind): &(Name, Option<u64>)| kind.is_some() && kinds.get(name).copied() == *kind;
+    let names = said.iter().map(|(name, _)| object(name));
+    said.iter().all(is_so) && names.is_sorted_by(|a, b| quick_cmp(a, b).is_lt())
 }
 
 /// The objects made of an image's bytes, each once.

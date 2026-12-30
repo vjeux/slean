@@ -263,7 +263,9 @@ fn entries_by_module<A: Value, B: Value, S: Value>(
         crate::tactic::names::anonymous(),
         false,
     );
-    let mut all: Vec<LArray<A>> = st.imported_entries().iter().cloned().collect();
+    let its = st.imported_entries().iter().cloned();
+    let its = its.map(|a| crate::env::pack_read::built(lean_obj::retype(a)));
+    let mut all: Vec<LArray<A>> = its.map(lean_obj::retype).collect();
     let s = crate::core::rt::compat::persistent_ext_get_state(
         dflt(),
         ext,

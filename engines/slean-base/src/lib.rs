@@ -30,6 +30,8 @@ pub mod env;
 pub mod exit_code;
 /// spec 011 FR32: what a file was, and which file it is.
 pub mod file;
+/// spec 012 FR45: what somebody has found, found again by one look.
+pub mod found;
 pub mod fsgate;
 pub mod goes;
 pub mod grows;
@@ -189,13 +191,6 @@ pub const INTERPRETER_PREFERS_NATIVE: bool = true;
 /// The purpose of the key that seals what lies elsewhere than in a cache ([`Cache::key`]): a snapshot, a shared library.
 pub const SEAL_KEY: &str = "slean 2026-12-14 shared library seal";
 
-/// Where the seal of `file` is.
-pub fn seal_path(file: &Path) -> PathBuf {
-    let mut s = file.as_os_str().to_owned();
-    s.push(".seal");
-    PathBuf::from(s)
-}
-
 /// The name of a user's secret, in the directory where it is.
 const SECRET: &str = "key";
 
@@ -212,12 +207,6 @@ pub fn key_path() -> Option<PathBuf> {
 pub fn secret_key(purpose: &str) -> Result<Key, String> {
     let path = key_path().ok_or("no place for slean's key: neither XDG_CONFIG_HOME nor HOME")?;
     secret_at(&path, true).map(|s| derive(purpose, &s))
-}
-
-/// [`secret_key`] of a secret of its own in `dir`, a directory that nobody but this user can read: for what is
-/// kept there alone.
-pub fn secret_key_in(dir: &Path, purpose: &str) -> Result<Key, String> {
-    secret_at(&dir.join(SECRET), true).map(|s| derive(purpose, &s))
 }
 
 /// The key of `purpose` when this user's secret already exists (a reader with nothing to check

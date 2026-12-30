@@ -3,6 +3,7 @@
 use crate::hash::table::{FxBuildHasher, FxHashMap};
 use crate::sync::{RwLock, RwLockReadGuard, RwLockWriteGuard};
 use std::borrow::Borrow;
+use std::cell::Cell;
 use std::collections::hash_map::Entry;
 use std::hash::{BuildHasher, Hash};
 
@@ -122,9 +123,67 @@ impl<K: Eq + Hash, V> Shares<K, V> {
     }
 }
 
+/// How many entries a [`Known`] has room for.
+const KNOWN: usize = 1024;
+
+/// Some of what a thread has found in a table whose entries stay as they are, by keys that are places in memory: it asks for these again without the table's lock, which all threads write to. (Of the arrays
+/// that a thread asks for in a build of Mathlib nineteen in twenty are the last one of theirs that it asked for.)
+pub struct Known<V>(Box<[Cell<Option<(usize, V)>>]>);
+
+impl<V: Copy> Default for Known<V> {
+    fn default() -> Known<V> {
+        Known((0..KNOWN).map(|_| Cell::new(None)).collect())
+    }
+}
+
+impl<V: Copy> Known<V> {
+    /// What `look` finds for `key`, or has found for it before.
+    #[inline]
+    pub fn get(&self, key: usize, look: impl FnOnce() -> Option<V>) -> Option<V> {
+        // (what lies in memory begins at a multiple of 8. The product's upper bits go by all of the key's)
+        let at = (key as u64 >> 3).wrapping_mul(0x9e37_79b9_7f4a_7c15) >> (64 - KNOWN.ilog2());
+        let slot = &self.0[at as usize];
+        if let Some((its, v)) = slot.get()
+            && its == key
+        {
+            return Some(v);
+        }
+        let v = look()?;
+        slot.set(Some((key, v)));
+        Some(v)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 017 FR59: a thread that asks a table again by what it remembers is told what the table says, also where two keys come to one place there; and what the table lacks is asked for each
+    /// time, since it may come.
+    #[test]
+    fn what_a_thread_remembers_of_a_table_is_what_the_table_says() {
+        let table: Shares<usize, usize> = Shares::new();
+        let known = Known::default();
+        let looks = Cell::new(0);
+        let ask = |key: usize| {
+            known.get(key, || {
+                looks.set(looks.get() + 1);
+                table.get(&key)
+            })
+        };
+        assert_eq!([ask(8), ask(8)], [None, None]);
+        let keys = || (0..4 * KNOWN).map(|i| 8 * i);
+        table.extend(keys().map(|key| (key, key + 1)));
+        for _ in 0..2 {
+            assert!(keys().all(|key| ask(key) == Some(key + 1)));
+        }
+        let all = looks.replace(0);
+        assert!((0..100).all(|_| ask(16) == Some(17)));
+        assert!(
+            all > 2 + keys().len() && looks.get() <= 1,
+            "{all} {looks:?}"
+        );
+    }
 
     /// spec 010 FR117: it gives what one table gives, whoever put it there, and each entry once.
     #[test]

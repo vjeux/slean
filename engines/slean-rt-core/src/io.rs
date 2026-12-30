@@ -2565,12 +2565,21 @@ pub fn lean_io_rename(from: Borrowed<'_>, to: Borrowed<'_>) -> Owned {
     crate::runs::effect_on(t.as_ref());
     #[cfg(unix)]
     let r = slean_base::replace::place(&f, &t);
-    // (a path that's longer than what Windows' own functions take, and Lean's runtime with them, is std's)
+    // (a path that's longer than what Windows' own functions take, and Lean's runtime with them, is std's; a read-only file isn't replaced there either)
     #[cfg(windows)]
     let r = match [&f, &t].iter().all(|p| p.as_os_str().len() < 248) {
         true => {
             use windows_sys::Win32::Storage::FileSystem::MOVEFILE_REPLACE_EXISTING;
             move_file(&f, &t, MOVEFILE_REPLACE_EXISTING)
+        }
+        false
+            if std::fs::metadata(&t)
+                .is_ok_and(|md| md.is_file() && md.permissions().readonly()) =>
+        {
+            use windows_sys::Win32::Foundation::ERROR_ACCESS_DENIED;
+            Err(std::io::Error::from_raw_os_error(
+                ERROR_ACCESS_DENIED as i32,
+            ))
         }
         false => slean_base::replace::place(&f, &t),
     };
@@ -3384,7 +3393,7 @@ pub unsafe fn deep_copy(o: b_lean_obj_arg) -> lean_obj_res {
                 let scalars = crate::object::lean_object_byte_size(src) - from;
                 // fits: a constructor's size, a small object's
                 let n = lean_alloc_ctor_memory((head(num_objs) + scalars) as u32);
-                lean_set_st_header(n, tag as u32, num_objs as u32);
+                lean_set_st_header(n, crate::object::own_tag(src) as u32, num_objs as u32);
                 core::ptr::copy_nonoverlapping(
                     (src as *const u8).add(from),
                     (n as *mut u8).add(head(num_objs)),

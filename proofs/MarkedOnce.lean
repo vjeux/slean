@@ -25,7 +25,8 @@ A thread that finds an object marked by another one leaves it there, though that
 Meanwhile nothing goes: what's marked keeps what it holds.
 
 Not here: what a cell of others holds, which may change while it's read by one that marks late (`shared_cell`; a thunk's freeze doesn't look into it at all): `holds` is what the walk
-finds there. Nor that a task ends: who marks late waits for it, as Lean's runtime does at that place.
+finds there. So it is with a map that's made when somebody first reads it (lean-obj's `later`): it gets its two fields once, whole and shared, and whoever marks at that moment finds these or nothing
+(`push_children` reads each in one step). Who makes it marks them as the map is by then; where it's marked just then they stay shared, which is as good for threads, and the map holds them. Nor that a task ends: who marks late waits for it, as Lean's runtime does at that place.
 What a count is and what's stored: `SessionRefcount.lean`, `PagesMadeWhenRead.lean`.
 
 | here | in the code | as read |
@@ -34,9 +35,9 @@ What a count is and what's stored: `SessionRefcount.lean`, `PagesMadeWhenRead.le
 | `Step` | `engines/slean-rt-core/src/object.rs` `lean_mark_mt` | `be11078d` |
 | `Step.apart`, `early`, `cell` | `engines/slean-rt-core/src/object.rs` `mark_persistent_but_cells` | `d79f73be` |
 | `Step.look`: what comes on no list | `engines/slean-rt-core/src/object.rs` `has_children` | `66efd6a4` |
-| `Step.next`: `holds` | `engines/slean-rt-core/src/object.rs` `push_children` | `e2aaaca9` |
-| `parts_first`: a part | `ports/slean-lean/src/env/parallel_import.rs` `run` | `60037cf2` |
-| `parts_first`: the whole, and the cells in the end | `ports/slean-lean/src/env/module_data.rs` `finalize_loop` | `1ec5ce3f` |
+| `Step.next`: `holds` | `engines/slean-rt-core/src/object.rs` `push_children` | `ccf4e6ce` |
+| `parts_first`: a part | `ports/slean-lean/src/env/parallel_import.rs` `run` | `0a7efc68` |
+| `parts_first`: the whole, and the cells in the end | `ports/slean-lean/src/env/module_data.rs` `finalize_loop` | `2dd51f6b` |
 -/
 
 namespace MarkedOnce

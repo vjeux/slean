@@ -286,11 +286,7 @@ fn mk_ext(phase: Phase, name: Name, decl: bool) -> Result<Obj, IoError> {
     let empty = DeclExtState::empty().into_obj();
     // `mkInitial := pure {}` (`_lam_4` over `{}`).
     let mk_initial = pure_initial(empty.clone());
-    // `addImportedFn := fun _ => pure {}` (`_lam_5` over `{}`: the imported entries, the import
-    // context and the world).
-    let add_imported = Closure::from_fn_with(vec![empty], 3, |caps, _args| {
-        Obj::new_ctor(0, [caps[0].take()], 0).finish()
-    });
+    let add_imported = crate::env::env_extension::imports_as(empty);
     // `addEntryFn := fun s e => s.insert e.name e` (`_lam_0`).
     let add_entry = Closure::from_fn(2, move |args| {
         let mut args = args.into_iter();

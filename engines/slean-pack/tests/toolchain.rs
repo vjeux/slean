@@ -7,6 +7,7 @@ use slean_base::names::NameLit;
 use slean_olean::image::Image;
 use slean_pack::adapter;
 use slean_pack::raw::Pack;
+use slean_pack::terms::TermTables;
 use std::path::PathBuf;
 
 fn lib_lean() -> PathBuf {
@@ -103,7 +104,7 @@ fn a_module_in_files_says_what_its_pack_says() {
                     .into_iter()
                     .map(|(named, _)| named),
             )
-            .chain((0..terms.rows().0).map(|n| terms.name(n).unwrap().hash()))
+            .chain((0..terms.rows().0).map(|n| terms.name_hash(n).unwrap()))
             .collect();
         let named = calls::names_in_code_of(&files).unwrap();
         let named: std::collections::BTreeSet<u64> =
@@ -183,7 +184,8 @@ fn a_modules_files_need_its_own_rows_alone() {
     };
     let (coe, core) = (of("Init/Coe"), of("Init/Core"));
     let both = slean_pack::merge::package(&[&coe, &core]).unwrap();
-    let whole = Pack::of_bytes(both.clone()).unwrap();
+    let mut broken = slean_pack::form::changed::Apart::of(&both).unwrap();
+    let whole = Pack::of_bytes(both).unwrap();
     let files = |pack: &Pack, row| {
         let files = adapter::module_files_of(pack, row)?;
         Ok::<_, adapter::Error>(
@@ -203,15 +205,10 @@ fn a_modules_files_need_its_own_rows_alone() {
                 .collect::<Vec<_>>()
     );
     assert!(files(&whole, 1).is_ok());
-    // (the merge writes the second module's terms after the first's: the last one is its own)
-    let exprs = whole
-        .sections
-        .iter()
-        .find(|s| s.kind == slean_pack::format::SectionKind::Expr)
-        .unwrap();
-    let mut broken = both;
-    broken[exprs.range.start + (exprs.rows as usize - 1) * 16] = 0xff;
-    let broken = Pack::of_bytes(broken).unwrap();
+    // (the proofs of what nobody uses lie last, those of the last module behind the others': the last piece is its own)
+    let last = TermTables::of(&whole).unwrap().n_exprs - 1;
+    broken.no_expression(last).unwrap();
+    let broken = Pack::of_bytes(broken.file()).unwrap();
     assert!(files(&broken, 0).unwrap() == first);
     assert!(files(&broken, 1).is_err());
 }
@@ -286,8 +283,7 @@ fn a_module_is_identified_by_its_pack() {
     let _ = std::fs::remove_dir_all(&tmp);
 }
 
-/// spec 017 FR51: every row of a module pack is read with its references checked, and its term
-/// tables thaw into a store with the same ids.
+/// spec 017 FR51: every row of a module's own file is read with its references checked, and its terms get the numbers in a store that they have there.
 #[test]
 fn a_module_packs_rows_check_and_thaw() {
     let lib = lib_lean();
@@ -305,10 +301,11 @@ fn a_module_packs_rows_check_and_thaw() {
         tt.expr(e).unwrap();
     }
     let store = slean_term::Store::new();
-    let ids = tt.thaw_into(&mut store.builder()).unwrap();
-    assert!((ids.exprs.iter().map(|e| e.0)).eq(0..tt.n_exprs));
-    assert!((ids.names.iter().map(|n| n.0)).eq(0..tt.n_names));
-    assert!((ids.levels.iter().map(|l| l.0)).eq(0..tt.n_levels));
+    tt.thaw_all(&mut store.builder()).unwrap();
+    for e in (0..tt.n_exprs).step_by(7) {
+        let its = slean_term::Terms::expr_view(&store, slean_term::ExprId(e));
+        assert_eq!(its, tt.expr(e).unwrap());
+    }
 }
 
 /// A module's objects as a Lean without the small allocator makes them: a binder's expression ends with its flag, and a

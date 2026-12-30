@@ -38,3 +38,4 @@ release 1.27.0
 2026-12-28
 release 1.28.0
 2026-12-29
+2026-12-29 one form for a module and a library, each said once, its sums of all of it, whether its functions are in order

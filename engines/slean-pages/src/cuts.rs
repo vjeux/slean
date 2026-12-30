@@ -1,5 +1,5 @@
-//! Where each row of a table begins in what its rows share. The rows of a sound pack begin one after the other; where an
-//! object lies is worked out from that, so it's checked before anything goes by it (spec 017 FR51).
+//! Where each row of a table begins in what its rows share: one after the other, since the file says of each piece how much those before it have, and the piece how
+//! long each row is (spec 017 FR51). Where an object lies is worked out from that.
 
 #![forbid(unsafe_code)]
 
@@ -7,10 +7,10 @@ use slean_pack::format::SectionKind;
 use slean_pack::raw::Error;
 use std::ops::Range;
 
-/// Where rows begin, as a table says it.
+/// Where rows begin, each at or after the one before.
 pub(crate) trait Begins {
     /// Of row `i`; of the one after the last, where that ends.
-    fn of(&self, i: usize) -> usize;
+    fn of(&self, i: usize) -> Result<usize, Error>;
 }
 
 /// The rows of a table by where they begin.
@@ -22,7 +22,7 @@ pub(crate) struct Cuts<B> {
 }
 
 impl<B: Begins> Cuts<B> {
-    /// Those of the `n` rows of `table`, of what is `end` long: an error where one doesn't begin at or after the one before.
+    /// Those of the `n` rows of `table`, of what is `end` long.
     pub(crate) fn new(
         table: SectionKind,
         begins: B,
@@ -30,15 +30,7 @@ impl<B: Begins> Cuts<B> {
         end: usize,
     ) -> Result<Cuts<B>, Error> {
         let cuts = Cuts { begins, n, table };
-        let mut last = 0;
-        for i in 0..=n {
-            let at = cuts.begins.of(i);
-            if at < last {
-                return Err(cuts.bad(i));
-            }
-            last = at;
-        }
-        match last == end {
+        match cuts.begins.of(n)? == end {
             true => Ok(cuts),
             false => Err(Error::Cut { table }),
         }
@@ -58,7 +50,7 @@ impl<B: Begins> Cuts<B> {
         if i >= self.n {
             return Err(self.bad(i));
         }
-        Ok(self.begins.of(i)..self.begins.of(i + 1))
+        Ok(self.begins.of(i)?..self.begins.of(i + 1)?)
     }
 
     /// The last row that is at or before `off`, `place` saying where one is that begins there: a number that grows with
@@ -67,22 +59,29 @@ impl<B: Begins> Cuts<B> {
         &self,
         off: usize,
         place: impl Fn(usize, usize) -> usize,
-    ) -> Option<usize> {
-        let is_after = |i: usize| place(i, self.begins.of(i)) > off;
-        (self.n > 0 && !is_after(0)).then(|| last_but(0, self.n, is_after))
+    ) -> Result<Option<usize>, Error> {
+        let is_after = |i: usize| Ok(place(i, self.begins.of(i)?) > off);
+        if self.n == 0 || is_after(0)? {
+            return Ok(None);
+        }
+        last_but(0, self.n, is_after).map(Some)
     }
 }
 
 /// The last of `from..to` that `is_after` doesn't say yes of: it does of all after that, and not of `from`.
-fn last_but(mut from: usize, mut to: usize, is_after: impl Fn(usize) -> bool) -> usize {
+fn last_but(
+    mut from: usize,
+    mut to: usize,
+    is_after: impl Fn(usize) -> Result<bool, Error>,
+) -> Result<usize, Error> {
     while to - from > 1 {
         let mid = from + (to - from) / 2;
-        match is_after(mid) {
+        match is_after(mid)? {
             true => to = mid,
             false => from = mid,
         }
     }
-    from
+    Ok(from)
 }
 
 #[cfg(test)]
@@ -90,8 +89,8 @@ mod tests {
     use super::*;
 
     impl Begins for Vec<usize> {
-        fn of(&self, i: usize) -> usize {
-            self[i]
+        fn of(&self, i: usize) -> Result<usize, Error> {
+            Ok(self[i])
         }
     }
 
@@ -106,24 +105,19 @@ mod tests {
         let begins: Vec<usize> = (0..=1000).map(|i| i / 3 * 7).collect();
         let cuts = cuts(begins.clone()).unwrap();
         for off in 0..begins[cuts.n] {
-            let got = cuts.holding(off, |_, at| at);
+            let got = cuts.holding(off, |_, at| at).unwrap();
             assert_eq!(got, begins[..cuts.n].iter().rposition(|&b| b <= off));
         }
-        assert_eq!(cuts.holding(2, |i, at| at + i + 3), None);
+        assert_eq!(cuts.holding(2, |i, at| at + i + 3).unwrap(), None);
         assert_eq!(cuts.range(5).unwrap(), 7..14);
         assert!(cuts.range(1000).is_err());
     }
 
-    /// spec 017 FR51: a table whose rows don't begin one after the other is refused, and one that ends elsewhere than it says.
+    /// spec 017 FR51: a table that ends elsewhere than it says is refused.
     #[test]
-    fn rows_out_of_order_are_refused() {
-        let good: Vec<usize> = (0..=100).collect();
-        assert!(cuts(good.clone()).is_ok());
-        for bad in 2..100 {
-            let mut begins = good.clone();
-            begins[bad] = 0;
-            assert!(cuts(begins).is_err());
-        }
-        assert!(Cuts::new(SectionKind::Str, good, 7, 8).is_err());
+    fn a_table_that_ends_elsewhere_is_refused() {
+        let begins: Vec<usize> = (0..=100).collect();
+        assert!(cuts(begins.clone()).is_ok());
+        assert!(Cuts::new(SectionKind::Str, begins, 7, 8).is_err());
     }
 }

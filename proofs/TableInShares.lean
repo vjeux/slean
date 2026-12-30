@@ -36,7 +36,7 @@ there, or goes with the run that had it, and each entry is right by itself. (Fro
 | the same: each by itself | `ports/slean-lean/src/env/pack_read.rs` `Job::is_built` | `214bb9fa` |
 | the same: each by itself | `engines/slean-olean-abi/src/reader.rs` `pack_of` | `91d1658c` |
 | `puts`: the pack of a region, before its reader has it | `engines/slean-olean-abi/src/reader.rs` `note_pack` | `79438fee` |
-| `Shares.get`: the number of a name; `puts`: a new one, by who gives the numbers | `ports/slean-lean/src/env/import_walk.rs` `number` | `62a4cbc5` |
+| `Shares.get`: the number of a name; `puts`: a new one, by who gives the numbers | `ports/slean-lean/src/env/import_walk.rs` `number` | `ef14c1ca` |
 | `Shares.get`: whether a cell is a registry's | `engines/slean-rt-core/src/init_watch.rs` `watch_write` | `1ea28fc7` |
 | `puts`: a run's own tables, made as it first asks | `engines/slean-ir/src/own.rs` `of` | `ebe3f96b` |
 | `Shares.does`: they go | `engines/slean-ir/src/own.rs` `take` | `51f8aa23` |
@@ -46,11 +46,14 @@ there, or goes with the run that had it, and each entry is right by itself. (Fro
 | the same: one more that a job's making asked for | `ports/slean-lake/src/build/creating.rs` `Creating::asks` | `94096fc8` |
 | `Shares.get`: of one after the other, each at its moment, asked again as long as somebody waits | `ports/slean-lake/src/build/creating.rs` `Creating::needs` | `4127c6c1` |
 | `Shares.get`, `puts`: what a module's own files say of the packs that may hold it | `engines/slean-pack/src/lake_traces.rs` `own_files` | `247ccd4f` |
-| `Shares.get`, `Shares.does`: a pack's records, by its path and by its file; of two that come at once both go by the first one's | `engines/slean-pack/src/lake_traces.rs` `records_of` | `ac2c998f` |
+| `Shares.get`, `Shares.does`: a pack's records, by its path and by its file; of two that come at once both go by the first one's | `engines/slean-pack/src/lake_traces.rs` `records_of` | `ee8b2e46` |
 | `Shares.does`: they're read again, and each by itself | `engines/slean-pack/src/lake_traces.rs` `read_again` | `5e8e7470` |
-| `one_of_them_sees`: puts, then asks | `ports/slean-lean/src/env/pack_read.rs` `defer` | `48021174` |
-| the same: puts | `ports/slean-lean/src/env/pack_read.rs` `Deferred::record` | `775b38c2` |
-| `one_of_them_sees`: goes through it | `ports/slean-lean/src/env/pack_read.rs` `build_all` | `c11e12f0` |
+| `Shares.get`: the record of an array whose entries wait | `ports/slean-lean/src/env/pack_read/by_place.rs` `deferred_at` | `b93249f8` |
+| the same: a thread asks again for what it has found, which stays as it is | `engines/slean-base/src/shares.rs` `Known::get` | `b0b71059` |
+| `one_of_them_sees`: puts, then asks | `ports/slean-lean/src/env/pack_read.rs` `defer` | `53bc8d0d` |
+| the same: puts | `ports/slean-lean/src/env/pack_read.rs` `Deferred::record` | `324b3176` |
+| `one_of_them_sees`, `a_pass_finds_what_stays`: goes through it | `ports/slean-lean/src/env/pack_read.rs` `waiting` | `fa791dcf` |
+| the same: once some wait | `ports/slean-lean/src/env/pack_read.rs` `build_all` | `6f09583f` |
 -/
 
 namespace TableInShares

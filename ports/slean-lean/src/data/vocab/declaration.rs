@@ -414,6 +414,10 @@ pub fn is_partial(c: &ConstantInfo) -> bool {
 pub fn ci_name(c: &ConstantInfo) -> Name {
     constant_val(c).name().clone()
 }
+/// [`ci_name`], lent.
+pub fn its_name(c: &ConstantInfo) -> &Name {
+    constant_val(c).name()
+}
 /// `ConstantInfo.levelParams c`.
 #[lean_obj::lean_export("Lean.ConstantInfo.levelParams", boxed)]
 pub fn level_params(c: &ConstantInfo) -> List<Name> {
@@ -428,6 +432,22 @@ pub fn num_level_params(c: &ConstantInfo) -> Nat {
 #[lean_obj::lean_export("Lean.ConstantInfo.type", boxed)]
 pub fn ci_type(c: &ConstantInfo) -> Expr {
     constant_val(c).r#type().clone()
+}
+/// Whether the type of `c` is the constant `n`: `c.type.isConstOf n`, or a pattern that says the same.
+///
+/// (spec 017 FR83: an import asks that of each parser, macro and elaborator that a module declares, and most often nobody reads their types besides. So it's asked of the row that such a type is
+/// made of, and of the object where there's none.)
+pub fn type_is(c: &ConstantInfo, n: &Name) -> bool {
+    use lean_obj::Value as _;
+    let ty = constant_val(c).r#type();
+    let by_row = match slean_pages::Region::constant_at(ty.as_obj().addr()) {
+        Some(Some((names, id))) => crate::env::pack_read::cmp_name(names, id, n)
+            .ok()
+            .map(|o| o.is_eq()),
+        its => its.map(|_| false),
+    };
+    // (whoever reads a damaged one is told so)
+    by_row.unwrap_or_else(|| super::expr::is_const_of(ty, n))
 }
 /// `ConstantInfo.value? c allowOpaque`.
 #[lean_obj::lean_export("Lean.ConstantInfo.value?", boxed)]

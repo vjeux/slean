@@ -247,7 +247,7 @@ impl Made {
             let raw = slean_pack::adapter::module_pack(&m, &image, None, Vec::new()).unwrap();
             std::fs::write(dir.join(m.to_string()), &raw).unwrap();
             let mut another_s = raw.clone();
-            another_s[slean_pack::format::MADE_AT] ^= 1;
+            another_s[slean_pack::raw::MADE_AT] ^= 1;
             std::fs::write(dir.join(format!("{m}-another")), another_s).unwrap();
             Pack::of_bytes(raw).unwrap()
         });
@@ -552,7 +552,7 @@ fn a_package_s_pack_that_can_t_be_read_is_never_passed_over_in_silence() {
         std::fs::remove_file(dirs[0].join("P.olean")).unwrap();
         // Another slean's.
         let mut another_s = raw.clone();
-        another_s[slean_pack::format::MADE_AT] ^= 1;
+        another_s[slean_pack::raw::MADE_AT] ^= 1;
         std::fs::write(&pack, another_s).unwrap();
         begin_import_in(dirs.to_vec());
         assert_eq!(directory(&Now, &dirs, p).unwrap(), Some(&*dirs[1]));

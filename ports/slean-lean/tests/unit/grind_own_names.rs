@@ -99,6 +99,15 @@ fn never_freed(names: Vec<Obj>, by_several: bool) -> Obj {
     o
 }
 
+/// (No file has the entries of an array that a test makes.)
+fn nobody_knows(
+    _: &LArray<Obj>,
+    _: &mut usize,
+    _: &mut std::collections::BTreeSet<u64>,
+) -> Result<(), Unsure> {
+    Err(Unsure::Closed)
+}
+
 /// spec 027 FR75: each name in what was there before a step is noted by its number, in every kind of object that has parts and in what's
 /// never freed, but for those that begin with something else; and one past a word is no step's.
 #[test]
@@ -106,7 +115,7 @@ fn the_names_that_were_there_are_noted() {
     let prefix = uniq("_uniq");
     let numbers = |all: &[&Obj], most: usize| {
         let mut looked = Looked::new(&prefix, 10..20, most);
-        let numbers = looked.were_there(all.iter().copied());
+        let numbers = looked.were_there(all.iter().copied(), nobody_knows);
         assert_eq!(numbers.is_none(), looked.unsure().is_some());
         numbers.map(|n| n.into_iter().collect::<Vec<_>>())
     };
@@ -127,13 +136,13 @@ fn the_names_that_were_there_are_noted() {
 }
 
 /// spec 027 FR75: nobody can say which names are in an object that can't be looked into, whether it's freed some day or not: a task, a thunk
-/// that nobody has asked, and the array of a module's entries that nobody has read.
+/// that nobody has asked, and the array of a module's entries that nobody has read, where no file says them, or more than may be looked at.
 #[test]
 fn whats_there_and_cant_be_looked_into_counts() {
     let prefix = uniq("_uniq");
     let unsure = |o: &Obj| {
         let mut looked = Looked::new(&prefix, 10..20, 1000);
-        let numbers = looked.were_there([o].into_iter());
+        let numbers = looked.were_there([o].into_iter(), nobody_knows);
         assert_eq!(numbers.is_none(), looked.unsure().is_some());
         looked.unsure()
     };
@@ -148,11 +157,60 @@ fn whats_there_and_cant_be_looked_into_counts() {
     }
     let entries = LArray::<Obj>::to_fill(1);
     assert_eq!(unsure(entries.as_obj()), Some(Unsure::Closed));
+    // (its file says that it has a name, and one more than may be looked at)
+    let of_file = |left: usize| {
+        let around = LArray::from_vec(vec![entries.as_obj().clone(), name("_uniq", 2)]).into_obj();
+        let mut looked = Looked::new(&prefix, 10..20, left);
+        let numbers = looked.were_there([&around].into_iter(), |its, left, to| {
+            assert!(its.as_obj().ptr_eq(entries.as_obj()));
+            *left = left.checked_sub(1).ok_or(Unsure::TooMany)?;
+            to.insert(5);
+            Ok(())
+        });
+        (numbers.map(Vec::from_iter), looked.unsure())
+    };
+    assert_eq!(of_file(3), (Some(vec![2, 5]), None));
+    assert_eq!(of_file(1), (None, Some(Unsure::TooMany)));
     let its = name("_uniq", 5);
     its.mark_persistent();
     entries.fill(&[lean_obj::Persistent::of(&its).unwrap()]);
     assert_eq!(unsure(entries.as_obj()), None);
     assert_eq!(unsure(LArray::<Obj>::new().as_obj()), None);
+}
+
+/// spec 027 FR75, spec 017 FR101: a map that waits is asked what it's made of, and none is made for that; where it can't say, nobody knows.
+#[test]
+fn a_map_that_waits_says_what_it_is_made_of() {
+    use lean_obj::later::{Later, is_made, later};
+    struct Of(Option<lean_obj::Shared<Obj>>);
+    impl Later for Of {
+        fn make(&self) -> (usize, LArray<Obj>) {
+            unreachable!("nobody reads it")
+        }
+        fn made_of(&self) -> Option<&Obj> {
+            self.0.as_ref().map(|its| its.get())
+        }
+    }
+    let prefix = uniq("_uniq");
+    for (its, numbers) in [
+        (Some(name("_uniq", 6)), Some(vec![6])),
+        (Some(name("other", 6)), Some(vec![])),
+        (None, None),
+    ] {
+        let map = later(
+            None,
+            std::sync::Arc::new(Of(its.map(lean_obj::Shared::new))),
+            false,
+        );
+        let around = LArray::from_vec(vec![map.clone()]).into_obj();
+        let mut looked = Looked::new(&prefix, 10..20, 1000);
+        let there = looked.were_there([&around].into_iter(), nobody_knows);
+        assert_eq!(looked.unsure().is_some(), numbers.is_none());
+        assert_eq!(there.map(Vec::from_iter), numbers);
+        // (it's no part of what a step has made, whatever it's made of)
+        assert!(!Looked::new(&prefix, 0..100, 1000).finds(&around));
+        assert!(!is_made(&map));
+    }
 }
 
 /// spec 027 FR75: what's found of a part that several have is known of it from then on.

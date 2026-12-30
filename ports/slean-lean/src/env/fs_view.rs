@@ -385,8 +385,7 @@ fn asked<T: Clone + PartialEq>(
 /// The pack in the file at `path`, as the import that the calling thread works for sees it: asked for once an import, and by one more look at the file where the import has taken another one that was
 /// seen later ([`is_too_early`]). For the
 /// imports after it, it's the same one while the file is the same version and somebody has the pack: one look at the file says that where its identity
-/// tells of every change (`Pack::is_still_at`), else it's opened again (`slean_pack::install::open`). A process that runs sessions keeps a mapped one for good: the next sessions read the same files, and
-/// each unmapping interrupts every processor that runs another of the process's threads.
+/// tells of every change (`Pack::is_still_at`), else it's opened again (`slean_pack::install::open`). A process that runs sessions keeps each for good: the next sessions read the same files.
 pub fn pack(path: &Path) -> Result<Arc<Pack>, Arc<slean_pack::install::Error>> {
     /// When it was last asked what the file holds, and the version's number ([`saw_a_file`]).
     type Seen = (u64, u64);
@@ -417,8 +416,7 @@ pub fn pack(path: &Path) -> Result<Arc<Pack>, Arc<slean_pack::install::Error>> {
     let number = same.map_or_else(saw_a_file, |((_, number), _)| number);
     let seen = (at, number);
     takes(number);
-    let kept = lean_obj::session::enabled() && !pack.is_read();
-    let kept = kept.then(|| pack.clone());
+    let kept = lean_obj::session::enabled().then(|| pack.clone());
     PACKS.put(path, (seen, Arc::downgrade(&pack), kept));
     Ok(pack)
 }
@@ -477,7 +475,7 @@ pub fn is(path: &Path) -> Is {
         return Is::None;
     }
     match pack(path) {
-        Ok(pack) => Is::of(pack.bytes()),
+        Ok(pack) => pack.is(),
         // (no pack, another slean's or a damaged one: its header says which)
         Err(_) => by_its_header(),
     }

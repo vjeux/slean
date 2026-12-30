@@ -26,7 +26,7 @@ pub struct Version(u64);
 /// It keeps the file open for as long as it lives, and nothing else does: a process that reads thousands of files has
 /// no descriptor for each. It's read by position alone: where the open file's cursor stands, no system says the same
 /// ([`read_at`]). (On Windows a pack's header was read by the cursor, behind the first 4 KiB that [`open`] had read by then:
-/// a release's packed core was taken for a raw pack, and nothing could be imported.)
+/// Lean's library in a release was taken for another kind of file, and nothing could be imported.)
 pub struct Opened {
     file: std::fs::File,
     held: Arc<Held>,
@@ -228,11 +228,6 @@ impl Opened {
         read_whole_at(&self.file, to, at)
     }
 
-    /// Whether all that it holds is on the disk by now.
-    pub fn is_on_disk(&self) -> bool {
-        self.file.sync_data().is_ok()
-    }
-
     /// What it was when it was opened.
     pub fn id(&self) -> FileId {
         self.held.id
@@ -241,34 +236,6 @@ impl Opened {
     /// What its identity told of its later changes, before anything of it was read.
     pub fn told(&self) -> Told {
         self.held.told
-    }
-
-    /// What it is by now: another one than [`Opened::id`] once something was changed.
-    pub fn id_now(&self) -> io::Result<FileId> {
-        Ok(FileId::of(&self.file.metadata()?))
-    }
-
-    /// And what that tells of its later changes ([`told_of`]): asked by a descriptor of its own, which is closed again ([`told`] says
-    /// why), without anything from the heap. (The file's path may lead to another one by now.)
-    pub fn told_now(&self) -> io::Result<(FileId, Told)> {
-        #[cfg(target_os = "linux")]
-        {
-            use std::io::Write as _;
-            use std::os::fd::FromRawFd as _;
-            let mut path = [0; 40];
-            write!(&mut path[..39], "/proc/self/fd/{}", self.file.as_raw_fd())?;
-            // SAFETY: a NUL-terminated path; the new descriptor is the file's alone.
-            let file = unsafe {
-                let fd = libc::open(path.as_ptr().cast(), libc::O_RDONLY | libc::O_CLOEXEC);
-                match fd < 0 {
-                    true => return Err(io::Error::last_os_error()),
-                    false => std::fs::File::from_raw_fd(fd),
-                }
-            };
-            told_of(&file)
-        }
-        #[cfg(not(target_os = "linux"))]
-        told_of(&self.file)
     }
 
     /// Which file it is, whatever is written into it since.

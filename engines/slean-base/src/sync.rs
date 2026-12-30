@@ -199,26 +199,14 @@ pub fn wait_until<'a, T>(
         .unwrap_or_else(PoisonError::into_inner)
 }
 
-/// `file` locked as std's `File::lock` does, or shared as `lock_shared` does: a wait for it is
+/// `file` locked, alone or `shared` with others ([`slean_os::files::lock`]): whoever doesn't ask for the lock reads and writes the file as ever. A wait for it is
 /// noted, since a stopped thread keeps the locks of the files it has open.
 pub fn lock_file(file: &std::fs::File, shared: bool) -> std::io::Result<()> {
-    let free = if shared {
-        file.try_lock_shared()
-    } else {
-        file.try_lock()
-    };
-    match free {
-        Ok(()) => Ok(()),
-        Err(std::fs::TryLockError::Error(e)) => Err(e),
-        Err(std::fs::TryLockError::WouldBlock) => {
-            let _waiting = waiting();
-            if shared {
-                file.lock_shared()
-            } else {
-                file.lock()
-            }
-        }
+    if !slean_os::files::lock(file, shared, false)? {
+        let _waiting = waiting();
+        slean_os::files::lock(file, shared, true)?;
     }
+    Ok(())
 }
 
 thread_local! {

@@ -8,6 +8,8 @@ use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::message::MessageData;
 use lean_types::prelude::*;
+// The runtime's big-number C entries, which lean-obj's `Nat` calls, linked into the test binary.
+use slean_rt_full as _;
 
 // Init is not linked: the runtime's panic path needs this symbol.
 #[unsafe(no_mangle)]

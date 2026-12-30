@@ -42,8 +42,6 @@ const ACCESSORS: &[&str] = &[
 const FUNCTIONS: &[&str] = &[
     "all_constants",
     "constants_up_to",
-    "module_entries_for_names",
-    "module_ir_entries_for_names",
     "imported_module_entries",
     "imported_module_ir_entries",
     "imported_ir_entries",
@@ -476,8 +474,8 @@ mod tests {
             ),
             ("all_constants(env.clone()).map1().len()", "all_constants"),
             (
-                "module_entries_for_names(inst, ext, env, m, level)",
-                "module_entries_for_names",
+                "crate::env::environment::imported_module_entries(inst, ext, env, m, level)",
+                "imported_module_entries",
             ),
             (
                 "let KernelEnvironmentView { constants_unrecorded, .. } = env.view(); 0",

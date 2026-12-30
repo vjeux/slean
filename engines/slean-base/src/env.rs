@@ -579,12 +579,8 @@ pub const TUNE_KEYS: &[Entry] = &[
 /// spec 007 FR6: the flags of `SLEAN_DEBUG`.
 pub const DEBUG_FLAGS: &[Entry] = &[
     e(
-        "terms-late",
-        "Constants' types and values are made when they're first read (spec 017 FR83) also where the file system doesn't tell of every change to a file: for tests, whose machines have such disks.",
-    ),
-    e(
         "terms-now",
-        "Constants' types and values are made at the import everywhere: what spec 017 FR83 is compared with.",
+        "Constants' types and values are made at the import, as on Macs, on Windows and in users' programs: what spec 017 FR83 is compared with.",
     ),
     e(
         "terms-together",

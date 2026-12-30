@@ -49,7 +49,7 @@ one that has changed since it was read.
 - What it gets by a function that goes through an object whatever it is, and reads no field that tells: one that copies it, compares it or hashes it
   (`shareCommon`, `deepCopy`), and the writer of the module's own file, which has all that a program put into a table of its own. Each of these says at
   every constructor's object that it's there (`goes_through`), and that's told as a read of each field that's watched. (The module's own data, at the
-  root of its file, isn't: the run has asked for all that lies there.)
+  root of each official file, isn't: the run has asked for all that lies there.)
 - What a run gets that another run of the process has made: an import (its questions come with it, and what its programs were given), the code of an imported function (who runs a
   function has it in its record, or one that comes to it, and `lake build` asks what that is). Nothing else goes from one run to another by a name: `specs/044-session-isolated-refs/global-state.tsv`
   has each value of the process that outlives a run, with what it is.
@@ -62,11 +62,11 @@ one that has changed since it was read.
 
 | here | in the code | as read |
 |---|---|---|
-| `compare`, `compareParts` | `engines/slean-pack/src/changes.rs` `steps` | `d364e32e` |
+| `compare`, `compareParts` | `engines/slean-pack/src/changes.rs` `steps` | `fb9016ff` |
 | `comparePart`, `compareTables`, `compareTable` | `engines/slean-pack/src/changes.rs` `step` | `20d5d201` |
 | `differ` | `engines/slean-pack/src/changes.rs` `differ` | `a25cd798` |
 | `asStated`: all that the row of a theorem says but its proof | `engines/slean-pack/src/changes.rs` `statement` | `f11004a5` |
-| the constants' rows, each with all that it says | `engines/slean-pack/src/changes.rs` `Side::constants` | `1d08f3be` |
+| the constants' rows, each with all that it says | `engines/slean-pack/src/changes.rs` `Side::constants` | `928c40a4` |
 | the functions' rows | `engines/slean-pack/src/changes.rs` `Side::functions` | `ce19229d` |
 | the tables' rows | `engines/slean-pack/src/changes.rs` `Side::tables` | `163b1f3e` |
 | `rows` | `engines/slean-pack/src/changes.rs` `Side::entries` | `4b14b9b2` |
@@ -83,17 +83,17 @@ one that has changed since it was read.
 | the same: told by this build of slean, else it counts as told by nobody | `engines/slean-pack/src/grown.rs` `Grown::is_at` | `3dae09f0` |
 | the same: which one that is | `ports/slean-lake/src/build/kept.rs` `this_build` | `e39d9787` |
 | `UpTo.since`: who saw one of the versions hears of those behind it | `engines/slean-pack/src/grown.rs` `Versions::at` | `2047033c` |
-| `Known.names` and `Known.beside`: what a function comes to at once | `engines/slean-pack/src/calls.rs` `calls_in` | `eb1f60da` |
-| the same: which functions a module has code of | `engines/slean-pack/src/calls.rs` `each_function` | `a119bb98` |
+| `Known.names` and `Known.beside`: what a function comes to at once | `engines/slean-pack/src/calls.rs` `calls_in` | `20b9cc63` |
+| the same: which functions a module has code of (one without a name has the anonymous one) | `engines/slean-pack/src/calls.rs` `each_function` | `d5487538` |
 | the same: all names in one's code | `engines/slean-pack/src/calls.rs` `each_name` | `47338fcd` |
 | `Back` | `engines/slean-pack/src/calls.rs` `Callers::back_from` | `a2bf5512` |
 | `named`: which of some functions the code of a package's pack names | `engines/slean-pack/src/calls.rs` `named_in` | `ca211577` |
-| `Asks.alone`: the names of a module, a pack's | `engines/slean-pack/src/changes.rs` `names_in` | `bd008d83` |
+| `Asks.alone`: the names of a module, a pack's | `engines/slean-pack/src/changes.rs` `names_in` | `b2c79744` |
 | the same of files of Lean's own | `engines/slean-pack/src/changes.rs` `names_in_files` | `d1b40d7f` |
 | the same, first by their hashes alone: a name that a module there says something of, or that its code names, is an object with its hash as a word (or the one without parts) | `engines/slean-pack/src/changes.rs` `Words::in_files` | `b1e8dc8a` |
 | the same: so no other one is asked of its objects | `ports/slean-lake/src/build/kept.rs` `Named::words` | `8292dcc9` |
 | the same: which of the names a module says something of | `ports/slean-lake/src/build/kept.rs` `Named::has` | `0170ab7f` |
-| `Asks.names_all`, of a module in such files: all names in its code, those that `each_name` finds in its pack | `engines/slean-pack/src/calls.rs` `names_in_code_of` | `8a61e92f` |
+| `Asks.names_all`, of a module in such files: all names in its code, those that `each_name` finds in its pack | `engines/slean-pack/src/calls.rs` `names_in_code_of` | `4bfd4541` |
 | which modules a run is given, and what each was then: `Asks.others`, `Asks.how` | `ports/slean-lake/src/build/kept.rs` `decided` | `038e2df3` |
 | what they are, by the files that Lean opens (proofs/WalkBelow.lean, `packs_are_the_map`) | `ports/slean-lake/src/build/kept.rs` `Given::of` | `738d58fd` |
 | the same, Lean's own library first | `ports/slean-lake/src/build/kept.rs` `Given::rows` | `fd28ea2f` |
@@ -102,11 +102,11 @@ one that has changed since it was read.
 | the same, as one digest; `Asks.still`: a package's pack stands there by its content, so if it's another one the module runs | `ports/slean-lake/src/build/kept.rs` `Given::digest` | `7abe4436` |
 | `Asks.how`, `Asks.alone` and `Asks.comes`, handed to `again` | `ports/slean-lake/src/build/kept.rs` `asked_again` | `faa6b15c` |
 | `later`, of the pack that's put aside and the new one | `ports/slean-lake/src/build/kept.rs` `grown_since` | `d9d3a59c` |
-| the same, of one that comes out of Lake's artifact cache | `ports/slean-lake/src/build/kept.rs` `of_cached` | `103dfe48` |
+| the same, of one that comes out of Lake's artifact cache | `ports/slean-lake/src/build/kept.rs` `of_cached` | `b31ac347` |
 | which pack is the last that a build made that ended well | `ports/slean-lake/src/build/native_slean.rs` `last_made` | `80396a6a` |
 | what stands for the files that an importer sees | `ports/slean-lake/src/build/native_slean.rs` `seen` | `bd69e10a` |
-| what a run was given and asked, once its files are there | `ports/slean-lake/src/build/kept.rs` `of_made` | `d140b50f` |
-| `Stored`: without what the packages' packs have, Lean's own library's among them | `ports/slean-lake/src/build/kept.rs` `without_the_packages` | `632c1dd0` |
+| what a run was given and asked, once its files are there | `ports/slean-lake/src/build/kept.rs` `of_made` | `155b8370` |
+| `Stored`: without what the packages' packs have, Lean's own library's among them | `ports/slean-lake/src/build/kept.rs` `without_the_packages` | `f4716b5c` |
 | `Stored`: a part of each hash | `engines/slean-base/src/record.rs` `Record::in_short` | `c221bdd7` |
 | `short` | `engines/slean-base/src/record.rs` `Id::of` | `2e0311eb` |
 | `Asks.still`, of a module in files of Lean's own: which files the build's traces name by their hashes, as a run says that it has read them | `ports/slean-lake/src/build/native_slean.rs` `File::is` | `eb4274fc` |
@@ -115,14 +115,14 @@ one that has changed since it was read.
 | the run has read these files, and no others | `ports/slean-lake/src/build/kept.rs` `has_all` | `35c18617` |
 | `Asks.alone`: which of the modules has a name | `ports/slean-lake/src/build/kept.rs` `Packs::who_has` | `6ef6192a` |
 | `loads`, for `Asks.alone` and `Asks.comes`: that each pack which the module is given is among those that are asked, whatever an earlier build of the process asked | `ports/slean-lake/src/build/kept.rs` `Packs::numbers` | `9a29761e` |
-| `Asks.comes`: `ours` are the modules of the build, `theirs` what the packages' packs have, and `named` what their code names | `ports/slean-lake/src/build/kept.rs` `Calls::comes_to` | `24f8e449` |
+| `Asks.comes`: `ours` are the modules of the build, `theirs` what the packages' packs have, and `named` what their code names | `ports/slean-lake/src/build/kept.rs` `Calls::comes_to` | `49432e10` |
 | the same: of all packs that have a number | `ports/slean-lake/src/build/kept.rs` `Packs::comes_to` | `1368bc2a` |
 | the same: whose code those are. `ours` are the modules that this slean has built; one in files of Lean's own is among the others | `ports/slean-lake/src/build/kept.rs` `Calls::add` | `126d7178` |
 | `Asks.names_all`: each package's code is asked, and that of each module in files of Lean's own, of each function that's found | `ports/slean-lake/src/build/kept.rs` `Calls::ask` | `9f1404f8` |
-| `theirs`, for that and for `Stored` | `ports/slean-lake/src/build/kept.rs` `Theirs::has` | `0b81385e` |
-| the same: the functions that a package's indexes don't have | `engines/slean-pack/src/changes.rs` `functions_beside` | `c5ccb498` |
-| what a module without a run gets: the same files, and a new trace | `ports/slean-lake/src/build/kept.rs` `stays` | `3e373459` |
-| the same: that trace | `engines/slean-pack/src/lake_traces.rs` `put_trace` | `ed2f329c` |
+| `theirs`, for that and for `Stored` | `ports/slean-lake/src/build/kept.rs` `Theirs::has` | `f6744259` |
+| the same: the functions that a package's indexes don't have | `engines/slean-pack/src/changes.rs` `functions_beside` | `e371e8a6` |
+| what a module without a run gets: the same files, and a new trace | `ports/slean-lake/src/build/kept.rs` `stays` | `e268fda7` |
+| the same: that trace | `engines/slean-pack/src/lake_traces.rs` `put_trace` | `ea6d36f0` |
 | which modules it's asked of | `ports/slean-lake/src/build/module_imports.rs` `elab_fetch` | `4a2851c3` |
 | `kept`'s `outside` | `engines/slean-base/src/record.rs` `Record::moved` | `39762e12` |
 | `Record`, written | `engines/slean-base/src/record.rs` `Record::to_bytes` | `17bf7c4b` |
@@ -168,16 +168,18 @@ Who gets at what an environment has of its imports, each with its question, and 
 | `all`, where a function has all of an object: it's at one | `engines/slean-rt-core/src/observe.rs` `goes_through` | `6be0bbb1` |
 | the same: whether anybody would hear of it, for a thread that works for the one that asks | `engines/slean-rt-core/src/observe.rs` `is_told_of` | `1bd53203` |
 | the same: a read of each field that's watched so | `engines/slean-ir/src/field_reads.rs` `read_whole` | `77371aa2` |
-| the same: of the objects that hold what their structure is known by | `engines/slean-ir/src/field_reads.rs` `is_told_whole` | `b189cbe0` |
+| the same: of the objects that hold what their structure is known by | `engines/slean-ir/src/field_reads.rs` `is_told_whole` | `838007e9` |
 | the same: which fields, all but those that commands alone are told of | `ports/slean-ir-capi/src/lib.rs` `watch_fields` | `f98bb03b` |
 | the same: `shareCommon'` | `engines/slean-rt-core/src/sharecommon.rs` `ShareCommonQuick::enter` | `1fb79b7a` |
 | the same: `shareCommon` with a state | `engines/slean-rt-core/src/sharecommon.rs` `ShareCommonFn::visit_ctor` | `16489b1f` |
 | the same: the comparison of two objects' words | `engines/slean-rt-core/src/sharecommon.rs` `Borrowed::sharecommon_eq` | `8efd7768` |
 | the same: the hash of an object's words | `engines/slean-rt-core/src/sharecommon.rs` `Borrowed::sharecommon_hash` | `15588a61` |
-| the same: `deepCopy` | `engines/slean-rt-core/src/io.rs` `deep_copy` | `c17d36c7` |
-| the same: the writer of the module's file, on the thread that writes it | `engines/slean-olean-abi/src/live.rs` `LiveGraph::node` | `d4a2edb1` |
+| the same: `deepCopy` | `engines/slean-rt-core/src/io.rs` `deep_copy` | `419f94e6` |
+| the same: the writer of the module's file, on the thread that writes it | `engines/slean-olean-abi/src/live.rs` `LiveGraph::node` | `49f3c6d7` |
 | the same: what the writer's other threads leave to that one | `engines/slean-olean-abi/src/live.rs` `SeenByAll::plain` | `73c2a7e1` |
-| the same: whose data is the module's own | `engines/slean-olean-abi/src/externs.rs` `module_files` | `fda7cd60` |
+| the same: whose data is the module's own | `engines/slean-olean-abi/src/externs.rs` `module_files` | `6a0bc78d` |
+| the same: all of a module's official files at once, for its own file | `engines/slean-olean-abi/src/externs.rs` `module_file` | `6dcd9b2e` |
+| the same: who goes through each object there | `ports/slean-lean/src/env/module_data.rs` `Given::file` | `b591a754` |
 | `all`, where a program's code reads one of these fields itself | `ports/slean-lean/src/env/raw_fields.rs` `before_read` | `d1706bea` |
 | the same: which fields | `ports/slean-lean/src/env/raw_fields.rs` `ASKED` | `fc7d3282` |
 | `table`: by its index among those that Lean registers | `ports/slean-lean/src/env/environment.rs` `asked_table` | `241f2c42` |
@@ -185,21 +187,21 @@ Who gets at what an environment has of its imports, each with its question, and 
 | the same: a program is given a state whole | `ports/slean-lean/src/env/environment.rs` `given_whole` | `a92404db` |
 | the same: which one is a program's | `ports/slean-lean/src/env/environment.rs` `is_a_program_s_own` | `76e67554` |
 | the same: by which name one gets the modules' entries | `ports/slean-lean/src/env/environment.rs` `has_the_entries_of` | `d5b15de9` |
-| the same: said wherever an import gives them out | `ports/slean-lean/src/env/module_data.rs` `set_imported_entries_in` | `7581f11a` |
+| the same: said wherever an import gives them out | `ports/slean-lean/src/env/module_data.rs` `set_imported_entries_in` | `c7970415` |
 | the same: whoever asks a program's table for a module's part, be it for one name | `ports/slean-lean/src/env/environment.rs` `asked_for_a_program_s` | `efbaee82` |
 | the same: asked there | `ports/slean-lean/src/env/environment.rs` `imported_module_entries` | `a18cd013` |
 | the same: asked there | `ports/slean-lean/src/env/environment.rs` `imported_module_ir_entries` | `4ddc2c77` |
 | the same: an import gives a program's function every module's | `ports/slean-lean/src/env/environment.rs` `gets_every_entry` | `fc0d50ee` |
 | the same: but where that gives the same whatever it's given | `ports/slean-lean/src/env/parallel_import.rs` `ignores_entries` | `91d273f8` |
 | the same: the function in the list has to be the one of which that was said | `ports/slean-lean/src/env/parallel_import.rs` `step_of` | `a396c5a4` |
-| the same: `fun _ => {}` | `ports/slean-lean/src/env/env_extension.rs` `mk_tag_declaration_extension` | `683378c9` |
-| the same: `fun _ => {}` | `ports/slean-lean/src/env/env_extension.rs` `mk_map_declaration_extension` | `9a4466af` |
-| the same: `fun _ _ => pure {}` | `ports/slean-lean/src/env/attributes.rs` `register_tag_attribute` | `d786590f` |
-| the same: `fun _ => pure ([], {})` | `ports/slean-lean/src/env/attributes.rs` `register_parametric_attribute_ext` | `db8e0997` |
-| the same: `fun _ _ => pure {}` | `ports/slean-lean/src/env/attributes.rs` `register_enum_attributes` | `57916dea` |
+| the same: `fun _ => {}` | `ports/slean-lean/src/env/env_extension.rs` `mk_tag_declaration_extension` | `4c1222a1` |
+| the same: `fun _ => {}` | `ports/slean-lean/src/env/env_extension.rs` `mk_map_declaration_extension` | `b2046aea` |
+| the same: `fun _ _ => pure {}` | `ports/slean-lean/src/env/attributes.rs` `register_tag_attribute` | `64fbd475` |
+| the same: `fun _ => pure ([], {})` | `ports/slean-lean/src/env/attributes.rs` `register_parametric_attribute_ext` | `6638851e` |
+| the same: `fun _ _ => pure {}` | `ports/slean-lean/src/env/attributes.rs` `register_enum_attributes` | `885fad15` |
 | `all`: a table of Lean's with a function of a program's | `ports/slean-lean/src/env/environment.rs` `is_a_program_s` | `9360312f` |
 | `space`, answered | `ports/slean-lean/src/env/namespace.rs` `is_namespace_ref` | `235bece7` |
-| `place` | `ports/slean-lean/src/env/env_extension.rs` `map_find_with` | `9ef45d1a` |
+| `place` | `ports/slean-lean/src/env/env_extension.rs` `map_find_with` | `136d734c` |
 | `name`: how many functions of a name a module has | `ports/slean-lean/src/compiler_ir/compiler/ir/compiler_m.rs` `count_functions` | `c2f13ac0` |
 | the same: one | `ports/slean-lean/src/compiler_ir/compiler/ir/compiler_m.rs` `decl_of_entries` | `6ef8a66b` |
 | `all`: the files of a module, for a name that two have | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::on_disk` | `f66994d8` |
@@ -207,26 +209,24 @@ Who gets at what an environment has of its imports, each with its question, and 
 | the same, by the import's own copy of that | `ports/slean-kernel-lean/src/records.rs` `Import::module_of` | `70747c32` |
 | `name`: a constant, by the thread's memo of `imported_get` | `ports/slean-lean/src/env/environment.rs` `map1_find_memo` | `071893f8` |
 | `name`: a constant, by the thread's memo of `imported_get` | `ports/slean-lean/src/env/environment.rs` `stage_read` | `78e266b8` |
-| `name`: an entry of the module that has the name; nobody else has one | `ports/slean-lean/src/env/environment.rs` `module_entries_for_names` | `522c8892` |
-| `name`: an entry of the module that has the name; nobody else has one | `ports/slean-lean/src/env/environment.rs` `module_ir_entries_for_names` | `1dde60ad` |
 | `name`: an entry of the module that has the name; nobody else has one | `ports/slean-lean/src/env/env_extension.rs` `module_entries` | `d98f2d68` |
 | `name`: an entry of the module that has the name; nobody else has one | `ports/slean-lean/src/env/env_extension.rs` `is_tagged_ref` | `21f1e2d7` |
-| `name`: an entry of the module that has the name; nobody else has one | `ports/slean-lean/src/env/attributes.rs` `module_entries_at` | `d3bf55cf` |
-| `name`: an entry of the module that has the name; nobody else has one | `ports/slean-lean/src/env/reducibility_attrs.rs` `reducibility_status_in` | `5cbefbde` |
+| `name`: an entry of the module that has the name; nobody else has one | `ports/slean-lean/src/env/attributes.rs` `module_entries_at` | `66bad8e9` |
+| `name`: an entry of the module that has the name; nobody else has one | `ports/slean-lean/src/env/reducibility_attrs.rs` `reducibility_status_in` | `39906e0e` |
 | `name`: an entry of the module that has the name; nobody else has one | `ports/slean-lean/src/env/reducibility_attrs.rs` `get_reducibility_status_core_uncached` | `48c45dee` |
-| `name`: an entry of the module that has the name; nobody else has one | `ports/slean-lean/src/env/structure.rs` `structure_info` | `615e700f` |
-| the same: of an attribute with a parameter, in one module | `ports/slean-lean/src/env/attributes.rs` `param_in` | `c5bc79bf` |
+| `name`: an entry of the module that has the name; nobody else has one | `ports/slean-lean/src/env/structure.rs` `structure_info` | `668c167f` |
+| the same: of an attribute with a parameter, in one module | `ports/slean-lean/src/env/attributes.rs` `param_in` | `4f0eaaaf` |
 | `name`: whether a module gives the name such an attribute | `ports/slean-lean/src/env/attributes.rs` `is_given_in` | `cece27fe` |
 | `name`: one class, in the map that the import made of all entries | `ports/slean-lean/src/env/class.rs` `class_state` | `0d386f11` |
 | the file's own class | `ports/slean-lean/src/env/class.rs` `add_class` | `7ebc7ef0` |
 | the file's own class, or one of another module's that this file says more of | `ports/slean-lean/src/env/olean_db_startup.rs` `univ_out_params_add` | `09b24da8` |
 | `name`: an entry of the module that has the name; nobody else has one | `ports/slean-lean/src/meta/completion_name.rs` `is_recursive_definition_in` | `08fc2999` |
-| `name`: an entry of the module that has the name; nobody else has one | `ports/slean-lean/src/compiler/lcnf/basic_ports.rs` `find_ext_entry_q` | `24eb1eba` |
+| `name`: an entry of the module that has the name; nobody else has one | `ports/slean-lean/src/compiler/lcnf/basic_ports.rs` `find_ext_entry_q` | `c7e19acf` |
 | `name`: an entry of the module that has the name; nobody else has one | `ports/slean-lean/src/compiler/lcnf/phase_ext.rs` `find_entry_native` | `afa9df27` |
-| `name`: an entry of the module that has the name; nobody else has one | `ports/slean-lean/src/env/collect_axioms.rs` `exported_find_q` | `5f5f10d8` |
+| `name`: an entry of the module that has the name; nobody else has one | `ports/slean-lean/src/env/collect_axioms.rs` `exported_find_q` | `709505c4` |
 | `name`: an entry of the module that has the name; nobody else has one | `ports/slean-lean/src/env/collect_axioms.rs` `find_in` | `e0ba0123` |
-| `name`: an entry of the module that has the name; nobody else has one | `ports/slean-lean/src/env/collect_axioms.rs` `Report::axioms` | `229e4722` |
-| `name`: an entry for another name than the module's was found by, noted there | `ports/slean-lean/src/compiler_ir/compiler/meta_attr.rs` `is_decl_meta` | `996b3be2` |
+| `name`: an entry of the module that has the name; nobody else has one | `ports/slean-lean/src/env/collect_axioms.rs` `Report::axioms` | `07074731` |
+| `name`: an entry for another name than the module's was found by, noted there | `ports/slean-lean/src/compiler_ir/compiler/meta_attr.rs` `is_decl_meta` | `0f4953c7` |
 | `name`: an entry for another name than the module's was found by, noted there | `ports/slean-lean/src/compiler/lcnf/to_decl.rs` `has_a_proof` | `5fce3b9a` |
 | `name`: a function's code, noted beside | `ports/slean-lean/src/compiler_ir/compiler/ir/compiler_m.rs` `module_decl` | `8925d772` |
 | `name`: a function's code, noted beside | `ports/slean-lean/src/compiler_ir/compiler/ir/compiler_m.rs` `interp_decl_row` | `5cdf5ef0` |
@@ -240,8 +240,9 @@ Who gets at what an environment has of its imports, each with its question, and 
 | `ending`, and sorted | `ports/slean-lean/src/elab/app.rs` `reverse_field_lookup` | `e048c368` |
 | `ending`, and sorted | `ports/slean-lean/src/elab_decl/pattern_var.rs` `throw_ctor_expected_t` | `a1f1c8a7` |
 | `ending`; and `all`, for the order of two or more | `ports/slean-lean/src/doc/elab/doc_string/builtin.rs` `get_qualified` | `13133cd9` |
-| `table`: a module's part of one is given | `ports/slean-lean/src/env/environment.rs` `get_module_entries` | `a96e739d` |
-| `table`: a module's part of one is given | `ports/slean-lean/src/env/environment.rs` `get_module_ir_entries` | `dc14a418` |
+| `table`: a module's part of one is given, or looked into | `ports/slean-lean/src/env/environment.rs` `asked_module_entries` | `b8f3edc9` |
+| `table`: a module's part of one is given | `ports/slean-lean/src/env/environment.rs` `get_module_entries` | `99c74b49` |
+| `table`: a module's part of one is given | `ports/slean-lean/src/env/environment.rs` `get_module_ir_entries` | `e17fb114` |
 | `table`: a program is given the state of one that has every module's part | `ports/slean-lean/src/env/environment.rs` `given_state` | `2f7c5717` |
 | `several`: the names that two modules have | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::seen_modules` | `0c6e8343` |
 | `several`: the names that two modules have | `ports/slean-lean/src/compiler_ir/compiler/two_of_a_name.rs` `places` | `c3375d26` |
@@ -264,16 +265,16 @@ Who gets at what an environment has of its imports, each with its question, and 
 | `all`: goes through everything | `ports/slean-lean/src/server/library_suggestions/symbol_frequency.rs` `compute_imported_relevant_constants` | `6f3b1844` |
 | `all`: goes through everything | `ports/slean-lean/src/server/server/completion/completion_collectors.rs` `complete_namespaces` | `2722e798` |
 | `all`: goes through everything | `ports/slean-lean/src/server/server/completion/eligible_header_decls.rs` `get_eligible_header_decls` | `061022c3` |
-| `all`: goes through everything | `ports/slean-lean/src/env/environment.rs` `display_stats` | `de2b0abc` |
-| `all`: goes through everything | `ports/slean-lean/src/env/environment.rs` `const2_mod_idx` | `4ea0420c` |
+| `all`: goes through everything | `ports/slean-lean/src/env/environment.rs` `display_stats` | `6aed9aea` |
+| `all`: goes through everything | `ports/slean-lean/src/env/environment.rs` `const2_mod_idx` | `a5803339` |
 | the same: called by that one alone | `ports/slean-lean/src/meta/lazy_discr_tree.rs` `create_imported_environment_seq_go` | `bd784815` |
 | `all`, where a program goes through what it's given here | `ports/slean-lean/src/env/environment.rs` `all_constants` | `4c6602cf` |
 | `all`, where a program goes through what it's given here | `ports/slean-lean/src/env/environment.rs` `to_kernel_env` | `da0c6fcf` |
-| a table of `UNNOTED`: an entry more is `none` | `ports/slean-lean/src/compiler/lcnf/passes.rs` `installers_applied` | `4666b2be` |
-| a table of `UNNOTED`: an entry more is `none` | `ports/slean-lean/src/elab/identifier_suggestion.rs` `lookup` | `f599a53f` |
-| a table of `UNNOTED`: an entry more is `none` | `ports/slean-lean/src/elab/recommended_spelling.rs` `all_recommended_spellings` | `b0ba6336` |
+| a table of `UNNOTED`: an entry more is `none` | `ports/slean-lean/src/compiler/lcnf/passes.rs` `installers_applied` | `f410e151` |
+| a table of `UNNOTED`: an entry more is `none` | `ports/slean-lean/src/elab/identifier_suggestion.rs` `lookup` | `12454116` |
+| a table of `UNNOTED`: an entry more is `none` | `ports/slean-lean/src/elab/recommended_spelling.rs` `all_recommended_spellings` | `b9edfe41` |
 | a table of `UNNOTED`: an entry more is `none` | `ports/slean-lean/src/parser/safe/tactic_doc.rs` `name_map_ext_state` | `1a43c8f1` |
-| a table of `UNNOTED`: an entry more is `none` | `ports/slean-lean/src/tactic/elab/tactic/doc.rs` `entries_by_module` | `175823cf` |
+| a table of `UNNOTED`: an entry more is `none` | `ports/slean-lean/src/tactic/elab/tactic/doc.rs` `entries_by_module` | `91dedc18` |
 | the file's own constants | `ports/slean-lean/src/elab/linter/env_linter_frontend.rs` `decls_in_curr_module` | `9f279cf2` |
 | the file's own constants | `ports/slean-lean/src/tactic/elab/tactic/simp.rs` `elab_simp_locals` | `a31ec21b` |
 | the file's own constants | `ports/slean-lean/src/server/library_suggestions/basic.rs` `current_file` | `bee183dd` |
@@ -303,14 +304,15 @@ Who gets at what an environment has of its imports, each with its question, and 
 | hands it on: its callers stand here | `ports/slean-lean/src/env/environment.rs` `constants_up_to` | `cab76db7` |
 | hands it on: its callers stand here | `ports/slean-lean/src/env/environment.rs` `imported_entries` | `c81153a4` |
 | hands it on: its callers stand here | `ports/slean-lean/src/env/environment.rs` `every_imported_entries` | `dbe94944` |
-| hands it on: its callers stand here | `ports/slean-lean/src/env/environment.rs` `with_entries_built` | `094dd0f8` |
+| hands it on: its callers stand here | `ports/slean-lean/src/env/environment.rs` `with_entries_built` | `5e84928a` |
 | hands it on: its callers stand here | `ports/slean-lean/src/compiler_ir/compiler/ir/compiler_m.rs` `imported_ir_entries` | `95925399` |
 | hands it on: its callers stand here | `ports/slean-lean/src/compiler_ir/compiler/init_attr.rs` `ImportedCode::of` | `d1a41d45` |
 | the import itself: `several`, and what an extension's function finds is its state's | `ports/slean-lean/src/env/module_data.rs` `assemble_import` | `828c77d2` |
-| the import itself: `several`, and what an extension's function finds is its state's | `ports/slean-lean/src/env/module_data.rs` `cold_const_maps` | `ab33a5df` |
-| the import itself: `several`, and what an extension's function finds is its state's | `ports/slean-lean/src/env/module_data.rs` `extended_const_maps` | `fedd1932` |
-| the import itself: `several`, and what an extension's function finds is its state's | `ports/slean-lean/src/env/module_data.rs` `finalize_loop` | `1ec5ce3f` |
-| the import itself: `several`, and what an extension's function finds is its state's | `ports/slean-lean/src/env/module_data.rs` `handed_on` | `1de8c799` |
+| the same, of an import that asks its files' indexes; whoever looks a name up there is noted where he asks the map (`imported_get`) | `ports/slean-lean/src/env/module_data.rs` `maps_by_name` | `58a2cefd` |
+| the import itself: `several`, and what an extension's function finds is its state's | `ports/slean-lean/src/env/module_data.rs` `cold_const_maps` | `9c7b7e34` |
+| the import itself: `several`, and what an extension's function finds is its state's | `ports/slean-lean/src/env/module_data.rs` `extended_const_maps` | `8b9b9348` |
+| the import itself: `several`, and what an extension's function finds is its state's | `ports/slean-lean/src/env/module_data.rs` `finalize_loop` | `2dd51f6b` |
+| the import itself: `several`, and what an extension's function finds is its state's | `ports/slean-lean/src/env/module_data.rs` `handed_on` | `e5b6bff9` |
 | the import itself: `several`, and what an extension's function finds is its state's | `ports/slean-lean/src/env/module_data.rs` `import_again` | `96a1d674` |
 | the import itself: `several`, and what an extension's function finds is its state's | `ports/slean-lean/src/env/module_data.rs` `ExtendBase::entries_in` | `7203d283` |
 | `all`: the count of heartbeats is given | `engines/slean-rt-core/src/io.rs` `lean_io_get_num_heartbeats` | `3f811c25` |
@@ -331,7 +333,7 @@ Who gets at what an environment has of its imports, each with its question, and 
 | `code`: the constants of other modules that the file's own code uses | `ports/slean-ir-capi/src/lib.rs` `slean_late_modules` | `35bdd5ec` |
 | `noted`, `all`: what every run of the process is given | `engines/slean-rt/src/containers/asked.rs` `for_all_runs` | `e4f0d111` |
 | `all`: a library that the run loaded | `ports/slean-ir-capi/src/lib.rs` `slean_library_load` | `c16b77cc` |
-| `all`: an import whose file has no name that says which one it was | `ports/slean-lean/src/env/module_data.rs` `write_module_slean` | `93f6af73` |
+| `all`: an import whose file has no name that says which one it was | `ports/slean-lean/src/env/module_data.rs` `write_module_slean` | `5e8743eb` |
 | `noted`, `name`: in a map that a program was given | `engines/slean-rt/src/containers/asked.rs` `looked_in` | `3d55f7dd` |
 | `noted`, `all`: through such a map | `engines/slean-rt/src/containers/asked.rs` `through` | `a8befac1` |
 | the codes that files share: a run's record has the functions that it was given, and their code says the rest (`code`) | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::codes_in` | `3726e16d` |
@@ -352,19 +354,19 @@ Who gets at what an environment has of its imports, each with its question, and 
 | a module's file, by its path and which one it is; not how large | `ports/slean-lean/src/elab/import.rs` `in_memory_base` | `59908aeb` |
 | a module's file, by its path and which one it is; not how large | `ports/slean-lean/src/elab/import.rs` `regions_of` | `5ecb047a` |
 | `all`: a proof from the cache | `ports/slean-lean/src/elab/proof_cache.rs` `Probe::hit_or_miss` | `944e00e4` |
-| `table`: a program is given the state of one, or its function is | `ports/slean-lean/src/env/env_extension.rs` `simple_get_state` | `87183d3c` |
+| `table`: a program is given the state of one, or its function is | `ports/slean-lean/src/env/env_extension.rs` `simple_get_state` | `c85644f2` |
 | `table`: a program is given the state of one, or its function is | `ports/slean-lean/src/env/environment.rs` `add_entry` | `d4d2d0d1` |
 | `table`: which module's part | `ports/slean-lean/src/env/environment.rs` `asked_for_table` | `83ad5bce` |
 | `table`: every module's part of one is looked through for a variable's name | `ports/slean-lean/src/env/asked.rs` `Asked::with_names` | `b39f7609` |
-| `table`: a program is given the state of one, or its function is | `ports/slean-lean/src/env/environment.rs` `env_ext_modify_state_export` | `010cb927` |
+| `table`: a program is given the state of one, or its function is | `ports/slean-lean/src/env/environment.rs` `env_ext_modify_state_export` | `dc628525` |
 | `table`: a program is given the state of one, or its function is | `ports/slean-lean/src/env/environment.rs` `get_state_impl_export` | `b22d695e` |
-| `table`: a program is given the state of one, or its function is | `ports/slean-lean/src/env/environment.rs` `get_state_unsafe_export` | `52379aad` |
-| `table`: a program is given the state of one, or its function is | `ports/slean-lean/src/env/environment.rs` `modify_state_core_export` | `2cb1c995` |
+| `table`: a program is given the state of one, or its function is | `ports/slean-lean/src/env/environment.rs` `get_state_unsafe_export` | `41c8b259` |
+| `table`: a program is given the state of one, or its function is | `ports/slean-lean/src/env/environment.rs` `modify_state_core_export` | `d1953091` |
 | `table`: a program is given the state of one, or its function is | `ports/slean-lean/src/env/environment.rs` `modify_state_impl_export` | `660f6b7f` |
-| `table`: a program is given the state of one, or its function is | `ports/slean-lean/src/env/environment.rs` `persistent_get_state` | `ca21db01` |
+| `table`: a program is given the state of one, or its function is | `ports/slean-lean/src/env/environment.rs` `persistent_get_state` | `7e514a7e` |
 | `table`: a program is given the state of one, or its function is | `ports/slean-lean/src/env/environment.rs` `persistent_modify_state` | `e11deb1c` |
 | a module's file, by its path and which one it is; not how large | `ports/slean-lean/src/env/free_regions.rs` `free_regions` | `fa04bca5` |
-| `all`: a table of Lean's with a function of a program's | `ports/slean-lean/src/env/module_data.rs` `compute_ext_entries_with` | `a9db8011` |
+| `all`: a table of Lean's with a function of a program's | `ports/slean-lean/src/env/module_data.rs` `compute_ext_entries_with` | `a454ca44` |
 | `all`, where a program's code reads one of these fields itself | `ports/slean-lean/src/env/raw_fields.rs` `all_modules_of_names` | `6382c860` |
 | `all`, where a program's code reads one of these fields itself | `ports/slean-lean/src/env/raw_fields.rs` `all_of_a_module` | `a4f398ae` |
 | `proof`, where a program's code reads that field itself | `ports/slean-lean/src/env/raw_fields.rs` `proof_of_a_theorem` | `e35e31f0` |

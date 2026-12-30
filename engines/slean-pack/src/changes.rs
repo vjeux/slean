@@ -5,10 +5,9 @@
 //! or by the order of the imports isn't the answer for a name.
 
 use crate::adapter::{Error, PartInfo, part_infos};
+use crate::form::gathered::{Gathered, Map};
 use crate::format::{ConstRow, NONE, Ref, const_kind};
-use crate::merge::{Map, thaw_pack_tables};
 use crate::raw::{Consts, Error as PackError, Lists, Pack, Values};
-use crate::tables::{ListTable, ValueTable};
 use crate::terms::TermTables;
 use slean_base::hash::string_hash;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
@@ -521,8 +520,8 @@ impl Side<'_> {
                 level.into(),
                 self.map.list(level_params)?,
                 self.map.expr(ty)?,
-                some(value, &|x| self.map.expr(x))?,
-                some(extra, &|x| self.map.value(x))?,
+                some(value, &|x| Ok(self.map.expr(x)?))?,
+                some(extra, &|x| Ok(self.map.value(x)?))?,
             ];
             self.row(name, says)
         };
@@ -598,10 +597,10 @@ pub fn names_in(pack: &Pack) -> Result<Vec<Vec<u64>>> {
         let its = all.get_mut(part.module as usize);
         let its = its.ok_or_else(|| bad("a part's module"))?;
         for id in part.consts.0..part.consts.1 {
-            its.push(terms.name(consts.get(id)?.name)?.hash());
+            its.push(terms.name_hash(consts.get(id)?.name)?);
         }
         for name in lists.get(part.extra)? {
-            its.push(terms.name(name)?.hash());
+            its.push(terms.name_hash(name)?);
         }
         for table in values.get(part.entries)?.fields() {
             let Ref::Value(table) = table? else {
@@ -629,7 +628,7 @@ pub fn names_in(pack: &Pack) -> Result<Vec<Vec<u64>>> {
                 let Ref::Name(about) = about else {
                     return Err(bad("an entry that is about a name"));
                 };
-                its.push(terms.name(about)?.hash());
+                its.push(terms.name_hash(about)?);
             }
         }
     }
@@ -647,7 +646,7 @@ pub fn functions_beside(pack: &Pack) -> Result<Vec<u64>> {
     let mut all = Vec::new();
     for part in part_infos(pack)?.iter().filter(|part| !part.is_module) {
         for name in lists.get(part.extra)? {
-            all.push(terms.name(name)?.hash());
+            all.push(terms.name_hash(name)?);
         }
     }
     all.sort_unstable();
@@ -810,24 +809,20 @@ pub fn steps(old: &Pack, new: &Pack) -> Result<[std::result::Result<Changed, Str
     if old.modules()?.len() != 1 || new.modules()?.len() != 1 {
         return each(Err("a pack of several modules"));
     }
-    if (old.profile, old.toolchain) != (new.profile, new.toolchain) {
-        return each(Err("another Lean's"));
+    if old.profile != new.profile {
+        return each(Err("what it is"));
     }
     let store = Store::new();
-    let mut b = store.builder();
-    let (mut values, mut lists) = (ValueTable::default(), ListTable::new());
+    let mut all = Gathered::new(store.builder());
     let mut side = |p| {
-        let terms = TermTables::of(p)?;
-        let ids = terms.thaw_into(&mut b)?;
-        let scratch = (&mut Vec::new(), &mut Vec::new());
         Ok::<_, Error>(Side {
-            terms,
+            terms: TermTables::of(p)?,
             values: p.values()?,
             lists: p.lists()?,
             consts: p.consts()?,
             module: p.modules()?.get(0)?.name,
             parts: part_infos(p)?,
-            map: thaw_pack_tables(p, ids, &mut values, &mut lists, 0, 0, scratch.0, scratch.1)?,
+            map: all.add(p)?,
         })
     };
     let (mut old, mut new) = (side(old)?, side(new)?);

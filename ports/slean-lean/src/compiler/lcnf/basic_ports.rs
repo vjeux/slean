@@ -1481,6 +1481,7 @@ pub mod entries {
     /// (`getModuleEntries`' default level, `.exported`), else from the local state, which is
     /// always read (in `leanir` the current module has a module index). Each `<|>` evaluates its
     /// right side only when the left is `none`, as Lean's `OrElse Option` does.
+    /// `findAtSorted?` is `of_entry` of the entry that `Array.binSearch` finds by the name, its first field: that one alone is built where they wait (spec 017 FR59).
     /// [`find_ext_entry_q`] generic over the views of its types
     /// (spec 016: its Rust callers call it directly; the export keeps the `Obj` signature).
     pub fn find_ext_entry_q_as<
@@ -1493,7 +1494,7 @@ pub mod entries {
         env: lean_types::lean::environment::LeanEnvironment,
         ext: &lean_types::lean::environment::PersistentEnvExtension<T1, T2, T0>,
         decl_name: Name,
-        find_at_sorted: Obj,
+        of_entry: impl Fn(T2) -> T3,
         find_in_state: Obj,
     ) -> lean_types::Option<T3> {
         lean_obj::retype(find_ext_entry_q(
@@ -1501,7 +1502,7 @@ pub mod entries {
             env,
             lean_obj::retype_ref(ext),
             decl_name,
-            find_at_sorted,
+            |e| of_entry(T2::from_obj(e)).into_obj(),
             find_in_state,
         ))
     }
@@ -1511,7 +1512,7 @@ pub mod entries {
         env: lean_types::lean::environment::LeanEnvironment,
         ext: &lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj>,
         decl_name: Name,
-        find_at_sorted: Obj,
+        of_entry: impl Fn(Obj) -> Obj,
         find_in_state: Obj,
     ) -> lean_types::Option<Obj> {
         use lean_obj::Value as _;
@@ -1523,32 +1524,32 @@ pub mod entries {
                     .into_apply(vec![a, decl_name.clone().into_obj()]),
             )
         };
+        let in_module =
+            |entries| crate::env::pack_read::named_entry(entries, &decl_name).map(&of_entry);
         let async_mode = ext.to_env_extension().async_mode().clone();
         let of = (&async_mode, &Name::anonymous());
         crate::env::environment::record_state_read(ext.to_env_extension(), &env, of, false);
         slean_record::unrecorded(|| {
             if let Some(idx) = crate::env::environment::get_module_idx_for_q(&env, &decl_name).get()
             {
-                let ir = crate::env::environment::module_ir_entries_for_names(
+                let ir = crate::env::environment::imported_module_ir_entries(
                     inst.clone(),
                     ext,
                     &env,
                     idx,
                 );
-                let r = call(&find_at_sorted, ir.into_obj());
-                if r.get().is_some() {
-                    return r;
+                if let Some(r) = in_module(ir) {
+                    return lean_types::Option::some(r);
                 }
-                let entries = crate::env::environment::module_entries_for_names(
+                let entries = crate::env::environment::imported_module_entries(
                     inst.clone(),
                     ext,
                     &env,
                     idx,
                     lean_types::lean::environment::OLeanLevel::Exported,
                 );
-                let r = call(&find_at_sorted, entries.into_obj());
-                if r.get().is_some() {
-                    return r;
+                if let Some(r) = in_module(entries) {
+                    return lean_types::Option::some(r);
                 }
             }
             let st = crate::env::environment::persistent_get_state(

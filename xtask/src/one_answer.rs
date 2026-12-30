@@ -216,8 +216,11 @@ const QUESTIONS: &[Question] = &[
     Question {
         name: "whole-file",
         asks: "is this file written whole?",
-        owner: &["engines/slean-base/src/replace.rs"],
-        words: &[In("std::fs::rename")],
+        owner: &[
+            "engines/slean-base/src/replace.rs",
+            "engines/slean-os/src/files.rs",
+        ],
+        words: &[In("std::fs::rename"), In("slean_os::files::rename")],
     },
     Question {
         name: "content-hash",
