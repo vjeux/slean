@@ -172,7 +172,7 @@ fn end() -> ! {
 /// spec 044 FR10: a stack overflow, an internal panic, a block no machine has, one of 16 GiB the system
 /// refuses, a number that is no size, a Rust panic, a failed check and an error that nothing catches (spec 010 FR112: Lean's shell takes it, on
 /// its thread) each end their session alone, as they would end its process: with status 1 and the output it had printed, or killed by SIGABRT
-/// and without what was not written yet, their message on its standard error. The process runs the next session, and a
+/// and without what was not written yet (but on macOS, whose `abort` writes that), their message on its standard error. The process runs the next session, and a
 /// session beside them ends as ever; the exit of the process does not wait for the threads left
 /// behind.
 #[test]
@@ -220,22 +220,20 @@ fn what_ends_a_process_ends_only_its_session() {
         })
         .unwrap();
         drop(TAKEN.lock().unwrap().take());
-        let (stop, message, kept) = match how.as_str() {
-            "overflow" => (ABORTED, "\nStack overflow detected. Aborting.\n", false),
-            "internal" => (Stop::Exit(1), "INTERNAL PANIC: boom\n", true),
-            "memory" | "refused" | "size" => {
-                (Stop::Exit(1), "INTERNAL PANIC: out of memory\n", true)
-            }
-            "abort" => (ABORTED, "", false),
-            "abort-with" => (ABORTED, "a check failed\n", false),
-            "shell" => (Stop::Exit(1), "unreachable code\n", true),
+        let (stop, message) = match how.as_str() {
+            "overflow" => (ABORTED, "\nStack overflow detected. Aborting.\n"),
+            "internal" => (Stop::Exit(1), "INTERNAL PANIC: boom\n"),
+            "memory" | "refused" | "size" => (Stop::Exit(1), "INTERNAL PANIC: out of memory\n"),
+            "abort" => (ABORTED, ""),
+            "abort-with" => (ABORTED, "a check failed\n"),
+            "shell" => (Stop::Exit(1), "unreachable code\n"),
             "uncaught" => (
                 ABORTED,
                 "libc++abi: terminating due to uncaught exception of type lean::exception: unreachable code\n",
-                false,
             ),
-            _ => (ABORTED, "a Rust panic", false),
+            _ => (ABORTED, "a Rust panic"),
         };
+        let kept = stop != ABORTED || slean_os::ABORT_WRITES_STREAMS;
         assert_eq!(r, Err(Ended::Stopped(stop)), "{how} {round}");
         let (out, err) = (text(&mut c.out), text(&mut c.err));
         if how == "panic" {
@@ -1218,20 +1216,33 @@ fn a_stopped_thread_s_stack_gives_its_memory_back() {
     end();
 }
 
-/// `len` bytes of the system's own, each 7: at `near`, if there's room.
-fn mapped(near: usize, len: usize) -> &'static mut [u8] {
-    let (all, may) = (
+/// `len` bytes of the system's own, each 7, that lie above the stack of `size` bytes at `low` or below it, as near as there's room. (Where the system puts them by itself is its own
+/// matter: on Linux below what was there, on macOS above. And 1 MiB is left for the stack's guard.)
+fn mapped_beside((low, size): (usize, usize), is_above: bool, len: usize) -> &'static mut [u8] {
+    let (new, may) = (
         libc::MAP_PRIVATE | libc::MAP_ANONYMOUS,
         libc::PROT_READ | libc::PROT_WRITE,
     );
-    // SAFETY: a new mapping, which stays.
-    let all = unsafe {
-        let at = libc::mmap(near as *mut _, len, may, all, -1, 0);
-        assert_ne!(at, libc::MAP_FAILED);
-        std::slice::from_raw_parts_mut(at.cast::<u8>(), len)
-    };
-    all.fill(7);
-    all
+    for n in 0..1000 {
+        let far = (1 << 20) + n * (64 << 20);
+        let near = if is_above {
+            low + size + far
+        } else {
+            low - far - len
+        };
+        // SAFETY: a new mapping, which stays if it's where it's to be.
+        unsafe {
+            let at = libc::mmap(near as *mut _, len, may, new, -1, 0);
+            assert_ne!(at, libc::MAP_FAILED);
+            if at.addr() == near {
+                let all = std::slice::from_raw_parts_mut(at.cast::<u8>(), len);
+                all.fill(7);
+                return all;
+            }
+            libc::munmap(at, len);
+        }
+    }
+    panic!("no room beside the stack")
 }
 
 /// The calling thread's signal handlers run in `room`.
@@ -1249,7 +1260,7 @@ fn handles_signals_in(room: &'static mut [u8]) {
 }
 
 /// spec 044 FR10: a thread that a session starts for itself, with a stack of its own (for a deep term, for what an import runs), overflows it. Its memory is
-/// given back, and nobody else's: also where the signal's handler runs far above that stack, with others' memory between the two, and where it runs below it.
+/// given back, and nobody else's: also where the signal's handler runs far above that stack or below it, with others' memory between the two.
 #[test]
 fn a_helper_that_overflows_leaves_others_memory_alone() {
     let test = "a_helper_that_overflows_leaves_others_memory_alone";
@@ -1264,23 +1275,25 @@ fn a_helper_that_overflows_leaves_others_memory_alone() {
     start();
     const STACK: usize = 256 << 20;
     const ROOM: usize = 64 << 10;
+    const OTHERS: usize = 32 << 20;
     for (round, is_above) in [true, false, true, false].into_iter().enumerate() {
         let before = held_mib();
-        let mine = mapped(0, (32 << 20) + ROOM);
-        let (others, above) = mine.split_at_mut(32 << 20);
+        let (says, others) = std::sync::mpsc::channel::<&'static [u8]>();
         let r = run_apart(&Session::new(), move || {
             slean_base::sync::scope(|s| {
                 let run = slean_rt_core::session::carry(|| fail("overflow"));
                 let thread = slean_base::thread::Builder::new().stack_size(STACK);
                 let run = move || {
                     let _signals = slean_base::stack::started_with(STACK);
-                    let own = slean_os::stack().expect("the system says").0;
-                    // (1 MiB is left for the stack's guard)
-                    let room = match is_above {
-                        true => above,
-                        false => mapped(own - (1 << 20) - ROOM, ROOM),
+                    let own = slean_os::stack().expect("the system says");
+                    let all = mapped_beside(own, is_above, OTHERS + ROOM);
+                    let (others, room) = if is_above {
+                        all.split_at_mut(OTHERS)
+                    } else {
+                        let (room, others) = all.split_at_mut(ROOM);
+                        (others, room)
                     };
-                    assert_eq!(room.as_ptr().addr() > own, is_above, "{round}");
+                    says.send(others).unwrap();
                     handles_signals_in(room);
                     run()
                 };
@@ -1294,7 +1307,7 @@ fn a_helper_that_overflows_leaves_others_memory_alone() {
             assert!(Instant::now() < until, "{round}: {more} MiB held");
             std::thread::sleep(Duration::from_millis(10));
         }
-        let are_there = others.iter().all(|x| *x == 7);
+        let are_there = others.recv().unwrap().iter().all(|x| *x == 7);
         assert!(are_there, "{round}: others' memory is gone");
     }
     end();

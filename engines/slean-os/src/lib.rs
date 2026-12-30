@@ -48,6 +48,9 @@ pub fn flush_stdout() {
     }
 }
 
+/// Whether a process that ends by the C library's `abort` writes what its streams still hold: macOS' does, as POSIX has it, and the other two leave it.
+pub const ABORT_WRITES_STREAMS: bool = cfg!(target_vendor = "apple");
+
 /// Whether the environment has `name`, looked up where the C library keeps it: `slean_base::env` asks for a process
 /// that has no memory to read it into.
 pub fn has_variable(name: &core::ffi::CStr) -> bool {

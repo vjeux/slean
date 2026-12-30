@@ -49,6 +49,14 @@ impl Stop {
             Stop::Signal(signal) => slean_base::exit_code::of_signal(i32::from(signal)),
         }
     }
+
+    /// Whether a process that ends so writes what its C streams still hold.
+    pub(crate) fn writes_streams(self) -> bool {
+        match self {
+            Stop::Exit(_) => true,
+            Stop::Signal(_) => self == ABORTED && slean_os::ABORT_WRITES_STREAMS,
+        }
+    }
 }
 
 /// How a session ends, as the thread that waits for it sees it.
@@ -227,7 +235,7 @@ pub(crate) fn stop(how: Stop, message: &[u8]) {
     let is_over = matches!(state.how.load(Ordering::Acquire), OVER | LEFT);
     let is_first = !is_over && !state.said.swap(true, Ordering::AcqRel);
     if is_first {
-        s.last_words(message, matches!(how, Stop::Exit(_)));
+        s.last_words(message, how.writes_streams());
         // (a process prints nothing after its end: the thread that runs the session goes on once it's told, and says that its run
         // failed)
         s.drop_output();
@@ -235,10 +243,9 @@ pub(crate) fn stop(how: Stop, message: &[u8]) {
     // (How it ended is known before this thread, which may be the one that runs the session, is lost. The first says it
     // in a moment, unless it can't: nobody reads its standard error, or its stack ended as it said it, and it's this
     // very thread.)
-    let mut waits = if is_first { 0 } else { 2000 };
-    while waits > 0 && state.how.load(Ordering::Acquire) == 0 {
-        std::thread::sleep(std::time::Duration::from_millis(1));
-        waits -= 1;
+    let begun = std::time::Instant::now();
+    while !is_first && !state.gone() && begun.elapsed() < Duration::from_secs(2) {
+        std::thread::sleep(Duration::from_millis(1));
     }
     state.end(match how {
         Stop::Exit(code) => 1 + u32::from(code),

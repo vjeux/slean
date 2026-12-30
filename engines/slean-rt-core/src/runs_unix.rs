@@ -9,6 +9,7 @@ use slean_base::env::Var;
 use slean_base::sync::OnceLock;
 use slean_os::shared::Shared;
 use std::ffi::{CString, OsString};
+use std::time::{Duration, Instant};
 
 /// One run of [`Table`].
 #[repr(C)]
@@ -714,16 +715,15 @@ impl Command {
 fn wait_for_what_goes_to_its_end() {
     // SAFETY: asks for this process's signal.
     unsafe { libc::alarm(TO_THEIR_END_LIMIT) };
-    let (mut moments, mut without) = (0, 0);
-    while TO_THEIR_END.load(Ordering::SeqCst) != 0 && without < 1000 {
-        without = if programs().next().is_some() {
-            0
-        } else {
-            without + 1
-        };
-        moments += 1;
-        if moments == 100 {
+    let begun = Instant::now();
+    let (mut had_one, mut is_said) = (begun, false);
+    while TO_THEIR_END.load(Ordering::SeqCst) != 0 && had_one.elapsed() < 10 * A_SECOND {
+        if programs().next().is_some() {
+            had_one = Instant::now();
+        }
+        if !is_said && begun.elapsed() >= A_SECOND {
             write(b"slean: a module's run broke this build's process, which waits for what Lake is fetching or unpacking.\n");
+            is_said = true;
         }
         a_moment();
     }
@@ -886,24 +886,23 @@ fn programs() -> impl Iterator<Item = libc::pid_t> {
 /// Has the programs this process needs end, and gives them a second: the next build starts them again,
 /// beside them if they went on.
 fn end_programs() {
-    let mut moments = 0;
-    while STARTING.load(Ordering::SeqCst) != 0 && moments < 100 {
-        moments += 1;
-        a_moment();
-    }
+    let for_a_second = |goes_on: fn() -> bool| {
+        let begun = Instant::now();
+        while goes_on() && begun.elapsed() < A_SECOND {
+            a_moment();
+        }
+    };
+    for_a_second(|| STARTING.load(Ordering::SeqCst) != 0);
     for pid in programs() {
         // SAFETY: a signal sent to a child of this process that wasn't reaped.
         unsafe { libc::kill(pid, libc::SIGTERM) };
     }
-    for _ in 0..100 {
-        if programs().next().is_none() {
-            break;
-        }
-        a_moment();
-    }
+    for_a_second(|| programs().next().is_some());
 }
 
-/// Sleeps 10 ms.
+const A_SECOND: Duration = Duration::from_secs(1);
+
+/// Sleeps 10 ms, or several times as long: how long something has taken is the clock's to say. (macOS lets a process that has much to do sleep on.)
 fn a_moment() {
     let moment = libc::timespec {
         tv_sec: 0,
