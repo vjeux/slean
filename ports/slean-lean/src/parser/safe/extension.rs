@@ -6,7 +6,7 @@
 #![forbid(unsafe_code)]
 
 use super::basic as b;
-use lean_obj::{LString, Nat, Obj, Value};
+use lean_obj::{LString, Nat, Obj, Persistent, Value};
 use lean_types::init::prelude::{Except, Name};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::data::trie::Trie;
@@ -17,6 +17,7 @@ use lean_types::lean::parser::extension::{Entry, EntryView, State, StateApi};
 use lean_types::lean::parser::types::*;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
+use slean_base::grows::Grows;
 use slean_rt::containers::phash_map::PersistentHashMapExt;
 
 /// `ParserCategories`: `PersistentHashMap Name ParserCategory`.
@@ -353,7 +354,7 @@ fn ext_state_uncached(env: &LeanEnvironment) -> State {
 struct CachedCat {
     name: Name,
     cat: ParserCategory,
-    antiquot: Closure,
+    antiquot: &'static Closure,
 }
 
 struct ScopedParserCache {
@@ -475,25 +476,20 @@ static STX_CAT: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| b::name(&[
 
 /// The category antiquotation parsers' functions, by category name: `mkCategoryAntiquotParserFn
 /// catName` depends on the name alone, so it is built once per category instead of on every
-/// `categoryParser` call (multi-threaded objects, shared by every thread). Both names are slean's own: the
+/// `categoryParser` call. Nobody counts who has one. Both names are slean's own: the
 /// caller's can lie in the region of a module that the program frees.
-static CATEGORY_ANTIQUOT_FNS: crate::sync::Mutex<
-    Vec<(slean_base::names::Name, lean_obj::Shared<Closure>)>,
-> = crate::sync::Mutex::new(Vec::new());
+static CATEGORY_ANTIQUOT_FNS: Grows<(slean_base::names::Name, Persistent<Closure>)> = Grows::new();
 
 /// `mkCategoryAntiquotParserFn catName`, memoized.
-fn category_antiquot_fn(cat_name: &Name) -> Closure {
-    let mut fns = CATEGORY_ANTIQUOT_FNS
-        .lock()
-        .unwrap_or_else(|e| e.into_inner());
-    if let Some((_, f)) = (fns.iter()).find(|(n, _)| lean_types::names::is_kept(cat_name, n)) {
-        return f.clone().into_inner();
-    }
-    let own = lean_types::names::kept(cat_name);
-    let parser = mk_category_antiquot_parser(&lean_types::names::object(&own));
-    let f = lean_obj::Shared::new(b::pfn(&parser));
-    fns.push((own, f.clone()));
-    f.into_inner()
+fn category_antiquot_fn(cat_name: &Name) -> &'static Closure {
+    let made = || {
+        let own = lean_types::names::kept(cat_name);
+        let parser = || mk_category_antiquot_parser(&lean_types::names::object(&own));
+        let f = lean_obj::statics::constant(|| b::pfn(&parser()));
+        (own, f)
+    };
+    let is = |its: &(slean_base::names::Name, _)| lean_types::names::is_kept(cat_name, &its.0);
+    CATEGORY_ANTIQUOT_FNS.find_or_add(is, made).1.get()
 }
 
 /// `categoryParserFnImpl catName ctx s`.
@@ -515,8 +511,7 @@ pub fn category_parser_fn_impl(
         .env();
     let env_addr = env.as_obj().addr();
     // Fast path: resolve `(ParserCategory, antiquot Closure)` from the scoped `parse_command` cache
-    // without touching `scoped_env_extension`, `PersistentHashMap`, or `CATEGORY_ANTIQUOT_FNS`'s
-    // global mutex.
+    // without touching `scoped_env_extension` or `PersistentHashMap`.
     let cached = PARSER_ENV_CACHE.with(|c| {
         let mut c = c.borrow_mut();
         let top = c.last_mut()?;
@@ -528,7 +523,7 @@ pub fn category_parser_fn_impl(
             .iter()
             .find(|e| e.name.as_obj().ptr_eq(cat_name_ref.as_obj()) || &e.name == cat_name_ref)
         {
-            return Some(Some((entry.cat.clone(), entry.antiquot.clone())));
+            return Some(Some((entry.cat.clone(), entry.antiquot)));
         }
         match top.state.categories().find(cat_name_ref) {
             Some(cat) => {
@@ -537,7 +532,7 @@ pub fn category_parser_fn_impl(
                 top.cats.push(CachedCat {
                     name: cat_name_ref.clone(),
                     cat: cat.clone(),
-                    antiquot: antiquot.clone(),
+                    antiquot,
                 });
                 Some(Some((cat, antiquot)))
             }
@@ -558,7 +553,7 @@ pub fn category_parser_fn_impl(
             cat_name_ref,
             cat.tables(),
             b::LeadingIdentBehavior::of(cat.behavior() as u8),
-            &antiquot,
+            antiquot,
             ctx,
             s,
         ),

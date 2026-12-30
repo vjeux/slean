@@ -32,6 +32,7 @@ pub mod exit_code;
 pub mod file;
 pub mod fsgate;
 pub mod goes;
+pub mod grows;
 pub mod hash;
 /// spec 001 FR5: which of the engine's numbers are heartbeats.
 pub mod heartbeats;

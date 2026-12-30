@@ -92,7 +92,7 @@ impl<T: Value> LeanLazy<T> {
 
     /// The value, built on first use.
     pub fn get(&'static self) -> &'static T {
-        self.cell.get_or_init(|| build_persistent(self.init)).get()
+        self.cell.get_or_init(|| constant(self.init)).get()
     }
 }
 
@@ -117,14 +117,14 @@ impl<A: Copy + 'static, T: Value> LeanLazyWith<A, T> {
     /// The value, built on first use (as [`LeanLazy::get`]).
     pub fn get(&'static self) -> &'static T {
         self.cell
-            .get_or_init(|| build_persistent(|| (self.init)(self.arg)))
+            .get_or_init(|| constant(|| (self.init)(self.arg)))
             .get()
     }
 }
 
-/// A lazy static's value: built by `init` under a heartbeat save/restore and marked persistent
+/// A constant's value: built by `init` under a heartbeat save/restore and marked persistent
 /// (see [`LeanLazy`]).
-fn build_persistent<T: Value>(init: impl FnOnce() -> T) -> Persistent<T> {
+pub fn constant<T: Value>(init: impl FnOnce() -> T) -> Persistent<T> {
     // (the heartbeats that `init` takes aren't the caller's)
     let hb = slean_rt::alloc::get_num_heartbeats();
     let v = init();
