@@ -66,16 +66,58 @@ impl Counts {
     }
 }
 
-/// What a checker's session loaded that a later session on the same overlay and environment may
-/// keep ([`Checker::take_session`], [`Checker::put_session`]): the constants and values its
-/// loader decoded into the overlay, and the constants' values at universe levels (closed terms,
-/// whatever the rules). What it knows of reductions is apart ([`Facts`]).
-#[derive(Default)]
-pub struct Session {
-    loaded: FxHashMap<NameId, ExprId>,
-    loaded_consts: FxHashMap<NameId, Option<Rc<ConstantInfo>>>,
-    ensured: crate::IdBits,
+/// What a checker's session loaded that a later session on the same overlay may keep, in the same
+/// environment or in another ([`Checker::take_session`], [`Checker::put_session`],
+/// [`Checker::enter`]): the constants and values its loader decoded into the overlay, and the
+/// constants' values at universe levels (closed terms, whatever the rules). What it knows of
+/// reductions is apart ([`Facts`]).
+pub struct Session<O> {
+    consts: Consts<O>,
     unfold: FxHashMap<u32, ExprId>,
+}
+
+/// What a session has of the constants that the checker's environment does not hold, and which names
+/// it's done with ([`Checker::ensure`]). `O` is what the loader decodes one from.
+struct Consts<O> {
+    /// Those of an import that the loader brought: each environment of the file has them.
+    imported: FxHashMap<NameId, Rc<ConstantInfo>>,
+    /// The values left out of an import's constants, those that were asked for.
+    values: FxHashMap<NameId, ExprId>,
+    /// The file's own that it brought. Where the question is in now, another one can have the name,
+    /// or none, unless it's `ensured`.
+    own: FxHashMap<NameId, OwnConst<O>>,
+    /// The names [`Checker::ensure`] is done with: those of constants whose related constants it made
+    /// sure of, and those that nothing has. One bit each, its fast path a load.
+    ensured: crate::IdBits,
+    /// Those of them that say so of the environment only that the question is in: the file's own
+    /// constants', and those that nothing has there.
+    here: Vec<NameId>,
+    /// How many of `own` were left when the session last looked which of them there are still.
+    looked: usize,
+}
+
+/// One of the file's own constants, with all that's kept of it alone.
+struct OwnConst<O> {
+    info: Rc<ConstantInfo>,
+    /// What it was decoded from, by which the loader knows it again ([`Loads::has`]).
+    from: O,
+    /// Its value, if it was asked for.
+    value: Option<ExprId>,
+    /// Its value at universe levels, by the constant at them ([`Checker::value_at_levels`]).
+    at_levels: FxHashMap<u32, ExprId>,
+}
+
+impl<O> Default for Consts<O> {
+    fn default() -> Self {
+        Consts {
+            imported: Default::default(),
+            values: Default::default(),
+            own: Default::default(),
+            ensured: Default::default(),
+            here: Vec::new(),
+            looked: 0,
+        }
+    }
 }
 
 /// Room a checker assumes it has on a thread it did not set up (see `set_stack_room`).
@@ -149,36 +191,26 @@ impl Deref for CRef<'_> {
     }
 }
 
-/// What a checker asks for the constants its environment does not hold ([`Checker::set_loader`]):
-/// slean-kernel's [`slean_kernel::EnvLoader`], whatever its type.
-pub trait Loads {
-    /// [`slean_kernel::EnvLoader::load`].
+/// What a checker asks for the constants its environment does not hold ([`Checker::set_loader`]), each
+/// time of the environment that the question is in then. `O` is what it decodes one from.
+pub trait Loads<O> {
+    /// [`slean_kernel::EnvLoader::load`], and for one of the file's own constants what it was decoded
+    /// from.
     fn load_info(
         &self,
         name: NameId,
         local: &mut Local<'_>,
-    ) -> Result<Option<ConstantInfo>, String>;
+    ) -> Result<Option<(ConstantInfo, Option<O>)>, String>;
     /// [`slean_kernel::EnvLoader::value`].
     fn load_value(&self, name: NameId, local: &mut Local<'_>) -> Result<ExprId, String>;
-}
-
-impl<L: slean_kernel::EnvLoader> Loads for L {
-    fn load_info(
-        &self,
-        name: NameId,
-        local: &mut Local<'_>,
-    ) -> Result<Option<ConstantInfo>, String> {
-        self.load(name, local)
-    }
-
-    fn load_value(&self, name: NameId, local: &mut Local<'_>) -> Result<ExprId, String> {
-        self.value(name, local)
-    }
+    /// Whether the environment has the constant that was decoded from `from`, as far as that can be
+    /// told at once.
+    fn has(&self, from: &O) -> bool;
 }
 
 /// The engine at work on a question: a term store overlay, caches and a local context. Its reductions
 /// ask their context `C` (spec 027 FR22, [`crate::ctx`]).
-pub struct Checker<'a, C> {
+pub struct Checker<'a, C: ReduceCtx> {
     /// The context of the reductions, by a pointer: Meta's holds kilobytes, and a checker is made and
     /// handed over for each question.
     pub ctx: Box<C>,
@@ -207,17 +239,12 @@ pub struct Checker<'a, C> {
     pub(crate) reductions: u64,
     /// What is known of reductions, types and functions' arguments.
     pub(crate) facts: Box<Facts>,
+    /// The values at universe levels of an import's constants ([`Checker::value_at_levels`]).
     pub(crate) unfold_cache: FxHashMap<u32, ExprId>,
-    /// The values left out of the store that were loaded into `st` this session.
-    loaded: FxHashMap<NameId, ExprId>,
-    /// Where the constants `env` does not hold come from ([`Checker::set_loader`]), and what
-    /// this session loaded (`None`: no such constant).
-    pub(crate) loader: Option<&'a dyn Loads>,
-    loaded_consts: FxHashMap<NameId, Option<Rc<ConstantInfo>>>,
-    /// The names [`Checker::ensure`] is done with this session: the constants held (by `env` or
-    /// the block) whose related constants it made sure of, and those the loader was asked for
-    /// (`loaded_consts`'s names): one bit each, its fast path a load.
-    ensured: crate::IdBits,
+    /// Where the constants `env` does not hold come from ([`Checker::set_loader`]), and what this
+    /// session has of them.
+    pub(crate) loader: Option<&'a dyn Loads<C::Object>>,
+    consts: Consts<C::Object>,
     /// Meta's recursion depth (`currRecDepth`), from the one the question is asked at, and the most
     /// it may reach ([`ReduceCtx::rec_depth`]): [`Checker::with_inc_rec_depth`]'s.
     pub rec_depth: u32,
@@ -367,10 +394,8 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             reductions: 0,
             facts: overlay.facts.take().unwrap_or_default(),
             unfold_cache: FxHashMap::default(),
-            loaded: FxHashMap::default(),
             loader: None,
-            loaded_consts: FxHashMap::default(),
-            ensured: crate::IdBits::default(),
+            consts: Consts::default(),
             rec_depth,
             max_rec_depth,
             deepest: rec_depth,
@@ -390,10 +415,11 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         if v != ExprId::NONE {
             return Ok(v);
         }
-        if let Some(&e) = self.loaded.get(&name) {
-            return Ok(e);
-        }
-        self.load_value(name)
+        let known = match self.consts.own.get(&name) {
+            Some(own) => own.value,
+            None => self.consts.values.get(&name).copied(),
+        };
+        known.map_or_else(|| self.load_value(name), Ok)
     }
 
     #[cold]
@@ -411,59 +437,50 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 ));
             }
         };
-        self.loaded.insert(name, e);
+        match self.consts.own.get_mut(&name) {
+            Some(own) => own.value = Some(e),
+            None => _ = self.consts.values.insert(name, e),
+        }
         Ok(e)
     }
 
     /// What the session loaded, for a later session ([`Checker::put_session`]).
-    pub fn take_session(&mut self) -> Session {
+    pub fn take_session(&mut self) -> Session<C::Object> {
         Session {
-            loaded: std::mem::take(&mut self.loaded),
-            loaded_consts: std::mem::take(&mut self.loaded_consts),
-            ensured: std::mem::take(&mut self.ensured),
+            consts: std::mem::take(&mut self.consts),
             unfold: std::mem::take(&mut self.unfold_cache),
         }
     }
 
     /// Continues with what `s` loaded ([`Checker::take_session`]).
-    pub fn put_session(&mut self, s: Session) {
-        self.loaded = s.loaded;
-        self.loaded_consts = s.loaded_consts;
-        self.ensured = s.ensured;
+    pub fn put_session(&mut self, s: Session<C::Object>) {
+        self.consts = s.consts;
         self.unfold_cache = s.unfold;
     }
 
-    /// Forgets the names it found no constant for: another environment may declare them.
-    pub fn forget_missing(&mut self) {
-        let ensured = &mut self.ensured;
-        self.loaded_consts.retain(|&n, c| {
-            if c.is_none() {
-                ensured.remove(n);
-            }
-            c.is_some()
-        });
-    }
-
-    /// Forgets the constants `gone`, with their values: another environment has others of these
-    /// names, or none.
-    pub fn forget_consts(&mut self, gone: &crate::FxHashSet<NameId>) {
-        for &n in gone {
-            self.loaded.remove(&n);
-            self.loaded_consts.remove(&n);
-            self.ensured.remove(n);
+    /// The session goes on in another environment. Which of the file's own constants are the same there is asked of each when a
+    /// question next needs it ([`Checker::ensure`]): one that was declared again is another, and what nothing had may be there now.
+    /// With `by_itself` it has none of them any more: whoever asks from here on is to have asked for each himself.
+    ///
+    /// (Until Dec 30, 2026 it asked of all of them here, in each environment that a session went on in: 4,000 types with an instance
+    /// each took 25 s, stock Lean 10.)
+    pub fn enter(&mut self, by_itself: bool) {
+        let consts = &mut self.consts;
+        for n in consts.here.drain(..) {
+            consts.ensured.remove(n);
         }
-        // One that names a constant that is gone is asked for again, and that one with it ([`Checker::ensure`]).
-        for (&n, c) in &self.loaded_consts {
-            if (c.as_deref()).is_some_and(|c| c.related().any(|m| gone.contains(m))) {
-                self.ensured.remove(n);
-            }
+        if by_itself {
+            consts.own.clear();
+            consts.looked = 0;
         }
-        let st = &self.st;
-        self.unfold_cache
-            .retain(|&f, _| match st.expr_view(ExprId(f)) {
-                ExprView::Const(n, _) => !gone.contains(&n),
-                _ => true,
-            });
+        // (Those that aren't there any more go once there are more than twice as many as were left the last time: so each that was
+        // brought is asked about twice at most.)
+        if consts.own.len() > 2 * consts.looked
+            && let Some(loader) = self.loader
+        {
+            consts.own.retain(|_, own| loader.has(&own.from));
+            consts.looked = consts.own.len();
+        }
     }
 
     /// Exchanges what the checker knows with `facts`: another environment's, whose facts are kept apart.
@@ -486,26 +503,33 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     // Environment access
     // -----------------------------------------------------------------------------
 
-    /// The constant named `n`, if visible, as the context's environment shows it
-    /// ([`ReduceCtx::const_in_view`]).
+    /// The constant named `n`, if there's one, loaded where the checker hasn't it yet, as the context's
+    /// environment shows it ([`ReduceCtx::const_in_view`]).
     #[inline]
-    pub fn find_const(&self, n: NameId) -> Option<CRef<'a>> {
-        C::const_in_view(self, n, self.held_const(n)?)
+    pub fn constant(&mut self, n: NameId) -> R<Option<CRef<'a>>> {
+        self.ensure(n)?;
+        let held = self.held_const(n);
+        Ok(held.and_then(|c| C::const_in_view(self, n, c)))
     }
 
-    /// The constant named `n` as the kernel's environment holds it, or the loader brought it.
+    /// The constant named `n`, which [`Checker::ensure`] is done with, as the kernel's environment holds
+    /// it, or the loader brought it.
     #[inline]
     fn held_const(&self, n: NameId) -> Option<CRef<'a>> {
         let env: &'a Env<'a> = self.env;
         match env.get(n) {
             Some(e) => Some(CRef::Env(&e.info)),
-            None => self.loaded_consts.get(&n)?.clone().map(CRef::Over),
+            None => {
+                let own = self.consts.own.get(&n).map(|own| &own.info);
+                let info = own.or_else(|| self.consts.imported.get(&n));
+                info.cloned().map(CRef::Over)
+            }
         }
     }
 
     /// Loads the constants this checker's environment does not hold from `loader` (spec 014
     /// FR15): each the first time a question needs it in a session, its terms in `st`.
-    pub fn set_loader(&mut self, loader: &'a dyn Loads) {
+    pub fn set_loader(&mut self, loader: &'a dyn Loads<C::Object>) {
         self.loader = Some(loader);
     }
 
@@ -514,15 +538,15 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// constructors and block, a constructor's inductive, a recursor's block and its rules'
     /// constructors).
     #[inline]
-    pub fn ensure(&mut self, n: NameId) -> R<()> {
-        if self.loader.is_none() || self.ensured.contains(n) {
+    fn ensure(&mut self, n: NameId) -> R<()> {
+        if self.loader.is_none() || self.consts.ensured.contains(n) {
             return Ok(());
         }
         let env: &'a Env<'a> = self.env;
         match env.get(n) {
             // Held, but perhaps without what its record names.
             Some(e) => {
-                self.ensured.insert(n);
+                self.consts.ensured.insert(n);
                 for &m in e.info.related() {
                     self.ensure(m)?;
                 }
@@ -538,17 +562,20 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let Some(loader) = self.loader else {
             return Ok(());
         };
-        let c = match loader.load_info(n, &mut self.st) {
-            Ok(c) => c.map(Rc::new),
-            Err(m) => {
-                return decline(format!(
-                    "constant '{}' could not be loaded: {m}",
-                    self.st.name_to_string(n)
-                ));
+        // One of the file's own that it had where it was before ([`Checker::enter`]), if it's still the same.
+        let had = self.consts.own.get(&n);
+        let had = had.filter(|own| loader.has(&own.from));
+        let c = match had.map(|own| own.info.clone()) {
+            Some(c) => Some(c),
+            None => {
+                self.consts.own.remove(&n);
+                self.bring(loader, n)?
             }
         };
-        self.loaded_consts.insert(n, c.clone());
-        self.ensured.insert(n);
+        if !self.consts.imported.contains_key(&n) {
+            self.consts.here.push(n);
+        }
+        self.consts.ensured.insert(n);
         let Some(c) = c else {
             return Ok(());
         };
@@ -558,9 +585,36 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         Ok(())
     }
 
+    /// The constant `n`, brought by the loader, if there's one.
+    fn bring(&mut self, loader: &dyn Loads<C::Object>, n: NameId) -> R<Option<Rc<ConstantInfo>>> {
+        let (info, from) = match loader.load_info(n, &mut self.st) {
+            Ok(Some((info, from))) => (Rc::new(info), from),
+            Ok(None) => return Ok(None),
+            Err(m) => {
+                return decline(format!(
+                    "constant '{}' could not be loaded: {m}",
+                    self.st.name_to_string(n)
+                ));
+            }
+        };
+        match from {
+            Some(from) => {
+                let own = OwnConst {
+                    info: info.clone(),
+                    from,
+                    value: None,
+                    at_levels: FxHashMap::default(),
+                };
+                self.consts.own.insert(n, own);
+            }
+            None => _ = self.consts.imported.insert(n, info.clone()),
+        }
+        Ok(Some(info))
+    }
+
     /// Lean's `is_non_rec_structure`.
-    pub fn is_non_rec_structure(&self, n: NameId) -> bool {
-        match self.find_const(n).as_deref() {
+    pub fn is_non_rec_structure(&mut self, n: NameId) -> bool {
+        match self.find_or_load_const(n).as_deref() {
             Some(ConstantInfo::Induct(v)) => v.ctors.len() == 1 && v.num_indices == 0 && !v.is_rec,
             _ => false,
         }
@@ -1406,8 +1460,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let ExprView::Const(mk_name, _) = self.view(mk) else {
             return Ok(None);
         };
-        self.ensure(mk_name)?;
-        Ok(match self.find_const(mk_name).as_deref() {
+        Ok(match self.constant(mk_name)?.as_deref() {
             Some(ConstantInfo::Ctor(k)) => args.get(k.num_params as usize + idx as usize).copied(),
             _ => None,
         })
@@ -1440,25 +1493,25 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
 
     /// `value`, the value of the constant that `f` is, at `f`'s levels, `ps` its universe parameters.
     pub fn value_at_levels(&mut self, f: ExprId, value: ExprId, ps: &[NameId]) -> ExprId {
-        let ExprView::Const(_, us) = self.view(f) else {
+        let ExprView::Const(c, us) = self.view(f) else {
             return value;
         };
         if ps.is_empty() {
             return value;
         }
-        if let Some(&r) = self.unfold_cache.get(&f.raw()) {
-            return r;
-        }
-        let ls: Vec<LevelId> = self.st.levels(us).to_vec();
-        let r = instantiate_lparams(&mut self.st, value, ps, &ls, C::META_LEVELS);
-        self.unfold_cache.insert(f.raw(), r);
-        r
+        let known = match self.consts.own.get_mut(&c) {
+            Some(own) => &mut own.at_levels,
+            None => &mut self.unfold_cache,
+        };
+        *known.entry(f.raw()).or_insert_with(|| {
+            let ls: Vec<LevelId> = self.st.levels(us).to_vec();
+            instantiate_lparams(&mut self.st, value, ps, &ls, C::META_LEVELS)
+        })
     }
 
     /// The value of the definition `c`, and the definition, where there's one with as many universe parameters as `us` are.
     pub fn head_value(&mut self, c: NameId, us: LevelsId) -> R<Option<(ExprId, CRef<'a>)>> {
-        self.ensure(c)?;
-        let Some(d) = self.find_const(c) else {
+        let Some(d) = self.constant(c)? else {
             return Ok(None);
         };
         let ConstantInfo::Defn(v) = &*d else {
@@ -1474,8 +1527,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// The constant `n`, loaded when the environment has it and the checker has not decoded it
     /// yet.
     pub fn find_or_load_const(&mut self, n: NameId) -> Option<CRef<'a>> {
-        self.ensure(n).ok()?;
-        self.find_const(n)
+        self.constant(n).ok()?
     }
 
     /// `e.instantiateLevelParams ps ls`: the universe parameters `ps` replaced by the levels `ls`
@@ -1546,7 +1598,11 @@ mod shorten_tests {
 mod tests {
     use super::*;
     use crate::test_ctx::with_test_checker;
-    use slean_term::decl::{ConstantVal, ConstructorVal, InductiveVal};
+    use slean_term::decl::{
+        ConstantVal, ConstructorVal, DefinitionSafety, DefinitionVal, InductiveVal,
+        ReducibilityHints,
+    };
+    use std::cell::{Cell, RefCell};
 
     /// spec 027 FR39: a checker on a store that has what a checker names itself has nothing of its own as it begins, and the same names and terms as one that puts them in.
     #[test]
@@ -1582,26 +1638,63 @@ mod tests {
         assert_eq!(terms(&beside), terms(&by_itself));
     }
 
-    /// `inductive New : Type | mk`
-    struct NewType;
+    /// The file's constants, as an environment has them: `New : Type` with its constructor `New.mk`, in as many versions as it's declared
+    /// again, and definitions `d` with a universe parameter, each the value `Sort (u + n)`. What a loader brings of each is counted.
+    #[derive(Default)]
+    struct TheFiles {
+        /// The version of each that's there now, by its name.
+        there: RefCell<Vec<(&'static str, u32)>>,
+        /// Which were brought, and which values.
+        brought: RefCell<Vec<String>>,
+        /// How often it was asked whether one is still there.
+        asked: Cell<u32>,
+    }
 
-    impl Loads for NewType {
+    impl TheFiles {
+        fn declares(&self, name: &'static str, version: u32) {
+            self.is_without(name);
+            self.there.borrow_mut().push((name, version));
+        }
+
+        fn is_without(&self, name: &str) {
+            self.there.borrow_mut().retain(|(n, _)| *n != name);
+        }
+
+        fn version(&self, name: &str) -> Option<(&'static str, u32)> {
+            let there = self.there.borrow();
+            there.iter().find(|(n, _)| *n == name).copied()
+        }
+
+        /// What was brought since the last time.
+        fn has_brought(&self) -> Vec<String> {
+            self.brought.take()
+        }
+    }
+
+    impl Loads<(&'static str, u32)> for TheFiles {
         fn load_info(
             &self,
             name: NameId,
             st: &mut Local<'_>,
-        ) -> Result<Option<ConstantInfo>, String> {
+        ) -> Result<Option<(ConstantInfo, Option<(&'static str, u32)>)>, String> {
+            let dotted = st.name_to_string(name);
+            let Some(which) = self.version(&dotted) else {
+                self.brought.borrow_mut().push(format!("no {dotted}"));
+                return Ok(None);
+            };
+            self.brought.borrow_mut().push(dotted.clone());
             let new = st.mk_name_from_dotted("New");
             let mk = st.mk_name_from_dotted("New.mk");
-            let cval = |ty| ConstantVal {
+            let one = st.mk_succ(LevelId::ZERO);
+            let u = st.mk_name_from_dotted("u");
+            let cval = |ty, level_params: &[NameId]| ConstantVal {
                 name,
-                level_params: Vec::new(),
+                level_params: level_params.to_vec(),
                 ty,
             };
-            Ok(if name == new {
-                let one = st.mk_succ(LevelId::ZERO);
-                Some(ConstantInfo::Induct(InductiveVal {
-                    cval: cval(st.mk_sort(one)),
+            let info = match dotted.as_str() {
+                "New" => ConstantInfo::Induct(InductiveVal {
+                    cval: cval(st.mk_sort(one), &[]),
                     num_params: 0,
                     num_indices: 0,
                     all: vec![new],
@@ -1610,40 +1703,137 @@ mod tests {
                     is_rec: false,
                     is_unsafe: false,
                     is_reflexive: false,
-                }))
-            } else if name == mk {
-                Some(ConstantInfo::Ctor(ConstructorVal {
-                    cval: cval(st.mk_const(new, LevelsId::EMPTY)),
+                }),
+                "New.mk" => ConstantInfo::Ctor(ConstructorVal {
+                    cval: cval(st.mk_const(new, LevelsId::EMPTY), &[]),
                     induct: new,
                     cidx: 0,
                     num_params: 0,
                     num_fields: 0,
                     is_unsafe: false,
-                }))
-            } else {
-                None
-            })
+                }),
+                _ => ConstantInfo::Defn(DefinitionVal {
+                    cval: cval(st.mk_sort(one), &[u]),
+                    value: ExprId::NONE,
+                    hints: ReducibilityHints::Abbrev,
+                    safety: DefinitionSafety::Safe,
+                    all: vec![name],
+                }),
+            };
+            Ok(Some((info, Some(which))))
         }
 
-        fn load_value(&self, _name: NameId, _st: &mut Local<'_>) -> Result<ExprId, String> {
-            Err("no value".to_owned())
+        fn load_value(&self, name: NameId, st: &mut Local<'_>) -> Result<ExprId, String> {
+            let dotted = st.name_to_string(name);
+            let (_, version) = self.version(&dotted).ok_or("no constant")?;
+            self.brought.borrow_mut().push(format!("{dotted}'s value"));
+            let u = st.mk_name_from_dotted("u");
+            let u = st.mk_param(u);
+            let level = (0..version).fold(u, |l, _| st.mk_succ(l));
+            Ok(st.mk_sort(level))
+        }
+
+        fn has(&self, from: &(&'static str, u32)) -> bool {
+            self.asked.set(self.asked.get() + 1);
+            self.version(from.0) == Some(*from)
         }
     }
 
-    /// spec 027 FR39: a session that goes on in another environment forgets the constants that changed. One that names
-    /// such a constant is asked for again, and that one with it: a constructor is never there without its type.
+    /// spec 027 FR39: a session that goes on in another environment asks about one of the file's constants when a question next needs it, and only about that one.
+    /// It's the same where the environment has the same, and what was brought of it stays. One that was declared again is another, with other values at
+    /// universe levels, too; what was missing may be there now; and a constructor is never there without its type.
     #[test]
-    fn a_constant_whose_type_was_forgotten_is_asked_for_again() {
+    fn a_session_elsewhere_asks_about_a_constant_when_it_needs_it() {
         with_test_checker(|chk| {
-            chk.set_loader(&NewType);
-            let new = chk.st.mk_name_from_dotted("New");
-            let mk = chk.st.mk_name_from_dotted("New.mk");
-            chk.ensure(mk).unwrap();
-            assert!(chk.find_const(new).is_some());
-            chk.forget_consts(&std::iter::once(new).collect());
-            assert!(chk.find_const(new).is_none() && chk.find_const(mk).is_some());
-            chk.ensure(mk).unwrap();
-            assert!(chk.find_const(new).is_some());
+            let file = TheFiles::default();
+            // (as long as the checker: both go with the test)
+            let file: &TheFiles = Box::leak(Box::new(file));
+            chk.set_loader(file);
+            let [new, mk, d, e] =
+                ["New", "New.mk", "d", "e"].map(|n| chk.st.mk_name_from_dotted(n));
+            file.declares("New", 1);
+            file.declares("New.mk", 1);
+            file.declares("d", 1);
+            // What `d` is at level 0: `Sort n`, by the version that's there.
+            let value = |chk: &mut Checker<'_, _>| {
+                let zero = chk.st.intern_levels(&[LevelId::ZERO]);
+                let at = chk.st.mk_const(d, zero);
+                let value = chk.unfold_head_value(at, &mut Vec::new()).unwrap();
+                value.map(|v| chk.pp(v))
+            };
+            assert!(chk.find_or_load_const(mk).is_some() && chk.find_or_load_const(e).is_none());
+            assert_eq!(value(chk).as_deref(), Some("Sort(1)"));
+            assert_eq!(
+                file.has_brought(),
+                ["New.mk", "New", "no e", "d", "d's value"]
+            );
+
+            // Elsewhere, where all of them are the same: each is asked about once it's needed, and nothing is brought. (The first time it's also
+            // looked which of them are still there.)
+            chk.enter(false);
+            file.asked.take();
+            chk.enter(false);
+            assert_eq!(file.asked.get(), 0);
+            assert_eq!(value(chk).as_deref(), Some("Sort(1)"));
+            assert_eq!(value(chk).as_deref(), Some("Sort(1)"));
+            assert_eq!((file.asked.take(), file.has_brought().len()), (1, 0));
+            assert!(chk.is_non_rec_structure(new) && chk.find_or_load_const(mk).is_some());
+            assert_eq!((file.asked.take(), file.has_brought().len()), (2, 0));
+
+            // Where `d` was declared again, `e` is there, and the type of `New.mk` isn't.
+            chk.enter(false);
+            file.declares("d", 2);
+            file.declares("e", 1);
+            assert_eq!(value(chk).as_deref(), Some("Sort(2)"));
+            assert!(chk.find_or_load_const(e).is_some());
+            file.is_without("New");
+            file.is_without("New.mk");
+            assert!(chk.find_or_load_const(mk).is_none() && !chk.is_non_rec_structure(new));
+            assert_eq!(
+                file.has_brought(),
+                ["d", "d's value", "e", "no New.mk", "no New"]
+            );
+
+            // Back where the first `d` was: that one again, not the one between.
+            chk.enter(false);
+            file.declares("d", 1);
+            file.declares("New", 3);
+            file.declares("New.mk", 3);
+            assert_eq!(value(chk).as_deref(), Some("Sort(1)"));
+            assert!(chk.find_or_load_const(mk).is_some() && chk.held_const(new).is_some());
+            assert_eq!(file.has_brought(), ["d", "d's value", "New.mk", "New"]);
+
+            // Whoever is to have asked for each himself finds none of them, though all are the same.
+            chk.enter(true);
+            assert_eq!(value(chk).as_deref(), Some("Sort(1)"));
+            assert_eq!(file.has_brought(), ["d", "d's value"]);
+        });
+    }
+
+    /// The same: a session holds what no environment has any more only until it has as many again. And each constant is asked about twice at most for that,
+    /// however many environments there are.
+    #[test]
+    fn a_session_lets_go_of_what_is_no_longer_there() {
+        with_test_checker(|chk| {
+            let file: &TheFiles = Box::leak(Box::default());
+            chk.set_loader(file);
+            let names: Vec<&'static str> = (0..2000).map(|i| &*format!("d{i}").leak()).collect();
+            for (i, name) in names.iter().enumerate() {
+                file.declares(name, 1);
+                let n = chk.st.mk_name_from_dotted(name);
+                assert!(chk.find_or_load_const(n).is_some());
+                chk.enter(false);
+                // (one in ten stays)
+                if i % 10 != 0 {
+                    file.is_without(name);
+                }
+                assert!(
+                    chk.consts.own.len() <= 2 * (i / 10 + 1) + 2,
+                    "{i}: {}",
+                    chk.consts.own.len()
+                );
+            }
+            assert!(file.asked.get() <= 2 * 2000, "{}", file.asked.get());
         });
     }
 }

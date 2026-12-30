@@ -445,6 +445,7 @@ pub struct LevelOnlyCtx {
 }
 
 impl ReduceCtx for LevelOnlyCtx {
+    type Object = ();
     const META_LEVELS: bool = true;
 
     fn rules(&self) -> crate::Rules {
@@ -808,6 +809,7 @@ mod tests {
     struct StubCtx(MCtx);
 
     impl ReduceCtx for StubCtx {
+        type Object = ();
         const META_LEVELS: bool = true;
 
         fn rules(&self) -> crate::Rules {

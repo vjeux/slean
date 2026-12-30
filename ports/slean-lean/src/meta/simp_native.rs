@@ -1629,7 +1629,6 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
         shared,
         kept: known,
         synth_memo,
-        meta_locals,
         spare_mctx,
         ..
     } = &mut *persist;
@@ -1689,7 +1688,6 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
     }));
     let fallback = mctx_new.constants();
     let mut left = None;
-    let _locals_guard = super::guard_persist_locals(meta_locals);
     let out = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
         &kenv,
         &fallback,
@@ -1828,7 +1826,6 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
             out
         },
     );
-    drop((_locals_guard, fallback));
     super::put_persist(persist, left);
     if slean_base::debug("simp-native-stats") {
         let step = match entry {

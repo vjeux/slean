@@ -136,6 +136,11 @@ const KINDS: &[Kind] = &[
         "class C (n : Nat) where x : Nat\n".to_string()
             + &each(n, |i| format!("instance i{i} : C {i} := ⟨{i}⟩\n"))
     }),
+    ("types with an instance each", 500, |n| {
+        each(n, |i| {
+            format!("def T{i} := Nat\ninstance : Inhabited T{i} := ⟨(0 : Nat)⟩\n")
+        })
+    }),
     ("notations", 200, |n| {
         each(n, |i| format!("notation \"tok{i}\" => {i}\n")) + "example := tok1\n"
     }),
