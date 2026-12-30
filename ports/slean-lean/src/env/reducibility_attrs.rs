@@ -225,6 +225,7 @@ pub fn set_reducibility_status_core(
 /// `addAttr`, private): ported at `CoreM`.
 pub mod handler {
     use super::*;
+    use crate::core::rt::CoreOps as _;
     use crate::core::rt::message::cat;
     use lean_types::lean::attributes::AttributeKind;
     use lean_types::lean::declaration::{ConstantInfo, ConstantInfoView};
@@ -234,12 +235,6 @@ pub mod handler {
 
     fn env_of(m: &CoreM<'_>) -> LeanEnvironment {
         m.with_state(|s| s.env().clone())
-    }
-    fn modify_env(m: &mut CoreM<'_>, f: impl FnOnce(LeanEnvironment) -> LeanEnvironment) {
-        m.state().update(|s| {
-            let env = f(s.env().clone());
-            s.with_env(env)
-        });
     }
 
     type CoreResult<T> = core::result::Result<T, Exception>;
@@ -524,9 +519,9 @@ pub mod handler {
     ) -> CoreResult<()> {
         use lean_types::lean::environment::LeanEnvironmentApi as _;
         let old = env_of(m).is_exporting();
-        modify_env(m, |env| crate::env::environment::set_exporting(env, false));
+        m.modify_env(|env| crate::env::environment::set_exporting(env, false));
         let r = check(m, &decl_name, status, attr_kind);
-        modify_env(m, |env| crate::env::environment::set_exporting(env, old));
+        m.modify_env(|env| crate::env::environment::set_exporting(env, old));
         r
     }
 
@@ -542,9 +537,7 @@ pub mod handler {
         crate::env::attributes::ensure_no_args(m, stx)?;
         validate(m, decl_name.clone(), status, attr_kind)?;
         let ns = m.ctx().to_cold().curr_namespace().clone();
-        modify_env(m, |env| {
-            set_reducibility_status_core(env, decl_name, status, attr_kind, ns)
-        });
+        m.modify_env(|env| set_reducibility_status_core(env, decl_name, status, attr_kind, ns));
         Ok(())
     }
 }

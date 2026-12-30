@@ -34,7 +34,8 @@ is any order of all their steps.
 * **The entries are those that the import found** (`Cell.waits`): they're read of the pack that it had open then, which is kept until they're there. Where a module's lie in an `.olean` file, the table
   is made at once (`are_of_packs`): a program can free such a file's region and write over it.
 * **Whoever gets a state is one of these.** Lean's code gets one from the functions in the table below, which are all that there are in `Lean.Environment` and `Lean.EnvExtension`; from the environment's
-  own arrays, of whose reads slean is told (spec 043 FR20); or from native code, before which everything is made. Whether a function is slean's own is asked of it and of all that it holds
+  own arrays, of whose reads slean is told (spec 043 FR20), which is also the way of the private `getStateImpl` and `modifyStateImpl`: they take such an array; or from native code, before which
+  everything is made. Whether a function is slean's own is asked of it and of all that it holds
   (`is_own_through`).
 * **An array that a thread has gone through stays what it is** (`seen`): the thread's memo has it, so nothing else comes to its address, and an object that two have is changed by neither. So an array that nobody
   else has isn't remembered, but gone through each time. Where the memo forgets one (another array takes its place, the thread rests, a file's region is freed), it's gone through again (`forgets`).

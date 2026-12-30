@@ -257,6 +257,10 @@ fn record_write(ext: &EnvExtension<Obj>, env: &LeanEnvironment, f: &Obj) {
             crate::reuse::kept::changed_by_a_function(fp);
         }
     }
+    record_state_write(fp, ext, env);
+}
+
+fn record_state_write(fp: Fp, ext: &EnvExtension<Obj>, env: &LeanEnvironment) {
     match local_state(ext, env) {
         Some((idx, before)) => {
             STATE_FN.call_once(|| keyed::set_state_fn(state_at));
@@ -283,20 +287,26 @@ pub(crate) fn look_at_entry(ext: &EnvExtension<Obj>, own: Option<&Obj>, b: &Obj)
 /// Records a write of `ext`'s state by an operation whose effect depends only on the state before
 /// it and on `op` (a scope pushed or popped, a namespace's scoped entries activated): versioned
 /// as the entry `op`, like an added entry, instead of by the state's difference (a push shifts
-/// the scope stack, so a positional diff walks every scope's state); the state write the
-/// operation makes next is not recorded again.
-pub(crate) fn record_op_write(ext: &EnvExtension<Obj>, own: Option<&Obj>, op: &Obj) {
+/// the scope stack, so a positional diff walks every scope's state). It's made by [`modify_local`], which records nothing.
+pub(crate) fn record_op_write(
+    ext: &EnvExtension<Obj>,
+    env: &LeanEnvironment,
+    own: Option<&Obj>,
+    op: impl FnOnce() -> Obj,
+) {
     if !slean_record::recording_enabled() {
         return;
     }
-    let fp = ext_key(ext);
-    look(ext, op, || None);
-    if let Some(descr) = own {
-        look(ext, descr, || None);
-    } else {
-        keyed::write_entry(fp, op);
+    ENTRY_WRITE.set(None);
+    let (fp, op) = (ext_key(ext), op());
+    look(ext, &op, || None);
+    match own {
+        None => keyed::write_entry(fp, &op),
+        Some(descr) => {
+            look(ext, descr, || None);
+            record_state_write(fp, ext, env);
+        }
     }
-    ENTRY_WRITE.set(Some((fp, own.is_none())));
 }
 
 /// `EnvExtension.getState` (`getStateUnsafe`, its `@[implemented_by]`): records the read.
@@ -518,7 +528,8 @@ fn state_in(
     at(local)
 }
 
-/// `modifyStateCore`, behind every write of an extension's state: records the write.
+/// `modifyStateCore` (Lean/Environment.lean:1652), behind every write of an extension's state: records the write, bumps the generation, and then goes by the mode. `local`, and `mainOnly` outside of
+/// asynchronous contexts, change the environment's own state ([`modify_local`]); `sync` and `async` go through `modifyCheckedAsync`'s task. A mode that panics gives the environment back as it was.
 pub fn modify_state_core(
     ext: EnvExtension<Obj>,
     env: LeanEnvironment,
@@ -528,127 +539,61 @@ pub fn modify_state_core(
     bump_gen: bool,
 ) -> LeanEnvironment {
     record_write(&ext, &env, &f);
-    // `local`, and `mainOnly` outside asynchronous contexts, update `base.private.extensions` in
-    // place; the other modes (through `modifyCheckedAsync`'s task) and every panic are the
-    // original's.
-    let local = match async_mode.view() {
-        AsyncModeView::Local => true,
-        AsyncModeView::MainOnly => env.async_ctx_q().get().is_none(),
-        _ => false,
-    };
-    let private = env.base().private();
-    let idx = ext.idx().to_u64().and_then(|i| usize::try_from(i).ok());
-    let gen_idx: Option<Option<usize>> = match ext.gen_idx_q().get() {
-        Some(i) if bump_gen => Some(i.to_u64().and_then(|i| usize::try_from(i).ok())),
-        _ => None,
-    };
-    let in_range = |i: Option<usize>, n: usize| i.is_some_and(|i| i < n);
-    let gen_in_range = gen_idx.is_none_or(|g| in_range(g, private.ext_gens().len()));
-    let fast = local && in_range(idx, private.extensions().len()) && gen_in_range;
-    if !fast {
-        return modify_state_core_slow(ext, env, f, async_mode, async_decl, bump_gen);
+    if let Some((line, col, msg)) = mode_panic(&ext, &env, async_mode, &async_decl) {
+        // (an index past the generations has its message before)
+        let _ = bumped(&ext, env.clone(), bump_gen);
+        return write_panic(&env, line, col, &msg);
     }
-    let (idx, gen_idx) = (idx.unwrap_or_default(), gen_idx.flatten());
-    let _ = gen_idx;
-    let f = Closure::from_obj(f);
-    // `{ env with base.private.extensions := ext.modifyStateImpl .. f }` (and the generation bump
-    // before it), each field updated in place (spec 016) so that `f` updates a state nothing
-    // else holds in place.
+    if is_local(async_mode) {
+        let f = Closure::from_obj(f);
+        return modify_local(&ext, env, bump_gen, |s| f.into_apply1(s));
+    }
+    let env = bumped(&ext, env, bump_gen);
+    modify_checked_async(env, msc_lam_0_pap(ext.into_obj(), f).into_obj())
+}
+
+/// `{ env with base.private.extensions := ext.modifyStateImpl .. f }`, after the generation bump: each field is updated in place (spec 016), so that `f` updates a state nothing else holds in place.
+pub(crate) fn modify_local(
+    ext: &EnvExtension<Obj>,
+    env: LeanEnvironment,
+    bump_gen: bool,
+    f: impl FnOnce(Obj) -> Obj,
+) -> LeanEnvironment {
     use lean_types::lean::environment::{KernelEnvironmentApi as _, VisibilityMapApi as _};
+    bumped(ext, env, bump_gen).update_base(|base| {
+        base.update_private(|k| k.update_extensions(|exts| modify_state_impl_port(ext, exts, f)))
+    })
+}
+
+/// `env` with the generation of `ext` bumped, if it has one and `bump_gen` says so. An index past the generations panics, and the write goes on.
+fn bumped(ext: &EnvExtension<Obj>, env: LeanEnvironment, bump_gen: bool) -> LeanEnvironment {
+    use lean_types::lean::environment::{KernelEnvironmentApi as _, VisibilityMapApi as _};
+    let Some(g) = ext.gen_idx_q().get().filter(|_| bump_gen) else {
+        return env;
+    };
+    let g = g.to_small().unwrap_or(usize::MAX);
+    if g >= env.base().private().ext_gens().len() {
+        return write_panic(&env, 1664, 8, INVALID_EXT_MSG);
+    }
     env.update_base(|base| {
         base.update_private(|k| {
-            let k = match gen_idx {
-                Some(g) => k
-                    .update_ext_gens(|mut gens| {
-                        {
-                            let mut gm = gens.make_mut();
-                            let v = gm.take(g);
-                            gm.set(g, v.add(&Nat::small(1)));
-                        }
-                        gens
-                    })
-                    .update_tracked_gen(|t| t.add(&Nat::small(1))),
-                None => k,
-            };
-            k.update_extensions(|mut exts| {
+            k.update_ext_gens(|mut gens| {
                 {
-                    let mut a = exts.make_mut();
-                    let s = a.take(idx);
-                    a.set(idx, f.into_apply1(s));
+                    let mut gm = gens.make_mut();
+                    let v = gm.take(g);
+                    gm.set(g, v.add(&Nat::small(1)));
                 }
-                exts
+                gens
             })
+            .update_tracked_gen(|t| t.add(&Nat::small(1)))
         })
     })
 }
 
-/// `modifyStateCore`'s other paths (Lean/Environment.lean:1652): the generation bump (out of range,
-/// a panic), then by mode: `mainOnly` panics in an asynchronous context and otherwise updates the
-/// extensions in place like `local`; `async` checks its declaration against the asynchronous
-/// context; `sync` and `async` panic in a realization context for an extension without `replay?`,
-/// and otherwise go through `modifyCheckedAsync`. Each panic returns the environment as given.
-///
-/// The panics are decided first, on the environment as given, and in Lean's order: none of them
-/// reads what the generation bump changes. The environment is then held once while the bump and
-/// `f` update it, in place. Kept beside its update for the panics, as before, it
-/// made every write of a `sync` extension copy the environment, its base, its kernel environment
-/// and its extension array (each `Decl.saveImpure` of a 10,000-entry table's compilation).
-fn modify_state_core_slow(
-    ext: EnvExtension<Obj>,
-    env: LeanEnvironment,
-    f: Obj,
-    async_mode: &AsyncMode,
-    async_decl: Name,
-    bump_gen: bool,
-) -> LeanEnvironment {
-    use lean_types::lean::environment::{KernelEnvironmentApi as _, VisibilityMapApi as _};
-    let panic = |env: &LeanEnvironment, line: u32, col: u32, msg: &str| -> LeanEnvironment {
-        let msg = format!(
-            "PANIC at _private.Lean.Environment.0.Lean.EnvExtension.modifyStateCore \
-             Lean.Environment:{line}:{col}: {msg}"
-        );
-        let inh = Inhabited::<LeanEnvironment>::from_obj(env.clone().into_obj());
-        lean_types::externs::init::prelude::panic_core(&inh, lean_obj::LString::new(&msg))
-    };
-    // The generation bump, or its panic (whose environment the write goes on with): an index past
-    // the generations.
-    let gen_idx = match ext.gen_idx_q().get() {
-        Some(g) if bump_gen => Some(g.to_u64().map_or(usize::MAX, |g| g as usize)),
-        _ => None,
-    };
-    let bump = gen_idx.filter(|&g| g < env.base().private().ext_gens().len());
-    let mut env = env;
-    if gen_idx.is_some() && bump.is_none() {
-        env = panic(&env, 1664, 8, INVALID_EXT_MSG);
-    }
-    if let Some((line, col, msg)) = mode_panic(&ext, &env, async_mode, &async_decl) {
-        return panic(&env, line, col, &msg);
-    }
-    if let Some(g) = bump {
-        env = env.update_base(|base| {
-            base.update_private(|k| {
-                k.update_ext_gens(|mut gens| {
-                    {
-                        let mut gm = gens.make_mut();
-                        let v = gm.take(g);
-                        gm.set(g, v.add(&Nat::small(1)));
-                    }
-                    gens
-                })
-                .update_tracked_gen(|t| t.add(&Nat::small(1)))
-            })
-        });
-    }
-    match async_mode.view() {
-        AsyncModeView::MainOnly | AsyncModeView::Local => env.update_base(|base| {
-            base.update_private(|k| {
-                k.update_extensions(|exts| {
-                    modify_state_impl_port(&ext, exts, |s| Closure::from_obj(f).into_apply1(s))
-                })
-            })
-        }),
-        _ => modify_checked_async(env, msc_lam_0_pap(ext.into_obj(), f).into_obj()),
-    }
+/// A panic of `modifyStateCore`'s, which gives `env` back.
+fn write_panic(env: &LeanEnvironment, line: u64, col: u64, msg: &str) -> LeanEnvironment {
+    let decl = "_private.Lean.Environment.0.Lean.EnvExtension.modifyStateCore";
+    crate::data::panic::panic_with_pos(env.clone(), "Lean.Environment", decl, line, col, msg)
 }
 
 /// The panic of `modifyStateCore`'s mode, if any (its line, column and message): `mainOnly` in an
@@ -659,7 +604,7 @@ fn mode_panic(
     env: &LeanEnvironment,
     async_mode: &AsyncMode,
     async_decl: &Name,
-) -> Option<(u32, u32, String)> {
+) -> Option<(u64, u64, String)> {
     use lean_types::lean::environment::AsyncContextApi as _;
     match async_mode.view() {
         AsyncModeView::MainOnly => env.async_ctx_q().get().map(|ctx| {

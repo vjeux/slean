@@ -16,8 +16,10 @@ pub use crate::core::rt::monad_env::{
 use crate::core::rt::names::name as name_of;
 use crate::core::rt::trace::TraceM;
 use crate::elab::command::get_scope;
+use crate::env::scoped_env_extension as scoped;
 use lean_obj::{LString, Nat, Value};
 use lean_types::init::prelude::{Name, Syntax};
+use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::message::MessageData;
 use lean_types::monad::{CommandM, CoreM};
@@ -58,71 +60,33 @@ pub fn with_exporting(
 // `pushScope`, `popScope`, `setDelimitsLocal` and `activateScoped` (`src/Lean/ScopedEnvExtension.lean`)
 // at `CommandElabM`: `for ext in (← scopedEnvExtensionsRef.get) do modifyEnv (f ext)`.
 
-type AnyScopedExt = lean_types::lean::scoped_env_extension::ScopedEnvExtension<
-    lean_obj::Obj,
-    lean_obj::Obj,
-    lean_obj::Obj,
->;
-
-fn modify_env_per_scoped_ext(
-    m: &mut CommandM<'_>,
-    f: impl Fn(
-        AnyScopedExt,
-        lean_types::lean::environment::LeanEnvironment,
-    ) -> lean_types::lean::environment::LeanEnvironment,
-) {
-    let r = lean_obj::monad::LeanRef::<lean_obj::LArray<lean_obj::Obj>>::new(
-        crate::lean_globals::lean::scoped_env_extension::SCOPED_ENV_EXTENSIONS_REF
-            .get()
-            .clone(),
-    )
-    .expect("scopedEnvExtensionsRef is a reference");
-    for ext in r.get().iter() {
-        let ext = AnyScopedExt::from_obj(ext.clone());
-        m.state().update(|s| {
-            // `modifyEnv (ext.… ·)`: the environment moved out of the state (field 0), so that the
-            // extension's state, the extensions array and the environment's own objects are
-            // updated in place when nothing else holds them (spec 023 FR20, as CoreM's
-            // `modify_env`). A clone of the field left the state holding the environment, so every
-            // scoped extension's update copied the whole extensions array at each `namespace`,
-            // `section` and `end`.
-            let mut o = s.into_obj();
-            {
-                let mut sm = o.make_mut().expect("Command.State: a constructor");
-                let env = lean_types::lean::environment::LeanEnvironment::from_obj(sm.take(0));
-                sm.set(0, f(ext, env).into_obj());
-            }
-            lean_types::lean::elab::command::State::from_obj(o)
-        });
-    }
+/// `modifyEnv` at `CommandElabM`. The environment is moved out of the state, so that `f` updates in place what nothing else holds (spec 002 FR34): a clone of the field left the state holding it, and
+/// every scoped extension's update copied the whole extensions array at each `namespace`, `section` and `end`.
+pub(crate) fn modify_env(m: &mut CommandM<'_>, f: impl FnOnce(LeanEnvironment) -> LeanEnvironment) {
+    use lean_types::lean::elab::command::StateApi as _;
+    m.state().update(|s| s.update_env(f));
 }
 
 /// `pushScope` at `CommandElabM`.
 pub fn push_scope(m: &mut CommandM<'_>) {
-    modify_env_per_scoped_ext(m, |ext, env| {
-        crate::env::scoped_env_extension::push_scope(ext, env)
-    });
+    modify_env(m, |env| scoped::over_all(env, scoped::push_scope));
 }
 
 /// `popScope` at `CommandElabM`.
 pub fn pop_scope(m: &mut CommandM<'_>) {
-    modify_env_per_scoped_ext(m, |ext, env| {
-        crate::env::scoped_env_extension::pop_scope(ext, env)
-    });
+    modify_env(m, |env| scoped::over_all(env, scoped::pop_scope));
 }
 
 /// `setDelimitsLocal depth` at `CommandElabM`.
 pub fn set_delimits_local(m: &mut CommandM<'_>, depth: &Nat) {
-    modify_env_per_scoped_ext(m, |ext, env| {
-        crate::env::scoped_env_extension::set_delimits_local(ext, env, depth.clone())
-    });
+    let one = |ext, env| scoped::set_delimits_local(ext, env, depth.clone());
+    modify_env(m, |env| scoped::over_all(env, one));
 }
 
 /// `activateScoped namespaceName` at `CommandElabM`.
 pub fn activate_scoped(m: &mut CommandM<'_>, namespace_name: &Name) {
-    modify_env_per_scoped_ext(m, |ext, env| {
-        crate::env::scoped_env_extension::activate_scoped(ext, env, namespace_name.clone())
-    });
+    let one = |ext, env| scoped::activate_scoped(ext, env, namespace_name.clone());
+    modify_env(m, |env| scoped::over_all(env, one));
 }
 
 // ---------------------------------------------------------------------------------------------

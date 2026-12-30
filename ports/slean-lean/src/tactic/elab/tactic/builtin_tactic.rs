@@ -2769,27 +2769,9 @@ fn is_null_node(s: &Syntax) -> bool {
 }
 
 /// `pushScope` (`push`) or `popScope` at `TacticM`: each registered scoped environment extension's
-/// scope pushed or popped, one `modifyEnv` each.
+/// scope pushed or popped.
 fn push_or_pop_scope(t: &mut TacticM<'_>, push: bool) {
-    let exts = lean_obj::monad::LeanRef::<lean_obj::LArray<lean_obj::Obj>>::new(
-        crate::lean_globals::lean::scoped_env_extension::SCOPED_ENV_EXTENSIONS_REF
-            .get()
-            .clone(),
-    )
-    .expect("scopedEnvExtensionsRef: an IO.Ref")
-    .get();
-    for ext in exts.iter() {
-        let ext = lean_types::lean::scoped_env_extension::ScopedEnvExtension::<
-            lean_obj::Obj,
-            lean_obj::Obj,
-            lean_obj::Obj,
-        >::from_obj(ext.clone());
-        crate::meta::imports::meta_modify_env(meta(t), |env| {
-            if push {
-                crate::env::scoped_env_extension::push_scope(ext, env)
-            } else {
-                crate::env::scoped_env_extension::pop_scope(ext, env)
-            }
-        });
-    }
+    use crate::env::scoped_env_extension::{over_all, pop_scope, push_scope};
+    let one = if push { push_scope } else { pop_scope };
+    crate::meta::imports::meta_modify_env(meta(t), |env| over_all(env, one));
 }
