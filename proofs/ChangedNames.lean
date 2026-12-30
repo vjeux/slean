@@ -276,8 +276,6 @@ Who gets at what an environment has of its imports, each with its question, and 
 | the file's own constants | `ports/slean-lean/src/server/library_suggestions_startup.rs` `snq_init_fn_lam_3` | `7c28d97b` |
 | the file's own constants | `ports/slean-lean/src/server/server/completion/completion_collectors.rs` `for_eligible_decls_with_cancellation` | `abab75d3` |
 | the file's own constants | `ports/slean-lean/src/server/server/completion/eligible_header_decls.rs` `allow_completion` | `54ecbd2f` |
-| the file's own constants | `ports/slean-lean/src/server/snapshot_rpc/proof_state.rs` `replay_added` | `f43c3910` |
-| the file's own constants | `ports/slean-lean/src/server/snapshot_rpc/proof_state.rs` `proof_axioms` | `fa92d45e` |
 | the file's own constants | `ports/slean-lean/src/env/module_data.rs` `fold_stage2` | `9b06a042` |
 | the file's own constants | `ports/slean-kernel-lean/src/environment.rs` `insert` | `1945793c` |
 | the file's own constants | `ports/slean-kernel-lean/src/environment.rs` `without_constant` | `fd223900` |

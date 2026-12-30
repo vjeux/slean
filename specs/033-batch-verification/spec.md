@@ -1,4 +1,4 @@
-**ID**: `033-batch-verification` · **Created**: 2026-12-12 · **Status**: Active · **Decider**: vjeux · **Owner**: perf-snapshot · **Builds on**: spec 001, spec 032
+**ID**: `033-batch-verification` · **Created**: 2026-12-12 · **Status**: Active · **Decider**: vjeux · **Owner**: perf-snapshot · **Builds on**: spec 001
 
 # Batch verification
 
@@ -6,7 +6,7 @@
 
 ## Intent
 
-Reinforcement learning on proofs checks thousands of independent small files: the same header, usually `import Mathlib`, and one theorem with a candidate proof. Checking each file with its own `lean` process imports the header every time (gigabytes with Mathlib) and keeps one multi-GB process per parallel job. The Kimina Lean Server (arXiv:2504.21230) keeps REPL processes whose imports match a request's header. `slean verify-batch` goes further: one process per header imports it once and elaborates every file's commands on the imported environment in parallel, all files sharing it by reference. A file's verdict is the one `lean <file>` gives. The code is `engines/slean-driver/src/verify_batch.rs` (with `engines/slean-db/src/snapshot_client/batch.rs`) and `cargo xtask verify-batch`.
+Reinforcement learning on proofs checks thousands of independent small files: the same header, usually `import Mathlib`, and one theorem with a candidate proof. Checking each file with its own `lean` process imports the header every time (gigabytes with Mathlib) and keeps one multi-GB process per parallel job. The Kimina Lean Server (arXiv:2504.21230) keeps REPL processes whose imports match a request's header. `slean verify-batch` goes further: one process per header imports it once and elaborates every file's commands on the imported environment in parallel, all files sharing it by reference. A file's verdict is the one `lean <file>` gives. The code is `engines/slean-driver/src/verify_batch.rs` and `cargo xtask verify-batch`.
 
 ## Requirements
 
@@ -48,7 +48,7 @@ The coordinator gave the perf-snapshot track the import-header pooling row (spec
 
 ### DEC-2 — In process, on the pool, one process for every header (replaced by DEC-3)
 
-A file's commands run on tasks of one process sharing the imported environment, instead of a pool of REPL processes each holding its own copy: the environment is the memory and the import is the time. Files run on Lean's thread pool, whose threads live on, as the snapshot RPC's candidates do (spec 032 FR3). Dec 12, 2026.
+A file's commands run on tasks of one process sharing the imported environment, instead of a pool of REPL processes each holding its own copy: the environment is the memory and the import is the time. Files run on Lean's thread pool, whose threads live on. Dec 12, 2026.
 
 Until Dec 17, 2026, two different import sets never shared a process: an import's initializers registered environment extensions and registry entries that the other import set's environments then saw. With them scoped by import closure (spec 011 FR30, FR32), one worker checks every group (spec 011 FR32's unified environment loader: a header importing more modules after another's extends that import in memory instead of a new process importing it from scratch). Dec 17, 2026.
 

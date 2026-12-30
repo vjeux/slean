@@ -1,4 +1,4 @@
-//! `slean serve` on slean's own toolchain: a short LSP session (initialize, open a file whose import
+//! `lake serve` of slean's toolchain: a short LSP session (initialize, open a file whose import
 //! is not built, wait for its diagnostics) in which slean's `lake setup-file` builds the import.
 
 use serde_json::{Value, json};
@@ -38,7 +38,49 @@ fn recv(out: &mut impl BufRead) -> Option<Value> {
     serde_json::from_slice(&body).ok()
 }
 
-/// spec 031 FR84: `slean serve` runs the toolchain's own `lake`, whose server has `lake setup-file`
+/// spec 042 FR15: the server's answer to `initialize` is official Lean's, whole.
+#[test]
+fn what_the_server_says_it_can_do_is_leans() {
+    let Some(toolchain) = slean_test_env::slean_toolchain() else {
+        return;
+    };
+    let stock = slean_test_env::stock_toolchain().unwrap();
+    let answer = |of: &Path| {
+        let mut server = Command::new(of.join("bin/lean"))
+            .arg("--server")
+            .current_dir(std::env::temp_dir())
+            .env_remove("LEAN_SYSROOT")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        let mut stdin = server.stdin.take().unwrap();
+        let mut stdout = BufReader::new(server.stdout.take().unwrap());
+        let start = json!({"processId": null, "rootUri": null, "capabilities": {}});
+        for msg in [
+            json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": start}),
+            json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
+            json!({"jsonrpc": "2.0", "id": 2, "method": "shutdown", "params": null}),
+            json!({"jsonrpc": "2.0", "method": "exit", "params": null}),
+        ] {
+            send(&mut stdin, &msg);
+        }
+        let answer = recv(&mut stdout).unwrap();
+        drop(stdin);
+        while recv(&mut stdout).is_some() {}
+        server.wait().unwrap();
+        answer
+    };
+    let is = answer(&stock);
+    assert!(
+        is["result"]["capabilities"]["experimental"].is_object(),
+        "{is}"
+    );
+    assert_eq!(answer(&toolchain), is);
+}
+
+/// spec 031 FR84: the server that slean's `lake serve` starts has `lake setup-file`
 /// build what an opened file imports, as `.slean` module files, and then checks the file. (Until Dec
 /// 21 the test named stock Lean's toolchain, and so tested stock Lean's server.)
 #[test]
@@ -46,7 +88,7 @@ fn serve_builds_the_imports_of_an_opened_file() {
     let Some(toolchain) = slean_test_env::slean_toolchain() else {
         return;
     };
-    let slean = env!("CARGO_BIN_EXE_slean");
+    let lake = toolchain.join("bin/lake");
     let root = std::env::temp_dir().join(format!("slean-serve-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     write(
@@ -62,16 +104,16 @@ fn serve_builds_the_imports_of_an_opened_file() {
     write(&root.join("Ws/Use.lean"), opened);
     let trace = root.join("slean-trace.txt");
 
-    let mut child = Command::new(slean)
+    let mut child = Command::new(&lake)
         .arg("serve")
         .current_dir(&root)
-        .env("LEAN_SYSROOT", &toolchain)
+        .env_remove("LEAN_SYSROOT")
         .env("SLEAN_INTERNAL_TRACE", &trace)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
-        .expect("spawn slean serve");
+        .expect("spawn lake serve");
     let mut stdin = child.stdin.take().unwrap();
     let mut stdout = BufReader::new(child.stdout.take().unwrap());
     let root_uri = format!("file://{}", root.display());
@@ -125,7 +167,6 @@ fn serve_builds_the_imports_of_an_opened_file() {
     let errors: Vec<&Value> = diagnostics.iter().filter(|d| d["severity"] == 1).collect();
     assert!(errors.is_empty(), "errors: {errors:?}");
     let calls = std::fs::read_to_string(&trace).unwrap_or_default();
-    let lake = toolchain.join("bin/lake");
     let setup = format!("{} setup-file ", lake.display());
     assert!(
         calls

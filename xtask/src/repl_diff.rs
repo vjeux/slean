@@ -493,7 +493,7 @@ fn diff(a: &crate::util::Args, out: &Path) -> Result<(), String> {
     let candidate = match a.value("candidate") {
         Some(c) => command_line(c),
         None => vec![
-            crate::snapshot::default_slean().display().to_string(),
+            crate::util::default_slean().display().to_string(),
             "repl".to_string(),
         ],
     };

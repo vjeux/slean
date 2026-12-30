@@ -365,7 +365,6 @@ pub(crate) const TABLE: Table = &[
         "lsp-diff --slean {lean} --sample 60 --seed {seed} --show 200 {lean4}",
         Full(Lake, 6, Cycle),
     ),
-    ("snapshot test", Full(Lake, 1, Cycle)),
     ("lake-archive-check", Full(Lake, 1, Merge)),
     ("lake-custom-check", Full(Lake, 1, Merge)),
     ("lake-precompile-check", Full(Lake, 2, Cycle)),
