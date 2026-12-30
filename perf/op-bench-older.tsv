@@ -5,11 +5,12 @@ run	array: for, a[i]!	1.33
 run	array: set in a loop	1.25
 run	ascii: any	1.25
 run	ascii: contains	1.38
+run	ascii: foldl	1.28
 run	exceptions in StateT	1.42
 run	numbers: UInt64 mixing	1.40
 run	numbers: decide, min, max	1.35
 run	numbers: sum of squares	1.30
 run	state monad	1.41
-run	utf8: any	1.25
-run	utf8: contains	1.30
+run	utf8: any	1.28
+run	utf8: contains	1.32
 run	utf8: foldl	1.28
