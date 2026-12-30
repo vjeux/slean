@@ -9,6 +9,7 @@ use crate::build::fetch::build_info_fetch;
 use crate::build::infos;
 use crate::build::job_m::Store;
 use crate::build::module_hash::ModuleHash;
+use crate::build::native_slean::Went;
 use crate::build::register::ensure_job_rs;
 use crate::build::{ahead, below};
 use crate::util::elog::parts;
@@ -2745,12 +2746,13 @@ fn rel_lean_file_of(m: &Obj, presetup: &Obj) -> lean_types::init::system::file_p
 /// compiles the module with `lean` (the weak then regular Lean arguments, the workspace's
 /// Lean path) and computes the new artifacts. With these, whether the module is made of what its trace says (spec 017 FR88): else it has no
 /// trace, and the next build makes it again. `would`: the module as it would have stayed, if it's only built to see whether it's that; where it isn't, that's a find
-/// (spec 043 FR34, [`crate::build::finds`]).
+/// (spec 043 FR34, [`crate::build::finds`]). `gone`: that there's nothing of the module any more ([`its_turn`]).
 fn build_lean_in(
     jm: &mut crate::build::job_m::JobM<'_>,
     m: &Obj,
     presetup: &Obj,
     would: Option<crate::build::kept::Would>,
+    gone: Option<crate::build::native_slean::Gone>,
 ) -> Result<(Obj, bool), crate::util::elog::Failed> {
     let dep_trace = jm.trace().clone();
     let trace_file = crate::config::module::trace_file(m.clone());
@@ -2765,6 +2767,8 @@ fn build_lean_in(
     // spec 031 FR150: whether its files import more than its source
     let beyond: Arc<std::sync::atomic::AtomicBool> = Arc::default();
     let imports_more = beyond.clone();
+    let gone = Arc::new(Mutex::new(gone));
+    let its = gone.clone();
     let body = Closure::from_fn(7, move |args| {
         let pkg_q = LOption::<Obj>::cast_ref(&args[1]).clone();
         let store = Store::cast_ref(&args[3]);
@@ -2791,26 +2795,35 @@ fn build_lean_in(
             let trace_file = crate::config::module::trace_file(m.clone());
             // spec 031 FR131: whether this module was built before, which is what says
             // whether a `.hash` name too long for the filesystem is an error.
-            let built_before = crate::build::native_slean::held(m).is_some()
-                || slean_init::system::init::system::io::path_exists(&trace_file);
+            let mut built_before = slean_init::system::init::system::io::path_exists(&trace_file);
             let last_find = crate::build::finds::last(&jm);
-            let given = made.as_ref().and_then(|making| {
-                let given = crate::build::kept::given(&mut jm, m, presetup, &largs);
-                if crate::build::kept::is_on() {
+            let given = made
+                .as_ref()
+                .and_then(|_| crate::build::kept::given(&mut jm, m, presetup, &largs));
+            if made.is_some() {
+                let mut gone = its.lock().unwrap_or_else(|e| e.into_inner());
+                if gone.is_none() {
+                    // (Lean code that has a module built by this function alone)
                     let trace = std::path::PathBuf::from(path_s(&trace_file));
-                    crate::build::native_slean::put_aside(&making.own, &trace);
+                    let clear = crate::build::module_misc::clear_old_artifacts;
+                    match jm.log.io(clear(m, &trace, |_: &str, _| false))? {
+                        Went::Gone(is) => *gone = Some(is),
+                        Went::Stays(_) => unreachable!("nothing keeps it"),
+                    }
                 }
-                given
-            });
-            jm.log
-                .io(crate::build::module_misc::clear_output_artifacts(m.clone()))?;
+                built_before |= gone.as_ref().is_some_and(|gone| gone.was_there);
+            } else {
+                jm.log
+                    .io(crate::build::module_misc::clear_output_artifacts(m.clone()))?;
+            }
             // (Now, and not before: a trace of stock Lake's says until here that the `.slean` isn't the module, spec 017 FR81.)
             crate::build::common::without_trace(&mut jm, &trace_file, |jm| {
-                jm.log
-                    .io(crate::build::module_misc::clear_output_hashes_of(
-                        m.clone(),
-                        built_before,
-                    ))?;
+                jm.log.io(match &made {
+                    Some(_) => crate::build::module_misc::clear_hash_files(m, built_before),
+                    None => {
+                        crate::build::module_misc::clear_output_hashes_of(m.clone(), built_before)
+                    }
+                })?;
                 let ws = field(jm.ctx, 1).clone();
                 let lean_path = crate::config::workspace::lean_path(&ws);
                 let lean = lean_types::init::system::file_path::FilePath::cast_ref(field(
@@ -2921,6 +2934,9 @@ fn build_lean_in(
     if built.is_ok() && beyond.load(std::sync::atomic::Ordering::SeqCst) {
         return Err(crate::build::beyond::ends(jm));
     }
+    if let (Err(_), Some(gone)) = (&built, &*gone.lock().unwrap_or_else(|e| e.into_inner())) {
+        gone.stays_gone(m);
+    }
     let is_refused = making.as_ref().is_some_and(|making| making.is_refused());
     let another = match built {
         Ok(_) => is_another.take(),
@@ -2946,7 +2962,7 @@ pub fn module_build_lean(
     state: Obj,
 ) -> Obj {
     let mut jm = crate::build::job_m::JobM::of(&fetch, pkg, stack, store, ctx, state);
-    let r = build_lean_in(&mut jm, &m, &presetup, None).map(|(arts, _)| arts);
+    let r = build_lean_in(&mut jm, &m, &presetup, None, None).map(|(arts, _)| arts);
     jm.finish(r)
 }
 
@@ -4029,15 +4045,65 @@ fn elab_fetch(
     }
 }
 
+/// What a module's turn to be built came to ([`its_turn`]).
+enum Turn {
+    /// Another build has made it since: these are its artifacts.
+    Taken(Obj),
+    /// It's built, and there's nothing of it any more.
+    Builds(
+        (PostCompile, Option<crate::build::kept::Would>),
+        Option<crate::build::native_slean::Gone>,
+    ),
+}
+
+/// spec 017 FR77: the module `m`, which is to be built by the plan `of`, gets its turn. That may be long after this build has asked for it, and another build may have made it since, of the
+/// same inputs: then it's asked for again, as by a build that begins now, and is up to date. Whoever took that one away, to make it once more, took it from the modules above it, which the
+/// other build is at. Any other version goes before this one is made.
+fn its_turn(
+    jm: &mut crate::build::job_m::JobM<'_>,
+    m: &Obj,
+    presetup: &Obj,
+    mut of: (PostCompile, Option<crate::build::kept::Would>),
+) -> Result<Turn, crate::util::elog::Failed> {
+    if !crate::build::native_slean::enabled() || jm.no_build() {
+        return Ok(Turn::Builds(of, None));
+    }
+    let trace = path_s(&crate::config::module::trace_file(m.clone()));
+    let trace = std::path::Path::new(&trace);
+    let inputs = crate::build::trace::fields(jm.trace()).3;
+    let mut asked = None;
+    loop {
+        // (one that was asked for already, and is out of date though it's of these inputs, a damaged one say, goes)
+        let is_new = |says: &str, place| {
+            asked != Some(place) && crate::build::common::inputs_of(says) == Some(inputs)
+        };
+        let went = crate::build::module_misc::clear_old_artifacts(m, trace, is_new);
+        asked = match jm.log.io(went)? {
+            Went::Gone(gone) => return Ok(Turn::Builds(of, Some(gone))),
+            Went::Stays(place) => Some(place),
+        };
+        let log = jm.log.snapshot();
+        of = match elab_fetch(jm, m, presetup)? {
+            (ElabPlan::Ready(arts), _) => return Ok(Turn::Taken(arts)),
+            (ElabPlan::Compile(post), would) => (post, would),
+        };
+        jm.log = crate::util::elog::Log::of(log);
+    }
+}
+
 /// Slow phase of `recBuildElabArts.fetchCore`: runs [`build_lean_in`] and its post-compile
 /// cache actions as a piece of work of slean's threads ([`crate::build::lake_workers::enqueue_lean_job`]).
 fn elab_run_compile(
     jm: &mut crate::build::job_m::JobM<'_>,
     m: &Obj,
     presetup: &Obj,
-    (post, would): (PostCompile, Option<crate::build::kept::Would>),
+    of: (PostCompile, Option<crate::build::kept::Would>),
 ) -> Result<Obj, crate::util::elog::Failed> {
-    let built = build_lean_in(jm, m, presetup, would)?;
+    let ((post, would), gone) = match its_turn(jm, m, presetup, of)? {
+        Turn::Taken(arts) => return Ok(arts),
+        Turn::Builds(of, gone) => (of, gone),
+    };
+    let built = build_lean_in(jm, m, presetup, would, gone)?;
     after_the_build(jm, m, presetup, post, built, None)
 }
 

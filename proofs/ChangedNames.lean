@@ -104,7 +104,7 @@ one that has changed since it was read.
 | the same: what was written down of one, if that's of the pack that this build's traces name | `ports/slean-lake/src/build/kept.rs` `Named::grown` | `cb7c46f3` |
 | the same, as one digest; `Asks.still`: a package's pack stands there by its content, so if it's another one the module runs | `ports/slean-lake/src/build/kept.rs` `Given::digest` | `7abe4436` |
 | `Asks.how`, `Asks.alone` and `Asks.comes`, handed to `again` | `ports/slean-lake/src/build/kept.rs` `asked_again` | `faa6b15c` |
-| `later`, of the pack that's put aside and the new one | `ports/slean-lake/src/build/kept.rs` `grown_since` | `d9d3a59c` |
+| `later`, of the copy of the last pack and the new one | `ports/slean-lake/src/build/kept.rs` `grown_since` | `d9d3a59c` |
 | the same, of one that comes out of Lake's artifact cache | `ports/slean-lake/src/build/kept.rs` `of_cached` | `b31ac347` |
 | which pack is the last that a build made that ended well | `ports/slean-lake/src/build/native_slean.rs` `last_made` | `80396a6a` |
 | what stands for the files that an importer sees | `ports/slean-lake/src/build/native_slean.rs` `seen` | `bd69e10a` |

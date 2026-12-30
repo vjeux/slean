@@ -246,6 +246,42 @@ pub(crate) fn clear_output_hashes_of(m: Obj, built_before: bool) -> Result<(), I
     )
 }
 
+/// The files removed that a build by stock Lake would have left of the module: [`clear_output_artifacts`] without the module's own `.slean`.
+pub(crate) fn clear_output_files(m: &Obj) -> Result<(), IoError> {
+    remove_all(&all_outputs(m))
+}
+
+/// What there is of the module `m` goes, but where its trace, which would be at `trace`, says something that `stays` takes ([`crate::build::native_slean::goes`]); else
+/// "failed to remove output artifacts: <error>".
+pub(crate) fn clear_old_artifacts(
+    m: &Obj,
+    trace: &std::path::Path,
+    stays: impl Fn(&str, slean_base::file::Place) -> bool,
+) -> Result<crate::build::native_slean::Went, IoError> {
+    let mut went = None;
+    let cleared = crate::build::native_slean::goes(m, trace, stays).map(|is| went = Some(is));
+    wrap(cleared, "failed to remove output artifacts").map(|()| went.expect("it went well"))
+}
+
+/// The outputs' `.hash` files removed, where they are files: what a pack says that's there by now is another build's (spec 017 FR77). (`built_before` as for [`clear_hashes_of`].)
+pub(crate) fn clear_hash_files(m: &Obj, built_before: bool) -> Result<(), IoError> {
+    use lean_types::init::system::file_path::FilePathApi as _;
+    let clear = |file: FilePath| {
+        let hash = crate::build::common::hash_file(&file);
+        let is_long = std::path::Path::new(hash.to_string().as_str())
+            .file_name()
+            .is_some_and(|name| name.len() > 255);
+        match is_long && !built_before {
+            true => Ok(()),
+            false => crate::util::io::remove_file_if_exists(&hash),
+        }
+    };
+    wrap(
+        all_outputs(m).into_iter().try_for_each(clear),
+        "failed to remove output hashes",
+    )
+}
+
 /// `Lake.Module.clearIROutputHashes`: the IR outputs' `.hash` files removed.
 #[lean_obj::lean_export("Lake.Module.clearIROutputHashes", io, boxed)]
 pub fn clear_ir_output_hashes(m: Obj) -> Result<(), IoError> {

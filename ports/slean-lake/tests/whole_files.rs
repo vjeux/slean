@@ -72,6 +72,71 @@ fn a_file_of_the_cache_is_never_there_in_part() {
     std::fs::remove_dir_all(&d).unwrap();
 }
 
+/// spec 017 FR77: a project's manifest is there with all that it says while it's written again, and one that's a link stays that: what it leads to is written. Red first: a `lake` that began
+/// beside another one found an empty manifest, "invalid JSON: unexpected end of input".
+#[test]
+fn a_manifest_is_never_there_in_part() {
+    init();
+    let d = std::env::temp_dir().join(format!("slean-lake-manifest-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(d.join("own")).unwrap();
+    let file = d.join("lake-manifest.json");
+    let save = |file: &Path| {
+        let none = LArray::<Obj>::new();
+        slean_lake::load::manifest::manifest_save_entries(&path(file), none).is_ok()
+    };
+    assert!(save(&file));
+    let said = std::fs::read(&file).unwrap();
+    assert!(said.ends_with(b"}\n"));
+    let going_on = AtomicBool::new(true);
+    std::thread::scope(|s| {
+        let reader = s.spawn(|| {
+            let mut looks = 0;
+            while going_on.load(Ordering::Relaxed) {
+                // (on Windows it can't be opened in the moment in which it's replaced)
+                if let Ok(is) = std::fs::read(&file) {
+                    assert_eq!(is, said, "a part of it");
+                    looks += 1;
+                }
+            }
+            looks
+        });
+        let writers = [(); 2].map(|()| s.spawn(|| (0..2000).all(|_| save(&file) || cfg!(windows))));
+        assert!(writers.map(|w| w.join().unwrap()).iter().all(|&ok| ok));
+        going_on.store(false, Ordering::Relaxed);
+        assert!(reader.join().unwrap() > 0);
+    });
+    #[cfg(unix)]
+    {
+        let (link, own) = (d.join("link.json"), d.join("own/lake-manifest.json"));
+        std::fs::write(&own, "").unwrap();
+        std::os::unix::fs::symlink(&own, &link).unwrap();
+        assert!(save(&link));
+        assert!(std::fs::symlink_metadata(&link).unwrap().is_symlink());
+        assert_eq!(std::fs::read(&own).unwrap(), said);
+        // (one that can be written, and nothing can be put beside it: as Lake does it. And one that can't be, though something can.)
+        use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
+        let may = |at: &Path, mode| {
+            std::fs::set_permissions(at, std::fs::Permissions::from_mode(mode)).unwrap()
+        };
+        std::fs::write(&own, "").unwrap();
+        let which = std::fs::metadata(&own).unwrap().ino();
+        may(&d.join("own"), 0o500);
+        // (nothing of that holds for the system's administrator)
+        if std::fs::write(d.join("own/x"), "").is_err() {
+            assert!(save(&own));
+            assert_eq!(std::fs::read(&own).unwrap(), said);
+            assert_eq!(std::fs::metadata(&own).unwrap().ino(), which);
+            may(&d.join("own"), 0o700);
+            may(&own, 0o400);
+            assert!(!save(&own));
+        }
+        may(&d.join("own"), 0o700);
+    }
+    assert!(!save(&d.join("no/lake-manifest.json")));
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
 /// spec 017 FR77: of two that write a cached file the first one's stays, as Lake's `writeFileIfNew` leaves it. A copy that
 /// fails leaves nothing, no part beside it either, and takes nothing away. A file that can't be made is an error in Lean's
 /// words and by its own name, and so is one that is there and can't be written.

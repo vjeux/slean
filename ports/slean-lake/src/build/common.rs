@@ -784,7 +784,7 @@ pub fn is_cacheable(status: u8) -> bool {
 
 // ----- File hashes.
 
-fn hash_file(file: &FilePath) -> FilePath {
+pub(crate) fn hash_file(file: &FilePath) -> FilePath {
     path(&format!("{}.hash", path_string(file)))
 }
 

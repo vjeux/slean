@@ -54,6 +54,24 @@ fn got(done: bool, taken: i32, waits: bool) -> Result<bool> {
     }
 }
 
+/// Whether the file has another name, too: one in a copy of its directory, say, that somebody has made of links.
+pub fn has_other_names(file: &File) -> Result<bool> {
+    #[cfg(unix)]
+    let names = std::os::unix::fs::MetadataExt::nlink(&file.metadata()?);
+    #[cfg(windows)]
+    let names = {
+        use windows_sys::Win32::Storage::FileSystem as fs;
+        let mut its = fs::BY_HANDLE_FILE_INFORMATION::default();
+        let file = std::os::windows::io::AsRawHandle::as_raw_handle(file);
+        // SAFETY: a request to the system about a file that's open while this borrows it, which writes into the numbers that it's given.
+        if unsafe { fs::GetFileInformationByHandle(file, &mut its) } == 0 {
+            return Err(Error::last_os_error());
+        }
+        its.nNumberOfLinks
+    };
+    Ok(names > 1)
+}
+
 /// `from` gets the name `to`, as by std's `rename`: a file or a link in the place of the one that has it, or a directory where there's none, or an empty one. That's one step: whoever looks
 /// finds the one or the other, whole.
 ///
@@ -195,6 +213,23 @@ mod tests {
                 .for_each(|name| std::fs::remove_file(at(name)).unwrap());
         }
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// spec 017 FR77: a file says whether somebody else has it by another name.
+    #[test]
+    fn a_file_says_whether_it_has_another_name() {
+        let path = std::env::temp_dir().join(format!("slean-os-names-{}", std::process::id()));
+        let other = path.with_extension("other");
+        let _ = std::fs::remove_file(&other);
+        std::fs::write(&path, "one").unwrap();
+        // (opened anew each time: a disk may keep an open file's name after it was removed)
+        let is = |name: &Path| has_other_names(&File::open(name).unwrap()).unwrap();
+        assert!(!is(&path));
+        std::fs::hard_link(&path, &other).unwrap();
+        assert!(is(&path) && is(&other));
+        std::fs::remove_file(&path).unwrap();
+        assert!(!is(&other));
+        std::fs::remove_file(other).unwrap();
     }
 
     /// spec 006 FR20, spec 017 FR60: a lock on a file is one opening's alone, or many's that share it, and goes with the file; and what's in the file everybody reads and writes meanwhile, by any

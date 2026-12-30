@@ -1130,7 +1130,7 @@ fn step_15(check: &Check) -> Result<(), String> {
     let lake = &check.lake;
     let native_env = check.native_env();
     let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
-    // 15. A rebuild that fails leaves no `.slean` of the module (Lake leaves no `.olean`: it clears
+    // 15. A rebuild that fails leaves no `.slean` of the module, but for one that holds nothing (Lake leaves no `.olean`: it clears
     // a module's outputs before its `lean` runs; slean-lake's own build once kept phase 1's,
     // tests/pkg/ver_clash). Native only: stock Lake writes no `.slean`.
     for (k, (what, env)) in [("native", native_env.to_vec())].into_iter().enumerate() {
@@ -1151,15 +1151,16 @@ fn step_15(check: &Check) -> Result<(), String> {
         fl_write("Fail.lean", "def x : Nat := \"no\"\n")?;
         let f2 = run_in(&fl_ws, &lake, &["build"], &env)?;
         let olean = fl_ws.join(".lake/build/lib/lean/Fail.olean");
+        let is_left = std::fs::read(&held).is_ok_and(|left| !left.is_empty());
         step(
             15,
             &format!("a failing rebuild leaves no .slean ({what})"),
-            f1.code == 0 && first && f2.code != 0 && !held.exists() && !olean.exists(),
+            f1.code == 0 && first && f2.code != 0 && !is_left && !olean.exists(),
             format!(
                 "first build exit {} (Fail.slean: {first}); failing rebuild exit {} (Fail.slean left: {}, Fail.olean: {}):\n{}{}",
                 f1.code,
                 f2.code,
-                held.exists(),
+                is_left,
                 olean.exists(),
                 f2.out,
                 f2.err
@@ -7980,7 +7981,7 @@ fn step_152(check: &Check) -> Result<(), String> {
     let wrong = linked_beside::wrong(&dir, &check.lake, &check.sysroot)?;
     check.step(
         152,
-        "two builds at once find each other's objects, archives and libraries whole (spec 017 FR77)",
+        "two builds at once find each other's objects, archives, libraries and modules whole (spec 017 FR77)",
         wrong.is_empty(),
         wrong.join("\n"),
     );

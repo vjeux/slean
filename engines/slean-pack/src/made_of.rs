@@ -6,6 +6,7 @@ use crate::form::behind;
 use crate::raw::Key;
 use slean_base::file::FileId;
 use slean_base::hash::Digest;
+use slean_base::part::Part;
 use slean_base::record::Record;
 use std::path::{Path, PathBuf};
 
@@ -153,13 +154,16 @@ pub fn read(made: &Path) -> std::io::Result<MadeOf> {
 /// in its place at once.
 const LEFT: std::time::Duration = std::time::Duration::from_secs(3600);
 
-/// Whether `name` is one that a pack has only while it's made.
+/// Whether `name` is one that a module's file has only while it's made: its pack, a copy of one (`X.slean.last`, spec 043 FR34), or its setup file.
 pub fn is_in_the_making(name: &str) -> bool {
-    slean_base::replace::is_for(name)
-        .is_some_and(|file| slean_base::part::Part::Slean.is(file.as_ref()))
+    let is_a = |file: &str, part: Part| part.is(file.as_ref());
+    slean_base::replace::is_for(name).is_some_and(|file| {
+        let pack = file.strip_suffix(".last").unwrap_or(file);
+        is_a(pack, Part::Slean) || is_a(file, Part::Setup) || is_a(file, Part::IrSetup)
+    })
 }
 
-/// Removes what builds that were stopped have left of packs in the making in the directory `dir`.
+/// Removes what builds that were stopped have left of modules' files in the making in the directory `dir`.
 pub fn clear(dir: &Path) {
     for file in std::fs::read_dir(dir).into_iter().flatten().flatten() {
         let old = || {
@@ -202,9 +206,15 @@ mod tests {
     fn what_a_stopped_build_left_goes_and_nothing_else() {
         let dir = std::env::temp_dir().join(format!("slean-made-of-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let made = slean_base::replace::beside(&dir.join("M.slean"));
-        let left = [made];
-        let stay = ["M.slean", "M.part", "M.olean.0123456789abcdef.part"];
+        let left = ["M.slean", "M.slean.last", "M.setup.json", "M.irsetup.json"];
+        let left = left.map(|name| slean_base::replace::beside(&dir.join(name)));
+        let stay = [
+            "M.slean",
+            "M.slean.last",
+            "M.setup.json",
+            "M.part",
+            "M.olean.0123456789abcdef.part",
+        ];
         let stay = stay.map(|name| dir.join(name));
         for file in left.iter().chain(&stay) {
             std::fs::write(file, "").unwrap();

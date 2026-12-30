@@ -741,7 +741,12 @@ pub(crate) fn write_setup(
         true => LString::new(&slean_base::made::signed(text.as_str())),
         false => text,
     };
-    slean_init::system::init::system::io::write_file(file, &text).map(|_| text)
+    // (what a build that was stopped just then has left goes with an hour, as a pack's does)
+    let at = file.to_string();
+    if let Some(dir) = std::path::Path::new(at.as_str()).parent() {
+        super::native_slean::clear_once(dir);
+    }
+    crate::util::io::write_text(file, &text).map(|()| text)
 }
 
 /// `Lake.compileLeanModule leanFile relLeanFile setup setupFile arts leanArgs leanPath lean`:
@@ -804,16 +809,15 @@ pub(crate) fn compile_lean_module_at(
         let native = matches!(art(1), Some(_) if crate::build::native_slean::enabled());
         match art(1) {
             Some(o) if native => {
-                for f in crate::build::native_slean::left_of_before(
+                let left = crate::build::native_slean::left_of_before(
                     &o,
                     &setup_file,
                     &slean_base::part::Part::LEVELS,
-                ) {
-                    // spec 031 FR117: a part's hash its module's pack holds (spec 017 FR60)
-                    // is cleared there.
-                    if slean_pack::lake_traces::clear(&f) {
-                        continue;
-                    }
+                );
+                // spec 017 FR77: the setup file is replaced as a whole, since the `lean` of another build may be about to read it; and what a pack says that's
+                // there by now is another build's.
+                let setup = std::path::PathBuf::from(s(&setup_file));
+                for f in left.into_iter().filter(|f| *f != setup) {
                     crate::plan::obs::mutate("remove", std::path::Path::new(&f));
                     let _ = std::fs::remove_file(f);
                 }

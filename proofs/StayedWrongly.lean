@@ -55,7 +55,7 @@ find is out of date (`isOut`), and none stays by what such a run asked (`goes`).
 | `At.stayed`, once a module stays | `engines/slean-pack/src/lake_traces.rs` `put_trace` | `ea6d36f0` |
 | the same, as it's written | `engines/slean-pack/src/grown.rs` `Kept::once_it_stayed` | `32ea6f65` |
 | the same, as it's read | `engines/slean-pack/src/grown.rs` `Kept::stayed_of` | `cbe12046` |
-| the same, in an entry of the artifact cache | `ports/slean-lake/src/config/cache.rs` `write_entry` | `7b05fecc` |
+| the same, in an entry of the artifact cache | `ports/slean-lake/src/config/cache.rs` `write_entry` | `8a610c64` |
 | the same, as it's read there | `ports/slean-lake/src/config/cache.rs` `had_stayed` | `3ee46b93` |
 | `pass`, once more behind a find; `Pass`, those before the last one | `ports/slean-lake/src/build/run.rs` `until_nothing_is_found` | `584da7d4` |
 | `Pass.ms`: a pass isn't done with a module of which it has found an import | `ports/slean-lake/src/build/beyond.rs` `finds` | `ebacb5f2` |
