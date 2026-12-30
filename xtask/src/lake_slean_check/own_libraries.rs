@@ -1,7 +1,7 @@
 //! Step 112 (spec 044 FR43): modules that load a native library while they are elaborated, by turns one of
 //! two that define the same function, in a build that runs many modules in one process; modules that
 //! load none, for which there is no such function (with another's, one proved `False`); Lake's own
-//! code loading one while modules run; and the files that one `verify-batch` and one REPL server
+//! code loading one while modules run; and the files that one `slean check` and one REPL server
 //! check.
 
 use slean_oracle::toolchain::users_command;
@@ -209,7 +209,7 @@ theorem big : which 0 ≥ 1000 := by native_decide
 theorem wrong : False := absurd big (by decide)
 ";
 
-/// The same with many files that one `verify-batch` checks, and one REPL server: the first finds its
+/// The same with many files that one `slean check` has, and one REPL server: the first finds its
 /// library's function, and no other does.
 fn for_many_wrong(dir: &Path, lean: &Path) -> Result<Vec<String>, String> {
     use std::io::Write as _;
@@ -250,10 +250,10 @@ fn for_many_wrong(dir: &Path, lean: &Path) -> Result<Vec<String>, String> {
     };
     let line = |code: &String| serde_json::json!({"id": 0, "code": code}).to_string() + "\n";
     let mut batch = users_command(lean);
-    batch.args(["verify-batch", "-", "--jobs", "1"]);
+    batch.args(["check", "-", "--jobs", "1"]);
     let said = run(batch, files.iter().map(line).collect())?;
     for i in 0..files.len() {
-        look("verify-batch", i, said.lines().nth(i).unwrap_or_default());
+        look("check", i, said.lines().nth(i).unwrap_or_default());
     }
     let socket = dir.join("repl.sock");
     let mut server = users_command(lean);

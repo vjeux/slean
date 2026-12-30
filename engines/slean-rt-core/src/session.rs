@@ -34,7 +34,7 @@ pub const GLOBAL_CELL: u8 = 0x01;
 static ENABLED: AtomicBool = AtomicBool::new(false);
 /// Whether the tasks created while a session is bound carry it ([`task_created`]): in a process
 /// that runs sessions ([`enable`]), and in one that bound a session to a thread without running
-/// sessions ([`Session::run`]: spec 033 FR7, verify-batch's files, each interrupted alone with
+/// sessions ([`Session::run`]: spec 033 FR7, `slean check`'s files, each interrupted alone with
 /// its tasks).
 static CARRY: AtomicBool = AtomicBool::new(false);
 /// Whether cells created now are global (from [`enable`] to [`freeze`]).

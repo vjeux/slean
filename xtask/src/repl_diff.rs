@@ -454,7 +454,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         "header",
     ];
     let a = crate::util::Args::parse(args, &with_values)?;
-    a.check(&[&with_values[..], &["verify-batch", "candidate-only"]].concat())?;
+    a.check(&[&with_values[..], &["candidate-only"]].concat())?;
     let out = a
         .value("out")
         .map(PathBuf::from)

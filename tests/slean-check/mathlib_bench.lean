@@ -1,6 +1,6 @@
 import Mathlib
 
--- spec 033: the Mathlib benchmark of `slean verify-batch` (`cargo xtask verify-batch bench --mathlib <checkout>`).
+-- spec 033: the Mathlib benchmark of `slean check` (`cargo xtask slean-check bench --mathlib <checkout>`).
 -- Four holes, each solved by at least one of the seven candidates.
 
 theorem bench_sq_ineq (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : 2 * a * b ≤ a ^ 2 + b ^ 2 := by

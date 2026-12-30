@@ -548,7 +548,7 @@ const QUESTIONS: &[Question] = &[
         owner: &[
             "engines/slean-base/src/json.rs",
             "engines/slean-driver/src/lake_worker.rs",
-            "engines/slean-driver/src/verify_batch.rs",
+            "engines/slean-driver/src/check.rs",
             "engines/slean-install",
             "engines/slean-olean/src/leantar",
             "engines/slean-pack/src/cdn/mod.rs",

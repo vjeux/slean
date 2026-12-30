@@ -403,7 +403,7 @@ pub(crate) const TABLE: Table = &[
     ),
     ("proof-cache-check", Full(Lake, 4, Cycle)),
     ("errors-alone --toolchain {toolchain}", Full(Lake, 1, Cycle)),
-    ("verify-batch test --slean {lean}", Full(Lake, 1, Cycle)),
+    ("slean-check test --slean {lean}", Full(Lake, 1, Cycle)),
     ("repl diff --repl {repl}", Full(Lake, 3, Release)),
     // slean's own code. The sources first: they are quick, need no build, and what they find is mostly a line. (`pre-push` asks these of
     // each author's commits, `other-systems` where a line can be right on one system alone; two that pass by themselves can fail together.)
@@ -653,15 +653,15 @@ const ASKED_FOR: &[(&str, &str)] = &[
         "oracle soundness-corpus",
         " names_past_every_array.lean: INTERNAL PANIC: out of memory",
     ),
-    // Both once more where all files are one batch of `verify-batch --strict` (spec 040 FR124): the process that has the file ends, and
+    // Both once more where all files are one batch of `slean check --strict` (spec 040 FR124): the process that has the file ends, and
     // what the batch says of each file is compared.
     (
         "oracle soundness-corpus",
-        " verify-batch --worker - --forbid-axioms --kernel-replay: INTERNAL PANIC: Nat.shiftl exponent is too big",
+        " check --worker - --forbid-axioms --kernel-replay: INTERNAL PANIC: Nat.shiftl exponent is too big",
     ),
     (
         "oracle soundness-corpus",
-        " verify-batch --worker - --forbid-axioms --kernel-replay: INTERNAL PANIC: out of memory",
+        " check --worker - --forbid-axioms --kernel-replay: INTERNAL PANIC: out of memory",
     ),
     // The recursion without an end that issue_44_frames_past_a_page.lean has its own `lean` run.
     ("oracle soundness-corpus", "/Boom.lean: stack overflow: "),
@@ -740,8 +740,8 @@ const ASKED_FOR: &[(&str, &str)] = &[
     ("stale-code-check", "/bin/repl: ended by a signal"),
     // The file that brings its worker down, which the others don't notice.
     (
-        "verify-batch test",
-        " verify-batch --worker -: stack overflow: ",
+        "slean-check test",
+        " check --worker -: stack overflow: ",
     ),
 ];
 

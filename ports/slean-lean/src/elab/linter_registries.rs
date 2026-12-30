@@ -1,6 +1,6 @@
 //! spec 011 FR32: the linter registries' entries tagged with the module whose initializers
 //! registered them. `lintersRef`, `moduleLintersRef` and `statefulLintersRef` are process-wide:
-//! a process that imports several closures (the REPL, verify-batch, persistent lake workers) runs
+//! a process that imports several closures (the REPL, `slean check`, persistent lake workers) runs
 //! each module's `initialize addLinter …` once, and a later file importing another closure would
 //! run the earlier closure's linters (perf-daemon's workers failed tests/pkg/stateful_linter). Each
 //! entry is tagged with [`initializing_module`] as it is registered (index-aligned tags, kept here

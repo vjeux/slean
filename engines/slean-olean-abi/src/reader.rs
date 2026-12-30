@@ -509,7 +509,7 @@ static SHARING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::n
 /// Whether the import that comes is likely this process's only one ([`expect_one_import`]).
 static ONE_IMPORT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// spec 011 FR32: this process imports again and again (the REPL, verify-batch's worker, a lake
+/// spec 011 FR32: this process imports again and again (the REPL, `slean check`'s worker, a lake
 /// worker), and calls this before its first import.
 pub fn share_regions() {
     SHARING.store(true, std::sync::atomic::Ordering::Relaxed);

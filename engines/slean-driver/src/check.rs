@@ -1,4 +1,4 @@
-//! `slean verify-batch`: many independent Lean files checked at once, each as `lean <file>` checks
+//! `slean check`: many independent Lean files checked at once, each as `lean <file>` checks
 //! it (spec 033).
 //!
 //! Each file has a worker process of its own (`--worker`), so that nothing one file's code does
@@ -20,8 +20,8 @@ use std::io::{BufRead, Write};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::time::Instant;
 
-const USAGE: &str = "usage: slean verify-batch [IN.jsonl | -] [--out OUT.jsonl] [--jobs N] [--timeout-ms T]
-                          [--forbid-axioms] [--kernel-replay] [--strict] [--memory-limit-mb M]
+const USAGE: &str = "usage: slean check [IN.jsonl | -] [--out OUT.jsonl] [--jobs N] [--timeout-ms T]
+                   [--forbid-axioms] [--kernel-replay] [--strict] [--memory-limit-mb M]
 
 Checks many independent Lean files, each in a process of its own, so that its answer is the one it
 gets alone. Input: one JSON object per line, {\"id\": ..., \"code\": \"<a Lean file>\"} or {\"id\": ..., \"path\": \"<file>\"}. Output: one
@@ -110,7 +110,7 @@ fn watch_deadline(timeout: std::time::Duration) {
             }
         }
     };
-    let _ = desks::outside("verify-batch-deadline", "a file's clock", watch);
+    let _ = desks::outside("check-deadline", "a file's clock", watch);
 }
 
 /// How often a worker's memory is read against `--memory-limit-mb`.
@@ -123,12 +123,12 @@ pub(crate) fn own_kb(pid: u32) -> Option<u64> {
     slean_base::mem::held_by(pid).map(|h| h.own >> 10)
 }
 
-/// `slean verify-batch <args>`; returns the exit code.
+/// `slean check <args>`; returns the exit code.
 pub fn main(args: &[String]) -> i32 {
     match run(args) {
         Ok(code) => code,
         Err(e) => {
-            eprintln!("slean verify-batch: {e}");
+            eprintln!("slean check: {e}");
             2
         }
     }
@@ -215,7 +215,7 @@ fn run(args: &[String]) -> Result<i32, String> {
         let ok = results.iter().filter(|r| r["ok"] == true).count();
         let secs = started.elapsed().as_secs_f64();
         eprintln!(
-            "slean verify-batch: {n} files, {ok} ok, {} header group(s), {} worker(s), {secs:.2} s \
+            "slean check: {n} files, {ok} ok, {} header group(s), {} worker(s), {secs:.2} s \
              ({:.1} files/s)",
             groups.len(),
             WORKERS.load(Ordering::Relaxed),
@@ -380,7 +380,7 @@ impl Drop for Place<'_> {
     }
 }
 
-/// Checks a file in a process of its own (`slean verify-batch --worker`), so that one that brings its process
+/// Checks a file in a process of its own (`slean check --worker`), so that one that brings its process
 /// down (a stack overflow, an abort) takes no other file with it. A file its worker died on is run once
 /// more, in another; when that one dies too, it fails with "the checker crashed" (spec 033 FR6). With a
 /// wall-clock limit, a file running past it fails as a timeout (FR7).
@@ -485,7 +485,7 @@ fn run_worker(
     WORKERS.fetch_add(1, Ordering::Relaxed);
     let mut worker = std::process::Command::new(exe);
     worker
-        .args([crate::COMMAND, "verify-batch", "--worker", "-"])
+        .args([crate::COMMAND, "check", "--worker", "-"])
         .args(
             timeout
                 .map(|t| ["--timeout-ms".to_string(), t.as_millis().to_string()])
@@ -506,7 +506,7 @@ fn run_worker(
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped());
     let mut child =
-        slean_base::starts::spawn(&mut worker).map_err(|e| format!("verify-batch worker: {e}"))?;
+        slean_base::starts::spawn(&mut worker).map_err(|e| format!("slean check's worker: {e}"))?;
     let nonce = fresh_nonce();
     let mut input = json!({"nonce": nonce}).to_string();
     input.push('\n');
@@ -517,16 +517,16 @@ fn run_worker(
     let stdout = child.stdout.take().ok_or("worker stdout")?;
     let (tx, rx) = std::sync::mpsc::channel::<String>();
     const WORKERS_PIPE: &str = "a worker's pipe";
-    let threads = desks::outside("verify-batch-in", WORKERS_PIPE, move || {
+    let threads = desks::outside("check-in", WORKERS_PIPE, move || {
         stdin.write_all(input.as_bytes())
     })
     .and_then(|writer| {
-        let stderr_reader = desks::outside("verify-batch-err", WORKERS_PIPE, move || {
+        let stderr_reader = desks::outside("check-err", WORKERS_PIPE, move || {
             let mut s = String::new();
             let _ = stderr_pipe.read_to_string(&mut s);
             s
         })?;
-        let stdout_reader = desks::outside("verify-batch-out", WORKERS_PIPE, move || {
+        let stdout_reader = desks::outside("check-out", WORKERS_PIPE, move || {
             for line in std::io::BufReader::new(stdout).lines() {
                 let Ok(line) = line else { break };
                 if tx.send(line).is_err() {

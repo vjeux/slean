@@ -42,7 +42,7 @@ windows-sys = { workspace = true, features = [
 ] }
 [dev-dependencies]
 slean-test-env = { path = "../slean-test-env" }
-# (with `preserve_order`, as `slean verify-batch` has it switched on in slean's one binary)
+# (with `preserve_order`, as `slean check` has it switched on in slean's one binary)
 serde_json = { workspace = true, features = ["preserve_order"] }
 [features]
 # slean-leantar

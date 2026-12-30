@@ -29,7 +29,7 @@ mod worker_decline;
 /// The REPL's input parsing (spec 034 FR1), for slean-fuzz's adversarial suites (spec 003 FR18).
 pub use repl::{Input, get_lines_parts, parse};
 mod tools;
-mod verify_batch;
+mod check;
 
 use slean_base::toolchain::Toolchain;
 use std::io::Write;
@@ -112,7 +112,7 @@ fn started_as_repl(args: &[std::ffi::OsString]) -> bool {
         .is_some_and(|p| slean_rt::io::tool_named(p, &["repl"]).is_some())
 }
 
-/// spec 004 FR26: the first argument of a process that slean starts for one of its own commands (`repl`'s and `verify-batch`'s workers), before the
+/// spec 004 FR26: the first argument of a process that slean starts for one of its own commands (`repl`'s and `check`'s workers), before the
 /// command, which no file's name is taken for then ([`names_a_file`]).
 pub(crate) const COMMAND: &str = "--slean-command";
 
@@ -296,12 +296,12 @@ fn run() -> i32 {
             return repl::main(&rest);
         }
         // Many independent files checked in one warm process per header (spec 033).
-        Some("verify-batch") => {
+        Some("check") => {
             let rest: Vec<String> = args[2..]
                 .iter()
                 .map(|a| a.to_string_lossy().into_owned())
                 .collect();
-            return verify_batch::main(&rest);
+            return check::main(&rest);
         }
         Some("--slean-library-objects") => {
             // spec 035 FR50 (`cargo xtask slean`): `--slean-library-objects DIR THERE SEARCH`, the objects in DIR of what
@@ -480,7 +480,7 @@ mod command_name_tests {
             named("/t/bin/lean", "repl"),
             named("/t/bin/slean", "repl"),
             named("lean", "gc"),
-            named("lean", "verify-batch"),
+            named("lean", "check"),
             super::names_a_file("lean".as_ref(), "--slean-version"),
         ];
         std::fs::remove_dir_all(&dir).unwrap();

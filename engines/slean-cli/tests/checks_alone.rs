@@ -1,5 +1,5 @@
 //! What a check of many files or commands answers for one of them depends on that one alone
-//! (`verify-batch`, spec 033 FR2; `repl`, spec 034 FR13 and FR15), and covers everything it declares
+//! (`slean check`, spec 033 FR2; `repl`, spec 034 FR13 and FR15), and covers everything it declares
 //! (spec 033 FR12). On slean's toolchain.
 
 use serde_json::{Value, json};
@@ -49,15 +49,15 @@ impl Drop for Server {
     }
 }
 
-/// The answers of `verify-batch --strict` with `options` to `files` (name and text), in order.
+/// The answers of `slean check --strict` with `options` to `files` (name and text), in order.
 fn verify(toolchain: &Path, files: &[(String, String)], options: &[&str]) -> Vec<Value> {
     answers(toolchain, files, &[&["--strict"], options].concat())
 }
 
-/// Those of `verify-batch` with `options`.
+/// Those of `slean check` with `options`.
 fn answers(toolchain: &Path, files: &[(String, String)], options: &[&str]) -> Vec<Value> {
     let mut child = slean_tool(toolchain, "lean")
-        .arg("verify-batch")
+        .arg("check")
         .args(options)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -1203,7 +1203,7 @@ fn what_is_no_command_is_a_file_s_name() {
     }
 }
 
-/// spec 004 FR26: with files called `repl` and `verify-batch` in the directory, which `lean repl` and `lean verify-batch` compile, the processes that slean
+/// spec 004 FR26: with files called `repl` and `check` in the directory, which `lean repl` and `lean check` compile, the processes that slean
 /// starts for these commands are still theirs: the REPL answers, by itself and through a server, and so does a batch.
 #[cfg(unix)]
 #[test]
@@ -1212,7 +1212,7 @@ fn files_called_as_commands_are_in_no_workers_way() {
         return;
     };
     let dir = Dir::new("called-as-commands");
-    for name in ["repl", "verify-batch"] {
+    for name in ["repl", "check"] {
         let text = format!("#eval \"the file {name}\"\n");
         std::fs::write(dir.0.join(name), text).unwrap();
         let mut lean = slean_tool(&toolchain, "lean");
@@ -1245,14 +1245,14 @@ fn files_called_as_commands_are_in_no_workers_way() {
     assert_eq!(served.ask(define), json!({"env": 0}));
     assert_eq!(served.end().0, Some(0));
 
-    // (`slean verify-batch`: `lean`'s would be the file)
+    // (`slean check`: `lean`'s would be the file)
     let batch = dir.0.join("batch.jsonl");
     let file = json!({"id": "a", "code": "theorem t : 1 + 1 = 2 := rfl"});
     std::fs::write(&batch, format!("{file}\n")).unwrap();
     let mut slean = slean_tool(&toolchain, "lean");
     std::os::unix::process::CommandExt::arg0(&mut slean, "slean");
     let out = slean
-        .args(["verify-batch", batch.to_str().unwrap()])
+        .args(["check", batch.to_str().unwrap()])
         .current_dir(&dir.0)
         .output()
         .unwrap();

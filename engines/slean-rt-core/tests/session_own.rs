@@ -800,7 +800,7 @@ fn what_a_task_sets_of_its_thread_stays_in_its_session() {
     );
 }
 
-/// spec 044 FR8: a run that has its process to itself, as a file of `verify-batch` has, gives it the priority that it asks for, as stock Lean's `lean` does: the
+/// spec 044 FR8: a run that has its process to itself, as a file of `slean check` has, gives it the priority that it asks for, as stock Lean's `lean` does: the
 /// system's own, which others see. (It was told so, and the system wasn't.)
 #[cfg(unix)]
 #[test]

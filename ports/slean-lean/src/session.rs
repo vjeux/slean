@@ -1,7 +1,7 @@
 //! One elaboration session per thread (spec 006 FR13, DEC-9): the state a file's elaboration keeps
 //! on its thread between calls, in one struct behind one thread-local. [`ElabSession::run`] runs
 //! its closure as a session and resets that state when the closure returns or unwinds, so a
-//! process that elaborates many files on one thread (verify-batch's workers, a persistent worker
+//! process that elaborates many files on one thread (`slean check`'s workers, a persistent worker
 //! serving files one after another) starts each file clean, and gives back the memory the last
 //! file's memos held.
 //!

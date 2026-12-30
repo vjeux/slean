@@ -149,6 +149,7 @@ mod shared_lib;
 mod skip_cases;
 mod skip_plans;
 mod skip_replay;
+mod slean_check;
 mod slean_format;
 mod small_modules;
 mod soundness_corpus;
@@ -172,7 +173,6 @@ mod undone;
 mod unsafe_report;
 mod upstream_audit;
 mod util;
-mod verify_batch;
 mod whole_library;
 mod whole_mathlib;
 mod win_dll;
@@ -286,7 +286,7 @@ fn usage() -> String {
         elab_smoke::USAGE,
         specs::USAGE,
         sync_engines::USAGE,
-        verify_batch::USAGE,
+        slean_check::USAGE,
         repl_diff::USAGE,
         abi_gen::USAGE,
         kbench::USAGE,
@@ -584,7 +584,7 @@ fn main() {
         Some("elab-smoke") => elab_smoke::run_cmd(args),
         Some("spec-check") => specs::run(args),
         Some("sync-engines") => sync_engines::run(args),
-        Some("verify-batch") => verify_batch::run_cmd(args),
+        Some("slean-check") => slean_check::run_cmd(args),
         Some("repl") => repl_diff::run_cmd(args),
         Some("abi-gen") => abi_gen::run(args),
         Some("abi-verify") => lean_export::verify_cmd(args),

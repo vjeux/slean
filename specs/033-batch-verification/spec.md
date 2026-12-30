@@ -6,12 +6,12 @@
 
 ## Intent
 
-Reinforcement learning on proofs checks thousands of independent small files: the same header, usually `import Mathlib`, and one theorem with a candidate proof. Checking each file with its own `lean` process imports the header every time (gigabytes with Mathlib) and keeps one multi-GB process per parallel job. The Kimina Lean Server (arXiv:2504.21230) keeps REPL processes whose imports match a request's header. `slean verify-batch` goes further: one process per header imports it once and elaborates every file's commands on the imported environment in parallel, all files sharing it by reference. A file's verdict is the one `lean <file>` gives. The code is `engines/slean-driver/src/verify_batch.rs` and `cargo xtask verify-batch`.
+Reinforcement learning on proofs checks thousands of independent small files: the same header, usually `import Mathlib`, and one theorem with a candidate proof. Checking each file with its own `lean` process imports the header every time (gigabytes with Mathlib) and keeps one multi-GB process per parallel job. The Kimina Lean Server (arXiv:2504.21230) keeps REPL processes whose imports match a request's header. `slean check` goes further: one process per header imports it once and elaborates every file's commands on the imported environment in parallel, all files sharing it by reference. A file's verdict is the one `lean <file>` gives. The code is `engines/slean-driver/src/check.rs` and `cargo xtask slean-check`.
 
 ## Requirements
 
-- **FR1 — Command.** `slean verify-batch [IN | -] [--out OUT] [--jobs N] [--timeout-ms T] [--forbid-axioms] [--kernel-replay] [--strict] [--memory-limit-mb M]` MUST read one JSON object per line, `{id, code}` or `{id, path}`, and write one JSON line per input, in input order: `{id, ok, errors, sorry, declarations, axioms, messages, elapsedMs}`, `declarations` the names of what the file declared (FR12). `messages` are `{severity, line, column, text}`, lines counted in the whole file. A summary goes to stderr.
-- **FR2 — A process a file.** Each file MUST be checked in a worker process of its own (a child `slean verify-batch --worker`, FR6), which imports the file's header, read by Lean's parser, as `lean` does (`Lean.Elab.processHeaderCore`) and ends with the file, the only one it is ever given: its answer MUST be the one it gets alone, whatever the batch's other files do, in any order and with any number of jobs (DEC-3). Up to `--jobs` workers (default: the machine's parallelism) run at a time, and no more than fit in the memory that was free at the start: a file is taken to need what the import of its header took when a worker first measured it, half of that again and 512 MiB (with `--memory-limit-mb`, that limit in place of those two), and the first file of a header starts alone (Mathlib's import from a pack is about 4.5 GB of a process's own memory).
+- **FR1 — Command.** `slean check [IN | -] [--out OUT] [--jobs N] [--timeout-ms T] [--forbid-axioms] [--kernel-replay] [--strict] [--memory-limit-mb M]` MUST read one JSON object per line, `{id, code}` or `{id, path}`, and write one JSON line per input, in input order: `{id, ok, errors, sorry, declarations, axioms, messages, elapsedMs}`, `declarations` the names of what the file declared (FR12). `messages` are `{severity, line, column, text}`, lines counted in the whole file. A summary goes to stderr.
+- **FR2 — A process a file.** Each file MUST be checked in a worker process of its own (a child `slean check --worker`, FR6), which imports the file's header, read by Lean's parser, as `lean` does (`Lean.Elab.processHeaderCore`) and ends with the file, the only one it is ever given: its answer MUST be the one it gets alone, whatever the batch's other files do, in any order and with any number of jobs (DEC-3). Up to `--jobs` workers (default: the machine's parallelism) run at a time, and no more than fit in the memory that was free at the start: a file is taken to need what the import of its header took when a worker first measured it, half of that again and 512 MiB (with `--memory-limit-mb`, that limit in place of those two), and the first file of a header starts alone (Mathlib's import from a pack is about 4.5 GB of a process's own memory).
 - **FR3 — Elaboration.** Each file's commands MUST be elaborated on its header's environment by `Lean.Elab.process`, the command loop `lean` runs after the header, with the options `lean` runs a file with (`internal.cmdlineSnapshots` and `Elab.async` on).
 - **FR4 — Verdict.** `errors` MUST count the file's error messages, `sorry` MUST say whether a "declaration uses `sorry`" warning was logged, and `ok` MUST mean neither. A header that fails to import MUST fail its file with the import's error.
 - **FR5 — Agreement.** For every file of the end-to-end batch and of the Mathlib benchmark, the verdict (an error, a `sorry`, `ok`) MUST equal the reference Lean's on the file.
@@ -27,17 +27,17 @@ Reinforcement learning on proofs checks thousands of independent small files: th
 
 | Req | Verification | Level |
 |---|---|---|
-| FR1 | `xtask verify-batch` | integration |
-| FR2 | slean-driver `files_that_import_the_same_have_one_key`; `a_file_of_a_batch_answers_as_it_does_alone`; `xtask verify-batch` (its headers check: a comment on the line of a header's first word; its inits check: after a file importing Decl, whose initialize pushes to the IO.Ref Base's makes, a file importing only Base finds it empty) | unit, integration |
-| FR3 | `xtask verify-batch` | integration |
-| FR4 | `xtask verify-batch` | integration |
-| FR5 | `xtask verify-batch` | integration, corpus |
-| FR6 | `xtask verify-batch`; `a_file_cannot_read_how_answers_are_marked` | integration |
-| FR7 | `xtask verify-batch`; `a_file_stopped_halfway_changes_no_other` | integration |
-| FR8 | `xtask verify-batch` | integration |
-| FR9 | `xtask verify-batch` | integration |
-| FR10 | `xtask verify-batch` | integration |
-| FR11 | `xtask verify-batch` | integration |
+| FR1 | `xtask slean-check` | integration |
+| FR2 | slean-driver `files_that_import_the_same_have_one_key`; `a_file_of_a_batch_answers_as_it_does_alone`; `xtask slean-check` (its headers check: a comment on the line of a header's first word; its inits check: after a file importing Decl, whose initialize pushes to the IO.Ref Base's makes, a file importing only Base finds it empty) | unit, integration |
+| FR3 | `xtask slean-check` | integration |
+| FR4 | `xtask slean-check` | integration |
+| FR5 | `xtask slean-check` | integration, corpus |
+| FR6 | `xtask slean-check`; `a_file_cannot_read_how_answers_are_marked` | integration |
+| FR7 | `xtask slean-check`; `a_file_stopped_halfway_changes_no_other` | integration |
+| FR8 | `xtask slean-check` | integration |
+| FR9 | `xtask slean-check` | integration |
+| FR10 | `xtask slean-check` | integration |
+| FR11 | `xtask slean-check` | integration |
 | FR12 | `everything_a_file_declares_is_judged` | integration |
 
 ## Decision log
@@ -63,4 +63,4 @@ The coordinator, Dec 22, 2026: "each file of a batch must be on its own. […] l
 ## Open questions
 
 - **OQ2 — Message order.** Messages come from the snapshots in the order Lean's language processor collects them, which can differ from `lean`'s printed order (the verdict does not depend on it).
-- **OQ3 — Sandboxing.** A checked file runs code with the caller's privileges (`#eval`, `run_cmd`, metaprograms: files, processes, the network), as with `lean <file>`; the limits here (crash isolation, `--timeout-ms`, `--memory-limit-mb`, the nonce, `--strict`) keep one file from hiding a wrong proof, changing another file's verdict or taking the batch down, not from acting on the machine: a program that sets out to can read its own worker's memory, where the nonce is, or start a process that rewrites the results later. `--strict` checks proofs; it does not contain a hostile program (its help says so). Untrusted batches (an RL policy's proofs) belong in a sandbox: a container, or seccomp and namespaces around the workers. Should verify-batch set one up itself?
+- **OQ3 — Sandboxing.** A checked file runs code with the caller's privileges (`#eval`, `run_cmd`, metaprograms: files, processes, the network), as with `lean <file>`; the limits here (crash isolation, `--timeout-ms`, `--memory-limit-mb`, the nonce, `--strict`) keep one file from hiding a wrong proof, changing another file's verdict or taking the batch down, not from acting on the machine: a program that sets out to can read its own worker's memory, where the nonce is, or start a process that rewrites the results later. `--strict` checks proofs; it does not contain a hostile program (its help says so). Untrusted batches (an RL policy's proofs) belong in a sandbox: a container, or seccomp and namespaces around the workers. Should `slean check` set one up itself?

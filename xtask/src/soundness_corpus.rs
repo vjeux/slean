@@ -676,7 +676,7 @@ fn proves_all_it_says(of: &StocksAnswer) -> bool {
     let sorry = said
         .lines()
         .filter_map(|l| l.split_once("warning: "))
-        .any(|(_, text)| crate::verify_batch::uses_sorry_warning(text));
+        .any(|(_, text)| crate::slean_check::uses_sorry_warning(text));
     let mut named = named_axioms(said).into_iter();
     of.code == 0 && of.checked && !sorry && named.all(|a| LEANS.contains(&a.as_str()))
 }
@@ -752,7 +752,7 @@ fn first_error(said: &str) -> Option<&str> {
     first.or_else(|| said.lines().map(str::trim).find(|l| !l.is_empty()))
 }
 
-/// spec 040 FR124: `cases`, each with stock Lean's answer, all in one `verify-batch --strict`, in a copy of their directory, and once more in
+/// spec 040 FR124: `cases`, each with stock Lean's answer, all in one `slean check --strict`, in a copy of their directory, and once more in
 /// the other order: each is `ok` exactly where stock Lean and its `leanchecker` accept it and its proofs rest on no axiom but Lean's
 /// three, but for one whose header says that it is refused. One that stock Lean refuses is refused for the same.
 fn verify_in_one_batch(
@@ -785,7 +785,7 @@ fn verify_in_one_batch(
         }
     }
     for order in ["", ", the files backward"] {
-        let (said, _, log) = crate::verify_batch::run_batch_env(
+        let (said, _, log) = crate::slean_check::run_batch_env(
             &slean.lean,
             &work,
             &files,
@@ -795,7 +795,7 @@ fn verify_in_one_batch(
         )?;
         if said.len() != files.len() {
             return Err(format!(
-                "verify-batch --strict answered {} of {} files: {log}",
+                "slean check --strict answered {} of {} files: {log}",
                 said.len(),
                 files.len()
             ));
@@ -814,7 +814,7 @@ fn verify_in_one_batch(
                 let axioms = extract_axiom_lines(&stocks.said);
                 let said: String = said.to_string().chars().take(900).collect();
                 apart.push(CaseFailure {
-                    name: format!("{name}, by verify-batch --strict{order}"),
+                    name: format!("{name}, by slean check --strict{order}"),
                     reason: format!(
                         "`ok` has to be {want}: stock Lean's exit code is {} ({}), its `leanchecker` {} the module, and its `#print axioms` \
                          lines say {axioms:?}. (A case that rests on another axiom than Lean's three prints it.) It says {said}",
@@ -831,14 +831,14 @@ fn verify_in_one_batch(
     Ok(apart)
 }
 
-/// What `verify-batch` answers of a file that it couldn't check to its end: its worker died, went over its memory, or ran out of time.
+/// What `slean check` answers of a file that it couldn't check to its end: its worker died, went over its memory, or ran out of time.
 const NOT_CHECKED: [&str; 3] = [
     "the checker crashed on this file",
     "the checker went over the memory limit",
     "timeout: ",
 ];
 
-/// Whether `verify-batch`'s answer `said` is of a file that wasn't checked to its end ([`NOT_CHECKED`]).
+/// Whether `slean check`'s answer `said` is of a file that wasn't checked to its end ([`NOT_CHECKED`]).
 fn unchecked(said: &serde_json::Value) -> bool {
     let texts = said["messages"].as_array().into_iter().flatten();
     let mut texts = texts.filter_map(|m| m["text"].as_str());

@@ -3898,7 +3898,7 @@ static WRITES_MODULE: lean_obj::session::SessionLocal<std::sync::atomic::AtomicB
 
 /// Called by `runFrontend` with whether it writes the module's file (`-o`): only then are the
 /// entries the process stores handed to the module's `.slean` (`native_slean::add_proof_entries`,
-/// held in memory until the module is written). A process that writes none (`verify-batch`'s
+/// held in memory until the module is written). A process that writes none (`slean check`'s
 /// warm pool, `lean` without `-o`) would otherwise hold every stored entry until it exits.
 pub fn set_writes_module(writes: bool) {
     WRITES_MODULE.with(|w| w.store(writes, std::sync::atomic::Ordering::Relaxed));

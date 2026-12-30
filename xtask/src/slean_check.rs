@@ -1,4 +1,4 @@
-//! `cargo xtask verify-batch test|bench`: `slean verify-batch` end to end, and against cold
+//! `cargo xtask slean-check test|bench`: `slean check` end to end, and against cold
 //! `lean` runs on Mathlib files (spec 033).
 
 use serde_json::{Value, json};
@@ -8,13 +8,13 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 pub const USAGE: &str = "\
-  verify-batch test [--slean BIN] [--lean BIN] [--keep DIR]
-      `slean verify-batch` on a batch of small files in three header groups: every file's
+  slean-check test [--slean BIN] [--lean BIN] [--keep DIR]
+      `slean check` on a batch of small files in three header groups: every file's
       verdict (error, sorry, ok) against the reference Lean's on the file
-  verify-batch bench --mathlib DIR [--copies N (default 1)] [--jobs N (default 8)]
-                     [--slean BIN] [--lean BIN] [--json OUT] [--batch-only]
-      the holes of tests/verify-batch/mathlib_bench.lean x its candidates, each pair its own file
-      (`import Mathlib` and one theorem), checked by one `slean verify-batch` and by cold
+  slean-check bench --mathlib DIR [--copies N (default 1)] [--jobs N (default 8)]
+                    [--slean BIN] [--lean BIN] [--json OUT] [--batch-only]
+      the holes of tests/slean-check/mathlib_bench.lean x its candidates, each pair its own file
+      (`import Mathlib` and one theorem), checked by one `slean check` and by cold
       `lean` processes (slean's and the reference's, N at a time): wall time, peak RSS and the
       agreement of every verdict
 ";
@@ -149,7 +149,7 @@ impl Verdict {
     }
 }
 
-/// Runs `slean verify-batch` on `files` (id, code); its results in order, and the run's wall time
+/// Runs `slean check` on `files` (id, code); its results in order, and the run's wall time
 /// and peak RSS. A run that ends otherwise than with 0, or whose answers aren't one for each file, in the files' order, each its id, is an
 /// error that says how it ended and the last of what it wrote. Each run writes and logs into files of its own, so that nothing of an earlier
 /// run in the same directory, or of one that still runs there, is taken for its answers (spec 040 FR124: on Dec 25, 2026 a batch that
@@ -198,7 +198,7 @@ pub(crate) fn run_batch_env(
     }
     std::fs::write(&input, text).map_err(|e| e.to_string())?;
     let mut spec = slean_oracle::process::Spec::new(slean, dir)
-        .arg("verify-batch")
+        .arg("check")
         .arg(&input)
         .arg("--out")
         .arg(&output)
@@ -221,7 +221,7 @@ pub(crate) fn run_batch_env(
     }
     let said = std::fs::read_to_string(&output)
         .map_err(|e| format!("{}: {e} ({})", output.display(), last_lines(&stderr)))?;
-    let results = answers_of(&said, files).map_err(|e| format!("slean verify-batch: {e}"))?;
+    let results = answers_of(&said, files).map_err(|e| format!("slean check: {e}"))?;
     for f in [&input, &output] {
         let _ = std::fs::remove_file(f);
     }
@@ -251,10 +251,10 @@ fn last_lines(text: &str) -> String {
     lines[lines.len().saturating_sub(8)..].join(" / ")
 }
 
-/// The error of a `verify-batch` that ended otherwise than with 0.
+/// The error of a `slean check` that ended otherwise than with 0.
 fn ended_otherwise(exit: &slean_oracle::process::Exit, stderr: &str) -> String {
     format!(
-        "slean verify-batch ended with {exit}: {}",
+        "slean check ended with {exit}: {}",
         last_lines(stderr)
     )
 }
@@ -387,14 +387,14 @@ fn e2e_files() -> Vec<(&'static str, &'static str)> {
 /// The end-to-end file that crashes its checker.
 const CRASH: &str = "crash";
 /// The end-to-end file that ends its checker (`IO.Process.exit` in `#eval`): `lean <file>` reports
-/// no error for it, verify-batch fails it as a crash (spec 033 FR6).
+/// no error for it, `slean check` fails it as a crash (spec 033 FR6).
 const EXIT: &str = "exit";
 /// The end-to-end file that proves `1 = 2` from an axiom it declares.
 const AXIOM: &str = "axiom";
 /// The end-to-end file that proves `False` through a theorem the kernel never checked.
 const SKIP_KERNEL: &str = "skip-kernel";
 /// The end-to-end file whose failed proof's error `#guard_msgs (drop all)` drops, and whose next
-/// theorem uses it: `lean` reports nothing, verify-batch reports the hidden `sorry` (FR10).
+/// theorem uses it: `lean` reports nothing, `slean check` reports the hidden `sorry` (FR10).
 const HIDDEN_SORRY: &str = "hidden-sorry";
 
 fn test(a: &crate::util::Args) -> Result<(), String> {
@@ -406,7 +406,7 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
     let dir = match a.value("keep") {
         Some(d) => PathBuf::from(d),
         None => {
-            std::env::temp_dir().join(format!("slean-verify-batch-test-{}", std::process::id()))
+            std::env::temp_dir().join(format!("slean-check-test-{}", std::process::id()))
         }
     };
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
@@ -818,7 +818,7 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
         format!("{c1:?} {c2:?}: {outcomes}"),
     );
     println!(
-        "verify-batch test: {passed} passed, {} failed",
+        "slean-check test: {passed} passed, {} failed",
         failed.len()
     );
     if failed.is_empty() {
@@ -835,9 +835,9 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
     }
 }
 
-/// The benchmark's files: each theorem of tests/verify-batch/mathlib_bench.lean below that file's header, with each candidate where its `sorry` is.
+/// The benchmark's files: each theorem of tests/slean-check/mathlib_bench.lean below that file's header, with each candidate where its `sorry` is.
 fn bench_files() -> Result<Vec<(String, String)>, String> {
-    let dir = crate::util::repo_root().join("tests/verify-batch");
+    let dir = crate::util::repo_root().join("tests/slean-check");
     let read =
         |name: &str| std::fs::read_to_string(dir.join(name)).map_err(|e| format!("{name}: {e}"));
     let (text, candidates) = (read("mathlib_bench.lean")?, read("mathlib_candidates.txt")?);
@@ -896,7 +896,7 @@ fn bench(a: &crate::util::Args) -> Result<(), String> {
             files.push((format!("{id}x{k}"), code.clone()));
         }
     }
-    let dir = std::env::temp_dir().join(format!("slean-verify-batch-bench-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("slean-check-bench-{}", std::process::id()));
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let paths: Vec<PathBuf> = files
         .iter()
@@ -908,7 +908,7 @@ fn bench(a: &crate::util::Args) -> Result<(), String> {
         .collect::<Result<_, _>>()
         .map_err(|e| e.to_string())?;
     println!(
-        "verify-batch bench: {} files ({} x {copies}); cold runs {jobs} at a time; {}",
+        "slean-check bench: {} files ({} x {copies}); cold runs {jobs} at a time; {}",
         files.len(),
         base.len(),
         dir.display()
@@ -927,7 +927,7 @@ fn bench(a: &crate::util::Args) -> Result<(), String> {
         let ok = results.iter().filter(|r| r["ok"] == true).count();
         let expected = base_ok(&results, base.len());
         println!(
-            "verify-batch: {:.2} s for {} files ({:.1} files/s), peak RSS {} MiB, {ok} ok{}",
+            "slean check: {:.2} s for {} files ({:.1} files/s), peak RSS {} MiB, {ok} ok{}",
             batch.usage.wall_s,
             files.len(),
             files.len() as f64 / batch.usage.wall_s.max(1e-9),
@@ -956,7 +956,7 @@ fn bench(a: &crate::util::Args) -> Result<(), String> {
     let max_rss = |v: &[(Verdict, f64, u64)]| v.iter().map(|r| r.2).max().unwrap_or(0);
     let n = files.len() as f64;
     let summary = format!(
-        "verify-batch: {:.2} s for {} files ({:.1} files/s), peak RSS {} MiB, {ok} ok\n\
+        "slean check: {:.2} s for {} files ({:.1} files/s), peak RSS {} MiB, {ok} ok\n\
          cold slean: {:.2} s with {jobs} jobs ({:.1} files/s), {} MiB per process\n\
          cold reference: {:.2} s with {jobs} jobs ({:.1} files/s), {} MiB per process\n\
          speedup: {:.1}x vs cold slean, {:.1}x vs the reference; agreement: {}/{}",
@@ -1003,7 +1003,7 @@ fn bench(a: &crate::util::Args) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    /// spec 040 FR124: a `verify-batch` that ends otherwise than with 0, or writes no answers, is an error; the answers of an earlier
+    /// spec 040 FR124: a `slean check` that ends otherwise than with 0, or writes no answers, is an error; the answers of an earlier
     /// run in the same directory are never taken for its own.
     #[cfg(unix)]
     #[test]
