@@ -158,7 +158,11 @@ pub fn of_usize(n: usize) -> LString {
 pub fn mk(cs: impl IntoIterator<Item = u32>) -> LString {
     let mut s = Vec::new();
     for c in cs {
-        slean_rt_core::string::push_unicode_scalar(&mut s, c);
+        match u8::try_from(c) {
+            // (most are, and any other one takes a call of `memmove`)
+            Ok(ascii) if ascii.is_ascii() => s.push(ascii),
+            _ => slean_rt_core::string::push_unicode_scalar(&mut s, c),
+        }
     }
     LString::from_bytes(&s)
 }
@@ -440,6 +444,39 @@ mod eq_tests {
     }
 
     use super::*;
+
+    /// spec 010 FR11: `String.mk` gives the bytes that pushing its characters one by one gives, at each end of what so many bytes can say, for numbers that are no characters as well, and wherever such
+    /// ones stand among ASCII.
+    #[test]
+    fn a_string_of_characters_is_what_pushing_them_gives() {
+        // (the last number that so many bytes can say, the one before and the one behind it, and the ends of those that are no characters)
+        let last = [0x7F, 0x7FF, 0xD7FF, 0xDFFF, 0xFFFF, 0x10_FFFF, u32::MAX - 1];
+        let ends: Vec<u32> = last
+            .iter()
+            .flat_map(|n| [n - 1, *n, n + 1])
+            .chain([0, 0x41])
+            .collect();
+        let one_by_one = |cs: &[u32]| {
+            let mut bytes = Vec::new();
+            for &c in cs {
+                slean_rt_core::string::push_unicode_scalar(&mut bytes, c);
+            }
+            bytes
+        };
+        let mut all: Vec<Vec<u32>> = vec![vec![], ends.clone(), vec![0x61; 1000]];
+        for c in ends {
+            let some = [&[c][..], &[0x61, c], &[c, 0x61], &[0x61, c, 0x7F, c, 0x61]];
+            all.extend(some.map(<[u32]>::to_vec));
+        }
+        for cs in all {
+            assert_eq!(
+                mk(cs.iter().copied()).as_bytes(),
+                one_by_one(&cs),
+                "{cs:x?}"
+            );
+        }
+        assert_eq!(mk([0x61, 0xE9, 0x20AC, 0x1_D11E]).as_str(), "aé€𝄞");
+    }
 
     /// spec 010 FR11: string equality, read by whole words, agrees with comparing the bytes at
     /// every length up to five words and for a difference at every position (the first, the last,
