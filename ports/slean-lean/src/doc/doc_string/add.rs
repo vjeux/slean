@@ -21,6 +21,7 @@ use lean_types::lean::doc_string::add::{
 };
 
 use crate::core::rt::message as msg;
+use crate::elab::port_util::arg;
 use crate::m;
 use lean_types::lean::doc_string::deferred_check::DeferredCheck;
 use lean_types::lean::doc_string::extension::{Snippet, VersoDocString, VersoDocStringApi};
@@ -101,17 +102,17 @@ pub fn verso_docstring_markup_stx(m: &VersoDocstringMarkup) -> Syntax {
 
 /// `VersoDocstringView.of docComment`: the comment's delimiters and markup.
 pub fn verso_docstring_view_of(doc_comment: &TSyntax) -> VersoDocstringView {
-    let body = ds::arg(doc_comment.raw(), 1);
-    let first = ds::arg(&body, 0);
+    let body = arg(doc_comment.raw(), 1);
+    let first = arg(&body, 0);
     let markup = if slean_init::core_data::init::prelude::syntax_is_of_kind(
         first.clone(),
         crate::lean_globals::lean::doc_string::syntax::PARSE_FAILURE_KIND.get(),
     ) {
-        VersoDocstringMarkup::parse_failure(ds::arg(&first, 0))
+        VersoDocstringMarkup::parse_failure(arg(&first, 0))
     } else {
         VersoDocstringMarkup::document(TSyntax::mk(first))
     };
-    VersoDocstringView::mk(ds::arg(doc_comment.raw(), 0), markup, ds::arg(&body, 1))
+    VersoDocstringView::mk(arg(doc_comment.raw(), 0), markup, arg(&body, 1))
 }
 
 /// `noSourceLocation what`: the report for a part of a comment without a source position.
@@ -427,7 +428,7 @@ pub fn verso_doc_string(
     names! {
         VERSO_COMMENT_BODY = "Lean.Parser.Command.versoCommentBody";
     }
-    let body = ds::arg(doc_comment.raw(), 1);
+    let body = arg(doc_comment.raw(), 1);
     let has_range = matches!(
         doc_string_range(doc_comment).view(),
         lean_types::init::prelude::ExceptView::Ok { .. }

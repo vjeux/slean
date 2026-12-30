@@ -4,6 +4,7 @@
 
 #![forbid(unsafe_code)]
 
+use crate::core::rt::message::cat;
 use crate::core::rt::names::name;
 use crate::elab::declaration::components;
 use crate::elab_decl::util::text as s;
@@ -63,10 +64,6 @@ lean_obj::global! {
     pub static LINTER_DUP_NAMESPACE: Obj = "l_Lean_Linter_Extra_linter_extra_dupNamespace";
     /// `declRangeExt : MapDeclarationExtension DeclarationRanges`.
     pub static DECL_RANGE_EXT: Obj = "l_Lean_declRangeExt";
-}
-
-fn cat(parts: Vec<MessageData>) -> MessageData {
-    parts.into_iter().reduce(MessageData::compose).unwrap()
 }
 
 /// `getNamesFrom pos` (at `CommandElabM`): identifiers for the declarations whose syntax starts at

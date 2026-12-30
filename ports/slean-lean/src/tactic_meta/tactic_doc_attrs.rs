@@ -3,6 +3,7 @@
 //! the `tactic_alt`, `tactic_tag` and `tactic_name` attributes and `tacticDocsOnTactics`. The
 //! module's extensions and lookups are slean-parser's `safe::tactic_doc`.
 
+use crate::core::rt::message::cat;
 use crate::core::rt::names::name;
 use crate::parser::safe::tactic_doc as doc;
 use lean_obj::closure::Closure;
@@ -23,13 +24,6 @@ type IoResult = Result<Obj, lean_types::init::system::io_error::Error>;
 
 fn s(t: &str) -> MessageData {
     crate::data::vocab::message_format::string_to_message_data_port(LString::new(t))
-}
-
-fn cat(parts: Vec<MessageData>) -> MessageData {
-    parts
-        .into_iter()
-        .reduce(MessageData::compose)
-        .expect("a message")
 }
 
 fn of_name(n: &Name) -> MessageData {

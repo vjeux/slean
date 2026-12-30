@@ -1,6 +1,7 @@
 //! Port of `Lean/Elab/Calc.lean`: `calc` chains (the step views are built by the compiled
 //! `mkCalcStepViews`, whose quotations stay compiled).
 
+use crate::core::rt::message::cat as compose_all;
 use crate::elab::port_util::text;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
@@ -14,13 +15,6 @@ use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
 
 type Result<T> = core::result::Result<T, Exception>;
-
-fn compose_all<const N: usize>(parts: [MessageData; N]) -> MessageData {
-    parts
-        .into_iter()
-        .reduce(MessageData::compose)
-        .expect("nonempty")
-}
 
 /// `getCalcRelation? e`: `e` as `(r, a, b)` when it is an application with two or more
 /// arguments (the last two assumed explicit).

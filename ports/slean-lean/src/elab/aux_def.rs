@@ -4,7 +4,7 @@
 //! compiled quotation builds it (atoms and nodes at the command's synthetic position, the
 //! antiquoted user syntax as is). Module handed to meta-match by frontend (Dec 11).
 
-use crate::doc::elab::doc_string::arg;
+use crate::elab::port_util::arg;
 use crate::elab::quot::{Quot, name};
 use lean_obj::{LString, LeanLazy, Nat};
 use lean_types::init::prelude::{Name, Syntax};

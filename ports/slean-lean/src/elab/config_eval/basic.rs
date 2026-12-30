@@ -4,6 +4,7 @@
 
 #![forbid(unsafe_code)]
 
+use crate::core::rt::message::cat;
 use crate::core::rt::monad_env::{throw_error, throw_error_at};
 use crate::core::rt::names::name;
 use crate::elab_decl::util::text as s;
@@ -17,13 +18,6 @@ use lean_types::monad::TermM;
 use lean_types::prelude::*;
 
 type R<T> = Result<T, Exception>;
-
-fn cat(parts: Vec<MessageData>) -> MessageData {
-    parts
-        .into_iter()
-        .reduce(MessageData::compose)
-        .unwrap_or_else(|| s(""))
-}
 
 // ---------------------------------------------------------------------------------------------
 // Configuration items (Basic.lean: ConfigItem.isAnonymous … ConfigItem.addCompletionInfo)

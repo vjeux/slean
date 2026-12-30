@@ -4,8 +4,8 @@
 
 #![forbid(unsafe_code)]
 
-use crate::elab::config_eval::derive_helpers::cat as md_cat;
 use crate::elab::macro_m::{MResult, MacroM};
+use crate::elab::port_util::cat as md_cat;
 use crate::elab::quot::{arg, args, is_none, is_of_kind, matches_null, name, num_args};
 use crate::elab::quotation::match_syntax::term_kind as term_k;
 use crate::elab_decl::util::text as md;

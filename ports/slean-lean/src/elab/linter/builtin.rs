@@ -5,9 +5,9 @@
 #![forbid(unsafe_code)]
 
 use crate::core::rt::names::name;
-use crate::doc::elab::doc_string::arg;
 use crate::elab::linter::rt_helpers::{get_linter_options, log_lint};
-use crate::elab::linter::unused_variables_startup::kind_is;
+use crate::elab::port_util::arg;
+use crate::elab::port_util::kind_is;
 use crate::parser::safe::view::matches_null;
 use lean_obj::{LString, Obj};
 use lean_types::init::prelude::Syntax;

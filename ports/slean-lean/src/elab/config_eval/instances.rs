@@ -4,9 +4,9 @@
 
 #![forbid(unsafe_code)]
 
+use crate::elab::port_util::unsupported;
 use crate::elab::quot::{arg, args, is_of_kind, matches_ident, matches_null, name};
 use crate::elab::quotation::match_syntax::term_kind as term;
-use crate::elab::quotation::precheck::unsupported;
 use crate::elab_decl::util::text as msg_str;
 use crate::tactic_meta::quote::tsyntax;
 use lean_obj::{LString, Nat, Obj, Value};

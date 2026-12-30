@@ -1023,6 +1023,14 @@ pub fn tde_inhabited_lam_3(_s: &Obj) -> Obj {
     Format::nil().into_obj()
 }
 
+/// `s.1.reverse.toArray`: what this module has added, the oldest first, of the state of an extension that keeps that in front (`List α × σ`).
+pub(crate) fn own_entries(s: &Obj) -> LArray<Obj> {
+    let new = List::<Obj>::cast_ref(Prod::<Obj, Obj>::cast_ref(s).fst());
+    let mut all: Vec<Obj> = new.iter().cloned().collect();
+    all.reverse();
+    LArray::from_vec(all)
+}
+
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.
 pub mod lean_consts {

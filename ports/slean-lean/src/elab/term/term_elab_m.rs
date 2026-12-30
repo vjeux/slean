@@ -4,9 +4,9 @@
 
 use crate::elab::command::run;
 use crate::elab::port_util::arg as stx_arg;
+use crate::elab::port_util::of_format_line as line_md;
 use crate::elab::port_util::text;
 use crate::elab::quot::is_of_kind as stx_is_of_kind;
-use crate::elab_decl::mutual_inductive::of_format_line as line_md;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, LeanLazy, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax, TSyntax};

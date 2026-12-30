@@ -4,6 +4,7 @@
 
 #![forbid(unsafe_code)]
 
+use crate::elab::port_util::cat;
 use crate::elab_decl::util::text as md;
 use lean_types::init::prelude::{Name, NameView, Syntax};
 use lean_types::lean::declaration::{ConstantInfoView, InductiveVal};
@@ -14,10 +15,6 @@ use lean_types::monad::TermM;
 use lean_types::prelude::*;
 
 type R<T> = Result<T, Exception>;
-
-pub(crate) fn cat(parts: Vec<MessageData>) -> MessageData {
-    parts.into_iter().reduce(MessageData::compose).unwrap()
-}
 
 fn const_msg(n: &Name, rest: &str) -> MessageData {
     cat(vec![

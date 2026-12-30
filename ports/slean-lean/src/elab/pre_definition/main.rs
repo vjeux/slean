@@ -3,6 +3,7 @@
 //! transformations (`setLevelMVarsAtPreDef`, `betaReduceLetRecApps`). `addPreDefinitions` and the
 //! other phases stay compiled for now.
 
+use crate::core::rt::message::cat as msg_cat;
 use crate::core::rt::monad_env::throw_error_at;
 use crate::core::rt::names::name as name_of;
 use crate::elab::port_util::text;
@@ -171,12 +172,6 @@ lean_obj::import! {
     fn wf_recursion(m: &mut TermM<'_>, doc_ctx: DocCtx, pre_defs: LArray<PreDefinition>, term_measures: LArray<LOption<TerminationMeasure>>) -> MetaResult<Obj> = "l_Lean_Elab_wfRecursion"(doc_ctx, pre_defs, term_measures, m..6);
 }
 
-fn msg_cat(parts: &[MessageData]) -> MessageData {
-    let mut it = parts.iter().cloned();
-    let first = it.next().unwrap_or_else(|| text(""));
-    it.fold(first, MessageData::compose)
-}
-
 /// `trace[cls] msg` (the message built only when the class is enabled).
 fn trace<'a, M: TraceM<'a>>(
     m: &mut M,
@@ -322,7 +317,7 @@ pub fn ensure_no_unassigned_level_mvars_at_pre_def(
         let r: MetaResult<()> = (|| {
             let exposed =
                 crate::elab::term::term_elab_m::expose_level_mvars(m.inner_mut(), value.clone())?;
-            let msg = msg_cat(&[
+            let msg = msg_cat([
                 text("declaration `"),
                 crate::data::vocab::message::message_of_name(name.clone()),
                 text("` contains universe level metavariables at the expression"),
@@ -429,7 +424,7 @@ pub fn add_and_compile_partial(
 ) -> MetaResult<()> {
     for pre_def in pre_defs.iter() {
         trace(m, &["Elab", "definition"], || {
-            msg_cat(&[
+            msg_cat([
                 text("processing "),
                 crate::data::vocab::message::message_of_name(pre_def.decl_name().clone()),
             ])
@@ -457,7 +452,7 @@ pub fn add_and_compile_partial(
                     lean_types::lean::expr::BinderInfo::from_repr(1),
                 )?
             } else {
-                let msg = msg_cat(&[
+                let msg = msg_cat([
                     text("failed to compile 'partial' definition `"),
                     crate::data::vocab::message::message_of_name(pre_def.decl_name().clone()),
                     text("`"),
@@ -606,7 +601,7 @@ pub fn check_termination_by_hints(
                 log_error_at(
                     m,
                     term_by.r#ref(),
-                    msg_cat(&[
+                    msg_cat([
                         text(
                             "incomplete set of termination hints:\nThis function is mutually recursive with ",
                         ),
@@ -621,7 +616,7 @@ pub fn check_termination_by_hints(
                 return throw_error_at(
                     m,
                     term_by.r#ref(),
-                    msg_cat(&[
+                    msg_cat([
                         text(
                             "Incompatible termination hint; this function is mutually recursive with ",
                         ),
@@ -636,7 +631,7 @@ pub fn check_termination_by_hints(
                 return throw_error_at(
                     m,
                     term_by.r#ref(),
-                    msg_cat(&[
+                    msg_cat([
                         text(
                             "Incompatible termination hint; this function is mutually recursive with ",
                         ),
@@ -663,7 +658,7 @@ pub fn check_termination_by_hints(
             return throw_error_at(
                 m,
                 p.r#ref(),
-                msg_cat(&[
+                msg_cat([
                     text(
                         "Incompatible termination hint; this function is mutually recursive with ",
                     ),
@@ -678,7 +673,7 @@ pub fn check_termination_by_hints(
             return throw_error_at(
                 m,
                 p.r#ref(),
-                msg_cat(&[
+                msg_cat([
                     text(
                         "Incompatible termination hint; this function is mutually recursive with ",
                     ),
@@ -693,7 +688,7 @@ pub fn check_termination_by_hints(
             return throw_error_at(
                 m,
                 p.r#ref(),
-                msg_cat(&[
+                msg_cat([
                     text(
                         "Incompatible termination hint; this function is mutually recursive with ",
                     ),
@@ -743,7 +738,7 @@ pub fn check_termination_by_hints(
                     return throw_error_at(
                         m,
                         stx.r#ref(),
-                        msg_cat(&[
+                        msg_cat([
                             text(
                                 "Incompatible termination hint; this function is mutually recursive with ",
                             ),
@@ -762,7 +757,7 @@ pub fn check_termination_by_hints(
                     return throw_error_at(
                         m,
                         stx.r#ref(),
-                        msg_cat(&[
+                        msg_cat([
                             text(
                                 "Incompatible termination hint; this function is mutually recursive with ",
                             ),
@@ -900,7 +895,7 @@ fn add_pre_definitions_core(
     use crate::elab::pre_definition::basic as b;
     for p in pre_defs.iter() {
         trace(m, &["Elab", "definition", "body"], || {
-            msg_cat(&[
+            msg_cat([
                 crate::data::vocab::message::message_of_name(p.decl_name().clone()),
                 text(" : "),
                 crate::data::vocab::message_format::of_expr_port(p.r#type().clone()),
@@ -978,7 +973,7 @@ fn add_pre_definitions_core(
                     crate::meta::meta_basic::exports::whnf_d(m.inner_mut(), p.r#type().clone())?;
                 if crate::elab::decl_modifiers::modifiers_is_partial(p.modifiers()) {
                     if !matches!(t.view(), ExprView::ForallE { .. }) {
-                        let msg = msg_cat(&[
+                        let msg = msg_cat([
                             text("invalid use of `partial`, `"),
                             crate::data::vocab::message::message_of_name(p.decl_name().clone()),
                             text("` is not a function"),
@@ -1059,7 +1054,7 @@ fn add_pre_definitions_core(
                                     List::from_vec(names),
                                     crate::data::vocab::message::of_format(Format::line()),
                                 );
-                                msg_cat(&[
+                                msg_cat([
                                     text("fail to show termination for"),
                                     crate::data::vocab::message::indent_d(joined),
                                     text("\nwith errors\n"),

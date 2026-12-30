@@ -4,6 +4,7 @@
 //! the user's functions defined from it with their unfolding equations.
 
 use crate::core::rt::CoreOps;
+use crate::core::rt::message::cat as msg_cat;
 use crate::core::rt::monad_env::throw_error;
 use crate::elab::options::name_of;
 use crate::elab::port_util::text;
@@ -22,7 +23,7 @@ use lean_types::lean::elab::pre_definition::termination_hint::{DecreasingBy, Ter
 use lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasure;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::message::{MessageData, MessageDataApi};
+use lean_types::lean::message::MessageData;
 use lean_types::lean::meta::args_packer::basic::{ArgsPacker, ArgsPackerApi};
 use lean_types::monad::{MetaM, TermFamily, TermM};
 use lean_types::{Option as LOption, OptionApi};
@@ -34,12 +35,6 @@ lean_obj::import! {
     fn mk_fix(m: &mut TermM<'_>, pre_def: PreDefinition, prefix_args: LArray<Expr>, args_packer: ArgsPacker, wf_rel: Expr, fun_names: LArray<Name>, decr_tactics: LArray<LOption<DecreasingBy>>) -> R<Expr> = "l_Lean_Elab_WF_mkFix"(pre_def, prefix_args, args_packer, wf_rel, fun_names, decr_tactics, m..6);
     /// `WF.isNatLtWF wfRel`.
     fn is_nat_lt_wf(m: &mut MetaM<'_>, wf_rel: Expr) -> R<LOption<Expr>> = "l_Lean_Elab_WF_isNatLtWF"(wf_rel, m..4);
-}
-
-fn msg_cat(parts: Vec<MessageData>) -> MessageData {
-    let mut it = parts.into_iter();
-    let first = it.next().unwrap_or_else(|| text(""));
-    it.fold(first, MessageData::compose)
 }
 
 /// `trace[Elab.definition.wf] msg`.

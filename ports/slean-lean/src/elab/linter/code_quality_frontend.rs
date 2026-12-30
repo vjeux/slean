@@ -206,6 +206,7 @@ pub fn init_fn_package_check_ext()
 /// The `package_code_quality_check` attribute (`builtin_initialize registerBuiltinAttribute {
 /// name := `package_code_quality_check, … }`).
 pub mod package_code_quality_check_attr {
+    use crate::core::rt::message::cat;
     use crate::elab::linter::env_linter_frontend::builtin_env_linter_attr::{
         ci_type, run_meta, throw_core,
     };
@@ -220,13 +221,6 @@ pub mod package_code_quality_check_attr {
 
     fn s(t: &str) -> MessageData {
         crate::data::vocab::message_format::string_to_message_data_port(LString::new(t))
-    }
-
-    fn cat(parts: Vec<MessageData>) -> MessageData {
-        parts
-            .into_iter()
-            .reduce(MessageData::compose)
-            .expect("a message")
     }
 
     use crate::core::rt::names::name;

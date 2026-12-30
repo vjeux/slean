@@ -592,7 +592,7 @@ pub fn run_stateful_linters(
                     let number = number.to_string();
                     let what = |begins: &str, ends: &str| {
                         crate::elab_decl::dm::msg(
-                            [begins, &number[..], " (", phase, ends].map(text).into(),
+                            [begins, &number[..], " (", phase, ends].map(text),
                         )
                     };
                     with_trace_node(

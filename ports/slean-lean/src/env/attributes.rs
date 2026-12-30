@@ -1966,18 +1966,13 @@ pub fn register_attribute_of_builder(
 /// `Attribute.Builtin.getId?`.
 pub mod rest_entries {
     use super::*;
+    use crate::core::rt::message::cat as comp;
     use lean_types::init::data::format::basic::Format;
     use lean_types::lean::message::MessageData;
 
     fn s(t: &str) -> MessageData {
         crate::data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(t))
     }
-    fn comp(parts: Vec<MessageData>) -> MessageData {
-        let mut it = parts.into_iter();
-        let first = it.next().expect("a message part");
-        it.fold(first, MessageData::compose)
-    }
-
     /// `throwAttrMustBeGlobal name kind`.
     pub fn throw_attr_must_be_global(
         monad: lean_types::init::prelude::Monad<Obj>,

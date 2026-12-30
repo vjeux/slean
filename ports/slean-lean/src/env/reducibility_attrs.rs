@@ -255,6 +255,7 @@ pub fn set_reducibility_status_core(
 /// `addAttr`, private): ported at `CoreM`.
 pub mod handler {
     use super::*;
+    use crate::core::rt::message::cat;
     use lean_types::lean::attributes::AttributeKind;
     use lean_types::lean::declaration::{ConstantInfo, ConstantInfoView};
     use lean_types::lean::exception::Exception;
@@ -292,13 +293,6 @@ pub mod handler {
     fn text(s: &str) -> MessageData {
         crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
     }
-    /// `m!` interpolation: the pieces composed left to right.
-    fn cat(parts: Vec<MessageData>) -> MessageData {
-        let mut it = parts.into_iter();
-        let first = it.next().unwrap_or_else(|| text(""));
-        it.fold(first, MessageData::compose)
-    }
-
     /// `throwUnknownConstant constName` at `CoreM` (Lean.Exception): `Unknown constant` at the
     /// current reference, `mkUnknownIdentifierMessageCore`'s note added when the name is a
     /// private or privately imported declaration, tagged `unknownIdentifierMessageTag`.
