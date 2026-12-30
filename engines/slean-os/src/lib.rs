@@ -733,6 +733,88 @@ pub fn fetch_to_write<T>(at: *const T) {
 /// anybody or by nobody, and on macOS, where a pipe or a socket is made first and marked afterwards. Linux makes one that nobody inherits in one call.
 pub const INHERITS_FROM_ALL_THREADS: bool = cfg!(not(target_os = "linux"));
 
+/// Gives the memory of `len` bytes at `at` back to the system, until they're asked for again ([`take_back`]); the addresses stay this process's.
+///
+/// - Linux (`MADV_DONTNEED`): zeros are there from then on, for whoever touches them.
+/// - macOS (`MADV_FREE_REUSABLE`): the kernel takes the pages when it needs memory, and what they held may stay until then. They no longer count as the process's from now on;
+///   after `MADV_FREE` they'd do so until the kernel has taken them.
+/// - Windows (`MEM_DECOMMIT`): the system no longer promises the memory either, and nobody may touch it. Zeros are there once it's asked for again.
+///
+/// # Safety
+/// Whole pages of memory that this process has got for itself, no file's, whose bytes nobody reads or writes until they're asked for again.
+pub unsafe fn give_back(at: usize, len: usize) {
+    #[cfg(target_os = "linux")]
+    const NOT_NEEDED: libc::c_int = libc::MADV_DONTNEED;
+    #[cfg(target_os = "macos")]
+    const NOT_NEEDED: libc::c_int = libc::MADV_FREE_REUSABLE;
+    // SAFETY: the caller's contract.
+    unsafe {
+        #[cfg(unix)]
+        libc::madvise(at as *mut _, len, NOT_NEEDED);
+        #[cfg(windows)]
+        {
+            use windows_sys::Win32::System::Memory::{MEM_DECOMMIT, VirtualFree};
+            VirtualFree(at as *mut _, len, MEM_DECOMMIT);
+        }
+    }
+}
+
+/// Asks for the memory of `len` bytes at `at` again, before anybody touches it: what [`give_back`] took of it. Whether it's there; the system's error says why not, on Windows,
+/// where all of the memory may be promised by now.
+///
+/// # Safety
+/// Whole pages of memory that this process has got for itself, no file's.
+pub unsafe fn take_back(at: usize, len: usize) -> bool {
+    #[cfg(target_os = "linux")]
+    let _ = (at, len);
+    #[cfg(target_os = "macos")]
+    // SAFETY: the caller's contract. It says of the pages that they count again.
+    unsafe {
+        libc::madvise(at as *mut _, len, libc::MADV_FREE_REUSE)
+    };
+    #[cfg(windows)]
+    // SAFETY: the caller's contract. Pages that are there stay as they are.
+    unsafe {
+        use windows_sys::Win32::System::Memory::{MEM_COMMIT, PAGE_READWRITE, VirtualAlloc};
+        if VirtualAlloc(at as *const _, len, MEM_COMMIT, PAGE_READWRITE).is_null() {
+            return false;
+        }
+    }
+    true
+}
+
+/// Gives the free memory of the C library's heap back to the system, as much of it as that does: glibc's `malloc_trim`, macOS's `malloc_zone_pressure_relief` and, of what Windows'
+/// heaps keep ready, `HeapOptimizeResources`. Nothing with another C library on Linux.
+pub fn trim_heap() {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    // SAFETY: it takes each arena's lock itself and gives back only free memory: any thread may call it at any time, as glibc documents.
+    unsafe {
+        libc::malloc_trim(0);
+    }
+    #[cfg(target_os = "macos")]
+    // SAFETY: as Apple's `malloc.h` declares it: of all zones, for a null one, and all that there is, for 0. Any thread may call it at any time.
+    unsafe {
+        unsafe extern "C" {
+            fn malloc_zone_pressure_relief(zone: *mut core::ffi::c_void, goal: usize) -> usize;
+        }
+        malloc_zone_pressure_relief(core::ptr::null_mut(), 0);
+    }
+    #[cfg(windows)]
+    // SAFETY: of all of the process's heaps, for a null one, with the structure that the call asks for. Any thread may call it at any time.
+    unsafe {
+        use windows_sys::Win32::System::Memory::{HeapOptimizeResources, HeapSetInformation};
+        use windows_sys::Win32::System::SystemServices::{
+            HEAP_OPTIMIZE_RESOURCES_CURRENT_VERSION, HEAP_OPTIMIZE_RESOURCES_INFORMATION,
+        };
+        let how = HEAP_OPTIMIZE_RESOURCES_INFORMATION {
+            Version: HEAP_OPTIMIZE_RESOURCES_CURRENT_VERSION,
+            Flags: 0,
+        };
+        let (none, size) = (core::ptr::null_mut(), size_of_val(&how));
+        HeapSetInformation(none, HeapOptimizeResources, (&raw const how).cast(), size);
+    }
+}
+
 /// The size of a page of memory, in bytes.
 pub fn page_size() -> usize {
     #[cfg(unix)]

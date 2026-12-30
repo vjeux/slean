@@ -20,7 +20,6 @@ systems	engines/slean-ir/src/exe_link/unwinder.rs	2
 systems	engines/slean-ir/src/jit/mod.rs	1
 systems	engines/slean-ir/src/jit/plugin.rs	1
 systems	engines/slean-ir/src/jit/plugin/names.rs	1
-systems	engines/slean-kernel/src/alloc.rs	2
 systems	engines/slean-kernel/src/kcheck/mod.rs	1
 systems	engines/slean-olean-abi/src/libs.rs	1
 systems	engines/slean-olean-abi/src/reader.rs	3
@@ -31,7 +30,7 @@ systems	engines/slean-olean/src/valid_cache.rs	1
 systems	engines/slean-pack/src/cdn/install.rs	1
 systems	engines/slean-pack/src/install.rs	2
 systems	engines/slean-pages/src/lib.rs	10
-systems	engines/slean-rt-core/src/alloc.rs	16
+systems	engines/slean-rt-core/src/alloc.rs	13
 systems	engines/slean-rt-core/src/heap_sites.rs	1
 systems	engines/slean-rt-core/src/init.rs	3
 systems	engines/slean-rt-core/src/io.rs	9
@@ -119,12 +118,12 @@ at-once	engines/slean-olean/src/archive.rs	1
 at-once	engines/slean-olean/src/leantar/cli.rs	1
 at-once	engines/slean-olean/src/writer/pieces.rs	4
 at-once	engines/slean-os/src/late.rs	1
-at-once	engines/slean-os/src/lib.rs	1
+at-once	engines/slean-os/src/lib.rs	4
 at-once	engines/slean-pack/src/cdn/install.rs	1
 at-once	engines/slean-pack/src/compact.rs	1
 at-once	engines/slean-pages/src/memory.rs	2
 at-once	engines/slean-pages/src/region.rs	1
-at-once	engines/slean-rt-core/src/alloc.rs	7
+at-once	engines/slean-rt-core/src/alloc.rs	4
 at-once	engines/slean-rt-core/src/init.rs	2
 at-once	engines/slean-rt-core/src/stack_overflow.rs	1
 at-once	engines/slean-rt-core/src/task.rs	4

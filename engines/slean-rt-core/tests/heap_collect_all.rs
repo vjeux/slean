@@ -7,15 +7,12 @@
 use slean_rt_core::alloc::{alloc_small, free_small, purge_delay_ms};
 use slean_rt_core::lean::lean_object;
 
-/// The process's resident memory in bytes (`/proc/self/statm`'s second field, in 4 KiB pages).
+/// The process's resident memory in bytes.
 fn resident() -> usize {
-    let s = std::fs::read_to_string("/proc/self/statm").expect("/proc/self/statm");
-    let pages: usize = s
-        .split_whitespace()
-        .nth(1)
-        .and_then(|f| f.parse().ok())
-        .expect("statm's resident field");
-    pages * 4096
+    // fits: less than the address space
+    slean_os::held(None)
+        .expect("what this process holds")
+        .resident as usize
 }
 
 /// spec 010 FR18: 256 MiB of blocks allocated and freed on this thread go back to the system as

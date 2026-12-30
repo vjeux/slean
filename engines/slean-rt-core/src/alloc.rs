@@ -114,8 +114,8 @@ struct Page {
     /// [`TF_FULL`]).
     in_full: bool,
     assigned: bool,
-    /// The page's memory was given back to the system (`MADV_DONTNEED`) while it was free; it
-    /// faults back in, zeroed, when the page is assigned again (owner thread only).
+    /// The page's memory was given back to the system while it was free ([`give_back`]), until the page is assigned
+    /// again ([`take_back`]), or nobody ever touched it (owner thread only).
     purged: bool,
     /// When the page last became free ([`now_ms`]), for the purge delay (owner thread only).
     free_since: u32,
@@ -179,6 +179,8 @@ struct Segment {
     heap_next: *mut Segment,
     /// The segment is on its heap's `segs_with_free` list.
     in_free_list: bool,
+    /// The system got some of its memory back ([`give_back`]): who takes a purged page asks for it ([`take_back`]).
+    gave_back: bool,
     /// When the segment went to [`POOL`] ([`now_ms`]), and the one that went there after it, while both have their memory
     /// (under the pool's lock).
     pooled_since: u32,
@@ -854,6 +856,9 @@ unsafe fn alloc_page(heap: *mut Heap, bin: usize) -> *mut Page {
         (*pg).bin = bin as u16;
         (*pg).in_full = false;
         (*pg).assigned = true;
+        if (*pg).purged && (*seg).gave_back {
+            take_back((*pg).start as usize, page_end as usize);
+        }
         (*pg).purged = false;
         (*pg).next = null_mut();
         (*pg).prev = null_mut();
@@ -1535,6 +1540,10 @@ unsafe fn new_region() -> *mut Region {
                 pooled
             }
         };
+        if (*seg).gave_back {
+            take_back(seg as usize + SEG_HEADER, seg as usize + SEG_SIZE);
+            (*seg).gave_back = false;
+        }
         let r = seg as *mut Region;
         let mut heap = heap_without_pages(0, 0);
         heap.persistent = true;
@@ -1932,12 +1941,13 @@ fn collect_is_due(now: Instant) -> bool {
 }
 
 /// spec 010 FR19: gives the free memory of the C library's heap back to the system: glibc's
-/// `malloc_trim(0)`, which returns every arena's free pages, those between live blocks included.
+/// `malloc_trim(0)`, which returns every arena's free pages, those between live blocks included,
+/// macOS's `malloc_zone_pressure_relief`, and what Windows' heaps have ready for later (`HeapOptimizeResources`).
 /// This allocator holds Lean's small objects; Rust's own allocations (vectors, strings, maps) and
 /// large blocks come from glibc, whose per-thread arenas keep what is freed into them. A warm Lake
 /// daemon on 166 CPUs held 870 MiB for 7 MiB live, in 191 arenas (perf-sat's census), after this
 /// heap had stayed flat. Called once per `task::collect_all` (a long-lived process between
-/// requests); a no-op without glibc. Not while a session of the process is alive (spec 010 FR19,
+/// requests). Not while a session of the process is alive (spec 010 FR19,
 /// spec 044): a trim walks every arena under its lock and gives the pages back with `madvise`,
 /// which interrupts every processor running another of the process's threads, and the next
 /// sessions fault the same pages in again (a worker running 48 sessions trimmed after each one's
@@ -1949,12 +1959,7 @@ pub fn trim_system_heap() {
     if crate::session::running() {
         return;
     }
-    #[cfg(all(target_os = "linux", target_env = "gnu"))]
-    // SAFETY: `malloc_trim` takes each arena's lock itself and gives back only free memory: any
-    // thread may call it at any time, as glibc documents.
-    unsafe {
-        libc::malloc_trim(0);
-    }
+    slean_os::trim_heap();
 }
 
 /// spec 010 FR38: the C library's heap tuned for slean's own processes (the driver calls this first,
@@ -2207,28 +2212,29 @@ fn whole_pages(start: usize, end: usize, page: usize) -> (usize, usize) {
     (start.next_multiple_of(page), end / page * page)
 }
 
-/// The memory of `[start, end)` back to the system, as far as it's whole pages ([`whole_pages`]): Linux's
-/// `MADV_DONTNEED` (the pages fault back in, zeroed), macOS's `MADV_FREE` (spec 010 FR31: the
-/// kernel takes them back when it needs memory; their contents may stay until then, which nothing
-/// here reads: a reassigned page is rebuilt, and zeroed allocations clear their blocks).
+/// The memory of `[start, end)` back to the system, as far as it's whole pages ([`whole_pages`]), until it's asked for again ([`take_back`]). What it held may still be there then,
+/// or zeros ([`slean_os::give_back`]), and nothing here reads it: a reassigned page is rebuilt, and zeroed allocations clear their blocks.
 ///
 /// # Safety
 /// `[start, end)` lies in a segment (I1) and holds no block handed out.
 unsafe fn give_back(start: usize, end: usize) {
     let (start, end) = whole_pages(start, end, slean_os::page_size());
-    #[cfg(target_os = "linux")]
     if start < end {
-        // SAFETY: the caller's contract: memory of a live mapping that nothing reads until it is
-        // written again.
-        unsafe { libc::madvise(start as *mut libc::c_void, end - start, libc::MADV_DONTNEED) };
+        // SAFETY: the caller's contract: memory of a live mapping that nothing reads until it's asked for again and written.
+        unsafe { slean_os::give_back(start, end - start) };
     }
-    #[cfg(target_os = "macos")]
-    if start < end {
-        // SAFETY: as above.
-        unsafe { libc::madvise(start as *mut libc::c_void, end - start, libc::MADV_FREE) };
+}
+
+/// The memory of `[start, end)` from the system again, before anybody touches it: what [`give_back`] took of it. (Windows may have none left.)
+///
+/// # Safety
+/// `[start, end)` lies in a segment (I1) and holds no block handed out.
+unsafe fn take_back(start: usize, end: usize) {
+    let (start, end) = whole_pages(start, end, slean_os::page_size());
+    // SAFETY: the caller's contract: memory of a live mapping. What was never given back stays as it is.
+    if !unsafe { slean_os::take_back(start, end - start) } {
+        out_of_memory(end - start, last_error());
     }
-    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
-    let _ = (start, end);
 }
 
 /// An empty segment's memory past its header back to the system, every page marked purged.
@@ -2241,6 +2247,7 @@ unsafe fn purge_segment(seg: *mut Segment) {
     unsafe {
         let base = seg as usize;
         give_back(base + SEG_HEADER, base + SEG_SIZE);
+        (*seg).gave_back = true;
         for i in 0..PAGES_PER_SEG {
             (*seg).pages[i].purged = true;
         }
@@ -2422,6 +2429,7 @@ unsafe fn sweep_heap(heap: *mut Heap, purge: Purge) -> bool {
                             seg as usize + range.start * PAGE_SIZE,
                             seg as usize + range.end * PAGE_SIZE,
                         );
+                        (*seg).gave_back = true;
                         for i in range {
                             (*seg).pages[i].purged = true;
                         }
@@ -2448,6 +2456,7 @@ unsafe fn sweep_heap(heap: *mut Heap, purge: Purge) -> bool {
                         run.get_or_insert((*seg).pages[i].start as usize);
                     } else if let Some(start) = run.take() {
                         give_back(start, seg as usize + i * PAGE_SIZE);
+                        (*seg).gave_back = true;
                     }
                 }
             }
@@ -3552,11 +3561,7 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
 }
 
 /// The allocator the blocks come from.
-#[cfg(target_os = "linux")]
 const HUGE_INNER: RustAlloc = RustAlloc;
-/// The allocator the blocks come from.
-#[cfg(not(target_os = "linux"))]
-const HUGE_INNER: std::alloc::System = std::alloc::System;
 
 /// Blocks at least this large ask for huge pages.
 #[cfg(target_os = "linux")]
@@ -3568,7 +3573,7 @@ const HUGE_PAGE: usize = 2 << 20;
 /// spec 014 FR51: the global allocator of the plain `slean` build and of `slean-kcheck` (no Lean
 /// runtime linked): [`RustAlloc`] (slean-rt's heap for small blocks, the system allocator for
 /// large ones), with `MADV_HUGEPAGE` on the whole huge pages inside every block of at least 4 MB
-/// (Linux; elsewhere, the system allocator alone). Checking a large export reads gigabytes at
+/// (on Linux). Checking a large export reads gigabytes at
 /// random (terms, values, the kernel workers' tables), and with 4 KB pages most of those reads
 /// also miss the TLB; on systems whose transparent huge pages are left to `madvise` (as on many
 /// Linux distributions), only memory that asks for them gets them. With them, LTS checked in
