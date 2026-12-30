@@ -59,7 +59,7 @@ order, so somebody else can read one page of a range while another one is still 
 | `Step.opensPack` | the front is compared with the file's identity, the pack's range is taken from the process's one memory and entered; only then does anybody get an address there |
 | `Step.faults`, `asks` | SIGSEGV: the handler, on that thread, for the page, one of objects |
 | `isThere`, `begins`, `isMade`, `looks`, `sees`, `givesUp` | the page's word: taken, looked at so many times, and made all the same |
-| `begins` with others (`World.wider`) | the pages around it, where more than a quarter of a block can be read with it, or near the limit of mappings |
+| `begins` with others (`World.wider`) | the pages around it, where more than half of a block can be read with it, or near the limit of mappings |
 | `makes` | the page's bytes, and where the texts and the numbers lie that it points to (`TextsOf`), in memory of the thread's own |
 | `fails` | a piece isn't what the front says, or the system gives no memory: the process ends and names the file |
 | `asks` with their pages | these are made and opened, and then the page itself (`goesOn`) |
@@ -133,7 +133,7 @@ order, so somebody else can read one page of a range while another one is still 
 | `Step.faults`, `fails` | `engines/slean-rt-core/src/stack_overflow.rs` `made_now` | `694c4e1c` |
 | `Step.faults`, `refused`, `strays`, `returns`; `State.told` | `engines/slean-pages/src/region.rs` `read` | `c7663de9` |
 | `isThere`, `begins`, `isMade`, `sees`, `goesOn`; `TextsOf` | `engines/slean-pages/src/region.rs` `Region::fill` | `58820434` |
-| `World.wider`, `Layout.block` | `engines/slean-pages/src/region.rs` `Region::together` | `a402a909` |
+| `World.wider`, `Layout.block` | `engines/slean-pages/src/region.rs` `Region::together` | `67fc8059` |
 | `Layout.block`: the parts, one of objects, one of texts (`texts_alone`), one in the mirror | `engines/slean-pages/src/region.rs` `Region::parts` | `8cd65d5e` |
 | `Layout.Shared.opens`: only the process that made the memory | `engines/slean-pages/src/memory.rs` `Memory::is_own` | `e01fe2ff` |
 | what's read of a module's own file | `engines/slean-pack/src/form/read.rs` `Form::hold` | `ec547b10` |

@@ -197,12 +197,13 @@ impl Region {
         self.memory.mirror() / self.memory.page()
     }
 
-    /// The pages that are opened with `page`, one of `part` that can't be read yet: the largest block around it, of a power of two and [`AT_ONCE`] at most, of which more than a
-    /// quarter can be read with this one; `least` pages at least. Without those at both ends that can be read. So what's read a lot is there whole after a few steps, and it stays one
-    /// range; what's read here and there takes a page beside each.
+    /// The pages that are opened with `page`, one of `part` that can't be read yet: the largest block around it, of a power of two and [`AT_ONCE`] at most, of which more than half
+    /// can be read with this one; `least` pages at least. Without those at both ends that can be read. So whoever reads page after page opens twice as many with each step, one mapping
+    /// in the end, and whoever reads here and there gets the page alone.
     ///
-    /// (Until Dec 29, 2026 it went by how many times pages were opened, whichever: 8,192 times one at a time, then two, four, …, 256. And before Dec 26 one at a time for 8,192
-    /// times and then 256: a file that read 31,000 pages of Mathlib's made 704,000.)
+    /// (Pages that were only opened along with another one count, too: nobody knows whether they were read. With "more than a quarter", for a day, each step opened four times as many, and five
+    /// reads anywhere made all 256: a file of Mathlib's read 4,000 pages, 22,000 were made for it, and it took an eighth longer. Until Dec 29, 2026 it went by how many times pages were opened,
+    /// whichever: 8,192 times one at a time, then two, four, …, 256. And before Dec 26 one at a time for 8,192 times and then 256: a file that read 31,000 pages made 704,000.)
     fn together(&self, page: usize, part: &Range<usize>, least: usize) -> Range<usize> {
         let is_closed = |page: &usize| !self.memory.words.is_open(*page);
         // (from a multiple of their number on: whoever reads at another of them makes the same ones)
@@ -212,7 +213,7 @@ impl Region {
         };
         let is_read_a_lot = |around: &Range<usize>| {
             let left = around.clone().filter(is_closed).count();
-            4 * (around.len() - left + 1) > around.len()
+            2 * (around.len() - left + 1) > around.len()
         };
         let mut n = AT_ONCE / self.memory.page();
         while n > least && !is_read_a_lot(&block(n)) {
@@ -679,8 +680,7 @@ mod tests {
         }
     }
 
-    /// spec 010 FR93: what's read a lot is opened by blocks. Whoever reads page after page is stopped five times for the first 256, once for each 256 behind them; and whoever reads one here
-    /// and there gets the page beside it, too, and no more.
+    /// spec 010 FR93: what's read a lot is opened by blocks. Whoever reads page after page is stopped nine times for each 256; and whoever reads one here and there gets no page beside it.
     #[test]
     fn what_is_read_a_lot_is_opened_by_blocks() {
         in_a_process("child_reads_by_blocks");
@@ -710,18 +710,15 @@ mod tests {
                 so_far.push(open(first.clone()));
             }
         }
-        let want: Vec<usize> = [2, 8, 32, 128, 256]
-            .into_iter()
-            .filter(|&n| n <= all)
-            .collect();
-        assert_eq!(so_far, if all == 256 { want } else { so_far.clone() });
+        let twice_as_many = std::iter::successors(Some(1), |n| (n < &all).then_some(2 * n));
+        assert_eq!(so_far, twice_as_many.collect::<Vec<usize>>());
         assert_eq!(open(first.clone()), all, "nothing behind it");
         assert_eq!(open(part.start..part.start + 2 * all), all);
         // (one here and there)
         let there = part.start + 2 * all..part.start + 4 * all;
         let each = 16.min(all / 2);
         let times: usize = there.clone().step_by(each).map(reads).sum();
-        assert_eq!((times, open(there)), (2 * all / each, 4 * all / each));
+        assert_eq!((times, open(there)), (2 * all / each, 2 * all / each));
     }
 
     /// spec 017 FR83: whoever answers for a page does it on the stack that a signal handler has, 64 KiB, and that has room: each page is made there, its rows' piece
