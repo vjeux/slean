@@ -5,16 +5,15 @@
 #![forbid(unsafe_code)]
 
 use crate::core::rt::monad_env::throw_error;
+use crate::elab::config_eval::derive_helpers::{cat as compose_all, cat as md};
 use crate::elab::macro_m::{MResult, MacroM};
 use crate::elab::quot::{arg, get_id, is_of_kind, matches_null, name, quote_name};
+use crate::elab::quotation::match_syntax::term_kind as term;
+use crate::elab_decl::util::{text as msg_text, text as s};
 use lean_types::init::prelude::{
     Context, Exception as MacroException, Name, Result as EResult, State, Syntax,
 };
 use lean_types::lean::environment::WriteLogApi;
-
-fn term(k: &str) -> Name {
-    name(&["Lean", "Parser", "Term", k])
-}
 
 /// The named-error macros: their syntax kind, the function they call and whether they take a
 /// reference first (`…At`).
@@ -160,20 +159,6 @@ pub fn macro_decl_map() -> lean_obj::Obj {
 }
 
 // ----- `elabCheckedNamedError` (the named-error macros' term elaborator)
-
-fn md(
-    parts: Vec<lean_types::lean::message::MessageData>,
-) -> lean_types::lean::message::MessageData {
-    use lean_types::prelude::*;
-    parts
-        .into_iter()
-        .reduce(lean_types::lean::message::MessageData::compose)
-        .unwrap()
-}
-
-fn s(t: &str) -> lean_types::lean::message::MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(t))
-}
 
 /// The module and the declaration a named-error macro's expansion needs (`macroDeclMap`).
 fn macro_decl(kind: &Name) -> Option<(Name, Name)> {
@@ -349,20 +334,6 @@ lean_obj::import! {
     /// `SimplePersistentEnvExtension.getState ext env`.
     fn simple_ext_state(inst: lean_obj::Obj, ext: &lean_obj::Obj, env: lean_obj::Obj, async_mode: &lean_obj::Obj, async_decl: lean_obj::Obj) -> lean_obj::Obj =
         "l_Lean_SimplePersistentEnvExtension_getState___redArg";
-}
-
-fn msg_text(s: &str) -> lean_types::lean::message::MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(s))
-}
-
-fn compose_all(
-    parts: Vec<lean_types::lean::message::MessageData>,
-) -> lean_types::lean::message::MessageData {
-    use lean_types::prelude::*;
-    parts
-        .into_iter()
-        .reduce(lean_types::lean::message::MessageData::compose)
-        .unwrap()
 }
 
 /// `elabRegisterErrorExplanation`: `register_error_explanation% id t`: the error explanation

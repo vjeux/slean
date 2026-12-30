@@ -128,6 +128,17 @@ pub enum Read {
     Ext { ext: Fp },
     /// One key of an extension with keyed access.
     ExtKey { ext: Fp, key: Fp },
+    /// [`Read::Const`], asked of the branch alone that asks. A proof is made on a branch of its own, and what it adds there (lemmas, what was
+    /// worked out for another constant, extensions' entries) the commands below don't have on theirs, though the kernel's environment has it.
+    OwnConst { name: Fp, part: ConstPart },
+    /// [`Read::Ext`] of that branch.
+    OwnExt { ext: Fp },
+    /// [`Read::ExtKey`] of that branch.
+    OwnExtKey { ext: Fp, key: Fp },
+    /// [`Read::Branch`] of a constant that the asking branch has itself.
+    OwnBranch { ext: Fp, of: Fp },
+    /// A constant that the kernel asked for, and that the branch hasn't itself that it checks something for ([`for_a_branch`]).
+    Checked { name: Fp, part: ConstPart },
     /// A whole extension's state as the constant `of` left it on the branch that it was made on: Lean keeps the states there with the
     /// constant.
     Branch { ext: Fp, of: Fp },
@@ -152,8 +163,10 @@ pub enum Read {
     /// The command made a `sorry` that knows its lines (`mkLabeledSorry`), of an error's term too: what the command leaves
     /// names them. A message does only where its text says so.
     Label,
-    /// The fresh-name counter at the command start.
+    /// The number that the command's fresh names begin with: one of them showed ([`numbers_from`]).
     FreshIdBase,
+    /// How far the file's own counter of auxiliary declarations (`auxDeclNGen`) was at the command's start: the command has a name of it.
+    AuxNames,
     /// A file read through I/O.
     IoFile { path: Fp },
     /// An environment variable.
@@ -244,6 +257,12 @@ impl Read {
             Read::Byte => put(16, &[]),
             Read::Label => put(17, &[]),
             Read::Branch { ext, of } => put(18, &[ext, of]),
+            Read::OwnConst { name, part } => put(19, &[name, part as u128]),
+            Read::OwnExt { ext } => put(20, &[ext]),
+            Read::OwnExtKey { ext, key } => put(21, &[ext, key]),
+            Read::Checked { name, part } => put(22, &[name, part as u128]),
+            Read::OwnBranch { ext, of } => put(23, &[ext, of]),
+            Read::AuxNames => put(24, &[]),
         }
     }
 }
@@ -300,12 +319,35 @@ impl Read {
                 ext: field()?,
                 of: field()?,
             },
+            19 => Read::OwnConst {
+                name: field()?,
+                part: ConstPart::of(field()?)?,
+            },
+            20 => Read::OwnExt { ext: field()? },
+            21 => Read::OwnExtKey {
+                ext: field()?,
+                key: field()?,
+            },
+            22 => Read::Checked {
+                name: field()?,
+                part: ConstPart::of(field()?)?,
+            },
+            23 => Read::OwnBranch {
+                ext: field()?,
+                of: field()?,
+            },
+            24 => Read::AuxNames,
             _ => return None,
         })
     }
 }
 
 impl Recording {
+    /// spec 043 FR38: whether the number of one of the command's fresh names showed.
+    pub fn shows_a_number(&self) -> bool {
+        self.reads.iter().any(|(r, _)| *r == Read::FreshIdBase)
+    }
+
     /// spec 043 FR4: the recording as bytes, which [`Recording::decode`] reads back (a run with
     /// `--incr-save` stores every command's beside its snapshot): each list's length (`u32`,
     /// little-endian), then its items, reads and writes as [`Read::key_bytes`] writes them,
@@ -480,17 +522,55 @@ struct FrameState {
     lints: Option<u64>,
     /// [`Linted::in_its_cells`].
     in_its_cells: bool,
-    /// The lines that its command stands on ([`stands_on`]).
-    lines: Option<(u64, u64)>,
+    /// Where its command stands, and the file's map, held ([`stands_at`]).
+    stands: Option<(Stands, Held)>,
     /// The values that it was given while work on them still ran ([`given`]).
     given: Vec<Arc<Noted>>,
 }
 
-/// A recording frame, with its number and the works in progress whose reads are noted beside it, the outermost first.
+/// A recording frame, with its number and the works in progress whose reads are noted beside it, the outermost first; while the
+/// kernel works for a branch, that one ([`for_a_branch`]); and the numbers that its command's fresh names have.
 /// Cloning shares the frame, also across threads (for tasks spawned inside the query, which the runtime makes current on
 /// their worker thread).
 #[derive(Clone)]
-pub struct Frame(Arc<Mutex<FrameState>>, u64, Vec<Work>);
+pub struct Frame(
+    Arc<Mutex<FrameState>>,
+    u64,
+    Vec<Work>,
+    Option<Branch>,
+    Arc<Numbers>,
+);
+
+/// Whether a branch of the environment has a constant itself, which it's given as its owner names it.
+pub type Branch = Arc<dyn Fn(&dyn std::any::Any) -> bool + Send + Sync>;
+
+/// spec 043 FR38: which numbers a command's fresh names have: `first` or a higher one ([`numbers_from`]); [`UNKNOWN`] if nobody said it.
+struct Numbers {
+    first: std::sync::atomic::AtomicU64,
+    /// The same where somebody has to look for one that shows, [`UNKNOWN`] once it's noted ([`numbers_looked_for`]).
+    looked_for: std::sync::atomic::AtomicU64,
+    /// How many objects were looked at for that ([`numbers_looked_at`]).
+    looked_at: std::sync::atomic::AtomicU64,
+}
+
+const UNKNOWN: u64 = u64::MAX;
+
+/// How many objects are looked at for one command (some 20 ms of work): with more it counts as one of whose names a number shows.
+const MOST_LOOKED_AT: u64 = 1 << 20;
+
+impl Numbers {
+    fn from(first: u64) -> Arc<Numbers> {
+        Arc::new(Numbers {
+            first: first.into(),
+            looked_for: first.into(),
+            looked_at: 0.into(),
+        })
+    }
+
+    fn first(&self) -> u64 {
+        self.first.load(std::sync::atomic::Ordering::Relaxed)
+    }
+}
 
 /// Work on a value that other commands are given too ([`noting`]), while something of it runs.
 #[derive(Clone)]
@@ -617,6 +697,11 @@ pub(crate) fn frames_made() -> u64 {
 
 impl Frame {
     fn new() -> Frame {
+        Frame::numbered(UNKNOWN)
+    }
+
+    /// A new one, whose command's fresh names have the number `first` or a higher one ([`Numbers`]).
+    fn numbered(first: u64) -> Frame {
         let state = FrameState {
             reads: Vec::new(),
             marks: FxHashMap::default(),
@@ -632,10 +717,16 @@ impl Frame {
             linters: None,
             lints: None,
             in_its_cells: false,
-            lines: None,
+            stands: None,
             given: Vec::new(),
         };
-        Frame(Arc::new(Mutex::new(state)), new_number(), Vec::new())
+        let state = Arc::new(Mutex::new(state));
+        Frame(state, new_number(), Vec::new(), None, Numbers::from(first))
+    }
+
+    /// A new one for a part of what the current frame's command does.
+    fn of_a_part() -> Frame {
+        Frame::numbered(current_frame().map_or(UNKNOWN, |f| f.4.first()))
     }
 
     /// The frame of a command recorded before as `rec` (its linters aside), under the number it had.
@@ -658,7 +749,7 @@ impl Frame {
         st.entries.clone_from(&rec.entries);
         st.key_writes.clone_from(&rec.key_writes);
         drop(st);
-        Frame(frame.0, rec.frame, Vec::new())
+        Frame(frame.0, rec.frame, Vec::new(), None, frame.4)
     }
 
     /// Whether nothing can record into the frame any more: only one holds it, and its linters'.
@@ -726,7 +817,7 @@ fn not_suppressed() -> bool {
 /// an inner query belong to the inner frame only; the outer query records the inner query's
 /// result instead (as a read of that query's output, by the engine).
 pub fn recording<T>(f: impl FnOnce() -> T) -> (T, Recording) {
-    let frame = Frame::new();
+    let frame = Frame::of_a_part();
     let r = with_frame(frame.clone(), f);
     (r, frame.into_recording())
 }
@@ -745,6 +836,15 @@ pub fn with_frame<T>(frame: Frame, f: impl FnOnce() -> T) -> T {
     }
     let _pop = Pop;
     f()
+}
+
+/// `f`, in which the kernel checks something for the branch `of`: what it asks for and that branch has itself counts as asked of the branch
+/// ([`record_checked`]). (`None` where nothing is recorded.)
+pub fn for_a_branch<T>(of: Option<Branch>, f: impl FnOnce() -> T) -> T {
+    match current_frame().filter(|_| of.is_some()) {
+        Some(frame) => with_frame(Frame(frame.0, frame.1, frame.2, of, frame.4), f),
+        None => f(),
+    }
 }
 
 /// The frame current on this thread, if any (for runtime tasks to inherit).
@@ -948,13 +1048,13 @@ pub fn begin_linters(
     let Some(command) = current_frame() else {
         return false;
     };
-    let linters = Frame::new();
+    let linters = Frame::of_a_part();
     {
         let mut st = linters.0.lock().unwrap();
         (st.thread, st.lints) = (None, Some(command.1));
     }
     let mut st = command.0.lock().unwrap();
-    linters.0.lock().unwrap().lines = st.lines;
+    linters.0.lock().unwrap().stands = st.stands.clone();
     st.linters = Some((linters, from()));
     true
 }
@@ -1067,7 +1167,8 @@ pub fn task_context_hooks() -> (fn() -> usize, fn(usize), fn(usize), fn(usize)) 
 /// two calls (`slean_hook_command_begin` and `_end`). Pair with [`pop_frame`].
 pub fn push_frame() {
     RECORDING.store(true, std::sync::atomic::Ordering::Relaxed);
-    CURRENT.with(|c| c.borrow_mut().push(Frame::new()));
+    let frame = Frame::of_a_part();
+    CURRENT.with(|c| c.borrow_mut().push(frame));
 }
 
 /// The end-of-command check of the typed states (`keyed::drop_noop_states`), registered by
@@ -1100,16 +1201,82 @@ pub(crate) fn frame_is_local() -> bool {
     })
 }
 
-/// The command whose frame is current stands on the lines `lines` of its file, the first and the last, counted from 1.
-pub fn stands_on(lines: (u64, u64)) {
+/// Where a command stands in its file.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Stands {
+    /// The first line and the last, counted from 1.
+    pub lines: (u64, u64),
+    /// Its first byte, and the one behind it, where the next command begins.
+    pub bytes: (u64, u64),
+    /// The address of the file's map of lines.
+    pub map: usize,
+}
+
+/// An object that's held for its address, which no other gets meanwhile.
+pub type Held = Arc<dyn std::any::Any + Send + Sync>;
+
+/// The command whose frame is current stands there, in the file whose map is `map`.
+pub fn stands_at(place: Stands, map: Held) {
     if let Some(frame) = current_frame() {
-        frame.0.lock().unwrap().lines = Some(lines);
+        frame.0.lock().unwrap().stands = Some((place, map));
     }
 }
 
-/// The lines that the current command stands on, its tasks' too, if that's known.
-pub fn own_lines() -> Option<(u64, u64)> {
-    current_frame().and_then(|frame| frame.0.lock().unwrap().lines)
+/// Where the current command stands, its tasks' too, if that's known.
+pub fn own_place() -> Option<Stands> {
+    let frame = current_frame()?;
+    let state = frame.0.lock().unwrap();
+    state.stands.as_ref().map(|(place, _)| *place)
+}
+
+/// spec 043 FR38: the fresh names of the command whose frame is current have the number `first` or a higher one. (`first` of a command that's given back,
+/// whose linters alone run again, is the lower one of what they began with then and would begin with now: these look at what it made then.)
+pub fn numbers_from(first: u64) {
+    if let Some(frame) = current_frame() {
+        let is_noted = frame.0.lock().unwrap().knows(&Read::FreshIdBase);
+        let looked_for = if is_noted { UNKNOWN } else { first };
+        let Numbers {
+            first: of,
+            looked_for: at,
+            ..
+        } = &*frame.4;
+        of.store(first, std::sync::atomic::Ordering::Relaxed);
+        at.store(looked_for, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+/// The number that the fresh names begin with of the command that this thread works for, where it isn't noted yet that one shows
+/// (`slean_base::numbers`): under [`unrecorded`] too, which is of an extension's state that somebody has noted by a key.
+#[inline]
+pub fn numbers_looked_for() -> Option<u64> {
+    CURRENT.with(|c| {
+        let c = c.borrow();
+        let looked_for = &c.last()?.4.looked_for;
+        let first = looked_for.load(std::sync::atomic::Ordering::Relaxed);
+        (first != UNKNOWN).then_some(first)
+    })
+}
+
+/// `objects` more were looked at to see whether one shows of the command that this thread works for.
+pub fn numbers_looked_at(objects: u64) {
+    let is_too_much = CURRENT.with(|c| {
+        let c = c.borrow();
+        let looked_at = &c.last()?.4.looked_at;
+        let before = looked_at.fetch_add(objects, std::sync::atomic::Ordering::Relaxed);
+        Some(before.wrapping_add(objects) > MOST_LOOKED_AT)
+    });
+    if is_too_much == Some(true) && numbers_looked_for().is_some() {
+        a_number_shows();
+    }
+}
+
+/// The number shows of a fresh name of the command that this thread works for.
+pub fn a_number_shows() {
+    if let Some(frame) = current_frame() {
+        record(Read::FreshIdBase, frame.4.first().into());
+        let looked_for = &frame.4.looked_for;
+        looked_for.store(UNKNOWN, std::sync::atomic::Ordering::Relaxed);
+    }
 }
 
 /// Whether the current frame already changed extension `ext`.
@@ -1251,6 +1418,14 @@ pub fn record_ext(ext: Fp) {
     }
 }
 
+/// [`record_ext`] of the state that the branch has that asks ([`Read::OwnExt`]).
+pub fn record_own_ext(ext: Fp) {
+    if active() {
+        trace_whole_read(ext);
+        record_with(Read::OwnExt { ext }, || ext_version(ext));
+    }
+}
+
 /// `SLEAN_TUNE=record-trace-ext=<extension name>` (with `SLEAN_DEBUG=record-names`): prints where each
 /// recorded whole read of that extension comes from, to find reads a key would make precise.
 fn trace_whole_read(ext: Fp) {
@@ -1287,12 +1462,23 @@ pub fn record_ext_key(ext: Fp, key: Fp) {
     }
 }
 
-/// Records a read of the extension `ext` on the constant `of`'s branch ([`Read::Branch`]), inside [`unrecorded`] too: who asks for one
+/// [`record_ext_key`] in the state that the branch has that asks ([`Read::OwnExtKey`]).
+pub fn record_own_ext_key(ext: Fp, key: Fp) {
+    if active() {
+        record_with(Read::OwnExtKey { ext, key }, || key_fp(ext, key));
+    }
+}
+
+/// Records a read of the extension `ext` on the constant `of`'s branch ([`Read::Branch`], or [`Read::OwnBranch`]), inside [`unrecorded`] too: who asks for one
 /// key alone doesn't know whose state it's looked up in.
-pub fn record_branch(ext_and_of: impl FnOnce() -> (Fp, Fp)) {
+pub fn record_branch(own: bool, ext_and_of: impl FnOnce() -> (Fp, Fp)) {
     if CURRENT.with(|c| !c.borrow().is_empty()) {
         let (ext, of) = ext_and_of();
-        record_with(Read::Branch { ext, of }, || local(of).unwrap_or(0));
+        let read = match own {
+            true => Read::OwnBranch { ext, of },
+            false => Read::Branch { ext, of },
+        };
+        record_with(read, || local(of).unwrap_or(0));
     }
 }
 
@@ -1309,11 +1495,15 @@ fn key_fp(ext: Fp, key: Fp) -> Fp {
 /// too ([`EXT_VERSIONS`]).
 pub fn current_fp(read: &Read) -> Option<Fp> {
     match *read {
-        Read::Ext { ext } => Some(ext_version(ext)),
-        Read::ExtKey { ext, key } => Some(key_fp(ext, key)),
+        Read::Ext { ext } | Read::OwnExt { ext } => Some(ext_version(ext)),
+        Read::ExtKey { ext, key } | Read::OwnExtKey { ext, key } => Some(key_fp(ext, key)),
         Read::Const { name, .. }
+        | Read::OwnConst { name, .. }
+        | Read::Checked { name, .. }
         | Read::Branch { of: name, .. }
+        | Read::OwnBranch { of: name, .. }
         | Read::Realized { for_const: name } => Some(local(name).unwrap_or(0)),
+        Read::FreshIdBase => Some(current_frame()?.4.first().into()),
         _ => None,
     }
 }
@@ -1561,11 +1751,33 @@ pub fn record_local(name: Fp, part: ConstPart) {
     record_with(Read::Const { name, part }, || local(name).unwrap_or(0));
 }
 
+/// [`record_local`] by the kernel, which has what every proof made on a branch of its own ([`Read::Checked`]): `constant` as the branch that it
+/// checks for names it ([`for_a_branch`]). One that this has itself is there whatever others made.
+pub fn record_checked(name: Fp, part: ConstPart, constant: &dyn std::any::Any) {
+    if !active() {
+        return;
+    }
+    let of = CURRENT.with(|c| c.borrow().last().and_then(|frame| frame.3.clone()));
+    let read = match of.is_some_and(|has| has(constant)) {
+        true => Read::OwnConst { name, part },
+        false => Read::Checked { name, part },
+    };
+    record_with(read, || local(name).unwrap_or(0));
+}
+
+/// [`record_local`] of what the branch has under the name that asks ([`Read::OwnConst`]).
+pub fn record_own(name: Fp, part: ConstPart) {
+    if active() {
+        record_with(Read::OwnConst { name, part }, || local(name).unwrap_or(0));
+    }
+}
+
 /// Records in the current frame a read of every constant the file has, each up to its `part`: the
 /// caller goes through them, or gives their map to code whose own lookups in it nothing records.
 /// Its fingerprint is none's: what the read saw is compared constant by constant (spec 031 FR99's
 /// changed constants), never by a version.
 pub fn record_consts(part: ConstPart) {
+    slean_base::step::spoils("a walk over the file's constants");
     if active() {
         record_with(Read::Consts { part }, || ABSENT);
     }
@@ -1585,6 +1797,8 @@ pub fn noting<T>(f: impl FnOnce() -> T) -> (T, Option<Arc<Noted>>) {
         running: Arc::downgrade(&_running),
     });
     let mut frame = current_frame().expect("active");
+    // (what the command has noted already isn't noted of this work yet)
+    frame.4 = Numbers::from(frame.4.first());
     frame.2.push(Work {
         noted: noted.clone(),
         // (its own: what a memo has for the command before would not tell what it was made of)
@@ -1791,8 +2005,13 @@ pub fn hint_text(fp: Fp) -> Option<String> {
 
 pub fn hint_of(read: &Read) -> Option<String> {
     let key = match read {
-        Read::Const { name, .. } => *name,
-        Read::Ext { ext } | Read::Branch { ext, .. } => *ext,
+        Read::Const { name, .. } | Read::OwnConst { name, .. } | Read::Checked { name, .. } => {
+            *name
+        }
+        Read::Ext { ext }
+        | Read::OwnExt { ext }
+        | Read::Branch { ext, .. }
+        | Read::OwnBranch { ext, .. } => *ext,
         _ => return None,
     };
     HINTS.with(|g| g.as_ref()?.get(&key).cloned())
@@ -2062,6 +2281,18 @@ mod encoding_tests {
             Read::Byte,
             Read::Label,
             Read::Branch { ext: 18, of: 19 },
+            Read::OwnConst {
+                name: 20,
+                part: ConstPart::Kind,
+            },
+            Read::OwnExt { ext: 21 },
+            Read::OwnExtKey { ext: 22, key: 23 },
+            Read::Checked {
+                name: 24,
+                part: ConstPart::Interface,
+            },
+            Read::OwnBranch { ext: 25, of: 26 },
+            Read::AuxNames,
         ];
         let rec = Recording {
             reads: reads
@@ -2158,6 +2389,26 @@ mod tests {
         }
     }
 
+    /// spec 043 FR38: a command for which more objects were looked at than there's time for counts as one of whose names a number shows; up to there it doesn't.
+    #[test]
+    fn a_command_with_too_many_looks_counts_as_one_whose_number_shows() {
+        let ((), rec) = recording(|| {
+            numbers_from(500);
+            (0..4).for_each(|_| numbers_looked_at(MOST_LOOKED_AT / 4));
+            assert_eq!(numbers_looked_for(), Some(500));
+        });
+        assert!(rec.reads.is_empty(), "{:?}", rec.reads);
+        let ((), rec) = recording(|| {
+            numbers_from(500);
+            numbers_looked_at(MOST_LOOKED_AT);
+            numbers_looked_at(1);
+            assert_eq!(numbers_looked_for(), None);
+            numbers_looked_at(u64::MAX);
+        });
+        let reads: Vec<_> = rec.reads.iter().map(|(read, _)| *read).collect();
+        assert_eq!(reads, [Read::FreshIdBase]);
+    }
+
     /// spec 031 FR88: reads in order, each once.
     #[test]
     fn records_in_order_without_duplicates() {
@@ -2239,6 +2490,30 @@ mod tests {
         assert_eq!(rec.reads, vec![(key, 0), (of_it, 0)]);
         assert_eq!(rec.writes, [key, Read::Ext { ext: 5 }]);
         clear_exts();
+    }
+
+    /// spec 043 FR36: a constant that the kernel asks for while it checks something for a branch counts as asked of that branch if it has the constant itself, on another
+    /// thread too; and as asked of all that the kernel has if it hasn't, or outside such a check.
+    #[test]
+    fn what_a_branch_has_itself_is_asked_of_it() {
+        let part = ConstPart::Kind;
+        let has: Branch = Arc::new(|n| n.downcast_ref::<u32>() == Some(&7));
+        let ((), rec) = recording(|| {
+            for_a_branch(Some(has), || {
+                record_checked(7, part, &7_u32);
+                let frame = current_frame().expect("a frame");
+                let other = move || with_frame(frame, || record_checked(8, part, &8_u32));
+                slean_base::thread::spawn(other).join().unwrap();
+            });
+            record_checked(9, part, &7_u32);
+        });
+        let expected = [
+            Read::OwnConst { name: 7, part },
+            Read::Checked { name: 8, part },
+            Read::Checked { name: 9, part },
+        ];
+        let reads: Vec<Read> = rec.reads.iter().map(|(read, _)| *read).collect();
+        assert_eq!(reads, expected);
     }
 
     /// spec 031 FR88: extension reads see versions; one read before a change and again behind it is one.

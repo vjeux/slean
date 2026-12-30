@@ -1338,7 +1338,7 @@ pub fn delab_core<T>(
     use lean_types::lean::sub_expr::SubExpr;
     // one delaboration's `unresolveNameGlobalAvoidingLocals?` answers (`crate::pp::delab_memo`)
     let _memo = crate::pp::delab_memo::Scope::enter();
-    let e = crate::meta::transform::exports::erase_pattern_ref_annotations(m.inner_mut(), e)?;
+    let e = crate::meta::transform::erase_pattern_ref_annotations(m.inner_mut(), &e)?;
     let cls = name(&["PrettyPrinter", "delab", "input"]);
     let e2 = e.clone();
     crate::core::rt::trace::trace(m, &cls, move || {

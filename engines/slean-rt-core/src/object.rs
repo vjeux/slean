@@ -214,6 +214,7 @@ pub extern "C-unwind" fn lean_set_panic_messages(flag: bool) {
 }
 
 fn panic_eprintln(line: &[u8], force_stderr: bool) {
+    slean_base::step::spoils("a panic's message");
     if force_stderr || EXIT_ON_PANIC.load(Ordering::Relaxed) || should_abort_on_panic() {
         // If we are about to kill the process, we should skip the Lean stderr buffer. `std::cerr`,
         // as in Lean: `stdout` is flushed first, since an abort would lose what it buffers.
@@ -1349,6 +1350,7 @@ unsafe fn force_thunk(
     }
     // SAFETY: the caller's contract; `apply_1` consumes the reference the thunk held.
     unsafe {
+        slean_base::step::spoils("a thunk that nobody had asked");
         #[cfg(panic = "unwind")]
         let put_back = {
             lean_inc(c);
@@ -1966,6 +1968,59 @@ unsafe fn sarray_push_in_room<T: Copy>(a: *mut lean_object, v: T) -> *mut lean_o
     a
 }
 
+/// The array `a`, whose only reference is the caller's whatever its `count` says, with room for `cap` elements, at least those that it has: its elements,
+/// its marks and its count stay. It lies elsewhere then, or gets longer where it is ([`crate::alloc::grown`]).
+///
+/// # Safety
+/// As it says; the caller gives the reference up for the one that comes back.
+#[inline(always)]
+unsafe fn array_with_room(a: *mut lean_object, cap: usize, count: i32) -> *mut lean_object {
+    // SAFETY: the caller's.
+    unsafe {
+        match crate::alloc::may_grow(lean_array_byte_size(a)) {
+            true => large_array_with_room(a, cap, count),
+            false => array_moved(a, cap, count),
+        }
+    }
+}
+
+/// [`array_with_room`] for an array whose block may get longer.
+///
+/// # Safety
+/// As there.
+#[inline(never)]
+unsafe fn large_array_with_room(a: *mut lean_object, cap: usize, count: i32) -> *mut lean_object {
+    // SAFETY: the caller's; the new block has room for `cap` elements.
+    unsafe {
+        let more = lean_usize_add_checked(24, lean_usize_mul_checked(8, cap));
+        let Some(r) = crate::alloc::grown(a, lean_array_byte_size(a), more) else {
+            return array_moved(a, cap, count);
+        };
+        (*lean_to_array(r)).m_capacity = cap;
+        r
+    }
+}
+
+/// [`array_with_room`] in a new block.
+///
+/// # Safety
+/// As there.
+#[inline(always)]
+unsafe fn array_moved(a: *mut lean_object, cap: usize, count: i32) -> *mut lean_object {
+    // SAFETY: the caller's; the new block has room for `cap` elements, and the old one goes without them.
+    unsafe {
+        let (had, sz) = (lean_array_byte_size(a), lean_array_size(a));
+        let r = lean_alloc_array(sz, cap);
+        lean_internal_set_rc(r, count);
+        if lean_array_is_marked_linear(a) {
+            lean_array_mark_linear_core(r);
+        }
+        core::ptr::copy_nonoverlapping(lean_array_cptr(a), lean_array_cptr(r), sz);
+        crate::alloc::dealloc(a, had);
+        r
+    }
+}
+
 impl Owned {
     /// [`lean_copy_expand_array`] (spec 003 FR19).
     #[inline(always)]
@@ -1977,28 +2032,26 @@ impl Owned {
         // retained one by one before `a` is released.
         unsafe {
             Owned::from_raw({
-                let sz = lean_array_size(a);
                 let mut cap = lean_array_capacity(a);
                 if expand {
                     cap = (cap + 1) * 2;
                 }
+                if lean_is_exclusive(a) {
+                    return Owned::from_raw(array_with_room(a, cap, 1));
+                }
+                let sz = lean_array_size(a);
                 let r = lean_alloc_array(sz, cap);
                 if lean_array_is_marked_linear(a) {
                     lean_array_mark_linear_core(r);
                 }
                 let src = lean_array_cptr(a);
                 let dst = lean_array_cptr(r);
-                if lean_is_exclusive(a) {
-                    core::ptr::copy_nonoverlapping(src, dst, sz);
-                    crate::alloc::dealloc(a, lean_array_byte_size(a));
-                } else {
-                    for i in 0..sz {
-                        let x = *src.add(i);
-                        lean_inc(x);
-                        *dst.add(i) = x;
-                    }
-                    lean_dec(a);
+                for i in 0..sz {
+                    let x = *src.add(i);
+                    lean_inc(x);
+                    *dst.add(i) = x;
                 }
+                lean_dec(a);
                 r
             })
         }
@@ -2067,20 +2120,11 @@ impl Owned {
                     // between this free and the other thread's decrement).
                     crate::lean::lean_rc_atomic(a).load(Ordering::Acquire);
                     lean_mark_mt(v);
+                    // (its elements are multi-threaded already, and so is `v`)
                     if lean_array_capacity(a) > lean_array_size(a) {
                         a
                     } else {
-                        let sz = lean_array_size(a);
-                        let r = lean_alloc_array(sz, (lean_array_capacity(a) + 1) * 2);
-                        core::ptr::copy_nonoverlapping(lean_array_cptr(a), lean_array_cptr(r), sz);
-                        // as `lean_copy_expand_array`: the copy keeps the array's linearity mark
-                        if lean_array_is_marked_linear(a) {
-                            lean_array_mark_linear_core(r);
-                        }
-                        crate::alloc::dealloc(a, lean_array_byte_size(a));
-                        // its elements are multi-threaded already, and so is `v`
-                        lean_internal_set_rc(r, -1);
-                        r
+                        array_with_room(a, (lean_array_capacity(a) + 1) * 2, -1)
                     }
                 } else {
                     lean_copy_expand_array_nonlinear(
@@ -2104,6 +2148,15 @@ impl Owned {
             Owned::from_raw({
                 let esz = lean_sarray_elem_size(a);
                 let sz = lean_sarray_size(a);
+                let had = lean_sarray_byte_size(a);
+                if crate::alloc::may_grow(had)
+                    && lean_is_exclusive(a)
+                    && !lean_alloc_sarray_would_overflow(esz, cap)
+                    && let Some(r) = crate::alloc::grown(a, had, 24 + esz as usize * cap)
+                {
+                    (*lean_to_sarray(r)).m_capacity = cap;
+                    return Owned::from_raw(r);
+                }
                 let r = lean_alloc_sarray(esz, sz, cap);
                 if lean_sarray_is_marked_linear(a) {
                     lean_sarray_mark_linear_core(r);
@@ -2493,10 +2546,28 @@ pub fn lean_st_mk_ref(a: Owned) -> Owned {
     a.st_mk_ref()
 }
 
+/// A shared cell that a step reads or writes holds what others put there (spec 027 FR75).
+///
+/// # Safety
+/// `r` is a live reference cell.
+#[inline]
+unsafe fn reached(r: b_lean_obj_arg) {
+    // SAFETY: the caller's contract.
+    let is_shared = || unsafe { ref_maybe_mt(r) };
+    if slean_base::step::now() != 0 && is_shared() {
+        slean_base::step::reaches(r as usize);
+    }
+    // (another thread may wait for what's put there, and look)
+    if slean_base::goes::is_one() && is_shared() {
+        slean_base::goes::now();
+    }
+}
+
 #[abi(frame)]
 pub fn lean_st_ref_get(r: Borrowed<'_>) -> Owned {
     // SAFETY: a live reference cell (the function's Lean signature).
     unsafe {
+        reached(r.obj());
         crate::cell_reads::settle(r.obj());
         crate::cell_reads::read(r.obj());
         crate::states::leave(r.obj());
@@ -2547,6 +2618,7 @@ pub unsafe fn cell_put(r: b_lean_obj_arg, a: lean_obj_arg) -> lean_obj_res {
 pub fn lean_st_ref_take(r: Borrowed<'_>) -> Owned {
     // SAFETY: a live reference cell (the function's Lean signature).
     unsafe {
+        reached(r.obj());
         crate::cell_reads::settle(r.obj());
         crate::states::leave(r.obj());
     }
@@ -2556,7 +2628,10 @@ pub fn lean_st_ref_take(r: Borrowed<'_>) -> Owned {
 #[abi(frame)]
 pub fn lean_st_ref_put(r: Borrowed<'_>, a: Owned) -> Owned {
     // SAFETY: a live reference cell (the function's Lean signature).
-    unsafe { crate::cell_reads::settle(r.obj()) };
+    unsafe {
+        reached(r.obj());
+        crate::cell_reads::settle(r.obj());
+    }
     let u = r.st_ref_put(a);
     // SAFETY: a live reference cell (the function's Lean signature).
     unsafe {
@@ -2570,6 +2645,7 @@ pub fn lean_st_ref_put(r: Borrowed<'_>, a: Owned) -> Owned {
 pub fn lean_st_ref_swap(r: Borrowed<'_>, a: Owned) -> Owned {
     // SAFETY: a live reference cell (the function's Lean signature).
     unsafe {
+        reached(r.obj());
         crate::cell_reads::settle(r.obj());
         crate::states::leave(r.obj());
     }

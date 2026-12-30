@@ -813,10 +813,10 @@ pub fn compress(j: Json) -> LString {
 
 use lean_types::init::data::format::basic::{FlattenBehavior, Format};
 
-fn text(s: &str) -> Format {
+pub(crate) fn text(s: &str) -> Format {
     Format::text(LString::new(s))
 }
-fn app(a: Format, b: Format) -> Format {
+pub(crate) fn app(a: Format, b: Format) -> Format {
     Format::append(a, b)
 }
 /// `Format.joinSep fs sep`: `((f₀ ++ sep) ++ f₁) ++ …`.

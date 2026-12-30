@@ -35,6 +35,11 @@ impl Names {
         Names::new(&mut store.builder());
         store
     }
+
+    /// Whether each is of the base, whose ids stay what they are: then they're the same in every overlay over it.
+    pub fn is_of_base(&self) -> bool {
+        self.all().iter().all(|n| !n.is_local())
+    }
 }
 
 names! {

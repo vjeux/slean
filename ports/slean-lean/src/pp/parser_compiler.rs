@@ -8,6 +8,7 @@
 
 use crate::core::rt::names::name;
 use crate::data::vocab::expr_odb::get_arg;
+use crate::elab_decl::util::run_meta_default;
 use crate::meta::basic::MetaOps;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax};
@@ -788,25 +789,6 @@ fn with_exporting_core<T>(
     m.modify_env(|env| crate::env::environment::set_exporting(env, is_exporting));
     let r = x(m);
     m.modify_env(|env| crate::env::environment::set_exporting(env, old));
-    r
-}
-
-/// `MetaM.run' x` from `CoreM`, on Meta.Context/State `{}`.
-fn run_meta_default<T>(
-    core: &mut lean_types::monad::CoreM<'_>,
-    f: impl FnOnce(&mut MetaM<'_>) -> Result<T, Exception>,
-) -> Result<T, Exception> {
-    use lean_obj::monad::MonadHandle as _;
-    let ctx = crate::lean_globals::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
-        .get()
-        .clone();
-    let st = crate::lean_globals::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
-        .get()
-        .clone();
-    let (r, _) = lean_obj::monad::Layer::run(&ctx, st, core.reborrow(), |m2| {
-        let mut m3 = m2.reborrow();
-        f(&mut m3)
-    });
     r
 }
 

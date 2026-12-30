@@ -32,7 +32,7 @@ fn cat(parts: Vec<MessageData>) -> MessageData {
 }
 
 /// A natural number interpolated in `m!` (`MessageData.ofFormat (.text (toString n))`).
-fn nat_msg(n: usize) -> MessageData {
+pub(crate) fn nat_msg(n: usize) -> MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
     crate::data::vocab::message::of_format(Format::text(LString::new(&n.to_string())))
 }

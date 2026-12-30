@@ -42,7 +42,7 @@ fn key_ctor_idx(k: &Key) -> u8 {
 }
 
 /// `Key.lt`: the order of a node's children.
-#[lean_obj::lean_export("Lean.Meta.DiscrTree.Key.lt", boxed)]
+#[lean_obj::lean_export("Lean.Meta.DiscrTree.Key.lt", boxed, answers)]
 pub fn key_lt(a: &Key, b: &Key) -> bool {
     match (a.view(), b.view()) {
         (KeyView::Lit { a0: v1 }, KeyView::Lit { a0: v2 }) => lit_lt(v1, v2),
@@ -369,30 +369,39 @@ pub fn insert_key_value_with(
 
 // ## Module roots: per-module trees, merged lazily on import
 
-/// A values' `BEq` that a lazily merged node keeps until it is forced: Lean's instance (the closure
-/// `BEq.beq`) or a Rust equality with the same meaning.
+/// A values' `BEq` that a lazily merged node keeps until it is forced: Lean's instance (the closure `BEq.beq`), or the number of a Rust equality with the same meaning. (A Lean
+/// value, for the node's thunk holds it where whoever compares two imports' trees finds it: spec 017 FR10.)
 #[derive(Clone)]
-pub enum ValueBeq {
-    Lean(lean_obj::Shared<Obj>),
-    Rust(fn(&Obj, &Obj) -> bool),
-}
+pub struct ValueBeq(Obj);
+
+/// The Rust equalities, by their numbers.
+const RUST: [fn(&Obj, &Obj) -> bool; 2] = [
+    crate::meta::instances::instance_entry_beq,
+    crate::simp::simp_theorems::simp_theorem_beq,
+];
 
 impl ValueBeq {
     /// Lean's `BEq α` instance, as a generic function receives it.
     pub fn lean(beq: Obj) -> ValueBeq {
-        ValueBeq::Lean(lean_obj::Shared::new(beq))
+        ValueBeq(beq)
+    }
+
+    /// `BEq InstanceEntry`.
+    pub fn of_instances() -> ValueBeq {
+        ValueBeq(Obj::boxed(0))
+    }
+
+    /// `BEq SimpTheorem`.
+    pub fn of_simp_theorems() -> ValueBeq {
+        ValueBeq(Obj::boxed(1))
     }
 
     fn eq(&self, a: &Obj, b: &Obj) -> bool {
-        match self {
-            ValueBeq::Lean(beq) => {
-                lean_obj::closure::Closure::cast_ref(beq.get())
-                    .apply2(a.clone(), b.clone())
-                    .unbox()
-                    == Some(1)
-            }
-            ValueBeq::Rust(eq) => eq(a, b),
+        if let Some(n) = self.0.unbox() {
+            return RUST[n](a, b);
         }
+        let beq = lean_obj::closure::Closure::cast_ref(&self.0);
+        beq.apply2(a.clone(), b.clone()).unbox() == Some(1)
     }
 }
 
@@ -512,10 +521,10 @@ fn merge_group(beq: &ValueBeq, g: Vec<Trie<Obj>>) -> Trie<Obj> {
     if g.len() == 1 {
         return g.into_iter().next().unwrap_or_else(|| unreachable!());
     }
-    let (beq, g) = (beq.clone(), lean_obj::Shared::new(LArray::from_vec(g)));
-    let f = crate::server::support::closure_fn(1, move |_| {
-        let g: Vec<Trie<Obj>> = g.get().iter().cloned().collect();
-        merge_tries(&beq, &g).into_obj()
+    let held = (beq.0.clone(), LArray::from_vec(g));
+    let f = lean_obj::closure::Closure::over(held, 1, |(beq, g): (Obj, LArray<Trie<Obj>>), _| {
+        let g: Vec<Trie<Obj>> = g.iter().cloned().collect();
+        merge_tries(&ValueBeq(beq), &g).into_obj()
     });
     Trie::lazy(lean_types::Thunk::from_obj(mk_thunk(f.into_obj())))
 }
@@ -820,11 +829,6 @@ pub mod exports {
     pub fn inst_inhabited() -> lean_types::init::prelude::Inhabited<DiscrTree<Obj>> {
         use lean_types::init::prelude::InhabitedApi as _;
         lean_types::init::prelude::Inhabited::mk(super::empty())
-    }
-
-    /// `mkNoindexAnnotation e`.
-    pub fn mk_noindex_annotation(e: Expr) -> Expr {
-        super::mk_noindex_annotation(e)
     }
 
     /// `DiscrTree.empty` (its type argument erased).

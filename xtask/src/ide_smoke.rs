@@ -1751,12 +1751,8 @@ fn imports_between(
         }
         let said = wait_version(&mut lsp, &uri, version, timeout, &mut diags)?;
         let one = if version > 2 { "(0 + 1)" } else { "1" };
-        // (the import that's asked for again has its state already)
-        let printed = if prints && version == 1 {
-            "a state is made\n"
-        } else {
-            ""
-        };
+        // (at each import, also of the same modules again, as stock Lean's server says)
+        let printed = if prints { "a state is made\n" } else { "" };
         // (a command's messages, each on a line of its own)
         let message = |line: &str| {
             let at = text.lines().position(|l| l == line).unwrap_or_default();
@@ -2071,9 +2067,8 @@ fn stop_repl_servers(dir: &Path) {
 }
 
 /// spec 011 FR32: a program importing `Init.Prelude` twice through `importModules` (persistent,
-/// `leakEnv`): the second import is the process's kept environment (its constant map the same
-/// object), with the same modules. So is a second import of a module that registers an extension; after that one
-/// `Init.Prelude` is imported anew, and kept again.
+/// `leakEnv`): the second import has the constants of the process's kept one (its map the same
+/// object), with the same modules. The table of attributes is each import's own, since an import may register one (spec 044 FR18).
 const KEPT_MAIN: &str = "import Lean.Attributes
 open Lean
 /-- Whether one import has made both: an import makes a table of its own. -/
@@ -2437,12 +2432,12 @@ fn env_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
     step(&mut steps, "env: importModules kept", || {
         std::fs::write(dir.join("Kept.lean"), KEPT_MAIN).map_err(|e| e.to_string())?;
         let text = lean(&["--run", "Kept.lean", &sysroot.to_string_lossy()])?;
-        let kept = "true true\ntrue true false true";
+        let kept = "true true\nfalse false false false";
         if text.trim() != kept {
             return Err(format!("expected `{kept}`, got:\n{text}"));
         }
         Ok(
-            "the same import again is the kept environment, unless something was registered since"
+            "the same import again has the kept one's constants, and a table of attributes of its own"
                 .into(),
         )
     });

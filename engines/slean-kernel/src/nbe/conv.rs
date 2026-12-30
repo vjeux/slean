@@ -39,11 +39,6 @@ fn compare_hints(h1: ReducibilityHints, h2: ReducibilityHints) -> i32 {
     }
 }
 
-#[inline]
-fn pair(a: V, b: V) -> (u32, u32) {
-    if a.0 <= b.0 { (a.0, b.0) } else { (b.0, a.0) }
-}
-
 /// What [`Vk::delta_info`] says of the two sides of a lazy delta run (spec 014 FR73), each kept
 /// while its side is the same value: a step unfolds one side (or both), and the other's head was
 /// looked up again at every step, and the unfolded one's again by its unfolding.
@@ -98,17 +93,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             return Ok(true);
         }
         stat!(self.def_eqs);
-        if self.equal_before(kt, ks) {
+        if self.equal_before(kt, ks)? {
             return Ok(true);
         }
         self.inside(more, |k| k.def_eq_miss(t, s, (kt, ks)))
-    }
-
-    /// Whether the terms of the keys `kt` and `ks` were found equal: Lean's `succeeded_before`
-    /// (`quick_is_def_eq`), which answers either way round and in every mode.
-    #[inline(always)]
-    fn equal_before(&self, kt: V, ks: V) -> bool {
-        self.deq_memo.contains_key(&pair(kt, ks))
     }
 
     /// [`Vk::def_eq`] of two values of the keys `kt` and `ks`, neither identical nor found equal
@@ -122,7 +110,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         // As Lean's `is_def_eq`, which calls `cache_success` in every mode, and remembers nothing of two
         // that differ: a part of them may be found equal later, the other way round (spec 014 FR83).
         if r {
-            self.deq_memo.insert(pair(kt, ks), ());
+            self.keep_equal(kt, ks);
         }
         Ok(r)
     }
@@ -131,7 +119,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// sides' shapes.
     fn quick(&mut self, t: V, s: V) -> R<Option<bool>> {
         let (kt, ks) = (self.key(t)?, self.key(s)?);
-        if kt == ks || self.equal_before(kt, ks) {
+        if kt == ks || self.equal_before(kt, ks)? {
             return Ok(Some(true));
         }
         self.quick_shapes(t, s)
@@ -329,6 +317,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// [`Vk::def_eq_core`]; `missed`: the two values are not identical and the memo of
     /// definitional equality was asked of them ([`Vk::def_eq_miss`]), which is not asked again.
     fn def_eq_core_in(&mut self, t: V, s: V, missed: bool) -> R<bool> {
+        if let Some(of) = self.closed_bool(t, s) {
+            return self.may_be_left(of, |k| k.nested(|k| k.def_eq_core_steps(t, s, missed)));
+        }
         self.nested(|k| k.def_eq_core_steps(t, s, missed))
     }
 
@@ -691,14 +682,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if kt == 0 || ks == 0 || ct != cs {
             return Ok(false);
         }
-        let key = pair(self.key(t)?, self.key(s)?);
-        if self.deq_fail.contains_key(&key) {
+        let (key_t, key_s) = (self.key(t)?, self.key(s)?);
+        if self.different_before(key_t, key_s)? {
             return Ok(false);
         }
         if self.levels_equiv(lt, ls) && self.def_eq_args(t, s)? {
             return Ok(true);
         }
-        self.deq_fail.insert(key, ());
+        self.keep_different(key_t, key_s);
         Ok(false)
     }
 
@@ -820,7 +811,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let ConstantInfo::Ctor(cv) = self.get(c)? else {
             return Ok(false);
         };
-        if self.structure_ctor(cv.induct).is_none() {
+        if !self.is_structure(cv.induct)? {
             return Ok(false);
         }
         if k as usize != cv.arity() {
@@ -862,8 +853,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let Some((i, _, _)) = self.const_head(t_type) else {
             return Ok(false);
         };
-        self.get(i)?;
-        match self.structure_ctor(i) {
+        if !self.is_structure(i)? {
+            return Ok(false);
+        }
+        match self.first_ctor(i)? {
             Some(cv) if cv.num_fields == 0 => {}
             _ => return Ok(false),
         }
@@ -1063,8 +1056,8 @@ mod tests {
         let key = |w: &mut Vk<'_>, v| w.key(v).expect("a key");
         assert_ne!(key(&mut w, other), key(&mut w, written));
         // As if they had been found equal: remembered whichever value asks.
-        let found = super::pair(key(&mut w, other), key(&mut w, written));
-        w.deq_memo.insert(found, ());
+        let (a, b) = (key(&mut w, other), key(&mut w, written));
+        w.keep_equal(a, b);
         assert!(w.def_eq(other, instantiated).expect("no error"));
     }
 

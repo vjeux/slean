@@ -20,6 +20,8 @@ use slean_lean::env::claims::{Claim, Recording};
 use slean_lean::env::environment::own_realizations;
 
 type LMessage = lean_types::lean::message::BaseMessage<lean_types::lean::message::MessageData>;
+type FirstCommand =
+    lean_types::Task<lean_types::lean::language::lean::types::CommandParsedSnapshot>;
 
 /// An environment the REPL hands out (`CommandSnapshot`): the command state after a command.
 #[derive(Clone)]
@@ -51,6 +53,15 @@ pub enum Start<'a> {
 /// Held while a request imports ([`one_import`]).
 static IMPORTS: slean_base::sync::Mutex<()> = slean_base::sync::Mutex::new(());
 
+/// [`one_import`], unless one runs now: for who doesn't import, and mustn't wait for one that may never end (spec 034 FR9).
+fn if_none_imports() -> Option<slean_base::sync::MutexGuard<'static, ()>> {
+    match IMPORTS.try_lock() {
+        Ok(held) => Some(held),
+        Err(std::sync::TryLockError::Poisoned(e)) => Some(e.into_inner()),
+        Err(std::sync::TryLockError::WouldBlock) => None,
+    }
+}
+
 /// Held by an import while it runs, a header's or a pickle's: one at a time in the process (spec 034 FR6, FR8, FR9), as one
 /// that a batch left alone may still run. Of two at once, one takes modules for initialized whose initializers the other
 /// still runs, and lacks what they register. The search path and the initializer flag are process-wide too.
@@ -58,10 +69,50 @@ pub(super) fn one_import() -> slean_base::sync::MutexGuard<'static, ()> {
     IMPORTS.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// A sink for the language processor's first command (`process_input`), which a time limit
-/// cancels through (spec 034 FR9).
-pub type Publish<'a> =
-    dyn Fn(&lean_types::Task<lean_types::lean::language::lean::types::CommandParsedSnapshot>) + 'a;
+/// What gets the language processor's first command (`process_input`), through which one that has run for too long is cancelled (spec 034 FR9). A command that has this is one try of several,
+/// which may never end (spec 010 FR118): it's elaborated on the calling thread, and in no task of Lean's, whose worker it would hold for good.
+pub type Publish<'a> = dyn Fn(&FirstCommand) + 'a;
+
+/// `processCommands inputCtx parserState commandState` on the calling thread, where Lean elaborates in a task: for one try of several, which may never end and would hold a worker for good then
+/// (spec 010 FR118). `begins` gets the first command's snapshot, by which [`cancel_commands`] stops them, before anything is elaborated; this returns once all is.
+fn process_commands_here(
+    input_ctx: &lean_types::lean::parser::types::InputContext,
+    parser_state: lean_types::lean::parser::module::ModuleParserState,
+    command_state: CommandState,
+    begins: &Publish<'_>,
+) -> FirstCommand {
+    use lean_types::lean::language::basic::ProcessingContext;
+    use lean_types::lean::language::lean::{LeanProcessingContext, LeanProcessingContextApi as _};
+    let ctx = ProcessingContext::mk(input_ctx.clone());
+    let ctx = LeanProcessingContext::mk(ctx, lean_types::Option::none());
+    let promise = lean_types::externs::init::system::promise::new();
+    let first =
+        slean_init::system::init::system::promise::result_bang(lean_obj::retype_ref(&promise));
+    let first: FirstCommand = lean_obj::retype(first);
+    begins(&first);
+    slean_lean::elab::language::lean::main::process_parse_cmd(
+        lean_types::Option::none(),
+        parser_state,
+        command_state,
+        promise,
+        false,
+        slean_init::system::init::system::cancel_token::new(),
+        lean_types::List::nil(),
+        &ctx,
+    );
+    first
+}
+
+/// Cancels the commands whose first snapshot is `first`: the one that's elaborated now, and those after it (`SnapshotTask.cancelRec`).
+pub fn cancel_commands(first: FirstCommand) {
+    use slean_lean::elab::language::{basic, lean::types};
+    let stx = lean_types::Option::none();
+    let range = basic::default_reporting_range(&stx);
+    let no_token = lean_types::Option::none();
+    let its = lean_types::lean::language::basic::SnapshotTask::mk(stx, range, no_token, first);
+    let inst = types::inst_to_snapshot_tree_command_parsed_snapshot();
+    basic::entry_cancel_rec_full(lean_types::Value::from_obj(inst), lean_obj::retype(its));
+}
 
 /// `IO.processInput`'s results: the command state before the commands (the header's only, for
 /// a new environment), the state after them, their messages and info trees.
@@ -84,17 +135,16 @@ fn process_commands_with_info_trees(
 ) -> Result<(CommandState, Vec<LMessage>, Vec<InfoTree>), IoError> {
     let info = command_state.info_state().clone().with_enabled(true);
     let command_state = command_state.with_info_state(info);
-    // `IO.processCommands`: the language processor's first command, published (for a time
-    // limit, spec 034 FR9), then every command waited for.
-    let task = slean_lean::elab::language::lean::main::process_commands(
-        &input_ctx,
-        parser_state,
-        command_state,
-        lean_types::Option::none(),
-    );
-    if let Some(p) = publish {
-        p(&task);
-    }
+    // `IO.processCommands`: the language processor's first command, then every command waited for.
+    let task = match publish {
+        None => slean_lean::elab::language::lean::main::process_commands(
+            &input_ctx,
+            parser_state,
+            command_state,
+            lean_types::Option::none(),
+        ),
+        Some(publish) => process_commands_here(&input_ctx, parser_state, command_state, publish),
+    };
     let initial = task.get().clone();
     let st = slean_lean::elab::frontend::io_process_commands_incrementally_go(
         input_ctx,
@@ -221,8 +271,8 @@ pub fn process_input_from(
             (input_ctx, parser_state, state, env)
         }
         Start::On(snapshot) => {
-            {
-                let _guard = one_import();
+            // (one that runs has said both itself)
+            if let Some(_held) = if_none_imports() {
                 may_import()?;
             }
             let state = snapshot.cmd_state.clone();

@@ -8,7 +8,10 @@ use super::syntax::opt_node;
 use crate::elab::macro_arg_util::{command_quot, expand_macro_arg, imports as mau};
 use crate::elab::macro_rules::cmd_with_ref;
 use crate::elab::quot::{Quot, arg, args, is_of_kind, matches_null, name, quote_name, quote_nat};
-use lean_obj::{LArray, Obj, Value};
+use crate::elab::quotation::match_syntax::term_kind as term;
+use crate::elab::quotation::precheck::unsupported;
+use crate::elab::syntax::cmd_k as cmd;
+use lean_obj::{LArray, Value};
 use lean_types::List;
 use lean_types::init::prelude::{Name, Preresolved, Syntax};
 use lean_types::lean::exception::Exception;
@@ -16,18 +19,6 @@ use lean_types::monad::CommandM;
 use lean_types::prelude::*;
 
 type R<T> = Result<T, Exception>;
-
-fn term(k: &str) -> Name {
-    name(&["Lean", "Parser", "Term", k])
-}
-
-fn cmd(k: &str) -> Name {
-    name(&["Lean", "Parser", "Command", k])
-}
-
-fn unsupported<T>() -> R<T> {
-    Err(crate::elab::exception::unsupported_syntax_exception())
-}
 
 lean_obj::import! {
     /// `elabSyntax stx` (CommandElabM): the new node kind.
@@ -222,14 +213,4 @@ pub fn elab_macro(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
         crate::elab::command::elab_command(m, rules)?;
         Ok(())
     })
-}
-
-/// Port entry of `elabMacro`.
-pub mod entries {
-    use super::*;
-
-    #[allow(dead_code)]
-    fn _o(o: Obj) -> Obj {
-        o
-    }
 }

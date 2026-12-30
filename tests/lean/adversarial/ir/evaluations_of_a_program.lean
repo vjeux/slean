@@ -30,7 +30,7 @@ def later : Thunk Nat := Thunk.mk fun _ => nobodys 3
 def steps := "
 set_option Elab.async false
 set_option maxHeartbeats 100
-theorem long : (List.range 9000).foldl (· + ·) 0 = 40495500 := by decide +kernel
+theorem long : (List.range 10000000).foldl (· + ·) 0 = 49999995000000 := by decide +kernel
 theorem short : (List.range 10).foldl (· + ·) 0 = 45 := by decide +kernel
 theorem shorter : 2 + 2 = 4 := by decide +kernel
 "

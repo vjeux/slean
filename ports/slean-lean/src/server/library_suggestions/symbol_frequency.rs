@@ -4,13 +4,14 @@
 //! module's own `SharedCache` references (`importedRelevantConstantsRef`, `symbolFrequencyMapRef`).
 
 use crate::core::rt::core_m::CoreOps as _;
+use crate::elab_decl::util::run_meta_default as run_meta;
 use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, Nat, Obj, Shared, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
-use lean_types::monad::{CoreM, MetaM};
+use lean_types::monad::CoreM;
 use lean_types::prelude::*;
 use slean_rt::containers::TreeMapExt as _;
 
@@ -153,22 +154,6 @@ pub(super) fn get_or_compute(
         }
         return out;
     }
-}
-
-/// `MetaM.run' x` from `CoreM`, on Meta.Context/State `{}`.
-fn run_meta<T>(core: &mut CoreM<'_>, f: impl FnOnce(&mut MetaM<'_>) -> R<T>) -> R<T> {
-    use lean_obj::monad::MonadHandle as _;
-    let ctx = crate::lean_globals::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
-        .get()
-        .clone();
-    let st = crate::lean_globals::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
-        .get()
-        .clone();
-    let (r, _) = lean_obj::monad::Layer::run(&ctx, st, core.reborrow(), |m2| {
-        let mut m3 = m2.reborrow();
-        f(&mut m3)
-    });
-    r
 }
 
 /// `Lean.LibrarySuggestions.importedRelevantConstants`: the relevant constants of each imported

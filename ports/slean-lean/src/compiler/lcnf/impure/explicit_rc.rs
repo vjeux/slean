@@ -15,7 +15,7 @@ use lean_obj::{LArray, Nat, Value};
 use lean_types::Option as LOption;
 use lean_types::lean::compiler::lcnf::basic::{
     Alt, AltView, Arg, ArgView, Code, CodeView, CtorInfo, Decl, DeclValue, DeclValueView, LetDecl,
-    LetValue, LetValueView, Param, Purity,
+    LetValue, LetValueView, Param,
 };
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::FVarId;
@@ -126,11 +126,11 @@ impl Default for LiveVars {
 
 /// `Std.HashSet.union m₁ m₂`: the smaller set's elements inserted into the larger one.
 fn set_union(a: FSet, b: FSet) -> FSet {
-    if a.size() <= b.size() {
-        a.fold(b, |acc, x| acc.insert(x.clone()))
-    } else {
-        b.fold(a, |acc, x| acc.insert(x.clone()))
-    }
+    let (from, to) = match a.size() <= b.size() {
+        true => (a, b),
+        false => (b, a),
+    };
+    from.fold_in_any_order(to, |acc, x| acc.insert(x.clone())) // order: a set
 }
 
 /// `LiveVars.union`.
@@ -514,9 +514,14 @@ impl Rc<'_, '_> {
             acc.borrows = acc.borrows.insert(x.clone());
             acc = self.add_descendants(x, acc, &should_add);
         }
-        let acc = input_vars.fold(acc, |acc, x| self.add_descendants(x, acc, &should_add));
+        // (what's borrowed in the end is the least set that has these and each child whose parents are in it: whenever one comes in, its
+        // children are looked at)
+        // order: a set
+        let acc =
+            input_vars.fold_in_any_order(acc, |acc, x| self.add_descendants(x, acc, &should_add));
         let borrows = acc.borrows.clone();
-        borrows.fold(acc, |acc, x| self.add_descendants(x, acc, &should_add))
+        // order: a set
+        borrows.fold_in_any_order(acc, |acc, x| self.add_descendants(x, acc, &should_add))
     }
 
     /// `setRetLiveVars`: no value live after the function's end, the borrows derived from its
@@ -574,7 +579,8 @@ impl Rc<'_, '_> {
     fn add_prolog_for_alt(&self, alt_live: &LiveVars, k: Code) -> Code {
         let mut incs: Vec<(FVarId, usize)> = Vec::new();
         let mut decs: Vec<(FVarId, usize)> = Vec::new();
-        self.live.vars.fold((), |(), f| {
+        // order: sorted below
+        self.live.vars.fold_in_any_order((), |(), f| {
             let info = self.var_info(f);
             if !alt_live.vars.contains(f) {
                 if info.is_possible_ref && !self.is_borrowed(f) {
@@ -584,12 +590,19 @@ impl Rc<'_, '_> {
                 incs.push((f.clone(), info.idx));
             }
         });
-        slean_base::sort::qsort(&mut decs, |a, b| a.1 < b.1);
+        // (one that a `case` is on has the number of the next one: they stay as they came)
+        let sort = |all: &mut Vec<(FVarId, usize)>| {
+            slean_base::sort::qsort(all, |a, b| a.1 < b.1);
+            if all.windows(2).any(|w| w[0].1 == w[1].1) {
+                lean_obj::numbers::show(all.iter().map(|(v, _)| v.as_obj()));
+            }
+        };
+        sort(&mut decs);
         let mut k = k;
         for (v, _) in &decs {
             k = self.add_dec(v, k);
         }
-        slean_base::sort::qsort(&mut incs, |a, b| a.1 < b.1);
+        sort(&mut incs);
         for (v, _) in &incs {
             k = self.add_inc(v, k, 1);
         }
@@ -995,9 +1008,6 @@ pub fn explicit_rc_pass() -> lean_types::lean::compiler::lcnf::pass_manager::Pas
         });
     V.get().clone()
 }
-
-#[allow(dead_code)]
-fn _purity(_: Purity) {}
 
 /// `Option.get!` on `none`: Lean's panic, then `default`.
 fn option_get_bang_none<T>(default: T) -> T {

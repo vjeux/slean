@@ -136,7 +136,7 @@ pub fn partial_fixpoint_monotone_add(
         let f = if matches!(f.view(), ExprView::Lam { .. }) {
             f
         } else {
-            crate::meta::basic_misc::exports::eta_expand(mm, f)?
+            crate::meta::basic_misc::eta_expand(mm, f)?
         };
         let f = crate::tactic::elab::tactic::monotonicity::exports::head_beta_under_lambda(f);
         crate::meta::imports::lambda_telescope_imp(

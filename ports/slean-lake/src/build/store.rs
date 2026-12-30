@@ -61,6 +61,13 @@ pub fn build_store_ref_modify(f: Obj, r: Store) {
     });
 }
 
+/// `BuildStoreRef.modify f r` within a port, the store as the object that it is.
+pub(crate) fn modify(r: &Store, f: impl FnOnce(Obj) -> Obj) {
+    atomically(r, |cell| {
+        cell.modify(|s| BuildStore::from_obj(f(s.into_obj())))
+    });
+}
+
 /// `r.atomically (·.modifyGet f)` within a port.
 fn modify_get(r: &Store, f: impl FnOnce(BuildStore) -> (Obj, BuildStore)) -> Obj {
     atomically(r, |cell| {

@@ -85,11 +85,13 @@ pub(crate) fn set_up() -> Result<usize, String> {
         hold: slean_rt::session::hold,
         hold_init: slean_rt::session::hold_init,
         own_process: slean_rt::runs::own_process,
+        free_elsewhere: slean_rt::session::free_elsewhere,
     });
     // spec 011 FR32: the requests' imports share the regions of the files they read
     slean_olean_abi::reader::share_regions();
     // What `lean` sets up before its shell (the kernel's heartbeat reset among it).
     slean_frontend::set_up();
+    write_down_what_runs_ask();
     // Each run returns its exit code here instead of ending the process (`lean` ends at the end of
     // its shell without collecting its garbage).
     slean_lean::meta_match::shell::return_at_the_end();
@@ -397,6 +399,7 @@ pub fn prepare_in_process_sessions() {
         hold: slean_rt::session::hold,
         hold_init: slean_rt::session::hold_init,
         own_process: slean_rt::runs::own_process,
+        free_elsewhere: slean_rt::session::free_elsewhere,
     });
     slean_olean_abi::reader::share_regions();
     // spec 044 FR45: a module's run has what `lean` has of compiled code, none of Lake's
@@ -414,7 +417,16 @@ pub fn prepare_in_process_sessions() {
         slean_lean::session::release_kernel_tables,
     ]);
     slean_frontend::set_up();
+    write_down_what_runs_ask();
     slean_lean::meta_match::shell::return_at_the_end();
+}
+
+/// spec 043 FR34: this process runs modules for Lake, which wants to know what each asked its imports. (Where it keeps `.olean` files, it's stock Lake's
+/// build, and has no place for that.)
+fn write_down_what_runs_ask() {
+    if !slean_base::olean_only() {
+        slean_lean::env::raw_fields::watch_asked();
+    }
 }
 
 /// spec 044 DEC-8: initializes Lean's runtime, full builtin packages, and `run_shell` state during

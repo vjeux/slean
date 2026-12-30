@@ -98,8 +98,8 @@ fn decl_name(store: &slean_term::Frozen, d: &ExportDecl) -> String {
     }
 }
 
-/// The evaluation-based kernel's failures on records `only` of a closure's kernel input,
-/// every one (`keep_going`) but of what rests on another one or on one that's `not_accepted`, checked on `threads` threads, those of `no_texts` without
+/// What the evaluation-based kernel says of the records `only` of a closure's kernel input:
+/// every failure (`keep_going`) but of what rests on another one or on one that's `not_accepted`, checked on `threads` threads, those of `no_texts` without
 /// a look into a text ([`crate::CheckOptions::no_texts`]): `leanchecker`'s checks on the fast
 /// kernel (spec 014 FR16). The environment holds the theorems named in `opaque` without their
 /// values, so a check that would unfold one declines (spec 014 FR12); the records checked keep
@@ -113,7 +113,7 @@ pub fn check_records(
     opaque: &slean_base::hash::table::FxHashSet<slean_term::NameId>,
     values: Option<crate::TheoremSource>,
     not_accepted: Vec<usize>,
-) -> Result<Vec<crate::CheckError>, crate::CheckError> {
+) -> Result<crate::CheckReport, crate::CheckError> {
     check_records_loading::<crate::NoLoader, fn() -> crate::NoLoader>(
         store,
         decls,
@@ -139,7 +139,7 @@ pub fn check_records_loading<L: crate::EnvLoader, F: Fn() -> L + Sync>(
     values: Option<crate::TheoremSource>,
     [not_accepted, no_texts]: [Vec<usize>; 2],
     make: Option<&F>,
-) -> Result<Vec<crate::CheckError>, crate::CheckError> {
+) -> Result<crate::CheckReport, crate::CheckError> {
     // The environment reads its constants from the declarations it is built from: those with
     // the opaque theorems' values blanked, when there are some.
     let blanked: Vec<ExportDecl>;
@@ -176,8 +176,7 @@ pub fn check_records_loading<L: crate::EnvLoader, F: Fn() -> L + Sync>(
     Ok(match make {
         Some(make) => crate::nbe::check_nbe_with_loader(store, &env, decls, &opts, make),
         None => crate::nbe::check_nbe_with_env(store, &env, decls, &opts),
-    }
-    .errors)
+    })
 }
 
 /// The modules that `list` names, with commas between them.
@@ -255,7 +254,7 @@ pub fn main(args: &[String]) -> i32 {
     if let Some(path) = &pack_path {
         t_open = t0.elapsed();
         let t1 = Instant::now();
-        pack_decls = match pack_input(path, threads) {
+        pack_decls = match pack_input(path) {
             Ok(p) => p,
             Err(e) => {
                 println!("rejected: {e}");
@@ -418,7 +417,7 @@ struct PackInput {
     duplicates: usize,
 }
 
-fn pack_input(path: &std::path::Path, threads: usize) -> Result<PackInput, String> {
+fn pack_input(path: &std::path::Path) -> Result<PackInput, String> {
     use slean_pack::format::{Ref, SectionKind};
     use slean_term::Terms as _;
     let e = |x: &dyn std::fmt::Display| format!("{}: {x}", path.display());
@@ -430,7 +429,7 @@ fn pack_input(path: &std::path::Path, threads: usize) -> Result<PackInput, Strin
     let at = rows.as_ptr() as usize - pack.bytes().as_ptr() as usize;
     let n = u32::try_from(n).map_err(|_| e(&"too many expressions"))?;
     let store = side
-        .freeze_over_expr_rows(pack.backing(), at..at + rows.len(), n, threads)
+        .freeze_over_expr_rows(pack.backing(), at..at + rows.len(), n)
         .map_err(|x| e(&x))?;
 
     let parts = slean_pack::adapter::part_infos(&pack).map_err(|x| e(&x))?;

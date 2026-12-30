@@ -360,6 +360,13 @@ pub fn matches_liberal<M: KeyObjects, V: Value>(
     })
 }
 
+/// The values below a node's `children` come in the order of their keys, a variable's among them by its name's hash.
+fn goes_by<V: Value>(children: &LArray<Prod<Key, Trie<V>>>) {
+    if children.len() > 1 {
+        lean_obj::numbers::show(children.iter().map(|c| c.fst().as_obj()));
+    }
+}
+
 /// `getAllValuesForKey`'s `go c result`
 fn all_values<V: Value>(c: &Trie<V>, result: &mut Vec<V>) {
     if let TrieView::Suffix { v, .. } = discr_trie_view(c) {
@@ -369,6 +376,7 @@ fn all_values<V: Value>(c: &Trie<V>, result: &mut Vec<V>) {
         TrieView::Chain { child, .. } => all_values(child, result),
         TrieView::Node { vs, children } => {
             result.extend(vs.iter().cloned());
+            goes_by(children);
             children.iter().for_each(|c| all_values(c.snd(), result));
         }
         _ => unreachable!("a forced trie is a chain or a node"),
@@ -420,9 +428,12 @@ fn unify_loop<M: KeyObjects, V: Value>(
         TrieView::Chain { key, child } => {
             unify_loop(m, skip + key_arity(key), todo.clone(), child, result)
         }
-        TrieView::Node { children, .. } => children.iter().try_for_each(|c| {
-            unify_loop(m, skip + key_arity(c.fst()), todo.clone(), c.snd(), result)
-        }),
+        TrieView::Node { children, .. } => {
+            goes_by(children);
+            children.iter().try_for_each(|c| {
+                unify_loop(m, skip + key_arity(c.fst()), todo.clone(), c.snd(), result)
+            })
+        }
         _ => unreachable!("a forced trie is a chain or a node"),
     };
     if skip > 0 {

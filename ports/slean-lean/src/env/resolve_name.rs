@@ -320,7 +320,9 @@ pub fn resolve_global_name(
     // built afresh at every resolution was kept by the elaborated terms and info trees holding it,
     // ~318 K objects (13 MiB) more in a recording lsp-proof-edit worker than in one that does not
     // record.
-    let recorded = slean_record::active().then(|| {
+    // (A step that lists what it asks reads it itself, spec 027 FR75.)
+    let reads = slean_record::active() || slean_base::step::now() != 0;
+    let recorded = reads.then(|| {
         resolve_global_name_uncached(
             env.clone(),
             opts,
@@ -2290,150 +2292,6 @@ pub mod local_name {
             bind(&b, c[7].clone(), k2.into_obj())
         });
         bind(&b, get_lctx, k.into_obj())
-    }
-}
-
-/// `unresolveNameGlobal?` with its `where` helpers `tryResolve` and `unresolveNameCore`,
-/// `unresolveNameGlobal` and the `AvoidingLocals` variants (over the caller's dictionaries).
-/// Lean runs the helpers in `OptionT m`; here they run in `m` over `Option`, each `<|>`, `guard`
-/// and `try … catch` a match on the option the step returns: the same actions in the same order,
-/// with the same results.
-pub mod unresolve {
-    use super::*;
-    use lean_types::init::prelude::{MacroScopesView, Monad};
-    use lean_types::lean::data::options::MonadOptions;
-    use lean_types::lean::environment::MonadEnv;
-    use lean_types::lean::log::MonadLog;
-    use lean_types::lean::message::AddMessageContext;
-    use lean_types::lean::resolve_name::MonadResolveName;
-
-    /// The caller's dictionaries, carried through the closures as their first captures.
-    #[derive(Clone)]
-    struct D([Obj; 6]);
-    const ND: usize = 6;
-    impl D {
-        fn from_caps(c: &[Obj]) -> D {
-            D([
-                c[0].clone(),
-                c[1].clone(),
-                c[2].clone(),
-                c[3].clone(),
-                c[4].clone(),
-                c[5].clone(),
-            ])
-        }
-        fn caps(&self, extra: Vec<Obj>) -> Vec<Obj> {
-            let mut v = self.0.to_vec();
-            v.extend(extra);
-            v
-        }
-        fn monad(&self) -> &Monad<Obj> {
-            Monad::cast_ref(&self.0[0])
-        }
-        fn pure(&self, v: Obj) -> Obj {
-            let p = self.monad().to_applicative().to_pure().pure().clone();
-            Closure::from_obj(p).into_apply2(Obj::boxed(0), v)
-        }
-        fn bind(&self, x: Obj, k: Closure) -> Obj {
-            let b = self.monad().to_bind().bind().clone();
-            Closure::from_obj(b).into_apply4(Obj::boxed(0), Obj::boxed(0), x, k.into_obj())
-        }
-        fn resolve_global_name(&self, n: Name) -> Obj {
-            let d = &self.0;
-            global::resolve_global_name_m(
-                Value::from_obj(d[0].clone()),
-                Value::from_obj(d[1].clone()),
-                Value::from_obj(d[2].clone()),
-                Value::from_obj(d[3].clone()),
-                Value::from_obj(d[4].clone()),
-                Value::from_obj(d[5].clone()),
-                n,
-                false,
-            )
-        }
-    }
-    #[allow(clippy::too_many_arguments)]
-    fn dicts(
-        inst_monad: Monad<Obj>,
-        inst_res: MonadResolveName<Obj>,
-        inst_env: MonadEnv<Obj>,
-        inst_opts: MonadOptions<Obj>,
-        inst_log: MonadLog<Obj>,
-        inst_ctx: AddMessageContext<Obj>,
-    ) -> D {
-        D([
-            inst_monad.into_obj(),
-            inst_res.into_obj(),
-            inst_env.into_obj(),
-            inst_opts.into_obj(),
-            inst_log.into_obj(),
-            inst_ctx.into_obj(),
-        ])
-    }
-    fn none() -> Obj {
-        lean_types::Option::<Obj>::from_option(None).into_obj()
-    }
-    fn some(o: Obj) -> Obj {
-        lean_types::Option::<Obj>::from_option(Some(o)).into_obj()
-    }
-
-    /// `tryResolve view? n`: `n` with `view?`'s macro scopes, when it resolves to exactly `n₀`
-    /// and passes `filter`.
-    fn try_resolve_d(d: &D, n0: &Obj, filter: &Obj, view_q: &Obj, n: Name) -> Obj {
-        let n2 = match lean_types::Option::<MacroScopesView>::cast_ref(view_q).get() {
-            Some(v) => slean_init::core_data::init::prelude::macro_scopes_view_review(
-                v.clone().with_name(n),
-            ),
-            None => n,
-        };
-        let x = d.resolve_global_name(n2.clone());
-        let k = Closure::from_fn_with(
-            d.caps(vec![n0.clone(), filter.clone(), n2.into_obj()]),
-            1,
-            |c, args| {
-                let d = D::from_caps(c);
-                let (n0, filter, n2) = (&c[ND], &c[ND + 1], &c[ND + 2]);
-                let rs = List::<Prod<Name, List<LString>>>::cast_ref(&args[0]);
-                let mut it = rs.iter();
-                let (Some(p), None) = (it.next(), it.next()) else {
-                    return d.pure(none());
-                };
-                if p.fst() != Name::cast_ref(n0) {
-                    return d.pure(none());
-                }
-                let fx = Closure::cast_ref(filter).apply1(n2.clone());
-                let k = Closure::from_fn_with(d.caps(vec![n2.clone()]), 1, |c, args| {
-                    let d = D::from_caps(c);
-                    if args[0].unbox() == Some(1) {
-                        d.pure(some(c[ND].clone()))
-                    } else {
-                        d.pure(none())
-                    }
-                });
-                d.bind(fx, k)
-            },
-        );
-        d.bind(x, k)
-    }
-
-    /// `unresolveNameGlobal?.tryResolve n₀ filter view? n`.
-    #[allow(clippy::too_many_arguments)]
-    pub fn try_resolve(
-        inst_monad: Monad<Obj>,
-        inst_res: MonadResolveName<Obj>,
-        inst_env: MonadEnv<Obj>,
-        inst_opts: MonadOptions<Obj>,
-        inst_log: MonadLog<Obj>,
-        inst_ctx: AddMessageContext<Obj>,
-        n0: Name,
-        filter: Obj,
-        view_q: lean_types::Option<MacroScopesView>,
-        n: Name,
-    ) -> Obj {
-        let d = dicts(
-            inst_monad, inst_res, inst_env, inst_opts, inst_log, inst_ctx,
-        );
-        try_resolve_d(&d, &n0.into_obj(), &filter, &view_q.into_obj(), n)
     }
 }
 

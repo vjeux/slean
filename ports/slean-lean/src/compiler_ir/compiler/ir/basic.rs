@@ -6,7 +6,6 @@
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
-use lean_types::lean::compiler::extern_attr::ExternAttrData;
 use lean_types::lean::compiler::ir::basic::DeclInfoApi as _;
 use lean_types::lean::compiler::ir::basic::{
     Alt, AltApi, AltView, Arg, ArgView, CtorInfo, CtorInfoApi, CtorInfoView, Decl, DeclApi,
@@ -527,7 +526,6 @@ type LocalContext = lean_types::lean::compiler::ir::basic::LocalContext;
 type JpCheckArg<'a> = &'a JoinPointId;
 type VarCheckArg<'a> = &'a VarId;
 
-#[allow(dead_code)]
 type JpEntry = Prod<LArray<Param>, FnBody>;
 
 /// `Lean.IR.LocalContext.addLocal`.
@@ -1121,9 +1119,6 @@ pub fn get_unbox_op_name_str(t: &IRType) -> &'static str {
 pub fn get_unbox_op_name(t: &IRType) -> LString {
     LString::new(get_unbox_op_name_str(t))
 }
-
-#[allow(dead_code)]
-fn _types(_: ExternAttrData, _: Name) {}
 
 // Own constants (spec 002 FR16): the instances this module writes by hand (its `deriving`
 // instances come from lean-derive) and `FnBody.nil`, built in Rust instead of copied from the

@@ -229,6 +229,253 @@ fn who_waits_for_a_session_does_what_nobody_comes_for() {
     assert!(session.wait_idle(Some(limit_of)));
 }
 
+/// spec 010 FR118: a try that the system gives no thread for is never made, and says so, also where the one before it has the only thread there is and never ends. Whoever waits makes none
+/// himself: he'd wait for good. With threads again they're made.
+#[test]
+fn a_try_without_a_thread_is_never_made() {
+    use slean_rt_core::attempt::{Came, Stop, Tries, Why, side_by_side};
+    let test = "a_try_without_a_thread_is_never_made";
+    if std::env::var_os("SLEAN_TEST_ALONE").is_none() {
+        let child = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", test, "--nocapture"])
+            .env("SLEAN_TEST_ALONE", "1")
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&child.stderr);
+        assert!(child.status.success(), "{said}");
+        return;
+    }
+    // SAFETY: once, before any Lean code runs in this process.
+    unsafe { slean_rt_core::init::lean_initialize_runtime_module() };
+    lean_init_task_manager_using(4);
+    /// The first one never ends if this says so, until the test lets it.
+    struct FirstNeverEnds(bool);
+    impl Tries for FirstNeverEnds {
+        type Out = usize;
+        fn run(&self, i: usize, _: &dyn Fn(Stop)) -> usize {
+            if i == 0 && self.0 {
+                until(|| GO.load(Ordering::SeqCst));
+            }
+            i
+        }
+    }
+    let run = |first_never_ends, limit: Option<Duration>| {
+        side_by_side(
+            FirstNeverEnds(first_never_ends),
+            vec![limit; 3],
+            None,
+            &|| false,
+        )
+    };
+    let short = Some(Duration::from_millis(50));
+    let none = [
+        Came::Never(Why::NoThread),
+        Came::Never(Why::NoThread),
+        Came::Never(Why::NoThread),
+    ];
+    limit(Some(2 << 20));
+    assert_eq!(run(false, short), none);
+    assert_eq!(run(true, None), none);
+    limit(None);
+    assert_eq!(run(false, None), [0, 1, 2].map(|i| Came::Ended(i, None)));
+    // (one that sleeps does all of them, and one that never ends has the only one there is)
+    limit(Some(2 << 20));
+    assert_eq!(run(false, short), [0, 1, 2].map(|i| Came::Ended(i, None)));
+    let came = run(true, short);
+    let Came::GoesOn(Why::Late, _) = came[0] else {
+        panic!("{came:?}");
+    };
+    let is_one = |came: &Came<usize>, i| *came == Came::Ended(i, None) || *came == none[0];
+    assert!(is_one(&came[1], 1) && is_one(&came[2], 2), "{came:?}");
+    limit(None);
+    assert_eq!(run(false, short), [0, 1, 2].map(|i| Came::Ended(i, None)));
+    GO.store(true, Ordering::SeqCst);
+}
+
+/// spec 010 FR118: with one of slean's threads there and no more to be had, all tries that come to an end are made, one after the other: also behind one that waits for something, behind one that
+/// stops as it's told once its time is over, and behind one that leaves something which takes a while to go. Only behind one that never ends the others are told that there's no thread, once that
+/// one is given up. (By alloc-proof: a thread in one of these counted for nobody for a moment, and whatever lay there just then was refused.)
+#[test]
+fn one_thread_makes_all_tries_that_end() {
+    use slean_base::desks::{Kind, later, rests};
+    use slean_rt_core::attempt::{Came, Stop, Tries, Why, side_by_side};
+    use std::sync::Arc;
+    let test = "one_thread_makes_all_tries_that_end";
+    if std::env::var_os("SLEAN_TEST_ALONE").is_none() {
+        let child = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", test, "--nocapture"])
+            .env("SLEAN_TEST_ALONE", "1")
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&child.stderr);
+        assert!(child.status.success(), "{said}");
+        return;
+    }
+    // SAFETY: once, before any Lean code runs in this process.
+    unsafe { slean_rt_core::init::lean_initialize_runtime_module() };
+    lean_init_task_manager_using(1);
+    #[derive(Clone, Copy, Debug)]
+    enum First {
+        Ends,
+        Rests,
+        StopsWhenTold,
+        NeverEnds,
+    }
+    /// It takes a while to go.
+    struct Leaves(bool);
+    impl Drop for Leaves {
+        fn drop(&mut self) {
+            if self.0 {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        }
+    }
+    struct All(First, bool);
+    impl Tries for All {
+        type Out = usize;
+        fn run(&self, i: usize, stops: &dyn Fn(Stop)) -> usize {
+            let is_told = Arc::new(AtomicBool::new(false));
+            let (told, leaves) = (is_told.clone(), Leaves(self.1));
+            stops(Box::new(move || {
+                told.store(true, Ordering::SeqCst);
+                drop(leaves);
+            }));
+            match self.0 {
+                _ if i > 0 => {}
+                First::Ends => {}
+                First::Rests => rests(|| std::thread::sleep(Duration::from_millis(20))),
+                First::StopsWhenTold => until(|| is_told.load(Ordering::SeqCst)),
+                First::NeverEnds => until(|| GO.load(Ordering::SeqCst)),
+            }
+            i
+        }
+    }
+    let run = |first, leaves| {
+        let limits = vec![Some(Duration::from_millis(100)); 5];
+        side_by_side(All(first, leaves), limits, None, &|| false)
+    };
+    let desks = || {
+        let its = std::fs::read_dir("/proc/self/task").unwrap();
+        let name = |t: std::io::Result<std::fs::DirEntry>| {
+            std::fs::read_to_string(t.unwrap().path().join("comm")).unwrap()
+        };
+        its.map(name).filter(|n| n.trim() == "slean-desk").count()
+    };
+    rests(|| later(Kind::default().on_its_own(), || ()).get());
+    assert_eq!(desks(), 1);
+    // (whoever waits looks all the time, and not only when he's told: so he hands in the next one at any moment of the one before)
+    let (me, is_over) = (std::thread::current(), Arc::new(AtomicBool::new(false)));
+    let over = is_over.clone();
+    let wakes = std::thread::spawn(move || {
+        while !over.load(Ordering::SeqCst) {
+            me.unpark();
+            std::thread::sleep(Duration::from_micros(20));
+        }
+    });
+    std::thread::sleep(Duration::from_millis(20));
+    limit(Some(2 << 20));
+    let mut wrongs = Vec::new();
+    for round in 0..20 {
+        for first in [First::Ends, First::Rests, First::StopsWhenTold] {
+            for leaves in [false, true] {
+                let came = run(first, leaves);
+                let is_right =
+                    |(i, came): (usize, &Came<usize>)| matches!(came, Came::Ended(n, _) if *n == i);
+                if !came.iter().enumerate().all(is_right) {
+                    wrongs.push(format!(
+                        "{first:?}, leaves something: {leaves}, round {round}: {came:?}"
+                    ));
+                }
+            }
+        }
+    }
+    assert_eq!(desks(), 1);
+    println!("{} of 120 wrong", wrongs.len());
+    assert!(wrongs.is_empty(), "{}", wrongs[0]);
+    let came = run(First::NeverEnds, false);
+    assert!(matches!(came[0], Came::GoesOn(Why::Late, _)), "{came:?}");
+    assert!(
+        came[1..]
+            .iter()
+            .all(|came| *came == Came::Never(Why::NoThread)),
+        "{came:?}"
+    );
+    is_over.store(true, Ordering::SeqCst);
+    wakes.join().unwrap();
+    limit(None);
+    GO.store(true, Ordering::SeqCst);
+}
+
+/// spec 010 FR116: with one of slean's threads there and no more to be had, whatever needs a thread is done by that one, at whatever moment of its going to sleep it's handed in: also while
+/// somebody else wakes it for something, and while it gives back what an ended run left.
+#[test]
+fn the_one_thread_that_is_there_is_never_missed() {
+    use slean_base::desks::{Kind, later, rests, this_one};
+    use std::sync::Arc;
+    let test = "the_one_thread_that_is_there_is_never_missed";
+    if std::env::var_os("SLEAN_TEST_ALONE").is_none() {
+        let child = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", test, "--nocapture"])
+            .env("SLEAN_TEST_ALONE", "1")
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&child.stderr);
+        assert!(child.status.success(), "{said}");
+        return;
+    }
+    // SAFETY: once, before any Lean code runs in this process.
+    unsafe { slean_rt_core::init::lean_initialize_runtime_module() };
+    lean_init_task_manager_using(1);
+    let one = rests(|| later(Kind::default().on_its_own(), this_one).get());
+    let one = Arc::new(one.expect("one of the desks'"));
+    let is_over = Arc::new(AtomicBool::new(false));
+    let how = Arc::new(AtomicUsize::new(0));
+    // 1: hands in what nobody waits for, so that it wakes that thread. 2: tells it to let go of what it keeps.
+    let beside = {
+        let (one, is_over, how) = (one.clone(), is_over.clone(), how.clone());
+        std::thread::spawn(move || {
+            while !is_over.load(Ordering::SeqCst) {
+                match how.load(Ordering::SeqCst) {
+                    1 => drop(later(Kind::default(), || ())),
+                    2 => one.lets_go(),
+                    _ => {}
+                }
+                for _ in 0..200 {
+                    std::hint::spin_loop();
+                }
+            }
+        })
+    };
+    std::thread::sleep(Duration::from_millis(20));
+    limit(Some(2 << 20));
+    let mut missed = [0; 3];
+    for beside in 0..3 {
+        how.store(beside, Ordering::SeqCst);
+        for round in 0..20_000 {
+            let its = later(Kind::default().on_its_own(), move || round);
+            its.tells_if_refused(std::thread::current());
+            its.wakes_me();
+            rests(|| {
+                while !its.is_over() {
+                    std::thread::park();
+                }
+            });
+            missed[beside] += usize::from(its.is_refused());
+            for _ in 0..round % 512 {
+                std::hint::spin_loop();
+            }
+        }
+    }
+    how.store(0, Ordering::SeqCst);
+    is_over.store(true, Ordering::SeqCst);
+    beside.join().unwrap();
+    limit(None);
+    println!(
+        "missed of 20,000: alone, beside one that wakes it, beside one that tells it: {missed:?}"
+    );
+    assert_eq!(missed, [0; 3]);
+}
+
 /// spec 010 FR116: a worker of the task manager's that the system refuses gets the room of one of slean's threads that sleeps, so a process whose own work left as many as it may have goes
 /// on. (Red first: "failed to create thread", as nobody computed.) And a process that it refuses gets it, too.
 #[test]

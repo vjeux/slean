@@ -9,6 +9,7 @@
 //! of any length: a slot that is not there is Lean's `es[j]!` and `es.modify j`, spec 002 FR36.)
 
 use crate::containers::key::{Key, KeyOps, Static};
+use crate::containers::walked::Walk;
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 
@@ -522,7 +523,11 @@ fn erase_aux(ops: &impl KeyOps, mut n: Obj, h: u64, k: &Obj) -> Obj {
 }
 
 /// `foldlMAux` in `Id`: entries in slot order (children recursively), collision pairs in order.
-fn foldl_aux<K: Value, V: Value, A>(n: &Obj, mut acc: A, f: &mut impl FnMut(A, &K, &V) -> A) -> A {
+pub(crate) fn foldl_aux<K: Value, V: Value, A>(
+    n: &Obj,
+    mut acc: A,
+    f: &mut impl FnMut(A, &K, &V) -> A,
+) -> A {
     match node(n) {
         NodeRef::Collision(ks, vs) => {
             for (k, v) in ks.iter().zip(vs.iter()) {
@@ -604,12 +609,15 @@ pub(crate) fn erase_obj<K: Key>(root: Obj, k: &K) -> Obj {
 
 /// `m.foldl f init` over the map object `root`, for a key type without a [`Key`] instance here
 /// (keys and values seen through [`Value`]).
-pub fn foldl_obj<K: Value, V: Value, A>(
-    root: &Obj,
-    init: A,
-    mut f: impl FnMut(A, &K, &V) -> A,
-) -> A {
-    foldl_aux(root, init, &mut f)
+pub fn foldl_obj<K: Value, V: Value, A>(root: &Obj, init: A, f: impl FnMut(A, &K, &V) -> A) -> A {
+    foldl_aux(root, init, &mut Walk::begins().of(f))
+}
+
+fn added_walk<K: Value, V: Value>(old: &Obj, new: &Obj, walk: Walk, mut f: impl FnMut(&K, &V)) {
+    added_aux(old, new, &mut |k: &K, v: &V| {
+        walk.meets(k.as_obj());
+        f(k, v)
+    })
 }
 
 pub(crate) fn is_empty_obj(root: &Obj) -> bool {
@@ -638,9 +646,13 @@ pub trait PersistentHashMapExt<K: Key, V: Value>: Sized {
     fn erase(self, k: &K) -> Self;
     /// `m.foldl f init`, in Lean's order.
     fn foldl<A>(&self, init: A, f: impl FnMut(A, &K, &V) -> A) -> A;
+    /// The same, where what comes of it is the same in any order: a `// order: …` comment says why (spec 043 FR38).
+    fn foldl_in_any_order<A>(&self, init: A, f: impl FnMut(A, &K, &V) -> A) -> A;
     /// `f` on what `m` has and `old`, which it was made from, had not or had otherwise, in the time that it takes to walk that:
     /// each such entry, and maybe one that's the same.
     fn added_since(&self, old: &Self, f: impl FnMut(&K, &V));
+    /// The same, where what comes of it is the same in any order: a `// order: …` comment says why (spec 043 FR38).
+    fn added_since_in_any_order(&self, old: &Self, f: impl FnMut(&K, &V));
     /// `m.alter k f`: `f` gets the value of `k` (or `None`) and gives its new value (or `None` to
     /// remove it).
     fn alter(self, k: K, f: impl FnOnce(Option<V>) -> Option<V>) -> Self;
@@ -689,8 +701,16 @@ impl<K: Key, V: Value> PersistentHashMapExt<K, V> for PersistentHashMap<K, V> {
         foldl_obj(self.obj(), init, f)
     }
     #[inline]
-    fn added_since(&self, old: &Self, mut f: impl FnMut(&K, &V)) {
-        added_aux(old.obj(), self.obj(), &mut f)
+    fn foldl_in_any_order<A>(&self, init: A, f: impl FnMut(A, &K, &V) -> A) -> A {
+        foldl_aux(self.obj(), init, &mut Walk::begins_in_any_order().of(f))
+    }
+    #[inline]
+    fn added_since(&self, old: &Self, f: impl FnMut(&K, &V)) {
+        added_walk(old.obj(), self.obj(), Walk::begins(), f)
+    }
+    #[inline]
+    fn added_since_in_any_order(&self, old: &Self, f: impl FnMut(&K, &V)) {
+        added_walk(old.obj(), self.obj(), Walk::begins_in_any_order(), f)
     }
     #[inline]
     fn alter(self, k: K, f: impl FnOnce(Option<V>) -> Option<V>) -> Self {
@@ -752,6 +772,47 @@ pub mod raw {
     ) -> Obj {
         super::alter_aux(ops, n, h, depth, k, f)
     }
+    /// In which order a walk over a map meets the things that its keys stand for, each once, whatever the hashes are of the `others` keys that the map has beside
+    /// `items` (spec 043 FR38). `items` are the keys whose hashes are known, each with its hash, when it came into the map, and the things that it stands for,
+    /// in their order. `None` where the order depends on the others: a slot with fewer than [`MAX_COLLISIONS`] keys has them as they came, one with more by their
+    /// next digits. (No key was ever taken out.)
+    pub fn order_whatever_else(items: &[(u64, u64, Vec<u64>)], others: usize) -> Option<Vec<u64>> {
+        type Item<'a> = &'a (u64, u64, Vec<u64>);
+        fn once(all: impl Iterator<Item = u64>) -> Vec<u64> {
+            let mut out = Vec::new();
+            all.for_each(|x| {
+                if !out.contains(&x) {
+                    out.push(x);
+                }
+            });
+            out
+        }
+        // (`depth`: a slot's of the root is 2)
+        fn split(items: &[Item<'_>], others: usize, depth: usize) -> Option<Vec<u64>> {
+            let mut all = Vec::new();
+            for digit in 0..BRANCHING as u64 {
+                let in_it = |x: &&Item<'_>| (x.0 >> (SHIFT as usize * (depth - 1))) & MASK == digit;
+                all.extend(slot(
+                    items.iter().filter(in_it).copied().collect(),
+                    others,
+                    depth + 1,
+                )?);
+            }
+            Some(once(all.into_iter()))
+        }
+        fn slot(mut its: Vec<Item<'_>>, others: usize, depth: usize) -> Option<Vec<u64>> {
+            // order: no two keys came at one time
+            its.sort_unstable_by_key(|x| x.1);
+            let as_they_came = once(its.iter().flat_map(|x| x.2.iter().copied()));
+            if as_they_came.len() < 2 || its.len() + others < MAX_COLLISIONS || depth >= MAX_DEPTH {
+                return Some(as_they_came);
+            }
+            let by_digits = split(&its, others, depth)?;
+            let is_split = its.len() >= MAX_COLLISIONS;
+            (is_split || by_digits == as_they_came).then_some(by_digits)
+        }
+        split(&items.iter().collect::<Vec<_>>(), others, 1)
+    }
     /// `isUnaryNode n`: the pair of a node holding exactly one entry and no child.
     pub fn is_unary_node(n: &Obj) -> Option<(&Obj, &Obj)> {
         is_unary(n)
@@ -762,6 +823,89 @@ pub mod raw {
     }
     /// `foldlMAux` in `Id`: entries in slot order, children recursively, collision pairs in order.
     pub fn foldl<A>(n: &Obj, init: A, mut f: impl FnMut(A, &Obj, &Obj) -> A) -> A {
-        foldl_aux::<Obj, Obj, A>(n, init, &mut f)
+        super::foldl_obj::<Obj, Obj, A>(n, init, &mut f)
+    }
+    /// The same, where what comes of it is the same in any order: a `// order: …` comment says why (spec 043 FR38).
+    pub fn foldl_in_any_order<A>(n: &Obj, init: A, f: impl FnMut(A, &Obj, &Obj) -> A) -> A {
+        super::foldl_aux::<Obj, Obj, A>(n, init, &mut Walk::begins_in_any_order().of(f))
+    }
+}
+
+#[cfg(test)]
+mod order_tests {
+    use super::*;
+    use slean_base::random::Random;
+
+    /// spec 043 FR38: where [`raw::order_whatever_else`] says an order, a map with any other keys beside has it; where it says none, two sets of others
+    /// give two orders, or could.
+    #[test]
+    fn an_order_whatever_else_is_there_is_one() {
+        /// A key is its hash here.
+        struct Ops;
+        impl KeyOps for Ops {
+            fn hash(&self, k: &Obj) -> u64 {
+                lean_obj::Nat::cast_ref(k).to_u64().unwrap()
+            }
+            fn eq(&self, a: &Obj, b: &Obj) -> bool {
+                a.ptr_eq(b)
+            }
+        }
+        let mut random = Random::new(5);
+        let (mut said, mut two) = (0, 0);
+        for round in 0..6000usize {
+            let few = [1, 3, 31][round % 3];
+            let hash =
+                |r: &mut Random| (0..12).fold(0u64, |h, _| (h << 5) | r.below(few + 1) as u64);
+            let (n, others) = (2 + random.below(14), random.below(5));
+            // (each key stands for none to two of five things, and came at an even number; the others came anywhere)
+            let its: Vec<(u64, u64, Vec<u64>)> = (0..n)
+                .map(|i| {
+                    let h = hash(&mut random);
+                    let of = (0..random.below(3)).map(|_| random.below(5) as u64);
+                    (h, 2 * i as u64, of.collect())
+                })
+                .collect();
+            let expected = raw::order_whatever_else(&its, others);
+            let mut seen: Vec<Vec<u64>> = Vec::new();
+            for _ in 0..40 {
+                let known = its.iter().enumerate().map(|(i, x)| (x.0, x.1, Some(i)));
+                let mut all: Vec<(u64, u64, Option<usize>)> = known.collect();
+                all.extend((0..others).map(|_| {
+                    let came = 2 * random.below(n + 1) as u64 + 1;
+                    (hash(&mut random), came, None)
+                }));
+                let mut hashes: Vec<u64> = all.iter().map(|x| x.0).collect();
+                hashes.sort_unstable();
+                if hashes.windows(2).any(|w| w[0] == w[1]) {
+                    continue;
+                }
+                all.sort_by_key(|x| x.1);
+                let map = all.iter().fold(empty_entries(), |m, (h, _, i)| {
+                    let v = Obj::boxed(i.map_or(0, |i| i + 1));
+                    insert_aux(&Ops, m, *h, 1, lean_obj::Nat::from_u64(*h).into_obj(), v)
+                });
+                let order = raw::foldl(&map, Vec::new(), |mut met, _, v| {
+                    let of = v.unbox().unwrap().checked_sub(1).map(|i| &its[i].2);
+                    of.into_iter().flatten().for_each(|x| {
+                        if !met.contains(x) {
+                            met.push(*x);
+                        }
+                    });
+                    met
+                });
+                if !seen.contains(&order) {
+                    seen.push(order);
+                }
+            }
+            match expected {
+                _ if seen.is_empty() => {}
+                Some(order) => {
+                    said += 1;
+                    assert_eq!(seen, [order], "{its:?} and {others}");
+                }
+                None => two += usize::from(seen.len() > 1),
+            }
+        }
+        assert!(said > 700 && two > 150, "{said} orders, {two} times two");
     }
 }

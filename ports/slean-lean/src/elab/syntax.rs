@@ -4,8 +4,11 @@
 
 #![forbid(unsafe_code)]
 
+use crate::elab::config_eval::derive_helpers::cat as md_cat;
 use crate::elab::macro_m::{MResult, MacroM};
 use crate::elab::quot::{arg, args, is_none, is_of_kind, matches_null, name, num_args};
+use crate::elab::quotation::match_syntax::term_kind as term_k;
+use crate::elab_decl::util::text as md;
 use lean_obj::{LString, Nat, Value};
 use lean_types::init::prelude::{
     Context, Exception as MacroException, Name, NameView, Result as EResult, State, Syntax,
@@ -600,19 +603,6 @@ mod pd_imports {
     }
 }
 
-fn md(t: &str) -> lean_types::lean::message::MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(t))
-}
-
-fn md_cat(
-    parts: Vec<lean_types::lean::message::MessageData>,
-) -> lean_types::lean::message::MessageData {
-    parts
-        .into_iter()
-        .reduce(lean_types::lean::message::MessageData::compose)
-        .unwrap()
-}
-
 /// The quotation context of `TermElabM` (Core's reference, quotation context and macro scope).
 pub fn term_quot(m: &TermM<'_>) -> Quot {
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
@@ -639,10 +629,6 @@ fn pd_ident(q: &Quot, c: &str) -> Syntax {
             Preresolved::namespace(n),
         ],
     )
-}
-
-fn term_k(k: &str) -> Name {
-    name(&["Lean", "Parser", "Term", k])
 }
 
 fn app(q: &Quot, f: Syntax, xs: Vec<Syntax>) -> Syntax {
@@ -1477,7 +1463,6 @@ pub(crate) mod es_imports {
 }
 
 /// The namespaces open at `elabSyntax`'s quotations.
-#[allow(dead_code)]
 const CMD_OPENS: &[&[&str]] = &[
     &["Lean", "Elab", "Command"],
     &["Lean", "Parser", "Command"],
@@ -1485,7 +1470,7 @@ const CMD_OPENS: &[&[&str]] = &[
     &["Lean", "Syntax"],
 ];
 
-fn cmd_k(k: &str) -> Name {
+pub(crate) fn cmd_k(k: &str) -> Name {
     name(&["Lean", "Parser", "Command", k])
 }
 

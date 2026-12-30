@@ -15,7 +15,7 @@
 use lean_obj::{Int, LString, Nat, Value};
 use lean_types::init::prelude::{Name, NameApi as _, NameView as LName};
 use slean_base::names::Part;
-use slean_kernel::said::NameIn;
+use slean_kernel::said::{NameIn, Number};
 use slean_term::{NameId, NameNumber, NameView, Terms, TermsMut};
 use smallvec::SmallVec;
 use std::collections::HashMap;
@@ -207,6 +207,81 @@ pub(crate) fn says(n: &Name) -> slean_base::hash::Digest {
     }
 }
 
+/// Names, each once: who goes through the names of many constants tells them apart by their numbers.
+#[derive(Default)]
+pub struct NamesOnce {
+    /// Each with the number of its prefix, the first one's own being 1: the anonymous name, which isn't here, has 0.
+    all: Vec<(Name, u32)>,
+    by_hash: HashMap<u64, SmallVec<[u32; 1]>, slean_base::hash::table::FxBuildHasher>,
+}
+
+impl NamesOnce {
+    /// The name with this number.
+    pub fn object(&self, number: u32) -> Name {
+        let before = (number as usize).checked_sub(1);
+        before.map_or_else(Name::anonymous, |i| self.all[i].0.clone())
+    }
+
+    /// The number of `n`.
+    pub fn number(&mut self, n: &Name) -> u32 {
+        let prefix = match n.view() {
+            LName::Str { pre, .. } | LName::Num { pre, .. } => pre,
+            _ => return 0,
+        };
+        match self.find(n.hash(), |(there, _)| there == n) {
+            Some(number) => number,
+            None => {
+                let prefix = self.number(prefix);
+                self.put(n.clone(), prefix)
+            }
+        }
+    }
+
+    fn find(&self, hash: u64, is: impl Fn(&(Name, u32)) -> bool) -> Option<u32> {
+        let mut its = self.by_hash.get(&hash)?.iter();
+        its.find(|number| is(&self.all[**number as usize - 1]))
+            .copied()
+    }
+
+    fn put(&mut self, n: Name, prefix: u32) -> u32 {
+        let hash = n.hash();
+        self.all.push((n, prefix));
+        let number = u32::try_from(self.all.len()).expect("a store numbers its names with 32 bits");
+        self.by_hash.entry(hash).or_default().push(number);
+        number
+    }
+}
+
+impl slean_kernel::said::Names for NamesOnce {
+    type Name = u32;
+
+    fn anonymous(&mut self) -> u32 {
+        0
+    }
+
+    fn name(&mut self, (n, hash): NameIn<'_, u32>) -> Option<u32> {
+        use slean_term::form::NameView as Node;
+        let (prefix, part) = match n {
+            Node::Str(prefix, s) => (prefix, Part::of_bytes(s)),
+            Node::Num(prefix, Number::Small(i)) => (prefix, Part::Num(i)),
+            Node::Num(_, Number::Big(_)) | Node::Anonymous => return None,
+        };
+        let is = |(there, before): &(Name, u32)| {
+            *before == prefix
+                && match (there.view(), part) {
+                    (LName::Str { str, .. }, Part::Str(s)) => str.as_bytes() == s.as_bytes(),
+                    (LName::Num { i, .. }, Part::Num(j)) => i.to_u64() == Some(j),
+                    _ => false,
+                }
+        };
+        self.find(hash, is).or_else(|| {
+            let n = lean_types::names::with(self.object(prefix), part);
+            // (a text has the hash that belongs to its name)
+            (n.hash() == hash).then(|| self.put(n, prefix))
+        })
+    }
+}
+
 /// The digits of a number from 2^64 on: all of these have one hash.
 const PAST_64_BITS: &str = "18446744073709551616";
 
@@ -326,6 +401,54 @@ mod tests {
             assert!(name_obj(&l, id, &mut ()) == *n);
             assert!(name_obj(&l, id, &mut objs) == *n);
             assert!(name_obj(&l, id, &mut objs) == *n);
+        }
+    }
+
+    /// spec 014 FR99: a name has one number, whether it's asked for by its object or by its parts, and each number is one name's. (By its parts a name
+    /// with a number from 2^64 on has none.)
+    #[test]
+    fn a_name_has_one_number() {
+        use slean_kernel::said::Names as _;
+        use slean_term::form::NameView as Node;
+        fn by_parts(once: &mut NamesOnce, n: &Name) -> Option<u32> {
+            let (n, prefix) = match n.view() {
+                LName::Str { pre, str } => {
+                    let prefix = by_parts(once, pre)?;
+                    ((Node::Str(prefix, str.as_bytes()), n.hash()), prefix)
+                }
+                LName::Num { pre, i } => {
+                    let prefix = by_parts(once, pre)?;
+                    let i = i.to_u64().map(Number::Small);
+                    let i = i.unwrap_or_else(|| Number::Big(vec![0, 1].into()));
+                    ((Node::Num(prefix, i), n.hash()), prefix)
+                }
+                _ => return Some(once.anonymous()),
+            };
+            assert!((prefix as usize) <= once.all.len());
+            once.name(n)
+        }
+        fn fits(n: &Name) -> bool {
+            match n.view() {
+                LName::Str { pre, .. } => fits(pre),
+                LName::Num { pre, i } => fits(pre) && i.to_u64().is_some(),
+                _ => true,
+            }
+        }
+        let all = names();
+        for by_parts_first in [false, true] {
+            let mut once = NamesOnce::default();
+            let mut got = Vec::new();
+            for n in &all {
+                let parts = by_parts_first.then(|| by_parts(&mut once, n));
+                let number = once.number(n);
+                let parts = parts.unwrap_or_else(|| by_parts(&mut once, n));
+                assert_eq!(parts, fits(n).then_some(number), "{n}");
+                assert_eq!(once.number(n), number);
+                assert!(once.object(number) == *n);
+                got.push(number);
+            }
+            let first = |n: &u32| got.iter().position(|m| m == n);
+            assert!(got.iter().enumerate().all(|(i, n)| first(n) == Some(i)));
         }
     }
 

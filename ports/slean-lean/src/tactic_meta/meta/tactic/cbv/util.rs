@@ -297,10 +297,6 @@ pub mod exports {
         is_int64_value
     );
 
-    pub fn is_always_zero(u: &Level) -> bool {
-        super::is_always_zero(u)
-    }
-
     pub fn is_prop(s: &mut SymM<'_>, e: Expr) -> Res<bool> {
         crate::tactic_meta::init_ports();
         super::is_prop(s, &e)

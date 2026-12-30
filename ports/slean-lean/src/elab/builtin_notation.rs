@@ -4,8 +4,12 @@
 //! stay compiled for now.
 
 use crate::elab::options::name_of;
+use crate::elab::port_util::arg;
 use crate::elab::port_util::text;
+use crate::elab::quot::is_of_kind;
+use crate::elab::quotation::match_syntax::term_kind;
 use crate::elab::term::term_elab_m::{elab_term, elab_type, try_postpone_if_none_or_mvar};
+use crate::tactic_meta::quote::tsyntax;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Value};
 use lean_types::Option as LOption;
 use lean_types::init::prelude::{Name, Syntax, SyntaxView};
@@ -16,14 +20,6 @@ use lean_types::monad::TermM;
 use lean_types::prelude::*;
 
 type TermResult<T> = Result<T, Exception>;
-
-fn arg(stx: &Syntax, i: u64) -> Syntax {
-    slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(i))
-}
-
-fn is_of_kind(stx: &Syntax, k: &Name) -> bool {
-    slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), k)
-}
 
 fn throw<T>(m: &mut TermM<'_>, msg: MessageData) -> TermResult<T> {
     crate::core::rt::monad_env::throw_error(m, msg)
@@ -171,7 +167,7 @@ pub fn elab_sorry(
             Name::anonymous(),
         )?,
     };
-    crate::meta::sorry::exports::mk_labeled_sorry(m.inner_mut(), ty, false, true)
+    crate::meta::sorry::mk_labeled_sorry(m.inner_mut(), ty, false, true)
 }
 
 /// `isCDotBinderKind k`: the kinds that delimit a cdot function.
@@ -277,7 +273,7 @@ pub fn elab_noindex(
     expected_type_q: LOption<Expr>,
 ) -> TermResult<Expr> {
     let e = elab_term(m, arg(stx, 1), expected_type_q, true, true)?;
-    Ok(crate::meta::discr_tree::basic::exports::mk_noindex_annotation(e))
+    Ok(crate::meta::discr_tree::basic::mk_noindex_annotation(e))
 }
 
 static TERM_HYGIENIC_LPAREN: LeanLazy<Name> =
@@ -615,7 +611,7 @@ pub fn elab_anonymous_ctor(
                 lean_types::lean::metavar_context::MetavarKind::from_repr(0),
                 <Name as lean_types::init::prelude::NameApi>::anonymous(),
             )?;
-            let s = crate::meta::sorry::exports::mk_labeled_sorry(m.inner_mut(), ty, true, false)?;
+            let s = crate::meta::sorry::mk_labeled_sorry(m.inner_mut(), ty, true, false)?;
             args.push(crate::elab::term::term_elab_m::expr_to_syntax(m, s)?);
         }
     }
@@ -1360,7 +1356,7 @@ pub fn elab_subst(
             std::mem::swap(&mut lhs, &mut rhs);
         }
         let motive = elab_subst_mk_motive(m, &alpha, lhs, h_type_abst)?;
-        if !crate::meta::check::exports::is_type_correct(m.inner_mut(), motive.clone())? {
+        if !crate::meta::check::is_type_correct(m.inner_mut(), &motive)? {
             return throw(
                 m,
                 text("invalid `▸` notation, failed to compute motive for the substitution"),
@@ -1436,8 +1432,7 @@ pub fn elab_subst(
                         return Err(ex);
                     }
                     let motive = elab_subst_mk_motive(m, &alpha2, rhs2.clone(), h_type_abst)?;
-                    if !crate::meta::check::exports::is_type_correct(m.inner_mut(), motive.clone())?
-                    {
+                    if !crate::meta::check::is_type_correct(m.inner_mut(), &motive)? {
                         Ok((h, Some(motive)))
                     } else {
                         let symm = crate::meta::app_builder::exports::mk_eq_symm(
@@ -1461,7 +1456,7 @@ pub fn elab_subst(
     let motive = elab_subst_mk_motive(m, &alpha, lhs.clone(), expected_abst)?;
     // `if badMotive?.isSome || !(← isTypeCorrect motive)`: the `do` notation lifts
     // `isTypeCorrect` out of the `||`, so it runs (and consumes its fresh names) either way.
-    let type_correct = crate::meta::check::exports::is_type_correct(m.inner_mut(), motive.clone())?;
+    let type_correct = crate::meta::check::is_type_correct(m.inner_mut(), &motive)?;
     if bad_motive.is_none() && type_correct {
         return crate::meta::app_builder::exports::mk_eq_rec(m.inner_mut(), motive, h, heq);
     }
@@ -1689,10 +1684,6 @@ pub fn elab_trailing_parser_macro(
 // syntax its quotation denotes. Quotations here see the namespaces `Lean.Elab.Term` and
 // `Lean.Meta` (`namespace Lean.Elab.Term` / `open Meta`).
 const QUOT_NAMESPACES: &[&[&str]] = &[&["Lean", "Elab", "Term"], &["Lean", "Meta"]];
-
-fn term_kind(k: &str) -> Name {
-    crate::elab::quot::name(&["Lean", "Parser", "Term", k])
-}
 
 /// `(($h:hygieneInfo $e ...` matched: the paren-like node's hygiene info (its `hygienicLParen`'s
 /// second argument), or `None` when `stx[0]` is not a hygienic `(`.
@@ -2463,10 +2454,6 @@ type MacroResultOf<T> = lean_types::init::prelude::Result<
     lean_types::init::prelude::State,
     T,
 >;
-
-fn tsyntax(s: Syntax) -> lean_types::init::prelude::TSyntax {
-    lean_types::init::prelude::TSyntax::from_obj(s.into_obj())
-}
 
 /// `expandCDot?.go stx` (MacroM entry; the binders threaded as `StateT` state).
 #[lean_obj::lean_export(

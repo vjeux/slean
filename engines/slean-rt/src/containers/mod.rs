@@ -36,6 +36,7 @@ pub mod regions;
 pub mod smap;
 pub mod tree_map;
 pub mod tree_set;
+pub mod walked;
 
 pub use hash_map::HashMapExt;
 pub use hash_set::HashSetExt;

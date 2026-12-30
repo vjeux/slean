@@ -8,9 +8,7 @@
 use crate::grind::egraph_store::{
     EGraphSlot, with_egraph_mut, with_egraph_ref, with_goal_egraph_ref,
 };
-use crate::grind::handles::{
-    Res, config, core, get_goal, grind_ctx, meta, sym, throw_error, trace,
-};
+use crate::grind::handles::{Res, config, get_goal, grind_ctx, meta, sym, throw_error, trace};
 use crate::grind::meta_calls::mk_eq;
 use crate::grind::meta_calls::{infer_type, is_def_eq};
 use lean_obj::{Nat, Value};
@@ -790,11 +788,6 @@ pub fn mark_as_inconsistent(g: &mut GoalM<'_>) -> Res<()> {
 /// `getExprs`, for a `for`.
 pub fn get_exprs(g: &mut GoalM<'_>) -> Vec<Expr> {
     g.with_state(|goal| crate::grind::egraph_store::goal_exprs(goal))
-}
-
-#[allow(dead_code)]
-fn _c(g: &mut GoalM<'_>) {
-    let _ = core(g);
 }
 
 /// `pushEqHEq lhs rhs proof`: an equality, or a heterogeneous one when the types differ.

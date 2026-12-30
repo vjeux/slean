@@ -116,10 +116,8 @@ fn use_loop_mut_vars(m: &mut TermM<'_>, l: &Loop, e: Option<Expr>) -> R<Vec<Expr
         defs.push(return_var);
     }
     for x in &l.loop_mut_vars {
-        let f = crate::meta::basic_misc::exports::get_fvar_from_user_name(
-            m.inner_mut(),
-            mut_var_get_id(x),
-        )?;
+        let f =
+            crate::meta::basic_misc::get_fvar_from_user_name(m.inner_mut(), &mut_var_get_id(x))?;
         crate::elab::term::term_elab_m::add_term_info_prime(
             m,
             raw(x.ident()),

@@ -105,16 +105,6 @@ pub fn suggestion_to_message_data(s: &Suggestion) -> MessageData {
     }
 }
 
-/// The compiled entries.
-pub mod exports {
-
-    use super::*;
-
-    pub fn process_edit(m: &mut CoreM<'_>, s: Suggestion, range: Range) -> CoreResult<TextEdit> {
-        super::process_edit(m, &s, &range)
-    }
-}
-
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.
 pub mod lean_consts {

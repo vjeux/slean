@@ -213,7 +213,7 @@ fn with_env(body: impl FnOnce(&slean_term::Frozen, &slean_kernel::Env) + Send) {
             .stack_size(64 << 20)
             .spawn_scoped(s, move || {
                 let ex =
-                    slean_olean::ndjson::read_bytes(EXPORT.as_bytes(), 1).expect("read the export");
+                    slean_olean::ndjson::read_bytes(EXPORT.as_bytes()).expect("read the export");
                 let env = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
                 body(&ex.store, &env);
             })

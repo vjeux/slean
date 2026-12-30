@@ -2,11 +2,13 @@
 //! cached data and index entries in one pass. Used by the export reader, whose files
 //! already number every expression densely and uniquely.
 
+use crate::cold::{BulkColds, ColdList, find};
 use crate::ids::*;
 use crate::node::{Cold, ExprKind, ExprNode, NodeEnv};
-use crate::store::{K_EXPR, Store, shard_of};
+use crate::store::{K_EXPR, SHARDS, Store, shard_of};
 use crate::terms::Env;
 use hashbrown::HashTable;
+use slean_base::desks;
 use std::cell::{Cell, RefCell};
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
@@ -117,35 +119,23 @@ impl<'s> BulkExprs<'s> {
         }
     }
 
-    /// Publishes the ids `held` holds, the next ones in id order (false, publishing nothing,
-    /// otherwise): nothing writes them any more, and the store's builders can read them (a Release
+    /// Publishes the ids of `its`, the next ones in id order (false, publishing nothing,
+    /// otherwise): the store's builders can read them (a Release
     /// store, [`Store::bulk_build_exprs`]).
-    pub fn publish(&self, held: Held<'_>) -> bool {
+    pub fn publish(&self, its: Written<'_>) -> bool {
+        assert!(std::ptr::eq(self, its.bulk), "written in another load");
+        // (from before the next range is known to after its cold fields are there: so these come in id order)
+        let mut colds = self.store.bulk_colds();
         if self
             .published
-            .compare_exchange(held.lo, held.hi, Ordering::AcqRel, Ordering::Relaxed)
+            .compare_exchange(its.lo, its.hi, Ordering::AcqRel, Ordering::Relaxed)
             .is_err()
         {
             return false;
         }
-        // The cold fields of the range, before its ids are published to the builders (not what a
-        // loader kept on other nodes until it rewrote them).
-        let exprs = &self.store.data.exprs;
-        let mut colds = held
-            .colds
-            .iter()
-            .filter(|&&(id, _)| exprs.try_get(id).is_some_and(ExprNode::has_cold))
-            .copied()
-            .peekable();
-        if colds.peek().is_some() {
-            self.store
-                .data
-                .bulk_colds
-                .write()
-                .unwrap_or_else(|p| p.into_inner())
-                .extend(colds);
-        }
-        self.store.bulk_publish_exprs(held.hi);
+        // Before its ids are published to the builders.
+        colds.push(its.colds);
+        self.store.bulk_publish_exprs(its.hi);
         true
     }
 
@@ -284,31 +274,37 @@ pub struct Held<'b> {
     at: std::cell::Cell<usize>,
 }
 
-impl Held<'_> {
+/// Ids like [`Held`]'s, which nobody writes any more ([`Held::written`]).
+pub struct Written<'b> {
+    bulk: &'b BulkExprs<'b>,
+    lo: u32,
+    hi: u32,
+    colds: ColdList,
+}
+
+impl<'b> Held<'b> {
     /// The ids held.
     pub fn range(&self) -> std::ops::Range<u32> {
         self.lo..self.hi
     }
 
-    /// `colds.binary_search_by_key(&id, ..)`, from where the last lookup ended when `id` is
-    /// there or just after (expressions are read and written again in id order: a fix-up pass).
+    /// All of them are as they're to stay, for [`BulkExprs::publish`].
+    pub fn written(self) -> Written<'b> {
+        // (not what a loader kept on other nodes until it rewrote them)
+        let exprs = &self.bulk.store.data.exprs;
+        let has = |id: u32| exprs.try_get(id).is_some_and(ExprNode::has_cold);
+        Written {
+            bulk: self.bulk,
+            lo: self.lo,
+            hi: self.hi,
+            colds: (self.colds.into_iter()).filter(|e| has(e.0)).collect(),
+        }
+    }
+
+    /// Where the cold fields of expression `id` are, or would be.
     #[inline]
     fn find(&self, id: u32) -> Result<usize, usize> {
-        let k = self.at.get();
-        let key = |k: usize| self.colds.get(k).map(|&(i, _)| i);
-        let found = match key(k) {
-            Some(i) if i == id => Ok(k),
-            Some(i) if i < id => match key(k + 1) {
-                Some(j) if j == id => Ok(k + 1),
-                Some(j) if j > id => Err(k + 1),
-                None => Err(k + 1),
-                Some(_) => self.colds.binary_search_by_key(&id, |&(i, _)| i),
-            },
-            _ => self.colds.binary_search_by_key(&id, |&(i, _)| i),
-        };
-        let (Ok(k) | Err(k)) = found;
-        self.at.set(k);
-        found
+        find(&self.colds, &self.at, id)
     }
 
     /// The raw fields of expression `id` (held).
@@ -352,13 +348,13 @@ impl Store {
 
     /// Finishes a bulk load of the expressions `0..n`: checks that every id is written
     /// and refers only to smaller ids, computes the cached data in id order and builds
-    /// the hash index on `threads` threads. Fails if a check fails (the store then must not be
+    /// the hash index. Fails if a check fails (the store then must not be
     /// used).
     #[cfg(test)]
-    pub(crate) fn bulk_finish_exprs(&self, n: u32, threads: usize) -> Result<(), String> {
+    pub(crate) fn bulk_finish_exprs(&self, n: u32) -> Result<(), String> {
         self.bulk_publish_exprs(n);
         self.bulk_build_exprs(0, n)?;
-        self.bulk_index_exprs_and_publish(n, threads);
+        self.bulk_index_exprs_and_publish(n);
         Ok(())
     }
 
@@ -380,7 +376,7 @@ impl Store {
         let block = self.expr_block(hi);
         let built = self.data.bulk_built.load(Ordering::Relaxed);
         assert_eq!(lo, built, "bulk builds must cover the ids in order");
-        self.build_ids(lo..hi, hi, block)?;
+        self.build_ids(lo..hi, hi, block, &self.colds_of(lo, hi))?;
         self.data.bulk_built.store(hi, Ordering::Release);
         Ok(())
     }
@@ -394,7 +390,7 @@ impl Store {
     /// only to smaller ids.
     pub fn bulk_build_exprs_ready(&self, lo: u32, hi: u32) -> Result<Vec<u32>, String> {
         self.bulk_build_check(lo, hi);
-        let block = self.expr_block(hi);
+        let (block, colds) = (self.expr_block(hi), self.colds_of(lo, hi));
         let mut left = Left {
             lo,
             pending: vec![0u64; (hi - lo).div_ceil(64) as usize],
@@ -406,14 +402,14 @@ impl Store {
             if ready >= lo {
                 // The ranges before are built: what is left of this one is built in id
                 // order, the expressions left so far first (they are all before `at`).
-                self.build_ids(left.rest.iter().copied(), hi, block)?;
-                self.build_ids(at..hi, hi, block)?;
+                self.build_ids(left.rest.iter().copied(), hi, block, &colds)?;
+                self.build_ids(at..hi, hi, block, &colds)?;
                 return Ok(Vec::new());
             }
             // A block at a time, in one pass: an expression with a child before the range and
             // not built, or left, is left; the others are built.
             let end = (at + 4096).min(hi);
-            self.build_ids_with::<true>(at..end, hi, block, ready, &mut left)?;
+            self.build_ids_with::<true>(at..end, hi, block, &colds, ready, &mut left)?;
             at = end;
         }
         Ok(left.rest)
@@ -426,7 +422,7 @@ impl Store {
         let block = self.expr_block(hi);
         let built = self.data.bulk_built.load(Ordering::Acquire);
         assert_eq!(lo, built, "the ranges before must be built");
-        self.build_ids(rest.iter().copied(), hi, block)?;
+        self.build_ids(rest.iter().copied(), hi, block, &self.colds_of(lo, hi))?;
         self.data.bulk_built.store(hi, Ordering::Release);
         Ok(())
     }
@@ -435,6 +431,23 @@ impl Store {
     /// read).
     pub fn bulk_built(&self) -> u32 {
         self.data.bulk_built.load(Ordering::Acquire)
+    }
+
+    /// The published cold fields, for whoever publishes more.
+    fn bulk_colds(&self) -> slean_base::sync::RwLockWriteGuard<'_, BulkColds> {
+        let all = self.data.bulk_colds.write();
+        all.unwrap_or_else(|p| p.into_inner())
+    }
+
+    /// The published cold fields of the ids `lo..hi`, for whoever builds these: a `let`'s body, which is a child, and a
+    /// projection's structure.
+    fn colds_of(&self, lo: u32, hi: u32) -> Colds {
+        let all = self.data.bulk_colds.read();
+        let all = all.unwrap_or_else(|p| p.into_inner());
+        Colds {
+            all: all.of(lo, hi),
+            at: Cell::new(0),
+        }
     }
 
     /// The expressions' contiguous block up to `hi` (`Store::reserve_exprs`), if they are in
@@ -461,19 +474,20 @@ impl Store {
     /// Computes the cached data of the expressions `ids` (increasing, below `hi`, published
     /// and built by no other thread), each written and referring only to smaller ids whose
     /// data is computed, in place. `block` is the expressions' contiguous block up to `hi`
-    /// ([`Store::expr_block`]), if they are in one.
+    /// ([`Store::expr_block`]), if they are in one, and `colds` has their cold fields.
     fn build_ids(
         &self,
         ids: impl Iterator<Item = u32>,
         hi: u32,
         block: Option<(*const ExprNode, usize)>,
+        colds: &Colds,
     ) -> Result<(), String> {
         let mut none = Left {
             lo: 0,
             pending: Vec::new(),
             rest: Vec::new(),
         };
-        self.build_ids_with::<false>(ids, hi, block, 0, &mut none)
+        self.build_ids_with::<false>(ids, hi, block, colds, 0, &mut none)
     }
 
     /// [`Store::build_ids`]; with `READY` (the first pass of a concurrent build), an
@@ -484,19 +498,12 @@ impl Store {
         ids: impl Iterator<Item = u32>,
         hi: u32,
         block: Option<(*const ExprNode, usize)>,
+        colds: &Colds,
         ready: u32,
         left: &mut Left,
     ) -> Result<(), String> {
         let env = Env(&self.data);
         let mut leaves = Vec::new();
-        // The cold fields of a `let` (its body, a child) and of a projection, written by the
-        // writers before the ids were published.
-        let colds = self
-            .data
-            .bulk_colds
-            .read()
-            .unwrap_or_else(|p| p.into_inner());
-        let cold = |id: u32| colds.get(&id).copied().unwrap_or_default();
         if let Some((base, _)) = block {
             // One contiguous block (`Store::reserve_exprs`): nodes are read and written
             // in place, and children are read directly. (Prefetching the children of a node
@@ -532,7 +539,7 @@ impl Store {
                 } else {
                     // Any other node (one in twenty) out of line, so that the loop's registers
                     // stay the applications' and binders'.
-                    match build_other::<READY>(id, &cold, &flat, &mut leaves, left, ready)? {
+                    match build_other::<READY>(id, colds, &flat, &mut leaves, left, ready)? {
                         Some(node) => node,
                         None => continue,
                     }
@@ -546,7 +553,7 @@ impl Store {
                     return Err(format!("expression {id} is missing"));
                 };
                 let c = if raw.has_cold() {
-                    cold(id)
+                    colds.get(id)
                 } else {
                     Cold::default()
                 };
@@ -582,80 +589,92 @@ impl Store {
     }
 
     /// Ends a bulk load of the expressions `0..n`, all built ([`Store::bulk_build_exprs`]):
-    /// builds the hash index on `threads` threads and makes the expressions visible. Expressions
+    /// builds the hash index and makes the expressions visible. Expressions
     /// that are identical stay as many as they are, each with its id: a term is then found by one of
     /// them, and as terms are compared by what they are, a second one costs only sharing.
-    pub fn bulk_index_exprs_and_publish(&self, n: u32, threads: usize) {
+    pub fn bulk_index_exprs_and_publish(&self, n: u32) {
         let built = self.bulk_built();
         assert_eq!(built, n, "expressions {built}..{n} are not built");
-        self.bulk_index_exprs(n, threads.max(1));
+        self.bulk_index_exprs(n);
         self.data.next[K_EXPR].store(n, Ordering::Release);
     }
 
-    fn bulk_index_exprs(&self, n: u32, threads: usize) {
+    fn bulk_index_exprs(&self, n: u32) {
         let shards = &self.index[K_EXPR];
-        let nshards = shards.len();
-        let data = &self.data;
-        let exprs = &self.data.exprs;
-        // Partition ids by shard, one bucket list per thread, each id with its hash: the
+        let hash_of = |id: u32| {
+            let expr = self.data.exprs.get(id);
+            expr.hash_cold(|| self.data.cold(id))
+        };
+        // The ids of each block by their shards, each id with its hash: the
         // inserts then read the buckets in order rather than the nodes (one shard's ids
         // are about a shard count apart, so each node read would miss the caches).
-        let per = n.div_ceil(threads as u32).max(1);
-        let buckets: Vec<Vec<Vec<[u32; 3]>>> = slean_base::sync::scope(|s| {
-            let hs: Vec<_> = (0..threads as u32)
-                .map(|t| {
-                    s.spawn(move || {
-                        let mut b: Vec<Vec<[u32; 3]>> = vec![Vec::new(); nshards];
-                        let start = t * per;
-                        let end = (start + per).min(n);
-                        for id in start..end {
-                            let h = exprs.get(id).hash_cold(|| data.cold(id));
-                            b[shard_of(h)].push([id, h as u32, (h >> 32) as u32]);
-                        }
-                        b
-                    })
-                })
-                .collect();
-            hs.into_iter()
-                .map(|h| h.join().expect("partition thread"))
-                .collect()
+        let blocks: Vec<ByShard> = desks::each(blocks(n), |b| {
+            ByShard::new(block(b, n).map(|id| (id, hash_of(id))).collect())
         });
-        let buckets = &buckets;
-        slean_base::sync::scope(|s| {
-            for t in 0..threads {
-                s.spawn(move || {
-                    let mut sh = t;
-                    while sh < nshards {
-                        let mut table = shards[sh].lock();
-                        let total: usize = buckets.iter().map(|b| b[sh].len()).sum();
-                        table.reserve(total, |&id| exprs.get(id).hash_cold(|| data.cold(id)));
-                        for b in buckets {
-                            for &[id, lo, hi] in &b[sh] {
-                                let hash = u64::from(lo) | (u64::from(hi) << 32);
-                                table.insert_unique(hash, id, |&o| {
-                                    exprs.get(o).hash_cold(|| data.cold(o))
-                                });
-                            }
-                        }
-                        sh += threads;
-                    }
-                });
+        desks::each(shards.len(), |sh| {
+            let mut table = shards[sh].lock();
+            let total: usize = blocks.iter().map(|b| b.of(sh).len()).sum();
+            table.reserve(total, |&id| hash_of(id));
+            for &[id, lo, hi] in blocks.iter().flat_map(|b| b.of(sh)) {
+                let hash = u64::from(lo) | (u64::from(hi) << 32);
+                table.insert_unique(hash, id, |&o| hash_of(o));
             }
         });
     }
 }
 
-/// The first and the end of thread `t`'s part of the ids `0..n` split into `threads` parts.
-fn part(t: usize, n: u32, threads: usize) -> (u32, u32) {
-    let per = u64::from(n).div_ceil(threads as u64).max(1);
-    let start = (t as u64 * per).min(u64::from(n));
-    (start as u32, (start + per).min(u64::from(n)) as u32)
+/// Some ids with their hashes, those of one shard after those of another.
+struct ByShard {
+    /// Each id and the two halves of its hash.
+    all: Box<[[u32; 3]]>,
+    /// Where each shard's begin, and the end of the last one's.
+    from: Box<[u32]>,
+}
+
+impl ByShard {
+    /// `ids`, each shard's in the order that they have there.
+    fn new(ids: Vec<(u32, u64)>) -> ByShard {
+        // (counted first, so that nothing has to grow)
+        let mut from = vec![0u32; SHARDS + 1].into_boxed_slice();
+        for &(_, h) in &ids {
+            from[shard_of(h) + 1] += 1;
+        }
+        for sh in 0..SHARDS {
+            from[sh + 1] += from[sh];
+        }
+        let mut next = from.clone();
+        let mut all = vec![[0; 3]; ids.len()].into_boxed_slice();
+        for (id, h) in ids {
+            let at = &mut next[shard_of(h)];
+            all[*at as usize] = [id, h as u32, (h >> 32) as u32];
+            *at += 1;
+        }
+        ByShard { all, from }
+    }
+
+    fn of(&self, sh: usize) -> &[[u32; 3]] {
+        &self.all[self.from[sh] as usize..self.from[sh + 1] as usize]
+    }
+}
+
+/// The ids of a block of those that all threads go through together.
+const BLOCK: u32 = 1 << 18;
+
+/// How many blocks the ids `0..n` are in.
+fn blocks(n: u32) -> usize {
+    n.div_ceil(BLOCK) as usize
+}
+
+/// The ids of block `b` of `0..n`.
+fn block(b: usize, n: u32) -> std::ops::Range<u32> {
+    let from = b as u32 * BLOCK;
+    from..from.saturating_add(BLOCK).min(n)
 }
 
 /// The leaves among the expressions `0..n` of `store` ([`ExprKind::is_leaf`]: variables,
 /// sorts, constants, literals) by hash: the deferred index of
-/// [`Store::freeze_deferring_expr_index`] (spec 014 DEC-15). `threads` threads find them and
-/// one table holds them (1.5 M of the arena Mathlib export's 107 M terms). Identical leaves are
+/// [`Store::freeze_deferring_expr_index`] (spec 014 DEC-15), in
+/// one table (1.5 M of the arena Mathlib export's 107 M terms). Identical leaves are
 /// both indexed (equality is structural, so a duplicate costs only sharing).
 pub(crate) fn build_leaf_index(
     store: &crate::Frozen,
@@ -669,27 +688,12 @@ pub(crate) fn build_leaf_index(
         }
         return table;
     }
-    let (n, threads) = (d.n, d.threads.max(1));
-    let parts: Vec<Vec<(u64, u32)>> = slean_base::sync::scope(|s| {
-        let hs: Vec<_> = (0..threads)
-            .map(|t| {
-                s.spawn(move || {
-                    let (start, end) = part(t, n, threads);
-                    // Read straight from the store's block when it has one.
-                    let exprs = store.expr_table();
-                    let mut leaves = Vec::new();
-                    for id in start..end {
-                        let e = exprs.get(ExprId(id));
-                        if e.kind().is_leaf() {
-                            leaves.push((e.hash(), id));
-                        }
-                    }
-                    leaves
-                })
-            })
-            .collect();
-        hs.into_iter()
-            .map(|h| h.join().expect("leaf thread"))
+    let parts: Vec<Vec<(u64, u32)>> = desks::each(blocks(d.n), |b| {
+        // Read straight from the store's block when it has one.
+        let exprs = store.expr_table();
+        let its = block(b, d.n).map(|id| (id, exprs.get(ExprId(id))));
+        its.filter(|(_, e)| e.kind().is_leaf())
+            .map(|(id, e)| (e.hash(), id))
             .collect()
     });
     let mut table = HashTable::with_capacity(parts.iter().map(Vec::len).sum());
@@ -763,6 +767,7 @@ mod tests {
 
     /// Writes `raws` at ids `lo..` of a store in bulk mode.
     fn write_raws(s: &Store, lo: u32, raws: &[RawExpr]) {
+        let mut colds = Vec::new();
         for (i, &x) in raws.iter().enumerate() {
             // The tests write each id once, from one thread, and read or publish it only
             // after writing it.
@@ -774,14 +779,9 @@ mod tests {
                 ExprKind::Proj => Some(cold),
                 _ => None,
             };
-            if let Some(c) = kept {
-                s.data
-                    .bulk_colds
-                    .write()
-                    .unwrap_or_else(|p| p.into_inner())
-                    .insert(lo + i as u32, c);
-            }
+            colds.extend(kept.map(|c| (lo + i as u32, c)));
         }
+        s.bulk_colds().push(colds.into());
     }
 
     /// Bulk-loads the reference terms (and `extra` raw nodes after them) into a fresh
@@ -799,7 +799,7 @@ mod tests {
         let raws: Vec<RawExpr> = terms.iter().map(|&e| raw_of(&r, e, &pos)).collect();
         write_raws(&s, 0, &raws);
         write_raws(&s, terms.len() as u32, extra);
-        let res = s.bulk_finish_exprs(n, 2);
+        let res = s.bulk_finish_exprs(n);
         (s, res)
     }
 
@@ -862,7 +862,7 @@ mod tests {
                         s.bulk_build_exprs(lo, hi).expect("build");
                     }
                 });
-                s.bulk_index_exprs_and_publish(n, 2);
+                s.bulk_index_exprs_and_publish(n);
                 for i in 0..n {
                     let (want, got) = (one.expr(ExprId(i)), s.expr(ExprId(i)));
                     assert_eq!(got.hash(), want.hash(), "term {i}, ranges of {step}");
@@ -919,7 +919,7 @@ mod tests {
                     }
                 });
                 assert_eq!(s.bulk_built(), n);
-                s.bulk_index_exprs_and_publish(n, 2);
+                s.bulk_index_exprs_and_publish(n);
                 for i in 0..n {
                     let (want, got) = (one.expr(ExprId(i)), s.expr(ExprId(i)));
                     assert_eq!(got.hash(), want.hash(), "term {i}, ranges of {step}");
@@ -1022,9 +1022,9 @@ mod tests {
         assert!(gap.claim_write(1, raws[0]) && gap.claim_write(3, raws[0]));
         assert_eq!(gap.finish().err(), Some(1..4));
         // Published in id order only.
-        assert!(!bulk.publish(upper), "not the next range");
+        assert!(!bulk.publish(upper.written()), "not the next range");
         assert_eq!(bulk.published(), 0);
-        assert!(bulk.publish(lower));
+        assert!(bulk.publish(lower.written()));
         s.bulk_build_exprs(0, mid).expect("build the lower half");
         assert_eq!(bulk.published(), mid);
     }
@@ -1054,6 +1054,19 @@ mod tests {
             assert_eq!(s.expr_view(first), s.expr_view(second));
             assert_eq!(s.local().mk_app(f, x), first);
         }
+    }
+}
+
+/// The cold fields of the expressions that somebody builds, who asks for them in id order.
+struct Colds {
+    all: ColdList,
+    /// Where the last lookup ended ([`find`]).
+    at: Cell<usize>,
+}
+
+impl Colds {
+    fn get(&self, id: u32) -> Cold {
+        find(&self.all, &self.at, id).map_or_else(|_| Cold::default(), |k| self.all[k].1)
     }
 }
 
@@ -1104,7 +1117,7 @@ impl Left {
 #[inline(never)]
 fn build_other<const READY: bool>(
     id: u32,
-    cold: &impl Fn(u32) -> Cold,
+    colds: &Colds,
     flat: &FlatEnv<'_>,
     leaves: &mut Vec<u32>,
     left: &mut Left,
@@ -1113,7 +1126,7 @@ fn build_other<const READY: bool>(
     // Read again here, so that the caller's loop keeps it in registers.
     let raw = flat.e(ExprId(id));
     let c = if raw.has_cold() {
-        cold(id)
+        colds.get(id)
     } else {
         Cold::default()
     };

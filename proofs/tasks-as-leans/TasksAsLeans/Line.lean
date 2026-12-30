@@ -43,12 +43,12 @@ The functions that this is about, as they were when it was last read against the
 | `works1` | `engines/slean-rt-core/src/task.rs` `TaskManager::does` | `666484be` |
 | `hand` | `engines/slean-rt-core/src/task.rs` `TaskManager::places` | `73e6464e` |
 | `hand`: it's queued | `engines/slean-rt-core/src/task.rs` `TaskManager::queue` | `bce6fcf4` |
-| `hand`: it's queued; `one` | `engines/slean-rt-core/src/task.rs` `State::queue` | `9239f532` |
+| `hand`: it's queued; `one` | `engines/slean-rt-core/src/task.rs` `State::queue` | `6f89ed31` |
 | `none_` | `engines/slean-rt-core/src/task.rs` `OfSession::looks` | `df6308f2` |
 | `withTask`, `lent`, `spare` | `engines/slean-rt-core/src/task.rs` `State::count` | `7331b38f` |
 | `goes`, `gives`: how a worker's task runs from now on | `engines/slean-rt-core/src/task.rs` `State::sits` | `0e189ef7` |
 | `end_`: a worker has none any more | `engines/slean-rt-core/src/task.rs` `State::ends` | `788336f9` |
-| `withTask`, `lent`, `queue`: they change by it | `engines/slean-rt-core/src/task.rs` `State::change` | `6a8f395e` |
+| `withTask`, `lent`, `queue`: they change by it | `engines/slean-rt-core/src/task.rs` `State::change` | `c85e3698` |
 | `starts`, `allLeave` | `engines/slean-rt-core/src/task.rs` `TaskManager::entry_ends` | `9c749459` |
 | `starts` | `engines/slean-rt-core/src/task.rs` `TaskManager::settles_all` | `2a14f8c4` |
 | `starts` | `engines/slean-rt-core/src/task.rs` `TaskManager::settles_next` | `9043f210` |
@@ -60,13 +60,13 @@ The functions that this is about, as they were when it was last read against the
 | `first` | `engines/slean-rt-core/src/task.rs` `State::take` | `78425928` |
 | `first`, as the process ends | `engines/slean-rt-core/src/task.rs` `State::first_at_the_end` | `95b0e0fe` |
 | `allLeave` | `engines/slean-rt-core/src/task.rs` `State::idle_ones_leave` | `6c5f3f40` |
-| `Act.wait` | `engines/slean-rt-core/src/task.rs` `Borrowed::task_get` | `12c56c6e` |
+| `Act.wait` | `engines/slean-rt-core/src/task.rs` `Borrowed::task_get` | `9ff92f07` |
 | `Act.wait` | `engines/slean-rt-core/src/task.rs` `TaskManager::wait_for` | `bc48a0e5` |
 | `Entry.waits` | `engines/slean-rt-core/src/task.rs` `TaskManager::begins_to_wait` | `3de01634` |
 | `Entry.waits` | `engines/slean-rt-core/src/task.rs` `State::gets` | `57c7eea1` |
 | `Act.waitAny` | `engines/slean-rt-core/src/task.rs` `TaskManager::wait_any` | `cf1a0df7` |
 | `tells`, for those whose own end wasn't through | `engines/slean-rt-core/src/task.rs` `TaskManager::takes_waited` | `eaf7b391` |
-| `ends`, `Entry.places` | `engines/slean-rt-core/src/task.rs` `Lock::unlock` | `31043644` |
+| `ends`, `Entry.places` | `engines/slean-rt-core/src/task.rs` `Lock::unlock` | `73abc410` |
 | `ends`, `gives` | `engines/slean-rt-core/src/task.rs` `Later::before_unlock` | `e6a49a8e` |
 | `gives` | `engines/slean-rt-core/src/task.rs` `State::back` | `cc1e00f0` |
 | `told`: it goes on | `engines/slean-rt-core/src/task.rs` `Later::now` | `d975862f` |
@@ -74,7 +74,7 @@ The functions that this is about, as they were when it was last read against the
 | `Act.phase` | `engines/slean-rt-core/src/task.rs` `TaskManager::get_task_state` | `4ac92d8e` |
 | `Act.phase`, `Act.drop`: `locked` | `engines/slean-rt-core/src/task.rs` `TaskManager::owes` | `a0fbc4e2` |
 | `Act.phase`, `Act.drop`: `locked` | `engines/slean-rt-core/src/task.rs` `TaskManager::see_ends_through` | `7e12d7f8` |
-| `Act.cancel` | `engines/slean-rt-core/src/task.rs` `Borrowed::io_cancel_core` | `1c6f56aa` |
+| `Act.cancel` | `engines/slean-rt-core/src/task.rs` `Borrowed::io_cancel_core` | `007c4c95` |
 | `Act.cancel` | `engines/slean-rt-core/src/task.rs` `TaskManager::cancel` | `fb4770fb` |
 | `Act.canceled` | `engines/slean-rt-core/src/task.rs` `lean_io_check_canceled_core` | `ba2800f0` |
 | `Act.canceled`: `shut` | `engines/slean-rt-core/src/task.rs` `TaskManager::shutting_down` | `0910c5cf` |

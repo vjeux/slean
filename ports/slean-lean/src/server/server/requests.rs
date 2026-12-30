@@ -16,10 +16,10 @@ use crate::server::server::snapshots::{
 };
 use crate::server::support;
 
-use lean_obj::closure::{Closure, decode_est_out, est_out};
+use lean_obj::closure::{Closure, est_out};
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Shared, Value};
-use lean_types::init::prelude::{BEq, Except, ExceptView, Hashable, PosRaw};
+use lean_types::init::prelude::{BEq, Except, ExceptView, Hashable};
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::data::json::basic::Json;
 use lean_types::lean::data::json::from_to_json::basic::FromJson;
@@ -38,7 +38,7 @@ use lean_types::lean::server::requests::{
 use lean_types::lean::server::server_task::ServerTask;
 use lean_types::lean::server::snapshots::Snapshot;
 use lean_types::prelude::*;
-use lean_types::{Boxed, List, Option as LOption, Prod};
+use lean_types::{Option as LOption, Prod};
 
 // ---------------------------------------------------------------------------------------------
 // Request errors.
@@ -654,16 +654,6 @@ pub fn route_lsp_request(
     Ok(Except::from_obj(
         Closure::from_obj(file_source).into_apply1(params.into_obj()),
     ))
-}
-
-#[allow(dead_code)]
-fn _unused(
-    _: List<Obj>,
-    _: Boxed<u8>,
-    _: PosRaw,
-    _: RequestHandlerCompleteness,
-) -> Result<Obj, Obj> {
-    decode_est_out(Obj::boxed(0))
 }
 
 // ---------------------------------------------------------------------------------------------

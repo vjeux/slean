@@ -59,6 +59,7 @@ const FUNCTIONS: &[&str] = &[
 /// The tables whose state has every module's entries, by the ends of their paths.
 const TABLES: &[&str] = &[
     "NAMESPACES_EXT",
+    "CLASS_EXTENSION",
     "matcher_info::EXTENSION",
     "EXPORTED_AXIOMS_EXT",
 ];

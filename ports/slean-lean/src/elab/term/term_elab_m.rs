@@ -2,7 +2,11 @@
 //! Apache 2.0): the term elaborator's monad, its state accessors and the metavariable error
 //! registry. The rest of the module stays compiled for now.
 
+use crate::elab::command::run;
+use crate::elab::port_util::arg as stx_arg;
 use crate::elab::port_util::text;
+use crate::elab::quot::is_of_kind as stx_is_of_kind;
+use crate::elab_decl::mutual_inductive::of_format_line as line_md;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, LeanLazy, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax, TSyntax};
@@ -171,13 +175,6 @@ pub fn mk_explicit_binder(ident: TSyntax, r#type: TSyntax) -> Syntax {
     )
     .raw()
     .clone()
-}
-
-/// Runs the action `x` (a Lean `TermElabM` closure) in `m`.
-fn run(m: &mut impl lean_obj::monad::MonadHandle, x: Obj) -> TermResult<Obj> {
-    Closure::from_obj(x)
-        .into_call(m, Vec::new())
-        .map_err(Exception::from_obj)
 }
 
 /// Runs `x` with the term context updated by `f` (`withReader f x`).
@@ -937,7 +934,7 @@ pub fn mk_synthetic_sorry_for(
             Name::anonymous(),
         )?,
     };
-    crate::meta::sorry::exports::mk_labeled_sorry(m.inner_mut(), expected_type, true, false)
+    crate::meta::sorry::mk_labeled_sorry(m.inner_mut(), expected_type, true, false)
 }
 
 /// `exceptionToSorry ex expectedType?`: `ex` logged, and a synthetic `sorry` in place of the
@@ -1157,7 +1154,7 @@ pub fn mk_tactic_mvar(
     ) && crate::meta::infer_type::exports::is_prop(m.inner_mut(), r#type.clone())?
     {
         return with_ref(m, &tactic_code, |m| {
-            crate::meta::sorry::exports::mk_labeled_sorry(m.inner_mut(), r#type, false, true)
+            crate::meta::sorry::mk_labeled_sorry(m.inner_mut(), r#type, false, true)
         });
     }
     let mvar = crate::meta::meta_basic::exports::mk_fresh_expr_mvar(
@@ -1462,7 +1459,7 @@ pub fn with_term_info_context_prime(
 }
 
 /// Whether `Core.tryCatch` lets `ex` through uncaught (interrupts and runtime exceptions).
-fn uncatchable(ex: &Exception) -> bool {
+pub(crate) fn uncatchable(ex: &Exception) -> bool {
     crate::env::exception::is_interrupt(ex) || crate::env::core_m::is_runtime(ex.clone())
 }
 
@@ -2383,7 +2380,7 @@ pub fn throw_type_mismatch_error(
             );
             meta_throw_error(m, msg)
         }
-        Some(f) => crate::meta::check::exports::throw_app_type_mismatch(m, f, e),
+        Some(f) => crate::meta::check::throw_app_type_mismatch(m, &f, &e),
     }
 }
 
@@ -2399,11 +2396,6 @@ fn with_lctx_no_insts<T>(
         LArray::new(),
     );
     with_meta_ctx(m, &meta_ctx, x)
-}
-
-fn line_md() -> MessageData {
-    use lean_types::init::data::format::basic::{Format, FormatApi};
-    crate::data::vocab::message::of_format(Format::line())
 }
 
 static ELAB_SYNTH_PLACEHOLDER: LeanLazy<Name> =
@@ -2660,14 +2652,6 @@ static K_TACTIC_SEQ: LeanLazy<Name> =
     LeanLazy::new(|| crate::elab::options::name_of(&["Lean", "Parser", "Tactic", "tacticSeq"]));
 static K_NO_IMPLICIT_LAMBDA: LeanLazy<Name> = LeanLazy::new(|| term_kind("noImplicitLambda"));
 static K_TYPE_ASCRIPTION: LeanLazy<Name> = LeanLazy::new(|| term_kind("typeAscription"));
-
-fn stx_is_of_kind(stx: &Syntax, k: &Name) -> bool {
-    slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), k)
-}
-
-fn stx_arg(stx: &Syntax, i: u64) -> Syntax {
-    slean_init::core_data::init::prelude::syntax_get_arg(stx, &lean_obj::Nat::from_u64(i))
-}
 
 /// `isExplicit stx`: `@f`.
 #[lean_obj::lean_export("_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.isExplicit", boxed)]
@@ -4971,7 +4955,7 @@ pub fn add_auto_bound_implicits_inlay_hint_deferred(
         )?;
         let name = n.to_string();
         let ty = crate::meta::infer_type::infer_type_imp(m, a.clone())?;
-        let ty = crate::meta::basic_misc::exports::instantiate_mvars_profiling(m, ty)?;
+        let ty = crate::meta::basic_misc::instantiate_mvars_profiling(m, ty)?;
         let fmt = crate::meta::basic_misc::exports::pp_expr(m, ty)?;
         let s = slean_init::core_data::init::data::format::basic::pretty(
             fmt,

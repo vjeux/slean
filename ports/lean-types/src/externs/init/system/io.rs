@@ -19,8 +19,8 @@ lean_obj::import! {
     pub fn create_temp_dir() -> core::result::Result<lean_types::init::system::file_path::FilePath, lean_types::init::system::io_error::Error> = "lean_io_create_tempdir";
     /// `IO.setStdout`
     pub fn set_stdout(a0: lean_types::init::system::io::Stream) -> lean_types::init::system::io::Stream = "lean_get_set_stdout";
-    /// `BaseIO.asTask`
-    pub fn base_io_as_task<T0: lean_obj::Value>(act1: lean_obj::Obj, prio2: lean_obj::Nat) -> lean_types::Task<T0> = "lean_io_as_task";
+    /// `BaseIO.asTask`, as slean's own code makes a task: nobody is told, as somebody is where a program makes one (spec 043 FR34).
+    pub fn base_io_as_task<T0: lean_obj::Value>(act1: lean_obj::Obj, prio2: lean_obj::Nat) -> lean_types::Task<T0> = "slean_io_as_task";
     /// `IO.FS.Handle.flush`
     pub fn flush(h0: &lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "lean_io_prim_handle_flush";
     /// `IO.Process.Child.takeStdin`
@@ -53,8 +53,8 @@ lean_obj::import! {
     pub fn wait_any<T0: lean_obj::Value>(tasks1: &lean_types::List<lean_types::Task<T0>>) -> T0 = "lean_io_wait_any";
     /// `IO.Process.spawn`
     pub fn spawn(args0: lean_types::init::system::io::SpawnArgs) -> core::result::Result<lean_types::init::system::io::Child, lean_types::init::system::io_error::Error> = "lean_io_process_spawn";
-    /// `BaseIO.mapTask`
-    pub fn base_io_map_task<T0: lean_obj::Value, T1: lean_obj::Value>(f2: lean_obj::Obj, t3: lean_types::Task<T0>, prio4: lean_obj::Nat, sync5: bool) -> lean_types::Task<T1> = "lean_io_map_task";
+    /// `BaseIO.mapTask`, the same.
+    pub fn base_io_map_task<T0: lean_obj::Value, T1: lean_obj::Value>(f2: lean_obj::Obj, t3: lean_types::Task<T0>, prio4: lean_obj::Nat, sync5: bool) -> lean_types::Task<T1> = "slean_io_map_task";
     /// `IO.monoNanosNow`
     pub fn mono_nanos_now() -> lean_obj::Nat = "lean_io_mono_nanos_now";
     /// `IO.getStdin`
@@ -79,12 +79,12 @@ lean_obj::import! {
     pub fn app_path() -> core::result::Result<lean_types::init::system::file_path::FilePath, lean_types::init::system::io_error::Error> = "lean_io_app_path";
     /// `IO.FS.realPath`
     pub fn real_path(fname0: lean_types::init::system::file_path::FilePath) -> core::result::Result<lean_types::init::system::file_path::FilePath, lean_types::init::system::io_error::Error> = "lean_io_realpath";
-    /// `IO.getTaskState`
-    pub fn get_task_state<T0: lean_obj::Value>(a1: &lean_types::Task<T0>) -> u8 = "lean_io_get_task_state";
+    /// `IO.getTaskState`, the same.
+    pub fn get_task_state<T0: lean_obj::Value>(a1: &lean_types::Task<T0>) -> u8 = "slean_io_get_task_state";
     /// `IO.Process.exit`
     pub fn exit<T0: lean_obj::Value>(a1: u8) -> core::result::Result<T0, lean_types::init::system::io_error::Error> = "lean_io_exit";
-    /// `BaseIO.bindTask`
-    pub fn base_io_bind_task<T0: lean_obj::Value, T1: lean_obj::Value>(t2: lean_types::Task<T0>, f3: lean_obj::Obj, prio4: lean_obj::Nat, sync5: bool) -> lean_types::Task<T1> = "lean_io_bind_task";
+    /// `BaseIO.bindTask`, the same.
+    pub fn base_io_bind_task<T0: lean_obj::Value, T1: lean_obj::Value>(t2: lean_types::Task<T0>, f3: lean_obj::Obj, prio4: lean_obj::Nat, sync5: bool) -> lean_types::Task<T1> = "slean_io_bind_task";
     /// `IO.setStdin`
     pub fn set_stdin(a0: lean_types::init::system::io::Stream) -> lean_types::init::system::io::Stream = "lean_get_set_stdin";
     /// `IO.initializing`

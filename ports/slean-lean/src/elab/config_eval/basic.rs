@@ -6,6 +6,7 @@
 
 use crate::core::rt::monad_env::{throw_error, throw_error_at};
 use crate::core::rt::names::name;
+use crate::elab_decl::util::text as s;
 use lean_obj::{LString, Value};
 use lean_types::List;
 use lean_types::init::prelude::{Name, NameView, Syntax, SyntaxView};
@@ -16,10 +17,6 @@ use lean_types::monad::TermM;
 use lean_types::prelude::*;
 
 type R<T> = Result<T, Exception>;
-
-fn s(text: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(text))
-}
 
 fn cat(parts: Vec<MessageData>) -> MessageData {
     parts
@@ -865,10 +862,6 @@ pub mod drive_entries {
         log: bool,
     ) -> R<Obj> {
         super::set_configs_prime(m, eval.into_obj(), init, cfgs, on_err, log)
-    }
-    #[allow(dead_code)]
-    fn _unused(o: Obj) -> Obj {
-        o.into_obj()
     }
 }
 

@@ -33,6 +33,7 @@ mod coverage;
 mod cycle;
 mod damage_check;
 mod dead_code;
+mod decide_runs;
 mod determinism;
 mod dev_core;
 mod edit_plans;
@@ -40,6 +41,7 @@ mod edit_replay;
 mod elab_prof;
 mod elab_smoke;
 mod elsewhere;
+mod elsewhere_lines;
 mod env_check;
 mod errors_alone;
 mod every_platform;
@@ -104,6 +106,7 @@ mod mathlib_edits;
 mod merge_lines;
 mod module_ab;
 mod module_init;
+mod moved_numbers;
 mod mutant_fuzz;
 mod new_toolchain;
 mod one_answer;
@@ -167,6 +170,7 @@ mod stock_lean;
 mod stock_names;
 mod symbols;
 mod sync_engines;
+mod systems;
 mod tactic_prof;
 mod tcb;
 mod terms_check;
@@ -177,6 +181,7 @@ mod upstream_audit;
 mod util;
 mod verify_batch;
 mod whole_library;
+mod whole_mathlib;
 mod win_dll;
 
 /// Each task's own usage text, concatenated: a list rather than a format string with one
@@ -219,6 +224,7 @@ fn usage() -> String {
         release_cut::USAGE,
         every_platform::USAGE,
         elsewhere::USAGE,
+        elsewhere_lines::USAGE,
         orders::USAGE,
         release_gate::USAGE,
         cdn::USAGE,
@@ -249,6 +255,7 @@ fn usage() -> String {
         lsp_diff::USAGE,
         mutant_fuzz::USAGE,
         incr_check::USAGE,
+        moved_numbers::USAGE,
         ide_smoke::USAGE,
         module_ab::USAGE,
         alike::USAGE,
@@ -270,6 +277,7 @@ fn usage() -> String {
         skip_cases::USAGE,
         skip_plans::USAGE,
         small_modules::USAGE,
+        whole_mathlib::USAGE,
         lake_tests::USAGE,
         errors_alone::USAGE,
         lake_smoke::USAGE,
@@ -329,7 +337,9 @@ const ACTING: &[&str] = &[
     "skip-plans",
     "import-doors",
     "small-modules-over-mathlib",
+    "whole-mathlib",
     "module-ab",
+    "moved-numbers",
     "alike",
     "parallel-places",
     "pre-push",
@@ -506,6 +516,7 @@ fn main() {
         Some("proof-cache-check") => proof_cache_check::run_cmd(args),
         Some("determinism") => determinism::run(args),
         Some("other-systems") => other_systems::run(args),
+        Some("elsewhere") => elsewhere_lines::run(args),
         Some("undone") => undone::run(args),
         Some("same-but-release") => same_but_release::run(args),
         Some("merge-lines") => merge_lines::run(args),
@@ -535,6 +546,7 @@ fn main() {
         Some("lsp-diff") => lsp_diff::run_cmd(args),
         Some("mutant-fuzz") => mutant_fuzz::run_cmd(args),
         Some("incr-check") => incr_check::run_cmd(args),
+        Some("moved-numbers") => moved_numbers::run_cmd(args),
         Some("module-ab") => module_ab::run_cmd(args),
         Some("alike") => alike::run_cmd(args),
         Some("lsp-open") => lsp_replay::open_cmd(args),
@@ -563,6 +575,7 @@ fn main() {
         Some("skip-cases") => skip_cases::run_cmd(args),
         Some("skip-plans") => skip_plans::run_cmd(args),
         Some("small-modules-over-mathlib") => small_modules::run_cmd(args),
+        Some("whole-mathlib") => whole_mathlib::run_cmd(args),
         Some("lake-tests-check") => lake_tests::run_cmd(args),
         Some("lake-smoke") => lake_smoke::cli(args),
         Some("session-stress") => session_stress::run_cmd(args),

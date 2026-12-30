@@ -412,7 +412,8 @@ pub fn save_eqn_collect_deps(
     use slean_rt::containers::tree_set::TreeSetExt;
     let empty = crate::meta::imports::collect_fvars_state_default();
     let s = crate::data::util::collect_fvars::collect_fvars(empty, ty);
-    let found: Vec<FVarId> = s.fvar_set().foldl(Vec::new(), |mut v, k| {
+    // order: sorted below by where each is in the context
+    let found: Vec<FVarId> = s.fvar_set().foldl_in_any_order(Vec::new(), |mut v, k| {
         v.push(k.clone());
         v
     });
@@ -517,7 +518,8 @@ fn save_eqn(m: &mut MetaM<'_>, g: &MVarId, out: &mut Vec<Expr>) -> Res<()> {
             }
         }
         let mut set: FVarIdSet = st.fvar_set().clone();
-        let found: Vec<FVarId> = set.foldl(Vec::new(), |mut v, k| {
+        // order: sorted below by where each is in the context
+        let found: Vec<FVarId> = set.foldl_in_any_order(Vec::new(), |mut v, k| {
             v.push(k.clone());
             v
         });

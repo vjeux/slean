@@ -6,7 +6,7 @@ use slean_base::desks;
 use slean_base::hash::table::FxHashMap;
 use slean_base::observe::{self, Event};
 use slean_base::plan_file::racy;
-use slean_base::sync::{Mutex, OnceLock};
+use slean_base::sync::{Mutex, OnceLock, RwLock};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -23,10 +23,10 @@ struct Recorder {
     start: std::time::SystemTime,
     ttys: u8,
     /// Whether the stamps of a device's files tell what the files hold ([`super::files`]), by device.
-    kept_times: Mutex<FxHashMap<u64, bool>>,
+    kept_times: RwLock<FxHashMap<u64, bool>>,
     /// The watched environment as the run started ([`super::watched_env`]).
     watched: Vec<(Vec<u8>, Option<Vec<u8>>)>,
-    files: Vec<Mutex<FxHashMap<Vec<u8>, Seen>>>,
+    files: Vec<RwLock<FxHashMap<Vec<u8>, Seen>>>,
     rest: Mutex<Rest>,
 }
 
@@ -97,10 +97,10 @@ pub(super) fn begin(cmd: Command) {
         cmd,
         start: std::time::SystemTime::now(),
         ttys,
-        kept_times: Mutex::new(FxHashMap::default()),
+        kept_times: RwLock::new(FxHashMap::default()),
         watched,
         files: (0..SHARDS)
-            .map(|_| Mutex::new(FxHashMap::default()))
+            .map(|_| RwLock::new(FxHashMap::default()))
             .collect(),
         rest: Mutex::new(Rest::default()),
     };
@@ -147,24 +147,29 @@ impl Recorder {
 
     /// spec 031 FR129: whether `stamp`, a file's that was read at `path`, tells what the file holds.
     fn told_by(&self, path: &[u8], stamp: &FileId) -> bool {
-        let mut kept = self.kept_times.lock().unwrap_or_else(|e| e.into_inner());
+        let device = stamp.device();
         super::files::stamp_tells_content(stamp, || {
-            *kept
-                .entry(stamp.device())
-                .or_insert_with(|| super::files::keeps_times(super::check::path_of(path)))
+            let kept = self.kept_times.read().unwrap_or_else(|e| e.into_inner());
+            let known = kept.get(&device).copied();
+            drop(kept);
+            known.unwrap_or_else(|| {
+                let keeps = super::files::keeps_times(super::check::path_of(path));
+                let mut kept = self.kept_times.write().unwrap_or_else(|e| e.into_inner());
+                *kept.entry(device).or_insert(keeps)
+            })
         })
     }
 
     fn file(&self, path: &[u8], follow: bool, stamp: Option<FileId>) {
-        let shard = shard_of(path);
-        let mut map = self.files[shard].lock().unwrap_or_else(|e| e.into_inner());
-        // Most observations repeat one already made: no key allocated for them.
-        if !map.contains_key(path) {
-            map.insert(path.to_vec(), Seen::default());
-        }
-        let Some(seen) = map.get_mut(path) else {
+        let files = &self.files[shard_of(path)];
+        // Most observations repeat one already made, of a package's pack each of its modules': nobody waits for another one there, and no key is allocated.
+        let its = |seen: &Seen| if follow { seen.0 } else { seen.1 };
+        let is_known = |map: &FxHashMap<Vec<u8>, Seen>| map.get(path).and_then(its) == Some(stamp);
+        if is_known(&files.read().unwrap_or_else(|e| e.into_inner())) {
             return;
-        };
+        }
+        let mut map = files.write().unwrap_or_else(|e| e.into_inner());
+        let seen = map.entry(path.to_vec()).or_default();
         let slot = if follow { &mut seen.0 } else { &mut seen.1 };
         match slot {
             None => *slot = Some(stamp),
@@ -360,7 +365,7 @@ impl Recorder {
         rest.git.dedup();
         for (p, follow, stamp) in super::git::inputs(&rest.git)? {
             let mut map = self.files[shard_of(&p)]
-                .lock()
+                .write()
                 .unwrap_or_else(|e| e.into_inner());
             let seen = map.entry(p).or_default();
             let slot = if follow { &mut seen.0 } else { &mut seen.1 };
@@ -376,7 +381,7 @@ impl Recorder {
         let start = (start.as_secs() as i64, start.subsec_nanos());
         // Each shard sorted on its own; FR108: no stamp from just before the run.
         let sorted = desks::each(self.files.len(), |i| {
-            let mut shard = self.files[i].lock().unwrap_or_else(|e| e.into_inner());
+            let mut shard = self.files[i].write().unwrap_or_else(|e| e.into_inner());
             let mut files: Vec<(Vec<u8>, Seen)> = std::mem::take(&mut *shard).into_iter().collect();
             // order: a map's keys
             files.sort_unstable_by(|a, b| a.0.cmp(&b.0));
@@ -452,4 +457,75 @@ pub(super) fn watched_now() -> Vec<(Vec<u8>, Option<Vec<u8>>)> {
         .collect();
     watched.sort();
     watched
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn recorder() -> Recorder {
+        Recorder {
+            cmd: Command {
+                args: Vec::new(),
+                root: PathBuf::new(),
+            },
+            start: std::time::SystemTime::now(),
+            ttys: 0,
+            kept_times: RwLock::default(),
+            watched: Vec::new(),
+            files: (0..SHARDS).map(|_| RwLock::default()).collect(),
+            rest: Mutex::default(),
+        }
+    }
+
+    /// spec 031 FR106: what all threads of a build observe at once is there as if they had come one after the other: each file with what it was, through links and of the link itself, and that it wasn't
+    /// there; and whoever sees a file otherwise than another one did says that it changed.
+    #[test]
+    fn what_all_threads_see_at_once_is_all_there() {
+        let dir = std::env::temp_dir().join(format!("slean-recorder-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = |i: usize| dir.join(format!("f{i}"));
+        let files = 200;
+        let ids: Vec<Option<FileId>> = (0..files)
+            .map(|i| {
+                if i % 3 > 0 {
+                    std::fs::write(path(i), "x".repeat(i)).unwrap();
+                }
+                FileId::at(&path(i), true)
+            })
+            .collect();
+        let bytes = |i: usize| path(i).as_os_str().as_encoded_bytes().to_vec();
+        let its = recorder();
+        slean_base::sync::scope(|s| {
+            for t in 0..16 {
+                let (its, ids) = (&its, &ids);
+                s.spawn(move || {
+                    for i in (0..files).map(|i| (i * 7 + t) % files) {
+                        its.file(&bytes(i), true, ids[i]);
+                        if i % 2 == 0 {
+                            its.file(&bytes(i), false, ids[i]);
+                        }
+                    }
+                });
+            }
+        });
+        let seen = |i: usize| {
+            let files = its.files[shard_of(&bytes(i))].read().unwrap();
+            files.get(&bytes(i)).copied()
+        };
+        for i in 0..files {
+            assert_eq!(
+                seen(i),
+                Some((Some(ids[i]), (i % 2 == 0).then_some(ids[i])))
+            );
+        }
+        let many: usize = its.files.iter().map(|f| f.read().unwrap().len()).sum();
+        assert_eq!(many, files);
+        assert_eq!(its.lock().unrecordable, None);
+        std::fs::write(path(4), "another").unwrap();
+        its.file(&bytes(4), true, FileId::at(&path(4), true));
+        let why = its.lock().unrecordable.clone().unwrap();
+        assert!(why.ends_with("f4 changed while the build ran"), "{why}");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }

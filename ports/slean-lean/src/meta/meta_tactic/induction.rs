@@ -4,6 +4,7 @@
 use crate::core::rt::message::indent_expr;
 use crate::core::rt::trace::trace;
 use crate::data::vocab::expr::{fvar_id_bang as fvar_id_of, mvar_id_bang as mvar_id_of};
+use crate::data::vocab::local_context::ty as decl_type;
 use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
@@ -13,12 +14,12 @@ use crate::meta::tactic_util::{
     throw_error, throw_tactic_ex,
 };
 use crate::tactic::expr_util::app_fn_args;
+use crate::tactic::names::dotted;
 use crate::tactic::{calls, names};
 use lean_obj::{LArray, LeanStatic, Nat};
 use lean_types::List;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId, MVarId};
-use lean_types::lean::local_context::LocalDeclView;
 use lean_types::lean::message::MessageData;
 use lean_types::lean::meta::recursor_info::{RecursorInfo, RecursorUnivLevelPosView};
 use lean_types::lean::meta::tactic::f_var_subst::FVarSubst;
@@ -33,12 +34,6 @@ static ERR_PROP_REC_LARGE_ELIM: LeanStatic<Name> = LeanStatic::new();
 static MSG_ILL_FORMED: LeanStatic<MessageData> = LeanStatic::new();
 static MSG_INST: LeanStatic<MessageData> = LeanStatic::new();
 static MSG_NOT_C: LeanStatic<MessageData> = LeanStatic::new();
-
-fn dotted(parts: &[&str]) -> Name {
-    parts.iter().fold(names::anonymous(), |n, s| {
-        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
-    })
-}
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {
@@ -454,13 +449,6 @@ pub fn mk_recursor_app_prefix(
     };
     let motive = calls::mk_lambda_fvars(m, indices, motive)?;
     Ok(Expr::app(recursor, motive))
-}
-
-fn decl_type(d: &lean_types::lean::local_context::LocalDecl) -> Expr {
-    match d.view() {
-        LocalDeclView::Cdecl { r#type, .. } | LocalDeclView::Ldecl { r#type, .. } => r#type.clone(),
-        _ => unreachable!(),
-    }
 }
 
 /// `mvarId.induction majorFVarId recursorName givenNames`.

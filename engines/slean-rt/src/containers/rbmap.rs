@@ -4,6 +4,7 @@
 //! `l`, `k`, `v`, `r` and the byte `color` (`red` 0, `black` 1). Like `Std.TreeMap`, the order is
 //! a parameter of the type: every operation takes the map's comparison.
 
+use crate::containers::walked::Walk;
 use lean_obj::{Obj, Value};
 use lean_types::lean::data::rb_map::RBNode;
 use std::cmp::Ordering;
@@ -282,6 +283,8 @@ pub trait RBMapExt<K: Value, V: Value>: Sized {
     fn erase(self, cmp: impl Fn(&K, &K) -> Ordering, k: &K) -> Self;
     /// `m.fold f init`, in key order.
     fn fold<A>(&self, init: A, f: impl FnMut(A, &K, &V) -> A) -> A;
+    /// The same, where what comes of it is the same in any order: a `// order: …` comment says why (spec 043 FR38).
+    fn fold_in_any_order<A>(&self, init: A, f: impl FnMut(A, &K, &V) -> A) -> A;
 }
 
 fn fold_node<K: Value, V: Value, A>(t: &Obj, mut acc: A, f: &mut impl FnMut(A, &K, &V) -> A) -> A {
@@ -323,8 +326,12 @@ impl<K: Value, V: Value> RBMapExt<K, V> for RBNode<K, V> {
         Self::from_obj(set_color(del(&cmp, k, self.into_obj()), BLACK))
     }
     #[inline]
-    fn fold<A>(&self, init: A, mut f: impl FnMut(A, &K, &V) -> A) -> A {
-        fold_node(self.obj(), init, &mut f)
+    fn fold<A>(&self, init: A, f: impl FnMut(A, &K, &V) -> A) -> A {
+        fold_node(self.obj(), init, &mut Walk::begins().of(f))
+    }
+    #[inline]
+    fn fold_in_any_order<A>(&self, init: A, f: impl FnMut(A, &K, &V) -> A) -> A {
+        fold_node(self.obj(), init, &mut Walk::begins_in_any_order().of(f))
     }
 }
 
@@ -346,6 +353,7 @@ pub mod raw {
     }
     /// A node's color and fields `l k v r`, borrowed.
     pub fn node_ref(t: &Obj) -> (u8, &Obj, &Obj, &Obj, &Obj) {
+        crate::containers::walked::looked_into(t);
         super::node_ref(t)
     }
     /// `node c l k v r`.

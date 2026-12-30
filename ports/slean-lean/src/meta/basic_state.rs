@@ -204,7 +204,8 @@ pub fn synth_instance_cache_roll_back(
         keep: impl Fn(&E) -> bool,
     ) -> PersistentHashMap<lean_types::lean::meta::basic::SynthInstanceCacheKey, lean_types::List<E>>
     {
-        m.foldl(m.clone(), |acc, key, entries| {
+        // order: a map that a question is looked up in, each key by itself
+        m.foldl_in_any_order(m.clone(), |acc, key, entries| {
             let kept: Vec<E> = entries.iter().filter(|e| keep(e)).cloned().collect();
             if kept.is_empty() {
                 acc.erase(key)

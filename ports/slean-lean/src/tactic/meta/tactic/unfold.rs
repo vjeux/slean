@@ -82,10 +82,10 @@ pub fn zeta_delta_target(
     m.with_mvar_context(mvar_id, |m| {
         let ty = get_type(m, mvar_id)?;
         let target = m.instantiate_mvars(ty);
-        let t2 = crate::meta::transform::exports::zeta_delta_fvars(
+        let t2 = crate::meta::transform::zeta_delta_fvars(
             m,
-            target.clone(),
-            LArray::from_vec(vec![decl_fvar_id.clone()]),
+            &target,
+            &LArray::from_vec(vec![decl_fvar_id.clone()]),
         )?;
         if calls::expr_eqv(&t2, &target) {
             let msg = m!(
@@ -110,10 +110,10 @@ pub fn zeta_delta_local_decl(
     m.with_mvar_context(mvar_id, |m| {
         let ty = m.get_fvar_decl(fvar_id)?.type_().clone();
         let ity = m.instantiate_mvars(ty.clone());
-        let t2 = crate::meta::transform::exports::zeta_delta_fvars(
+        let t2 = crate::meta::transform::zeta_delta_fvars(
             m,
-            ity,
-            LArray::from_vec(vec![decl_fvar_id.clone()]),
+            &ity,
+            &LArray::from_vec(vec![decl_fvar_id.clone()]),
         )?;
         if calls::expr_eqv(&t2, &ty) {
             let msg = m!(
@@ -165,13 +165,13 @@ pub fn unfold_pre(
     };
     use lean_types::lean::meta::tactic::simp::types::{Result as SimpResult, Step, StepApi};
     use lean_types::lean::meta::whnf::ReduceMatcherResultView;
-    let rfl = crate::simp::simp_theorems::exports::is_rfl_theorem(
+    let rfl = crate::simp::simp_theorems::is_rfl_theorem(
         sm.inner_mut().inner_mut().inner_mut(),
-        unfold_thm.clone(),
+        &unfold_thm,
     )?;
-    let backward_rfl = crate::simp::simp_theorems::exports::is_backward_rfl_theorem(
+    let backward_rfl = crate::simp::simp_theorems::is_backward_rfl_theorem(
         sm.inner_mut().inner_mut().inner_mut(),
-        unfold_thm.clone(),
+        &unfold_thm,
     )?;
     let thm = SimpTheorem::mk(
         LArray::new(),

@@ -22,7 +22,7 @@ pub(crate) type Cmp = Rc<dyn Fn(&Obj, &Obj) -> Ordering>;
 /// `cmp a b` as an `Ordering` (`lt`, `eq`, `gt` are 0, 1, 2).
 pub(crate) fn closure_cmp(cmp: Closure) -> Cmp {
     Rc::new(
-        move |a, b| match cmp.clone().into_apply2(a.clone(), b.clone()).unbox() {
+        move |a, b| match (cmp.for_a_lookup().apply2(a.clone(), b.clone())).unbox() {
             Some(0) => Ordering::Less,
             Some(1) => Ordering::Equal,
             _ => Ordering::Greater,

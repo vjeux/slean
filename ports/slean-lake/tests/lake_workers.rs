@@ -21,22 +21,16 @@ use std::sync::{Arc, Mutex};
 /// The process slots are the process's: the tests taking them run one at a time.
 static SLOTS_TAKEN: Mutex<()> = Mutex::new(());
 
-/// spec 044 FR35: the build has one memory budget, which the Lake process's own sessions and its
-/// workers share: a worker starting gets what the Lake process and the live workers leave of it,
-/// shared among the workers left to start, at least 4 GiB; the budget is half the machine's memory
-/// (its cgroup's limit when less).
+/// spec 044 FR35: a worker starting gets its part, among the workers left to start, of what's available beside what others are still to take, however little that is. The
+/// build's own process runs modules up to half the machine's memory (its cgroup's limit when less).
 #[test]
-fn a_worker_gets_what_the_builds_budget_leaves() {
+fn a_worker_gets_what_the_machine_has_left() {
     use lake_workers::{build_budget_mib, worker_budget_mib};
     assert_eq!(worker_budget_mib(64_000, 40_000, 4), 6_000);
-    assert_eq!(
-        worker_budget_mib(64_000, 70_000, 4),
-        4_096,
-        "never below 4 GiB"
-    );
+    assert_eq!(worker_budget_mib(2_700, 700, 1), 2_000);
+    assert_eq!(worker_budget_mib(700, 900, 2), 0, "one module each");
     assert_eq!(worker_budget_mib(64_000, 0, 0), 64_000);
-    let total = slean_base::mem::total() >> 20;
-    assert!(build_budget_mib() <= (total / 2).max(4096));
+    assert_eq!(build_budget_mib(), (slean_base::mem::total() >> 20) / 2);
 }
 
 /// spec 031 FR115: a module's priority is the length of the longest chain of the build's modules
@@ -240,6 +234,120 @@ fn processes_run_in_count_slots_in_the_order_asked() {
     assert!(most.load(Ordering::SeqCst) <= n);
 }
 
+/// spec 031 FR147: with no memory left, the `lean` of a job that holds a worker begins beside a module that's at work, which may wait for a task that needs the worker. (Red
+/// first: it waited for the module's end, and in a build of eight such jobs beside two modules that each wait for a task of their own both sides waited 19 s, as long as the
+/// task manager takes until it lets one more task run.) One that holds none waits until the module has ended.
+#[test]
+fn a_job_that_holds_a_worker_waits_for_no_room() {
+    let _slots = SLOTS_TAKEN.lock().unwrap_or_else(|e| e.into_inner());
+    if count() < 3 {
+        // (they'd wait for a slot)
+        return;
+    }
+    lake_workers::AVAILABLE.store(0, Ordering::SeqCst);
+    let (ends, end) = channel::<()>();
+    let (begins, has_begun) = channel::<()>();
+    let module = std::thread::spawn(move || {
+        with_slot(Kind::Lean, || {
+            begins.send(()).unwrap();
+            end.recv().unwrap();
+        })
+    });
+    has_begun.recv().unwrap();
+    let runs = |holds_worker: bool| {
+        let (began, has_begun) = channel::<()>();
+        let job = std::thread::spawn(move || {
+            let runs = || {
+                lake_workers::goes_apart();
+                began.send(()).unwrap();
+            };
+            match holds_worker {
+                true => lake_workers::with_the_slot_of_a_worker(runs),
+                false => with_slot(Kind::Lean, runs),
+            }
+        });
+        (job, has_begun)
+    };
+    let a_minute = std::time::Duration::from_secs(60);
+    let (one, has_begun) = runs(true);
+    let went = has_begun.recv_timeout(a_minute).is_ok();
+    let (other, has_begun) = runs(false);
+    let soon = has_begun.recv_timeout(std::time::Duration::from_millis(300));
+    ends.send(()).unwrap();
+    let later = has_begun.recv_timeout(a_minute);
+    for thread in [module, one, other] {
+        thread.join().unwrap();
+    }
+    lake_workers::AVAILABLE.store(u64::MAX, Ordering::SeqCst);
+    assert!(went, "one that holds a worker waited for the module's end");
+    assert_eq!((soon.is_ok(), later.is_ok()), (false, true));
+}
+
+/// spec 031 FR147: a module that waited for room, and waits by now to hear what the imports of the first process of its own hold, tells the one behind it, which has room.
+/// (Red first: that one slept until some module ended, here the first one, which waits for it.)
+#[test]
+fn one_that_waits_to_hear_wakes_who_has_room() {
+    let _slots = SLOTS_TAKEN.lock().unwrap_or_else(|e| e.into_inner());
+    if count() < 4 {
+        // (they'd wait for a slot)
+        return;
+    }
+    // Four of them begin one after another. `runs` gives how to let one go on, once it has begun, and how to end it.
+    type Told = std::sync::mpsc::Sender<()>;
+    let runs = |holds_worker: bool, goes_apart: bool| {
+        let (goes_on, goes) = channel::<()>();
+        let (ends, end): (Told, _) = channel();
+        let (at, is_at) = channel::<()>();
+        let thread = std::thread::spawn(move || {
+            let runs = || {
+                at.send(()).unwrap();
+                goes.recv().unwrap();
+                if goes_apart {
+                    lake_workers::goes_apart();
+                    at.send(()).unwrap();
+                }
+                end.recv().unwrap();
+            };
+            match holds_worker {
+                true => lake_workers::with_the_slot_of_a_worker(runs),
+                false => with_slot(Kind::Lean, runs),
+            }
+        });
+        (thread, goes_on, ends, is_at)
+    };
+    let a_minute = std::time::Duration::from_secs(60);
+    let a_moment = std::time::Duration::from_millis(200);
+    let (first, first_goes, first_ends, is_first) = runs(false, false);
+    is_first.recv().unwrap();
+    first_goes.send(()).unwrap();
+    // The second one wants a process of its own, for which there's no room, and the third waits behind it.
+    let (second, second_goes, second_ends, is_second) = runs(false, true);
+    is_second.recv().unwrap();
+    lake_workers::AVAILABLE.store(0, Ordering::SeqCst);
+    second_goes.send(()).unwrap();
+    std::thread::sleep(a_moment);
+    let (third, third_goes, third_ends, is_third) = runs(false, false);
+    std::thread::sleep(a_moment);
+    // A job that holds a worker takes one without room: the second has to hear what that one's imports hold, and the third has room.
+    let (job, job_goes, job_ends, is_job) = runs(true, true);
+    is_job.recv().unwrap();
+    job_goes.send(()).unwrap();
+    is_job.recv().unwrap();
+    std::thread::sleep(a_moment);
+    lake_workers::AVAILABLE.store(u64::MAX, Ordering::SeqCst);
+    let went = is_third.recv_timeout(a_minute / 6).is_ok();
+    let waited = is_second.try_recv().is_err();
+    third_goes.send(()).unwrap();
+    for ends in [first_ends, second_ends, third_ends, job_ends] {
+        ends.send(()).unwrap();
+    }
+    for thread in [first, second, third, job] {
+        thread.join().unwrap();
+    }
+    assert!(went, "who had room slept until another ended");
+    assert!(waited, "the second one heard nothing and went");
+}
+
 /// spec 031 FR66: a module's `lean` waits for no other kind of process: with every slot of the
 /// others (the C compiler…) taken, a module's `lean` takes a slot of its own at once. Red first:
 /// LeanCert's 1-second modules waited 324 s behind a C compilation holding a shared slot.
@@ -248,6 +356,9 @@ fn a_modules_lean_waits_for_no_other_process() {
     let _slots = SLOTS_TAKEN.lock().unwrap_or_else(|e| e.into_inner());
     assert_eq!(Kind::of("/opt/slean/bin/lean"), Kind::Lean);
     assert_eq!(Kind::of("lean"), Kind::Lean);
+    // (the one that Lake starts, by its name on this system: on Windows it was one of the others, whose number nothing but the processors bounds)
+    let its = slean_base::toolchain::Toolchain::at("slean").program("lean");
+    assert_eq!(Kind::of(its.to_str().unwrap()), Kind::Lean, "{its:?}");
     assert_eq!(Kind::of("/usr/bin/cc"), Kind::Other);
     assert_eq!(Kind::of("leanc"), Kind::Other);
     let n = threads();
@@ -478,7 +589,7 @@ fn a_signal_ends_the_build_and_nothing_starts_after_it() {
         // (the signal ends it with this process, which nobody waits for either)
         #[allow(clippy::zombie_processes)]
         let process = Command::new("sleep").arg("120").spawn().unwrap();
-        let _running = lake_workers::ModuleProcess::new(process.id());
+        let _running = lake_workers::ModuleProcess::of_one(process.id(), None);
         signals::end_at_signals(|| {
             lake_workers::abandon();
             // One that was starting then notes it yet, late where the machine is busy; after that no more does. Each module starts two,

@@ -7,9 +7,11 @@
 
 use crate::core::rt::views::*;
 use crate::m;
+use crate::meta::args_packer::lambda_fvars;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use crate::meta::transform::Step;
+use crate::sym::elab::pre_definition::util::expr_default as default_expr;
 use lean_obj::{LArray, Nat};
 
 type R<T> = MetaResult<T>;
@@ -185,14 +187,6 @@ fn panic_at<T: lean_obj::Value>(default: T, decl: &str, line: usize, col: usize,
         &lean_types::init::prelude::Inhabited::mk(default),
         lean_obj::LString::new(&text),
     )
-}
-
-fn default_expr() -> Expr {
-    use lean_types::init::prelude::InhabitedApi as _;
-    crate::lean_globals::lean::expr::INST_INHABITED_EXPR
-        .get()
-        .default()
-        .clone()
 }
 
 /// `toString e` (`Expr.dbgToString`).
@@ -429,22 +423,6 @@ fn beta_all(es: &[Expr], xs: &[Expr]) -> Vec<Expr> {
         .collect()
 }
 
-fn lambda_fvars(m: &mut MetaM<'_>, xs: &[Expr], b: Expr) -> R<Expr> {
-    if xs.is_empty() {
-        return Ok(b);
-    }
-    crate::meta::imports::mk_lambda_fvars(
-        m,
-        &LArray::from_vec(xs.to_vec()),
-        b,
-        false,
-        true,
-        false,
-        true,
-        BinderInfo::Implicit,
-    )
-}
-
 /// `PProdN.packLambdas type es`.
 pub fn pack_lambdas(m: &mut MetaM<'_>, ty: &Expr, es: &[Expr]) -> R<Expr> {
     if es.len() == 1 {
@@ -578,18 +556,6 @@ pub mod exports {
         let (a, b, c, d) = super::get_prod_fields(m, &tuple, &tuple_ty)?;
         Ok(Prod::new(a, Prod::new(b, Prod::new(c, d))))
     }
-    pub fn mk_pprod(m: &mut MetaM<'_>, e1: Expr, e2: Expr) -> R<Expr> {
-        super::mk_pprod(m, &e1, &e2)
-    }
-    pub fn mk_pprod_mk(m: &mut MetaM<'_>, e1: Expr, e2: Expr) -> R<Expr> {
-        super::mk_pprod_mk(m, &e1, &e2)
-    }
-    pub fn mk_pprod_fst_m(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
-        super::mk_pprod_fst_m(m, &e)
-    }
-    pub fn mk_pprod_snd_m(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
-        super::mk_pprod_snd_m(m, &e)
-    }
     pub fn pack(m: &mut MetaM<'_>, lvl: Level, xs: LArray<Expr>) -> R<Expr> {
         super::pack(m, &lvl, &v(&xs))
     }
@@ -615,11 +581,5 @@ pub mod exports {
     }
     pub fn mk_lambdas(m: &mut MetaM<'_>, ty: Expr, es: LArray<Expr>) -> R<Expr> {
         super::mk_lambdas(m, &ty, &v(&es))
-    }
-    pub fn strip_projs(e: &Expr) -> Expr {
-        super::strip_projs(e)
-    }
-    pub fn reduce_projs(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
-        super::reduce_projs(m, &e)
     }
 }

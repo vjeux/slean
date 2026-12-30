@@ -84,11 +84,19 @@ fn module_packs(
         .iter()
         .filter(|m| held(&m.name))
         .map(|m| {
-            let bytes = slean_pack::adapter::module_pack(&m.name, &m.image, None, Vec::new())
-                .expect("a module pack");
+            let bytes =
+                slean_pack::adapter::module_pack(&m.name, &m.image, code(m).as_ref(), Vec::new())
+                    .expect("a module pack");
             slean_pack::raw::Pack::of_bytes(bytes).expect("its pack")
         })
         .collect()
+}
+
+/// The code of a module that has it in files of its own.
+fn code(m: &slean_olean::closure::ClosureModule) -> Option<slean_olean::Image> {
+    let files = ["ir.sig", "ir"].map(|part| m.path.with_extension(part));
+    let is_there = files.iter().all(|f| f.exists());
+    is_there.then(|| slean_olean::Image::open_chain(&files).expect("the module's code"))
 }
 
 /// The closure of `target` in the toolchain's library `lib`, opened.
@@ -301,9 +309,10 @@ fn what_is_wrong_with_a_target_is_never_left_to_the_replay() {
     let cases: [(&str, &dyn Fn(), [&str; 2], &str); 5] = [
         ("nothing", &|| (), ["accepted"; 2], "Coe.ir"),
         (
+            // (what it says isn't known then, by which the target's own lists go: the replay's yes wouldn't do, spec 014 FR112)
             "the import's code gone",
             &|| remove("Prelude.ir"),
-            ["the replay's", "refused"],
+            ["refused"; 2],
             "Prelude.ir",
         ),
         (
@@ -353,9 +362,14 @@ meta section
 def thm (n : Name) (value : Expr) (type := mkConst ``False) : ConstantInfo :=
   .thmInfo { name := n, levelParams := [], type, value, all := [n] }
 
-/-- Writes the module `m` with `imports`: `ds` as the kernel adds them, and `cs` as they are. -/
+unsafe def mayLoad_ : IO Unit := enableInitializersExecution
+/-- (An import turns it off again.) -/
+@[implemented_by mayLoad_] opaque mayLoad : IO Unit
+
+/-- Writes the module `m` with `imports`: `ds` as the kernel adds them, and `cs` as they are. What its imports say of their constants is loaded, as wherever Lean writes a module. -/
 def make (m : Name) (imports : List Name) (cs : List ConstantInfo) (ds : List Declaration := []) (prelude := true) : CoreM Unit := do
-  let env ← importModules (((if prelude then [`Init.Prelude] else []) ++ imports).map ({ module := · })).toArray {}
+  mayLoad
+  let env ← importModules (((if prelude then [`Init.Prelude] else []) ++ imports).map ({ module := · })).toArray {} (loadExts := true) (leakEnv := true)
   let k ← ds.foldlM (fun k d => ofExceptKernelException (k.addDecl {} d)) (env.setMainModule m).toKernelEnv
   let k := cs.foldl Lean.Kernel.Environment.add k
   writeModule (Lean.Environment.setCheckedSync env k |>.setMainModule m) (m.toString ++ ".olean")
@@ -383,8 +397,10 @@ impl Made {
     /// By a whole program, which writes the modules into the directory `to` of the one it runs in.
     fn of(program: &str, to: &str, modules: &[&str]) -> Option<Made> {
         let stock = slean_test_env::stock_lean()?;
-        let first = modules.first().expect("a module");
-        let dir = std::env::temp_dir().join(format!("slean-lchk-{first}-{}", std::process::id()));
+        // (two tests at once may have modules of the same names)
+        static MADE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let n = MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("slean-lchk-made-{n}-{}", std::process::id()));
         std::fs::create_dir_all(&dir).expect("the directory");
         let lib = stock.join("lib/lean");
         let [own, one] = ["own", "one"].map(|d| dir.join(d));
@@ -412,7 +428,8 @@ impl Made {
             .expect("the modules");
         std::fs::create_dir_all(&own).expect("the packs' directory");
         for m in closure.iter().filter(|m| here(&m.name).is_some()) {
-            let pack = slean_pack::adapter::module_pack(&m.name, &m.image, None, Vec::new());
+            let pack =
+                slean_pack::adapter::module_pack(&m.name, &m.image, code(m).as_ref(), vec![]);
             let at = slean_base::modname::path(&own, &m.name, slean_base::part::Part::Slean);
             std::fs::create_dir_all(at.parent().expect("a directory"))
                 .expect("the pack's directory");
@@ -584,18 +601,39 @@ fn no_proof_rests_on_itself_by_another_modules_copy() {
         return;
     };
     // Each by itself, and with all that it imports.
-    let [wrong, left] = made.refused(&all, false);
+    let as_leans: Vec<&str> = all.into_iter().filter(|m| *m != "T2").collect();
+    let [mut wrong, left] = made.refused(&as_leans, false);
     assert_eq!(wrong, ["R2", "Q2", "S2", "D2", "N0", "X1", "K1"]);
-    assert_eq!(left, ["X1"]);
-    let [with_all, left] = made.refused(&all, true);
+    assert!(left.is_empty(), "{left:?}");
+    // spec 014 FR112: `T2` proves two theorems by one another, and one of them is its import's, too. Official Lean passes over that one, though whoever imports `T2` may go by it.
+    assert!(made.official("leanchecker", &["T2"]).0);
+    assert_eq!(made.says(&["T2"], false), [Some(false); 3]);
+    wrong.push("T2");
+    // spec 014 FR112: `N0` proves `a` by `b` and `b` by `a`, and `X1` its `a` by a `b` that it doesn't see. Official Lean goes by other modules' copies of the two, and accepts whoever is over
+    // them. But what these two say of their constants goes by their own proofs; and so it says of the axiom behind `False` there that nobody uses it.
+    let lies = [("N2", "a"), ("X3", "bad")];
+    for (m, proof) in lies {
+        assert!(made.official("leanchecker", &["--fresh", m]).0, "{m}");
+        let uses = format!("import {m}\ntheorem u : False := {proof}\n#print axioms u\n");
+        std::fs::write(made.dir.join("Uses.lean"), uses).expect("a file");
+        let (right, said) = made.official("lean", &["Uses.lean"]);
+        assert!(
+            right && said == "'u' does not depend on any axioms\n",
+            "{said}"
+        );
+        assert_eq!(made.says(&[m], true), [Some(false); 3], "{m}");
+    }
+    let others: Vec<&str> = (all.into_iter())
+        .filter(|m| lies.iter().all(|lie| lie.0 != *m))
+        .collect();
+    let [with_all, left] = made.refused(&others, true);
     assert_eq!(
         with_all,
         [
             "R2", "R3", "Q2", "S2", "D2", "D3", "M3", "T2", "N0", "X1", "K1", "K3", "K4"
         ]
     );
-    // (of `K1`'s circle the kernel says that a constant isn't there yet, as the replay does)
-    assert_eq!(left, ["N2", "X1", "X3", "K3"]);
+    assert!(left.is_empty(), "{left:?}");
     // Several at once, in any order: official Lean checks each by itself. Whether it's right.
     let ask = |targets: &[&str]| {
         let right = !targets.iter().any(|m| wrong.contains(m));
@@ -776,10 +814,11 @@ fn no_check_goes_on_with_what_was_refused() {
     for _ in 0..2 {
         let (_, wrong, left) = next();
         let all = ["L1", "L2", "L3", "L4", "E0", "V1", "V2", "V3", "V4"];
-        assert_eq!((wrong, left), (all.to_vec(), vec!["E0"]));
+        assert_eq!((wrong, left), (all.to_vec(), vec![]));
     }
+    // (`E0` names a constant that it doesn't see)
     for _ in 0..6 {
-        assert_eq!(next().0, [None; 3]);
+        assert_eq!(next().0, [Some(false); 3]);
     }
     asks.join().expect("asked");
 }
@@ -1023,4 +1062,761 @@ fn no_yes_rests_on_a_wrong_row_of_an_import() {
         not_needed += usize::from(said.is_ok());
     }
     assert!(not_needed > 5, "{not_needed} of {n}");
+}
+
+/// spec 014 FR90: `leanchecker` refuses a pack that finds something else by a name than it has, its ids right again: a name with another one's hash, a constant that's another module's, and each
+/// entry of its two indexes changed. The interpreter and an import find a module, a constant and a function by these, and a check goes by the tables. (md-block, Dec 29, 2026: nobody looked at the
+/// index of functions.)
+#[test]
+fn a_pack_finds_by_a_name_what_it_has() {
+    use slean_frontend::leanchecker::fast::check;
+    use slean_pack::format::SectionKind as Section;
+    let Some(lib) = library() else {
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!("slean-lchk-by-name-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("Init")).expect("the directory");
+    let target = [name!("Init.Coe").into()];
+    let there = slean_olean::closure::in_library(&lib);
+    let closure = slean_olean::closure::open_closure(&there, &target).expect("the modules");
+    let packs = module_packs(&closure, |_| true);
+    let package = slean_pack::merge::package_of(packs.iter()).expect("one pack of all");
+    let at = dir.join("core.slean");
+    let says = |bytes: Vec<u8>, fresh| {
+        std::fs::write(&at, slean_pack::write::sealed_again(bytes)).expect("the pack");
+        let said = check(std::slice::from_ref(&dir), &target, fresh, 4);
+        said.map(|_| ()).map_err(|no| format!("{no:?}"))
+    };
+    let pack = slean_pack::raw::Pack::of_bytes(package.clone()).expect("a pack");
+    let place = |kind| {
+        let (rows, n) = pack.section(kind).expect("the section");
+        (
+            rows.as_ptr() as usize - pack.bytes().as_ptr() as usize,
+            n as usize,
+        )
+    };
+    let ((names, n_names), (consts, n_consts)) = (place(Section::Name), place(Section::Const));
+    let ((index, _), (functions, n_functions)) = (place(Section::Index), place(Section::IrIndex));
+    let n_modules = place(Section::Module).1;
+    assert!(
+        n_modules > 1 && n_functions > 100,
+        "{n_modules} modules, {n_functions} functions"
+    );
+    // Each: a byte of the pack that's changed, by its place in one of these rows, and what's said.
+    let mut random = slean_base::random::Random::new(90);
+    let mut some = |n: usize| [0, n / 2, n - 1, random.below(n as u64) as usize];
+    let mut cases = Vec::new();
+    // (a name's hash is its row's last eight bytes)
+    cases.extend(some(n_names).map(|i| (names + 24 * i + 16, "a name's hash")));
+    // (a constant's module is behind its other seven numbers, its level its seventh byte)
+    cases.extend(some(n_consts).map(|i| (consts + 32 * i + 24, "a constant's module")));
+    cases.extend(some(n_consts).map(|i| (consts + 32 * i + 6, "a constant's module")));
+    // (two counts, then entries of a hash and a row: the modules', of which it's told already where the module isn't found, and the constants')
+    let entries = [0, n_modules - 1].map(|i| index + 8 + 12 * i);
+    cases.extend(entries.map(|at| (at, "")));
+    cases.extend(entries.map(|at| (at + 8, "")));
+    let entries = some(n_consts).map(|i| index + 8 + 12 * (n_modules + i));
+    cases.extend(entries.map(|at| (at, "its index of modules and constants")));
+    cases.extend(entries.map(|at| (at + 8, "its index of modules and constants")));
+    let entries = some(n_functions).map(|i| functions + 4 + 12 * i);
+    cases.extend(entries.map(|at| (at, "its index of functions")));
+    cases.extend(entries.map(|at| (at + 8, "its index of functions")));
+    for fresh in [false, true] {
+        assert_eq!(says(package.clone(), fresh), Ok(()));
+        for &(at, what) in &cases {
+            let mut wrong = package.clone();
+            wrong[at] ^= 1;
+            let said = says(wrong, fresh).expect_err(what);
+            assert!(said.contains(what), "{what}: {said}");
+        }
+        // An entry more, of a name that nobody has: all that's there is found as before.
+        for (of, count, what) in [
+            (Section::Index, 4, "its index of modules and constants"),
+            (Section::IrIndex, 0, "its index of functions"),
+        ] {
+            let sections = pack.sections.iter().map(|s| {
+                let mut bytes = pack.bytes()[s.range.clone()].to_vec();
+                if s.kind == of {
+                    let n = u32::from_le_bytes(bytes[count..count + 4].try_into().expect("4"));
+                    bytes[count..count + 4].copy_from_slice(&(n + 1).to_le_bytes());
+                    bytes.extend([[0xff; 8].as_slice(), &[0; 4]].concat());
+                }
+                let rows = s.rows + u64::from(s.kind == of);
+                let (kind, level) = (s.kind, s.level);
+                slean_pack::write::Section {
+                    kind,
+                    level,
+                    rows,
+                    bytes,
+                }
+            });
+            let sections: Vec<_> = sections.collect();
+            let wrong = slean_pack::write::bytes_as(pack.profile, &pack.toolchain, &sections).0;
+            let said = says(wrong, fresh).expect_err(what);
+            assert!(said.contains(what), "{what}: {said}");
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A program's end ([`MAKE`]): modules whose lists say something else of their constants than what follows from these. Each list is written by hand.
+const LISTS: &str = r#"
+  let exts ← persistentEnvExtensionsRef.get
+  let ext (s : String) : IO Name := match exts.findSome? fun e => if e.name.toString.endsWith s then some e.name else none with
+    | some n => pure n
+    | none => throw (IO.userError s)
+  let (axiomsExt, kindsExt) := (← ext "exportedAxiomsExt", ← ext "privateConstKindsExt")
+  let rests (n : Name) (axioms : Array Name) : EnvExtensionEntry := unsafe unsafeCast (n, axioms)
+  let was (n : Name) (k : ConstantKind) : EnvExtensionEntry := unsafe unsafeCast (n, k)
+  let of (e : EnvExtensionEntry) : Name := (unsafe unsafeCast e : Name × Unit).1
+  let sorted (all : Array EnvExtensionEntry) := all.qsort fun a b => (of a).quickCmp (of b) == .lt
+  -- a part of a module, with these lists in place of its own
+  let with_ (d : ModuleData) (lists : List (Name × Array EnvExtensionEntry)) : ModuleData :=
+    { d with entries := d.entries.filter (fun e => e.1 != axiomsExt && e.1 != kindsExt) ++ lists.toArray }
+  -- the module `m` as `o`
+  let say (m o : Name) (lists : List (Name × Array EnvExtensionEntry)) : IO Unit := do
+    saveModuleData (o.toString ++ ".olean") o (with_ (← readModuleData (m.toString ++ ".olean")).1 lists)
+  let axiom_ (n : Name) : Declaration := .axiomDecl { name := n, levelParams := [], type := c ``False, isUnsafe := false }
+  let proves (n : Name) (value : Expr) (type := c ``False) : Declaration := .thmDecl { name := n, levelParams := [], type, value }
+  make `F0 [] [] [axiom_ `cheat, axiom_ `other, proves `wrong (c `cheat), proves `fine (c ``True.intro) (c ``True)]
+  let f (cheat other wrong fine : Array Name) := sorted #[rests `cheat cheat, rests `other other, rests `wrong wrong, rests `fine fine]
+  let right := f #[`cheat] #[`other] #[`cheat] #[]
+  say `F0 `F [(axiomsExt, right)]
+  say `F0 `FNone [(axiomsExt, f #[] #[] #[] #[])]
+  say `F0 `FLess [(axiomsExt, f #[`cheat] #[`other] #[] #[])]
+  say `F0 `FAnother [(axiomsExt, f #[`cheat] #[`other] #[`other] #[])]
+  say `F0 `FMore [(axiomsExt, f #[`cheat] #[`other] #[`cheat, `other] #[])]
+  say `F0 `FOfAnAxiom [(axiomsExt, f #[] #[`other] #[`cheat] #[])]
+  say `F0 `FTwice [(axiomsExt, right.flatMap fun e => #[e, e])]
+  say `F0 `FOtherOrder [(axiomsExt, right.reverse)]
+  say `F0 `FTwoLists [(axiomsExt, right), (axiomsExt, f #[] #[] #[] #[])]
+  say `F0 `FTwoListsToo [(axiomsExt, f #[] #[] #[] #[]), (axiomsExt, right)]
+  say `F0 `FOfAnothers [(axiomsExt, sorted (right.push (rests ``True.intro #[])))]
+  say `F0 `FOfNobodys [(axiomsExt, sorted (right.push (rests `nobody #[])))]
+  say `F0 `FKind [(axiomsExt, right), (kindsExt, #[was `cheat .thm])]
+  -- of a name that the module doesn't declare: nobody comes by that entry, unless the module says that it has code of this name
+  say `F0 `FKindOfNobodys [(axiomsExt, right), (kindsExt, #[was `nobody .thm])]
+  let d := with_ (← readModuleData "F0.olean").1 [(axiomsExt, right), (kindsExt, #[was `nobody .thm])]
+  saveModuleData "FKindOfCode.olean" `FKindOfCode { d with extraConstNames := #[`nobody] }
+  -- some say nothing of a constant
+  say `F0 `FMissing [(axiomsExt, right.filter (of · != `wrong))]
+  say `F0 `FNoList []
+  -- of a constant that nobody checked slean says that it's an axiom of its own; and what a constant was declared as
+  say `F0 `FByItself [(axiomsExt, f #[`cheat] #[`other] #[`cheat] #[`fine])]
+  say `F0 `FKinds [(axiomsExt, right), (kindsExt, sorted #[was `cheat .axiom, was `wrong .thm])]
+  -- over another module
+  make `G0 [`F] [] [proves `more (c `wrong)]
+  say `G0 `G [(axiomsExt, #[rests `more #[`cheat]])]
+  say `G0 `GLess [(axiomsExt, #[rests `more #[]])]
+  -- over one whose list lies: Lean goes by that list, and so `H` says that a proof of `False` rests on nothing
+  make `Lies0 [] [] [axiom_ `untold]
+  say `Lies0 `Lies [(axiomsExt, #[rests `untold #[]])]
+  make `H0 [`Lies] [] [proves `by_untold (c `untold)]
+  say `H0 `H [(axiomsExt, #[rests `by_untold #[]])]
+  -- over one whose list has something else than axioms: what it says of `cheat` can't be read. (Lean itself would read it, and crash, if it wrote the importer.)
+  say `F0 `Odd [(axiomsExt, sorted #[was `cheat .thm, rests `other #[`other], rests `wrong #[`cheat], rests `fine #[]])]
+  make `OverF [`F] [] [proves `more (c `cheat)]
+  let d := with_ (← readModuleData "OverF.olean").1 [(axiomsExt, #[rests `more #[`cheat]])]
+  saveModuleData "OverOdd.olean" `OverOdd { d with imports := d.imports.map fun i => if i.module == `F then { i with module := `Odd } else i }
+  -- over two that have a theorem by proofs that rest on different axioms: the first one that's imported counts, whichever it is
+  let by_ (m a : Name) : CoreM Unit := do
+    make (m.appendAfter "0") [] [] [axiom_ a, proves `both (c a)]
+    say (m.appendAfter "0") m [(axiomsExt, sorted #[rests a #[a], rests `both #[a]])]
+  by_ `By1 `a1
+  by_ `By2 `a2
+  for (m, imports, first, second) in [(`Over12, [`By1, `By2], `a1, `a2), (`Over21, [`By2, `By1], `a2, `a1)] do
+    make (m.appendAfter "0") imports [] [proves `of_both (c `both)]
+    say (m.appendAfter "0") m [(axiomsExt, #[rests `of_both #[first]])]
+    say (m.appendAfter "0") (m.appendAfter "Second") [(axiomsExt, #[rests `of_both #[second]])]
+  -- over two of these that say nothing at all: then Lean looks at the theorem, and that's the last one's
+  say `By10 `Bare1 []
+  say `By20 `Bare2 []
+  for (m, imports, last, other) in [(`Bare12, [`Bare1, `Bare2], `a2, `a1), (`Bare21, [`Bare2, `Bare1], `a1, `a2)] do
+    make (m.appendAfter "0") imports [] [proves `of_both (c `both)]
+    say (m.appendAfter "0") m [(axiomsExt, #[rests `of_both #[last]])]
+    say (m.appendAfter "0") (m.appendAfter "First") [(axiomsExt, #[rests `of_both #[other]])]
+  -- over one of these and one that has the name as an axiom: the theorem stays, wherever it comes
+  make `Bare30 [] [] [axiom_ `both]
+  say `Bare30 `Bare3 []
+  for (m, imports) in [(`Bare13, [`Bare1, `Bare3]), (`Bare31, [`Bare3, `Bare1])] do
+    make (m.appendAfter "0") imports [] [proves `of_both (c `both)]
+    say (m.appendAfter "0") m [(axiomsExt, #[rests `of_both #[`a1]])]
+    say (m.appendAfter "0") (m.appendAfter "Axiom") [(axiomsExt, #[rests `of_both #[`both]])]
+  -- a type and its constructor name one another, so the one that's asked last says less; and they are asked in the order of the file, where either may be the first one
+  let over ← importModules #[{ module := `Init.Prelude }] {}
+  let odd : Declaration := .axiomDecl { name := `Odd, levelParams := [], type := mkSort 0, isUnsafe := false }
+  let circle (t : Name) : Declaration :=
+    .inductDecl [] 0 [{ name := t, type := mkSort 1, ctors := [{ name := t ++ `mk, type := .forallE `h (mkApp3 (mkConst ``Eq [1]) (mkSort 0) (c `Odd) (c `Odd)) (c t) .default }] }] false
+  let first (t : Name) : CoreM (Option Name) := do
+    let k ← [odd, circle t].foldlM (fun k d => ofExceptKernelException (k.addDecl {} d)) over.toKernelEnv
+    return (k.constants.foldStage2 (fun names n _ => names.push n) #[]).find? t.isPrefixOf
+  let names := (List.range 40).map fun k => Name.mkSimple s!"T{k}"
+  for (o, last, right, other) in [(`CType, Name.anonymous, #[`Odd], #[]), (`CMk, `mk, #[], #[`Odd])] do
+    let some t ← names.findM? fun t => return (← first t) == some (t ++ last) | throwError "no such name"
+    make (o.appendAfter "0") [] [] [odd, circle t]
+    let says (type : Array Name) := sorted #[rests `Odd #[`Odd], rests t type, rests (t ++ `mk) #[`Odd], rests (t ++ `rec) #[`Odd]]
+    say (o.appendAfter "0") o [(axiomsExt, says right)]
+    say (o.appendAfter "0") (o.appendAfter "Other") [(axiomsExt, says other)]
+  -- one in parts: what a single one of them says
+  IO.FS.writeFile "P.lean" "module\nprelude\npublic import Init.Prelude\npublic section\naxiom cheat : False\ntheorem wrong : False := cheat\ndef code (n : Nat) : Nat := n\n"
+  let out ← IO.Process.output { cmd := (← IO.appPath).toString, args := #["P.lean", "-o", "P.olean"] }
+  unless out.exitCode == 0 do throwError out.stdout ++ out.stderr
+  let data := ["", ".server", ".private"].map (".olean" ++ ·)
+  let code := [".ir.sig", ".ir"]
+  let lies := sorted #[rests `cheat #[], rests `wrong #[], rests `code #[]]
+  for (o, part) in [(`PFirst, data[0]!), (`PServer, data[1]!), (`PLast, data[2]!), (`PSig, code[0]!), (`PCode, code[1]!)] do
+    for files in [data, code] do
+      let ps ← readModuleDataParts (files.map fun f => (("P" ++ f : String) : System.FilePath)).toArray
+      let ps := files.toArray.zip (ps.map (·.1)) |>.map fun (f, d) => (((o.toString ++ f : String) : System.FilePath), if f == part then with_ d [(axiomsExt, lies)] else d)
+      saveModuleDataParts o ps
+  -- two that Lean writes itself, as `lean -o` does: it leaves out a theorem that it made while it elaborated a proof; and it notes that `v` is a theorem, whose statement is wrong then
+  for (o, text) in [
+      (`Unsaid, "prelude\nimport Init.WFTactics\ndef ack : (n m : Nat) → Nat\n  | 0, y => y + 1\n  | x + 1, 0 => ack x 1\n  | x + 1, y + 1 => ack x (ack (x + 1) y)\ntermination_by x y => (x, y)\ntheorem t (x y : Nat) : ack x y = ack x y := by\n  induction x, y using ack.induct_unfolding <;> rfl\n"),
+      (`NoSuch, "module\nprelude\npublic import Init.Core\n#guard_msgs (drop error) in\npublic theorem v (x : Nat) (y : Bool) : x = y := sorry\n")] do
+    IO.FS.writeFile s!"{o}.lean" text
+    let out ← IO.Process.output { cmd := (← IO.appPath).toString, args := #[s!"{o}.lean", "-o", s!"{o}.olean"] }
+    unless out.exitCode == 0 do throwError out.stdout ++ out.stderr
+  -- the same entry of a name that this one doesn't declare; and it's the name of code, which the module's code alone says
+  for (o, name) in [(`PKindOfNobodys, #[]), (`PKindOfCode, #[`nobody])] do
+    for files in [data, code] do
+      let ps ← readModuleDataParts (files.map fun f => (("P" ++ f : String) : System.FilePath)).toArray
+      let ps := files.toArray.zip (ps.map (·.1)) |>.map fun (f, d) =>
+        let kinds : Array EnvExtensionEntry := (d.entries.filter (·.1 == kindsExt)).flatMap (·.2)
+        let d := if files == data then { d with entries := d.entries.filter (·.1 != kindsExt) |>.push (kindsExt, sorted (kinds.push (was `nobody .thm))) } else d
+        (((o.toString ++ f : String) : System.FilePath), if f == code[1]! then { d with extraConstNames := d.extraConstNames ++ name } else d)
+      saveModuleDataParts o ps
+"#;
+
+/// spec 014 FR112: `leanchecker` refuses a module that says something else of its constants than what follows from them, whichever way it's held: what each rests on, which `#print axioms`
+/// believes, and what it was declared as, which `#print` believes. (adversarial-tests, Dec 29, 2026: `#print axioms` said "does not depend on any axioms" of a proof of `False` by an axiom, and
+/// `leanchecker` looked at the constants alone, as official Lean's does. Which modules are right here is worked out by hand.)
+#[test]
+fn what_a_module_says_of_its_constants_follows_from_them() {
+    let right = [
+        "F",
+        "FByItself",
+        "FKinds",
+        // (Lean leaves out some of the constants, and notes what a theorem is before it has the theorem)
+        "FMissing",
+        "FNoList",
+        "FKindOfNobodys",
+        "PKindOfNobodys",
+        "Unsaid",
+        "NoSuch",
+        "G",
+        "H",
+        "By1",
+        "By2",
+        "Over12",
+        "Over21",
+        "Bare12",
+        "Bare21",
+        "CType",
+        "CMk",
+        "P",
+    ];
+    let wrong = [
+        "FNone",
+        "FLess",
+        "FAnother",
+        "FMore",
+        "FOfAnAxiom",
+        "FTwice",
+        "FOtherOrder",
+        "FTwoLists",
+        "FTwoListsToo",
+        "FOfAnothers",
+        "FOfNobodys",
+        "FKind",
+        "FKindOfCode",
+        "PKindOfCode",
+        "GLess",
+        "Lies",
+        "Odd",
+        "OverOdd",
+        "Over12Second",
+        "Over21Second",
+        "Bare12First",
+        "Bare21First",
+        "CTypeOther",
+        "CMkOther",
+        "PFirst",
+        "PServer",
+        "PLast",
+        "PSig",
+        "PCode",
+    ];
+    let others = [
+        "Bare1",
+        "Bare2",
+        "Bare3",
+        "Bare13",
+        "Bare31",
+        "Bare13Axiom",
+        "Bare31Axiom",
+    ];
+    let Some(made) = Made::by(LISTS, &[&right[..], &wrong[..], &others].concat()) else {
+        return;
+    };
+    for m in right {
+        assert_eq!(made.says(&[m], false), [Some(true); 3], "{m}");
+        // (with `--fresh` its imports are checked, too)
+        assert_eq!(made.says(&[m], true), [Some(m != "H"); 3], "--fresh {m}");
+    }
+    // (each by its own imports' order, whichever is checked beside it)
+    for two in [["Over12", "Over21"], ["Bare12", "Bare21"]] {
+        assert_eq!(made.says(&two, false), [Some(true); 3], "{two:?}");
+    }
+    for m in wrong {
+        assert_eq!(made.says(&[m], false), [Some(false); 3], "{m}");
+    }
+    // (a theorem and an axiom of one name: the replay says whether the constants are right)
+    for (m, said) in [
+        ("Bare13", None),
+        ("Bare31", None),
+        ("Bare13Axiom", Some(false)),
+        ("Bare31Axiom", Some(false)),
+    ] {
+        assert!(made.official("leanchecker", &[m]).0, "official Lean's: {m}");
+        assert_eq!(made.says(&[m], false), [said; 3], "{m}");
+    }
+    // (the code of a module that has a pack of its own can lie in files beside it, `leanir`'s, spec 017 FR54)
+    let apart = made.dir.join("apart");
+    std::fs::create_dir_all(&apart).expect("the directory");
+    for (m, is_right) in [
+        ("P", true),
+        ("PKindOfNobodys", true),
+        ("PSig", false),
+        ("PCode", false),
+        ("PKindOfCode", false),
+    ] {
+        let data = slean_olean::Image::open_module(&made.dir.join(format!("{m}.olean")));
+        let name = Made::name(&m);
+        let pack = slean_pack::adapter::module_pack(&name, &data.expect("its data"), None, vec![]);
+        std::fs::write(apart.join(format!("{m}.slean")), pack.expect("a pack")).expect("a file");
+        for code in ["ir.sig", "ir"].map(|part| format!("{m}.{part}")) {
+            std::fs::copy(made.dir.join(&code), apart.join(&code)).expect("a file");
+        }
+        let at = vec![apart.clone(), made.stock.join("lib/lean")];
+        let said = slean_frontend::leanchecker::fast::check(&at, &[name], false, 4);
+        assert_eq!(said.is_ok(), is_right, "{m}: {:?}", said.err());
+    }
+    for m in ["FNone", "FKind", "OverOdd"] {
+        assert!(made.official("leanchecker", &[m]).0, "official Lean's: {m}");
+        assert_eq!(made.says(&[m], true), [Some(false); 3], "--fresh {m}");
+    }
+}
+
+/// The start of a program's end ([`MAKE`]) that writes a module's list by hand, and modules that keep constants to themselves.
+const BY_HAND: &str = r#"
+  let exts ← persistentEnvExtensionsRef.get
+  let some axiomsExt := exts.findSome? fun e => if e.name.toString.endsWith "exportedAxiomsExt" then some e.name else none | throwError "no exportedAxiomsExt"
+  let rests (n : Name) (axioms : Array Name) : EnvExtensionEntry := unsafe unsafeCast (n, axioms)
+  let of (e : EnvExtensionEntry) : Name := (unsafe unsafeCast e : Name × Unit).1
+  let sorted (all : Array EnvExtensionEntry) := all.qsort fun a b => (of a).quickCmp (of b) == .lt
+  IO.FS.writeFile "P.lean" "module\nprelude\npublic import Init.Prelude\npublic section\ndef code (n : Nat) : Nat := n\n"
+  let out ← IO.Process.output { cmd := (← IO.appPath).toString, args := #["P.lean", "-o", "P.olean"] }
+  unless out.exitCode == 0 do throwError out.stdout ++ out.stderr
+  let data := ["", ".server", ".private"].map (".olean" ++ ·)
+  -- a module of the module system: `all` in its last part, `first` in the ones before that, and this list
+  let parts (o : Name) (imports : List Import) (all first : List ConstantInfo) (list : Array EnvExtensionEntry) : IO Unit := do
+    for files in [data, [".ir.sig", ".ir"]] do
+      let ps ← readModuleDataParts (files.map fun f => (("P" ++ f : String) : System.FilePath)).toArray
+      let ps := files.toArray.zip (ps.map (·.1)) |>.map fun (f, d) =>
+        let cs := if f == data[2]! then all.toArray else if files == data then first.toArray else #[]
+        let imports := ({ module := `Init.Prelude } :: imports).toArray
+        (((o.toString ++ f : String) : System.FilePath), { d with
+          imports, constNames := cs.map (·.name), constants := cs, extraConstNames := #[], entries := if files == data then #[(axiomsExt, sorted list)] else #[] })
+      saveModuleDataParts o ps
+  -- `own` in its last part alone, and `shown` in all of them as it is
+  let over (o : Name) (imports : List Import) (own shown : List ConstantInfo) := parts o imports (own ++ shown) shown
+  let shows (o : Name) (imports : List Name) := over o (imports.map fun m => { module := m })
+  -- the module `o` with `cs`, which its last part alone has: whoever imports it doesn't see them, and its list says nothing of them
+  let hide (o : Name) (imports : List Name) (cs : List ConstantInfo) := shows o imports cs [] #[]
+  -- `False` by an axiom; and by the same axiom in another way
+  shows `Ax [] [] [.axiomInfo { name := `cheat, levelParams := [], type := c ``False, isUnsafe := false }] #[rests `cheat #[`cheat]]
+  let cheat := c `cheat
+  let again := mkApp (.lam `h (c ``False) (.bvar 0) .default) cheat
+"#;
+
+/// Behind [`BY_HAND`]: `V` has a wrong proof of `p` that names `d`, of which the fast kernel can't say whether it's right: `t`, which it would have to unfold, has two proofs. In `U` it names none such.
+/// Both are over a module that keeps another `p` to itself, so Lean's replay passes over theirs.
+/// Over `V`, `VR` has one more module with a `p`, the last one, which is the one that Lean's replay looks at with `--fresh`.
+const LEFT_OUT: &str = r#"
+  let both := mkApp2 (c ``And) (c ``True) (c ``True)
+  let and_ := mkApp4 (c ``And.intro) (c ``True) (c ``True) (c ``True.intro) (c ``True.intro)
+  let five := mkRawNatLit 5
+  let by_t := mkApp5 (mkConst ``And.rec [1]) (c ``True) (c ``True) (.lam `x both (c ``Nat) .default)
+    (.lam `x (c ``True) (.lam `y (c ``True) five .default) .default) (c `t)
+  let is_five := mkApp3 (mkConst ``Eq [1]) (c ``Nat) by_t five
+  shows `Z1 [] [] [thm `t and_ both] #[rests `t #[]]
+  shows `Z2 [] [] [thm `t (mkApp (.lam `h both (.bvar 0) .default) and_) both] #[rests `t #[]]
+  hide `Z3 [`Ax] [thm `p cheat]
+  let d := thm `d (mkApp2 (mkConst ``Eq.refl [1]) (c ``Nat) five) is_five
+  shows `V [`Z1, `Z2, `Z3] [d, thm `p (mkApp (.lam `h is_five (c ``True.intro) .default) (c `d))] [thm `bad (c `p)] #[rests `bad #[]]
+  shows `U [`Z3] [thm `p (c ``True.intro)] [thm `bad (c `p)] #[rests `bad #[]]
+  make `Z4 [`Ax] [thm `p again]
+  make `VR [`V, `Z4] []
+"#;
+
+/// Behind [`BY_HAND`]: modules whose lists go by proofs that other modules keep to themselves. `last` and `bad` are in `False`.
+const HIDDEN: &str = r#"
+  -- the module `m` as `o`, with this list in place of its own
+  let say (m o : Name) (list : Array EnvExtensionEntry) : IO Unit := do
+    let d := (← readModuleData (m.toString ++ ".olean")).1
+    saveModuleData (o.toString ++ ".olean") o { d with entries := d.entries.filter (fun e => e.1 != axiomsExt) |>.push (axiomsExt, sorted list) }
+  -- one of three proofs of `n` is wrong, neither the first nor the last one
+  hide `N1 [`Ax] [thm `n cheat]
+  hide `N2 [] [thm `n (c ``True.intro)]
+  hide `N3 [`Ax] [thm `n again]
+  make `NM [`N2] [thm `bad (c `n)]
+  make `NR [`N1, `N2, `N3, `NM] [] [.thmDecl { name := `last, levelParams := [], type := c ``False, value := c `bad }]
+  -- one is wrong, over a module that has another one: Lean's replay passes over it
+  hide `I1 [`Ax] [thm `n cheat]
+  hide `I2 [`I1] [thm `n (c ``True.intro)]
+  make `I3 [`I2] [thm `bad (c `n)]
+  -- a circle through two modules, each of whose proofs is right; and one more copy of both, so that `--fresh` doesn't see it
+  hide `C1 [`Ax] [thm `p cheat]
+  hide `C2 [`Ax] [thm `q cheat]
+  let all_ (m : Name) : Import := { module := m, importAll := true }
+  over `C3 [all_ `C2] [thm `p (c `q)] [] #[]
+  over `C4 [all_ `C1] [thm `q (c `p)] [] #[]
+  make `CM [`C1, `C2, `C3, `C4] [thm `bad (c `p)]
+  hide `C5 [`Ax] [thm `p again, thm `q again]
+  make `CR [`CM, `C5] [] [.thmDecl { name := `last, levelParams := [], type := c ``False, value := c `bad }]
+  -- a circle through a module's own copy and one that an import keeps to itself
+  hide `H1 [`Ax] [thm `p cheat]
+  over `H2 [all_ `H1] [thm `q (c `p)] [] #[]
+  make `HM [`H1, `H2] [thm `p (c `q), thm `bad (c `p)]
+  say `HM `HL #[rests `p #[], rests `bad #[]]
+  -- right ones, over modules that keep theirs to themselves: what they rest on is said
+  hide `G1 [`Ax] [thm `g cheat]
+  over `G2 [all_ `G1] [thm `h (c `g)] [] #[]
+  make `G3 [`G1, `G2] [thm `bad (c `h)]
+"#;
+
+/// spec 014 FR112: no list goes by a proof that nobody has checked, nor by proofs that rest on one another, whichever modules these are in: of such, Lean's walk says that they rest on nothing, and official Lean says of a
+/// proof of `False` by an axiom that it doesn't depend on any. (alloc-proof, Dec 29, 2026, reading this check. What has to be so is proved in proofs/AxiomsOnce.lean: `every_list_is_so`.)
+#[test]
+fn a_list_goes_by_right_proofs_in_one_order() {
+    let uses = |made: &Made, m: &str, proof: &str, axioms: &str| {
+        let uses = format!("import {m}\ntheorem u : False := {proof}\n#print axioms u\n");
+        std::fs::write(made.dir.join("Uses.lean"), uses).expect("a file");
+        let said = made.official("lean", &["Uses.lean"]);
+        assert_eq!(said, (true, format!("'u' {axioms}\n")), "{m}");
+    };
+    let nothing = "does not depend on any axioms";
+    let all = ["Ax", "Z1", "Z2", "Z3", "V", "U", "Z4", "VR"];
+    let Some(made) = Made::by(&[BY_HAND, LEFT_OUT].concat(), &all) else {
+        return;
+    };
+    // Those that aren't refused, of the ones that have to be.
+    let mut others: Vec<(Vec<&str>, [Option<bool>; 3])> = Vec::new();
+    let mut is_refused = |made: &Made, modules: &[&'static str], fresh: bool| {
+        let said = made.says(modules, fresh);
+        others.extend((said != [Some(false); 3]).then(|| (modules.to_vec(), said)));
+    };
+    for m in ["V", "U"] {
+        uses(&made, m, "bad", nothing);
+        assert!(made.official("leanchecker", &[m]).0, "{m}");
+        is_refused(&made, &[m], false);
+    }
+    uses(&made, "VR", "bad", nothing);
+    assert!(made.official("leanchecker", &["--fresh", "VR"]).0);
+    is_refused(&made, &["VR"], true);
+    let all = [
+        "Ax", "N1", "N2", "N3", "NM", "NR", "I1", "I2", "I3", "C1", "C2", "C3", "C4", "CM", "C5",
+        "CR", "H1", "H2", "HL", "G1", "G2", "G3",
+    ];
+    let made = Made::by(&[BY_HAND, HIDDEN].concat(), &all).expect("official Lean");
+    uses(&made, "G3", "bad", "depends on axioms: [cheat]");
+    for fresh in [false, true] {
+        assert_eq!(made.says(&["G3"], fresh), [Some(true); 3], "fresh {fresh}");
+    }
+    for (m, proof) in [("NR", "last"), ("CR", "last")] {
+        uses(&made, m, proof, nothing);
+        assert!(made.official("leanchecker", &["--fresh", m]).0, "{m}");
+        is_refused(&made, &[m], true);
+    }
+    let several: [&[&'static str]; 4] = [
+        &["Ax", "I1", "I2", "I3"],
+        &["Ax", "C1", "C2", "C3", "C4", "CM"],
+        &["CM"],
+        &["H1", "H2", "HL"],
+    ];
+    for modules in several {
+        uses(&made, modules[modules.len() - 1], "bad", nothing);
+        // (Given several at once, official Lean's checks each by itself; but then it ends by a segmentation fault now and then.)
+        for m in modules {
+            let said = made.official("leanchecker", &[m]);
+            assert!(said.0, "{m}: {}", said.1);
+        }
+        is_refused(&made, modules, false);
+    }
+    // Each in a run of its own: there `I2` is refused for its wrong `n`, of which its list says nothing, though `I1` has an `n`, too, and Lean's replay passes over this one.
+    for (m, is_right) in [("Ax", true), ("I1", true), ("I2", false), ("I3", true)] {
+        assert_eq!(made.says(&[m], false), [Some(is_right); 3], "{m}");
+    }
+    assert_eq!(others, []);
+}
+
+/// Behind [`BY_HAND`]: a `module` that shows `u`, which is in `False` by an axiom, and by `v`, which it doesn't show.
+const SHOWN: &str = r#"
+  -- its list says nothing of `u`, or that it rests on nothing, or what it does
+  let u := [thm `u (c `v)]
+  shows `S [`Ax] [thm `v cheat] u #[]
+  shows `S2 [`Ax] [thm `v cheat] u #[rests `u #[]]
+  shows `SR [`Ax] [thm `v cheat] u #[rests `u #[`cheat]]
+  -- `u` in a module that's no `module`, over one that keeps `v` to itself: whoever imports it sees all, and its list says nothing of `u`. And a `module` over that one, which Lean doesn't let there be
+  hide `SV [`Ax] [thm `v cheat]
+  make `SN [`Ax, `SV] u
+  let d := (← readModuleData "SN.olean").1
+  saveModuleData "SN.olean" `SN { d with entries := d.entries.filter (·.1 != axiomsExt) }
+  over `SO [{ module := `SN, isExported := true }] [] [] #[]
+  -- `t` is by a constant that an import keeps to itself: `Blind` doesn't see it, and keeps `t` to itself; so does `Lied`, and its list says what's so of `u`, which it shows; and `Whole` sees it
+  let all_ (m : Name) : Import := { module := m, importAll := true }
+  let t := [thm `t (c `v)]
+  let u := [thm `u (c `t)]
+  shows `Blind [`Ax, `SV] t [] #[]
+  shows `Lied [`Ax, `SV] t u #[rests `u #[`cheat]]
+  over `Whole [{ module := `Ax }, all_ `SV] t u #[rests `u #[`cheat]]
+  -- by one that an import shows it; and by one that this one shows on, or doesn't
+  shows `Shown [`Ax] [] [thm `v cheat] #[rests `v #[`cheat]]
+  shows `Near [`Ax, `Shown] t [] #[]
+  over `Private [{ module := `Shown, isExported := false }] [] [] #[]
+  over `Public [{ module := `Shown, isExported := true }] [] [] #[]
+  shows `Far [`Ax, `Private] t [] #[]
+  shows `NotSoFar [`Ax, `Public] t [] #[]
+"#;
+
+/// spec 014 FR112: the list of a `module` speaks of all that it shows, for who imports it may see less than it does, and Lean's walk passes over what isn't there. (alloc-proof, Dec 29, 2026: `S` and `SO` were
+/// right, and `#print axioms` over them said of a proof of `False` by an axiom that it doesn't depend on any.)
+#[test]
+fn a_module_says_what_all_that_it_shows_rests_on() {
+    // (up to v4.35 Lean itself says nothing of some)
+    if slean_test_env::MINOR < 36 {
+        return;
+    }
+    let all = [
+        "Ax", "S", "S2", "SR", "SV", "SN", "SO", "Blind", "Lied", "Whole", "Shown", "Near",
+        "Private", "Public", "Far", "NotSoFar",
+    ];
+    let Some(made) = Made::by(&[BY_HAND, SHOWN].concat(), &all) else {
+        return;
+    };
+    let is_told = |m: &str, is_module: bool| {
+        let first = if is_module { "module\n" } else { "" };
+        let uses = format!("{first}import {m}\n#check (u : False)\n#print axioms u\n");
+        std::fs::write(made.dir.join("Told.lean"), uses).expect("a file");
+        let (right, said) = made.official("lean", &["Told.lean"]);
+        assert!(right, "{m}: {said}");
+        said.contains("'u' depends on axioms: [cheat]")
+    };
+    for (m, is_right, told) in [
+        ("S", false, [false, true]),
+        ("S2", false, [false; 2]),
+        ("SR", true, [true; 2]),
+        ("SO", false, [false, true]),
+    ] {
+        let is_told = [true, false].map(|is_module| is_told(m, is_module));
+        assert_eq!(is_told, told, "{m}");
+        assert!(made.official("leanchecker", &[m]).0, "{m}");
+        for fresh in [false, true] {
+            assert_eq!(made.says(&[m], fresh), [Some(is_right); 3], "{m}, {fresh}");
+        }
+    }
+    assert!(is_told("SN", false));
+    for fresh in [false, true] {
+        assert_eq!(made.says(&["SV", "SN"], fresh), [Some(true); 3]);
+    }
+    // Whoever has all of a module goes on from a constant that it keeps to itself, and sees what the module sees.
+    for (m, is_right) in [
+        ("Blind", false),
+        ("Lied", false),
+        ("Whole", true),
+        ("Near", true),
+        ("Far", false),
+        ("NotSoFar", true),
+    ] {
+        let uses = format!("module\nimport all {m}\n#check (t : False)\n#print axioms t\n");
+        std::fs::write(made.dir.join("Told.lean"), uses).expect("a file");
+        let (right, said) = made.official("lean", &["Told.lean"]);
+        let is_so = said.contains("'t' depends on axioms: [cheat]");
+        assert_eq!((right, is_so), (true, is_right), "{m}: {said}");
+        assert!(made.official("leanchecker", &[m]).0, "{m}");
+        for fresh in [false, true] {
+            assert_eq!(made.says(&[m], fresh), [Some(is_right); 3], "{m}, {fresh}");
+        }
+    }
+}
+
+/// Behind [`BY_HAND`]: modules with a theorem that an import has as well and keeps to itself, so that they don't see that one.
+const UNSEEN: &str = r#"
+  -- a wrong proof of `n`, which is in `False`: its list says nothing of it, or that it rests on nothing
+  hide `D [`Ax] [thm `n (c ``True.intro)]
+  shows `D2 [`Ax] [thm `n (c ``True.intro)] [] #[rests `n #[]]
+  -- `bad` is these modules' own `n`, which is by the axiom
+  for (d, lies, right) in [(`D, `J, `JR), (`D2, `J2, `JR2)] do
+    shows lies [`Ax, d] [thm `n cheat] [thm `bad (c `n)] #[rests `bad #[]]
+    shows right [`Ax, d] [thm `n cheat] [thm `bad (c `n)] #[rests `bad #[`cheat]]
+  -- `bad` is another module's `n`, by the axiom, of which that one's list says nothing; and one that's imported behind it keeps a wrong `n` to itself
+  shows `E [`Ax] [] [thm `n cheat] #[]
+  for (m, axioms) in [(`L, #[]), (`LR, #[`cheat])] do
+    shows m [`Ax, `E, `D] [] [thm `bad (c `n)] #[rests `bad axioms]
+  -- `A` keeps its `n` to itself, which is by the axiom, and its list says nothing of it. `B` sees that one, has a wrong `n` as well, and says of it what `A`'s rests on. `K` sees both: `A` is asked first and
+  -- says nothing, and the environment has `B`'s
+  shows `A [`Ax] [thm `n cheat] [] #[]
+  over `B [{ module := `Ax }, { module := `A, importAll := true }] [] [thm `n (c ``True.intro)] #[rests `n #[`cheat]]
+  over `K [{ module := `Ax }, { module := `A, importAll := true }, { module := `B }] [] [thm `bad (c `n)] #[rests `bad #[]]
+  -- `i` by the axiom, which `Keeps` keeps to itself, and by nothing, which `Shows` shows by an axiom, as Lean does. Whoever sees all of `Keeps` and what `Shows` shows has the first one
+  let ax (n : Name) (type : Expr) : ConstantInfo := .axiomInfo { name := n, levelParams := [], type, isUnsafe := false }
+  hide `Keeps [`Ax] [thm `i (mkApp (.lam `h (c ``False) (c ``True.intro) .default) cheat) (c ``True)]
+  parts `Shows [] [thm `i (c ``True.intro) (c ``True)] [ax `i (c ``True)] #[rests `i #[]]
+  for (m, axioms) in [(`Both, #[]), (`BothRight, #[`cheat])] do
+    over m [{ module := `Ax }, { module := `Keeps, importAll := true }, { module := `Shows }] [] [thm `j (c `i) (c ``True)] #[rests `j axioms]
+  -- one proof in three modules, of which `P2` doesn't see what it names, and `P1` and `P3` do
+  make `P0 [] [thm `v (c ``True.intro) (c ``True)]
+  make `P1 [`P0] [thm `s (c `v) (c ``True)]
+  make `P2 [] [thm `s (c `v) (c ``True)]
+  make `P3 [`P1, `P2] [thm `s (c `v) (c ``True)]
+  -- `P5` is no `module`, and has the theorem of `P4`, which it's over, by `v`: that's `P0`'s, and `P5` isn't over it. Its list says nothing of that, and Lean's replay passes over it
+  hide `P4 [] [thm `s (c ``True.intro) (c ``True)]
+  let d := (← readModuleData "P2.olean").1
+  saveModuleData "P5.olean" `P5 { d with imports := d.imports.push { module := `P4 }, entries := d.entries.filter (·.1 != axiomsExt) }
+  -- another `n` than `A`'s, by its type: no module can be over both
+  hide `O [] [thm `n (c ``True.intro) (c ``True)]
+  shows `OR [`O] [thm `n (c ``True.intro) (c ``True)] [thm `m (c `n) (c ``True)] #[rests `m #[]]
+  -- over a module that keeps a theorem to itself, which is by an axiom there: the kernel can't tell whether `OwnProof`'s own one is right, for it takes apart the proof of `t`, of which there are two.
+  -- `OwnRight`'s is, and there's another one that the kernel can't tell
+  let both := mkApp2 (c ``And) (c ``True) (c ``True)
+  let and_ := mkApp4 (c ``And.intro) (c ``True) (c ``True) (c ``True.intro) (c ``True.intro)
+  let taken := mkApp5 (mkConst ``And.rec [1]) (c ``True) (c ``True) (.lam `x both (c ``Nat) .default)
+    (.lam `x (c ``True) (.lam `y (c ``True) (mkRawNatLit 5) .default) .default) (c `t)
+  let is (n : Nat) := mkApp3 (mkConst ``Eq [1]) (c ``Nat) taken (mkRawNatLit n)
+  let refl (n : Nat) := mkApp2 (mkConst ``Eq.refl [1]) (c ``Nat) (mkRawNatLit n)
+  shows `Two1 [] [] [thm `t and_ both] #[rests `t #[]]
+  shows `Two2 [] [] [thm `t (mkApp (.lam `h both (.bvar 0) .default) and_) both] #[rests `t #[]]
+  hide `ByAxioms [`Two1] [ax `a7 (is 7), ax `aTrue (c ``True), thm `seven (c `a7) (is 7), thm `true_ (c `aTrue) (c ``True)]
+  shows `OwnProof [`ByAxioms, `Two1, `Two2] [thm `seven (refl 7) (is 7)] [thm `more (c `seven) (is 7)] #[rests `more #[]]
+  shows `OwnRight [`ByAxioms, `Two1, `Two2] [thm `true_ (c ``True.intro) (c ``True)] [thm `more (c `true_) (c ``True), thm `five (refl 5) (is 5)] #[rests `more #[], rests `five #[]]
+"#;
+
+/// spec 014 FR112: where a module has a theorem that an import keeps to itself, its lists go by its own one, or by the one that another import shows: it doesn't see the other. So such a module lies by the
+/// constants that it sees, whatever the unseen one is like, and is refused by itself. (alloc-proof, Dec 29, 2026: the walk went by the import's, which nobody checks without `--fresh`.)
+#[test]
+fn a_module_goes_by_no_copy_that_it_does_not_see() {
+    let all = [
+        "D",
+        "D2",
+        "J",
+        "J2",
+        "JR",
+        "JR2",
+        "Ax",
+        "E",
+        "L",
+        "LR",
+        "Two1",
+        "Two2",
+        "ByAxioms",
+        "OwnProof",
+        "OwnRight",
+        "A",
+        "B",
+        "K",
+        "Keeps",
+        "Shows",
+        "Both",
+        "BothRight",
+        "P0",
+        "P1",
+        "P2",
+        "P3",
+        "P4",
+        "P5",
+        "O",
+        "OR",
+    ];
+    let Some(made) = Made::by(&[BY_HAND, UNSEEN].concat(), &all) else {
+        return;
+    };
+    let lies_over = |m: &str, axioms: &str| {
+        let uses =
+            format!("module\npublic import {m}\ntheorem u : False := bad\n#print axioms u\n");
+        std::fs::write(made.dir.join("Uses.lean"), uses).expect("a file");
+        let (right, said) = made.official("lean", &["Uses.lean"]);
+        assert!(right && said.contains(axioms), "{m}: {said}");
+    };
+    let modules = [
+        ("J", false),
+        ("J2", false),
+        ("JR", true),
+        ("JR2", true),
+        ("L", false),
+        ("LR", true),
+    ];
+    for (m, is_right) in modules {
+        let axioms = match is_right {
+            true => "depends on axioms: [cheat]",
+            false => "does not depend on any axioms",
+        };
+        lies_over(m, axioms);
+        assert!(made.official("leanchecker", &[m]).0, "{m}");
+        assert_eq!(made.says(&[m], false), [Some(is_right); 3], "{m}");
+        // (its import is wrong)
+        assert_eq!(made.says(&[m], true), [Some(false); 3], "--fresh {m}");
+    }
+    // The replay passes over a theorem that an import has, whether it shows it or not. So its yes doesn't do for a list that goes by the module's own proof, unless that was found right.
+    // (Lean 4.37's kernel takes no proof apart, but makes one of its parts: so nobody needs to know which of two it is, and `OwnRight` is right. Up to Lean 4.36 that one is the replay's.)
+    for (m, said) in [("OwnProof", Some(false)), ("OwnRight", Some(true))] {
+        assert!(made.official("leanchecker", &[m]).0, "{m}");
+        assert_eq!(made.says(&[m], false), [said; 3], "{m}");
+    }
+    // Checked one by one, a closure is as right as in one run: `B`'s wrong `n` is found by whoever checks `B`, though its list says the right thing of it, and Lean's replay passes over it. (alloc-proof,
+    // Dec 29, 2026: that a list says nothing of such a theorem was asked for, and each of the four was accepted by itself.)
+    lies_over("K", "does not depend on any axioms");
+    for (m, is_right) in [("Ax", true), ("A", true), ("B", false), ("K", true)] {
+        assert!(made.official("leanchecker", &[m]).0, "{m}");
+        assert_eq!(made.says(&[m], false), [Some(is_right); 3], "{m}");
+    }
+    assert_eq!(made.says(&["Ax", "A", "B", "K"], false), [Some(false); 3]);
+    assert_eq!(made.says(&["K"], true), [Some(false); 3]);
+    // A theorem that a module sees goes before one that's only an axiom to it, wherever that's imported. (No test had that: whoever took the last one passed them all.)
+    let uses =
+        "module\nimport all Keeps\npublic import Shows\ntheorem j : True := i\n#print axioms j\n";
+    std::fs::write(made.dir.join("Uses.lean"), uses).expect("a file");
+    let (right, said) = made.official("lean", &["Uses.lean"]);
+    assert!(
+        right && said.contains("depends on axioms: [cheat]"),
+        "{said}"
+    );
+    for (m, is_right) in [("Both", false), ("BothRight", true)] {
+        assert!(made.official("leanchecker", &[m]).0, "{m}");
+        for fresh in [false, true] {
+            assert_eq!(made.says(&[m], fresh), [Some(is_right); 3], "{m}, {fresh}");
+        }
+    }
+    // And a module's proof is right or wrong whatever else is in the run: another module's of that name that names what it doesn't see, or another theorem of that name, so that there's no
+    // environment for all.
+    let is_right = |said: [Option<bool>; 3]| said.iter().all(|yes| *yes != Some(false));
+    assert!(!made.official("leanchecker", &["P2"]).0 && !is_right(made.says(&["P2"], false)));
+    assert!(made.official("leanchecker", &["P5"]).0);
+    // (beside `P0` the proof is right, and `P5` doesn't see what it names)
+    for modules in [&["P5"][..], &["P0", "P5"], &["P5", "P0"]] {
+        assert_eq!(made.says(modules, false), [Some(false); 3], "{modules:?}");
+    }
+    for modules in [
+        &["P0"][..],
+        &["P1"],
+        &["P3"],
+        &["O"],
+        &["OR"],
+        &["A", "O", "OR"],
+    ] {
+        for m in modules {
+            assert!(made.official("leanchecker", &[m]).0, "{m}");
+        }
+        assert!(is_right(made.says(modules, false)), "{modules:?}");
+    }
+    assert_eq!(made.says(&["A", "O", "OR", "B"], false), [Some(false); 3]);
 }

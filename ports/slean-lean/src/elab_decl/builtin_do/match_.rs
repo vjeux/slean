@@ -1016,7 +1016,7 @@ pub fn expand_to_term_match(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) 
     if dependent {
         let (rt, dbrt) = (dec.result_type().clone(), do_block_result_type.clone());
         let complex = dm::with_new_mctx_depth(m, false, |m| {
-            Ok(!crate::meta::basic_misc::exports::is_def_eq_guarded(
+            Ok(!crate::meta::meta_basic::is_expr_def_eq_guarded(
                 dm::meta(m),
                 rt,
                 dbrt,

@@ -297,7 +297,8 @@ pub mod entries {
     /// `declLt a b`: `Name.quickLt` on the declaration names.
     #[lean_obj::lean_export(
         "_private.Lean.Compiler.LCNF.SpecInfo.0.Lean.Compiler.LCNF.declLt",
-        boxed
+        boxed,
+        answers
     )]
     pub fn decl_lt(a: &SpecEntry, b: &SpecEntry) -> bool {
         slean_rt::containers::name::quick_cmp(a.decl_name(), b.decl_name())

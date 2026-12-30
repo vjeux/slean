@@ -1682,9 +1682,9 @@ pub fn elab_vcgen(
             None => core,
         };
         let goal = crate::tactic::elab::tactic::basic::get_main_goal(t)?;
-        let params = crate::grind::main_driver::exports::mk_default_params(
+        let params = crate::grind::main_driver::mk_default_params(
             t.inner_mut().inner_mut(),
-            grind_config_no_clean(),
+            &grind_config_no_clean(),
         )?;
         let k = lean_obj::closure::Closure::monadic_over::<lean_types::monad::GrindTacticFamily, _>(
             step,

@@ -21,3 +21,4 @@ import Own.LoopProg
 import Own.Once
 import Own.InlineOk
 import Own.Chain
+import Own.TakeOk

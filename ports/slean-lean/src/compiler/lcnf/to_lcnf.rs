@@ -376,8 +376,7 @@ pub fn is_type_former_type(m: &mut ToLcnfM<'_>, ty: Expr) -> Res<bool> {
     }
     let t = ty.clone();
     let b: lean_types::Boxed<bool> = lift_meta(m, move |meta| {
-        crate::meta::infer_type::exports::is_type_former_type(meta, t.clone())
-            .map(lean_types::Boxed::new)
+        crate::meta::infer_type::is_type_former_type(meta, &t).map(lean_types::Boxed::new)
     })?;
     let cached = b.clone();
     m.state()
@@ -757,11 +756,9 @@ pub fn mk_proof_over_app_go(
             }
             ExprView::Mdata { expr, .. } => expr.clone(),
             _ => {
-                return ::lean_obj::retype_result(
-                    crate::meta::infer_type::exports::throw_function_expected_obj(
-                        m,
-                        crate::data::vocab::expr2::beta(e, LArray::from_vec(vars)),
-                    ),
+                return crate::meta::infer_type::throw_function_expected(
+                    m,
+                    &crate::data::vocab::expr2::beta(e, LArray::from_vec(vars)),
                 );
             }
         };
@@ -1256,8 +1253,7 @@ pub fn visit_cases(
     }
     let iv = ind_val.clone();
     let is_pred: lean_types::Boxed<bool> = lift_meta(m, move |meta| {
-        crate::meta::basic_misc::exports::is_inductive_predicate_val(meta, iv.clone())
-            .map(lean_types::Boxed::new)
+        crate::meta::basic_misc::is_inductive_predicate_val(meta, &iv).map(lean_types::Boxed::new)
     })?;
     let discr_e = at(&args, idx(cases_info.discr_pos()));
     if is_pred.get() {

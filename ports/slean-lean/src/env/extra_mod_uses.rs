@@ -161,7 +161,7 @@ pub fn record_extra_mod_use_core_in(
         false => use_key(&ext, &entry),
     };
     if let Some((ext_fp, use_fp)) = key {
-        slean_record::record_ext_key(ext_fp, use_fp);
+        slean_record::record_own_ext_key(ext_fp, use_fp);
     }
     let read_state = || simple_state_local(&ext, &env, EMPTY_SET.get().clone());
     let state = if key.is_some() {
@@ -247,10 +247,65 @@ fn use_key(ext: &Obj, entry: &ExtraModUse) -> Option<(slean_record::Fp, slean_re
     use lean_types::lean::environment::PersistentEnvExtensionApi;
     let pext = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext);
     let ext_fp = crate::env::environment::ext_key(pext.to_env_extension());
-    let use_fp = lean_obj::graph::Walk::new(1_000)
+    Some((ext_fp, key_of(entry.as_obj())?))
+}
+
+/// What a use is known by in the records.
+fn key_of(entry: &Obj) -> Option<slean_record::Fp> {
+    lean_obj::graph::Walk::new(1_000)
         .in_memory()
-        .fingerprint(entry.as_obj())?;
-    Some((ext_fp, use_fp))
+        .fingerprint(entry)
+}
+
+/// The uses in `state`, one of `extraModUses`' states, the newest first.
+fn uses_in(state: &Obj) -> lean_types::List<Obj> {
+    use lean_types::lean::environment::{
+        PersistentEnvExtensionState, PersistentEnvExtensionStateApi as _,
+    };
+    let state = PersistentEnvExtensionState::<Obj, Obj>::cast_ref(state).state();
+    lean_types::Prod::<lean_types::List<Obj>, Obj>::cast_ref(state)
+        .fst()
+        .clone()
+}
+
+/// The uses that `new`, one of these states, has and `old` before it hadn't, by their keys (`None` for one without).
+fn noted_since(old: &Obj, new: &Obj) -> Vec<Option<slean_record::Fp>> {
+    let (old, new) = (uses_in(old), uses_in(new));
+    let more = new.iter().count().saturating_sub(old.iter().count());
+    new.iter().take(more).map(key_of).collect()
+}
+
+/// Something was worked out for a constant, or aside, which noted the uses that `new` has and `old` hadn't. The extension's `replay?` asks the kernel's list for each of
+/// them, and adds those that it has already once more. (The other extensions' `replay?`s add the ones that aren't there.)
+pub(crate) fn asks_who_noted(ext_fp: slean_record::Fp, old: &Obj, new: &Obj) {
+    for key in noted_since(old, new) {
+        match key {
+            Some(key) => slean_record::record_ext_key(ext_fp, key),
+            None => slean_record::record_ext(ext_fp),
+        }
+    }
+}
+
+/// Whether the use `key` is in the kernel's list in either run, since a command between the edited ones, which left `edited`, and the one that finds `here` noted it. That command
+/// doesn't in one of the runs if the file's branch has the use from the edited commands there: those are `own`, `None` where they aren't known.
+pub(crate) fn noted_between(
+    edited: &Obj,
+    here: &Obj,
+    key: slean_record::Fp,
+    own: &Option<std::collections::HashSet<slean_record::Fp>>,
+) -> bool {
+    own.as_ref().is_some_and(|own| !own.contains(&key))
+        && noted_since(edited, here).contains(&Some(key))
+}
+
+/// The uses that one of the states `a` and `b` has alone, by their keys. `None` where one has no key.
+pub(crate) fn in_one_alone(
+    a: &Obj,
+    b: &Obj,
+) -> Option<std::collections::HashSet<slean_record::Fp>> {
+    type Keys = std::collections::HashSet<slean_record::Fp>;
+    let keys = |s: &Obj| uses_in(s).iter().map(key_of).collect::<Option<Keys>>();
+    Some(&keys(a)? ^ &keys(b)?)
 }
 
 /// `recordExtraModUseFromDecl declName isMeta`: the module the declaration is imported from
@@ -271,15 +326,7 @@ pub fn record_extra_mod_use_from_decl_in(
     is_meta: bool,
 ) -> CoreResult<()> {
     let env = m.host_env();
-    let header = crate::env::environment::header(&env);
-    let modules = header.modules().clone();
-    let Some(idx) = crate::env::environment::get_module_idx_for_q(&env, decl_name)
-        .get()
-        .cloned()
-    else {
-        return Ok(());
-    };
-    let Some(module) = idx.to_u64().and_then(|i| modules.get(i as usize).cloned()) else {
+    let Some((module, others)) = modules_of(&env, decl_name) else {
         return Ok(());
     };
     // `meta` declarations need no `meta` import
@@ -288,19 +335,32 @@ pub fn record_extra_mod_use_from_decl_in(
             m.host_env(),
             decl_name.clone(),
         );
-    record_extra_mod_use_core_in(m, module.to_import().module().clone(), is_meta, decl_name)?;
+    record_extra_mod_use_core_in(m, module, is_meta, decl_name)?;
+    for module in others {
+        record_extra_mod_use_core_in(m, module, false, decl_name)?;
+    }
+    Ok(())
+}
+
+/// The modules of which a use of the declaration `decl_name` is one, if it's imported: its own, and those of its indirect uses.
+fn modules_of(env: &LeanEnvironment, decl_name: &Name) -> Option<(Name, Vec<Name>)> {
     use slean_rt::containers::HashMapExt;
     type Indirect = lean_types::lean_std::data::hash_map::basic::HashMap<Name, LArray<Nat>>;
+    let header = crate::env::environment::header(env);
+    let modules = header.modules();
+    let idx = crate::env::environment::get_module_idx_for_q(env, decl_name);
+    let idx = idx.get()?.to_u64()?;
+    let module = modules.get(idx as usize)?.to_import().module().clone();
     let indirect = Indirect::from_obj(simple_state_local(
         crate::lean_globals::lean::extra_mod_uses::INDIRECT_MOD_USE_EXT.get(),
-        &env,
+        env,
         EMPTY_MAP.get().clone(),
     ));
-    let idxs: LArray<Nat> = indirect.get(decl_name).cloned().unwrap_or_else(LArray::new);
-    for i in idxs.iter() {
+    let others = indirect.get(decl_name).into_iter().flat_map(LArray::iter);
+    let others = others.map(|i| {
         // `env.header.modules[modIdx]!.module`
         let m_idx = i.to_u64().map_or(usize::MAX, |i| i as usize);
-        let module = match modules.get(m_idx) {
+        match modules.get(m_idx) {
             Some(e) => e.to_import().module().clone(),
             None => {
                 let d = lean_types::init::prelude::Inhabited::<
@@ -319,10 +379,79 @@ pub fn record_extra_mod_use_from_decl_in(
                 .module()
                 .clone()
             }
+        }
+    });
+    Some((module, others.collect()))
+}
+
+/// [`record_extra_mod_use_from_decl`] of each of `used` that `decl` says is the use of a declaration, not `meta`: a map's keys with their numbers, in its order.
+///
+/// spec 043 FR38: that order goes by the hashes of the keys, and some can be variables, whose names have other ones below an edit. The modules that these are
+/// the first uses of are written down in that order. So it shows where the others would come in another one for those variables.
+pub fn record_uses_of_a_map(
+    m: &mut crate::meta::basic::MetaM<'_>,
+    used: Vec<(Obj, Nat)>,
+    decl: impl Fn(&mut crate::core::rt::core_m::CoreM<'_>, &Obj) -> CoreResult<Option<Name>>,
+) -> CoreResult<()> {
+    use lean_types::lean::meta::tactic::simp::simp_theorems::Origin;
+    use slean_rt::containers::Key as _;
+    let mut decls: Vec<Name> = Vec::new();
+    // (of each key, the place of its declaration among these)
+    let mut places: Vec<Option<usize>> = Vec::new();
+    for (key, _) in &used {
+        let decl = decl(m.inner_mut(), key)?;
+        places.push(decl.as_ref().map(|_| decls.len()));
+        decls.extend(decl);
+    }
+    if let Some(first) = slean_base::numbers::from().filter(|_| decls.len() > 1) {
+        let keys = used.iter().zip(&places);
+        let (own, known): (Vec<_>, Vec<_>) =
+            keys.partition(|((key, _), _)| lean_obj::numbers::has_number(key, first));
+        let env = m.inner().with_state(|s| s.env().clone());
+        let its = |place: &Option<usize>, uses: &[Vec<u64>]| {
+            place.map_or_else(Vec::new, |i| uses[i].clone())
         };
-        record_extra_mod_use_core_in(m, module, false, decl_name)?;
+        let shows = !own.is_empty() && {
+            let uses = first_uses(&env, &decls);
+            let of = |((key, came), place): (&(Obj, Nat), &Option<usize>)| {
+                let hash = Origin::cast_ref(key).key_hash();
+                Some((hash, came.to_u64()?, its(place, &uses)))
+            };
+            let items: Option<Vec<(u64, u64, Vec<u64>)>> = known.into_iter().map(of).collect();
+            items.is_none_or(|items| {
+                use slean_rt::containers::phash_map::raw::order_whatever_else;
+                order_whatever_else(&items, own.len()).is_none()
+            })
+        };
+        if shows {
+            slean_base::numbers::shows();
+        }
+    }
+    for decl in &decls {
+        record_extra_mod_use_from_decl(m, decl, false)?;
     }
     Ok(())
+}
+
+/// The modules, by their names' hashes, of which `decls`, each noted by [`record_extra_mod_use_from_decl`] as a use that isn't `meta`, would be the first uses
+/// in `env`.
+fn first_uses(env: &LeanEnvironment, decls: &[Name]) -> Vec<Vec<u64>> {
+    use slean_rt::containers::PersistentHashSetExt as _;
+    type Uses = lean_types::lean::data::persistent_hash_set::PersistentHashSet<ExtraModUse>;
+    // (who notes them reads this, use by use)
+    slean_record::unrecorded(|| {
+        let ext = crate::lean_globals::lean::extra_mod_uses::EXTRA_MOD_USES.get();
+        let noted = Uses::from_obj(simple_state_local(ext, env, EMPTY_SET.get().clone()));
+        let is_new = |module: &Name| {
+            !noted.contains(&ExtraModUse::mk(module.clone(), env.is_exporting(), false))
+        };
+        let of = |decl: &Name| {
+            let all = modules_of(env, decl).into_iter();
+            let all = all.flat_map(|(own, others)| std::iter::once(own).chain(others));
+            all.filter(is_new).map(|module| module.hash()).collect()
+        };
+        decls.iter().map(of).collect()
+    })
 }
 
 // The dictionary-passing entry points: `variable [Monad m] [MonadEnv m] [MonadTrace m]

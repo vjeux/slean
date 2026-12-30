@@ -3,6 +3,7 @@
 
 use crate::containers::hash_map::raw_ops;
 use crate::containers::key::Key;
+use crate::containers::walked::Walk;
 use lean_obj::Obj;
 use lean_types::lean_std::data::hash_set::basic::HashSet;
 
@@ -28,6 +29,8 @@ pub trait HashSetExt<K: Key>: Sized {
     fn erase(self, k: &K) -> Self;
     /// `s.fold f init`: buckets in order, each from its head.
     fn fold<A>(&self, init: A, f: impl FnMut(A, &K) -> A) -> A;
+    /// The same, where what comes of it is the same in any order: a `// order: …` comment says why (spec 043 FR38).
+    fn fold_in_any_order<A>(&self, init: A, f: impl FnMut(A, &K) -> A) -> A;
 }
 
 impl<K: Key> HashSetExt<K> for HashSet<K> {
@@ -61,5 +64,10 @@ impl<K: Key> HashSetExt<K> for HashSet<K> {
     #[inline]
     fn fold<A>(&self, init: A, mut f: impl FnMut(A, &K) -> A) -> A {
         raw_ops::fold_obj::<K, Obj, A>(self.obj(), init, |acc, k, _| f(acc, k))
+    }
+    #[inline]
+    fn fold_in_any_order<A>(&self, init: A, mut f: impl FnMut(A, &K) -> A) -> A {
+        let walk = Walk::begins_in_any_order();
+        raw_ops::fold_walk::<K, Obj, A>(self.obj(), walk, init, |acc, k, _| f(acc, k))
     }
 }

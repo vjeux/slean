@@ -340,7 +340,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             _ => Of::Parsers,
         };
         let out = out.ok_or_else(|| format!("{} needs --out <file.rs>", of.option()))?;
-        let made = make(&lib, of, &module, &out)?;
+        let out = std::path::absolute(&out).map_err(|e| format!("{}: {e}", out.display()))?;
+        let made = make_all(&lib, &[(out.clone(), of, module.clone())]).pop();
+        let made = made.expect("the one that was asked for")?;
         write(&out, &made.text)?;
         eprintln!(
             "grammar-gen: {module} -> {}; left out: {:?}",
@@ -604,12 +606,118 @@ fn generated(root: &Path) -> Result<Vec<(PathBuf, Of, String)>, String> {
     Ok(files)
 }
 
+/// `files` as they're made, each without the functions that nothing reaches.
 fn make_all(lib: &Path, files: &[(PathBuf, Of, String)]) -> Vec<Result<Made, String>> {
     use rayon::prelude::*;
     let made = files
         .par_iter()
         .map(|(file, of, module)| make(lib, *of, module, file));
-    made.collect()
+    let mut made: Vec<Result<Made, String>> = made.collect();
+    let mut others = Vec::new();
+    crate::util::walk_crates(&crate::util::repo_root(), &mut others);
+    others.retain(|other| !files.iter().any(|(file, ..)| file == other));
+    let of_file = |file: &PathBuf| names_used(&std::fs::read_to_string(file).unwrap_or_default());
+    let by_hand: BTreeSet<String> = others.par_iter().flat_map_iter(of_file).collect();
+    leave_out_idle(&mut made.iter_mut().flatten().collect::<Vec<_>>(), &by_hand);
+    made
+}
+
+/// Takes out of the files `made` each function that nothing reaches: it has no attribute, by which Lean's code or a registry finds one, and its name stands neither
+/// among `by_hand`, the names in all other files, nor in a function here that stays. (There were 29, with 146 lines, on Dec 29, 2026.) Whoever needs one writes its
+/// call and makes the files again.
+fn leave_out_idle(made: &mut [&mut Made], by_hand: &BTreeSet<String>) {
+    loop {
+        let here: Vec<BTreeSet<String>> = made.iter().map(|m| names_used(&m.text)).collect();
+        let reached =
+            |name: &String| by_hand.contains(name) || here.iter().any(|h| h.contains(name));
+        let mut gone = false;
+        for m in made.iter_mut() {
+            let idle: Vec<Function> = functions(&m.text)
+                .into_iter()
+                .filter(|f| !f.has_attribute && !reached(&f.name))
+                .collect();
+            if idle.is_empty() {
+                continue;
+            }
+            gone = true;
+            let stays = |line: usize| !idle.iter().any(|f| f.lines.contains(&line));
+            let lines = m.text.lines().enumerate();
+            let text = lines
+                .filter(|(i, _)| stays(i + 1))
+                .map(|(_, l)| format!("{l}\n"));
+            m.text = text.collect();
+            m.ports
+                .retain(|(_, rust)| !idle.iter().any(|f| f.name == *rust));
+        }
+        if !gone {
+            return;
+        }
+    }
+}
+
+/// A function of a generated file.
+struct Function {
+    name: String,
+    /// Whether it has an attribute beside its documentation.
+    has_attribute: bool,
+    /// Its lines with what stands above it, counted from 1.
+    lines: std::ops::RangeInclusive<usize>,
+}
+
+/// The functions in the generated file `text`, each an item of a macro's invocation.
+fn functions(text: &str) -> Vec<Function> {
+    use proc_macro2::{Delimiter, TokenTree};
+    let mut found = Vec::new();
+    let mut open: Vec<Vec<TokenTree>> = Vec::new();
+    open.extend(
+        text.parse()
+            .ok()
+            .map(|code: proc_macro2::TokenStream| code.into_iter().collect()),
+    );
+    while let Some(trees) = open.pop() {
+        // (what stands above a function begins behind the braces or the semicolon before it)
+        let mut from = 0;
+        for (i, tree) in trees.iter().enumerate() {
+            match tree {
+                TokenTree::Punct(p) if p.as_char() == ';' => from = i + 1,
+                TokenTree::Group(g) if g.delimiter() == Delimiter::Brace => {
+                    let item = &trees[from..i];
+                    let is_fn = |t: &TokenTree| matches!(t, TokenTree::Ident(w) if *w == "fn");
+                    match item.iter().position(is_fn).and_then(|at| item.get(at + 1)) {
+                        Some(name) => {
+                            let above = item.iter().take_while(|t| !is_fn(t));
+                            let attribute = |t: &TokenTree| match t {
+                                TokenTree::Group(a) if a.delimiter() == Delimiter::Bracket => {
+                                    !a.stream().to_string().starts_with("doc")
+                                }
+                                _ => false,
+                            };
+                            found.push(Function {
+                                name: name.to_string(),
+                                has_attribute: above.clone().any(attribute),
+                                lines: item[0].span().start().line..=g.span_close().end().line,
+                            });
+                        }
+                        None => open.push(g.stream().into_iter().collect()),
+                    }
+                    from = i + 1;
+                }
+                _ => {}
+            }
+        }
+    }
+    found
+}
+
+/// The names that stand in the code `text`, but for those of the functions that it has.
+fn names_used(text: &str) -> BTreeSet<String> {
+    let mut all = Vec::new();
+    if let Ok(code) = text.parse() {
+        leaves(code, &mut all);
+    }
+    let names = all.windows(2).filter(|t| t[0].1 != "fn").map(|t| &t[1].1);
+    let is_name = |n: &&String| n.starts_with(|c: char| c.is_alphabetic() || c == '_');
+    names.filter(is_name).cloned().collect()
 }
 
 fn write(file: &Path, text: &str) -> Result<(), String> {
@@ -2132,6 +2240,43 @@ mod tests {
         let more = format!("{is}pub mod by_hand {{\n    pub static MINE: u8 = 1;\n}}\n");
         assert_eq!(gone(&more, made), ["mod by_hand", "static MINE"]);
         assert!(gone(is, made).is_empty());
+    }
+
+    /// spec 023 FR62: a function that nothing reaches isn't written, and neither is what only such a one calls. What has an attribute stays, and so does what a file
+    /// calls that's written by hand, or another generated one.
+    #[test]
+    fn a_function_that_nothing_reaches_is_left_out() {
+        let made = |text: &str, ports: &[&str]| Made {
+            text: text.into(),
+            left_out: Vec::new(),
+            ports: ports
+                .iter()
+                .map(|p| (p.to_uppercase(), p.to_string()))
+                .collect(),
+        };
+        let mut one = made(
+            "use a::b;\n\npp_fns! {\n/// `A.found`\n#[reg(\"A.found\")]\npub fn found(m: &mut M) { near(m); { away(m) } }\n\n\
+             /// `A.idle`\npub fn idle(m: &mut M) { only(m) }\n\n/// `A.near`\npub fn near(m: &mut M) { m.go() }\n\n\
+             /// `A.only`\npub fn only(\n    m: &mut M,\n) { m.go() }\n\n/// `A.hand`\npub fn hand(m: &mut M) { m.go() }\n}\n\npp_names! { N \"idle\" }\n",
+            &["found", "idle", "near", "only", "hand"],
+        );
+        let mut two = made(
+            "/// `B.away`\npub fn away(m: &mut M) { m.go() }\n",
+            &["away"],
+        );
+        let whole = two.text.clone();
+        leave_out_idle(
+            &mut [&mut one, &mut two],
+            &names_used("fn main() { x::hand(m) }"),
+        );
+        assert_eq!(
+            one.text,
+            "use a::b;\n\npp_fns! {\n/// `A.found`\n#[reg(\"A.found\")]\npub fn found(m: &mut M) { near(m); { away(m) } }\n\n\
+             \n/// `A.near`\npub fn near(m: &mut M) { m.go() }\n\n\n/// `A.hand`\npub fn hand(m: &mut M) { m.go() }\n}\n\npp_names! { N \"idle\" }\n"
+        );
+        assert_eq!(two.text, whole);
+        let ports: Vec<&str> = one.ports.iter().map(|(_, rust)| rust.as_str()).collect();
+        assert_eq!(ports, ["found", "near", "hand"]);
     }
 
     /// spec 023 FR62: a generated file says in its first lines what makes it, over the end of a line as well. What a

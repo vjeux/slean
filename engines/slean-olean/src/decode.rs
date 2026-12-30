@@ -573,7 +573,7 @@ impl<'a, S: TermSink> Decoder<'a, S> {
 
     /// The constants the expression at `p` refers to, as `slean_term::names_in` finds them in a decoded
     /// term (a projection's structure included), without decoding the expression: only the
-    /// names of its constants (`visited`: a scratch set of objects).
+    /// names of its constants (`visited`: a scratch set of objects). In the order of `slean_term::used_constants`, and as often as different objects say one.
     pub fn const_refs(
         &mut self,
         p: Ptr,
@@ -602,7 +602,7 @@ impl<'a, S: TermSink> Decoder<'a, S> {
                         tag::EXPR_MDATA => &[1],
                         _ => &[],
                     };
-                    for &i in kids {
+                    for &i in kids.iter().rev() {
                         let c = o.field(i)?;
                         check_child(q, c)?;
                         todo.push(c);

@@ -6,8 +6,8 @@ use crate::data::vocab::expr_odb::get_arg;
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
 use crate::tactic::calls;
-use crate::tactic::meta::tactic::util::throw_error;
 use crate::tactic::names;
+use crate::tactic::names::dotted;
 use lean_obj::{LArray, LeanStatic, Nat, Obj};
 use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
@@ -30,12 +30,6 @@ static NAME_IFF: LeanStatic<Name> = LeanStatic::new();
 static NAME_EQ_SYMM: LeanStatic<Name> = LeanStatic::new();
 static TRACE_REWRITES: LeanStatic<Name> = LeanStatic::new();
 static TRACE_REWRITES_LEMMAS: LeanStatic<Name> = LeanStatic::new();
-
-fn dotted(parts: &[&str]) -> Name {
-    parts.iter().fold(names::anonymous(), |n, s| {
-        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
-    })
-}
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {
@@ -722,11 +716,6 @@ pub mod exports {
     ) -> Result<(), Exception> {
         crate::tactic::init_ports();
         super::add_suggestion(t, r#ref, &r, check_state_q)
-    }
-
-    #[allow(dead_code)]
-    fn _err(m: &mut MetaM<'_>) -> MetaResult<()> {
-        throw_error(m, calls::string_to_message_data(""))
     }
 }
 

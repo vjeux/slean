@@ -667,88 +667,6 @@ pub fn add_imported_fn(
     ))
 }
 
-/// spec 011 FR31: the import of the scoped extension over `ext` continued from `base`, the state stack
-/// its import of a base's modules gave ([`add_imported_fn`]'s), over the later modules' entries
-/// `as_`: their entries folded onto its state and scoped entries, as the cold import folds them
-/// after the base's: it's known to be a fold (`parallel_import::Step::Fold`: a keyed declarations attribute's). `None` for a
-/// base that is not one import's stack.
-///
-/// The parser extension's is not continued since v4.37, whose imported parsers are compiled at their
-/// first use and hold the environment of their import until then (`mkLazyImportedParser`): a state
-/// that continued a base's would hold the base's environment, and through it that of the base's
-/// own base, for as long as any later import lives.
-pub fn add_imported_continued(
-    ext: &lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj>,
-    base: &Obj,
-    as_: &LArray<LArray<Entry<Obj>>>,
-    ctx: &lean_types::lean::environment::Context,
-) -> Option<Result<Obj, lean_types::init::system::io_error::Error>> {
-    use lean_obj::closure::decode_est_out;
-    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
-    type IoError = lean_types::init::system::io_error::Error;
-    let exts = registered();
-    // (by its index: an extension of another import may have the same name, spec 011 FR30)
-    let index = ext.to_env_extension().idx().to_small()?;
-    let descr = exts
-        .iter()
-        .map(Ext::cast_ref)
-        .find(|e| e.ext().to_env_extension().idx().to_small() == Some(index))?
-        .descr()
-        .clone();
-    let base = Stack::cast_ref(base);
-    let ListView::Cons { head, tail } = base.state_stack().view() else {
-        return None;
-    };
-    if !matches!(tail.view(), ListView::Nil) {
-        return None;
-    }
-    let io = |r: Obj| decode_est_out(r).map_err(IoError::from_obj);
-    let mut s = head.state().clone();
-    let mut scoped = base.scoped_entries().clone();
-    let of_olean = closure(descr.of_o_lean_entry());
-    let r = (|| -> Result<Obj, IoError> {
-        // The later modules' global entries first (the default `importGlobals`: each through
-        // `ofOLeanEntry` and `addImportedEntry`), then their scoped entries on that state, as
-        // `addImportedFn` orders them.
-        for a in as_.iter() {
-            for e in a.iter() {
-                if let EntryView::Global { a0 } = e.view() {
-                    let b = io(of_olean.apply4(
-                        s.clone(),
-                        a0.clone(),
-                        ctx.clone().into_obj(),
-                        Obj::boxed(0),
-                    ))?;
-                    s = closure(descr.add_imported_entry()).apply2(s.clone(), b);
-                }
-            }
-        }
-        for a in as_.iter() {
-            for e in a.iter() {
-                if let EntryView::Scoped { a0: ns, a1 } = e.view() {
-                    let b = io(of_olean.apply4(
-                        s.clone(),
-                        a1.clone(),
-                        ctx.clone().into_obj(),
-                        Obj::boxed(0),
-                    ))?;
-                    scoped = scoped_entries_insert(scoped.clone(), ns.clone(), b);
-                }
-            }
-        }
-        let s = closure(descr.finalize_import()).apply1(s.clone());
-        let state = lean_types::lean::scoped_env_extension::State::mk(
-            s,
-            lean_types::lean_std::data::tree_set::basic::TreeSet::empty(),
-            true,
-            false,
-            LArray::new(),
-        );
-        Ok(Stack::mk(List::cons(state, List::nil()), scoped.clone(), List::nil()).into_obj())
-    })();
-    Some(r)
-}
-
 // ----- Registration: `ScopedEnvExtension.mkInitial`, `registerScopedEnvExtensionUnsafe` -----
 
 type ScopedIoError = lean_types::init::system::io_error::Error;
@@ -967,6 +885,7 @@ pub fn register_simple_scoped_env_extension_with_summaries(
         descr.name().clone(),
         Name::str(Name::anonymous(), LString::new("moduleSummary")),
     );
+    let kept = lean_obj::Shared::new(summary_name.clone());
     let import_globals = with_summaries_import_globals_pap(
         summary_name.clone().into_obj(),
         add_imported,
@@ -975,6 +894,11 @@ pub fn register_simple_scoped_env_extension_with_summaries(
     let ext = Ext::from_obj(register_simple_scoped_env_extension(
         descr.with_import_globals(import_globals.into_obj()),
     )?);
+    // (its function goes by the summaries, too, and by the import's constants)
+    {
+        use crate::env::parallel_import::{Step, note_step};
+        note_step(::lean_obj::retype_ref(ext.ext()), Step::Summed(kept));
+    }
     // The summary extension: its exported entries summarize the scoped extension's global ones.
     let core = lean_types::lean::environment::PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
         summary_name,

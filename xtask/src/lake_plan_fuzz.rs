@@ -14,7 +14,7 @@
 //! print the same: a module the plan answered from a stale record would print another value. Some
 //! changes are followed by a second, unchanged build, held to stock's in the same way.
 
-use crate::lake_plan_check::{Ctx, Run, lake, normalized, settle};
+use crate::lake_plan_check::{Ctx, Run, lake, say_the_same, settle};
 use slean_base::random::Random;
 use slean_oracle::asked::Cases;
 use slean_oracle::toolchain::users_command;
@@ -303,12 +303,14 @@ fn probe(ctx: &Ctx, slean: bool) -> Run {
             out: o.stdout,
             err: o.stderr,
             plan: Vec::new(),
+            stayed: Default::default(),
         },
         Err(e) => Run {
             code: -1,
             out: Vec::new(),
             err: e.to_string().into_bytes(),
             plan: Vec::new(),
+            stayed: Default::default(),
         },
     }
 }
@@ -319,9 +321,7 @@ fn compare(what: &str, ctx: &Ctx, s: &Run, t: &Run) -> Option<String> {
     if s.code != t.code {
         return Some(format!("{what}: exit code {} (stock {})", s.code, t.code));
     }
-    if normalized(&s.out, &ctx.s) != normalized(&t.out, &ctx.t)
-        || normalized(&s.err, &ctx.s) != normalized(&t.err, &ctx.t)
-    {
+    if !say_the_same(ctx, s, t) {
         return Some(format!(
             "{what}: output differs from stock's:\n--- slean\n{}{}--- stock\n{}{}",
             String::from_utf8_lossy(&s.out),

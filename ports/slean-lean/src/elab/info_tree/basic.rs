@@ -6,6 +6,7 @@
 //! Rust `_lam_0` (a Rust closure must not run on a task thread). Stays compiled: the derived
 //! `TypeName LinterInfoGroup` instance.
 
+pub(crate) use crate::core::rt::imports::local_context_empty as empty_lctx;
 use crate::data::data::persistent_array::find_map;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
@@ -90,13 +91,6 @@ pub(crate) fn pa_map<T: Value>(
 }
 
 // ----- Shared helpers -----
-
-/// `LocalContext.empty`, a constant of Lean.LocalContext.
-pub(crate) fn empty_lctx() -> LocalContext {
-    crate::lean_globals::lean::local_context::EMPTY
-        .get()
-        .clone()
-}
 
 /// `p a` for a Lean predicate closure (`α → Bool`): the boxed `Bool` it returns.
 pub(crate) fn apply_bool(p: &Closure, a: Obj) -> bool {
@@ -621,10 +615,13 @@ pub fn info_state_substitute_lazy(
     s: lean_types::lean::elab::info_tree::types::InfoState,
 ) -> lean_types::Task<lean_types::lean::elab::info_tree::types::InfoState> {
     use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _};
-    let tasks: Vec<Obj> = s.lazy_assignment().foldl(Vec::new(), |mut v, _k, t| {
-        v.push(t.clone().into_obj());
-        v
-    });
+    // order: all of them are waited for
+    let tasks: Vec<Obj> = s
+        .lazy_assignment()
+        .foldl_in_any_order(Vec::new(), |mut v, _k, t| {
+            v.push(t.clone().into_obj());
+            v
+        });
     let (enabled, assignment, trees) = (s.enabled(), s.assignment().clone(), s.trees().clone());
     if tasks.is_empty() {
         // No lazy hole: `Task.mapList [] f` spawns `f []`, `{ s with trees := s.trees.map

@@ -89,6 +89,23 @@ def bindParams (p : St) : List Param → List Val → St
   | q :: qs, w :: ws => bindParams (p.bind q.x w) qs ws
   | _, _ => p
 
+/-- `p`, where the object of `x` is whole again, what its fields hold back in them, if `q`, where `x` holds `w`, says that it is. -/
+def wholeOne (p q : St) (x : Nat) (w : Val) : R St :=
+  match w, lookup x p.env with
+  | .ref t, some (.ref s) => if (q.get t).opened then .ok p else close (fuel p) p s
+  | _, _ => .ok p
+
+/-- The same of all these variables. -/
+def wholeAs (p q : St) : List (Nat × Val) → R St
+  | [] => .ok p
+  | (x, w) :: xs => do wholeAs (← wholeOne p q x w) q xs
+
+/-- Whether `q` tells of the state `p`, as it is or with the objects whole that `q` says are. -/
+def tellsOf (q p : St) : Bool :=
+  entails p q (guess p q) || match wholeAs p q q.env with
+    | .ok p => entails p q (guess p q)
+    | .error _ => false
+
 /-- A jump to block `j`: some state of the certificate tells of this one. -/
 def jump (S : List (Nat × St)) (blocks : List Block) (p : St) (j : Nat) (ys : List Arg) : R Unit := do
   match blocks.find? (·.j == j) with
@@ -97,7 +114,7 @@ def jump (S : List (Nat × St)) (blocks : List Block) (p : St) (j : Nat) (ys : L
     let vs ← args p ys
     if b.params.length ≠ ys.length then .error s!"block {j} takes another number of arguments"
     let p' := bindParams p b.params vs
-    if S.any fun (k, q) => k == j && entails p' q (guess p' q) then .ok ()
+    if S.any fun (k, q) => k == j && tellsOf q p' then .ok ()
     else .error s!"no state of the certificate at a jump to block {j}"
 
 /-- Whether nothing but the reference the function holds is known to keep `s` alive. -/

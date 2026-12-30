@@ -7,6 +7,7 @@ use crate::tactic::elab::tactic::conv::basic::{change_lhs, get_lhs};
 use crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax;
 use crate::tactic::meta::tactic::util::throw_tactic_ex;
 use crate::tactic::names;
+use crate::tactic::names::dotted;
 use crate::tactic::runtime::{TacticResult, meta};
 use crate::tactic::syntax;
 use lean_obj::LeanStatic;
@@ -23,12 +24,6 @@ static NAME_EXTRACT_LETS: LeanStatic<Name> = LeanStatic::new();
 static KIND_LET_TO_HAVE: LeanStatic<Name> = LeanStatic::new();
 static NAME_LIFT_LETS: LeanStatic<Name> = LeanStatic::new();
 static NAME_LET_TO_HAVE: LeanStatic<Name> = LeanStatic::new();
-
-fn dotted(parts: &[&str]) -> Name {
-    parts.iter().fold(names::anonymous(), |n, s| {
-        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
-    })
-}
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {

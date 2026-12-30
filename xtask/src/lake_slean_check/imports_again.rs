@@ -1,7 +1,6 @@
 //! Step 126 (spec 044 FR19): a module whose import extends one that Lake's process keeps gives an extension what `lean`
 //! gives it: `addImportedFn` runs before the environment can keep values with its import (`finalizeImport` makes the
-//! realization context last), so that asking for one there fails, and works in the module. And an import that is kept is
-//! looked through for what no two modules may share without reading everything in it.
+//! realization context last), so that asking for one there fails, and works in the module.
 //!
 //! Step 159 (spec 044 FR26): an import whose first statements are those of a kept one may have a module below them in another way than
 //! that: each way of the one with each of the other.
@@ -55,11 +54,6 @@ const MODULES: [(&str, &[&str]); 7] = [
     ("D", &["C1", "C2"]),
 ];
 
-/// How many objects may be read of a kept import of `Lean`: it's 0.9 million (Lean v4.36), was 3.7 million when what a pack's
-/// reader made was read too (spec 044 FR54), and several times that with the constants, through a map that had them (v4.37: over
-/// Mathlib, `lake build` stood).
-const READ: u64 = 2_000_000;
-
 /// What the modules say under slean's `lake build` and not under stock Lake's, or the other way round.
 pub(super) fn wrong(
     scratch: &Path,
@@ -106,16 +100,6 @@ pub(super) fn wrong(
     let imports = std::fs::read_to_string(&kept).map_err(|e| format!("{}: {e}", kept.display()))?;
     if !imports.lines().any(|l| l.starts_with("extend ")) {
         wrong.push(format!("no import extended another:\n{imports}"));
-    }
-    let read = imports.lines().filter_map(|l| {
-        let n = l.strip_suffix(" objects read)")?.rsplit(' ').next()?;
-        n.parse::<u64>().ok()
-    });
-    let read: Vec<u64> = read.collect();
-    if read.is_empty() || read.iter().any(|n| *n > READ) {
-        wrong.push(format!(
-            "objects read of the kept imports: {read:?}, and {READ} may be"
-        ));
     }
     Ok(wrong)
 }

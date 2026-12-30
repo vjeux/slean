@@ -82,12 +82,37 @@ fn note_effects(args: &SpawnArgs) -> Option<(SpawnArgs, slean_rt::runs::Run)> {
         return Some((args.clone(), run));
     }
     let (name, value) = run.variable();
-    let value = LOption::some(LString::new(&value));
+    Some((with_variable(args, name, &value), run))
+}
+
+/// spec 031 FR147: `args`, a module's `lean`, told where to say what its imports hold once they're there: slean's own, beside the module's file that it makes, or its C.
+fn asks_what_imports_hold(args: &SpawnArgs) -> Option<(SpawnArgs, slean_base::imported::Asked)> {
+    let argv: Vec<&str> = args.args().iter().map(|a| a.as_str()).collect();
+    let named = |option: &str| {
+        let at = argv.iter().rposition(|a| *a == option)?;
+        argv.get(at + 1)
+    };
+    let made = named("-o").or_else(|| named("-c"))?;
+    let made = std::path::absolute(made).ok()?;
+    let is_own = slean_base::toolchain::is_own_lean(std::path::Path::new(args.cmd().as_str()));
+    if !is_own || args.cwd().get().is_some() {
+        return None;
+    }
+    crate::build::native_slean::clear_once(made.parent()?);
+    let asked = slean_base::imported::Asked::of(&made)?;
+    let (name, value) = asked.variable()?;
+    let args = with_variable(args, name, value);
+    Some((args, asked))
+}
+
+/// `args`, with the variable `name` set to `value`, too.
+fn with_variable(args: &SpawnArgs, name: &str, value: &str) -> SpawnArgs {
+    let value = LOption::some(LString::new(value));
     let env = args
         .env()
         .clone()
         .push(Prod::new(LString::new(name), value));
-    let args = SpawnArgs::mk(
+    SpawnArgs::mk(
         args.to_stdio_config().clone(),
         args.cmd().clone(),
         args.args().clone(),
@@ -95,8 +120,7 @@ fn note_effects(args: &SpawnArgs) -> Option<(SpawnArgs, slean_rt::runs::Run)> {
         env,
         args.inherit_env(),
         args.setsid(),
-    );
-    Some((args, run))
+    )
 }
 
 /// `IO.Process.output args input`, in one of the build's process slots of its kind (spec 031
@@ -105,13 +129,19 @@ fn io_output(
     args: SpawnArgs,
     input: LOption<LString>,
 ) -> Result<Output, lean_types::init::system::io_error::Error> {
-    use crate::build::lake_workers::{Kind, ModuleProcess, with_slot_again};
+    use crate::build::lake_workers::{Kind, ModuleProcess, goes_apart, with_slot_again};
     use slean_init::system::init::system::io::{output_of, spawn_for_output};
     let kind = Kind::of(args.cmd().as_str());
     with_slot_again(kind, || {
         // spec 044 FR41: what a module's own process changes outside is noted too
         let noted = (kind == Kind::Lean).then(|| note_effects(&args)).flatten();
         let args = noted.as_ref().map_or(&args, |(args, _)| args).clone();
+        let asked = (kind == Kind::Lean).then(|| asks_what_imports_hold(&args));
+        let asked = asked.flatten();
+        let args = asked.as_ref().map_or(&args, |(args, _)| args).clone();
+        if kind == Kind::Lean {
+            goes_apart();
+        }
         let cmd = args.cmd().clone();
         let started = match spawn_for_output(args.clone(), input.clone()) {
             Ok(started) => started,
@@ -120,7 +150,10 @@ fn io_output(
             Err(e) => return Ok(Err(e)),
         };
         // spec 031 FR125: a module's `lean` ends with the build a signal ends.
-        let _running = (kind == Kind::Lean).then(|| ModuleProcess::new(started.pid()));
+        let _running = (kind == Kind::Lean).then(|| {
+            let asked = asked.as_ref().map(|(_, asked)| asked.path());
+            ModuleProcess::of_one(started.pid(), asked)
+        });
         let out = match output_of(&cmd, started) {
             Ok(out) => out,
             Err(e) => return Ok(Err(e)),

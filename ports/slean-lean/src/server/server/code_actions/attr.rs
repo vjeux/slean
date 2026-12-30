@@ -117,19 +117,3 @@ pub fn init_fn_builtin_cmd_code_actions() -> Result<Obj, IoError> {
     let empty = ::lean_types::lean::server::code_actions::attr::lean_code_action_inst_inhabited_command_code_actions_default::<crate::data::derive_rt::Rt>();
     Ok(LeanRef::<Obj>::alloc(empty.into_obj()).as_obj().clone())
 }
-
-/// The compiled entries.
-pub mod exports {
-    use super::*;
-
-    pub fn insert(
-        this: CommandCodeActions,
-        tactic_kinds: &LArray<Name>,
-        action: Obj,
-    ) -> CommandCodeActions {
-        super::insert(this, tactic_kinds, action)
-    }
-    pub fn insert_builtin(args: &LArray<Name>, proc_: Obj) -> Result<(), IoError> {
-        super::insert_builtin(args, proc_)
-    }
-}

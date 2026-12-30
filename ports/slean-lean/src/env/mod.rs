@@ -6,6 +6,7 @@
 #![forbid(unsafe_code)]
 
 pub mod add_decl;
+pub(crate) mod asked;
 pub mod attributes;
 pub mod attributes_startup;
 pub mod auto_decl;
@@ -44,6 +45,7 @@ pub mod label_attribute;
 pub mod label_attribute_startup;
 pub mod load_dynlib;
 pub mod log;
+pub mod made_of;
 pub mod module_data;
 pub mod monad_env;
 pub mod namespace;

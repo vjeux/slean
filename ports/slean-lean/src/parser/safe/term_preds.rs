@@ -4,6 +4,7 @@
 //! (`src/Lean/Parser/Do.lean`) and `LeadingIdentBehavior`'s derived `==`
 //! (`src/Lean/Parser/Basic.lean`).
 
+use crate::tactic_do::util::get_args as args;
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::{NameView, Syntax, SyntaxView};
 
@@ -39,14 +40,6 @@ pub fn is_ident_or_dot_ident_or_proj(stx: &Syntax) -> bool {
 /// `stx[i]` (`missing` out of range).
 fn arg(stx: &Syntax, i: usize) -> Syntax {
     slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::small(i))
-}
-
-/// The arguments of a node (none for the others).
-fn args(stx: &Syntax) -> Vec<Syntax> {
-    match stx.view() {
-        SyntaxView::Node { args, .. } => args.iter().cloned().collect(),
-        _ => Vec::new(),
-    }
 }
 
 /// `Term.getDoElems doSeq`: the elements of a bracketed or indented `do` sequence.

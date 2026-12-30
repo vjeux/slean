@@ -117,9 +117,12 @@ pub fn register_holder<K: Kind>() {
 
 /// Which kind of state an object is, by its shape; 0 for any other.
 static KIND_OF: OnceLock<fn(&Obj) -> u8> = OnceLock::new();
-/// Whether a function's address is an interpreter stub's: code of slean's own that runs a user's
-/// declaration.
-static STUB: OnceLock<fn(usize) -> bool> = OnceLock::new();
+/// How many of the first arguments of a closure say what runs it, by the address of its code: an interpreter stub's, which is code of
+/// slean's own that runs a user's declaration. None of any other code's.
+static STUB: OnceLock<fn(usize) -> usize> = OnceLock::new();
+
+/// What a closure over code compiled just in time stands for ([`stands_for`]).
+static STANDS_FOR: OnceLock<fn(usize) -> Option<Obj>> = OnceLock::new();
 
 thread_local! {
     /// Whether slean's own code alone has been running since [`alone`].
@@ -132,21 +135,27 @@ pub fn set_kind_of(f: fn(&Obj) -> u8) {
 }
 
 /// Registers how an interpreter stub is told ([`STUB`]), at start-up.
-pub fn set_stub_test(f: fn(usize) -> bool) {
+pub fn set_stub_test(f: fn(usize) -> usize) {
     let _ = STUB.set(f);
 }
 
-/// The fixed arguments of an interpreter stub's closure that are the interpreter's own: the environment and the options that it runs on, and
-/// the declaration (slean-ir's `stub_closure`).
-const STUB_CONTEXT: usize = 3;
-
-/// The fixed arguments of the closure of `fun` that its code receives: all of them, but for what's the interpreter's own ([`STUB_CONTEXT`]). The
-/// environment there is the one that the declaration is looked up in, whose extension states no Lean code reads through the closure.
+/// The fixed arguments of the closure of `fun` that its code receives: all of them, but for what's the interpreter's own ([`STUB`]): the environment
+/// and the options that it runs on, and the declaration (slean-ir's `stub_closure` and `interp::home`). The environment there is the one that the
+/// declaration is looked up in, whose extension states no Lean code reads through the closure.
 pub fn received(fun: usize, fixed: &[Obj]) -> &[Obj] {
-    match STUB.get().is_some_and(|stub| stub(fun)) {
-        true => fixed.get(STUB_CONTEXT..).unwrap_or_default(),
-        false => fixed,
-    }
+    let own = STUB.get().map_or(0, |stub| stub(fun));
+    fixed.get(own..).unwrap_or_default()
+}
+
+/// Registers what a closure over code compiled just in time stands for ([`STANDS_FOR`]), at start-up.
+pub fn set_stands_for(f: fn(usize) -> Option<Obj>) {
+    let _ = STANDS_FOR.set(f);
+}
+
+/// spec 015 FR86: the interpreter's own closure that the live closure at the address `closure` stands for, with the same arguments, where that is one over code compiled just in
+/// time (slean-ir's `stub_of_compiled`). `None` of any other. The code's address says nothing to another process, nor whether two closures run the same function.
+pub fn stands_for(closure: usize) -> Option<Obj> {
+    STANDS_FOR.get()?(closure)
 }
 
 slean_base::noted! {
@@ -206,6 +215,12 @@ pub fn crosses_always() -> bool {
     ALWAYS.load(Ordering::Relaxed)
 }
 
+/// slean's code applies the closure `f`: where that's a user's code, the step that's being made isn't used again (spec 027 FR75).
+#[inline(always)]
+pub(crate) fn applies(f: &Obj) {
+    slean_base::step::spoils_if(|| runs_leans(f), "a user's code");
+}
+
 /// Whether the closure `f` runs code that isn't slean's own.
 fn runs_leans(f: &Obj) -> bool {
     if f.tag() != Some(slean_rt::lean::LeanClosure) {
@@ -213,7 +228,7 @@ fn runs_leans(f: &Obj) -> bool {
     }
     // SAFETY: `f` is a live closure (its tag), whose function pointer is readable.
     let fun = unsafe { slean_rt::lean::lean_closure_fun(f.as_raw()) } as usize;
-    !slean_os::objects::is_own_code(fun) || STUB.get().is_some_and(|stub| stub(fun))
+    !slean_os::objects::is_own_code(fun) || STUB.get().is_some_and(|stub| stub(fun) != 0)
 }
 
 /// slean's code is about to apply `f` to `args` in the monad `m`: if `f`'s code is Lean's, and the

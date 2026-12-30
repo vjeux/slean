@@ -612,73 +612,6 @@ pub fn run_frontend_unsafe_12(
     )
 }
 
-/// spec 043 FR2: the info trees of a run that saves or loads a snapshot (`--incr-save`,
-/// `--incr-load`), for its `.ilean`, as a run without either reports them. Such a run keeps full
-/// snapshots (`internal.cmdlineSnapshots` off, which the commands a loaded snapshot gives keep in
-/// their options), so each command's own elaborator also reported its tactic blocks' info trees,
-/// without the context of the declaration holding them; their references come first in the
-/// snapshot tree and `dedupReferences` keeps the first of equal ones, so the `.ilean`'s usages lost
-/// the name of their declaration (stock Lean's `--incr-load` too). The command's whole info tree,
-/// which holds those trees with their context, is the one a run without the snapshot reports: the
-/// elaborator's own snapshots are left out, as that run, which makes none, leaves them. The trees
-/// come in two parts: those of the commands but `spliced` (the first of a run of commands, and how
-/// many), and theirs.
-#[allow(clippy::type_complexity)]
-fn ilean_info_trees(
-    snap: &HeaderParsedSnapshot,
-    spliced: Option<(&CommandParsedSnapshot, usize)>,
-) -> (
-    Vec<lean_types::lean::elab::info_tree::types::InfoTree>,
-    Vec<lean_types::lean::elab::info_tree::types::InfoTree>,
-) {
-    use lean_types::lean::language::basic::{
-        SnapshotApi as _, SnapshotLeafApi as _, SnapshotTaskApi as _,
-    };
-    let (mut own, mut given) = (Vec::new(), Vec::new());
-    let push = |out: &mut Vec<_>, s: &lean_types::lean::language::basic::Snapshot| {
-        if let Some(t) = s.info_tree_q().get() {
-            out.push(t.clone());
-        }
-    };
-    push(&mut own, snap.to_snapshot());
-    let Some(parsed) = snap.result_q().get() else {
-        return (own, given);
-    };
-    let processed = parsed.processed_snap().task().get().clone();
-    push(&mut own, processed.to_snapshot());
-    let Some(hps) = processed.result_q().get() else {
-        return (own, given);
-    };
-    let mut cmd = hps.first_cmd_snap().task().get().clone();
-    // The spliced commands left, from the first of them on (by identity: the commands this run
-    // elaborated keep no position when their snapshots are minimal).
-    let mut left = 0;
-    loop {
-        if let Some((first, count)) = spliced
-            && first.as_obj().ptr_eq(cmd.as_obj())
-        {
-            left = count;
-        }
-        let out = if left > 0 { &mut given } else { &mut own };
-        left = left.saturating_sub(1);
-        push(out, cmd.to_snapshot());
-        let e = cmd.elab_snap();
-        push(out, e.to_snapshot());
-        push(out, e.result_snap().task().get().to_snapshot());
-        push(out, e.info_tree_snap().task().get().to_snapshot());
-        for s in crate::elab::language::basic::get_all(e.report_snap().task().get().clone()).iter()
-        {
-            push(out, s);
-        }
-        let next = cmd.next_cmd_snap_q().get().map(|n| n.task().get().clone());
-        match next {
-            Some(n) => cmd = n,
-            None => break,
-        }
-    }
-    (own, given)
-}
-
 /// `runFrontend`'s `setup stx`: the setup of the imports from `setup?` (its dynlibs loaded, its
 /// options over the command line's) or from the header itself.
 fn run_frontend_setup(
@@ -765,19 +698,11 @@ fn check_imports(
     let env = r.cmd_state().env();
     let header = crate::parser::safe::module::parse_header_again(input.clone(), env.clone())?;
     let header = lean_types::init::prelude::TSyntax::mk(header);
-    let is_module = crate::elab::import::header_is_module(&header);
-    let (asked, is_module) = match setup_q.get() {
-        Some(s) => {
-            let imports = s.imports_q().get().cloned();
-            let imports =
-                imports.unwrap_or_else(|| crate::elab::import::header_to_imports(header, true));
-            (imports, s.is_module() || is_module)
-        }
-        None => (
-            crate::elab::import::header_to_imports(header, true),
-            is_module,
-        ),
-    };
+    let setup = setup_q.get();
+    let is_module =
+        crate::elab::import::header_is_module(&header) || setup.is_some_and(|s| s.is_module());
+    let asked = setup.and_then(|s| s.imports_q().get().cloned());
+    let asked = asked.unwrap_or_else(|| crate::elab::import::header_to_imports(header, true));
     crate::elab::import::check_is_of(env, &asked)?;
     let import = |i: &lean_types::lean::setup::Import| {
         let how = [i.import_all(), i.is_exported(), i.is_meta()];
@@ -789,20 +714,21 @@ fn check_imports(
     };
     let is_the_source_s =
         |read: &ImportRead| read.itself.imports == source && read.itself.is_module == is_module;
-    let says_now = ImportRead::by(&crate::env::environment::header(written));
     let read = crate::env::module_data::import_of(written);
-    if !read
-        .as_deref()
-        .map_or(is_the_source_s(&says_now), is_the_source_s)
-    {
+    let says_now = || ImportRead::by(crate::env::environment::header_ref(written));
+    if !(read.as_deref()).map_or_else(|_| is_the_source_s(&says_now()), is_the_source_s) {
         return Err(slean_init::system::init::system::io_error::user_error(
             LString::new(
                 "import failed: the module's header isn't what its source says: the file's own code changed the environment's",
             ),
         ));
     }
-    let (read, given) = (read?, crate::env::module_data::import_of(env)?);
-    crate::elab::import::check_files(written, &read, Some((env, &given)))?;
+    let read = read?;
+    // (As a rule the commands leave the header and the map of the imported constants as they are: then each module is of the file that the header has it from.)
+    if !crate::env::module_data::has_the_same_import(env, written) {
+        let given = crate::env::module_data::import_of(env)?;
+        crate::elab::import::check_files(written, &read, Some((env, &given)))?;
+    }
     Ok(Some(read))
 }
 
@@ -1074,12 +1000,24 @@ pub(crate) fn run_frontend_with_c(
             )
         },
     );
+    // The `.ilean`'s references are collected from each command's info trees while the next one, or a proof, is waited for. (A run with a snapshot takes
+    // other trees, or some of an earlier text.)
+    use crate::server::server::references as refs_mod;
+    let with_snapshot =
+        incr_load_file_name_q.get().is_some() || incr_save_file_name_q.get().is_some();
+    let collects = ilean_file_name_q.get().is_some() && !with_snapshot;
+    let mut found = refs_mod::found::Walk::new(Default::default(), input_ctx.file_map(), None);
     // reporting should be done before any early exit from the function
-    let has_errors = crate::elab::language::basic::run_and_report(
-        snaps.clone(),
+    let has_errors = crate::elab::language::basic::run_and_report_to(
+        &snaps,
         &opts,
         json_output,
         severity_overrides.as_obj(),
+        &mut |snapshot| {
+            if let Some(tree) = snapshot.info_tree_q().get().filter(|_| collects) {
+                found.tree(tree);
+            }
+        },
     )?;
     let Some(cmd_state) =
         crate::elab::language::lean::main::wait_for_final_cmd_state_q(snap.clone())
@@ -1227,43 +1165,17 @@ pub(crate) fn run_frontend_with_c(
     let written = olean_file_name_q.get().map(|_| &env);
     let read = check_imports(&snap, &input_ctx, &setup_q, written)?;
     let ilean_json = if let Some(ilean_file_name) = ilean_file_name_q.get() {
-        use crate::server::server::references as refs_mod;
-        // spec 043 FR2: the info trees a run without the snapshot reports (`ilean_info_trees`);
-        // those of the commands a cut-off spliced hold the loaded text's positions, which the
-        // edit moved (`crate::reuse::batch::ilean_shift`).
-        let shift = crate::reuse::batch::ilean_shift();
-        let (trees, later_trees) = if plain_minimal
-            && (incr_load_file_name_q.get().is_some() || incr_save_file_name_q.get().is_some())
-        {
-            ilean_info_trees(&snap, shift.as_ref().map(|s| (&s.head, s.count)))
-        } else {
-            let all = crate::elab::language::basic::get_all(snaps.clone())
-                .iter()
-                .filter_map(|s| s.info_tree_q().get().cloned())
-                .collect();
-            (all, Vec::new())
+        let refs = match with_snapshot {
+            true => refs_mod::moved::module_refs_of_snapshots(
+                (&snap, plain_minimal),
+                input_ctx.file_map(),
+                &env,
+            ),
+            false => found.is_over().into_lsp(false),
         };
-        let text = input_ctx.file_map().clone();
-        let trees = LArray::from_vec(trees);
-        let refs = match &shift {
-            Some(s) => {
-                let below = refs_mod::moved::Below {
-                    text: crate::data::data::position::of_string(LString::new(&s.old_text)),
-                    trees: LArray::from_vec(later_trees),
-                    shift: s.shift,
-                    // (nothing is given back where a `variable` moved, or where variables have other numbers)
-                    stays: true,
-                    env: env.clone(),
-                    numbers: None,
-                };
-                refs_mod::moved::module_refs_with((text, trees), below, false).ok_or_else(|| {
-                    IoError::user_error(LString::new("a place below an edit isn't known"))
-                })?
-            }
-            None => refs_mod::module_refs_to_lsp_module_refs(refs_mod::find_module_refs(
-                text, &trees, false, false,
-            )),
-        };
+        let refs = refs.ok_or_else(|| {
+            IoError::user_error(LString::new("a place below an edit isn't known"))
+        })?;
         let decls = refs.snd().clone();
         let ilean = lean_types::lean::server::references::Ilean::mk(
             // `Ilean.version`'s default (Lean/Server/References.lean).
@@ -1320,9 +1232,7 @@ pub(crate) fn run_frontend_with_c(
     if let Some((olean_file_name, read)) = olean_file_name_q.get().zip(read) {
         // spec 043 FR2: a run with a snapshot collects its lints as a run with minimal
         // snapshots does.
-        let command_lints = if plain_minimal
-            && (incr_load_file_name_q.get().is_some() || incr_save_file_name_q.get().is_some())
-        {
+        let command_lints = if plain_minimal && with_snapshot {
             collect_command_lints_minimal(snaps.clone(), LOption::none(), LArray::new())
         } else {
             collect_command_lints(snaps.clone(), LOption::none(), LArray::new())

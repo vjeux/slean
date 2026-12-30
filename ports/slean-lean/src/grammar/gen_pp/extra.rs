@@ -21,48 +21,8 @@ use lean_types::monad::{FormatterM, ParenthesizerM};
 use lean_types::prelude::*;
 
 use slean_lean::core::rt::names::name;
-use slean_lean::pp::direct::{fclo, fclo_static, frun, pclo, pclo_static, prun};
-
-/// The module's functions, laid out one line each by the generator.
-macro_rules! pp_fns {
-    ($($i:item)*) => {
-        $($i)*
-    };
-}
-
-/// The hoisted closures: `F`ormatters and `P`arenthesizers, each a function of the handle and the
-/// persistent static `PP_C*` built from it (`fclo_static`/`pclo_static`).
-macro_rules! pp_closures {
-    ($($k:ident $s:ident $f:ident |$m:ident| $body:block;)*) => {
-        $(pp_closures!(@one $k $s $f $m $body);)*
-    };
-    (@one F $s:ident $f:ident $m:ident $body:block) => {
-        fn $f($m: &mut FormatterM<'_>) -> Result<(), Exception> $body
-        static $s: lean_obj::LeanLazyWith<slean_lean::pp::direct::DirectFormatter, Obj> =
-            lean_obj::LeanLazyWith::new(fclo_static, $f);
-    };
-    (@one P $s:ident $f:ident $m:ident $body:block) => {
-        fn $f($m: &mut ParenthesizerM<'_>) -> Result<(), Exception> $body
-        static $s: lean_obj::LeanLazyWith<slean_lean::pp::direct::DirectParenthesizer, Obj> =
-            lean_obj::LeanLazyWith::new(pclo_static, $f);
-    };
-}
-
-/// The name literals, each a persistent static `PP_N*` built once by `name`.
-macro_rules! pp_names {
-    ($($s:ident = $v:expr;)*) => {
-        $(static $s: lean_obj::LeanLazyWith<&'static [&'static str], Name> =
-            lean_obj::LeanLazyWith::new(name, $v);)*
-    };
-}
-
-/// The string literals, each a persistent static `PP_S*` built once.
-macro_rules! pp_strs {
-    ($($s:ident = $v:expr;)*) => {
-        $(static $s: lean_obj::LeanLazyWith<&'static str, LString> =
-            lean_obj::LeanLazyWith::new(LString::new, $v);)*
-    };
-}
+use slean_lean::pp::direct::{fclo, frun, pclo, prun};
+use slean_lean::pp::generated::{pp_closures, pp_fns, pp_names, pp_strs};
 
 pp_fns! {
 /// `Lean.Parser.commandParser.parenthesizer`
@@ -75,17 +35,7 @@ pub fn command_parser_parenthesizer(m: &mut ParenthesizerM<'_>, rbp: Nat) -> Res
 pub fn without_position_parenthesizer(m: &mut ParenthesizerM<'_>, p: Obj) -> Result<(),
         Exception> { adapt_cacheable_context_parenthesizer(m, Obj::boxed(0), p.clone()) }
 
-/// `Lean.Parser.dbgTraceState.parenthesizer`
-pub fn dbg_trace_state_parenthesizer(m: &mut ParenthesizerM<'_>, label: LString, p1: Obj) -> Result<(),
-        Exception> { crate::pp::paren_entries::with_fn_parenthesizer(m, &{ let a0 = label.clone();
-        Closure::from_fn_with(vec![Value::into_obj(a0)], 3, |caps: &mut [Obj],
-        xs: Vec<Obj>| crate::parser::safe::entries::dbg_trace_state_fn(::lean_obj::retype(caps[0].clone()),
-        ::lean_obj::retype(xs[0].clone()), ::lean_obj::retype(xs[1].clone()),
-        ::lean_obj::retype(xs[2].clone())).into_obj()).into_obj() }, p1.clone()).map(drop) }
 
-/// `Lean.Parser.dbgTraceState.parenthesizer` with compiled Lean's borrowed parameters (its port entry).
-pub fn dbg_trace_state_parenthesizer_entry(m: &mut ParenthesizerM<'_>, label: &LString, p1: Obj) -> Result<(),
-        Exception> { dbg_trace_state_parenthesizer(m, label.clone(), p1) }
 
 /// `Lean.Parser.withSetOption.parenthesizer`
 pub fn with_set_option_parenthesizer(m: &mut ParenthesizerM<'_>, p0: Obj) -> Result<(),
@@ -103,9 +53,6 @@ pub fn adapt_cacheable_context_formatter(m: &mut FormatterM<'_>, f: Obj, p1: Obj
         ::lean_obj::retype(xs[0].clone()), ::lean_obj::retype(xs[1].clone()),
         ::lean_obj::retype(xs[2].clone())).into_obj()).into_obj() }, p1.clone()).map(drop) }
 
-/// `Lean.Parser.adaptCacheableContext.formatter` with compiled Lean's borrowed parameters (its port entry).
-pub fn adapt_cacheable_context_formatter_entry(m: &mut FormatterM<'_>, f: &Obj, p1: Obj) -> Result<(),
-        Exception> { adapt_cacheable_context_formatter(m, f.clone(), p1) }
 
 /// `Lean.Parser.scientificLit.parenthesizer`
 #[lean_obj::lean_export("Lean.Parser.scientificLit.parenthesizer", boxed)]
@@ -147,13 +94,7 @@ pub fn term_parser_formatter(m: &mut FormatterM<'_>, prec: Nat) -> Result<(),
 pub fn term_parser_formatter_entry(m: &mut FormatterM<'_>, prec: &Nat) -> Result<(), Exception> { term_parser_formatter(m,
         prec.clone()) }
 
-/// `Lean.Parser.evalInsideQuot.parenthesizer`
-pub fn eval_inside_quot_parenthesizer(m: &mut ParenthesizerM<'_>, decl_name: Name, p1: Obj) -> Result<(),
-        Exception> { crate::pp::paren_entries::with_fn_parenthesizer(m, &Obj::boxed(0), p1.clone()).map(drop) }
 
-/// `Lean.Parser.evalInsideQuot.parenthesizer` with compiled Lean's borrowed parameters (its port entry).
-pub fn eval_inside_quot_parenthesizer_entry(m: &mut ParenthesizerM<'_>, decl_name: &Name, p1: Obj) -> Result<(),
-        Exception> { eval_inside_quot_parenthesizer(m, decl_name.clone(), p1) }
 
 /// `Lean.Parser.patternIgnore.formatter`
 #[lean_obj::lean_export("Lean.Parser.patternIgnore.formatter", boxed)]
@@ -239,9 +180,6 @@ pub fn adapt_cacheable_context_parenthesizer(m: &mut ParenthesizerM<'_>, f: Obj,
         ::lean_obj::retype(xs[0].clone()), ::lean_obj::retype(xs[1].clone()),
         ::lean_obj::retype(xs[2].clone())).into_obj()).into_obj() }, p1.clone()).map(drop) }
 
-/// `Lean.Parser.adaptCacheableContext.parenthesizer` with compiled Lean's borrowed parameters (its port entry).
-pub fn adapt_cacheable_context_parenthesizer_entry(m: &mut ParenthesizerM<'_>, f: &Obj, p1: Obj) -> Result<(),
-        Exception> { adapt_cacheable_context_parenthesizer(m, f.clone(), p1) }
 
 /// `Lean.Parser.withSetOptionValue.parenthesizer`
 pub fn with_set_option_value_parenthesizer(m: &mut ParenthesizerM<'_>, p0: Obj) -> Result<(),
@@ -385,9 +323,6 @@ pub fn set_expected_parenthesizer(m: &mut ParenthesizerM<'_>, expected: lean_typ
         ::lean_obj::retype(xs[0].clone()), ::lean_obj::retype(xs[1].clone()),
         ::lean_obj::retype(xs[2].clone())).into_obj()).into_obj() }, p1.clone()).map(drop) }
 
-/// `Lean.Parser.setExpected.parenthesizer` with compiled Lean's borrowed parameters (its port entry).
-pub fn set_expected_parenthesizer_entry(m: &mut ParenthesizerM<'_>, expected: &lean_types::List<LString>,
-        p1: Obj) -> Result<(), Exception> { set_expected_parenthesizer(m, expected.clone(), p1) }
 
 /// `Lean.Parser.sepBy1.parenthesizer`
 pub fn sep_by1_parenthesizer(m: &mut ParenthesizerM<'_>, p: Obj, sep: LString, psep: Obj,
@@ -503,13 +438,7 @@ pub fn pp_hard_line_unless_ungrouped_parenthesizer(m: &mut ParenthesizerM<'_>) -
 pub fn pattern_ignore_parenthesizer(m: &mut ParenthesizerM<'_>, p0: Obj) -> Result<(),
         Exception> { crate::pp::paren_entries::node_parenthesizer(m, PP_N2.get().clone(), p0.clone()).map(drop) }
 
-/// `Lean.Parser.evalInsideQuot.formatter`
-pub fn eval_inside_quot_formatter(m: &mut FormatterM<'_>, decl_name: Name, p1: Obj) -> Result<(),
-        Exception> { crate::pp::entries::with_fn_formatter(m, &Obj::boxed(0), p1.clone()).map(drop) }
 
-/// `Lean.Parser.evalInsideQuot.formatter` with compiled Lean's borrowed parameters (its port entry).
-pub fn eval_inside_quot_formatter_entry(m: &mut FormatterM<'_>, decl_name: &Name, p1: Obj) -> Result<(),
-        Exception> { eval_inside_quot_formatter(m, decl_name.clone(), p1) }
 
 /// `Lean.Parser.termParser.parenthesizer`
 #[lean_obj::lean_export("Lean.Parser.termParser.parenthesizer", boxed)]
@@ -615,13 +544,6 @@ pub fn pp_indent_parenthesizer(m: &mut ParenthesizerM<'_>, a: Obj) -> Result<(),
 pub fn pp_hard_space_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::pp::paren_entries::skip_parenthesizer(m).map(drop) }
 
-/// `Lean.Parser.nodeWithAntiquot.parenthesizer`
-pub fn node_with_antiquot_parenthesizer(m: &mut ParenthesizerM<'_>, name_: LString, kind: Name, p: Obj,
-        anonymous: bool) -> Result<(), Exception> { crate::pp::paren_entries::with_antiquot_parenthesizer(m,
-        pclo((name_.clone(), kind.clone(), lean_types::Boxed::new(anonymous)), |m, (name_, kind,
-        anonymous)| { let anonymous = anonymous.get(); mk_antiquot_parenthesizer(m, name_.clone(), kind.clone(),
-        anonymous.clone(), false) }), pclo((kind.clone(), p.clone()), |m, (kind,
-        p)| crate::pp::paren_entries::node_parenthesizer(m, kind.clone(), p.clone()).map(drop))).map(drop) }
 
 /// `Lean.Parser.ppSpace.parenthesizer`
 #[lean_obj::lean_export("Lean.Parser.ppSpace.parenthesizer", boxed, red_arg(void), red_arg_boxed)]
@@ -832,17 +754,7 @@ pub fn with_set_option_formatter(m: &mut FormatterM<'_>, p0: Obj) -> Result<(),
 pub fn lean_pp_indent_formatter(m: &mut FormatterM<'_>, p: Obj) -> Result<(), Exception> { crate::pp::entries::indent(m,
         p.clone(), lean_types::Option::none()).map(drop) }
 
-/// `Lean.Parser.dbgTraceState.formatter`
-pub fn dbg_trace_state_formatter(m: &mut FormatterM<'_>, label: LString, p1: Obj) -> Result<(),
-        Exception> { crate::pp::entries::with_fn_formatter(m, &{ let a0 = label.clone();
-        Closure::from_fn_with(vec![Value::into_obj(a0)], 3, |caps: &mut [Obj],
-        xs: Vec<Obj>| crate::parser::safe::entries::dbg_trace_state_fn(::lean_obj::retype(caps[0].clone()),
-        ::lean_obj::retype(xs[0].clone()), ::lean_obj::retype(xs[1].clone()),
-        ::lean_obj::retype(xs[2].clone())).into_obj()).into_obj() }, p1.clone()).map(drop) }
 
-/// `Lean.Parser.dbgTraceState.formatter` with compiled Lean's borrowed parameters (its port entry).
-pub fn dbg_trace_state_formatter_entry(m: &mut FormatterM<'_>, label: &LString, p1: Obj) -> Result<(),
-        Exception> { dbg_trace_state_formatter(m, label.clone(), p1) }
 
 /// `Lean.Parser.withoutPosition.formatter`
 #[lean_obj::lean_export("Lean.Parser.withoutPosition.formatter", boxed)]
@@ -869,12 +781,6 @@ pub fn name_lit_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::pp::entries::with_antiquot_formatter(m, PP_C40.get().clone(),
         PP_C41.get().clone()).map(drop) }
 
-/// `Lean.Parser.nodeWithAntiquot.formatter`
-pub fn node_with_antiquot_formatter(m: &mut FormatterM<'_>, name_: LString, kind: Name, p: Obj,
-        anonymous: bool) -> Result<(), Exception> { crate::pp::entries::with_antiquot_formatter(m, fclo((name_.clone(),
-        kind.clone(), lean_types::Boxed::new(anonymous)), |m, (name_, kind, anonymous)| { let anonymous = anonymous.get();
-        mk_antiquot_formatter(m, name_.clone(), kind.clone(), anonymous.clone(), false) }), fclo((kind.clone(),
-        p.clone()), |m, (kind, p)| crate::pp::entries::node_formatter(m, kind.clone(), p.clone()).map(drop))).map(drop) }
 
 /// `Lean.Parser.numLit.parenthesizer`
 #[lean_obj::lean_export("Lean.Parser.numLit.parenthesizer", boxed)]

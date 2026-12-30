@@ -93,8 +93,7 @@ pub fn propagate_ctor_idx_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
             unreachable!("constLevels! of an inductive application");
         };
         let us: List<lean_types::lean::level::Level> = us.clone();
-        let hinj_name =
-            crate::meta::ctor_idx_hinj::exports::mk_ctor_idx_hinj_theorem_name_for(ind_name);
+        let hinj_name = crate::meta::ctor_idx_hinj::mk_ctor_idx_hinj_theorem_name_for(&ind_name);
         if !crate::env::environment::contains_on_branch(
             &crate::core::rt::core_m::CoreOps::env(core(g)),
             &hinj_name,

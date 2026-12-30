@@ -206,7 +206,11 @@ pub struct Noted {
 
 /// Notes it.
 pub fn note() -> Noted {
-    let mut put_back: Vec<PutBack> = vec![crate::panic::note(), crate::fsgate::note()];
+    let mut put_back: Vec<PutBack> = vec![
+        crate::panic::note(),
+        crate::fsgate::note(),
+        crate::goes::note(),
+    ];
     put_back.push(crate::printed::note_actions());
     put_back.extend(NOTERS.iter().map_while(|n| n.get()).map(|n| n()));
     Noted {

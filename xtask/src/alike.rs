@@ -129,14 +129,11 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn of_a_release_that_doesn_t_say_it_nobody_knows() {
-        use std::os::unix::fs::PermissionsExt as _;
         let dir = std::env::temp_dir().join(format!("slean-alike-{}", std::process::id()));
         let program = |name: &str, says: &str| {
             let lean = dir.join(name).join("bin/lean");
             std::fs::create_dir_all(lean.parent().unwrap()).unwrap();
-            std::fs::write(&lean, format!("#!/bin/sh\necho '{says}'\n")).unwrap();
-            let runs = std::fs::Permissions::from_mode(0o755);
-            std::fs::set_permissions(&lean, runs).unwrap();
+            slean_test_env::script(&lean, &format!("#!/bin/sh\necho '{says}'\n"));
             lean
         };
         let (older, now) = ("slean 1.25.0", "slean 1.26.0\nbuilt: profile release");

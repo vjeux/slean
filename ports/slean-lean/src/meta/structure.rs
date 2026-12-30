@@ -6,6 +6,7 @@
 #![forbid(unsafe_code)]
 
 use crate::core::rt::views::*;
+use crate::elab::pre_definition::basic::with_ref_meta as with_ref;
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
@@ -180,15 +181,6 @@ pub fn eta_struct_reduce(
 
 names! {
     N_SELF = "self";
-}
-
-/// `withRef ref x` in `MetaM`: `x` with Core's reference at `ref` when it has a position.
-fn with_ref<R>(m: &mut MetaM<'_>, r: &Syntax, f: impl FnOnce(&mut MetaM<'_>) -> R) -> R {
-    use lean_types::lean::core_m::ContextApi as _;
-    let core_ctx = m.inner().ctx().clone();
-    let new_ref = slean_init::core_data::init::prelude::replace_ref(r, core_ctx.r#ref());
-    let core_ctx = core_ctx.with_ref(new_ref);
-    m.with_inner(|core| core.rebind(&core_ctx), |m| f(m))
 }
 
 /// `throwErrorAt ref msg`: `withRef ref (throwError msg)`.
@@ -426,24 +418,11 @@ pub fn mk_projections(
 /// The compiled entries.
 pub mod exports {
 
-    pub fn mk_projections(
-        m: &mut MetaM<'_>,
-        n: Name,
-        proj_decls: lean_obj::LArray<lean_types::lean::meta::structure::StructProjDecl>,
-        inst_implicit: bool,
-    ) -> MetaResult<()> {
-        super::mk_projections(m, &n, &proj_decls, inst_implicit)
-    }
     use super::*;
 
     fn pred(p: lean_obj::Obj) -> impl Fn(&Name) -> bool {
         let p = lean_obj::closure::Closure::from_obj(p);
         move |n: &Name| p.clone().into_apply1(n.clone().into_obj()).unbox() == Some(1)
-    }
-
-    /// `Lean.Meta.getStructureName`.
-    pub fn get_structure_name(m: &mut MetaM<'_>, s: &Expr) -> MetaResult<Name> {
-        super::get_structure_name(m, s)
     }
 
     /// `Lean.Meta.etaStructReduce`.

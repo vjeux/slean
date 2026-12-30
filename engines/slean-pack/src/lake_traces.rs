@@ -14,7 +14,9 @@
 //! The section's bytes: [`MAGIC`], the number of records, then each record (its key, its
 //! modification time and its bytes) in key order, then the first 8 bytes of the digest of everything before it: they tell
 //! a record that was torn from a whole one, and let nobody in. Behind that a module's own pack may have what slean's Lake writes down for itself
-//! ([`crate::grown`]), with a digest of its own. A key is the record's path relative to its package's build directory
+//! ([`crate::grown`]). **Both together have one id, in the pack's directory, and that's what a reader goes by** ([`read_whole`]): the system can end a write
+//! between two pages when the process is stopped, and then the new records stand before the old rest, with their own digest right.
+//! A key is the record's path relative to its package's build directory
 //! (`lib/lean/A/B.trace`, `ir/A/B.c.hash`), behind its package's name and a `/` in a package pack.
 //! Bytes that do not decode (cut short by a crash, another version's) hold no record: their
 //! modules are built again.
@@ -25,9 +27,10 @@ use crate::grown::{Grown, Kept};
 use crate::held::{Now, Own, own_by};
 use slean_base::file::{FileId, time_of};
 use slean_base::part::Part;
-use slean_base::sync::{Arc, Mutex};
+use slean_base::shares::Shares;
+use slean_base::sync::{Arc, RwLock};
 use slean_olean::file::{Version, read_whole_at};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::io::{Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
@@ -86,13 +89,21 @@ pub fn encode(records: &Records) -> Vec<u8> {
     out
 }
 
-/// The records section bytes hold (none for an empty section); `None` when they do not decode.
+/// The records section bytes hold (none for an empty section); `None` when they do not decode, or aren't what their own digest stands for. (Of a pack's section its id in the
+/// directory is asked: [`read_whole`].)
 pub fn decode(b: &[u8]) -> Option<Records> {
-    decode_with(b).map(|(records, _)| records)
+    let (records, behind) = parse(b)?;
+    let its = &b[..b.len() - behind.len()];
+    let is_whole = || {
+        let (body, sum) = its.split_last_chunk::<8>()?;
+        Some(slean_base::hash::digest(body)[..8] == *sum)
+    };
+    (its.is_empty() || is_whole()?).then_some(records)
 }
 
-/// [`decode`], and what stands behind the records: what slean's own `lake build` writes down of a module ([`crate::grown::Kept`]).
-fn decode_with(b: &[u8]) -> Option<(Records, &[u8])> {
+/// The records in the section bytes `b`, and what stands behind them: what slean's own `lake build` writes down of a module ([`crate::grown::Kept`]). (Nobody has asked yet
+/// whether they're whole.)
+fn parse(b: &[u8]) -> Option<(Records, &[u8])> {
     if b.is_empty() {
         return Some((Records::new(), b));
     }
@@ -123,9 +134,9 @@ fn decode_with(b: &[u8]) -> Option<(Records, &[u8])> {
             },
         );
     }
-    let (body, rest) = b.split_at(at);
-    let (sum, behind) = rest.split_first_chunk::<8>()?;
-    (slean_base::hash::digest(body)[..8] == *sum).then_some((records, behind))
+    // (the digest of all that comes before it)
+    take(8)?;
+    Some((records, &b[at..]))
 }
 
 /// The empty `LakeTraces` section a module pack ends with: its slot.
@@ -387,12 +398,12 @@ pub fn slot_id(path: &Path, kind: SectionKind) -> Option<[u8; 16]> {
 /// The bytes of the section of [`TRAILING`] kind `kind` of the raw pack at `path` (observed as a
 /// read: spec 031 FR106); `None` when it is not a raw pack or has no such section.
 pub fn read_slot(path: &Path, kind: SectionKind) -> Option<Vec<u8>> {
-    slot_bytes(&slean_base::observe::open(path).ok()?, kind)
+    let f = slean_base::observe::open(path).ok()?;
+    bytes_of(&f, &slot(&f, kind)?)
 }
 
-/// [`read_slot`] of the file `f`.
-fn slot_bytes(f: &std::fs::File, kind: SectionKind) -> Option<Vec<u8>> {
-    let s = slot(f, kind)?;
+/// The bytes of the section that the entry `s` of the pack `f` names.
+fn bytes_of(f: &std::fs::File, s: &Slot) -> Option<Vec<u8>> {
     let mut bytes = vec![0u8; usize::try_from(s.stored).ok()?];
     read_whole_at(f, &mut bytes, s.offset).ok()?;
     Some(bytes)
@@ -443,15 +454,31 @@ fn fill_slot_in(
 /// The records in the `LakeTraces` section of the raw pack at `path`; `None` when it is not a raw
 /// pack or has no such section.
 pub fn read_pack(path: &Path) -> Option<Records> {
-    let read = || read_slot(path, SectionKind::LakeTraces).map(|b| decode(&b));
+    read_whole(path).map(|(records, _)| records)
+}
+
+/// The records in the `LakeTraces` section of the raw pack at `path`, and what stands behind them: both as one process has written them, together. `None` when it is not a
+/// raw pack or has no such section; none of either where a write of them was cut short.
+pub(crate) fn read_whole(path: &Path) -> Option<(Records, Vec<u8>)> {
+    let read = || traces_in(&slean_base::observe::open(path).ok()?);
     match read()? {
-        Some(records) => Some(records),
-        // Another process is filling the section, or one was cut short: then there is no record.
+        Some(all) => Some(all),
+        // Another process is filling the section, or one was stopped at it: then there is no record.
         None => {
             let _filled = lock(path, std::fs::File::lock_shared);
             read().map(Option::unwrap_or_default)
         }
     }
+}
+
+/// The records of the pack `f` and what's behind them, for [`read_whole`]: none where they aren't what the directory's id of the section stands for. `None` where there's no
+/// such section.
+fn traces_in(f: &std::fs::File) -> Option<Option<(Records, Vec<u8>)>> {
+    let s = slot(f, SectionKind::LakeTraces)?;
+    let bytes = bytes_of(f, &s)?;
+    let is_whole = bytes.is_empty() || crate::write::section_id(&bytes) == s.id;
+    let all = || parse(&bytes).map(|(records, behind)| (records, behind.to_vec()));
+    Some(is_whole.then(all).flatten())
 }
 
 /// The pack at `path` locked (by `how`) against the other processes that fill its records, as long
@@ -495,32 +522,33 @@ pub(crate) enum Holder {
     Package(PathBuf),
 }
 
-/// A pack's records as this process last read or wrote them, by the pack's path, and a package
-/// pack's by the version of its file (a CDN install links one package pack into every
-/// package it holds, read once; a module's own `.slean`, written again by a build, is not shared).
-static PACKS: Mutex<Option<Packs>> = Mutex::new(None);
+/// A pack's records as this process last read or wrote them, by the pack's path. (All threads of a build come here for each module's, and each for its own: spec 010 FR117.)
+static PACKS: Shares<PathBuf, (Option<Version>, Cell)> = Shares::new();
 
-type Cell = Arc<Mutex<State>>;
+/// A package pack's by the version of its file, too: a CDN install links one package pack into every
+/// package it holds, read once. (A module's own `.slean`, written again by a build, is not shared.)
+static BY_FILE: Shares<Version, Cell> = Shares::new();
+
+/// What a module's own files say of the packs that may hold it, by its own `.slean`'s path.
+static OWN: Shares<PathBuf, Own> = Shares::new();
+
+/// (Read by all threads of a build at once, a package's for each of its modules.)
+type Cell = Arc<RwLock<State>>;
 
 /// What a pack's cell knows.
 enum State {
     Unread,
     NoSlot,
-    Held(Records),
+    /// Its records, and of a module's own pack whether the module has stayed as it was, by what stood behind them then ([`Kept::stayed_of`]).
+    Held(Records, Option<u64>),
 }
 
-impl From<Option<Records>> for State {
-    fn from(r: Option<Records>) -> State {
-        r.map_or(State::NoSlot, State::Held)
+impl From<Option<(Records, Vec<u8>)>> for State {
+    fn from(r: Option<(Records, Vec<u8>)>) -> State {
+        let held =
+            |(records, behind): (Records, Vec<u8>)| State::Held(records, Kept::stayed_of(&behind));
+        r.map_or(State::NoSlot, held)
     }
-}
-
-#[derive(Default)]
-struct Packs {
-    by_path: HashMap<PathBuf, (Option<Version>, Cell)>,
-    by_file: HashMap<Version, Cell>,
-    /// What a module's own files say of the packs that may hold it, by its own `.slean`'s path.
-    own: HashMap<PathBuf, Own>,
 }
 
 /// The build directory of a record's path, its package's name and its path in the build directory
@@ -586,13 +614,9 @@ fn holder(path: &Path) -> Option<(Holder, String)> {
 /// What the files of the module whose own `.slean` would be `own` say of the packs that may hold it,
 /// asked once until its records are written again ([`write`]).
 fn own_files(own: &Path) -> Own {
-    let packs = || PACKS.lock().unwrap_or_else(|e| e.into_inner());
-    let known = packs().as_ref().and_then(|p| p.own.get(own).cloned());
-    known.unwrap_or_else(|| {
+    OWN.get(own).unwrap_or_else(|| {
         let says = own_by(&Part::Olean.beside(own), &crate::held::Observed);
-        let mut packs = packs();
-        let packs = packs.get_or_insert_with(Packs::default);
-        packs.own.insert(own.to_path_buf(), says.clone());
+        OWN.insert(own.to_path_buf(), says.clone());
         says
     })
 }
@@ -620,53 +644,55 @@ enum Whose {
 
 /// The cell of a pack's records, read on first use (once for the links of one package's file), when it has a slot.
 fn records_of(pack: &Path, whose: Whose) -> Option<Cell> {
-    let packs = || PACKS.lock().unwrap_or_else(|e| e.into_inner());
-    let known = packs().as_ref().and_then(|p| p.by_path.get(pack).cloned());
+    let known = PACKS.get(pack);
     let version = match (whose, &known) {
         (Whose::Own, _) | (Whose::Shared, Some(_)) => None,
-        _ => slean_olean::file::open(pack).ok().map(|f| f.number()),
+        _ => slean_olean::file::version(pack).ok(),
     };
     let cell = match known {
         Some((of, cell)) if whose != Whose::Now || of == version => cell,
         known => {
-            let mut packs = packs();
-            let packs = packs.get_or_insert_with(Packs::default);
             if let Some((Some(before), _)) = known {
-                packs.by_file.remove(&before);
+                BY_FILE.remove(&before);
             }
-            let cell = version.and_then(|v| packs.by_file.get(&v).cloned());
-            let cell = cell.unwrap_or_else(|| Arc::new(Mutex::new(State::Unread)));
-            if let Some(v) = version {
-                packs.by_file.insert(v, cell.clone());
-            }
-            let of = (version, cell.clone());
-            packs.by_path.insert(pack.to_path_buf(), of);
-            cell
+            let new = || Arc::new(RwLock::new(State::Unread));
+            let cell = match version {
+                Some(v) => BY_FILE.change(v, |its| its.or_insert_with(new).clone()),
+                None => new(),
+            };
+            // (another thread may have come for it meanwhile: then both go by that one's)
+            PACKS.change(pack.to_path_buf(), |its| {
+                let its = its.or_insert_with(|| (version, cell.clone()));
+                if its.0 != version {
+                    *its = (version, cell);
+                }
+                its.1.clone()
+            })
         }
     };
-    let mut state = cell.lock().unwrap_or_else(|e| e.into_inner());
-    if matches!(*state, State::Unread) {
-        // Read under the cell's lock: the links of one file read it once.
-        *state = read_pack(pack).into();
-    }
-    let has_slot = matches!(*state, State::Held(_));
-    drop(state);
-    has_slot.then_some(cell)
+    let has_slot = |state: &State| match state {
+        State::Unread => None,
+        State::NoSlot => Some(false),
+        State::Held(..) => Some(true),
+    };
+    let known = has_slot(&cell.read().unwrap_or_else(|e| e.into_inner()));
+    let has_slot = known.or_else(|| {
+        let mut state = cell.write().unwrap_or_else(|e| e.into_inner());
+        if matches!(*state, State::Unread) {
+            // Read under the cell's lock: the links of one file read it once.
+            *state = read_whole(pack).into();
+        }
+        has_slot(&state)
+    });
+    (has_slot == Some(true)).then_some(cell)
 }
 
 /// Has the module's own pack at `own` read again at its next use, and which of the module's files say
 /// what it is asked again.
 fn read_again(own: &Path) {
-    let cell = PACKS
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .as_mut()
-        .and_then(|p| {
-            p.own.remove(own);
-            p.by_path.get(own).map(|(_, cell)| cell.clone())
-        });
-    if let Some(cell) = cell {
-        *cell.lock().unwrap_or_else(|e| e.into_inner()) = State::Unread;
+    OWN.remove(own);
+    if let Some((_, cell)) = PACKS.get(own) {
+        *cell.write().unwrap_or_else(|e| e.into_inner()) = State::Unread;
     }
 }
 
@@ -701,9 +727,9 @@ fn path_of(h: &Holder) -> &Path {
 pub fn get(path: &Path) -> Option<Record> {
     let (h, key) = holder(path)?;
     let cell = records_of(path_of(&h), h.whose())?;
-    let state = cell.lock().unwrap_or_else(|e| e.into_inner());
+    let state = cell.read().unwrap_or_else(|e| e.into_inner());
     let r = match &*state {
-        State::Held(r) => r.get(&key).cloned(),
+        State::Held(r, _) => r.get(&key).cloned(),
         _ => None,
     };
     drop(state);
@@ -733,8 +759,8 @@ pub fn get_now(path: &Path) -> Option<Record> {
             },
             Holder::Package(pack) => {
                 if let Some(cell) = records_of(&pack, Whose::Now) {
-                    return match &*cell.lock().unwrap_or_else(|e| e.into_inner()) {
-                        State::Held(r) => r.get(&format!("{pkg}/{rel}")).cloned(),
+                    return match &*cell.read().unwrap_or_else(|e| e.into_inner()) {
+                        State::Held(r, _) => r.get(&format!("{pkg}/{rel}")).cloned(),
                         _ => None,
                     };
                 }
@@ -791,33 +817,27 @@ fn write(path: &Path, record: Option<Record>) -> bool {
     let Some(cell) = records_of(pack, Whose::Own) else {
         return false;
     };
-    let mut state = cell.lock().unwrap_or_else(|e| e.into_inner());
+    let mut state = cell.write().unwrap_or_else(|e| e.into_inner());
     let _alone = lock(pack, std::fs::File::lock);
-    let now = read_slot(pack, SectionKind::LakeTraces);
-    let (records, behind) = match now.as_deref().map(decode_with) {
-        Some(now) => {
-            let (records, behind) = now.unwrap_or_default();
-            (Some(records), behind)
-        }
-        None => (None, &[][..]),
-    };
-    *state = records.into();
-    let State::Held(r) = &mut *state else {
-        return false;
-    };
-    match record {
-        Some(rec) => r.insert(key, rec),
-        None => r.remove(&key),
-    };
-    slean_base::observe::mutate("write", pack);
-    match fill_with(pack, r, behind) {
-        Ok(()) => true,
-        Err(e) => {
+    // (as they are now, and nobody else changes them: of what isn't whole there's nothing to keep)
+    let now = slean_base::observe::open(pack).ok();
+    let mut now = now
+        .and_then(|f| traces_in(&f))
+        .map(Option::unwrap_or_default);
+    if let Some((records, behind)) = &mut now {
+        match record {
+            Some(rec) => records.insert(key, rec),
+            None => records.remove(&key),
+        };
+        slean_base::observe::mutate("write", pack);
+        if let Err(e) = fill_with(pack, records, behind) {
             slean_base::eprintln!("warning: {e}");
-            *state = State::NoSlot;
-            false
+            now = None;
         }
     }
+    let is_there = now.is_some();
+    *state = now.into();
+    is_there
 }
 
 /// The key of the record at `path` in the pack that is its module, if it's one that such a pack has ([`is_own`]): none in a
@@ -865,34 +885,56 @@ pub fn fill_new(
     fill_with(pack, &now, &kept.to_bytes()).map_err(std::io::Error::other)
 }
 
-/// spec 043 FR34: what slean's Lake has written down of the module whose own pack is at `own`, and what the module's trace says that's there with it:
-/// none where the trace, which would be at `trace`, is a file of its own ([`own_key`]), and none where that pack isn't the module any more (`crate::held::own_by`):
+/// What a module's own pack says of the module, as it was read, all of it at once.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Written {
+    /// What its trace says.
+    pub trace: Vec<u8>,
+    /// What slean's Lake has written down ([`Kept::to_bytes`]).
+    behind: Vec<u8>,
+}
+
+/// spec 043 FR34: what the pack at `own`, a module's own, says of the module, and what slean's Lake has written down of it there:
+/// none where the module's trace, which would be at `trace`, is a file of its own ([`own_key`]), and none where that pack isn't the module any more (`crate::held::own_by`):
 /// stock Lake has built it since, or taken it from its cache, and leaves the pack there. (It's asked now: another process may have done so since this one
 /// asked.)
-pub fn kept_in(own: &Path, trace: &Path) -> Option<(Vec<u8>, Kept)> {
-    let is = own_by(&Part::Olean.beside(own), &crate::held::Observed);
-    if !matches!(is, Own::Pack(_)) {
+pub fn kept_in(own: &Path, trace: &Path) -> Option<(Written, Kept)> {
+    if !is_the_module(own) {
         return None;
     }
-    let slot = read_slot(own, SectionKind::LakeTraces)?;
-    let (mut records, behind) = decode_with(&slot)?;
-    let trace = records.remove(&own_key(trace)?)?;
-    Some((trace.data, Kept::from_bytes(behind)?))
+    let (mut records, behind) = read_whole(own)?;
+    let trace = records.remove(&own_key(trace)?)?.data;
+    let kept = Kept::from_bytes(&behind)?;
+    Some((Written { trace, behind }, kept))
+}
+
+/// spec 043 FR34: a module's trace, by its path, as [`get`] gives it, and whether the module has stayed as it was since its last run ([`Kept::stayed`]), then with the last find that this
+/// run knew of ([`Kept::finds`]): both of one read. A trace that's a file, or a package's, is of a module that never stays.
+pub fn trace_of(path: &Path) -> Option<(Record, Option<u64>)> {
+    let (Holder::Own(own), key) = holder(path)? else {
+        return Some((get(path)?, None));
+    };
+    let cell = records_of(&own, Whose::Own)?;
+    let state = cell.read().unwrap_or_else(|e| e.into_inner());
+    match &*state {
+        State::Held(r, stayed) => Some((r.get(&key)?.clone(), *stayed)),
+        _ => None,
+    }
 }
 
 /// spec 043 FR34: which versions there were of the module whose own pack is at `own`, as [`kept_in`] has them.
 pub fn grown_in(own: &Path, trace: &Path) -> Option<Grown> {
-    let slot = read_slot(own, SectionKind::LakeTraces)?;
-    let (records, behind) = decode_with(&slot)?;
+    let (records, behind) = read_whole(own)?;
     records.get(&own_key(trace)?)?;
-    Kept::grown_of(behind)
+    Kept::grown_of(&behind)
 }
 
-/// spec 043 FR34: the module whose own pack is at `own`, and whose trace at `trace` says `was`, is right with other imports, too: the trace says `says`
-/// from now on. Whether that's so: not where another build has put its own there, or its trace.
+/// spec 043 FR34: the module whose own pack is at `own`, and of which that says `was`, is right with other imports, too: its trace, at `trace`, says `says`
+/// from now on, and it's one that stayed as it was ([`Kept::stayed`]). Whether that's so: not where another build has put its own there, though it has the same trace: what its
+/// run asked, and which find it knew of, is another's then, and this one hasn't decided by that.
 ///
-/// All of it is done to one file, which `own` still has to lead to in the end.
-pub fn put_trace(own: &Path, trace: &Path, was: &[u8], says: String) -> std::io::Result<bool> {
+/// All of it is done to one file, which `own` still has to lead to in the end; and that has to be the module then: stock Lake may have built it meanwhile.
+pub fn put_trace(own: &Path, trace: &Path, was: &Written, says: String) -> std::io::Result<bool> {
     let Some(key) = own_key(trace) else {
         return Ok(false);
     };
@@ -901,12 +943,15 @@ pub fn put_trace(own: &Path, trace: &Path, was: &[u8], says: String) -> std::io:
     if !cfg!(windows) {
         f.lock()?;
     }
-    let bytes = slot_bytes(&f, SectionKind::LakeTraces);
-    let Some((mut records, behind)) = bytes.as_deref().and_then(decode_with) else {
+    let Some((mut records, behind)) = traces_in(&f).flatten() else {
+        return Ok(false);
+    };
+    let is_it = behind == was.behind;
+    let Some(behind) = Kept::once_it_stayed(&behind).filter(|_| is_it) else {
         return Ok(false);
     };
     match records.get_mut(&key) {
-        Some(record) if record.data == was => {
+        Some(record) if record.data == was.trace => {
             *record = Record {
                 data: says.into_bytes(),
                 mtime: time_of(std::time::SystemTime::now()),
@@ -915,12 +960,26 @@ pub fn put_trace(own: &Path, trace: &Path, was: &[u8], says: String) -> std::io:
         _ => return Ok(false),
     }
     slean_base::observe::mutate("write", own);
-    let bytes = [&encode(&records), behind].concat();
+    let bytes = [encode(&records), behind].concat();
     let rows = records.len() as u64;
-    fill_slot_in(&mut f, SectionKind::LakeTraces, &bytes, rows)?;
+    let filled = fill_slot_in(&mut f, SectionKind::LakeTraces, &bytes, rows);
+    // (compared while it's open: the number of a file that's gone can be another one's)
+    let is_there = filled.and_then(|()| {
+        let is = slean_olean::file::place_of(&f, &f.metadata()?)?;
+        Ok(slean_olean::file::place_at(own).is_ok_and(|at| at == is))
+    });
+    // The file's lock goes before anybody is told: who reads a pack's records holds what the process knows of them, and may wait for that lock.
+    drop(f);
     written_elsewhere(trace);
-    let is = slean_olean::file::place_of(&f, &f.metadata()?)?;
-    Ok(slean_olean::file::place_at(own).is_ok_and(|at| at == is))
+    Ok(is_there? && is_the_module(own))
+}
+
+/// Whether the pack `own` is the module that it's named for, as all lies there now.
+fn is_the_module(own: &Path) -> bool {
+    matches!(
+        own_by(&Part::Olean.beside(own), &crate::held::Observed),
+        Own::Pack(_)
+    )
 }
 
 /// spec 031 FR139: whether the module's own pack `own` is what [`copy_with`] makes of `from` with `records`: the same bytes but for Lake's
@@ -948,13 +1007,18 @@ pub fn is_copy_with(
             .is_ok_and(|from| without_lake_records(from) == without_lake_records(there))
 }
 
-/// The records in the raw pack `bytes`: none in one without a slot, or whose slot is being filled.
+/// The records in the raw pack `bytes`: none in one without a slot, or whose slot is being filled ([`traces_in`]).
 fn records_in(bytes: &[u8]) -> Option<Records> {
     let (_, entry) = payload_of(bytes)?;
     let entry = bytes.get(entry..entry + DIR_ENTRY_LEN)?;
     let at = |field| usize::try_from(u64_at(entry, field)).ok();
     let (offset, stored) = (at(24)?, at(32)?);
-    decode(bytes.get(offset..offset.checked_add(stored)?)?)
+    let its = bytes.get(offset..offset.checked_add(stored)?)?;
+    let is_whole = its.is_empty() || crate::write::section_id(its) == entry[40..56];
+    is_whole
+        .then(|| parse(its))
+        .flatten()
+        .map(|(records, _)| records)
 }
 
 /// Every record the packs under `dir` hold, at the path Lake would have written it as a file:
@@ -1020,13 +1084,17 @@ pub fn records_under(dir: &Path) -> BTreeMap<PathBuf, Record> {
 /// Forgets the packs under `dir`, as a process that starts now: another test's stay.
 #[cfg(test)]
 fn forget(dir: &Path) {
-    let mut packs = PACKS.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(packs) = packs.as_mut() {
-        packs.own.retain(|pack, _| !pack.starts_with(dir));
-        packs.by_path.retain(|pack, _| !pack.starts_with(dir));
-        let by_path = &packs.by_path;
-        let known = |cell: &Cell| by_path.values().any(|(_, k)| Arc::ptr_eq(k, cell));
-        packs.by_file.retain(|_, cell| known(cell));
+    let (mut own, mut packs) = (vec![], vec![]);
+    OWN.for_each(|pack, _| own.push(pack.clone()));
+    PACKS.for_each(|pack, _| packs.push(pack.clone()));
+    let is_below = |pack: &PathBuf| pack.starts_with(dir);
+    own.iter()
+        .filter(|pack| is_below(pack))
+        .for_each(|pack| _ = OWN.remove(pack));
+    for pack in packs.iter().filter(|pack| is_below(pack)) {
+        if let Some((Some(version), _)) = PACKS.remove(pack) {
+            BY_FILE.remove(&version);
+        }
     }
 }
 
@@ -1120,6 +1188,72 @@ mod tests {
         assert_eq!(module_of("lib/lean/Top.trace"), Some("Top"));
         assert_eq!(module_of("lib/lean//A/B.trace"), Some("A/B"));
         assert_eq!(module_of("lib/libFoo.a.trace"), None, "no module's");
+    }
+
+    /// spec 017 FR60, spec 043 FR34: a write into a module's slot that a stop cut short anywhere leaves the module's records and what's written down behind them as they were
+    /// before or as they are to be, both of one write, or neither: never the new trace of one that stayed with the mark that it ran. (By the records' own digest it would.)
+    #[test]
+    fn a_write_that_was_cut_short_leaves_nothing() {
+        let dir = std::env::temp_dir().join(format!("slean-cut-short-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("A.slean");
+        let raw = crate::write::to_bytes(crate::format::Profile::Module, "test", &[]).0;
+        write_with_slots(&raw, &p).unwrap();
+        let key = "lib/lean/A.trace".to_string();
+        let grown = Some(Grown::found(1, [1, 1]));
+        let kept = Kept {
+            finds: 3,
+            grown,
+            ..Kept::default()
+        };
+        let fill = |says: &str, behind: &[u8]| {
+            let records = Records::from([(key.clone(), rec(says.as_bytes(), (1, 0)))]);
+            fill_with(&p, &records, behind).unwrap();
+            std::fs::read(&p).unwrap()
+        };
+        let ran = kept.to_bytes();
+        let stayed = Kept::once_it_stayed(&ran).unwrap();
+        // (the new inputs' trace is another one, of the same length and of another)
+        for says in [
+            "{\"depHash\": \"2\"}",
+            "{\"depHash\": \"2\", \"longer\": 1}",
+        ] {
+            let old = fill("{\"depHash\": \"1\"}", &ran);
+            let new = fill(says, &stayed);
+            let of = |bytes: &[u8]| {
+                std::fs::write(&p, bytes).unwrap();
+                read_whole(&p).unwrap()
+            };
+            let (before, after) = (of(&old), of(&new));
+            assert_eq!(Kept::stayed_of(&before.1), None);
+            assert_eq!(Kept::stayed_of(&after.1), Some(3));
+            // the section's bytes go first, from their start, and the entry in the directory behind them
+            let entry = slot(&std::fs::File::open(&p).unwrap(), SectionKind::LakeTraces).unwrap();
+            let (entry, start) = (entry.entry_at as usize, entry.offset as usize);
+            let old: Vec<u8> = [old.clone(), vec![0; new.len().saturating_sub(old.len())]].concat();
+            let mut torn = 0;
+            for end in start..=new.len() {
+                let mut cut = old.clone();
+                cut[start..end].copy_from_slice(&new[start..end]);
+                let is = of(&cut);
+                assert!(is == before || is == Default::default(), "{end}: {is:?}");
+                // (what the records' own digest says of it)
+                let its = read_slot(&p, SectionKind::LakeTraces).unwrap();
+                let by_itself = decode(&its).zip(parse(&its));
+                torn += usize::from(by_itself.is_some_and(|(records, (_, behind))| {
+                    records == after.0 && Kept::stayed_of(behind).is_none()
+                }));
+            }
+            assert_eq!(torn > 0, says.len() == "{\"depHash\": \"1\"}".len());
+            for end in entry..=entry + 56 {
+                let mut cut = new.clone();
+                cut[end..entry + 56].copy_from_slice(&old[end..entry + 56]);
+                std::fs::write(&p, &cut).unwrap();
+                let is = read_whole(&p).unwrap_or_default();
+                assert!(is == after || is == Default::default(), "{end}: {is:?}");
+            }
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// spec 017 FR45: the record of a module whose last component has a `.` of its own is that
@@ -1549,6 +1683,70 @@ mod tests {
         assert_eq!(now(), None);
         std::fs::remove_file(&package).unwrap();
         assert_eq!(now(), None);
+        forget(&d);
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    /// spec 010 FR117, spec 017 FR60: all threads of a build ask for the records of their own modules at once, of modules of their own and of a package's, whose file several packages have: each gets its
+    /// own, and a package's pack is read once, by whichever path they come.
+    #[test]
+    fn many_threads_ask_for_the_records_of_many_modules() {
+        const MODULES: usize = 200;
+        let d = std::env::temp_dir().join(format!("slean-pack-many-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let lib = |package: &str| d.join(package).join(".lake/build/lib/lean");
+        let packages = ["one", "two", "three"];
+        let mut records = Records::new();
+        for (package, m) in packages
+            .iter()
+            .flat_map(|p| (0..MODULES).map(move |m| (p, m)))
+        {
+            let says = format!("{package} {m}");
+            let key = format!("{package}/lib/lean/M{m}.trace");
+            records.insert(key, rec(says.as_bytes(), (1, 0)));
+        }
+        let first = lib(packages[0]).join(crate::cdn::install::PACK_FILE);
+        for package in packages {
+            std::fs::create_dir_all(lib(package)).unwrap();
+            if package == packages[0] {
+                std::fs::write(&first, module_pack_bytes()).unwrap();
+                fill_pack(&first, &records).unwrap();
+            } else {
+                let its = lib(package).join(crate::cdn::install::PACK_FILE);
+                std::fs::hard_link(&first, its).unwrap();
+            }
+            // (every fifth one was built here)
+            for m in (0..MODULES).step_by(5) {
+                let own = lib(package).join(format!("M{m}.slean"));
+                std::fs::write(&own, module_pack_bytes()).unwrap();
+                let mut its = Records::new();
+                let says = format!("own {package} {m}");
+                let key = format!("lib/lean/M{m}.trace");
+                its.insert(key, rec(says.as_bytes(), (1, 0)));
+                fill_pack(&own, &its).unwrap();
+            }
+        }
+        forget(&d);
+        slean_base::sync::scope(|s| {
+            for t in 0..16 {
+                let lib = &lib;
+                s.spawn(move || {
+                    for i in 0..3 * MODULES {
+                        let i = (i * 7 + t) % (3 * MODULES);
+                        let (package, m) = (packages[i % 3], i / 3);
+                        let own = if m.is_multiple_of(5) { "own " } else { "" };
+                        let is = get(&lib(package).join(format!("M{m}.trace"))).unwrap();
+                        assert_eq!(is.data, format!("{own}{package} {m}").into_bytes());
+                    }
+                });
+            }
+        });
+        let cell = |package: &str| {
+            let pack = lib(package).join(crate::cdn::install::PACK_FILE);
+            records_of(&pack, Whose::Shared).unwrap()
+        };
+        let [one, two, three] = packages.map(cell);
+        assert!(Arc::ptr_eq(&one, &two) && Arc::ptr_eq(&one, &three));
         forget(&d);
         let _ = std::fs::remove_dir_all(d);
     }

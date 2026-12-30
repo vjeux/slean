@@ -144,9 +144,6 @@ entries! {
     decl = "Lean.PrettyPrinter.Parenthesizer.rawStx.parenthesizer",
     lean_src = "Lean/PrettyPrinter/Parenthesizer.lean:407"
 )]
-#[allow(dead_code)]
-fn raw_stx_parenthesizer_registration() {}
-
 // src/Lean/Parser.lean:76-80: the token kinds' parenthesizers, `@[builtin_parenthesizer <kind>]`
 // registrations of the generated `Parser.Term` combinators (whose own registrations carry the
 // parser's name, not the kind).

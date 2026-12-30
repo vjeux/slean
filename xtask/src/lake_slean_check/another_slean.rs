@@ -233,9 +233,13 @@ fn modules(
     must("the right module", side.read()?, "3");
     // Nothing but the number tells.
     put_module(&side, &kept, By::Us)?;
-    // (what imports it may be built again: a `.slean` holds the hashes of its parts)
+    // (what imports it may be built again: a `.slean` holds the hashes of its parts; and not what asked it for nothing that's another, spec 043 FR34)
     let again = built(&[])?;
-    must("this slean's, built", again.replace("W W.B", ""), "");
+    must(
+        "this slean's, built",
+        again.replace("W ", "").replace("W.B", ""),
+        "",
+    );
     must("this slean's, read", side.read()?, "2");
     let mut cases = vec![
         (By::Another, &[][..]),

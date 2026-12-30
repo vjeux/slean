@@ -50,7 +50,7 @@ fn freeze_over(rows: &[u8], n: u32) -> Result<Frozen, String> {
     let store = Store::new();
     intern(&mut store.builder(), false);
     let (backing, range) = aligned(rows);
-    store.freeze_over_expr_rows(backing, range, n, 2)
+    store.freeze_over_expr_rows(backing, range, n)
 }
 
 /// The offset of the first row of kind `kind`.

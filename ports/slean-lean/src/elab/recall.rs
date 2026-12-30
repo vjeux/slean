@@ -275,7 +275,7 @@ fn check_recalled_value(
     let info_ty = crate::data::vocab::declaration::ci_type(info);
     let new_ty = crate::data::vocab::declaration::ci_type(new_info);
     let new_type = crate::meta::level_params::instantiate_borrowed(&new_ty, &ps, &mvs);
-    if !crate::meta::basic_misc::exports::is_def_eq(tm.inner_mut(), info_ty.clone(), new_type)? {
+    if !crate::meta::meta_basic::is_expr_def_eq(tm.inner_mut(), info_ty.clone(), new_type)? {
         suggest_and_throw_mismatch(
             tm.inner_mut(),
             decl_name,
@@ -303,11 +303,8 @@ fn check_recalled_value(
         ),
     };
     let new_val = crate::meta::level_params::instantiate_borrowed(&new_val, &ps, &mvs);
-    if !crate::meta::basic_misc::exports::is_def_eq(
-        tm.inner_mut(),
-        info_val.clone(),
-        new_val.clone(),
-    )? {
+    if !crate::meta::meta_basic::is_expr_def_eq(tm.inner_mut(), info_val.clone(), new_val.clone())?
+    {
         let msg = MessageData::compose(
             MessageData::compose(
                 MessageData::compose(
@@ -376,7 +373,7 @@ fn check_recalled_type(
     let mvs = fresh_level_mvars(tm.inner_mut(), &ps);
     let info_ty = crate::data::vocab::declaration::ci_type(info);
     let info_type = crate::meta::level_params::instantiate_borrowed(&info_ty, &ps, &mvs);
-    if !crate::meta::basic_misc::exports::is_def_eq(tm.inner_mut(), info_type, ty.clone())? {
+    if !crate::meta::meta_basic::is_expr_def_eq(tm.inner_mut(), info_type, ty.clone())? {
         suggest_and_throw_mismatch(
             tm.inner_mut(),
             decl_name,

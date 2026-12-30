@@ -1019,7 +1019,7 @@ import A
 set_option trace.profiler.useHeartbeats true in
 set_option trace.profiler.threshold 0 in
 set_option trace.profiler true in
-theorem b : g [1,2] = 2 := by simp [g]
+#check g [1,2]
 --! then
 --! more 500 A.lean
 theorem n# : # = # := rfl

@@ -204,7 +204,7 @@ pub fn decls_mk_entries(
     let info = crate::core::rt::monad_env::get_async_const_info(m, decl_name.clone(), false)?;
     let ty = info.sig().get().r#type().clone();
     if crate::meta::infer_type::exports::is_prop(m, ty)? {
-        if !crate::simp::simp_theorems::exports::is_rfl_theorem(m.inner_mut(), decl_name.clone())? {
+        if !crate::simp::simp_theorems::is_rfl_theorem(m.inner_mut(), &decl_name)? {
             let msg = crate::m!(
                 "cannot use `",
                 crate::core::rt::message::MessageData::from_obj(
@@ -227,7 +227,7 @@ pub fn decls_mk_entries(
     }
     let mut entries = Vec::new();
     for name in names.thms().iter() {
-        if crate::simp::simp_theorems::exports::is_rfl_theorem(m.inner_mut(), name.clone())? {
+        if crate::simp::simp_theorems::is_rfl_theorem(m.inner_mut(), &name)? {
             entries.push(Entry::thm(mk_theorem_from_decl(m, name)?));
         }
     }

@@ -10,7 +10,9 @@ lean-types	derive_via	INSTS	thread-local	noted	put back
 regalloc2	shown	Before	drop	apart	around slean's own work: making objects, compiling, checking, starting up
 regalloc2	crate	SEES	thread-local	apart	around slean's own work: making objects, compiling, checking, starting up
 slean-base	concurrency	Permits	drop	apart	slean's threads run what it lends them to, none of it a user's
-slean-base	desks	AtTheEnd	drop	refused	around a piece of work or a wait: a thread at a piece counts as holding something (`work` in desks.rs), so an evaluation that began before it isn't left from there; a wait says itself what is to be done (`scoped::if_left`), and the third use is around a whole run (`occupies`)
+slean-base	desks	AtTheEnd	drop	refused	around a piece of work or a wait: a thread at a piece counts as holding something (`work` in desks.rs), so an evaluation that began before it isn't left from there; a wait says itself what is to be done (`scoped::if_left`), the third use is around a whole run (`occupies`), and the fourth where a thread of the desks lets go of something, with no evaluation below that on its stack (`is_away_for`)
+slean-base	desks	IsAhead	drop	refused	around a piece of work, which counts as holding something
+slean-base	desks	IsComing	drop	refused	gone before the piece of work begins, which counts as holding something
 slean-base	desks	Lies	drop	refused	around a piece of work, which counts as holding something
 slean-base	desks	Mine	drop	thread	given back when the thread ends
 slean-base	desks	Promise	drop	memory	what was promised: whoever waits is told that nobody will say it
@@ -21,6 +23,8 @@ slean-os	lend	Back	drop	refused	the thread lends its frames to others (`slean_os
 slean-os	lend	In	drop	refused	inside of a piece of work, which counts as holding something
 slean-os	lend	Lends	drop	refused	the thread lends its frames to others (`slean_os::lend::lent_above`)
 slean-base	fsgate	Closed	drop	apart	around a whole run, or a wait
+slean-base	goes	Goes	drop	noted	the thread-local that has it is put back, and the file goes with it
+slean-base	imported	Asked	drop	apart	around slean's own work with files
 slean-base	json	Tree	drop	memory	what is in the value, one after another
 slean-base	regions	Kept	drop	memory	a cache, or what one keeps
 slean-base	regions	Own	drop	thread	given back when the thread ends
@@ -46,6 +50,7 @@ slean-base	desks	COMES	thread-local	thread	no more once the thread has found som
 slean-base	desks	COUNTED	thread-local	undone	what the thread counts for: a wait puts it back (`rests`), and what else changes it is around a whole run
 slean-base	desks	CURRENT	thread-local	refused	around a piece of work, which counts as holding something
 slean-base	desks	HAS_ROOM	thread-local	undone	a wait puts it back (`rests`), and what else changes it is around a whole run
+slean-base	desks	IS_AWAY	thread-local	apart	around slean's own work: a thread of the desks sets it with nothing else on its stack, or in a piece that only such a thread begins (`Kind::on_its_own`)
 slean-base	desks	IS_DESKS	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-base	desks	IS_ONE_OF_ITS	thread-local	apart	around a whole run, or a wait
 slean-base	desks	KEEPS_OF	thread-local	apart	around slean's own work: a thread of the desks sets it with nothing else on its stack
@@ -54,8 +59,11 @@ slean-base	desks	OCCUPIES	thread-local	apart	around a whole run, or a wait
 slean-base	desks	RUN	thread-local	apart	around a whole run, or a wait
 slean-base	desks	THREAD	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-base	desks	WORKS	thread-local	undone	a wait puts it back (`rests`)
+slean-base	numbers	CALLED	thread-local	thread	taken by the very next function that begins in the form that a closure has, whichever it is: nothing of a user's runs before that
 slean-os	lend	LENDS_AT	thread-local	refused	what the thread holds or lends: compared with where the evaluation began
 slean-base	fsgate	EXEMPT	thread-local	noted	put back
+slean-base	goes	FILE	thread-local	noted	put back
+slean-base	goes	APART	thread-local	noted	put back
 slean-base	panic	CATCHING	thread-local	noted	put back
 slean-base	panic	SHELL	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-base	panic	SINK	thread-local	thread	a count, a statistic, or what holds for the whole thread
@@ -72,6 +80,10 @@ slean-base	sync	SLOT	thread-local	thread	a count, a statistic, or what holds for
 slean-base	sync	UNSEEN	thread-local	refused	what the thread holds or lends: compared with where the evaluation began
 slean-base	regions	READS	thread-local	apart	around slean's own work with what an import keeps, which runs nothing of a user's
 slean-base	regions	MINE	thread-local	apart	which of the locks is this thread's: the same as long as it runs
+slean-base	step	Counted	drop	undone	it says itself what is to be done (`if_left`)
+slean-base	step	NOW	thread-local	noted	put back
+slean-base	step	COMPARED	thread-local	noted	put back
+slean-base	step	SPOILED	thread-local	memory	why the last step of this thread isn't used again: a step that finds another one's number there isn't used again either
 slean-driver	verify_batch	Place	drop	apart	around a whole run, or a wait
 slean-driver	deferred_init::ensure_frontend	INITIALIZING	thread-local	apart	set around slean's own work alone
 slean-init	system::lean_std::sync::channel::atomically	Unlock	drop	as-stock	the channel's own mutex, a value of Lean's, stays taken
@@ -83,6 +95,7 @@ slean-ir	interp	AsBefore	drop	noted	what it changes of an interpreter is, by the
 slean-ir	interp	Interp	drop	memory	an interpreter's stack and the objects it keeps
 slean-ir	interp	Restore	drop	noted	the thread-local it puts back is
 slean-ir	interp::catch	Leave	drop	noted	the thread-local it puts back is
+slean-ir	interp::home::go_in	Release	drop	memory	a reference of an object, or an object's memory
 slean-ir	interp::run_closure	Release	drop	memory	a reference of an object, or an object's memory
 slean-ir	interp::with_library	Unwind	drop	noted	the library interpreter's stacks are, by the interpreter's note
 slean-ir	jit	Claims	drop	apart	around slean's own work: making objects, compiling, checking, starting up
@@ -132,6 +145,8 @@ slean-kernel-lean	nbe_bridge	VALUES	thread-local	thread	a count, a statistic, or
 slean-kernel-lean	open	GOING	thread-local	apart	set around slean's own work alone
 slean-kernel-lean	stack	NO_OTHER	thread-local	noted	put back
 slean-lake	build::actions	Own	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
+slean-lake	build::ahead	Ahead	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
+slean-lake	build::ahead::at_it	Before	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	build::creating::Creating::find_or_create	Done	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	build::lake_workers	ModuleProcess	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	build::lake_workers	Slot	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
@@ -144,11 +159,14 @@ slean-lake	build::module_imports	Lent	drop	apart	Lake's own work around a build'
 slean-lake	build::native_slean	Making	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	cdn	Filling	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	cdn	Prefetching	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
+slean-lake	build::ahead	AT	thread-local	apart	set around slean's own work alone
+slean-lake	build::lake_workers	AT	thread-local	apart	set around slean's own work alone
 slean-lake	build::lake_workers	BEGAN	thread-local	apart	set around slean's own work alone
+slean-lake	build::lake_workers	IMPORTS	thread-local	apart	set around slean's own work alone
+slean-lake	build::lake_workers	WAITED	thread-local	apart	set around slean's own work alone
 slean-lake	build::lake_workers::modules	SLOT	thread-local	apart	set around slean's own work alone
 slean-lake	build::lake_workers::schedule	CURRENT	thread-local	apart	set around slean's own work alone
 slean-lake	lake_main	INITIALIZING	thread-local	apart	set around slean's own work alone
-slean-lean	compiler_ir::compiler::init_attr	CHANGING_HERE	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-lean	compiler::lcnf::arena::with_active	Back	drop	noted	the thread-local it puts back is
 slean-lean	compiler::lcnf::lctx_store::run	Pop	drop	noted	the thread-local it puts back is
 slean-lean	data::vocab::mk_binding	ExprSet	drop	memory	a scratch table, which goes back to its thread's pool or is freed
@@ -192,7 +210,6 @@ slean-lean	env::fs_view	NO_IMPORT	thread-local	noted	put back
 slean-lean	env::module_data::unplaced	UNPLACED	thread-local	undone	replaced for the extent of a call (`slean_base::scoped::replace`)
 slean-lean	env::pack_read	READING	thread-local	noted	put back
 slean-lean	env::pack_read	SNAPSHOT	thread-local	apart	set around slean's own work alone
-slean-lean	env::session_base	ACTED	thread-local	noted	put back
 slean-lean	grind::ematch_round	PROFILE_ACTIONS_GOAL	thread-local	noted	put back
 slean-lean	grind::handles	PROFILE_BODIES	thread-local	noted	put back
 slean-lean	grind::handles	PROFILE_BODIES_GRIND	thread-local	noted	put back
@@ -253,6 +270,7 @@ slean-olean	prevalidate	Ahead	drop	apart	around slean's own work with files
 slean-olean	valid_cache	Walk	drop	apart	around slean's own work with files
 slean-olean-abi	reader	ReadsFor	drop	noted	the thread-local it puts back is
 slean-olean-abi	reader	IMPORT	thread-local	noted	put back
+slean-olean-abi	reader	TOOK	thread-local	noted	put back
 slean-olean-abi	reader	LATER	thread-local	undone	replaced for the extent of a call (`slean_base::scoped::replace`)
 slean-os	objects	Held	drop	memory	one of the uses that the loader counts of a library: left behind, it stays loaded
 slean-olean-abi	validate	LAST	thread-local	memory	empty tables or a buffer for the next call, which makes others where they are gone
@@ -268,9 +286,13 @@ slean-record	keyed	WALK	thread-local	memory	empty tables or a buffer for the nex
 slean-rt	containers::id_memo	IdMemo	drop	memory	a cache, or what one keeps
 slean-rt	containers::id_memo	AT_THREAD_END	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt	containers::id_memo	FILLED	thread-local	thread	a count, a statistic, or what holds for the whole thread
+slean-lean	env::made_of	LISTS	thread-local	noted	put back
+slean-lean	env::made_of	EVALUATED	thread-local	noted	put back
+slean-rt	containers::walked	OWN	thread-local	noted	put back
 slean-os	crate	SignalStack	drop	thread	given back when the thread ends
 slean-rt-core	alloc	WordGuard	drop	refused	the thread holds it (`slean_base::sync::held`, `holds_unseen`, the allocator's own count)
 slean-rt-core	alloc::objects_from	Back	drop	apart	around slean's own work: making objects, compiling, checking, starting up
+slean-rt-core	ended	Objects	drop	memory	references of an ended session, let go of on the thread that frees it, where nothing is evaluated: what a left frame held stays until the process ends
 slean-rt-core	ended	Share	drop	memory	what a run left, which is handed to the thread that frees it; one that a left frame holds stays until the process ends
 slean-rt-core	frame	Owned	drop	memory	a reference of an object, or an object's memory
 slean-rt-core	io::windows_zones	Calendar	drop	apart	around questions to the ICU that Windows brings, which runs nothing of a user's
@@ -285,7 +307,8 @@ slean-rt-core	reporting	Reporting	drop	undone	it says itself what is to be done 
 slean-rt-core	runs::imp	OfLakes	drop	apart	around slean's own work with files
 slean-rt-core	runs::imp	Run	drop	apart	around a whole run, or a wait
 slean-rt-core	runs::imp	Starting	drop	apart	around slean's own work with files
-slean-rt-core	second_stack::switching	Stack	drop	memory	the stacks that evaluations left are kept for their session
+slean-rt-core	second_stack::imp	Stack	drop	memory	the stacks that evaluations left are kept for their session
+slean-rt-core	second_stack::imp	AsFiber	drop	memory	on Windows: lives while a thread goes to another stack, on the one that it goes back to
 slean-rt-core	session	Bound	drop	refused	the thread is bound to another session than where the evaluation began
 slean-rt-core	process	End	drop	apart	around slean's own work with files
 slean-rt-core	session	Session	drop	memory	the session goes when its last holder does; one that a left frame holds stays until the process ends
@@ -310,6 +333,12 @@ slean-rt-core	init	LEAN_STACK	thread-local	thread	a count, a statistic, or what 
 slean-rt-core	init	THREAD_FINALIZERS	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt-core	init::check_memory	CALLS	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt-core	init_watch	WATCH	thread-local	undone	replaced for the extent of a call (`slean_base::scoped::replace`)
+slean-rt-core	making	Call	drop	apart	around slean's own work: making objects, compiling, checking, starting up
+slean-rt-core	making	Making	drop	apart	around slean's own work: making objects, compiling, checking, starting up
+slean-rt-core	making	CALLS	thread-local	apart	around slean's own work: making objects, compiling, checking, starting up
+slean-rt-core	making	ON	thread-local	apart	around slean's own work: making objects, compiling, checking, starting up
+slean-rt-core	making	SCOPES	thread-local	apart	around slean's own work: making objects, compiling, checking, starting up
+slean-rt-core	making::knows_of_forks	LOCKED	thread-local	apart	around the process's `fork`: nothing of a user's runs meanwhile
 slean-rt-core	io	CUR_STREAMS	thread-local	as-stock	what a program sets of its thread stays set
 slean-rt-core	io	INITIALIZING_HERE	thread-local	noted	put back
 slean-rt-core	memcheck	BUSY	thread-local	apart	set around slean's own work alone
@@ -317,12 +346,13 @@ slean-rt-core	io	ON_DISK	thread-local	noted	put back
 slean-rt-core	mutex::thread_token	TOKEN	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt-core	object	TAKEN	thread-local	refused	what the thread holds or lends: compared with where the evaluation began
 slean-rt-core	observe	OWN	thread-local	noted	put back
+slean-rt-core	observe	MOVES	thread-local	noted	put back
 slean-rt-core	panics	SAID	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt-core	rc_census	LOCAL	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt-core	runs::imp	DOES	thread-local	noted	put back
 slean-rt-core	runs::imp	ENDER	thread-local	thread	a count, a statistic, or what holds for the whole thread
-slean-rt-core	second_stack::switching	FREE	thread-local	thread	a count, a statistic, or what holds for the whole thread
-slean-rt-core	second_stack::switching	INNERMOST	thread-local	undone	a second stack's own, put back by `second_stack::evaluate`
+slean-rt-core	second_stack	FREE	thread-local	thread	a count, a statistic, or what holds for the whole thread
+slean-rt-core	second_stack	INNERMOST	thread-local	undone	a second stack's own, put back by `second_stack::evaluate`
 slean-rt-core	session	ACTS	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt-core	session	CURRENT	thread-local	refused	what the thread holds or lends: compared with where the evaluation began
 slean-rt-core	session	LAST_SESSION	thread-local	thread	a count, a statistic, or what holds for the whole thread

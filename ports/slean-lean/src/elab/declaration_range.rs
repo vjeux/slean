@@ -2,13 +2,10 @@
 //! Apache 2.0): declaration ranges. The `[Monad m] [MonadFileMap m]`-generic functions stay
 //! compiled.
 
-use lean_obj::{LString, LeanLazy, Nat};
+use crate::elab::port_util::arg;
+use lean_obj::{LString, LeanLazy};
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::prelude::*;
-
-fn arg(stx: &Syntax, i: u64) -> Syntax {
-    slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(i))
-}
 
 static INSTANCE: LeanLazy<Name> = LeanLazy::new(|| {
     ["Lean", "Parser", "Command", "instance"]

@@ -58,9 +58,7 @@ pub fn exported_by(env: &LeanEnvironment, m: &lean_types::Nat) -> Vec<Name> {
 /// Whether the imported module `m` exports `n` under a name for C, as far as `env` knows it.
 pub fn is_exported_in(env: &LeanEnvironment, m: &lean_types::Nat, n: &Name) -> bool {
     let attr = crate::lean_globals::lean::compiler::export_attr::EXPORT_ATTR.get();
-    let attr = ParametricAttribute::<Name>::cast_ref(attr.as_obj());
-    let of = slean_record::unrecorded(|| crate::env::attributes::params_in(attr, env, m));
-    of.iter().any(|(f, _)| f == n)
+    crate::env::attributes::is_given_in(attr, env, m, n)
 }
 
 /// `Lean.isExport`: `@[export]` definitions and `main`.

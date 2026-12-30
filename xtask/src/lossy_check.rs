@@ -23,6 +23,9 @@
 //! - **A sort by a part of what is sorted** (spec 002 FR39). Two elements with the same part are equal to the sort and may be told
 //!   apart by whoever reads the list, and where Lean sorts, its steps say which comes first. So a port sorts by slean-base's
 //!   `sort.rs`, or a `// order: …` comment, on the sort's line or among the three above it, says why it doesn't matter there.
+//! - **A walk over a map whose order counts for nothing** (spec 043 FR38). A map's order goes by its keys' hashes, and a fresh name has another one below an edit:
+//!   a command that sees an order of them is noted, unless the walk is one of those that aren't ([`IN_ANY_ORDER`]). There a `// order: …` comment
+//!   says in the same place why what comes of it is the same in any order.
 
 use std::path::Path;
 
@@ -119,6 +122,14 @@ const BY_A_PART: &[&str] = &[
     ".max_by_key(",
     ".min_by(",
     ".min_by_key(",
+];
+
+/// The walks over a map that nobody notes, and the comparison of two keys that nobody does.
+const IN_ANY_ORDER: &[&str] = &[
+    "fold_in_any_order(",
+    "foldl_in_any_order(",
+    "added_since_in_any_order(",
+    "compared_in_any_order(",
 ];
 
 /// The reads of a number that can fail.
@@ -222,7 +233,13 @@ pub fn check(root: &Path) -> Result<usize, String> {
         if rel.contains("/tests/") {
             continue;
         }
-        errors.extend(sorts_by_a_part(&text).into_iter().map(|(line, call)| {
+        errors.extend(without_a_reason(&text, IN_ANY_ORDER).into_iter().map(|(line, call)| {
+            format!(
+                "{rel}:{line}: a walk that nobody notes, `{call}…)` (spec 043 FR38): say in a `// order: …` comment why what comes of it is the same in \
+                 any order of the keys"
+            )
+        }));
+        errors.extend(without_a_reason(&text, BY_A_PART).into_iter().map(|(line, call)| {
             format!(
                 "{rel}:{line}: a sort by a part, `{call}…)` (spec 002 FR39): where Lean sorts, use slean-base's `sort.rs`, whose steps \
                  are Lean's; where only slean does, say in a `// order: …` comment why two equal ones may come either way"
@@ -343,9 +360,9 @@ fn narrowed_lengths(text: &str) -> Vec<(usize, String)> {
     out
 }
 
-/// The lines (1-based) of `text`, outside its test modules and comments, with a call of [`BY_A_PART`] and no `// order: …` comment on the
-/// line or the three above it.
-fn sorts_by_a_part(text: &str) -> Vec<(usize, &'static str)> {
+/// The lines (1-based) of `text`, outside its test modules and comments, with one of `calls` (not where the function is made) and no `// order: …` comment on
+/// the line or the three above it.
+fn without_a_reason(text: &str, calls: &[&'static str]) -> Vec<(usize, &'static str)> {
     let lines: Vec<&str> = text.lines().collect();
     let tests = test_lines(&lines);
     let mut out = Vec::new();
@@ -353,12 +370,9 @@ fn sorts_by_a_part(text: &str) -> Vec<(usize, &'static str)> {
         let code = line.split("//").next().unwrap_or("");
         let mut near = lines[i.saturating_sub(3)..=i].iter();
         if !near.any(|l| l.contains("// order: ")) {
-            out.extend(
-                BY_A_PART
-                    .iter()
-                    .filter(|c| code.contains(**c))
-                    .map(|c| (i + 1, *c)),
-            );
+            let made = |c: &&&str| code.contains(&format!("fn {}", c.trim_end_matches('(')));
+            let calls = calls.iter().filter(|c| code.contains(**c) && !made(c));
+            out.extend(calls.map(|c| (i + 1, *c)));
         }
     }
     out
@@ -439,7 +453,9 @@ fn is_length(name: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{lossy_reads, name_parts, narrowed_lengths, sorts_by_a_part, walks};
+    use super::{
+        BY_A_PART, IN_ANY_ORDER, lossy_reads, name_parts, narrowed_lengths, walks, without_a_reason,
+    };
 
     /// spec 014 FR95: a file that takes the binders of one form of a term apart and makes those of the other is found,
     /// either way; one that stays in one form, or only asks what kind a term is, is not.
@@ -517,8 +533,28 @@ mod tests {
 let first = v.iter().min_by(|a, b| a.0.cmp(&b.0));
 ";
         assert_eq!(
-            sorts_by_a_part(text),
+            without_a_reason(text, BY_A_PART),
             [(1, ".sort_by("), (3, ".max_by_key("), (16, ".min_by(")]
+        );
+    }
+
+    /// spec 043 FR38: a walk that nobody notes is found where nothing says why, one with its reason and the function itself are not.
+    #[test]
+    fn a_walk_in_any_order_without_its_reason_is_found() {
+        let text = "\
+let a = m.fold_in_any_order(0, |n, _| n + 1);
+// order: how many
+let b = s
+    .foldl_in_any_order(0, |n, _| n + 1);
+fn fold_in_any_order<A>(&self, init: A) -> A {
+    self.foldl(init)
+}
+fn compared_in_any_order(a: &Obj) {}
+let c = compared_in_any_order(a, b);
+";
+        assert_eq!(
+            without_a_reason(text, IN_ANY_ORDER),
+            [(1, "fold_in_any_order("), (9, "compared_in_any_order(")]
         );
     }
 

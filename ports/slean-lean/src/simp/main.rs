@@ -377,26 +377,28 @@ pub fn with_catching_runtime_ex<T>(
 /// `recordSimpUses s` (private): every used non-builtin declaration recorded as an extra module
 /// use (not meta), in the used-theorems map's order.
 pub fn record_simp_uses(m: &mut MetaM<'_>, s: &State) -> R<()> {
+    use lean_types::lean::meta::tactic::simp::simp_theorems::Origin;
     use lean_types::lean::meta::tactic::simp::simp_theorems::OriginView;
     use lean_types::lean::meta::tactic::simp::types::{StateApi as _, UsedSimpsApi as _};
-    let decls: Vec<Name> = slean_rt::containers::phash_map::raw::foldl(
+    // order: noted there where it shows
+    let used = slean_rt::containers::phash_map::raw::foldl_in_any_order(
         s.used_theorems().map(),
         Vec::new(),
-        |mut acc, k, _| {
-            if let OriginView::Decl { decl_name, .. } =
-                lean_types::lean::meta::tactic::simp::simp_theorems::Origin::cast_ref(k).view()
-            {
-                acc.push(decl_name.clone());
-            }
-            acc
+        |mut used, k, n| {
+            used.push((k.clone(), Nat::from_obj(n.clone())));
+            used
         },
     );
-    for decl_name in decls {
-        if !crate::simp::simproc::exports::is_builtin_simproc(m.inner_mut(), &decl_name)? {
-            crate::env::extra_mod_uses::record_extra_mod_use_from_decl(m, &decl_name, false)?;
-        }
-    }
-    Ok(())
+    crate::env::extra_mod_uses::record_uses_of_a_map(m, used, |m, k| {
+        Ok(match Origin::cast_ref(k).view() {
+            OriginView::Decl { decl_name, .. }
+                if !crate::simp::simproc::exports::is_builtin_simproc(m, decl_name)? =>
+            {
+                Some(decl_name.clone())
+            }
+            _ => None,
+        })
+    })
 }
 
 /// `{}`, an empty `Simp.Cache`.
@@ -1233,15 +1235,6 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Meta.Simp.simpImpl", symbol = "lean_simp", monad = MetaSimpM, owned_slots = [0, 1, 2, 3, 4, 5, 6], boxed)]
     pub fn simp_impl(m: &mut SimpM<'_>, e: Expr) -> Res {
         super::simp_impl(m, e)
-    }
-    pub fn is_of_nat_nat_lit(e: &Expr) -> bool {
-        super::is_of_nat_nat_lit(e)
-    }
-    pub fn is_of_scientific_lit(e: &Expr) -> bool {
-        super::is_of_scientific_lit(e)
-    }
-    pub fn is_char_lit(e: &Expr) -> bool {
-        super::is_char_lit(e)
     }
 }
 

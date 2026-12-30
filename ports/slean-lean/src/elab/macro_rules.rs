@@ -6,6 +6,9 @@
 
 use crate::elab::macro_arg_util::command_quot;
 use crate::elab::quot::{Quot, arg, args, is_of_kind, matches_null, name};
+use crate::elab::quotation::match_syntax::term_kind as term;
+use crate::elab::quotation::precheck::unsupported;
+use crate::elab::syntax::cmd_k as cmd;
 use crate::elab::syntax::{expand_no_kind_macro_rules_aux, opt_node};
 use lean_obj::{LArray, LString, Obj};
 use lean_types::List;
@@ -15,18 +18,6 @@ use lean_types::monad::CommandM;
 use lean_types::prelude::*;
 
 type R<T> = Result<T, Exception>;
-
-fn term(k: &str) -> Name {
-    name(&["Lean", "Parser", "Term", k])
-}
-
-fn cmd(k: &str) -> Name {
-    name(&["Lean", "Parser", "Command", k])
-}
-
-fn unsupported<T>() -> R<T> {
-    Err(crate::elab::exception::unsupported_syntax_exception())
-}
 
 /// `withRef ref x` at `CommandElabM`.
 pub fn cmd_with_ref<T>(
@@ -69,7 +60,7 @@ pub fn cmd_with_exporting<T>(
 
 /// `[.decl n [], .namespace n]`: what a quotation recorded for an identifier naming both a
 /// declaration and a namespace.
-fn decl_and_ns(n: Name) -> Vec<Preresolved> {
+pub(crate) fn decl_and_ns(n: Name) -> Vec<Preresolved> {
     vec![
         Preresolved::decl(n.clone(), List::nil()),
         Preresolved::namespace(n),

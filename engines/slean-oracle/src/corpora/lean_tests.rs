@@ -25,7 +25,7 @@
 
 use super::{Corpus, Options, Prepared, ScriptTree};
 use crate::corpus::{Ctx, Item, ScriptKind, ScriptTask, Task};
-use crate::fetch;
+use crate::{as_named, fetch};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -57,6 +57,12 @@ const PILES: &[(&str, &str, &[&str])] = &[
     ("tests/server", "lean", &[]),
     ("tests/server_interactive", "lean", &[]),
 ];
+
+/// Whether Lean's tests that are a file each lie in the directory `dir`.
+#[cfg(test)]
+pub fn is_a_pile(dir: &str) -> bool {
+    PILES.iter().any(|(pile, ..)| *pile == dir)
+}
 
 /// Directories of test directories, and those left out by `tests/CMakeLists.txt`.
 const DIRS_OF_DIRS: &[(&str, &[&str])] = &[
@@ -348,6 +354,8 @@ fn prepare_tree(root: PathBuf, opts: &Options, sanitizer: bool) -> Result<Prepar
             .map(|e| e.file_name().to_string_lossy().to_string())
             .collect();
         names.sort();
+        // (asked of the list: a system whose file names have no case looks through the whole directory for one that isn't there)
+        let there = |name: String| names.binary_search(&name).is_ok();
         let suffix = format!(".{ext}");
         for name in &names {
             // CMake's `glob_except` skips transient generated files (`_tmp_…`).
@@ -363,7 +371,7 @@ fn prepare_tree(root: PathBuf, opts: &Options, sanitizer: bool) -> Result<Prepar
                 flaky_left_out.push(id);
                 continue;
             }
-            if dir.join(format!("{name}.no_test")).exists() {
+            if there(format!("{name}.no_test")) {
                 no_test.push(id);
                 continue;
             }
@@ -387,7 +395,7 @@ fn prepare_tree(root: PathBuf, opts: &Options, sanitizer: bool) -> Result<Prepar
                 }
             }
             let produced = Path::new(pile).join(format!("{name}.out.produced"));
-            let serial = dir.join(format!("{name}.serial")).exists()
+            let serial = there(format!("{name}.serial"))
                 || *pile == "tests/server_interactive" && asks_by_the_clock(&dir.join(&name));
             // Names the test resolves through public DNS, which this machine's resolver
             // does not answer for (it returns no PTR record for 8.8.8.8).
@@ -450,24 +458,21 @@ fn prepare_tree(root: PathBuf, opts: &Options, sanitizer: bool) -> Result<Prepar
             if !root.join(&d).join("test.sh").is_file() {
                 continue;
             }
-            if LAKE_LEFT_OUT
-                .iter()
-                .any(|x| d.to_string_lossy().contains(x))
-            {
-                flaky_left_out.push(d.to_string_lossy().to_string());
+            if LAKE_LEFT_OUT.iter().any(|x| as_named(&d).contains(x)) {
+                flaky_left_out.push(as_named(&d));
                 continue;
             }
             let text = std::fs::read_to_string(root.join(&d).join("test.sh"))
                 .map_err(|e| e.to_string())?;
             if exits_first(&text) {
-                disabled.push(d.to_string_lossy().to_string());
+                disabled.push(as_named(&d));
                 continue;
             }
             dirs.push((d, true));
         }
     }
     for (d, lake) in dirs {
-        let id = d.to_string_lossy().to_string();
+        let id = as_named(&d);
         if !opts.selects(&id) {
             continue;
         }

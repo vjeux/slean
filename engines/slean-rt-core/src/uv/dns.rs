@@ -22,8 +22,8 @@ type Done = (u64, Box<dyn FnOnce() + Send>);
 
 static COMPLETED: Mutex<Vec<Done>> = Mutex::new(Vec::new());
 
-/// Runs `work` on a worker thread, then `done` with its result on the loop thread. The request
-/// keeps the loop alive meanwhile (`uv__work_submit`).
+/// Runs `work`, a call of the system's that waits, on a thread of its own, then `done` with its result on the loop
+/// thread. The request keeps the loop alive meanwhile (`uv__work_submit`).
 pub(crate) fn work_submit<T: Send + 'static>(
     lp: &mut super::ev::Loop,
     work: impl FnOnce() -> T + Send + 'static,
@@ -32,17 +32,16 @@ pub(crate) fn work_submit<T: Send + 'static>(
     let of = crate::session::bound_session_id();
     lp.req_register(of);
     let fd = lp.async_fd();
-    slean_base::thread::Builder::new()
-        .name("lean-uv-work".into())
-        .spawn(move || {
-            let r = work();
-            COMPLETED
-                .lock()
-                .unwrap()
-                .push((of, Box::new(move || done(r))));
-            // SAFETY: `fd` is the loop's async wakeup descriptor/socket, open for the whole process.
-            unsafe { super::ev::Loop::async_send_fd(fd) };
-        })
+    let run = move || {
+        let r = work();
+        COMPLETED
+            .lock()
+            .unwrap()
+            .push((of, Box::new(move || done(r))));
+        // SAFETY: `fd` is the loop's async wakeup descriptor/socket, open for the whole process.
+        unsafe { super::ev::Loop::async_send_fd(fd) };
+    };
+    slean_base::desks::outside("lean-uv-work", "a call of the system's that waits", run)
         .unwrap_or_else(|e| crate::stop::no_thread(&e));
 }
 

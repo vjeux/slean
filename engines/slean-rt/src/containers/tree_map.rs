@@ -14,6 +14,7 @@
 //! with the key, the value and the subtrees that it had, only its size is written. That the functions here give Lean's trees is
 //! proved, for every tree: `proofs/TreeMaps.lean` has each of them by its name.
 
+use crate::containers::walked::{self, Walk};
 use lean_obj::{CtorMut, LString, Nat, Obj, Value};
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use std::cmp::Ordering;
@@ -510,6 +511,14 @@ pub fn get_entry_name<'a>(
 /// In-order traversal (`foldl`).
 pub(crate) fn foldl_obj<K: Value, V: Value, A>(
     t: &Obj,
+    init: A,
+    f: &mut impl FnMut(A, &K, &V) -> A,
+) -> A {
+    foldl_aux(t, init, &mut Walk::begins().of(f))
+}
+
+pub(crate) fn foldl_aux<K: Value, V: Value, A>(
+    t: &Obj,
     mut acc: A,
     f: &mut impl FnMut(A, &K, &V) -> A,
 ) -> A {
@@ -517,9 +526,9 @@ pub(crate) fn foldl_obj<K: Value, V: Value, A>(
         return acc;
     }
     let (_, k, v, l, r) = node(t);
-    acc = foldl_obj(l, acc, f);
+    acc = foldl_aux(l, acc, f);
     acc = f(acc, K::cast_ref(k), V::cast_ref(v));
-    foldl_obj(r, acc, f)
+    foldl_aux(r, acc, f)
 }
 
 pub(crate) fn empty_obj() -> Obj {
@@ -640,6 +649,7 @@ pub mod raw {
     /// A node's key, value and subtrees, left and right; `None` for the leaf.
     pub fn node_ref(t: &Obj) -> Option<(&Obj, &Obj, &Obj, &Obj)> {
         (!is_leaf(t)).then(|| {
+            walked::looked_into(t);
             let (_, k, v, l, r) = super::node(t);
             (k, v, l, r)
         })
@@ -680,6 +690,7 @@ pub(crate) fn min_key_obj(t: &Obj) -> Option<&Obj> {
     if is_leaf(t) {
         return None;
     }
+    walked::looked_into(t);
     let mut cur = t;
     loop {
         let (_, k, _, l, _) = node(cur);

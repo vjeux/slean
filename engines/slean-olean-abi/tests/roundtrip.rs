@@ -1409,7 +1409,7 @@ fn a_closure_over_code_of_no_library_is_not_written() {
         );
 
         *STANDS_FOR.lock().unwrap() = Some((made as usize, own as usize));
-        slean_olean_abi::live::set_closure_hook(test_closure);
+        lean_obj::states::set_stands_for(test_closure);
         lean_inc(made);
         lean_inc(made);
         let pair = mk_array(&[made, made]);

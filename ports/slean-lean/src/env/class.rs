@@ -29,8 +29,9 @@ pub fn class_state_switch(s: ClassState) -> ClassState {
     s.update_out_param_map(SMapExt::switch)
         .update_out_level_param_map(SMapExt::switch)
 }
-/// `classExtension.getState env`.
-fn class_state(env: &LeanEnvironment) -> ClassState {
+/// `classExtension.getState env`, for what it says of `n` alone.
+fn class_state(env: &LeanEnvironment, n: &Name) -> ClassState {
+    slean_rt::containers::asked::name(n);
     let ext = crate::lean_globals::lean::class::CLASS_EXTENSION.get();
     let mode = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext)
         .to_env_extension()
@@ -43,10 +44,10 @@ fn class_state(env: &LeanEnvironment) -> ClassState {
 /// environment written).
 #[lean_obj::lean_export("Lean.isClass", lends = [0], boxed)]
 pub fn is_class(env: &LeanEnvironment, n: &Name) -> bool {
-    class_state(env).out_param_map().contains(n)
+    class_state(env, n).out_param_map().contains(n)
 }
 fn out_params(env: &LeanEnvironment, n: &Name) -> Option<LArray<Nat>> {
-    class_state(env).out_param_map().find(n).cloned()
+    class_state(env, n).out_param_map().find(n).cloned()
 }
 /// `getOutParamPositions? env declName`.
 pub fn get_out_param_positions_q(env: LeanEnvironment, n: &Name) -> LOption<LArray<Nat>> {
@@ -59,7 +60,7 @@ pub fn has_out_params(env: LeanEnvironment, n: &Name) -> bool {
 /// `getOutLevelParamPositions? env declName`.
 #[lean_obj::lean_export("Lean.getOutLevelParamPositions?", boxed)]
 pub fn get_out_level_param_positions_q(env: LeanEnvironment, n: &Name) -> LOption<LArray<Nat>> {
-    LOption::from_option(class_state(&env).out_level_param_map().find(n).cloned())
+    LOption::from_option(class_state(&env, n).out_level_param_map().find(n).cloned())
 }
 
 // ----- addClass -----

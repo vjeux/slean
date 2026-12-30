@@ -95,11 +95,23 @@ fn register(ctx: &Obj, caption: LString, job: Obj, optional: bool) -> Obj {
     )
     .u8(0, u8::from(optional))
     .finish();
-    let jobs = ctx.ctor().expect("a BuildContext").field(REGISTERED_JOBS);
-    let arr = st_ref_take_r(jobs);
-    let arr = LArray::<Obj>::from_obj(arr).push(job.clone());
-    let _ = st_ref_put_r(jobs, arr.into_obj());
+    tell(ctx, [job.clone()]);
     job_renew(job)
+}
+
+/// Tells the monitor of the build `ctx` of `new`, in this order; or keeps them for it, where this thread is ahead of Lake's walk.
+pub(crate) fn tell(ctx: &Obj, new: impl IntoIterator<Item = Obj>) {
+    let mut new = new
+        .into_iter()
+        .filter(|job| !crate::build::ahead::keeps(job))
+        .peekable();
+    if new.peek().is_none() {
+        return;
+    }
+    let jobs = ctx.ctor().expect("a BuildContext").field(REGISTERED_JOBS);
+    let known = LArray::<Obj>::from_obj(st_ref_take_r(jobs));
+    let all = new.fold(known, |all, job| all.push(job));
+    let _ = st_ref_put_r(jobs, all.into_obj());
 }
 
 /// The kind of a job that has others' jobs wait which the monitor doesn't know yet ([`Apart`]).

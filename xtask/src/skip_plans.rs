@@ -8,6 +8,8 @@
 //! any moment, and one process can build twice, with an edit between. After a build that nobody disturbed each file has to be what a build from nothing
 //! gives, or, where that fails, each file that it leaves. In some plans stock Lake builds in the same directory between two of slean's builds, and the text may
 //! go back to what slean built last: from then on each build has to say what one from nothing says.
+//! Where a process of a build from nothing ends because it runs a function whose code it hasn't ([`HAS_NO_CODE`]), stock Lean's build of the same files has to say
+//! the same: both of the builds that are compared otherwise are slean's.
 //!
 //! The plans go through both kinds of modules, those of the module system and the others, and through builds with Lake's artifact cache and without. In half
 //! of them the first modules are those of packages beside the project; modules with the same imports share these, and some have an extension that keeps something of
@@ -16,14 +18,16 @@
 use crate::skip_cases::{Build, Package, beside, lakefile_in_lean};
 use crate::util::{Args, par_map, repo_root};
 use slean_base::random::Random;
+use slean_oracle::asked::Cases;
+use slean_oracle::hash::{H, KeyBuilder};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-pub const USAGE: &str = "  skip-plans [--toolchain DIR] [--stock DIR] [--seed N] [--plans N] [--steps N] [--only K] [--jobs N]
+pub const USAGE: &str = "  skip-plans [--toolchain DIR] [--stock DIR | --other DIR] [--seed N] [--plans N] [--steps N] [--only K] [--jobs N]
       Random edits of small projects, one after another, saved between builds and while one runs, also of a build that's stopped (spec 043 FR34):
       after each build that nobody disturbed every file is what a build from nothing gives. In a third of the plans stock Lake (--stock, default
-      LEAN_SYSROOT) builds there now and then, too. --only: the plan of that number alone (its directory, target/skip-plans/K, has each build's
+      LEAN_SYSROOT) builds there now and then, too, or the other slean of the toolchain --other. --only: the plan of that number alone (its directory, target/skip-plans/K, has each build's
       log). Default: 200 plans of 12 steps, seed 1.
 ";
 
@@ -50,6 +54,17 @@ const DECLARES: &[&str] = &[
     "def NAME (n : Nat) : Nat := n * 2 + 1",
     "@[inline] def NAME (n : Nat) : Nat := base n",
     "@[implemented_by base] def NAME (n : Nat) : Nat := n",
+    // (whoever only asks for another name is told nothing of these)
+    "@[deprecated base (since := \"2026-01-01\")] def NAME (n : Nat) : Nat := n * 2",
+    "@[deprecated base (since := \"2026-01-02\")] theorem NAME : 1 + 1 = 2 := rfl",
+    "@[extern \"lean_nat_succ\"] def NAME (n : Nat) : Nat := n * 2",
+    "@[export c_NAME] def NAME (n : Nat) : Nat := n * 2",
+    "@[specialize] def NAME (n : Nat) (f : Nat → Nat := (· + 1)) : Nat := f n",
+    "@[nospecialize] def NAME (n : Nat) (f : Nat → Nat := (· + 1)) : Nat := f n",
+    "class NAME (α : Type) where\n  x : Nat",
+    "class NAME (α : outParam Type) where\n  x : Nat",
+    "structure NAME (α : Type) where\n  x : Nat",
+    "@[match_pattern] abbrev NAME (n : Nat) : Nat := n + 1",
     "theorem NAME : 1 + 1 = 2 := rfl",
     "theorem NAME : 1 + 1 = 2 := by decide",
     "theorem NAME : 1 + 1 = 2 := Classical.byContradiction fun h => h rfl",
@@ -70,7 +85,16 @@ const DECLARES: &[&str] = &[
     "structure NAME where\n  x : Nat := 2\n  y : Nat",
     "structure NAME where\n  x : Nat := 3\n  y : Nat",
     "inductive NAME | a | b",
-    "-- a line more",
+    // (a command stands behind it: `#guard_msgs` takes one)
+    "-- a line more\nexample : True := trivial",
+    // (an entry in a table of a program's: [`TABLES`])
+    "def NAME : Nat := 3\n#eval puts `tags `NAME",
+    "def NAME : Nat := 3\n#eval puts `sizes `NAME",
+    "def NAME : Nat := 3\n#eval puts `more `NAME",
+    "def NAME : Nat := 3\n#eval puts `words `NAME",
+    "@[likes] def NAME : Nat := 3",
+    "@[weighs] def NAME : Nat := 3",
+    "@[weighs four] def NAME : Nat := 3",
 ];
 
 /// Each module `K` has one: a function that comes to `CALLS` by several others, which nobody sees who only imports it: another module's, or `base` for the first
@@ -84,6 +108,9 @@ where
 
 /// Has the function that the module's own [`DEEP`] calls run while it's elaborated, by which it comes to all that that comes to.
 const RUNS_DEEP: &str = "open Lean Elab Tactic in\nelab \"OWN\" : tactic => do logInfo m!\"it says {CALLS 5}\"\n#check (by OWN; trivial : True)";
+/// What a process says that ends so: [`RUNS_DEEP`] runs a function that's imported with its code and calls one that's imported without. Stock Lean has no
+/// error for that. (`checks::ASKED_FOR` lets the line pass that slean leaves of it.)
+const HAS_NO_CODE: &str = "native implementation of external declaration 'deep";
 
 /// `OWN` is a name of the command's own. (Each does well whatever is there.)
 const ASKS: &[&str] = &[
@@ -121,9 +148,47 @@ const ASKS: &[&str] = &[
     "theorem OWN : base 1 = 3 ∨ True := by first | (left; simp; done) | (right; trivial)",
     "def OWN : Nat := by first | exact NOTE | exact 0",
     "def OWN : Nat := by first | exact ({ y := 1 } : NAME).x | exact 0",
+    "def OWN : Nat := by first | (have : ∀ [NAME Nat], Nat := NAME.x Nat; exact 1) | exact 2",
+    "def OWN (n : Nat) : Nat := by first | exact (match n with | NAME m => m | _ => 0) | exact 1",
+    "open Lean Elab Command in\nrun_cmd logInfo m!\"{isClass (← getEnv) `NAME} {Linter.isDeprecated (← getEnv) `NAME} {isExtern (← getEnv) `NAME}\"",
     "open Lean Elab Command in\nrun_cmd logInfo m!\"{(← getEnv).contains `NAME} {(← getEnv).isNamespace `NAME}\"",
     "open Lean Elab Command in\nrun_cmd logInfo m!\"{repr (← findDocString? (← getEnv) `NAME)} {(← findDeclarationRanges? `NAME).map (·.range.pos.line)}\"",
+    "open Lean Elab Command in\nrun_cmd logInfo m!\"{asks (← getEnv) `tags `NAME}\"",
+    "open Lean Elab Command in\nrun_cmd logInfo m!\"{asks (← getEnv) `sizes `NAME}\"",
+    "open Lean Elab Command in\nrun_cmd logInfo m!\"{asks (← getEnv) `likes `NAME}\"",
+    "open Lean Elab Command in\nrun_cmd logInfo m!\"{asks (← getEnv) `weighs `NAME}\"",
+    "open Lean Elab Command in\nrun_cmd logInfo m!\"{asks (← getEnv) `words `NAME}\"",
+    "open Lean Elab Command in\nrun_cmd logInfo m!\"{asks (← getEnv) `its `NAME}\"",
+    "open Lean Elab Command in\nrun_cmd logInfo m!\"{asks (← getEnv) `every `NAME}\"",
 ];
+
+/// The tables that a module below all others registers, [`TABLES_IN`], as a library of a user's does: how others put an entry there, and how they ask, for one name, for what one module has,
+/// or for all. (The third import function gets every module's entries, the others none. A module that asks a table of its own ends its process, official Lean's too.)
+const TABLES: &str = "open Lean
+initialize tags : TagDeclarationExtension ← mkTagDeclarationExtension `tags
+initialize sizes : MapDeclarationExtension Nat ← mkMapDeclarationExtension `sizes
+initialize words : SimplePersistentEnvExtension Name (Array Name) ← registerSimplePersistentEnvExtension {
+  name := `words, addEntryFn := Array.push, addImportedFn := fun es => es.flatten }
+initialize likes : TagAttribute ← registerTagAttribute `likes \"likes\"
+initialize weighs : ParametricAttribute Nat ← registerParametricAttribute {
+  name := `weighs, descr := \"weighs\", getParam := fun _ stx => return stx[1][0].getId.toString.length }
+def puts (table : Name) (n : Name) : Elab.Command.CommandElabM Unit := modifyEnv fun env =>
+  match table with
+  | `tags => tags.tag env n
+  | `sizes => sizes.insert env n 3
+  | `more => sizes.insert env n 4
+  | _ => words.addEntry env n
+def asks (env : Environment) (table : Name) (n : Name) : String :=
+  match table with
+  | `tags => toString (tags.isTagged env n)
+  | `sizes => toString (sizes.find? env n)
+  | `likes => toString (likes.hasTag env n)
+  | `weighs => toString (weighs.getParam? env n)
+  | `words => toString ((words.getState env).contains n)
+  | `its => match env.getModuleIdxFor? n with
+    | some i => toString (tags.getModuleEntries env i)
+    | none => \"nobody has it\"
+  | _ => toString ((tags.toEnvExtension.getState env).importedEntries.foldl (fun k es => k + es.size) 0)";
 
 #[derive(Clone, PartialEq, Debug)]
 struct Module {
@@ -153,6 +218,8 @@ struct Plan {
 /// Asks the extension `KEEPER` of a module that it imports, if that has one ([`KEPT`]).
 const ASKS_A_KEEPER: &str = "open Lean Elab Command in
 run_cmd logInfo m!\"{← KEEPER (← getEnv) `NAME}\"";
+
+const TABLES_IN: &str = "P.T";
 
 /// What an extension of a user's can keep from an import that asks later, or do at it: the type of its state, the state without an import, the one that it
 /// gives at the import of `env`, and what `n` is by that state `s`.
@@ -340,6 +407,8 @@ impl Plan {
         } else {
             lines.push("import Lean".to_string());
         }
+        let public = if is_module { "public " } else { "" };
+        lines.push(format!("{public}import {TABLES_IN}"));
         lines.extend(imports.iter().map(|(i, way)| format!("{way} P.M{i}")));
         if is_module {
             lines.push("@[expose] public section".to_string());
@@ -395,7 +464,8 @@ impl Plan {
             if DECLARES.contains(says) && !has.insert(*name) {
                 continue;
             }
-            let keeper = imports.get(own % imports.len().max(1)).map_or(k, |i| i.0);
+            // (one that imports nothing asks for one that it hasn't: to ask for its own ends its process, official Lean's too, and with it each build)
+            let keeper = (imports.get(own % imports.len().max(1))).map_or(k + 1, |i| i.0);
             let of = [
                 ("NAME", format!("n{name}")),
                 ("NOTE", format!("note{name}")),
@@ -500,6 +570,12 @@ impl Plan {
             dir.join(format!("{ALL}.lean")),
             format!("{}{root}", if is_module { "module\n" } else { "" }),
         )?;
+        let head = match self.in_system {
+            0 => "import Lean\nsection",
+            _ => "module\npublic import Lean\npublic meta import Lean\npublic meta section",
+        };
+        let tables = self.dir_of(dir, 0).join("P/T.lean");
+        put(tables, format!("{head}\n{TABLES}\nend\n"))?;
         (0..self.modules.len()).try_for_each(|k| {
             let file = self.dir_of(dir, k).join(format!("P/M{k}.lean"));
             put(file, self.text(k))
@@ -530,7 +606,12 @@ impl Plan {
         let write = |file: PathBuf, text: String| {
             std::fs::write(&file, text).map_err(|e| format!("{}: {e}", file.display()))
         };
-        let modules = |from: usize, to: usize| (from..to).map(|k| format!("P.M{k}"));
+        let modules = |from: usize, to: usize| {
+            let tables = (from == 0).then(|| TABLES_IN.to_string());
+            tables
+                .into_iter()
+                .chain((from..to).map(|k| format!("P.M{k}")))
+        };
         let [first, second] = self.packages;
         if second > 0 {
             let below = (PACKAGES[0], format!("../{}", PACKAGES[0]));
@@ -574,6 +655,8 @@ struct Came {
     compared: usize,
     stayed: usize,
     failed: usize,
+    /// How many builds stock Lean made, too, for a process of slean's had ended without a function's code.
+    by_both: usize,
 }
 
 /// Goes through the plan `of` in `dir`; an error where a build leaves something else than one from nothing.
@@ -622,9 +705,14 @@ fn run(
         }
         plan.write(dir)?;
         if stock_builds && step > 0 && random.chance(1, 3) {
-            Build::run(stock, dir, &format!("{step}.stock"), cache("cache"))?;
+            // (all, or one module: those above it are left as they were)
+            let of = match random.chance(1, 2) {
+                true => format!("P.M{}", random.below(plan.modules.len())),
+                false => ALL.to_string(),
+            };
+            Build::run_of(stock, dir, &format!("{step}.stock"), cache("cache"), &of)?;
             by_stock = true;
-            said.push("stock Lake builds".to_string());
+            said.push(format!("stock Lake builds {of}"));
             match random.below(3) {
                 0 => {}
                 1 => said.push(plan.edit(random)),
@@ -699,12 +787,27 @@ fn run(
                 .try_for_each(of)
         };
         moved(".lake", "lake-aside")?;
+        let forget = || {
+            moved(".lake", "lake-new")?;
+            for package in [dir.to_owned()].into_iter().chain(beside(dir)) {
+                let _ = std::fs::remove_dir_all(package.join("lake-new"));
+            }
+            let _ = std::fs::remove_dir_all(dir.join("new-cache"));
+            Ok::<_, String>(())
+        };
         let mut new = build(&format!("{step}.new"), "new-cache")?;
-        moved(".lake", "lake-new")?;
-        for package in [dir.to_owned()].into_iter().chain(beside(dir)) {
-            let _ = std::fs::remove_dir_all(package.join("lake-new"));
+        forget()?;
+        if new.said.contains(HAS_NO_CODE) {
+            let stocks = Build::run(stock, dir, &format!("{step}.stock-new"), cache("new-cache"))?;
+            forget()?;
+            came.by_both += 1;
+            if let Some(how) = new.says_otherwise(&stocks, false) {
+                return Err(format!(
+                    "a process ends without a function's code in build {step} from nothing, and stock Lean's isn't the same (`from nothing` is that one here): {how}\n  {}",
+                    said.join("\n  ")
+                ));
+            }
         }
-        let _ = std::fs::remove_dir_all(dir.join("new-cache"));
         moved("lake-aside", ".lake")?;
         let mut its = its.without(&left);
         for package in &installed {
@@ -731,10 +834,30 @@ fn run(
     Ok(came)
 }
 
+/// spec 004 FR93: what these plans ask, by a digest: each one's project as it begins, and so many edits of it by the plan's own numbers. (A run draws other things
+/// between its edits, so its own are others. But where these are the same, what a project says and what an edit can be is the same, and it doesn't go by how the
+/// run ended.)
+fn asked(seed: u64, which: &[u64], steps: usize) -> H {
+    let mut key = KeyBuilder::new("skip-plans");
+    key.u64(steps as u64);
+    for i in which {
+        let random = &mut Random::of_case(seed, *i);
+        let mut plan = Plan::new(random);
+        for _ in 0..=steps {
+            for k in 0..plan.modules.len() {
+                key.str(&plan.text(k));
+            }
+            plan.edit(random);
+        }
+    }
+    key.finish()
+}
+
 pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let known = [
         "toolchain",
         "stock",
+        "other",
         "seed",
         "plans",
         "steps",
@@ -754,8 +877,11 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         .value("toolchain")
         .map_or_else(|| root.join("target/slean-toolchain"), PathBuf::from);
     let slean = std::path::absolute(&slean).map_err(|e| format!("{}: {e}", slean.display()))?;
-    let stock = std::path::absolute(crate::util::stock_dir(args.value("stock"))?)
-        .map_err(|e| format!("--stock: {e}"))?;
+    let another = match args.value("other") {
+        Some(other) => PathBuf::from(other),
+        None => crate::util::stock_dir(args.value("stock"))?,
+    };
+    let stock = std::path::absolute(&another).map_err(|e| format!("{}: {e}", another.display()))?;
     let (seed, plans, steps) = (
         number("seed", 1)?,
         number("plans", 200)?,
@@ -781,29 +907,39 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     });
     let mut all = Came::default();
     let mut bad = Vec::new();
-    for came in came {
+    let mut said = Cases::new(asked(seed, &which, steps));
+    for (i, came) in which.iter().zip(came) {
         match came {
             Ok(Came {
                 compared,
                 stayed,
                 failed,
+                by_both,
             }) => {
                 all.compared += compared;
                 all.stayed += stayed;
                 all.failed += failed;
+                all.by_both += by_both;
             }
-            Err(e) => bad.push(e),
+            Err(e) => {
+                said.wrong.insert(format!("plan {i}"));
+                bad.push(e);
+            }
         }
     }
+    println!("{}", said.line());
     println!(
-        "skip-plans: {} plans, {} builds compared, {} of them failed; {} times a module stayed above one that changed",
+        "skip-plans: {} plans, {} builds compared, {} of them failed; {} times a module stayed above one that changed; {} ended without a function's code, as stock Lean's",
         which.len(),
         all.compared,
         all.failed,
-        all.stayed
+        all.stayed,
+        all.by_both
     );
-    if bad.is_empty() && which.len() > 10 && all.stayed == 0 {
-        return Err("skip-plans: no module stayed, so it shows nothing".to_string());
+    // (On Lean 4.37 `lake build` keeps no module by what its run asked, slean-lake's `kept::is_on`: there each one above a change has to run again, and the plans
+    // compare the builds that follow an edit with those from nothing.)
+    if bad.is_empty() && all.stayed > 0 {
+        return Err("skip-plans: a module stayed, and on this version none may".to_string());
     }
     match bad.is_empty() {
         true => Ok(()),
@@ -852,5 +988,20 @@ mod tests {
                 .flat_map(texts)
                 .all(|all| !all.split("--\n").any(twice))
         );
+    }
+
+    /// spec 004 FR93: a run says what it asked: the same for the same numbers, and something else for others, or for fewer steps or plans.
+    #[test]
+    fn a_run_says_what_it_asked() {
+        let it = asked(5, &[0, 1], 3);
+        assert_eq!(asked(5, &[0, 1], 3), it);
+        for other in [
+            asked(6, &[0, 1], 3),
+            asked(5, &[0, 2], 3),
+            asked(5, &[0], 3),
+            asked(5, &[0, 1], 2),
+        ] {
+            assert_ne!(other, it);
+        }
     }
 }

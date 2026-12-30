@@ -110,6 +110,10 @@ fn bin_search<'a>(es: &'a LArray<Obj>, k: &Name) -> Option<&'a Obj> {
 pub fn get_reducibility_status_core(env: &LeanEnvironment, n: &Name) -> ReducibilityStatus {
     use crate::env::environment::{IdMemo, id_memoized_read};
     use std::cell::{Cell, RefCell};
+    if slean_base::step::now() != 0 {
+        super::asked::reducibility(env, n);
+        return slean_base::step::beside(|| get_reducibility_status_core(env, n));
+    }
     thread_local! {
         static STATUS_MEMO: RefCell<IdMemo<Cell<(u64, ReducibilityStatus)>>> =
             const { RefCell::new(IdMemo::new()) };
@@ -159,10 +163,8 @@ fn get_reducibility_status_core_uncached(env: &LeanEnvironment, n: &Name) -> Red
         None => {
             let cmode = core.to_env_extension().async_mode().clone();
             // spec 031 FR99: a read of the key `n` only (the local state is a map by name).
-            if slean_record::active() {
-                let ext = crate::env::environment::ext_key(core.to_env_extension());
-                slean_record::keyed::read(ext, n);
-            }
+            let (ext, of) = (core.to_env_extension(), (&cmode, n));
+            crate::env::environment::record_state_read(ext, env, of, true);
             let s = slean_record::unrecorded(|| {
                 crate::env::environment::persistent_state_ref(
                     || CORE_DEFAULT.get().clone(),

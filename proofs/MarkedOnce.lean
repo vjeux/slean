@@ -35,8 +35,8 @@ What a count is and what's stored: `SessionRefcount.lean`, `PagesMadeWhenRead.le
 | `Step.apart`, `early`, `cell` | `engines/slean-rt-core/src/object.rs` `mark_persistent_but_cells` | `d79f73be` |
 | `Step.look`: what comes on no list | `engines/slean-rt-core/src/object.rs` `has_children` | `66efd6a4` |
 | `Step.next`: `holds` | `engines/slean-rt-core/src/object.rs` `push_children` | `e2aaaca9` |
-| `parts_first`: a part | `ports/slean-lean/src/env/parallel_import.rs` `run` | `5e48cd34` |
-| `parts_first`: the whole, and the cells in the end | `ports/slean-lean/src/env/module_data.rs` `finalize_loop` | `34e31af5` |
+| `parts_first`: a part | `ports/slean-lean/src/env/parallel_import.rs` `run` | `1af59977` |
+| `parts_first`: the whole, and the cells in the end | `ports/slean-lean/src/env/module_data.rs` `finalize_loop` | `ac619aa9` |
 -/
 
 namespace MarkedOnce

@@ -4,6 +4,7 @@
 
 use crate::data::vocab::level::{mk_level_imax_prime as mk_level_i_max_prime, mk_level_max_prime};
 use crate::elab::options::name_of;
+use crate::elab::port_util::arg;
 use crate::elab::port_util::text;
 use lean_obj::{LString, LeanLazy, Nat, Value};
 use lean_types::init::data::format::basic::{Format, FormatApi};
@@ -73,10 +74,6 @@ fn check_universe_offset(ctx: &Context, st: State, n: &Nat) -> LRes<()> {
         )),
     );
     throw(ctx, st, msg)
-}
-
-fn arg(stx: &Syntax, i: u64) -> Syntax {
-    slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(i))
 }
 
 /// The `max`/`imax` fold: the last argument first, then the others right to left.

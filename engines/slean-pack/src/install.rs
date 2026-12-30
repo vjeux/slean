@@ -193,9 +193,12 @@ pub fn let_go(path: &Path) {
 /// The pack in the file at `path`: **the one way to it.** It's raw, a compact one unpacked where it is read ([`self`]),
 /// its header and its directory are checked, and that it holds what its content id names ([`is_whole`]). As long as the file is the same version ([`file::open`]) and somebody
 /// has the pack, whoever opens it gets that one, by this path or by another one that leads there; so what is made of a
-/// pack can be kept by which pack it is ([`Pack::key`]).
+/// pack can be kept by which pack it is ([`Pack::key`]). (Of a raw one that the process has, one look at the file says it: [`file::known_at`]. A compact one is known by the version of its raw copy.)
 pub fn open(path: &Path) -> Result<Arc<Pack>, Arc<Error>> {
-    open_with(path, &[&cache, &temporary])
+    match file::known_at(path).and_then(|known| PACKS.get(&known, &())) {
+        Some(pack) => Ok(pack),
+        None => open_with(path, &[&cache, &temporary]),
+    }
 }
 
 /// The file that [`open`] reads for `path`: the one there, or the raw copy of the compact pack there, wherever that is. For

@@ -73,8 +73,8 @@ pub fn note() -> slean_base::scoped::PutBack {
         crate::elab::term::term_elab_m::note(),
         crate::env::environment::note(),
         crate::env::fs_view::note(),
+        crate::env::made_of::note(),
         crate::env::pack_read::note(),
-        crate::env::session_base::note(),
         crate::grind::ematch_round::note(),
         crate::grind::handles::note(),
         crate::meta::arena::note(),
@@ -92,7 +92,9 @@ pub fn note() -> slean_base::scoped::PutBack {
         slean_kernel_lean::interrupt::note(),
         slean_kernel_lean::nbe_bridge::note(),
         slean_kernel_lean::stack::note(),
+        slean_base::step::note(),
         slean_record::note(),
+        slean_rt::containers::walked::note(),
         slean_rt::containers::asked::note(),
     ];
     slean_base::scoped::PutBack::all(all).then(move || {

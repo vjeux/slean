@@ -225,9 +225,6 @@ pub fn get_bin_op(e: &Expr) -> LOption<Expr> {
     LOption::some(op.clone())
 }
 
-#[allow(dead_code)]
-fn _uses(_: Nat) {}
-
 /// `eraseIrrelevantMData e`: the `mdata` nodes erased outside `let` and `λ` (whose bodies keep
 /// theirs), by `Core.transform`.
 pub fn erase_irrelevant_mdata(m: &mut lean_types::monad::CoreM<'_>, e: Expr) -> Res<Expr> {

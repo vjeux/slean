@@ -5,7 +5,7 @@
 //! suggestions) stay Lean's.
 
 use super::b_rec_on::{
-    caught, get_app, infer_brec_on_f_types, lambda_telescope, map_m_with, mk_app_n, mk_brec_on_app,
+    get_app, infer_brec_on_f_types, lambda_telescope, map_m_with, mk_app_n, mk_brec_on_app,
     mk_brec_on_const, mk_brec_on_f, mk_brec_on_motive, mk_lambda_fvars, throw,
 };
 use super::rec_arg_info::{get_bang, indices_and_rec_arg_pos};
@@ -19,7 +19,6 @@ use crate::sym::elab::pre_definition::util::{
 };
 use lean_obj::{LArray, Nat, Value};
 use lean_types::init::prelude::Name;
-use lean_types::lean::declaration::ConstantInfoView;
 use lean_types::lean::elab::pre_definition::basic::PreDefinition;
 use lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms;
 use lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfoApi;
@@ -674,11 +673,6 @@ pub fn infer_rec_arg_pos(
     )
 }
 
-#[allow(dead_code)]
-fn _uses(_: ConstantInfoView<'_>, _: bool) {
-    let _ = caught;
-}
-
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `elimMutualRecursion preDefs fixedParamPerms xs recArgInfos`.
@@ -818,10 +812,7 @@ pub fn structural_recursion(
         )?;
     }
     for p in &erased {
-        crate::meta::eqns::exports::save_eqn_affecting_options(
-            m.inner_mut(),
-            p.decl_name().clone(),
-        )?;
+        crate::meta::eqns::save_eqn_affecting_options(m.inner_mut(), &p.decl_name())?;
     }
     for p in &erased {
         crate::env::core_m_ops::core_enable_realizations_for_const(

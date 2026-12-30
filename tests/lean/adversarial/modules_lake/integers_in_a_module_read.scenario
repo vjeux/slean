@@ -1,0 +1,42 @@
+Integers in the metadata of a module's term, which another module reads from that one's file (`readModuleData`): below 0 and
+above, those that Lean has in a box and those that are objects. slean keeps the module in a pack and makes the file's bytes when
+somebody reads them (spec 017 FR57). An integer in a box had 64 bits there where it was below 0, and has 32 in Lean's: so it was equal to
+no other one of the same value.
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Adv"]
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+--! file Adv/Ints.lean
+import Lean
+open Lean
+
+def ints : List Int :=
+  [0, 5, -1, -5, -70000, 2147483647, -2147483648, 2147483648, -2147483649, -9223372036854775808, -18446744073709551616]
+
+run_cmd Elab.Command.liftCoreM do
+  let data := ints.zipIdx.foldl (fun (data : MData) (n, i) => data.insert (.mkSimple s!"k{i}") (.ofInt n)) {}
+  addDecl <| .defnDecl {
+    name := `held, levelParams := [], type := mkConst ``Nat, value := .mdata data (mkRawNatLit 7),
+    hints := .abbrev, safety := .safe }
+--! file Adv/Reads.lean
+import Adv.Ints
+open Lean
+
+run_cmd Elab.Command.liftCoreM do
+  let (data, _) ← unsafe readModuleData (← findOLean `Adv.Ints)
+  for c in data.constants do
+    unless c.name == `held do continue
+    let .mdata data _ := c.value! | throwError "no metadata"
+    for ((k, v), n) in data.entries.zip ints do
+      let .ofInt i := v | throwError "no integer"
+      logInfo m!"{k} is {i}: {i == n} {decide (i < n)} {decide (i ≤ n)} {v == .ofInt n} {i - n} {hash i == hash n}"
+--! alone Adv/Reads.lean
+--! probe
+import Adv.Reads
+#eval ints
+--! step others
+--! edit Adv/Ints.lean: -70000 ==> -70001

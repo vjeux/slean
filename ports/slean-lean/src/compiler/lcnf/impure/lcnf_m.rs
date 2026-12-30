@@ -163,7 +163,6 @@ pub(crate) fn expr_is_possible_ref(e: &Expr) -> bool {
 }
 
 /// `Lean.Expr.isDefiniteRef` (`object`).
-#[allow(dead_code)]
 pub(crate) fn expr_is_definite_ref(e: &Expr) -> bool {
     matches!(impure_type(e), Some(ImpureType::Object))
 }

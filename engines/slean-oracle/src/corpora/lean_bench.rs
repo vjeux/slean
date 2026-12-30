@@ -451,11 +451,7 @@ fn build_export(
     fetch::remove_tree(dir)?;
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let long = Duration::from_secs(4 * 3600);
-    let mut path = std::ffi::OsString::from(bin);
-    if let Some(p) = std::env::var_os("PATH") {
-        path.push(":");
-        path.push(p);
-    }
+    let path = crate::toolchain::path_with(bin);
     // slean's extra environment when `bin` is not the reference's.
     let slean = ctx
         .slean

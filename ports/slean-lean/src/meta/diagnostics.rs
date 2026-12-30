@@ -175,7 +175,7 @@ pub fn mk_diag_summary_for_unfolded(
             let env = Environment::cast_ref(&caps[0]);
             // `ReducibilityStatus.semireducible` is 1.
             (crate::env::reducibility_attrs::get_reducibility_status_core(&env, &n) as u8) == 1
-                && crate::meta::instances::exports::is_instance_core(env.clone(), n) == instances
+                && crate::meta::instances::is_instance_core(&env, n) == instances
         },
     )
 }
@@ -396,8 +396,4 @@ pub mod exports {
             .collect()
     }
     use super::*;
-
-    pub fn report_diag(m: &mut MetaM<'_>) -> R<()> {
-        super::report_diag(m)
-    }
 }

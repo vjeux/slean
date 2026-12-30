@@ -4,6 +4,7 @@
 //! `SimpTheorems` sets, their module summaries and `mkSimpExt`. `getSimpExtension?` and
 //! `Simp.unfoldEvenWithEqns` stay compiled.
 
+use crate::meta::abstract_nested_proofs::without_exporting;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
@@ -229,28 +230,6 @@ fn without_exporting_core<T>(
     r
 }
 
-fn without_exporting<T>(m: &mut MetaM<'_>, k: impl FnOnce(&mut MetaM<'_>) -> R<T>) -> R<T> {
-    use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironmentApi as _};
-    let (is_module, old) = {
-        let env = m.env();
-        (
-            crate::env::environment::header(&env).is_module(),
-            env.is_exporting(),
-        )
-    };
-    if !is_module || !old {
-        return k(m);
-    }
-    crate::meta::imports::meta_modify_env(m, |env| {
-        crate::env::environment::set_exporting(env, false)
-    });
-    let r = k(m);
-    crate::meta::imports::meta_modify_env(m, |env| {
-        crate::env::environment::set_exporting(env, old)
-    });
-    r
-}
-
 /// `isRflTheorem declName`.
 pub fn is_rfl_theorem(
     m: &mut crate::core::rt::core_m::CoreM<'_>,
@@ -315,7 +294,7 @@ fn instantiate1(e: &Expr, x: &Expr) -> Expr {
 }
 
 /// `isPerm s t`.
-fn is_perm(m: &mut MetaM<'_>, s: &Expr, t: &Expr) -> R<bool> {
+pub(crate) fn is_perm(m: &mut MetaM<'_>, s: &Expr, t: &Expr) -> R<bool> {
     match (s.view(), t.view()) {
         (ExprView::App { r#fn: f1, arg: a1 }, ExprView::App { r#fn: f2, arg: a2 }) => {
             let (f1, a1, f2, a2) = (f1.clone(), a1.clone(), f2.clone(), a2.clone());
@@ -1049,7 +1028,7 @@ pub fn is_simp_theorem_from_const_guarded_by(
 use lean_types::lean::meta::tactic::simp::simp_theorems::SimpModuleSummary;
 
 /// `BEq SimpTheorem`: `e₁.proof == e₂.proof`.
-fn simp_theorem_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
+pub(crate) fn simp_theorem_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
     SimpTheorem::cast_ref(a).proof() == SimpTheorem::cast_ref(b).proof()
 }
 
@@ -1087,7 +1066,7 @@ pub fn simp_module_summary_of_entries(
         }
         foreign.push(t.origin().clone());
     }
-    let beq = crate::meta::discr_tree::basic::ValueBeq::Rust(simp_theorem_beq);
+    let beq = crate::meta::discr_tree::basic::ValueBeq::of_simp_theorems();
     let roots =
         |es: &[(LArray<Key>, lean_obj::Obj)]| -> LArray<
             lean_types::Prod<Key, lean_types::lean::meta::discr_tree::types::Trie<SimpTheorem>>,
@@ -1153,7 +1132,7 @@ pub fn simp_theorems_of_summaries(
             })
         });
     }
-    let beq = crate::meta::discr_tree::basic::ValueBeq::Rust(simp_theorem_beq);
+    let beq = crate::meta::discr_tree::basic::ValueBeq::of_simp_theorems();
     let tree = |roots: Vec<
         LArray<
             lean_types::Prod<Key, lean_types::lean::meta::discr_tree::types::Trie<lean_obj::Obj>>,
@@ -2052,11 +2031,6 @@ pub mod exports {
         )
     }
 
-    /// `withSimpGlobalConfig x`.
-    pub fn with_simp_global_config(m: &mut MetaM<'_>, x: lean_obj::Obj) -> R<lean_obj::Obj> {
-        super::with_simp_global_config_closure(m, x)
-    }
-
     /// `getSimpExtension? attrName`.
     #[lean_obj::lean_export("Lean.Meta.getSimpExtension?", boxed)]
     pub fn get_simp_extension_q(
@@ -2109,9 +2083,6 @@ pub mod exports {
     use super::*;
     use crate::core::rt::core_m::CoreM;
 
-    pub fn origin_key(o: &Origin) -> Name {
-        super::origin_key(o)
-    }
     /// `instBEqOrigin._lam_0`: the instance's `beq` (a hand-written instance).
     #[lean_obj::lean_export("Lean.Meta.instBEqOrigin._lam_0", boxed)]
     pub fn origin_beq_lam(a: &lean_obj::Obj, b: &lean_obj::Obj) -> u8 {
@@ -2146,15 +2117,6 @@ pub mod exports {
     pub fn origin_hash_lam(a: &lean_obj::Obj) -> u64 {
         use lean_obj::Value as _;
         super::origin_hash(Origin::cast_ref(a))
-    }
-    pub fn is_rfl_theorem(m: &mut CoreM<'_>, n: Name) -> CoreResult<bool> {
-        super::is_rfl_theorem(m, &n)
-    }
-    pub fn is_backward_rfl_theorem(m: &mut CoreM<'_>, n: Name) -> CoreResult<bool> {
-        super::is_backward_rfl_theorem(m, &n)
-    }
-    pub fn is_perm(m: &mut MetaM<'_>, s: Expr, t: Expr) -> R<bool> {
-        super::is_perm(m, &s, &t)
     }
     #[lean_obj::lean_export("Lean.Meta.mkSimpTheoremFromConst", boxed)]
     pub fn mk_simp_theorem_from_const(
@@ -2225,17 +2187,6 @@ pub mod exports {
             m, id, lps, p, inv, post, prio, c,
         )?))
     }
-    pub fn mk_dsimp_theorem(
-        m: &mut MetaM<'_>,
-        id: Origin,
-        lps: LArray<Name>,
-        t: Expr,
-        post: bool,
-        prio: Nat,
-        c: ConfigWithKey,
-    ) -> R<SimpTheorem> {
-        super::mk_dsimp_theorem(m, id, lps, t, post, prio, c)
-    }
     pub fn ignore_equations(m: &mut CoreM<'_>, n: Name) -> CoreResult<bool> {
         use crate::core::rt::core_m::CoreOps as _;
         let env = m.env().clone();
@@ -2249,15 +2200,6 @@ pub mod exports {
         Ok(LArray::from_vec(super::mk_simp_entry_of_decl_to_unfold(
             m, &n,
         )?))
-    }
-    pub fn add_decl_to_unfold_core(d: SimpTheorems, n: Name) -> SimpTheorems {
-        super::add_decl_to_unfold_core(d, &n)
-    }
-    pub fn unerase_simp_entry(d: SimpTheorems, e: &SimpEntry) -> SimpTheorems {
-        super::unerase_simp_entry(d, e)
-    }
-    pub fn simp_theorems_array_is_erased(a: &LArray<SimpTheorems>, o: &Origin) -> bool {
-        super::simp_theorems_array_is_erased(a, o)
     }
 }
 

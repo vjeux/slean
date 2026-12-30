@@ -2,6 +2,7 @@
 
 use crate::hash::table::{FxBuildHasher, FxHashMap};
 use crate::sync::{RwLock, RwLockReadGuard, RwLockWriteGuard};
+use std::borrow::Borrow;
 use std::collections::hash_map::Entry;
 use std::hash::{BuildHasher, Hash};
 
@@ -44,20 +45,27 @@ impl<K, V> Share<K, V> {
 
 impl<K: Eq + Hash, V> Shares<K, V> {
     /// Which one has `key`, if it's anywhere.
-    fn at(key: &K) -> usize {
+    fn at<Q: Hash + ?Sized>(key: &Q) -> usize
+    where
+        K: Borrow<Q>,
+    {
         // (bits that the table itself hardly goes by: it takes the lowest for an entry's place, and the highest to tell those of one place apart)
         (FxBuildHasher.hash_one(key) >> 40) as usize % MANY
     }
 
     /// What `f` makes of what the table has for `key`. (It may take no lock: others wait for it.)
-    pub fn look<R>(&self, key: &K, f: impl FnOnce(Option<&V>) -> R) -> R {
+    pub fn look<Q: Eq + Hash + ?Sized, R>(&self, key: &Q, f: impl FnOnce(Option<&V>) -> R) -> R
+    where
+        K: Borrow<Q>,
+    {
         let its = self.0[Self::at(key)].read();
         f(its.as_ref().and_then(|its| its.get(key)))
     }
 
     /// What it has for `key`.
-    pub fn get(&self, key: &K) -> Option<V>
+    pub fn get<Q: Eq + Hash + ?Sized>(&self, key: &Q) -> Option<V>
     where
+        K: Borrow<Q>,
         V: Clone,
     {
         self.look(key, |its| its.cloned())
@@ -76,7 +84,10 @@ impl<K: Eq + Hash, V> Shares<K, V> {
     }
 
     /// It has nothing for `key` from now on. What it had before.
-    pub fn remove(&self, key: &K) -> Option<V> {
+    pub fn remove<Q: Eq + Hash + ?Sized>(&self, key: &Q) -> Option<V>
+    where
+        K: Borrow<Q>,
+    {
         let mut its = self.0[Self::at(key)].write();
         its.as_mut()?.remove(key)
     }

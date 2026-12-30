@@ -70,7 +70,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         found: &FxHashMap<NameId, ConstantInfo>,
     ) -> Builtins {
         #[cfg(test)]
-        if self.trusted {
+        if self.trusted
+            || crate::rules::followed::OVER
+                .get()
+                .is_some_and(|o| o.by_shape)
+        {
             return b;
         }
         // The kernel on `addDecl` (a worker with a loader) checks what Lean elaborates, as Lean's
@@ -110,10 +114,16 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         // no budget of its, and an enclosing probe's budget does not stop them.
         // They see every constant of the environment, whatever the declaration being checked
         // sees: the verdicts are the environment's.
-        let (budget, hit, steps, poll) = (self.budget, self.budget_hit, self.steps, self.poll_left);
+        let (budget, hit) = (self.budget, self.budget_hit);
+        let taken = (self.steps, self.poll_left, self.poll_interval);
         let limit = self.limit;
         // Nor are they asked by the step that is under way (spec 014 FR109).
         let passing = std::mem::take(&mut self.passing);
+        // Nor is one of them left, or ended by the machine: whatever ends one of these is read as "not Lean's own". And what they ask for is no part of the
+        // declaration's check.
+        let question = self.question.take();
+        let beside = self.beside.take();
+        let tables = std::mem::take(&mut self.tables);
         self.budget = u64::MAX;
         self.budget_hit = false;
         self.limit = u32::MAX;
@@ -133,10 +143,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         self.budget = budget;
         self.budget_hit = hit;
-        self.steps = steps;
-        self.poll_left = poll;
+        (self.steps, self.poll_left, self.poll_interval) = taken;
         self.limit = limit;
         self.passing = passing;
+        self.question = question;
+        self.beside = beside;
+        self.tables = tables;
         if settled && let Some(key) = key {
             self.verified = Some(Verified {
                 key,
@@ -173,7 +185,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// Tests: makes the operations of the built-ins' types native whatever their definitions.
     #[cfg(test)]
-    pub(super) fn trust_builtins(&mut self) {
+    pub(crate) fn trust_builtins(&mut self) {
         self.trusted = true;
         self.builtins = None;
     }

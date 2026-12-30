@@ -12,6 +12,7 @@ use lean_types::{List, Prod};
 use slean_init::core_data::init::data::array::basic::{array_foldl_m, array_map_m_unsafe};
 use slean_rt::containers::key::{Instances, KeyOps};
 use slean_rt::containers::phash_map::raw;
+use slean_rt::containers::walked::looked_into;
 
 type LOption<T> = lean_types::Option<T>;
 pub type PMap = PersistentHashMap<Obj, Obj>;
@@ -471,6 +472,7 @@ fn to_array_obj(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, m: PMap) -> LArray<Prod<
 }
 /// `foldlMAux f n acc`: a collision node's entries one after the other, or `Array.foldlM` over a node's.
 fn foldl_node(inst: &Monad<Obj>, f: &Obj, n: &Obj, acc: Obj) -> Obj {
+    looked_into(n);
     let c = n.ctor().expect("a node");
     let xs = LArray::<Obj>::cast_ref(c.field(0));
     if c.tag() == 1 {
@@ -554,6 +556,7 @@ pub fn for_m(inst: Monad<Obj>, _beq: &BEq<Obj>, _hash: &Hashable<Obj>, map: PMap
 /// `collectStats n stats depth`.
 #[lean_obj::lean_export("Lean.PersistentHashMap.collectStats", erased = [0, 1], boxed, red_arg(x2 borrowed, x3, x4), red_arg_boxed)]
 pub fn collect_stats(n: &PNode, stats: Stats, depth: Nat) -> Stats {
+    looked_into(n.as_obj());
     let c = n.as_obj().ctor().expect("a node");
     let one = Nat::from_u64(1);
     let max = |a: &Nat, b: &Nat| if a >= b { a.clone() } else { b.clone() };
@@ -693,6 +696,7 @@ pub fn foldl_new_entries_unsafe(
             acc
         }
     }
+    looked_into(new.as_obj());
     let f = Closure::from_obj(f);
     let cx = Ctx {
         ops: ops(&beq, &hash),
@@ -781,6 +785,7 @@ pub fn for_in(
 
 /// `mapMAux f n`: a collision node's values (`Array.mapM'`), or a node's entries (`Array.mapM`), in the node's shape.
 fn map_node_m(inst: &Monad<Obj>, f: &Obj, n: &Obj) -> Obj {
+    looked_into(n);
     let c = n.ctor().expect("a node");
     if c.tag() == 1 {
         let vals = LArray::<Obj>::cast_ref(c.field(1));

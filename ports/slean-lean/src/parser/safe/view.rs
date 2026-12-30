@@ -48,7 +48,7 @@ fn ts(stx: Syntax) -> TSyntax {
     TSyntax::mk(stx)
 }
 
-fn matches_null(stx: &Syntax, n: usize) -> bool {
+pub(crate) fn matches_null(stx: &Syntax, n: usize) -> bool {
     slean_init::core_data::init::prelude::syntax_matches_null(stx.clone(), &Nat::small(n))
 }
 

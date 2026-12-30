@@ -57,6 +57,10 @@ pub fn is_a_limit_reached(line: &str) -> bool {
 /// lean-tests' list (frontend, Dec 12: try_heartbeats failed in the smoke while the full run
 /// declined it).
 pub fn list_corpus(corpus: &str) -> &str {
+    // (Lean's tests without their scripts, by the same names: `corpora::derived::LeanFiles`)
+    if corpus == "lean-files" {
+        return "lean-tests";
+    }
     corpus.strip_suffix("-smoke").unwrap_or(corpus)
 }
 

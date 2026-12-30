@@ -153,8 +153,8 @@ pub fn unify_eq_q(
         if let Some(g) = injection_offset_q(m, mvar_id, eq_fvar_id, &a2, &b2)? {
             return Ok(Some(result(g, subst, 1)));
         }
-        if crate::meta::dec_level::exports::is_constructor_app(m, a2.clone())?
-            && crate::meta::dec_level::exports::is_constructor_app(m, b2.clone())?
+        if crate::meta::dec_level::is_constructor_app(m, &a2)?
+            && crate::meta::dec_level::is_constructor_app(m, &b2)?
         {
             let r = injection_core(m, mvar_id, eq_fvar_id)?;
             return match r.view() {

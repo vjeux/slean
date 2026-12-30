@@ -183,7 +183,7 @@ struct Segment {
     /// (under the pool's lock).
     pooled_since: u32,
     pooled_next: *mut Segment,
-    /// spec 010 FR64: of a [`Region`]: the next objects go to `at`, and those before `open` are read-only ([`close_persistent`]).
+    /// spec 010 FR64: of a [`Region`]: the next objects go to `at`, and those before `open` are read-only ([`close`]).
     at: usize,
     open: usize,
     free_pages: *mut Page,
@@ -371,7 +371,7 @@ struct Tls {
     /// Where Lean's objects come from: that heap too, or in [`persistent`] the region's, else [`persistent_heap`].
     objects: Cell<*mut Heap>,
     /// spec 010 FR64: where the thread's persistent objects go to, null for nowhere yet, and the segments that it filled since
-    /// it last closed them ([`close_persistent`]), linked by `Segment::heap_next`.
+    /// it last closed them ([`close`]), linked by `Segment::heap_next`.
     region: Cell<*mut Region>,
     filled: Cell<*mut Segment>,
     /// spec 010 FR56: the bytes this thread allocates before its next sampled Rust allocation, and
@@ -1381,12 +1381,19 @@ unsafe fn new_heap() -> *mut Heap {
 /// nothing else, for the objects that are never freed (an import's, which `pack_read` builds persistent): so they do not
 /// stay behind on the pages of objects that die (the object allocator's free blocks in pages that also hold live ones grew
 /// 7 MiB a module over an in-process build of FLT, perf-snapshot's census), and once they are persistent nothing writes
-/// there, so that [`close_persistent`] can make it read-only. Rust's own blocks, which are freed, come from the thread's heap as ever.
+/// there, so that [`close`] can make it read-only. Rust's own blocks, which are freed, come from the thread's heap as ever.
 /// An object that dies in `f` leaves its memory unused. A call inside another just runs `f`.
+///
+/// All that `f` made and that's left is persistent by its end: it's read-only from then on, or a little later ([`crate::making`]).
 ///
 /// In a `memcheck` build they are objects as any other, which it checks.
 pub fn persistent<R>(f: impl FnOnce() -> R) -> R {
-    objects_from(!cfg!(feature = "memcheck"), f)
+    persistent_of(crate::making::Of::NO_FILE, f)
+}
+
+/// [`persistent`] for objects that are made of `of`, and refer to nothing else but what's made of that.
+pub fn persistent_of<R>(of: crate::making::Of, f: impl FnOnce() -> R) -> R {
+    crate::making::makes(of, || objects_from(!cfg!(feature = "memcheck"), f))
 }
 
 /// Runs `f`, in [`persistent`] too, with the calling thread's objects coming from its own heap: for one that's written later.
@@ -1577,7 +1584,7 @@ thread_local! {
 /// A segment that's full is closed whole, with its header, which nobody writes any more. (Its huge pages stay whole, and
 /// it's one mapping with its neighbours.) Where the system refuses, as the process has as many mappings as it may, the
 /// memory stays as it is.
-pub fn close_persistent() {
+pub fn close() {
     close_big();
     if slean_base::env::rechecking() {
         for (p, size) in MADE.take() {
@@ -1592,7 +1599,7 @@ pub fn close_persistent() {
                     tag,
                     layout::LeanRef | layout::LeanPromise | layout::LeanExternal
                 ),
-                "an object that no session may share (tag {tag}) is among those that nobody looks for one in (spec 044 FR54)"
+                "an object whose contents change (tag {tag}) is about to be made read-only (spec 003 FR33)"
             );
         }
     }
@@ -1616,6 +1623,7 @@ pub fn close_persistent() {
         }
         leave_region(t);
     });
+    crate::making::is_done();
 }
 
 /// The calling thread's region goes back to the others, whose next objects will lie on other pages than its last. (The
@@ -1671,7 +1679,7 @@ impl Pages {
         at as *mut u8
     }
 
-    /// spec 003 FR33: nothing writes into them from now on ([`close_persistent`]).
+    /// spec 003 FR33: nothing writes into them from now on ([`close`]).
     pub fn close(self) {
         if self.start != self.end {
             // SAFETY: whole pages of our own; the caller is done with them.
@@ -1729,6 +1737,16 @@ fn big_persistent(sz: usize) -> *mut lean_object {
     pages.start as *mut lean_object
 }
 
+/// Whether the object at `p` is one of [`BIG`].
+#[cfg(feature = "runtime")]
+fn is_big(p: usize) -> bool {
+    BIGS.load(Ordering::Relaxed) != 0
+        && BIG
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .contains_key(&p)
+}
+
 /// Gives the pages of the object at `p` back, if it's one of [`BIG`]: whether it was. (An import that failed.)
 #[cfg(feature = "runtime")]
 fn free_big(p: usize) -> bool {
@@ -1756,7 +1774,7 @@ fn free_big(p: usize) -> bool {
     true
 }
 
-/// [`close_persistent`] for the calling thread's objects of [`BIG`].
+/// [`close`] for the calling thread's objects of [`BIG`].
 fn close_big() {
     if BIGS.load(Ordering::Relaxed) == 0 {
         return;
@@ -1991,6 +2009,9 @@ pub fn tune_system_heap(mmap_threshold_kib: u32) {
                 1024,
             ),
         ];
+        // (without a fixed threshold nobody knows which blocks have pages of their own)
+        let alone = settings[1].1.map_or(usize::MAX, |kib| (kib as usize) << 10);
+        GROW_ALONE.store(alone, Ordering::Relaxed);
         for (param, value, unit) in settings {
             if let Some(v) = value {
                 // SAFETY: `mallopt` sets one of the C library allocator's parameters under its lock; any
@@ -2684,6 +2705,46 @@ pub unsafe fn dealloc(o: *mut lean_object, sz: usize) {
     }
 }
 
+/// Whether an object of `sz` bytes may have a block that [`grown`] makes longer. (Most that grow are smaller, and nobody has to ask for more.)
+#[inline(always)]
+pub fn may_grow(sz: usize) -> bool {
+    sz > MEDIUM_MAX
+}
+
+/// Objects of more bytes than this have blocks that the C library makes longer while no other thread waits for that ([`grown`]).
+static GROW_ALONE: AtomicUsize = AtomicUsize::new(MEDIUM_MAX);
+
+/// The object `o` of `sz` bytes with room for `more`, and all that it holds: it may lie elsewhere then. None where its block is no larger one of the C
+/// library's, or doesn't get longer: `o` stays, and the caller copies it.
+///
+/// spec 010 FR119: an array that grows and is nobody else's takes its pages along. A block that the system gave pages of its own for moves with them
+/// (`mremap`, by glibc), and one with free memory behind it gets longer where it lies. So nothing is copied, and nothing is there twice meanwhile.
+///
+/// Where the threads of a process share a few arenas of glibc's ([`tune_system_heap`]) that's for blocks with pages of their own alone. `realloc` holds the
+/// lock of the others' arena while it copies: with 170 threads that make arrays each of them took three times as long, and one that asked for 40 KiB meanwhile
+/// waited up to a third of a second.
+///
+/// # Safety
+/// The caller has the only reference to `o`, whose bytes [`lean_alloc_object`] was asked for as `sz`.
+#[cfg(feature = "runtime")]
+#[inline(never)]
+pub unsafe fn grown(o: *mut lean_object, sz: usize, more: usize) -> Option<*mut lean_object> {
+    // SAFETY: I3: the thread's heap, its region's or a static one.
+    let persistent = unsafe { (*For::Objects.heap()).persistent };
+    let alone = sz > GROW_ALONE.load(Ordering::Relaxed);
+    let stays = !alone || more <= sz || persistent || is_big(o as usize);
+    // (`memcheck` has to see the old block go)
+    if stays || cfg!(feature = "memcheck") {
+        return None;
+    }
+    // SAFETY: I5: a block of the C library's ([`raw_alloc`]), which only the caller has.
+    let p = unsafe { libc::realloc(o as *mut libc::c_void, asked_of_c(more)) };
+    if p.is_null() {
+        out_of_memory(more, last_error());
+    }
+    Some(p as *mut lean_object)
+}
+
 #[cfg(feature = "runtime")]
 #[abi]
 pub unsafe extern "C-unwind" fn lean_alloc_small_object_core(sz: u32) -> *mut lean_object {
@@ -2826,16 +2887,6 @@ fn in_a_segment(p: usize) -> bool {
     let at = p >> SEG_SHIFT;
     let noted = SEGMENT_AT.get(at / 64);
     noted.is_some_and(|bits| bits.load(Ordering::Relaxed) >> (at % 64) & 1 != 0)
-}
-
-/// spec 044 FR54: whether what lies at `p` was made in [`persistent`]: its segment has nothing else. Asked by the address alone: the
-/// object isn't read. (One of more than [`MEDIUM_MAX`] bytes has pages of its own, and isn't said to be.)
-///
-/// # Safety
-/// Where `p` lies in one of the heap's segments, it's an object's there that somebody holds until this returns.
-pub unsafe fn was_made_persistent(p: usize) -> bool {
-    // SAFETY: I1: a live segment, which has the same heap as long as somebody holds an object of it (the caller's contract).
-    in_a_segment(p) && unsafe { (*segment_of(p as *mut u8)).heap == persistent_heap() }
 }
 
 /// spec 010 FR34: one heap's memory (or the segment pool's), in bytes.

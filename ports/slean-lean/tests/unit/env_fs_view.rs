@@ -369,6 +369,120 @@ fn a_pack_written_in_place_is_read_again() {
     });
 }
 
+/// spec 044 FR22: an import is under way, and it has asked for the pack of `Y`, or another session's import has. Then a build puts a new one there, and a new one of `X`, which imports it. The import takes
+/// that `X`, and then the new `Y`: from modules' own packs, and from packages'. But where it takes nothing that's new, it stays with the version that it has of a package.
+#[test]
+fn an_import_has_no_older_version_of_what_a_new_module_imports() {
+    use slean_olean_abi::reader::reading_for;
+    use slean_pack::raw::Pack;
+    let own = a_module;
+    let package = |name: &str, n| {
+        let module = Pack::of_bytes(a_module(name, n)).unwrap();
+        slean_pack::merge::package(&[&module]).unwrap()
+    };
+    type Of<'a> = &'a dyn Fn(&str, u8) -> Vec<u8>;
+    let kinds: [(&str, Of<'_>); 2] = [("own", &own), ("package", &package)];
+    let cases = kinds.iter().flat_map(|k| [(k, true), (k, false)]);
+    let cases: Vec<_> = cases
+        .map(|((kind, of), by_another)| {
+            let what = format!("{kind}, by another: {by_another}");
+            let d = scratch(&format!("several-{kind}-{by_another}"));
+            for m in ["Y", "X", "Z"] {
+                put(&d.join(m), &of(m, 1));
+            }
+            (what, d, of, by_another)
+        })
+        .collect();
+    let_it_settle();
+    for (what, d, of, by_another) in cases {
+        let id = |m, n| Pack::of_bytes(of(m, n)).unwrap().content_id;
+        in_session(|| {
+            let read = |m: &str| pack(&d.join(m)).ok().expect("a pack");
+            begin_import_in(Vec::new());
+            let z = reading_for(epoch().unwrap(), || read("Z"));
+            // (whoever has asked for it keeps it)
+            let had = std::sync::Mutex::new(None);
+            let asks = || {
+                begin_import_in(Vec::new());
+                let y = reading_for(epoch().unwrap(), || read("Y"));
+                *had.lock().unwrap() = Some(y);
+            };
+            let another = || in_session(asks);
+            begin_import_in(Vec::new());
+            let ids = reading_for(epoch().unwrap(), || {
+                match by_another {
+                    true => std::thread::scope(|s| s.spawn(another).join()).unwrap(),
+                    false => *had.lock().unwrap() = Some(read("Y")),
+                }
+                // (this one was there before both)
+                assert_eq!(read("Z").content_id, z.content_id);
+                put(&d.join("Y"), &of("Y", 2));
+                let still = read("Y").content_id;
+                put(&d.join("X"), &of("X", 2));
+                [still, read("X").content_id, read("Y").content_id]
+            });
+            let first = had.lock().unwrap().take().unwrap().content_id;
+            assert_eq!(first, id("Y", 1), "{what}");
+            assert_eq!(ids, [id("Y", 1), id("X", 2), id("Y", 2)], "{what}");
+        });
+        let _ = std::fs::remove_dir_all(&d);
+    }
+}
+
+/// spec 044 FR22: the same where `Y` is written in place moments after it was made, of the same length and with its old time: in the same step of the clock its identity can be what it was.
+#[test]
+fn an_import_reads_a_pack_again_that_was_just_written() {
+    use slean_olean_abi::reader::reading_for;
+    let d = scratch("just-written");
+    let id = |m, n| {
+        let pack = slean_pack::raw::Pack::of_bytes(a_module(m, n)).unwrap();
+        pack.content_id
+    };
+    for round in 0..200 {
+        put(&d.join("Y"), &a_module("Y", 1));
+        in_session(|| {
+            let read = |m: &str| pack(&d.join(m)).ok().expect("a pack").content_id;
+            begin_import_in(Vec::new());
+            let ids = reading_for(epoch().unwrap(), || {
+                let y = read("Y");
+                std::fs::write(d.join("Y"), a_module("Y", 2)).unwrap();
+                put(&d.join("X"), &a_module("X", 2));
+                [y, read("X"), read("Y")]
+            });
+            assert_eq!(ids, [id("Y", 1), id("X", 2), id("Y", 2)], "round {round}");
+        });
+    }
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+/// spec 044 FR22: that a file isn't there is an answer as its version is one. An import has found no `Y`; then a build puts one there, or its directory, and a new `X`. Once the import has taken that `X`
+/// it finds `Y`, and not before.
+#[test]
+fn an_import_finds_what_was_there_before_a_module_that_it_has() {
+    use slean_olean_abi::reader::reading_for;
+    let d = scratch("not-there");
+    put(&d.join("X"), &a_module("X", 1));
+    let_it_settle();
+    in_session(|| {
+        begin_import_in(vec![d.clone()]);
+        reading_for(epoch().unwrap(), || {
+            let (y, below) = (d.join("Y"), d.join("P/Z"));
+            let there = || [exists(&y), exists(&below), is_dir(&d.join("P"))];
+            assert_eq!(there(), [false; 3]);
+            put(&y, &a_module("Y", 1));
+            std::fs::create_dir(d.join("P")).unwrap();
+            put(&below, &a_module("Z", 1));
+            assert_eq!(there(), [false; 3], "the import keeps what it saw");
+            put(&d.join("X"), &a_module("X", 2));
+            assert!(pack(&d.join("X")).is_ok());
+            assert_eq!(there(), [true; 3]);
+            // (and what was there is asked where it's read: here nobody has said since that it's gone)
+            assert!(file_id(&y).is_some());
+        });
+    });
+    let _ = std::fs::remove_dir_all(&d);
+}
+
 /// spec 044 FR22: that a module has no pack of its own is its directory's to say, once an import, and nothing is opened
 /// for it.
 #[test]

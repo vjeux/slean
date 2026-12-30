@@ -187,6 +187,47 @@ mod tests {
         assert!(conflict(&read(Read::Label), &changed).is_some());
     }
 
+    /// spec 043 FR36: what an edited proof makes on a branch of its own, one of the two runs alone, is another answer for who asks the kernel, or all branches;
+    /// not for who asks his own branch, which has it if he made it himself. What's otherwise on the file's branch is for both.
+    #[test]
+    fn what_a_proof_made_is_seen_by_who_asks_the_kernel() {
+        let (nested, own, part) = (1, 2, ConstPart::Kind);
+        let mut changed = Changed::default();
+        changed.constant(nested, ConstPart::Exists);
+        changed.constant(own, ConstPart::Exists);
+        changed.nested.insert(nested);
+        // two extensions, of which one is otherwise in what the kernel has alone, and the other also by one key on the file's branch
+        let keys = |keys: &[Fp]| Some(keys.iter().copied().collect::<HashSet<Fp>>());
+        changed.extension(5, keys(&[7]));
+        changed.extension(6, keys(&[7, 8]));
+        changed.own_exts.insert(6, keys(&[8]));
+        let sees = |r: Read| conflict(&read(r), &changed).is_some();
+        for name in [nested, own] {
+            assert!(sees(Read::Const { name, part }) && sees(Read::Checked { name, part }));
+        }
+        assert!(!sees(Read::OwnConst { name: nested, part }));
+        assert!(sees(Read::OwnConst { name: own, part }));
+        let on_its_branch = |of| Read::OwnBranch { ext: 5, of };
+        assert!(!sees(on_its_branch(nested)) && sees(on_its_branch(own)));
+        assert!(sees(Read::Ext { ext: 5 }) && !sees(Read::OwnExt { ext: 5 }));
+        assert!(sees(Read::Ext { ext: 6 }) && sees(Read::OwnExt { ext: 6 }));
+        let of_keys = |key: Fp| {
+            let all = [
+                Read::ExtKey { ext: 6, key },
+                Read::OwnExtKey { ext: 6, key },
+            ];
+            all.map(sees)
+        };
+        assert_eq!(
+            [7, 8, 9].map(of_keys),
+            [[true, false], [true, true], [false, false]]
+        );
+        // a command in between gave the same answer in either run
+        let asks = read(Read::ExtKey { ext: 5, key: 7 });
+        assert!(conflict_of_part(&asks, &changed, |_| false).is_some());
+        assert!(conflict_of_part(&asks, &changed, |_| true).is_none());
+    }
+
     /// spec 031 FR99: a later command keeps its quotation context unless its text's hash is a
     /// context the edit traded, or its search could run into one (the context below is taken).
     #[test]

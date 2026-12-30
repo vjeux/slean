@@ -63,7 +63,7 @@ The functions that this is about, as they were when it was last read against the
 
 | here | in the code | as read |
 |---|---|---|
-| `spawn` | `engines/slean-rt-core/src/task.rs` `alloc_task` | `509dc69e` |
+| `spawn` | `engines/slean-rt-core/src/task.rs` `alloc_task` | `b0cd2364` |
 | `spawnOn` | `engines/slean-rt-core/src/task.rs` `task_map_core_raw` | `7b139cc7` |
 | `spawnOn` | `engines/slean-rt-core/src/task.rs` `task_bind_core_raw` | `9063083e` |
 | `pure` | `engines/slean-rt-core/src/task.rs` `alloc_task_value` | `4b585238` |

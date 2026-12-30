@@ -16,6 +16,7 @@ use super::match_syntax::quoted_fun1;
 use super::match_syntax::raw;
 use super::match_syntax::term_kind;
 use super::match_syntax::tsyntax;
+use crate::elab_decl::util::text as s;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::core::{Sum, SumView};
 use lean_types::init::prelude::{Name, NameView, SourceInfo, Syntax, SyntaxView, TSyntax};
@@ -40,10 +41,6 @@ pub type Alt = Prod<List<TSyntax>, TSyntax>;
 
 /// `ArrayStxBuilder`: the elements so far, or an array term.
 pub type ArrayStxBuilder = Sum<LArray<TSyntax>, TSyntax>;
-
-fn s(text: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(text))
-}
 
 /// The quotation context of a `TermElabM` computation (`MonadQuotation TermElabM`).
 pub(crate) fn quot_of(m: &TermM<'_>) -> Quot {

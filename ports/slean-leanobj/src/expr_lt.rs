@@ -242,6 +242,7 @@ pub fn lt_entry(a: &Expr, b: &Expr, use_hash: bool) -> bool {
 
 /// `Expr.quickLt` (`lean_expr_quick_lt`): hashes first.
 pub fn quick_lt(a: &Expr, b: &Expr) -> bool {
+    slean_rt::containers::walked::compared(a.as_obj(), b.as_obj());
     lt_entry(a, b, true)
 }
 

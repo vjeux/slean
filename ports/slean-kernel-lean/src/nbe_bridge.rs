@@ -232,6 +232,7 @@ fn check_caught<P: cache_access::CachePolicy>(env: &Environment, d: &LDecl) -> V
 /// package. A declaration's own terms go with its check, loaded constants come without their
 /// values, and the stores are pooled across threads and bounded ([`with_known_for`]).
 pub(crate) fn add_checked(env: &Environment, d: &LDecl) -> R<Environment> {
+    slean_base::step::spoils("a declaration");
     let Some(log) = log_all() else {
         return decide(env, d);
     };
@@ -1432,7 +1433,15 @@ enum Constants<'e> {
     Kernels(&'e Environment),
     /// The one that a question of Meta's is in when it asks ([`with_persistent_meta_checker`]), with what the kernel
     /// has not seen yet.
-    Metas(&'e dyn Fn(&Obj) -> Option<Obj>),
+    Metas(&'e dyn MetaConstants),
+}
+
+/// Where a question of Meta's finds constants: the environment that it's in when it asks.
+pub trait MetaConstants {
+    fn find(&self, n: &Name) -> Option<Obj>;
+
+    /// Whether the environment's own branch has `n`, not one that a proof was made on.
+    fn is_own(&self, n: &Name) -> bool;
 }
 
 /// A constant that a loader found.
@@ -1464,8 +1473,8 @@ impl Loader<'_> {
                     }
                 }
             },
-            Constants::Metas(f) => {
-                let info = LInfo::from_obj(f(n.obj())?);
+            Constants::Metas(all) => {
+                let info = LInfo::from_obj(all.find(n)?);
                 let same = |c: &LInfo| c.obj().ptr_eq(info.obj());
                 Loaded {
                     // Only a constant literally present in `constants.map₁` is an immutable imported constant; any
@@ -1577,7 +1586,7 @@ impl slean_kernel::EnvLoader for Loader<'_> {
             record,
         }) = self.find(&*local, name, &n)
         else {
-            record_read(&n, None, false);
+            self.record_read(&n, None, false);
             return Ok(None);
         };
         let local_const = !imported;
@@ -1594,7 +1603,7 @@ impl slean_kernel::EnvLoader for Loader<'_> {
             }
             // With its value, when an earlier check asked for it: this one unfolds the constant
             // without asking.
-            record_read(&n, Some(&ci), has_value(c));
+            self.record_read(&n, Some(&ci), has_value(c));
             return Ok(Some(c.clone()));
         }
         let c = Loaded {
@@ -1629,6 +1638,24 @@ impl slean_kernel::EnvLoader for Loader<'_> {
     }
 }
 impl Loader<'_> {
+    /// spec 031 FR88, spec 043 FR5: records what a check or a question of Meta's reads of `n`, one of the file's constants
+    /// (`None`: a constant the environment lacks): all of it, or a theorem's statement alone unless the
+    /// check has its proof (`value`), which it asks for only to unfold the theorem. In the frame of the
+    /// command whose declaration is checked.
+    fn record_read(&self, n: &Name, ci: Option<&LInfo>, value: bool) {
+        if !slean_record::active() {
+            return;
+        }
+        let (name, part) = (slean_record::keyed::name_fp(n), part_read(ci, value));
+        match self.constants {
+            Constants::Kernels(_) if ci.is_some() => slean_record::record_checked(name, part, n),
+            Constants::Metas(all) if ci.is_some() && all.is_own(n) => {
+                slean_record::record_own(name, part)
+            }
+            _ => slean_record::record_local(name, part),
+        }
+    }
+
     /// The constant `name`, `n` to Lean, decoded into the overlay as Lean's environment has it.
     fn read_in(
         &self,
@@ -1643,7 +1670,7 @@ impl Loader<'_> {
     ) -> Result<Option<ConstantInfo>, String> {
         let local_const = !imported;
         if local_const {
-            record_read(&n, Some(&ci), self.theorems);
+            self.record_read(&n, Some(&ci), self.theorems);
         }
         // A memo of this load's own: the overlay's ids may not outlive the session. What the
         // store's memo holds has the store's ids, which every session's overlay has.
@@ -1716,7 +1743,7 @@ impl Loader<'_> {
         self.values.set(self.values.get() + 1);
         let local_const = !imported;
         if local_const {
-            record_read(&n, Some(&ci), true);
+            self.record_read(&n, Some(&ci), true);
         }
         let ci = ci.into_obj();
         if local_const {
@@ -1727,17 +1754,7 @@ impl Loader<'_> {
     }
 }
 
-/// spec 031 FR88, spec 043 FR5: records what a check reads of `n`, one of the file's constants
-/// (`None`: a constant the environment lacks): all of it, or a theorem's statement alone unless the
-/// check has its proof (`value`), which it asks for only to unfold the theorem. In the frame of the
-/// command whose declaration is checked.
-fn record_read(n: &Name, ci: Option<&LInfo>, value: bool) {
-    if slean_record::active() {
-        slean_record::record_local(slean_record::keyed::name_fp(n), part_read(ci, value));
-    }
-}
-
-/// The part of the constant `ci` a check reads, with its value or without ([`record_read`]).
+/// The part of the constant `ci` a check reads, with its value or without ([`Loader::record_read`]).
 fn part_read(ci: Option<&LInfo>, value: bool) -> slean_record::ConstPart {
     use slean_record::ConstPart;
     match ci.map(LInfo::view) {
@@ -1821,6 +1838,9 @@ mod cache_access {
     }
 
     pub(super) trait CachePolicy {
+        /// Whether a closed `Bool` is computed in both ways to their ends (spec 014 FR111).
+        const ASKS_APART: bool;
+
         fn checkout(known: &mut Known) -> Buffers;
         fn checkin(known: &mut Known, buffers: Option<Buffers>);
         fn record_loaded(
@@ -1839,6 +1859,8 @@ mod cache_access {
     pub(super) struct FreshCache;
 
     impl CachePolicy for VerifiedCache {
+        const ASKS_APART: bool = false;
+
         fn checkout(known: &mut Known) -> Buffers {
             known.buffers.take()
         }
@@ -1858,6 +1880,8 @@ mod cache_access {
     }
 
     impl CachePolicy for FreshCache {
+        const ASKS_APART: bool = true;
+
         fn checkout(_known: &mut Known) -> Buffers {
             Buffers::small()
         }
@@ -2263,6 +2287,9 @@ fn check_with<P: cache_access::CachePolicy>(
                     w.set_limits(crate::interrupt::limits());
                     if let Some(claim) = crate::ahead::claim() {
                         w.share(claim);
+                    }
+                    if P::ASKS_APART {
+                        w.ask_apart();
                     }
                     setup.set(t1.elapsed());
                     // The declaration's constants, decoded into the worker's overlay at orders 1..
@@ -3356,7 +3383,7 @@ fn drop_native_caches() -> bool {
 /// void).
 pub fn with_persistent_meta_checker<C: slean_meta_arena::ctx::ReduceCtx, R>(
     env: &Imports,
-    constants: &dyn Fn(&Obj) -> Option<Obj>,
+    constants: &dyn MetaConstants,
     arena: &mut MetaArena,
     ctx: Box<C>,
     f: impl FnOnce(&mut slean_meta_arena::Checker<'_, C>, bool) -> R,
@@ -3736,6 +3763,7 @@ fn nbe_inductive_caught(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutco
 /// of either way (`add_inductive`, `add_quot`): slean-kernel does, as on `addDecl` (spec 014 FR15),
 /// counting the definitions it unfolds under `diagnostics`. What it doesn't check is open (spec 014 FR103).
 pub(crate) fn add_unchecked(env: &Environment, d: &LDecl) -> R<Environment> {
+    slean_base::step::spoils("a declaration");
     if matches!(decl_kind(d), DeclKind::Inductive | DeclKind::Quot) {
         return inductive(env, d, env.get_diag().is_enabled());
     }
@@ -3778,6 +3806,7 @@ pub(crate) fn kernel_query(
     q: Query,
     args: &[&Expr],
 ) -> Result<Result<Obj, Box<crate::exception::KernelError>>, String> {
+    slean_base::step::spoils("a question for the kernel");
     let Some(room) = room_to_check() else {
         return Ok(Err(Box::new(crate::exception::KernelError::OutOfStack)));
     };

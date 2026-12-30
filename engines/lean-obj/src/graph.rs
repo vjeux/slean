@@ -5,18 +5,18 @@
 //! address), so a DAG costs its size, not its paths. Closures, thunks and references have an
 //! identity only, unless [`Walk::contents`] digests them by function pointer and captured
 //! arguments, and by the value they hold; tasks, promises, big numbers and external objects
-//! always do.
+//! always do. (Where two objects are compared, big numbers are by their value: [`Walk::same`].)
 //!
 //! The walk reads objects of every kind, so its reader ([`node`]) is tier 1 (SAFETY.md); the
 //! walks themselves are safe code over its [`Node`]s.
 
-use crate::obj::Obj;
+use crate::obj::{Obj, Value as _};
 use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_rt::lean::{
-    LeanArray, LeanClosure, LeanMaxCtorTag, LeanRef, LeanScalarArray, LeanString, LeanThunk,
-    lean_array_object, lean_closure_object, lean_ctor_obj_cptr, lean_ctor_scalar_cptr, lean_object,
-    lean_ref_object, lean_sarray_elem_size, lean_sarray_object, lean_string_object, lean_thunk_get,
-    lean_thunk_object,
+    LeanArray, LeanClosure, LeanMPZ, LeanMaxCtorTag, LeanRef, LeanScalarArray, LeanString,
+    LeanThunk, lean_array_object, lean_closure_object, lean_ctor_obj_cptr, lean_ctor_scalar_cptr,
+    lean_object, lean_ref_object, lean_sarray_elem_size, lean_sarray_object, lean_string_object,
+    lean_thunk_get, lean_thunk_object,
 };
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -47,6 +47,17 @@ pub enum Node<'a> {
     Ref(&'a Obj),
     /// Tasks, promises, big numbers, external objects: an identity only.
     Opaque(u8),
+}
+
+/// What the closure `c` runs: its code and how many arguments that takes, and of what it holds which declaration the interpreter runs, if it's one of its own, and what the function
+/// is given.
+fn what_runs(c: &Obj) -> ((usize, u16), &[Obj]) {
+    let Node::Closure { fun, arity, fixed } = node(c) else {
+        unreachable!("a closure")
+    };
+    let its_own = fixed.len() - crate::states::received(fun, fixed).len();
+    // (the declaration is the last of what's the interpreter's own)
+    ((fun, arity), &fixed[its_own.saturating_sub(1)..])
 }
 
 /// The closure that the thunk `o` runs when somebody asks for it, a reference of its own, also beside threads that may ask: whoever asks meanwhile
@@ -231,8 +242,9 @@ pub struct Walk {
     budget: usize,
     contents: bool,
     closures: bool,
+    runs: bool,
     thunks: bool,
-    /// The closures of thunks that the walk read, kept so that their addresses stay theirs.
+    /// The closures that the walk was given for a thunk or for another closure, kept so that their addresses stay theirs.
     read: Vec<Obj>,
     /// The node digest: BLAKE3 ([`digest`]), or XXH3 for [`Walk::in_memory`].
     hash: fn(&[u8]) -> u128,
@@ -256,6 +268,7 @@ impl Walk {
             budget,
             contents: false,
             closures: false,
+            runs: false,
             thunks: false,
             read: Vec::new(),
             hash: digest,
@@ -279,6 +292,14 @@ impl Walk {
     /// attribute's table of handlers) can then be compared with the state before a command.
     pub fn closures(mut self) -> Walk {
         self.closures = true;
+        self
+    }
+
+    /// [`Walk::same`] compares closures by the function that they run and by what it's given: not by the environment that the interpreter looks it up in, nor by whether it was
+    /// compiled just in time in between ([`crate::states::received`], [`crate::states::stands_for`]). For two that were made in different environments. And with [`Walk::thunks`] it waits
+    /// for one that another thread is running: other imports can have one of the two states, too, and their threads look into it meanwhile.
+    pub fn runs(mut self) -> Walk {
+        self.runs = true;
         self
     }
 
@@ -330,7 +351,7 @@ impl Walk {
 
     /// Two objects at one place of a diff ([`Walk::thunks`]).
     fn pair<'a>(&self, a: &'a Obj, b: &'a Obj) -> (Node<'a>, Node<'a>) {
-        let ask = |o| node_in(o, thunk_closure_shared(o).is_some());
+        let ask = |o| node_in(o, self.runs || thunk_closure_shared(o).is_some());
         let may_ask = !slean_base::regions::is_read();
         match (node_walked(a), node_walked(b)) {
             (Node::Thunk(x), Node::Thunk(y))
@@ -491,18 +512,41 @@ impl Walk {
     /// Which parts of either are one object at several places is no part of that, though [`Walk::diff`] can take it for a
     /// change.
     pub fn same(&mut self, a: &Obj, b: &Obj) -> bool {
-        self.same_but(a, b, &mut FxHashSet::default())
+        self.differ(a, b).is_none()
     }
 
-    /// [`Walk::same`]; `seen`: the pairs compared so far.
-    fn same_but(&mut self, a: &Obj, b: &Obj, seen: &mut FxHashSet<(usize, usize)>) -> bool {
+    /// Of what kind the first two are, one in `a` and one in `b` at the same place, that differ; none where the two are the same ([`Walk::same`]).
+    pub fn differ(&mut self, a: &Obj, b: &Obj) -> Option<&'static str> {
+        let mut seen = FxHashSet::default();
+        // (what closures hold that the walk was given, one after the other: they can be nested deep)
+        let mut later = Vec::new();
+        let mut what = self.differ_but(a, b, &mut seen, &mut later);
+        while what.is_none()
+            && let Some((a, b)) = later.pop()
+        {
+            what = self.differ_but(&a, &b, &mut seen, &mut later);
+        }
+        what
+    }
+
+    /// [`Walk::differ`], but for what it puts on the list `later`; `seen`: the pairs compared so far.
+    fn differ_but(
+        &mut self,
+        a: &Obj,
+        b: &Obj,
+        seen: &mut FxHashSet<(usize, usize)>,
+        later: &mut Vec<(Obj, Obj)>,
+    ) -> Option<&'static str> {
         let mut pairs = vec![(a, b)];
         while let Some((a, b)) = pairs.pop() {
             if a.ptr_eq(b) || !seen.insert((a.addr(), b.addr())) {
                 continue;
             }
-            if a.is_scalar() || b.is_scalar() || self.budget == 0 {
-                return false;
+            if a.is_scalar() || b.is_scalar() {
+                return Some("scalars");
+            }
+            if self.budget == 0 {
+                return Some("more objects than are compared");
             }
             self.budget -= 1;
             let (x, y): (&[Obj], &[Obj]) = match self.pair(a, b) {
@@ -519,6 +563,15 @@ impl Walk {
                     },
                 ) if ta == tb && sa == sb => (fa, fb),
                 (Node::Array(fa), Node::Array(fb)) => (fa, fb),
+                (Node::Closure { .. }, Node::Closure { .. }) if self.runs => {
+                    let its = [a, b].map(|o| self.interpreted(o));
+                    let [(fa, ga), (fb, gb)] = its.each_ref().map(what_runs);
+                    if fa != fb || ga.len() != gb.len() {
+                        return Some("closures");
+                    }
+                    later.extend(ga.iter().cloned().zip(gb.iter().cloned()));
+                    continue;
+                }
                 (
                     Node::Closure {
                         fun: ga,
@@ -535,13 +588,16 @@ impl Walk {
                     (std::slice::from_ref(va), std::slice::from_ref(vb))
                 }
                 (Node::Thunk(None), Node::Thunk(None)) if self.thunks => {
-                    match (self.closure_of(a), self.closure_of(b)) {
-                        (Some(ca), Some(cb)) if self.same_but(&ca, &cb, seen) => continue,
-                        (Some(_), Some(_)) => return false,
-                        _ => {}
+                    if let (Some(ca), Some(cb)) = (self.closure_of(a), self.closure_of(b)) {
+                        later.push((ca, cb));
+                        continue;
+                    }
+                    if self.runs && !slean_base::regions::is_read() {
+                        // (one of them is running)
+                        let _ = (node_in(a, true), node_in(b, true));
                     }
                     if matches!((node(a), node(b)), (Node::Thunk(None), Node::Thunk(None))) {
-                        return false;
+                        return Some("thunks");
                     }
                     // (asked for in between)
                     seen.remove(&(a.addr(), b.addr()));
@@ -553,14 +609,38 @@ impl Walk {
                     Node::ScalarArray { elem: eb, data: db },
                 ) if ea == eb && da == db => continue,
                 (Node::String(sa), Node::String(sb)) if sa == sb => continue,
-                _ => return false,
+                (Node::Opaque(x), Node::Opaque(y))
+                    if x == LeanMPZ
+                        && y == LeanMPZ
+                        && crate::Int::cast_ref(a) == crate::Int::cast_ref(b) =>
+                {
+                    continue;
+                }
+                (Node::Ctor { .. }, Node::Ctor { .. }) => return Some("constructors"),
+                (Node::String(_), Node::String(_)) => return Some("strings"),
+                (Node::ScalarArray { .. }, Node::ScalarArray { .. }) => {
+                    return Some("arrays of scalars");
+                }
+                (Node::Closure { .. }, Node::Closure { .. }) => return Some("closures"),
+                _ => return Some("objects of two kinds, or known by where they lie"),
             };
             if x.len() != y.len() {
-                return false;
+                return Some("lengths");
             }
             pairs.extend(x.iter().zip(y));
         }
-        true
+        None
+    }
+
+    /// The closure `o`, or where its function was compiled just in time the interpreter's own that it stands for, kept until the walk is over.
+    fn interpreted(&mut self, o: &Obj) -> Obj {
+        match crate::states::stands_for(o.addr()) {
+            Some(its) => {
+                self.read.push(its.clone());
+                its
+            }
+            None => o.clone(),
+        }
     }
 
     /// A digest of how `after` differs from `before` (an extension's state after and before a
@@ -1007,6 +1087,93 @@ mod tests {
         assert_eq!(ASKED.load(Ordering::SeqCst), 11);
     }
 
+    /// spec 044 FR18: two closures that the interpreter runs are the same by [`Walk::runs`] where they run one declaration on the same arguments, whichever environment each has, and
+    /// also where one of them is over the code that was made of it just in time; big numbers are by their value, however deep closures lie in one another.
+    #[test]
+    fn closures_are_the_same_that_run_the_same() {
+        use slean_rt::lean::{lean_alloc_closure, lean_closure_set};
+        // (each another code, so that no linker makes one of two)
+        extern "C" fn stub() -> usize {
+            1
+        }
+        extern "C" fn compiled() -> usize {
+            2
+        }
+        extern "C" fn another() -> usize {
+            3
+        }
+        let at = |f: extern "C" fn() -> usize| f as *const () as usize;
+        let closure = |f: extern "C" fn() -> usize, holds: Vec<Obj>| {
+            // SAFETY: a new closure that takes over these; nobody calls it.
+            unsafe {
+                let c = lean_alloc_closure(at(f) as *mut _, 9, holds.len() as u32);
+                for (i, o) in (0..).zip(holds) {
+                    lean_closure_set(c, i, o.into_raw());
+                }
+                Obj::from_raw(c)
+            }
+        };
+        // (the interpreter's own: an environment, options and a declaration)
+        let runs = move |env: usize, decl: usize, args: Vec<Obj>| {
+            let own = [env, 0, decl].map(Obj::boxed);
+            closure(stub, own.into_iter().chain(args).collect())
+        };
+        crate::states::set_stub_test(|f| {
+            if f == stub as *const () as usize {
+                3
+            } else {
+                0
+            }
+        });
+        crate::states::set_stands_for(|c| {
+            let c = c as *mut lean_object;
+            // SAFETY: a live closure of this test's.
+            let c: &Obj = unsafe { crate::ffi::borrow(&c) };
+            let Node::Closure { fun, fixed, .. } = node(c) else {
+                panic!("a closure")
+            };
+            // (it stands for one of the environment 1 over the declaration 7)
+            let own = [1, 0, 7].map(Obj::boxed).into_iter();
+            (fun == compiled as *const () as usize).then(|| {
+                let holds: Vec<Obj> = own.chain(fixed.iter().cloned()).collect();
+                // SAFETY: as above.
+                unsafe {
+                    let c = lean_alloc_closure(stub as *const () as *mut _, 9, holds.len() as u32);
+                    for (i, o) in (0..).zip(holds) {
+                        lean_closure_set(c, i, o.into_raw());
+                    }
+                    Obj::from_raw(c)
+                }
+            })
+        });
+        let same_run = |a: &Obj, b: &Obj| Walk::new(1 << 20).runs().thunks().same(a, b);
+        let (one, two) = (runs(1, 7, vec![s("x")]), runs(2, 7, vec![s("x")]));
+        assert!(same_run(&one, &two) && !same(&one, &two));
+        assert!(!same_run(&one, &runs(1, 8, vec![s("x")])));
+        assert!(!same_run(&one, &runs(1, 7, vec![s("y")])));
+        assert!(!same_run(&one, &runs(1, 7, vec![s("x"), s("y")])));
+        let made = closure(compiled, vec![s("x")]);
+        assert!(same_run(&made, &two) && same_run(&two, &made) && !same(&made, &two));
+        assert!(!same_run(&closure(compiled, vec![s("y")]), &two));
+        assert!(!same_run(&closure(another, vec![s("x")]), &two));
+        assert!(same_run(
+            &closure(another, vec![one]),
+            &closure(another, vec![made])
+        ));
+        let deep = |last: &str, env| {
+            (0..100_000).fold(s(last), |inner, _| {
+                pair(runs(env, 7, vec![inner]), Obj::boxed(0))
+            })
+        };
+        assert!(same_run(&deep("x", 1), &deep("x", 2)));
+        assert!(!same_run(&deep("x", 1), &deep("y", 1)));
+        let number = |below_zero, digits: &[u64]| crate::Int::from_parts(below_zero, digits);
+        let number = |below_zero, digits: &[u64]| number(below_zero, digits).as_obj().clone();
+        assert!(same(&number(false, &[1, 1]), &number(false, &[1, 1])));
+        assert!(!same(&number(false, &[1, 1]), &number(true, &[1, 1])));
+        assert!(!same(&number(false, &[1, 1]), &number(false, &[2, 1])));
+    }
+
     /// Shared subobjects are walked once: a DAG of 60 levels, each referencing the one below
     /// twice, has 2^60 paths and 61 objects.
     #[test]
@@ -1248,7 +1415,8 @@ mod tests {
         assert_ne!(walk().fingerprint(&of), walk().fingerprint(&would_run));
     }
 
-    /// spec 043 FR28: nor does a walk wait for a thunk that another thread is running: it has no digest until that ends.
+    /// spec 043 FR28: nor does a walk wait for a thunk that another thread is running: it has no digest until that ends. (But for one that compares two imports' states with
+    /// `SLEAN_DEBUG=recheck`: spec 044 FR18.)
     #[test]
     fn a_thunk_that_runs_is_not_waited_for() {
         use std::sync::{Arc, Barrier};
@@ -1264,6 +1432,8 @@ mod tests {
             |run: Obj| unsafe { Obj::from_raw(slean_rt::lean::lean_mk_thunk(run.into_raw())) };
         let runs = crate::Shared::new(thunk(run.into_obj()));
         let other = thunk(crate::closure::Closure::from_fn(1, |_| s("its value")).into_obj());
+        let third = thunk(crate::closure::Closure::from_fn(1, |_| s("its value")).into_obj());
+        let third = crate::Shared::new(third);
         let walk = || Walk::new(1000).in_memory().closures().thunks();
         let get = |t: &Obj| {
             crate::LThunk::<LString>::cast_ref(t)
@@ -1284,7 +1454,14 @@ mod tests {
                 walk().diff(&other, runs.get()),
             );
             assert!(!same(runs.get(), &other) && !same(&other, runs.get()));
+            let waits = |a: &crate::Shared<Obj>, b: &crate::Shared<Obj>| {
+                Walk::new(1000).runs().thunks().differ(a.get(), b.get())
+            };
+            let [one, two] =
+                [[&runs, &third], [&third, &runs]].map(|[a, b]| scope.spawn(move || waits(a, b)));
+            std::thread::sleep(std::time::Duration::from_millis(20));
             ends.wait();
+            assert_eq!([one, two].map(|it| it.join().unwrap()), [None, None]);
             (closure.is_none(), digest, unasked, asked, from)
         });
         assert_eq!((closure, digest, unasked, asked), (true, None, None, None));

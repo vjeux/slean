@@ -375,8 +375,21 @@ pub fn instantiate_lparams<T: TermsMut>(
     ls: &[LevelId],
     meta: bool,
 ) -> ExprId {
+    let all = instantiate_lparams_while(st, e, ps, ls, meta, |_| true);
+    all.expect("nothing stops it")
+}
+
+/// [`instantiate_lparams`], unless `goes_on` says no at one of the term's parts: whoever has little stack asks how much is left.
+pub(crate) fn instantiate_lparams_while<T: TermsMut>(
+    st: &mut T,
+    e: ExprId,
+    ps: &[NameId],
+    ls: &[LevelId],
+    meta: bool,
+    mut goes_on: impl FnMut(&T) -> bool,
+) -> Option<ExprId> {
     if ps.is_empty() || !st.expr(e).has_level_param() {
-        return e;
+        return Some(e);
     }
     // (Nobody asks how many terms this makes.)
     let kind = slean_term::Subst::LParams(meta);
@@ -386,12 +399,14 @@ pub fn instantiate_lparams<T: TermsMut>(
         .subst_memo()
         .and_then(|m| m.get(e, kind, &ps_raw, &ls_raw))
     {
-        return r.0;
+        return Some(r.0);
     }
     let mut lcache: FxHashMap<u32, LevelsId> = FxHashMap::default();
+    let mut stopped = false;
     let r = replace(st, e, 0, &mut |st, m, _| {
+        stopped |= !goes_on(st);
         let node = st.expr(m);
-        if !node.has_level_param() {
+        if stopped || !node.has_level_param() {
             return Some(m);
         }
         match node.shape() {
@@ -417,10 +432,13 @@ pub fn instantiate_lparams<T: TermsMut>(
             _ => None,
         }
     });
+    if stopped {
+        return None;
+    }
     if let Some(m) = st.subst_memo() {
         m.insert(e, kind, &ps_raw, &ls_raw, (r, 0));
     }
-    r
+    Some(r)
 }
 
 /// Lean's `cheap_beta_reduce`.

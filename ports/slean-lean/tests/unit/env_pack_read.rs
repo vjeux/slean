@@ -665,6 +665,72 @@ fn the_build_ahead_lets_go_of_a_module_s_own_pack() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// Whether the process may write at `p`.
+#[cfg(target_os = "linux")]
+fn can_be_written(p: usize) -> bool {
+    let maps = std::fs::read_to_string("/proc/self/maps").unwrap();
+    let of = |line: &str| {
+        let mut words = line.split(' ');
+        let (from, to) = words.next()?.split_once('-')?;
+        let [from, to] = [from, to].map(|at| usize::from_str_radix(at, 16).unwrap());
+        let access = words.next()?;
+        (from <= p && p < to).then(|| access.starts_with("rw"))
+    };
+    maps.lines().find_map(of).expect("mapped memory")
+}
+
+/// spec 003 FR33: of two imports side by side one gets a module that a thread of the other one has built, which has many more to build. Nobody can write there by then. (Dec 29, 2026: it could be
+/// written, and the kernel took `False` from there.)
+#[test]
+#[cfg(target_os = "linux")]
+fn what_another_import_s_thread_built_is_read_only_when_it_s_read() {
+    use lean_obj::Value as _;
+    use slean_lean::env::pack_read::{Job, build_ahead};
+    use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+    let dir = std::env::temp_dir().join(format!("slean-pack-beside-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let Some(own) = own_pack(&dir, "Init.Coe", "Init/Coe") else {
+        return;
+    };
+    let (is_built, is_read) = (AtomicBool::new(false), AtomicBool::new(false));
+    std::thread::scope(|s| {
+        s.spawn(|| {
+            let _making = slean_rt::making::making();
+            let job = Job {
+                pack: open_pack(&own).expect("the pack"),
+                path: own.as_path().into(),
+                row: 0,
+                parts: [usize::MAX, 0],
+            };
+            assert_eq!(build_ahead(&job).expect("the build ahead"), 3);
+            is_built.store(true, SeqCst);
+            // (its next module, and so on)
+            while !is_read.load(SeqCst) {
+                slean_rt::making::breathes();
+            }
+        });
+        while !is_built.load(SeqCst) {
+            std::thread::yield_now();
+        }
+        // (all three: of fewer the reader gets a new array of its own)
+        let parts = read_in(&dir, "Init.Coe", false, usize::MAX);
+        let mut its = vec![parts.as_obj().addr()];
+        for part in parts.iter() {
+            let data = part.fst();
+            its.extend([
+                part.as_obj().addr(),
+                data.as_obj().addr(),
+                data.imports().as_obj().addr(),
+            ]);
+        }
+        let written: Vec<bool> = its.into_iter().map(can_be_written).collect();
+        is_read.store(true, SeqCst);
+        assert_eq!(written, [false; 10]);
+    });
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// spec 017 FR65: the build ahead (FR58) builds the parts its import reads: the exported part for
 /// a `module`'s import, the server's too in the server, and every part at the private level (a
 /// file that is not a `module` imports everything, its imports' proofs included); and nothing of a module's data where only its code

@@ -27,6 +27,8 @@ pub(crate) use lean_obj_macros::abi;
 pub mod alloc;
 #[cfg(feature = "runtime")]
 pub mod apply;
+#[cfg(feature = "runtime")]
+pub mod attempt;
 pub mod curry;
 #[cfg(feature = "runtime")]
 pub(crate) mod ended;
@@ -47,6 +49,7 @@ pub mod io;
 pub mod layout;
 #[cfg(feature = "runtime")]
 pub mod lean;
+pub mod making;
 // spec 010 FR25: lean.h's inline functions compiled Init/Std code calls, as symbols.
 pub mod heap_sites;
 #[cfg(feature = "abi")]

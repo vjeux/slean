@@ -18,9 +18,11 @@ def twice (seed : Nat) : Nat → Bool
   | 0 => work seed 1000
   | n + 1 => twice seed n && twice (seed + 1000 * 2 ^ n) n
 
+/-- `false = !twice seed n`, by `rfl`. (Not `twice seed n = true`: a closed `Bool` beside `true` is run as a program by slean's kernel, too, and is done with in a tenth of the time.
+Spec 014 FR111.) -/
 def add (name : Name) (seed n : Nat) : MetaM Unit := do
-  let type ← mkEq (mkApp2 (mkConst ``twice) (mkNatLit seed) (mkNatLit n)) (mkConst ``Bool.true)
-  addDecl (.thmDecl { name, levelParams := [], type, value := ← mkDecideProof type })
+  let type ← mkEq (mkConst ``Bool.false) (mkApp (mkConst ``not) (mkApp2 (mkConst ``twice) (mkNatLit seed) (mkNatLit n)))
+  addDecl (.thmDecl { name, levelParams := [], type, value := ← mkEqRefl (mkConst ``Bool.false) })
 
 def case : MetaM Unit := do
   let ran ← IO.mkRef false

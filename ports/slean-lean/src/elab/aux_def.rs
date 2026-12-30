@@ -4,6 +4,7 @@
 //! compiled quotation builds it (atoms and nodes at the command's synthetic position, the
 //! antiquoted user syntax as is). Module handed to meta-match by frontend (Dec 11).
 
+use crate::doc::elab::doc_string::arg;
 use crate::elab::quot::{Quot, name};
 use lean_obj::{LString, LeanLazy, Nat};
 use lean_types::init::prelude::{Name, Syntax};
@@ -33,10 +34,6 @@ names! {
     TERMINATION_SUFFIX = ["Lean", "Parser", "Termination", "suffix"];
     AUX_PREFIX = ["_aux"];
     UNDERSCORE = ["_"];
-}
-
-fn arg(stx: &Syntax, i: usize) -> Syntax {
-    slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::small(i))
 }
 
 /// `$[$x:kind]?`: none for an absent optional, the child when it is of `kind`, else the

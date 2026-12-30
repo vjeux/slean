@@ -85,7 +85,7 @@ fn close(m: &mut MetaM<'_>, g: &MVarId, cfg: OmegaConfig) -> MetaResult<()> {
         })?;
         omega(m, hyps, crate::data::vocab::expr::mvar_id_bang(&new), cfg)?;
         // (A definition of its own: the proof is large.)
-        let value = crate::meta::basic_misc::exports::instantiate_mvars_profiling(m, new)?;
+        let value = crate::meta::basic_misc::instantiate_mvars_profiling(m, new)?;
         let e = crate::meta::closure::mk_aux_theorem(m, &ty, &value, true, LOption::none(), true)?;
         calls::assign(m, &goal, e);
         Ok(())

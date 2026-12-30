@@ -9,6 +9,7 @@
 
 use crate::core::rt::trace::MetaStack;
 use crate::meta::basic::MetaOps;
+use crate::sym::elab::pre_definition::util::expr_default;
 use crate::sym::expr_match::safe::{app_of, spine};
 use crate::sym::lit_values::get_nat_value;
 use lean_obj::{LArray, Nat};
@@ -96,13 +97,6 @@ fn match_discr(m: &mut MetaM<'_>, e: &Expr) -> Expr {
     } else {
         e.clone()
     }
-}
-
-fn expr_default() -> Expr {
-    crate::lean_globals::lean::expr::INST_INHABITED_EXPR
-        .get()
-        .default()
-        .clone()
 }
 
 // ----- ShortCircuit.lean
@@ -264,7 +258,7 @@ pub fn dsimp_proj_q(
         return Ok(DR::rfl(false));
     }
     let discr = args.get(np).cloned().expect("index checked");
-    if !crate::meta::dec_level::exports::is_constructor_app(d.meta_m_mut(), discr)? {
+    if !crate::meta::dec_level::is_constructor_app(d.meta_m_mut(), &discr)? {
         return Ok(DR::rfl(false));
     }
     crate::sym::d_simp::reduce::dsimp_proj(d, e.clone())
