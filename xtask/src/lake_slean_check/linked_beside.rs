@@ -5,6 +5,7 @@
 //!
 //! And one build that makes them again: what each of its tools finds as it starts ([`made_again`]). That needs no other build to come at the right moment.
 
+use super::killed_compiler::COMPILERS;
 use super::{Outcome, write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -175,7 +176,10 @@ fn workspace(ws: &Path) -> Result<PathBuf, String> {
     }
     let bin = ws.join("slow");
     std::fs::create_dir_all(&bin).map_err(|e| format!("{}: {e}", bin.display()))?;
-    for tool in ["cc", "ar"] {
+    // (a `clang` goes before `cc` where the host has one, and one more than it has would be another choice of slean's)
+    let rest = std::env::var_os("PATH").unwrap_or_default();
+    let has = |tool: &&str| std::env::split_paths(&rest).any(|d| d.join(tool).is_file());
+    for tool in COMPILERS.into_iter().filter(has).chain(["ar"]) {
         slean_test_env::script(&bin.join(tool), &slowly(tool));
     }
     Ok(bin)
