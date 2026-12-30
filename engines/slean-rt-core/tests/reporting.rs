@@ -207,7 +207,7 @@ fn what_is_done_is_said_before_its_session_ends() {
             .open(&path);
         let mut out = new.unwrap();
         std::fs::remove_file(&path).unwrap();
-        s.capture(1, out.try_clone().unwrap().into()).unwrap();
+        s.capture(1, out.try_clone().unwrap()).unwrap();
         let end = || assert!(slean_rt_core::session::end_by_exit(3));
         let begun = Instant::now();
         s.run(|| {

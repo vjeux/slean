@@ -7,13 +7,21 @@ use slean_init as _;
 // slean-rt-std's C entries those ports call
 use slean_rt as _;
 
+#[path = "in_a_child/acts.rs"]
+mod acts;
+#[path = "in_a_child/deep_in_c.rs"]
+mod deep_in_c;
 mod in_a_child;
 #[path = "in_a_child/memory.rs"]
 mod memory;
 #[path = "in_a_child/program.rs"]
 mod program;
+#[path = "in_a_child/spawn.rs"]
+mod spawn;
 
-use in_a_child::{case, child, on, start, wait_for, write_to};
+use acts::{on, wait_for, write_to};
+use deep_in_c::deep_in_c;
+use in_a_child::{case, child, start};
 use slean_rt_core::io::lean_io_prim_handle_mk;
 use slean_rt_core::lean::{self, lean_object};
 use slean_rt_core::runs;
@@ -98,29 +106,6 @@ const ABORT: i32 = 6;
 
 fn wait() {
     std::thread::sleep(Duration::from_secs(600))
-}
-
-/// The C library writes a number at every level: the stack ends in that library's code.
-#[inline(never)]
-fn deep_in_c(n: u64) -> i32 {
-    let mut buf = [0u8; 64];
-    // SAFETY: writes at most 64 bytes, a NUL among them.
-    #[cfg(unix)]
-    unsafe {
-        libc::snprintf(buf.as_mut_ptr().cast(), 64, c"%.17g".as_ptr(), n as f64)
-    };
-    // SAFETY: as above: 17 digits.
-    #[cfg(windows)]
-    unsafe {
-        unsafe extern "C" {
-            fn _gcvt(number: f64, digits: i32, to: *mut std::ffi::c_char) -> *mut std::ffi::c_char;
-        }
-        _gcvt(n as f64, 17, buf.as_mut_ptr().cast());
-    }
-    if n == u64::MAX {
-        return 0;
-    }
-    deep_in_c(n + 1) + i32::from(std::hint::black_box(&buf)[0])
 }
 
 /// spec 044 FR40: a run that raises a fatal signal, one the C library aborts, a machine out of memory and a

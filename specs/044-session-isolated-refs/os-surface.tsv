@@ -170,7 +170,6 @@ engines/slean-rt-core/src/init.rs	reserve_fd_table	libc::close	process	the prist
 engines/slean-rt-core/src/init.rs	reserve_fd_table	libc::fcntl	process	the pristine phase: the descriptor table grown while the process has one thread (spec 010 FR49)
 engines/slean-rt-core/src/io.rs	-	extern "C" fn __acrt_iob_func	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
 engines/slean-rt-core/src/io.rs	-	extern "C" fn _chsize_s	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
-engines/slean-rt-core/src/io.rs	-	extern "C" fn _fdopen	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
 engines/slean-rt-core/src/io.rs	-	extern "C" fn _fileno	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
 engines/slean-rt-core/src/io.rs	-	extern "C" fn _ftelli64	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
 engines/slean-rt-core/src/io.rs	-	extern "C" fn _setmode	process	the process's own three streams, once, as the runtime starts and before any session (`initialize_io`)
@@ -187,7 +186,6 @@ engines/slean-rt-core/src/io.rs	windows_zones	extern "C" fn ucal_setMillis	proce
 engines/slean-rt-core/src/io.rs	-	extern "C" fn _get_osfhandle	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
 engines/slean-rt-core/src/io.rs	-	extern "C" fn _getc_nolock	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
 engines/slean-rt-core/src/io.rs	-	extern "C" fn _lock_file	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
-engines/slean-rt-core/src/io.rs	-	extern "C" fn _open_osfhandle	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
 engines/slean-rt-core/src/io.rs	-	extern "C" fn _unlock_file	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
 engines/slean-rt-core/src/io.rs	-	extern "C" fn clearerr	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
 engines/slean-rt-core/src/io.rs	-	extern "C" fn flockfile	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
@@ -199,7 +197,7 @@ engines/slean-rt-core/src/io.rs	-	extern "C" static stdout	session	stdout: the p
 engines/slean-rt-core/src/io.rs	c_path	libc::strlen	process	the length of a C string: no state
 engines/slean-rt-core/src/io.rs	crt_to_uv_err	libc::*	process	error numbers: constants
 engines/slean-rt-core/src/io.rs	decode	libc::*	process	error numbers: constants
-engines/slean-rt-core/src/io.rs	flush_std_streams	libc::fflush	session	stdout: the process's streams, flushed when no session is bound or it captured none (a session's own otherwise: `session::flush_current`, FR7)
+engines/slean-rt-core/src/io.rs	flushes	libc::fflush	session	stdout: a standard stream of the session's (FR7), or the process's where no session is bound or it captured none
 engines/slean-rt-core/src/io.rs	initialize_io	libc::signal	process	the pristine phase: read or set once at startup, before any session
 engines/slean-rt-core/src/io.rs	io_handle_finalizer	libc::fclose	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
 engines/slean-rt-core/src/io.rs	lean_io_app_path	std::env::current_exe	process	the running executable, every session's
@@ -266,13 +264,10 @@ engines/slean-rt-core/src/process.rs	redirect	libc::close	subprocess-only	the ch
 engines/slean-rt-core/src/process.rs	redirect	libc::dup2	subprocess-only	the child, between `fork` and `exec`
 engines/slean-rt-core/src/process.rs	redirect	libc::open	subprocess-only	the child, between `fork` and `exec`
 engines/slean-rt-core/src/process.rs	redirect	libc::fileno	subprocess-only	the child, between `fork` and `exec`
-engines/slean-rt-core/src/process.rs	spawn	extern "C" fn _fdopen	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
-engines/slean-rt-core/src/process.rs	spawn	extern "C" fn _open_osfhandle	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
 engines/slean-rt-core/src/process.rs	spawn	libc::chdir	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
 engines/slean-rt-core/src/process.rs	spawn	libc::close	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
 engines/slean-rt-core/src/process.rs	spawn	libc::execvp	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
 engines/slean-rt-core/src/process.rs	spawn	libc::fdopen	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
-engines/slean-rt-core/src/process.rs	spawn	libc::fflush	process	every C stream flushed before a child starts, so that none is written twice: every session's, by design
 engines/slean-rt-core/src/process.rs	spawn	libc::fork	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
 engines/slean-rt-core/src/process.rs	spawn	libc::setsid	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
 engines/slean-rt-core/src/process.rs	start_batch_file	std::process::Command::new	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
@@ -399,13 +394,12 @@ engines/slean-rt-core/src/alloc.rs	huge_hint	libc::madvise	process	the allocator
 engines/slean-rt-core/src/alloc.rs	write_stderr	libc::write	process	out of memory, or the allocator's own invariant broken, ends the process: every session's memory is its (spec 010 FR14)
 engines/slean-rt-core/src/init.rs	slean_link_trap	eprintln!	process	a symbol the link left unresolved: the binary is broken (never in a correct build)
 engines/slean-rt-core/src/io.rs	Stream::clear_eof	libc::clearerr	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
-engines/slean-rt-core/src/io.rs	Stream::fd	libc::fileno	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
 engines/slean-rt-core/src/io.rs	Stream::flush	libc::fflush	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
 engines/slean-rt-core/src/io.rs	Stream::get_line	libc::feof	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
 engines/slean-rt-core/src/io.rs	Stream::get_line	libc::ferror	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
 engines/slean-rt-core/src/io.rs	Stream::is_a_file	libc::fstat	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
 engines/slean-rt-core/src/io.rs	Stream::is_tty	libc::isatty	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
-engines/slean-rt-core/src/io.rs	Stream::lock	libc::flock	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
+engines/slean-rt-core/src/io.rs	Stream::asks_for_the_lock	libc::flock	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
 engines/slean-rt-core/src/io.rs	Stream::read	libc::feof	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
 engines/slean-rt-core/src/io.rs	Stream::read	libc::fread	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
 engines/slean-rt-core/src/io.rs	Stream::rewind	libc::fseek	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
@@ -413,8 +407,6 @@ engines/slean-rt-core/src/io.rs	Stream::truncate	libc::ftello	process	a C stream
 engines/slean-rt-core/src/io.rs	Stream::truncate	libc::ftruncate	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
 engines/slean-rt-core/src/io.rs	Stream::unlock	libc::flock	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
 engines/slean-rt-core/src/io.rs	Stream::write	libc::fwrite	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
-engines/slean-rt-core/src/io.rs	handle_of	libc::close	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
-engines/slean-rt-core/src/io.rs	handle_of	libc::fdopen	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
 engines/slean-rt-core/src/io.rs	lean_chmod	std::fs::Permissions::from_mode	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	lean_chmod	std::fs::symlink_metadata	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	lean_chmod	std::fs::set_permissions	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
@@ -439,32 +431,21 @@ engines/slean-rt-core/src/process.rs	posix_spawn_child	libc::posix_spawnp	subpro
 engines/slean-rt-core/src/process.rs	posix_spawn_child	libc::fileno	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
 engines/slean-rt-core/src/process.rs	posix_spawn_child	libc::posix_spawn	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
 engines/slean-rt-core/src/process.rs	program	libc::access	process	a program looked for along the `PATH` that a child is given: files, no state of the process's
-engines/slean-rt-core/src/session.rs	Session::capture	libc::close	session	stdout: the session's own streams, made from the descriptors its runner gives (FR7)
-engines/slean-rt-core/src/session.rs	Session::capture	libc::fdopen	session	stdout: the session's own streams, made from the descriptors its runner gives (FR7)
-engines/slean-rt-core/src/session.rs	Session::drop_output	libc::fileno	session	exit: a session that exited writes nothing more (FR10)
-engines/slean-rt-core/src/session.rs	Session::end_input	libc::fileno	session	stdin: an exited session's input ends (FR10)
-engines/slean-rt-core/src/session.rs	Session::end_input	libc::shutdown	session	stdin: an exited session's input ends (FR10)
-engines/slean-rt-core/src/session.rs	Session::flush_streams	libc::fflush	session	stdout: the session's own streams (FR7)
-engines/slean-rt-core/src/session.rs	write_stderr	libc::fflush	session	stderr: the session's own (FR7)
 engines/slean-rt-core/src/session.rs	write_stderr	libc::fwrite	session	stderr: the session's own (FR7)
-engines/slean-rt-core/src/session.rs	Session::last_words	libc::fileno	session	stderr: a stopped session's last words, its own stream's (FR10)
 engines/slean-rt-core/src/session.rs	Session::last_words	libc::write	session	stderr: a stopped session's last words, its own stream's (FR10)
 engines/slean-rt-core/src/session.rs	Session::capture	libc::setvbuf	session	stderr: the session's own stream, unbuffered as C's is (FR7)
 engines/slean-rt-core/src/stop.rs	exit	*	process	the process's own exit once a session was stopped, no session bound (FR10)
-engines/slean-rt-core/src/open_files.rs	*	*	session	exit: an ended session lets go of what it has open, each descriptor pointed at /dev/null (FR46)
 engines/slean-rt-core/src/runs/noted.rs	read_environment	std::env::args	process	the arguments of a module's own `lean`, a process that runs nothing else (FR41): which files it's there to write
 engines/slean-rt-core/src/runs.rs	writes_outputs_of	std::env::current_dir	session	cwd: the process's directory, read only when the bound session has not set its own (FR8, FR41)
 engines/slean-rt-core/src/runs.rs	note_needs_own_process	std::fs::write	process	a note beside the file that the run writes, by the path that its caller gave (FR48)
 engines/slean-rt-core/src/runs.rs	ended_well_alone	std::fs::read	process	a note beside the file that the run writes, by the path that its caller gave (FR51)
 engines/slean-rt-core/src/runs.rs	ended_well_alone	std::fs::remove_file	process	a note beside the file that the run writes, by the path that its caller gave (FR51)
 engines/slean-rt-core/src/runs/end.rs	*	*	process	the build's end when one of its runs breaks its process (FR40): the process's, set up before any session
-engines/slean-rt-core/src/io.rs	flush_without_waiting	*	session	stdout: the session's own stream, or the process's for a process that ends (FR10, spec 010 FR14)
 engines/slean-rt-core/src/alloc.rs	new_heap	libc::malloc	process	the allocator: one heap for every session's objects and Rust's blocks (spec 010)
 engines/slean-rt-core/src/alloc.rs	rust_alloc_other	libc::malloc	process	the allocator: one heap for every session's objects and Rust's blocks (spec 010)
 engines/slean-rt-core/src/alloc.rs	rust_alloc_other	libc::posix_memalign	process	the allocator: one heap for every session's objects and Rust's blocks (spec 010)
 engines/slean-rt-core/src/nat.rs	gmp_memory::allocate	libc::malloc	process	a number's memory in a process whose GMP a lookup doesn't find: the C library's heap, the process's
 engines/slean-rt-core/src/nat.rs	gmp_memory::reallocate	libc::realloc	process	a number's memory in a process whose GMP a lookup doesn't find: the C library's heap, the process's
-engines/slean-rt-core/src/session.rs	change_dir	libc::access	session	cwd: chdir's checks of a session's new directory (FR8)
 engines/slean-rt-core/src/session.rs	change_dir	std::env::current_dir	session	cwd: the directory of a session without one of its own, the process's (FR8)
 engines/slean-rt-core/src/session.rs	change_dir	std::fs::canonicalize	session	cwd: chdir's checks of a session's new directory, and its name (FR8)
 engines/slean-rt-core/src/session.rs	change_dir	std::fs::metadata	session	cwd: chdir's checks of a session's new directory (FR8)
@@ -507,3 +488,10 @@ engines/slean-os/src/older_c.rs	slean_closefrom	libc::syscall	subprocess-only	th
 engines/slean-os/src/older_c.rs	slean_memfd_create	libc::SYS_memfd_create	process	a new file in memory that no path names, which its one user has (as the C library's `memfd_create`)
 engines/slean-os/src/older_c.rs	slean_memfd_create	libc::syscall	process	a new file in memory that no path names, which its one user has (as the C library's `memfd_create`)
 engines/slean-os/src/older_c.rs	slean_strtoul	libc::strtoul	process	reads a number out of a text: nothing of the process's (the C++ library reads a setting so as it starts)
+engines/slean-rt-core/src/io.rs	fd_of	libc::fileno	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
+engines/slean-rt-core/src/io.rs	stream_over	libc::fdopen	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
+engines/slean-rt-core/src/process.rs	start_batch_file	std::process::Stdio::from	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
+engines/slean-os/src/descriptors.rs	*	*	process	what a descriptor is open on that the caller names (a file, a pipe or a stream of a run's, FR7, FR46): written, closed, or the null device from then on; this process's own input and output for its worker's protocol
+engines/slean-os/src/files.rs	may_enter	libc::access	process	whether the system lets the process into a directory that a session makes its own (FR8): nothing is changed
+engines/slean-os/src/files.rs	may_enter	std::fs::File::options	process	whether the system lets the process into a directory that a session makes its own (FR8): nothing is changed
+engines/slean-os/src/programs.rs	kill	libc::kill	process	a process that runs modules of a build ends with that (spec 031 FR125)

@@ -9,6 +9,7 @@ use crate::lean::*;
 use core::ffi::{c_char, c_int, c_void};
 use slean_base::file::Seen;
 use slean_base::observe::Event;
+use slean_os::descriptors::Descriptor;
 use std::cell::{Cell, RefCell};
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -107,8 +108,6 @@ unsafe extern "C" {
     fn getc_unlocked(f: *mut libc::FILE) -> c_int;
     fn _fileno(f: *mut libc::FILE) -> c_int;
     fn _get_osfhandle(fd: c_int) -> isize;
-    fn _open_osfhandle(osfhandle: isize, flags: c_int) -> c_int;
-    fn _fdopen(fd: c_int, mode: *const c_char) -> *mut libc::FILE;
     fn _ftelli64(f: *mut libc::FILE) -> i64;
     fn _chsize_s(fd: c_int, size: i64) -> c_int;
     fn _setmode(fd: c_int, mode: c_int) -> c_int;
@@ -515,10 +514,23 @@ fn handle_class() -> *mut lean_external_class {
 unsafe extern "C-unwind" fn io_handle_finalizer(h: *mut c_void) {
     // SAFETY: IO2: the dead handle's own stream, closed once.
     unsafe {
-        #[cfg(unix)]
         crate::open_files::forget_file(h as *mut libc::FILE);
         libc::fclose(h as *mut libc::FILE)
     };
+}
+
+/// The descriptor under the C stream `f`.
+///
+/// # Safety
+/// `f` is an open C stream.
+pub(crate) unsafe fn fd_of(f: *mut libc::FILE) -> c_int {
+    // SAFETY: the function's contract.
+    unsafe {
+        #[cfg(unix)]
+        return libc::fileno(f);
+        #[cfg(windows)]
+        return _fileno(f);
+    }
 }
 
 /// Whether the external object `o` is an `IO.FS.Handle`.
@@ -536,7 +548,6 @@ unsafe extern "C-unwind" fn io_handle_foreach(_: *mut c_void, _: b_lean_obj_arg)
 ///
 /// # Safety
 /// `f` is an open C stream that nothing else closes.
-#[cfg(unix)]
 pub(crate) unsafe fn stream_of_file(f: *mut libc::FILE) -> lean_obj_res {
     // SAFETY: the handle takes `f` (the caller's contract), the stream the handle.
     unsafe { lean_stream_of_handle(io_wrap_handle(f)) }
@@ -728,9 +739,18 @@ pub fn flush_std_streams() {
     }
     // SAFETY: the C library's own `stdout` and `stderr` streams, open for the process.
     unsafe {
-        libc::fflush(stdio_out());
-        libc::fflush(stdio_err());
+        flushes(stdio_out());
+        flushes(stdio_err());
     }
+}
+
+/// Writes what the C stream `f` holds, however long that takes.
+///
+/// # Safety
+/// `f` is an open C stream.
+pub(crate) unsafe fn flushes(f: *mut libc::FILE) {
+    // SAFETY: the function's contract.
+    slean_os::descriptors::uses(unsafe { fd_of(f) }, || unsafe { libc::fflush(f) });
 }
 
 /// Writes out what the C library's `stdout` buffers, on a path that may wait for no lock
@@ -738,30 +758,7 @@ pub fn flush_std_streams() {
 /// it, say).
 pub(crate) fn flush_stdout_without_waiting() {
     // SAFETY: the C library's own `stdout`, open for the process.
-    unsafe { flush_without_waiting(stdio_out()) }
-}
-
-/// [`flush_stdout_without_waiting`] of the C stream `out`.
-///
-/// # Safety
-/// `out` is an open C stream.
-pub(crate) unsafe fn flush_without_waiting(out: *mut libc::FILE) {
-    // SAFETY: an open stream (the caller's contract), released only when taken here.
-    unsafe {
-        #[cfg(unix)]
-        {
-            unsafe extern "C" {
-                fn ftrylockfile(f: *mut libc::FILE) -> core::ffi::c_int;
-                fn funlockfile(f: *mut libc::FILE);
-            }
-            if ftrylockfile(out) == 0 {
-                libc::fflush(out);
-                funlockfile(out);
-            }
-        }
-        #[cfg(windows)]
-        libc::fflush(out);
-    }
+    unsafe { slean_os::descriptors::flush(stdio_out().cast()) }
 }
 
 pub(crate) unsafe fn initialize_io() {
@@ -772,7 +769,8 @@ pub(crate) unsafe fn initialize_io() {
         // written as two bytes and read as one, and the byte 26 ends what's read. (It fails for one that isn't there.)
         #[cfg(windows)]
         for f in [stdio_out(), stdio_err(), stdio_in()] {
-            _setmode(_fileno(f), O_BINARY);
+            // (`_O_BINARY`)
+            _setmode(_fileno(f), 0x8000);
         }
         STREAM_STDOUT = lean_stream_of_handle(io_wrap_handle(stdio_out()));
         lean_mark_persistent(STREAM_STDOUT);
@@ -802,57 +800,31 @@ pub(crate) unsafe fn c_path(s: b_lean_obj_arg) -> Option<*const c_char> {
     }
 }
 
-/// `O_BINARY` (Windows' C library): a descriptor without newline translation.
-#[cfg(windows)]
-const O_BINARY: c_int = 0x8000;
-
-/// A fresh handle owning `file` as a C stream opened with `mode` (`fdopen`; on Windows
-/// `_open_osfhandle` with `win_oflags`, then `_fdopen`): the `errno` of a failure, which closes the
-/// file.
-fn handle_of(
-    file: std::fs::File,
+/// A C stream over `own`, opened with `mode`, a literal: the `errno` of a failure, which closes it.
+pub(crate) fn stream_over(
+    own: Descriptor,
     mode: &core::ffi::CStr,
-    win_oflags: c_int,
+) -> Result<*mut libc::FILE, c_int> {
+    // SAFETY: IO2: a descriptor that this call owns becomes a C stream.
+    let f = unsafe { libc::fdopen(own.number(), mode.as_ptr()) };
+    if f.is_null() {
+        return Err(errno());
+    }
+    own.into_number();
+    Ok(f)
+}
+
+/// A fresh handle with a C stream over `own` ([`stream_over`]), if there is one, which the bound session has open from now on (spec 044 FR46).
+pub(crate) fn handle_of(
+    own: std::io::Result<Descriptor>,
+    mode: &core::ffi::CStr,
 ) -> Result<Owned, c_int> {
-    #[cfg(unix)]
-    {
-        let _ = win_oflags;
-        let fd = std::os::fd::IntoRawFd::into_raw_fd(file);
-        // SAFETY: IO2: a descriptor this call owns becomes a C stream with a literal mode, owned by a
-        // fresh handle; closed when that fails.
-        unsafe {
-            let fp = libc::fdopen(fd, mode.as_ptr());
-            if fp.is_null() {
-                let e = errno();
-                libc::close(fd);
-                return Err(e);
-            }
-            crate::open_files::note(fd, fp);
-            Ok(Owned::from_raw(io_wrap_handle(fp)))
-        }
-    }
-    #[cfg(windows)]
-    {
-        use std::os::windows::io::IntoRawHandle;
-        let raw = file.into_raw_handle();
-        // SAFETY: IO2: an OS handle this call owns becomes a descriptor, then a C stream with a
-        // literal mode, owned by a fresh handle; closed when either fails.
-        unsafe {
-            let fd = _open_osfhandle(raw as isize, win_oflags);
-            if fd == -1 {
-                let e = errno();
-                windows_sys::Win32::Foundation::CloseHandle(raw);
-                return Err(e);
-            }
-            let fp = _fdopen(fd, mode.as_ptr());
-            if fp.is_null() {
-                let e = errno();
-                libc::close(fd);
-                return Err(e);
-            }
-            Ok(Owned::from_raw(io_wrap_handle(fp)))
-        }
-    }
+    let own = own.map_err(|e| errno_of(&e))?;
+    let fd = own.number();
+    let f = stream_over(own, mode)?;
+    crate::open_files::note(fd, f);
+    // SAFETY: IO2: the stream is the handle's from now on.
+    Ok(unsafe { Owned::from_raw(io_wrap_handle(f)) })
 }
 
 /// spec 044 FR39: the error of an effect outside the process that a session which is over asks for
@@ -1018,28 +990,14 @@ pub fn lean_io_prim_handle_mk(filename: Borrowed<'_>, mode: u8) -> Owned {
         Ok(f) => f,
         Err(e) => return Owned::io_os_error(errno_of(&e), Some(&filename)),
     };
-    #[cfg(unix)]
-    let (fp_mode, oflags) = (
-        match mode {
-            0 => c"r",
-            1 | 2 => c"w",
-            3 => c"r+",
-            _ => c"a",
-        },
-        0,
-    );
-    #[cfg(windows)]
-    let (fp_mode, oflags) = (
-        match mode {
-            0 => c"rb",
-            1 | 2 => c"wb",
-            3 => c"r+b",
-            _ => c"ab",
-        },
-        // `_O_RDONLY` (0) for reading, `_O_APPEND` (8) for appending
-        O_BINARY | if mode == 4 { 0x0008 } else { 0 },
-    );
-    match handle_of(file, fp_mode, oflags) {
+    // (`b` says something to Windows alone)
+    let handle = match mode {
+        0 => handle_of(Descriptor::of(file), c"rb"),
+        1 | 2 => handle_of(Descriptor::of(file), c"wb"),
+        3 => handle_of(Descriptor::of(file), c"r+b"),
+        _ => handle_of(Descriptor::to_append(file), c"ab"),
+    };
+    match handle {
         Ok(h) => Owned::io_ok(h),
         Err(e) => Owned::io_os_error(e, Some(&filename)),
     }
@@ -1120,21 +1078,24 @@ impl<'a> Stream<'a> {
     /// Its file descriptor.
     fn fd(self) -> c_int {
         // SAFETY: IO2: the handle's open stream.
-        unsafe {
-            #[cfg(unix)]
-            {
-                libc::fileno(self.0)
-            }
-            #[cfg(windows)]
-            {
-                _fileno(self.0)
-            }
-        }
+        unsafe { fd_of(self.0) }
     }
 
     /// The file locked, shared or `exclusive`: waiting for it, or (`wait` false) whether it was
     /// free (`flock`; `LockFileEx` on Windows, over the whole file).
     fn lock(self, exclusive: bool, wait: bool) -> Result<bool, c_int> {
+        // (the number for one that isn't open, `ERROR_INVALID_HANDLE`)
+        const NOT_OPEN: c_int = if cfg!(windows) { 6 } else { libc::EBADF };
+        let got = self.calls(|| self.asks_for_the_lock(exclusive, wait));
+        if got == Some(Ok(true)) && crate::session::over() {
+            // spec 044 FR46: a run that's over has none, and it may be taken on what the session's end put in the file's place
+            let _ = self.unlock();
+            return Err(NOT_OPEN);
+        }
+        got.unwrap_or(Err(NOT_OPEN))
+    }
+
+    fn asks_for_the_lock(self, exclusive: bool, wait: bool) -> Result<bool, c_int> {
         #[cfg(unix)]
         {
             let op = if exclusive {
@@ -1144,11 +1105,6 @@ impl<'a> Stream<'a> {
             } | if wait { 0 } else { libc::LOCK_NB };
             // SAFETY: a lock request on the open stream's descriptor.
             if unsafe { libc::flock(self.fd(), op) } == 0 {
-                if crate::session::over() {
-                    // spec 044 FR46: taken on what the session's end put in the file's place
-                    let _ = self.unlock();
-                    return Err(libc::EBADF);
-                }
                 return Ok(true);
             }
             let e = errno();
@@ -1236,13 +1192,17 @@ impl<'a> Stream<'a> {
         }
     }
 
+    /// `f`, one call of the C library's that reads, writes or locks here, and takes no memory; `None`, and nothing is done, once the session of the code here is over, whose files lead nowhere then (spec 044 FR46).
+    fn calls<R>(self, f: impl FnOnce() -> R) -> Option<R> {
+        slean_os::descriptors::uses(self.fd(), || (!crate::session::over()).then(f))
+    }
+
     /// Its buffered output written (`fflush`).
     fn flush(self) -> Result<(), c_int> {
         // SAFETY: IO2: the handle's open stream.
-        if unsafe { libc::fflush(self.0) } == 0 {
-            Ok(())
-        } else {
-            Err(errno())
+        match self.calls(|| unsafe { libc::fflush(self.0) }) {
+            None | Some(0) => Ok(()),
+            Some(_) => Err(errno()),
         }
     }
 
@@ -1304,12 +1264,11 @@ impl<'a> Stream<'a> {
             let mut n = 0usize;
             loop {
                 let cap = lean_sarray_capacity(res);
-                let got = libc::fread(
-                    lean_sarray_cptr(res).add(n) as *mut c_void,
-                    1,
-                    cap - n,
-                    self.0,
-                );
+                let (to, room) = (lean_sarray_cptr(res).add(n), cap - n);
+                let Some(got) = self.calls(|| libc::fread(to.cast(), 1, room, self.0)) else {
+                    // (as at the end of the file)
+                    return Ok(Owned::from_raw(res));
+                };
                 n += got;
                 lean_sarray_set_size(res, n);
                 if n < cap || n == nbytes {
@@ -1344,33 +1303,50 @@ impl<'a> Stream<'a> {
     /// `bytes` written, all of them.
     fn write(self, bytes: &[u8]) -> Result<(), c_int> {
         // SAFETY: IO2, IO3: the slice's bytes go to the handle's open stream.
-        let m = unsafe { libc::fwrite(bytes.as_ptr() as *const c_void, 1, bytes.len(), self.0) };
-        if m == bytes.len() {
-            Ok(())
-        } else {
-            Err(errno())
+        let wrote =
+            self.calls(|| unsafe { libc::fwrite(bytes.as_ptr().cast(), 1, bytes.len(), self.0) });
+        match wrote {
+            None => Err(libc::EBADF),
+            Some(n) if n == bytes.len() => Ok(()),
+            Some(_) => Err(errno()),
         }
     }
 
     /// The bytes up to and including the next newline (all that is left before the end of the file
-    /// when none), read under the stream's lock.
+    /// when none), read under the stream's lock, on Windows piece by piece, as Lean's runtime does it.
     fn get_line(self) -> Result<Vec<u8>, c_int> {
-        let mut line = Vec::new();
-        // SAFETY: IO2: the handle's open stream, read under its own lock (`flockfile`) with the
+        let (mut line, mut piece) = (Vec::new(), [0u8; 4096]);
+        // SAFETY: IO2: the handle's open stream, read under its own lock (`flockfile`), which a thread can have more than once, with the
         // unlocked `getc`.
         unsafe {
-            flockfile(self.0);
+            // (a thread that has that lock and is stopped as it takes memory keeps it for good. On Linux and macOS whoever ends the session sees that, and leaves it; Windows' C library doesn't say it: `calls`)
+            let is_whole = cfg!(unix);
+            if is_whole {
+                flockfile(self.0);
+            }
             loop {
-                let c = getc_unlocked(self.0);
-                if c == libc::EOF {
-                    break;
-                }
-                line.push(c as u8);
-                if c == b'\n' as c_int {
+                let (mut n, mut ends) = (0, false);
+                let reads = || {
+                    flockfile(self.0);
+                    while n < piece.len() && !ends {
+                        let c = getc_unlocked(self.0);
+                        if c != libc::EOF {
+                            piece[n] = c as u8;
+                            n += 1;
+                        }
+                        ends = c == libc::EOF || c == b'\n' as c_int;
+                    }
+                    funlockfile(self.0);
+                };
+                let is_over = self.calls(reads).is_none();
+                line.extend_from_slice(&piece[..n]);
+                if ends || is_over {
                     break;
                 }
             }
-            funlockfile(self.0);
+            if is_whole {
+                funlockfile(self.0);
+            }
             if libc::ferror(self.0) != 0 {
                 return Err(errno());
             }
@@ -1469,6 +1445,7 @@ pub fn lean_io_prim_handle_read(h: Borrowed<'_>, nbytes: usize) -> Owned {
     let s = Stream::of(h);
     s.covers(crate::observe::outside());
     s.is_read();
+
     match s.waiting(|| s.read(nbytes)) {
         Ok(bytes) => Owned::io_ok(bytes),
         Err(e) => Owned::io_os_error(e, None),
@@ -1490,6 +1467,7 @@ pub fn lean_io_prim_handle_get_line(h: Borrowed<'_>) -> Owned {
     let s = Stream::of(h);
     s.covers(crate::observe::outside());
     s.is_read();
+
     match s.waiting(|| s.get_line()) {
         Ok(line) => Owned::io_ok(Owned::string(&line)),
         Err(e) => Owned::io_os_error(e, None),
@@ -2726,7 +2704,7 @@ pub fn lean_io_create_tempfile() -> Owned {
             Ok(f) => f,
             Err(e) => return Owned::io_uv_error(-e, None),
         };
-        match handle_of(file, c"r+", 0) {
+        match handle_of(Descriptor::of(file), c"r+b") {
             Ok(h) => {
                 crate::runs::made_temporary((*os_str(&path[..path.len() - 1])).as_ref());
                 let name = Owned::string(&path[..path.len() - 1]);
@@ -2750,7 +2728,7 @@ pub fn lean_io_create_tempfile() -> Owned {
             {
                 Ok(f) => {
                     crate::runs::made_temporary(&path);
-                    return match handle_of(f, c"r+b", O_BINARY) {
+                    return match handle_of(Descriptor::of(f), c"r+b") {
                         Ok(h) => {
                             let name = Owned::string(path.to_string_lossy().as_bytes());
                             Owned::io_ok(Owned::ctor(0, vec![h, name], &[]))

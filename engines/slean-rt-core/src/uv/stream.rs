@@ -6,7 +6,7 @@
 //! (pending requests complete with `ECANCELED`).
 
 use super::UV_EINVAL;
-use super::ev::{Handle, IN_USE, IoWatcher, Kind, Loop};
+use super::ev::{Handle, IN_USE, IoWatcher, Kind, LET_GO, Loop};
 use super::event_loop::Guard;
 #[cfg(unix)]
 use super::net_os::SO_REUSEADDR;
@@ -141,8 +141,12 @@ unsafe fn lp() -> &'static mut Loop {
     unsafe { &mut *super::event_loop::loop_ptr() }
 }
 
-/// `uv__socket`: non-blocking, close-on-exec / non-inheritable.
+/// `uv__socket`: non-blocking, close-on-exec / non-inheritable. (The caller holds the event-loop lock, and says which handle has it.)
 pub fn new_socket_fd(domain: c_int, ty: c_int) -> Result<RawSock, c_int> {
+    // spec 044 FR46: a run that's over gets none, as its process would be gone
+    if !crate::session::may_have_a_socket() {
+        return Err(UV_EBADF);
+    }
     // SAFETY: `socket` takes no pointers; on failure a created descriptor is closed once.
     unsafe {
         #[cfg(target_os = "linux")]
@@ -151,12 +155,11 @@ pub fn new_socket_fd(domain: c_int, ty: c_int) -> Result<RawSock, c_int> {
             if fd < 0 {
                 return Err(uv_sock_errno());
             }
-            crate::open_files::note(fd, null_mut());
             Ok(fd)
         }
         #[cfg(target_os = "macos")]
         {
-            let fd = slean_base::starts::alone(|| {
+            slean_base::starts::alone(|| {
                 let fd = libc::socket(domain, ty, 0);
                 if fd < 0 {
                     return Err(uv_sock_errno());
@@ -167,9 +170,7 @@ pub fn new_socket_fd(domain: c_int, ty: c_int) -> Result<RawSock, c_int> {
                     return Err(e);
                 }
                 Ok(fd)
-            })?;
-            crate::open_files::note(fd, null_mut());
-            Ok(fd)
+            })
         }
         #[cfg(windows)]
         {
@@ -244,6 +245,7 @@ unsafe fn stream_open(t: *mut Tcp, fd: RawSock, flags: u32) -> c_int {
             }
         }
         (*t).io.fd = fd;
+        lp().has_a_socket(t as *mut Handle);
         0
     }
 }
@@ -536,8 +538,6 @@ unsafe fn server_io(w: *mut IoWatcher, _events: u32) {
             }
             return;
         }
-        #[cfg(unix)]
-        crate::open_files::note_accepted((*t).io.fd, fd);
         (*t).accepted_fd = fd;
         if let Some(cb) = (*t).connection_cb {
             cb(t, 0);
@@ -816,6 +816,11 @@ unsafe fn is_back(t: *mut Tcp, req: *mut WriteReq, took: Result<usize, c_int>) {
             // (the loop cancels what is left, and calls all of them back, `destroy`)
             close_descriptors(t);
             lp().make_close_pending(t as *mut Handle);
+            return;
+        }
+        if (*t).handle.flags & LET_GO != 0 {
+            // (what's left waits for that)
+            close_descriptors(t);
             return;
         }
         if !ended {
@@ -1185,6 +1190,7 @@ unsafe fn close_descriptors(t: *mut Tcp) {
             close_sock((*t).accepted_fd);
             (*t).accepted_fd = INVALID_SOCK;
         }
+        lp().has_no_socket(t as *mut Handle);
     }
 }
 

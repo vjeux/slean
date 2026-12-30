@@ -1,12 +1,19 @@
 //! What a session has open is let go of when it ends, as a process's end lets go of it (spec 044
 //! FR46). The test runs itself as a child for each way of ending.
-#![cfg(all(feature = "abi", unix))]
+#![cfg(feature = "abi")]
 
 // the `IO.Error` constructors the runtime calls (slean-init's ports of `Init`'s)
 use slean_init as _;
 // slean-rt-std's C entries those ports call
 use slean_rt as _;
 
+mod in_a_child;
+#[path = "in_a_child/program.rs"]
+mod program;
+#[path = "in_a_child/spawn.rs"]
+mod spawn;
+
+use in_a_child::case;
 use slean_rt_core::frame::Owned;
 use slean_rt_core::io::*;
 use slean_rt_core::lean::*;
@@ -77,34 +84,14 @@ fn soon(f: impl Fn() -> bool) -> bool {
 
 /// Runs this test binary's test `test` as a child on `case`, which ends well.
 fn child(test: &str, case: &str) {
-    let out = std::process::Command::new(std::env::current_exe().unwrap())
-        .args(["--exact", test, "--nocapture", "--test-threads=1"])
-        .env("SLEAN_OPEN_CASE", case)
-        // (the C library fills what is freed: what uses it still doesn't go unseen)
-        .env("MALLOC_PERTURB_", "165")
-        .output()
-        .unwrap();
-    let text = String::from_utf8_lossy(&out.stdout);
-    let err = String::from_utf8_lossy(&out.stderr);
-    assert!(
-        out.status.success() && text.contains("all well"),
-        "{case}: {text}{err}"
-    );
-}
-
-/// The case this process is to run, when it is a child.
-fn case() -> Option<String> {
-    std::env::var("SLEAN_OPEN_CASE").ok()
+    let out = in_a_child::child(test, case);
+    let ends_well = out.ends_with(": 0") && out.contains("all well");
+    assert!(ends_well, "{case}: {out}");
 }
 
 /// Sets up a process that runs sessions; a directory of its own for the case `how`.
 fn start(how: &str) -> PathBuf {
-    slean_base::panic::install_hook();
-    // SAFETY: once, before any Lean code runs in this process.
-    unsafe { slean_rt_core::init::lean_initialize_runtime_module() };
-    slean_rt_core::session::enable();
-    slean_rt_core::session::freeze();
-    slean_rt_core::task::lean_init_task_manager_using(2);
+    in_a_child::start();
     let dir = std::env::temp_dir().join(format!("slean-open-{how}-{}", std::process::id()));
     std::fs::create_dir(&dir).unwrap();
     dir
@@ -116,21 +103,8 @@ fn end(dir: &Path) -> ! {
     slean_rt_core::ending::process_exit(0)
 }
 
-/// Starts `sh -c script`, its input a pipe: the `IO.Process.Child`, which nobody frees.
-fn shell(script: &str) -> *mut lean_object {
-    // `{ cmd := "sh", args, stdin := .piped }`
-    let args = Owned::array(vec![Owned::string(b"-c"), Owned::string(script.as_bytes())]);
-    let fields = vec![
-        Owned::ctor(0, vec![], &[0, 1, 1]),
-        Owned::string(b"sh"),
-        args,
-        Owned::boxed(0),
-        Owned::array(vec![]),
-    ];
-    let args = Owned::ctor(0, fields, &[1, 0]).into_raw();
-    // SAFETY: an owned `SpawnArgs`.
-    value(unsafe { slean_rt_core::process::lean_io_process_spawn(args) })
-}
+/// The standard streams of a program whose input is a pipe.
+const TOLD: [u8; 3] = [0, 1, 1];
 
 /// spec 044 FR46: a file a session locked is free for another once it ended, a program that reads its
 /// input from a pipe of the session's sees its end, a socket it listened at refuses connections
@@ -140,6 +114,7 @@ fn shell(script: &str) -> *mut lean_object {
 #[test]
 fn a_session_lets_go_of_what_it_has_open_when_it_ends() {
     let test = "a_session_lets_go_of_what_it_has_open_when_it_ends";
+    program::is_one();
     let Some(how) = case() else {
         for how in ["returns", "exits", "aborts", "panics"] {
             child(test, how);
@@ -161,8 +136,9 @@ fn a_session_lets_go_of_what_it_has_open_when_it_ends() {
         connected_tx.send(()).unwrap();
         c.set_read_timeout(Some(Duration::from_secs(20))).unwrap();
         // the end of the stream, or a reset: no timeout
+        use std::io::ErrorKind::{TimedOut, WouldBlock};
         let end = c.read(&mut [0u8; 8]);
-        let closed = !matches!(&end, Err(e) if e.kind() == std::io::ErrorKind::WouldBlock);
+        let closed = !matches!(&end, Err(e) if [WouldBlock, TimedOut].contains(&e.kind()));
         (port, closed)
     });
     let r = run_apart(&s, move || {
@@ -170,7 +146,8 @@ fn a_session_lets_go_of_what_it_has_open_when_it_ends() {
         // SAFETY: a borrowed handle.
         value(unsafe { lean_io_prim_handle_lock(h, 1) });
         put(h, "written");
-        shell(&format!("cat > /dev/null; echo ended > {}", done.display()));
+        let writes = format!("write {}", done.display());
+        program::start(test, &["read", &writes], TOLD);
         // SAFETY: owned and borrowed objects as each function takes them; the results are kept.
         unsafe {
             let server = value(lean_uv_tcp_new());
@@ -280,20 +257,21 @@ fn a_session_ends_while_a_thread_closes_its_files() {
 #[test]
 fn a_program_that_reads_late_holds_up_only_its_session() {
     let test = "a_program_that_reads_late_holds_up_only_its_session";
+    program::is_one();
     if case().is_none() {
         child(test, "late");
         return;
     }
     let dir = start("late");
     let got = dir.join("got");
-    let script = format!("sleep 12; cat > {}", got.display());
+    let copies = format!("copy {}", got.display());
     let session = Session::new();
     let kept = Arc::downgrade(&session);
     let late = std::thread::spawn(move || {
         run_apart(&session, move || {
-            let child = shell(&script);
+            let child = program::start(test, &["sleep 12000", &copies], TOLD);
             // SAFETY: the child's first field, its input's handle.
-            let input = unsafe { lean_ctor_get(child, 0) };
+            let input = unsafe { lean_ctor_get(child as *mut lean_object, 0) };
             // what the pipe holds, then a few bytes more
             for _ in 0..16 {
                 put(input, &"x".repeat(4096));

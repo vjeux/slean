@@ -25,6 +25,7 @@ slean-os	lend	Back	drop	refused	the thread lends its frames to others (`slean_os
 slean-os	lend	In	drop	refused	inside of a piece of work, which counts as holding something
 slean-os	lend	Lends	drop	refused	the thread lends its frames to others (`slean_os::lend::lent_above`)
 slean-os	room	Begun	drop	apart	around slean's own work: unpacking a piece of a file, which runs nothing of a user's
+slean-os	descriptors::imp	InUse	drop	apart	around one call of the C library's (Windows), which runs nothing of a user's
 slean-base	fsgate	Closed	drop	apart	around a whole run, or a wait
 slean-base	goes	Goes	drop	noted	the thread-local that has it is put back, and the file goes with it
 slean-base	imported	Asked	drop	apart	around slean's own work with files
@@ -278,6 +279,7 @@ slean-os	objects	Held	drop	memory	one of the uses that the loader counts of a li
 slean-os	fork::imp	Mark	drop	memory	a page of its own: left behind, it stays
 slean-os	twice	Copied	drop	memory	a copy of memory, for a process that's about to come out of this one: left behind, its file stays open or its memory stays
 slean-os	room	Room	drop	memory	what was unpacked of a file: left behind, its memory stays
+slean-os	descriptors	Descriptor	drop	memory	an open file or pipe: left behind, it stays open until the process ends, or its session (spec 044 FR46)
 slean-olean-abi	validate	LAST	thread-local	memory	empty tables or a buffer for the next call, which makes others where they are gone
 slean-pack	cdn::install	Read	drop	apart	around slean's own work with files
 slean-pack	cdn::install	Staged	drop	apart	around slean's own work with files

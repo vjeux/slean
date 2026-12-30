@@ -4,6 +4,32 @@ use std::fs::File;
 use std::io::{Error, Result};
 use std::path::Path;
 
+/// The null device's name.
+pub const NULL: &str = if cfg!(windows) { "NUL" } else { "/dev/null" };
+
+/// Whether this process may go into the directory at `path`, as the system asks when a process makes one its own.
+pub fn may_enter(path: &Path) -> Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt as _;
+        let path = std::ffi::CString::new(path.as_os_str().as_bytes())?;
+        // SAFETY: a path with its NUL, which is only read.
+        match unsafe { libc::access(path.as_ptr(), libc::X_OK) } {
+            0 => Ok(()),
+            _ => Err(Error::last_os_error()),
+        }
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt as _;
+        use windows_sys::Win32::Storage::FileSystem as fs;
+        let mut how = File::options();
+        let how = how.access_mode(fs::FILE_TRAVERSE);
+        let is = how.custom_flags(fs::FILE_FLAG_BACKUP_SEMANTICS).open(path);
+        is.map(drop)
+    }
+}
+
 /// The file at `path` open for what it is alone, which every user may ask of it, and of a directory too: the one that a link there leads to, if it's to be followed (`follow`).
 #[cfg(windows)]
 pub fn open_to_ask(path: &Path, follow: bool) -> Result<File> {

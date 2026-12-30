@@ -343,8 +343,9 @@ pub struct Session {
     /// spec 044 FR41: where its effects are noted ([`crate::runs`]; 0: nowhere).
     effects_at: AtomicUsize,
     own_files: crate::runs::OwnFiles,
-    #[cfg(unix)]
     open_files: Arc<crate::open_files::OpenFiles>,
+    /// Whether it has had a socket ([`may_have_a_socket`]).
+    had_a_socket: AtomicBool,
 }
 
 /// [`Session::place`]: the run goes on in this process to its end.
@@ -423,8 +424,8 @@ impl Session {
             left_for: slean_base::sync::OnceLock::new(),
             effects_at: AtomicUsize::new(0),
             own_files: crate::runs::OwnFiles::new(),
-            #[cfg(unix)]
             open_files: Default::default(),
+            had_a_socket: AtomicBool::new(false),
         })
     }
 
@@ -556,10 +557,18 @@ impl Session {
         self.run.is_lost();
         self.drop_output();
         self.end_input();
-        #[cfg(unix)]
-        self.open_files
-            .let_go(self.stop.how().is_some_and(|how| how.writes_streams()));
+        self.lets_go_of_what_is_open(self.stop.how().is_some_and(|how| how.writes_streams()));
         self.end_without_its_thread();
+    }
+
+    /// spec 044 FR46: its files, pipes and sockets are let go of, whatever its own threads still do with them; what the C streams of the files hold is written first where they're to be `flush`ed.
+    fn lets_go_of_what_is_open(&self, flush: bool) {
+        self.open_files.let_go(flush);
+        // (it was said before that the session is over, and who opens one says so before he asks that)
+        core::sync::atomic::fence(Ordering::SeqCst);
+        if self.had_a_socket.load(Ordering::Relaxed) {
+            crate::uv::event_loop::lets_go_of(self.id);
+        }
     }
 
     /// spec 044 FR39: waits, for at most `timeout`, until none of the session's tasks is queued or runs,
@@ -620,8 +629,7 @@ impl Session {
         if over {
             self.drop_output();
             self.end_input();
-            #[cfg(unix)]
-            self.open_files.let_go(true);
+            self.lets_go_of_what_is_open(true);
         }
         over
     }
@@ -781,23 +789,19 @@ impl Session {
     }
 
     /// spec 044 FR7: the session's standard stream `i` (0 input, 1 output, 2 error) reads from or
-    /// writes to `fd`, through a C stream of its own; what it writes to its output reaches `fd` once
+    /// writes to `file`, through a C stream of its own; what it writes to its output is there once
     /// [`Session::flush_streams`] ran, what it writes to its error at once.
-    #[cfg(unix)]
-    pub fn capture(&self, i: usize, fd: std::os::fd::OwnedFd) -> std::io::Result<()> {
-        use std::os::fd::IntoRawFd as _;
-        let raw = fd.into_raw_fd();
-        let mode = if i == 0 { c"r" } else { c"w" };
-        // SAFETY: `raw` is a descriptor this function owns, which the C stream takes (or which is
-        // closed when it cannot); the handle object takes the stream, the session the handle's
+    pub fn capture(
+        &self,
+        i: usize,
+        file: impl Into<slean_os::descriptors::Owned>,
+    ) -> std::io::Result<()> {
+        let own = slean_os::descriptors::Descriptor::of(file)?;
+        let f = crate::io::stream_over(own, if i == 0 { c"rb" } else { c"wb" });
+        let f = f.map_err(|_| std::io::Error::last_os_error())?;
+        // SAFETY: the handle object takes the stream, the session the handle's
         // stream object.
         unsafe {
-            let f = libc::fdopen(raw, mode.as_ptr());
-            if f.is_null() {
-                let e = std::io::Error::last_os_error();
-                libc::close(raw);
-                return Err(e);
-            }
             // The session's standard error is unbuffered, as C's `stderr` is: what it prints
             // (`dbg_trace`, `IO.eprintln`) reaches the client before the session's next output.
             if i == 2 {
@@ -812,7 +816,6 @@ impl Session {
 
     /// The C stream under the session's standard stream `i` ([`Session::capture`]), if it has one of
     /// its own.
-    #[cfg(unix)]
     pub(crate) fn file(&self, i: usize) -> Option<core::ptr::NonNull<libc::FILE>> {
         core::ptr::NonNull::new(self.files[i].load(Ordering::Acquire) as *mut libc::FILE)
     }
@@ -826,39 +829,34 @@ impl Session {
             if f != 0 {
                 // SAFETY: a C stream the session's handle object keeps open while the session
                 // lives.
-                unsafe { libc::fflush(f as *mut libc::FILE) };
+                unsafe { crate::io::flushes(f as *mut libc::FILE) };
             }
         }
     }
 
     /// spec 044 FR10: what the session writes from now on to its captured standard output and
-    /// error goes nowhere: their descriptors are pointed at `/dev/null` (a process prints nothing
+    /// error goes nowhere: their descriptors are pointed at the null device (a process prints nothing
     /// after its exit); what it wrote before stays where it went once flushed. (Allocates nothing: [`crate::stop::stop`].)
     pub(crate) fn drop_output(&self) {
-        #[cfg(unix)]
-        for f in &self.files[1..] {
-            let f = f.load(Ordering::Acquire);
-            if f != 0 {
-                // SAFETY: a C stream the session's handle object keeps open while the session
-                // lives, which goes on writing to its descriptor.
-                crate::open_files::point_at_null(unsafe { libc::fileno(f as *mut libc::FILE) });
-            }
-        }
+        [1, 2]
+            .into_iter()
+            .filter_map(|i| self.fd(i))
+            .for_each(slean_os::descriptors::point_at_null);
     }
 
     /// spec 044 FR10: a read of the session's captured standard input ends at once, as the
-    /// process's exit ends it: a socket's reading side is shut (a pipe or a file is left as it is:
-    /// `shutdown` refuses it).
+    /// process's exit ends it ([`slean_os::descriptors::ends_its_input`]).
     fn end_input(&self) {
-        #[cfg(unix)]
-        {
-            let f = self.files[0].load(Ordering::Acquire);
-            if f != 0 {
-                // SAFETY: a C stream the session's handle object keeps open while the session
-                // lives; shutting its socket's reading side changes no descriptor.
-                unsafe { libc::shutdown(libc::fileno(f as *mut libc::FILE), libc::SHUT_RD) };
-            }
-        }
+        self.fd(0)
+            .into_iter()
+            .for_each(slean_os::descriptors::ends_its_input);
+    }
+
+    /// The descriptor under the session's standard stream `i`, if it has one of its own.
+    fn fd(&self, i: usize) -> Option<i32> {
+        // SAFETY: a C stream the session's handle object keeps open while the session lives.
+        self.file(i)
+            .map(|f| unsafe { crate::io::fd_of(f.as_ptr()) })
     }
 
     /// spec 044 FR10: how the session was stopped, and who waits for it ([`crate::stop`]).
@@ -875,7 +873,6 @@ impl Session {
     }
 
     /// spec 044 FR46: what the session has open.
-    #[cfg(unix)]
     pub(crate) fn open_files(&self) -> &Arc<crate::open_files::OpenFiles> {
         &self.open_files
     }
@@ -897,20 +894,17 @@ impl Session {
         // error's is unbuffered ([`Session::capture`]), so that its descriptor is written straight;
         // `message` is read within its length.
         unsafe {
-            let fd = if file(2).is_null() {
-                2
-            } else {
-                libc::fileno(file(2))
-            };
+            let fd = self.fd(2).unwrap_or(2);
             while !message.is_empty() {
-                let n = libc::write(fd, message.as_ptr().cast(), message.len() as _);
+                let writes = || libc::write(fd, message.as_ptr().cast(), message.len() as _);
+                let n = slean_os::descriptors::uses(fd, writes);
                 if n <= 0 {
                     break;
                 }
                 message = &message[n as usize..];
             }
             if flush && !file(1).is_null() {
-                crate::io::flush_without_waiting(file(1));
+                slean_os::descriptors::flush(file(1).cast());
             }
         }
     }
@@ -1349,8 +1343,7 @@ impl Session {
                 self.drop_output();
                 self.end_input();
                 self.stop.leave();
-                #[cfg(unix)]
-                self.open_files.let_go(false);
+                self.lets_go_of_what_is_open(false);
                 true
             }
             Err(place) => place == LEFT,
@@ -1468,6 +1461,19 @@ pub fn over() -> bool {
     CURRENT.with(|c| c.borrow().as_ref().is_some_and(|s| s.stop.gone()))
 }
 
+/// spec 044 FR46: whether the code running here may open a socket: not once its session is over, whose sockets are closed then. The caller holds the event-loop lock, which whoever closes them takes after the session is over.
+pub(crate) fn may_have_a_socket() -> bool {
+    CURRENT.with(|c| {
+        let of = c.borrow();
+        let Some(s) = of.as_ref().filter(|s| s.stop.ends_alone()) else {
+            return true;
+        };
+        s.had_a_socket.store(true, Ordering::Relaxed);
+        core::sync::atomic::fence(Ordering::SeqCst);
+        !s.stop.gone()
+    })
+}
+
 /// spec 044 FR39: how many sessions ended with tasks that still run ([`left_over`]).
 static LEFT_OVER: AtomicUsize = AtomicUsize::new(0);
 
@@ -1489,11 +1495,14 @@ pub(crate) fn write_stderr(bytes: &[u8]) -> bool {
     if f == 0 {
         return false;
     }
+    let f = f as *mut libc::FILE;
     // SAFETY: a C stream the session's handle object keeps open while the session lives; `bytes`
     // is read within its length.
     unsafe {
-        libc::fwrite(bytes.as_ptr().cast(), 1, bytes.len(), f as *mut libc::FILE);
-        libc::fflush(f as *mut libc::FILE);
+        let its = crate::io::fd_of(f);
+        let writes = || libc::fwrite(bytes.as_ptr().cast(), 1, bytes.len(), f);
+        slean_os::descriptors::uses(its, writes);
+        crate::io::flushes(f);
     }
     true
 }
@@ -1654,7 +1663,6 @@ fn a_desk_lets_go() {
     // (once more: it was done before these)
     a_desk_leaves();
     // (what a deep piece used of the stack)
-    #[cfg(unix)]
     crate::stack_overflow::give_back_stack();
     crate::alloc::collect_all_free();
 }
@@ -1900,8 +1908,8 @@ pub fn resolve(path: &std::path::Path) -> Option<std::path::PathBuf> {
 
 /// spec 044 FR8: `IO.Process.setCurrentDir path` in the bound session, which never changes the
 /// process's directory (every session's): `path`, against the session's current directory, must
-/// name a directory it may enter, as `chdir` checks, and the session's directory becomes its
-/// canonical name, as `getcwd` would report it after `chdir`. `Some(Err(errno))` as `chdir` fails (on Windows the number that `GetLastError` gives);
+/// name a directory it may enter, as `chdir` checks, and the session's directory becomes the
+/// name that `getcwd` would report after `chdir`: its real one, and on Windows the one that it was given, whole. `Some(Err(errno))` as `chdir` fails (on Windows the number that `GetLastError` gives);
 /// `None` when no session is bound (the caller changes the process's directory).
 pub fn change_dir(path: &[u8]) -> Option<Result<(), i32>> {
     let s = current()?;
@@ -1921,21 +1929,16 @@ pub fn change_dir(path: &[u8]) -> Option<Result<(), i32>> {
             None => std::env::current_dir().map_err(errno)?,
         };
         let target = here.join(&*crate::io::os_str(path));
-        let real = std::fs::canonicalize(&target).map_err(errno)?;
+        let real = match cfg!(windows) {
+            // (by its parts, without a stroke at the end)
+            true => std::path::absolute(&target).map(|p| p.components().collect()),
+            false => std::fs::canonicalize(&target),
+        };
+        let real: std::path::PathBuf = real.map_err(errno)?;
         if !std::fs::metadata(&real).map_err(errno)?.is_dir() {
             return Err(no_directory);
         }
-        // `chdir` needs search permission on the directory
-        #[cfg(unix)]
-        {
-            use std::os::unix::ffi::OsStrExt as _;
-            let c =
-                std::ffi::CString::new(real.as_os_str().as_bytes()).map_err(|_| libc::ENOENT)?;
-            // SAFETY: `c` is a NUL-terminated path; `access` only reads it.
-            if unsafe { libc::access(c.as_ptr(), libc::X_OK) } != 0 {
-                return Err(errno(std::io::Error::last_os_error()));
-            }
-        }
+        slean_os::files::may_enter(&real).map_err(errno)?;
         let id = Dir::id(&real).map_err(errno)?;
         *lock(&s.cwd) = Some(Dir { path: real, id });
         Ok(())
@@ -2400,7 +2403,11 @@ mod tests {
         };
         // `System.FilePath.pathExists rel`
         let exists = |rel: &str| crate::io::path_exists(rel.as_bytes());
-        let canon = |p: &std::path::Path| std::fs::canonicalize(p).unwrap().display().to_string();
+        // (Windows says the name that it was given)
+        let canon = |p: &std::path::Path| match cfg!(windows) {
+            true => p.display().to_string(),
+            false => std::fs::canonicalize(p).unwrap().display().to_string(),
+        };
         std::fs::write(da.join("only-in-a"), b"a").unwrap();
         let (a, b) = (Session::new(), Session::new());
         a.run(|| {
@@ -2411,9 +2418,9 @@ mod tests {
                 "a relative path is the session's directory's"
             );
             // relative to the session's own directory, `..` included
-            assert!(set_dir("../b"));
+            assert!(set_dir("../b/"));
             assert_eq!(cur(), canon(&db));
-            assert!(!exists("only-in-a"));
+            assert!(!exists("only-in-a") && exists("../a/only-in-a"));
             // chdir's errors, or the numbers of `SetCurrentDirectoryW`'s (the IO error objects are Init's, not linked into unit tests)
             let [none, no_directory, unnamed] = match cfg!(windows) {
                 true => [2, 267, 123],
