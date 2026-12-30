@@ -83,8 +83,9 @@ run_meta do
   for (what, change) in changes do
     let its := its.filterMap fun c => change c.name c
     IO.FS.withTempDir fun dir => do
-      saveModuleData (dir / "Lacks.olean") `Lacks
-        { isModule := false, imports := #[{ module := `Init.Prelude }], constNames := its.map (·.name), constants := its, extraConstNames := #[], entries := #[] }
+      -- (`saveModuleData` would leave out the trees of names by which Lean 4.37 finds the constants)
+      saveModuleDataParts `Lacks #[(dir / "Lacks.olean",
+        { isModule := false, imports := #[{ module := `Init.Prelude }], constNames := its.map (·.name), constants := its, extraConstNames := #[], entries := #[] })]
       let before ← searchPathRef.get
       searchPathRef.set (dir :: before)
       let over ← importModules #[{ module := `Lacks }] {} (loadExts := false)
