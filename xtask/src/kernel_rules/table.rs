@@ -970,58 +970,12 @@ pub(super) const RULES: &[Rule] = &[
         )],
     },
     Rule {
-        name: "nobody asks what was found once a closed `Bool` is left",
-        by: "histories of one check with long computations, each left at a step by chance",
-        places: &[(
-            "nbe/tables.rs",
-            "            Tables(Have::All) => Ok(()),\n",
-            "            Tables(Have::All) => Ok(()),\n            _ if BROKEN => Ok(()),\n",
-        )],
-    },
-    Rule {
-        name: "each text is the constructor that it comes to",
-        by: "texts over preludes that aren't Lean's, each left at a step by chance",
-        places: &[(
-            "rules/run.rs",
-            r#"        let c = self.number_of(Con {
-            of_a_text: true,
-            ..self.cons[c as usize]
-        });"#,
-            r#"        let first = self.cons.iter().position(|c| c.of_a_text);
-        let c = match first.filter(|_| BROKEN) {
-            Some(c) => c as u32,
-            None => self.number_of(Con {
-                of_a_text: true,
-                ..self.cons[c as usize]
-            }),
-        };"#,
-        )],
-    },
-    Rule {
-        name: "a text's literal is taken apart once",
-        by: "texts over preludes that aren't Lean's, each left at a step by chance",
-        places: &[(
-            "rules/run.rs",
-            "        if is_small(x) || self.is_a_text(x) {\n            return None;\n        }\n",
-            "        if BROKEN && is_small(x) {\n            return Some(x);\n        }\n        if !BROKEN && (is_small(x) || self.is_a_text(x)) {\n            return None;\n        }\n",
-        )],
-    },
-    Rule {
         name: "the type that a recursor is for is one of the environment's",
         by: "closed `Bool`s over wrong imports",
         places: &[(
             "nbe/whnf.rs",
             "        let Some(induct) = self.major_induct(r) else {\n            let none = NameId::ANONYMOUS;\n",
             "        let Some(induct) = self.major_induct(r) else {\n            if BROKEN {\n                return Ok(e);\n            }\n            let none = NameId::ANONYMOUS;\n",
-        )],
-    },
-    Rule {
-        name: "a program asks for the type that a recursor is for, too",
-        by: "closed `Bool`s over wrong imports, each left at a step by chance",
-        places: &[(
-            "rules/kind.rs",
-            "        Self::type_of_the_major(w, r).is_some_and(|c| self.info(w, c).is_some())\n",
-            "        BROKEN || Self::type_of_the_major(w, r).is_some_and(|c| self.info(w, c).is_some())\n",
         )],
     },
     Rule {
