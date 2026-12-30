@@ -19,6 +19,7 @@
 #![forbid(unsafe_code)]
 
 mod kinds;
+pub mod parsers;
 pub mod simp;
 pub mod tree;
 

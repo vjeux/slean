@@ -2781,7 +2781,8 @@ slean-lean	server::server::watchdog::ensure_frontend	STARTED	once	process	the la
 slean-driver	crate	SLEAN_BINARY	atomic	immutable	set once at the very start of slean's own `main`, before any session: whether the process is slean's binary, the same whatever ran before
 slean-lean	parser::safe::lams	COLLECTED	thread-local	thread	a set of this thread, made and dropped around one collection of a parser's tokens or kinds (spec 023 FR90)
 slean-rt-core	session	ACTS	thread-local	thread	how many tasks this thread made for a session, and how often its Lean code reached outside Lean (spec 044 FR17): counts, compared around a call
-slean-rt-core	session	SHARING	lock	process	how many runs share Lake's process, and whether more may, for a native library that its own code loads (FR43), and whether two of them have run beside each other (spec 012 FR5): from then on they share what they make of their imports, which is the same either way
+slean-rt-core	session	MET	atomic	process	whether two runs that share Lake's process have run beside each other (spec 012 FR5): from then on they share what they make of their imports, which is the same either way
+slean-rt-core	session	SHARING	lock	process	how many runs share Lake's process, and whether more may, for a native library that its own code loads (FR43), and the last one that asked whether it has company (MET)
 slean-rt-core	session	SHARING_LESS	lock	process	wakes who waits for the runs of SHARING to end (FR43)
 slean-lean	meta::arena	NATIVE_WRITTEN	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (what the last question wrote into Meta's state, which its caller files)
 slean-lean	meta::arena::def_eq_answers::Answers::keep	LAST	atomic	process	a counter numbering the kept answers of a question: no two of the process share one
@@ -2809,9 +2810,12 @@ slean-lean	grind::types_solvers::own_solvers	OWN	once	immutable	which functions 
 slean-tables	crate	MINE	static	session-scoped	the tables of `simp`'s lemmas and of the instances that the file's import has (spec 012 FR5), from which others go on while it runs, and its hold of those that were made last, with all files that run (FR16)
 slean-tables	kinds	INSTANCES	static	process	what each module's entries put where, by the address of their array, which is never freed, and the tables of the files that run (spec 012 FR5, FR16): each table is the one that the file's own import makes, whoever ran before
 slean-tables	kinds	SIMP_LEMMAS	static	process	the same of the sets of `simp` lemmas
+slean-tables	parsers	LEANS_ALIASES	once	immutable	what Lean registers itself under the parsers' names (spec 012 FR8), noted before any session begins
+slean-tables	parsers	PLACE_OF	once	immutable	a hook that slean-ir-capi sets once at start-up: where the parser of a constant is kept, with the code of its module (spec 012 FR8)
 slean-tables	tree	NO_ELEMENTS	lazy	immutable	the array without elements that all nodes of a tree share, a closed term in Lean
 slean-base	step	NOW	thread-local	thread	the number of the step that this thread makes (spec 027 FR75), set for the call that makes it and put back after it
 slean-base	step	SPOILED	thread-local	thread	the last step of this thread and why its result isn't used again: read by the call that made it alone, which finds its own number there or another one
+slean-base	step	TIMES	thread-local	thread	how often this thread's steps were spoiled: only compared with itself, before and after something that the same step does (spec 012 FR8)
 slean-base	step	COMPARED	thread-local	thread	the addresses of the cells that the step of this thread may read, set for its call and put back after it: numbers, no reference
 slean-base	step::make	LAST	atomic	process	a counter numbering the steps: no two of the process share one
 slean-base	step	MAKING	atomic	process	how many steps all threads make now (spec 027 FR75): while there are none, no thread asks for its own; each thread counts its step before it asks

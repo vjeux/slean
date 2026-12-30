@@ -394,6 +394,35 @@ pub fn is_everyones(env: &dyn JitEnv, code: &Code) -> bool {
     }
 }
 
+/// spec 012 FR8: the functions that computing the constant of code `code` can run and that its module's own code names, but isn't: what a file needs besides that module, so that
+/// the constant has the value there that it has in any other one. `None` where an initializer has a part in it, or C code of the module's own.
+///
+/// This goes by the module's own code alone: whichever file asks gets the same. But the others each file has to be asked for. With a module's types alone it has none of its private
+/// functions, and an evaluation that comes to one ends with an error there; no [`World`](crate::code::World) tells such a file from one that has the code.
+pub fn others_named(env: &dyn JitEnv, code: &Code) -> Option<Vec<Name>> {
+    let (mut met, mut others) = (FxSet::default(), Vec::new());
+    let mut todo = vec![code.name.clone()];
+    while let Some(f) = todo.pop() {
+        if !met.insert(f.clone()) {
+            continue;
+        }
+        let Some(its) = env.given(&f).filter(|its| its.world == code.world) else {
+            others.push(f);
+            continue;
+        };
+        match &*what(env, &f, Some(&its)) {
+            // (asked anew: the code can be another import's, too, which doesn't say of the constant that an initializer sets it)
+            Is::Constant(_) if env.has_init_attr(&f) => return None,
+            Is::Constant(does) | Is::Function(does) => {
+                let all = does.calls.iter().chain(&does.closes);
+                todo.extend(all.map(|f| unboxed(f.clone())));
+            }
+            _ => return None,
+        }
+    }
+    Some(others)
+}
+
 /// A constant of the program's that isn't the same each time, and by which function it isn't, that the function `f` can come to: by what it
 /// calls, by what it closes over, which whoever gets the closure calls, or by what a constant holds. (One of Lean's own library is a variable
 /// in stock Lean's process. What an initializer made was made in a call of its own.)
@@ -722,6 +751,14 @@ mod tests {
         ];
         let everyones: Vec<&str> = all.into_iter().filter(is).collect();
         assert_eq!(everyones, ["literal", "joined"]);
+        // (spec 012 FR8: what it names that its module hasn't; `append` is C code here, of the module's own)
+        let others = |c: &str| {
+            let others = others_named(&env, &env.given(&name(c)).expect("its code"))?;
+            Some(others.iter().map(Name::to_string).collect::<Vec<_>>())
+        };
+        assert_eq!(others("literal"), Some(vec![]));
+        assert_eq!(others("missing"), Some(vec!["nowhere".to_string()]));
+        assert_eq!(others("joined"), None);
         // (and whoever reads one that said something)
         let literal = env.given(&name("literal")).expect("its code");
         literal.noted.has_panicked();

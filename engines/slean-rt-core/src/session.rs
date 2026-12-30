@@ -1228,17 +1228,17 @@ struct Sharing {
     runs: usize,
     /// Whether that code has a native library, or is about to: no other run may share the process.
     closed: bool,
-    /// Whether two of them were seen beside each other, and until then the last one that asked ([`has_company`]).
-    met: bool,
+    /// The last one that asked whether two of them are beside each other ([`has_company`]).
     alone: Weak<Session>,
 }
 
 static SHARING: Mutex<Sharing> = Mutex::new(Sharing {
     runs: 0,
     closed: false,
-    met: false,
     alone: Weak::new(),
 });
+/// Whether two of them were seen beside each other. (An import asks for each of its parsers, and 176 of them at once.)
+static MET: AtomicBool = AtomicBool::new(false);
 static SHARING_LESS: slean_base::sync::Condvar = slean_base::sync::Condvar::new();
 
 /// A run's place in a process that it shares with the process's own code ([`share_process`]).
@@ -1269,14 +1269,14 @@ pub fn has_company() -> bool {
     let Some(me) = current().filter(|s| s.shares()) else {
         return false;
     };
-    let mut sharing = lock(&SHARING);
-    if sharing.met {
+    if MET.load(Ordering::Relaxed) {
         return true;
     }
+    let mut sharing = lock(&SHARING);
     let other = sharing.alone.upgrade();
     let runs = |s: &Arc<Session>| !Arc::ptr_eq(s, &me) && !s.is_over();
     let met = other.as_ref().is_some_and(runs);
-    sharing.met = met;
+    MET.fetch_or(met, Ordering::Relaxed);
     sharing.alone = Arc::downgrade(&me);
     // (the other one goes with no lock held: this may be all that's left of it)
     drop(sharing);

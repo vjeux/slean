@@ -88,6 +88,7 @@ slean-base	regions	MINE	thread-local	apart	which of the locks is this thread's: 
 slean-base	step	Counted	drop	undone	it says itself what is to be done (`if_left`)
 slean-base	step	NOW	thread-local	noted	put back
 slean-base	step	COMPARED	thread-local	noted	put back
+slean-base	step	TIMES	thread-local	memory	a count that only goes up: what's compared is one step's, which is over with its frames
 slean-base	step	SPOILED	thread-local	memory	why the last step of this thread isn't used again: a step that finds another one's number there isn't used again either
 slean-driver	verify_batch	Place	drop	apart	around a whole run, or a wait
 slean-driver	deferred_init::ensure_frontend	INITIALIZING	thread-local	apart	set around slean's own work alone

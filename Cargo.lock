@@ -1206,6 +1206,7 @@ dependencies = [
  "slean-os",
  "slean-pack",
  "slean-rt",
+ "slean-tables",
  "slean-test-env",
 ]
 

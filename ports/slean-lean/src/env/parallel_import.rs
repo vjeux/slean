@@ -144,6 +144,11 @@ static PRISTINE: OnceLock<(usize, Steps)> = OnceLock::new();
 /// is every session's, of the later ones each session's own (an extension index past them is the
 /// session's own, its registry being a global cell).
 pub fn keep_pristine() {
+    // (spec 012 FR8)
+    let aliases = crate::lean_globals::lean::parser::extension::PARSER_ALIASES_REF.get();
+    if let Some(r) = LeanRef::<Obj>::new(aliases.clone()) {
+        slean_tables::parsers::leans_aliases_are(r.get());
+    }
     PRISTINE.get_or_init(|| {
         let mut steps = steps().lock().unwrap_or_else(|e| e.into_inner());
         let n = crate::env::environment::env_extension_count();
