@@ -6,9 +6,14 @@ use slean_init as _;
 // slean-rt-std's C entries those ports call
 use slean_rt as _;
 
+#[path = "in_a_child/acts.rs"]
+mod acts;
 mod in_a_child;
+#[path = "in_a_child/spawn.rs"]
+mod spawn;
 
-use in_a_child::{CASE, alone, case, child, on, spawn, start, wait_for, write_to};
+use acts::{on, wait_for, write_to};
+use in_a_child::{CASE, alone, case, child, start};
 use slean_rt_core::frame::Owned;
 use slean_rt_core::io::{
     lean_io_create_tempdir, lean_io_create_tempfile, lean_io_hard_link, lean_io_prim_handle_mk,
@@ -16,6 +21,7 @@ use slean_rt_core::io::{
 };
 use slean_rt_core::runs;
 use slean_rt_core::uv::system::lean_uv_os_unsetenv;
+use spawn::spawn;
 use std::path::{Path, PathBuf};
 
 /// spec 044 FR41: writing, making and deleting a file, starting a program and opening a socket are
@@ -115,15 +121,13 @@ fn effects_of(how: &str, dir: &Path) {
             remove(&bytes(&ilean));
         }
         "temporary" => {
-            // SAFETY: an owned result of a function without arguments.
-            let file = unsafe { Owned::from_raw(lean_io_create_tempfile()) };
-            let file = file
-                .borrow()
-                .field(0)
-                .field(1)
-                .str_bytes()
-                .unwrap()
-                .to_vec();
+            let file = {
+                // SAFETY: an owned result of a function without arguments.
+                let made = unsafe { Owned::from_raw(lean_io_create_tempfile()) };
+                let name = made.borrow().field(0).field(1);
+                // (it's closed here: its names may stay on Windows as long as it's open)
+                name.str_bytes().unwrap().to_vec()
+            };
             let made = temporary_directory();
             let inside = made.join("x");
             write_to(&inside);
