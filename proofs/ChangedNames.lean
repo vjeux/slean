@@ -126,7 +126,7 @@ one that has changed since it was read.
 | the same: the functions that a package's indexes don't have | `engines/slean-pack/src/changes.rs` `functions_beside` | `e371e8a6` |
 | what a module without a run gets: the same files, and a new trace | `ports/slean-lake/src/build/kept.rs` `stays` | `e268fda7` |
 | the same: that trace | `engines/slean-pack/src/lake_traces.rs` `put_trace` | `ea6d36f0` |
-| which modules it's asked of | `ports/slean-lake/src/build/module_imports.rs` `elab_fetch` | `4a2851c3` |
+| which modules it's asked of | `ports/slean-lake/src/build/module_imports.rs` `elab_fetch` | `23340db1` |
 | `kept`'s `outside` | `engines/slean-base/src/record.rs` `Record::moved` | `39762e12` |
 | `Record`, written | `engines/slean-base/src/record.rs` `Record::to_bytes` | `17bf7c4b` |
 | `Record`, read | `engines/slean-base/src/record.rs` `Record::from_bytes` | `aec99ad8` |

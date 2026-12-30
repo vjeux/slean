@@ -729,6 +729,7 @@ pub fn fetch_import_info(
                 crate::util::elog::ERROR,
                 &format!("{file}: module imports itself"),
             );
+            crate::build::beyond::note_itself(store, pkg_name, &mod_name);
             let st = default_state();
             // `return .error`: the steps so far are dropped with `s`.
             pending.clear();
@@ -2761,6 +2762,9 @@ fn build_lean_in(
         .then(|| Arc::new(crate::build::native_slean::Making::of(m)));
     let found: Arc<Mutex<Found>> = Arc::default();
     let (made, finds) = (making.clone(), found.clone());
+    // spec 031 FR150: whether its files import more than its source
+    let beyond: Arc<std::sync::atomic::AtomicBool> = Arc::default();
+    let imports_more = beyond.clone();
     let body = Closure::from_fn(7, move |args| {
         let pkg_q = LOption::<Obj>::cast_ref(&args[1]).clone();
         let store = Store::cast_ref(&args[3]);
@@ -2839,11 +2843,21 @@ fn build_lean_in(
                 }
                 let is_module = setup.ctor().expect("a ModuleSetup").u8(0) != 0;
                 let postpone = presetup_postpone_compile_m(presetup.clone()) != 0;
+                let is_beyond = |jm: &mut crate::build::job_m::JobM<'_>, made| {
+                    let is = crate::build::beyond::is_found(jm, (m, presetup), made)?;
+                    imports_more.store(is, std::sync::atomic::Ordering::SeqCst);
+                    Ok(is)
+                };
                 let Some(making) = &made else {
+                    is_beyond(jm, None)?;
                     return compute_artifacts_in(jm, m, is_module, postpone);
                 };
                 let of = (making.as_ref(), (last_find, given.as_ref()));
-                let (arts, all) = artifacts_of_made(jm, m, (is_module, postpone), of)?;
+                let (arts, mut all) = artifacts_of_made(jm, m, (is_module, postpone), of)?;
+                // (Then its trace doesn't say what it's made of. One of which that's so already is made again anyway, and asked then: its text was saved meanwhile, say.)
+                if all.is_of_its_trace && is_beyond(jm, Some(&making.made))? {
+                    all.is_of_its_trace = false;
+                }
                 *finds.lock().unwrap() = all;
                 Ok(arts)
             })
@@ -2860,6 +2874,9 @@ fn build_lean_in(
     let is_another = std::cell::Cell::new(None);
     let write = |data: Obj| {
         let Some(making) = &making else {
+            if beyond.load(std::sync::atomic::Ordering::SeqCst) {
+                return Ok(());
+            }
             let made = crate::build::native_slean::own_lean();
             return crate::build::common::write_metadata_by(trace_file.clone(), data, made);
         };
@@ -2901,6 +2918,9 @@ fn build_lean_in(
         crate::build::job_m::BUILD,
         &write,
     );
+    if built.is_ok() && beyond.load(std::sync::atomic::Ordering::SeqCst) {
+        return Err(crate::build::beyond::ends(jm));
+    }
     let is_refused = making.as_ref().is_some_and(|making| making.is_refused());
     let another = match built {
         Ok(_) => is_another.take(),
@@ -3979,6 +3999,12 @@ fn elab_fetch(
     let dep_trace = jm.trace().clone();
     let post = match elab_fetch_prepare(jm, m, presetup)? {
         ElabPlan::Compile(post) if kept::is_on() => post,
+        ElabPlan::Ready(arts) => {
+            return match crate::build::beyond::is_found_there(jm, (m, presetup), &arts)? {
+                true => Err(crate::build::beyond::ends(jm)),
+                false => Ok((ElabPlan::Ready(arts), None)),
+            };
+        }
         plan => return Ok((plan, None)),
     };
     let own = path_s(&crate::build::native_slean::output_file(&md::olean_file(
@@ -5596,6 +5622,7 @@ pub fn module_rec_fetch_input(
     let path = crate::config::module::lean_file(m.clone());
     let ps = lean_obj::Shared::new(path.into_obj());
     let own = lean_obj::Shared::new(field(field(field(&m, 0), 0), 2).clone());
+    let ms = lean_obj::Shared::new(m.clone());
     let act = Closure::from_fn(7, move |args| {
         let pkg_q = LOption::<Obj>::cast_ref(&args[1]).clone();
         let store = Store::cast_ref(&args[3]);
@@ -5612,10 +5639,11 @@ pub fn module_rec_fetch_input(
             let contents = jm.log.io(crate::util::io::read_file(&path))?;
             let mtime = jm.log.io(crate::build::trace::get_file_m_time(&path))?;
             let caption = path.to_string().clone();
+            let source = crate::build::trace::of_text(&contents);
             let trace = crate::build::trace::trace(
                 caption,
                 LArray::<Obj>::from_vec(vec![]).into_obj(),
-                crate::build::trace::of_text(&contents),
+                source,
                 mtime.into_obj(),
             );
             jm.set_trace(trace.clone());
@@ -5625,6 +5653,8 @@ pub fn module_rec_fetch_input(
                     contents,
                     path.to_string().clone(),
                 ))?;
+            let header =
+                crate::build::beyond::header((jm.store(), jm.ctx), ms.get(), source, header);
             let imports = resolve_imports(jm.ctx, Name::cast_ref(own.get()), header.as_obj());
             Ok(Obj::new_ctor(
                 0,

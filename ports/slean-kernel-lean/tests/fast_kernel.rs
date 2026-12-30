@@ -49,6 +49,7 @@ const WHAT_THE_LIBRARY_SHOWS: &str = "what_the_library_shows.lean";
 const WHAT_IS_SHOWN: &str = "what_is_shown.lean";
 const WITHOUT_A_CHECK: &str = "without_a_check.lean";
 const OTHER_FILES: &str = "other_files.lean";
+const ANOTHER_IMPORT: &str = "another_import.lean";
 const IMPORTS_REPLACED: &str = "imports_replaced.lean";
 const OTHER_HEADERS: &str = "other_headers.lean";
 const AXIOMS_SAID: &str = "axioms_said.lean";
@@ -156,6 +157,22 @@ const TWO_OF_A_NAME: [(&str, &str); 2] = [
 #[test]
 fn a_module_is_written_over_the_files_that_names_lead_to() {
     each_case_ends_as_it_says(OTHER_FILES, 8, &TWO_OF_A_NAME);
+}
+
+/// spec 014 FR99: a file whose own code has made an import of its own, and goes on in that, gets its module: with what that import read, whatever the source says, and by
+/// every rule for a file's own import (FR104, FR105). What each case has to say stands in the file, worked out by hand; and an importer is given all that the module names,
+/// by slean and by stock Lean.
+#[test]
+fn a_module_is_written_with_the_import_that_its_file_made() {
+    let beside = [
+        ("One", "def one : Nat := 1"),
+        ("Two", "def two : Nat := 2"),
+        ("other/Two", "def two : Nat := 3"),
+    ];
+    each_case_ends_as_it_says(ANOTHER_IMPORT, 5, &beside);
+    let asks = "import Case\nimport Lean\nopen Lean\nrun_meta do\n  let env ← getEnv\n  let some i := env.getModuleIdx? `Case | throwError \"none\"\n  \
+                let mods := env.header.moduleData[i]!.imports.map (·.module.toString)\n  logInfo (\",\".intercalate mods.toList)\n#print axioms t";
+    an_importer_is_told(ANOTHER_IMPORT, &beside, asks, &|_, _, _| ());
 }
 
 /// spec 014 FR105: a file's constants are checked over those that its imports have, and over no others: at the end, and before a module

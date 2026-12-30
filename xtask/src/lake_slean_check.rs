@@ -14,6 +14,7 @@ mod another_lean;
 mod another_slean;
 mod archives;
 mod below_official;
+mod beyond;
 mod boxed_names;
 #[cfg(target_os = "linux")]
 mod bundled_libraries;
@@ -8290,6 +8291,20 @@ fn step_176(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 178 of [`run`].
+fn step_178(check: &Check) -> Result<(), String> {
+    // 178. A module that imports what its source doesn't say (spec 031 FR150): see [`beyond`].
+    let dir = check.scratch.join("beyond");
+    let wrong = beyond::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        178,
+        "what a module's own code imports is built before it, and it again when that changes (spec 031 FR150)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 171 of [`run`].
 fn step_171(check: &Check) -> Result<(), String> {
     // 171. A module above an edit whose program asks where something lies, once that lies elsewhere (spec 043 FR34): see [`elsewhere`].
@@ -8936,6 +8951,7 @@ const STEPS: &[Step] = &[
     (177, step_177),
     (174, step_174),
     (175, step_175),
+    (178, step_178),
     #[cfg(target_os = "linux")]
     (176, step_176),
     #[cfg(target_os = "linux")]
