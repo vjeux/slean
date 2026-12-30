@@ -1704,3 +1704,29 @@ fn an_object_that_begins_with_a_name_is_no_environment() {
         assert!(!is_kernel_env(&environment(name.into_obj())));
     }
 }
+
+/// spec 017 FR54: what a pack holds is listed by the path that its file would have in the directory, with the system's separator between all of its parts, so that
+/// a program that walks the directory, which finds what the pack stands for there (FR45), and asks for its modules too, is told of the same paths, each once. (On
+/// Windows they were listed with `/` as well, so `findAllWithExt` had each module of Lean's own library twice: a real Windows, Dec 29, 2026.)
+#[test]
+fn a_packs_modules_are_listed_by_the_paths_of_their_files() {
+    let dir = std::env::temp_dir().join(format!("slean-paths-of-a-pack-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let modules = [("Init.Prelude", "Init/Prelude"), ("Init.Coe", "Init/Coe")];
+    if core_pack_of(&dir, &modules).is_none() {
+        return;
+    }
+    let sp = lean_types::List::from_vec(vec![fp(&dir)]);
+    let found =
+        slean_lean::data::util::path::find_all_with_ext(&sp, LString::new("olean")).unwrap();
+    let mut found: Vec<String> = found
+        .iter()
+        .map(|f| f.to_string().as_str().into())
+        .collect();
+    found.sort();
+    let of = |m: &str| dir.join("Init").join(m).display().to_string();
+    assert_eq!(found, [of("Coe.olean"), of("Prelude.olean")]);
+    // (Windows lets nobody remove a file that is mapped, as the pack is)
+    let _ = std::fs::remove_dir_all(&dir);
+}
