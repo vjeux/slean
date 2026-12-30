@@ -302,14 +302,26 @@ pub(crate) fn proc_in(
 ) -> Result<(), Failed> {
     elog::with_log_error_pos(log, |log| {
         let out = raw_proc_in(log, args, false, input)?;
-        if out.exit_code() == 0 {
-            log_output(log, &out, if quiet { TRACE } else { INFO });
-            Ok(())
-        } else {
-            log_output(log, &out, INFO);
-            Err(log.error(&exited(args, &out)))
-        }
+        has_ended(log, args, &out, if quiet { TRACE } else { INFO })
     })
+}
+
+/// [`proc_in`] of a command for which another one is in the log.
+pub(crate) fn proc_unnamed(log: &mut Log, args: &SpawnArgs) -> Result<(), Failed> {
+    elog::with_log_error_pos(log, |log| {
+        let out = raw_proc_in(log, args, true, &LOption::none())?;
+        has_ended(log, args, &out, INFO)
+    })
+}
+
+/// What the command `args` wrote (`out`) goes into the log, by `level` where it ended well; an error where it didn't.
+fn has_ended(log: &mut Log, args: &SpawnArgs, out: &Output, level: u8) -> Result<(), Failed> {
+    if out.exit_code() == 0 {
+        log_output(log, out, level);
+        return Ok(());
+    }
+    log_output(log, out, INFO);
+    Err(log.error(&exited(args, out)))
 }
 
 /// [`proc_in`] of a command that another one stands in for where it doesn't end well: what it said then, which isn't in the log.

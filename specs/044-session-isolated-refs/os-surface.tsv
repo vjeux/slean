@@ -33,6 +33,7 @@ engines/slean-os/src/files.rs	Prepared::has	libc::close	process	a file of slean'
 engines/slean-os/src/files.rs	Prepared::has	libc::open	process	a file of slean's own that a build's end writes, where no memory may be taken (spec 044 FR51)
 engines/slean-os/src/files.rs	Prepared::has	libc::write	process	a file of slean's own that a build's end writes, where no memory may be taken (spec 044 FR51)
 engines/slean-os/src/lib.rs	abort	libc::abort	process	the end of a process that can't go on; who can end a session alone has asked before (spec 044 FR10)
+engines/slean-os/src/lib.rs	room_for_arguments	libc::sysconf	process	how much the system lets a command have: no state of the process's
 engines/slean-os/src/lib.rs	says	libc::write	process	what's said as the process ends, or a session's thread that can't go on: to the process's own standard error (spec 044 FR40)
 engines/slean-os/src/lib.rs	sleeps_for_good	libc::pause	process	threads are the process's: the calling one stays where it is for good (spec 044 FR10)
 engines/slean-os/src/lib.rs	sleeps_for_good	libc::pthread_sigmask	process	threads are the process's: the calling one stays where it is for good (spec 044 FR10)

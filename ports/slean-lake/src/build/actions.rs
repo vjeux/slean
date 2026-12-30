@@ -10,7 +10,7 @@
 use crate::util::elog::{Failed, Log, TRACE};
 use crate::util::native_lib::search_path_string;
 use crate::util::path_ops::add_extension;
-use crate::util::proc::{NoAnswer, cmd_log, proc_if_it_ends_well, proc_in};
+use crate::util::proc::{NoAnswer, cmd_log, proc_if_it_ends_well, proc_in, proc_unnamed};
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::containers::{OptionApi, ProdApi};
@@ -496,9 +496,46 @@ pub fn compile_static_lib(
         args.push(s(lib));
         let files: Vec<String> = o_files.iter().map(s).collect();
         args.extend(mk_args_in(log, lib, files.iter().map(String::as_str))?);
-        let made = proc_in(log, &spawn(&s(&ar), args, vec![]), false, &LOption::none());
+        let (ar, command) = (s(&ar), spawn(&s(&ar), args, vec![]));
+        let made = if slean_os::AR_READS_A_LIST {
+            proc_in(log, &command, false, &LOption::none())
+        } else {
+            // (the log says the command that stock Lake runs, whose own archiver reads such a list on macOS, too)
+            log.push(TRACE, &cmd_log(&command));
+            archive(log, (&ar, &s(lib)), &files, slean_os::room_for_arguments())
+        };
         archived(log, lib, made)
     })
+}
+
+/// Has the archiver `ar` make the archive `lib` of `files`, whose names it's given itself: as many at a time as have `room` in a command.
+fn archive(
+    log: &mut Log,
+    (ar, lib): (&str, &str),
+    files: &[String],
+    room: usize,
+) -> Result<(), Failed> {
+    // (it makes none of nothing, which stock Lean's does)
+    if files.is_empty() {
+        let none = std::fs::write(lib, b"!<arch>\n");
+        let why = |e| IoError::user_error(LString::new(&format!("{lib}: {e}")));
+        return log.io(none.map_err(why));
+    }
+    let mut left = files;
+    while !left.is_empty() {
+        let mut size = 0;
+        let fits = left.iter().take_while(|file| {
+            size += file.len() + 1 + size_of::<usize>();
+            size <= room
+        });
+        let (now, later) = left.split_at(fits.count().max(1));
+        // (`q` puts each behind what's there, also one that's called as another. Beside an `s` or an `S` it doesn't for GNU's, but the table of all that they define is made without.)
+        let args = ["qc", lib].map(String::from).into_iter();
+        let args = args.chain(now.iter().cloned()).collect();
+        proc_unnamed(log, &spawn(ar, args, vec![]))?;
+        left = later;
+    }
+    Ok(())
 }
 
 fn deployment_env(ver: &LOption<LString>) -> Vec<(&'static str, String)> {
@@ -1073,6 +1110,52 @@ pub(crate) fn spawn_args(cmd: &str, args: Vec<String>) -> SpawnArgs {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 035 FR4: an archiver that reads no list of its files, as macOS' own, makes the same archive of them where they're more than a command can name at once: all of them, in their order, two of one name both,
+    /// and a program is linked with what they define. Of no file it's an empty one, as stock Lean's makes it.
+    #[test]
+    #[cfg(unix)]
+    fn an_archive_is_made_in_as_many_parts_as_it_takes() {
+        let dir = std::env::temp_dir().join(format!("slean-archive-{}", std::process::id()));
+        let at = |name: &str| dir.join(name).to_str().unwrap().to_string();
+        let runs = |program: &str, args: &[&str]| {
+            let out = std::process::Command::new(program).args(args).output();
+            let out = out.unwrap();
+            let said = String::from_utf8_lossy(&out.stdout).into_owned();
+            assert_eq!(out.status.code(), Some(0), "{program} {args:?}: {out:?}");
+            said
+        };
+        let mut objects = Vec::new();
+        for (n, name) in ["a/Basic", "b/Basic", "Last"].into_iter().enumerate() {
+            let (source, object) = (at(&format!("{name}.c")), at(&format!("{name}.o")));
+            std::fs::create_dir_all(Path::new(&source).parent().unwrap()).unwrap();
+            std::fs::write(&source, format!("int f{n}(void) {{ return {n} + 1; }}\n")).unwrap();
+            runs("cc", &["-c", "-o", &object, &source]);
+            objects.push(object);
+        }
+        let main = "int f0(void), f1(void), f2(void);\nint main(void) { return f0() + f1() + f2() - 6; }\n";
+        std::fs::write(at("main.c"), main).unwrap();
+        // (all at once; one by one, as no two have room)
+        for room in [slean_os::room_for_arguments(), 1] {
+            let lib = at(&format!("lib{room}.a"));
+            let mut log = Log::of(LArray::<Obj>::new().into_obj());
+            assert!(archive(&mut log, ("ar", &lib), &objects, room).is_ok());
+            assert_eq!(log.pos(), 0, "nothing said");
+            let members = runs("ar", &["t", &lib]);
+            let members = members.lines().filter(|m| !m.starts_with("__.SYMDEF"));
+            assert_eq!(
+                members.collect::<Vec<_>>(),
+                ["Basic.o", "Basic.o", "Last.o"]
+            );
+            runs("cc", &["-o", &at("main"), &at("main.c"), &lib]);
+            runs(&at("main"), &[]);
+        }
+        let none = at("none.a");
+        let mut log = Log::of(LArray::<Obj>::new().into_obj());
+        assert!(archive(&mut log, ("ar", &none), &[], 1).is_ok());
+        assert_eq!(std::fs::read(none).unwrap(), b"!<arch>\n");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 
     /// spec 017 FR77: a file that Lake is to take away first is none to the tool, and stands there for everybody else until the new one takes its place; where the tool fails,
     /// or does nothing, it's gone. (Red first: it was gone all the while that the tool ran.)
