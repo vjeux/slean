@@ -100,15 +100,16 @@ def Next (α : Type) := (α → UInt64 → Nat) → UInt64 → Nat
 @[noinline] def tick : Next Unit := fun k s => k () (s * 3 + 1)
 @[noinline] partial def loop (n : UInt64) : Next Unit := if n == 0 then .pure () else tick.bind fun _ => loop (n - 1)
 
-/-- Each by its name, and whether stock Lean's program runs it in constant stack on every platform. -/
+/-- Each by its name, and whether stock Lean's program runs it in constant stack on every platform. (None of those that go by a closure: up to Lean 4.35 `lean_apply_<n>` frees it
+after the call.) -/
 def shapes : List (String × Bool × (UInt64 → UInt64)) :=
   [("none", true, none.run), ("two", true, two.run), ("small", true, small.run), ("widths", true, widths.run), ("four", true, four.run),
    ("floats", true, floats.run), ("crossed", true, crossed.run), ("crossedSmall", true, crossedSmall.run), ("objects", false, objects.run),
    ("six", true, six.run), ("eight", true, eight.run), ("eightSmall", true, eightSmall.run), ("fourteen", false, fourteen.run),
    ("tenFloats", false, tenFloats.run), ("mixed", false, mixed.run), ("manyObjects", false, manyObjects.run), ("more", true, more.run),
    ("moreFloats", true, moreFloats.run),
-   ("one", true, one.run), ("three", false, three.run), ("five", false, five.run), ("nine", false, nine.run), ("seventeen", false, seventeen.run),
-   ("floatThen", true, fun n => (floatThen 0.5 n (thenFloat n)).toUInt64), ("next", true, fun n => (loop n (fun _ s => s.toNat) 7).toUInt64)]
+   ("one", false, one.run), ("three", false, three.run), ("five", false, five.run), ("nine", false, nine.run), ("seventeen", false, seventeen.run),
+   ("floatThen", false, fun n => (floatThen 0.5 n (thenFloat n)).toUInt64), ("next", false, fun n => (loop n (fun _ s => s.toNat) 7).toUInt64)]
 
 def all (n : UInt64) : IO Unit := do
   for (name, _, run) in shapes do IO.println s!"{name}: {run 0} {run 1} {run 2} {run n}"
