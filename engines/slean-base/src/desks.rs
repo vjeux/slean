@@ -314,22 +314,19 @@ impl Run {
     /// still at takes no place.
     pub fn is_lost(&self) {
         self.is_over.store(true, Ordering::SeqCst);
+        // (what lies there of it and of its parts goes before any place comes back: else whoever comes for that one begins some of it, and nobody would wait for that)
+        let parts = self.its_parts();
+        for part in &parts {
+            part.is_over.store(true, Ordering::SeqCst);
+        }
+        let all_of_it = std::iter::once(self).chain(parts.iter().map(|part| &**part));
+        let gone: Vec<_> =
+            in_queue(|all| all_of_it.flat_map(|run| all.takes_all_of(run)).collect());
         self.gives_its_places();
         // (nor does what's ahead of whoever needs it count any more: [`IsAhead`])
         AHEAD.fetch_sub(self.ahead.swap(0, Ordering::Relaxed), Ordering::Relaxed);
-        let run = number_of(self);
-        let gone: Vec<_> = in_queue(|all| {
-            let ats: Vec<At> = all
-                .0
-                .get(&run)
-                .into_iter()
-                .flatten()
-                .map(|x| *x.0)
-                .collect();
-            ats.iter().filter_map(|at| all.takes(run, at)).collect()
-        });
         gone.iter().for_each(|p| p.job.ends(Some(Failed::Lost)));
-        self.its_parts().iter().for_each(|part| part.is_lost());
+        parts.iter().for_each(|part| part.is_lost());
         // (one that's promised after this finds the run over: `promised`)
         let promised = std::mem::take(&mut *lock(&self.promised));
         let promised = promised.iter().filter_map(Weak::upgrade);
@@ -1418,6 +1415,15 @@ impl Queue {
         piece.job.queued.fetch_sub(1, Ordering::AcqRel);
         piece.job.whose.queued.fetch_sub(1, Ordering::AcqRel);
         Some(piece)
+    }
+
+    /// All of the run's.
+    fn takes_all_of(&mut self, run: &Run) -> Vec<Arc<Piece>> {
+        let run = number_of(run);
+        let ats: Vec<At> = (self.0.get(&run).into_iter().flatten())
+            .map(|(at, _)| *at)
+            .collect();
+        ats.iter().filter_map(|at| self.takes(run, at)).collect()
     }
 
     /// The first of the run's for which `is_it` says so.
@@ -4101,8 +4107,8 @@ mod tests {
                 until(&|| places().count == 0);
             }
             MAY_END.store(true, Ordering::SeqCst);
-            until(&|| AT_WORK.load(Ordering::SeqCst) == 0);
-            assert_eq!(places().count, 0);
+            // (each takes itself off the one count and then off the other)
+            until(&|| AT_WORK.load(Ordering::SeqCst) == 0 && places().count == 0);
         });
     }
 
@@ -4180,7 +4186,8 @@ mod tests {
         });
     }
 
-    /// spec 010 FR118, spec 044 FR10: a part is over with its run, whichever of the two is there first: who waits for it from outside is told, and nothing of it is begun after that.
+    /// spec 010 FR118, spec 044 FR10: a part is over with its run, whichever of the two is there first: who waits for it from outside is told, and nothing of it is begun after that. (Many, so
+    /// that one who comes for the place that's free then would find something of the last ones, if it came back before all are over.)
     #[test]
     fn a_part_ends_with_its_run() {
         alone("a_part_ends_with_its_run", || {
@@ -4204,11 +4211,12 @@ mod tests {
                 assert!(from.elapsed() < Duration::from_secs(20), "it never begins");
                 std::thread::yield_now();
             }
-            let (_, second) = in_a_part(|| ());
+            let mut others: Vec<_> = (0..100).map(|_| in_a_part(|| ())).collect();
             run.is_lost();
-            let (_, late) = in_a_part(|| ());
+            others.push(in_a_part(|| ()));
             drop(in_run(before));
-            assert!(second.try_get().is_none() && late.try_get().is_none());
+            let begun = others.into_iter().filter_map(|(_, its)| its.try_get());
+            assert_eq!(begun.count(), 0);
             goes.store(false, Ordering::SeqCst);
             until(|| first.is_over());
         });
