@@ -9,7 +9,6 @@
 
 use crate::data::data::lsp_utf16::lsp_to_utf8;
 use crate::data::derive_rt::Rt;
-use crate::server::snapshot_rpc::protocol;
 use lean_obj::LString;
 use lean_types::derive::{FromJson as _, get_obj_val_as};
 use lean_types::init::prelude::PosRawApi as _;
@@ -138,7 +137,6 @@ impl Question {
                     _ => By::Any,
                 }
             }
-            protocol::PING | protocol::BRANCH | protocol::RELEASE => By::None,
             _ => By::Any,
         };
         Question { about, by }

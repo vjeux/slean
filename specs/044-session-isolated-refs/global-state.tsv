@@ -1364,8 +1364,6 @@ slean-lean	server::server_startup::rpc_insts	TO_JSON_POSITION	static	immutable	g
 slean-lean	server::server_startup::rpc_insts	TO_JSON_WIDGET_SOURCE	static	immutable	global! reader of l_Lean_Widget_instToJsonWidgetSource: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	server::server_startup::rpc_insts	TYPE_NAME_INFO_WITH_CTX	static	immutable	global! reader of l_Lean_Widget_instTypeNameInfoWithCtx: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	server::server_startup::rpc_insts	TYPE_NAME_LAZY_TRACE_CHILDREN	static	immutable	global! reader of l_Lean_Widget_instTypeNameLazyTraceChildren: a builtin global its module initializer stores once, in the pristine phase
-slean-lean	server::snapshot_rpc	SNAPSHOTS	static	session-scoped	a SessionLocal: each file worker's snapshots and stuck candidates (spec 032)
-slean-lean	server::snapshot_rpc::proof_state	CHECK_COUNTER	atomic	process	a counter numbering checks, which only needs to be unique
 slean-lean	session	DEPTH	thread-local	thread	how many ElabSession::run calls run on this thread
 slean-lean	simp::builtin_simprocs::sint	INT16	static	immutable	constant data, no interior mutability
 slean-lean	simp::builtin_simprocs::sint	INT32	static	immutable	constant data, no interior mutability

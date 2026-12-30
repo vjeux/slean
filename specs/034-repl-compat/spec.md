@@ -1,4 +1,4 @@
-**ID**: `034-repl-compat` · **Created**: 2026-12-12 · **Status**: Active · **Decider**: vjeux · **Owner**: perf-snapshot · **Builds on**: spec 001, spec 032, spec 033
+**ID**: `034-repl-compat` · **Created**: 2026-12-12 · **Status**: Active · **Decider**: vjeux · **Owner**: perf-snapshot · **Builds on**: spec 001, spec 033
 
 # REPL compatibility
 
@@ -6,7 +6,7 @@
 
 ## Intent
 
-Most AI provers drive Lean through the community REPL (leanprover-community/repl), a Lean program that reads JSON commands on stdin and writes JSON responses: commands run on an environment id, `sorry`s come back with their goals, tactics run on proof-state ids, and environments and proof states can be pickled to files. Harnesses keep pools of REPL processes (the Kimina Lean Server, DeepSeek-Prover's and Goedel-Prover's checkers), each holding its own imported Mathlib and checking one proof at a time. `slean repl` speaks the same protocol, implemented in Rust in slean, and is 100% API compatible with it: a harness switches by changing the binary it starts, with no change to its client. Beneath the protocol it can use what slean already has: imported environments shared by reference (spec 033), proof-state snapshots (spec 032) and process isolation (spec 033 FR6). Work on it starts after the all-Rust finish line (spec 002 DEC-9).
+Most AI provers drive Lean through the community REPL (leanprover-community/repl), a Lean program that reads JSON commands on stdin and writes JSON responses: commands run on an environment id, `sorry`s come back with their goals, tactics run on proof-state ids, and environments and proof states can be pickled to files. Harnesses keep pools of REPL processes (the Kimina Lean Server, DeepSeek-Prover's and Goedel-Prover's checkers), each holding its own imported Mathlib and checking one proof at a time. `slean repl` speaks the same protocol, implemented in Rust in slean, and is 100% API compatible with it: a harness switches by changing the binary it starts, with no change to its client. Beneath the protocol it can use what slean already has: imported environments shared by reference (spec 033) and process isolation (spec 033 FR6). Work on it starts after the all-Rust finish line (spec 002 DEC-9).
 
 ## Terms
 

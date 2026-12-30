@@ -1,5 +1,5 @@
-A Lean file may be called as one of slean's own commands: `lean build` compiles the file `build`, `lean serve` the file `serve`, and so on. slean ran its
-command whatever was there. What slean does itself isn't taken for a file: the REPL (`bin/repl`), with a file `repl` beside it, looks at the workspace after
+A Lean file may be called as one of slean's own commands: `lean gc` compiles the file `gc`, `lean verify-batch` the file `verify-batch`, and so on. slean ran its
+command whatever was there. (`build`, `serve`, `setup-file` and `snapshot` were commands of slean's until Dec 30, 2026.) What slean does itself isn't taken for a file: the REPL (`bin/repl`), with a file `repl` beside it, looks at the workspace after
 each build, as in every scenario. (Spec 004 FR26.)
 
 --! file lakefile.toml
