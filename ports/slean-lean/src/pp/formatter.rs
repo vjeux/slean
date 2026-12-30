@@ -7,6 +7,7 @@
 
 #![forbid(unsafe_code)]
 
+use crate::core::rt::message::cat as msg_concat;
 use crate::core::rt::names::name as name_of;
 use crate::core::rt::names::name;
 pub(crate) use crate::elab_decl::util::num_args as args_len;
@@ -848,12 +849,6 @@ pub fn throw_backtrack<T>() -> FResult<T> {
 
 fn msg_text(s: &str) -> MessageData {
     crate::core::rt::message::of_format(Format::text(LString::new(s)))
-}
-
-fn msg_concat(parts: Vec<MessageData>) -> MessageData {
-    let mut it = parts.into_iter();
-    let first = it.next().unwrap_or_else(|| msg_text(""));
-    it.fold(first, MessageData::compose)
 }
 
 /// `trace[PrettyPrinter.format.backtrack] "unexpected syntax '{format stx}', expected symbol

@@ -133,7 +133,7 @@ theorem unfoldRule_ok {F : Fun_ O} {e n ls : Nat} {env : List Nat} {r : Recursor
     | some q =>
       obtain ⟨d, its, S'⟩ := q
       dsimp only
-      have hc := asCon_ok hc
+      have hc := asCon_ok F.B.skip_ok hc
       cases hr' : ruleOf F.B r n ls d with
       | none => exact .more .none (.look hc)
       | some q =>

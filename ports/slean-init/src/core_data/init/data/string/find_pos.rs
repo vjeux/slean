@@ -16,6 +16,7 @@ fn pos_le(b: &[u8], mut i: usize) -> usize {
 
 /// `String.Slice.posLE s offset`: the largest valid position at most `offset`.
 #[lean_obj::lean_export("String.Slice.posLE", boxed)]
+#[inline(always)]
 pub fn slice_pos_le(s: &Slice, offset: PosRaw) -> SlicePos {
     let b = bytes(s);
     let i = offset.byte_idx().cut().min(b.len());

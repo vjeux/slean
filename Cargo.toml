@@ -82,6 +82,9 @@ debug = 0
 # with the same debug assertions and overflow checks, its tests take 2 s for 90.
 [profile.dev.package.slean-base]
 opt-level = 2
+# spec 017 DEC-15: whoever reads a file of slean's unpacks, hashes and looks up here, in nearly every test of the crates above.
+[profile.dev.package.slean-pack]
+opt-level = 2
 
 # spec 004 FR64.
 [profile.dev.build-override]

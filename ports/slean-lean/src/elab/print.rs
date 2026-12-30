@@ -8,10 +8,11 @@
 
 #![forbid(unsafe_code)]
 
+pub(crate) use crate::core::rt::message::cat;
 use crate::core::rt::names::name;
-use crate::doc::elab::doc_string::arg;
-use crate::elab::linter::unused_variables_startup::kind_is as is_of_kind;
-use crate::elab_decl::mutual_inductive::of_format_line as line;
+use crate::elab::port_util::arg;
+use crate::elab::port_util::kind_is as is_of_kind;
+use crate::elab::port_util::of_format_line as line;
 use crate::elab_decl::util::text as s;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::List;
@@ -30,12 +31,6 @@ type R<T> = Result<T, Exception>;
 /// `MessageData.ofFormat (.text t)`.
 fn text(t: &str) -> MessageData {
     crate::data::vocab::message::of_format(Format::text(LString::new(t)))
-}
-
-pub(crate) fn cat(parts: Vec<MessageData>) -> MessageData {
-    let mut it = parts.into_iter();
-    let first = it.next().unwrap_or_else(|| s(""));
-    it.fold(first, MessageData::compose)
 }
 
 fn of_name(n: &Name) -> MessageData {

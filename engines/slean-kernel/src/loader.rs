@@ -28,16 +28,6 @@ pub trait EnvLoader {
         Err("the loader keeps no values apart".into())
     }
 
-    /// A token for constant `name`, one [`EnvLoader::load`] returned this session, that stays
-    /// the same while it is the same constant: equal tokens mean the same constant, elaborated
-    /// once in an environment that holds everything it depends on, so what an earlier check found
-    /// of its definition still holds (spec 014 FR63). `None` (the default): the loader cannot vouch
-    /// for it, and nothing found of it is carried to a later check.
-    fn serial(&self, name: NameId) -> Option<u64> {
-        let _ = name;
-        None
-    }
-
     /// spec 014 FR43: the value the compiled code of the constant `name` computes, for Lean
     /// v4.34.1's in-kernel native reduction (`reduce_native`, src/kernel/type_checker.cpp): a `Bool`
     /// for `Lean.reduceBool name`, a `Nat` for `Lean.reduceNat name` (`nat`). The names in `local`

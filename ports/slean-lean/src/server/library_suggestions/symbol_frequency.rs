@@ -37,8 +37,6 @@ lean_obj::import! {
     pap fn export_entries_fn_ex(action: Obj) -> Closure = "l___private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_initFn___lam__3_00___x40_Lean_LibrarySuggestions_SymbolFrequency_3575993952____hygCtx___hyg_2____boxed" / 3;
     /// Its `addEntryFn` (`nofun`, `initFn._lam_4`).
     pap fn add_entry_fn() -> Closure = "l___private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_initFn___lam__4_00___x40_Lean_LibrarySuggestions_SymbolFrequency_3575993952____hygCtx___hyg_2____boxed" / 2;
-    /// Its `addImportedFn` (`fun mapss _ => pure mapss`, `initFn._lam_5`).
-    pap fn add_imported_fn() -> Closure = "l___private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_initFn___lam__5_00___x40_Lean_LibrarySuggestions_SymbolFrequency_3575993952____hygCtx___hyg_2____boxed" / 3;
     /// Its `mkInitial` (`pure ∅`, `initFn._lam_6`, over the hoisted `#[]`).
     pap fn mk_initial(initial: Obj) -> Closure = "l___private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_initFn___lam__6_00___x40_Lean_LibrarySuggestions_SymbolFrequency_3575993952____hygCtx___hyg_2____boxed" / 2;
     /// The runtime's `unreachable code` abort.
@@ -289,7 +287,7 @@ pub fn init_fn_symbol_frequency_ext() -> Result<Obj, IoError> {
     let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
         SYMBOL_FREQUENCY.get().clone(),
         mk_initial(LArray::<Obj>::new().into_obj()).into_obj(),
-        add_imported_fn().into_obj(),
+        hands_maps_on().into_obj(),
         add_entry_fn().into_obj(),
         export_entries_fn_ex(local_maps_action().into_obj()).into_obj(),
         stats_fn().into_obj(),
@@ -370,14 +368,11 @@ pub fn init_fn_lam_4(_s: &Obj, _e: u8) -> Obj {
     lean_internal_panic_unreachable()
 }
 
-/// `addImportedFn := fun mapss _ => pure mapss` (`initFn._lam_5`).
-#[lean_obj::lean_export(
-    "_private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.initFn._lam_5._@.Lean.LibrarySuggestions.SymbolFrequency.3575993952._hygCtx._hyg.2",
-    world,
-    boxed
-)]
-pub fn init_fn_lam_5(mapss: Obj, _ctx: &Obj) -> Obj {
-    lean_obj::closure::est_out(Ok(mapss))
+/// `addImportedFn := fun mapss _ => pure mapss`: the modules' maps wait until somebody asks for the state (spec 017 FR59).
+pub(crate) fn hands_maps_on() -> Closure {
+    crate::env::env_extension::hands_on(3, |args| {
+        lean_obj::closure::est_out(Ok(args.into_iter().next().expect("the modules' maps")))
+    })
 }
 
 /// `mkInitial := pure ∅` (`initFn._lam_6`, over the hoisted `#[]`).
@@ -400,13 +395,15 @@ fn imported_maps(env: &LeanEnvironment) -> LArray<LArray<FrequencyMap>> {
             .get();
     let ext = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext);
     let async_mode = ext.to_env_extension().async_mode().clone();
-    LArray::from_obj(crate::env::environment::persistent_get_state(
+    let maps = LArray::<LArray<Obj>>::from_obj(crate::env::environment::persistent_get_state(
         Inhabited::<Obj>::from_obj(LArray::<Obj>::new().into_obj()),
         ext,
         env.clone(),
         &async_mode,
         Name::anonymous(),
-    ))
+    ));
+    crate::env::pack_read::build_each(maps.iter());
+    lean_obj::retype(maps)
 }
 
 /// `instZeroNameMapNat`, the module's local `Zero (NameMap Nat)`: `⟨∅⟩`.

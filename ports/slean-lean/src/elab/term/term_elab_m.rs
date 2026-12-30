@@ -4,9 +4,9 @@
 
 use crate::elab::command::run;
 use crate::elab::port_util::arg as stx_arg;
+use crate::elab::port_util::of_format_line as line_md;
 use crate::elab::port_util::text;
 use crate::elab::quot::is_of_kind as stx_is_of_kind;
-use crate::elab_decl::mutual_inductive::of_format_line as line_md;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, LeanLazy, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax, TSyntax};
@@ -1475,7 +1475,7 @@ fn lookup_direct_term_elab(closure_addr: usize) -> Option<DirectElab> {
         let mut guard = cell.borrow_mut();
         if guard.0 != ver {
             let map = DIRECT_TERM_ELABS.read().unwrap_or_else(|e| e.into_inner());
-            guard.1 = map.clone();
+            guard.1 = slean_base::mem::for_the_process(|| map.clone());
             guard.0 = ver;
         }
         guard.1.get(&closure_addr).copied()

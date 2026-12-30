@@ -17,7 +17,7 @@ use crate::error::{Error, Result, corrupt};
 use crate::header::{HEADER_SIZE, Header};
 use crate::image::{
     Image, Ptr, TAG_ARRAY, TAG_CLOSURE, TAG_MAX_CTOR, TAG_MPZ, TAG_PROMISE, TAG_REF,
-    TAG_SCALAR_ARRAY, TAG_STRING, TAG_TASK, TAG_THUNK,
+    TAG_SCALAR_ARRAY, TAG_STRING, TAG_TASK, TAG_THUNK, check_child,
 };
 use slean_base::hash::table::FxHashSet;
 use std::hash::Hash;
@@ -60,9 +60,73 @@ pub enum Node<'a, Id> {
     },
 }
 
-impl<Id> Node<'_, Id> {
+/// What an object says besides what it holds.
+#[derive(Clone, Copy)]
+pub enum Says<'a> {
+    Ctor { tag: u8, scalars: &'a [u8] },
+    Array,
+    Numbers(u8, &'a [u8]),
+    Text(&'a [u8], u64),
+    Big(bool, &'a [u64]),
+    Thunk,
+    Task,
+    Ref,
+    Promise,
+    Closure { fun: u64, arity: u16 },
+}
+
+impl<'a, Id> Node<'a, Id> {
+    /// What it says besides what it holds.
+    #[inline]
+    fn says(&self) -> Says<'_> {
+        match *self {
+            Node::Ctor { tag, scalars, .. } => Says::Ctor { tag, scalars },
+            Node::Array(_) => Says::Array,
+            Node::ScalarArray(elem, data) => Says::Numbers(elem, data),
+            Node::String(bytes, chars) => Says::Text(bytes, chars),
+            Node::Mpz(neg, ref limbs) => Says::Big(neg, limbs),
+            Node::Thunk(_) => Says::Thunk,
+            Node::Task(_) => Says::Task,
+            Node::Ref(_) => Says::Ref,
+            Node::Promise(_) => Says::Promise,
+            Node::Closure { fun, arity, .. } => Says::Closure { fun, arity },
+        }
+    }
+
+    /// The same object, what it holds named by `f`.
+    pub fn named<Other>(self, mut f: impl FnMut(Id) -> Other) -> Node<'a, Other> {
+        let mut child = |c| match c {
+            Child::Scalar(word) => Child::Scalar(word),
+            Child::Obj(id) => Child::Obj(f(id)),
+        };
+        match self {
+            Node::Ctor {
+                tag,
+                fields,
+                scalars,
+            } => Node::Ctor {
+                tag,
+                fields: fields.into_iter().map(child).collect(),
+                scalars,
+            },
+            Node::Array(all) => Node::Array(all.into_iter().map(child).collect()),
+            Node::ScalarArray(elem, data) => Node::ScalarArray(elem, data),
+            Node::String(bytes, chars) => Node::String(bytes, chars),
+            Node::Mpz(neg, limbs) => Node::Mpz(neg, limbs),
+            Node::Thunk(c) => Node::Thunk(child(c)),
+            Node::Task(c) => Node::Task(child(c)),
+            Node::Ref(c) => Node::Ref(child(c)),
+            Node::Promise(c) => Node::Promise(child(c)),
+            Node::Closure { fun, arity, fixed } => Node::Closure {
+                fun,
+                arity,
+                fixed: fixed.into_iter().map(child).collect(),
+            },
+        }
+    }
+
     /// What it holds, in the order in which it's written.
-    fn children(&self) -> &[Child<Id>] {
+    pub fn children(&self) -> &[Child<Id>] {
         match self {
             Node::Ctor { fields: cs, .. } | Node::Array(cs) | Node::Closure { fixed: cs, .. } => cs,
             Node::Thunk(c) | Node::Task(c) | Node::Ref(c) | Node::Promise(c) => {
@@ -203,10 +267,30 @@ impl<Id: Copy + Eq + Hash + Send + Sync> Compactor<Id> {
         self.known.find(hash, is).map(|w| w.at)
     }
 
-    /// Compact the graph reachable from `root` (`object_compactor::operator()`): a root slot,
-    /// then the objects.
-    pub fn compact_root<G: ObjGraph<Id = Id>>(&mut self, g: &G, root: Child<Id>) -> Result<()> {
-        let slot = self.alloc(8);
+    /// Puts an object behind the others, `words` being those of what it holds, all of which is there: its word. (`save_max_sharing`: where one with the same bytes is there, it's that one's.)
+    pub fn add(&mut self, says: Says<'_>, words: &[u64]) -> Result<u64> {
+        let at = put(&mut self.buf, says, words, self.base, self.allow_closures)?;
+        self.work += cost(self.buf.len() - at);
+        if let Says::Closure { .. } = says {
+            self.closure_offsets.push(at + 8);
+        }
+        if !self.shares(says) {
+            return Ok(self.addr(at));
+        }
+        let hash = hash_of(&self.buf[at..]);
+        let there = self.place(hash, &self.buf[at..]);
+        match there {
+            Some(_) => self.buf.truncate(at),
+            None => self.known.insert(Written {
+                hash,
+                at: at as u64,
+            }),
+        }
+        Ok(self.base + there.unwrap_or(at as u64))
+    }
+
+    /// Compact the graph reachable from `root` (`object_compactor::operator()`): its word.
+    pub fn compact<G: ObjGraph<Id = Id>>(&mut self, g: &G, root: Child<Id>) -> Result<u64> {
         let look = |_: &mut Self, id| {
             Ok(Some(match g.external(id) {
                 Some(address) => Step::There(address),
@@ -214,26 +298,20 @@ impl<Id: Copy + Eq + Hash + Send + Sync> Compactor<Id> {
             }))
         };
         let rest = |to: &mut Self, gone: usize, done: usize, left: &[Child<Id>]| {
+            // (asked first: how many pieces there can be goes by the memory that's free, and that's a question to the system)
+            let Some(graph) = g.shared() else {
+                return Vec::new();
+            };
             let round = to.round(gone, done, left.len());
-            match (round, g.shared()) {
-                (Some(round), Some(graph)) => to.in_pieces(graph, left, round),
-                _ => Vec::new(),
-            }
+            round.map_or_else(Vec::new, |round| to.in_pieces(graph, left, round))
         };
-        let word = match root {
+        Ok(match root {
             Child::Scalar(w) => w,
             Child::Obj(id) => walk(self, id, look, rest)?.expect("this thread can read all of it"),
-        };
-        self.buf[slot..slot + 8].copy_from_slice(&word.to_le_bytes());
-        Ok(())
+        })
     }
 
-    /// Write the next part of the chain as `saveModuleDataParts` does: align the buffer to
-    /// 64 KiB, reserve the header, compact `root`. Format `version` 2 (up to v4.36) puts the
-    /// data right after the header; version 4 (v4.37's `OLEAN_VERSION`) reserves the `data_size`
-    /// slot before it and, after it, the closure and library tables (both empty here) as one
-    /// 8-byte reservation, as v4.37's `lean_compacted_region_save` does. Returns the file's bytes.
-    #[allow(clippy::too_many_arguments)]
+    /// Write the next part of the chain as `saveModuleDataParts` does ([`Compactor::open_part`]), with all that `root` leads to. Returns the file's bytes.
     pub fn write_part<G: ObjGraph<Id = Id>>(
         &mut self,
         g: &G,
@@ -243,13 +321,35 @@ impl<Id: Copy + Eq + Hash + Send + Sync> Compactor<Id> {
         flags: u8,
         version: u8,
     ) -> Result<Vec<u8>> {
+        let p = self.open_part(version)?;
+        let root = self.compact(g, root)?;
+        Ok(self.close_part(p, root, lean_version, githash, flags))
+    }
+
+    /// Starts the next part of the chain as `saveModuleDataParts` does: aligns the buffer to
+    /// 64 KiB and reserves the header. Format `version` 2 (up to v4.36) puts the
+    /// data right after the header; version 4 (v4.37's `OLEAN_VERSION`) reserves the `data_size`
+    /// slot before it and, after it, the closure and library tables (both empty here) as one
+    /// 8-byte reservation, as v4.37's `lean_compacted_region_save` does.
+    pub fn open_part(&mut self, version: u8) -> Result<PartStart> {
         if version != 2 && version != 4 {
             return Err(corrupt(format!(
                 "format version {version} parts cannot be written"
             )));
         }
-        let p = self.begin_part(version);
-        self.compact_root(g, root)?;
+        Ok(self.begin_part(version))
+    }
+
+    /// Ends such a part, whose root has the word `root`: its file's bytes.
+    pub fn close_part(
+        &mut self,
+        p: PartStart,
+        root: u64,
+        lean_version: &str,
+        githash: &str,
+        flags: u8,
+    ) -> Vec<u8> {
+        let version = p.version;
         let header = Header {
             version,
             flags,
@@ -263,13 +363,13 @@ impl<Id: Copy + Eq + Hash + Send + Sync> Compactor<Id> {
         } else {
             &[]
         };
-        Ok(self.end_part(p, &header, empty))
+        self.end_part(p, root, &header, empty)
     }
 
     /// Starts the chain's next part in format `version` (2 up to v4.36, 3 with closures, 4 from
     /// v4.37) as `lean_compacted_region_save` lays it out: aligned to 64 KiB, with room for its
-    /// header and, from format 3 on, for its data size. Its objects are compacted next, then
-    /// [`Compactor::end_part`] gives its file.
+    /// header, from format 3 on for its data size, and for its root's word. Its objects are compacted
+    /// next, then [`Compactor::end_part`] gives its file.
     pub fn begin_part(&mut self, version: u8) -> PartStart {
         let rem = self.buf.len() % PART_ALIGN;
         if rem != 0 {
@@ -280,6 +380,7 @@ impl<Id: Copy + Eq + Hash + Send + Sync> Compactor<Id> {
         if version >= 3 {
             self.alloc(8);
         }
+        self.alloc(8);
         PartStart {
             file_offset,
             version,
@@ -296,13 +397,20 @@ impl<Id: Copy + Eq + Hash + Send + Sync> Compactor<Id> {
         p.file_offset + HEADER_SIZE + if p.version >= 3 { 8 } else { 0 }
     }
 
-    /// Ends the part `p`: its file's bytes, `header` then (format 3 or 4) its data size, its data
+    /// Ends the part `p`, whose root has the word `root`: its file's bytes, `header` then (format 3 or 4) its data size, its data
     /// and its trailer's `sections` (the closure offsets' count and offsets, the libraries'
     /// table), which take room in the buffer too so that the chain's next part starts where
     /// Lean's does: in format 4 as one reservation, in format 3 each on its own.
-    pub fn end_part(&mut self, p: PartStart, header: &Header, sections: &[&[u8]]) -> Vec<u8> {
+    pub fn end_part(
+        &mut self,
+        p: PartStart,
+        root: u64,
+        header: &Header,
+        sections: &[&[u8]],
+    ) -> Vec<u8> {
         self.parts.push(p.file_offset);
         let data = self.part_data(&p);
+        self.buf[data..data + 8].copy_from_slice(&root.to_le_bytes());
         let mut out = Vec::with_capacity(self.buf.len() - p.file_offset + 16);
         out.extend_from_slice(&header.to_bytes());
         if p.version < 3 {
@@ -353,9 +461,9 @@ trait Writes<Id> {
     fn known(&self, id: Id) -> Option<u64>;
     fn keep(&mut self, id: Id, word: u64);
     /// Writes an object, `words` being those of what it holds, unless an equal one is there. Its word.
-    fn write(&mut self, node: &Node<'_, Id>, words: &[u64]) -> Result<u64>;
+    fn write(&mut self, says: Says<'_>, words: &[u64]) -> Result<u64>;
     /// Whether an equal object is never written beside this one.
-    fn shares(&self, node: &Node<'_, Id>) -> bool;
+    fn shares(&self, says: Says<'_>) -> bool;
     /// What it has gone through, in bytes ([`cost`]).
     fn work(&self) -> usize;
 }
@@ -375,32 +483,14 @@ impl<Id: Copy + Eq + Hash + Send + Sync> Writes<Id> for Compactor<Id> {
         self.kept.insert(Kept { id, word });
     }
 
-    /// (`save_max_sharing`: earlier bytes that are the same are used again, and the copy dropped.)
-    fn write(&mut self, node: &Node<'_, Id>, words: &[u64]) -> Result<u64> {
-        let at = put(&mut self.buf, node, words, self.base, self.allow_closures)?;
-        self.work += cost(self.buf.len() - at);
-        if let Node::Closure { .. } = node {
-            self.closure_offsets.push(at + 8);
-        }
-        if !self.shares(node) {
-            return Ok(self.base + at as u64);
-        }
-        let hash = hash_of(&self.buf[at..]);
-        let there = self.place(hash, &self.buf[at..]);
-        match there {
-            Some(_) => self.buf.truncate(at),
-            None => self.known.insert(Written {
-                hash,
-                at: at as u64,
-            }),
-        }
-        Ok(self.base + there.unwrap_or(at as u64))
+    fn write(&mut self, says: Says<'_>, words: &[u64]) -> Result<u64> {
+        self.add(says, words)
     }
 
-    fn shares(&self, node: &Node<'_, Id>) -> bool {
-        match node {
-            Node::Ref(_) | Node::Closure { .. } => false,
-            Node::Mpz(..) => self.share_mpz,
+    fn shares(&self, says: Says<'_>) -> bool {
+        match says {
+            Says::Ref | Says::Closure { .. } => false,
+            Says::Big(..) => self.share_mpz,
             _ => true,
         }
     }
@@ -497,8 +587,8 @@ fn walk<'g, Id: Copy + Eq + Hash + 'g, W: Writes<Id>>(
         }
         if next.is_none() {
             let done = open.pop().expect("the last one");
-            let word = to.write(&done.node, &words[done.first..])?;
-            if !(done.once && to.shares(&done.node)) {
+            let word = to.write(done.node.says(), &words[done.first..])?;
+            if !(done.once && to.shares(done.node.says())) {
                 to.keep(done.id, word);
             }
             words.truncate(done.first);
@@ -526,7 +616,7 @@ pub struct ImageGraph<'a> {
     pub img: &'a Image,
 }
 
-fn child(p: Ptr) -> Child<Ptr> {
+pub(crate) fn child(p: Ptr) -> Child<Ptr> {
     if p.is_scalar() {
         Child::Scalar(p.0)
     } else {
@@ -553,21 +643,20 @@ impl ObjGraph for ImageGraph<'_> {
     fn shared(&self) -> Option<&dyn Shared<Id = Ptr>> {
         Some(self)
     }
+    /// (What an object holds lies before it, which is asked here: so whoever goes from one to the next comes to an end in any file.)
     fn node(&self, p: Ptr) -> Result<Node<'_, Ptr>> {
         let o = self.img.obj(p)?;
+        let child = |c: Ptr| check_child(p, c).map(|()| child(c));
         Ok(match o.tag() {
             0..=TAG_MAX_CTOR => Node::Ctor {
                 tag: o.tag(),
-                fields: o.fields().map(child).collect(),
+                fields: o.fields().map(child).collect::<Result<_>>()?,
                 scalars: o.scalars(),
             },
             TAG_ARRAY => {
                 let n = o.array_len()?;
-                Node::Array(
-                    (0..n)
-                        .map(|i| o.array_get(i).map(child))
-                        .collect::<Result<_>>()?,
-                )
+                let elements = (0..n).map(|i| child(o.array_get(i)?));
+                Node::Array(elements.collect::<Result<_>>()?)
             }
             TAG_SCALAR_ARRAY => {
                 let (elem, data) = o.sarray()?;
@@ -578,16 +667,16 @@ impl ObjGraph for ImageGraph<'_> {
                 let (neg, limbs) = o.mpz_limbs()?;
                 Node::Mpz(neg, limbs)
             }
-            TAG_THUNK => Node::Thunk(child(o.value()?)),
-            TAG_TASK => Node::Task(child(o.value()?)),
-            TAG_REF => Node::Ref(child(o.value()?)),
-            TAG_PROMISE => Node::Promise(child(o.value()?)),
+            TAG_THUNK => Node::Thunk(child(o.value()?)?),
+            TAG_TASK => Node::Task(child(o.value()?)?),
+            TAG_REF => Node::Ref(child(o.value()?)?),
+            TAG_PROMISE => Node::Promise(child(o.value()?)?),
             TAG_CLOSURE => {
                 let (fun, arity, args) = o.closure()?;
                 Node::Closure {
                     fun,
                     arity,
-                    fixed: args.into_iter().map(child).collect(),
+                    fixed: args.into_iter().map(child).collect::<Result<_>>()?,
                 }
             }
             t => return Err(corrupt(format!("cannot compact an object with tag {t}"))),

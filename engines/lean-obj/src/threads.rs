@@ -166,6 +166,13 @@ impl<T: Value> PersistentCell<T> {
         })
     }
 
+    /// The value stored, if any, where it's stored: it stays there.
+    pub fn stored(&self) -> Option<&Persistent<T>> {
+        self.get()?;
+        // SAFETY: a `Persistent` is its pointer, as an `AtomicPtr` is, and nobody writes to a cell that holds one.
+        Some(unsafe { &*(&raw const self.ptr).cast::<Persistent<T>>() })
+    }
+
     /// Stores `v` unless a value is stored already, and returns the value stored now (another
     /// thread's when it stored first).
     pub fn set(&self, v: Persistent<T>) -> Persistent<T> {
@@ -185,43 +192,31 @@ impl<T: Value> PersistentCell<T> {
     }
 }
 
-/// The cells of a page of a [`PersistentTable`]: 4 KiB of them.
-pub const CELLS_PER_PAGE: usize = 512;
-
-/// A table of [`PersistentCell`]s that threads share (spec 017 FR58), allocated zeroed (pages no
-/// cell of which is stored stay out of the resident set, spec 010 FR23), its cells laid out a page
-/// at a time, with a flag a page set once a cell of it is stored. A page's cells are read only once
-/// its flag is set, so a page is first touched by the write storing into it: read first, it would
-/// map the zero page, which that write then copies, flushing the TLB of every CPU running a thread
-/// of the process (`lake exe graph` importing 520 modules spent 59% of its samples sending and
-/// taking those flushes, 3% after).
+/// A table of [`PersistentCell`]s that threads share (spec 017 FR58). Its cells are made when somebody first stores into one of those that lie together (spec 010 FR23): a process has nine
+/// tables of each module's own file that it reads, ten of a library's, one file with a hundred million rows or ten thousand with a few hundred each, and hardly ever stores into all of one.
 pub struct PersistentTable<T: Value> {
-    /// A page of cells more than the table's, its cells from `at` on, the first at a page (an
-    /// allocation is aligned to less than a page).
-    cells: Box<[PersistentCell<T>]>,
-    at: usize,
+    /// Null, or the first of so many cells ([`PersistentTable::bits`]), which stay as long as the table.
+    chunks: Box<[std::sync::atomic::AtomicPtr<PersistentCell<T>>]>,
     len: usize,
-    stored: Box<[std::sync::atomic::AtomicBool]>,
+    /// `1 << bits` cells lie together: about as many as there are chunks, but 64 at least and no more than fill 4 KiB, since those beside a cell are seldom stored into.
+    bits: u32,
+    /// Whether it stays as long as the process: then so do its chunks, whoever makes one ([`slean_base::mem::for_the_process`]).
+    stays: bool,
 }
 
 impl<T: Value> PersistentTable<T> {
     /// `len` empty cells.
     pub fn new(len: usize) -> PersistentTable<T> {
-        let pages = len.div_ceil(CELLS_PER_PAGE);
-        // SAFETY: an empty cell is its null pointer, all zero bits (its `PhantomData` has none), so
-        // zeroed memory is initialized empty cells.
-        let cells: Box<[PersistentCell<T>]> = unsafe {
-            Box::new_zeroed_slice(pages * CELLS_PER_PAGE + CELLS_PER_PAGE - 1).assume_init()
-        };
-        let size = std::mem::size_of::<PersistentCell<T>>();
-        let page = CELLS_PER_PAGE * size;
-        let at = (page - cells.as_ptr() as usize % page) % page / size;
-        let stored = (0..pages).map(|_| Default::default()).collect();
+        let bits = (len.max(1).ilog2() / 2).clamp(6, 9);
+        let none = || std::sync::atomic::AtomicPtr::new(std::ptr::null_mut());
         PersistentTable {
-            cells,
-            at,
+            // (each is written here: a page that's read before it's written is another one from then on, and all processors that run a thread of this process hear of it)
+            chunks: std::iter::repeat_with(none)
+                .take(len.div_ceil(1 << bits))
+                .collect(),
             len,
-            stored,
+            bits,
+            stays: slean_base::mem::is_for_the_process(),
         }
     }
 
@@ -235,59 +230,98 @@ impl<T: Value> PersistentTable<T> {
         self.len == 0
     }
 
-    /// How many pages its cells take.
-    pub fn pages(&self) -> usize {
-        self.stored.len()
+    /// How many chunks its cells are in.
+    pub fn chunks(&self) -> usize {
+        self.chunks.len()
     }
 
-    /// The value cell `i` holds, if one was stored (no cell of a page not stored into is read).
+    /// The cells of the chunk `at`, if it was made.
+    #[inline(always)]
+    fn chunk(&self, at: usize) -> Option<&[PersistentCell<T>]> {
+        let first = self
+            .chunks
+            .get(at)?
+            .load(std::sync::atomic::Ordering::Acquire);
+        // SAFETY: a chunk that was whole before its pointer was stored, and that goes with the table.
+        (!first.is_null()).then(|| unsafe { std::slice::from_raw_parts(first, 1 << self.bits) })
+    }
+
+    /// Which chunk the cell `i` is in, and its place there.
+    #[inline(always)]
+    fn place(&self, i: usize) -> (usize, usize) {
+        (i >> self.bits, i & ((1 << self.bits) - 1))
+    }
+
+    /// The value cell `i` holds, if one was stored.
     #[inline(always)]
     pub fn get(&self, i: usize) -> Option<Persistent<T>> {
-        let page = self.stored.get(i / CELLS_PER_PAGE)?;
-        if !page.load(std::sync::atomic::Ordering::Acquire) {
-            return None;
-        }
-        self.cell(i).get()
+        let (chunk, at) = self.place(i);
+        self.chunk(chunk)?[at].get()
     }
 
-    /// Cell `i`, below the pages' cells.
-    #[inline(always)]
-    fn cell(&self, i: usize) -> &PersistentCell<T> {
-        debug_assert!(i < self.pages() * CELLS_PER_PAGE);
-        // SAFETY: `at + i` is below `at` plus the pages' cells, and `at` below a page: within
-        // `cells`, which holds a page of cells more than the pages'.
-        unsafe { self.cells.get_unchecked(self.at + i) }
+    /// The value cell `i` holds, where it's stored.
+    pub fn stored(&self, i: usize) -> Option<&Persistent<T>> {
+        let (chunk, at) = self.place(i);
+        self.chunk(chunk)?[at].stored()
     }
 
     /// Stores `v` into cell `i` unless it holds a value, and returns the value it holds now
     /// (another thread's when it stored first); `None` for a cell past the table.
     pub fn set(&self, i: usize, v: Persistent<T>) -> Option<Persistent<T>> {
-        use std::sync::atomic::Ordering::{Relaxed, Release};
-        let page = self
-            .stored
-            .get(i / CELLS_PER_PAGE)
-            .filter(|_| i < self.len)?;
-        let stored = self.cell(i).set(v);
-        // Then its page's flag, so that a lookup seeing it reads a page written.
-        if !page.load(Relaxed) {
-            page.store(true, Release);
+        if i >= self.len {
+            return None;
         }
-        Some(stored)
+        let (chunk, at) = self.place(i);
+        let chunk = self.chunk(chunk).unwrap_or_else(|| self.make(chunk));
+        Some(chunk[at].set(v))
     }
 
-    /// `f(i, value)` for each value the cells of pages `pages` hold.
+    /// The chunk `at`, made now, or by another thread meanwhile.
+    #[cold]
+    fn make(&self, at: usize) -> &[PersistentCell<T>] {
+        use std::sync::atomic::Ordering::{AcqRel, Acquire};
+        let new = || -> Box<[PersistentCell<T>]> {
+            let empty = std::iter::repeat_with(PersistentCell::default);
+            empty.take(1 << self.bits).collect()
+        };
+        let new = Box::into_raw(match self.stays {
+            true => slean_base::mem::for_the_process(new),
+            false => new(),
+        });
+        let made =
+            self.chunks[at].compare_exchange(std::ptr::null_mut(), new.cast(), AcqRel, Acquire);
+        if made.is_err() {
+            // SAFETY: the box made above, which nobody else has seen.
+            drop(unsafe { Box::from_raw(new) });
+        }
+        self.chunk(at).expect("it was made")
+    }
+
+    /// `f(i, value)` for each value the cells of the chunks `chunks` hold.
     #[inline]
     pub fn for_each_stored(
         &self,
-        pages: std::ops::Range<usize>,
+        chunks: std::ops::Range<usize>,
         mut f: impl FnMut(usize, Persistent<T>),
     ) {
-        use std::sync::atomic::Ordering::Acquire;
-        for page in pages.filter(|&p| self.stored.get(p).is_some_and(|s| s.load(Acquire))) {
-            for i in page * CELLS_PER_PAGE..((page + 1) * CELLS_PER_PAGE).min(self.len) {
-                if let Some(v) = self.cell(i).get() {
-                    f(i, v);
+        for at in chunks {
+            for (i, cell) in self.chunk(at).into_iter().flatten().enumerate() {
+                if let Some(v) = cell.get() {
+                    f((at << self.bits) + i, v);
                 }
+            }
+        }
+    }
+}
+
+impl<T: Value> Drop for PersistentTable<T> {
+    fn drop(&mut self) {
+        for chunk in &mut self.chunks {
+            let first = *chunk.get_mut();
+            if !first.is_null() {
+                let all = std::ptr::slice_from_raw_parts_mut(first, 1 << self.bits);
+                // SAFETY: a box of `make`, which nobody has any more: whoever had something of it had borrowed the table.
+                drop(unsafe { Box::from_raw(all) });
             }
         }
     }
@@ -333,14 +367,15 @@ mod tests {
 
     /// spec 017 FR58, spec 010 FR23: a table's cell gives the first value stored into it, by
     /// whichever of eight threads storing at once; a cell no value was stored into gives none, and
-    /// no cell of a page none of whose cells was stored is read; each value stored is listed by
-    /// its page once.
+    /// cells are there only beside one that was stored into; each value stored is listed by
+    /// its chunk once.
     #[test]
-    fn a_persistent_table_reads_only_pages_stored_into() {
-        let n = 3 * CELLS_PER_PAGE + 5;
+    fn a_persistent_table_makes_only_chunks_stored_into() {
+        const CHUNK: usize = 64;
+        let n = 3 * CHUNK + 5;
         let table = std::sync::Arc::new(PersistentTable::<LString>::new(n));
-        assert_eq!((table.len(), table.pages()), (n, 4));
-        let rows = [0, 1, 2 * CELLS_PER_PAGE + 7, n - 1];
+        assert_eq!((table.len(), table.chunks()), (n, 4));
+        let rows = [0, 1, 2 * CHUNK + 7, n - 1];
         let threads: Vec<_> = (0..8)
             .map(|t| {
                 let table = table.clone();
@@ -369,40 +404,31 @@ mod tests {
                 .to_string();
             assert!(got.iter().all(|g| g[k] == kept), "row {i}: {kept}");
         }
-        assert!(table.get(2).is_none() && table.get(CELLS_PER_PAGE).is_none());
-        // Its cells start at a page, and a cell of a page not stored into is not read: a value put
-        // in one behind the flag stays unseen until a cell of its page is stored.
-        assert_eq!(table.cell(0) as *const _ as usize % 4096, 0);
-        let hidden = CELLS_PER_PAGE + 3;
-        let v = LString::new("hidden");
-        v.as_obj().mark_persistent();
-        table
-            .cell(hidden)
-            .set(Persistent::of(&v).expect("persistent"));
-        assert!(table.get(hidden).is_none());
-        let mut listed = Vec::new();
-        table.for_each_stored(1..2, |i, _| listed.push(i));
-        assert!(listed.is_empty(), "{listed:?}");
-        table
-            .set(hidden + 1, Persistent::of(&v).expect("persistent"))
-            .expect("a cell");
-        assert_eq!(
-            table.get(hidden).map(|p| p.get().as_str().to_string()),
-            Some("hidden".into())
-        );
+        assert!(table.get(2).is_none() && table.get(CHUNK).is_none());
+        let there = [0, 1, 2, 3, 4].map(|at| table.chunk(at).is_some());
+        assert_eq!(there, [true, false, true, true, false]);
         let past = LString::new("past");
         past.as_obj().mark_persistent();
-        assert!(
-            table
-                .set(n, Persistent::of(&past).expect("persistent"))
-                .is_none()
-        );
+        for i in [n, 4 * CHUNK, usize::MAX] {
+            let past = Persistent::of(&past).expect("persistent");
+            assert!(table.set(i, past).is_none() && table.get(i).is_none());
+        }
         let mut listed = Vec::new();
-        table.for_each_stored(0..table.pages(), |i, _| listed.push(i));
-        assert_eq!(
-            listed,
-            [0, 1, hidden, hidden + 1, 2 * CELLS_PER_PAGE + 7, n - 1]
-        );
+        table.for_each_stored(0..table.chunks(), |i, _| listed.push(i));
+        assert_eq!(listed, rows);
+        listed.clear();
+        table.for_each_stored(1..3, |i, _| listed.push(i));
+        assert_eq!(listed, rows[2..3]);
+        // (a large one's chunks have more cells, and none has more than fill 4 KiB)
+        for (len, chunks) in [
+            (0, 0),
+            (1, 1),
+            (1 << 14, 128),
+            (1 << 18, 512),
+            (100_000_000, 195_313),
+        ] {
+            assert_eq!(PersistentTable::<LString>::new(len).chunks(), chunks);
+        }
     }
 
     /// spec 003 FR8: a shared value crosses threads with balanced counts: a thousand clones

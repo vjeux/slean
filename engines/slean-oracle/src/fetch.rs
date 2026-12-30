@@ -3,11 +3,31 @@
 use crate::process::{self, Spec};
 use std::path::Path;
 
+/// Where a checkout at `dest` says which commit it's of.
+fn marker(dest: &Path) -> std::path::PathBuf {
+    dest.join(".oracle-rev")
+}
+
+/// Whether `dest` is a checkout at commit `rev` ([`git_checkout`]).
+pub fn is_at(dest: &Path, rev: &str) -> bool {
+    std::fs::read_to_string(marker(dest)).is_ok_and(|s| s.trim() == rev)
+}
+
+/// Where a project that the reference's Lake built, at `dir`, says so, once it's whole.
+pub fn built_marker(dir: &Path) -> std::path::PathBuf {
+    dir.join(".oracle-built")
+}
+
+/// Whether the reference's Lake has built the project at `dir`, all of it.
+pub fn is_built(dir: &Path) -> bool {
+    built_marker(dir).is_file()
+}
+
 /// Makes `dest` a checkout of `url` at commit `rev` (fetched alone, without history), unless
 /// it already is one. The commit is recorded in `dest/.oracle-rev`.
 pub fn git_checkout(url: &str, rev: &str, dest: &Path, logs: &Path) -> Result<(), String> {
-    let marker = dest.join(".oracle-rev");
-    if std::fs::read_to_string(&marker).is_ok_and(|s| s.trim() == rev) {
+    let marker = marker(dest);
+    if is_at(dest, rev) {
         return Ok(());
     }
     eprintln!("oracle: fetching {url} at {rev}");

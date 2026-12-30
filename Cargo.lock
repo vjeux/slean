@@ -1063,6 +1063,7 @@ dependencies = [
  "serde_json",
  "slean-driver",
  "slean-kernel",
+ "slean-pack",
  "slean-rt",
  "slean-test-env",
 ]
@@ -1204,6 +1205,7 @@ dependencies = [
  "slean-os",
  "slean-pack",
  "slean-rt",
+ "slean-tables",
  "slean-test-env",
 ]
 
@@ -1235,6 +1237,7 @@ dependencies = [
  "slean-leanobj",
  "slean-meta-arena",
  "slean-olean",
+ "slean-pack",
  "slean-record",
  "slean-rt",
  "slean-term",
@@ -1265,6 +1268,7 @@ dependencies = [
  "slean-leanobj",
  "slean-olean",
  "slean-olean-abi",
+ "slean-os",
  "slean-pack",
  "slean-rt",
  "slean-rt-core",
@@ -1370,6 +1374,7 @@ dependencies = [
  "serde",
  "serde_json",
  "slean-base",
+ "slean-os",
  "slean-term",
  "slean-test-env",
  "windows-sys 0.61.2",
@@ -1394,6 +1399,7 @@ dependencies = [
  "slean-olean",
  "slean-os",
  "slean-pack",
+ "slean-pages",
  "slean-record",
  "slean-rt",
  "slean-term",
@@ -1434,10 +1440,13 @@ name = "slean-pack"
 version = "0.0.0"
 dependencies = [
  "blake3",
+ "hashbrown 0.17.2",
  "serde",
  "serde_json",
  "slean-base",
  "slean-olean",
+ "slean-os",
+ "slean-pack",
  "slean-term",
  "slean-test-env",
  "tar",

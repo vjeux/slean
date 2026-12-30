@@ -1,11 +1,9 @@
 //! `cargo xtask terms-check`: when slean makes the types and values of Lean's library's constants, by itself, on each kind of disk (spec 017
 //! FR83, spec 004 FR92).
 //!
-//! On ext4, XFS and btrfs, where most users have their files, they're made when somebody reads them; on a container's overlay and in a tmpfs
-//! at the import. Each check goes the way that its machine's disk leads to. (Dec 26, 2026: 1.23.0 was public when somebody noticed that every
-//! check of it had run in containers. All of it was run again on btrfs that night, and nothing was wrong; but nobody had known.) The table of the
-//! full check asks for each way by its name now (`SLEAN_DEBUG=terms-late`, `terms-now`), on any machine; what it can't ask so is whether
-//! slean takes the right one by itself, and that's asked here.
+//! On Linux they're made when somebody reads them, whatever the disk; in a program that a user compiled at the import. (Until Dec 29, 2026 the disk decided: ext4, XFS and
+//! btrfs tell of every change to a file, a container's overlay and a tmpfs don't. Dec 26: 1.23.0 was public when somebody noticed that every check of it had run in
+//! containers, so in the way that most users don't have.) That's asked here on both kinds of disk, since no other check would notice it if slean took the other way.
 
 use crate::util::{Args, repo_root};
 use slean_olean::file::Told;
@@ -20,7 +18,7 @@ pub const USAGE: &str = "  terms-check [--toolchain DIR] [--on DIR]
       spec 004 FR92: a slean toolchain (default target/slean-toolchain) is put on a disk that tells of every change to a file (ext4, XFS or
       btrfs: DIR, or the first that is one of this checkout's target/, the temporary directory and the home) and in a tmpfs, by `unshare`.
       `lean`, a `lake build`, the `repl` and a user's own program say there when they make the types and values of the library's constants:
-      as they're read on the disk, at the import in the tmpfs, and in a user's program at the import on both. What they say of a file with
+      as they're read on both, and in a user's program at the import. What they say of a file with
       proofs, a macro and an error is the same each time. An error, too, where this machine has no such disk: then nobody has asked it.
 ";
 
@@ -111,7 +109,7 @@ fn both(toolchain: &Path, dir: &Path) -> Result<(), String> {
         ));
     }
     println!(
-        "terms-check: ok: made when they're read on the disk, at the import in a tmpfs, and the same said on both"
+        "terms-check: ok: made when they're read on the disk and in a tmpfs, and the same said on both"
     );
     Ok(())
 }
@@ -183,10 +181,8 @@ fn place(on_disk: bool) -> &'static str {
     }
 }
 
-/// What the toolchain says in `dir`, where a copy of it is put, having made the terms as it should there: as they're read where it lies
-/// `on_disk`, else at the import.
+/// What the toolchain says in `dir`, where a copy of it is put, having made the terms as it should: as they're read, wherever it lies.
 fn asked(toolchain: &Path, dir: &Path, on_disk: bool) -> Result<String, String> {
-    let late = on_disk;
     let (tc, ws) = (dir.join("toolchain"), dir.join("workspace"));
     crate::util::copy_tree(toolchain, &tc)?;
     std::fs::create_dir_all(&ws).map_err(|e| at(&ws, e))?;
@@ -196,11 +192,10 @@ fn asked(toolchain: &Path, dir: &Path, on_disk: bool) -> Result<String, String> 
     std::thread::sleep(MOMENT);
     // What whoever wonders is told to look at.
     let (_, says) = run(&tc, &ws, "lean", &version, &dir.join("log-version"))?;
-    let expected = if late { LATE } else { NOW };
-    if !says.contains(&format!("types and values in imported modules: {expected}")) {
+    if !says.contains(&format!("types and values in imported modules: {LATE}")) {
         return Err(format!(
             "terms-check: `lean --slean-version --verbose` {}: {says}",
-            place(late)
+            place(on_disk)
         ));
     }
     for (name, text) in FILES {
@@ -210,10 +205,10 @@ fn asked(toolchain: &Path, dir: &Path, on_disk: bool) -> Result<String, String> 
     let mut said = String::new();
     // (each with its exit code; the program was linked by the build, and isn't slean's own: nobody answers for its reads)
     let steps: [(&str, &[&str], i32, bool); 5] = [
-        ("lean", &["Terms.lean"], 0, late),
-        ("lake", &["build"], 0, late),
-        ("lake", &["env", "lean", "Wrong.lean"], 1, late),
-        ("lake", &["env", "repl"], 0, late),
+        ("lean", &["Terms.lean"], 0, true),
+        ("lake", &["build"], 0, true),
+        ("lake", &["env", "lean", "Wrong.lean"], 1, true),
+        ("lake", &["env", "repl"], 0, true),
         ("lake", &["env", ".lake/build/bin/program"], 0, false),
     ];
     for (i, (program, args, exit, late)) in steps.into_iter().enumerate() {
@@ -326,18 +321,22 @@ mod tests {
         std::fs::remove_dir_all(&place).unwrap();
     }
 
-    /// spec 004 FR92: what a program's log has to say of the library's terms, on each kind of disk.
+    /// spec 004 FR92: what a program's log has to say of the library's terms.
     #[test]
     fn a_log_says_which_way_was_taken() {
         let line = |how: &str| format!("types and values of /t/lib/lean/core.slean: {how}\n");
         let late = line("made when they're read");
-        let now = line("made at the import: the kernel doesn't tell of every change to its file");
+        let now = line("made at the import: nobody may answer for a read of what isn't there yet");
         assert_eq!(
             ways(&format!("cold 2419 [A]\n{late}read: 1\n"), true),
             Ok(())
         );
         assert_eq!(ways(&now, false), Ok(()));
-        assert!(ways(&now, true).unwrap_err().contains("at the import: the"));
+        assert!(
+            ways(&now, true)
+                .unwrap_err()
+                .contains("at the import: nobody")
+        );
         assert!(ways(&late, false).is_err());
         // (one process of several that goes the other way, and a program that never came to it)
         assert!(ways(&format!("{late}{now}"), true).is_err());

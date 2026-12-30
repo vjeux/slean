@@ -88,9 +88,9 @@ lean_obj::global! {
 #[lean_obj::lean_export("Lean.Parser.Tactic.Doc.alternativeOfTactic")]
 pub fn alternative_of_tactic(env: LeanEnvironment, tac: Name) -> lean_types::Option<Name> {
     use lean_obj::Value as _;
+    use lean_types::Prod;
     use lean_types::init::prelude::{Inhabited, InhabitedApi as _};
     use lean_types::lean::environment::PersistentEnvExtension;
-    use lean_types::{Prod, ProdApi as _};
     use slean_rt::containers::name::quick_cmp;
     use slean_rt::containers::tree_map::TreeMapExt as _;
     type Ext = PersistentEnvExtension<
@@ -112,16 +112,14 @@ pub fn alternative_of_tactic(env: LeanEnvironment, tac: Name) -> lean_types::Opt
     {
         Some(mod_idx) => {
             // `level := .exported`
-            let entries: lean_obj::LArray<Prod<Name, Name>> =
-                lean_obj::retype(crate::env::environment::get_module_entries(
-                    lean_obj::retype(inst()),
-                    lean_obj::retype_ref(ext),
-                    &env,
-                    &mod_idx,
-                    lean_types::lean::environment::OLeanLevel::from_repr(0),
-                ));
-            let entry = crate::compiler_ir::bin_search_named(&entries, &tac);
-            lean_types::Option::from_option(entry.map(|e| e.snd().clone()))
+            let its = entry_in(
+                lean_obj::retype(inst()),
+                lean_obj::retype_ref(ext),
+                &env,
+                &mod_idx,
+                &tac,
+            );
+            lean_types::Option::from_option(its.map(Name::from_obj))
         }
         None => {
             use lean_types::lean::environment::{
@@ -185,15 +183,13 @@ pub(crate) fn name_map_ext_lookup(
     key: &Name,
 ) -> LArray<lean_obj::Obj> {
     use lean_obj::Value as _;
-    use lean_types::{Prod, ProdApi as _};
     use slean_rt::containers::name::quick_cmp;
     use slean_rt::containers::tree_map::TreeMapExt as _;
     let (imported, state) = name_map_ext_state(ext, env);
     let mut out: Vec<lean_obj::Obj> = Vec::new();
     for arr in imported.iter() {
-        let entries = LArray::<Prod<Name, LArray<lean_obj::Obj>>>::cast_ref(arr.as_obj());
-        if let Some(e) = crate::compiler_ir::bin_search_named(entries, key) {
-            out.extend(e.snd().iter().cloned());
+        if let Some(its) = crate::env::pack_read::module_pair(lean_obj::retype(arr.clone()), key) {
+            out.extend(LArray::<lean_obj::Obj>::cast_ref(&its).iter().cloned());
         }
     }
     if let Some(xs) = state.get(quick_cmp, key) {
@@ -227,6 +223,23 @@ lean_obj::global! {
     pub static TACTIC_NAME_EXT: lean_obj::Obj = "l_Lean_Parser_Tactic_Doc_tacticNameExt";
 }
 
+/// What the module `m` has for `key` among its entries of `ext`, pairs sorted by `Name.quickLt` on the name, at level `.exported`.
+fn entry_in(
+    inst: lean_types::init::prelude::Inhabited<lean_obj::Obj>,
+    ext: &lean_types::lean::environment::PersistentEnvExtension<
+        lean_obj::Obj,
+        lean_obj::Obj,
+        lean_obj::Obj,
+    >,
+    env: &LeanEnvironment,
+    m: &lean_obj::Nat,
+    key: &Name,
+) -> Option<lean_obj::Obj> {
+    let level = lean_types::lean::environment::OLeanLevel::Exported;
+    let its = crate::env::environment::asked_module_entries(inst, ext, env, m, level);
+    crate::env::pack_read::module_pair(its, key)
+}
+
 /// `match env.getModuleIdxFor? key with | some i => (ext.getModuleEntries env i).binSearch (key,
 /// default) (Name.quickLt ·.1 ·.1) |>.map (·.2) | none => ext.getState env |>.find? key` for a
 /// `PersistentEnvExtension (Name × β) (Name × β) (NameMap β)` (`alternativeOfTactic`'s lookup).
@@ -236,9 +249,9 @@ fn name_map_ext_find(
     key: &Name,
 ) -> Option<lean_obj::Obj> {
     use lean_obj::Value as _;
+    use lean_types::Prod;
     use lean_types::init::prelude::{Inhabited, InhabitedApi as _};
     use lean_types::lean::environment::PersistentEnvExtension;
-    use lean_types::{Prod, ProdApi as _};
     use slean_rt::containers::name::quick_cmp;
     use slean_rt::containers::tree_map::TreeMapExt as _;
     type Map = lean_types::lean_std::data::tree_map::basic::TreeMap<Name, lean_obj::Obj>;
@@ -251,16 +264,13 @@ fn name_map_ext_find(
     {
         Some(mod_idx) => {
             // `level := .exported`
-            let entries: lean_obj::LArray<Prod<Name, lean_obj::Obj>> =
-                lean_obj::retype(crate::env::environment::get_module_entries(
-                    lean_obj::retype(inst()),
-                    lean_obj::retype_ref(ext),
-                    &env,
-                    &mod_idx,
-                    lean_types::lean::environment::OLeanLevel::from_repr(0),
-                ));
-            let entry = crate::compiler_ir::bin_search_named(&entries, key);
-            entry.map(|e| e.snd().clone())
+            entry_in(
+                lean_obj::retype(inst()),
+                lean_obj::retype_ref(ext),
+                &env,
+                &mod_idx,
+                key,
+            )
         }
         None => {
             use lean_types::lean::environment::{
@@ -414,7 +424,7 @@ pub mod startup {
         };
         let empty = || Map::empty().into_obj();
         let mk_initial = Closure::from_fn(1, move |_| est_out(Ok(empty())));
-        let add_imported = Closure::from_fn(3, move |_| est_out(Ok(empty())));
+        let add_imported = crate::env::env_extension::imports_as(empty());
         let add_entry_fn = Closure::from_fn(2, move |mut args| {
             let e = args.pop().expect("two arguments");
             let s = Map::from_obj(args.pop().expect("two arguments"));

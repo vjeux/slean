@@ -88,10 +88,10 @@ theorem step_ok (F : Fun_ O) (a : Eye) (ctx : List Frame) (S : Knows_) :
     simp only [step_]
     split
     · rename_i S' n h
-      have := stepSlot_ok h
+      have := stepSlot_ok F.B.skip_ok h
       exact this
     · rename_i S' h
-      have := stepSlot_ok h
+      have := stepSlot_ok F.B.skip_ok h
       exact this
     · exact .none
   | term e env =>

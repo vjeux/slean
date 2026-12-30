@@ -48,8 +48,6 @@ lean_obj::import! {
         "l___private_Lean_DocString_DeferredCheck_0__Lean_Doc_initFn___lam__2_00___x40_Lean_DocString_DeferredCheck_4160150515____hygCtx___hyg_2____boxed" / 1;
     pap fn deferred_check_ext_mk_initial(empty: lean_obj::Obj) -> lean_obj::closure::Closure =
         "l___private_Lean_DocString_DeferredCheck_0__Lean_Doc_initFn___lam__3_00___x40_Lean_DocString_DeferredCheck_4160150515____hygCtx___hyg_2____boxed" / 2;
-    pap fn deferred_check_ext_add_imported(empty: lean_obj::Obj) -> lean_obj::closure::Closure =
-        "l___private_Lean_DocString_DeferredCheck_0__Lean_Doc_initFn___lam__4_00___x40_Lean_DocString_DeferredCheck_4160150515____hygCtx___hyg_2____boxed" / 4;
     pap fn array_push(erased: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Array_push___boxed" / 3;
 }
 
@@ -83,7 +81,7 @@ pub fn init_fn_deferred_check_ext() -> Result<
     >(
         crate::core::rt::names::name(&["Lean", "Doc", "deferredCheckExt"]),
         deferred_check_ext_mk_initial(empty()).into_obj(),
-        deferred_check_ext_add_imported(empty()).into_obj(),
+        crate::env::env_extension::imports_as(empty()).into_obj(),
         array_push(lean_obj::Obj::boxed(0)).into_obj(),
         deferred_check_ext_export_entries_ex().into_obj(),
         deferred_check_ext_stats().into_obj(),
@@ -133,20 +131,6 @@ pub fn deferred_check_ext_lam_2(_s: &lean_obj::Obj) -> lean_obj::Obj {
     boxed
 )]
 pub fn deferred_check_ext_lam_3(empty: lean_obj::Obj) -> lean_obj::Obj {
-    lean_obj::closure::est_out(Ok(empty))
-}
-
-/// `addImportedFn := fun _ => pure #[]` (the `#[]` closed over; the `ImportM` context unused).
-#[lean_obj::lean_export(
-    "_private.Lean.DocString.DeferredCheck.0.Lean.Doc.initFn._lam_4._@.Lean.DocString.DeferredCheck.4160150515._hygCtx._hyg.2",
-    world,
-    boxed
-)]
-pub fn deferred_check_ext_lam_4(
-    empty: lean_obj::Obj,
-    _entries: &lean_obj::Obj,
-    _ctx: &lean_obj::Obj,
-) -> lean_obj::Obj {
     lean_obj::closure::est_out(Ok(empty))
 }
 

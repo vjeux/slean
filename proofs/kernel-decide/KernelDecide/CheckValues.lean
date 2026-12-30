@@ -160,7 +160,7 @@ theorem bare_walk (t : Table) (E : World O) (named : List Nat) (S : Slots) (ctx 
 def wordFor (B : Book O) (e : Nat) : Word → Bool
   | .idle k => B.termOf k = e
   | .con0 k c => B.termOf k = e && match B.t.view e with
-    | .const c' _ => c' = c && match B.E.ctor c with
+    | .const c' ls => c' = c && !B.isNumbers c ls && match B.E.ctor c with
       | some (_, 0, 0) => true
       | _ => false
     | _ => false
@@ -180,9 +180,9 @@ theorem wordFor_ok {B : Book O} {e : Nat} {w : Word} (h : wordFor B e w = true) 
     split at h
     · rename_i c' ls hv
       simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-      obtain ⟨rfl, h⟩ := h
+      obtain ⟨⟨rfl, ns⟩, h⟩ := h
       split at h
-      · rename_i t hc; exact ⟨by rw [B.termOf_ok, h1], ls, t, view_tm hv, hc⟩
+      · rename_i t hc; exact ⟨by rw [B.termOf_ok, h1], ls, t, view_tm hv, hc, B.numbers_ok ns⟩
       · cases h
     · cases h
   | num n =>

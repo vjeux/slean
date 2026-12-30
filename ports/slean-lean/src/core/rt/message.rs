@@ -143,6 +143,12 @@ impl<T: ToMessageData + ?Sized> ToMessageData for &T {
     }
 }
 
+/// The messages `parts`, one behind the other (`++`), as Lean's `m!` puts its chunks together: `""` for none.
+pub fn cat(parts: impl IntoIterator<Item = MessageData>) -> MessageData {
+    let all = parts.into_iter().reduce(MessageData::compose);
+    all.unwrap_or_else(|| of_str(""))
+}
+
 /// One step of `m!`: appends `chunk` to the message built so far.
 pub fn push_chunk(acc: &mut Option<MessageData>, chunk: MessageData) {
     *acc = Some(match acc.take() {

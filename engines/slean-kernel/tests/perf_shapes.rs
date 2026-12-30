@@ -56,10 +56,7 @@ fn verdict(text: Vec<u8>, limit: Duration) -> Result<(), slean_kernel::CheckErro
     let (tx, rx) = mpsc::channel();
     std::thread::spawn(move || {
         let ex = slean_olean::ndjson::read_bytes(&text).expect("read the export");
-        let opts = CheckOptions {
-            threads: 1,
-            ..CheckOptions::default()
-        };
+        let opts = CheckOptions::default();
         tx.send(check_export_nbe(&ex.store, &ex.decls, &opts).result)
             .ok();
     });

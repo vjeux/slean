@@ -4,11 +4,11 @@
 
 #![forbid(unsafe_code)]
 
-use crate::elab::config_eval::derive_helpers::cat as msg;
 use crate::elab::macro_arg_util::command_quot;
+use crate::elab::port_util::cat as msg;
+use crate::elab::port_util::unsupported;
 use crate::elab::quot::{Quot, arg, args, is_of_kind, matches_null, name, set_arg};
 use crate::elab::quotation::match_syntax::term_kind as term;
-use crate::elab::quotation::precheck::unsupported;
 use crate::elab::syntax::cmd_k as cmd;
 use crate::elab::syntax::{check_rule_kind, expand_no_kind_macro_rules_aux, opt_node};
 use crate::elab_decl::util::text as s;

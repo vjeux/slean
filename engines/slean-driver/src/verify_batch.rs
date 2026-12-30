@@ -505,8 +505,8 @@ fn run_worker(
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped());
-    let mut child = slean_base::thread::with_room(|| worker.spawn())
-        .map_err(|e| format!("verify-batch worker: {e}"))?;
+    let mut child =
+        slean_base::starts::spawn(&mut worker).map_err(|e| format!("verify-batch worker: {e}"))?;
     let nonce = fresh_nonce();
     let mut input = json!({"nonce": nonce}).to_string();
     input.push('\n');

@@ -22,9 +22,9 @@ Then somebody asks `#print axioms` in a file that imports them and that nobody h
 ## What's taken as given
 
 The text of a constant is what the kernel read of it (`proofs/kernel-said`), its parts before each entry (`Text.terms_below`, `Text.proj_below`); and each constant of
-a module is held against its text before the module is written (`TakenIn::check_saved`), so that Lean's objects name the same. Lean's `TreeMap` and `NameSet` are
-the map and the set that Lean's library proves them to be: `seen` and `S` here. Lean's function is `partial`: `lean` has a number of steps, and so has `ours`, and
-where one ends in so many the other does; `it_ends` says how many are enough.
+a module is held against its text before the module is written (`TakenIn::check_file`, `TakenIn::check_saved`), so that Lean's objects name the same. Lean's `TreeMap`
+and `NameSet` are the map and the set that Lean's library proves them to be: `seen` and `S` here. Lean's function is `partial`: `lean` has a number of steps, and so has
+`ours`, and where one ends in so many the other does; `it_ends` says how many are enough.
 
 What was found right follows from what it names (`Follows`): that's the kernel's word. All copies of a theorem that a module sees say the same (`Module.states`), else its import fails. What's unsafe or partial nobody checks, and it may name itself: nothing is claimed of it. No constant that was found right names one, so all of it is one block behind all others (`kin`).
 
@@ -43,14 +43,19 @@ What was found right follows from what it names (`Follows`): that's the kernel's
 | one number for one set (`one_list`) | `ports/slean-kernel-lean/src/rests_on.rs` `Sets::of` | `dbb332ac` |
 | `World.own`, `World.to`, by the kernel's text | `ports/slean-kernel-lean/src/environment.rs` `TakenIn::leads_to` | `e2d73afa` |
 | the same, by Lean's objects where there's no text | `ports/slean-lean/src/env/collect_axioms.rs` `Report::leads_to` | `818608be` |
-| what's written is written only where each constant says what its text does: the list goes by the texts alone for whoever asks that behind it | `ports/slean-lean/src/env/module_data.rs` `Saved::of` | `1b0b2d39` |
-| the same: each constant of the bytes, and the list | `ports/slean-kernel-lean/src/environment.rs` `TakenIn::check_saved` | `057ee57b` |
+| the list goes by the texts alone, for whoever asks behind it whether each constant says what its text does | `ports/slean-lean/src/env/module_data.rs` `Given::of` | `66432dac` |
+| that's asked before a module's own file is written, whichever way it was made | `ports/slean-lean/src/env/module_data.rs` `pack_bytes` | `b0a94a54` |
+| and before its official files are | `ports/slean-lean/src/env/module_data.rs` `Given::saved` | `a6a59d52` |
+| of the own file: each constant in it, and the list | `ports/slean-kernel-lean/src/environment.rs` `TakenIn::check_file` | `9710cd41` |
+| the same: the list | `ports/slean-kernel-lean/src/in_file.rs` `InFile::says_axioms` | `909a09aa` |
+| the same: each part's lists of one extension | `ports/slean-kernel-lean/src/in_file.rs` `InFile::lists` | `3da0451d` |
+| of the official files: each constant in these, and the list | `ports/slean-kernel-lean/src/environment.rs` `TakenIn::check_saved` | `05b277c8` |
 | the `match` in `collect` | `ports/slean-lean/src/env/collect_axioms.rs` `goes_to` | `208a29f6` |
 | `World.said`: what an import's module says | `ports/slean-lean/src/env/collect_axioms.rs` `Report::said` | `02cdfdb3` |
-| the same | `ports/slean-lean/src/env/collect_axioms.rs` `Report::axioms` | `229e4722` |
+| the same | `ports/slean-lean/src/env/collect_axioms.rs` `Report::axioms` | `07074731` |
 | who's asked, one after another with one table, as in Lean's `exportEntriesFnEx` | `ports/slean-lean/src/env/collect_axioms.rs` `entries` | `7ea8b5e5` |
 | Lean's order of a set's names | `ports/slean-lean/src/env/collect_axioms.rs` `in_order` | `045c81cb` |
-| the same of a module's files: who's asked, in the file's order; and `accepted`: each theorem that another module has, too, has to be right by its own proof; and `says`, `sees`: of a `module` all constants are asked, whether they name one that isn't there, and it says something of each that it shows | `ports/slean-frontend/src/leanchecker/lists.rs` `Lists::agree` | `8a86a5f5` |
+| the same of a module's files: who's asked, in the file's order; and `accepted`: each theorem that another module has, too, has to be right by its own proof; and `says`, `sees`: of a `module` all constants are asked, whether they name one that isn't there, and it says something of each that it shows | `ports/slean-frontend/src/leanchecker/lists.rs` `Lists::agree` | `0c91c373` |
 | `World.said` there: the list of the module imported first that has it | `ports/slean-frontend/src/leanchecker/lists.rs` `Walk::said_of` | `317a8645` |
 | the same: which modules' constants of a name this module has | `ports/slean-frontend/src/leanchecker/lists.rs` `Walk::imported` | `6f308190` |
 | the first one of them, and the last, in the order of its imports | `ports/slean-frontend/src/leanchecker/lists.rs` `Walk::by_order` | `cfddd28e` |
@@ -70,7 +75,7 @@ What was found right follows from what it names (`Follows`): that's the kernel's
 | `Fit.right`: of which declarations a run says nothing | `engines/slean-kernel/src/nbe/run.rs` `Run::not_said` | `e901e43f` |
 | `Fit.right`: which proofs Lean's replay passes over, so that its yes is none for them | `ports/slean-frontend/src/leanchecker/lists.rs` `check` | `adbba031` |
 | the same: which of these a check found right | `ports/slean-frontend/src/leanchecker/fast.rs` `take_right` | `fa076b17` |
-| the same: where one is left, the module is refused, and of several that were checked at once each by itself | `ports/slean-frontend/src/leanchecker/fast.rs` `check` | `334ca716` |
+| the same: where one is left, the module is refused, and of several that were checked at once each by itself | `ports/slean-frontend/src/leanchecker/fast.rs` `check` | `3b92e842` |
 | `Fit.block`, `Fit.behind` | `ports/slean-frontend/src/leanchecker/lists.rs` `Walk::without_order` | `696d3cce` |
 | the constants that a term names, in `Expr.getUsedConstants`' order: `Loop` over a store's terms | `engines/slean-term/src/rests_on.rs` `used_constants` | `844085b6` |
 | the same over a proof's rows in a pack | `ports/slean-frontend/src/leanchecker/pack.rs` `Rows::named_in_proof` | `9b64775e` |

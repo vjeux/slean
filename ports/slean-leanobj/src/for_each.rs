@@ -5,6 +5,7 @@
 use crate::obj::*;
 use lean_obj::closure::Closure;
 use slean_base::hash::table::FxHashSet;
+use slean_base::mem::with_room;
 use std::cell::RefCell;
 use std::thread::LocalKey;
 
@@ -38,7 +39,7 @@ fn give_set<T>(pool: &'static LocalKey<RefCell<Vec<FxHashSet<T>>>>, mut set: FxH
     }
     set.clear();
     // During thread teardown the pool may be gone: the set is then just freed.
-    let _ = pool.try_with(|p| p.borrow_mut().push(set));
+    let _ = pool.try_with(|p| with_room(&mut *p.borrow_mut()).push(set));
 }
 
 /// C++ `for_each_fn<partial_apps>`: `f(e)` returns whether to visit `e`'s children. With
@@ -67,7 +68,7 @@ impl<F: FnMut(&Expr) -> bool, const PARTIAL_APPS: bool> ForEach<F, PARTIAL_APPS>
         if e.is_likely_unshared() {
             return false;
         }
-        !self.cache.insert(e.obj().addr())
+        !with_room(&mut self.cache).insert(e.obj().addr())
     }
 
     fn apply_fn(&mut self, e: &Expr) {
@@ -147,7 +148,7 @@ impl<F: FnMut(&Expr, u32) -> bool> ForEachOffset<F> {
         if e.is_likely_unshared() {
             return false;
         }
-        !self.cache.insert((e.obj().addr(), offset))
+        !with_room(&mut self.cache).insert((e.obj().addr(), offset))
     }
 
     pub fn apply(&mut self, e: &Expr, offset: u32) {

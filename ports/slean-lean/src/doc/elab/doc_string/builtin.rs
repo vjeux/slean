@@ -1009,7 +1009,7 @@ pub fn suggest_syntax_r(m: &mut DocM<'_>, code: TSyntax) -> R<LArray<Obj>> {
 
 /// `stx[i]`.
 fn at(stx: &Syntax, i: usize) -> Syntax {
-    ds::arg(stx, i)
+    crate::elab::port_util::arg(stx, i as u64)
 }
 
 /// The even-indexed arguments of a separated list's node (`getArgs.mapIdx Prod.mk |>.filterMap`).

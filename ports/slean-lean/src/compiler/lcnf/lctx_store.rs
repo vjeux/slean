@@ -477,7 +477,7 @@ pub(crate) fn run<T>(m: &mut CompilerM<'_>, f: impl FnOnce(&mut CompilerM<'_>) -
     }
     let maps = Maps::of_lean(&take_state_lctx(m));
     STORES.with(|s| {
-        s.borrow_mut().push(Store {
+        slean_base::mem::with_room(&mut *s.borrow_mut()).push(Store {
             cell,
             maps: Some(maps),
         })

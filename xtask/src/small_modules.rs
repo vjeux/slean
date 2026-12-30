@@ -302,7 +302,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         given("mathlib")?.unwrap_or_else(|| crate::oracle::work_dir(None).join("src/mathlib4"));
     if !mathlib.join(".lake/build/lib/lean/Mathlib.olean").is_file() {
         return Err(format!(
-            "{}: no Mathlib in `.olean` files (run `cargo xtask oracle mathlib-modules` once)",
+            "{}: no Mathlib in `.olean` files (run `cargo xtask oracle mathlib-modules --cycle` once)",
             mathlib.display()
         ));
     }
@@ -322,7 +322,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let older = given("older")?;
     if let Some(older) = &older {
         // spec 004 FR94
-        crate::alike::check(&[toolchain.join("bin/lean"), older.join("bin/lean")])?;
+        crate::alike::check_since(&toolchain.join("bin/lean"), &older.join("bin/lean"))?;
     }
     let copies = crate::terms_check::disk_that_tells(None).unwrap_or(scratch.clone());
     let copies = crate::terms_check::own_directory(&copies, "small-modules");

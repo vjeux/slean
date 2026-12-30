@@ -15,14 +15,14 @@ A thread may be on the lists of several files, and two files may have one list: 
 
 | here | in the code | as read |
 |---|---|---|
-| `Step.enter` | `engines/slean-rt-core/src/making.rs` `Makers::enter` | `eca0b261` |
+| `Step.enter` | `engines/slean-rt-core/src/making.rs` `Makers::enter` | `01b3a8cf` |
 | `Step.leave` | `engines/slean-rt-core/src/making.rs` `Makers::leave` | `be5cb98d` |
 | the same: once all is closed | `engines/slean-rt-core/src/making.rs` `is_done` | `c1f26797` |
 | `Step.make`: only by who's on the list | `engines/slean-rt-core/src/making.rs` `begins` | `6743447c` |
 | `Waited` | `engines/slean-rt-core/src/making.rs` `Makers::are_done` | `3306f874` |
 | the same: he has closed his own by then | `engines/slean-rt-core/src/making.rs` `closed_of` | `528d3aed` |
 | the same, for several files | `engines/slean-rt-core/src/making.rs` `closed_of_each` | `57365252` |
-| `Step.close`, before `Step.leave` | `engines/slean-rt-core/src/alloc.rs` `close` | `6306a702` |
+| `Step.close`, before `Step.leave` | `engines/slean-rt-core/src/alloc.rs` `close` | `fcc999dd` |
 
 What's taken for granted: each of the steps is one step for all threads (the list's lock, and the order that all of these atomic operations have, `SeqCst`): `first` is written with the list, and `last`
 after both, so whoever sees a number sees that it's on the list. What a file's objects refer to is the same file's. And a thread that waits is on no list, by an assertion in the code, and one that's on

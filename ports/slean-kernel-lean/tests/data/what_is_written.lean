@@ -265,6 +265,7 @@ theorem fine : True := trivial
 -- says: the value of 'minus' could not be loaded: a natural number literal holding a negative number))
 -- says: 'fine' does not depend on any axioms
 -- ends: well
+-- own file: cannot be stored in a pack: a name whose hash isn't that of its parts, or with a number below 0
 
 -- case: a number beside a term
 /-! The number that Lean keeps beside a term, and that it believes when it reads a module, says that the term has no
@@ -306,6 +307,7 @@ run_meta
     | .ok env => setEnv env
     | .error e => throwError e.toMessageData {}
 -- ends: well
+-- own file: cannot be stored in a pack: a term whose data isn't that of its parts, or with an index from 2^32 on or a number below 0
 
 -- case: other imports
 /-! The header says `Lean.Elab` where the source says `Lean`. -/

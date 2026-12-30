@@ -142,13 +142,14 @@ pub fn host_cc(getenv: &dyn Fn(&str) -> Option<String>) -> String {
     .to_string()
 }
 
-/// The program `name` in the first directory of `PATH` that has it.
+/// The program `name`, a file with this system's suffix for one, in the first directory of `PATH` that has it.
 pub(crate) fn on_path(
     name: &str,
     getenv: &dyn Fn(&str) -> Option<String>,
 ) -> Option<std::path::PathBuf> {
     let path = getenv("PATH")?;
-    let mut all = std::env::split_paths(&path).map(|d| d.join(name));
+    let file = format!("{name}{}", std::env::consts::EXE_SUFFIX);
+    let mut all = std::env::split_paths(&path).map(|d| d.join(&file));
     all.find(|p| executable(p))
 }
 
@@ -371,7 +372,7 @@ pub fn main() -> i32 {
                     command.stdout(std::process::Stdio::null());
                     command.stderr(std::process::Stdio::null());
                 }
-                match slean_base::thread::with_room(|| command.status()) {
+                match slean_base::starts::status(&mut command) {
                     // (`IO.Process.Child.wait`)
                     Ok(s) => match slean_base::exit_code::of(&s) as u32 {
                         0 => Ok(()),
@@ -386,7 +387,7 @@ pub fn main() -> i32 {
                 let told = exe_link::by_lld(&cc, &planned.args, &getenv)?;
                 let mut command = std::process::Command::new(&cc);
                 command.args(told).args(line).envs(env.iter().cloned());
-                let ran = || slean_base::thread::with_room(|| command.output()).ok();
+                let ran = || slean_base::starts::output(&mut command, None).ok();
                 let done = (!told.is_empty()).then(ran).flatten();
                 let Some(done) = done.filter(|done| done.status.success()) else {
                     return Ok(false);
@@ -418,13 +419,15 @@ pub fn main() -> i32 {
                 Ok(()) => 0,
                 Err(Stopped::Compiling(code)) => code,
                 // (a compiler that isn't there answers nothing, and that's what to say)
-                Err(Stopped::Why(why)) => match std::process::Command::new(&cc).output() {
-                    Err(e) => not_run(&cc, &root, &e),
-                    Ok(_) => {
-                        eprintln!("leanc: {why}");
-                        1
+                Err(Stopped::Why(why)) => {
+                    match slean_base::starts::output(&mut std::process::Command::new(&cc), None) {
+                        Err(e) => not_run(&cc, &root, &e),
+                        Ok(_) => {
+                            eprintln!("leanc: {why}");
+                            1
+                        }
                     }
-                },
+                }
             }
         }
     };
@@ -567,7 +570,9 @@ mod tests {
         let (with, without) = (dir.join("with"), dir.join("without"));
         std::fs::create_dir_all(&with).unwrap();
         std::fs::create_dir_all(&without).unwrap();
-        std::fs::write(with.join("clang"), "#!/bin/sh\n").unwrap();
+        // (what isn't a program is one that nobody may run, and on Windows one without its suffix)
+        let clang = format!("clang{}", std::env::consts::EXE_SUFFIX);
+        std::fs::write(with.join(&clang), "#!/bin/sh\n").unwrap();
         std::fs::write(without.join("clang"), "not a program").unwrap();
         #[cfg(unix)]
         {
@@ -575,7 +580,7 @@ mod tests {
             let mode = |p: &std::path::Path, m| {
                 std::fs::set_permissions(p, std::fs::Permissions::from_mode(m)).unwrap()
             };
-            mode(&with.join("clang"), 0o755);
+            mode(&with.join(&clang), 0o755);
             mode(&without.join("clang"), 0o644);
         }
         let path = |dirs: &[&std::path::Path]| {
@@ -596,7 +601,6 @@ mod tests {
             cc_of(&|v: &str| (v == "PATH").then(|| p_with.clone())),
             "clang"
         );
-        #[cfg(unix)]
         assert_eq!(
             cc_of(&|v: &str| (v == "PATH").then(|| p_without.clone())),
             "cc"
@@ -633,7 +637,8 @@ mod tests {
                 panic!("a run");
             };
             let at = args.iter().position(|a| a == "-c").unwrap();
-            let marches = args[..at].iter().filter(|a| a.starts_with("-m"));
+            // (Lean's own flags for Windows have `-mno-incremental-linker-compatible`)
+            let marches = args[..at].iter().filter(|a| a.starts_with("-march"));
             marches.cloned().collect()
         };
         let every = match std::env::consts::ARCH {

@@ -1,2 +1,7 @@
-before	1821c89d61f4308d4a96c66054b3dda06d5cc8e0
-ports/slean-lean/src/server/snapshot_rpc/proof_state.rs	-	4c42fa11bde6	meant: the file is gone, with all of the proof-state snapshots (spec 032), as on `main` since 3538598c27; what this version had otherwise in it was three names of Lean's own
+before	5ee70ecc7b4da2064cae5e6a0d3012c8f4541756
+ports/slean-lean/src/env/attributes.rs	rta_add_imported_lam_pap	5332d0814908	meant: Lean's function that gives the same whatever is imported is `imports_as` now (`main`'s e38e34ee6a, spec 017 FR59), under any number; this version's other functions keep its own
+ports/slean-lean/src/env/collect_axioms.rs	eae_mk_initial_pap	f61cf7099c67	meant: what stood there was Lean's function that gives the same whatever is imported, which `main`'s e38e34ee6a says itself (`imports_as`, `hands_on`: spec 017 FR59); this version's other functions keep its own numbers
+ports/slean-lean/src/env/module_data.rs	set_imported_ir_entries_in	4fdd580f7023	meant: `main`'s e38e34ee6a asks the waiting entries themselves whether they stay empty (spec 017 FR59): the same question
+ports/slean-lean/src/env/reducibility_attrs_startup.rs	rce_add_imported_pap	4136e19b7868	meant: what stood there was Lean's function that gives the same whatever is imported, which `main`'s e38e34ee6a says itself (`imports_as`, `hands_on`: spec 017 FR59); this version's other functions keep its own numbers
+ports/slean-lean/src/env/structure_startup.rs	se_add_imported_pap	c04994e9f69a	meant: what stood there was Lean's function that gives the same whatever is imported, which `main`'s e38e34ee6a says itself (`imports_as`, `hands_on`: spec 017 FR59); this version's other functions keep its own numbers
+ports/slean-lean/src/server/library_suggestions/symbol_frequency.rs	-	d139c4cb07da	meant: `addImportedFn := fun mapss _ => pure mapss` is `hands_on` (spec 017 FR59, `main`'s e38e34ee6a), so the modules' maps wait until somebody asks for them

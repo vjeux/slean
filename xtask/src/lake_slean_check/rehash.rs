@@ -1,9 +1,10 @@
-//! Step 135 (spec 017 FR50): a module's file that is another build's, under the hash of the one it
-//! replaces. `lake build` believes the record and replays what imports it, and `lake build --rehash` reads the file and builds
-//! that again, both as stock Lake.
+//! Step 135 (spec 017 FR50): a module's file that somebody has put another build's in the place of. With `.olean` files `lake build` believes the
+//! `.hash` file beside it and replays what imports the module, and `lake build --rehash` reads the file and builds
+//! that again, both as stock Lake. A `.slean` says itself what stands for the module, so each build sees that it's another. And one that was damaged is built
+//! again, by `--rehash` too.
 
 use super::{comparable, reference_lake, run_in, write};
-use slean_pack::{adapter, format::SectionKind, install, lake_traces, raw::Pack};
+use slean_pack::lake_traces;
 use std::path::Path;
 
 /// A workspace whose module `B` imports `A`, where `A.x` is `n`.
@@ -20,31 +21,13 @@ fn sources(ws: &Path, n: u32) -> Result<(), String> {
     Ok(())
 }
 
-/// The module pack at `other` with the hashes and Lake's records of the one at `own`, in the place of that one: a whole pack,
-/// whose content id is right.
+/// The module pack at `other` with Lake's records of the one at `own`, in the place of that one.
 fn stand_in(own: &Path, other: &Path) -> Result<(), String> {
     let at = |e: &dyn std::fmt::Display| format!("{}: {e}", own.display());
-    let of = |f: &Path| install::open(f).map_err(|e| at(&e));
-    let (as_own, as_other) = (of(own)?, of(other)?);
-    let hashes = |p| -> Result<Vec<u8>, String> {
-        let (bytes, _) = Pack::section(p, SectionKind::PartHashes).map_err(|e| at(&e))?;
-        Ok(bytes.to_vec())
-    };
-    let (its, others) = (hashes(&as_own)?, hashes(&as_other)?);
-    if adapter::part_hashes(&as_own) == adapter::part_hashes(&as_other) || its.len() != others.len()
-    {
-        return Err("the two builds' parts have the same hashes".into());
-    }
-    let mut bytes = std::fs::read(other).map_err(|e| at(&e))?;
-    let place = bytes.windows(others.len()).position(|w| w == others);
-    let place = place.ok_or("a pack without its hashes")?;
-    bytes[place..place + its.len()].copy_from_slice(&its);
     let records = lake_traces::read_pack(own).ok_or("a pack without Lake's records")?;
     std::fs::remove_file(own).map_err(|e| at(&e))?;
-    std::fs::write(own, slean_pack::write::sealed_again(bytes)).map_err(|e| at(&e))?;
-    of(own)?;
-    lake_traces::fill_pack(own, &records).map_err(|e| at(&e))?;
-    Ok(())
+    std::fs::copy(other, own).map_err(|e| at(&e))?;
+    lake_traces::fill_pack(own, &records).map_err(|e| at(&e))
 }
 
 /// What is wrong.
@@ -89,9 +72,12 @@ pub(super) fn wrong(
         ));
     }
     let mut wrong = Vec::new();
-    for (side, pack) in [("packs", "1"), ("no-packs", "0")] {
+    // (with `.slean` files the first build builds `B` again, too, and says what the second one of stock Lake says)
+    let sees_it = [&stock[1], &stock[2], &stock[2]];
+    let believes = [&stock[0], &stock[1], &stock[2]];
+    for (side, pack, stock) in [("packs", "1", sees_it), ("no-packs", "0", believes)] {
         let own = said_by(side, lake, &[sysroot, ("SLEAN_PACK", pack)])?;
-        for (i, (own, stock)) in own.iter().zip(&stock).enumerate() {
+        for (i, (own, stock)) in own.iter().zip(stock).enumerate() {
             if own != stock {
                 wrong.push(format!(
                     "SLEAN_PACK={pack}, build {}: slean {own:#?}\nstock Lake {stock:#?}",
@@ -99,6 +85,20 @@ pub(super) fn wrong(
                 ));
             }
         }
+    }
+    let ws = scratch.join("packs/one/w");
+    let file = ws.join(".lake/build/lib/lean/A.slean");
+    let at = |e: std::io::Error| format!("{}: {e}", file.display());
+    let mut bytes = std::fs::read(&file).map_err(at)?;
+    let whole = lake_traces::without_lake_records(bytes.clone()).len();
+    bytes[whole - 1] ^= 1;
+    std::fs::write(&file, bytes).map_err(at)?;
+    let o = run_in(&ws, lake, &["build", "--rehash"], &[sysroot])?;
+    if o.code != 0 || !o.out.contains("Built A ") || !slean_pack::install::is_whole(&file) {
+        wrong.push(format!(
+            "a damaged module with --rehash: {}{}",
+            o.out, o.err
+        ));
     }
     Ok(wrong)
 }

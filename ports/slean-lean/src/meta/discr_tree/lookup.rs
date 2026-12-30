@@ -110,7 +110,7 @@ fn is_star(k: &Key) -> bool {
 type Child<V> = Prod<Key, Trie<V>>;
 
 /// `findKey cs k`: the child under `k`; `cs` is in the order of `Key.lt`.
-fn find_key<'c, V: Value>(cs: &'c LArray<Child<V>>, k: &Key) -> Option<&'c Trie<V>> {
+pub(crate) fn find_key<'c, V: Value>(cs: &'c LArray<Child<V>>, k: &Key) -> Option<&'c Trie<V>> {
     crate::compiler_ir::bin_search_by(cs, k, |c| c.fst(), key_lt).map(|c| c.snd())
 }
 

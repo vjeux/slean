@@ -6,10 +6,11 @@
 
 use super::macro_rules::attributes;
 use super::macro_rules::match_alt_parts;
+use crate::core::rt::message::cat as msg;
 use crate::elab::macro_arg_util::command_quot;
+use crate::elab::port_util::unsupported;
 use crate::elab::quot::{Quot, arg, args, is_none, is_of_kind, matches_null, name, set_arg};
 use crate::elab::quotation::match_syntax::term_kind as term;
-use crate::elab::quotation::precheck::unsupported;
 use crate::elab::syntax::cmd_k as cmd;
 use crate::elab::syntax::{check_rule_kind, expand_no_kind_macro_rules_aux, opt_node};
 use crate::elab_decl::util::text as s;
@@ -33,10 +34,6 @@ lean_obj::import! {
     pap fn expander_pap(default: Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_elabElabRules___lam__2___boxed" / 5;
     /// `elabElabRules._lam_0` (this module's port below), as a closure.
     pap fn default_pap() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_elabElabRules___lam__0___boxed" / 1;
-}
-
-fn msg(parts: Vec<MessageData>) -> MessageData {
-    parts.into_iter().reduce(MessageData::compose).unwrap()
 }
 
 /// `throwError msg` at `CommandElabM`.

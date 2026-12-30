@@ -15,9 +15,9 @@ pub struct LiveGraph<'a> {
     pub replacements: &'a Replacements,
     /// How many references to pack-built objects it wrote ([`PACK_REF_HOOK`]).
     pub pack_refs: &'a std::cell::Cell<u64>,
-    /// The data of the module whose file is written, by its address: whoever hears of an object that a function goes
-    /// through hears of all that this holds, and not of itself (`slean_rt::observe::goes_through`). `None` for other files.
-    pub module: Option<usize>,
+    /// The data of the module whose file is written, by the addresses of what each official file has: whoever hears of an object that a function goes
+    /// through hears of all that these hold, and not of themselves (`slean_rt::observe::goes_through`). None for other files.
+    pub module: &'a [usize],
 }
 
 /// spec 017 FR54: the mark of a region word that refers to an object a pack's row builds (a
@@ -196,7 +196,7 @@ unsafe fn plain_node<'a>(
                 }
                 let scalars = std::slice::from_raw_parts((o as *const u8).add(start), size - start);
                 fields.map(|fields| Node::Ctor {
-                    tag,
+                    tag: slean_rt::object::own_tag(o),
                     fields,
                     scalars,
                 })
@@ -334,7 +334,7 @@ impl ObjGraph for LiveGraph<'_> {
         // compactor only reads it.
         unsafe {
             let tag = lean_ptr_tag(o);
-            if tag <= LeanMaxCtorTag && self.module.is_some_and(|module| module != id) {
+            if tag <= LeanMaxCtorTag && !self.module.is_empty() && !self.module.contains(&id) {
                 slean_rt::observe::goes_through(o);
             }
             if let Some(node) = plain_node(o, tag, |c| Some(self.child(c)))? {

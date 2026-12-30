@@ -14,7 +14,7 @@ use slean_rt_core::session::{self, Ended, Session};
 use slean_rt_core::stop::{Stop, run_apart};
 use slean_rt_core::{io, uv};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -861,8 +861,50 @@ fn a_run_that_shares_a_process_is_its_child_and_waits_for_no_signal() {
     );
 }
 
-/// A timer that fires in `ms` milliseconds: the task that ends then, with `then` to run at once.
+/// What's to run when a timer fires was attached to it, all of it, or not yet, or too late.
+const ATTACHES: u8 = 0;
+const IS_THERE: u8 = 1;
+const TOO_LATE: u8 = 2;
+
+thread_local! {
+    /// The calling thread attaches something now ([`timer`]).
+    static HERE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// A closure that runs `f`, for a timer to which others are attached besides: once all are there. It does nothing where the timer was faster than that.
+fn closure_of(f: fn(), state: &'static AtomicU8) -> *mut lean_object {
+    unsafe extern "C-unwind" fn run(
+        f: *mut lean_object,
+        state: *mut lean_object,
+        _: *mut lean_object,
+    ) -> *mut lean_object {
+        // SAFETY: the addresses of a `fn()` and of a static, boxed below.
+        let (f, state): (fn(), &AtomicU8) =
+            unsafe { std::mem::transmute((lean_unbox(f), lean_unbox(state))) };
+        if HERE.get() {
+            state.store(TOO_LATE, Ordering::Release);
+        }
+        while state.load(Ordering::Acquire) == ATTACHES {
+            std::thread::yield_now();
+        }
+        if state.load(Ordering::Acquire) == IS_THERE {
+            f();
+        }
+        lean_box(0)
+    }
+    // SAFETY: a closure with its first two arguments, scalars.
+    unsafe {
+        let c = lean_alloc_closure(run as *mut std::ffi::c_void, 3, 2);
+        lean_closure_set(c, 0, lean_box(f as usize));
+        lean_closure_set(c, 1, lean_box(std::ptr::from_ref(state).addr()));
+        c
+    }
+}
+
+/// A timer that fires in `ms` milliseconds: the task that ends then, with `then` to run at once there. Where it has fired before all of these are attached, as on a machine with much to do, the
+/// thread that attaches one would do it itself, for ever if it has no end: then none does anything, and there's another one, which takes twice as long.
 fn timer(ms: u64, then: &[fn()]) -> *mut lean_object {
+    let state: &'static AtomicU8 = Box::leak(Box::new(AtomicU8::new(ATTACHES)));
     // SAFETY: owned results; the promise and its timer are released, held by the loop until
     // it fires; the tasks of `then` are kept alive by the manager.
     unsafe {
@@ -878,13 +920,20 @@ fn timer(ms: u64, then: &[fn()]) -> *mut lean_object {
         lean_dec(t);
         let fired = slean_rt_core::task::lean_io_promise_result_opt(p);
         lean_dec(p);
+        HERE.set(true);
         for f in then {
             lean_inc(fired);
             let next = slean_rt_core::task::lean_io_map_task;
-            lean_dec(next(closure(*f), fired, lean_box(0), 1));
+            lean_dec(next(closure_of(*f, state), fired, lean_box(0), 1));
         }
-        fired
+        HERE.set(false);
+        let is = state.compare_exchange(ATTACHES, IS_THERE, Ordering::AcqRel, Ordering::Acquire);
+        if is.is_ok() {
+            return fired;
+        }
+        lean_dec(fired);
     }
+    timer(2 * ms, then)
 }
 
 /// spec 044 FR44: what a session's code does when a timer fires is done on no thread the others need: a

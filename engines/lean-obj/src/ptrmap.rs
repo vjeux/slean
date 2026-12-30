@@ -39,6 +39,15 @@ impl<K: Value, V> PtrMap<K, V> {
     }
 }
 
+impl<K: Value, V> slean_base::mem::Grows for PtrMap<K, V> {
+    fn is_full(&self) -> bool {
+        self.map.is_full()
+    }
+    fn grows(&mut self) {
+        self.map.grows();
+    }
+}
+
 impl<K: Value, V> Default for PtrMap<K, V> {
     fn default() -> Self {
         Self::new()

@@ -4,12 +4,10 @@
 use crate::fetch;
 use crate::hash::{self, H};
 use crate::olean_store::ir_same;
-use slean_base::modname;
 use slean_base::names::Name;
 use slean_base::part::Part;
 use slean_olean::equiv::{Equivalence, equivalent_with};
 use slean_olean::image::{self, Image};
-use slean_pack::format::{MADE_AT, SectionKind};
 use slean_pack::raw::{Pack, is_pack, is_package};
 use slean_pack::{adapter, c_text, ilean, lake_traces};
 use std::collections::{BTreeMap, BTreeSet};
@@ -233,11 +231,7 @@ impl Build {
             return Ok(None);
         };
         let mut bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
-        if is_pack(&bytes)
-            && let Some(number) = bytes.get_mut(MADE_AT..MADE_AT + 16)
-        {
-            number.copy_from_slice(slean_base::made::number());
-        }
+        slean_pack::raw::make_ours(&mut bytes);
         Ok(Some(bytes))
     }
 
@@ -349,7 +343,6 @@ fn each_file(
     wanted: &dyn Fn(&Name) -> bool,
     f: &mut dyn FnMut(&Name, Part, Vec<u8>),
 ) -> Result<(), String> {
-    let of_package = is_package(&bytes);
     let pack = Pack::of_bytes(bytes).map_err(|e| e.to_string())?;
     let names = adapter::module_names(&pack).map_err(|e| e.to_string())?;
     adapter::for_each_module_file(&pack, |info, b| {
@@ -361,30 +354,13 @@ fn each_file(
         Ok(())
     })
     .map_err(|e| e.to_string())?;
-    // (a module's own pack has one `.ilean`, a package's or the toolchain's has each by its path: `p/lib/lean/A/B.ilean`,
-    // `A/B.ilean`)
-    if let Ok((b, _)) = pack.section(SectionKind::Ilean)
-        && let Some(section) = ilean::open(b)
-    {
-        for key in section.keys() {
-            let module = match Part::split(key) {
-                _ if !of_package => names.first().cloned(),
-                Some((path, _)) => {
-                    let of_lib = path.split_once("/lib/lean/").map_or(path, |(_, m)| m);
-                    modname::of_path(Path::new(of_lib))
-                }
-                None => None,
-            };
-            if let Some(module) = module.filter(|m| wanted(m))
-                && let Some(b) = section.get(key)
-            {
-                f(&module, Part::Ilean, b);
-            }
+    let pack = std::sync::Arc::new(pack);
+    for (row, module) in (0..).zip(&names).filter(|(_, module)| wanted(module)) {
+        if let Some(b) = ilean::of_row(&pack, row) {
+            f(module, Part::Ilean, b);
         }
     }
-    if let Ok((b, _)) = pack.section(SectionKind::CText)
-        && let (Some(c), [module]) = (c_text::decode(b), &names[..])
-    {
+    if let (Some(c), [module]) = (c_text::in_pack(&pack), &names[..]) {
         f(module, Part::C, c);
     }
     Ok(())
@@ -451,6 +427,7 @@ fn equivalent_but_for(e: &Equivalence) -> String {
         few("another proof of", &e.proofs_differ),
         few("another statement of", &e.auxiliaries_differ),
         few("fewer axioms of", &e.fewer_axioms),
+        few("nothing of what it hasn't,", &e.not_declared),
         few("other made-up names in", &e.uniq_renamed),
         few("another order in", &e.reordered),
     ]
@@ -467,8 +444,8 @@ fn equivalent_but_for(e: &Equivalence) -> String {
 mod tests {
     use super::*;
     use slean_base::{name, names::NameLit};
-    use slean_pack::cdn::install::{PACK_FILE, with_lake_files};
-    use slean_pack::merge;
+    use slean_pack::cdn;
+    use slean_pack::cdn::install::PACK_FILE;
 
     /// A directory of its own for `test`, empty.
     fn scratch(test: &str) -> PathBuf {
@@ -550,7 +527,7 @@ mod tests {
         let pack = |module: &str, name: NameLit, text: &str| {
             let olean = stock.join("lib/lean").join(module);
             let image = Image::open_module(&olean).unwrap();
-            let ilean = ilean::module_section(&name.into(), text.as_bytes());
+            let ilean = ilean::section(text.as_bytes());
             adapter::module_pack(&name.into(), &image, None, vec![ilean]).unwrap()
         };
         let one = pack("Init/Data/Ord.olean", name!("A"), "{}");
@@ -575,7 +552,8 @@ mod tests {
         }
         let read = |name: &str| std::fs::read(file(name)).unwrap();
         let mut made = read("another maker");
-        made[MADE_AT] ^= 1;
+        let number = slean_pack::raw::MADE_AT;
+        made[number] ^= 1;
         std::fs::write(file("another maker"), made).unwrap();
         for same in ["later", "another maker"] {
             assert!(read(same) != read("one"));
@@ -592,9 +570,9 @@ mod tests {
         // (a module of more parts than one has its `.ilean` too, and the packages' modules have theirs)
         for (name, text) in [("its", "{}"), ("no more its", "{\"a\":1}")] {
             let own = pack("Init/Data/Ord.olean", name!("A.B"), text);
-            let of_package = merge::package(&[&Pack::of_bytes(own.clone()).unwrap()]).unwrap();
+            let its = Pack::of_bytes(own.clone()).unwrap();
             let ileans = [("p/lib/lean/A/B.ilean".to_string(), text.as_bytes().to_vec())];
-            let of_package = with_lake_files(&of_package, ileans).unwrap();
+            let of_package = cdn::object::make([("p", &its)], ileans).unwrap();
             workspace(
                 &at(name),
                 &[

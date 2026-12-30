@@ -1,0 +1,97 @@
+Modules of one build that import the same syntax, so that slean makes each parser of it once for all of them (spec 012 FR8). Every one must parse, and refuse, as with a parser made
+by its own import: also where a module's initializer puts another parser under one of Lean's names for them (`num`), or adds one of its own; where the constant of a parser reads what
+an initializer set, or names another parser's constant; where the description is another one in one of two packages' modules of one name; and where parsers print and are printed.
+(Red with a parser taken by its constant alone: the files that import `Swap` take a number where official Lean wants a text.)
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Uses"]
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+
+[[lean_lib]]
+name = "Uses"
+globs = ["Uses.+"]
+--! file Adv/Syn.lean
+import Lean
+open Lean Parser Elab Command
+declare_syntax_cat thing
+syntax (name := sayNum) "say " num : command
+syntax (name := sayMany) "say_many " sepBy(num, ", ") (" as " ident)? : command
+syntax "thing! " term:max : thing
+syntax (name := things) "things! " "[" thing,* "]" : term
+syntax:65 (name := plusPlus) term:65 " ⊹ " term:66 : term
+/-- A parser that's a constant of its own, and one whose description names it. -/
+syntax inner := "inner! " num
+syntax (name := outer) "outer! " inner : command
+@[command_elab sayNum] def elabSay : CommandElab := fun s => logInfo m!"said {s[1].getKind}: {s}"
+@[command_elab sayMany] def elabMany : CommandElab := fun s => logInfo m!"said {s[1].getSepArgs.size}, {s[2].getNumArgs}: {s}"
+@[command_elab outer] def elabOuter : CommandElab := fun s => logInfo m!"outer {s[1][1].getKind}: {s}"
+macro_rules
+  | `(things! [$[thing! $ts:term],*]) => `([$ts,*])
+  | `($a ⊹ $b) => `($a + $b + 1)
+--! file Adv/Word.lean
+import Lean
+initialize word : String ← return "wo" ++ "rd "
+--! file Adv/Set.lean
+import Adv.Word
+open Lean Parser
+/-- A description that reads what an initializer set. -/
+@[command_parser] def readsWord : ParserDescr :=
+  ParserDescr.node `readsWord 1022 (ParserDescr.binary `andthen (ParserDescr.symbol word) (ParserDescr.const `ident))
+@[command_elab readsWord] def elabWord : Elab.Command.CommandElab := fun s => logInfo m!"a word: {s[1].getId}"
+--! file Adv/Swap.lean
+import Lean
+open Lean Parser
+initialize parserAliasesRef.modify fun m => match m.find? `str with
+  | some v => m.insert `num v
+  | none => m
+--! file Adv/Another.lean
+import Lean
+open Lean Parser
+def another : Parser := strLit
+@[combinator_formatter another] def another.formatter := strLit.formatter
+@[combinator_parenthesizer another] def another.parenthesizer := strLit.parenthesizer
+initialize register_parser_alias another
+--! file Adv/UsesAnother.lean
+import Adv.Another
+open Lean Parser Elab Command
+syntax (name := sayAnother) "say_another " another : command
+@[command_elab sayAnother] def elabAnother : CommandElab := fun s => logInfo m!"another {s[1].getKind}: {s}"
+--! files 12 Uses/A#.lean
+import Adv.Syn
+say 1
+say_many 1, 2, # as x
+outer! inner! #
+example : things! [thing! 1, thing! (2 + #)] = [1, 2 + #] := rfl
+example : 1 ⊹ 2 ⊹ 3 = 8 := rfl
+--! files 8 Uses/B#.lean
+import Adv.Syn
+import Adv.Set
+import Adv.UsesAnother
+say #
+word abc
+say_another "x#"
+example : 1 ⊹ 2 = 4 := rfl
+--! files 6 Uses/C#.lean
+import Adv.Swap
+import Adv.Syn
+say "x#"
+say_many "a", "b"
+outer! inner! "#"
+example : 1 ⊹ 2 = 4 := rfl
+--! file Uses/Wrong.lean
+import Adv.Syn
+open Lean
+/-- What the parser of `command` says of a text. -/
+def said (s : String) : Elab.Command.CommandElabM String := return match Parser.runParserCategory (← getEnv) `command s with
+  | .ok s => s!"{s.getKind}"
+  | .error e => e
+run_cmd do for s in ["say \"x\"", "say x", "say_many 1 2", "say_many", "outer! 1", "outer! inner! 1"] do logInfo (← said s)
+--! step the syntax is another
+--! edit Adv/Syn.lean: "say " num : command ==> "say " (num <|> str) : command
+--! step a category with one more
+--! edit Adv/Syn.lean: syntax "thing! " term:max : thing ==> syntax "thing! " term:max (" of " num)? : thing
+--! edit Adv/Syn.lean: | `(things! [$[thing! $ts:term],*]) ==> | `(things! [$[thing! $ts:term $[of $_]?],*])

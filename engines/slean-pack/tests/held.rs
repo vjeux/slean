@@ -7,7 +7,7 @@ use slean_olean::image::{Image, Part};
 use slean_olean::writer::{Child, Compactor, Node, ObjGraph};
 use slean_pack::cdn::install::PACK_FILE;
 use slean_pack::raw::Pack;
-use slean_pack::{adapter, held, install, lake_traces, merge, records};
+use slean_pack::{adapter, held, install, lake_traces, merge};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -50,11 +50,9 @@ fn module_pack(module: impl Into<Name>, version: u8) -> Vec<u8> {
             2,
         )
         .unwrap();
-    let part = Part::from_vec(PathBuf::from("M.olean"), bytes.clone());
+    let part = Part::from_vec(PathBuf::from("M.olean"), bytes);
     let img = Image::from_parts(vec![part.unwrap()]).unwrap();
-    let hashes = records::part_hashes_record(&[(slean_base::part::Part::Olean, bytes)]);
-    let hashes = adapter::part_hashes_section(hashes);
-    adapter::module_pack(&module.into(), &img, None, vec![hashes]).unwrap()
+    adapter::module_pack(&module.into(), &img, None, Vec::new()).unwrap()
 }
 
 /// Where the package `pkg` has its modules, in a new directory.
@@ -462,7 +460,8 @@ fn the_last_written_of_a_module_s_files_is_the_module() {
 /// `raw`, as if a slean with another number had made it (spec 017 FR73).
 fn as_another(raw: &[u8]) -> Vec<u8> {
     let mut b = raw.to_vec();
-    b[slean_pack::format::MADE_AT] ^= 1;
+    let at = slean_pack::raw::MADE_AT;
+    b[at] ^= 1;
     b
 }
 
@@ -923,11 +922,17 @@ fn a_module_s_row_is_of_the_very_pack() {
         let raw = merge::package(&order.map(|i: usize| &own[i])).unwrap();
         Pack::of_bytes(raw).unwrap()
     });
-    assert_eq!([&a, &b].map(|m| row_of(&one, m)), [Some(0), Some(1)]);
-    assert_eq!([&a, &b].map(|m| row_of(&other, m)), [Some(1), Some(0)]);
+    assert_eq!(
+        [&a, &b].map(|m| row_of(&one, m).unwrap()),
+        [Some(0), Some(1)]
+    );
+    assert_eq!(
+        [&a, &b].map(|m| row_of(&other, m).unwrap()),
+        [Some(1), Some(0)]
+    );
     for at in [None, Some(0), Some(1), Some(9)] {
         assert_eq!(
-            [&a, &b, &c].map(|m| row_at(&other, m, at)),
+            [&a, &b, &c].map(|m| row_at(&other, m, at).unwrap()),
             [Some(1), Some(0), None],
             "{at:?}"
         );

@@ -161,29 +161,6 @@ pub fn insert_pattern(inst: BEq<Obj>, d: DiscrTree<Obj>, p: Pattern, v: Obj) -> 
     crate::meta::discr_tree::basic::exports::insert_key_value(inst, d, keys, v)
 }
 
-/// `findKey? cs k`: `Array.binSearch` by `Key.lt` (the children are sorted).
-fn find_key<'a>(cs: &'a LArray<Prod<Key, Trie<Obj>>>, k: &Key) -> Option<&'a Prod<Key, Trie<Obj>>> {
-    if cs.is_empty() {
-        return None;
-    }
-    let (mut lo, mut hi) = (0usize, cs.len() - 1);
-    while lo <= hi {
-        let m = (lo + hi) / 2;
-        let a = cs.get(m)?;
-        if crate::meta::discr_tree::basic::key_lt(a.fst(), k) {
-            lo = m + 1;
-        } else if crate::meta::discr_tree::basic::key_lt(k, a.fst()) {
-            if m == 0 {
-                return None;
-            }
-            hi = m - 1;
-        } else {
-            return Some(a);
-        }
-    }
-    None
-}
-
 /// `getKey e`: the key of `e`'s head, looking through annotations.
 fn get_key(e: &Expr) -> Key {
     let mut f = e;
@@ -283,11 +260,11 @@ fn get_match_loop(
     if matches!(first.fst().view(), KeyView::Star) {
         result = get_match_loop(mctx, todo.clone(), first.snd(), result);
     }
-    match find_key(cs, &get_key(&e)) {
+    match crate::meta::discr_tree::lookup::find_key(cs, &get_key(&e)) {
         None => result,
         Some(c) => {
             push_args_todo(&mut todo, &e);
-            get_match_loop(mctx, todo, c.snd(), result)
+            get_match_loop(mctx, todo, c, result)
         }
     }
 }

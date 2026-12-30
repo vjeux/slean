@@ -123,10 +123,7 @@ fn base_get(env: &LeanEnvironment) -> &KernelEnvironment {
 /// Whether `n` is an imported constant of the current scope (`map₁` of its constant map): an
 /// imported constant cannot change while a file elaborates, so its reads are not recorded.
 pub(crate) fn imported(env: &LeanEnvironment, n: &Name) -> bool {
-    base_get(env)
-        .constants_unrecorded()
-        .imported_get(n)
-        .is_some()
+    base_get(env).constants_unrecorded().imports(n)
 }
 
 /// Records a read of the constant `n`'s `part` when the file may have added it. Whoever finds it on his own branch doesn't depend on what others made on theirs:
@@ -147,7 +144,7 @@ fn record_local(env: &LeanEnvironment, n: &Name, part: ConstPart, skip_realize: 
 /// [`record_local`]).
 fn record_kernel(kenv: &KernelEnvironment, n: &Name, part: ConstPart) {
     slean_base::step::spoils("a constant of the kernel's");
-    if slean_record::active() && kenv.constants_unrecorded().imported_get(n).is_none() {
+    if slean_record::active() && !kenv.constants_unrecorded().imports(n) {
         slean_record::record_local(keyed::name_fp(n), part);
     }
 }
@@ -655,25 +652,23 @@ pub fn get_module_entries(
     m: &Nat,
     level: OLeanLevel,
 ) -> LArray<Obj> {
-    asked_for_table(ext, env, m);
-    module_entries_for_names(inst, ext, env, m, level)
+    // spec 017 FR59: a pack-held module's entries of an extension read only through here, built
+    // when first read.
+    crate::env::pack_read::built(asked_module_entries(inst, ext, env, m, level))
 }
-/// [`get_module_entries`] for a lookup of names that the module `m` has: which it has an answer for or not, no new one
-/// changes that.
-pub fn module_entries_for_names(
+/// spec 017 FR59: [`get_module_entries`] as imported, for who looks for one entry of them (`pack_read::named_entry`, `first_entry`): those that wait do so still.
+pub fn asked_module_entries(
     inst: Inhabited<Obj>,
     ext: &PersistentEnvExtension<Obj, Obj, Obj>,
     env: &LeanEnvironment,
     m: &Nat,
     level: OLeanLevel,
 ) -> LArray<Obj> {
-    let entries = imported_module_entries(inst, ext, env, m, level);
-    // spec 017 FR59: a pack-held module's entries of an extension read only through here, built
-    // when first read.
-    crate::env::pack_read::built(entries)
+    asked_for_table(ext, env, m);
+    imported_module_entries(inst, ext, env, m, level)
 }
-/// spec 017 FR59: [`get_module_entries`]'s entries as imported: a pack-held module's deferred marker
-/// left as it is, for a lookup of one name (`pack_read::module_entry`).
+/// spec 017 FR59: [`asked_module_entries`] for a lookup of a name that the module `m` has (`pack_read::module_entry`, `has_name`). Which name it has an answer for or not, no new one changes that: so
+/// nothing is noted of the table.
 pub fn imported_module_entries(
     inst: Inhabited<Obj>,
     ext: &PersistentEnvExtension<Obj, Obj, Obj>,
@@ -706,15 +701,6 @@ pub fn get_module_ir_entries(
     m: &Nat,
 ) -> LArray<Obj> {
     asked_for_table(ext, env, m);
-    module_ir_entries_for_names(inst, ext, env, m)
-}
-/// [`get_module_ir_entries`] as [`module_entries_for_names`].
-pub fn module_ir_entries_for_names(
-    inst: Inhabited<Obj>,
-    ext: &PersistentEnvExtension<Obj, Obj, Obj>,
-    env: &LeanEnvironment,
-    m: &Nat,
-) -> LArray<Obj> {
     let entries = imported_module_ir_entries(inst, ext, env, m);
     // spec 017 FR59: a pack-held module's IR declarations, built when first read.
     crate::env::pack_read::built(entries)
@@ -787,13 +773,15 @@ pub fn persistent_get_state(
     async_decl: Name,
 ) -> Obj {
     given_state(ext);
-    persistent_state_ref(
+    let whole = persistent_whole_state(
         || inst.default().clone(),
         ext,
         &env,
         async_mode,
         &async_decl,
-    )
+    );
+    crate::env::pack_read::build_what_it_made(whole.as_obj());
+    whole.state().clone()
 }
 /// `PersistentEnvExtension.getState` on a borrowed environment, the `Inhabited` default built only
 /// where the original needs it (its panic paths): no allocation and no reference-count traffic
@@ -805,6 +793,20 @@ pub(crate) fn persistent_state_ref(
     async_mode: &AsyncMode,
     async_decl: &Name,
 ) -> Obj {
+    persistent_whole_state(default, ext, env, async_mode, async_decl)
+        .state()
+        .clone()
+}
+
+/// The state that `EnvExtension.getState` gives of the persistent extension `ext`, its imported entries and what it has made of them: what
+/// waits there does so still ([`build_what_it_made`](crate::env::pack_read::build_what_it_made)).
+pub(crate) fn persistent_whole_state(
+    default: impl FnOnce() -> Obj,
+    ext: &PersistentEnvExtension<Obj, Obj, Obj>,
+    env: &LeanEnvironment,
+    async_mode: &AsyncMode,
+    async_decl: &Name,
+) -> PersistentEnvExtensionState<Obj, Obj> {
     let e = EnvExtension::<Obj>::cast_ref(ext.to_env_extension().as_obj());
     record_state_read(e, env, (async_mode, async_decl), false);
     let s = match get_state_port(e, env, async_mode, async_decl) {
@@ -821,9 +823,7 @@ pub(crate) fn persistent_state_ref(
             state_panic(&pinst, e, env)
         }
     };
-    PersistentEnvExtensionState::<Obj, Obj>::cast_ref(&s)
-        .state()
-        .clone()
+    PersistentEnvExtensionState::from_obj(s)
 }
 
 // ----- Constants -----
@@ -850,6 +850,23 @@ pub fn find_q(env: LeanEnvironment, n: Name, skip_realize: bool) -> LOption<Cons
 pub fn find(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option<ConstantInfo> {
     record_local(env, n, ConstPart::Body, skip_realize);
     find_info(env, n, skip_realize)
+}
+/// Which of the constants `names` the type of `env`'s constant `n` is, `Some(None)` where it's none of these; `None`, there's no such constant. As [`find_q`] finds it: but of an imported one its file says so, and
+/// nothing is made for that. (An import asks it of each parser, macro and elaborator that a module declares, before it evaluates that.)
+pub(crate) fn type_among(
+    env: &LeanEnvironment,
+    n: &Name,
+    names: &[&Name],
+) -> Option<Option<usize>> {
+    let imported = base_get(env).constants_unrecorded().imported_obj();
+    if let Some(its) = crate::env::pack_read::by_name::type_in_file(imported, n, names) {
+        // (whoever asks the imports for the constant notes the same)
+        asked::name(n);
+        return Some(its);
+    }
+    let info = find(env, n, false)?;
+    let is = |name: &&Name| crate::data::vocab::declaration::type_is(&info, name);
+    Some(names.iter().position(is))
 }
 fn find_info(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option<ConstantInfo> {
     if let Some(c) = map1_find_memo(env, n) {
@@ -1798,7 +1815,10 @@ pub(crate) fn note_names_taken(env: &LeanEnvironment, taken: Vec<slean_olean_abi
 /// `importedExtraConsts` instead).
 pub fn const2_mod_idx(env: LeanEnvironment) -> HashMap<Name, Nat> {
     asked::everything("the modules of all names");
-    env.checked().get().const2_mod_idx().clone()
+    let map = env.checked().get().const2_mod_idx().clone();
+    // (Lean's code gets it, which nobody hears of when it reads how many it has)
+    lean_obj::later::made(map.as_obj());
+    map
 }
 
 /// `Environment.hasExposedBody env n`: a body visible in the public scope.
@@ -2838,13 +2858,13 @@ pub(crate) fn extension_index(ext: &PersistentEnvExtension<Obj, Obj, Obj>) -> Op
 pub fn name_number(n: &Name) -> u64 {
     type Numbered = slean_base::hash::table::FxHashMap<slean_base::names::Name, u64>;
     static NUMBERED: crate::sync::RwLock<Option<Numbered>> = crate::sync::RwLock::new(None);
-    let name = lean_types::names::kept(n);
+    let name = slean_base::mem::for_the_process(|| lean_types::names::kept(n));
     let find = |numbered: &Option<Numbered>| numbered.as_ref()?.get(&name).copied();
     if let Some(k) = find(&NUMBERED.read().unwrap_or_else(|e| e.into_inner())) {
         return k;
     }
     let mut numbered = NUMBERED.write().unwrap_or_else(|e| e.into_inner());
-    let numbered = numbered.get_or_insert_default();
+    let numbered = slean_base::mem::with_room(numbered.get_or_insert_default());
     let next = numbered.len() as u64 + 1;
     *numbered.entry(name).or_insert(next)
 }
@@ -3426,6 +3446,7 @@ pub fn register_persistent_env_extension_unsafe(
     // even when multi-threaded (spec 010 FR53: a session's registry was copied whole, then marked
     // element by element, at each of its modules' registrations)
     p_exts.modify(|p_exts| p_exts.push(p_ext.clone()));
+    crate::env::pack_read::registered(&p_ext);
     Ok(p_ext)
 }
 
@@ -3525,6 +3546,9 @@ pub fn rpeu_replay_lam(replay: Obj, old: Obj, new: Obj, consts: Obj, s: Obj) -> 
         PersistentEnvExtensionState, PersistentEnvExtensionStateApi,
     };
     type St = PersistentEnvExtensionState<Obj, Obj>;
+    for given in [&old, &new, &s] {
+        crate::env::pack_read::build_what_it_made_for(&replay, given);
+    }
     let s = St::from_obj(s);
     let new_state = Closure::from_obj(replay).into_apply4(
         St::cast_ref(&old).state().clone(),
@@ -3714,18 +3738,13 @@ pub fn eval_const_check(
     const_name: Name,
 ) -> Obj {
     use lean_types::init::prelude::ExceptApi;
-    use lean_types::lean::expr::ExprView;
-    let found = find_q(env.clone(), const_name.clone(), false);
-    let Some(info) = found.get() else {
-        let msg = format!("Unknown constant `{}`", const_name);
-        return StrExcept::error(lean_obj::LString::new(&msg)).into_obj();
-    };
-    let ty = crate::data::vocab::declaration::ci_type(info);
-    match ty.view() {
-        ExprView::Const { decl_name, .. } if *decl_name == type_name => {
-            eval_const(&env, opts, &const_name, true).into_obj()
+    match type_among(&env, &const_name, &[&type_name]) {
+        Some(Some(_)) => eval_const(&env, opts, &const_name, true).into_obj(),
+        Some(None) => throw_unexpected_type(type_name, const_name),
+        None => {
+            let msg = format!("Unknown constant `{}`", const_name);
+            StrExcept::error(lean_obj::LString::new(&msg)).into_obj()
         }
-        _ => throw_unexpected_type(type_name, const_name),
     }
 }
 
@@ -3879,6 +3898,7 @@ pub fn pea_lam_0(add: Obj, b: Obj, s: Obj) -> Obj {
     use lean_types::lean::environment::{
         PersistentEnvExtensionState, PersistentEnvExtensionStateApi,
     };
+    crate::env::pack_read::build_what_it_made_for(&add, &s);
     let s = PersistentEnvExtensionState::<Obj, Obj>::from_obj(s);
     let st = Closure::from_obj(add).into_apply2(s.state().clone(), b);
     s.with_state(st).into_obj()
@@ -3890,6 +3910,7 @@ pub fn pems_lam_0(f: Obj, s: Obj) -> Obj {
     use lean_types::lean::environment::{
         PersistentEnvExtensionState, PersistentEnvExtensionStateApi,
     };
+    crate::env::pack_read::build_what_it_made_for(&f, &s);
     let s = PersistentEnvExtensionState::<Obj, Obj>::from_obj(s);
     let st = Closure::from_obj(f).into_apply1(s.state().clone());
     s.with_state(st).into_obj()
@@ -6158,9 +6179,16 @@ pub fn replay_kernel_port(
                     crate::env::extra_mod_uses::asks_who_noted(uses, &s_old, &s_new);
                 }
             }
-            let f = Closure::cast_ref(replay).apply3(s_old, s_new, names.clone().into_obj());
+            // (a program can have put one of its own there)
+            let is_leans = lean_obj::states::runs_leans(replay);
+            let given = |s: Obj| if is_leans { with_entries_built(s) } else { s };
+            let f = Closure::cast_ref(replay).apply3(
+                given(s_old),
+                given(s_new),
+                names.clone().into_obj(),
+            );
             let exts2 = modify_state_impl_port(e, kenv.extensions().clone(), |s| {
-                Closure::from_obj(f).into_apply1(s)
+                Closure::from_obj(f).into_apply1(given(s))
             });
             kenv = kenv.with_extensions(exts2);
         }
@@ -6502,12 +6530,6 @@ pub fn modify_state_impl_port<S: Value>(
 // imported entry in it: those an import left to be built when read are built first. slean's own
 // functions call the functions they wrap, and read such entries through `pack_read`.
 
-/// Whether an import may have left entries of the extension `ext` to be built when read.
-fn defers_entries(ext: &EnvExtension<Obj>) -> bool {
-    let idx = ext.idx().to_u64().and_then(|i| usize::try_from(i).ok());
-    idx.is_some_and(crate::env::pack_read::defers_entries_of)
-}
-
 /// The tables that Lean registers itself, as they were before any program ran in a process that writes down what its
 /// runs ask (spec 043 FR34). A program can have a copy of one with another name or another function, and an
 /// initializer can put such a copy into the list of extensions: what it is goes by its index.
@@ -6670,10 +6692,9 @@ pub(crate) fn given_whole(ext: &EnvExtension<Obj>) {
     }
 }
 
-/// The state `s` of an extension that [`defers_entries`], its imported entries built.
+/// The state `s` of an extension, its imported entries built where it has any.
 fn with_entries_built(s: Obj) -> Obj {
-    let state = PersistentEnvExtensionState::<Obj, Obj>::cast_ref(&s);
-    crate::env::pack_read::build_each(state.imported_entries().iter());
+    crate::env::pack_read::build_in_state(&s);
     s
 }
 
@@ -6697,11 +6718,7 @@ pub fn get_state_unsafe_export(
 ) -> Obj {
     let s = get_state_unsafe(inst, ext, env, async_mode, async_decl);
     given_whole(ext);
-    if defers_entries(ext) {
-        with_entries_built(s)
-    } else {
-        s
-    }
+    with_entries_built(s)
 }
 
 /// `EnvExtension.getStateImpl` for Lean code that names it ([`get_state_impl_port`]): no function of
@@ -6733,12 +6750,7 @@ pub fn env_ext_modify_state_export(
     async_decl: Name,
 ) -> LeanEnvironment {
     given_whole(&ext);
-    let f = if defers_entries(&ext) {
-        on_built_entries(f)
-    } else {
-        f
-    };
-    env_ext_modify_state(ext, env, f, async_mode, async_decl)
+    env_ext_modify_state(ext, env, on_built_entries(f), async_mode, async_decl)
 }
 
 /// `dyn.get? AsyncConsts |>.getD default` (Lean source: src/Init/Dynamic.lean's `Dynamic.get?Impl`):
@@ -6975,7 +6987,9 @@ pub fn display_stats(
             AsyncMode::cast_ref(&mode),
             Name::anonymous(),
         );
-        let fmt = lean_obj::closure::Closure::cast_ref(&field(descr, 5)).apply1(field(&s, 1));
+        let stats = field(descr, 5);
+        crate::env::pack_read::build_what_it_made_for(&stats, &s);
+        let fmt = lean_obj::closure::Closure::cast_ref(&stats).apply1(field(&s, 1));
         let fmt = Format::from_obj(fmt);
         if !matches!(fmt.view(), FormatView::Nil) {
             let nested = Format::nest(lean_obj::Int::from_i64(2), fmt);

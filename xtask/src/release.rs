@@ -483,21 +483,14 @@ pub fn parse_bootstrapper_name(name: &str) -> Option<Platform> {
     (bootstrapper_name(p) == name).then_some(p)
 }
 
-/// spec 035 FR8, spec 017 FR52 (DEC-9's decision 2): the bootstrapper leaves the installed
-/// toolchain's Lean core pack (`lib/lean/core.slean`, compact in the archive) raw, so that its
-/// first `lean` unpacks nothing. Checked by the pack's encoding, then by a `lean` on `import Lean`
-/// that leaves the pack as it is. The verify step's note ("" for a toolchain with no core pack).
-fn bootstrapped_core_is_raw(installed: &Path, cache_home: &Path) -> Result<String, String> {
+/// spec 035 FR8: `import Lean` by the toolchain that the bootstrapper installed at `installed`, and that it leaves the library's one file, `lib/lean/core.slean`, as it
+/// is: that's read as it came. The verify step's note ("" for a toolchain that has no such file).
+fn bootstrapped_core_is_read(installed: &Path, cache_home: &Path) -> Result<String, String> {
     let core = installed.join("lib/lean").join(slean_pack::install::CORE);
     if !core.is_file() {
         return Ok(String::new());
     }
     let s = core.display();
-    if slean_pack::install::is_compact_file(&core).map_err(|e| format!("{s}: {e}"))? {
-        return Err(format!(
-            "{s}: the bootstrapper left the Lean core pack compact (spec 017 FR52)"
-        ));
-    }
     let stamp = |p: &Path| {
         std::fs::metadata(p)
             .and_then(|m| Ok((m.len(), m.modified()?)))
@@ -528,14 +521,10 @@ fn bootstrapped_core_is_raw(installed: &Path, cache_home: &Path) -> Result<Strin
     }
     if stamp(&core) != before {
         return Err(format!(
-            "`lean` on `import Lean` after the bootstrapper rewrote {s}: it was not left raw (spec \
-             017 FR52)"
+            "`lean` on `import Lean` after the bootstrapper changed {s} (spec 035 FR8)"
         ));
     }
-    Ok(format!(
-        "; it unpacked the Lean core pack ({} MB raw), and `import Lean` then took {secs:.1} s",
-        before.map_or(0, |(n, _)| n) / 1_000_000
-    ))
+    Ok(format!("; `import Lean` then took {secs:.1} s"))
 }
 
 pub fn parse_archive_name(name: &str) -> Option<(Tag, Platform)> {
@@ -1008,8 +997,7 @@ fn build(args: &Args) -> Result<(), String> {
     // and `.ilean`.
     let n = core_from_source(&toolchain.join("lib/lean"), &stage.join("lib/lean"))?;
     eprintln!("release: Lean's core, {n} modules built from its sources by slean");
-    // spec 035 FR8, spec 017 FR52, FR53 (DEC-9's decision 2): the Lean core as one package pack,
-    // `lib/lean/core.slean`, compact in the archive and made raw where it is first read: no module
+    // spec 035 FR8, spec 017 DEC-15: the Lean core as one file, `lib/lean/core.slean`, read as it is: no module
     // file in lib/lean.
     let c = core_pack(
         &stage,
@@ -1027,17 +1015,15 @@ fn build(args: &Args) -> Result<(), String> {
         );
     }
     eprintln!(
-        "release: Lean core: {} modules ({} MB of module files) in {} ({} MB raw, {} MB compact)",
+        "release: Lean core: {} modules ({} MB of module files) in {} ({} MB)",
         c.modules,
         c.files / 1_000_000,
         slean_pack::install::CORE,
-        c.raw / 1_000_000,
-        c.compact / 1_000_000
+        c.bytes / 1_000_000
     );
     let core = serde_json::json!({
         "modules": c.modules,
-        "raw": c.raw,
-        "compact": c.compact,
+        "bytes": c.bytes,
     });
     let short = stamp["commit"].as_str().unwrap_or_default();
     let commit = git(
@@ -1739,84 +1725,69 @@ fn check_tree(dir: &Path, platform: Platform, bundled_cc: bool) -> Result<(), St
 /// What [`core_pack`] did.
 pub(crate) struct CorePack {
     pub(crate) modules: usize,
-    /// The bytes of the modules' files that the pack replaces.
+    /// The bytes of the modules' files that the library's one file replaces.
     pub(crate) files: u64,
-    /// The raw package pack's bytes, and the compact encoding's the archive ships.
-    pub(crate) raw: u64,
-    pub(crate) compact: u64,
+    /// That one's bytes.
+    pub(crate) bytes: u64,
     /// A core built from source, against a stock release's: the modules whose every part is the
     /// release's byte for byte, and those that are not.
     pub(crate) identical: Option<(usize, Vec<String>)>,
 }
 
-/// spec 035 FR8, spec 017 FR52, FR53 (DEC-9's decision 2): replaces `stage`'s Lean core, the modules' own `.slean` files
-/// of a library that slean built from source, with one package pack in its compact encoding, `lib/lean/core.slean`, made
-/// raw where it is first read (`slean_pack::install`). The modules' `.ilean` files go into the pack's `Ilean` section
+/// spec 035 FR8, spec 017 FR53: replaces `stage`'s Lean core, the modules' own `.slean` files
+/// of a library that slean built from source, with one file, `lib/lean/core.slean`, which is the same in an archive, on a user's disk, and where
+/// `lean` reads it. The modules' `.ilean` files go into it
 /// ([`core_ileans`], spec 017 FR62), and other files stay. The modules' packs are merged as they are, one open at a time
-/// (the merge of the core peaks under 5 GB, as a 7 GB runner needs), and the compact encoding is checked to decode to the
-/// raw pack (`compact::encode` refuses one that does not). That the pack serves every module is `release verify`'s import
+/// (the merge of the core has 1.7 GB at its peak: Dec 29, 2026). That the file serves every module is `release verify`'s import
 /// of it, the merge's own test (FR53) that every module's files come back. With `reference` (a stock release's
 /// `lib/lean`), it reports which of the modules are the release's byte for byte.
 pub(crate) fn core_pack(stage: &Path, reference: Option<&Path>) -> Result<CorePack, String> {
-    core_pack_as(stage, reference, true)
-}
-
-/// spec 004 FR31: [`core_pack`] for a `cargo xtask slean` toolchain (`stage`): its core written raw,
-/// as a release's is once first read, so that no toolchain built unpacks it again.
-pub(crate) fn core_pack_raw(stage: &Path) -> Result<CorePack, String> {
-    core_pack_as(stage, None, false)
-}
-
-/// [`core_pack`], its pack compact (a release's) or raw.
-fn core_pack_as(stage: &Path, reference: Option<&Path>, compact: bool) -> Result<CorePack, String> {
     let at = |e: &dyn std::fmt::Display| format!("Lean core pack: {e}");
     let lib = stage.join("lib/lean");
     let modules = native_modules(&lib)?;
     if modules.is_empty() {
         return Err(at(&format!("no module's `.slean` in {}", lib.display())));
     }
-    let ileans = core_ileans(&lib, &modules)?;
-    let identical = reference.map(|r| identical_modules(&lib, &modules, r));
-    let identical = identical.transpose()?;
-    let mut files = 0;
-    let mut failed = None;
-    let packs = modules.iter().map_while(|m| {
-        files += m.metadata().map_or(0, |f| f.len());
-        slean_pack::install::open(m)
-            .map_err(|e| failed = Some(e))
-            .ok()
-    });
-    let raw = slean_pack::merge::package_of(packs);
-    // (a pack that can't be opened ends the list: that's the reason then, whatever the merge says of the rest)
-    if let Some(e) = failed {
-        return Err(at(&e));
-    }
-    let raw = raw.map_err(|e| at(&e))?;
-    // spec 017 FR62, spec 035 FR8: the modules' `.ilean` files in its `Ilean` section.
-    let raw = slean_pack::ilean::with_ileans(&raw, &ileans).map_err(|e| at(&e))?;
-    let raw = slean_pack::raw::Pack::of_bytes(raw).map_err(|e| at(&e))?;
-    let core = lib.join(slean_pack::install::CORE);
-    let written = if compact {
-        let compact = slean_pack::compact::encode(&raw, slean_pack::compact::RELEASE_LEVEL)
-            .map_err(|e| at(&e))?;
-        std::fs::write(&core, &compact).map_err(|e| format!("{}: {e}", core.display()))?;
-        compact.len()
-    } else {
-        std::fs::write(&core, raw.bytes()).map_err(|e| format!("{}: {e}", core.display()))?;
-        raw.bytes().len()
-    };
+    let mut ileans = core_ileans(&lib, &modules)?;
     // The files that it replaces: the modules' own, and their `.ilean`s (the language server reads them in the pack).
     let its_ileans = ileans
         .keys()
         .map(|key| lib.join(key))
         .filter(|f| f.is_file());
     let replaced: Vec<PathBuf> = modules.iter().cloned().chain(its_ileans).collect();
+    let identical = reference.map(|r| identical_modules(&lib, &modules, r));
+    let identical = identical.transpose()?;
+    let mut files = 0;
+    let mut failed = None;
+    let packs = modules.iter().map_while(|m| {
+        files += m.metadata().map_or(0, |f| f.len());
+        let pack = slean_pack::install::open(m)
+            .map_err(|e| failed = Some(e))
+            .ok()?;
+        let ilean = ilean_key(&lib, m).ok().and_then(|key| ileans.remove(&key));
+        let package = None;
+        Some(slean_pack::merge::Module {
+            pack,
+            package,
+            ilean,
+        })
+    });
+    let made = slean_pack::merge::of(packs);
+    // (a pack that can't be opened ends the list: that's the reason then, whatever the merge says of the rest)
+    if let Some(e) = failed {
+        return Err(at(&e));
+    }
+    let made = made.map_err(|e| at(&e))?;
+    if let Some(key) = ileans.keys().next() {
+        return Err(at(&format!("{key}: no module of the library")));
+    }
+    let core = lib.join(slean_pack::install::CORE);
+    std::fs::write(&core, &made).map_err(|e| format!("{}: {e}", core.display()))?;
     remove_files(&lib, &replaced)?;
     Ok(CorePack {
         modules: modules.len(),
         files,
-        raw: raw.bytes().len() as u64,
-        compact: written as u64,
+        bytes: made.len() as u64,
         identical,
     })
 }
@@ -1918,6 +1889,14 @@ fn native_modules(lib: &Path) -> Result<Vec<PathBuf>, String> {
 /// FR114), which orders some modules' extra module uses as Lean does (`Init.Data.Array.DecidableEq`).
 pub(crate) const CORE_PACK_LAYOUT: u32 = 11;
 
+/// The path below `lib` of the `.ilean` of the module whose file is `p`, as it's in its library's list.
+fn ilean_key(lib: &Path, p: &Path) -> Result<String, String> {
+    let p = p.with_extension("ilean");
+    let of = p.strip_prefix(lib).map_err(|e| e.to_string())?.components();
+    let parts: Vec<_> = of.map(|c| c.as_os_str().to_string_lossy()).collect();
+    Ok(parts.join("/"))
+}
+
 /// spec 017 FR62, spec 035 FR8: the `.ilean` files of the core in `lib` (a toolchain's `lib/lean`),
 /// keyed by their paths there (`Init/Prelude.ilean`): each one there as a file of its own (a stock
 /// core's, or one written beside its module), and each one a module pack of `natives` holds whose
@@ -1926,14 +1905,6 @@ fn core_ileans(
     lib: &Path,
     natives: &[PathBuf],
 ) -> Result<std::collections::BTreeMap<String, Vec<u8>>, String> {
-    let key = |p: &Path| -> Result<String, String> {
-        Ok(p.strip_prefix(lib)
-            .map_err(|e| e.to_string())?
-            .components()
-            .map(|c| c.as_os_str().to_string_lossy().into_owned())
-            .collect::<Vec<_>>()
-            .join("/"))
-    };
     let mut out = std::collections::BTreeMap::new();
     let mut files = Vec::new();
     util::walk(lib, &mut files);
@@ -1942,12 +1913,12 @@ fn core_ileans(
         .filter(|f| f.extension().is_some_and(|x| x == "ilean"))
     {
         out.insert(
-            key(f)?,
+            ilean_key(lib, f)?,
             std::fs::read(f).map_err(|e| format!("{}: {e}", f.display()))?,
         );
     }
     for m in natives {
-        let k = key(&m.with_extension("ilean"))?;
+        let k = ilean_key(lib, m)?;
         if !out.contains_key(&k)
             && let Some(bytes) = slean_pack::ilean::of_module_pack(m)
         {
@@ -3623,21 +3594,11 @@ fn verify(args: &Args) -> Result<(), String> {
         smoke_hidden(&dest, &work, args.has("emulated"))?
     };
     steps.extend(smoke_steps);
-    // spec 035 FR8, spec 017 FR52, FR53: a Lean core shipped as `lib/lean/core.slean`, compact in
-    // the archive, is made raw in place by the first run and read in place: after the smoke's runs
-    // it is raw, and lib/lean holds no module file (`.olean`, its parts, `.ir`).
+    // spec 035 FR8, spec 017 FR53: a Lean core shipped as `lib/lean/core.slean` is read in place, as it came in the archive:
+    // lib/lean holds no module file (`.olean`, its parts, `.ir`) after the smoke's runs.
     let lib = dest.join("lib/lean");
     let core = lib.join(slean_pack::install::CORE);
-    // (in wine it stays compact, which renames nothing over a file that is mapped: its raw form is in the cache there)
-    let in_wine = cfg!(windows) && args.has("emulated");
-    if core.is_file() && !in_wine {
-        if slean_pack::install::is_compact_file(&core).map_err(|e| e.to_string())? {
-            return Err(format!(
-                "{}: still compact after the first runs: the first `lean` makes it raw in place \
-                 (spec 017 FR52)",
-                core.display()
-            ));
-        }
+    if core.is_file() {
         let mut files = Vec::new();
         util::walk(&lib, &mut files);
         let parts: Vec<_> = files
@@ -3667,8 +3628,7 @@ fn verify(args: &Args) -> Result<(), String> {
             ));
         }
         steps.push(format!(
-            "ok: {} made raw by the first run and read in place, no module file in lib/lean (spec \
-             017 FR52, FR53)",
+            "ok: {} read in place, no module file in lib/lean (spec 017 FR53)",
             slean_pack::install::CORE
         ));
     }
@@ -3749,13 +3709,10 @@ fn verify(args: &Args) -> Result<(), String> {
                 ),
             ));
         }
-        let filled = match in_wine {
-            true => String::new(),
-            false => bootstrapped_core_is_raw(&installed, &cache_home)
-                .map_err(|e| with_passed(&steps, e))?,
-        };
+        let read = bootstrapped_core_is_read(&installed, &cache_home)
+            .map_err(|e| with_passed(&steps, e))?;
         let step = format!(
-            "ok: {} installs it and it runs ({:.1} s){filled}",
+            "ok: {} installs it and it runs ({:.1} s){read}",
             bootstrapper_name(platform),
             t.elapsed().as_secs_f64()
         );
@@ -5997,24 +5954,9 @@ mod tests {
         }
         // spec 017 FR62: a module built in native mode holds its `.ilean` in its `.slean`, and
         // has no `.ilean` file of its own.
-        let held = slean_pack::write::to_bytes(
-            slean_pack::format::Profile::Module,
-            "t",
-            &[
-                slean_pack::write::Section {
-                    kind: slean_pack::format::SectionKind::Str,
-                    level: 0,
-                    rows: 1,
-                    bytes: vec![7u8; 10],
-                },
-                slean_pack::ilean::module_section(
-                    &slean_base::name!("Init.Core").into(),
-                    br#"{"module":"Init.Core"}"#,
-                ),
-                slean_pack::lake_traces::slot_section(),
-            ],
-        )
-        .0;
+        let module = slean_base::name!("Init.Core").into();
+        let ilean = slean_pack::ilean::section(br#"{"module":"Init.Core"}"#);
+        let held = slean_pack::adapter::empty_module(&module, vec![ilean]);
         std::fs::create_dir_all(tc.join("Init")).unwrap();
         std::fs::write(tc.join("Init/Core.slean"), held).unwrap();
         for ext in [".olean", ".olean.server", ".olean.private", ".ir", ".ilean"] {

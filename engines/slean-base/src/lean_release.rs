@@ -24,8 +24,18 @@ pub const MANUAL_ROOT: &str = "https://lean-lang.org/doc/reference/4.34.1/";
 pub const MATHLIB: &str = "d13f23b723b8a846827a245b89c10fc7d3f11612";
 /// The version of CaDiCaL that the release links and has as `bin/cadical` (`cadical --version`).
 pub const CADICAL: &str = "2.1.2";
-/// The OpenSSL that the release bundles, as `Lean.openSSLVersion` says it: 3.6.0.
-pub const OPENSSL: u32 = 0x3060_0000;
+/// The OpenSSL that the release bundles, as `Lean.openSSLVersion` says it: 3.6.0 on Linux, 3.6.3 on Windows, 3.6.1 on macOS.
+pub const OPENSSL: u32 = match (cfg!(windows), cfg!(target_os = "macos")) {
+    (true, _) => 0x3060_0030,
+    (_, true) => 0x3060_0010,
+    _ => 0x3060_0000,
+};
+/// The libuv that the release bundles, as `Lean.libuvVersion` says it: 1.48.0 on Linux, 1.52.1 on Windows and macOS.
+pub const LIBUV: u32 = match (cfg!(windows), cfg!(target_os = "macos")) {
+    (true, _) => 0x01_3401,
+    (_, true) => 0x01_3401,
+    _ => 0x01_3000,
+};
 /// The version whose answers this release has: its own, or, for a patch release of the same Lean sources, the one before. What is written
 /// down of that one's answers, and its lists of known differences, stand for both (spec 036 FR15).
 pub const ANSWERS_AS: &str = VERSION;

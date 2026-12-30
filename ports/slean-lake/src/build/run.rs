@@ -943,6 +943,7 @@ fn begin(store: &Obj, bctx: &Obj, build: Obj, caption: LString) -> Obj {
 
 /// What `build` comes to in the workspace `ws`, by `monitor`: its contexts and its result. Where it finds a module that would have stayed as it was wrongly, it's
 /// done once more, and what that comes to is what counts (spec 043 FR34, [`crate::build::finds`]): that one leaves no module as it is, and so it finds none.
+/// So it is where a module's files import something that its source doesn't (spec 031 FR150, [`crate::build::beyond`]).
 fn until_nothing_is_found(
     ws: Obj,
     build: Obj,
@@ -950,20 +951,25 @@ fn until_nothing_is_found(
     caption: LString,
     monitor: fn(&Obj, Obj) -> Obj,
 ) -> (Obj, Obj, Obj) {
+    let known = std::sync::Arc::<crate::build::beyond::Known>::default();
     loop {
         let jobs = crate::build::context::mk_job_queue();
         let mctx = mk_monitor_context(cfg, jobs.clone());
         let bctx = mk_build_context_prime(ws.clone(), cfg.clone(), jobs);
         let store = st_mk_ref_c(Obj::boxed(1));
         let left = crate::build::finds::of(crate::build::job_m::Store::cast_ref(&store));
+        let pass = known.begins(crate::build::job_m::Store::cast_ref(&store));
         let job = begin(&store, &bctx, build.clone(), caption.clone());
         let result = monitor(&mctx, job);
+        let is_again =
+            crate::build::beyond::Known::again(&pass, crate::build::job_m::Store::cast_ref(&store));
         let_go(store);
-        let Some(news) = crate::build::finds::news(&left) else {
-            return (bctx, mctx, result);
-        };
-        // (it's no job's warning: `--wfail` doesn't end the build for it)
-        slean_base::eprintln!("warning: {news}");
+        match crate::build::finds::news(&left) {
+            // (it's no job's warning: `--wfail` doesn't end the build for it)
+            Some(news) => slean_base::eprintln!("warning: {news}"),
+            None if is_again => {}
+            None => return (bctx, mctx, result),
+        }
     }
 }
 

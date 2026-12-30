@@ -1,0 +1,90 @@
+An import finds each constant of its modules by its name in the files that these are in (spec 012 FR45): here each module of the workspace has a file of its own, beside Lean's own in one. Two modules
+have one theorem, and a private constant under one name each. A file asks for every name before it reads a map, and is told what the maps have. Then modules are built again: with other constants, with fewer, with a name that another one had. What the process knew of the files before says nothing of these.
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Adv"]
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+[[lean_lib]]
+name = "Look"
+--! file Adv/A.lean
+namespace Adv
+def one : Nat := 1
+theorem both : 1 + 1 = 2 := rfl
+private def hidden : Nat := 10
+def ofA := hidden
+def onlyA := 5
+end Adv
+--! file Adv/B.lean
+namespace Adv
+def two : Nat := 2
+theorem both : 1 + 1 = 2 := rfl
+private def hidden : Nat := 20
+def ofB := hidden
+def onlyB := 6
+end Adv
+--! file Adv/S.lean
+module
+public import Adv.T
+public def Adv.shown : Nat := 3
+def Adv.kept : Nat := 4
+public theorem Adv.proved : Adv.under = Adv.under := rfl
+--! file Adv/T.lean
+module
+public def Adv.under : Nat := 7
+public abbrev Adv.Under := Nat
+--! file Look.lean
+module
+public import Lean
+public meta section
+open Lean Elab Command
+/-- Whatever `find?` and `getModuleIdxFor?` say of each constant of `Adv.*`, and of names that none has, before anybody reads a map; and then whether the maps say the same. -/
+def look (more : List Name) : CommandElabM Unit := do
+  let env ← getEnv
+  let mods := env.header.moduleNames.zip env.header.moduleData |>.filter fun (m, _) => `Adv |>.isPrefixOf m
+  let names := mods.flatMap (·.2.constNames) ++ mods.flatMap (·.2.extraConstNames) ++ more.toArray
+  let names := (names ++ names.map (·.str "no_such")).qsort Name.lt
+  let moduleOf (i : Option ModuleIdx) := i.map fun i => env.header.moduleNames[i.toNat]!
+  let of (c : Option ConstantInfo) := c.map fun c => (c.type, c.value? (allowOpaque := true))
+  let its := names.map fun n => (n, of (env.find? n), moduleOf (env.getModuleIdxFor? n))
+  for (n, c, m) in its do
+    if c.isSome || m.isSome || more.contains n then logInfo m!"{n}: {c.map (·.1)} := {c.bind (·.2)} in {m}"
+  let same := its.all fun (n, c, m) => of env.constants.map₁[n]? == c && moduleOf env.const2ModIdx[n]? == m
+  logInfo m!"the maps have the same: {same}"
+--! file Adv/Both.lean
+import Look
+import Adv.A
+import Adv.B
+run_cmd look [`Adv.one, `Adv.two, `Adv.both, `Adv.onlyA, `Adv.onlyB, `Adv.moved]
+--! file Adv/Other.lean
+import Adv.B
+import Adv.A
+import Look
+run_cmd look [`Adv.one, `Adv.two, `Adv.both, `Adv.onlyA, `Adv.onlyB, `Adv.moved]
+--! file Adv/OnlyA.lean
+import Adv.A
+import Look
+run_cmd look [`Adv.two, `Adv.onlyB, `Adv.shown, `Adv.moved]
+--! file Adv/Shown.lean
+module
+public import Adv.S
+public import Lean
+meta import Look
+run_cmd look [`Adv.shown, `Adv.kept, `Adv.under, `Adv.one]
+--! file Adv/All.lean
+module
+import all Adv.S
+public import Lean
+meta import Look
+run_cmd look [`Adv.shown, `Adv.kept, `Adv.under]
+--! step a constant goes from one module into the other
+--! edit Adv/A.lean: def onlyA := 5 ==> def onlyA := 50
+--! edit Adv/B.lean: def onlyB := 6 ==> def moved := 6
+--! step it goes back, and the first one has one more
+--! edit Adv/A.lean: def onlyA := 50 ==> def onlyA := 51\ndef moved := onlyA
+--! edit Adv/B.lean: def moved := 6 ==> def onlyB := 60
+--! step a module shows what it kept, and one below has another
+--! edit Adv/S.lean: def Adv.kept : Nat := 4 ==> public def Adv.kept : Nat := 40
+--! edit Adv/T.lean: public def Adv.under : Nat := 7 ==> public def Adv.under : Nat := 70\ndef Adv.one := 0

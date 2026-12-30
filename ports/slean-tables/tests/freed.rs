@@ -1,77 +1,20 @@
 //! spec 003 FR17: a file's tables end after a program has freed an environment and written over its files. A process of its own: how many regions were
 //! freed is the whole process's.
 
-use lean_obj::session::{Session, SessionLocal};
-use lean_obj::{LArray, LString, Nat, Obj, Value};
-use lean_types::init::prelude::Name;
-use lean_types::lean::attributes::AttributeKind;
-use lean_types::lean::meta::discr_tree::types::{Key, KeyApi};
-use lean_types::lean::meta::instances::{InstanceEntry, InstanceEntryApi, Instances, InstancesApi};
-use lean_types::lean::scoped_env_extension::{Entry, EntryApi};
-use lean_types::prelude::*;
+mod files;
+
+use files::{all_is_freed, entries, holders, tree_of};
+use lean_obj::Obj;
+use lean_obj::session::Session;
 use slean_base::sync::Arc;
 use slean_rt::containers::regions::note_freed;
 use slean_tables::INSTANCES;
-use std::sync::atomic::{AtomicUsize, Ordering};
-
-// Lean's library isn't linked: `==` of terms needs this symbol for metadata, which no term here has.
-#[unsafe(no_mangle)]
-pub extern "C" fn lean_data_value_beq(_: Obj, _: Obj) -> u8 {
-    unreachable!("terms without metadata")
-}
-
-/// An import's entries for the extension: one instance of one module.
-fn entries(n: usize) -> LArray<LArray<Entry<Obj>>> {
-    let name = |s: &str, n| Name::num(Name::str(Name::anonymous(), LString::new(s)), Nat::small(n));
-    let keys = LArray::from_vec(vec![Key::r#const(name("s", n), Nat::small(0))]);
-    let val = lean_types::lean::expr::Expr::r#const(name("i", n), lean_types::List::nil());
-    let named = lean_types::Option::some(name("i", n));
-    let (priority, kind) = (Nat::small(1000), AttributeKind::Global);
-    let i = InstanceEntry::mk(keys, val, priority, named, LArray::new(), kind);
-    let module = LArray::from_vec(vec![Entry::global(i.into_obj())]);
-    module.as_obj().mark_persistent();
-    LArray::from_vec(vec![module])
-}
-
-static GONE: AtomicUsize = AtomicUsize::new(0);
-
-struct Last;
-
-impl Default for Last {
-    fn default() -> Last {
-        Last
-    }
-}
-
-impl Drop for Last {
-    fn drop(&mut self) {
-        GONE.fetch_add(1, Ordering::SeqCst);
-    }
-}
-
-/// Waits until what all sessions left that ended before is freed: one thread does it, the first to end first.
-fn all_is_freed() {
-    static LAST: SessionLocal<Last> = SessionLocal::new();
-    let before = GONE.load(Ordering::SeqCst);
-    let s = Session::new();
-    s.run(|| LAST.with(|_| ())).ok().expect("it ran");
-    drop(s);
-    while GONE.load(Ordering::SeqCst) == before {
-        std::thread::yield_now();
-    }
-}
 
 /// The table's tree as an import in a session of its own has it, and how many others hold it: the session's table while it runs.
 fn in_a_session(n: usize) -> (Obj, Arc<Session>) {
     let s = Session::new();
     let made = s.run(|| INSTANCES.import(0, &entries(n)).expect("it's made here"));
-    let state = made.ok().expect("it ran").state;
-    let tree = Instances::cast_ref(&state).discr_tree().root();
-    (tree.as_obj().clone(), s)
-}
-
-fn holders(o: &Obj) -> u32 {
-    o.rc().unsigned_abs()
+    (tree_of(&made.ok().expect("it ran").state), s)
 }
 
 /// spec 003 FR17: a table is released as any other object at its session's end, and forgotten, no count in it read, once a program has freed a region:

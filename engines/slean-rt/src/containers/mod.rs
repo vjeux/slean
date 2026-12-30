@@ -34,6 +34,7 @@ pub mod phash_set;
 pub mod rbmap;
 pub mod regions;
 pub mod smap;
+pub mod sorted;
 pub mod tree_map;
 pub mod tree_set;
 pub mod walked;

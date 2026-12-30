@@ -3,20 +3,17 @@
 //! allocator is the C library's) and reads the process's resident set. A binary of its own: it
 //! measures the whole process. Not in a `memcheck` build, whose quarantine keeps freed blocks off
 //! their pages.
-#![cfg(all(target_os = "linux", not(feature = "memcheck")))]
+#![cfg(not(feature = "memcheck"))]
 
 use slean_rt_core::alloc::{after_declaration, alloc_small, free_small};
 use slean_rt_core::lean::lean_object;
 
-/// The process's resident memory in bytes (`/proc/self/statm`'s second field, in 4 KiB pages).
+/// The process's resident memory in bytes.
 fn resident() -> usize {
-    let s = std::fs::read_to_string("/proc/self/statm").expect("/proc/self/statm");
-    let pages: usize = s
-        .split_whitespace()
-        .nth(1)
-        .and_then(|f| f.parse().ok())
-        .expect("statm's resident field");
-    pages * 4096
+    // fits: less than the address space
+    slean_os::held(None)
+        .expect("what this process holds")
+        .resident as usize
 }
 
 /// spec 010 FR18: a thread that freed 128 MiB of small blocks but one per MiB and then keeps

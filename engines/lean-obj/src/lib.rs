@@ -61,6 +61,7 @@ pub mod external;
 pub mod ffi;
 pub mod graph;
 pub mod init_watch;
+pub mod later;
 /// What a port reads for the Lean code that calls it (`#[lean_export(.., reads = ..)]`).
 pub use slean_rt::observe::{Reads, reads};
 /// spec 044: sessions (slean-rt-core's).
@@ -89,7 +90,7 @@ pub use obj::{
 pub use ptrmap::{PtrMap, PtrSet};
 pub use sarray::{LByteArray, LFloat32Array, LFloatArray, LScalarArray};
 pub use statics::{LeanLazy, LeanLazyWith, LeanStatic};
-pub use threads::{CELLS_PER_PAGE, Persistent, PersistentCell, PersistentTable, Shared};
+pub use threads::{Persistent, PersistentCell, PersistentTable, Shared};
 
 /// This thread's count of heartbeats.
 pub fn heartbeats() -> u64 {

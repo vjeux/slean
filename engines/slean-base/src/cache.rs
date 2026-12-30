@@ -11,10 +11,8 @@ use std::time::{Duration, SystemTime};
 pub enum Cache {
     /// Proof terms, for whoever asks for them (`SLEAN_PROOF_CACHE`).
     Proofs,
-    /// What the CDN gave, which is believed by the index's digests, and what that was unpacked to.
+    /// What the CDN gave, which is believed by the index's digests, and which the projects link to.
     Cdn,
-    /// Raw copies of packs that can't be unpacked where they lie, as a toolchain's that nobody can write to.
-    Packs,
     /// Which versions of `.olean` files were found well-formed.
     CheckedOleans,
     /// Which modules a run loads in memory, and where they are.
@@ -62,10 +60,9 @@ struct About {
 const PARTS: u64 = 14;
 
 impl Cache {
-    pub const ALL: [Cache; 7] = [
+    pub const ALL: [Cache; 6] = [
         Cache::Proofs,
         Cache::Cdn,
-        Cache::Packs,
         Cache::CheckedOleans,
         Cache::LoadLists,
         Cache::Lanes,
@@ -78,17 +75,7 @@ impl Cache {
         let (dir, room, believed) = match self {
             // (most of a Mathlib's build are proofs: 3.5 to 4 GB)
             Cache::Proofs => ("proofs", Share(12, "proof-cache-max-gb"), Checked),
-            Cache::Cdn => (
-                "cdn",
-                Share(2, "cdn-max-bytes"),
-                BySeal("slean 2026-12-23 what an object was unpacked to"),
-            ),
-            // (a core has 0.9 GB: those of the last two or three toolchains)
-            Cache::Packs => (
-                "packs",
-                Bytes(3 << 30),
-                BySeal("slean 2026-12-23 raw copy of a pack"),
-            ),
+            Cache::Cdn => ("cdn", Share(2, "cdn-max-bytes"), ByName),
             // (one slean's has at most 64 MiB)
             Cache::CheckedOleans => (
                 "checked-oleans",
@@ -131,12 +118,6 @@ impl Cache {
         crate::secret_key(self.purpose()?)
     }
 
-    /// The key of its seals in `dir`, a directory among the temporary files that is this user's alone, for one without a
-    /// home (FR11): its secret is there too.
-    pub fn key_in(self, dir: &Path) -> Result<Key, String> {
-        crate::secret_key_in(dir, self.purpose()?)
-    }
-
     fn purpose(self) -> Result<&'static str, String> {
         match self.believed() {
             Believed::BySeal(purpose) => Ok(purpose),
@@ -173,7 +154,7 @@ impl Cache {
         }
     }
 
-    /// What goes or stays as one: a file, with its seal, or a directory in `dir`, but for the secret there ([`Cache::key_in`]).
+    /// What goes or stays as one: a file, or a directory in `dir`.
     /// Of proofs, only what one's file may be called: the user says where they are (`SLEAN_PROOF_CACHE=<dir>`), and may have
     /// other things there.
     fn entries(self, dir: &Path) -> Vec<lru::Entry> {
@@ -187,7 +168,7 @@ impl Cache {
                 all.retain(|p| is_hex(p, 62) || left(p));
                 all.retain(|p| kind(p).is_some_and(|k| k.is_file()));
             }
-            _ => all.retain(|p| named(p) != Some(crate::SECRET)),
+            _ => {}
         }
         lru::entries(all)
     }
@@ -209,19 +190,13 @@ fn kind(p: &Path) -> Option<std::fs::FileType> {
 /// How long the use of an entry stays noted: whoever uses it again before doesn't write it down.
 const NOTED: Duration = Duration::from_secs(3600);
 
-/// The entry at `path` of a cache is used now. When it was is the time of its seal, or its own where it has none: the times
-/// of a sealed file tell which version of it was sealed.
+/// The entry at `path` of a cache is used now. (One that nobody may write to has a time all the same, its owner's to set.)
 pub fn mark_used(path: &Path) {
-    let seal = crate::seal_path(path);
-    let says = if seal.exists() { &seal } else { path };
-    let Ok(file) = std::fs::File::options().write(true).open(says) else {
-        return;
-    };
     let now = SystemTime::now();
-    let used = file.metadata().and_then(|m| crate::file::written(&m));
+    let used = std::fs::metadata(path).and_then(|m| crate::file::written(&m));
     let noted = |used| now.duration_since(used).is_ok_and(|ago| ago <= NOTED);
     if !used.is_ok_and(noted) {
-        let _ = file.set_modified(now);
+        let _ = std::fs::set_times(path, std::fs::FileTimes::new().set_modified(now));
     }
 }
 
@@ -277,6 +252,8 @@ const GONE: &[&str] = &[
     "cdn/hydrated/",
     // what each module file imports, up to 1.12
     "module-summaries/",
+    // Lean's library, unpacked, for a toolchain that nobody can write to, up to 1.28
+    "packs/",
 ];
 
 const SEARCH_TREES: &str = "exact-index/";
@@ -432,15 +409,39 @@ mod tests {
             drop(f);
             aged(&list(i), 600 - 60 * i);
         }
-        // (the secret of a directory among the temporary files)
-        std::fs::write(dir.join(crate::SECRET), [0; 32]).unwrap();
-        aged(&dir.join(crate::SECRET), 9000);
         Cache::LoadLists.trim(&dir, &[&list(0)]);
         let left: Vec<u64> = (0..5).filter(|i| list(*i).exists()).collect();
         assert_eq!(left, [0, 4], "57.6 MiB is nine tenths of what it may be");
         assert_eq!(Cache::LoadLists.held(&dir), 40 << 20);
-        assert!(dir.join(crate::SECRET).exists());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// spec 007 FR9, spec 035 FR24: a file that a project links to stays, and doesn't count: the disk would get nothing back.
+    #[cfg(unix)]
+    #[test]
+    fn what_a_project_links_to_stays() {
+        let dir = std::env::temp_dir().join(format!("slean-linked-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let (cache, project) = (dir.join("cache"), dir.join("project"));
+        for d in [&cache, &project] {
+            std::fs::create_dir_all(d).unwrap();
+        }
+        let object = |i: u64| cache.join(format!("{i}"));
+        for i in 0..4 {
+            let f = std::fs::File::create(object(i)).unwrap();
+            f.set_len(40 << 20).unwrap();
+            drop(f);
+            aged(&object(i), 6000 - 60 * i);
+        }
+        std::fs::hard_link(object(0), project.join("cdn.package.slean")).unwrap();
+        let left = || (0..4).filter(|i| object(*i).exists()).collect::<Vec<u64>>();
+        assert_eq!(Cache::LoadLists.held(&cache), 120 << 20);
+        Cache::LoadLists.trim(&cache, &[]);
+        assert_eq!(left(), [0, 3], "57.6 MiB is nine tenths of what it may be");
+        std::fs::remove_dir_all(&project).unwrap();
+        Cache::LoadLists.trim(&cache, &[]);
+        assert_eq!(left(), [3], "once no project has it, its turn comes");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// spec 007 FR9: a user's own files stay where they have their proofs (`SLEAN_PROOF_CACHE=<dir>`), whatever they're called.
@@ -474,29 +475,29 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// spec 007 FR9: an entry's last use is noted once an hour, a sealed one's by its seal alone: the file's own times say which
-    /// version of it was sealed.
+    /// spec 007 FR9: an entry's last use is noted once an hour.
     #[test]
-    fn a_use_is_noted_beside_what_is_sealed() {
+    fn a_use_is_noted_once_an_hour() {
         let dir = std::env::temp_dir().join(format!("slean-used-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let (plain, sealed) = (dir.join("plain"), dir.join("sealed"));
-        let seal = crate::seal_path(&sealed);
-        for (path, secs) in [(&plain, 7200), (&sealed, 7200), (&seal, 7200)] {
-            std::fs::write(path, b"x").unwrap();
-            aged(path, secs);
-        }
-        let ago = |p: &Path| {
-            let written = crate::file::written(&std::fs::metadata(p).unwrap()).unwrap();
+        let entry = dir.join("entry");
+        std::fs::write(&entry, b"x").unwrap();
+        aged(&entry, 7200);
+        let ago = || {
+            let written = crate::file::written(&std::fs::metadata(&entry).unwrap()).unwrap();
             written.elapsed().unwrap().as_secs()
         };
-        mark_used(&plain);
-        mark_used(&sealed);
-        assert!(ago(&plain) < 600 && ago(&seal) < 600 && ago(&sealed) >= 7200);
-        aged(&plain, 60);
-        mark_used(&plain);
-        assert!(ago(&plain) >= 600, "noted within the hour already");
+        mark_used(&entry);
+        assert!(ago() < 600);
+        aged(&entry, 60);
+        mark_used(&entry);
+        assert!(ago() >= 600, "noted within the hour already");
+        // (and of one that nobody may write to)
+        aged(&entry, 7200);
+        crate::replace::is_not_written_any_more(&entry).unwrap();
+        mark_used(&entry);
+        assert!(ago() < 600);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

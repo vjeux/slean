@@ -13,6 +13,8 @@ mod alone;
 mod another_lean;
 mod another_slean;
 mod archives;
+mod below_official;
+mod beyond;
 mod boxed_names;
 #[cfg(target_os = "linux")]
 mod bundled_libraries;
@@ -33,9 +35,12 @@ mod directories;
 mod each_input;
 mod elsewhere;
 #[cfg(target_os = "linux")]
+mod few_files;
+#[cfg(target_os = "linux")]
 mod few_mappings;
 #[cfg(target_os = "linux")]
 mod few_processes;
+mod files_of_leans;
 mod from_below;
 mod git_answers;
 mod gone_directory;
@@ -74,6 +79,8 @@ mod own_directories;
 #[cfg(target_os = "linux")]
 mod own_initialize;
 mod own_libraries;
+#[cfg(unix)]
+mod own_limit;
 mod own_process;
 mod own_stacks;
 mod read_together;
@@ -8220,6 +8227,20 @@ fn step_169(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 177 of [`run`].
+fn step_177(check: &Check) -> Result<(), String> {
+    // 177. A file edited below modules that official Lean built, as Mathlib's cache has them (spec 017 FR50): see [`below_official`].
+    let dir = check.scratch.join("below-official");
+    let wrong = below_official::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        177,
+        "beside modules that official Lean built slean's Lake leaves what official Lake leaves (spec 017 FR50)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Whether the toolchain at `sysroot` has slean's library in parts, of which a program takes what it uses (spec 035 FR51): one for Linux on x86-64
 /// that was built where the C++ library is an archive.
 fn has_parts(sysroot: &str) -> bool {
@@ -8260,6 +8281,49 @@ fn step_174(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 175 of [`run`].
+fn step_175(check: &Check) -> Result<(), String> {
+    // 175. Modules above a package that official Lean built (spec 043 FR34): see [`files_of_leans`].
+    let dir = check.scratch.join("files-of-leans");
+    let wrong = files_of_leans::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        175,
+        "a module above a package in official Lean's files stays, or runs again, as above a pack (spec 043 FR34)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 176 of [`run`].
+#[cfg(target_os = "linux")]
+fn step_176(check: &Check) -> Result<(), String> {
+    // 176. A build whose `lake` may have few files open (spec 031 FR149): see [`few_files`].
+    let dir = check.scratch.join("few-files");
+    let wrong = few_files::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        176,
+        "a module that frees what it imported leaves no file open in Lake's process (spec 031 FR149)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 178 of [`run`].
+fn step_178(check: &Check) -> Result<(), String> {
+    // 178. A module that imports what its source doesn't say (spec 031 FR150): see [`beyond`].
+    let dir = check.scratch.join("beyond");
+    let wrong = beyond::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        178,
+        "what a module's own code imports is built before it, and it again when that changes (spec 031 FR150)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 171 of [`run`].
 fn step_171(check: &Check) -> Result<(), String> {
     // 171. A module above an edit whose program asks where something lies, once that lies elsewhere (spec 043 FR34): see [`elsewhere`].
@@ -8282,6 +8346,21 @@ fn step_179(check: &Check) -> Result<(), String> {
     check.step(
         179,
         "no module stays above an edit whose own code looks into another one, or elaborates another file (spec 043 FR34)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 180 of [`run`].
+#[cfg(unix)]
+fn step_180(check: &Check) -> Result<(), String> {
+    // 180. How many files what `lake` starts may have open (spec 031 FR149): see [`own_limit`].
+    let dir = check.scratch.join("own-limit");
+    let wrong = own_limit::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        180,
+        "what `lake` starts may have as many files open as `lake` was started with (spec 031 FR149)",
         wrong.is_empty(),
         wrong.join("\n"),
     );
@@ -8904,7 +8983,14 @@ const STEPS: &[Step] = &[
     (171, step_171),
     (179, step_179),
     (172, step_172),
+    (177, step_177),
     (174, step_174),
+    (175, step_175),
+    (178, step_178),
+    #[cfg(target_os = "linux")]
+    (176, step_176),
+    #[cfg(unix)]
+    (180, step_180),
     #[cfg(target_os = "linux")]
     (173, step_173),
     (131, step_131),

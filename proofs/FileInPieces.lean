@@ -12,7 +12,8 @@ This file proves that the same comes out
   time;
 * in however many rounds of pieces, the one thread before, between and after them (`rounds`): after a round the file and what's remembered are such
   as the one walk could have left them;
-* where an array's elements are gone through before the array itself (`elements_first`).
+* where an array's elements are gone through before the array itself (`elements_first`);
+* where a list's elements are gone through one after the other, and its cells come behind all of them, the last one first (`cells_last`).
 
 `together_keeps` says which piece keeps what, and `place_in_piece` where it lies: so each piece can be written by itself, once it's known how much
 the ones before it keep.
@@ -26,7 +27,8 @@ the ones before it keep.
 * **The objects don't change while the file is written**, and none leads back to itself (`Heap.below`): they're values of Lean's. (A cell or a task can, and there's no file then, but an
   error: a walk that goes ever deeper asks whether it's in one object twice, `Round`, in a piece, too, and a piece with an error is left to the one thread.) What can change, a cell or a
   promise, or runs code when it's read, is `None` for a piece (`Shared::plain`), and so is an object of which somebody has to hear on the one thread
-  (`is_told_of`). The piece stops there.
+  (`is_told_of`). The piece stops there. A map that's made when somebody first reads it (lean-obj's `later`) is made before anybody has its fields, once, whoever comes first
+  (`own_fields`), and the others wait for that: so all find the same two, and it's written as the ordinary map that it is to Lean (`own_tag`).
 * **A round ends at the first piece that stopped**, for whatever reason: something only the one thread may read, an error, or as much memory as the
   pieces may hold together. Of that piece the elements count that it came to the end of (`alone`), and nothing of those behind it (`in_pieces`:
   `truncate`). So `pieces.flatten` is the array's next elements without a gap, and the one thread goes on behind them. What the piece remembers
@@ -36,26 +38,46 @@ the ones before it keep.
 * **What a walk remembers is its own to choose** (`keeps`): an object that nobody else holds isn't remembered (`held_once`). Were it held twice all the
   same, it would be gone through twice, and nothing changes.
 * **Where an array is cut, some of its elements are done, and the array itself comes after all of them** (`elements_first`).
+* **A module's files that are laid out of its own file's rows** (`Encoder`, `Back`) are such a walk's, and no graph of these objects is there: an object is a
+  row, or a list or a field of one, and what's remembered are the rows, each with its object's place. Each function goes through what an object holds in the
+  order of its fields, and then puts the object behind that (`Compactor::add`), which looks for an equal one as in any walk; a list's by `cells_last`. A row
+  refers to earlier ones alone (`Heap.below`): whoever reads it checks that.
 
 How much memory the pieces hold is no matter of what comes out, and isn't proved: it's counted, and a test has the bound.
 
 | here | in the code | as read |
 |---|---|---|
-| `Walk`, `elements_first` | `engines/slean-olean/src/writer.rs` `walk` | `84bad13b` |
-| `add` | `engines/slean-olean/src/writer.rs` `Compactor::write` | `f655975d` |
-| `Goes` | `engines/slean-olean/src/writer.rs` `Compactor::compact_root` | `9d6f03b7` |
+| `Walk`, `elements_first` | `engines/slean-olean/src/writer.rs` `walk` | `950dd4ad` |
+| `add` | `engines/slean-olean/src/writer.rs` `Compactor::add` | `3df94445` |
+| `Goes` | `engines/slean-olean/src/writer.rs` `Compactor::compact` | `89c52a30` |
+| `Walk`: a name's | `engines/slean-olean/src/encode.rs` `Encoder::hashed_name` | `f7369680` |
+| the same: a level's | `engines/slean-olean/src/encode.rs` `Encoder::level` | `f7aeefff` |
+| the same: what's a level's | `engines/slean-olean/src/encode.rs` `Encoder::level_of` | `82d43c8c` |
+| the same: an expression's | `engines/slean-olean/src/encode.rs` `Encoder::expr` | `489b19e7` |
+| the same: which of an expression's come when | `engines/slean-olean/src/encode.rs` `kid` | `89b22af9` |
+| the same: what's an expression's without others in it | `engines/slean-olean/src/encode.rs` `Encoder::leaf` | `8d3d49f4` |
+| the same: what's another one's | `engines/slean-olean/src/encode.rs` `Encoder::above` | `f3ca4f5f` |
+| the same: metadata's | `engines/slean-olean/src/encode.rs` `Encoder::mdata` | `77daf8c0` |
+| the same: a syntax's | `engines/slean-olean/src/encode.rs` `Encoder::syntax` | `907b6f42` |
+| the same: one's without arguments | `engines/slean-olean/src/encode.rs` `Encoder::syntax_leaf` | `a6b77fb5` |
+| the same: a constant's | `engines/slean-olean/src/encode.rs` `Encoder::constant` | `755b080a` |
+| `cells_last` | `engines/slean-olean/src/encode.rs` `Encoder::list` | `ee1f12b1` |
+| the same: what's remembered of a list | `engines/slean-olean/src/encode.rs` `Encoder::names` | `f00a2172` |
+| the same | `engines/slean-olean/src/encode.rs` `Encoder::levels` | `4cf20102` |
+| `Walk`: a value's | `engines/slean-pack/src/adapter.rs` `Back::value` | `d759d7da` |
+| the same: a `ModuleData`'s | `engines/slean-pack/src/adapter.rs` `Back::part_object` | `fb71af41` |
 | `pieces`: which run is whose, and which count | `engines/slean-olean/src/writer/pieces.rs` `Compactor::in_pieces` | `d11d0208` |
 | `Piece`: its walk | `engines/slean-olean/src/writer/pieces.rs` `alone` | `e56cea87` |
-| `Piece`: `add` | `engines/slean-olean/src/writer/pieces.rs` `Walk::write` | `9579d5c9` |
+| `Piece`: `add` | `engines/slean-olean/src/writer/pieces.rs` `Walk::write` | `a70cc888` |
 | `kept`: which two can be equal | `engines/slean-olean/src/writer/pieces.rs` `in_two` | `023bcbc9` |
 | `kept`: which are | `engines/slean-olean/src/writer/pieces.rs` `there_before` | `b982b298` |
 | `together_keeps`, `place_in_piece` | `engines/slean-olean/src/writer/pieces.rs` `Compactor::put_behind` | `01e93a56` |
-| `bytes`: `put` | `engines/slean-olean/src/writer/put.rs` `put` | `b25ec96f` |
+| `bytes`: `put` | `engines/slean-olean/src/writer/put.rs` `put` | `95eee0cb` |
 | `bytes`: `put`, its own place | `engines/slean-olean/src/writer/put.rs` `lies_at` | `451e33f0` |
 | the words that say what's held | `engines/slean-olean/src/writer/put.rs` `held` | `00811703` |
 | two values are equal | `engines/slean-olean/src/writer/put.rs` `is_same` | `58df1d30` |
 | what's left to the one thread | `engines/slean-olean-abi/src/live.rs` `SeenByAll::plain` | `73c2a7e1` |
-| `Heap.says`, `Heap.holds` | `engines/slean-olean-abi/src/live.rs` `plain_node` | `5fba46fc` |
+| `Heap.says`, `Heap.holds` | `engines/slean-olean-abi/src/live.rs` `plain_node` | `f3458b69` |
 -/
 
 namespace FileInPieces
@@ -190,6 +212,19 @@ theorem elements_first (file : List (Val L)) (o : Ob) (os : List Ob) :
   rw [h.posts_append, Heap.posts, adds_append, adds_append, adds_append, h.post_eq, adds_append, adds_append]
   congr 2
   exact adds_known fun v m => mem_adds.2 (.inr m)
+
+/-- A list from its first cell on: its elements, and its cells. An element that's no object is none here (`x = []`), nor is the empty list at the end. -/
+inductive Cells : Ob → List Ob → List Ob → Prop where
+  | last {c x} : h.holds c = x → Cells c x [c]
+  | cell {c x d xs cs} : h.holds c = x ++ [d] → Cells d xs cs → Cells c (x ++ xs) (c :: cs)
+
+/-- **Theorem.** Of a list all elements come first, in their order, and then its cells, the last one first. -/
+theorem cells_last {c : Ob} {xs cs : List Ob} (l : Cells h c xs cs) : h.post c = h.posts xs ++ (cs.map h.val).reverse := by
+  induction l with
+  | last e => rw [h.post_eq, e]; rfl
+  | cell e _ ih =>
+    rw [h.post_eq, e, h.posts_append, Heap.posts, Heap.posts, List.append_nil, ih, h.posts_append]
+    simp
 
 /-! ## In pieces, round after round -/
 
@@ -429,6 +464,7 @@ end FileInPieces
 #print axioms FileInPieces.walk_writes
 #print axioms FileInPieces.same_whatever_is_remembered
 #print axioms FileInPieces.elements_first
+#print axioms FileInPieces.cells_last
 #print axioms FileInPieces.in_pieces
 #print axioms FileInPieces.rounds
 #print axioms FileInPieces.holds_are_there

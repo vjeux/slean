@@ -8,6 +8,7 @@
 
 #![forbid(unsafe_code)]
 
+use crate::core::rt::message::cat as msg_cat;
 use crate::core::rt::names::name as name_of;
 use crate::core::rt::names::name;
 use crate::data::vocab::message_format::name_text as fmt_name;
@@ -464,12 +465,6 @@ fn fmt_pair(a: Format, b: Format) -> Format {
 
 fn msg(f: Format) -> MessageData {
     crate::core::rt::message::of_format(f)
-}
-
-fn msg_cat(parts: Vec<MessageData>) -> MessageData {
-    let mut it = parts.into_iter();
-    let first = it.next().unwrap_or_else(|| msg(fmt("")));
-    it.fold(first, MessageData::compose)
 }
 
 /// `format stx` (`ToFormat Syntax`).

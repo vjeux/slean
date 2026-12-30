@@ -3,6 +3,7 @@
 
 use slean_kernel::nbe::check_export_nbe;
 use slean_kernel::{CheckOptions, Failure};
+use slean_test_env::on_threads;
 
 /// `axiom deep : ∀ (x₀ … xₙ₋₁ : Prop), #var`: for the variable `n - 1`, a closed type whose innermost
 /// term is the outermost binder's.
@@ -28,11 +29,8 @@ fn export(n: u32, var: u32) -> String {
 
 fn check(text: &str, threads: usize) -> Result<(), slean_kernel::CheckError> {
     let ex = slean_olean::ndjson::read_bytes(text.as_bytes()).expect("read the export");
-    let opts = CheckOptions {
-        threads,
-        ..CheckOptions::default()
-    };
-    check_export_nbe(&ex.store, &ex.decls, &opts).result
+    let opts = CheckOptions::default();
+    on_threads(threads, || check_export_nbe(&ex.store, &ex.decls, &opts)).result
 }
 
 /// spec 014 FR6: a valid declaration is accepted under any number of binders, and refused with a

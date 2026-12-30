@@ -1,7 +1,7 @@
 //! Port of Lean v4.35.0's `src/Lean/Elab/WhereFinally.lean` (Copyright Lean FRO, Apache 2.0):
 //! the `where ... finally` view.
 
-use crate::doc::elab::doc_string::arg;
+use crate::elab::port_util::arg;
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
 use lean_types::init::prelude::{Syntax, TSyntax};

@@ -89,11 +89,13 @@ pub unsafe extern "C" fn lean_dynlib_load(path: *mut lean_object) -> *mut lean_o
     slean_rt::observe::outside();
     // Both dynlibs and plugins are loaded with RTLD_GLOBAL, so the interpreter finds plugin
     // definitions that are also imported.
-    // SAFETY: `path` is a borrowed Lean string, its C string valid while it lives; a null file
-    // name opens the process itself.
-    let h = unsafe {
+    // SAFETY: `path` is a borrowed Lean string, its C string valid while it lives.
+    let (file, name) = unsafe {
         let file = lean_string_cstr(path) as *const c_char;
-        let name = CStr::from_ptr(file).to_string_lossy().into_owned();
+        (file, CStr::from_ptr(file).to_string_lossy().into_owned())
+    };
+    // SAFETY: as above; a null file name opens the process itself.
+    let h = unsafe {
         // spec 044 FR43: others in this process would find its functions
         if let Err(why) = slean_rt::runs::own_process("a native library", "loads a library") {
             return io_error(&format!("error loading library, {name}: {why}"));
@@ -130,6 +132,10 @@ pub unsafe extern "C" fn lean_dynlib_load(path: *mut lean_object) -> *mut lean_o
     };
     let h = match h {
         Ok(h) => h,
+        // (`dlopen` itself says which library)
+        Err(why) if cfg!(windows) => {
+            return io_error(&format!("error loading library {name}: {why}"));
+        }
         Err(why) => return io_error(&format!("error loading library, {why}")),
     };
     // (its module initializers, if any, are the process's now)

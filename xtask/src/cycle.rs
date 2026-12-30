@@ -64,7 +64,7 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
             store,
             clone: asked("clone")?,
             tell: given("tell"),
-            has: has(),
+            has: has(&crate::oracle::work_dir(None)),
             checks: &FullCheck,
             pause: PAUSE,
         }
@@ -86,11 +86,21 @@ fn clock() -> u64 {
     now.map_or(0, |n| n.as_secs())
 }
 
-/// What this machine has that not every one has: Mathlib, as the oracle keeps it.
-fn has() -> Has {
-    let src = crate::oracle::work_dir(None).join("src");
-    let there = src.join("mathlib4/.lake/build/lib").is_dir();
-    there.then(|| "mathlib".to_string()).into_iter().collect()
+/// What this machine has of [`plan::NEEDS`], in the oracle's directory `work`: each at the commit that the checks want, and Mathlib built.
+fn has(work: &Path) -> Has {
+    use slean_oracle::corpora::{lean_bench, mathlib};
+    let there = |what: &&str| {
+        let dir = work.join(what);
+        let is_at = |rev: &str| slean_oracle::fetch::is_at(&dir, rev);
+        match *what {
+            "src/mathlib4" => is_at(mathlib::REV) && dir.join(".lake/build/lib").is_dir(),
+            "mathlib-modules" => is_at(mathlib::REV) && slean_oracle::fetch::is_built(&dir),
+            "src/lean-bench" => is_at(lean_bench::REV),
+            _ => unreachable!("{what}: nobody says when it's there"),
+        }
+    };
+    let all = plan::NEEDS.iter().map(|(what, _)| *what);
+    all.filter(there).map(String::from).collect()
 }
 
 /// The directory that the cycle's machines share: `state.json`, `records/` with what `full-check` wrote of each commit, by whoever ran it, and
@@ -756,6 +766,37 @@ enum Asked {
 mod tests {
     use super::*;
     use crate::commits::tests::Repo;
+
+    /// spec 004 FR89: a machine has what's there at the commit that the checks want, and whole.
+    #[test]
+    fn a_machine_has_what_is_there_whole() {
+        use slean_oracle::corpora::{lean_bench, mathlib};
+        let repo = Repo::new("cycle-has");
+        let work = &repo.dir();
+        let all = || Vec::from_iter(has(work));
+        let put = |file: &str, text: &str| {
+            let file = work.join(file);
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(file, text).unwrap();
+        };
+        assert!(all().is_empty());
+        // (another commit's, as the last Lean's checks left them)
+        for what in ["src/mathlib4", "mathlib-modules", "src/lean-bench"] {
+            put(&format!("{what}/.oracle-rev"), "another\n");
+        }
+        put("src/mathlib4/.lake/build/lib/lean/Mathlib.olean", "");
+        put("mathlib-modules/.oracle-built", "a key\n");
+        assert!(all().is_empty(), "{:?}", all());
+        put("src/lean-bench/.oracle-rev", lean_bench::REV);
+        assert_eq!(all(), ["src/lean-bench"]);
+        put("src/mathlib4/.oracle-rev", mathlib::REV);
+        assert_eq!(all(), ["src/lean-bench", "src/mathlib4"]);
+        put("mathlib-modules/.oracle-rev", mathlib::REV);
+        assert_eq!(all().len(), plan::NEEDS.len());
+        // (a build that ended halfway)
+        std::fs::remove_file(work.join("mathlib-modules/.oracle-built")).unwrap();
+        assert_eq!(all(), ["src/lean-bench", "src/mathlib4"]);
+    }
 
     const DEPTHS: &str = "oracle depths --slean {lean}";
     const EDITS: &str = "edit-plans --seed {seed}";

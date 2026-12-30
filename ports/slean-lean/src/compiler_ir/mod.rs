@@ -105,51 +105,13 @@ pub(crate) fn bin_search_by<'a, T: Value, K>(
     lt: impl Fn(&K, &K) -> bool,
 ) -> Option<&'a T> {
     use std::cmp::Ordering::{Equal, Greater, Less};
-    let at = bin_search_at(as_.len(), |m| {
+    let at = slean_rt::containers::sorted::bin_search_at(as_.len(), |m| {
         let a = key(as_.get(m).expect("in bounds"));
         let greater = || if lt(k, a) { Greater } else { Equal };
         Ok::<_, std::convert::Infallible>(if lt(a, k) { Less } else { greater() })
     });
     let Ok(at) = at;
     as_.get(at?)
-}
-
-/// `entries.binSearch (name, default) (fun a b => Name.quickLt a.1 b.1)`: the entry for `name` in a module's sorted ones.
-pub(crate) fn bin_search_named<'a, T: Value>(
-    entries: &'a lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, T>>,
-    name: &lean_types::init::prelude::Name,
-) -> Option<&'a lean_types::Prod<lean_types::init::prelude::Name, T>> {
-    use lean_types::ProdApi as _;
-    let at = bin_search_at(entries.len(), |m| {
-        let e = entries.get(m).expect("in bounds");
-        Ok::<_, std::convert::Infallible>(slean_rt::containers::name::quick_cmp(e.fst(), name))
-    });
-    let Ok(at) = at;
-    entries.get(at?)
-}
-
-/// The steps of `Array.binSearchAux` over `n` sorted elements, `order` saying how the element at a place compares with
-/// the one looked for: the place of the one that it finds. Every search of a module's sorted entries takes these steps:
-/// where a module has two entries of one name, as after a function was compiled again with other code, Lean finds the
-/// one that they come to first, which is neither always the first of the two nor always the last.
-pub fn bin_search_at<E>(
-    n: usize,
-    mut order: impl FnMut(usize) -> Result<std::cmp::Ordering, E>,
-) -> Result<Option<usize>, E> {
-    use std::cmp::Ordering::{Equal, Greater, Less};
-    let Some(mut hi) = n.checked_sub(1) else {
-        return Ok(None);
-    };
-    let mut lo = 0;
-    loop {
-        let m = (lo + hi) / 2;
-        match order(m)? {
-            Less if m < hi => lo = m + 1,
-            Greater if m > lo => hi = m - 1,
-            Equal => return Ok(Some(m)),
-            _ => return Ok(None),
-        }
-    }
 }
 
 /// The panic of `HashMap.get!` on a missing key (`AssocList.get!`), returning `default`.

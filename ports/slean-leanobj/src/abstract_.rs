@@ -6,6 +6,7 @@ use crate::obj::*;
 use crate::replace::replace_keeping;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::init::prelude::{Name, NameApi as _};
+use slean_base::mem::{for_the_process, with_room};
 use std::cell::RefCell;
 
 /// Pooled generation-stamped open-addressed table mapping FVar name hash -> highest index in
@@ -26,7 +27,7 @@ impl AbstractTable {
 
     fn reset(&mut self, needed_slots: usize) {
         if self.slots.len() < needed_slots {
-            self.slots.resize(needed_slots, (0, 0, 0));
+            for_the_process(|| self.slots.resize(needed_slots, (0, 0, 0)));
             self.slots.fill((0, 0, 0));
             self.generation = 1;
             return;
@@ -99,14 +100,14 @@ fn take_abstract_table() -> AbstractTable {
         .try_with(|p| p.borrow_mut().pop())
         .ok()
         .flatten()
-        .unwrap_or_else(AbstractTable::new)
+        .unwrap_or_else(|| for_the_process(AbstractTable::new))
 }
 
 #[cold]
 #[inline(never)]
 fn return_abstract_table(t: AbstractTable) {
     if t.slots.len() <= POOLED_ABSTRACT_SLOTS {
-        let _ = ABSTRACT_TABLES.try_with(|p| p.borrow_mut().push(t));
+        let _ = ABSTRACT_TABLES.try_with(|p| with_room(&mut *p.borrow_mut()).push(t));
     }
 }
 

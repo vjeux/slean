@@ -216,7 +216,7 @@ fn run() -> i32 {
     }
     // spec 010 FR49: the descriptor table sized while the process has one thread (a table its
     // threads share grows only after an RCU grace period, seconds on a loaded machine)
-    slean_rt::init::reserve_fd_table();
+    slean_rt::init::reserve_fd_table(slean_rt::init::RESERVED_FDS);
     // spec 010 FR38: glibc's heap tuned before anything allocates much; spec 042 FR8: the
     // language server's file workers map their large blocks apart.
     let worker = std::env::args_os().nth(1).is_some_and(|a| a == "--worker");

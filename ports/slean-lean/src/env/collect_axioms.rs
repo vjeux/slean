@@ -127,13 +127,10 @@ struct Report<'a> {
     compared: Compared,
     /// The environment with these modules in its header.
     env: LeanEnvironment,
-    /// What the modules say that were asked, by their numbers.
-    said: std::collections::HashMap<usize, Option<Entries>>,
+    /// What the modules say that were asked, by their numbers: a module's entries of `exportedAxiomsExt`, in the order of `Name.quickLt`, as imported.
+    said: std::collections::HashMap<usize, Option<LArray<Obj>>>,
     names: NamesOnce,
 }
-
-/// `exportedAxiomsExt`'s entries of a module, in the order of `Name.quickLt`.
-type Entries = LArray<Prod<Name, LArray<Name>>>;
 
 impl Report<'_> {
     /// What the module says that the imported constant `n` is from. `None` where it says nothing (then what `n` is made of tells), or
@@ -148,10 +145,9 @@ impl Report<'_> {
         let said = self.said.entry(from).or_insert_with(|| {
             let is_it = |n: &Name| lean_types::names::is(n, EXPORTED_AXIOMS);
             let last = data.entries().iter().filter(|e| is_it(e.fst())).last()?;
-            Some(LArray::cast_ref(last.snd().as_obj()).clone())
+            Some(last.snd().clone())
         });
-        let entry = crate::compiler_ir::bin_search_named(said.as_ref()?, n);
-        entry.map(|e| e.snd().clone())
+        crate::env::pack_read::names_beside(said.clone()?, n)
     }
 }
 
@@ -297,9 +293,8 @@ pub fn exported_find_q(
     let Some(entries) = s.imported_module_entries().get(idx) else {
         return LOption::none();
     };
-    let entries: &LArray<Prod<Name, LArray<Name>>> = LArray::cast_ref(entries.as_obj());
-    let entry = crate::compiler_ir::bin_search_named(entries, c);
-    LOption::from_option(entry.map(|e| e.snd().clone()))
+    let its = crate::env::pack_read::names_beside(lean_obj::retype(entries.clone()), c);
+    LOption::from_option(its)
 }
 
 /// `runM env x` (private): `x` run with the environment and an empty state, its value.
@@ -378,7 +373,6 @@ pub mod generic {
 
 lean_obj::import! {
     pap fn eae_mk_initial_pap(default: Obj) -> Closure = "l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__6_00___x40_Lean_Util_CollectAxioms_751524320____hygCtx___hyg_2____boxed" / 2;
-    pap fn eae_add_imported_pap() -> Closure = "l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__3_00___x40_Lean_Util_CollectAxioms_751524320____hygCtx___hyg_2____boxed" / 3;
     pap fn eae_add_entry_pap() -> Closure = "l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__2_00___x40_Lean_Util_CollectAxioms_751524320____hygCtx___hyg_2____boxed" / 2;
     pap fn eae_export_entries_ex_pap(capacity: Obj) -> Closure = "l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__5_00___x40_Lean_Util_CollectAxioms_751524320____hygCtx___hyg_2_" / 3;
     pap fn eae_stats_pap() -> Closure = "l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__1_00___x40_Lean_Util_CollectAxioms_751524320____hygCtx___hyg_2____boxed" / 1;
@@ -428,7 +422,11 @@ pub fn init_fn_exported_axioms_ext() -> Result<
     let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
         name,
         eae_mk_initial_pap(default.clone()).into_obj(),
-        eae_add_imported_pap().into_obj(),
+        // `fun importedEntries => pure { importedModuleEntries := importedEntries }` (a one-field structure is its field)
+        crate::env::env_extension::hands_on(3, |args| {
+            lean_obj::closure::est_out(Ok(args.into_iter().next().expect("the entries")))
+        })
+        .into_obj(),
         eae_add_entry_pap().into_obj(),
         eae_export_entries_ex_pap(Obj::boxed(0)).into_obj(),
         eae_stats_pap().into_obj(),
@@ -469,17 +467,6 @@ pub fn eae_stats_l(_s: &Obj) -> Obj {
 )]
 pub fn eae_add_entry_l(s: &Obj, _e: &Obj) -> Obj {
     s.clone()
-}
-
-/// `addImportedFn := fun importedEntries => pure { importedModuleEntries := importedEntries }`
-/// (`_lam_3`; a one-field structure is its field).
-#[lean_obj::lean_export(
-    "_private.Lean.Util.CollectAxioms.0.Lean.initFn._lam_3._@.Lean.Util.CollectAxioms.751524320._hygCtx._hyg.2",
-    world,
-    boxed
-)]
-pub fn eae_add_imported_l(imported: Obj, _ctx: &Obj) -> Obj {
-    lean_obj::closure::est_out(Ok(imported))
 }
 
 /// `mkInitial := pure {}` (`_lam_6`, given the default).

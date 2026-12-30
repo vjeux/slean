@@ -7,6 +7,7 @@ use slean_base::names::NameLit;
 use slean_olean::image::Image;
 use slean_pack::adapter;
 use slean_pack::raw::Pack;
+use slean_pack::terms::TermTables;
 use std::path::PathBuf;
 
 fn lib_lean() -> PathBuf {
@@ -60,6 +61,80 @@ fn module_packs_give_back_the_module_files() {
     }
 }
 
+/// spec 043 FR34: a module in files of Lean's own has the names that its pack has, and its code names the functions that the pack's code names, so that who asks one or the other
+/// is told the same.
+#[test]
+fn a_module_in_files_says_what_its_pack_says() {
+    use slean_base::part::Part;
+    use slean_pack::{calls, changes};
+    let lib = lib_lean();
+    for m in [
+        "Init/Prelude",
+        "Init/Control",
+        "Lean/Expr",
+        "Lean/Elab/Term",
+        "Leanc",
+        "Lake/Build/Common",
+    ] {
+        let olean = lib.join(format!("{m}.olean"));
+        let files = Part::LEVELS.map(|part| (part, part.beside(&olean)));
+        let files: Vec<_> = (files.iter().filter(|(_, file)| file.exists()))
+            .map(|(part, file)| (*part, file.as_path()))
+            .collect();
+        let image = |of: &[Part]| {
+            let its: Vec<_> = files
+                .iter()
+                .filter(|(part, _)| of.contains(part))
+                .map(|(_, file)| file)
+                .collect();
+            (!its.is_empty()).then(|| Image::open_chain(&its).unwrap())
+        };
+        let (data, code) = (image(&Part::DATA).unwrap(), image(&Part::CODE));
+        let name = modname::of_path(m.as_ref()).unwrap();
+        let pack = adapter::module_pack(&name, &data, code.as_ref(), Vec::new()).unwrap();
+        let pack = Pack::of_bytes(pack).unwrap();
+        let names = changes::names_in_files(&files).unwrap();
+        assert_eq!(names, changes::names_in(&pack).unwrap().concat(), "{m}");
+        // of whatever a function could be called: each name that the pack has
+        let terms = slean_pack::terms::TermTables::of(&pack).unwrap();
+        let all: std::collections::BTreeSet<u64> = (names.iter().copied())
+            .chain(
+                calls::calls_in(&pack)
+                    .unwrap()
+                    .into_iter()
+                    .map(|(named, _)| named),
+            )
+            .chain((0..terms.rows().0).map(|n| terms.name_hash(n).unwrap()))
+            .collect();
+        let named = calls::names_in_code_of(&files).unwrap();
+        let named: std::collections::BTreeSet<u64> =
+            named.into_iter().filter(|n| all.contains(n)).collect();
+        assert_eq!(named, calls::named_in(&pack, &all).unwrap(), "{m}");
+        // (whoever only looks for the hashes as words misses none of either, and finds none of a name that isn't there)
+        let words = |of: &std::collections::BTreeSet<u64>| {
+            let words = changes::Words::of(of).in_files(&files).unwrap();
+            words
+                .into_iter()
+                .collect::<std::collections::BTreeSet<u64>>()
+        };
+        let names: std::collections::BTreeSet<u64> = names.into_iter().collect();
+        assert_eq!(words(&names), names, "{m}");
+        assert_eq!(words(&named), named, "{m}");
+        let others: std::collections::BTreeSet<u64> = (names.iter())
+            .map(|n| n.wrapping_mul(0x9e37_79b9_7f4a_7c15))
+            .filter(|n| !all.contains(n))
+            .collect();
+        assert!(words(&others).is_empty(), "{m}");
+        // (`Init/Control` has none at all: it only imports)
+        assert_eq!(others.is_empty(), m == "Init/Control", "{m}");
+        assert!(
+            m == "Leanc" || m == "Init/Control" || named.len() > 100,
+            "{m}: {}",
+            named.len()
+        );
+    }
+}
+
 /// spec 017 FR57: who asks for one of a module's files is given that one as it is among all of them, and nothing where the
 /// module has none of that kind.
 #[test]
@@ -109,7 +184,8 @@ fn a_modules_files_need_its_own_rows_alone() {
     };
     let (coe, core) = (of("Init/Coe"), of("Init/Core"));
     let both = slean_pack::merge::package(&[&coe, &core]).unwrap();
-    let whole = Pack::of_bytes(both.clone()).unwrap();
+    let mut broken = slean_pack::form::changed::Apart::of(&both).unwrap();
+    let whole = Pack::of_bytes(both).unwrap();
     let files = |pack: &Pack, row| {
         let files = adapter::module_files_of(pack, row)?;
         Ok::<_, adapter::Error>(
@@ -129,15 +205,10 @@ fn a_modules_files_need_its_own_rows_alone() {
                 .collect::<Vec<_>>()
     );
     assert!(files(&whole, 1).is_ok());
-    // (the merge writes the second module's terms after the first's: the last one is its own)
-    let exprs = whole
-        .sections
-        .iter()
-        .find(|s| s.kind == slean_pack::format::SectionKind::Expr)
-        .unwrap();
-    let mut broken = both;
-    broken[exprs.range.start + (exprs.rows as usize - 1) * 16] = 0xff;
-    let broken = Pack::of_bytes(broken).unwrap();
+    // (the proofs of what nobody uses lie last, those of the last module behind the others': the last piece is its own)
+    let last = TermTables::of(&whole).unwrap().n_exprs - 1;
+    broken.no_expression(last).unwrap();
+    let broken = Pack::of_bytes(broken.file()).unwrap();
     assert!(files(&broken, 0).unwrap() == first);
     assert!(files(&broken, 1).is_err());
 }
@@ -212,8 +283,7 @@ fn a_module_is_identified_by_its_pack() {
     let _ = std::fs::remove_dir_all(&tmp);
 }
 
-/// spec 017 FR51: every row of a module pack is read with its references checked, and its term
-/// tables thaw into a store with the same ids.
+/// spec 017 FR51: every row of a module's own file is read with its references checked, and its terms get the numbers in a store that they have there.
 #[test]
 fn a_module_packs_rows_check_and_thaw() {
     let lib = lib_lean();
@@ -231,10 +301,11 @@ fn a_module_packs_rows_check_and_thaw() {
         tt.expr(e).unwrap();
     }
     let store = slean_term::Store::new();
-    let ids = tt.thaw_into(&mut store.builder()).unwrap();
-    assert!((ids.exprs.iter().map(|e| e.0)).eq(0..tt.n_exprs));
-    assert!((ids.names.iter().map(|n| n.0)).eq(0..tt.n_names));
-    assert!((ids.levels.iter().map(|l| l.0)).eq(0..tt.n_levels));
+    tt.thaw_all(&mut store.builder()).unwrap();
+    for e in (0..tt.n_exprs).step_by(7) {
+        let its = slean_term::Terms::expr_view(&store, slean_term::ExprId(e));
+        assert_eq!(its, tt.expr(e).unwrap());
+    }
 }
 
 /// A module's objects as a Lean without the small allocator makes them: a binder's expression ends with its flag, and a

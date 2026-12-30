@@ -54,6 +54,24 @@ pub struct ModuleData {
     pub const_tries: Option<(Ptr, Ptr)>,
 }
 
+/// The import statements of the `ModuleData` at `p`, without the rest of it.
+pub fn import_statements(img: &Image, p: Ptr) -> Result<Vec<Import>> {
+    let of = img.ctor(p, "ModuleData")?.field(0)?;
+    let import = |i: Ptr| {
+        let io = img.ctor(i, "Import")?;
+        if io.tag() != 0 || io.num_objs() != 1 {
+            return Err(corrupt(format!("expected Import at {i:?}")));
+        }
+        Ok(Import {
+            module: io.field(0)?,
+            import_all: io.scalar_bool(0)?,
+            is_exported: io.scalar_bool(1)?,
+            is_meta: io.scalar_bool(2)?,
+        })
+    };
+    img.array(of)?.map(import).collect()
+}
+
 impl ModuleData {
     pub fn read(img: &Image, p: Ptr) -> Result<ModuleData> {
         let o = img.ctor(p, "ModuleData")?;
@@ -62,19 +80,7 @@ impl ModuleData {
             return Err(corrupt(format!("expected ModuleData at {p:?}")));
         }
         let is_module = o.scalar_bool(0)?;
-        let mut imports = Vec::new();
-        for i in img.array(o.field(0)?)? {
-            let io = img.ctor(i, "Import")?;
-            if io.tag() != 0 || io.num_objs() != 1 {
-                return Err(corrupt(format!("expected Import at {i:?}")));
-            }
-            imports.push(Import {
-                module: io.field(0)?,
-                import_all: io.scalar_bool(0)?,
-                is_exported: io.scalar_bool(1)?,
-                is_meta: io.scalar_bool(2)?,
-            });
-        }
+        let imports = import_statements(img, p)?;
         let const_names: Vec<Ptr> = img.array(o.field(1)?)?.collect();
         let constants: Vec<Ptr> = img.array(o.field(2)?)?.collect();
         if const_names.len() != constants.len() {

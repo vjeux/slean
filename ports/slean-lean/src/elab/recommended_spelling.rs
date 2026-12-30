@@ -167,7 +167,8 @@ pub fn all_recommended_spellings(
     // `all.flatMap id`
     let mut out: Vec<RecommendedSpelling> = Vec::new();
     for entries in st.imported_entries().iter() {
-        out.extend(entries.iter().cloned());
+        let entries = crate::env::pack_read::built(lean_obj::retype(entries.clone()));
+        out.extend(lean_obj::retype::<_, Arr>(entries).iter().cloned());
     }
     out.extend(exported.iter().cloned());
     Ok(LArray::from_vec(out))

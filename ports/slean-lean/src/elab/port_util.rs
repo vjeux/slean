@@ -4,6 +4,7 @@
 //! the local context (their continuation then runs in Rust under the context they built).
 
 pub(crate) use crate::core::rt::defaults::term_context as default_term_context;
+pub(crate) use crate::core::rt::message::cat;
 pub(crate) use crate::core::rt::monad_env::{throw_error, throw_error_at};
 pub(crate) use crate::data::data::lsp::closure_fn;
 pub(crate) use crate::elab::quot::is_of_kind;
@@ -16,11 +17,12 @@ pub(crate) use crate::elab_decl::term::{
 pub(crate) use crate::elab_decl::util::{is_none, text};
 use lean_obj::{LString, Obj, Value};
 use lean_types::init::prelude::Syntax;
+use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::message::MessageData;
 use lean_types::lean::meta::basic::Context as MetaContext;
-use lean_types::monad::{MetaM, TermM};
+use lean_types::monad::{CommandM, MetaM, TermM};
 use lean_types::prelude::*;
 
 pub(crate) type R<T> = core::result::Result<T, Exception>;
@@ -29,6 +31,33 @@ pub(crate) type R<T> = core::result::Result<T, Exception>;
 pub(crate) fn coerced_text(s: &str) -> MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi};
     crate::data::vocab::message::of_format(Format::text(LString::new(s)))
+}
+
+/// `Format.line` as `MessageData`.
+pub(crate) fn of_format_line() -> MessageData {
+    use lean_types::init::data::format::basic::{Format, FormatApi};
+    crate::data::vocab::message::of_format(Format::line())
+}
+
+/// `throwUnsupportedSyntax`.
+pub(crate) fn unsupported<T>() -> R<T> {
+    Err(crate::elab::exception::unsupported_syntax_exception())
+}
+
+/// `liftIO`: an I/O error becomes an error at the command's reference.
+pub(crate) fn lift_io<T>(m: &CommandM<'_>, r: Result<T, IoError>) -> R<T> {
+    use lean_types::lean::elab::command::ContextApi as _;
+    use lean_types::lean::exception::ExceptionApi as _;
+    r.map_err(|e| {
+        // `↑(toString e) : MessageData` is `ofFormat (format _)`
+        let msg = {
+            use lean_types::init::data::format::basic::{Format, FormatApi};
+            crate::data::vocab::message::of_format(Format::text(
+                slean_init::system::init::system::io_error::to_string(e),
+            ))
+        };
+        Exception::error(m.ctx().r#ref().clone(), msg)
+    })
 }
 
 /// `whnf e` at transparency `.all` (`withTransparency .all`: the keyed config with its
@@ -81,6 +110,12 @@ pub(crate) fn get_optional(stx: &Syntax) -> Option<Syntax> {
 /// `stx[i]`.
 pub(crate) fn arg(stx: &Syntax, i: u64) -> Syntax {
     slean_init::core_data::init::prelude::syntax_get_arg(stx, &lean_obj::Nat::from_u64(i))
+}
+
+/// `stx.isOfKind k`.
+pub(crate) fn kind_is(stx: &Syntax, k: &[&str]) -> bool {
+    let kind = crate::elab::options::name_of(k);
+    slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), &kind)
 }
 
 /// `withTheReader Core.Context f x` in `TermElabM`.

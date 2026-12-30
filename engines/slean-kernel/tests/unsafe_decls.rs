@@ -44,10 +44,7 @@ fn verdict(decls: &[String]) -> Option<String> {
     }
     text.push('\n');
     let ex = slean_olean::ndjson::read_bytes(text.as_bytes()).expect("read the export");
-    let opts = CheckOptions {
-        threads: 1,
-        ..CheckOptions::default()
-    };
+    let opts = CheckOptions::default();
     match check_export_nbe(&ex.store, &ex.decls, &opts).result {
         Ok(()) => None,
         Err(e) => {

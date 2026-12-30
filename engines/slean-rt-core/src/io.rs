@@ -14,10 +14,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 // The `unsafe` blocks of this file rely on these invariants, cited as IO1-IO3, and on `lean.h`'s
 // object model (object.rs's O1-O4):
-// IO1. `IO_HANDLE_CLASS` and `STREAM_STDIN/STDOUT/STDERR` are written once, by `initialize_io`
+// IO1. `STREAM_STDIN/STDOUT/STDERR` are written once, by `initialize_io`
 //      at runtime initialization (before any Lean code or thread runs), and only read after; the
 //      three streams are persistent.
-// IO2. A handle (`IO.FS.Handle`) is an external object of `IO_HANDLE_CLASS` owning an open C
+// IO2. A handle (`IO.FS.Handle`) is an external object of `handle_class`'s owning an open C
 //      `FILE*` (closed once, by its finalizer); a borrowed handle keeps its stream open.
 // IO3. The C library gets valid arguments: NUL-terminated strings (`c_path`'s checked paths,
 //      C string literals, a borrowed Lean string's bytes, which a NUL follows) and buffers of the
@@ -25,7 +25,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 unsafe extern "C-unwind" {
     // Defined in Lean's `Init` (`@[export]`): the stream of a handle (an external object of
-    // `IO_HANDLE_CLASS`) and an `IO.Error`'s text.
+    // `handle_class`'s) and an `IO.Error`'s text.
     fn lean_stream_of_handle(h: lean_obj_arg) -> lean_obj_res;
     fn lean_io_error_to_string(err: lean_obj_arg) -> lean_obj_res;
 }
@@ -503,7 +503,14 @@ fn io_error_to_string(e: Owned) -> Owned {
 // ---------------------------------------------------------------------------------------------
 // Handles and streams
 
-static mut IO_HANDLE_CLASS: *mut lean_external_class = core::ptr::null_mut();
+/// The class of a handle, registered with the first one: a file can be opened before anybody begins the runtime.
+static IO_HANDLE_CLASS: slean_base::sync::OnceLock<usize> = slean_base::sync::OnceLock::new();
+
+fn handle_class() -> *mut lean_external_class {
+    let register =
+        || lean_register_external_class(Some(io_handle_finalizer), Some(io_handle_foreach));
+    *IO_HANDLE_CLASS.get_or_init(|| register() as usize) as *mut lean_external_class
+}
 
 unsafe extern "C-unwind" fn io_handle_finalizer(h: *mut c_void) {
     // SAFETY: IO2: the dead handle's own stream, closed once.
@@ -519,8 +526,8 @@ unsafe extern "C-unwind" fn io_handle_finalizer(h: *mut c_void) {
 /// # Safety
 /// `o` is an external object, live or just dead.
 pub(crate) unsafe fn is_a_file_s(o: *mut lean_object) -> bool {
-    // SAFETY: IO1; the object's class.
-    unsafe { lean_get_external_class(o) == IO_HANDLE_CLASS }
+    // SAFETY: the object's class.
+    unsafe { lean_get_external_class(o) == handle_class() }
 }
 
 unsafe extern "C-unwind" fn io_handle_foreach(_: *mut c_void, _: b_lean_obj_arg) {}
@@ -536,8 +543,8 @@ pub(crate) unsafe fn stream_of_file(f: *mut libc::FILE) -> lean_obj_res {
 }
 
 pub(crate) unsafe fn io_wrap_handle(f: *mut libc::FILE) -> lean_obj_res {
-    // SAFETY: IO1, IO2: a fresh handle of the registered class taking ownership of the stream.
-    unsafe { lean_alloc_external(IO_HANDLE_CLASS, f as *mut c_void) }
+    // SAFETY: IO2: a fresh handle of the registered class taking ownership of the stream.
+    unsafe { lean_alloc_external(handle_class(), f as *mut c_void) }
 }
 
 static mut STREAM_STDIN: *mut lean_object = core::ptr::null_mut();
@@ -758,11 +765,9 @@ pub(crate) unsafe fn flush_without_waiting(out: *mut libc::FILE) {
 }
 
 pub(crate) unsafe fn initialize_io() {
-    // SAFETY: IO1: once, at runtime initialization, before any reader: registers the handle class
-    // and builds the three default streams (made persistent) from the C library's streams.
+    // SAFETY: IO1: once, at runtime initialization, before any reader: builds the three default
+    // streams (made persistent) from the C library's streams.
     unsafe {
-        IO_HANDLE_CLASS =
-            lean_register_external_class(Some(io_handle_finalizer), Some(io_handle_foreach));
         // spec 035 FR11: every byte as it is, as in Lean's. The C library opens these three as text: a line's end is
         // written as two bytes and read as one, and the byte 26 ends what's read. (It fails for one that isn't there.)
         #[cfg(windows)]
@@ -904,6 +909,75 @@ pub(crate) fn leaves(what: &'static str) -> Option<Owned> {
     crate::session::leave(what).then(refused).flatten()
 }
 
+/// `path` opened for [`lean_io_prim_handle_mk`]'s `mode`: `open` with `O_CLOEXEC` (std's), the flags of each mode: read; write, created or
+/// truncated; write, created new; read and write; append, created.
+#[cfg(unix)]
+fn opened_as(path: &std::path::Path, mode: u8) -> std::io::Result<std::fs::File> {
+    let mut opts = std::fs::OpenOptions::new();
+    match mode {
+        0 => opts.read(true),
+        1 => opts.write(true).create(true).truncate(true),
+        2 => opts.write(true).create_new(true),
+        3 => opts.read(true).write(true),
+        _ => opts.append(true).create(true),
+    };
+    opts.open(path)
+}
+
+/// `path` opened for [`lean_io_prim_handle_mk`]'s `mode`, as the C library's `open` does it: as long as it's open, nobody removes or renames it, and one
+/// that's appended to can be locked and cut, too. One to be written anew is made anew by Windows, which refuses that of a hidden file and does it of
+/// a device. (std opens it first and cuts it then: a hidden one is written, and `NUL` can't be cut.)
+#[cfg(windows)]
+fn opened_as(path: &std::path::Path, mode: u8) -> std::io::Result<std::fs::File> {
+    use std::os::windows::io::FromRawHandle as _;
+    use windows_sys::Win32::Foundation::{GENERIC_READ, GENERIC_WRITE, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::Storage::FileSystem::*;
+    let (access, how) = match mode {
+        0 => (GENERIC_READ, OPEN_EXISTING),
+        1 => (GENERIC_WRITE, CREATE_ALWAYS),
+        2 => (GENERIC_WRITE, CREATE_NEW),
+        3 => (GENERIC_READ | GENERIC_WRITE, OPEN_EXISTING),
+        _ => (GENERIC_WRITE, OPEN_ALWAYS),
+    };
+    let name = wide_name(path);
+    let share = FILE_SHARE_READ | FILE_SHARE_WRITE;
+    let none = core::ptr::null();
+    // SAFETY: a name with a zero at its end; no attributes for a child of ours to have it by; what's opened is the file's own from here on.
+    unsafe {
+        let nobody = core::ptr::null_mut();
+        match CreateFileW(
+            name.as_ptr(),
+            access,
+            share,
+            none,
+            how,
+            FILE_ATTRIBUTE_NORMAL,
+            nobody,
+        ) {
+            INVALID_HANDLE_VALUE => Err(std::io::Error::last_os_error()),
+            file => Ok(std::fs::File::from_raw_handle(file)),
+        }
+    }
+}
+
+/// `path` for a function of Windows', with a zero at its end: a long one, which those take in one form alone, in that, as std has it.
+#[cfg(windows)]
+fn wide_name(path: &std::path::Path) -> Vec<u16> {
+    use std::os::windows::ffi::OsStrExt as _;
+    // (a directory's name may have twelve letters less than `MAX_PATH`, so that a file's fits into it)
+    const LONG: usize = 260 - 12;
+    let units = |of: &std::ffi::OsStr| -> Vec<u16> { of.encode_wide().collect() };
+    let whole = units(std::path::absolute(path).unwrap_or_default().as_os_str());
+    let begins = |by: &str| whole.starts_with(&units(by.as_ref()));
+    let name = match whole.get(1..3) == Some(&units(":\\".as_ref())) {
+        _ if whole.len() < LONG || begins(r"\\?\") || begins(r"\\.\") => units(path.as_os_str()),
+        true => [units(r"\\?\".as_ref()), whole].concat(),
+        false if begins(r"\\") => [&units(r"\\?\UNC\".as_ref()), &whole[2..]].concat(),
+        false => units(path.as_os_str()),
+    };
+    name.into_iter().chain([0]).collect()
+}
+
 /// `Handle.mk (filename : @& String) (mode : FS.Mode) : IO Handle`
 #[abi(frame)]
 pub fn lean_io_prim_handle_mk(filename: Borrowed<'_>, mode: u8) -> Owned {
@@ -927,29 +1001,10 @@ pub fn lean_io_prim_handle_mk(filename: Borrowed<'_>, mode: u8) -> Owned {
         }
         crate::observe::outside()
     };
-    // `open` with `O_CLOEXEC` (std's), the flags of each mode: read; write, created or truncated;
-    // write, created new; read and write; append, created
-    let mut opts = std::fs::OpenOptions::new();
-    match mode {
-        0 => opts.read(true),
-        1 => opts.write(true).create(true).truncate(true),
-        2 => opts.write(true).create_new(true),
-        3 => opts.read(true).write(true),
-        _ => opts.append(true).create(true),
-    };
     if mode != 0 {
         crate::runs::effect_on(p.as_ref());
     }
-    // (as the C library's `open` there: as long as a file is open, nobody removes or renames it)
-    #[cfg(windows)]
-    {
-        use windows_sys::Win32::Storage::FileSystem::{FILE_SHARE_READ, FILE_SHARE_WRITE};
-        std::os::windows::fs::OpenOptionsExt::share_mode(
-            &mut opts,
-            FILE_SHARE_READ | FILE_SHARE_WRITE,
-        );
-    }
-    let opened = opts.open(p.as_ref());
+    let opened = opened_as(p.as_ref(), mode);
     // spec 017 FR45: a file slean serves, the file system lacking it.
     let served = match &opened {
         Err(e) if mode == 0 && e.kind() == std::io::ErrorKind::NotFound => virtual_open(name),
@@ -1002,9 +1057,7 @@ struct Stream<'a>(*mut libc::FILE, core::marker::PhantomData<&'a lean_object>);
 impl<'a> Stream<'a> {
     /// The stream of the handle `h`, borrowed for the call.
     fn of(h: Borrowed<'a>) -> Stream<'a> {
-        // SAFETY: IO1: the class is written once, by `init`, before any handle exists.
-        let class = unsafe { IO_HANDLE_CLASS };
-        let f = h.external_data(class).expect("an IO.FS.Handle");
+        let f = h.external_data(handle_class()).expect("an IO.FS.Handle");
         Stream(f as *mut libc::FILE, core::marker::PhantomData)
     }
 
@@ -1575,18 +1628,23 @@ pub fn lean_io_set_heartbeats(count: Owned) -> Owned {
 pub fn lean_io_getenv(var: Borrowed<'_>) -> Owned {
     let seen = crate::observe::outside();
     let name = var.str_bytes().expect("a String");
-    // a name holding a NUL has no variable (Lean's runtime: its C string ends there, unchecked)
-    if name.contains(&0) {
+    // a name holding a NUL has no variable (Lean's runtime: its C string ends there, unchecked), and on Windows neither has one like `=C:`, which the system keeps
+    // for itself: the C library there lists none of these
+    if name.contains(&0) || cfg!(windows) && name.first().is_none_or(|c| *c == b'=') {
         seen.known();
         return Owned::none();
     }
-    let found = slean_base::env::any(&os_str(name));
+    #[cfg(windows)]
+    let begun = crate::uv::system::as_begun(&os_str(name));
+    #[cfg(not(windows))]
+    let begun = None;
+    let found = begun.unwrap_or_else(|| slean_base::env::any(&os_str(name)));
     seen.is(|| Event::Env {
         name,
         value: found.as_ref().map(|v| v.as_encoded_bytes()),
     });
     match found {
-        Some(v) => Owned::some(Owned::string(v.as_encoded_bytes())),
+        Some(v) => Owned::some(Owned::string(&as_lean(&v))),
         None => Owned::none(),
     }
 }
@@ -1913,13 +1971,17 @@ fn stat_on_disk(path: &[u8]) -> std::io::Result<()> {
     }
     // spec 035 FR21: a file under a build directory being installed waits for it.
     slean_base::fsgate::wait_bytes(path);
+    let Some(at) = in_uvs_words(path) else {
+        seen.known();
+        return Err(std::io::ErrorKind::NotFound.into());
+    };
     #[cfg(windows)]
-    let md = found(&in_session_dir(path), true).map(|found| match found {
-        Found::File(md, _) => Some(md),
-        Found::Device => None,
+    let md = found(&at, true).map(|found| match found {
+        Found::File(md, _) | Found::Link(md, ..) => Some(md),
+        Found::Null => None,
     });
     #[cfg(not(windows))]
-    let md = std::fs::metadata(in_session_dir(path)).map(Some);
+    let md = std::fs::metadata(at).map(Some);
     seen.is(|| Event::Stat {
         path,
         follow: true,
@@ -1982,6 +2044,9 @@ pub fn lean_io_realpath(filename: Owned) -> Owned {
             });
             Owned::io_ok(Owned::string(real.as_os_str().as_encoded_bytes()))
         }
+        // (what can be opened and has no path, such as `NUL`, keeps the name that it was asked by)
+        #[cfg(windows)]
+        Err(_) if opened_to_ask(&path, true).is_ok() => Owned::io_ok(filename),
         Err(_) => {
             seen.is(|| Event::RealPath {
                 path: name.str_bytes().unwrap_or_default(),
@@ -1998,13 +2063,19 @@ fn why_not_listed(_path: &std::path::Path, e: &std::io::Error) -> Option<c_int> 
     Some(errno_of(e))
 }
 
-/// The `errno` of `opendir` for `path`, which can't be listed: it's MinGW's there, which only asks whether that's a directory. One that can't be read has nothing in it, and
-/// that's no error.
+/// The `errno` of `opendir` for `path`, which can't be listed: it's MinGW's there, which only asks by this function whether that's a directory, or a link made
+/// for one. One that can't be read, or leads nowhere, has nothing in it, and that's no error.
 #[cfg(windows)]
 fn why_not_listed(path: &std::path::Path, _e: &std::io::Error) -> Option<c_int> {
-    match std::fs::metadata(path) {
-        Ok(of) if of.is_dir() => None,
-        Err(_) if !path.as_os_str().is_empty() => Some(libc::ENOENT),
+    use windows_sys::Win32::Storage::FileSystem::{
+        FILE_ATTRIBUTE_DIRECTORY, GetFileAttributesW, INVALID_FILE_ATTRIBUTES,
+    };
+    let name = wide_name(path);
+    // SAFETY: a name with a zero at its end.
+    match unsafe { GetFileAttributesW(name.as_ptr()) } {
+        _ if path.as_os_str().is_empty() => Some(libc::ENOTDIR),
+        INVALID_FILE_ATTRIBUTES => Some(libc::ENOENT),
+        is if is & FILE_ATTRIBUTE_DIRECTORY != 0 => None,
         _ => Some(libc::ENOTDIR),
     }
 }
@@ -2055,7 +2126,7 @@ pub fn lean_io_read_dir(dirname: Borrowed<'_>) -> Owned {
     // an entry that cannot be read is left out (std ends the listing after a failed `readdir`)
     let there = rd.into_iter().flatten().filter_map(Result::ok);
     let mut names: Vec<Vec<u8>> = there
-        .map(|entry| entry.file_name().as_encoded_bytes().to_vec())
+        .map(|entry| as_lean(&entry.file_name()).into_owned())
         .collect();
     match served {
         None => seen.is(|| Event::List {
@@ -2080,83 +2151,252 @@ fn filetime_to_unix(ft_100ns: u64) -> (i64, i64) {
     let delta = ft_100ns as i128 - EPOCH_DIFF_100NS;
     let sec = delta.div_euclid(10_000_000) as i64;
     let nsec = (delta.rem_euclid(10_000_000) * 100) as i64;
-    (sec, nsec)
+    (in_a_long(sec), nsec)
 }
 
-/// libuv's `uv_fs_unlink` there: the file goes though it's read-only, and so does a link to a directory, but no directory.
+/// The seconds of a file's time as libuv has them: in C's `long`, which is of 32 bits on Windows.
+#[cfg(windows)]
+fn in_a_long(seconds: i64) -> i64 {
+    // truncates: as there, where 1601 and 2040 are other years
+    i64::from(seconds as i32)
+}
+
+/// libuv's `uv_fs_unlink` there: the file goes though it's read-only, and so does a link to a directory, but no directory. Another name of the same file, a
+/// hard link, is as read-only as before.
 #[cfg(windows)]
 fn remove_as_unlink(path: &std::path::Path) -> std::io::Result<()> {
-    use std::os::windows::fs::{FileTypeExt as _, MetadataExt as _};
-    use windows_sys::Win32::Storage::FileSystem::FILE_ATTRIBUTE_READONLY;
-    let md = std::fs::symlink_metadata(path)?;
+    use std::os::windows::fs::{FileTypeExt as _, MetadataExt as _, OpenOptionsExt as _};
+    use std::os::windows::io::AsRawHandle as _;
+    use windows_sys::Win32::Storage::FileSystem::*;
+    let md = std::fs::symlink_metadata(path).map_err(|e| {
+        // (what libuv asks of a file to remove is a wrong argument to that device)
+        let is_null = opened_to_ask(path, false).is_ok_and(|file| is_null(&file));
+        let wrong = windows_sys::Win32::Foundation::ERROR_INVALID_PARAMETER as i32;
+        match is_null {
+            true => std::io::Error::from_raw_os_error(wrong),
+            false => e,
+        }
+    })?;
     if md.file_type().is_symlink_dir() {
         return std::fs::remove_dir(path);
     }
-    if md.is_file() && md.file_attributes() & FILE_ATTRIBUTE_READONLY != 0 {
-        let mut may = md.permissions();
-        may.set_readonly(false);
-        std::fs::set_permissions(path, may)?;
+    if !md.is_file() || md.file_attributes() & FILE_ATTRIBUTE_READONLY == 0 {
+        return std::fs::remove_file(path);
     }
+    let how = FILE_DISPOSITION_INFO_EX {
+        Flags: FILE_DISPOSITION_FLAG_DELETE
+            | FILE_DISPOSITION_FLAG_POSIX_SEMANTICS
+            | FILE_DISPOSITION_FLAG_IGNORE_READONLY_ATTRIBUTE,
+    };
+    let mut open = std::fs::File::options();
+    let file = open
+        .access_mode(DELETE | FILE_WRITE_ATTRIBUTES)
+        .open(path)?;
+    // SAFETY: the file is open, and `how` is the structure that this question goes with, of the length that's said.
+    let gone = unsafe {
+        let (what, size) = ((&raw const how).cast(), size_of_val(&how) as u32);
+        SetFileInformationByHandle(file.as_raw_handle(), FileDispositionInfoEx, what, size) != 0
+    };
+    if gone {
+        return Ok(());
+    }
+    drop(file);
+    // (a file system, or a Windows, that has no such way)
+    let mut may = md.permissions();
+    may.set_readonly(false);
+    std::fs::set_permissions(path, may)?;
     std::fs::remove_file(path)
 }
 
-/// What lies at a path of Windows'.
+/// The file at `path` open for what it is alone, which every user may ask of it, and of a directory too: the one that a link there leads to, if it's to be
+/// followed (`follow`).
 #[cfg(windows)]
-enum Found {
-    /// A file, a directory or a link, and how many names it has.
-    File(std::fs::Metadata, u64),
-    /// A device, such as `NUL`.
-    Device,
-}
-
-/// What lies at `path`, of one opening: what `std::fs::metadata` says of it, or `symlink_metadata` unless a link is to be followed (`follow`).
-#[cfg(windows)]
-fn found(path: &std::path::Path, follow: bool) -> std::io::Result<Found> {
+fn opened_to_ask(path: &std::path::Path, follow: bool) -> std::io::Result<std::fs::File> {
     use std::os::windows::fs::OpenOptionsExt as _;
-    use std::os::windows::io::AsRawHandle as _;
-    use windows_sys::Win32::Storage::FileSystem::*;
-    // (as libuv's `fs__stat_prepare_path`: a file may have a slash behind its name)
-    let name = path.as_os_str().as_encoded_bytes();
-    let path = match name {
-        [.., before, b'/' | b'\\'] if *before != b':' => os_str(&name[..name.len() - 1]),
-        _ => os_str(name),
+    use windows_sys::Win32::Storage::FileSystem::{
+        FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
     };
-    let path = std::path::Path::new(&*path);
-    // (for its attributes alone, which every user may read, and a directory's too)
     let link = if follow {
         0
     } else {
         FILE_FLAG_OPEN_REPARSE_POINT
     };
-    let mut how = std::fs::OpenOptions::new();
-    let opened = how
-        .access_mode(0)
-        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | link);
-    let Ok(file) = opened.open(path) else {
+    let mut how = std::fs::File::options();
+    let how = how.access_mode(0);
+    how.custom_flags(FILE_FLAG_BACKUP_SEMANTICS | link)
+        .open(path)
+}
+
+/// What lies at a path of Windows'.
+#[cfg(windows)]
+enum Found {
+    /// A file or a directory, and how many names it has.
+    File(std::fs::Metadata, u64),
+    /// A link, how many names it has, and of how many bytes the one is that it leads to.
+    Link(std::fs::Metadata, u64, u64),
+    /// `NUL`.
+    Null,
+}
+
+/// What lies at `path`, of one opening: what `std::fs::metadata` says of it, or `symlink_metadata` unless a link is to be followed (`follow`).
+#[cfg(windows)]
+fn found(path: &std::path::Path, follow: bool) -> std::io::Result<Found> {
+    use std::os::windows::ffi::{OsStrExt as _, OsStringExt as _};
+    use std::os::windows::fs::MetadataExt as _;
+    use std::os::windows::io::AsRawHandle as _;
+    use windows_sys::Win32::Storage::FileSystem::*;
+    // (as libuv's `fs__stat_prepare_path`: a file may have a slash behind its name)
+    let mut name: Vec<u16> = path.as_os_str().encode_wide().collect();
+    let [slash, backslash, colon] = [b'/', b'\\', b':'].map(u16::from);
+    if let [.., before, last] = name[..]
+        && [slash, backslash].contains(&last)
+        && before != colon
+    {
+        name.pop();
+    }
+    let path = std::path::PathBuf::from(std::ffi::OsString::from_wide(&name));
+    let Ok(file) = opened_to_ask(&path, follow) else {
         // (one that nobody else may open: `std` asks its directory)
         let of = if follow {
             std::fs::metadata
         } else {
             std::fs::symlink_metadata
         };
-        return of(path).map(|md| Found::File(md, 1));
+        return of(&path).map(|md| Found::File(md, 1));
     };
     let mut of = BY_HANDLE_FILE_INFORMATION::default();
     // SAFETY: the file is open for the calls, the second of which writes the structure that it's given.
-    let names = unsafe {
-        match GetFileType(file.as_raw_handle()) {
-            FILE_TYPE_CHAR => return Ok(Found::Device),
-            _ if GetFileInformationByHandle(file.as_raw_handle(), &mut of) == 0 => 1,
-            _ => u64::from(of.nNumberOfLinks),
-        }
+    let (is_device, is_said) = unsafe {
+        let file = file.as_raw_handle();
+        let is_device = GetFileType(file) == FILE_TYPE_CHAR;
+        let is_said = GetFileInformationByHandle(file, &mut of) != 0;
+        (is_device, is_said)
     };
-    Ok(Found::File(file.metadata()?, names))
+    // (libuv knows of one device, and Windows can't say what it's asked of another: the console, a serial port)
+    if is_device && is_null(&file) {
+        return Ok(Found::Null);
+    }
+    if is_device && !is_said {
+        let why = windows_sys::Win32::Foundation::ERROR_INVALID_FUNCTION;
+        return Err(std::io::Error::from_raw_os_error(why as i32));
+    }
+    let names = match is_said {
+        true => u64::from(of.nNumberOfLinks),
+        false => 1,
+    };
+    let md = file.metadata()?;
+    if follow || md.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT == 0 {
+        return Ok(Found::File(md, names));
+    }
+    match leads_to(&file) {
+        Some(bytes) => Ok(Found::Link(md, names, bytes)),
+        None => found(&path, true),
+    }
+}
+
+/// Whether `file` is `NUL`, by the kind of the device (`fs__stat_handle`).
+#[cfg(windows)]
+fn is_null(file: &std::fs::File) -> bool {
+    use std::os::windows::io::AsRawHandle as _;
+    use windows_sys::Wdk::Storage::FileSystem::{
+        FileFsDeviceInformation, NtQueryVolumeInformationFile,
+    };
+    use windows_sys::Win32::System::IO::IO_STATUS_BLOCK;
+    const FILE_DEVICE_NULL: u32 = 0x15;
+    // (`FILE_FS_DEVICE_INFORMATION`: the kind, and its characteristics)
+    let mut kind = [0u32; 2];
+    let mut status = IO_STATUS_BLOCK::default();
+    // SAFETY: the file is open for the call, which writes no more than the two numbers.
+    let said = unsafe {
+        let (to, len) = (kind.as_mut_ptr().cast(), size_of_val(&kind) as u32);
+        let of = file.as_raw_handle();
+        NtQueryVolumeInformationFile(of, &mut status, to, len, FileFsDeviceInformation)
+    };
+    said >= 0 && kind[0] == FILE_DEVICE_NULL
+}
+
+/// How many bytes the name has that the link `file` leads to, as libuv gives it (`fs__readlink_handle`); `None` for what's no link to libuv, though it's a
+/// `reparse point` too: a volume that's mounted there, a file whose bytes the system has elsewhere.
+#[cfg(windows)]
+fn leads_to(file: &std::fs::File) -> Option<u64> {
+    use std::os::windows::ffi::OsStrExt as _;
+    use std::os::windows::io::AsRawHandle as _;
+    use windows_sys::Win32::System::IO::DeviceIoControl;
+    use windows_sys::Win32::System::Ioctl::FSCTL_GET_REPARSE_POINT;
+    const SYMLINK: u32 = 0xa000_000c;
+    const MOUNT_POINT: u32 = 0xa000_0003;
+    const APP_EXEC_LINK: u32 = 0x8000_001b;
+    let mut data = vec![0u8; 16 << 10];
+    let mut len = 0;
+    // SAFETY: the file is open for the call, which writes no more than the buffer has.
+    let is_read = unsafe {
+        let nothing = core::ptr::null();
+        let to = data.as_mut_ptr().cast();
+        let no_other = core::ptr::null_mut();
+        let of = file.as_raw_handle();
+        DeviceIoControl(
+            of,
+            FSCTL_GET_REPARSE_POINT,
+            nothing,
+            0,
+            to,
+            // fits: 16 KiB
+            data.len() as u32,
+            &mut len,
+            no_other,
+        )
+    };
+    let data = data.get(..len as usize).filter(|_| is_read != 0)?;
+    let half = |at: usize| Some(u16::from_le_bytes(data.get(at..at + 2)?.try_into().ok()?));
+    let tag = u32::from(half(0)?) | u32::from(half(2)?) << 16;
+    // (its name among all the names behind the head, which has flags for a link that isn't a junction)
+    let named = |names: usize| -> Option<Vec<u16>> {
+        let (at, len) = (names + usize::from(half(8)?), usize::from(half(10)?));
+        (at..at + len).step_by(2).map(half).collect()
+    };
+    let units = |text: &str| -> Vec<u16> { std::ffi::OsStr::new(text).encode_wide().collect() };
+    let has_drive = |name: &[u16]| {
+        let is_letter = |c: &u16| u8::try_from(*c).is_ok_and(|c| c.is_ascii_alphabetic());
+        name.first().is_some_and(is_letter) && name.get(1) == Some(&u16::from(b':'))
+    };
+    let is_all_or_slash = |name: &[u16]| name.get(2).is_none_or(|c| *c == u16::from(b'\\'));
+    let to = match tag {
+        SYMLINK => {
+            let name = named(20)?;
+            match name.strip_prefix(&units(r"\??\")[..]) {
+                Some(to) if has_drive(to) && is_all_or_slash(to) => to.to_vec(),
+                // (`\??\UNC\server\share` is `\\server\share`)
+                Some(to)
+                    if String::from_utf16_lossy(to)
+                        .to_lowercase()
+                        .starts_with(r"unc\") =>
+                {
+                    name[6..].to_vec()
+                }
+                _ => name,
+            }
+        }
+        MOUNT_POINT => {
+            let name = named(16)?;
+            let to = name.strip_prefix(&units(r"\??\")[..])?;
+            (has_drive(to) && is_all_or_slash(to)).then(|| to.to_vec())?
+        }
+        // (texts with a zero behind each, the third of which is the program)
+        APP_EXEC_LINK if u32::from(half(8)?) >= 3 => {
+            let all: Option<Vec<u16>> = (12..data.len() - 1).step_by(2).map(half).collect();
+            let program = all?.split(|c| *c == 0).nth(2)?.to_vec();
+            (has_drive(&program) && program.get(2) == Some(&u16::from(b'\\'))).then_some(program)?
+        }
+        _ => return None,
+    };
+    let bytes = char::decode_utf16(to).map(|c| c.map_or(3, char::len_utf8));
+    Some(bytes.sum::<usize>() as u64)
 }
 
 /// `IO.FS.Metadata` of `filename`: accessed, modified, byteSize, (nlink), type; following a symbolic
 /// link (`stat`) or not (`lstat`), as std's `metadata` and `symlink_metadata`.
 fn stat_common(filename: Borrowed<'_>, follow: bool, seen: crate::observe::Outside) -> Owned {
-    let path = match fs_path(filename) {
+    let path = match uv_path(filename) {
         Ok(path) => path,
         Err(e) => {
             seen.known();
@@ -2164,14 +2404,15 @@ fn stat_common(filename: Borrowed<'_>, follow: bool, seen: crate::observe::Outsi
         }
     };
     #[cfg(windows)]
-    let (md, names) = match found(path.as_ref(), follow) {
-        Ok(Found::File(md, names)) => (Ok(md), names),
+    let (md, names, leads_to) = match found(path.as_ref(), follow) {
+        Ok(Found::File(md, names)) => (Ok(md), names, None),
+        Ok(Found::Link(md, names, bytes)) => (Ok(md), names, Some(bytes)),
         // (libuv says nothing of it but that it's one)
-        Ok(Found::Device) => {
+        Ok(Found::Null) => {
             seen.known();
             return file_metadata((0, 0), (0, 0), 0, 1, 3);
         }
-        Err(e) => (Err(e), 1),
+        Err(e) => (Err(e), 1, None),
     };
     #[cfg(not(windows))]
     let md = match follow {
@@ -2188,7 +2429,15 @@ fn stat_common(filename: Borrowed<'_>, follow: bool, seen: crate::observe::Outsi
         Ok(md) => {
             seen.is(|| stat(Some(FileId::of(&md))));
             let ft = md.file_type();
-            let ty: u8 = if ft.is_symlink() {
+            // (what's a link on Windows, `found` says; a directory is of no bytes to libuv there, however many its list takes)
+            #[cfg(windows)]
+            let (is_link, size) = match leads_to {
+                Some(bytes) => (true, bytes),
+                None => (false, if ft.is_dir() { 0 } else { md.len() }),
+            };
+            #[cfg(not(windows))]
+            let (is_link, size) = (ft.is_symlink(), md.len());
+            let ty: u8 = if is_link {
                 2
             } else if ft.is_dir() {
                 0
@@ -2208,9 +2457,11 @@ fn stat_common(filename: Borrowed<'_>, follow: bool, seen: crate::observe::Outsi
                 (filetime_to_unix(md.last_access_time()), names)
             };
             let (s, ns) = FileId::of(&md).written_at();
+            #[cfg(windows)]
+            let s = in_a_long(s);
             let m = (s, i64::from(ns));
             crate::observe::accessed(name, follow, a);
-            (a, m, md.len(), nlink, ty)
+            (a, m, size, nlink, ty)
         }
         Err(e) => {
             // spec 017 FR45: a file slean serves, the file system lacking it: a regular file, or a directory of such files (of
@@ -2330,12 +2581,21 @@ pub fn lean_io_rename(from: Borrowed<'_>, to: Borrowed<'_>) -> Owned {
     crate::runs::effect_on(t.as_ref());
     #[cfg(unix)]
     let r = slean_base::replace::place(&f, &t);
-    // (a path that's longer than what Windows' own functions take, and Lean's runtime with them, is std's)
+    // (a path that's longer than what Windows' own functions take, and Lean's runtime with them, is std's; a read-only file isn't replaced there either)
     #[cfg(windows)]
     let r = match [&f, &t].iter().all(|p| p.as_os_str().len() < 248) {
         true => {
             use windows_sys::Win32::Storage::FileSystem::MOVEFILE_REPLACE_EXISTING;
             move_file(&f, &t, MOVEFILE_REPLACE_EXISTING)
+        }
+        false
+            if std::fs::metadata(&t)
+                .is_ok_and(|md| md.is_file() && md.permissions().readonly()) =>
+        {
+            use windows_sys::Win32::Foundation::ERROR_ACCESS_DENIED;
+            Err(std::io::Error::from_raw_os_error(
+                ERROR_ACCESS_DENIED as i32,
+            ))
         }
         false => slean_base::replace::place(&f, &t),
     };
@@ -2438,10 +2698,12 @@ pub fn lean_io_hard_link(orig: Borrowed<'_>, link: Borrowed<'_>) -> Owned {
         return e;
     }
     let seen = crate::observe::outside();
-    let (o, l) = match (fs_path(orig), fs_path(link)) {
+    let (o, l) = match (uv_path(orig), uv_path(link)) {
         (Ok(o), Ok(l)) => (o, l),
         (Err(e), _) | (_, Err(e)) => return e,
     };
+    // (what's written by the new name is in the file that had one before)
+    crate::runs::effect_on(o.as_ref());
     crate::runs::effect_on(l.as_ref());
     #[cfg(not(target_vendor = "apple"))]
     let r = std::fs::hard_link(o.as_ref(), l.as_ref());
@@ -2480,17 +2742,21 @@ fn temp_template() -> Result<Vec<u8>, c_int> {
     Ok(path)
 }
 
+/// A path in the temporary directory for a new file or directory, as libuv makes it of the `tmp.XXXXXXXX` that Lean's runtime gives it: the last six letters
+/// are drawn.
 #[cfg(windows)]
-fn win_temp_candidate() -> std::path::PathBuf {
-    use core::sync::atomic::{AtomicU64, Ordering};
-    static SEQ: AtomicU64 = AtomicU64::new(0);
-    let n = SEQ.fetch_add(1, Ordering::Relaxed);
-    let t = steady_now().as_nanos() as u64;
-    let hash = t
-        .wrapping_mul(6364136223846793005)
-        .wrapping_add(n.wrapping_mul(1442695040888963407))
-        ^ (std::process::id() as u64);
-    slean_base::env::temp_dir().join(format!("tmp.{:08x}", (hash >> 16) as u32))
+fn win_temp_candidate() -> Result<std::path::PathBuf, c_int> {
+    use core::hash::BuildHasher as _;
+    const LETTERS: &[u8; 62] = b"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+    // (keys that the system draws, others for each call)
+    let mut drawn = std::hash::RandomState::new().hash_one(std::process::id());
+    let mut name = String::from("tmp.XX");
+    for _ in 0..6 {
+        name.push(LETTERS[(drawn % 62) as usize].into());
+        drawn /= 62;
+    }
+    let dir = crate::uv::sys::tmpdir()?;
+    Ok(std::path::Path::new(&*os_str(&dir)).join(name))
 }
 
 #[cfg(target_os = "linux")]
@@ -2512,12 +2778,13 @@ fn unnamed_file() -> std::io::Result<std::fs::File> {
 fn unnamed_file() -> std::io::Result<std::fs::File> {
     use std::os::windows::fs::OpenOptionsExt as _;
     use windows_sys::Win32::Storage::FileSystem::FILE_FLAG_DELETE_ON_CLOSE;
+    let path = win_temp_candidate().map_err(|_| std::io::ErrorKind::NotFound)?;
     std::fs::OpenOptions::new()
         .read(true)
         .write(true)
         .create_new(true)
         .custom_flags(FILE_FLAG_DELETE_ON_CLOSE)
-        .open(win_temp_candidate())
+        .open(path)
 }
 
 /// Whether `name` can name an environment variable (io.cpp's `is_env_var_name`, Lean v4.37): not
@@ -2546,7 +2813,7 @@ pub fn lean_io_create_tempfile() -> Owned {
         };
         match handle_of(file, c"r+", 0) {
             Ok(h) => {
-                crate::runs::made_temporary(&path[..path.len() - 1]);
+                crate::runs::made_temporary((*os_str(&path[..path.len() - 1])).as_ref());
                 let name = Owned::string(&path[..path.len() - 1]);
                 Owned::io_ok(Owned::ctor(0, vec![h, name], &[]))
             }
@@ -2556,7 +2823,10 @@ pub fn lean_io_create_tempfile() -> Owned {
     #[cfg(windows)]
     {
         for _ in 0..128 {
-            let path = win_temp_candidate();
+            let path = match win_temp_candidate() {
+                Ok(path) => path,
+                Err(e) => return Owned::io_uv_error(e, None),
+            };
             match std::fs::OpenOptions::new()
                 .read(true)
                 .write(true)
@@ -2564,7 +2834,7 @@ pub fn lean_io_create_tempfile() -> Owned {
                 .open(&path)
             {
                 Ok(f) => {
-                    crate::runs::made_temporary(path.as_os_str().as_encoded_bytes());
+                    crate::runs::made_temporary(&path);
                     return match handle_of(f, c"r+b", O_BINARY) {
                         Ok(h) => {
                             let name = Owned::string(path.to_string_lossy().as_bytes());
@@ -2599,7 +2869,7 @@ pub fn lean_io_create_tempdir() -> Owned {
         };
         match crate::os::make_temp_dir(&mut path) {
             Ok(()) => {
-                crate::runs::made_temporary(&path[..path.len() - 1]);
+                crate::runs::made_temporary((*os_str(&path[..path.len() - 1])).as_ref());
                 Owned::io_ok(Owned::string(&path[..path.len() - 1]))
             }
             Err(e) => Owned::io_uv_error(-e, None),
@@ -2608,9 +2878,15 @@ pub fn lean_io_create_tempdir() -> Owned {
     #[cfg(windows)]
     {
         for _ in 0..128 {
-            let path = win_temp_candidate();
+            let path = match win_temp_candidate() {
+                Ok(path) => path,
+                Err(e) => return Owned::io_uv_error(e, None),
+            };
             match std::fs::create_dir(&path) {
-                Ok(()) => return Owned::io_ok(Owned::string(path.to_string_lossy().as_bytes())),
+                Ok(()) => {
+                    crate::runs::made_temporary(&path);
+                    return Owned::io_ok(Owned::string(path.to_string_lossy().as_bytes()));
+                }
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
                 Err(e) => return Owned::io_uv_error(-uv_errno_of(&e), None),
             }
@@ -2625,7 +2901,7 @@ pub fn lean_io_remove_file(filename: Borrowed<'_>) -> Owned {
         return e;
     }
     let seen = crate::observe::outside();
-    let p = match fs_path(filename) {
+    let p = match uv_path(filename) {
         Ok(p) => p,
         Err(e) => return e,
     };
@@ -2654,14 +2930,14 @@ pub fn lean_chmod(filename: Borrowed<'_>, mode: u32) -> Owned {
     };
     crate::runs::effect_on(p.as_ref());
     // `chmod` (std's `set_permissions`); on Windows only the owner's write bit, as the C
-    // library's `_chmod` (a file without it is read-only)
+    // library's `_chmod` (a file without it is read-only; of a link, the link)
     #[cfg(unix)]
     let r = {
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(p.as_ref(), std::fs::Permissions::from_mode(mode))
     };
     #[cfg(windows)]
-    let r = std::fs::metadata(p.as_ref()).and_then(|m| {
+    let r = std::fs::symlink_metadata(p.as_ref()).and_then(|m| {
         let mut perms = m.permissions();
         perms.set_readonly(mode & 0o200 == 0);
         std::fs::set_permissions(p.as_ref(), perms)
@@ -2683,9 +2959,11 @@ pub fn lean_io_process_get_current_dir() -> Owned {
     // it set one
     match crate::session::getcwd() {
         Ok(p) => {
-            let dir = p.as_os_str().as_encoded_bytes();
-            seen.is(|| Event::CurrentDir { dir: Some(dir) });
-            Owned::io_ok(Owned::string(dir))
+            let dir = p.as_os_str();
+            seen.is(|| Event::CurrentDir {
+                dir: Some(dir.as_encoded_bytes()),
+            });
+            Owned::io_ok(Owned::string(&as_lean(dir)))
         }
         Err(e) => Owned::io_system_error(e.raw_os_error().unwrap_or(libc::EIO), None),
     }
@@ -3131,7 +3409,7 @@ pub unsafe fn deep_copy(o: b_lean_obj_arg) -> lean_obj_res {
                 let scalars = crate::object::lean_object_byte_size(src) - from;
                 // fits: a constructor's size, a small object's
                 let n = lean_alloc_ctor_memory((head(num_objs) + scalars) as u32);
-                lean_set_st_header(n, tag as u32, num_objs as u32);
+                lean_set_st_header(n, crate::object::own_tag(src) as u32, num_objs as u32);
                 core::ptr::copy_nonoverlapping(
                     (src as *const u8).add(from),
                     (n as *mut u8).add(head(num_objs)),
@@ -3258,11 +3536,17 @@ mod tmpdir_tests {
     fn a_session_s_temporary_directory_is_its_environment_s() {
         let s = crate::session::Session::new();
         s.set_env([("TMPDIR".to_string(), "/session/tmp/".to_string())]);
-        assert_eq!(s.run(crate::uv::sys::tmpdir), Ok(b"/session/tmp".to_vec()));
+        assert_eq!(
+            s.run(crate::uv::sys::tmpdir),
+            Ok(Ok(b"/session/tmp".to_vec()))
+        );
         let t = crate::session::Session::new();
         t.unset_env("TMPDIR");
         t.set_env([("TMP".to_string(), "/session/tmp2".to_string())]);
-        assert_eq!(t.run(crate::uv::sys::tmpdir), Ok(b"/session/tmp2".to_vec()));
+        assert_eq!(
+            t.run(crate::uv::sys::tmpdir),
+            Ok(Ok(b"/session/tmp2".to_vec()))
+        );
     }
 
     /// spec 010 FR1: `IO.FS.createTempFile` and `createTempDir` ask libuv for the directory with a buffer of `PATH_MAX`
@@ -3355,10 +3639,43 @@ pub(crate) fn os_str(bytes: &[u8]) -> std::borrow::Cow<'_, std::ffi::OsStr> {
     std::borrow::Cow::Borrowed(std::os::unix::ffi::OsStrExt::from_bytes(bytes))
 }
 /// A Lean string's bytes as a path or a variable's name: on Unix as they are, text or not (spec 010 FR84); on Windows, whose
-/// own are UTF-16, with what is no text replaced.
+/// own are UTF-16, with what is no text replaced, by Windows itself as for the names that Lean's runtime gives its functions.
 #[cfg(windows)]
 pub(crate) fn os_str(bytes: &[u8]) -> std::borrow::Cow<'_, std::ffi::OsStr> {
-    std::borrow::Cow::Owned(String::from_utf8_lossy(bytes).into_owned().into())
+    use std::os::windows::ffi::OsStringExt as _;
+    use windows_sys::Win32::Globalization::{CP_UTF8, MultiByteToWideChar};
+    if let Ok(text) = std::str::from_utf8(bytes) {
+        return std::borrow::Cow::Borrowed(text.as_ref());
+    }
+    // fits: a name (and each byte makes one unit at most)
+    let mut wide = vec![0u16; bytes.len()];
+    let [from, to] = [bytes.len(), wide.len()].map(|n| n as i32);
+    // SAFETY: both are as long as is said.
+    let units =
+        unsafe { MultiByteToWideChar(CP_UTF8, 0, bytes.as_ptr(), from, wide.as_mut_ptr(), to) };
+    wide.truncate(units as usize);
+    std::borrow::Cow::Owned(std::ffi::OsString::from_wide(&wide))
+}
+
+/// The C library's words for its own number `errno` (`strerror`). Windows has other numbers for the same errors, and other words.
+pub fn c_words(errno: c_int) -> String {
+    #[cfg(unix)]
+    return slean_base::os_error::text(&std::io::Error::from_raw_os_error(errno));
+    // SAFETY: the C library has a text for every number, which stays as it is until this thread asks again.
+    #[cfg(windows)]
+    unsafe {
+        let words = libc::strerror(errno);
+        core::ffi::CStr::from_ptr(words).to_string_lossy().into()
+    }
+}
+
+/// What the system calls something, as a Lean string's bytes: on Unix as it is, text or not; on Windows text always, where half of a character, which a name can
+/// have there, is replaced as Windows does it for Lean's runtime.
+pub(crate) fn as_lean(name: &std::ffi::OsStr) -> std::borrow::Cow<'_, [u8]> {
+    match (cfg!(windows), name.to_string_lossy()) {
+        (true, std::borrow::Cow::Owned(text)) => text.into_bytes().into(),
+        _ => name.as_encoded_bytes().into(),
+    }
 }
 
 /// The path a borrowed `FilePath` string names, or the `IO` error of one holding a NUL byte.
@@ -3370,6 +3687,28 @@ fn fs_path(p: Borrowed<'_>) -> Result<std::borrow::Cow<'_, std::path::Path>, Own
     // spec 035 FR21: a file under a build directory being installed waits for it.
     slean_base::fsgate::wait_bytes(bytes);
     Ok(in_session_dir(bytes))
+}
+
+/// [`fs_path`] for the calls that Lean's runtime leaves to libuv (`stat`, `unlink`, `link`): a name that it can't read is no file's.
+fn uv_path(p: Borrowed<'_>) -> Result<std::borrow::Cow<'_, std::path::Path>, Owned> {
+    fs_path(p)?;
+    let path = in_uvs_words(p.str_bytes().expect("a String"));
+    path.ok_or_else(|| Owned::io_uv_error(-libc::ENOENT, Some(&p)))
+}
+
+/// [`in_session_dir`] as libuv reads the name. On Windows that's otherwise than Windows' own functions do, which put a mark for each byte that is no text
+/// ([`slean_base::utf8::wtf8`]): `None` for a name that it can't read.
+fn in_uvs_words(name: &[u8]) -> Option<std::borrow::Cow<'_, std::path::Path>> {
+    #[cfg(windows)]
+    if std::str::from_utf8(name).is_err() {
+        use std::os::windows::ffi::OsStringExt as _;
+        let path = std::path::PathBuf::from(std::ffi::OsString::from_wide(
+            &slean_base::utf8::wtf8(name)?,
+        ));
+        let own = crate::session::resolve(&path);
+        return Some(own.unwrap_or(path).into());
+    }
+    Some(in_session_dir(name))
 }
 
 /// spec 044 FR8: the C path `p` in the bound session's own current directory, when it is relative

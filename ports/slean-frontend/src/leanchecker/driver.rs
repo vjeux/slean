@@ -269,12 +269,11 @@ fn fast_path(sp: &List<FilePath>, targets: &[Name], fresh: bool) -> Result<(), N
         .iter()
         .map(|p| std::path::PathBuf::from(path_str(p)))
         .collect();
-    let threads = slean_base::concurrency::budget();
     let names: Vec<names::Name> = targets.iter().map(lean_types::names::kept).collect();
     // (`modToFilePath` finds no file for a name with a number)
     let of_texts = |n: &names::Name| !n.parts().any(names::Part::is_number);
     let checked = match names.iter().all(of_texts) {
-        true => fast::check(&search, &names, fresh, threads),
+        true => fast::check(&search, &names, fresh),
         false => Err(No::from(
             "a module name has a numeric component".to_string(),
         )),
@@ -286,7 +285,7 @@ fn fast_path(sp: &List<FilePath>, targets: &[Name], fresh: bool) -> Result<(), N
                     "leanchecker",
                     "leanchecker: the fast kernel accepted {} declarations of {} target modules \
                      ({} modules read in {:.2?}, {} of their {} constants decoded before the \
-                     checks, checked on {threads} threads in {:.2?}; theorems declared again: {} \
+                     checks, checked in {:.2?}; theorems declared again: {} \
                      with the same proof, {} with another)",
                     c.records,
                     targets.len(),

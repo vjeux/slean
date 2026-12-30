@@ -21,18 +21,38 @@ fn child(how: &str, env: &[(&str, &str)]) -> (String, std::process::ExitStatus) 
     drop(c);
     let mut out = String::new();
     r.read_to_string(&mut out).unwrap();
+    // (as the C library of Windows ends its lines)
+    let out = out.replace("\r\n", "\n");
     (out, child.wait().unwrap())
 }
+
+/// The exit code of a process that aborts: none on Unix, where it's a signal.
+const ABORTS: Option<i32> = if cfg!(windows) {
+    Some(0xC000_0409_u32 as i32)
+} else {
+    None
+};
 
 fn die(how: &str) -> ! {
     // SAFETY: a NUL-terminated string to the C library's own `stdout`; a fresh owned message and a
     // boxed default value, as `panic!` passes them; a size no system gives.
     unsafe {
-        unsafe extern "C" {
-            // Darwin's `stdout` is a macro over `__stdoutp` (as slean-rt-core's io.rs links it).
-            #[cfg_attr(target_vendor = "apple", link_name = "__stdoutp")]
-            static mut stdout: *mut libc::FILE;
-        }
+        #[cfg(unix)]
+        let stdout = {
+            unsafe extern "C" {
+                // Darwin's `stdout` is a macro over `__stdoutp` (as slean-rt-core's io.rs links it).
+                #[cfg_attr(target_vendor = "apple", link_name = "__stdoutp")]
+                static mut stdout: *mut libc::FILE;
+            }
+            stdout
+        };
+        #[cfg(windows)]
+        let stdout = {
+            unsafe extern "C" {
+                fn __acrt_iob_func(index: u32) -> *mut libc::FILE;
+            }
+            __acrt_iob_func(1)
+        };
         libc::fputs(c"out before\n".as_ptr(), stdout);
         match how {
             "internal" => slean_rt_core::object::internal_panic(b"after"),
@@ -68,11 +88,8 @@ fn a_dying_process_loses_no_output() {
         let (o, e) = (out.find("out before"), out.find(message));
         assert!(o.is_some() && e.is_some(), "{how}: {out}");
         assert_eq!(o < e, before, "{how}: {out}");
-        assert_eq!(
-            status.code(),
-            if env.is_empty() { Some(1) } else { None },
-            "{how}: {status}"
-        );
+        let ends = if env.is_empty() { Some(1) } else { ABORTS };
+        assert_eq!(status.code(), ends, "{how}: {status}");
         // a program's standard error is Lean's: no line of slean's own
         assert!(!out.contains("slean:"), "{how}: {out}");
     }
@@ -81,7 +98,7 @@ fn a_dying_process_loses_no_output() {
         let (out, status) = child(how, &abort);
         assert!(out.contains("INTERNAL PANIC: "), "{how}: {out}");
         assert!(!out.contains("out before"), "{how}: {out}");
-        assert_eq!(status.code(), None, "{how}: {status}");
+        assert_eq!(status.code(), ABORTS, "{how}: {status}");
     }
 }
 

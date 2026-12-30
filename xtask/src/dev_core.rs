@@ -7,8 +7,7 @@
 
 use std::path::{Path, PathBuf};
 
-/// The core's package pack in a cache entry and in a toolchain's `lib/lean`: raw, so that no
-/// toolchain unpacks it at its first read (spec 017 FR52's in-place unpacking is a compact pack's).
+/// The core's one file in a cache entry and in a toolchain's `lib/lean`.
 const PACK: &str = slean_pack::install::CORE;
 
 /// How a toolchain got its core.
@@ -42,8 +41,7 @@ fn key_of(stdlib: &str, headers: &str, compiler: &str) -> String {
         stdlib.as_bytes(),
         headers.as_bytes(),
         compiler.as_bytes(),
-        &slean_pack::format::MAGIC,
-        &slean_pack::format::REVISION.to_le_bytes(),
+        &slean_pack::form::layout::MAGIC,
         &slean_pack::cdn::REVISION.to_le_bytes(),
         slean_base::made::number(),
         &crate::release::CORE_PACK_LAYOUT.to_le_bytes(),
@@ -68,8 +66,7 @@ fn sources_of(stdlib: &str, headers: &str) -> String {
         crate::lean_src::DEFAULT_LEAN_VERSION.as_bytes(),
         stdlib.as_bytes(),
         headers.as_bytes(),
-        &slean_pack::format::MAGIC,
-        &slean_pack::format::REVISION.to_le_bytes(),
+        &slean_pack::form::layout::MAGIC,
         &slean_pack::cdn::REVISION.to_le_bytes(),
         slean_base::made::number(),
     ] {
@@ -291,7 +288,7 @@ fn prune(cache: &Path, new: &Path) {
 /// Installs the Lean core in `toolchain`'s `lib/lean`: from the user's cache when an entry of its key
 /// is there; else, unless its caller wants its `own` compiler's, the newest entry of the same sources,
 /// headers and pack format ([`stand_in`]), which [`stood_in`] then names; else built from the vendored
-/// sources with the toolchain (in `target/slean-library`), packed into one raw pack in place of the
+/// sources with the toolchain (in `target/slean-library`), put together into one file in place of the
 /// modules' `.slean` files, and kept in the cache, published whole (a temporary directory renamed into
 /// place: concurrent builds of one key keep the first).
 pub(crate) fn install(toolchain: &Path, own: bool) -> Result<Got, String> {
@@ -340,7 +337,7 @@ fn install_in(toolchain: &Path, cache: &Path, own: bool) -> Result<Got, String> 
     let src = crate::lean_src::ensure()?.join("src");
     let out = crate::library_src::out_dir(&crate::util::repo_root());
     let b = crate::library_src::build_and_install(toolchain, &src, &out, false)?;
-    crate::release::core_pack_raw(toolchain)?;
+    crate::release::core_pack(toolchain, None)?;
     // Not a release's library (its per-module `.slean` files are packed): `release build` refuses it.
     let _ = std::fs::remove_file(lib.join(crate::library_src::FROM_SOURCE));
     // The modules' directories the packed files leave empty: a toolchain made from the entry has none.

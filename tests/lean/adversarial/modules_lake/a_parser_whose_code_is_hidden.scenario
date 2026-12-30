@@ -1,0 +1,80 @@
+A parser of a `module` whose text calls a function of another one, or reads a constant that an initializer sets: files that have that one's code by a `meta import`, and files that have
+its type alone, imported beside each other. Lean ends the import of the latter with an error, and gives the others the parser. Slean makes a parser once for all files of a build
+where all of them have the same (spec 012 FR8), and here they haven't.
+(Red first with a parser taken by its constant's code alone: the files whose import official Lean refuses were built.)
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Uses"]
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+
+[[lean_lib]]
+name = "Uses"
+globs = ["Uses.+"]
+--! file Adv/Help.lean
+module
+public section
+def Adv.helper (s : String) : String := "hel" ++ s
+--! file Adv/Words.lean
+module
+public import Lean
+public section
+initialize Adv.word : String ← return "wo" ++ "rd "
+--! file Adv/Syn.lean
+module
+public import Adv.Help
+meta import Adv.Help
+public meta import Lean
+public section
+set_option compiler.checkMeta false
+@[command_parser] meta def Adv.hello : Lean.ParserDescr :=
+  .node `Adv.hello 1022 (.binary `andthen (.symbol (Adv.helper "lo ")) (.const `num))
+@[command_parser] meta def Adv.plain : Lean.ParserDescr :=
+  .node `Adv.plain 1022 (.binary `andthen (.symbol ("pla" ++ "in ")) (.const `num))
+@[command_elab Adv.hello, command_elab Adv.plain] meta def Adv.elab : Lean.Elab.Command.CommandElab :=
+  fun s => Lean.logInfo m!"{s}"
+--! file Adv/Reads.lean
+module
+public import Adv.Words
+meta import Adv.Words
+public meta import Lean
+public section
+set_option compiler.checkMeta false
+@[command_parser] meta def Adv.reads : Lean.ParserDescr :=
+  .node `Adv.reads 1022 (.binary `andthen (.symbol Adv.word) (.const `num))
+@[command_elab Adv.reads] meta def Adv.elabReads : Lean.Elab.Command.CommandElab := fun s => Lean.logInfo m!"{s}"
+--! files 5 Uses/Meta#.lean
+module
+meta import Adv.Syn
+meta import Adv.Help
+hello #
+plain #
+--! files 5 Uses/Hidden#.lean
+module
+import Adv.Syn
+plain #
+--! files 5 Uses/Plain#.lean
+import Adv.Syn
+import Adv.Reads
+hello #
+plain #
+word #
+--! files 5 Uses/HiddenWord#.lean
+module
+import Adv.Reads
+word #
+--! files 3 Uses/MetaWord#.lean
+module
+import Adv.Reads
+meta import Adv.Words
+word #
+--! fails
+--! step the parser is its module's own
+--! edit Adv/Syn.lean: (Adv.helper "lo ") ==> ("hel" ++ "lo ")
+--! fails
+--! step and calls the other one again
+--! edit Adv/Syn.lean: ("hel" ++ "lo ") ==> (Adv.helper "lo ")
+--! fails

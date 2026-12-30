@@ -81,12 +81,7 @@ pub fn internal_panic(msg: &[u8]) -> ! {
 /// In a session it ends the session (spec 044 FR10).
 pub fn damaged(path: &std::path::Path, what: &str) -> ! {
     let message = format!("error: failed to read '{}': {what}\n", path.display());
-    let exit = crate::stop::Stop::Exit(1);
-    crate::stop::stop(exit, message.as_bytes());
-    if crate::ending::first_to_say() {
-        cerr(message.as_bytes());
-    }
-    crate::ending::after_streams(1)
+    crate::ending::run_fails(message.as_bytes())
 }
 
 /// How Lean's process ends after an internal panic.
@@ -815,7 +810,8 @@ unsafe fn push_children(
         if tag <= LeanMaxCtorTag {
             let it = lean_ctor_obj_cptr(o);
             for i in 0..lean_ctor_num_objs(o) as usize {
-                push(*it.add(i));
+                // (another thread may give a map its two fields meanwhile, lean-obj's `later`: they're what threads share, or nothing)
+                push(AtomicPtr::from_ptr(it.add(i)).load(Ordering::Acquire));
             }
             return;
         }
@@ -1514,6 +1510,33 @@ pub fn set_entries_of(give: fn(usize)) {
     let _ = ENTRIES.set(give);
 }
 
+/// spec 017 FR101: the constructor's number of a structure of which slean makes the fields when somebody first reads them (lean-obj's `later`): no
+/// other object has it, as no type of Lean's that is used has so many constructors with fields.
+pub const MADE_LATER: u8 = LeanMaxCtorTag;
+
+/// The number that the constructor `o` has for Lean, as [`own_fields`] says how many fields. Who copies an object, or compares it with another one,
+/// asks here.
+///
+/// # Safety
+/// `o` is a live constructor object.
+#[inline(always)]
+pub unsafe fn own_tag(o: *mut lean_object) -> u8 {
+    // SAFETY: `o` is a live constructor (the contract).
+    unsafe {
+        let tag = lean_ptr_tag(o);
+        let is_later = tag == MADE_LATER && own_fields(o) != lean_ctor_num_objs(o);
+        if is_later { 0 } else { tag }
+    }
+}
+
+/// spec 017 FR101: gives an object that waits for its fields these ([`own_fields`]).
+static FIELDS: slean_base::sync::OnceLock<fn(*mut lean_object)> = slean_base::sync::OnceLock::new();
+
+/// Sets what [`own_fields`] asks of an object behind whose fields slean keeps something (lean-obj's `later`).
+pub fn set_fields_of(give: fn(*mut lean_object)) {
+    let _ = FIELDS.set(give);
+}
+
 /// spec 017 FR72: whether the array `o` may be one that an import left empty until somebody reads it: persistent, with
 /// room, and nothing in it.
 ///
@@ -1548,7 +1571,8 @@ pub unsafe fn with_entries(o: *mut lean_object) {
 
 /// spec 016 FR18: how many object fields the constructor `o` has for Lean: all but a last one in which slean keeps a value of its own,
 /// behind those of the object's type. It's no part of what the object says, and stays there when Lean's code writes another value into
-/// the object's memory. Who copies an object, or compares it field by field, asks here.
+/// the object's memory. Who copies an object, or compares it field by field, asks here. One whose fields are made when somebody first
+/// reads them (spec 017 FR101) has them once this returns.
 ///
 /// # Safety
 /// `o` is a live constructor object.
@@ -1565,7 +1589,13 @@ pub unsafe fn own_fields(o: *mut lean_object) -> u32 {
         if lean_is_scalar(last) || lean_ptr_tag(last) != LeanExternal {
             return n;
         }
-        n - u32::from(is_slean_s(last))
+        if !is_slean_s(last) {
+            return n;
+        }
+        if let Some(give) = FIELDS.get() {
+            give(o);
+        }
+        n - 1
     }
 }
 
@@ -2008,6 +2038,8 @@ impl Owned {
         // retained one by one before `a` is released.
         unsafe {
             Owned::from_raw({
+                // (one that gets its elements when somebody first reads it: spec 017 FR72)
+                with_entries(a);
                 let mut cap = lean_array_capacity(a);
                 if expand {
                     cap = (cap + 1) * 2;
@@ -2405,7 +2437,9 @@ impl Borrowed<'_> {
                 if ref_maybe_mt(r) {
                     let v = mt_take(mt_ref_val(r));
                     // spec 010 FR61: this thread fills the slot again (`modify`'s put)
-                    TAKEN.with(|t| t.borrow_mut().push(r as usize));
+                    TAKEN.with(|t| {
+                        slean_base::mem::with_room(&mut *t.borrow_mut()).push(r as usize)
+                    });
                     v
                 } else {
                     let v = (*lean_to_ref(r)).m_value;

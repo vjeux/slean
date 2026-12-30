@@ -235,6 +235,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     #[allow(clippy::indexing_slicing)] // slots are hashes masked to the table's size
     pub(super) fn inst(&mut self, clo: V, x: V) -> R<V> {
         stat!(self.insts);
+        debug_assert_ne!(clo.0, 0, "`Nat` is no function");
         let slot = (mix2(u64::from(clo.0), u64::from(x.0)) as usize) & (INST_CACHE - 1);
         let c = self.inst_cache[slot];
         if c.0 == clo.0 && c.1 == x.0 {

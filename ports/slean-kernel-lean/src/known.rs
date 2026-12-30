@@ -141,10 +141,10 @@ impl<T> Table<T> {
 }
 
 impl<T> Noted<T> {
-    /// Whether nobody else has the object any more. (Then nobody gets it again: nobody is given it from here.) Of one whose owners aren't counted
-    /// that's never known, and nothing is read of it: its region may be gone.
+    /// Whether nobody else has the object any more. (Then nobody gets it again: nobody is given it from here, nor from the maps that wait to be made, if it's one of these.) Of one whose owners
+    /// aren't counted that's never known, and nothing is read of it: its region may be gone.
     fn is_left(&self) -> bool {
-        self.counted && self.object.get().is_likely_unshared()
+        self.counted && lean_obj::later::is_left(self.object.get())
     }
 
     /// Releases what it holds. Where a region was freed since, some of that may lie in it, which nothing may touch any

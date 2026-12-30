@@ -7,8 +7,8 @@
 use crate::elab::options::name_of;
 use crate::elab::port_util::arg as sarg;
 use crate::elab::port_util::coerced_text as fmt_text;
+use crate::elab::port_util::of_format_line as fmt_line;
 use crate::elab::port_util::text;
-use crate::elab_decl::mutual_inductive::of_format_line as fmt_line;
 use crate::elab_decl::util::text as str_msg;
 use lean_obj::closure::Closure;
 use lean_obj::{LeanLazy, Obj, Value};

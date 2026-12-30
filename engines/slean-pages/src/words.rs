@@ -2,7 +2,7 @@
 
 #![forbid(unsafe_code)]
 
-use crate::memory::Zeros;
+use std::sync::atomic::AtomicU8;
 use std::sync::atomic::Ordering::{AcqRel, Acquire};
 
 const EMPTY: u8 = 0;
@@ -14,28 +14,28 @@ const OPEN: u8 = 2;
 const LOOKS: u32 = 1000;
 
 /// A word for each page. It goes from empty to open, by way of "somebody makes it" or not, and never back.
-pub(crate) struct Words(Zeros);
+pub(crate) struct Words(&'static [AtomicU8]);
 
 impl Words {
-    /// Of so many pages, all empty. `None` where the system gives no room.
-    pub(crate) fn new(pages: usize) -> Option<Words> {
+    /// Of as many pages as there are `words`, zeros: all empty.
+    pub(crate) fn new(words: &'static [AtomicU8]) -> Words {
         const { assert!(EMPTY == 0) };
-        Zeros::bytes(pages).map(Words)
+        Words(words)
     }
 
     /// How many pages there are.
     pub(crate) fn len(&self) -> usize {
-        self.0.as_bytes().len()
+        self.0.len()
     }
 
     /// Whether `page` can be read.
     pub(crate) fn is_open(&self, page: usize) -> bool {
-        self.0.as_bytes()[page].load(Acquire) == OPEN
+        self.0[page].load(Acquire) == OPEN
     }
 
     /// Whether nobody has begun with `page`: it's the caller's to make.
     pub(crate) fn take(&self, page: usize) -> bool {
-        self.0.as_bytes()[page]
+        self.0[page]
             .compare_exchange(EMPTY, MAKING, AcqRel, Acquire)
             .is_ok()
     }
@@ -57,7 +57,7 @@ impl Words {
     /// Says that `page` can be read. Whoever says so has written all of it, and the system has let everybody read it. Whether nobody has said
     /// so before.
     pub(crate) fn open(&self, page: usize) -> bool {
-        self.0.as_bytes()[page].swap(OPEN, AcqRel) != OPEN
+        self.0[page].swap(OPEN, AcqRel) != OPEN
     }
 }
 
@@ -69,7 +69,7 @@ mod tests {
     /// theirs in the end.
     #[test]
     fn a_page_is_one_threads_until_it_is_open() {
-        let words = Words::new(2).unwrap();
+        let words = Words::new(Box::leak(Box::new([const { AtomicU8::new(0) }; 2])));
         assert_eq!(words.len(), 2);
         let taken = std::sync::atomic::AtomicUsize::new(0);
         slean_base::sync::scope(|s| {
