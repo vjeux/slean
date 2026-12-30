@@ -52,7 +52,6 @@ systems	engines/slean-rt-core/src/uv/stream.rs	9
 systems	engines/slean-rt-core/src/uv/sys.rs	3
 systems	engines/slean-rt-core/src/uv/system.rs	2
 systems	engines/slean-rt-core/src/uv/udp_ev.rs	1
-systems	engines/slean-term/src/chunked.rs	2
 systems	ports/slean-lake/src/build/lake_workers.rs	2
 systems	ports/slean-lake/src/build/module_imports.rs	1
 systems	ports/slean-lake/src/build/signals.rs	1
@@ -120,7 +119,6 @@ at-once	engines/slean-rt-core/src/alloc.rs	4
 at-once	engines/slean-rt-core/src/init.rs	2
 at-once	engines/slean-rt-core/src/stack_overflow.rs	1
 at-once	engines/slean-rt-core/src/task.rs	4
-at-once	engines/slean-term/src/chunked.rs	1
 at-once	ports/slean-kernel-lean/src/ahead.rs	1
 at-once	ports/slean-lake/src/build/lake_workers.rs	6
 at-once	ports/slean-lean/src/elab/import.rs	1
@@ -141,7 +139,6 @@ map	engines/slean-rt-core/src/heap_sites.rs	1
 map	engines/slean-rt-core/src/rc_census.rs	1
 map	engines/slean-rt-core/src/runs_linux.rs	1
 map	engines/slean-rt-core/src/second_stack.rs	1
-map	engines/slean-term/src/chunked.rs	1
 tuning	engines/slean-base/src/cache.rs	2
 tuning	engines/slean-base/src/mem.rs	1
 tuning	engines/slean-ir/src/interp.rs	1

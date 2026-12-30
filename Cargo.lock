@@ -1568,8 +1568,8 @@ name = "slean-term"
 version = "0.0.0"
 dependencies = [
  "hashbrown 0.17.2",
- "libc",
  "slean-base",
+ "slean-os",
  "slean-test-env",
  "smallvec",
 ]
