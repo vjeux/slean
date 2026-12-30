@@ -6,6 +6,7 @@
 use crate::data::util::path::part_beside;
 use crate::data::vocab::declaration::to_constant_val;
 use crate::data::vocab::message_format::{kernel_says, kernel_words};
+use crate::env::fs_view::{Begun, Whose, files_for};
 use crate::env::import_needs::{Asks, Takes};
 use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
@@ -326,8 +327,15 @@ pub fn mk_ir_data(env: LeanEnvironment) -> ModuleData {
 /// `writeModule env fname writeIR`. spec 017 FR44: a `.slean` file name (`lean -o M.slean`) writes the
 /// module's parts as one module pack instead ([`write_module_slean`]); `SLEAN_PACK=0` writes the
 /// `.olean` files beside it as before.
-#[lean_obj::lean_export("Lean.writeModule", io, boxed, types(ret = "()"))]
-pub fn write_module(env: LeanEnvironment, fname: FilePath, write_ir: bool) -> Result<Obj, IoError> {
+#[lean_obj::lean_export("Lean.writeModule", io, boxed, types(ret = "()"), given(whose = slean_lean::env::fs_view::Whose::Programs))]
+pub fn write_module(
+    env: LeanEnvironment,
+    fname: FilePath,
+    write_ir: bool,
+    whose: Whose,
+) -> Result<Obj, IoError> {
+    // (a file that a program writes has to be there again: spec 043 FR34)
+    files_for(whose);
     let read = import_of(&env)?;
     crate::elab::import::check_files(&env, &read, None)?;
     write_module_as(env, fname, write_ir, read)
@@ -728,7 +736,7 @@ fn save_parts(
 pub fn read_module_data_parts(
     fnames: &LArray<FilePath>,
 ) -> Result<LArray<Prod<ModuleData, CompactedRegion>>, IoError> {
-    slean_rt::observe::outside();
+    files_for(Whose::Programs);
     read_module_data_parts_own(fnames)
 }
 
@@ -761,7 +769,7 @@ pub(crate) fn image_of(path: String, m: &Name, data: &ModuleData) -> Result<Imag
 /// `readModuleData fname`.
 #[lean_obj::lean_export("Lean.readModuleData", io, boxed)]
 pub fn read_module_data(fname: &FilePath) -> Result<Prod<ModuleData, CompactedRegion>, IoError> {
-    slean_rt::observe::outside();
+    files_for(Whose::Programs);
     region::read(fname, &LArray::new())
 }
 
@@ -769,6 +777,7 @@ pub fn read_module_data(fname: &FilePath) -> Result<Prod<ModuleData, CompactedRe
 /// FR76): the data of its `.olean` part, from that file or from a `.slean`. (An import's entries wait
 /// in the latter: [`crate::env::pack_read::build`].)
 pub fn read_written(fname: &FilePath) -> Result<ModuleData, IoError> {
+    files_for(Whose::Sleans);
     let path = fname.to_string();
     let path = std::path::Path::new(path.as_str());
     if !Part::Slean.is(path) {
@@ -1159,6 +1168,7 @@ fn set_imported_ir_entries_in(
 pub fn read_module_data_parts_of_mod(
     m: Name,
 ) -> Result<LArray<Prod<ModuleData, CompactedRegion>>, IoError> {
+    files_for(Whose::Programs);
     let (olean, found) = crate::env::pack_read::find(&m)?;
     match found {
         Some(Found::Files(_)) => {
@@ -1309,8 +1319,12 @@ fn what_it_says(d: &ModuleData) -> WentBy {
 }
 
 /// `readIRPartsOfMod mod`: the `.ir.sig` and `.ir` when the signature file exists.
-#[lean_obj::lean_export("_private.Lean.Environment.0.Lean.readIRPartsOfMod", io, boxed)]
-pub fn read_ir_parts_of_mod(m: Name) -> Result<LArray<Prod<ModuleData, CompactedRegion>>, IoError> {
+#[lean_obj::lean_export("_private.Lean.Environment.0.Lean.readIRPartsOfMod", io, boxed, given(whose = slean_lean::env::fs_view::Whose::Programs))]
+pub fn read_ir_parts_of_mod(
+    m: Name,
+    whose: Whose,
+) -> Result<LArray<Prod<ModuleData, CompactedRegion>>, IoError> {
+    files_for(whose);
     let (olean, found) = crate::env::pack_read::find(&m)?;
     let files = code_files_of(&olean);
     match found {
@@ -1540,12 +1554,13 @@ pub(crate) fn walk_imports(
     imports: &LArray<Import>,
     level: OLeanLevel,
     arts: &Obj,
+    begun: Begun,
 ) -> Result<Walked, IoError> {
     let is_module = (level as u8) < (OLeanLevel::Private as u8);
     let itself = slean_kernel_lean::headers::asked(is_module, imports);
     let imports = statements(&itself);
     let none = ImportState::mk(slean_rt::containers::HashMapExt::empty(), LArray::new());
-    let (left, ended) = modules_of(&imports, level, arts, is_module, false, &none);
+    let (left, ended) = modules_of(&imports, level, arts, is_module, false, &none, begun);
     ended?;
     let read = import_walk::state(none, &left);
     let modules = left.came;
@@ -1571,7 +1586,8 @@ fn whole_of(modules: &[Whole]) -> Vec<ImportedModule> {
     modules.iter().map(|m| m.module.clone()).collect()
 }
 
-/// What `importModulesCore imports` makes of the state `from`, and the error that it ends with, if one, as Lean's own words have it.
+/// What `importModulesCore imports` makes of the state `from`, and the error that it ends with, if one, as Lean's own words have it. Of an import that has
+/// begun: somebody has said whose it is.
 fn modules_of(
     imports: &LArray<Import>,
     global_level: OLeanLevel,
@@ -1579,6 +1595,7 @@ fn modules_of(
     is_exported: bool,
     load_ir_sig: bool,
     from: &ImportState,
+    _: Begun,
 ) -> (Left, Result<(), IoError>) {
     let _reading = crate::env::pack_read::reading();
     crate::elab::import::note_search(arts);
@@ -1676,12 +1693,19 @@ pub fn import_modules_core(
     load_ir_sig: bool,
     st: &Ref<Obj, ImportState>,
 ) -> Result<Obj, IoError> {
-    slean_rt::observe::outside();
     // (an import of its own: spec 044 FR22)
-    crate::env::fs_view::begin_import();
+    let begun = crate::env::fs_view::begin_import(Whose::Programs);
     let st = LeanRef::<ImportState>::new(st.as_obj().clone()).expect("ImportStateM's state");
     let walk = |from: &ImportState| {
-        modules_of(imports, global_level, &arts, is_exported, load_ir_sig, from)
+        modules_of(
+            imports,
+            global_level,
+            &arts,
+            is_exported,
+            load_ir_sig,
+            from,
+            begun,
+        )
     };
     // (with an error, too, the state is what the walk had come to: who catches it goes on from there)
     let (left, ended) = walk(&st.get());
@@ -2681,9 +2705,10 @@ fn assemble_import(
 
 /// `importModules imports opts trustLevel plugins leakEnv loadExts level arts`: under
 /// `profileitIO "import"`, the import closure (`importModulesCore`) under `withImporting`, after
-/// loading the plugins, then `finalizeImport`.
+/// loading the plugins, then `finalizeImport`. Who calls it in Rust says whose import it is: slean's own code
+/// imports what a configuration does, say, the toolchain's modules.
 #[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("Lean.importModules", io, boxed, repr(x6 = u8))]
+#[lean_obj::lean_export("Lean.importModules", io, boxed, repr(x6 = u8), given(whose = slean_lean::env::fs_view::Whose::Programs))]
 pub fn import_modules(
     imports: LArray<Import>,
     opts: lean_types::lean::data::options::Options,
@@ -2693,36 +2718,10 @@ pub fn import_modules(
     load_exts: bool,
     level: OLeanLevel,
     arts: Obj,
-) -> Result<LeanEnvironment, IoError> {
-    slean_rt::observe::outside();
-    import_modules_own(
-        imports,
-        opts,
-        trust_level,
-        plugins,
-        leak_env,
-        load_exts,
-        level,
-        arts,
-    )
-}
-
-/// [`import_modules`], for slean's own code: Lake's, which imports what a configuration does, the
-/// toolchain's modules. Lean code that imports reads files nobody lists (spec 031 FR106): which of the
-/// search path's directories has a module, and what each holds.
-#[allow(clippy::too_many_arguments)]
-pub fn import_modules_own(
-    imports: LArray<Import>,
-    opts: lean_types::lean::data::options::Options,
-    trust_level: u32,
-    plugins: LArray<lean_types::lean::setup::Plugin>,
-    leak_env: bool,
-    load_exts: bool,
-    level: OLeanLevel,
-    arts: Obj,
+    whose: Whose,
 ) -> Result<LeanEnvironment, IoError> {
     // spec 044 FR22: what earlier imports saw of the files is checked again
-    crate::env::fs_view::begin_import();
+    let begun = crate::env::fs_view::begin_import(whose);
     // spec 011 FR32: one environment loader. A persistent import (`leakEnv`, its extensions
     // loaded, initializers on) goes through it: the process's kept imports and the extension of a
     // kept base, each giving the environment this import makes.
@@ -2738,6 +2737,7 @@ pub fn import_modules_own(
             leak_env,
             level as u8,
             arts,
+            whose,
         );
     }
     if !crate::data::util::profile::is_on(&opts) {
@@ -2750,6 +2750,7 @@ pub fn import_modules_own(
             load_exts,
             level,
             arts,
+            begun,
         );
     }
     // `profileitIO "import" opts`: the import as an `IO` action, run (and timed) at once
@@ -2765,7 +2766,7 @@ pub fn import_modules_own(
             Obj::boxed(level as usize),
         ],
         1,
-        |caps, _| {
+        move |caps, _| {
             let level = match caps[7].unbox() {
                 Some(0) => OLeanLevel::Exported,
                 Some(1) => OLeanLevel::Server,
@@ -2780,6 +2781,7 @@ pub fn import_modules_own(
                 caps[6].unbox() == Some(1),
                 level,
                 caps[3].take(),
+                begun,
             );
             lean_obj::closure::est_out(r.map(Value::into_obj).map_err(Value::into_obj))
         },
@@ -2802,6 +2804,7 @@ fn import_modules_body(
     load_exts: bool,
     level: OLeanLevel,
     arts: Obj,
+    begun: Begun,
 ) -> Result<LeanEnvironment, IoError> {
     for imp in imports.iter() {
         if matches!(
@@ -2831,7 +2834,7 @@ fn import_modules_body(
     let r = (|| {
         // `plugins.forM fun {path, initFn?} => Lean.loadPlugin path initFn?`
         crate::compiler_ir::compiler::init_attr::load_plugins(&plugins)?;
-        let walked = walk_imports(&imports, level, &arts)?;
+        let walked = walk_imports(&imports, level, &arts, begun)?;
         // spec 017 FR54: every part is read: the packs opened for it are let go of (their memos
         // and mappings), the parts built from them kept for later imports of the process.
         crate::env::pack_read::release_open();
@@ -2853,8 +2856,7 @@ pub fn with_import_modules(
     act: Obj,
     trust_level: u32,
 ) -> Result<Obj, IoError> {
-    slean_rt::observe::outside();
-    let env = import_modules_own(
+    let env = import_modules(
         imports,
         opts,
         trust_level,
@@ -2864,6 +2866,7 @@ pub fn with_import_modules(
         OLeanLevel::Private,
         // `{}`: an empty `NameMap`
         Obj::boxed(1),
+        Whose::Programs,
     )?;
     let r = lean_obj::closure::decode_est_out(
         Closure::from_obj(act).into_apply2(env.clone().into_obj(), Obj::boxed(0)),

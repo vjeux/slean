@@ -958,6 +958,7 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
         opts.incr_load_file_name_q().clone(),
         opts.incr_header_save_file_name_q().clone(),
         c_in_slean,
+        crate::env::fs_view::Whose::TheFiles,
     )?;
     if let Some(env) = env_q.get() {
         if opts.run() {
