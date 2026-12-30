@@ -132,8 +132,8 @@ fn closure_calls_use_lean_apply_n_direct() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// spec 035 FR10: a shim holds functions of the toolchain's modules alone. What else a program's objects lack is a user's
-/// module's, and it does not link then, as with stock Lean.
+/// spec 035 FR10: a shim holds functions of the toolchain's modules alone, and there's none where the program lacks none of those. What else its objects lack is a user's module's, which a
+/// library of the link has, or the linker names, as with stock Lean.
 #[test]
 fn a_shim_takes_only_the_toolchains_modules() {
     let sysroot = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
@@ -147,8 +147,15 @@ fn a_shim_takes_only_the_toolchains_modules() {
     let name = slean_ir::Name::from_dotted("T");
     let compile =
         |undefined: &[String]| shim::compile_objects(undefined, "t", &search, &has, &name, &dir);
-    let why = compile(&users).unwrap_err();
-    assert!(why.contains("none of them the toolchain's"), "{why}");
+    assert_eq!(compile(&users), Ok(Vec::new()));
+    let beside = |undefined: &[String]| {
+        shim::build_exe_shim(undefined, "a program", &search, &dir, &has, &[])
+    };
+    assert_eq!(beside(&users), Ok(None));
+    // (where nothing is Lean's, it says each name, the initializers', too)
+    let nowhere = [dir.join("none")];
+    let why = shim::compile_objects(&users, "t", &nowhere, &has, &name, &dir).unwrap_err();
+    assert!(users.iter().all(|u| why.contains(u)), "{why}");
     let objs = compile(&[users.clone(), lacks(&["l_List_reverse___redArg"])].concat());
     let defined: HashSet<String> = objs
         .unwrap()

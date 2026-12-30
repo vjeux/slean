@@ -14,6 +14,8 @@ mod another_lean;
 mod another_slean;
 mod archives;
 mod below_official;
+#[cfg(unix)]
+mod beside_the_toolchains;
 mod beyond;
 mod boxed_names;
 #[cfg(target_os = "linux")]
@@ -8196,6 +8198,21 @@ fn step_168(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 181 of [`run`].
+#[cfg(unix)]
+fn step_181(check: &Check) -> Result<(), String> {
+    // 181. A package's library in the toolchain's own `lib/lean` (spec 035 FR10): see [`beside_the_toolchains`].
+    let dir = check.scratch.join("beside-the-toolchains");
+    let wrong = beside_the_toolchains::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        181,
+        "a package's library that lies beside the toolchain's own is linked as by stock Lean's (spec 035 FR10)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 169 of [`run`].
 #[cfg(target_os = "linux")]
 fn step_169(check: &Check) -> Result<(), String> {
@@ -8974,6 +8991,8 @@ const STEPS: &[Step] = &[
     (176, step_176),
     #[cfg(unix)]
     (180, step_180),
+    #[cfg(unix)]
+    (181, step_181),
     #[cfg(target_os = "linux")]
     (173, step_173),
     #[cfg(target_os = "linux")]

@@ -344,7 +344,6 @@ pub fn build_exe_shim(
     };
     let file = format!("{name}{}", std::env::consts::DLL_SUFFIX);
     let lib = beside.join(&file);
-    slean_base::observe::mutate("write", &lib);
     let work = slean_olean::archive::PrivateDir::new();
     let work = work.map_err(|e| format!("a directory for {what}'s objects: {e}"))?;
     let mut extra = if cfg!(windows) {
@@ -354,6 +353,10 @@ pub fn build_exe_shim(
     };
     extra.extend(link.iter().cloned());
     let objects = compile_objects(undefined, what, search_path, has, &name, work.path())?;
+    if objects.is_empty() {
+        return Ok(None);
+    }
+    slean_base::observe::mutate("write", &lib);
     // Linked there, and put beside the program where it's another one than stands there: a program that runs has its shim open, and
     // Windows lets nobody replace that.
     let made = work.path().join(&file);
@@ -426,6 +429,7 @@ fn lacked(
 /// with the symbols `has` accepts lacks: each lacked function and its callees the process lacks
 /// compiled from the IR on `search_path`, and each module whose initializer it lacks compiled
 /// whole (spec 035 FR10). A constant of the shim's own is data, which has its value before anything runs: nothing initializes a shim.
+/// None where nothing of what's lacked is of Lean's library: a library of the link that nobody read here can have it, and what none has the linker names.
 pub fn compile_objects(
     undefined: &[String],
     what: &str,
@@ -437,8 +441,9 @@ pub fn compile_objects(
     let (wanted, inits) = lacked(undefined, has);
     let roots = searched_modules(undefined, &wanted, search_path);
     if roots.is_empty() {
+        let all: Vec<_> = wanted.iter().chain(&inits).collect();
         return Err(format!(
-            "{what}: imports {wanted:?}, but no module the search path has"
+            "{what}: imports {all:?}, but no module of Lean's is in {search_path:?}"
         ));
     }
     let env = FileEnv::open_modules(&roots, search_path)?;
@@ -454,9 +459,7 @@ pub fn compile_objects(
         .collect();
     let decls = shim_decls(&env, &wanted, &whole_decls, has)?;
     if decls.is_empty() && initialized.is_empty() {
-        return Err(format!(
-            "{what}: imports {wanted:?}, none of them the toolchain's"
-        ));
+        return Ok(Vec::new());
     }
     let mut mods: Vec<Arc<ModuleInfo>> = initialized.into_iter().map(Arc::new).collect();
     mods.push(Arc::new(ModuleInfo {
