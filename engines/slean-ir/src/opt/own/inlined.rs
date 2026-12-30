@@ -224,8 +224,9 @@ impl Inlined<'_> {
 
     /// Whether a call of `f` is given the same: what it's given for an erased parameter it doesn't look at.
     fn same_args(&self, side: &Side, f: &Name, ys: &[Arg], zs: &[Arg]) -> bool {
-        let params = (self.sigs)(f).map_or(Vec::new(), |s| s.params);
-        let erased = |k: usize| params.get(k).is_some_and(|p| p.ty == IrType::Erased);
+        let sig = (self.sigs)(f);
+        let param = |k: usize| sig.as_ref().and_then(|s| s.params.get(k));
+        let erased = |k: usize| param(k).is_some_and(|p| p.ty == IrType::Erased);
         let mut each = ys.iter().zip(zs).enumerate();
         ys.len() == zs.len() && each.all(|(k, (y, z))| erased(k) || side.is_arg(y, z))
     }
@@ -655,7 +656,7 @@ mod tests {
             } else {
                 TObject
             };
-            Some(Sig {
+            Some(Rc::new(Sig {
                 params: vec![param(1, first), param(2, TObject)],
                 untouched: Vec::new(),
                 c: false,
@@ -666,7 +667,7 @@ mod tests {
                 on_array: None,
                 c_fn: None,
                 counted: false,
-            })
+            }))
         };
         let (said, found) = inlined(&f(old), &f(new), &callee, &sigs, false);
         said.map(|()| found.places.len())

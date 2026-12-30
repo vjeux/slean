@@ -14,6 +14,7 @@
 
 use crate::code::FxMap;
 use slean_base::name;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use cranelift_codegen::ir::{
@@ -2770,12 +2771,12 @@ impl Jit {
     }
 
     /// What the ownership checker knows of `f`: its signature, and what it promises.
-    fn called(&self, f: &Name) -> Option<crate::opt::own::Sig> {
+    fn called(&self, f: &Name) -> Option<Rc<crate::opt::own::Sig>> {
         let mut s = crate::opt::own::sig(&self.env.signature(f)?);
         s.untouched = self.promises.of_function(f);
         // ([`rt::load`], [`interp::session_constant`]: held, and not made persistent)
         s.counted = !self.is_aot();
-        Some(s)
+        Some(Rc::new(s))
     }
 
     /// `d` with fewer counts ([`crate::opt::rc_opt`]), in an executable: none of the constants `persistent`, which are the unit's

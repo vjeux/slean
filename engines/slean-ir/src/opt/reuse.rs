@@ -578,6 +578,7 @@ mod tests {
     use crate::opt::own;
     use crate::types::{DeclInfo, LitObj, LitVal, Nat};
     use IrType::{TObject, UInt8};
+    use std::rc::Rc;
 
     fn info(cidx: u32, size: u32, usize: u32, ssize: u32) -> CtorInfo {
         CtorInfo {
@@ -658,18 +659,20 @@ mod tests {
     }
 
     /// What a function that `T.f` calls takes and gives.
-    fn sig(f: &Name) -> Option<own::Sig> {
-        (*f != Name::from_dotted("T.f")).then(|| own::Sig {
-            params: vec![param(1)],
-            untouched: Vec::new(),
-            c: false,
-            ret: IrType::Object,
-            held: Vec::new(),
-            held_ret: false,
-            element: None,
-            on_array: None,
-            c_fn: None,
-            counted: false,
+    fn sig(f: &Name) -> Option<Rc<own::Sig>> {
+        (*f != Name::from_dotted("T.f")).then(|| {
+            Rc::new(own::Sig {
+                params: vec![param(1)],
+                untouched: Vec::new(),
+                c: false,
+                ret: IrType::Object,
+                held: Vec::new(),
+                held_ret: false,
+                element: None,
+                on_array: None,
+                c_fn: None,
+                counted: false,
+            })
         })
     }
 

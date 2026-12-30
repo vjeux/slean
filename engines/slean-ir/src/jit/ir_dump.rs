@@ -8,6 +8,7 @@
 
 use std::collections::hash_map::HashMap;
 use std::fmt::Write;
+use std::rc::Rc;
 
 use slean_base::hash::table::by_key;
 
@@ -341,7 +342,7 @@ fn certified(d: &Decl, notes: &Notes, sigs: &Sigs) -> Result<Certificate, String
     if notes.once.is_empty() {
         return own::certify(d, &frame, sigs);
     }
-    let told = |f: &Name| sigs(f).map(Sig::reading);
+    let told = |f: &Name| sigs(f).map(|s| Rc::new(Sig::clone(&s).reading()));
     own::certify_once(d, &frame, &notes.once.iter().copied().collect(), &told)
 }
 
@@ -411,12 +412,12 @@ pub(super) fn promised(
     }
     let mut with = |takes: &dyn Fn(&Name) -> bool, returns: &dyn Fn(&Name) -> bool| {
         let sigs = |f: &Name| {
-            let mut s = sigs(f)?;
+            let mut s = Sig::clone(&*sigs(f)?);
             if takes(f) {
                 s.held = s.params.iter().map(owned).collect();
             }
             s.held_ret |= returns(f) && object(&s.ret);
-            Some(s)
+            Some(Rc::new(s))
         };
         say(notes, &sigs);
     };
@@ -899,8 +900,8 @@ fn line(d: &Decl, path: Path, notes: &Notes, env: &dyn super::JitEnv, sigs: &Sig
     });
     o.word(&name.to_string());
     let sig = sigs(name);
-    o.params(params, sig.as_ref());
-    o.ret(ty, sig.as_ref());
+    o.params(params, sig.as_deref());
+    o.ret(ty, sig.as_deref());
     o.t("notes");
     // (whether counts are kept as if the program had one thread: never; the IR of a known bug has 1)
     o.t(0);
@@ -941,10 +942,10 @@ fn line(d: &Decl, path: Path, notes: &Notes, env: &dyn super::JitEnv, sigs: &Sig
                     Decl::Extern { .. } => "extern",
                 });
                 let sig = sigs(f);
-                o.params(g.params(), sig.as_ref());
+                o.params(g.params(), sig.as_deref());
                 match &*g {
                     Decl::Fdecl { ty, .. } => {
-                        o.ret(ty, sig.as_ref());
+                        o.ret(ty, sig.as_deref());
                         // what a constant is known to be, as register returns take it
                         let c = env
                             .constant(f)

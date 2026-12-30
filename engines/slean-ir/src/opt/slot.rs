@@ -66,6 +66,22 @@ pub(super) fn names((instrs, term): At, x: VarId) -> bool {
     found || inner((instrs, term)).any(|b| names(at(b), x))
 }
 
+/// How many times each variable is named.
+pub(super) type Named = FxMap<VarId, u32>;
+
+pub(super) fn note(named: &mut Named, x: VarId) {
+    *named.entry(x).or_default() += 1;
+}
+
+/// The same of all that `b` names.
+pub(super) fn note_all(b: &FnBody, named: &mut Named) {
+    b.instrs
+        .iter()
+        .for_each(|i| i.uses(&mut |x| note(named, x)));
+    b.term.uses(&mut |x| note(named, x));
+    b.inner().for_each(|b| note_all(b, named));
+}
+
 /// The bodies in this piece: its join points', then its alternatives'.
 fn inner<'a>((instrs, term): At<'a>) -> impl Iterator<Item = &'a FnBody> {
     let joined = instrs.iter().filter_map(|i| match i {
@@ -114,6 +130,11 @@ struct Emptying<'a> {
     entries: FxMap<JoinPointId, Known>,
     /// Of each variable that may hold an array's element, as it was read or as a join point is given it: which one.
     elements: FxMap<VarId, Element>,
+    /// How often each variable is named in the whole function, and in what was gone over by now.
+    named: Named,
+    passed: Named,
+    /// What the arrays are called behind the places that the code at hand is behind.
+    called: FxMap<VarId, VarId>,
     numbers: Numbers,
     /// How many of the old code's instructions come before the one at hand.
     before: u32,
@@ -186,13 +207,20 @@ impl Emptying<'_> {
         let mut out = Vec::new();
         let mut own = FxSet::default();
         let mut write = None;
+        let mut writes = 0;
         let mut todo = vec![piece];
         while let Some((instrs, term)) = todo.pop() {
             for i in instrs {
                 match (i, self.write(i)) {
                     (Instr::Jdecl(j, ..), _) => _ = own.insert(*j),
-                    (_, Some(w)) if w.to == to && w.value != Arg::Var(to.g) => write = Some(w),
-
+                    (_, Some(w)) if w.to == to && w.value != Arg::Var(to.g) => {
+                        write = Some(w);
+                        writes += 1;
+                        // (nearly always nobody else names it)
+                        if self.behind(to.g) == writes {
+                            return write;
+                        }
+                    }
                     _ if names((std::slice::from_ref(i), &Terminal::Unreachable), to.g) => {
                         return None;
                     }
@@ -223,6 +251,12 @@ impl Emptying<'_> {
             }
         }
         write
+    }
+
+    /// How often `x` is named that wasn't gone over yet.
+    fn behind(&self, x: VarId) -> u32 {
+        let of = |n: &Named| n.get(&x).copied().unwrap_or(0);
+        of(&self.named) - of(&self.passed)
     }
 
     /// The elements that `i` goes by who holds them, and by which names: it asks that itself, or gives them to somebody who may.
@@ -266,7 +300,12 @@ impl Emptying<'_> {
         let (i, behind) = piece.0.split_first()?;
         let asks = matches!(i, Instr::Vdecl(_, _, Expr::IsShared(_) | Expr::Reset(..)));
         // (what's named again once it's given away is there because the slot holds it, or is held by somebody else)
-        let gone = |x: &VarId| asks || !names((behind, piece.1), *x);
+        let here = |x: VarId| {
+            let mut n = 0;
+            i.uses(&mut |y| n += u32::from(y == x));
+            n
+        };
+        let gone = |x: &VarId| asks || self.behind(*x) == here(*x) || !names((behind, piece.1), *x);
         let given = self.goes_by(i).into_iter().filter(|(x, _)| gone(x));
         let mut now: Vec<Element> = given.map(|(_, of)| of).collect();
         if let Instr::Jdecl(_, _, b) = i {
@@ -277,19 +316,49 @@ impl Emptying<'_> {
             });
             now.extend(last);
         }
-        (now.into_iter()).find_map(|of| Some((of, self.written(piece, of)?)))
+        // (one whose array has another name here was emptied)
+        let mut now = now
+            .into_iter()
+            .filter(|of| !self.called.contains_key(&of.g));
+        now.find_map(|of| Some((of, self.written(piece, of)?)))
+    }
+
+    /// What `x` is called here.
+    fn now(&self, x: VarId) -> VarId {
+        self.called.get(&x).copied().unwrap_or(x)
+    }
+
+    /// What an instruction or an end names that has another name here.
+    fn renamed(&self, uses: &dyn Fn(&mut dyn FnMut(VarId))) -> Option<Rename<'static>> {
+        let mut these = Vec::new();
+        uses(&mut |x| these.extend(self.called.get(&x).map(|e| (x, *e))));
+        (!these.is_empty()).then(|| Rename::in_place(these))
     }
 
     fn body(&mut self, (instrs, term): At, mut known: Known) -> FnBody {
         let mut out = Vec::with_capacity(instrs.len());
         for (k, i) in instrs.iter().enumerate() {
             let rest = (&instrs[k..], term);
-            if let Some((of, write)) = self.place(rest, &known)
+            if self.places.len() < MOST
+                && let Some((of, write)) = self.place(rest, &known)
                 && (self.may)(self.before)
-                && let Some(end) = self.emptied(rest, of, write, &known)
+                && let Some((slot, asks)) = self.emptied(of, write)
             {
-                out.extend(end.instrs);
-                let term = end.term;
+                self.places.push((slot, self.before));
+                let had = self.called.insert(of.g, slot.e);
+                let rest = self.body(rest, known);
+                match had {
+                    Some(e) => self.called.insert(of.g, e),
+                    None => self.called.remove(&of.g),
+                };
+                let param = Param {
+                    x: slot.e,
+                    borrow: false,
+                    ty: IrType::Object,
+                };
+                out.push(Instr::Jdecl(slot.j, vec![param], rest));
+                out.extend(asks.instrs);
+                let term = asks.term;
                 return FnBody { instrs: out, term };
             }
             self.before += 1;
@@ -299,11 +368,15 @@ impl Emptying<'_> {
                 out.push(Instr::Jdecl(*j, ps.clone(), jb));
             } else {
                 known.step(i, self.sigs);
-                out.push(i.clone());
+                let new = self.renamed(&|f| i.uses(f));
+                out.push(new.map_or_else(|| i.clone(), |mut r| r.instr(i)));
             }
+            i.uses(&mut |x| note(&mut self.passed, x));
         }
+        term.uses(&mut |x| note(&mut self.passed, x));
         let term = match term {
             Terminal::Case { tid, x, x_ty, alts } => {
+                let x = self.now(*x);
                 let mut to = |b: &FnBody| self.body(at(b), known.clone());
                 let alts = alts.iter().map(|a| match a {
                     Alt::Ctor(c, b) => Alt::Ctor(c.clone(), to(b)),
@@ -311,24 +384,22 @@ impl Emptying<'_> {
                 });
                 Terminal::Case {
                     tid: tid.clone(),
-                    x: *x,
+                    x,
                     x_ty: x_ty.clone(),
                     alts: alts.collect(),
                 }
             }
-            t => t.clone(),
+            t => {
+                let new = self.renamed(&|f| t.uses(f));
+                new.map_or_else(|| t.clone(), |mut r| r.term(t))
+            }
         };
         FnBody { instrs: out, term }
     }
 
-    /// `rest` behind a place where that slot is emptied, which `write` in it writes.
-    fn emptied(
-        &mut self,
-        rest: At,
-        Element { g, k }: Element,
-        write: Write,
-        known: &Known,
-    ) -> Option<FnBody> {
+    /// The place where that slot is emptied, which `write` writes behind it, and what it asks and does.
+    fn emptied(&mut self, of: Element, write: Write) -> Option<(Slot, FnBody)> {
+        let (g, k) = (self.now(of.g), self.now(of.k));
         let c_fn = |f: Name, op| (self.c_fn(&f) == Some(op)).then_some(f);
         let size = c_fn(
             Name::from(name!("Array.size")),
@@ -347,15 +418,8 @@ impl Emptying<'_> {
         let [e, f, n, c, z, new] = [(); 6].map(|()| self.numbers.var());
         let ((size_ty, size), (less_ty, less)) = (call(&size, &[g])?, call(&less, &[k, n])?);
         let j = self.numbers.jp();
-        self.places.push((Slot { j, g, e, k }, self.before));
-        let rest = FnBody {
-            instrs: rest.0.to_vec(),
-            term: rest.1.clone(),
-        };
-        let rest = Rename::in_place([(g, e)]).body(&rest);
-        let rest = self.body(at(&rest), known.clone());
         let mut ys = write.ys.to_vec();
-        ys[3] = Arg::Var(z);
+        ys[1..4].copy_from_slice(&[g, k, z].map(Arg::Var));
         let to = |instrs, x| FnBody {
             instrs,
             term: Terminal::Jmp(j, vec![Arg::Var(x)]),
@@ -375,20 +439,16 @@ impl Emptying<'_> {
             ],
             term: asks(c, to(Vec::new(), g), to(empty, new)),
         };
-        let param = Param {
-            x: e,
-            borrow: false,
-            ty: IrType::Object,
-        };
-        Some(FnBody {
-            instrs: vec![
-                Instr::Jdecl(j, vec![param], rest),
-                Instr::Vdecl(f, IrType::UInt8, Expr::IsShared(g)),
-            ],
+        let asks = FnBody {
+            instrs: vec![Instr::Vdecl(f, IrType::UInt8, Expr::IsShared(g))],
             term: asks(f, alone, to(Vec::new(), g)),
-        })
+        };
+        Some((Slot { j, g, e, k }, asks))
     }
 }
+
+/// The most places in one function: each is another join point, and with too many ways between them the check says no to all.
+const MOST: usize = 400;
 
 /// `d` with that, and the places, each with the number of the old code's instruction that it's before. `may`: whether that may be done before the instruction of that number.
 pub fn emptied(
@@ -418,6 +478,9 @@ pub fn emptied(
         code: &code,
         entries: FxMap::default(),
         elements: FxMap::default(),
+        named: Named::default(),
+        passed: Named::default(),
+        called: FxMap::default(),
         numbers: Numbers::after(params, body),
         before: 0,
         places: Vec::new(),
@@ -426,6 +489,7 @@ pub fn emptied(
     if e.elements.is_empty() {
         return None;
     }
+    note_all(body, &mut e.named);
 
     let mut known = Known::default();
     known.params(params);
@@ -450,6 +514,7 @@ pub(super) mod tests {
     use crate::opt::own::{Placed, Sig, sig, taken};
     use crate::types::{DeclInfo, ExternEntry, Signature};
     use IrType::{Erased, Object, TObject, Tagged, UInt8};
+    use std::rc::Rc;
     use std::sync::Arc;
 
     fn params(of: &[(bool, IrType)]) -> Vec<Param> {
@@ -463,7 +528,7 @@ pub(super) mod tests {
 
     /// `T.f x_1 @&x_2 @&x_3`, an array, an index and what stands for an element that isn't there; `T.g x_1 x_2`, an array or a string and a value; of the others `T.looks` borrows
     /// what it's given, and `T.keeps` and `T.pair` take it; and Lean's own.
-    pub(in crate::opt) fn sigs(f: &Name) -> Option<Sig> {
+    pub(in crate::opt) fn sigs(f: &Name) -> Option<Rc<Sig>> {
         let c = |symbol: &str, of: &[(bool, IrType)], ty| {
             let all = Name::from_dotted("all");
             let d = Decl::Extern {
@@ -472,7 +537,7 @@ pub(super) mod tests {
                 ty,
                 ext: vec![ExternEntry::Standard(all, symbol.to_string())],
             };
-            sig(&Signature::new(Arc::new(d), |_| true))
+            Rc::new(sig(&Signature::new(Arc::new(d), |_| true)))
         };
         let nothing = || (false, Erased);
         let given = |ty| (false, ty);
@@ -502,7 +567,7 @@ pub(super) mod tests {
         })
     }
 
-    fn own(of: &[(bool, IrType)]) -> Sig {
+    fn own(of: &[(bool, IrType)]) -> Rc<Sig> {
         let d = Decl::Fdecl {
             name: Name::from_dotted("T.own"),
             params: params(of),
@@ -513,13 +578,13 @@ pub(super) mod tests {
             },
             info: DeclInfo::default(),
         };
-        sig(&Signature::new(Arc::new(d), |_| false))
+        Rc::new(sig(&Signature::new(Arc::new(d), |_| false)))
     }
 
     /// `let x := f ys`; 0 is nothing.
     pub(in crate::opt) fn call(x: VarId, f: &str, ys: &[VarId]) -> Instr {
         let f = Name::from_dotted(f);
-        let ty = sigs(&f).expect("one of these").ret;
+        let ty = sigs(&f).expect("one of these").ret.clone();
         let arg = |y: &VarId| match y {
             0 => Arg::Erased,
             y => Arg::Var(*y),
@@ -559,7 +624,7 @@ pub(super) mod tests {
     pub(in crate::opt) fn defined(name: &str, instrs: Vec<Instr>, term: Terminal) -> Decl {
         let name = Name::from_dotted(name);
         Decl::Fdecl {
-            params: sigs(&name).expect("one of these").params,
+            params: sigs(&name).expect("one of these").params.clone(),
             name,
             ty: Object,
             body: FnBody { instrs, term },

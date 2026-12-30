@@ -13,6 +13,7 @@ use crate::c_types::OfPackages;
 use crate::code::FxMap;
 use slean_base::name;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::sync::Arc;
 
 use cranelift_codegen::ir::{self, AbiParam, InstBuilder, types};
@@ -1131,7 +1132,7 @@ fn compile_module(
             let made = || Some(Signature::new(rewritten.get(f)?.clone(), |_| false));
             let mut s = own::sig(&env.signature(f).or_else(made)?);
             s.untouched = batch.as_ref().map_or(Vec::new(), |b| b.of_function(f));
-            Some(s)
+            Some(Rc::new(s))
         };
         let kept = keep_judged(&mut funcs, &rewritten, &closure_copies, &sigs);
         closure_copies.retain(|c| kept.contains_key(c.name()));
@@ -2319,7 +2320,7 @@ pub fn compile_modules(
                 }
             }
         }
-        Promises::of(&fns, &|f| env.signature(f).map(|d| own::sig(&d)))
+        Promises::of(&fns, &|f| env.signature(f).map(|d| Rc::new(own::sig(&d))))
     });
     let results = slean_base::desks::each(mods.len(), |i| {
         let out = dir.join(format!("{}.o", mods[i].name));
@@ -2511,7 +2512,7 @@ mod tests {
             })
         };
         let sigs = |_: &Name| {
-            Some(own::Sig {
+            Some(Rc::new(own::Sig {
                 params: vec![one()],
                 untouched: Vec::new(),
                 c: false,
@@ -2522,7 +2523,7 @@ mod tests {
                 on_array: None,
                 c_fn: None,
                 counted: false,
-            })
+            }))
         };
         let was: Vec<Arc<Decl>> = ["M.f", "M.g", "M.h"]
             .iter()

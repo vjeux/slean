@@ -685,7 +685,7 @@ mod tests {
             body: body.clone(),
             info: DeclInfo::default(),
         };
-        let none = |_: &crate::name::Name| None::<Sig>;
+        let none = |_: &crate::name::Name| None::<std::rc::Rc<Sig>>;
         own::certify(&d, &FxSet::default(), &none).expect("counted right");
         own::whole(&d, &FxSet::default(), reads, &none)
     }

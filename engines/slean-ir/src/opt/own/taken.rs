@@ -1434,6 +1434,7 @@ mod tests {
     use crate::opt::take::take;
     use crate::types::{CtorInfo, DeclInfo, IrType, Param};
     use IrType::{Object, TObject, UInt8};
+    use std::rc::Rc;
 
     fn param(x: VarId, borrow: bool) -> Param {
         let ty = Object;
@@ -1470,7 +1471,7 @@ mod tests {
         }
     }
 
-    fn sigs(f: &Name) -> Option<Sig> {
+    fn sigs(f: &Name) -> Option<Rc<Sig>> {
         let f = f.to_string();
         let (params, ret) = match f.as_str() {
             "T.looks" => (vec![param(1, true)], Object),
@@ -1478,7 +1479,7 @@ mod tests {
             "T.lent" => (vec![param(1, true), param(9, true)], Object),
             _ => (vec![param(1, false)], Object),
         };
-        Some(Sig {
+        Some(Rc::new(Sig {
             params,
             untouched: Vec::new(),
             c: false,
@@ -1489,14 +1490,14 @@ mod tests {
             on_array: None,
             c_fn: None,
             counted: false,
-        })
+        }))
     }
 
     /// `T.f x_1 @&x_9 := …`, or `T.lent @&x_1 @&x_9 := …`.
     fn function(name: &str, instrs: Vec<Instr>, term: Terminal) -> Decl {
         let name = Name::from_dotted(name);
         Decl::Fdecl {
-            params: sigs(&name).expect("one of these").params,
+            params: sigs(&name).expect("one of these").params.clone(),
             name,
             ty: Object,
             body: FnBody { instrs, term },

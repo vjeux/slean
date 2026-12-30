@@ -18,10 +18,10 @@
 #![forbid(unsafe_code)]
 
 use super::own::Sigs;
-use super::slot::names;
+use super::slot::{Named, names, note, note_all};
 use super::take::{At, at};
 use crate::c_fn::CFn;
-use crate::code::{FxMap, FxSet};
+use crate::code::FxSet;
 use crate::name::Name;
 use crate::types::{Alt, Arg, Decl, Expr, FnBody, Instr, IrType, Terminal, VarId};
 
@@ -48,21 +48,6 @@ fn counts_for_a_change(b: &FnBody, sigs: &Sigs) -> bool {
         _ => false,
     };
     b.instrs.windows(2).any(here) || b.inner().any(|b| counts_for_a_change(b, sigs))
-}
-
-/// How many instructions and ends name each variable.
-type Named = FxMap<VarId, u32>;
-
-fn note(named: &mut Named, x: VarId) {
-    *named.entry(x).or_default() += 1;
-}
-
-fn note_all(b: &FnBody, named: &mut Named) {
-    b.instrs
-        .iter()
-        .for_each(|i| i.uses(&mut |x| note(named, x)));
-    b.term.uses(&mut |x| note(named, x));
-    b.inner().for_each(|b| note_all(b, named));
 }
 
 struct Asking<'a> {

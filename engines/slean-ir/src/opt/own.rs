@@ -254,7 +254,7 @@ pub struct Sig {
 }
 
 /// What a function, itself or one it calls, declares, if it is known.
-pub type Sigs<'a> = dyn Fn(&Name) -> Option<Sig> + 'a;
+pub type Sigs<'a> = dyn Fn(&Name) -> Option<Rc<Sig>> + 'a;
 
 /// What the signature `d` says. Some functions of C's that slean knows give what they return held once; nothing else is promised.
 pub fn sig(d: &Signature) -> Sig {
@@ -893,7 +893,7 @@ impl<'a> Checker<'a> {
         self.known
             .borrow_mut()
             .entry(f.clone())
-            .or_insert_with(|| (self.sigs)(f).map(Rc::new))
+            .or_insert_with(|| (self.sigs)(f))
             .clone()
             .ok_or_else(|| format!("no signature of {f}"))
     }
@@ -1992,9 +1992,11 @@ fn leave(b: &mut FnBody, left: &FxMap<VarId, Left>) {
 
 /// What `d`, which `c` is for, knows when it starts.
 fn first(c: &Checker, d: &Decl, sigs: &Sigs) -> St {
-    let promises = sigs(d.name()).map(|s| (s.untouched, s.held));
-    let (untouched, held) = promises.unwrap_or_default();
-    start(c.params, &untouched, &held)
+    let promises = sigs(d.name());
+    let (untouched, held) = promises
+        .as_deref()
+        .map_or((&[][..], &[][..]), |s| (&s.untouched, &s.held));
+    start(c.params, untouched, held)
 }
 
 /// What [`certify`] says of `d`, which `c` is for.
@@ -2212,7 +2214,7 @@ mod tests {
                     array: 2,
                     default: Some(1),
                 });
-                Some(Sig {
+                Some(Rc::new(Sig {
                     params: match reads {
                         true => [vec![kind], params.clone()].concat(),
                         false => params.clone(),
@@ -2226,7 +2228,7 @@ mod tests {
                     on_array: None,
                     c_fn: None,
                     counted: false,
-                })
+                }))
             };
             certify(&d, &FxSet::default(), &sigs).map(drop)
         };
@@ -2317,7 +2319,7 @@ mod tests {
         };
         let sigs = |f: &Name| {
             let f = f.to_string();
-            Some(Sig {
+            Some(Rc::new(Sig {
                 params: match f.as_str() {
                     "T.f" => params.clone(),
                     _ => vec![param(1, false)],
@@ -2331,7 +2333,7 @@ mod tests {
                 on_array: None,
                 c_fn: None,
                 counted: false,
-            })
+            }))
         };
         certify(&d, &FxSet::default(), &sigs).map(drop)
     }
@@ -2407,7 +2409,7 @@ mod tests {
                 }
                 _ => return None,
             };
-            Some(Sig {
+            Some(Rc::new(Sig {
                 params,
                 untouched: Vec::new(),
                 c: f.starts_with("A."),
@@ -2418,10 +2420,10 @@ mod tests {
                 on_array,
                 c_fn: None,
                 counted: false,
-            })
+            }))
         };
         let none = FxSet::default();
-        let told = |f: &Name| sigs(f).map(Sig::reading);
+        let told = |f: &Name| sigs(f).map(|s| Rc::new(Sig::clone(&s).reading()));
         assert!(
             certify(&d, &none, &sigs).is_ok(),
             "{:?}",
