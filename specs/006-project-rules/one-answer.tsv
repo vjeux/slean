@@ -7,7 +7,7 @@ systems	engines/slean-base/src/mem.rs	3
 systems	engines/slean-base/src/replace.rs	1
 systems	engines/slean-cadical/src/lib.rs	6
 systems	engines/slean-driver/src/lake_worker.rs	1
-systems	engines/slean-driver/src/lib.rs	6
+systems	engines/slean-driver/src/lib.rs	4
 systems	engines/slean-driver/src/repl/serve.rs	1
 systems	engines/slean-driver/src/repl/supervise.rs	1
 systems	engines/slean-driver/src/tools/lake/mod.rs	2

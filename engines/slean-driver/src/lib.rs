@@ -18,7 +18,7 @@
 /// spec 028 FR5, spec 004 FR37: `bv_decide`'s in-process CaDiCaL search, registered into
 /// slean-lean's port at startup.
 mod cadical_search;
-#[cfg(all(target_os = "linux", feature = "slean-runtime"))]
+#[cfg(feature = "slean-runtime")]
 mod deferred_init;
 mod gc;
 #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
@@ -348,7 +348,7 @@ fn run() -> i32 {
         slean_rt::ending::at_exit(write_region_stats);
     }
     // spec 031 FR124: the language server's watchdog defers Lean's frontend until it is needed.
-    #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
+    #[cfg(feature = "slean-runtime")]
     if deferred_init::is_watchdog(&args) {
         slean_rt::startup::set_initializer(deferred_init::initialize);
     }
