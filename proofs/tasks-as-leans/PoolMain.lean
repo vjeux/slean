@@ -78,6 +78,8 @@ def byHand : List (String × Prog) := [
   ("a claim beside one that has come back twice, and one that goes on", { main := [.queue 0, .queue 1, .resolve 5], tasks := #[{ ops := [.wait 4, .queue 3, .wait 5, .forever] }, { ops := [.queue 2, .resolve 4] }, { ops := [.forever] }, {}, {}, {}] }),
   -- three have come back from waits, so more run than there are seats
   ("more run than there are seats", { main := [.queue 0, .queue 1], tasks := #[{ ops := [.wait 2, .queue 3, .until_ 3] }, { ops := [.queue 2, .until_ 3] }, {}, {}], seats := 2, most := #[2] }),
+  -- one comes for the first of them, and by the time that it has it the other one lies in the pocket: both of these tasks go on for ever
+  ("a task queues two, the first of which goes on for ever as it does itself", { main := [.queue 0], tasks := #[{ ops := [.queue 1, .queue 2, .forever] }, { ops := [.forever] }, {}], seats := 3, most := #[3] }),
   ("a worker is told something while another one relies on it", { main := [.queue 2, .queue 0, .tells false], tasks := #[{ ops := [.queue 1, .forever] }, {}, {}] }),
   ("a session ends, whose task has the only seat, and one of another session waits for that", { main := [.queue 0, .until_ 0, .queue 1, .leaves 1], tasks := #[{ queue := 1, ops := [.forever] }, {}], seats := 1, most := #[1, 1] }),
   ("a session ends while something of its lies in a pocket", { main := [.queue 0, .queue 2, .leaves 1], tasks := #[{ queue := 1, ops := [.queue 1, .forever] }, { queue := 1 }, {}], most := #[1, 2] }),
@@ -93,7 +95,9 @@ def forms : List (String × Form) := [
   ("the system refuses a thread now and then", { refuses := 2 }),
   ("control: who finds no seat beside a full pocket goes round and lets it be", { goesRound := true }),
   ("control: whoever gives up no seat asks nobody", { lendsInSilence := true }),
-  ("control: who has come looks nowhere", { looksNowhere := true }),
+  ("control: who has come and runs a claim looks nowhere before that", { runsBlind := true }),
+  ("control: who has come and lies down looks nowhere before that", { liesDownBlind := true }),
+  ("control: who has come and was told something looks nowhere", { isToldBlind := true }),
   ("control: where a thread is refused, the pockets are emptied before that's said", { saysLate := true, refuses := 1 }),
   ("control: whoever puts something into its pocket asks nobody", { asksNobody := true }),
   ("control: whoever ends a session asks nobody who comes for its seats", { letsGoInSilence := true }),

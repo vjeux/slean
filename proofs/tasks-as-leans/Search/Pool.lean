@@ -69,8 +69,10 @@ structure Form where
   goesRound : Bool := false
   /-- Whoever gives up no seat asks nobody who comes for what lay in its pocket. -/
   lendsInSilence : Bool := false
-  /-- Who has come doesn't look into the pockets after it has said so. -/
-  looksNowhere : Bool := false
+  /-- Who has come doesn't look into the pockets after it has said so: if it runs a claim; if it lies down; if it was told something. -/
+  runsBlind : Bool := false
+  liesDownBlind : Bool := false
+  isToldBlind : Bool := false
   /-- Where the system refuses a thread, the pockets are emptied before it's said that one less comes. -/
   saysLate : Bool := false
   /-- Whoever puts something into its pocket asks nobody. -/
@@ -281,7 +283,7 @@ def step (s : S) (i : Nat) : List S :=
   let isTold (s : S) : List S :=
     let was := (s.th i).wasComing
     let (s, l) := (me s fun t => { t with told := 0, wasComing := false }).looksIn p f false
-    go s (says ++ [.unlocks] ++ l ++ (if was && !f.looksNowhere then [.after n false] else []) ++ [.hold .gets])
+    go s (says ++ [.unlocks] ++ l ++ (if was && !f.isToldBlind then [.after n false] else []) ++ [.hold .gets])
   let allEmpty : List I := (List.range (n - 1)).map fun w => .empties (w + 1)
   match th.mic with
   | .hold h :: _ =>
@@ -342,14 +344,14 @@ def step (s : S) (i : Nat) : List S :=
     match s.next p f with
     | some c =>
       let (s, l) := (me (takes s c) fun t => { t with wasComing := false }).looksIn p f false
-      go s (says ++ [.unlocks] ++ l ++ (if th.wasComing && !f.looksNowhere then [.after n false] else []) ++ [.begins c])
+      go s (says ++ [.unlocks] ++ l ++ (if th.wasComing && !f.runsBlind then [.after n false] else []) ++ [.begins c])
     | none =>
       if s.isOver then go s (if f.leavesPockets then [.leaves] else says ++ allEmpty ++ [.leaves]) else
       if th.told ≠ 0 then isTold s else
       if !th.hasLooked && s.claims.isEmpty && s.coming = 0 then go (me { s with coming := s.coming + 1 } fun t => { t with hasLooked := true, isCounted := true }) (says ++ [.unlocks, .looksOn]) else
       let s := me { s with sleepers := s.sleepers ++ [i] } fun t => { t with woken := 0, wasComing := false }
       let (s, l) := s.looksIn p f false
-      go s (says ++ [.unlocks] ++ l ++ if th.wasComing && !f.looksNowhere then [.after n true] else [.sleeps])
+      go s (says ++ [.unlocks] ++ l ++ if th.wasComing && !f.liesDownBlind then [.after n true] else [.sleeps])
   | .unlocks :: _ => go { s with locked := false } []
   | .queues c :: _ => let (s, now) := s.begin (queueOf p c) [c]; go s (hands now)
   | .owes cs :: _ =>
