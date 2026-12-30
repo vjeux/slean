@@ -703,6 +703,8 @@ mod reuse_tests {
     /// environment uses the active interpreter.
     #[test]
     fn top_level_calls_on_one_environment_share_an_interpreter() {
+        // (a region that another test frees meanwhile takes the interpreter from the thread that keeps it)
+        let _regions = crate::code::regions_test_lock();
         let made = Arc::new(AtomicUsize::new(0));
         let env = |i| Arc::new(Numbered(i, made.clone())) as Arc<dyn Env>;
         let a = with_interpreter(env(1), None, |i| i as *const Interp as usize);
