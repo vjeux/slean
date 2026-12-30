@@ -302,7 +302,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         given("mathlib")?.unwrap_or_else(|| crate::oracle::work_dir(None).join("src/mathlib4"));
     if !mathlib.join(".lake/build/lib/lean/Mathlib.olean").is_file() {
         return Err(format!(
-            "{}: no Mathlib in `.olean` files (run `cargo xtask oracle mathlib-modules` once)",
+            "{}: no Mathlib in `.olean` files (run `cargo xtask oracle mathlib-modules --cycle` once)",
             mathlib.display()
         ));
     }

@@ -18,7 +18,7 @@ pub(crate) mod reds;
 
 pub const USAGE: &str = "  full-check [--landing --on REF] [--release] [--only TEXT]... [--part K/N] [--again] [--list]
              [--toolchain PATH] [--without-toolchain] [--alone] [--row LINE [--seed N]]...
-             [--beside REF]...
+             [--beside REF]... [--cycle]
       Whether the commit checked out is right (spec 004 FR82): builds its toolchain as a release is
       built, runs each check of the table (xtask/src/checks.rs) once, several side by side, and says of each by name
       whether it's right: it ends well, in its time, and no process of it crashed, whatever that exited with. One that
@@ -40,6 +40,7 @@ pub const USAGE: &str = "  full-check [--landing --on REF] [--release] [--only T
       (`slean-toolchain/…` in a .tar.zst), is put in target/ and not built. One in another worktree of this clone is
       found without.
       --without-toolchain: the checks that need no build of slean, which can begin before there's one.
+      --cycle: all of it, which is `main`'s own run: hours. Without it, and without --landing, --row or --only, nothing runs (FR99).
 ";
 
 /// Where a check runs. The first three run side by side, each its checks in the table's order.
@@ -464,10 +465,10 @@ pub(crate) const TABLE: Table = &[
         Full(Code, 13, Release),
     ),
     ("session-stress --tsan", Full(Code, 15, Release)),
-    ("elab-smoke", PRE_PUSH),
     ("stage5-ratchet", PRE_PUSH),
-    // What measures.
+    // What measures. (`elab-smoke` goes by the clock: 13 s with nothing beside it, and red over 15. `pre-push` asks it first of all, where it has the time.)
     ("startup", Full(Alone, 1, Cycle)),
+    ("elab-smoke --lean {lean}", Full(Alone, 1, Cycle)),
     // (by the time that it takes, on few processors at a time)
     (
         "oracle growth --strict --no-latest --jobs 12 --slean {lean}",
@@ -1049,8 +1050,8 @@ const SECONDS: &[(&str, u64)] = &[
     ("stock-names", 1),
     ("c-functions", 1),
     ("proof-check --ties", 6),
-    // (where numbers change; 75 for the five families of numbers alone)
-    ("oracle kernel-fuzz", 90),
+    // (where numbers change, 4,000 cases of these five families, or where the kernel does, 1,000 of each)
+    ("oracle kernel-fuzz", 120),
     ("oracle export-fuzz", 30),
     // (where a proof changes that these are built from)
     ("oracle ir-ownership", 150),
@@ -1150,6 +1151,19 @@ const CAN_TURN_RED: &[Place] = &[
     // builds slean, too.)
 ];
 
+/// spec 004 FR66: what a landing asks beside its whole list where it changes the trusted kernel: what `pre-push` asked of its author until Dec 30, 2026, one after the other, for 5 to 45
+/// minutes. (With 4,000 cases of each family, as on `main`, the random declarations alone take 5.)
+const OF_THE_KERNEL: &[Asks] = &[
+    Asks::Rows(&[
+        "oracle soundness-corpus --exclude tests/",
+        "oracle export-fuzz",
+    ]),
+    Asks::Part("oracle kernel-fuzz --seed {seed} --cases", &["1000"]),
+];
+
+/// The trusted kernel's directories.
+pub(crate) const KERNEL: &[&str] = &["engines/slean-kernel/", "ports/slean-kernel-lean/"];
+
 /// What every proof can turn red, beside itself.
 const PROOFS: Asks = Asks::Rows(&["spec-check", "one-answer"]);
 
@@ -1241,13 +1255,16 @@ fn of_a_landing<'a>(
                 of_it.insert("slean-cli");
             }
         }
-        let is_in = |p: &&Place| p.within.iter().any(|w| file.starts_with(w));
-        let Some(place) = CAN_TURN_RED.iter().find(is_in) else {
-            whole.extend(rows(|when| when == Merge).map(|(_, row, _)| row));
-            parts.entry(CRATE_TESTS).or_default().insert("xtask");
-            continue;
+        let is_in = |within: &[&str]| within.iter().any(|w| file.starts_with(w));
+        let asks = match CAN_TURN_RED.iter().find(|p| is_in(p.within)) {
+            Some(place) => place.asks,
+            None => {
+                whole.extend(rows(|when| when == Merge).map(|(_, row, _)| row));
+                parts.entry(CRATE_TESTS).or_default().insert("xtask");
+                if is_in(KERNEL) { OF_THE_KERNEL } else { &[] }
+            }
         };
-        for asks in place.asks {
+        for asks in asks {
             match asks {
                 Asks::Rows(first) => whole.extend(first.iter().flat_map(|f| of_words(f))),
                 Asks::Part(row, of) => parts.entry(row).or_default().extend(*of),
@@ -1262,7 +1279,9 @@ fn of_a_landing<'a>(
         let of: Vec<&str> = of.into_iter().collect();
         let most = if row == CRATE_TESTS { CRATES } else { of.len() };
         let several = of.len().div_ceil(most);
-        let whole = rows(|_| true).find(|(_, listed, _)| row.starts_with(listed));
+        let is_it =
+            |(_, listed, _): &(Lane, &str, u64)| row.starts_with(listed) || listed.starts_with(row);
+        let whole = rows(|_| true).find(is_it);
         let lane = whole.map_or(Code, |(lane, ..)| lane);
         for i in 0..several {
             let own: Vec<&str> = of.iter().skip(i).step_by(several).copied().collect();
@@ -1323,6 +1342,27 @@ fn of_words(first: &str) -> Vec<&'static str> {
     } else {
         landing
     }
+}
+
+/// spec 004 FR1: when `check`, some words of a line of the table, is asked of a commit that changes `files` once `pre-push` had no time for it: before it lands, or on `main` once it
+/// has. None where nobody asks it. (`is_there`: whether a file is still one of the commit's.)
+pub(crate) fn asked_after(
+    check: &str,
+    files: &[&str],
+    is_there: impl Fn(&str) -> bool,
+) -> Option<When> {
+    let has = |row: &str| {
+        let mut words = check.split(' ');
+        words.all(|word| row.split(' ').any(|w| w == word))
+    };
+    let landing = of_a_landing(files.iter().copied(), is_there);
+    if landing.iter().any(|(_, row, _)| has(row)) {
+        return Some(Merge);
+    }
+    // (`main` has one line for all crates, and one for all proofs)
+    let mut all = rows(|when| matches!(when, Merge | Cycle));
+    let is_asked = all.any(|(_, row, _)| has(row) || begins(check, row));
+    is_asked.then_some(Cycle)
 }
 
 /// Whether `row` begins with the words `first`.
@@ -2033,6 +2073,8 @@ fn check(
             .current_dir(root)
             .env(slean_test_env::STOCK_AT, &places.stock)
             .env("SLEAN_INTERNAL_CRASHES", &ends)
+            // spec 004 FR99: this one has been asked for by its line
+            .env(OF_THE_CYCLE, "1")
             // spec 004 FR71: a test that lacks what it needs fails.
             .env_remove(slean_test_env::MAY_SKIP)
             .stdin(std::process::Stdio::null())
@@ -2213,7 +2255,7 @@ pub(crate) fn few_open_files() {
 
 /// spec 040 FR118: what the checks hold at most, in GiB, all of a check's processes together, on 176 processors: the first line whose text
 /// is in the check's own holds for it, and a check without one holds [`LITTLE`]. Each check says at its end what it held ([`Found::gib`]).
-const HOLD: [(&str, u64); 51] = [
+const HOLD: [(&str, u64); 52] = [
     (
         "oracle slean-tests --strict --no-latest --slean {lean} --slean-env SLEAN_DEBUG=recheck",
         64,
@@ -2285,6 +2327,8 @@ const HOLD: [(&str, u64); 51] = [
     ("lake-repeats", 10),
     ("abi-verify", 8),
     ("lints", 8),
+    // (fifteen files at once)
+    ("elab-smoke", 24),
 ];
 
 /// What a check holds that has no line in [`HOLD`], in GiB.
@@ -2340,7 +2384,8 @@ const WITHOUT: [&str; 22] = [
 
 /// The checks that go by what a release's build alone has: its time and instructions ([`counts`]), its own core library, how a
 /// process of it ends (it can't unwind), how deep its stack is and what it counts as heartbeats.
-const AS_RELEASED: [&str; 16] = [
+const AS_RELEASED: [&str; 17] = [
+    "elab-smoke",
     "op-bench",
     "small-modules-over-mathlib",
     "whole-mathlib",
@@ -2406,6 +2451,64 @@ fn part_named(text: &str) -> Result<(usize, usize), String> {
         .ok_or_else(|| format!("--part {text}: K/N, K from 1 to N\n{USAGE}"))
 }
 
+/// spec 004 FR99: the checks of the table that people and agents have started before they gave a commit on, though each alone takes longer than a landing may: by the first words of the
+/// task and its arguments. `main` is asked all of them, all the time (`cargo xtask cycle`), and what one of them turns red comes out.
+const BIG: [&str; 6] = [
+    "oracle mathlib-modules",
+    "mathlib-edit-check",
+    "whole-mathlib",
+    "kernel-exports",
+    "corpus run",
+    "crate-tests",
+];
+
+/// What says that whoever starts one of the [`BIG`] checks is the cycle, or repairs what it found; `--cycle` says the same.
+const OF_THE_CYCLE: &str = "SLEAN_CYCLE";
+
+/// Whether this process was started by `main`'s own run, or by somebody who says that it's as good as one.
+pub(crate) fn is_of_the_cycle() -> bool {
+    std::env::var_os(OF_THE_CYCLE).is_some_and(|v| v == "1")
+}
+
+/// spec 004 FR99: why `task` isn't started with `args` before a landing: it's all of the full check, or one of the [`BIG`] checks, whole. None where it's a part that somebody names.
+/// (The coordinator for vjeux, Dec 30, 2026, after a file format that was written took hours to land: agents ran what the cycle runs, over all of Mathlib, one after the other, before
+/// they gave a commit on. AGENTS.md had asked them to.)
+pub(crate) fn too_big(task: &str, args: &[String]) -> Option<String> {
+    let is_named = |by: &[&str]| {
+        let mut flags = args.iter().map(|a| a.split('=').next().unwrap_or(a));
+        flags.any(|a| by.contains(&a))
+    };
+    if is_named(&["--list", "--help", "-h"]) {
+        return None;
+    }
+    let instead = match task {
+        "full-check" if is_named(&["--landing", "--row", "--only", "--beside"]) => return None,
+        "full-check" => {
+            "`--landing --on main` is what a landing waits for, `--row LINE` one check of the table, `--only TEXT` some of them"
+        }
+        "crate-tests" if args.iter().any(|a| !a.starts_with('-')) => return None,
+        "crate-tests" => "`crate-tests CRATE...` asks the crates that a commit changes",
+        _ => {
+            let of_words = std::iter::once(task).chain(args.iter().map(String::as_str));
+            let first = of_words.take(2).collect::<Vec<_>>().join(" ");
+            let is_big = BIG.iter().any(|big| *big == task || *big == first);
+            if !is_big || is_named(&["--filter", "--canary", "--manifest"]) {
+                return None;
+            }
+            match task {
+                "oracle" => {
+                    "`--canary` asks the modules of Mathlib that have found something, `--filter MODULE` those that you name"
+                }
+                _ => "`full-check --landing --on main` is what a landing waits for",
+            }
+        }
+    };
+    Some(format!(
+        "{task}: `main` is asked this all the time, and no commit waits for it (spec 004 FR99). {instead}. With --cycle (or {OF_THE_CYCLE}=1) it runs all the same: to see again what the \
+         cycle found, or before a release"
+    ))
+}
+
 /// `cargo xtask full-check`.
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let values = ["on", "only", "part", "toolchain", "row", "seed", "beside"];
@@ -2424,6 +2527,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         "beside",
         "toolchain",
         "without-toolchain",
+        "cycle",
     ])?;
     let without = args.has("without-toolchain");
     let only: Vec<&str> = args
@@ -3194,7 +3298,8 @@ pub(crate) mod tests {
         let places = super::CAN_TURN_RED.iter().map(|p| p.within[0].to_string());
         let mut of_a_kind: Vec<Vec<String>> = places.map(|file| vec![file + "x/y.lean"]).collect();
         of_a_kind.push(vec!["ports/slean-lean/src/a.rs".into()]);
-        // (all of them at once, as no landing has been: on one machine more)
+        of_a_kind.push(vec!["engines/slean-kernel/src/a.rs".into()]);
+        // (all of them at once, as no landing has been: on two machines more)
         of_a_kind.push(of_a_kind.concat());
         for files in of_a_kind {
             let asked = super::of_a_landing(files.iter().map(String::as_str), |_| true);
@@ -3202,7 +3307,7 @@ pub(crate) mod tests {
             let n = super::machines_for(&asked);
             assert_eq!(
                 n,
-                super::MACHINES + usize::from(files.len() > 1),
+                super::MACHINES + 2 * usize::from(files.len() > 1),
                 "{files:?}"
             );
             let machines = super::planned(&asked, n);
@@ -3251,6 +3356,79 @@ pub(crate) mod tests {
             super::AT_MOST,
         )];
         assert_eq!(super::machines_for(&long), super::MACHINES);
+    }
+
+    /// spec 004 FR99: all of the full check, and each check that `main` is asked over all of Mathlib, isn't started before a landing: the task says how a part of it is asked. A part that somebody
+    /// names is, and so are all of them for who says that it's the cycle's. Each of the big ones is a row of the table, and none of them a landing's.
+    #[test]
+    fn nobody_waits_for_what_main_is_asked() {
+        let says = |line: &str| {
+            let mut words = line.split(' ').map(str::to_string);
+            let task = words.next().unwrap();
+            super::too_big(&task, &words.collect::<Vec<_>>())
+        };
+        for whole in [
+            "full-check",
+            "full-check --release",
+            "full-check --part 1/3 --toolchain a",
+            "oracle mathlib-modules --strict --no-latest --slean lean",
+            "oracle mathlib-modules --mode oleans",
+            "mathlib-edit-check",
+            "whole-mathlib --rounds 4",
+            "kernel-exports",
+            "corpus run --tier release",
+            "crate-tests",
+            "crate-tests --no-run",
+        ] {
+            let why = says(whole).unwrap_or_else(|| panic!("{whole} is started"));
+            assert!(why.contains("--cycle") && why.contains("FR99"), "{why}");
+        }
+        for part in [
+            "full-check --landing --on main",
+            "full-check --row lints",
+            "full-check --only lake --without-toolchain",
+            "full-check --list",
+            "full-check --beside origin/main",
+            "oracle mathlib-modules --canary",
+            "oracle mathlib-modules --filter Mathlib.Order.Basic --slean lean",
+            "oracle mathlib-modules --filter=Mathlib.Order.Basic",
+            "corpus run --manifest LIST.json --jobs 30",
+            "oracle lean-tests",
+            "crate-tests slean-lake --no-run",
+            "whole-mathlib --help",
+            "pre-push",
+            "lints",
+        ] {
+            assert_eq!(says(part), None, "{part}");
+        }
+        for big in super::BIG {
+            let its = |when: fn(super::When) -> bool| {
+                rows(when).any(|(_, row, _)| super::begins(row, big))
+            };
+            assert!(its(|when| when != Merge), "{big}: no row begins so");
+            assert!(!its(|when| when == Merge), "{big}: a landing asks it");
+        }
+    }
+
+    /// spec 004 FR66, FR79: a change of the trusted kernel has its landing ask random declarations and exports, and the exports that a kernel alone reads, beside all that every landing asks, in the
+    /// same five minutes.
+    #[test]
+    fn a_landing_of_the_kernels_asks_more_of_it() {
+        for file in super::KERNEL {
+            let file = format!("{file}src/a.rs");
+            let asked = super::of_a_landing([file.as_str()].into_iter(), |_| true);
+            let of = |first: &str| asked.iter().find(|(_, row, _)| row.starts_with(first));
+            for first in [
+                "oracle kernel-fuzz --seed {seed} --cases 1000",
+                "oracle export-fuzz",
+                "oracle soundness-corpus --exclude tests/",
+                "oracle slean-tests",
+                "lints",
+            ] {
+                assert!(of(first).is_some(), "{file}: {first}: {asked:?}");
+            }
+            assert_eq!(super::machines_for(&asked), super::MACHINES, "{file}");
+        }
     }
 
     /// spec 004 FR79: what a landing asks goes by the files that it changes: a file of a place asks for that place's checks, one of two places

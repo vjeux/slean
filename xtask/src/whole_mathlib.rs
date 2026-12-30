@@ -15,7 +15,7 @@ pub const USAGE: &str = "  whole-mathlib [--toolchain DIR] [--beside DIR] [--rou
       target/slean-toolchain) and with that of the commit in the last line of perf/whole-mathlib.tsv, by turns, N rounds (default 2). Fails when slean's takes a
       twentieth longer than that one's in every round, by the processors' time, the system's with it, or by the clock (spec 004 FR97). The older commit's
       toolchain is built once, by `xtask slean --lto --library` as the other one's, and stays in the oracle's directory; --beside gives one. Needs the
-      oracle's Mathlib (`cargo xtask oracle mathlib-modules`, once).
+      oracle's Mathlib (`cargo xtask oracle mathlib-modules --cycle`, once).
 ";
 
 /// The commit that slean's build is held against, and why it's that one: a line for each time that it moved, the last one counts.
@@ -192,7 +192,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let sources = work.join("src/mathlib4");
     if !sources.join(".lake/packages").is_dir() {
         return Err(format!(
-            "{}: no Mathlib with its packages (run `cargo xtask oracle mathlib-modules` once)",
+            "{}: no Mathlib with its packages (run `cargo xtask oracle mathlib-modules --cycle` once)",
             sources.display()
         ));
     }

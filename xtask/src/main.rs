@@ -460,7 +460,10 @@ fn main() {
     // spec 016: the generators read an attributed crate's port list from its attributes.
     let mut args = std::env::args().skip(1);
     let task = args.next();
-    let rest: Vec<String> = args.collect();
+    let mut rest: Vec<String> = args.collect();
+    // spec 004 FR99: what `main` is asked all the time isn't a commit's to wait for.
+    let cycle = checks::is_of_the_cycle() || rest.iter().any(|a| a == "--cycle");
+    rest.retain(|a| a != "--cycle");
     if let Some(answer) = task.as_deref().and_then(|t| before(t, &rest, &usage())) {
         match answer {
             Ok(text) => print!("{text}"),
@@ -473,6 +476,11 @@ fn main() {
     }
     let sysroot = std::env::var_os(slean_test_env::STOCK_AT).map(std::path::PathBuf::from);
     if let Some(e) = task.as_deref().and_then(|t| wrong_stock(t, &rest, sysroot)) {
+        eprintln!("error: {e}; nothing was run");
+        std::process::exit(2);
+    }
+    let big = |t: &str| checks::too_big(t, &rest).filter(|_| !cycle);
+    if let Some(e) = task.as_deref().and_then(big) {
         eprintln!("error: {e}; nothing was run");
         std::process::exit(2);
     }

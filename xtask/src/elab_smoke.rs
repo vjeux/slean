@@ -25,7 +25,7 @@ pub const USAGE: &str = "  elab-smoke [--lean BIN]
       table says (spec 027 FR42).
       pre-push runs it when the commits touch ports/slean-meta-arena or slean-lean's elab,
       elab_decl, meta, simp, tactic, tactic_meta or grind sources and the toolchain was built
-      from the tree. The full check has it from there, and doesn't run it.
+      from the tree, and while it has the time; `main` is asked it all the time.
 ";
 
 /// Each check's limit.

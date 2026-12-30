@@ -59,6 +59,26 @@ pub fn kill_group(pgid: i32) {
     }
 }
 
+/// Ends this process with `code`, and with it all that it has started and what these have, whether or not in a group of their own.
+pub fn end_all_and_exit(code: i32) -> ! {
+    if let Ok(groups) = RUNNING.lock() {
+        for &pgid in groups.iter() {
+            kill_group(pgid);
+        }
+    }
+    // (cargo's own, too, which has no group: it and its compilers would go on for minutes)
+    let children = crate::tree::children_by_parent();
+    let mut all = Vec::from_iter(i32::try_from(std::process::id()));
+    while let Some(pid) = all.pop() {
+        for &child in children.get(&pid).into_iter().flatten() {
+            #[cfg(unix)]
+            let _ = nix::sys::signal::kill(Pid::from_raw(child), Signal::SIGKILL);
+            all.push(child);
+        }
+    }
+    std::process::exit(code);
+}
+
 /// Makes SIGINT, SIGTERM and SIGHUP stop the running programs along with the oracle: a thread
 /// waits for them, kills every running group and exits with 128 + the signal.
 pub fn install_signal_handlers() {
