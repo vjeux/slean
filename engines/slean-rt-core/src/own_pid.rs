@@ -6,19 +6,19 @@
 
 use crate::session::{Session, SessionLocal};
 use slean_base::sync::{Arc, OnceLock};
-use std::process::{ChildStdin, Command, Stdio};
+use slean_os::descriptors::Descriptor;
+use std::process::{Command, Stdio};
 
 /// The bound session's idle process: it reads its input, which ends when this is dropped, or with
 /// the process that runs the session.
 struct Idle {
     id: u32,
-    input: ChildStdin,
+    input: Descriptor,
 }
 
 impl Drop for Idle {
     fn drop(&mut self) {
-        #[cfg(unix)]
-        crate::open_files::forget(std::os::fd::AsRawFd::as_raw_fd(&self.input));
+        crate::open_files::forget(self.input.number());
     }
 }
 
@@ -75,13 +75,9 @@ fn start(s: &Arc<Session>) -> std::io::Result<Idle> {
         .stdout(Stdio::null())
         .stderr(Stdio::null());
     let mut idle = slean_base::starts::spawn(command)?;
-    let input = idle.stdin.take().expect("a pipe");
+    let input = Descriptor::of(idle.stdin.take().expect("a pipe"))?;
     // (it ends with the session, FR46)
-    #[cfg(unix)]
-    crate::open_files::note(
-        std::os::fd::AsRawFd::as_raw_fd(&input),
-        core::ptr::null_mut(),
-    );
+    crate::open_files::note(input.number(), core::ptr::null_mut());
     let id = idle.id();
     let s = Arc::downgrade(s);
     // The run that kills its process ends as that would.

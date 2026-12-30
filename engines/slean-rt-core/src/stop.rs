@@ -260,9 +260,7 @@ pub(crate) fn stop(how: Stop, message: &[u8]) {
         state.main.store(LOST, Ordering::Release);
     }
     runner.unpark();
-    #[cfg(unix)]
-    crate::stack_overflow::give_back_stack();
-    stay()
+    crate::stack_overflow::leave()
 }
 
 /// Leaves the calling thread where it is, for good.
@@ -418,7 +416,6 @@ pub(crate) fn prepare() {
     // A setting read by the first thread that needs it would keep the others waiting for good, were
     // that thread stopped then.
     crate::alloc::read_settings();
-    #[cfg(unix)]
     crate::open_files::prepare();
     slean_base::panic::set_session_end(slean_base::panic::SessionEnd {
         report,

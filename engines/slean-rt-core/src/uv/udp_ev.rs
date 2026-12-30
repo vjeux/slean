@@ -134,6 +134,7 @@ pub unsafe fn bind(u: *mut Udp, addr: *const SockAddr, len: SockLen, reuse: bool
                 Err(e) => return e,
             };
             (*u).io.fd = fd;
+            lp().has_a_socket(u as *mut Handle);
         }
         if reuse {
             let yes: c_int = 1;
@@ -614,6 +615,7 @@ pub unsafe fn close(l: &mut Loop, u: *mut Udp) {
             close_sock((*u).io.fd);
             (*u).io.fd = INVALID_SOCK;
         }
+        l.has_no_socket(u as *mut Handle);
     }
 }
 

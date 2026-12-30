@@ -5,6 +5,7 @@
 //!
 //! Every function has an arm for Linux, macOS and Windows. On a system without one it does not compile.
 
+pub mod descriptors;
 pub mod fault;
 pub mod files;
 pub mod fork;
@@ -324,6 +325,36 @@ fn rest_of_stack(most: usize) -> Option<(usize, usize)> {
     (from < to).then_some((from, to))
 }
 
+/// Gives back the memory that the calling thread's stack has from `low`, its lowest address, up to `end`. The thread may come there again, and has new memory then. For a signal's handler, too.
+///
+/// # Safety
+/// Whole pages of the calling thread's own stack. Nobody reads what's there any more, and the frames that are in use, those of the next calls among them, are above it.
+pub unsafe fn give_back_stack(low: usize, end: usize) {
+    // SAFETY: the caller's contract.
+    unsafe {
+        #[cfg(unix)]
+        pages::anew(low, end - low);
+        #[cfg(windows)]
+        windows_stack::gives_back(low, end);
+    }
+}
+
+/// The calling thread goes on at `top` of its own stack, with `f`, and never comes back to where it was: nobody needs what's below `top`, nor the stack that a signal's handler runs on, if it was on that.
+///
+/// # Safety
+/// `top` lies in the calling thread's own stack, where that has memory or gets it by itself; what's below it nobody reads any more; and nothing that lies between here and the thread's first frame has to be dropped.
+pub unsafe fn goes_on_at(top: usize, f: extern "C" fn() -> !) -> ! {
+    // (as a call finds it: on a multiple of 16, with the 32 bytes above it that belong to who's called on Windows)
+    let top = (top & !15) - 64;
+    // SAFETY: the caller's contract; `f` never returns.
+    unsafe {
+        #[cfg(target_arch = "x86_64")]
+        core::arch::asm!("mov rsp, {}", "xor ebp, ebp", "call {}", "ud2", in(reg) top, in(reg) f, options(noreturn));
+        #[cfg(target_arch = "aarch64")]
+        core::arch::asm!("mov sp, {}", "mov x29, xzr", "blr {}", "brk #1", in(reg) top, in(reg) f, options(noreturn));
+    }
+}
+
 /// The calling thread's stack ends `most` bytes below here from now on, until [`whole_stack`]: what's below isn't there, takes no memory, and whoever gets there
 /// has run over the stack. The lowest address that's left; none where the system can't do that, or where there isn't more anyway.
 pub fn end_stack_below(most: usize) -> Option<usize> {
@@ -409,6 +440,40 @@ mod windows_stack {
         unsafe { IsThreadAFiber() != 0 }
     }
 
+    /// The calling thread's stack is as one that has grown down to `from` and no further: the page below that tells the system, those below that one have no memory, and the record says so. (Where it hasn't grown that far it stays as it is.) Whether
+    /// that's so.
+    ///
+    /// # Safety
+    /// `low` is the stack's lowest address and `from` a page's in it, more than two above that; nobody reads what's below any more, and the frames that are in use, those of the next calls among them, are above it.
+    unsafe fn has_grown_to(from: usize, low: usize) -> bool {
+        if read(HAS_FROM) >= from {
+            return true;
+        }
+        let page = super::page_size();
+        let tells = from - page;
+        let (how, mut was) = (PAGE_READWRITE | PAGE_GUARD, 0);
+        // SAFETY: whole pages of the calling thread's own stack (the caller's word), and what the system goes by from then on.
+        unsafe {
+            if VirtualProtect(tells as *const c_void, page, how, &mut was) == 0 {
+                return false;
+            }
+            write(HAS_FROM, from);
+            VirtualFree(low as *mut c_void, tells - low, MEM_DECOMMIT);
+        }
+        true
+    }
+
+    /// [`super::give_back_stack`]. (A fiber's stack, too: its record is the thread's while it runs.)
+    ///
+    /// # Safety
+    /// As there.
+    pub unsafe fn gives_back(low: usize, end: usize) {
+        if end - low > 2 * super::page_size() {
+            // SAFETY: the caller's contract.
+            unsafe { has_grown_to(end, low) };
+        }
+    }
+
     /// [`super::end_stack_below`].
     pub fn ends(most: usize) -> Option<usize> {
         if is_a_fiber() {
@@ -424,18 +489,10 @@ mod windows_stack {
         if to <= low {
             return None;
         }
-        let has_from = to + ABOVE * page;
-        // SAFETY: whole pages of the calling thread's own stack, below every frame that's in use: nobody else has anything there, and what earlier calls left there nobody reads. Where the
-        // stack has grown further than that, it's as one that has grown up to there alone: the page below tells the system, those below that have no memory, and the record says so.
+        // SAFETY: whole pages of the calling thread's own stack, below every frame that's in use: nobody else has anything there, and what earlier calls left there nobody reads.
         unsafe {
-            if read(HAS_FROM) < has_from {
-                let tells = has_from - page;
-                let (how, mut was) = (PAGE_READWRITE | PAGE_GUARD, 0);
-                if VirtualProtect(tells as *const c_void, page, how, &mut was) == 0 {
-                    return None;
-                }
-                write(HAS_FROM, has_from);
-                VirtualFree(low as *mut c_void, tells - low, MEM_DECOMMIT);
+            if !has_grown_to(to + ABOVE * page, low) {
+                return None;
             }
             write(ENDS_AT, to);
         }

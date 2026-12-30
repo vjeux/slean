@@ -109,6 +109,26 @@ pub fn those_that_ended_before_go() {
     while unsafe { libc::waitpid(-1, core::ptr::null_mut(), libc::WNOHANG) } > 0 {}
 }
 
+/// Ends the program with the number `id` at once, whatever it's at: one that this process has started, and that nobody has waited for yet, so that the number is still its own. It ends as [`crate::KILLED`].
+pub fn kill(id: u32) {
+    #[cfg(unix)]
+    // SAFETY: a signal to a child of this process.
+    unsafe {
+        // (fits: a process's number)
+        libc::kill(id as libc::pid_t, libc::SIGKILL)
+    };
+    #[cfg(windows)]
+    // SAFETY: a handle of its own for the process, closed here.
+    unsafe {
+        use windows_sys::Win32::System::Threading as threads;
+        let its = threads::OpenProcess(threads::PROCESS_TERMINATE, 0, id);
+        if !its.is_null() {
+            threads::TerminateProcess(its, crate::KILLED as u32);
+            windows_sys::Win32::Foundation::CloseHandle(its);
+        }
+    }
+}
+
 /// Whether the program has ended; with `waits`, once it has. What it's known by stays its own, for whoever asks how it ended.
 pub fn has_ended(its: Known, waits: bool) -> bool {
     imp::has_ended(its as isize, waits)
