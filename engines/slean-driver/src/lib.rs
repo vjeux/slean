@@ -15,8 +15,6 @@
 
 #![forbid(unsafe_code)]
 
-/// `slean build`, `slean setup-file`, `slean serve`: slean's `lake`.
-mod build_cli;
 /// spec 028 FR5, spec 004 FR37: `bv_decide`'s in-process CaDiCaL search, registered into
 /// slean-lean's port at startup.
 mod cadical_search;
@@ -118,8 +116,8 @@ fn started_as_repl(args: &[std::ffi::OsString]) -> bool {
 /// command, which no file's name is taken for then ([`names_a_file`]).
 pub(crate) const COMMAND: &str = "--slean-command";
 
-/// spec 004 FR26: whether `word`, the first argument of `program`, is a file's name and not one of slean's commands: with a file called `build` in the
-/// current directory, `lean build` compiles it, as official Lean does. (There's no `slean` of official Lean's: its first word is a command always.)
+/// spec 004 FR26: whether `word`, the first argument of `program`, is a file's name and not one of slean's commands: with a file called `repl` in the
+/// current directory, `lean repl` compiles it, as official Lean does. (There's no `slean` of official Lean's: its first word is a command always.)
 fn names_a_file(program: &std::ffi::OsStr, word: &str) -> bool {
     slean_rt::io::tool_named(program, &["slean"]).is_none()
         && !word.starts_with('-')
@@ -289,15 +287,6 @@ fn run() -> i32 {
             }
             return 0;
         }
-        // Proof-state snapshots from the command line (spec 032 FR11): a client of this binary's
-        // own `--server`.
-        Some("snapshot") => {
-            let rest: Vec<String> = args[2..]
-                .iter()
-                .map(|a| a.to_string_lossy().into_owned())
-                .collect();
-            return slean_snapshot::cli::main(&rest);
-        }
         // leanprover-community/repl's protocol (spec 034).
         Some("repl") => {
             let rest: Vec<String> = args[2..]
@@ -329,27 +318,6 @@ fn run() -> i32 {
                     1
                 }
             };
-        }
-        Some("build") => {
-            let rest: Vec<String> = args[2..]
-                .iter()
-                .map(|a| a.to_string_lossy().into_owned())
-                .collect();
-            return build_cli::main(&rest);
-        }
-        Some("setup-file") => {
-            let rest: Vec<String> = args[2..]
-                .iter()
-                .map(|a| a.to_string_lossy().into_owned())
-                .collect();
-            return build_cli::setup_file(&rest);
-        }
-        Some("serve") => {
-            let rest: Vec<String> = args[2..]
-                .iter()
-                .map(|a| a.to_string_lossy().into_owned())
-                .collect();
-            return build_cli::serve(&rest);
         }
         // spec 007 FR9: every cache under its budget now, and what no version reads removed.
         Some("gc") => {
@@ -502,17 +470,17 @@ mod command_name_tests {
     #[test]
     fn a_file_called_as_a_command_is_a_file() {
         let dir = std::env::temp_dir().join(format!("slean-command-names-{}", std::process::id()));
-        std::fs::create_dir_all(dir.join("serve")).unwrap();
-        std::fs::write(dir.join("build"), "#eval 1").unwrap();
+        std::fs::create_dir_all(dir.join("gc")).unwrap();
+        std::fs::write(dir.join("repl"), "#eval 1").unwrap();
         let named = |program: &str, word: &str| {
             super::names_a_file(program.as_ref(), dir.join(word).to_str().unwrap())
         };
         let found = [
-            named("lean", "build"),
-            named("/t/bin/lean", "build"),
-            named("/t/bin/slean", "build"),
-            named("lean", "serve"),
             named("lean", "repl"),
+            named("/t/bin/lean", "repl"),
+            named("/t/bin/slean", "repl"),
+            named("lean", "gc"),
+            named("lean", "verify-batch"),
             super::names_a_file("lean".as_ref(), "--slean-version"),
         ];
         std::fs::remove_dir_all(&dir).unwrap();

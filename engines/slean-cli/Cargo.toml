@@ -20,7 +20,7 @@ slean-rt = { path = "../slean-rt" }
 slean-kernel = { path = "../slean-kernel" }
 
 [dev-dependencies]
-# tests/serve.rs (`slean serve` on slean's toolchain).
+# tests/serve.rs (`lake serve` of slean's toolchain).
 serde_json = { workspace = true }
 # tests/damaged_modules.rs: where the pieces of a module's file lie.
 slean-pack = { path = "../slean-pack", features = ["testing"] }

@@ -547,14 +547,6 @@ pub const TUNE_KEYS: &[Entry] = &[
         "An extension name: where each recorded whole read of it comes from (with `record-names`).",
     ),
     e(
-        "snapshot-capacity",
-        "Proof-state snapshots a file worker keeps (spec 032 FR5).",
-    ),
-    e(
-        "snapshot-max-stuck",
-        "Stuck snapshot candidates before a worker refuses branch requests (default: half the threads).",
-    ),
-    e(
         "proof-cache-max-gb",
         "The proof-term cache directory's bound in GiB, a decimal (default: its share, 3; 0: none; spec 007 FR9).",
     ),

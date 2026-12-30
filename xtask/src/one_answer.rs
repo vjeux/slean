@@ -160,7 +160,6 @@ const QUESTIONS: &[Question] = &[
             "ports/slean-lean/src/server/server/watchdog.rs",
             "ports/slean-lake/src/config/env.rs",
             "ports/slean-lake/src/config/install_path.rs",
-            "engines/slean-snapshot/src/lsp.rs",
         ],
         words: &[
             In("slean_base::env::LEAN_SYSROOT"),
@@ -543,7 +542,6 @@ const QUESTIONS: &[Question] = &[
             "engines/slean-install",
             "engines/slean-olean/src/leantar",
             "engines/slean-pack/src/cdn/mod.rs",
-            "engines/slean-snapshot",
             "ports/slean-lake/src/build/lake_workers.rs",
         ],
         words: &[In("serde_json")],

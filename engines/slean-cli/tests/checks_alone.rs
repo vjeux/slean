@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use slean_test_env::slean_tool;
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
+use std::process::{Command, Stdio};
 use std::time::Duration;
 
 /// A directory of the test's own, gone when it drops.
@@ -926,43 +926,6 @@ fn a_configuration_has_what_an_earlier_one_registered() {
     }
 }
 
-/// spec 032 FR3: a candidate tried on a proof state sees no fact another candidate derived there.
-#[test]
-fn a_candidate_sees_nothing_another_derived() {
-    let Some(toolchain) = slean_test_env::slean_toolchain() else {
-        return;
-    };
-    let dir = Dir::new("candidates");
-    let file = dir.0.join("w.lean");
-    std::fs::write(
-        &file,
-        "import Lean\nopen Lean Meta Elab Tactic\ntheorem w : 1 = 2 := by\n  sorry\n",
-    )
-    .unwrap();
-    let leave = format!(
-        "run_tac do let _ ← {}",
-        FALSE_EQUATION
-            .trim_end()
-            .replace("do\n  addDecl <|", "(addDecl <|")
-            .replace("isUnsafe := false }", "isUnsafe := false })")
-    );
-    let uses = "exact Lean.Name.isPrefixOf.eq_1.elim";
-    let out = slean_tool(&toolchain, "lean")
-        .args(["snapshot", "search"])
-        .arg(&file)
-        .args(["--sequential", "--candidate", &leave, "--candidate", uses])
-        .output()
-        .unwrap();
-    let answer: Value = serde_json::from_slice(&out.stdout).unwrap();
-    let results = &answer["branch"]["results"];
-    assert_eq!(results[0]["ok"], true, "{answer}");
-    assert_eq!(results[1]["closed"], false, "{answer}");
-    assert_eq!(
-        results[1]["error"], "Unknown constant `Lean.Name.isPrefixOf.eq_1.elim`",
-        "{answer}"
-    );
-}
-
 /// spec 034 FR10 (spec 033 FR12): the cheat check covers an `example` and a theorem undone, also among
 /// commands checked side by side, each answer naming its own command's only.
 #[test]
@@ -1193,6 +1156,51 @@ fn a_tactic_s_constants_are_looked_for_in_each_part_once() {
     used.sort_unstable();
     assert_eq!(used, ["Nat", "Nat.add", "Nat.zero", "True.intro"], "{a}");
     assert_eq!(r.end().0, Some(0));
+}
+
+/// spec 004 FR26: what's no command of slean's is a file's name to `lean`, and to `slean`, as it is to official Lean: with no such file each says that there's none, and one with more words
+/// behind it asks for one file name.
+#[test]
+fn what_is_no_command_is_a_file_s_name() {
+    let Some(toolchain) = slean_test_env::slean_toolchain() else {
+        return;
+    };
+    let stock = slean_test_env::stock_toolchain().unwrap();
+    let dir = Dir::new("no-commands");
+    let said = |program: &Path, called: &str, args: &[&str]| {
+        let mut lean = Command::new(program);
+        #[cfg(unix)]
+        std::os::unix::process::CommandExt::arg0(&mut lean, called);
+        let _ = called;
+        lean.env_remove("LEAN_SYSROOT");
+        let out = lean.args(args).current_dir(&dir.0).output().unwrap();
+        let text = String::from_utf8_lossy(&[out.stdout, out.stderr].concat()).into_owned();
+        // (behind the first line, how `lean` is called: its version is the toolchain's)
+        let first = text.lines().take(2).map(str::to_string).collect::<Vec<_>>();
+        (out.status.code(), first)
+    };
+    let lean = |of: &Path| {
+        of.join("bin/lean")
+            .with_extension(std::env::consts::EXE_EXTENSION)
+    };
+    // (each says of an option that it doesn't know by which name it was started)
+    for called in ["lean", "slean"] {
+        for word in ["build", "setup-file", "serve", "snapshot", "export"] {
+            for args in [
+                &[word][..],
+                &[word, "Lib", "--no-build"],
+                &[word, "--", "x"],
+            ] {
+                let is = said(&lean(&stock), called, args);
+                assert_ne!(is.0, Some(0), "{args:?}");
+                assert_eq!(
+                    said(&lean(&toolchain), called, args),
+                    is,
+                    "{called} {args:?}"
+                );
+            }
+        }
+    }
 }
 
 /// spec 004 FR26: with files called `repl` and `verify-batch` in the directory, which `lean repl` and `lean verify-batch` compile, the processes that slean

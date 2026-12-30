@@ -76,7 +76,6 @@ thread	engines/slean-rt-core/src/stop.rs	2
 thread	engines/slean-rt-core/src/task.rs	1
 thread	engines/slean-rt-core/src/uv/system.rs	1
 thread	ports/slean-lake/src/build/signals.rs	1
-process	engines/slean-driver/src/build_cli.rs	1
 process	engines/slean-driver/src/lake_worker.rs	1
 process	engines/slean-driver/src/repl/serve.rs	1
 process	engines/slean-driver/src/repl/supervise.rs	2
@@ -92,7 +91,6 @@ process	engines/slean-pack/src/cdn/mod.rs	1
 process	engines/slean-rt-core/src/memcheck.rs	1
 process	engines/slean-rt-core/src/process.rs	5
 process	engines/slean-rt-core/src/runs_linux.rs	1
-process	engines/slean-snapshot/src/lsp.rs	1
 process	ports/slean-lake/src/build/lake_workers.rs	1
 process	ports/slean-lake/src/plan/git.rs	1
 process	ports/slean-lake/src/toolchain.rs	1
@@ -102,7 +100,6 @@ at-once	engines/slean-base/src/desks.rs	3
 at-once	engines/slean-base/src/imported.rs	1
 at-once	engines/slean-base/src/mem.rs	9
 at-once	engines/slean-base/src/sync.rs	1
-at-once	engines/slean-driver/src/build_cli.rs	1
 at-once	engines/slean-driver/src/lake_worker.rs	4
 at-once	engines/slean-driver/src/verify_batch.rs	3
 at-once	engines/slean-ir/src/main.rs	1
@@ -127,7 +124,6 @@ at-once	engines/slean-term/src/chunked.rs	1
 at-once	ports/slean-kernel-lean/src/ahead.rs	1
 at-once	ports/slean-lake/src/build/lake_workers.rs	6
 at-once	ports/slean-lean/src/elab/import.rs	1
-at-once	ports/slean-lean/src/server/snapshot_rpc.rs	1
 map	engines/slean-ir/src/fileenv.rs	1
 map	engines/slean-ir/src/fileenv/modules.rs	2
 map	engines/slean-olean-abi/src/validate.rs	2
@@ -162,7 +158,6 @@ tuning	ports/slean-lake/src/build/in_memory.rs	1
 tuning	ports/slean-lake/src/build/lake_workers.rs	1
 tuning	ports/slean-lean/src/elab/proof_cache.rs	1
 tuning	ports/slean-lean/src/env/session_base.rs	2
-tuning	ports/slean-lean/src/server/snapshot_rpc.rs	2
 timed-wait	engines/slean-base/src/sync.rs	5
 timed-wait	engines/slean-driver/src/repl/supervise.rs	2
 timed-wait	engines/slean-driver/src/verify_batch.rs	2
@@ -181,14 +176,11 @@ timed-wait	engines/slean-rt-core/src/task.rs	4
 timed-wait	engines/slean-rt-core/src/turns.rs	1
 timed-wait	engines/slean-rt-core/src/uv/ev.rs	1
 timed-wait	engines/slean-rt-core/src/uv/stream.rs	1
-timed-wait	engines/slean-snapshot/src/lsp.rs	2
-timed-wait	engines/slean-snapshot/src/session.rs	1
 timed-wait	ports/slean-lake/src/build/creating.rs	1
 timed-wait	ports/slean-lake/src/build/machine_lanes.rs	1
 timed-wait	ports/slean-lake/src/build/run.rs	1
 timed-wait	ports/slean-lean/src/reuse/batch.rs	1
 timed-wait	ports/slean-lean/src/server/server/file_worker/fast_report.rs	1
-timed-wait	ports/slean-lean/src/server/snapshot_rpc/proof_state.rs	1
 kept	specs/044-session-isolated-refs/global-state.tsv	130
 process-end	engines/slean-start/src/main.rs	2
 machine-code	ports/slean-ir-capi/src/dynlib.rs	2
@@ -438,7 +430,6 @@ number-cut	ports/slean-lean/src/server/server/file_worker/inlay_hints.rs	2
 number-cut	ports/slean-lean/src/server/server/file_worker/utils.rs	1
 number-cut	ports/slean-lean/src/server/server/go_to.rs	1
 number-cut	ports/slean-lean/src/server/server_startup.rs	1
-number-cut	ports/slean-lean/src/server/snapshot_rpc/proof_state.rs	4
 number-cut	ports/slean-lean/src/server/widget/interactive_diagnostic.rs	1
 number-cut	ports/slean-lean/src/simp/builtin_simprocs/array.rs	1
 number-cut	ports/slean-lean/src/simp/rewrite.rs	2
@@ -580,7 +571,6 @@ number-zero	ports/slean-lean/src/server/server/file_worker.rs	3
 number-zero	ports/slean-lean/src/server/server/file_worker/fast_report.rs	1
 number-zero	ports/slean-lean/src/server/server/file_worker/inlay_hints.rs	2
 number-zero	ports/slean-lean/src/server/server/file_worker/request_handling.rs	1
-number-zero	ports/slean-lean/src/server/snapshot_rpc/proof_state.rs	3
 number-zero	ports/slean-lean/src/sym/cadical/basic.rs	1
 number-zero	ports/slean-lean/src/sym/d_simp/eval_ground.rs	1
 number-zero	ports/slean-lean/src/sym/elab/pre_definition/structural/main.rs	2

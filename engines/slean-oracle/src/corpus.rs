@@ -35,8 +35,7 @@ pub enum Mode {
     /// Declarations of the `.olean` files slean writes (slean as `lean`, then the reference's
     /// `leanexport`), compared with those of the reference's.
     Oleans,
-    /// Incremental builds after edits against clean builds (`slean build`; Lake on the
-    /// reference side).
+    /// Incremental builds after edits against clean builds, each side's by its `lake build`.
     Edits,
 }
 
