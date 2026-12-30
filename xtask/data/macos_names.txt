@@ -229,6 +229,7 @@ libSystem _mach_vm_region_recurse
 libSystem _mach_wait_until
 libSystem _madvise
 libSystem _malloc
+libSystem _malloc_zone_pressure_relief
 libSystem _memchr
 libSystem _memcmp
 libSystem _memcpy
@@ -283,6 +284,7 @@ libSystem _pread
 libSystem _preadv
 libSystem _printf
 libSystem _proc_pid_rusage
+libSystem _pthread_atfork
 libSystem _pthread_attr_destroy
 libSystem _pthread_attr_init
 libSystem _pthread_attr_setstacksize
@@ -347,6 +349,8 @@ libSystem _setsid
 libSystem _setsockopt
 libSystem _setuid
 libSystem _setvbuf
+libSystem _shm_open
+libSystem _shm_unlink
 libSystem _shutdown
 libSystem _sigaction
 libSystem _sigaddset
