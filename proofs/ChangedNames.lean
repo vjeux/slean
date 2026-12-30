@@ -75,8 +75,8 @@ one that has changed since it was read.
 | `rows` | `engines/slean-pack/src/changes.rs` `Side::entries` | `4b14b9b2` |
 | `Changed.ofNames`: a name, and what it ends in | `engines/slean-pack/src/changes.rs` `Changed::name` | `40b0530d` |
 | `Known.kind`, `Known.about`: the tables that answer by name | `engines/slean-pack/src/changes.rs` `BY_NAME` | `4739fe69` |
-| `Known.kind`: `own`, of Lean's tables | `engines/slean-pack/src/changes.rs` `ITS_OWN` | `40e30975` |
-| the same: `other`, the rest of Lean's. One that's in none of the three is a program's, and `own` | `engines/slean-pack/src/changes.rs` `UNNOTED` | `f4b0e57e` |
+| `Known.kind`: `own`, of Lean's tables | `engines/slean-pack/src/changes.rs` `ITS_OWN` | `713c5f34` |
+| the same: `other`, the rest of Lean's. One that's in none of the three is a program's, and `own` | `engines/slean-pack/src/changes.rs` `UNNOTED` | `703232f8` |
 | the same: which of the three has a table that Lean registers | `engines/slean-pack/src/changes.rs` `may_grow` | `27ed7be2` |
 | `all`: where one that Lean registers is in none of them | `ports/slean-lean/src/env/environment.rs` `before_programs` | `ee0a7357` |
 | `askedIn` | `engines/slean-pack/src/changes.rs` `Changed::asked_in` | `f432d600` |

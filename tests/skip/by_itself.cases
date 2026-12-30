@@ -1,6 +1,6 @@
 A module that says something else in each run by itself, though its imports are the same: its tasks race, or it prints an address. An edit that it didn't ask about leaves it as it was, and
 rightly: any of its outcomes is as good as another one. But who builds it once more to see whether that was right (spec 043 FR34) finds another one, and mustn't call that a mistake.
-`--! varies`: official Lean, too, says something else from run to run.
+`--! varies`: official Lean, too, says something else from run to run. (Before Lean 4.35 a module with theorems asks how often those below name each constant: what's added below such a one is no theorem.)
 
 --! case tasks that write into a reference as they come
 --! varies
@@ -126,4 +126,4 @@ theorem t6 : 1 = 1 := by comes 6; rfl
 say_order
 --! then
 --! more A.lean
-theorem n : 1 = 1 := rfl
+def n : Nat := 1

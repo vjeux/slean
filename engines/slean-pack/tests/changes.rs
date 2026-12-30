@@ -410,14 +410,12 @@ fn every_table_of_lean_s_is_in_a_list() {
     let unknown: Vec<_> = there.difference(&known).copied().collect();
     let gone = known.difference(&there).copied();
     let gone: Vec<_> = gone.filter(|t| !t.starts_with("Lake.")).collect();
-    // (`main` wants none in either. Here this one stands in no list, and so no module above an edit is left as it is.)
-    let missing = ["Lean.Elab.Tactic.Do.Internal.VCGen.frameProcExt"];
-    assert_eq!(unknown, missing, "tables of Lean's in no list");
-    let later = [
-        "Lean.Elab.Tactic.VCGen.frameProcExt",
-        "Lean.Linter.codeQualityLogExt",
-    ];
-    assert_eq!(gone, later, "in a list, and no table of Lean's");
+    assert_eq!(unknown, Vec::<&str>::new(), "tables of Lean's in no list");
+    assert_eq!(
+        gone,
+        Vec::<&str>::new(),
+        "in a list, and no table of Lean's"
+    );
 }
 
 /// Whether the comparison says that the table is read by a name.

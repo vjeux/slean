@@ -306,7 +306,6 @@ pub const ITS_OWN: &[NameLit] = &[
     // (before Lean 4.35 each module has these two of its own lemmas; whoever asks for one gets every module's: `given_state`)
     name!("symbolFrequency"),
     name!("sineQueNon"),
-    name!("Lean.Linter.codeQualityLogExt"),
 ];
 
 /// Lean's other tables: nobody notes who is given something of one, so an entry more there is something else to everybody. (Every table that Lean registers itself is in one of
@@ -334,6 +333,7 @@ pub const UNNOTED: &[NameLit] = &[
     name!("Lean.Elab.Command.inductiveElabAttr"),
     name!("Lean.Elab.Do.controlInfoElemAttribute"),
     name!("Lean.Elab.Do.doElemElabAttribute"),
+    name!("Lean.Elab.Tactic.Do.Internal.VCGen.frameProcExt"),
     name!("Lean.Elab.Tactic.Do.SpecAttr.mvcgenSimpExt"),
     name!("Lean.Elab.Tactic.Grind.grindTacElabAttribute"),
     name!("Lean.Elab.Tactic.Grind.symDSimprocElabAttribute"),
@@ -342,7 +342,6 @@ pub const UNNOTED: &[NameLit] = &[
     name!("Lean.Elab.Tactic.Omega.bitvec_to_nat"),
     name!("Lean.Elab.Tactic.Try.trySuggestionExtension"),
     name!("Lean.Elab.Tactic.Try.tryTacticElabAttribute"),
-    name!("Lean.Elab.Tactic.VCGen.frameProcExt"),
     name!("Lean.Elab.Tactic.tacticElabAttribute"),
     name!("Lean.Elab.Term.Quotation.precheckAttribute"),
     name!("Lean.Elab.Term.termElabAttribute"),
