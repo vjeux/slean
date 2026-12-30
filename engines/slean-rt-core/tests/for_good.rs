@@ -77,12 +77,10 @@ fn what_is_put_there_is_whole_and_read_only() {
         for (i, x) in [twice, lean_box(8), there, number].into_iter().enumerate() {
             lean_array_set_core(array, i, x);
         }
-        let all = [
-            array,
-            lean_thunk_pure(twice),
-            lean_task_pure(bytes),
-            ctor(&[], 9),
-        ];
+        // (one that ran says of itself that it has no bytes)
+        let task = lean_task_pure(bytes);
+        (*task).m_cs_sz = 0;
+        let all = [array, lean_thunk_pure(twice), task, ctor(&[], 9)];
         let o = put(ctor(&all, 5));
 
         let field = |i| lean_ctor_get(o, i);

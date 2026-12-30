@@ -49,6 +49,8 @@ fn take(size: usize) -> Option<Twice> {
     if let Some(its) = all().next().and_then(of) {
         return Some(its);
     }
+    // (before the lock: on a Mac the first mark has the C library call a function at each `fork`, which waits for one that's under way, and that one waits for this lock)
+    let whose = Mark::new()?;
     let _alone = crate::given::alone();
     // (another thread may have made one meanwhile)
     let before = all().next();
@@ -57,7 +59,7 @@ fn take(size: usize) -> Option<Twice> {
     }
     let len = size.max(STRETCH).next_multiple_of(slean_os::page_size());
     let new = Stretch {
-        whose: Mark::new()?,
+        whose,
         its: twice(len)?,
         taken: Taken::none_of(len),
         before,
@@ -163,7 +165,7 @@ unsafe fn parts(o: *mut lean_object) -> (usize, core::ops::Range<usize>) {
     };
     // SAFETY: the caller's: its tag picks its layout.
     unsafe {
-        let value = match lean_ptr_tag(o) {
+        let (value, size) = match lean_ptr_tag(o) {
             LeanArray => {
                 let its = from(lean_array_cptr(o).cast(), lean_array_size(o));
                 return (lean_array_data_byte_size(o), its);
@@ -171,8 +173,9 @@ unsafe fn parts(o: *mut lean_object) -> (usize, core::ops::Range<usize>) {
             LeanScalarArray => return (lean_sarray_data_byte_size(o), 0..0),
             LeanString => return (lean_string_data_byte_size(o), 0..0),
             LeanMPZ => return (size_of::<mpz_object>() + 8 * mpz_limbs(o).len(), 0..0),
-            LeanThunk => &(*lean_to_thunk(o)).m_value,
-            LeanTask => &(*lean_to_task(o)).m_value,
+            LeanThunk => (&(*lean_to_thunk(o)).m_value, size_of::<lean_thunk_object>()),
+            // (one that ran says of itself that it has no bytes: `task::set_task_header`)
+            LeanTask => (&(*lean_to_task(o)).m_value, size_of::<lean_task_object>()),
             tag => {
                 assert!(
                     tag <= LeanMaxCtorTag,
@@ -187,6 +190,6 @@ unsafe fn parts(o: *mut lean_object) -> (usize, core::ops::Range<usize>) {
             "a value that isn't there yet is about to be made read-only (spec 003 FR33)"
         );
         let its = from(core::ptr::from_ref(value).cast(), 1);
-        (usize::from((*o).m_cs_sz), its)
+        (size, its)
     }
 }
