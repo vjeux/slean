@@ -1435,7 +1435,7 @@ impl Constants {
         }
     }
 
-    /// The constant of the row `row`, if it was made.
+    /// The constant of the row `row`, if it was made. (Whoever looks into it has it given, [`Constants::is_given`]: another thread may store it once more until then, [`lean_obj::PersistentCell::stored`].)
     #[inline]
     fn get(&self, row: u32) -> Option<&ConstantInfo> {
         (self.consts.0.stored(row as usize)).map(lean_obj::Persistent::get)
