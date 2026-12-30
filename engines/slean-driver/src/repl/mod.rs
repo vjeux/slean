@@ -11,6 +11,7 @@
 
 mod cheat;
 mod command;
+pub(crate) use command::with_scope_opts;
 mod ext;
 mod infotree;
 mod infotree_json;

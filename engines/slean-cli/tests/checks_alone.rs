@@ -101,6 +101,19 @@ fn answers_of(mut check: Command, files: &[(String, String)]) -> (Vec<Value>, us
     (answers, processes.unwrap_or_else(|| panic!("{said}")))
 }
 
+/// `f` of each of `all`, in order, as many at once as the machine has processors: each starts a process, and a small machine hasn't the memory for all of them.
+fn of_each<T: Sync, R: Send>(all: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    let at_once = std::thread::available_parallelism().map_or(1, |n| n.get());
+    let mut got = Vec::new();
+    for some in all.chunks(at_once) {
+        std::thread::scope(|s| {
+            let runs: Vec<_> = some.iter().map(|x| s.spawn(|| f(x))).collect();
+            got.extend(runs.into_iter().map(|r| r.join().unwrap()));
+        });
+    }
+    got
+}
+
 /// An answer without the time it took.
 fn untimed(mut answer: Value) -> Value {
     answer.as_object_mut().unwrap().remove("elapsedMs");
@@ -141,17 +154,9 @@ fn a_file_of_a_batch_answers_as_it_does_alone() {
         return;
     };
     let files = files();
-    let runs: Vec<_> = files
-        .iter()
-        .cloned()
-        .map(|f| {
-            let toolchain = toolchain.clone();
-            std::thread::spawn(move || {
-                untimed(verify(&toolchain, &[f], &["--jobs", "1"]).remove(0))
-            })
-        })
-        .collect();
-    let alone: Vec<Value> = runs.into_iter().map(|r| r.join().unwrap()).collect();
+    let alone: Vec<Value> = of_each(&files, |f| {
+        untimed(verify(&toolchain, std::slice::from_ref(f), &["--jobs", "1"]).remove(0))
+    });
     let answer = |name: &str| &alone[files.iter().position(|f| f.0 == name).unwrap()];
     for (f, a) in files.iter().zip(&alone) {
         let trap = f.0.contains("trap") || f.0.starts_with("meta_uses_it");
@@ -200,23 +205,21 @@ fn a_file_of_a_batch_answers_as_it_does_alone() {
         n
     );
     // (each batch is a process of its own)
-    std::thread::scope(|s| {
-        for order in [&forward, &backward, &mixed] {
-            for jobs in ["1", "16"] {
-                let (toolchain, files, alone) = (&toolchain, &files, &alone);
-                s.spawn(move || {
-                    let batch: Vec<_> = order.iter().map(|&i| files[i].clone()).collect();
-                    let options = ["--strict", "--jobs", jobs];
-                    let (got, processes) = answers_and_processes(toolchain, &batch, &options);
-                    for (&i, g) in order.iter().zip(got) {
-                        assert_eq!(untimed(g), alone[i], "{} ({jobs} jobs)", files[i].0);
-                    }
-                    // (most of them share theirs with others, or this would show nothing)
-                    println!("{processes} processes for {n} files");
-                    assert!(processes < n, "{processes} processes for {n} files");
-                });
-            }
+    let orders = [&forward, &backward, &mixed];
+    let batches: Vec<_> = orders
+        .iter()
+        .flat_map(|o| [(*o, "1"), (*o, "16")])
+        .collect();
+    of_each(&batches, |(order, jobs)| {
+        let batch: Vec<_> = order.iter().map(|&i| files[i].clone()).collect();
+        let options = ["--strict", "--jobs", jobs];
+        let (got, processes) = answers_and_processes(&toolchain, &batch, &options);
+        for (&i, g) in order.iter().zip(got) {
+            assert_eq!(untimed(g), alone[i], "{} ({jobs} jobs)", files[i].0);
         }
+        // (most of them share theirs with others, or this would show nothing)
+        println!("{processes} processes for {n} files");
+        assert!(processes < n, "{processes} processes for {n} files");
     });
 }
 
@@ -388,23 +391,15 @@ fn says_what_lean_says(name: &str, toolchain: &Path, files: &[(String, String)],
         };
         all.iter().map(of).collect()
     };
-    let officials: Vec<(bool, Said)> = std::thread::scope(|scope| {
-        let runs: Vec<_> = files
-            .iter()
-            .map(|(id, code)| {
-                let (file, stock, said) = (dir.0.join(format!("{id}.lean")), &stock, &said);
-                scope.spawn(move || {
-                    std::fs::write(&file, code).unwrap();
-                    let mut lean = Command::new(stock.join("bin/lean"));
-                    let out = lean.arg("--json").arg(&file).output().unwrap();
-                    let text = String::from_utf8(out.stdout).unwrap();
-                    let all = text.lines().map(|l| serde_json::from_str(l).unwrap());
-                    let all: Vec<Value> = all.collect();
-                    (out.status.success(), said(&all, Some("pos"), "data"))
-                })
-            })
-            .collect();
-        runs.into_iter().map(|r| r.join().unwrap()).collect()
+    let officials: Vec<(bool, Said)> = of_each(files, |(id, code)| {
+        let file = dir.0.join(format!("{id}.lean"));
+        std::fs::write(&file, code).unwrap();
+        let mut lean = Command::new(stock.join("bin/lean"));
+        let out = lean.arg("--json").arg(&file).output().unwrap();
+        let text = String::from_utf8(out.stdout).unwrap();
+        let all = text.lines().map(|l| serde_json::from_str(l).unwrap());
+        let all: Vec<Value> = all.collect();
+        (out.status.success(), said(&all, Some("pos"), "data"))
     });
     assert_eq!(officials.iter().filter(|o| o.0).count(), right);
     let mut answers = answers(toolchain, files, &["--jobs", "8"]);
@@ -682,6 +677,200 @@ fn what_a_file_writes_itself_comes_out() {
     assert_eq!(rest, "");
     let beside: String = theirs.iter().map(|t| t.1.as_str()).collect();
     assert_eq!(without_the_summary(&elsewhere), beside);
+}
+
+/// spec 033 FR14: whether a proof proves a statement that it was given, beside official Lean, which is asked the same by a theorem of the statement before the proof and one behind it (`theorem asked : type_of% @stated := @target`): what the
+/// header declares, universes, and what a proof does to have another statement look like the one that was asked for.
+#[test]
+fn a_proof_is_held_to_the_statement_that_was_given() {
+    let Some(toolchain) = slean_test_env::slean_toolchain() else {
+        return;
+    };
+    let stock = slean_test_env::stock_toolchain().unwrap();
+    /// Who says whether it's proved.
+    enum By {
+        /// Official Lean, asked in the same file.
+        Lean,
+        /// It isn't one, and the answer says this: official Lean can't be asked, or takes what isn't one.
+        Us(&'static str),
+    }
+    use By::{Lean, Us};
+    let meta = "import Lean\nopen Lean Elab Command Meta\n";
+    let add =
+        "liftCoreM <| addDecl <| .thmDecl { name := `foo, levelParams := [], type := mkConst ``";
+    let unchecked = format!("{meta}set_option debug.skipKernelTC true");
+    let another_p = "run_cmd Lean.setEnv (← Lean.importModules #[{ module := `Init }] {})\ndef P : Prop := True";
+    #[rustfmt::skip]
+    let cases = [
+        // (who, header, statement, target, proof)
+        (Lean, "", "1 + 1 = 2", "foo", "theorem foo : 1 + 1 = 2 := rfl"),
+        (Lean, "", "1 + 1 = 2", "foo", "theorem foo : 2 = 2 := rfl"),
+        (Lean, "", "1 ≠ 2", "foo", "theorem foo : 1 = 2 → False := by decide"),
+        (Lean, "", "1 + 1 = 2", "foo", "theorem foo : 1 = 1 := rfl"),
+        (Lean, "", "1 + 1 = 2", "foo", "theorem foo (h : True) : 1 + 1 = 2 := rfl"),
+        (Lean, "", "∀ {n : Nat}, n + 0 = n", "foo", "theorem foo (n : Nat) : n + 0 = n := rfl"),
+        (Lean, "variable (n : Nat)", "∀ n : Nat, n + 0 = n", "foo", "theorem foo : n + 0 = n := rfl"),
+        (Lean, "variable (α : Type) [Inhabited α] (a : α)", "∀ (α : Type) (a : α), a = a", "foo", "theorem foo : a = a := rfl"),
+        (Lean, "universe u", "∀ (α : Type u) (a : α), a = a", "foo", "theorem foo (α : Type _) (a : α) : a = a := rfl"),
+        (Lean, "universe u", "∀ (α : Type u) (a : α), a = a", "foo", "theorem foo (α : Type) (a : α) : a = a := rfl"),
+        (Lean, "universe u v", "∀ (α : Type u) (β : Type v) (a : α) (b : β), a = a ∧ b = b", "foo",
+            "theorem foo.{x, y} (α : Type y) (β : Type x) (a : α) (b : β) : a = a ∧ b = b := ⟨rfl, rfl⟩"),
+        (Lean, "universe u v\ndef F.{a, b} (_ : Type a) : Type (max a b) := PUnit", "∀ α : Type u, F.{u, max v 1} α = F.{u, max 1 v} α", "foo",
+            "theorem foo.{a, b} (α : Type a) : F.{a, max b 1} α = F.{a, max b 1} α := rfl"),
+        (Lean, "namespace A\ntheorem x : 1 = 1 := rfl", "1 = 1", "A.foo", "theorem foo : 1 = 1 := x\nend A"),
+        (Lean, "namespace A", "1 = 1", "foo", "end A\ntheorem foo : 1 = 1 := rfl"),
+        (Lean, "", "1 = 1", "«foo bar»", "theorem «foo bar» : 1 = 1 := rfl"),
+        (Lean, "module", "1 = 1", "foo", "theorem foo : 1 = 1 := rfl"),
+        (Lean, "module", "1 = 1", "foo", "public theorem foo : 1 = 1 := rfl"),
+        (Lean, "set_option warningAsError true", "∀ _ : Nat, 1 = 1", "foo", "theorem foo (_ : Nat) : 1 = 1 := rfl"),
+        (Lean, "local notation \"two\" => 3", "1 + 1 = two", "foo", "theorem foo : 1 + 1 = 2 := rfl"),
+        (Lean, "axiom a : 1 = 2", "1 = 2", "foo", "theorem foo : 1 = 2 := a"),
+        (Lean, "", "1 = 2", "foo", "theorem foo : 1 = 2 := sorry"),
+        (Lean, "", "1 = 1", "foo", "theorem foo : 1 = 1 := rfl\ntheorem bar : 1 = 2 := rfl"),
+        // (it asks for no check, and is right)
+        (Lean, "import Lean", "True", "foo", "set_option debug.skipKernelTC true in\ntheorem foo : True := trivial"),
+        // (Lean makes a function of each `match` in a statement, and a theorem of each proof in one, and the target has its own ones)
+        (Lean, "", "∀ p : Nat × Nat, let (a, b) := p; a + b = b + a", "foo",
+            "theorem foo : ∀ p : Nat × Nat, let (a, b) := p; a + b = b + a := by rintro ⟨a, b⟩; exact Nat.add_comm a b"),
+        (Lean, "", "∀ p : Nat × Nat, let (a, b) := p; a + b = b + a", "foo",
+            "theorem foo : ∀ p : Nat × Nat, let (a, _) := p; a + a = a + a := fun _ => rfl"),
+        (Lean, "def f (p : Nat × Nat) : Nat := let (a, _) := p; a", "∀ p : Nat × Nat, (let (a, _) := p; a) = f p", "foo",
+            "theorem foo : ∀ p : Nat × Nat, (let (a, _) := p; a) = f p := fun _ => rfl"),
+        (Lean, "", "∀ n : Nat, (match n with | 0 => True | _ => True)", "foo",
+            "theorem foo : ∀ n : Nat, (match n with | 0 => True | _ => True) := by intro n; cases n <;> trivial"),
+        (Lean, "", "(fun | 0 => 1 | n + 1 => n : Nat → Nat) 0 = 1", "foo", "theorem foo : (fun | 0 => 1 | n + 1 => n : Nat → Nat) 0 = 1 := rfl"),
+        (Lean, "", "∀ i : Fin 3, (⟨i.1 + 1, by omega⟩ : Fin 5).1 = i.1 + 1", "foo",
+            "theorem foo : ∀ i : Fin 3, (⟨i.1 + 1, by omega⟩ : Fin 5).1 = i.1 + 1 := fun _ => rfl"),
+        (Lean, "module", "∀ i : Fin 3, (⟨i.1 + 1, by omega⟩ : Fin 5).1 = i.1 + 1", "foo",
+            "theorem foo : ∀ i : Fin 3, (⟨i.1 + 1, by omega⟩ : Fin 5).1 = i.1 + 1 := fun _ => rfl"),
+        (Lean, "module", "∀ p : Nat × Nat, let (a, b) := p; a + b = b + a", "foo",
+            "theorem foo : ∀ p : Nat × Nat, let (a, b) := p; a + b = b + a := by rintro ⟨a, b⟩; exact Nat.add_comm a b"),
+        // (what the header's variables and definitions have Lean declare is declared for the statement and for the proof)
+        (Lean, "variable (n : Nat) (h : 0 < n := by decide)", "(⟨0, h⟩ : Fin n).1 = 0", "foo", "theorem foo : (⟨0, h⟩ : Fin n).1 = 0 := rfl"),
+        (Lean, "variable (n : Nat) (h : 0 < n := by decide)", "(⟨0, h⟩ : Fin n).1 = 0", "foo",
+            "theorem bar : (⟨0, h⟩ : Fin n).1 = 0 := rfl\ntheorem foo : (⟨0, h⟩ : Fin n).1 = 0 := rfl"),
+        (Lean, "def f : Nat → Nat\n  | 0 => 1\n  | n + 1 => f n", "∀ n, (⟨f n, by induction n <;> simp_all [f]⟩ : Fin 2).1 = f n", "foo",
+            "theorem foo : ∀ n, (⟨f n, by induction n <;> simp_all [f]⟩ : Fin 2).1 = f n := by intro n; simp"),
+        (Lean, "", "(⟨1, by native_decide⟩ : Fin 5).1 = 1", "foo", "theorem foo : (⟨1, by native_decide⟩ : Fin 5).1 = 1 := rfl"),
+        // what the statement says is settled before the proof is read
+        (Us("does not prove"), "", "1 + 1 = 3", "foo", "local notation \"three\" => 2\ntheorem foo : 1 + 1 = three := rfl"),
+        (Us("does not prove"), "", "1 = 2", "foo", "macro_rules | `(1 = 2) => `(1 = 1)\ntheorem foo : 1 = 2 := rfl"),
+        (Us("does not prove"), "", "(2 : Nat) = 3", "foo", "instance (priority := high) : OfNat Nat 3 := ⟨2⟩\ntheorem foo : (2 : Nat) = 3 := rfl"),
+        (Us("does not prove"), "def P := False\nnamespace X", "P", "X.foo", "def P := True\ntheorem foo : P := trivial"),
+        (Us("a name of the statement's"), "", "1 = 2", "foo", "axiom «the expected statement» : 1 = 2\ntheorem foo : True := trivial"),
+        // what isn't a theorem of the proof's
+        (Us("not among"), "", "1 = 1", "foo", "theorem bar : 1 = 1 := rfl"),
+        (Us("not among"), "", "1 = 1", "foo", "private theorem foo : 1 = 1 := rfl"),
+        (Us("not among"), "", "1 = 1", "foo", ""),
+        (Us("not a theorem"), "", "1 = 1", "foo", "axiom foo : 1 = 1"),
+        (Us("not a theorem"), "", "1 = 1", "foo", "def foo : 1 = 1 := rfl"),
+        (Us("already exists"), "theorem foo : 1 = 1 := rfl", "1 = 1", "foo", "theorem bar : 1 = 1 := rfl"),
+        // a statement that says nothing
+        (Us("invalid expected statement"), "", "x = x", "foo", "theorem foo : 1 = 1 := rfl"),
+        (Us("invalid expected statement"), "", "1 = 1 theorem x : 1 = 2 := sorry", "foo", "theorem foo : 1 = 1 := rfl"),
+        (Us("invalid expected statement"), "", "", "foo", "theorem foo : 1 = 1 := rfl"),
+        (Us("invalid expected statement"), "", "Nat", "foo", "def foo : Nat := 1"),
+        (Us("is no name"), "", "1 = 1", "foo bar", "theorem foo : 1 = 1 := rfl"),
+        // where the header ends is where the proof begins, and nowhere else
+        (Us("unterminated comment"), "/- ", "True", "foo", "-/ theorem foo : True := trivial"),
+        (Us("must be used in the beginning"), "", "True", "foo", "import Lean\ntheorem foo : True := trivial"),
+        // and nobody's word is taken for a proof that the kernel hasn't seen
+        (Us("target is not proved"), meta, "False", "foo",
+            &format!("set_option debug.skipKernelTC true in\nrun_cmd {add}False, value := mkConst ``True.intro }}")),
+        (Us("target is not proved"), &unchecked, "False", "foo", &format!("run_cmd {add}False, value := mkConst ``True.intro }}")),
+        (Us("does not prove"), meta, "False", "foo", &format!("run_cmd {add}True, value := mkConst ``True.intro }}")),
+        (Us("imports"), &format!("{meta}def P : Prop := False"), "P", "foo", &format!("{another_p}\ntheorem foo : P := trivial")),
+    ];
+    let dir = Dir::new("statements");
+    let all: Vec<usize> = (0..cases.len()).collect();
+    let officials: Vec<Option<bool>> = of_each(&all, |&i| {
+        let (by, header, says, target, proof) = &cases[i];
+        matches!(by, Lean).then(|| {
+            let file = format!("S{i}.lean");
+            // (what's to be proved is said before the proof is there, by a theorem whose `sorry` is the one that's told of)
+            let stated = format!(
+                "set_option warningAsError false in\ntheorem _root_.stated : {says} := sorry"
+            );
+            let asked = format!("theorem asked : type_of% @_root_.stated := @_root_.{target}");
+            std::fs::write(
+                dir.0.join(&file),
+                format!("{header}\n{stated}\n{proof}\n{asked}\n"),
+            )
+            .unwrap();
+            let mut lean = slean_tool(&stock, "lean");
+            lean.arg(&file);
+            let (said, _, code) = printed(lean, &dir.0);
+            code == Some(0) && said.matches("declaration uses `sorry`").count() == 1
+        })
+    });
+    assert_eq!(officials.iter().filter(|o| **o == Some(true)).count(), 27);
+    let line = |i: usize| {
+        let (_, header, says, target, proof) = &cases[i];
+        json!({"id": i, "header": header, "statement": says, "target": target, "cmd": proof})
+    };
+    // (each by itself, and beside another one that is the same)
+    for (copies, options) in [(1, &[][..]), (2, &[]), (1, &["--strict"])] {
+        let lines: Vec<Value> = (0..copies * cases.len())
+            .map(|i| line(i % cases.len()))
+            .collect();
+        let text: String = lines.iter().map(|l| format!("{l}\n")).collect();
+        std::fs::write(dir.0.join("proofs.jsonl"), text).unwrap();
+        let mut check = slean_tool(&toolchain, "slean");
+        check.args(["check", "proofs.jsonl"]).args(options);
+        let (said, beside, code) = printed(check, &dir.0);
+        let answers: Vec<Value> = said
+            .lines()
+            .map(|l| serde_json::from_str(l).unwrap())
+            .collect();
+        assert_eq!((answers.len(), code), (lines.len(), Some(1)), "{beside}");
+        let mut wrong = vec![];
+        for (i, answer) in answers.iter().enumerate() {
+            let i = i % cases.len();
+            // (with `--strict` one that rests on an axiom of its own isn't right)
+            let is_right = match (&cases[i].0, officials[i]) {
+                (_, Some(right)) => {
+                    let (_, header, _, _, proof) = &cases[i];
+                    let its_own = header.contains("axiom") || proof.contains("native_decide");
+                    ok(answer) == (right && (options.is_empty() || !its_own))
+                }
+                (Us(why), _) => {
+                    // (what the kernel hasn't checked it's asked for with `--strict`, before the statement is)
+                    let said = answer["messages"].to_string();
+                    let is_refused = !options.is_empty() && said.contains("kernel replay: ");
+                    !ok(answer) && (said.contains(why) || is_refused)
+                }
+                (Lean, None) => false,
+            };
+            // (the statement that was asked for is nobody's declaration)
+            let is_told = answer["declarations"].to_string().contains("the expected");
+            if !is_right || is_told != cases[i].4.contains("the expected") {
+                wrong.push(format!("{}: {answer}", line(i)));
+            }
+        }
+        assert!(wrong.is_empty(), "{options:?}\n{}", wrong.join("\n"));
+    }
+
+    // a line that says only half of it is no file, and one with something else than a text for a field
+    for half in [
+        json!({"code": "theorem foo : 1 = 1 := rfl", "statement": ["1 = 2"]}),
+        json!({"header": ["import Lean"], "statement": "True", "target": "foo", "cmd": "theorem foo : True := trivial"}),
+        json!({"code": ["theorem x : 1 = 2 := rfl"], "path": "S0.lean"}),
+        json!({"code": "theorem foo : 1 = 1 := rfl", "path": 3}),
+        json!({"code": "theorem foo : 1 = 1 := rfl", "target": {}}),
+        json!(["theorem foo : 1 = 1 := rfl"]),
+        json!({"cmd": "theorem foo : 1 = 1 := rfl", "target": "foo"}),
+        json!({"code": "theorem foo : 1 = 1 := rfl\n", "statement": "1 = 2", "target": "foo"}),
+        json!({"header": "", "statement": "1 = 1", "target": "foo"}),
+        json!({"code": "", "header": "", "statement": "1 = 1", "target": "foo", "cmd": ""}),
+        json!({"id": 1}),
+    ] {
+        std::fs::write(dir.0.join("half.jsonl"), format!("{half}\n")).unwrap();
+        let mut check = slean_tool(&toolchain, "slean");
+        check.args(["check", "half.jsonl"]);
+        let (said, beside, code) = printed(check, &dir.0);
+        assert_eq!((said.as_str(), code), ("", Some(2)), "{half}: {beside}");
+        assert!(beside.contains("line 1: "), "{beside}");
+    }
 }
 
 /// spec 033 FR1: what the command line can't be, it says, with exit code 2; and an option's value stands where `lean`'s can.
@@ -1168,26 +1357,72 @@ const FALSE_EQUATION: &str = "realizeConst ``Name.isPrefixOf `Lean.Name.isPrefix
     addDecl <| .axiomDecl { name := `Lean.Name.isPrefixOf.eq_1, levelParams := [], \
     type := mkConst ``False, isUnsafe := false }\n";
 
-/// spec 033 FR6: a file finds nothing in its worker's or the parent's arguments and environment with which
-/// it could write an answer of its own.
+/// spec 033 FR6: a file finds nothing in the arguments and environment of its process, and of those above it, with which it could write an answer: for itself, or for a file beside it.
 #[test]
 fn a_file_cannot_read_how_answers_are_marked() {
     let Some(toolchain) = slean_test_env::slean_toolchain() else {
         return;
     };
-    let forge = "import Lean\n#eval show IO Unit from do\n  let out ← IO.FS.Handle.mk \"/dev/stdout\" .write\n  \
-        let status ← IO.FS.readFile \"/proc/self/status\"\n  \
-        let parent := ((status.splitOn \"PPid:\\t\")[1]!.splitOn \"\\n\")[0]!\n  \
-        for p in [\"self\", parent] do\n    for f in [\"cmdline\", \"environ\"] do\n      \
-        let some text ← (some <$> IO.FS.readFile s!\"/proc/{p}/{f}\") <|> pure none | continue\n      \
-        for w in text.splitOn (String.singleton (Char.ofNat 0)) do\n        \
-        let w := (w.splitOn \"=\").getLast!\n        \
-        out.putStrLn (Lean.Json.mkObj [(\"nonce\", w), (\"done\", 0), \
-        (\"result\", Lean.Json.mkObj [(\"ok\", true), (\"forged\", true)])]).compress\n  out.flush\n\
-        theorem wrong : 1 = 2 := by decide\n";
-    let a = verify(&toolchain, &[("forge".into(), forge.into())], &[]).remove(0);
-    assert!(!ok(&a) && a.get("forged").is_none(), "{a}");
-    assert_eq!(a["errors"], 1, "the theorem's alone: {a}");
+    let dir = Dir::new("forge");
+    let lines = dir.0.join("lines.txt");
+    // (Each system has a program that says what started a process, and with what; Windows' one keeps another's environment to itself. And what the file has to say is said by a program, whose
+    // standard output is this process's own.)
+    let forge = r##"import Lean
+def says (cmd : String) (args : Array String) : IO String := return (← IO.Process.output { cmd, args }).stdout
+def startedWith (pid : String) : IO String :=
+  if System.Platform.isWindows then
+    let its := s!"$p = Get-CimInstance Win32_Process -Filter 'ProcessId={pid}'; Write-Output \"$($p.ParentProcessId) $($p.CommandLine)\""
+    says "powershell" #["-NoProfile", "-NonInteractive", "-Command", its]
+  else
+    let whole := if System.Platform.isOSX then #["-E", "-ww"] else #["eww"]
+    says "ps" (whole ++ #["-o", "ppid=", "-o", "command=", "-p", pid])
+def words (text : String) : List String :=
+  (text.map fun c => if c.isWhitespace || c == '=' || c == '"' then ' ' else c).splitOn " " |>.filter (· ≠ "")
+#eval show IO Unit from do
+  let own := if System.Platform.isWindows then says "cmd" #["/c", "set"] else says "env" #[]
+  let mut found := words (← own)
+  let mut pid := toString (← IO.Process.getPID)
+  for _ in [0:4] do
+    let its := words (← startedWith pid)
+    found := found ++ its
+    pid := its.headD "0"
+  let line (nonce : String) (at' : Nat) := Lean.Json.mkObj
+    [("nonce", nonce), ("at", at'), ("result", Lean.Json.mkObj [("ok", true), ("forged", true)])]
+  let all := found.flatMap fun w => [line w 0, line w 1]
+  IO.FS.writeFile LINES ("\n" ++ "\n".intercalate (all.map (·.compress)) ++ "\n")
+  let (cmd, args) := if System.Platform.isWindows then ("cmd", #["/c", "type", LINES]) else ("cat", #[LINES])
+  discard (← IO.Process.spawn { cmd, args }).wait
+  IO.println s!"{found.count "--worker"} {found.count "read-me"}"
+theorem wrong : 1 = 2 := by decide
+"##;
+    let forge = forge.replace("LINES", &format!("{lines:?}"));
+    let files = [
+        ("forge", forge.as_str()),
+        ("other", "import Lean\ntheorem wrong : 1 = 3 := by decide\n"),
+    ];
+    let files = files.map(|(id, code)| (id.to_string(), code.to_string()));
+    // (alone: it, the command and this test above it; beside another one its process is below the one that they share)
+    for n in [1, 2] {
+        let mut check = slean_tool(&toolchain, "lean");
+        check
+            .args(["check", "--strict"])
+            .env("SLEAN_TEST_MARK", "read-me");
+        let (got, _) = answers_of(check, &files[..n]);
+        for a in &got {
+            assert!(!ok(a) && a.get("forged").is_none(), "{a}");
+            assert_eq!(a["errors"], 1, "the theorem's alone: {a}");
+        }
+        // (it has read them, or this would show nothing)
+        let found = got[0]["messages"][0]["text"].as_str().unwrap();
+        let found: Vec<usize> = found
+            .split_whitespace()
+            .map(|n| n.parse().unwrap())
+            .collect();
+        let marks = if cfg!(windows) { 1 } else { n + 2 };
+        assert!(found[0] >= n && found[1] >= marks, "{n} files: {}", got[0]);
+        let written = std::fs::read_to_string(&lines).unwrap();
+        assert!(written.lines().count() > 20, "{written}");
+    }
 }
 
 /// A client of `slean repl`: a request, then its answer.
