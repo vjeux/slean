@@ -293,9 +293,6 @@ pub fn run_apart<R: Send + 'static>(
             is_begun.store(true, Ordering::Release);
             MAIN.set(true);
             let r = crate::init::on_a_runs_stack(|| s.run(f));
-            if r.is_err() || s.exit_code().is_some() {
-                s.interrupt();
-            }
             *result.lock().unwrap_or_else(|e| e.into_inner()) = Some(r);
             s.run_over();
             MAIN.set(false);

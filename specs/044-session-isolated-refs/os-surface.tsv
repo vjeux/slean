@@ -410,7 +410,6 @@ engines/slean-rt-core/src/os.rs	wait_child	libc::waitpid	subprocess-only	a child
 engines/slean-rt-core/src/own_pid.rs	id	std::process::id	process	the id of a process that one run has to itself; a run that shares its process has another (FR49)
 engines/slean-rt-core/src/own_pid.rs	start	std::process::Stdio::null	process	that process's output
 engines/slean-rt-core/src/own_pid.rs	start	std::process::Stdio::piped	process	that process's input, whose end ends it
-
 engines/slean-rt-core/src/process.rs	posix_spawn_child	libc::posix_spawn_file_actions_adddup2	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
 engines/slean-rt-core/src/process.rs	posix_spawn_child	libc::posix_spawn_file_actions_addopen	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
 engines/slean-rt-core/src/process.rs	posix_spawn_child	libc::posix_spawn_file_actions_destroy	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone

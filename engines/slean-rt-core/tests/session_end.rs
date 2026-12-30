@@ -380,6 +380,37 @@ fn a_task_still_running_goes_on_without_effects_and_holds_up_nobody() {
     until("the tasks are freed", || refs(o) == 1);
 }
 
+/// spec 044 FR9, FR39: what goes on after its session's end is told so when it asks, and not before that. (A module may leave tasks that add theorems for ever: `lake`
+/// took more memory each second for as long as the build went on, until a Mac's system killed it.)
+#[test]
+fn what_goes_on_after_the_end_is_told_so() {
+    let _turn = turn();
+    let o = object();
+    let (asked, ask) = counter();
+    let s = Session::new();
+    s.run(|| {
+        for prio in [0, 9] {
+            let ask = ask.clone();
+            spawn(prio, o, move || {
+                while slean_rt_core::task::lean_io_check_canceled() == 0 {
+                    ask();
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+            });
+        }
+    })
+    .unwrap();
+    until("both ask again and again", || {
+        asked.load(Ordering::SeqCst) > 100
+    });
+    let freed = session::census().1;
+    end(s);
+    until("both stop, and the session is freed", || {
+        session::census().1 == freed + 1
+    });
+    until("the tasks are freed", || refs(o) == 1);
+}
+
 /// spec 044 FR39: tasks still queued at the end, and those a task makes or lets run after it, run on
 /// threads of their own, never on the standard worker, which stays the others'.
 #[test]

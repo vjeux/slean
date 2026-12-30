@@ -53,13 +53,11 @@ pub fn running() -> bool {
     NEXT_ID.load(Ordering::Relaxed) - 1 > FREED.load(Ordering::Relaxed)
 }
 
-/// spec 044 FR9: whether the session bound to this thread is canceled ([`Session::interrupt`]):
-/// its client is gone, and its work is for no one.
+/// spec 044 FR9: whether the work of the session bound to this thread is for no one any more: its client is gone ([`Session::interrupt`]), or it's over ([`over`]), and what it left runs on.
 pub fn interrupted() -> bool {
     CURRENT.with(|c| {
-        c.borrow()
-            .as_ref()
-            .is_some_and(|s| s.interrupted.load(Ordering::Acquire))
+        let is_so = |s: &Arc<Session>| s.interrupted.load(Ordering::Acquire) || s.stop.gone();
+        c.borrow().as_ref().is_some_and(is_so)
     })
 }
 
@@ -484,7 +482,6 @@ impl Session {
     /// buffered was written by the thread that stopped it, or is lost with it
     /// ([`Session::last_words`]).
     pub(crate) fn end_stopped(self: &Arc<Self>) {
-        self.interrupt();
         // (what of its work isn't over never will be: whoever waits for some of it in another session is told)
         self.run.is_lost();
         self.drop_output();
@@ -1193,7 +1190,6 @@ pub fn end_by_exit(code: i32) -> bool {
     crate::reporting::before_the_end();
     lock(&s.exit).get_or_insert(code);
     s.close();
-    s.interrupt();
     true
 }
 
@@ -1214,7 +1210,6 @@ pub fn leave(what: &'static str) -> bool {
             let _ = s.left_for.set(what);
             s.drop_output();
             s.end_input();
-            s.interrupt();
             s.stop.leave();
             #[cfg(unix)]
             s.open_files.let_go(false);

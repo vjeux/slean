@@ -31,7 +31,7 @@ fn set_max_memory(bytes: usize) {
     unsafe { slean_rt_core::init::lean_internal_set_max_memory(bytes) };
 }
 
-/// spec 044 FR9: work stops once its own token is set, or once its session was canceled, whether it has a token or not,
+/// spec 044 FR9: work stops once its own token is set, or once its session was canceled or has ended, whether it has a token or not,
 /// and none of another session's.
 #[test]
 fn work_stops_with_its_token_or_its_session() {
@@ -42,12 +42,14 @@ fn work_stops_with_its_token_or_its_session() {
     set();
     assert_eq!(should_stop(Some(&mine), 0), Some(Stop::Cancelled));
     assert_eq!(should_stop(Some(&other), 0), None);
-    let (gone, stays) = (Session::new(), Session::new());
+    let (gone, over, stays) = (Session::new(), Session::new(), Session::new());
     gone.interrupt();
+    over.end();
     let asked = |s: &std::sync::Arc<Session>| {
         s.run(|| [should_stop(None, 0), should_stop(Some(&other), 0)])
     };
     assert_eq!(asked(&gone).unwrap(), [Some(Stop::Cancelled); 2]);
+    assert_eq!(asked(&over).unwrap(), [Some(Stop::Cancelled); 2]);
     assert_eq!(asked(&stays).unwrap(), [None; 2]);
 }
 
