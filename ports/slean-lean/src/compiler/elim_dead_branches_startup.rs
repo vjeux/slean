@@ -24,8 +24,6 @@ lean_obj::import! {
     pap fn replay_filter() -> Closure = "l___private_Lean_Compiler_LCNF_ElimDeadBranches_0__Lean_Compiler_LCNF_UnreachableBranches_initFn___lam__1_00___x40_Lean_Compiler_LCNF_ElimDeadBranches_368603888____hygCtx___hyg_2____boxed" / 2;
     /// Its `exportEntriesFnEx?` (`initFn._lam_2`).
     pap fn export_entries_fn() -> Closure = "l___private_Lean_Compiler_LCNF_ElimDeadBranches_0__Lean_Compiler_LCNF_UnreachableBranches_initFn___lam__2_00___x40_Lean_Compiler_LCNF_ElimDeadBranches_368603888____hygCtx___hyg_2____boxed" / 3;
-    /// Its `addImportedFn` (`initFn._lam_3`).
-    pap fn add_imported_fn() -> Closure = "l___private_Lean_Compiler_LCNF_ElimDeadBranches_0__Lean_Compiler_LCNF_UnreachableBranches_initFn___lam__3_00___x40_Lean_Compiler_LCNF_ElimDeadBranches_368603888____hygCtx___hyg_2____boxed" / 1;
     /// Its `addEntryFn`, also its replay's `add` (`initFn._lam_4`).
     pap fn add_entry_fn() -> Closure = "l___private_Lean_Compiler_LCNF_ElimDeadBranches_0__Lean_Compiler_LCNF_UnreachableBranches_initFn___lam__4_00___x40_Lean_Compiler_LCNF_ElimDeadBranches_368603888____hygCtx___hyg_2_" / 2;
     /// `SimplePersistentEnvExtension.replayOfFilter p f` (its two type arguments erased).
@@ -65,7 +63,8 @@ pub fn init_fn_function_summaries_ext() -> Result<Obj, IoError> {
     let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
         FUNCTION_SUMMARIES_EXT.get().clone(),
         add_entry_fn().into_obj(),
-        add_imported_fn().into_obj(),
+        // `fun _ => {}`
+        Closure::always(empty_summaries(), 1).into_obj(),
         to_array_fn().into_obj(),
         lean_types::Option::some(export_entries_fn().into_obj()),
         AsyncMode::sync(),
@@ -119,15 +118,6 @@ pub fn init_fn_lam_2(_env: &Obj, s: &Obj, _entries: &Obj) -> Obj {
             .map(|(n, v)| Prod::<Obj, Obj>::new(n.into_obj(), v).into_obj()),
     );
     OLeanEntries::<LArray<Obj>>::mk(empty_array(), empty_array(), sorted).into_obj()
-}
-
-/// `addImportedFn _ := {}` (`initFn._lam_3`).
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.initFn._lam_3._@.Lean.Compiler.LCNF.ElimDeadBranches.368603888._hygCtx._hyg.2",
-    boxed
-)]
-pub fn init_fn_lam_3(_imported: &Obj) -> Obj {
-    empty_summaries()
 }
 
 /// `addEntryFn s ⟨e, n⟩ := s.insert e n` (`initFn._lam_4`).

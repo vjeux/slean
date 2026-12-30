@@ -91,6 +91,9 @@ struct OracleArgs {
     /// build stops within seconds; the rest are reported not run.
     #[arg(long)]
     fail_fast: bool,
+    /// After so many minutes start no other item, and say what was found so far (spec 040 FR137): the rest are reported not run, and fail the run.
+    #[arg(long)]
+    minutes: Option<u64>,
     /// Every item must pass: one that declines fails the run too (spec 040 FR20). Without it, one that fails, times out or
     /// errors does, and with `--baseline` only one that is new or passed there.
     #[arg(long)]
@@ -635,7 +638,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         return Err("--call: a call of `ports`".into());
     }
     std::fs::create_dir_all(&work).map_err(|e| format!("{}: {e}", work.display()))?;
-    let work = work.canonicalize().map_err(|e| e.to_string())?;
+    let work = slean_oracle::normalize::real_path(&work).map_err(|e| e.to_string())?;
     if let Some(k) = &a.keep_outputs {
         std::fs::create_dir_all(k).map_err(|e| e.to_string())?;
     }
@@ -794,6 +797,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .iter()
         .map(|m| Mode::parse(m))
         .collect::<Result<Vec<_>, _>>()?;
+    let until =
+        (a.minutes).map(|n| std::time::Instant::now() + std::time::Duration::from_secs(60 * n));
     let bin = if a.reference_only {
         None
     } else {
@@ -856,6 +861,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 c.lake_workers = a.lake_workers;
                 c.failed_first = a.failed_first;
                 c.fail_fast = a.fail_fast;
+                c.until = until;
                 c
             })
         };

@@ -6,9 +6,9 @@
 #![forbid(unsafe_code)]
 
 use crate::elab::macro_m::{MResult, MacroM};
+use crate::elab::port_util::unsupported as cmd_unsupported;
 use crate::elab::quot::{Quot, arg, get_id, is_none, is_of_kind, matches_null, name};
 use crate::elab::quotation::match_syntax::term_kind;
-use crate::elab::quotation::precheck::unsupported as cmd_unsupported;
 use crate::elab::syntax::cmd_k as cmd;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::init::prelude::{

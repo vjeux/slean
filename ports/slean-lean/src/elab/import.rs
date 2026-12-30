@@ -148,7 +148,7 @@ fn import_modules_kept_core(
         Some(Err(making)) => (None, Some(making)),
         None => (frozen_get(key, &arts), None),
     };
-    if let Some(kept) = kept.filter(|k| k.has_all_entries()) {
+    if let Some(kept) = kept.filter(|k| k.has_all_entries() && is_read_again(k)) {
         let t0 = std::time::Instant::now();
         let env = importing(|| {
             crate::env::keyed_decls_attribute::flush_all_pending();
@@ -999,14 +999,7 @@ pub fn check_is_of(env: &LeanEnvironment, asked: &LArray<Import>) -> Result<(), 
     ))
 }
 
-/// spec 044 FR22: what a module's part was read from: a pack, by which it is; any
-/// other file, by its identity when it was opened. Never by what its path leads to afterwards: a module's
-/// pack replaced while an import read it was kept for good, as the file that replaced it (Dec 22).
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
-pub(crate) enum ReadFrom {
-    Pack(slean_pack::raw::Key),
-    File(slean_base::file::FileId),
-}
+pub(crate) use slean_pack::made_of::ReadFrom;
 
 /// What an import made now would read at one path after another: the last one's answer is kept, a package
 /// pack holding thousands of modules.
@@ -1322,6 +1315,18 @@ fn frozen_get(key: Digest, arts: &Obj) -> Option<Arc<Kept>> {
         return None;
     }
     Some(frozen[k].kept.clone())
+}
+
+/// spec 003 FR17: whether what the import `kept` has read is there still. Then whoever is given that has read it, too: each frees his own environment.
+fn is_read_again(kept: &Kept) -> bool {
+    use lean_types::lean::compacted_region::CompactedRegionApi as _;
+    use lean_types::lean::environment::EnvironmentHeaderApi as _;
+    let header = crate::env::environment::header(kept.env());
+    let of = |r: &lean_types::lean::compacted_region::CompactedRegion| {
+        let path = r.file_path().to_string().as_str().to_owned();
+        (path, r.root().as_obj().addr())
+    };
+    slean_olean_abi::reader::are_read_again(header.regions().iter().map(of))
 }
 
 /// The number of modules `env` imports (`SLEAN_LOG=env-loader`'s lines).

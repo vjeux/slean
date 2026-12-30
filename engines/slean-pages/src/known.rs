@@ -1,7 +1,8 @@
 //! The word of each row of a table (a name's hash, an expression's `data`), once somebody has worked it out. It follows from
 //! the pack's rows alone, so whoever works it out again gets the same.
 
-use crate::memory::Zeros;
+use crate::memory::Tables;
+use std::sync::atomic::AtomicU64;
 use std::sync::atomic::Ordering::{Acquire, Relaxed, Release};
 
 /// What is known of a row's word.
@@ -20,31 +21,36 @@ const IS: u64 = 1;
 const NONE: u64 = 2;
 
 pub(crate) struct Known {
-    words: Zeros,
+    words: &'static [AtomicU64],
     /// Two bits for each row, set once its word stands in `words`, or once it's known to have none.
-    states: Zeros,
+    states: &'static [AtomicU64],
 }
 
 impl Known {
-    /// Of `rows` rows, nothing known. `None` where the system gives no room for it.
-    pub(crate) fn new(rows: usize) -> Option<Known> {
-        Some(Known {
-            words: Zeros::numbers(rows)?,
-            states: Zeros::numbers(rows.div_ceil(STATES))?,
-        })
+    /// How many bytes of tables it takes for `rows` rows.
+    pub(crate) fn size(rows: usize) -> usize {
+        8 * (rows + rows.div_ceil(STATES))
+    }
+
+    /// Of `rows` rows, nothing known, in `tables`.
+    pub(crate) fn new(rows: usize, tables: &mut Tables) -> Known {
+        Known {
+            words: tables.numbers(rows),
+            states: tables.numbers(rows.div_ceil(STATES)),
+        }
     }
 
     #[inline]
     pub(crate) fn get(&self, row: u32) -> Word {
         let i = row as usize;
-        let Some(states) = self.states.as_numbers().get(i / STATES) else {
+        let Some(states) = self.states.get(i / STATES) else {
             return Word::None;
         };
         // (acquired: the word was stored before its state)
         match states.load(Acquire) >> (2 * (i % STATES)) & 3 {
             0 => Word::Unknown,
             NONE => Word::None,
-            _ => Word::Is(self.words.as_numbers()[i].load(Relaxed)),
+            _ => Word::Is(self.words[i].load(Relaxed)),
         }
     }
 
@@ -53,10 +59,36 @@ impl Known {
     pub(crate) fn put(&self, row: u32, word: Option<u64>) {
         let i = row as usize;
         if let Some(word) = word {
-            self.words.as_numbers()[i].store(word, Relaxed);
+            self.words[i].store(word, Relaxed);
         }
         let state = if word.is_some() { IS } else { NONE };
-        self.states.as_numbers()[i / STATES].fetch_or(state << (2 * (i % STATES)), Release);
+        self.states[i / STATES].fetch_or(state << (2 * (i % STATES)), Release);
+    }
+}
+
+/// What was worked out from a pack's rows.
+pub(crate) struct Worked {
+    /// Each name's hash.
+    pub(crate) names: Known,
+    /// Each level's word.
+    pub(crate) levels: Known,
+    /// Each expression's.
+    pub(crate) exprs: Known,
+}
+
+impl Worked {
+    /// How many bytes of tables it takes for so many names, levels and expressions.
+    pub(crate) fn size(rows: [usize; 3]) -> usize {
+        rows.map(Known::size).iter().sum()
+    }
+
+    /// Of so many, nothing yet, in `tables`.
+    pub(crate) fn new([names, levels, exprs]: [usize; 3], tables: &mut Tables) -> Worked {
+        Worked {
+            names: Known::new(names, tables),
+            levels: Known::new(levels, tables),
+            exprs: Known::new(exprs, tables),
+        }
     }
 }
 
@@ -67,7 +99,12 @@ mod tests {
     /// spec 017 FR83: a row's word is what was put there, 0 too, and nothing before that.
     #[test]
     fn a_word_is_known_once_it_is_put() {
-        let known = Known::new(100).unwrap();
+        let numbers = |n: usize| (0..n).map(|_| AtomicU64::new(0)).collect::<Vec<_>>().leak();
+        assert_eq!(Known::size(100), 8 * (100 + 4));
+        let known = Known {
+            words: numbers(100),
+            states: numbers(4),
+        };
         known.put(31, Some(0));
         known.put(32, None);
         known.put(99, Some(u64::MAX));

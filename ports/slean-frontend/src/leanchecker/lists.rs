@@ -9,13 +9,12 @@ use super::pack::Package;
 use lean_types::lean::environment::OLeanLevel;
 use lean_types::names::object;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
-use slean_base::name;
 use slean_base::names::{ANONYMOUS_HASH, Name, NameLit};
 use slean_base::sync::OnceLock;
 use slean_kernel_lean::rests_on::{Ask, RestsOn};
 use slean_lean::env::import_needs::{Asks, Takes};
 use slean_olean::decls::is_replayed;
-use slean_olean::equiv::EXPORTED_AXIOMS;
+use slean_olean::equiv::{DECLARED_KINDS, EXPORTED_AXIOMS};
 use slean_olean::image::{Image, Ptr};
 use slean_olean::module::ModuleData;
 use slean_pack::adapter::PartInfo;
@@ -26,8 +25,6 @@ use slean_term::decl::ConstantInfo;
 use slean_term::{ExprId, Frozen, Local, NameId, Terms, TermsMut, used_constants};
 use std::borrow::Cow;
 use std::cmp::Ordering;
-
-const KINDS: NameLit = name!("_private.Lean.OriginalConstKind.0.Lean.privateConstKindsExt");
 
 /// Whether Lean's list of what a `module`'s constants rest on has each one that the module shows. Up to v4.35 it lacks some: those that the old compiler made (`looksLikeOldCodegenName`), and what's in the
 /// kernel's environment alone.
@@ -65,6 +62,12 @@ fn half(p: Ptr) -> Half {
     }
 }
 
+/// Unless an object with this tag and so many fields is none: another one can begin with a name and a number as well, `Name.num five 0`, and in a pack that's no value.
+fn is_pair(tag: u8, fields: usize) -> Result<(), String> {
+    let is = (tag, fields) == (0, 2);
+    is.then_some(()).ok_or_else(|| SHAPE.into())
+}
+
 impl<'a> Raw<'a> {
     fn rows(pack: &'a Pack) -> Result<Raw<'a>, String> {
         let names = TermTables::of(pack).map_err(text)?;
@@ -95,7 +98,11 @@ impl<'a> Raw<'a> {
             Raw::Files(img) => {
                 let field = match of {
                     value_kind::ARRAY => img.obj(Ptr(at)).and_then(|o| o.array_get(i)),
-                    _ => img.ctor(Ptr(at), "a pair").and_then(|o| o.field(i)),
+                    _ => {
+                        let pair = img.ctor(Ptr(at), "a pair").map_err(text)?;
+                        is_pair(pair.tag(), pair.num_objs())?;
+                        pair.field(i)
+                    }
                 };
                 Ok(half(field.map_err(text)?))
             }
@@ -103,6 +110,9 @@ impl<'a> Raw<'a> {
                 let its = values.get(row(at)?).map_err(text)?;
                 if its.kind != of {
                     return Err(SHAPE.into());
+                }
+                if of == value_kind::CTOR {
+                    is_pair(its.tag, its.len())?;
                 }
                 match its.field(i).map_err(text)? {
                     Ref::Scalar(n) => Ok(Half::Is(n)),
@@ -131,7 +141,7 @@ impl<'a> Raw<'a> {
                 let o = img.ctor(Ptr(at), "a Name").map_err(text)?;
                 o.scalar_u64(0).map_err(text)
             }
-            (Half::At(at), Raw::Rows(names, _)) => Ok(names.name(row(at)?).map_err(text)?.hash()),
+            (Half::At(at), Raw::Rows(names, _)) => names.name_hash(row(at)?).map_err(text),
         }
     }
 
@@ -182,7 +192,7 @@ impl<'a> Raw<'a> {
 
     /// Unless a part that has the module's code and these `entries` has neither list: where an import takes the module's code alone, it goes by what this part says.
     fn is_code(&self, entries: &[(u64, Half)]) -> Result<(), String> {
-        let lists = [EXPORTED_AXIOMS, KINDS].map(|ext| self.list(entries, ext));
+        let lists = [EXPORTED_AXIOMS, DECLARED_KINDS].map(|ext| self.list(entries, ext));
         match lists {
             [Ok(None), Ok(None)] => Ok(()),
             [Err(e), _] | [_, Err(e)] => Err(e),
@@ -236,20 +246,6 @@ fn not_there(name: &Name) -> String {
 fn in_order(a: (u64, &Name), b: (u64, &Name)) -> Ordering {
     let by_hash = a.0.cmp(&b.0);
     by_hash.then_with(|| slean_rt::containers::name::quick_cmp(&object(a.1), &object(b.1)))
-}
-
-/// `ConstantKind.ofConstantInfo`, by its number.
-fn kind(c: &ConstantInfo) -> u64 {
-    match c {
-        ConstantInfo::Defn(_) => 0,
-        ConstantInfo::Thm(_) => 1,
-        ConstantInfo::Axiom(_) => 2,
-        ConstantInfo::Opaque(_) => 3,
-        ConstantInfo::Quot(_) => 4,
-        ConstantInfo::Induct(_) => 5,
-        ConstantInfo::Ctor(_) => 6,
-        ConstantInfo::Rec(_) => 7,
-    }
 }
 
 /// What the lists are held against.
@@ -405,7 +401,7 @@ impl Lists<'_> {
         let Some(list) = self.axioms(m)? else {
             return Ok(None);
         };
-        let at = slean_lean::compiler_ir::bin_search_at(raw.len(list)?, |i| {
+        let at = slean_rt::containers::sorted::bin_search_at(raw.len(list)?, |i| {
             let name = raw.entry(list, i)?.0;
             match raw.hash(name)?.cmp(&hash) {
                 Ordering::Equal => Ok(in_order((hash, &raw.name(name)?), (hash, n))),
@@ -431,7 +427,7 @@ impl Lists<'_> {
                 }
                 said.push((list, its));
             }
-            for (n, half) in walk.asks.entries_of(raw.list(entries, KINDS)?)? {
+            for (n, half) in walk.asks.entries_of(raw.list(entries, DECLARED_KINDS)?)? {
                 let name = walk.asks.name(n);
                 let Some(i) = walk.asks.place(n) else {
                     // (Lean notes that a theorem is one before it elaborates its statement, and the note stays where that fails. No importer comes by it, unless the module's code has the name.)
@@ -441,7 +437,7 @@ impl Lists<'_> {
                     continue;
                 };
                 let c = &infos[i as usize];
-                if !matches!(half, Half::Is(k) if k == kind(c)) {
+                if !matches!(half, Half::Is(k) if k == c.kind_number()) {
                     let is = c.kind_str();
                     return Err(format!(
                         "it says that {name} was declared as another kind of constant than it is, `{is}`"

@@ -154,11 +154,9 @@ pub fn lean_uv_os_homedir() -> Owned {
 #[abi(frame)]
 pub fn lean_uv_os_tmpdir() -> Owned {
     crate::observe::outside();
-    let s = sys::tmpdir();
-    if s.len() >= 4096 {
-        Owned::io_uv_error(UV_ENOBUFS, None)
-    } else {
-        ok_string(Ok(s))
+    match sys::tmpdir() {
+        Ok(s) if s.len() >= 4096 => Owned::io_uv_error(UV_ENOBUFS, None),
+        s => ok_string(s),
     }
 }
 
@@ -232,13 +230,45 @@ pub fn lean_uv_os_environ() -> Owned {
 /// set (in place, or added) and unset (removed), as `osGetenv` reads them.
 fn session_environ(mut items: Vec<(Vec<u8>, Vec<u8>)>) -> Vec<(Vec<u8>, Vec<u8>)> {
     for (k, v) in crate::session::current_env_overrides() {
-        let k = k.into_bytes();
-        items.retain(|(ik, _)| *ik != k);
+        let its = crate::io::os_str(k.as_bytes());
+        items.retain(|(ik, _)| !slean_os::is_one_variable(&crate::io::os_str(ik), &its));
         if let Some(v) = v {
-            items.push((k, v.into_bytes()));
+            items.push((k.into_bytes(), v.into_bytes()));
         }
     }
     items
+}
+
+/// The variables that the bound session's `osSetenv` and `osUnsetenv` have changed on Windows, each as it was before. Lean's `IO.getEnv`
+/// asks the C library, which has a list of its own there from when the program began, and libuv changes the system's alone.
+#[cfg(windows)]
+static AS_BEGUN: crate::session::SessionLocal<
+    slean_base::sync::Mutex<Vec<(std::ffi::OsString, Option<std::ffi::OsString>)>>,
+> = crate::session::SessionLocal::new();
+
+/// Remembers, before it's changed, what the variable `name` is.
+#[cfg(windows)]
+fn keep_as_begun(name: &core::ffi::CStr) {
+    let name = crate::io::os_str(name.to_bytes()).into_owned();
+    let now = slean_base::env::any(&name);
+    AS_BEGUN.with(|had| {
+        let mut had = had.lock().unwrap_or_else(|e| e.into_inner());
+        if !had.iter().any(|(n, _)| slean_os::is_one_variable(n, &name)) {
+            had.push((name, now));
+        }
+    });
+}
+#[cfg(not(windows))]
+fn keep_as_begun(_name: &core::ffi::CStr) {}
+
+/// What the program began with as the variable `name`, if it has changed that since.
+#[cfg(windows)]
+pub(crate) fn as_begun(name: &std::ffi::OsStr) -> Option<Option<std::ffi::OsString>> {
+    AS_BEGUN.with(|had| {
+        let had = had.lock().unwrap_or_else(|e| e.into_inner());
+        let its = had.iter().find(|(n, _)| slean_os::is_one_variable(n, name));
+        its.map(|(_, was)| was.clone())
+    })
 }
 
 /// `Std.Internal.UV.System.osGetenv : @& String → IO (Option String)`
@@ -255,6 +285,14 @@ pub fn lean_uv_os_getenv(name: Borrowed<'_>) -> Owned {
     }
 }
 
+/// Whether the system has variables called `name`, the bound session's own among them: none is without a letter or has a `=` in it, but for the first letter
+/// on Windows, which keeps each drive's directory by such a name (`=C:`).
+fn names_a_variable(name: &core::ffi::CStr) -> bool {
+    let name = name.to_bytes();
+    let from = usize::from(cfg!(windows));
+    !name.is_empty() && !name[from..].contains(&b'=')
+}
+
 /// `Std.Internal.UV.System.osSetenv : @& String → @& String → IO Unit`
 #[abi(frame)]
 pub fn lean_uv_os_setenv(name: Borrowed<'_>, value: Borrowed<'_>) -> Owned {
@@ -265,6 +303,10 @@ pub fn lean_uv_os_setenv(name: Borrowed<'_>, value: Borrowed<'_>) -> Owned {
     let Some(v) = value.c_str() else {
         return Owned::io_embedded_nul(value);
     };
+    if !names_a_variable(n) {
+        return Owned::io_uv_error(UV_EINVAL, None);
+    }
+    keep_as_begun(n);
     if let (Ok(ns), Ok(vs)) = (n.to_str(), v.to_str())
         && crate::session::set_current_env(ns.to_owned(), Some(vs.to_owned()))
     {
@@ -278,7 +320,9 @@ pub fn lean_uv_os_setenv(name: Borrowed<'_>, value: Borrowed<'_>) -> Owned {
 pub fn lean_uv_os_unsetenv(name: Borrowed<'_>) -> Owned {
     crate::observe::outside();
     match name.c_str() {
+        Some(n) if !names_a_variable(n) => Owned::io_uv_error(UV_EINVAL, None),
         Some(n) => {
+            keep_as_begun(n);
             if let Ok(ns) = n.to_str()
                 && crate::session::set_current_env(ns.to_owned(), None)
             {
@@ -503,7 +547,7 @@ mod tests {
         #[cfg(unix)]
         {
             s.set_env([("HOME".to_string(), "/home of the session".to_string())]);
-            let ask = || (sys::homedir().unwrap(), sys::tmpdir());
+            let ask = || (sys::homedir().unwrap(), sys::tmpdir().unwrap());
             let (home, tmp) = s.run(ask).unwrap();
             assert_eq!(home, b"/home of the session");
             assert_eq!(tmp, b"/of the session");

@@ -25,7 +25,7 @@ const SAID_OF_EACH: [&str; 2] = [
 
 /// The constants of [`VALUES`] that may be others: which release it is, whose answers it has, and the library that it bundles beside. (Not the
 /// two other numbers of its version, nor CaDiCaL's, which slean itself is.)
-const MAY_DIFFER: [&str; 10] = [
+const MAY_DIFFER: [&str; 11] = [
     "VERSION",
     "PATCH",
     "TAG",
@@ -35,6 +35,7 @@ const MAY_DIFFER: [&str; 10] = [
     "MANUAL_ROOT",
     "MATHLIB",
     "OPENSSL",
+    "LIBUV",
     "ANSWERS_AS",
 ];
 

@@ -188,8 +188,7 @@ fn log_ext_descr(
     let empty = || LArray::<Obj>::new().into_obj();
     // `mkInitial := pure #[]` (`IO`: the world token).
     let mk_initial = Closure::from_fn(1, move |_| est_out(Ok(empty())));
-    // `addImportedFn := fun _ => pure #[]` (`ImportM`: the entries, the context, the world).
-    let add_imported = Closure::from_fn(3, move |_| est_out(Ok(empty())));
+    let add_imported = crate::env::env_extension::imports_as(empty());
     // `addEntryFn := Array.push`
     let add_entry = Closure::from_fn(2, |mut args| {
         let e = args.pop().expect("two arguments");

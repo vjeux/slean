@@ -13,6 +13,7 @@
 
 use crate::error::{Result, corrupt};
 use crate::image::{Image, Ptr, TAG_STRING, check_child};
+use crate::writer::{Child, ImageGraph, Node, ObjGraph};
 use slean_base::hash::table::FxHashMap;
 use slean_base::number::{Integer, Natural};
 use slean_term::BinderInfo;
@@ -201,148 +202,210 @@ const MAX_SYNTAX_DEPTH: usize = 4096;
 
 /// The constant whose `ConstantInfo` is at `p`, its names, terms and counts where they lie.
 pub fn constant_at(img: &Image, p: Ptr) -> Result<decl::ConstantInfo<Ptr, Ptr, Ptr>> {
-    let ci = img.ctor(p, "a ConstantInfo")?;
-    if ci.num_objs() != 1 {
-        return Err(corrupt(format!("expected a ConstantInfo at {p:?}")));
+    /// Each part where it lies.
+    struct Places;
+    impl Parts<Child<Ptr>, Child<Ptr>, Child<Ptr>> for Places {
+        type Name = Ptr;
+        type Expr = Ptr;
+        type Count = Ptr;
+        type Error = crate::error::Error;
+        fn name(&mut self, n: Child<Ptr>) -> Result<Ptr> {
+            Ok(place(n))
+        }
+        fn expr(&mut self, e: Child<Ptr>) -> Result<Ptr> {
+            Ok(place(e))
+        }
+        fn count(&mut self, c: Child<Ptr>, _: &'static str) -> Result<Ptr> {
+            Ok(place(c))
+        }
     }
-    let vp = ci.field(0)?;
-    let v = img.ctor(vp, "a ConstantInfo value")?;
-    let expect = |n: usize| -> Result<()> {
-        if v.tag() != 0 || v.num_objs() != n {
-            return Err(corrupt(format!(
-                "ConstantInfo value at {vp:?} (kind {}) has {} fields, expected {n}",
-                ci.tag(),
-                v.num_objs()
-            )));
-        }
-        Ok(())
+    let place_of = |p: Ptr| match p.is_scalar() {
+        true => Child::Scalar(p.0),
+        false => Child::Obj(p),
     };
-    let cval = || {
-        let p = v.field(0)?;
-        let o = img.ctor(p, "a ConstantVal")?;
-        if o.tag() != 0 || o.num_objs() != 3 {
-            return Err(corrupt(format!("expected a ConstantVal at {p:?}")));
-        }
-        Ok(ConstantVal {
-            name: o.field(0)?,
-            level_params: img.list(o.field(1)?)?,
-            ty: o.field(2)?,
-        })
+    constant_in(&ImageGraph { img }, place_of(p))?.map(&mut Places)
+}
+
+/// Where a child of an image's object lies.
+fn place(c: Child<Ptr>) -> Ptr {
+    match c {
+        Child::Scalar(word) => Ptr(word),
+        Child::Obj(p) => p,
+    }
+}
+
+/// The constant whose `ConstantInfo` is `c` in the graph `g`, its names, terms and counts as `g` has them. That's all that there is of it: an error where one of its objects has
+/// anything else.
+pub fn constant_in<G: ObjGraph>(
+    g: &G,
+    c: Child<G::Id>,
+) -> Result<decl::ConstantInfo<Child<G::Id>, Child<G::Id>, Child<G::Id>>> {
+    let (kind, info, _) = ctor_in(g, c, "a ConstantInfo", 1, 0)?;
+    // how many fields its value has, and how many flags
+    let (fields, flags) = match kind {
+        tag::AXIOM | tag::QUOT => (1, 1),
+        tag::DEFN => (4, 1),
+        tag::THM => (3, 0),
+        tag::OPAQUE => (3, 1),
+        tag::INDUCT => (6, 3),
+        tag::CTOR => (5, 1),
+        tag::REC => (7, 2),
+        t => return Err(corrupt(format!("a ConstantInfo with the tag {t}"))),
     };
-    Ok(match ci.tag() {
-        tag::AXIOM => {
-            expect(1)?;
-            decl::ConstantInfo::Axiom(AxiomVal {
-                cval: cval()?,
-                is_unsafe: v.scalar_bool(0)?,
-            })
-        }
+    let one = |c, what: &str, n: usize, flags: usize| match ctor_in(g, c, what, n, flags)? {
+        (0, fields, flags) => Ok((fields, flags)),
+        (t, ..) => Err(corrupt(format!("{what} with the tag {t}"))),
+    };
+    let (v, flags) = one(info[0], "a ConstantInfo's value", fields, flags)?;
+    let byte = |i: usize| flags[i];
+    let flag = |i: usize| match byte(i) {
+        0 => Ok(false),
+        1 => Ok(true),
+        b => Err(corrupt(format!("a constant's Bool {b}"))),
+    };
+    let (c, _) = one(v[0], "a ConstantVal", 3, 0)?;
+    let cval = ConstantVal {
+        name: c[0],
+        level_params: list_in(g, c[1])?,
+        ty: c[2],
+    };
+    Ok(match kind {
+        tag::AXIOM => decl::ConstantInfo::Axiom(AxiomVal {
+            cval,
+            is_unsafe: flag(0)?,
+        }),
         tag::DEFN => {
-            expect(4)?;
-            let hp = v.field(2)?;
-            let hints = match hp.unbox() {
-                Some(0) => ReducibilityHints::Opaque,
-                Some(1) => ReducibilityHints::Abbrev,
-                Some(n) => return Err(corrupt(format!("ReducibilityHints box({n})"))),
-                None => {
-                    let h = img.ctor(hp, "ReducibilityHints")?;
-                    if h.tag() != 2 || h.num_objs() != 0 {
-                        return Err(corrupt(format!("expected ReducibilityHints at {hp:?}")));
+            let hints = match v[2] {
+                Child::Scalar(1) => ReducibilityHints::Opaque,
+                Child::Scalar(3) => ReducibilityHints::Abbrev,
+                hints => match ctor_in(g, hints, "ReducibilityHints", 0, 4)? {
+                    (2, _, &[a, b, c, d]) => {
+                        ReducibilityHints::Regular(u32::from_le_bytes([a, b, c, d]))
                     }
-                    ReducibilityHints::Regular(h.scalar_u32(0)?)
-                }
+                    (t, ..) => return Err(corrupt(format!("ReducibilityHints with the tag {t}"))),
+                },
             };
-            let safety = v.scalar_u8(0)?;
-            let safety = DefinitionSafety::from_u8(safety)
-                .ok_or_else(|| corrupt(format!("DefinitionSafety {safety} at {vp:?}")))?;
+            let safety = byte(0);
+            let what = || corrupt(format!("DefinitionSafety {safety}"));
             decl::ConstantInfo::Defn(DefinitionVal {
-                cval: cval()?,
-                value: v.field(1)?,
+                cval,
+                value: v[1],
                 hints,
-                safety,
-                all: img.list(v.field(3)?)?,
+                safety: DefinitionSafety::from_u8(safety).ok_or_else(what)?,
+                all: list_in(g, v[3])?,
             })
         }
-        tag::THM => {
-            expect(3)?;
-            decl::ConstantInfo::Thm(TheoremVal {
-                cval: cval()?,
-                value: v.field(1)?,
-                all: img.list(v.field(2)?)?,
-            })
-        }
-        tag::OPAQUE => {
-            expect(3)?;
-            decl::ConstantInfo::Opaque(OpaqueVal {
-                cval: cval()?,
-                value: v.field(1)?,
-                is_unsafe: v.scalar_bool(0)?,
-                all: img.list(v.field(2)?)?,
-            })
-        }
+        tag::THM => decl::ConstantInfo::Thm(TheoremVal {
+            cval,
+            value: v[1],
+            all: list_in(g, v[2])?,
+        }),
+        tag::OPAQUE => decl::ConstantInfo::Opaque(OpaqueVal {
+            cval,
+            value: v[1],
+            is_unsafe: flag(0)?,
+            all: list_in(g, v[2])?,
+        }),
         tag::QUOT => {
-            expect(1)?;
-            let kind = v.scalar_u8(0)?;
-            let kind = QuotKind::from_u8(kind)
-                .ok_or_else(|| corrupt(format!("QuotKind {kind} at {vp:?}")))?;
+            let kind = byte(0);
+            let what = || corrupt(format!("QuotKind {kind}"));
             decl::ConstantInfo::Quot(QuotVal {
-                cval: cval()?,
-                kind,
+                cval,
+                kind: QuotKind::from_u8(kind).ok_or_else(what)?,
             })
         }
-        tag::INDUCT => {
-            expect(6)?;
-            decl::ConstantInfo::Induct(InductiveVal {
-                cval: cval()?,
-                num_params: v.field(1)?,
-                num_indices: v.field(2)?,
-                all: img.list(v.field(3)?)?,
-                ctors: img.list(v.field(4)?)?,
-                num_nested: v.field(5)?,
-                is_rec: v.scalar_bool(0)?,
-                is_unsafe: v.scalar_bool(1)?,
-                is_reflexive: v.scalar_bool(2)?,
-            })
-        }
-        tag::CTOR => {
-            expect(5)?;
-            decl::ConstantInfo::Ctor(ConstructorVal {
-                cval: cval()?,
-                induct: v.field(1)?,
-                cidx: v.field(2)?,
-                num_params: v.field(3)?,
-                num_fields: v.field(4)?,
-                is_unsafe: v.scalar_bool(0)?,
-            })
-        }
-        tag::REC => {
-            expect(7)?;
-            let rule = |r: Ptr| {
-                let o = img.ctor(r, "a RecursorRule")?;
-                if o.tag() != 0 || o.num_objs() != 3 {
-                    return Err(corrupt(format!("expected a RecursorRule at {r:?}")));
-                }
+        tag::INDUCT => decl::ConstantInfo::Induct(InductiveVal {
+            cval,
+            num_params: v[1],
+            num_indices: v[2],
+            all: list_in(g, v[3])?,
+            ctors: list_in(g, v[4])?,
+            num_nested: v[5],
+            is_rec: flag(0)?,
+            is_unsafe: flag(1)?,
+            is_reflexive: flag(2)?,
+        }),
+        tag::CTOR => decl::ConstantInfo::Ctor(ConstructorVal {
+            cval,
+            induct: v[1],
+            cidx: v[2],
+            num_params: v[3],
+            num_fields: v[4],
+            is_unsafe: flag(0)?,
+        }),
+        _ => {
+            let rule = |r| {
+                let (r, _) = one(r, "a RecursorRule", 3, 0)?;
                 Ok(RecursorRule {
-                    ctor: o.field(0)?,
-                    nfields: o.field(1)?,
-                    rhs: o.field(2)?,
+                    ctor: r[0],
+                    nfields: r[1],
+                    rhs: r[2],
                 })
             };
-            let rules = img.list(v.field(6)?)?.into_iter().map(rule);
+            let rules = list_in(g, v[6])?.into_iter().map(rule);
             decl::ConstantInfo::Rec(RecursorVal {
-                cval: cval()?,
-                all: img.list(v.field(1)?)?,
-                num_params: v.field(2)?,
-                num_indices: v.field(3)?,
-                num_motives: v.field(4)?,
-                num_minors: v.field(5)?,
+                cval,
+                all: list_in(g, v[1])?,
+                num_params: v[2],
+                num_indices: v[3],
+                num_motives: v[4],
+                num_minors: v[5],
                 rules: rules.collect::<Result<_>>()?,
-                k: v.scalar_bool(0)?,
-                is_unsafe: v.scalar_bool(1)?,
+                k: flag(0)?,
+                is_unsafe: flag(1)?,
             })
         }
-        t => return Err(corrupt(format!("ConstantInfo tag {t} at {p:?}"))),
     })
+}
+
+/// A constructor's object in a graph: its tag, its fields and its scalars.
+pub type CtorIn<'g, Id> = (u8, Vec<Child<Id>>, &'g [u8]);
+
+/// The constructor's object `c` of `g`, `what`, which has so many fields and so many bytes of scalars, and nothing else: the rest of the word that these end in is 0, as Lean makes it, or isn't
+/// there, as a Lean without the small allocator has it.
+pub fn ctor_in<'g, G: ObjGraph>(
+    g: &'g G,
+    c: Child<G::Id>,
+    what: &str,
+    fields: usize,
+    scalars: usize,
+) -> Result<CtorIn<'g, G::Id>> {
+    let (n, own) = (fields, scalars);
+    match c {
+        Child::Scalar(word) => Err(corrupt(format!(
+            "expected {what}, found box({})",
+            word >> 1
+        ))),
+        Child::Obj(id) => match g.node(id)? {
+            Node::Ctor {
+                tag,
+                fields,
+                scalars,
+            } if fields.len() == n => {
+                let room = own.next_multiple_of(8) - own;
+                let is_rest = |rest: &[u8]| rest.len() <= room && rest.iter().all(|b| *b == 0);
+                match scalars.split_at_checked(own) {
+                    Some((its, rest)) if is_rest(rest) => Ok((tag, fields, its)),
+                    _ => Err(corrupt(format!("{what} with {scalars:?} for {own} bytes"))),
+                }
+            }
+            _ => Err(corrupt(format!("expected {what} with {n} fields"))),
+        },
+    }
+}
+
+/// The elements of the `List` that `c` is in `g`.
+pub fn list_in<G: ObjGraph>(g: &G, mut c: Child<G::Id>) -> Result<Vec<Child<G::Id>>> {
+    let mut all = Vec::new();
+    while c != Child::Scalar(1) {
+        let (tag, cell, _) = ctor_in(g, c, "a List", 2, 0)?;
+        if tag != 1 {
+            return Err(corrupt(format!("a List with the tag {tag}")));
+        }
+        all.push(cell[0]);
+        c = cell[1];
+    }
+    Ok(all)
 }
 
 /// Decodes the parts of a constant ([`Decoder::constant_opts`]).

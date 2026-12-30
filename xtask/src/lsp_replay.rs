@@ -93,30 +93,7 @@ const DRAWN: [(&str, &str); 3] = [
     ("the outline", "textDocument/documentSymbol"),
 ];
 
-/// The address of `path` as an editor gives it: `file:///tmp/my%20package/A.lean`, `file:///c%3A/my%20package/A.lean`.
-pub(crate) fn file_uri(path: &Path) -> String {
-    uri_of(&path.display().to_string(), cfg!(windows))
-}
-
-/// [`file_uri`] of the path `path`, on Windows or elsewhere.
-fn uri_of(path: &str, windows: bool) -> String {
-    let path = match windows {
-        true => format!("/{}", path.strip_prefix(r"\\?\").unwrap_or(path)).replace('\\', "/"),
-        false => path.to_string(),
-    };
-    let mut uri = String::from("file://");
-    for (at, byte) in path.bytes().enumerate() {
-        match byte {
-            // (the drive's)
-            b'A'..=b'Z' if windows && at == 1 => uri.push(byte.to_ascii_lowercase().into()),
-            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'/' | b'-' | b'.' | b'_' | b'~' => {
-                uri.push(byte.into())
-            }
-            _ => uri.push_str(&format!("%{byte:02X}")),
-        }
-    }
-    uri
-}
+pub(crate) use slean_oracle::normalize::file_uri;
 
 /// A place in a text, as the protocol has it: a line, and UTF-16 units in it.
 pub(crate) fn position(line: u64, character: u64) -> Value {
@@ -1974,17 +1951,6 @@ mod tests {
         assert!(wrong.contains("2 of 3 files") && wrong.contains("one.lean"));
         assert!(wrong.contains("two.lean") && !wrong.contains("none.lean"));
         std::fs::remove_dir_all(&dir).unwrap();
-    }
-
-    /// spec 035 FR5: a file's address as an editor writes it, on each system.
-    #[test]
-    fn a_file_has_the_address_that_an_editor_gives_it() {
-        assert_eq!(uri_of("/tmp/w/A.lean", false), "file:///tmp/w/A.lean");
-        let named = "file:///tmp/my%20package%20%C3%A9/A.lean";
-        assert_eq!(uri_of("/tmp/my package é/A.lean", false), named);
-        let named = "file:///c%3A/my%20package%20%C3%A9/A.lean";
-        assert_eq!(uri_of(r"C:\my package é\A.lean", true), named);
-        assert_eq!(uri_of(r"\\?\C:\my package é\A.lean", true), named);
     }
 
     /// spec 031 FR98: a version's diagnostics are the last ones, also where the file was reported as processed before

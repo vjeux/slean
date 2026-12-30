@@ -99,7 +99,7 @@ fn decl_name(store: &slean_term::Frozen, d: &ExportDecl) -> String {
 }
 
 /// What the evaluation-based kernel says of the records `only` of a closure's kernel input:
-/// every failure (`keep_going`) but of what rests on another one or on one that's `not_accepted`, checked on `threads` threads, those of `no_texts` without
+/// every failure (`keep_going`) but of what rests on another one or on one that's `not_accepted`, those of `no_texts` without
 /// a look into a text ([`crate::CheckOptions::no_texts`]): `leanchecker`'s checks on the fast
 /// kernel (spec 014 FR16). The environment holds the theorems named in `opaque` without their
 /// values, so a check that would unfold one declines (spec 014 FR12); the records checked keep
@@ -109,7 +109,6 @@ pub fn check_records(
     store: &slean_term::Frozen,
     decls: &[ExportDecl],
     only: Vec<usize>,
-    threads: usize,
     opaque: &slean_base::hash::table::FxHashSet<slean_term::NameId>,
     values: Option<crate::TheoremSource>,
     not_accepted: Vec<usize>,
@@ -118,7 +117,6 @@ pub fn check_records(
         store,
         decls,
         only,
-        threads,
         opaque,
         values,
         [not_accepted, Vec::new()],
@@ -134,7 +132,6 @@ pub fn check_records_loading<L: crate::EnvLoader, F: Fn() -> L + Sync>(
     store: &slean_term::Frozen,
     decls: &[ExportDecl],
     only: Vec<usize>,
-    threads: usize,
     opaque: &slean_base::hash::table::FxHashSet<slean_term::NameId>,
     values: Option<crate::TheoremSource>,
     [not_accepted, no_texts]: [Vec<usize>; 2],
@@ -162,7 +159,6 @@ pub fn check_records_loading<L: crate::EnvLoader, F: Fn() -> L + Sync>(
         crate::build_env(store, &blanked)?
     };
     let opts = crate::CheckOptions {
-        threads: threads.max(1),
         only: Some(only),
         slowest: 0,
         progress: None,
@@ -192,7 +188,6 @@ fn modules(list: &str) -> Result<Vec<Name>, String> {
 pub fn main(args: &[String]) -> i32 {
     let mut roots = Vec::new();
     let mut dirs = Vec::new();
-    let mut threads = slean_base::concurrency::budget();
     let mut stats = false;
     let mut only: Option<Vec<Name>> = None;
     let mut pack_path: Option<PathBuf> = None;
@@ -210,11 +205,8 @@ pub fn main(args: &[String]) -> i32 {
                     return usage("-j needs a value");
                 };
                 match v.parse() {
-                    Ok(n) => {
-                        // (spec 010 FR58: for its decoding, too)
-                        slean_base::concurrency::set_budget(n);
-                        threads = n;
-                    }
+                    // (spec 010 FR58)
+                    Ok(n) => slean_base::concurrency::set_budget(n),
                     Err(_) => return usage(&format!("bad thread count {v:?}")),
                 }
             }
@@ -234,7 +226,6 @@ pub fn main(args: &[String]) -> i32 {
             s => dirs.push(PathBuf::from(s)),
         }
     }
-    let threads = threads.max(1);
 
     let t0 = Instant::now();
     // The declarations, their store, their modules' names and where theorem values left out
@@ -337,7 +328,6 @@ pub fn main(args: &[String]) -> i32 {
     let todo = &todo;
     let t3 = Instant::now();
     let opts = crate::CheckOptions {
-        threads,
         only: Some(todo.to_vec()),
         slowest: 10,
         progress,
@@ -385,8 +375,9 @@ pub fn main(args: &[String]) -> i32 {
             eprintln!("  {d:.2?} {}", decl_name(store, &decls[*k]));
         }
         eprintln!(
-            "checked {} declarations on {threads} threads in {t_check:.2?} (total {:.2?})",
+            "checked {} declarations by {} threads in {t_check:.2?} (total {:.2?})",
             todo.len(),
+            report.workers,
             t0.elapsed()
         );
     }
@@ -405,9 +396,7 @@ pub fn main(args: &[String]) -> i32 {
     }
 }
 
-/// spec 017 FR55: a self-contained pack's declarations: its
-/// expression rows read in place as the store's expressions (neither copied nor interned:
-/// slean-term's `Store::freeze_over_expr_rows`), its other term tables interned in id order, and
+/// spec 017 FR55: a self-contained pack's declarations: its terms, put into a store under their rows' numbers, and
 /// each module's constants (its last data part's, which declares every one) grouped in an order
 /// where each module comes after the modules it imports.
 struct PackInput {
@@ -418,19 +407,14 @@ struct PackInput {
 }
 
 fn pack_input(path: &std::path::Path) -> Result<PackInput, String> {
-    use slean_pack::format::{Ref, SectionKind};
+    use slean_pack::format::Ref;
     use slean_term::Terms as _;
     let e = |x: &dyn std::fmt::Display| format!("{}: {x}", path.display());
     let pack = slean_pack::install::open(path).map_err(|e| e.to_string())?;
     let tt = slean_pack::terms::TermTables::of(&pack).map_err(|x| e(&x))?;
-    let side = slean_term::Store::new();
-    tt.thaw_side(&mut side.builder()).map_err(|x| e(&x))?;
-    let (rows, n) = pack.section(SectionKind::Expr).map_err(|x| e(&x))?;
-    let at = rows.as_ptr() as usize - pack.bytes().as_ptr() as usize;
-    let n = u32::try_from(n).map_err(|_| e(&"too many expressions"))?;
-    let store = side
-        .freeze_over_expr_rows(pack.backing(), at..at + rows.len(), n)
-        .map_err(|x| e(&x))?;
+    let store = slean_term::Store::new();
+    tt.thaw_all(&mut store.builder()).map_err(|x| e(&x))?;
+    let store = store.freeze();
 
     let parts = slean_pack::adapter::part_infos(&pack).map_err(|x| e(&x))?;
     let modules = pack.modules().map_err(|x| e(&x))?;

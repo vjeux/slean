@@ -48,6 +48,19 @@ enum Allow {
     Everything,
 }
 
+/// What the commit messages `log` let their push loosen. (A line that says `none` declares nothing: nearly every commit has such ones. Until Dec 30, 2026 they
+/// let slean-lean grow by any number of lines: 21 of 200 commits did, by 680 together.)
+fn allowed(log: &str) -> Allow {
+    let declares = |mark: &&str| crate::rebuilds::says(log, mark).is_some();
+    if CORRECTNESS_LINES.iter().any(declares) {
+        Allow::Everything
+    } else if declares(&MOVE_LINE) {
+        Allow::Moves
+    } else {
+        Allow::Nothing
+    }
+}
+
 /// The table's rows: each path and its ceiling, in the table's order.
 fn parse(text: &str) -> Result<Vec<(String, u64)>, String> {
     let mut rows = Vec::new();
@@ -300,17 +313,7 @@ pub fn pre_push(base: &str) -> Result<(), String> {
     let rows = parse(&text)?;
     let n = measure(&root, &rows)?;
     let log = git(&root, &["log", "--format=%B", &format!("{base}..HEAD")])?;
-    let declares = |marks: &[&str]| {
-        log.lines()
-            .any(|l| marks.iter().any(|m| l.trim_start().starts_with(m)))
-    };
-    let allow = if declares(CORRECTNESS_LINES) {
-        Allow::Everything
-    } else if declares(&[MOVE_LINE]) {
-        Allow::Moves
-    } else {
-        Allow::Nothing
-    };
+    let allow = allowed(&log);
     let mut bad = Vec::new();
     // The commit that adds the table has no base table to compare with.
     if let Ok(base_text) = git(&root, &["show", &format!("{base}:{TSV}")]) {
@@ -381,6 +384,36 @@ mod tests {
             "{o:?}"
         );
         assert!(over(&r, &counts([("ports/slean-lean/src/elab/a.rs", 40)], &r)).is_empty());
+    }
+
+    /// spec 004 FR65: a commit that says `none` declares neither a fix nor a move, whatever else it says; one that names a fix may grow any count, and one that names a move a
+    /// directory's.
+    #[test]
+    fn a_line_that_says_none_allows_nothing() {
+        let of = |lines: &str| allowed(&format!("slean-lean: a change\n\nWhy.\n\n{lines}\n"));
+        let nothing = [
+            "Read by md-block.",
+            "Soundness-Fix: none\nCorrectness-Fix: none",
+            "Stage5-move: none\nCorrectness-Fix:",
+        ];
+        for lines in nothing {
+            assert_eq!(of(lines), Allow::Nothing, "{lines}");
+        }
+        let fix = "Correctness-Fix: `ulimit -n`";
+        for lines in [
+            fix,
+            "Soundness-Fix: #123",
+            &format!("Soundness-Fix: none\n{fix}"),
+        ] {
+            assert_eq!(of(lines), Allow::Everything, "{lines}");
+        }
+        let moved = "Soundness-Fix: none\nStage5-move: elab to meta";
+        assert_eq!(of(moved), Allow::Moves);
+        // (a push of several commits: one that names a fix is enough)
+        assert_eq!(
+            of(&format!("Soundness-Fix: none\n\nanother\n\n{fix}")),
+            Allow::Everything
+        );
     }
 
     /// spec 004 FR65: a push that grows the total or a directory against its base fails; a

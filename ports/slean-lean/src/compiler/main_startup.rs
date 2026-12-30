@@ -18,8 +18,6 @@ names! {
 lean_obj::import! {
     /// `postponedCompileDeclsExt`'s `addEntryFn`, also its replay's `add` (`initFn._lam_0`).
     pap fn add_entry_fn() -> Closure = "l___private_Lean_Compiler_LCNF_Main_0__Lean_Compiler_LCNF_initFn___lam__0_00___x40_Lean_Compiler_LCNF_Main_842986268____hygCtx___hyg_2_" / 2;
-    /// Its `addImportedFn` (`initFn._lam_1`).
-    pap fn add_imported_fn() -> Closure = "l___private_Lean_Compiler_LCNF_Main_0__Lean_Compiler_LCNF_initFn___lam__1_00___x40_Lean_Compiler_LCNF_Main_842986268____hygCtx___hyg_2____boxed" / 1;
     /// Its `toArrayFn` (`initFn._lam_2`).
     pap fn to_array_fn() -> Closure = "l___private_Lean_Compiler_LCNF_Main_0__Lean_Compiler_LCNF_initFn___lam__2_00___x40_Lean_Compiler_LCNF_Main_842986268____hygCtx___hyg_2_" / 1;
     /// Its `exportEntriesFnEx?` (`initFn._lam_3`).
@@ -70,7 +68,8 @@ pub fn init_fn_postponed_compile_decls_ext() -> Result<Obj, IoError> {
     let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
         POSTPONED_COMPILE_DECLS_EXT.get().clone(),
         add_entry_fn().into_obj(),
-        add_imported_fn().into_obj(),
+        // `fun _ => {}`
+        Closure::always(slean_rt::containers::tree_map::raw::empty(), 1).into_obj(),
         to_array_fn().into_obj(),
         lean_types::Option::some(export_entries_fn().into_obj()),
         AsyncMode::sync(),
@@ -95,15 +94,6 @@ pub fn init_fn_lam_0(s: Obj, e: Obj) -> Obj {
     names.iter().fold(s, |s, n| {
         slean_rt::containers::tree_map::raw::insert(&name_cmp, s, n.clone().into_obj(), e.clone())
     })
-}
-
-/// `addImportedFn _ := {}` (`initFn._lam_1`).
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.Main.0.Lean.Compiler.LCNF.initFn._lam_1._@.Lean.Compiler.LCNF.Main.842986268._hygCtx._hyg.2",
-    boxed
-)]
-pub fn init_fn_lam_1(_imported: &Obj) -> Obj {
-    slean_rt::containers::tree_map::raw::empty()
 }
 
 /// `toArrayFn es := es.toArray` (`initFn._lam_2`).

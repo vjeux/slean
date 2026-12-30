@@ -34,12 +34,12 @@ What's taken for granted, and where it's from:
 | `Import.finds`: by its name, and whose it is | `ports/slean-ir-capi/src/lib.rs` `run_mod_init` | `64dce02e` |
 | the same: the name | `ports/slean-lean/src/compiler_ir/compiler/init_attr.rs` `run_native_init` | `fb40eae2` |
 | `Asks`: a module without the table; `found`: what's worth a note | `ports/slean-lean/src/compiler_ir/compiler/init_attr.rs` `run_init_attr_for_mod_inits` | `6eeb9bb3` |
-| `Step.asks`: the number is taken before | `ports/slean-lean/src/compiler_ir/compiler/init_attr.rs` `run_init_attr_for_mod` | `e360eb77` |
+| `Step.asks`: the number is taken before | `ports/slean-lean/src/compiler_ir/compiler/init_attr.rs` `run_init_attr_for_mod` | `4e5577ad` |
 | `Step.notes` | `engines/slean-base/src/natives.rs` `KnownInits::note` | `5603b334` |
 | `System.says` | `engines/slean-base/src/natives.rs` `KnownInits::with` | `7d5bdd45` |
 | `System.now` | `engines/slean-base/src/natives.rs` `generation` | `4aa3dd75` |
 | `Step.moves`: the number is another once the initializers of a library or of compiled code are found | `engines/slean-ir/src/abi.rs` `load_library` | `d155b8d9` |
-| the same | `ports/slean-ir-capi/src/dynlib.rs` `lean_dynlib_load` | `6131d08a` |
+| the same | `ports/slean-ir-capi/src/dynlib.rs` `lean_dynlib_load` | `f94bd3f4` |
 | the same | `engines/slean-ir/src/abi.rs` `register_symbol` | `b90371db` |
 | the same: those of a package that the program hid | `engines/slean-ir/src/abi.rs` `reveal_package` | `0888615f` |
 | the same: a region is freed | `engines/slean-base/src/regions.rs` `count_freed` | `b1c47748` |

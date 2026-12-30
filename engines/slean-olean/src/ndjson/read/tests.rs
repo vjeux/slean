@@ -1,4 +1,5 @@
 use super::*;
+use slean_test_env::on_threads as on;
 
 const SMALL: &str = r#"{"meta":{"exporter":{"name":"lean4export","version":"3.1.0"},"format":{"version":"3.1.0"},"lean":{"githash":"eb6cafb","version":"4.35.0"}}}
 {"in":1,"str":{"pre":0,"str":"Nat"}}
@@ -16,17 +17,6 @@ const SMALL: &str = r#"{"meta":{"exporter":{"name":"lean4export","version":"3.1.
 
 /// An export's first line.
 const META: &str = "{\"meta\":{}}\n";
-
-/// `f`, with so many threads for all that it hands in.
-fn on<T>(threads: usize, f: impl FnOnce() -> T) -> T {
-    use slean_base::desks::{Run, in_run};
-    let run = Run::new(|| None);
-    run.keep_to(threads);
-    let before = in_run(Some(run));
-    let r = f();
-    in_run(before);
-    r
-}
 
 /// The export `data`, read on so many threads.
 fn read_bytes(data: &[u8], threads: usize) -> Result<Export, ExportError> {

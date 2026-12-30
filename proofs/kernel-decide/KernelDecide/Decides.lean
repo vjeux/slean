@@ -21,7 +21,7 @@ inductive Body (E : World O) (P : Program Nat O) (terms : Nat → CTm) (fns : Na
 inductive LookIs (E : World O) (terms : Nat → CTm) (fns : Nat → Fn) (e : Tm) : Look Nat → Prop where
   | number {n} (h : e = .num n ∨ ∃ c, n = 0 ∧ E.zero = some c ∧ e = .const c E.noLevels) : LookIs E terms fns e (.number n)
   /-- A constructor with all its arguments: each field a word, or the number of its closed term, without metadata around it. -/
-  | con {c ls t np nf fields} {as : List Tm} (is : e = (Tm.const c ls).apps as) (ctor : E.ctor c = some (t, np, nf)) (whole : as.length = np + nf)
+  | con {c ls t np nf fields} {as : List Tm} (is : e = (Tm.const c ls).apps as) (ctor : E.ctor c = some (t, np, nf)) (ns : ¬E.Succ c ls) (whole : as.length = np + nf)
       (its : All (fun x a => ∃ b, a.Within b ∧ match x with | .inl w => WordFor E terms b w | .inr k => (terms k).1 = b) fields (as.drop np)) : LookIs E terms fns e (.con c fields)
   | const {c ls n} (is : e = .const c ls) (n0 : 0 < n) {f} (fn_ : fns f = .const c ls n) : LookIs E terms fns e (.closure f)
   | lam {lams} (n0 : 0 < lams) {f} (fn_ : fns f = .term e [] lams) : LookIs E terms fns e (.closure f)
@@ -157,13 +157,13 @@ theorem made_right (M : Made E P terms fns) : P.Right (theKernel T terms fns) wh
   look_con {k c fields} h kk := by
     have kk : T.ok (terms k).1 := kk
     cases M.look k _ h with
-    | @con c ls t np nf fields as is ctor whole its =>
+    | @con c ls t np nf fields as is ctor ns whole its =>
       have cl : ∀ a ∈ as, a.Closed := closed_of_apps (is ▸ (terms k).2)
       have good : ∀ a ∈ as, T.ok a := (Theory.ok_apps (is ▸ kk)).2
       -- the fields as closed terms
       let fs : List CTm := (as.drop np).pmap (fun a h => ⟨a, h⟩) fun a m => cl a (List.mem_of_mem_drop m)
       have hfs : fs.map (·.1) = as.drop np := by simp [fs, List.map_pmap]
-      refine ⟨fs, terms k, ⟨ls, as.take np, t, np, nf, ctor, by simp; omega, by rw [hfs, List.take_append_drop]; exact is, fun p m => cl p (List.mem_of_mem_take m)⟩, .refl _, ?_⟩
+      refine ⟨fs, terms k, ⟨ls, as.take np, t, np, nf, ctor, by simp; omega, by rw [hfs, List.take_append_drop]; exact is, fun p m => cl p (List.mem_of_mem_take m), ns⟩, .refl _, ?_⟩
       have : ∀ {fields : List (Word ⊕ Nat)} {bs : List Tm} (hb : ∀ b ∈ bs, b.Closed), (∀ b ∈ bs, T.ok b) →
           All (fun x a => ∃ b, a.Within b ∧ match x with | .inl w => WordFor E terms b w | .inr k => (terms k).1 = b) fields bs →
           All (fun x t => match x with | .inl w => (∀ a, w ≠ .ref a) ∧ ∀ v, (theKernel T terms fns).is v w t | .inr k => (theKernel T terms fns).eqv t ((theKernel T terms fns).term k)) fields

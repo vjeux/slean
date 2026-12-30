@@ -228,7 +228,7 @@ cargo xtask slean --lto  # builds the multi-call binary and stdlib in target/sle
 elan toolchain link slean target/slean-toolchain
 ```
 
-Without `--lto` the build is faster (no cross-crate LTO); `--pgo` builds the profile-guided toolchain the Linux and Apple Silicon releases ship. [AGENTS.md](AGENTS.md) describes the development workflow (`cargo xtask full-check`, the oracle).
+Without `--lto` the build is faster (no cross-crate LTO); `--pgo` builds the profile-guided toolchain the Linux and Apple Silicon releases ship. [AGENTS.md](AGENTS.md) describes the development workflow (`cargo xtask pre-push`, the oracle).
 
 ## Architecture & Development
 

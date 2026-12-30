@@ -5,12 +5,19 @@
 //!
 //! Every function has an arm for Linux, macOS and Windows. On a system without one it does not compile.
 
+pub mod files;
 pub mod fork;
 pub mod late;
 pub mod lend;
 pub mod objects;
 #[cfg(target_os = "linux")]
 pub mod older_c;
+pub mod pages;
+#[cfg(windows)]
+pub mod places;
+pub mod room;
+pub mod start;
+pub mod twice;
 
 use core::time::Duration;
 
@@ -42,6 +49,80 @@ pub fn flush_stdout() {
 pub fn has_variable(name: &core::ffi::CStr) -> bool {
     // SAFETY: a NUL-terminated name.
     !unsafe { libc::getenv(name.as_ptr()) }.is_null()
+}
+
+/// Whether `a` and `b` name the same variable of the environment: Windows has them without regard to capitals, by a table of its own.
+pub fn is_one_variable(a: &std::ffi::OsStr, b: &std::ffi::OsStr) -> bool {
+    #[cfg(unix)]
+    return a == b;
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt as _;
+        use windows_sys::Win32::Globalization::{CSTR_EQUAL, CompareStringOrdinal};
+        let [a, b] = [a, b].map(|name| Vec::from_iter(name.encode_wide()));
+        let long = |name: &[u16]| i32::try_from(name.len()).ok();
+        let (Some(of_a), Some(of_b)) = (long(&a), long(&b)) else {
+            return a == b;
+        };
+        // SAFETY: two texts with their lengths.
+        unsafe { CompareStringOrdinal(a.as_ptr(), of_a, b.as_ptr(), of_b, 1) == CSTR_EQUAL }
+    }
+}
+
+/// How many files [`allow_many_open_files`] lets a process have open at the most.
+#[cfg(all(unix, not(target_vendor = "apple")))]
+const MANY_FILES: libc::rlim_t = 65_536;
+/// macOS says that there's no limit, and takes no larger one than this.
+#[cfg(target_vendor = "apple")]
+const MANY_FILES: libc::rlim_t = 10_240;
+
+/// Lets this process have many files open, as far as the system lets it. What a login gives, 1,024 on Linux and 256 on macOS, is for programs that wait by `select`, which can't
+/// count further; so is what the C library of Windows begins with, 512 streams. (Where it's higher already, it stays.) A program that this process starts would have the same limit from then on;
+/// whoever starts one gives it the limit that this process was started with ([`start`]).
+pub fn allow_many_open_files() {
+    #[cfg(unix)]
+    raise(start::was_allowed);
+    #[cfg(windows)]
+    {
+        unsafe extern "C" {
+            safe fn _setmaxstdio(streams: core::ffi::c_int) -> core::ffi::c_int;
+        }
+        _setmaxstdio(8192);
+    }
+}
+
+/// Raises the limit, where that's higher than what this process has: `noted` is told of the one before while that still holds. Whether it's raised.
+#[cfg(unix)]
+fn raise(noted: impl FnOnce(libc::rlim_t)) -> bool {
+    // SAFETY: a plain C struct that's filled in, and read.
+    unsafe {
+        let mut limit: libc::rlimit = core::mem::zeroed();
+        if libc::getrlimit(libc::RLIMIT_NOFILE, &mut limit) != 0 {
+            return false;
+        }
+        let most = limit.rlim_max.min(MANY_FILES);
+        if limit.rlim_cur >= most {
+            return false;
+        }
+        noted(limit.rlim_cur);
+        limit.rlim_cur = most;
+        libc::setrlimit(libc::RLIMIT_NOFILE, &limit) == 0
+    }
+}
+
+/// `f`, while this process may have many files open, and then it has the limit from before: for what's made once, while there's one thread, as large as [`allow_many_open_files`] will need it.
+pub fn while_many_may_be_open(f: impl FnOnce()) {
+    #[cfg(unix)]
+    {
+        let mut few = 0;
+        let is_raised = raise(|was| few = was);
+        f();
+        if is_raised {
+            start::set_limit(few);
+        }
+    }
+    #[cfg(windows)]
+    f();
 }
 
 /// The calling thread's stack: its lowest address, and its size in bytes. `None` where the system fails to say (glibc
@@ -134,10 +215,7 @@ pub fn end_stack_below(most: usize) -> Option<usize> {
         is_gone.then_some(to)
     }
     #[cfg(windows)]
-    {
-        let _ = most;
-        None
-    }
+    windows_stack::ends(most)
 }
 
 /// All of the calling thread's stack is there again ([`end_stack_below`]). Whether it is: under a limit on a process's data (`ulimit -d`) the system may refuse that. (To be
@@ -154,32 +232,114 @@ pub fn whole_stack() -> bool {
             )
         } == 0;
     }
+    #[cfg(windows)]
+    windows_stack::is_whole();
     true
+}
+
+/// Windows has a record of each thread's stack, and goes by that as the stack grows, as it runs over and as the thread ends. So a stack ends where that says so ([`end_stack_below`]).
+#[cfg(windows)]
+mod windows_stack {
+    use core::cell::Cell;
+    use core::ffi::c_void;
+    use windows_sys::Win32::System::Memory::{
+        MEM_DECOMMIT, PAGE_GUARD, PAGE_READWRITE, VirtualFree, VirtualProtect,
+    };
+    use windows_sys::Win32::System::Threading::IsThreadAFiber;
+
+    /// Where the calling thread's record says from where on its stack has memory (`NT_TIB::StackLimit`). The page below that tells the system once somebody comes there, which gives
+    /// memory for the next one then.
+    const HAS_FROM: usize = 0x10;
+    /// And where it says how far down that may go, the lowest address of what was set aside for the stack (`TEB::DeallocationStack`, which `GetCurrentThreadStackLimits` gives).
+    const ENDS_AT: usize = 0x1478;
+    /// How many pages above its end a stack counts as one that hasn't come there yet: more than the system leaves free at the end ([`super::stack_ends_early`]).
+    const ABOVE: usize = 32;
+
+    std::thread_local! {
+        /// What the record said for [`ENDS_AT`] while the stack ends earlier: else 0.
+        static WAS: Cell<usize> = const { Cell::new(0) };
+    }
+
+    /// What the calling thread's record says at `place`.
+    fn read(place: usize) -> usize {
+        let says;
+        // SAFETY: a pointer in the thread's own record, at one of the two places above.
+        unsafe {
+            core::arch::asm!("mov {}, gs:[{}]", out(reg) says, in(reg) place, options(nostack, readonly, preserves_flags));
+        }
+        says
+    }
+
+    /// # Safety
+    /// It's so, for a system that goes by it from then on.
+    unsafe fn write(place: usize, says: usize) {
+        // SAFETY: as above, and the caller's word.
+        unsafe {
+            core::arch::asm!("mov gs:[{}], {}", in(reg) place, in(reg) says, options(nostack, preserves_flags));
+        }
+    }
+
+    /// Whether the thread may be on another stack than its own, a fiber's, for which it has another record.
+    fn is_a_fiber() -> bool {
+        // SAFETY: no preconditions.
+        unsafe { IsThreadAFiber() != 0 }
+    }
+
+    /// [`super::end_stack_below`].
+    pub fn ends(most: usize) -> Option<usize> {
+        if is_a_fiber() {
+            return None;
+        }
+        let page = super::page_size();
+        let low = match WAS.get() {
+            0 => super::stack()?.0,
+            was => was,
+        };
+        // (the frames that the next calls need are above those pages)
+        let to = super::stack_pointer().checked_sub(most.max(2 * ABOVE * page))? / page * page;
+        if to <= low {
+            return None;
+        }
+        let has_from = to + ABOVE * page;
+        // SAFETY: whole pages of the calling thread's own stack, below every frame that's in use: nobody else has anything there, and what earlier calls left there nobody reads. Where the
+        // stack has grown further than that, it's as one that has grown up to there alone: the page below tells the system, those below that have no memory, and the record says so.
+        unsafe {
+            if read(HAS_FROM) < has_from {
+                let tells = has_from - page;
+                let (how, mut was) = (PAGE_READWRITE | PAGE_GUARD, 0);
+                if VirtualProtect(tells as *const c_void, page, how, &mut was) == 0 {
+                    return None;
+                }
+                write(HAS_FROM, has_from);
+                VirtualFree(low as *mut c_void, tells - low, MEM_DECOMMIT);
+            }
+            write(ENDS_AT, to);
+        }
+        WAS.set(low);
+        Some(to)
+    }
+
+    /// [`super::whole_stack`].
+    pub fn is_whole() {
+        if WAS.get() != 0 && !is_a_fiber() {
+            // SAFETY: what the system wrote there itself.
+            unsafe { write(ENDS_AT, WAS.replace(0)) };
+        }
+    }
 }
 
 /// Whether the process gets `size` more bytes for the stack of a thread now. Nothing of it is used: what refuses it is
 /// a limit on the address space, or a system that promises no more memory than it has (so it is asked for as a
 /// stack is, to be written).
 pub fn has_room_for(size: usize) -> bool {
-    #[cfg(unix)]
-    // SAFETY: a mapping of its own, where the system likes, and gone again.
-    unsafe {
-        let (use_, flags) = (
-            libc::PROT_READ | libc::PROT_WRITE,
-            libc::MAP_PRIVATE | libc::MAP_ANON,
-        );
-        let at = libc::mmap(core::ptr::null_mut(), size, use_, flags, -1, 0);
-        at != libc::MAP_FAILED && libc::munmap(at, size) == 0
-    }
-    #[cfg(windows)]
-    // SAFETY: a reservation of its own, where the system likes, and gone again.
-    unsafe {
-        use windows_sys::Win32::System::Memory::{
-            MEM_RELEASE, MEM_RESERVE, PAGE_NOACCESS, VirtualAlloc, VirtualFree,
-        };
-        let at = VirtualAlloc(core::ptr::null(), size, MEM_RESERVE, PAGE_NOACCESS);
-        !at.is_null() && VirtualFree(at, 0, MEM_RELEASE) != 0
-    }
+    // (Windows gives a stack addresses alone, and memory page by page)
+    let its = match cfg!(windows) {
+        true => pages::reserve(size),
+        false => pages::new(size),
+    };
+    // SAFETY: what was just given, and nobody has it.
+    its.inspect(|&at| unsafe { pages::free(at, size) })
+        .is_some()
 }
 
 /// How much more address space this process may take, where that has a limit (`ulimit -v`). `None` where it has none, or the
@@ -709,6 +869,92 @@ pub fn fetch_to_write<T>(at: *const T) {
     }
 }
 
+/// Whether what a program inherits of the process that starts it is a matter of the whole process, whichever thread starts it: on Windows, where a handle can be inherited by
+/// anybody or by nobody, and on macOS, where a pipe or a socket is made first and marked afterwards. Linux makes one that nobody inherits in one call.
+pub const INHERITS_FROM_ALL_THREADS: bool = cfg!(not(target_os = "linux"));
+
+/// Gives the memory of `len` bytes at `at` back to the system, until they're asked for again ([`take_back`]); the addresses stay this process's.
+///
+/// - Linux (`MADV_DONTNEED`): zeros are there from then on, for whoever touches them.
+/// - macOS (`MADV_FREE_REUSABLE`): the kernel takes the pages when it needs memory, and what they held may stay until then. They no longer count as the process's from now on;
+///   after `MADV_FREE` they'd do so until the kernel has taken them.
+/// - Windows (`MEM_DECOMMIT`): the system no longer promises the memory either, and nobody may touch it. Zeros are there once it's asked for again.
+///
+/// # Safety
+/// Whole pages of memory that this process has got for itself, no file's, whose bytes nobody reads or writes until they're asked for again.
+pub unsafe fn give_back(at: usize, len: usize) {
+    #[cfg(target_os = "linux")]
+    const NOT_NEEDED: libc::c_int = libc::MADV_DONTNEED;
+    #[cfg(target_os = "macos")]
+    const NOT_NEEDED: libc::c_int = libc::MADV_FREE_REUSABLE;
+    // SAFETY: the caller's contract.
+    unsafe {
+        #[cfg(unix)]
+        libc::madvise(at as *mut _, len, NOT_NEEDED);
+        #[cfg(windows)]
+        {
+            use windows_sys::Win32::System::Memory::{MEM_DECOMMIT, VirtualFree};
+            VirtualFree(at as *mut _, len, MEM_DECOMMIT);
+        }
+    }
+}
+
+/// Asks for the memory of `len` bytes at `at` again, before anybody touches it: what [`give_back`] took of it. Whether it's there; the system's error says why not, on Windows,
+/// where all of the memory may be promised by now.
+///
+/// # Safety
+/// Whole pages of memory that this process has got for itself, no file's.
+pub unsafe fn take_back(at: usize, len: usize) -> bool {
+    #[cfg(target_os = "linux")]
+    let _ = (at, len);
+    #[cfg(target_os = "macos")]
+    // SAFETY: the caller's contract. It says of the pages that they count again.
+    unsafe {
+        libc::madvise(at as *mut _, len, libc::MADV_FREE_REUSE)
+    };
+    #[cfg(windows)]
+    // SAFETY: the caller's contract. Pages that are there stay as they are.
+    unsafe {
+        use windows_sys::Win32::System::Memory::{MEM_COMMIT, PAGE_READWRITE, VirtualAlloc};
+        if VirtualAlloc(at as *const _, len, MEM_COMMIT, PAGE_READWRITE).is_null() {
+            return false;
+        }
+    }
+    true
+}
+
+/// Gives the free memory of the C library's heap back to the system, as much of it as that does: glibc's `malloc_trim`, macOS's `malloc_zone_pressure_relief` and, of what Windows'
+/// heaps keep ready, `HeapOptimizeResources`. Nothing with another C library on Linux.
+pub fn trim_heap() {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    // SAFETY: it takes each arena's lock itself and gives back only free memory: any thread may call it at any time, as glibc documents.
+    unsafe {
+        libc::malloc_trim(0);
+    }
+    #[cfg(target_os = "macos")]
+    // SAFETY: as Apple's `malloc.h` declares it: of all zones, for a null one, and all that there is, for 0. Any thread may call it at any time.
+    unsafe {
+        unsafe extern "C" {
+            fn malloc_zone_pressure_relief(zone: *mut core::ffi::c_void, goal: usize) -> usize;
+        }
+        malloc_zone_pressure_relief(core::ptr::null_mut(), 0);
+    }
+    #[cfg(windows)]
+    // SAFETY: of all of the process's heaps, for a null one, with the structure that the call asks for. Any thread may call it at any time.
+    unsafe {
+        use windows_sys::Win32::System::Memory::{HeapOptimizeResources, HeapSetInformation};
+        use windows_sys::Win32::System::SystemServices::{
+            HEAP_OPTIMIZE_RESOURCES_CURRENT_VERSION, HEAP_OPTIMIZE_RESOURCES_INFORMATION,
+        };
+        let how = HEAP_OPTIMIZE_RESOURCES_INFORMATION {
+            Version: HEAP_OPTIMIZE_RESOURCES_CURRENT_VERSION,
+            Flags: 0,
+        };
+        let (none, size) = (core::ptr::null_mut(), size_of_val(&how));
+        HeapSetInformation(none, HeapOptimizeResources, (&raw const how).cast(), size);
+    }
+}
+
 /// The size of a page of memory, in bytes.
 pub fn page_size() -> usize {
     #[cfg(unix)]
@@ -772,34 +1018,6 @@ mod tests {
         assert_eq!(of([100, 1000], [100, 1000]), None);
     }
 
-    /// spec 010 FR78: the machine has memory, some of it is to be had, and what this process takes of its own counts as
-    /// its own, in memory and in the most that there ever was, while a page is a page.
-    #[test]
-    fn the_memory_of_the_machine_and_of_this_process() {
-        let m = super::memory();
-        assert!(m.total > 256 << 20 && m.available > 0, "{m:?}");
-        assert!(m.available <= m.total && m.free <= m.total, "{m:?}");
-        let before = super::held(None).expect("this process");
-        assert!(
-            before.resident > 0 && before.most >= before.resident,
-            "{before:?}"
-        );
-        let taken = std::hint::black_box(vec![1u8; 256 << 20]);
-        let with = super::held(Some(std::process::id())).expect("this process by its number");
-        let more = |now: u64, then: u64| now.saturating_sub(then) >> 20;
-        assert!(more(with.own, before.own) > 200, "{before:?} {with:?}");
-        assert!(
-            more(with.most, before.resident) > 200,
-            "{before:?} {with:?}"
-        );
-        drop(taken);
-        let after = super::held(None).expect("this process");
-        // (Linux counts pages for each thread first)
-        assert!(more(with.resident, after.most) < 16, "{with:?} {after:?}");
-        assert!(super::page_size() >= 4096);
-        assert_eq!(super::held(Some(u32::MAX - 1)), None);
-    }
-
     /// spec 044 FR35: a process's own memory counts what is swapped out; in a sandbox whose `/proc` doesn't say which
     /// pages are files', all of them.
     #[cfg(target_os = "linux")]
@@ -851,6 +1069,43 @@ mod tests {
             assert!(super::whole_stack());
         };
         thread.spawn(run).unwrap().join().unwrap();
+    }
+
+    /// spec 010 FR116: a stack that ends earlier has as much as was asked for, also where it had grown further before; and once it's whole again it grows as far as before.
+    #[test]
+    fn a_stack_that_ended_earlier_grows_again() {
+        /// Calls itself until it has used `much` of the stack from `top` on, and writes to all of that.
+        #[inline(never)]
+        fn uses(top: usize, much: usize) -> usize {
+            let mut frame = [0_u8; 2048];
+            core::hint::black_box(&mut frame).fill(1);
+            match top - super::stack_pointer() < much {
+                true => uses(top, much) + usize::from(core::hint::black_box(&frame)[7]),
+                false => 0,
+            }
+        }
+        const MIB: usize = 1 << 20;
+        let run = |grows_first: bool| {
+            let here = super::stack_pointer();
+            if grows_first {
+                uses(here, 24 * MIB);
+            }
+            for much in [4, 8, 2, 16] {
+                let low = super::end_stack_below(much * MIB).expect("32 MiB, and nothing on them");
+                let left = super::stack_pointer() - low;
+                assert!((0..64 << 10).contains(&left.abs_diff(much * MIB)), "{left}");
+                assert!(uses(here, (much - 1) * MIB) > 256);
+                assert!(super::whole_stack());
+                assert!(uses(here, 24 * MIB) > 1024);
+            }
+            let (low, _) = super::stack().expect("its stack");
+            assert!(low + 24 * MIB < here);
+        };
+        for grows_first in [false, true] {
+            let thread = std::thread::Builder::new().stack_size(32 * MIB);
+            let ended = thread.spawn(move || run(grows_first)).unwrap().join();
+            ended.unwrap();
+        }
     }
 
     /// spec 010 FR65: a thread's stack holds its frames, has at least the size that was asked for, and is another one

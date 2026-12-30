@@ -28,7 +28,7 @@ use slean_base::part::Part;
 use slean_kernel_lean::environment::{AxiomsSaid, TakenIn};
 use slean_kernel_lean::headers::{ImportRead, Module};
 use slean_kernel_lean::open;
-use slean_olean::equiv::EXPORTED_AXIOMS;
+use slean_olean::equiv::{DECLARED_KINDS, EXPORTED_AXIOMS};
 use slean_olean::image::Image;
 use slean_olean_abi::reader::{Imported, WentBy};
 use slean_pack::held::{Found, Held};
@@ -132,11 +132,11 @@ pub fn compute_ext_entries(env: LeanEnvironment) -> Result<OLeanEntries<Entries>
     compute_ext_entries_with(env, None)
 }
 
-/// [`compute_ext_entries`], with `axioms` for the entries of `exportedAxiomsExt`, if somebody gives them, whatever function the list of
-/// extensions has for them.
+/// [`compute_ext_entries`] for a `written` module with the constants of `kenv`: with `axioms` for the entries of `exportedAxiomsExt`, whatever function the list of
+/// extensions has for them, and with those of `privateConstKindsExt` that are so.
 fn compute_ext_entries_with(
     env: LeanEnvironment,
-    axioms: Option<&LArray<Obj>>,
+    written: Option<(&LArray<Obj>, &KernelEnvironment)>,
 ) -> Result<OLeanEntries<Entries>, IoError> {
     let p_exts = persistent_env_extensions();
     code_exts_are_lean_s(&p_exts)?;
@@ -150,7 +150,7 @@ fn compute_ext_entries_with(
                 "a table of Lean's, whose function is a program's",
             );
         }
-        if let Some(axioms) = axioms
+        if let Some((axioms, _)) = written
             && lean_types::names::is(p_ext.name(), EXPORTED_AXIOMS)
         {
             let axioms = axioms.clone().into_obj();
@@ -162,7 +162,7 @@ fn compute_ext_entries_with(
             AsyncModeView::Async { .. } => AsyncMode::sync(),
             _ => e.async_mode().clone(),
         };
-        let state = crate::env::environment::persistent_state_ref(
+        let whole = crate::env::environment::persistent_whole_state(
             || {
                 crate::lean_globals::lean::environment::INST_INHABITED_ENV_EXTENSION_STATE
                     .get()
@@ -178,8 +178,16 @@ fn compute_ext_entries_with(
         if !crate::env::environment::has_state(&env, e) {
             continue;
         }
-        let oe = Closure::cast_ref(p_ext.export_entries_fn()).apply2(env.clone().into_obj(), state);
-        all.push((p_ext.name().clone(), OLeanEntries::from_obj(oe)));
+        let exports = Closure::cast_ref(p_ext.export_entries_fn());
+        crate::env::pack_read::build_what_it_made_for(exports.as_obj(), whole.as_obj());
+        let oe = exports.apply2(env.clone().into_obj(), whole.state().clone());
+        let mut oe = OLeanEntries::from_obj(oe);
+        if let Some((_, kenv)) = written
+            && lean_types::names::is(p_ext.name(), DECLARED_KINDS)
+        {
+            oe = crate::core::original_const_kind::those_that_are_so(&oe, kenv);
+        }
+        all.push((p_ext.name().clone(), oe));
     }
     let filter = |level: OLeanLevel| -> Entries {
         let mut out = LArray::new();
@@ -398,68 +406,73 @@ fn write_module_slean(
     // The path the parts would have as `.olean` files (their package and search-path entry come
     // from it).
     let olean = Part::Olean.beside(target).to_string_lossy().into_owned();
-    let saved = Saved::of(
-        env,
-        FilePath::mk(lean_obj::LString::new(&olean)),
-        write_ir,
-        read,
-    )?;
+    let fname = FilePath::mk(lean_obj::LString::new(&olean));
+    let given = Given::of(env, fname, write_ir, read)?;
     let at = |e: &dyn std::fmt::Display| user_error(&format!("{}: {e}", target.display()));
     let (stem, _) = Part::split(&olean).ok_or_else(|| at(&"no module's file"))?;
-    let bytes = pack_bytes(&main_name, stem, saved, &at)?;
+    let bytes = pack_bytes(&main_name, stem, given, &at)?;
     let Some(((made_at, given), imported)) = made_at.zip(imported) else {
         slean_base::replace::replace_file(target, &bytes).map_err(|e| at(&e))?;
         return Ok(Obj::boxed(0));
     };
     // (Lake puts it in its place, with what this says of it. An importer that's told of a module's `.olean` files has them made of the
     // pack that's in their place by then.)
-    let packs = imported.iter().filter_map(|(path, root, pack)| {
-        let pack = pack.or_else(|| slean_olean_abi::reader::pack_of(*root));
-        if pack.is_none() {
-            slean_rt::containers::asked::everything("an import that is no pack");
+    let read = imported.iter().filter_map(|(path, root, pack)| {
+        use crate::elab::import::ReadFrom;
+        use slean_olean_abi::reader;
+        let pack = pack.or_else(|| reader::pack_of(*root)).map(ReadFrom::Pack);
+        let from = pack.or_else(|| reader::file_of(path, *root).map(ReadFrom::File));
+        if from.is_none() {
+            slean_rt::containers::asked::everything("an import, and nobody knows of which file");
         }
-        Some((path.as_str(), pack?))
+        Some((path.as_str(), from?))
     });
-    slean_pack::made_of::write(&made_at, given, packs).map_err(|e| at(&e))?;
+    let bytes = slean_pack::made_of::with(bytes, given, read).map_err(|e| at(&e))?;
     std::fs::write(&made_at, &bytes).map_err(|e| at(&e))?;
     Ok(Obj::boxed(0))
 }
 
-/// spec 017 DEC-9: the parts as one module pack: slean-pack's stock adapter, the regions cached.
+/// spec 017 DEC-15: the module's own file, made straight of what its official files would have, and compared with what the kernel took in once it's there. None of
+/// these is made, unless something is wrong: then they say what.
 fn pack_bytes(
     main_name: &Name,
     stem: &str,
-    saved: Saved,
+    given: Given,
     at: &dyn Fn(&dyn std::fmt::Display) -> IoError,
 ) -> Result<Vec<u8>, IoError> {
     let module = lean_types::names::kept(main_name);
-    let of = |p| -> Option<(Part, &[u8])> {
-        let p: &slean_olean::image::Part = p;
-        Some((Part::split(p.path().to_str()?)?.1, p.bytes()))
-    };
-    let hashes: Vec<_> = saved.files().filter_map(of).collect();
-    let hashes = slean_pack::records::part_hashes_record(&hashes);
     // spec 017 FR48 tier 2: the proof-term cache entries its elaboration stored.
     let proofs = crate::env::native_slean::take_proof_entries();
-    // spec 017 FR50: Lake's hashes of its part files, which a build's checks of the modules
-    // importing it read instead of making the files again from the pack to hash them.
-    let mut extra = vec![slean_pack::adapter::part_hashes_section(hashes)];
+    let mut extra = Vec::new();
     if !proofs.is_empty() {
-        extra.push(slean_pack::adapter::proof_cache_section(
-            slean_pack::records::proof_cache_record(proofs),
-        ));
+        extra.push(slean_pack::records::section(proofs));
     }
-    // spec 017 FR62, FR69: its `.ilean` and its C, last of them (just before the `LakeTraces`
-    // slot).
+    // spec 017 FR62, FR69: its `.ilean` and its C.
     use crate::env::native_slean::{ModuleText, take_text};
     if let Some(json) = take_text(stem, ModuleText::Ilean) {
-        extra.push(slean_pack::ilean::module_section(&module, &json));
+        extra.push(slean_pack::ilean::section(&json));
     }
     if let Some(c) = take_text(stem, ModuleText::C) {
-        extra.push(slean_pack::c_text::section(&c).map_err(|e| at(&e))?);
+        extra.push(slean_pack::c_text::section(&c));
     }
-    let (data, code) = (&saved.data, saved.code.as_ref());
-    slean_pack::adapter::module_pack(&module, data, code, extra).map_err(|e| at(&e))
+    let bytes = match given.file(&module, &extra)? {
+        Some(bytes) => bytes,
+        None => {
+            let saved = given.saved()?;
+            let (data, code) = (&saved.data, saved.code.as_ref());
+            slean_pack::adapter::module_pack(&module, data, code, extra).map_err(|e| at(&e))?
+        }
+    };
+    // (whichever way it was made: no file is written that wasn't compared)
+    let bytes = Arc::new(bytes);
+    let file = slean_pack::raw::Pack::open(bytes.clone()).map_err(|e| at(&e))?;
+    given
+        .taken
+        .check_file(&file, &given.read.itself, &given.rests_on)
+        .map_err(kernel_error)?;
+    check_open(&given.taken, open::asked_for())?;
+    drop(file);
+    Ok(Arc::unwrap_or_clone(bytes))
 }
 
 /// spec 017 FR46: writes the code that `leanir` makes of the module `main` after the module: `parts`, its `.ir.sig`
@@ -554,18 +567,27 @@ struct Saved {
     code: Option<Image>,
 }
 
-impl Saved {
-    /// The files that `writeModule env fname writeIR` writes. v4.37 adds the constant tries to each part before saving
+/// What a module's files get: Lean's own objects, and what the kernel took in, with which the finished files are compared.
+struct Given {
+    main: Name,
+    kenv: KernelEnvironment,
+    taken: TakenIn,
+    read: Arc<ImportRead>,
+    rests_on: AxiomsSaid,
+    /// Each official file's path and what it has: those with its constants, and those with its code, where these are asked for.
+    data: LArray<Prod<FilePath, ModuleData>>,
+    code: Option<LArray<Prod<FilePath, ModuleData>>>,
+}
+
+impl Given {
+    /// What the files get that `writeModule env fname writeIR` writes. v4.37 adds the constant tries to each part before saving
     /// (`ModuleData.setupTries`), which this port does not build: there Lean's compiled function runs (held by ports-compat).
-    ///
-    /// An error unless they say what the kernel took in, and no more than that, over the import that `read` this, and what its
-    /// constants rest on.
     fn of(
         env: LeanEnvironment,
         fname: FilePath,
         write_ir: bool,
         read: Arc<ImportRead>,
-    ) -> Result<Saved, IoError> {
+    ) -> Result<Given, IoError> {
         let kenv = env.checked().get().clone();
         let taken = TakenIn::of_import(&kenv, &read);
         let header = crate::env::environment::header_ref(&env);
@@ -575,11 +597,11 @@ impl Saved {
         let axioms = crate::env::collect_axioms::entries(&env, compared);
         let rests_on = AxiomsSaid::of(&axioms);
         let entries_of = |env| -> Result<_, IoError> {
-            let entries = compute_ext_entries_with(env, Some(&axioms))?;
+            let entries = compute_ext_entries_with(env, Some((&axioms, &kenv)))?;
             Ok(LOption::some(entries))
         };
         let mut code = None;
-        let parts = if header.is_module() {
+        let data = if header.is_module() {
             let ext_entries = entries_of(env.clone())?;
             let mut parts = LArray::new();
             for level in [
@@ -607,21 +629,80 @@ impl Saved {
             let data = mk_module_data(env, OLeanLevel::Private, &entries)?;
             LArray::from_vec(vec![Prod::new(fname, data)])
         };
+        Ok(Given {
+            main,
+            kenv,
+            taken,
+            read,
+            rests_on,
+            data,
+            code,
+        })
+    }
+
+    /// The module's own file, or `None` where something in it can't be in one.
+    fn file(
+        &self,
+        module: &slean_base::names::Name,
+        extra: &[slean_pack::write::Section],
+    ) -> Result<Option<Vec<u8>>, IoError> {
+        let code = self.code.iter().flat_map(|code| code.iter());
+        let parts = self
+            .data
+            .iter()
+            .zip(0u8..)
+            .chain(code.zip(slean_pack::format::Level::Ir as u8..));
+        fn part((p, level): (&Prod<FilePath, ModuleData>, u8)) -> (String, u8, &Obj) {
+            (
+                p.fst().to_string().as_str().to_owned(),
+                level,
+                p.snd().as_obj(),
+            )
+        }
+        let ir = Name::str(self.main.clone(), lean_obj::LString::new("ir"));
+        let keys = [self.main.as_obj(), ir.as_obj()];
+        let parts: Vec<_> = parts.map(part).collect();
+        // (what can't be saved can be a change that the kernel has a name for)
+        let changed = |e: String| {
+            check_own(&self.taken, &self.kenv)
+                .err()
+                .unwrap_or_else(|| user_error(&e))
+        };
+        slean_olean_abi::externs::module_file(module, keys, &parts, extra).map_err(changed)
+    }
+
+    /// The module's official files. An error unless they say what the kernel took in, and no more than that, over the import that `read` this, and what its
+    /// constants rest on.
+    fn saved(&self) -> Result<Saved, IoError> {
+        let Given {
+            main,
+            kenv,
+            taken,
+            read,
+            rests_on,
+            data,
+            code,
+        } = self;
         // (All of it is saved before any of it is compared: saving runs the file's own code. What can't be saved at all, a string that
         // is no text, can be a change that the kernel has a name for.)
-        let changed = |e| check_own(&taken, &kenv).err().unwrap_or(e);
-        let data = files_of(&main, &parts).map_err(changed)?;
-        let code = code.map(|parts| code_files(&main, &parts)).transpose()?;
+        let changed = |e| check_own(taken, kenv).err().unwrap_or(e);
+        let data = files_of(main, data).map_err(changed)?;
+        let code = code
+            .as_ref()
+            .map(|parts| code_files(main, parts))
+            .transpose()?;
         let wrong = |e: slean_olean::Error| user_error(&e.to_string());
         let data = Image::of_saved(data).map_err(wrong)?;
         taken
-            .check_saved(&data, &read.itself, &rests_on)
+            .check_saved(&data, &read.itself, rests_on)
             .map_err(kernel_error)?;
-        check_open(&taken, open::asked_for())?;
+        check_open(taken, open::asked_for())?;
         let code = code.map(code_image).transpose()?;
         Ok(Saved { data, code })
     }
+}
 
+impl Saved {
     /// Its files, in the order that Lean writes them.
     fn files(&self) -> impl Iterator<Item = &slean_olean::image::Part> {
         let images = std::iter::once(&self.data).chain(&self.code);
@@ -636,7 +717,7 @@ fn write_module_files(
     write_ir: bool,
     read: Arc<ImportRead>,
 ) -> Result<Obj, IoError> {
-    let saved = Saved::of(env, fname, write_ir, read)?;
+    let saved = Given::of(env, fname, write_ir, read)?.saved()?;
     write_files(saved.files()).map(|()| Obj::boxed(0))
 }
 
@@ -921,7 +1002,7 @@ fn set_imported_entries_in(
         // reading the module's entries later (`[init]`'s scan of every module) reads no object
         // mapped from the module's file; but one standing for a pack-held
         // module's deferred entries (spec 017 FR59) is placed.
-        if crate::env::pack_read::entries_len(&entries) == 0 {
+        if entries.stays_empty() {
             return states;
         }
         crate::env::environment::modify_state_impl_port(d.to_env_extension(), states, |s| {
@@ -1143,7 +1224,7 @@ fn set_imported_ir_entries_in(
             let entries = e.snd().clone();
             // spec 017 FR27: an empty array leaves the slot's shared empty array (as in
             // `set_imported_entries`), but FR59's marker of deferred entries.
-            if crate::env::pack_read::entries_len(&entries) == 0 {
+            if entries.stays_empty() {
                 continue;
             }
             let d = ext_descrs
@@ -1384,7 +1465,7 @@ fn get_data(m: &ImportedModule, level: OLeanLevel) -> Option<ModuleData> {
     };
     first_of(m.parts(), level as usize)
 }
-fn main_module(m: &ImportedModule) -> Option<ModuleData> {
+pub(crate) fn main_module(m: &ImportedModule) -> Option<ModuleData> {
     if m.to_effective_import().has_data() {
         let all = m.to_effective_import().to_import().import_all();
         get_data(
@@ -1568,6 +1649,7 @@ pub(crate) fn walk_imports(
     let of = |(m, d): (&Whole, &ModuleData)| {
         Module::named(m.name.clone(), m.module.to_effective_import(), d)
     };
+    let by_name = modules.iter().map(|m| m.by_name(is_module)).collect();
     let by_kernel = Arc::new(ImportRead {
         itself,
         modules: modules.iter().zip(&parts.module_data).map(of).collect(),
@@ -1579,6 +1661,7 @@ pub(crate) fn walk_imports(
         imports,
         level,
         by_kernel,
+        by_name,
     })
 }
 
@@ -1637,6 +1720,69 @@ pub(crate) struct Walked {
     level: OLeanLevel,
     /// What the kernel keeps of it: made here, before any code of these modules has run.
     by_kernel: Arc<ImportRead>,
+    /// Where its modules are, and what it has of each, for those that are in a file.
+    by_name: Vec<Option<crate::env::pack_read::by_name::Module>>,
+}
+
+/// The maps of an import that finds its constants by their names, made when somebody reads one (spec 012 FR45). `None` where Lean's own way has to be gone: a module is
+/// in no file that can be asked, two of them define a constant differently, or a program's code may read a map without telling.
+fn maps_by_name(walked: &Walked, leak_env: bool) -> Result<Option<ConstMaps>, IoError> {
+    use crate::env::pack_read::by_name::{ByName, Maps, Not};
+    if slean_base::natives::foreign_code() {
+        return Ok(None);
+    }
+    let its = match ByName::of(&walked.by_name) {
+        Ok(its) => its,
+        Err(Not::Read(path, e)) => return Err(crate::env::pack_read::fail(&path, &e)),
+        Err(why @ (Not::There | Not::Alike)) => {
+            slean_base::logln!("env-loader", "constants not by their names: {why:?}");
+            return Ok(None);
+        }
+    };
+    let taken = its.taken.clone();
+    let parts = walked.parts.shared();
+    // (a session's environment goes with the session: spec 044 OQ2)
+    let for_good = leak_env && !lean_obj::session::bound();
+    let [modules, private, public] = Maps::later(its, for_good, move || {
+        let ImportParts {
+            modules,
+            module_data,
+            ir_data,
+            public_data,
+        } = parts.lent();
+        let built = built_const_maps(&modules, &module_data, &ir_data, &public_data, for_good);
+        // (that they go together was settled at the import)
+        let maps = match built.view() {
+            lean_types::init::prelude::ExceptView::Ok { a0 } => a0.clone(),
+            _ => unreachable!("two modules define a constant differently"),
+        };
+        let (modules, rest) = (maps.fst().clone(), maps.snd().clone());
+        [
+            modules.into_obj(),
+            rest.fst().clone().into_obj(),
+            rest.snd().clone().into_obj(),
+        ]
+    });
+    slean_olean_abi::import::note_taken(modules.addr(), taken);
+    Ok(Some((
+        HashMap::from_obj(modules),
+        HashMap::from_obj(private),
+        HashMap::from_obj(public),
+    )))
+}
+
+/// Which of the data parts of `m` an import has: in its private scope, and in the one that it shows if it's a `module`.
+pub(crate) fn levels_of(m: &ImportedModule, is_module: bool) -> [Option<u8>; 2] {
+    let import = m.to_effective_import();
+    let public = public_module(m).filter(|_| import.has_data());
+    let all = import.to_import().import_all();
+    let level = |d: &ModuleData| if d.is_module() && all { 2 } else { 0 };
+    [
+        public.as_ref().map(level),
+        public
+            .filter(|_| is_module && import.to_import().is_exported())
+            .map(|_| 0),
+    ]
 }
 
 impl Walked {
@@ -1658,9 +1804,11 @@ impl Walked {
         load_exts: bool,
         notes: &mut Notes,
     ) -> Result<LeanEnvironment, IoError> {
+        let maps = maps_by_name(self, leak_env)?;
         finalize_import_as(
             &self.read,
             &self.parts,
+            maps,
             self.imports.clone(),
             opts,
             trust_level,
@@ -1730,7 +1878,7 @@ fn names_eq(a: &lean_types::List<Name>, b: &lean_types::List<Name>) -> bool {
 }
 /// `subsumesInfo.isPropCheap constMap ty`: `ty = ∀ ..., p xs...` with `p : ∀ args..., Prop` for
 /// as many `args` as `xs`.
-fn is_prop_cheap(const_map: &HashMap<Name, ConstantInfo>, ty: &Expr) -> bool {
+fn is_prop_cheap(constant: impl Fn(&Name) -> Option<ConstantInfo>, ty: &Expr) -> bool {
     let mut ty = ty.clone();
     loop {
         let body = match ty.view() {
@@ -1744,10 +1892,10 @@ fn is_prop_cheap(const_map: &HashMap<Name, ConstantInfo>, ty: &Expr) -> bool {
         ExprView::Const { decl_name, .. } => decl_name.clone(),
         _ => return false,
     };
-    let Some(decl) = const_map.get(&n) else {
+    let Some(decl) = constant(&n) else {
         return false;
     };
-    let mut p = to_constant_val(decl).r#type().clone();
+    let mut p = to_constant_val(&decl).r#type().clone();
     let num_args = crate::data::vocab::expr::get_app_num_args(&ty)
         .to_u64()
         .unwrap_or(u64::MAX);
@@ -1768,9 +1916,23 @@ pub fn subsumes_info(
     cinfo1: ConstantInfo,
     cinfo2: &ConstantInfo,
 ) -> bool {
-    let (v1, v2) = (to_constant_val(&cinfo1), to_constant_val(cinfo2));
+    subsumes_with(|n| const_map.get(n).cloned(), &cinfo1, cinfo2)
+}
+
+/// [`subsumes_info`] where `constant` says which constant a name has.
+pub(crate) fn subsumes_with(
+    constant: impl Fn(&Name) -> Option<ConstantInfo>,
+    cinfo1: &ConstantInfo,
+    cinfo2: &ConstantInfo,
+) -> bool {
+    let (v1, v2) = (to_constant_val(cinfo1), to_constant_val(cinfo2));
+    // (asked of the rows where they're there: two types that nobody has read aren't made for it, spec 017 FR83)
+    let same = |a: &Expr, b: &Expr| {
+        let by_rows = slean_pages::same(a.as_obj(), b.as_obj());
+        by_rows.unwrap_or_else(|| slean_leanobj::expr_eq::expr_eqv(a, b))
+    };
     if !(v1.name() == v2.name()
-        && slean_leanobj::expr_eq::expr_eqv(v1.r#type(), v2.r#type())
+        && same(v1.r#type(), v2.r#type())
         && names_eq(v1.level_params(), v2.level_params()))
     {
         return false;
@@ -1787,7 +1949,7 @@ pub fn subsumes_info(
         }
         (ConstantInfoView::AxiomInfo { val: a1 }, ConstantInfoView::AxiomInfo { val: a2 }) => {
             a1.is_unsafe() == a2.is_unsafe()
-                && is_prop_cheap(const_map, a1.to_constant_val().r#type())
+                && is_prop_cheap(constant, a1.to_constant_val().r#type())
         }
         _ => false,
     }
@@ -1873,6 +2035,7 @@ pub fn finalize_import(
     finalize_import_as(
         s,
         &parts,
+        None,
         imports,
         opts,
         trust_level,
@@ -1890,6 +2053,7 @@ pub fn finalize_import(
 fn finalize_import_as(
     s: &ImportState,
     parts: &ImportParts,
+    maps: Option<ConstMaps>,
     imports: LArray<Import>,
     opts: lean_types::lean::data::options::Options,
     trust_level: u32,
@@ -1909,7 +2073,10 @@ fn finalize_import_as(
     // kept every session's imported environment, 26 MiB a session, and its maps, 8.7 MiB)
     let leak_env = leak_env && !lean_obj::session::bound();
 
-    let maps = cold_const_maps(s, parts, leak_env)?;
+    let maps = match maps {
+        Some(maps) => maps,
+        None => cold_const_maps(s, parts, leak_env)?,
+    };
     assemble_import(
         parts,
         maps,
@@ -1984,14 +2151,20 @@ pub(crate) fn plan_extend<'a>(
     }
     let (s, parts, level) = (&walked.read, &walked.parts, walked.level);
     let is_module = level != OLeanLevel::Private;
-    let maps = match extended_const_maps(base, parts, is_module) {
-        Some(Extended::Maps(maps)) => maps,
-        // a constant two modules define is the cold import's to report
-        Some(Extended::Rebuild) => match cold_const_maps(s, parts, leak_env) {
-            Ok(maps) => maps,
-            Err(_) => return Ok(declined(format_args!("a constant defined twice"))),
+    if !goes_on_from(base, parts, is_module) {
+        return Ok(None);
+    }
+    let maps = match maps_by_name(walked, leak_env)? {
+        Some(maps) => maps,
+        None => match extended_const_maps(base, parts, is_module) {
+            Some(Extended::Maps(maps)) => maps,
+            // a constant two modules define is the cold import's to report
+            Some(Extended::Rebuild) => match cold_const_maps(s, parts, leak_env) {
+                Ok(maps) => maps,
+                Err(_) => return Ok(declined(format_args!("a constant defined twice"))),
+            },
+            None => return Ok(None),
         },
-        None => return Ok(None),
     };
     let from = ExtendBase::of(kept);
     let imports = walked.imports.clone();
@@ -2106,7 +2279,7 @@ fn handed_on(
     if !is_same && !(its.len() == now.len() && its.iter().zip(now.iter()).all(same)) {
         return None;
     }
-    crate::env::parallel_import::recheck(descr, now.as_obj(), ctx, base.state(), "spec 044 FR18");
+    crate::env::parallel_import::recheck(descr, now, ctx, base.state(), "spec 044 FR18");
     // (an object of its own around the state: spec 044 FR52)
     let slot = PersistentEnvExtensionState::<Obj, Obj>::mk(now.clone(), base.state().clone());
     let beats = slean_rt::alloc::get_num_heartbeats();
@@ -2214,6 +2387,42 @@ struct ImportParts {
     public_data: Vec<ModuleData>,
 }
 
+/// What [`cold_const_maps`] goes through, for whichever thread makes the maps later.
+struct SharedParts {
+    modules: Vec<lean_obj::Shared<ImportedModule>>,
+    module_data: Vec<lean_obj::Shared<ModuleData>>,
+    ir_data: Vec<lean_obj::Shared<ModuleData>>,
+    public_data: Vec<lean_obj::Shared<ModuleData>>,
+}
+
+impl ImportParts {
+    fn shared(&self) -> SharedParts {
+        fn all<T: Value>(its: &[T]) -> Vec<lean_obj::Shared<T>> {
+            its.iter().cloned().map(lean_obj::Shared::new).collect()
+        }
+        SharedParts {
+            modules: all(&self.modules),
+            module_data: all(&self.module_data),
+            ir_data: all(&self.ir_data),
+            public_data: all(&self.public_data),
+        }
+    }
+}
+
+impl SharedParts {
+    fn lent(&self) -> ImportParts {
+        fn all<T: Value>(its: &[lean_obj::Shared<T>]) -> Vec<T> {
+            its.iter().map(|x| x.get().clone()).collect()
+        }
+        ImportParts {
+            modules: all(&self.modules),
+            module_data: all(&self.module_data),
+            ir_data: all(&self.ir_data),
+            public_data: all(&self.public_data),
+        }
+    }
+}
+
 /// The imported constant maps: `const2ModIdx`, the private constants, the public constants.
 type ConstMaps = (
     HashMap<Name, Nat>,
@@ -2264,7 +2473,47 @@ fn import_parts(
     })
 }
 
-/// The constant maps of a cold import (olean/db's checked `importConstMaps`); the error of the
+type Maps =
+    Prod<HashMap<Name, Nat>, Prod<HashMap<Name, ConstantInfo>, HashMap<Name, ConstantInfo>>>;
+
+/// The maps, or the constant two modules define differently with the index of the module
+/// importing it second (olean/db's checked `importConstMaps`).
+fn built_const_maps(
+    modules: &[ImportedModule],
+    module_data: &[ModuleData],
+    ir_data: &[ModuleData],
+    public_data: &[ModuleData],
+    leak_env: bool,
+) -> lean_types::init::prelude::Except<Prod<Nat, Name>, Maps> {
+    // (their arrays may wait until somebody reads them)
+    crate::env::pack_read::build_constants(module_data.iter().chain(public_data), ir_data);
+    let md_arr = LArray::from_vec(module_data.to_vec());
+    let first_part = |(m, main): (&ImportedModule, &ModuleData)| {
+        public_module(m).unwrap_or_else(|| main.clone())
+    };
+    let first_parts = modules.iter().zip(module_data).map(first_part).collect();
+    let extra = LArray::from_vec(
+        ir_data
+            .iter()
+            .map(|d| d.extra_const_names().clone())
+            .collect::<Vec<_>>(),
+    );
+    lean_types::init::prelude::Except::from_obj(fi_import_const_maps_checked(
+        md_arr.as_obj(),
+        extra.as_obj(),
+        LArray::from_vec(public_data.to_vec()).as_obj(),
+        LArray::from_vec(first_parts).as_obj(),
+        // (a session's threads share its import, and files beside each other the names of their modules: `slean_olean_abi::import::Life`)
+        match leak_env {
+            true => 1,
+            false if lean_obj::session::has_company() => 2,
+            false if lean_obj::session::bound() => 3,
+            false => 0,
+        },
+    ))
+}
+
+/// The constant maps of a cold import; the error of the
 /// constant two modules define differently (`throwAlreadyImported`).
 fn cold_const_maps(
     s: &ImportState,
@@ -2277,36 +2526,7 @@ fn cold_const_maps(
         ir_data,
         public_data,
     } = parts;
-    let md_arr = LArray::from_vec(module_data.clone());
-    let first_part = |(m, main): (&ImportedModule, &ModuleData)| {
-        public_module(m).unwrap_or_else(|| main.clone())
-    };
-    let first_parts = modules.iter().zip(module_data).map(first_part).collect();
-    let extra = LArray::from_vec(
-        ir_data
-            .iter()
-            .map(|d| d.extra_const_names().clone())
-            .collect::<Vec<_>>(),
-    );
-    type Maps =
-        Prod<HashMap<Name, Nat>, Prod<HashMap<Name, ConstantInfo>, HashMap<Name, ConstantInfo>>>;
-    // The maps, or the constant two modules define differently with the index of the module
-    // importing it second (olean/db's checked `importConstMaps`).
-    let built = lean_types::init::prelude::Except::<Prod<Nat, Name>, Maps>::from_obj(
-        fi_import_const_maps_checked(
-            md_arr.as_obj(),
-            extra.as_obj(),
-            LArray::from_vec(public_data.clone()).as_obj(),
-            LArray::from_vec(first_parts).as_obj(),
-            // (a session's threads share its import, and files beside each other the names of their modules: `slean_olean_abi::import::Life`)
-            match leak_env {
-                true => 1,
-                false if lean_obj::session::has_company() => 2,
-                false if lean_obj::session::bound() => 3,
-                false => 0,
-            },
-        ),
-    );
+    let built = built_const_maps(modules, module_data, ir_data, public_data, leak_env);
     let maps = match built.view() {
         lean_types::init::prelude::ExceptView::Ok { a0 } => a0.clone(),
         lean_types::init::prelude::ExceptView::Error { a0 } => {
@@ -2323,25 +2543,18 @@ fn cold_const_maps(
     Ok((const2_mod_idx, private_map, public_map))
 }
 
-/// spec 011 FR31: `base`'s constant maps with the constants of `parts`' modules past `base`'s
-/// ([`Extended::Maps`]), or [`Extended::Rebuild`] when a map of all the import's constants takes more
-/// buckets than `base`'s: the cold import's maps are then built instead, the rest of the import
-/// still extended from `base`; `None` when `base`'s modules are not the first of `parts`', it holds
-/// local constants, or a constant of a later module is in it already (see [`plan_extend`]).
-fn extended_const_maps(
-    base: &LeanEnvironment,
-    parts: &ImportParts,
-    is_module: bool,
-) -> Option<Extended> {
+/// spec 011 FR31: whether an import of `parts`' modules can go on from the import that gave `base`: `base`'s modules are the import's first ones, imported as it
+/// imports them, and it holds no constants of its own.
+fn goes_on_from(base: &LeanEnvironment, parts: &ImportParts, is_module: bool) -> bool {
+    let no = |why: std::fmt::Arguments<'_>| declined::<()>(why).is_some();
     use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
     use lean_types::lean::data::s_map::SMapApi as _;
     use lean_types::lean::environment::{
         EffectiveImportApi as _, EnvironmentHeaderApi as _, ImportedModuleApi as _,
-        KernelEnvironmentApi as _, LeanEnvironmentApi as _, ModuleDataApi as _,
-        VisibilityMapApi as _,
+        KernelEnvironmentApi as _, LeanEnvironmentApi as _, VisibilityMapApi as _,
     };
     use lean_types::lean::setup::ImportApi as _;
-    use slean_rt::containers::{HashMapExt as _, PersistentHashMapExt as _};
+    use slean_rt::containers::PersistentHashMapExt as _;
     let header = crate::env::environment::header(base);
     let base_modules = header.modules();
     let nb = base_modules.len();
@@ -2361,13 +2574,13 @@ fn extended_const_maps(
             && b.ir_phases() as u8 == e.ir_phases() as u8
     };
     if nb > parts.modules.len() {
-        return declined(format_args!(
+        return no(format_args!(
             "{nb} base modules for {}",
             parts.modules.len()
         ));
     }
     if header.is_module() != is_module {
-        return declined(format_args!("isModule {}", header.is_module()));
+        return no(format_args!("isModule {}", header.is_module()));
     }
     if let Some((b, m)) = base_modules
         .iter()
@@ -2376,9 +2589,9 @@ fn extended_const_maps(
     {
         let walk = m.to_effective_import().to_import().module().clone();
         return if b.to_import().module() == &walk {
-            declined(format_args!("flags of {}", walk))
+            no(format_args!("flags of {}", walk))
         } else {
-            declined(format_args!(
+            no(format_args!(
                 "{} where the import has {}",
                 b.to_import().module(),
                 walk
@@ -2391,8 +2604,34 @@ fn extended_const_maps(
             .is_empty()
     };
     if local(private) || local(public) {
-        return declined(format_args!("local constants"));
+        return no(format_args!("local constants"));
     }
+    true
+}
+
+/// spec 011 FR31: `base`'s constant maps with the constants of `parts`' modules past `base`'s
+/// ([`Extended::Maps`]), or [`Extended::Rebuild`] when a map of all the import's constants takes more
+/// buckets than `base`'s: the cold import's maps are then built instead, the rest of the import
+/// still extended from `base`; `None` when `base`'s modules are not the first of `parts`', it holds
+/// local constants, or a constant of a later module is in it already (see [`plan_extend`]).
+fn extended_const_maps(
+    base: &LeanEnvironment,
+    parts: &ImportParts,
+    is_module: bool,
+) -> Option<Extended> {
+    use lean_types::lean::data::s_map::SMapApi as _;
+    use lean_types::lean::environment::{
+        EffectiveImportApi as _, EnvironmentHeaderApi as _, ImportedModuleApi as _,
+        KernelEnvironmentApi as _, LeanEnvironmentApi as _, ModuleDataApi as _,
+        VisibilityMapApi as _,
+    };
+    use lean_types::lean::setup::ImportApi as _;
+    use slean_rt::containers::HashMapExt as _;
+    // (their arrays may wait until somebody reads them)
+    let data = parts.module_data.iter().chain(&parts.public_data);
+    crate::env::pack_read::build_constants(data, &parts.ir_data);
+    let nb = crate::env::environment::header(base).modules().len();
+    let (private, public) = (base.base().private(), base.base().public());
     let mut private_map = private.constants_unrecorded().map1().clone();
     let mut public_map = public.constants_unrecorded().map1().clone();
     let mut const2mod = private.const2_mod_idx().clone();
@@ -3006,17 +3245,12 @@ fn finalize_loop(
         };
         let sequential = || {
             crate::env::session_base::acting(|| {
-                let entries = s.imported_entries().as_obj();
+                let entries = s.imported_entries();
                 if let Some(state) = crate::env::parallel_import::table_of(&descr, entries) {
                     return Ok(state);
                 }
-                lean_obj::closure::decode_est_out(
-                    Closure::cast_ref(descr.add_imported_fn()).apply3(
-                        s.imported_entries().clone().into_obj(),
-                        ctx.clone().into_obj(),
-                        Obj::boxed(0),
-                    ),
-                )
+                let ctx = ctx.clone().into_obj();
+                crate::env::env_extension::imported_state(&descr, entries, ctx)
             })
         };
         if crate::env::environment::is_a_program_s(&descr) {
@@ -3033,7 +3267,7 @@ fn finalize_loop(
             }
             None => {
                 let before = slean_rt::alloc::get_num_heartbeats();
-                let entries = s.imported_entries().as_obj();
+                let entries = s.imported_entries();
                 let its = prefetch.as_mut().and_then(|p| p.take(&descr, entries));
                 let ((r, acted), of) = match (its, crate::env::parallel_import::goes_by(&descr)) {
                     (None, Some(GoesBy::More(references))) => {

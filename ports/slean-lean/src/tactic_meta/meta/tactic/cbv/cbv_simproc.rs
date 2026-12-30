@@ -138,32 +138,6 @@ pub fn cbv_simproc_decl_lt(d1: &CbvSimprocDecl, d2: &CbvSimprocDecl) -> bool {
     crate::data::data::name::quick_lt(d1.decl_name(), d2.decl_name())
 }
 
-/// `as.binSearch k lt` (Init/Data/Array/BinSearch.lean), over the whole array.
-fn bin_search<'a, T>(xs: &'a [T], k: &T, lt: impl Fn(&T, &T) -> bool) -> Option<&'a T> {
-    if xs.is_empty() {
-        return None;
-    }
-    let (mut lo, mut hi) = (0usize, xs.len() - 1);
-    loop {
-        let mid = (lo + hi) / 2;
-        let a = &xs[mid];
-        if lt(a, k) {
-            if mid < hi {
-                lo = mid + 1;
-            } else {
-                return None;
-            }
-        } else if lt(k, a) {
-            if mid == 0 || mid - 1 < lo {
-                return None;
-            }
-            hi = mid - 1;
-        } else {
-            return Some(a);
-        }
-    }
-}
-
 fn decl_ext() -> lean_types::lean::environment::PersistentEnvExtension<
     CbvSimprocDecl,
     CbvSimprocDecl,
@@ -200,16 +174,15 @@ pub fn get_cbv_simproc_decl_keys_q(
         .cloned()
     {
         Some(mod_idx) => {
-            let entries: LArray<CbvSimprocDecl> = lean_obj::retype(crate::env::environment::get_module_entries(
+            let entries = crate::env::environment::asked_module_entries(
                 lean_obj::retype(crate::lean_globals::lean::meta::tactic::cbv::cbv_simproc::INST_INHABITED_CBV_SIMPROC_DECL_EXT_STATE.get().clone()),
                 lean_obj::retype_ref(&decl_ext()),
                 &env,
                 &mod_idx,
                 lean_types::lean::environment::OLeanLevel::from_repr(0),
-            ));
-            let k = CbvSimprocDecl::mk(decl_name.clone(), LArray::new());
-            let es: Vec<CbvSimprocDecl> = entries.iter().cloned().collect();
-            bin_search(&es, &k, cbv_simproc_decl_lt).map(|d| d.keys().clone())
+            );
+            let its = crate::env::pack_read::named_entry(entries, decl_name);
+            its.map(|d| CbvSimprocDecl::cast_ref(&d).keys().clone())
         }
         None => {
             let s = decl_ext_state(env.clone());

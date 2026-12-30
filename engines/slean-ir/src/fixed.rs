@@ -8,6 +8,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use slean_base::mem::for_the_process;
 use slean_base::sync::OnceLock;
 
 use crate::code::{Body, Code, Ex, FxMap, FxSet, HERE, name_of};
@@ -242,7 +243,8 @@ fn is_kept(code: &Code) -> bool {
 fn what(env: &dyn JitEnv, f: &Name, code: Option<&Code>) -> Arc<Is> {
     let look = || Arc::new(look_at(env, f, code));
     match code.filter(|code| is_kept(code)) {
-        Some(code) => code.noted.is.get_or_init(look).clone(),
+        // (kept with the code, so it's the process's)
+        Some(code) => code.noted.is.get_or_init(|| for_the_process(look)).clone(),
         None => look(),
     }
 }
@@ -392,6 +394,35 @@ pub fn is_everyones(env: &dyn JitEnv, code: &Code) -> bool {
         true if code.is_leans() && is_compiled() => true,
         true => gives(env, &code.name).0 == Gives::Same && !holds_one_that_tells(env, &code.name),
     }
+}
+
+/// spec 012 FR8: the functions that computing the constant of code `code` can run and that its module's own code names, but isn't: what a file needs besides that module, so that
+/// the constant has the value there that it has in any other one. `None` where an initializer has a part in it, or C code of the module's own.
+///
+/// This goes by the module's own code alone: whichever file asks gets the same. But the others each file has to be asked for. With a module's types alone it has none of its private
+/// functions, and an evaluation that comes to one ends with an error there; no [`World`](crate::code::World) tells such a file from one that has the code.
+pub fn others_named(env: &dyn JitEnv, code: &Code) -> Option<Vec<Name>> {
+    let (mut met, mut others) = (FxSet::default(), Vec::new());
+    let mut todo = vec![code.name.clone()];
+    while let Some(f) = todo.pop() {
+        if !met.insert(f.clone()) {
+            continue;
+        }
+        let Some(its) = env.given(&f).filter(|its| its.world == code.world) else {
+            others.push(f);
+            continue;
+        };
+        match &*what(env, &f, Some(&its)) {
+            // (asked anew: the code can be another import's, too, which doesn't say of the constant that an initializer sets it)
+            Is::Constant(_) if env.has_init_attr(&f) => return None,
+            Is::Constant(does) | Is::Function(does) => {
+                let all = does.calls.iter().chain(&does.closes);
+                todo.extend(all.map(|f| unboxed(f.clone())));
+            }
+            _ => return None,
+        }
+    }
+    Some(others)
 }
 
 /// A constant of the program's that isn't the same each time, and by which function it isn't, that the function `f` can come to: by what it
@@ -722,6 +753,14 @@ mod tests {
         ];
         let everyones: Vec<&str> = all.into_iter().filter(is).collect();
         assert_eq!(everyones, ["literal", "joined"]);
+        // (spec 012 FR8: what it names that its module hasn't; `append` is C code here, of the module's own)
+        let others = |c: &str| {
+            let others = others_named(&env, &env.given(&name(c)).expect("its code"))?;
+            Some(others.iter().map(Name::to_string).collect::<Vec<_>>())
+        };
+        assert_eq!(others("literal"), Some(vec![]));
+        assert_eq!(others("missing"), Some(vec!["nowhere".to_string()]));
+        assert_eq!(others("joined"), None);
         // (and whoever reads one that said something)
         let literal = env.given(&name("literal")).expect("its code");
         literal.noted.has_panicked();

@@ -38,6 +38,8 @@ pub mod float;
 #[cfg(feature = "runtime")]
 pub mod frame;
 #[cfg(feature = "runtime")]
+pub mod given;
+#[cfg(feature = "runtime")]
 pub mod hash;
 #[cfg(feature = "runtime")]
 pub mod init;

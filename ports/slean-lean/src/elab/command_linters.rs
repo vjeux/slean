@@ -591,7 +591,7 @@ pub fn run_stateful_linters(
                     let number = number.to_string();
                     let what = |begins: &str, ends: &str| {
                         crate::elab_decl::dm::msg(
-                            [begins, &number[..], " (", phase, ends].map(text).into(),
+                            [begins, &number[..], " (", phase, ends].map(text),
                         )
                     };
                     with_trace_node(
@@ -885,7 +885,7 @@ fn add_info_hole(m: &mut CommandM<'_>, info_promise: &Promise<InfoTree>) -> R<()
 }
 
 /// The state [`run_linters_async`] starts from, in what it changes of it: with this, a state after it is turned
-/// back ([`before_linters`]).
+/// back ([`before_linters`]). (Names and numbers alone: [`slean_record::begin_linters`].)
 struct LintersFrom {
     ngen: Shared<lean_types::init::meta_types::NameGenerator>,
     aux_decl_ngen: Shared<lean_types::lean::core_m::DeclNameGenerator>,

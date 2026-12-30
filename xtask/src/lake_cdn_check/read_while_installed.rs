@@ -1,6 +1,6 @@
 //! Step 17 of `lake-cdn-check` (spec 017 FR83, spec 035 FR22): a `lean` that has imported a package's pack, and that makes a theorem's proof
-//! only when somebody reads it, reads on whatever is installed over the package meanwhile: each install puts another file in the pack's
-//! place, and the one that it has open stays what it was.
+//! only when somebody reads it, reads on whatever is installed over the package meanwhile: an install puts another file in the pack's
+//! place, or the same one again, and the one that it has open stays what it was.
 
 use super::downloads::Setting;
 use super::{command_in, copy_tree, run_in, write};
@@ -24,7 +24,7 @@ run_cmd do
 struct Install<'a> {
     what: &'static str,
     channel: &'a str,
-    /// Whether the raw pack that an earlier install left in the cache is there (spec 035 FR24).
+    /// Whether the object is still in the cache: then it's the same file again (spec 035 FR24).
     kept: bool,
 }
 
@@ -46,8 +46,6 @@ pub(super) fn wrong(on: &Setting<'_>) -> Result<Vec<String>, String> {
             ("SLEAN_CDN", channel),
             ("SLEAN_LOG", log_s.as_str()),
             ("XDG_CACHE_HOME", cache_s.as_str()),
-            // (whatever file system this is on)
-            ("SLEAN_DEBUG", "terms-late"),
         ]
     };
     let first = run_in(&ws, on.lake, &["build"], &env(&now))?;
@@ -64,12 +62,12 @@ pub(super) fn wrong(on: &Setting<'_>) -> Result<Vec<String>, String> {
     let mut wrong = Vec::new();
     let installs = [
         Install {
-            what: "the same object, its raw pack linked from the cache",
+            what: "the same object, linked from the cache",
             channel: &now,
             kept: true,
         },
         Install {
-            what: "the same object, unpacked again",
+            what: "the same object, downloaded again",
             channel: &now,
             kept: false,
         },
@@ -115,10 +113,12 @@ pub(super) fn wrong(on: &Setting<'_>) -> Result<Vec<String>, String> {
         let read_on = said.status.code() == Some(0)
             && out.contains("Dep.uses: Dep.limit_eq")
             && out.contains("Dep.limit_eq: ");
-        let installed = clean.code == 0 && before.is_some() && after.is_some() && before != after;
+        let is_the_same = before == after;
+        let installed =
+            clean.code == 0 && before.is_some() && after.is_some() && is_the_same == kept;
         if !read_on || !installed {
             wrong.push(format!(
-                "{what}: another file in its place: {installed}; the one that waited: {:?}\n{out}{err}\nthe build: {}{}",
+                "{what}: installed, the same file: {is_the_same}; the one that waited: {:?}\n{out}{err}\nthe build: {}{}",
                 said.status, build.out, build.err
             ));
         }

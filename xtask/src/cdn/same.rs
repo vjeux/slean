@@ -7,25 +7,20 @@ use rayon::prelude::*;
 use slean_base::names::Name;
 use slean_base::part::Part;
 use slean_pack::adapter::{self, PartInfo};
-use slean_pack::format::{Level, ModuleRow, NONE, SectionKind};
+use slean_pack::format::{Level, ModuleRow, NONE};
 use slean_pack::lake_traces::Record;
 use slean_pack::raw::Pack;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 
 /// How many differences are named.
 const NAMED: usize = 20;
 
-/// The object at `path`, raw.
-fn open(path: &Path) -> Result<Pack, String> {
-    let at = |e: &dyn std::fmt::Display| format!("{}: {e}", path.display());
-    let bytes = std::fs::read(path).map_err(|e| at(&e))?;
-    let raw = match slean_pack::compact::is_compact(&bytes) {
-        true => slean_pack::compact::decode_owned(bytes).map_err(|e| at(&e))?,
-        false => bytes,
-    };
-    Pack::of_bytes(raw).map_err(|e| at(&e))
+/// The object at `path`.
+fn open(path: &Path) -> Result<Arc<Pack>, String> {
+    slean_pack::install::open(path).map_err(|e| e.to_string())
 }
 
 /// The modules of a pack, each with its row, under its package and its name.
@@ -41,14 +36,9 @@ fn modules(pack: &Pack) -> Result<BTreeMap<(String, Name), u32>, String> {
     Ok(rows)
 }
 
-/// Which kinds of sections a pack has, each with its level: a reader that finds none of a kind does without. (The name indexes are made of the
-/// other tables as an object is unpacked, spec 017 FR52, where it says that it has them. So of these nothing else is asked.)
-fn kinds(pack: &Pack) -> BTreeSet<(SectionKind, u8)> {
-    pack.sections.iter().map(|s| (s.kind, s.level)).collect()
-}
-
 /// What the rows of `pack`'s tables say of its modules beside their files, which its readers take from there: a module's row what its parts' heads
-/// say, and each constant's which module and level it's of. An error names the first that says something else.
+/// say, each constant's which module and level it's of, and what an import finds by a name (its modules, constants and functions). An error names the first that says
+/// something else.
 fn rows_say_the_same(pack: &Pack) -> Result<(), String> {
     let parts = adapter::part_infos(pack).map_err(|e| e.to_string())?;
     let mut of: BTreeMap<u32, Vec<&PartInfo>> = BTreeMap::new();
@@ -57,6 +47,7 @@ fn rows_say_the_same(pack: &Pack) -> Result<(), String> {
     }
     let e = |e: slean_pack::raw::Error| e.to_string();
     let (modules, consts) = (pack.modules().map_err(e)?, pack.consts().map_err(e)?);
+    pack.has_each_function_once().map_err(e)?;
     let mut seen = 0;
     for row in 0..modules.len() {
         let is = modules.get(row).map_err(e)?;
@@ -84,6 +75,7 @@ fn rows_say_the_same(pack: &Pack) -> Result<(), String> {
                 "module row {row} is {is:?}, and its parts say {says:?}"
             ));
         }
+        pack.agrees_by_names(row, parts).map_err(e)?;
         for p in data {
             for id in p.consts.0..p.consts.1 {
                 let c = consts.get(id).map_err(e)?;
@@ -106,29 +98,20 @@ fn rows_say_the_same(pack: &Pack) -> Result<(), String> {
     }
 }
 
-/// The files that Lake wrote for the modules of a pack, as it holds them (spec 035 FR23), each under its package and path with the time that
-/// it's known by, if it has one.
-fn lake_files(pack: &Pack) -> Result<BTreeMap<String, Record>, String> {
-    let section = |kind: SectionKind| match pack.sections.iter().any(|s| s.kind == kind) {
-        true => pack
-            .section(kind)
-            .map(|(b, _)| b)
-            .map_err(|e| e.to_string()),
-        false => Ok(&[][..]),
-    };
-    let traces = slean_pack::lake_traces::decode(section(SectionKind::LakeTraces)?);
-    let traces = traces.ok_or("its Lake records don't read")?;
-    let mut files = traces;
-    let ileans = section(SectionKind::Ilean)?;
-    if !ileans.is_empty() {
-        let ileans = slean_pack::ilean::open(ileans).ok_or("its `.ilean` files don't read")?;
-        for key in ileans.keys() {
-            let file = ileans
-                .get(key)
-                .ok_or_else(|| format!("{key} doesn't read"))?;
-            let mtime = Default::default();
-            files.insert(key.to_string(), Record { data: file, mtime });
+/// The files that Lake wrote for the modules of the object `pack`, which is at `at`, as it holds them (spec 035 FR23), each under its package and path with the
+/// time that it's known by, if it has one.
+fn lake_files(pack: &Arc<Pack>, at: &Path) -> Result<BTreeMap<String, Record>, String> {
+    let files = slean_pack::lake_traces::read_pack(at);
+    let mut files = files.ok_or("its Lake records don't read")?;
+    for ((package, name), row) in modules(pack)? {
+        if !slean_pack::ilean::is_of_row(pack, row) {
+            continue;
         }
+        let rel = slean_base::modname::path(Path::new("lib/lean"), &name, Part::Ilean);
+        let key = format!("{package}/{}", rel.display());
+        let data = slean_pack::ilean::of_row(pack, row).ok_or(format!("{key} doesn't read"))?;
+        let mtime = Default::default();
+        files.insert(key, Record { data, mtime });
     }
     Ok(files)
 }
@@ -175,11 +158,6 @@ fn same(a: &Path, b: &Path, libs: &[PathBuf]) -> Result<(usize, u64, usize), Str
         return Err(format!(
             "one is a pack of profile {one}, and the other of {two}"
         ));
-    }
-    if kinds(&one) != kinds(&two) {
-        let (one, two) = (kinds(&one), kinds(&two));
-        let differ: Vec<_> = one.symmetric_difference(&two).collect();
-        return Err(format!("one of them lacks what the other has: {differ:?}"));
     }
     let of = |pack: &Pack, path: &Path| {
         let rows = rows_say_the_same(pack).and_then(|()| modules(pack));
@@ -228,8 +206,9 @@ fn same(a: &Path, b: &Path, libs: &[PathBuf]) -> Result<(usize, u64, usize), Str
             }
         })
         .collect();
-    let of =
-        |pack: &Pack, path: &Path| lake_files(pack).map_err(|e| format!("{}: {e}", path.display()));
+    let of = |pack: &Arc<Pack>, path: &Path| {
+        lake_files(pack, path).map_err(|e| format!("{}: {e}", path.display()))
+    };
     let (lake, others_lake) = (of(&one, a)?, of(&two, b)?);
     differ.extend(
         others(&lake, &others_lake)
@@ -252,7 +231,6 @@ fn same(a: &Path, b: &Path, libs: &[PathBuf]) -> Result<(usize, u64, usize), Str
 #[cfg(test)]
 mod tests {
     use super::*;
-    use slean_pack::cdn::install::with_lake_files;
 
     /// spec 035 FR22: two objects whose rows lie in another order hold the same modules; one that lacks a module, has it for another package,
     /// or has another file of Lake's doesn't hold the same, and says what differs. Official Lean's own files are asked for by themselves.
@@ -269,12 +247,13 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let object = |name: &str, modules: &[(&str, usize)], ilean: &str| {
             let modules = modules.iter().map(|(package, i)| (*package, &packs[*i]));
-            let raw = slean_pack::merge::packages_of(modules).unwrap();
-            let files = [("p/lib/lean/A.trace", "{}"), ("p/lib/lean/A.ilean", ilean)];
+            let files = [
+                ("p/lib/lean/A.trace", "{}"),
+                ("p/lib/lean/Init/Prelude.ilean", ilean),
+            ];
             let files = files.map(|(k, b)| (k.to_string(), b.as_bytes().to_vec()));
-            let raw = Pack::of_bytes(with_lake_files(&raw, files).unwrap()).unwrap();
             let to = dir.join(name);
-            std::fs::write(&to, slean_pack::compact::encode(&raw, 3).unwrap()).unwrap();
+            std::fs::write(&to, slean_pack::cdn::object::make(modules, files).unwrap()).unwrap();
             to
         };
         let a = object("a", &[("p", 0), ("p", 1), ("q", 2)], "{\"version\":4}");
@@ -300,7 +279,7 @@ mod tests {
         let lakes = object("lakes", &[("p", 0), ("p", 1), ("q", 2)], "{\"version\":5}");
         assert_eq!(
             why(&lakes, &[]),
-            "1 difference(s):\n  Lake's file p/lib/lean/A.ilean"
+            "1 difference(s):\n  Lake's file p/lib/lean/Init/Prelude.ilean"
         );
         let said = why(&b, std::slice::from_ref(&dir));
         assert!(
@@ -310,91 +289,58 @@ mod tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    /// spec 035 FR22: an object with one thing changed that its modules' files don't show, its content id right: a section that's missing, a word
-    /// of a module's row, the module or the level of a constant, the time of one of Lake's records. (olean/db, Dec 25: ten such ones were
-    /// taken for the same.)
+    /// spec 035 FR22: an object with one thing changed that its modules' files don't show, everything that it says of itself right: a word
+    /// of a module's row, the module or the level of a constant, the time of one of Lake's records, what kind of file it is. (olean/db, Dec 25: ten such ones were
+    /// taken for the same.) What the one form has no words for is no object at all.
     #[test]
     fn a_forged_object_is_not_the_same() {
-        use slean_pack::format::{CONST_ROW_LEN, MODULE_ROW_LEN};
-        use slean_pack::write::Section;
+        use slean_pack::form::changed::Apart;
+        use slean_pack::form::layout::module;
         let lib = slean_test_env::stock_toolchain().unwrap().join("lib/lean");
-        let packs = ["Init.Prelude", "Init.Coe", "Init.Notation"].map(|name| {
+        let one = |name: &str| {
             let olean = lib.join(format!("{}.olean", name.replace('.', "/")));
-            let (bytes, _) = crate::pack::convert_one(&lib, &olean, false).unwrap();
-            Pack::of_bytes(bytes).unwrap()
-        });
+            crate::pack::convert_one(&lib, &olean, false).unwrap().0
+        };
+        let packs = ["Init.Prelude", "Init.Coe", "Init.Notation"];
+        let packs = packs.map(|name| Pack::of_bytes(one(name)).unwrap());
         let modules = [("p", &packs[0]), ("p", &packs[1]), ("q", &packs[2])];
-        let whole = slean_pack::merge::packages_of(modules).unwrap();
-        let files = [
-            ("p/lib/lean/A.trace", "{}"),
-            ("p/lib/lean/A.ilean", "{\"version\":4}"),
-        ];
-        let files = files.map(|(k, b)| (k.to_string(), b.as_bytes().to_vec()));
-        let whole = Pack::of_bytes(with_lake_files(&whole, files).unwrap()).unwrap();
+        let whole = Apart::of(&slean_pack::merge::packages_of(modules).unwrap()).unwrap();
         let dir = std::env::temp_dir().join(format!("slean-cdn-forged-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let sections = |pack: &Pack| -> Vec<Section> {
-            let of = |s: &slean_pack::raw::SectionEntry| Section {
-                kind: s.kind,
-                level: s.level,
-                rows: s.rows,
-                bytes: pack.bytes()[s.range.clone()].to_vec(),
-            };
-            pack.sections.iter().map(of).collect()
-        };
-        let object = |name: &str, change: &dyn Fn(&mut Vec<Section>)| {
-            let mut sections = sections(&whole);
-            change(&mut sections);
-            let profile = whole.profile ^ u8::from(name == "profile") * 2;
-            let (raw, _) = slean_pack::write::bytes_as(profile, &whole.toolchain, &sections);
-            let to = dir.join(name);
-            std::fs::write(&to, raw).unwrap();
+        let object = |of: &Apart, mtime: (i64, u32)| {
+            let to = dir.join("forged");
+            std::fs::write(&to, of.file()).unwrap();
+            let data = b"{}".to_vec();
+            let record = ("p/lib/lean/A.trace".to_string(), Record { data, mtime });
+            slean_pack::lake_traces::fill_pack(&to, &[record].into()).unwrap();
             to
         };
-        // (each forged one lies there raw, as it is once it's installed)
-        let table = |kind: SectionKind, len: usize, at: usize| {
-            move |sections: &mut Vec<Section>| {
-                let s = sections.iter_mut().find(|s| s.kind == kind).unwrap();
-                let last = s.bytes.len() - len;
-                s.bytes[last + at] ^= 1;
-            }
-        };
-        let a = object("a", &|_| {});
-        assert_eq!(same(&a, &object("again", &|_| {}), &[]).unwrap().0, 3);
+        let a = dir.join("a");
+        std::fs::rename(object(&whole, (0, 0)), &a).unwrap();
+        assert_eq!(same(&a, &object(&whole, (0, 0)), &[]).unwrap().0, 3);
         let why = |b: &Path| same(&a, b, &[]).unwrap_err();
-        let said = why(&object("profile", &|_| {}));
-        assert!(said.starts_with("one is a pack of profile "), "{said}");
-        for kind in [SectionKind::Index, SectionKind::IrIndex] {
-            let said = why(&object("fewer", &|s| s.retain(|s| s.kind != kind)));
-            assert!(said.starts_with("one of them lacks "), "{kind:?}: {said}");
+        // Each number of the last module's row but its name and its package's, which are another module's then: one less, so that it's a row that there is.
+        let mut seen = 0;
+        for word in (1..module::SUMS_AT / 4).filter(|w| *w != module::PACKAGE) {
+            let mut forged = whole.clone();
+            let its = forged.word_of_module(2, word).unwrap();
+            let was = u32::from_le_bytes(its.try_into().unwrap());
+            if was == NONE {
+                continue; // nobody's, and it stays that
+            }
+            its.copy_from_slice(&was.checked_sub(1).unwrap_or(1).to_le_bytes());
+            let said = same(&a, &object(&forged, (0, 0)), &[]);
+            let said = said.expect_err(&format!("word {word}"));
+            assert!(!said.contains("Lake's file"), "word {word}: {said}");
+            seen += 1;
         }
-        // Each word of the last module's row but its name and its package's, which are another module's then.
-        for at in (4..MODULE_ROW_LEN - 4).step_by(4) {
-            let said = why(&object(
-                "row",
-                &table(SectionKind::Module, MODULE_ROW_LEN, at),
-            ));
-            assert!(said.contains(": module row 2 is "), "byte {at}: {said}");
-        }
-        // The constant's level is its row's byte 6, and its module the word at 24. (The four bytes after it are nobody's.)
-        for at in [6, 24] {
-            let said = why(&object(
-                "const",
-                &table(SectionKind::Const, CONST_ROW_LEN, at),
-            ));
-            assert!(said.contains(": constant row "), "byte {at}: {said}");
-        }
-        let later = |sections: &mut Vec<Section>| {
-            let s = sections
-                .iter_mut()
-                .find(|s| s.kind == SectionKind::LakeTraces)
-                .unwrap();
-            let mut records = slean_pack::lake_traces::decode(&s.bytes).unwrap();
-            records.get_mut("p/lib/lean/A.trace").unwrap().mtime = (1, 0);
-            s.bytes = slean_pack::lake_traces::encode(&records);
-        };
-        let said = why(&object("later", &later));
+        assert!(seen >= 10, "{seen}");
+        let said = why(&object(&whole, (1, 0)));
         assert_eq!(said, "1 difference(s):\n  Lake's file p/lib/lean/A.trace");
+        let own = dir.join("own");
+        std::fs::write(&own, one("Init.Coe")).unwrap();
+        let said = why(&own);
+        assert!(said.starts_with("one is a pack of profile "), "{said}");
         let _ = std::fs::remove_dir_all(dir);
     }
 }

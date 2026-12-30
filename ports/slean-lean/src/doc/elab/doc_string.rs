@@ -15,6 +15,7 @@
 
 use crate::core::rt::message as msg;
 use crate::core::rt::monad_env::eval_const;
+use crate::elab::port_util::arg;
 use crate::m;
 use lean_obj::closure::Closure;
 use lean_obj::except::try_catch;
@@ -1163,13 +1164,8 @@ pub fn is_kind(stx: &Syntax, k: &'static LeanLazy<Name>) -> bool {
     slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), k.get())
 }
 
-/// `stx[i]`.
-pub fn arg(stx: &Syntax, i: usize) -> Syntax {
-    slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::small(i))
-}
-
 /// `stx[i].getArgs`: a `$xs*` splice's `TSyntaxArray`.
-fn arg_args(stx: &Syntax, i: usize) -> LArray<TSyntax> {
+fn arg_args(stx: &Syntax, i: u64) -> LArray<TSyntax> {
     ::lean_obj::retype(slean_init::core_data::init::prelude::syntax_get_args(&arg(
         stx, i,
     )))

@@ -343,35 +343,35 @@ pub fn mk_app_b(f: Expr, a: Expr, b: Expr) -> Expr {
 pub fn mk_app2(f: Expr, a: Expr, b: Expr) -> Expr {
     mk_app_b(f, a, b)
 }
-fn apps(f: Expr, args: Vec<Expr>) -> Expr {
+fn apps<const N: usize>(f: Expr, args: [Expr; N]) -> Expr {
     args.into_iter().fold(f, Expr::app)
 }
 /// `mkApp3`.
 #[lean_obj::lean_export("Lean.mkApp3")]
 pub fn mk_app3(f: Expr, a: Expr, b: Expr, c: Expr) -> Expr {
-    apps(f, vec![a, b, c])
+    apps(f, [a, b, c])
 }
 /// `mkApp4`.
 #[lean_obj::lean_export("Lean.mkApp4")]
 pub fn mk_app4(f: Expr, a: Expr, b: Expr, c: Expr, d: Expr) -> Expr {
-    apps(f, vec![a, b, c, d])
+    apps(f, [a, b, c, d])
 }
 /// `mkApp5`.
 #[lean_obj::lean_export("Lean.mkApp5")]
 pub fn mk_app5(f: Expr, a: Expr, b: Expr, c: Expr, d: Expr, e: Expr) -> Expr {
-    apps(f, vec![a, b, c, d, e])
+    apps(f, [a, b, c, d, e])
 }
 /// `mkApp6`.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("Lean.mkApp6")]
 pub fn mk_app6(f: Expr, a: Expr, b: Expr, c: Expr, d: Expr, e1: Expr, e2: Expr) -> Expr {
-    apps(f, vec![a, b, c, d, e1, e2])
+    apps(f, [a, b, c, d, e1, e2])
 }
 /// `mkApp7`.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("Lean.mkApp7")]
 pub fn mk_app7(f: Expr, a: Expr, b: Expr, c: Expr, d: Expr, e1: Expr, e2: Expr, e3: Expr) -> Expr {
-    apps(f, vec![a, b, c, d, e1, e2, e3])
+    apps(f, [a, b, c, d, e1, e2, e3])
 }
 /// `mkApp8`.
 #[allow(clippy::too_many_arguments)]
@@ -387,7 +387,7 @@ pub fn mk_app8(
     e3: Expr,
     e4: Expr,
 ) -> Expr {
-    apps(f, vec![a, b, c, d, e1, e2, e3, e4])
+    apps(f, [a, b, c, d, e1, e2, e3, e4])
 }
 /// `mkApp9`.
 #[allow(clippy::too_many_arguments)]
@@ -404,7 +404,7 @@ pub fn mk_app9(
     e4: Expr,
     e5: Expr,
 ) -> Expr {
-    apps(f, vec![a, b, c, d, e1, e2, e3, e4, e5])
+    apps(f, [a, b, c, d, e1, e2, e3, e4, e5])
 }
 /// `mkApp10`.
 #[allow(clippy::too_many_arguments)]
@@ -422,7 +422,7 @@ pub fn mk_app10(
     e5: Expr,
     e6: Expr,
 ) -> Expr {
-    apps(f, vec![a, b, c, d, e1, e2, e3, e4, e5, e6])
+    apps(f, [a, b, c, d, e1, e2, e3, e4, e5, e6])
 }
 /// `mkLit l`.
 #[lean_obj::lean_export("Lean.mkLit")]
@@ -444,7 +444,7 @@ pub fn mk_inst_of_nat_nat(n: Expr) -> Expr {
 pub fn mk_nat_lit_core(n: Expr) -> Expr {
     let of_nat = closed::C_OF_NAT_OF_NAT_0.get().clone();
     let inst = mk_inst_of_nat_nat(n.clone());
-    apps(of_nat, vec![closed::C_NAT.get().clone(), n, inst])
+    apps(of_nat, [closed::C_NAT.get().clone(), n, inst])
 }
 /// `mkNatLit n`.
 #[lean_obj::lean_export("Lean.mkNatLit")]

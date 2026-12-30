@@ -618,30 +618,22 @@ pub fn init_fn() -> Result<Obj, lean_types::init::system::io_error::Error> {
         decl_map_ext_lam_2().into_obj(),
         decl_map_ext_lam_4().into_obj(),
     );
+    let empty = PersistentHashMap::<Name, Decl>::empty().into_obj();
     let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Decl, Obj>(
         LEAN_IR_DECL_MAP_EXT.get().clone(),
         decl_map_ext_lam_4().into_obj(),
-        decl_map_ext_lam_3().into_obj(),
+        // `fun _ => {}`
+        lean_obj::closure::Closure::always(empty.clone(), 1).into_obj(),
         decl_map_ext_lam_1().into_obj(),
         LOption::some(decl_map_ext_lam_0().into_obj()),
         AsyncMode::sync(),
         LOption::some(replay.into_obj()),
     );
-    let empty = PersistentHashMap::<Name, Decl>::empty().into_obj();
     crate::env::env_extension::register_simple_persistent_env_extension(
         &crate::compiler_ir::shared(Inhabited::mk(empty)),
         crate::compiler_ir::shared(crate::compiler_ir::recast(descr)),
     )
     .map(lean_obj::Value::into_obj)
-}
-
-/// `initFn`'s `addImportedFn := fun _ => {}`.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.initFn._lam_3._@.Lean.Compiler.IR.CompilerM.3612076334._hygCtx._hyg.2",
-    boxed
-)]
-pub fn init_fn_lam_3(_imported: &Obj) -> Obj {
-    PersistentHashMap::<Name, Decl>::empty().into_obj()
 }
 
 /// `initFn`'s `addEntryFn := fun s d => s.insert d.name d` (the replay's add too).
@@ -747,7 +739,6 @@ lean_obj::import! {
     pap fn decl_map_ext_lam_0() -> Closure = "l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_initFn___lam__0_00___x40_Lean_Compiler_IR_CompilerM_3612076334____hygCtx___hyg_2____boxed" / 3;
     pap fn decl_map_ext_lam_1() -> Closure = "l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_initFn___lam__1_00___x40_Lean_Compiler_IR_CompilerM_3612076334____hygCtx___hyg_2_" / 1;
     pap fn decl_map_ext_lam_2() -> Closure = "l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_initFn___lam__2_00___x40_Lean_Compiler_IR_CompilerM_3612076334____hygCtx___hyg_2____boxed" / 2;
-    pap fn decl_map_ext_lam_3() -> Closure = "l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_initFn___lam__3_00___x40_Lean_Compiler_IR_CompilerM_3612076334____hygCtx___hyg_2____boxed" / 1;
     pap fn decl_map_ext_lam_4() -> Closure = "l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_initFn___lam__4_00___x40_Lean_Compiler_IR_CompilerM_3612076334____hygCtx___hyg_2_" / 2;
 }
 

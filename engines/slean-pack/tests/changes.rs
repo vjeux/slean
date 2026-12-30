@@ -383,6 +383,41 @@ fn said(files: &Files, view: View) -> BTreeMap<(String, String), Vec<u64>> {
     all
 }
 
+/// spec 043 FR34: each table that official Lean registers itself is in one of the three lists, and these have no other but Lake's. (Of one that's in none nobody knows how it's read, and
+/// then no module above an edit is left as it is, whatever its run asked: so it was on lean-4.33.1 and lean-4.34.1 on Dec 30, 2026, whose Lean calls a table otherwise than 4.36.0's.)
+#[test]
+fn every_table_of_lean_s_is_in_a_list() {
+    let dir = std::env::temp_dir().join(format!("slean-pack-tables-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let text = "import Lean\nopen Lean\nrun_meta for e in ← persistentEnvExtensionsRef.get do IO.println s!\"table {e.name}\"\n";
+    std::fs::write(dir.join("M.lean"), text).unwrap();
+    let out = std::process::Command::new(sysroot().join("bin").join("lean"))
+        .current_dir(&dir)
+        .env("LEAN_SYSROOT", sysroot())
+        .arg("M.lean")
+        .output()
+        .unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+    let said = String::from_utf8(out.stdout).unwrap();
+    let there: BTreeSet<&str> = said
+        .lines()
+        .filter_map(|l| l.strip_prefix("table "))
+        .collect();
+    assert!(there.len() > 100, "{said}");
+    let by_name = changes::BY_NAME.iter().map(|(name, ..)| name.text());
+    let others = changes::ITS_OWN.iter().chain(changes::UNNOTED);
+    let known: BTreeSet<&str> = by_name.chain(others.map(|t| t.text())).collect();
+    let unknown: Vec<_> = there.difference(&known).copied().collect();
+    let gone = known.difference(&there).copied();
+    let gone: Vec<_> = gone.filter(|t| !t.starts_with("Lake.")).collect();
+    assert_eq!(unknown, Vec::<&str>::new(), "tables of Lean's in no list");
+    assert_eq!(
+        gone,
+        Vec::<&str>::new(),
+        "in a list, and no table of Lean's"
+    );
+}
+
 /// Whether the comparison says that the table is read by a name.
 fn is_by_name(table: &str) -> bool {
     let mut all = changes::BY_NAME.iter().map(|t| t.0);
@@ -570,6 +605,71 @@ fn an_edit_is_told_by_the_names_that_it_changes() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 017 FR50: what stands in Lake's traces for one of a module's official files is another number exactly if that file says something else, or one of those that
+/// everybody sees who sees it: by the files of official Lean, each edit's beside those before it. So an edit within a proof leaves what everybody sees as it was.
+#[test]
+fn what_stands_for_a_file_changes_with_what_it_says() {
+    use slean_base::part::Part;
+    let dir = std::env::temp_dir().join(format!("slean-sums-{}", std::process::id()));
+    // What each file says, together with those that whoever sees it sees, by a reader of its own.
+    let says = |files: &Files| -> Vec<(Part, u64)> {
+        let mut own = Vec::new();
+        for img in files.images() {
+            let mut seen = HashMap::new();
+            for part in img.parts() {
+                let which = Part::split(part.path().to_str().unwrap()).unwrap().1;
+                own.push((which, content(img, part.root(), &mut seen)));
+            }
+        }
+        let shown = [
+            Part::Olean,
+            Part::IrSig,
+            Part::Ir,
+            Part::Server,
+            Part::Private,
+        ];
+        let mut all = DefaultHasher::new();
+        let mut said = Vec::new();
+        for which in shown {
+            if let Some((_, h)) = own.iter().find(|(part, _)| *part == which) {
+                h.hash(&mut all);
+                said.push((which, all.finish()));
+            }
+        }
+        said
+    };
+    let sums = |files: &Files| adapter::part_hashes(&files.pack(&dir).unwrap()).unwrap();
+    for module in [true, false] {
+        let its =
+            |i: usize, body: &str| build(&dir.join(format!("{module}-{i}")), &text(module, body));
+        let old = its(EDITS.len(), MODULE);
+        let (was, summed) = (says(&old), sums(&old));
+        assert_eq!(was.len(), if module { 5 } else { 1 });
+        let left = std::sync::Mutex::new(BTreeMap::<String, usize>::new());
+        each(EDITS, |i, (from, to, _)| {
+            let new = match from.is_empty() {
+                true => format!("{MODULE}{to}"),
+                false => MODULE.replacen(from, to, 1),
+            };
+            let new = its(i, &new);
+            let (is, sums) = (says(&new), sums(&new));
+            for (((part, was), (_, is)), (which, sum)) in was.iter().zip(&is).zip(&sums) {
+                assert_eq!(part, which);
+                let (_, before) = summed.iter().find(|(p, _)| p == part).unwrap();
+                assert_eq!(was == is, before == sum, "{from:?} -> {to:?}: {part:?}");
+                if was == is {
+                    *left.lock().unwrap().entry(format!("{part:?}")).or_default() += 1;
+                }
+            }
+            assert_eq!(sums.len(), summed.len());
+        });
+        // (comments and edits within a proof; one outside of the module system says all of it to everybody)
+        let left = left.into_inner().unwrap();
+        assert!(left["Olean"] >= if module { 8 } else { 1 }, "{left:?}");
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// spec 043 FR34: another entry in a table that's in none of the lists of Lean's own, so a program's, is told by the table alone: whoever is given something of it
 /// says so.
 #[test]
@@ -617,9 +717,9 @@ fn a_package_s_functions_are_known_as_its_own() {
         let beside = changes::functions_beside(&package).unwrap();
         let calls = slean_pack::calls::calls_in(&its).unwrap();
         let with_code: BTreeSet<u64> = calls.into_iter().map(|(_, by)| by).collect();
-        let is_constant = |f: &u64| constants.consts(*f).next().is_some();
-        let is_its =
-            |f: &u64| is_constant(f) || functions.decls(*f).next().is_some() || beside.contains(f);
+        let is_constant = |f: &u64| constants.has(*f).unwrap();
+        let is_function = |f: &u64| functions.has(*f).unwrap();
+        let is_its = |f: &u64| is_constant(f) || is_function(f) || beside.contains(f);
         assert!(with_code.iter().all(is_its), "module {module}");
         assert!(with_code.iter().any(is_constant) && !with_code.iter().all(is_constant));
         assert_eq!(beside.is_empty(), module);
@@ -725,7 +825,7 @@ fn a_changed_value_is_seen_wherever_it_is() {
             };
             let places = values(img);
             let mut random = Random::new(thread as u64);
-            for _ in 0..25 {
+            for _ in 0..40 {
                 let &(part, place, add) = random.pick(&places);
                 let changed = |(i, p): (usize, &Part)| {
                     let mut bytes = p.bytes().to_vec();

@@ -215,8 +215,11 @@ const QUESTIONS: &[Question] = &[
     Question {
         name: "whole-file",
         asks: "is this file written whole?",
-        owner: &["engines/slean-base/src/replace.rs"],
-        words: &[In("std::fs::rename")],
+        owner: &[
+            "engines/slean-base/src/replace.rs",
+            "engines/slean-os/src/files.rs",
+        ],
+        words: &[In("std::fs::rename"), In("slean_os::files::rename")],
     },
     Question {
         name: "content-hash",
@@ -279,13 +282,16 @@ const QUESTIONS: &[Question] = &[
     Question {
         name: "process",
         asks: "who starts a process?",
-        owner: &[],
+        // (what the system has for it where this process's limit isn't the one that a program is to have: spec 031 FR149)
+        owner: &["engines/slean-os/src/start.rs"],
         words: &[
             In("std::process::Command::new"),
             In("libc::fork"),
             In("libc::posix_spawn"),
             In("libc::execve"),
             In("libc::execvp"),
+            In("libc::execvpe"),
+            In("libc::clone"),
             In("nix::unistd::fork"),
             In("nix::unistd::execve"),
         ],
@@ -2702,10 +2708,6 @@ mod tests {
             (
                 "engines/slean-kernel/src/nbe/value.rs",
                 "a hash of two words",
-            ),
-            (
-                "engines/slean-rt-core/src/io.rs",
-                "a file's name, by the clock",
             ),
             (
                 "ports/slean-init/tests/core_data.rs",

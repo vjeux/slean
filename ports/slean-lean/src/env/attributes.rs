@@ -4,8 +4,9 @@
 //! Registration, the attribute table and `add`/`erase` stay Lean's.
 
 use crate::env::environment::{
-    get_module_entries, get_module_idx_for_q, module_entries_for_names, persistent_get_state,
+    get_module_entries, get_module_idx_for_q, imported_module_entries, persistent_get_state,
 };
+use crate::env::pack_read::{built, has_name, module_pair};
 use crate::env::parallel_import::{Step, note_step};
 use lean_obj::{LArray, Obj, Value};
 use lean_types::Prod;
@@ -21,40 +22,10 @@ use lean_types::prelude::*;
 use slean_base::names::NameLit;
 use slean_rt::containers::name::quick_cmp;
 use slean_rt::containers::{TreeMapExt, TreeSetExt};
-use std::cmp::Ordering;
 
 type LOption<T> = lean_types::Option<T>;
 type Ext = PersistentEnvExtension<Obj, Obj, Obj>;
 
-/// `Array.binSearch as k lt` over `as` sorted by `lt` on the key `key(a)`: Lean's index sequence
-/// (`binSearchAux`), the element neither less nor greater than `k`.
-fn bin_search<'a>(as_: &'a LArray<Obj>, k: &Name, key: impl Fn(&Obj) -> &Name) -> Option<&'a Obj> {
-    let n = as_.len();
-    if n == 0 {
-        return None;
-    }
-    let (mut lo, mut hi) = (0usize, n - 1);
-    loop {
-        let m = (lo + hi) / 2;
-        let a = as_.get(m)?;
-        match quick_cmp(key(a), k) {
-            Ordering::Less => {
-                if m + 1 <= hi {
-                    lo = m + 1;
-                } else {
-                    return None;
-                }
-            }
-            Ordering::Greater => {
-                if m == 0 || m - 1 < lo {
-                    return None;
-                }
-                hi = m - 1;
-            }
-            Ordering::Equal => return Some(a),
-        }
-    }
-}
 fn ext_obj<T: Value>(e: &T) -> &Ext {
     Ext::cast_ref(e.as_obj())
 }
@@ -77,7 +48,7 @@ fn prod_fst(o: &Obj) -> &Name {
     Prod::<Name, Obj>::cast_ref(o).fst()
 }
 
-/// Module `m`'s exported entries of `ext` for a lookup (a frame records only the file's own entries).
+/// Module `m`'s exported entries of `ext` as imported, for a lookup of one name (a frame records only the file's own entries): those that wait do so still (spec 017 FR59).
 fn module_entries_at(
     inst: Inhabited<Obj>,
     ext: &Ext,
@@ -85,7 +56,7 @@ fn module_entries_at(
     m: &lean_types::Nat,
 ) -> LArray<Obj> {
     slean_record::unrecorded(|| {
-        module_entries_for_names(
+        imported_module_entries(
             inst,
             ext,
             env,
@@ -102,10 +73,7 @@ pub fn has_tag(attr: &TagAttribute, env: LeanEnvironment, decl: Name) -> bool {
     let ext = ext_obj(attr.ext());
     let inst = || Inhabited::mk(TreeSet::<Name>::empty().into_obj());
     match get_module_idx_for_q(env, decl).get() {
-        Some(m) => {
-            let es = module_entries_at(inst(), ext, env, m);
-            bin_search(&es, decl, |o| Name::cast_ref(o)).is_some()
-        }
+        Some(m) => has_name(&module_entries_at(inst(), ext, env, m), decl),
         None => {
             // spec 031 FR99: a read of the key `decl` only (whether the local state holds it), as
             // `TagDeclarationExtension.isTagged` records its reads (slean-env's env_extension).
@@ -176,11 +144,13 @@ fn param_in(
     m: &lean_types::Nat,
     decl: &Name,
 ) -> Option<Obj> {
-    let es = module_entries_at(param_state_inst(), ext, env, m);
-    let found = match preserve_order {
-        true => es.iter().find(|o| prod_fst(o) == decl),
-        false => bin_search(&es, decl, prod_fst),
-    };
+    let entries = module_entries_at(param_state_inst(), ext, env, m);
+    if !preserve_order {
+        return module_pair(entries, decl);
+    }
+    // (in the order in which the file has them, so all are looked through)
+    let entries = built(entries);
+    let found = entries.iter().find(|o| prod_fst(o) == decl);
     found.map(|o| Prod::<Name, Obj>::cast_ref(o).snd().clone())
 }
 /// Whether the imported module `m` gives `decl` the attribute. (That's a question for the name, as for any other entry: spec 043 FR34.)
@@ -265,10 +235,7 @@ pub fn get_value(
     let ext = ext_obj(attr.ext());
     let state_inst = || Inhabited::mk(TreeMap::<Name, Obj>::empty().into_obj());
     LOption::from_option(match get_module_idx_for_q(env, decl).get() {
-        Some(m) => {
-            let es = module_entries_at(state_inst(), ext, env, m);
-            bin_search(&es, decl, prod_fst).map(|o| Prod::<Name, Obj>::cast_ref(o).snd().clone())
-        }
+        Some(m) => module_pair(module_entries_at(state_inst(), ext, env, m), decl),
         None => {
             // spec 031 FR99: a read of the key `decl` only, as `TagAttribute.hasTag` records it.
             read_of(ext, env, decl);
@@ -1089,13 +1056,6 @@ pub fn rta_erase_lam(
     throw_cannot_be_erased(m, &Name::from_obj(name))
 }
 
-/// `registerTagAttribute`'s `addImportedFn` (`_lam_5`, given `{}`; an `ImportM` action returning
-/// its `EST.Out` cell): `fun _ _ => pure {}`.
-#[lean_obj::lean_export("Lean.registerTagAttribute._lam_5", world, boxed)]
-pub fn rta_add_imported_lam(empty: Obj, _as: &Obj, _ctx: &Obj) -> Obj {
-    lean_obj::closure::est_out(Ok(empty))
-}
-
 /// `registerTagAttribute`'s `mkInitial` (`_lam_6`, given `{}`; an `IO` action returning its
 /// `EST.Out` cell): `pure {}`.
 #[lean_obj::lean_export("Lean.registerTagAttribute._lam_6", world, boxed)]
@@ -1168,8 +1128,6 @@ lean_obj::import! {
         "l_Lean_registerTagAttribute___lam__3" / 2;
     pap fn rta_erase_lam_pap(name: Obj) -> lean_obj::closure::Closure =
         "l_Lean_registerTagAttribute___lam__4___boxed" / 5;
-    pap fn rta_add_imported_lam_pap(empty: Obj) -> lean_obj::closure::Closure =
-        "l_Lean_registerTagAttribute___lam__5___boxed" / 4;
     pap fn rta_mk_initial_lam_pap(empty: Obj) -> lean_obj::closure::Closure =
         "l_Lean_registerTagAttribute___lam__6___boxed" / 2;
     pap fn rta_add_lam_pap(validate: Obj, ext: Obj, name: Obj) -> lean_obj::closure::Closure =
@@ -1200,7 +1158,7 @@ pub fn register_tag_attribute(
     let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
         r#ref.clone(),
         rta_mk_initial_lam_pap(empty()).into_obj(),
-        rta_add_imported_lam_pap(empty()).into_obj(),
+        crate::env::env_extension::imports_as(empty()).into_obj(),
         rta_name_set_insert_pap().into_obj(),
         rta_export_entries_lam_pap().into_obj(),
         rta_stats_lam_pap().into_obj(),
@@ -1333,13 +1291,6 @@ pub fn rpae_mk_initial_lam(s: Obj) -> Obj {
     lean_obj::closure::est_out(Ok(s))
 }
 
-/// `registerParametricAttributeExt`'s `addImportedFn` (`_lam_5`, given `([], {})`; an `ImportM`
-/// action returning its `EST.Out` cell).
-#[lean_obj::lean_export("Lean.registerParametricAttributeExt._redArg._lam_5", world, boxed)]
-pub fn rpae_add_imported_lam(s: Obj, _as: &Obj, _ctx: &Obj) -> Obj {
-    lean_obj::closure::est_out(Ok(s))
-}
-
 lean_obj::import! {
     pap fn rpae_add_entry_lam_pap() -> lean_obj::closure::Closure =
         "l_Lean_registerParametricAttributeExt___redArg___lam__0" / 2;
@@ -1351,8 +1302,6 @@ lean_obj::import! {
         "l_Lean_registerParametricAttributeExt___redArg___lam__3___boxed" / 1;
     pap fn rpae_mk_initial_lam_pap(s: Obj) -> lean_obj::closure::Closure =
         "l_Lean_registerParametricAttributeExt___redArg___lam__4___boxed" / 2;
-    pap fn rpae_add_imported_lam_pap(s: Obj) -> lean_obj::closure::Closure =
-        "l_Lean_registerParametricAttributeExt___redArg___lam__5___boxed" / 4;
 }
 
 /// `registerParametricAttributeExt ref preserveOrder filterExport`.
@@ -1369,7 +1318,7 @@ pub fn register_parametric_attribute_ext(
     let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
         r#ref,
         rpae_mk_initial_lam_pap(empty()).into_obj(),
-        rpae_add_imported_lam_pap(empty()).into_obj(),
+        crate::env::env_extension::imports_as(empty()).into_obj(),
         rpae_add_entry_lam_pap().into_obj(),
         rpae_export_entries_lam_pap(filter_export, Obj::boxed(preserve_order as usize)).into_obj(),
         rpae_stats_lam_pap().into_obj(),
@@ -1618,13 +1567,6 @@ pub fn rea_add_entry_lam(s: Obj, p: Obj) -> Obj {
         .into_obj()
 }
 
-/// `registerEnumAttributes`'s `addImportedFn` (`_lam_6`, given `{}`; an `ImportM` action
-/// returning its `EST.Out` cell).
-#[lean_obj::lean_export("Lean.registerEnumAttributes._redArg._lam_6", world, boxed)]
-pub fn rea_add_imported_lam(empty: Obj, _as: &Obj, _ctx: &Obj) -> Obj {
-    lean_obj::closure::est_out(Ok(empty))
-}
-
 /// An enumeration attribute's `erase` (`spec_2`'s `_lam_0`, given its name).
 #[lean_obj::lean_export(
     "List.mapTR.loop._at_.Lean.registerEnumAttributes.spec_2._redArg._lam_0",
@@ -1703,8 +1645,6 @@ lean_obj::import! {
         "l_Lean_registerEnumAttributes___redArg___lam__3___boxed" / 2;
     pap fn rea_add_entry_lam_pap() -> lean_obj::closure::Closure =
         "l_Lean_registerEnumAttributes___redArg___lam__4" / 2;
-    pap fn rea_add_imported_lam_pap(empty: Obj) -> lean_obj::closure::Closure =
-        "l_Lean_registerEnumAttributes___redArg___lam__6___boxed" / 4;
     pap fn rea_erase_lam_pap(name: Obj) -> lean_obj::closure::Closure =
         "l_List_mapTR_loop___at___00Lean_registerEnumAttributes_spec__2___redArg___lam__0___boxed" / 5;
     pap fn rea_add_lam_pap(validate: Obj, val: Obj, ext: Obj, name: Obj) -> lean_obj::closure::Closure =
@@ -1734,7 +1674,7 @@ pub fn register_enum_attributes(
     let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
         r#ref.clone(),
         rta_mk_initial_lam_pap(empty()).into_obj(),
-        rea_add_imported_lam_pap(empty()).into_obj(),
+        crate::env::env_extension::imports_as(empty()).into_obj(),
         rea_add_entry_lam_pap().into_obj(),
         rea_export_entries_lam_pap().into_obj(),
         rea_stats_lam_pap().into_obj(),
@@ -1929,18 +1869,13 @@ pub fn register_attribute_of_builder(
 /// `Attribute.Builtin.getId?`.
 pub mod rest_entries {
     use super::*;
+    use crate::core::rt::message::cat as comp;
     use lean_types::init::data::format::basic::Format;
     use lean_types::lean::message::MessageData;
 
     fn s(t: &str) -> MessageData {
         crate::data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(t))
     }
-    fn comp(parts: Vec<MessageData>) -> MessageData {
-        let mut it = parts.into_iter();
-        let first = it.next().expect("a message part");
-        it.fold(first, MessageData::compose)
-    }
-
     /// `throwAttrMustBeGlobal name kind`.
     pub fn throw_attr_must_be_global(
         monad: lean_types::init::prelude::Monad<Obj>,

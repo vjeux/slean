@@ -55,6 +55,8 @@ pub struct Env<'d> {
     names: OnceLock<Option<Names>>,
     /// What [`Env::builtins`] found.
     builtins: OnceLock<Option<Builtins>>,
+    /// What [`Env::checked`] keeps.
+    checked: OnceLock<Builtins>,
 }
 
 /// The largest name id the dense index covers (larger and local ids use the map).
@@ -157,10 +159,21 @@ impl<'d> Env<'d> {
         })
     }
 
+    /// The built-ins that are Lean's by more than their shapes, as an export's check takes them (spec 014 FR63, FR64), if somebody has found them.
+    pub(crate) fn checked(&self) -> Option<Builtins> {
+        self.checked.get().copied()
+    }
+
+    /// `find` finds those: once, for whoever asks, who waits for it meanwhile.
+    pub(crate) fn checks(&self, find: impl FnOnce() -> Builtins) {
+        self.checked.get_or_init(find);
+    }
+
     /// Another constant of a name than before, or one more: what was found of all is asked again.
     fn changes(&mut self) {
         self.own = OnceLock::new();
         self.builtins = OnceLock::new();
+        self.checked = OnceLock::new();
     }
 
     /// Records slot `s` for name `n`; false if the name is taken.

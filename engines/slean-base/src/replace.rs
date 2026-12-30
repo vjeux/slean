@@ -72,19 +72,16 @@ pub fn is_beside(part: &Path, path: &Path) -> bool {
 }
 
 /// Puts at `path` what was made whole under another name on the same file system: a file or a link in place of the one
-/// there, or a directory where there's none, or an empty one.
+/// there, one that nobody may write to ([`is_not_written_any_more`]) as any other, or a directory where there's none, or an empty one.
 pub fn place(made: &Path, path: &Path) -> io::Result<()> {
-    // (Windows leaves one there that nobody may write, as what comes from Lake's cache is, where the others replace it)
-    #[cfg(windows)]
-    if let Ok(there) = std::fs::symlink_metadata(path)
-        && there.is_file()
-        && there.permissions().readonly()
-    {
-        let mut may = there.permissions();
-        may.set_readonly(false);
-        std::fs::set_permissions(path, may)?;
-    }
-    std::fs::rename(made, path)
+    slean_os::files::rename(made, path)
+}
+
+/// Nobody writes to the file at `path` any more, whichever of its names they have. (It can be removed as any other, and replaced: [`place`].)
+pub fn is_not_written_any_more(path: &Path) -> io::Result<()> {
+    let mut may = std::fs::metadata(path)?.permissions();
+    may.set_readonly(true);
+    std::fs::set_permissions(path, may)
 }
 
 /// A file in the making, by its name beside the one it's to be: gone with this unless it was put in place.
@@ -166,19 +163,6 @@ impl New {
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => Ok(()),
             linked => linked,
         }
-    }
-
-    /// Puts it in place, with all of it on the disk before, and its name there after: a machine that stops meanwhile
-    /// has the file whole, or the one before.
-    pub fn put_on_disk(self) -> io::Result<()> {
-        self.file.sync_all()?;
-        let dir = self.path().parent().map(Path::to_owned);
-        self.put()?;
-        // (Windows opens no directory as a file)
-        if let Some(dir) = dir.and_then(|d| File::open(d).ok()) {
-            let _ = dir.sync_all();
-        }
-        Ok(())
     }
 }
 
@@ -335,17 +319,38 @@ mod tests {
         std::fs::remove_dir_all(&d).unwrap();
     }
 
-    /// spec 017 FR77: a file that nobody may write is replaced as any other, on every system: what's restored from Lake's cache is one.
+    /// spec 035 FR24: a file that nobody may write to is replaced as any other, by whatever name, and the file itself stays what it is where it has another name; it can be removed, by itself
+    /// and with the directory that it's in; and where what's to take its place isn't there it stays.
     #[test]
-    fn a_file_that_nobody_may_write_is_replaced() {
-        let file = std::env::temp_dir().join(format!("slean-no-writer-{}", std::process::id()));
-        super::replace_file(&file, b"one").unwrap();
-        let mut may = std::fs::metadata(&file).unwrap().permissions();
-        may.set_readonly(true);
-        std::fs::set_permissions(&file, may).unwrap();
-        super::replace_file(&file, b"two").unwrap();
-        assert_eq!(std::fs::read(&file).unwrap(), b"two");
-        std::fs::remove_file(&file).unwrap();
+    fn a_file_that_is_not_written_any_more_is_replaced_and_removed() {
+        let d = std::env::temp_dir().join(format!("slean-kept-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("project")).unwrap();
+        let (cached, linked) = (d.join("cached"), d.join("project/linked"));
+        let read = |path: &std::path::Path| std::fs::read(path).unwrap();
+        std::fs::write(&cached, "one").unwrap();
+        super::is_not_written_any_more(&cached).unwrap();
+        std::fs::hard_link(&cached, &linked).unwrap();
+        // (a superuser may write to any)
+        let is_kept =
+            |path: &std::path::Path| std::fs::metadata(path).unwrap().permissions().readonly();
+        assert!(is_kept(&cached) && is_kept(&linked));
+        assert!(super::place(&d.join("missing"), &linked).is_err());
+        assert_eq!(read(&linked), b"one");
+        super::replace_file(&linked, b"two").unwrap();
+        assert_eq!(
+            (read(&linked), read(&cached)),
+            (b"two".to_vec(), b"one".to_vec())
+        );
+        assert!(is_kept(&cached) && !is_kept(&linked));
+        let names = || std::fs::read_dir(d.join("project")).unwrap().count();
+        assert_eq!(names(), 1, "nothing else is left there");
+        super::is_not_written_any_more(&linked).unwrap();
+        std::fs::remove_file(&linked).unwrap();
+        assert_eq!(names(), 0);
+        std::fs::hard_link(&cached, &linked).unwrap();
+        std::fs::remove_dir_all(&d).unwrap();
+        assert!(!d.exists());
     }
 
     /// spec 031 FR131: a file whose name is as long as a disk takes is replaced, one with letters of several
@@ -454,7 +459,7 @@ mod tests {
         new.write_all(b"tw").unwrap();
         assert_eq!(std::fs::read_to_string(&file).unwrap(), "next");
         new.write_all(b"o").unwrap();
-        new.put_on_disk().unwrap();
+        new.put().unwrap();
         holds("two");
         let mut was = String::new();
         before.read_to_string(&mut was).unwrap();

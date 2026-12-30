@@ -15,7 +15,7 @@
 //!
 //! This is asked for an export's check (`slean-kcheck`, `leanchecker --from-export`): the kernel on `addDecl` trusts the names, as Lean's does.
 //!
-//! An operation that isn't Lean's is not native: its applications unfold as any definition's. A worker keeps the equations' verdicts across sessions.
+//! An operation that isn't Lean's is not native: its applications unfold as any definition's. All of this is asked once for an environment ([`Vk::verify_builtins_first`]).
 
 use slean_base::hash::table::FxHashMap;
 use slean_term::decl::*;
@@ -24,7 +24,7 @@ use slean_term::*;
 use super::Vk;
 use super::value::*;
 use crate::builtins::{Builtins, Held, nat_ops, string_shape};
-use crate::error::{KernelError, Limit, R};
+use crate::error::R;
 
 /// Steps the check of one operation may take.
 const BUDGET: u64 = 1 << 18;
@@ -50,14 +50,6 @@ const BY_EQUATIONS: [usize; 8] = [ADD, SUB, MUL, POW, BEQ, BLE, SHL, SHR];
 
 /// Those that are Lean's by what they're made of.
 const BY_DEFINITION: [usize; 6] = [DIV, MOD, GCD, LAND, LOR, XOR];
-
-/// The verdicts a worker keeps: what they are about (the constants' types and values, by
-/// store id, and which operations are Lean's by their definitions), and the operations found native.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct Verified {
-    key: Vec<u64>,
-    nat_ops: u16,
-}
 
 impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     Vk<'a, OVERLAY, FLAT, L>
@@ -101,14 +93,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             return b;
         }
 
-        let mut key = self.verified_key(found);
-        key.iter_mut().for_each(|k| k.push(b.nat_ops.into()));
-        if let (Some(k), Some(v)) = (&key, &self.verified)
-            && *k == v.key
-        {
-            b.nat_ops = typed & v.nat_ops;
-            return b;
-        }
         self.builtins = Some(b);
         // The checks are the environment's, not the declaration's: their steps count against
         // no budget of its, and an enclosing probe's budget does not stop them.
@@ -124,21 +108,18 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let question = self.question.take();
         let beside = self.beside.take();
         let tables = std::mem::take(&mut self.tables);
+        // And nobody gives one up, or puts it off: they're for all who check in this environment, and few steps ([`BUDGET`]).
+        let (stop, heavy) = (self.limits.stop.take(), self.heavy.take());
         self.budget = u64::MAX;
         self.budget_hit = false;
         self.limit = u32::MAX;
-        let mut settled = true;
         for op in BY_EQUATIONS {
-            if typed & (1 << op) == 0 || !is_defn(found, ops[op]) {
-                continue;
-            }
-            match self.verdict(|k| k.nat_op_holds(op, ops[op])) {
-                Some(true) => {
-                    b.nat_ops |= 1 << op;
-                    self.builtins = Some(b);
-                }
-                Some(false) => {}
-                None => settled = false,
+            if typed & (1 << op) != 0
+                && is_defn(found, ops[op])
+                && self.holds(|k| k.nat_op_holds(op, ops[op]))
+            {
+                b.nat_ops |= 1 << op;
+                self.builtins = Some(b);
             }
         }
         self.budget = budget;
@@ -149,12 +130,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.question = question;
         self.beside = beside;
         self.tables = tables;
-        if settled && let Some(key) = key {
-            self.verified = Some(Verified {
-                key,
-                nat_ops: b.nat_ops,
-            });
-        }
+        (self.limits.stop, self.heavy) = (stop, heavy);
         b
     }
 
@@ -169,18 +145,24 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         |c| own.contains(&c)
     }
 
-    /// Checks the native operations' definitions before the worker's first check, in a session of its
-    /// own (spec 014 FR63, FR85): what it asks, Lean's kernel never does, and asked in the middle of
+    /// Finds which of the environment's built-ins are Lean's before its first check, once for all who check in it (spec 014 FR63), and in a session of its
+    /// own (FR85): what it asks, Lean's kernel never does, and asked in the middle of
     /// a declaration's check it would leave its reductions for that declaration's comparisons.
     pub(super) fn verify_builtins_first(&mut self) {
-        if L::LOADS || self.verified_first {
+        let env = self.env;
+        if L::LOADS || env.checked().is_some() {
             return;
         }
-        self.builtins();
-        // Cut short (its run gave the declaration up, or put it off), it is made before the next one.
-        let put_off = self.heavy_put_off.take().is_some();
-        self.verified_first = !put_off && self.stopped().is_none();
-        self.reset_session();
+        // (a check's own constants come later: what's found is the environment's)
+        debug_assert!(self.own_consts.is_empty(), "a session that begins has none");
+        let mut asked = false;
+        env.checks(|| {
+            asked = true;
+            self.find_builtins()
+        });
+        if asked {
+            self.reset_session();
+        }
     }
 
     /// Tests: makes the operations of the built-ins' types native whatever their definitions.
@@ -190,65 +172,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.builtins = None;
     }
 
-    /// The verdict of one check: whether the operation is Lean's. One that rejects, declines or runs out
-    /// of its steps would again: the operation is not native. `None` when it was cancelled, stopped at
-    /// the process's memory limit or put off for its memory: no verdict, which the next session may
-    /// reach.
-    fn verdict(&mut self, f: impl FnOnce(&mut Self) -> R<bool>) -> Option<bool> {
+    /// Whether an operation is Lean's, by one check. One that rejects, declines or runs out of its steps would again: the operation is not native.
+    fn holds(&mut self, f: impl FnOnce(&mut Self) -> R<bool>) -> bool {
         let eager = self.eager;
         let r = self.probe(BUDGET, f);
         self.eager = eager;
-        match r {
-            Ok(Some(ok)) => Some(ok),
-            Err(e) if matches!(*e, KernelError::Stopped(Limit::Cancelled | Limit::Memory)) => None,
-            Err(_) if self.stopped().is_some() || self.heavy_put_off.is_some() => None,
-            Ok(None) | Err(_) => Some(false),
-        }
-    }
-
-    /// The serial of constant `c`: the loader's ([`crate::EnvLoader::serial`]), none for the
-    /// declaration's own constants; without a loader, 0 for one the environment holds (fixed
-    /// for the worker's life).
-    fn const_serial(&self, c: super::value::BaseNameId) -> Option<u64> {
-        let raw = c.get();
-        if L::LOADS {
-            // The loader answers for the environment's constants too: it may hold one of the
-            // file's own for a check.
-            if self.own_consts.contains_key(&raw) {
-                return None;
-            }
-            return self.loading.and_then(|l| l.loader().serial(raw));
-        }
-        self.env.get(raw).map(|_| 0)
-    }
-
-    /// The store ids of the types and values of `found`'s constants and their serials (the same
-    /// constant means the same dependencies), in name order; `None` when one is a session's own term or the declaration's own constant,
-    /// which the next session does not hold.
-    fn verified_key(&self, found: &FxHashMap<NameId, ConstantInfo>) -> Option<Vec<u64>> {
-        let mut cs: Vec<(&NameId, &ConstantInfo)> = found.iter().collect();
-        // (one list for one set of constants; no more is asked of it)
-        // order: a map's keys
-        cs.sort_by_key(|(n, _)| n.any_order());
-        let mut key = Vec::with_capacity(4 * cs.len());
-        for (&n, c) in cs {
-            let bn = super::value::BaseNameId::new(n)?;
-            let bty = super::value::BaseExprId::new(c.cval().ty)?;
-            let value = match c {
-                ConstantInfo::Defn(d) if d.value != ExprId::NONE => {
-                    super::value::BaseExprId::new(d.value)?.get()
-                }
-                _ => ExprId::NONE,
-            };
-            let serial = self.const_serial(bn)?;
-            key.extend([
-                u64::from(bn.get().raw()),
-                u64::from(bty.get().raw()),
-                u64::from(value.raw()),
-                serial,
-            ]);
-        }
-        Some(key)
+        matches!(r, Ok(Some(true)))
     }
 
     /// `f a b`

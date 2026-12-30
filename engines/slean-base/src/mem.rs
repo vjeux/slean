@@ -501,3 +501,100 @@ pub fn footprints() -> Vec<(&'static str, usize)> {
         .clone();
     r.into_iter().map(|(n, f)| (n, f())).collect()
 }
+
+/// Says whether what the calling thread makes from now on is [`for_the_process`], or only asks; and whether it was until now.
+pub type ForTheProcess = fn(Option<bool>) -> bool;
+
+/// A runtime's, which has two heaps for each thread. Said once, as a process starts that runs one module after another. In any other all blocks lie among each other: they all go
+/// with it.
+static RUNTIMES: crate::sync::OnceLock<ForTheProcess> = crate::sync::OnceLock::new();
+
+/// The runtime says how that's done, before the process has other threads.
+pub fn for_the_process_by(by: ForTheProcess) {
+    let _ = RUNTIMES.set(by);
+    crate::desks::carries(|| {
+        let under =
+            || std::sync::Arc::new(|f: &mut dyn FnMut()| for_the_process(f)) as crate::desks::Under;
+        is_for_the_process().then(under)
+    });
+}
+
+/// Runs `f` with the blocks that the calling thread makes coming from memory that has only what stays as long as the process: for what one file is the
+/// first to ask for and others use, too. So it holds no page on which that file's own blocks lay. (What `f` hands to other threads does so, too.)
+pub fn for_the_process<R>(f: impl FnOnce() -> R) -> R {
+    let Some(by) = RUNTIMES.get() else {
+        return f();
+    };
+    let was = by(Some(true));
+    let _back = crate::desks::AtTheEnd(|| _ = by(Some(was)));
+    f()
+}
+
+/// Whether what the calling thread makes lies among what stays as long as the process: in [`for_the_process`], in a run that lasts as long, and wherever that has no place of its own
+/// ([`is_apart`]).
+pub fn is_for_the_process() -> bool {
+    RUNTIMES.get().is_none_or(|by| by(None))
+}
+
+/// Whether what stays as long as the process lies apart from all else.
+pub fn is_apart() -> bool {
+    RUNTIMES.get().is_some()
+}
+
+/// That, for an evaluation that's left for good (spec 015 FR90).
+pub(crate) fn note() -> crate::scoped::PutBack {
+    let was = RUNTIMES.get().map(|by| (by, by(None)));
+    crate::scoped::PutBack::always(move || {
+        was.map(|(by, was)| by(Some(was)));
+    })
+}
+
+/// A table that grows as it's filled, one entry after the other.
+pub trait Grows {
+    /// Whether the next entry takes new memory.
+    fn is_full(&self) -> bool;
+    /// Takes that, for some more.
+    fn grows(&mut self);
+}
+
+impl<T> Grows for Vec<T> {
+    fn is_full(&self) -> bool {
+        self.len() == self.capacity()
+    }
+    fn grows(&mut self) {
+        self.reserve(1);
+    }
+}
+
+impl<K: Eq + std::hash::Hash, V> Grows for crate::hash::table::FxHashMap<K, V> {
+    fn is_full(&self) -> bool {
+        self.len() == self.capacity()
+    }
+    fn grows(&mut self) {
+        self.reserve(1);
+    }
+}
+
+impl<K: Eq + std::hash::Hash> Grows for crate::hash::table::FxHashSet<K> {
+    fn is_full(&self) -> bool {
+        self.len() == self.capacity()
+    }
+    fn grows(&mut self) {
+        self.reserve(1);
+    }
+}
+
+/// `table`, with room for one more entry, which it takes from the process's memory ([`for_the_process`]): for one that outlives whatever file's work it grows in, an
+/// emptied one that a thread keeps for the next, or one of the process's own.
+#[inline(always)]
+pub fn with_room<T: Grows>(table: &mut T) -> &mut T {
+    #[cold]
+    #[inline(never)]
+    fn grows<T: Grows>(table: &mut T) {
+        for_the_process(|| table.grows());
+    }
+    if table.is_full() {
+        grows(table);
+    }
+    table
+}

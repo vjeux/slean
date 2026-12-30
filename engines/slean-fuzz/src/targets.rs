@@ -81,18 +81,15 @@ pub fn olean_decode(bytes: &[u8]) -> Outcome {
     Outcome::of(ok)
 }
 
-/// A `.slean` module pack as `lean` imports one (spec 017 FR44, FR54: slean-lean's `pack_read`):
-/// its data parts, then its IR parts, built from the pack's rows, with each part's constants and
-/// extension entries read; and the pack's tables, its `.ilean` section and Lake's trace records as
-/// their readers read them (spec 017 DEC-10, FR62). The input is written to a file of its own in
-/// `dir` (the reader keeps what it built by the file), with its ids made right again: one whose contents are others isn't opened
-/// (spec 017 FR74).
+/// A module's own file (`.slean`) as `lean` imports one (spec 017 FR44, FR54: slean-lean's `pack_read`): its data parts, then those of its code, built from the file's rows, with each part's lists and
+/// extension entries read; what an import's walk asks of it; and the file's tables, its `.ilean` and Lake's trace records as their readers read them (spec 017 DEC-10, FR62). The input is written to a
+/// file of its own in `dir` (the reader keeps what it built by the file), with its checksums made right again: one whose contents are others isn't opened (spec 017 FR74).
 pub fn slean_pack(bytes: &[u8], dir: &Path) -> Outcome {
     use lean_types::ProdApi as _;
     use slean_lean::env::pack_read;
     use std::sync::atomic::{AtomicU64, Ordering};
     static CASE: AtomicU64 = AtomicU64::new(0);
-    let b = slean_pack::write::sealed_again(bytes.to_vec());
+    let b = slean_pack::form::changed::sealed_again(bytes.to_vec());
     let _ = std::fs::create_dir_all(dir);
     let path = dir.join(format!(
         "Fuzz{}.slean",
@@ -112,15 +109,13 @@ pub fn slean_pack(bytes: &[u8], dir: &Path) -> Outcome {
     }
     pack_read::release_open();
     let _ = slean_pack::ilean::of_module_pack(&path);
-    let raw = slean_pack::compact::decode(&b).ok();
-    for pack in [Some(b.clone()), raw]
-        .into_iter()
-        .flatten()
-        .filter_map(|b| slean_pack::raw::Pack::of_bytes(b).ok())
-    {
+    if let Ok(pack) = slean_pack::raw::Pack::of_bytes(b) {
         if let Ok(ms) = pack.modules() {
             for i in 0..ms.len().min(64) {
-                let _ = ms.get(i);
+                let Ok(m) = ms.get(i) else { continue };
+                let _ =
+                    slean_pack::adapter::each_import(&pack, m.imports, |name, how| Ok((name, how)));
+                let _ = slean_pack::adapter::module_files_of(&pack, i);
             }
         }
         if let Ok(cs) = pack.consts() {
@@ -137,61 +132,50 @@ pub fn slean_pack(bytes: &[u8], dir: &Path) -> Outcome {
                 }
             }
         }
-        for kind in [
-            slean_pack::format::SectionKind::Ilean,
-            slean_pack::format::SectionKind::CText,
-            slean_pack::format::SectionKind::LakeTraces,
-        ] {
-            if let Ok((sec, _)) = pack.section(kind) {
-                match kind {
-                    slean_pack::format::SectionKind::Ilean => {
-                        if let Some(s) = slean_pack::ilean::open(sec) {
-                            let keys: Vec<String> = s.keys().take(8).map(str::to_owned).collect();
-                            for k in keys {
-                                let _ = s.get(&k);
-                            }
-                        }
-                    }
-                    slean_pack::format::SectionKind::CText => {
-                        let _ = slean_pack::c_text::decode(sec);
-                    }
-                    _ => {
-                        let _ = slean_pack::lake_traces::decode(sec);
-                    }
-                }
-            }
-        }
+        let _ = slean_pack::c_text::in_pack(&pack);
+        let _ = slean_pack::held::part_hashes_of(&path);
     }
+    let _ = slean_pack::lake_traces::read_pack(&path);
     let _ = std::fs::remove_file(&path);
     Outcome::of(ok)
 }
 
-/// A built part's module data read as far as the pack's reader answers for it: its arrays, and
-/// each extension's entries built from the pack where they were deferred ([`slean_lean`]'s
-/// `pack_read::build`). The objects' types are the writer's: a pack whose rows are well formed but
-/// not the module data's shapes is no part of this boundary, as an `.olean`'s objects are not
-/// (validated, then trusted).
+/// A built part's module data, read as an import reads it: its lists, each a list of what it's one of (a file in which something else is there is refused, spec 003 FR18), and each extension's entries,
+/// built from the file where they were left for later (`pack_read::build`). What an entry is, only its extension knows: that's no part of this boundary, as an `.olean`'s objects are not.
 fn read_module_data(md: &lean_types::lean::environment::ModuleData) {
-    use lean_obj::Value as _;
+    use lean_types::ProdApi as _;
+    use lean_types::derive::Hashable as _;
+    use lean_types::lean::declaration::ConstantValApi as _;
     use lean_types::lean::environment::ModuleDataApi as _;
-    let _ = md.constants().len();
-    let _ = md.const_names().len();
-    let entries = md.entries().as_obj().clone();
-    if !entries.is_array() {
-        return;
+    use lean_types::lean::setup::ImportApi as _;
+    for import in md.imports().iter() {
+        let _ = (
+            import.module().to_string(),
+            import.import_all(),
+            import.is_exported(),
+            import.is_meta(),
+        );
     }
-    for e in lean_obj::LArray::<lean_obj::Obj>::from_obj(entries)
-        .iter()
-        .take(256)
+    // (what waits in a file is built when somebody reads it. Whoever finds only there that the file is damaged ends with its name, which is right, and would end this process)
+    fn there<T: lean_obj::Value>(array: &lean_obj::LArray<T>) -> &[T] {
+        use lean_obj::{LArray, Obj, Value as _};
+        let of_any = LArray::<Obj>::cast_ref(array.as_obj());
+        let is_there = slean_lean::env::pack_read::build(of_any).is_ok();
+        if is_there { array.as_slice() } else { &[] }
+    }
+    for name in [md.const_names(), md.extra_const_names()]
+        .into_iter()
+        .flat_map(there)
     {
-        let Some(pair) = e.ctor().filter(|c| c.has_shape(2, 0)) else {
-            continue;
-        };
-        if !pair.field(1).is_array() {
-            continue;
-        }
-        let es = lean_obj::LArray::<lean_obj::Obj>::from_obj(pair.field(1).clone());
-        let _ = slean_lean::env::pack_read::build(&es);
+        let _ = name.hash();
+    }
+    for constant in there(md.constants()) {
+        let _ = slean_lean::data::vocab::declaration::to_constant_val(constant)
+            .name()
+            .hash();
+    }
+    for pair in md.entries().iter() {
+        let _ = (pair.fst().hash(), there(pair.snd()).len());
     }
 }
 

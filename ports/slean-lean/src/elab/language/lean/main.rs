@@ -1775,7 +1775,7 @@ fn process_header_body(
     let modules = lean_types::compat::env_header_module_names(crate::env::environment::header_ref(
         &header_env,
     ));
-    slean_base::imported::are_there(modules.len());
+    slean_rt::runs::imports_are_there(modules.len());
     // (what the imports took isn't counted: it goes by what's in them and by how much of it this thread did, and each
     // command's context has the count at its start)
     slean_rt::alloc::set_heartbeats(before);

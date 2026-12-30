@@ -23,8 +23,7 @@ fn only_the_targets_constants_are_decoded_before_the_checks() {
         return;
     };
     let target: Name = name!("Init.Data.List.Lemmas").into();
-    let c =
-        slean_frontend::leanchecker::fast::check(&[lib], &[target], false, 4).expect("accepted");
+    let c = slean_frontend::leanchecker::fast::check(&[lib], &[target], false).expect("accepted");
     assert!(c.records > 100, "{c:?}");
     assert!(c.decoded.0 * 4 < c.decoded.1, "{c:?}");
 }
@@ -44,7 +43,6 @@ fn a_closure_a_package_pack_holds_is_read_from_its_rows() {
         std::slice::from_ref(&lib),
         &[target.clone()],
         true,
-        4,
     )
     .expect("accepted from the .olean files");
     // The package pack of the target's closure, alone in its directory.
@@ -66,7 +64,7 @@ fn a_closure_a_package_pack_holds_is_read_from_its_rows() {
     std::fs::create_dir_all(dir.join("Init")).expect("the pack's directory");
     std::fs::write(dir.join("core.slean"), package).expect("the package pack");
     let from_pack =
-        slean_frontend::leanchecker::fast::check(std::slice::from_ref(&dir), &[target], true, 4);
+        slean_frontend::leanchecker::fast::check(std::slice::from_ref(&dir), &[target], true);
     let _ = std::fs::remove_dir_all(&dir);
     let from_pack = from_pack.expect("accepted from the package pack");
     assert_eq!(from_pack.modules, from_files.modules, "{from_pack:?}");
@@ -161,14 +159,12 @@ fn a_closure_several_packs_hold_is_read_from_their_rows() {
             std::slice::from_ref(&lib),
             &[target.clone()],
             fresh,
-            4,
         )
         .expect("accepted from the .olean files");
         let from_packs = slean_frontend::leanchecker::fast::check(
             std::slice::from_ref(&dir),
             &[target.clone()],
             fresh,
-            4,
         );
         let from_packs = match from_packs {
             Ok(c) => c,
@@ -220,14 +216,12 @@ fn a_closure_of_modules_own_packs_is_read_from_all_of_them() {
             std::slice::from_ref(&lib),
             &[target.clone()],
             fresh,
-            4,
         )
         .expect("accepted from the .olean files");
         let from_packs = slean_frontend::leanchecker::fast::check(
             std::slice::from_ref(&dir),
             &[target.clone()],
             fresh,
-            4,
         );
         let from_packs = match from_packs {
             Ok(c) => c,
@@ -270,7 +264,7 @@ fn what_is_wrong_with_a_target_is_never_left_to_the_replay() {
     };
     let said = |fresh| {
         let target = name!("Init.Coe").into();
-        match check(std::slice::from_ref(&dir), &[target], fresh, 4) {
+        match check(std::slice::from_ref(&dir), &[target], fresh) {
             Ok(_) => "accepted",
             Err(No::Unknown(_)) => "the replay's",
             Err(No::Refused { .. }) => "refused",
@@ -466,7 +460,7 @@ impl Made {
             assert!(self.modules.iter().any(|x| x == m), "{m} isn't held");
         }
         let names: Vec<Name> = targets.iter().map(Made::name).collect();
-        let said = self.held.each_ref().map(|at| check(at, &names, fresh, 4));
+        let said = self.held.each_ref().map(|at| check(at, &names, fresh));
         let why = said.each_ref().map(|said| said.as_ref().err());
         // (shown where the test fails)
         println!("{targets:?}, fresh {fresh}: {why:?}");
@@ -1009,11 +1003,10 @@ const NEEDED: &str = r#"
 "#;
 
 /// spec 014 FR16: of the pack of a module that isn't checked only what a check needs is read, and no yes rests on a row that says nothing right. Each
-/// of its terms is made wrong by itself, the pack's ids right again, as only somebody can who means to (chance damage is found when the pack is
-/// opened, spec 017 FR74): where the check needs the term, the answer isn't yes; else it's as before.
+/// of its terms is made wrong by itself, the file's checksums right again, as only somebody can who means to (spec 017 FR74): where the check needs the term, the
+/// answer isn't yes. Else it's as before, or, where a term that it needs lies in the same piece, an error: a wrong term can take those behind it along.
 #[test]
 fn no_yes_rests_on_a_wrong_row_of_an_import() {
-    use slean_pack::format::SectionKind;
     use slean_pack::terms::TermTables;
     use std::collections::BTreeSet;
     let Some(made) = Made::by(NEEDED, &["A", "T"]) else {
@@ -1022,7 +1015,7 @@ fn no_yes_rests_on_a_wrong_row_of_an_import() {
     assert_eq!(made.official("leanchecker", &["T"]), (true, String::new()));
     let own = &made.held[1];
     let target = [Made::name(&"T")];
-    let says = || slean_frontend::leanchecker::fast::check(own, &target, false, 4);
+    let says = || slean_frontend::leanchecker::fast::check(own, &target, false);
     says().expect("accepted");
     let at = own[0].join("A.slean");
     let whole = std::fs::read(&at).expect("the import's pack");
@@ -1044,28 +1037,38 @@ fn no_yes_rests_on_a_wrong_row_of_an_import() {
     };
     let needed = of("used", false);
     assert!(needed.len() > 3 && needed.is_subset(&of("used", true)));
-    let (rows, n) = pack.section(SectionKind::Expr).unwrap();
-    let first = rows.as_ptr() as usize - pack.bytes().as_ptr() as usize;
+    let n = (0..).take_while(|e| tt.expr(*e).is_ok()).count() as u32;
+    let apart = slean_pack::form::changed::Apart::of(&whole).expect("a file");
+    let piece = |row: u32| {
+        apart
+            .place(slean_pack::form::layout::Table::Expr, row)
+            .expect("its piece")
+            .0
+    };
+    let read: BTreeSet<usize> = needed.iter().map(|row| piece(*row)).collect();
     let mut not_needed = 0;
-    for row in 0..n as u32 {
-        let mut wrong = whole.clone();
-        // (a kind that no term has)
-        wrong[first + row as usize * slean_term::rows::ROW] = 0xff;
-        std::fs::write(&at, slean_pack::write::sealed_again(wrong)).expect("the wrong pack");
+    for row in 0..n {
+        let mut wrong = apart.clone();
+        wrong.no_expression(row).expect("one of its rows");
+        std::fs::write(&at, wrong.file()).expect("the wrong pack");
         let said = says();
-        assert_eq!(said.is_ok(), !needed.contains(&row), "row {row}: {said:?}");
+        let may_be = match said.is_ok() {
+            true => !needed.contains(&row),
+            false => read.contains(&piece(row)),
+        };
+        assert!(may_be, "row {row}: {said:?}");
         not_needed += usize::from(said.is_ok());
     }
     assert!(not_needed > 5, "{not_needed} of {n}");
 }
 
-/// spec 014 FR90: `leanchecker` refuses a pack that finds something else by a name than it has, its ids right again: a name with another one's hash, a constant that's another module's, and each
-/// entry of its two indexes changed. The interpreter and an import find a module, a constant and a function by these, and a check goes by the tables. (md-block, Dec 29, 2026: nobody looked at the
-/// index of functions.)
+/// spec 014 FR90: `leanchecker` refuses a pack that finds something else by a name than it has, its checksums right again: entries of its three indexes, each changed by itself. The interpreter and an
+/// import find a module, a constant and a function by these, and a check goes by the tables. (md-block, Dec 29, 2026: nobody looked at the index of functions.)
 #[test]
 fn a_pack_finds_by_a_name_what_it_has() {
     use slean_frontend::leanchecker::fast::check;
-    use slean_pack::format::SectionKind as Section;
+    use slean_pack::form::changed::Apart;
+    use slean_pack::form::layout::{self, Array, Table, module};
     let Some(lib) = library() else {
         return;
     };
@@ -1076,79 +1079,145 @@ fn a_pack_finds_by_a_name_what_it_has() {
     let closure = slean_olean::closure::open_closure(&there, &target).expect("the modules");
     let packs = module_packs(&closure, |_| true);
     let package = slean_pack::merge::package_of(packs.iter()).expect("one pack of all");
+    let whole = Apart::of(&package).expect("a file");
     let at = dir.join("core.slean");
-    let says = |bytes: Vec<u8>, fresh| {
-        std::fs::write(&at, slean_pack::write::sealed_again(bytes)).expect("the pack");
-        let said = check(std::slice::from_ref(&dir), &target, fresh, 4);
+    let says = |its: &Apart, fresh| {
+        std::fs::write(&at, its.file()).expect("the pack");
+        let said = check(std::slice::from_ref(&dir), &target, fresh);
         said.map(|_| ()).map_err(|no| format!("{no:?}"))
     };
-    let pack = slean_pack::raw::Pack::of_bytes(package.clone()).expect("a pack");
-    let place = |kind| {
-        let (rows, n) = pack.section(kind).expect("the section");
-        (
-            rows.as_ptr() as usize - pack.bytes().as_ptr() as usize,
-            n as usize,
-        )
+    let pack = slean_pack::raw::Pack::of_bytes(package).expect("a pack");
+    let names = slean_pack::terms::TermTables::of(&pack).expect("its names");
+    let modules = pack.modules().expect("its modules");
+    let row = |m: u32| modules.get(m).expect("a module");
+    let is_it = |m: &u32| names.is_name(row(*m).name, &target[0]).expect("a name");
+    let its = (0..modules.len()).find(is_it).expect("the module");
+    // Which constants and functions are the target's: the functions of a module end where the next one's begin.
+    let first = |m: u32| {
+        let mut its = whole.clone();
+        let word = its.word_of_module(m, module::FUNCTIONS).expect("its row");
+        u32::from_le_bytes((&*word).try_into().expect("4 bytes"))
     };
-    let ((names, n_names), (consts, n_consts)) = (place(Section::Name), place(Section::Const));
-    let ((index, _), (functions, n_functions)) = (place(Section::Index), place(Section::IrIndex));
-    let n_modules = place(Section::Module).1;
-    assert!(
-        n_modules > 1 && n_functions > 100,
-        "{n_modules} modules, {n_functions} functions"
-    );
-    // Each: a byte of the pack that's changed, by its place in one of these rows, and what's said.
+    let functions = first(its)..if its + 1 < modules.len() {
+        first(its + 1)
+    } else {
+        u32::MAX
+    };
+    let has = |table: Table, n: u32| match table {
+        Table::ConstIndex => row(its)
+            .consts
+            .iter()
+            .any(|(from, to)| (*from..*to).contains(&n)),
+        _ => functions.contains(&n),
+    };
+    // Each: what's changed, whether it's the target's, and the file.
     let mut random = slean_base::random::Random::new(90);
-    let mut some = |n: usize| [0, n / 2, n - 1, random.below(n as u64) as usize];
     let mut cases = Vec::new();
-    // (a name's hash is its row's last eight bytes)
-    cases.extend(some(n_names).map(|i| (names + 24 * i + 16, "a name's hash")));
-    // (a constant's module is behind its other seven numbers, its level its seventh byte)
-    cases.extend(some(n_consts).map(|i| (consts + 32 * i + 24, "a constant's module")));
-    cases.extend(some(n_consts).map(|i| (consts + 32 * i + 6, "a constant's module")));
-    // (two counts, then entries of a hash and a row: the modules', of which it's told already where the module isn't found, and the constants')
-    let entries = [0, n_modules - 1].map(|i| index + 8 + 12 * i);
-    cases.extend(entries.map(|at| (at, "")));
-    cases.extend(entries.map(|at| (at + 8, "")));
-    let entries = some(n_consts).map(|i| index + 8 + 12 * (n_modules + i));
-    cases.extend(entries.map(|at| (at, "its index of modules and constants")));
-    cases.extend(entries.map(|at| (at + 8, "its index of modules and constants")));
-    let entries = some(n_functions).map(|i| functions + 4 + 12 * i);
-    cases.extend(entries.map(|at| (at, "its index of functions")));
-    cases.extend(entries.map(|at| (at + 8, "its index of functions")));
-    for fresh in [false, true] {
-        assert_eq!(says(package.clone(), fresh), Ok(()));
-        for &(at, what) in &cases {
-            let mut wrong = package.clone();
-            wrong[at] ^= 1;
-            let said = says(wrong, fresh).expect_err(what);
-            assert!(said.contains(what), "{what}: {said}");
+    for (table, columns) in [(Table::ConstIndex, 2), (Table::CodeIndex, 3)] {
+        // A piece's entries: a hash, by how much it's above the piece's first one, the row that has it, and a function's name.
+        let entries = |piece: usize| {
+            let (b, mut at, mut all) = (&whole.pieces[piece], 0, Vec::new());
+            while at < b.len() {
+                all.push(layout::number(b, &mut at).expect("a number"));
+            }
+            let n = all.len() / columns;
+            let mut its = Vec::<Vec<u64>>::new();
+            for i in 0..n {
+                let mut one: Vec<u64> = (0..columns).map(|k| all[k * n + i]).collect();
+                if let Some(before) = its.last() {
+                    // (of one hash each says how much its row is above the one before)
+                    one[1] += if one[0] == 0 { before[1] } else { 0 };
+                    one[0] += before[0];
+                }
+                its.push(one);
+            }
+            its
+        };
+        let piece = |its: &[Vec<u64>]| {
+            let mut b = Vec::new();
+            for k in 0..columns {
+                for (i, one) in its.iter().enumerate() {
+                    let before = i.checked_sub(1).map(|before| &its[before]);
+                    let above = match (k, before) {
+                        (0, Some(before)) => before[0],
+                        (1, Some(before)) if before[0] == one[0] => before[1],
+                        _ => 0,
+                    };
+                    layout::put_number(&mut b, one[k] - above);
+                }
+            }
+            b
+        };
+        let pieces: Vec<_> = whole.pieces_of(table).map(|p| (p, entries(p))).collect();
+        for (p, its) in &pieces {
+            assert_eq!(piece(its), whole.pieces[*p], "{table:?}, piece {p}");
         }
-        // An entry more, of a name that nobody has: all that's there is found as before.
-        for (of, count, what) in [
-            (Section::Index, 4, "its index of modules and constants"),
-            (Section::IrIndex, 0, "its index of functions"),
-        ] {
-            let sections = pack.sections.iter().map(|s| {
-                let mut bytes = pack.bytes()[s.range.clone()].to_vec();
-                if s.kind == of {
-                    let n = u32::from_le_bytes(bytes[count..count + 4].try_into().expect("4"));
-                    bytes[count..count + 4].copy_from_slice(&(n + 1).to_le_bytes());
-                    bytes.extend([[0xff; 8].as_slice(), &[0; 4]].concat());
+        for is_the_targets in [false, true] {
+            // (whoever looks for a hash goes by halves: all stay in their order)
+            let mut of = |what: &str, k: usize, change: &dyn Fn(u64) -> u64| {
+                let changed = |(p, i): (usize, usize)| {
+                    let mut its = pieces[p].1.clone();
+                    its[i][k] = change(its[i][k]);
+                    its.is_sorted().then_some(its)
+                };
+                let all = pieces
+                    .iter()
+                    .enumerate()
+                    .flat_map(|(p, (_, its))| (0..its.len()).map(move |i| (p, i)));
+                let of =
+                    all.filter(|(p, i)| has(table, pieces[*p].1[*i][1] as u32) == is_the_targets);
+                let of: Vec<_> = of.filter(|its| changed(*its).is_some()).collect();
+                assert!(
+                    !of.is_empty(),
+                    "{table:?}, {what}, the target's: {is_the_targets}"
+                );
+                let some = [
+                    0,
+                    of.len() / 2,
+                    of.len() - 1,
+                    random.below(of.len() as u64) as usize,
+                ];
+                for i in some {
+                    let what = format!("{table:?}, {what}, entry {i} of {}", of.len());
+                    let mut wrong = whole.clone();
+                    wrong.pieces[pieces[of[i].0].0] =
+                        piece(&changed(of[i]).expect("it's in order"));
+                    cases.push((what, is_the_targets, wrong));
                 }
-                let rows = s.rows + u64::from(s.kind == of);
-                let (kind, level) = (s.kind, s.level);
-                slean_pack::write::Section {
-                    kind,
-                    level,
-                    rows,
-                    bytes,
-                }
-            });
-            let sections: Vec<_> = sections.collect();
-            let wrong = slean_pack::write::bytes_as(pack.profile, &pack.toolchain, &sections).0;
-            let said = says(wrong, fresh).expect_err(what);
-            assert!(said.contains(what), "{what}: {said}");
+            };
+            of("another hash", 0, &|hash| hash + 1);
+            of("another row", 1, &|row| row ^ 1);
+            if columns == 3 {
+                of("another name", 2, &|name| name ^ 1);
+            }
+        }
+    }
+    // (pairs of a hash and a module's row. A module that isn't found by its name can't be checked at all, which is told before)
+    for (byte, what) in [(0, "another hash"), (4, "another row")] {
+        for m in [its, 0] {
+            let mut wrong = whole.clone();
+            let pairs = wrong
+                .entries(Array::ModulesByName, 8)
+                .expect("the modules by their names");
+            let mut pairs = pairs.chunks_exact_mut(8);
+            let pair = pairs
+                .find(|pair| pair[4..] == m.to_le_bytes())
+                .expect("the module's");
+            pair[byte] ^= 1;
+            cases.push((format!("module {m}, {what}"), m == its, wrong));
+        }
+    }
+    assert!(its > 0 && cases.len() == 44, "{} cases", cases.len());
+    for fresh in [false, true] {
+        assert_eq!(says(&whole, fresh), Ok(()));
+        // (without `--fresh` nobody checks an import)
+        for (what, is_the_targets, wrong) in &cases {
+            let is_checked = fresh || *is_the_targets;
+            match says(wrong, fresh) {
+                Err(said) if what.starts_with("module") => assert!(!said.is_empty(), "{what}"),
+                Err(said) => assert!(said.contains("the file says two things"), "{what}: {said}"),
+                Ok(()) => assert!(!is_checked, "{what}: it's taken for right"),
+            }
         }
     }
     let _ = std::fs::remove_dir_all(&dir);
@@ -1193,6 +1262,17 @@ const LISTS: &str = r#"
   say `F0 `FKindOfNobodys [(axiomsExt, right), (kindsExt, #[was `nobody .thm])]
   let d := with_ (← readModuleData "F0.olean").1 [(axiomsExt, right), (kindsExt, #[was `nobody .thm])]
   saveModuleData "FKindOfCode.olean" `FKindOfCode { d with extraConstNames := #[`nobody] }
+  -- a list of pairs, and of what else begins with a name and a number: in a pack a term or a name is no value, and in files it's the same list
+  let five : Declaration := .defnDecl { name := `five, levelParams := [], type := mkSort 0, value := c ``True, hints := .abbrev, safety := .safe }
+  make `D0 [] [] [five]
+  let said (e : EnvExtensionEntry) : List (Name × Array EnvExtensionEntry) := [(axiomsExt, #[rests `five #[]]), (kindsExt, #[e])]
+  say `D0 `D (said (was `five .defn))
+  let term : Expr := c `five
+  let name : Name := .num `five 0
+  let three : ConstantVal := { name := `five, levelParams := [], type := mkSort 0 }
+  say `D0 `DTerm (said (unsafe unsafeCast term))
+  say `D0 `DName (said (unsafe unsafeCast name))
+  say `D0 `DThree (said (unsafe unsafeCast three))
   -- some say nothing of a constant
   say `F0 `FMissing [(axiomsExt, right.filter (of · != `wrong))]
   say `F0 `FNoList []
@@ -1296,6 +1376,7 @@ fn what_a_module_says_of_its_constants_follows_from_them() {
         "FNoList",
         "FKindOfNobodys",
         "PKindOfNobodys",
+        "D",
         "Unsaid",
         "NoSuch",
         "G",
@@ -1325,6 +1406,9 @@ fn what_a_module_says_of_its_constants_follows_from_them() {
         "FKind",
         "FKindOfCode",
         "PKindOfCode",
+        "DTerm",
+        "DName",
+        "DThree",
         "GLess",
         "Lies",
         "Odd",
@@ -1393,7 +1477,7 @@ fn what_a_module_says_of_its_constants_follows_from_them() {
             std::fs::copy(made.dir.join(&code), apart.join(&code)).expect("a file");
         }
         let at = vec![apart.clone(), made.stock.join("lib/lean")];
-        let said = slean_frontend::leanchecker::fast::check(&at, &[name], false, 4);
+        let said = slean_frontend::leanchecker::fast::check(&at, &[name], false);
         assert_eq!(said.is_ok(), is_right, "{m}: {:?}", said.err());
     }
     for m in ["FNone", "FKind", "OverOdd"] {

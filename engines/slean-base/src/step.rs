@@ -16,6 +16,8 @@ thread_local! {
     /// The last step that this thread began, or that was spoiled, and why its result isn't to be used again. (It stays when an error
     /// leaves the frames of a step in another one, which finds a number here that isn't its own.)
     static SPOILED: Cell<(u64, Option<&'static str>)> = const { Cell::new((0, None)) };
+    /// How often its steps were spoiled ([`spoiled`]).
+    static TIMES: Cell<u64> = const { Cell::new(0) };
     /// The cells that it may read ([`compared`]).
     static COMPARED: RefCell<Vec<usize>> = const { RefCell::new(Vec::new()) };
 }
@@ -46,6 +48,7 @@ pub fn spoils(why: &'static str) {
     #[cold]
     #[inline(never)]
     fn in_a_step(step: u64, why: &'static str) {
+        TIMES.set(TIMES.get() + 1);
         if !matches!(SPOILED.get(), (of, Some(_)) if of == step) {
             SPOILED.set((step, Some(why)));
         }
@@ -54,6 +57,12 @@ pub fn spoils(why: &'static str) {
         0 => {}
         step => in_a_step(step, why),
     }
+}
+
+/// How often somebody has spoiled a step of this thread's so far, asked in one; none outside. Where it's the same before and after something, that did
+/// nothing of the kind, whatever the rest of the step does.
+pub fn spoiled() -> Option<u64> {
+    (now() != 0).then(|| TIMES.get())
 }
 
 /// [`spoils`] where `is` says so, which nobody asks outside of a step.
@@ -136,12 +145,17 @@ mod tests {
     #[test]
     fn a_step_knows_who_spoiled_it() {
         spoils("nobody asks");
+        assert_eq!(spoiled(), None);
         assert_eq!(now(), 0);
         let (first, why) = make(now);
         assert_eq!(why, None);
         let ((), why) = make(|| {
+            let before = spoiled();
+            assert!(before.is_some() && before == spoiled());
             spoils("a walk");
+            let first = spoiled();
             spoils("a task");
+            assert!(first > before && spoiled() > first);
         });
         assert_eq!(why, Some("a walk"));
         let ((), why) = make(|| {

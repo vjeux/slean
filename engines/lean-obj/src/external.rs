@@ -318,6 +318,28 @@ impl<T: ManagedValue> ManagedClass<T> {
         }
     }
 
+    /// An object with the constructor's number `tag` and three fields, the last of which owns `v`: it stays for good, and the two others are numbers until
+    /// [`ManagedClass::fill_two`] gives them something else (`slean_rt::given`).
+    pub fn three_for_good(&self, tag: u8, fields: [usize; 2], v: T) -> Obj {
+        let data = Box::into_raw(Box::new(v)) as *mut c_void;
+        let fields = fields.map(slean_rt::lean::lean_box);
+        // SAFETY: as [`ManagedClass::wrap`]'s; a new object, which is never freed.
+        unsafe {
+            Obj::from_raw(slean_rt::given::three(
+                tag,
+                fields,
+                self.class as *mut lean_external_class,
+                data,
+            ))
+        }
+    }
+
+    /// The first two fields of `o`, one of [`ManagedClass::three_for_good`]'s whose first two are numbers still, once.
+    pub(crate) fn fill_two(&self, o: &Obj, fields: [crate::Persistent<Obj>; 2]) {
+        // SAFETY: it's such an object (whoever calls has asked for what's behind it), and what it gets is never freed.
+        unsafe { slean_rt::given::fill_two(o.as_raw(), fields.map(|x| x.get().as_raw())) }
+    }
+
     /// The value `o` owns, if `o` is a managed external of this class. Safe to read on any thread
     /// because MT / persistent managed externals are strictly immutable.
     #[inline]

@@ -72,7 +72,7 @@ impl Objects {
         c.share_mpz = true;
         c.cut = cut;
         let root = Child::Obj(self.all.len() - 1);
-        c.compact_root(self, root).unwrap();
+        c.compact(self, root).unwrap();
         let most = MOST.load(Relaxed) - before;
         (c.data().to_vec(), most)
     }

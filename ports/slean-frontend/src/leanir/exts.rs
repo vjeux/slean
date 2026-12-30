@@ -63,16 +63,7 @@ lean_obj::import! {
 fn init_ext(ext: &Obj, inst: Obj, env: Environment) -> IoResult<Environment> {
     let inst = inhabited_persistent_state(inst);
     let s = get_state(&inst, ext, &env);
-    let imported = s
-        .ctor()
-        .expect("a PersistentEnvExtensionState")
-        .field(0)
-        .clone();
-    let add_imported = ext
-        .ctor()
-        .expect("a PersistentEnvExtension")
-        .field(2)
-        .clone();
+    let imported = s.ctor().expect("a PersistentEnvExtensionState").field(0);
     let ctx = Obj::new_ctor(
         0,
         [
@@ -85,8 +76,10 @@ fn init_ext(ext: &Obj, inst: Obj, env: Environment) -> IoResult<Environment> {
         0,
     )
     .finish();
-    let r = Closure::from_obj(add_imported).into_apply(vec![imported, ctx, Obj::boxed(0)]);
-    let new_state = lean_obj::closure::decode_est_out(r).map_err(IoError::from_obj)?;
+    let ext_ = lean_obj::Value::cast_ref(ext);
+    let entries = lean_obj::Value::cast_ref(imported);
+    let new_state = slean_lean::env::env_extension::imported_state(ext_, entries, ctx);
+    let new_state = new_state.map_err(IoError::from_obj)?;
     let mut s = s;
     s.make_mut()
         .expect("a PersistentEnvExtensionState")

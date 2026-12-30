@@ -254,33 +254,19 @@ unsafe fn may_not(signum: i32, info: *mut libc::siginfo_t) -> bool {
     signum == libc::SIGSEGV && unsafe { (*info).si_code } == NOT_ALLOWED
 }
 
-/// Whether the instruction that a signal stopped would have read: not written, nor been read as code.
-///
-/// # Safety
-/// `context` is what the kernel gave the handler of a `SIGSEGV`.
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
-unsafe fn was_a_read(context: *mut c_void) -> bool {
-    // (the processor's error code of a page fault: bit 1 a write, bit 4 an instruction's fetch)
-    // SAFETY: the kernel's own context (the caller's contract).
-    let error = unsafe {
-        (*(context as *const libc::ucontext_t)).uc_mcontext.gregs[libc::REG_ERR as usize]
-    };
-    error & (1 << 1 | 1 << 4) == 0
-}
-
 /// spec 017 FR83: whether somebody read where an object is made at the first look at it, and it's there now. Where it can't be made the
 /// process ends, with the name of the file that it would be made from.
 ///
 /// # Safety
 /// What the kernel gave the handler of `signum`.
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+#[cfg(target_os = "linux")]
 unsafe fn made_now(signum: i32, info: *mut libc::siginfo_t, context: *mut c_void) -> bool {
     use slean_os::late::{self, Answer};
     // SAFETY: the caller's contract. `write` and `errno`'s place are the calling thread's to use in a handler.
     unsafe {
         let addr = (*info).si_addr() as usize;
         // (the address is the sender's number where somebody has sent the signal)
-        if !may_not(signum, info) || !late::is_late(addr) || !was_a_read(context) {
+        if !may_not(signum, info) || !late::is_late(addr) {
             return false;
         }
         // (the read may be between a system call and the question for its error)
@@ -313,7 +299,7 @@ unsafe fn made_now(signum: i32, info: *mut libc::siginfo_t, context: *mut c_void
 
 #[cfg(unix)]
 extern "C" fn segv_handler(signum: i32, info: *mut libc::siginfo_t, context: *mut c_void) {
-    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+    #[cfg(target_os = "linux")]
     // SAFETY: what the kernel gave this handler.
     if unsafe { made_now(signum, info, context) } {
         return;
@@ -411,7 +397,7 @@ static BEFORE_MAIN: extern "C" fn() = {
 ///
 /// # Safety
 /// None: fills a plain set.
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+#[cfg(target_os = "linux")]
 unsafe fn all_but_a_cut_file(set: &mut libc::sigset_t) {
     // SAFETY: as said.
     unsafe {
@@ -433,13 +419,13 @@ fn install() {
                 action.sa_flags = libc::SA_SIGINFO | libc::SA_ONSTACK;
                 action.sa_sigaction = segv_handler as *const () as usize;
                 // (while an object's page is made no other handler runs on this thread: spec 017 FR83)
-                #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+                #[cfg(target_os = "linux")]
                 all_but_a_cut_file(&mut action.sa_mask);
                 libc::sigaction(signum, &action, core::ptr::null_mut());
             }
         }
     }
-    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+    #[cfg(target_os = "linux")]
     slean_os::late::handled_by(slean_os::late::Handler {
         in_place: others::is_ours_in_place,
         take_back: others::take_back,
@@ -448,7 +434,7 @@ fn install() {
 
 /// spec 017 FR83: a library's handler for `SIGSEGV` in the place of slean's. slean's goes in front of it, and gives it all that isn't for slean:
 /// to the library it's as if slean's weren't there.
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+#[cfg(target_os = "linux")]
 mod others {
     use core::ffi::c_void;
     use slean_base::sync::OnceLock;

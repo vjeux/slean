@@ -4,6 +4,7 @@
 //! attributes and their validation). The attributes' queries are specialize.rs's and
 //! inline_attrs.rs's.
 
+use crate::core::rt::message::cat;
 use crate::core::rt::names::name;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value as _};
@@ -21,14 +22,6 @@ type Res<T> = Result<T, Exception>;
 /// `stringToMessageData s` (an `m!` literal's piece).
 fn smd(s: &str) -> MessageData {
     crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
-}
-
-/// The messages composed left to right (`m!` interpolation).
-fn cat(parts: Vec<MessageData>) -> MessageData {
-    use lean_types::lean::message::MessageDataApi as _;
-    let mut it = parts.into_iter();
-    let first = it.next().unwrap_or_else(|| smd(""));
-    it.fold(first, MessageData::compose)
 }
 
 /// A natural number interpolated in `m!` (`MessageData.ofFormat (.text (toString n))`).

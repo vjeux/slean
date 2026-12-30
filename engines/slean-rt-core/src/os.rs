@@ -199,7 +199,7 @@ pub(crate) fn fill_random(buf: &mut [u8]) -> Result<(), c_int> {
 }
 
 /// `pipe2(fds, O_CLOEXEC | O_NONBLOCK?)`: on Darwin, which has no `pipe2`, a `pipe` whose ends
-/// then get the flags. Returns 0 or `-errno`.
+/// then get the flags, while no program is started (spec 010 FR121). Returns 0 or `-errno`.
 #[cfg(unix)]
 pub(crate) fn pipe_cloexec(fds: &mut [c_int; 2], nonblock: bool) -> c_int {
     // SAFETY: `fds` holds the two descriptors `pipe` writes; on failure both are closed.
@@ -213,20 +213,24 @@ pub(crate) fn pipe_cloexec(fds: &mut [c_int; 2], nonblock: bool) -> c_int {
         }
         #[cfg(target_os = "macos")]
         {
-            if libc::pipe(fds.as_mut_ptr()) != 0 {
-                return -crate::io::errno();
-            }
-            for i in 0..2 {
-                let e = set_cloexec_nonblock(fds[i], nonblock);
-                if e != 0 {
-                    libc::close(fds[0]);
-                    libc::close(fds[1]);
-                    return e;
+            return slean_base::starts::alone(|| {
+                if libc::pipe(fds.as_mut_ptr()) != 0 {
+                    return -crate::io::errno();
                 }
-            }
+                for i in 0..2 {
+                    let e = set_cloexec_nonblock(fds[i], nonblock);
+                    if e != 0 {
+                        libc::close(fds[0]);
+                        libc::close(fds[1]);
+                        return e;
+                    }
+                }
+                0
+            });
         }
+        #[cfg(target_os = "linux")]
+        0
     }
-    0
 }
 
 /// Makes `fd` close-on-exec, and non-blocking when `nonblock`, as Linux's `SOCK_CLOEXEC |

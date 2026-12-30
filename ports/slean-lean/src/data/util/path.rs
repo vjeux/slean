@@ -691,11 +691,12 @@ fn find_all(sp: &List<FilePath>, ext: &LString) -> Result<lean_obj::LArray<FileP
         if !slean_init::system::init::system::io::is_dir(p) {
             continue;
         }
-        // spec 017 FR54: the modules of the directory's package packs (`lib/lean/core.slean`).
+        // spec 017 FR54: the modules of the directory's package packs (`lib/lean/core.slean`), each by the path that the walk below has for its file
+        // where there is one: with the system's separator.
         if native {
             let dir = p.to_string().as_str().to_owned();
             for rel in crate::env::pack_read::package_modules(std::path::Path::new(&dir))? {
-                held.push(Part::Olean.name(&format!("{dir}/{rel}")));
+                held.push(Part::Olean.name(&join(&dir, &rel.replace('/', SEP))));
             }
         }
         for f in files_in(p)?.iter() {

@@ -38,8 +38,26 @@ structure FuzzS where
 theorem fuzzThm (n : Nat) : n + 0 = n := rfl
 "#;
 
-/// The modules [`TINY`] and [`BIG`], compiled by the `lean` of the toolchain at `sysroot` into
-/// `dir`: their directory, holding `FuzzTiny.olean` and `FuzzBig.olean` (and their `.ilean`).
+/// A module of the module system: what others see of it lies in three files, and its code in two more.
+pub const PARTS: &str = r#"module
+public import Init.Data.Float
+public section
+/-- A structure with a comment. -/
+structure FuzzP where
+  a : Nat := 2
+  b : String
+  deriving Repr
+@[expose] def fuzzShown (n : Nat) : Nat := n + 1
+def fuzzHidden (p : FuzzP) : Nat := p.a + 7
+private def fuzzOwn : Nat := 18446744073709551617
+@[simp] theorem fuzzShown_zero : fuzzShown 0 = 1 := rfl
+theorem fuzzProof (n : Nat) : 0 + n = n := by omega
+macro "fuzz_rfl" : tactic => `(tactic| rfl)
+instance : Inhabited FuzzP := ⟨{ b := "∀" }⟩
+"#;
+
+/// The modules [`TINY`], [`BIG`] and [`PARTS`], compiled by the `lean` of the toolchain at `sysroot` into
+/// `dir`: their directory, holding `FuzzTiny.olean`, `FuzzBig.olean`, and `FuzzParts`' five files (and their `.ilean`).
 pub fn compile(sysroot: &Path, dir: &Path) -> Result<PathBuf, String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let lean = sysroot.join("bin").join("lean");
@@ -52,7 +70,7 @@ pub fn compile(sysroot: &Path, dir: &Path) -> Result<PathBuf, String> {
             .arg(format!("{m}.ilean"))
             .arg(format!("{m}.lean"))
             .current_dir(dir);
-        let out = slean_base::desks::rests(|| slean_base::thread::with_room(|| lean.output()))
+        let out = slean_base::desks::rests(|| slean_base::starts::output(&mut lean, None))
             .map_err(|e| format!("{}: {e}", lean.get_program().display()))?;
         if !out.status.success() {
             return Err(format!(
@@ -63,9 +81,9 @@ pub fn compile(sysroot: &Path, dir: &Path) -> Result<PathBuf, String> {
         }
         Ok(())
     };
-    let (tiny, big) =
-        slean_base::desks::both(|| compile(("FuzzTiny", TINY)), || compile(("FuzzBig", BIG)));
-    tiny.and(big)?;
+    let all = [("FuzzTiny", TINY), ("FuzzBig", BIG), ("FuzzParts", PARTS)];
+    let made = slean_base::desks::each(all.len(), |i| compile(all[i]));
+    made.into_iter().collect::<Result<(), String>>()?;
     Ok(dir.to_path_buf())
 }
 
@@ -84,25 +102,33 @@ pub fn oleans(modules: &Path, lib: &Path) -> Result<Vec<Vec<u8>>, String> {
     ])
 }
 
-/// `.slean` module packs of the compiled modules, as slean's writer makes them
-/// (`slean_pack::adapter::module_pack`), each with its module's `.ilean` section and a C one.
+/// The modules' own files (`.slean`) of the compiled modules, as slean's writer makes them (`slean_pack::adapter::module_pack`), each with its module's `.ilean` and a C text; none of their
+/// pieces packed ([`slean_pack::form::changed::Apart`]), so that a changed byte is one of a row's.
 pub fn packs(modules: &Path) -> Result<Vec<Vec<u8>>, String> {
-    use slean_olean::image::{Image, Part};
-    ["FuzzTiny", "FuzzBig"]
+    use slean_olean::image::Image;
+    ["FuzzTiny", "FuzzBig", "FuzzParts"]
         .into_iter()
         .map(|m| {
-            let olean = read(&modules.join(format!("{m}.olean")))?;
-            let ilean = read(&modules.join(format!("{m}.ilean")))?;
-            let part = Part::from_vec(format!("{m}.olean").into(), olean)
-                .map_err(|e| format!("{m}.olean: {e}"))?;
-            let img = Image::from_parts(vec![part]).map_err(|e| format!("{m}.olean: {e}"))?;
+            let at = |suffix: &str| modules.join(format!("{m}.{suffix}"));
+            let ilean = read(&at("ilean"))?;
+            let fail = |e: &dyn std::fmt::Display| format!("{m}: {e}");
+            let img = Image::open_module(&at("olean")).map_err(|e| fail(&e))?;
+            let code = [at("ir.sig"), at("ir")];
+            let code = match code[0].exists() {
+                true => Some(Image::open_chain(&code).map_err(|e| fail(&e))?),
+                false => None,
+            };
             let module = [slean_base::names::Part::Str(m)].into_iter().collect();
             let extra = vec![
-                slean_pack::ilean::module_section(&module, &ilean),
-                slean_pack::c_text::section(b"#include <lean/lean.h>\n")?,
+                slean_pack::ilean::section(&ilean),
+                slean_pack::c_text::section(b"#include <lean/lean.h>\n"),
             ];
-            let pack = slean_pack::adapter::module_pack(&module, &img, None, extra);
-            pack.map_err(|e| format!("{m}: {e}"))
+            let pack = slean_pack::adapter::module_pack(&module, &img, code.as_ref(), extra);
+            let pack = pack.map_err(|e| fail(&e))?;
+            let apart = slean_pack::form::changed::Apart::of(&pack);
+            Ok(apart
+                .ok_or_else(|| fail(&"no file of the one form"))?
+                .file())
         })
         .collect()
 }

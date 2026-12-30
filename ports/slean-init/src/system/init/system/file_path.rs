@@ -5,6 +5,7 @@
 use lean_obj::{LString, Nat};
 use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
 use lean_types::{Option, OptionApi as _};
+use slean_base::utf8;
 
 /// `System.Platform.isWindows`, as the runtime answers it.
 fn is_windows() -> bool {
@@ -53,15 +54,20 @@ pub fn exe_extension() -> LString {
 }
 
 /// `isAbsolute` on a path's string: its first character a separator, or on Windows its second
-/// one `:` (`String.front` of the empty string is `'A'`, no separator).
-fn is_absolute_str(s: &str) -> bool {
-    s.chars().next().is_some_and(is_sep) || (is_windows() && s.chars().nth(1) == Some(':'))
+/// one `:` (`String.front` of the empty string is `'A'`, no separator). (Asked of its bytes: where they are no text, the
+/// first one alone says how many the first character has, spec 010 FR84.)
+fn is_absolute_str(s: &LString) -> bool {
+    let s = s.as_bytes();
+    s.first().is_some_and(|&first| {
+        is_sep(first.into())
+            || (is_windows() && s.get(utf8::width(first)).is_some_and(|c| *c == b':'))
+    })
 }
 
 /// `System.FilePath.isAbsolute p`.
 #[lean_obj::lean_export("System.FilePath.isAbsolute", boxed)]
 pub fn is_absolute(p: FilePath) -> bool {
-    is_absolute_str(p.to_string().as_str())
+    is_absolute_str(p.to_string())
 }
 
 /// `System.FilePath.isRelative p`: `!p.isAbsolute`.
@@ -109,7 +115,7 @@ fn join_str(p: LString, sub: &LString) -> LString {
 /// and `sub`.
 #[lean_obj::lean_export("System.FilePath.join")]
 pub fn join(p: FilePath, sub: FilePath) -> FilePath {
-    if is_absolute_str(sub.to_string().as_str()) {
+    if is_absolute_str(sub.to_string()) {
         sub
     } else {
         FilePath::mk(join_str(p.to_string().clone(), sub.to_string()))
@@ -117,9 +123,10 @@ pub fn join(p: FilePath, sub: FilePath) -> FilePath {
 }
 
 /// Where the parent of a path ends in the path's string.
-fn parent_end(s: &str) -> std::option::Option<usize> {
+fn parent_end(path: &LString) -> std::option::Option<usize> {
+    let s = path.as_str();
     let last = pos_of_last_sep(s);
-    if is_absolute_str(s) {
+    if is_absolute_str(path) {
         let after = after_root_directory(s);
         if after == s.len() {
             // a root directory
@@ -137,7 +144,7 @@ fn parent_end(s: &str) -> std::option::Option<usize> {
 #[lean_obj::lean_export("System.FilePath.parent")]
 pub fn parent(p: FilePath) -> Option<FilePath> {
     let s = p.to_string();
-    let end = parent_end(s.as_str());
+    let end = parent_end(s);
     Option::from_option(end.map(|e| FilePath::mk(copied(s, 0, e))))
 }
 
@@ -145,7 +152,7 @@ pub fn parent(p: FilePath) -> Option<FilePath> {
 pub fn without_end_separators(p: &FilePath) -> FilePath {
     let s = p.to_string();
     let text = s.as_str();
-    let root = match is_absolute_str(text) {
+    let root = match is_absolute_str(s) {
         true => after_root_directory(text),
         false => 0,
     };
@@ -201,8 +208,8 @@ pub fn extension(p: FilePath) -> Option<LString> {
 #[lean_obj::lean_export("System.FilePath.withFileName")]
 pub fn with_file_name(p: FilePath, fname: LString) -> FilePath {
     let s = p.to_string();
-    FilePath::mk(match parent_end(s.as_str()) {
-        Some(e) if !is_absolute_str(fname.as_str()) => join_str(copied(s, 0, e), &fname),
+    FilePath::mk(match parent_end(s) {
+        Some(e) if !is_absolute_str(&fname) => join_str(copied(s, 0, e), &fname),
         _ => fname,
     })
 }
@@ -240,19 +247,42 @@ pub fn with_extension(p: FilePath, ext: &LString) -> FilePath {
 /// `\`; elsewhere (one separator) the path itself.
 #[lean_obj::lean_export("System.FilePath.normalize")]
 pub fn normalize(p: FilePath) -> FilePath {
-    if !is_windows() {
-        return p;
+    match is_windows() {
+        true => FilePath::mk(windows_form(p.to_string())),
+        false => p,
     }
-    let s = p.to_string().as_str();
-    let mut chars: Vec<char> = s.chars().collect();
-    if chars.len() >= 2 && chars[1] == ':' && chars[0].is_ascii_lowercase() {
-        chars[0] = chars[0].to_ascii_uppercase();
+}
+
+/// [`normalize`] on Windows.
+#[cfg(any(windows, test))]
+fn windows_form(path: &LString) -> LString {
+    let mut bytes = path.as_bytes().to_vec();
+    if let [drive @ b'a'..=b'z', b':', ..] = &mut *bytes {
+        drive.make_ascii_uppercase();
     }
-    let out: String = chars
-        .into_iter()
-        .map(|c| if is_sep(c) { '\\' } else { c })
-        .collect();
-    FilePath::mk(LString::new(&out))
+    if std::str::from_utf8(&bytes).is_ok() {
+        for b in bytes.iter_mut().filter(|b| **b == b'/') {
+            *b = b'\\';
+        }
+        return LString::from_bytes(&bytes);
+    }
+    // spec 010 FR84: `String.map` of what is no text writes back what Lean's runtime takes for a character at each place, whose bytes can go on into
+    // the zero behind the last one.
+    let mut s = LString::from_bytes(&bytes);
+    let mut at = 0;
+    while at < s.as_bytes().len() {
+        let with_zero = [s.as_bytes(), &[0]].concat();
+        let c = utf8::decode(&with_zero, at).map_or('A' as u32, |(c, _)| c);
+        let c = if c == '/' as u32 { '\\' as u32 } else { c };
+        s = slean_rt::string::utf8_set(s, &Nat::small(at), c);
+        at += utf8::encode(c).1;
+    }
+    s
+}
+
+#[cfg(not(any(windows, test)))]
+fn windows_form(path: &LString) -> LString {
+    path.clone()
 }
 
 #[cfg(test)]
@@ -298,9 +328,57 @@ mod tests {
             text(&add_extension(path("a.b/c"), &LString::new(""))),
             "a.b/c"
         );
-        assert!(is_absolute_str("/x") && !is_absolute_str("x") && !is_absolute_str(""));
+        let absolute = |p: &str| is_absolute_str(&LString::new(p));
+        assert!(absolute("/x") && !absolute("x") && !absolute(""));
         assert_eq!(after_root_directory("/"), 1);
         assert_eq!(after_root_directory("ab"), 2);
+    }
+
+    /// spec 010 FR84, spec 035 FR11: a path's normal form on Windows, as official Lean 4.36.0 gave it there (in wine), also where its bytes are no text.
+    #[test]
+    fn a_path_s_normal_form_on_windows() {
+        let form = |bytes: &[u8]| {
+            windows_form(&LString::from_bytes(bytes))
+                .as_bytes()
+                .to_vec()
+        };
+        for (path, is) in [
+            ("", ""),
+            ("a/b\\c", "a\\b\\c"),
+            ("c:/a/B", "C:\\a\\B"),
+            ("c/a", "c\\a"),
+            ("é:/ℝ", "é:\\ℝ"),
+        ] {
+            assert_eq!(form(path.as_bytes()), is.as_bytes());
+        }
+        for (path, is) in [
+            (
+                &[47, 255, 226, 194, 226, 195][..],
+                &[92, 255, 226, 130, 162, 195, 128][..],
+            ),
+            (&[195, 130, 226, 122], &[195, 130, 226, 186, 128]),
+            (&[192, 237, 58, 130, 226], &[65, 58, 130, 65]),
+            (
+                &[244, 195, 159, 92, 46, 255, 191],
+                &[244, 131, 159, 156, 46, 255, 191],
+            ),
+            (
+                &[143, 58, 224, 255, 65, 245, 144, 240],
+                &[143, 58, 224, 191, 129, 65],
+            ),
+            (
+                &[239, 244, 160, 224, 143, 226, 244, 46],
+                &[239, 180, 160, 65, 65],
+            ),
+            (&[122, 47, 244, 191, 226], &[122, 92, 65]),
+            (&[47, 244, 192, 122, 97], &[92, 244, 128, 186, 161]),
+            (
+                &[58, 47, 245, 191, 191, 92, 194, 46],
+                &[58, 92, 65, 194, 174],
+            ),
+        ] {
+            assert_eq!(form(path), is, "{path:?}");
+        }
     }
 }
 
@@ -376,7 +454,3 @@ pub mod lean_consts {
         }
     }
 }
-
-/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
-#[path = "file_path/derived.rs"]
-pub mod derived;

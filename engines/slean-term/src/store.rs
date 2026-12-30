@@ -609,75 +609,6 @@ impl Store {
         }
     }
 
-    /// spec 017 DEC-9: this store (every name, level, string, level list, big natural, metadata
-    /// map and syntax node of a pack, interned in id order, and no expression) frozen with the
-    /// expressions `0..n` of the rows `backing[exprs]` (a pack's EXPR section: 16-byte rows and
-    /// their cold table, [`crate::rows`]), each built from its row's fields once its children are (rows refer to
-    /// earlier rows only: a row that does not, or of a kind no expression has, is refused; a
-    /// row's cached data is the build's, not the row's), and every id they hold checked by
-    /// [`Frozen::validate`] before the store is handed out (spec 003 FR14); their leaves are
-    /// indexed when a lookup first needs it ([`Store::freeze_deferring_expr_index`]).
-    pub fn freeze_over_expr_rows(
-        self,
-        backing: crate::mapped::Backing,
-        exprs: std::ops::Range<usize>,
-        n: u32,
-    ) -> Result<Frozen, String> {
-        let err = |m: &str| format!("expression rows: {m}");
-        if self.data.len(K_EXPR) != 0 {
-            return Err(err("the store holds expressions already"));
-        }
-        let rows: &[u8] = {
-            let b: &[u8] = (*backing).as_ref();
-            b.get(exprs)
-                .ok_or_else(|| err("past the end of the bytes"))?
-        };
-        if n > LOCAL_BIT {
-            return Err(err("too many expressions"));
-        }
-        let section = crate::rows::ExprSection::parse(rows, n)?;
-        let row = |i: usize| &rows[i * crate::rows::ROW..(i + 1) * crate::rows::ROW];
-        self.reserve_exprs(n);
-        let mut colds = Vec::new();
-        {
-            let env = Env(&self.data);
-            for i in 0..n as usize {
-                if row(i).iter().all(|&x| x == 0) {
-                    continue;
-                }
-                let v = section
-                    .view(i as u32)
-                    .ok_or_else(|| err(&format!("expression {i}: a row no expression has")))?;
-                let later = |e: ExprId| e.0 as usize >= i;
-                let bad = match v {
-                    ExprView::App(f, a) => later(f) || later(a),
-                    ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => later(t) || later(b),
-                    ExprView::Let(_, t, x, b, _) => later(t) || later(x) || later(b),
-                    ExprView::MData(_, x) | ExprView::Proj(_, _, x) => later(x),
-                    _ => false,
-                };
-                if bad {
-                    return Err(err(&format!(
-                        "expression {i} refers to a missing object (a later row)"
-                    )));
-                }
-                let (node, cold) = ExprNode::build(v, &env);
-                self.data.exprs.write(i as u32, node);
-                if node.has_cold() && cold != Cold::default() {
-                    colds.push((i as u32, cold));
-                }
-            }
-        }
-        self.data.next[K_EXPR].store(n, Ordering::Release);
-        let mut f = self.freeze_deferring_expr_index(n);
-        let binders = colds
-            .iter()
-            .any(|&(id, _)| matches!(f.data.exprs.get(id).kind(), ExprKind::Lam | ExprKind::Pi));
-        f.data.cold_table = Some(crate::cold::ColdTable::from_sorted(n, binders, colds));
-        f.validate()?;
-        Ok(f)
-    }
-
     /// [`Store::freeze`] for a store whose expressions `0..n` were published unindexed
     /// ([`Store::bulk_publish_exprs_unindexed`]): the leaves among them are indexed
     /// when a lookup first needs it, or ahead of that by
@@ -821,6 +752,24 @@ impl<'s> Builder<'s> {
     /// The store this builder interns into.
     pub fn store(&self) -> &'s Store {
         self.store
+    }
+
+    /// How many ids of each kind are in use, where this is the store's only builder: it hands them out in order, so a term made later has a higher one.
+    pub fn used(&self) -> TermCounts {
+        let used = |k: usize| match self.blocks[k] {
+            Block { end: 0, .. } => self.store.data.len(k),
+            block => block.next,
+        };
+        TermCounts {
+            names: used(K_NAME),
+            strs: used(K_STR),
+            levels: used(K_LEVEL),
+            level_lists: used(K_LIST),
+            exprs: used(K_EXPR),
+            nats: used(K_NAT),
+            mdatas: used(K_MDATA),
+            syntaxes: used(K_SYNTAX),
+        }
     }
 
     /// Gives back the ids this builder reserved and did not use, for each kind whose last
@@ -1136,11 +1085,47 @@ impl<'a> FlatExprTable<'a> {
     }
 }
 
+/// Number of ids reserved per kind (an upper bound on the objects: unused slots are holes).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct TermCounts {
+    /// Names.
+    pub names: u32,
+    /// Strings.
+    pub strs: u32,
+    /// Universe levels.
+    pub levels: u32,
+    /// Lists of universe levels.
+    pub level_lists: u32,
+    /// Expressions.
+    pub exprs: u32,
+    /// Natural numbers of at least 64 bits.
+    pub nats: u32,
+    /// Metadata maps.
+    pub mdatas: u32,
+    /// Syntax nodes.
+    pub syntaxes: u32,
+}
+
 /// How a frozen store finds existing nodes: the shards of the store it came from, read without
 /// their locks ([`Shard::frozen`]).
 pub(crate) type FrozenIndex = [Box<[Shard]>; KINDS];
 
 impl Frozen {
+    /// The number of ids reserved per kind.
+    pub fn counts(&self) -> TermCounts {
+        let d = &self.data;
+        TermCounts {
+            names: d.len(K_NAME),
+            strs: d.len(K_STR),
+            levels: d.len(K_LEVEL),
+            level_lists: d.len(K_LIST),
+            exprs: d.len(K_EXPR),
+            nats: d.len(K_NAT),
+            mdatas: d.len(K_MDATA),
+            syntaxes: d.len(K_SYNTAX),
+        }
+    }
+
     /// The store back from a frozen one built in memory ([`Store::freeze`]), to intern more
     /// terms into: every id stays what it was. A store whose expression index is deferred is given
     /// back as it is.

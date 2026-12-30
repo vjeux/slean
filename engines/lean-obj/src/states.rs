@@ -222,13 +222,37 @@ pub(crate) fn applies(f: &Obj) {
 }
 
 /// Whether the closure `f` runs code that isn't slean's own.
-fn runs_leans(f: &Obj) -> bool {
+pub fn runs_leans(f: &Obj) -> bool {
     if f.tag() != Some(slean_rt::lean::LeanClosure) {
         return false;
     }
     // SAFETY: `f` is a live closure (its tag), whose function pointer is readable.
     let fun = unsafe { slean_rt::lean::lean_closure_fun(f.as_raw()) } as usize;
     !slean_os::objects::is_own_code(fun) || STUB.get().is_some_and(|stub| stub(fun) != 0)
+}
+
+/// Whether nothing but slean's own code runs in the closure `f`, whatever it's given: it's slean's, and what it holds are numbers, or closures of which that's so, as they are or in an `Option`.
+/// (A closure of slean's that holds one of Lean's gives it what it gets itself.)
+pub fn is_own_through(f: &Obj) -> bool {
+    let mut all = vec![f];
+    while let Some(f) = all.pop() {
+        let Some((_, held)) = crate::closure::Closure::cast_ref(f).parts() else {
+            return false;
+        };
+        if runs_leans(f) {
+            return false;
+        }
+        // (`some f`, or anything else that has one field and nothing beside it)
+        let in_an_option = |x: &'_ Obj| x.ctor().is_some_and(|c| c.has_shape(1, 0));
+        for x in held {
+            let mut x = x;
+            while in_an_option(x) {
+                x = x.ctor().expect("as above").field(0);
+            }
+            all.extend(x.unbox().is_none().then_some(x));
+        }
+    }
+    true
 }
 
 /// slean's code is about to apply `f` to `args` in the monad `m`: if `f`'s code is Lean's, and the

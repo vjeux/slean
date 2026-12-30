@@ -6,13 +6,13 @@ use slean_olean::decode::Decoder;
 use slean_olean::image::Image;
 use slean_olean::module::ModuleData;
 use slean_olean::term::TermsSink;
+use slean_pack::adapter;
 use slean_pack::asked::{Asked, Ids, InStore};
-use slean_pack::format::{Profile, SectionKind};
+use slean_pack::form::changed::{Apart, ByHand};
+use slean_pack::format::SectionKind;
 use slean_pack::raw::{Error, Pack};
-use slean_pack::tables::Most;
 use slean_pack::terms::TermTables;
-use slean_pack::{adapter, write};
-use slean_term::{ExprId, Local, NameId, Store, Terms, TermsMut};
+use slean_term::{Builder, ExprId, Local, NameId, Store, Terms, TermsMut};
 
 /// Each constant's name, type and value (or proof) by their rows in the pack, of the module's last part, which has all of them, in its order.
 fn terms_of(pack: &Pack) -> Vec<(NameId, ExprId, Option<ExprId>)> {
@@ -127,11 +127,9 @@ fn what_is_asked_for_is_what_leans_file_has() {
     }
 }
 
-/// A pack of the terms in `store` alone.
-fn pack_of(store: Store) -> Vec<u8> {
-    let store = store.freeze();
-    let sections = slean_pack::terms::sections(&store, store.counts(), &Most::PACK).unwrap();
-    write::to_bytes(Profile::Module, "", &sections).0
+/// A file of the terms that `make` makes, and nothing else; and what `make` gave.
+fn file_of<T>(make: impl FnOnce(&mut Builder<'_>) -> T) -> (Vec<u8>, T) {
+    ByHand::default().file(make).unwrap()
 }
 
 /// spec 014 FR16: a term is as deep as it is: a million arrows need no more of the thread's stack than two.
@@ -143,14 +141,8 @@ fn a_deep_term_is_asked_for_on_a_small_stack() {
         let bi = slean_term::BinderInfo::Default;
         (0..1_000_000).fold(prop, |e, _| b.mk_pi(name, prop, e, bi))
     };
-    let made = Store::new();
-    let last = {
-        let mut b = made.builder();
-        let last = deep(&mut b);
-        b.give_back();
-        last
-    };
-    let pack = Pack::of_bytes(pack_of(made)).unwrap();
+    let (file, last) = file_of(deep);
+    let pack = Pack::of_bytes(file).unwrap();
     let small = slean_base::thread::Builder::new().stack_size(256 << 10);
     let asked = small.spawn(move || {
         let rows = TermTables::of(&pack).unwrap();
@@ -169,35 +161,25 @@ fn a_deep_term_is_asked_for_on_a_small_stack() {
 /// doesn't need it is read as ever.
 #[test]
 fn a_damaged_row_is_an_error_where_it_is_needed() {
-    let made = Store::new();
-    let (good, bad, y) = {
-        let mut b = made.builder();
+    let (file, [good, bad]) = file_of(|b| {
         let [x, y] = ["x", "y"].map(|n| b.mk_name_str(NameId::ANONYMOUS, n));
         let none = b.intern_levels(&[]);
         let [x, y] = [x, y].map(|n| b.mk_const(n, none));
-        let both = (b.mk_app(x, x), b.mk_app(y, y), y);
-        b.give_back();
-        both
-    };
-    let mut bytes = pack_of(made);
-    let at = {
-        let pack = Pack::of_bytes(bytes.clone()).unwrap();
-        let (rows, _) = pack.section(SectionKind::Expr).unwrap();
-        rows.as_ptr() as usize - pack.bytes().as_ptr() as usize
-    };
-    // (the row says that it refers to itself)
-    let row = at + bad.0 as usize * slean_term::rows::ROW;
-    let refers = u32::from_le_bytes(bytes[row + 4..row + 8].try_into().unwrap());
-    assert_eq!(refers, y.0, "the function of the application");
-    bytes[row + 4..row + 8].copy_from_slice(&bad.0.to_le_bytes());
-    let pack = Pack::of_bytes(bytes).unwrap();
+        [b.mk_app(x, x), b.mk_app(y, y)]
+    });
+    let mut apart = Apart::of(&file).unwrap();
+    // (a file has this row in the first piece of expressions, and there it's no expression any more)
+    apart.no_expression(bad.0).unwrap();
+    let pack = Pack::of_bytes(apart.file()).unwrap();
     let rows = TermTables::of(&pack).unwrap();
     let (store, in_store) = (Store::new(), InStore::of(&rows));
     let mut b = store.builder();
     let mut asked = Asked::into_store(&rows, &mut b, &in_store);
     for _ in 0..2 {
         let table = SectionKind::Expr;
-        assert!(matches!(asked.expr(bad), Err(Error::Ref { table: t, .. }) if t == table));
+        assert!(
+            matches!(asked.expr(bad), Err(Error::Ref { table: t, id, .. }) if t == table && id == u64::from(bad.0))
+        );
         asked.expr(good).unwrap();
     }
     assert!(

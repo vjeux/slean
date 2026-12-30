@@ -5,6 +5,7 @@
 use crate::compiler::lcnf::basic::FKey;
 use crate::compiler::lcnf::depends_on::FVarSet;
 use crate::compiler::lcnf::infer_type::empty_lctx;
+use crate::core::rt::message::cat;
 use lean_obj::{LArray, LString, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{
@@ -53,12 +54,6 @@ fn of_nat(n: &Nat) -> MessageData {
     crate::core::rt::message::of_format(lean_types::init::data::format::basic::Format::text(
         LString::new(&n.to_string()),
     ))
-}
-
-fn cat(parts: impl IntoIterator<Item = MessageData>) -> MessageData {
-    let mut it = parts.into_iter();
-    let first = it.next().unwrap();
-    it.fold(first, MessageData::compose)
 }
 
 fn throw<T>(m: &mut CompilerM<'_>, msg: MessageData) -> Res<T> {

@@ -83,12 +83,14 @@ const STEP_TIMEOUT: Duration = Duration::from_secs(600);
 const WRITTEN_DOWN_BY: [&str; 2] = [include_str!("rebuilds.rs"), include_str!("normalize.rs")];
 
 /// `text` with each of the directories `paths` as its word: under the path given, and under its real
-/// one, which a program that asks where it is gets when a link leads there.
+/// one, which a program that asks where it is gets when a link leads there; in whatever way it's written ([`crate::normalize::spelled`]).
 fn without_paths(text: &str, paths: &[(&Path, &str)]) -> String {
     let mut text = text.to_string();
     for &(path, word) in paths {
         for p in path.canonicalize().into_iter().chain([path.to_path_buf()]) {
-            text = text.replace(&*p.to_string_lossy(), word);
+            for written in crate::normalize::spelled(&p) {
+                text = text.replace(&written, word);
+            }
         }
     }
     text
@@ -724,11 +726,8 @@ impl Side<'_> {
         seen.see("build", Some(built), build_messages(&out));
         for line in std::fs::read_to_string(&own).unwrap_or_default().lines() {
             let (file, why) = line.split_once(": ").unwrap_or((line, ""));
-            let file = file
-                .strip_prefix(&*self.dir.to_string_lossy())
-                .unwrap_or(file);
             seen.alone
-                .insert(file.trim_start_matches('/').to_string(), why.to_string());
+                .insert(in_scenario(&self.without_paths(file)), why.to_string());
         }
         let built = built == Exit::Code(0);
         if files.contains_key(&at_root(root, "Main.lean")) {
@@ -870,15 +869,7 @@ impl Side<'_> {
         // A module's files name their own directory (a linter's log, for one): each side's are read
         // as if every run built in one place.
         let own = self.dir.to_string_lossy().into_owned();
-        let theirs = own
-            .replace(
-                &format!("/{}/", process_directory()),
-                &format!("/{:010}/", 0),
-            )
-            .replace(
-                &format!("/{}/", self.form.directory()),
-                &format!("/{STOCK}/"),
-            );
+        let theirs = as_of_one_place(&own, self.form.directory());
         let modules: BTreeSet<String> = modules.iter().map(|m| m.replace('.', "/")).collect();
         let packages = scenario
             .packages
@@ -1400,7 +1391,7 @@ impl Editor {
     }
 
     fn uri(file: &Path) -> String {
-        format!("file://{}", file.display())
+        crate::normalize::file_uri(file)
     }
 
     fn shows(&self, file: &Path) -> bool {
@@ -1585,7 +1576,7 @@ fn run_side(
     for d in [&dir, &logs, &top.join("cache")] {
         std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
     }
-    let dir = dir.canonicalize().map_err(|e| e.to_string())?;
+    let dir = crate::normalize::real_path(&dir).map_err(|e| e.to_string())?;
     let mut side = Side {
         ctx,
         bin,
@@ -1602,9 +1593,9 @@ fn run_side(
             std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
         let before = std::fs::metadata(&p).and_then(|m| m.modified());
-        // A lakefile names a package's repository by its place.
+        // A lakefile names a package's repository by its place, in a string, where `\` would begin an escape: with `/` on Windows, too.
         let here = (path.ends_with("lakefile.toml") || path.ends_with("lakefile.lean"))
-            .then(|| text.replace("<dir>", &dir.to_string_lossy()));
+            .then(|| text.replace("<dir>", &crate::as_named(&dir)));
         std::fs::write(&p, here.as_deref().unwrap_or(text))
             .map_err(|e| format!("{}: {e}", p.display()))?;
         if keep && let Ok(t) = before {
@@ -1750,6 +1741,23 @@ fn without_local_changes(answer: &str) -> String {
     s
 }
 
+/// The directory `own` of a side whose form has the directory `form`, as official Lean's side in a run of nobody's has it: as long, and the same whoever ran.
+fn as_of_one_place(own: &str, form: &str) -> String {
+    let sep = std::path::MAIN_SEPARATOR;
+    own.replace(
+        &format!("{sep}{}{sep}", process_directory()),
+        &format!("{sep}{:010}{sep}", 0),
+    )
+    .replace(&format!("{sep}{form}{sep}"), &format!("{sep}{STOCK}{sep}"))
+}
+
+/// A file of the workspace as the scenario names it, from what a run says of it: below the workspace's `<dir>`, with `/` on Windows too.
+fn in_scenario(file: &str) -> String {
+    let file = file.strip_prefix("<dir>").unwrap_or(file);
+    let file = crate::as_named(Path::new(file));
+    file.trim_start_matches('/').to_string()
+}
+
 /// Whether an answer of `lean`'s (its exit code, then its messages) is the error of an import that
 /// is not there.
 fn import_refused(answer: &str) -> bool {
@@ -1763,8 +1771,11 @@ fn import_refused(answer: &str) -> bool {
 /// The messages of the build that `answer`, slean's editor's of a file, says went wrong before it.
 fn failed_before(answer: &str) -> Option<impl Iterator<Item = &str>> {
     let (first, rest) = answer.split_once('\n')?;
-    let own = first
-        .strip_prefix("0:0-1:0 error: `<toolchain>/bin/lake setup-file ")?
+    let lake = first.strip_prefix("0:0-1:0 error: `<toolchain>")?;
+    let own = ["/bin/lake", r"\bin\lake.exe"]
+        .iter()
+        .find_map(|l| lake.strip_prefix(l))?
+        .strip_prefix(" setup-file ")?
         .strip_suffix(" -` failed:")?;
     let said = rest.trim_end().strip_prefix("\nstderr:\n")?;
     let said = said.strip_suffix("\nFailed to build module dependencies.")?;
@@ -1792,7 +1803,7 @@ fn says_what_the_build_said(answer: &str, theirs: &str, build: &str) -> bool {
         circle
             && match bad {
                 Some((file, module)) => {
-                    failed(&file.replace('/', ".")) && failed(module.trim_end_matches('\''))
+                    failed(&file.replace(['/', '\\'], ".")) && failed(module.trim_end_matches('\''))
                 }
                 None => l.starts_with("  ") && l.contains("/+"),
             }
@@ -2408,6 +2419,46 @@ mod tests {
         assert_eq!(against("exit code 0\n", "exit code 139\n"), 1);
         assert_eq!(against("exit code 139\n", "killed by signal 11\n"), 1);
         assert_eq!(against("exit code 1\n", "exit code 0\n"), 1);
+    }
+
+    /// spec 040 FR93, spec 006 FR20: a file of the workspace is named as the scenario names it, whatever separator the system has; and what the editor
+    /// says of a build that failed is told on Windows as elsewhere.
+    #[test]
+    fn a_run_names_files_as_the_scenario_does() {
+        assert_eq!(in_scenario("<dir>/Adv/A.lean"), "Adv/A.lean");
+        assert_eq!(in_scenario("Adv/A.lean"), "Adv/A.lean");
+        if cfg!(windows) {
+            assert_eq!(in_scenario(r"<dir>\Adv\A.lean"), "Adv/A.lean");
+        }
+        for (lake, file) in [
+            ("/bin/lake", "<dir>/Probe_Main.lean"),
+            (r"\bin\lake.exe", r"<dir>\Probe_Main.lean"),
+        ] {
+            let answer = format!(
+                "0:0-1:0 error: `<toolchain>{lake} setup-file {file} -` failed:\n\nstderr:\n✖ Building Adv.A\nerror: Adv/A.lean:1:0: x\n✖ Running setup-file {file}\nFailed to build module dependencies.\n"
+            );
+            let said: Vec<&str> = failed_before(&answer)
+                .expect("a build that failed")
+                .collect();
+            assert_eq!(said, ["error: Adv/A.lean:1:0: x"]);
+        }
+        let sep = std::path::MAIN_SEPARATOR;
+        let own = [
+            process_directory().as_str(),
+            Form::Olean.directory(),
+            "a",
+            "w",
+        ]
+        .join(&sep.to_string());
+        let own = format!("{sep}runs{sep}{own}");
+        let theirs = as_of_one_place(&own, Form::Olean.directory());
+        assert_eq!(
+            theirs,
+            format!("{sep}runs{sep}0000000000{sep}{STOCK}{sep}a{sep}w")
+        );
+        assert_eq!(theirs.len(), own.len());
+        let real = crate::normalize::real_path(&std::env::temp_dir()).unwrap();
+        assert!(!real.to_string_lossy().starts_with(r"\\?\"), "{real:?}");
     }
 
     /// spec 040 FR93: a module that had a process of its own shared nothing with the others. The scenario names it, and

@@ -1,33 +1,19 @@
-//! A pack's term tables (spec 017 DEC-9): names, levels and expressions as slean-term's node rows,
-//! strings, level lists, big naturals, metadata maps and syntax trees, written from a
-//! slean-term store whose ids are children first, read back with every index checked where it is
-//! followed, and thawed into a slean-term store with the same ids.
-//!
-//! Sections (row counts in the directory):
-//! - `NAME`, `LEVEL`: 24-byte rows ([`slean_term::NameNode::to_le_bytes`], ...); `EXPR`:
-//!   [`slean_term::rows`].
-//! - `STR`, `LEVELS`, `NAT`: `len + 1` u32 offsets, then the bytes (UTF-8, u32 level ids,
-//!   little-endian magnitudes).
-//! - `MDATA`, `SYNTAX`: offsets, then one record per metadata map or syntax node (varints: see
-//!   [`encode_mdata`], [`encode_syntax`]).
+//! A pack's terms (spec 017 DEC-9): names, levels and expressions, strings, lists of levels, big naturals, metadata and syntax trees, read with every number
+//! checked where it's followed, and put into a slean-term store under the same numbers. The rows of metadata and syntax are records of their own here (varints:
+//! [`encode_mdata`], [`encode_syntax`]).
 
+use crate::form::read::Form;
 use crate::format::SectionKind;
 use crate::raw::{Error, Pack};
-use crate::tables::{Most, number};
-use crate::write::Section;
 use slean_base::hash::table::FxHashMap;
 use slean_base::names::{self, Name};
 use slean_term::{
-    DataValue, ExprId, ExprView, KVMap, LevelId, LevelNode, LevelView, LevelsId, MDataId, NameId,
-    NameNode, NameNumber, NameView, NatId, NatValue, Natural, Preresolved, SourceInfo, StrId,
-    Substring, SyntaxId, SyntaxNode, Terms, TermsMut, is_big_name_number,
+    DataValue, ExprId, ExprView, KVMap, LevelId, LevelView, LevelsId, MDataId, NameId, NameNumber,
+    NameView, NatId, NatValue, Natural, Preresolved, SourceInfo, StrId, Substring, SyntaxId,
+    SyntaxNode, TermsMut, is_big_name_number,
 };
 use std::borrow::Cow;
 use std::collections::BTreeSet;
-
-fn put_u32(b: &mut Vec<u8>, v: u32) {
-    b.extend_from_slice(&v.to_le_bytes());
-}
 
 fn put_var(b: &mut Vec<u8>, mut v: u64) {
     while v >= 0x80 {
@@ -35,41 +21,6 @@ fn put_var(b: &mut Vec<u8>, mut v: u64) {
         v >>= 7;
     }
     b.push(v as u8);
-}
-
-/// The table `kind` of `items`, each item's end below `most.places` (spec 017 FR71).
-fn offsets_section(
-    kind: SectionKind,
-    most: &Most,
-    items: impl Iterator<Item = Vec<u8>>,
-) -> Result<Section, Error> {
-    let mut offs = vec![0u32];
-    let mut data = Vec::new();
-    for it in items {
-        data.extend_from_slice(&it);
-        offs.push(number(kind, data.len(), most.places)?);
-    }
-    let rows = (offs.len() - 1) as u64;
-    let mut b = Vec::with_capacity(offs.len() * 4 + data.len());
-    for o in offs {
-        put_u32(&mut b, o);
-    }
-    b.extend_from_slice(&data);
-    Ok(Section {
-        kind,
-        level: 0,
-        rows,
-        bytes: b,
-    })
-}
-
-/// The ids in use of a kind: slean-term reserves ids by chunk, the unused tail is holes.
-fn live(n: u32, is_hole: impl Fn(u32) -> bool) -> u32 {
-    let mut n = n;
-    while n > 0 && is_hole(n - 1) {
-        n -= 1;
-    }
-    n
 }
 
 fn nat_value(b: &mut Vec<u8>, v: NatValue) {
@@ -207,77 +158,6 @@ pub fn encode_syntax(s: &SyntaxNode) -> Vec<u8> {
         }
     }
     b
-}
-
-/// The term sections of `t`: one builder's store, so its ids are children first; an error for a
-/// table whose offsets would not stay below `most` (spec 017 FR71).
-pub fn sections<T: Terms>(
-    t: &T,
-    counts: slean_term::TermCounts,
-    most: &Most,
-) -> Result<Vec<Section>, Error> {
-    let names = live(counts.names, |i| t.name(NameId(i)).to_le_bytes()[0] == 0);
-    let levels = live(counts.levels, |i| {
-        t.level(LevelId(i)).kind() == slean_term::LevelKind::Hole
-    });
-    let exprs = live(counts.exprs, |i| t.expr(ExprId(i)).is_hole());
-    let rows = |n: u32, f: &dyn Fn(u32) -> [u8; 24]| {
-        let mut b = Vec::with_capacity(n as usize * 24);
-        for i in 0..n {
-            b.extend_from_slice(&f(i));
-        }
-        b
-    };
-    Ok(vec![
-        Section {
-            kind: SectionKind::Name,
-            level: 0,
-            rows: names as u64,
-            bytes: rows(names, &|i| t.name(NameId(i)).to_le_bytes()),
-        },
-        Section {
-            kind: SectionKind::Level,
-            level: 0,
-            rows: levels as u64,
-            bytes: rows(levels, &|i| t.level(LevelId(i)).to_le_bytes()),
-        },
-        Section {
-            kind: SectionKind::Expr,
-            level: 0,
-            rows: exprs as u64,
-            bytes: slean_term::rows::expr_section(t, exprs),
-        },
-        offsets_section(
-            SectionKind::Str,
-            most,
-            (0..counts.strs).map(|i| t.str(StrId(i)).as_bytes().to_vec()),
-        )?,
-        offsets_section(
-            SectionKind::Levels,
-            most,
-            (0..counts.level_lists).map(|i| {
-                t.levels(LevelsId(i))
-                    .iter()
-                    .flat_map(|l| l.0.to_le_bytes())
-                    .collect()
-            }),
-        )?,
-        offsets_section(
-            SectionKind::Nat,
-            most,
-            (0..counts.nats).map(|i| t.nat(NatId(i)).to_le_bytes()),
-        )?,
-        offsets_section(
-            SectionKind::MData,
-            most,
-            (0..counts.mdatas).map(|i| encode_mdata(t.mdata(MDataId(i)))),
-        )?,
-        offsets_section(
-            SectionKind::Syntax,
-            most,
-            (0..counts.syntaxes).map(|i| encode_syntax(t.syntax(SyntaxId(i)))),
-        )?,
-    ])
 }
 
 /// Which ids a store gave to a pack's rows: what a row refers to is looked up there.
@@ -421,60 +301,6 @@ impl<K: Known> IdMaps<'_, K> {
     }
 }
 
-/// A table of `len + 1` u32 offsets followed by its data.
-#[derive(Clone, Copy)]
-struct Offsets<'a> {
-    offsets: &'a [u8],
-    data: &'a [u8],
-    len: u32,
-    kind: SectionKind,
-}
-
-impl<'a> Offsets<'a> {
-    fn of(pack: &'a Pack, kind: SectionKind) -> Result<Offsets<'a>, Error> {
-        let (b, n) = pack.section(kind)?;
-        let n = u32::try_from(n).map_err(|_| Error::Cut { table: kind })?;
-        let off_len = (n as usize + 1) * 4;
-        if off_len > b.len() {
-            return Err(Error::Truncated("offsets"));
-        }
-        let (offsets, data) = b.split_at(off_len);
-        // spec 017 FR71: the last row's end is the data's: offsets cut to 32 bits, those of a
-        // table past 4 GiB, are of other bytes and look like any others.
-        let end = u32::from_le_bytes(offsets[off_len - 4..].try_into().expect("4 bytes"));
-        if end as usize != data.len() {
-            return Err(Error::Cut { table: kind });
-        }
-        Ok(Offsets {
-            offsets,
-            data,
-            len: n,
-            kind,
-        })
-    }
-
-    /// Where row `id` begins, as the table says it; of the one after the last, where that ends.
-    fn begins(&self, id: u32) -> usize {
-        let at = id as usize * 4;
-        u32::from_le_bytes(self.offsets[at..at + 4].try_into().expect("4 bytes")) as usize
-    }
-
-    fn get(&self, id: u32) -> Result<&'a [u8], Error> {
-        if id >= self.len {
-            return Err(Error::Row {
-                table: self.kind,
-                id: id as u64,
-                len: self.len as u64,
-            });
-        }
-        let (s, e) = (self.begins(id), self.begins(id + 1));
-        self.data.get(s..e).ok_or_else(|| Error::Range {
-            table: self.kind,
-            id: id as u64,
-        })
-    }
-}
-
 /// A record being decoded: varints and bytes, every read checked.
 struct Rec<'a> {
     b: &'a [u8],
@@ -534,15 +360,6 @@ impl Rec<'_> {
     }
 }
 
-/// A pack's expression rows (spec 017 DEC-11), and how many they are.
-fn exprs_of(pack: &Pack) -> Result<(slean_term::rows::ExprSection<'_>, u32), Error> {
-    let short = || Error::Truncated("expression rows");
-    let (b, n) = pack.section(SectionKind::Expr)?;
-    let n = u32::try_from(n).map_err(|_| short())?;
-    let rows = slean_term::rows::ExprSection::parse(b, n).map_err(|_| short())?;
-    Ok((rows, n))
-}
-
 /// The big natural of these bytes, little-endian: `None` for one below `2^64`, which a pack holds where it
 /// is used, and for one with a zero byte on top.
 fn big_natural(bytes: &[u8]) -> Option<Natural> {
@@ -552,86 +369,40 @@ fn big_natural(bytes: &[u8]) -> Option<Natural> {
 /// A pack's term tables, read with every index checked.
 #[derive(Clone, Copy)]
 pub struct TermTables<'a> {
-    names: &'a [u8],
-    levels: &'a [u8],
-    exprs: slean_term::rows::ExprSection<'a>,
-    strs: Offsets<'a>,
-    lists: Offsets<'a>,
-    nats: Offsets<'a>,
-    mdatas: Offsets<'a>,
-    syntaxes: Offsets<'a>,
+    form: &'a Form,
     pub n_names: u32,
     pub n_levels: u32,
     pub n_exprs: u32,
-}
-
-fn rows_of(pack: &Pack, kind: SectionKind) -> Result<(&[u8], u32), Error> {
-    let (b, n) = pack.section(kind)?;
-    let n32 = u32::try_from(n).map_err(|_| Error::Truncated("term rows"))?;
-    if (n as usize).checked_mul(24) != Some(b.len()) {
-        return Err(Error::Truncated("term rows"));
-    }
-    Ok((b, n32))
-}
-
-fn row(b: &[u8], i: u32) -> &[u8; 24] {
-    b[i as usize * 24..i as usize * 24 + 24]
-        .try_into()
-        .expect("24 bytes")
-}
-
-/// How many rows of a table one thread looks at in one go. (A package's pack has millions.)
-const SOME: usize = 1 << 14;
-
-/// Whether `is` is so of each of a table's `n` rows, asked on several threads.
-pub(crate) fn all_rows(
-    n: usize,
-    is: impl Fn(usize) -> Result<bool, Error> + Sync,
-) -> Result<bool, Error> {
-    all(n.div_ceil(SOME), |k| {
-        let from = k * SOME;
-        (from..n.min(from + SOME)).try_fold(true, |all, i| Ok(all && is(i)?))
-    })
-}
-
-/// Whether `is` is so of each number below `n`, asked on several threads.
-pub(crate) fn all(
-    n: usize,
-    is: impl Fn(usize) -> Result<bool, Error> + Sync,
-) -> Result<bool, Error> {
-    let all = slean_base::desks::each(n, is);
-    all.into_iter().try_fold(true, |all, its| Ok(all && its?))
+    /// How many strings, level lists, big naturals, metadata maps and syntax nodes there are.
+    side: [u32; 5],
 }
 
 impl<'a> TermTables<'a> {
     pub fn of(pack: &'a Pack) -> Result<TermTables<'a>, Error> {
-        let (names, n_names) = rows_of(pack, SectionKind::Name)?;
-        let (levels, n_levels) = rows_of(pack, SectionKind::Level)?;
-        let (exprs, n_exprs) = exprs_of(pack)?;
+        use SectionKind as K;
+        let side = [K::Str, K::Levels, K::Nat, K::MData, K::Syntax];
+        let form = pack.form();
         Ok(TermTables {
-            names,
-            levels,
-            exprs,
-            strs: Offsets::of(pack, SectionKind::Str)?,
-            lists: Offsets::of(pack, SectionKind::Levels)?,
-            nats: Offsets::of(pack, SectionKind::Nat)?,
-            mdatas: Offsets::of(pack, SectionKind::MData)?,
-            syntaxes: Offsets::of(pack, SectionKind::Syntax)?,
-            n_names,
-            n_levels,
-            n_exprs,
+            form,
+            n_names: form.rows(K::Name),
+            n_levels: form.rows(K::Level),
+            n_exprs: form.rows(K::Expr),
+            side: side.map(|k| form.rows(k)),
         })
+    }
+
+    /// How many expressions, the first ones, are in the file's first group: of a module's own file what everybody sees who imports it, without theorems' proofs.
+    pub fn exprs_of_the_first_group(&self) -> u32 {
+        self.form.rows_of_the_first_group(SectionKind::Expr)
     }
 
     /// The number of strings, level lists, big naturals, metadata maps and syntax nodes.
     pub fn side_counts(&self) -> [u32; 5] {
-        [
-            self.strs.len,
-            self.lists.len,
-            self.nats.len,
-            self.mdatas.len,
-            self.syntaxes.len,
-        ]
+        self.side
+    }
+
+    fn n_strs(&self) -> u32 {
+        self.side[0]
     }
 
     fn bad(table: SectionKind, id: u32, word: u64) -> Error {
@@ -658,66 +429,64 @@ impl<'a> TermTables<'a> {
         Self::check_row(SectionKind::Name, id, self.n_names)
     }
 
-    /// Name `id`'s node: its prefix an earlier name, its string a string of the table. The anonymous name is the first one alone:
+    /// Name `id`: its prefix an earlier name, its string a string of the table. The anonymous name is the first one alone:
     /// whoever refers to a name goes by its number (spec 017 FR83).
-    pub fn name(&self, id: u32) -> Result<NameNode, Error> {
+    pub fn name(&self, id: u32) -> Result<NameView, Error> {
+        let name = self.name_as_said(id)?;
+        if let NameView::Num(_, NameNumber::Big(digits)) = name
+            && !is_big_name_number(self.str(digits.0)?)
+        {
+            return Err(Self::bad(SectionKind::Name, id, u64::from(digits.0)));
+        }
+        Ok(name)
+    }
+
+    /// [`TermTables::name`], but nobody has looked whether the digits of a large number are some.
+    pub(crate) fn name_as_said(&self, id: u32) -> Result<NameView, Error> {
         let t = SectionKind::Name;
         Self::check_row(t, id, self.n_names)?;
-        let n = NameNode::from_le_bytes(row(self.names, id)).ok_or_else(|| Self::bad(t, id, 0))?;
-        match n.view() {
+        let name = self.form.name(id)?;
+        match name {
             NameView::Anonymous if id == NameId::ANONYMOUS.0 => {}
             NameView::Anonymous => return Err(Self::bad(t, id, 0)),
             NameView::Str(p, s) => {
                 if p.0 >= id {
                     return Err(Self::bad(t, id, p.0 as u64));
                 }
-                Self::check_row(SectionKind::Str, s.0, self.strs.len)?;
+                Self::check_row(SectionKind::Str, s.0, self.n_strs())?;
             }
             NameView::Num(p, k) => {
                 if p.0 >= id {
                     return Err(Self::bad(t, id, p.0 as u64));
                 }
-                if let NameNumber::Big(digits) = k
-                    && !is_big_name_number(self.str(digits.0)?)
-                {
-                    return Err(Self::bad(t, id, u64::from(digits.0)));
+                if let NameNumber::Big(digits) = k {
+                    Self::check_row(SectionKind::Str, digits.0, self.n_strs())?;
                 }
             }
         }
-        Ok(n)
+        Ok(name)
     }
 
-    /// Whether each name has its own hash (`Name.hash`) beside it, by which it's looked for.
-    pub(crate) fn have_their_hashes(&self) -> Result<bool, Error> {
-        let has = |id: u32| {
-            let its = self.name(id)?;
-            let hash = match its.view() {
-                NameView::Anonymous => names::ANONYMOUS_HASH,
-                NameView::Str(p, s) => {
-                    names::hash(self.name(p.0)?.hash(), names::Part::Str(self.str(s.0)?))
-                }
-                NameView::Num(p, n) => {
-                    let part = match n {
-                        NameNumber::Small(n) => names::Part::Num(n),
-                        NameNumber::Big(digits) => names::Part::Big(self.str(digits.0)?),
-                    };
-                    names::hash(self.name(p.0)?.hash(), part)
-                }
-            };
-            Ok(its.hash() == hash)
-        };
-        all_rows(self.n_names as usize, |id| has(id as u32))
+    /// Lean's `Name.hash` of name `id`, worked out from its parts.
+    pub fn name_hash(&self, id: u32) -> Result<u64, Error> {
+        Self::check_row(SectionKind::Name, id, self.n_names)?;
+        self.form.name_hash(id)
+    }
+
+    /// Lean's `String.hash` of string `id`: a long one is gone through once, whoever asks.
+    pub fn str_hash(&self, id: u32) -> Result<u64, Error> {
+        self.form.text_hash(id)
     }
 
     /// The rows of the names whose hashes are among `hashes`, each with that.
     pub fn rows_of_names(&self, hashes: &BTreeSet<u64>) -> Result<FxHashMap<u32, u64>, Error> {
         // (a package's pack has millions of rows)
-        let starts: Vec<u32> = (0..self.n_names).step_by(SOME).collect();
+        let starts: Vec<u32> = (0..self.n_names).step_by(1 << 14).collect();
         let found = slean_base::desks::each(starts.len(), |i| {
             let end = starts.get(i + 1).copied().unwrap_or(self.n_names);
             let mut found = Vec::new();
             for id in starts[i]..end {
-                let hash = self.name(id)?.hash();
+                let hash = self.name_hash(id)?;
                 if hashes.contains(&hash) {
                     found.push((id, hash));
                 }
@@ -737,7 +506,7 @@ impl<'a> TermTables<'a> {
         let mut parts = Vec::new();
         // (a name's prefix is an earlier row: this ends)
         loop {
-            let (prefix, part) = match self.name(id)?.view() {
+            let (prefix, part) = match self.name(id)? {
                 NameView::Anonymous => break,
                 NameView::Str(p, s) => (p, names::Part::Str(self.str(s.0)?)),
                 NameView::Num(p, NameNumber::Small(n)) => (p, names::Part::Num(n)),
@@ -757,14 +526,18 @@ impl<'a> TermTables<'a> {
         self.name_parts(id, |parts| parts.iter().copied().collect())
     }
 
-    /// Whether name `id` is `name`: by the hash that the pack has beside it, which tells nearly all others apart, then by their
-    /// parts from the last one on.
+    /// The row of the name of the constant that the expression `id` is; none where it's another one.
+    pub fn constant(&self, id: u32) -> Result<Option<u32>, Error> {
+        Ok(match self.expr(id)? {
+            ExprView::Const(name, _) => Some(name.0),
+            _ => None,
+        })
+    }
+
+    /// Whether name `id` is `name`: by their parts from the last one on, which tells nearly all others apart.
     pub fn is_name(&self, mut id: u32, name: &Name) -> Result<bool, Error> {
-        if self.name(id)?.hash() != name.lean_hash() {
-            return Ok(false);
-        }
         for want in name.parts().rev() {
-            let (prefix, part) = match self.name(id)?.view() {
+            let (prefix, part) = match self.name(id)? {
                 NameView::Anonymous => return Ok(false),
                 NameView::Str(p, s) => (p, names::Part::Str(self.str(s.0)?)),
                 NameView::Num(p, NameNumber::Small(n)) => (p, names::Part::Num(n)),
@@ -777,7 +550,7 @@ impl<'a> TermTables<'a> {
             }
             id = prefix.0;
         }
-        Ok(matches!(self.name(id)?.view(), NameView::Anonymous))
+        Ok(matches!(self.name(id)?, NameView::Anonymous))
     }
 
     /// The number `n` of a name's component, in decimal.
@@ -802,9 +575,7 @@ impl<'a> TermTables<'a> {
     pub fn level(&self, id: u32) -> Result<LevelView, Error> {
         let t = SectionKind::Level;
         Self::check_row(t, id, self.n_levels)?;
-        let n =
-            LevelNode::from_le_bytes(row(self.levels, id)).ok_or_else(|| Self::bad(t, id, 0))?;
-        let v = n.view();
+        let v = self.form.level(id)?;
         let earlier = |l: LevelId| {
             if l.0 >= id {
                 Err(Self::bad(t, id, l.0 as u64))
@@ -830,12 +601,12 @@ impl<'a> TermTables<'a> {
     /// tables' ranges.
     pub fn expr(&self, id: u32) -> Result<ExprView, Error> {
         Self::check_row(SectionKind::Expr, id, self.n_exprs)?;
-        self.exprs.view_checked(id, &ExprChecks { id, t: self })
+        self.form.expr(id, &ExprChecks { id, t: self })
     }
 
     /// How many names, strings and expressions the pack holds.
     pub fn rows(&self) -> (u32, u32, u32) {
-        (self.n_names, self.strs.len, self.n_exprs)
+        (self.n_names, self.n_strs(), self.n_exprs)
     }
 
     /// Checks that `id` is a row of the expressions.
@@ -845,55 +616,51 @@ impl<'a> TermTables<'a> {
 
     /// Whether a string is the digits of a number from 2^64 on. Only then may a name have such a number ([`NameNumber::Big`]).
     pub fn may_have_big_numbers(&self) -> bool {
-        let digits = |id: u32| {
-            let (from, to) = (self.strs.begins(id), self.strs.begins(id + 1));
-            // (2^64 has 20; most strings begin with something else)
-            to.saturating_sub(from) >= 20
-                && self.strs.data.get(from).is_some_and(u8::is_ascii_digit)
-                && self.str(id).is_ok_and(is_big_name_number)
-        };
-        (0..self.strs.len).any(digits)
+        self.form.may_have_big_numbers()
     }
 
     /// How many strings there are, and how many bytes they have.
-    pub fn strings(&self) -> (u32, usize) {
-        (self.strs.len, self.strs.data.len())
+    pub fn strings(&self) -> Result<(u32, usize), Error> {
+        let n = self.n_strs();
+        Ok((n, self.string_begins(n)?))
     }
 
-    /// Where string `id` begins among all strings' bytes, as the table says it; of the one after the last, where that ends.
-    /// Nothing says yet that each begins after the one before.
-    pub fn string_begins(&self, id: u32) -> usize {
-        self.strs.begins(id)
+    /// Where string `id` begins among all strings' bytes, which is where the one before it ends; of the one after the last, how many there are.
+    pub fn string_begins(&self, id: u32) -> Result<usize, Error> {
+        self.form.text_begins(id)
     }
 
     /// How many level lists there are, and how many levels they have.
-    pub fn level_lists(&self) -> (u32, usize) {
-        (self.lists.len, self.lists.data.len() / 4)
+    pub fn level_lists(&self) -> Result<(u32, usize), Error> {
+        let n = self.side[1];
+        Ok((n, self.level_list_begins(n)?))
     }
 
-    /// Where level list `id` begins among the levels of all, as the table says it; of the one after the last, where that
-    /// ends. Nothing says yet that each begins after the one before.
-    pub fn level_list_begins(&self, id: u32) -> usize {
-        self.lists.begins(id) / 4
+    /// Where level list `id` begins among the levels of all, which is where the one before it ends; of the one after the last, how many there are.
+    pub fn level_list_begins(&self, id: u32) -> Result<usize, Error> {
+        self.form.level_list_begins(id)
     }
 
     /// The `k`-th level of all level lists: a level of the table.
     pub fn listed_level(&self, k: usize) -> Result<LevelId, Error> {
-        let l = self.lists.data.get(4 * k..4 * k + 4);
-        let l = l.ok_or(Error::Truncated("level lists"))?;
-        let l = u32::from_le_bytes(l.try_into().expect("4 bytes"));
+        let l = self.form.listed_level(k)?;
         Self::check_row(SectionKind::Level, l, self.n_levels).map(|_| LevelId(l))
+    }
+
+    /// The bytes of row `id` of the table `kind`, one of those whose rows are bytes.
+    fn bytes_of(&self, kind: SectionKind, id: u32) -> Result<&'a [u8], Error> {
+        self.form.bytes_of(kind, id)
     }
 
     /// String `id`, UTF-8 checked.
     pub fn str(&self, id: u32) -> Result<&'a str, Error> {
-        let b = self.strs.get(id)?;
+        let b = self.bytes_of(SectionKind::Str, id)?;
         std::str::from_utf8(b).map_err(|_| Self::bad(SectionKind::Str, id, 0))
     }
 
     /// Level list `id`: each a level of the table.
     pub fn levels(&self, id: u32) -> Result<Vec<LevelId>, Error> {
-        let b = self.lists.get(id)?;
+        let b = self.bytes_of(SectionKind::Levels, id)?;
         if b.len() % 4 != 0 {
             return Err(Error::Range {
                 table: SectionKind::Levels,
@@ -910,17 +677,27 @@ impl<'a> TermTables<'a> {
 
     /// Big natural `id` ([`big_natural`]).
     pub fn nat(&self, id: u32) -> Result<Natural, Error> {
-        big_natural(self.nats.get(id)?).ok_or(Error::Range {
+        big_natural(self.bytes_of(SectionKind::Nat, id)?).ok_or(Error::Range {
             table: SectionKind::Nat,
             id: id.into(),
         })
     }
 
-    fn rec(&self, o: &Offsets<'a>, id: u32) -> Result<Rec<'a>, Error> {
+    /// The lowest 64 bits of big natural `id`. (It asks nobody for memory: a signal's handler may want it, spec 017 FR83.)
+    pub fn lowest_digit(&self, id: u32) -> Result<u64, Error> {
+        let lowest = self.bytes_of(SectionKind::Nat, id)?.first_chunk();
+        let lowest = lowest.ok_or(Error::Range {
+            table: SectionKind::Nat,
+            id: id.into(),
+        })?;
+        Ok(u64::from_le_bytes(*lowest))
+    }
+
+    fn rec(&self, table: SectionKind, id: u32) -> Result<Rec<'a>, Error> {
         Ok(Rec {
-            b: o.get(id)?,
+            b: self.bytes_of(table, id)?,
             at: 0,
-            table: o.kind,
+            table,
             id,
         })
     }
@@ -928,20 +705,20 @@ impl<'a> TermTables<'a> {
     fn nat_value(&self, r: &mut Rec<'_>) -> Result<NatValue, Error> {
         Ok(match r.byte()? {
             0 => NatValue::Small(r.var()?),
-            1 => NatValue::Big(NatId(r.id(self.nats.len)?)),
+            1 => NatValue::Big(NatId(r.id(self.side[2])?)),
             _ => return Err(r.err()),
         })
     }
 
     /// Metadata map `id`, every id in it checked.
     pub fn mdata(&self, id: u32) -> Result<KVMap, Error> {
-        let mut r = self.rec(&self.mdatas, id)?;
+        let mut r = self.rec(SectionKind::MData, id)?;
         let n = r.var()?;
         let mut out = Vec::new();
         for _ in 0..n {
             let k = NameId(r.id(self.n_names)?);
             let v = match r.byte()? {
-                0 => DataValue::String(StrId(r.id(self.strs.len)?)),
+                0 => DataValue::String(StrId(r.id(self.n_strs())?)),
                 1 => DataValue::Bool(r.byte()? != 0),
                 2 => DataValue::Name(NameId(r.id(self.n_names)?)),
                 3 => DataValue::Nat(self.nat_value(&mut r)?),
@@ -952,7 +729,7 @@ impl<'a> TermTables<'a> {
                         mag: self.nat_value(&mut r)?,
                     }
                 }
-                5 => DataValue::Syntax(SyntaxId(r.id(self.syntaxes.len)?)),
+                5 => DataValue::Syntax(SyntaxId(r.id(self.side[4])?)),
                 _ => return Err(r.err()),
             };
             out.push((k, v));
@@ -963,7 +740,7 @@ impl<'a> TermTables<'a> {
 
     fn substring(&self, r: &mut Rec<'_>) -> Result<Substring, Error> {
         Ok(Substring {
-            str: StrId(r.id(self.strs.len)?),
+            str: StrId(r.id(self.n_strs())?),
             start: r.var()?,
             stop: r.var()?,
         })
@@ -994,7 +771,7 @@ impl<'a> TermTables<'a> {
 
     /// Syntax node `id`: its children earlier nodes, every other id checked.
     pub fn syntax(&self, id: u32) -> Result<SyntaxNode, Error> {
-        let mut r = self.rec(&self.syntaxes, id)?;
+        let mut r = self.rec(SectionKind::Syntax, id)?;
         let node = match r.byte()? {
             0 => SyntaxNode::Missing,
             1 => {
@@ -1011,7 +788,7 @@ impl<'a> TermTables<'a> {
                 let info = self.source_info(&mut r)?;
                 SyntaxNode::Atom {
                     info,
-                    val: StrId(r.id(self.strs.len)?),
+                    val: StrId(r.id(self.n_strs())?),
                 }
             }
             3 => {
@@ -1028,7 +805,7 @@ impl<'a> TermTables<'a> {
                             let k = r.var()?;
                             let mut fields = Vec::new();
                             for _ in 0..k {
-                                fields.push(StrId(r.id(self.strs.len)?));
+                                fields.push(StrId(r.id(self.n_strs())?));
                             }
                             Preresolved::Decl(ns, fields)
                         }
@@ -1051,7 +828,7 @@ impl<'a> TermTables<'a> {
     /// What name `id` is in a store that has what it refers to by the ids that `known` says. So too the ones below, of the other tables.
     #[inline]
     pub(crate) fn name_in(&self, id: u32, known: &impl Known) -> Result<NameView, Error> {
-        Ok(match self.name(id)?.view() {
+        Ok(match self.name(id)? {
             NameView::Anonymous => NameView::Anonymous,
             NameView::Str(p, x) => NameView::Str(known.name(p)?, known.str(x)?),
             NameView::Num(p, k) => {
@@ -1117,18 +894,13 @@ impl<'a> TermTables<'a> {
         })
     }
 
-    /// Interns every table into `b` (any store: a package pack's merge interns one module
-    /// pack after another), kind by kind in id order, each row's references through the ids its
-    /// children got: the ids every row got, by table.
-    pub fn thaw_into(&self, b: &mut impl TermsMut) -> Result<TermMap, Error> {
-        self.thaw_kinds(b, true)
-    }
-
-    /// spec 017 DEC-9: every table but the expressions interned into `b` (an empty store), kind
-    /// by kind in id order, each getting its own id back: the store a frozen store over the
-    /// pack's expression rows completes (slean-term's `Store::freeze_over_expr_rows`).
-    pub fn thaw_side(&self, b: &mut impl TermsMut) -> Result<(), Error> {
-        let m = self.thaw_kinds(b, false)?;
+    /// Every table interned into `b` (an empty store), kind by kind in id order, each row getting its own id back.
+    pub fn thaw_all(&self, b: &mut impl TermsMut) -> Result<(), Error> {
+        let mut m = self.thaw_but_exprs(b)?;
+        for i in 0..self.n_exprs {
+            let v = self.expr_in(i, &m)?;
+            m.exprs.push(b.intern_expr(v));
+        }
         let same = |table: SectionKind, ids: &mut dyn Iterator<Item = u32>| {
             for (want, got) in ids.enumerate() {
                 if want as u32 != got {
@@ -1147,26 +919,24 @@ impl<'a> TermTables<'a> {
         same(SectionKind::Levels, &mut m.lists.iter().map(|x| x.0))?;
         same(SectionKind::Nat, &mut m.nats.iter().map(|x| x.0))?;
         same(SectionKind::Syntax, &mut m.syntaxes.iter().map(|x| x.0))?;
+        same(SectionKind::Expr, &mut m.exprs.iter().map(|x| x.0))?;
         same(SectionKind::MData, &mut m.mdatas.iter().map(|x| x.0))
     }
 
-    /// [`TermTables::thaw_into`], the expressions too when `exprs`.
-    fn thaw_kinds(&self, b: &mut impl TermsMut, exprs: bool) -> Result<TermMap, Error> {
+    /// Every table but the expressions interned into `b` (any store: a library's file is made of one module after the other), kind by kind in id order, each row's
+    /// references through the ids that its children got: the ids that every row got, by table.
+    pub(crate) fn thaw_but_exprs(&self, b: &mut impl TermsMut) -> Result<TermMap, Error> {
         let mut m = TermMap {
-            strs: Vec::with_capacity(self.strs.len as usize),
+            strs: Vec::with_capacity(self.side[0] as usize),
             names: Vec::with_capacity(self.n_names as usize),
             levels: Vec::with_capacity(self.n_levels as usize),
-            lists: Vec::with_capacity(self.lists.len as usize),
-            nats: Vec::with_capacity(self.nats.len as usize),
-            syntaxes: Vec::with_capacity(self.syntaxes.len as usize),
-            mdatas: Vec::with_capacity(self.mdatas.len as usize),
-            exprs: if exprs {
-                Vec::with_capacity(self.n_exprs as usize)
-            } else {
-                Vec::new()
-            },
+            lists: Vec::with_capacity(self.side[1] as usize),
+            nats: Vec::with_capacity(self.side[2] as usize),
+            syntaxes: Vec::with_capacity(self.side[4] as usize),
+            mdatas: Vec::with_capacity(self.side[3] as usize),
+            exprs: Vec::new(),
         };
-        for i in 0..self.strs.len {
+        for i in 0..self.side[0] {
             m.strs.push(b.intern_str(self.str(i)?));
         }
         for i in 0..self.n_names {
@@ -1177,24 +947,20 @@ impl<'a> TermTables<'a> {
             let v = self.level_in(i, &m)?;
             m.levels.push(b.intern_level(v));
         }
-        for i in 0..self.lists.len {
+        for i in 0..self.side[1] {
             let v = self.levels_in(i, &m)?;
             m.lists.push(b.intern_levels(&v));
         }
-        for i in 0..self.nats.len {
+        for i in 0..self.side[2] {
             m.nats.push(b.intern_big_nat(self.nat(i)?));
         }
-        for i in 0..self.syntaxes.len {
+        for i in 0..self.side[4] {
             let v = self.syntax_in(i, &m)?;
             m.syntaxes.push(b.intern_syntax(v));
         }
-        for i in 0..self.mdatas.len {
+        for i in 0..self.side[3] {
             let v = self.mdata_in(i, &m)?;
             m.mdatas.push(b.intern_mdata(v));
-        }
-        for i in 0..if exprs { self.n_exprs } else { 0 } {
-            let v = self.expr_in(i, &m)?;
-            m.exprs.push(b.intern_expr(v));
         }
         Ok(m)
     }
@@ -1229,26 +995,26 @@ impl slean_term::RowCheck for ExprChecks<'_, '_> {
     }
     #[inline(always)]
     fn levels(&self, x: u32) -> Result<(), Error> {
-        TermTables::check_row(SectionKind::Levels, x, self.t.lists.len)
+        TermTables::check_row(SectionKind::Levels, x, self.t.side[1])
     }
     #[inline(always)]
     fn nat(&self, x: u32) -> Result<(), Error> {
-        TermTables::check_row(SectionKind::Nat, x, self.t.nats.len)
+        TermTables::check_row(SectionKind::Nat, x, self.t.side[2])
     }
     #[inline(always)]
     fn str(&self, x: u32) -> Result<(), Error> {
-        TermTables::check_row(SectionKind::Str, x, self.t.strs.len)
+        TermTables::check_row(SectionKind::Str, x, self.t.side[0])
     }
     #[inline(always)]
     fn mdata(&self, x: u32) -> Result<(), Error> {
-        TermTables::check_row(SectionKind::MData, x, self.t.mdatas.len)
+        TermTables::check_row(SectionKind::MData, x, self.t.side[3])
     }
 }
 
-/// The ids a pack's term tables got in the store [`TermTables::thaw_into`] interned them into,
+/// The ids a pack's term tables got in the store [`TermTables::thaw_but_exprs`] interned them into,
 /// by table and in this pack's id order.
 #[derive(Default)]
-pub struct TermMap {
+pub(crate) struct TermMap {
     pub strs: Vec<StrId>,
     pub names: Vec<NameId>,
     pub levels: Vec<LevelId>,
@@ -1285,47 +1051,6 @@ impl Known for TermMap {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use slean_term::{Frozen, Store};
-
-    /// The tables whose rows are bytes behind offsets.
-    const TABLES: [SectionKind; 5] = [
-        SectionKind::Str,
-        SectionKind::Levels,
-        SectionKind::Nat,
-        SectionKind::MData,
-        SectionKind::Syntax,
-    ];
-
-    /// A store in which `kind`'s is the longest of [`TABLES`].
-    fn longest(kind: SectionKind) -> Frozen {
-        let store = Store::new();
-        let mut b = store.builder();
-        let n = b.mk_name_from_dotted("n");
-        match kind {
-            SectionKind::Str => {
-                b.intern_str(&"s".repeat(400));
-            }
-            SectionKind::Levels => {
-                b.intern_levels(&[LevelId::ZERO; 100]);
-            }
-            SectionKind::Nat => {
-                b.mk_nat_lit(&Natural::from_limbs(vec![1; 50]));
-            }
-            SectionKind::MData => {
-                b.intern_mdata(KVMap(vec![(n, DataValue::Bool(true)); 200]));
-            }
-            _ => {
-                let missing = b.intern_syntax(SyntaxNode::Missing);
-                b.intern_syntax(SyntaxNode::Node {
-                    info: SourceInfo::None,
-                    kind: n,
-                    args: vec![missing; 400],
-                });
-            }
-        }
-        b.give_back();
-        store.freeze()
-    }
 
     /// spec 014 FR92: a number has one form in a pack, so that equal literals are one term: below 2^64 it
     /// stands where it is used, and its row in the table of big ones is refused, as is one with a zero
@@ -1347,41 +1072,64 @@ mod tests {
         }
     }
 
-    /// spec 017 FR71: a table of strings, level lists, big naturals, metadata or syntax that ends
-    /// past the largest offset is an error naming it, for a module's pack and for a package's;
-    /// with one byte more it is written as ever.
+    /// spec 014 FR78: a file holds a name with a number from 2^64 on by the number's digits, and gives it back. Digits that say such a number in another way, or none, are
+    /// refused where the name is read: a second row of a name would be a second name.
     #[test]
-    fn a_term_table_out_of_offsets_is_an_error() {
-        for kind in TABLES {
-            let f = longest(kind);
-            let c = f.counts();
-            let all = sections(&f, c, &Most::PACK).unwrap();
-            let len = |k| {
-                let s = all.iter().find(|s| s.kind == k).unwrap();
-                (s.bytes.len() - 4 * (s.rows as usize + 1)) as u32
-            };
-            let end = len(kind);
-            assert!(TABLES.iter().all(|&k| k == kind || len(k) < end));
-            for places in [end + 1, end] {
-                let most = Most {
-                    places,
-                    ..Most::PACK
-                };
-                let got = sections(&f, c, &most);
-                if places == end {
-                    let full = Error::Full {
-                        table: kind,
-                        most: end,
-                    };
-                    assert_eq!(got.err(), Some(full));
-                    continue;
-                }
-                let got = got.unwrap();
-                assert_eq!(got.len(), all.len());
-                for (a, b) in got.iter().zip(&all) {
-                    assert!(a.kind == b.kind && a.bytes == b.bytes, "{:?}", a.kind);
+    fn a_name_with_a_long_number_is_held_by_its_digits() {
+        use crate::form::changed::{Apart, ByHand};
+        use crate::form::layout::Table;
+        use slean_term::TermsMut as _;
+        const LONG: &str = "18446744073709551616";
+        // The numbers in the names of a file, in decimal and in limbs.
+        type Numbers = Vec<(String, Vec<u64>)>;
+        let read = |file: Vec<u8>| -> Result<Numbers, Error> {
+            let pack = Pack::of_bytes(file).unwrap();
+            let t = TermTables::of(&pack)?;
+            let mut out = Vec::new();
+            for i in 0..t.n_names {
+                if let NameView::Num(_, n) = t.name(i)? {
+                    out.push((
+                        t.name_number_digits(n)?.into_owned(),
+                        t.name_number_limbs(n)?,
+                    ));
                 }
             }
+            Ok(out)
+        };
+        let (file, long) = ByHand::default()
+            .file(|b| {
+                let x = b.mk_name_num(NameId::ANONYMOUS, 7);
+                b.mk_name_num_of_digits(x, LONG)
+            })
+            .unwrap();
+        assert_eq!(
+            read(file.clone()).unwrap(),
+            [("7".into(), vec![7]), (LONG.into(), vec![0, 1])]
+        );
+        let pack = Pack::of_bytes(file.clone()).unwrap();
+        let t = TermTables::of(&pack).unwrap();
+        let NameView::Num(_, NameNumber::Big(digits)) = t.name(long.0).unwrap() else {
+            panic!("a number of 65 bits that has no digits")
+        };
+        let apart = Apart::of(&file).unwrap();
+        let (piece, _) = apart.place(Table::Str, digits.0).unwrap();
+        let at = apart.pieces[piece]
+            .windows(LONG.len())
+            .position(|w| w == LONG.as_bytes())
+            .unwrap();
+        let with = |digits: &str| {
+            let mut other = apart.clone();
+            other.pieces[piece][at..at + LONG.len()].copy_from_slice(digits.as_bytes());
+            read(other.file())
+        };
+        let next = "18446744073709551617";
+        assert_eq!(with(next).unwrap()[1], (next.into(), vec![1, 1]));
+        for other in [
+            "08446744073709551616",
+            "1844674407370955161x",
+            "00000000000000000007",
+        ] {
+            assert!(with(other).is_err(), "{other}");
         }
     }
 

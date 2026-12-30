@@ -108,6 +108,44 @@ fn a_thread_that_the_system_refuses_costs_nothing() {
     assert_eq!(MOST.load(Ordering::SeqCst), 4);
 }
 
+/// spec 044 FR47: what a session leaves while the system gives no thread is freed once it gives one again. (Red first: the one thread that freed it all was asked for once, with the first
+/// session that ended, and where that was refused nothing that a session left was freed any more.)
+#[test]
+fn what_a_session_left_is_freed_once_there_is_a_thread() {
+    use slean_rt_core::session::{Session, SessionLocal};
+    let test = "what_a_session_left_is_freed_once_there_is_a_thread";
+    if std::env::var_os("SLEAN_TEST_ALONE").is_none() {
+        let child = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", test, "--nocapture"])
+            .env("SLEAN_TEST_ALONE", "1")
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&child.stderr);
+        assert!(child.status.success(), "{said}");
+        return;
+    }
+    static FREED: AtomicUsize = AtomicUsize::new(0);
+    #[derive(Default)]
+    struct Kept;
+    impl Drop for Kept {
+        fn drop(&mut self) {
+            FREED.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+    static KEPT: SessionLocal<Kept> = SessionLocal::new();
+    // SAFETY: once, before any Lean code runs in this process.
+    unsafe { slean_rt_core::init::lean_initialize_runtime_module() };
+    lean_init_task_manager_using(4);
+    let ends = || drop(Session::new().run(|| drop(KEPT.get())));
+    limit(Some(2 << 20));
+    (0..3).for_each(|_| ends());
+    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(FREED.load(Ordering::SeqCst), 0, "the limit is too high");
+    limit(None);
+    ends();
+    until(|| FREED.load(Ordering::SeqCst) == 4);
+}
+
 /// spec 044 FR10, spec 010 FR116: a run for which the system has no thread is told so, and so is each one after it; one that comes while a thread works waits for
 /// that one, and once there are threads again they all run.
 #[test]
@@ -135,6 +173,21 @@ fn a_run_without_a_thread_is_told_so() {
         assert_eq!(why, "failed to create thread");
     }
     limit(None);
+    // (What these left is freed now, and the threads that did it end: there's none for the second below but the first one's.)
+    let desks = || {
+        let its = std::fs::read_dir("/proc/self/task").unwrap();
+        let name = |t: std::io::Result<std::fs::DirEntry>| {
+            std::fs::read_to_string(t.unwrap().path().join("comm")).unwrap_or_default()
+        };
+        its.map(name).filter(|n| n.trim() == "slean-desk").count()
+    };
+    slean_base::desks::rests(|| {
+        until(|| desks() > 0);
+        until(|| {
+            slean_base::desks::all_that_sleep_end();
+            desks() == 0
+        });
+    });
     // One runs while the system refuses more: the next one waits for its thread.
     static STAYS: AtomicBool = AtomicBool::new(true);
     static RUNS: AtomicBool = AtomicBool::new(false);

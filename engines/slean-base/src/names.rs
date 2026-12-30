@@ -287,6 +287,15 @@ impl Name {
         self.parts().all(|part| others.next() == Some(part))
     }
 
+    /// The same name for a table of the process's: it shares nothing with this one, which is of the module that asks first, where what stays has a place of its own
+    /// ([`crate::mem::for_the_process`]).
+    pub fn for_the_process(&self) -> Name {
+        match crate::mem::is_apart() {
+            true => crate::mem::for_the_process(|| self.parts().collect()),
+            false => self.clone(),
+        }
+    }
+
     /// The bytes that this name holds on the heap, counted whole though its copies share them.
     pub fn heap_bytes(&self) -> usize {
         let Some(kept) = &self.0 else {

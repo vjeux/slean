@@ -18,8 +18,6 @@ use slean_oracle::process::{self, Exit, Spec};
 use slean_oracle::toolchain::clean_env;
 use slean_pack::calls::Callers;
 use slean_pack::changes::{self, Changed};
-use slean_pack::format::SectionKind;
-use slean_pack::lake_traces::read_slot;
 use std::collections::{BTreeMap, BTreeSet, BinaryHeap};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -835,13 +833,12 @@ impl Project {
                 Ok(changed) => says(&changed),
             });
         }
-        for (kind, what) in [
-            (SectionKind::Ilean, "its .ilean"),
-            (SectionKind::CText, "its C"),
-        ] {
-            if read_slot(&old, kind) != read_slot(&new, kind) {
-                how.push(what.to_string());
-            }
+        let ilean = |p: &Path| slean_pack::ilean::of_module_pack(p);
+        if ilean(&old) != ilean(&new) {
+            how.push("its .ilean".to_string());
+        }
+        if slean_pack::c_text::id(&old) != slean_pack::c_text::id(&new) {
+            how.push("its C".to_string());
         }
         if said {
             let text = |build: &str| {
@@ -1555,10 +1552,19 @@ pub(crate) fn names_under(dirs: &[PathBuf], jobs: usize) -> Result<Vec<Vec<u64>>
     files.sort();
     files.dedup();
     let of = |f: &PathBuf| match f.extension().is_some_and(|x| x == "olean") {
-        true => changes::names_in_olean(f).map_err(|e| at(f, e)),
+        true => names_in_olean(f).map_err(|e| at(f, e)),
         false => names_in(f).map(|all| all.into_iter().flatten().collect()),
     };
     par_map(&files, jobs, of).into_iter().collect()
+}
+
+/// The names that the module says something of whose first file is `olean`, official Lean's.
+fn names_in_olean(olean: &Path) -> Result<Vec<u64>, slean_pack::adapter::Error> {
+    use slean_base::part::Part;
+    let files = Part::LEVELS.map(|part| (part, part.beside(olean)));
+    let there = files.iter().filter(|(_, file)| file.exists());
+    let there: Vec<_> = there.map(|(part, file)| (*part, file.as_path())).collect();
+    changes::names_in_files(&there)
 }
 
 /// How the pack `new` differs from `old`, of the same module.

@@ -17,6 +17,8 @@ pub trait ConstMapExt: Sized {
     /// An imported constant (`map₁`): v4.37's `map₁.findConstCached? n` (which a lookup
     /// cache memoizes in Lean; the walk allocates nothing), v4.36's `map₁.get? n`.
     fn imported_get(&self, n: &Name) -> Option<&ConstantInfo>;
+    /// Whether [`ConstMapExt::imported_get`] finds one: no constant is made for it (spec 012 FR45).
+    fn imports(&self, n: &Name) -> bool;
     /// `map₁`'s object (its identity keys the ports' lookup memos).
     fn imported_obj(&self) -> &lean_obj::Obj;
     /// Whether `map₁` has none: none that a lookup or a fold could find, whatever it says of its size.
@@ -61,6 +63,16 @@ impl ConstMapExt for KernelConstants {
             .inspect(|c| super::asked::constant_given(c.as_obj()))
     }
 
+    fn imports(&self, n: &Name) -> bool {
+        use crate::containers::hash_map::HashMapExt as _;
+        use lean_types::lean::data::s_map::SMapApi as _;
+        super::asked::name(n);
+        lean_types::lean_std::data::hash_map::basic::HashMap::<Name, ConstantInfo>::cast_ref(
+            self.map1().as_obj(),
+        )
+        .contains(n)
+    }
+
     fn local(&self) -> &PersistentHashMap<Name, ConstantInfo> {
         use lean_types::lean::data::s_map::SMapApi as _;
         PersistentHashMap::cast_ref(self.map2().as_obj())
@@ -83,7 +95,8 @@ impl ConstMapExt for KernelConstants {
     }
 
     fn contains(&self, n: &Name) -> bool {
-        self.find_prime(n).is_some()
+        self.imports(n)
+            || !crate::containers::smap::SMapExt::stage1(self) && self.local().contains(n)
     }
 
     #[inline]

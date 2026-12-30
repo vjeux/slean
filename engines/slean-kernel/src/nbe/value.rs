@@ -294,29 +294,9 @@ pub(crate) struct SubEntry {
     pub values: LevelsId,
 }
 
-/// A base-store [`NameId`] proven not to carry `LOCAL_BIT` (safe to retain across session resets).
-/// Zero-cost `#[repr(transparent)]` wrapper: the only constructor rejects overlay IDs so
-/// cross-session caches cannot hold session-local names by construction (spec 014 FR20, FR85).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-#[repr(transparent)]
-pub(crate) struct BaseNameId(NameId);
-
-impl BaseNameId {
-    /// Returns `Some` iff `id` is a base-store name (not an overlay `LOCAL_BIT` id).
-    #[inline(always)]
-    pub(crate) fn new(id: NameId) -> Option<Self> {
-        (!id.is_local()).then_some(Self(id))
-    }
-
-    /// The underlying base-store [`NameId`].
-    #[inline(always)]
-    pub(crate) fn get(self) -> NameId {
-        self.0
-    }
-}
-
 /// A base-store [`ExprId`] proven not to carry `LOCAL_BIT` (safe across session resets; also
-/// rejects `ExprId::NONE`, whose sentinel value sets `LOCAL_BIT`).
+/// rejects `ExprId::NONE`, whose sentinel value sets `LOCAL_BIT`): the only constructor rejects the overlay's, so what's kept across sessions by such a one is of the store's own terms
+/// by construction (spec 014 FR85).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 #[repr(transparent)]
 pub(crate) struct BaseExprId(ExprId);
@@ -326,11 +306,5 @@ impl BaseExprId {
     #[inline(always)]
     pub(crate) fn new(id: ExprId) -> Option<Self> {
         (!id.is_local()).then_some(Self(id))
-    }
-
-    /// The underlying base-store [`ExprId`].
-    #[inline(always)]
-    pub(crate) fn get(self) -> ExprId {
-        self.0
     }
 }

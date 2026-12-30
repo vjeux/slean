@@ -4,10 +4,10 @@
 //! `initFn` its registration. Ported by kernel perf (the all-Rust finish line's init steps).
 
 use super::builtin::is_none;
-use crate::compiler::passes_startup::installers as local_names;
 use crate::core::rt::names::name;
-use crate::doc::elab::doc_string::arg;
+use crate::elab::port_util::{arg, kind_is};
 use crate::elab::quot::matches_null;
+use crate::env::env_extension::own_entries;
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Nat, Obj, Value as _};
 use lean_types::init::prelude::{Name, NameApi as _, Syntax};
@@ -15,11 +15,6 @@ use lean_types::lean::linter::init::LinterOptions;
 use lean_types::{List, Prod, ProdApi as _};
 
 type IoResult<T> = Result<T, lean_types::init::system::io_error::Error>;
-
-/// `stx.isOfKind k`.
-pub(crate) fn kind_is(stx: &Syntax, k: &[&str]) -> bool {
-    slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), &name(k))
-}
 
 /// The syntax stack's entries, innermost first (`Syntax.Stack := List (Syntax × Nat)`).
 fn entries(stack: &Obj) -> Vec<(Syntax, Nat)> {
@@ -510,7 +505,7 @@ pub fn init_fn_ignore_fns_ext() -> IoResult<Obj> {
     "_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.UnusedVariables.217797861._hygCtx._hyg.2"
 )]
 pub fn ext_lam_0(s: Obj) -> Obj {
-    local_names(&s).into_obj()
+    own_entries(&s).into_obj()
 }
 
 /// `statsFn s := format "number of local entries: " ++ format s.1.length` (`initFn._lam_1`).
@@ -539,7 +534,7 @@ pub fn ext_lam_1(s: Obj) -> Obj {
 )]
 pub fn ext_lam_2(_env: &Obj, s: Obj) -> Obj {
     use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
-    let a = local_names(&s);
+    let a = own_entries(&s);
     OLeanEntries::<lean_obj::LArray<Obj>>::mk(a.clone(), a.clone(), a).into_obj()
 }
 

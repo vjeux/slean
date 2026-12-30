@@ -6,7 +6,8 @@
 //! which shows that nothing else would.
 
 use super::{Outcome, write};
-use slean_pack::format::{MADE_AT, PROFILE_AT, Profile};
+use slean_pack::form::layout::KIND_AT;
+use slean_pack::format::Profile;
 use slean_pack::lake_traces;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -139,7 +140,8 @@ fn copy(from: &Path, to: &Path) -> Result<(), String> {
 /// Makes the pack at `file` one that a slean with another number made.
 fn as_another_s(file: &Path) -> Result<(), String> {
     let mut b = std::fs::read(file).map_err(failed(file))?;
-    b[MADE_AT] ^= 1;
+    let at = slean_pack::raw::MADE_AT;
+    b[at] ^= 1;
     let _ = std::fs::remove_file(file);
     std::fs::write(file, b).map_err(failed(file))
 }
@@ -304,10 +306,10 @@ fn whole_package(
     };
     side.source(3)?;
     side.built(&[])?;
-    // (of a module's pack, a header that says it's a package's: nobody reads further)
+    // (a module's file whose head says that it's a package's: nobody reads further)
     let old = side.ws.join(".lake/build/lib/lean/W.package.slean");
     let mut b = std::fs::read(side.module("A")).map_err(failed(&old))?;
-    b[PROFILE_AT] = Profile::Package as u8;
+    b[KIND_AT] = Profile::Package as u8;
     std::fs::write(&old, b).map_err(failed(&old))?;
     as_another_s(&old)?;
     let mut wrong = Vec::new();

@@ -136,7 +136,7 @@ theorem step_right {named : List Nat} {at_ at' : Look_} {ctx ctx' : List Frame} 
     · trivial
     · exact th.2 f m
   | @field s t i ctx _ c its _ x np nf h ctor get =>
-    obtain ⟨D', al, ok', l, hi, u, ⟨ls, ps, s', np', nf', ct, lp, rfl, cp⟩, eq⟩ := h.right ok
+    obtain ⟨D', al, ok', l, hi, u, ⟨ls, ps, s', np', nf', ct, lp, rfl, cp, _⟩, eq⟩ := h.right ok
     rw [ctor] at ct; cases ct
     have th' := th.more l
     refine ⟨D', al, ok', l, ⟨hi x (List.mem_of_getElem? get), fun f m => th'.2 f (List.mem_cons_of_mem _ m)⟩, ?_⟩
@@ -190,7 +190,7 @@ theorem step_right {named : List Nat} {at_ at' : Look_} {ctx ctx' : List Frame} 
     have k : (D s).1 = e.inst (D.env named env) 0 := ok.knows s _ h
     exact ⟨D, same, ok, Nat.le_refl _, ⟨fun i m => ok.there s _ h i (.inl m), th.2⟩, frames_same D good (by show T.Same (D s).1 _; rw [k]; exact .refl _)⟩
   | @rule c ls r env _ _ major d its _ j nf side rec_ nk m h first it l s cl =>
-    obtain ⟨D', al, ok', le, hi, u, ⟨ls', ps, s', np', nf', ct, lp, rfl, cp⟩, eq⟩ := h.right ok
+    obtain ⟨D', al, ok', le, hi, u, ⟨ls', ps, s', np', nf', ct, lp, rfl, cp, ns⟩, eq⟩ := h.right ok
     have th' := th.more le
     have hm : r.major + 1 ≤ (argsOf ctx).1.length := (List.getElem?_eq_some_iff.1 m).1
     have fm : r.first ≤ r.major := Nat.le_add_right ..
@@ -206,7 +206,7 @@ theorem step_right {named : List Nat} {at_ at' : Look_} {ctx ctx' : List Frame} 
       have tk : (argsOf ctx).1.take (r.major + 1) = (argsOf ctx).1.take r.major ++ [major] := by
         rw [List.take_add_one, m]; rfl
       rw [tk, List.map_append, Tm.apps_append] at k0 ⊢
-      have R := Red.rule (E := E) (R := T.eq) (ls' := ls') (as := ((argsOf ctx).1.take r.major).map fun s => (D' s).1) (ps := ps) (fs := its.map fun s => (D' s).1) rec_ nk (by simp; omega) (by rw [ct]; rfl) first it s (by simp [l])
+      have R := Red.rule (E := E) (R := T.eq) (ls' := ls') (as := ((argsOf ctx).1.take r.major).map fun s => (D' s).1) (ps := ps) (fs := its.map fun s => (D' s).1) rec_ nk (by simp; omega) (by rw [ct]; rfl) ns first it s (by simp [l])
       have q := Theory.Same.app k0 (.refl _) eq
       refine .trans q (.trans (.step (q.good k0) R (rule_closed (slots_closed D' _) cp (slots_closed D' _)) (side_closed cl (slots_closed D' _) (slots_closed D' _))) ?_)
       rw [← List.map_take, List.take_take, Nat.min_eq_left fm, List.map_append]

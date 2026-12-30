@@ -35,12 +35,7 @@ fn functions(pack: &Arc<PackSrc>) -> Vec<String> {
     let part = pack.ir_part(0).expect("its code");
     let (tt, values) = pack.views().unwrap();
     let r = Ref::Value(part.entries);
-    let entries = PackObj {
-        src: pack,
-        tt,
-        values,
-        r,
-    };
+    let entries = PackObj::new(pack, tt, values, r);
     let mut names = Vec::new();
     for extension in entries.array().unwrap() {
         let mut dec = Decoder::new();

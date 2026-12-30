@@ -171,7 +171,7 @@ impl<S: CacheCell> SessionCache<S> {
     /// work since the value was made, or a region was freed.
     fn fresh(&self) -> &S {
         if !self.registered.replace(true) {
-            CACHE_CLEARERS.with(|c| c.borrow_mut().push(self.clear));
+            CACHE_CLEARERS.with(|c| crate::mem::with_room(&mut *c.borrow_mut()).push(self.clear));
         }
         if self.epoch.get() != epoch() || self.regions.get() != crate::regions::generation() {
             self.clear();

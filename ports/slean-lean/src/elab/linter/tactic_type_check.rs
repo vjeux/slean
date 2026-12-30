@@ -5,7 +5,7 @@
 //! `@[implicit_reducible]`.
 
 use crate::core::rt::names::name;
-use crate::elab::linter::constructor_as_variable::lift_io;
+use crate::elab::port_util::lift_io;
 use crate::elab_decl::util::text as s;
 use crate::meta::eqns::with_options_meta;
 use lean_obj::closure::Closure;

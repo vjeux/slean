@@ -60,17 +60,35 @@ pub(crate) struct Row {
     pub round: bool,
 }
 
-impl Row {
-    /// What a machine has to have for it that not every one has.
-    fn needs(&self) -> Option<&'static str> {
-        let of_it = [
+/// What the checks need that not every machine has: directories of the oracle's, which it would have to download, or that official Lean built; each with the checks that go by
+/// it, by what their names hold.
+pub(crate) const NEEDS: [(&str, &[&str]); 3] = [
+    (
+        "src/mathlib4",
+        &[
             "mathlib",
             "oracle edits",
             "oracle heartbeats",
             "kernel-exports",
-        ];
-        let is = |t: &&str| self.name.contains(t);
-        of_it.iter().any(|t| is(&t)).then_some("mathlib")
+        ],
+    ),
+    ("mathlib-modules", &["mathlib-edit-check"]),
+    ("src/lean-bench", &["oracle edits", "oracle heartbeats"]),
+];
+
+impl Row {
+    /// What a machine has to have for it that not every one has.
+    fn needs(&self) -> impl Iterator<Item = &'static str> {
+        let is_its = |of_it: &[&str]| of_it.iter().any(|t| self.name.contains(t));
+        NEEDS
+            .iter()
+            .filter(move |(_, of_it)| is_its(of_it))
+            .map(|(what, _)| *what)
+    }
+
+    /// Whether a machine that `has` so much can run it.
+    fn runs_with(&self, has: &Has) -> bool {
+        self.needs().all(|what| has.contains(what))
     }
 
     fn is_random(&self) -> bool {
@@ -462,8 +480,8 @@ impl State {
         for mut d in std::mem::take(&mut self.doubts) {
             let row = self.rows.iter().find(|r| r.name == d.row);
             let can = |m: &Machine| {
-                let has = |n| m.has.contains(n);
-                now.saturating_sub(m.heard) < GONE && row.and_then(Row::needs).is_none_or(has)
+                let runs = row.is_none_or(|r| r.runs_with(&m.has));
+                now.saturating_sub(m.heard) < GONE && runs
             };
             let since = *d.since.get_or_insert(now);
             let anybody = row.is_some_and(|r| !(r.build && broken));
@@ -651,7 +669,7 @@ impl State {
             r.round
                 && self.said_of(newest, &r.name).is_none()
                 && !given.contains(r.name.as_str())
-                && r.needs().is_none_or(|n| has.contains(n))
+                && r.runs_with(has)
         };
         let waits = |r: &Row| {
             let asked = self.asked.get(&r.name).copied().unwrap_or(0);
@@ -666,7 +684,7 @@ impl State {
         all.sort_by_key(|r| {
             let long = std::cmp::Reverse(r.minutes);
             (
-                r.needs().is_none(),
+                r.needs().next().is_none(),
                 std::cmp::Reverse(waits(r)),
                 place(&r.name),
                 long,
@@ -728,7 +746,7 @@ impl State {
         // (first of all: whoever hears of a wrong answer waits for that)
         let can = |d: &Doubt| {
             let row = self.rows.iter().find(|r| r.name == d.row);
-            row.is_some_and(|r| r.needs().is_none_or(|n| has.contains(n)))
+            row.is_some_and(|r| r.runs_with(has))
         };
         let doubt = self.doubts.iter().position(|d| d.asks.is_none() && can(d));
         let doubt = doubt.map(|d| {
@@ -744,8 +762,7 @@ impl State {
             let here = s.machines.get(machine).and_then(|m| m.at.as_ref());
             s.searches.iter().find_map(|r| {
                 let row = s.rows.iter().find(|row| row.name == r.row);
-                let needs = row.and_then(Row::needs);
-                let can = |has: &Has| needs.is_none_or(|n| has.contains(n));
+                let can = |has: &Has| row.is_none_or(|row| row.runs_with(has));
                 if row.is_none() && r.row != BUILDS || !can(has) {
                     return None;
                 }
@@ -783,10 +800,8 @@ impl State {
         };
         let round = |s: &Self| of(s.lacking(has, now), false, s);
         let random = |s: &Self| {
-            let may = |r: &&Row| {
-                let needs = r.needs().is_none_or(|n| has.contains(n));
-                r.is_random() && needs && !s.finds.contains_key(&r.name)
-            };
+            let may =
+                |r: &&Row| r.is_random() && r.runs_with(has) && !s.finds.contains_key(&r.name);
             // (each machine begins somewhere else)
             let mut rows: Vec<&Row> = s.rows.iter().filter(may).collect();
             let first = s.next as usize % rows.len().max(1);
@@ -894,12 +909,8 @@ impl State {
     /// A job on `commit` ended without a word of `row`. (Where one machine alone says so, and others could, it's ill.)
     fn is_silent(&mut self, commit: &str, row: &str, by: &str) {
         self.asked.remove(row);
-        let needs = self
-            .rows
-            .iter()
-            .find(|r| r.name == row)
-            .and_then(Row::needs);
-        let can = |m: &&Machine| needs.is_none_or(|n| m.has.contains(n));
+        let its = self.rows.iter().find(|r| r.name == row);
+        let can = |m: &&Machine| its.is_none_or(|r| r.runs_with(&m.has));
         let others = self.machines.values().filter(can).count() > 1;
         let of = self.silent.entry(row.to_string()).or_default();
         of.push(by.to_string());
@@ -924,29 +935,25 @@ impl State {
     /// (Dec 29: the machines had been replaced by some without Mathlib. The three checks that build something over it weren't asked for a day, and `main` got two commits
     /// that they would have been red on.)
     fn nobodys(&mut self) {
-        let can = |n: &'static str| self.machines.values().any(|m| m.has.contains(n));
-        let its = |r: &Row| Some((r.name.clone(), r.needs().filter(|n| !can(n))?));
-        let all: BTreeMap<String, &str> = self
-            .rows
-            .iter()
-            .filter(|r| r.round)
-            .filter_map(its)
-            .collect();
-        let new: Vec<_> = all
-            .iter()
-            .filter(|(row, _)| !self.nobodys.contains(*row))
-            .collect();
-        if let Some((_, needs)) = new.first() {
-            let names: Vec<String> = new.iter().map(|(row, _)| format!("- `{row}`")).collect();
+        let can = |r: &Row| self.machines.values().any(|m| r.runs_with(&m.has));
+        let all: Vec<&Row> = self.rows.iter().filter(|r| r.round && !can(r)).collect();
+        let new = all.iter().filter(|r| !self.nobodys.contains(&r.name));
+        let line = |r: &&Row| {
+            let needs: Vec<_> = r.needs().map(|what| format!("`{what}`")).collect();
+            format!("- `{}`, which takes {}", r.name, needs.join(" and "))
+        };
+        let new: Vec<String> = new.map(line).collect();
+        let all = all.iter().map(|r| r.name.clone()).collect();
+        if !new.is_empty() {
             let text = format!(
-                "**Nobody can run {} of the cycle's checks:** none of its {} machines has what it takes ({needs}). `main` isn't asked by them until one has.\n\n{}",
+                "**Nobody can run {} of the cycle's checks:** none of its {} machines has all that they take, in the oracle's directory. `main` isn't asked by them until one has.\n\n{}",
                 new.len(),
                 self.machines.len(),
-                names.join("\n")
+                new.join("\n")
             );
             self.to_tell.push(Tell::new(vec![], text));
         }
-        self.nobodys = all.into_keys().collect();
+        self.nobodys = all;
     }
 
     /// What was wrong on one machine alone, and right on others, is right.
@@ -1211,7 +1218,8 @@ mod tests {
 
     impl World {
         fn new(machines: usize, mistakes: Vec<(usize, &'static str)>) -> World {
-            let has = |i: usize| (i < 2).then(|| "mathlib".to_string()).into_iter().collect();
+            let all = || NEEDS.iter().map(|(what, _)| what.to_string());
+            let has = |i: usize| all().filter(|_| i < 2).collect();
             World {
                 state: State::default(),
                 mistakes,
@@ -1324,7 +1332,10 @@ mod tests {
         w.land(1);
         let mut given = vec![];
         for (name, has) in [
-            ("m0", &["mathlib"][..]),
+            (
+                "m0",
+                &["src/mathlib4", "mathlib-modules", "src/lean-bench"][..],
+            ),
             ("m2", &[]),
             ("m3", &[]),
             ("m4", &[]),
@@ -1712,10 +1723,8 @@ mod tests {
             let its = told.filter(|text| text.contains("Nobody can run"));
             its.collect::<Vec<_>>()
         };
-        let asks = |w: &mut World, by: &str, has: &[&str]| {
-            let has: Has = has.iter().map(|n| n.to_string()).collect();
-            w.state.next_job(by, &has, w.now)
-        };
+        let of = |has: &[&str]| -> Has { has.iter().map(|n| n.to_string()).collect() };
+        let asks = |w: &mut World, by: &str, has: &[&str]| w.state.next_job(by, &of(has), w.now);
         for _ in 0..3 {
             asks(&mut w, "m0", &[]);
             asks(&mut w, "m1", &[]);
@@ -1724,10 +1733,20 @@ mod tests {
             panic!("once: {:?}", of_it(&w));
         };
         assert!(text.contains("1 of the cycle's checks"));
-        assert!(text.contains("mathlib-edit-check --toolchain {toolchain}"));
+        assert!(
+            text.ends_with(
+                "- `mathlib-edit-check --toolchain {toolchain}`, which takes `src/mathlib4` and `mathlib-modules`"
+            )
+        );
 
         // One that has it comes, and goes.
-        assert!(asks(&mut w, "m2", &["mathlib"]).is_some());
+        let all = ["src/mathlib4", "mathlib-modules"];
+        let waits = |w: &World, has: &[&str]| {
+            let all = w.state.lacking(&of(has), w.now);
+            all.iter().any(|r| r.name.starts_with("mathlib-edit-check"))
+        };
+        assert!(waits(&w, &all) && !waits(&w, &all[..1]) && !waits(&w, &all[1..]));
+        assert!(asks(&mut w, "m2", &all).is_some());
         asks(&mut w, "m0", &[]);
         assert_eq!(of_it(&w).len(), 1);
         w.now += GONE;

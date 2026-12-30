@@ -67,7 +67,7 @@ pub fn lean_version_line(lean: &Path, cache: Option<&Path>) -> Result<String, St
     }
     let mut asked = std::process::Command::new(lean);
     asked.arg("--version");
-    let out = slean_base::thread::with_room(|| asked.output())
+    let out = slean_base::starts::output(&mut asked, None)
         .map_err(|e| format!("running {} --version: {e}", lean.display()))?;
     let v = String::from_utf8_lossy(&out.stdout).to_string();
     if out.status.success()

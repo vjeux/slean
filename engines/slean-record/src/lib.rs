@@ -1036,6 +1036,9 @@ fn begin_command(stx: &StxKeep) {
 /// the command's: what they do ([`in_linters`]) is a part of its own of the command's recording, kept with
 /// `from`. `false` when no command is collected, or when `stx` isn't the command itself but one that it
 /// elaborates (`#guard_msgs in …`), whose linters are a step of the command.
+///
+/// `from` MUST hold names and numbers alone, nothing that a program can have made: it goes where the last task ends that carries the frame, with the task manager's locks held
+/// ([`task_release`]), and a function or a promise would run code there, or take these locks.
 #[cfg(feature = "keyed")]
 pub fn begin_linters(
     stx: &lean_obj::Obj,
@@ -1143,17 +1146,14 @@ fn task_exit(token: usize) {
     }
 }
 
-/// (A worker calls it that may have its next task already, so nothing of Lean's is freed here: that can run anything.)
+/// (A worker calls it with the task manager's locks held. What goes with a frame's last holder is names, numbers and the file's map of lines, [`begin_linters`]; none that a task carries is
+/// for a branch, [`for_a_branch`], as the kernel makes no task.)
 fn task_release(token: usize) {
     let frame = {
         let mut frames = TASK_FRAMES.lock().unwrap_or_else(|e| e.into_inner());
         frames.get_mut(token - 1).and_then(Option::take)
     };
-    let last = frame.and_then(|f| Arc::into_inner(f.0));
-    let state = last.map(|state| state.into_inner().unwrap_or_else(|e| e.into_inner()));
-    if let Some(linters) = state.and_then(|state| state.linters) {
-        slean_rt_core::session::free_elsewhere(Arc::new(linters));
-    }
+    drop(frame);
 }
 
 /// The hooks that make frames follow tasks (spec 031 FR88), for the runtime's

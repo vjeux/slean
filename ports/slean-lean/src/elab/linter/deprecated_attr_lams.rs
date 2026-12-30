@@ -3,6 +3,7 @@
 //! deprecated_startup.rs's registration takes as closures. Ported by compiler-ir (kernel-perf's
 //! link-check slice).
 
+use crate::core::rt::message::cat;
 use crate::elab::port_util::coerced_text as t;
 use crate::elab_decl::util::text as m;
 use lean_obj::{LString, Obj};
@@ -47,16 +48,6 @@ pub fn init_fn_lam_2(b: u8, env: Obj, decl_name: Obj, _entry: &Obj) -> u8 {
 }
 
 type R<T> = Result<T, lean_types::lean::exception::Exception>;
-
-/// The messages composed left to right (`m!` interpolation, `++`).
-fn cat(
-    parts: Vec<lean_types::lean::message::MessageData>,
-) -> lean_types::lean::message::MessageData {
-    use lean_types::lean::message::{MessageData, MessageDataApi as _};
-    let mut it = parts.into_iter();
-    let first = it.next().unwrap_or_else(|| m(""));
-    it.fold(first, MessageData::compose)
-}
 
 /// `.ofConstName n true`.
 fn cn(n: &lean_types::init::prelude::Name) -> lean_types::lean::message::MessageData {
