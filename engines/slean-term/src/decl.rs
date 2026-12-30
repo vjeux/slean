@@ -342,6 +342,20 @@ impl<N, E, C> ConstantInfo<N, E, C> {
         }
     }
 
+    /// `Lean.ConstantKind.ofConstantInfo`, by its number.
+    pub fn kind_number(&self) -> u64 {
+        match self {
+            ConstantInfo::Defn(_) => 0,
+            ConstantInfo::Thm(_) => 1,
+            ConstantInfo::Axiom(_) => 2,
+            ConstantInfo::Opaque(_) => 3,
+            ConstantInfo::Quot(_) => 4,
+            ConstantInfo::Induct(_) => 5,
+            ConstantInfo::Ctor(_) => 6,
+            ConstantInfo::Rec(_) => 7,
+        }
+    }
+
     /// What the constant is, in a word.
     pub fn kind_str(&self) -> &'static str {
         match self {

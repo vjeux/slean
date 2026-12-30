@@ -36,7 +36,7 @@ What's taken for granted, and where it's from:
 | `Does.at`: a constant's value | `engines/slean-ir/src/interp.rs` `session_const_under` | `20c5a120` |
 | the same: it's asked | `engines/slean-ir/src/interp.rs` `known_session_const` | `891676d2` |
 | `Does.at`, of each key: a run that goes on forgets its constants | `engines/slean-ir/src/interp.rs` `forget_consts` | `4aae604a` |
-| `Does.at`: its environment | `engines/slean-ir/src/interp.rs` `note_session_env` | `d217c2b5` |
+| `Does.at`: its environment | `engines/slean-ir/src/interp.rs` `note_session_env` | `4da83ef1` |
 | the same: its imports' | `engines/slean-ir/src/interp.rs` `note_bound_session_env` | `32b86d69` |
 | `Numbers.number` | `engines/slean-ir/src/interp.rs` `stub_env_id` | `de4df9ed` |
 | `Numbers.envs` | `engines/slean-ir/src/interp.rs` `stub_env` | `f38f1831` |

@@ -18,6 +18,8 @@ inductive Cond where
   | itsStructure
   /-- What a recursor finds a rule for is a constructor. -/
   | aConstructor
+  /-- It isn't `Nat.succ`: what's behind that is computed first, and then it's a number. -/
+  | computed
   /-- It isn't of `K`'s kind. -/
   | notK
   /-- It has all its arguments. -/
@@ -38,7 +40,7 @@ inductive Cond where
   | oneType | proposition | oneProp | still | sort
   deriving DecidableEq, Repr
 
-def Cond.all : List Cond := [.closed, .closedAfter, .itsStructure, .aConstructor, .notK, .arguments, .firstRule, .fields, .numbersFields, .noLevels,
+def Cond.all : List Cond := [.closed, .closedAfter, .itsStructure, .aConstructor, .computed, .notK, .arguments, .firstRule, .fields, .numbersFields, .noLevels,
   .isK, .kArguments, .itsType, .firstOfType, .kConstructor, .kFirstRule, .kFields, .oneType, .proposition, .oneProp, .still, .sort]
 
 theorem spine_apps {f : Tm} : ∀ (as bs : List Tm), (f.apps as).spine bs = f.spine (as ++ bs) := by
@@ -105,8 +107,8 @@ def recSteps (g p : Tm) : List (String × Tm) := match g.spine [] with
             | none => none
           | none => []
         | _ => match p.spine [] with
-          | (.const d _, bs) =>
-            if (E.ctor d).isSome ∨ w = some .aConstructor then
+          | (.const d ls', bs) =>
+            if ((E.ctor d).isSome ∨ w = some .aConstructor) ∧ (¬(E.succ = some d ∧ ls' = E.noLevels) ∨ w = some .computed) then
               (r.rulesFor w d).filterMap fun (j, nf) => match E.side c j ls with
                 | some side => if nf ≤ bs.length ∨ w = some .fields then some ("rule", side.apps (as.take r.first ++ bs.drop (bs.length - nf))) else none
                 | none => none
@@ -159,7 +161,7 @@ theorem steps_all {R : Tm → Tm → Prop} {a b : Tm} (h : Red E R a b) (nk : �
   | data => exact ⟨"data", by simp [steps]⟩
   | delta h => exact ⟨"delta", by simp [steps, h]⟩
   | field h at_ => exact ⟨"field", by simp [steps, spine_const, h, at_]⟩
-  | @rule c ls r j d ls' nf side as ps fs h k n is_ first it s l =>
+  | @rule c ls r j d ls' nf side as ps fs h k n is_ ns first it s l =>
     refine ⟨"rule", List.mem_append_right _ ?_⟩
     have go : ("rule", side.apps (as.take r.first ++ fs)) ∈ recSteps none E ((Tm.const c ls).apps as) ((Tm.const d ls').apps (ps ++ fs)) := by
       unfold recSteps
@@ -175,7 +177,7 @@ theorem steps_all {R : Tm → Tm → Prop} {a b : Tm} (h : Red E R a b) (nk : �
       · rename_i e; exact absurd e shape
       · rw [spine_const]
         simp only
-        rw [if_pos (.inl is_)]
+        rw [if_pos ⟨.inl is_, .inl ns⟩]
         refine List.mem_filterMap.2 ⟨(j, nf), rulesFor_iff.2 ⟨first, it⟩, ?_⟩
         simp only [s]
         rw [if_pos (.inl (by simp; omega))]

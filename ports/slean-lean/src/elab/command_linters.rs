@@ -509,7 +509,7 @@ fn install_tree_messages(m: &mut CommandM<'_>, tree: &SnapshotTree, info_st: Inf
 }
 
 /// The state [`run_linters_async`] starts from, in what it changes of it: with this, a state after it is turned
-/// back ([`before_linters`]).
+/// back ([`before_linters`]). (Names and numbers alone: [`slean_record::begin_linters`].)
 struct LintersFrom {
     ngen: Shared<lean_types::init::meta_types::NameGenerator>,
     aux_decl_ngen: Shared<lean_types::lean::core_m::DeclNameGenerator>,

@@ -1,0 +1,228 @@
+//! A lock on a file that keeps nobody from the file itself, and a name for a file in the place of another that nobody may write to.
+
+use std::fs::File;
+use std::io::{Error, Result};
+use std::path::Path;
+
+/// `file` locked against everybody who asks for its lock by this, or by std's `File::lock`: against all of them, or `shared`, with those that share it. Whether it was got:
+/// with `waits` it always is. It's let go once the file is closed, by whichever way.
+///
+/// Whoever doesn't ask for it reads and writes the file as ever, this process by another opening of the file, too.
+pub fn lock(file: &File, shared: bool, waits: bool) -> Result<bool> {
+    #[cfg(unix)]
+    {
+        let how = if shared { libc::LOCK_SH } else { libc::LOCK_EX };
+        let how = if waits { how } else { how | libc::LOCK_NB };
+        // SAFETY: a request to the system about a file that's open while this borrows it.
+        let done = unsafe { libc::flock(std::os::fd::AsRawFd::as_raw_fd(file), how) } == 0;
+        got(done, libc::EWOULDBLOCK, waits)
+    }
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::Foundation::ERROR_LOCK_VIOLATION;
+        use windows_sys::Win32::Storage::FileSystem as fs;
+        let how = if shared {
+            0
+        } else {
+            fs::LOCKFILE_EXCLUSIVE_LOCK
+        };
+        let how = if waits {
+            how
+        } else {
+            how | fs::LOCKFILE_FAIL_IMMEDIATELY
+        };
+        // Windows locks bytes, and keeps every other opening of the file from them. So it's one that no file has, which std's lock on all of a file has among its own.
+        let mut at = windows_sys::Win32::System::IO::OVERLAPPED::default();
+        at.Anonymous.Anonymous.OffsetHigh = 1 << 30;
+        // SAFETY: a request to the system about a file that's open while this borrows it, and that isn't open for calls that end later: the place is read during the call alone.
+        let done = unsafe {
+            let file = std::os::windows::io::AsRawHandle::as_raw_handle(file);
+            fs::LockFileEx(file, how, 0, 1, 0, &mut at) != 0
+        };
+        got(done, ERROR_LOCK_VIOLATION as i32, waits)
+    }
+}
+
+/// What the system's answer means: `taken` is what it says where somebody else has the lock.
+fn got(done: bool, taken: i32, waits: bool) -> Result<bool> {
+    match done {
+        true => Ok(true),
+        false => match Error::last_os_error() {
+            why if !waits && why.raw_os_error() == Some(taken) => Ok(false),
+            why => Err(why),
+        },
+    }
+}
+
+/// `from` gets the name `to`, as by std's `rename`: a file or a link in the place of the one that has it, or a directory where there's none, or an empty one. That's one step: whoever looks
+/// finds the one or the other, whole.
+///
+/// So it is where nobody may write to the file that goes, too. Unix doesn't ask for that, and Windows only as long as it isn't told otherwise, which std doesn't do.
+pub fn rename(from: &Path, to: &Path) -> Result<()> {
+    let renamed = std::fs::rename(from, to);
+    #[cfg(windows)]
+    {
+        let is_denied = |e: &Error| e.kind() == std::io::ErrorKind::PermissionDenied;
+        let is_read_only = |md: std::fs::Metadata| md.is_file() && md.permissions().readonly();
+        if renamed.as_ref().is_err_and(is_denied)
+            && std::fs::symlink_metadata(to).is_ok_and(is_read_only)
+        {
+            let in_one_step = read_only::replace(from, to);
+            return in_one_step
+                .or_else(|_| read_only::replace_in_two(from, to))
+                .or(renamed);
+        }
+    }
+    renamed
+}
+
+/// How a file takes the place of a read-only one on Windows. The file that goes stays what it is by its other names.
+#[cfg(windows)]
+mod read_only {
+    use super::*;
+    use std::os::windows::ffi::OsStrExt as _;
+    use std::os::windows::fs::OpenOptionsExt as _;
+    use std::os::windows::io::AsRawHandle as _;
+    use windows_sys::Wdk::Storage::FileSystem as wdk;
+    use windows_sys::Win32::Storage::FileSystem as fs;
+
+    /// In one step, also while somebody has it open: what std's `rename` asks Windows for, and that the file may be a read-only one (Windows 10 1809 and later, on its own disks).
+    pub(super) fn replace(from: &Path, to: &Path) -> Result<()> {
+        // (whole, as Windows takes one of any length)
+        let to = std::path::absolute(to)?;
+        let (Some(dir), Some(name)) = (to.parent(), to.file_name()) else {
+            return Err(std::io::ErrorKind::InvalidInput.into());
+        };
+        let to = std::fs::canonicalize(dir)?.join(name);
+        let from = File::options()
+            .access_mode(fs::DELETE)
+            .custom_flags(fs::FILE_FLAG_OPEN_REPARSE_POINT)
+            .open(from)?;
+        let to: Vec<u16> = to.as_os_str().encode_wide().collect();
+        let size = std::mem::offset_of!(fs::FILE_RENAME_INFO, FileName) + 2 * (to.len() + 1);
+        let (Ok(length), Ok(all)) = (u32::try_from(2 * to.len()), u32::try_from(size)) else {
+            return Err(std::io::ErrorKind::InvalidInput.into());
+        };
+        // (in words, for that's how it has to lie; and with the 0 behind the name)
+        let mut info = vec![0u64; size.div_ceil(8)];
+        let info = info.as_mut_ptr().cast::<fs::FILE_RENAME_INFO>();
+        // SAFETY: `info` has `size` bytes, as much as the head and the name need; the call reads them, and `from` is open meanwhile.
+        let done = unsafe {
+            (*info).Anonymous.Flags = wdk::FILE_RENAME_REPLACE_IF_EXISTS
+                | wdk::FILE_RENAME_POSIX_SEMANTICS
+                | wdk::FILE_RENAME_IGNORE_READONLY_ATTRIBUTE;
+            (*info).FileNameLength = length;
+            let name = (&raw mut (*info).FileName).cast::<u16>();
+            name.copy_from_nonoverlapping(to.as_ptr(), to.len());
+            let how = fs::FileRenameInfoEx;
+            fs::SetFileInformationByHandle(from.as_raw_handle(), how, info.cast(), all) != 0
+        };
+        done.then_some(()).ok_or_else(Error::last_os_error)
+    }
+
+    /// On a disk that can't do that, FAT's or another machine's: the file gets out of the way first, and goes once the new one is there. So for a moment there's none.
+    pub(super) fn replace_in_two(from: &Path, to: &Path) -> Result<()> {
+        let mut before = to.as_os_str().to_owned();
+        before.push(format!(".{}.before", std::process::id()));
+        std::fs::rename(to, &before)?;
+        let renamed = std::fs::rename(from, to);
+        if renamed.is_err() {
+            std::fs::rename(&before, to)?;
+        } else if std::fs::remove_file(&before).is_err() {
+            // (nor can that disk remove a read-only file as it is)
+            let mut may = std::fs::metadata(&before)?.permissions();
+            may.set_readonly(false);
+            std::fs::set_permissions(&before, may)?;
+            std::fs::remove_file(&before)?;
+        }
+        renamed
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write as _;
+
+    /// spec 035 FR24: a file that nobody may write to is replaced as any other, in one step, and by its other name it stays what it was, and read-only. What can't be put there leaves it.
+    #[test]
+    fn a_read_only_file_is_replaced_by_one_of_its_names() {
+        let dir = std::env::temp_dir().join(format!("slean-os-over-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let at = |name: &str| dir.join(name);
+        let holds = |name: &str| std::fs::read_to_string(at(name)).unwrap();
+        let is_read_only = |name: &str| {
+            std::fs::metadata(at(name))
+                .unwrap()
+                .permissions()
+                .readonly()
+        };
+        let ways: &[fn(&Path, &Path) -> Result<()>] = &[
+            rename,
+            #[cfg(windows)]
+            read_only::replace,
+            #[cfg(windows)]
+            read_only::replace_in_two,
+        ];
+        for (n, way) in ways.iter().enumerate() {
+            std::fs::write(at("kept"), "one").unwrap();
+            let mut may = std::fs::metadata(at("kept")).unwrap().permissions();
+            may.set_readonly(true);
+            std::fs::set_permissions(at("kept"), may).unwrap();
+            std::fs::hard_link(at("kept"), at("name")).unwrap();
+            assert!(way(&at("missing"), &at("name")).is_err());
+            assert_eq!(
+                (holds("name"), is_read_only("name")),
+                ("one".into(), true),
+                "{n}"
+            );
+            std::fs::write(at("new"), "two").unwrap();
+            way(&at("new"), &at("name")).unwrap();
+            assert_eq!(
+                (holds("name"), is_read_only("name")),
+                ("two".into(), false),
+                "{n}"
+            );
+            assert_eq!(
+                (holds("kept"), is_read_only("kept")),
+                ("one".into(), true),
+                "{n}"
+            );
+            assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2, "{n}");
+            ["kept", "name"]
+                .iter()
+                .for_each(|name| std::fs::remove_file(at(name)).unwrap());
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// spec 006 FR20, spec 017 FR60: a lock on a file is one opening's alone, or many's that share it, and goes with the file; and what's in the file everybody reads and writes meanwhile, by any
+    /// other opening of it.
+    #[test]
+    fn a_lock_keeps_nobody_from_the_file() {
+        let path = std::env::temp_dir().join(format!("slean-os-lock-{}", std::process::id()));
+        std::fs::write(&path, "before").unwrap();
+        let open = || File::options().read(true).write(true).open(&path).unwrap();
+        let has = |file: &File, shared| lock(file, shared, false).unwrap();
+        let (one, other, third) = (open(), open(), open());
+        assert!(lock(&one, false, true).unwrap());
+        assert!(!has(&other, false) && !has(&other, true));
+        (&third).write_all(b"during").unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"during");
+        drop(one);
+        assert!(has(&other, true) && has(&third, true));
+        assert!(!has(&open(), false));
+        drop((other, third));
+        // (std's, of whom some of slean's files are)
+        let one = open();
+        assert!(has(&one, false));
+        assert!(open().try_lock().is_err());
+        drop(one);
+        let one = open();
+        one.lock().unwrap();
+        assert!(!has(&open(), true));
+        drop(one);
+        std::fs::remove_file(path).unwrap();
+    }
+}

@@ -1,18 +1,16 @@
-//! spec 010 FR19: `task::collect_all` gives the C library's free heap memory back to the system.
+//! spec 010 FR19: `task::collect_all` gives the C library's free heap memory back to the system (glibc's, and macOS').
 //! glibc keeps what is freed into a thread's arena, after the thread exits too, wherever live
 //! blocks sit after the free ones; slean-rt's own heap holds only Lean's small objects, so
 //! without the trim a long-lived process kept the peak of every thread's Rust allocations.
 
 use std::ffi::c_void;
 
-/// The process's resident memory in bytes (`/proc/self/statm`'s second field, in 4 KiB pages).
+/// The process's resident memory in bytes.
 fn resident() -> usize {
-    let s = std::fs::read_to_string("/proc/self/statm").expect("/proc/self/statm");
-    s.split_whitespace()
-        .nth(1)
-        .and_then(|f| f.parse::<usize>().ok())
-        .expect("statm's resident field")
-        * 4096
+    // fits: less than the address space
+    slean_os::held(None)
+        .expect("what this process holds")
+        .resident as usize
 }
 
 const THREADS: usize = 8;
@@ -25,7 +23,8 @@ const BIG: usize = 48 << 10;
 /// heap.
 #[test]
 fn collect_all_gives_the_c_librarys_free_memory_back() {
-    if !cfg!(all(target_os = "linux", target_env = "gnu")) {
+    // (wine's heap keeps it, and nobody has asked Windows' own yet)
+    if cfg!(any(windows, target_env = "musl")) {
         return;
     }
     let kept: Vec<Vec<usize>> = (0..THREADS)

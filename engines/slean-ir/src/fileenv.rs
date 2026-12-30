@@ -327,18 +327,13 @@ impl Olean {
                 .ok_or_else(|| format!("{m}: no data part"))?;
                 let (tt, values) = src.views()?;
                 let md = Md::Pack(
-                    PackObj {
-                        src,
-                        tt,
-                        values,
-                        r: Ref::Value(part.entries),
-                    },
+                    PackObj::new(src, tt, values, Ref::Value(part.entries)),
                     part,
                 );
                 return k(&md).map(Some);
             }
         };
-        let omd = ModuleData::read(o, o.root()).map_err(|e| format!("{m}: {e}"))?;
+        let omd = ModuleData::read(o, o.root()).map_err(|e| wrong_in(o, &e))?;
         k(&Md::File(o, &omd)).map(Some)
     }
 
@@ -353,8 +348,8 @@ impl Olean {
                 return Err("its declarations were compiled in another order".to_string());
             }
             let entries = md.entries(CodeExt::Ranges)?.into_iter();
-            let mut place = |o: AnyObj<'_>| entry_place(o, &mut dec).map_err(|e| e.to_string());
-            entries.map(|at| md.obj(at, &mut place)?).collect()
+            let place = |at| md.read(at, |o| entry_place(o, &mut dec));
+            entries.map(place).collect()
         })?;
         Ok(read.unwrap_or_default())
     }
@@ -455,13 +450,15 @@ impl View for AnyObj<'_> {
 
 impl AnyObj<'_> {
     /// Whether this is the name `n`.
-    fn is_name(self, n: &Name) -> bool {
+    fn is_name(self, n: &Name) -> crate::decode::Result<bool> {
         match self {
             AnyObj::Pack(PackObj {
                 tt,
                 r: Ref::Name(id),
                 ..
-            }) => tt.is_name(id, n).unwrap_or(false),
+            }) => tt
+                .is_name(id, n)
+                .map_err(|e| crate::decode::DecodeError(e.to_string())),
             o => name_obj_is(o, n),
         }
     }
@@ -482,9 +479,26 @@ impl Src {
             (Src::Image(img), At::Ptr(ptr)) => Ok(f(AnyObj::File(FileObj { img, ptr }))),
             (Src::Pack(src, _), At::Row(r)) => {
                 let (tt, values) = src.views()?;
-                Ok(f(AnyObj::Pack(PackObj { src, tt, values, r })))
+                Ok(f(AnyObj::Pack(PackObj::new(src, tt, values, r))))
             }
             _ => Err("an object of another source".into()),
+        }
+    }
+
+    /// What `read` reads of the object `at`; an error names the file (spec 017 FR74).
+    fn read<R>(
+        &self,
+        at: At,
+        read: impl FnOnce(AnyObj<'_>) -> crate::decode::Result<R>,
+    ) -> Result<R, String> {
+        self.with(at, read)?.map_err(|e| self.wrong(&e))
+    }
+
+    /// spec 017 FR74: what's said of what can't be read of it: which file it is, and what's wrong with it.
+    fn wrong(&self, what: &dyn std::fmt::Display) -> String {
+        match self {
+            Src::Image(img) => wrong_in(img, what),
+            Src::Pack(src, _) => src.wrong(what),
         }
     }
 
@@ -492,7 +506,7 @@ impl Src {
     fn with_md<R>(&self, f: impl FnOnce(Md<'_>) -> Result<R, String>) -> Result<R, String> {
         match self {
             Src::Image(img) => {
-                let md = ModuleData::read(img, img.root()).map_err(|e| e.to_string())?;
+                let md = ModuleData::read(img, img.root()).map_err(|e| wrong_in(img, &e))?;
                 f(Md::File(img, &md))
             }
             Src::Pack(src, row) => {
@@ -501,12 +515,7 @@ impl Src {
                     .ok_or_else(|| format!("{}: module {row} has no part", src.path.display()))?;
                 let (tt, values) = src.views()?;
                 f(Md::Pack(
-                    PackObj {
-                        src,
-                        tt,
-                        values,
-                        r: Ref::Value(part.entries),
-                    },
+                    PackObj::new(src, tt, values, Ref::Value(part.entries)),
                     part,
                 ))
             }
@@ -533,7 +542,7 @@ impl Src {
                 let [sig, _] = img.parts() else {
                     return Ok(None);
                 };
-                let md = ModuleData::read(img, sig.root()).map_err(|e| e.to_string())?;
+                let md = ModuleData::read(img, sig.root()).map_err(|e| wrong_in(img, &e))?;
                 f(&Md::File(img, &md)).map(Some)
             }
             Src::Pack(src, row) => {
@@ -542,7 +551,7 @@ impl Src {
                 };
                 let (tt, values) = src.views()?;
                 let r = Ref::Value(part.entries);
-                f(&Md::Pack(PackObj { src, tt, values, r }, part)).map(Some)
+                f(&Md::Pack(PackObj::new(src, tt, values, r), part)).map(Some)
             }
         }
     }
@@ -556,6 +565,14 @@ enum Md<'a> {
 }
 
 impl Md<'_> {
+    /// [`Src::wrong`] of its source.
+    fn wrong(&self, what: &dyn std::fmt::Display) -> String {
+        match self {
+            Md::File(img, _) => wrong_in(img, what),
+            Md::Pack(o, _) => o.src.wrong(what),
+        }
+    }
+
     fn is_module(&self) -> bool {
         match self {
             Md::File(_, md) => md.is_module,
@@ -578,13 +595,13 @@ impl Md<'_> {
         match self {
             Md::File(img, md) => Ok(entries(img, md, ext)?.into_iter().map(At::Ptr).collect()),
             Md::Pack(o, _) => {
-                let e = |e: crate::decode::DecodeError| e.to_string();
+                let e = |e: crate::decode::DecodeError| self.wrong(&e);
                 let (want, mut found) = (Name::from(ext.name()), Vec::new());
                 for pair in o.array().map_err(e)? {
                     let Ref::Name(name) = pair.field(0).map_err(e)?.r else {
-                        return Err("entries of an extension without a name".to_string());
+                        return Err(self.wrong(&"entries of an extension without a name"));
                     };
-                    if o.tt.is_name(name, &want).map_err(|e| e.to_string())? {
+                    if o.tt.is_name(name, &want).map_err(|e| self.wrong(&e))? {
                         found.push(pair.field(1).map_err(e)?);
                     }
                 }
@@ -599,22 +616,28 @@ impl Md<'_> {
     fn obj<R>(&self, at: At, f: impl FnOnce(AnyObj<'_>) -> R) -> Result<R, String> {
         match (self, at) {
             (Md::File(img, _), At::Ptr(ptr)) => Ok(f(AnyObj::File(FileObj { img, ptr }))),
-            (Md::Pack(o, _), At::Row(r)) => Ok(f(AnyObj::Pack(PackObj { r, ..*o }))),
+            (Md::Pack(o, _), At::Row(r)) => Ok(f(AnyObj::Pack(o.with(r)))),
             _ => Err("an object of another source".into()),
         }
+    }
+
+    /// What `read` reads of the object `at` of this module data's source; an error names the file.
+    fn read<R>(
+        &self,
+        at: At,
+        read: impl FnOnce(AnyObj<'_>) -> crate::decode::Result<R>,
+    ) -> Result<R, String> {
+        self.obj(at, read)?.map_err(|e| self.wrong(&e))
     }
 
     /// The `(Name × Name)` entries of a parametric attribute.
     fn name_pairs(&self, ext: CodeExt, dec: &mut Decoder) -> Result<Vec<(Name, Name)>, String> {
         let mut out = Vec::new();
         for at in self.entries(ext)? {
-            out.push(self.obj(at, |o| -> Result<(Name, Name), String> {
-                let mut f = |i| -> Result<Name, String> {
-                    dec.name(o.field(i).map_err(|e| e.to_string())?)
-                        .map_err(|e| e.to_string())
-                };
+            out.push(self.read(at, |o| {
+                let mut f = |i| dec.name(o.field(i)?);
                 Ok((f(0)?, f(1)?))
-            })??);
+            })?);
         }
         Ok(out)
     }
@@ -625,7 +648,7 @@ impl Md<'_> {
         match self {
             Md::File(img, md) => {
                 let mut dec = Decoder::new();
-                let name = |&ptr| dec.name(FileObj { img, ptr }).map_err(|e| e.to_string());
+                let name = |&ptr| dec.name(FileObj { img, ptr }).map_err(|e| self.wrong(&e));
                 md.const_names.iter().map(name).collect()
             }
             Md::Pack(o, part) => o.src.constants(part),
@@ -654,7 +677,7 @@ impl Md<'_> {
         };
         let all = md.constants.iter().map(|&c| constructors(c));
         let all = all.collect::<crate::decode::Result<Vec<_>>>();
-        Ok(all.map_err(|e| e.to_string())?.concat())
+        Ok(all.map_err(|e| self.wrong(&e))?.concat())
     }
 
     /// Imports, each with its flags `importAll`, `isExported` and `isMeta`.
@@ -664,29 +687,14 @@ impl Md<'_> {
                 let import = |i: &slean_olean::Import| {
                     let n = dec.name(FileObj { img, ptr: i.module });
                     n.map(|n| (n, [i.import_all, i.is_exported, i.is_meta]))
-                        .map_err(|e| e.to_string())
+                        .map_err(|e| self.wrong(&e))
                 };
                 md.imports.iter().map(import).collect()
             }
             Md::Pack(o, part) => {
-                let arr = PackObj {
-                    r: Ref::Value(part.imports),
-                    ..*o
-                };
-                arr.array()
-                    .map_err(|e| e.to_string())?
-                    .into_iter()
-                    .map(|i| -> Result<(Name, [bool; 3]), String> {
-                        let n = dec
-                            .name(i.field(0).map_err(|e| e.to_string())?)
-                            .map_err(|e| e.to_string())?;
-                        // `Import`: the module, then its flags.
-                        let flag = |k: usize| -> Result<bool, String> {
-                            Ok(i.ctor_u8(8 + k).map_err(|e| e.to_string())? != 0)
-                        };
-                        Ok((n, [flag(0)?, flag(1)?, flag(2)?]))
-                    })
-                    .collect()
+                let all = slean_pack::adapter::imports_in(o.src.pack(), part.imports);
+                let all = all.map_err(|e| self.wrong(&e))?.into_iter();
+                Ok(all.map(|(module, how)| (module.into(), how)).collect())
             }
         }
     }
@@ -724,23 +732,15 @@ impl Module {
                 let decls = md.entries(CodeExt::Functions)?;
                 let mut hashes = Vec::with_capacity(decls.len());
                 for &at in &decls {
-                    let h = md.obj(at, |o| -> Result<u64, String> {
-                        name_obj_hash(o.field(0).map_err(|e| e.to_string())?)
-                    })??;
-                    hashes.push(h);
+                    hashes.push(md.read(at, |o| name_obj_hash(o.field(0)?))?);
                 }
                 let inits = md.name_pairs(CodeExt::Init, dec)?;
                 let mut package = None;
                 if let Some(&at) = md.entries(CodeExt::Package)?.first() {
-                    package = md.obj(at, |o| -> Result<Option<String>, String> {
-                        if o.is_scalar() {
-                            return Ok(None);
-                        }
-                        o.field(0)
-                            .and_then(|s| s.string())
-                            .map(Some)
-                            .map_err(|e| e.to_string())
-                    })??;
+                    package = md.read(at, |o| match o.is_scalar() {
+                        true => Ok(None),
+                        false => o.field(0)?.string().map(Some),
+                    })?;
                 }
                 let imports = md.imports(dec)?;
                 let (is_module, leanirs) = (md.is_module(), md.is_leanirs());
@@ -807,11 +807,7 @@ impl Module {
     fn decl_names(&self, dec: &mut Decoder) -> Result<Vec<Name>, String> {
         self.decls
             .iter()
-            .map(|&p| {
-                self.img
-                    .with(p, |o| o.field(0).and_then(|n| dec.name(n)))?
-                    .map_err(|e| format!("{}: {e}", self.name))
-            })
+            .map(|&p| self.img.read(p, |o| o.field(0).and_then(|n| dec.name(n))))
             .collect()
     }
 
@@ -831,7 +827,7 @@ impl Module {
         };
         match self.named_as_made.get_or_init(named) {
             Ok(names) => names.contains(f),
-            Err(e) => crate::interp::throw(e.clone()),
+            Err(e) => crate::interp::unreadable(e.clone()),
         }
     }
 
@@ -877,8 +873,7 @@ impl Module {
                 .insert(d, e.last_str().unwrap_or_default().to_string());
         }
         for at in md.entries(CodeExt::Meta)? {
-            a.meta
-                .insert(md.obj(at, |o| dec.name(o))?.map_err(|e| e.to_string())?);
+            a.meta.insert(md.read(at, |o| dec.name(o))?);
         }
         Ok(a)
     }
@@ -891,7 +886,7 @@ fn named_in(md: &Md<'_>) -> Result<FxSet<Name>, String> {
     for ext in NAMING {
         for at in md.entries(ext)? {
             md.obj(at, |entry| named_in_entry(ext, entry, &mut dec, &mut names))?
-                .map_err(|e| format!("{}: {e}", Name::from(ext.name())))?;
+                .map_err(|e| md.wrong(&format!("{}: {e}", Name::from(ext.name()))))?;
         }
     }
     Ok(names)
@@ -1059,18 +1054,24 @@ pub struct FileEnv {
 /// Whether the `main` of the module whose `.olean` is `o` returns `IO UInt32`; `None` when it has
 /// no `main`.
 fn olean_main_returns_uint32(o: &Image) -> Result<Option<bool>, String> {
-    let md = ModuleData::read(o, o.root()).map_err(|e| e.to_string())?;
+    let md = ModuleData::read(o, o.root()).map_err(|e| wrong_in(o, &e))?;
     for (i, &n) in md.const_names.iter().enumerate() {
-        if o.name_is(n, name!("main")).map_err(|e| e.to_string())? {
+        if o.name_is(n, name!("main")).map_err(|e| wrong_in(o, &e))? {
             return type_returns_uint32(FileObj {
                 img: o,
                 ptr: md.constants[i],
             })
             .map(Some)
-            .map_err(|e| e.to_string());
+            .map_err(|e| wrong_in(o, &e));
         }
     }
     Ok(None)
+}
+
+/// [`Src::wrong`] of the files that `img` is of: the last one has all of a module's data, or its code.
+fn wrong_in(img: &Image, what: &dyn std::fmt::Display) -> String {
+    let file = img.parts().last().map_or(Path::new(""), |part| part.path());
+    format!("failed to read '{}': {what}", file.display())
 }
 
 fn err<E: std::fmt::Display>(path: &Path) -> impl Fn(E) -> String + '_ {
@@ -1147,44 +1148,37 @@ fn open_code(sig: &Path, ir: &Path) -> Result<Src, String> {
 
 /// The entries of extension `ext` of the module data in `img`.
 pub(crate) fn entries(img: &Image, md: &ModuleData, ext: CodeExt) -> Result<Vec<Ptr>, String> {
-    match crate::load::ext_entries(img, md, ext).map_err(|e| e.to_string())? {
-        Some(arr) => Ok(img.array(arr).map_err(|e| e.to_string())?.collect()),
+    match crate::load::ext_entries(img, md, ext).map_err(|e| wrong_in(img, &e))? {
+        Some(arr) => Ok(img.array(arr).map_err(|e| wrong_in(img, &e))?.collect()),
         None => Ok(Vec::new()),
     }
 }
 
 /// The hash Lean caches in the name object `name` (`Name.hash`: the scalar field after the two
 /// object fields of `str` and `num`).
-fn name_obj_hash(name: AnyObj<'_>) -> Result<u64, String> {
+fn name_obj_hash(name: AnyObj<'_>) -> crate::decode::Result<u64> {
     if name.is_scalar() {
         return Ok(slean_base::names::ANONYMOUS_HASH);
     }
     match name {
-        AnyObj::File(name) => name
-            .img
-            .obj(name.ptr)
-            .and_then(|o| o.scalar_u64(0))
-            .map_err(|e| e.to_string()),
-        AnyObj::Pack(name) => name.name_obj_hash().map_err(|e| e.to_string()),
+        AnyObj::File(name) => {
+            let hash = name.img.obj(name.ptr).and_then(|o| o.scalar_u64(0));
+            hash.map_err(|e| crate::decode::DecodeError(e.to_string()))
+        }
+        AnyObj::Pack(name) => name.name_obj_hash(),
     }
 }
 
 /// Whether the name object `o` is `n`, compared component by component from the last, without
 /// decoding it.
-fn name_obj_is<V: View>(mut o: V, n: &Name) -> bool {
+fn name_obj_is<V: View>(mut o: V, n: &Name) -> crate::decode::Result<bool> {
     for part in n.parts().rev() {
-        if o.is_scalar() {
-            return false;
+        if o.is_scalar() || !o.with_last_part(|last| last == part)? {
+            return Ok(false);
         }
-        if !o.with_last_part(|last| last == part).unwrap_or(false) {
-            return false;
-        }
-        match o.field(0) {
-            Ok(p) => o = p,
-            Err(_) => return false,
-        }
+        o = o.field(0)?;
     }
-    o.is_scalar() && o.unbox() == 0
+    Ok(o.is_scalar() && o.unbox() == 0)
 }
 
 impl FileEnv {
@@ -1481,8 +1475,10 @@ impl FileEnv {
         named.filter_map(move |(m, k)| {
             let md = &self.mods[m];
             let p = md.decls[k as usize];
-            let is = |o: AnyObj<'_>| o.field(0).is_ok_and(|n| n.is_name(f));
-            md.img.with(p, is).ok()?.then_some((m, p))
+            let is = md.img.read(p, |o| o.field(0)?.is_name(f));
+            // (whoever goes by the names finds none for a name that can't be read)
+            let is = is.unwrap_or_else(|e| crate::interp::unreadable(e));
+            is.then_some((m, p))
         })
     }
 
@@ -1505,12 +1501,8 @@ impl FileEnv {
             let mut names: Vec<(Name, Vec<Name>)> = Vec::new();
             for (m, k) in same_hash {
                 let md = &self.mods[m];
-                let n = md
-                    .img
-                    .with(md.decls[k as usize], |o| {
-                        o.field(0).and_then(|n| dec.name(n))
-                    })?
-                    .map_err(|e| format!("{}: {e}", md.name))?;
+                let name = |o: AnyObj<'_>| o.field(0).and_then(|n| dec.name(n));
+                let n = md.img.read(md.decls[k as usize], name)?;
                 match names.iter_mut().find(|(f, _)| *f == n) {
                     Some((_, by)) => by.push(md.name.clone()),
                     None => names.push((n, vec![md.name.clone()])),
@@ -1565,7 +1557,7 @@ impl FileEnv {
     /// be read).
     fn attrs_of(&self, f: &Name) -> Option<&Attrs> {
         let m = self.module_of(f)?;
-        Some(m.attrs().unwrap_or_else(|e| crate::interp::throw(e)))
+        Some(m.attrs().unwrap_or_else(|e| crate::interp::unreadable(e)))
     }
 
     /// The modules, in import order (dependencies first), with what compiling their
@@ -1773,11 +1765,9 @@ impl FileEnv {
     /// The IR declaration of `f`.
     pub fn decl(&self, f: &Name) -> Option<Result<Decl, String>> {
         self.find(f).map(|(m, p)| {
-            self.mods[m]
-                .img
-                .with(p, |o| Decoder::new().decl(o, Some(f.clone())))?
-                .map(|d| d.as_in_c(&|c| self.constructor(c)))
-                .map_err(|e| format!("decoding the IR of {f}: {e}"))
+            let decl = |o: AnyObj<'_>| Decoder::new().decl(o, Some(f.clone()));
+            let d = self.mods[m].img.read(p, decl);
+            d.map(|d| d.as_in_c(&|c| self.constructor(c)))
         })
     }
 
@@ -1788,7 +1778,7 @@ impl FileEnv {
             return *is;
         }
         let is = self.find_constructor(c);
-        let is = is.unwrap_or_else(|e| crate::interp::throw(e));
+        let is = is.unwrap_or_else(|e| crate::interp::unreadable(e));
         self.constructors.write().unwrap().insert(c.clone(), is);
         is
     }
@@ -1845,7 +1835,7 @@ impl crate::jit::JitEnv for FileEnv {
         let d = match FileEnv::decl(self, f) {
             None => None,
             Some(Ok(d)) => Some(Arc::new(d)),
-            Some(Err(e)) => crate::interp::throw(e),
+            Some(Err(e)) => crate::interp::unreadable(e),
         };
         self.decoded.write().unwrap().insert(f.clone(), d.clone());
         d
@@ -1864,14 +1854,12 @@ impl Env for FileEnv {
         }
         let name = name_of(f);
         let code = self.find(&name).map(|(m, p)| {
-            let decl = self.mods[m]
+            let decl = |o: AnyObj<'_>| Decoder::new().decl(o, Some(name.clone()));
+            let code = self.mods[m]
                 .img
-                .with(p, |o| Decoder::new().decl(o, Some(name.clone())))
-                .and_then(|d| d.map_err(|e| e.to_string()))
-                .unwrap_or_else(|e| {
-                    crate::interp::throw(format!("decoding the IR of {name}: {e}"))
-                });
-            Arc::new(compile(&decl).unwrap_or_else(|e| crate::interp::throw(e)))
+                .read(p, decl)
+                .and_then(|decl| compile(&decl));
+            Arc::new(code.unwrap_or_else(|e| crate::interp::unreadable(e)))
         });
         // (the first of two threads that decoded it: a declaration has one code)
         let mut codes = self.codes.write().unwrap();

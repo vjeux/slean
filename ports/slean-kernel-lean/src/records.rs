@@ -15,7 +15,6 @@ use crate::environment::Imports;
 use crate::headers::ImportRead;
 use crate::known::{If, Known};
 use crate::open::Open;
-use lean_obj::session::SessionLocal;
 use lean_obj::{Nat, Obj, Shared};
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
@@ -344,7 +343,6 @@ pub(crate) fn note_import(
     read: Arc<ImportRead>,
     saved: Arc<FxHashSet<Digest>>,
 ) {
-    AT_END.with(|_| ());
     // (the constants of an import are many: those of the one before go now, if it's over)
     let_go();
     let map = env.constants_unrecorded().imported_obj();
@@ -461,7 +459,6 @@ fn in_a_snapshot(env: &Imports, own: &PersistentHashMap<Name, ConstantInfo>) -> 
 
 /// `env`'s own constants are those of `records` from now on.
 pub(crate) fn note(env: &KernelEnvironment, records: Records) {
-    AT_END.with(|_| ());
     let constants = env.constants_unrecorded();
     let own = Own {
         imports: Shared::new(constants.imported_obj().clone()),
@@ -470,21 +467,8 @@ pub(crate) fn note(env: &KernelEnvironment, records: Records) {
     ENVIRONMENTS.note(constants.local().obj(), own, If::Any);
 }
 
-/// Made in each session that has an environment noted: when what the session held is freed (spec 044 FR47), so are its
-/// environments here.
-#[derive(Default)]
-struct AtEnd;
-
-static AT_END: SessionLocal<AtEnd> = SessionLocal::new();
-
-impl Drop for AtEnd {
-    fn drop(&mut self) {
-        let_go();
-    }
-}
-
-/// Lets go of the environments that nobody else has. (Also when a program is about to free a region, in which what is held here may lie:
-/// [`regions::at_free`].)
+/// Lets go of the environments that nobody else has. That's asked once a session has ended and all else that was kept of it is
+/// freed (spec 044 FR47), and when a program is about to free a region, in which what is held here may lie ([`regions::at_free`]).
 pub(crate) fn let_go() {
     // (first the environments, then the imports that they were the last ones to have. Twice: one that waits for its check has the environment
     // that it got into, spec 014 FR103.)

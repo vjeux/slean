@@ -2,6 +2,7 @@
 //! `passManagerExt` extension, with the lambdas its `initFn` registers as exported entries (spec
 //! 002 FR26). Ported by kernel perf (the Sym/LCNF startup slice, for compiler-ir's startup work).
 
+use crate::env::env_extension::own_entries;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Obj, Shared, Value as _};
 use lean_types::containers::ListApi as _;
@@ -28,15 +29,6 @@ lean_obj::import! {
     pap fn run_imported_decls(imported: Obj) -> Closure = "l_Lean_Compiler_LCNF_runImportedDecls___boxed" / 4;
     /// `ImportM.runCoreM x`.
     fn import_m_run_core_m(x: Obj, ctx: &Obj) -> core::result::Result<Obj, IoError> = "l_Lean_ImportM_runCoreM___redArg"(x, ctx);
-}
-
-/// `s.1.reverse.toArray`: the installers' names in registration order.
-pub(crate) fn installers(s: &Obj) -> LArray<Obj> {
-    let names: Vec<Obj> = List::<Obj>::cast_ref(Prod::<Obj, Obj>::cast_ref(s).fst())
-        .iter()
-        .cloned()
-        .collect();
-    LArray::from_iter(names.into_iter().rev())
 }
 
 /// `builtin_initialize passManagerExt : PersistentEnvExtension Name (Name × PassManager) (List
@@ -86,7 +78,7 @@ pub fn init_fn_pass_manager_ext() -> Result<Obj, IoError> {
     "_private.Lean.Compiler.LCNF.Passes.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.Passes.3698839830._hygCtx._hyg.2"
 )]
 pub fn init_fn_lam_0(s: Obj) -> Obj {
-    installers(&s).into_obj()
+    own_entries(&s).into_obj()
 }
 
 /// `statsFn _ := .nil` (the field's default, `initFn._lam_1`).
@@ -105,7 +97,7 @@ pub fn init_fn_lam_1(_s: &Obj) -> Obj {
 )]
 pub fn init_fn_lam_2(_env: &Obj, s: Obj) -> Obj {
     use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
-    let a = installers(&s);
+    let a = own_entries(&s);
     OLeanEntries::<LArray<Obj>>::mk(a.clone(), a.clone(), a).into_obj()
 }
 

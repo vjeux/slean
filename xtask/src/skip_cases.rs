@@ -1226,16 +1226,12 @@ mod tests {
                 files: crate::incr_lake::outputs(&dir).unwrap(),
             }
         };
-        let new = of(&["M.slean", "M.of"]);
-        let [made, said] = [
-            "M.slean.1191094db1ac6342.part",
-            "M.slean.1191094db1ac6342.of",
-        ];
-        let its = of(&["M.slean", "M.of", made, said]);
+        let new = of(&["M.slean"]);
+        let made = "M.slean.1191094db1ac6342.part";
+        let its = of(&["M.slean", made]);
         let left = in_the_making(&dir).unwrap();
         std::fs::remove_dir_all(&dir).unwrap();
-        let named = [said, made].map(|f| format!("lib/lean/P/{f}"));
-        assert_eq!(left, BTreeSet::from(named));
+        assert_eq!(left, BTreeSet::from([format!("lib/lean/P/{made}")]));
         assert!(its.differs(&new, &[], true).is_some());
         assert_eq!(its.without(&left).differs(&new, &[], true), None);
     }

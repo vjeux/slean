@@ -28,17 +28,9 @@ pub fn module_env_extension_get_state_by_idx_q(
     env: &LeanEnvironment,
     idx: &Nat,
 ) -> LOption<Obj> {
-    let es = crate::env::environment::get_module_entries(
-        inst,
-        Ext::cast_ref(ext),
-        env,
-        idx,
-        OLeanLevel::Exported,
-    );
-    match es.get(0) {
-        Some(s) => LOption::some(s.clone()),
-        None => LOption::none(),
-    }
+    let (ext, level) = (Ext::cast_ref(ext), OLeanLevel::Exported);
+    let es = crate::env::environment::asked_module_entries(inst, ext, env, idx, level);
+    LOption::from_option(crate::env::pack_read::first_entry(es))
 }
 /// `Lean.Environment.getModulePackageByIdx?`: `modPkgExt.getStateByIdx? env idx |>.join`.
 #[lean_obj::lean_export("Lean.Environment.getModulePackageByIdx?", boxed)]
@@ -200,7 +192,7 @@ pub fn register_module_env_extension_auto_1() -> lean_types::init::prelude::Synt
 lean_obj::import! {
     fn register_persistent_env_extension_red_arg(descr: Obj) -> Result<Obj, lean_types::init::system::io_error::Error> =
         "l_Lean_registerPersistentEnvExtensionUnsafe___redArg"(descr);
-    pap fn module_ext_add_imported(mk_initial: Obj) -> lean_obj::closure::Closure = "l_Lean_registerModuleEnvExtension___redArg___lam__0___boxed" / 4;
+    pub(crate) pap fn module_ext_add_imported(mk_initial: Obj) -> lean_obj::closure::Closure = "l_Lean_registerModuleEnvExtension___redArg___lam__0___boxed" / 4;
     pap fn module_ext_add_entry() -> lean_obj::closure::Closure = "l_Lean_registerModuleEnvExtension___redArg___lam__1___boxed" / 2;
     pap fn module_ext_export_entries_ex() -> lean_obj::closure::Closure = "l_Lean_registerModuleEnvExtension___redArg___lam__2___boxed" / 2;
     pap fn module_ext_stats() -> lean_obj::closure::Closure = "l_Lean_registerModuleEnvExtension___redArg___lam__3___boxed" / 1;

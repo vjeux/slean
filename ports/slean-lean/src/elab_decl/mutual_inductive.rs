@@ -12,6 +12,7 @@
 //! passes their state.
 
 use crate::core::rt::CoreOps;
+use crate::elab::port_util::of_format_line;
 use crate::elab_decl::term::{self, with_meta_ctx};
 use crate::elab_decl::util::*;
 use lean_obj::closure::Closure;
@@ -1175,11 +1176,6 @@ pub fn infer_resulting_universe(
 fn int_msg(k: &lean_obj::Int) -> MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi};
     crate::data::vocab::message::of_format(Format::text(LString::new(&k.to_string())))
-}
-
-pub(crate) fn of_format_line() -> MessageData {
-    use lean_types::init::data::format::basic::{Format, FormatApi};
-    crate::data::vocab::message::of_format(Format::line())
 }
 
 /// `u.replace fun v => if v == r then some s else none`.

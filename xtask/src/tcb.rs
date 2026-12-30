@@ -1032,7 +1032,7 @@ pub(crate) fn mathlib() -> Result<(String, std::ffi::OsString), String> {
     let own = dir.join(".lake/build/lib/lean");
     if !head.status.success() || !own.join("Mathlib.olean").is_file() {
         return Err(format!(
-            "no built Mathlib at {}: run `cargo xtask oracle mathlib-modules` once",
+            "no built Mathlib at {}: run `cargo xtask oracle mathlib-modules --cycle` once",
             dir.display()
         ));
     }

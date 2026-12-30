@@ -61,6 +61,17 @@ pub fn need<T>(what: &str, found: Result<T, String>) -> Option<T> {
     None
 }
 
+/// `f`, with so many threads for all that it hands in (spec 010 FR116).
+pub fn on_threads<T>(threads: usize, f: impl FnOnce() -> T) -> T {
+    use slean_base::desks::{Run, in_run};
+    let run = Run::new(|| None);
+    run.keep_to(threads);
+    let before = in_run(Some(run));
+    let r = f();
+    in_run(before);
+    r
+}
+
 /// What stock Lean answers to `ask`, which runs it: asked again where its process died of a signal, as `crashed` says of an
 /// answer, `most` times in all; and how many of them died, which whoever compares with the answer has to tell. If that's `most`,
 /// the answer is the last one's, a crash that comes each time.

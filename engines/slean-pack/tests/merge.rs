@@ -70,10 +70,9 @@ fn a_pack_s_files_are_given_one_at_a_time() {
     assert_eq!(given, 2);
 }
 
-/// spec 017 FR53, FR52: a package pack of module packs gives back each module's own files, in
+/// spec 017 FR53, DEC-15: a package pack of module packs gives back each module's own files, in
 /// order and byte for byte, whatever the modules' order, holds a term two modules share once,
-/// and indexes its modules, constants and IR declarations by name; its compact encoding rebuilds
-/// the indexes. A
+/// and indexes its modules, constants and IR declarations by name. A
 /// module's free variables are names, mapped like every other name (Init.Coe after
 /// Init.Prelude grew an `fvar HAnd` when they were not).
 #[test]
@@ -116,7 +115,7 @@ fn a_package_pack_gives_back_its_modules_files() {
         assert_eq!(at, want.len());
         let tt = TermTables::of(&pkg).unwrap();
         let index = Index::of(&pkg).unwrap();
-        let hash = |name: u32| tt.name(name).unwrap().hash();
+        let hash = |name: u32| tt.name_hash(name).unwrap();
         let modules = pkg.modules().unwrap();
         for m in 0..modules.len() {
             let row = modules.get(m).unwrap();
@@ -125,9 +124,11 @@ fn a_package_pack_gives_back_its_modules_files() {
         let consts = pkg.consts().unwrap();
         for c in 0..consts.len() {
             let row = consts.get(c).unwrap();
-            assert!(index.consts(hash(row.name)).any(|r| r == c));
+            assert!(index.consts(hash(row.name)).unwrap().any(|r| r == c));
+            assert!(index.has(hash(row.name)).unwrap());
         }
-        assert_eq!(index.consts(0x5eed).count(), 0);
+        assert_eq!(index.consts(0x5eed).unwrap().count(), 0);
+        assert!(!index.has(0x5eed).unwrap() && !IrIndex::of(&pkg).unwrap().has(0x5eed).unwrap());
         // Every IR declaration of every IR part is in the IR index under its name's hash.
         let ir = IrIndex::of(&pkg).unwrap();
         let values = pkg.values().unwrap();
@@ -158,15 +159,13 @@ fn a_package_pack_gives_back_its_modules_files() {
                     let Some(Ref::Name(n)) = fields(d).first().copied() else {
                         continue;
                     };
-                    assert!(ir.decls(hash(n)).any(|r| r == d));
+                    assert!(ir.decls(hash(n)).unwrap().any(|r| r == d));
+                    assert!(ir.has(hash(n)).unwrap());
                     decls += 1;
                 }
             }
         }
         assert!(decls > 100, "{decls} IR declarations");
-        // Its compact encoding leaves both indexes out and its unpack builds them again (FR52).
-        let c = slean_pack::compact::encode(&pkg, 3).unwrap();
-        assert_eq!(slean_pack::compact::decode(&c).unwrap(), pkg.bytes());
     }
 }
 
@@ -174,7 +173,7 @@ fn a_package_pack_gives_back_its_modules_files() {
 fn adapter_name(tt: &TermTables, mut n: u32) -> String {
     let mut c = Vec::new();
     loop {
-        match tt.name(n).unwrap().view() {
+        match tt.name(n).unwrap() {
             slean_term::NameView::Anonymous => break,
             slean_term::NameView::Str(p, s) => {
                 c.push(tt.str(s.0).unwrap().to_owned());

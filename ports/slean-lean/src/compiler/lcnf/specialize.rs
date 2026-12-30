@@ -1475,6 +1475,45 @@ pub mod spec_cache_ext_startup {
         cache_entries::add_entry(s, CacheEntry::from_obj(e.clone()))
     }
 
+    /// The copies that the modules of an import have, by their `entries`: `mkStateFromImportedEntries addEntry {} es`.
+    fn made_of(entries: &LArray<LArray<lean_obj::Obj>>) -> lean_obj::Obj {
+        use lean_types::lean::data::s_map::SMapApi as _;
+        crate::env::pack_read::build_each(entries.iter());
+        let all = entries.iter().flat_map(|its| its.iter());
+        let made = all.fold(Cache::empty(), add_entry);
+        made.map1().as_obj().clone()
+    }
+
+    /// These, once somebody asks for one.
+    struct Imported(lean_obj::Shared<LArray<LArray<lean_obj::Obj>>>);
+
+    impl Imported {
+        /// The state of an import. It's made at once where a module's entries lie in a file of its own: a program may free that, and then nobody reads there any more (spec 003 FR17).
+        fn state(entries: LArray<LArray<lean_obj::Obj>>) -> Cache {
+            if !crate::env::pack_read::are_of_packs(&entries) {
+                return Cache::over(made_of(&entries));
+            }
+            let its = Imported(lean_obj::Shared::new(entries));
+            Cache::over(lean_obj::later::later(
+                None,
+                slean_base::sync::Arc::new(its),
+                false,
+            ))
+        }
+    }
+
+    impl lean_obj::later::Later for Imported {
+        fn make(&self) -> (usize, LArray<lean_obj::Obj>) {
+            use slean_rt::containers::hash_map::raw;
+            let map = made_of(self.0.get());
+            (raw::size(&map), raw::bucket_array(&map).clone())
+        }
+
+        fn made_of(&self) -> Option<&lean_obj::Obj> {
+            Some(self.0.get().as_obj())
+        }
+    }
+
     /// The extension's `initFn`.
     #[lean_obj::lean_export(
         "_private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.initFn._@.Lean.Compiler.LCNF.Specialize.2768337261._hygCtx._hyg.2",
@@ -1496,15 +1535,8 @@ pub mod spec_cache_ext_startup {
             add_entry(s, &e).into_obj()
         });
         // `addImportedFn := fun es => (mkStateFromImportedEntries addEntry {} es).switch`
-        let add_imported_fn = Closure::from_fn(1, |mut args| {
-            let es = LArray::<LArray<Obj>>::from_obj(args.pop().expect("one argument"));
-            let mut s = Cache::empty();
-            for arr in es.iter() {
-                for e in arr.iter() {
-                    s = add_entry(s, e);
-                }
-            }
-            s.switch().into_obj()
+        let add_imported_fn = crate::env::env_extension::hands_on(1, |mut args| {
+            Imported::state(LArray::from_obj(args.pop().expect("one argument"))).into_obj()
         });
         // `toArrayFn := fun es => es.toArray`
         let to_array_fn = Closure::from_fn(1, |mut args| {

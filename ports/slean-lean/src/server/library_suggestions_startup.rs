@@ -461,8 +461,6 @@ lean_obj::import! {
     pap fn snq_export_entries_fn_ex() -> Closure = "l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_initFn___lam__3_00___x40_Lean_LibrarySuggestions_SineQuaNon_1269941458____hygCtx___hyg_2____boxed" / 2;
     /// Its `addEntryFn` (`nofun`, `initFn._lam_4`).
     pap fn snq_add_entry_fn() -> Closure = "l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_initFn___lam__4_00___x40_Lean_LibrarySuggestions_SineQuaNon_1269941458____hygCtx___hyg_2____boxed" / 2;
-    /// Its `addImportedFn` (`fun mapss _ => pure mapss`, `initFn._lam_5`).
-    pap fn snq_add_imported_fn() -> Closure = "l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_initFn___lam__5_00___x40_Lean_LibrarySuggestions_SineQuaNon_1269941458____hygCtx___hyg_2____boxed" / 3;
     /// Its `mkInitial` (`pure ∅`, `initFn._lam_6`, over the hoisted `#[]`).
     pap fn snq_mk_initial(initial: Obj) -> Closure = "l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_initFn___lam__6_00___x40_Lean_LibrarySuggestions_SineQuaNon_1269941458____hygCtx___hyg_2____boxed" / 2;
     /// The runtime's `unreachable code` abort.
@@ -486,7 +484,7 @@ pub fn init_fn_sine_qua_non_ext() -> Result<Obj, IoError> {
     let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
         SINE_QUE_NON.get().clone(),
         snq_mk_initial(LArray::<Obj>::new().into_obj()).into_obj(),
-        snq_add_imported_fn().into_obj(),
+        super::library_suggestions::symbol_frequency::hands_maps_on().into_obj(),
         snq_add_entry_fn().into_obj(),
         snq_export_entries_fn_ex().into_obj(),
         snq_stats_fn().into_obj(),
@@ -586,16 +584,6 @@ pub fn snq_init_fn_lam_3(env: lean_types::lean::environment::LeanEnvironment, _s
 )]
 pub fn snq_init_fn_lam_4(_s: &Obj, _e: u8) -> Obj {
     lean_internal_panic_unreachable()
-}
-
-/// `addImportedFn := fun mapss _ => pure mapss` (`initFn._lam_5`).
-#[lean_obj::lean_export(
-    "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.initFn._lam_5._@.Lean.LibrarySuggestions.SineQuaNon.1269941458._hygCtx._hyg.2",
-    world,
-    boxed
-)]
-pub fn snq_init_fn_lam_5(mapss: Obj, _ctx: &Obj) -> Obj {
-    lean_obj::closure::est_out(Ok(mapss))
 }
 
 /// `mkInitial := pure ∅` (`initFn._lam_6`, over the hoisted `#[]`).

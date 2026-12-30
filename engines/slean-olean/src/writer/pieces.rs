@@ -8,7 +8,7 @@
 
 use super::put::{hash_as, hash_of, held, is_same, lies_at, put, words};
 use super::table::{Kept, Written, divided};
-use super::{Child, Compactor, Cut, Node, Shared, Step, Writes, cost, walk};
+use super::{Child, Compactor, Cut, Says, Shared, Step, Writes, cost, walk};
 use crate::error::{Result, corrupt};
 use hashbrown::HashTable;
 use slean_base::concurrency::budget;
@@ -126,11 +126,11 @@ impl<Id: Copy + Eq + Hash + Send + Sync> Writes<Id> for Walk<'_, Id> {
         self.holds(32);
     }
 
-    fn write(&mut self, node: &Node<'_, Id>, held: &[u64]) -> Result<u64> {
+    fn write(&mut self, says: Says<'_>, held: &[u64]) -> Result<u64> {
         let Piece {
             buf, objects, work, ..
         } = &mut self.piece;
-        let at = put(buf, node, held, 0, false)?;
+        let at = put(buf, says, held, 0, false)?;
         let size = buf.len() - at;
         *work += cost(size);
         // (one that holds an object of the piece's own isn't in the file: that one would be, too)
@@ -166,7 +166,7 @@ impl<Id: Copy + Eq + Hash + Send + Sync> Writes<Id> for Walk<'_, Id> {
         Ok(MINE | u64::from(i) << 1)
     }
 
-    fn shares(&self, _: &Node<'_, Id>) -> bool {
+    fn shares(&self, _: Says<'_>) -> bool {
         true
     }
 

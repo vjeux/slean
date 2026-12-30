@@ -64,8 +64,6 @@ pub enum Why {
     Late,
     /// Nobody needs any of them any more.
     CalledOff,
-    /// So many were given up that no more are to be made ([`Tries::is_given_up`]).
-    Enough,
     /// The system gives no thread for it.
     NoThread,
 }
@@ -88,10 +86,8 @@ pub trait Tries: Send + Sync + 'static {
     /// Makes the try `i`, which says by `stops` what stops it, if anything does.
     fn run(&self, i: usize, stops: &dyn Fn(Stop)) -> Self::Out;
 
-    /// The try `i` was told to stop and goes on: it's given up. Whether those that nobody has begun are to be made all the same. (Asked with a lock held, as [`Tries::has_ended_after_all`].)
-    fn is_given_up(&self, _i: usize) -> bool {
-        true
-    }
+    /// The try `i` was told to stop and goes on: it's given up. (Said with a lock held, as by [`Tries::has_ended_after_all`].)
+    fn is_given_up(&self, _i: usize) {}
 
     /// One that was given up has come to its end after all.
     fn has_ended_after_all(&self, _i: usize) {}
@@ -144,8 +140,8 @@ struct Of<T> {
     ended: usize,
     /// The next one was refused a thread while others are at work, and is handed in again once one of these is through, or given up.
     is_put_off: bool,
-    /// Why those that nobody has begun never will be, once that is so.
-    no_more: Option<Why>,
+    /// Nobody needs them any more: those that nobody has begun never will be.
+    is_called_off: bool,
     /// When the one who waits looks again by himself, if he does.
     looks_at: Option<Instant>,
     /// Those that are told now to stop, or were.
@@ -200,7 +196,7 @@ pub fn side_by_side<W: Tries>(
             left: n,
             ended: 0,
             is_put_off: false,
-            no_more: None,
+            is_called_off: false,
             looks_at: None,
             tells: Vec::new(),
             panic: None,
@@ -342,9 +338,9 @@ impl<W: Tries> Board<W> {
                     (Some(of.left), gone, None)
                 }
                 (Some(_), Err(panic)) => {
-                    // (said where they were handed in, once all are over)
+                    // (said where they were handed in, once all are over: so nobody sees what's said of it here)
                     of.panic.get_or_insert(panic);
-                    let gone = of.comes_to(i, Came::Never(Why::Enough));
+                    let gone = of.comes_to(i, Came::Never(Why::CalledOff));
                     (Some(of.left), gone, None)
                 }
             }
@@ -375,17 +371,15 @@ impl<W: Tries> Board<W> {
             let mut of = self.of();
             let (of, now) = (&mut *of, Instant::now());
             of.looks_at = None;
-            if is_called_off {
-                of.no_more.get_or_insert(Why::CalledOff);
-            }
+            of.is_called_off |= is_called_off;
             let open: Vec<usize> = of.open.keys().copied().collect();
             for &i in &open {
                 if of.open[&i].is_refused() {
                     // (A thread that's at another one counts for nobody while it waits for something, or once its time is over; and it comes back.)
                     let has_one_ended = of.open[&i].ended != of.ended;
                     let is_one_at_it = of.open.values().any(|it| it.since.is_some());
-                    if let Some(why) = of.no_more {
-                        gone.extend(of.comes_to(i, Came::Never(why)));
+                    if of.is_called_off {
+                        gone.extend(of.comes_to(i, Came::Never(Why::CalledOff)));
                     } else if has_one_ended || is_one_at_it {
                         // (as if nobody had handed it in: it's the last one that was)
                         of.next = i;
@@ -427,21 +421,18 @@ impl<W: Tries> Board<W> {
                     continue;
                 }
                 let ran = it.since.map_or(Duration::ZERO, |s| now.duration_since(s));
-                if !self.tries.is_given_up(i) {
-                    of.no_more.get_or_insert(Why::Enough);
-                }
+                self.tries.is_given_up(i);
                 of.is_put_off = false;
                 given_up.extend(of.comes_to(i, Came::GoesOn(why, ran)));
             }
-            if let Some(why) = of.no_more {
-                // (those that nobody has begun)
+            if of.is_called_off {
                 for i in open {
                     if of.open.get(&i).is_some_and(Open::is_taken_back) {
-                        gone.extend(of.comes_to(i, Came::Never(why)));
+                        gone.extend(of.comes_to(i, Came::Never(Why::CalledOff)));
                     }
                 }
                 for i in of.next..self.limits.len() {
-                    gone.extend(of.comes_to(i, Came::Never(why)));
+                    gone.extend(of.comes_to(i, Came::Never(Why::CalledOff)));
                 }
                 of.next = self.limits.len();
             }

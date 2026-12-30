@@ -31,7 +31,7 @@ old one too. `subsumesInfo` is any function `S` of what the map has when it's as
 | `Known.name` | `engines/slean-olean-abi/src/names.rs` `Known::add` | `d21b441e` |
 | `Known.name`: which name is there | `engines/slean-olean-abi/src/names.rs` `is_it` | `a38528fc` |
 | the same: two that are one | `engines/slean-olean-abi/src/names.rs` `is_same` | `ba678df5` |
-| `Entered`: whose arrays are apart | `engines/slean-olean-abi/src/names.rs` `Names::enter` | `93f1934d` |
+| `Entered`: whose arrays are apart | `engines/slean-olean-abi/src/names.rs` `Names::enter` | `e312918e` |
 | `inCommon` | `engines/slean-olean-abi/src/names.rs` `Names::in_common` | `77a5e859` |
 | `those` | `engines/slean-olean-abi/src/names.rs` `Places::those` | `d2fae6da` |
 | `where?` | `engines/slean-olean-abi/src/names.rs` `Places::of` | `c1733226` |

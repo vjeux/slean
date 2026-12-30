@@ -1758,7 +1758,6 @@ fn init_indirect_mod_uses(env: LeanEnvironment) -> Result<(LeanEnvironment, Obj)
         .clone();
     let env_ext =
         lean_types::lean::environment::EnvExtension::<Obj>::from_obj(field(&ext, 0).clone());
-    let add_imported = field(&ext, 2).clone();
     let async_mode =
         lean_types::lean::environment::AsyncMode::from_obj(field(env_ext.as_obj(), 2).clone());
     // `EnvExtension.logWrites`: a scalar byte from v4.36 (v4.35's extension has no scalars).
@@ -1792,16 +1791,9 @@ fn init_indirect_mod_uses(env: LeanEnvironment) -> Result<(LeanEnvironment, Obj)
         0,
     )
     .finish();
-    let r = lean_obj::closure::Closure::from_obj(add_imported).into_apply(vec![
-        imported.clone(),
-        ctx,
-        Obj::boxed(0),
-    ]);
-    let rc = r.ctor().expect("an EIO result");
-    if rc.tag() != 0 {
-        return Err(IoError::from_obj(rc.field(0).clone()));
-    }
-    let new_state = rc.field(0).clone();
+    let (ext, entries) = (lean_obj::retype_ref(&ext), lean_obj::retype_ref(&imported));
+    let new_state = slean_lean::env::env_extension::imported_state(ext, entries, ctx);
+    let new_state = new_state.map_err(IoError::from_obj)?;
     let full = lean_obj::Shared::new(Obj::new_ctor(0, [imported, new_state.clone()], 0).finish());
     let f = lean_obj::closure::Closure::from_fn(1, move |_| full.get().clone());
     let env = {

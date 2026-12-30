@@ -19,8 +19,6 @@ imports Lean	ascii: isPrefixOf	1.22
 imports Lean	ascii: push 72, append	1.17
 imports Lean	ascii: replace	1.12
 imports Lean	ascii: startsWith	1.22
-imports Lean	ascii: toList foldl	1.18
-imports Lean	ascii: toList, ofList	1.16
 imports Lean	kernel, 40 with 30 digits: %	1.75
 imports Lean	kernel, 40 with 30 digits: &&&	1.69
 imports Lean	kernel, 40 with 30 digits: +	1.58
@@ -33,7 +31,7 @@ imports Lean	list: contains	1.16
 imports Lean	list: l[i]?	1.26
 imports Lean	list: length	1.27
 imports Lean	list: mergeSort	1.15
-imports Lean	terms: hash, ==, lt	1.22
+imports Lean	terms: hash, ==, lt	1.12
 imports Lean	terms: simp	1.18
 imports Lean	text: a term parsed	1.16
 imports Lean	tree map: 100 inserts	1.14
@@ -46,8 +44,6 @@ imports Lean	utf8: isPrefixOf	1.20
 imports Lean	utf8: push 72, append	1.18
 imports Lean	utf8: replace	1.14
 imports Lean	utf8: startsWith	1.17
-imports Lean	utf8: toList foldl	1.13
-imports Lean	utf8: toList, ofList	1.14
 run	kernel: numerals by constructors	1.37
 run	kernel: one sum	3.78
 run	kernel: powers	1.41

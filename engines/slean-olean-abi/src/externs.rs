@@ -146,15 +146,16 @@ pub unsafe fn save_part_as(
     // The part's layout: slean-olean's, as its own parts'.
     let p = c.begin_part(version);
     let before = st.pack_refs.get();
+    let own = [data as usize];
     let graph = LiveGraph {
         deps: &st.deps,
         replacements: &st.replacements,
         pack_refs: &st.pack_refs,
-        module: module.then_some(data as usize),
+        module: if module { &own } else { &[] },
     };
     // SAFETY: `data` is a borrowed object, as this function's contract says.
     let root = unsafe { graph.root(data) };
-    c.compact_root(&graph, root).map_err(|e| e.to_string())?;
+    let root = c.compact(&graph, root).map_err(|e| e.to_string())?;
     // spec 017 FR54: a part referring to pack-built objects says so: only a reader given the
     // packs reads it, and never at its base address untouched.
     let refs = st.pack_refs.get() > before;
@@ -171,7 +172,7 @@ pub unsafe fn save_part_as(
         base_addr: c.part_base(&p),
     };
     if version == 2 {
-        return Ok(c.end_part(p, &header, &[]));
+        return Ok(c.end_part(p, root, &header, &[]));
     }
     // v3 and v4: the closure offsets (from the part's data) and the library table.
     let data_offset = c.part_data(&p);
@@ -196,7 +197,7 @@ pub unsafe fn save_part_as(
         table.extend_from_slice(&(id.len() as u32).to_le_bytes());
         table.extend_from_slice(id.as_bytes());
     }
-    Ok(c.end_part(p, &header, &[&count, &offs, &table]))
+    Ok(c.end_part(p, root, &header, &[&count, &offs, &table]))
 }
 
 /// A new compactor state for a module named by `key` (whose hash picks the base address).
@@ -232,12 +233,37 @@ pub fn write_whole(path: &str, bytes: &[u8]) -> Result<(), String> {
             "failed to write '{path}': failed to create file '{path}'"
         ));
     };
-    if let Err(e) = new.put() {
-        let errno = e.raw_os_error().unwrap_or(0);
-        let msg = slean_base::os_error::text(&e);
-        return Err(format!("failed to write '{path}': {errno} {msg}"));
+    let Err(e) = new.put() else {
+        return Ok(());
+    };
+    #[cfg(windows)]
+    if std::fs::symlink_metadata(path).is_ok() {
+        return Err(why_it_stays(path, &e));
     }
-    Ok(())
+    let errno = slean_rt::frame::errno_of(&e);
+    Err(format!("failed to write '{path}': {errno} {}", words(&e)))
+}
+
+/// What Lean's runtime says on Windows of the file at `path`, which couldn't be replaced, for `e`: it opens it there to remove it first, as somebody else may have it mapped, and
+/// says which number the system has for what goes wrong.
+#[cfg(windows)]
+fn why_it_stays(path: &str, e: &std::io::Error) -> String {
+    use std::os::windows::fs::OpenOptionsExt as _;
+    use windows_sys::Win32::Foundation::GENERIC_READ;
+    use windows_sys::Win32::Storage::FileSystem::{DELETE, FILE_SHARE_DELETE, FILE_SHARE_READ};
+    let mut how = std::fs::File::options();
+    how.access_mode(GENERIC_READ | DELETE)
+        .share_mode(FILE_SHARE_READ | FILE_SHARE_DELETE);
+    let (what, e) = match &how.open(path) {
+        Err(e) => ("open", e.raw_os_error()),
+        Ok(_) => ("delete", e.raw_os_error()),
+    };
+    format!("failed to {what} '{path}': {}", e.unwrap_or(0))
+}
+
+/// What the C library says of `e`, which Lean's runtime puts into its messages.
+pub(crate) fn words(e: &std::io::Error) -> String {
+    slean_rt::io::c_words(slean_rt::frame::errno_of(e))
 }
 
 /// `Lean.CompactedRegion.save fname key data depRegions prev allowClosures : IO Compactor`. No `IO` world
@@ -272,6 +298,9 @@ pub unsafe extern "C" fn lean_compacted_region_save(
     }
 }
 
+/// Whether a module's official files have format 4, as from v4.37 on, or format 2.
+const V4: bool = slean_base::lean_release::MINOR >= 37;
+
 /// spec 017 FR75: the files of a module that slean writes, each of `parts` its path and what it holds: each one's path and bytes, a
 /// chain as `lean_compacted_region_save` makes one of the regions of a `Compactor`. A file holds equal big numbers once, as it does
 /// equal objects of every other kind. (Lean's holds one for each object that was in memory. How many these are isn't the module's to say,
@@ -291,20 +320,83 @@ pub fn module_files<'a>(
         st.compactor.cut = Cut::Always(5, 1 << 16);
     }
     let file = |(path, data): (String, &lean_obj::Obj)| {
-        // (no question of the module's, spec 043 FR34: the file is what its run makes)
-        slean_rt::observe::own(|| {
-            slean_rt::observe::outside().is(|| slean_base::observe::Event::Mutate {
-                what: "write",
-                path: path.as_bytes(),
-                changed: true,
-            })
-        });
+        is_written(&path);
         // SAFETY: a live object, borrowed for the call.
-        let bytes = unsafe { save_part_as(&mut st, raw(data), false, false, true) };
+        let bytes = unsafe { save_part_as(&mut st, raw(data), false, V4, true) };
         let bytes = bytes.map_err(|e| format!("failed to write '{path}': {e}"))?;
         Ok((path, bytes))
     };
     parts.map(file).collect()
+}
+
+/// Says that the run writes the module's file at `path`. (No question of the module's, spec 043 FR34: the file is what its run makes.)
+fn is_written(path: &str) {
+    slean_rt::observe::own(|| {
+        slean_rt::observe::outside().is(|| slean_base::observe::Event::Mutate {
+            what: "write",
+            path: path.as_bytes(),
+            changed: true,
+        })
+    });
+}
+
+/// spec 017 DEC-15: the file of `module` made straight of Lean's objects, no official file on the way: `parts` are what each of these has, with its level and the
+/// path that it would have; `keys` the names that their chains go by, the data's and the code's; `extra` what's beside them. `None` where something in them
+/// can't be in such a file, or isn't what Lean keeps beside it: then the official files say why ([`module_files`]). An error is one that a program's own code
+/// raised, asked for a value: it isn't asked again.
+///
+/// Nothing is written: what the bytes say is compared first (spec 014 FR99).
+pub fn module_file(
+    module: &slean_base::names::Name,
+    keys: [&lean_obj::Obj; 2],
+    parts: &[(String, u8, &lean_obj::Obj)],
+    extra: &[slean_pack::write::Section],
+) -> Result<Option<Vec<u8>>, String> {
+    use slean_pack::format::{Level, Profile};
+    let raw = |o: &lean_obj::Obj| o.addr() as *mut lean_object;
+    parts.iter().for_each(|(path, ..)| is_written(path));
+    let roots: Vec<usize> = parts.iter().map(|(_, _, data)| data.addr()).collect();
+    let graph = LiveGraph {
+        deps: &[],
+        replacements: &Default::default(),
+        pack_refs: &Default::default(),
+        module: &roots,
+    };
+    let githash = githash();
+    let of = |level: u8| {
+        let (_, _, data) = parts.iter().find(|(_, its, _)| *its == level)?;
+        let key = match level {
+            0 => Some(keys[0]),
+            level if level == Level::Ir as u8 => Some(keys[1]),
+            _ => None,
+        };
+        // SAFETY: names (their callers' types say so) and a live object, borrowed for the call.
+        let (hash, root) = unsafe {
+            (
+                key.map(|key| lean_name_hash(raw(key))),
+                graph.root(raw(data)),
+            )
+        };
+        Some(slean_pack::form::own::Official {
+            level,
+            version: if V4 { 4 } else { 2 },
+            flags: FLAGS,
+            base_addr: hash.map_or(0, base_address),
+            lean_version: LEAN_SHORT_VERSION.to_owned(),
+            githash: githash.clone(),
+            root,
+        })
+    };
+    use slean_pack::adapter::Error;
+    match slean_pack::adapter::file_of_objects(Profile::Module, module, &graph, of, extra) {
+        Ok(bytes) => Ok(Some(bytes)),
+        Err((level, Error::Olean(e @ slean_olean::Error::Raised(_)))) => {
+            let its = parts.iter().find(|(_, its, _)| *its == level);
+            let path = its.map_or("", |(path, ..)| path);
+            Err(format!("failed to write '{path}': {e}"))
+        }
+        Err(_) => Ok(None),
+    }
 }
 
 /// spec 043 FR25: the region of a snapshot, closures and all, saved at `fname`: [`lean_compacted_region_save`], and the
@@ -514,7 +606,8 @@ unsafe fn read_region(
 /// `Lean.CompactedRegion.free region : IO Unit`: lets go of the structure. The region's bytes stay
 /// where they are for the process's life (spec 003 FR17): what slean keeps past a call may point
 /// into them, on any thread, and their addresses are never another file's. A later read of the
-/// unchanged file is given them again ([`crate::reader::read_file_with`]).
+/// unchanged file is given them again ([`crate::reader::read_file_with`]). (On Windows, where nobody can write over a file that's mapped, only the addresses
+/// stay: [`crate::reader::close_freed`].)
 ///
 /// # Safety
 /// Lean's `CompactedRegion.free` ABI: `region` an owned `CompactedRegion`; the world token unused.
@@ -528,7 +621,8 @@ pub unsafe extern "C" fn lean_compacted_region_free(region: lean_obj_arg) -> lea
             // The program may write over the file from now on, or empty it: what slean kept of it
             // (`Kept`) is forgotten, and a structure that outlives this call has no root.
             slean_rt::containers::regions::note_freed();
-            crate::reader::close_freed(region_buffer(region), region_size(region));
+            let path = str_of(lean_ctor_get(region, 0));
+            crate::reader::close_freed(&path, region_buffer(region), region_size(region));
             lean_ctor_set(region, 1, lean_box(0));
         }
         lean_dec_ref(region);

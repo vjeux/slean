@@ -6,6 +6,7 @@
 
 #![forbid(unsafe_code)]
 
+use crate::core::rt::message::cat as msg_cat;
 use crate::core::rt::names::name;
 use crate::data::vocab::expr_odb::get_arg;
 use crate::elab_decl::util::run_meta_default;
@@ -155,15 +156,6 @@ pub fn parser_node_kind_q(m: &mut MetaM<'_>, e: Expr) -> R<Option<Name>> {
 
 fn msg_text(s: &str) -> lean_types::lean::message::MessageData {
     crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
-}
-
-fn msg_cat(
-    parts: Vec<lean_types::lean::message::MessageData>,
-) -> lean_types::lean::message::MessageData {
-    use lean_types::lean::message::{MessageData, MessageDataApi};
-    let mut it = parts.into_iter();
-    let first = it.next().unwrap_or_else(|| msg_text(""));
-    it.fold(first, MessageData::compose)
 }
 
 /// `compileParserExpr ctx builtin force e`: an expression of type `Parser` translated into one of

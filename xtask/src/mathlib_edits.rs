@@ -32,7 +32,7 @@ pub const USAGE: &str = "  mathlib-edit-check [--toolchain DIR] [--edits-only]
       `lean` of its own, when the project costs twice stock Lean's processor time, and when all of
       Mathlib costs a quarter more than its cheapest build on this machine (spec 004 FR76). Needs
       the oracle's Mathlib (`cargo xtask oracle
-      mathlib-modules`, once).
+      mathlib-modules --cycle`, once).
 ";
 
 /// What is built after each edit.
@@ -73,7 +73,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     ] {
         if !dir.is_dir() {
             return Err(format!(
-                "{}: no {what} of Mathlib (run `cargo xtask oracle mathlib-modules` once)",
+                "{}: no {what} of Mathlib (run `cargo xtask oracle mathlib-modules --cycle` once)",
                 dir.display()
             ));
         }

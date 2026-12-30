@@ -1,13 +1,13 @@
-//! The records a module pack keeps beside its module: Lake's hashes of its part files (spec 017
-//! FR50), so that a build's checks read them rather than make the files again from the pack to
-//! hash them, and the proof-term cache entries its elaboration stored (spec 017 FR48).
+//! What a module's own pack has beside its module: Lake's hashes of its official files (spec 017 FR50), so that a build's checks read them rather than make the files
+//! again to hash them, and the proof-term cache entries that its elaboration stored (spec 017 FR48).
 
 use slean_base::name;
+use slean_base::part;
 use slean_olean::image::{Image, Part};
 use slean_olean::writer::{Child, Compactor, Node, ObjGraph};
-use slean_pack::held::{self, Held};
+use slean_pack::grown::{Hashes, Kept};
 use slean_pack::raw::Pack;
-use slean_pack::{adapter, records};
+use slean_pack::{adapter, held, lake_traces, records};
 use std::path::PathBuf;
 
 /// A module file's objects: one `ModuleData` (Lean v4.36: imports, constNames, constants,
@@ -46,45 +46,70 @@ fn image() -> (Image, Vec<u8>) {
     (img, bytes)
 }
 
-/// spec 017 FR50: the part hashes a module pack records are what Lake computes of the part files
-/// the pack gives back, and `held::part_hashes` reads them for a module's own `.slean`; a pack
-/// written without them (before they were recorded) reads none, which leaves the caller to hash
-/// the decoded files.
+/// spec 017 FR45, FR50: Lake's traces go by the hashes of a module's official files, once a build has written them down in the module's own pack: of that pack, and not
+/// of another one that somebody puts there. Until then they go by what the pack says itself. Where nobody believes what's written down, all of the pack is read, and the
+/// hashes are worked out again; one that was changed is none. And what official Lake would write into a `.hash` file is that hash.
 #[test]
-fn a_module_packs_part_hashes_are_lakes_of_its_files() {
+fn a_module_s_official_files_have_official_hashes() {
     let (img, bytes) = image();
-    let record = records::part_hashes_record(&[(slean_base::part::Part::Olean, bytes.clone())]);
-    let pack = adapter::module_pack(
-        &name!("M").into(),
-        &img,
-        None,
-        vec![adapter::part_hashes_section(record)],
-    )
-    .unwrap();
+    let pack = adapter::module_pack(&name!("M").into(), &img, None, Vec::new()).unwrap();
     let dir = std::env::temp_dir().join(format!("slean-part-hashes-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let own = dir.join("M.slean");
     std::fs::write(&own, &pack).unwrap();
-    let recorded =
-        held::part_hashes(&Held::Own(own.clone())).expect("the module pack's part hashes");
-    let p = Pack::of_bytes(pack).unwrap();
-    let files = adapter::module_files(&p).unwrap();
-    assert_eq!(files.len(), 1);
-    assert_eq!(
-        recorded,
-        vec![(
-            slean_base::part::Part::Olean,
-            records::lake_hash(&files[0].1)
-        )]
-    );
-    assert_eq!(
-        recorded,
-        vec![(slean_base::part::Part::Olean, records::lake_hash(&bytes))]
-    );
-    // Positive control: without the section, nothing is recorded.
-    let bare = adapter::module_pack(&name!("M").into(), &img, None, Vec::new()).unwrap();
-    std::fs::write(&own, &bare).unwrap();
-    assert!(held::part_hashes(&Held::Own(own)).is_none());
+    let sums = held::part_sums_of(&own).expect("the module's pack");
+    assert!(matches!(sums.0[..], [(part::Part::Olean, _)]), "{sums:?}");
+    assert_eq!(sums.1, Pack::of_bytes(pack.clone()).unwrap().content_id);
+    let files = adapter::module_files(&Pack::of_bytes(pack.clone()).unwrap()).unwrap();
+    assert!(files.len() == 1 && files[0].1 == bytes);
+    let hash = records::lake_hash(&bytes);
+    let official = (vec![(part::Part::Olean, hash)], sums.1);
+    assert_ne!(official, sums);
+    let written = held::official_hashes(&own).unwrap();
+    assert_eq!((written.each.clone(), written.of), official);
+    let olean = dir.join("M.olean");
+    assert_eq!(adapter::held_hash_file(&olean), None, "nobody's build");
+    let of_another = Hashes {
+        of: [7; 32],
+        ..written.clone()
+    };
+    let another_s = Hashes {
+        each: vec![(part::Part::Olean, 7)],
+        ..written.clone()
+    };
+    let told = [
+        (None, &sums, &sums),
+        (Some(of_another), &sums, &sums),
+        (
+            Some(another_s.clone()),
+            &(another_s.each, sums.1),
+            &official,
+        ),
+        (Some(written), &official, &official),
+    ];
+    for (hashes, said, looked_at) in told {
+        let kept = Kept {
+            hashes,
+            ..Kept::default()
+        };
+        lake_traces::fill_new(&own, &[], &[], &kept).unwrap();
+        assert_eq!(held::part_hashes_of(&own).as_ref(), Some(said));
+        assert_eq!(held::part_hashes_looked_at(&own).as_ref(), Ok(looked_at));
+        assert_eq!(held::part_sums_of(&own).as_ref(), Some(&sums));
+    }
+    let trace = lake_traces::Record {
+        data: b"{}".to_vec(),
+        mtime: (1, 0),
+    };
+    let records = [("lib/lean/M.trace".to_string(), trace)].into();
+    lake_traces::fill_pack(&own, &records).unwrap();
+    assert_eq!(adapter::held_hash_file(&olean), Some((own.clone(), hash)));
+    assert_eq!(adapter::held_hash_file(&dir.join("M.olean.private")), None);
+    // (its last piece, with one byte that's another)
+    let mut other = pack;
+    *other.last_mut().unwrap() ^= 1;
+    std::fs::write(&own, &other).unwrap();
+    assert!(held::part_hashes_looked_at(&own).is_err());
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -103,7 +128,7 @@ fn a_module_pack_stores_proof_term_cache_entries() {
     let dir = std::env::temp_dir().join(format!("slean-pack-proof-cache-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let (with, without) = (dir.join("with.slean"), dir.join("without.slean"));
-    let section = adapter::proof_cache_section(records::proof_cache_record(entries));
+    let section = records::section(entries);
     let packed = adapter::module_pack(&name!("M").into(), &img, None, vec![section]).unwrap();
     let plain = adapter::module_pack(&name!("M").into(), &img, None, Vec::new()).unwrap();
     std::fs::write(&with, &packed).unwrap();

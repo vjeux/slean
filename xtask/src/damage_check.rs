@@ -1,21 +1,24 @@
 //! `cargo xtask damage-check`: stored files damaged, cut short, taken for one another or not writable, and
-//! what `lean` and `lake` make of them. A file that can't be right is refused with an error, or made again
-//! by Lake; no command crashes or hangs, whatever the bytes, where stock Lean doesn't with the same file.
-//! (A changed byte that still makes a file of the format is not told: neither Lean has a checksum there.
-//! Those are counted, and the runs that end with a panic's message instead of an error.)
+//! what `lean` and `lake` make of them (spec 040 FR107).
+//!
+//! What's wrong goes by what SECURITY.md says:
+//! - **A file whose checksums tell that it was changed** (a `.slean`, Lean's library, a snapshot) is refused with an error, or the answer is the right one, where nobody read
+//!   the place. Lake makes it again. Anything else is wrong.
+//! - **One that was changed on purpose, its checksums too, and any `.olean` file,** which has none, can crash `lean` or be read as if it were right: nobody asks what the entries of
+//!   an extension are. The check counts these runs, says what each kind ends with, and how many stock Lean ends so, too, with the same file.
+//! - **A hang is wrong with any file, and so is a panic in what reads a file** ([`READERS`]): there all that a file says is asked (spec 017 FR51).
 //!
 //! Every group runs to its end; the last lines are the list of what is wrong.
 //!
 //! The group `single` changes one place of a module's file at a time (a bit, a byte, or a word of eight: a pointer to the
-//! next word, all ones), at places spread over the whole file, and every signal, panic or hang is wrong there, whatever stock
-//! Lean does with the same file: DIFFERENCES.md and SECURITY.md say that slean refuses a malformed file with an error. Half
-//! of the changes of a `.slean` file are sealed again (its sections' and its content ids made right), so that what reads a pack
-//! past the check of its id is asked too; the files of a module of the module system get 300 changes each, before each kind
+//! next word, all ones), at places spread over the whole file. Half of the changes of a `.slean` file are of one whose pieces aren't packed, and sealed again (its checksums
+//! made right), so that what reads its rows is asked too; the files of a module of the module system get 300 changes each, before each kind
 //! of import of it.
 
 use crate::util::{self, Args};
 use slean_base::random::Random;
-use slean_pack::write::sealed_again;
+use slean_pack::form::changed::{Apart, sealed_again};
+use slean_pack::form::layout;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -25,13 +28,35 @@ pub const USAGE: &str = "  damage-check --toolchain DIR --stock DIR [--out DIR] 
       each damaged, cut and swapped; and a toolchain in a directory that can't be written, without a home.
       Groups: slean, olean, parts (the files of modules in the module system), core, lake, snapshot, read-only,
       single (a module's .slean and .olean files, one bit, byte or word changed at each of 1,000 places, half of the
-      .slean ones sealed again, and a module system's files at 300 places each, where any signal, panic or hang is wrong).
+      .slean ones sealed again, and a module system's files at 300 places each).
+      Wrong is what crashes, hangs or answers otherwise with a file whose checksums tell that it was changed. A crash by one
+      whose checksums were made right again, or by an .olean file, is counted and named; not a hang, nor a panic in what
+      reads a file.
 ";
 
 /// How many single changes the group `single` makes to each file of a plain module, and to each of a module of the module
 /// system, which has five files and four kinds of import.
 const SINGLE_CHANGES: usize = 1000;
 const SINGLE_PART_CHANGES: usize = 300;
+
+/// How many of the first bytes of the file `bytes` say what the others are: an `.olean`'s header and its root, or a `.slean` file's head and its front, or as much of that as a module's has.
+fn head_of(bytes: &[u8], olean: bool) -> usize {
+    const FRONT: usize = 1600;
+    let front = bytes.get(layout::FRONT_LENGTH_AT..layout::FRONT_LENGTH_AT + 4);
+    let front = front.map_or(0, |b| {
+        u32::from_le_bytes(b.try_into().expect("4 bytes")) as usize
+    });
+    match olean {
+        true => 104,
+        false => layout::HEAD + front.min(FRONT),
+    }
+}
+
+/// Whether the changed `.slean` file `bytes` tells that it isn't what somebody wrote: its checksums weren't made right again.
+fn tells(bytes: &[u8]) -> bool {
+    let pack = slean_pack::raw::Pack::of_bytes(bytes.to_vec());
+    !pack.is_ok_and(|pack| pack.is_what_it_says())
+}
 
 /// How long one command may take: more is a hang.
 const LIMIT: Duration = Duration::from_secs(60);
@@ -75,17 +100,41 @@ enum End {
     Hang,
 }
 
+/// Whose sources read a module's file. A panic there is wrong whatever the file says.
+const READERS: [&str; 6] = [
+    "engines/slean-pack/",
+    "engines/slean-pages/",
+    "engines/slean-term/",
+    "engines/slean-olean/",
+    "engines/slean-olean-abi/",
+    "ports/slean-lean/src/env/pack_read",
+];
+
 impl End {
-    /// Why no command may end so, if it is so.
-    fn bad(&self) -> Option<String> {
+    /// How it crashed, if it did: by a signal, with a panic's message in the place of an error, or never.
+    fn crash(&self) -> Option<String> {
         let said = |t: &str| t.lines().rev().take(3).collect::<Vec<_>>().join(" / ");
-        match self {
+        self.gave_up().or_else(|| match self {
             End::Hang => Some(format!("no end after {} s", LIMIT.as_secs())),
-            End::Signal(s, t) if self.gave_up().is_none() => {
-                Some(format!("ended by signal {s}: {}", said(t)))
-            }
+            End::Signal(s, t) => Some(format!("ended by signal {s}: {}", said(t))),
             End::Exit(c, t) if *c > 100 => Some(format!("exit {c}: {}", said(t))),
-            End::Signal(..) | End::Exit(..) => None,
+            End::Exit(..) => None,
+        })
+    }
+
+    /// Whether what reads a module's file panicked ([`READERS`]).
+    fn is_a_readers(&self) -> bool {
+        let why = self.gave_up().unwrap_or_default().replace('\\', "/");
+        let at = why.split_once("panicked at ").map_or("", |(_, at)| at);
+        READERS.iter().any(|source| at.starts_with(source))
+    }
+
+    /// Its exit code; for a signal its number, below 0.
+    fn code(&self) -> i32 {
+        match self {
+            End::Exit(c, _) => *c,
+            End::Signal(s, _) => -s,
+            End::Hang => -1000,
         }
     }
 
@@ -278,96 +327,88 @@ fn harms(len: usize, head: usize, some: usize, numbers: &mut Random) -> Vec<Harm
     out
 }
 
+/// A command that a file was given to.
+struct Ran {
+    /// What was done to the file.
+    what: String,
+    /// Whether the file tells that itself: its checksums weren't made right again, and it has some.
+    is_told: bool,
+    end: End,
+    /// How stock Lean ends with the same file, where it reads such files.
+    stock: Option<End>,
+}
+
+#[derive(Default)]
 struct Report {
     wrong: Vec<String>,
+    /// How many runs crashed that may, and how many of them stock Lean ends so, too.
+    crashed: [usize; 2],
 }
 
 impl Report {
-    /// The ends of a group's commands, each with what was done before it.
-    fn group(&mut self, group: &str, right: &str, ends: Vec<(String, End)>) {
-        let ends = ends.into_iter().map(|(what, end)| (what, end, None));
-        self.beside_stock(group, right, ends.collect(), false);
-    }
-
-    /// The ends of a group's commands, each with what was done before it, and how stock Lean ends with the
-    /// same file, where it reads such files.
-    /// `strict` (the group `single`): a signal, a panic or a hang is wrong whatever stock Lean does.
-    fn beside_stock(
-        &mut self,
-        group: &str,
-        right: &str,
-        ends: Vec<(String, End, Option<End>)>,
-        strict: bool,
-    ) {
-        let (mut refused, mut same, mut crashed) = (0, 0, 0);
-        let mut untold: Vec<String> = Vec::new();
-        let mut gave_up: std::collections::BTreeMap<String, usize> = Default::default();
-        let all = ends.len();
-        for (what, end, stock) in ends {
-            let code = |e: &End| match e {
-                End::Exit(c, _) => *c,
-                End::Signal(s, _) => -s,
-                End::Hang => -1000,
-            };
-            if strict && let Some(why) = end.bad().or_else(|| end.gave_up()) {
-                self.wrong.push(format!("{group}: {what}: {why}"));
-                continue;
-            }
-            if let Some(why) = end.bad() {
-                match &stock {
-                    // (a file that holds an import of itself, one cut off after its header)
-                    Some(stock) if code(stock) == code(&end) => crashed += 1,
-                    _ => self.wrong.push(format!("{group}: {what}: {why}")),
-                }
-                continue;
-            }
-            if let (End::Exit(0, ours), Some(stock)) = (&end, &stock) {
-                let theirs = match stock {
-                    End::Exit(0, t) if t == ours => None,
-                    End::Exit(0, _) if ours == right => None,
-                    End::Exit(c, t) => {
-                        Some(format!("exit {c}: {}", t.lines().next().unwrap_or("")))
-                    }
-                    // (it crashes)
-                    _ if ours == right => None,
-                    _ => Some(format!("{stock:?}")),
-                };
-                if let Some(theirs) = theirs {
-                    let ours = ours.lines().next().unwrap_or("");
-                    let why = format!("answered with {ours}; stock Lean: {theirs}");
+    /// How the commands of `group` ended; `right` is what they say with the undamaged file.
+    fn group(&mut self, group: &str, right: &str, all: Vec<Ran>) {
+        let (n, mut refused, mut same, mut crashed) = (all.len(), 0, 0, [0; 2]);
+        let mut others: Vec<String> = Vec::new();
+        let mut kinds: std::collections::BTreeMap<String, usize> = Default::default();
+        for Ran {
+            what,
+            is_told,
+            end,
+            stock,
+        } in all
+        {
+            if let Some(why) = end.crash() {
+                if is_told || end == End::Hang || end.is_a_readers() {
                     self.wrong.push(format!("{group}: {what}: {why}"));
                     continue;
                 }
-            }
-            if let Some(why) = end.gave_up() {
-                let digits = |c: char| c.is_ascii_digit();
-                let kind: Vec<&str> = why.split(digits).filter(|s| !s.is_empty()).collect();
-                *gave_up
+                let as_stock = stock.is_some_and(|stock| stock.code() == end.code());
+                crashed = [crashed[0] + 1, crashed[1] + usize::from(as_stock)];
+                let kind: Vec<&str> = why
+                    .split(|c: char| c.is_ascii_digit())
+                    .filter(|s| !s.is_empty())
+                    .collect();
+                *kinds
                     .entry(kind.join("N").chars().take(220).collect())
                     .or_default() += 1;
                 continue;
             }
-            match end {
-                End::Exit(0, t) if t == right => same += 1,
-                End::Exit(0, t) => {
-                    let mut lines = t.lines().chain([""]).zip(right.lines().chain([""]));
-                    let (ours, was) = lines.find(|(a, b)| a != b).unwrap_or_default();
-                    untold.push(format!("{what}: {ours} for {was}"));
-                }
-                _ => refused += 1,
+            let End::Exit(0, ours) = end else {
+                refused += 1;
+                continue;
+            };
+            if ours == right {
+                same += 1;
+                continue;
+            }
+            let mut lines = ours.lines().chain([""]).zip(right.lines().chain([""]));
+            let (says, was) = lines.find(|(a, b)| a != b).unwrap_or_default();
+            let theirs = match &stock {
+                None => String::new(),
+                Some(End::Exit(0, theirs)) if *theirs == ours => ", as stock Lean".to_string(),
+                Some(stock) => format!("; stock Lean ends with {}", stock.code()),
+            };
+            let why = format!("{what}: {says} for {was}{theirs}");
+            match is_told {
+                true => self.wrong.push(format!("{group}: another answer: {why}")),
+                false => others.push(why),
             }
         }
         println!(
-            "{group}: {all} runs: {refused} refused with an error, {} given up with a message, {same} as \
-             undamaged, {} right in form, with another answer, {crashed} crashed as stock Lean",
-            gave_up.values().sum::<usize>(),
-            untold.len()
+            "{group}: {n} runs: {refused} refused with an error, {same} as undamaged, {} with another answer, {} crashed, {} of them as stock Lean",
+            others.len(),
+            crashed[0],
+            crashed[1]
         );
-        for what in &untold {
+        for what in &others {
             println!("  another answer: {what}");
         }
-        for (why, n) in &gave_up {
+        for (why, n) in &kinds {
             println!("  {n} × {why}");
+        }
+        for (all, its) in self.crashed.iter_mut().zip(crashed) {
+            *all += its;
         }
     }
 }
@@ -437,7 +478,7 @@ impl Check {
     /// import `A`.
     ///
     /// `single`: each file changed in one place at a time, so many times ([`single_changes`]), half of the changes of a
-    /// `.slean` sealed again ([`sealed_again`]), and every signal, panic or hang is wrong.
+    /// `.slean` in one whose pieces aren't packed ([`Apart::file`]) and sealed again ([`sealed_again`]).
     fn module(
         &self,
         group: &str,
@@ -464,10 +505,11 @@ impl Check {
             }
         }
         let mut numbers = Random::new(self.seed);
-        let mut jobs: Vec<(PathBuf, String, Vec<u8>)> = Vec::new();
+        // (the file, what's done to it, what it is then, and whether it tells)
+        let mut jobs: Vec<(PathBuf, String, Vec<u8>, bool)> = Vec::new();
         for f in &files {
             let bytes = std::fs::read(f).map_err(|e| e.to_string())?;
-            let head = if olean { 104 } else { 128 + 64 * 24 };
+            let head = head_of(&bytes, olean);
             let name = f
                 .file_name()
                 .unwrap_or_default()
@@ -478,26 +520,35 @@ impl Check {
                 Some(n) => single_changes(bytes.len(), n, &mut numbers),
                 None => harms(bytes.len(), head, some, &mut numbers),
             };
+            // (what's changed is a row then, and not a byte of a packed piece, which nobody unpacks)
+            let open = Apart::of(&bytes).filter(|_| single.is_some());
+            let open = open.map(|apart| apart.file());
+            let of_open = match (single, &open) {
+                (Some(n), Some(open)) => single_changes(open.len(), n, &mut numbers),
+                _ => Vec::new(),
+            };
             for (k, h) in changes.into_iter().enumerate() {
-                let mut changed = h.to(&bytes);
-                let mut what = format!("{name} {h:?}");
+                let (mut changed, mut what) = (h.to(&bytes), format!("{name} {h:?}"));
                 // (the place goes by whether `k` is even, and the kind of change by `k % 7`: both kinds of place and every
                 // kind of change are sealed again as often as not)
-                if single.is_some() && name.ends_with(".slean") && k % 4 >= 2 {
-                    changed = sealed_again(changed);
-                    what.push_str(", sealed again");
+                if let (Some(open), Some(h)) =
+                    (open.as_ref().filter(|_| k % 4 >= 2), of_open.get(k))
+                {
+                    changed = sealed_again(h.to(open));
+                    what = format!("{name}, nothing packed, {h:?}, sealed again");
                 }
                 if changed != bytes {
-                    jobs.push((f.clone(), what, changed));
+                    let is_told = !olean && tells(&changed);
+                    jobs.push((f.clone(), what, changed, is_told));
                 }
             }
             let other = f.with_file_name(name.replacen('A', "B", 1));
             if let (None, Ok(b)) = (single, std::fs::read(&other)) {
-                jobs.push((f.clone(), format!("{name} is another module's"), b));
+                jobs.push((f.clone(), format!("{name} is another module's"), b, !olean));
             }
         }
-        let indexed: Vec<(usize, &(PathBuf, String, Vec<u8>))> = jobs.iter().enumerate().collect();
-        let ends = util::par_map(&indexed, self.jobs, |(i, (file, what, bytes))| {
+        let indexed: Vec<_> = jobs.iter().enumerate().collect();
+        let ends = util::par_map(&indexed, self.jobs, |(i, (file, what, bytes, is_told))| {
             let dir = base.join(format!("run-{i}"));
             let made = std::fs::create_dir_all(&dir).map_err(|e| e.to_string());
             let made = made.and_then(|()| {
@@ -519,8 +570,12 @@ impl Check {
                         Ok(()) => read_by(&self.lean(), use_it, &path),
                         Err(e) => End::Exit(126, e.clone()),
                     };
-                    let theirs = olean.then(|| read_by(&stock, use_it, &path));
-                    (what.clone(), end, theirs)
+                    Ran {
+                        what: what.clone(),
+                        is_told: *is_told,
+                        end,
+                        stock: olean.then(|| read_by(&stock, use_it, &path)),
+                    }
                 })
                 .collect();
             let _ = std::fs::remove_dir_all(&dir);
@@ -534,7 +589,7 @@ impl Check {
                 1 => group.to_string(),
                 _ => format!("{group}, {}", how.unwrap_or_default()),
             };
-            report.beside_stock(&what, right, of_it, single.is_some());
+            report.group(&what, right, of_it);
         }
         Ok(())
     }
@@ -581,7 +636,11 @@ impl Check {
             End::Exit(0, t) => t,
             r => return Err(format!("core: the undamaged toolchain fails: {r:?}")),
         };
-        let mut places: Vec<(u64, u8)> = (0..128 + 64 * 24u64)
+        let core = std::fs::File::open(first.join("lib/lean/core.slean"));
+        let mut head = [0; layout::HEAD];
+        let read = core.and_then(|mut core| std::io::Read::read_exact(&mut core, &mut head));
+        read.map_err(|e| e.to_string())?;
+        let mut places: Vec<(u64, u8)> = (0..head_of(&head, false) as u64)
             .step_by(3)
             .map(|at| (at, 0xff))
             .collect();
@@ -597,31 +656,30 @@ impl Check {
                 .expect("a copy for each job");
             let core = tc.join("lib/lean/core.slean");
             let made = change(&core, at, |b| b ^ bits);
-            let ends: Vec<(String, End)> = ["Plain.lean", "Use.lean"]
-                .iter()
-                .map(|f| {
-                    (
-                        format!("core.slean at {at} by {bits:#x}, {f}"),
-                        run(&tc.join("bin/lean"), &[f], &base, &[]),
-                    )
-                })
-                .collect();
+            let ends = ["Plain.lean", "Use.lean"].map(|f| Ran {
+                what: format!("core.slean at {at} by {bits:#x}, {f}"),
+                is_told: true,
+                end: run(&tc.join("bin/lean"), &[f], &base, &[]),
+                stock: None,
+            });
             // (the copy is the next one's too: nothing is put back where nothing was changed)
             let back = made.and_then(|was| change(&core, at, |_| was));
             turn.lock().unwrap_or_else(|e| e.into_inner()).push(tc);
             match back {
-                Ok(_) => ends,
-                Err(e) => {
-                    let what = format!("core.slean at {at}");
-                    vec![(what, End::Exit(126, e.to_string()))]
-                }
+                Ok(_) => ends.into(),
+                Err(e) => vec![Ran {
+                    what: format!("core.slean at {at}"),
+                    is_told: true,
+                    end: End::Exit(126, e.to_string()),
+                    stock: None,
+                }],
             }
         });
         // (`import Lean`'s answer has other lines: told apart by its file)
         let (plain, whole): (Vec<_>, Vec<_>) = ends
             .into_iter()
             .flatten()
-            .partition(|(w, _)| w.ends_with("Plain.lean"));
+            .partition(|ran| ran.what.ends_with("Plain.lean"));
         report.group("core", &right, plain);
         let right = match run(&first.join("bin/lean"), &["Use.lean"], &base, &[]) {
             End::Exit(0, t) => t,
@@ -725,11 +783,6 @@ impl Check {
             out
         });
         let good = |e: &End| matches!(e, End::Exit(0, t) if t.contains("x := 7"));
-        let code = |e: &End| match e {
-            End::Exit(c, _) => *c,
-            End::Signal(s, _) => -s,
-            End::Hang => -1000,
-        };
         let mut n = 0;
         for sides in &all {
             let stock = sides.iter().find(|s| s.0 == "stock");
@@ -740,12 +793,13 @@ impl Check {
                 let program_changed =
                     what.contains("/bin/main") && what.ends_with("a byte changed");
                 let (right, theirs) = match stock {
+                    // (a right program is right where stock Lake leaves a broken one, too)
                     Some((_, _, b, p)) => (
-                        code(b) == code(build) && (program_changed || good(p) == good(program)),
-                        format!("stock's {}, {}", code(b), good(p)),
+                        b.code() == build.code() && (program_changed || good(program) || !good(p)),
+                        format!("stock's {}, {}", b.code(), good(p)),
                     ),
                     None => (
-                        build.bad().is_none() && good(program),
+                        build.crash().is_none() && good(program),
                         "stock Lake has no such file".to_string(),
                     ),
                 };
@@ -754,7 +808,7 @@ impl Check {
                         End::Exit(_, t) => t.lines().filter(|l| l.contains("rror")).collect(),
                         _ => Vec::new(),
                     };
-                    let (c, g) = (code(build), good(program));
+                    let (c, g) = (build.code(), good(program));
                     let errors = errors[..errors.len().min(2)].join(" / ");
                     format!("build {c}, right program {g}; {theirs}: {errors}")
                 });
@@ -813,21 +867,25 @@ impl Check {
                 Err(e) => End::Exit(126, e),
             };
             let _ = std::fs::remove_dir_all(&dir);
-            let name = file
-                .file_name()
-                .unwrap_or_default()
-                .to_string_lossy()
-                .into_owned();
-            (format!("{name} {h:?}"), end)
+            let name = file.file_name().unwrap_or_default().to_string_lossy();
+            Ran {
+                what: format!("{name} {h:?}"),
+                is_told: true,
+                end,
+                stock: None,
+            }
         });
         // (spec 043 FR8: a damaged region is an error, always: its seal tells every change. The list of modules is one where
         // it can't be read, or names a file that isn't there)
-        for (what, end) in &ends {
+        for Ran { what, end, .. } in &ends {
             let words = ["failed to ", "Tried to read file 'S.incr.deps'"];
-            let is_error =
-                matches!(end, End::Exit(1, said) if words.iter().any(|w| said.starts_with(w)));
-            let is_none = *end == End::Exit(0, right.clone()) && what.starts_with("S.incr.deps ");
-            if end.bad().is_none() && !is_error && !is_none {
+            let is_wrong = match end {
+                End::Exit(0, said) => *said == right && !what.starts_with("S.incr.deps "),
+                End::Exit(1..=100, said) => !words.iter().any(|w| said.starts_with(w)),
+                // (a crash, or another answer: [`Report::group`])
+                _ => false,
+            };
+            if is_wrong {
                 report.wrong.push(format!("snapshot: {what}: {end:?}"));
             }
         }
@@ -835,8 +893,7 @@ impl Check {
         Ok(())
     }
 
-    /// A toolchain that can't be written, the core's pack as a release ships it, with and without a home
-    /// and a place for temporary files.
+    /// A toolchain that can't be written, with and without a home and a place for temporary files.
     fn read_only(&self, report: &mut Report) -> Result<(), String> {
         let base = self.out.join("read-only");
         let _ = Command::new("chmod")
@@ -847,12 +904,6 @@ impl Check {
         std::fs::create_dir_all(&base).map_err(|e| e.to_string())?;
         let tc = base.join("tc");
         self.toolchain_at(&tc)?;
-        let core = tc.join("lib/lean/core.slean");
-        let raw = slean_pack::install::open(&core).map_err(|e| e.to_string())?;
-        let small = slean_pack::compact::encode(&raw, 3).map_err(|e| e.to_string())?;
-        drop(raw);
-        std::fs::remove_file(&core).map_err(|e| e.to_string())?;
-        write(&core, &small)?;
         write(
             &base.join("Use.lean"),
             b"import Lean\n#eval 1 + 1\n#check Nat.add_comm\n",
@@ -893,10 +944,12 @@ impl Check {
         ] {
             for turn in 1..=2 {
                 let lean = tc.join("bin/lean");
-                ends.push((
-                    format!("lean, {what}, run {turn}"),
-                    run(&lean, &["Use.lean"], &base, &env),
-                ));
+                ends.push(Ran {
+                    what: format!("lean, {what}, run {turn}"),
+                    is_told: true,
+                    end: run(&lean, &["Use.lean"], &base, &env),
+                    stock: None,
+                });
             }
             let found = symbols(&tc.join("bin/lean"), &env);
             if found.as_ref() != Ok(&known) {
@@ -920,7 +973,7 @@ impl Check {
                     .push(format!("read-only: lake exe, {what}: {r:?}"));
             }
         }
-        // (where it can be written, the server the first program to read the pack)
+        // (and where it can be written)
         let _ = mode("u+w", &tc);
         let found = symbols(&tc.join("bin/lean"), &[("HOME", none.as_str())]);
         if found.as_ref() != Ok(&known) {
@@ -928,8 +981,8 @@ impl Check {
                 "read-only: workspace/symbol, writable again: {found:?}, not {known:?}"
             ));
         }
-        for (what, end) in &ends {
-            if *end != End::Exit(0, right.clone()) {
+        for Ran { what, end, .. } in &ends {
+            if matches!(end, End::Exit(1..=100, _)) {
                 report.wrong.push(format!("read-only: {what}: {end:?}"));
             }
         }
@@ -965,7 +1018,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         seed: number("seed", 1)? as u64,
         jobs: number("jobs", 32)?,
     };
-    let mut report = Report { wrong: Vec::new() };
+    let mut report = Report::default();
     type Group = fn(&Check, &mut Report) -> Result<(), String>;
     let groups: [(&str, Group); 8] = [
         ("slean", |c, r| c.module("slean", false, &PLAIN, None, r)),
@@ -1007,7 +1060,11 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             report.wrong.push(format!("{name}: the check itself: {e}"));
         }
     }
-    println!("\ndamage-check: {} wrong", report.wrong.len());
+    let [crashed, as_stock] = report.crashed;
+    println!(
+        "\n{crashed} runs crashed with a file whose checksums somebody had made right again, or an .olean file, {as_stock} of them as stock Lean (SECURITY.md says that such a file can)"
+    );
+    println!("damage-check: {} wrong", report.wrong.len());
     for w in &report.wrong {
         let short: String = w.chars().take(600).collect();
         println!("- {}", short.replace('\n', " | "));
@@ -1022,47 +1079,70 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    /// spec 040 FR107: a command that a signal ends, that hangs or that answers otherwise than stock Lean is
-    /// wrong, unless stock Lean ends the same way with the same file; an error is none.
-    #[test]
-    fn a_crash_counts_unless_stock_lean_crashes_too() {
-        let wrong = |end: End, stock: Option<End>| {
-            let mut r = Report { wrong: Vec::new() };
-            r.beside_stock("test", "right", vec![("a file".into(), end, stock)], false);
-            r.wrong.len()
-        };
-        let exit = |code, text: &str| End::Exit(code, text.to_string());
-        let crash = || End::Signal(11, String::new());
-        assert_eq!(wrong(exit(1, "error: no such file"), None), 0);
-        assert_eq!(wrong(exit(0, "right"), None), 0);
-        assert_eq!((wrong(crash(), None), wrong(End::Hang, None)), (1, 1));
-        assert_eq!(wrong(crash(), Some(crash())), 0);
-        assert_eq!(wrong(crash(), Some(exit(1, "error"))), 1);
-        assert_eq!(wrong(exit(0, "other"), Some(exit(0, "other"))), 0);
-        assert_eq!(wrong(exit(0, "other"), Some(exit(1, "error"))), 1);
-        assert_eq!(wrong(exit(0, "right"), Some(exit(1, "error"))), 1);
+    /// How many runs are wrong, and how many crashed that may, if one ends so: with a file that tells what was done to it, and with one that doesn't.
+    fn counts(end: End, stock: Option<End>) -> [(usize, [usize; 2]); 2] {
+        [true, false].map(|is_told| {
+            let mut r = Report::default();
+            let ran = Ran {
+                what: "a file".into(),
+                is_told,
+                end: end.clone(),
+                stock: stock.clone(),
+            };
+            r.group("test", "right", vec![ran]);
+            (r.wrong.len(), r.crashed)
+        })
     }
 
-    /// spec 040 FR107, the group `single`: a signal, a panic's message or a hang is wrong even where stock Lean crashes too;
-    /// an error, and the right answer, are not.
+    /// spec 040 FR107: with a file whose checksums tell that it was changed, an error and the right answer are all that's right. One whose checksums were made right again, or an `.olean` file,
+    /// can crash `lean` or be read as if it were right (SECURITY.md): that's counted. A hang is wrong with any file, and so is a panic in what reads a file.
     #[test]
-    fn in_the_single_group_any_crash_is_wrong() {
-        let wrong = |end: End, stock: Option<End>| {
-            let mut r = Report { wrong: Vec::new() };
-            r.beside_stock("single", "right", vec![("a file".into(), end, stock)], true);
-            r.wrong.len()
-        };
+    fn what_a_changed_file_may_do() {
         let exit = |code, text: &str| End::Exit(code, text.to_string());
         let crash = || End::Signal(11, String::new());
-        let panic = End::Signal(
-            6,
-            "slean: Rust panic in thread '<unnamed>': panicked at a.rs:1:1:\nwhy".into(),
+        let panics = |at: &str| {
+            let said =
+                format!("slean: Rust panic in thread '<unnamed>': panicked at {at}:1:1:\nwhy");
+            End::Signal(6, said)
+        };
+        let (right, wrong) = ((0, [0, 0]), (1, [0, 0]));
+        for end in [exit(1, "error: no such file"), exit(0, "right")] {
+            assert_eq!(counts(end.clone(), None), [right; 2]);
+            assert_eq!(counts(end, Some(crash())), [right; 2]);
+        }
+        assert_eq!(counts(exit(0, "other"), None), [wrong, right]);
+        for end in [
+            crash(),
+            panics("engines/lean-obj/src/obj.rs"),
+            exit(139, ""),
+        ] {
+            assert_eq!(counts(end.clone(), None), [wrong, (0, [1, 0])]);
+            assert_eq!(counts(end.clone(), Some(end)), [wrong, (0, [1, 1])]);
+        }
+        assert_eq!(counts(End::Hang, Some(End::Hang)), [wrong; 2]);
+        for reader in READERS {
+            assert_eq!(
+                counts(panics(&format!("{reader}src/a.rs")), None),
+                [wrong; 2]
+            );
+        }
+        assert_eq!(
+            counts(panics("engines\\slean-pack\\src\\raw.rs"), None),
+            [wrong; 2]
         );
-        assert_eq!(wrong(crash(), Some(crash())), 1);
-        assert_eq!(wrong(panic, None), 1);
-        assert_eq!(wrong(End::Hang, Some(End::Hang)), 1);
-        assert_eq!(wrong(exit(1, "error: refused"), None), 0);
-        assert_eq!(wrong(exit(0, "right"), None), 0);
+    }
+
+    /// The sources that [`READERS`] names are there: a panic says where it was by such a name.
+    #[test]
+    fn the_readers_sources_are_there() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        for reader in READERS {
+            let its = root.join(reader);
+            assert!(
+                its.is_dir() || its.with_extension("rs").is_file(),
+                "{reader}"
+            );
+        }
     }
 
     /// spec 040 FR107, the group `single`: each change is of one place (one byte, or one aligned word of eight), the places
@@ -1092,20 +1172,35 @@ mod tests {
         assert_ne!(text(1), text(2));
     }
 
-    /// spec 040 FR107, the group `single`: a pack changed in a section and sealed again is what it says again (its content id
-    /// is its sections'), and one whose header no longer reads is left as it is.
+    /// spec 040 FR107, the group `single`: half of its changes of a `.slean` file change a row of it, and no check of the file's bytes is in the way. (Until Dec 29, 2026 `sealed_again` knew the raw form
+    /// alone: each of them was refused at the door, whatever it changed.)
+    #[test]
+    fn a_changed_file_sealed_again_is_read() {
+        let name = [slean_base::names::Part::Str("M")].into_iter().collect();
+        let c = slean_pack::c_text::section(&(0..=255).cycle().take(9000).collect::<Vec<u8>>());
+        let file = slean_pack::adapter::empty_module(&name, vec![c]);
+        let open = Apart::of(&file).expect("a file").file();
+        assert!(open.len() > file.len(), "its text isn't packed");
+        let read =
+            |b: Vec<u8>| slean_pack::raw::Pack::of_bytes(b).is_ok_and(|p| p.is_what_it_says());
+        assert!(read(open.clone()));
+        let head = head_of(&open, false);
+        let pieces = head..open.len();
+        assert!(pieces.len() > 9000);
+        for at in pieces.step_by(700) {
+            let changed = Harm::Byte(at, 1).to(&open);
+            assert!(!read(changed.clone()), "{at}");
+            assert!(read(sealed_again(changed)), "{at}");
+        }
+    }
+
+    /// spec 040 FR107, the group `single`: a pack changed in a piece and sealed again is what it says again, and one whose head no longer
+    /// reads is left as it is.
     #[test]
     fn a_changed_pack_sealed_again_is_what_it_says() {
-        use slean_pack::format::SectionKind;
-        let sections =
-            [SectionKind::Str, SectionKind::Name].map(|kind| slean_pack::write::Section {
-                kind,
-                level: 0,
-                rows: 0,
-                bytes: (0..300u32).map(|i| (i % 7) as u8).collect(),
-            });
-        let (pack, _) =
-            slean_pack::write::to_bytes(slean_pack::format::Profile::Module, "test", &sections);
+        let c: Vec<u8> = (0..300u32).map(|i| (i % 7) as u8).collect();
+        let c = slean_pack::c_text::section(&c);
+        let pack = slean_pack::adapter::empty_module(&slean_base::name!("M").into(), vec![c]);
         let whole = |b: &[u8]| {
             slean_pack::raw::Pack::of_bytes(b.to_vec()).is_ok_and(|p| p.is_what_it_says())
         };

@@ -540,6 +540,41 @@ fn bytes(b: &[u8]) -> *mut lean_object {
     }
 }
 
+/// spec 044 FR8: a session has no variable that a process couldn't have: official Lean's error for its name, and nothing is kept.
+#[test]
+fn a_session_sets_no_variable_that_the_system_would_refuse() {
+    use slean_rt_core::uv::system::{lean_uv_os_getenv, lean_uv_os_setenv, lean_uv_os_unsetenv};
+    let asked = || {
+        // (a name that official Lean takes on Windows, where the C library keeps the directory of each drive so)
+        let hidden = !cfg!(windows);
+        for (name, wrong) in [
+            ("", true),
+            ("A=B", true),
+            ("A=", true),
+            ("=A", hidden),
+            ("NEW", false),
+        ] {
+            let (name_, value) = (s(name), s("v"));
+            // SAFETY: two strings of this test's, lent to each call; each result is read and released.
+            unsafe {
+                assert_eq!(
+                    !ok(lean_uv_os_setenv(name_, value)),
+                    wrong,
+                    "{name:?} is set"
+                );
+                let r = lean_uv_os_getenv(name_);
+                let none = lean_io_result_get_value(r) == lean_box(0);
+                assert_eq!(none, wrong, "{name:?} is kept");
+                lean_dec(r);
+                assert_eq!(!ok(lean_uv_os_unsetenv(name_)), wrong, "{name:?} is unset");
+                lean_dec(name_);
+                lean_dec(value);
+            }
+        }
+    };
+    slean_rt_core::session::Session::new().run(asked).unwrap();
+}
+
 /// spec 003 FR19: libuv's system entries (`Std.Internal.UV.System`) over the frame: ids, CPUs, names,
 /// the environment, the current directory, random bytes in a resolved promise, resource usage.
 #[test]
@@ -714,7 +749,8 @@ fn sharing_versions_and_integers_answer() {
             slean_base::lean_release::GITHASH
         );
         assert_eq!(text(lean_internal_get_build_type(lean_box(0))), "Release");
-        assert_eq!(lean_libuv_version(lean_box(0)), lean_box(0x013000));
+        let libuv = slean_base::lean_release::LIBUV as usize;
+        assert_eq!(lean_libuv_version(lean_box(0)), lean_box(libuv));
         let openssl = slean_base::lean_release::OPENSSL as usize;
         assert_eq!(lean_openssl_version(lean_box(0)), lean_box(openssl));
         let i = lean_big_int_to_int(-5);
@@ -830,26 +866,34 @@ fn platform_version_and_io_error_entries_answer() {
             None,
             "Invalid argument",
         );
+        // (libuv's own numbers, which are the system's on Unix)
+        let (exists, io) = match cfg!(windows) {
+            true => (-4075, -4070),
+            false => (-libc::EEXIST, -libc::EIO),
+        };
         kind(
-            lean_decode_uv_error(-libc::EEXIST, name),
+            lean_decode_uv_error(exists, name),
             16,
             Some(b"f.txt"),
             "file already exists",
         );
-        kind(lean_decode_uv_error(-libc::EIO, name), 2, None, "i/o error");
+        kind(lean_decode_uv_error(io, name), 2, None, "i/o error");
         // this version's errno texts are the C library's, and its libuv table has no number 8
+        #[cfg(target_os = "linux")]
         kind(
             lean_decode_io_error(libc::ENOEXEC, name),
             19,
             Some(b"f.txt"),
             "Exec format error",
         );
+        #[cfg(target_os = "linux")]
         kind(
             lean_decode_uv_error(-libc::ENOEXEC, name),
             7,
             None,
             "Unknown system error -8",
         );
+        #[cfg(target_os = "linux")]
         kind(
             lean_decode_uv_error(-4028, name),
             7,

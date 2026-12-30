@@ -77,7 +77,7 @@ fn start(s: &Arc<Session>) -> std::io::Result<Idle> {
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
-    let mut idle = slean_base::thread::with_room(|| command.spawn())?;
+    let mut idle = slean_base::starts::spawn(command)?;
     let input = idle.stdin.take().expect("a pipe");
     // (it ends with the session, FR46)
     #[cfg(unix)]

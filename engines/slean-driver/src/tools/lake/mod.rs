@@ -30,10 +30,7 @@ fn run(args: Vec<CString>) -> i32 {
             crate::lake_worker::init_in_process_lean,
             crate::lake_worker::freeze_in_process_sessions,
         );
-        slean_lake::build::lake_workers::set_in_process_runner(
-            crate::lake_worker::run_in_process,
-            slean_rt::session::free_an_ended_session,
-        );
+        slean_lake::build::lake_workers::set_in_process_runner(crate::lake_worker::run_in_process);
     }
     slean_lake::lake_main::run(args)
 }
@@ -47,6 +44,11 @@ fn run(_args: Vec<CString>) -> i32 {
 /// `lake`'s `main`: the multi-call `lean` runs it when started as `lake` (spec 004 FR26).
 pub fn main() -> i32 {
     slean_base::panic::install_hook();
+    // spec 010 FR49, spec 031 FR149: for the files of the modules that will run in here. (The limit is raised with the first module of a build: what's started before that, `git` as the
+    // workspace is loaded or the program of `lake env`, is started as by any process.)
+    slean_os::while_many_may_be_open(|| {
+        slean_rt::init::reserve_fd_table(4 * slean_rt::init::RESERVED_FDS);
+    });
     let os_to_cstring = |a: &std::ffi::OsStr| -> Result<CString, std::ffi::NulError> {
         #[cfg(unix)]
         {

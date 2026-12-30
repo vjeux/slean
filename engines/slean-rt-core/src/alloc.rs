@@ -114,8 +114,8 @@ struct Page {
     /// [`TF_FULL`]).
     in_full: bool,
     assigned: bool,
-    /// The page's memory was given back to the system (`MADV_DONTNEED`) while it was free; it
-    /// faults back in, zeroed, when the page is assigned again (owner thread only).
+    /// The page's memory was given back to the system while it was free ([`give_back`]), until the page is assigned
+    /// again ([`take_back`]), or nobody ever touched it (owner thread only).
     purged: bool,
     /// When the page last became free ([`now_ms`]), for the purge delay (owner thread only).
     free_since: u32,
@@ -179,6 +179,8 @@ struct Segment {
     heap_next: *mut Segment,
     /// The segment is on its heap's `segs_with_free` list.
     in_free_list: bool,
+    /// The system got some of its memory back ([`give_back`]): who takes a purged page asks for it ([`take_back`]).
+    gave_back: bool,
     /// When the segment went to [`POOL`] ([`now_ms`]), and the one that went there after it, while both have their memory
     /// (under the pool's lock).
     pooled_since: u32,
@@ -236,11 +238,11 @@ struct Heap {
 //     into one finds its header with `segment_of` and its page header with `page_of`.
 // I2. Ownership: a heap's bin queues, its segments' free page lists and its pages' owner fields
 //     (`free`, `used`, `bump`, `end`, `next`, `prev`, `assigned`) are touched only by the thread
-//     owning the heap (whose id is in `Segment::owner`, and the heap in its `TLS`). Other threads
+//     owning the heap (whose id is in `Segment::owner`, and the heap in its `TLS`, one of two there). Other threads
 //     touch a page only through its atomic `thread_free` word and, once their compare-and-swap
 //     claimed it (`TF_CLAIMED`), its `remote_next` link, which the `remote_pages` CAS publishes.
-// I3. Heaps: `TLS`'s heap is `empty_heap()` or a heap from `init_heap`, live for the rest of the
-//     process (an exiting thread abandons its heap, a later thread adopts it; none is freed).
+// I3. Heaps: each of the two in `TLS` is `empty_heap()` or a heap from `init_heap`, live for the rest of the
+//     process (an exiting thread abandons its heaps, later threads adopt them; none is freed).
 //     `EMPTY_HEAP`'s queues hold only `EMPTY_PAGE`, which is never written: its null free list
 //     sends every allocation to `alloc_slow`, which installs a real heap first. So do `PERSISTENT_HEAP`'s: its
 //     blocks come from a region that the thread has to itself ([`next_persistent`]).
@@ -366,8 +368,13 @@ const fn empty_heap() -> *mut Heap {
 /// The allocator's hot thread-local state.
 struct Tls {
     heartbeat: Cell<u64>,
-    /// The thread's heap: Rust's blocks come from it.
+    /// The thread's heap for what it does now: Rust's blocks come from it. It has a second one for what stays as long as the process
+    /// ([`for_the_process`]), so that this doesn't keep the pages on which other blocks lay.
     heap: Cell<*mut Heap>,
+    /// The other one of the two.
+    other: Cell<*mut Heap>,
+    /// Whether `heap` is that second one.
+    is_for_the_process: Cell<bool>,
     /// Where Lean's objects come from: that heap too, or in [`persistent`] the region's, else [`persistent_heap`].
     objects: Cell<*mut Heap>,
     /// spec 010 FR64: where the thread's persistent objects go to, null for nowhere yet, and the segments that it filled since
@@ -385,6 +392,8 @@ thread_local! {
         Tls {
             heartbeat: Cell::new(0),
             heap: Cell::new(empty_heap()),
+            other: Cell::new(empty_heap()),
+            is_for_the_process: Cell::new(false),
             objects: Cell::new(empty_heap()),
             region: Cell::new(null_mut()),
             filled: Cell::new(null_mut()),
@@ -492,16 +501,24 @@ unsafe extern "system" fn abandon_at_exit_win(h: *const core::ffi::c_void) {
 }
 
 /// The thread-specific data destructor of `HEAP_KEY`: abandons the exiting thread's heap.
-unsafe extern "C" fn abandon_at_exit(h: *mut libc::c_void) {
-    // `TLS` has no destructor, so it is readable until the thread's thread-local block goes.
-    let _ = TLS.try_with(|t| {
-        t.heap.set(empty_heap());
+unsafe extern "C" fn abandon_at_exit(_: *mut libc::c_void) {
+    // `TLS` has no destructor, so it is readable until the thread's thread-local block goes. (The key's value only says that
+    // the thread had a heap.)
+    let both = TLS.try_with(|t| {
+        let is_there = t.is_for_the_process.replace(false);
+        let of = |heap: &Cell<*mut Heap>| heap.replace(empty_heap());
+        let both = [(of(&t.heap), is_there), (of(&t.other), !is_there)];
+        // (after that: whoever leaves a region goes on taking his objects from `heap`)
         t.objects.set(empty_heap());
         leave_region(t);
+        both
     });
-    // SAFETY: I3: the exiting thread's own live heap (the value `init_heap` set), out of its `TLS`
-    // so nothing allocates from it again; a later allocation installs a heap and sets the key anew.
-    unsafe { abandon_heap(h as *mut Heap) };
+    let both = both.into_iter().flatten();
+    for (heap, is_the_second) in both.filter(|&(heap, _)| heap != empty_heap()) {
+        // SAFETY: I3: the exiting thread's own live heaps, out of its `TLS` so nothing allocates from them again; a later
+        // allocation installs a heap and sets the key anew.
+        unsafe { abandon_heap(heap, is_the_second) };
+    }
 }
 
 /// A unique id of the current thread, never 0. spec 010 FR29: on Linux (x86-64, AArch64) it is
@@ -854,6 +871,9 @@ unsafe fn alloc_page(heap: *mut Heap, bin: usize) -> *mut Page {
         (*pg).bin = bin as u16;
         (*pg).in_full = false;
         (*pg).assigned = true;
+        if (*pg).purged && (*seg).gave_back {
+            take_back((*pg).start as usize, page_end as usize);
+        }
         (*pg).purged = false;
         (*pg).next = null_mut();
         (*pg).prev = null_mut();
@@ -1001,14 +1021,6 @@ unsafe fn drain_remote_pages(heap: *mut Heap) {
             pg = next;
         }
     }
-}
-
-/// Takes what the calling thread needs before its first small block: then such a block wants nothing of the
-/// system, as long as the thread doesn't hold many.
-#[cfg(feature = "runtime")]
-pub(crate) fn settle() {
-    // SAFETY: a block of this allocator, unused, freed once.
-    unsafe { free_block(alloc_block(16, For::Rust)) }
 }
 
 /// Whom a block is for: in [`persistent`], Lean's objects come from elsewhere than Rust's blocks.
@@ -1339,9 +1351,10 @@ pub(crate) fn locking<R>(f: impl FnOnce() -> R) -> R {
     r
 }
 
-static ABANDONED: WordLock = WordLock::new(0);
+/// The heaps of threads that have ended: the first ones, and those for what stays as long as the process.
+static ABANDONED: [WordLock; 2] = [const { WordLock::new(0) }; 2];
 
-/// A heap for the calling thread: an abandoned one adopted, its segments retagged with this thread's id and what other
+/// A heap for the calling thread: an abandoned one of the same kind adopted, its segments retagged with this thread's id and what other
 /// threads freed into it since collected, else a fresh one from the C library.
 ///
 /// # Safety
@@ -1352,7 +1365,8 @@ unsafe fn new_heap() -> *mut Heap {
     unsafe {
         let tid = thread_id();
         let adopted = {
-            let mut head = ABANDONED.lock();
+            let is_the_second = TLS.with(|t| t.is_for_the_process.get());
+            let mut head = ABANDONED[usize::from(is_the_second)].lock();
             let h = head.get() as *mut Heap;
             if !h.is_null() {
                 head.set((*h).abandoned_next as usize);
@@ -1399,6 +1413,27 @@ pub fn persistent_of<R>(of: crate::making::Of, f: impl FnOnce() -> R) -> R {
 /// Runs `f`, in [`persistent`] too, with the calling thread's objects coming from its own heap: for one that's written later.
 pub fn not_persistent<R>(f: impl FnOnce() -> R) -> R {
     objects_from(false, f)
+}
+
+/// The calling thread's blocks come from now on from where what stays as long as the process lies (`is`), or from its heap for all else; and whether they did
+/// until now ([`slean_base::mem::ForTheProcess`]).
+#[cfg(feature = "runtime")]
+pub(crate) fn for_the_process(is: Option<bool>) -> bool {
+    // (a thread that ends may ask still)
+    let of = |t: &Tls| {
+        let was = t.is_for_the_process.get();
+        if let Some(is) = is.filter(|is| *is != was) {
+            t.is_for_the_process.set(is);
+            let heap = t.heap.get();
+            t.heap.set(t.other.replace(heap));
+            // (else its objects go to a region just now: [`persistent`])
+            if t.objects.get() == heap {
+                t.objects.set(t.heap.get());
+            }
+        }
+        was
+    };
+    TLS.try_with(of).unwrap_or(false)
 }
 
 /// The calling thread's heap, made if it has none yet.
@@ -1535,6 +1570,10 @@ unsafe fn new_region() -> *mut Region {
                 pooled
             }
         };
+        if (*seg).gave_back {
+            take_back(seg as usize + SEG_HEADER, seg as usize + SEG_SIZE);
+            (*seg).gave_back = false;
+        }
         let r = seg as *mut Region;
         let mut heap = heap_without_pages(0, 0);
         heap.persistent = true;
@@ -1585,6 +1624,8 @@ thread_local! {
 /// it's one mapping with its neighbours.) Where the system refuses, as the process has as many mappings as it may, the
 /// memory stays as it is.
 pub fn close() {
+    #[cfg(feature = "runtime")]
+    crate::given::close();
     close_big();
     if slean_base::env::rechecking() {
         for (p, size) in MADE.take() {
@@ -1700,7 +1741,7 @@ impl Pages {
 }
 
 /// `len` bytes of zeroed pages from the system, a multiple of a page's size and more than 0.
-fn os_pages(len: usize) -> usize {
+pub(crate) fn os_pages(len: usize) -> usize {
     #[cfg(unix)]
     // SAFETY: a fresh private anonymous mapping.
     unsafe {
@@ -1810,9 +1851,8 @@ fn close_big() {
         // SAFETY: the object's own pages; it's persistent (`close`'s contract).
         unsafe {
             let count = *(p as *const i32);
-            let right = count == 0 || !slean_base::env::rechecking();
             assert!(
-                right,
+                count == 0,
                 "an object of {len} bytes with the count {count} is about to be closed"
             );
             slean_os::read_only(p as *mut u8, len);
@@ -1829,7 +1869,10 @@ unsafe fn init_heap() -> *mut Heap {
         let heap = new_heap();
         TLS.with(|t| {
             t.heap.set(heap);
-            t.objects.set(heap);
+            // (not where they go to a region just now: [`persistent`])
+            if t.objects.get() == empty_heap() {
+                t.objects.set(heap);
+            }
         });
         // The heap is abandoned when the thread exits, after its thread-local destructors.
         #[cfg(unix)]
@@ -1884,14 +1927,18 @@ pub fn collect() -> bool {
     sweep_own(Purge::Old)
 }
 
-/// Sweeps the calling thread's heap, if it has one: whether free memory younger than the delay stays.
+/// The calling thread's heaps, those that it has.
+fn own_heaps() -> impl Iterator<Item = *mut Heap> {
+    let both = TLS.with(|t| [t.heap.get(), t.other.get()]);
+    both.into_iter().filter(|&heap| heap != empty_heap())
+}
+
+/// Sweeps the calling thread's heaps, if it has any: whether free memory younger than the delay stays.
 fn sweep_own(purge: Purge) -> bool {
-    let heap = TLS.with(|t| t.heap.get());
-    if heap == empty_heap() {
-        return false;
-    }
-    // SAFETY: I3: the calling thread's own live heap, which only it sweeps (I2).
-    unsafe { sweep_heap(heap, purge) }
+    own_heaps().fold(false, |pending, heap| {
+        // SAFETY: I3: the calling thread's own live heap, which only it sweeps (I2).
+        pending | unsafe { sweep_heap(heap, purge) }
+    })
 }
 
 /// spec 010 FR18: [`collect`], every free page's and empty segment's memory given back now, not
@@ -1926,18 +1973,18 @@ pub fn collect_if_due(now: Instant) {
 
 /// Whether [`collect_if_due`] would sweep now.
 fn collect_is_due(now: Instant) -> bool {
-    let heap = TLS.with(|t| t.heap.get());
-    // SAFETY: I3: the calling thread's own live heap, which only it sweeps (I2).
-    heap != empty_heap() && age(unsafe { (*heap).swept_at }, ms_at(now)) >= SWEEP_EVERY_MS
+    // SAFETY: I3: the calling thread's own live heaps, which only it sweeps (I2).
+    own_heaps().any(|heap| age(unsafe { (*heap).swept_at }, ms_at(now)) >= SWEEP_EVERY_MS)
 }
 
 /// spec 010 FR19: gives the free memory of the C library's heap back to the system: glibc's
-/// `malloc_trim(0)`, which returns every arena's free pages, those between live blocks included.
+/// `malloc_trim(0)`, which returns every arena's free pages, those between live blocks included,
+/// macOS's `malloc_zone_pressure_relief`, and what Windows' heaps have ready for later (`HeapOptimizeResources`).
 /// This allocator holds Lean's small objects; Rust's own allocations (vectors, strings, maps) and
 /// large blocks come from glibc, whose per-thread arenas keep what is freed into them. A warm Lake
 /// daemon on 166 CPUs held 870 MiB for 7 MiB live, in 191 arenas (perf-sat's census), after this
 /// heap had stayed flat. Called once per `task::collect_all` (a long-lived process between
-/// requests); a no-op without glibc. Not while a session of the process is alive (spec 010 FR19,
+/// requests). Not while a session of the process is alive (spec 010 FR19,
 /// spec 044): a trim walks every arena under its lock and gives the pages back with `madvise`,
 /// which interrupts every processor running another of the process's threads, and the next
 /// sessions fault the same pages in again (a worker running 48 sessions trimmed after each one's
@@ -1949,12 +1996,7 @@ pub fn trim_system_heap() {
     if crate::session::running() {
         return;
     }
-    #[cfg(all(target_os = "linux", target_env = "gnu"))]
-    // SAFETY: `malloc_trim` takes each arena's lock itself and gives back only free memory: any
-    // thread may call it at any time, as glibc documents.
-    unsafe {
-        libc::malloc_trim(0);
-    }
+    slean_os::trim_heap();
 }
 
 /// spec 010 FR38: the C library's heap tuned for slean's own processes (the driver calls this first,
@@ -2207,28 +2249,29 @@ fn whole_pages(start: usize, end: usize, page: usize) -> (usize, usize) {
     (start.next_multiple_of(page), end / page * page)
 }
 
-/// The memory of `[start, end)` back to the system, as far as it's whole pages ([`whole_pages`]): Linux's
-/// `MADV_DONTNEED` (the pages fault back in, zeroed), macOS's `MADV_FREE` (spec 010 FR31: the
-/// kernel takes them back when it needs memory; their contents may stay until then, which nothing
-/// here reads: a reassigned page is rebuilt, and zeroed allocations clear their blocks).
+/// The memory of `[start, end)` back to the system, as far as it's whole pages ([`whole_pages`]), until it's asked for again ([`take_back`]). What it held may still be there then,
+/// or zeros ([`slean_os::give_back`]), and nothing here reads it: a reassigned page is rebuilt, and zeroed allocations clear their blocks.
 ///
 /// # Safety
 /// `[start, end)` lies in a segment (I1) and holds no block handed out.
 unsafe fn give_back(start: usize, end: usize) {
     let (start, end) = whole_pages(start, end, slean_os::page_size());
-    #[cfg(target_os = "linux")]
     if start < end {
-        // SAFETY: the caller's contract: memory of a live mapping that nothing reads until it is
-        // written again.
-        unsafe { libc::madvise(start as *mut libc::c_void, end - start, libc::MADV_DONTNEED) };
+        // SAFETY: the caller's contract: memory of a live mapping that nothing reads until it's asked for again and written.
+        unsafe { slean_os::give_back(start, end - start) };
     }
-    #[cfg(target_os = "macos")]
-    if start < end {
-        // SAFETY: as above.
-        unsafe { libc::madvise(start as *mut libc::c_void, end - start, libc::MADV_FREE) };
+}
+
+/// The memory of `[start, end)` from the system again, before anybody touches it: what [`give_back`] took of it. (Windows may have none left.)
+///
+/// # Safety
+/// `[start, end)` lies in a segment (I1) and holds no block handed out.
+unsafe fn take_back(start: usize, end: usize) {
+    let (start, end) = whole_pages(start, end, slean_os::page_size());
+    // SAFETY: the caller's contract: memory of a live mapping. What was never given back stays as it is.
+    if !unsafe { slean_os::take_back(start, end - start) } {
+        out_of_memory(end - start, last_error());
     }
-    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
-    let _ = (start, end);
 }
 
 /// An empty segment's memory past its header back to the system, every page marked purged.
@@ -2241,6 +2284,7 @@ unsafe fn purge_segment(seg: *mut Segment) {
     unsafe {
         let base = seg as usize;
         give_back(base + SEG_HEADER, base + SEG_SIZE);
+        (*seg).gave_back = true;
         for i in 0..PAGES_PER_SEG {
             (*seg).pages[i].purged = true;
         }
@@ -2422,6 +2466,7 @@ unsafe fn sweep_heap(heap: *mut Heap, purge: Purge) -> bool {
                             seg as usize + range.start * PAGE_SIZE,
                             seg as usize + range.end * PAGE_SIZE,
                         );
+                        (*seg).gave_back = true;
                         for i in range {
                             (*seg).pages[i].purged = true;
                         }
@@ -2448,6 +2493,7 @@ unsafe fn sweep_heap(heap: *mut Heap, purge: Purge) -> bool {
                         run.get_or_insert((*seg).pages[i].start as usize);
                     } else if let Some(start) = run.take() {
                         give_back(start, seg as usize + i * PAGE_SIZE);
+                        (*seg).gave_back = true;
                     }
                 }
             }
@@ -2468,7 +2514,7 @@ unsafe fn sweep_heap(heap: *mut Heap, purge: Purge) -> bool {
     }
 }
 
-unsafe fn abandon_heap(heap: *mut Heap) {
+unsafe fn abandon_heap(heap: *mut Heap, is_the_second: bool) {
     // SAFETY: I3: the exiting thread's own heap: swept while it still owns it (its free pages'
     // memory given back: nothing allocates from it until a later thread adopts it), then its
     // segments lose their owner and the heap goes on the abandoned list under that list's lock.
@@ -2476,7 +2522,7 @@ unsafe fn abandon_heap(heap: *mut Heap) {
         sweep_heap(heap, Purge::All);
         for_each_segment(heap, |seg| (*seg).owner.store(0, Ordering::SeqCst));
         (*heap).tid = 0;
-        let mut head = ABANDONED.lock();
+        let mut head = ABANDONED[usize::from(is_the_second)].lock();
         (*heap).abandoned_next = head.get() as *mut Heap;
         head.set(heap as usize);
     }
@@ -2603,8 +2649,7 @@ fn end_out_of_memory(alone: bool, why: impl FnOnce()) -> ! {
     #[cfg(feature = "runtime")]
     {
         if crate::object::should_abort_on_panic() {
-            // SAFETY: ends the process.
-            unsafe { libc::abort() };
+            std::process::abort();
         }
         crate::io::flush_stdout_without_waiting();
     }
@@ -3177,7 +3222,7 @@ impl core::fmt::Display for HeapStats {
 /// counts of the pages other threads own are read as they are (a busy heap reads as a mix of
 /// before and after). It allocates nothing while it holds the locks.
 pub fn heap_stats() -> HeapStats {
-    let me = TLS.with(|t| t.heap.get()) as usize;
+    let mine = TLS.with(|t| [t.heap.get(), t.other.get()].map(|heap| heap as usize));
     // One entry per segment, gathered under the locks into storage reserved before them (an
     // allocation could need a new segment, whose registration takes the registry's lock).
     let mut per_seg: Vec<(usize, usize, HeapUse, usize)> = Vec::new();
@@ -3261,7 +3306,7 @@ pub fn heap_stats() -> HeapStats {
         let i = *index.entry(*heap).or_insert_with(|| {
             stats.heaps.push(HeapLine {
                 tid: *tid,
-                mine: *heap == me,
+                mine: mine.contains(heap),
                 usage: HeapUse::default(),
             });
             stats.heaps.len() - 1
@@ -3552,11 +3597,7 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
 }
 
 /// The allocator the blocks come from.
-#[cfg(target_os = "linux")]
 const HUGE_INNER: RustAlloc = RustAlloc;
-/// The allocator the blocks come from.
-#[cfg(not(target_os = "linux"))]
-const HUGE_INNER: std::alloc::System = std::alloc::System;
 
 /// Blocks at least this large ask for huge pages.
 #[cfg(target_os = "linux")]
@@ -3568,7 +3609,7 @@ const HUGE_PAGE: usize = 2 << 20;
 /// spec 014 FR51: the global allocator of the plain `slean` build and of `slean-kcheck` (no Lean
 /// runtime linked): [`RustAlloc`] (slean-rt's heap for small blocks, the system allocator for
 /// large ones), with `MADV_HUGEPAGE` on the whole huge pages inside every block of at least 4 MB
-/// (Linux; elsewhere, the system allocator alone). Checking a large export reads gigabytes at
+/// (on Linux). Checking a large export reads gigabytes at
 /// random (terms, values, the kernel workers' tables), and with 4 KB pages most of those reads
 /// also miss the TLB; on systems whose transparent huge pages are left to `madvise` (as on many
 /// Linux distributions), only memory that asks for them gets them. With them, LTS checked in
@@ -4262,6 +4303,33 @@ mod stress {
         assert_eq!(
             whole_pages(3 * PAGE_SIZE, 7 * PAGE_SIZE, 2 * PAGE_SIZE),
             (4 * PAGE_SIZE, 6 * PAGE_SIZE)
+        );
+    }
+
+    /// spec 010 FR64, FR120: a thread that has ended takes nothing any more from what it left, though what it did last was one of its persistent objects: another thread may have it by then.
+    /// (Red first: its objects went on coming from the heap that it had left.)
+    #[cfg(not(feature = "memcheck"))]
+    #[test]
+    fn a_thread_takes_nothing_from_what_it_left() {
+        let ends = || {
+            let own = raw_alloc(64);
+            let its_last = objects_from(true, || raw_alloc(64));
+            TLS.with(|t| {
+                assert!(!t.region.get().is_null() && t.objects.get() == t.heap.get());
+                // SAFETY: as the C library calls it once the thread is over: it's in the middle of nothing.
+                unsafe { abandon_at_exit(null_mut()) };
+                let left =
+                    [t.heap.get(), t.other.get(), t.objects.get()].map(|h| h == empty_heap());
+                assert!(t.region.get().is_null() && !its_last.is_null());
+                // SAFETY: the block that this thread took first, freed once.
+                unsafe { dealloc(own, 64) };
+                left
+            })
+        };
+        assert_eq!(
+            slean_base::thread::spawn(ends).join().unwrap(),
+            [true; 3],
+            "its heap, its second one, and where its objects come from"
         );
     }
 

@@ -1,0 +1,12 @@
+name = "rows-of-a-file"
+defaultTargets = ["RowsOfAFile", "tie"]
+
+# The rows of slean's file: how a piece of them is written, how it's read, and the proof that whoever reads gets what was written.
+[[lean_lib]]
+name = "RowsOfAFile"
+globs = ["RowsOfAFile.+"]
+
+# Whether what slean wrote is what the proof is about.
+[[lean_exe]]
+name = "tie"
+root = "Tie"

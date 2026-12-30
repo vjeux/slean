@@ -54,7 +54,7 @@ impl Makers {
         knows_of_forks();
         let mut all = self.all();
         let mine = self.last.load(SeqCst) + 1;
-        all.push((mine, thread_id()));
+        slean_base::mem::with_room(&mut *all).push((mine, thread_id()));
         // (on the list before the number is told: whoever sees that finds this one there)
         self.note_first(&all);
         self.last.store(mine, SeqCst);

@@ -16,7 +16,7 @@
 //!
 //! **How a place moves over:**
 //! 1. Threads that take the next index: `each(n, |i| …)`; the results come in order. With something of each thread's own (a decoder, a buffer):
-//!    `each_with(n, init, |own, i| …)`, which goes when its thread is done. Items may be tiny.
+//!    `each_with(n, init, |own, i| …)`, which goes when its thread is done. Items may be tiny. (Where that borrows from something else of the thread's own: [`each_by`].)
 //! 2. Two halves: `both(a, b)`, in a recursion as well. (A call costs 1 to 1.5 µs, by `what_a_call_costs` below; an item 6 to 20 ns. Where halves get smaller than
 //!    that, the recursion does them by itself.)
 //! 3. A thread that's started early and joined later: `let x = later(kind, f); … x.get()`. Dropped, it's done once somebody is free, and holds up nobody.
@@ -73,6 +73,7 @@ pub struct Kind {
     memory: u64,
     is_on_its_own: bool,
     is_apart: bool,
+    is_a_run: bool,
     is_ahead: bool,
 }
 
@@ -89,7 +90,8 @@ impl Kind {
 
     /// How much other work waits behind it. Of what needs a thread the highest comes first, and of one rank the oldest; and so it is for help, once nothing needs a thread
     /// ([`Level`]). What a piece hands in has that piece's rank at least. (Work that no piece lends has none to hand on. So what an item of that hands in may wait behind others: who needs
-    /// it waits for it by [`Later::get`], which does it or puts it to the front, and not by a channel of his own.)
+    /// it waits for it by [`Later::get`], which does it or puts it to the front, and not by a channel of his own. Two can't, since they look at a clock or at a session's end as well:
+    /// slean-rt-core's `run_apart` and `attempt::side_by_side`. What they wait for comes in its turn, and they rest meanwhile.)
     pub fn with_rank(self, rank: u64) -> Kind {
         let rank = rank.min(Level::FIRST - 1);
         Kind { rank, ..self }
@@ -111,11 +113,19 @@ impl Kind {
         }
     }
 
-    /// It's no part of the run that hands it in: a whole run, which binds its own session, or the process's own work, which no run is kept for. (On its own, too: [`Kind::on_its_own`].)
+    /// It's no part of the run that hands it in, but the process's own work, which no run is kept for. (On its own, too: [`Kind::on_its_own`].)
     pub fn apart(self) -> Kind {
         Kind {
             is_apart: true,
             ..self.on_its_own()
+        }
+    }
+
+    /// A whole run, which binds its own session: apart, too, and its thread lets go of all that it keeps for its work after it, and gives its free memory back ([`as_one_lets_go`]).
+    pub fn a_run(stack: usize) -> Kind {
+        Kind {
+            is_a_run: true,
+            ..Kind::deep(stack).apart()
         }
     }
 
@@ -450,9 +460,15 @@ pub fn nobodys() -> Arc<Run> {
     NOBODYS.get_or_init(|| Run::with(None, None)).clone()
 }
 
-/// The run that the calling thread is in.
+/// The run that the calling thread is in. (None, as at first, for one that's about to be gone and lets go of what it had: what it hands in then is nobody's.)
 fn here() -> Arc<Run> {
-    RUN.with_borrow(Clone::clone).unwrap_or_else(nobodys)
+    let its = RUN.try_with(|run| run.borrow().clone());
+    its.ok().flatten().unwrap_or_else(nobodys)
+}
+
+/// The job of whose items the calling thread is at one. (None for one that's about to be gone.)
+fn at_now() -> Option<Arc<Job>> {
+    CURRENT.try_with(|c| c.borrow().clone()).ok().flatten()
 }
 
 /// How many threads that one was given ([`Run::keep_to`]), if it was.
@@ -799,13 +815,13 @@ impl Job {
         crate::step::spoils("another thread");
         let whose = if kind.is_apart { nobodys() } else { here() };
         let (is_lent, above) = match does {
-            Does::Lent(_) => (true, CURRENT.with_borrow(Clone::clone)),
+            Does::Lent(_) => (true, at_now()),
             Does::Own(_) | Does::Promised => (false, None),
         };
         // (What's lent by no piece comes before all that waits, since its thread is there and at it. One with too little stack for it waits, and another one has his place: so that holds up
         // nobody else's either. That's so because its maker is at it, and is nothing that an item of it could hand on: what waits by itself has the rank that it says, or that of the piece
         // that hands it in, if that's higher.)
-        let made_by = CURRENT.with_borrow(|c| c.as_ref().map(|job| job.kind.rank));
+        let made_by = at_now().map(|job| job.kind.rank);
         let least = match is_lent {
             true => made_by.unwrap_or(Level::FIRST),
             false => made_by.filter(|rank| *rank < Level::FIRST).unwrap_or(0),
@@ -2269,7 +2285,7 @@ fn sits(size: usize, handle: Handle, bottom: &Bottom) {
                 });
                 drop(in_run(before));
                 piece.job.is_left();
-                if piece.job.kind.is_apart {
+                if piece.job.kind.is_a_run {
                     // (the next one is another's, and this thread may not sleep for as long as a build lasts)
                     is_away_for(|| me.lets_go());
                 }
@@ -2488,13 +2504,13 @@ pub fn as_one_leaves(f: fn()) {
 }
 
 /// `f` runs on each thread of the desks before it sleeps, once it has worked: it does what the end of a thread would, lets go of what it kept for that work and gives its free
-/// memory back. So it does after a whole run ([`Kind::is_apart`]), and once it's told that others have freed what it made ([`Told::lets_go`]). No time and no count says when.
+/// memory back. So it does after a whole run ([`Kind::a_run`]), and once it's told that others have freed what it made ([`Told::lets_go`]). No time and no count says when.
 pub fn as_one_lets_go(f: fn()) {
     LETS_GO.has(f, |a, b| std::ptr::fn_addr_eq(*a, *b));
 }
 
 /// Does that when it's dropped, a panic's way too.
-struct AtTheEnd<F: FnMut()>(F);
+pub(crate) struct AtTheEnd<F: FnMut()>(pub(crate) F);
 
 impl<F: FnMut()> Drop for AtTheEnd<F> {
     fn drop(&mut self) {
@@ -2871,9 +2887,9 @@ pub fn each_of<S, R: Send>(
     }
     // The results that a thread has made, as runs of items that lie one after the other, each by its first.
     let runs: Mutex<Vec<(usize, Vec<R>)>> = Mutex::default();
-    let gets = |items: &Items| {
+    each_by(kind, n, |items| {
         let (mut state, mut got) = (None, Vec::<(usize, Vec<R>)>::new());
-        while let Some(i) = items.next() {
+        for i in items {
             let r = f(state.get_or_insert_with(&init), i);
             match got.last_mut() {
                 Some((first, run)) if *first + run.len() == i => run.push(r),
@@ -2882,8 +2898,7 @@ pub fn each_of<S, R: Send>(
         }
         drop(state);
         lock(&runs).append(&mut got);
-    };
-    all_of(n, kind, Out::Range, &gets, || ());
+    });
     let mut runs = runs.into_inner().unwrap_or_else(PoisonError::into_inner);
     // order: each run begins at another item
     runs.sort_unstable_by_key(|(first, _)| *first);
@@ -2893,6 +2908,36 @@ pub fn each_of<S, R: Send>(
     runs.for_each(|(_, mut run)| all.append(&mut run));
     assert_eq!(all.len(), n, "each item is done once");
     all
+}
+
+/// The items of [`each_by`] that one thread is given.
+pub struct Given<'a> {
+    items: &'a Items,
+    is_over: bool,
+}
+
+impl Iterator for Given<'_> {
+    type Item = usize;
+
+    #[inline]
+    fn next(&mut self) -> Option<usize> {
+        // (a thread that heard once that there's none leaves, also where one comes after that)
+        let i = (!self.is_over).then(|| self.items.next()).flatten();
+        self.is_over = i.is_none();
+        i
+    }
+}
+
+/// [`each_of`], for whoever keeps something from one item to the next that no value can hold, as it borrows from what lies beside it on his stack: `f` runs once on each thread that
+/// comes, and does those that it's given, for as long as there are any for it. It does all of them, since nobody else does.
+pub fn each_by(kind: Kind, n: usize, f: impl Fn(&mut Given<'_>) + Sync) {
+    let gets = |items: &Items| {
+        let is_over = false;
+        let mut given = Given { items, is_over };
+        f(&mut given);
+        assert!(given.is_over, "whoever is given items does all of them");
+    };
+    all_of(n, kind, Out::Range, &gets, || ());
 }
 
 /// `n` steps, each done once: step `i` by `f(own, i)`, once all that `needs(i)` names are over; those have lower numbers. Of those that can begin the lowest comes
@@ -3526,6 +3571,19 @@ mod tests {
         for l in left {
             assert!((900 << 20..=1 << 30).contains(&l), "{l}");
         }
+    }
+
+    /// spec 010 FR116: whoever is given items does all of them. One who left some would leave them to nobody, and whoever waits for them would wait for good: so that ends in a panic.
+    #[test]
+    fn who_is_given_items_does_all_of_them() {
+        let done = AtomicUsize::new(0);
+        let kind = Kind::default();
+        each_by(kind, 1000, |items| {
+            _ = done.fetch_add(items.count(), Ordering::Relaxed)
+        });
+        assert_eq!(done.into_inner(), 1000);
+        let leaves = |items: &mut Given<'_>| assert!(items.next().is_some());
+        assert!(catch_unwind(|| each_by(kind, 3, leaves)).is_err());
     }
 
     /// What a call costs, for the head of this file: `cargo test --release -p slean-base what_a_call_costs -- --ignored --nocapture`.
@@ -4660,6 +4718,47 @@ mod tests {
         });
     }
 
+    /// spec 010 FR116, spec 044 FR47: what a thread hands in as it's about to be gone, and its thread-locals go one after the other, is done as well, by another one: of no run, as which one it was
+    /// in is gone by then. (Red first: "cannot access a Thread Local Storage value during or after destruction", which ends the process.)
+    #[test]
+    fn what_a_thread_hands_in_as_it_ends_is_done() {
+        static DONE: Mutex<Vec<std::thread::ThreadId>> = Mutex::new(Vec::new());
+        struct HandsIn;
+        impl Drop for HandsIn {
+            fn drop(&mut self) {
+                drop(later(Kind::ranked(u64::MAX).apart(), || {
+                    lock(&DONE).push(std::thread::current().id())
+                }));
+            }
+        }
+        thread_local! { static ITS: RefCell<Option<HandsIn>> = const { RefCell::new(None) }; }
+        let mut its = Vec::new();
+        // (one that's gone before what the desks keep of the thread, and one that goes after that)
+        for is_first in [true, false] {
+            let on = crate::thread::spawn(move || {
+                if is_first {
+                    ITS.set(Some(HandsIn));
+                }
+                let run = Run::new(|| None);
+                drop(in_run(Some(run)));
+                assert_eq!(each(3, |i| i), [0, 1, 2]);
+                if !is_first {
+                    ITS.set(Some(HandsIn));
+                }
+                std::thread::current().id()
+            });
+            its.push(on.join().unwrap());
+        }
+        rests(|| {
+            let since = Instant::now();
+            while lock(&DONE).len() < 2 {
+                assert!(since.elapsed() < Duration::from_secs(20), "nobody did it");
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        });
+        assert!(lock(&DONE).iter().all(|by| !its.contains(by)));
+    }
+
     /// spec 010 FR116: a thread lets go of what it keeps of a run before it takes a piece of another one. From then on whoever made that waits for it, and he may hold what's needed for that:
     /// here a lock.
     #[test]
@@ -4777,7 +4876,10 @@ mod tests {
     fn who_sleeps_ends_for_another() {
         alone("who_sleeps_ends_for_another", || {
             crate::concurrency::set_budget(6);
-            let threads = || std::fs::read_dir("/proc/self/task").map_or(0, Iterator::count);
+            let threads = || match cfg!(target_os = "linux") {
+                true => std::fs::read_dir("/proc/self/task").map_or(0, Iterator::count),
+                false => 0,
+            };
             let all_sleep = || {
                 let is_so = || {
                     let all = lock(&SLEEPERS);

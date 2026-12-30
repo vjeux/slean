@@ -178,10 +178,12 @@ impl Obj {
             .is_some_and(|c| c.tag == tag && c.has_shape(num_objs as usize, 0))
     }
 
-    /// Whether the object, whose header isn't what a structure's constructor has, has all that the structure has.
+    /// Whether the object, whose header isn't what a structure's constructor has, has all that the structure has. (A map that waits for somebody to read
+    /// it has all of it after this: [`crate::later`].)
     #[cold]
     #[inline(never)]
     fn is_like(&self, num_objs: u8, scalar_size: usize) -> bool {
+        crate::later::made(self);
         self.ctor()
             .is_some_and(|c| c.has_shape(num_objs as usize, scalar_size))
     }
@@ -447,8 +449,12 @@ impl Obj {
     #[inline]
     pub fn copy_ctor_map(&self, mut f: impl FnMut(usize, &Obj) -> Obj) -> Option<Obj> {
         let c = self.ctor()?;
-        let (tag, num_objs, scalar_size) = (c.tag, c.num_objs, c.scalar_size);
-        // SAFETY: a fresh object of the same shape whose field `i` is set once, to the owned
+        let (tag, num_objs, scalar_size) = match crate::later::of(self) {
+            // (a map that's made later: its copy is an ordinary one)
+            Some(_) => (0, c.own_fields().len(), 0),
+            None => (c.tag, c.num_objs, c.scalar_size),
+        };
+        // SAFETY: a fresh object of the same shape, or with fewer fields and no scalars, whose field `i` is set once, to the owned
         // result of `f` (should `f` unwind, the half-filled object is leaked, never read); the
         // scalar bytes are inside both objects.
         Some(unsafe {

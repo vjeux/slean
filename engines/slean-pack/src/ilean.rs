@@ -1,29 +1,22 @@
 //! spec 017 DEC-10, FR62: the `.ilean` files of a pack's modules (Lean's index of each module's
-//! declarations and references, the JSON `lean -i` writes) kept in the pack's `Ilean` section
-//! instead of files of their own: just before `LakeTraces` and, like it, outside the pack's
-//! content id. A module pack holds its module's (`lean -o M.slean -i M.ilean` writes no file); a
-//! CDN install's package pack holds every package's, keyed as Lake's records are
-//! (`<package>/lib/lean/A/B.ilean`, [`crate::lake_traces`]).
+//! declarations and references, the JSON `lean -i` writes) kept in the pack
+//! instead of files of their own. A module pack holds its module's (`lean -o M.slean -i M.ilean` writes no file); a
+//! CDN install's package pack holds every package's.
 //!
-//! Each `.ilean` is kept as a tree of values over one table of the section's strings, each string
-//! once in the section (a package pack's modules share theirs, the references' keys, JSON of their
+//! Each `.ilean` is kept as a tree of values over one table of all their strings, each string
+//! once (a package pack's modules share theirs, the references' keys, JSON of their
 //! own, split into their two strings), from which the bytes `lean` wrote come back exactly
-//! ([`Section::get`]); one that would not come back so is kept as its bytes. Mathlib's 8,713
-//! `.ilean` files (280 MB of JSON) take 69 MB in one section.
-//!
-//! The bytes: [`MAGIC`], the number of strings and each string (its length, its bytes, most used
-//! first), the number of `.ilean` files, then each one: its key's string number, its form (0: its
-//! bytes, 1: its tree) and its payload's length and bytes. Numbers are LEB128.
+//! ([`get`]); one that would not come back so is kept as its bytes. In a file they're rows of two tables
+//! ([`crate::form::layout::Table::Ilean`], [`crate::form::layout::Table::IleanStr`]).
 
+use crate::form::read::Form;
+use crate::raw::Pack;
 use slean_base::json::{self, JResult, P, Value};
-use slean_base::names::Name;
 use slean_base::part::Part;
-use slean_olean::file::Version;
 use std::borrow::Cow;
-use std::collections::{BTreeMap, HashMap};
-
-/// The section's first bytes (its layout's version in the last).
-pub const MAGIC: [u8; 8] = *b"SLNILN01";
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 // ----- JSON as Lean writes it (`Json.compress`) -----
 
@@ -222,10 +215,10 @@ impl<'a> Reader<'a> {
         None
     }
 
-    fn take(&mut self, len: usize) -> Option<&'a [u8]> {
-        let b = self.b.get(self.at..self.at.checked_add(len)?)?;
-        self.at += len;
-        Some(b)
+    /// How many of `n` things there can be in what's left, each of which has a byte at least.
+    fn at_most(&self, n: u64) -> usize {
+        let left = self.b.len() - self.at;
+        usize::try_from(n).map_or(left, |n| n.min(left))
     }
 }
 
@@ -247,59 +240,51 @@ enum Node {
     Obj(Vec<(Key, Node)>),
 }
 
-/// One `.ilean` parsed, and its strings (each once) with how often it holds each.
+/// One `.ilean` parsed, and its strings, each once.
 struct Parsed {
     root: Node,
     strings: Vec<String>,
-    counts: Vec<u64>,
 }
 
-/// An `.ilean` parsed for [`encode_prepared`] (none: not JSON), on any thread.
-pub struct Prepared(Option<Parsed>);
+/// How many arrays and objects are inside of each other at most in an `.ilean` that's kept as a tree. (Those that `lean` writes have five; one that somebody else
+/// wrote, with more than this, is kept as its bytes.) So whoever goes through a tree needs little of the stack.
+const DEEPEST: usize = 32;
 
-/// `json` parsed for [`encode_prepared`]: straight into its tree, each string kept once.
-pub fn prepare(json: &[u8]) -> Prepared {
-    let Ok(s) = std::str::from_utf8(json) else {
-        return Prepared(None);
-    };
+/// `json` parsed straight into its tree; `None` where it's no JSON.
+fn parsed(json: &[u8]) -> Option<Parsed> {
+    let s = std::str::from_utf8(json).ok()?;
     let mut p = Direct {
         s,
         p: P::of_text(s, 0),
         ids: HashMap::new(),
         strings: Vec::new(),
-        counts: Vec::new(),
     };
-    let root = p.value().ok().filter(|_| p.p.at_end());
-    Prepared(root.map(|root| Parsed {
-        root,
-        strings: p.strings.into_iter().map(|x| x.into_owned()).collect(),
-        counts: p.counts,
-    }))
+    let root = p.value(DEEPEST).ok().filter(|_| p.p.at_end())?;
+    let strings = p.strings.into_iter().map(|x| x.into_owned()).collect();
+    Some(Parsed { root, strings })
 }
 
-/// [`prepare`]'s reader: what Lean's parser reads, as [`Node`]s.
+/// [`parsed`]'s reader: what Lean's parser reads, as [`Node`]s.
 struct Direct<'a> {
     s: &'a str,
     p: P<'a>,
     ids: HashMap<Cow<'a, str>, u32>,
     strings: Vec<Cow<'a, str>>,
-    counts: Vec<u64>,
 }
 
 impl<'a> Direct<'a> {
     fn keep(&mut self, x: Cow<'a, str>) -> u32 {
         if let Some(&i) = self.ids.get(&x) {
-            self.counts[i as usize] += 1;
             return i;
         }
         let i = self.strings.len() as u32;
         self.strings.push(x.clone());
-        self.counts.push(1);
         self.ids.insert(x, i);
         i
     }
 
-    fn value(&mut self) -> JResult<Node> {
+    /// The value there, which is at most `deep` arrays and objects deep.
+    fn value(&mut self, deep: usize) -> JResult<Node> {
         self.p.ws();
         let from = self.p.i;
         Ok(match self.p.value()? {
@@ -313,10 +298,13 @@ impl<'a> Direct<'a> {
                     None => Node::Num(self.keep(Cow::Borrowed(text))),
                 }
             }
+            Value::Array(_) | Value::Object(_) if deep == 0 => {
+                return self.p.err("too deep for a tree");
+            }
             Value::Array(mut a) => {
                 let mut items = Vec::new();
                 while a.next(&mut self.p)? {
-                    items.push(self.value()?);
+                    items.push(self.value(deep - 1)?);
                 }
                 Node::Arr(items)
             }
@@ -331,7 +319,7 @@ impl<'a> Direct<'a> {
                         }
                         None => Key::Plain(self.keep(k)),
                     };
-                    entries.push((key, self.value()?));
+                    entries.push((key, self.value(deep - 1)?));
                 }
                 Node::Obj(entries)
             }
@@ -427,36 +415,32 @@ fn encode_value(v: &Node, ids: &[u64], out: &mut Vec<u8>) {
     }
 }
 
-/// A section's strings, by number.
-trait Strings {
-    fn at(&self, i: usize) -> Option<&str>;
+/// The trees' strings, by number.
+trait Strings<'a> {
+    fn at(&self, i: usize) -> Option<&'a str>;
 }
 
-impl Strings for [String] {
-    fn at(&self, i: usize) -> Option<&str> {
+impl<'a> Strings<'a> for &'a [String] {
+    fn at(&self, i: usize) -> Option<&'a str> {
         self.get(i).map(String::as_str)
     }
 }
 
-/// The strings of a section's bytes, by their place in them (none copied: [`open_owned`]).
-struct Spans<'a> {
-    bytes: &'a [u8],
-    spans: &'a [(usize, usize)],
-}
-
-impl Strings for Spans<'_> {
-    fn at(&self, i: usize) -> Option<&str> {
-        let (at, len) = *self.spans.get(i)?;
-        std::str::from_utf8(self.bytes.get(at..at + len)?).ok()
+/// Those of a file of the one form.
+impl<'a> Strings<'a> for &'a Form {
+    fn at(&self, i: usize) -> Option<&'a str> {
+        self.ilean_string(i)
     }
 }
 
-fn decode_value<S: Strings + ?Sized>(
+/// Writes the value there, which is at most `deep` arrays and objects deep.
+fn decode_value<'a>(
     r: &mut Reader<'_>,
-    strings: &S,
+    strings: &impl Strings<'a>,
+    deep: usize,
     out: &mut Vec<u8>,
 ) -> Option<()> {
-    let s = |r: &mut Reader<'_>| -> Option<&str> { strings.at(usize::try_from(r.varint()?).ok()?) };
+    let s = |r: &mut Reader<'_>| strings.at(usize::try_from(r.varint()?).ok()?);
     match r.byte()? {
         NULL => out.extend_from_slice(b"null"),
         FALSE => out.extend_from_slice(b"false"),
@@ -475,12 +459,13 @@ fn decode_value<S: Strings + ?Sized>(
             out.push(b']');
         }
         ARR => {
+            let deep = deep.checked_sub(1)?;
             out.push(b'[');
             for i in 0..r.varint()? {
                 if i > 0 {
                     out.push(b',');
                 }
-                decode_value(r, strings, out)?;
+                decode_value(r, strings, deep, out)?;
             }
             out.push(b']');
         }
@@ -513,6 +498,7 @@ fn decode_value<S: Strings + ?Sized>(
             out.push(b']');
         }
         OBJ => {
+            let deep = deep.checked_sub(1)?;
             out.push(b'{');
             for i in 0..r.varint()? {
                 if i > 0 {
@@ -530,7 +516,7 @@ fn decode_value<S: Strings + ?Sized>(
                     _ => return None,
                 }
                 out.push(b':');
-                decode_value(r, strings, out)?;
+                decode_value(r, strings, deep, out)?;
             }
             out.push(b'}');
         }
@@ -563,11 +549,9 @@ pub enum TreeKey<'a> {
     Fvar { id: &'a str, module: &'a str },
 }
 
-fn tree_value<'a>(r: &mut Reader<'a>, strings: &Spans<'a>) -> Option<Tree<'a>> {
-    let s = |r: &mut Reader<'a>| -> Option<&'a str> {
-        let (at, len) = *strings.spans.get(usize::try_from(r.varint()?).ok()?)?;
-        std::str::from_utf8(strings.bytes.get(at..at + len)?).ok()
-    };
+/// The value there, which is at most `deep` arrays and objects deep.
+fn tree_value<'a>(r: &mut Reader<'a>, strings: &impl Strings<'a>, deep: usize) -> Option<Tree<'a>> {
+    let s = |r: &mut Reader<'a>| strings.at(usize::try_from(r.varint()?).ok()?);
     Some(match r.byte()? {
         NULL => Tree::Null,
         FALSE => Tree::Bool(false),
@@ -577,44 +561,44 @@ fn tree_value<'a>(r: &mut Reader<'a>, strings: &Spans<'a>) -> Option<Tree<'a>> {
         STR => Tree::Str(s(r)?),
         NATS => {
             let n = r.varint()?;
-            let mut v = Vec::with_capacity(usize::try_from(n.min(1 << 20)).ok()?);
+            let mut v = Vec::with_capacity(r.at_most(n));
             for _ in 0..n {
                 v.push(r.varint()?);
             }
             Tree::Nats(v)
         }
         ARR => {
-            let n = r.varint()?;
-            let mut v = Vec::with_capacity(usize::try_from(n.min(1 << 20)).ok()?);
+            let (n, deep) = (r.varint()?, deep.checked_sub(1)?);
+            let mut v = Vec::with_capacity(r.at_most(n));
             for _ in 0..n {
-                v.push(tree_value(r, strings)?);
+                v.push(tree_value(r, strings, deep)?);
             }
             Tree::Arr(v)
         }
         RANGES => {
             let mut v = Vec::new();
-            let at = |i: usize| {
-                let (at, len) = *strings.spans.get(i)?;
-                std::str::from_utf8(strings.bytes.get(at..at + len)?).ok()
-            };
-            read_ranges(r, at, |n, p| {
-                v.push(match p {
-                    None => Tree::Nats(n.to_vec()),
-                    Some(p) => Tree::Arr(vec![
-                        Tree::Nat(n[0]),
-                        Tree::Nat(n[1]),
-                        Tree::Nat(n[2]),
-                        Tree::Nat(n[3]),
-                        Tree::Str(p),
-                    ]),
-                });
-                Some(())
-            })?;
+            read_ranges(
+                r,
+                |i| strings.at(i),
+                |n, p| {
+                    v.push(match p {
+                        None => Tree::Nats(n.to_vec()),
+                        Some(p) => Tree::Arr(vec![
+                            Tree::Nat(n[0]),
+                            Tree::Nat(n[1]),
+                            Tree::Nat(n[2]),
+                            Tree::Nat(n[3]),
+                            Tree::Str(p),
+                        ]),
+                    });
+                    Some(())
+                },
+            )?;
             Tree::Arr(v)
         }
         OBJ => {
-            let n = r.varint()?;
-            let mut v = Vec::with_capacity(usize::try_from(n.min(1 << 20)).ok()?);
+            let (n, deep) = (r.varint()?, deep.checked_sub(1)?);
+            let mut v = Vec::with_capacity(r.at_most(n));
             for _ in 0..n {
                 let k = match r.byte()? {
                     KEY => TreeKey::Str(s(r)?),
@@ -628,7 +612,7 @@ fn tree_value<'a>(r: &mut Reader<'a>, strings: &Spans<'a>) -> Option<Tree<'a>> {
                     },
                     _ => return None,
                 };
-                v.push((k, tree_value(r, strings)?));
+                v.push((k, tree_value(r, strings, deep)?));
             }
             Tree::Obj(v)
         }
@@ -636,251 +620,231 @@ fn tree_value<'a>(r: &mut Reader<'a>, strings: &Spans<'a>) -> Option<Tree<'a>> {
     })
 }
 
-/// `f` over `items` on several threads, the results in order (each item dropped on the thread that took it).
-fn par_map<T: Send, R: Send>(items: Vec<T>, f: impl Fn(T) -> R + Sync) -> Vec<R> {
-    let items: Vec<slean_base::sync::Mutex<Option<T>>> = items
-        .into_iter()
-        .map(|t| slean_base::sync::Mutex::new(Some(t)))
-        .collect();
-    slean_base::desks::each(items.len(), |k| {
-        f(items[k]
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .take()
-            .expect("each item taken once"))
+// ----- Those of a file's modules, while it's made -----
+
+/// An `.ilean` in the form that a file has it in: its form (0: its bytes, 1: its tree), and with that its bytes, in which a string is its number among `strings`.
+struct Encoded {
+    form: u8,
+    bytes: Vec<u8>,
+    strings: Vec<String>,
+}
+
+/// `json`, as a file has it: as a tree where that gives back just these bytes, else as they are.
+fn encoded(json: &[u8]) -> Encoded {
+    let tree = || {
+        let Parsed { root, strings } = parsed(json)?;
+        let ids: Vec<u64> = (0..strings.len() as u64).collect();
+        let (mut bytes, mut back) = (Vec::new(), Vec::with_capacity(json.len()));
+        encode_value(&root, &ids, &mut bytes);
+        let mut r = Reader { b: &bytes, at: 0 };
+        decode_value(&mut r, &strings.as_slice(), DEEPEST, &mut back)?;
+        let form = 1;
+        (r.at == bytes.len() && back == json).then_some(Encoded {
+            form,
+            bytes,
+            strings,
+        })
+    };
+    tree().unwrap_or_else(|| Encoded {
+        form: 0,
+        bytes: json.to_vec(),
+        strings: Vec::new(),
     })
 }
 
-/// The section bytes holding `ileans` (key → the `.ilean`'s bytes): each parsed, its tree encoded
-/// and checked to come back byte for byte (else its bytes kept), on the machine's threads.
-pub fn encode(ileans: &BTreeMap<String, Vec<u8>>) -> Vec<u8> {
-    let items: Vec<(&String, &Vec<u8>)> = ileans.iter().collect();
-    let prepared = par_map(items.clone(), |(_, json)| prepare(json));
-    encode_prepared(
-        items
-            .into_iter()
-            .zip(prepared)
-            .map(|((k, json), p)| (k.clone(), json.clone(), p))
-            .collect(),
-    )
-}
-
-/// The section bytes holding the `.ilean` files `items` (key, bytes, [`prepare`]d), in key order.
-pub fn encode_prepared(mut items: Vec<(String, Vec<u8>, Prepared)>) -> Vec<u8> {
-    items.sort_unstable_by(|a, b| a.0.cmp(&b.0));
-    items.dedup_by(|a, b| a.0 == b.0);
-    let trees: Vec<Option<Parsed>> = items.iter_mut().map(|(_, _, p)| p.0.take()).collect();
-    let items: Vec<(&String, &Vec<u8>)> = items.iter().map(|(k, j, _)| (k, j)).collect();
-    // The table: the most used strings first (the shortest numbers), then by their bytes.
-    let mut counts: HashMap<&str, u64> = HashMap::new();
-    for (k, _) in &items {
-        *counts.entry(k.as_str()).or_default() += 1;
-    }
-    for t in trees.iter().flatten() {
-        for (x, n) in t.strings.iter().zip(&t.counts) {
-            *counts.entry(x.as_str()).or_default() += n;
-        }
-    }
-    let mut table: Vec<(&str, u64)> = counts.into_iter().collect();
-    table.sort_unstable_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
-    let ids: HashMap<&str, u64> = table
-        .iter()
-        .enumerate()
-        .map(|(i, (s, _))| (*s, i as u64))
-        .collect();
-    let owned: Vec<String> = table.iter().map(|(s, _)| s.to_string()).collect();
-    let remaps: Vec<Option<Vec<u64>>> = trees
-        .iter()
-        .map(|t| {
-            t.as_ref()
-                .map(|t| t.strings.iter().map(|x| ids[x.as_str()]).collect())
-        })
-        .collect();
-    let key_ids: Vec<u64> = items.iter().map(|(k, _)| ids[k.as_str()]).collect();
-    drop(ids);
-    drop(table);
-    let jobs: Vec<(&Vec<u8>, Option<(Node, Vec<u64>)>)> = items
-        .iter()
-        .zip(trees.into_iter().zip(remaps))
-        .map(|((_, json), (tree, remap))| (*json, tree.zip(remap).map(|(t, r)| (t.root, r))))
-        .collect();
-    let payloads: Vec<(u8, Vec<u8>)> = par_map(jobs, |(json, tree)| {
-        if let Some((root, remap)) = tree {
-            let mut out = Vec::new();
-            encode_value(&root, &remap, &mut out);
-            let mut back = Vec::with_capacity(json.len());
-            let mut r = Reader { b: &out, at: 0 };
-            let ok = decode_value(&mut r, owned.as_slice(), &mut back).is_some()
-                && r.at == out.len()
-                && back == *json;
-            if ok {
-                return (1, out);
+/// The value there once more, which is at most `deep` arrays and objects deep, each string's number as `new` has it.
+fn renumber(
+    r: &mut Reader<'_>,
+    new: &mut impl FnMut(u64) -> Option<u64>,
+    deep: usize,
+    out: &mut Vec<u8>,
+) -> Option<()> {
+    let tag = r.byte()?;
+    out.push(tag);
+    let count = |r: &mut Reader<'_>, out: &mut Vec<u8>| {
+        let n = r.varint()?;
+        put_varint(out, n);
+        Some(n)
+    };
+    match tag {
+        NULL | FALSE | TRUE => {}
+        NAT => _ = count(r, out)?,
+        NUM | STR => put_varint(out, new(r.varint()?)?),
+        NATS => {
+            for _ in 0..count(r, out)? {
+                count(r, out)?;
             }
         }
-        (0, json.to_vec())
-    });
-    let mut out = Vec::with_capacity(payloads.iter().map(|(_, p)| p.len() + 8).sum::<usize>());
-    out.extend_from_slice(&MAGIC);
-    put_varint(&mut out, owned.len() as u64);
-    for s in &owned {
-        put_varint(&mut out, s.len() as u64);
-        out.extend_from_slice(s.as_bytes());
-    }
-    put_varint(&mut out, key_ids.len() as u64);
-    for (key, (mode, payload)) in key_ids.into_iter().zip(payloads) {
-        put_varint(&mut out, key);
-        out.push(mode);
-        put_varint(&mut out, payload.len() as u64);
-        out.extend_from_slice(&payload);
-    }
-    out
-}
-
-/// A section read: its bytes, its strings' and each `.ilean`'s place in them (opening one copies
-/// only the keys: a Mathlib package pack's section opens in milliseconds).
-pub struct Section {
-    bytes: Bytes,
-    /// Each string's offset and length in `bytes` (checked UTF-8).
-    spans: Vec<(usize, usize)>,
-    /// Key → (form, payload's range in `bytes`).
-    entries: BTreeMap<String, (u8, std::ops::Range<usize>)>,
-}
-
-/// A section's bytes: read into memory, or a range of the pack file's mapping ([`held_of`]).
-enum Bytes {
-    Owned(Vec<u8>),
-    Mapped(
-        std::sync::Arc<slean_olean::archive::ReadOnlyMap>,
-        std::ops::Range<usize>,
-    ),
-}
-
-impl std::ops::Deref for Bytes {
-    type Target = [u8];
-    fn deref(&self) -> &[u8] {
-        match self {
-            Bytes::Owned(b) => b,
-            Bytes::Mapped(m, r) => &m[r.clone()],
+        ARR => {
+            let deep = deep.checked_sub(1)?;
+            for _ in 0..count(r, out)? {
+                renumber(r, new, deep, out)?;
+            }
         }
+        RANGES => {
+            for _ in 0..count(r, out)? {
+                let flags = r.byte()?;
+                out.push(flags);
+                // (its first line and column, then how long it is, or its last line and column)
+                for _ in 0..if flags & ONE_LINE != 0 { 3 } else { 4 } {
+                    count(r, out)?;
+                }
+                if flags & (PARENT | SAME_PARENT) == PARENT {
+                    put_varint(out, new(r.varint()?)?);
+                }
+            }
+        }
+        OBJ => {
+            let deep = deep.checked_sub(1)?;
+            for _ in 0..count(r, out)? {
+                let key = r.byte()?;
+                out.push(key);
+                for _ in 0..if key == KEY { 1 } else { 2 } {
+                    put_varint(out, new(r.varint()?)?);
+                }
+                renumber(r, new, deep, out)?;
+            }
+        }
+        _ => return None,
+    }
+    Some(())
+}
+
+/// [`renumber`] of all of the tree `b`.
+fn renumbered(b: &[u8], mut new: impl FnMut(u64) -> Option<u64>) -> Option<Vec<u8>> {
+    let (mut r, mut out) = (Reader { b, at: 0 }, Vec::with_capacity(b.len()));
+    renumber(&mut r, &mut new, DEEPEST, &mut out)?;
+    (r.at == b.len()).then_some(out)
+}
+
+/// The `.ilean`s of a file's modules, one after the other, each string once.
+#[derive(Default)]
+pub(crate) struct Gathered {
+    /// The strings, each with its number in the order in which they came.
+    numbers: HashMap<String, u32>,
+    /// How often each is there.
+    counts: Vec<u64>,
+    /// Of each module its form and with that its bytes, by these numbers; nothing for one without an `.ilean`.
+    all: Vec<Vec<u8>>,
+}
+
+impl Gathered {
+    /// Adds a module's, `json` as `lean` wrote it.
+    pub fn add(&mut self, json: &[u8]) {
+        let its = encoded(json);
+        let its = self.one(its.form, &its.bytes, &its.strings.as_slice());
+        self.all.push(its.expect("written here"));
+    }
+
+    /// Adds those of the modules in `pack`, none for one that has none.
+    pub fn add_all_of(&mut self, pack: &Pack) -> Result<(), crate::raw::Error> {
+        for m in 0..pack.modules()?.len() {
+            let form = pack.form();
+            let its = match form.has_ilean(m) {
+                true => {
+                    let its = form
+                        .ilean(m)
+                        .and_then(|(as_what, its)| self.one(as_what, its, &form));
+                    its.ok_or(crate::raw::Error::Truncated("ileans"))?
+                }
+                false => Vec::new(),
+            };
+            self.all.push(its);
+        }
+        Ok(())
+    }
+
+    /// The `.ilean` `b` in the form `form`, whose strings are `strings`, by the numbers here.
+    fn one<'a>(&mut self, form: u8, b: &[u8], strings: &impl Strings<'a>) -> Option<Vec<u8>> {
+        let its = match form {
+            0 => b.to_vec(),
+            1 => {
+                // (its own numbers, as far as they were met)
+                let mut known: HashMap<u64, u32> = HashMap::new();
+                renumbered(b, |i| {
+                    let n = match known.get(&i) {
+                        Some(n) => *n,
+                        None => {
+                            let s = strings.at(usize::try_from(i).ok()?)?;
+                            let n = match self.numbers.get(s) {
+                                Some(n) => *n,
+                                None => {
+                                    let n = u32::try_from(self.counts.len()).ok()?;
+                                    self.numbers.insert(s.to_string(), n);
+                                    self.counts.push(0);
+                                    n
+                                }
+                            };
+                            known.insert(i, n);
+                            n
+                        }
+                    };
+                    self.counts[n as usize] += 1;
+                    Some(n.into())
+                })?
+            }
+            _ => return None,
+        };
+        Some([&[form], &its[..]].concat())
+    }
+
+    /// The file's rows: of each module its `.ilean`, none at all where no module has one, and their strings.
+    pub fn finished(self) -> (Vec<Vec<u8>>, Vec<Vec<u8>>) {
+        if self.all.iter().all(Vec::is_empty) {
+            return Default::default();
+        }
+        // order: the most used first, which get the shortest numbers, then by their bytes; no two are the same
+        let mut strings: Vec<(String, u32)> = self.numbers.into_iter().collect();
+        strings.sort_unstable_by(|a, b| {
+            let used = |n: u32| self.counts[n as usize];
+            used(b.1).cmp(&used(a.1)).then_with(|| a.0.cmp(&b.0))
+        });
+        let mut new = vec![0; strings.len()];
+        for (at, (_, n)) in (0u64..).zip(&strings) {
+            new[*n as usize] = at;
+        }
+        let all = slean_base::desks::each(self.all.len(), |m| match self.all[m].split_first() {
+            Some((1, its)) => {
+                let its = renumbered(its, |n| Some(new[n as usize]));
+                [&[1], &its.expect("written here")[..]].concat()
+            }
+            _ => self.all[m].clone(),
+        });
+        (
+            all,
+            strings.into_iter().map(|(s, _)| s.into_bytes()).collect(),
+        )
     }
 }
 
-/// The section bytes `b` read (none: not a section of this layout, or cut short).
-pub fn open(b: &[u8]) -> Option<Section> {
-    open_owned(b.to_vec())
+/// The bytes of the `.ilean` that `its` is in the form `form`, as `lean` wrote them.
+fn text<'a>(form: u8, its: &[u8], strings: &impl Strings<'a>) -> Option<Vec<u8>> {
+    match form {
+        0 => Some(its.to_vec()),
+        1 => {
+            let mut out = Vec::with_capacity(its.len() * 4);
+            let mut r = Reader { b: its, at: 0 };
+            decode_value(&mut r, strings, DEEPEST, &mut out)?;
+            (r.at == its.len()).then_some(out)
+        }
+        _ => None,
+    }
 }
 
-/// [`open`], the bytes kept.
-pub fn open_owned(bytes: Vec<u8>) -> Option<Section> {
-    open_bytes(Bytes::Owned(bytes))
-}
-
-/// [`open`] of the bytes `range` of the mapping `map`, kept mapped.
-fn open_mapped(
-    map: std::sync::Arc<slean_olean::archive::ReadOnlyMap>,
-    range: std::ops::Range<usize>,
-) -> Option<Section> {
-    open_bytes(Bytes::Mapped(map, range))
-}
-
-fn open_bytes(bytes: Bytes) -> Option<Section> {
-    let mut r = Reader { b: &bytes, at: 0 };
-    if r.take(8)? != MAGIC {
+/// Its tree; none where it's kept as its bytes.
+fn tree<'a>(form: u8, its: &'a [u8], strings: &impl Strings<'a>) -> Option<Tree<'a>> {
+    if form != 1 {
         return None;
     }
-    let n = r.varint()?;
-    let mut spans = Vec::with_capacity(usize::try_from(n.min(1 << 24)).ok()?);
-    for _ in 0..n {
-        let len = usize::try_from(r.varint()?).ok()?;
-        let at = r.at;
-        std::str::from_utf8(r.take(len)?).ok()?;
-        spans.push((at, len));
-    }
-    let mut entries = BTreeMap::new();
-    for _ in 0..r.varint()? {
-        let i = usize::try_from(r.varint()?).ok()?;
-        let key = Spans {
-            bytes: &bytes,
-            spans: &spans,
-        }
-        .at(i)?
-        .to_owned();
-        let mode = r.byte()?;
-        let len = usize::try_from(r.varint()?).ok()?;
-        let at = r.at;
-        r.take(len)?;
-        entries.insert(key, (mode, at..at + len));
-    }
-    let complete = r.at == bytes.len();
-    complete.then_some(Section {
-        bytes,
-        spans,
-        entries,
-    })
+    let mut r = Reader { b: its, at: 0 };
+    let t = tree_value(&mut r, strings, DEEPEST)?;
+    (r.at == its.len()).then_some(t)
 }
 
-impl Section {
-    /// Whether the section's bytes are the pack file's mapping ([`held_of`]).
-    #[cfg(test)]
-    fn mapped(&self) -> bool {
-        matches!(self.bytes, Bytes::Mapped(..))
-    }
-
-    /// The keys of the `.ilean` files the section holds, in order.
-    pub fn keys(&self) -> impl Iterator<Item = &str> {
-        self.entries.keys().map(String::as_str)
-    }
-
-    /// Whether the section holds an `.ilean` at `key`.
-    pub fn contains(&self, key: &str) -> bool {
-        self.entries.contains_key(key)
-    }
-
-    /// The bytes of the `.ilean` at `key`, as `lean` wrote them.
-    pub fn get(&self, key: &str) -> Option<Vec<u8>> {
-        let (mode, range) = self.entries.get(key)?;
-        let payload = self.bytes.get(range.clone())?;
-        match mode {
-            0 => Some(payload.to_vec()),
-            1 => {
-                let mut out = Vec::with_capacity(payload.len() * 4);
-                let mut r = Reader { b: payload, at: 0 };
-                let strings = Spans {
-                    bytes: &self.bytes[..],
-                    spans: &self.spans,
-                };
-                decode_value(&mut r, &strings, &mut out)?;
-                (r.at == payload.len()).then_some(out)
-            }
-            _ => None,
-        }
-    }
-}
-
-impl Section {
-    /// The tree of the `.ilean` at `key` (none for one kept as its bytes: [`Section::get`]).
-    pub fn tree(&self, key: &str) -> Option<Tree<'_>> {
-        let (mode, range) = self.entries.get(key)?;
-        if *mode != 1 {
-            return None;
-        }
-        let mut r = Reader {
-            b: self.bytes.get(range.clone())?,
-            at: 0,
-        };
-        let strings = Spans {
-            bytes: &self.bytes[..],
-            spans: &self.spans,
-        };
-        let t = tree_value(&mut r, &strings)?;
-        (r.at == range.len()).then_some(t)
-    }
-}
-
-/// `f` of the tree of the `.ilean` text `json` (a file of its own), parsed by [`prepare`]'s parser
+/// `f` of the tree of the `.ilean` text `json` (a file of its own), parsed by [`parsed`]'s parser
 /// for a reader that builds its own objects from it ([`Tree`]); none when it is not JSON.
 pub fn with_text_tree<R>(json: &[u8], f: impl FnOnce(Tree<'_>) -> R) -> Option<R> {
-    let parsed = prepare(json).0?;
+    let parsed = parsed(json)?;
     fn tree<'a>(n: &Node, strings: &'a [String]) -> Option<Tree<'a>> {
         let s = |i: &u32| strings.get(*i as usize).map(String::as_str);
         Some(match n {
@@ -889,7 +853,7 @@ pub fn with_text_tree<R>(json: &[u8], f: impl FnOnce(Tree<'_>) -> R) -> Option<R
             Node::Nat(n) => Tree::Nat(*n),
             Node::Num(i) => Tree::Num(s(i)?),
             Node::Str(i) => Tree::Str(s(i)?),
-            // As the section keeps it: an array of naturals only, as its numbers.
+            // As a file keeps it: an array of naturals only, as its numbers.
             Node::Arr(items)
                 if !items.is_empty() && items.iter().all(|x| matches!(x, Node::Nat(_))) =>
             {
@@ -933,155 +897,129 @@ pub fn with_text_tree<R>(json: &[u8], f: impl FnOnce(Tree<'_>) -> R) -> Option<R
     tree(&parsed.root, &parsed.strings).map(f)
 }
 
-/// The bytes of the `.ilean` at `key` in the section bytes `b`.
-pub fn decode_one(b: &[u8], key: &str) -> Option<Vec<u8>> {
-    open(b)?.get(key)
+/// What a module's own file is given of its `.ilean`, `json` as `lean` wrote it.
+pub fn section(json: &[u8]) -> crate::write::Section {
+    crate::write::Section::Ilean(json.to_vec())
 }
 
-/// The `Ilean` section of `module`'s pack holding `json`, its own `.ilean` (under the module's name).
-pub fn module_section(module: &Name, json: &[u8]) -> crate::write::Section {
-    let mut one = BTreeMap::new();
-    one.insert(module.to_string(), json.to_vec());
-    crate::write::Section {
-        kind: crate::format::SectionKind::Ilean,
-        level: 0,
-        rows: 1,
-        bytes: encode(&one),
+// ----- The `.ilean`s that a pack holds -----
+
+/// Those of a pack's modules, by the modules' rows.
+#[derive(Clone)]
+struct Ileans(Arc<Pack>);
+
+/// Whose `.ilean` is asked for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Whose {
+    /// That of the module whose own the pack is.
+    Own,
+    /// In a toolchain's library: that of the module with this path.
+    Library(String),
+    /// Of the package of this name, that of the module with this path below its build directory.
+    Package(String, String),
+}
+
+impl Ileans {
+    /// The module whose `.ilean` `whose` names, if the pack has it.
+    fn which(&self, whose: &Whose) -> Option<u32> {
+        let Ileans(pack) = self;
+        let row_of = |path: &str| {
+            let (module, _) = Part::split(path)?;
+            let name = slean_base::modname::of_path(Path::new(module))?;
+            crate::held::row_of(pack, &name).ok()?
+        };
+        let row = match whose {
+            Whose::Own => 0,
+            Whose::Library(path) => row_of(path)?,
+            Whose::Package(package, file) => {
+                let path = file.strip_prefix("lib/lean/")?.trim_start_matches('/');
+                let row = row_of(path)?;
+                let is_its = pack.package_of(row).is_ok_and(|its| its == package);
+                is_its.then_some(row)?
+            }
+        };
+        has(pack, row).then_some(row)
+    }
+
+    fn get(&self, row: u32) -> Option<Vec<u8>> {
+        let form = self.0.form();
+        let (as_what, its) = form.ilean(row)?;
+        text(as_what, its, &form)
+    }
+
+    fn with_tree<R>(&self, row: u32, f: impl FnOnce(Tree<'_>) -> R) -> Option<R> {
+        let form = self.0.form();
+        let (as_what, its) = form.ilean(row)?;
+        tree(as_what, its, &form).map(f)
+    }
+
+    /// The paths of those that a library has, or of the package `package` those that its modules have, below its build directory.
+    fn paths(&self, package: Option<&str>) -> Vec<PathBuf> {
+        let Ileans(pack) = self;
+        let names = crate::adapter::module_names(pack).unwrap_or_default();
+        let lib = Path::new(if package.is_some() { "lib/lean" } else { "" });
+        let is_its = |row: u32| {
+            let of = |package: &str| pack.package_of(row).is_ok_and(|its| its == package);
+            has(pack, row) && package.is_none_or(of)
+        };
+        let its = (0..).zip(&names).filter(|(row, _)| is_its(*row));
+        its.map(|(_, name)| slean_base::modname::path(lib, name, Part::Ilean))
+            .collect()
     }
 }
 
-/// spec 017 FR62, spec 035 FR8: the raw pack `raw` with `ileans` (each `.ilean`'s key and bytes) in
-/// its `Ilean` section, last (outside its content id) in place of any trailing sections it had: a
-/// toolchain's core pack holds its modules' `.ilean` files so, keyed by their paths under its
-/// `lib/lean` (`Init/Prelude.ilean`), with no file of their own.
-pub fn with_ileans(raw: &[u8], ileans: &BTreeMap<String, Vec<u8>>) -> Result<Vec<u8>, String> {
-    let section = encode(ileans);
-    let rows = open(&section).map_or(0, |s| s.keys().count() as u64);
-    crate::cdn::install::with_trailing(raw, &[(crate::format::SectionKind::Ilean, rows, &section)])
+/// Whether the pack `pack` has the `.ilean` of its module `row`.
+fn has(pack: &Pack, row: u32) -> bool {
+    pack.form().has_ilean(row)
 }
 
-// ----- The `.ilean` files of a build, by the pack holding them -----
-
-type HeldCell = Option<std::sync::Arc<Section>>;
-
-/// The `Ilean` sections read so far, by pack path, with the version of the file they were read from
-/// (read by a build's every job: Lake asks about each module's `.ilean` six times).
-static HELD: slean_base::sync::RwLock<Option<Sections>> = slean_base::sync::RwLock::new(None);
-
-/// See [`HELD`].
-#[derive(Default)]
-struct Sections {
-    by_path: HashMap<std::path::PathBuf, (Version, HeldCell)>,
-    /// The same by the file, while somebody has it: an install links one file into each of its packages.
-    by_file: HashMap<Version, std::sync::Weak<Section>>,
-}
-
-impl Sections {
-    /// The one of the pack at `pack`, whose file is `version` now, if it was read. None in it where that file has none.
-    fn of(&self, pack: &std::path::Path, version: Version) -> Option<HeldCell> {
-        let here = self.by_path.get(pack).filter(|(of, _)| *of == version);
-        let there = || Some(self.by_file.get(&version)?.upgrade());
-        here.map(|(_, cell)| cell.clone())
-            .or_else(|| there().filter(Option::is_some))
-    }
-
-    fn keep(&mut self, pack: &std::path::Path, version: Version, cell: &HeldCell) {
-        let before = self
-            .by_path
-            .insert(pack.to_path_buf(), (version, cell.clone()));
-        if let Some((before, _)) = before.filter(|(before, _)| *before != version) {
-            self.by_file.remove(&before);
-        }
-        if let Some(section) = cell {
-            self.by_file
-                .insert(version, std::sync::Arc::downgrade(section));
-        }
-    }
-}
-
-/// The section of the pack at `pack` is kept no longer ([`crate::install::let_go`]): a large one has the file mapped.
-pub(crate) fn let_go(pack: &std::path::Path) {
-    let mut held = HELD.write().unwrap_or_else(|e| e.into_inner());
-    if let Some(held) = held.as_mut()
-        && let Some((version, _)) = held.by_path.remove(pack)
-    {
-        held.by_file.remove(&version);
-    }
-}
-
-/// The least `Ilean` section kept mapped rather than read ([`held_of`]): a package pack's.
-const MAPPED_SECTION_MIN: usize = 32 << 20;
-
-fn held_of(pack: &std::path::Path) -> HeldCell {
-    let version = slean_olean::file::version(pack).ok()?;
-    let cached = || {
-        let held = HELD.read().unwrap_or_else(|e| e.into_inner());
-        held.as_ref()?.of(pack, version)
-    };
-    if let Some(c) = cached() {
-        return c;
-    }
-    let keep = |cell: &HeldCell| {
-        let mut held = HELD.write().unwrap_or_else(|e| e.into_inner());
-        held.get_or_insert_default().keep(pack, version, cell);
-    };
-    // One reader at a time: a build's jobs ask for a package pack's at once.
-    static LOADING: slean_base::sync::Mutex<()> = slean_base::sync::Mutex::new(());
-    let _one = LOADING.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(c) = cached() {
-        // (by another path, it may be: from now on by this one, too)
-        keep(&c);
-        return c;
-    }
-    // A package pack's section (Mathlib's: 450 MB) stays mapped; a module pack's, which a build may
-    // fill in place (`fill_slot`), is copied.
-    let slot = crate::lake_traces::map_slot(pack, crate::format::SectionKind::Ilean);
-    let section = slot.and_then(|(map, range)| match range.len() >= MAPPED_SECTION_MIN {
-        true => open_mapped(map, range),
-        false => open_owned(map[range].to_vec()),
-    });
-    let cell = section.map(std::sync::Arc::new);
-    keep(&cell);
-    cell
+/// The `.ilean`s in the pack at `pack`.
+fn held_of(pack: &Path) -> Option<Ileans> {
+    crate::install::open(pack).ok().map(Ileans)
 }
 
 fn is_ilean_path(rel: &str) -> bool {
     Part::Ilean.is(rel.as_ref())
 }
 
-/// Whether the `Ilean` section of the pack at `pack` is a core pack's ([`with_ileans`]): its keys
-/// are paths of `.ilean` files, where a module pack's is its module's name.
-fn holds_paths(pack: &std::path::Path) -> bool {
-    held_of(pack).is_some_and(|s| s.keys().next().is_some_and(is_ilean_path))
-}
-
-/// The toolchain's core pack holding the `.ilean` at `path` and its key there (spec 035 FR8):
-/// `lib/lean/core.slean` in a directory above it, keyed by `path` under that directory.
-fn core_place(path: &std::path::Path) -> Option<(std::path::PathBuf, String)> {
+/// The toolchain's core pack holding the `.ilean` at `path` and its path there (spec 035 FR8):
+/// `lib/lean/core.slean` in a directory above it, by `path` under that directory.
+fn core_place(path: &Path) -> Option<(PathBuf, Whose)> {
     for dir in path.ancestors().skip(1) {
         let core = dir.join(crate::install::CORE);
-        if std::fs::metadata(&core).is_ok_and(|m| m.is_file()) && holds_paths(&core) {
+        if std::fs::metadata(&core).is_ok_and(|m| m.is_file()) && is_a_library(&core) {
             let rel = path.strip_prefix(dir).ok()?;
-            let key = rel
-                .components()
-                .map(|c| c.as_os_str().to_string_lossy().into_owned())
-                .collect::<Vec<_>>()
-                .join("/");
-            return held_of(&core)
-                .is_some_and(|s| s.contains(&key))
-                .then_some((core, key));
+            let whose = Whose::Library(
+                rel.components()
+                    .map(|c| c.as_os_str().to_string_lossy().into_owned())
+                    .collect::<Vec<_>>()
+                    .join("/"),
+            );
+            return held_of(&core)?
+                .which(&whose)
+                .is_some()
+                .then_some((core, whose));
         }
     }
     None
 }
 
-/// The pack that would hold the `.ilean` at `path` and its key there (none: a module pack's own),
+/// Whether the pack at `pack` is a toolchain's library: it has the modules' `.ilean`s by their paths ([`with_ileans`]), where a module pack has
+/// one, its module's.
+fn is_a_library(pack: &Path) -> bool {
+    held_of(pack).is_some_and(|Ileans(pack)| {
+        let rows = pack.modules().map_or(0, |modules| modules.len());
+        pack.is() == crate::held::Is::Package && (0..rows).any(|row| has(&pack, row))
+    })
+}
+
+/// The pack that would hold the `.ilean` at `path` and whose it is there,
 /// where its module is one's (`crate::held::own_by`'s order): the module's own `.slean` beside it
 /// (`lean -o M.slean -i M.ilean`, whatever the build directory is called: Lean's library built from
 /// source has its own), else the toolchain's core pack above it when that holds it ([`core_place`]),
 /// else, in a package's build directory, the first package pack of [`crate::lake_traces::packs_of`]
 /// that exists.
-fn place(path: &std::path::Path) -> Option<(std::path::PathBuf, Option<String>)> {
+fn place(path: &Path) -> Option<(PathBuf, Whose)> {
     use crate::held::Own;
     use crate::lake_traces::Holder;
     if !is_ilean_path(path.to_str()?) {
@@ -1089,115 +1027,109 @@ fn place(path: &std::path::Path) -> Option<(std::path::PathBuf, Option<String>)>
     }
     // (Not observed: Lake's own look at the module's files is.)
     match crate::held::own_by(&Part::Olean.beside(path), &crate::held::Now) {
-        Own::Pack(own) => return Some((own, None)),
+        Own::Pack(own) => return Some((own, Whose::Own)),
         Own::Files | Own::Nothing | Own::Other(_) => return None,
         Own::Unsaid => {}
     }
-    if let Some((core, key)) = core_place(path) {
-        return Some((core, Some(key)));
+    if let Some(place) = core_place(path) {
+        return Some(place);
     }
     let (build, pkg, rel) = crate::lake_traces::split_if(path, is_ilean_path)?;
     let module = crate::lake_traces::module_of(&rel)?;
     crate::lake_traces::packs_of(&build, module)
         .into_iter()
         .find_map(|h| match h {
-            Holder::Package(pack) if std::fs::metadata(&pack).is_ok() => {
-                Some((pack, Some(format!("{pkg}/{rel}"))))
-            }
+            Holder::Package(pack) if std::fs::metadata(&pack).is_ok() => Some(pack),
             _ => None,
         })
+        .map(|pack| (pack, Whose::Package(pkg, rel)))
 }
 
 /// The bytes of the `.ilean` at `path` when a pack holds its module's (spec 031 FR118): as `lean`
 /// wrote them.
-pub fn get(path: &std::path::Path) -> Option<Vec<u8>> {
-    let (pack, key) = place(path)?;
-    let section = held_of(&pack)?;
-    match key {
-        Some(k) => section.get(&k),
-        None => {
-            let first = section.keys().next()?.to_owned();
-            section.get(&first)
-        }
-    }
+pub fn get(path: &Path) -> Option<Vec<u8>> {
+    let (pack, whose) = place(path)?;
+    let held = held_of(&pack)?;
+    held.get(held.which(&whose)?)
 }
 
 /// `f` of the tree of the `.ilean` at `path` when a pack holds its module's (spec 031 FR118), for a
 /// reader that builds its own objects from it ([`Tree`]); none when no pack holds it or it is kept
 /// as its bytes.
-pub fn with_tree<R>(path: &std::path::Path, f: impl FnOnce(Tree<'_>) -> R) -> Option<R> {
-    let (pack, key) = place(path)?;
-    let section = held_of(&pack)?;
-    let key = match key {
-        Some(k) => k,
-        None => section.keys().next()?.to_owned(),
-    };
-    section.tree(&key).map(f)
+pub fn with_tree<R>(path: &Path, f: impl FnOnce(Tree<'_>) -> R) -> Option<R> {
+    let (pack, whose) = place(path)?;
+    let held = held_of(&pack)?;
+    held.with_tree(held.which(&whose)?, f)
 }
 
 /// Whether a pack holds the `.ilean` at `path`.
-pub fn held(path: &std::path::Path) -> bool {
+pub fn held(path: &Path) -> bool {
     holder(path).is_some()
 }
 
 /// The pack holding the `.ilean` at `path`, when one does.
-pub fn holder(path: &std::path::Path) -> Option<std::path::PathBuf> {
-    let (pack, key) = place(path)?;
-    let section = held_of(&pack)?;
-    let has = match key {
-        Some(k) => section.contains(&k),
-        None => section.keys().next().is_some(),
-    };
-    has.then_some(pack)
+pub fn holder(path: &Path) -> Option<PathBuf> {
+    let (pack, whose) = place(path)?;
+    held_of(&pack)?.which(&whose)?;
+    Some(pack)
 }
 
 /// Whether the module's pack `pack` has its `.ilean`.
-pub fn is_in(pack: &crate::raw::Pack) -> bool {
-    let ilean = crate::format::SectionKind::Ilean;
-    pack.sections.iter().any(|s| s.kind == ilean && s.rows > 0)
+pub fn is_in(pack: &Pack) -> bool {
+    has(pack, 0)
 }
 
 /// The `.ilean` the module pack at `pack` holds (its own), as `lean` wrote it.
-pub fn of_module_pack(pack: &std::path::Path) -> Option<Vec<u8>> {
-    let section = held_of(pack)?;
-    let first = section.keys().next()?.to_owned();
-    section.get(&first)
+pub fn of_module_pack(pack: &Path) -> Option<Vec<u8>> {
+    let held = held_of(pack)?;
+    held.get(held.which(&Whose::Own)?)
+}
+
+/// Whether the pack `pack` has the `.ilean` of its module `row`.
+pub fn is_of_row(pack: &Pack, row: u32) -> bool {
+    has(pack, row)
+}
+
+/// The `.ilean` of the module `row` of the pack `pack`, as `lean` wrote it.
+pub fn of_row(pack: &Arc<Pack>, row: u32) -> Option<Vec<u8>> {
+    has(pack, row).then(|| Ileans(pack.clone()).get(row))?
 }
 
 /// The `.ilean` files that the pack at `p` holds, at the paths `lean` would have written them: a
-/// module pack's own, a toolchain core pack's (spec 035 FR8: each at its key under the pack's
+/// module pack's own, a toolchain core pack's (spec 035 FR8: each at its path under the pack's
 /// directory), and a package pack's of its package, of the modules that the pack is
 /// (`crate::held::own_by`; spec 031 FR118: the language server lists them).
-pub fn held_in(p: &std::path::Path) -> Vec<std::path::PathBuf> {
+pub fn held_in(p: &Path) -> Vec<PathBuf> {
     use crate::held::{Now, Own, own_by};
-    let says = |file: &std::path::Path| own_by(&Part::Olean.beside(file), &Now);
+    let says = |file: &Path| own_by(&Part::Olean.beside(file), &Now);
     if p.file_name().is_some_and(|n| n == crate::install::CORE)
-        && holds_paths(p)
-        && let (Some(section), Some(lib)) = (held_of(p), p.parent())
+        && is_a_library(p)
+        && let (Some(held), Some(lib)) = (held_of(p), p.parent())
     {
-        return section.keys().map(|k| lib.join(k)).collect();
+        return held.paths(None).iter().map(|path| lib.join(path)).collect();
     }
     if !is_a_package_s(p) {
         let is_the_module = matches!(says(p), Own::Pack(_));
-        let holds = is_the_module && held_of(p).is_some_and(|s| s.keys().next().is_some());
+        let holds = is_the_module && held_of(p).is_some_and(|h| h.which(&Whose::Own).is_some());
         return holds.then(|| Part::Ilean.beside(p)).into_iter().collect();
     }
     let Some((build, pkg, _)) = crate::lake_traces::split_if(&Part::Ilean.beside(p), is_ilean_path)
     else {
         return Vec::new();
     };
-    let Some(section) = held_of(p) else {
+    let Some(held) = held_of(p) else {
         return Vec::new();
     };
-    let prefix = format!("{pkg}/");
-    let own = section.keys().filter_map(|k| k.strip_prefix(&prefix));
-    let paths = own.map(|rel| build.join(rel));
+    let paths = held
+        .paths(Some(&pkg))
+        .into_iter()
+        .map(|rel| build.join(rel));
     // (a module that was built since has its `.ilean` elsewhere, or none)
     paths.filter(|path| says(path) == Own::Unsaid).collect()
 }
 
 /// Whether the pack at `p` is a package's, by its name.
-pub fn is_a_package_s(p: &std::path::Path) -> bool {
+pub fn is_a_package_s(p: &Path) -> bool {
     p.file_name()
         .is_some_and(|n| n == crate::cdn::install::PACK_FILE)
 }
@@ -1207,25 +1139,29 @@ mod tests {
     use super::*;
     use slean_base::name;
 
-    /// spec 017 FR62: every `.ilean` comes back from the section byte for byte: as a tree when its
-    /// JSON is Lean's (the references' keys split into their two strings, every string kept once
-    /// in the section), else as its bytes (a string escaped as Lean does not, bytes not JSON).
+    /// The rows that a file has of the modules' `.ilean`s `all`, and their strings.
+    fn rows(all: &[&[u8]]) -> (Vec<Vec<u8>>, Vec<String>) {
+        let mut its = Gathered::default();
+        all.iter().for_each(|json| its.add(json));
+        let (rows, strings) = its.finished();
+        let strings = strings.into_iter().map(|s| String::from_utf8(s).unwrap());
+        (rows, strings.collect())
+    }
+
     /// spec 017 FR62: a reference's usages are kept as ranges ([`RANGES`]): lines as differences
     /// (down as well as up), one-line ranges as lengths, others with their last line and column,
     /// a parent named once while the next ranges keep it, and ranges without one; each comes back
     /// byte for byte, as a tree too.
     #[test]
     fn ranges_keep_lines_lengths_and_parents() {
-        let json = br#"{"references":{"{\"c\":{\"m\":\"M\",\"n\":\"x\"}}":{"definition":[9,0,9,1],"usages":[[12,4,12,9,"M.f"],[12,20,12,21,"M.f"],[3,0,5,2,"M.f"],[40,1,40,2],[41,0,41,7,"M.g"],[41,8,41,9,"M.f"]]}}}"#.to_vec();
-        let mut one = BTreeMap::new();
-        one.insert("lib/lean/M.ilean".to_string(), json.clone());
-        let bytes = encode(&one);
-        let s = open(&bytes).unwrap();
-        assert_eq!(s.entries["lib/lean/M.ilean"].0, 1, "its tree");
-        assert_eq!(s.get("lib/lean/M.ilean").unwrap(), json);
-        let (_, range) = &s.entries["lib/lean/M.ilean"];
-        assert!(s.bytes[range.clone()].contains(&RANGES));
-        let usages = match s.tree("lib/lean/M.ilean").unwrap() {
+        let json = br#"{"references":{"{\"c\":{\"m\":\"M\",\"n\":\"x\"}}":{"definition":[9,0,9,1],"usages":[[12,4,12,9,"M.f"],[12,20,12,21,"M.f"],[3,0,5,2,"M.f"],[40,1,40,2],[41,0,41,7,"M.g"],[41,8,41,9,"M.f"]]}}}"#;
+        let (rows, strings) = rows(&[json]);
+        let strings = strings.as_slice();
+        let (form, its) = rows[0].split_first().unwrap();
+        assert_eq!(*form, 1, "its tree");
+        assert_eq!(text(*form, its, &strings).unwrap(), json);
+        assert!(its.contains(&RANGES));
+        let usages = match tree(*form, its, &strings).unwrap() {
             Tree::Obj(f) => match &f[0].1 {
                 Tree::Obj(refs) => match &refs[0].1 {
                     Tree::Obj(info) => match &info[1].1 {
@@ -1241,51 +1177,55 @@ mod tests {
         assert_eq!(usages, 6);
     }
 
+    /// spec 017 FR62: every `.ilean` comes back byte for byte: as a tree when its
+    /// JSON is Lean's (the references' keys split into their two strings, every string kept once
+    /// in the file, the most used first), else as its bytes (a string escaped as Lean does not, bytes not JSON).
     #[test]
     fn ileans_come_back_byte_for_byte() {
-        let a = r#"{"decls":{"Lib.A.f":[1,4,1,5,1,0,1,25]},"directImports":[["Init",false,false,true]],"module":"Lib.A","references":{"{\"c\":{\"m\":\"Init.Prelude\",\"n\":\"Nat\"}}":{"definition":null,"usages":[[1,8,1,11],[2,3,2,6,"Lib.A.f"]]},"{\"f\":{\"i\":\"_uniq.12\",\"m\":\"Lib.A\"}}":{"definition":[3,1,3,2],"usages":[]},"{\"c\":{\"m\":\"Lib.A\",\"n\":\"we \\\"quote\\\"\"}}":{"definition":null,"usages":[[4,0,4,1]]}},"version":5}"#.as_bytes().to_vec();
-        let b = r#"{"module":"Lib.B","uni":"λ x, ∀ é ✓","esc":"a\nb\rc\u0001d\\e\"f","num":-1.5e3,"nums":[0,1,128,16384],"empty":[],"obj":{},"t":true,"f":false,"n":null}"#.as_bytes().to_vec();
-        let odd = b"{\"tab\":\"\\t\"}".to_vec();
-        let junk = b"not json".to_vec();
-        let mut ileans = BTreeMap::new();
-        ileans.insert("lib/lean/Lib/A.ilean".to_string(), a.clone());
-        ileans.insert("lib/lean/Lib/B.ilean".to_string(), b.clone());
-        ileans.insert("lib/lean/Odd.ilean".to_string(), odd.clone());
-        ileans.insert("lib/lean/Junk.ilean".to_string(), junk.clone());
-        let bytes = encode(&ileans);
-        let s = open(&bytes).unwrap();
-        assert_eq!(
-            s.keys().collect::<Vec<_>>(),
-            [
-                "lib/lean/Junk.ilean",
-                "lib/lean/Lib/A.ilean",
-                "lib/lean/Lib/B.ilean",
-                "lib/lean/Odd.ilean"
-            ]
-        );
-        for (k, json) in &ileans {
-            assert_eq!(&s.get(k).unwrap(), json, "{k}");
+        let a = r#"{"decls":{"Lib.A.f":[1,4,1,5,1,0,1,25]},"directImports":[["Init",false,false,true]],"module":"Lib.A","references":{"{\"c\":{\"m\":\"Init.Prelude\",\"n\":\"Nat\"}}":{"definition":null,"usages":[[1,8,1,11],[2,3,2,6,"Lib.A.f"]]},"{\"f\":{\"i\":\"_uniq.12\",\"m\":\"Lib.A\"}}":{"definition":[3,1,3,2],"usages":[]},"{\"c\":{\"m\":\"Lib.A\",\"n\":\"we \\\"quote\\\"\"}}":{"definition":null,"usages":[[4,0,4,1]]}},"version":5}"#.as_bytes();
+        let b = r#"{"module":"Lib.B","uni":"λ x, ∀ é ✓","esc":"a\nb\rc\u0001d\\e\"f","num":-1.5e3,"nums":[0,1,128,16384],"empty":[],"obj":{},"t":true,"f":false,"n":null}"#.as_bytes();
+        let odd = b"{\"tab\":\"\\t\"}";
+        let ileans = [&b"not json"[..], a, b, odd];
+        let (rows, strings) = rows(&ileans);
+        // (two of them as their trees)
+        assert_eq!(rows.iter().map(|r| r[0]).collect::<Vec<_>>(), [0, 1, 1, 0]);
+        for (row, json) in rows.iter().zip(ileans) {
+            assert_eq!(text(row[0], &row[1..], &strings.as_slice()).unwrap(), json);
         }
-        assert_eq!(s.entries["lib/lean/Lib/A.ilean"].0, 1, "its tree");
-        assert_eq!(s.entries["lib/lean/Lib/B.ilean"].0, 1, "its tree");
-        assert_eq!(s.entries["lib/lean/Odd.ilean"].0, 0, "its bytes (`\\t`)");
-        assert_eq!(s.entries["lib/lean/Junk.ilean"].0, 0, "its bytes");
-        let strings = Spans {
-            bytes: &s.bytes,
-            spans: &s.spans,
-        };
-        let strings: Vec<&str> = (0..s.spans.len()).filter_map(|i| strings.at(i)).collect();
+        let of = |s: &str| strings.iter().filter(|x| *x == s).count();
+        assert_eq!(
+            [
+                of("Init.Prelude"),
+                of("_uniq.12"),
+                of("Lib.A"),
+                of("module")
+            ],
+            [1; 4]
+        );
+        let whole = |x: &String| x.contains("\"c\"") || x.contains("\"f\"");
         assert!(
-            strings.contains(&"Init.Prelude")
-                && strings.contains(&"_uniq.12")
-                && !strings
-                    .iter()
-                    .any(|x| x.contains("\"c\"") || x.contains("\"f\"")),
+            !strings.iter().any(whole),
             "the references' keys split: {strings:?}"
         );
-        assert_eq!(decode_one(&bytes, "lib/lean/Lib/A.ilean").unwrap(), a);
-        assert!(decode_one(&bytes, "missing").is_none());
-        assert!(open(&bytes[..bytes.len() - 1]).is_none(), "cut short");
+        // (three of them are there three times, and none more often)
+        assert_eq!(strings[..3], ["Lib.A", "definition", "usages"]);
+        let its = &rows[1][1..];
+        assert!(
+            text(1, &its[..its.len() - 1], &strings.as_slice()).is_none(),
+            "cut short"
+        );
+        assert!(
+            text(1, its, &&strings[..3]).is_none(),
+            "a string that there isn't"
+        );
+        // As a library has them: each module's by the strings of all of them, of its own file's rows.
+        let mut all = Gathered::default();
+        for json in ileans {
+            let module = crate::adapter::empty_module(&name!("M").into(), vec![section(json)]);
+            all.add_all_of(&Pack::of_bytes(module).unwrap()).unwrap();
+        }
+        let strings: Vec<Vec<u8>> = strings.into_iter().map(String::into_bytes).collect();
+        assert_eq!(all.finished(), (rows, strings));
     }
 
     /// spec 011 FR33: a module's `.ilean` is what its pack holds now, whose length and modification time are those of
@@ -1297,11 +1237,8 @@ mod tests {
         let lib = d.join("dep/.lake/build/lib/lean");
         std::fs::create_dir_all(&lib).unwrap();
         let pack = |json: &[u8]| {
-            let sections = [
-                module_section(&name!("A").into(), json),
-                crate::lake_traces::slot_section(),
-            ];
-            crate::write::to_bytes(crate::format::Profile::Module, "t", &sections).0
+            let ilean = section(json);
+            crate::adapter::empty_module(&name!("A").into(), vec![ilean])
         };
         let (first, second) = (br#"{"module":"One"}"#, br#"{"module":"Two"}"#);
         let own = lib.join("A.slean");
@@ -1318,44 +1255,37 @@ mod tests {
     /// holds at the paths `lean` would have written them.
     #[test]
     fn ileans_are_read_from_the_pack_holding_their_module() {
-        use crate::format::SectionKind;
         let d = std::env::temp_dir().join(format!("slean-pack-ileans-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         let lib = d.join("ws/.lake/packages/dep/.lake/build/lib/lean");
         std::fs::create_dir_all(lib.join("A")).unwrap();
-        let str_section = || crate::write::Section {
-            kind: SectionKind::Str,
-            level: 0,
-            rows: 1,
-            bytes: vec![7u8; 10],
-        };
-        // A package pack with its slots, its `Ilean` one filled as a CDN install fills it.
-        let bare = crate::write::to_bytes(crate::format::Profile::Package, "t", &[str_section()]).0;
+        // What the CDN publishes of two packages.
         let package = lib.join(crate::cdn::install::PACK_FILE);
-        crate::lake_traces::write_with_slots(&bare, &package).unwrap();
         let (b, c) = (
             br#"{"module":"A.B"}"#.to_vec(),
             br#"{"module":"A.C"}"#.to_vec(),
         );
-        let mut all = BTreeMap::new();
-        all.insert("dep/lib/lean/A/B.ilean".to_string(), b.clone());
-        all.insert("dep/lib/lean/A/C.ilean".to_string(), c.clone());
-        all.insert("other/lib/lean/X.ilean".to_string(), b"{}".to_vec());
-        crate::lake_traces::fill_slot(&package, SectionKind::Ilean, &encode(&all), 3).unwrap();
+        let modules = [
+            ("dep", name!("A.B")),
+            ("dep", name!("A.C")),
+            ("other", name!("X")),
+        ];
+        let packs = modules.map(|(of, module)| {
+            let pack = crate::adapter::empty_module(&module.into(), Vec::new());
+            (of, Pack::of_bytes(pack).unwrap())
+        });
+        let ileans = [
+            ("dep/lib/lean/A/B.ilean".to_string(), b.clone()),
+            ("dep/lib/lean/A/C.ilean".to_string(), c.clone()),
+            ("other/lib/lean/X.ilean".to_string(), b"{}".to_vec()),
+        ];
+        std::fs::write(&package, crate::cdn::object::make(packs, ileans).unwrap()).unwrap();
         assert_eq!(get(&lib.join("A/B.ilean")), Some(b.clone()));
         assert!(held(&lib.join("A/C.ilean")) && !held(&lib.join("A/D.ilean")));
         assert_eq!(holder(&lib.join("A/C.ilean")), Some(package.clone()));
         // Built here: its own `.slean` holds its `.ilean`.
-        let own = crate::write::to_bytes(
-            crate::format::Profile::Module,
-            "t",
-            &[
-                str_section(),
-                module_section(&name!("A.B").into(), br#"{"module":"A.B","own":true}"#),
-                crate::lake_traces::slot_section(),
-            ],
-        )
-        .0;
+        let own = section(br#"{"module":"A.B","own":true}"#);
+        let own = crate::adapter::empty_module(&name!("A.B").into(), vec![own]);
         std::fs::write(lib.join("A/B.slean"), own).unwrap();
         assert_eq!(
             get(&lib.join("A/B.ilean")).unwrap(),
@@ -1401,86 +1331,35 @@ mod tests {
         let _ = std::fs::remove_dir_all(d);
     }
 
-    /// spec 017 FR62: a package pack's large `Ilean` section is kept mapped from the pack file, not
-    /// read into the process's heap (Mathlib's, 450 MB, was held by every lake build), and its
-    /// `.ilean` files read from it as from a section read; a module pack's small one is read.
-    #[test]
-    fn a_large_ilean_section_is_kept_mapped() {
-        use crate::format::SectionKind;
-        let d = std::env::temp_dir().join(format!("slean-pack-mapped-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
-        let lib = d.join("ws/.lake/packages/dep/.lake/build/lib/lean");
-        std::fs::create_dir_all(lib.join("A")).unwrap();
-        let str_section = crate::write::Section {
-            kind: SectionKind::Str,
-            level: 0,
-            rows: 1,
-            bytes: vec![7u8; 10],
-        };
-        let bare = crate::write::to_bytes(crate::format::Profile::Package, "t", &[str_section]).0;
-        let package = lib.join(crate::cdn::install::PACK_FILE);
-        crate::lake_traces::write_with_slots(&bare, &package).unwrap();
-        let big = format!(
-            r#"{{"module":"A.B","pad":"{}"}}"#,
-            "x".repeat(MAPPED_SECTION_MIN)
-        );
-        let mut all = BTreeMap::new();
-        all.insert(
-            "dep/lib/lean/A/B.ilean".to_string(),
-            big.clone().into_bytes(),
-        );
-        crate::lake_traces::fill_slot(&package, SectionKind::Ilean, &encode(&all), 1).unwrap();
-        let section = held_of(&package).expect("the package pack's section");
-        assert!(
-            section.mapped(),
-            "a section of {} bytes is mapped",
-            big.len()
-        );
-        assert_eq!(get(&lib.join("A/B.ilean")), Some(big.into_bytes()));
-        // (spec 017 FR77: who takes the pack away has it kept no longer)
-        crate::install::let_go(&package);
-        assert_eq!(std::sync::Arc::strong_count(&section), 1);
-        let _ = std::fs::remove_dir_all(d);
-    }
-
-    /// spec 017 FR62, spec 031 FR118, spec 035 FR8: a toolchain's core pack holds its modules'
-    /// `.ilean` files in its `Ilean` section, keyed by their paths under its `lib/lean`, with no
-    /// file of their own: each is read at the path `lean` would have written it (a module of the
+    /// spec 017 FR62, spec 031 FR118, spec 035 FR8: a toolchain's library holds its modules'
+    /// `.ilean` files, with no file of their own: each is read at the path `lean` would have written it (a module of the
     /// top level's and a nested one's), the pack lists them, and a path the
-    /// core does not hold is not held. A module pack named `core` is a module pack.
+    /// core does not hold is not held. A module's own file named `core` is a module's.
     #[test]
     fn a_toolchains_core_pack_holds_its_modules_ileans() {
-        use crate::format::SectionKind;
         let d = std::env::temp_dir().join(format!("slean-pack-core-ileans-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         let lib = d.join("tc/lib/lean");
         std::fs::create_dir_all(&lib).unwrap();
-        let str_section = || crate::write::Section {
-            kind: SectionKind::Str,
-            level: 0,
-            rows: 1,
-            bytes: vec![7u8; 10],
+        let modules = |ileans: [Option<Vec<u8>>; 2]| {
+            let modules = [name!("Init"), name!("Init.Prelude")]
+                .into_iter()
+                .zip(ileans);
+            let modules = modules.map(|(module, ilean)| crate::merge::Module {
+                pack: Pack::of_bytes(crate::adapter::empty_module(&module.into(), Vec::new()))
+                    .unwrap(),
+                package: None,
+                ilean,
+            });
+            crate::merge::of(modules).unwrap()
         };
-        let mut v = crate::tables::ValueTable::default();
-        v.intern(crate::format::value_kind::CTOR, 0, &[], &[])
-            .unwrap();
-        let values = crate::write::value_sections(&v).unwrap();
-        let bare = crate::write::to_bytes(crate::format::Profile::Package, "t", &values).0;
         let (init, prelude) = (
             br#"{"module":"Init"}"#.to_vec(),
             br#"{"module":"Init.Prelude"}"#.to_vec(),
         );
-        let mut ileans = BTreeMap::new();
-        ileans.insert("Init.ilean".to_string(), init.clone());
-        ileans.insert("Init/Prelude.ilean".to_string(), prelude.clone());
-        let core = with_ileans(&bare, &ileans).unwrap();
-        // The content id is the pack's without its `.ilean` files.
-        let (a, b) = (
-            crate::raw::Pack::of_bytes(bare.clone()).unwrap(),
-            crate::raw::Pack::of_bytes(core.clone()).unwrap(),
-        );
-        assert_eq!(a.content_id, b.content_id);
-        std::fs::write(lib.join(crate::install::CORE), &core).unwrap();
+        let core = modules([Some(init.clone()), Some(prelude.clone())]);
+        assert!(!is_in(&Pack::of_bytes(modules([None, None])).unwrap()));
+        std::fs::write(lib.join(crate::install::CORE), core).unwrap();
         assert_eq!(get(&lib.join("Init.ilean")), Some(init));
         assert_eq!(get(&lib.join("Init/Prelude.ilean")), Some(prelude));
         assert!(held(&lib.join("Init/Prelude.ilean")) && !held(&lib.join("Init/Core.ilean")));
@@ -1492,48 +1371,11 @@ mod tests {
             held_in(&lib.join(crate::install::CORE)),
             [lib.join("Init.ilean"), lib.join("Init/Prelude.ilean")]
         );
-        // spec 017 FR52: compact, as a release ships it, in a directory that can't be written: the same, from its raw copy.
-        let compact = crate::compact::encode(&b, 3).unwrap();
-        std::fs::remove_file(lib.join(crate::install::CORE)).unwrap();
-        std::fs::write(lib.join(crate::install::CORE), &compact).unwrap();
-        let closed = |yes: bool| {
-            let mut mode = std::fs::metadata(&lib).unwrap().permissions();
-            #[cfg(unix)]
-            std::os::unix::fs::PermissionsExt::set_mode(&mut mode, if yes { 0o555 } else { 0o755 });
-            #[cfg(not(unix))]
-            mode.set_readonly(yes);
-            std::fs::set_permissions(&lib, mode).unwrap();
-        };
-        closed(true);
-        let said = (
-            get(&lib.join("Init/Prelude.ilean")),
-            held_in(&lib.join(crate::install::CORE)),
-        );
-        // (root may write there, and unpacks it in place)
-        let left = std::fs::read(lib.join(crate::install::CORE)).unwrap();
-        closed(false);
-        assert_eq!(
-            said.0.as_deref(),
-            Some(&br#"{"module":"Init.Prelude"}"#[..])
-        );
-        assert_eq!(
-            said.1,
-            [lib.join("Init.ilean"), lib.join("Init/Prelude.ilean")]
-        );
-        assert!(left == compact || left == core);
         // A package's module named `core`: its pack is its own module's, never another's holder.
         let ws = d.join("ws/.lake/build/lib/lean");
         std::fs::create_dir_all(ws.join("A")).unwrap();
-        let module = crate::write::to_bytes(
-            crate::format::Profile::Module,
-            "t",
-            &[
-                str_section(),
-                module_section(&name!("core").into(), br#"{"module":"core"}"#),
-                crate::lake_traces::slot_section(),
-            ],
-        )
-        .0;
+        let module = section(br#"{"module":"core"}"#);
+        let module = crate::adapter::empty_module(&name!("core").into(), vec![module]);
         std::fs::write(ws.join(crate::install::CORE), module).unwrap();
         assert!(!held(&ws.join("A/B.ilean")));
         assert_eq!(

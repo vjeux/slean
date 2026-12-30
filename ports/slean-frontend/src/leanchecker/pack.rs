@@ -100,16 +100,17 @@ impl Package {
     /// The number of the pack's expression rows: at most this many expressions are decoded from
     /// it.
     pub(super) fn exprs(&self) -> u32 {
-        self.pack
-            .section(slean_pack::format::SectionKind::Expr)
-            .map_or(0, |(_, n)| u32::try_from(n).unwrap_or(u32::MAX))
+        TermTables::of(&self.pack).map_or(0, |tables| tables.n_exprs)
     }
 
-    /// spec 017 FR74, spec 014 FR90: refuses a pack whose contents are not those its content id names, reading all of it, and one whose indexes find something else than it has.
+    /// spec 017 FR74: refuses a pack whose contents are not those its content id names, reading all of it; and one whose index has a function twice (spec 014 FR90).
     pub(super) fn is_what_it_says(&self) -> Result<(), String> {
         let said = match self.pack.is_what_it_says() {
-            true => slean_pack::index::agree(&self.pack),
-            false => Err(slean_pack::raw::Error::Altered),
+            true => self
+                .pack
+                .has_each_function_once()
+                .map_err(|e| e.to_string()),
+            false => Err("its contents are not those that its content id names".into()),
         };
         said.map_err(|what| format!("failed to read '{}': {what}", self.path.display()))
     }
@@ -168,10 +169,18 @@ impl Package {
     /// spec 014 FR90: refuses a module whose parts say two things of it ([`slean_olean::agree`]): a part that
     /// shows less has the imports of the last (a pack holds equal values once), and each of its constants is one of
     /// the last part, as that shows it, or the code of one, which v4.33's own library has so; and the module's code
-    /// holds none.
+    /// holds none. So does one whose pack finds something else by the names of what it has.
     pub(super) fn agrees(&self, row: u32) -> Result<(), String> {
         use slean_olean::agree::{code_of, shown};
         let e = |x: &dyn std::fmt::Display| self.err(x);
+        let parts: Vec<_> = self.parts_of[row as usize]
+            .iter()
+            .map(|p| &self.parts[*p])
+            .collect();
+        for p in &parts {
+            slean_pack::adapter::is_module_data(&self.pack, p).map_err(|x| e(&x))?;
+        }
+        self.pack.agrees_by_names(row, &parts).map_err(|x| e(&x))?;
         let Some(last) = self.last[row as usize] else {
             return Ok(());
         };
@@ -204,7 +213,7 @@ impl Package {
                 if !whole.as_ref().is_some_and(|whole| shown(&part, whole)) {
                     let tt = TermTables::of(&self.pack).map_err(|x| e(&x))?;
                     // `f._unsafe_rec`'s `f`
-                    let source = match tt.name(part.name().0).map_err(|x| e(&x))?.view() {
+                    let source = match tt.name(part.name().0).map_err(|x| e(&x))? {
                         NameView::Str(f, s) if tt.str(s.0).map_err(|x| e(&x))? == "_unsafe_rec" => {
                             of(f.0)?
                         }

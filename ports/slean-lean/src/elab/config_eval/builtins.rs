@@ -4,9 +4,9 @@
 #![forbid(unsafe_code)]
 
 use crate::elab::macro_rules::decl_and_ns as decl_ns;
+use crate::elab::port_util::unsupported;
 use crate::elab::quot::{arg, is_none, is_of_kind, matches_null, name};
 use crate::elab::quotation::match_syntax::term_kind as tk_;
-use crate::elab::quotation::precheck::unsupported;
 use crate::elab::syntax::cmd_k as ck;
 use lean_obj::{Obj, Value};
 use lean_types::init::prelude::{Name, Syntax};

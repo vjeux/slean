@@ -200,7 +200,7 @@ vars! {
     SLEAN_INTERNAL_RUNS, Process, "`<process>:<descriptor>[:<entry>]`: the shared memory in which Lake keeps what its modules' runs changed outside, for a worker and a module's `lean` to note it there (spec 044 FR41).";
     SLEAN_INTERNAL_C_IN_SLEAN, Run, "Set by Lake for a module's `lean -o M.slean -c M.c`: the C goes into the `.slean`, and no `.c` file is written until a target asks for one (spec 017 FR69).";
     SLEAN_INTERNAL_MADE_AT, Run, "Set by Lake for a module's `lean -o M.slean`: the name beside it under which the file is written, for Lake to put it in place once it has the module's trace (spec 017 FR88).";
-    SLEAN_INTERNAL_IMPORTED, Run, "Set by Lake for a module's `lean` that is a process of its own: the file in which it says, once its imports are there, what it holds and how many modules these are (spec 031 FR147).";
+    SLEAN_INTERNAL_IMPORTED, Process, "Set by Lake for a module's `lean` that is a process of its own: the file in which it says, once its imports are there, what it holds and how many modules these are (spec 031 FR147), and on macOS and Windows whether it has changed something outside (spec 044 FR41).";
     SLEAN_INTERNAL_LLVM_NATIVES_CHILD, Process, "Marks the child process of slean-compiler-ir's LLVM natives test.";
     SLEAN_INTERNAL_TEST_ALONE, Process, "Marks the process of its own in which a test runs that is about what a process shares: the panic hook, the waiting threads, the task manager (spec 003 FR9, spec 044 FR38, spec 010 FR107).";
     SLEAN_INTERNAL_NATIVE_OBJECT_CHILD, Process, "Marks the child process of slean-ir's test of the symbols of an opened object (spec 015 FR65).";
@@ -567,12 +567,8 @@ pub const TUNE_KEYS: &[Entry] = &[
 /// spec 007 FR6: the flags of `SLEAN_DEBUG`.
 pub const DEBUG_FLAGS: &[Entry] = &[
     e(
-        "terms-late",
-        "Constants' types and values are made when they're first read (spec 017 FR83) also where the file system doesn't tell of every change to a file: for tests, whose machines have such disks.",
-    ),
-    e(
         "terms-now",
-        "Constants' types and values are made at the import everywhere: what spec 017 FR83 is compared with.",
+        "Constants' types and values are made at the import, as on Macs, on Windows and in users' programs: what spec 017 FR83 is compared with.",
     ),
     e(
         "terms-together",
@@ -963,8 +959,10 @@ mod tests {
         ] {
             assert_eq!(ask(name, "/another"), None);
         }
-        let home = std::env::var("HOME").unwrap();
-        assert_eq!(ask("HOME", &home), None);
+        // (Windows has none by itself)
+        if let Ok(home) = std::env::var("HOME") {
+            assert_eq!(ask("HOME", &home), None);
+        }
     }
 
     /// spec 007 FR4: `SLEAN_LOG` names areas, each on stderr or into a file; `all` covers the

@@ -131,7 +131,6 @@ pub fn verso_doc_string_ext_lam_0(_env: &Obj, s: &Obj) -> Obj {
 fn module_doc_ext(
     name: Name,
     add_entry: Closure,
-    add_imported: Closure,
     to_array: Closure,
     export: Closure,
 ) -> Result<Obj, IoError> {
@@ -141,7 +140,7 @@ fn module_doc_ext(
     let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
         sh(name),
         sh(add_entry.into_obj()),
-        sh(add_imported.into_obj()),
+        sh(Closure::always(empty_persistent_array(), 1).into_obj()),
         sh(to_array.into_obj()),
         lean_types::Option::some(sh(export.into_obj())),
         AsyncMode::main_only(),
@@ -169,9 +168,8 @@ fn module_doc_export(es: Obj) -> Obj {
     ))
 }
 
-/// The module-docstring extensions' `addImportedFn := fun _ => {}` (`initFn._lam_2`, over the
-/// hoisted `0` of the empty array's size): the empty `PersistentArray` (`VersoModuleDocs` is one
-/// too).
+/// What the module-docstring extensions' `addImportedFn := fun _ => {}` gives: the empty `PersistentArray`
+/// (`VersoModuleDocs` is one too).
 fn empty_persistent_array() -> Obj {
     use slean_rt::containers::persistent_array::PersistentArrayExt as _;
     lean_types::lean::data::persistent_array::PersistentArray::<Obj>::empty().into_obj()
@@ -192,7 +190,6 @@ pub fn init_fn_module_doc_ext() -> Result<Obj, IoError> {
             name!("Lean.moduleDocExt"),
         ),
         persistent_array_push(),
-        module_doc_ext_add_imported(Obj::boxed(0)),
         module_doc_ext_to_array(),
         module_doc_ext_export(),
     )
@@ -205,15 +202,6 @@ pub fn init_fn_module_doc_ext() -> Result<Obj, IoError> {
 )]
 pub fn module_doc_ext_lam_1(_env: &Obj, _s: &Obj, es: Obj) -> Obj {
     module_doc_export(es)
-}
-
-/// `moduleDocExt`'s `addImportedFn` (`initFn._lam_2`).
-#[lean_obj::lean_export(
-    "_private.Lean.DocString.Extension.0.Lean.initFn._lam_2._@.Lean.DocString.Extension.1709132598._hygCtx._hyg.2",
-    boxed
-)]
-pub fn module_doc_ext_lam_2(_zero: Obj, _imported: &Obj) -> Obj {
-    empty_persistent_array()
 }
 
 /// `private builtin_initialize versoModuleDocExt : SimplePersistentEnvExtension
@@ -231,7 +219,6 @@ pub fn init_fn_verso_module_doc_ext() -> Result<Obj, IoError> {
             name!("Lean.versoModuleDocExt"),
         ),
         verso_module_docs_add(),
-        verso_module_doc_ext_add_imported(Obj::boxed(0)),
         verso_module_doc_ext_to_array(),
         verso_module_doc_ext_export(),
     )
@@ -254,15 +241,6 @@ pub fn verso_module_doc_ext_lam_1(_env: &Obj, _s: &Obj, es: Obj) -> Obj {
     module_doc_export(es)
 }
 
-/// `versoModuleDocExt`'s `addImportedFn` (`initFn._lam_2`).
-#[lean_obj::lean_export(
-    "_private.Lean.DocString.Extension.0.Lean.initFn._lam_2._@.Lean.DocString.Extension.1795461544._hygCtx._hyg.2",
-    boxed
-)]
-pub fn verso_module_doc_ext_lam_2(_zero: Obj, _imported: &Obj) -> Obj {
-    empty_persistent_array()
-}
-
 lean_obj::import! {
     pap fn doc_string_ext_export() -> Closure = "l___private_Lean_DocString_Extension_0__Lean_initFn___lam__0_00___x40_Lean_DocString_Extension_101684723____hygCtx___hyg_2____boxed" / 2;
     pap fn inherit_doc_string_ext_export() -> Closure = "l___private_Lean_DocString_Extension_0__Lean_initFn___lam__0_00___x40_Lean_DocString_Extension_2763720193____hygCtx___hyg_2____boxed" / 2;
@@ -270,9 +248,7 @@ lean_obj::import! {
     pap fn persistent_array_push() -> Closure = "l_Lean_PersistentArray_push___redArg" / 2;
     pap fn module_doc_ext_to_array() -> Closure = "l___private_Lean_DocString_Extension_0__Lean_initFn___lam__0_00___x40_Lean_DocString_Extension_1709132598____hygCtx___hyg_2_" / 1;
     pap fn module_doc_ext_export() -> Closure = "l___private_Lean_DocString_Extension_0__Lean_initFn___lam__1_00___x40_Lean_DocString_Extension_1709132598____hygCtx___hyg_2____boxed" / 3;
-    pap fn module_doc_ext_add_imported(zero: Obj) -> Closure = "l___private_Lean_DocString_Extension_0__Lean_initFn___lam__2_00___x40_Lean_DocString_Extension_1709132598____hygCtx___hyg_2____boxed" / 2;
     pap fn verso_module_docs_add() -> Closure = "l_Lean_VersoModuleDocs_add_x21" / 2;
     pap fn verso_module_doc_ext_to_array() -> Closure = "l___private_Lean_DocString_Extension_0__Lean_initFn___lam__0_00___x40_Lean_DocString_Extension_1795461544____hygCtx___hyg_2_" / 1;
     pap fn verso_module_doc_ext_export() -> Closure = "l___private_Lean_DocString_Extension_0__Lean_initFn___lam__1_00___x40_Lean_DocString_Extension_1795461544____hygCtx___hyg_2____boxed" / 3;
-    pap fn verso_module_doc_ext_add_imported(zero: Obj) -> Closure = "l___private_Lean_DocString_Extension_0__Lean_initFn___lam__2_00___x40_Lean_DocString_Extension_1795461544____hygCtx___hyg_2____boxed" / 2;
 }

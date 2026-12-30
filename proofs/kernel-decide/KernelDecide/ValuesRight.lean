@@ -24,8 +24,8 @@ theorem word_right {e : Tm} {w : Word} (cl : e.Closed) (h : WordFor E terms e w)
     · subst h; exact .refl _
     · subst h; exact .step (T.zero z) (.zero z) trivial trivial
   | con0 k c =>
-    obtain ⟨h, ls, t, he, ct⟩ := h
-    refine ⟨show T.Same e (terms k).1 by rw [h]; exact .refl _, ⟨ls, [], t, 0, 0, ct, rfl, ?_, fun p m => by simp at m⟩⟩
+    obtain ⟨h, ls, t, he, ct, ns⟩ := h
+    refine ⟨show T.Same e (terms k).1 by rw [h]; exact .refl _, ⟨ls, [], t, 0, 0, ct, rfl, ?_, fun p m => by simp at m, ns⟩⟩
     show (terms k).1 = _
     rw [h, he]; rfl
 
@@ -82,7 +82,7 @@ theorem step_vars {at_ at' : Look_} {ctx ctx' : List Frame} {S S' : Slots} (h : 
     cases h with
     | known => exact f
     | made => exact f
-    | term _ _ _ _ fields =>
+    | term _ _ _ _ _ fields =>
       have g := more fields f
       exact ⟨fun s x e => by rcases get_set e with ⟨_, e⟩ | e; cases e; exact g.1 s x e, g.2⟩
   cases h with
@@ -145,7 +145,7 @@ theorem mk_right (ops : OpsRight E P) (types : TypesRight E P) {w : Want} {p q :
     obtain ⟨D', σ', mv, hv⟩ := ih f hi trivial
     obtain ⟨_, us, args, eqs⟩ := vars_at hv
     rw [map_alike mv.alike hi, mv.alike s hw] at isC
-    obtain ⟨ls, ps, s', np, nf, ct, lp, eq, cp⟩ := isC
+    obtain ⟨ls, ps, s', np, nf, ct, lp, eq, cp, ns⟩ := isC
     -- what the instruction makes: the constructor with what the variables stand for
     let a : CTm := ⟨(Tm.const c ls).apps (ps ++ us.map (·.1)), closed_apps (f := .const c ls) trivial fun t m => by
       rcases List.mem_append.1 m with m | m
@@ -155,9 +155,9 @@ theorem mk_right (ops : OpsRight E P) (types : TypesRight E P) {w : Want} {p q :
       have g := mv.fine.ok.good s (Nat.lt_of_lt_of_le hw mv.slots)
       rw [eq] at g ⊢
       exact (Theory.Same.apps g (.refl _) (all_append_refl ps (Theory.all_same_symm eqs))).symm
-    obtain ⟨m1, got⟩ := mv.fine.next (P := P) (terms := terms) (fns := fns) (a := a) at_ins (.con args ⟨ls, ps, s', np, nf, ct, lp, rfl, cp⟩ (.refl _)) l
+    obtain ⟨m1, got⟩ := mv.fine.next (P := P) (terms := terms) (fns := fns) (a := a) at_ins (.con args ⟨ls, ps, s', np, nf, ct, lp, rfl, cp, ns⟩ (.refl _)) l
     have hi' : ∀ i ∈ its, i < q.S.length := fun i m => Nat.lt_of_lt_of_le (hi i m) mv.slots
-    have m2 := (mv.trans m1).fact (f := .con q.n c its) hi' ⟨a, got, _, ⟨ls, ps, s', np, nf, ct, lp, eq, cp⟩, k⟩ (Nat.lt_succ_self _)
+    have m2 := (mv.trans m1).fact (f := .con q.n c its) hi' ⟨a, got, _, ⟨ls, ps, s', np, nf, ct, lp, eq, cp, ns⟩, k⟩ (Nat.lt_succ_self _)
     exact ⟨D', _, m2.know (s := s) (fun i m => m.elim) ⟨a, got, k⟩ (fun y hy => by cases hy; exact Nat.lt_succ_self _), Nat.lt_succ_self _, a, got, k⟩
   | nil => intro D σ f _ _; exact ⟨D, σ, .refl f, .nil⟩
   | @cons s x ss xs p q r m ms ih1 ih2 =>
@@ -217,7 +217,7 @@ theorem mk_right (ops : OpsRight E P) (types : TypesRight E P) {w : Want} {p q :
     refine ⟨D, _, m1, Nat.lt_succ_self _, _, got, ?_⟩
     show T.Same e (D.look named (.term e env))
     rw [look_of_closed D named env cl]; exact .refl _
-  | @con c ls env t np nf ps fs xs p q ct lp lf m at_ins l ih =>
+  | @con c ls env t np nf ps fs xs p q ct ns lp lf m at_ins l ih =>
     intro D σ f hw hk
     have hw' := slots_of_args hw.2
     obtain ⟨D', σ', mv, hv⟩ := ih f (fun s m => hw' s (List.mem_append_right _ m)) trivial
@@ -227,7 +227,7 @@ theorem mk_right (ops : OpsRight E P) (types : TypesRight E P) {w : Want} {p q :
       rcases List.mem_append.1 m with m | m
       · exact cp t m
       · obtain ⟨u, _, rfl⟩ := List.mem_map.1 m; exact u.2⟩
-    obtain ⟨m1, got⟩ := mv.fine.next (P := P) (terms := terms) (fns := fns) (a := a) at_ins (.con args ⟨ls, _, t, np, nf, ct, by simpa using lp, rfl, cp⟩ (.refl _)) l
+    obtain ⟨m1, got⟩ := mv.fine.next (P := P) (terms := terms) (fns := fns) (a := a) at_ins (.con args ⟨ls, _, t, np, nf, ct, by simpa using lp, rfl, cp, ns⟩ (.refl _)) l
     refine ⟨D', _, mv.trans m1, Nat.lt_succ_self _, a, got, ?_⟩
     have hk' : T.ok (D'.all named (.term (.const c ls) env) ((ps ++ fs).map .arg)) := by rw [← all_alike mv.alike f.ok.first hw]; exact hk
     rw [const_args D' c ls env, List.map_append] at hk' ⊢
@@ -386,7 +386,7 @@ theorem mk_right (ops : OpsRight E P) (types : TypesRight E P) {w : Want} {p q :
     have er : T.Same r.1 (.proj s i (D'.all named at_ ctx)) := (Theory.Same.proj hk' eq.symm).symm
     have kr : T.ok r.1 := er.symm.good hk'
     obtain ⟨m1, got⟩ := mv.fine.next (P := P) (terms := terms) (fns := fns) (a := r) at_ins (.proj hu fun c fs t x ht con e get => by
-      obtain ⟨ls, ps, s', np, nf, ct, lp, he, cp⟩ := con
+      obtain ⟨ls, ps, s', np, nf, ct, lp, he, cp, _⟩ := con
       have hs := types c _ _ _ ct
       rw [ht] at hs; subst hs
       have e' : T.Same u.1 ((Tm.const c ls).apps (ps ++ fs.map (·.1))) := by rw [← he]; exact e

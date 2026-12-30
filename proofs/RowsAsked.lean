@@ -31,12 +31,13 @@ An id that one thread says and another reads brings with it what's behind it (`O
 | `Own.say` | `engines/slean-pack/src/asked.rs` `InStore::set` | `ef761c8c` |
 | `Own.read` for one question | `engines/slean-pack/src/asked.rs` `InOverlay::get` | `05e4b6c9` |
 | `Rows.earlier`: the order of the tables | `engines/slean-pack/src/asked.rs` `number` | `b7ea1896` |
-| `Rows.earlier`: a name's | `engines/slean-pack/src/terms.rs` `TermTables::name` | `5895d1f8` |
-| the same: a level's | `engines/slean-pack/src/terms.rs` `TermTables::level` | `8aeee8fd` |
-| the same: a syntax tree's | `engines/slean-pack/src/terms.rs` `TermTables::syntax` | `4328ca4c` |
+| `Rows.earlier`: a name's | `engines/slean-pack/src/terms.rs` `TermTables::name_as_said` | `63c879f9` |
+| the same: a name's, and that a large number's digits are some | `engines/slean-pack/src/terms.rs` `TermTables::name` | `24397eac` |
+| the same: a level's | `engines/slean-pack/src/terms.rs` `TermTables::level` | `f99ed4ed` |
+| the same: a syntax tree's | `engines/slean-pack/src/terms.rs` `TermTables::syntax` | `cb288c53` |
 | the same: a term's | `engines/slean-pack/src/terms.rs` `ExprChecks::expr` | `dc7625f5` |
 | `Rows.refs`, `Rows.own`: a row with the store's ids | `engines/slean-pack/src/terms.rs` `TermTables::expr_in` | `eab6cf16` |
-| the same: a name's | `engines/slean-pack/src/terms.rs` `TermTables::name_in` | `972b5937` |
+| the same: a name's | `engines/slean-pack/src/terms.rs` `TermTables::name_in` | `ad3ac812` |
 | the same: a level's | `engines/slean-pack/src/terms.rs` `TermTables::level_in` | `f6ea00c3` |
 | the same: a list of levels' | `engines/slean-pack/src/terms.rs` `TermTables::levels_in` | `3bd794dd` |
 | the same: a syntax tree's | `engines/slean-pack/src/terms.rs` `TermTables::syntax_in` | `36acab03` |
@@ -46,8 +47,8 @@ An id that one thread says and another reads brings with it what's behind it (`O
 | the same: metadata's | `engines/slean-pack/src/terms.rs` `TermTables::mdata_in` | `90a5202d` |
 | the same: metadata's | `engines/slean-pack/src/terms.rs` `IdMaps::kvmap` | `9086e1bf` |
 | the same: a large number's | `engines/slean-pack/src/terms.rs` `IdMaps::nat_value` | `959a7d65` |
-| `Rows.earlier`, `Rows.own`: a list of levels as it's read | `engines/slean-pack/src/terms.rs` `TermTables::levels` | `3992345c` |
-| the same: metadata as it's read | `engines/slean-pack/src/terms.rs` `TermTables::mdata` | `3275b24f` |
+| `Rows.earlier`, `Rows.own`: a list of levels as it's read | `engines/slean-pack/src/terms.rs` `TermTables::levels` | `31be5009` |
+| the same: metadata as it's read | `engines/slean-pack/src/terms.rs` `TermTables::mdata` | `02acff17` |
 -/
 
 namespace RowsAsked

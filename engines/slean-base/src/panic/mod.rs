@@ -182,6 +182,13 @@ mod tests {
 
 #[cfg(test)]
 mod report_tests {
+    /// Where this file's panics say that they were: as the system on which it was compiled writes it.
+    pub(super) fn its_place() -> String {
+        let file = file!().rfind("src").map_or("", |at| &file!()[at..]);
+        assert_eq!(file.len(), "src/panic/mod.rs".len());
+        format!("{file}:")
+    }
+
     /// spec 010 FR43: the report names the thread, the message and the location, with a backtrace.
     #[test]
     fn the_hook_reports_message_location_and_backtrace() {
@@ -200,7 +207,7 @@ mod report_tests {
             "{report}"
         );
         assert!(report.contains("boom from the test"), "{report}");
-        assert!(report.contains("src/panic/mod.rs:"), "{report}");
+        assert!(report.contains(&its_place()), "{report}");
         assert!(report.contains("backtrace:"), "{report}");
     }
 }
@@ -237,7 +244,7 @@ mod export_tests {
         }
         assert!(err.contains("slean: Rust panic in thread"), "{err}");
         assert!(err.contains("the export's panic"), "{err}");
-        assert!(err.contains("src/panic/mod.rs:"), "{err}");
+        assert!(err.contains(&super::report_tests::its_place()), "{err}");
         assert!(err.contains("backtrace:"), "{err}");
         assert!(!err.contains("unreachable"), "{err}");
     }

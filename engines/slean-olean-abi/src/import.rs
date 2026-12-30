@@ -390,13 +390,20 @@ impl Together {
 pub fn let_go_of_maps() {
     let all = || TOGETHER.lock().unwrap_or_else(|e| e.into_inner());
     let gone: Vec<Together> = all().extract_if(.., |t| t.no_map_has_them()).collect();
+    let mut freed = 0;
     for t in gone {
         match t.nobody_has_a_cell() {
             // SAFETY: nobody has an object there, or gets one (`proofs/MapsTogether.lean`).
-            true => unsafe { t.pages.free() },
+            true => unsafe {
+                t.pages.free();
+                freed += 1;
+            },
             // (Lean code has the rest of a list: they're looked at again)
             false => all().push(t),
         }
+    }
+    if freed > 0 {
+        slean_base::logln!("env-loader", "the maps of {freed} imports are gone");
     }
 }
 
@@ -636,8 +643,10 @@ type Get<'a> = dyn FnMut(&Object) -> Option<Object> + 'a;
 /// `subsumesInfo` (lean4 `src/Lean/Environment.lean`) of two `ConstantInfo`s.
 fn subsumes(get: &mut Get<'_>, eqv: &mut Eqv, c1: &Object, c2: &Object) -> bool {
     let (v1, v2) = (cinfo_cval(c1), cinfo_cval(c2));
+    // (asked of the rows where they're there: two types that nobody has read aren't made for it, spec 017 FR83)
+    let mut same = |a: &Object, b: &Object| slean_pages::same(a, b).unwrap_or_else(|| eqv.eq(a, b));
     if !lean_name_eq(v1.field(0), v2.field(0))
-        || !eqv.eq(v1.field(2), v2.field(2))
+        || !same(v1.field(2), v2.field(2))
         || !obj_eq(v1.field(1), v2.field(1))
     {
         return false;

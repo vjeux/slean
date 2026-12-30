@@ -1,394 +1,222 @@
-//! A package pack from module packs (spec 017 FR53, DEC-9): the core or a whole package as one
-//! pack, its modules' tables merged and deduplicated. Each module pack's term tables are interned
-//! into one store ([`TermTables::thaw_into`]: a term two modules share becomes one row), then its
-//! values, lists, constants, modules and parts are appended with every reference mapped to the
-//! ids its targets got; values and lists are hash-consed, so equal rows become one. The result
-//! is a pack of [`Profile::Package`] whose modules are the module packs' in order: what
-//! [`adapter::module_files`] gives back from it is what it gives back from each module pack.
+//! A library's file, made of its modules' own files (spec 017 FR53): Lean's own library, a package's, or those of several packages.
+//!
+//! The modules are read one after the other, and each may be gone before the next one is opened. Their rows go into one table of each kind, where equal rows are one
+//! ([`Gathered`]); then each gets its number in the file by what is read together ([`crate::form::order`]), and the file is written. What a module's rows say, and
+//! so its official files ([`crate::adapter::module_files`]), is what its own file says.
 
-use crate::adapter::{self, Error, PartInfo, part_infos};
-use crate::format::*;
-use crate::raw::{Error as PackError, Pack};
-use crate::tables::{DeclTables, ListTable, Most, ValueTable, number};
-use crate::terms::{TermMap, TermTables};
-use crate::write;
-use slean_base::code_exts::CodeExt;
-use slean_term::{NameId, Store, Terms, TermsMut as _};
+use crate::adapter::{Error, PartInfo, part_infos};
+use crate::form::gathered::Gathered;
+use crate::form::write::{Beside, library};
+use crate::format::{ConstRow, ModuleRow, NONE, SectionKind};
+use crate::ilean;
+use crate::raw::Pack;
+use crate::tables::{Most, number};
+use slean_term::{NameId, Store, TermsMut as _};
+use std::borrow::Borrow;
 
 type Result<T> = std::result::Result<T, Error>;
 
-fn bad(table: SectionKind, id: u32, len: usize) -> Error {
-    Error::Pack(PackError::Row {
-        table,
-        id: id as u64,
-        len: len as u64,
-    })
+/// A module that goes into a library's file.
+pub struct Module<'a, P> {
+    /// Its own file.
+    pub pack: P,
+    /// The package that it's of, by Lake's name of it: what an install puts into the directory of each (spec 035 FR22), where the file stands for that one's
+    /// modules ([`crate::held`]). `None`: what its own file says, which is none.
+    pub package: Option<&'a str>,
+    /// Its `.ilean`, as `lean` wrote it, where its own file doesn't have it: the one that's to be there.
+    pub ilean: Option<Vec<u8>>,
 }
 
-fn at(v: &[u32], table: SectionKind, id: u32) -> Result<u32> {
-    v.get(id as usize)
-        .copied()
-        .ok_or_else(|| bad(table, id, v.len()))
-}
-
-/// `id` mapped through `v`, or [`NONE`] for none.
-fn opt(v: &[u32], table: SectionKind, id: u32) -> Result<u32> {
-    if id == NONE {
-        Ok(NONE)
-    } else {
-        at(v, table, id)
-    }
-}
-
-/// One module pack's ids in the package pack: its term tables' ([`TermMap`]), its values', its
-/// lists', and where its constants and modules start.
-pub(crate) struct Map {
-    terms: TermMap,
-    values: Vec<u32>,
-    lists: Vec<u32>,
-    consts: u32,
-    modules: u32,
-}
-
-impl Map {
-    pub(crate) fn name(&self, id: u32) -> Result<u32> {
-        get_id(&self.terms.names, SectionKind::Name, id, |n| n.0)
-    }
-
-    pub(crate) fn expr(&self, id: u32) -> Result<u32> {
-        get_id(&self.terms.exprs, SectionKind::Expr, id, |e| e.0)
-    }
-
-    pub(crate) fn value(&self, id: u32) -> Result<u32> {
-        at(&self.values, SectionKind::Value, id)
-    }
-
-    pub(crate) fn list(&self, id: u32) -> Result<u32> {
-        at(&self.lists, SectionKind::List, id)
-    }
-
-    /// The reference `r` of a value of the pack, as one of the package's.
-    pub(crate) fn reference(&self, r: Ref) -> Result<Ref> {
-        reference(r, &self.terms, &self.values)
-    }
-
-    /// Rows `start..end` of the pack's constants in the package's.
-    fn range(&self, (start, end): (u32, u32), most: &Most) -> Result<(u32, u32)> {
-        let at = |c: u32| {
-            let row = c as usize + self.consts as usize;
-            number(SectionKind::Const, row, most.rows)
-        };
-        Ok((at(start)?, at(end)?))
-    }
-
-    /// The pack's module `m` in the package's.
-    fn module(&self, m: u32, most: &Most) -> Result<u32> {
-        let row = m as usize + self.modules as usize;
-        Ok(number(SectionKind::Module, row, most.rows)?)
-    }
-}
-
-/// Thaws `p`'s values and lists into `values` and `lists` (its terms got the ids `terms`), reusing
-/// caller scratch buffers (`words`, `list_buf`) so merging hundreds of modules does zero per-row
-/// heap allocation.
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn thaw_pack_tables(
-    p: &Pack,
-    terms: TermMap,
-    values: &mut ValueTable,
-    lists: &mut ListTable,
-    consts_start: u32,
-    modules_start: u32,
-    words: &mut Vec<u64>,
-    list_buf: &mut Vec<u32>,
-) -> Result<Map> {
-    let vs = p.values()?;
-    let mut ids = Vec::with_capacity(vs.len() as usize);
-    for v in 0..vs.len() {
-        let row = vs.get(v)?;
-        value_words(&row, &terms, &ids, words)?;
-        ids.push(values.intern_encoded(row.kind, row.tag, words, row.scalars)?);
-    }
-    let lists = thaw_lists(p, &terms, lists, list_buf)?;
-    Ok(Map {
-        terms,
-        values: ids,
-        lists,
-        consts: consts_start,
-        modules: modules_start,
-    })
-}
-
-/// The references of value row `row` of a pack, as `words`: its terms' ids `terms`, the values it
-/// holds (earlier rows of the pack) `values`.
-fn value_words(
-    row: &crate::raw::ValueView<'_>,
-    terms: &TermMap,
-    values: &[u32],
-    words: &mut Vec<u64>,
-) -> Result<()> {
-    words.clear();
-    for r in row.fields() {
-        words.push(reference(r?, terms, values)?.encode());
-    }
-    Ok(())
-}
-
-/// A pack's reference `r`, its terms' ids `terms` and its values' `values`.
-fn reference(r: Ref, terms: &TermMap, values: &[u32]) -> Result<Ref> {
-    Ok(match r {
-        Ref::Scalar(x) => Ref::Scalar(x),
-        Ref::Value(x) => Ref::Value(at(values, SectionKind::Value, x)?),
-        Ref::Nat(x) => Ref::Nat(at(values, SectionKind::Value, x)?),
-        Ref::Name(x) => Ref::Name(get_id(&terms.names, SectionKind::Name, x, |n| n.0)?),
-        Ref::Level(x) => Ref::Level(get_id(&terms.levels, SectionKind::Level, x, |l| l.0)?),
-        Ref::Expr(x) => Ref::Expr(get_id(&terms.exprs, SectionKind::Expr, x, |e| e.0)?),
-        Ref::Str(x) => Ref::Str(get_id(&terms.strs, SectionKind::Str, x, |s| s.0)?),
-    })
-}
-
-/// Id `x` of a pack's table `table` in the ids `v` its rows got.
-fn get_id<T: Copy>(v: &[T], table: SectionKind, x: u32, id: impl Fn(T) -> u32) -> Result<u32> {
-    v.get(x as usize)
-        .map(|&t| id(t))
-        .ok_or_else(|| bad(table, x, v.len()))
-}
-
-/// Thaws `p`'s name lists into `lists` (its names got the ids `terms.names`): the ids its lists
-/// got.
-fn thaw_lists(
-    p: &Pack,
-    terms: &TermMap,
-    lists: &mut ListTable,
-    list_buf: &mut Vec<u32>,
-) -> Result<Vec<u32>> {
-    let ls = p.lists()?;
-    let mut ids = Vec::with_capacity(ls.len() as usize);
-    for l in 0..ls.len() {
-        list_buf.clear();
-        for n in ls.get(l)? {
-            list_buf.push(get_id(&terms.names, SectionKind::Name, n, |n| n.0)?);
-        }
-        ids.push(lists.intern(list_buf)?);
-    }
-    Ok(ids)
-}
-
-/// The package pack of `modules` (module packs, in the order their modules are to be kept).
+/// The file of `modules`, in this order.
 pub fn package(modules: &[&Pack]) -> Result<Vec<u8>> {
     package_of(modules.iter().copied())
 }
 
-/// [`package`] of module packs given one at a time: each is merged, then dropped, so that a merge
-/// holds one module pack at a time (the core's 2,591 module packs are 1.4 GB).
-pub fn package_of<P: std::borrow::Borrow<Pack>>(
-    modules: impl IntoIterator<Item = P>,
-) -> Result<Vec<u8>> {
-    merge_in_order(modules.into_iter().map(|p| (None, p)), &Most::PACK)
+/// [`package`] of modules that are given one at a time.
+pub fn package_of<P: Borrow<Pack>>(modules: impl IntoIterator<Item = P>) -> Result<Vec<u8>> {
+    of(modules.into_iter().map(|pack| Module {
+        pack,
+        package: None,
+        ilean: None,
+    }))
 }
 
-/// [`package_of`] of the modules of several packages, each with its package, by Lake's name of it: what an install puts
-/// into the directory of each (spec 035 FR22), where the pack stands for that one's modules ([`crate::held`]).
-pub fn packages_of<'a, P: std::borrow::Borrow<Pack>>(
+/// [`package_of`], each with its package.
+pub fn packages_of<'a, P: Borrow<Pack>>(
     modules: impl IntoIterator<Item = (&'a str, P)>,
 ) -> Result<Vec<u8>> {
-    let modules = modules.into_iter().map(|(of, p)| (Some(of), p));
-    merge_in_order(modules, &Most::PACK)
+    of(modules.into_iter().map(|(package, pack)| Module {
+        pack,
+        package: Some(package),
+        ilean: None,
+    }))
 }
 
-/// [`package_of`] and [`packages_of`], the package's numbers below `most` (spec 017 FR71).
-fn merge_in_order<'a, P: std::borrow::Borrow<Pack>>(
-    modules: impl IntoIterator<Item = (Option<&'a str>, P)>,
-    most: &Most,
+/// The file of `modules`, in this order, each read and gone before the next one is asked for.
+pub fn of<'a, P: Borrow<Pack>>(
+    modules: impl IntoIterator<Item = Module<'a, P>>,
+) -> Result<Vec<u8>> {
+    below(modules, Most::PACK)
+}
+
+/// [`of`], the numbers of its rows below `most` (spec 017 FR71).
+fn below<'a, P: Borrow<Pack>>(
+    modules: impl IntoIterator<Item = Module<'a, P>>,
+    most: Most,
 ) -> Result<Vec<u8>> {
     let store = Store::new();
-    let mut b = store.builder();
-    let mut values = ValueTable::below(*most);
-    let mut lists = ListTable::below(*most);
-    let mut decls = DeclTables::default();
-    let mut parts: Vec<PartInfo> = Vec::new();
-    let mut words: Vec<u64> = Vec::new();
-    let mut list_buf: Vec<u32> = Vec::new();
-    for (package, p) in modules {
-        let p: &Pack = p.borrow();
-        let package = package.map(|of| b.mk_name_str(NameId::ANONYMOUS, of).0);
-        let terms = TermTables::of(p)?.thaw_into(&mut b)?;
-        let m = thaw_pack_tables(
-            p,
-            terms,
-            &mut values,
-            &mut lists,
-            decls.next_const(most)?,
-            decls.next_module(most)?,
-            &mut words,
-            &mut list_buf,
-        )?;
-        let cs = p.consts()?;
-        for c in 0..cs.len() {
-            let r = cs.get(c)?;
-            decls.consts.push(ConstRow {
-                name: m.name(r.name)?,
-                level_params: at(&m.lists, SectionKind::List, r.level_params)?,
-                ty: m.expr(r.ty)?,
-                value: if r.value == NONE {
-                    NONE
-                } else {
-                    m.expr(r.value)?
-                },
-                extra: opt(&m.values, SectionKind::Value, r.extra)?,
-                module: m.module(r.module, most)?,
-                ..r
-            });
-        }
-        let own = part_infos(p)?;
-        let data = own.iter().filter(|q| q.level != Level::Ir as u8).count();
-        let ms = p.modules()?;
-        for i in 0..ms.len() {
-            let r = ms.get(i)?;
-            let mut row = ModuleRow {
-                name: m.name(r.name)?,
-                imports: opt(&m.values, SectionKind::Value, r.imports)?,
-                package: package.map_or_else(|| m.name(r.package), Ok)?,
-                ..r
-            };
-            // A module row's levels past its data parts hold nothing (their defaults stay).
-            for l in 0..data.min(3) {
-                row.consts[l] = m.range(r.consts[l], most)?;
-                row.entries[l] = opt(&m.values, SectionKind::Value, r.entries[l])?;
+    let mut all = Gathered::below(store.builder(), most);
+    let mut ileans = ilean::Gathered::default();
+    for Module {
+        pack,
+        package,
+        ilean,
+    } in modules
+    {
+        let pack: &Pack = pack.borrow();
+        add(&mut all, pack, package, most)?;
+        match ilean {
+            Some(json) if pack.modules()?.len() == 1 => ileans.add(&json),
+            Some(_) => {
+                return Err(Error::Unstorable(
+                    "an `.ilean` for a file of several modules".into(),
+                ));
             }
-            if data > 0 {
-                row.extra_const_names = opt(&m.lists, SectionKind::List, r.extra_const_names)?;
-            }
-            for l in 0..2 {
-                row.ir[l] = opt(&m.values, SectionKind::Value, r.ir[l])?;
-            }
-            decls.modules.push(row);
-        }
-        for q in own {
-            parts.push(PartInfo {
-                imports: opt(&m.values, SectionKind::Value, q.imports)?,
-                entries: opt(&m.values, SectionKind::Value, q.entries)?,
-                extra: opt(&m.lists, SectionKind::List, q.extra)?,
-                consts: m.range(q.consts, most)?,
-                module: m.module(q.module, most)?,
-                ..q
-            });
+            None => ileans.add_all_of(pack)?,
         }
     }
-    b.give_back();
-    let frozen = store.freeze();
-    // The IR index first (it reads the values and the names), then each table's section, every
-    // builder dropped once its section is made: a merge of the core holds its tables or its
-    // sections, not both.
-    let ir = crate::index::ir_index_bytes(
-        parts
-            .iter()
-            .filter(|p| p.level >= Level::Ir as u8 && p.entries != NONE)
-            .map(|p| p.entries),
-        &|v| {
-            let r = values.rows.get(v as usize).ok_or(PackError::Row {
-                table: SectionKind::Value,
-                id: v as u64,
-                len: values.rows.len() as u64,
-            })?;
-            values.refs[r.refs_at as usize..r.refs_at as usize + r.count as usize]
-                .iter()
-                .map(|&w| {
-                    Ref::decode(w).ok_or(PackError::Ref {
-                        table: SectionKind::Value,
-                        id: v as u64,
-                        word: w,
-                    })
-                })
-                .collect()
-        },
-        &|n| {
-            let functions = CodeExt::Functions.name();
-            frozen.name_parts(NameId(n), |parts| functions.is(parts.iter().copied()))
-        },
-        &|n| Ok(frozen.name(NameId(n)).hash()),
-    )?;
-    let mut sections = crate::terms::sections(&frozen, frozen.counts(), most)?;
-    drop(frozen);
-    sections.extend(write::value_sections(&values)?);
-    drop(values);
-    sections.push(write::list_section(&lists));
-    drop(lists);
-    sections.extend(write::decl_sections(&decls));
-    drop(decls);
-    sections.push(adapter::parts_section(&parts));
-    let of = |k: SectionKind| {
-        sections
-            .iter()
-            .find(|s| s.kind == k)
-            .map_or(&[][..], |s| s.bytes.as_slice())
+    let (ileans, ilean_strings) = ileans.finished();
+    let beside = Beside {
+        ileans,
+        ilean_strings,
+        ..Default::default()
     };
-    let index = crate::index::index_section(
-        of(SectionKind::Name),
-        of(SectionKind::Module),
-        of(SectionKind::Const),
-    )?;
-    sections.push(index);
-    sections.push(write::Section {
-        kind: SectionKind::IrIndex,
-        level: 0,
-        rows: u32::from_le_bytes(ir[..4].try_into().expect("4 bytes")) as u64,
-        bytes: ir,
-    });
-    let toolchain = parts.first().map_or("", |p| p.lean_version.as_str());
-    Ok(write::to_bytes(Profile::Package, toolchain, &sections).0)
+    Ok(library(
+        all.finished(),
+        beside,
+        *slean_base::made::number(),
+    )?)
+}
+
+/// Adds the modules that `pack` has, of `package`, and all that their rows say.
+pub(crate) fn add(
+    all: &mut Gathered<'_>,
+    pack: &Pack,
+    package: Option<&str>,
+    most: Most,
+) -> Result<()> {
+    let package = package.map(|of| all.terms.mk_name_str(NameId::ANONYMOUS, of).0);
+    let (first_const, first_module) = (all.consts.len(), all.modules.len());
+    let map = all.add(pack)?;
+    let or_none = |r: u32, new: &dyn Fn(u32) -> std::result::Result<u32, crate::raw::Error>| match r
+    {
+        NONE => Ok(NONE),
+        r => new(r),
+    };
+    let value = |r| or_none(r, &|r| map.value(r));
+    let module = |m: u32| number(SectionKind::Module, first_module + m as usize, most.rows);
+    let constant = |c: u32| number(SectionKind::Const, first_const + c as usize, most.rows);
+    let range =
+        |(from, to): (u32, u32)| Ok::<_, crate::raw::Error>((constant(from)?, constant(to)?));
+    let consts = pack.consts()?;
+    for c in 0..consts.len() {
+        let c = consts.get(c)?;
+        all.consts.push(ConstRow {
+            name: map.name(c.name)?,
+            level_params: map.list(c.level_params)?,
+            ty: map.expr(c.ty)?,
+            value: or_none(c.value, &|e| map.expr(e))?,
+            extra: value(c.extra)?,
+            module: module(c.module)?,
+            ..c
+        });
+    }
+    all.next_const()?;
+    let modules = pack.modules()?;
+    for m in 0..modules.len() {
+        let m = modules.get(m)?;
+        let [exported, server, private] = m.consts;
+        let [e0, e1, e2] = m.entries;
+        all.modules.push(ModuleRow {
+            name: map.name(m.name)?,
+            imports: value(m.imports)?,
+            consts: [range(exported)?, range(server)?, range(private)?],
+            extra_const_names: map.list(m.extra_const_names)?,
+            entries: [value(e0)?, value(e1)?, value(e2)?],
+            ir: [value(m.ir[0])?, value(m.ir[1])?],
+            package: package.map_or_else(|| map.name(m.package), Ok)?,
+            ..m
+        });
+    }
+    all.next_module()?;
+    for p in part_infos(pack)? {
+        all.parts.push(PartInfo {
+            imports: map.value(p.imports)?,
+            entries: map.value(p.entries)?,
+            extra: map.list(p.extra)?,
+            consts: range(p.consts)?,
+            module: module(p.module)?,
+            ..p
+        });
+    }
+    Ok(())
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
-    use slean_term::{LevelId, TermsMut};
+    use crate::format::{Level, Ref, const_kind, value_kind};
+    use slean_term::LevelId;
 
     /// How many constants a [`module`] has.
-    const VALUES: u32 = 300;
+    pub(crate) const VALUES: u32 = 300;
 
-    /// The module pack of module `m`: `VALUES` constants, each with a name, a list and a value of
-    /// its own.
-    fn module(m: &str) -> Pack {
+    /// The file of the module whose name has these parts, alone: `VALUES` constants, each with a name, a list and a value of its own.
+    pub(crate) fn module(parts: &[&str]) -> Pack {
         let store = Store::new();
-        let mut b = store.builder();
-        let name = b.mk_name_from_dotted(m);
-        let ty = b.mk_sort(LevelId::ZERO);
-        let mut values = ValueTable::default();
-        let mut lists = ListTable::new();
-        let mut decls = DeclTables::default();
-        let none = values.intern(value_kind::ARRAY, 0, &[], &[]).unwrap();
-        let empty = lists.intern(&[]).unwrap();
-        let mut all = Vec::new();
+        let mut all = Gathered::below(store.builder(), Most::PACK);
+        let name = (parts.iter()).fold(NameId::ANONYMOUS, |above, part| {
+            all.terms.mk_name_str(above, part)
+        });
+        let ty = all
+            .expr(&slean_term::ExprView::Sort(LevelId::ZERO))
+            .unwrap();
+        let none = all.values.intern(value_kind::ARRAY, 0, &[], &[]).unwrap();
+        let empty = all.lists.intern(&[]).unwrap();
+        let mut its = Vec::new();
         for i in 0..VALUES {
-            let c = b.mk_name_str(name, &format!("c{i}"));
+            let c = all.terms.mk_name_str(name, &format!("c{i}"));
             let refs = [Ref::Name(c.0), Ref::Scalar(i.into())];
-            let v = values.intern(value_kind::CTOR, 0, &refs, &[1; 2]).unwrap();
-            all.push(Ref::Value(v));
-            decls.consts.push(ConstRow {
+            let v = all
+                .values
+                .intern(value_kind::CTOR, 0, &refs, &[1; 2])
+                .unwrap();
+            its.push(Ref::Value(v));
+            let level_params = all.lists.intern(&[c.0]).unwrap();
+            all.consts.push(ConstRow {
                 name: c.0,
                 kind: const_kind::AXIOM,
                 flags: 0,
                 level: 0,
-                level_params: lists.intern(&[c.0]).unwrap(),
+                level_params,
                 ty: ty.0,
                 value: NONE,
                 extra: v,
                 module: 0,
             });
         }
-        let entries = values.intern(value_kind::ARRAY, 0, &all, &[]).unwrap();
-        decls.modules.push(ModuleRow {
+        let entries = all.values.intern(value_kind::ARRAY, 0, &its, &[]).unwrap();
+        all.modules.push(ModuleRow {
             name: name.0,
             imports: none,
-            consts: [(0, VALUES), (0, 0), (0, 0)],
+            consts: [(0, VALUES), (VALUES, VALUES), (VALUES, VALUES)],
             extra_const_names: empty,
-            entries: [entries, NONE, NONE],
+            entries: [none, NONE, NONE],
             ir: [NONE, NONE],
             ..Default::default()
         });
-        let part = PartInfo {
-            level: 0,
+        all.parts.push(PartInfo {
+            level: Level::Exported as u8,
             version: 2,
             flags: 0,
             base_addr: 0x1000_0000,
@@ -396,47 +224,49 @@ mod tests {
             githash: String::new(),
             is_module: false,
             imports: none,
-            entries,
+            entries: none,
             extra: empty,
             consts: (0, VALUES),
             module: 0,
-        };
-        b.give_back();
-        let f = store.freeze();
-        let mut s = crate::terms::sections(&f, f.counts(), &Most::PACK).unwrap();
-        s.extend(write::value_sections(&values).unwrap());
-        s.push(write::list_section(&lists));
-        s.extend(write::decl_sections(&decls));
-        s.push(adapter::parts_section(&[part]));
-        Pack::of_bytes(write::to_bytes(Profile::Module, "test", &s).0).unwrap()
+        });
+        // (what's left of the values: the array of all of them, which nothing in the file names)
+        assert_eq!(entries, VALUES + 1);
+        let made = library(
+            all.finished(),
+            Beside::default(),
+            *slean_base::made::number(),
+        );
+        Pack::of_bytes(made.unwrap()).unwrap()
     }
 
-    /// spec 017 FR71: whatever the largest numbers of a pack are (its rows, its places, the
-    /// indexes its references hold), a merge of module packs either writes the pack it writes
-    /// without a limit or is an error: up to the last number the pack needs, and that pack from
-    /// there on.
+    /// spec 017 FR71: whatever the largest numbers of a library are (its rows, where they begin and end), a merge of modules either writes the file that it writes
+    /// without a limit or is an error: up to the last number that the library needs, and that file from there on.
     #[test]
     fn a_merge_out_of_numbers_is_an_error_never_another_pack() {
-        let packs = [module("A"), module("B.C")];
-        let refs: Vec<&Pack> = packs.iter().collect();
-        let want = package(&refs).unwrap();
+        let packs = [module(&["A"]), module(&["B", "C"])];
+        let modules = || {
+            packs.iter().map(|pack| Module {
+                pack,
+                package: None,
+                ilean: None,
+            })
+        };
+        let want = of(modules()).unwrap();
         type Limit = (&'static str, fn(u32) -> Most);
-        let limits: [Limit; 3] = [
+        let limits: [Limit; 2] = [
             ("rows", |rows| Most { rows, ..Most::PACK }),
             ("places", |places| Most {
                 places,
                 ..Most::PACK
             }),
-            ("refs", |refs| Most { refs, ..Most::PACK }),
         ];
         for (name, most) in limits {
-            let modules = || refs.iter().map(|p| (None, *p));
-            let enough = |n: u32| match merge_in_order(modules(), &most(n)) {
+            let enough = |n: u32| match below(modules(), most(n)) {
                 Ok(b) => {
-                    assert!(b == want, "{name} below {n}: another pack");
+                    assert!(b == want, "{name} below {n}: another file");
                     true
                 }
-                Err(Error::Pack(PackError::Full { most, .. })) => {
+                Err(Error::Pack(crate::raw::Error::Full { most, .. })) => {
                     assert_eq!(most, n, "{name}");
                     false
                 }
@@ -448,12 +278,9 @@ mod tests {
                 let mid = (lo + hi) / 2;
                 *if enough(mid) { &mut hi } else { &mut lo } = mid;
             }
-            match name {
-                // The values: each constant's, each module's array of them, and the empty array.
-                "rows" => assert_eq!(hi, 2 * VALUES + 3),
-                // The names: each constant's, `A`, `B`, `B.C` and the anonymous one.
-                "refs" => assert_eq!(hi, 2 * VALUES + 4),
-                _ => {}
+            // The most rows: the values, each constant's and the empty array; the lists, as many; and one more than the constants, where they end.
+            if name == "rows" {
+                assert_eq!(hi, 2 * VALUES + 1);
             }
             // Around the first that is enough, and where the numbers are small.
             for n in (1..12).chain(hi - 8..hi + 8) {

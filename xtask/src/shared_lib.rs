@@ -359,7 +359,7 @@ pub const STOCK_LIBS: &[&str] = &[
     "lib/lean/libLeanc.a",
     "lib/lean/libLeanChecker.a",
     "lib/lean/libLeanIR.a",
-    "lib/lean/libleanmanifest.a",
+    MANIFEST,
     "lib/lean/libinitialize_minimal.a",
     "lib/lean/libinitialize_minimal_shim.a",
     "lib/lean/libmimalloc_paranoid.a",
@@ -367,6 +367,9 @@ pub const STOCK_LIBS: &[&str] = &[
     "lib/libgmp.a",
     "lib/libuv.a",
 ];
+
+/// The library with the manifest that each program for Windows is linked with, relative to a toolchain.
+pub const MANIFEST: &str = "lib/lean/libleanmanifest.a";
 
 /// spec 035 FR27: the stock static libraries of compiled Lean, among [`STOCK_LIBS`], whose code
 /// slean's library holds: for the default Lean version, `lib/lean` links each one's shared-library
@@ -403,6 +406,10 @@ pub fn replace_stock_libs(root: &Path, shared: &Path, rt: Option<&Path>) -> Resu
     std::fs::copy(rt, &dst).map_err(|e| format!("{} -> {}: {e}", rt.display(), dst.display()))?;
     for rel in STOCK_LIBS {
         let p = root.join(rel);
+        // (slean's own, on Windows: `release_src::build_manifest_lib`)
+        if is_windows_set(shared) && *rel == MANIFEST {
+            continue;
+        }
         if std::fs::symlink_metadata(&p).is_ok() {
             std::fs::remove_file(&p).map_err(|e| format!("{}: {e}", p.display()))?;
         }

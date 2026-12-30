@@ -21,6 +21,56 @@ use std::sync::atomic::{AtomicU64, Ordering};
 /// parts it has, a constant and a term with its kind ([`slean_kernel::fingerprint`]).
 const OF_OBJECTS: [u8; 8] = [0xff; 8];
 
+// What an object says without its parts, as [`made_of`] has it.
+
+const ARRAY: u8 = 2;
+
+fn says_scalar(all: &mut Vec<u8>, word: u64) {
+    all.push(0);
+    all.extend(word.to_le_bytes());
+}
+
+fn says_ctor(all: &mut Vec<u8>, tag: u8, scalars: &[u8]) {
+    all.extend([1, tag]);
+    all.extend((scalars.len() as u64).to_le_bytes());
+    all.extend_from_slice(scalars);
+}
+
+/// (`bytes` with the 0 behind the text)
+fn says_text(all: &mut Vec<u8>, bytes: &[u8]) {
+    all.push(4);
+    all.extend_from_slice(bytes);
+}
+
+/// What [`made_of`] says of an object that isn't in memory, by what it is and what its parts are made of. None of the kinds that no list of axioms has.
+pub(crate) enum Object<'a> {
+    Scalar(u64),
+    Ctor(u8, &'a [u8], &'a [Digest]),
+    Array(&'a [Digest]),
+    Text(&'a str),
+}
+
+impl Object<'_> {
+    pub(crate) fn made_of(self) -> Digest {
+        let mut all = OF_OBJECTS.to_vec();
+        let mut parts: &[Digest] = &[];
+        match self {
+            Object::Scalar(n) => says_scalar(&mut all, n << 1 | 1),
+            Object::Ctor(tag, scalars, its) => {
+                says_ctor(&mut all, tag, scalars);
+                parts = its;
+            }
+            Object::Array(its) => {
+                all.push(ARRAY);
+                parts = its;
+            }
+            Object::Text(text) => says_text(&mut all, &[text.as_bytes(), &[0]].concat()),
+        }
+        parts.iter().for_each(|p| all.extend(p));
+        digest(&all)
+    }
+}
+
 /// What stands for all that `o` is made of: the same for two objects that are made of the same, however each shares its parts.
 /// Each part is read once, and without recursion: a term can be nested deep. (`lean_obj::graph::Walk` gives up on numbers.)
 pub(crate) fn made_of(o: &Obj) -> Digest {
@@ -43,24 +93,14 @@ pub(crate) fn made_of(o: &Obj) -> Digest {
         }
         let mut all = OF_OBJECTS.to_vec();
         match of {
-            Node::Scalar(word) => {
-                all.push(0);
-                all.extend(word.to_le_bytes());
-            }
-            Node::Ctor { tag, scalars, .. } => {
-                all.extend([1, tag]);
-                all.extend(scalars.len().to_le_bytes());
-                all.extend_from_slice(scalars);
-            }
-            Node::Array(_) => all.push(2),
+            Node::Scalar(word) => says_scalar(&mut all, word as u64),
+            Node::Ctor { tag, scalars, .. } => says_ctor(&mut all, tag, scalars),
+            Node::Array(_) => all.push(ARRAY),
             Node::ScalarArray { elem, data } => {
                 all.extend([3, elem]);
                 all.extend_from_slice(data);
             }
-            Node::String(bytes) => {
-                all.push(4);
-                all.extend_from_slice(bytes);
-            }
+            Node::String(bytes) => says_text(&mut all, bytes),
             Node::Opaque(tag) if tag == LeanMPZ => {
                 let n = Nat::cast_ref(at);
                 all.extend([5, u8::from(n.is_below_zero())]);

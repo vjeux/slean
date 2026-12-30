@@ -378,6 +378,49 @@ fn recompact_is_byte_identical() {
     }
 }
 
+/// The files of `img` written again: every constant decoded into slean-term and laid out from there, all else as it is there.
+fn with_its_constants_made_again(img: &Image) -> Vec<Vec<u8>> {
+    use slean_olean::encode::Encoder;
+    use slean_olean::image::Ptr;
+    use slean_olean::writer::{Child, Compactor, ImageGraph};
+    let store = slean_term::Store::new();
+    let mut b = store.builder();
+    let mut parts = Vec::new();
+    {
+        let mut sink = slean_olean::term::TermsSink(&mut b);
+        let mut dec = slean_olean::decode::Decoder::new(img, &mut sink);
+        for part in img.parts() {
+            let data = slean_olean::ModuleData::read(img, part.root()).unwrap();
+            let its = data.constants.iter().map(|&c| dec.constant(c).unwrap());
+            parts.push((part, its.collect::<Vec<_>>()));
+        }
+    }
+    let mut to = Compactor::<Ptr>::new(img.parts()[0].header().base_addr);
+    // (terms that are there once don't know which big numbers were two objects: `writer::recompact_with`)
+    to.share_mpz = true;
+    let mut enc = Encoder::new(&b, to);
+    let file = |(part, constants): &(&slean_olean::Part, Vec<_>)| {
+        let (h, o) = (part.header(), img.obj(part.root()).unwrap());
+        let new = enc.to.open_part(h.version).unwrap();
+        let mut words = Vec::new();
+        for (i, p) in o.fields().enumerate() {
+            words.push(match i {
+                2 => {
+                    let its = constants.iter().map(|c| enc.constant(c).unwrap());
+                    let its = its.collect::<Vec<_>>();
+                    enc.array(&its).unwrap()
+                }
+                _ if p.is_scalar() => p.0,
+                _ => enc.to.compact(&ImageGraph { img }, Child::Obj(p)).unwrap(),
+            });
+        }
+        let root = enc.ctor(o.tag(), &words, o.scalars()).unwrap();
+        enc.to
+            .close_part(new, root, &h.lean_version, &h.githash, h.flags)
+    };
+    parts.iter().map(file).collect()
+}
+
 /// Decoding every constant into slean-term and encoding it back (computed fields included)
 /// reproduces the files, up to the identity of equal bignums, which hash-consing erases.
 /// spec 017 FR1: decoding and re-encoding gives back the bytes.
@@ -391,7 +434,7 @@ fn typed_round_trip_is_byte_identical() {
         "Lean/Expr.olean",
     ] {
         let img = Image::open_module(&lib.join(m)).unwrap();
-        let out = slean_olean::encode::roundtrip_constants(&img).unwrap();
+        let out = with_its_constants_made_again(&img);
         let reference = slean_olean::writer::recompact_with(&img, true).unwrap();
         for ((part, new), r) in img.parts().iter().zip(&out).zip(&reference) {
             assert!(r == new, "{}", part.path().display());

@@ -502,12 +502,9 @@ mod tests {
                 2,
             )
             .unwrap();
-        let part = slean_olean::image::Part::from_vec(format!("{key}.olean").into(), bytes.clone());
+        let part = slean_olean::image::Part::from_vec(format!("{key}.olean").into(), bytes);
         let image = slean_olean::image::Image::from_parts(vec![part.unwrap()]).unwrap();
-        let hashes =
-            slean_pack::records::part_hashes_record(&[(slean_base::part::Part::Olean, bytes)]);
-        let hashes = slean_pack::adapter::part_hashes_section(hashes);
-        slean_pack::adapter::module_pack(&module(key), &image, None, vec![hashes]).unwrap()
+        slean_pack::adapter::module_pack(&module(key), &image, None, Vec::new()).unwrap()
     }
 
     /// spec 040 FR94: a module without a job line is known by its own pack, or by the package's pack that

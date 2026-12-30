@@ -643,9 +643,12 @@ fn resolve_local_path(zones_paths: &[String]) -> IoResult<FilePath> {
 /// `TZdb.idFromPath path`: the last component, preceded by the one before it unless that is
 /// `zoneinfo` (`America/New_York`, `UTC`).
 fn id_from_path(p: &FilePath) -> String {
-    let s = p.to_string();
-    // `path.components` (Unix: `normalize` keeps the path, split at `/`)
-    let res: Vec<&str> = s.as_str().split('/').collect();
+    use crate::system::init::system::file_path::{normalize, path_separator};
+    // `path.components`: its normal form, split at the system's separator
+    let normal = normalize(p.clone());
+    let s = normal.to_string();
+    let separator = char::from_u32(path_separator()).expect("a character");
+    let res: Vec<&str> = s.as_str().split(separator).collect();
     let last = res[res.len() - 1];
     // `res[res.size - 2]?`: natural-number subtraction
     let last1 = res[res.len().saturating_sub(2)];

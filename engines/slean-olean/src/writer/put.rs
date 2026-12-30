@@ -1,6 +1,6 @@
 //! An object as it's written.
 
-use super::Node;
+use super::Says;
 use crate::error::{Error, Result, corrupt};
 use crate::image::{
     TAG_ARRAY, TAG_CLOSURE, TAG_MAX_CTOR, TAG_MPZ, TAG_PROMISE, TAG_REF, TAG_SCALAR_ARRAY,
@@ -11,9 +11,9 @@ use std::hash::Hasher as _;
 use std::ops::Range;
 
 /// Puts an object behind `buf`, whose first byte lies at `base`, `words` being those of what it holds: where it begins. It ends where `buf` does.
-pub(super) fn put<Id>(
+pub(super) fn put(
     buf: &mut Vec<u8>,
-    node: &Node<'_, Id>,
+    says: Says<'_>,
     words: &[u64],
     base: u64,
     closures: bool,
@@ -23,45 +23,41 @@ pub(super) fn put<Id>(
     let header = |size: usize, other: u8, tag: u8| {
         u64::from(size as u16) << 32 | u64::from(other) << 48 | u64::from(tag) << 56
     };
-    match *node {
-        Node::Ctor {
-            tag,
-            ref fields,
-            scalars,
-        } => {
-            if tag > TAG_MAX_CTOR || fields.len() > 255 {
+    match says {
+        Says::Ctor { tag, scalars } => {
+            if tag > TAG_MAX_CTOR || words.len() > 255 {
                 return Err(corrupt(format!("constructor tag {tag}")));
             }
-            let first = 8 + 8 * fields.len();
+            let first = 8 + 8 * words.len();
             let size = first + scalars.len();
             // (kept as it is, of no whole words too, as `copy_object` does)
             if size >= 1 << 16 {
                 return Err(corrupt(format!("constructor size {size}")));
             }
             let o = room(buf, size);
-            set(o, 0, &[header(size, fields.len() as u8, tag)]);
+            set(o, 0, &[header(size, words.len() as u8, tag)]);
             set(o, 8, words);
             o[first..size].copy_from_slice(scalars);
         }
-        Node::Array(ref elems) => {
-            let n = elems.len() as u64;
-            let o = room(buf, 24 + 8 * elems.len());
+        Says::Array => {
+            let n = words.len() as u64;
+            let o = room(buf, 24 + 8 * words.len());
             set(o, 0, &[header(1, 0, TAG_ARRAY), n, n]);
             set(o, 24, words);
         }
-        Node::ScalarArray(elem, data) => {
+        Says::Numbers(elem, data) => {
             let n = (data.len() / (elem.max(1) as usize)) as u64;
             let o = room(buf, 24 + data.len());
             set(o, 0, &[header(1, elem, TAG_SCALAR_ARRAY), n, n]);
             o[24..24 + data.len()].copy_from_slice(data);
         }
-        Node::String(bytes, chars) => {
+        Says::Text(bytes, chars) => {
             let n = bytes.len() + 1;
             let o = room(buf, 32 + n);
             set(o, 0, &[header(1, 0, TAG_STRING), n as u64, n as u64, chars]);
             o[32..32 + bytes.len()].copy_from_slice(bytes);
         }
-        Node::Mpz(neg, ref limbs) => {
+        Says::Big(neg, limbs) => {
             // GMP: { int _mp_alloc; int _mp_size; mp_limb_t * _mp_d } then the limbs.
             let size = 24 + 8 * limbs.len();
             let n = limbs.len() as i32;
@@ -75,11 +71,7 @@ pub(super) fn put<Id>(
             );
             set(o, 24, limbs);
         }
-        Node::Closure {
-            fun,
-            arity,
-            ref fixed,
-        } => {
+        Says::Closure { fun, arity } => {
             if !closures {
                 return Err(Error::Unwritable(
                     "Closures cannot be compacted (unless explicitly calling \
@@ -89,20 +81,20 @@ pub(super) fn put<Id>(
                         .into(),
                 ));
             }
-            let size = 24 + 8 * fixed.len();
+            let size = 24 + 8 * words.len();
             if size >= 1 << 16 {
                 return Err(corrupt(format!("closure size {size}")));
             }
-            let counts = u64::from(arity) | (fixed.len() as u64) << 16;
+            let counts = u64::from(arity) | (words.len() as u64) << 16;
             let o = room(buf, size);
             set(o, 0, &[header(size, 0, TAG_CLOSURE), fun, counts]);
             set(o, 24, words);
         }
-        Node::Thunk(_) | Node::Task(_) | Node::Promise(_) | Node::Ref(_) => {
-            let (tag, size) = match node {
-                Node::Thunk(_) => (TAG_THUNK, 24),
-                Node::Task(_) => (TAG_TASK, 24),
-                Node::Promise(_) => (TAG_PROMISE, 16),
+        Says::Thunk | Says::Task | Says::Promise | Says::Ref => {
+            let (tag, size) = match says {
+                Says::Thunk => (TAG_THUNK, 24),
+                Says::Task => (TAG_TASK, 24),
+                Says::Promise => (TAG_PROMISE, 16),
                 _ => (TAG_REF, 16),
             };
             let o = room(buf, size);

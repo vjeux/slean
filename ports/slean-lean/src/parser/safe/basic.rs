@@ -1786,25 +1786,24 @@ fn expected_of(sym: &str, ascii: Option<&str>) -> (LString, List<LString>) {
         return (quoted, list);
     }
     let hb0 = slean_leanobj::abi::heartbeats();
-    let q = quoted(sym);
-    let list = match ascii {
-        None => List::from_vec(vec![q.clone()]),
-        Some(a) => List::from_vec(vec![LString::new(&format!("'{sym}', '{a}'"))]),
-    };
-    let heartbeats = slean_leanobj::abi::heartbeats().wrapping_sub(hb0);
-    list.as_obj().mark_persistent();
-    let e = Expected {
-        quoted: q.clone(),
-        list: list.clone(),
-        heartbeats,
-    };
-    EXPECTED.with(|m| {
-        m.borrow_mut()
-            .entry(key)
-            .or_default()
-            .push((sym.into(), ascii.map(Into::into), e))
-    });
-    (q, list)
+    // (in the process's own memory: the file whose symbol it is isn't the last one that has it)
+    slean_base::mem::for_the_process(|| {
+        let q = quoted(sym);
+        let list = match ascii {
+            None => List::from_vec(vec![q.clone()]),
+            Some(a) => List::from_vec(vec![LString::new(&format!("'{sym}', '{a}'"))]),
+        };
+        let heartbeats = slean_leanobj::abi::heartbeats().wrapping_sub(hb0);
+        list.as_obj().mark_persistent();
+        let e = Expected {
+            quoted: q.clone(),
+            list: list.clone(),
+            heartbeats,
+        };
+        let one = (sym.into(), ascii.map(Into::into), e);
+        EXPECTED.with(|m| m.borrow_mut().entry(key).or_default().push(one));
+        (q, list)
+    })
 }
 
 /// `sym.trimAscii.copy`.

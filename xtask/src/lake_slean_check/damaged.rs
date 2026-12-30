@@ -3,6 +3,7 @@
 //! (Stock Lake looks at whether a file is there, and stock Lean at what it begins with. So what's right here is written down.)
 
 use super::{Outcome, run_in, write};
+use slean_pack::raw::Pack;
 use std::path::Path;
 
 /// What is wrong with what `lake`, whose toolchain `sysroot` names, does with damaged files.
@@ -37,12 +38,12 @@ pub(super) fn wrong(
         let whole = read()?;
         // (a `.slean` file has Lake's records too, with the times when they were written: its content id names the rest)
         let content = |bytes: &[u8]| match form {
-            "slean" => bytes.get(48..80).map(<[u8]>::to_vec),
-            _ => Some(bytes.to_vec()),
+            "slean" => Pack::of_bytes(bytes.to_vec()).map(|pack| pack.content_id.to_vec()),
+            _ => Ok(bytes.to_vec()),
         };
-        // (one that its content id covers: not between two of its sections, for one)
+        // (one that its content id covers: not in what Lake has written behind it)
         let middle = match form {
-            "slean" => middle_of_names(&whole)?,
+            "slean" => in_a_piece(&whole)?,
             _ => whole.len() * 3 / 5,
         };
         let with_another_byte = |at: usize| {
@@ -50,12 +51,25 @@ pub(super) fn wrong(
             b[at] ^= 1;
             b
         };
+        // (what Lake has written behind a module's own pack is a part of the file by itself, and more than a small module has)
+        let module = match form {
+            "slean" => slean_pack::lake_traces::without_lake_records(whole.clone()).len(),
+            _ => whole.len(),
+        };
         for (what, now) in [
             ("another first byte", with_another_byte(0)),
             ("another byte in the middle", with_another_byte(middle)),
-            ("cut in half", whole[..whole.len() / 2].to_vec()),
+            ("cut in half", whole[..module / 2].to_vec()),
             ("empty", Vec::new()),
+            (
+                "cut in what Lake has written behind it",
+                whole[..(module + 64).min(whole.len())].to_vec(),
+            ),
         ] {
+            // (Lake writes nothing behind Lean's files)
+            if form == "olean" && now == whole {
+                continue;
+            }
             // (in a file of its own, as a copy that went wrong is)
             std::fs::remove_file(&file).map_err(|e| format!("{}: {e}", file.display()))?;
             std::fs::write(&file, &now).map_err(|e| format!("{}: {e}", file.display()))?;
@@ -66,8 +80,8 @@ pub(super) fn wrong(
             let right = after.code == 0
                 && builds(&after, "W.A")
                 && !builds(&after, "W.B")
-                && content(&read()?) == content(&whole)
-                && slean_pack_opens(&file, form)
+                && content(&read()?).is_ok_and(|now| content(&whole) == Ok(now))
+                && slean_pack_is_whole(&file, form)
                 && again.code == 0
                 && !builds(&again, "W.A");
             if !right && !unseen {
@@ -83,16 +97,16 @@ pub(super) fn wrong(
     Ok(wrong)
 }
 
-/// A place in the middle of the names that the pack `bytes` has.
-fn middle_of_names(bytes: &[u8]) -> Result<usize, String> {
-    use slean_pack::{format::SectionKind, raw::Pack};
-    let pack = Pack::of_bytes(bytes.to_vec()).map_err(|e| format!("the built pack: {e}"))?;
-    let names = pack.sections.iter().find(|s| s.kind == SectionKind::Name);
-    let names = names.ok_or("a pack without names")?;
-    Ok(names.range.start + names.range.len() / 2)
+/// A place in the first of the pieces that the file `bytes` has: they begin where its front ends.
+fn in_a_piece(bytes: &[u8]) -> Result<usize, String> {
+    use slean_pack::form::layout::{FRONT_LENGTH_AT, HEAD};
+    let front = bytes.get(FRONT_LENGTH_AT..FRONT_LENGTH_AT + 4);
+    let front = front.ok_or("a pack without a head")?;
+    let front = u32::from_le_bytes(front.try_into().expect("4 bytes"));
+    Ok(HEAD + front as usize + 1)
 }
 
-/// Whether the file `file` is a pack that opens, where it's to be one: it holds what its content id names.
-fn slean_pack_opens(file: &Path, form: &str) -> bool {
-    form != "slean" || slean_pack::install::open(file).is_ok()
+/// Whether the file `file` is a pack all of whose pieces are what it says of them, where it's to be one.
+fn slean_pack_is_whole(file: &Path, form: &str) -> bool {
+    form != "slean" || slean_pack::install::is_whole(file)
 }

@@ -20,8 +20,7 @@ bytes were changed and whose identity stayed (a store through a mapping): there 
 | the same: the number alone | `engines/slean-olean/src/file.rs` `version` | `ab4b577a` |
 | `opens` | `engines/slean-olean/src/file.rs` `open` | `e66686ad` |
 | `Tells`: when the kernel says so | `engines/slean-olean/src/file.rs` `told_of` | `3f61f05a` |
-| `packAt` | `engines/slean-pack/src/install.rs` `open` | `90f7b66e` |
-| `packOf`: what's kept by the version | `engines/slean-pack/src/install.rs` `Raw::pack` | `0f43dcd6` |
+| `packAt`, and `packOf`: what's kept by the version | `engines/slean-pack/src/install.rs` `open` | `cca727ad` |
 | the same: one that's kept | `engines/slean-base/src/open_cache.rs` `OpenCache::get` | `c4dc2d38` |
 -/
 

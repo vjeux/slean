@@ -29,7 +29,7 @@ use lean_types::lean::metavar_context::{
 };
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::prelude::*;
-use slean_base::hash::table::FxHashMap;
+use slean_base::{hash::table::FxHashMap, mem};
 use slean_rt::containers::name::quick_cmp;
 use slean_rt::containers::{PersistentHashMapExt, TreeSetExt};
 
@@ -213,7 +213,7 @@ impl ExprSetTable {
             let s = &mut self.slots[i];
             if s.generation != live {
                 let val_idx = self.vals.len() as u32;
-                self.vals.push((h, e.clone()));
+                mem::with_room(&mut self.vals).push((h, e.clone()));
                 *s = ExprSetSlot {
                     hash: h,
                     generation: live,
@@ -235,7 +235,7 @@ impl ExprSetTable {
     #[inline(never)]
     fn grow(&mut self) {
         let n = self.slots.len() * 2;
-        self.slots = vec![ExprSetSlot::default(); n];
+        self.slots = mem::for_the_process(|| vec![ExprSetSlot::default(); n]);
         self.shift = 64 - n.trailing_zeros();
         self.generation = 1;
         let mask = n - 1;
@@ -279,7 +279,7 @@ fn take_expr_set_table() -> ExprSetTable {
         .try_with(|p| p.borrow_mut().pop())
         .ok()
         .flatten()
-        .unwrap_or_else(ExprSetTable::new)
+        .unwrap_or_else(|| mem::for_the_process(ExprSetTable::new))
 }
 
 #[cold]
@@ -287,7 +287,7 @@ fn take_expr_set_table() -> ExprSetTable {
 fn return_expr_set_table(mut t: ExprSetTable) {
     if t.slots.len() <= POOLED_EXPR_SET_SLOTS {
         t.clear();
-        let _ = EXPR_SET_POOL.try_with(|p| p.borrow_mut().push(t));
+        let _ = EXPR_SET_POOL.try_with(|p| mem::with_room(&mut *p.borrow_mut()).push(t));
     }
 }
 

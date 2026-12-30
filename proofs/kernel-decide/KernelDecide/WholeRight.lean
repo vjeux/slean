@@ -49,7 +49,7 @@ def lookIs (B : Book O) (textOf : Nat → Option Nat) (e : Nat) : Look Nat → B
     | .const c ls => n = 0 && B.E.zero = some c && ls = B.E.noLevels
     | _ => false
   | .con c fields => match B.t.const? e with
-    | some (c', _, as) => c' = c && match B.E.ctor c with
+    | some (c', ls, as) => c' = c && !B.isNumbers c ls && match B.E.ctor c with
       | some (_, np, nf) => as.length = np + nf && fieldsAre B fields (as.drop np)
       | none => false
     | none => false
@@ -81,13 +81,13 @@ theorem lookIs_ok {B : Book O} {textOf : Nat → Option Nat} (ht : ∀ s v, text
     split at h
     · rename_i c' ls as hc
       simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-      obtain ⟨rfl, h⟩ := h
+      obtain ⟨⟨rfl, ns⟩, h⟩ := h
       split at h
       · rename_i t np nf ct
         simp only [Bool.and_eq_true, decide_eq_true_eq] at h
         have := fieldsAre_ok h.2
         rw [List.map_drop] at this
-        exact .con (Table.const_ok hc) ct (by simpa using h.1) this
+        exact .con (Table.const_ok hc) ct (B.numbers_ok ns) (by simpa using h.1) this
       · cases h
     · cases h
   | closure f =>

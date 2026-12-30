@@ -179,9 +179,8 @@ impl Slean {
     }
 
     pub fn with_env(bin: &Path, env: Vec<(String, String)>) -> Result<Slean, String> {
-        let bin = bin
-            .canonicalize()
-            .map_err(|e| format!("{}: {e}", bin.display()))?;
+        let bin =
+            crate::normalize::real_path(bin).map_err(|e| format!("{}: {e}", bin.display()))?;
         // Every SLEAN_* variable of the oracle's own environment goes to slean explicitly,
         // and so into the key of its results (`toolchain::clean_env` removes the inherited
         // ones): a switch set in the shell must never reuse results computed without it.

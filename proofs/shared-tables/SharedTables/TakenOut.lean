@@ -21,7 +21,7 @@ unfolded by (`eraseFwdIfBwd`, `eraseCore`). All of that is in the names. A tree 
 | `erase` | `ports/slean-tables/src/simp.rs` `erase_core` | `1922b30c` |
 | `Origin.converse` | `ports/slean-tables/src/simp.rs` `converse` | `e2f97b14` |
 | `add` | `ports/slean-lean/src/simp/simp_theorems.rs` `add_simp_theorem` | `209bd89b` |
-| `apart`, `none_taken`: which of the two is given | `ports/slean-tables/src/lib.rs` `Kind::import` | `bbe4d055` |
+| `apart`, `none_taken`: which of the two is given | `ports/slean-tables/src/lib.rs` `Kind::import` | `6c9ca5cd` |
 -/
 namespace TakenOut
 open Lean Meta

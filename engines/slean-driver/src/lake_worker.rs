@@ -42,6 +42,8 @@ pub const FLAG: &str = "--lake-worker";
 
 /// `lean --lake-worker`; returns the exit code.
 pub fn main() -> i32 {
+    // spec 031 FR149: as `lake` does for the modules that run in its own process; it has started this one with the limit that it was given itself
+    slean_os::allow_many_open_files();
     let global = match set_up() {
         Ok(n) => n,
         Err(e) => {
@@ -64,10 +66,14 @@ pub fn main() -> i32 {
     slean_base::desks::rests(|| serve_sessions(&input, &mut out, at_once()))
 }
 
-/// spec 044 OQ2: what's kept beside the session `id` goes when it's freed: what the interpreter has of it, its environment too, and then the maps of
-/// its import (spec 012 FR18).
-fn forget_session(id: u64) {
-    slean_ir::interp::forget_session(id);
+/// spec 044 FR47: something that a session left is freed, with an `id` all that it had itself: what others keep for it goes, too.
+/// In this order: what the interpreter has of it, its environment too; what the kernel knows of environments that nobody else has,
+/// for it keeps their maps of constants; and the maps of imports that nobody has (spec 012 FR18).
+fn forget_session(id: Option<u64>) {
+    if let Some(id) = id {
+        slean_ir::interp::forget_session(id);
+    }
+    slean_lean::session::let_go_of_the_ended();
     slean_olean_abi::import::let_go_of_maps();
 }
 
@@ -212,8 +218,6 @@ fn serve_sessions(input: &std::os::fd::OwnedFd, out: &mut std::fs::File, at_once
             let full = || anon_rss_mib() > rss_budget_mib() || slean_base::mem::few_mappings_left();
             let retire = ran.is_ok() && full() && !retiring.swap(true, Ordering::AcqRel);
             answer(&out, &id, ran, retire);
-            // spec 044 FR47 (a worker that retires frees everything as it ends)
-            while !retiring.load(Ordering::Acquire) && slean_rt::session::free_an_ended_session() {}
             let (n, cv) = &*running;
             *n.lock().unwrap_or_else(|e| e.into_inner()) -= 1;
             cv.notify_all();

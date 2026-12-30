@@ -14,6 +14,7 @@ use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
 use lean_types::lean::doc_string::add::{VersoDocResult, VersoDocResultApi};
 
 use crate::core::rt::message as msg;
+use crate::elab::port_util::arg;
 use crate::m;
 use lean_types::lean::data::position::{FileMap, FileMapApi as _};
 use lean_types::lean::doc_string::deferred_check::DeferredCheck;
@@ -187,7 +188,7 @@ pub fn parse_verso_doc_string(core: &mut CoreM<'_>, doc_comment: &TSyntax) -> R<
     }
     let raw = doc_comment.raw();
     if slean_init::core_data::init::prelude::syntax_get_kind(raw.clone()) == *DOC_COMMENT.get() {
-        let first = ds::arg(raw, 0);
+        let first = arg(raw, 0);
         if slean_init::core_data::init::prelude::syntax_is_of_kind(
             first.clone(),
             VERSO_COMMENT_BODY.get(),
@@ -199,7 +200,7 @@ pub fn parse_verso_doc_string(core: &mut CoreM<'_>, doc_comment: &TSyntax) -> R<
         }
     }
     let text = core.ctx().to_cold().file_map().clone();
-    let body = ds::arg(raw, 1);
+    let body = arg(raw, 1);
     let no_location = || {
         ds::str_msg(ls(
             "Documentation comment has no source location, cannot parse",
@@ -415,7 +416,7 @@ pub fn verso_doc_string(
         VERSO_COMMENT_BODY = "Lean.Parser.Command.versoCommentBody";
         PARSE_FAILURE = "Lean.Doc.Syntax.parseFailure";
     }
-    let body = ds::arg(doc_comment.raw(), 1);
+    let body = arg(doc_comment.raw(), 1);
     if canonical_pos(&body).is_some() {
         // Source positions are available, so re-parse from source for interactive features.
         let Some(stx) = parse_verso_doc_string(t.inner_mut().inner_mut(), &doc_comment)?
@@ -438,13 +439,13 @@ pub fn verso_doc_string(
         body.clone(),
         VERSO_COMMENT_BODY.get(),
     ) {
-        let markup = ds::arg(&body, 0);
+        let markup = arg(&body, 0);
         if slean_init::core_data::init::prelude::syntax_is_of_kind(
             markup.clone(),
             PARSE_FAILURE.get(),
         ) {
             // The markup failed to parse, so re-parse its text to report the error.
-            let text = crate::data::vocab::syntax::get_atom_val(&ds::arg(&markup, 0));
+            let text = crate::data::vocab::syntax::get_atom_val(&arg(&markup, 0));
             return verso_doc_string_of_text(t, decl_name, binders, text);
         }
         // A docstring parsed as Verso by a macro, with positions stripped.

@@ -124,7 +124,8 @@ fn what_a_command_says_comes_before_the_end_of_the_process() {
 }
 
 /// spec 003 FR33: what an import built of Lean's library can't be written, a constant as little as the map that has its
-/// name: a file that writes there ends its process, though it writes only what was there, and on Linux it says why. One that
+/// name, or its module's array that has it, whichever way the file comes to it first, and before that one is filled as little as after:
+/// a file that writes there ends its process, though it writes only what was there, and on Linux it says why. One that
 /// writes so into a constant of its own goes on. (Each step is noted in a file: what `#eval` prints is held until it's over.)
 #[test]
 fn a_write_into_an_imported_constant_ends_the_process() {
@@ -142,6 +143,16 @@ the compiler knows is made once, and `uset` copies it first.) -/
   if ptrAddrUnsafe a != start then throw <| IO.userError "another array"
 
 theorem own : 1 + 1 = 2 := rfl
+
+/-- The constants of `Nat.add_comm`'s module as its data has them, and that one among them. -/
+unsafe def inArray (env : Environment) : Array ConstantInfo × ConstantVal := Id.run do
+  let some i := env.getModuleIdxFor? ``Nat.add_comm | return (#[], default)
+  let all := env.header.moduleData[i.toNat]!.constants
+  return (all, (all.find? (·.name == ``Nat.add_comm)).get!.toConstantVal)
+
+/-- The first entries of a module. -/
+def entriesOf (env : Environment) : Array EnvExtensionEntry :=
+  (env.header.moduleData[0]!.entries.find? (!·.2.isEmpty)).get!.2
 
 def note (what : String) : IO Unit := IO.FS.withFile "steps.txt" .append (·.putStrLn what)
 
@@ -169,6 +180,11 @@ def note (what : String) : IO Unit := IO.FS.withFile "steps.txt" .append (·.put
         "ptrAddrUnsafe imported.name + 24",
         "ptrAddrUnsafe imported.type",
         "ptrAddrUnsafe env.constants.map₁.inner.1.buckets + 24",
+        "ptrAddrUnsafe env.constants.map₁.inner.1 + 8",
+        "ptrAddrUnsafe (inArray env).2",
+        "ptrAddrUnsafe (inArray env).1 + 24",
+        "ptrAddrUnsafe env.header.moduleData[0]!.constNames + 24",
+        "ptrAddrUnsafe (entriesOf env) + 24",
     ] {
         std::fs::write(&file, FILE.replace("WHERE", at)).unwrap();
         let _ = std::fs::remove_file(&steps);
@@ -182,6 +198,156 @@ def note (what : String) : IO Unit := IO.FS.withFile "steps.txt" .append (·.put
         let why = "(What is read of a module's file is read-only: ";
         let says_why = run.status.code().is_none() && said.contains(why);
         assert!(says_why || cfg!(not(target_os = "linux")), "{at}: {said}");
+    }
+}
+
+/// spec 003 FR33: a constant that a file asks for by its name while another thread has the maps of all constants made, or imports the same modules, can't be written either: that thread has made it, or
+/// a part of it, and may be in the middle of its work. (md-block's file; with the gap of Dec 29, 2026, 48 of 300 writes went through.)
+#[test]
+fn a_write_into_a_constant_that_another_thread_made_ends_the_process() {
+    const FILE: &str = r#"
+import Lean
+open Lean Meta
+
+/-- Reads the 8 bytes at the address `p` and writes them there again, as above. -/
+@[noinline] unsafe def rewrite (p : USize) : IO Unit := do
+  let a := (FloatArray.emptyWithCapacity 1).push (Float.ofNat (← IO.monoNanosNow))
+  let start := ptrAddrUnsafe a
+  let i := (p - (start + 24)) >>> 3
+  let a := a.uset i (a.uget i lcProof) lcProof
+  if ptrAddrUnsafe a != start then throw <| IO.userError "another array"
+
+def namesOf (env : Environment) (m : Name) : Array Name := Id.run do
+  for d in env.header.moduleData, n in env.header.moduleNames do
+    if n == m then return d.constNames
+  return #[]
+
+def note (what : String) : IO Unit := IO.FS.withFile "steps.txt" .append (·.putStrLn what)
+
+#eval! show MetaM Unit from do
+  let env ← getEnv
+  let names := namesOf env `Init.Data.List.Lemmas
+  let name := names[NTH % names.size]!
+  let other ← IO.asTask (prio := .dedicated) do
+    if (← IO.monoNanosNow) == 0 then return 0
+    return env.constants.map₁.fold (fun n _ _ => n + 1) 0
+  let start ← IO.monoNanosNow
+  while (← IO.monoNanosNow) - start < AFTER * 1000 do pure ()
+  let c ← getConstInfo name
+  note (if (← IO.getTaskState other) == .finished then "done" else "at work")
+  rewrite (ptrAddrUnsafe c.toConstantVal)
+  note "wrote"
+"#;
+    let Some(toolchain) = slean_test_env::slean_toolchain() else {
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!("slean-closed-by-two-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let dir = Dir(dir);
+    let one = |i: usize| {
+        let own = dir.0.join(i.to_string());
+        std::fs::create_dir_all(&own).unwrap();
+        // (from 8 to 20 ms the other one was at it where this was found)
+        let file = FILE
+            .replace("NTH", &(997 * i + 13).to_string())
+            .replace("AFTER", &(500 * i).to_string());
+        std::fs::write(own.join("W.lean"), file).unwrap();
+        let mut lean = slean_test_env::slean_tool(&toolchain, "lean");
+        lean.env("SLEAN_INTERNAL_CRASHES", own.join("crashes.txt"));
+        let run = lean.arg("W.lean").current_dir(&own).output().unwrap();
+        let said = String::from_utf8_lossy(&run.stderr).into_owned();
+        let steps = std::fs::read_to_string(own.join("steps.txt")).unwrap_or_default();
+        assert!(
+            !run.status.success() && ["done\n", "at work\n"].contains(&&*steps),
+            "run {i}: {steps}{said}"
+        );
+        steps
+    };
+    let how: Vec<String> = std::thread::scope(|s| {
+        let all: Vec<_> = (0..6)
+            .map(|t| s.spawn(move || (0..8).map(|k| one(8 * t + k)).collect::<Vec<_>>()))
+            .collect();
+        all.into_iter().flat_map(|t| t.join().unwrap()).collect()
+    });
+    assert!(
+        how.iter().any(|steps| steps == "at work\n"),
+        "no file came while the other thread was at work"
+    );
+}
+
+/// spec 014 FR99: a file that writes over what the library says of an imported theorem's axioms isn't told that by any report: it has ended its process there (spec 003 FR33), or `#print axioms` and
+/// `collectAxioms` go by the library's file. (Stock Lean says then that the theorem depends on none.) It writes into the entry in the table that a program gets, as the first one who asks for it, and
+/// into what `collectAxioms` has given it.
+#[test]
+fn a_write_into_what_a_module_says_of_axioms_changes_no_report() {
+    const FILE: &str = r#"
+import Lean
+open Lean Meta
+
+/-- Writes 0 into the 8 bytes at the address `p`. (By an array that's made when this runs, as above.) -/
+@[noinline] unsafe def zero (p : USize) : IO Unit := do
+  let a := (FloatArray.emptyWithCapacity 1).push (Float.ofNat (← IO.monoNanosNow))
+  let start := ptrAddrUnsafe a
+  let i := (p - (start + 24)) >>> 3
+  let a := a.uset i 0.0 lcProof
+  if ptrAddrUnsafe a != start then throw <| IO.userError "another array"
+
+/-- What the table has for `Classical.em`. -/
+def inTheTable : MetaM (Array Name) := do
+  let env ← getEnv
+  let some ext := (← persistentEnvExtensionsRef.get).find? (·.name.toString.endsWith "exportedAxiomsExt") | throwError "no table"
+  let some m := env.getModuleIdxFor? ``Classical.em | throwError "no module"
+  let its : Array (Name × Array Name) := unsafe unsafeCast (ext.getModuleEntries (α := EnvExtensionEntry) env m)
+  let some its := its.find? (·.1 == ``Classical.em) | throwError "no entry"
+  return its.2
+
+def asked : MetaM (Array Name) := collectAxioms ``Classical.em
+
+/-- The 8 bytes at the address `p`, read when this runs: the compiler knows an array's size from before. -/
+@[noinline] unsafe def there (p : USize) : IO UInt64 := do
+  let a := (FloatArray.emptyWithCapacity 1).push (Float.ofNat (← IO.monoNanosNow))
+  return (a.uget ((p - (ptrAddrUnsafe a + 24)) >>> 3) lcProof).toBits
+
+#eval! show MetaM Unit from do
+  let its ← WHERE
+  IO.FS.writeFile "had.txt" s!"{← there (ptrAddrUnsafe its + 8)}"
+  zero (ptrAddrUnsafe its + 8)
+  IO.FS.writeFile "wrote.txt" s!"{← there (ptrAddrUnsafe its + 8)}, {its.size}"
+
+theorem em : ∀ p : Prop, p ∨ ¬p := Classical.em
+#print axioms em
+#eval show MetaM Unit from do IO.println s!"asked: {← collectAxioms ``em}"
+"#;
+    let Some(toolchain) = slean_test_env::slean_toolchain() else {
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!("slean-axioms-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let dir = Dir(dir);
+    let read = |name: &str| std::fs::read_to_string(dir.0.join(name)).unwrap_or_default();
+    // (each run's crash is its own, as above)
+    let crashes = dir.0.join("crashes.txt");
+    for at in ["inTheTable", "asked"] {
+        std::fs::write(dir.0.join("A.lean"), FILE.replace("WHERE", at)).unwrap();
+        let _ = std::fs::remove_file(dir.0.join("wrote.txt"));
+        let mut lean = slean_test_env::slean_tool(&toolchain, "lean");
+        lean.env("SLEAN_INTERNAL_CRASHES", &crashes);
+        let run = lean.arg("A.lean").current_dir(&dir.0).output().unwrap();
+        let said = String::from_utf8_lossy(&run.stdout) + String::from_utf8_lossy(&run.stderr);
+        assert_eq!(read("had.txt"), "3", "{at}: {said}");
+        if read("wrote.txt").is_empty() {
+            assert!(!run.status.success(), "{at}: {said}");
+            continue;
+        }
+        assert!(read("wrote.txt").starts_with("0, "), "{at}: {said}");
+        for says in [
+            "'em' depends on axioms: [propext, Classical.choice, Quot.sound]",
+            "asked: #[propext, Classical.choice, Quot.sound]",
+        ] {
+            assert!(said.lines().any(|l| l == says), "{at}: no {says}: {said}");
+        }
     }
 }
 

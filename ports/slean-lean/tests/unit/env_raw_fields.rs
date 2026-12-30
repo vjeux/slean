@@ -172,19 +172,37 @@ fn what_a_structure_is_known_by_is_what_is_asked_of_it() {
         .into_iter()
         .flat_map(watched)
         .collect();
-    assert_eq!(all.len(), 37);
-    // `irBaseExts`, `serverBaseExts` and `entries`: something is built, and nothing noted
-    let silent = [1, 2, 4];
+    assert_eq!(all.len(), 42);
+    // Where something is made, and nothing noted: all that every process is told of but `extensions` and `exts?`.
+    let noted = |of: (u8, usize), field| {
+        let its = |(_, i, s, _): &&(u32, u32, Shape, _)| {
+            (s.objects, s.scalars, *i) == (of.0, of.1, field)
+        };
+        all.iter().find(its).expect("it's told of").0
+    };
+    let noted = [
+        noted(kinds::KernelEnvironment::STRUCTURE, 3),
+        noted(kinds::AsyncConst::STRUCTURE, 1),
+    ];
+    let silent: Vec<u32> = watched(For::All)
+        .map(|(n, ..)| n)
+        .filter(|n| !noted.contains(n))
+        .collect();
     for (n, field, shape, known_by) in &all {
         let of_shape = || structures.iter().filter(|o| is_of(o, shape));
         if silent.contains(n) {
-            // (known as the others of its structure are, whose question is the same; a module's are asked by the array itself)
+            // (known as the others of its structure are, whose question is the same; a module's are asked by the array itself, and a map that's made later by what
+            // slean keeps behind its fields)
             let same = |(m, _, s, k): &&(u32, u32, Shape, &[Held])| {
                 let shapes = [s, shape].map(|s| (s.constructor, s.objects, s.scalars));
                 !silent.contains(m) && shapes[0] == shapes[1] && k == known_by
             };
-            let is_entries = known_by.len() == 1 && u32::from(known_by[0].field) == *field;
-            assert!(all.iter().any(|w| same(&w)) || is_entries, "field {n}");
+            let by_itself = known_by.len() == 1 && u32::from(known_by[0].field) == *field;
+            let is_map = shape.constructor == lean_obj::later::NUMBER;
+            assert!(
+                all.iter().any(|w| same(&w)) || by_itself || is_map,
+                "field {n}"
+            );
         } else if !known_by.is_empty() {
             let any = of_shape().any(|o| is_noted((*n, *field), o));
             assert!(any, "field {n}: no example");
@@ -212,6 +230,13 @@ fn what_a_structure_is_known_by_is_what_is_asked_of_it() {
         let one = of_shape().find(|o| known_by.iter().all(|h| holds(o, h)));
         let value = one.map_or(number(0), held);
         let noted = reads_of(*n, None, &value);
+        // (but for what only an import has: that's never freed, so it never loses a part)
+        let is_map = shape.constructor == lean_obj::later::NUMBER;
+        let modules = (kinds::KernelEnvironment::STRUCTURE, 2);
+        if is_map || ((shape.objects, shape.scalars), *field) == modules {
+            assert!(noted.reads.is_empty(), "field {n}");
+            continue;
+        }
         assert_eq!(noted.is_volatile(), tells_of_moves(*n), "field {n}");
         assert!(!noted.reads.is_empty(), "field {n}");
     }

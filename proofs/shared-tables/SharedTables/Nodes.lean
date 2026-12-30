@@ -42,7 +42,7 @@ one with such an entry are made in Lean's way, one by one (`Kind::takes_out`, `T
 | the changes of a map of names; `turn` by the first entry, as `insert` | `ports/slean-tables/src/lib.rs` `Import::map` | `cccdea03` |
 | the changes of a table of trees; `turn` by the last entry, as `alter` | `ports/slean-tables/src/lib.rs` `Import::tree` | `3d466b6e` |
 | `order_of_alters`: the last entry of each first key | `ports/slean-tables/src/lib.rs` `Lasts::of` | `537d7281` |
-| each module at one place | `ports/slean-tables/src/lib.rs` `Store::modules` | `8e075297` |
+| each module at one place | `ports/slean-tables/src/lib.rs` `Store::modules` | `827c845d` |
 
 The last lines here run Lean's own `insert` and `alter` beside this model. -/
 namespace Nodes

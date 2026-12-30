@@ -204,6 +204,13 @@ impl Names {
         if let Some(all) = numbers(&self.known()) {
             return all;
         }
+        // (in the process's own memory: the file that enters them isn't the last one to ask)
+        slean_base::mem::for_the_process(|| self.enter_new(arrays, &of));
+        numbers(&self.known()).expect("each was entered")
+    }
+
+    /// Those of these arrays that aren't there yet, by what they're known by.
+    fn enter_new(&self, arrays: &[(Whose, &LArray<Object>)], of: &[(usize, Of)]) {
         let mut known = self.known.write().unwrap_or_else(|e| e.into_inner());
         // (what another import entered meanwhile is there)
         let new = of
@@ -230,7 +237,6 @@ impl Names {
             known.add(&self.arrays, which);
             known.numbers.insert(key, which);
         }
-        numbers(&known).expect("each was entered")
     }
 
     /// What says of each name of this array in which bucket of a map it is.

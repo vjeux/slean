@@ -104,8 +104,9 @@ inductive Fact where
   /-- `y` is the field `i`, of the structure `t`, of `x`. -/
   | field (x i t y : Nat)
 
-/-- `t` is the constructor `c`, at some levels and as many parameters as it has, with the fields `fs`. -/
-def IsC (E : World O) (c : Nat) (fs : List Tm) (t : Tm) : Prop := ∃ ls ps s np nf, E.ctor c = some (s, np, nf) ∧ ps.length = np ∧ t = (Tm.const c ls).apps (ps ++ fs) ∧ ∀ p ∈ ps, p.Closed
+/-- `t` is the constructor `c`, at some levels and as many parameters as it has, with the fields `fs`; and not a number's. -/
+def IsC (E : World O) (c : Nat) (fs : List Tm) (t : Tm) : Prop :=
+  ∃ ls ps s np nf, E.ctor c = some (s, np, nf) ∧ ps.length = np ∧ t = (Tm.const c ls).apps (ps ++ fs) ∧ (∀ p ∈ ps, p.Closed) ∧ ¬E.Succ c ls
 
 /-- The slots are what's known of them, where the function's variables stand for `σ`. -/
 def Knows (T : Theory E) (D : Den) (named : List Nat) (σ : List CTm) (s : Nat) : Val → Prop

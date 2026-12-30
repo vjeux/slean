@@ -50,12 +50,12 @@ unsafe fn ctor_scalars(o: *mut lean_object) -> (usize, usize) {
 
 /// # Safety
 /// `a` is a live constructor object with at least `fields` object fields; the copy has that many, which are left for the caller to
-/// set.
+/// set, and Lean's number for its constructor ([`own_tag`](crate::object::own_tag)).
 unsafe fn copy_ctor_shell(a: *mut lean_object, fields: u32) -> *mut lean_object {
     unsafe {
         let (from, scalar_sz) = ctor_scalars(a);
         let r = lean_alloc_ctor(
-            lean_ptr_tag(a) as u32,
+            crate::object::own_tag(a) as u32,
             fields,
             // fits: the size of a constructor there is
             scalar_sz as u32,

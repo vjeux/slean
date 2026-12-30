@@ -75,7 +75,7 @@ fn register(f: Rc<dyn Any>) -> (usize, u64) {
     let generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
     SLOTS.with(|s| {
         let mut s = s.borrow_mut();
-        s.push(Slot {
+        slean_base::mem::with_room(&mut *s).push(Slot {
             generation,
             f: Some(f),
         });

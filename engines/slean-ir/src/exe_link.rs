@@ -151,8 +151,13 @@ fn with_files<S: Into<String> + Clone>(args: &mut Vec<String>, more: &[S]) {
     args.extend(more.iter().cloned().map(Into::into));
 }
 
-/// Whether the library that `-l` names `name` is one of C's, which Lean's own flags name.
+/// Whether the library that `-l` names `name` is one of C's own, or one that Lean's own flags name.
 fn is_of_c(name: &str) -> bool {
+    // (On Linux some are scripts of the linker's. A Mac has them all in one, and no file for each.)
+    const OF_C: [&str; 4] = ["c", "dl", "m", "pthread"];
+    if OF_C.contains(&name) {
+        return true;
+    }
     let flags = crate::leanc::LEANC_STATIC_LINKER_FLAGS.split(' ');
     let mut libraries = flags.filter_map(|flag| flag.strip_prefix("-l"));
     libraries.any(|library| library == name)
@@ -174,7 +179,7 @@ fn may_have_a_main(cc: &str, link: &Link, loaded: &[Loaded]) -> Result<bool, Str
     if loaded.iter().any(may) {
         return Ok(true);
     }
-    // (the C library's own have none, and some of those are scripts of the linker's)
+    // (the C library's own have none)
     for library in link.elsewhere.iter().filter(|l| !is_of_c(&l.name)) {
         let mut found = None;
         for file in &library.files {
@@ -294,7 +299,7 @@ fn change(
     let has = |s: &str| lib.contains(s) || defined.contains(s);
     let lacks = |s: &String| (s.starts_with("l_") || s.starts_with("initialize_")) && !has(s);
     let lacks = needed.iter().any(lacks);
-    let exe = Command::read(args).output();
+    let exe = Command::read(args).writes();
     let what = exe.display().to_string();
     let mut more = Vec::new();
     // spec 035 FR51: a program that nothing outside of it asks for Lean's functions by name has what it uses of slean's library within it.
@@ -797,7 +802,7 @@ pub fn planned<E>(
         }
         (link, loaded, symbols) = read(&of_objects);
     }
-    let output = library.then(|| command.output());
+    let output = library.then(|| command.writes());
     let owed = owed::Owed::of(cc, &of_objects, (&link, &loaded, &symbols), output)?;
     let mut own = unwinder::Own::of(&link, &loaded, &symbols);
     let change = match library {
@@ -1824,8 +1829,14 @@ mod tests {
             )
             .unwrap();
             let shared = f("libshared.so");
+            // (a Mac's linker wants to know that somebody else has what the library lacks)
+            let lacks = match cfg!(target_vendor = "apple") {
+                true => &["-Wl,-undefined,dynamic_lookup"][..],
+                false => &[],
+            };
             let st = std::process::Command::new("cc")
                 .args(["-shared", "-fPIC"])
+                .args(lacks)
                 .arg(f("shared.c"))
                 .arg("-o")
                 .arg(&shared)
@@ -1996,7 +2007,9 @@ mod tests {
             let link = link_inputs(&args, Path::new("/t/lib/lean"), true);
             may_have_a_main("cc", &link, &link.load()).unwrap()
         };
-        assert!(!may(&["-llacks", "-lm", "-lpthread", "-ldl"]));
+        assert!(!may(&["-lm", "-lpthread", "-ldl", "-lc"]));
+        // (on Windows nobody reads what `-l` names)
+        assert_eq!(may(&["-llacks", "-lm"]), cfg!(windows));
         // (of the C library's, but none that Lean's own flags name)
         #[cfg(target_os = "linux")]
         assert!(!may(&["-lresolv"]));
@@ -2031,6 +2044,11 @@ mod tests {
         let (o, script, dir) = (f("o.o"), f("script"), f("lib/lean"));
         let ends = ["-L", &dir, "-lleanshared"];
         let command = |args: &[&str]| strs(&[args, &ends].concat());
+        // (Lean's library is five on Windows, of which a link by one gets the others)
+        let others = WINDOWS_DLLS.iter().map(|(_, l)| *l);
+        let others = others.filter(|l| cfg!(windows) && *l != "-lleanshared");
+        let others: Vec<&str> = others.collect();
+        let linked = |args: &[&str]| [command(args), strs(&others)].concat();
         let mut compiled = Vec::new();
         let mut run = |args: &[String], fails: bool| {
             compiled.clear();
@@ -2062,7 +2080,7 @@ mod tests {
         let there = |i: usize| objects[i].display().to_string();
         assert_eq!(
             planned.args,
-            command(&["-O2", &there(0), &o, &there(1), &there(2), &script])
+            linked(&["-O2", &there(0), &o, &there(1), &there(2), &script])
         );
         assert!(objects.iter().all(|o| o.is_file()) && objects[0] != objects[2]);
         drop(planned);
@@ -2070,7 +2088,7 @@ mod tests {
 
         let with_files = command(&["-MMD", &one]);
         let (planned, compiled) = run(&with_files, false);
-        assert_eq!(planned.ok().expect("a link").args, with_files);
+        assert_eq!(planned.ok().expect("a link").args, linked(&["-MMD", &one]));
         assert_eq!(compiled.len(), 1);
         assert!(compiled[0].1 && !compiled[0].0.contains(&"-MMD".to_string()));
         assert_eq!(run(&with_files, true).0.ok().unwrap().args, with_files);
@@ -2094,7 +2112,10 @@ mod tests {
         std::fs::write(&response, slean_base::response::text(&args)).unwrap();
         let (planned, compiled) = run(&[format!("@{}", response.display())], false);
         let planned = planned.ok().expect("a link");
-        assert!(compiled.len() == 3 && planned.args.len() == args.len() - 4);
+        assert_eq!(
+            (compiled.len(), planned.args.len()),
+            (3, args.len() - 4 + others.len())
+        );
         let line = planned.command_line().unwrap();
         assert!(line.len() == 1 && driver::expanded(&line) == planned.args);
 
@@ -2107,9 +2128,15 @@ mod tests {
         let (_, compiled) = run(&command(&["-O2", &one]), false);
         let options = strs(&["-O2", told[0], told[1], "-c", &one, "-o"]);
         assert_eq!(compiled, [(options, false)]);
-        for args in [&["-MMD", &one][..], &["-shared", &one]] {
+        for (args, others) in [
+            (&["-MMD", &one][..], &others[..]),
+            (&["-shared", &one], &[]),
+        ] {
             let planned = run(&command(args), false).0.ok().expect("a link");
-            assert_eq!(planned.args, [command(args), strs(&told)].concat());
+            assert_eq!(
+                planned.args,
+                [command(args), strs(&told), strs(others)].concat()
+            );
         }
         let itself = format!("-I{include}");
         for args in [

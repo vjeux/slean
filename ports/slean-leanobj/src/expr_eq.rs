@@ -6,6 +6,7 @@ use crate::abi::add_heartbeats;
 use crate::level::level_eq;
 use crate::obj::*;
 use lean_obj::{LString, Value};
+use slean_base::mem::{for_the_process, with_room};
 use std::cell::RefCell;
 
 /// C++ `expr_eq_fn`'s `cache`: the pairs of shared subterms a comparison has met (a pair met again
@@ -79,7 +80,8 @@ impl PairCache {
     #[inline(never)]
     fn grow(&mut self) {
         let n = self.slots.len() * 2;
-        let old = std::mem::replace(&mut self.slots, vec![PairSlot::default(); n]);
+        let new = for_the_process(|| vec![PairSlot::default(); n]);
+        let old = std::mem::replace(&mut self.slots, new);
         let live = self.generation;
         self.shift = 64 - n.trailing_zeros();
         self.generation = 1;
@@ -121,7 +123,7 @@ fn take_cache() -> PairCache {
         .try_with(|p| p.borrow_mut().pop())
         .ok()
         .flatten()
-        .unwrap_or_else(PairCache::new)
+        .unwrap_or_else(|| for_the_process(PairCache::new))
 }
 
 /// A finished comparison's cache back to the pool, emptied (freed when above
@@ -132,7 +134,7 @@ fn return_cache(mut cache: PairCache) {
     if cache.slots.len() <= POOLED_CACHE_SLOTS {
         cache.clear();
         // During thread teardown the pool may be gone: the set is then just freed.
-        let _ = EQ_CACHES.try_with(|p| p.borrow_mut().push(cache));
+        let _ = EQ_CACHES.try_with(|p| with_room(&mut *p.borrow_mut()).push(cache));
     }
 }
 
@@ -295,7 +297,8 @@ fn seen_before(a: &Expr, b: &Expr) -> bool {
         let Ok(mut s) = s.try_borrow_mut() else {
             return false;
         };
-        let t = s.get_or_insert_with(|| vec![0u64; SEEN_SLOTS].into_boxed_slice());
+        let new = || for_the_process(|| vec![0u64; SEEN_SLOTS].into_boxed_slice());
+        let t = s.get_or_insert_with(new);
         let seen = t[i] == h;
         t[i] = h;
         seen

@@ -28,7 +28,7 @@ here.
 | `Step.look` | `engines/slean-olean-abi/src/import.rs` `Together::nobody_has_a_cell` | `754c8167` |
 | nobody has an array | `engines/slean-olean-abi/src/import.rs` `Together::no_map_has_them` | `1fae2d86` |
 | `State.count` | `engines/slean-olean-abi/src/import.rs` `references` | `f99b9369` |
-| what goes, and when | `engines/slean-olean-abi/src/import.rs` `let_go_of_maps` | `95016d78` |
+| what goes, and when | `engines/slean-olean-abi/src/import.rs` `let_go_of_maps` | `a352fff9` |
 | the same: back to the system | `engines/slean-rt-core/src/alloc.rs` `Pages::free` | `3842c321` |
 | the pages' own reference to each array | `engines/slean-olean-abi/src/import.rs` `Memory::map` | `c7ffa874` |
 | the pages, the arrays and the pieces, all of one import | `engines/slean-olean-abi/src/import.rs` `build_maps` | `6ca2d481` |

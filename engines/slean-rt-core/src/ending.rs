@@ -66,6 +66,22 @@ pub fn run_exit(code: u8, message: &[u8]) -> ! {
     }
 }
 
+/// spec 017 FR74: ends the run as a command that failed, after `message` on standard error: exit code 1, no panic and no signal, since nothing of slean's is wrong. As
+/// [`run_exit`], but nothing runs that [`at_exit`] noted: the calling thread may hold what that would wait for.
+#[cold]
+pub fn run_fails(message: &[u8]) -> ! {
+    #[cfg(feature = "runtime")]
+    {
+        crate::stop::stop(crate::stop::Stop::Exit(1), message);
+        if first_to_say() {
+            crate::object::cerr(message);
+        }
+    }
+    #[cfg(not(feature = "runtime"))]
+    slean_base::panic::write_stderr(message);
+    after_streams(1)
+}
+
 /// spec 010 FR112: ends the run as the `catch` of Lean's shell does, for an error that came so far: `what` it is and a line break on
 /// standard error, behind all that was printed, and exit code 1. In a session it ends the session (spec 044 FR10). It doesn't wait for the
 /// tasks that still run, as stock Lean does (DIFFERENCES.md).

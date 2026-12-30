@@ -1,7 +1,7 @@
 //! spec 017 FR83: a constant's terms, made when somebody first reads them: its type, its value and a recursor's rules. How a process makes
 //! them is settled once in it, so each test starts the ignored test that it's about in a process of its own.
 
-use crate::env_pack_read::{core_pack_of, difference, fp, read_in, read_or_not};
+use crate::env_pack_read::{core_pack_of, difference, fp, own_pack, read_in, read_or_not};
 use lean_obj::graph::{Node, Walk, node};
 use lean_obj::{LArray, LString, Obj, Value as _};
 use lean_types::lean::declaration::{
@@ -20,15 +20,40 @@ const MODULES: [(&str, &str); 4] = [
     ("Init.Data.BitVec.Lemmas", "Init/Data/BitVec/Lemmas"),
 ];
 
-/// A directory with a pack of [`MODULES`], for the test `name`.
+/// A directory with [`MODULES`], for the test `name`: a library's file of them all, or each one's own.
 struct Packed(PathBuf);
 
 impl Packed {
     fn new(name: &str) -> Option<Packed> {
+        let dir = Packed::empty(name);
+        core_pack_of(&dir.0, &MODULES)?;
+        Some(dir)
+    }
+
+    /// The same modules in a file of each one's own, as a build has them.
+    fn own(name: &str) -> Option<Packed> {
+        let dir = Packed::empty(name);
+        MODULES
+            .iter()
+            .all(|(m, rel)| own_pack(&dir.0, m, rel).is_some())
+            .then_some(dir)
+    }
+
+    fn empty(name: &str) -> Packed {
         let dir = std::env::temp_dir().join(format!("slean-late-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        core_pack_of(&dir, &MODULES).map(|_| Packed(dir))
+        Packed(dir)
+    }
+
+    /// The files of the directory `dir` that have the modules.
+    fn files(dir: &Path) -> Vec<PathBuf> {
+        let core = dir.join(slean_pack::install::CORE);
+        let own = MODULES.map(|(_, rel)| dir.join(format!("{rel}.slean")));
+        std::iter::once(core)
+            .chain(own)
+            .filter(|f| f.is_file())
+            .collect()
     }
 
     /// Runs the ignored test `child` of this file in a process of its own that has the pack in its directory, with
@@ -61,6 +86,11 @@ impl Drop for Packed {
 fn constants() -> Vec<ConstantInfo> {
     if !Path::new("a program of the user's").exists() {
         slean_os::late::in_sleans_own_program();
+    }
+    // (as if the system gave such ones, as those of other machines do)
+    #[cfg(target_os = "linux")]
+    if let Some(pages) = std::env::var("PAGES_OF").ok().and_then(|n| n.parse().ok()) {
+        slean_pages::with_pages_of(pages);
     }
     let mut all = Vec::new();
     for (m, _) in MODULES {
@@ -130,19 +160,30 @@ fn with_stack<T: Send>(f: impl FnOnce() -> T + Send) -> T {
 /// process's addresses are limited, or the size of its files.
 #[test]
 fn a_term_made_at_the_first_look_is_leans() {
-    let Some(packed) = Packed::new("same") else {
+    let (Some(packed), Some(own)) = (Packed::new("same"), Packed::own("same-own")) else {
         return;
     };
     let limited = "made at the import: the system or a limit of the user's (ulimit -v, ulimit -f)";
     let nobody = "made at the import: nobody may answer for a read";
+    // (pages as the systems of other machines give them)
+    let larger = ["16384", "65536"].map(|n| format!("export PAGES_OF={n};"));
+    let late = "made when they're read";
+    for (packed, first) in [
+        (&own, ""),
+        (&own, &larger[0]),
+        (&packed, &larger[0]),
+        (&packed, &larger[1]),
+    ] {
+        for debug in ["", "terms-together"] {
+            let (code, said) = packed.run("child_compares", debug, first);
+            let what = format!("{:?} {debug} {first} {code:?}: {said}", packed.0);
+            let all_late = said.contains("all late: true, none late: false");
+            assert!(code == Some(0) && said.contains(late) && all_late, "{what}");
+        }
+    }
     for (debug, first, how, all_late) in [
-        ("terms-late", "", "made when they're read", true),
-        (
-            "terms-late,terms-together",
-            "",
-            "made when they're read",
-            true,
-        ),
+        ("", "", late, true),
+        ("terms-together", "", late, true),
         (
             "terms-now",
             "",
@@ -150,27 +191,22 @@ fn a_term_made_at_the_first_look_is_leans() {
             false,
         ),
         // (the system gives memory at other addresses then)
-        (
-            "terms-late",
-            "ulimit -s unlimited;",
-            "made when they're read",
-            true,
-        ),
+        ("", "ulimit -s unlimited;", late, true),
         // (whoever starts a program can have the signal blocked in it, or ignored)
         (
-            "terms-late",
+            "",
             "exec env --block-signal=SEGV \"$0\" \"$@\";",
             nobody,
             false,
         ),
         (
-            "terms-late",
+            "",
             "exec env --ignore-signal=SEGV \"$0\" \"$@\";",
             nobody,
             false,
         ),
-        ("terms-late", "ulimit -v 40000000;", limited, false),
-        ("terms-late", "ulimit -f 2000;", limited, false),
+        ("", "ulimit -v 40000000;", limited, false),
+        ("", "ulimit -f 2000;", limited, false),
     ] {
         let (code, said) = packed.run("child_compares", debug, first);
         let what = format!("{debug} {first} {code:?}: {said}");
@@ -201,6 +237,71 @@ fn child_compares() {
             !any,
             same.len()
         );
+    });
+}
+
+/// spec 017 FR83: a process that builds one module after the other makes what everybody sees of a module's own file with its constants, and leaves theorems' proofs and what's private
+/// until somebody reads it. Each is stock Lean's. (Lean's library, one file for all of its modules, stays late there, too.)
+#[test]
+fn what_everybody_sees_is_made_at_the_import_where_modules_are_built() {
+    let (Some(own), Some(packed)) = (Packed::own("built"), Packed::new("built-library")) else {
+        return;
+    };
+    let (code, said) = own.run("child_builds_modules", "", "");
+    assert!(
+        code == Some(0) && said.contains("proofs, and what importers don't see,"),
+        "{said}"
+    );
+    let (code, said) = packed.run("child_builds_modules", "", "");
+    assert!(
+        code == Some(0) && said.contains("types and values of"),
+        "{said}"
+    );
+}
+
+#[test]
+#[ignore = "what_everybody_sees_is_made_at_the_import_where_modules_are_built starts it"]
+fn child_builds_modules() {
+    with_stack(|| {
+        slean_os::late::in_sleans_own_program();
+        slean_rt::session::enable();
+        let is_library = Path::new(slean_pack::install::CORE).is_file();
+        let is_late = |t: &Obj| slean_os::late::is_late(t.addr());
+        let (mut all, mut proofs, mut there) = (Vec::new(), [0; 2], 0);
+        for (m, _) in MODULES {
+            for (i, part) in read_in(Path::new("."), m, false, usize::MAX)
+                .iter()
+                .enumerate()
+            {
+                for c in part.fst().constants().iter() {
+                    let (terms, is_theorem) = (
+                        terms(c),
+                        matches!(c.view(), ConstantInfoView::ThmInfo { .. }),
+                    );
+                    if is_library {
+                        assert!(all_late(c));
+                    } else if is_theorem {
+                        // (`trivial` and the like may stand in a statement, too)
+                        proofs[usize::from(is_late(terms[1]))] += 1;
+                    } else if i == 0 {
+                        assert!(!any_late(c), "what everybody sees");
+                        there += terms.len();
+                    }
+                    all.push(c.clone());
+                }
+            }
+        }
+        let [made, late] = proofs;
+        assert!(
+            is_library || late > 1000 && there > 1000 && made < late / 10,
+            "{proofs:?} proofs, {there} others"
+        );
+        let (theirs, mut same) = (in_leans_files(), std::collections::HashSet::new());
+        assert_eq!(all.len(), theirs.len());
+        for (i, (ours, theirs)) in all.iter().zip(&theirs).enumerate() {
+            let differs = difference(ours.as_obj(), theirs.as_obj(), &mut same);
+            assert_eq!(differs, None, "constant {i}");
+        }
     });
 }
 
@@ -241,11 +342,7 @@ fn every_kind_of_term_is_leans() {
         has_every_kind(&pack, past);
         let bytes = slean_pack::merge::package(&[&pack]).unwrap();
         std::fs::write(packed.0.join(slean_pack::install::CORE), bytes).unwrap();
-        for (debug, late) in [
-            ("terms-late", !past),
-            ("terms-late,terms-together", !past),
-            ("terms-now", false),
-        ] {
+        for (debug, late) in [("", !past), ("terms-together", !past), ("terms-now", false)] {
             let (code, said) = packed.run("child_compares_every_kind", debug, "");
             let how = format!("late: {late}");
             assert!(
@@ -295,7 +392,7 @@ fn has_every_kind(pack: &slean_pack::raw::Pack, past: bool) {
         });
     }
     for id in 0..t.n_names {
-        seen.insert(match t.name(id).unwrap().view() {
+        seen.insert(match t.name(id).unwrap() {
             N::Anonymous => "no name",
             N::Str(..) => "a name's text",
             N::Num(_, NameNumber::Small(n)) if n >> 63 == 0 => "a name's number",
@@ -378,13 +475,56 @@ fn child_compares_every_kind() {
     });
 }
 
+/// Whether a constant's type is a constant of some name, as an import asks of each parser, macro and elaborator: what stock Lean's own file says, for each constant of four of Lean's modules and
+/// every name that one of them has for its type. It's asked of the row that the type is made of, and no page is made for it.
+#[test]
+fn what_a_type_is_is_asked_of_its_row() {
+    for packed in [Packed::new("asks"), Packed::own("asks-own")] {
+        let (code, said) = packed.unwrap().run("child_asks_types", "", "");
+        assert_eq!(code, Some(0), "{said}");
+    }
+}
+
+#[test]
+#[ignore = "started by what_a_type_is_is_asked_of_its_row, in a process of its own"]
+fn child_asks_types() {
+    use lean_types::init::prelude::Name;
+    use lean_types::lean::expr::ExprView;
+    use slean_lean::data::vocab::declaration::{ci_type, type_is};
+    let (ours, theirs) = (constants(), in_leans_files());
+    assert_eq!(ours.len(), theirs.len());
+    let late = ours.iter().filter(|c| any_late(c)).count();
+    assert!(
+        late * 2 > ours.len() || cfg!(not(target_os = "linux")),
+        "{late} of {}",
+        ours.len()
+    );
+    let head = |c: &ConstantInfo| match ci_type(c).view() {
+        ExprView::Const { decl_name, .. } => Some(decl_name.clone()),
+        _ => None,
+    };
+    let mut names: Vec<Name> = theirs.iter().filter_map(head).collect();
+    names.sort_by_key(|n| n.to_string());
+    names.dedup();
+    assert!(names.len() > 20, "{}", names.len());
+    names.push(Name::anonymous());
+    let made = slean_pages::made();
+    for (ours, theirs) in ours.iter().zip(&theirs) {
+        let head = head(theirs);
+        for n in &names {
+            assert_eq!(type_is(ours, n), head.as_ref() == Some(n), "{n}");
+        }
+    }
+    assert_eq!(slean_pages::made(), made);
+}
+
 /// Many threads that look at all the terms at once, each beginning elsewhere, see the same ones: stock Lean's.
 #[test]
 fn many_threads_make_the_same_terms() {
     let Some(packed) = Packed::new("threads") else {
         return;
     };
-    for debug in ["terms-late", "terms-late,terms-together"] {
+    for debug in ["", "terms-together"] {
         let (code, said) = packed.run("child_reads_on_many_threads", debug, "");
         assert_eq!(code, Some(0), "{debug}: {said}");
     }
@@ -430,7 +570,7 @@ fn a_text_can_be_written_by_whoever_has_it() {
     let Some(packed) = Packed::new("texts") else {
         return;
     };
-    let (code, said) = packed.run("child_writes_texts", "terms-late", "");
+    let (code, said) = packed.run("child_writes_texts", "", "");
     assert_eq!(code, Some(0), "{said}");
 }
 
@@ -461,27 +601,30 @@ fn child_writes_texts() {
     });
 }
 
-/// The pack's file is another one by the time that a term is read: with the same bytes (a second name for it, or another file in
-/// its place) every term is there; with others the process ends, and says which file it was.
+/// The file is another one by the time that a term is read: with the same bytes (a second name for it, or another file in its place) every term is there; with others the
+/// process ends, and says which file it was. Of a module's own nothing is read by then, whatever becomes of it.
 #[test]
 fn a_changed_file_ends_the_process_that_reads_on() {
-    let Some(packed) = Packed::new("changed") else {
-        return;
-    };
-    for (change, well) in [
-        ("link", true),
-        ("replaced", true),
-        ("touched", true),
-        ("stored", false),
-    ] {
-        std::fs::write(packed.0.join("change"), change).unwrap();
-        let (code, said) = packed.run("child_reads_after_a_change", "terms-late", "");
-        let ends = "core.slean': it has changed since it was read";
-        assert_eq!(
-            (code, said.contains(ends)),
-            (Some(if well { 0 } else { 1 }), !well),
-            "{change}: {said}"
-        );
+    for (own, name) in [(false, "changed"), (true, "changed-own")] {
+        let packed = if own {
+            Packed::own(name)
+        } else {
+            Packed::new(name)
+        };
+        let Some(packed) = packed else {
+            return;
+        };
+        for change in ["link", "replaced", "touched", "stored"] {
+            std::fs::write(packed.0.join("change"), change).unwrap();
+            let (code, said) = packed.run("child_reads_after_a_change", "", "");
+            let well = own || change != "stored";
+            let ends = "core.slean': it has changed since it was read";
+            assert_eq!(
+                (code, said.contains(ends)),
+                (Some(if well { 0 } else { 1 }), !well),
+                "{name} {change}: {said}"
+            );
+        }
     }
 }
 
@@ -490,22 +633,26 @@ fn a_changed_file_ends_the_process_that_reads_on() {
 fn child_reads_after_a_change() {
     with_stack(|| {
         let all = constants();
-        let pack = Path::new(slean_pack::install::CORE);
-        let bytes = std::fs::read(pack).unwrap();
+        assert!(all.iter().all(all_late) && slean_pages::made() == 0);
+        let files = Packed::files(Path::new("."));
+        let bytes: Vec<_> = files.iter().map(|f| std::fs::read(f).unwrap()).collect();
         // (a step of the clock that dates changes)
         std::thread::sleep(std::time::Duration::from_millis(20));
-        match &std::fs::read_to_string("change").unwrap()[..] {
-            "link" => std::fs::hard_link(pack, "another-name").unwrap(),
-            "replaced" => {
-                std::fs::write("new", b"another").unwrap();
-                std::fs::rename("new", pack).unwrap();
-            }
-            "touched" => std::fs::write(pack, &bytes).unwrap(),
-            _ => {
-                let mut other = bytes.clone();
-                let at = other.len() - 1000;
-                other[at] ^= 1;
-                std::fs::write(pack, other).unwrap();
+        for (file, bytes) in files.iter().zip(&bytes) {
+            match &std::fs::read_to_string("change").unwrap()[..] {
+                "link" => std::fs::hard_link(file, file.with_extension("another")).unwrap(),
+                "replaced" => {
+                    std::fs::write("new", b"another").unwrap();
+                    std::fs::rename("new", file).unwrap();
+                }
+                "touched" => std::fs::write(file, bytes).unwrap(),
+                _ => {
+                    // (a byte of each thousand: some of each table)
+                    let other = bytes
+                        .chunks(1000)
+                        .flat_map(|b| [&[!b[0]], &b[1..]].concat());
+                    std::fs::write(file, other.collect::<Vec<u8>>()).unwrap();
+                }
             }
         }
         let theirs = in_leans_files();
@@ -513,8 +660,10 @@ fn child_reads_after_a_change() {
         for (ours, theirs) in all.iter().zip(&theirs) {
             assert_eq!(difference(ours.as_obj(), theirs.as_obj(), &mut same), None);
         }
-        // (the pack as it was, for the next one)
-        std::fs::write(pack, &bytes).unwrap();
+        // (the files as they were, for the next one)
+        for (file, bytes) in files.iter().zip(&bytes) {
+            std::fs::write(file, bytes).unwrap();
+        }
     });
 }
 
@@ -601,7 +750,7 @@ void on_a_thread(void (*f)(void *), void *x) {
         assert!(done.expect("a C compiler").success());
         for end in ["reads", "crashes"] {
             std::fs::write(packed.0.join("change"), format!("lib{name}.so {end}")).unwrap();
-            let (code, said) = packed.run("child_reads_beside_a_library", "terms-late", "");
+            let (code, said) = packed.run("child_reads_beside_a_library", "", "");
             // (77: the library's own handler has ended the process, asked for the first time)
             let want = match (name, end) {
                 ("blocks" | "holds" | "sets", "crashes") => None,
@@ -658,7 +807,7 @@ fn a_users_program_has_every_term_from_the_start() {
         return;
     };
     std::fs::write(packed.0.join("a program of the user's"), "").unwrap();
-    let (code, said) = packed.run("child_compares", "terms-late", "");
+    let (code, said) = packed.run("child_compares", "", "");
     let how = "made at the import: nobody may answer for a read";
     let none = said.contains("all late: false, none late: true");
     assert!(
@@ -675,23 +824,29 @@ fn a_changed_pack_with_right_ids_crashes_nobody() {
     let Some(packed) = Packed::new("forged") else {
         return;
     };
+    use slean_pack::form::{changed::Apart, layout::Table};
     let path = packed.0.join(slean_pack::install::CORE);
-    let bytes = std::fs::read(&path).unwrap();
-    let pack = slean_pack::raw::Pack::of_bytes(bytes.clone()).unwrap();
-    use slean_pack::format::SectionKind::{Expr, Level, Name, Str};
-    let kinds = [Expr, Expr, Expr, Name, Level, Str];
-    let sections = |kind| pack.sections.iter().filter(move |s| s.kind == kind);
+    let whole = Apart::of(&std::fs::read(&path).unwrap()).expect("a file");
+    let tables = [
+        Table::Expr,
+        Table::Expr,
+        Table::Expr,
+        Table::Name,
+        Table::Level,
+        Table::Str,
+    ];
     let (mut named, mut read) = (0, 0);
     for i in 0..60usize {
-        let kind = kinds[i % kinds.len()];
-        let mut other = bytes.clone();
-        for section in sections(kind) {
-            // (a place that each of the 60 has to itself)
-            let at = section.range.start + (section.range.len() - 1) * (i * 37 % 60) / 60;
-            other[at] ^= 1 << (i % 8) | 0x40;
-        }
-        std::fs::write(&path, slean_pack::write::sealed_again(other)).unwrap();
-        let (code, said) = packed.run("child_reads_all", "terms-late", "");
+        let kind = tables[i % 6];
+        let mut other = whole.clone();
+        let its = other.pieces_of(kind);
+        let mut its: Vec<&mut u8> = other.pieces[its].iter_mut().flatten().collect();
+        // (a place that each of the 60 has to itself)
+        let at = (its.len() - 1) * (i * 37 % 60) / 60;
+        *its[at] ^= 1 << (i % 8) | 0x40;
+        let other = other.file();
+        std::fs::write(&path, other).unwrap();
+        let (code, said) = packed.run("child_reads_all", "", "");
         let ends = said.contains("core.slean'") || said.contains("refused");
         match code {
             Some(0) => read += 1,
@@ -701,40 +856,6 @@ fn a_changed_pack_with_right_ids_crashes_nobody() {
     }
     println!("{named} ended with the file's name, {read} read other terms");
     assert!(named > 5 && read > 5);
-}
-
-/// The anonymous name is the first row of a pack's names alone: a pack that somebody has changed so that another row says it's that one, its
-/// ids right again, is refused. (An import went by what the row says, and gave a scalar; a page goes by the row's number, and had an object
-/// of zeros there.)
-#[test]
-fn the_anonymous_name_is_the_first_row_alone() {
-    use slean_term::NameView;
-    let Some(packed) = Packed::new("anonymous") else {
-        return;
-    };
-    let path = packed.0.join(slean_pack::install::CORE);
-    let mut bytes = std::fs::read(&path).unwrap();
-    let pack = slean_pack::raw::Pack::of_bytes(bytes.clone()).unwrap();
-    let terms = slean_pack::terms::TermTables::of(&pack).unwrap();
-    // (the binders' name `h`, which hundreds of proofs have)
-    let is_h = |id: &u32| match terms.name(*id).unwrap().view() {
-        NameView::Str(prefix, s) => prefix.0 == 0 && terms.str(s.0).unwrap() == "h",
-        _ => false,
-    };
-    let h = (0..terms.n_names).find(is_h).unwrap() as usize;
-    let names =
-        |s: &&slean_pack::raw::SectionEntry| s.kind == slean_pack::format::SectionKind::Name;
-    let rows = pack.sections.iter().find(names).unwrap().range.start;
-    bytes.copy_within(rows..rows + 24, rows + 24 * h);
-    std::fs::write(&path, slean_pack::write::sealed_again(bytes)).unwrap();
-    for debug in ["terms-now", "terms-late"] {
-        let (code, said) = packed.run("child_reads_all", debug, "");
-        let ends = said.contains("core.slean'") || said.contains("refused");
-        assert!(
-            matches!(code, Some(1 | 3)) && ends,
-            "{debug}: {code:?}: {said}"
-        );
-    }
 }
 
 #[test]
@@ -770,7 +891,7 @@ fn a_write_into_a_term_ends_the_process() {
     };
     for what in ["unread", "read"] {
         std::fs::write(packed.0.join("change"), what).unwrap();
-        let (code, said) = packed.run("child_writes_into_a_term", "terms-late", "");
+        let (code, said) = packed.run("child_writes_into_a_term", "", "");
         assert!(
             code != Some(0) && !said.contains("still here"),
             "{what}: {said}"

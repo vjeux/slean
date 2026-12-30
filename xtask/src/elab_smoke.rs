@@ -25,11 +25,15 @@ pub const USAGE: &str = "  elab-smoke [--lean BIN]
       table says (spec 027 FR42).
       pre-push runs it when the commits touch ports/slean-meta-arena or slean-lean's elab,
       elab_decl, meta, simp, tactic, tactic_meta or grind sources and the toolchain was built
-      from the tree. The full check has it from there, and doesn't run it.
+      from the tree, and while it has the time; `main` is asked it all the time.
 ";
 
-/// Each check's limit.
+/// Each check's limit, by the clock, where nothing else runs beside them.
 const LIMIT: Duration = Duration::from_secs(15);
+
+/// Where the other checks of a push do ([`pre_push`]): one that never ends is ended all the same, and one that takes 12 s alone isn't called wrong for their work. (Dec 30, 2026: so it was,
+/// at 15.) `main` asks the other limit, on a machine of its own.
+const LIMIT_BESIDE_OTHERS: Duration = Duration::from_secs(60);
 
 /// spec 027 FR42: how many questions of each kind the modules from `stdlib/src` ask the native
 /// engine, all together (`SLEAN_DEBUG=defeq-native-stats`), measured on this branch
@@ -228,8 +232,8 @@ fn every_check(root: &Path, scratch: &Path) -> Vec<Check> {
     out
 }
 
-/// Runs the checks with `lean`, all at once; `Err` lists those that failed or did not end.
-pub fn smoke(root: &Path, lean: &Path) -> Result<(), String> {
+/// Runs the checks with `lean`, all at once; `Err` lists those that failed or did not end within `limit`.
+fn smoke(root: &Path, lean: &Path, limit: Duration) -> Result<(), String> {
     let logs = root.join("target/elab-smoke");
     std::fs::create_dir_all(&logs).map_err(|e| format!("{}: {e}", logs.display()))?;
     crate::tcb::lean_sources(root)?;
@@ -241,7 +245,7 @@ pub fn smoke(root: &Path, lean: &Path) -> Result<(), String> {
             .map(|(i, c)| {
                 let log = logs.join(format!("{i}.log"));
                 s.spawn(move || {
-                    let mut spec = Spec::new(lean, &c.cwd).args(&c.args).timeout(LIMIT);
+                    let mut spec = Spec::new(lean, &c.cwd).args(&c.args).timeout(limit);
                     if c.counted {
                         spec = spec.env("SLEAN_DEBUG", "defeq-native-stats");
                     }
@@ -261,7 +265,7 @@ pub fn smoke(root: &Path, lean: &Path) -> Result<(), String> {
                                     .unwrap_or_default();
                                 Err(format!(
                                     "did not end in {} s (log {}){}{top}",
-                                    LIMIT.as_secs(),
+                                    limit.as_secs(),
                                     log.display(),
                                     if top.is_empty() {
                                         ""
@@ -347,7 +351,7 @@ pub fn run_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String> {
             lean.display()
         ));
     }
-    smoke(&root, &lean)
+    smoke(&root, &lean, LIMIT)
 }
 
 /// pre-push's part (spec 004 DEC-12): the check, when the commits since `base` touch the
@@ -369,7 +373,8 @@ pub fn pre_push(root: &Path, changed: &[&str]) -> Result<Option<String>, String>
         )));
     }
     eprintln!("pre-push: elab-smoke (spec 004 DEC-12)");
-    smoke(root, &toolchain.join("bin/lean")).map(|()| None)
+    let lean = toolchain.join("bin/lean");
+    smoke(root, &lean, LIMIT_BESIDE_OTHERS).map(|()| None)
 }
 
 #[cfg(test)]

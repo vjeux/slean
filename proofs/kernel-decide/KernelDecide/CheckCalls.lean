@@ -129,7 +129,7 @@ def call_ (M : Makers F) (e : Nat) (env : List Nat) (ctx : List Frame) (c : Now)
                     have l : ((argsOf ctx).1.take (k + 1)).length = k + 1 := by rw [List.length_take]; exact Nat.min_eq_left hk
                     rw [take_split (np := np) hk]
                     simp only [Eye.up, view_tm hv]
-                    exact .con hc (by rw [List.length_take, l]; omega) (by rw [List.length_drop, l]; omega) (os.ok st) (i st).1 (i st).2⟩⟩
+                    exact .con hc hs (by rw [List.length_take, l]; omega) (by rw [List.length_drop, l]; omega) (os.ok st) (i st).1 (i st).2⟩⟩
                 else .error "a constructor with other numbers"
               | none => .error "no such constructor"
           | _ => do

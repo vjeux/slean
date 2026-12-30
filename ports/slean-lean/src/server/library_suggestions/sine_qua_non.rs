@@ -299,13 +299,15 @@ fn imported_trigger_maps(
     let ext = crate::lean_globals::lean::library_suggestions::sine_qua_non::SINE_QUA_NON_EXT.get();
     let ext = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext);
     let async_mode = ext.to_env_extension().async_mode().clone();
-    LArray::from_obj(crate::env::environment::persistent_get_state(
+    let maps = LArray::<LArray<Obj>>::from_obj(crate::env::environment::persistent_get_state(
         lean_types::init::prelude::Inhabited::<Obj>::from_obj(LArray::<Obj>::new().into_obj()),
         ext,
         env.clone(),
         &async_mode,
         Name::anonymous(),
-    ))
+    ));
+    crate::env::pack_read::build_each(maps.iter());
+    maps
 }
 
 /// `Lean.LibrarySuggestions.SineQuaNon.sineQuaNonTriggerMap`: the "sine qua non" triggers of the

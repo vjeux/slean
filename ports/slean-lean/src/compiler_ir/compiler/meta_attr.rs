@@ -65,7 +65,7 @@ pub fn is_decl_meta(env: LeanEnvironment, decl_name: &Name) -> bool {
     // an imported declaration's module entries, else the local state
     match crate::env::environment::get_module_idx_for_q(&env, decl_name).get() {
         Some(idx) => {
-            let es = crate::env::environment::module_entries_for_names(
+            let es = crate::env::environment::imported_module_entries(
                 name_set_inhabited(),
                 ext,
                 &env,
@@ -73,10 +73,7 @@ pub fn is_decl_meta(env: LeanEnvironment, decl_name: &Name) -> bool {
                 OLeanLevel::Exported,
             );
             slean_rt::containers::asked::name(infer_for);
-            crate::compiler_ir::bin_search_by(&es, infer_for, Name::cast_ref, |a, b| {
-                quick_cmp(a, b).is_lt()
-            })
-            .is_some()
+            crate::env::pack_read::has_name(&es, infer_for)
         }
         None => {
             let s = crate::env::env_extension::simple_state_ref(
@@ -204,7 +201,8 @@ pub fn init_fn_decl_meta_ext() -> Result<Obj, lean_types::init::system::io_error
         PRIVATE_DECL_META_EXT.get().clone(),
         // `addEntryFn := fun s n => s.insert n`
         name_set_insert().into_obj(),
-        decl_meta_ext_lam_0().into_obj(),
+        // `fun _ => {}`
+        lean_obj::closure::Closure::always(TreeSet::<Name>::empty().into_obj(), 1).into_obj(),
         decl_meta_ext_lam_1().into_obj(),
         LOption::some(decl_meta_ext_lam_3(Obj::boxed(0)).into_obj()),
         AsyncMode::sync(),
@@ -215,15 +213,6 @@ pub fn init_fn_decl_meta_ext() -> Result<Obj, lean_types::init::system::io_error
         crate::compiler_ir::shared(crate::compiler_ir::recast(descr)),
     )
     .map(lean_obj::Value::into_obj)
-}
-
-/// `initFn`'s `addImportedFn := fun _ => {}`.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.MetaAttr.0.Lean.initFn._lam_0._@.Lean.Compiler.MetaAttr.358778973._hygCtx._hyg.2",
-    boxed
-)]
-pub fn init_fn_lam_0(_imported: &Obj) -> Obj {
-    TreeSet::<Name>::empty().into_obj()
 }
 
 /// `initFn`'s `toArrayFn := fun es => es.toArray` (the field's default).
@@ -265,7 +254,6 @@ pub fn init_fn_lam_3(_capacity: Obj, _env: &Obj, _s: &Obj, entries: Obj) -> Obj 
 lean_obj::import! {
     pap fn name_set_insert() -> Closure = "l_Lean_NameSet_insert" / 2;
     pap fn replay_of_filter(alpha: Obj, sigma: Obj, p: Obj, f: Obj) -> Closure = "l_Lean_SimplePersistentEnvExtension_replayOfFilter___boxed" / 7;
-    pap fn decl_meta_ext_lam_0() -> Closure = "l___private_Lean_Compiler_MetaAttr_0__Lean_initFn___lam__0_00___x40_Lean_Compiler_MetaAttr_358778973____hygCtx___hyg_2____boxed" / 1;
     pap fn decl_meta_ext_lam_1() -> Closure = "l___private_Lean_Compiler_MetaAttr_0__Lean_initFn___lam__1_00___x40_Lean_Compiler_MetaAttr_358778973____hygCtx___hyg_2_" / 1;
     pap fn decl_meta_ext_lam_2() -> Closure = "l___private_Lean_Compiler_MetaAttr_0__Lean_initFn___lam__2_00___x40_Lean_Compiler_MetaAttr_358778973____hygCtx___hyg_2____boxed" / 2;
     pap fn decl_meta_ext_lam_3(capacity: Obj) -> Closure = "l___private_Lean_Compiler_MetaAttr_0__Lean_initFn___lam__3_00___x40_Lean_Compiler_MetaAttr_358778973____hygCtx___hyg_2____boxed" / 4;

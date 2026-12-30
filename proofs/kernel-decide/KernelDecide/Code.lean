@@ -210,7 +210,7 @@ theorem code_right (ops : OpsRight E P) (types : TypesRight E P) {at_ : Look_} {
       · exact Nat.lt_of_lt_of_le (ai i (List.mem_of_mem_take m)) lq
       · exact fin i m
     · rw [all_alike (mv.alike.trans a2 mv.slots) f.ok.first th] at hk ⊢
-      obtain ⟨ls', ps, s', np', nf', ct, lp, hb, cp⟩ := con
+      obtain ⟨ls', ps, s', np', nf', ct, lp, hb, cp, ns⟩ := con
       have hm1 : r.major + 1 ≤ (argsOf ctx).1.length := (List.getElem?_eq_some_iff.1 hm).1
       have fm : r.first ≤ r.major := Nat.le_add_right ..
       rw [all_args D2 named _ hm1] at hk
@@ -220,7 +220,7 @@ theorem code_right (ops : OpsRight E P) (types : TypesRight E P) {at_ : Look_} {
       have tk : (argsOf ctx).1.take (r.major + 1) = (argsOf ctx).1.take r.major ++ [major] := by rw [List.take_add_one, hm]; rfl
       rw [tk, List.map_append, Tm.apps_append] at k0 ⊢
       have cf : ∀ a ∈ fs.map (·.1), a.Closed := fun a m => by obtain ⟨b, _, rfl⟩ := List.mem_map.1 m; exact b.2
-      have R := Red.rule (E := E) (R := T.eq) (ls := ls) (ls' := ls') (as := ((argsOf ctx).1.take r.major).map fun s => (D2 s).1) (ps := ps) (fs := fs.map (·.1)) rec_ nk (by simp; omega) (by rw [ct]; rfl) f1 i1 s1 (by simp)
+      have R := Red.rule (E := E) (R := T.eq) (ls := ls) (ls' := ls') (as := ((argsOf ctx).1.take r.major).map fun s => (D2 s).1) (ps := ps) (fs := fs.map (·.1)) rec_ nk (by simp; omega) (by rw [ct]; rfl) ns f1 i1 s1 (by simp)
       have q := Theory.Same.app k0 (.refl _) (hb ▸ em)
       refine .trans q (.trans (.step (q.good k0) R (rule_closed (slots_closed D2 _) cp cf) (side_closed cl (slots_closed D2 _) cf)) ?_)
       rw [← List.map_take, List.take_take, Nat.min_eq_left fm, List.map_append, hfs]
@@ -247,7 +247,7 @@ theorem code_right (ops : OpsRight E P) (types : TypesRight E P) {at_ : Look_} {
         rcases List.mem_append.1 m with m | m
         · exact ai i (List.mem_of_mem_take m)
         · exact mv.fine.ok.facts_in _ known i m
-      · obtain ⟨ls', ps, s', np', nf', ct, lp, hb, cp⟩ := con
+      · obtain ⟨ls', ps, s', np', nf', ct, lp, hb, cp, ns⟩ := con
         have hm1 : r.major + 1 ≤ (argsOf ctx).1.length := (List.getElem?_eq_some_iff.1 hm).1
         have fm : r.first ≤ r.major := Nat.le_add_right ..
         rw [all_args D' named _ hm1] at hk
@@ -257,7 +257,7 @@ theorem code_right (ops : OpsRight E P) (types : TypesRight E P) {at_ : Look_} {
         have tk : (argsOf ctx).1.take (r.major + 1) = (argsOf ctx).1.take r.major ++ [major] := by rw [List.take_add_one, hm]; rfl
         rw [tk, List.map_append, Tm.apps_append] at k0 ⊢
         have em : T.Same (D' major).1 w := .trans (.symm eu) (.trans (.symm eq) ew)
-        have R := Red.rule (E := E) (R := T.eq) (ls := ls) (ls' := ls') (as := ((argsOf ctx).1.take r.major).map fun s => (D' s).1) (ps := ps) (fs := its.map fun s => (D' s).1) rec_ nk (by simp; omega) (by rw [ct]; rfl) f1 i1 s1 (by simp)
+        have R := Red.rule (E := E) (R := T.eq) (ls := ls) (ls' := ls') (as := ((argsOf ctx).1.take r.major).map fun s => (D' s).1) (ps := ps) (fs := its.map fun s => (D' s).1) rec_ nk (by simp; omega) (by rw [ct]; rfl) ns f1 i1 s1 (by simp)
         have q := Theory.Same.app k0 (.refl _) (hb ▸ em)
         refine .trans q (.trans (.step (q.good k0) R (rule_closed (slots_closed D' _) cp (slots_closed D' _)) (side_closed cl (slots_closed D' _) (slots_closed D' _))) ?_)
         rw [← List.map_take, List.take_take, Nat.min_eq_left fm, List.map_append]

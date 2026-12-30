@@ -1049,7 +1049,8 @@ pub fn came_with_this(objects: &[Object]) -> Vec<bool> {
         let own = objects.iter().position(|o| o.has(here));
         let mut came = came_with(objects, own);
         for (came, o) in came.iter_mut().zip(objects) {
-            *came |= o.base == kernels;
+            // (by what it has, not by its base: that one is 0 in an emulator that has given its parts their addresses itself)
+            *came |= o.has(kernels);
         }
         came
     }
@@ -1141,7 +1142,7 @@ unsafe fn own_handle() -> *mut c_void {
 }
 
 /// Why the last call of this thread to the loader failed, if one did, asked once. (Windows: the number of the thread's last
-/// error.)
+/// error, which is all that Lean's runtime says of it there.)
 pub fn last_error() -> Option<String> {
     #[cfg(unix)]
     // SAFETY: null, or a NUL-terminated message that is there until the thread's next call to the loader.
@@ -1153,7 +1154,7 @@ pub fn last_error() -> Option<String> {
     {
         // SAFETY: no precondition.
         let number = unsafe { windows_sys::Win32::Foundation::GetLastError() };
-        Some(format!("Windows error {number}"))
+        Some(number.to_string())
     }
 }
 
@@ -1403,6 +1404,19 @@ mod pe {
         find.map_or(core::ptr::null_mut(), |find| unsafe { find(name.as_ptr()) })
     }
 
+    /// All modules in the order in which a name is looked for: as they were loaded, but for two that Windows' own programs have for a C library, at
+    /// the end. (`ntdll` is always the second one, and its `sin`, `pow` and `log` say something else in the last bit than those that a program is
+    /// linked with, which are `ucrtbase`'s.)
+    fn as_looked_for() -> Vec<HMODULE> {
+        let windows_own = [c"ntdll.dll", c"msvcrt.dll"].map(|name| {
+            // SAFETY: a NUL-terminated name; the module isn't held.
+            unsafe { GetModuleHandleW(wide(name).as_ptr()) }
+        });
+        let mut all: Vec<HMODULE> = each(|module| module.DllBase);
+        all.sort_by_key(|module| windows_own.contains(module));
+        all
+    }
+
     pub(super) unsafe fn first(name: &CStr, others: bool) -> *mut c_void {
         let own = module_with(first as *const () as usize, false);
         if !others {
@@ -1416,13 +1430,35 @@ mod pe {
             let p = unsafe { find_in(module, name) };
             (!p.is_null() && !(others && own == Some(module))).then_some(p)
         };
-        let found = each(|module| module.DllBase).into_iter().find_map(of);
+        let found = as_looked_for().into_iter().find_map(of);
         found.unwrap_or(core::ptr::null_mut())
     }
 }
 
 #[cfg(windows)]
 use pe::{all, base_of, be_told, close, find_in, first, open, open_again, open_named, own_handle};
+
+#[cfg(all(test, windows))]
+mod windows_tests {
+    use super::*;
+
+    /// spec 015 FR14: a function of the C library's is the one that the program is linked with, whatever Windows' own modules have under its name; and
+    /// what they alone have is found, too.
+    #[test]
+    fn a_c_function_is_the_c_library_s() {
+        for (name, file) in [
+            (c"sin", "ucrtbase.dll"),
+            (c"pow", "ucrtbase.dll"),
+            (c"exp2", "ucrtbase.dll"),
+            (c"memcpy", "ucrtbase.dll"),
+            (c"NtClose", "ntdll.dll"),
+        ] {
+            let at = of(symbol(name) as usize).expect("in some module").path();
+            let at = at.to_string_lossy().to_lowercase();
+            assert!(at.ends_with(file), "{name:?} is in {at}");
+        }
+    }
+}
 
 #[cfg(all(test, target_os = "linux"))]
 mod tests {

@@ -125,7 +125,7 @@ inductive AsCon (E : World O) (named : List Nat) (S : Slots) (s : Nat) : Nat →
   | known {x c its} (h : S.vals[s]? = some (.var x)) (f : .con x c its ∈ S.facts) : AsCon E named S s c its S
   | made {e env c its} (h : S.vals[s]? = some (.made e env c its)) : AsCon E named S s c its S
   /-- A constructor with all its arguments: its fields get slots. -/
-  | term {e env c ls t np nf its S'} {as : List Tm} (h : S.vals[s]? = some (.term e env)) (is : e = (Tm.const c ls).apps as) (ctor : E.ctor c = some (t, np, nf))
+  | term {e env c ls t np nf its S'} {as : List Tm} (h : S.vals[s]? = some (.term e env)) (is : e = (Tm.const c ls).apps as) (ctor : E.ctor c = some (t, np, nf)) (ns : ¬E.Succ c ls)
       (whole : as.length = np + nf) (fields : SlotsOf named env S (as.drop np) its S') : AsCon E named S s c its (S'.set s (.made e env c its))
 
 theorem AsCon.right {named : List Nat} {S S' : Slots} {s c : Nat} {its : List Nat} (h : AsCon E named S s c its S') {D : Den} {σ : List CTm} (ok : Ok T D named σ S) :
@@ -140,7 +140,7 @@ theorem AsCon.right {named : List Nat} {S S' : Slots} {s c : Nat} {its : List Na
   | made h =>
     obtain ⟨_, c⟩ := ok.knows s _ h
     exact ⟨D, fun _ _ => rfl, ok, Nat.le_refl _, fun i m => ok.there s _ h i (.inl m), _, c, .refl _⟩
-  | @term e env c ls t np nf its S1 as h is ctor whole fields =>
+  | @term e env c ls t np nf its S1 as h is ctor ns whole fields =>
     have hs : s < S.length := (List.getElem?_eq_some_iff.1 h).1
     have he : ∀ i ∈ env, i < S.length := fun i m => ok.there s _ h i (.inl m)
     have k : (D s).1 = e.inst (D.env named env) 0 := ok.knows s _ h
@@ -153,7 +153,7 @@ theorem AsCon.right {named : List Nat} {S S' : Slots} {s c : Nat} {its : List Na
       rw [is, Tm.inst_apps, t, ← List.map_append, List.take_append_drop]; rfl
     have k' : (D' s).1 = e.inst (D.env named env) 0 := by rw [← a s hs]; exact k
     have isC : IsC E c (its.map fun i => (D' i).1) (D' s).1 := ⟨ls, ps, _, _, _, ctor, by simp [ps]; omega, k'.trans eq, fun p m => by
-      obtain ⟨a, _, rfl⟩ := List.mem_map.1 m; exact Tm.below_inst (D.env_closed named env)⟩
+      obtain ⟨a, _, rfl⟩ := List.mem_map.1 m; exact Tm.below_inst (D.env_closed named env), ns⟩
     refine ⟨D', a, ok'.learn (v := .made e env c its) (fun i m => ?_) ⟨by rw [k', env_alike a ok.first he], isC⟩, by rw [length_set]; exact l,
       by rw [length_set]; exact hi, _, isC, .refl _⟩
     rcases m with m | m | m

@@ -27,10 +27,13 @@ module, each with its entries in the same order, whatever the names' hashes are 
 
 What's taken for granted (`World`): what a module's file or pack says is one thing for the whole import (spec 017 FR82: ours keeps the very pack that it asked; and a walk that came to two versions
 of a package's pack doesn't count, another one follows, `has_two_versions`), a pack says
-of a part what the part says once it's built (`right`: both are read from the same rows, `imports_in` and `PackMat::parts_of_range`), and a number is
-one name's for good. The two walks over files whose identity doesn't tell of a change (spec 011 FR32) are `reading_for`'s, around both. That the walk ends isn't
+of a part what the part says once it's built (`right`: both are read from the same rows, whose shape both ask by `each_import`: what isn't made as Lean makes an `Import` is an error in both), and a number is
+one name's for good (so the walk keeps the numbers of a package's pack by the rows of its names, for itself, and asks for each once). That a part is built says nothing of its constants, which may wait (spec 017 FR101):
+one that can't be read is an error where somebody reads it, after the import. The two walks over files whose identity doesn't tell of a change (spec 011 FR32) are `reading_for`'s, around both. That the walk ends isn't
 here either: Lean's is a `partial def`, and ours takes as many steps. And `Walk::go` hands in the files of the modules that it is about to come to, for other threads to
-validate ahead of it (spec 017 FR28): what it reads and answers doesn't go by that, only who has read a file first.
+validate ahead of it (spec 017 FR28): what it reads and answers doesn't go by that, only who has read a file first. So it is with the modules' own packs that `read_ahead` has other threads read before
+the walk begins: the walk finds and opens each of them itself, and takes what's kept of it only if that's of the pack that it has open, by the pack's key (`Record::there`). What `read_ahead` can't read,
+or doesn't come to, the walk reads.
 
 | here | in the code | as read |
 |---|---|---|
@@ -39,32 +42,37 @@ validate ahead of it (spec 017 FR28): what it reads and answers doesn't go by th
 | `codeAgain` | `ports/slean-lean/src/env/import_needs.rs` `Takes::code_again` | `eb37ed89` |
 | `few`, `limit` | `ports/slean-lean/src/env/import_needs.rs` `Takes::parts` | `f9d8340d` |
 | `Takes.or` | `ports/slean-lean/src/env/import_needs.rs` `Takes::and` | `ed04059b` |
-| `ourGo` | `ports/slean-lean/src/env/import_walk.rs` `Walk::go` | `69934509` |
+| `ourGo` | `ports/slean-lean/src/env/import_walk.rs` `Walk::go` | `18c04c62` |
 | `ourGo`: a module once more; `put` | `ports/slean-lean/src/env/import_walk.rs` `Walk::again` | `0af53d87` |
 | `takeIf` | `ports/slean-lean/src/env/import_walk.rs` `Walk::take` | `5bee045b` |
-| `World.find` of data | `ports/slean-lean/src/env/import_walk.rs` `Walk::load_data` | `b34e4082` |
-| `World.find` of code | `ports/slean-lean/src/env/import_walk.rs` `Walk::load_ir` | `4bfbb196` |
+| `World.find` of data | `ports/slean-lean/src/env/import_walk.rs` `Walk::load_data` | `a075ac68` |
+| `World.find` of code | `ports/slean-lean/src/env/import_walk.rs` `Walk::load_ir` | `7a5e3e34` |
 | the same: in a pack | `ports/slean-lean/src/env/import_walk.rs` `Walk::in_pack` | `f80984aa` |
-| `limit`: all of a module that was taken in part | `ports/slean-lean/src/env/import_walk.rs` `Walk::whole` | `05dd9d91` |
+| `limit`: all of a module that was taken in part | `ports/slean-lean/src/env/import_walk.rs` `Walk::whole` | `e81f496b` |
 | `main`, `Met.main` | `ports/slean-lean/src/env/import_walk.rs` `main_of` | `4dcf396a` |
-| `Has.seen` | `ports/slean-lean/src/env/import_walk.rs` `Has::says` | `4b6a9c04` |
+| `Has.seen` | `ports/slean-lean/src/env/import_walk.rs` `Has::says` | `d5a62f12` |
 | the same: code in files, asked where the walk goes by it | `ports/slean-lean/src/env/import_walk.rs` `Walk::goes_by_code` | `119bfaae` |
 | `Has.isEmpty` | `ports/slean-lean/src/env/import_walk.rs` `Has::len` | `41faf530` |
-| `World.right`: what a pack says of a module | `ports/slean-lean/src/env/import_walk.rs` `Walk::record` | `a0d15e72` |
-| the same: a part's imports | `engines/slean-pack/src/adapter.rs` `imports_in` | `86277bdd` |
-| the same: a part, built | `ports/slean-lean/src/env/pack_read.rs` `PackMat::parts_of_range` | `c67ad0d6` |
-| a number is one name's | `ports/slean-lean/src/env/import_walk.rs` `number` | `62a4cbc5` |
-| `ourAll` | `ports/slean-lean/src/env/import_walk.rs` `Walk::of` | `41925cb4` |
+| `World.right`: what a pack says of a module | `ports/slean-lean/src/env/import_walk.rs` `Walk::record` | `1489661f` |
+| the same: what it says of each part | `ports/slean-lean/src/env/import_walk.rs` `Record::read` | `aa3acc87` |
+| the same: of the very pack that's asked, at this path | `ports/slean-lean/src/env/import_walk.rs` `Record::there` | `331140d9` |
+| the same: of a module's own pack | `ports/slean-lean/src/env/import_walk.rs` `Record::of_its_own` | `34664da6` |
+| who reads such files before the walk comes to them | `ports/slean-lean/src/env/import_walk.rs` `read_ahead` | `b980d734` |
+| the same: a part's imports | `engines/slean-pack/src/adapter.rs` `each_import` | `d0a0b5a1` |
+| the same: a part, built | `ports/slean-lean/src/env/pack_read.rs` `PackMat::parts_of_range` | `96ca58ca` |
+| a number is one name's | `ports/slean-lean/src/env/import_walk.rs` `number` | `1004fd36` |
+| `ourAll` | `ports/slean-lean/src/env/import_walk.rs` `Walk::of` | `75368ab4` |
 | `walk` | `ports/slean-lean/src/env/import_walk.rs` `walk` | `de3ac3e0` |
-| `Same` of the state that a program begins with | `ports/slean-lean/src/env/import_walk.rs` `Walk::begin` | `c41fb8ac` |
+| `Same` of the state that a program begins with | `ports/slean-lean/src/env/import_walk.rs` `Walk::begin` | `9795fb55` |
 | `held`: what of a module a pack holds | `ports/slean-lean/src/env/import_walk.rs` `Met::jobs` | `ae368c25` |
 | `bad` | `ports/slean-lean/src/env/import_walk.rs` `Walk::build` | `e828a228` |
 | `takeIf`, with `now` | `ports/slean-lean/src/env/import_walk.rs` `built` | `883f8428` |
-| `left`, `Met.whole` | `ports/slean-lean/src/env/import_walk.rs` `Walk::left` | `3ed8bfeb` |
+| `left`, `Met.whole` | `ports/slean-lean/src/env/import_walk.rs` `Walk::left` | `416cab55` |
 | the state after an error | `ports/slean-lean/src/env/module_data.rs` `import_modules_core` | `e8051caf` |
 | `World.build`: many of them, on threads | `ports/slean-lean/src/env/pack_read.rs` `build_all_of` | `4f1738f6` |
 | `mapOf`, once | `ports/slean-lean/src/env/import_walk.rs` `state` | `7a185a3b` |
-| `insert` | `engines/slean-rt/src/containers/hash_map.rs` `insert_with` | `a03cadc5` |
+| `insert` | `engines/slean-rt/src/containers/hash_map.rs` `insert_with` | `1d719072` |
+| the same: a map that waits is copied first, any other one is itself | `engines/lean-obj/src/later.rs` `to_change` | `dc8a3939` |
 | `insert`: a new key | `engines/slean-rt/src/containers/hash_map.rs` `add_new` | `eed5dbc8` |
 | `expand` | `engines/slean-rt/src/containers/hash_map.rs` `reinsert` | `9b75ce2c` |
 -/

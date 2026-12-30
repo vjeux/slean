@@ -17,6 +17,7 @@ slean-init = { path = "../slean-init" }
 # slean-frontend, so the build order is unchanged).
 slean-lean = { path = "../slean-lean" }
 slean-base = { path = "../../engines/slean-base" }
+slean-os = { path = "../../engines/slean-os" }
 # The elaborator's Rust throwError/logAt/withIsolatedStreams, for the TOML and DSL elaborators
 # (no compiled specializations of those monad-generic helpers).
 # spec 035 FR16, FR22: prebuilt dependencies from the CDN (src/cdn.rs).

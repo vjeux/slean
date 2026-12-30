@@ -299,10 +299,16 @@ impl Decoder {
         let mut name = base;
         let mut fresh_persistent = Vec::new();
         for &c in chain.iter().rev() {
-            name = c.with_last_part(|part| name.with(part))?;
+            let keeper = c.keeper();
+            let made = || c.with_last_part(|part| name.with(part));
+            // (all that a persistent name begins with is persistent, too, so what it shares with that lies there as well)
+            name = match keeper {
+                Keeper::Process(_) => slean_base::mem::for_the_process(made),
+                _ => made(),
+            }?;
             // (what something else keeps isn't this decoder's too, spec 015 FR34: every declaration's
             // decoder grew its own map of the names the process already held)
-            match c.keeper() {
+            match keeper {
                 Keeper::Process(addr) => fresh_persistent.push((addr, name.clone())),
                 // (another thread may have been first)
                 Keeper::Place(kept) => drop(kept.set(name.clone())),
@@ -311,11 +317,13 @@ impl Decoder {
             }
         }
         if !fresh_persistent.is_empty() {
-            persistent_names()
-                .write()
-                .unwrap()
-                .current()
-                .extend(fresh_persistent);
+            slean_base::mem::for_the_process(|| {
+                persistent_names()
+                    .write()
+                    .unwrap()
+                    .current()
+                    .extend(fresh_persistent);
+            });
         }
         Ok(name)
     }

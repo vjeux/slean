@@ -47,6 +47,9 @@ pub enum ErrorKind {
     /// spec 031 FR18: an exception as well, of a call of C code that isn't there for a known reason, which its message says. Where
     /// nothing catches it the run ends with that message as a command that failed, and not by an abort.
     Lacks,
+    /// spec 017 FR74: an exception as well, of code that can't be read, whose message names the file. Where nothing catches it, or it can't get there, the run ends with that
+    /// message as a command that failed, and not by an abort: nothing of slean's is wrong.
+    Unreadable,
 }
 
 impl ErrorKind {
@@ -70,6 +73,12 @@ pub type IResult<T> = Result<T, Box<InterpError>>;
 #[cold]
 pub fn fail(msg: impl Into<String>) -> Box<InterpError> {
     Box::new(InterpError(msg.into(), ErrorKind::Exception))
+}
+
+/// An interpreter error of class [`ErrorKind::Unreadable`], to return.
+#[cold]
+pub fn fail_to_read(msg: impl Into<String>) -> Box<InterpError> {
+    Box::new(InterpError(msg.into(), ErrorKind::Unreadable))
 }
 
 /// Raises a returned error where no interpreter frame can return it any further: a stub called by
@@ -105,6 +114,12 @@ pub fn raise_incomplete_case() {
     }
 }
 
+/// Raises an interpreter error of class [`ErrorKind::Unreadable`].
+#[cold]
+pub fn unreadable(msg: impl Into<String>) -> ! {
+    raise(msg.into(), ErrorKind::Unreadable)
+}
+
 /// Raises the error of a stack overflow (C++'s `throw throwable(msg)`).
 pub fn throw_throwable(msg: impl Into<String>) -> ! {
     raise(msg.into(), ErrorKind::Throwable)
@@ -138,17 +153,24 @@ thread_local! {
 /// interpreted closure that compiled code called, or from compiled code itself (the interpreter
 /// returns its own: [`IResult`]), so an error that `catch` takes leaves the evaluation's stack, and the
 /// compiled code's frames with it (spec 015 FR90). Where that isn't safe, an unwinding build
-/// unwinds, and a release ends the process, reported.
+/// unwinds, and a release ends the process, reported; the run alone, where a file can't be read.
 fn raise(msg: String, kind: ErrorKind) -> ! {
     // A stack overflow's error passes every `catch`, up to the one of Lean's shell (C++'s `catch (throwable & ex)`), and
     // nothing takes it on another thread (spec 010 FR112).
     let passes_all =
         kind == ErrorKind::Throwable && (cfg!(panic = "abort") || slean_base::panic::runs_shell());
     if CATCHES.with(|c| c.get()) == 0 || passes_all {
-        if kind == ErrorKind::Lacks {
-            slean_rt_core::ending::run_exit(1, format!("error: {msg}\n").as_bytes())
+        match kind {
+            ErrorKind::Lacks => {
+                slean_rt_core::ending::run_exit(1, format!("error: {msg}\n").as_bytes())
+            }
+            ErrorKind::Unreadable => {
+                slean_rt_core::ending::run_fails(format!("error: {msg}\n").as_bytes())
+            }
+            ErrorKind::Exception | ErrorKind::Unreachable | ErrorKind::Throwable => {
+                cxx::throw(kind, &msg)
+            }
         }
-        cxx::throw(kind, &msg)
     }
     if kind.is_caught()
         && EVALUATION.get() == CATCHES.get()
@@ -160,6 +182,9 @@ fn raise(msg: String, kind: ErrorKind) -> ! {
     }
     #[cfg(panic = "abort")]
     {
+        if kind == ErrorKind::Unreadable {
+            slean_rt_core::ending::run_fails(format!("error: {msg}\n").as_bytes())
+        }
         slean_base::panic::abort_with(&format!(
             "slean: an interpreter error in a closure called from compiled code, which a release build cannot unwind to its handler: {msg}"
         ))
@@ -365,7 +390,7 @@ pub mod cxx {
     /// Throws `lean::exception(msg)` or `lean::throwable(msg)`.
     pub fn throw(kind: ErrorKind, msg: &str) -> ! {
         let class = match kind {
-            ErrorKind::Exception | ErrorKind::Lacks => "lean::exception",
+            ErrorKind::Exception | ErrorKind::Lacks | ErrorKind::Unreadable => "lean::exception",
             ErrorKind::Unreachable => "lean::unreachable_reached",
             ErrorKind::Throwable => "lean::throwable",
         };
@@ -382,7 +407,10 @@ pub mod cxx {
             (abi.throwable_new)(obj, c.as_ptr());
             drop(c);
             let typeinfo = match kind {
-                ErrorKind::Exception | ErrorKind::Unreachable | ErrorKind::Lacks => {
+                ErrorKind::Exception
+                | ErrorKind::Unreachable
+                | ErrorKind::Lacks
+                | ErrorKind::Unreadable => {
                     *(obj as *mut *const *const c_void) = abi.exception_vtable.add(2);
                     abi.exception_typeinfo
                 }
@@ -695,6 +723,8 @@ mod reuse_tests {
     /// environment uses the active interpreter.
     #[test]
     fn top_level_calls_on_one_environment_share_an_interpreter() {
+        // (a region that another test frees meanwhile takes the interpreter from the thread that keeps it)
+        let _regions = crate::code::regions_test_lock();
         let made = Arc::new(AtomicUsize::new(0));
         let env = |i| Arc::new(Numbered(i, made.clone())) as Arc<dyn Env>;
         let a = with_interpreter(env(1), None, |i| i as *const Interp as usize);
@@ -1400,10 +1430,12 @@ fn note_session_env(s: u64, env: &Arc<dyn Env>) {
     if let Some(shared) = env.shared() {
         let last = last_session_env().write().unwrap().replace(shared.clone());
         let before = own.interp.env.write().unwrap().replace(shared);
+        // What nobody else has any more is another session's that's over, with all that its import made: unless it's the one
+        // that this session had before. This one is in the middle of its own import, and whoever waits for its module would wait
+        // for that, too.
+        let is_own = before.as_ref().map(Arc::as_ptr) == last.as_ref().map(Arc::as_ptr);
         drop(before);
-        // What nobody else has any more is another session's that's over, with all that its import made. This one is in the middle of its own import, and
-        // whoever waits for its module would wait for that, too.
-        if let Some(last) = last.filter(|last| Arc::strong_count(last) == 1)
+        if let Some(last) = last.filter(|last| !is_own && Arc::strong_count(last) == 1)
             && let Some(hooks) = abi::session_hooks()
         {
             (hooks.free_elsewhere)(Arc::new(last));
@@ -1563,7 +1595,11 @@ impl Agreed {
                 continue;
             }
             met.insert(f, if first { code.number } else { its.number });
-            todo.extend(its.body().into_iter().flat_map(Body::callees));
+            // (of code that can't be read nobody knows what it names)
+            let Ok(body) = its.body() else {
+                return false;
+            };
+            todo.extend(body.into_iter().flat_map(Body::callees));
             // (a closure over it is over its boxed version, a declaration of its own)
             if name_of(f).last_str() != Some("_boxed") {
                 todo.push(intern(&name_of(f).str("_boxed")));
@@ -2700,7 +2736,7 @@ impl Interp {
 
     /// Runs the body of `code` in the frame at `bp`, whose parameters are already set.
     fn run(&self, code: &Code, bp: usize) -> IResult<u64> {
-        let Some(body) = code.body() else {
+        let Some(body) = code.body()? else {
             return Err(fail(format!(
                 "(interpreter) IR of declaration '{}' not available; this may point to a missing `meta` check in a metaprogram",
                 code.name.display_cpp()
@@ -3020,7 +3056,8 @@ impl Interp {
         let running = st.frames.last().and_then(|f| self.slot(*f).ok());
         let tells = |code: &Code| {
             let how = code.tells_numbers.get_or_init(|| {
-                let its_own = code.body().and_then(|b| b.its_own.as_ref());
+                // (it runs, so it was read)
+                let its_own = code.body().ok().flatten().and_then(|b| b.its_own.as_ref());
                 numbers::How::of(&code.name, its_own, || self.env.is_look(&code.name))
             });
             how.tells_of(x + 1)
@@ -3382,7 +3419,7 @@ impl Interp {
                 return self.call_native(code.id, code, nat, n, false, |i| args[i]);
             }
         }
-        let frame = code.body().map_or(0, |b| b.frame as usize);
+        let frame = code.body()?.map_or(0, |b| b.frame as usize);
         self.st()
             .stack
             .resize(new_bp + frame.max(code.params.len()), 0);
@@ -3583,7 +3620,7 @@ impl Interp {
             None => {}
         }
         let stays = |body: &Body| body.reads_alone(&|f| self.stays(f));
-        match code.body().is_some_and(stays) {
+        match code.body().is_ok_and(|body| body.is_some_and(stays)) {
             true => Anew::No,
             false => Anew::Asks,
         }
@@ -4984,9 +5021,9 @@ pub(crate) mod session_stub_tests {
         // SAFETY: fresh objects standing for three environments and their options.
         unsafe {
             let obj = || abi::lean_alloc_ctor(0, 0, 0);
-            let made: [(Obj, Obj); 3] = std::array::from_fn(|_| (obj(), obj()));
-            let records = |s: u64| {
-                let (env, opts) = made[s as usize - 21];
+            let made: [(Obj, Obj); 5] = std::array::from_fn(|_| (obj(), obj()));
+            let records_in = |s: u64, at: u64| {
+                let (env, opts) = made[at as usize - 21];
                 SESSION.with(|c| c.set(s));
                 let env: Arc<dyn Env> = Arc::new(ObjEnv {
                     env: env as usize,
@@ -4998,6 +5035,7 @@ pub(crate) mod session_stub_tests {
                 note_bound_session_env(&env);
                 SESSION.with(|c| c.set(0));
             };
+            let records = |s: u64| records_in(s, s);
             let has = |s: u64| (*made[s as usize - 21].0).m_rc - 1;
             let given = || ELSEWHERE.lock().unwrap().drain(..).count();
             records(21);
@@ -5014,6 +5052,14 @@ pub(crate) mod session_stub_tests {
                 forget_session(s);
             }
             assert_eq!((has(21), has(23)), (0, 1));
+            // (the one that this session itself recorded before is no other session's: nobody else is asked to free it)
+            records_in(24, 24);
+            given();
+            own::of(24).interp.imports.write().unwrap().clear();
+            assert_eq!(has(24), 1, "as the last one and as its session's: one copy");
+            records_in(24, 25);
+            assert_eq!((given(), has(24)), (0, 0));
+            forget_session(24);
             for (env, opts) in made {
                 abi::lean_dec(env);
                 abi::lean_dec(opts);

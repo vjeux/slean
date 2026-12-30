@@ -1,9 +1,7 @@
 //! The slean bootstrapper (spec 035 FR19): a small binary, not the multi-call toolchain (DEC-3),
 //! that installs a slean release where elan keeps its toolchains. It downloads the machine's
-//! archive of a release (spec 035), checks it against the release's `SHA256SUMS`, unpacks it as
-//! elan 4.5.0 does (the code `xtask release verify` runs too), and makes the toolchain's Lean core
-//! pack (`lib/lean/core.slean`, compact in the archive) raw where it is (spec 017 FR52), so that
-//! the first `lean` starts at once.
+//! archive of a release (spec 035), checks it against the release's `SHA256SUMS`, and unpacks it as
+//! elan 4.5.0 does (the code `xtask release verify` runs too).
 #![forbid(unsafe_code)]
 
 use sha2::{Digest, Sha256};
@@ -254,9 +252,6 @@ pub struct Install {
     pub curl: PathBuf,
     /// Replace an installed toolchain of the same name.
     pub force: bool,
-    /// Make the toolchain's Lean core pack raw (spec 017 FR52), so that its first `lean` reads it
-    /// as is; `--no-fill` leaves that to the first `lean`.
-    pub fill: bool,
 }
 
 /// What [`install`] did.
@@ -265,9 +260,6 @@ pub struct Installed {
     pub dir: PathBuf,
     pub toolchain: String,
     pub unpacked: Option<Unpacked>,
-    /// Whether its Lean core pack (`lib/lean/core.slean`, compact in the archive) was made raw
-    /// here (spec 017 FR52), so that its first `lean` unpacks nothing.
-    pub core_unpacked: bool,
 }
 
 /// The latest release's tag: that of the page GitHub leads to. (Its API answers 60 questions an hour for each internet
@@ -286,7 +278,7 @@ fn tag_of(url: &str) -> Option<&str> {
 }
 
 /// Installs `opts.tag` for this machine (FR7): downloaded into `$ELAN_HOME/tmp`, checked against
-/// `SHA256SUMS`, unpacked beside its place and renamed into it, its Lean core written out.
+/// `SHA256SUMS`, unpacked beside its place and renamed into it.
 pub fn install(opts: &Install) -> Result<Installed, String> {
     let platform = platform().ok_or_else(|| {
         format!(
@@ -301,12 +293,10 @@ pub fn install(opts: &Install) -> Result<Installed, String> {
     let toolchains = opts.elan_home.join("toolchains");
     let dir = toolchains.join(&toolchain);
     if dir.join("bin").is_dir() && !opts.force {
-        let core_unpacked = unpack_core(opts, &dir)?;
         return Ok(Installed {
             dir,
             toolchain,
             unpacked: None,
-            core_unpacked,
         });
     }
     let base = opts.base_url.clone().unwrap_or_else(|| {
@@ -343,32 +333,11 @@ pub fn install(opts: &Install) -> Result<Installed, String> {
     }
     slean_base::replace::place(&part, &dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let _ = std::fs::remove_file(&archive);
-    let core_unpacked = unpack_core(opts, &dir)?;
     Ok(Installed {
         dir,
         toolchain,
         unpacked: Some(unpacked),
-        core_unpacked,
     })
-}
-
-/// spec 035 FR8, spec 017 FR52 (DEC-9's decision 2): the installed toolchain's Lean core pack made
-/// raw where it is (`slean_pack::install::open`), unless `--no-fill` leaves that to its first
-/// `lean`; whether a compact core was unpacked. One that another release's slean made (spec 017 FR73) is
-/// left to its first `lean` too.
-fn unpack_core(opts: &Install, dir: &Path) -> Result<bool, String> {
-    use slean_pack::{install, raw};
-    let core = dir.join("lib/lean").join(install::CORE);
-    if !opts.fill || !install::is_compact_file(&core).unwrap_or(false) {
-        return Ok(false);
-    }
-    match install::open(&core) {
-        Ok(_) => Ok(true),
-        Err(e) if matches!(e.of_pack(), Some(raw::Error::Made | raw::Error::Header(_))) => {
-            Ok(false)
-        }
-        Err(e) => Err(e.to_string()),
-    }
 }
 
 #[cfg(test)]
@@ -445,7 +414,6 @@ mod tests {
             elan_home: d.join("elan"),
             curl: "curl".into(),
             force: false,
-            fill: true,
         };
         let done = install(&opts).unwrap();
         assert_eq!(done.toolchain, "vjeux--slean---v4.36.0-slean.9.9.9");
@@ -455,7 +423,6 @@ mod tests {
             b"olean"
         );
         assert_eq!(done.unpacked.unwrap().files, 2);
-        assert!(!done.core_unpacked, "no core pack in this archive");
         let again = install(&opts).unwrap();
         assert!(again.unpacked.is_none(), "installed already");
         // spec 035 FR39: another file is there under the archive's name, shorter or longer, as an
@@ -482,66 +449,6 @@ mod tests {
         );
         let _ = std::fs::remove_dir_all(d);
         let _ = std::fs::remove_dir_all(bad);
-    }
-
-    /// spec 035 FR8, FR19, spec 017 FR52: a release whose Lean core is a compact pack is installed
-    /// with the pack raw, byte for byte the pack it encodes, once; with `--no-fill` it is left
-    /// compact, for its first `lean` to unpack, and so is one that another release's slean made, in a form that this one
-    /// doesn't know too.
-    #[test]
-    fn the_bootstrapper_unpacks_a_compact_core() {
-        use slean_pack::format::{Profile, Ref, value_kind};
-        if platform().is_none() {
-            return;
-        }
-        let mut v = slean_pack::tables::ValueTable::default();
-        let a = v
-            .intern(value_kind::CTOR, 0, &[Ref::Scalar(1)], &[])
-            .unwrap();
-        v.intern(
-            value_kind::ARRAY,
-            0,
-            &[Ref::Value(a), Ref::Value(a)],
-            &[7; 5],
-        )
-        .unwrap();
-        let sections = slean_pack::write::value_sections(&v).unwrap();
-        let raw = slean_pack::write::to_bytes(Profile::Package, "lean v4.36.0", &sections).0;
-        let pack = slean_pack::raw::Pack::of_bytes(raw.clone()).unwrap();
-        let compact = slean_pack::compact::encode(&pack, 3).unwrap();
-        let mut of_another = compact.clone();
-        of_another[slean_pack::format::MADE_AT] ^= 1;
-        let mut later = compact.clone();
-        later[slean_pack::format::MAGIC.len()] ^= 1;
-        let core = format!("lib/lean/{}", slean_pack::install::CORE);
-        let tag = "v4.36.0-slean.9.9.8";
-        for (name, compact, fill) in [
-            ("core", &compact, true),
-            ("core-no-fill", &compact, false),
-            ("core-of-another", &of_another, true),
-            ("core-of-a-later-form", &later, true),
-        ] {
-            let ours = name.starts_with("core-no") || name == "core";
-            let d = scratch(name);
-            let opts = Install {
-                repo: REPO.into(),
-                tag: tag.into(),
-                base_url: Some(release_with(&d, tag, false, &[(&core, compact)])),
-                elan_home: d.join("elan"),
-                curl: "curl".into(),
-                force: false,
-                fill,
-            };
-            let done = install(&opts).unwrap();
-            assert_eq!(done.core_unpacked, fill && ours);
-            let installed = std::fs::read(done.dir.join(&core)).unwrap();
-            assert_eq!(&installed, if fill && ours { &raw } else { compact });
-            assert!(
-                !install(&opts).unwrap().core_unpacked,
-                "nothing left to unpack"
-            );
-            let _ = std::fs::remove_dir_all(d);
-        }
     }
 
     /// A tar stream of `top` holding, in this order, `bin/cadical` (a link to `target`), `bin/lean`
