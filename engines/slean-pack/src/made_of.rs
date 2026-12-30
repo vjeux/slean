@@ -16,7 +16,7 @@ pub fn file(path: &Path, id: &FileId) -> (Place, [u8; 32]) {
     let path: PathBuf = path.components().collect();
     let mut all = slean_base::hash::digest(path.as_os_str().as_encoded_bytes()).to_vec();
     let place = *all.first_chunk().expect("a digest is longer");
-    // (with the path: on Windows two files can have one identity, which doesn't say their numbers there)
+    // (with the path: where nobody may ask a file on Windows, its identity doesn't say its number)
     all.extend(id.words().into_iter().flat_map(u64::to_le_bytes));
     (place, slean_base::hash::digest(&all))
 }

@@ -158,7 +158,7 @@ impl Gone {
         let own = path(&output_file(&md::olean_file(m.clone())));
         let there = std::fs::File::options().write(true).open(&own).ok();
         let is_it = |file: &std::fs::File| {
-            let place = slean_olean::file::place_of(file, &file.metadata().ok()?).ok()?;
+            let place = slean_olean::file::place_of(file).ok()?;
             (Some(place) == self.left).then_some(())
         };
         if let Some(file) = there.filter(|file| is_it(file).is_some()) {
@@ -201,8 +201,7 @@ pub(crate) fn goes(
             // (nobody may look at it, or it leads nowhere)
             Err(_) => break (true, None),
         };
-        let place = old.metadata().and_then(|md| place_of(&old, &md));
-        let place = place.map_err(failed)?;
+        let place = place_of(&old).map_err(failed)?;
         // (stock Lake may have taken the module over since: then the file is no version of it, whatever it says)
         let is_it = matches!(there, Some(Held::Own(_)));
         let stays = |says: &str| is_it && stays(says, place);

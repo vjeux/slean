@@ -38,7 +38,7 @@ fn a_shim_that_is_made_again_stays() {
         shim.unwrap().expect("a shim")
     };
     let shim = make();
-    let is = || slean_base::file::FileId::of(&std::fs::metadata(&shim).unwrap());
+    let is = || slean_base::file::FileId::at(&shim, true).unwrap();
     let first = is();
     assert_eq!(make(), shim);
     assert!(is() == first);

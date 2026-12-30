@@ -18,6 +18,7 @@ engines/slean-os/src/files.rs	unnamed	std::fs::File::from_raw_fd	process	a new f
 engines/slean-os/src/files.rs	unnamed	std::fs::File::options	process	a new file that no path names, which its one user has: in memory, or a temporary one whose name is gone at once (what a module's run wrote, spec 044 FR7)
 engines/slean-os/src/files.rs	unnamed	std::fs::remove_file	process	a new file that no path names, which its one user has: in memory, or a temporary one whose name is gone at once (what a module's run wrote, spec 044 FR7)
 engines/slean-os/src/files.rs	unnamed	std::process::id	process	a name that no other process gives a temporary file, gone again at once
+engines/slean-os/src/files.rs	open_to_ask	std::fs::File::options	process	a file opened for what it is alone (Windows): by the whole path that a session's code has made of its own directory (FR8), or by the process's where slean asks for itself
 engines/slean-os/src/shared.rs	Shared::new	libc::close	process	memory that a process shares with those it starts (a build's runs, spec 044 FR41): the process's own
 engines/slean-os/src/shared.rs	Shared::new	std::process::id	process	a number drawn for that memory
 engines/slean-os/src/shared.rs	is_it	libc::fstat	process	how long a file is that this process was started with: whether it's that memory
@@ -183,15 +184,11 @@ engines/slean-rt-core/src/io.rs	lean_io_hard_link	libc::link	session	cwd: the pr
 engines/slean-rt-core/src/io.rs	opened_as	std::fs::File::from_raw_handle	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	opened_as	std::fs::OpenOptions::new	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	lean_io_process_set_current_dir	std::env::set_current_dir	session	cwd: the process's directory, changed only outside sessions: a session's `IO.Process.setCurrentDir` (`UV.System.chdir`) moves its own (FR8)
-engines/slean-rt-core/src/io.rs	lean_io_read_dir	std::fs::metadata	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	lean_io_read_dir	std::fs::read_dir	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	lean_io_realpath	std::fs::canonicalize	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	lean_io_remove_dir	std::fs::remove_dir	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	lean_io_rename	std::fs::metadata	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	saw_nothing_at	std::fs::symlink_metadata	process	an absent path told to Lake's plan, which holds nothing once a run of Lake's changed its directory (spec 031 FR106)
-engines/slean-rt-core/src/io.rs	opened_to_ask	std::fs::File::options	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
-engines/slean-rt-core/src/io.rs	found	std::fs::metadata	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
-engines/slean-rt-core/src/io.rs	found	std::fs::symlink_metadata	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	remove_as_unlink	std::fs::File::options	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	remove_as_unlink	std::fs::remove_dir	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	remove_as_unlink	std::fs::remove_file	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
@@ -200,8 +197,6 @@ engines/slean-rt-core/src/io.rs	remove_as_unlink	std::fs::symlink_metadata	sessi
 engines/slean-rt-core/src/io.rs	rename_if_new	libc::SYS_renameat2	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	rename_if_new	libc::renameatx_np	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	rename_if_new	libc::syscall	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
-engines/slean-rt-core/src/io.rs	stat_common	std::fs::metadata	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
-engines/slean-rt-core/src/io.rs	stat_common	std::fs::symlink_metadata	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	steady_now	libc::clock_gettime	process	the monotonic clock, every session's
 engines/slean-rt-core/src/io.rs	c_words	libc::strerror	process	the C library's words for a number: constants
 engines/slean-rt-core/src/io.rs	uv_strerror	libc::*	process	error numbers: constants
@@ -447,7 +442,6 @@ engines/slean-rt-core/src/runs.rs	ended_well_alone	std::fs::read	process	a note 
 engines/slean-rt-core/src/runs.rs	ended_well_alone	std::fs::remove_file	process	a note beside the file that the run writes, by the path that its caller gave (FR51)
 engines/slean-rt-core/src/runs_unix.rs	*	*	process	the table of the build's runs, and the build's end when one breaks its process (FR40, FR41): the process's, set up before any session
 engines/slean-rt-core/src/io.rs	flush_without_waiting	*	session	stdout: the session's own stream, or the process's for a process that ends (FR10, spec 010 FR14)
-engines/slean-rt-core/src/io.rs	stat_on_disk	std::fs::metadata	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/alloc.rs	end_out_of_memory	*	session	exit: the process's, for a machine out of memory (spec 010 FR14; spec 044 FR10: one program's own request ends its session)
 engines/slean-rt-core/src/alloc.rs	new_heap	libc::malloc	process	the allocator: one heap for every session's objects and Rust's blocks (spec 010)
 engines/slean-rt-core/src/alloc.rs	rust_alloc_other	libc::malloc	process	the allocator: one heap for every session's objects and Rust's blocks (spec 010)
@@ -458,7 +452,6 @@ engines/slean-rt-core/src/session.rs	change_dir	libc::access	session	cwd: chdir'
 engines/slean-rt-core/src/session.rs	change_dir	std::env::current_dir	session	cwd: the directory of a session without one of its own, the process's (FR8)
 engines/slean-rt-core/src/session.rs	change_dir	std::fs::canonicalize	session	cwd: chdir's checks of a session's new directory, and its name (FR8)
 engines/slean-rt-core/src/session.rs	change_dir	std::fs::metadata	session	cwd: chdir's checks of a session's new directory (FR8)
-engines/slean-rt-core/src/session.rs	Dir::id	std::fs::metadata	session	cwd: the directory a session has set, asked whether it is still that one (FR8)
 engines/slean-rt-core/src/session.rs	getcwd	std::env::current_dir	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/ending.rs	after_streams	libc::fflush	session	exit: the process's, reached with no session bound or for its process's own command (a session's exit ends the session: `session::end_by_exit`, FR10)
 engines/slean-rt-core/src/ending.rs	after_streams	std::io::stderr	session	exit: the process's, reached with no session bound or for its process's own command (a session's exit ends the session: `session::end_by_exit`, FR10)

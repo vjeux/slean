@@ -320,7 +320,7 @@ impl AsRef<[u8]> for ReadOnlyMap {
 /// validated-record index, read by every process, binary-searched over a few of its pages.
 pub fn map_readonly(path: &Path) -> Option<ReadOnlyMap> {
     let file = std::fs::File::open(path).ok()?;
-    let place = crate::file::place_of(&file, &file.metadata().ok()?).ok()?;
+    let place = crate::file::place_of(&file).ok()?;
     map_file(&file, place).ok()
 }
 

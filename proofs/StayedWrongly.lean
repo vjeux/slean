@@ -52,7 +52,7 @@ find is out of date (`isOut`), and none stays by what such a run asked (`goes`).
 | the same: what's kept of that | `ports/slean-lake/src/build/kept.rs` `of_cached` | `b31ac347` |
 | the same: `leaves` counts only where the run knew of the last find | `ports/slean-lake/src/build/kept.rs` `decided` | `038e2df3` |
 | the same: what a run keeps | `ports/slean-lake/src/build/kept.rs` `of_made` | `155b8370` |
-| `At.stayed`, once a module stays | `engines/slean-pack/src/lake_traces.rs` `put_trace` | `ea6d36f0` |
+| `At.stayed`, once a module stays | `engines/slean-pack/src/lake_traces.rs` `put_trace` | `ad5bbd4d` |
 | the same, as it's written | `engines/slean-pack/src/grown.rs` `Kept::once_it_stayed` | `32ea6f65` |
 | the same, as it's read | `engines/slean-pack/src/grown.rs` `Kept::stayed_of` | `cbe12046` |
 | the same, in an entry of the artifact cache | `ports/slean-lake/src/config/cache.rs` `write_entry` | `8a610c64` |

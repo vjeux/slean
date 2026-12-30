@@ -16,7 +16,7 @@ use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use crate::file::FileId;
+use crate::file::{FileId, of_open};
 
 /// One observation.
 #[derive(Debug)]
@@ -121,7 +121,7 @@ pub fn emit(event: &Event<'_>) {
 /// its stamp as opened.
 pub fn read_file(path: &std::path::Path, file: Option<&std::fs::File>) {
     if on() {
-        let stamp = file.and_then(|f| f.metadata().ok()).map(|m| FileId::of(&m));
+        let stamp = file.and_then(|f| of_open(f).ok()).map(|(_, id)| id);
         emit(&Event::Read {
             path: path.as_os_str().as_encoded_bytes(),
             stamp,
@@ -177,52 +177,53 @@ pub fn open(path: impl AsRef<Path>) -> std::io::Result<std::fs::File> {
     crate::fsgate::wait(path);
     let r = std::fs::File::open(path);
     if on() {
-        let stamp = r
-            .as_ref()
-            .ok()
-            .and_then(|f| f.metadata().ok())
-            .map(|m| FileId::of(&m));
+        let stamp = r.as_ref().ok().and_then(|f| of_open(f).ok());
         emit(&Event::Read {
             path: bytes(path),
-            stamp,
+            stamp: stamp.map(|(_, id)| id),
         });
     }
     r
 }
 
-/// `std::fs::metadata`, observed.
-pub fn metadata(path: impl AsRef<Path>) -> std::io::Result<std::fs::Metadata> {
+/// What the system says of the file at `path`, and which one it is by that, of one look, observed (`follow`: through a symbolic link; else of the link itself).
+pub fn look(path: impl AsRef<Path>, follow: bool) -> std::io::Result<(std::fs::Metadata, FileId)> {
     let path = path.as_ref();
     crate::fsgate::wait(path);
-    let r = std::fs::metadata(path);
+    let r = crate::file::look(path, follow);
     if on() {
         emit(&Event::Stat {
             path: bytes(path),
-            follow: true,
-            stamp: r.as_ref().ok().map(FileId::of),
+            follow,
+            stamp: r.as_ref().ok().map(|(_, id)| *id),
         });
     }
     r
+}
+
+/// `std::fs::metadata`, observed. (Who hears of it is told which file it is: on Windows that takes more than its metadata.)
+pub fn metadata(path: impl AsRef<Path>) -> std::io::Result<std::fs::Metadata> {
+    if on() {
+        return look(path, true).map(|(md, _)| md);
+    }
+    let path = path.as_ref();
+    crate::fsgate::wait(path);
+    std::fs::metadata(path)
 }
 
 /// What the file at `path` is (through symbolic links), or `None` when there is none, observed.
 pub fn file_id(path: impl AsRef<Path>) -> Option<FileId> {
-    metadata(path).ok().map(|md| FileId::of(&md))
+    look(path, true).ok().map(|(_, id)| id)
 }
 
-/// `std::fs::symlink_metadata`, observed.
+/// `std::fs::symlink_metadata`, observed, as [`metadata`] is.
 pub fn symlink_metadata(path: impl AsRef<Path>) -> std::io::Result<std::fs::Metadata> {
+    if on() {
+        return look(path, false).map(|(md, _)| md);
+    }
     let path = path.as_ref();
     crate::fsgate::wait(path);
-    let r = std::fs::symlink_metadata(path);
-    if on() {
-        emit(&Event::Stat {
-            path: bytes(path),
-            follow: false,
-            stamp: r.as_ref().ok().map(FileId::of),
-        });
-    }
-    r
+    std::fs::symlink_metadata(path)
 }
 
 /// `Path::exists`, observed.

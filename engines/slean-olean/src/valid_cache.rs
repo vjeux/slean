@@ -26,7 +26,7 @@
 //! region is walked).
 
 use slean_base::Cache;
-use slean_base::file::FileId;
+use slean_base::file::{FileId, of_open};
 use slean_base::hash::table::FxHashMap;
 use slean_base::hash::{FNV1A_OFFSET, fold};
 use slean_base::sync::{Mutex, OnceLock};
@@ -403,7 +403,7 @@ pub fn known_file(id: &FileId, policy: Policy, path: &str, lasting: bool) -> See
 /// change time, which a write moves).
 pub fn digest_file(path: &str, id: &FileId) -> Option<[u8; 32]> {
     let f = std::fs::File::open(path).ok()?;
-    let same_file = || f.metadata().ok().map(|m| FileId::of(&m)) == Some(*id);
+    let same_file = || of_open(&f).is_ok_and(|(_, now)| now == *id);
     if !same_file() {
         return None;
     }

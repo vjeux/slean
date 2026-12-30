@@ -4,6 +4,42 @@ use std::fs::File;
 use std::io::{Error, Result};
 use std::path::Path;
 
+/// The file at `path` open for what it is alone, which every user may ask of it, and of a directory too: the one that a link there leads to, if it's to be followed (`follow`).
+#[cfg(windows)]
+pub fn open_to_ask(path: &Path, follow: bool) -> Result<File> {
+    use std::os::windows::fs::OpenOptionsExt as _;
+    use windows_sys::Win32::Storage::FileSystem as fs;
+    let link = match follow {
+        true => 0,
+        false => fs::FILE_FLAG_OPEN_REPARSE_POINT,
+    };
+    let mut how = File::options();
+    let how = how.access_mode(0);
+    how.custom_flags(fs::FILE_FLAG_BACKUP_SEMANTICS | link)
+        .open(path)
+}
+
+/// What Windows says of an open file alone, and Unix of any with all else that it says of it: when it was last changed in whatever way, in 100 ns since 1601 (0 on a disk that doesn't keep it); its disk,
+/// and its number there. `None` where it doesn't say it.
+#[cfg(windows)]
+pub fn changed_and_numbers(file: &File) -> Option<(i64, u64, u64)> {
+    use std::os::windows::io::AsRawHandle as _;
+    use windows_sys::Win32::Storage::FileSystem as fs;
+    let mut times = fs::FILE_BASIC_INFO::default();
+    let mut numbers = fs::BY_HANDLE_FILE_INFORMATION::default();
+    // SAFETY: the file is open while this borrows it, and each call writes the structure that it's given, of the size that it's told.
+    let said = unsafe {
+        let (file, to) = (file.as_raw_handle(), (&raw mut times).cast());
+        let size = size_of_val(&times) as u32;
+        fs::GetFileInformationByHandleEx(file, fs::FileBasicInfo, to, size) != 0
+            && fs::GetFileInformationByHandle(file, &mut numbers) != 0
+    };
+    let two = |high, low| u64::from(high) << 32 | u64::from(low);
+    let number = two(numbers.nFileIndexHigh, numbers.nFileIndexLow);
+    let disk = numbers.dwVolumeSerialNumber.into();
+    said.then_some((times.ChangeTime, disk, number))
+}
+
 /// `file` locked against everybody who asks for its lock by this, or by std's `File::lock`: against all of them, or `shared`, with those that share it. Whether it was got:
 /// with `waits` it always is. It's let go once the file is closed, by whichever way.
 ///

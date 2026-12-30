@@ -8,7 +8,7 @@
 use crate::RegionView;
 use crate::libs::loaded_libs;
 use crate::validate::{Dep, Policy, Starts, object_starts, validate, validate_file};
-use slean_base::file::FileId;
+use slean_base::file::{FileId, of_open};
 use slean_base::names::Name;
 use slean_base::part::Part;
 use slean_base::sync::OnceLock;
@@ -1106,9 +1106,9 @@ pub unsafe fn read_file_with(
             // SAFETY: the descriptor just opened, which nobody else has.
             let file = unsafe { std::fs::File::from_raw_fd(fd) };
             let fd = file.as_raw_fd();
-            let meta = file.metadata();
-            let meta = meta.map_err(|_| format!("failed to stat file '{path}': {}", failure()))?;
-            let file_id = FileId::of(&meta);
+            let is = of_open(&file);
+            let (meta, file_id) =
+                is.map_err(|_| format!("failed to stat file '{path}': {}", failure()))?;
             // (before its bytes are read)
             let may_tell = || slean_olean::file::may_tell_all(&file, &meta);
             let told = told_if_needed(path, &file_id, policy, may_tell);
@@ -1164,8 +1164,7 @@ pub unsafe fn read_file_with(
             how.read(true)
                 .share_mode(FILE_SHARE_READ | FILE_SHARE_DELETE);
             let mut file = how.open(path).map_err(|e| failed_to("open", path, &e))?;
-            let meta = file.metadata().map_err(|e| failed_to("stat", path, &e))?;
-            let file_id = FileId::of(&meta);
+            let (meta, file_id) = of_open(&file).map_err(|e| failed_to("stat", path, &e))?;
             let told = told_if_needed(path, &file_id, policy, || false);
             let size = meta.len() as usize;
             let mut start = [0u8; HEADER_SIZE];
@@ -1396,7 +1395,7 @@ pub fn parts_validate(parts: &[&str]) -> Result<(), String> {
         let starts = starts
             .map_err(failed)?
             .map_err(|r| refused(r.to_string()))?;
-        let same = || file.metadata().ok().map(|m| FileId::of(&m)) == Some(id);
+        let same = || of_open(&file).is_ok_and(|(_, now)| now == id);
         if lasting && seen != crate::valid_cache::Seen::Known && same() {
             let digest = (seen == crate::valid_cache::Seen::Moved)
                 .then(|| crate::valid_cache::digest_file(path, &id));
@@ -1700,7 +1699,7 @@ unsafe fn finish(
             // it is this process's until then. The bytes are the same: the open file's, which didn't change meanwhile.
             Some(file) => {
                 let walked = validate_file(file, data, data_base, &views, policy);
-                let same = || file.metadata().ok().map(|m| FileId::of(&m)) == id;
+                let same = || of_open(file).ok().map(|(_, now)| now) == id;
                 match walked {
                     Ok(walked) if same() => walked,
                     _ => {

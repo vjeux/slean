@@ -3,13 +3,13 @@
 //! under that number, and compares nothing. What a version is known by is slean-base's `file::FileId`; whether that
 //! tells of every change, the kernel says ([`told`]).
 
-// System calls: files' leases, their numbers on Windows.
+// System calls: files' leases.
 #![allow(unsafe_code)]
 
 use crate::archive::{ReadOnlyMap, map_file};
 #[cfg(target_os = "linux")]
 use slean_base::file::Time;
-use slean_base::file::{FileId, Place};
+use slean_base::file::{FileId, Place, of_open};
 use slean_base::sync::{Arc, Mutex, RwLock, Weak};
 use std::collections::HashMap;
 use std::io;
@@ -56,9 +56,9 @@ impl Held {
 /// What `known` says of what's at `path` now, by one look at it. Where it says something, that's in the place of opening the file: who records what a build reads hears of one
 /// that's read.
 fn is_now<T>(path: &Path, known: impl FnOnce(FileId, Place) -> Option<T>) -> Option<T> {
-    let md = slean_base::observe::metadata(path).ok()?;
-    let id = FileId::of(&md);
-    let known = known(id, Place::of(&md)?)?;
+    let at = slean_base::observe::look(path, true).ok()?;
+    let (id, place) = (at.1, Place::of(&at)?);
+    let known = known(id, place)?;
     slean_base::observe::is_known(path, id);
     Some(known)
 }
@@ -118,8 +118,8 @@ const FILES: usize = 1 << 17;
 /// that had just unpacked Lean's library there mapped it anew, and read all of it, at each of the many times that it opened it.)
 pub fn open(path: &Path) -> io::Result<Opened> {
     let file = slean_base::observe::open(path)?;
-    let md = file.metadata()?;
-    let (id, place) = (FileId::of(&md), place_of(&file, &md)?);
+    let is = of_open(&file)?;
+    let (id, place) = (is.1, place_in(&is)?);
     let known = |opened: &Option<HashMap<Place, Arc<Held>>>| {
         let held = opened.as_ref()?.get(&place)?;
         (held.id == id).then(|| held.clone())
@@ -272,11 +272,7 @@ impl Opened {
 
 /// Which file `path` leads to.
 pub fn place_at(path: &Path) -> io::Result<Place> {
-    let md = slean_base::observe::metadata(path)?;
-    match Place::of(&md) {
-        Some(place) => Ok(place),
-        None => place_of(&std::fs::File::open(path)?, &md),
-    }
+    place_in(&slean_base::observe::look(path, true)?)
 }
 
 /// Whether `a` and `b` lead to one file.
@@ -287,38 +283,13 @@ pub fn same_file(a: &Path, b: &Path) -> bool {
     }
 }
 
-/// Which file the open file `file` is, of the metadata `md`.
-pub fn place_of(file: &std::fs::File, md: &std::fs::Metadata) -> io::Result<Place> {
-    #[cfg(unix)]
-    {
-        let _ = file;
-        Place::of(md).ok_or_else(|| io::ErrorKind::Unsupported.into())
-    }
-    #[cfg(windows)]
-    {
-        let (volume, number) = numbers_of(file)?;
-        Ok(Place::numbered(volume, number, md))
-    }
+/// Which file the open file `file` is.
+pub fn place_of(file: &std::fs::File) -> io::Result<Place> {
+    place_in(&of_open(file)?)
 }
 
-/// The open file `file`'s volume and its number there.
-#[cfg(windows)]
-fn numbers_of(file: &std::fs::File) -> io::Result<(u64, u64)> {
-    use std::os::windows::io::AsRawHandle as _;
-    use windows_sys::Win32::Storage::FileSystem::{
-        BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle,
-    };
-    let mut info = std::mem::MaybeUninit::<BY_HANDLE_FILE_INFORMATION>::zeroed();
-    // SAFETY: the handle is open for the call, and the call writes the structure it is given; all of its
-    // fields are integers, which zeros are values of.
-    let info = unsafe {
-        if GetFileInformationByHandle(file.as_raw_handle(), info.as_mut_ptr()) == 0 {
-            return Err(io::Error::last_os_error());
-        }
-        info.assume_init()
-    };
-    let number = u64::from(info.nFileIndexHigh) << 32 | u64::from(info.nFileIndexLow);
-    Ok((u64::from(info.dwVolumeSerialNumber), number))
+fn place_in(is: &(std::fs::Metadata, FileId)) -> io::Result<Place> {
+    Place::of(is).ok_or_else(|| io::ErrorKind::Unsupported.into())
 }
 
 /// What a file's identity ([`FileId`]) tells of the changes made to it from now on ([`told`]).
@@ -371,7 +342,7 @@ pub fn told_of(file: &std::fs::File) -> io::Result<(FileId, Told)> {
     let now = std::time::SystemTime::now();
     #[cfg(target_os = "linux")]
     let step = clock_step();
-    let id = FileId::of(&file.metadata()?);
+    let (_, id) = of_open(file)?;
     #[cfg(target_os = "linux")]
     if leases_tell(file.as_raw_fd()) {
         match lease(file) {
@@ -891,7 +862,7 @@ mod tests {
     fn no_identity_tells_all_without_a_lease() {
         for name in ["/proc/self/limits", "/etc/passwd", "/usr/bin/env"] {
             let file = std::fs::File::open(name).unwrap();
-            let id = FileId::of(&file.metadata().unwrap());
+            let (_, id) = of_open(&file).unwrap();
             if !leases_tell(file.as_raw_fd()) || lease(&file).is_none() {
                 assert_ne!(told(Path::new(name), &id), Told::All, "{name}");
             }

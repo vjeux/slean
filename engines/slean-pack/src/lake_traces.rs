@@ -19,7 +19,7 @@
 use crate::form::behind::{self, Behind};
 use crate::grown::{Grown, Hashes, Kept};
 use crate::held::{Now, Own, own_by};
-use slean_base::file::{FileId, time_of};
+use slean_base::file::time_of;
 use slean_base::part::Part;
 use slean_base::shares::Shares;
 use slean_base::sync::{Arc, RwLock};
@@ -424,7 +424,7 @@ pub fn get(path: &Path) -> Option<Record> {
     if matches!(h, Holder::Package(_))
         && let Ok(meta) = slean_base::observe::metadata(path)
         && r.as_ref()
-            .is_none_or(|r| FileId::of(&meta).written_at() > r.mtime)
+            .is_none_or(|r| slean_base::file::written_at(&meta) > r.mtime)
     {
         return None;
     }
@@ -646,7 +646,7 @@ pub fn put_trace(own: &Path, trace: &Path, was: &Written, says: String) -> std::
     let filled = fill(&f, &[encode(&records), behind].concat());
     // (compared while it's open: the number of a file that's gone can be another one's)
     let is_there = filled.and_then(|()| {
-        let is = slean_olean::file::place_of(&f, &f.metadata()?)?;
+        let is = slean_olean::file::place_of(&f)?;
         Ok(slean_olean::file::place_at(own).is_ok_and(|at| at == is))
     });
     // The file's lock goes before anybody is told: who reads a pack's records holds what the process knows of them, and may wait for that lock.

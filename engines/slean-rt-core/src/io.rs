@@ -881,10 +881,10 @@ fn saw_open(
         }),
         Ok(f) => {
             // (the opened file's own metadata, `fstat`)
-            if let Ok(md) = f.metadata() {
+            if let Ok((_, id)) = slean_base::file::of_open(f) {
                 seen.is(|| Event::Read {
                     path: name,
-                    stamp: Some(FileId::of(&md)),
+                    stamp: Some(id),
                 });
             }
         }
@@ -1967,18 +1967,18 @@ fn stat_on_disk(path: &[u8]) -> std::io::Result<()> {
         return Err(std::io::ErrorKind::NotFound.into());
     };
     #[cfg(windows)]
-    let md = found(&at, true).map(|found| match found {
-        Found::File(md, _) | Found::Link(md, ..) => Some(md),
+    let id = found(&at, true).map(|found| match found {
+        Found::File((_, id), _) | Found::Link((_, id), ..) => Some(id),
         Found::Null => None,
     });
     #[cfg(not(windows))]
-    let md = std::fs::metadata(at).map(Some);
+    let id = slean_base::file::look(&at, true).map(|(_, id)| Some(id));
     seen.is(|| Event::Stat {
         path,
         follow: true,
-        stamp: md.as_ref().ok().and_then(|md| md.as_ref().map(FileId::of)),
+        stamp: id.as_ref().ok().copied().flatten(),
     });
-    md.map(|_| ())
+    id.map(|_| ())
 }
 
 /// The real path of a file slean serves ([`VirtualFile`]): its nearest existing ancestor's real
@@ -2037,7 +2037,7 @@ pub fn lean_io_realpath(filename: Owned) -> Owned {
         }
         // (what can be opened and has no path, such as `NUL`, keeps the name that it was asked by)
         #[cfg(windows)]
-        Err(_) if opened_to_ask(&path, true).is_ok() => Owned::io_ok(filename),
+        Err(_) if slean_os::files::open_to_ask(&path, true).is_ok() => Owned::io_ok(filename),
         Err(_) => {
             seen.is(|| Event::RealPath {
                 path: name.str_bytes().unwrap_or_default(),
@@ -2084,12 +2084,10 @@ pub fn lean_io_read_dir(dirname: Borrowed<'_>) -> Owned {
     if slean_base::observe::on() {
         // Lean code gets the entries in the directory's order, which an entry removed and made again
         // changes, and the names alone do not tell: the directory's stamp does.
-        let stamp = std::fs::metadata(path.as_ref()).ok();
-        let stamp = stamp.as_ref().map(FileId::of);
         slean_base::observe::emit(&Event::Stat {
             path: of,
             follow: true,
-            stamp,
+            stamp: FileId::at(path.as_ref(), true),
         });
     }
     let served = served_in(of);
@@ -2161,7 +2159,8 @@ fn remove_as_unlink(path: &std::path::Path) -> std::io::Result<()> {
     use windows_sys::Win32::Storage::FileSystem::*;
     let md = std::fs::symlink_metadata(path).map_err(|e| {
         // (what libuv asks of a file to remove is a wrong argument to that device)
-        let is_null = opened_to_ask(path, false).is_ok_and(|file| is_null(&file));
+        let opened = slean_os::files::open_to_ask(path, false);
+        let is_null = opened.is_ok_and(|file| is_null(&file));
         let wrong = windows_sys::Win32::Foundation::ERROR_INVALID_PARAMETER as i32;
         match is_null {
             true => std::io::Error::from_raw_os_error(wrong),
@@ -2199,37 +2198,18 @@ fn remove_as_unlink(path: &std::path::Path) -> std::io::Result<()> {
     std::fs::remove_file(path)
 }
 
-/// The file at `path` open for what it is alone, which every user may ask of it, and of a directory too: the one that a link there leads to, if it's to be
-/// followed (`follow`).
-#[cfg(windows)]
-fn opened_to_ask(path: &std::path::Path, follow: bool) -> std::io::Result<std::fs::File> {
-    use std::os::windows::fs::OpenOptionsExt as _;
-    use windows_sys::Win32::Storage::FileSystem::{
-        FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
-    };
-    let link = if follow {
-        0
-    } else {
-        FILE_FLAG_OPEN_REPARSE_POINT
-    };
-    let mut how = std::fs::File::options();
-    let how = how.access_mode(0);
-    how.custom_flags(FILE_FLAG_BACKUP_SEMANTICS | link)
-        .open(path)
-}
-
 /// What lies at a path of Windows'.
 #[cfg(windows)]
 enum Found {
-    /// A file or a directory, and how many names it has.
-    File(std::fs::Metadata, u64),
-    /// A link, how many names it has, and of how many bytes the one is that it leads to.
-    Link(std::fs::Metadata, u64, u64),
+    /// A file or a directory, what's said of it and which one it is, and how many names it has.
+    File((std::fs::Metadata, FileId), u64),
+    /// The same of a link, and of how many bytes the one is that it leads to.
+    Link((std::fs::Metadata, FileId), u64, u64),
     /// `NUL`.
     Null,
 }
 
-/// What lies at `path`, of one opening: what `std::fs::metadata` says of it, or `symlink_metadata` unless a link is to be followed (`follow`).
+/// What lies at `path`, of one opening, as [`slean_base::file::look`] says it: the one that a link leads to, if it's to be followed (`follow`).
 #[cfg(windows)]
 fn found(path: &std::path::Path, follow: bool) -> std::io::Result<Found> {
     use std::os::windows::ffi::{OsStrExt as _, OsStringExt as _};
@@ -2246,14 +2226,9 @@ fn found(path: &std::path::Path, follow: bool) -> std::io::Result<Found> {
         name.pop();
     }
     let path = std::path::PathBuf::from(std::ffi::OsString::from_wide(&name));
-    let Ok(file) = opened_to_ask(&path, follow) else {
-        // (one that nobody else may open: `std` asks its directory)
-        let of = if follow {
-            std::fs::metadata
-        } else {
-            std::fs::symlink_metadata
-        };
-        return of(&path).map(|md| Found::File(md, 1));
+    let Ok(file) = slean_os::files::open_to_ask(&path, follow) else {
+        // (one that nobody else may open: its directory says something of it)
+        return slean_base::file::look(&path, follow).map(|is| Found::File(is, 1));
     };
     let mut of = BY_HANDLE_FILE_INFORMATION::default();
     // SAFETY: the file is open for the calls, the second of which writes the structure that it's given.
@@ -2275,12 +2250,12 @@ fn found(path: &std::path::Path, follow: bool) -> std::io::Result<Found> {
         true => u64::from(of.nNumberOfLinks),
         false => 1,
     };
-    let md = file.metadata()?;
-    if follow || md.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT == 0 {
-        return Ok(Found::File(md, names));
+    let is = slean_base::file::of_open(&file)?;
+    if follow || is.0.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT == 0 {
+        return Ok(Found::File(is, names));
     }
     match leads_to(&file) {
-        Some(bytes) => Ok(Found::Link(md, names, bytes)),
+        Some(bytes) => Ok(Found::Link(is, names, bytes)),
         None => found(&path, true),
     }
 }
@@ -2395,9 +2370,9 @@ fn stat_common(filename: Borrowed<'_>, follow: bool, seen: crate::observe::Outsi
         }
     };
     #[cfg(windows)]
-    let (md, names, leads_to) = match found(path.as_ref(), follow) {
-        Ok(Found::File(md, names)) => (Ok(md), names, None),
-        Ok(Found::Link(md, names, bytes)) => (Ok(md), names, Some(bytes)),
+    let (is, names, leads_to) = match found(path.as_ref(), follow) {
+        Ok(Found::File(is, names)) => (Ok(is), names, None),
+        Ok(Found::Link(is, names, bytes)) => (Ok(is), names, Some(bytes)),
         // (libuv says nothing of it but that it's one)
         Ok(Found::Null) => {
             seen.known();
@@ -2406,19 +2381,16 @@ fn stat_common(filename: Borrowed<'_>, follow: bool, seen: crate::observe::Outsi
         Err(e) => (Err(e), 1, None),
     };
     #[cfg(not(windows))]
-    let md = match follow {
-        true => std::fs::metadata(path.as_ref()),
-        false => std::fs::symlink_metadata(path.as_ref()),
-    };
+    let is = slean_base::file::look(path.as_ref(), follow);
     let name = filename.str_bytes().unwrap_or_default();
     let stat = |stamp| Event::Stat {
         path: name,
         follow,
         stamp,
     };
-    let (accessed, modified, size, nlink, ty) = match md {
-        Ok(md) => {
-            seen.is(|| stat(Some(FileId::of(&md))));
+    let (accessed, modified, size, nlink, ty) = match is {
+        Ok((md, id)) => {
+            seen.is(|| stat(Some(id)));
             let ft = md.file_type();
             // (what's a link on Windows, `found` says; a directory is of no bytes to libuv there, however many its list takes)
             #[cfg(windows)]
@@ -2447,7 +2419,7 @@ fn stat_common(filename: Borrowed<'_>, follow: bool, seen: crate::observe::Outsi
                 use std::os::windows::fs::MetadataExt;
                 (filetime_to_unix(md.last_access_time()), names)
             };
-            let (s, ns) = FileId::of(&md).written_at();
+            let (s, ns) = id.written_at();
             #[cfg(windows)]
             let s = in_a_long(s);
             let m = (s, i64::from(ns));

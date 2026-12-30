@@ -182,7 +182,7 @@ struct Dir {
 impl Dir {
     /// Which directory is at `path`, where the system says it.
     fn id(path: &std::path::Path) -> std::io::Result<Option<Place>> {
-        std::fs::metadata(path).map(|md| Place::of(&md))
+        slean_base::file::look(path, true).map(|at| Place::of(&at))
     }
 }
 
