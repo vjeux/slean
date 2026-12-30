@@ -78,7 +78,7 @@ What's proved, for any extensions, functions, entries, lists and worlds:
 | the same: that it can, having all entries | `ports/slean-lean/src/env/session_base.rs` `Kept::has_all_entries` | `4c3ddd6b` |
 | `put`: what's noted of a state | `ports/slean-lean/src/env/session_base.rs` `Notes::is_made` | `601d3438` |
 | `giveOne`: what's noted of the entries | `ports/slean-lean/src/env/session_base.rs` `Notes::gets` | `ebe2428f` |
-| the notes, once the import is kept | `ports/slean-lean/src/env/session_base.rs` `Kept::of` | `9ade4722` |
+| the notes, once the import is kept | `ports/slean-lean/src/env/session_base.rs` `Kept::of` | `98fbcac9` |
 | `Ext.own`: whether the function is the one of Lean's own, and what it reads | `ports/slean-lean/src/env/parallel_import.rs` `goes_by` | `1d29aa15` |
 | the same: said where it's registered | `ports/slean-lean/src/env/parallel_import.rs` `note_step` | `93fb0955` |
 | the same: what it reads | `ports/slean-lean/src/env/parallel_import.rs` `note_reads` | `b0ece49c` |

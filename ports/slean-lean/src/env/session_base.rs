@@ -46,6 +46,16 @@ pub(crate) struct Notes {
     options: Option<Shared<Options>>,
     /// See [`Notes::tables`], once somebody asked.
     tables: OnceCell<Option<Digest>>,
+    began: Began,
+}
+
+/// How many regions had been freed as an import began ([`slean_base::regions::generation`]).
+struct Began(u64);
+
+impl Default for Began {
+    fn default() -> Began {
+        Began(slean_base::regions::generation())
+    }
 }
 
 impl Notes {
@@ -94,15 +104,16 @@ impl Notes {
 
 /// An import that's kept, with what others need of it.
 pub(crate) struct Kept {
-    env: Shared<LeanEnvironment>,
-    /// Names of it can lie in its modules' files. Once a program has freed one, nothing is read there any more to let go of them: then they're forgotten (spec 003 FR17).
+    /// All of it leads to its modules' files, whose objects' counts are read as it's let go of. Once a program has freed one of them since the import began, it's forgotten
+    /// instead (spec 003 FR17).
     had: slean_base::regions::Kept<Had>,
     /// See [`Notes::tables`].
     tables: Option<Digest>,
 }
 
-/// How the extensions of an import had their states.
+/// An import's environment, and how its extensions had their states.
 struct Had {
+    env: Shared<LeanEnvironment>,
     /// See [`Notes::alike`].
     alike: HashMap<usize, Arc<Made>>,
     /// The index of the first persistent extension that got the modules' entries under each name, by the name's hash.
@@ -121,16 +132,19 @@ impl Kept {
                 of_hash.push((name, idx));
             }
         }
-        let alike = notes.alike;
-        Kept {
+        let had = Had {
             env: Shared::new(env.clone()),
-            had: slean_base::regions::Kept::new(Had { alike, names }),
+            alike: notes.alike,
+            names,
+        };
+        Kept {
+            had: slean_base::regions::Kept::since(notes.began.0, had),
             tables,
         }
     }
 
     pub fn env(&self) -> &LeanEnvironment {
-        self.env.get()
+        self.had().env.get()
     }
 
     /// (Whoever asks has found the files as they were, and goes on with this import whatever is freed.)
