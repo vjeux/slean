@@ -169,9 +169,9 @@ theorem agree_after {w need rest : At} {ps : List Place} {m m1 m' : Place → Va
     unfold after
     split at hx'
     · next hq =>
-      rw [ite_eq_left hq, h.2 x (List.mem_append_right _ (List.mem_filter.mpr ⟨hx, hq⟩)), hs _ (spares_iff.mp hx')]
+      rw [if_pos hq, h.2 x (List.mem_append_right _ (List.mem_filter.mpr ⟨hx, hq⟩)), hs _ (spares_iff.mp hx')]
     · next hq =>
-      rw [ite_eq_right hq]
+      rw [if_neg hq]
       simp only [beq_iff_eq] at hx'
       split
       · next hp =>
@@ -278,7 +278,7 @@ theorem writes_old {i j : Inst} {m m1 m' : Place → Val} {ys : Nat → Val} (hl
   have hit : spares (writes i) d.place = false :=
     not_spared (List.mem_append_left _ (List.mem_map.mpr ⟨d, List.mem_of_getElem? hd, rfl⟩))
   unfold after
-  rw [ite_eq_right (by simp [hit])]
+  rw [if_neg (by simp [hit])]
   split
   · next hp => rw [← hnew, like_reg (hl.deff _ hz).1 hp]
   · have : (written i j).lookup d.place = some e.place := by
@@ -414,7 +414,7 @@ theorem runs_old {f f' : Func} {begins : List At} {act : Act Val World} (hf : Al
           -- what's written there
           have hit : spares [b] b = false := not_spared (by simp)
           unfold after
-          rw [ite_eq_right (by simp [hit])]
+          rw [if_neg (by simp [hit])]
           have hab := agree_at ha hc.1.1 fun _ => by simp
           split
           · next hp => rw [← like_reg hc.1.2 hp, hb]; exact hab.symm

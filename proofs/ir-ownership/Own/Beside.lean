@@ -259,7 +259,7 @@ noncomputable def copy (H : Heap) (b B : Nat) : Heap := fun a =>
 
 theorem copy_at {b B a c} (h : From H [.ptr b] a) (hc : H a = some c) : copy H b B (a + B) = some ⟨0, c.tag, c.fields.map (shift B), c.nums⟩ := by
   have h1 : a + B - B = a := by omega
-  simp only [copy]; rw [ite_eq_left ⟨Nat.le_add_left .., by rw [h1]; exact h⟩, h1, hc]; rfl
+  simp only [copy]; rw [if_pos ⟨Nat.le_add_left .., by rw [h1]; exact h⟩, h1, hc]; rfl
 
 theorem copy_some {b B a d} (h : copy H b B a = some d) : ∃ z c, a = z + B ∧ From H [.ptr b] z ∧ H z = some c ∧ d = ⟨0, c.tag, c.fields.map (shift B), c.nums⟩ := by
   simp only [copy] at h
@@ -286,7 +286,7 @@ theorem copy_static {b B} (h : ∀ z, From H [.ptr b] z → ∃ c, H z = some c)
   exact ⟨_, copy_at h4 h5⟩
 
 theorem copy_above {b B} : Above B (copy H b B) := fun a ha => by
-  simp only [copy]; rw [ite_eq_right]; intro h; omega
+  simp only [copy]; rw [if_neg]; intro h; omega
 
 theorem copy_bounded {b B} (h : Bounded H) : Bounded (copy H b B) := by
   obtain ⟨top, h⟩ := h
