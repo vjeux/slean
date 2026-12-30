@@ -2602,7 +2602,7 @@ fn gen_compared_numbers_case(rng: &mut Random, idx: usize) -> String {
 /// Family 25: arrays that are changed again and again, read before each change, with somebody else holding the array at some point (a copy
 /// that is kept, one in a pair or in a closure, an argument), so that a change behind that may not be made in place (spec 015 FR116): straight
 /// on, on both sides of a comparison and in loops that one or two ways lead into. Of objects, bytes and floating-point numbers, at indices
-/// in the array and past its end, numbers and words.
+/// in the array and past its end, numbers and words. In arrays of arrays a row is changed and written back (spec 015 FR126), and somebody may hold a row, too.
 fn gen_changed_arrays_case(rng: &mut Random, idx: usize) -> String {
     struct Kind {
         ty: &'static str,
@@ -2611,7 +2611,7 @@ fn gen_changed_arrays_case(rng: &mut Random, idx: usize) -> String {
         to: &'static str,
         zero: &'static str,
     }
-    const KINDS: [Kind; 6] = [
+    const KINDS: [Kind; 8] = [
         Kind {
             ty: "Array Nat",
             of: "id",
@@ -2635,6 +2635,18 @@ fn gen_changed_arrays_case(rng: &mut Random, idx: usize) -> String {
             of: "pair",
             to: "List.sum",
             zero: "[]",
+        },
+        Kind {
+            ty: "Array (Array Nat)",
+            of: "row",
+            to: "Array.sum",
+            zero: "#[]",
+        },
+        Kind {
+            ty: "Array (Array String)",
+            of: "words",
+            to: "letters",
+            zero: "#[]",
         },
         Kind {
             ty: "ByteArray",
@@ -2668,6 +2680,43 @@ fn gen_changed_arrays_case(rng: &mut Random, idx: usize) -> String {
         };
         let v = format!("({of} (({} {} + {n}) % 1009))", kind.to, get(&j));
         let scalars = matches!(kind.ty, "ByteArray" | "FloatArray");
+        if let Some(cell) = kind.ty.strip_prefix("Array (Array ") {
+            // (the row at that index, changed and written back; now and then into another slot, or with the array read meanwhile)
+            let cell = match cell {
+                "Nat)" => format!("({n} + k)"),
+                _ => format!("(text ({n} + k))"),
+            };
+            let of_row = |rng: &mut Random, r: String| match rng.below(5) {
+                0 => format!("({r}.push {cell})"),
+                1 => format!("({r}.setAt {} {cell})", rng.below(4)),
+                2 => format!("(turned {r} {})", rng.below(4)),
+                3 => format!("({r}.pop.push {cell})"),
+                _ => format!("({r}.set! (k % 3) {cell})"),
+            };
+            let row = if rng.chance(1, 3) {
+                format!("a[{i}]!")
+            } else {
+                get(&i)
+            };
+            let new = of_row(rng, row);
+            match rng.below(9) {
+                0..=2 => return format!("a.set! {i} {new}"),
+                3 => return format!("a.setAt {i} {new}"),
+                4 => {
+                    let again = of_row(rng, new);
+                    return format!("a.set! {i} {again}");
+                }
+                5 => {
+                    let to = index(rng);
+                    return format!("a.set! {to} {new}");
+                }
+                6 => {
+                    let other = get(&index(rng));
+                    return format!("a.set! {i} (if look a == 1 then {new} else {other})");
+                }
+                _ => {}
+            }
+        }
         match rng.below(8) {
             0 => format!("a.push {v}"),
             1 if !scalars => format!("a.swapIfInBounds {i} {j}"),
@@ -2687,6 +2736,10 @@ fn gen_changed_arrays_case(rng: &mut Random, idx: usize) -> String {
                 1 => s.push_str("  let (a, b) := both a\n  let held := held ++ [b]\n"),
                 2 => s.push_str("  let held := held ++ [keep a k ()]\n"),
                 3 => s.push_str("  let k := k + look a\n"),
+                5 if kind.zero == "#[]" => s.push_str(&format!(
+                    "  let held := held ++ [#[a.getD {} #[]]]\n",
+                    index(rng)
+                )),
                 4 if depth > 0 => {
                     let (yes, no) = (body(rng, kind, 3, depth - 1), body(rng, kind, 2, depth - 1));
                     let (yes, no) = (yes.replace('\n', "\n  "), no.replace('\n', "\n  "));
@@ -2705,6 +2758,11 @@ fn gen_changed_arrays_case(rng: &mut Random, idx: usize) -> String {
          @[noinline] def text (n : Nat) : String := \"\".pushn 'x' (n % 40)\n\
          @[noinline] def len (s : String) : Nat := s.length\n\
          @[noinline] def pair (n : Nat) : List Nat := [n % 7, n / 7]\n\
+         @[noinline] def row (n : Nat) : Array Nat := (Array.range (n % 4)).push (n / 4)\n\
+         @[noinline] def words (n : Nat) : Array String := (Array.range (n % 4)).map fun i => text (n / 4 + i)\n\
+         @[noinline] def letters (r : Array String) : Nat := r.foldl (fun n s => n * 3 + s.length) r.size\n\
+         @[noinline] def turned {A : Type} (r : Array A) (k : Nat) : Array A :=\n\
+         \x20 if k == 0 then r else if k == 1 then r.reverse else if k == 2 then r ++ r.extract 0 1 else r.pop\n\
          @[noinline] def floor (x : Float) : Nat := x.toUInt64.toNat\n\
          @[noinline] def both {A : Type} (a : A) : A × A := (a, a)\n\
          @[noinline] def keep {A : Type} (a : A) (_ : Nat) : Unit → A := fun _ => a\n\n",

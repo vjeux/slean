@@ -1099,7 +1099,7 @@ fn compile_module(
     }
     // (of the code as Lean's compiler gives it: that's what the proof goes by, and what others get in the place of their calls)
     for f in &mut funcs {
-        if let Some(new) = jit.fields_taken(f) {
+        if let Some(new) = jit.taken_out(f, true) {
             *f = new;
         }
         if let Some(new) = jit.holding_more(f) {
@@ -2520,6 +2520,7 @@ mod tests {
                 held_ret: false,
                 element: None,
                 on_array: None,
+                c_fn: None,
                 counted: false,
             })
         };

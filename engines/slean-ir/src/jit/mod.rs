@@ -2257,7 +2257,7 @@ impl Jit {
         Ok(at)
     }
 
-    /// spec 015 FR23-FR25: each function of `todo` (a batch compiled together) inlined, scalar
+    /// spec 015 FR23-FR25, FR126: each function of `todo` (a batch compiled together) with slots emptied, inlined, scalar
     /// replaced and planned for stack constructors over the batch, and the placeholders whose
     /// heartbeats are charged.
     fn optimize_batch(&self, todo: &[Judged]) -> Vec<(Judged, crate::code::FxSet<VarId>)> {
@@ -2266,7 +2266,9 @@ impl Jit {
             let new = planned.and_then(|(new, frame)| self.judge(&d, Arc::new(new), frame));
             (new.unwrap_or(d), charges)
         };
-        self.all_inlined(todo).into_iter().map(one).collect()
+        let emptied = |d: &Judged| self.taken_out(d, false).unwrap_or_else(|| d.clone());
+        let todo: Vec<Judged> = todo.iter().map(emptied).collect();
+        self.all_inlined(&todo).into_iter().map(one).collect()
     }
 
     /// spec 015 FR23, spec 048 FR10: each of `funcs`, which are compiled together, with the code of small ones in the place of its calls
@@ -2392,23 +2394,25 @@ impl Jit {
         new.ok()
     }
 
-    /// spec 015 FR124: `was` with the fields taken out that it never reads again.
-    fn fields_taken(&self, was: &Judged) -> Option<Judged> {
+    /// spec 015 FR124, FR126: `was` with the slots of its arrays emptied whose elements it changes and puts back; and, if `fields` says so, with the fields taken out
+    /// that it never reads again.
+    fn taken_out(&self, was: &Judged, fields: bool) -> Option<Judged> {
         let sigs = |f: &Name| self.called(f);
-        let (new, refused) = was.fields_taken(&sigs)?;
+        let (new, refused) = was.taken_out(&sigs, fields)?;
         let name = was.decl().name();
         for why in refused {
             slean_base::logln!("jit", "take: {name} refused: {why}");
         }
-        let (new, sites) = new?;
-        let fields: usize = sites.iter().map(|s| s.takes.len()).sum();
-        slean_base::logln!("jit", "take: {name}: {fields} fields");
+        let (new, places) = new?;
+        let fields: usize = places.fields.iter().map(|s| s.takes.len()).sum();
+        let slots = places.slots.len();
+        slean_base::logln!("jit", "take: {name}: {fields} fields, {slots} slots");
         if let Some(log) = slean_base::log("ir-take") {
             let (old, new) = (was.decl(), new.decl());
             log.write(&ir_dump::damaged_take(
                 old,
                 new,
-                &sites,
+                &places,
                 self.path(),
                 &*self.env,
                 &sigs,

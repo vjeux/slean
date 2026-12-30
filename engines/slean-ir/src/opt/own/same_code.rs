@@ -2040,6 +2040,7 @@ mod tests {
                     default: None,
                 }),
                 on_array: None,
+                c_fn: None,
                 counted: false,
             })
         };

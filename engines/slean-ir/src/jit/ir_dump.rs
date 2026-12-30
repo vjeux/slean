@@ -737,13 +737,13 @@ pub(super) fn damaged_inline(
 /// How many damaged copies [`damaged_take`] writes of one function, at most: of the new code, of the old one, and of both.
 const TAKE_DAMAGE: [usize; 3] = [60, 20, 60];
 
-/// `old`, and `new`, which takes fields out at the places `sites`, with what the check says of the two (spec 048 FR22), and the same of copies damaged on purpose:
+/// `old`, and `new`, which takes fields out and empties slots at these places, with what the check says of the two (spec 048 FR22), and the same of copies damaged on purpose:
 /// of the new code, of the old one, and of both alike, where nothing but a second read of a field may be wrong. With each that's refused before the check has a
 /// certificate comes that of the undamaged one. After each old function comes what the first check says of it.
 pub(super) fn damaged_take(
     old: &Decl,
     new: &Decl,
-    sites: &[own::Site],
+    places: &own::Placed,
     path: Path,
     env: &dyn super::JitEnv,
     sigs: &Sigs,
@@ -764,9 +764,9 @@ pub(super) fn damaged_take(
         let own = verdict(old, &notes, sigs).replace('\n', " ");
         *out += &format!("before {}\nown {own}\n", written(old));
     };
-    let first = own::taken(old, new, sites, sigs).1;
-    let say = |out: &mut String, what: &str, old: &Decl, new: &Decl, sites: &[own::Site]| {
-        let (said, found) = own::taken(old, new, sites, sigs);
+    let first = own::taken(old, new, places, sigs).1;
+    let say = |out: &mut String, what: &str, old: &Decl, new: &Decl, places: &own::Placed| {
+        let (said, found) = own::taken(old, new, places, sigs);
         let told = said.map_or_else(|e| format!("no {e}"), |()| "yes".into());
         let found = found.or(&first);
         *out += &format!(
@@ -781,13 +781,13 @@ pub(super) fn damaged_take(
     };
     let mut out = String::new();
     from(&mut out, old);
-    say(&mut out, "nothing", old, new, sites);
+    say(&mut out, "nothing", old, new, places);
     // (what's said to be taken where)
-    for (k, s) in sites.iter().enumerate() {
+    for (k, s) in places.fields.iter().enumerate() {
         let mut said = |what: &str, s: Option<own::Site>| {
-            let mut sites = sites.to_vec();
-            sites.splice(k..=k, s);
-            say(&mut out, what, old, new, &sites);
+            let mut places = places.clone();
+            places.fields.splice(k..=k, s);
+            say(&mut out, what, old, new, &places);
         };
         said("a place not told of", None);
         let more = |change: &dyn Fn(&mut own::Site)| {
@@ -804,6 +804,26 @@ pub(super) fn damaged_take(
         );
         said("a place with a field less", more(&|s| _ = s.takes.pop()));
     }
+    for (k, s) in places.slots.iter().enumerate() {
+        let mut said = |what: &str, s: Option<own::Slot>| {
+            let mut places = places.clone();
+            places.slots.splice(k..=k, s);
+            say(&mut out, what, old, new, &places);
+        };
+        said("a place not told of", None);
+        said(
+            "a place with another array",
+            Some(own::Slot { g: s.k, ..*s }),
+        );
+        said(
+            "a place with another name",
+            Some(own::Slot { e: s.g, ..*s }),
+        );
+        said(
+            "a place with another index",
+            Some(own::Slot { k: s.g, ..*s }),
+        );
+    }
     let [of_new, of_old, of_both] = TAKE_DAMAGE;
     let copies = |b: &FnBody| {
         let mut copies = super::damage::changed_copies(b, &reads);
@@ -813,21 +833,25 @@ pub(super) fn damaged_take(
         copies
     };
     for (what, b) in some(copies(now), of_new) {
-        say(&mut out, &what, old, &with(new, &b), sites);
+        say(&mut out, &what, old, &with(new, &b), places);
     }
     let mut both = |what: &str, b: &FnBody| {
-        let old = with(old, &super::damage::untaken(b, sites));
+        let old = with(old, &super::damage::untaken(b, places));
         from(&mut out, &old);
         say(
             &mut out,
             &format!("in both, {what}"),
             &old,
             &with(new, b),
-            sites,
+            places,
         );
     };
-    for s in sites {
+    for s in &places.fields {
         let copies = super::damage::reads_again(now, s.x, s.takes[0].i);
+        some(copies, of_both).for_each(|(what, b)| both(&what, &b));
+    }
+    for s in &places.slots {
+        let copies = super::damage::slot_read_again(now, s, &reads);
         some(copies, of_both).for_each(|(what, b)| both(&what, &b));
     }
     some(copies(now), of_both).for_each(|(what, b)| both(&what, &b));
@@ -839,7 +863,7 @@ pub(super) fn damaged_take(
             &format!("in the old code, {what}"),
             &old,
             new,
-            sites,
+            places,
         );
     }
     out

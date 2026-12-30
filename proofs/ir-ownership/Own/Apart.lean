@@ -1,17 +1,22 @@
-import Own.Unread
+import Own.Slot
 
-/-! # Runs in which a field may hold a copy
+/-! # Runs in which a field, or a slot of an array, may hold a copy
 
 What's taken for granted of the code that Lean's compiler makes is said of these runs, and of nothing else (spec 048 DEC-5). -/
 
 namespace Own
 
-/-- Places in code: a function, a variable that holds an object, one of that object's fields, and the code that's left. -/
-abbrev CodePlaces := Fn → Nat → Nat → List Instr → Term → Prop
+/-- Places in code. -/
+structure CodePlaces where
+  /-- A function, a variable that holds an object, one of that object's fields, and the code that's left. -/
+  fields : Fn → Nat → Nat → List Instr → Term → Prop
+  /-- A function, a variable that holds an array, one that holds the index of one of its slots, and the code that's left. -/
+  slots : Fn → Nat → Nat → List Instr → Term → Prop
 
-/-- **A run in which a field may hold a copy:** as `Run`, with one step more (`apart`). At the places `M`, right after a function has counted what field `i` of `x` holds,
-where nobody else holds `x`, that field may hold a copy of it from then on: other objects, that nobody counts, which hold the same. So what the function has counted for itself is held once
-less often. -/
+/-- **A run in which a field may hold a copy, or a slot:** as `Run`, with two steps more. At the places `M.fields`, right after a function has counted what field `i` of `x` holds,
+where nobody else holds `x`, that field may hold a copy of it from then on: other objects, that nobody counts, which hold the same (`apart`). So what the function has counted for itself is
+held once less often. At the places `M.slots`, where nobody else holds array `x`, the slot at the index that `k` holds may hold a copy of what it holds, and that itself is released (`slot`).
+So whoever else has it holds it once less often, too. There `x` holds an array, or the run has found a value of another type than the code says (`noArray`). -/
 inductive RunC (P : Prog) (M : CodePlaces) : Nat → Conf → Out → Prop where
   | stop {c} : RunC P M 0 c .more
   | fn {f H vs g r N} : P.fns f = some g → g.sig.params.length = vs.length → argsOk (P.sig f).params vs = true →
@@ -24,10 +29,15 @@ inductive RunC (P : Prog) (M : CodePlaces) : Nat → Conf → Out → Prop where
   | goes {g H e i H1 e1 is t r m n} : Onwards P (fun n f H vs r => RunC P M n (.call f H vs) r) m H e i H1 e1 → RunC P M n (.code g H1 e1 is t) r →
       RunC P M (m + n) (.code g H e (i :: is) t) r
   | halts {g H e i is t r n} : Halts P (fun n f H vs r => RunC P M n (.call f H vs) r) n H e i r → RunC P M n (.code g H e (i :: is) t) r
-  | apart {g H e x i y is t a b c d E b' r n} : M g x i is t → e x = .ptr a → H a = some c → c.count = 1 → c.fields[i]? = some (.ptr b) →
+  | apart {g H e x i y is t a b c d E b' r n} : M.fields g x i is t → e x = .ptr a → H a = some c → c.count = 1 → c.fields[i]? = some (.ptr b) →
       e y = .ptr b → H b = some d → d.count ≠ 0 →
       Static E → Bounded E → (∀ z z', H z = some z' → E z = none) → SameVal (fun _ _ => True) H (.ptr b) (H.and E) (.ptr b') → E b' ≠ none →
       RunC P M n (.code g ((H.and E).set a (some (c.put i (.ptr b')))) e is t) r → RunC P M n (.code g H e (.inc y 1 :: is) t) r
+  | slot {g H e x k i is t a b c H1 E b' r n} : M.slots g x k is t → e x = .ptr a → H a = some c → c.count = 1 → e k = .imm i → c.fields[i]? = some (.ptr b) →
+      Drop (H.set a (some (c.put i (.imm 0)))) [.ptr b] (some H1) →
+      Static E → Bounded E → (∀ z z', H z = some z' → E z = none) → SameVal (fun _ _ => True) H (.ptr b) (H.and E) (.ptr b') → E b' ≠ none →
+      RunC P M n (.code g ((H1.and E).set a (some (c.put i (.ptr b')))) e is t) r → RunC P M n (.code g H e is t) r
+  | noArray {g H e x k is t m} : M.slots g x k is t → e x = .imm m → RunC P M 0 (.code g H e is t) .confused
   | ret {g H e a} : (isPtr (Env.arg e a) = true → g.sig.ret = true) → RunC P M 0 (.code g H e [] (.ret a)) (.ok H (Env.arg e a))
   | retConfused {g H e a} : isPtr (Env.arg e a) = true → g.sig.ret = false → RunC P M 0 (.code g H e [] (.ret a)) .confused
   | unreachable {g H e} : RunC P M 0 (.code g H e [] .unreachable) .confused
@@ -46,18 +56,20 @@ inductive RunC (P : Prog) (M : CodePlaces) : Nat → Conf → Out → Prop where
 def Ends (R : Nat → Conf → Out → Prop) (c : Conf) : Prop := ∃ N, ∀ n, R n c .more → n ≤ N
 
 /-- **What is taken for granted of `P0`, the program that Lean's compiler makes** (spec 048 DEC-5): wherever in its code a compiled function is, it goes on to the same value from the same
-values, whoever else holds them. Said here of no more than what's needed: at the places `M` a field may hold a copy of what the function has just counted, in place of that itself. `P` is the
+values, whoever else holds them. Said here of no more than what's needed: at the places `M` a field may hold a copy of what the function has just counted, in place of that itself, and a slot
+of an array that only the function holds a copy of what's there (and it's an array that's there). `P` is the
 same code among closures, and code compiled elsewhere that calls it, in which that may be so, too (`Elsewhere`); in `P0` it's so nowhere. `has`: which numbers an object of a kind has; what's
-at any other place is what was in memory. -/
-structure Fair (P0 P : Prog) (M : CodePlaces) (has : Kind → Nat → Prop) : Prop where
+at any other place is what was in memory. `typed`: which calls are given values of the types that the function's parameters have in Lean. Of others nothing is said: what's no array where
+one belongs may be found at a place, and only handed on in `P0`. -/
+structure Fair (P0 P : Prog) (M : CodePlaces) (typed : String → Heap → List V → Prop) (has : Kind → Nat → Prop) : Prop where
   code : P.fns = P0.fns ∧ P.sig = P0.sig
-  same : ∀ {f H vs F top W n H1 v}, Pre P H F top W (P.sig f).params vs → (P.sig f).params.length = vs.length → RunC P M n (.call f H vs) (.ok H1 v) →
+  same : ∀ {f H vs F top W n H1 v}, typed f H vs → Pre P H F top W (P.sig f).params vs → (P.sig f).params.length = vs.length → RunC P M n (.call f H vs) (.ok H1 v) →
     ∃ m H2 v2, Run P0 m (.call f H vs) (.ok H2 v2) ∧ SameVal has H1 v H2 v2
   /-- Nor does it find a value of another type than the code says. -/
-  types : ∀ {f H vs F top W n}, Pre P H F top W (P.sig f).params vs → (P.sig f).params.length = vs.length → RunC P M n (.call f H vs) .confused →
+  types : ∀ {f H vs F top W n}, typed f H vs → Pre P H F top W (P.sig f).params vs → (P.sig f).params.length = vs.length → RunC P M n (.call f H vs) .confused →
     ∃ m, Run P0 m (.call f H vs) .confused
   /-- And it comes to an end, if it does. -/
-  ends : ∀ {f H vs F top W}, Pre P H F top W (P.sig f).params vs → (P.sig f).params.length = vs.length → Ends (Run P0) (.call f H vs) → Ends (RunC P M) (.call f H vs)
+  ends : ∀ {f H vs F top W}, typed f H vs → Pre P H F top W (P.sig f).params vs → (P.sig f).params.length = vs.length → Ends (Run P0) (.call f H vs) → Ends (RunC P M) (.call f H vs)
 
 /-- What code compiled elsewhere does with the new functions, it does with the old ones, in runs where fields may hold copies: closures are applied there, too. -/
 structure Elsewhere (P Q : Prog) : Prop where

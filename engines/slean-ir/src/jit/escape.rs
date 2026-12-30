@@ -246,6 +246,7 @@ mod tests {
                 held_ret: false,
                 element: None,
                 on_array: None,
+                c_fn: None,
                 counted: false,
             })
         };

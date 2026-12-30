@@ -12,6 +12,7 @@ pub mod loops;
 pub mod own;
 pub mod rc_opt;
 pub mod reuse;
+pub mod slot;
 pub mod take;
 
 use crate::code::{FxMap, FxSet};

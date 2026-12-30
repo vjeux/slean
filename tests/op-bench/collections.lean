@@ -99,6 +99,8 @@ def main : IO Unit := do
   op "array: for, a[i]!" fun i => Id.run do let mut s := i; for j in [0:100] do { s := s + a[j]! }; return s
   op "array: for x in a" fun i => Id.run do let mut s := i; for x in a do { s := s + x }; return s
   op "array: set in a loop" fun i => Id.run do let mut b := a; for j in [0:100] do { b := b.set! j (i + j) }; return size b
+  op "array: set in a row" fun i => Id.run do let mut g := #[mkA 100 i, mkA 100 7]; for j in [0:100] do { g := g.set! (j % 2) (g[j % 2]!.set! j i) }; return size g
+  op "array: set in a short row" fun i => Id.run do let mut g := #[mkA 3 i, mkA 3 7]; for j in [0:100] do { g := g.set! (j % 2) (g[j % 2]!.set! (j % 3) i) }; return size g
   op "array: ++" fun i => size (a ++ #[i] ++ a)
   op "array: qsort" fun i => size (a.qsort (· < ·)) + i
   op "array: contains" fun i => if a.contains (2000 + i) then 1 else 0

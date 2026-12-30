@@ -11,8 +11,9 @@ use std::sync::Arc;
 
 use super::held_more;
 use super::loops::{self, Unpacked};
-use super::own::{self, Granted, Meets, Sig, Sigs, Site};
+use super::own::{self, Granted, Meets, Placed, Sig, Sigs};
 use super::reuse::{Reused, second_check};
+use super::slot;
 use super::take;
 use crate::code::{FxMap, FxSet};
 use crate::jit::JitEnv;
@@ -107,48 +108,49 @@ impl Judged {
         }
     }
 
-    /// spec 015 FR124: this function with the fields taken out of its objects that it never reads again, and the places; and why the others stay. The check (spec
-    /// 048 FR22) says of which that changes nothing. If not of all together, it's asked of each, beside those that it has said yes to; but not where there are too
-    /// many ways for it: with one place there are hardly fewer.
-    pub fn fields_taken(&self, sigs: &Sigs) -> Option<(Option<(Judged, Vec<Site>)>, Vec<String>)> {
+    /// spec 015 FR124, FR126: this function with the fields taken out of its objects that it never reads again, if `fields` says so, and with the slots of its arrays emptied whose elements
+    /// it changes and puts back; and the places; and why others stay. The check (spec 048 FR22) says of which that changes nothing.
+    pub fn taken_out(&self, sigs: &Sigs, fields: bool) -> Option<Tried> {
         // (whoever looks for the places and whoever checks them ask of the same functions, time and again)
         let known: RefCell<FxMap<Name, Option<Sig>>> = RefCell::default();
         let sigs: &Sigs = &|f| {
             let mut known = known.borrow_mut();
             known.entry(f.clone()).or_insert_with(|| sigs(f)).clone()
         };
-        let taken = |may: &dyn Fn(u32) -> bool| {
-            let (new, places) = take::take(&self.decl, sigs, may)?;
-            let judged = self.taken(Arc::new(new), &places.sites, sigs);
-            Some((judged.map(|new| (new, places.sites)), places.counts))
-        };
         self.no_frame().ok()?;
-        let (all, counts) = taken(&|_| true)?;
-        match all {
-            Ok(all) => return Some((Some(all), Vec::new())),
-            Err(why) if why.ends_with(own::TOO_MANY_WAYS) => return Some((None, vec![why])),
-            Err(_) => {}
-        }
-        let (mut now, mut right, mut why) = (None, FxSet::default(), Vec::new());
-        for k in counts {
-            right.insert(k);
-            match taken(&|k| right.contains(&k)) {
-                Some((Ok(new), _)) => now = Some(new),
-                Some((Err(e), _)) => {
-                    right.remove(&k);
-                    why.push(e);
-                }
-                None => _ = right.remove(&k),
+        let judged = |new: Decl, places: Placed| {
+            let new = self.taken(Arc::new(new), &places, sigs)?;
+            Ok((new, places))
+        };
+        let took = as_many(&|may| {
+            let (new, places) = fields.then(|| take::take(&self.decl, sigs, may))??;
+            Some((judged(new, places.sites.into()), places.counts))
+        });
+        let (was, placed) = match &took {
+            Some((Some((d, places)), _)) => (d.decl(), places.clone()),
+            _ => (&self.decl, Placed::default()),
+        };
+        let emptied = as_many(&|may| {
+            let (new, places) = slot::emptied(was, sigs, may)?;
+            let (slots, at) = places.into_iter().unzip();
+            let fields = placed.fields.clone();
+            Some((judged(new, Placed { fields, slots }), at))
+        });
+        match (took, emptied) {
+            (None, None) => None,
+            (Some((now, mut why)), Some((new, more))) => {
+                why.extend(more);
+                Some((new.or(now), why))
             }
+            (took, emptied) => took.or(emptied),
         }
-        Some((now, why))
     }
 
-    /// spec 048 FR22: `new`, which takes fields out at the places `sites` and does what this function does.
-    fn taken(&self, new: Arc<Decl>, sites: &[Site], sigs: &Sigs) -> Result<Judged, String> {
+    /// spec 048 FR22: `new`, which takes fields out and empties slots at these places, and does what this function does.
+    fn taken(&self, new: Arc<Decl>, places: &Placed, sigs: &Sigs) -> Result<Judged, String> {
         self.no_frame()?;
         self.same_signature(&new)?;
-        own::taken(&self.decl, &new, sites, sigs).0?;
+        own::taken(&self.decl, &new, places, sigs).0?;
         Ok(Judged {
             decl: new,
             frame: FxSet::default(),
@@ -276,6 +278,35 @@ impl Judged {
     pub fn frame(&self) -> &FxSet<VarId> {
         &self.frame
     }
+}
+
+/// What's left of a function whose places were tried, with those that the check says yes to, if any; and why not to the others.
+pub type Tried<T = (Judged, Placed)> = (Option<T>, Vec<String>);
+
+/// What `made` gives with all of its places, which it numbers. If the check doesn't say yes to all together, each is asked for beside those that it has said yes to; but not where there are
+/// too many ways for it: with one place there are hardly fewer. `None`: there's no place.
+fn as_many<T>(
+    made: &dyn Fn(&dyn Fn(u32) -> bool) -> Option<(Result<T, String>, Vec<u32>)>,
+) -> Option<Tried<T>> {
+    let (all, numbers) = made(&|_| true)?;
+    match all {
+        Ok(all) => return Some((Some(all), Vec::new())),
+        Err(why) if why.ends_with(own::TOO_MANY_WAYS) => return Some((None, vec![why])),
+        Err(_) => {}
+    }
+    let (mut now, mut right, mut why) = (None, FxSet::default(), Vec::new());
+    for k in numbers {
+        right.insert(k);
+        match made(&|k| right.contains(&k)) {
+            Some((Ok(new), _)) => now = Some(new),
+            Some((Err(e), _)) => {
+                right.remove(&k);
+                why.push(e);
+            }
+            None => _ = right.remove(&k),
+        }
+    }
+    Some((now, why))
 }
 
 /// What the comparison of two codes says, and the pairs of blocks where it stopped, as Lean's version reads them: for the two to
@@ -426,6 +457,7 @@ mod tests {
                 held_ret: false,
                 element: (f == "M.element").then_some(Element { array, default }),
                 on_array: None,
+                c_fn: None,
                 counted: false,
             })
         };
@@ -858,6 +890,7 @@ mod tests {
                 ret: IrType::Object,
                 element: None,
                 on_array: None,
+                c_fn: None,
                 counted: false,
             })
         };

@@ -1,13 +1,19 @@
 //! spec 048 FR22: whether new code that takes a field out of an object which only the function holds does what the old code does, which counts what's in the field
-//! once more: `proofs/ir-ownership/Own/Taken.lean` and the checks of `Unread.lean` and `Forget.lean`, function by function under their names. What's proved of a
+//! once more; and whether one does that empties a slot of an array which only the function holds, and which it writes before anybody reads it:
+//! `proofs/ir-ownership/Own/Taken.lean` and the checks of `Unread.lean`, `Slot.lean` and `Forget.lean`, function by function under their names. What's proved of a
 //! program of such functions (`Own.taken_ok`): each call returns the same value.
 
 use super::{
-    Certificate, Checker, Entry, Res, Second, Sigs, St, Val, alt_body, arg_var, certified, first,
+    Certificate, Checker, Entry, Res, Second, Sig, Sigs, St, Val, alt_body, arg_var, certified,
+    first, is_obj,
 };
+use crate::c_fn::{ArrayOp, CFn, NatOp};
 use crate::code::{FxMap, FxSet};
 use crate::name::Name;
-use crate::types::{Alt, Arg, CaseOf, Decl, Expr, FnBody, Instr, JoinPointId, Terminal, VarId};
+use crate::types::{
+    Alt, Arg, CaseOf, Decl, Expr, FnBody, Instr, IrType, JoinPointId, LitVal, Nat, Param, Terminal,
+    VarId,
+};
 
 /// A place in the new code (`Own.Site`), by the join point behind it: the object, and what's taken out of it there.
 #[derive(Clone, Debug)]
@@ -29,6 +35,123 @@ pub struct Take {
     pub i: u32,
 }
 
+/// A place in the new code where a slot of an array is emptied (`Own.Slot`), by the join point behind it: the array, by the name that it has before the place and by the one behind it, and
+/// the variable that holds the index.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Slot {
+    pub j: JoinPointId,
+    pub g: VarId,
+    pub e: VarId,
+    pub k: VarId,
+}
+
+/// All places of a function's new code.
+#[derive(Clone, Default, Debug)]
+pub struct Placed {
+    pub fields: Vec<Site>,
+    pub slots: Vec<Slot>,
+}
+
+impl From<Vec<Site>> for Placed {
+    fn from(fields: Vec<Site>) -> Placed {
+        let slots = Vec::new();
+        Placed { fields, slots }
+    }
+}
+
+impl Placed {
+    /// The one with that join point behind it.
+    pub(super) fn behind(&self, j: JoinPointId) -> Option<Place<'_>> {
+        let field = self.fields.iter().find(|s| s.j == j).map(Place::Fields);
+        field.or_else(|| self.slots.iter().find(|s| s.j == j).map(Place::Slot))
+    }
+}
+
+pub(super) enum Place<'a> {
+    Fields(&'a Site),
+    Slot(&'a Slot),
+}
+
+impl Place<'_> {
+    /// The variable that holds the object behind it.
+    fn holder(&self) -> VarId {
+        match self {
+            Place::Fields(s) => s.x,
+            Place::Slot(s) => s.e,
+        }
+    }
+
+    /// A state behind the place, its object whole again: so it's the same on both ways there. `None`: it is, or can't be.
+    pub(super) fn whole(&self, p: &St) -> Option<St> {
+        match p.env.get(&self.holder()) {
+            Some(&Val::Ref(s)) if p.objs[s].opened => {
+                let mut p = p.clone();
+                p.close_v(Val::Ref(s)).ok()?;
+                Some(p)
+            }
+            _ => None,
+        }
+    }
+
+    /// What a way knows on which nothing was taken out, and the other one doesn't: what's in it, that the object keeps that alive, and who else holds the object.
+    pub(super) fn forget(&self, q: &mut Entry) {
+        let of = |q: &Entry, x: VarId| match q.env.iter().find(|(y, _)| *y == x) {
+            Some((_, Val::Ref(s))) => Some(*s),
+            _ => None,
+        };
+        let Some(o) = of(q, self.holder()).filter(|o| !q.objs[*o].opened) else {
+            return;
+        };
+        q.objs[o].once = false;
+        match self {
+            Place::Fields(s) => {
+                for t in &s.takes {
+                    q.objs[o].slots.retain(|(i, _)| *i != t.i);
+                    if let Some(r) = of(q, t.y) {
+                        q.objs[r].lenders.retain(|l| *l != o);
+                    }
+                }
+            }
+            // (whichever of them was in the slot; and only two of the three ways have asked who holds the array)
+            Place::Slot(_) => {
+                q.objs[o].asked = false;
+                for r in 0..q.objs.len() {
+                    if q.objs[r].own > 0 && q.objs[r].lenders.contains(&o) {
+                        q.objs[r].lenders.retain(|l| *l != o);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// What a call gives a function declared as `sig`. For an erased parameter that is nothing: the function doesn't look at it (`Reading.lean`).
+fn given<'a>(sig: &'a Sig, ys: &'a [Arg]) -> impl Iterator<Item = Arg> + Clone + use<'a> {
+    let of = |(k, y): (usize, &Arg)| match sig.params.get(k).map(|p| &p.ty) {
+        Some(IrType::Erased | IrType::Void) => Arg::Erased,
+        _ => *y,
+    };
+    ys.iter().enumerate().map(of)
+}
+
+/// What a call `f ys` writes into which slot, if it's one of those that write an array's (`Own.Arrays.write`): the array, the variable that holds the index, and the value.
+pub fn write(f: &Name, ys: &[Arg], sigs: &Sigs) -> Option<(VarId, VarId, Arg)> {
+    if ys.len() < 4 {
+        return None;
+    }
+    let sig = sigs(f)?;
+    if !matches!(sig.c_fn, Some(CFn::Array(ArrayOp::Set | ArrayOp::FSet))) {
+        return None;
+    }
+    match given(&sig, ys).collect::<Vec<_>>()[..] {
+        [Arg::Erased, Arg::Var(g), Arg::Var(k), v, ref rest @ ..] => {
+            let is = rest.iter().all(|y| *y == Arg::Erased);
+            is.then_some((g, k, v))
+        }
+        _ => None,
+    }
+}
+
 /// Which variable holds the object at each join point where a field of it is hidden.
 struct Who {
     at: FxMap<JoinPointId, VarId>,
@@ -45,8 +168,14 @@ pub struct Found {
     cert: Option<Certificate>,
     /// The places, and of each field who holds the object where.
     sites: Vec<(Site, Vec<Holders>)>,
+    /// The slots that are emptied, and of each the join points that one can come to before it's written.
+    slots: Vec<(Slot, Vec<JoinPointId>)>,
     released: Vec<VarId>,
     flags: Vec<VarId>,
+    /// Of each join point's code behind which places it is where slots were emptied (`Own.Marks.forced`).
+    forced: Vec<(JoinPointId, Vec<JoinPointId>)>,
+    /// The functions that say how long an array is, compare numbers, and write a slot.
+    arrays: [Vec<Name>; 3],
 }
 
 impl Found {
@@ -63,6 +192,11 @@ impl Found {
             for (s, holders) in &mut self.sites {
                 *holders = who(s).unwrap_or_default();
             }
+            for (s, at) in &mut self.slots {
+                let same = other.slots.iter().find(|(o, _)| o.j == s.j);
+                *at = same.map(|(_, at)| at.clone()).unwrap_or_default();
+            }
+            self.forced.clone_from(&other.forced);
             self.cert.clone_from(&other.cert);
         }
         self
@@ -81,9 +215,25 @@ impl std::fmt::Display for Found {
                 who.iter().try_for_each(|(j, x)| write!(f, " {j} {x}"))?;
             }
         }
-        for xs in [&self.released, &self.flags] {
+        let numbers = |f: &mut std::fmt::Formatter<'_>, xs: &[u32]| {
             write!(f, " {}", xs.len())?;
-            xs.iter().try_for_each(|x| write!(f, " {x}"))?;
+            xs.iter().try_for_each(|x| write!(f, " {x}"))
+        };
+        write!(f, " {}", self.slots.len())?;
+        for (s, at) in &self.slots {
+            write!(f, " {} {} {} {}", s.j, s.g, s.e, s.k)?;
+            numbers(f, at)?;
+        }
+        numbers(f, &self.released)?;
+        numbers(f, &self.flags)?;
+        write!(f, " {}", self.forced.len())?;
+        for (j, behind) in &self.forced {
+            write!(f, " {j}")?;
+            numbers(f, behind)?;
+        }
+        for names in &self.arrays {
+            write!(f, " {}", names.len())?;
+            names.iter().try_for_each(|n| write!(f, " {n}"))?;
         }
         match &self.cert {
             Some(c) => write!(f, " {c}"),
@@ -92,39 +242,7 @@ impl std::fmt::Display for Found {
     }
 }
 
-impl Site {
-    /// A state behind the place, `x` whole again: so it's the same on both ways there. `None`: it is, or can't be.
-    pub(super) fn whole(&self, p: &St) -> Option<St> {
-        match p.env.get(&self.x) {
-            Some(&Val::Ref(s)) if p.objs[s].opened => {
-                let mut p = p.clone();
-                p.close_v(Val::Ref(s)).ok()?;
-                Some(p)
-            }
-            _ => None,
-        }
-    }
-
-    /// What the way knows on which the field wasn't taken out, and the other one doesn't: what's in it, that `x` keeps that alive, and who else holds `x`.
-    pub(super) fn forget(&self, q: &mut Entry) {
-        let of = |q: &Entry, x: VarId| match q.env.iter().find(|(y, _)| *y == x) {
-            Some((_, Val::Ref(s))) => Some(*s),
-            _ => None,
-        };
-        let Some(o) = of(q, self.x).filter(|o| !q.objs[*o].opened) else {
-            return;
-        };
-        q.objs[o].once = false;
-        for t in &self.takes {
-            q.objs[o].slots.retain(|(i, _)| *i != t.i);
-            if let Some(r) = of(q, t.y) {
-                q.objs[r].lenders.retain(|l| *l != o);
-            }
-        }
-    }
-}
-
-/// What an instruction does with an object whose field nobody may read (`Own.hides`).
+/// What an instruction does with an object whose field, or slot, nobody may read (`Own.hides`, `Own.hidesS`).
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum After {
     /// The field is there still.
@@ -136,7 +254,10 @@ enum After {
 struct Taken<'a> {
     c: Checker<'a>,
     cert: Certificate,
+    sigs: &'a Sigs<'a>,
     sites: FxMap<JoinPointId, &'a Site>,
+    slots: FxMap<JoinPointId, &'a Slot>,
+
     /// The variables that hold what was in a field and are released at once.
     released: FxSet<VarId>,
 }
@@ -178,23 +299,33 @@ fn one<'a>(i: &'a Instr, f: &mut dyn FnMut(&'a VarId)) {
     }
 }
 
+/// The variable that `i` binds (`Own.Instr.binds`).
+fn binds(i: &Instr) -> Option<VarId> {
+    match i {
+        Instr::Vdecl(z, ..) => Some(*z),
+        _ => None,
+    }
+}
+
 /// Whether the code reads none of the variables `z`, but for a release of one right behind its binding (`Own.cleanB`; that of its join points isn't looked at).
 fn clean(z: &FxSet<VarId>, b: &FnBody) -> bool {
+    clean_at(z, &b.instrs, &b.term)
+}
+
+/// The same of what's left of a body (`Own.cleanI`).
+fn clean_at(z: &FxSet<VarId>, instrs: &[Instr], term: &Terminal) -> bool {
     let mut now = None;
-    for i in &b.instrs {
+    for i in instrs {
         let mut reads = false;
         one(i, &mut |y| reads |= z.contains(y));
         let releases = matches!(i, Instr::Dec { x, n: 1, .. } if now == Some(*x));
         if reads && !releases {
             return false;
         }
-        now = match i {
-            Instr::Vdecl(x, ..) => Some(*x),
-            _ => None,
-        };
+        now = binds(i);
     }
     let arg = |a: &Arg| arg_var(a).is_none_or(|y| !z.contains(&y));
-    match &b.term {
+    match term {
         Terminal::Ret(y) => arg(y),
         Terminal::Jmp(_, ys) => ys.iter().all(arg),
         Terminal::Unreachable => true,
@@ -254,8 +385,10 @@ impl Taken<'_> {
                 Expr::Fap(f, ys) => {
                     let mut q = p.clone();
                     q.tidy();
-                    let gave = q.give(&*self.c.sig(f).ok()?, ys);
-                    then(others(ys) && gave.is_ok() && q.objs[s].own > 0, Hidden)
+                    let sig = self.c.sig(f).ok()?;
+                    let gave = q.give(&sig, ys);
+                    let others = given(&sig, ys).all(|y| arg_var(&y).is_none_or(|y| other(&y)));
+                    then(others && gave.is_ok() && q.objs[s].own > 0, Hidden)
                 }
                 Expr::Ap(f, ys) => then(other(f) && others(ys), Hidden),
                 Expr::Proj(k, y) => {
@@ -386,6 +519,101 @@ impl Taken<'_> {
         Ok((is, who))
     }
 
+    /// Whether everything that `ins` names is there and isn't `o`.
+    fn others(&self, p: &St, o: usize, ins: &Instr) -> bool {
+        if let Instr::Vdecl(_, _, Expr::Fap(f, ys)) = ins
+            && let Ok(sig) = self.c.sig(f)
+        {
+            return given(&sig, ys)
+                .filter_map(|y| arg_var(&y))
+                .all(|y| other(p, o, y));
+        }
+        let mut others = true;
+        one(ins, &mut |y| others &= other(p, o, *y));
+        others
+    }
+
+    /// What instruction `ins`, in state `p`, does with array `o`, whose slot nobody may read (`Own.hidesS`); `None`: it may read it.
+    fn hides_slot(&self, s: &Slot, p: &St, o: usize, ins: &Instr) -> Option<After> {
+        if matches!(ins, Instr::Vdecl(z, ..) if *z == s.e || *z == s.k) {
+            return None;
+        }
+        if let Instr::Vdecl(_, _, Expr::Fap(f, ys)) = ins
+            && let Some((g, k, v)) = write(f, ys, self.sigs)
+            && is_it(p, o, g)
+        {
+            let new = arg_var(&v).is_none_or(|v| other(p, o, v));
+            return (k == s.k && new).then_some(After::Over);
+        }
+        // (which field it is doesn't matter to one that doesn't name the object)
+        let hidden = self.others(p, o, ins) && self.hides(0, s.e, p, o, ins) == Some(After::Hidden);
+        hidden.then_some(After::Hidden)
+    }
+
+    /// Whether `b`, from state `p`, never reads that slot before it's written (`Own.hidSB`). `at`: the join points that one comes to.
+    fn hid_slot(&self, at: &mut Vec<JoinPointId>, s: &Slot, mut p: St, b: &FnBody) -> Res<bool> {
+        for ins in &b.instrs {
+            let Some(o) = holder(&p, s.e) else {
+                return Ok(false);
+            };
+            match self.hides_slot(s, &p, o, ins) {
+                Some(After::Hidden) => {
+                    self.c.step(&mut p, ins)?;
+                    if p.objs[o].own == 0 {
+                        return Ok(false);
+                    }
+                }
+                Some(After::Over) => return Ok(true),
+                None => return Ok(false),
+            }
+        }
+        match &b.term {
+            Terminal::Ret(_) => Ok(false),
+            Terminal::Unreachable => Ok(true),
+            Terminal::Case { x: y, alts, .. } => match holder(&p, s.e) {
+                Some(o) if other(&p, o, *y) => {
+                    self.each_way(&p, *y, alts, &mut |q, b| self.hid_slot(at, s, q, b))
+                }
+                _ => Ok(false),
+            },
+            Terminal::Jmp(j, _) => {
+                let ps = self.c.block(*j)?.params;
+                if holder(&p, s.e).is_none() || ps.iter().any(|q| q.x == s.e || q.x == s.k) {
+                    return Ok(false);
+                }
+                if !at.contains(j) {
+                    at.push(*j);
+                }
+                Ok(true)
+            }
+        }
+    }
+
+    /// Whether nobody reads the slot from behind the place on before it's written (`Own.hiddenS`), and the join points that one comes to before that.
+    fn hidden_slot(&self, s: &Slot) -> Res<(bool, Vec<JoinPointId>)> {
+        let (mut at, mut next, mut is) = (vec![s.j], 0, true);
+        while let Some(j) = at.get(next).copied() {
+            next += 1;
+            for (_, q) in self.cert.0.iter().filter(|(k, _)| *k == j) {
+                is &= self.hid_slot(&mut at, s, q.state(), self.c.block(j)?.body)?;
+            }
+        }
+        Ok((is, at))
+    }
+
+    /// Whether, behind a place where a slot is emptied, the function holds the array whole and knows nothing of what's in it (`Own.wholeS`).
+    fn settled_slot(q: &St, s: &Slot) -> bool {
+        holder(q, s.e).is_some_and(|o| !q.objs[o].opened && q.objs[o].slots.is_empty())
+    }
+
+    /// Whether nobody reads the slot emptied at a place before it's written, and its join point is entered as it has to be (`Own.slotOk`). `found`: the join points in between.
+    fn slot_ok(&self, s: &Slot, found: &mut Vec<JoinPointId>) -> Res<bool> {
+        let (hidden, at) = self.hidden_slot(s)?;
+        *found = at;
+        let mut here = self.cert.0.iter().filter(|(j, _)| *j == s.j);
+        Ok(hidden && here.all(|(_, q)| Self::settled_slot(&q.state(), s)))
+    }
+
     /// Whether, before a place, each `y` is what's in the field of `x` (`Own.ready`).
     fn ready(p: &St, s: &Site) -> bool {
         let Some(Val::Ref(o)) = p.env.get(&s.x) else {
@@ -444,31 +672,69 @@ impl Taken<'_> {
         Ok(is && here.all(|(_, q)| Self::settled(&q.state(), s)))
     }
 
+    /// Whether none of `xs` is a name of an array whose slot was emptied at one of the places `behind` (`Own.apartFrom`).
+    fn apart(&self, behind: &[JoinPointId], xs: impl IntoIterator<Item = VarId>) -> bool {
+        let mut xs = xs.into_iter();
+        xs.all(|x| {
+            behind
+                .iter()
+                .all(|j| x != self.slots[j].g && x != self.slots[j].e)
+        })
+    }
+
+    /// Whether `i` is the old code's `i0`, but for the new names that arrays have as arguments behind the places `behind` (`Own.eqN`).
+    fn same(&self, behind: &[JoinPointId], i: &Instr, i0: &Instr) -> bool {
+        if let (Instr::Vdecl(z, ty, Expr::Fap(f, ys)), Instr::Vdecl(z0, ty0, Expr::Fap(f0, ys0))) =
+            (i, i0)
+            && !behind.is_empty()
+            && self.c.element_of(f, ys).is_none()
+            && let Ok(sig) = self.c.sig(f)
+        {
+            let new = |y: Arg, y0: Arg| {
+                let names = |s: &Slot| (Arg::Var(s.e), Arg::Var(s.g));
+                behind.iter().any(|j| (y, y0) == names(self.slots[j]))
+            };
+            let mut both = given(&sig, ys).zip(given(&sig, ys0));
+            return (z, ty, f, ys.len()) == (z0, ty0, f0, ys0.len())
+                && both.all(|(y, y0)| y == y0 || new(y, y0));
+        }
+        i == i0
+    }
+
     /// Whether the new code is the old but for the places (`Own.tookB`); `is`: what's left of the old instructions.
-    fn took(
-        &self,
-        flags: &FxSet<VarId>,
-        new: &FnBody,
-        mut is: &[Instr],
-        t: &Terminal,
-        told: &mut dyn FnMut(&FnBody),
-    ) -> bool {
+    fn took(&self, m: &mut Marks, new: &FnBody, mut is: &[Instr], t: &Terminal) -> bool {
         for (at, i) in new.instrs.iter().enumerate() {
             match i {
                 Instr::Jdecl(j, ps, b) if let Some(s) = self.sites.get(j) => {
                     let counts = s.takes.len();
+                    let asks = &new.instrs[at + 1..];
                     return ps.is_empty()
                         && is.len() >= counts
                         && Self::counts(s, &is[..counts])
-                        && Self::asks(s, flags, &is[..counts], &new.instrs[at + 1..], &new.term)
-                        && self.took(flags, b, &is[counts..], t, told);
+                        && Self::asks(s, &m.flags, &is[..counts], asks, &new.term)
+                        && self.apart(&m.behind, asks.iter().filter_map(binds))
+                        && self.took(m, b, &is[counts..], t);
+                }
+                Instr::Jdecl(j, ps, b) if let Some(s) = self.slots.get(j) => {
+                    let array = |p: &Param| (p.x, p.borrow, is_obj(&p.ty)) == (s.e, false, true);
+                    let asks = matches!(&ps[..], [p] if array(p))
+                        && self.asks_room(s, m, &new.instrs[at + 1..], &new.term)
+                        && clean_at(&m.flags, is, t);
+                    m.behind.push(*j);
+                    let is = asks && self.took(m, b, is, t);
+                    m.behind.pop();
+                    return is;
                 }
                 Instr::Jdecl(j, ps, b) => {
                     let Some((Instr::Jdecl(j0, ps0, b0), rest)) = is.split_first() else {
                         return false;
                     };
-                    told(b0);
-                    if (j, ps) != (j0, ps0) || !self.took(flags, b, &b0.instrs, &b0.term, told) {
+                    m.unread &= clean(&m.flags, b0);
+                    m.enter(*j);
+                    if (j, ps) != (j0, ps0)
+                        || !self.apart(&m.behind, ps.iter().map(|p| p.x))
+                        || !self.took(m, b, &b0.instrs, &b0.term)
+                    {
                         return false;
                     }
                     is = rest;
@@ -477,7 +743,7 @@ impl Taken<'_> {
                     let Some((i0, rest)) = is.split_first() else {
                         return false;
                     };
-                    if i != i0 {
+                    if !self.same(&m.behind, i, i0) || !self.apart(&m.behind, binds(i)) {
                         return false;
                     }
                     is = rest;
@@ -507,10 +773,16 @@ impl Taken<'_> {
                             _ => false,
                         };
                         let b0 = alt_body(a0);
-                        same && self.took(flags, alt_body(a), &b0.instrs, &b0.term, told)
+                        same && self.took(m, alt_body(a), &b0.instrs, &b0.term)
                     })
             }
-            (Terminal::Jmp(j, ..), t0) => new.term == *t0 && !self.sites.contains_key(j),
+            (Terminal::Jmp(j, ..), t0) => {
+                let there = m.forced.iter().find(|(k, _)| k == j);
+                new.term == *t0
+                    && !self.sites.contains_key(j)
+                    && !self.slots.contains_key(j)
+                    && there.is_none_or(|(_, b)| b.iter().all(|j| m.behind.contains(j)))
+            }
             (t, t0) => t == t0,
         }
     }
@@ -527,31 +799,131 @@ impl Taken<'_> {
         let [Instr::Vdecl(f, _, Expr::IsShared(x))] = is else {
             return false;
         };
-        let Terminal::Case {
-            tid, x: f0, alts, ..
-        } = t
-        else {
-            return false;
-        };
-        let [Alt::Ctor(alone, a), Alt::Ctor(shared, b)] = &alts[..] else {
+        let Some([a, b]) = ways(t, *f) else {
             return false;
         };
         let back =
             |b: &FnBody| matches!(&b.term, Terminal::Jmp(j, ys) if *j == s.j && ys.is_empty());
         let clears = |(i, t): (&Instr, &Take)| matches!(i, Instr::Set(x, i, Arg::Erased) if (*x, *i) == (s.x, t.i));
-        *tid == answer()
-            && f == f0
-            && flags.contains(f)
+        flags.contains(f)
             && !flags.contains(&s.x)
             && *x == s.x
-            && !alone.is_ref()
-            && !shared.is_ref()
-            && (alone.cidx, shared.cidx) == (0, 1)
             && back(a)
             && back(b)
             && a.instrs.len() == s.takes.len()
             && a.instrs.iter().zip(&s.takes).all(clears)
             && b.instrs == counts
+    }
+
+    /// What a place asks and does where a slot is emptied, behind its join point (`Own.asksRoom`): `let f := isShared g; case f of | 0 → let n := size g; let c := less k n; case c of
+    /// | 0 → jmp j g | 1 → let z := 0; let h := set g k z; jmp j h | 1 → jmp j g`.
+    fn asks_room(&self, s: &Slot, m: &Marks, is: &[Instr], t: &Terminal) -> bool {
+        let [Instr::Vdecl(f, _, Expr::IsShared(g))] = is else {
+            return false;
+        };
+        let Some([alone, shared]) = ways(t, *f) else {
+            return false;
+        };
+        let [
+            Instr::Vdecl(n, _, Expr::Fap(size, of)),
+            Instr::Vdecl(c, _, Expr::Fap(less, than)),
+        ] = &alone.instrs[..]
+        else {
+            return false;
+        };
+        let Some([past, within]) = ways(&alone.term, *c) else {
+            return false;
+        };
+        let zero = Expr::Lit(LitVal::Num(Nat::Small(0)), Default::default());
+        let [
+            Instr::Vdecl(z, _, it),
+            Instr::Vdecl(h, h_ty, Expr::Fap(set, ys)),
+        ] = &within.instrs[..]
+        else {
+            return false;
+        };
+        let to = |b: &FnBody, x: VarId| b.term == Terminal::Jmp(s.j, vec![Arg::Var(x)]);
+        let calls = |f: &Name, op: CFn, ys: &[Arg], these: &[Arg]| {
+            let sig = (self.sigs)(f).filter(|s| s.c_fn == Some(op));
+            sig.is_some_and(|sig| given(&sig, ys).eq(these.iter().copied()))
+        };
+        let new = [*f, *n, *c, *z, *h, s.e];
+        *g == s.g
+            && new.iter().all(|x| m.flags.contains(x))
+            && !m.flags.contains(&s.g)
+            && !m.flags.contains(&s.k)
+            && self.apart(&m.behind, new)
+            && calls(
+                size,
+                CFn::Array(ArrayOp::GetSize),
+                of,
+                &[Arg::Erased, Arg::Var(s.g)],
+            )
+            && calls(
+                less,
+                CFn::Nat(NatOp::DecLt),
+                than,
+                &[Arg::Var(s.k), Arg::Var(*n)],
+            )
+            && *it == zero
+            && is_obj(h_ty)
+            && write(set, ys, self.sigs) == Some((s.g, s.k, Arg::Var(*z)))
+            && past.instrs.is_empty()
+            && shared.instrs.is_empty()
+            && to(past, s.g)
+            && to(shared, s.g)
+            && to(within, *h)
+    }
+}
+
+impl Taken<'_> {
+    /// Whether these functions are declared to take objects where they're given an array, or an index, and take the array over that they write (`Own.arraysOk`).
+    fn arrays_ok(&self, [size, less, sets]: &[Vec<Name>; 3]) -> bool {
+        let all = |fs: &[Name], is: &dyn Fn(&[Param]) -> bool| {
+            (fs.iter()).all(|f| self.c.sig(f).is_ok_and(|s| is(&s.params)))
+        };
+        let obj = |p: &Param| is_obj(&p.ty);
+        all(size, &|ps| matches!(ps, [_, a] if obj(a)))
+            && all(less, &|ps| matches!(ps, [k, _] if obj(k)))
+            && all(
+                sets,
+                &|ps| matches!(ps, [_, a, k, ..] if obj(a) && !a.borrow && obj(k)),
+            )
+    }
+}
+
+/// The two ways of `case x of | false → … | true → …`.
+fn ways(t: &Terminal, x: VarId) -> Option<[&FnBody; 2]> {
+    let Terminal::Case {
+        tid, x: y, alts, ..
+    } = t
+    else {
+        return None;
+    };
+    let [Alt::Ctor(no, a), Alt::Ctor(yes, b)] = &alts[..] else {
+        return None;
+    };
+    let is = *tid == answer() && *y == x && !no.is_ref() && !yes.is_ref();
+    (is && (no.cidx, yes.cidx) == (0, 1)).then_some([a, b])
+}
+
+/// What [`Taken::took`] goes by on its way (`Own.Marks`).
+struct Marks {
+    /// The variables that only the new code has: the answers of its places, and what those that empty slots bind.
+    flags: FxSet<VarId>,
+    /// The places that the way is behind at which slots were emptied: their arrays have new names.
+    behind: Vec<JoinPointId>,
+    /// The same of each join point's code, the last place first.
+    forced: Vec<(JoinPointId, Vec<JoinPointId>)>,
+    /// Whether the old code's join points read none of the `flags`.
+    unread: bool,
+}
+
+impl Marks {
+    /// The code of `j`, which is none of the places', comes next.
+    fn enter(&mut self, j: JoinPointId) {
+        let behind = self.behind.iter().rev().copied().collect();
+        self.forced.push((j, behind));
     }
 }
 
@@ -576,45 +948,69 @@ fn released(b: &FnBody, out: &mut FxSet<VarId>) {
 /// What the first check's refusals begin with here.
 const FIRST: &str = "by the first check: ";
 
-/// Whether `new` counts its references right, and does what `old` does but for the places `sites`, where it takes fields out (`Own.takesOk`); or why not. And what
+/// Whether `new` counts its references right, and does what `old` does but for these places, where it takes fields out and empties slots (`Own.takesOk`); or why not. And what
 /// that goes by.
-pub fn taken(old: &Decl, new: &Decl, sites: &[Site], sigs: &Sigs) -> (Res<()>, Found) {
+pub fn taken(old: &Decl, new: &Decl, places: &Placed, sigs: &Sigs) -> (Res<()>, Found) {
+    let field = |s: &Site| (s.clone(), Vec::new());
+    let slot = |s: &Slot| (*s, Vec::new());
     let mut found = Found {
-        sites: sites.iter().map(|s| (s.clone(), Vec::new())).collect(),
+        sites: places.fields.iter().map(field).collect(),
+        slots: places.slots.iter().map(slot).collect(),
         ..Found::default()
     };
-    let said = taken_by(old, new, sites, sigs, &mut found);
+    let said = taken_by(old, new, places, sigs, &mut found);
     (said, found)
 }
 
-fn taken_by(old: &Decl, new: &Decl, sites: &[Site], sigs: &Sigs, found: &mut Found) -> Res<()> {
+fn taken_by(old: &Decl, new: &Decl, places: &Placed, sigs: &Sigs, found: &mut Found) -> Res<()> {
     let none = FxSet::default();
     let mut c = Checker::new(new, &none, sigs, Second::Are(&none))?;
-    c.sites = sites;
+    c.placed = Some(places);
     let (Decl::Fdecl { body: old, .. }, body) = (old, c.body) else {
         return Err("no code".into());
     };
     let (mut z, mut flags) = (FxSet::default(), FxSet::default());
     released(body, &mut z);
-    let at: FxMap<JoinPointId, &Site> = sites.iter().map(|s| (s.j, s)).collect();
-    flag(body, &at, &mut flags);
+    flag(body, places, &mut flags);
     let sorted = |xs: &FxSet<VarId>| {
         let mut xs: Vec<VarId> = xs.iter().copied().collect();
         xs.sort_unstable();
         xs
     };
     (found.released, found.flags) = (sorted(&z), sorted(&flags));
+    if !places.slots.is_empty() {
+        found.arrays = arrays(body, sigs);
+    }
     // (what this check goes by first: whether the code is right by itself)
     let cert = certified(&c, new, sigs).map_err(|e| format!("{FIRST}{e}"))?;
     let t = Taken {
         c,
         cert,
-        sites: at,
+        sigs,
+        sites: places.fields.iter().map(|s| (s.j, s)).collect(),
+        slots: places.slots.iter().map(|s| (s.j, s)).collect(),
         released: z,
     };
-    let is = t.takes_ok(old, new, sites, &flags, sigs, &mut found.sites);
+    let is = t.takes_ok(old, new, flags, found);
     found.cert = Some(t.cert);
     is
+}
+
+/// The functions that `b` calls which say how long an array is, compare numbers, and write a slot of an array (`Own.Arrays`).
+fn arrays(b: &FnBody, sigs: &Sigs) -> [Vec<Name>; 3] {
+    let mut called = Vec::new();
+    b.callees(&mut called);
+    called.sort_unstable();
+    called.dedup();
+    let of = |is: &dyn Fn(CFn) -> bool| {
+        let is = |f: &&Name| sigs(f).and_then(|s| s.c_fn).is_some_and(is);
+        called.iter().filter(is).cloned().collect()
+    };
+    [
+        of(&|f| f == CFn::Array(ArrayOp::GetSize)),
+        of(&|f| f == CFn::Nat(NatOp::DecLt)),
+        of(&|f| matches!(f, CFn::Array(ArrayOp::Set | ArrayOp::FSet))),
+    ]
 }
 
 impl Taken<'_> {
@@ -623,27 +1019,42 @@ impl Taken<'_> {
         &self,
         old: &FnBody,
         new: &Decl,
-        sites: &[Site],
-        flags: &FxSet<VarId>,
-        sigs: &Sigs,
-        found: &mut [(Site, Vec<Holders>)],
+        flags: FxSet<VarId>,
+        found: &mut Found,
     ) -> Res<()> {
         // (of each place, whatever the answer to another question is: the proved check wants to know who holds the object where)
         let mut again = None;
-        for (s, (_, who)) in sites.iter().zip(found) {
+        for (s, who) in &mut found.sites {
             if !self.site_ok(s, who)? && again.is_none() {
                 again = Some(format!("a field of x_{} may be read again", s.x));
             }
         }
+        for (s, at) in &mut found.slots {
+            if !self.slot_ok(s, at)? && again.is_none() {
+                again = Some(format!(
+                    "a slot of x_{} may be read before it's written",
+                    s.g
+                ));
+            }
+        }
         let body = self.c.body;
-        let mut unread = clean(flags, old);
-        let same = self.took(flags, body, &old.instrs, &old.term, &mut |b| {
-            unread &= clean(flags, b);
-        });
+        let mut m = Marks {
+            unread: clean(&flags, old),
+            flags,
+            behind: Vec::new(),
+            forced: Vec::new(),
+        };
+        let same = self.arrays_ok(&found.arrays) && self.took(&mut m, body, &old.instrs, &old.term);
+        // (only what isn't empty: that's what a join point has that isn't told of)
+        found.forced = m
+            .forced
+            .into_iter()
+            .filter(|(_, b)| !b.is_empty())
+            .collect();
         if !same {
             return Err("other code than before".into());
         }
-        if !unread {
+        if !m.unread {
             return Err("the old code reads an answer of the new".into());
         }
         if !self.c.blocks.iter().all(|b| clean(&self.released, b.body)) {
@@ -652,7 +1063,7 @@ impl Taken<'_> {
         if let Some(why) = again {
             return Err(why);
         }
-        let mut ready = self.spots(first(&self.c, new, sigs), body)?;
+        let mut ready = self.spots(first(&self.c, new, self.sigs), body)?;
         for (j, q) in &self.cert.0 {
             ready &= self.spots(q.state(), self.c.block(*j)?.body)?;
         }
@@ -663,20 +1074,41 @@ impl Taken<'_> {
     }
 }
 
-/// The answers of the places in `b`.
-fn flag(b: &FnBody, sites: &FxMap<JoinPointId, &Site>, out: &mut FxSet<VarId>) {
+/// The answers of the places in `b`, and what's bound at those that empty slots.
+fn flag(b: &FnBody, places: &Placed, out: &mut FxSet<VarId>) {
+    fn bound(is: &[Instr], t: &Terminal, out: &mut FxSet<VarId>) {
+        out.extend(is.iter().filter_map(|i| match i {
+            Instr::Vdecl(z, ..) => Some(*z),
+            _ => None,
+        }));
+        if let Terminal::Case { alts, .. } = t {
+            alts.iter().for_each(|a| {
+                let b = alt_body(a);
+                bound(&b.instrs, &b.term, out);
+            });
+        }
+    }
     for (k, i) in b.instrs.iter().enumerate() {
         if let Instr::Jdecl(j, _, b0) = i {
-            if sites.contains_key(j)
-                && let Some(Instr::Vdecl(f, ..)) = b.instrs.get(k + 1)
-            {
-                out.insert(*f);
+            flag(b0, places, out);
+            match places.behind(*j) {
+                Some(Place::Fields(_)) => {
+                    if let Some(Instr::Vdecl(f, ..)) = b.instrs.get(k + 1) {
+                        out.insert(*f);
+                    }
+                    return;
+                }
+                // (the way there is what the place does, and nothing else)
+                Some(Place::Slot(s)) => {
+                    out.insert(s.e);
+                    return bound(&b.instrs[k + 1..], &b.term, out);
+                }
+                None => {}
             }
-            flag(b0, sites, out);
         }
     }
     if let Terminal::Case { alts, .. } = &b.term {
-        alts.iter().for_each(|a| flag(alt_body(a), sites, out));
+        alts.iter().for_each(|a| flag(alt_body(a), places, out));
     }
 }
 
@@ -740,6 +1172,7 @@ mod tests {
             held_ret: false,
             element: None,
             on_array: None,
+            c_fn: None,
             counted: false,
         })
     }
@@ -769,7 +1202,7 @@ mod tests {
     }
 
     fn says(old: &Decl, new: &Decl, sites: &[Site]) -> Res<()> {
-        taken(old, new, sites, &sigs).0
+        taken(old, new, &sites.to_vec().into(), &sigs).0
     }
 
     fn body(d: &mut Decl) -> &mut FnBody {
