@@ -339,7 +339,11 @@ fn wrong(
         came.push(differs(&before.ok_or("no module")?, &now));
         if !side.is_slean {
             // (tasks that race may come in the same order twice, on a busy machine or by chance)
-            let again = if case.comes == Comes::Varies { TRIES } else { 1 };
+            let again = if case.comes == Comes::Varies {
+                TRIES
+            } else {
+                1
+            };
             for _ in 0..again {
                 varies = varies || differs(&now, &side.run(last)?).is_some();
                 if varies {
