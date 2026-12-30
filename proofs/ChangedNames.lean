@@ -300,8 +300,8 @@ Who gets at what an environment has of its imports, each with its question, and 
 | the same: what its function goes by, its own entries and those of the extension with their summaries | `ports/slean-lean/src/env/module_data.rs` `entries_for` | `78790467` |
 | the import itself: `several`, and what an extension's function finds is its state's | `ports/slean-lean/src/env/module_data.rs` `import_again` | `306b9ba3` |
 | the import itself: `several`, and what an extension's function finds is its state's | `ports/slean-lean/src/env/module_data.rs` `ExtendBase::entries_in` | `7203d283` |
-| the import itself: `several`, and what an extension's function finds is its state's | `ports/slean-lean/src/meta/instances.rs` `instances_of_summaries` | `87982785` |
-| the import itself: `several`, and what an extension's function finds is its state's | `ports/slean-lean/src/simp/simp_theorems.rs` `simp_theorems_of_summaries` | `70069fec` |
+| the import itself: `several`, and what an extension's function finds is its state's | `ports/slean-lean/src/meta/instances.rs` `instances_of_summaries` | `8b24421a` |
+| the import itself: `several`, and what an extension's function finds is its state's | `ports/slean-lean/src/simp/simp_theorems.rs` `simp_theorems_of_summaries` | `1790849d` |
 | `all`: the count of heartbeats is given | `engines/slean-rt-core/src/io.rs` `lean_io_get_num_heartbeats` | `3f811c25` |
 | `noted`, `all`: the count of heartbeats | `engines/slean-rt/src/containers/asked.rs` `counted` | `285e5fdb` |
 | the same: out of a context that has one (proofs/MovedField.lean) | `engines/slean-rt/src/containers/asked.rs` `count_read` | `4852ddb3` |

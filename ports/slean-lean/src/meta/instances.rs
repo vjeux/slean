@@ -651,7 +651,7 @@ pub fn add_imported_instance_entry(d: Instances, e: Entry) -> Instances {
 }
 
 /// `BEq InstanceEntry`: `e₁.val == e₂.val`, the discrimination tree's value equality.
-fn instance_entry_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
+pub(crate) fn instance_entry_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
     Entry::cast_ref(a).val() == Entry::cast_ref(b).val()
 }
 
@@ -676,7 +676,7 @@ pub fn instance_module_summary_of_entries(
             }
         }
     }
-    let beq = crate::meta::discr_tree::basic::ValueBeq::Rust(instance_entry_beq);
+    let beq = crate::meta::discr_tree::basic::ValueBeq::of_instances();
     let entries: Vec<_> = es
         .iter()
         .map(|e| (e.keys().clone(), e.clone().into_obj()))
@@ -710,7 +710,7 @@ pub fn instances_of_summaries(
     use lean_types::lean::environment::KernelEnvironmentApi as _;
     use lean_types::lean::meta::instances::InstanceModuleSummaryApi as _;
     let idxs: Vec<_> = mods.iter().flatten().collect();
-    let beq = crate::meta::discr_tree::basic::ValueBeq::Rust(instance_entry_beq);
+    let beq = crate::meta::discr_tree::basic::ValueBeq::of_instances();
     let roots: Vec<_> = idxs
         .iter()
         .map(|s| lean_obj::retype(s.roots().clone()))

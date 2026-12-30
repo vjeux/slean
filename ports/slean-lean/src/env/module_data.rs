@@ -2286,6 +2286,12 @@ fn const_trees(data: &[ModuleData]) -> Vec<Obj> {
         .collect()
 }
 
+/// `finalizeImport` asks for the modules' trees once more than it needs, and says of each module without one that it has none, each time.
+fn const_trees_are_asked_again(data: &[ModuleData]) {
+    let lack = data.iter().filter(|d| d.const_trie_q().get().is_none());
+    lack.for_each(|_| drop(module_trie(None)));
+}
+
 /// The constants of an import (`finalizeImport`'s, Lean v4.37): `checkImportConflicts`
 /// ([`check_import_conflicts`]), then the modules' private trees merged lazily, a name several modules declare resolved by
 /// `resolveImportedEntry`; the IR's extra constants merged (the first module's entry); when the
@@ -2301,6 +2307,8 @@ fn import_const_maps(
     use crate::env::const_trie as ct;
     let trees = const_trees(&parts.module_data);
     let open = check_import_conflicts(s, imports, parts, &trees)?;
+    // (`checkImportConflicts` has asked for them, once by its compiled code, and `privTrees` are others)
+    const_trees_are_asked_again(&parts.module_data);
     let with_cache = |t: Obj| if leak_env { t } else { ct::with_cache(&t) };
     let private = ImportedConsts::from_obj(with_cache(merge_resolved(&trees)));
     if let Some(clash) = open.iter().find(|c| !c.is_of_one_proposition(&private)) {

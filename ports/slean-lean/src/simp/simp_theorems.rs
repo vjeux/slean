@@ -1028,7 +1028,7 @@ pub fn is_simp_theorem_from_const_guarded_by(
 use lean_types::lean::meta::tactic::simp::simp_theorems::SimpModuleSummary;
 
 /// `BEq SimpTheorem`: `e₁.proof == e₂.proof`.
-fn simp_theorem_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
+pub(crate) fn simp_theorem_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
     SimpTheorem::cast_ref(a).proof() == SimpTheorem::cast_ref(b).proof()
 }
 
@@ -1066,7 +1066,7 @@ pub fn simp_module_summary_of_entries(
         }
         foreign.push(t.origin().clone());
     }
-    let beq = crate::meta::discr_tree::basic::ValueBeq::Rust(simp_theorem_beq);
+    let beq = crate::meta::discr_tree::basic::ValueBeq::of_simp_theorems();
     let roots =
         |es: &[(LArray<Key>, lean_obj::Obj)]| -> LArray<
             lean_types::Prod<Key, lean_types::lean::meta::discr_tree::types::Trie<SimpTheorem>>,
@@ -1132,7 +1132,7 @@ pub fn simp_theorems_of_summaries(
             })
         });
     }
-    let beq = crate::meta::discr_tree::basic::ValueBeq::Rust(simp_theorem_beq);
+    let beq = crate::meta::discr_tree::basic::ValueBeq::of_simp_theorems();
     let tree = |roots: Vec<
         LArray<
             lean_types::Prod<Key, lean_types::lean::meta::discr_tree::types::Trie<lean_obj::Obj>>,

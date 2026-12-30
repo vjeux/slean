@@ -1,5 +1,5 @@
 A module's initializer gives every table of Lean's own another name, so an import that comes after it finds no entries for any of them: the names are what a
-module's entries go by. A program imports a module before and after that, and beside it; and another program that module itself, again and again: the
+module's entries go by. (But for those with a module's summaries, since Lean 4.37: Lean looks for these by their names itself, and has no import without them.) A program imports a module before and after that, and beside it; and another program that module itself, again and again: the
 second time its entries have no table. (slean has an import's constants and entries from an earlier one of the same modules, or goes on from it: it took the
 tables' states from there, whatever entries they have now, and until Dec 29, 2026 the entries by the names that the tables had in the end, not by those under
 which they had got them, spec 011 FR31, FR32.)
@@ -35,7 +35,9 @@ import Lean.EnvExtension
 import Adv.Things
 open Lean
 initialize
-  persistentEnvExtensionsRef.modify fun all => all.map fun e => { e with name := `other ++ e.name }
+  persistentEnvExtensionsRef.modify fun all => all.map fun e => match e.name with
+    | .str _ "moduleSummary" => e
+    | name => { e with name := `other ++ name }
 --! file program.txt
 import Lean.Elab.Command
 open Lean
