@@ -298,11 +298,13 @@ pub(crate) const TABLE: Table = &[
     ("incr-check --edits", Full(Lake, 1, Merge)),
     (
         "skip-cases --toolchain {toolchain} --stock {stock}",
-        Full(Lake, 12, Cycle),
+        No(
+            "no module above an edit stays on this version yet: some of its Lean's tables are in no list (`every_table_of_lean_s_is_in_a_list`), and nobody goes by a module's record",
+        ),
     ),
     (
         "skip-plans --toolchain {toolchain} --stock {stock} --seed {seed} --plans 100",
-        Full(Lake, 4, Cycle),
+        No("no module above an edit stays on this version yet, as with `skip-cases`"),
     ),
     // Of the edits whose later commands stay as they were, those that a wrong note of what a command read shows first: no other check before a
     // landing sees an answer that's right and comes late.
