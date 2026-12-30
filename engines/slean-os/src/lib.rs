@@ -131,6 +131,19 @@ pub fn says(text: &[u8]) {
 /// Whether a process that ends by the C library's `abort` writes what its streams still hold: macOS' does, as POSIX has it, and the other two leave it.
 pub const ABORT_WRITES_STREAMS: bool = cfg!(target_vendor = "apple");
 
+/// Whether the system's own archiver, `ar`, reads from a file which files it's to take (`@list`): macOS' doesn't.
+pub const AR_READS_A_LIST: bool = cfg!(not(target_vendor = "apple"));
+
+/// How many bytes the arguments of a command can have, a zero and an address for each among them, whatever its variables are: a quarter of what the system lets both have together. (Windows: half of the letters that a line has.)
+pub fn room_for_arguments() -> usize {
+    // SAFETY: a question to the system.
+    #[cfg(unix)]
+    return usize::try_from(unsafe { libc::sysconf(libc::_SC_ARG_MAX) })
+        .map_or(1 << 16, |room| room / 4);
+    #[cfg(windows)]
+    return 1 << 14;
+}
+
 /// Whether the environment has `name`, looked up where the C library keeps it: `slean_base::env` asks for a process
 /// that has no memory to read it into.
 pub fn has_variable(name: &core::ffi::CStr) -> bool {
