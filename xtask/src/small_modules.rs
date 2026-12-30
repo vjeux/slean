@@ -322,7 +322,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let older = given("older")?;
     if let Some(older) = &older {
         // spec 004 FR94
-        crate::alike::check(&[toolchain.join("bin/lean"), older.join("bin/lean")])?;
+        crate::alike::check_since(&toolchain.join("bin/lean"), &older.join("bin/lean"))?;
     }
     let copies = crate::terms_check::disk_that_tells(None).unwrap_or(scratch.clone());
     let copies = crate::terms_check::own_directory(&copies, "small-modules");

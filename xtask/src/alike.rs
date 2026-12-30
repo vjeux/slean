@@ -10,9 +10,9 @@ use std::path::{Path, PathBuf};
 
 pub const USAGE: &str = "  alike DIR DIR...
       Whether the slean toolchains in the directories are built alike: the profile, rustc's options, whether they were trained, and rustc, as each
-      program says of itself. Exits 1 and says what differs where they aren't: their times say nothing then (spec 004 FR94). `corpus bench`,
-      `module-ab` and `small-modules-over-mathlib --older` ask it first. Stock Lean's toolchains aren't compared, and of a release that doesn't say
-      it (1.25.0 and those before) it's said that nobody knows.
+      program says of itself. Exits 1 and says what differs where they aren't: their times say nothing then (spec 004 FR94). `corpus bench` and
+      `module-ab` ask it first, and so do `op-bench --older` and `small-modules-over-mathlib --older`, which take two releases as they are. Stock Lean's toolchains
+      aren't compared, and of a release that doesn't say it (1.25.0 and those before) it's said that nobody knows.
 ";
 
 /// What a program says of how it was built.
@@ -36,18 +36,20 @@ fn built(lean: &Path) -> Result<Built, String> {
             .map(|()| Built::Stock)
             .map_err(|why| format!("{}: {why}", lean.display()));
     }
-    let release = lean
-        .ancestors()
-        .nth(2)
-        .map(|d| d.join(crate::release::MANIFEST));
     match how(&String::from_utf8_lossy(&said.stdout)) {
         Some(how) => Ok(Built::So(how.to_string())),
-        None if release.is_some_and(|file| file.is_file()) => Ok(Built::NobodyKnows),
+        None if is_a_releases(lean) => Ok(Built::NobodyKnows),
         None => Err(format!(
             "{}: it doesn't say how it was built, and it's no release: build it from a commit that has spec 004 FR94",
             lean.display()
         )),
     }
+}
+
+/// Whether the program `lean` lies in a release's toolchain.
+fn is_a_releases(lean: &Path) -> bool {
+    let its = lean.ancestors().nth(2);
+    its.is_some_and(|its| its.join(crate::release::MANIFEST).is_file())
 }
 
 /// Whether what a program answered to `--slean-version` is stock Lean's answer.
@@ -82,6 +84,25 @@ pub fn check(programs: &[PathBuf]) -> Result<(), String> {
             "not built alike, so their times say nothing beside each other (spec 004 FR94):\n{what}"
         ))
     })
+}
+
+/// As [`check`], for what got slower since: the program `now` beside `before`, an older one. Two releases are held against each other as their users have them, and how each was built is
+/// a part of what changed: where that differs it's said, and nothing is refused. (But for one with a training beside one without: no two releases are.)
+pub fn check_since(now: &Path, before: &Path) -> Result<(), String> {
+    let both = [now, before];
+    if both.into_iter().all(is_a_releases) {
+        if let [Built::So(a), Built::So(b)] = [built(now)?, built(before)?] {
+            let is_trained = |how: &str| how.contains("-Cprofile-use");
+            if a != b && is_trained(&a) == is_trained(&b) {
+                let [at, older] = both.map(|lean| lean.display());
+                eprintln!(
+                    "two releases, each as its users have it, built in two ways:\n  {at}: {a}\n  {older}: {b}"
+                );
+                return Ok(());
+            }
+        }
+    }
+    check(&both.map(Path::to_path_buf))
 }
 
 /// Where these programs, each with how it was built, aren't built alike.
@@ -146,6 +167,40 @@ mod tests {
         assert!(built(&own).unwrap_err().contains("doesn't say"));
         assert_eq!(check(&[release, new.clone()]), Ok(()));
         assert!(check(&[own, new]).is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// spec 004 FR94: what got slower since the release before is asked of both releases as they are, also where one was built with other options or by another rustc. One that somebody
+    /// built from a checkout has to be built as the other side is, and so has a release without a training.
+    #[cfg(unix)]
+    #[test]
+    fn two_releases_are_compared_as_their_users_have_them() {
+        let dir = std::env::temp_dir().join(format!("slean-two-releases-{}", std::process::id()));
+        let program = |name: &str, how: &str, is_a_release: bool| {
+            let lean = dir.join(name).join("bin/lean");
+            std::fs::create_dir_all(lean.parent().unwrap()).unwrap();
+            slean_test_env::script(&lean, &format!("#!/bin/sh\necho 'built: {how}'\n"));
+            if is_a_release {
+                std::fs::write(dir.join(name).join(crate::release::MANIFEST), "{}").unwrap();
+            }
+            lean
+        };
+        let (older, newer) = (
+            "profile release; options -Cprofile-use; rustc 1.100.0",
+            "profile release; options -Cllvm-args=-align-all-functions=6 -Cprofile-use; rustc 1.100.1",
+        );
+        let before = program("before", older, true);
+        let now = program("now", newer, true);
+        assert_eq!(check_since(&now, &before), Ok(()));
+        assert!(
+            check(&[now.clone(), before.clone()]).is_err(),
+            "two builds of one day are asked more"
+        );
+        let own = program("own", newer, false);
+        assert!(check_since(&own, &before).is_err());
+        assert_eq!(check_since(&own, &now), Ok(()));
+        let untrained = program("untrained", "profile release; options none", true);
+        assert!(check_since(&now, &untrained).is_err());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
