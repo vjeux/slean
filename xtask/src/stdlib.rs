@@ -1349,6 +1349,8 @@ pub const MULTICALL_TOOLS: &[&str] = &[
     // Lake's module archive tool, a port of leangz 0.1.20 (slean-leantar), in place of the
     // release's binary.
     "leantar",
+    // slean by its own name (spec 004 FR26): `slean check`, `slean repl`, `slean gc`, and `lean` otherwise.
+    "slean",
 ];
 
 /// Makes each of `tools` in `bin` a link to `target` in the same directory (replacing whatever

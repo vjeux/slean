@@ -41,11 +41,11 @@ The controls: without one of the two rules a file's answer goes by another one's
 | `beyond`: something outside | `engines/slean-rt-core/src/io.rs` `refused` | `9433ba8f` |
 | `beyond`: code of the file's own | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::own_code` | `ea739291` |
 | `Act.goes` | `engines/slean-rt-core/src/session.rs` `Session::is_told_to_leave` | `1bf21093` |
-| `together`: what each file begins with, which is the import of all of them | `engines/slean-driver/src/check.rs` `Work::answer` | `7b82c189` |
+| `together`: what each file begins with, which is the import of all of them, with the file's own name for its module's, as it has it alone | `engines/slean-driver/src/check.rs` `Work::answer` | `8e68b3f5` |
 | the same: the table of what's derived from the import is each one's own | `engines/slean-driver/src/check.rs` `as_just_imported` | `dcae5f11` |
-| the answer of one that has left, and of one that hasn't | `engines/slean-driver/src/check.rs` `Together::check` | `1d2f8e2d` |
-| `after`, `round` | `engines/slean-driver/src/check.rs` `check_all` | `a240ec2a` |
-| `after`: a file by itself has an answer | `engines/slean-driver/src/check.rs` `check_groups` | `651bcced` |
+| the answer of one that has left, and of one that hasn't, with what it wrote to its session's own streams | `engines/slean-driver/src/check.rs` `Together::check` | `76763349` |
+| `after`, `round` | `engines/slean-driver/src/check.rs` `check_all` | `72a7e0b3` |
+| `after`: a file by itself has an answer | `engines/slean-driver/src/check.rs` `check_groups` | `3968db40` |
 -/
 
 namespace CheckedBesideOthers

@@ -18,7 +18,7 @@ use lean_types::Option as LOption;
 use lean_types::init::prelude::{Name, PosRaw};
 use lean_types::lean::data::options::Options;
 use lean_types::lean::environment::LeanEnvironment;
-use lean_types::lean::message::MessageLog;
+use lean_types::lean::message::{BaseMessage, MessageData, MessageLog};
 use lean_types::prelude::*;
 use serde_json::{Value as Json, json};
 use slean_base::desks;
@@ -29,28 +29,38 @@ use std::io::{BufRead, Write};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::time::Instant;
 
-const USAGE: &str = "usage: slean check [IN.jsonl | -] [--out OUT.jsonl] [--jobs N] [--timeout-ms T]
-                   [--forbid-axioms] [--kernel-replay] [--strict] [--memory-limit-mb M]
+type Message = BaseMessage<MessageData>;
 
-Checks many independent Lean files, and gives each the answer that it gets alone: those that import
-the same share that import and nothing else. Input: one JSON object per line, {\"id\": ..., \"code\": \"<a Lean file>\"} or {\"id\": ..., \"path\": \"<file>\"}. Output: one
-JSON line per input, in input order:
+const USAGE: &str = "usage: slean check [OPTION]... FILE.lean... | DIR...
+       slean check [OPTION]... LIST.jsonl... | -
+
+Checks many Lean files at once, and gives each the answer that it gets alone: those that import the
+same share that import and nothing else. Exit code: 0 if every file is right, 1 if one isn't, 2 if
+they couldn't be checked. A file is right if it has no error and no declaration that uses `sorry`.
+
+FILE.lean...    these files, and of a DIR all that are below it (but for names that begin with a
+                dot, so not a project's `.lake`). It prints what `lean` prints of each, in order.
+LIST.jsonl, -   a list, or one from standard input: a line of JSON for each file,
+                {\"id\": ..., \"code\": \"<a Lean file>\"} or {\"id\": ..., \"path\": \"<file>\"}; with both, that
+                text is taken for that file's. It writes a line of JSON for each, in the same order:
   {\"id\", \"ok\", \"errors\", \"sorry\", \"declarations\", \"axioms\", \"messages\": [{\"severity\", \"line\", \"column\", \"text\"}], \"elapsedMs\"}
-where ok means no error and no declaration using `sorry`, and declarations are the names of what the
-file declared: a file whose theorem is not among them did not declare it. A summary goes to stderr.
+                `declarations` are the names of what the file declared: a file whose theorem is not
+                among them did not declare it.
 
-  --jobs N        files checked at once (default: the machine's parallelism), fewer where their
+  -j, --jobs N    files checked at once (default: the machine's parallelism), fewer where their
                   imports would not fit in memory
+  -D NAME=VALUE   an option for each file, as for `lean`
+  --json          a line of JSON for each Lean file, too; its id is the file's name
   --timeout-ms T  fail a file still running after T ms, on top of the `maxHeartbeats` limit
   --forbid-axioms a file that declares anything resting on an axiom beyond propext,
-                  Classical.choice and Quot.sound (its `axioms`, always reported) is not ok
+                  Classical.choice and Quot.sound (its `axioms`, always listed) is not right
   --kernel-replay check everything the file declares again with the kernel, from the imported
                   environment, whatever options or metaprograms added it: also an `example`, and a
                   theorem that a later command takes out of the environment
   --strict        --forbid-axioms and --kernel-replay
-  --memory-limit-mb M  fail a file whose process's own memory, beyond what its import took, goes
+  -M, --memory-limit-mb M  fail a file whose process's own memory, beyond what its import took, goes
                   over M MB; each file has a process of its own then
-  --out F         write the results to F instead of stdout
+  --out F         write to F instead of standard output
 
 --strict checks proofs. It does not say that a file proves what its text seems to say (a file can
 change what `theorem` means), and it does not contain a hostile program: a file's code runs as you
@@ -59,31 +69,126 @@ trust in a sandbox, and compare what they prove with `lake comparator`.
 A file that imports modules itself (`importModules`) and declares something on them is refused: what
 it declared cannot be judged from its own imports.";
 
-/// One input file.
+/// One file to check: its text, and where it is, if it's a file that has a name.
+#[derive(Default)]
 struct Snippet {
     id: Json,
     code: String,
+    path: Option<String>,
+    /// Why there's no text to check.
+    lacks: Option<String>,
 }
 
-/// `--forbid-axioms`: a file whose declarations use an axiom beyond the standard ones is not `ok`.
-static FORBID_AXIOMS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+impl Snippet {
+    /// What its messages call it, as `lean` does: the name that it was given by, or that of standard input.
+    fn name(&self) -> &str {
+        self.path.as_deref().unwrap_or("<stdin>")
+    }
 
-/// `--kernel-replay`: each file's constants are checked again by the kernel (spec 033 FR9).
-static KERNEL_REPLAY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    /// The module that it is, as `lean` takes it: by its place below the current directory, and `_stdin` where it has none there.
+    fn module(&self) -> Name {
+        let of = |path: &String| {
+            let path = lean_types::init::system::file_path::FilePath::mk(LString::new(path));
+            slean_lean::data::util::path::module_name_of_file_name(path, LOption::none()).ok()
+        };
+        let its = self.path.as_ref().and_then(of);
+        its.unwrap_or_else(nameless)
+    }
 
-/// `--memory-limit-mb`, in KiB (0: none): a worker whose private memory (`RssAnon` plus `VmSwap`)
-/// goes over it is stopped, and the file that took it there found as a crash's is (spec 033 FR11).
-static MEMORY_LIMIT_KB: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    /// As a worker is given it, in a line.
+    fn line(&self) -> Json {
+        json!({"id": self.id, "code": self.code, "path": self.path})
+    }
 
-/// `--jobs`, 0 without it ([`threads`]).
-static THREADS: AtomicUsize = AtomicUsize::new(0);
+    /// The file at `path`, read as `lean` reads it.
+    fn at(id: Json, path: &str) -> Snippet {
+        let of_lean = lean_types::init::system::file_path::FilePath::mk(LString::new(path));
+        let path = Some(path.to_string());
+        match slean_init::system::init::system::io::read_bin_file(&of_lean) {
+            Ok(bytes) => {
+                let bytes = lean_obj::LByteArray::cast_ref(bytes.as_obj()).as_slice();
+                Snippet::of(id, slean_base::utf8::lossy(bytes).into_owned(), path)
+            }
+            Err(e) => {
+                let lacks = Some(said_of(e));
+                Snippet {
+                    id,
+                    path,
+                    lacks,
+                    ..Snippet::default()
+                }
+            }
+        }
+    }
+
+    fn of(id: Json, code: String, path: Option<String>) -> Snippet {
+        let (code, lacks) = match slean_lean::meta_match::shell::in_lean(&code) {
+            Ok(its) if its.len() == code.len() => (code, None),
+            Ok(its) => (its.to_string(), None),
+            Err(other) => (String::new(), Some(format!("unknown language '{other}'"))),
+        };
+        Snippet {
+            id,
+            code,
+            path,
+            lacks,
+        }
+    }
+}
+
+/// What the command was asked for, here and in the processes that it starts.
+#[derive(Default)]
+struct Asked {
+    /// `--jobs` ([`threads`]).
+    jobs: Option<usize>,
+    /// `--timeout-ms`: a file still running after it is interrupted in place (spec 033 FR7, [`watch_deadline`]).
+    timeout: Option<std::time::Duration>,
+    /// `--forbid-axioms`: a file whose declarations use an axiom beyond the standard ones is not `ok`.
+    forbid_axioms: bool,
+    /// `--kernel-replay`: each file's constants are checked again by the kernel (spec 033 FR9).
+    kernel_replay: bool,
+    /// `--memory-limit-mb`, in KiB: a worker whose private memory (`RssAnon` plus `VmSwap`)
+    /// goes over it is stopped, and the file that took it there found as a crash's is (spec 033 FR11).
+    memory_limit_kb: Option<u64>,
+    /// `-D`, each as it was given.
+    options: Vec<String>,
+    /// Whether an answer has what `lean` prints of its file, too.
+    prints: bool,
+}
+
+static ASKED: OnceLock<Asked> = OnceLock::new();
+
+fn asked() -> &'static Asked {
+    ASKED.get_or_init(Asked::default)
+}
+
+impl Asked {
+    /// Whether a file's memory has a limit, which is a process's: this command's own, or what `lean` has by that option.
+    fn limits_a_process(&self) -> bool {
+        let is_its = |o: &String| o.split('=').next() == Some("max_memory");
+        self.memory_limit_kb.is_some() || self.options.iter().any(is_its)
+    }
+
+    /// The command line of a process that is to do the same with some of the files, by so many `threads`.
+    fn of_a_worker(&self, threads: usize) -> Vec<String> {
+        let mut args = vec!["--jobs".to_string(), threads.to_string()];
+        if let Some(t) = self.timeout {
+            args.extend(["--timeout-ms".into(), t.as_millis().to_string()]);
+        }
+        for (is, flag) in [
+            (self.forbid_axioms, "--forbid-axioms"),
+            (self.kernel_replay, "--kernel-replay"),
+            (self.prints, "--prints"),
+        ] {
+            args.extend(is.then(|| flag.to_string()));
+        }
+        args.extend(self.options.iter().map(|o| format!("-D{o}")));
+        args
+    }
+}
 
 /// Worker processes started: one for each header, and one for each file that is checked alone ([`alone`]).
 static WORKERS: AtomicUsize = AtomicUsize::new(0);
-
-/// `--timeout-ms` in a worker, in ms (0: none): a file still running after it is interrupted in
-/// place (spec 033 FR7, [`watch_deadline`]).
-static WORKER_TIMEOUT_MS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// How long after its wall-clock limit a file interrupted in place may take to stop (its
 /// elaboration's next interrupt check, its tasks' end) before its worker is stopped (spec 033
@@ -169,156 +274,233 @@ pub fn main(args: &[String]) -> i32 {
     }
 }
 
-fn run(args: &[String]) -> Result<i32, String> {
-    let (mut input, mut out) = (None, None);
-    // (what slean itself says to a worker)
-    let (mut worker, mut is_alone) = (false, false);
-    let mut timeout = None;
-    let mut it = args.iter();
-    while let Some(a) = it.next() {
-        match a.as_str() {
-            "-h" | "--help" => {
-                println!("{USAGE}");
-                return Ok(0);
-            }
-            "--out" => out = Some(it.next().ok_or("--out needs a file")?.clone()),
-            "--jobs" => {
-                let n = it.next().ok_or("--jobs needs a number")?;
-                let jobs = n.parse::<usize>().map_err(|_| format!("--jobs: {n}"))?;
-                THREADS.store(jobs.clamp(1, u32::MAX as usize), Ordering::Relaxed);
-            }
-            "--timeout-ms" => {
-                let n = it.next().ok_or("--timeout-ms needs a number")?;
-                let ms = n.parse::<u64>().map_err(|_| format!("--timeout-ms: {n}"))?;
-                timeout = Some(std::time::Duration::from_millis(ms.max(1)));
-            }
-            "--worker" => worker = true,
-            "--alone" => is_alone = true,
-            "--forbid-axioms" => FORBID_AXIOMS.store(true, Ordering::Relaxed),
-            "--kernel-replay" => KERNEL_REPLAY.store(true, Ordering::Relaxed),
-            "--memory-limit-mb" => {
-                let n = it.next().ok_or("--memory-limit-mb needs a number")?;
-                let mb = n
-                    .parse::<u64>()
-                    .map_err(|_| format!("--memory-limit-mb: {n}"))?;
-                MEMORY_LIMIT_KB.store(mb.max(1) * 1024, Ordering::Relaxed);
-            }
-            "--strict" => {
-                FORBID_AXIOMS.store(true, Ordering::Relaxed);
-                KERNEL_REPLAY.store(true, Ordering::Relaxed);
-            }
-            s if s.starts_with("--") => return Err(format!("unknown flag {s}\n\n{USAGE}")),
-            s => input = Some(s.to_string()),
-        }
-    }
-    let started = Instant::now();
-    let snippets = read_snippets(input.as_deref().unwrap_or("-"))?;
-    let n = snippets.len();
-    let by_itself = |i: usize| format!("the header of file {i}");
-    let headers = snippets.iter().enumerate();
-    let headers = headers.map(|(i, s)| imports_of(&s.code).unwrap_or_else(|| by_itself(i)));
-    let headers: Vec<String> = headers.collect();
-    let groups: std::collections::HashSet<String> = headers.iter().cloned().collect();
-    let results: Vec<Json> = if n == 0 {
-        vec![]
-    } else if worker {
-        // (it reports on stdout as it goes, `emit`, and its parent assembles the results)
-        // spec 033 FR7: the worker interrupts its own files past the limit.
-        if let Some(t) = timeout {
-            WORKER_TIMEOUT_MS.store(t.as_millis() as u64, Ordering::Relaxed);
-            watch_deadline(t);
-        }
-        if is_alone || snippets.len() == 1 {
-            for s in snippets {
-                run_here(s)?;
-            }
-            is_over();
-            return Ok(0);
-        }
-        run_together(snippets, timeout)?;
-        is_over();
-        // (what a file left running isn't waited for)
-        slean_rt::ending::process_exit(0);
-    } else {
-        check_all(&snippets, &headers, timeout)?
-    };
-    let mut text = String::new();
-    for r in &results {
-        text.push_str(&r.to_string());
-        text.push('\n');
-    }
-    match &out {
-        Some(f) => std::fs::write(f, text).map_err(|e| format!("{f}: {e}"))?,
-        None => std::io::stdout()
-            .write_all(text.as_bytes())
-            .map_err(|e| e.to_string())?,
-    }
-    if !worker {
-        let ok = results.iter().filter(|r| r["ok"] == true).count();
-        let secs = started.elapsed().as_secs_f64();
-        eprintln!(
-            "slean check: {n} files, {ok} ok, {} header group(s), {} worker(s), {secs:.2} s \
-             ({:.1} files/s)",
-            groups.len(),
-            WORKERS.load(Ordering::Relaxed),
-            n as f64 / secs.max(1e-9)
-        );
-    }
-    Ok(0)
+/// What the command reads.
+enum Input {
+    /// `.lean` files and directories: it writes what `lean` prints of each.
+    Files(Vec<String>),
+    /// Lists of files, or standard input (`-`): it writes a line of JSON for each file.
+    Lists(Vec<String>),
 }
 
-fn read_snippets(input: &str) -> Result<Vec<Snippet>, String> {
-    let text = if input == "-" {
-        let mut s = String::new();
-        for l in std::io::stdin().lock().lines() {
-            s.push_str(&l.map_err(|e| e.to_string())?);
-            s.push('\n');
+impl Input {
+    /// By the names on the command line, which are all of one kind.
+    fn of(names: Vec<String>) -> Result<Input, String> {
+        let is_list = |name: &String| name == "-" || name.ends_with(".jsonl");
+        match names.iter().filter(|name| is_list(name)).count() {
+            0 if names.is_empty() => Err(format!("no file to check\n\n{USAGE}")),
+            0 => Ok(Input::Files(names)),
+            n if n == names.len() => Ok(Input::Lists(names)),
+            _ => Err("lists of files (.jsonl, -) and files to check don't go together".into()),
         }
-        s
-    } else {
-        std::fs::read_to_string(input).map_err(|e| format!("{input}: {e}"))?
-    };
-    let mut out = vec![];
+    }
+
+    fn files(&self) -> Result<Vec<Snippet>, String> {
+        let mut files = Vec::new();
+        match self {
+            Input::Lists(lists) => {
+                for list in lists {
+                    let text = match list.as_str() {
+                        "-" => std::io::read_to_string(std::io::stdin()),
+                        list => std::fs::read_to_string(list),
+                    };
+                    let text = text.map_err(|e| format!("{list}: {e}"))?;
+                    read_list(&text, &mut files)?;
+                }
+            }
+            Input::Files(names) => {
+                for name in names {
+                    let mut below = vec![];
+                    match std::path::Path::new(name).is_dir() {
+                        true => lean_files_in(std::path::Path::new(name), &mut below)
+                            .map_err(|e| format!("{name}: {e}"))?,
+                        false => below.push(name.clone()),
+                    }
+                    if below.is_empty() {
+                        return Err(format!("{name}: no `.lean` file is below it"));
+                    }
+                    files.extend(below.iter().map(|path| Snippet::at(json!(path), path)));
+                }
+            }
+        }
+        Ok(files)
+    }
+}
+
+/// The `.lean` files below the directory `dir`, by their names: none whose name begins with a dot, and none below such a directory (a project's `.lake` has its packages). A link to a file is
+/// that file, and one to a directory isn't followed: it can lead back.
+fn lean_files_in(dir: &std::path::Path, files: &mut Vec<String>) -> std::io::Result<()> {
+    let mut there = std::fs::read_dir(dir)?.collect::<std::io::Result<Vec<_>>>()?;
+    // order: no two of a directory have one name
+    there.sort_by_key(std::fs::DirEntry::file_name);
+    for entry in there {
+        let path = entry.path();
+        if entry.file_name().as_encoded_bytes().starts_with(b".") {
+            continue;
+        }
+        if entry.file_type()?.is_dir() {
+            lean_files_in(&path, files)?;
+        } else if path.extension().is_some_and(|e| e == "lean") && path.is_file() {
+            files.push(path.to_string_lossy().into_owned());
+        }
+    }
+    Ok(())
+}
+
+/// The files that a list names, each in a line of JSON, pushed onto `files`. A file without an `id` has its number.
+fn read_list(text: &str, files: &mut Vec<Snippet>) -> Result<(), String> {
     for (k, line) in text.lines().enumerate() {
         if line.trim().is_empty() {
             continue;
         }
         let v: Json = serde_json::from_str(line).map_err(|e| format!("line {}: {e}", k + 1))?;
-        // A worker's first line is its parent's nonce (see `emit`).
-        if out.is_empty()
-            && let Some(n) = v.get("nonce").and_then(Json::as_str)
-        {
-            let _ = NONCE.set(n.to_string());
-            continue;
-        }
-        let code = match (
-            v.get("code").and_then(Json::as_str),
-            v.get("path").and_then(Json::as_str),
-        ) {
-            (Some(c), _) => c.to_string(),
-            (None, Some(p)) => std::fs::read_to_string(p).map_err(|e| format!("{p}: {e}"))?,
+        let id = v.get("id").cloned().unwrap_or(json!(files.len()));
+        let text = |field| v.get(field).and_then(Json::as_str).map(str::to_string);
+        files.push(match (text("code"), text("path")) {
+            (Some(code), path) => Snippet::of(id, code, path),
+            (None, Some(path)) => Snippet::at(id, &path),
             _ => return Err(format!("line {}: neither `code` nor `path`", k + 1)),
-        };
-        out.push(Snippet {
-            id: v.get("id").cloned().unwrap_or(json!(out.len())),
-            code,
         });
     }
-    Ok(out)
+    Ok(())
+}
+
+/// The value of the option that `names` are, if `arg` is it: what stands behind it there (`-j8`, `--jobs=8`), or the next one of `rest`.
+fn value_of(
+    arg: &str,
+    names: &[&str],
+    rest: &mut std::slice::Iter<'_, String>,
+) -> Option<Result<String, String>> {
+    names.iter().find_map(|name| {
+        let behind = arg.strip_prefix(name)?;
+        if behind.is_empty() {
+            let value = rest.next().cloned();
+            return Some(value.ok_or_else(|| format!("{arg} needs a value")));
+        }
+        let value = match name.starts_with("--") {
+            true => behind.strip_prefix('=')?,
+            false => behind,
+        };
+        Some(Ok(value.to_string()))
+    })
+}
+
+fn run(args: &[String]) -> Result<i32, String> {
+    let (mut names, mut out, mut as_json) = (vec![], None, false);
+    // (what slean itself says to a worker)
+    let (mut worker, mut is_alone) = (false, false);
+    let mut asks = Asked::default();
+    let mut it = args.iter();
+    let number = |of: &str, n: Result<String, String>| -> Result<u64, String> {
+        n.and_then(|n| n.parse().map_err(|_| format!("{of}: {n}")))
+    };
+    while let Some(a) = it.next() {
+        let mut is = |names: &[&str]| value_of(a, names, &mut it);
+        if let Some(n) = is(&["-j", "--jobs"]) {
+            let jobs = number("--jobs", n)?;
+            asks.jobs = Some(jobs.clamp(1, u32::MAX.into()) as usize);
+        } else if let Some(n) = is(&["-M", "--memory-limit-mb"]) {
+            asks.memory_limit_kb =
+                Some(number("--memory-limit-mb", n)?.max(1).saturating_mul(1024));
+        } else if let Some(n) = is(&["--timeout-ms"]) {
+            let ms = number("--timeout-ms", n)?.max(1);
+            asks.timeout = Some(std::time::Duration::from_millis(ms));
+        } else if let Some(option) = is(&["-D"]) {
+            asks.options.push(option?);
+        } else if let Some(f) = is(&["--out"]) {
+            out = Some(f?);
+        } else {
+            match a.as_str() {
+                "-h" | "--help" => {
+                    println!("{USAGE}");
+                    return Ok(0);
+                }
+                "--json" => as_json = true,
+                "--worker" => worker = true,
+                "--alone" => is_alone = true,
+                "--prints" => asks.prints = true,
+                "--forbid-axioms" => asks.forbid_axioms = true,
+                "--kernel-replay" => asks.kernel_replay = true,
+                "--strict" => (asks.forbid_axioms, asks.kernel_replay) = (true, true),
+                s if s.starts_with('-') && s != "-" => {
+                    return Err(format!("unknown option {s}\n\n{USAGE}"));
+                }
+                s => names.push(s.to_string()),
+            }
+        }
+    }
+    let input = Input::of(names)?;
+    asks.prints |= matches!(input, Input::Files(_)) && !as_json;
+    let _ = ASKED.set(asks);
+    if worker {
+        // (it reports on stdout as it goes, `emit`, and its parent assembles the results)
+        reads_its_nonce()?;
+        return works(input.files()?, is_alone);
+    }
+    let started = Instant::now();
+    let files = input.files()?;
+    let headers = files.iter().enumerate();
+    let by_itself = |i: usize| format!("the header of file {i}");
+    let headers = headers.map(|(i, s)| imports_of(&s.code).unwrap_or_else(|| by_itself(i)));
+    let headers: Vec<String> = headers.collect();
+    let answers = check_all(&files, &headers)?;
+    let mut text = Vec::new();
+    for answer in &answers {
+        if asked().prints {
+            text.extend(wrote(answer, "wrote"));
+            text.extend_from_slice(answer["prints"].as_str().unwrap_or_default().as_bytes());
+            let _ = std::io::stderr().write_all(&wrote(answer, "wrote_beside"));
+        } else {
+            text.extend_from_slice(answer.to_string().as_bytes());
+            text.push(b'\n');
+        }
+    }
+    match &out {
+        Some(f) => std::fs::write(f, text).map_err(|e| format!("{f}: {e}"))?,
+        None => std::io::stdout()
+            .write_all(&text)
+            .map_err(|e| e.to_string())?,
+    }
+    let ok = answers.iter().filter(|r| r["ok"] == true).count();
+    let groups: std::collections::HashSet<&String> = headers.iter().collect();
+    let (n, secs) = (files.len(), started.elapsed().as_secs_f64());
+    eprintln!(
+        "slean check: {n} files, {ok} ok, {} header group(s), {} worker(s), {secs:.2} s \
+         ({:.1} files/s)",
+        groups.len(),
+        WORKERS.load(Ordering::Relaxed),
+        n as f64 / secs.max(1e-9)
+    );
+    Ok(i32::from(ok < n))
+}
+
+/// What a worker does with its `files`.
+fn works(files: Vec<Snippet>, is_alone: bool) -> Result<i32, String> {
+    // spec 033 FR7: it interrupts its own files past the limit.
+    if let Some(t) = asked().timeout {
+        watch_deadline(t);
+    }
+    if is_alone || files.len() == 1 {
+        for s in files {
+            run_here(s)?;
+        }
+        is_over();
+        return Ok(0);
+    }
+    run_together(files)?;
+    is_over();
+    // (what a file left running isn't waited for)
+    slean_rt::ending::process_exit(0);
 }
 
 /// spec 033 FR2: the answers to `files`, whose imports are `headers`, in order. Files that import the same are checked by one process. Where that ends before it has answered
 /// all of them, each one that it had begun is checked by a process of its own, and the others by one together again; where it had begun none, each has its own: the header
 /// leaves what sessions can't share. With a memory limit, which is a process's, each file has one from the start.
-fn check_all(
-    files: &[Snippet],
-    headers: &[String],
-    timeout: Option<std::time::Duration>,
-) -> Result<Vec<Json>, String> {
-    let together = cfg!(feature = "slean-runtime") && MEMORY_LIMIT_KB.load(Ordering::Relaxed) == 0;
+fn check_all(files: &[Snippet], headers: &[String]) -> Result<Vec<Json>, String> {
+    let together = cfg!(feature = "slean-runtime") && !asked().limits_a_process();
     let mut groups: Vec<Vec<usize>> = Vec::new();
     let mut place = std::collections::HashMap::new();
-    for (i, h) in headers.iter().enumerate() {
+    let with_a_text = |(i, _): &(usize, &String)| files[*i].lacks.is_none();
+    for (i, h) in headers.iter().enumerate().filter(with_a_text) {
         let new = groups.len();
         let at = if together {
             *place.entry(h).or_insert(new)
@@ -330,11 +512,12 @@ fn check_all(
         }
         groups[at].push(i);
     }
-    let mut answers: Vec<Option<Json>> = files.iter().map(|_| None).collect();
+    let no_text = |s: &Snippet| Some(failure(s, s.lacks.as_ref()?, 0.0));
+    let mut answers: Vec<Option<Json>> = files.iter().map(no_text).collect();
     while !groups.is_empty() {
         // order: the largest first, which takes all places, and the small ones fill what's left; the answers don't go by it
         groups.sort_by_key(|its| std::cmp::Reverse(its.len()));
-        let checked = check_groups(files, headers, &groups, timeout)?;
+        let checked = check_groups(files, headers, &groups)?;
         let mut left: Vec<Vec<usize>> = Vec::new();
         for (its, of) in groups.iter().zip(checked) {
             for (i, answer) in of.answers {
@@ -363,7 +546,6 @@ fn check_groups(
     files: &[Snippet],
     headers: &[String],
     groups: &[Vec<usize>],
-    timeout: Option<std::time::Duration>,
 ) -> Result<Vec<Checked>, String> {
     let jobs = threads();
     let gate = Gate::new(jobs);
@@ -379,18 +561,22 @@ fn check_groups(
         let place = gate.enter(&headers[its[0]], n);
         let imported = |kb| place.imported(kb);
         if let [i] = its[..] {
-            let answers = vec![(i, alone(&files[i], threads, timeout, imported)?)];
+            let answers = vec![(i, alone(&files[i], threads, imported)?)];
             return Ok(Checked {
                 answers,
                 begun: vec![i],
             });
         }
         let group: Vec<&Snippet> = its.iter().map(|i| &files[*i]).collect();
-        let run = run_worker(&group, threads, timeout, false, imported)?;
-        let answers = run
-            .done
-            .into_iter()
-            .filter_map(|(at, r)| Some((*its.get(at)?, r)));
+        let run = run_worker(&group, threads, false, imported)?;
+        // (`lean` has the import write that for each file, and so has a process of a file's own)
+        let of_import = [0, 1].map(|i| run.wrote[i][..run.of_import[i]].to_vec());
+        let whole = |r: Json| match r["is_beside_others"] == true {
+            true => with_what_it_wrote(r, &of_import),
+            false => r,
+        };
+        let done = run.done.into_iter();
+        let answers = done.filter_map(|(at, r)| Some((*its.get(at)?, whole(r))));
         let begun = run.begun.into_iter().filter_map(|at| its.get(at).copied());
         Ok(Checked {
             answers: answers.collect(),
@@ -426,9 +612,9 @@ const FILE_KB: u64 = 512 * 1024;
 
 /// What a worker reserves whose import took `imported_kb`, for so many files at once.
 fn needs(imported_kb: u64, files: usize) -> u64 {
-    match MEMORY_LIMIT_KB.load(Ordering::Relaxed) {
-        0 => imported_kb + imported_kb / 2 + FILE_KB * files as u64,
-        limit => imported_kb + limit * files as u64,
+    match asked().memory_limit_kb {
+        None => imported_kb + imported_kb / 2 + FILE_KB * files as u64,
+        Some(limit) => imported_kb + limit * files as u64,
     }
 }
 
@@ -501,26 +687,41 @@ impl Drop for Place<'_> {
 /// down (a stack overflow, an abort) takes no other file with it. A file its worker died on is run once
 /// more, in another; when that one dies too, it fails with "the checker crashed" (spec 033 FR6). With a
 /// wall-clock limit, a file running past it fails as a timeout (FR7). The process has so many `threads`; `imported` hears what its import took, in KiB.
-fn alone(
-    s: &Snippet,
-    threads: usize,
-    timeout: Option<std::time::Duration>,
-    imported: impl Fn(u64),
-) -> Result<Json, String> {
+fn alone(s: &Snippet, threads: usize, imported: impl Fn(u64)) -> Result<Json, String> {
     let mut again = true;
     loop {
-        let mut run = run_worker(&[s], threads, timeout, true, &imported)?;
-        if let Some((_, r)) = run.done.pop() {
-            return Ok(r);
-        }
-        if run.timed_out {
-            return Ok(timeout_failure(&s.id, timeout));
-        }
-        // (one that died before it started the file, on the header or the runtime, would again)
-        if run.begun.is_empty() || !std::mem::take(&mut again) {
-            return Ok(failure(&s.id, &run.crash_message(), 0.0));
+        let mut run = run_worker(&[s], threads, true, &imported)?;
+        let answer = if let Some((_, r)) = run.done.pop() {
+            r
+        } else if run.timed_out {
+            timeout_failure(s)
+        } else if run.begun.is_empty() || !std::mem::take(&mut again) {
+            // (one that died before it started the file, on the header or the runtime, would again)
+            failure(s, &run.crash_message(), 0.0)
+        } else {
+            continue;
+        };
+        return Ok(with_what_it_wrote(answer, &run.wrote));
+    }
+}
+
+/// `answer` with what its file's code, or that of its imports, wrote itself to standard output and standard error, past Lean's messages: it goes where it goes for `lean`. (As bytes, which are
+/// no text's.)
+fn with_what_it_wrote(mut answer: Json, wrote: &[Vec<u8>; 2]) -> Json {
+    if asked().prints {
+        for (of, its) in ["wrote", "wrote_beside"].into_iter().zip(wrote) {
+            let before: String = its.iter().map(|b| char::from(*b)).collect();
+            answer[of] = format!("{before}{}", answer[of].as_str().unwrap_or_default()).into();
         }
     }
+    answer
+}
+
+/// What [`with_what_it_wrote`] put into `answer`.
+fn wrote(answer: &Json, of: &str) -> Vec<u8> {
+    let its = answer[of].as_str().unwrap_or_default();
+    // (each stands for a byte)
+    its.chars().filter_map(|c| u8::try_from(c).ok()).collect()
 }
 
 /// What a file imports, as Lean's quick parser of headers reads it: files that import the same are given to one worker, whatever their headers' spelling. Nothing else goes by it: a file begins with
@@ -543,13 +744,10 @@ fn imports_of(code: &str) -> Option<String> {
     Some(key)
 }
 
-fn timeout_failure(id: &Json, timeout: Option<std::time::Duration>) -> Json {
-    let ms = timeout.map_or(0, |t| t.as_millis());
-    failure(
-        id,
-        &format!("timeout: still running after {ms} ms"),
-        ms as f64,
-    )
+fn timeout_failure(s: &Snippet) -> Json {
+    let ms = asked().timeout.map_or(0, |t| t.as_millis());
+    let text = format!("timeout: still running after {ms} ms");
+    failure(s, &text, ms as f64)
 }
 
 /// What a worker process reported before it exited.
@@ -563,7 +761,24 @@ struct WorkerRun {
     /// Whether the worker was stopped for going over `--memory-limit-mb`.
     over_memory: bool,
     status: std::process::ExitStatus,
-    stderr: String,
+    /// What it wrote besides its reports: to standard output (where that's asked for), and to standard error.
+    wrote: [Vec<u8>; 2],
+    /// How much of each its import wrote.
+    of_import: [usize; 2],
+}
+
+/// What a line of a worker's pipe says, if it's a line of slean's own: one with the `nonce`, which no file's code knows.
+fn report_in(line: &[u8], nonce: &str) -> Option<Json> {
+    let said = serde_json::from_slice::<Json>(line).ok()?;
+    (said.get("nonce")?.as_str()? == nonce).then_some(said)
+}
+
+/// What stands before such a line, without the newline that each of these begins with.
+fn before_a_report(mut wrote: Vec<u8>) -> Vec<u8> {
+    if wrote.last() == Some(&b'\n') {
+        wrote.pop();
+    }
+    wrote
 }
 
 impl WorkerRun {
@@ -571,10 +786,11 @@ impl WorkerRun {
         if self.over_memory {
             return format!(
                 "the checker went over the memory limit on this file ({} MB of private memory)",
-                MEMORY_LIMIT_KB.load(Ordering::Relaxed) / 1024
+                asked().memory_limit_kb.unwrap_or(0) / 1024
             );
         }
-        let tail: Vec<&str> = self.stderr.lines().rev().take(3).collect();
+        let said = String::from_utf8_lossy(&self.wrote[1]);
+        let tail: Vec<&str> = said.lines().rev().take(3).collect();
         let tail: Vec<&str> = tail.into_iter().rev().collect();
         format!(
             "the checker crashed on this file ({}){}",
@@ -589,11 +805,10 @@ impl WorkerRun {
 }
 
 /// One worker process with so many `threads` on `files`, which import the same: its reports read as they come. One that has its file `alone` is stopped when that
-/// runs past `timeout`, or takes too much memory; one with several looks after that itself. `imported` hears what the import took, in KiB.
+/// runs past its time, or takes too much memory; one with several looks after that itself. `imported` hears what the import took, in KiB.
 fn run_worker(
     files: &[&Snippet],
     threads: usize,
-    timeout: Option<std::time::Duration>,
     alone: bool,
     imported: impl Fn(u64),
 ) -> Result<WorkerRun, String> {
@@ -605,23 +820,8 @@ fn run_worker(
     let (stderr_pipe, mut to_stderr) = std::io::pipe().map_err(failed)?;
     let mut worker = std::process::Command::new(exe);
     worker
-        .args([crate::COMMAND, "check", "--jobs", &threads.to_string()])
-        .args(
-            timeout
-                .map(|t| ["--timeout-ms".to_string(), t.as_millis().to_string()])
-                .into_iter()
-                .flatten(),
-        )
-        .args(
-            FORBID_AXIOMS
-                .load(Ordering::Relaxed)
-                .then_some("--forbid-axioms"),
-        )
-        .args(
-            KERNEL_REPLAY
-                .load(Ordering::Relaxed)
-                .then_some("--kernel-replay"),
-        )
+        .args([crate::COMMAND, "check"])
+        .args(asked().of_a_worker(threads))
         .args(alone.then_some("--alone"))
         .args(["--worker", "-"])
         .stdin(std::process::Stdio::piped())
@@ -632,43 +832,46 @@ fn run_worker(
     let mut input = json!({"nonce": nonce}).to_string();
     input.push('\n');
     for s in files {
-        input.push_str(&json!({"id": s.id, "code": s.code}).to_string());
+        input.push_str(&s.line().to_string());
         input.push('\n');
     }
     let mut stdin = child.stdin.take().ok_or("worker stdin")?;
-    let (tx, rx) = std::sync::mpsc::channel::<String>();
+    // (reports, and the lines that are none)
+    let (tx, rx) = std::sync::mpsc::channel::<Result<Json, Vec<u8>>>();
     const WORKERS_PIPE: &str = "a worker's pipe";
     // Both pipes end with a line of this process's own, once the worker has written its last: a program that a file has left running may have them open for as long
     // as it runs, and nobody waits for that.
-    let mark = json!({"nonce": nonce, "ended": true}).to_string();
-    let is_mark = |mark: &str| {
-        let mark = format!("{mark}\n").into_bytes();
-        move |line: &[u8]| line == mark
-    };
-    let (ends_out, ends_err) = (is_mark(&mark), is_mark(&mark));
+    let ended = json!({"nonce": nonce, "ended": true});
+    let is_the_end = |said: &Json| said.get("ended").is_some();
+    let (of_out, of_err) = (nonce.clone(), nonce);
     let threads = desks::outside("check-in", WORKERS_PIPE, move || {
         stdin.write_all(input.as_bytes())
     })
     .and_then(|writer| {
         let stderr_reader = desks::outside("check-err", WORKERS_PIPE, move || {
-            let (mut pipe, mut said) = (std::io::BufReader::new(stderr_pipe), Vec::new());
-            loop {
-                let from = said.len();
-                let n = pipe.read_until(b'\n', &mut said).unwrap_or(0);
-                if n == 0 || ends_err(&said[from..]) {
-                    said.truncate(from);
-                    return String::from_utf8_lossy(&said).into_owned();
+            let mut pipe = std::io::BufReader::new(stderr_pipe);
+            let (mut wrote, mut of_import, mut line) = (Vec::new(), 0, Vec::new());
+            while pipe.read_until(b'\n', &mut line).unwrap_or(0) > 0 {
+                let line = std::mem::take(&mut line);
+                let Some(said) = report_in(&line, &of_err) else {
+                    wrote.extend(line);
+                    continue;
+                };
+                wrote = before_a_report(wrote);
+                if is_the_end(&said) {
+                    break;
                 }
+                of_import = wrote.len();
             }
+            (wrote, of_import)
         })?;
         let stdout_reader = desks::outside("check-out", WORKERS_PIPE, move || {
             let (mut pipe, mut line) = (std::io::BufReader::new(stdout), Vec::new());
-            while pipe.read_until(b'\n', &mut line).unwrap_or(0) > 0 && !ends_out(&line) {
-                let whole = String::from_utf8_lossy(&line).into_owned();
-                if tx.send(whole).is_err() {
+            while pipe.read_until(b'\n', &mut line).unwrap_or(0) > 0 {
+                let said = report_in(&line, &of_out).ok_or(std::mem::take(&mut line));
+                if said.as_ref().is_ok_and(is_the_end) || tx.send(said).is_err() {
                     break;
                 }
-                line.clear();
             }
         })?;
         Ok((writer, stderr_reader, stdout_reader))
@@ -682,6 +885,7 @@ fn run_worker(
         }
     };
     let (mut done, mut begun, mut timed_out) = (vec![], vec![], false);
+    let mut refused = None;
     let mut started = None;
     let (mut over_memory, mut last_memory_check) = (false, Instant::now());
     // The worker's private memory once it imported its header (spec 033 FR11).
@@ -689,23 +893,24 @@ fn run_worker(
     let mut has_ended = false;
     let ends = |pipe: &mut std::io::PipeWriter| {
         // (after a newline: what it wrote may end in the middle of a line)
-        let _ = pipe.write_all(format!("\n{mark}\n").as_bytes());
+        let _ = pipe.write_all(format!("\n{ended}\n").as_bytes());
     };
+    let (mut wrote, mut of_import) = (Vec::new(), 0);
     loop {
         match rx.recv_timeout(std::time::Duration::from_millis(20)) {
-            Ok(l) => {
-                let Ok(v) = serde_json::from_str::<Json>(&l) else {
-                    continue;
-                };
-                if v.get("nonce").and_then(Json::as_str) != Some(nonce.as_str()) {
-                    continue;
-                }
+            Ok(Err(line)) if asked().prints => wrote.extend(line),
+            Ok(Err(_)) => {}
+            Ok(Ok(v)) => {
+                wrote = before_a_report(wrote);
                 if let Some(at) = v.get("start").and_then(Json::as_u64) {
                     started = Some(Instant::now());
                     begun.push(at as usize);
                 } else if let Some(kb) = v.get("imported").and_then(Json::as_u64) {
+                    of_import = wrote.len();
                     imported_kb = kb;
                     imported(kb);
+                } else if let Some(why) = v.get("refuses").and_then(Json::as_str) {
+                    refused = Some(why.to_string());
                 } else if let Some(r) = v.get("result") {
                     let at = v.get("at").and_then(Json::as_u64).unwrap_or(0);
                     done.push((at as usize, r.clone()));
@@ -730,13 +935,14 @@ fn run_worker(
         };
         // spec 033 FR7: the worker interrupts its file at the limit; one still running after the grace
         // period (an elaboration that checks for no interrupt) has the worker stopped.
-        if timeout.is_some_and(|t| started.elapsed() >= t + grace(t)) {
+        if (asked().timeout).is_some_and(|t| started.elapsed() >= t + grace(t)) {
             let _ = child.kill();
             timed_out = true;
             continue;
         }
-        let limit_kb = MEMORY_LIMIT_KB.load(Ordering::Relaxed);
-        if limit_kb > 0 && last_memory_check.elapsed() >= MEMORY_CHECK_EVERY {
+        if let Some(limit_kb) = asked().memory_limit_kb
+            && last_memory_check.elapsed() >= MEMORY_CHECK_EVERY
+        {
             last_memory_check = Instant::now();
             if own_kb(child.id()).is_some_and(|kb| kb.saturating_sub(imported_kb) > limit_kb) {
                 let _ = child.kill();
@@ -751,14 +957,24 @@ fn run_worker(
     ends(&mut to_stderr);
     let _ = writer.join();
     let _ = stdout_reader.join();
-    let stderr = stderr_reader.join().unwrap_or_default();
+    // (what a stream of it still had is written as the process ends)
+    if asked().prints {
+        wrote.extend(rx.iter().filter_map(Result::err).flatten());
+        wrote = before_a_report(wrote);
+    }
+    let (beside, of_import_beside) = stderr_reader.join().unwrap_or_default();
+    if let Some(why) = refused {
+        // (of what the command line says: it's the same for every file)
+        return Err(why);
+    }
     Ok(WorkerRun {
         done,
         begun,
         timed_out,
         over_memory,
         status,
-        stderr,
+        wrote: [wrote, beside],
+        of_import: [of_import, of_import_beside],
     })
 }
 
@@ -774,23 +990,38 @@ fn fresh_nonce() -> Result<String, String> {
     Ok(b.iter().map(|x| format!("{x:02x}")).collect())
 }
 
+/// This worker's parent says the nonce, in a line of its own before the files.
+fn reads_its_nonce() -> Result<(), String> {
+    let mut line = String::new();
+    let read = std::io::stdin().read_line(&mut line);
+    read.map_err(|e| e.to_string())?;
+    let said: Json = serde_json::from_str(&line).map_err(|e| e.to_string())?;
+    let nonce = said.get("nonce").and_then(Json::as_str);
+    let _ = NONCE.set(nonce.ok_or("a worker without a nonce")?.to_string());
+    Ok(())
+}
+
 /// A worker's report line on stdout, written whole and flushed (the pool's threads share it),
 /// with the parent's nonce.
 fn emit(v: &Json) {
     static OUT: Mutex<()> = Mutex::new(());
     let _guard = OUT.lock().unwrap_or_else(|e| e.into_inner());
-    let mut v = v.clone();
-    v["nonce"] = json!(NONCE.get().map(String::as_str).unwrap_or(""));
-    // A newline first: output a checked file left without one (an `#eval` writing to the real
-    // stdout) ends there instead of running into this line.
-    let mut line = format!("\n{v}");
-    line.push('\n');
+    let line = report(v);
     let mut out = std::io::stdout().lock();
     let said = out.write_all(line.as_bytes()).and_then(|()| out.flush());
     if said.is_err() {
         // (nobody reads it: whoever started this process was stopped, and the files that are left are nobody's)
         slean_rt::ending::force_exit(1);
     }
+}
+
+/// `v` as this worker says it, in a line with the nonce.
+fn report(v: &Json) -> String {
+    let mut v = v.clone();
+    v["nonce"] = json!(NONCE.get().map(String::as_str).unwrap_or(""));
+    // A newline first: output a checked file left without one (an `#eval` writing to the real
+    // stdout) ends there instead of running into this line.
+    format!("\n{v}\n")
 }
 
 /// This worker has said all that it has to say, and how many it has started itself.
@@ -831,9 +1062,6 @@ pub(crate) fn init(_builtin: u8) -> Obj {
     lean_obj::closure::est_out(Ok(Obj::boxed(0)))
 }
 
-/// What a file is called in its messages.
-const FILE_NAME: &str = "<file 0>";
-
 /// A file as `lean` takes it up: Lean's parser has read its header.
 struct Read {
     header: lean_types::init::prelude::TSyntax,
@@ -845,14 +1073,14 @@ struct Read {
 }
 
 impl Read {
-    /// `code`, `begins_with` an environment where there's one: Lean's parser makes an empty one for each header otherwise, and asks it for nothing.
-    fn of(code: &str, begins_with: Option<&LeanEnvironment>) -> Result<Read, String> {
+    /// `s`, `begins_with` an environment where there's one: Lean's parser makes an empty one for each header otherwise, and asks it for nothing.
+    fn of(s: &Snippet, begins_with: Option<&LeanEnvironment>) -> Result<Read, String> {
         use slean_lean::parser::safe::module::{parse_header, parse_header_in};
         let input = slean_lean::parser::safe::extension::mk_input_context(
-            &LString::new(code),
-            &LString::new(FILE_NAME),
+            &LString::new(&s.code),
+            &LString::new(s.name()),
             true,
-            &PosRaw::mk(Nat::small(code.len())),
+            &PosRaw::mk(Nat::small(s.code.len())),
         );
         let parsed = match begins_with {
             Some(env) => parse_header_in(input.clone(), env.clone()),
@@ -872,33 +1100,155 @@ impl Read {
         slean_lean::data::vocab::message::has_errors(&self.said)
     }
 
-    /// What `lean` says of the imports, those of `env`, before the first command: of each that's deprecated (`checkDeprecatedImports`, as `processHeaderCore` asks it).
-    fn said_of_imports(&self, env: &LeanEnvironment, opts: &Options) -> MessageLog {
+    /// What `lean` says before the first command: of each import that's deprecated, of those of `env`, and of the file's own name `module`, where another system can't have it. (`checkDeprecatedImports`,
+    /// `checkModuleNamePortability`, as `processHeaderCore` asks them.)
+    fn said_of_imports(&self, env: &LeanEnvironment, opts: &Options, module: Name) -> MessageLog {
         use slean_lean::elab::import::{
-            check_deprecated_imports, header_start_pos, header_to_imports,
+            check_deprecated_imports, check_module_name_portability, header_start_pos,
+            header_to_imports,
         };
         let header = || LOption::some(self.header.clone());
-        check_deprecated_imports(
+        let begins = header_start_pos(&self.header);
+        let said = check_deprecated_imports(
             env,
             &header_to_imports(self.header.clone(), true),
             opts.clone(),
             self.input.clone(),
-            header_start_pos(&self.header),
+            begins.clone(),
             no_messages(),
             header(),
             header(),
-        )
+        );
+        check_module_name_portability(module, self.input.clone(), &begins, said)
     }
 
-    /// What `lean` says where the import fails with `error`, as `processHeaderCore` says it: that, where the header begins.
-    fn not_imported(&self, error: &str) -> Json {
+    /// Where the header begins: there `lean` says that an import failed (`processHeaderCore`).
+    fn begins(&self) -> [usize; 2] {
+        use lean_types::lean::data::position::PositionApi as _;
         use lean_types::lean::parser::types::InputContextApi as _;
         let begins = slean_lean::elab::import::header_start_pos(&self.header);
         let map = self.input.file_map().clone();
         let at = slean_lean::data::data::position::to_position(map, &begins);
-        message("error", &at, error)
+        [at.line(), at.column()].map(|n| n.to_small().unwrap_or(0))
     }
 }
+
+/// What there is to say of a file, as `lean` says it.
+struct Said {
+    messages: Vec<Json>,
+    errors: Nat,
+    /// Whether a message says that a declaration uses `sorry`.
+    of_sorry: bool,
+    /// There were more errors than `lean` tells of (`maxErrors`): it ends there.
+    is_over: bool,
+    /// The same as `lean` prints it, where that's asked for.
+    prints: String,
+}
+
+impl Said {
+    fn nothing() -> Said {
+        Said {
+            messages: vec![],
+            errors: Nat::small(0),
+            of_sorry: false,
+            is_over: false,
+            prints: String::new(),
+        }
+    }
+
+    /// The messages of `log`, behind those before it. (An error that `lean` doesn't print, `isSilent`, counts all the same: it ends with 1 for it.)
+    fn log(&mut self, log: &MessageLog, opts: &Options) {
+        use slean_lean::elab::language::basic::to_report;
+        if self.is_over {
+            return;
+        }
+        let as_they_are = slean_lean::data::data::name_map::basic::mk_name_map().into_obj();
+        let before = self.errors.clone();
+        let its = to_report(log, opts, &as_they_are, before, &mut |msg| {
+            self.message(msg, opts);
+            Ok(())
+        });
+        if let Ok((errors, is_over)) = its {
+            (self.errors, self.is_over) = (errors, is_over);
+        }
+    }
+
+    fn message(&mut self, msg: Message, opts: &Options) {
+        use lean_types::lean::data::position::PositionApi as _;
+        use lean_types::lean::message::{BaseMessageApi as _, MessageSeverity};
+        use slean_lean::data::vocab::message_format::{message_to_string, message_to_string_full};
+        use slean_lean::lean_globals::lean;
+        let severity = match msg.severity() {
+            MessageSeverity::Error => "error",
+            MessageSeverity::Warning => "warning",
+            _ => "information",
+        };
+        let place = [msg.pos().line(), msg.pos().column()].map(|n| n.to_small().unwrap_or(0));
+        let text = match asked().prints {
+            true => {
+                let end = lean::language::basic::PRINT_MESSAGE_END_POS.get();
+                let end = slean_lean::data::data::options::get(opts, end);
+                message_to_string_full(msg, end)
+            }
+            false => message_to_string(msg.data().clone()),
+        };
+        let text = text.as_str();
+        self.of_sorry |= severity == "warning"
+            && ["declaration uses `sorry`", "declaration uses 'sorry'"]
+                .iter()
+                .any(|says| text.contains(says));
+        match asked().prints {
+            true => self.prints.push_str(text),
+            false => self.says(severity, place, text),
+        }
+    }
+
+    fn says(&mut self, severity: &str, [line, column]: [usize; 2], text: &str) {
+        let its = json!({"severity": severity, "line": line, "column": column, "text": text});
+        self.messages.push(its);
+    }
+
+    /// An error of `s` at `at` that no message of Lean's says.
+    fn error(&mut self, s: &Snippet, at: [usize; 2], text: &str) {
+        self.errors = self.errors.add(&Nat::small(1));
+        match asked().prints {
+            _ if self.is_over => {}
+            true => self.prints(s, at, text),
+            false => self.says("error", at, text),
+        }
+    }
+
+    /// What's printed alone, as it says why the file isn't right.
+    fn prints(&mut self, s: &Snippet, [line, column]: [usize; 2], text: &str) {
+        let end = if text.ends_with('\n') { "" } else { "\n" };
+        let its = format!("{}:{line}:{column}: error: {text}{end}", s.name());
+        self.prints.push_str(&its);
+    }
+
+    /// The answer to a file that `lean` ends before its first command, or that nobody could check.
+    fn ends(self, s: &Snippet, elapsed_ms: f64) -> Json {
+        let its = json!({
+            "id": s.id,
+            "ok": false,
+            "errors": self.errors.to_u64(),
+            "sorry": false,
+            "messages": self.messages,
+            "elapsedMs": elapsed_ms,
+        });
+        with_prints(its, self.prints)
+    }
+}
+
+/// `answer` with what's printed of its file.
+fn with_prints(mut answer: Json, prints: String) -> Json {
+    if asked().prints {
+        answer["prints"] = prints.into();
+    }
+    answer
+}
+
+/// Where a file begins: line and column.
+const BEGIN: [usize; 2] = [1, 0];
 
 /// What `lean` says of an error.
 fn said_of(e: lean_types::init::system::io_error::Error) -> String {
@@ -906,39 +1256,44 @@ fn said_of(e: lean_types::init::system::io_error::Error) -> String {
     said.as_str().to_string()
 }
 
-/// The options `lean` runs a file with (`runFrontend`): trimmed command-line snapshots, and
-/// asynchronous elaboration of proofs.
-fn options() -> Options {
+/// The options `lean` runs a file with: those of its command line (`-D`), and trimmed command-line snapshots and
+/// asynchronous elaboration of proofs, as `runFrontend` has them. What it says of a wrong one.
+fn options() -> Result<Options, String> {
     use slean_lean::lean_globals::lean;
+    use slean_lean::meta_match::shell;
+    let mut opts = lean::data::options::EMPTY.get().clone();
+    for option in &asked().options {
+        opts = shell::set_config_option(opts, LString::new(option)).map_err(said_of)?;
+    }
+    shell::keeps_to_limits(&opts);
     let on = [
         lean::core_m::CMDLINE_SNAPSHOTS.get(),
         lean::core_m::R_ASYNC.get(),
     ];
-    on.into_iter()
-        .fold(lean::data::options::EMPTY.get().clone(), |opts, option| {
-            slean_lean::data::data::options::option_set_if_not_set(
-                lean::data::kv_map::INST_VALUE_BOOL.get().clone(),
-                opts,
-                option.clone(),
-                lean_types::Boxed::new(true),
-            )
-        })
+    Ok(on.into_iter().fold(opts, |opts, option| {
+        slean_lean::data::data::options::option_set_if_not_set(
+            lean::data::kv_map::INST_VALUE_BOOL.get().clone(),
+            opts,
+            option.clone(),
+            lean_types::Boxed::new(true),
+        )
+    }))
 }
 
 /// spec 033 FR11: what the header's import took, which the memory limit leaves out (a pack's modules
 /// are built in the worker's own memory, not mapped). In KiB.
 fn says_what_was_imported() -> u64 {
     let imported_kb = slean_base::imported::own() >> 10;
-    emit(&json!({"imported": imported_kb}));
+    let said = json!({"imported": imported_kb});
+    // (what the import wrote ends here: [`WorkerRun::of_import`])
+    let _ = std::io::stderr().write_all(report(&said).as_bytes());
+    emit(&said);
     imported_kb
 }
 
 /// The files checked at once, and the threads that all of them have: `--jobs`, else what the process has. (A worker's desks have so many from when its task manager begins, as `lean -j`'s.)
 fn threads() -> usize {
-    match THREADS.load(Ordering::Relaxed) {
-        0 => slean_base::concurrency::budget(),
-        jobs => jobs,
-    }
+    asked().jobs.unwrap_or_else(slean_base::concurrency::budget)
 }
 
 /// spec 010 FR77: the tasks of the bound session, or those of none, are a `lean`'s from now on. As many of them may have begun as the machine has processors, however few `threads` work here: one that
@@ -947,17 +1302,26 @@ fn has_a_leans_tasks() {
     slean_rt::task::keep_or_init_task_manager(threads() as u32, false);
 }
 
+/// The options of every file, or `None`: this worker has told its parent why they can't be, and checks nothing.
+fn options_or_refuses() -> Option<Options> {
+    let refuses = |why: String| emit(&json!({"refuses": why}));
+    options().map_err(refuses).ok()
+}
+
 /// The Lean `main` of a worker with one file: its header imported, the file elaborated on the pool.
 fn worker_main(s: &'static Snippet) -> Result<Obj, Obj> {
     has_a_leans_tasks();
     // (once `lean`'s own settings are made, which `run_lean_main` does)
     slean_os::leaves_nothing_when_it_crashes();
-    let work = Read::of(&s.code, None).map(|read| Work::of(&read, options()));
+    let Some(opts) = options_or_refuses() else {
+        return Ok(Obj::boxed(0));
+    };
+    let work = Read::of(s, None).map(|read| Work::of(&read, opts));
     says_what_was_imported();
     let act = lean_obj::closure::Closure::from_fn(1, move |_world| {
         match &work {
             Ok(work) => work.run(s),
-            Err(e) => emit(&json!({"result": failure(&s.id, e, 0.0)})),
+            Err(e) => emit(&json!({"result": failure(s, e, 0.0)})),
         }
         lean_obj::closure::est_out(Ok::<Obj, Obj>(Obj::boxed(0)))
     });
@@ -969,14 +1333,14 @@ fn worker_main(s: &'static Snippet) -> Result<Obj, Obj> {
 
 /// The worker of files that import the same, where the runtime has no sessions (Lean's own, which slean's tests link): it answers none.
 #[cfg(not(feature = "slean-runtime"))]
-fn run_together(_: Vec<Snippet>, _: Option<std::time::Duration>) -> Result<(), String> {
+fn run_together(_: Vec<Snippet>) -> Result<(), String> {
     Ok(())
 }
 
 /// spec 033 FR2: the worker of files that import the same. It imports that before it has sessions, then checks each file as one that begins with it ([`Together::check`]),
 /// as many at a time as it has threads. Where that import fails each file is told so; one that leaves what sessions can't share (spec 044 FR61) has this process answer none.
 #[cfg(feature = "slean-runtime")]
-fn run_together(files: Vec<Snippet>, timeout: Option<std::time::Duration>) -> Result<(), String> {
+fn run_together(files: Vec<Snippet>) -> Result<(), String> {
     slean_os::leaves_nothing_when_it_crashes();
     let mut made = None;
     let set_up = || {
@@ -986,8 +1350,9 @@ fn run_together(files: Vec<Snippet>, timeout: Option<std::time::Duration>) -> Re
         has_a_leans_tasks();
         made = Some(slean_rt::session::made_for_all(|| {
             // (the quick parser has read all of them alike, and may have passed over what's wrong with one)
-            let right = |s: &Snippet| Read::of(&s.code, None).ok().filter(|r| !r.is_wrong());
-            let work = Work::of(&files.iter().find_map(right)?, options());
+            let right = |s: &Snippet| Read::of(s, None).ok().filter(|r| !r.is_wrong());
+            let opts = options_or_refuses()?;
+            let work = Work::of(&files.iter().find_map(right)?, opts);
             if let Ok(env) = &work.env {
                 // (once for all of them)
                 let _ = know_imports(env.get(), work.opts.get());
@@ -1008,6 +1373,8 @@ fn run_together(files: Vec<Snippet>, timeout: Option<std::time::Duration>) -> Re
             return Ok(());
         }
     };
+    // (what it wrote may be in C's buffer still)
+    slean_rt::io::flush_std_streams();
     let imported_kb = says_what_was_imported();
     // (for those that leave: the memory that's there beside this import)
     let gate = Gate::new(files.len());
@@ -1016,7 +1383,6 @@ fn run_together(files: Vec<Snippet>, timeout: Option<std::time::Duration>) -> Re
     let together = Arc::new(Together {
         files,
         work,
-        timeout,
         gate,
         checked_now: AtomicUsize::new(0),
     });
@@ -1055,7 +1421,6 @@ fn as_just_imported(env: LeanEnvironment) -> LeanEnvironment {
 struct Together {
     files: Vec<Snippet>,
     work: Work,
-    timeout: Option<std::time::Duration>,
     /// Whether there's room for a process more, for a file that leaves.
     gate: Gate,
     /// How many of them are being checked.
@@ -1071,8 +1436,9 @@ impl Together {
         let s = &self.files[at];
         let session = Session::new();
         session.only_imports_run();
-        // (what it prints is no message of its commands', and it reads nothing)
-        lean_obj::set_streams(&session, [(); 3].map(|()| nobodys_stream()));
+        // (it reads nothing, and what it writes itself is no message of its commands': [`with_what_it_wrote`])
+        let streams = [(); 3].map(|()| buffer());
+        lean_obj::set_streams(&session, streams.each_ref().map(stream_of));
         let running = Running::begins(session.clone());
         let its = self.clone();
         let ended = crate::sessions::run_session(&session, move || {
@@ -1081,9 +1447,19 @@ impl Together {
             slean_lean::session::ElabSession::run(|| its.work.begun(&its.files[at]))
         });
         let is_late = running.late.load(Ordering::Acquire);
+        // (a thread of one that was stopped stays where it is, and may have a stream in its hands: nobody asks for that then)
+        let is_stopped = matches!(ended, Ok(Err(Ended::Stopped(_))));
+        let answers = |mut answer: Json| {
+            if asked().prints && !is_stopped {
+                let [_, out, beside] = &streams;
+                answer = with_what_it_wrote(answer, &[written_to(out), written_to(beside)]);
+                answer["is_beside_others"] = true.into();
+            }
+            Some(answer)
+        };
         let why = match ended {
-            Ok(_) if is_late => return Some(timeout_failure(&s.id, self.timeout)),
-            Ok(Ok(Some(r))) => return Some(r),
+            Ok(_) if is_late => return answers(timeout_failure(s)),
+            Ok(Ok(Some(r))) => return answers(r),
             Ok(Ok(None)) => "its header isn't the others'",
             Ok(Err(Ended::Left)) => session.left_for(),
             Ok(Err(_)) => "its session ended before it",
@@ -1093,18 +1469,34 @@ impl Together {
         // (This thread keeps the file's place and does nothing meanwhile: its process works there. It has as many threads as each of those that are checked now can have.)
         let _place = self.gate.enter("", 1);
         let now = self.checked_now.load(Ordering::Relaxed).max(1);
-        alone(s, (threads() / now).max(1), self.timeout, |_| {}).ok()
+        alone(s, (threads() / now).max(1), |_| {}).ok()
     }
 }
 
-/// A stream that has nothing to read, and keeps what's written to it for nobody.
+/// An empty buffer (`IO.Ref IO.FS.Stream.Buffer`), for a stream that has nothing to read and keeps what's written to it.
 #[cfg(feature = "slean-runtime")]
-fn nobodys_stream() -> Obj {
+fn buffer() -> Obj {
     use lean_types::init::system::io::BufferApi as _;
-    use slean_init::system::init::system::io::{mk_ref, of_buffer};
     let empty = slean_init::lean_globals::init::prelude::BYTE_ARRAY_EMPTY.get();
     let empty = lean_types::init::system::io::Buffer::mk(empty.clone(), Nat::small(0));
-    of_buffer(mk_ref(empty.into_obj())).into_obj()
+    slean_init::system::init::system::io::mk_ref(empty.into_obj())
+}
+
+#[cfg(feature = "slean-runtime")]
+fn stream_of(buffer: &Obj) -> Obj {
+    slean_init::system::init::system::io::of_buffer(buffer.clone()).into_obj()
+}
+
+/// What was written to the stream of `buffer` so far.
+#[cfg(feature = "slean-runtime")]
+fn written_to(buffer: &Obj) -> Vec<u8> {
+    use lean_types::init::system::io::BufferApi as _;
+    use lean_types::init::system::{io::Buffer, st::Ref};
+    let its = Ref::<Obj, Buffer>::cast_ref(buffer);
+    let its = lean_types::externs::init::system::st::r_ref_get_(its);
+    lean_obj::LByteArray::cast_ref(its.data().as_obj())
+        .as_slice()
+        .to_vec()
 }
 
 /// `Task.Priority.max`: the file runs on one of the pool's threads.
@@ -1115,8 +1507,28 @@ struct Work {
     imports: Shared<lean_obj::LArray<lean_types::lean::setup::Import>>,
     is_module: bool,
     /// The environment, or why there's none.
-    env: Result<Shared<LeanEnvironment>, String>,
+    env: Result<Shared<LeanEnvironment>, NotBegun>,
     opts: Shared<Options>,
+}
+
+/// Why no command of a file is looked at, and whether `lean` says so where the header begins, or else at the beginning of the file.
+struct NotBegun {
+    why: String,
+    at_the_header: bool,
+}
+
+/// The module `_stdin`: what `lean` takes a file for that has no module's name.
+fn nameless() -> Name {
+    Name::str(Name::anonymous(), LString::new("_stdin"))
+}
+
+/// `env`, an import, as the module `module` begins with it.
+fn named(env: LeanEnvironment, module: Name) -> LeanEnvironment {
+    use slean_lean::env::environment::{main_module, set_main_module};
+    match main_module(&env) == module {
+        true => env,
+        false => set_main_module(env, module),
+    }
 }
 
 impl Work {
@@ -1124,15 +1536,17 @@ impl Work {
         use slean_lean::elab::import::{header_is_module, header_to_imports, process_header_core};
         let imports = header_to_imports(read.header.clone(), true);
         let is_module = header_is_module(&read.header);
-        let work = |env| Work {
+        let work = |env: Result<LeanEnvironment, NotBegun>, opts| Work {
             imports: Shared::new(imports.clone()),
             is_module,
-            env,
-            opts: Shared::new(opts.clone()),
+            env: env.map(Shared::new),
+            opts: Shared::new(opts),
         };
+        let not_begun = |why, at_the_header| NotBegun { why, at_the_header };
         if read.is_wrong() {
             // (`lean` ends before it imports anything, and an import can run code)
-            return work(Err("its header can't be read".into()));
+            let why = "its header can't be read".to_string();
+            return work(Err(not_begun(why, true)), opts);
         }
         let imported = process_header_core(
             slean_lean::elab::import::header_start_pos(&read.header),
@@ -1144,23 +1558,33 @@ impl Work {
             1024,
             lean_obj::LArray::from_vec(vec![]),
             true,
-            // (`lean`'s for a file of which it can't tell a module's name)
-            Name::str(Name::anonymous(), LString::new("_stdin")),
+            // (each file gets its own: `named`)
+            nameless(),
             LOption::none(),
             Obj::boxed(0),
             LOption::none(),
             LOption::none(),
             slean_lean::env::fs_view::Whose::Sleans,
         );
-        let env = imported.map_err(said_of).and_then(|r| {
+        let imported = imported.map_err(said_of).and_then(|r| {
             // (what's said of a module that's deprecated goes by each file's header: `said_of_imports`)
-            let is_error = |m: &Json| m["severity"] == "error";
-            match messages_of(r.snd()).into_iter().find(is_error) {
-                Some(e) => Err(e["text"].as_str().unwrap_or_default().to_string()),
-                None => Ok(Shared::new(r.fst().clone())),
-            }
+            use lean_types::lean::message::{BaseMessageApi as _, MessageSeverity};
+            use slean_lean::data::vocab::{message, message_format};
+            let said = message::to_array(r.snd());
+            let error = said.iter().find(|m| m.severity() == MessageSeverity::Error);
+            let text = |m: &Message| message_format::message_to_string(m.data().clone());
+            error.map_or(Ok(r.fst().clone()), |m| Err(text(m).as_str().to_string()))
         });
-        work(env)
+        let env = match imported {
+            Ok(env) => env,
+            Err(why) => return work(Err(not_begun(why, true)), opts),
+        };
+        // (`lean` looks at its options again once the import's are there)
+        let again = slean_lean::elab::language::lean::main::reparse_options_in;
+        match again(Some(&env), opts.clone()) {
+            Ok(opts) => work(Ok(env), opts),
+            Err(e) => work(Err(not_begun(said_of(e), false)), opts),
+        }
     }
 
     /// The answer to a file that begins with this import in the bound session; `None` where it imports something else.
@@ -1168,12 +1592,13 @@ impl Work {
     fn begun(&self, s: &Snippet) -> Option<Json> {
         let started = Instant::now();
         let env = self.env.as_ref().ok().map(|env| env.get());
-        let read = match Read::of(&s.code, env) {
+        let read = match Read::of(s, env) {
             Ok(read) => read,
-            Err(e) => return Some(failure(&s.id, &e, ms(started))),
+            Err(e) => return Some(failure(s, &e, ms(started))),
         };
-        let begins = |env: &LeanEnvironment| {
-            slean_lean::elab::import::noted(as_just_imported(env.clone()), self.opts.get())
+        let begins = |env: &LeanEnvironment, module| {
+            let env = named(as_just_imported(env.clone()), module);
+            slean_lean::elab::import::noted(env, self.opts.get())
         };
         self.answer(s, &read, started, begins)
     }
@@ -1184,12 +1609,13 @@ impl Work {
         s: &Snippet,
         read: &Read,
         started: Instant,
-        begins: impl FnOnce(&LeanEnvironment) -> LeanEnvironment,
+        begins: impl FnOnce(&LeanEnvironment, Name) -> LeanEnvironment,
     ) -> Option<Json> {
         use slean_lean::elab::import::{header_is_module, header_to_imports, same_imports};
-        let ends_with = |said| Some(ended_with(&s.id, said, started));
+        let mut said = Said::nothing();
         if read.is_wrong() {
-            return ends_with(messages_of(&read.said));
+            said.log(&read.said, self.opts.get());
+            return Some(said.ends(s, ms(started)));
         }
         let imports = header_to_imports(read.header.clone(), true);
         let is_its = same_imports(self.imports.get(), &imports);
@@ -1197,8 +1623,19 @@ impl Work {
             return None;
         }
         match &self.env {
-            Err(e) => ends_with(vec![read.not_imported(e)]),
-            Ok(env) => Some(self.check(s, read, begins(env.get()), started)),
+            Err(e) => {
+                let at = if e.at_the_header {
+                    read.begins()
+                } else {
+                    BEGIN
+                };
+                said.error(s, at, &e.why);
+                Some(said.ends(s, ms(started)))
+            }
+            Ok(env) => {
+                let env = begins(env.get(), s.module());
+                Some(self.check(s, read, env, said, started))
+            }
         }
     }
 
@@ -1218,30 +1655,26 @@ impl Work {
                 let _batch = slean_lean::elab::info_tree::batch::enter_batch();
                 slean_lean::session::ElabSession::run(|| {
                     let env = self.env.as_ref().ok().map(|env| env.get());
-                    let answer = Read::of(&s.code, env)
-                        .map(|read| self.answer(s, &read, started, LeanEnvironment::clone));
-                    let other = || failure(&s.id, "its header is another each time", ms(started));
+                    let begins = |env: &LeanEnvironment, module| named(env.clone(), module);
+                    let answer =
+                        Read::of(s, env).map(|read| self.answer(s, &read, started, begins));
+                    let other = || failure(s, "its header is another each time", ms(started));
                     match answer {
                         Ok(answer) => answer.unwrap_or_else(other),
-                        Err(e) => failure(&s.id, &e, ms(started)),
+                        Err(e) => failure(s, &e, ms(started)),
                     }
                 })
             })
-            .unwrap_or_else(|_| failure(&s.id, "internal error (panic)", 0.0));
+            .unwrap_or_else(|_| failure(s, "internal error (panic)", 0.0));
         let r = if running.late.load(Ordering::Acquire) {
-            let timeout =
-                std::time::Duration::from_millis(WORKER_TIMEOUT_MS.load(Ordering::Relaxed));
-            emit(&json!({"result": timeout_failure(&s.id, Some(timeout))}));
+            emit(&json!({"result": timeout_failure(s)}));
             is_over();
             // Its tasks, interrupted with it, may go on: the worker ends without them.
             slean_rt::ending::process_exit(0);
         } else if let Some(code) = session.exit_code() {
             // spec 033 FR6: a file that ends its process (`IO.Process.exit` in `#eval`) fails as a crash.
-            failure(
-                &s.id,
-                &format!("the checker crashed on this file (exit status: {code})"),
-                ms(started),
-            )
+            let text = format!("the checker crashed on this file (exit status: {code})");
+            failure(s, &text, ms(started))
         } else {
             r
         };
@@ -1250,18 +1683,30 @@ impl Work {
     }
 
     /// One file's commands, behind its header, elaborated on `env`, the import (`Lean.Elab.IO.processCommands`).
-    fn check(&self, s: &Snippet, read: &Read, env: LeanEnvironment, started: Instant) -> Json {
+    fn check(
+        &self,
+        s: &Snippet,
+        read: &Read,
+        env: LeanEnvironment,
+        mut said: Said,
+        started: Instant,
+    ) -> Json {
         use lean_types::lean::elab::command::StateApi as _;
         use lean_types::lean::elab::frontend::StateApi as _;
         let opts = self.opts.get();
+        let module = slean_lean::env::environment::main_module(&env);
+        let of_imports = read.said_of_imports(&env, opts, module);
+        said.log(&of_imports, opts);
+        if slean_lean::data::vocab::message::has_errors(&of_imports) {
+            return said.ends(s, ms(started));
+        }
         // spec 014 FR103: the text is at work until the answer is there, whose axioms go by what it asks for: each constant that
         // nobody checked is one. (With `--kernel-replay` the kernel checks them all.)
         let text = AtWork::file(|| asks_for_unchecked(&s.code, opts));
-        let replay = KERNEL_REPLAY.load(Ordering::Relaxed);
+        let replay = asked().kernel_replay;
         let asks = text.as_ref().is_some_and(AtWork::asks);
         // spec 033 FR12: what the file declares, also what its last environment lacks
         let claims = slean_lean::env::claims::Recording::of_all();
-        let said = read.said_of_imports(&env, opts);
         let state = slean_lean::elab::command::mk_state(env.clone(), no_messages(), opts.clone());
         let r = slean_lean::elab::frontend::io_process_commands(
             read.input.clone(),
@@ -1270,21 +1715,17 @@ impl Work {
         );
         let ended = match r {
             Ok(ended) => ended.command_state().clone(),
-            Err(e) => return failure(&s.id, &said_of(e), ms(started)),
+            Err(e) => return failure(s, &said_of(e), ms(started)),
         };
         let env_after = ended.env().clone();
-        let mut messages = messages_of(&said);
-        messages.extend(messages_of(ended.messages()));
+        said.log(ended.messages(), opts);
         // spec 014 FR99, FR103, FR105: what `lean` asks at the end of a run, and that it's the batch's import still which the file's
         // declarations are judged over
         use slean_lean::env::module_data::{check_declared, check_goes_on};
         let end = check_goes_on(&env_after, &env)
             .and_then(|()| check_declared(&env_after, Some(&env), asks));
         if let Err(e) = end {
-            messages.push(json!({
-                "severity": "error", "line": 1, "column": 0,
-                "text": said_of(e),
-            }));
+            said.error(s, BEGIN, &said_of(e));
         }
         let _text = text.filter(|_| !replay);
         // `--kernel-replay`: what the file declared checked again by the kernel, from the imported
@@ -1292,19 +1733,8 @@ impl Work {
         // or metaprograms added it (`debug.skipKernelTC`, `addDecl` from `run_cmd`).
         let judged = slean_lean::env::claims::judge(&env, &env_after, &claims.finish(), replay);
         if let Some(e) = judged.kernel {
-            messages.push(json!({
-                "severity": "error", "line": 1, "column": 0,
-                "text": format!("kernel replay: {e}"),
-            }));
+            said.error(s, BEGIN, &format!("kernel replay: {e}"));
         }
-        let errors = messages.iter().filter(|m| m["severity"] == "error").count();
-        let errors = errors + unsaid_errors(ended.messages());
-        let warned_sorry = messages.iter().any(|m| {
-            m["severity"] == "warning"
-                && m["text"].as_str().is_some_and(|t| {
-                    t.contains("declaration uses `sorry`") || t.contains("declaration uses 'sorry'")
-                })
-        });
         let (axioms, uses_sorry_ax) = (judged.axioms, judged.sorry);
         let mut declarations: Vec<String> = judged
             .declarations
@@ -1319,37 +1749,35 @@ impl Work {
         // A declaration resting on `sorryAx` without the warning, in a file without errors: its
         // messages were dropped (`#guard_msgs (drop all) in` around a failed proof, which the
         // elaborator added with `sorry`), so `lean` reports nothing (spec 033 FR10).
-        let hidden_sorry = errors == 0 && !warned_sorry && uses_sorry_ax;
+        let hidden_sorry = said.errors.is_zero() && !said.of_sorry && uses_sorry_ax;
         if hidden_sorry {
-            messages.push(json!({
-                "severity": "error", "line": 1, "column": 0,
-                "text": "a declaration depends on `sorryAx`, through a declaration whose error or `sorry` warning no message reports",
-            }));
+            said.error(s, BEGIN, "a declaration depends on `sorryAx`, through a declaration whose error or `sorry` warning no message reports");
         }
-        let errors = errors + usize::from(hidden_sorry);
-        let sorry = warned_sorry || hidden_sorry;
-        json!({
+        let sorry = said.of_sorry || hidden_sorry;
+        let too_many = asked().forbid_axioms && !axioms.is_empty();
+        if too_many {
+            let names = axioms.join("`, `");
+            said.prints(s, BEGIN, &format!("what it declares depends on `{names}`"));
+        }
+        let its = json!({
             "id": s.id,
-            "ok": errors == 0 && !sorry && (!FORBID_AXIOMS.load(Ordering::Relaxed) || axioms.is_empty()),
-            "errors": errors,
+            "ok": said.errors.is_zero() && !sorry && !too_many,
+            "errors": said.errors.to_u64(),
             "sorry": sorry,
             "declarations": declarations,
             "axioms": axioms,
-            "messages": messages,
+            "messages": said.messages,
             "elapsedMs": ms(started),
-        })
+        });
+        with_prints(its, said.prints)
     }
 }
 
-fn failure(id: &Json, error: &str, elapsed_ms: f64) -> Json {
-    json!({
-        "id": id,
-        "ok": false,
-        "errors": 1,
-        "sorry": false,
-        "messages": [{"severity": "error", "line": 1, "column": 0, "text": error}],
-        "elapsedMs": elapsed_ms,
-    })
+/// The answer to a file that nobody could check to its end.
+fn failure(s: &Snippet, error: &str, elapsed_ms: f64) -> Json {
+    let mut said = Said::nothing();
+    said.error(s, BEGIN, error);
+    said.ends(s, elapsed_ms)
 }
 
 fn ms(started: Instant) -> f64 {
@@ -1358,58 +1786,6 @@ fn ms(started: Instant) -> f64 {
 
 fn no_messages() -> MessageLog {
     slean_lean::lean_globals::lean::message::EMPTY.get().clone()
-}
-
-/// The answer to a file that `lean` ends before its first command.
-fn ended_with(id: &Json, messages: Vec<Json>, started: Instant) -> Json {
-    let errors = messages.iter().filter(|m| m["severity"] == "error").count();
-    json!({
-        "id": id,
-        "ok": false,
-        "errors": errors,
-        "sorry": false,
-        "messages": messages,
-        "elapsedMs": ms(started),
-    })
-}
-
-fn message(severity: &str, at: &lean_types::lean::data::position::Position, text: &str) -> Json {
-    use lean_types::lean::data::position::PositionApi as _;
-    json!({
-        "severity": severity,
-        "line": at.line().to_small().unwrap_or(0),
-        "column": at.column().to_small().unwrap_or(0),
-        "text": text,
-    })
-}
-
-/// How many errors `log` has that `lean` doesn't print (`isSilent`). It ends with 1 for them all the same.
-fn unsaid_errors(log: &MessageLog) -> usize {
-    use lean_types::lean::message::{BaseMessageApi as _, MessageSeverity};
-    let all = slean_lean::data::vocab::message::to_array(log);
-    let unsaid = all.iter().filter(|m| m.is_silent());
-    unsaid
-        .filter(|m| m.severity() == MessageSeverity::Error)
-        .count()
-}
-
-/// What `lean` prints of a message log, as JSON.
-fn messages_of(log: &MessageLog) -> Vec<Json> {
-    use lean_types::lean::message::{BaseMessageApi as _, MessageSeverity};
-    slean_lean::data::vocab::message::to_array(log)
-        .iter()
-        .filter(|msg| !msg.is_silent())
-        .map(|msg| {
-            let severity = match msg.severity() {
-                MessageSeverity::Error => "error",
-                MessageSeverity::Warning => "warning",
-                _ => "information",
-            };
-            let text =
-                slean_lean::data::vocab::message_format::message_to_string(msg.data().clone());
-            message(severity, msg.pos(), text.as_str())
-        })
-        .collect()
 }
 
 #[cfg(test)]

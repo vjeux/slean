@@ -23,7 +23,7 @@ use lean_types::lean::language::basic::{
     SnapshotTreeTransform, SnapshotTreeTransformApi, ToSnapshotTree, TransformedSnap,
     TransformedSnapApi,
 };
-use lean_types::lean::message::{BaseMessage, MessageLog, MessageSeverity};
+use lean_types::lean::message::{BaseMessage, MessageData, MessageLog, MessageSeverity};
 use lean_types::lean::parser::types::InputContext;
 use lean_types::lean::syntax::Range;
 use lean_types::lean::util::trace::TraceState;
@@ -269,10 +269,53 @@ pub fn report_messages_println(s: Obj) -> Obj {
     Closure::cast_ref(stdout.put_str()).apply2(s.into_obj(), Obj::boxed(0))
 }
 
-/// `reportMessages msgLog opts json severityOverrides numErrors` (private in Lean): prints the
-/// log's unreported messages (as JSON lines when `json`), with their kinds' severity overrides,
-/// and returns the new error count; at more than `maxErrors` errors, the message says so and the
-/// process exits.
+/// What `reportMessages` says of `log`, `each` message by itself, where there have been `num_errors` errors before it: none that's silent, and each as severe as its kind's override has it. How many
+/// errors there are now, and whether that's more than `maxErrors`: then the last message says so, and nothing comes behind it.
+pub fn to_report(
+    log: &MessageLog,
+    opts: &Options,
+    severity_overrides: &Obj,
+    num_errors: Nat,
+    each: &mut dyn FnMut(BaseMessage<MessageData>) -> Result<(), IoError>,
+) -> Result<(Nat, bool), IoError> {
+    let max_errors = crate::lean_globals::lean::language::basic::MAX_ERRORS.get();
+    let max_errors = crate::data::data::options::get(opts, max_errors);
+    let mut num_errors = num_errors;
+    for msg in crate::data::data::persistent_array::to_array(log.unreported()).iter() {
+        let is_silent = msg.is_silent();
+        let kind = crate::data::vocab::message::kind(msg.data());
+        let mut msg = match name_map_find_q::<Boxed<u8>>(severity_overrides, &kind).get() {
+            Some(severity) => msg
+                .clone()
+                .with_severity(MessageSeverity::from_repr(severity.view())),
+            None => msg.clone(),
+        };
+        if msg.severity() == MessageSeverity::Error {
+            num_errors = num_errors.add(&Nat::small(1));
+        }
+        let max_errors_reached = !max_errors.is_zero() && num_errors > max_errors;
+        if max_errors_reached {
+            let text = format!(
+                "maximum number of errors ({max_errors}; from option `maxErrors`) reached, exiting"
+            );
+            msg = msg
+                .with_data(crate::data::vocab::message::of_format(Format::text(
+                    LString::new(&text),
+                )))
+                .with_severity(MessageSeverity::Error);
+        }
+        if !is_silent {
+            each(msg)?;
+        }
+        if max_errors_reached {
+            return Ok((num_errors, true));
+        }
+    }
+    Ok((num_errors, false))
+}
+
+/// `reportMessages msgLog opts json severityOverrides numErrors` (private in Lean): prints what [`to_report`] says (as JSON lines when `json`), and returns the new error count; the process exits
+/// where there are too many.
 #[lean_obj::lean_export(
     "_private.Lean.Language.Basic.0.Lean.Language.reportMessages",
     io,
@@ -287,46 +330,19 @@ pub fn report_messages(
 ) -> Result<Nat, IoError> {
     let end_pos_opt = crate::lean_globals::lean::language::basic::PRINT_MESSAGE_END_POS.get();
     let include_end_pos = crate::data::data::options::get(opts, end_pos_opt);
-    let max_errors_opt = crate::lean_globals::lean::language::basic::MAX_ERRORS.get();
-    let mut num_errors = num_errors;
-    for msg in crate::data::data::persistent_array::to_array(msg_log.unreported()).iter() {
-        let is_silent = msg.is_silent();
-        let kind = crate::data::vocab::message::kind(msg.data());
-        let mut msg = match name_map_find_q::<Boxed<u8>>(severity_overrides, &kind).get() {
-            Some(severity) => msg
-                .clone()
-                .with_severity(MessageSeverity::from_repr(severity.view())),
-            None => msg.clone(),
-        };
-        if msg.severity() == MessageSeverity::Error {
-            num_errors = num_errors.add(&Nat::small(1));
+    let mut says = |msg: BaseMessage<MessageData>| {
+        if json {
+            let j = crate::data::vocab::message_inline::to_json::message_to_json(msg);
+            let line = crate::data::data::json::compress(j);
+            return crate::elab::parse_imports_fast::println(line).map(drop);
         }
-        let max_errors = crate::data::data::options::get(opts, max_errors_opt);
-        let max_errors_reached = !max_errors.is_zero() && num_errors > max_errors;
-        if max_errors_reached {
-            let text = format!(
-                "maximum number of errors ({max_errors}; from option `maxErrors`) reached, exiting"
-            );
-            msg = msg
-                .with_data(crate::data::vocab::message::of_format(Format::text(
-                    LString::new(&text),
-                )))
-                .with_severity(MessageSeverity::Error);
-        }
-        if !is_silent {
-            if json {
-                let j = crate::data::vocab::message_inline::to_json::message_to_json(msg);
-                crate::elab::parse_imports_fast::println(crate::data::data::json::compress(j))?;
-            } else {
-                print(crate::data::vocab::message_format::message_to_string_full(
-                    msg,
-                    include_end_pos,
-                ))?;
-            }
-        }
-        if max_errors_reached {
-            lean_types::externs::init::system::io::exit::<Obj>(1)?;
-        }
+        let text = crate::data::vocab::message_format::message_to_string_full(msg, include_end_pos);
+        print(text).map(drop)
+    };
+    let (num_errors, too_many) =
+        to_report(&msg_log, opts, severity_overrides, num_errors, &mut says)?;
+    if too_many {
+        lean_types::externs::init::system::io::exit::<Obj>(1)?;
     }
     Ok(num_errors)
 }

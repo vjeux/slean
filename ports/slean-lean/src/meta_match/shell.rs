@@ -796,6 +796,36 @@ pub fn return_at_the_end() {
     RETURNS.store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
+/// Has the process keep to what `opts` say of its memory and of how much a task may allocate (`max_memory`, `timeout`). `false` where the run begins again in a process of its own (not in Lean's:
+/// spec 044 FR48).
+pub fn keeps_to_limits(opts: &Options) -> bool {
+    let max_memory = opts_api::get(opts, sh::MAX_MEMORY.get());
+    if max_memory != Nat::small(0) {
+        sh::set_max_memory(nat_to_usize(&max_memory).wrapping_shl(20));
+        if slean_rt::session::over() {
+            return false;
+        }
+    }
+    let timeout = opts_api::get(opts, sh::TIMEOUT.get());
+    if timeout != Nat::small(0) {
+        sh::set_max_heartbeat(nat_to_usize(&timeout).wrapping_mul(1000));
+    }
+    true
+}
+
+/// A file's text without its `#lang` line, or the language that it says it's in, where that isn't Lean's ("quick and dirty `#lang` support").
+pub fn in_lean(text: &str) -> Result<&str, &str> {
+    let Some(rest) = text.strip_prefix("#lang") else {
+        return Ok(text);
+    };
+    let end_line_pos = rest.find('\n').unwrap_or(rest.len());
+    match slean_base::chars::trim_ascii(&rest[..end_line_pos]) {
+        // Remove up to `\n`
+        "lean4" => Ok(&rest[end_line_pos..]),
+        other => Err(other),
+    }
+}
+
 /// `shellMain args opts` (`lean_shell_main`): `lean`'s main after option processing.
 #[lean_obj::lean_export(
     "_private.Lean.Shell.0.Lean.shellMain",
@@ -822,17 +852,8 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
         println(lib.to_string().clone())?;
         return Ok(0);
     }
-    let max_memory = opts_api::get(opts.lean_opts(), sh::MAX_MEMORY.get());
-    if max_memory != Nat::small(0) {
-        sh::set_max_memory(nat_to_usize(&max_memory).wrapping_shl(20));
-        if slean_rt::session::over() {
-            // (not in Lean's: the run begins again in a process of its own, spec 044 FR48)
-            return Ok(1);
-        }
-    }
-    let timeout = opts_api::get(opts.lean_opts(), sh::TIMEOUT.get());
-    if timeout != Nat::small(0) {
-        sh::set_max_heartbeat(nat_to_usize(&timeout).wrapping_mul(1000));
+    if !keeps_to_limits(opts.lean_opts()) {
+        return Ok(1);
     }
     match opts.component() {
         ShellComponent::Frontend => {}
@@ -895,19 +916,13 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
         crate::elab::import::print_import_srcs(contents, some(file_name))?;
         return Ok(0);
     }
-    // Quick and dirty `#lang` support
-    let contents = match contents.as_str().strip_prefix("#lang") {
-        Some(rest) => {
-            let end_line_pos = rest.find('\n').unwrap_or(rest.len());
-            let lang_id = slean_base::chars::trim_ascii(&rest[..end_line_pos]);
-            if lang_id != "lean4" {
-                eprintln(LString::new(&format!("unknown language '{lang_id}'\n")))?;
-                return Ok(1);
-            }
-            // Remove up to `\n`
-            LString::new(&rest[end_line_pos..])
+    let contents = match in_lean(contents.as_str()) {
+        Ok(text) if text.len() == contents.as_str().len() => contents,
+        Ok(text) => LString::new(text),
+        Err(lang_id) => {
+            eprintln(LString::new(&format!("unknown language '{lang_id}'\n")))?;
+            return Ok(1);
         }
-        None => contents,
     };
     let setup_q = match opts.setup_file_name_q().get() {
         Some(p) => {

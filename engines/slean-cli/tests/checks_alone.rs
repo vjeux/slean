@@ -72,6 +72,7 @@ fn answers_and_processes(
 
 fn answers_of(mut check: Command, files: &[(String, String)]) -> (Vec<Value>, usize) {
     let mut child = check
+        .arg("-")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -417,6 +418,319 @@ fn says_what_lean_says(name: &str, toolchain: &Path, files: &[(String, String)],
     }
 }
 
+/// What `program` prints and its exit code, in `dir`: standard output, and what it says elsewhere.
+fn printed(program: Command, dir: &Path) -> (String, String, Option<i32>) {
+    let mut program = program;
+    let out = program.current_dir(dir).output().unwrap();
+    let [said, elsewhere] =
+        [out.stdout, out.stderr].map(|s| String::from_utf8_lossy(&s).into_owned());
+    (said, elsewhere, out.status.code())
+}
+
+/// spec 033 FR1, FR13: for files and directories on its command line `slean check` prints what official Lean prints of each, one behind the other, whatever they are called by and whatever options
+/// it's given: with each one's name and module, `maxErrors`, and what `lean` says of a file that isn't there, a language that isn't Lean's and an option that nobody knows. Its exit code is 1 where one
+/// of them isn't right.
+#[test]
+fn files_print_what_lean_prints() {
+    let Some(toolchain) = slean_test_env::slean_toolchain() else {
+        return;
+    };
+    let stock = slean_test_env::stock_toolchain().unwrap();
+    let dir = Dir::new("files");
+    let named = "import Lean\nprivate def hid := 1\n#check hid\ninstance : Inhabited (Nat → Nat) := ⟨id⟩\n\
+                 #eval show Lean.MetaM _ from return (← Lean.getMainModule, ← Lean.getFileName)\n\
+                 theorem right : 1 = 1 := rfl\n";
+    let wrong = "theorem a : 1 = 2 := rfl\ntheorem b : 1 = 1 := sorry\n#eval IO.println \"out\"\n#eval IO.eprintln \"err\"\n\
+                 #print axioms b\nset_option pp.all true in #check 1 + 1\n";
+    let many: String = (0..120)
+        .map(|i| format!("theorem w{i} : 1 = 2 := rfl\n"))
+        .collect();
+    for (name, text) in [
+        ("Right.lean", named),
+        ("sub/Deep/Named.lean", named),
+        ("sub/Wrong.lean", wrong),
+        ("sub/Many.lean", &many),
+        // (a name that Windows keeps for itself is refused, and Windows can't make such a file)
+        #[cfg(unix)]
+        ("sub/con.lean", "theorem a : 1 = 1 := rfl\n"),
+        ("sub/Lang.lean", "#lang lean4\ntheorem a : 1 = 2 := rfl\n"),
+        (
+            "sub/crlf.lean",
+            "import Lean\r\n\r\ntheorem a : 1 = 2 := rfl\r\n",
+        ),
+        ("sub/Import.lean", "\n\nimport Nope\n"),
+        ("sub/Header.lean", "import Lean import\n"),
+        ("sub/Empty.lean", ""),
+    ] {
+        let path = dir.0.join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    std::fs::write(dir.0.join("sub/Bytes.lean"), b"#eval \"\xED\xA0\x80\"\n").unwrap();
+    // (none of these is one of the directory's: `lean`'s own files, other names, what begins with a dot, a link that leads back)
+    for name in [
+        "sub/.lake/packages/p/P.lean",
+        "sub/.hidden.lean",
+        "sub/notes.txt",
+        "sub/A.lean.txt",
+    ] {
+        std::fs::create_dir_all(dir.0.join(name).parent().unwrap()).unwrap();
+        std::fs::write(dir.0.join(name), "theorem a : 1 = 2 := rfl\n").unwrap();
+    }
+    #[cfg(unix)]
+    std::os::unix::fs::symlink("..", dir.0.join("sub/Deep/back")).unwrap();
+    let all = [
+        "sub/Bytes.lean",
+        "sub/Deep/Named.lean",
+        "sub/Empty.lean",
+        "sub/Header.lean",
+        "sub/Import.lean",
+        "sub/Lang.lean",
+        "sub/Many.lean",
+        "sub/Wrong.lean",
+        #[cfg(unix)]
+        "sub/con.lean",
+        "sub/crlf.lean",
+    ]
+    .map(|name| name.replace('/', std::path::MAIN_SEPARATOR_STR));
+    let of_lean = |program: &Path, args: &[&str]| {
+        let mut lean = slean_tool(program, "lean");
+        lean.args(args);
+        lean
+    };
+    // (where each toolchain looks for a module is its own)
+    let without_paths = |said: &str| -> String {
+        let is_path = |l: &str| l.starts_with('/') || l.as_bytes().get(1) == Some(&b':');
+        let lines = said.lines().filter(|l| !is_path(l));
+        lines.map(|l| format!("{l}\n")).collect()
+    };
+    let says_as_lean = |options: &[&str], asked: &[&str], files: &[&str]| {
+        let mut together = (String::new(), 0);
+        for file in files {
+            let (said, _, code) = printed(of_lean(&stock, &[options, &[*file]].concat()), &dir.0);
+            together.0.push_str(&without_paths(&said));
+            // (a `sorry` is no error to `lean`)
+            together.1 |= i32::from(code != Some(0) || said.contains("declaration uses `sorry`"));
+        }
+        let mut check = slean_tool(&toolchain, "slean");
+        check.arg("check").args(options).args(asked);
+        let (said, elsewhere, code) = printed(check, &dir.0);
+        let its = (without_paths(&said), code.unwrap());
+        assert_eq!(its, together, "{options:?} {asked:?}: {elsewhere}");
+        let right = format!("{} files, ", files.len());
+        assert!(elsewhere.contains(&right), "{elsewhere}");
+    };
+    let all: Vec<&str> = all.iter().map(String::as_str).collect();
+    says_as_lean(&[], &["Right.lean"], &["Right.lean"]);
+    says_as_lean(&[], &["sub"], &all);
+    let here = dir.0.join("Right.lean");
+    let here = here.to_str().unwrap();
+    let named = [here, "./Right.lean", "sub/Deep/../Wrong.lean", "Right.lean"];
+    says_as_lean(&["-j", "3"][..0], &named, &named);
+    for options in [
+        &["-DmaxErrors=3"][..],
+        &["-D", "maxErrors=0", "-Dpp.all=true"],
+        &["-DprintMessageEndPos=true", "-DmaxRecDepth=50"],
+        &["-Dweak.no.such=true", "-DwarningAsError=true"],
+        &["-DElab.async=false", "-DautoImplicit=true"],
+    ] {
+        says_as_lean(options, &["sub"], &all);
+        says_as_lean(options, &["Right.lean"], &["Right.lean"]);
+    }
+
+    // (what `lean` says beside its output, with no file's name in it, is said of the file here)
+    let of_check = |args: &[&str]| {
+        let mut check = slean_tool(&toolchain, "slean");
+        check.arg("check").args(args);
+        printed(check, &dir.0)
+    };
+    let of_stock = |args: &[&str]| printed(of_lean(&stock, args), &dir.0);
+    let first = |said: &str| said.lines().next().unwrap_or_default().to_string();
+    for args in [&["Nope.lean"][..], &["-Dno.such=1", "Right.lean"]] {
+        let (said, _, code) = of_check(args);
+        let (theirs, beside, theirs_ended) = of_stock(args);
+        let what = first(&[beside, theirs].concat());
+        let what = what.rsplit("error: ").next().unwrap();
+        let says = format!("{}:1:0: error: {what}", args.last().unwrap());
+        assert_eq!((first(&said), code), (says, theirs_ended), "{args:?}");
+    }
+    std::fs::write(dir.0.join("Other.lean"), "#lang lean3\n").unwrap();
+    let (said, _, code) = of_check(&["Other.lean"]);
+    let (_, theirs, theirs_ended) = of_stock(&["Other.lean"]);
+    assert_eq!(said, format!("Other.lean:1:0: error: {}\n", first(&theirs)));
+    assert_eq!(code, theirs_ended);
+
+    // the same as JSON, and beside a proof that isn't one by what `lean` alone goes by
+    let (said, _, code) = of_check(&["--json", "Right.lean", "sub/Wrong.lean"]);
+    let answers: Vec<Value> = said
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
+    let ids: Vec<_> = answers.iter().map(|a| (a["id"].clone(), ok(a))).collect();
+    assert_eq!(
+        ids,
+        [
+            (json!("Right.lean"), true),
+            (json!("sub/Wrong.lean"), false)
+        ]
+    );
+    assert_eq!(code, Some(1));
+    std::fs::write(
+        dir.0.join("Axiom.lean"),
+        "axiom a : 1 = 2\ntheorem b : 1 = 2 := a\n",
+    )
+    .unwrap();
+    assert_eq!(of_check(&["Axiom.lean"]).2, Some(0));
+    let (said, _, code) = of_check(&["--strict", "Axiom.lean", "--out", "said.txt"]);
+    assert_eq!((said.as_str(), code), ("", Some(1)));
+    let said = std::fs::read_to_string(dir.0.join("said.txt")).unwrap();
+    assert_eq!(
+        said,
+        "Axiom.lean:1:0: error: what it declares depends on `a`\n"
+    );
+}
+
+/// spec 033 FR13: what a file's code writes itself, past Lean's messages, comes out where it does with `lean`, whether the file has a process of its own or shares one: what its import wrote at its
+/// start, a task of an import's command, the file's own code, and a panic.
+#[test]
+fn what_a_file_writes_itself_comes_out() {
+    let Some(toolchain) = slean_test_env::slean_toolchain() else {
+        return;
+    };
+    let stock = slean_test_env::stock_toolchain().unwrap();
+    let dir = Dir::new("writes");
+    let loud = "import Lean\nopen Lean Elab Command\n\
+                initialize\n  IO.println \"at its start\"\n  IO.eprint \"no end of line\"\n\
+                elab \"writes \" s:str : command => do\n  \
+                  let writes ← IO.asTask do\n    \
+                    IO.println s.getString\n    \
+                    IO.eprintln s!\"{s.getString} beside\"\n  \
+                  discard <| IO.wait writes\n  logInfo \"said\"\n\
+                elab \"panics\" : command => do\n  \
+                  let n ← IO.asTask do IO.println (panic! \"oh\" : Nat)\n  discard <| IO.wait n\n";
+    let own = "#eval show IO Unit from do\n  \
+                 let h ← IO.FS.Handle.mk \"/dev/stdout\" .append\n  h.putStr \"past Lean, {\\\"nonce\\\": 1}\"\n  h.flush\n";
+    std::fs::write(dir.0.join("Loud.lean"), loud).unwrap();
+    // (each toolchain's own object of the module: which one a `lean` reads goes by its search path)
+    for (of, tools) in [("slean", &toolchain), ("stock", &stock)] {
+        std::fs::create_dir(dir.0.join(of)).unwrap();
+        let olean = format!("{of}/Loud.olean");
+        let made = printed(
+            {
+                let mut lean = slean_tool(tools, "lean");
+                lean.args(["-o", &olean, "Loud.lean"]);
+                lean
+            },
+            &dir.0,
+        );
+        assert_eq!(made.2, Some(0), "{made:?}");
+    }
+    #[cfg_attr(windows, allow(unused_mut))]
+    let mut files = vec![
+        (
+            "A.lean",
+            "import Loud\nwrites \"one\"\nwrites \"two\"\n".to_string(),
+        ),
+        (
+            "B.lean",
+            "import Loud\ntheorem a : 1 = 2 := rfl\n".to_string(),
+        ),
+        ("C.lean", "import Loud\npanics\n".to_string()),
+    ];
+    // (`/dev/stdout`)
+    #[cfg(unix)]
+    files.push(("D.lean", format!("import Loud\nwrites \"three\"\n{own}")));
+    let _ = own;
+    for (name, code) in &files {
+        std::fs::write(dir.0.join(name), code).unwrap();
+    }
+    let run = |tools: &Path, of: &str, args: &[&str]| {
+        let mut lean = slean_tool(tools, "lean");
+        lean.env("LEAN_PATH", dir.0.join(of))
+            .env("LEAN_BACKTRACE", "0")
+            .args(args);
+        printed(lean, &dir.0)
+    };
+    let names: Vec<&str> = files.iter().map(|(name, _)| *name).collect();
+    let theirs: Vec<_> = names
+        .iter()
+        .map(|name| run(&stock, "stock", &[*name]))
+        .collect();
+    // (when a message is printed goes by the threads: official Lean's lines come in more than one order, too)
+    let lines = |said: &str| {
+        let mut lines: Vec<String> = said.lines().map(str::to_string).collect();
+        lines.sort();
+        lines
+    };
+    let without_the_summary = |said: &str| said[..said.rfind("slean check: ").unwrap()].to_string();
+    for (name, (out, beside, _)) in names.iter().zip(&theirs) {
+        let (said, elsewhere, _) = run(&toolchain, "slean", &["check", name]);
+        assert_eq!(lines(&said), lines(out), "{name}");
+        assert_eq!(without_the_summary(&elsewhere), *beside, "{name}");
+    }
+    let (said, elsewhere, _) = run(&toolchain, "slean", &[&["check"], &names[..]].concat());
+    // (one file's behind the other's)
+    let mut rest = said.as_str();
+    for (name, (out, ..)) in names.iter().zip(&theirs) {
+        let its = rest.get(..out.len()).unwrap_or(rest);
+        assert_eq!(lines(its), lines(out), "{name} of {said}");
+        rest = &rest[its.len()..];
+    }
+    assert_eq!(rest, "");
+    let beside: String = theirs.iter().map(|t| t.1.as_str()).collect();
+    assert_eq!(without_the_summary(&elsewhere), beside);
+}
+
+/// spec 033 FR1: what the command line can't be, it says, with exit code 2; and an option's value stands where `lean`'s can.
+#[test]
+fn a_command_line_is_read_as_lean_s() {
+    let Some(toolchain) = slean_test_env::slean_toolchain() else {
+        return;
+    };
+    let dir = Dir::new("command-line");
+    std::fs::write(dir.0.join("A.lean"), "theorem a : 1 = 1 := rfl\n").unwrap();
+    std::fs::create_dir(dir.0.join("none")).unwrap();
+    std::fs::write(dir.0.join("list.jsonl"), "{\"path\": \"A.lean\"}\n").unwrap();
+    let ends = |args: &[&str]| {
+        let mut check = slean_tool(&toolchain, "slean");
+        check.arg("check").args(args);
+        let (_, elsewhere, code) = printed(check, &dir.0);
+        (code, elsewhere)
+    };
+    for right in [
+        &["A.lean", "-j2"][..],
+        &["-j", "2", "A.lean", "A.lean"],
+        &["--jobs=2", "."],
+        &["--jobs", "2", "list.jsonl", "list.jsonl"],
+        &["-M", "4000", "A.lean"],
+        &["-Dmax_memory=8000", "A.lean", "A.lean"],
+        &["-M4000", "--timeout-ms=60000", "A.lean"],
+        &["--help"],
+    ] {
+        let (code, said) = ends(right);
+        assert_eq!(code, Some(0), "{right:?}: {said}");
+    }
+    for (wrong, why) in [
+        (&[][..], "no file to check"),
+        (&["A.lean", "list.jsonl"], "don't go together"),
+        (&["-j", "x", "A.lean"], "--jobs: x"),
+        (&["A.lean", "-j"], "-j needs a value"),
+        (&["--jobz", "2", "A.lean"], "unknown option --jobz"),
+        (&["nope.jsonl"], "nope.jsonl: "),
+        (&["none"], "none: no `.lean` file is below it"),
+        // (as `lean` says it)
+        (
+            &["-DmaxRecDepth=x", "A.lean", "A.lean"],
+            "option 'x' value, it must be a natural number",
+        ),
+        (&["-DmaxRecDepth", "A.lean"], "argument must contain '='"),
+    ] {
+        let (code, said) = ends(wrong);
+        assert_eq!(code, Some(2), "{wrong:?}: {said}");
+        assert!(said.contains(why), "{wrong:?}: {said}");
+    }
+}
+
 /// spec 033 FR4: a message that `lean` never prints (`isSilent`) isn't in the answer either, and an error that it doesn't print makes the file wrong all the same.
 #[test]
 fn what_lean_does_not_print_is_not_said() {
@@ -522,6 +836,7 @@ fn a_worker_ends_when_nobody_reads_its_answers() {
         .unwrap();
     drop(worker.stdout.take());
     let mut to = worker.stdin.take().unwrap();
+    writeln!(to, "{}", json!({"nonce": "n"})).unwrap();
     for i in 0..3 {
         let file = json!({"id": i, "code": "theorem a : 1 = 1 := rfl\n"});
         writeln!(to, "{file}").unwrap();

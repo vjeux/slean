@@ -150,7 +150,7 @@ impl Verdict {
 }
 
 /// Runs `slean check` on `files` (id, code); its results in order, and the run's wall time
-/// and peak RSS. A run that ends otherwise than with 0, or whose answers aren't one for each file, in the files' order, each its id, is an
+/// and peak RSS. A run whose answers aren't one for each file, in the files' order, each its id, or that ends otherwise than these say (0 where each file is right, else 1: spec 033 FR1), is an
 /// error that says how it ended and the last of what it wrote. Each run writes and logs into files of its own, so that nothing of an earlier
 /// run in the same directory, or of one that still runs there, is taken for its answers (spec 040 FR124: on Dec 25, 2026 a batch that
 /// couldn't start its threads on a full machine ended at once, and the soundness corpus compared the answers of the run before, in the
@@ -216,12 +216,16 @@ pub(crate) fn run_batch_env(
     }
     let o = slean_oracle::process::run(&spec, &log)?;
     let stderr = std::fs::read_to_string(&log).unwrap_or_default();
-    if o.exit.code() != Some(0) {
+    if !matches!(o.exit.code(), Some(0 | 1)) {
         return Err(ended_otherwise(&o.exit, &stderr));
     }
     let said = std::fs::read_to_string(&output)
         .map_err(|e| format!("{}: {e} ({})", output.display(), last_lines(&stderr)))?;
     let results = answers_of(&said, files).map_err(|e| format!("slean check: {e}"))?;
+    let is_right = results.iter().all(|r| r["ok"] == true);
+    if o.exit.code() != Some(i32::from(!is_right)) {
+        return Err(ended_otherwise(&o.exit, &stderr));
+    }
     for f in [&input, &output] {
         let _ = std::fs::remove_file(f);
     }
@@ -251,7 +255,7 @@ fn last_lines(text: &str) -> String {
     lines[lines.len().saturating_sub(8)..].join(" / ")
 }
 
-/// The error of a `slean check` that ended otherwise than with 0.
+/// The error of a `slean check` that ended otherwise than its answers say.
 fn ended_otherwise(exit: &slean_oracle::process::Exit, stderr: &str) -> String {
     format!("slean check ended with {exit}: {}", last_lines(stderr))
 }
@@ -995,7 +999,7 @@ fn bench(a: &crate::util::Args) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    /// spec 040 FR124: a `slean check` that ends otherwise than with 0, or writes no answers, is an error; the answers of an earlier
+    /// spec 040 FR124: a `slean check` that ends otherwise than its answers say, or writes none, is an error; the answers of an earlier
     /// run in the same directory are never taken for its own.
     #[cfg(unix)]
     #[test]
@@ -1007,9 +1011,17 @@ mod tests {
             "theorem t : True := trivial\n".to_string(),
         )];
         let before = "{\"id\":\"a.lean\",\"ok\":true}\n";
-        for (ends, says) in [("1", "ended with exit code 1"), ("0", ".out.jsonl")] {
-            let program = dir.join(format!("ends-with-{ends}"));
-            slean_test_env::script(&program, &format!("#!/bin/sh\nexit {ends}\n"));
+        // (`slean check LIST --out ANSWERS`)
+        let answers = |ok: bool| format!("echo '{{\"id\":\"a.lean\",\"ok\":{ok}}}' > \"$4\"\n");
+        for (ends, wrote, says) in [
+            ("2", String::new(), "ended with exit code 2"),
+            ("1", String::new(), ".out.jsonl"),
+            ("0", String::new(), ".out.jsonl"),
+            ("0", answers(false), "ended with exit code 0"),
+            ("1", answers(true), "ended with exit code 1"),
+        ] {
+            let program = dir.join(format!("ends-with-{ends}-{}", wrote.len()));
+            slean_test_env::script(&program, &format!("#!/bin/sh\n{wrote}exit {ends}\n"));
             // (an earlier run's answers, under the old name and under each that this process gives)
             std::fs::write(dir.join("batch.out.jsonl"), before).unwrap();
             for k in 0..4 {

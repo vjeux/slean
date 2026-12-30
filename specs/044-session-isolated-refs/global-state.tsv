@@ -188,14 +188,10 @@ slean-cli	main::process	C_LIBRARY_MATH	static	immutable	a reference that has the
 slean-driver	set_up_a_program	ONCE	once	immutable	the setup of a program that has slean's library or a part of it, run once at start-up
 slean-driver	repl::command	IMPORTS	lock	subprocess-only	serializes the REPL's imports, of headers and of pickles, in the REPL's own process
 slean-driver	repl::ext	ABANDONED	atomic	subprocess-only	the REPL's abandoned computations, deciding how its own process exits
-slean-driver	check	FORBID_AXIOMS	atomic	subprocess-only	`slean check --forbid-axioms`, in its own processes
-slean-driver	check	KERNEL_REPLAY	atomic	subprocess-only	`slean check --kernel-replay`, in its own processes
-slean-driver	check	MEMORY_LIMIT_KB	atomic	subprocess-only	`slean check --memory-limit-mb`, in its own processes
+slean-driver	check	ASKED	once	subprocess-only	what `slean check` was asked for, in its own processes: read from the command line before anything else
 slean-driver	check	NONCE	once	subprocess-only	the nonce of a worker process, from its parent
 slean-driver	check	RUNNING	lock	subprocess-only	the files a worker process runs, each a session, for its watch of their time limit
 slean-driver	check	WORKERS	atomic	subprocess-only	the worker processes that `slean check` started
-slean-driver	check	WORKER_TIMEOUT_MS	atomic	subprocess-only	`slean check --timeout-ms`, in its worker processes
-slean-driver	check	THREADS	atomic	subprocess-only	`slean check --jobs`, in its own processes
 slean-driver	check::run_here	FILE	once	subprocess-only	the file of a worker process that has one
 slean-driver	check::emit	OUT	lock	subprocess-only	serializes a worker's report lines
 slean-fuzz	targets::slean_pack	CASE	atomic	process	monotone counter giving each fuzz pack case a distinct content id and filename
