@@ -676,7 +676,7 @@ fn proves_all_it_says(of: &StocksAnswer) -> bool {
     let sorry = said
         .lines()
         .filter_map(|l| l.split_once("warning: "))
-        .any(|(_, text)| crate::snapshot::uses_sorry_warning(text));
+        .any(|(_, text)| crate::verify_batch::uses_sorry_warning(text));
     let mut named = named_axioms(said).into_iter();
     of.code == 0 && of.checked && !sorry && named.all(|a| LEANS.contains(&a.as_str()))
 }

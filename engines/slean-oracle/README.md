@@ -74,8 +74,8 @@ to build anyway (spec 040 FR110). `cargo xtask perf` measures speed on the same 
   statements), each followed by an incremental build and a clean build in the same directory:
   exit codes, messages and every file of `.lake/build` (except Lake's `.trace` and
   `.log.json` files) must be equal, and a differing `.olean` is explained declaration by
-  declaration. Also two clean builds with one thread and with the default number. slean
-  builds with `slean build`, the reference side with Lake (whose results are the positive
+  declaration. Also two clean builds with one thread and with the default number. Each side
+  builds with its own `lake build` (the reference's results are the positive
   control). Files left in `.lake/build` by earlier builds (a renamed module's outputs) are
   counted, not compared: Lake leaves them too. Projects: lean-bench's 42-module
   `LakeParallel`, and the 368-module closure of `Mathlib.Order.Basic` (built with `CI=1`, as

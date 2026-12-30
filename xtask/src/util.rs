@@ -599,6 +599,11 @@ mod build_stamp_tests {
 pub use slean_base::lean_release::TOOLCHAIN_FILE;
 pub use slean_test_env::stock_toolchain as lean_sysroot;
 
+/// slean's `lean`, as `cargo xtask slean` leaves it.
+pub(crate) fn default_slean() -> PathBuf {
+    repo_root().join("target/slean-toolchain/bin/lean")
+}
+
 /// The stock program `name` that a check compares with: `given` (`--reference`), else the stock toolchain's.
 /// Refused when it's another version's or slean's (spec 004 FR71).
 pub fn stock_program(given: Option<&str>, name: &str) -> Result<PathBuf, String> {

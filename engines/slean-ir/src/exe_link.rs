@@ -1,5 +1,5 @@
 //! spec 035 FR10: how a program that Lean's compiler compiled links against slean's toolchain
-//! (Lake's `compileExe`, leanc, `slean build`'s executables). Lean's static linker flags, slean's
+//! (Lake's `compileExe`, leanc). Lean's static linker flags, slean's
 //! on Linux, link it on Lean's `Init` and `Std` over slean's runtime (`libslean_rt_static.a`): a
 //! self-contained executable. A program that needs more of Lean gets the parts of slean's library that it uses, in one object file made for
 //! this link (spec 035 FR51: [`crate::parts`]); or, where the toolchain has none in parts, or something outside of the program asks for
