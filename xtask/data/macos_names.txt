@@ -335,6 +335,8 @@ libSystem _renameat
 libSystem _renameatx_np
 libSystem _rmdir
 libSystem _roundf
+libSystem _scalbn
+libSystem _scalbnf
 libSystem _sched_yield
 libSystem _send
 libSystem _sendmsg
