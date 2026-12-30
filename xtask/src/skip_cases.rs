@@ -702,10 +702,12 @@ fn outputs(dir: &Path) -> Result<BTreeMap<String, Vec<u8>>, String> {
     Ok(all)
 }
 
-/// The files of the project's modules in `dir` that are in the making, or were when their build was stopped.
+/// The files of the project's modules in `dir` that are in the making, or were when their build was stopped: a module's old pack among them, which is
+/// aside while the new one is made (`X.slean.last`). A build that's stopped right after it has put the new one in place leaves that; nobody goes by it, and the
+/// module's next build takes it away. (1.29.0 of Lean 4.34.1: one of 1,287 builds.)
 fn in_the_making(dir: &Path) -> Result<BTreeSet<String>, String> {
     let mut files = outputs(dir)?;
-    files.retain(|f, _| slean_pack::made_of::is_in_the_making(f));
+    files.retain(|f, _| slean_pack::made_of::is_in_the_making(f) || f.ends_with(".slean.last"));
     Ok(files.into_keys().collect())
 }
 
@@ -1242,13 +1244,14 @@ mod tests {
             }
         };
         let new = of(&["M.slean"]);
-        let made = "M.slean.1191094db1ac6342.part";
-        let its = of(&["M.slean", made]);
-        let left = in_the_making(&dir).unwrap();
+        for made in ["M.slean.1191094db1ac6342.part", "M.slean.last"] {
+            let its = of(&["M.slean", made]);
+            let left = in_the_making(&dir).unwrap();
+            assert_eq!(left, BTreeSet::from([format!("lib/lean/P/{made}")]));
+            assert!(its.differs(&new, &[], true).is_some());
+            assert_eq!(its.without(&left).differs(&new, &[], true), None);
+        }
         std::fs::remove_dir_all(&dir).unwrap();
-        assert_eq!(left, BTreeSet::from([format!("lib/lean/P/{made}")]));
-        assert!(its.differs(&new, &[], true).is_some());
-        assert_eq!(its.without(&left).differs(&new, &[], true), None);
     }
 
     /// spec 043 FR34: a file's cases, each with its modules and its edit.
