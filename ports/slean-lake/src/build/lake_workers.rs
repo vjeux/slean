@@ -545,6 +545,10 @@ impl Slot {
     /// jobs' processes only: the modules running as sessions of this process may need that worker to
     /// end.
     fn take(kind: Kind, priority: u32, asker: Asker) -> Slot {
+        if kind == Kind::Lean {
+            // spec 031 FR149: each module that runs in here has some files open, and one that runs elsewhere, or its program, some pipes
+            slean_os::allow_many_open_files();
+        }
         let (slots, freed) = (&SLOTS[kind as usize], &SLOT_FREED[kind as usize]);
         let n = kind.slots() as u64;
         let mut s = slots.lock().unwrap_or_else(|e| e.into_inner());

@@ -25,8 +25,9 @@ pub fn alone<R>(start: impl FnOnce() -> R) -> R {
     start()
 }
 
-/// `command` started. What it says of no stream is this process's own.
+/// `command` started. What it says of no stream is this process's own, and how many files its program may have open is what this process was started with (spec 031 FR149).
 pub fn spawn(command: &mut Command) -> io::Result<Child> {
+    slean_os::start::with_its_limit_back(command);
     with_room(|| alone(|| command.spawn()))
 }
 

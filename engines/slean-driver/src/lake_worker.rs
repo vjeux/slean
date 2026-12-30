@@ -42,6 +42,8 @@ pub const FLAG: &str = "--lake-worker";
 
 /// `lean --lake-worker`; returns the exit code.
 pub fn main() -> i32 {
+    // spec 031 FR149: as `lake` does for the modules that run in its own process; it has started this one with the limit that it was given itself
+    slean_os::allow_many_open_files();
     let global = match set_up() {
         Ok(n) => n,
         Err(e) => {

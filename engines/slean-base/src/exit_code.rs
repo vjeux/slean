@@ -30,6 +30,7 @@ pub fn of(status: &std::process::ExitStatus) -> i32 {
 pub fn in_place(mut cmd: std::process::Command) -> std::io::Result<i32> {
     #[cfg(unix)]
     {
+        slean_os::start::with_its_limit_back(&mut cmd);
         Err(std::os::unix::process::CommandExt::exec(&mut cmd))
     }
     #[cfg(not(unix))]

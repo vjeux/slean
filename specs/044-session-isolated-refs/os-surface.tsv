@@ -12,9 +12,26 @@ engines/slean-os/src/files.rs	read_only::replace_in_two	std::fs::set_permissions
 engines/slean-os/src/files.rs	read_only::replace_in_two	std::process::id	process	two names of slean's own files that the caller hands over (spec 035 FR24: a file that was made whole takes the place of another; the process's id only for a name that nobody else takes meanwhile): no state of the process's
 engines/slean-os/src/files.rs	rename	std::fs::rename	process	two names of slean's own files that the caller hands over (spec 035 FR24: a file that was made whole takes the place of another; the process's id only for a name that nobody else takes meanwhile): no state of the process's
 engines/slean-os/src/files.rs	rename	std::fs::symlink_metadata	process	two names of slean's own files that the caller hands over (spec 035 FR24: a file that was made whole takes the place of another; the process's id only for a name that nobody else takes meanwhile): no state of the process's
+engines/slean-os/src/start.rs	become_it	libc::SIGRTMAX	subprocess-only	the new process on its way to the program that a run asks for (spec 031 FR149, spec 010 FR50): its own streams, directory, signals, session and limit
+engines/slean-os/src/start.rs	become_it	libc::__errno_location	subprocess-only	the new process on its way to the program that a run asks for (spec 031 FR149, spec 010 FR50): its own streams, directory, signals, session and limit
+engines/slean-os/src/start.rs	become_it	libc::chdir	subprocess-only	the new process on its way to the program that a run asks for (spec 031 FR149, spec 010 FR50): its own streams, directory, signals, session and limit
+engines/slean-os/src/start.rs	become_it	libc::dup2	subprocess-only	the new process on its way to the program that a run asks for (spec 031 FR149, spec 010 FR50): its own streams, directory, signals, session and limit
+engines/slean-os/src/start.rs	become_it	libc::execve	subprocess-only	the new process on its way to the program that a run asks for (spec 031 FR149, spec 010 FR50): its own streams, directory, signals, session and limit
+engines/slean-os/src/start.rs	become_it	libc::execvpe	subprocess-only	the new process on its way to the program that a run asks for (spec 031 FR149, spec 010 FR50): its own streams, directory, signals, session and limit
+engines/slean-os/src/start.rs	become_it	libc::fcntl	subprocess-only	the new process on its way to the program that a run asks for (spec 031 FR149, spec 010 FR50): its own streams, directory, signals, session and limit
+engines/slean-os/src/start.rs	become_it	libc::open	subprocess-only	the new process on its way to the program that a run asks for (spec 031 FR149, spec 010 FR50): its own streams, directory, signals, session and limit
+engines/slean-os/src/start.rs	become_it	libc::pthread_sigmask	subprocess-only	the new process on its way to the program that a run asks for (spec 031 FR149, spec 010 FR50): its own streams, directory, signals, session and limit
+engines/slean-os/src/start.rs	become_it	libc::setsid	subprocess-only	the new process on its way to the program that a run asks for (spec 031 FR149, spec 010 FR50): its own streams, directory, signals, session and limit
+engines/slean-os/src/start.rs	become_it	libc::sigaction	subprocess-only	the new process on its way to the program that a run asks for (spec 031 FR149, spec 010 FR50): its own streams, directory, signals, session and limit
+engines/slean-os/src/start.rs	set_limit	libc::getrlimit	subprocess-only	the new process on its way to the program that a run asks for (spec 031 FR149, spec 010 FR50): its own streams, directory, signals, session and limit
+engines/slean-os/src/start.rs	set_limit	libc::setrlimit	subprocess-only	the new process on its way to the program that a run asks for (spec 031 FR149, spec 010 FR50): its own streams, directory, signals, session and limit
+engines/slean-os/src/start.rs	start	libc::clone	subprocess-only	a program that a run starts, as glibc's `posix_spawn` starts one (spec 010 FR50)
+engines/slean-os/src/start.rs	start	libc::pthread_sigmask	process	the calling thread's own mask, all signals held back while the new process has this one's memory, and as it was after that
+engines/slean-os/src/start.rs	start	libc::sigfillset	process	a set of signals for that mask, in a local
+engines/slean-os/src/start.rs	start	libc::waitpid	subprocess-only	a new process that couldn't become its program
 engines/slean-os/src/lib.rs	allow_many_open_files	extern "C" fn _setmaxstdio	process	as `setrlimit`, for the C library's streams on Windows
-engines/slean-os/src/lib.rs	allow_many_open_files	libc::getrlimit	process	the process's own limit, asked by `lake` as it begins (spec 031 FR149)
-engines/slean-os/src/lib.rs	allow_many_open_files	libc::setrlimit	process	the process's own limit, raised by `lake` as it begins, before any session (spec 031 FR149)
+engines/slean-os/src/lib.rs	raise	libc::getrlimit	process	the process's own limit, asked by `lake` before the first module runs in it (spec 031 FR149)
+engines/slean-os/src/lib.rs	raise	libc::setrlimit	process	the process's own limit, raised by `lake` before the first module runs in it (spec 031 FR149)
 engines/slean-os/src/lib.rs	address_space_left	libc::getrlimit	process	the address space is the process's: its limit, and how much is in use
 engines/slean-os/src/lib.rs	address_space_left	std::fs::read_to_string	process	the address space is the process's: its limit, and how much is in use
 engines/slean-os/src/lib.rs	end_stack_below	libc::madvise	process	the calling thread's own stack ends where one of Lean's does (spec 010 FR116): pages that no frame is on

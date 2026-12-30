@@ -33,6 +33,27 @@ fn a_worker_gets_what_the_machine_has_left() {
     assert_eq!(build_budget_mib(), (slean_base::mem::total() >> 20) / 2);
 }
 
+/// spec 031 FR149: once a module has its slot, wherever it will run, this process may have more files open than it was started with. (On macOS and Windows modules
+/// run in other processes, each with pipes to this one, and a login on macOS gives 256.)
+#[cfg(unix)]
+#[test]
+fn a_build_may_have_many_files_open() {
+    use nix::sys::resource::{Resource::RLIMIT_NOFILE, getrlimit, setrlimit};
+    let _serial = SLOTS_TAKEN.lock().unwrap_or_else(|e| e.into_inner());
+    let (_, most) = getrlimit(RLIMIT_NOFILE).unwrap();
+    let of_a_login = most.min(256);
+    setrlimit(RLIMIT_NOFILE, of_a_login, most).unwrap();
+    with_slot(Kind::Other, || ());
+    assert_eq!(getrlimit(RLIMIT_NOFILE).unwrap().0, of_a_login);
+    let (now, _) = with_slot(Kind::Lean, || getrlimit(RLIMIT_NOFILE).unwrap());
+    let allowed = if cfg!(target_os = "macos") {
+        10_240
+    } else {
+        65_536
+    };
+    assert_eq!(now, most.min(allowed));
+}
+
 /// spec 031 FR115: a module's priority is the length of the longest chain of the build's modules
 /// importing it, itself included, as their headers' imports are recorded.
 #[test]

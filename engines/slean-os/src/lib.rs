@@ -16,6 +16,7 @@ pub mod pages;
 #[cfg(windows)]
 pub mod places;
 pub mod room;
+pub mod start;
 pub mod twice;
 
 use core::time::Duration;
@@ -68,8 +69,7 @@ pub fn is_one_variable(a: &std::ffi::OsStr, b: &std::ffi::OsStr) -> bool {
     }
 }
 
-/// How many files [`allow_many_open_files`] lets a process have open at the most. The programs that it starts have the same limit, and some close each number up to theirs, one by one:
-/// 5 ms for so many, and more than a minute for the billion that some containers give.
+/// How many files [`allow_many_open_files`] lets a process have open at the most.
 #[cfg(all(unix, not(target_vendor = "apple")))]
 const MANY_FILES: libc::rlim_t = 65_536;
 /// macOS says that there's no limit, and takes no larger one than this.
@@ -77,21 +77,11 @@ const MANY_FILES: libc::rlim_t = 65_536;
 const MANY_FILES: libc::rlim_t = 10_240;
 
 /// Lets this process have many files open, as far as the system lets it. What a login gives, 1,024 on Linux and 256 on macOS, is for programs that wait by `select`, which can't
-/// count further; so is what the C library of Windows begins with, 512 streams. The programs that it starts have the same limit from then on. (Where it's higher already, it stays.)
+/// count further; so is what the C library of Windows begins with, 512 streams. (Where it's higher already, it stays.) A program that this process starts would have the same limit from then on;
+/// whoever starts one gives it the limit that this process was started with ([`start`]).
 pub fn allow_many_open_files() {
     #[cfg(unix)]
-    // SAFETY: a plain C struct that's filled in, and read.
-    unsafe {
-        let mut limit: libc::rlimit = core::mem::zeroed();
-        if libc::getrlimit(libc::RLIMIT_NOFILE, &mut limit) != 0 {
-            return;
-        }
-        let most = limit.rlim_max.min(MANY_FILES);
-        if limit.rlim_cur < most {
-            limit.rlim_cur = most;
-            libc::setrlimit(libc::RLIMIT_NOFILE, &limit);
-        }
-    }
+    raise(start::was_allowed);
     #[cfg(windows)]
     {
         unsafe extern "C" {
@@ -99,6 +89,40 @@ pub fn allow_many_open_files() {
         }
         _setmaxstdio(8192);
     }
+}
+
+/// Raises the limit, where that's higher than what this process has: `noted` is told of the one before while that still holds. Whether it's raised.
+#[cfg(unix)]
+fn raise(noted: impl FnOnce(libc::rlim_t)) -> bool {
+    // SAFETY: a plain C struct that's filled in, and read.
+    unsafe {
+        let mut limit: libc::rlimit = core::mem::zeroed();
+        if libc::getrlimit(libc::RLIMIT_NOFILE, &mut limit) != 0 {
+            return false;
+        }
+        let most = limit.rlim_max.min(MANY_FILES);
+        if limit.rlim_cur >= most {
+            return false;
+        }
+        noted(limit.rlim_cur);
+        limit.rlim_cur = most;
+        libc::setrlimit(libc::RLIMIT_NOFILE, &limit) == 0
+    }
+}
+
+/// `f`, while this process may have many files open, and then it has the limit from before: for what's made once, while there's one thread, as large as [`allow_many_open_files`] will need it.
+pub fn while_many_may_be_open(f: impl FnOnce()) {
+    #[cfg(unix)]
+    {
+        let mut few = 0;
+        let is_raised = raise(|was| few = was);
+        f();
+        if is_raised {
+            start::set_limit(few);
+        }
+    }
+    #[cfg(windows)]
+    f();
 }
 
 /// The calling thread's stack: its lowest address, and its size in bytes. `None` where the system fails to say (glibc

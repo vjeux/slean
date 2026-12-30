@@ -79,6 +79,8 @@ mod own_directories;
 #[cfg(target_os = "linux")]
 mod own_initialize;
 mod own_libraries;
+#[cfg(unix)]
+mod own_limit;
 mod own_process;
 mod own_stacks;
 mod read_together;
@@ -8333,6 +8335,21 @@ fn step_179(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 180 of [`run`].
+#[cfg(unix)]
+fn step_180(check: &Check) -> Result<(), String> {
+    // 180. How many files what `lake` starts may have open (spec 031 FR149): see [`own_limit`].
+    let dir = check.scratch.join("own-limit");
+    let wrong = own_limit::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        180,
+        "what `lake` starts may have as many files open as `lake` was started with (spec 031 FR149)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 fn step_172(check: &Check) -> Result<(), String> {
     // 172. The jobs of a build's modules are made from below, on all threads (spec 031 FR146): see [`from_below`].
     let dir = check.scratch.join("from-below");
@@ -8954,6 +8971,8 @@ const STEPS: &[Step] = &[
     (178, step_178),
     #[cfg(target_os = "linux")]
     (176, step_176),
+    #[cfg(unix)]
+    (180, step_180),
     #[cfg(target_os = "linux")]
     (173, step_173),
     #[cfg(target_os = "linux")]

@@ -1269,6 +1269,7 @@ dependencies = [
  "slean-leanobj",
  "slean-olean",
  "slean-olean-abi",
+ "slean-os",
  "slean-pack",
  "slean-rt",
  "slean-rt-core",

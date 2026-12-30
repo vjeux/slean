@@ -282,13 +282,16 @@ const QUESTIONS: &[Question] = &[
     Question {
         name: "process",
         asks: "who starts a process?",
-        owner: &[],
+        // (what the system has for it where this process's limit isn't the one that a program is to have: spec 031 FR149)
+        owner: &["engines/slean-os/src/start.rs"],
         words: &[
             In("std::process::Command::new"),
             In("libc::fork"),
             In("libc::posix_spawn"),
             In("libc::execve"),
             In("libc::execvp"),
+            In("libc::execvpe"),
+            In("libc::clone"),
             In("nix::unistd::fork"),
             In("nix::unistd::execve"),
         ],

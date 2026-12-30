@@ -451,7 +451,8 @@ fn addchdir_np() -> Option<AddChdir> {
 /// child has them (Lean's: the spawning thread's mask, `SIGPIPE` ignored). `None` when it did not start:
 /// a program that cannot run or that only the child finds ([`program`]), a directory that cannot be
 /// entered, an environment entry with a NUL byte, a session on macOS (no `POSIX_SPAWN_SETSID`
-/// there); [`spawn`] then forks a child that runs it or reports it, as Lean's runtime does.
+/// there); [`spawn`] then forks a child that runs it or reports it, as Lean's runtime does. In a process that has let itself have more files open than it was started with, as `lake` does, the
+/// child gets its limit back by [`slean_os::start`], in the same way as glibc's; on macOS it's forked.
 #[cfg(unix)]
 #[allow(clippy::too_many_arguments)]
 unsafe fn posix_spawn_child(
@@ -472,6 +473,32 @@ unsafe fn posix_spawn_child(
     let program = program(unsafe { CStr::from_ptr(argv[0]) }, &envp_c)?;
     let mut envp: Vec<*mut c_char> = envp_c.iter().map(|c| c.as_ptr() as *mut c_char).collect();
     envp.push(core::ptr::null_mut());
+    // (spec 031 FR149: `posix_spawn` would give it this process's limit of open files, which `lake` has raised)
+    if slean_os::start::needs_its_limit_back() {
+        use slean_os::start::{Start, Stream, start};
+        let stream = |target: usize| match (&pipes[target], modes[target], own[target]) {
+            (Some(p), ..) => Stream::Of(if target == 0 { p.read } else { p.write }),
+            (None, NUL, _) => Stream::Null,
+            // SAFETY: the session's own stream, open while the session is bound.
+            (None, _, Some(f)) => Stream::Of(unsafe { libc::fileno(f.as_ptr()) }),
+            (None, _, None) => Stream::Same,
+        };
+        let variables: Vec<*const c_char> = envp.iter().map(|v| v.cast_const()).collect();
+        let it = Start {
+            file: match &program {
+                Program::At(file) => file,
+                // SAFETY: the command, as above.
+                Program::OfPath | Program::Path => unsafe { CStr::from_ptr(argv[0]) },
+            },
+            args: argv,
+            variables: &variables,
+            streams: std::array::from_fn(stream),
+            directory: cwd.as_deref(),
+            leads_a_session: do_setsid,
+        };
+        // SAFETY: `argv` and `envp` are null-terminated texts that outlive the call, and end with a null.
+        return unsafe { start(&it) }.ok();
+    }
     // SAFETY: the file actions and attributes are initialized before use and destroyed after;
     // every pointer they and `posix_spawnp` take (argv, envp, the directory, `/dev/null`) is a
     // NUL-terminated string or array that outlives the call; the descriptors are the pipe ends
@@ -670,6 +697,8 @@ fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, c_int> {
             if do_setsid && libc::setsid() < 0 {
                 child_fail(&own, &[b"setsid failed\n"]);
             }
+            // (spec 031 FR149; last of all, as this process has all of its parent's files)
+            slean_os::start::give_the_limit_back();
             libc::execvp(argv[0], argv.as_ptr());
             child_fail(
                 &own,
