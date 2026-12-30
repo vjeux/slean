@@ -308,8 +308,9 @@ pub fn without_backtraces(text: &str) -> String {
     out.join("\n")
 }
 
-/// `text` with the names that `IO.FS.createTempFile` and `createTempDir` made numbered by first appearance (`tmp.x7Kq02Bd`: the C library's eight letters or
-/// digits, another name in each run): two that are one name on one side are one on the other, too.
+/// `text` with the names that `IO.FS.createTempFile` and `createTempDir` made numbered by first appearance (`/tmp/tmp.x7Kq02Bd`: the C library's eight letters or
+/// digits, another name in each run): two that are one name on one side are one on the other, too. They give whole paths, so such a name stands behind a `/` or a `\`: `tmp.antisymm`, a
+/// hypothesis' theorem, isn't one.
 pub fn temporary_names(text: &str) -> String {
     let mut names: std::collections::HashMap<&str, usize> = Default::default();
     let (mut out, mut last) = (String::with_capacity(text.len()), 0);
@@ -320,7 +321,7 @@ pub fn temporary_names(text: &str) -> String {
             .bytes()
             .take_while(|b| b.is_ascii_alphanumeric())
             .count();
-        let begins = !text[..at].ends_with(|c: char| c.is_alphanumeric() || c == '_' || c == '.');
+        let begins = text[..at].ends_with(['/', '\\']);
         if n != 8 || !begins {
             continue;
         }
@@ -938,14 +939,18 @@ mod tests {
     #[test]
     fn a_temporary_files_name_is_another_in_each_run() {
         let of = |a: &str, b: &str| {
-            format!("invalid argument\n  file: C:\\Temp\\tmp.{a}\\x.olean\n/tmp/tmp.{b}/x tmp.{a}")
+            format!(
+                "invalid argument\n  file: C:\\Temp\\tmp.{a}\\x.olean\n/tmp/tmp.{b}/x /tmp/tmp.{a}"
+            )
         };
         let one = of("XXvQQRKu", "x7Kq02Bd");
         assert!(same_output(&one, &of("XX7izzDs", "9vnsC2ux")));
         assert!(!same_output(&one, &of("XX7izzDs", "XX7izzDs")));
         assert!(!same_output(&one, &one.replace("x.olean", "y.olean")));
         assert!(!same_output("/tmp/tmp.x7Kq02B", "/tmp/tmp.x7Kq02C"));
-        assert!(!same_output("my.tmp.x7Kq02Bd", "my.tmp.x7Kq02Bc"));
+        // (a theorem about a hypothesis `tmp`)
+        assert!(!same_output("tmp.antisymm", "tmp.injective"));
+        assert!(!same_output(" tmp.antisymm", " tmp.antisymp"));
     }
 
     /// spec 001 FR1, DEC-9: generated IDs compare up to their numbering: `?m.43` against `?m.44`
