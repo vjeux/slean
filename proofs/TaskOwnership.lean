@@ -49,7 +49,7 @@ A reference count is 0 exactly when nobody holds a reference: that's taken as gi
 | `deactivate_task_core`; of an `UNLINKED` one | `dieDead`; `dieUnlinked` |
 | the closure that `deactivate_task_core` or `abandon_tasks` took out is released: by `del` (FR102), by the latter | `release` |
 | `deactivate_task_core`: each dependent; an `ABANDONED` one | `bury`; `buryAbandoned` |
-| `abandon_tasks`, never while a task of the session's is being made: the session has ended, none of its tasks is at work, and its own thread is done (`Session::all_over`, `end_without_its_thread`) | `abandon` |
+| `abandon_tasks`, never while a task of the session's is being made: the session has ended, none of its tasks is at work, and its own thread is done (LifeInOneWord.lean, `nobody_lets_go_before`) | `abandon` |
 
 A closure is taken without the task's lock where the task is in no list (`begin`): it's one atomic exchange, as is its death's, so one of the two has
 it. That's why `run` and `begin` ask for the closure and not whether the task lives.
