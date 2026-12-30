@@ -370,10 +370,10 @@ pub fn no_op_match_adapt_pats(taken: &HeadCheck, alt: Alt) -> Alt {
     )]
 pub fn adapt_rhs(m: &mut TermM<'_>, f: &Obj, alt: Alt) -> R<Alt> {
     let f: &lean_obj::closure::Closure = lean_obj::closure::Closure::cast_ref(f);
-    let rhs = f
-        .call(m, vec![alt.snd().clone().into_obj()])
-        .map_err(Exception::from_obj)?;
-    Ok(Prod::new(alt.fst().clone(), TSyntax::from_obj(rhs)))
+    let (pats, rhs) = alt.into_pair();
+    let rhs = f.call(m, vec![rhs.into_obj()]);
+    let rhs = rhs.map_err(Exception::from_obj)?;
+    Ok(Prod::new(pats, TSyntax::from_obj(rhs)))
 }
 
 /// `hasNoErrorIfUnused stx` (private): `stx` is `no_error_if_unused% _`, possibly under

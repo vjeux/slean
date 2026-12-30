@@ -52,6 +52,7 @@ mod env_native_slean;
 mod env_pack_read;
 mod env_raw_fields;
 mod env_session_registries;
+mod env_states_in_place;
 mod env_tables_of_files;
 mod env_where_a_module_is;
 mod grind_heartbeats;

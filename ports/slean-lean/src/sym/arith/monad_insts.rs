@@ -151,10 +151,10 @@ pub fn inst_monad_ring_of_monad_of_monad_comm_ring(
         1,
         |caps, mut args| {
             let upd = Closure::from_fn_with(vec![args[0].take()], 1, |caps, mut args| {
-                let s = CommRing::from_obj(args[0].take());
-                let r =
-                    Closure::from_obj(caps[0].take()).into_apply1(s.to_ring().clone().into_obj());
-                s.with_to_ring(Ring::from_obj(r)).into_obj()
+                let f = Closure::from_obj(caps[0].take());
+                CommRing::from_obj(args[0].take())
+                    .update_to_ring(|r| Ring::from_obj(f.into_apply1(r.into_obj())))
+                    .into_obj()
             });
             Closure::from_obj(caps[0].take()).into_apply1(upd.into_obj())
         },
@@ -178,10 +178,10 @@ pub fn inst_monad_semiring_of_monad_of_monad_comm_semiring(
         1,
         |caps, mut args| {
             let upd = Closure::from_fn_with(vec![args[0].take()], 1, |caps, mut args| {
-                let s = CommSemiring::from_obj(args[0].take());
-                let r = Closure::from_obj(caps[0].take())
-                    .into_apply1(s.to_semiring().clone().into_obj());
-                s.with_to_semiring(Semiring::from_obj(r)).into_obj()
+                let f = Closure::from_obj(caps[0].take());
+                CommSemiring::from_obj(args[0].take())
+                    .update_to_semiring(|s| Semiring::from_obj(f.into_apply1(s.into_obj())))
+                    .into_obj()
             });
             Closure::from_obj(caps[0].take()).into_apply1(upd.into_obj())
         },

@@ -1762,10 +1762,9 @@ pub fn inst_monad_with_reader_of_sub_expr_analyze_m_with_reader(
     use lean_types::lean::pretty_printer::delaborator::top_down_analyze::{
         TopDownAnalyzeContext, TopDownAnalyzeContextApi as _,
     };
-    let ctx = TopDownAnalyzeContext::from_obj(ctx);
-    let sub_expr =
-        lean_obj::closure::Closure::from_obj(f).into_apply1(ctx.sub_expr().clone().into_obj());
-    let ctx = ctx.with_sub_expr(lean_types::lean::sub_expr::SubExpr::from_obj(sub_expr));
+    let f = lean_obj::closure::Closure::from_obj(f);
+    let ctx = TopDownAnalyzeContext::from_obj(ctx)
+        .update_sub_expr(|its| lean_obj::Value::from_obj(f.into_apply1(its.into_obj())));
     lean_obj::closure::Closure::from_obj(x).into_apply(vec![
         ctx.into_obj(),
         sref.clone(),

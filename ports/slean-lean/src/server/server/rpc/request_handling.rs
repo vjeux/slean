@@ -257,18 +257,13 @@ pub fn wrap_rpc_procedure(
                         // ({st with objects := ·})`.
                         let mut out = None;
                         sesh_ref.modify(|st| {
-                            let pr = Prod::<Json, Obj>::from_obj(
-                                Closure::from_obj(enc.get().clone())
-                                    .into_apply(vec![ret.clone(), st.objects().clone().into_obj()]),
-                            );
-                            let (json, objs) = pr.view();
-                            let st = st.with_objects(
-                                lean_types::lean::server::rpc::basic::RpcObjectStore::from_obj(
-                                    objs.clone(),
-                                ),
-                            );
-                            out = Some(json.clone());
-                            st
+                            st.update_objects(|objects| {
+                                let pr = Closure::from_obj(enc.get().clone())
+                                    .into_apply(vec![ret.clone(), objects.into_obj()]);
+                                let (json, objects) = Prod::<Json, _>::from_obj(pr).into_pair();
+                                out = Some(json);
+                                objects
+                            })
                         });
                         est_out(Ok(out.expect("set by modify").into_obj()))
                     }

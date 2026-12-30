@@ -3815,14 +3815,10 @@ pub fn rpeu_replay_lam(replay: Obj, old: Obj, new: Obj, consts: Obj, s: Obj) -> 
     for given in [&old, &new, &s] {
         crate::env::pack_read::build_what_it_made_for(&replay, given);
     }
-    let s = St::from_obj(s);
-    let new_state = Closure::from_obj(replay).into_apply4(
-        St::cast_ref(&old).state().clone(),
-        St::cast_ref(&new).state().clone(),
-        consts,
-        s.state().clone(),
-    );
-    s.with_state(new_state).into_obj()
+    let [old, new] = [&old, &new].map(|s| St::cast_ref(s).state().clone());
+    St::from_obj(s)
+        .update_state(|s| Closure::from_obj(replay).into_apply4(old, new, consts, s))
+        .into_obj()
 }
 
 lean_obj::import! {
@@ -4169,9 +4165,9 @@ pub fn pea_lam_0(add: Obj, b: Obj, s: Obj) -> Obj {
         PersistentEnvExtensionState, PersistentEnvExtensionStateApi,
     };
     crate::env::pack_read::build_what_it_made_for(&add, &s);
-    let s = PersistentEnvExtensionState::<Obj, Obj>::from_obj(s);
-    let st = Closure::from_obj(add).into_apply2(s.state().clone(), b);
-    s.with_state(st).into_obj()
+    PersistentEnvExtensionState::<Obj, Obj>::from_obj(s)
+        .update_state(|st| Closure::from_obj(add).into_apply2(st, b))
+        .into_obj()
 }
 
 /// `PersistentEnvExtension.modifyState`'s update (`_lam_0`, given `f`): `{ s with state := f s.state }`.
@@ -4181,9 +4177,9 @@ pub fn pems_lam_0(f: Obj, s: Obj) -> Obj {
         PersistentEnvExtensionState, PersistentEnvExtensionStateApi,
     };
     crate::env::pack_read::build_what_it_made_for(&f, &s);
-    let s = PersistentEnvExtensionState::<Obj, Obj>::from_obj(s);
-    let st = Closure::from_obj(f).into_apply1(s.state().clone());
-    s.with_state(st).into_obj()
+    PersistentEnvExtensionState::<Obj, Obj>::from_obj(s)
+        .update_state(|st| Closure::from_obj(f).into_apply1(st))
+        .into_obj()
 }
 
 /// `PersistentEnvExtension.setState`'s update (`_lam_0`, given the state): `{ s with state }`.
@@ -6500,10 +6496,9 @@ pub fn replay_kernel_port(
                 given(s_new),
                 names.clone().into_obj(),
             );
-            let exts2 = modify_state_impl_port(e, kenv.extensions().clone(), |s| {
-                Closure::from_obj(f).into_apply1(given(s))
+            kenv = kenv.update_extensions(|exts| {
+                modify_state_impl_port(e, exts, |s| Closure::from_obj(f).into_apply1(given(s)))
             });
-            kenv = kenv.with_extensions(exts2);
         }
     }
     for c in consts.iter() {

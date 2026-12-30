@@ -1622,9 +1622,9 @@ pub fn madn_lam_1(ngen: Obj, kind: Obj, pure: Obj, set: Obj, bind: Obj, env: Obj
         lean_types::lean::core_m::DeclNameGenerator::from_obj(ngen),
         Name::from_obj(kind),
     );
-    let r = Prod::<Name, lean_types::lean::core_m::DeclNameGenerator>::from_obj(r.into_obj());
-    let k = madn_lam_0_pap(pure, r.fst().clone().into_obj());
-    let x = lean_obj::closure::Closure::from_obj(set).into_apply1(r.snd().clone().into_obj());
+    let (name, ngen) = Prod::<Obj, Obj>::from_obj(r.into_obj()).into_pair();
+    let k = madn_lam_0_pap(pure, name);
+    let x = lean_obj::closure::Closure::from_obj(set).into_apply1(ngen);
     madn_bind(&bind, x, k.into_obj())
 }
 /// `_lam_2` (the generator): `getEnv`, then `_lam_1`.

@@ -60,10 +60,10 @@ is any order of all their steps.
 | `asks`: a copy of a function | `ports/slean-lean/src/compiler/lcnf/specialize.rs` `find_spec_cache_q` | `49139a41` |
 | `gives`: `PersistentEnvExtension.getState` | `ports/slean-lean/src/env/environment.rs` `persistent_get_state` | `7e514a7e` |
 | `gives`: `SimplePersistentEnvExtension.getState` | `ports/slean-lean/src/env/env_extension.rs` `simple_get_state` | `c85644f2` |
-| `gives`: `PersistentEnvExtension.modifyState` | `ports/slean-lean/src/env/environment.rs` `pems_lam_0` | `94664e70` |
-| `gives`: `PersistentEnvExtension.addEntry` | `ports/slean-lean/src/env/environment.rs` `pea_lam_0` | `28eae087` |
-| `gives`: the replay of what a task has added | `ports/slean-lean/src/env/environment.rs` `rpeu_replay_lam` | `e12e8308` |
-| `gives`: the kernel's replay | `ports/slean-lean/src/env/environment.rs` `replay_kernel_port` | `e5e85bc1` |
+| `gives`: `PersistentEnvExtension.modifyState` | `ports/slean-lean/src/env/environment.rs` `pems_lam_0` | `8a631c39` |
+| `gives`: `PersistentEnvExtension.addEntry` | `ports/slean-lean/src/env/environment.rs` `pea_lam_0` | `aa0144d6` |
+| `gives`: the replay of what a task has added | `ports/slean-lean/src/env/environment.rs` `rpeu_replay_lam` | `434bce21` |
+| `gives`: the kernel's replay | `ports/slean-lean/src/env/environment.rs` `replay_kernel_port` | `c1382060` |
 | `gives`: `exportEntriesFn` | `ports/slean-lean/src/env/module_data.rs` `compute_ext_entries_with` | `a454ca44` |
 | `gives`: `statsFn` | `ports/slean-lean/src/env/environment.rs` `display_stats` | `6aed9aea` |
 | `gives`: `EnvExtension.getState`, `modifyState`: with the entries, too | `ports/slean-lean/src/env/pack_read.rs` `build_in_state` | `25559dc2` |
