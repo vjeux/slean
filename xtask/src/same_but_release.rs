@@ -9,7 +9,7 @@ use std::path::Path;
 pub const USAGE: &str = "  same-but-release OTHER [COMMIT]
       Whether COMMIT (default: HEAD) differs from the commit OTHER, of the Lean release whose answers it has (`ANSWERS_AS`), in the values that
       name a release and in nothing else (spec 036 FR15): says each value that differs, or everything else that does. (What's written
-      down of each version by itself, `merged-away.tsv` and `answered-by-hand.txt`, may be another.)
+      down of each version by itself, `merged-away.tsv` and `answered-by-hand.txt`, may be another, and so may a table's comments.)
 ";
 
 /// The two files that a release's values are in.
@@ -22,6 +22,18 @@ const SAID_OF_EACH: [&str; 2] = [
     "specs/036-multi-version-compat/merged-away.tsv",
     "xtask/data/answered-by-hand.txt",
 ];
+
+/// Whether `file` is a table of the specs that has other comments at `commit` than at `other` and nothing else: a version's own table says in its
+/// first lines whose it is.
+fn has_other_comments_alone(root: &Path, other: &str, commit: &str, file: &str) -> bool {
+    let lines = |at: &str| {
+        let text = git(root, &["show", &format!("{at}:{file}")]).ok()?;
+        let its = text.lines().filter(|l| !l.starts_with('#'));
+        Some(its.map(str::to_string).collect::<Vec<_>>())
+    };
+    let is_table = file.starts_with("specs/") && file.ends_with(".tsv");
+    is_table && lines(other).is_some_and(|its| Some(its) == lines(commit))
+}
 
 /// The constants of [`VALUES`] that may be others: which release it is, whose answers it has, and the library that it bundles beside. (Not the
 /// two other numbers of its version, nor CaDiCaL's, which slean itself is.)
@@ -89,6 +101,7 @@ pub(crate) fn values(root: &Path, other: &str, commit: &str) -> Result<Vec<Strin
     let mut wrong: Vec<String> = git(root, &["diff", "--name-only", other, commit])?
         .lines()
         .filter(|f| ![VALUES, HEADER].contains(f) && !SAID_OF_EACH.contains(f))
+        .filter(|f| !has_other_comments_alone(root, other, commit, f))
         .map(str::to_string)
         .collect();
     let (theirs, ours) = (items(&before)?, items(&after)?);
@@ -212,7 +225,7 @@ mod tests {
 
     /// spec 036 FR15: a commit whose release has the answers of the one before is that one's but for its values; one with another file changed, a
     /// value that says more than which release it is, another item, the header of another version, or answers of its own isn't. Comments may
-    /// be others, and what's written down of each version by itself.
+    /// be others, those of a table too, and what's written down of each version by itself.
     #[test]
     fn a_patch_release_differs_in_its_values_alone() {
         let r = Repo::new("same-but-release");
@@ -220,6 +233,9 @@ mod tests {
         let head = || run_git(&w, &["rev-parse", "HEAD"]);
         let header = |v: &str| crate::release_src::slean_version_h(v).unwrap();
         r.commit("a.rs", "a\n", "a program");
+        let (table, line) = ("specs/006-rules/its.1.tsv", "a\t1\n");
+        let of_table = |version: &str, line: &str| format!("# {version}'s own\n{line}# more\n");
+        r.commit(table, &of_table("4.1.0", line), "a table");
         r.commit(HEADER, &header("4.1.0"), "a header");
         r.commit(VALUES, &text("4.1.0", "VERSION", "3"), "a release");
         let before = head();
@@ -246,6 +262,16 @@ mod tests {
             r.commit(its_own, "its own\n", "a line of this version's own");
         }
         assert_eq!(values(&w, &before, &head()).unwrap(), said);
+        // (the published tool refused 1.29.0 of Lean 4.37.1 for the first line of `one-answer.37.tsv`)
+        r.commit(table, &of_table("4.1.1", line), "whose table it is");
+        assert_eq!(values(&w, &before, &head()).unwrap(), said);
+        r.commit(table, &of_table("4.1.1", "a\t2\n"), "a line of it");
+        assert!(why(&head()).ends_with("its.1.tsv"), "{}", why(&head()));
+        r.commit(table, &of_table("4.1.1", line), "as it was");
+        r.commit("b.tsv", "# a comment\n", "no table of the specs");
+        assert!(why(&head()).ends_with("b.tsv"), "{}", why(&head()));
+        run_git(&w, &["rm", "-q", "b.tsv"]);
+        run_git(&w, &["commit", "-q", "-m", "gone"]);
         r.commit("a.rs", "b\n", "another program");
         assert!(why(&head()).ends_with("release: a.rs"), "{}", why(&head()));
         let solver = after(&text("4.1.1", own, "4"), "4.1.1");
