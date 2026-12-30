@@ -47,6 +47,62 @@ pub(crate) fn set_limit(files: libc::rlim_t) {
     }
 }
 
+/// The program that takes the calling process's place has this process's open `file`, by the same number. For a new process between `fork` and `exec`, and for a signal's handler.
+#[cfg(unix)]
+pub fn goes_along(file: c_int) {
+    mark(file, 0);
+}
+
+/// No program that takes the calling process's place has this process's open `file`: none that it starts, either.
+#[cfg(unix)]
+pub(crate) fn stays(file: c_int) {
+    mark(file, libc::FD_CLOEXEC);
+}
+
+#[cfg(unix)]
+fn mark(file: c_int, how: c_int) {
+    // SAFETY: a mark of this process's own file.
+    unsafe { libc::fcntl(file, libc::F_SETFD, how) };
+}
+
+/// The program that takes the calling process's place has none of the files that this process has open, from the number `from` on, but those that [go along](goes_along) from now on. For a signal's
+/// handler, too.
+#[cfg(unix)]
+pub fn none_goes_along(from: c_int) {
+    #[cfg(target_os = "linux")]
+    {
+        // (Linux before 5.11 doesn't know that word)
+        const CLOEXEC: libc::c_uint = 4;
+        // SAFETY: marks of this process's own files.
+        if unsafe { libc::syscall(libc::SYS_close_range, from, libc::c_uint::MAX, CLOEXEC) } == 0 {
+            return;
+        }
+    }
+    (from..65_536).for_each(stays);
+}
+
+/// The files that this process has open, by their numbers.
+#[cfg(unix)]
+pub fn open_files() -> std::io::Result<Vec<c_int>> {
+    let all = match cfg!(target_os = "linux") {
+        true => "/proc/self/fd",
+        false => "/dev/fd",
+    };
+    let number = |of: std::fs::DirEntry| of.file_name().to_str()?.parse().ok();
+    Ok(std::fs::read_dir(all)?
+        .flatten()
+        .filter_map(number)
+        .collect())
+}
+
+/// The program that this process runs, to start it once more. (Linux finds it so even where another file has its name by now.)
+pub fn this_program() -> std::path::PathBuf {
+    match cfg!(target_os = "linux") {
+        true => "/proc/self/exe".into(),
+        false => std::env::current_exe().unwrap_or_default(),
+    }
+}
+
 /// Has `command`'s program find the limit of open files that this process was started with. (Where that's another one than this process has, std makes the process by a `fork`, which copies the
 /// tables of all of this one's memory: for what's started a few times. `lake` asks `git` before it raises its limit.)
 pub fn with_its_limit_back(command: &mut std::process::Command) {
@@ -78,6 +134,8 @@ pub struct Start<'a> {
     pub directory: Option<&'a CStr>,
     /// Whether it leads a session of its own.
     pub leads_a_session: bool,
+    /// An open file of this process's that the program has as well, by the same number ([`goes_along`]): never one of the first three, which `streams` says.
+    pub keeps: Option<c_int>,
 }
 
 /// What a standard stream of a program is.
@@ -209,6 +267,9 @@ unsafe fn become_it(it: &Start, mask: &libc::sigset_t) -> c_int {
         {
             return e();
         }
+        if let Some(file) = it.keeps {
+            goes_along(file);
+        }
         // (last of all: with the lower limit this process, which has all of the other's files, could open none)
         give_the_limit_back();
         libc::pthread_sigmask(libc::SIG_SETMASK, mask, core::ptr::null_mut());
@@ -253,6 +314,7 @@ mod tests {
             streams: [Stream::Null, Stream::Of(own.as_raw_fd()), Stream::Same],
             directory: None,
             leads_a_session: false,
+            keeps: None,
         };
         others(&mut it);
         // SAFETY: both lists as made above.
@@ -342,6 +404,13 @@ mod tests {
                 handles as *const () as libc::sighandler_t
             );
         }
+
+        // (one of this process's own files, by its number, if it's to have it)
+        let own = std::fs::File::open("/dev/null").unwrap().as_raw_fd();
+        let there = &format!("[ -e /proc/self/fd/{own} ]");
+        assert_eq!(sh(there, |_| ()).0, 1);
+        let kept = says(&["/bin/sh", "-c", there], &[], |it| it.keeps = Some(own));
+        assert_eq!(kept.unwrap().0, 0);
 
         let missing = says(&["/nowhere/sh"], &[], |_| ()).unwrap_err();
         assert_eq!(missing.raw_os_error(), Some(libc::ENOENT));

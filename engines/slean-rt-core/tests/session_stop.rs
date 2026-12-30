@@ -1,11 +1,14 @@
 //! What ends a process ends only its session, in a process that runs sessions (spec 044 FR10,
 //! FR42). Each case is a child process, which runs sessions that fail and others beside them.
-#![cfg(all(feature = "abi", target_os = "linux"))]
+#![cfg(all(feature = "abi", unix))]
 
 // the `IO.Error` constructors the runtime calls (slean-init's ports of `Init`'s)
 use slean_init as _;
 // slean-rt-std's C entries those ports call
 use slean_rt as _;
+
+#[path = "in_a_child/memory.rs"]
+mod memory;
 
 use slean_rt_core::frame::Owned;
 use slean_rt_core::session::{Ended, Session};
@@ -116,29 +119,8 @@ fn deep(n: u64) -> u64 {
     deep(n + 1) + a[(n % 32) as usize]
 }
 
-/// From now on the system gives the process `more` bytes beside those that it has, and refuses what is over that.
-fn memory_left(more: u64) {
-    // SAFETY: asks for a number.
-    let page = unsafe { libc::sysconf(libc::_SC_PAGESIZE) } as u64;
-    let has = std::fs::read_to_string("/proc/self/statm").unwrap();
-    let has: u64 = has.split(' ').next().unwrap().parse().unwrap();
-    let limit = libc::rlimit {
-        rlim_cur: has * page + more,
-        rlim_max: libc::RLIM_INFINITY,
-    };
-    // SAFETY: a limit of this process's own, no less than it has: only further mappings are refused.
-    unsafe { libc::setrlimit(libc::RLIMIT_AS, &limit) };
-}
-
-/// Lifts what [`memory_left`] set.
-fn memory_again() {
-    let limit = libc::rlimit {
-        rlim_cur: libc::RLIM_INFINITY,
-        rlim_max: libc::RLIM_INFINITY,
-    };
-    // SAFETY: a limit of this process's own.
-    unsafe { libc::setrlimit(libc::RLIMIT_AS, &limit) };
-}
+/// What [`fail`] has taken, so that the system refuses more.
+static TAKEN: std::sync::Mutex<Option<memory::Taken>> = std::sync::Mutex::new(None);
 
 /// Fails as `how` says, on the calling thread.
 fn fail(how: &str) {
@@ -154,7 +136,7 @@ fn fail(how: &str) {
         }
         "refused" => {
             // (the process's other threads ask for some memory meanwhile: refused, that ends the process)
-            memory_left(8 << 30);
+            *TAKEN.lock().unwrap() = Some(memory::leave(8 << 30));
             // SAFETY: 16 GiB, which the system refuses now.
             unsafe { std::hint::black_box(slean_rt_core::alloc::lean_alloc_object(16 << 30)) };
         }
@@ -237,7 +219,7 @@ fn what_ends_a_process_ends_only_its_session() {
             fail(&h);
         })
         .unwrap();
-        memory_again();
+        drop(TAKEN.lock().unwrap().take());
         let (stop, message, kept) = match how.as_str() {
             "overflow" => (ABORTED, "\nStack overflow detected. Aborting.\n", false),
             "internal" => (Stop::Exit(1), "INTERNAL PANIC: boom\n", true),
@@ -410,10 +392,13 @@ fn what_may_have_broken_the_process_ends_it() {
     let Some(how) = case() else {
         for (how, end, message) in [
             ("signal", "signal: 11", ""),
-            #[cfg(target_os = "linux")]
             (
                 "read-only",
-                "signal: 11",
+                if cfg!(target_os = "macos") {
+                    "signal: 10"
+                } else {
+                    "signal: 11"
+                },
                 "What is read of a module's file is read-only",
             ),
             ("c-abort", "signal: 6", ""),
@@ -440,18 +425,17 @@ fn what_may_have_broken_the_process_ends_it() {
         "signal" => unsafe { std::ptr::null_mut::<u64>().add(64).write_volatile(1) },
         // SAFETY: a fresh mapping; as above.
         "read-only" => unsafe {
-            let flags = libc::MAP_PRIVATE | libc::MAP_ANONYMOUS;
-            let p = libc::mmap(std::ptr::null_mut(), 4096, libc::PROT_READ, flags, -1, 0);
-            assert_ne!(p, libc::MAP_FAILED);
-            assert_eq!((p as *const u64).read_volatile(), 0);
-            (p as *mut u64).write_volatile(1)
+            let p = slean_os::pages::new(slean_os::page_size()).unwrap() as *mut u64;
+            assert!(slean_os::read_only(p.cast(), slean_os::page_size()));
+            assert_eq!(p.read_volatile(), 0);
+            p.write_volatile(1)
         },
         "c-abort" => std::process::abort(),
         "deep-in-c" => {
             std::hint::black_box(deep_in_c(0));
         }
         "machine" => {
-            memory_left(0);
+            let _taken = memory::leave(0);
             // SAFETY: a block of 1 MiB at a time, until the system refuses one.
             loop {
                 unsafe { std::hint::black_box(slean_rt_core::alloc::lean_alloc_object(1 << 20)) };
@@ -1118,12 +1102,9 @@ fn a_session_stopped_at_any_instruction_leaves_the_others_right() {
     end();
 }
 
-/// The memory the process holds (`RssAnon`), in MiB.
+/// The memory the process holds of its own, in MiB.
 fn held_mib() -> u64 {
-    let status = std::fs::read_to_string("/proc/self/status").unwrap();
-    let line = status.lines().find(|l| l.starts_with("RssAnon")).unwrap();
-    let kib: u64 = line.split_whitespace().nth(1).unwrap().parse().unwrap();
-    kib / 1024
+    slean_base::mem::held().own >> 20
 }
 
 /// `f` 512 MiB down the calling thread's stack.

@@ -36,7 +36,7 @@ fn in_memory(bytes: &[u8]) -> Option<PathBuf> {
     #[cfg(target_os = "linux")]
     {
         use std::os::fd::IntoRawFd as _;
-        let mut file = slean_olean::archive::memory_file().ok()?;
+        let mut file = slean_os::files::unnamed(None).ok()?;
         file.write_all(bytes).ok()?;
         // (never closed: the loader knows a library by its path, and would take the next file of that number for this one)
         Some(PathBuf::from(format!(

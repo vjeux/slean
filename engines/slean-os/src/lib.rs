@@ -5,6 +5,8 @@
 //!
 //! Every function has an arm for Linux, macOS and Windows. On a system without one it does not compile.
 
+#[cfg(unix)]
+pub mod fault;
 pub mod files;
 pub mod fork;
 pub mod late;
@@ -16,6 +18,8 @@ pub mod pages;
 #[cfg(windows)]
 pub mod places;
 pub mod room;
+#[cfg(unix)]
+pub mod shared;
 pub mod start;
 pub mod twice;
 
@@ -209,7 +213,7 @@ pub fn end_stack_below(most: usize) -> Option<usize> {
         // SAFETY: whole pages of the calling thread's own stack, below every frame that's in use: nobody else has anything there, and what earlier calls left there
         // nobody reads.
         let is_gone = unsafe {
-            libc::madvise(from as *mut _, to - from, libc::MADV_DONTNEED);
+            pages::anew(from, to - from);
             libc::mprotect(from as *mut _, to - from, libc::PROT_NONE) == 0
         };
         is_gone.then_some(to)

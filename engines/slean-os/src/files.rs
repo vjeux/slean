@@ -43,6 +43,55 @@ pub fn lock(file: &File, shared: bool, waits: bool) -> Result<bool> {
     }
 }
 
+/// A new empty file, open to read and write, that no path names and that goes once nobody has it open any more: in memory on Linux, so that neither a full disk nor a directory for temporary files that
+/// can't be written is in the way. On the other two it's in that directory, `among` or the process's: macOS takes its name away at once, and Windows as the file is closed. No program inherits it.
+pub fn unnamed(among: Option<&Path>) -> Result<File> {
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::fd::FromRawFd as _;
+        let _ = among;
+        // SAFETY: a name that ends in a null, for `/proc`; then a new descriptor that nobody else owns.
+        unsafe {
+            match libc::memfd_create(c"slean".as_ptr(), libc::MFD_CLOEXEC) {
+                -1 => Err(Error::last_os_error()),
+                file => Ok(File::from_raw_fd(file)),
+            }
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        use std::hash::BuildHasher as _;
+        let dir = among.map_or_else(std::env::temp_dir, Path::to_path_buf);
+        // (keys that the system draws)
+        let drawn = std::hash::RandomState::new();
+        let mut how = File::options();
+        how.read(true).write(true).create_new(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut how, 0o600);
+        #[cfg(windows)]
+        {
+            use windows_sys::Win32::Storage::FileSystem::FILE_FLAG_DELETE_ON_CLOSE;
+            std::os::windows::fs::OpenOptionsExt::custom_flags(&mut how, FILE_FLAG_DELETE_ON_CLOSE);
+        }
+        let mut n = 0;
+        loop {
+            let path = dir.join(format!(
+                "slean-{:016x}",
+                drawn.hash_one((std::process::id(), n))
+            ));
+            match how.open(&path) {
+                Ok(file) => {
+                    #[cfg(unix)]
+                    std::fs::remove_file(&path)?;
+                    return Ok(file);
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && n < 16 => n += 1,
+                Err(e) => return Err(e),
+            }
+        }
+    }
+}
+
 /// What the system's answer means: `taken` is what it says where somebody else has the lock.
 fn got(done: bool, taken: i32, waits: bool) -> Result<bool> {
     match done {
@@ -160,6 +209,27 @@ mod read_only {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 044 FR7: a file without a name is this process's alone, reads back what was written, also by another opening of it, and leaves nothing behind.
+    #[test]
+    fn a_file_without_a_name_leaves_nothing_behind() {
+        use std::io::{Read as _, Seek as _, Write as _};
+        let dir = std::env::temp_dir().join(format!("slean-os-unnamed-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut two = [unnamed(Some(&dir)).unwrap(), unnamed(Some(&dir)).unwrap()];
+        for (n, file) in two.iter_mut().enumerate() {
+            file.try_clone().unwrap().write_all(&[n as u8; 3]).unwrap();
+        }
+        for (n, mut file) in two.into_iter().enumerate() {
+            let mut all = Vec::new();
+            file.rewind().unwrap();
+            file.read_to_end(&mut all).unwrap();
+            assert_eq!(all, [n as u8; 3]);
+        }
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
+        std::fs::remove_dir(&dir).unwrap();
+        assert!(cfg!(target_os = "linux") || unnamed(Some(&dir)).is_err());
+    }
     use std::io::Write as _;
 
     /// spec 035 FR24: a file that nobody may write to is replaced as any other, in one step, and by its other name it stays what it was, and read-only. What can't be put there leaves it.

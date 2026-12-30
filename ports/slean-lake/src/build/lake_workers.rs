@@ -1282,10 +1282,10 @@ mod muxed {
             .arg(rss_budget_mib.to_string())
             .arg(at_once.to_string())
             .envs(env.iter().map(|(k, v)| (k.as_str(), v.as_str())))
-            .envs(slean_rt::runs::worker_variable())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit());
+        slean_rt::runs::goes_along_with_a_worker(command);
         let mut child = slean_base::starts::spawn(command).ok()?;
         let stdin = child.stdin.take()?;
         let mut stdout = BufReader::new(child.stdout.take()?);

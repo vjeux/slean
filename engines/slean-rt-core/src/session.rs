@@ -284,7 +284,6 @@ pub struct Session {
     /// What it left for.
     left_for: slean_base::sync::OnceLock<&'static str>,
     /// spec 044 FR41: where its effects are noted ([`crate::runs`]; 0: nowhere).
-    #[cfg(target_os = "linux")]
     effects_at: AtomicUsize,
     own_files: crate::runs::OwnFiles,
     #[cfg(unix)]
@@ -364,7 +363,6 @@ impl Session {
             share: Mutex::new((Some(share), others)),
             place: AtomicU8::new(STAYS),
             left_for: slean_base::sync::OnceLock::new(),
-            #[cfg(target_os = "linux")]
             effects_at: AtomicUsize::new(0),
             own_files: crate::runs::OwnFiles::new(),
             #[cfg(unix)]
@@ -797,18 +795,10 @@ impl Session {
         &self.stop
     }
 
-    #[cfg(target_os = "linux")]
     pub(crate) fn effects_at(&self) -> usize {
         self.effects_at.load(Ordering::Acquire)
     }
 
-    /// Nowhere: only on Linux does a run leave its effects where others see them.
-    #[cfg(not(target_os = "linux"))]
-    pub(crate) fn effects_at(&self) -> usize {
-        0
-    }
-
-    #[cfg(target_os = "linux")]
     pub(crate) fn note_effects_at(&self, at: usize) {
         self.effects_at.store(at, Ordering::Release);
     }
@@ -1531,7 +1521,7 @@ fn a_desk_lets_go() {
     // (once more: it was done before these)
     a_desk_leaves();
     // (what a deep piece used of the stack)
-    #[cfg(target_os = "linux")]
+    #[cfg(unix)]
     crate::stack_overflow::give_back_stack();
     crate::alloc::collect_all_free();
 }

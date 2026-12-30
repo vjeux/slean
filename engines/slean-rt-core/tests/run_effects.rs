@@ -1,5 +1,5 @@
-//! spec 044 FR41: what the run of a module in a process of its own changes outside is noted before it happens, for the build that has started it: on Linux in the build's
-//! table, on macOS and Windows in the file that `slean_base::imported` has for it.
+//! spec 044 FR41: what the run of a module in a process of its own changes outside is noted before it happens, for the build that has started it: on Linux and macOS in the
+//! build's table, on Windows in the file that `slean_base::imported` has for it.
 #![cfg(feature = "abi")]
 
 // the `IO.Error` constructors the runtime calls (slean-init's ports of `Init`'s)
@@ -9,7 +9,7 @@ use slean_rt as _;
 
 mod in_a_child;
 
-use in_a_child::{case, child, on, start, write_to};
+use in_a_child::{CASE, alone, case, child, on, spawn, start, wait_for, write_to};
 use slean_rt_core::frame::Owned;
 use slean_rt_core::io::{
     lean_io_create_tempdir, lean_io_create_tempfile, lean_io_hard_link, lean_io_prim_handle_mk,
@@ -37,6 +37,18 @@ fn a_run_s_effects_are_noted_before_they_happen() {
         std::fs::remove_dir_all(&dir).unwrap();
         return;
     }
+    // (as Lake starts a module's `lean`)
+    start();
+    let program = std::env::current_exe().unwrap();
+    let run = |how: &str, (name, value): (&str, String)| {
+        let env = [(CASE, how), (name, &value)];
+        wait_for(spawn(
+            program.to_str().unwrap(),
+            &alone(test),
+            &env,
+            [2, 1, 1],
+        ))
+    };
     for (how, has) in [
         ("read", false),
         ("outputs", false),
@@ -56,9 +68,7 @@ fn a_run_s_effects_are_noted_before_they_happen() {
         // (in a file a run says itself that it had none, once it has begun)
         let says_so = matches!(had, Noted::InAFile(_));
         assert_eq!(had.effects(), says_so, "{how}: before it");
-        let out = child(test, how, Some(had.variable()));
-        let ended_well = out.ends_with("exit status: 0") || out.ends_with("exit code: 0");
-        assert!(ended_well, "{how}: {out}");
+        assert_eq!(run(how, had.variable()), 0, "{how}");
         assert_eq!(had.effects(), has, "{how}");
     }
 }
@@ -189,7 +199,7 @@ fn effects_of(how: &str, dir: &Path) {
         // (a `lean` that it starts itself, with all that it inherits, has nothing to say there)
         "write-and-another-lean" => {
             write_to(&dir.join("x"));
-            let its = child("a_run_s_effects_are_noted_before_they_happen", "read", None);
+            let its = child("a_run_s_effects_are_noted_before_they_happen", "read");
             assert!(its.ends_with(": 0"), "{its}");
         }
         "remove" => {
@@ -204,21 +214,12 @@ fn effects_of(how: &str, dir: &Path) {
             write_to(&dir.join("Pk/Foo/Bar.olean"));
         }
         "process" => {
-            let text = |s: &str| Owned::string(s.as_bytes());
-            let empty = || Owned::array(vec![]);
-            // a program that does nothing, its standard streams inherited
-            let program = match cfg!(windows) {
-                true => ("cmd", vec![text("/c"), text("exit")]),
-                false => ("true", vec![]),
+            // a program that does nothing
+            let (program, args): (_, &[&str]) = match cfg!(windows) {
+                true => ("cmd", &["/c", "exit"]),
+                false => ("true", &[]),
             };
-            let streams = Owned::ctor(0, vec![], &[1, 1, 1]);
-            let none = Owned::boxed(0);
-            let arguments = Owned::array(program.1);
-            let fields = vec![streams, text(program.0), arguments, none, empty()];
-            let args = Owned::ctor(0, fields, &[1, 0]).into_raw();
-            // SAFETY: an owned `SpawnArgs`; an owned result.
-            let r = unsafe { Owned::from_raw(slean_rt_core::process::lean_io_process_spawn(args)) };
-            assert_eq!(r.borrow().ctor_tag(), Some(0));
+            spawn(program, args, &[], [1; 3]);
         }
         "socket" => {
             // SAFETY: an owned result.

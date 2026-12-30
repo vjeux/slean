@@ -1911,7 +1911,11 @@ pub fn set_virtual_bytes_hook(hook: VirtualBytesHook) {
 fn virtual_open(path: &[u8]) -> Option<std::io::Result<std::fs::File>> {
     use std::io::{Seek as _, Write as _};
     let bytes = VIRTUAL_BYTES_HOOK.get()?(path)?;
-    Some(unnamed_file().and_then(|mut file| {
+    // (where a system has it among the temporary files, among the run's)
+    let dir = crate::uv::sys::tmpdir().ok();
+    let dir = dir.as_deref().map(os_str);
+    let unnamed = slean_os::files::unnamed(dir.as_deref().map(std::path::Path::new));
+    Some(unnamed.and_then(|mut file| {
         file.write_all(&bytes)?;
         file.rewind()?;
         Ok(file)
@@ -2744,34 +2748,6 @@ fn win_temp_candidate() -> Result<std::path::PathBuf, c_int> {
     }
     let dir = crate::uv::sys::tmpdir()?;
     Ok(std::path::Path::new(&*os_str(&dir)).join(name))
-}
-
-#[cfg(target_os = "linux")]
-use crate::os::unnamed_file;
-
-/// A new empty file, open for reading and writing, that goes with its last handle: in the temporary
-/// directory, its name removed at once, or by Windows when it closes the file.
-#[cfg(all(unix, not(target_os = "linux")))]
-fn unnamed_file() -> std::io::Result<std::fs::File> {
-    use std::os::unix::ffi::OsStrExt as _;
-    let mut path = temp_template().map_err(|e| std::io::Error::from_raw_os_error(-e))?;
-    let file = crate::os::make_temp_file(&mut path).map_err(std::io::Error::from_raw_os_error)?;
-    std::fs::remove_file(std::ffi::OsStr::from_bytes(&path[..path.len() - 1]))?;
-    Ok(file)
-}
-
-/// As the other platforms'.
-#[cfg(windows)]
-fn unnamed_file() -> std::io::Result<std::fs::File> {
-    use std::os::windows::fs::OpenOptionsExt as _;
-    use windows_sys::Win32::Storage::FileSystem::FILE_FLAG_DELETE_ON_CLOSE;
-    let path = win_temp_candidate().map_err(|_| std::io::ErrorKind::NotFound)?;
-    std::fs::OpenOptions::new()
-        .read(true)
-        .write(true)
-        .create_new(true)
-        .custom_flags(FILE_FLAG_DELETE_ON_CLOSE)
-        .open(path)
 }
 
 /// Whether `name` can name an environment variable (io.cpp's `is_env_var_name`, Lean v4.37): not
