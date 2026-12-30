@@ -1,4 +1,4 @@
-//! spec 044 FR1: a process whose runs are sessions, on every system: `lake build` and its workers (Linux), and `slean check`'s workers (spec 033 FR2).
+//! spec 044 FR1: a process whose runs are sessions, on every system: `lake build` and its workers, and `slean check`'s workers (spec 033 FR2).
 
 /// spec 044 FR47: something that a session left is freed, with an `id` all that it had itself: what others keep for it goes, too.
 /// In this order: what the interpreter has of it, its environment too; what the kernel knows of environments that nobody else has,
