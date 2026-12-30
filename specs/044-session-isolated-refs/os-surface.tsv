@@ -12,6 +12,21 @@ engines/slean-os/src/files.rs	read_only::replace_in_two	std::fs::set_permissions
 engines/slean-os/src/files.rs	read_only::replace_in_two	std::process::id	process	two names of slean's own files that the caller hands over (spec 035 FR24: a file that was made whole takes the place of another; the process's id only for a name that nobody else takes meanwhile): no state of the process's
 engines/slean-os/src/files.rs	rename	std::fs::rename	process	two names of slean's own files that the caller hands over (spec 035 FR24: a file that was made whole takes the place of another; the process's id only for a name that nobody else takes meanwhile): no state of the process's
 engines/slean-os/src/files.rs	rename	std::fs::symlink_metadata	process	two names of slean's own files that the caller hands over (spec 035 FR24: a file that was made whole takes the place of another; the process's id only for a name that nobody else takes meanwhile): no state of the process's
+engines/slean-os/src/files.rs	unnamed	libc::memfd_create	process	a new file that no path names, which its one user has: in memory, or a temporary one whose name is gone at once (what a module's run wrote, spec 044 FR7)
+engines/slean-os/src/files.rs	unnamed	std::env::temp_dir	process	a new file that no path names, which its one user has: in memory, or a temporary one whose name is gone at once (what a module's run wrote, spec 044 FR7). (The directory, where whoever asks gives none: `virtual_open` gives its session's.)
+engines/slean-os/src/files.rs	unnamed	std::fs::File::from_raw_fd	process	a new file that no path names, which its one user has: in memory, or a temporary one whose name is gone at once (what a module's run wrote, spec 044 FR7)
+engines/slean-os/src/files.rs	unnamed	std::fs::File::options	process	a new file that no path names, which its one user has: in memory, or a temporary one whose name is gone at once (what a module's run wrote, spec 044 FR7)
+engines/slean-os/src/files.rs	unnamed	std::fs::remove_file	process	a new file that no path names, which its one user has: in memory, or a temporary one whose name is gone at once (what a module's run wrote, spec 044 FR7)
+engines/slean-os/src/files.rs	unnamed	std::process::id	process	a name that no other process gives a temporary file, gone again at once
+engines/slean-os/src/shared.rs	Shared::new	libc::close	process	memory that a process shares with those it starts (a build's runs, spec 044 FR41): the process's own
+engines/slean-os/src/shared.rs	Shared::new	std::process::id	process	a number drawn for that memory
+engines/slean-os/src/shared.rs	is_it	libc::fstat	process	how long a file is that this process was started with: whether it's that memory
+engines/slean-os/src/shared.rs	is_it	libc::munmap	process	what was mapped just now of a file that isn't that memory
+engines/slean-os/src/start.rs	mark	libc::fcntl	process	whether a program that takes this process's place, or a new one on its way to a program, has one of its files (spec 044 FR41, FR51)
+engines/slean-os/src/start.rs	none_goes_along	libc::SYS_close_range	process	a build that starts over: the program that takes this process's place has none of its files but those that it's to have (spec 044 FR51)
+engines/slean-os/src/start.rs	none_goes_along	libc::syscall	process	a build that starts over: the program that takes this process's place has none of its files but those that it's to have (spec 044 FR51)
+engines/slean-os/src/start.rs	open_files	std::fs::read_dir	process	which files this process was started with, asked before a build's first module (spec 044 FR51)
+engines/slean-os/src/start.rs	this_program	std::env::current_exe	process	the running program, every session's
 engines/slean-os/src/start.rs	become_it	libc::SIGRTMAX	subprocess-only	the new process on its way to the program that a run asks for (spec 031 FR149, spec 010 FR50): its own streams, directory, signals, session and limit
 engines/slean-os/src/start.rs	become_it	libc::__errno_location	subprocess-only	the new process on its way to the program that a run asks for (spec 031 FR149, spec 010 FR50): its own streams, directory, signals, session and limit
 engines/slean-os/src/start.rs	become_it	libc::chdir	subprocess-only	the new process on its way to the program that a run asks for (spec 031 FR149, spec 010 FR50): its own streams, directory, signals, session and limit
@@ -34,7 +49,6 @@ engines/slean-os/src/lib.rs	raise	libc::getrlimit	process	the process's own limi
 engines/slean-os/src/lib.rs	raise	libc::setrlimit	process	the process's own limit, raised by `lake` before the first module runs in it (spec 031 FR149)
 engines/slean-os/src/lib.rs	address_space_left	libc::getrlimit	process	the address space is the process's: its limit, and how much is in use
 engines/slean-os/src/lib.rs	address_space_left	std::fs::read_to_string	process	the address space is the process's: its limit, and how much is in use
-engines/slean-os/src/lib.rs	end_stack_below	libc::madvise	process	the calling thread's own stack ends where one of Lean's does (spec 010 FR116): pages that no frame is on
 engines/slean-os/src/lib.rs	end_stack_below	libc::mprotect	process	the calling thread's own stack ends where one of Lean's does (spec 010 FR116): pages that no frame is on
 engines/slean-os/src/lib.rs	rest_of_stack	libc::sysconf	process	how large a page is
 engines/slean-os/src/lib.rs	whole_stack	libc::mprotect	process	all of the calling thread's own stack is there again (spec 010 FR116)
@@ -260,8 +274,6 @@ engines/slean-rt-core/src/second_stack.rs	imp::reservations_count	libc::getrlimi
 engines/slean-rt-core/src/second_stack.rs	imp::reservations_count	std::fs::read	process	whether the system promises more memory than it has: the system's
 engines/slean-rt-core/src/stack_overflow.rs	stack_that_ends_at	libc::sysconf	process	the stack overflow guard: signal handlers and each thread's alternate stack, the process's (spec 010)
 engines/slean-rt-core/src/stack_overflow.rs	crashed	libc::abort	process	a stack overflow ends the process, as Lean's runtime does
-engines/slean-rt-core/src/stack_overflow.rs	give_back_stack	libc::madvise	process	threads are the process's: the calling thread's own stack (FR10)
-engines/slean-rt-core/src/stack_overflow.rs	give_back_stack	libc::sysconf	process	the size of a page: a constant
 engines/slean-rt-core/src/stack_overflow.rs	install	libc::sigaction	process	the stack overflow guard: signal handlers and each thread's alternate stack, the process's (spec 010)
 engines/slean-rt-core/src/stack_overflow.rs	crashed	libc::sigaction	process	the stack overflow guard: signal handlers and each thread's alternate stack, the process's (spec 010)
 engines/slean-rt-core/src/stack_overflow.rs	say	libc::write	process	a stack overflow ends the process, as Lean's runtime does
@@ -397,7 +409,6 @@ engines/slean-rt-core/src/os.rs	make_temp_dir	libc::mkdtemp	process	a new file o
 engines/slean-rt-core/src/os.rs	make_temp_file	libc::mkostemp	process	a new file or directory in the temporary directory, by absolute path
 engines/slean-rt-core/src/os.rs	signal_child	libc::kill	subprocess-only	a child the run spawned: whether it runs, its signals, its exit
 engines/slean-rt-core/src/os.rs	signal_child	libc::killpg	subprocess-only	a child the run spawned: whether it runs, its signals, its exit
-engines/slean-rt-core/src/os.rs	unnamed_file	libc::memfd_create	process	a new file that no path names (memory, or a file removed at once), which its one user has
 engines/slean-rt-core/src/os.rs	wait_child	libc::waitpid	subprocess-only	a child the run spawned: whether it runs, its signals, its exit
 engines/slean-rt-core/src/own_pid.rs	id	std::process::id	process	the id of a process that one run has to itself; a run that shares its process has another (FR49)
 engines/slean-rt-core/src/own_pid.rs	start	std::process::Stdio::null	process	that process's output
@@ -434,11 +445,9 @@ engines/slean-rt-core/src/runs.rs	writes_outputs_of	std::env::current_dir	sessio
 engines/slean-rt-core/src/runs.rs	note_needs_own_process	std::fs::write	process	a note beside the file that the run writes, by the path that its caller gave (FR48)
 engines/slean-rt-core/src/runs.rs	ended_well_alone	std::fs::read	process	a note beside the file that the run writes, by the path that its caller gave (FR51)
 engines/slean-rt-core/src/runs.rs	ended_well_alone	std::fs::remove_file	process	a note beside the file that the run writes, by the path that its caller gave (FR51)
-engines/slean-rt-core/src/runs_linux.rs	*	*	process	the table of the build's runs, and the build's end when one breaks its process (FR40, FR41): the process's, set up before any session
+engines/slean-rt-core/src/runs_unix.rs	*	*	process	the table of the build's runs, and the build's end when one breaks its process (FR40, FR41): the process's, set up before any session
 engines/slean-rt-core/src/io.rs	flush_without_waiting	*	session	stdout: the session's own stream, or the process's for a process that ends (FR10, spec 010 FR14)
 engines/slean-rt-core/src/io.rs	stat_on_disk	std::fs::metadata	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
-engines/slean-rt-core/src/io.rs	unnamed_file	std::fs::OpenOptions::new	process	a new file that no path names (memory, or a file removed at once), which its one user has
-engines/slean-rt-core/src/io.rs	unnamed_file	std::fs::remove_file	process	a new file that no path names (memory, or a file removed at once), which its one user has
 engines/slean-rt-core/src/alloc.rs	end_out_of_memory	*	session	exit: the process's, for a machine out of memory (spec 010 FR14; spec 044 FR10: one program's own request ends its session)
 engines/slean-rt-core/src/alloc.rs	new_heap	libc::malloc	process	the allocator: one heap for every session's objects and Rust's blocks (spec 010)
 engines/slean-rt-core/src/alloc.rs	rust_alloc_other	libc::malloc	process	the allocator: one heap for every session's objects and Rust's blocks (spec 010)

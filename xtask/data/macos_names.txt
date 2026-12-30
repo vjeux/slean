@@ -118,6 +118,7 @@ libSystem _dup
 libSystem _dup2
 libSystem _environ
 libSystem _execv
+libSystem _execve
 libSystem _execvp
 libSystem _exit
 libSystem _exp

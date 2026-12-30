@@ -1,4 +1,4 @@
-//! [`crate::runs`] on Linux, the one system whose slean runs modules as sessions.
+//! [`crate::runs`] on Linux and macOS, where `lake build` runs modules as sessions.
 
 use super::Before;
 use core::ffi::{c_char, c_int};
@@ -7,6 +7,7 @@ use core::sync::atomic::{
 };
 use slean_base::env::Var;
 use slean_base::sync::OnceLock;
+use slean_os::shared::Shared;
 use std::ffi::{CString, OsString};
 
 /// One run of [`Table`].
@@ -39,19 +40,32 @@ fn key(name: &str) -> u64 {
 /// How many runs the table holds: those going on, and those that ended after an effect.
 const ENTRIES: usize = 1 << 16;
 
-/// The build's runs, in shared memory (a memory file, whose untouched pages cost nothing).
+/// The build's runs, in memory that the processes share which the build starts for them (its untouched pages cost nothing).
 #[derive(Clone, Copy)]
 struct Table {
     entries: &'static [Entry; ENTRIES],
-    /// Its memory file in the process that made it: `<process>:<descriptor>`.
-    process: u32,
-    fd: c_int,
+    shared: Shared,
 }
 
-/// The variable that names the table to a process the build starts: `<process>:<descriptor>`, and
+impl Table {
+    const SIZE: usize = size_of::<[Entry; ENTRIES]>();
+
+    fn of(shared: Shared) -> Table {
+        // SAFETY: memory of that size from a page's start on, which stays; every bit pattern is a valid `Entry`, whose fields are atomics.
+        let entries = unsafe { &*(shared.at as *const [Entry; ENTRIES]) };
+        Table { entries, shared }
+    }
+
+    /// The one that this process was told of by that name, and that went along with it.
+    fn named(name: &str) -> Option<Table> {
+        Shared::of(name, Table::SIZE).map(Table::of)
+    }
+}
+
+/// The variable that names the table to a process the build starts, with which it goes along: its name, and
 /// `:<entry>` when the process is one run.
 const RUNS: Var = slean_base::env::SLEAN_INTERNAL_RUNS;
-/// The variable that names it to the process a build goes on in, which starts it over: `<descriptor>:<times>`, with how
+/// The variable that names it to the process a build goes on in, which starts it over: `<name>:<times>`, with how
 /// often the build has started over.
 const STARTED_OVER: Var = slean_base::env::SLEAN_INTERNAL_STARTED_OVER;
 /// The process's table: the one it made, or the one of the build that started it.
@@ -60,58 +74,19 @@ static TABLE: OnceLock<Option<Table>> = OnceLock::new();
 /// The run this process is, in a process the build started for one module.
 static OWN_RUN: AtomicPtr<Entry> = AtomicPtr::new(core::ptr::null_mut());
 
-/// The memory file `fd`, mapped.
-fn map(fd: c_int) -> Option<&'static [Entry; ENTRIES]> {
-    // SAFETY: a mapping of the file's own pages, shared and never unmapped, of the size the file
-    // was given; every bit pattern is a valid `Entry`, whose fields are atomics.
-    unsafe {
-        let p = libc::mmap(
-            core::ptr::null_mut(),
-            size_of::<[Entry; ENTRIES]>(),
-            libc::PROT_READ | libc::PROT_WRITE,
-            libc::MAP_SHARED,
-            fd,
-            0,
-        );
-        (p != libc::MAP_FAILED).then(|| &*(p as *const [Entry; ENTRIES]))
-    }
-}
-
 /// A new table of this process.
 fn new_table() -> Option<Table> {
-    // SAFETY: a new memory file, closed when a program starts, given its size and mapped.
-    unsafe {
-        let fd = libc::memfd_create(c"slean-runs".as_ptr(), libc::MFD_CLOEXEC);
-        if fd < 0 || libc::ftruncate(fd, size_of::<[Entry; ENTRIES]>() as libc::off_t) != 0 {
-            return None;
-        }
-        Some(Table {
-            entries: map(fd)?,
-            process: std::process::id(),
-            fd,
-        })
-    }
+    Shared::new(Table::SIZE).map(Table::of)
 }
 
 /// The table the variable [`RUNS`] names, of the build that started this process, and the entry of
 /// this process's run.
 fn table_of_the_build(value: &str) -> Option<(Table, Option<usize>)> {
-    use std::os::fd::IntoRawFd as _;
-    let mut parts = value.split(':');
-    let process: u32 = parts.next()?.parse().ok()?;
-    let fd: c_int = parts.next()?.parse().ok()?;
-    let entry = parts.next().and_then(|n| n.parse().ok());
-    let file = std::fs::File::options()
-        .read(true)
-        .write(true)
-        .open(format!("/proc/{process}/fd/{fd}"))
-        .ok()?;
-    let table = Table {
-        entries: map(file.into_raw_fd())?,
-        process,
-        fd,
+    let (name, entry) = match value.split_once(':') {
+        Some((name, entry)) => (name, Some(entry.parse().ok()?)),
+        None => (value, None),
     };
-    Some((table, entry))
+    Some((Table::named(name)?, entry))
 }
 
 /// What the build that started this process says about its runs ([`super::read_environment`]).
@@ -136,16 +111,13 @@ static TIMES: AtomicU32 = AtomicU32::new(0);
 
 /// This process goes on with a build that another one, whose place it took, began: `value` says where the runs are.
 fn go_on(value: &str) -> Option<()> {
-    let (fd, times) = value.split_once(':')?;
-    let (fd, times) = (fd.parse().ok()?, times.parse().ok()?);
-    let entries = map(fd)?;
-    // SAFETY: the descriptor this process was given, closed when a program starts.
-    unsafe { libc::fcntl(fd, libc::F_SETFD, libc::FD_CLOEXEC) };
+    let (name, times) = value.split_once(':')?;
+    let (table, times) = (Table::named(name)?, times.parse().ok()?);
     // (the programs that ended with the process before ([`end_programs`]) are this one's children, whom nobody else waits for: it has started none yet)
     // SAFETY: a status that nobody reads.
     while unsafe { libc::waitpid(-1, core::ptr::null_mut(), libc::WNOHANG) } > 0 {}
     // (what had changed nothing runs again)
-    for e in entries {
+    for e in table.entries {
         let taken = if e.effects.load(Ordering::Acquire) != 0 {
             ENDED
         } else if e.taken.load(Ordering::Acquire) == SUSPECT {
@@ -156,12 +128,6 @@ fn go_on(value: &str) -> Option<()> {
         e.stopped.store(0, Ordering::Release);
         e.taken.store(taken, Ordering::Release);
     }
-    let process = std::process::id();
-    let table = Table {
-        entries,
-        process,
-        fd,
-    };
     TABLE.set(Some(table)).ok()?;
     TIMES.store(times, Ordering::Release);
     Some(())
@@ -203,7 +169,7 @@ static GOING_ON: AtomicU32 = AtomicU32::new(0);
 /// spec 044 FR41: whether a run says itself, in the file in which it says what its imports hold ([`slean_base::imported`]), that it had no effects. Here the table has them.
 pub(super) const SAYS_IT_ITSELF: bool = false;
 
-/// Notes that a run named `name` starts (`None` without a table: another system than Linux). When it shares this
+/// Notes that a run named `name` starts (`None` without a table: the system refuses it). When it shares this
 /// process, `note` is where to say that it was going on when the process broke. In a build that ends it never returns.
 pub fn run(name: &str, note: Option<&std::path::Path>) -> Option<Run> {
     static NEXT: AtomicU32 = AtomicU32::new(0);
@@ -242,13 +208,13 @@ impl Run {
     }
 
     /// The variable, with its value, that tells a process of slean's started for this run to note
-    /// its effects here.
+    /// its effects here. (The table goes along with a program that `IO.Process.spawn` gives it: [`goes_along`].)
     pub fn variable(&self) -> (&'static str, String) {
-        let Table { process, fd, .. } = self.table;
-        (RUNS.name, format!("{process}:{fd}:{}", self.index))
+        let name = self.table.shared.name();
+        (RUNS.name, format!("{name}:{}", self.index))
     }
 
-    /// The run's place in the table, for a process that serves many runs ([`worker_variable`]).
+    /// The run's place in the table, for a process that serves many runs ([`goes_along_with_a_worker`]).
     pub fn index(&self) -> usize {
         self.index
     }
@@ -279,11 +245,25 @@ impl Drop for Run {
     }
 }
 
-/// The variable that tells a process of slean's, which will serve many of the build's runs, where
-/// the table is; [`note_served`] then takes a run's [`Run::index`].
-pub fn worker_variable() -> Option<(&'static str, String)> {
-    let table = (*TABLE.get_or_init(new_table))?;
-    Some((RUNS.name, format!("{}:{}", table.process, table.fd)))
+/// Has the table go along with the process of slean's that `command` starts, which will serve many of the build's runs;
+/// [`note_served`] then takes a run's [`Run::index`].
+pub fn goes_along_with_a_worker(command: &mut std::process::Command) {
+    if let Some(table) = *TABLE.get_or_init(new_table) {
+        table.shared.goes_along_with(command);
+        command.env(RUNS.name, table.shared.name());
+    }
+}
+
+/// The table's file, for a program that's started with the variables `env`, if they tell it of this process's table: then it has to have that, too.
+pub(crate) fn goes_along(env: &[(Vec<u8>, Option<Vec<u8>>)]) -> Option<c_int> {
+    let is_told = env.iter().any(|(name, _)| name == RUNS.name.as_bytes());
+    is_told.then(|| {
+        TABLE
+            .get()
+            .copied()
+            .flatten()
+            .map(|table| table.shared.file())
+    })?
 }
 
 /// Notes the effects of the session `s` as those of the run at `index` of the build that started
@@ -486,8 +466,8 @@ static NAMES: Texts = [const { AtomicPtr::new(core::ptr::null_mut()) }; ENTRIES]
 /// The file that says of the module of each entry's run, one in this process, that it's to have one of its own.
 static NOTES: Texts = [const { AtomicPtr::new(core::ptr::null_mut()) }; ENTRIES];
 
-/// Wakes [`end`]'s thread; a semaphore, which a signal handler may post.
-static mut WAKE: core::mem::MaybeUninit<libc::sem_t> = core::mem::MaybeUninit::uninit();
+/// The two ends of a pipe: a byte in it wakes [`end`]'s thread, and a signal handler may write one.
+static WAKE: [AtomicI32; 2] = [const { AtomicI32::new(-1) }; 2];
 
 /// How long [`BEFORE`] may take, in seconds: the build ends then all the same.
 const BEFORE_LIMIT: u32 = 60;
@@ -504,18 +484,21 @@ pub fn set_up(before: fn()) {
     if let Some(command) = Command::of_this_process() {
         let _ = COMMAND.set(command);
     }
-    // SAFETY: once ([`BEFORE`] is set once), before the thread and the handlers that use it.
+    let mut ends = [0; 2];
+    if crate::os::pipe_cloexec(&mut ends, false) != 0 {
+        return;
+    }
+    for (place, end) in WAKE.iter().zip(ends) {
+        place.store(end, Ordering::Release);
+    }
+    let thread = slean_base::thread::Builder::new().name("crashed".into());
+    if thread.spawn(end).is_err() {
+        return;
+    }
+    // SAFETY: handlers that do what one may, installed once ([`BEFORE`] is set once).
     unsafe {
-        if libc::sem_init((&raw mut WAKE).cast(), 0, 0) != 0
-            || slean_base::thread::Builder::new()
-                .name("crashed".into())
-                .spawn(end)
-                .is_err()
-        {
-            return;
-        }
-        // (`SIGSEGV` and `SIGBUS` have the stack overflow's handler, which calls [`fatal`])
-        for signal in [libc::SIGABRT, libc::SIGILL, libc::SIGFPE] {
+        // (`SIGSEGV` and `SIGBUS` have the stack overflow's handler, which calls [`fatal`]. On ARM64 a C compiler's trap is `SIGTRAP`.)
+        for signal in [libc::SIGABRT, libc::SIGILL, libc::SIGFPE, libc::SIGTRAP] {
             let mut action: libc::sigaction = core::mem::zeroed();
             action.sa_flags = libc::SA_ONSTACK;
             action.sa_sigaction = on_signal as *const () as usize;
@@ -528,9 +511,13 @@ pub fn set_up(before: fn()) {
 extern "C" fn on_signal(signal: c_int) {
     slean_base::crash::note_signal(signal);
     fatal(signal, true);
-    // No run is going on: the signal comes again, and ends the process.
+    // No run is going on: the process ends by it, as if nobody had handled it. (It wouldn't come again by itself where somebody has sent it, nor for a
+    // trap on x86-64, whose instruction is behind the thread by then. This one waits until the handler has returned.)
     // SAFETY: async-signal-safe.
-    unsafe { libc::signal(signal, libc::SIG_DFL) };
+    unsafe {
+        libc::signal(signal, libc::SIG_DFL);
+        libc::raise(signal);
+    }
 }
 
 /// spec 044 FR40: the process cannot go on, because of `signal`, raised by the run this thread works
@@ -559,8 +546,12 @@ pub(crate) fn fatal(signal: c_int, own: bool) {
         entry.signal.store(signal as u32, Ordering::Release);
     }
     SIGNAL.store(signal, Ordering::Release);
-    // SAFETY: the semaphore `set_up` made.
-    unsafe { libc::sem_post((&raw mut WAKE).cast()) };
+    let to = WAKE[1].load(Ordering::Acquire);
+    // SAFETY: the pipe that `set_up` made, and a byte.
+    if unsafe { libc::write(to, b"!".as_ptr().cast(), 1) } != 1 {
+        // (somebody else's code has closed it)
+        say_and_exit()
+    }
     crate::stop::stay()
 }
 
@@ -582,10 +573,25 @@ fn end() {
     extern "C" fn on_alarm(_: c_int) {
         say_and_exit()
     }
-    // SAFETY: waits for the semaphore `set_up` made; then installs a handler that only uses what
+    // SAFETY: waits for a byte in the pipe `set_up` made; then installs a handler that only uses what
     // was made before, and asks for its signal.
     unsafe {
-        while libc::sem_wait((&raw mut WAKE).cast()) != 0 {}
+        let (from, mut byte) = (WAKE[0].load(Ordering::Acquire), 0u8);
+        loop {
+            match libc::read(from, (&raw mut byte).cast(), 1) {
+                1 => break,
+                -1 if crate::io::errno() == libc::EINTR => {}
+                _ => {
+                    // (somebody else's code has closed it: a run that breaks the process ends it)
+                    READY.store(false, Ordering::Release);
+                    return;
+                }
+            }
+        }
+        // (a C library's `abort` may have blocked the signals of all threads, not only of its own)
+        let mut none: libc::sigset_t = core::mem::zeroed();
+        libc::sigemptyset(&mut none);
+        libc::pthread_sigmask(libc::SIG_SETMASK, &none, core::ptr::null_mut());
         let mut action: libc::sigaction = core::mem::zeroed();
         action.sa_sigaction = on_alarm as *const () as usize;
         libc::sigaction(libc::SIGALRM, &action, core::ptr::null_mut());
@@ -651,6 +657,8 @@ struct Command {
     args: Vec<usize>,
     /// As [`Command::args`], its environment's entries, [`VARIABLE`] the last.
     variables: Vec<usize>,
+    /// How that one begins: what follows is how often the build has started over.
+    started_over: String,
     /// The descriptors that this process was started with, besides the standard three.
     inherited: Vec<c_int>,
     /// The signals blocked when it was set up.
@@ -659,7 +667,7 @@ struct Command {
 
 static COMMAND: OnceLock<Command> = OnceLock::new();
 /// Room for the next process's variable [`STARTED_OVER`].
-static mut VARIABLE: [u8; 64] = [0; 64];
+static mut VARIABLE: [u8; 128] = [0; 128];
 
 impl Command {
     /// The one that this process was started with.
@@ -668,6 +676,7 @@ impl Command {
             use std::os::unix::ffi::OsStringExt as _;
             CString::new(s.into_vec()).ok()
         };
+        let table = (*TABLE.get()?)?;
         let program = c_string(std::env::current_exe().ok()?.into_os_string())?;
         let keep = |s: CString| s.into_raw().expose_provenance();
         let args = std::env::args_os().filter_map(c_string).map(keep);
@@ -680,8 +689,7 @@ impl Command {
         // (what the process opened itself is closed when a program starts)
         // SAFETY: reads a descriptor's flags.
         let kept = |fd: &c_int| *fd > 2 && unsafe { libc::fcntl(*fd, libc::F_GETFD) } == 0;
-        let open = std::fs::read_dir("/proc/self/fd").ok()?;
-        let open = open.filter_map(|e| e.ok()?.file_name().to_str()?.parse().ok());
+        let open = slean_os::start::open_files().ok()?.into_iter();
         // SAFETY: an all-zero signal set is valid; reads this thread's mask into it.
         let mask = unsafe {
             let mut mask: libc::sigset_t = core::mem::zeroed();
@@ -694,6 +702,7 @@ impl Command {
             variables: variables
                 .chain([(&raw const VARIABLE).expose_provenance(), 0])
                 .collect(),
+            started_over: format!("{}={}:", STARTED_OVER.name, table.shared.name()),
             inherited: open.filter(kept).collect(),
             mask,
         })
@@ -747,8 +756,8 @@ fn start_over() {
     write(b" The build goes on in a new one, where the modules that were running have one each.\n");
     // (nobody waits for them any more)
     end_programs();
-    // SAFETY: only system calls, on data made for the process's life. This thread alone writes `VARIABLE`, whose 64 bytes
-    // have room for the name, two numbers of at most ten digits each and three signs.
+    // SAFETY: only system calls, on data made for the process's life. This thread alone writes `VARIABLE`, whose 128 bytes
+    // have room for the variable's name, the table's of at most 27 letters, a number of ten digits and three signs.
     unsafe {
         let mut n = 0;
         let mut put = |b: &[u8]| {
@@ -757,24 +766,17 @@ fn start_over() {
                 n += 1;
             }
         };
-        put(STARTED_OVER.name.as_bytes());
-        put(b"=");
-        // fits: a descriptor
-        put(Digits::of(table.fd as u32).text());
-        put(b":");
+        put(c.started_over.as_bytes());
         put(Digits::of(times).text());
         put(b"\0");
         libc::alarm(0);
         // (only what the process was started with, and the table, stay open)
-        const CLOEXEC: u32 = 4;
-        if libc::syscall(libc::SYS_close_range, 3u32, u32::MAX, CLOEXEC) != 0 {
-            for fd in 3..65536 {
-                libc::fcntl(fd, libc::F_SETFD, libc::FD_CLOEXEC);
-            }
+        slean_os::start::none_goes_along(3);
+        for &file in c.inherited.iter().chain([&table.shared.file()]) {
+            slean_os::start::goes_along(file);
         }
-        for &fd in c.inherited.iter().chain([&table.fd]) {
-            libc::fcntl(fd, libc::F_SETFD, 0);
-        }
+        // (spec 031 FR149: it's started as this one was)
+        slean_os::start::give_the_limit_back();
         libc::pthread_sigmask(libc::SIG_SETMASK, &c.mask, core::ptr::null_mut());
         let list = |v: &Vec<usize>| v.as_ptr().cast::<*const c_char>();
         libc::execve(c.program.as_ptr(), list(&c.args), list(&c.variables));

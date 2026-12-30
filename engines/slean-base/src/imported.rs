@@ -2,8 +2,8 @@
 //! them; and whether it has changed something outside.
 //!
 //! spec 031 FR147, spec 044 FR41: a module's `lean` that is a process of its own says both in a file that the `lake build` which has started it names
-//! ([`SLEAN_INTERNAL_IMPORTED`]), each in a line. (`slean verify-batch`'s workers say what they hold in their answers: spec 033 FR11. On Linux Lake asks for the changes in a
-//! table, which a build that starts over has, too: `slean_rt::runs`.)
+//! ([`SLEAN_INTERNAL_IMPORTED`]), each in a line. (`slean verify-batch`'s workers say what they hold in their answers: spec 033 FR11. On Linux and macOS Lake asks for the
+//! changes in a table, which a build that starts over has, too: `slean_rt::runs`.)
 
 use crate::env::SLEAN_INTERNAL_IMPORTED;
 use crate::sync::{Mutex, MutexGuard, OnceLock, PoisonError};

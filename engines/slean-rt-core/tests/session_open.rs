@@ -1,6 +1,6 @@
 //! What a session has open is let go of when it ends, as a process's end lets go of it (spec 044
 //! FR46). The test runs itself as a child for each way of ending.
-#![cfg(all(feature = "abi", target_os = "linux"))]
+#![cfg(all(feature = "abi", unix))]
 
 // the `IO.Error` constructors the runtime calls (slean-init's ports of `Init`'s)
 use slean_init as _;

@@ -51,6 +51,26 @@ pub unsafe fn let_write(at: usize, len: usize) -> bool {
     }
 }
 
+/// Gives the memory of `len` bytes at `at` back to the system, and nobody has to ask for it again, as after [`crate::give_back`]: there's new memory for whoever writes there next. For a signal's
+/// handler, too.
+///
+/// # Safety
+/// Whole pages of memory that this process has got for itself, no file's, that can be written, and whose bytes nobody wants any more.
+#[cfg(unix)]
+pub unsafe fn anew(at: usize, len: usize) {
+    #[cfg(not(target_vendor = "apple"))]
+    // SAFETY: the caller's contract.
+    unsafe {
+        crate::give_back(at, len)
+    };
+    // (there the pages wouldn't count as this process's any more once somebody writes on them again: so new ones take their place)
+    #[cfg(target_vendor = "apple")]
+    // SAFETY: the caller's contract.
+    unsafe {
+        in_place(at, len, None, true)
+    };
+}
+
 /// Few of the `len` bytes at `at` are ever written, far from each other: they take a page each, and none of the large ones that the system may give else.
 pub fn is_sparse(at: usize, len: usize) {
     #[cfg(target_os = "linux")]

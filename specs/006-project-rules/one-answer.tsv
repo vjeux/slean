@@ -6,7 +6,6 @@ systems	engines/slean-base/src/lib.rs	2
 systems	engines/slean-base/src/mem.rs	3
 systems	engines/slean-base/src/replace.rs	1
 systems	engines/slean-cadical/src/lib.rs	6
-systems	engines/slean-driver/src/lake_worker.rs	1
 systems	engines/slean-driver/src/lib.rs	4
 systems	engines/slean-driver/src/repl/serve.rs	1
 systems	engines/slean-driver/src/repl/supervise.rs	1
@@ -23,7 +22,7 @@ systems	engines/slean-ir/src/jit/plugin/names.rs	1
 systems	engines/slean-kernel/src/kcheck/mod.rs	1
 systems	engines/slean-olean-abi/src/libs.rs	1
 systems	engines/slean-olean-abi/src/reader.rs	3
-systems	engines/slean-olean/src/archive.rs	7
+systems	engines/slean-olean/src/archive.rs	6
 systems	engines/slean-olean/src/file.rs	6
 systems	engines/slean-olean/src/leantar/lgz.rs	1
 systems	engines/slean-olean/src/valid_cache.rs	1
@@ -36,14 +35,13 @@ systems	engines/slean-rt-core/src/lib.rs	1
 systems	engines/slean-rt-core/src/memcheck.rs	1
 systems	engines/slean-rt-core/src/object.rs	5
 systems	engines/slean-rt-core/src/open_files.rs	1
-systems	engines/slean-rt-core/src/os.rs	12
+systems	engines/slean-rt-core/src/os.rs	11
 systems	engines/slean-rt-core/src/own_pid.rs	2
 systems	engines/slean-rt-core/src/process.rs	20
-systems	engines/slean-rt-core/src/runs.rs	1
-systems	engines/slean-rt-core/src/session.rs	17
+systems	engines/slean-rt-core/src/session.rs	13
 systems	engines/slean-rt-core/src/shell_args.rs	3
-systems	engines/slean-rt-core/src/stack_overflow.rs	22
-systems	engines/slean-rt-core/src/stop.rs	5
+systems	engines/slean-rt-core/src/stack_overflow.rs	19
+systems	engines/slean-rt-core/src/stop.rs	3
 systems	engines/slean-rt-core/src/uv/dns.rs	1
 systems	engines/slean-rt-core/src/uv/ev.rs	11
 systems	engines/slean-rt-core/src/uv/mod.rs	1
@@ -70,7 +68,7 @@ thread	engines/slean-base/src/sync.rs	1
 thread	engines/slean-base/src/thread.rs	2
 thread	engines/slean-rt-core/src/init.rs	1
 thread	engines/slean-rt-core/src/own_pid.rs	1
-thread	engines/slean-rt-core/src/runs_linux.rs	1
+thread	engines/slean-rt-core/src/runs_unix.rs	1
 thread	engines/slean-rt-core/src/stop.rs	2
 thread	engines/slean-rt-core/src/task.rs	1
 thread	engines/slean-rt-core/src/uv/system.rs	1
@@ -89,7 +87,7 @@ process	engines/slean-ir/src/leanc/mod.rs	3
 process	engines/slean-pack/src/cdn/mod.rs	1
 process	engines/slean-rt-core/src/memcheck.rs	1
 process	engines/slean-rt-core/src/process.rs	5
-process	engines/slean-rt-core/src/runs_linux.rs	1
+process	engines/slean-rt-core/src/runs_unix.rs	1
 process	ports/slean-lake/src/build/lake_workers.rs	1
 process	ports/slean-lake/src/plan/git.rs	1
 process	ports/slean-lake/src/toolchain.rs	1
@@ -111,13 +109,12 @@ at-once	engines/slean-olean/src/archive.rs	1
 at-once	engines/slean-olean/src/leantar/cli.rs	1
 at-once	engines/slean-olean/src/writer/pieces.rs	4
 at-once	engines/slean-os/src/fork.rs	1
-at-once	engines/slean-os/src/lib.rs	4
+at-once	engines/slean-os/src/lib.rs	3
 at-once	engines/slean-os/src/pages.rs	1
 at-once	engines/slean-pack/src/cdn/install.rs	1
 at-once	engines/slean-pages/src/region.rs	1
 at-once	engines/slean-rt-core/src/alloc.rs	4
 at-once	engines/slean-rt-core/src/init.rs	2
-at-once	engines/slean-rt-core/src/stack_overflow.rs	1
 at-once	engines/slean-rt-core/src/task.rs	4
 at-once	ports/slean-kernel-lean/src/ahead.rs	1
 at-once	ports/slean-lake/src/build/lake_workers.rs	6
@@ -137,7 +134,6 @@ map	engines/slean-pages/src/memory.rs	1
 map	engines/slean-rt-core/src/alloc.rs	2
 map	engines/slean-rt-core/src/heap_sites.rs	1
 map	engines/slean-rt-core/src/rc_census.rs	1
-map	engines/slean-rt-core/src/runs_linux.rs	1
 map	engines/slean-rt-core/src/second_stack.rs	1
 tuning	engines/slean-base/src/cache.rs	2
 tuning	engines/slean-base/src/mem.rs	1
@@ -166,7 +162,7 @@ timed-wait	engines/slean-rt-core/src/ending.rs	1
 timed-wait	engines/slean-rt-core/src/init.rs	1
 timed-wait	engines/slean-rt-core/src/open_files.rs	1
 timed-wait	engines/slean-rt-core/src/reporting.rs	3
-timed-wait	engines/slean-rt-core/src/runs_linux.rs	1
+timed-wait	engines/slean-rt-core/src/runs_unix.rs	1
 timed-wait	engines/slean-rt-core/src/session.rs	1
 timed-wait	engines/slean-rt-core/src/stop.rs	3
 timed-wait	engines/slean-rt-core/src/task.rs	2

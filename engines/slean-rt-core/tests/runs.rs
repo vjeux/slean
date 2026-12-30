@@ -1,6 +1,6 @@
 //! A build whose process a module's run broke goes on in a new one, or ends and says whose run it was; what a run
 //! changes outside is noted (spec 044 FR40, FR41, FR51). Each case is a child process, a small build.
-#![cfg(all(feature = "abi", target_os = "linux"))]
+#![cfg(all(feature = "abi", unix))]
 
 // the `IO.Error` constructors the runtime calls (slean-init's ports of `Init`'s)
 use slean_init as _;
@@ -8,9 +8,10 @@ use slean_init as _;
 use slean_rt as _;
 
 mod in_a_child;
+#[path = "in_a_child/memory.rs"]
+mod memory;
 
-use in_a_child::{case, child, on, start, write_to};
-use slean_rt_core::frame::Owned;
+use in_a_child::{case, child, on, spawn, start, wait_for, write_to};
 use slean_rt_core::io::lean_io_prim_handle_mk;
 use slean_rt_core::lean::{self, lean_object};
 use slean_rt_core::runs;
@@ -73,6 +74,7 @@ fn a_run_that_breaks_the_process_ends_the_build_by_name() {
     let Some(how) = case() else {
         for (how, signal, of) in [
             ("signal", "11", "error: a: "),
+            ("trap", "5", "error: a: "),
             ("c-abort", "6", "error: a: "),
             ("deep-in-c", "6", "error: a: "),
             ("machine", "6", "error: "),
@@ -82,7 +84,7 @@ fn a_run_that_breaks_the_process_ends_the_build_by_name() {
             ("before-breaks", "11", "error: a: "),
         ] {
             let start = Instant::now();
-            let out = child(test, how, None);
+            let out = child(test, how);
             assert!(out.contains("d ended") && !out.contains("b ended"), "{out}");
             let why = format!("{of}a module's run ended this build (signal {signal}");
             assert!(out.contains(&why), "{how}: {out}");
@@ -95,11 +97,15 @@ fn a_run_that_breaks_the_process_ends_the_build_by_name() {
             );
             assert!(start.elapsed() < Duration::from_secs(50), "{how}");
         }
-        let out = child(test, "idle", None);
-        assert!(
-            out.contains("\nsignal: 11") && !out.contains("ended this build"),
-            "{out}"
-        );
+        for (how, signal) in [("idle", 11), ("idle-trap", 5)] {
+            let out = child(test, how);
+            let ended = out.contains(&format!("\nsignal: {signal}"));
+            let says = |what| out.contains(what);
+            assert!(
+                ended && !says("ended this build") && !says("went on"),
+                "{how}: {out}"
+            );
+        }
         return;
     };
     start();
@@ -115,6 +121,17 @@ fn a_run_that_breaks_the_process_ends_the_build_by_name() {
     module("d", || ()).join().unwrap();
     if how == "idle" {
         segfault();
+    }
+    if how == "idle-trap" {
+        // SAFETY: what a compiler puts where a program can't go on. (x86-64 would go on behind it all the same, once it's handled; ARM64 comes to it again.)
+        unsafe {
+            #[cfg(target_arch = "x86_64")]
+            std::arch::asm!("int3");
+            #[cfg(target_arch = "aarch64")]
+            std::arch::asm!("brk #1");
+        }
+        println!("went on");
+        return;
     }
     runs::targets_run();
     let file = std::env::temp_dir().join(format!("slean-half-done-{}", std::process::id()));
@@ -146,6 +163,9 @@ fn breaks(how: &str) {
             std::thread::sleep(Duration::from_millis(100));
             segfault()
         }
+        // (what ends a Rust program at once on ARM64)
+        // SAFETY: a signal to this thread, which is what the test is for.
+        "trap" => _ = unsafe { libc::raise(libc::SIGTRAP) },
         "c-abort" => std::process::abort(),
         "deep-in-c" => {
             std::hint::black_box(deep_in_c(0));
@@ -153,18 +173,10 @@ fn breaks(how: &str) {
         "machine" => {
             // no more than the process has now; then a block of 1 MiB at a time until the system
             // refuses one
-            let pages = std::fs::read_to_string("/proc/self/statm").unwrap();
-            let pages: u64 = pages.split(' ').next().unwrap().parse().unwrap();
-            let limit = libc::rlimit {
-                rlim_cur: pages * 4096,
-                rlim_max: libc::RLIM_INFINITY,
-            };
-            // SAFETY: a limit of this process's own; blocks nobody uses.
-            unsafe {
-                libc::setrlimit(libc::RLIMIT_AS, &limit);
-                loop {
-                    std::hint::black_box(slean_rt_core::alloc::lean_alloc_object(1 << 20));
-                }
+            let _taken = memory::leave(0);
+            loop {
+                // SAFETY: a block nobody uses.
+                unsafe { std::hint::black_box(slean_rt_core::alloc::lean_alloc_object(1 << 20)) };
             }
         }
         "held" => {
@@ -197,6 +209,7 @@ fn a_build_that_a_run_breaks_starts_over() {
         let dir = std::env::temp_dir().join(format!("slean-over-{}", std::process::id()));
         for (how, signal, of, crashed) in [
             ("signal", "11", "slean: a: ", "Some(Crashed(11))"),
+            ("trap", "5", "slean: a: ", "Some(Crashed(5))"),
             ("c-abort", "6", "slean: a: ", "Some(Crashed(6))"),
             ("deep-in-c", "6", "slean: a: ", "Some(Crashed(6))"),
             ("machine", "6", "slean: ", "Some(Changed)"),
@@ -205,7 +218,7 @@ fn a_build_that_a_run_breaks_starts_over() {
             ("shell", "6", "slean: a: ", "Some(Crashed(6))"),
         ] {
             std::fs::create_dir(&dir).unwrap();
-            let out = child(test, &format!("{how} {}", dir.display()), None);
+            let out = child(test, &format!("{how} {}", dir.display()));
             let why = format!("{of}a module's run ended this build's process (signal {signal}).");
             assert!(out.contains(&why), "{how}: {out}");
             assert!(out.contains("d ended") && out.contains("e ended"), "{out}");
@@ -325,7 +338,7 @@ fn a_build_does_not_start_over_what_a_target_s_code_changed() {
             ("reads-its-input", Some("it had read its standard input")),
         ] {
             let file = std::env::temp_dir().join(format!("slean-target-{}", std::process::id()));
-            let out = child(test, &format!("{how} {}", file.display()), None);
+            let out = child(test, &format!("{how} {}", file.display()));
             let _ = std::fs::remove_file(&file);
             assert_eq!(
                 out.contains("goes on here"),
@@ -407,7 +420,7 @@ fn a_build_that_starts_over_waits_for_what_goes_to_its_end() {
         let dir = std::env::temp_dir().join(format!("slean-to-its-end-{}", std::process::id()));
         std::fs::create_dir(&dir).unwrap();
         let start = Instant::now();
-        let out = child(test, dir.to_str().unwrap(), None);
+        let out = child(test, dir.to_str().unwrap());
         let took = start.elapsed();
         assert!(
             out.contains("waits for what Lake is fetching or unpacking"),
@@ -471,7 +484,7 @@ fn a_build_that_starts_over_has_no_ended_program_left() {
     let test = "a_build_that_starts_over_has_no_ended_program_left";
     let Some(file) = case() else {
         let file = std::env::temp_dir().join(format!("slean-left-{}", std::process::id()));
-        let out = child(test, file.to_str().unwrap(), None);
+        let out = child(test, file.to_str().unwrap());
         std::fs::remove_file(&file).unwrap();
         assert!(out.contains("goes on here: 0 left, one goes on\n"), "{out}");
         assert!(out.ends_with("exit status: 0"), "{out}");
@@ -547,37 +560,8 @@ fn read_a_line() {
 
 /// Starts `sh -c script` with its output and error piped or `/dev/null`: the `IO.Process.Child`, never freed.
 fn shell(script: &str, piped: bool) -> usize {
-    let args = Owned::array(vec![Owned::string(b"-c"), Owned::string(script.as_bytes())]);
     let output = if piped { 0 } else { 2 };
-    let fields = vec![
-        Owned::ctor(0, vec![], &[2, output, output]),
-        Owned::string(b"sh"),
-        args,
-        Owned::boxed(0),
-        Owned::array(vec![]),
-    ];
-    let args = Owned::ctor(0, fields, &[1, 0]).into_raw();
-    // SAFETY: an owned `SpawnArgs`; the result holds the child, which gets a reference of its own.
-    unsafe {
-        let r = slean_rt_core::process::lean_io_process_spawn(args);
-        assert!(lean::lean_io_result_is_ok(r));
-        let child = lean::lean_io_result_get_value(r);
-        lean::lean_inc(child);
-        lean::lean_dec(r);
-        child as usize
-    }
-}
-
-/// Waits for the program `child` ([`shell`]): its exit code.
-fn wait_for(child: usize) -> u32 {
-    // SAFETY: a configuration nobody reads and the child, borrowed.
-    unsafe {
-        let r = slean_rt_core::process::lean_io_process_child_wait(
-            lean::lean_box(0),
-            child as *mut lean_object,
-        );
-        lean::lean_unbox_uint32(lean::lean_io_result_get_value(r))
-    }
+    spawn("sh", &["-c", script], &[], [2, output, output])
 }
 
 /// spec 044 FR40: the programs a build needs end with it when a run breaks its process: one a thread waits
@@ -588,7 +572,7 @@ fn a_build_s_end_ends_the_programs_it_needs() {
     let test = "a_build_s_end_ends_the_programs_it_needs";
     if case().is_none() {
         let start = Instant::now();
-        let out = child(test, "programs", None);
+        let out = child(test, "programs");
         assert!(
             out.contains("over: 7") && out.ends_with("exit status: 1"),
             "{out}"

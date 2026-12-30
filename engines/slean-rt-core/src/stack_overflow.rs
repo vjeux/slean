@@ -6,6 +6,8 @@
 #[cfg(unix)]
 use core::ffi::c_void;
 use slean_base::sync::OnceLock;
+#[cfg(unix)]
+use slean_os::fault::{may_not, stopped_at};
 
 /// The stack that a thread runs on, for the end of a run on it.
 #[cfg(unix)]
@@ -155,14 +157,14 @@ const OVERFLOW: &str = "\nStack overflow detected. Aborting.\n";
 
 /// How much of a stopped thread's stack stays beside what others may read: frames whose size is not
 /// known to the byte.
-#[cfg(target_os = "linux")]
+#[cfg(unix)]
 const KEPT: usize = 64 * 1024;
 
 /// spec 044 FR10: gives back the memory of the calling thread's stack, a runaway recursion's 1 GiB:
 /// the thread never runs again. What other threads may read stays: the frames from its innermost
 /// scope up ([`slean_base::sync::scope`]), and the thread's own data above its first frame. Usable
 /// in a signal handler.
-#[cfg(target_os = "linux")]
+#[cfg(unix)]
 pub(crate) fn give_back_stack() {
     let Some(Stack {
         low,
@@ -177,13 +179,11 @@ pub(crate) fn give_back_stack() {
     let used = (low..first).contains(&here).then_some(here);
     let kept_from = [Some(first), used, slean_base::sync::lent_above()];
     let kept_from = kept_from.into_iter().flatten().min().unwrap_or(first);
-    // SAFETY: `sysconf` has no preconditions.
-    let page = unsafe { libc::sysconf(libc::_SC_PAGESIZE) } as usize;
-    let end = kept_from.saturating_sub(KEPT) / page * page;
+    let end = kept_from.saturating_sub(KEPT) & !(slean_os::page_size() - 1);
     if end > low {
         // SAFETY: whole pages of the calling thread's own stack, below every frame that is used
         // again or read by another thread.
-        unsafe { libc::madvise(low as *mut c_void, end - low, libc::MADV_DONTNEED) };
+        unsafe { slean_os::pages::anew(low, end - low) };
     }
 }
 
@@ -217,43 +217,6 @@ fn stack_that_ends_at(addr: usize) -> Option<usize> {
     })
 }
 
-/// The address of the instruction a signal's context stopped at (0 where unknown).
-///
-/// # Safety
-/// `context` is what the kernel gave a signal handler.
-#[cfg(unix)]
-unsafe fn stopped_at(context: *mut c_void) -> usize {
-    // SAFETY: the kernel's own context (the caller's contract).
-    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
-    let pc = unsafe {
-        (*(context as *const libc::ucontext_t)).uc_mcontext.gregs[libc::REG_RIP as usize] as usize
-    };
-    // SAFETY: as above.
-    #[cfg(all(target_os = "linux", target_arch = "aarch64"))]
-    let pc = unsafe { (*(context as *const libc::ucontext_t)).uc_mcontext.pc as usize };
-    #[cfg(not(all(
-        target_os = "linux",
-        any(target_arch = "x86_64", target_arch = "aarch64")
-    )))]
-    let pc = {
-        let _ = context;
-        0
-    };
-    pc
-}
-
-/// spec 003 FR32: whether the memory that was accessed is mapped, and not for that.
-///
-/// # Safety
-/// `info` is what the kernel gave the handler of `signum`.
-#[cfg(target_os = "linux")]
-unsafe fn may_not(signum: i32, info: *mut libc::siginfo_t) -> bool {
-    /// `SEGV_ACCERR`
-    const NOT_ALLOWED: i32 = 2;
-    // SAFETY: the caller's contract.
-    signum == libc::SIGSEGV && unsafe { (*info).si_code } == NOT_ALLOWED
-}
-
 /// spec 017 FR83: whether somebody read where an object is made at the first look at it, and it's there now. Where it can't be made the
 /// process ends, with the name of the file that it would be made from.
 ///
@@ -266,7 +229,7 @@ unsafe fn made_now(signum: i32, info: *mut libc::siginfo_t, context: *mut c_void
     unsafe {
         let addr = (*info).si_addr() as usize;
         // (the address is the sender's number where somebody has sent the signal)
-        if !may_not(signum, info) || !late::is_late(addr) {
+        if !may_not(signum, info, context) || !late::is_late(addr) {
             return false;
         }
         // (the read may be between a system call and the question for its error)
@@ -335,8 +298,8 @@ fn crashed(signum: i32, info: *mut libc::siginfo_t, context: *mut c_void) {
             crate::runs::fatal(libc::SIGABRT, true);
             libc::abort();
         } else {
-            #[cfg(target_os = "linux")]
-            if may_not(signum, info) {
+            // spec 003 FR32
+            if may_not(signum, info, context) {
                 let msg = b"\nAn access that this memory doesn't allow. (What is read of a module's file is read-only: unsafe or \
 foreign code may have written into an object that isn't its own.) Aborting.\n";
                 say(msg);

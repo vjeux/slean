@@ -272,12 +272,8 @@ fn serve_session(req: &Json) -> Result<Ran, String> {
     if argv.iter().any(|a| a == "--no-proof-cache") {
         return Err("--no-proof-cache".into());
     }
-    let capture = |name: &str| {
-        nix::sys::memfd::memfd_create(name, nix::sys::memfd::MFdFlags::MFD_CLOEXEC)
-            .map(std::fs::File::from)
-            .map_err(|e| format!("memfd_create: {e}"))
-    };
-    let (mut out, mut err) = (capture("stdout")?, capture("stderr")?);
+    let file = || slean_os::files::unnamed(None).map_err(|e| format!("a file for its output: {e}"));
+    let (mut out, mut err) = (file()?, file()?);
     let session = slean_rt::session::Session::new();
     session.shares_process(true);
     // spec 044 FR41: what the run changes outside is noted where the build says
@@ -373,15 +369,9 @@ fn at_once() -> usize {
         .unwrap_or(1)
 }
 
-/// spec 044 FR49: this program as a process that does nothing, whose id is a run's. Linux finds the
-/// program so even where its file was replaced since it started.
+/// spec 044 FR49: this program as a process that does nothing, whose id is a run's.
 fn idle_process() -> std::process::Command {
-    let program = if cfg!(target_os = "linux") {
-        "/proc/self/exe".into()
-    } else {
-        std::env::current_exe().unwrap_or_default()
-    };
-    let mut idle = std::process::Command::new(program);
+    let mut idle = std::process::Command::new(slean_os::start::this_program());
     idle.arg(slean_rt::own_pid::IDLE_FLAG);
     idle
 }
@@ -510,12 +500,8 @@ pub fn run_in_process(
         );
         return None;
     };
-    let capture = |name: &str| {
-        nix::sys::memfd::memfd_create(name, nix::sys::memfd::MFdFlags::MFD_CLOEXEC)
-            .map(std::fs::File::from)
-            .ok()
-    };
-    let (mut out, mut err) = (capture("stdout")?, capture("stderr")?);
+    let empty = || slean_os::files::unnamed(None).ok();
+    let (mut out, mut err) = (empty()?, empty()?);
     let session = slean_rt::session::Session::new();
     session.shares_process(true);
     if let Some(run) = noted {
@@ -562,7 +548,7 @@ pub fn run_in_process(
             1
         }
     };
-    // (memory files, which can be read: the module ran, and is not run again whatever happens here)
+    // (files of its own, which can be read: the module ran, and is not run again whatever happens here)
     let read = |f: &mut std::fs::File| -> Vec<u8> {
         let mut v = Vec::new();
         let _ = f.rewind().and_then(|_| f.read_to_end(&mut v));
