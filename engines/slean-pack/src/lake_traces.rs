@@ -655,6 +655,16 @@ pub fn put_trace(own: &Path, trace: &Path, was: &Written, says: String) -> std::
     Ok(is_there? && is_the_module(own))
 }
 
+/// What [`end`] writes over a pack's first byte.
+const ENDED: u8 = b'-';
+
+/// Whether a file that begins with `head` is a pack that [`end`] has ended.
+pub(crate) fn is_ended(head: &[u8]) -> bool {
+    let first = &crate::form::layout::MAGIC[..1];
+    let was = |rest: &[u8]| crate::raw::is_pack(&[first, rest].concat());
+    head.strip_prefix(&[ENDED]).is_some_and(was)
+}
+
 /// What [`end`] came to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ended {
@@ -703,7 +713,7 @@ pub fn end(
     }
     slean_base::observe::mutate("write", own);
     let mut at = &old;
-    let is_done = at.rewind().and_then(|()| at.write_all(b"-"));
+    let is_done = at.rewind().and_then(|()| at.write_all(&[ENDED]));
     // (the file's lock goes before anybody is told: [`put_trace`])
     drop(old);
     written_elsewhere(trace);
@@ -970,6 +980,8 @@ mod tests {
         let (own, trace, last) = (at("M.slean"), at("M.trace"), at("M.slean.last"));
         let is = || own_by(&at("M.olean"), &Now);
         let is_the_pack = || is() == Own::Pack(own.clone());
+        // (what compares the files of two builds tells such a one from a damaged one: spec 040 FR52)
+        let says_none = || crate::held::says_none(&own);
         let read = |path: &Path| std::fs::read(path).unwrap();
         let open = |writes| {
             let file = std::fs::File::options().read(true).write(writes).open(&own);
@@ -986,6 +998,7 @@ mod tests {
         let bytes = read(&own);
         assert_eq!(ends(open(true), true), Ended::Stays);
         assert!(is_the_pack() && read(&own) == bytes && !last.exists());
+        assert!(!says_none());
         // Another build's takes its place while this one has the old one in its hands. (In two steps: not every disk of Windows' has a file replaced that's open.)
         let (old, moved) = (open(true), at("Old.slean"));
         std::fs::rename(&own, &moved).unwrap();
@@ -999,12 +1012,22 @@ mod tests {
         assert!(get(&trace).is_some());
         assert_eq!(ends(open(true), false), Ended::Is);
         assert_eq!(is(), Own::Nothing);
+        assert!(says_none());
         assert!(get(&trace).is_none() && get_now(&trace).is_none());
         assert!(crate::install::open(&own).is_err() && !crate::install::is_whole(&own));
         assert!(had.is_what_it_says());
         // (once more: nothing's left to do, and what was copied stays)
         assert_eq!(ends(open(true), false), Ended::Is);
         assert!(is() == Own::Nothing && read(&last) == bytes);
+        for (holds, none) in [
+            (&b""[..], true),
+            (b"-", false),
+            (b"-LEANPK", false),
+            (b"no pack's", false),
+        ] {
+            std::fs::write(&own, holds).unwrap();
+            assert!(is() == Own::Nothing && says_none() == none);
+        }
         // One that has another name, or that nobody may write to, can only be removed.
         std::fs::write(&own, &bytes).unwrap();
         let other = at("Other.slean");

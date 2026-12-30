@@ -213,11 +213,9 @@ impl Build {
             for f in found {
                 let name = f.to_string_lossy().replace('\\', "/");
                 let code = toolchain && OF_THE_PROGRAMS.iter().any(|end| name.ends_with(end));
-                // (what's no pack is no module: a build has ended this one, `slean_pack::lake_traces::end`, or it says that there's none, `slean_pack::held::hide`)
-                let is_none = || {
-                    name.ends_with(".slean")
-                        && slean_pack::held::is(&at.join(&f)) == slean_pack::held::Is::None
-                };
+                // (one that says that there's no such module is no output: spec 040 FR52)
+                let is_none =
+                    || name.ends_with(".slean") && slean_pack::held::says_none(&at.join(&f));
                 if !code && !is_none() && !OF_THE_RUN.iter().any(|end| name.ends_with(end)) {
                     files.insert(name, at.join(f));
                 }

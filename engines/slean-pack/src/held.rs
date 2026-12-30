@@ -692,6 +692,15 @@ pub fn is(path: &Path) -> Is {
     head(path).map_or(Is::None, |head| Is::of(&head))
 }
 
+/// spec 017 FR77: whether the `.slean` at `path` says that there's no such module: a build has ended it ([`crate::lake_traces::end`]), or it holds nothing, since the module was hidden ([`hide`])
+/// or was to be made again and couldn't be. (One that holds anything else and is no pack is damaged.)
+pub fn says_none(path: &Path) -> bool {
+    let mut head = Vec::new();
+    let first = std::fs::File::open(path).map(|file| std::io::Read::take(file, 8));
+    let read = first.and_then(|mut first| std::io::Read::read_to_end(&mut first, &mut head));
+    read.is_ok() && (head.is_empty() || crate::lake_traces::is_ended(&head))
+}
+
 /// Whether the file at `path` is a pack that a slean with another number made (spec 017 FR73).
 pub fn is_another_s(path: &Path) -> bool {
     head(path).is_some_and(|head| crate::raw::is_pack(&head) && !crate::raw::is_ours(&head))
