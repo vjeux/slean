@@ -19,6 +19,7 @@ pub mod entries;
 pub mod for_kind;
 pub mod formatter;
 pub mod gen_init_parser;
+pub mod generated;
 pub mod interp_descr;
 pub mod one_line;
 pub mod options_startup;
