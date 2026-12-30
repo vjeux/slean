@@ -16,6 +16,7 @@ use crate::elab::language::basic::trace_state_default as empty_traces;
 use crate::elab::language::basic::{
     diagnostics_empty, diagnostics_of_header_error, finished, get as snapshot_task_get, get_q,
 };
+use crate::env::fs_view::Whose;
 use lean_obj::closure::{Closure, decode_est_out};
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, PosRaw, Syntax};
@@ -1731,7 +1732,8 @@ fn mono_seconds() -> f64 {
 #[lean_obj::lean_export(
     "_private.Lean.Language.Lean.0.Lean.Language.Lean.process.processHeader",
     world,
-    boxed
+    boxed,
+    given(whose = slean_lean::env::fs_view::Whose::Programs)
 )]
 pub fn process_process_header(
     setup_imports: Obj,
@@ -1739,6 +1741,7 @@ pub fn process_process_header(
     orig_stx: lean_types::init::prelude::TSyntax,
     parser_state: lean_types::lean::parser::module::ModuleParserState,
     ctx: &LeanProcessingContext,
+    whose: Whose,
 ) -> SnapshotTask<HeaderProcessedSnapshot> {
     let end_pos = ctx
         .to_processing_context()
@@ -1754,7 +1757,7 @@ pub fn process_process_header(
             ctx.clone().into_obj(),
         ],
         1,
-        |caps, _| {
+        move |caps, _| {
             let (stx, orig_stx, parser_state) = (caps[1].take(), caps[2].take(), caps[3].take());
             let ctx = LeanProcessingContext::cast_ref(&caps[4]);
             // re-enter reader in new task; `withHeaderExceptions`
@@ -1764,6 +1767,7 @@ pub fn process_process_header(
                 Value::from_obj(orig_stx),
                 Value::from_obj(parser_state),
                 ctx,
+                whose,
             );
             match r {
                 Ok(s) => s.into_obj(),
@@ -1791,6 +1795,7 @@ fn process_header_body(
     orig_stx: lean_types::init::prelude::TSyntax,
     parser_state: lean_types::lean::parser::module::ModuleParserState,
     ctx: &LeanProcessingContext,
+    whose: Whose,
 ) -> Result<HeaderProcessedSnapshot, IoError> {
     use lean_types::lean::elab::info_tree::types::{
         CommandContextInfo, InfoState, InfoTree, PartialContextInfo,
@@ -1827,6 +1832,7 @@ fn process_header_body(
         setup.import_arts().clone(),
         LOption::some(stx.clone()),
         LOption::some(orig_stx),
+        whose,
     )?;
     let (header_env, msg_log) = (r.fst().clone(), r.snd().clone());
     let stop_time = mono_seconds();
@@ -2113,12 +2119,14 @@ fn parse_header_unchanged(
 #[lean_obj::lean_export(
     "_private.Lean.Language.Lean.0.Lean.Language.Lean.process.parseHeader",
     world,
-    boxed
+    boxed,
+    given(whose = slean_lean::env::fs_view::Whose::Programs)
 )]
 pub fn process_parse_header(
     setup_imports: Obj,
     old_q: LOption<HeaderParsedSnapshot>,
     ctx: &LeanProcessingContext,
+    whose: Whose,
 ) -> HeaderParsedSnapshot {
     let ictx = ctx.to_processing_context().to_input_context().clone();
     let old_q = old_q.get().cloned();
@@ -2194,6 +2202,7 @@ pub fn process_parse_header(
             stx.clone(),
             parser_state.clone(),
             ctx,
+            whose,
         );
         Ok(header_parsed_snapshot(
             &ictx,
@@ -2218,12 +2227,18 @@ pub fn process_parse_header(
 }
 
 /// `process setupImports old?`: the entry point of the Lean language processor, the header
-/// parsed under the context with the old run's input (for reuse analysis).
-#[lean_obj::lean_export("Lean.Language.Lean.process", world, boxed)]
+/// parsed under the context with the old run's input (for reuse analysis). Its import is `whose`.
+#[lean_obj::lean_export(
+    "Lean.Language.Lean.process",
+    world,
+    boxed,
+    given(whose = slean_lean::env::fs_view::Whose::Programs)
+)]
 pub fn process(
     setup_imports: Obj,
     old_q: LOption<HeaderParsedSnapshot>,
     ctx: &ProcessingContext,
+    whose: Whose,
 ) -> HeaderParsedSnapshot {
     // `parseHeader old? |>.run (old?.map (·.ictx))`
     let input = ctx.to_input_context().input_string();
@@ -2234,7 +2249,7 @@ pub fn process(
         )
     }));
     let lctx = LeanProcessingContext::mk(ctx.clone(), first_diff_pos_q);
-    process_parse_header(setup_imports, old_q, &lctx)
+    process_parse_header(setup_imports, old_q, &lctx, whose)
 }
 
 /// `processCommands inputCtx parserState commandState old?`: the commands processed without a

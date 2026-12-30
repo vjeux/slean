@@ -544,6 +544,7 @@ fn elab_config(
         lean_types::lean::environment::LeanEnvironment::from_obj(env.clone()),
         p.slean.clone(),
         true,
+        slean_lean::env::fs_view::Whose::Sleans,
     ))?;
     log.io(crate::util::lock::unlock(h))?;
     Ok(env)

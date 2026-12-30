@@ -35,9 +35,9 @@ the later one does (`given_again`), whoever asked, and in whichever order. So on
 | one version of a package's pack | `ports/slean-lean/src/env/import_walk.rs` `Walk::in_pack` | `f80984aa` |
 | `given_again`: each file asked again | `engines/slean-olean-abi/src/reader.rs` `first_changed` | `75f714ee` |
 | the same: of an environment that a process keeps | `ports/slean-lean/src/elab/import.rs` `stale_file` | `7c5a45d2` |
-| `given_again`: which imports an answer is for: `began ≤ a.found` | `ports/slean-lean/src/env/session_base.rs` `base_of` | `54936317` |
+| `given_again`: which imports an answer is for: `began ≤ a.found` | `ports/slean-lean/src/env/session_base.rs` `base_of` | `52e6d427` |
 | `since`, which the clock hadn't come to before | `ports/slean-lean/src/env/fs_view.rs` `begin_import_in` | `ce48542c` |
-| the same: of a program that goes through the imports itself | `ports/slean-lean/src/env/module_data.rs` `import_modules_core` | `af6a7adb` |
+| the same: of a program that goes through the imports itself | `ports/slean-lean/src/env/module_data.rs` `import_modules_core` | `e8051caf` |
 
 What's taken for granted (`Files.stays`): a path that has led to another version meanwhile doesn't lead back to the one before; and a file is the same version if its identity is, where the
 kernel has said that this tells of every change (`Told::All`), and else if its bytes were compared (spec 011 FR32), of a pack those that `slean_pack::install::open` compares. Of a directory that had been left alone for three seconds before it was listed, its identity tells which names

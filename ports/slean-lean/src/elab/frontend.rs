@@ -30,6 +30,7 @@ use slean_kernel_lean::headers::ImportRead;
 use slean_rt::containers::asked;
 
 use crate::env::add_decl::{AtWork, asks_for_unchecked};
+use crate::env::fs_view::Whose;
 
 mod snapshot;
 
@@ -735,7 +736,8 @@ fn check_imports(
 /// `runFrontend input opts fileName mainModuleName …`: the `lean` executable's driver — the
 /// file processed by the Lean language processor (from a loaded incremental snapshot when
 /// given), its messages reported, the snapshots saved when asked, and the `.olean`, `.ilean`
-/// and profile written. The final environment unless there were errors.
+/// and profile written. The final environment unless there were errors. It's a program that calls this one, `lean`
+/// itself begins with [`run_frontend_with_c`]: what the file imports is that program's import.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("Lean.Elab.runFrontend", io, boxed)]
 pub fn run_frontend(
@@ -772,6 +774,7 @@ pub fn run_frontend(
         incr_load_file_name_q,
         incr_header_save_file_name_q,
         false,
+        Whose::Programs,
     )
 }
 
@@ -782,6 +785,7 @@ fn write_what_it_asked(
     module: &FilePath,
     opts: &lean_types::lean::data::options::Options,
     from_a_snapshot: bool,
+    run: asked::Run,
 ) {
     if !asked::on() {
         return;
@@ -797,7 +801,7 @@ fn write_what_it_asked(
     if crate::data::data::options::get(opts, postponed) {
         asked::everything("its code, which `leanir` makes after it");
     }
-    let record = asked::take();
+    let record = run.takes();
     slean_base::logln!("asked", "{}: {record}", file.display());
     let target = std::path::PathBuf::from(module.to_string().as_str());
     let written = match crate::env::native_slean::made_at(&target) {
@@ -810,7 +814,7 @@ fn write_what_it_asked(
 }
 
 /// [`run_frontend`]; with `keep_c` (Lake's `lean -o M.slean -c M.c`, spec 017 FR69) the module's C
-/// goes into its `.slean`.
+/// goes into its `.slean`. What the header imports is `whose` import.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn run_frontend_with_c(
     input: LString,
@@ -829,6 +833,7 @@ pub(crate) fn run_frontend_with_c(
     incr_load_file_name_q: LOption<FilePath>,
     incr_header_save_file_name_q: LOption<FilePath>,
     keep_c: bool,
+    whose: Whose,
 ) -> Result<LOption<lean_types::lean::environment::LeanEnvironment>, IoError> {
     use slean_rt::containers::TreeMapExt;
     // spec 044 FR26: env-loader's lines about this session's import name its module
@@ -981,8 +986,9 @@ pub(crate) fn run_frontend_with_c(
         }
         None => LOption::none(),
     };
-    asked::programs();
-    let snap = crate::elab::language::lean::main::process(setup.into_obj(), old_q, &ctx);
+    // spec 043 FR34: what's in the file asks for this run from here on. (What its header is given is compared by itself.)
+    let run = asked::Run::begins();
+    let snap = crate::elab::language::lean::main::process(setup.into_obj(), old_q, &ctx, whose);
     let snaps = crate::elab::language::basic::to_snapshot_tree(
         Value::from_obj(
             crate::elab::language::lean::types::inst_to_snapshot_tree_header_parsed_snapshot(),
@@ -1285,7 +1291,8 @@ pub(crate) fn run_frontend_with_c(
         })?;
     }
     if let Some(module) = olean_file_name_q.get() {
-        write_what_it_asked(module, &final_opts, incr_load_file_name_q.get().is_some());
+        let from_a_snapshot = incr_load_file_name_q.get().is_some();
+        write_what_it_asked(module, &final_opts, from_a_snapshot, run);
     }
     let profiler_output = crate::lean_globals::lean::util::trace::OUTPUT.get();
     let out = crate::data::data::options::get_q(&opts, profiler_output);
