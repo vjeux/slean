@@ -2494,7 +2494,7 @@ slean-rt-core	io	APP_NAME	once	immutable	the tool the multi-call binary runs as,
 slean-rt-core	io	CUR_STREAMS	thread-local	thread	the streams this thread set (IO.setStdout and friends), as Lean's C++ keeps them thread_local, with the session whose code set them: no other session's code finds them (spec 044 FR7)
 slean-rt-core	io	INITIALIZING	atomic	immutable	`IO.initializing`: true during the process's initialization (the pristine phase), false once a shell ran, as in every session's `lean`; lake's deferred frontend initialization sets it again before its sessions (spec 031 FR85)
 slean-rt-core	io	INITIALIZING_HERE	thread-local	thread	a flag of this thread, set and cleared around the deferred initializers it runs: `IO.initializing` there (FR45)
-slean-rt-core	io	IO_HANDLE_CLASS	static-mut	immutable	the IO handles' external class, registered once at initialization
+slean-rt-core	io	IO_HANDLE_CLASS	once	immutable	an external class, registered once: the same descriptor whatever ran before
 slean-rt-core	io	STREAM_STDERR	static-mut	immutable	the process's standard stream object, made once at initialization; a session's own streams stand in for it (spec 044 FR7)
 slean-rt-core	io	STREAM_STDIN	static-mut	immutable	the process's standard stream object, made once at initialization; a session's own streams stand in for it (spec 044 FR7)
 slean-rt-core	io	STREAM_STDOUT	static-mut	immutable	the process's standard stream object, made once at initialization; a session's own streams stand in for it (spec 044 FR7)

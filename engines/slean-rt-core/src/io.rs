@@ -14,10 +14,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 // The `unsafe` blocks of this file rely on these invariants, cited as IO1-IO3, and on `lean.h`'s
 // object model (object.rs's O1-O4):
-// IO1. `IO_HANDLE_CLASS` and `STREAM_STDIN/STDOUT/STDERR` are written once, by `initialize_io`
+// IO1. `STREAM_STDIN/STDOUT/STDERR` are written once, by `initialize_io`
 //      at runtime initialization (before any Lean code or thread runs), and only read after; the
 //      three streams are persistent.
-// IO2. A handle (`IO.FS.Handle`) is an external object of `IO_HANDLE_CLASS` owning an open C
+// IO2. A handle (`IO.FS.Handle`) is an external object of `handle_class`'s owning an open C
 //      `FILE*` (closed once, by its finalizer); a borrowed handle keeps its stream open.
 // IO3. The C library gets valid arguments: NUL-terminated strings (`c_path`'s checked paths,
 //      C string literals, a borrowed Lean string's bytes, which a NUL follows) and buffers of the
@@ -25,7 +25,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 unsafe extern "C-unwind" {
     // Defined in Lean's `Init` (`@[export]`): the stream of a handle (an external object of
-    // `IO_HANDLE_CLASS`) and an `IO.Error`'s text.
+    // `handle_class`'s) and an `IO.Error`'s text.
     fn lean_stream_of_handle(h: lean_obj_arg) -> lean_obj_res;
     fn lean_io_error_to_string(err: lean_obj_arg) -> lean_obj_res;
 }
@@ -503,7 +503,14 @@ fn io_error_to_string(e: Owned) -> Owned {
 // ---------------------------------------------------------------------------------------------
 // Handles and streams
 
-static mut IO_HANDLE_CLASS: *mut lean_external_class = core::ptr::null_mut();
+/// The class of a handle, registered with the first one: a file can be opened before anybody begins the runtime.
+static IO_HANDLE_CLASS: slean_base::sync::OnceLock<usize> = slean_base::sync::OnceLock::new();
+
+fn handle_class() -> *mut lean_external_class {
+    let register =
+        || lean_register_external_class(Some(io_handle_finalizer), Some(io_handle_foreach));
+    *IO_HANDLE_CLASS.get_or_init(|| register() as usize) as *mut lean_external_class
+}
 
 unsafe extern "C-unwind" fn io_handle_finalizer(h: *mut c_void) {
     // SAFETY: IO2: the dead handle's own stream, closed once.
@@ -519,8 +526,8 @@ unsafe extern "C-unwind" fn io_handle_finalizer(h: *mut c_void) {
 /// # Safety
 /// `o` is an external object, live or just dead.
 pub(crate) unsafe fn is_a_file_s(o: *mut lean_object) -> bool {
-    // SAFETY: IO1; the object's class.
-    unsafe { lean_get_external_class(o) == IO_HANDLE_CLASS }
+    // SAFETY: the object's class.
+    unsafe { lean_get_external_class(o) == handle_class() }
 }
 
 unsafe extern "C-unwind" fn io_handle_foreach(_: *mut c_void, _: b_lean_obj_arg) {}
@@ -536,8 +543,8 @@ pub(crate) unsafe fn stream_of_file(f: *mut libc::FILE) -> lean_obj_res {
 }
 
 pub(crate) unsafe fn io_wrap_handle(f: *mut libc::FILE) -> lean_obj_res {
-    // SAFETY: IO1, IO2: a fresh handle of the registered class taking ownership of the stream.
-    unsafe { lean_alloc_external(IO_HANDLE_CLASS, f as *mut c_void) }
+    // SAFETY: IO2: a fresh handle of the registered class taking ownership of the stream.
+    unsafe { lean_alloc_external(handle_class(), f as *mut c_void) }
 }
 
 static mut STREAM_STDIN: *mut lean_object = core::ptr::null_mut();
@@ -758,11 +765,9 @@ pub(crate) unsafe fn flush_without_waiting(out: *mut libc::FILE) {
 }
 
 pub(crate) unsafe fn initialize_io() {
-    // SAFETY: IO1: once, at runtime initialization, before any reader: registers the handle class
-    // and builds the three default streams (made persistent) from the C library's streams.
+    // SAFETY: IO1: once, at runtime initialization, before any reader: builds the three default
+    // streams (made persistent) from the C library's streams.
     unsafe {
-        IO_HANDLE_CLASS =
-            lean_register_external_class(Some(io_handle_finalizer), Some(io_handle_foreach));
         // spec 035 FR11: every byte as it is, as in Lean's. The C library opens these three as text: a line's end is
         // written as two bytes and read as one, and the byte 26 ends what's read. (It fails for one that isn't there.)
         #[cfg(windows)]
@@ -1052,9 +1057,7 @@ struct Stream<'a>(*mut libc::FILE, core::marker::PhantomData<&'a lean_object>);
 impl<'a> Stream<'a> {
     /// The stream of the handle `h`, borrowed for the call.
     fn of(h: Borrowed<'a>) -> Stream<'a> {
-        // SAFETY: IO1: the class is written once, by `init`, before any handle exists.
-        let class = unsafe { IO_HANDLE_CLASS };
-        let f = h.external_data(class).expect("an IO.FS.Handle");
+        let f = h.external_data(handle_class()).expect("an IO.FS.Handle");
         Stream(f as *mut libc::FILE, core::marker::PhantomData)
     }
 
