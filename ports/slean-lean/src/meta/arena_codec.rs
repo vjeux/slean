@@ -573,7 +573,8 @@ const PARTS_FOR_A_NAME: usize = 1024;
 const FIRST_PARTS: usize = 32;
 
 /// So many parts of a term that the question hasn't are looked at, at most, to see whether the object from before is made of the
-/// answer's. A larger one is that object: in Lean, too, it's nearly always one from before, a constant's type or value.
+/// answer's. A larger one is that object: in Lean, too, it's nearly always one from before, a constant's type or value. But not one with
+/// copies ([`Asked::has_copies`]).
 const PARTS_OF_ANOTHER: usize = 1024;
 
 /// The object that an answer has for a term.
@@ -722,7 +723,7 @@ impl Asked {
         most: usize,
     ) -> Option<u32> {
         self.begin(chk);
-        let most = most * self.terms.len();
+        let most = most.saturating_mul(self.terms.len());
         let mut place = self.known(e).place;
         while place == 0 && self.opened < most {
             let of = Some(self.opened as u32);
@@ -795,6 +796,29 @@ impl Asked {
         chk.ctx.dec.before(e, |made| self.keep(e, made)).is_some()
     }
 
+    /// Whether the object from before for `e` has copies: more than twice as many objects as terms, among the first ones that one gets to
+    /// part by part, each part whole before the next. Lean makes such objects, the type of a `match`'s alternative for one, since equal
+    /// parts are one object only where they were made as one. In the answer to a question that hasn't got it, `whnf`'s about a definition,
+    /// it would be far larger than what Lean answers, and each step that goes on with it would go through all the copies. (Twice: making the
+    /// term anew then takes less than going through that object once.)
+    fn has_copies(chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>, e: ExprId) -> bool {
+        let Some(object) = chk.ctx.dec.before(e, Expr::clone) else {
+            return false;
+        };
+        let (mut terms, mut objects) = (FxHashSet::default(), FxHashSet::default());
+        let mut open = vec![(e, &object)];
+        while let Some((x, o)) = open.pop()
+            && objects.len() <= 2 * PARTS_OF_ANOTHER
+        {
+            if objects.insert(o.as_obj().addr()) {
+                terms.insert(x);
+                let parts = parts_of_term(&chk.st, x).into_iter().zip(parts_of(o));
+                open.extend(parts.rev().filter_map(|(x, o)| x.zip(o)));
+            }
+        }
+        objects.len() > 2 * terms.len()
+    }
+
     /// Says which object the answer has for `e`, and for its parts where that needs it.
     fn settle(&mut self, chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>, e: ExprId) {
         self.begin(chk);
@@ -818,8 +842,18 @@ impl Asked {
                 }
                 asked_for = open.len();
             }
-            if looked_at > PARTS_OF_ANOTHER && self.keep_before(chk, e) {
-                return;
+            if looked_at == PARTS_OF_ANOTHER + 1 {
+                // (One with copies can still be the question's own: then it's the answer's, too.)
+                let done = match Self::has_copies(chk, e) {
+                    true => {
+                        let own = self.own(chk, e, usize::MAX);
+                        self.keep_own(e, own)
+                    }
+                    false => self.keep_before(chk, e),
+                };
+                if done {
+                    return;
+                }
             }
             // The question's own: known as such, or asked for, if the term was met as several objects. One that was met as one
             // is asked for only if that object won't do.
