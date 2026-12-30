@@ -14,11 +14,12 @@
 //! streams (FR7), and how it ended: `IO.Process.exit` called in it ends only it (FR10), with the
 //! code [`Session::run`] returns.
 
-use crate::ended::{Left, RanOn, Share};
+use crate::ended::{Left, Objects, RanOn, Share};
 pub use crate::ended::{free_elsewhere, free_one as free_an_ended_session, on_session_end};
 use crate::lean::*;
 use slean_base::desks;
 use slean_base::file::Place;
+use slean_base::regions::Kept;
 use slean_base::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
 use std::any::Any;
 use std::cell::RefCell;
@@ -202,6 +203,8 @@ struct Life {
 /// A session: what one module's run keeps for itself (spec 044).
 pub struct Session {
     id: u64,
+    /// How many regions had been freed as it began ([`slean_base::regions::generation`]).
+    since: u64,
     /// spec 010 FR116: whose work it is that its threads share out.
     run: Arc<desks::Run>,
     /// The session's own cell for each global cell it used, by the global cell's address, one
@@ -304,6 +307,7 @@ impl Session {
         let others = Arc::downgrade(&share);
         Arc::new_cyclic(|me: &std::sync::Weak<Session>| Session {
             id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
+            since: slean_base::regions::generation(),
             run: {
                 let me = me.clone();
                 desks::Run::new(move || Some(Arc::new(Work(me.upgrade()?)) as Arc<dyn desks::Runs>))
@@ -622,13 +626,11 @@ impl Session {
     /// wait for. Called without the task manager's lock. That's a module's whole environment, and freed by others
     /// (FR47): the module's answer waits for this.
     pub(crate) fn release(self: &Arc<Self>) {
-        if let Some(mut objects) = crate::task::abandon_tasks(self) {
-            objects.extend(self.let_go());
+        if let Some(of_tasks) = crate::task::abandon_tasks(self) {
             let workers = lock(&self.ran_on).clone();
             let left = Left {
-                objects,
                 workers: workers.clone(),
-                ..Left::default()
+                ..self.let_go(of_tasks)
             };
             // spec 044 FR58: it's freed once its workers have let go of what they remember of it
             let share = lock(&self.share).0.take();
@@ -644,15 +646,20 @@ impl Session {
         }
     }
 
-    /// The session's own cells, the objects handed to it ([`hold`]) and its streams, which it holds no more.
-    fn let_go(&self) -> Vec<usize> {
+    /// The session's own cells, the objects handed to it ([`hold`]) and its streams, which it holds no more, and `of_tasks`, what its tasks held.
+    fn let_go(&self, of_tasks: Vec<usize>) -> Left {
         for f in &self.files {
             f.store(0, Ordering::Release);
         }
         let cells: Vec<usize> = lock(&self.cells).drain().map(|(_, c)| c).collect();
         let held = std::mem::take(&mut *lock(&self.held));
         let streams = self.streams.iter().map(|s| s.swap(0, Ordering::AcqRel));
-        cells.into_iter().chain(held).chain(streams).collect()
+        let all = of_tasks.into_iter().chain(cells).chain(held);
+        Left {
+            objects: vec![Kept::since(self.since, Objects(all.collect()))],
+            streams: vec![Objects(streams.collect())],
+            ..Left::default()
+        }
     }
 
     /// The session's number, unique in the process (never 0).
@@ -905,9 +912,9 @@ impl Drop for Session {
         // waited for: what it holds goes, and what other crates keep for it
         let left = Left {
             id: Some(self.id),
-            objects: self.let_go(),
             locals: std::mem::take(&mut *lock(&self.locals)),
             workers: std::mem::take(&mut *lock(&self.ran_on)),
+            ..self.let_go(Vec::new())
         };
         // (perhaps with the task manager's lock held, so nobody is told here)
         let (own, others) = std::mem::take(&mut *lock(&self.share));

@@ -1,0 +1,91 @@
+Modules of one build that import the same thing with its extensions for as long as they run (`leakEnv`, `loadExts`), free it, and write another file over one
+of the modules' files: a smaller module, other bytes, and at last the first module again. Slean's Lake runs them in one process, which keeps an import that two
+of them make alike. It lets go of that where the file is another one by then, and has to do so without reading there (spec 003 FR17, spec 044 FR17).
+(Red first: the whole build ended by a bus error, 7 of 7 times.)
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Uses"]
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+
+[[lean_lib]]
+name = "Uses"
+globs = ["Uses.+"]
+--! file Adv/Frees.lean
+import Lean
+open Lean Elab
+
+/-- What Lean says of `text` in `env`, and the environment behind it. -/
+def Adv.elaborated (env : Environment) (text : String) : IO (Environment × List String) := do
+  let s ← IO.processCommands (Parser.mkInputContext text "<text>") {} (Command.mkState env)
+  return (s.commandState.env, ← s.commandState.messages.toList.mapM (·.toString))
+
+def Adv.syntaxes := "
+declare_syntax_cat kept
+syntax \"some \" num : kept
+syntax \"kept \" kept : term
+"
+
+/-- A module that holds the number `keptNumber` alone. -/
+def Adv.small (n : Nat) : ModuleData where
+  isModule := false
+  imports := #[{ module := `Init.Prelude }]
+  constNames := #[`keptNumber]
+  constants := #[.defnInfo {
+    name := `keptNumber, levelParams := [], type := mkConst ``Nat, value := mkRawNatLit n, hints := .regular 1, safety := .safe }]
+  extraConstNames := #[]
+  entries := #[]
+
+/-- Imports the module `Kept<k>` of the directory `own`, whose file is written over in place after each time, once for each of `rounds`. -/
+unsafe def Adv.freesUnsafe (k : Nat) (rounds : List Nat) : IO Unit := do
+  let dir : System.FilePath := ".lake" / "own" / s!"{k}"
+  IO.FS.createDirAll dir
+  let (m, file) := (Name.mkSimple s!"Kept{k}", dir / s!"Kept{k}.olean")
+  initSearchPath (← findSysroot) [dir]
+  enableInitializersExecution
+  let env ← importModules #[{ module := `Lean }] {} (loadExts := true)
+  let (made, said) ← elaborated (env.setMainModule m) syntaxes
+  for said in said do IO.print said
+  -- (written in place, as a program does that has freed the file)
+  let write (data : ModuleData) : IO Unit := do
+    saveModuleData (dir / "New.olean") m data
+    IO.FS.writeBinFile file (← IO.FS.readBinFile (dir / "New.olean"))
+  let get : IO Environment := do
+    enableInitializersExecution
+    importModules (loadExts := true) (leakEnv := true) (#[`Init, `Std, `Lean, m].map ({ module := · })) {}
+  let parsed (env : Environment) := (Parser.runParserCategory env `term "kept some 5").toOption.map (·.getKind)
+  for n in rounds do
+    write (← mkModuleData made)
+    let env ← get
+    IO.println s!"{n}: {parsed env}"
+    env.freeRegions
+    write (small n)
+    let env ← get
+    IO.println s!"{n}: {parsed env}"
+    env.freeRegions
+    IO.FS.writeBinFile file (ByteArray.mk (Array.replicate (← IO.FS.readBinFile file).size 1))
+    let read ← try let _ ← get; pure "read" catch _ => pure "not read"
+    write (small n)
+    let env ← get
+    IO.println s!"{n}: {read}, {((env.find? `keptNumber).bind (·.value?)).bind (·.rawNatLit?)}, {parsed env}"
+    env.freeRegions
+  IO.FS.writeFile file ""
+@[implemented_by Adv.freesUnsafe] opaque Adv.frees (k : Nat) (rounds : List Nat) : IO Unit
+--! alone Adv/Frees.lean
+--! file Uses/First.lean
+import Adv.Frees
+#eval Adv.frees 1 [1, 2, 3]
+--! file Uses/Second.lean
+import Adv.Frees
+import Uses.First
+#eval Adv.frees 1 [4, 5]
+example : 2 + 2 = 4 := by simp
+--! file Uses/Other.lean
+import Adv.Frees
+#eval Adv.frees 2 [6, 7]
+--! step each frees one more time
+--! edit Uses/First.lean: [1, 2, 3] ==> [1, 2, 3, 8]
+--! edit Uses/Other.lean: [6, 7] ==> [6, 7, 9]
