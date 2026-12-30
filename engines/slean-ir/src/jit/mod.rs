@@ -3710,63 +3710,114 @@ impl Translator<'_, '_> {
         self.asks.none_missed()
     }
 
-    /// spec 043 FR20, spec 017 FR72: tells of the read of field `i` of `o`, which gives `x` ([`crate::field_reads`]),
-    /// when `o` has a shape someone watches. No test where the code knows the second half of `o`'s header
-    /// (`known`), another's: under a `case` on it, as every loop over a tree or a list is (binarytrees
-    /// was 14% slower with one). Ahead-of-time code has none.
+    /// spec 043 FR20, spec 017 FR72: the function reads these fields of `y`, one right behind the other, each into its variable
+    /// ([`crate::field_reads::of_one`]). Tells whoever watches one, where `y` has a shape that's watched, in this order and before the
+    /// first is read. No test where the code knows the second half of `y`'s header, another's: under a `case` on it, as every loop over
+    /// a tree or a list is (binarytrees was 14% slower with one). Ahead-of-time code has none.
+    ///
+    /// For nearly every other object that's one comparison and a jump that isn't taken ([`crate::field_reads::apart`]), and all else is
+    /// out of the way. (With one comparison for each header, at each read, loops under `lean --run` took up to 1.4 times as long as before
+    /// when five more fields were watched, Dec 29, 2026: in a short loop a jump more, or three instructions, is a tenth of it.)
+    fn tell_reads(&mut self, y: VarId, reads: &[(u32, VarId)]) {
+        if self.jit.is_aot() || self.multi.contains_key(&y) {
+            return;
+        }
+        let known = self.facts.ctors.get(&y).and_then(|known| known.1);
+        let known = known.map(|(header, _)| header);
+        let mut asked: Vec<(Vec<&Watched>, Read)> = Vec::new();
+        for &(i, x) in reads {
+            if self.reads.how(x) == Read::LetGo {
+                continue;
+            }
+            let moves = self.reads.moves(x);
+            let watched = crate::field_reads::to_test(i);
+            let watched =
+                watched.filter(|w| known.is_none_or(|k| k == w.header) && (w.moves || !moves));
+            let watched: Vec<&Watched> = watched.collect();
+            if !watched.is_empty() {
+                asked.push((watched, self.looks(x)));
+            }
+        }
+        // (an object has all the fields that are read of it)
+        let fields = reads.iter().map(|(i, _)| i + 1).max().unwrap_or(0);
+        let headers = asked.iter().flat_map(|(watched, _)| watched);
+        let headers = headers.map(|w| w.header);
+        let mut headers: Vec<u32> = headers
+            .filter(|h| crate::field_reads::fields_of(*h) >= fields)
+            .collect();
+        headers.sort_unstable();
+        headers.dedup();
+        if headers.is_empty() {
+            return;
+        }
+        let o = self.get(y);
+        // The header's second half.
+        let head = self.b.ins().load(types::I32, NOTRAP, o, 4);
+        let may_be_one = match headers[..] {
+            [one] => (self.b.ins()).icmp_imm_u(IntCC::Equal, head, i64::from(one)),
+            _ => {
+                let (by, least) = crate::field_reads::apart(&headers, fields);
+                let product = self.b.ins().imul_imm_u(head, i64::from(by));
+                let at_least = IntCC::UnsignedGreaterThanOrEqual;
+                (self.b.ins()).icmp_imm_u(at_least, product, i64::from(least))
+            }
+        };
+        let [ask, read] = [(); 2].map(|()| self.b.create_block());
+        self.b.set_cold_block(ask);
+        self.b.ins().brif(may_be_one, ask, &[], read, &[]);
+        self.b.switch_to_block(ask);
+        self.cold_code(|t| {
+            for (watched, how) in &asked {
+                t.tell_read(o, head, watched, *how);
+            }
+            t.b.ins().jump(read, &[]);
+        });
+        self.b.switch_to_block(read);
+    }
+
+    /// The same, of the read of one field, which these watch: goes on once those of them are told whose object `o` is; `head` is the second half of its header.
     ///
     /// The state of a loop has the shape of a structure that's watched wherever it's a pair, or three or four values: what tells
     /// that structure from it is asked here, in a small batch ([`Jit::inline_rc`]) and in one that has run often, and else by who is called.
-    fn tell_field_read(&mut self, o: ir::Value, i: u32, known: Option<u32>, x: VarId) {
-        if self.jit.is_aot() || self.reads.how(x) == Read::LetGo {
+    fn tell_read(&mut self, o: ir::Value, head: ir::Value, watched: &[&Watched], how: Read) {
+        let Some(i) = watched.first().map(|w| w.field) else {
             return;
-        }
-        let watched = crate::field_reads::to_test(i);
-        let watched = watched
-            .filter(|w| known.is_none_or(|k| k == w.header) && (w.moves || !self.reads.moves(x)));
-        let watched: Vec<&Watched> = watched.collect();
+        };
         let mut headers: Vec<u32> = watched.iter().map(|w| w.header).collect();
         headers.sort_unstable();
         headers.dedup();
-        let Some((first, others)) = headers.split_first() else {
-            return;
+        let here = self.jit.inline_rc || !self.jit.counts_runs;
+        let like_a_state = |header: &u32| {
+            let fields = crate::field_reads::fields_of(*header);
+            here && (2..=4).contains(&fields) && header >> 24 == 0
         };
-        let how = self.looks(x);
-        let [ask, told, read] = [(); 3].map(|()| self.b.create_block());
-        self.b.set_cold_block(told);
-        // The header's second half.
-        let head = self.b.ins().load(types::I32, NOTRAP, o, 4);
-        let is = |t: &mut Self, header: &u32| {
-            (t.b.ins()).icmp_imm_u(IntCC::Equal, head, i64::from(*header))
+        let (small, others): (Vec<u32>, Vec<u32>) = headers.into_iter().partition(like_a_state);
+        let [told, read] = [(); 2].map(|()| self.b.create_block());
+        let is = |t: &mut Self, header: u32| {
+            (t.b.ins()).icmp_imm_u(IntCC::Equal, head, i64::from(header))
         };
-        let first = is(self, first);
-        let any = others.iter().fold(first, |any, header| {
+        for header in small {
+            let [has, next] = [(); 2].map(|()| self.b.create_block());
             let is = is(self, header);
-            self.b.ins().bor(any, is)
-        });
-        self.b.ins().brif(any, ask, &[], read, &[]);
-        self.b.switch_to_block(ask);
-        let like_a_state = |header: &&u32| {
-            let mut of_so_many = 2..=4;
-            of_so_many.any(|objs| **header == crate::field_reads::header(0, objs, 0))
-        };
-        if self.jit.inline_rc || !self.jit.counts_runs {
-            for header in headers.iter().filter(like_a_state) {
-                let [has, next] = [(); 2].map(|()| self.b.create_block());
-                let is = is(self, header);
-                self.b.ins().brif(is, has, &[], next, &[]);
-                self.b.switch_to_block(has);
-                for w in watched.iter().filter(|w| w.header == *header) {
-                    let not = self.b.create_block();
-                    w.asked(how).for_each(|h| self.go_on_if_held(o, h, not));
-                    self.b.ins().jump(told, &[]);
-                    self.b.switch_to_block(not);
-                }
-                self.b.ins().jump(read, &[]);
-                self.b.switch_to_block(next);
+            self.b.ins().brif(is, has, &[], next, &[]);
+            self.b.switch_to_block(has);
+            for w in watched.iter().filter(|w| w.header == header) {
+                let not = self.b.create_block();
+                w.asked(how).for_each(|h| self.go_on_if_held(o, h, not));
+                self.b.ins().jump(told, &[]);
+                self.b.switch_to_block(not);
             }
+            self.b.ins().jump(read, &[]);
+            self.b.switch_to_block(next);
         }
-        self.b.ins().jump(told, &[]);
+        let any = others.into_iter().fold(None, |any, header| {
+            let is = is(self, header);
+            Some(any.map_or(is, |any| self.b.ins().bor(any, is)))
+        });
+        match any {
+            Some(any) => _ = self.b.ins().brif(any, told, &[], read, &[]),
+            None => _ = self.b.ins().jump(read, &[]),
+        }
         self.b.switch_to_block(told);
         let opened = match how {
             Read::Opened => crate::field_reads::OPENED,
@@ -4035,6 +4086,8 @@ impl Translator<'_, '_> {
         let end = compared.as_ref().map_or(b.instrs.len(), |c| c.at);
         // spec 047 FR17: the counts that an operation before them has emitted
         let mut emitted = 0;
+        // spec 043 FR20: the reads of one object of which the first has told
+        let mut told = 0;
         for (k, instr) in b.instrs[..end].iter().enumerate() {
             if k < emitted {
                 continue;
@@ -4044,6 +4097,13 @@ impl Translator<'_, '_> {
                 Instr::Vdecl(x, _, _) if self.asks.answers(*x) => {}
                 Instr::Vdecl(x, t, e) => {
                     self.tell_what_it_sees(*x, e, t);
+                    if let Expr::Proj(_, y) = e
+                        && k >= told
+                    {
+                        let reads = crate::field_reads::of_one(&b.instrs[k..], *y);
+                        told = k + reads.len();
+                        self.tell_reads(*y, &reads);
+                    }
                     if let Expr::Fap(c, ys) = e
                         && k + 1 == b.instrs.len()
                         && matches!(b.term, Terminal::Ret(Arg::Var(r)) if r == *x)
@@ -5339,11 +5399,6 @@ impl Translator<'_, '_> {
             }
             Expr::Proj(i, y) | Expr::UProj(i, y) => {
                 let o = self.get(*y);
-                if matches!(e, Expr::Proj(..)) {
-                    let known = self.facts.ctors.get(y).and_then(|known| known.1);
-                    let known = known.map(|(header, _)| header);
-                    self.tell_field_read(o, *i, known, x);
-                }
                 self.b.ins().load(types::I64, NOTRAP, o, (8 + 8 * i) as i32)
             }
             Expr::SProj(n, off, x) => {
