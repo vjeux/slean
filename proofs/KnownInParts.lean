@@ -48,8 +48,8 @@ code takes none of these out, `is_left`, so `tidy` never is one's step). The tab
 | `Step.release`, `Step.forget` | `ports/slean-kernel-lean/src/known.rs` `Noted::release` | `ef892505` |
 | `s.table p` | `ports/slean-kernel-lean/src/known.rs` `Known::each` | `74b6fcd6` |
 | who asks: an environment's constants | `ports/slean-kernel-lean/src/records.rs` `of` | `a6545ab7` |
-| who notes: an environment's constants | `ports/slean-kernel-lean/src/records.rs` `note` | `9d0ba08e` |
-| who notes: an import | `ports/slean-kernel-lean/src/records.rs` `note_import` | `e3bf2b97` |
+| who notes: an environment's constants | `ports/slean-kernel-lean/src/records.rs` `note` | `bf60197f` |
+| who notes: an import | `ports/slean-kernel-lean/src/records.rs` `note_import` | `f8f5b67c` |
 | who asks: an import | `ports/slean-kernel-lean/src/records.rs` `import` | `0921d645` |
 | who walks: the environments of one import | `ports/slean-kernel-lean/src/records.rs` `over` | `4dccb563` |
 -/

@@ -2025,11 +2025,9 @@ mod tests {
             }
         }
         static KEPT: SessionLocal<Kept> = SessionLocal::new();
-        fn record(id: u64) {
-            ENDED
-                .lock()
-                .unwrap()
-                .push((id, GONE.load(Ordering::SeqCst)));
+        fn record(id: Option<u64>) {
+            let is = id.map(|id| (id, GONE.load(Ordering::SeqCst)));
+            ENDED.lock().unwrap().extend(is);
         }
         on_session_end(record);
         let ends = |id: u64| {

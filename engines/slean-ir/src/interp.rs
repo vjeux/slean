@@ -1385,10 +1385,12 @@ fn note_session_env(s: u64, env: &Arc<dyn Env>) {
     if let Some(shared) = env.shared() {
         let last = last_session_env().write().unwrap().replace(shared.clone());
         let before = own.interp.env.write().unwrap().replace(shared);
+        // What nobody else has any more is another session's that's over, with all that its import made: unless it's the one
+        // that this session had before. This one is in the middle of its own import, and whoever waits for its module would wait
+        // for that, too.
+        let is_own = before.as_ref().map(Arc::as_ptr) == last.as_ref().map(Arc::as_ptr);
         drop(before);
-        // What nobody else has any more is another session's that's over, with all that its import made. This one is in the middle of its own import, and
-        // whoever waits for its module would wait for that, too.
-        if let Some(last) = last.filter(|last| Arc::strong_count(last) == 1)
+        if let Some(last) = last.filter(|last| !is_own && Arc::strong_count(last) == 1)
             && let Some(hooks) = abi::session_hooks()
         {
             (hooks.free_elsewhere)(Arc::new(last));
@@ -4965,9 +4967,9 @@ pub(crate) mod session_stub_tests {
         // SAFETY: fresh objects standing for three environments and their options.
         unsafe {
             let obj = || abi::lean_alloc_ctor(0, 0, 0);
-            let made: [(Obj, Obj); 3] = std::array::from_fn(|_| (obj(), obj()));
-            let records = |s: u64| {
-                let (env, opts) = made[s as usize - 21];
+            let made: [(Obj, Obj); 5] = std::array::from_fn(|_| (obj(), obj()));
+            let records_in = |s: u64, at: u64| {
+                let (env, opts) = made[at as usize - 21];
                 SESSION.with(|c| c.set(s));
                 let env: Arc<dyn Env> = Arc::new(ObjEnv {
                     env: env as usize,
@@ -4979,6 +4981,7 @@ pub(crate) mod session_stub_tests {
                 note_bound_session_env(&env);
                 SESSION.with(|c| c.set(0));
             };
+            let records = |s: u64| records_in(s, s);
             let has = |s: u64| (*made[s as usize - 21].0).m_rc - 1;
             let given = || ELSEWHERE.lock().unwrap().drain(..).count();
             records(21);
@@ -4995,6 +4998,14 @@ pub(crate) mod session_stub_tests {
                 forget_session(s);
             }
             assert_eq!((has(21), has(23)), (0, 1));
+            // (the one that this session itself recorded before is no other session's: nobody else is asked to free it)
+            records_in(24, 24);
+            given();
+            own::of(24).interp.imports.write().unwrap().clear();
+            assert_eq!(has(24), 1, "as the last one and as its session's: one copy");
+            records_in(24, 25);
+            assert_eq!((given(), has(24)), (0, 0));
+            forget_session(24);
             for (env, opts) in made {
                 abi::lean_dec(env);
                 abi::lean_dec(opts);

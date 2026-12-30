@@ -64,10 +64,14 @@ pub fn main() -> i32 {
     slean_base::desks::rests(|| serve_sessions(&input, &mut out, at_once()))
 }
 
-/// spec 044 OQ2: what's kept beside the session `id` goes when it's freed: what the interpreter has of it, its environment too, and then the maps of
-/// its import (spec 012 FR18).
-fn forget_session(id: u64) {
-    slean_ir::interp::forget_session(id);
+/// spec 044 FR47: something that a session left is freed, with an `id` all that it had itself: what others keep for it goes, too.
+/// In this order: what the interpreter has of it, its environment too; what the kernel knows of environments that nobody else has,
+/// for it keeps their maps of constants; and the maps of imports that nobody has (spec 012 FR18).
+fn forget_session(id: Option<u64>) {
+    if let Some(id) = id {
+        slean_ir::interp::forget_session(id);
+    }
+    slean_lean::session::let_go_of_the_ended();
     slean_olean_abi::import::let_go_of_maps();
 }
 

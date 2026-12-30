@@ -90,8 +90,8 @@ impl Left {
         drop(self.objects);
         drop(self.streams);
         drop(self.locals);
-        if let (Some(forget), Some(id)) = (FORGET.get(), self.id) {
-            forget(id);
+        if let Some(forget) = FORGET.get() {
+            forget(self.id);
         }
         crate::task::tell_workers(&self.workers.of_tasks, crate::task::GIVES_BACK);
         self.workers.of_desks.iter().for_each(|t| t.lets_go());
@@ -106,13 +106,14 @@ static ONE_ENDED: Condvar = Condvar::new();
 const WAITING: usize = 2;
 
 /// What other crates forget of a session when it is freed ([`on_session_end`]).
-static FORGET: OnceLock<fn(u64)> = OnceLock::new();
+static FORGET: OnceLock<fn(Option<u64>)> = OnceLock::new();
 
-/// spec 044 OQ2: `forget` runs with a session's id once nothing runs its work any more: its runner dropped it
-/// and its last task ended, after what it held itself is freed (the IR interpreter's values and environment
-/// kept for the session, `slean_ir::interp::forget_session`; the maps of its import, spec 012 FR18). Set once,
-/// before any session runs.
-pub fn on_session_end(forget: fn(u64)) {
+/// spec 044 OQ2, FR47: `forget` runs each time that something which a session left has been freed: with the session's id once nothing runs its
+/// work any more (its runner dropped it, and its last task ended), and what it held itself is gone; without one after that of a run that's over, or
+/// something of a session's that others had longer ([`free_elsewhere`]). So whoever keeps something for as long as somebody else has it looks once
+/// more then (the IR interpreter's values and environments; what the kernel knows of these; the maps of imports, spec 012 FR18). Set once, before any
+/// session runs.
+pub fn on_session_end(forget: fn(Option<u64>)) {
     let _ = FORGET.set(forget);
 }
 

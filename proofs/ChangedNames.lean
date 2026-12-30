@@ -290,8 +290,8 @@ Who gets at what an environment has of its imports, each with its question, and 
 | which object it is, or whether it has any constant | `ports/slean-kernel-lean/src/records.rs` `import_of` | `fb1aff77` |
 | which object it is, or whether it has any constant | `ports/slean-kernel-lean/src/records.rs` `is_an_import_s` | `ed74c793` |
 | which object it is, or whether it has any constant | `ports/slean-kernel-lean/src/records.rs` `is_given_by` | `7fcb3090` |
-| which object it is, or whether it has any constant | `ports/slean-kernel-lean/src/records.rs` `note` | `9d0ba08e` |
-| which object it is, or whether it has any constant | `ports/slean-kernel-lean/src/records.rs` `note_import` | `e3bf2b97` |
+| which object it is, or whether it has any constant | `ports/slean-kernel-lean/src/records.rs` `note` | `bf60197f` |
+| which object it is, or whether it has any constant | `ports/slean-kernel-lean/src/records.rs` `note_import` | `f8f5b67c` |
 | which object it is, or whether it has any constant | `ports/slean-kernel-lean/src/records.rs` `of` | `a6545ab7` |
 | which object it is, or whether it has any constant | `ports/slean-lean/src/env/environment.rs` `is_kernel_env` | `5195e48e` |
 | which object it is, or whether it has any constant | `ports/slean-lean/src/env/module_data.rs` `apart` | `200882ed` |

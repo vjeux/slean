@@ -4444,6 +4444,12 @@ pub fn take_meta_locals() -> Vec<(NameId, Obj)> {
     META_LOCALS.with(|v| std::mem::take(&mut *v.borrow_mut()))
 }
 
+/// spec 044 FR47: lets go of what the kernel knows of the environments that nobody else has any more, those of sessions that have
+/// ended. It keeps the maps of constants of each environment that it knows, so it's asked after everybody else who had one.
+pub fn let_go_of_the_ended() {
+    crate::records::let_go();
+}
+
 /// spec 044 FR58: drops what this thread's checks keep for its next one: tables that hold nothing but have room, and the constants that a `Meta`
 /// check loaded.
 pub fn release_thread_tables() {

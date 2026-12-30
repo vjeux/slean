@@ -390,13 +390,20 @@ impl Together {
 pub fn let_go_of_maps() {
     let all = || TOGETHER.lock().unwrap_or_else(|e| e.into_inner());
     let gone: Vec<Together> = all().extract_if(.., |t| t.no_map_has_them()).collect();
+    let mut freed = 0;
     for t in gone {
         match t.nobody_has_a_cell() {
             // SAFETY: nobody has an object there, or gets one (`proofs/MapsTogether.lean`).
-            true => unsafe { t.pages.free() },
+            true => unsafe {
+                t.pages.free();
+                freed += 1;
+            },
             // (Lean code has the rest of a list: they're looked at again)
             false => all().push(t),
         }
+    }
+    if freed > 0 {
+        slean_base::logln!("env-loader", "the maps of {freed} imports are gone");
     }
 }
 

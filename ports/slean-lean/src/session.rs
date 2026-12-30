@@ -142,6 +142,11 @@ pub fn release_kernel_tables() {
     slean_kernel_lean::nbe_bridge::release_thread_tables();
 }
 
+/// spec 044 FR47: what the kernel knows of the environments of sessions that have ended, once nobody else has these any more.
+pub fn let_go_of_the_ended() {
+    slean_kernel_lean::nbe_bridge::let_go_of_the_ended();
+}
+
 /// Resets this thread's session and releases its identity memos.
 fn reset() {
     SESSION.with(slean_base::session_cache::SessionCache::clear);

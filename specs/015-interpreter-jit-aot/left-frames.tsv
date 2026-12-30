@@ -119,7 +119,6 @@ slean-kernel-lean	nbe_bridge	Known	drop	memory	a cache, or what one keeps
 slean-kernel-lean	nbe_bridge	MetaKvtGuard	drop	noted	the thread-local it puts back is
 slean-kernel-lean	open	AtWork	drop	undone	it says itself what is to be done (`if_left`)
 slean-kernel-lean	open	Open	drop	memory	what is in the value, one after another
-slean-kernel-lean	records	AtEnd	drop	memory	a cache, or what one keeps
 slean-kernel-lean	ahead	AHEAD	thread-local	noted	put back
 slean-kernel-lean	ahead	SINCE	thread-local	noted	put back
 slean-kernel-lean	interrupt	CANCEL_TK	thread-local	noted	put back
