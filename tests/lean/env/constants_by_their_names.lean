@@ -1,6 +1,6 @@
 import Lean
 /-!
-spec 012 FR45: what an import finds by a name, before anybody reads a map of its constants, is what the maps have: each constant, the same object, and the number of the module that it's in; and nothing by
+spec 012 FR45: what an import finds by a name, before anybody goes through its constants, is what they have when somebody goes through them all: each constant, the same object, and the number of the module that it's in; and nothing by
 any other name.
 -/
 open Lean Elab Command
@@ -27,19 +27,24 @@ run_cmd do logInfo m!"{byName (← getEnv) (· % 10 == 3)}"
 unsafe def addresses (env : Environment) (names : Array Name) : Array USize :=
   names.map fun n => ((env.find? n).map ptrAddrUnsafe).getD 0
 
--- What's found by the names is what the maps have, which are read only then.
+/-- What the tree has that the import merged from its modules' own (Lean 4.37 has no maps of these): each entry, with the number of its module. -/
+def entries (of : ImportedConsts α) : Std.HashMap Name (α × Nat) :=
+  Id.run <| of.foldlEntriesM (fun all n e => all.insert n e) {}
+
+-- What's found by the names is what the tree has, which somebody goes through only then.
 #eval! show CommandElabM Unit from do
   let env ← getEnv
   let names := env.header.moduleData.flatMap (·.constNames)
   let found := addresses env names
   let modules := names.map env.getModuleIdxFor?
-  let map := env.constants.map₁
-  let same := (names.zip found).foldl (fun k (n, a) => if (map[n]?).map ptrAddrUnsafe == some a then k + 1 else k) 0
-  let there := (names.zip modules).foldl (fun k (n, m) => if env.const2ModIdx[n]? == m then k + 1 else k) 0
+  let map := entries env.constants.map₁
+  let same := (names.zip found).foldl (fun k (n, a) => if (map[n]?).map (ptrAddrUnsafe ·.1) == some a then k + 1 else k) 0
+  let there := (names.zip modules).foldl (fun k (n, m) => if (map[n]?).map (·.2) == m then k + 1 else k) 0
   -- (two modules can have one name)
   let last := map.fold (fun k n _ => if (env.find? n).isSome then k + 1 else k) 0
-  logInfo m!"{names.size} {ofNames names} {same == names.size} {there == names.size} {map.size} {last == map.size}"
+  logInfo m!"{names.size} {ofNames names} {same == names.size} {there == names.size} {map.size} {env.constants.map₁.size} {last == map.size}"
+  let extra := entries env.toKernelEnv.importedExtraConsts
   let mut others : Nat := 0
-  for (n, m) in env.const2ModIdx do
+  for (n, m) in map.toList.map (fun (n, e) => (n, e.2)) ++ (extra.toList.map fun (n, e) => (n, e.2)) do
     unless env.getModuleIdxFor? n == some m do others := others + 1
-  logInfo m!"{env.const2ModIdx.size} {others}"
+  logInfo m!"{extra.size} {others}"

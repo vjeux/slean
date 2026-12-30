@@ -23,11 +23,11 @@ run_cmd do
   let cs := (module (← getEnv) `Init.Prelude).constants
   logInfo m!"{cs.size} {ofNames (cs.map (·.name))} {cs.foldl (fun n c => n + c.levelParams.length) 0}"
 
--- How many names there are, before anybody has asked for one of them there.
-run_cmd do logInfo m!"{(← getEnv).const2ModIdx.size}"
+-- How many names there are, before anybody has asked for one of them there. (Lean 4.37 has two trees of them, merged from the modules' own: the constants', and the functions'.)
+run_cmd do logInfo m!"{(← getEnv).toKernelEnv.importedExtraConsts.size}"
 run_cmd do
   let env ← getEnv
-  logInfo m!"{env.constants.map₁.size} {(env.const2ModIdx[``Nat]?).map fun (i : ModuleIdx) => env.header.moduleNames[i.toNat]!}"
+  logInfo m!"{env.constants.map₁.size} {(env.constants.map₁.findEntry? ``Nat).map fun (c, i) => (c.name, env.header.moduleNames[i]!)}"
 
 -- All modules'.
 run_cmd do

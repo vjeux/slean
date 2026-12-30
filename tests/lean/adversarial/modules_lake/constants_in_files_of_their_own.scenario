@@ -1,5 +1,5 @@
 An import finds each constant of its modules by its name in the files that these are in (spec 012 FR45): here each module of the workspace has a file of its own, beside Lean's own in one. Two modules
-have one theorem, and a private constant under one name each. A file asks for every name before it reads a map, and is told what the maps have. Then modules are built again: with other constants, with fewer, with a name that another one had. What the process knew of the files before says nothing of these.
+have one theorem, and a private constant under one name each. A file asks for every name before it goes through all of them, and is told what it finds then. Then modules are built again: with other constants, with fewer, with a name that another one had. What the process knew of the files before says nothing of these.
 
 --! file lakefile.toml
 name = "adversarial"
@@ -40,7 +40,10 @@ module
 public import Lean
 public meta section
 open Lean Elab Command
-/-- Whatever `find?` and `getModuleIdxFor?` say of each constant of `Adv.*`, and of names that none has, before anybody reads a map; and then whether the maps say the same. -/
+/-- What the tree has that the import merged from its modules' own (Lean 4.37 has no maps of these): each entry, with the number of its module. -/
+def entries (of : ImportedConsts α) : Std.HashMap Name (α × Nat) :=
+  Id.run <| of.foldlEntriesM (fun all n e => all.insert n e) {}
+/-- Whatever `find?` and `getModuleIdxFor?` say of each constant of `Adv.*`, and of names that none has, before anybody goes through the tree; and then whether that has the same. -/
 def look (more : List Name) : CommandElabM Unit := do
   let env ← getEnv
   let mods := env.header.moduleNames.zip env.header.moduleData |>.filter fun (m, _) => `Adv |>.isPrefixOf m
@@ -51,8 +54,9 @@ def look (more : List Name) : CommandElabM Unit := do
   let its := names.map fun n => (n, of (env.find? n), moduleOf (env.getModuleIdxFor? n))
   for (n, c, m) in its do
     if c.isSome || m.isSome || more.contains n then logInfo m!"{n}: {c.map (·.1)} := {c.bind (·.2)} in {m}"
-  let same := its.all fun (n, c, m) => of env.constants.map₁[n]? == c && moduleOf env.const2ModIdx[n]? == m
-  logInfo m!"the maps have the same: {same}"
+  let (tree, extra) := (entries env.constants.map₁, entries env.toKernelEnv.importedExtraConsts)
+  let same := its.all fun (n, c, m) => of (tree[n]?.map (·.1)) == c && moduleOf (tree[n]?.map (·.2) <|> extra[n]?.map (·.2)) == m
+  logInfo m!"the tree has the same: {same}"
 --! file Adv/Both.lean
 import Look
 import Adv.A
