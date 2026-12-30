@@ -120,6 +120,12 @@ fn lean_name_from<'a>(base: LName, parts: impl Iterator<Item = Part<'a>>) -> LNa
     })
 }
 
+/// The Lean `Name` object of the function's name `f` for one question, which it goes with. ([`name_obj`]'s is there for good, as the name's id is.) It isn't counted in
+/// heartbeats either.
+fn name_obj_for_now(f: &Name) -> LName {
+    abi::without_heartbeats(|| f.parts().fold(LName::anonymous(), lean_types::names::with))
+}
+
 /// The name of the (borrowed) Lean `Name` object `n`.
 fn decode_name(n: &LObj) -> Name {
     Decoder::new()
@@ -576,6 +582,14 @@ fn name_id(o: &LObj) -> FnId {
     let hash = slean_rt::containers::name::hash_of(o);
     let known = slean_ir::code::interned_as(hash, |n| name_obj_eq(o, n));
     known.unwrap_or_else(|| intern(&decode_name(o)))
+}
+
+/// The function's name that the (borrowed) Lean `Name` object `o` is, for a question that many names are asked of once: one that has no id gets none by that
+/// ([`name_id`]), for that's there for good.
+fn name_for_now(o: &LObj) -> Name {
+    let hash = slean_rt::containers::name::hash_of(o);
+    let known = slean_ir::code::interned_as(hash, |n| name_obj_eq(o, n));
+    known.map_or_else(|| decode_name(o), |id| name_of(id).clone())
 }
 
 /// The name object of the `Decl` object `d` (its field 0).
@@ -1070,21 +1084,21 @@ impl<O: Objects> LeanEnv<O> {
         {
             return m.clone();
         }
-        let env = self.env();
-        let opt_idx = asked::by_code(|| {
-            slean_lean::env::environment::get_module_idx_for_q(env, &name_obj(id))
-        });
-        let found = opt_idx.get().and_then(|idx| {
-            let i = idx.to_u64()?;
-            let names = slean_lean::env::environment::module_names(env);
-            let name = names.get(i as usize)?;
-            Some(ImportedModule {
-                idx: i,
-                name: name_id(name.as_obj()),
-            })
-        });
+        let found = self.module_with_name(&name_obj(id));
         *memo = Some((id, found.clone()));
         found
+    }
+
+    /// The first imported module that declares something of the name `f`.
+    fn module_with_name(&self, f: &LName) -> Option<ImportedModule> {
+        let env = self.env();
+        let idx = asked::by_code(|| slean_lean::env::environment::get_module_idx_for_q(env, f));
+        let i = idx.get()?.to_u64()?;
+        let name = slean_lean::env::environment::module_names(env).get(i as usize)?;
+        Some(ImportedModule {
+            idx: i,
+            name: name_id(name.as_obj()),
+        })
     }
 
     /// An imported module's name and its initializer's symbol.
@@ -3256,7 +3270,13 @@ pub unsafe extern "C-unwind" fn slean_late_modules(env: Obj, opts: Obj, uses: Ob
         let uses = lean_obj::ffi::borrow::<LArray<lean_types::Prod<LName, LArray<LName>>>>(&uses);
         (LeanEnv::new(env, opts), uses)
     };
-    let name = |n: &LName| name_of(name_id(n.as_obj())).clone();
+    // (Every module that's compiled asks for all that its code names, once, and few of these are ever a function that this process runs. Code names most of them many times, by one object.)
+    let known = std::cell::RefCell::new(FxMap::<usize, Name>::default());
+    let name = |n: &LName| {
+        let mut known = known.borrow_mut();
+        let its = known.entry(n.as_obj().addr());
+        its.or_insert_with(|| name_for_now(n.as_obj())).clone()
+    };
     let header = slean_lean::env::environment::header(env.env());
     let plain = header.imports().iter().filter(|i| !i.is_meta());
     let plain = plain.map(|i| name_id(i.module().as_obj()));
@@ -3294,7 +3314,11 @@ impl<O: Objects> slean_ir::late_modules::Imports for LeanEnv<O> {
         its.is_some()
     }
     fn module_of(&self, f: &Name) -> Option<FnId> {
-        self.imported_module(f).map(|m| m.name)
+        let its = match f.owner() {
+            None => self.module_with_name(&name_obj_for_now(f)),
+            Some(_) => self.imported_module(f),
+        };
+        its.map(|m| m.name)
     }
     fn decl(&self, f: &Name) -> Option<Arc<slean_ir::types::Decl>> {
         self.decoded(f)
@@ -3305,17 +3329,17 @@ impl<O: Objects> slean_ir::late_modules::Imports for LeanEnv<O> {
     fn is_closed_term(&self, f: &Name) -> bool {
         // (a constant that somebody declares under such a name is none)
         slean_ir::jit::aot::named_as_closed_term(f)
-            && self.checked_constant(&name_obj(intern(f))).is_none()
+            && self.checked_constant(&name_obj_for_now(f)).is_none()
     }
     fn is_leans(&self, f: &Name) -> bool {
         self.stock_links(f)
     }
     fn is_meta(&self, f: &Name) -> bool {
-        let f = name_obj(intern(f));
+        let f = name_obj_for_now(f);
         slean_lean::compiler_ir::compiler::meta_attr::is_marked_meta(self.env().clone(), f)
     }
     fn is_declared(&self, f: &Name) -> bool {
-        self.checked_constant(&name_obj(intern(f))).is_some()
+        self.checked_constant(&name_obj_for_now(f)).is_some()
     }
 }
 
