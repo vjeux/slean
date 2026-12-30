@@ -181,6 +181,14 @@ impl<T> Kept<T> {
         }
     }
 
+    /// `value`, kept since [`generation`] was `since`: whoever made it read what it holds from then on.
+    pub fn since(since: u64, value: T) -> Self {
+        Kept {
+            generation: since,
+            value: Some(value),
+        }
+    }
+
     /// What `make` gives, kept from before `make` ran: a region that another thread frees meanwhile counts.
     pub fn of(make: impl FnOnce() -> T) -> Self {
         let generation = generation();
