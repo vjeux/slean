@@ -25,8 +25,8 @@ before it's used, and one that isn't is brought again (`it_has_what_there_is` ho
 - That a constant is never used but through `Checker::constant`: `held_const` is private to the checker, and has no other caller.
 - The constants that belong with one (an inductive type's constructors): `Checker::ensure` asks for each of them by the same rule, so each has what
   this says of it.
-- What's kept of a constant beside that, its value and its value at universe levels, is kept with it (`OwnConst`) and goes with it: one that was declared
-  again never gets what was kept of the one before.
+- What's kept of a constant beside that: its value is kept with it (`OwnConst`) and goes with it. Its values at universe levels go by its number, another one
+  for each that's brought (`AtLevels`). So one that was declared again never gets what was kept of the one before.
 - A step that has to have asked for each constant itself (spec 027 FR75) has none of the file's own as it begins: `forget` of all of them.
 
 | here | in the code | as read |
@@ -35,7 +35,7 @@ before it's used, and one that isn't is brought again (`it_has_what_there_is` ho
 | `goOn`, and `forget` | `ports/slean-meta-arena/src/checker.rs` `Checker::enter` | `c9381ea5` |
 | `ask`: a name that it's done with, and one that the engine's own environment has | `ports/slean-meta-arena/src/checker.rs` `Checker::ensure` | `0f124e61` |
 | the same: whether it's still the same, else brought | `ports/slean-meta-arena/src/checker.rs` `Checker::load_const` | `56440bc3` |
-| the same: what's brought | `ports/slean-meta-arena/src/checker.rs` `Checker::bring` | `21728ba9` |
+| the same: what's brought | `ports/slean-meta-arena/src/checker.rs` `Checker::bring` | `2521d242` |
 | the answer | `ports/slean-meta-arena/src/checker.rs` `Checker::constant` | `af8d753e` |
 | the same: of the engine's own environment, the file, an import | `ports/slean-meta-arena/src/checker.rs` `Checker::held_const` | `42d02792` |
 | `there` | `ports/slean-kernel-lean/src/nbe_bridge.rs` `Loader::load_from` | `f0bfb64c` |

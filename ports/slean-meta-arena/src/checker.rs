@@ -73,8 +73,13 @@ impl Counts {
 /// reductions is apart ([`Facts`]).
 pub struct Session<O> {
     consts: Consts<O>,
-    unfold: FxHashMap<u32, ExprId>,
+    unfold: FxHashMap<AtLevels, ExprId>,
 }
+
+/// By what a constant's value at universe levels is kept: the constant at these levels, and which one of
+/// that name it is ([`OwnConst::number`]), 0 for an import's. (What's kept of one that's gone stays as
+/// long as its terms do, till the overlay is emptied.)
+pub(crate) type AtLevels = (u32, u64);
 
 /// What a session has of the constants that the checker's environment does not hold, and which names
 /// it's done with ([`Checker::ensure`]). `O` is what the loader decodes one from.
@@ -92,19 +97,21 @@ struct Consts<O> {
     /// Those of them that say so of the environment only that the question is in: the file's own
     /// constants', and those that nothing has there.
     here: Vec<NameId>,
-    /// How many of `own` were left when the session last looked which of them there are still.
+    /// How many of the file's own it has brought.
+    brought: u64,
+    /// How many of them were left when it last looked which there are still.
     looked: usize,
 }
 
-/// One of the file's own constants, with all that's kept of it alone.
+/// One of the file's own constants.
 struct OwnConst<O> {
     info: Rc<ConstantInfo>,
     /// What it was decoded from, by which the loader knows it again ([`Loads::has`]).
     from: O,
     /// Its value, if it was asked for.
     value: Option<ExprId>,
-    /// Its value at universe levels, by the constant at them ([`Checker::value_at_levels`]).
-    at_levels: FxHashMap<u32, ExprId>,
+    /// Another one for each that the session brings, also for one that has the name of one before.
+    number: u64,
 }
 
 impl<O> Default for Consts<O> {
@@ -115,6 +122,7 @@ impl<O> Default for Consts<O> {
             own: Default::default(),
             ensured: Default::default(),
             here: Vec::new(),
+            brought: 0,
             looked: 0,
         }
     }
@@ -239,8 +247,8 @@ pub struct Checker<'a, C: ReduceCtx> {
     pub(crate) reductions: u64,
     /// What is known of reductions, types and functions' arguments.
     pub(crate) facts: Box<Facts>,
-    /// The values at universe levels of an import's constants ([`Checker::value_at_levels`]).
-    pub(crate) unfold_cache: FxHashMap<u32, ExprId>,
+    /// The constants' values at universe levels ([`Checker::value_at_levels`]).
+    pub(crate) unfold_cache: FxHashMap<AtLevels, ExprId>,
     /// Where the constants `env` does not hold come from ([`Checker::set_loader`]), and what this
     /// session has of them.
     pub(crate) loader: Option<&'a dyn Loads<C::Object>>,
@@ -599,11 +607,12 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         };
         match from {
             Some(from) => {
+                self.consts.brought += 1;
                 let own = OwnConst {
                     info: info.clone(),
                     from,
                     value: None,
-                    at_levels: FxHashMap::default(),
+                    number: self.consts.brought,
                 };
                 self.consts.own.insert(n, own);
             }
@@ -1499,11 +1508,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         if ps.is_empty() {
             return value;
         }
-        let known = match self.consts.own.get_mut(&c) {
-            Some(own) => &mut own.at_levels,
-            None => &mut self.unfold_cache,
-        };
-        *known.entry(f.raw()).or_insert_with(|| {
+        let which = self.consts.own.get(&c).map_or(0, |own| own.number);
+        let at = self.unfold_cache.entry((f.raw(), which));
+        *at.or_insert_with(|| {
             let ls: Vec<LevelId> = self.st.levels(us).to_vec();
             instantiate_lparams(&mut self.st, value, ps, &ls, C::META_LEVELS)
         })
@@ -1807,6 +1814,34 @@ mod tests {
             chk.enter(true);
             assert_eq!(value(chk).as_deref(), Some("Sort(1)"));
             assert_eq!(file.has_brought(), ["d", "d's value"]);
+        });
+    }
+
+    /// spec 027 FR43: whoever works something out again from nothing (`SLEAN_DEBUG=recheck`) doesn't get what's kept of a constant at universe levels,
+    /// one of the file's own neither; and what was kept is there again behind it.
+    #[test]
+    fn what_is_worked_out_from_nothing_goes_by_no_kept_value() {
+        with_test_checker(|chk| {
+            let file: &TheFiles = Box::leak(Box::default());
+            chk.set_loader(file);
+            file.declares("d", 1);
+            let d = chk.st.mk_name_from_dotted("d");
+            let zero = chk.st.intern_levels(&[LevelId::ZERO]);
+            let at = chk.st.mk_const(d, zero);
+            let value = |chk: &mut Checker<'_, _>| {
+                let value = chk.unfold_head_value(at, &mut Vec::new()).unwrap();
+                chk.pp(value.expect("a definition"))
+            };
+            assert_eq!(value(chk), "Sort(1)");
+            // (as if it had been kept wrongly)
+            let wrong = chk.st.mk_sort(LevelId::ZERO);
+            for v in chk.unfold_cache.values_mut() {
+                *v = wrong;
+            }
+            let kept = value(chk);
+            let again = chk.knowing_nothing(|chk| Ok(value(chk))).unwrap();
+            assert_eq!((kept, again), (chk.pp(wrong), "Sort(1)".into()));
+            assert_eq!(value(chk), chk.pp(wrong));
         });
     }
 
