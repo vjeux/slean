@@ -262,8 +262,8 @@ pub fn same_messages(a: &str, b: &str) -> bool {
 }
 
 /// `text` without the native stacks panics print after their messages (`backtrace:`, then a line for
-/// each frame, ending in its address): no two builds have the same. Threads that panic at once write between
-/// each other's lines.
+/// each frame, ending in its address; on macOS one that begins with its number and its file, `3   libleanshared.dylib   0x000000011434bf18 name + 60`): no two builds
+/// have the same. Threads that panic at once write between each other's lines.
 pub fn without_backtraces(text: &str) -> String {
     // (a frame in code of no file, as compiled at run time, is its address alone)
     let address = |l: &str| {
@@ -271,7 +271,22 @@ pub fn without_backtraces(text: &str) -> String {
         let digits = last.strip_prefix("[0x").and_then(|d| d.strip_suffix(']'));
         digits.is_some_and(|d| !d.is_empty() && d.bytes().all(|b| b.is_ascii_hexdigit()))
     };
-    let frame = |l: &str| l == "(stack trace unavailable)" || address(l);
+    let numbered = |l: &str| {
+        // (a file's name may have a space in it: what stands behind the address is `name + offset`)
+        let mut words = l.split_whitespace();
+        let number = words
+            .next()
+            .is_some_and(|n| n.bytes().all(|b| b.is_ascii_digit()));
+        let at = words.find(|w| {
+            let digits = w.strip_prefix("0x").unwrap_or("");
+            digits.len() == 16 && digits.bytes().all(|b| b.is_ascii_hexdigit())
+        });
+        let last = l.rsplit_once(" + ").map(|(_, offset)| offset.trim_end());
+        number
+            && at.is_some()
+            && last.is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+    };
+    let frame = |l: &str| l == "(stack trace unavailable)" || address(l) || numbered(l);
     let starts = |l: &str| l.trim_end() == "backtrace:";
     let panic = |l: &str| l.starts_with("PANIC at ");
     let mut lines = text.split('\n').peekable();
@@ -293,13 +308,39 @@ pub fn without_backtraces(text: &str) -> String {
     out.join("\n")
 }
 
+/// `text` with the names that `IO.FS.createTempFile` and `createTempDir` made numbered by first appearance (`tmp.x7Kq02Bd`: the C library's eight letters or
+/// digits, another name in each run): two that are one name on one side are one on the other, too.
+pub fn temporary_names(text: &str) -> String {
+    let mut names: std::collections::HashMap<&str, usize> = Default::default();
+    let (mut out, mut last) = (String::with_capacity(text.len()), 0);
+    for (at, start) in text.match_indices("tmp.") {
+        let name = at + start.len();
+        let its = &text[name..];
+        let n = its
+            .bytes()
+            .take_while(|b| b.is_ascii_alphanumeric())
+            .count();
+        let begins = !text[..at].ends_with(|c: char| c.is_alphanumeric() || c == '_' || c == '.');
+        if n != 8 || !begins {
+            continue;
+        }
+        let next = names.len() + 1;
+        let number = *names.entry(&its[..n]).or_insert(next);
+        out.push_str(&text[last..name]);
+        out.push_str(&format!("<{number}>"));
+        last = name + n;
+    }
+    out.push_str(&text[last..]);
+    out
+}
+
 /// Equality of two outputs up to a carriage return at the end of a line, like
-/// `diff --strip-trailing-cr`, up to the generated IDs' numbers ([`alpha_ids`], spec 001 DEC-9), and
+/// `diff --strip-trailing-cr`, up to the generated IDs' numbers ([`alpha_ids`], spec 001 DEC-9) and temporary files' names ([`temporary_names`]), and
 /// but for the stacks of panics (spec 040 FR102). An internal panic ends the process, and says so again where another
 /// thread comes to the same one before the end: its line counts once.
 pub fn same_output(a: &str, b: &str) -> bool {
     let strip = |s: &str| -> Vec<String> {
-        let text = alpha_ids(&without_backtraces(s));
+        let text = alpha_ids(&temporary_names(&without_backtraces(s)));
         let lines = text.split('\n');
         let mut lines: Vec<String> = lines
             .map(|l| l.strip_suffix('\r').unwrap_or(l).to_string())
@@ -314,7 +355,7 @@ pub fn same_output(a: &str, b: &str) -> bool {
 /// at most `max_lines` lines long, each side's generated IDs renumbered first ([`alpha_ids`], spec 001
 /// DEC-9: only real differences are shown).
 pub fn line_diff(a: &str, b: &str, max_lines: usize) -> String {
-    let texts = [a, b].map(|t| alpha_ids(&without_backtraces(t)));
+    let texts = [a, b].map(|t| alpha_ids(&temporary_names(&without_backtraces(t))));
     let [a, b] = &texts;
     let la: Vec<&str> = a.lines().collect();
     let lb: Vec<&str> = b.lines().collect();
@@ -873,6 +914,38 @@ mod tests {
             same_output(reference, &compiled),
             "a frame that is no file's"
         );
+        // As macOS writes it, each side in its own files; and what only looks like it stays.
+        let of = |file: &str, at: &str, name: &str| {
+            format!(
+                "a\nPANIC at f M:1:2: no\nbacktrace:\n0   {file:<35} {at} {name} + 60\n10  libsystem_pthread.dylib             0x0000000187bc7bc8 _pthread_start + 136\nb"
+            )
+        };
+        let stock = of(
+            "libleanshared.dylib",
+            "0x000000011434bf18",
+            "_ZN4leanL15print_backtraceEb",
+        );
+        let slean = of("lean", "0x00000001061b4900", "_RNvNtCs5TzK0a2AyFB_4core");
+        assert!(same_output(&stock, &slean) && same_output(&stock, none));
+        assert!(!same_output(
+            &stock,
+            &slean.replace("\nb", "\n1 x 0x12 + 3\nb")
+        ));
+    }
+
+    /// spec 040 FR137: a temporary file has another name in each run, so an error that names one is the same but for that (GitHub's Windows, Dec 30, 2026: two tests in which
+    /// both Leans refuse to write over a file that they have mapped). Two names stay two, and what isn't such a name counts.
+    #[test]
+    fn a_temporary_files_name_is_another_in_each_run() {
+        let of = |a: &str, b: &str| {
+            format!("invalid argument\n  file: C:\\Temp\\tmp.{a}\\x.olean\n/tmp/tmp.{b}/x tmp.{a}")
+        };
+        let one = of("XXvQQRKu", "x7Kq02Bd");
+        assert!(same_output(&one, &of("XX7izzDs", "9vnsC2ux")));
+        assert!(!same_output(&one, &of("XX7izzDs", "XX7izzDs")));
+        assert!(!same_output(&one, &one.replace("x.olean", "y.olean")));
+        assert!(!same_output("/tmp/tmp.x7Kq02B", "/tmp/tmp.x7Kq02C"));
+        assert!(!same_output("my.tmp.x7Kq02Bd", "my.tmp.x7Kq02Bc"));
     }
 
     /// spec 001 FR1, DEC-9: generated IDs compare up to their numbering: `?m.43` against `?m.44`
