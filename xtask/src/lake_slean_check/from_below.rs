@@ -509,27 +509,33 @@ fn said(o: &Outcome, ws: &Path, stayed: &BTreeSet<String>, objects: bool) -> (i3
     (o.code, all)
 }
 
-/// What slean's Lake noted of a build (`SLEAN_LOG`): the modules that stayed as they were, and how many it made from below.
-fn noted(log: &str) -> (BTreeSet<String>, usize) {
+/// What slean's Lake noted of a build (`SLEAN_LOG`): the modules that stayed as they were, how many it made from below, and how many sources it read before it looked for a library's modules.
+fn noted(log: &str) -> (BTreeSet<String>, usize, usize) {
     let stays = |line: &str| {
         let (_, module) = line
             .strip_suffix(".slean: stays")?
             .split_once("/.lake/build/lib/lean/")?;
         Some(module.replace('/', "."))
     };
-    let made = |line: &str| {
-        let (made, rest) = line.split_once(' ')?;
-        let is_its = rest.ends_with(" left to Lake's walk");
-        made.parse::<usize>().ok().filter(|_| is_its)
+    let count = |of: &str| {
+        let its = |line: &str| {
+            let (count, rest) = line.split_once(' ')?;
+            count.parse::<usize>().ok().filter(|_| rest.ends_with(of))
+        };
+        log.lines().filter_map(its).sum()
     };
-    let stayed = log.lines().filter_map(stays).collect();
-    (stayed, log.lines().filter_map(made).sum())
+    (
+        log.lines().filter_map(stays).collect(),
+        count(" left to Lake's walk"),
+        count("sources read ahead"),
+    )
 }
 
-/// How many modules were made from below, and how many of the workspaces' steps were built well.
+/// How many modules were made from below, how many sources were read ahead, and how many of the workspaces' steps were built well.
 #[derive(Default)]
 struct Asked {
     ahead: usize,
+    sources: usize,
     built: usize,
     failed: usize,
 }
@@ -587,9 +593,10 @@ fn one(
         let own = [("SLEAN_LOG", logs.as_str()), ("SLEAN_DEBUG", again)];
         let slean = run_in(&sides[1], lake, &args, &[&env[..], &own].concat())?;
         let text = std::fs::read_to_string(&log).unwrap_or_default();
-        let (stayed, ahead) = noted(&text[before..]);
+        let (stayed, ahead, sources) = noted(&text[before..]);
         before = text.len();
         asked.ahead += ahead;
+        asked.sources += sources;
         let is_well = stock.code == 0;
         asked.built += usize::from(is_well);
         asked.failed += usize::from(!is_well);
@@ -639,21 +646,24 @@ pub(super) fn wrong(
         let (its, asked) = found?;
         wrong.extend(its);
         all.ahead += asked.ahead;
+        all.sources += asked.sources;
         all.built += asked.built;
         all.failed += asked.failed;
     }
     println!(
-        "  {} workspaces: {} modules made from below, {} builds right, {} not",
+        "  {} workspaces: {} modules made from below, {} sources read ahead, {} builds right, {} not",
         seeds.len(),
         all.ahead,
+        all.sources,
         all.built,
         all.failed
     );
     // (else this says little)
-    if all.ahead < 20 * seeds.len() || all.built == 0 || all.failed == 0 {
+    let is_little = |of: usize| of < 20 * seeds.len();
+    if is_little(all.ahead) || is_little(all.sources) || all.built == 0 || all.failed == 0 {
         wrong.push(format!(
-            "too little was asked: {} modules made from below, {} builds right, {} not",
-            all.ahead, all.built, all.failed
+            "too little was asked: {} modules made from below, {} sources read ahead, {} builds right, {} not",
+            all.ahead, all.sources, all.built, all.failed
         ));
     }
     Ok(wrong)
@@ -702,9 +712,9 @@ mod tests {
             "2:0: 2\ninfo: /w/B.lean:1:0: 1",
         );
         assert_ne!(says(&swapped, &[]), says(b, &[]));
-        let log = "12 modules, 3 left to Lake's walk\n/w/.lake/build/lib/lean/M0/N1.slean: stays\n\
-                   /w/.lake/build/lib/lean/M0/N2.slean: runs again: x\n5 modules, 0 left to Lake's walk\n";
-        assert_eq!(noted(log), (["M0.N1".to_owned()].into(), 17));
+        let log = "4 sources read ahead\n12 modules, 3 left to Lake's walk\n/w/.lake/build/lib/lean/M0/N1.slean: stays\n\
+                   /w/.lake/build/lib/lean/M0/N2.slean: runs again: x\n5 modules, 0 left to Lake's walk\n2 sources read ahead\n";
+        assert_eq!(noted(log), (["M0.N1".to_owned()].into(), 17, 6));
         // one that stayed: silent, or with what it had said
         let stays = "ℹ [1/3] Replayed B\ninfo: /w/B.lean:1:0: 1\ninfo: /w/B.lean:2:0: 2\nBuild completed successfully (3 jobs).\n";
         assert_eq!(says(stays, &["A", "B"]), says(a, &["A", "B"]));

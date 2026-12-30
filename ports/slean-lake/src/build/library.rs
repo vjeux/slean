@@ -3,7 +3,7 @@
 //! its modules' facet jobs) and its default facets. Module collection, static and shared
 //! libraries and extra dependency targets stay compiled for now.
 
-use crate::build::ahead::{self, Asked};
+use crate::build::ahead::{self, Asked, Sources};
 use crate::build::fetch::build_info_fetch;
 use crate::build::infos;
 use crate::build::job_m::Store;
@@ -278,7 +278,7 @@ pub(crate) struct FCx<'a> {
 /// in import order), then the root. A root whose imports failed marks the collection and is kept
 /// only when not reached by an import. A canceled imports job cancels the walk.
 fn collect_go(
-    c: &FCx<'_>,
+    (c, sources): (&FCx<'_>, &Sources<'_, '_>),
     lib_name: &Obj,
     root: &Obj,
     col: &mut Collection,
@@ -288,6 +288,7 @@ fn collect_go(
     if !col.seen.insert(ModKey(mod_name(root))) {
         return Ok(log);
     }
+    sources.comes_to(root);
     let r = build_info_fetch(
         infos::imports(root.clone()),
         c.fetch.clone(),
@@ -319,7 +320,7 @@ fn collect_go(
             lean_types::init::prelude::Name::cast_ref(lib.ctor().expect("a LeanLib").field(1)),
             lean_types::init::prelude::Name::cast_ref(lib_name),
         ) {
-            log = collect_go(c, lib_name, m, col, true, log)?;
+            log = collect_go((c, sources), lib_name, m, col, true, log)?;
         }
     }
     col.mods.push(root.clone());
@@ -359,8 +360,16 @@ pub fn lean_lib_rec_collect_local_modules(
         };
         let mut log = l.take();
         let mut col = Collection::default();
+        let cx = crate::build::in_memory::Cx {
+            fetch: fetch.clone(),
+            pkg,
+            stack,
+            store,
+            ctx,
+        };
+        let sources = Sources::of(&mods, Name::cast_ref(&lib_name), &cx);
         for m in mods.iter() {
-            match collect_go(&c, &lib_name, m, &mut col, false, log) {
+            match collect_go((&c, &sources), &lib_name, m, &mut col, false, log) {
                 Ok(l) => log = l,
                 Err(r) => return r,
             }
