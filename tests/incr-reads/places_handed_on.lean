@@ -32,7 +32,8 @@ ask lastLineOf abc
 def editorsLineOf (w : Syntax) : CommandElabM String := do
   let some at_ := w.getPos? | return ""
   return s!"{((← getFileMap).utf8PosToLspPos at_).line}"
--- reads: no byte
+-- (on this version slean has no `utf8PosToLspPos` of its own: Lean's code goes through the file's text here)
+-- reads: a byte
 ask editorsLineOf abc
 
 def editorsRangeOf (w : Syntax) : CommandElabM String := do

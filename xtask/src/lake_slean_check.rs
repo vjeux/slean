@@ -56,7 +56,6 @@ mod late_modules;
 mod leanc_commands;
 mod left_tasks;
 #[cfg(target_os = "linux")]
-#[cfg(target_os = "linux")]
 mod linked_beside;
 #[cfg(unix)]
 mod linked_code;
