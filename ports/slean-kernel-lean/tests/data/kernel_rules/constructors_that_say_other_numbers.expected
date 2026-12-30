@@ -1,0 +1,34 @@
+# Lean 4.33.1, 4.34.1, 4.35.0, 4.36.0
+0 and 0: two fields: equal; a parameter: equal; a parameter like the field: equal; a function: different; a function without a parameter: different
+0 and 1: two fields: different; a parameter: different; a parameter like the field: different; a function: no such field; a function without a parameter: no such field
+0 and 2: two fields: equal; a parameter: different; a parameter like the field: no such field; a function: different; a function without a parameter: different
+0 and 3: two fields: different; a parameter: different; a parameter like the field: different; a function: different; a function without a parameter: different
+1 and 0: two fields: equal; a parameter: equal; a parameter like the field: equal; a function: equal; a function without a parameter: equal
+1 and 1: two fields: different; a parameter: equal; a parameter like the field: equal; a function: different; a function without a parameter: different
+1 and 2: two fields: different; a parameter: different; a parameter like the field: different; a function: different; a function without a parameter: different
+1 and 3: two fields: different; a parameter: different; a parameter like the field: different; a function: different; a function without a parameter: different
+2 and 0: two fields: equal; a parameter: equal; a parameter like the field: equal; a function: different; a function without a parameter: different
+2 and 1: two fields: different; a parameter: different; a parameter like the field: different; a function: different; a function without a parameter: different
+2 and 2: two fields: different; a parameter: different; a parameter like the field: different; a function: different; a function without a parameter: different
+2 and 3: two fields: different; a parameter: different; a parameter like the field: different; a function: different; a function without a parameter: different
+3 and 0: two fields: equal; a parameter: equal; a parameter like the field: equal; a function: different; a function without a parameter: different
+3 and 1: two fields: different; a parameter: different; a parameter like the field: different; a function: different; a function without a parameter: different
+3 and 2: two fields: different; a parameter: different; a parameter like the field: different; a function: different; a function without a parameter: different
+3 and 3: two fields: different; a parameter: different; a parameter like the field: different; a function: different; a function without a parameter: different
+# Lean 4.37.0
+0 and 0: two fields: equal; a parameter: equal; a parameter like the field: no such field; a function: no such field; a function without a parameter: no such field
+0 and 1: two fields: equal; a parameter: different; a parameter like the field: no such field; a function: no such field; a function without a parameter: no such field
+0 and 2: two fields: equal; a parameter: different; a parameter like the field: no such field; a function: no such field; a function without a parameter: different
+0 and 3: two fields: equal; a parameter: different; a parameter like the field: no such field; a function: no such field; a function without a parameter: different
+1 and 0: two fields: equal; a parameter: equal; a parameter like the field: equal; a function: equal; a function without a parameter: equal
+1 and 1: two fields: different; a parameter: equal; a parameter like the field: equal; a function: equal; a function without a parameter: different
+1 and 2: two fields: different; a parameter: equal; a parameter like the field: equal; a function: equal; a function without a parameter: different
+1 and 3: two fields: different; a parameter: equal; a parameter like the field: equal; a function: equal; a function without a parameter: different
+2 and 0: two fields: equal; a parameter: equal; a parameter like the field: equal; a function: equal; a function without a parameter: equal
+2 and 1: two fields: equal; a parameter: equal; a parameter like the field: equal; a function: equal; a function without a parameter: equal
+2 and 2: two fields: equal; a parameter: equal; a parameter like the field: equal; a function: equal; a function without a parameter: equal
+2 and 3: two fields: equal; a parameter: equal; a parameter like the field: equal; a function: equal; a function without a parameter: equal
+3 and 0: two fields: equal; a parameter: equal; a parameter like the field: equal; a function: equal; a function without a parameter: equal
+3 and 1: two fields: equal; a parameter: equal; a parameter like the field: equal; a function: equal; a function without a parameter: equal
+3 and 2: two fields: equal; a parameter: equal; a parameter like the field: equal; a function: equal; a function without a parameter: equal
+3 and 3: two fields: equal; a parameter: equal; a parameter like the field: equal; a function: equal; a function without a parameter: equal

@@ -97,6 +97,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: EnvLoader> Vk<'_, OVERLAY, FLAT, 
     /// another number of arguments than its parameters and fields. With fewer: whether `t` has its type, and
     /// applied to the same new variables for the missing ones, its fields (GitHub #22). With more, as only a
     /// question can have it, `s` has no type: an error, once `t`'s type is found.
+    ///
+    /// So for a constructor whose numbers are its type's, as the kernel makes every one. A wrong import can say others, and Lean goes on whatever they are: where there are
+    /// fewer arguments than they say, `s` gets all that its type still wants; and each argument behind so many parameters is compared with a field (none where there are no more),
+    /// with an error where there's no such field.
     pub(super) fn eta_struct_other_arity(&mut self, t: V, s: V, c: &ConstructorVal) -> R<bool> {
         let (t_type, s_type) = (self.type_of(t)?, self.type_of(s)?);
         if !self.def_eq(t_type, s_type)? {
@@ -120,7 +124,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: EnvLoader> Vk<'_, OVERLAY, FLAT, 
         c: &ConstructorVal,
         opened: &mut SmallVec<[V; 4]>,
     ) -> R<bool> {
-        while matches!(self.tag(s_type), Tag::Pi | Tag::PiTyped) {
+        let is_short = self.args(s).len() < c.arity();
+        while is_short && matches!(self.tag(s_type), Tag::Pi | Tag::PiTyped) {
             let d = self.dom(s_type)?;
             let x = self.open_local(d, V::NONE);
             self.note_binder(x, ExprId(self.node(s_type).a));
@@ -130,9 +135,6 @@ impl<const OVERLAY: bool, const FLAT: bool, L: EnvLoader> Vk<'_, OVERLAY, FLAT, 
         // Applications as they stand, `t` a lambda or not: a projection reduces its structure.
         let (t, s) = (self.mk_apps(t, opened), self.mk_apps(s, opened));
         let args = self.args(s);
-        if args.len() != c.num_params as usize + c.num_fields as usize {
-            return Ok(false);
-        }
         for (i, &a) in args.iter().skip(c.num_params as usize).enumerate() {
             let p = self.mk_proj(c.induct, i as u32, t);
             if !self.def_eq(p, a)? {

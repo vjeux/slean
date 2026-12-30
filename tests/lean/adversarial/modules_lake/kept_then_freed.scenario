@@ -51,7 +51,8 @@ unsafe def Adv.freesUnsafe (k : Nat) (rounds : List Nat) : IO Unit := do
   for said in said do IO.print said
   -- (written in place, as a program does that has freed the file)
   let write (data : ModuleData) : IO Unit := do
-    saveModuleData (dir / "New.olean") m data
+    -- (`saveModuleData` would leave out the trees of names by which Lean 4.37 finds the constants)
+    saveModuleDataParts m #[(dir / "New.olean", data)]
     IO.FS.writeBinFile file (← IO.FS.readBinFile (dir / "New.olean"))
   let get : IO Environment := do
     enableInitializersExecution
