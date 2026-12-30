@@ -95,12 +95,18 @@ impl Notes {
 /// An import that's kept, with what others need of it.
 pub(crate) struct Kept {
     env: Shared<LeanEnvironment>,
+    /// Names of it can lie in its modules' files. Once a program has freed one, nothing is read there any more to let go of them: then they're forgotten (spec 003 FR17).
+    had: slean_base::regions::Kept<Had>,
+    /// See [`Notes::tables`].
+    tables: Option<Digest>,
+}
+
+/// How the extensions of an import had their states.
+struct Had {
     /// See [`Notes::alike`].
     alike: HashMap<usize, Arc<Made>>,
     /// The index of the first persistent extension that got the modules' entries under each name, by the name's hash.
     names: HashMap<u64, Vec<(Shared<Name>, usize)>>,
-    /// See [`Notes::tables`].
-    tables: Option<Digest>,
 }
 
 impl Kept {
@@ -115,10 +121,10 @@ impl Kept {
                 of_hash.push((name, idx));
             }
         }
+        let alike = notes.alike;
         Kept {
             env: Shared::new(env.clone()),
-            alike: notes.alike,
-            names,
+            had: slean_base::regions::Kept::new(Had { alike, names }),
             tables,
         }
     }
@@ -127,17 +133,22 @@ impl Kept {
         self.env.get()
     }
 
+    /// (Whoever asks has found the files as they were, and goes on with this import whatever is freed.)
+    fn had(&self) -> &Had {
+        self.had.held().expect("kept as long as this")
+    }
+
     /// The index of the persistent extension that got its modules' entries under this name.
     pub fn index_of(&self, name: &Name) -> Option<usize> {
         use slean_rt::containers::Key as _;
-        let of_hash = self.names.get(&name.key_hash())?;
+        let of_hash = self.had().names.get(&name.key_hash())?;
         let found = of_hash.iter().find(|(n, _)| name.key_eq(n.get()));
         found.map(|(_, index)| *index)
     }
 
     /// How the state was made that it has of the extension with the index `idx`, if an import of the same modules would make the same now.
     pub fn has_state_of(&self, idx: usize) -> Option<&Arc<Made>> {
-        let made = self.alike.get(&idx);
+        let made = self.had().alike.get(&idx);
         made.filter(|made| made.of.is_the_same_now(self.env()))
     }
 
