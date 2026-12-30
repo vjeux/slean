@@ -159,7 +159,7 @@ pub(crate) fn is_as_leans() {
 }
 
 /// The calling thread's stack ends `most` bytes below here, as on a thread that was started here with that much, if this one has more. Until [`is_whole`].
-pub(crate) fn ends_below(most: usize) {
+pub fn ends_below(most: usize) {
     if let Some(low) = slean_os::end_stack_below(most) {
         CUT.set(low);
         END.set((low, true));

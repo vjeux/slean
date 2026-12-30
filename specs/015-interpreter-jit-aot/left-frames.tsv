@@ -74,6 +74,7 @@ slean-base	stack	CUT	thread-local	undone	a second stack's own, put back by `seco
 slean-base	stack	END	thread-local	undone	a second stack's own, put back by `second_stack::evaluate`
 slean-base	stack	FIRST	thread-local	undone	set once, by whoever started the thread
 slean-base	stack	LOW	thread-local	undone	a second stack's own, put back by `second_stack::evaluate`
+slean-os	windows_stack	WAS	thread-local	undone	set at the bottom of a desk's thread and put back there; on a second stack, a fiber's, nobody changes it
 slean-base	sync	HELD	thread-local	refused	what the thread holds or lends: compared with where the evaluation began
 slean-base	sync	NO_LOCKS	thread-local	refused	what the thread holds or lends: compared with where the evaluation began
 slean-base	sync	SLOT	thread-local	thread	a count, a statistic, or what holds for the whole thread

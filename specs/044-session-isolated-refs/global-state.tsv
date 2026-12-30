@@ -2789,6 +2789,7 @@ slean-os	late	ALL_MADE	atomic	process	whether all that had been left for later i
 slean-os	late	NO_MORE	atomic	process	whether nothing may be left for later any more, as a library with signal handlers is in the process (spec 017 FR83): an import's result is the same either way
 slean-os	late	OURS	atomic	immutable	whether this is one of slean's own programs, said as it starts
 slean-os	late::room	LIMITED	static	immutable	whether the process has a limit of addresses, asked once: the same whatever ran before
+slean-os	windows_stack	WAS	thread-local	thread	where the calling thread's own stack ends, while it ends earlier (spec 010 FR116)
 slean-pages	region	OPEN	atomic	process	how many ranges of pages can be read by now, which says how many pages are made at once: the same bytes either way
 slean-pages	region	OPENED	atomic	process	how many times pages were opened, which says the same thing
 slean-pages	region	REGIONS	once	process	the memory of each pack's proofs (spec 017 FR83), the same bytes for every session: the pack's

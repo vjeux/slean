@@ -187,10 +187,7 @@ pub fn end_stack_below(most: usize) -> Option<usize> {
         is_gone.then_some(to)
     }
     #[cfg(windows)]
-    {
-        let _ = most;
-        None
-    }
+    windows_stack::ends(most)
 }
 
 /// All of the calling thread's stack is there again ([`end_stack_below`]). Whether it is: under a limit on a process's data (`ulimit -d`) the system may refuse that. (To be
@@ -207,7 +204,100 @@ pub fn whole_stack() -> bool {
             )
         } == 0;
     }
+    #[cfg(windows)]
+    windows_stack::is_whole();
     true
+}
+
+/// Windows has a record of each thread's stack, and goes by that as the stack grows, as it runs over and as the thread ends. So a stack ends where that says so ([`end_stack_below`]).
+#[cfg(windows)]
+mod windows_stack {
+    use core::cell::Cell;
+    use core::ffi::c_void;
+    use windows_sys::Win32::System::Memory::{
+        MEM_DECOMMIT, PAGE_GUARD, PAGE_READWRITE, VirtualFree, VirtualProtect,
+    };
+    use windows_sys::Win32::System::Threading::IsThreadAFiber;
+
+    /// Where the calling thread's record says from where on its stack has memory (`NT_TIB::StackLimit`). The page below that tells the system once somebody comes there, which gives
+    /// memory for the next one then.
+    const HAS_FROM: usize = 0x10;
+    /// And where it says how far down that may go, the lowest address of what was set aside for the stack (`TEB::DeallocationStack`, which `GetCurrentThreadStackLimits` gives).
+    const ENDS_AT: usize = 0x1478;
+    /// How many pages above its end a stack counts as one that hasn't come there yet: more than the system leaves free at the end ([`super::stack_ends_early`]).
+    const ABOVE: usize = 32;
+
+    std::thread_local! {
+        /// What the record said for [`ENDS_AT`] while the stack ends earlier: else 0.
+        static WAS: Cell<usize> = const { Cell::new(0) };
+    }
+
+    /// What the calling thread's record says at `place`.
+    fn read(place: usize) -> usize {
+        let says;
+        // SAFETY: a pointer in the thread's own record, at one of the two places above.
+        unsafe {
+            core::arch::asm!("mov {}, gs:[{}]", out(reg) says, in(reg) place, options(nostack, readonly, preserves_flags));
+        }
+        says
+    }
+
+    /// # Safety
+    /// It's so, for a system that goes by it from then on.
+    unsafe fn write(place: usize, says: usize) {
+        // SAFETY: as above, and the caller's word.
+        unsafe {
+            core::arch::asm!("mov gs:[{}], {}", in(reg) place, in(reg) says, options(nostack, preserves_flags));
+        }
+    }
+
+    /// Whether the thread may be on another stack than its own, a fiber's, for which it has another record.
+    fn is_a_fiber() -> bool {
+        // SAFETY: no preconditions.
+        unsafe { IsThreadAFiber() != 0 }
+    }
+
+    /// [`super::end_stack_below`].
+    pub fn ends(most: usize) -> Option<usize> {
+        if is_a_fiber() {
+            return None;
+        }
+        let page = super::page_size();
+        let low = match WAS.get() {
+            0 => super::stack()?.0,
+            was => was,
+        };
+        // (the frames that the next calls need are above those pages)
+        let to = super::stack_pointer().checked_sub(most.max(2 * ABOVE * page))? / page * page;
+        if to <= low {
+            return None;
+        }
+        let has_from = to + ABOVE * page;
+        // SAFETY: whole pages of the calling thread's own stack, below every frame that's in use: nobody else has anything there, and what earlier calls left there nobody reads. Where the
+        // stack has grown further than that, it's as one that has grown up to there alone: the page below tells the system, those below that have no memory, and the record says so.
+        unsafe {
+            if read(HAS_FROM) < has_from {
+                let tells = has_from - page;
+                let (how, mut was) = (PAGE_READWRITE | PAGE_GUARD, 0);
+                if VirtualProtect(tells as *const c_void, page, how, &mut was) == 0 {
+                    return None;
+                }
+                write(HAS_FROM, has_from);
+                VirtualFree(low as *mut c_void, tells - low, MEM_DECOMMIT);
+            }
+            write(ENDS_AT, to);
+        }
+        WAS.set(low);
+        Some(to)
+    }
+
+    /// [`super::whole_stack`].
+    pub fn is_whole() {
+        if WAS.get() != 0 && !is_a_fiber() {
+            // SAFETY: what the system wrote there itself.
+            unsafe { write(ENDS_AT, WAS.replace(0)) };
+        }
+    }
 }
 
 /// Whether the process gets `size` more bytes for the stack of a thread now. Nothing of it is used: what refuses it is
@@ -990,6 +1080,43 @@ mod tests {
             assert!(super::whole_stack());
         };
         thread.spawn(run).unwrap().join().unwrap();
+    }
+
+    /// spec 010 FR116: a stack that ends earlier has as much as was asked for, also where it had grown further before; and once it's whole again it grows as far as before.
+    #[test]
+    fn a_stack_that_ended_earlier_grows_again() {
+        /// Calls itself until it has used `much` of the stack from `top` on, and writes to all of that.
+        #[inline(never)]
+        fn uses(top: usize, much: usize) -> usize {
+            let mut frame = [0_u8; 2048];
+            core::hint::black_box(&mut frame).fill(1);
+            match top - super::stack_pointer() < much {
+                true => uses(top, much) + usize::from(core::hint::black_box(&frame)[7]),
+                false => 0,
+            }
+        }
+        const MIB: usize = 1 << 20;
+        let run = |grows_first: bool| {
+            let here = super::stack_pointer();
+            if grows_first {
+                uses(here, 24 * MIB);
+            }
+            for much in [4, 8, 2, 16] {
+                let low = super::end_stack_below(much * MIB).expect("32 MiB, and nothing on them");
+                let left = super::stack_pointer() - low;
+                assert!((0..64 << 10).contains(&left.abs_diff(much * MIB)), "{left}");
+                assert!(uses(here, (much - 1) * MIB) > 256);
+                assert!(super::whole_stack());
+                assert!(uses(here, 24 * MIB) > 1024);
+            }
+            let (low, _) = super::stack().expect("its stack");
+            assert!(low + 24 * MIB < here);
+        };
+        for grows_first in [false, true] {
+            let thread = std::thread::Builder::new().stack_size(32 * MIB);
+            let ended = thread.spawn(move || run(grows_first)).unwrap().join();
+            ended.unwrap();
+        }
     }
 
     /// spec 010 FR65: a thread's stack holds its frames, has at least the size that was asked for, and is another one
