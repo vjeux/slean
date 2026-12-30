@@ -19,7 +19,7 @@ What has to hold: **whoever asks is told what the search says** (`constant_right
 | `two`, `two_says`: what a word says | `engines/slean-base/src/found.rs` `Found::two` | `f2275360` |
 | `two`: the word that's noted; `Guess.ask`: whoever goes by it asks first whether it's right, and else searches | `engines/slean-base/src/found.rs` `Found::or_find` | `bfbc30f5` |
 | `Guess`, of constants: where the constant is | `ports/slean-lean/src/env/pack_read/by_name.rs` `ByName::row` | `d078a21c` |
-| `Guess.is` of a constant: its object's name, if somebody has made that, or the file's | `ports/slean-lean/src/env/pack_read/by_name.rs` `ByName::is_constant` | `c8553681` |
+| `Guess.is` of a constant: its object's name, if somebody has made that, or the file's | `ports/slean-lean/src/env/pack_read/by_name.rs` `ByName::is_constant` | `e3e58ad1` |
 | `Guess`, by the object that somebody was given; else what's at the place that `ByName::row` says | `ports/slean-lean/src/env/pack_read/by_name.rs` `ByName::constant` | `0424ea42` |
 | `Stays` | `ports/slean-lean/src/env/pack_read/by_name.rs` `ByName::module` | `b81700f4` |
 | `Guess`, of modules | `ports/slean-lean/src/env/pack_read/by_name.rs` `ByName::module_by_name` | `86295d4b` |
