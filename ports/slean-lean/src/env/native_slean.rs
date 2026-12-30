@@ -163,15 +163,9 @@ pub fn read_object(path: &Path) -> Result<(lean_obj::Obj, CompactedRegion), IoEr
     use lean_types::lean::environment::ModuleDataApi as _;
     let parts = crate::env::pack_read::read_parts(path, false, 1)?;
     let value = |part: &Prod<ModuleData, CompactedRegion>| {
-        let entry = part
-            .fst()
-            .entries()
-            .iter()
-            .next()?
-            .snd()
-            .iter()
-            .next()?
-            .clone();
+        // (nobody registers an extension of that name, so it waits)
+        let its = part.fst().entries().iter().next()?.snd().clone();
+        let entry = crate::env::pack_read::built(its).iter().next()?.clone();
         Some((entry, part.snd().clone()))
     };
     parts.iter().next().and_then(value).ok_or_else(|| {
@@ -298,13 +292,13 @@ fn proof_index() -> &'static crate::sync::Mutex<ProofIndex> {
 pub(crate) fn note_held(path: &Path) {
     let mut ix = proof_index().lock().unwrap_or_else(|e| e.into_inner());
     // A store holds most of an import's modules: the last file noted is the next, mostly.
-    if ix.pending.last().is_some_and(|p| p == path) {
+    if ix.pending.last().is_some_and(|p| p == path) || ix.seen.contains(path) {
         return;
     }
-    if !ix.seen.contains(path) {
+    slean_base::mem::for_the_process(|| {
         ix.seen.insert(path.to_path_buf());
         ix.pending.push(path.to_path_buf());
-    }
+    });
 }
 
 /// spec 017 FR48 tier 2: the blob stored for proof-term cache `key` in the module packs this

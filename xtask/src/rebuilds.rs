@@ -31,7 +31,7 @@ fn changed_since_release(text: &str) -> bool {
 }
 
 /// What a commit's message says on a line `key`, if it's something but `none`.
-fn says<'a>(message: &'a str, key: &str) -> Option<&'a str> {
+pub(crate) fn says<'a>(message: &'a str, key: &str) -> Option<&'a str> {
     let said = message
         .lines()
         .filter_map(|l| l.trim_start().strip_prefix(key));

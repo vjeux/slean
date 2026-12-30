@@ -20,9 +20,18 @@ const MTIME: (i64, u32) = (1_700_000_000, 5);
 /// The paths the hook was asked a size of (a served part's size decodes the module holding it).
 static SIZED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
+/// `path` as Unix writes it.
+fn with_slashes(path: &[u8]) -> String {
+    let path = std::str::from_utf8(path).unwrap();
+    match cfg!(windows) {
+        true => path.replace('\\', "/"),
+        false => path.to_owned(),
+    }
+}
+
 /// Serves `<anything>/Fake/Module.olean`, a directory and file that do not exist, and the directory `<anything>/Listed`.
 fn hook(path: &[u8], need_size: bool) -> Option<VirtualFile> {
-    let p = std::str::from_utf8(path).ok()?;
+    let p = &with_slashes(path);
     if need_size {
         SIZED.lock().unwrap().push(p.to_string());
     }
@@ -63,10 +72,12 @@ fn a_served_path_has_a_real_path_and_metadata() {
         let got = std::ffi::CStr::from_ptr(lean_string_cstr(s).cast())
             .to_str()
             .unwrap();
-        assert_eq!(
-            std::path::Path::new(got),
-            real_dir.join("Fake").join("Module.olean")
-        );
+        // (Lean's are without what std puts before them on Windows, and there a drive's letter is one, large or small)
+        let real = real_dir.join("Fake").join("Module.olean");
+        let real = real.to_str().unwrap();
+        let real = real.strip_prefix(r"\\?\").unwrap_or(real);
+        assert!(got.eq_ignore_ascii_case(real), "{got}, {real}");
+        assert!(got.ends_with("Module.olean"));
         lean_dec(r);
 
         let p = mk(fake.to_str().unwrap());
@@ -97,7 +108,8 @@ fn a_served_path_with_bytes_is_read() {
     // SAFETY: once, before any handle (this test alone opens one).
     unsafe { slean_rt_core::init::lean_initialize_runtime_module() };
     set_virtual_bytes_hook(|p| {
-        p.ends_with(b"/Fake/Module.olean.hash")
+        with_slashes(p)
+            .ends_with("/Fake/Module.olean.hash")
             .then(|| BYTES.to_vec())
     });
     const BYTES: &[u8] = b"8584b23504efce36";
@@ -156,7 +168,8 @@ fn a_served_directory_is_listed() {
             ("both.olean", false),
             ("Module.olean", false),
         ];
-        path.ends_with(b"/Listed")
+        with_slashes(path)
+            .ends_with("/Listed")
             .then(|| names.map(|(name, is)| (name.to_owned(), is)).to_vec())
     });
     let dir = std::env::temp_dir().join(format!("slean-listed-{}", std::process::id()));
@@ -242,7 +255,10 @@ fn a_served_path_exists_without_its_size() {
     ));
     assert!(!slean_rt_core::io::path_exists_on_disk(b"a\0b"));
     assert!(
-        !SIZED.lock().unwrap().iter().any(|p| p == fake),
+        !SIZED
+            .lock()
+            .unwrap()
+            .contains(&with_slashes(fake.as_bytes())),
         "pathExists asked a size"
     );
     let other = dir.join("Fake").join("Other.olean");

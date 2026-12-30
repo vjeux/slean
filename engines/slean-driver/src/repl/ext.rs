@@ -252,9 +252,8 @@ where
         (self.0)(i, stops)
     }
 
-    fn is_given_up(&self, _: usize) -> bool {
+    fn is_given_up(&self, _: usize) {
         ABANDONED.fetch_add(1, Ordering::SeqCst);
-        true
     }
 }
 
@@ -262,7 +261,7 @@ where
 fn came_to_nothing(why: Why, limit_ms: Option<u64>) -> Json {
     match why {
         Why::NoThread => error_value(&format!("slean: {}", slean_base::thread::REFUSED)),
-        Why::Late | Why::CalledOff | Why::Enough => timeout_value(limit_ms.unwrap_or(0)),
+        Why::Late | Why::CalledOff => timeout_value(limit_ms.unwrap_or(0)),
     }
 }
 

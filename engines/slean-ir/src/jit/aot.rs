@@ -2398,7 +2398,7 @@ pub(crate) fn link_as(objs: &[PathBuf], out: &Path, extra: &[String]) -> Result<
     }
     cc.args(extra);
     let link = cc.arg("-o").arg(out).arg(format!("@{}", rsp.display()));
-    let status = slean_base::thread::with_room(|| link.status()).map_err(|e| format!("cc: {e}"));
+    let status = slean_base::starts::status(link).map_err(|e| format!("cc: {e}"));
     let _ = std::fs::remove_file(&rsp);
     match status? {
         status if status.success() => Ok(()),

@@ -23,6 +23,10 @@ namespace Rules
 variable {O : Type}
 
 def Book.isNumbers (B : Book O) (c ls : Nat) : Bool := (B.E.zero = some c || B.E.succ = some c) && ls = B.E.noLevels
+theorem Book.numbers_ok {B : Book O} {c ls : Nat} (h : (!B.isNumbers c ls) = true) : ¬B.E.Succ c ls := by
+  intro ⟨h1, h2⟩
+  simp [Book.isNumbers, h1, h2] at h
+
 def Book.hasOp (B : Book O) (c : Nat) : Bool := (B.E.op c).isSome
 
 /-- How many `fun`s a term begins with, and what's under them (`under_funs`). -/
@@ -145,6 +149,10 @@ def Book.needsAProof (B : Book O) (named : List Nat) (S : Knows_) : Eye → Bool
 def Book.skip (B : Book O) (c ls : Nat) : Bool := B.isNumbers c ls || match B.info c with
   | some { kind := .ctor i .., .. } => B.isProp i
   | _ => false
+
+theorem Book.skip_ok {B : Book O} {c ls : Nat} (h : B.skip c ls = false) : ¬B.E.Succ c ls := by
+  intro ⟨h1, h2⟩
+  simp [Book.skip, Book.isNumbers, h1, h2] at h
 
 /-- The variables that a term names, from inside out (`World::variables`). -/
 def Table.variables (t : Table) (e : Nat) : List Nat := if t.mask e = 0 then [] else (List.range ((t.mask e).log2 + 1)).filter fun i => (t.mask e).testBit i

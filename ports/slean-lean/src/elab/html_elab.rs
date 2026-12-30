@@ -4,7 +4,7 @@
 
 use super::struct_inst::kind_is;
 pub(crate) use crate::data::names::{name, name_fresh};
-pub(crate) use crate::doc::elab::doc_string::arg;
+pub(crate) use crate::elab::port_util::arg;
 use crate::elab::port_util::text;
 use crate::elab::term::term_elab_m::with_ref;
 use lean_obj::closure::Closure;

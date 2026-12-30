@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 pub const USAGE: &str = "  pack-stats PACK [--top N]
-      spec 017 DEC-9: what PACK's rows are spent on (a compact pack through its raw copy): its
+      spec 017 DEC-9: what PACK's rows are spent on: its
       constants, each environment extension's entries (by extension name) and its IR parts'
       entries, each row counted for the first of them that reaches it, with the bytes its object
       takes once built; the N largest extensions (default 40).
@@ -86,8 +86,8 @@ fn walk(
                 }
                 t.names += 1;
                 t.bytes += 32;
-                if let Ok(node) = tt.name(n) {
-                    match node.view() {
+                if let Ok(name) = tt.name(n) {
+                    match name {
                         slean_term::NameView::Str(p, s) => {
                             stack.push(Ref::Name(p.0));
                             stack.push(Ref::Str(s.0));

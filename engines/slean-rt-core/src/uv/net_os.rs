@@ -444,6 +444,74 @@ pub unsafe fn connect_raw(s: RawSock, addr: *const SockAddr, len: SockLen) -> c_
     }
 }
 
+/// The address that a socket which is to reach `addr` asks Windows for (libuv's `uv__convert_to_localhost_if_unspecified`): this machine itself where `addr`
+/// names none (`0.0.0.0`, `::`), as other systems take it. And whether it's this machine.
+///
+/// # Safety
+/// `addr` is a socket address of its family's size.
+#[cfg(windows)]
+pub unsafe fn to_reach(addr: *const SockAddr) -> (SockAddrStorage, bool) {
+    // SAFETY: plain data that may be zero; each address is read and written by its family's shape, which the storage is large enough for.
+    unsafe {
+        let mut to: SockAddrStorage = core::mem::zeroed();
+        let at = &raw mut to;
+        match c_int::from((*addr).sa_family) {
+            AF_INET => {
+                let at = at.cast::<SockAddrIn>();
+                *at = *addr.cast();
+                let ip = &mut (*at).sin_addr.S_un.S_addr;
+                if *ip == 0 {
+                    *ip = u32::from_ne_bytes([127, 0, 0, 1]);
+                }
+                (to, ip.to_ne_bytes()[0] == 127)
+            }
+            AF_INET6 => {
+                let at = at.cast::<SockAddrIn6>();
+                *at = *addr.cast();
+                let ip = &mut (*at).sin6_addr.u.Byte;
+                if *ip == [0; 16] {
+                    ip[15] = 1;
+                }
+                (to, *ip == core::net::Ipv6Addr::LOCALHOST.octets())
+            }
+            _ => (to, false),
+        }
+    }
+}
+
+/// Has the connection of `s` to this machine refused at once where nobody listens, and not after two seconds, in which Windows asks again (as libuv does since
+/// Windows 10.0.16299). Where that isn't known it's as it was.
+///
+/// # Safety
+/// `s` is an open socket.
+#[cfg(windows)]
+pub unsafe fn asks_once(s: RawSock) {
+    use windows_sys::Win32::Networking::WinSock::*;
+    let how = TCP_INITIAL_RTO_PARAMETERS {
+        Rtt: TCP_INITIAL_RTO_NO_SYN_RETRANSMISSIONS,
+        // (its lower half, as in C)
+        MaxSynRetransmissions: TCP_INITIAL_RTO_NO_SYN_RETRANSMISSIONS as u8,
+    };
+    let mut len = 0;
+    let nothing = core::ptr::null_mut();
+    // SAFETY: the parameters are read during the call, which writes nothing but `len`.
+    unsafe {
+        let size = size_of_val(&how) as u32;
+        let how = (&raw const how).cast();
+        WSAIoctl(
+            s,
+            SIO_TCP_INITIAL_RTO,
+            how,
+            size,
+            nothing,
+            0,
+            &mut len,
+            nothing.cast(),
+            None,
+        );
+    }
+}
+
 /// # Safety
 /// `s` is an open socket.
 pub unsafe fn listen_raw(s: RawSock, backlog: c_int) -> c_int {

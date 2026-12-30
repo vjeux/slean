@@ -27,6 +27,7 @@
 
 use slean_kernel::nbe::check_export_nbe;
 use slean_kernel::{CheckOptions, Failure};
+use slean_test_env::on_threads;
 
 const NAMES_OWN_CTOR: &str = include_str!("data/ctor-type-names-own-ctor.ndjson");
 const NAMES_A_FIELD: &str = include_str!("data/ctor-type-names-a-field.ndjson");
@@ -39,11 +40,8 @@ const NESTED: &str = concat!(
 
 fn check(text: &str, threads: usize) -> Result<(), slean_kernel::CheckError> {
     let ex = slean_olean::ndjson::read_bytes(text.as_bytes()).expect("read the export");
-    let opts = CheckOptions {
-        threads,
-        ..CheckOptions::default()
-    };
-    check_export_nbe(&ex.store, &ex.decls, &opts).result
+    let opts = CheckOptions::default();
+    on_threads(threads, || check_export_nbe(&ex.store, &ex.decls, &opts)).result
 }
 
 /// spec 014 FR9: a constructor's type is checked with the block's inductive types visible
@@ -75,11 +73,8 @@ fn a_nested_block_is_accepted_over_the_deferred_index() {
             .expect("the export's file")
             .read(opts)
             .expect("read the export");
-        let check = CheckOptions {
-            threads,
-            ..CheckOptions::default()
-        };
-        let r = check_export_nbe(&ex.store, &ex.decls, &check).result;
+        let check = CheckOptions::default();
+        let r = on_threads(threads, || check_export_nbe(&ex.store, &ex.decls, &check)).result;
         assert!(
             r.is_ok(),
             "{threads} threads: {:?}",

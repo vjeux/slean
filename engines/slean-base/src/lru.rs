@@ -1,8 +1,7 @@
 //! spec 007 FR9: how a [`crate::cache::Cache`] stays within what it may be: what wasn't used for longest goes first. What
-//! goes or stays as one is an entry: a file and its seal, or a directory as a whole (its bytes summed, its newest
+//! goes or stays as one is an entry: a file, or a directory as a whole (its bytes summed, its newest
 //! modification time its use), so that none is ever left half removed.
 
-use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
@@ -14,22 +13,22 @@ pub(crate) const YOUNG: Duration = Duration::from_secs(600);
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Entry {
     pub(crate) path: PathBuf,
-    /// Whether its seal is beside it ([`crate::seal_path`]).
-    sealed: bool,
+    /// What the disk gets back when it goes.
     pub(crate) bytes: u64,
     /// The newest modification time in it.
     used: SystemTime,
 }
 
-/// The bytes and the newest modification time of `p`, a file or a directory (whose files are
-/// summed, symbolic links not followed).
+/// The bytes that the disk gets back when `p` goes, a file or a directory (whose files are summed, symbolic links not followed), and its newest modification time. (Of a
+/// file that something else links to, none: an object of the CDN's that a project has, spec 035 FR24.)
 fn measure(p: &Path) -> (u64, SystemTime) {
     let Ok(m) = std::fs::symlink_metadata(p) else {
         return (0, SystemTime::UNIX_EPOCH);
     };
     let mtime = crate::file::written(&m).unwrap_or(SystemTime::UNIX_EPOCH);
     if !m.is_dir() {
-        return (m.len(), mtime);
+        let bytes = if is_linked(&m) { 0 } else { m.len() };
+        return (bytes, mtime);
     }
     let (mut bytes, mut used) = (0, mtime);
     if let Ok(rd) = std::fs::read_dir(p) {
@@ -40,6 +39,18 @@ fn measure(p: &Path) -> (u64, SystemTime) {
         }
     }
     (bytes, used)
+}
+
+/// Whether the file has another name, too. (Windows says that of an open file alone.)
+fn is_linked(m: &std::fs::Metadata) -> bool {
+    #[cfg(unix)]
+    let names = std::os::unix::fs::MetadataExt::nlink(m);
+    #[cfg(not(unix))]
+    let names = {
+        let _ = m;
+        1
+    };
+    names > 1
 }
 
 /// The bytes `p` holds: a file's, or a directory's files summed.
@@ -55,26 +66,11 @@ pub(crate) fn listed(dir: &Path) -> Vec<PathBuf> {
 
 /// `paths` as entries, the least recently used first.
 pub(crate) fn entries(paths: Vec<PathBuf>) -> Vec<Entry> {
-    let there: HashSet<&PathBuf> = paths.iter().collect();
-    let seals: HashSet<PathBuf> = paths.iter().map(|p| crate::seal_path(p)).collect();
-    let entry = |path: &PathBuf| {
-        let (mut bytes, mut used) = measure(path);
-        let seal = crate::seal_path(path);
-        let sealed = there.contains(&seal);
-        if sealed {
-            let (b, u) = measure(&seal);
-            (bytes, used) = (bytes + b, used.max(u));
-        }
-        Entry {
-            path: path.clone(),
-            sealed,
-            bytes,
-            used,
-        }
+    let entry = |path: PathBuf| {
+        let (bytes, used) = measure(&path);
+        Entry { path, bytes, used }
     };
-    // (the seal of a file that is there goes with that)
-    let of = |path: &&PathBuf| !seals.contains(*path);
-    let mut out: Vec<Entry> = paths.iter().filter(of).map(entry).collect();
+    let mut out: Vec<Entry> = paths.into_iter().map(entry).collect();
     out.sort_by(|a, b| a.used.cmp(&b.used).then_with(|| a.path.cmp(&b.path)));
     out
 }
@@ -123,9 +119,7 @@ pub(crate) fn evict(entries: &[Entry], most: u64, young: Duration, keep: &[&Path
         .checked_sub(young)
         .unwrap_or(SystemTime::UNIX_EPOCH);
     for e in over(entries, most, young_after, keep) {
-        if remove(&e.path).is_ok() && e.sealed {
-            let _ = std::fs::remove_file(crate::seal_path(&e.path));
-        }
+        let _ = remove(&e.path);
     }
 }
 
@@ -140,7 +134,6 @@ pub(crate) mod tests {
     fn e(name: &str, bytes: u64, used: u64) -> Entry {
         Entry {
             path: PathBuf::from(name),
-            sealed: false,
             bytes,
             used: at(used),
         }
@@ -186,7 +179,7 @@ pub(crate) mod tests {
         file.set_modified(old).unwrap();
     }
 
-    /// spec 007 FR9: a directory counts whole and goes whole, and a file with its seal; a young entry stays. A link goes, and
+    /// spec 007 FR9: a directory counts whole and goes whole; a young entry stays. A link goes, and
     /// not what it leads to.
     #[test]
     fn whole_old_entries_go_and_only_those() {
@@ -207,21 +200,17 @@ pub(crate) mod tests {
         }
         evict(&all(), 1500, YOUNG, &[]);
         assert!(!pkg.exists() && y.exists());
-        // Its seal says when `older` was used, and one of nothing goes as any file.
         let (old, older) = (d.join("old"), d.join("older"));
-        let (seal, nothing_s) = (crate::seal_path(&older), d.join("nothing.seal"));
-        for (path, age) in [(&old, 60), (&older, 180), (&seal, 30), (&nothing_s, 90)] {
+        for (path, age) in [(&old, 60), (&older, 180)] {
             std::fs::write(path, vec![0u8; 1000]).unwrap();
             aged(path, age);
         }
         assert_eq!(
             all().iter().map(|e| &e.path).collect::<Vec<_>>(),
-            [&nothing_s, &old, &older, &y]
+            [&older, &old, &y]
         );
-        evict(&all(), 4000, YOUNG, &[]);
-        assert!(!nothing_s.exists() && !old.exists() && older.exists() && seal.exists());
-        evict(&all(), 1500, YOUNG, &[]);
-        assert!(!older.exists() && !seal.exists() && y.exists());
+        evict(&all(), 2500, YOUNG, &[]);
+        assert!(!older.exists() && old.exists() && y.exists());
         #[cfg(unix)]
         {
             let link = d.join("link");

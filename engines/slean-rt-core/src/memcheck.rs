@@ -472,9 +472,9 @@ fn describe_site(out: &mut String, site: &Site) {
             .into_owned();
         // the return address is just after the call
         let offset = ip - info.dli_fbase as usize - 1;
-        let named = std::process::Command::new("addr2line")
-            .args(["-f", "-C", "-e", &module, &format!("{offset:#x}")])
-            .output()
+        let mut asked = std::process::Command::new("addr2line");
+        asked.args(["-f", "-C", "-e", &module, &format!("{offset:#x}")]);
+        let named = slean_base::starts::output(&mut asked, None)
             .ok()
             .filter(|o| o.status.success())
             .map(|o| {

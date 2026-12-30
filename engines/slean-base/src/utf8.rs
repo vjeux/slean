@@ -130,6 +130,37 @@ pub fn lossy(s: &[u8]) -> Cow<'_, str> {
     }
 }
 
+/// The UTF-16 that libuv makes of a name on Windows (`uv_wtf8_to_utf16`, libuv 1.52.1), if it takes it: UTF-8, half of a character that UTF-16 has in two,
+/// and a character in more bytes than it needs.
+pub fn wtf8(name: &[u8]) -> Option<Vec<u16>> {
+    let mut units = Vec::with_capacity(name.len());
+    let mut bytes = name.iter().copied();
+    while let Some(first) = bytes.next() {
+        let (more, mask) = match first {
+            0..=0x7f => (0, 0x7f),
+            0xc2..=0xdf => (1, 0x7ff),
+            0xe0..=0xef => (2, 0xffff),
+            0xf0..=0xf4 => (3, 0x1f_ffff),
+            _ => return None,
+        };
+        let mut c = u32::from(first);
+        for _ in 0..more {
+            let next = bytes.next().filter(|b| b & 0xc0 == 0x80)?;
+            c = c << 6 | u32::from(next & 0x3f);
+        }
+        // (fits: 16 bits, or one half with ten)
+        match c & mask {
+            0x11_0000.. => return None,
+            c @ 0x1_0000.. => {
+                let c = c - 0x1_0000;
+                units.extend([0xd800 | (c >> 10) as u16, 0xdc00 | (c & 0x3ff) as u16]);
+            }
+            c => units.push(c as u16),
+        }
+    }
+    Some(units)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -192,5 +223,37 @@ mod tests {
             assert_eq!(lossy(bytes), text, "{bytes:X?}");
         }
         assert!(matches!(lossy(b"abc"), Cow::Borrowed(_)));
+    }
+
+    /// spec 010 FR84: libuv's reading of a name on Windows, which is no text's: its own `uv__wtf8_decode1`, byte by byte.
+    #[test]
+    fn a_name_is_what_libuv_reads() {
+        let units = |bytes: &[u8]| wtf8(bytes);
+        for text in [
+            "",
+            "a.lean",
+            "é/ℝ/𝔸",
+            "\u{7f}\u{80}\u{7ff}\u{800}\u{ffff}\u{10000}\u{10ffff}",
+        ] {
+            assert_eq!(units(text.as_bytes()), Some(text.encode_utf16().collect()));
+        }
+        // half of a character, two halves, and characters in more bytes than they need
+        assert_eq!(units(&[0xed, 0xa0, 0x80, b'a']), Some(vec![0xd800, 0x61]));
+        let halves = [0xed, 0xa0, 0xb4, 0xed, 0xb4, 0x9e];
+        assert_eq!(units(&halves), Some("\u{1d11e}".encode_utf16().collect()));
+        assert_eq!(units(&[0xe0, 0x81, 0x81]), Some(vec![0x41]));
+        assert_eq!(units(&[0xf0, 0x80, 0x81, 0x81]), Some(vec![0x41]));
+        // a byte that begins none, one that goes on with none, one cut off, and a number past the last
+        for bad in [
+            &[0xff][..],
+            &[0x80],
+            &[0xc1, 0x81],
+            &[0xe2, 0x82, 0x61],
+            &[0xe2, 0x82],
+            &[0xf4, 0x90, 0x80, 0x80],
+            &[0xf5, 0x80, 0x80, 0x80],
+        ] {
+            assert_eq!(units(bad), None, "{bad:x?}");
+        }
     }
 }

@@ -35,7 +35,8 @@ and matching stock Lean v4.36.0.
    control: rounded to 4 KiB, an empty segment's range takes its header with it where they have 16 KiB.
 
 2. **Part 2 — Parametric Concurrent Transition System (`section Model`):**
-   Models arbitrary unbounded threads, heaps, segments, pages, and block capacities across:
+   Models arbitrary unbounded threads, heaps, segments, pages, and block capacities, where a thread owns any number of heaps
+   (`State.owns`; `alloc.rs` gives each two since spec 010 FR120, `for_the_process`), across:
    - `free_remote` (L967–1011): pre-CAS retry loop (`frPreCas`), atomic push CAS (`frCasNoClaim`
      vs `frCasClaim`), heap read (`frReadHeap`), and `remote_pages` push (`frPushRemote`);
    - `take_remote` (L726–744): whole-list `fetch_and(TF_FLAGS, Acquire)` when `free == null`;
@@ -50,24 +51,64 @@ and matching stock Lean v4.36.0.
      and empty-segment pooling + purging (`SEGMENT_POOL`, `SEGMENTS`, `purge_segment`);
    - `abandon_heap` / `adopt`.
 
-   ### Rust ↔ Lean Correspondence Table (`75cce172b`)
-   | `alloc.rs` (`75cce172b`) | Lean `Step` constructor(s) |
-   |---|---|
-   | `init_heap` / `adopt` / `abandon_heap` | `createHeap`, `adoptHeap`, `abandonHeap` |
-   | `new_segment` / `SEGMENT_POOL` / `purge` | `allocFreshSegment`, `takeSegmentFromPool`, `poolEmptySegment`, `purgePage`, `purgePooledSegment` |
-   | `alloc_page` / `extend_free` / `pop` | `allocPage`, `extendFree`, `allocFast` |
-   | `take_remote` L726–744 | `takeRemote` (when `pg.free = []`) |
-   | `alloc_slow` mark-full L815–827 | `markFullWin` (atomic CAS when `threadFree = []`), `markFullFail` (no-op) |
-   | `free_block_now` local L925–931 | `freeLocalNotFull`, `freeLocalFullStart` (enters `.unfullWait`) |
-   | `free_local_slow` L944–952 | `unfullClearWin` (`old & TF_CLAIMED == 0`), `unfullAlreadyClaimed` (`old & TF_CLAIMED != 0`) |
-   | `free_local_slow` L955–962 & `sweep_heap` L1441–1455 | `reclaimPage` (guarded by `!tfClaimed` in `.fixed`, unguarded in `.noClaimGuard`) |
-   | `sweep_heap` L1456–1464 | `sweepUnfullWin`, `sweepUnfullClaimed` |
-   | `drain_remote_pages` L772–785 | `drainStart`, `drainStep`, `drainDone` |
-   | `free_remote` L967–977 | `frStart` (live block → `preCas`, enters `.frPreCas`) |
-   | `free_remote` L978–993 (no claim) | `frCasNoClaim` (pushes block, immediately returns `.idle` — touches `pg` no more!) |
-   | `free_remote` L978–993 (claim win) | `frCasClaim` (`tfFull && !tfClaimed` → pushes block + sets `tfClaimed := true`, enters `.frReadHeap`) |
-   | `free_remote` L995 | `frReadHeap`, `frReadHeapNull` (proved unreachable!) |
-   | `free_remote` L996–1008 | `frPushRemote` (writes `remote_next` & pushes `pg` onto `h.remotePages`, returns `.idle`) |
+   **How it's read:** a thread that has several heaps is at one of them at a time, and it's in the middle of one thing at a time (`State.pc`). What a
+   heap's owner may do goes by the thread's number in it (`State.owns`), as `free_block_now` asks a block's segment, whichever heap the thread's
+   blocks come from just then. `adoptHeap` takes any of the heaps that threads have left. `alloc.rs` keeps them on two lists, one for each kind
+   (`ABANDONED`), and takes the last that came to one of these: that's less than what's allowed here.
+
+   **Not here:** the segments of persistent objects (spec 010 FR64), which `new_region` takes from the pool for good. They're no thread's and have no
+   pages, and whoever frees a block there only writes its count. And that a thread which has left its heaps takes nothing from them any more: that's
+   `abandon_at_exit`'s, and tested (`a_thread_takes_nothing_from_what_it_left`).
+
+| here | in the code | as read |
+|---|---|---|
+| `createHeap`, `adoptHeap` | `engines/slean-rt-core/src/alloc.rs` `new_heap` | `804b3912` |
+| the same: it's the thread's own from here on | `engines/slean-rt-core/src/alloc.rs` `init_heap` | `8fb3f166` |
+| `State.owns`: which one of its heaps a thread's blocks come from changes here, and nothing else | `engines/slean-rt-core/src/alloc.rs` `for_the_process` | `e629e848` |
+| `abandonHeap`, for each of a thread's heaps, once it's in none of the thread's places any more | `engines/slean-rt-core/src/alloc.rs` `abandon_at_exit` | `9d1c5749` |
+| `abandonHeap`, after `sweep_heap` | `engines/slean-rt-core/src/alloc.rs` `abandon_heap` | `7334b989` |
+| `allocFreshSegment`, `takeSegmentFromPool`; `pageStart` | `engines/slean-rt-core/src/alloc.rs` `new_segment` | `8c96ac2f` |
+| `takeSegmentFromPool` | `engines/slean-rt-core/src/alloc.rs` `Pool::take` | `053eda32` |
+| `poolEmptySegment` | `engines/slean-rt-core/src/alloc.rs` `Pool::put` | `0a8b0ebc` |
+| `purgePooledSegment`: the segment is in no list for as long | `engines/slean-rt-core/src/alloc.rs` `Pool::give_back` | `c6797409` |
+| the same | `engines/slean-rt-core/src/alloc.rs` `purge_segment` | `4eb0a605` |
+| `reclaimPage`, `sweepUnfullWin`, `sweepUnfullClaimed`, `poolEmptySegment`, `purgePage` | `engines/slean-rt-core/src/alloc.rs` `sweep_heap` | `f881351f` |
+| `allocPage`; `pageEnd`, `pageBlockCount` | `engines/slean-rt-core/src/alloc.rs` `alloc_page` | `bd746469` |
+| `extendFree`; `blockAddr` | `engines/slean-rt-core/src/alloc.rs` `extend_free` | `1fe79d52` |
+| `allocFast` | `engines/slean-rt-core/src/alloc.rs` `pop` | `bf710080` |
+| the same | `engines/slean-rt-core/src/alloc.rs` `alloc_block_now` | `8a4a693c` |
+| the same | `engines/slean-rt-core/src/alloc.rs` `alloc_small` | `f327c780` |
+| the same | `engines/slean-rt-core/src/alloc.rs` `lean_alloc_object` | `379132d0` |
+| `markFullWin`, where the exchange succeeds (else nothing is changed); `takeRemote` and `extendFree` only where there's no free block, `drainStart` first | `engines/slean-rt-core/src/alloc.rs` `alloc_slow` | `e983bd7a` |
+| `takeRemote` | `engines/slean-rt-core/src/alloc.rs` `take_remote` | `e39c58f0` |
+| `freeLocalNotFull`, `freeLocalFullStart`, where the segment's owner is the thread; else `frStart` | `engines/slean-rt-core/src/alloc.rs` `free_block_now` | `8197773d` |
+| `unfullClearWin`, `unfullAlreadyClaimed`, then `reclaimPage` | `engines/slean-rt-core/src/alloc.rs` `free_local_slow` | `6d86bb99` |
+| `doFreePage` | `engines/slean-rt-core/src/alloc.rs` `free_page` | `70826c04` |
+| `drainStart`, `drainStep`, `drainDone` | `engines/slean-rt-core/src/alloc.rs` `drain_remote_pages` | `ab493b72` |
+| `frStart`, `frCasNoClaim` (the thread doesn't touch the page again), `frCasClaim`, `frReadHeap`, `frReadHeapNull` (never comes), `frPushRemote` | `engines/slean-rt-core/src/alloc.rs` `free_remote` | `e55823c7` |
+| `PageState.inBinQueue` | `engines/slean-rt-core/src/alloc.rs` `queue_push_front` | `6c4446e1` |
+| the same | `engines/slean-rt-core/src/alloc.rs` `queue_push_back` | `9a2269b8` |
+| the same | `engines/slean-rt-core/src/alloc.rs` `queue_remove` | `4476364b` |
+| `tfCount` | `engines/slean-rt-core/src/alloc.rs` `tf_count` | `39d827ef` |
+| `tfHead` | `engines/slean-rt-core/src/alloc.rs` `tf_head` | `da1edf3f` |
+| the same: `pageBase` | `engines/slean-rt-core/src/alloc.rs` `page_base` | `5d3939b1` |
+| `TF_FULL` | `engines/slean-rt-core/src/alloc.rs` `TF_FULL` | `8821e558` |
+| `TF_CLAIMED` | `engines/slean-rt-core/src/alloc.rs` `TF_CLAIMED` | `dd661a55` |
+| `TF_FLAGS` | `engines/slean-rt-core/src/alloc.rs` `TF_FLAGS` | `966c15ae` |
+| `TF_COUNT_SHIFT` | `engines/slean-rt-core/src/alloc.rs` `TF_COUNT_SHIFT` | `0260877a` |
+| `TF_OFF_SHIFT` | `engines/slean-rt-core/src/alloc.rs` `TF_OFF_SHIFT` | `935463b6` |
+| `binOf` | `engines/slean-rt-core/src/alloc.rs` `bin_of` | `f68b8c9a` |
+| `binSize` | `engines/slean-rt-core/src/alloc.rs` `bin_size` | `eb83a696` |
+| `segmentOf` | `engines/slean-rt-core/src/alloc.rs` `segment_of` | `21699dc3` |
+| `pageIdxOf` | `engines/slean-rt-core/src/alloc.rs` `page_of` | `bf6feefa` |
+| `fromHeap` | `engines/slean-rt-core/src/alloc.rs` `from_heap` | `d4caccac` |
+| `heapSize` | `engines/slean-rt-core/src/alloc.rs` `heap_size` | `1836c852` |
+| `SEG_SHIFT` | `engines/slean-rt-core/src/alloc.rs` `SEG_SHIFT` | `798e0e82` |
+| `PAGE_SHIFT` | `engines/slean-rt-core/src/alloc.rs` `PAGE_SHIFT` | `19c8942f` |
+| `MEDIUM_MAX` | `engines/slean-rt-core/src/alloc.rs` `MEDIUM_MAX` | `9bd675da` |
+| `NBINS` | `engines/slean-rt-core/src/alloc.rs` `NBINS` | `d2361e13` |
+| `wholePages` | `engines/slean-rt-core/src/alloc.rs` `whole_pages` | `5c3e8915` |
+| `Taken` | `engines/slean-rt-core/src/alloc.rs` `give_back` | `595833da` |
 
    ### C++20 / Rust Weak-Memory Ordering & ABA Audit (`75cce172b`)
    1. **Single-variable coherence (`Page::thread_free`):** Eliminating `remote_busy`, `in_remote`,
@@ -1155,7 +1196,6 @@ structure State where
   heaps          : HeapId → HeapState
   segs           : SegId → SegState
   pages          : PageId → PageState
-  threadHeap     : ThreadId → Option HeapId
   pc             : ThreadId → PC
   abandonedHeaps : List HeapId
   segmentPool    : List SegId
@@ -1165,11 +1205,15 @@ def State.init : State :=
   { heaps := fun _ => HeapState.init
     segs := fun _ => SegState.init
     pages := fun _ => PageState.init
-    threadHeap := fun _ => none
     pc := fun _ => .idle
     abandonedHeaps := []
     segmentPool := []
     registry := [] }
+
+/-- The heap `h` is the thread `t`'s: it has the thread's number. (A thread may have several: `alloc.rs` gives it one for what it does now, and one for what stays as long as the process,
+    `for_the_process`. Of which of them a block comes is no matter here.) -/
+def State.owns (s : State) (t : ThreadId) (h : HeapId) : Prop :=
+  t ≠ 0 ∧ (s.heaps h).allocated = true ∧ (s.heaps h).tid = t
 
 def upd {α β : Type} [DecidableEq α] (f : α → β) (k : α) (v : β) : α → β :=
   fun x => if x = k then v else f x
@@ -1201,15 +1245,13 @@ def doTakeRemote (pg : PageState) : PageState :=
 
 def stCreateHeap (t : ThreadId) (h : HeapId) (s : State) : State :=
   { s with
-    heaps := upd s.heaps h { allocated := true, tid := t, segments := [], remotePages := [] }
-    threadHeap := upd s.threadHeap t (some h) }
+    heaps := upd s.heaps h { allocated := true, tid := t, segments := [], remotePages := [] } }
 
-def stAbandonHeap (t : ThreadId) (h : HeapId) (s : State) : State :=
+def stAbandonHeap (h : HeapId) (s : State) : State :=
   { s with
     heaps := upd s.heaps h { (s.heaps h) with tid := 0 }
     segs := fun seg =>
       if (s.segs seg).heap = some h then { (s.segs seg) with owner := 0 } else s.segs seg
-    threadHeap := upd s.threadHeap t none
     abandonedHeaps := h :: s.abandonedHeaps }
 
 def stAdoptHeap (t : ThreadId) (h : HeapId) (s : State) : State :=
@@ -1217,7 +1259,6 @@ def stAdoptHeap (t : ThreadId) (h : HeapId) (s : State) : State :=
     heaps := upd s.heaps h { (s.heaps h) with tid := t }
     segs := fun seg =>
       if (s.segs seg).heap = some h then { (s.segs seg) with owner := t } else s.segs seg
-    threadHeap := upd s.threadHeap t (some h)
     abandonedHeaps := s.abandonedHeaps.erase h }
 
 def stAllocFreshSegment (t : ThreadId) (h : HeapId) (seg : SegId) (s : State) : State :=
@@ -1366,37 +1407,37 @@ def stFrPushRemote (t : ThreadId) (p : PageId) (h : HeapId) (s : State) : State 
 /-- Concurrent transition relation of `75cce172b`'s packed `thread_free` allocator protocol. -/
 inductive Step (cfg : Config) (mode : PackedMode) : State → State → Prop where
   | createHeap (t : ThreadId) (h : HeapId) (s : State)
-      (ht : t ≠ 0) (hidle : s.pc t = .idle) (hnone : s.threadHeap t = none)
+      (ht : t ≠ 0) (hidle : s.pc t = .idle)
       (hunalloc : (s.heaps h).allocated = false) :
       Step cfg mode s (stCreateHeap t h s)
 
   | abandonHeap (t : ThreadId) (h : HeapId) (s : State)
-      (ht : t ≠ 0) (hidle : s.pc t = .idle) (hown : s.threadHeap t = some h) :
-      Step cfg mode s (stAbandonHeap t h s)
+      (ht : t ≠ 0) (hidle : s.pc t = .idle) (hown : s.owns t h) :
+      Step cfg mode s (stAbandonHeap h s)
 
   | adoptHeap (t : ThreadId) (h : HeapId) (s : State)
-      (ht : t ≠ 0) (hidle : s.pc t = .idle) (hnone : s.threadHeap t = none)
+      (ht : t ≠ 0) (hidle : s.pc t = .idle)
       (hab : h ∈ s.abandonedHeaps) :
       Step cfg mode s (stAdoptHeap t h s)
 
   | allocFreshSegment (t : ThreadId) (h : HeapId) (seg : SegId) (s : State)
-      (ht : t ≠ 0) (hidle : s.pc t = .idle) (hown : s.threadHeap t = some h)
+      (ht : t ≠ 0) (hidle : s.pc t = .idle) (hown : s.owns t h)
       (hunmapped : (s.segs seg).mapped = false) :
       Step cfg mode s (stAllocFreshSegment t h seg s)
 
   | takeSegmentFromPool (t : ThreadId) (h : HeapId) (seg : SegId) (s : State)
-      (ht : t ≠ 0) (hidle : s.pc t = .idle) (hown : s.threadHeap t = some h)
+      (ht : t ≠ 0) (hidle : s.pc t = .idle) (hown : s.owns t h)
       (hpool : seg ∈ s.segmentPool) :
       Step cfg mode s (stTakeSegmentFromPool t h seg s)
 
   | poolEmptySegment (t : ThreadId) (h : HeapId) (seg : SegId) (s : State)
-      (ht : t ≠ 0) (hidle : s.pc t = .idle) (hown : s.threadHeap t = some h)
+      (ht : t ≠ 0) (hidle : s.pc t = .idle) (hown : s.owns t h)
       (hseg : (s.segs seg).heap = some h)
       (hempty : ∀ p, cfg.segOf p = seg → (s.pages p).assigned = false) :
       Step cfg mode s (stPoolEmptySegment h seg s)
 
   | purgePage (t : ThreadId) (h : HeapId) (p : PageId) (s : State)
-      (ht : t ≠ 0) (hidle : s.pc t = .idle) (hown : s.threadHeap t = some h)
+      (ht : t ≠ 0) (hidle : s.pc t = .idle) (hown : s.owns t h)
       (hseg : (s.segs (cfg.segOf p)).heap = some h)
       (hunassigned : (s.pages p).assigned = false) :
       Step cfg mode s (stPurgePage p s)
@@ -1406,13 +1447,13 @@ inductive Step (cfg : Config) (mode : PackedMode) : State → State → Prop whe
       Step cfg mode s (stPurgePooledSegment cfg seg s)
 
   | allocPage (t : ThreadId) (h : HeapId) (p : PageId) (bin : BinId) (s : State)
-      (ht : t ≠ 0) (hidle : s.pc t = .idle) (hown : s.threadHeap t = some h)
+      (ht : t ≠ 0) (hidle : s.pc t = .idle) (hown : s.owns t h)
       (hseg : (s.segs (cfg.segOf p)).heap = some h)
       (hunassigned : (s.pages p).assigned = false) :
       Step cfg mode s (stAllocPage cfg p bin s)
 
   | extendFree (t : ThreadId) (h : HeapId) (p : PageId) (k : Nat) (s : State)
-      (ht : t ≠ 0) (hidle : s.pc t = .idle) (hown : s.threadHeap t = some h)
+      (ht : t ≠ 0) (hidle : s.pc t = .idle) (hown : s.owns t h)
       (hseg : (s.segs (cfg.segOf p)).heap = some h)
       (hass : (s.pages p).assigned = true) (hqueue : (s.pages p).inBinQueue = true)
       (hfree : (s.pages p).free = [])
@@ -1420,7 +1461,7 @@ inductive Step (cfg : Config) (mode : PackedMode) : State → State → Prop whe
       Step cfg mode s (stExtendFree p k s)
 
   | allocFast (t : ThreadId) (h : HeapId) (p : PageId) (b : BlockIdx) (bs : List BlockIdx) (s : State)
-      (ht : t ≠ 0) (hidle : s.pc t = .idle) (hown : s.threadHeap t = some h)
+      (ht : t ≠ 0) (hidle : s.pc t = .idle) (hown : s.owns t h)
       (hseg : (s.segs (cfg.segOf p)).heap = some h)
       (hass : (s.pages p).assigned = true) (hqueue : (s.pages p).inBinQueue = true)
       (hfree : (s.pages p).free = b :: bs) :
@@ -1428,7 +1469,7 @@ inductive Step (cfg : Config) (mode : PackedMode) : State → State → Prop whe
 
   -- `take_remote` (L726–744): called only from `alloc_slow` on a queued page with `free == null`!
   | takeRemote (t : ThreadId) (h : HeapId) (p : PageId) (s : State)
-      (ht : t ≠ 0) (hidle : s.pc t = .idle) (hown : s.threadHeap t = some h)
+      (ht : t ≠ 0) (hidle : s.pc t = .idle) (hown : s.owns t h)
       (hseg : (s.segs (cfg.segOf p)).heap = some h)
       (hass : (s.pages p).assigned = true) (hqueue : (s.pages p).inBinQueue = true)
       (hfree : (s.pages p).free = []) (htf : (s.pages p).threadFree ≠ []) :
@@ -1436,7 +1477,7 @@ inductive Step (cfg : Config) (mode : PackedMode) : State → State → Prop whe
 
   -- `alloc_slow` mark_full CAS succeeds (L815–823): `free == null ∧ bump == cap ∧ tf_count == 0`!
   | markFullWin (t : ThreadId) (h : HeapId) (p : PageId) (s : State)
-      (ht : t ≠ 0) (hidle : s.pc t = .idle) (hown : s.threadHeap t = some h)
+      (ht : t ≠ 0) (hidle : s.pc t = .idle) (hown : s.owns t h)
       (hseg : (s.segs (cfg.segOf p)).heap = some h)
       (hass : (s.pages p).assigned = true) (hqueue : (s.pages p).inBinQueue = true)
       (hfree : (s.pages p).free = []) (hbump : (s.pages p).bump = (s.pages p).cap)
@@ -1445,7 +1486,7 @@ inductive Step (cfg : Config) (mode : PackedMode) : State → State → Prop whe
 
   -- `free_block_now` local fast path (L925–931) when `in_full == false`
   | freeLocalNotFull (t : ThreadId) (h : HeapId) (p : PageId) (b : BlockIdx) (s : State)
-      (ht : t ≠ 0) (hidle : s.pc t = .idle) (hown : s.threadHeap t = some h)
+      (ht : t ≠ 0) (hidle : s.pc t = .idle) (hown : s.owns t h)
       (hseg : (s.segs (cfg.segOf p)).heap = some h) (hsegOwn : (s.segs (cfg.segOf p)).owner = t)
       (hass : (s.pages p).assigned = true) (hnotFull : (s.pages p).inFull = false)
       (hlive : b ∈ (s.pages p).live) :
@@ -1453,7 +1494,7 @@ inductive Step (cfg : Config) (mode : PackedMode) : State → State → Prop whe
 
   -- `free_block_now` local path when `in_full == true`: pushes locally, enters `free_local_slow` (L944–952)
   | freeLocalFullStart (t : ThreadId) (h : HeapId) (p : PageId) (b : BlockIdx) (s : State)
-      (ht : t ≠ 0) (hidle : s.pc t = .idle) (hown : s.threadHeap t = some h)
+      (ht : t ≠ 0) (hidle : s.pc t = .idle) (hown : s.owns t h)
       (hseg : (s.segs (cfg.segOf p)).heap = some h) (hsegOwn : (s.segs (cfg.segOf p)).owner = t)
       (hass : (s.pages p).assigned = true) (hfull : (s.pages p).inFull = true)
       (hlive : b ∈ (s.pages p).live) :
@@ -1471,7 +1512,7 @@ inductive Step (cfg : Config) (mode : PackedMode) : State → State → Prop whe
 
   -- `sweep_heap` L1456–1464: full page with remote or local frees, `fetch_and(!TF_FULL)` sees `!claimed`
   | sweepUnfullWin (t : ThreadId) (h : HeapId) (p : PageId) (s : State)
-      (ht : t ≠ 0) (hidle : s.pc t = .idle) (hown : s.threadHeap t = some h)
+      (ht : t ≠ 0) (hidle : s.pc t = .idle) (hown : s.owns t h)
       (hseg : (s.segs (cfg.segOf p)).heap = some h)
       (hass : (s.pages p).assigned = true) (hfull : (s.pages p).inFull = true)
       (hhasFree : (s.pages p).threadFree ≠ [] ∨ (s.pages p).free ≠ [])
@@ -1480,7 +1521,7 @@ inductive Step (cfg : Config) (mode : PackedMode) : State → State → Prop whe
 
   -- `sweep_heap` L1456–1464: `fetch_and(!TF_FULL)` sees `claimed`
   | sweepUnfullClaimed (t : ThreadId) (h : HeapId) (p : PageId) (s : State)
-      (ht : t ≠ 0) (hidle : s.pc t = .idle) (hown : s.threadHeap t = some h)
+      (ht : t ≠ 0) (hidle : s.pc t = .idle) (hown : s.owns t h)
       (hseg : (s.segs (cfg.segOf p)).heap = some h)
       (hass : (s.pages p).assigned = true) (hfull : (s.pages p).inFull = true)
       (hhasFree : (s.pages p).threadFree ≠ [] ∨ (s.pages p).free ≠ [])
@@ -1490,7 +1531,7 @@ inductive Step (cfg : Config) (mode : PackedMode) : State → State → Prop whe
   -- `sweep_heap` L1441–1455 & `free_local_slow` L955–962: reclaim empty page (`used == tf_count(w)`).
   -- In `.fixed`: guarded by `tfClaimed = false`. In `.noClaimGuard`: guard omitted (positive control).
   | reclaimPage (t : ThreadId) (h : HeapId) (p : PageId) (s : State)
-      (ht : t ≠ 0) (hidle : s.pc t = .idle) (hown : s.threadHeap t = some h)
+      (ht : t ≠ 0) (hidle : s.pc t = .idle) (hown : s.owns t h)
       (hseg : (s.segs (cfg.segOf p)).heap = some h)
       (hass : (s.pages p).assigned = true)
       (hempty : (s.pages p).used = (s.pages p).threadFree.length)
@@ -1499,7 +1540,7 @@ inductive Step (cfg : Config) (mode : PackedMode) : State → State → Prop whe
 
   -- `drain_remote_pages` (L772–785)
   | drainStart (t : ThreadId) (h : HeapId) (s : State)
-      (ht : t ≠ 0) (hidle : s.pc t = .idle) (hown : s.threadHeap t = some h) :
+      (ht : t ≠ 0) (hidle : s.pc t = .idle) (hown : s.owns t h) :
       Step cfg mode s (stDrainStart t h s)
 
   | drainStep (t : ThreadId) (h : HeapId) (p : PageId) (rest : List PageId) (s : State)
@@ -1604,16 +1645,16 @@ theorem bug_packed_without_claim_guard_uaf :
     ∃ s, Reachable tinyCfg .noClaimGuard s ∧
       (s.pages 0).assigned = false ∧ s.pc 2 = .frNullHeapFault 0 1 := by
   have r0 : Reachable tinyCfg .noClaimGuard State.init := .init
-  have r1 := Reachable.step r0 (Step.createHeap 1 1 _ (by decide) rfl rfl rfl)
-  have r2 := Reachable.step r1 (Step.allocFreshSegment 1 1 0 _ (by decide) rfl rfl rfl)
-  have r3 := Reachable.step r2 (Step.allocPage 1 1 0 0 _ (by decide) rfl rfl rfl rfl)
-  have r4 := Reachable.step r3 (Step.extendFree 1 1 0 1 _ (by decide) rfl rfl rfl rfl rfl rfl (by decide) (by decide))
-  have r5 := Reachable.step r4 (Step.allocFast 1 1 0 0 [] _ (by decide) rfl rfl rfl rfl rfl rfl)
-  have r6 := Reachable.step r5 (Step.markFullWin 1 1 0 _ (by decide) rfl rfl rfl rfl rfl rfl rfl rfl)
+  have r1 := Reachable.step r0 (Step.createHeap 1 1 _ (by decide) rfl rfl)
+  have r2 := Reachable.step r1 (Step.allocFreshSegment 1 1 0 _ (by decide) rfl ⟨by decide, rfl, rfl⟩ rfl)
+  have r3 := Reachable.step r2 (Step.allocPage 1 1 0 0 _ (by decide) rfl ⟨by decide, rfl, rfl⟩ rfl rfl)
+  have r4 := Reachable.step r3 (Step.extendFree 1 1 0 1 _ (by decide) rfl ⟨by decide, rfl, rfl⟩ rfl rfl rfl rfl (by decide) (by decide))
+  have r5 := Reachable.step r4 (Step.allocFast 1 1 0 0 [] _ (by decide) rfl ⟨by decide, rfl, rfl⟩ rfl rfl rfl rfl)
+  have r6 := Reachable.step r5 (Step.markFullWin 1 1 0 _ (by decide) rfl ⟨by decide, rfl, rfl⟩ rfl rfl rfl rfl rfl rfl)
   have r7 := Reachable.step r6 (Step.frStart 2 0 0 1 _ (by decide) rfl rfl (by decide) rfl (by decide))
   have r8 := Reachable.step r7 (Step.frCasClaim 2 0 0 1 _ rfl rfl rfl)
-  have r9 := Reachable.step r8 (Step.reclaimPage 1 1 0 _ (by decide) rfl rfl rfl rfl rfl (by intro h; cases h))
-  have r10 := Reachable.step r9 (Step.poolEmptySegment 1 1 0 _ (by decide) rfl rfl rfl (fun p hp => by subst hp; rfl))
+  have r9 := Reachable.step r8 (Step.reclaimPage 1 1 0 _ (by decide) rfl ⟨by decide, rfl, rfl⟩ rfl rfl rfl (by intro h; cases h))
+  have r10 := Reachable.step r9 (Step.poolEmptySegment 1 1 0 _ (by decide) rfl ⟨by decide, rfl, rfl⟩ rfl (fun p hp => by subst hp; rfl))
   have r11 := Reachable.step r10 (Step.frReadHeapNull 2 0 1 _ rfl rfl)
   exact ⟨_, r11, rfl, rfl⟩
 
@@ -1629,22 +1670,22 @@ theorem bug_packed_without_claim_guard_cross_heap :
       (s.segs 0).heap = some 2 ∧
       s.pc 1 = .drainLoop 1 [0] := by
   have r0 : Reachable tinyCfg .noClaimGuard State.init := .init
-  have r1 := Reachable.step r0 (Step.createHeap 1 1 _ (by decide) rfl rfl rfl)
-  have r2 := Reachable.step r1 (Step.createHeap 3 2 _ (by decide) rfl rfl rfl)
-  have r3 := Reachable.step r2 (Step.allocFreshSegment 1 1 0 _ (by decide) rfl rfl rfl)
-  have r4 := Reachable.step r3 (Step.allocPage 1 1 0 0 _ (by decide) rfl rfl rfl rfl)
-  have r5 := Reachable.step r4 (Step.extendFree 1 1 0 1 _ (by decide) rfl rfl rfl rfl rfl rfl (by decide) (by decide))
-  have r6 := Reachable.step r5 (Step.allocFast 1 1 0 0 [] _ (by decide) rfl rfl rfl rfl rfl rfl)
-  have r7 := Reachable.step r6 (Step.markFullWin 1 1 0 _ (by decide) rfl rfl rfl rfl rfl rfl rfl rfl)
+  have r1 := Reachable.step r0 (Step.createHeap 1 1 _ (by decide) rfl rfl)
+  have r2 := Reachable.step r1 (Step.createHeap 3 2 _ (by decide) rfl rfl)
+  have r3 := Reachable.step r2 (Step.allocFreshSegment 1 1 0 _ (by decide) rfl ⟨by decide, rfl, rfl⟩ rfl)
+  have r4 := Reachable.step r3 (Step.allocPage 1 1 0 0 _ (by decide) rfl ⟨by decide, rfl, rfl⟩ rfl rfl)
+  have r5 := Reachable.step r4 (Step.extendFree 1 1 0 1 _ (by decide) rfl ⟨by decide, rfl, rfl⟩ rfl rfl rfl rfl (by decide) (by decide))
+  have r6 := Reachable.step r5 (Step.allocFast 1 1 0 0 [] _ (by decide) rfl ⟨by decide, rfl, rfl⟩ rfl rfl rfl rfl)
+  have r7 := Reachable.step r6 (Step.markFullWin 1 1 0 _ (by decide) rfl ⟨by decide, rfl, rfl⟩ rfl rfl rfl rfl rfl rfl)
   have r8 := Reachable.step r7 (Step.frStart 2 0 0 1 _ (by decide) rfl rfl (by decide) rfl (by decide))
   have r9 := Reachable.step r8 (Step.frCasClaim 2 0 0 1 _ rfl rfl rfl)
   have r10 := Reachable.step r9 (Step.frReadHeap 2 0 1 1 _ rfl rfl)
-  have r11 := Reachable.step r10 (Step.reclaimPage 1 1 0 _ (by decide) rfl rfl rfl rfl rfl (by intro h; cases h))
-  have r12 := Reachable.step r11 (Step.poolEmptySegment 1 1 0 _ (by decide) rfl rfl rfl (fun p hp => by subst hp; rfl))
-  have r13 := Reachable.step r12 (Step.takeSegmentFromPool 3 2 0 _ (by decide) rfl rfl (by decide))
-  have r14 := Reachable.step r13 (Step.allocPage 3 2 0 0 _ (by decide) rfl rfl rfl rfl)
+  have r11 := Reachable.step r10 (Step.reclaimPage 1 1 0 _ (by decide) rfl ⟨by decide, rfl, rfl⟩ rfl rfl rfl (by intro h; cases h))
+  have r12 := Reachable.step r11 (Step.poolEmptySegment 1 1 0 _ (by decide) rfl ⟨by decide, rfl, rfl⟩ rfl (fun p hp => by subst hp; rfl))
+  have r13 := Reachable.step r12 (Step.takeSegmentFromPool 3 2 0 _ (by decide) rfl ⟨by decide, rfl, rfl⟩ (by decide))
+  have r14 := Reachable.step r13 (Step.allocPage 3 2 0 0 _ (by decide) rfl ⟨by decide, rfl, rfl⟩ rfl rfl)
   have r15 := Reachable.step r14 (Step.frPushRemote 2 0 1 1 _ rfl)
-  have r16 := Reachable.step r15 (Step.drainStart 1 1 _ (by decide) rfl rfl)
+  have r16 := Reachable.step r15 (Step.drainStart 1 1 _ (by decide) rfl ⟨by decide, rfl, rfl⟩)
   exact ⟨_, r16, rfl, rfl, rfl⟩
 
 end PositiveControls
@@ -1656,10 +1697,6 @@ end PositiveControls
 section InductiveInvariant
 
 structure HeapInv (s : State) : Prop where
-  threadHeap_props : ∀ t h, s.threadHeap t = some h →
-    t ≠ 0 ∧ (s.heaps h).allocated = true ∧ (s.heaps h).tid = t
-  tid_threadHeap : ∀ h, (s.heaps h).allocated = true → (s.heaps h).tid ≠ 0 →
-    s.threadHeap (s.heaps h).tid = some h
   unalloc_empty : ∀ h, (s.heaps h).allocated = false →
     (s.heaps h).tid = 0 ∧ (s.heaps h).segments = [] ∧ (s.heaps h).remotePages = []
   abandoned_nodup : s.abandonedHeaps.Nodup
@@ -1731,9 +1768,9 @@ structure ClaimInv (cfg : Config) (s : State) : Prop where
 
 def pcOwnerProp (cfg : Config) (s : State) (t : ThreadId) : Prop :=
   match s.pc t with
-  | .drainLoop h _ => s.threadHeap t = some h
+  | .drainLoop h _ => s.owns t h
   | .unfullWait h p =>
-    s.threadHeap t = some h ∧ (s.segs (cfg.segOf p)).heap = some h ∧
+    s.owns t h ∧ (s.segs (cfg.segOf p)).heap = some h ∧
     (s.pages p).assigned = true ∧ (s.pages p).inFull = true
   | _ => True
 
@@ -1756,16 +1793,14 @@ structure Inv (cfg : Config) (s : State) : Prop where
 
 /-! ### Key Derived Lemmas -/
 
-private theorem owner_unique {cfg : Config} {s : State} (I : Inv cfg s)
-    {t1 t2 h} (h1 : s.threadHeap t1 = some h) (h2 : s.threadHeap t2 = some h) : t1 = t2 := by
-  have ⟨_, _, htid1⟩ := I.heap.threadHeap_props t1 h h1
-  have ⟨_, _, htid2⟩ := I.heap.threadHeap_props t2 h h2
-  rw [← htid1, htid2]
+private theorem owner_unique {s : State}
+    {t1 t2 h} (h1 : s.owns t1 h) (h2 : s.owns t2 h) : t1 = t2 := by
+  rw [← h1.2.2, h2.2.2]
 
-private theorem heap_owner_not_idle_contra {cfg : Config} {s : State} (I : Inv cfg s)
-    {t1 t2 h} (hown1 : s.threadHeap t1 = some h) (hidle1 : s.pc t1 = .idle)
-    (hown2 : s.threadHeap t2 = some h) (hne : s.pc t2 ≠ .idle) : False := by
-  have heq := owner_unique I hown1 hown2
+private theorem heap_owner_not_idle_contra {s : State}
+    {t1 t2 h} (hown1 : s.owns t1 h) (hidle1 : s.pc t1 = .idle)
+    (hown2 : s.owns t2 h) (hne : s.pc t2 ≠ .idle) : False := by
+  have heq := owner_unique hown1 hown2
   rw [← heq] at hne; exact hne hidle1
 
 private theorem page_assigned_has_heap {cfg : Config} {s : State} (I : Inv cfg s)
@@ -1866,9 +1901,7 @@ private theorem page_unassigned_quiescent {cfg : Config} {s : State} (I : Inv cf
 
 theorem inv_init (cfg : Config) : Inv cfg State.init where
   heap :=
-    { threadHeap_props := fun _ _ h => by cases h
-      tid_threadHeap := fun _ h => by cases h
-      unalloc_empty := fun _ _ => ⟨rfl, rfl, rfl⟩
+    { unalloc_empty := fun _ _ => ⟨rfl, rfl, rfl⟩
       abandoned_nodup := List.nodup_nil
       mem_abandoned_iff := fun _ => by simp [State.init, HeapState.init] }
   seg :=
@@ -1904,11 +1937,22 @@ theorem inv_init (cfg : Config) : Inv cfg State.init where
 
 /-! ### Transport & Factoring Helpers -/
 
+/-- A step at one heap leaves it as it is whose another one is. -/
+private theorem owns_other {s s' : State} {t h h' v} (o : s.owns t h') (hne : h' ≠ h)
+    (hh : s'.heaps = upd s.heaps h v) : s'.owns t h' := by
+  simpa only [State.owns, hh, upd_other _ _ _ _ hne] using o
+
+/-- And a step at the heap's lists alone leaves it as it is whose it is. -/
+private theorem owns_lists {s s' : State} {t h h'} {v : HeapState} (o : s.owns t h')
+    (hh : s'.heaps = upd s.heaps h v) (ha : v.allocated = (s.heaps h).allocated)
+    (ht : v.tid = (s.heaps h).tid) : s'.owns t h' := by
+  by_cases e : h' = h
+  · subst e; simpa only [State.owns, hh, upd_same, ha, ht] using o
+  · exact owns_other o e hh
+
 private theorem heapInv_copy {s s' : State} (H : HeapInv s)
-    (hh : s'.heaps = s.heaps) (hth : s'.threadHeap = s.threadHeap)
+    (hh : s'.heaps = s.heaps)
     (hab : s'.abandonedHeaps = s.abandonedHeaps) : HeapInv s' where
-  threadHeap_props := by rw [hh, hth]; exact H.threadHeap_props
-  tid_threadHeap := by rw [hh, hth]; exact H.tid_threadHeap
   unalloc_empty := by rw [hh]; exact H.unalloc_empty
   abandoned_nodup := by rw [hab]; exact H.abandoned_nodup
   mem_abandoned_iff := by rw [hh, hab]; exact H.mem_abandoned_iff
@@ -1943,7 +1987,7 @@ private theorem segInv_copy {cfg : Config} {s s' : State} (S : SegInv cfg s)
     `sweepUnfullClaimed`). -/
 private theorem inv_of_idle_owner_page_update {cfg : Config} {s : State} (I : Inv cfg s)
     {t : ThreadId} {h : HeapId} {p : PageId} {pg' : PageState}
-    (hidle : s.pc t = .idle) (hown : s.threadHeap t = some h)
+    (hidle : s.pc t = .idle) (hown : s.owns t h)
     (hseg : (s.segs (cfg.segOf p)).heap = some h)
     (hass' : pg'.assigned = true)
     (hclaim_eq : pg'.tfClaimed = (s.pages p).tfClaimed)
@@ -1959,9 +2003,9 @@ private theorem inv_of_idle_owner_page_update {cfg : Config} {s : State} (I : In
     have hop := I.pc.owner_pc t'; simp only [pcOwnerProp, hp'] at hop
     have heq : h' = h := by rw [hseg] at hop; cases hop.2.1; rfl
     subst heq
-    exact heap_owner_not_idle_contra I hown hidle hop.1 (by rw [hp']; intro x; cases x)
+    exact heap_owner_not_idle_contra hown hidle hop.1 (by rw [hp']; intro x; cases x)
   refine
-    { heap := heapInv_copy I.heap rfl rfl rfl
+    { heap := heapInv_copy I.heap rfl rfl
       seg :=
         { pool_nodup := I.seg.pool_nodup, mem_pool_iff := I.seg.mem_pool_iff
           unmapped_zero := I.seg.unmapped_zero
@@ -2038,7 +2082,7 @@ private theorem inv_of_idle_owner_page_update {cfg : Config} {s : State} (I : In
             | _ => trivial } }
 
 private theorem inv_of_purge_unassigned {cfg : Config} {s s' : State} (I : Inv cfg s)
-    (hh : s'.heaps = s.heaps) (hs : s'.segs = s.segs) (hth : s'.threadHeap = s.threadHeap)
+    (hh : s'.heaps = s.heaps) (hs : s'.segs = s.segs)
     (hpc : s'.pc = s.pc) (hab : s'.abandonedHeaps = s.abandonedHeaps)
     (hpl : s'.segmentPool = s.segmentPool) (hr : s'.registry = s.registry)
     (hpages : ∀ q, s'.pages q = s.pages q ∨
@@ -2061,7 +2105,7 @@ private theorem inv_of_purge_unassigned {cfg : Config} {s s' : State} (I : Inv c
     · rw [h1]
     · rw [h2]
   refine
-    { heap := heapInv_copy I.heap hh hth hab
+    { heap := heapInv_copy I.heap hh hab
       seg :=
         { pool_nodup := by rw [hpl]; exact I.seg.pool_nodup
           mem_pool_iff := by rw [hs, hpl]; exact I.seg.mem_pool_iff
@@ -2109,14 +2153,14 @@ private theorem inv_of_purge_unassigned {cfg : Config} {s s' : State} (I : Inv c
           owner_pc := fun t => by
             have hop := I.pc.owner_pc t; unfold pcOwnerProp at hop ⊢; rw [hpc]
             cases hp' : s.pc t with
-            | unfullWait h q => simp only [hp'] at hop ⊢; rw [hth, hs, hass_eq, hif_eq]; exact hop
-            | drainLoop h td => simp only [hp'] at hop ⊢; rw [hth]; exact hop
+            | unfullWait h q => simp only [hp', State.owns] at hop ⊢; rw [hh, hs, hass_eq, hif_eq]; exact hop
+            | drainLoop h td => simp only [hp', State.owns] at hop ⊢; rw [hh]; exact hop
             | _ => trivial } }
 
 /-! ### Preservation Lemmas: Group 1 (Heap & Segment Lifecycle + Purge) -/
 
 private theorem inv_createHeap {cfg : Config} {s : State} (I : Inv cfg s)
-    {t h} (ht : t ≠ 0) (hidle : s.pc t = .idle) (hnone : s.threadHeap t = none)
+    {t h} (ht : t ≠ 0) (hidle : s.pc t = .idle)
     (hunalloc : (s.heaps h).allocated = false) :
     Inv cfg (stCreateHeap t h s) := by
   have ⟨_, hsegs_nil, hrem_nil⟩ := I.heap.unalloc_empty h hunalloc
@@ -2126,22 +2170,7 @@ private theorem inv_createHeap {cfg : Config} {s : State} (I : Inv cfg s)
     have := (I.seg.owned_props seg h hsh).2.2.1; rw [hunalloc] at this; cases this
   refine
     { heap :=
-        { threadHeap_props := fun t' h' hth => by
-            by_cases htt : t' = t
-            · subst htt; simp only [stCreateHeap, upd_same, Option.some.injEq] at hth
-              subst hth; simp [stCreateHeap, upd_same, ht]
-            · simp only [stCreateHeap, upd_other _ _ _ _ htt] at hth
-              have ⟨h1, h2, h3⟩ := I.heap.threadHeap_props t' h' hth
-              have hne : h' ≠ h := fun heq => by rw [heq, hunalloc] at h2; cases h2
-              simp [stCreateHeap, upd_other _ _ _ _ hne, h1, h2, h3]
-          tid_threadHeap := fun h' ha' htid' => by
-            by_cases hhh : h' = h
-            · rw [hhh]; simp [stCreateHeap, upd_same]
-            · simp only [stCreateHeap, upd_other _ _ _ _ hhh] at ha' htid' ⊢
-              have hth := I.heap.tid_threadHeap h' ha' htid'
-              have hne : (s.heaps h').tid ≠ t := fun heq => by rw [heq, hnone] at hth; cases hth
-              simp [upd_other _ _ _ _ hne, hth]
-          unalloc_empty := fun h' hua' => by
+        { unalloc_empty := fun h' hua' => by
             by_cases hhh : h' = h
             · rw [hhh] at hua'; simp [stCreateHeap, upd_same] at hua'
             · simp only [stCreateHeap, upd_other _ _ _ _ hhh] at hua' ⊢; exact I.heap.unalloc_empty h' hua'
@@ -2205,41 +2234,29 @@ private theorem inv_createHeap {cfg : Config} {s : State} (I : Inv cfg s)
             by_cases htt : t' = t
             · rw [htt]; unfold pcOwnerProp; simp [stCreateHeap, hidle]
             · have hop := I.pc.owner_pc t'; unfold pcOwnerProp at hop ⊢
-              simp only [stCreateHeap]
+              have hnew : ∀ {h'}, s.owns t' h' → (stCreateHeap t h s).owns t' h' := fun o =>
+                owns_other o (fun heq => by have ha := o.2.1; rw [heq, hunalloc] at ha; cases ha) rfl
+              simp only [stCreateHeap] at hnew ⊢
               cases hp' : s.pc t' with
-              | unfullWait h' q => simp only [hp', upd_other _ _ _ _ htt] at hop ⊢; exact hop
-              | drainLoop h' td => simp only [hp', upd_other _ _ _ _ htt] at hop ⊢; exact hop
+              | unfullWait h' q => simp only [hp'] at hop ⊢; exact ⟨hnew hop.1, hop.2⟩
+              | drainLoop h' td => simp only [hp'] at hop ⊢; exact hnew hop
               | _ => trivial } }
 
 private theorem inv_abandonHeap {cfg : Config} {s : State} (I : Inv cfg s)
-    {t h} (ht : t ≠ 0) (hidle : s.pc t = .idle) (hown : s.threadHeap t = some h) :
-    Inv cfg (stAbandonHeap t h s) := by
-  have ⟨_, halloc, htid⟩ := I.heap.threadHeap_props t h hown
+    {t h} (ht : t ≠ 0) (hidle : s.pc t = .idle) (hown : s.owns t h) :
+    Inv cfg (stAbandonHeap h s) := by
+  have ⟨_, halloc, htid⟩ := hown
   have hnot_ab : h ∉ s.abandonedHeaps := fun hm => by
     have := ((I.heap.mem_abandoned_iff h).mp hm).2; rw [htid] at this; exact ht this
-  have hseg_heap : ∀ seg, ((stAbandonHeap t h s).segs seg).heap = (s.segs seg).heap := fun seg => by
+  have hseg_heap : ∀ seg, ((stAbandonHeap h s).segs seg).heap = (s.segs seg).heap := fun seg => by
     unfold stAbandonHeap; dsimp only; split <;> rfl
-  have hseg_mapped : ∀ seg, ((stAbandonHeap t h s).segs seg).mapped = (s.segs seg).mapped := fun seg => by
+  have hseg_mapped : ∀ seg, ((stAbandonHeap h s).segs seg).mapped = (s.segs seg).mapped := fun seg => by
     unfold stAbandonHeap; dsimp only; split <;> rfl
-  have hseg_reg : ∀ seg, ((stAbandonHeap t h s).segs seg).registered = (s.segs seg).registered := fun seg => by
+  have hseg_reg : ∀ seg, ((stAbandonHeap h s).segs seg).registered = (s.segs seg).registered := fun seg => by
     unfold stAbandonHeap; dsimp only; split <;> rfl
   refine
     { heap :=
-        { threadHeap_props := fun t' h' hth => by
-            by_cases htt : t' = t
-            · rw [htt] at hth; simp [stAbandonHeap, upd_same] at hth
-            · simp only [stAbandonHeap, upd_other _ _ _ _ htt] at hth
-              have ⟨h1, h2, h3⟩ := I.heap.threadHeap_props t' h' hth
-              have hne : h' ≠ h := fun heq => htt (owner_unique I (heq ▸ hth) hown)
-              simp only [stAbandonHeap, upd_other _ _ _ _ hne]; exact ⟨h1, h2, h3⟩
-          tid_threadHeap := fun h' ha' htid' => by
-            by_cases hhh : h' = h
-            · rw [hhh] at htid'; simp [stAbandonHeap, upd_same] at htid'
-            · simp only [stAbandonHeap, upd_other _ _ _ _ hhh] at ha' htid' ⊢
-              have hth := I.heap.tid_threadHeap h' ha' htid'
-              have hne : (s.heaps h').tid ≠ t := fun heq => hhh (by rw [heq, hown] at hth; cases hth; rfl)
-              simp only [upd_other _ _ _ _ hne]; exact hth
-          unalloc_empty := fun h' hua' => by
+        { unalloc_empty := fun h' hua' => by
             by_cases hhh : h' = h
             · rw [hhh] at hua'; simp [stAbandonHeap, upd_same, halloc] at hua'
             · simp only [stAbandonHeap, upd_other _ _ _ _ hhh] at hua' ⊢; exact I.heap.unalloc_empty h' hua'
@@ -2330,23 +2347,25 @@ private theorem inv_abandonHeap {cfg : Config} {s : State} (I : Inv cfg s)
             have hop := I.pc.owner_pc t'; unfold pcOwnerProp at hop ⊢
             by_cases htt : t' = t
             · rw [htt]; simp [stAbandonHeap, hidle]
-            · change match s.pc t' with
-                | .drainLoop h' _ => (stAbandonHeap t h s).threadHeap t' = some h'
+            · have hnot : ∀ {h'}, s.owns t' h' → (stAbandonHeap h s).owns t' h' := fun o =>
+                owns_other o (fun heq => htt (owner_unique (heq ▸ o) hown)) rfl
+              change match s.pc t' with
+                | .drainLoop h' _ => (stAbandonHeap h s).owns t' h'
                 | .unfullWait h' p =>
-                  (stAbandonHeap t h s).threadHeap t' = some h' ∧
-                  ((stAbandonHeap t h s).segs (cfg.segOf p)).heap = some h' ∧
+                  (stAbandonHeap h s).owns t' h' ∧
+                  ((stAbandonHeap h s).segs (cfg.segOf p)).heap = some h' ∧
                   (s.pages p).assigned = true ∧ (s.pages p).inFull = true
                 | _ => True
               cases hp' : s.pc t' with
               | unfullWait h' q =>
                 simp only [hp'] at hop ⊢
-                rw [hseg_heap]; simp only [stAbandonHeap, upd_other _ _ _ _ htt]; exact hop
+                rw [hseg_heap]; exact ⟨hnot hop.1, hop.2⟩
               | drainLoop h' td =>
-                simp only [hp'] at hop ⊢; simp only [stAbandonHeap, upd_other _ _ _ _ htt]; exact hop
+                simp only [hp'] at hop ⊢; exact hnot hop
               | _ => trivial } }
 
 private theorem inv_adoptHeap {cfg : Config} {s : State} (I : Inv cfg s)
-    {t h} (ht : t ≠ 0) (hidle : s.pc t = .idle) (hnone : s.threadHeap t = none)
+    {t h} (ht : t ≠ 0) (hidle : s.pc t = .idle)
     (hab : h ∈ s.abandonedHeaps) :
     Inv cfg (stAdoptHeap t h s) := by
   have ⟨halloc, htid0⟩ := (I.heap.mem_abandoned_iff h).mp hab
@@ -2358,22 +2377,7 @@ private theorem inv_adoptHeap {cfg : Config} {s : State} (I : Inv cfg s)
     unfold stAdoptHeap; dsimp only; split <;> rfl
   refine
     { heap :=
-        { threadHeap_props := fun t' h' hth => by
-            by_cases htt : t' = t
-            · subst htt; simp only [stAdoptHeap, upd_same, Option.some.injEq] at hth
-              subst hth; simp [stAdoptHeap, upd_same, ht, halloc]
-            · simp only [stAdoptHeap, upd_other _ _ _ _ htt] at hth
-              have ⟨h1, h2, h3⟩ := I.heap.threadHeap_props t' h' hth
-              have hne : h' ≠ h := fun heq => by rw [heq, htid0] at h3; exact h1 h3.symm
-              simp only [stAdoptHeap, upd_other _ _ _ _ hne]; exact ⟨h1, h2, h3⟩
-          tid_threadHeap := fun h' ha' htid' => by
-            by_cases hhh : h' = h
-            · rw [hhh]; simp [stAdoptHeap, upd_same]
-            · simp only [stAdoptHeap, upd_other _ _ _ _ hhh] at ha' htid' ⊢
-              have hth := I.heap.tid_threadHeap h' ha' htid'
-              have hne : (s.heaps h').tid ≠ t := fun heq => by rw [heq, hnone] at hth; cases hth
-              simp only [upd_other _ _ _ _ hne]; exact hth
-          unalloc_empty := fun h' hua' => by
+        { unalloc_empty := fun h' hua' => by
             by_cases hhh : h' = h
             · rw [hhh] at hua'; simp [stAdoptHeap, upd_same, halloc] at hua'
             · simp only [stAdoptHeap, upd_other _ _ _ _ hhh] at hua' ⊢; exact I.heap.unalloc_empty h' hua'
@@ -2466,24 +2470,26 @@ private theorem inv_adoptHeap {cfg : Config} {s : State} (I : Inv cfg s)
             by_cases htt : t' = t
             · rw [htt]; unfold pcOwnerProp; simp [stAdoptHeap, hidle]
             · have hop := I.pc.owner_pc t'; unfold pcOwnerProp at hop ⊢
+              have hnot : ∀ {h'}, s.owns t' h' → (stAdoptHeap t h s).owns t' h' := fun o =>
+                owns_other o (fun heq => by have hi := o.2.2; rw [heq, htid0] at hi; exact o.1 hi.symm) rfl
               change match s.pc t' with
-                | .drainLoop h' _ => (stAdoptHeap t h s).threadHeap t' = some h'
+                | .drainLoop h' _ => (stAdoptHeap t h s).owns t' h'
                 | .unfullWait h' p =>
-                  (stAdoptHeap t h s).threadHeap t' = some h' ∧
+                  (stAdoptHeap t h s).owns t' h' ∧
                   ((stAdoptHeap t h s).segs (cfg.segOf p)).heap = some h' ∧
                   (s.pages p).assigned = true ∧ (s.pages p).inFull = true
                 | _ => True
               cases hp' : s.pc t' with
               | unfullWait h' q =>
-                simp only [hp'] at hop ⊢; rw [hseg_heap]; simp only [stAdoptHeap, upd_other _ _ _ _ htt]; exact hop
+                simp only [hp'] at hop ⊢; rw [hseg_heap]; exact ⟨hnot hop.1, hop.2⟩
               | drainLoop h' td =>
-                simp only [hp'] at hop ⊢; simp only [stAdoptHeap, upd_other _ _ _ _ htt]; exact hop
+                simp only [hp'] at hop ⊢; exact hnot hop
               | _ => trivial } }
 
 private theorem inv_allocFreshSegment {cfg : Config} {s : State} (I : Inv cfg s)
-    {t h seg} (hown : s.threadHeap t = some h) (hunmapped : (s.segs seg).mapped = false) :
+    {t h seg} (hown : s.owns t h) (hunmapped : (s.segs seg).mapped = false) :
     Inv cfg (stAllocFreshSegment t h seg s) := by
-  have ⟨_, halloc, htid⟩ := I.heap.threadHeap_props t h hown
+  have ⟨_, halloc, htid⟩ := hown
   have ⟨hunreg, _, hnone⟩ := I.seg.unmapped_zero seg hunmapped
   have hnot_pool : seg ∉ s.segmentPool := fun hm => by
     have := ((I.seg.mem_pool_iff seg).mp hm).1; rw [hunmapped] at this; cases this
@@ -2495,18 +2501,7 @@ private theorem inv_allocFreshSegment {cfg : Config} {s : State} (I : Inv cfg s)
     (I.seg.unowned_empty seg hnone).2
   refine
     { heap :=
-        { threadHeap_props := fun t' h' hth => by
-            have ⟨h1, h2, h3⟩ := I.heap.threadHeap_props t' h' hth
-            by_cases hhh : h' = h
-            · rw [hhh] at h2 h3 ⊢; simp only [stAllocFreshSegment, upd_same]; exact ⟨h1, h2, h3⟩
-            · simp only [stAllocFreshSegment, upd_other _ _ _ _ hhh]; exact ⟨h1, h2, h3⟩
-          tid_threadHeap := fun h' ha' htid' => by
-            by_cases hhh : h' = h
-            · rw [hhh] at ha' htid' ⊢; simp only [stAllocFreshSegment, upd_same] at ha' htid' ⊢
-              exact I.heap.tid_threadHeap h ha' htid'
-            · simp only [stAllocFreshSegment, upd_other _ _ _ _ hhh] at ha' htid' ⊢
-              exact I.heap.tid_threadHeap h' ha' htid'
-          unalloc_empty := fun h' hua' => by
+        { unalloc_empty := fun h' hua' => by
             by_cases hhh : h' = h
             · rw [hhh] at hua'; simp [stAllocFreshSegment, upd_same, halloc] at hua'
             · simp only [stAllocFreshSegment, upd_other _ _ _ _ hhh] at hua' ⊢; exact I.heap.unalloc_empty h' hua'
@@ -2616,14 +2611,14 @@ private theorem inv_allocFreshSegment {cfg : Config} {s : State} (I : Inv cfg s)
             | unfullWait h' q =>
               simp only [hp'] at hop ⊢
               have hne : cfg.segOf q ≠ seg := fun heq => by rw [hall_unass q heq] at hop; cases hop.2.2.1
-              simp only [upd_other _ _ _ _ hne]; exact hop
-            | drainLoop h' td => simp only [hp'] at hop ⊢; exact hop
+              simp only [upd_other _ _ _ _ hne]; exact ⟨owns_lists hop.1 rfl rfl rfl, hop.2⟩
+            | drainLoop h' td => simp only [hp'] at hop ⊢; exact owns_lists hop rfl rfl rfl
             | _ => trivial } }
 
 private theorem inv_takeSegmentFromPool {cfg : Config} {s : State} (I : Inv cfg s)
-    {t h seg} (hown : s.threadHeap t = some h) (hpool : seg ∈ s.segmentPool) :
+    {t h seg} (hown : s.owns t h) (hpool : seg ∈ s.segmentPool) :
     Inv cfg (stTakeSegmentFromPool t h seg s) := by
-  have ⟨_, halloc, htid⟩ := I.heap.threadHeap_props t h hown
+  have ⟨_, halloc, htid⟩ := hown
   have ⟨hmapped, hnone⟩ := (I.seg.mem_pool_iff seg).mp hpool
   have hreg : (s.segs seg).registered = true := by rw [I.seg.registered_iff_mapped seg, hmapped]
   have hnot_hsegs : seg ∉ (s.heaps h).segments := fun hm => by
@@ -2632,18 +2627,7 @@ private theorem inv_takeSegmentFromPool {cfg : Config} {s : State} (I : Inv cfg 
     (I.seg.unowned_empty seg hnone).2
   refine
     { heap :=
-        { threadHeap_props := fun t' h' hth => by
-            have ⟨h1, h2, h3⟩ := I.heap.threadHeap_props t' h' hth
-            by_cases hhh : h' = h
-            · rw [hhh] at h2 h3 ⊢; simp only [stTakeSegmentFromPool, upd_same]; exact ⟨h1, h2, h3⟩
-            · simp only [stTakeSegmentFromPool, upd_other _ _ _ _ hhh]; exact ⟨h1, h2, h3⟩
-          tid_threadHeap := fun h' ha' htid' => by
-            by_cases hhh : h' = h
-            · rw [hhh] at ha' htid' ⊢; simp only [stTakeSegmentFromPool, upd_same] at ha' htid' ⊢
-              exact I.heap.tid_threadHeap h ha' htid'
-            · simp only [stTakeSegmentFromPool, upd_other _ _ _ _ hhh] at ha' htid' ⊢
-              exact I.heap.tid_threadHeap h' ha' htid'
-          unalloc_empty := fun h' hua' => by
+        { unalloc_empty := fun h' hua' => by
             by_cases hhh : h' = h
             · rw [hhh] at hua'; simp [stTakeSegmentFromPool, upd_same, halloc] at hua'
             · simp only [stTakeSegmentFromPool, upd_other _ _ _ _ hhh] at hua' ⊢; exact I.heap.unalloc_empty h' hua'
@@ -2753,8 +2737,8 @@ private theorem inv_takeSegmentFromPool {cfg : Config} {s : State} (I : Inv cfg 
             | unfullWait h' q =>
               simp only [hp'] at hop ⊢
               have hne : cfg.segOf q ≠ seg := fun heq => by rw [hall_unass q heq] at hop; cases hop.2.2.1
-              simp only [upd_other _ _ _ _ hne]; exact hop
-            | drainLoop h' td => simp only [hp'] at hop ⊢; exact hop
+              simp only [upd_other _ _ _ _ hne]; exact ⟨owns_lists hop.1 rfl rfl rfl, hop.2⟩
+            | drainLoop h' td => simp only [hp'] at hop ⊢; exact owns_lists hop rfl rfl rfl
             | _ => trivial } }
 
 private theorem inv_poolEmptySegment {cfg : Config} {s : State} (I : Inv cfg s)
@@ -2766,18 +2750,7 @@ private theorem inv_poolEmptySegment {cfg : Config} {s : State} (I : Inv cfg s)
     have := ((I.seg.mem_pool_iff seg).mp hm).2; rw [hseg] at this; cases this
   refine
     { heap :=
-        { threadHeap_props := fun t' h' hth => by
-            have ⟨h1, h2, h3⟩ := I.heap.threadHeap_props t' h' hth
-            by_cases hhh : h' = h
-            · rw [hhh] at h2 h3 ⊢; simp only [stPoolEmptySegment, upd_same]; exact ⟨h1, h2, h3⟩
-            · simp only [stPoolEmptySegment, upd_other _ _ _ _ hhh]; exact ⟨h1, h2, h3⟩
-          tid_threadHeap := fun h' ha' htid' => by
-            by_cases hhh : h' = h
-            · rw [hhh] at ha' htid' ⊢; simp only [stPoolEmptySegment, upd_same] at ha' htid' ⊢
-              exact I.heap.tid_threadHeap h ha' htid'
-            · simp only [stPoolEmptySegment, upd_other _ _ _ _ hhh] at ha' htid' ⊢
-              exact I.heap.tid_threadHeap h' ha' htid'
-          unalloc_empty := fun h' hua' => by
+        { unalloc_empty := fun h' hua' => by
             by_cases hhh : h' = h
             · rw [hhh] at hua'; simp [stPoolEmptySegment, upd_same, halloc] at hua'
             · simp only [stPoolEmptySegment, upd_other _ _ _ _ hhh] at hua' ⊢; exact I.heap.unalloc_empty h' hua'
@@ -2886,14 +2859,14 @@ private theorem inv_poolEmptySegment {cfg : Config} {s : State} (I : Inv cfg s)
             | unfullWait h' q =>
               simp only [hp'] at hop ⊢
               have hne : cfg.segOf q ≠ seg := fun heq => by rw [hempty q heq] at hop; cases hop.2.2.1
-              simp only [upd_other _ _ _ _ hne]; exact hop
-            | drainLoop h' td => simp only [hp'] at hop ⊢; exact hop
+              simp only [upd_other _ _ _ _ hne]; exact ⟨owns_lists hop.1 rfl rfl rfl, hop.2⟩
+            | drainLoop h' td => simp only [hp'] at hop ⊢; exact owns_lists hop rfl rfl rfl
             | _ => trivial } }
 
 private theorem inv_purgePage {cfg : Config} {s : State} (I : Inv cfg s)
     {p} (hunassigned : (s.pages p).assigned = false) :
     Inv cfg (stPurgePage p s) :=
-  inv_of_purge_unassigned I rfl rfl rfl rfl rfl rfl rfl (fun q => by
+  inv_of_purge_unassigned I rfl rfl rfl rfl rfl rfl (fun q => by
     by_cases hqp : q = p
     · rw [hqp]; right; exact ⟨hunassigned, by simp [stPurgePage, upd_same]⟩
     · left; simp [stPurgePage, upd_other _ _ _ _ hqp])
@@ -2902,7 +2875,7 @@ private theorem inv_purgePooledSegment {cfg : Config} {s : State} (I : Inv cfg s
     {seg} (hpool : seg ∈ s.segmentPool) :
     Inv cfg (stPurgePooledSegment cfg seg s) := by
   have ⟨_, hnone⟩ := (I.seg.mem_pool_iff seg).mp hpool
-  exact inv_of_purge_unassigned I rfl rfl rfl rfl rfl rfl rfl (fun q => by
+  exact inv_of_purge_unassigned I rfl rfl rfl rfl rfl rfl (fun q => by
     by_cases hqs : cfg.segOf q = seg
     · right; exact ⟨(I.seg.unowned_empty seg hnone).2 q hqs, by simp [stPurgePooledSegment, hqs]⟩
     · left; simp [stPurgePooledSegment, hqs])
@@ -2910,7 +2883,7 @@ private theorem inv_purgePooledSegment {cfg : Config} {s : State} (I : Inv cfg s
 /-! ### Preservation Lemmas: Group 2 (All 8 Idle-Owner Single-Page Ops via `inv_of_idle_owner_page_update`) -/
 
 private theorem inv_allocPage {cfg : Config} {s : State} (I : Inv cfg s)
-    {t h p bin} (hidle : s.pc t = .idle) (hown : s.threadHeap t = some h)
+    {t h p bin} (hidle : s.pc t = .idle) (hown : s.owns t h)
     (hseg : (s.segs (cfg.segOf p)).heap = some h) (hunassigned : (s.pages p).assigned = false) :
     Inv cfg (stAllocPage cfg p bin s) := by
   have hu := I.page.unassigned_zero p hunassigned
@@ -2920,7 +2893,7 @@ private theorem inv_allocPage {cfg : Config} {s : State} (I : Inv cfg s)
       fun b => by simp [PageState.carved], rfl, rfl⟩
 
 private theorem inv_extendFree {cfg : Config} {s : State} (I : Inv cfg s)
-    {t h p k} (hidle : s.pc t = .idle) (hown : s.threadHeap t = some h)
+    {t h p k} (hidle : s.pc t = .idle) (hown : s.owns t h)
     (hseg : (s.segs (cfg.segOf p)).heap = some h) (hass : (s.pages p).assigned = true)
     (hfree : (s.pages p).free = []) (hkle : (s.pages p).bump + k ≤ (s.pages p).cap) :
     Inv cfg (stExtendFree p k s) := by
@@ -2956,7 +2929,7 @@ private theorem inv_extendFree {cfg : Config} {s : State} (I : Inv cfg s)
     rw [List.length_range']; have := hp.2.2.2.2.2.2.2.2; rw [hfree, List.length_nil] at this; omega
 
 private theorem inv_allocFast {cfg : Config} {s : State} (I : Inv cfg s)
-    {t h p b bs} (hidle : s.pc t = .idle) (hown : s.threadHeap t = some h)
+    {t h p b bs} (hidle : s.pc t = .idle) (hown : s.owns t h)
     (hseg : (s.segs (cfg.segOf p)).heap = some h) (hass : (s.pages p).assigned = true)
     (hfree : (s.pages p).free = b :: bs) :
     Inv cfg (stAllocFast p b bs s) := by
@@ -2973,7 +2946,7 @@ private theorem inv_allocFast {cfg : Config} {s : State} (I : Inv cfg s)
     have := hp.2.2.2.2.2.2.2.2; rw [hfree, List.length_cons] at this; omega
 
 private theorem inv_takeRemote {cfg : Config} {s : State} (I : Inv cfg s)
-    {t h p} (hidle : s.pc t = .idle) (hown : s.threadHeap t = some h)
+    {t h p} (hidle : s.pc t = .idle) (hown : s.owns t h)
     (hseg : (s.segs (cfg.segOf p)).heap = some h) (hass : (s.pages p).assigned = true)
     (hfree : (s.pages p).free = []) :
     Inv cfg (stTakeRemote p s) := by
@@ -2990,7 +2963,7 @@ private theorem inv_takeRemote {cfg : Config} {s : State} (I : Inv cfg s)
     have hb := hp.2.2.2.2.2.2.2.2; rw [hfree, List.length_nil] at hb; omega
 
 private theorem inv_markFullWin {cfg : Config} {s : State} (I : Inv cfg s)
-    {t h p} (hidle : s.pc t = .idle) (hown : s.threadHeap t = some h)
+    {t h p} (hidle : s.pc t = .idle) (hown : s.owns t h)
     (hseg : (s.segs (cfg.segOf p)).heap = some h) (hass : (s.pages p).assigned = true) :
     Inv cfg (stMarkFullWin p s) := by
   have hp := I.page.assigned_props p hass
@@ -2998,7 +2971,7 @@ private theorem inv_markFullWin {cfg : Config} {s : State} (I : Inv cfg s)
     ⟨hp.1, hp.2.1, hp.2.2.1, rfl, rfl, hp.2.2.2.2.2.1, hp.2.2.2.2.2.2.1, hp.2.2.2.2.2.2.2.1, hp.2.2.2.2.2.2.2.2⟩
 
 private theorem inv_freeLocalNotFull {cfg : Config} {s : State} (I : Inv cfg s)
-    {t h p b} (hidle : s.pc t = .idle) (hown : s.threadHeap t = some h)
+    {t h p b} (hidle : s.pc t = .idle) (hown : s.owns t h)
     (hseg : (s.segs (cfg.segOf p)).heap = some h) (hass : (s.pages p).assigned = true)
     (hlive : b ∈ (s.pages p).live) :
     Inv cfg (stFreeLocalNotFull p b s) := by
@@ -3017,7 +2990,7 @@ private theorem inv_freeLocalNotFull {cfg : Config} {s : State} (I : Inv cfg s)
     simp only [List.length_cons]; omega
 
 private theorem inv_sweepUnfullWin {cfg : Config} {s : State} (I : Inv cfg s)
-    {t h p} (hidle : s.pc t = .idle) (hown : s.threadHeap t = some h)
+    {t h p} (hidle : s.pc t = .idle) (hown : s.owns t h)
     (hseg : (s.segs (cfg.segOf p)).heap = some h) (hass : (s.pages p).assigned = true)
     (hnclaim : (s.pages p).tfClaimed = false) :
     Inv cfg (stSweepUnfullWin p s) := by
@@ -3027,7 +3000,7 @@ private theorem inv_sweepUnfullWin {cfg : Config} {s : State} (I : Inv cfg s)
       hp.2.2.2.2.2.1, hp.2.2.2.2.2.2.1, hp.2.2.2.2.2.2.2.1, hp.2.2.2.2.2.2.2.2⟩
 
 private theorem inv_sweepUnfullClaimed {cfg : Config} {s : State} (I : Inv cfg s)
-    {t h p} (hidle : s.pc t = .idle) (hown : s.threadHeap t = some h)
+    {t h p} (hidle : s.pc t = .idle) (hown : s.owns t h)
     (hseg : (s.segs (cfg.segOf p)).heap = some h) (hass : (s.pages p).assigned = true)
     (hfull : (s.pages p).inFull = true) (hclaim : (s.pages p).tfClaimed = true) :
     Inv cfg (stSweepUnfullClaimed p s) := by
@@ -3039,7 +3012,7 @@ private theorem inv_sweepUnfullClaimed {cfg : Config} {s : State} (I : Inv cfg s
 /-! ### Preservation Lemmas: Group 3 (`free_local_slow` `unfullWait` & `reclaimPage`) -/
 
 private theorem inv_freeLocalFullStart {cfg : Config} {s : State} (I : Inv cfg s)
-    {t h p b} (ht : t ≠ 0) (hidle : s.pc t = .idle) (hown : s.threadHeap t = some h)
+    {t h p b} (ht : t ≠ 0) (hidle : s.pc t = .idle) (hown : s.owns t h)
     (hseg : (s.segs (cfg.segOf p)).heap = some h) (hass : (s.pages p).assigned = true)
     (hfull : (s.pages p).inFull = true) (hlive : b ∈ (s.pages p).live) :
     Inv cfg (stFreeLocalFullStart t h p b s) := by
@@ -3054,9 +3027,9 @@ private theorem inv_freeLocalFullStart {cfg : Config} {s : State} (I : Inv cfg s
     have hop := I.pc.owner_pc t'; simp only [pcOwnerProp, hp'] at hop
     have heq : h' = h := by rw [hseg] at hop; cases hop.2.1; rfl
     subst heq
-    exact heap_owner_not_idle_contra I hown hidle hop.1 (by rw [hp']; intro x; cases x)
+    exact heap_owner_not_idle_contra hown hidle hop.1 (by rw [hp']; intro x; cases x)
   refine
-    { heap := heapInv_copy I.heap rfl rfl rfl
+    { heap := heapInv_copy I.heap rfl rfl
       seg :=
         { pool_nodup := I.seg.pool_nodup, mem_pool_iff := I.seg.mem_pool_iff
           unmapped_zero := I.seg.unmapped_zero
@@ -3164,7 +3137,7 @@ private theorem inv_freeLocalFullStart {cfg : Config} {s : State} (I : Inv cfg s
             · simp only [stFreeLocalFullStart, upd_other _ _ _ _ htt] at hp'; exact I.pc.push_heap_eq t' q h' oh hp'
           owner_pc := fun t' => by
             by_cases htt : t' = t
-            · rw [htt]; unfold pcOwnerProp; simp [stFreeLocalFullStart, upd_same, hown, hseg, hass, hfull]
+            · rw [htt]; unfold pcOwnerProp; simp [stFreeLocalFullStart, upd_same, hseg, hass, hfull]; exact hown
             · have hop := I.pc.owner_pc t'; unfold pcOwnerProp at hop ⊢
               simp only [stFreeLocalFullStart, upd_other _ _ _ _ htt]
               cases hp' : s.pc t' with
@@ -3190,14 +3163,14 @@ private theorem inv_unfull_step {cfg : Config} {s : State} (I : Inv cfg s)
     Inv cfg { s with pages := upd s.pages p pg', pc := upd s.pc t .idle } := by
   have hop := I.pc.owner_pc t; unfold pcOwnerProp at hop; rw [hpc] at hop
   obtain ⟨hown, hseg, _, _⟩ := hop
-  have ⟨ht, _, _⟩ := I.heap.threadHeap_props t h hown
+  have ⟨ht, _, _⟩ := hown
   have hno_other_unfull : ∀ t' h', t' ≠ t → s.pc t' ≠ .unfullWait h' p := by
     intro t' h' hne hp'
     have hop' := I.pc.owner_pc t'; simp only [pcOwnerProp, hp'] at hop'
     have heq : h' = h := by rw [hseg] at hop'; cases hop'.2.1; rfl
-    subst heq; exact hne (owner_unique I hop'.1 hown)
+    subst heq; exact hne (owner_unique hop'.1 hown)
   refine
-    { heap := heapInv_copy I.heap rfl rfl rfl
+    { heap := heapInv_copy I.heap rfl rfl
       seg :=
         { pool_nodup := I.seg.pool_nodup, mem_pool_iff := I.seg.mem_pool_iff
           unmapped_zero := I.seg.unmapped_zero
@@ -3335,7 +3308,7 @@ private theorem inv_unfullAlreadyClaimed {cfg : Config} {s : State} (I : Inv cfg
     unwalked and zeroes `thread_free` safely because `no_fr_when_quiescent` guarantees ZERO active
     remote freers, ZERO remote-stack entries, and ZERO drain entries for `p`! -/
 private theorem inv_reclaimPage_fixed {cfg : Config} {s : State} (I : Inv cfg s)
-    {t h p} (hidle : s.pc t = .idle) (hown : s.threadHeap t = some h)
+    {t h p} (hidle : s.pc t = .idle) (hown : s.owns t h)
     (hseg : (s.segs (cfg.segOf p)).heap = some h) (hass : (s.pages p).assigned = true)
     (hempty : (s.pages p).used = (s.pages p).threadFree.length)
     (hnclaim : (s.pages p).tfClaimed = false) :
@@ -3346,13 +3319,13 @@ private theorem inv_reclaimPage_fixed {cfg : Config} {s : State} (I : Inv cfg s)
     intro t' h' hp'
     have hop := I.pc.owner_pc t'; simp only [pcOwnerProp, hp'] at hop
     have heq : h' = h := by rw [hseg] at hop; cases hop.2.1; rfl
-    subst heq; exact heap_owner_not_idle_contra I hown hidle hop.1 (by rw [hp']; intro x; cases x)
+    subst heq; exact heap_owner_not_idle_contra hown hidle hop.1 (by rw [hp']; intro x; cases x)
   have hno_preCas : ∀ t' b, ¬pcPreCas (s.pc t') p b := fun t' b hpc => by
     apply hno_fr t'
     cases hpct : s.pc t' <;> simp [pcPreCas, pcInFreeRemote, hpct] at hpc ⊢
     exact hpc.1
   refine
-    { heap := heapInv_copy I.heap rfl rfl rfl
+    { heap := heapInv_copy I.heap rfl rfl
       seg :=
         { pool_nodup := I.seg.pool_nodup, mem_pool_iff := I.seg.mem_pool_iff
           unmapped_zero := I.seg.unmapped_zero
@@ -3424,23 +3397,12 @@ private theorem inv_reclaimPage_fixed {cfg : Config} {s : State} (I : Inv cfg s)
 /-! ### Preservation Lemmas: Group 4 (`drain_remote_pages`: `drainStart`, `drainStep`, `drainDone`) -/
 
 private theorem inv_drainStart {cfg : Config} {s : State} (I : Inv cfg s)
-    {t h} (ht : t ≠ 0) (hidle : s.pc t = .idle) (hown : s.threadHeap t = some h) :
+    {t h} (ht : t ≠ 0) (hidle : s.pc t = .idle) (hown : s.owns t h) :
     Inv cfg (stDrainStart t h s) := by
-  have ⟨_, halloc, _⟩ := I.heap.threadHeap_props t h hown
+  have ⟨_, halloc, _⟩ := hown
   refine
     { heap :=
-        { threadHeap_props := fun t' h' hth => by
-            have ⟨h1, h2, h3⟩ := I.heap.threadHeap_props t' h' hth
-            by_cases hhh : h' = h
-            · rw [hhh] at h2 h3 ⊢; simp only [stDrainStart, upd_same]; exact ⟨h1, h2, h3⟩
-            · simp only [stDrainStart, upd_other _ _ _ _ hhh]; exact ⟨h1, h2, h3⟩
-          tid_threadHeap := fun h' ha' htid' => by
-            by_cases hhh : h' = h
-            · rw [hhh] at ha' htid' ⊢; simp only [stDrainStart, upd_same] at ha' htid' ⊢
-              exact I.heap.tid_threadHeap h ha' htid'
-            · simp only [stDrainStart, upd_other _ _ _ _ hhh] at ha' htid' ⊢
-              exact I.heap.tid_threadHeap h' ha' htid'
-          unalloc_empty := fun h' hua' => by
+        { unalloc_empty := fun h' hua' => by
             by_cases hhh : h' = h
             · rw [hhh] at hua'; simp [stDrainStart, upd_same, halloc] at hua'
             · simp only [stDrainStart, upd_other _ _ _ _ hhh] at hua' ⊢; exact I.heap.unalloc_empty h' hua'
@@ -3546,16 +3508,20 @@ private theorem inv_drainStart {cfg : Config} {s : State} (I : Inv cfg s)
             · simp only [stDrainStart, upd_other _ _ _ _ htt] at hp'; exact I.pc.push_heap_eq t' q h' oh hp'
           owner_pc := fun t' => by
             by_cases htt : t' = t
-            · rw [htt]; unfold pcOwnerProp; simp [stDrainStart, upd_same, hown]
+            · rw [htt]; unfold pcOwnerProp; simp only [stDrainStart, upd_same]; exact owns_lists hown rfl rfl rfl
             · have hop := I.pc.owner_pc t'; unfold pcOwnerProp at hop ⊢
-              simp only [stDrainStart, upd_other _ _ _ _ htt]; exact hop } }
+              simp only [stDrainStart, upd_other _ _ _ _ htt]
+              cases hp' : s.pc t' with
+              | unfullWait h' q => simp only [hp'] at hop ⊢; exact ⟨owns_lists hop.1 rfl rfl rfl, hop.2⟩
+              | drainLoop h' td => simp only [hp'] at hop ⊢; exact owns_lists hop rfl rfl rfl
+              | _ => trivial } }
 
 private theorem inv_drainStep {cfg : Config} {s : State} (I : Inv cfg s)
     {t h p rest} (hpc : s.pc t = .drainLoop h (p :: rest)) :
     Inv cfg (stDrainStep t h p rest s) := by
-  have hown : s.threadHeap t = some h := by
+  have hown : s.owns t h := by
     have hop := I.pc.owner_pc t; unfold pcOwnerProp at hop; rw [hpc] at hop; exact hop
-  have ⟨ht, _, _⟩ := I.heap.threadHeap_props t h hown
+  have ⟨ht, _, _⟩ := hown
   have ⟨hnd_pr, hall⟩ := I.claim.drainLoop_props t h (p :: rest) hpc
   have ⟨hp_nrest, hnd_rest⟩ := List.nodup_cons.mp hnd_pr
   have ⟨hp_ass, hp_seg, _, hp_nrem⟩ := hall p (List.mem_cons_self ..)
@@ -3575,16 +3541,16 @@ private theorem inv_drainStep {cfg : Config} {s : State} (I : Inv cfg s)
         have ⟨_, hsh1, _, _⟩ := (I.claim.drainLoop_props t' h1 td hp').2 p hm
         rw [hp_seg] at hsh1; cases hsh1
         have hop' := I.pc.owner_pc t'; simp only [pcOwnerProp, hp'] at hop'
-        exact hne (owner_unique I hop' hown)
+        exact hne (owner_unique hop' hown)
       · simp only [heq, ↓reduceIte] at hm; cases hm
     | _ => simp [pcDrainTodo, hp'] at hm
   have hno_other_unfull : ∀ t' h', t' ≠ t → s.pc t' ≠ .unfullWait h' p := by
     intro t' h' hne hp'
     have hop' := I.pc.owner_pc t'; simp only [pcOwnerProp, hp'] at hop'
     have heq : h' = h := by rw [hp_seg] at hop'; cases hop'.2.1; rfl
-    subst heq; exact hne (owner_unique I hop'.1 hown)
+    subst heq; exact hne (owner_unique hop'.1 hown)
   refine
-    { heap := heapInv_copy I.heap rfl rfl rfl
+    { heap := heapInv_copy I.heap rfl rfl
       seg :=
         { pool_nodup := I.seg.pool_nodup, mem_pool_iff := I.seg.mem_pool_iff
           unmapped_zero := I.seg.unmapped_zero
@@ -3696,7 +3662,7 @@ private theorem inv_drainStep {cfg : Config} {s : State} (I : Inv cfg s)
             · simp only [stDrainStep, upd_other _ _ _ _ htt] at hp'; exact I.pc.push_heap_eq t' q h' oh hp'
           owner_pc := fun t' => by
             by_cases htt : t' = t
-            · rw [htt]; unfold pcOwnerProp; simp [stDrainStep, upd_same, hown]
+            · rw [htt]; unfold pcOwnerProp; simp only [stDrainStep, upd_same]; exact hown
             · have hop' := I.pc.owner_pc t'; unfold pcOwnerProp at hop' ⊢
               simp only [stDrainStep, upd_other _ _ _ _ htt]
               cases hp' : s.pc t' with
@@ -3710,11 +3676,11 @@ private theorem inv_drainStep {cfg : Config} {s : State} (I : Inv cfg s)
 private theorem inv_drainDone {cfg : Config} {s : State} (I : Inv cfg s)
     {t h} (hpc : s.pc t = .drainLoop h []) :
     Inv cfg (stDrainDone t s) := by
-  have hown : s.threadHeap t = some h := by
+  have hown : s.owns t h := by
     have hop := I.pc.owner_pc t; unfold pcOwnerProp at hop; rw [hpc] at hop; exact hop
-  have ⟨ht, _, _⟩ := I.heap.threadHeap_props t h hown
+  have ⟨ht, _, _⟩ := hown
   refine
-    { heap := heapInv_copy I.heap rfl rfl rfl
+    { heap := heapInv_copy I.heap rfl rfl
       seg := segInv_copy I.seg rfl rfl rfl rfl rfl
       page := pageBlockInv_copy I.page rfl
       pcas :=
@@ -3790,7 +3756,7 @@ private theorem inv_frStart {cfg : Config} {s : State} (I : Inv cfg s)
   have helen : ((s.pages p).live.erase b).length = (s.pages p).live.length - 1 := List.length_erase_of_mem hlive
   have hlpos : 0 < (s.pages p).live.length := List.length_pos_of_mem hlive
   refine
-    { heap := heapInv_copy I.heap rfl rfl rfl
+    { heap := heapInv_copy I.heap rfl rfl
       seg :=
         { pool_nodup := I.seg.pool_nodup, mem_pool_iff := I.seg.mem_pool_iff
           unmapped_zero := I.seg.unmapped_zero
@@ -3928,7 +3894,7 @@ private theorem inv_frCasNoClaim {cfg : Config} {s : State} (I : Inv cfg s)
     simp only [PageState.carved]
     exact perm_move_second_to_fourth ((List.perm_cons_erase hmem_pc).symm.map Prod.snd)
   refine
-    { heap := heapInv_copy I.heap rfl rfl rfl
+    { heap := heapInv_copy I.heap rfl rfl
       seg :=
         { pool_nodup := I.seg.pool_nodup, mem_pool_iff := I.seg.mem_pool_iff
           unmapped_zero := I.seg.unmapped_zero
@@ -4067,7 +4033,7 @@ private theorem inv_frCasClaim {cfg : Config} {s : State} (I : Inv cfg s)
     simp only [PageState.carved]
     exact perm_move_second_to_fourth ((List.perm_cons_erase hmem_pc).symm.map Prod.snd)
   refine
-    { heap := heapInv_copy I.heap rfl rfl rfl
+    { heap := heapInv_copy I.heap rfl rfl
       seg :=
         { pool_nodup := I.seg.pool_nodup, mem_pool_iff := I.seg.mem_pool_iff
           unmapped_zero := I.seg.unmapped_zero
@@ -4202,7 +4168,7 @@ private theorem inv_frReadHeap {cfg : Config} {s : State} (I : Inv cfg s)
   have ⟨ht, hsegOrig, _, _⟩ := I.pc.fr_props t p origH (by simp [pcFreeRemoteOrigHeap, hpc])
   have hheq : h = origH := by rw [hseg] at hsegOrig; cases hsegOrig; rfl
   refine
-    { heap := heapInv_copy I.heap rfl rfl rfl
+    { heap := heapInv_copy I.heap rfl rfl
       seg := segInv_copy I.seg rfl rfl rfl rfl rfl
       page := pageBlockInv_copy I.page rfl
       pcas :=
@@ -4273,18 +4239,7 @@ private theorem inv_frPushRemote {cfg : Config} {s : State} (I : Inv cfg s)
   have ⟨hp_cl, hnr_rem, hnr_drain, huniq_tok⟩ := I.claim.claim_excl t p (by simp [pcHoldsClaim, hpc])
   refine
     { heap :=
-        { threadHeap_props := fun t' h' hth => by
-            have ⟨h1, h2, h3⟩ := I.heap.threadHeap_props t' h' hth
-            by_cases hhh : h' = h
-            · rw [hhh] at h2 h3 ⊢; simp only [stFrPushRemote, upd_same]; exact ⟨h1, h2, h3⟩
-            · simp only [stFrPushRemote, upd_other _ _ _ _ hhh]; exact ⟨h1, h2, h3⟩
-          tid_threadHeap := fun h' ha' htid' => by
-            by_cases hhh : h' = h
-            · rw [hhh] at ha' htid' ⊢; simp only [stFrPushRemote, upd_same] at ha' htid' ⊢
-              exact I.heap.tid_threadHeap h ha' htid'
-            · simp only [stFrPushRemote, upd_other _ _ _ _ hhh] at ha' htid' ⊢
-              exact I.heap.tid_threadHeap h' ha' htid'
-          unalloc_empty := fun h' hua' => by
+        { unalloc_empty := fun h' hua' => by
             by_cases hhh : h' = h
             · rw [hhh] at hua'; simp [stFrPushRemote, upd_same, halloc] at hua'
             · simp only [stFrPushRemote, upd_other _ _ _ _ hhh] at hua' ⊢; exact I.heap.unalloc_empty h' hua'
@@ -4394,7 +4349,11 @@ private theorem inv_frPushRemote {cfg : Config} {s : State} (I : Inv cfg s)
             by_cases htt : t' = t
             · rw [htt]; unfold pcOwnerProp; simp [stFrPushRemote, upd_same]
             · have hop := I.pc.owner_pc t'; unfold pcOwnerProp at hop ⊢
-              simp only [stFrPushRemote, upd_other _ _ _ _ htt]; exact hop } }
+              simp only [stFrPushRemote, upd_other _ _ _ _ htt]
+              cases hp' : s.pc t' with
+              | unfullWait h' q => simp only [hp'] at hop ⊢; exact ⟨owns_lists hop.1 rfl rfl rfl, hop.2⟩
+              | drainLoop h' td => simp only [hp'] at hop ⊢; exact owns_lists hop rfl rfl rfl
+              | _ => trivial } }
 
 /-! ### Master Inductive Step & Reachability Theorem -/
 
@@ -4402,9 +4361,9 @@ private theorem inv_frPushRemote {cfg : Config} {s : State} (I : Inv cfg s)
 theorem inv_step {cfg : Config} {s s' : State} (I : Inv cfg s) (hstep : Step cfg .fixed s s') :
     Inv cfg s' := by
   cases hstep with
-  | createHeap _ _ _ ht hidle hnone hunalloc => exact inv_createHeap I ht hidle hnone hunalloc
+  | createHeap _ _ _ ht hidle hunalloc => exact inv_createHeap I ht hidle hunalloc
   | abandonHeap _ _ _ ht hidle hown => exact inv_abandonHeap I ht hidle hown
-  | adoptHeap _ _ _ ht hidle hnone hab => exact inv_adoptHeap I ht hidle hnone hab
+  | adoptHeap _ _ _ ht hidle hab => exact inv_adoptHeap I ht hidle hab
   | allocFreshSegment _ _ _ _ _ _ hown hunmapped => exact inv_allocFreshSegment I hown hunmapped
   | takeSegmentFromPool _ _ _ _ _ _ hown hpool => exact inv_takeSegmentFromPool I hown hpool
   | poolEmptySegment _ _ _ _ _ _ _ hseg hempty => exact inv_poolEmptySegment I hseg hempty
@@ -4640,7 +4599,7 @@ theorem packed_purged_page_untouched {cfg : Config} {s : State} (hr : Reachable 
     ((s.pages p).carved = [] ∧ (∀ t, ¬pcInFreeRemote (s.pc t) p) ∧
       (∀ h, p ∉ (s.heaps h).remotePages) ∧ ∀ t h, p ∉ pcDrainTodo (s.pc t) h) ∧
     ∀ s', Step cfg .fixed s s' → s'.pages p = s.pages p ∨
-      ∃ t h bin, s.pc t = .idle ∧ s.threadHeap t = some h ∧
+      ∃ t h bin, s.pc t = .idle ∧ s.owns t h ∧
         (s.segs (cfg.segOf p)).heap = some h ∧ s' = stAllocPage cfg p bin s ∧
         (s'.pages p).bump = 0 ∧ (s'.pages p).carved = [] := by
   have I := inv_reachable hr

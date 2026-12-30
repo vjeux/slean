@@ -7,9 +7,9 @@
 use super::syntax::opt_node;
 use crate::elab::macro_arg_util::{command_quot, expand_macro_arg, imports as mau};
 use crate::elab::macro_rules::cmd_with_ref;
+use crate::elab::port_util::unsupported;
 use crate::elab::quot::{Quot, arg, args, is_of_kind, matches_null, name, quote_name, quote_nat};
 use crate::elab::quotation::match_syntax::term_kind as term;
-use crate::elab::quotation::precheck::unsupported;
 use crate::elab::syntax::cmd_k as cmd;
 use lean_obj::{LArray, Value};
 use lean_types::List;

@@ -15,7 +15,7 @@
 //! code [`Session::run`] returns.
 
 use crate::ended::{Left, Objects, RanOn, Share};
-pub use crate::ended::{free_elsewhere, free_one as free_an_ended_session, on_session_end};
+pub use crate::ended::{free_elsewhere, on_session_end};
 use crate::lean::*;
 use slean_base::desks;
 use slean_base::file::Place;
@@ -85,6 +85,8 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 /// become the global ones.
 pub fn enable() {
     crate::stop::prepare();
+    // (spec 010 FR120: one module after another, and some of what each makes stays)
+    slean_base::mem::for_the_process_by(crate::alloc::for_the_process);
     ENABLED.store(true, Ordering::Relaxed);
     CARRY.store(true, Ordering::Relaxed);
     TRACKING.store(true, Ordering::Relaxed);
@@ -141,7 +143,8 @@ pub fn run_pristine_tracking<R>(f: impl FnOnce() -> R) -> R {
     TRACKING_THREADS.fetch_add(1, Ordering::Acquire);
     let prev = THREAD_TRACKING.with(|t| t.replace(true));
     let _guard = Guard(prev);
-    f()
+    // (what's made here is the process's)
+    slean_base::mem::for_the_process(f)
 }
 
 /// Runs `f` with no session bound to the calling thread.
@@ -183,21 +186,34 @@ impl Dir {
     }
 }
 
-/// What runs of a session's work (spec 044 FR39).
+/// What runs of a session's work (spec 044 FR39): the four below, and [`A_TASK`] for each of its tasks that's queued or runs. One that waits for another task or for a promise
+/// isn't counted: nothing of it runs, and nothing may ever let it run. All of it is one word, on a line of the processors' caches of its own: many threads run a module's tasks at
+/// once, and each task changes it twice. (proofs/LifeInOneWord.lean)
 #[derive(Default)]
-struct Life {
-    /// The session's tasks that are queued or run. One that waits for another task or for a promise
-    /// isn't counted: nothing of it runs, and nothing may ever let it run.
-    active: usize,
-    /// Whether the session ended ([`Session::end`]).
-    ended: bool,
-    /// Whether the thread that runs the session goes on, in a session ended without it: a run that left
-    /// ([`leave`]), or whose process was killed, goes on until its code has returned.
-    run: bool,
-    /// Whether that thread is done with the session ([`Session::run_over`]).
-    done: bool,
-    /// spec 010 FR91: whether the system has refused a thread for something of it since somebody last did what nobody comes for ([`Session::wait_idle`]).
-    refused: bool,
+#[repr(align(128))]
+struct Life(AtomicU64);
+/// The session ended ([`Session::end`]).
+const ENDED: u64 = 1;
+/// The thread that runs the session goes on, in a session ended without it: a run that left ([`leave`]), or whose process was killed, goes on until its code has returned.
+const RUNS_ON: u64 = 2;
+/// That thread is done with the session ([`Session::run_over`]).
+const DONE: u64 = 4;
+/// spec 010 FR91: the system has refused a thread for something of it since somebody last did what nobody comes for ([`Session::wait_idle`]).
+const REFUSED: u64 = 8;
+const A_TASK: u64 = 16;
+
+impl Life {
+    fn is(&self) -> u64 {
+        self.0.load(Ordering::SeqCst)
+    }
+
+    /// Changes it by `to`, in one step. What it was.
+    fn changes(&self, to: impl Fn(u64) -> u64) -> u64 {
+        let changed = self
+            .0
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, |life| Some(to(life)));
+        changed.unwrap_or_else(|life| life)
+    }
 }
 
 /// A session: what one module's run keeps for itself (spec 044).
@@ -224,10 +240,10 @@ pub struct Session {
     /// [`Session::flush_streams`] (0: none).
     files: [AtomicUsize; 3],
     /// What runs of the session's work, and whether its run is over ([`Session::end`]).
-    life: Mutex<Life>,
-    /// [`Life::ended`], for whoever has the task manager's lock, with which it's written.
-    ended: AtomicBool,
-    /// Signalled when none of the session's tasks is queued or runs any more.
+    life: Life,
+    /// Whether it's one of [`LEFT_OVER`] ([`Session::says_what_is_left`]).
+    is_left_over: Mutex<bool>,
+    /// Signalled, with that lock held, when none of the session's tasks is queued or runs any more.
     idle: slean_base::sync::Condvar,
     /// The references handed to the session ([`hold`]), released when it ends.
     held: Mutex<Vec<usize>>,
@@ -326,8 +342,8 @@ impl Session {
                 AtomicUsize::new(0),
                 AtomicUsize::new(0),
             ],
-            life: Mutex::new(Life::default()),
-            ended: AtomicBool::new(false),
+            life: Life::default(),
+            is_left_over: Mutex::default(),
             idle: slean_base::sync::Condvar::new(),
             held: Mutex::new(Vec::new()),
             env: Mutex::new(HashMap::new()),
@@ -488,28 +504,28 @@ impl Session {
 
     fn is_idle_within(self: &Arc<Self>, timeout: Option<std::time::Duration>) -> bool {
         let deadline = timeout.map(|t| std::time::Instant::now() + t);
-        let mut life = lock(&self.life);
         // (that was told to nobody before)
-        life.refused = true;
-        while life.active > 0 {
-            if core::mem::take(&mut life.refused) {
-                drop(life);
+        self.life.changes(|life| life | REFUSED);
+        let mut held = lock(&self.is_left_over);
+        while self.active() {
+            if self.life.changes(|life| life & !REFUSED) & REFUSED != 0 {
+                drop(held);
                 {
                     let _bound = task_enter(Some(self));
                     desks::does_what_nobody_comes_for();
                 }
-                life = lock(&self.life);
+                held = lock(&self.is_left_over);
                 continue;
             }
-            life = match deadline {
-                None => self.idle.wait(life).unwrap_or_else(|e| e.into_inner()),
+            held = match deadline {
+                None => self.idle.wait(held).unwrap_or_else(|e| e.into_inner()),
                 Some(d) => {
                     let left = d.saturating_duration_since(std::time::Instant::now());
                     if left.is_zero() {
                         return false;
                     }
                     self.idle
-                        .wait_timeout(life, left)
+                        .wait_timeout(held, left)
                         .unwrap_or_else(|e| e.into_inner())
                         .0
                 }
@@ -542,63 +558,68 @@ impl Session {
     /// The session ended ([`Session::end`]): how many of its tasks are queued or run. `None` when it had
     /// ended.
     pub(crate) fn set_ended(&self) -> Option<usize> {
-        let mut life = lock(&self.life);
-        if std::mem::replace(&mut life.ended, true) {
+        let was = self.life.changes(|life| life | ENDED);
+        if was & ENDED != 0 {
             return None;
         }
-        self.ended.store(true, Ordering::Relaxed);
-        if life.active > 0 {
-            LEFT_OVER.fetch_add(1, Ordering::AcqRel);
-        }
-        Some(life.active)
+        self.says_what_is_left();
+        Some((was / A_TASK) as usize)
     }
 
-    /// One of the session's tasks can run now: whether the session has ended.
-    pub(crate) fn task_queued(&self) -> bool {
-        let mut life = lock(&self.life);
-        life.active += 1;
-        if life.ended && life.active == 1 {
-            LEFT_OVER.fetch_add(1, Ordering::AcqRel);
+    /// One of the session's tasks can run now.
+    pub(crate) fn task_queued(&self) {
+        let was = self.life.0.fetch_add(A_TASK, Ordering::SeqCst);
+        if was & ENDED != 0 {
+            // (each says it, not the first one alone: another one's word may still be on its way, and nobody may wait for this task)
+            self.says_what_is_left();
         }
-        life.ended
     }
 
     /// One of the session's tasks ran, or never will: whether the session ended, it was the last, and
     /// no thread is stuck in it ([`Session::release`] is the caller's to call then).
     pub(crate) fn task_ran(&self) -> bool {
-        let mut life = lock(&self.life);
-        life.active -= 1;
-        if life.active > 0 {
+        let is = self.life.0.fetch_sub(A_TASK, Ordering::SeqCst) - A_TASK;
+        if is >= A_TASK {
             return false;
         }
-        self.idle.notify_all();
-        if life.ended {
-            LEFT_OVER.fetch_sub(1, Ordering::AcqRel);
+        self.says_what_is_left();
+        is & (ENDED | RUNS_ON) == ENDED && !self.stop.stuck()
+    }
+
+    /// The calling thread has ended the session, or one of its tasks can run though it has ended, or nothing of it runs any more: so [`LEFT_OVER`] counts it or doesn't, as it
+    /// is by now, and whoever waits looks again. (Of several that come here at once the last one comes after all of their changes, and with that lock held nobody is between his
+    /// look and his sleep.)
+    fn says_what_is_left(&self) {
+        {
+            let mut is_counted = lock(&self.is_left_over);
+            let life = self.life.is();
+            let counts = life & ENDED != 0 && life >= A_TASK;
+            match (std::mem::replace(&mut *is_counted, counts), counts) {
+                (false, true) => _ = LEFT_OVER.fetch_add(1, Ordering::AcqRel),
+                (true, false) => _ = LEFT_OVER.fetch_sub(1, Ordering::AcqRel),
+                _ => {}
+            }
         }
-        life.ended && !life.run && !self.stop.stuck()
+        self.idle.notify_all();
     }
 
     /// The session's run left, or was stopped: the session ends now, and lets go of what it holds only after its thread is
     /// done too ([`Session::run_over`]). That one makes tasks as before, and nobody else may give up a task that is being made
     /// ([`crate::task::abandon_tasks`]).
     pub(crate) fn end_without_its_thread(self: &Arc<Self>) {
-        {
-            let mut life = lock(&self.life);
-            // (unless that thread is done: then it ended the session itself, but for one that was stopped)
-            life.run = !life.ended && !life.done;
-        }
+        // (unless that thread is done: then it ended the session itself, but for one that was stopped)
+        self.life.changes(|life| match life & (ENDED | DONE) {
+            0 => life | RUNS_ON,
+            _ => life,
+        });
         crate::task::end_session(self);
     }
 
     /// The thread that ran the session is done with it, and ends it unless that was done.
     pub(crate) fn run_over(self: &Arc<Self>) {
-        let last = {
-            let mut life = lock(&self.life);
-            life.done = true;
-            let ran_on = std::mem::take(&mut life.run) && life.ended;
-            ran_on && life.active == 0 && !self.stop.stuck()
-        };
-        if last {
+        let was = self.life.changes(|life| (life | DONE) & !RUNS_ON);
+        let ran_on = was & (ENDED | RUNS_ON) == ENDED | RUNS_ON;
+        if ran_on && was < A_TASK && !self.stop.stuck() {
             self.release();
         } else {
             self.end();
@@ -607,18 +628,18 @@ impl Session {
 
     /// Whether nothing of the session runs, once it ended: it can let go of what it holds.
     pub(crate) fn all_over(&self) -> bool {
-        let life = lock(&self.life);
-        life.active == 0 && !life.run && !self.stop.stuck()
+        let life = self.life.is();
+        life < A_TASK && life & RUNS_ON == 0 && !self.stop.stuck()
     }
 
     /// Whether the session ended ([`Session::set_ended`]), asked with the task manager's lock held.
     pub(crate) fn has_ended(&self) -> bool {
-        self.ended.load(Ordering::Relaxed)
+        self.life.is() & ENDED != 0
     }
 
     /// Whether any of the session's tasks is queued or runs.
     pub(crate) fn active(&self) -> bool {
-        lock(&self.life).active > 0
+        self.life.is() >= A_TASK
     }
 
     /// spec 044 FR39: the session ended and nothing of it runs any more: its tasks that wait never run
@@ -935,6 +956,8 @@ pub(crate) struct Bound(
     Option<slean_base::stack::Before>,
     // (what the thread was in, for the desks: spec 010 FR116)
     Option<desks::In>,
+    // (whether what it made was for the process: spec 010 FR120)
+    bool,
 );
 
 impl Bound {
@@ -945,13 +968,18 @@ impl Bound {
 
     fn with(s: Option<Arc<Session>>, run: desks::In) -> Bound {
         let its = s.as_ref().map(|s| (s.id, s.stack.load(Ordering::Relaxed)));
+        // (the process's own command lasts as long as the process, and any other session's run doesn't)
+        let stays = s
+            .as_ref()
+            .is_some_and(|s| s.pass_through_exit.load(Ordering::Relaxed));
+        let was_for_all = crate::alloc::for_the_process(Some(stays));
         let (old, was_in) = rebind(s, run);
         let before = match its {
             // (what goes on for the same session has what is left of its own, and what no session's is, of whatever is there)
             Some((id, size)) if old.as_ref().is_none_or(|old| old.id != id) => begin_on(size),
             _ => None,
         };
-        Bound(old, before, Some(was_in))
+        Bound(old, before, Some(was_in), was_for_all)
     }
 }
 
@@ -998,6 +1026,7 @@ impl Drop for Bound {
         }
         let was_in = self.2.take().expect("there until this");
         drop(rebind(self.0.take(), was_in));
+        crate::alloc::for_the_process(Some(self.3));
     }
 }
 
@@ -1042,8 +1071,8 @@ impl desks::Runs for Work {
     }
 
     fn is_refused(&self) {
-        lock(&self.0.life).refused = true;
-        self.0.idle.notify_all();
+        self.0.life.changes(|life| life | REFUSED);
+        self.0.says_what_is_left();
     }
 }
 
@@ -1438,6 +1467,8 @@ fn switch_thread_to(s: Option<&Arc<Session>>) {
         // spec 044 FR7, FR9: what Lean code sets of its thread, and the heartbeats it counted there
         crate::io::forget_streams();
         crate::alloc::set_heartbeats(0);
+        // (a value's memory stays as long as somebody can ask whether it's there)
+        LOCALS.with(|l| l.borrow_mut().clear());
         for f in SWITCH_HOOKS.get().into_iter().flatten() {
             f();
         }
@@ -1597,7 +1628,7 @@ impl<T: Default + Send + Sync + 'static> SessionLocal<T> {
             let mut l = l.borrow_mut();
             match l.iter_mut().find(|e| e.0 == key) {
                 Some(e) => *e = (key, sid, Arc::downgrade(&v)),
-                None => l.push((key, sid, Arc::downgrade(&v))),
+                None => slean_base::mem::with_room(&mut *l).push((key, sid, Arc::downgrade(&v))),
             }
         });
         Some(v)
@@ -1619,6 +1650,11 @@ fn bound_id() -> Option<u64> {
     CURRENT.with(|c| c.borrow().as_ref().map(|s| s.id))
 }
 
+/// Whether `a` and `b` name the same variable.
+fn is_name(a: &str, b: &str) -> bool {
+    slean_os::is_one_variable(a.as_ref(), b.as_ref())
+}
+
 /// spec 044 FR8: returns `Some(val)` when the bound session overrides environment variable `name`
 /// (`Some(Some(v))` set, `Some(None)` unset), or `None` to fall through to the process environment.
 pub fn env_var(name: &str) -> Option<Option<String>> {
@@ -1626,7 +1662,11 @@ pub fn env_var(name: &str) -> Option<Option<String>> {
         let guard = c.borrow();
         let s = guard.as_ref()?;
         let e = lock(&s.env);
-        e.get(name).cloned()
+        let its = e.get(name).or_else(|| match cfg!(windows) {
+            true => Some(e.iter().find(|(had, _)| is_name(had, name))?.1),
+            false => None,
+        });
+        its.cloned()
     })
 }
 
@@ -1755,7 +1795,10 @@ pub fn set_current_env(name: String, value: Option<String>) -> bool {
         let Some(s) = guard.as_ref() else {
             return false;
         };
-        lock(&s.env).insert(name, value);
+        let mut its = lock(&s.env);
+        // (Windows' names are the same in capitals and small letters, and a variable keeps the name that it has)
+        let had = its.keys().find(|had| is_name(had, &name)).cloned();
+        its.insert(had.unwrap_or(name), value);
         true
     })
 }
@@ -1799,6 +1842,46 @@ mod tests {
 
     fn push(n: u64) {
         PUSHED.with_fresh(|c| c.borrow_mut().push(n));
+    }
+
+    /// spec 044 FR39: four threads have a task of a session each, and queue and end others beside it, while the session's run leaves, or not, waits for them and is
+    /// over, one before the other or the other way round. What the session holds stays there until the last of all these is over, and goes then; and whoever waits for its tasks goes on.
+    #[test]
+    fn a_session_lets_go_once_nothing_of_it_runs() {
+        for round in 0..400 {
+            let (leaves, waits_first) = (round % 2 == 0, round % 4 < 2);
+            let s = Session::new();
+            let has_let_go = || lock(&s.share).0.is_none();
+            let go = std::sync::Barrier::new(5);
+            slean_base::sync::scope(|scope| {
+                for _ in 0..4 {
+                    s.task_queued();
+                    scope.spawn(|| {
+                        go.wait();
+                        for _ in 0..20 {
+                            s.task_queued();
+                            assert!(!s.task_ran() && !has_let_go());
+                        }
+                        if s.task_ran() {
+                            s.release();
+                        }
+                    });
+                }
+                go.wait();
+                if leaves {
+                    s.end_without_its_thread();
+                }
+                if !waits_first {
+                    s.run_over();
+                }
+                assert!(s.wait_idle(Some(std::time::Duration::from_secs(20))));
+            });
+            if waits_first {
+                assert!(!has_let_go(), "{round}: its thread goes on");
+                s.run_over();
+            }
+            assert!(has_let_go() && !*lock(&s.is_left_over), "{round}");
+        }
     }
 
     /// spec 003 FR22: a session cache keeps its value while the thread runs one session's work,
@@ -1999,11 +2082,9 @@ mod tests {
             }
         }
         static KEPT: SessionLocal<Kept> = SessionLocal::new();
-        fn record(id: u64) {
-            ENDED
-                .lock()
-                .unwrap()
-                .push((id, GONE.load(Ordering::SeqCst)));
+        fn record(id: Option<u64>) {
+            let is = id.map(|id| (id, GONE.load(Ordering::SeqCst)));
+            ENDED.lock().unwrap().extend(is);
         }
         on_session_end(record);
         let ends = |id: u64| {
@@ -2011,20 +2092,19 @@ mod tests {
             let its = all.iter().filter(|e| e.0 == id);
             its.map(|e| e.1).collect::<Vec<bool>>()
         };
-        // (sessions are freed in the order they end)
-        let pause = || std::thread::sleep(std::time::Duration::from_millis(5));
-        let (s, next) = (Session::new(), Session::new());
-        let (id, after) = (s.id, next.id);
+        let pause = || desks::rests(|| std::thread::sleep(std::time::Duration::from_millis(5)));
+        let s = Session::new();
+        let id = s.id;
         let task = s.clone();
         s.run(|| drop(KEPT.get())).unwrap();
         drop(s);
         pause();
         assert_eq!(ends(id), [], "a task still holds the session");
         drop(task);
-        drop(next);
-        while ends(after).is_empty() {
+        while ends(id).is_empty() {
             pause();
         }
+        pause();
         assert_eq!(ends(id), [true], "once, and after what it kept is freed");
     }
 

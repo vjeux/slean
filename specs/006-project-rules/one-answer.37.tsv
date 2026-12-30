@@ -3,7 +3,6 @@
 systems	engines/slean-driver/src/lib.rs	1
 systems	engines/slean-olean-abi/src/reader.rs	2
 systems	engines/slean-olean/src/archive.rs	1
-systems	engines/slean-rt-core/src/io.rs	1
 systems	engines/slean-rt-core/src/process.rs	5
 systems	engines/slean-rt-core/src/uv/system.rs	1
 thread	engines/slean-olean/src/leantar/cli.rs	1

@@ -6,6 +6,14 @@ pub const fn of_signal(signal: i32) -> i32 {
     128 + signal
 }
 
+/// The exit code of a process that ended itself by `std::process::abort`: on Unix by `SIGABRT`; Windows has a number of its own for it
+/// (`STATUS_STACK_BUFFER_OVERRUN`, whatever was wrong).
+pub const ABORTED: i32 = if cfg!(windows) {
+    0xC000_0409_u32 as i32
+} else {
+    of_signal(6)
+};
+
 /// The exit code of a process that ended with `status`.
 pub fn of(status: &std::process::ExitStatus) -> i32 {
     #[cfg(unix)]
@@ -22,20 +30,22 @@ pub fn of(status: &std::process::ExitStatus) -> i32 {
 pub fn in_place(mut cmd: std::process::Command) -> std::io::Result<i32> {
     #[cfg(unix)]
     {
+        slean_os::start::with_its_limit_back(&mut cmd);
         Err(std::os::unix::process::CommandExt::exec(&mut cmd))
     }
     #[cfg(not(unix))]
     {
-        cmd.status().map(|s| of(&s))
+        crate::starts::status(&mut cmd).map(|s| of(&s))
     }
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
 mod tests {
     use super::*;
     use std::process::Command;
 
     /// spec 010 FR79: a process that exits has its code, one that a signal ends what bash says for it.
+    #[cfg(unix)]
     #[test]
     fn a_signal_reads_as_in_a_shell() {
         let ended = |script: &str| of(&Command::new("sh").args(["-c", script]).status().unwrap());
@@ -45,5 +55,22 @@ mod tests {
         // and as the shell itself says it for a process it started
         let shell = |script: &str| ended(&format!("(sh -c '{script}'); exit $?"));
         assert_eq!((shell("kill -9 $$"), shell("exit 3")), (137, 3));
+    }
+
+    /// spec 031 FR144: a process that ended itself is known by its exit code, on each system.
+    #[test]
+    fn an_abort_has_an_exit_code_of_its_own() {
+        const ABORTS: &str = "SLEAN_TEST_ABORTS";
+        if std::env::var_os(ABORTS).is_some() {
+            std::process::abort();
+        }
+        let test = "exit_code::tests::an_abort_has_an_exit_code_of_its_own";
+        let mut child = Command::new(std::env::current_exe().unwrap());
+        let ended = child
+            .args(["--exact", test])
+            .env(ABORTS, "1")
+            .output()
+            .unwrap();
+        assert_eq!(of(&ended.status), ABORTED);
     }
 }

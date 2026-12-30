@@ -93,7 +93,7 @@ impl Many {
         }
     }
 
-    /// The file by one walk or in pieces, and how many bytes the pieces held at most.
+    /// The file by one walk or in pieces, its root's word first, and how many bytes the pieces held at most.
     fn file(&self, cut: Cut) -> (Vec<u8>, usize) {
         self.file_if_any(cut).unwrap()
     }
@@ -102,9 +102,11 @@ impl Many {
         let mut c = Compactor::new(BASE);
         c.share_mpz = true;
         c.cut = cut;
-        let root = Child::Obj(self.nodes.len() - 1);
-        c.compact_root(self, root)?;
-        Ok((c.data().to_vec(), c.held_by_pieces))
+        c.alloc(8);
+        let root = c.compact(self, Child::Obj(self.nodes.len() - 1))?;
+        let mut file = c.data().to_vec();
+        file[..8].copy_from_slice(&root.to_le_bytes());
+        Ok((file, c.held_by_pieces))
     }
 }
 

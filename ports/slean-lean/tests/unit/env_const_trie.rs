@@ -564,35 +564,26 @@ mod v4_37_reference {
     /// one.
     #[test]
     fn a_name_with_two_rows_is_refused() {
-        use slean_term::NameView;
+        use slean_pack::form::{changed::Apart, layout::Table};
         init();
         let dir = std::env::temp_dir().join(format!("slean-two-rows-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let img = slean_olean::image::Image::open_module(&lib_lean().join("Init/Coe.olean"));
         let name = slean_base::name!("Init.Coe").into();
         let bytes = slean_pack::adapter::module_pack(&name, &img.unwrap(), None, Vec::new());
-        let mut bytes = bytes.unwrap();
-        let pack = slean_pack::raw::Pack::of_bytes(bytes.clone()).unwrap();
-        let terms = slean_pack::terms::TermTables::of(&pack).unwrap();
-        let above = |id: u32| match terms.name(id).unwrap().view() {
-            NameView::Str(p, _) | NameView::Num(p, _) => Some(p.0),
-            NameView::Anonymous => None,
-        };
-        let consts = pack.consts().unwrap();
-        let first = slean_pack::adapter::part_infos(&pack).unwrap()[0].consts;
-        let names: Vec<u32> = (first.0..first.1)
-            .map(|c| consts.get(c).unwrap().name)
-            .collect();
-        let two = |a: u32| names.iter().map(move |&b| (a as usize, b as usize));
-        let mut two = names.iter().flat_map(|&a| two(a));
-        let two = two.find(|&(a, b)| a < b && above(a as u32) == above(b as u32));
-        let (one, other) = two.expect("two constants below one name");
-        let is_names =
-            |s: &&slean_pack::raw::SectionEntry| s.kind == slean_pack::format::SectionKind::Name;
-        let rows = pack.sections.iter().find(is_names).unwrap().range.start;
-        bytes.copy_within(rows + 24 * one..rows + 24 * (one + 1), rows + 24 * other);
+        let mut pack = Apart::of(&bytes.unwrap()).expect("a file of ours");
+        // (the module's classes `CoeHead` and `CoeTail`: each name's row leads to a text, and the two have as many letters)
+        let mut times = 0;
+        for piece in pack.pieces_of(Table::Str) {
+            let its = &mut pack.pieces[piece];
+            while let Some(at) = its.windows(7).position(|w| w == b"CoeHead") {
+                its[at..at + 7].copy_from_slice(b"CoeTail");
+                times += 1;
+            }
+        }
+        assert!(times > 0, "the name's text");
         let own = dir.join("Coe.slean");
-        std::fs::write(&own, slean_pack::write::sealed_again(bytes)).unwrap();
+        std::fs::write(&own, pack.file()).unwrap();
         let read = slean_lean::env::pack_read::read_parts(&own, false, usize::MAX);
         let said = read.err().expect("it's refused");
         let said = slean_init::system::init::system::io_error::to_string(said);

@@ -578,3 +578,85 @@ fn a_forked_child_keeps_no_extra_null_device() {
     assert_eq!((ran.exit, nulls), (0, 2), "{out}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// spec 031 FR149: in a process that has let itself have more files open than it was started with, as `lake` does, a child finds the limit that this one was started with, and all else that a request
+/// sets up as without that; so does one that can't start. (A process of its own: this test, run once more by itself. The limit is the whole process's.)
+#[test]
+fn a_child_of_one_with_many_files_has_the_limit_that_this_one_was_started_with() {
+    const APART: &str = "SLEAN_SPAWN_APART";
+    if std::env::var_os(APART).is_none() {
+        let mut own = std::process::Command::new(std::env::current_exe().unwrap());
+        let name = "a_child_of_one_with_many_files_has_the_limit_that_this_one_was_started_with";
+        let ran = own
+            .args(["--exact", name, "--nocapture"])
+            .env(APART, "1")
+            .output()
+            .unwrap();
+        assert!(
+            ran.status.success(),
+            "{}",
+            String::from_utf8_lossy(&ran.stdout)
+        );
+        return;
+    }
+    // SAFETY: once, before any Lean object of this process: the handle class and Lean's signals.
+    unsafe { slean_rt_core::init::lean_initialize_runtime_module() };
+    // SAFETY: a plain C struct, filled in and read.
+    let few = unsafe {
+        let mut limit: libc::rlimit = std::mem::zeroed();
+        assert_eq!(libc::getrlimit(libc::RLIMIT_NOFILE, &mut limit), 0);
+        limit.rlim_cur = limit.rlim_max.min(777);
+        assert_eq!(libc::setrlimit(libc::RLIMIT_NOFILE, &limit), 0);
+        limit.rlim_cur
+    };
+    slean_os::allow_many_open_files();
+    assert!(slean_os::start::needs_its_limit_back());
+    let ran = |cmd: &str,
+               args: &[&str],
+               cwd: Option<&str>,
+               env: &[(&str, Option<&str>)],
+               inherit,
+               setsid| {
+        let r = spawn(cmd, args, cwd, env, inherit, setsid, NUL).unwrap();
+        (r.exit, String::from_utf8(r.stdout).unwrap())
+    };
+    let script = r#"ulimit -n; pwd; echo "$NEW ${PATH-none}"; echo err >&2; set -- $(cat /proc/$$/stat); [ "$6" = "$1" ] && echo leader; exit 3"#;
+    let path = std::env::var("PATH").unwrap();
+    let new = [("NEW", Some("new"))];
+    assert_eq!(
+        ran("sh", &sh(script), Some("/"), &new, true, false),
+        (3, format!("{few}\n/\nnew {path}\n"))
+    );
+    assert_eq!(
+        ran("sh", &sh(script), Some("/"), &new, true, true),
+        (3, format!("{few}\n/\nnew {path}\nleader\n"))
+    );
+    let own_path = [("PATH", Some("/usr/bin:/bin"))];
+    assert_eq!(
+        ran("sh", &sh(script), Some("/"), &own_path, false, false),
+        (3, format!("{few}\n/\n /usr/bin:/bin\n"))
+    );
+    // (every signal has its default action and none is blocked, as in a child of any other process)
+    let (exit, said) = ran(
+        "sh",
+        &sh(r#"grep -E '^Sig(Ign|Blk)' /proc/self/status"#),
+        None,
+        &[],
+        true,
+        false,
+    );
+    let field = |name: &str| {
+        let v = said.lines().find_map(|l| l.strip_prefix(name)).unwrap();
+        u64::from_str_radix(v.trim(), 16).unwrap()
+    };
+    assert_eq!((exit, field("SigBlk:")), (0, 0), "{said}");
+    assert_eq!(field("SigIgn:") & (1 << (libc::SIGPIPE - 1)), 0, "{said}");
+    // (what only the child finds, and what can't start)
+    assert_eq!(
+        ran("sh", &sh("ulimit -n"), None, &[("PATH", None)], true, false),
+        (0, format!("{few}\n"))
+    );
+    let fails = |cmd, args: &[&str], cwd| spawn(cmd, args, cwd, &[], true, false, NUL).is_err();
+    assert!(fails("slean-no-such-program", &[], None));
+    assert!(fails("sh", &sh("echo ran"), Some("/nonexistent/slean")));
+}

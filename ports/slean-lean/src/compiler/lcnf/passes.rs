@@ -419,7 +419,7 @@ pub fn installers_applied(m: &CoreM<'_>) -> bool {
     lean_types::lean::environment::PersistentEnvExtensionState::<Obj, Obj>::cast_ref(st)
         .imported_entries()
         .iter()
-        .any(|es| !es.is_empty())
+        .any(|es| crate::env::pack_read::entries_len(es) != 0)
 }
 
 /// `addPass declName`: the pass installer `declName` run on the current pass manager, the result

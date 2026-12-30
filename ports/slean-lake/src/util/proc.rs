@@ -158,7 +158,8 @@ fn io_output(
             Ok(out) => out,
             Err(e) => return Ok(Err(e)),
         };
-        let changed = noted.as_ref().is_none_or(|(_, run)| run.had_effects());
+        let noted = noted.as_ref().map(|(_, run)| run);
+        let changed = may_have_changed(noted, asked.as_ref().map(|(_, asked)| asked));
         if kind == Kind::Lean && !changed && was_refused(&out) {
             return Err(Ok(out));
         }
@@ -170,27 +171,38 @@ fn io_output(
     })
 }
 
-/// spec 031 FR144: whether the system refused to start a program for want of processes or memory, which others that end give back.
-fn is_refused(e: &IoError) -> bool {
-    #[cfg(unix)]
-    {
-        use lean_types::init::system::io_error::ErrorView;
-        use nix::errno::Errno::{EAGAIN, ENOMEM};
-        let ErrorView::ResourceExhausted { os_code, .. } = e.view() else {
-            return false;
-        };
-        [EAGAIN, ENOMEM].iter().any(|&no| no as u32 == os_code)
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = e;
-        false
+/// spec 044 FR41: whether a module's `lean` changed something outside, or may have: by the build's table, or by what it said itself, where that's how it's told.
+fn may_have_changed(
+    noted: Option<&slean_rt::runs::Run>,
+    asked: Option<&slean_base::imported::Asked>,
+) -> bool {
+    match (noted, asked) {
+        (Some(run), _) => run.had_effects(),
+        (None, Some(asked)) => asked.has_changed_something(),
+        (None, None) => true,
     }
 }
 
-/// spec 031 FR144: whether a module's `lean` ended for want of a thread: by `SIGABRT`, in stock Lean's words.
+/// spec 031 FR144: whether the system refused to start a program for want of processes or memory, which others that end give back. The error has the system's own number
+/// for it: on Unix as one of what's used up, and Windows' in the words of any other.
+fn is_refused(e: &IoError) -> bool {
+    use lean_types::init::system::io_error::ErrorView;
+    let (ErrorView::ResourceExhausted { os_code, .. } | ErrorView::OtherError { os_code, .. }) =
+        e.view()
+    else {
+        return false;
+    };
+    // fits: the system's numbers are few
+    let number = os_code as i32;
+    let of_the_system = std::io::Error::from_raw_os_error(number);
+    slean_base::thread::is_want_of_room(&of_the_system)
+}
+
+/// spec 031 FR144: whether a module's `lean` ended for want of a thread: it ended itself, in stock Lean's words.
 fn was_refused(out: &Output) -> bool {
-    out.exit_code() == 134 && out.stderr().as_str().contains(slean_base::thread::REFUSED)
+    // fits: a process's exit code is a 32-bit word
+    out.exit_code() == slean_base::exit_code::ABORTED as u32
+        && out.stderr().as_str().contains(slean_base::thread::REFUSED)
 }
 
 pub(crate) fn raw_proc_in(
@@ -495,5 +507,43 @@ mod tests {
             ],
         );
         assert_eq!(super::cmd_log(&args), ".> LEAN_PATH=/lib lean A.lean");
+    }
+
+    /// spec 044 FR41: a run of which nobody says that it changed nothing may have changed something: another program's, and one for which the build's table has no place.
+    #[test]
+    fn a_run_of_which_nobody_says_so_may_have_changed_something() {
+        let dir = std::env::temp_dir().join(format!("slean-may-have-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let asked = slean_base::imported::Asked::of(&dir.join("M.olean")).unwrap();
+        assert!(super::may_have_changed(None, None));
+        assert!(super::may_have_changed(None, Some(&asked)));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// spec 031 FR144: that the system has no room for one more process is told from all else that can be wrong with a program, by the error that
+    /// `IO.Process.spawn` gives on this system.
+    #[test]
+    fn a_refused_process_is_told_from_one_that_isn_t_there() {
+        use super::{IoError, LOption, LString, OptionApi as _};
+        use lean_types::init::system::io_error::ErrorApi as _;
+        let (room, others): (&[u32], &[u32]) = match cfg!(windows) {
+            // NOT_ENOUGH_MEMORY, COMMITMENT_LIMIT; FILE_NOT_FOUND, ACCESS_DENIED, BAD_EXE_FORMAT
+            true => (&[8, 1455], &[2, 5, 193]),
+            // EAGAIN, ENOMEM; ENOENT, E2BIG, EACCES
+            false => (
+                &[if cfg!(target_os = "macos") { 35 } else { 11 }, 12],
+                &[2, 7, 13],
+            ),
+        };
+        let error = |number: u32| match cfg!(windows) {
+            true => IoError::other_error(number, LString::new("")),
+            false => IoError::resource_exhausted(LOption::none(), number, LString::new("")),
+        };
+        assert!(room.iter().all(|number| super::is_refused(&error(*number))));
+        assert!(
+            !others
+                .iter()
+                .any(|number| super::is_refused(&error(*number)))
+        );
     }
 }

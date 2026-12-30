@@ -534,7 +534,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         (None, Some(dir)) => {
             // spec 004 FR94
-            crate::alike::check(&[slean.join("bin/lean"), dir.join("bin/lean")])?;
+            crate::alike::check_since(&slean.join("bin/lean"), &dir.join("bin/lean"))?;
             (Beside::Older, Some(dir))
         }
         (None, None) => (Beside::Stock, None),

@@ -20,6 +20,12 @@ pub struct Layout {
     pub null_ok: bool,
 }
 
+/// Whether an element of a scalar array can have so many bytes: a `ByteArray`'s has 1, a `Float32Array`'s 4, a `FloatArray`'s 8.
+#[inline]
+pub fn is_an_element(bytes: u8) -> bool {
+    matches!(bytes, 1 | 2 | 4 | 8)
+}
+
 /// The layout of the object whose bytes start `b`, from its header and the fields its size
 /// depends on, or why it can have none (its header, or those fields, cut short; a size its
 /// fields cannot have; a tag no compacted region holds). Its bignums are GMP's
@@ -77,7 +83,7 @@ pub fn layout(b: &[u8]) -> Result<Layout, String> {
                 return Err("a truncated scalar array".into());
             };
             let esz = u64::from(other);
-            if !matches!(esz, 1 | 2 | 4 | 8) || n > cap {
+            if !is_an_element(other) || n > cap {
                 return Err(format!(
                     "a scalar array of size {n}, capacity {cap}, element size {esz}"
                 ));

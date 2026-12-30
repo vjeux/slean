@@ -6,10 +6,9 @@ use std::path::{Path, PathBuf};
 pub const PACK_TOOLCHAIN_USAGE: &str = "  slean-pack-toolchain [--toolchain DIR] [--out DIR]
       spec 035 FR8, spec 017 FR53: OUT (default target/slean-pack-toolchain), the toolchain DIR
       (default target/slean-toolchain) with its Lean core held as released: its files hard links
-      to DIR's (copies across file systems), lib/lean's module files replaced by one package
-      pack, lib/lean/core.slean, compact as the release ships it (about 3.3 GB of memory and two
-      minutes). `oracle lean-tests --slean OUT/bin/lean` then runs the corpus with every core
-      import read from it, its first run making it raw.
+      to DIR's (copies across file systems), lib/lean's module files replaced by one file,
+      lib/lean/core.slean, as the release ships it (about 3.3 GB of memory). `oracle lean-tests
+      --slean OUT/bin/lean` then runs the corpus with every core import read from it.
 ";
 
 pub fn pack_toolchain(mut args: impl Iterator<Item = String>) -> Result<(), String> {
@@ -34,7 +33,7 @@ pub fn pack_toolchain(mut args: impl Iterator<Item = String>) -> Result<(), Stri
 
 /// spec 035 FR8, spec 017 FR53: `out` made `from`'s toolchain with its Lean core held as
 /// released: its files hard links to `from`'s (slean_oracle::fetch::link_tree), lib/lean's
-/// module files replaced by one package pack, lib/lean/core.slean, compact (release::core_pack);
+/// module files replaced by one file, lib/lean/core.slean (release::core_pack);
 /// a line saying what was replaced and how long it took. The default-path canary's release
 /// layout (spec 004 FR49) is made by it.
 pub(crate) fn pack_toolchain_into(from: &Path, out: &Path) -> Result<String, String> {
@@ -60,13 +59,12 @@ pub(crate) fn pack_toolchain_into(from: &Path, out: &Path) -> Result<String, Str
     let started = std::time::Instant::now();
     let c = crate::release::core_pack(out, None)?;
     Ok(format!(
-        "{}: {} modules' files ({} MB) replaced by {} ({} MB raw, {} MB compact) in {:.0} s",
+        "{}: {} modules' files ({} MB) replaced by {} ({} MB) in {:.0} s",
         out.display(),
         c.modules,
         c.files / 1_000_000,
         slean_pack::install::CORE,
-        c.raw / 1_000_000,
-        c.compact / 1_000_000,
+        c.bytes / 1_000_000,
         started.elapsed().as_secs_f64()
     ))
 }

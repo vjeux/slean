@@ -31,7 +31,8 @@ use slean_base::sync::RwLock;
 use slean_record::ConstPart;
 use slean_rt::containers::{asked, hash_map::raw};
 use slean_rt::lean::{
-    Boxed, Held, LeanArray, LeanClosure, LeanMPZ, LeanMaxCtorTag, LeanString, LeanTask,
+    Boxed, Held, LeanArray, LeanClosure, LeanExternal, LeanMPZ, LeanMaxCtorTag, LeanString,
+    LeanTask,
 };
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 
@@ -254,7 +255,23 @@ const COUNTS: &[Held] = &[Held {
 }];
 
 /// The fields told of in every process, each with what makes what's left to be made in it.
-pub static ALWAYS: [(Field, Makes); 5] = [
+pub static ALWAYS: [(Field, Makes); 6] = [
+    // `buckets` of a hash map that's made when somebody first reads it (spec 017 FR101)
+    (
+        Field {
+            shape: Shape {
+                constructor: lean_obj::later::NUMBER,
+                objects: 3,
+                scalars: 0,
+            },
+            field: 1,
+            known_by: &[an(2, LeanExternal)],
+            holds: anything,
+            tells_of_moves: true,
+            before_read: Notes::OfImports(never_changes),
+        },
+        make_map,
+    ),
     // `extensions` and `irBaseExts`: the imported entries an import left to be built
     (
         of::<kinds::KernelEnvironment>(3, kernel_environment_states, KERNEL_ENVIRONMENTS),
@@ -420,6 +437,11 @@ fn make_states_of_a_task(exts: &Obj, o: Option<&Obj>) {
 
 fn make_module_entries(entries: &Obj, _: Option<&Obj>) {
     pack_read::build_module_entries(entries);
+}
+
+/// (One that waits is held by those that wait, too. So whoever reads a field of it can look at it.)
+fn make_map(_: &Obj, o: Option<&Obj>) {
+    o.into_iter().for_each(lean_obj::later::made);
 }
 
 fn is_task(o: &Obj) -> bool {

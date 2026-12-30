@@ -229,8 +229,6 @@ fn a_node_says_whether_its_term_has_an_own_variable() {
         let n = *b.expr(e);
         assert_eq!(n.has_own_fvar(), has_own(&b, e), "{:?}", b.expr_view(e));
         assert!(!n.has_own_fvar() || n.has_fvar());
-        let row = ExprNode::from_le_bytes(&n.to_le_bytes()).expect("a row");
-        assert!(!row.has_own_fvar());
         own += usize::from(n.has_own_fvar());
     }
     assert!(

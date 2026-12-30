@@ -1395,13 +1395,6 @@ struct Loader<'e> {
     skip: &'e FxHashSet<NameId>,
     /// This file's constants decoded into the store by earlier checks ([`Known::locals_held`]).
     held: &'e FxHashMap<NameId, (Arc<Record>, ConstantInfo)>,
-    /// Their serials ([`Known::serials`]), and the objects of the constants the store's environment
-    /// holds ([`Known::objs`]).
-    serials: &'e FxHashMap<NameId, u64>,
-    objs: &'e FxHashMap<NameId, (SharedObj, bool)>,
-    /// The serials of the constants this check loaded that the loader vouches for
-    /// ([`slean_kernel::EnvLoader::serial`]).
-    vouched: std::cell::RefCell<FxHashMap<NameId, u64>>,
     /// Lean's names of the store's name ids ([`Known::names`]).
     names: &'e std::cell::RefCell<FxHashMap<NameId, SharedObj>>,
     /// The imported constants loaded (persistent objects, which their names keep for the rest of
@@ -1541,8 +1534,6 @@ impl<'e> Loader<'e> {
         theorems: bool,
         skip: &'e FxHashSet<NameId>,
         held: &'e FxHashMap<NameId, (Arc<Record>, ConstantInfo)>,
-        serials: &'e FxHashMap<NameId, u64>,
-        objs: &'e FxHashMap<NameId, (SharedObj, bool)>,
         names: &'e std::cell::RefCell<FxHashMap<NameId, SharedObj>>,
         kvt: &'e SharedKvTable,
         memo: &'e Memo,
@@ -1556,9 +1547,6 @@ impl<'e> Loader<'e> {
             theorems,
             skip,
             held,
-            serials,
-            objs,
-            vouched: Default::default(),
             names,
             imported: Default::default(),
             fresh: Default::default(),
@@ -1598,9 +1586,6 @@ impl slean_kernel::EnvLoader for Loader<'_> {
             && record.as_ref().is_none_or(|own| own.fingerprint == r.fingerprint)
         {
             self.note_meta_local(name, ci.obj());
-            if let Some(&s) = self.serials.get(&name) {
-                self.vouched.borrow_mut().insert(name, s);
-            }
             // With its value, when an earlier check asked for it: this one unfolds the constant
             // without asking.
             self.record_read(&n, Some(&ci), has_value(c));
@@ -1612,23 +1597,6 @@ impl slean_kernel::EnvLoader for Loader<'_> {
             record,
         };
         crate::ahead::reading(|| self.read_in(name, n, c, local))
-    }
-
-    /// spec 014 FR63: 0 for an imported constant (fixed for the process); for one of this file's
-    /// constants held in the store, the serial its object got when it was held: a constant Lean
-    /// declares again (another branch, an edit) is another object, decoded afresh, with no serial
-    /// until it is held under a new one.
-    fn serial(&self, name: NameId) -> Option<u64> {
-        if self.skip.contains(&name) {
-            return None;
-        }
-        if let Some(&s) = self.vouched.borrow().get(&name) {
-            return Some(s);
-        }
-        self.objs
-            .get(&name)
-            .filter(|(_, is_imported)| *is_imported)
-            .map(|_| 0)
     }
 
     /// The value of the definition, theorem or opaque constant `name` the kernel unfolds, which
@@ -1698,8 +1666,6 @@ impl Loader<'_> {
                 self.fresh.borrow_mut().push((n.into_obj(), r));
             }
         } else {
-            // An imported constant is the same for the life of the process.
-            self.vouched.borrow_mut().insert(name, 0);
             self.imported.borrow_mut().push(n.into_obj());
         }
         Ok(Some(c))
@@ -1932,11 +1898,6 @@ struct Known {
     /// This file's constants decoded into the store, by name, with the object each was decoded
     /// from: a check loads one from here when its environment holds the same object.
     locals_held: FxHashMap<NameId, (Arc<Record>, ConstantInfo)>,
-    /// A serial for each of them, new each time one is held (spec 014 FR63: what the fast kernel
-    /// found of a `Nat` operation's definition stays good while the constant keeps its serial), and
-    /// the last given.
-    serials: FxHashMap<NameId, u64>,
-    next_serial: u64,
     /// This file's constants the last checks loaded with none held for their object (name,
     /// constant), decoded into the store before the next check.
     locals_next: Vec<(SharedObj, Arc<Record>)>,
@@ -2158,8 +2119,6 @@ impl Known {
             locals: Vec::new(),
             persist: Vec::new(),
             locals_held: FxHashMap::default(),
-            serials: FxHashMap::default(),
-            next_serial: 0,
             locals_next: Vec::new(),
             values_next: Vec::new(),
             names: Default::default(),
@@ -2242,8 +2201,6 @@ fn check_with<P: cache_access::CachePolicy>(
         theorems,
         &skip,
         &known.locals_held,
-        &known.serials,
-        &known.objs,
         &known.names,
         &known.kvt,
         &known.memo,
@@ -2728,6 +2685,46 @@ pub(crate) struct Held<At> {
     pub(crate) as_read: FxHashSet<At>,
 }
 
+/// Of each of the constants `of` among `all` what stands for its name, where it is what the kernel read of `env`'s own one of that name, in one of the ways `how`: on
+/// as many threads as there are for it.
+fn as_read<C: Somebodys + ?Sized>(
+    env: &Environment,
+    all: &C,
+    of: &[C::At],
+    how: &[As],
+) -> Vec<Option<slean_base::hash::Digest>> {
+    let own = env.own();
+    slean_base::desks::each(of.len(), |i| {
+        let name = all.name(of[i])?;
+        let said = own.get(&name)?.said()?;
+        let is_one = how.iter().any(|&how| all.is(of[i], said, how));
+        is_one.then_some(name)
+    })
+}
+
+/// Whether `whole`, of the constants `all`, are `env`'s own, all of them, each once and what the kernel read of it, and `shown` what a module shows of them, as seen
+/// by comparing them with that alone. A yes is right; where it's no, [`written_otherwise`] says more.
+pub(crate) fn are_as_read<C: Somebodys + ?Sized>(
+    env: &Environment,
+    all: &C,
+    whole: &[C::At],
+    shown: &[C::At],
+) -> bool {
+    let Some(names) = as_read(env, all, whole, &[As::Itself])
+        .into_iter()
+        .collect::<Option<Vec<_>>>()
+    else {
+        return false;
+    };
+    let once: FxHashSet<_> = names.iter().copied().collect();
+    let mut is = once.len() == names.len();
+    env.own()
+        .each(&mut |r| is &= once.contains(&r.fingerprint.name));
+    is && as_read(env, all, shown, &[As::Shown, As::Itself])
+        .iter()
+        .all(Option::is_some)
+}
+
 /// Whether `whole`, of the constants `all`, are `env`'s own, all of them and each as it got in, and `shown`, some of them as a module shows
 /// them to its importers, are right so (spec 014 FR99). Each is compared with what the kernel read, on as many threads as there are for it;
 /// where that isn't a yes, it's read again, as the object that `object` gives.
@@ -2741,18 +2738,9 @@ pub(crate) fn written_otherwise<C: Somebodys + ?Sized, E>(
     use crate::unfit::constant as made_of;
     use slean_olean::agree::{code_of, shown as shown_as};
     let own = env.own();
-    // Those of them that are so what the kernel read, by what stands for their names.
-    let as_read = |of: &[C::At], how: &[As]| {
-        slean_base::desks::each(of.len(), |i| {
-            let name = all.name(of[i])?;
-            let said = own.get(&name)?.said()?;
-            let is_one = how.iter().any(|&how| all.is(of[i], said, how));
-            is_one.then_some(name)
-        })
-    };
     let (whole_read, shown_read) = (
-        as_read(whole, &[As::Itself]),
-        as_read(shown, &[As::Shown, As::Itself]),
+        as_read(env, all, whole, &[As::Itself]),
+        as_read(env, all, shown, &[As::Shown, As::Itself]),
     );
     let mut held = Held {
         otherwise: Vec::new(),
@@ -2989,8 +2977,6 @@ fn bring_base<B: TermsMut>(
             continue;
         };
         known.locals_held.insert(id, (r, c));
-        known.next_serial += 1;
-        known.serials.insert(id, known.next_serial);
     }
     // The values the last checks' kernel asked for go to the store with their constants' records,
     // for the checks after this one to unfold them without decoding them again: a value the
@@ -3406,8 +3392,6 @@ pub fn with_persistent_meta_checker<C: slean_meta_arena::ctx::ReduceCtx, R>(
             known.theorems,
             &skip,
             &known.locals_held,
-            &known.serials,
-            &known.objs,
             &known.names,
             &known.kvt,
             &known.memo,
@@ -3617,8 +3601,6 @@ fn nbe_inductive_in<P: cache_access::CachePolicy>(
             theorems,
             &skip,
             &known.locals_held,
-            &known.serials,
-            &known.objs,
             &known.names,
             &known.kvt,
             &known.memo,
@@ -3835,8 +3817,6 @@ pub(crate) fn kernel_query(
             known.theorems,
             &skip,
             &known.locals_held,
-            &known.serials,
-            &known.objs,
             &known.names,
             &known.kvt,
             &known.memo,
@@ -4539,13 +4519,13 @@ mod tests {
     #[test]
     fn a_new_store_serves_its_first_imports_as_it_is() {
         let mut known = Known::new(false);
-        known.next_serial = 5;
+        let new = known.id;
         adopt_imports(&mut known, Obj::boxed(1));
-        assert_eq!(known.next_serial, 5, "the new store is kept");
+        assert_eq!(known.id, new, "the new store is kept");
         adopt_imports(&mut known, Obj::boxed(1));
-        assert_eq!(known.next_serial, 5, "the same imports");
+        assert_eq!(known.id, new, "the same imports");
         adopt_imports(&mut known, Obj::boxed(2));
-        assert_eq!(known.next_serial, 0, "other imports: afresh");
+        assert_ne!(known.id, new, "other imports: afresh");
     }
 
     /// spec 014 FR15: the Meta checker's loaded constants are named by its overlay's ids: a check on
@@ -4735,6 +4715,12 @@ fn meta_locals_follow_overlay(kept: bool) {
 /// that keeps them for another environment checks that it holds the same objects.
 pub fn take_meta_locals() -> Vec<(NameId, Obj)> {
     META_LOCALS.with(|v| std::mem::take(&mut *v.borrow_mut()))
+}
+
+/// spec 044 FR47: lets go of what the kernel knows of the environments that nobody else has any more, those of sessions that have
+/// ended. It keeps the maps of constants of each environment that it knows, so it's asked after everybody else who had one.
+pub fn let_go_of_the_ended() {
+    crate::records::let_go();
 }
 
 /// spec 044 FR58: drops what this thread's checks keep for its next one: tables that hold nothing but have room, and the constants that a `Meta`

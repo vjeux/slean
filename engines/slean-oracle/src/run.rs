@@ -197,7 +197,11 @@ pub fn run(
         .collect();
     // spec 040 FR87: `--fail-fast`: after an item fails, errs or times out, no other item starts.
     let stopped = std::sync::atomic::AtomicBool::new(false);
+    let is_over = || (ctx.until).is_some_and(|until| Instant::now() >= until);
     let mut results = pool::run(corpus.name(), jobs, ctx.jobs, |item| {
+        if is_over() {
+            return not_run(item, OUT_OF_TIME);
+        }
         if ctx.fail_fast && stopped.load(std::sync::atomic::Ordering::SeqCst) {
             return not_run(
                 item,
@@ -215,6 +219,13 @@ pub fn run(
         }
         r
     });
+    let late = results.iter().filter(|r| r.detail == OUT_OF_TIME).count();
+    if late > 0 {
+        notes.push(format!(
+            "--minutes: {late} of the {} item(s) didn't run",
+            results.len()
+        ));
+    }
     // spec 040 FR86: no worker outlives the run.
     crate::workers::shutdown();
     // Heartbeat-only differences of listed tests don't block (spec 040 FR8).
@@ -287,6 +298,9 @@ pub fn failed_in(path: &Path) -> std::collections::HashSet<String> {
         })
         .unwrap_or_default()
 }
+
+/// Why an item didn't run that the time didn't suffice for (spec 040 FR137).
+const OUT_OF_TIME: &str = "not run: the time that --minutes gave was over";
 
 /// spec 040 FR87: an item left unrun, and why.
 fn not_run(item: &corpus::Item, why: &str) -> corpus::ItemResult {

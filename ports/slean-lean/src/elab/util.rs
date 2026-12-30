@@ -4,9 +4,9 @@
 //! rest of the module stays compiled.
 
 use crate::elab::port_util::coerced_text as format_text;
+use crate::elab::port_util::of_format_line as format_line;
 use crate::elab::port_util::text;
 pub(crate) use crate::elab::pre_definition::basic::with_ref_meta as meta_with_ref;
-use crate::elab_decl::mutual_inductive::of_format_line as format_line;
 use lean_obj::Value;
 use lean_types::init::prelude::{MacroScopesView, MacroScopesViewApi, Name, Syntax};
 use lean_types::lean::elab::util::{MacroStackElem, MacroStackElemApi};

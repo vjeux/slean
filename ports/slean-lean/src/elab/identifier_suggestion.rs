@@ -52,8 +52,6 @@ lean_obj::import! {
     pap fn export_entries_pap() -> Closure = "l___private_Lean_IdentifierSuggestion_0__Lean_mkExistingToIncorrect___lam__3___boxed" / 1;
     /// The extensions' `mkInitial`, `pure {}` (`_lam_4`, over `{}`).
     pap fn mk_initial_pap(empty: Obj) -> Closure = "l___private_Lean_IdentifierSuggestion_0__Lean_mkExistingToIncorrect___lam__4___boxed" / 2;
-    /// The extensions' `addImportedFn`, `fun _ => pure {}` (`_lam_5`, over `{}`).
-    pap fn add_imported_pap(empty: Obj) -> Closure = "l___private_Lean_IdentifierSuggestion_0__Lean_mkExistingToIncorrect___lam__5___boxed" / 4;
     /// The attribute's default `erase` (`initFn._lam_1`, over the attribute's name).
     pap fn erase_pap(attr: Obj) -> Closure = "l___private_Lean_IdentifierSuggestion_0__Lean_initFn___lam__1_00___x40_Lean_IdentifierSuggestion_3030853032____hygCtx___hyg_2____boxed" / 5;
     /// The attribute's `add` (`initFn._lam_2`, over both extensions and its constants).
@@ -154,16 +152,6 @@ pub fn mk_initial(empty: Obj) -> Obj {
     lean_obj::closure::est_out(Ok(empty))
 }
 
-/// The extensions' `addImportedFn := fun _ => pure {}` (`_lam_5`, over `{}`).
-#[lean_obj::lean_export(
-    "_private.Lean.IdentifierSuggestion.0.Lean.mkExistingToIncorrect._lam_5",
-    world,
-    boxed
-)]
-pub fn add_imported(empty: Obj, _arrays: &Obj, _ctx: &Obj) -> Obj {
-    lean_obj::closure::est_out(Ok(empty))
-}
-
 /// `registerPersistentEnvExtension { name, mkInitial := pure {}, addImportedFn := fun _ => pure
 /// {}, addEntryFn, exportEntriesFn }`, the other fields their defaults.
 fn register(ext_name: Name, add_entry: Closure) -> Result<Ext, IoError> {
@@ -172,7 +160,7 @@ fn register(ext_name: Name, add_entry: Closure) -> Result<Ext, IoError> {
     let core = lean_types::lean::environment::PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
         ext_name,
         mk_initial_pap(empty.clone()).into_obj(),
-        add_imported_pap(empty).into_obj(),
+        crate::env::env_extension::imports_as(empty).into_obj(),
         add_entry.into_obj(),
         export_entries_ex_pap().into_obj(),
         stats_pap().into_obj(),
@@ -437,11 +425,11 @@ fn lookup(env: &LeanEnvironment, ext: &Obj, key: &Name) -> NameSet {
     st.imported_entries()
         .iter()
         .fold(local, |results, entries| {
-            let entries = LArray::<Entry>::cast_ref(entries.as_obj());
-            let Some(e) = crate::compiler_ir::bin_search_named(entries, key) else {
+            let entries = lean_obj::retype(entries.clone());
+            let Some(its) = crate::env::pack_read::module_pair(entries, key) else {
                 return results;
             };
-            e.snd()
+            LArray::<Name>::cast_ref(&its)
                 .iter()
                 .fold(results, |acc, n| acc.insert(cmp, n.clone()))
         })

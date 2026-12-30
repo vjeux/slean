@@ -3,7 +3,8 @@
 //! splits) as long as everything else is the reference's, so the files can differ in bytes while
 //! holding the same module: the same imports, declaration names, kinds, universe parameters and
 //! types, the same values for every declaration but a theorem, and the same extension entries,
-//! except that a theorem's axioms (`exportedAxiomsExt`, computed from its proof) may be fewer.
+//! except that a theorem's axioms (`exportedAxiomsExt`, computed from its proof) may be fewer, and that slean's leaves out of
+//! what constants were declared as (`privateConstKindsExt`) what isn't so of the module's own (spec 014 FR112).
 
 use crate::error::{Result, corrupt};
 use crate::image::{Image, Ptr};
@@ -26,6 +27,10 @@ const STR_VAL: u8 = 1;
 /// The name of the extension whose entries are each theorem's axioms.
 pub const EXPORTED_AXIOMS: NameLit =
     name!("_private.Lean.Util.CollectAxioms.0.Lean.exportedAxiomsExt");
+
+/// The name of the extension whose entries are what constants were declared as.
+pub const DECLARED_KINDS: NameLit =
+    name!("_private.Lean.OriginalConstKind.0.Lean.privateConstKindsExt");
 
 /// The extension whose entries are the module's IR declarations (a module without the module system
 /// keeps its IR in its `.olean`).
@@ -87,6 +92,8 @@ pub struct Equivalence {
     pub proofs_differ: Vec<Name>,
     /// The theorems with fewer axioms in the second file.
     pub fewer_axioms: Vec<Name>,
+    /// spec 014 FR112: the names of which the first file says that they were declared as something that the module has no constant for, and the second nothing.
+    pub not_declared: Vec<Name>,
     /// The auxiliary theorems of a theorem's proof (`<theorem>._proof_N`: part of that proof, DEC-7)
     /// whose statements differ.
     pub auxiliaries_differ: Vec<Name>,
@@ -422,6 +429,10 @@ fn entries_apart(
     }
     if is(EXPORTED_AXIOMS) {
         fewer_axioms(cmp, ex, ey, out)?;
+        return Ok(None);
+    }
+    if is(DECLARED_KINDS) {
+        without_what_isnt_so(cmp, ex, ey, out)?;
         return Ok(None);
     }
     if !same_up_to_renaming(reference, slean, ex, ey, &cmp.certificates)? {
@@ -816,6 +827,37 @@ fn fewer_axioms(cmp: &mut Cmp<'_>, ex: Ptr, ey: Ptr, out: &mut Equivalence) -> R
         }
     }
     Ok(())
+}
+
+/// `privateConstKindsExt`'s entries, `(declaration, kind)` pairs: slean's are those of the reference's that are so of a constant of the module, all of them and in the same order
+/// (spec 014 FR112). An entry that isn't so is of a theorem or a definition that the kernel refused, or whose statement is wrong, its error dropped.
+fn without_what_isnt_so(cmp: &mut Cmp<'_>, ex: Ptr, ey: Ptr, out: &mut Equivalence) -> Result<()> {
+    let (a, b) = (cmp.a, cmp.b);
+    let differ = || corrupt("the modules differ: the entries of privateConstKindsExt");
+    // (of the last part, which has all constants: both modules have the same, or this isn't asked)
+    let own = ModuleData::read(a, a.root())?.constants.into_iter();
+    let own = own.map(|c| {
+        let c = crate::decode::constant_at(a, c)?;
+        Ok((a.name(c.name())?, c.kind_number()))
+    });
+    let own: FxHashMap<Name, u64> = own.collect::<Result<_>>()?;
+    let mut theirs = b.array(ey)?.collect::<Vec<_>>().into_iter().peekable();
+    for x in a.array(ex)? {
+        let (name, kind) = {
+            let x = a.ctor(x, "Prod")?;
+            (a.name(x.field(0)?)?, x.field(1)?.unbox())
+        };
+        let is_so = kind.is_some() && own.get(&name).copied() == kind;
+        match theirs.next_if(|_| is_so) {
+            Some(y) if cmp.same(x, y)? => {}
+            None if !is_so => out.not_declared.push(name),
+            _ => return Err(differ()),
+        }
+    }
+    match theirs.next() {
+        None => Ok(()),
+        Some(_) => Err(differ()),
+    }
 }
 
 /// spec 001 DEC-9: [`UNIQ_RENAMED`]'s and [`MCTX_RENAMED`]'s entries, the reference's and slean's,
@@ -2433,6 +2475,54 @@ mod tests {
         let its = equivalent(&its[0], &its[1]).unwrap().proofs_differ;
         let functional: Name = [Part::Str("A.B"), Part::Str("_f")].into_iter().collect();
         assert_eq!(its, [functional]);
+    }
+
+    /// spec 014 FR112: what the reference says of a constant that the module hasn't, or has as another kind, may be missing, and nothing else: not what's so of one, nor may there be more,
+    /// or something else of one.
+    #[test]
+    fn what_isnt_so_of_a_modules_constants_may_be_missing() {
+        // (each list is written by hand: as the reference has it, and as it's compared with that)
+        let with = |says: &str| {
+            compiled(&format!(
+                "import Lean\naxiom one : True\ntheorem two : True := trivial\ndef three := 3\nopen Lean in\nrun_meta do\n  \
+                 let of (n : Name) (k : ConstantKind) : EnvExtensionEntry := unsafe unsafeCast (n, k)\n  \
+                 let its : Array EnvExtensionEntry := #[{says}]\n  \
+                 let all : OLeanEntries (Array EnvExtensionEntry) := {{ exported := its, server := its, «private» := its }}\n  \
+                 persistentEnvExtensionsRef.modify (·.map fun e => if e.name.toString.endsWith \"privateConstKindsExt\" then {{ e with exportEntriesFn := fun _ _ => all }} else e)\n"
+            ))
+        };
+        let two = "of `two .thm";
+        let three = "of `three .defn";
+        let wrong = "of `one .thm";
+        let nobody = "of `nobody .thm";
+        let reference = with(&[nobody, two, wrong, three].join(", "));
+        let not_said = |says: &[&str]| {
+            let its = equivalent(&reference, &with(&says.join(", ")));
+            its.map(|e| {
+                e.not_declared
+                    .iter()
+                    .map(Name::to_string)
+                    .collect::<Vec<_>>()
+            })
+            .map_err(|e| e.to_string())
+        };
+        assert_eq!(not_said(&[nobody, two, wrong, three]), Ok(vec![]));
+        assert_eq!(
+            not_said(&[two, three]),
+            Ok(vec!["nobody".into(), "one".into()])
+        );
+        for other in [
+            &[two][..],
+            &[three],
+            &[three, two],
+            &[two, three, "of `four .thm"],
+            &[two, two, three],
+            &["of `two .axiom", three],
+            &[nobody, two, three],
+        ] {
+            let why = not_said(other).expect_err("another list");
+            assert!(why.contains("the entries of privateConstKindsExt"), "{why}");
+        }
     }
 
     /// spec 001 DEC-9: a text holds another up to the generated IDs' numbers (`#guard_msgs`'s

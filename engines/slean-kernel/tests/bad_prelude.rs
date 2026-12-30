@@ -27,6 +27,7 @@
 
 use slean_kernel::nbe::check_export_nbe;
 use slean_kernel::{CheckOptions, Failure};
+use slean_test_env::on_threads;
 use std::sync::mpsc;
 use std::time::Duration;
 
@@ -47,11 +48,8 @@ fn verdict(text: Vec<u8>, threads: usize) -> Result<(), (Failure, String)> {
         .stack_size(64 << 20)
         .spawn(move || {
             let ex = slean_olean::ndjson::read_bytes(&text).expect("read the export");
-            let opts = CheckOptions {
-                threads,
-                ..CheckOptions::default()
-            };
-            let r = check_export_nbe(&ex.store, &ex.decls, &opts).result;
+            let opts = CheckOptions::default();
+            let r = on_threads(threads, || check_export_nbe(&ex.store, &ex.decls, &opts)).result;
             tx.send(r.map_err(|e| (e.error.failure(), e.to_string())))
                 .ok();
         })

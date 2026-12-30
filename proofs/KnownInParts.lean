@@ -22,7 +22,9 @@ was taken out is released later, without a lock, by a step of its own, or forgot
 
 Taken as given: Lean's reference counts say how many have an object (`SessionRefcount.lean`); nothing new gets an address where something lies; and
 who holds a reference besides the table is counted in `others` (of an object that isn't counted, as those of a module's file are, nobody knows it: the
-code takes none of these out, `is_left`, so `tidy` never is one's step). The table gives nobody the object itself, only what was noted of it. So once
+code takes none of these out, `is_left`, so `tidy` never is one's step). An import's maps are on a list as well until they're made (`lean_obj::later`), and that list gives nobody a map either:
+so its reference isn't counted in `others`, as the table's own isn't. `is_left` knows of it by what the list itself says of the map, `is_listed`: it says so before it lets go, and `is_left` reads
+the count before it reads that. So where the count is two and the map is said to be listed, one of the two was the list's when the count was read. The table gives nobody the object itself, only what was noted of it. So once
 `others` is 0 it stays 0, though the thread that sees it holds only one part's lock.
 
 | code | step |
@@ -44,12 +46,12 @@ code takes none of these out, `is_left`, so `tidy` never is one's step). The tab
 | `Step.note`, `Step.tidy` | `ports/slean-kernel-lean/src/known.rs` `Table::note` | `6b5f3371` |
 | `Step.tidy` | `ports/slean-kernel-lean/src/known.rs` `Table::tidy` | `56d4f1ca` |
 | `Step.tidy`: when | `ports/slean-kernel-lean/src/known.rs` `Known::let_go` | `a76c8b13` |
-| `s.others o = 0` | `ports/slean-kernel-lean/src/known.rs` `Noted::is_left` | `d7566c86` |
+| `s.others o = 0` | `ports/slean-kernel-lean/src/known.rs` `Noted::is_left` | `db95d52e` |
 | `Step.release`, `Step.forget` | `ports/slean-kernel-lean/src/known.rs` `Noted::release` | `ef892505` |
 | `s.table p` | `ports/slean-kernel-lean/src/known.rs` `Known::each` | `74b6fcd6` |
 | who asks: an environment's constants | `ports/slean-kernel-lean/src/records.rs` `of` | `a6545ab7` |
-| who notes: an environment's constants | `ports/slean-kernel-lean/src/records.rs` `note` | `9d0ba08e` |
-| who notes: an import | `ports/slean-kernel-lean/src/records.rs` `note_import` | `5628c2e9` |
+| who notes: an environment's constants | `ports/slean-kernel-lean/src/records.rs` `note` | `bf60197f` |
+| who notes: an import | `ports/slean-kernel-lean/src/records.rs` `note_import` | `f27b38ff` |
 | who asks: an import | `ports/slean-kernel-lean/src/records.rs` `import` | `0921d645` |
 | who walks: the environments of one import | `ports/slean-kernel-lean/src/records.rs` `over` | `4dccb563` |
 -/

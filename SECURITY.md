@@ -38,20 +38,19 @@ Module files, downloads from the CDN and slean's own caches are read as data
   file is what the build wrote: one that was changed after it was built, be it a single byte, can still crash
   `lean`, or be read as if it were right. Import only module files that you'd also run code from.
 - **Pointer-free `.slean` stores.** The `.slean` module stores (and the `.slean` files the
-  [CDN](https://github.com/vjeux/slean-cdn) serves) hold no pointers. Each names its contents by their hash, and
-  one whose contents are others is refused when it's opened ([spec 017](specs/017-storage-and-format/spec.md)
-  FR74), as is one whose structure is broken. That's no check of the kinds of what it holds: one that was changed
-  on purpose, its hash too, can still crash `lean`, or be read as if it were right. slean keeps no file with pointers
+  [CDN](https://github.com/vjeux/slean-cdn) serves) hold no pointers. Each names its contents by their hashes, and
+  each part of one is compared with its own before anything of it is read ([spec 017](specs/017-storage-and-format/spec.md)
+  FR74); whatever a file says, what reads it gives an error or a value and goes past no end (FR51). That's no check of
+  what the entries of the extensions are: a file that was changed on purpose, its hashes too, can still crash `lean`,
+  or be read as if it were right. slean keeps no file with pointers
   in it for its own later runs (FR76): it writes one only where somebody asks for Lean's own formats (`.olean`
   files, `--incr-save` snapshots).
-- **Authenticated caches.** The record of validated files, `--incr-save` snapshots and the unpacked copies
-  of `.slean` packs (Lean's library, where the toolchain's directory can't be written, and a package from the
-  CDN) are authenticated with a keyed MAC under a per-user key kept outside the cache directories (mode 0600; on
-  Windows with the rights that `%APPDATA%\slean` gives it, which slean doesn't check): write access to a cache
-  directory is not enough to make slean trust one of them. A copy that isn't what its seal says is unpacked
-  again ([spec 007](specs/007-configuration/spec.md) FR2, spec 003 FR14, spec 017 FR22 and FR52). A package
-  from the CDN is compared with its seal when a project gets it, and with its own hash, as each `.slean` file
-  is, when `lean` opens it. The projects that lie on the cache's file system share its one file of such a
+- **Authenticated caches.** The record of validated files and `--incr-save` snapshots are authenticated with a
+  keyed MAC under a per-user key kept outside the cache directories (mode 0600; on Windows with the rights that
+  `%APPDATA%\slean` gives it, which slean doesn't check): write access to a cache directory is not enough to make
+  slean trust one of them ([spec 007](specs/007-configuration/spec.md) FR2, spec 003 FR14, spec 017 FR22). A
+  package from the CDN is compared, all of it, with the digest that the CDN's index has when a project gets it, and
+  with its own hashes, as each `.slean` file is, when `lean` reads it. The projects that lie on the cache's file system share its one file of such a
   package, so whoever changes that file, its hash too, changes what all of them import.
 - **Verified downloads.** `slean-install` checks each release archive against the release's
   `SHA256SUMS` before installing it.

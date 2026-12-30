@@ -9,7 +9,7 @@
 use crate::compiler_ir::compiler::attrs_startup::nat_msg as msg_nat;
 use crate::core::rt::names::name as name_of;
 use crate::data::panic::elem;
-use crate::elab::config_eval::derive_helpers::cat as msg_cat;
+use crate::elab::port_util::cat as msg_cat;
 use crate::elab_decl::util::text as msg_text;
 use lean_obj::{LArray, Nat, Obj};
 use lean_types::lean::elab::pre_definition::fixed_params::{Info, InfoApi};

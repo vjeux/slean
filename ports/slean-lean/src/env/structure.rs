@@ -4,7 +4,7 @@
 //! tests. Registration (`registerStructure`, `setStructureParents`) and the resolution orders
 //! stay Lean's.
 
-use crate::env::environment::{contains, find_q, get_module_idx_for_q, module_entries_for_names};
+use crate::env::environment::{contains, find_q, get_module_idx_for_q, imported_module_entries};
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::prelude::{Inhabited, Name};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
@@ -40,40 +40,10 @@ fn atom(s: &str) -> Name {
 pub fn field_info_lt(a: &StructureFieldInfo, b: &StructureFieldInfo) -> bool {
     quick_cmp(a.field_name(), b.field_name()) == Ordering::Less
 }
-/// `Array.binSearch` by `Name.quickLt` on `key`: Lean's index sequence.
-fn bin_search<'a, T: Value>(
-    as_: &'a LArray<T>,
-    k: &Name,
-    key: impl Fn(&T) -> &Name,
-) -> Option<&'a T> {
-    let n = as_.len();
-    if n == 0 {
-        return None;
-    }
-    let (mut lo, mut hi) = (0usize, n - 1);
-    loop {
-        let m = (lo + hi) / 2;
-        let a = as_.get(m)?;
-        match quick_cmp(key(a), k) {
-            Ordering::Less => {
-                if m < hi {
-                    lo = m + 1;
-                } else {
-                    return None;
-                }
-            }
-            Ordering::Greater => {
-                if m == 0 || m - 1 < lo {
-                    return None;
-                }
-                hi = m - 1;
-            }
-            Ordering::Equal => return Some(a),
-        }
-    }
-}
 fn field_info_of(info: &StructureInfo, field: &Name) -> Option<StructureFieldInfo> {
-    bin_search(info.field_info(), field, |f| f.field_name()).cloned()
+    let lt = crate::data::data::name::quick_lt;
+    let all = info.field_info();
+    crate::compiler_ir::bin_search_by(all, field, |f| f.field_name(), lt).cloned()
 }
 /// `StructureInfo.getProjFn? info i`.
 #[lean_obj::lean_export("Lean.StructureInfo.getProjFn?", boxed)]
@@ -103,9 +73,8 @@ fn structure_info(env: &LeanEnvironment, n: &Name) -> Option<StructureInfo> {
     let ext = ext();
     match get_module_idx_for_q(env, n).get() {
         Some(m) => {
-            let es = module_entries_for_names(state_inst(), ext, env, m, OLeanLevel::Exported);
-            bin_search(&es, n, |o| StructureInfo::cast_ref(o).struct_name())
-                .map(|o| StructureInfo::cast_ref(o).clone())
+            let es = imported_module_entries(state_inst(), ext, env, m, OLeanLevel::Exported);
+            crate::env::pack_read::named_entry(es, n).map(StructureInfo::from_obj)
         }
         None => {
             let mode = ext.to_env_extension().async_mode().clone();

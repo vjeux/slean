@@ -5,8 +5,8 @@
 #![forbid(unsafe_code)]
 
 use crate::core::rt::monad_env::throw_error;
-use crate::elab::config_eval::derive_helpers::{cat as compose_all, cat as md};
 use crate::elab::macro_m::{MResult, MacroM};
+use crate::elab::port_util::{cat as compose_all, cat as md};
 use crate::elab::quot::{arg, get_id, is_of_kind, matches_null, name, quote_name};
 use crate::elab::quotation::match_syntax::term_kind as term;
 use crate::elab_decl::util::{text as msg_text, text as s};

@@ -1,6 +1,5 @@
-//! `slean-install [--tag TAG] [--repo OWNER/REPO] [--from URL] [--elan-home DIR] [--force]
-//! [--no-fill]`: installs a slean release for elan (spec 035 FR19), and unpacks its Lean core pack
-//! (spec 017 FR52). Without `--tag`, the latest release.
+//! `slean-install [--tag TAG] [--repo OWNER/REPO] [--from URL] [--elan-home DIR] [--force]`: installs a slean release for elan (spec 035 FR19).
+//! Without `--tag`, the latest release.
 #![forbid(unsafe_code)]
 
 use std::path::PathBuf;
@@ -8,13 +7,11 @@ use std::path::PathBuf;
 fn usage() -> String {
     let repo = slean_install::REPO;
     format!(
-        "usage: slean-install [--tag TAG] [--repo OWNER/REPO] [--from URL] [--elan-home DIR] [--force] [--no-fill]
+        "usage: slean-install [--tag TAG] [--repo OWNER/REPO] [--from URL] [--elan-home DIR] [--force]
 
 Installs a slean release (default: the latest of {repo}) where elan keeps its toolchains,
 checked against the release's SHA256SUMS. --from takes the assets from another base URL, such as
-file:///path/to/a/copy. It unpacks the toolchain's Lean core pack (lib/lean/core.slean), so
-that its first `lean` starts at once; --no-fill leaves that to the first `lean`. Then use it with
-`elan default {repo}:TAG`, or name it in a project's lean-toolchain."
+file:///path/to/a/copy. Then use it with `elan default {repo}:TAG`, or name it in a project's lean-toolchain."
     )
 }
 
@@ -35,7 +32,6 @@ fn run(args: &[String]) -> Result<(), String> {
     let mut base_url = None;
     let mut elan_home = slean_install::elan_home();
     let mut force = false;
-    let mut fill = true;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         let mut value = || {
@@ -49,7 +45,8 @@ fn run(args: &[String]) -> Result<(), String> {
             "--from" => base_url = Some(value()?),
             "--elan-home" => elan_home = Some(PathBuf::from(value()?)),
             "--force" => force = true,
-            "--no-fill" => fill = false,
+            // (up to 1.28 it kept the installer from unpacking Lean's library: there's nothing to unpack)
+            "--no-fill" => {}
             "-h" | "--help" => {
                 println!("{}", usage());
                 return Ok(());
@@ -70,7 +67,6 @@ fn run(args: &[String]) -> Result<(), String> {
         elan_home,
         curl,
         force,
-        fill,
     };
     let t = std::time::Instant::now();
     let done = slean_install::install(&opts)?;
@@ -83,9 +79,6 @@ fn run(args: &[String]) -> Result<(), String> {
             t.elapsed().as_secs_f64()
         ),
         None => println!("{repo}:{tag} is installed in {}", done.dir.display()),
-    }
-    if done.core_unpacked {
-        println!("unpacked its Lean core (lib/lean/core.slean)");
     }
     println!("use it with `elan default {repo}:{tag}`, or `{repo}:{tag}` in lean-toolchain");
     Ok(())

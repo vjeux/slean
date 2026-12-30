@@ -14,6 +14,7 @@ doctest = false
 slean-olean = { path = "../slean-olean" }
 # spec 017 FR57: the part files a pack holds, made from its rows for a compiled program's read.
 slean-pack = { path = "../slean-pack" }
+slean-pages = { path = "../slean-pages" }
 # spec 007: SLEAN_DEBUG=compact.
 slean-base = { path = "../slean-base" }
 # The libraries loaded in this process.
@@ -29,6 +30,7 @@ libc = { workspace = true }
 [target.'cfg(windows)'.dependencies]
 windows-sys = { workspace = true, features = [
     "Win32_Foundation",
+    "Win32_Storage_FileSystem",
     "Win32_System_LibraryLoader",
     "Win32_System_ProcessStatus",
     "Win32_System_Threading",

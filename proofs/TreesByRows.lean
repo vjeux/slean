@@ -27,13 +27,13 @@ that the anonymous name is the first row alone (`TermTables::name` refuses other
 | `new`, `come`, `comes`, `makes`, `ours` | `engines/slean-base/src/const_trie.rs` `tree_of` | `dd20ac79` |
 | `no_twins`: the pairs that it asks for | `engines/slean-pack/src/terms.rs` `TermTables::are_apart` | `f9bad4ff` |
 | `by_rows`: a module read from a pack | `ports/slean-lean/src/env/pack_read.rs` `Builder::tree` | `b851764d` |
-| `Names.up` of a row | `ports/slean-lean/src/env/pack_read.rs` `ByRows::above` | `fc7a219f` |
+| `Names.up` of a row | `ports/slean-lean/src/env/pack_read.rs` `ByRows::above` | `8c526238` |
 | `Rows.hashes`: its object's | `ports/slean-lean/src/env/pack_read.rs` `ByRows::hash` | `89b1f670` |
-| `by_rows`: an `.olean` file made of a pack | `engines/slean-pack/src/adapter.rs` `files_of` | `f1dfee95` |
+| `by_rows`: an `.olean` file made of a pack; which of the three shapes a node has | `engines/slean-pack/src/adapter.rs` `Back::tree` | `d288e7eb` |
 | `Names.up` of a row | `engines/slean-pack/src/adapter.rs` `ByRows::above` | `c27d7d7c` |
 | `Rows.hashes`: worked out from the prefix's and the last part | `engines/slean-pack/src/adapter.rs` `ByRows::hash` | `aebf014a` |
-| the same: a row's prefix and last part | `engines/slean-pack/src/terms.rs` `TermTables::last_part` | `8bcd19d3` |
-| `Tree.mk` | `engines/slean-pack/src/adapter.rs` `ByRows::make` | `741dcd40` |
+| the same: a row's prefix and last part | `engines/slean-pack/src/terms.rs` `TermTables::last_part` | `bd4306b4` |
+| `Tree.mk`: gathered first, as the file has them in another order than they're made in | `engines/slean-pack/src/adapter.rs` `ByRows::make` | `64788d61` |
 | `by_objects`: a module that's saved | `engines/slean-rt/src/containers/const_trie.rs` `of_objects` | `e7abd926` |
 | `Names.up` of an object | `engines/slean-rt/src/containers/const_trie.rs` `ByObjects::above` | `9e4843c1` |
 | its hash | `engines/slean-rt/src/containers/const_trie.rs` `ByObjects::hash` | `601907ae` |

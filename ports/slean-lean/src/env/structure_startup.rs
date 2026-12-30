@@ -30,8 +30,6 @@ lean_obj::import! {
         "l___private_Lean_Structure_0__Lean_initFn___lam__3_00___x40_Lean_Structure_1029248034____hygCtx___hyg_2_" / 3;
     pap fn se_mk_initial_pap(init: Obj) -> Closure =
         "l___private_Lean_Structure_0__Lean_initFn___lam__4_00___x40_Lean_Structure_1029248034____hygCtx___hyg_2____boxed" / 2;
-    pap fn se_add_imported_pap(init: Obj) -> Closure =
-        "l___private_Lean_Structure_0__Lean_initFn___lam__5_00___x40_Lean_Structure_1029248034____hygCtx___hyg_2____boxed" / 4;
     // structureResolutionExt (2045624844)
     pap fn sre_mk_initial_pap(init: Obj) -> Closure =
         "l___private_Lean_Structure_0__Lean_initFn___lam__0_00___x40_Lean_Structure_2045624844____hygCtx___hyg_2____boxed" / 2;
@@ -74,7 +72,7 @@ pub fn init_fn_structure_ext() -> Result<Obj, IoError> {
     let core = lean_types::lean::environment::PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
         name,
         shared(se_mk_initial_pap(init.clone())).into_obj(),
-        shared(se_add_imported_pap(init.clone())).into_obj(),
+        shared(crate::env::env_extension::imports_as(init.clone())).into_obj(),
         shared(se_add_entry_pap(Obj::boxed(0))).into_obj(),
         shared(se_export_entries_ex_pap(zero.clone())).into_obj(),
         shared(se_stats_pap()).into_obj(),
@@ -151,16 +149,6 @@ pub fn se_add_entry_l(unit: Obj, s: Obj, e: Obj) -> Obj {
     boxed
 )]
 pub fn se_mk_initial_l(init: Obj) -> Obj {
-    lean_obj::closure::est_out(Ok(init))
-}
-
-/// `addImportedFn := fun _ => pure ((), {})` (`_lam_5`, given the state).
-#[lean_obj::lean_export(
-    "_private.Lean.Structure.0.Lean.initFn._lam_5._@.Lean.Structure.1029248034._hygCtx._hyg.2",
-    world,
-    boxed
-)]
-pub fn se_add_imported_l(init: Obj, _imported: &Obj, _ctx: &Obj) -> Obj {
     lean_obj::closure::est_out(Ok(init))
 }
 

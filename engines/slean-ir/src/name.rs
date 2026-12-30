@@ -75,6 +75,11 @@ impl<'a> FromIterator<Part<'a>> for Name {
 }
 
 impl Name {
+    /// The same name for a table of the process's ([`names::Name::for_the_process`]).
+    pub fn for_the_process(&self) -> Name {
+        Name(self.0.for_the_process(), self.1)
+    }
+
     pub fn anonymous() -> Name {
         Name::default()
     }

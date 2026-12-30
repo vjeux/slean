@@ -592,7 +592,8 @@ def endsIn : Nat → Expr → Expr → Expr
   | _, last, _ => last
 
 /-- Each condition of the rules, and what there would be without it. Most were found the hard way, on Dec 28: under a binder a value with a loose variable, a definition under a constructor's
-name (soundness-redteam); a first constructor that's a definition, proofs whose types say something else than what they come to (adversarial-tests). -/
+name (soundness-redteam); a first constructor that's a definition, proofs whose types say something else than what they come to (adversarial-tests). And on Dec 30 by this test: a successor of
+what nobody can compute (big-numbers). -/
 def cases : List Case :=
   let (yes, no) := (c ``true, c ``false)
   let (a, b, t) := (c `V.T.a, c `V.T.b, c `V.T)
@@ -601,6 +602,9 @@ def cases : List Case :=
    { cond := .closedAfter, what := "a definition whose value is a loose variable, under a binder", change := defines `V.ab (.bvar 0), term := lam t (c `V.ab) },
    { cond := .itsStructure, what := "a field of another structure", term := .proj `V.One 0 (mkApp2 (c `V.P2.mk) a yes) },
    { cond := .aConstructor, what := "a rule for a name that's a definition's", change := defines `V.T.a b, term := isT [yes, no, no, a] },
+   { cond := .computed, what := "a rule for the successor of a number that nobody can compute: the kernel computes that first", change := defines `V.P2.mk (.bvar 0),
+     term := mkAppN (c `V.natRec [1]) #[lam (c ``Nat) (c ``Bool), yes, lam (c ``Nat) (lam (c ``Bool) no),
+       .app (c ``Nat.succ) (mkAppN (c `V.P2.rec [1]) #[lam (c `V.P2) (c ``Nat), lam t (lam (c ``Bool) (num 2)), mkApp2 (c `V.P2.mk) a yes])] },
    { cond := .notK, what := "a rule by the constructor's name in a recursor that says that it's of K's kind", change := on `V.T.rec (fun | .recInfo r => .recInfo { r with k := true } | i => i),
      term := isT [yes, no, no, b] },
    { cond := .arguments, what := "a recursor with an argument less", term := isT [yes, no, a] },

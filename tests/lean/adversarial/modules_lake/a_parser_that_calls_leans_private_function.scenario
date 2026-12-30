@@ -1,0 +1,58 @@
+A parser whose text calls a private function of Lean's own library: files that have its module's code by a `meta import`, and files that have that module's types alone, in which there's no such
+function. Lean ends the import of the latter with an error, and gives the others the parser. Slean makes a parser once for all files of a build where all of them have the same (spec 012 FR8), and here
+they haven't: `Lean.PrivateName` has no private import, so nothing else that a file has of it tells the two apart. The latter come second, and others are built beside the first ones.
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Uses"]
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+
+[[lean_lib]]
+name = "Uses"
+globs = ["Uses.+"]
+--! file Adv/Name.lean
+module
+public meta import Lean.Elab.Command
+public section
+open Lean Elab in
+/-- A private function of Lean's own library, by its name. -/
+elab "privatePrefix%" : term => return mkConst (mkPrivateNameCore `Lean.PrivateName `Lean.privatePrefixAux)
+--! file Adv/Syn.lean
+module
+meta import all Lean.PrivateName
+meta import Adv.Name
+public section
+set_option compiler.checkMeta false
+@[command_parser] meta def Adv.parts : Lean.ParserDescr :=
+  .node `Adv.parts 1022 (.binary `andthen (.symbol (match privatePrefix% `a.b with | .anonymous => "nobodys " | _ => "somebodys ")) (.const `num))
+@[macro Adv.parts] meta def Adv.exParts : Lean.Macro := fun _ => `(example : 1 = 1 := rfl)
+--! file Uses/Beside00.lean
+module
+public import Lean.Elab.Command
+--! file Uses/Beside01.lean
+module
+public import Lean.Elab.Term
+--! file Uses/Beside02.lean
+module
+public import Lean.Meta.Basic
+--! file Uses/Beside03.lean
+module
+public import Lean.Elab.Tactic.Simp
+--! files 4 Uses/Has#.lean
+module
+import Adv.Syn
+meta import Lean.PrivateName
+import Uses.Beside#
+nobodys #
+--! files 4 Uses/Types#.lean
+module
+import Adv.Syn
+import Lean.PrivateName
+import Uses.Has#
+nobodys #
+--! fails
+--! step it calls nothing any more
+--! edit Adv/Syn.lean: (match privatePrefix% `a.b with | .anonymous => "nobodys " | _ => "somebodys ") ==> "nobodys "

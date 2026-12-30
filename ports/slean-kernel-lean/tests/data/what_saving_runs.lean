@@ -19,6 +19,25 @@ meta unsafe def later (words : List (USize × UInt64)) : Thunk Nat := Thunk.mk f
   | .ok _ => 1
   | .error _ => 0
 
+/-- `change` is done to each entry of the list of what the module's constants were declared as, while the module is saved: a thunk among the entries of another extension, which is saved
+before that list, does it. (The names in it are its own.) -/
+meta unsafe def whileSaved (change : Name × ConstantKind → IO Unit) : IO Unit := do
+  let list ← IO.mkRef (#[] : Array EnvExtensionEntry)
+  let over : Thunk Nat := Thunk.mk fun _ =>
+    match unsafeIO (do for entry in ← list.get do change (unsafeCast entry)) with
+    | .ok _ => 1
+    | .error _ => 0
+  let own (entry : EnvExtensionEntry) : EnvExtensionEntry :=
+    let (name, kind) : Name × ConstantKind := unsafeCast entry
+    unsafeCast (Name.mkSimple (String.ofList name.toString.toList), kind)
+  let changed (name : String) (f : OLeanEntries (Array EnvExtensionEntry) → OLeanEntries (Array EnvExtensionEntry)) : IO Unit :=
+    persistentEnvExtensionsRef.modify (·.map fun e =>
+      if !e.name.toString.endsWith name then e else { e with exportEntriesFn := fun env s => f (e.exportEntriesFn env s) })
+  changed "namespacesExt" fun all => { all with exported := all.exported.push (unsafeCast over) }
+  changed "privateConstKindsExt" fun all =>
+    let its := all.private.map own
+    match unsafeIO (list.set its) with | .ok _ => { exported := its, server := its, «private» := its } | .error _ => default
+
 def seven : Nat := 7
 theorem is_seven : seven = 7 := rfl
 
@@ -49,3 +68,15 @@ then, and the file would say that it imports that one. -/
     if e.name != ``protectedExt then e else
     { e with exportEntriesFn := fun env s => if another.get == 1 then e.exportEntriesFn env s else default })
 -- ends: the module isn't what was checked: its header, `module` and the imports, was changed
+
+-- case: what a constant was declared as
+/-! That a theorem was declared as a definition. -/
+public theorem shown : 1 = 1 := rfl
+#eval! whileSaved fun entry => poke (ptrAddrUnsafe entry + 16) (ptrAddrUnsafe 0).toUInt64
+-- ends: the module isn't what was checked: its list of what its constants were declared as was changed
+
+-- case: a name in that list
+/-! It gets another hash, by which nobody who imports the module finds it. -/
+public theorem shown : 1 = 1 := rfl
+#eval! whileSaved fun entry => poke (ptrAddrUnsafe entry.1 + 24) (entry.1.hash + 1)
+-- ends: the module isn't what was checked: corrupt olean: the name at

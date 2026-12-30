@@ -42,7 +42,7 @@ pub fn build_project(
         k.str(key).str(v);
     }
     let key = k.finish().hex();
-    let marker = dir.join(".oracle-built");
+    let marker = fetch::built_marker(&dir);
     if std::fs::read_to_string(&marker).is_ok_and(|s| s.trim() == key) {
         return Ok(dir);
     }

@@ -5,6 +5,7 @@
 //! `crate::core::rt::log`), re-exported here.
 
 type Res<T> = Result<T, lean_types::lean::exception::Exception>;
+use crate::core::rt::message::cat as compose_all;
 use crate::core::rt::trace::TraceM;
 use lean_obj::{LString, Value};
 use lean_types::init::prelude::Name;
@@ -99,11 +100,4 @@ pub fn mk_fresh_binder_name<'a, H: TraceM<'a>>(h: &mut H) -> Name {
         x,
         fresh.expect("set by the update"),
     )
-}
-
-/// `m!` interpolation: the parts composed left to right.
-fn compose_all(parts: Vec<MessageData>) -> MessageData {
-    let mut it = parts.into_iter();
-    let first = it.next().expect("at least one part");
-    it.fold(first, MessageData::compose)
 }

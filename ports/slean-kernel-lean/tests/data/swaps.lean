@@ -1,6 +1,7 @@
 module
 meta import all Lean.Environment
 meta import all Lean.Util.CollectAxioms
+meta import all Lean.OriginalConstKind
 public meta import Lean
 public meta import Kept
 open Lean Elab Command Tactic
@@ -190,20 +191,68 @@ unsafe def withNone (es : Array EnvExtensionEntry) : Array EnvExtensionEntry :=
   es.map fun e => let (n, _) : Name × Array Name := unsafeCast e; unsafeCast (n, (#[] : Array Name))
 @[implemented_by withNone] opaque quiet (es : Array EnvExtensionEntry) : Array EnvExtensionEntry
 
-/-- The extensions with what `f` makes of the one that lists axioms. -/
-def withAxiomsExt (f : PersistentEnvExtension EnvExtensionEntry EnvExtensionEntry EnvExtensionState →
+/-- The extensions with what `f` makes of the one called `name`. -/
+def withExt (name : Name) (f : PersistentEnvExtension EnvExtensionEntry EnvExtensionEntry EnvExtensionState →
     Array (PersistentEnvExtension EnvExtensionEntry EnvExtensionEntry EnvExtensionState)) : IO Unit :=
-  persistentEnvExtensionsRef.modify (·.flatMap fun e => if e.name == exportedAxiomsExt.name then f e else #[e])
+  persistentEnvExtensionsRef.modify (·.flatMap fun e => if e.name == name then f e else #[e])
+
+/-- The extension `e` with what `f` makes of a module's entries. -/
+def saying (f : Array EnvExtensionEntry → Array EnvExtensionEntry) (e : PersistentEnvExtension EnvExtensionEntry EnvExtensionEntry EnvExtensionState) :
+    PersistentEnvExtension EnvExtensionEntry EnvExtensionEntry EnvExtensionState :=
+  { e with exportEntriesFn := fun env s =>
+    let es := e.exportEntriesFn env s
+    { exported := f es.exported, server := f es.server, «private» := f es.private } }
 
 /-- `axioms_ext "HOW"`: the extension that makes a module's list of axioms says of each constant that it rests on none, or it's gone, or
 there are two; or the table that the file has of its imports' axioms says none. -/
 elab "axioms_ext " how:str : command => match how.getString with
-  | "says none" => withAxiomsExt fun e => #[{ e with exportEntriesFn := fun env s =>
-      let es := e.exportEntriesFn env s
-      { exported := quiet es.exported, server := quiet es.server, «private» := quiet es.private } }]
-  | "is gone" => withAxiomsExt fun _ => #[]
-  | "is there twice" => withAxiomsExt fun e => #[e, e]
+  | "says none" => withExt exportedAxiomsExt.name fun e => #[saying quiet e]
+  | "is gone" => withExt exportedAxiomsExt.name fun _ => #[]
+  | "is there twice" => withExt exportedAxiomsExt.name fun e => #[e, e]
   | "knows none" => liftCoreM do
     modifyEnv fun env => exportedAxiomsExt.modifyState env fun s =>
       { s with importedModuleEntries := s.importedModuleEntries.map (·.map fun (n, _) => (n, #[])) }
+  | how => throwError "nothing is called so: {how}"
+
+/-- `es`, a module's list of what its constants were declared as, with a theorem for each; and for `Nat.add`, which is another module's. -/
+unsafe def withTheorems (es : Array EnvExtensionEntry) : Array EnvExtensionEntry :=
+  let its : Array (Name × ConstantKind) := unsafeCast es
+  let its := (its.map fun (n, _) => (n, ConstantKind.thm)).push (``Nat.add, .thm)
+  unsafeCast (its.qsort fun a b => a.1.quickLt b.1)
+@[implemented_by withTheorems] opaque theorems (es : Array EnvExtensionEntry) : Array EnvExtensionEntry
+
+/-- `n` with another hash. (Of another text: with its own the compiler would give back `n` itself, which is the constant's.) -/
+unsafe def withHash (n : Name) : Name :=
+  match n with
+  | .str p s =>
+    let own := Name.str p (String.ofList s.toList)
+    match unsafeIO (poke (ptrAddrUnsafe own + 24) (own.hash + 1)) with
+    | .ok _ => own
+    | .error _ => .anonymous
+  | n => n
+@[implemented_by withHash] opaque hashed (n : Name) : Name
+
+/-- `es`, where the constant `five` has another hash in its name. -/
+unsafe def withHashes (es : Array EnvExtensionEntry) : Array EnvExtensionEntry :=
+  let its : Array (Name × ConstantKind) := unsafeCast es
+  unsafeCast (its.map fun (n, kind) => (if n == `five then hashed n else n, kind))
+@[implemented_by withHashes] opaque fiveHashed (es : Array EnvExtensionEntry) : Array EnvExtensionEntry
+
+/-- `es`, and behind them something that's no entry: the one with this number in the list here. -/
+unsafe def withThing (which : Nat) (es : Array EnvExtensionEntry) : Array EnvExtensionEntry :=
+  let things : Array EnvExtensionEntry :=
+    #[unsafeCast (5 : Nat), unsafeCast Name.anonymous, unsafeCast (#[] : Array Nat), unsafeCast "five", unsafeCast ("five", ConstantKind.thm), unsafeCast ((#[] : Array Nat), ConstantKind.thm),
+      unsafeCast (mkConst `five), unsafeCast (Name.num `five 0), unsafeCast ({ name := `five, levelParams := [], type := mkConst ``Nat } : ConstantVal), unsafeCast (mkConst `zero)]
+  es ++ things[which]?.toArray
+@[implemented_by withThing] opaque andThing (which : Nat) (es : Array EnvExtensionEntry) : Array EnvExtensionEntry
+
+/-- `kinds_ext "HOW"`: the extension that makes a module's list of what its constants were declared as says of each that it was a theorem, or says all in
+another order, or there are two; or it has `five` with another hash in its name, or its own name is such a one; or there's something that's no entry, the thing `n`. -/
+elab "kinds_ext " how:str n:(num)? : command => match how.getString with
+  | "says theorems" => withExt privateConstKindsExt.name fun e => #[saying theorems e]
+  | "is turned" => withExt privateConstKindsExt.name fun e => #[saying Array.reverse e]
+  | "is there twice" => withExt privateConstKindsExt.name fun e => #[e, e]
+  | "says another hash" => withExt privateConstKindsExt.name fun e => #[saying fiveHashed e]
+  | "is called so" => withExt privateConstKindsExt.name fun e => #[{ e with name := hashed e.name }]
+  | "has a thing" => withExt privateConstKindsExt.name fun e => #[saying (andThing (n.map (·.getNat) |>.getD 0)) e]
   | how => throwError "nothing is called so: {how}"

@@ -17,7 +17,8 @@ fn as_another_s(build: &Path) -> Result<usize, String> {
         let fail = |e: std::io::Error| format!("{}: {e}", f.display());
         let mut bytes = std::fs::read(&f).map_err(fail)?;
         if slean_pack::raw::is_ours(&bytes) && slean_pack::raw::is_pack(&bytes) {
-            bytes[slean_pack::format::MADE_AT] ^= 1;
+            let at = slean_pack::raw::MADE_AT;
+            bytes[at] ^= 1;
         } else if let Some(rest) = bytes.strip_prefix(made::trace_start().as_bytes()) {
             let another = made::trace_start().replace(&made::hex(), "0123");
             bytes = [another.as_bytes(), rest].concat();

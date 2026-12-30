@@ -4,6 +4,7 @@
 
 #![forbid(unsafe_code)]
 
+use crate::env::env_extension::own_entries;
 use lean_obj::Obj;
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::environment::PersistentEnvExtensionDescrCoreApi as _;
@@ -74,24 +75,13 @@ pub fn init_fn_missing_docs_ext() -> Result<Obj, IoError> {
     .map(lean_obj::Value::into_obj)
 }
 
-/// The local entries of `missingDocsExt`'s state `(entries, handlers)`, oldest first.
-fn local_entries(s: &Obj) -> lean_obj::LArray<Obj> {
-    use lean_obj::Value as _;
-    use lean_types::ProdApi as _;
-    use lean_types::containers::ListApi as _;
-    let st = lean_types::Prod::<lean_types::List<Obj>, Obj>::cast_ref(s);
-    let mut v: Vec<Obj> = st.fst().iter().cloned().collect();
-    v.reverse();
-    lean_obj::LArray::from_vec(v)
-}
-
 /// `missingDocsExt`'s `exportEntriesFn := fun s => s.1.reverse.toArray` (`initFn._lam_0`).
 #[lean_obj::lean_export(
     "_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._lam_0._@.Lean.Linter.MissingDocs.103323494._hygCtx._hyg.2"
 )]
 pub fn missing_docs_ext_lam_0(s: Obj) -> Obj {
     use lean_obj::Value as _;
-    local_entries(&s).into_obj()
+    own_entries(&s).into_obj()
 }
 
 /// `missingDocsExt`'s `statsFn := fun s => format "number of local entries: " ++ format
@@ -122,7 +112,7 @@ pub fn missing_docs_ext_lam_1(s: Obj) -> Obj {
 pub fn missing_docs_ext_lam_2(_env: &Obj, s: Obj) -> Obj {
     use lean_obj::Value as _;
     use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
-    let a = local_entries(&s).into_obj();
+    let a = own_entries(&s).into_obj();
     OLeanEntries::<Obj>::mk(a.clone(), a.clone(), a).into_obj()
 }
 

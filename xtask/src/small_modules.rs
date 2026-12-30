@@ -302,7 +302,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         given("mathlib")?.unwrap_or_else(|| crate::oracle::work_dir(None).join("src/mathlib4"));
     if !mathlib.join(".lake/build/lib/lean/Mathlib.olean").is_file() {
         return Err(format!(
-            "{}: no Mathlib in `.olean` files (run `cargo xtask oracle mathlib-modules` once)",
+            "{}: no Mathlib in `.olean` files (run `cargo xtask oracle mathlib-modules --cycle` once)",
             mathlib.display()
         ));
     }
@@ -322,7 +322,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let older = given("older")?;
     if let Some(older) = &older {
         // spec 004 FR94
-        crate::alike::check(&[toolchain.join("bin/lean"), older.join("bin/lean")])?;
+        crate::alike::check_since(&toolchain.join("bin/lean"), &older.join("bin/lean"))?;
     }
     let copies = crate::terms_check::disk_that_tells(None).unwrap_or(scratch.clone());
     let copies = crate::terms_check::own_directory(&copies, "small-modules");
@@ -452,6 +452,8 @@ fn many(ws: &Path, sides: &[PathBuf; 3], rounds: usize) -> Result<(), String> {
         ));
     }
     println!("small-modules-over-mathlib: {threads} threads");
+    // spec 004 FR98: 1.28.0's `lake` runs out of a login's 1,024 open files with so many modules at once, and builds 970 of 1,000.
+    crate::checks::many_open_files();
     let mut slow = Vec::new();
     for of in Many::ALL {
         let ws = match of {

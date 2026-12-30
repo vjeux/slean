@@ -26,6 +26,8 @@ pub const MATHLIB: &str = "58f6e1abecd1dd1ec62c854c5c1d0aa266502bcf";
 pub const CADICAL: &str = "3.0.1";
 /// The OpenSSL that the release bundles, as `Lean.openSSLVersion` says it: 4.1.1.
 pub const OPENSSL: u32 = 0x4010_0010;
+/// The libuv that the release bundles, as `Lean.libuvVersion` says it: 1.53.0.
+pub const LIBUV: u32 = 0x01_3500;
 /// The version whose answers this release has: its own, or, for a patch release of the same Lean sources, the one before. What is written
 /// down of that one's answers, and its lists of known differences, stand for both (spec 036 FR15).
 pub const ANSWERS_AS: &str = "4.37.0";

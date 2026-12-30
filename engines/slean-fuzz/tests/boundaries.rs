@@ -104,14 +104,15 @@ fn slean_packs_read_or_refuse() {
 
 /// spec 003 FR18: the cases of [`slean_packs_read_or_refuse`] that panicked, each read or
 /// refused now: a part whose constants run backwards (682), a trailing slot's directory past the
-/// address space (709), a constructor row no Lean object is (871), an expression's bound
-/// variable past `Expr.mkData`'s range, its internal panic (3243).
+/// address space (709), a constructor row no Lean object is (871), a constant that waits in the
+/// file and can't be read (1027), an expression's bound variable past `Expr.mkData`'s range, its
+/// internal panic (3243).
 #[test]
 fn slean_pack_cases_that_panicked_read_or_refuse() {
     let Some(f) = fixture() else { return };
     let seeds = seeds::packs(&f.modules).unwrap();
     let dir = scratch("pack-cases");
-    for case in [682, 709, 871, 3243] {
+    for case in [682, 709, 871, 1027, 3243] {
         let input = slean_fuzz::run::input("slean_pack", &seeds, case);
         let _ = targets::slean_pack(&input, &dir);
     }
@@ -128,6 +129,33 @@ fn json_texts_parse_or_refuse() {
     report("json", &r, seeds.len(), start);
 }
 
+/// spec 003 FR18: `fuzz/` has a target for each suite, and the example `slean-fuzz-seeds` writes seeds for each.
+#[test]
+fn each_target_of_cargo_fuzz_has_seeds() {
+    let of = |text: &'static str, before: &'static str| {
+        let names = text
+            .lines()
+            .filter_map(move |l| l.trim().strip_prefix(before)?.split_once('"'));
+        names
+            .map(|(name, _)| name)
+            .collect::<std::collections::BTreeSet<_>>()
+    };
+    let targets = of(
+        include_str!("../../../fuzz/Cargo.toml"),
+        "path = \"fuzz_targets/",
+    );
+    let targets: std::collections::BTreeSet<_> =
+        targets.iter().map(|t| t.trim_end_matches(".rs")).collect();
+    let seeds = of(
+        include_str!("../examples/slean-fuzz-seeds.rs"),
+        "write(&dir, \"",
+    );
+    assert!(
+        targets.len() > 5 && targets == seeds,
+        "{targets:?} {seeds:?}"
+    );
+}
+
 /// The scratch directories are removed at the end of each suite that made one; this keeps the
 /// compiled modules' directory for the process.
 #[allow(dead_code)]
@@ -137,8 +165,8 @@ fn remove(dir: &Path) {
 
 /// `SLEAN_FUZZ_REPLAY=<suite>:<case>` runs that case of a suite alone (its number is in the
 /// failure's message, or in `<temp>/slean-fuzz/<suite>.case` after an abort), and
-/// `SLEAN_FUZZ_REPLAY=<suite>:<file>` runs a file's bytes (a cargo-fuzz artifact); nothing
-/// otherwise.
+/// `SLEAN_FUZZ_REPLAY=<suite>:<file>` runs a file's bytes (a cargo-fuzz artifact), and `SLEAN_FUZZ_REPLAY=<suite>:<from>..<to>` those cases one after the other,
+/// saying of each one that panics that it does, and why; nothing otherwise.
 #[test]
 fn replay() {
     let Ok(spec) = std::env::var("SLEAN_FUZZ_REPLAY") else {
@@ -156,17 +184,41 @@ fn replay() {
         "slean_pack" => Box::new(|b| targets::slean_pack(b, &scratch("replay-run"))),
         s => panic!("no suite {s}"),
     };
+    let seeds = || {
+        let f = fixture().expect("the binary-format suites need LEAN_SYSROOT");
+        match suite {
+            "olean_region" | "olean_decode" => f.oleans.clone(),
+            "json" => seeds::json(),
+            "lsp" => seeds::lsp(),
+            "slean_pack" => seeds::packs(&f.modules).unwrap(),
+            _ => seeds::repl(),
+        }
+    };
+    let range = which
+        .split_once("..")
+        .and_then(|(from, to)| Some(from.parse::<usize>().ok()?..to.parse().ok()?));
+    if let Some(range) = range {
+        let seeds = seeds();
+        let (mut accepted, mut panicked) = (0, 0);
+        for case in range {
+            let input = slean_fuzz::run::input(suite, &seeds, case);
+            match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| target(&input))) {
+                Ok(o) => accepted += usize::from(o == Outcome::Accepted),
+                Err(e) => {
+                    panicked += 1;
+                    let why = e.downcast_ref::<String>().map(String::as_str);
+                    let why = why.or_else(|| e.downcast_ref::<&str>().copied());
+                    eprintln!("{suite} {case} panicked: {}", why.unwrap_or("(no message)"));
+                }
+            }
+        }
+        eprintln!("{suite} {which}: {accepted} accepted, {panicked} panicked");
+        return;
+    }
     let input = match which.parse::<usize>() {
         Err(_) => std::fs::read(which).unwrap(),
         Ok(case) => {
-            let f = fixture().expect("the binary-format suites need LEAN_SYSROOT");
-            let seeds = match suite {
-                "olean_region" | "olean_decode" => f.oleans.clone(),
-                "json" => seeds::json(),
-                "lsp" => seeds::lsp(),
-                "slean_pack" => seeds::packs(&f.modules).unwrap(),
-                _ => seeds::repl(),
-            };
+            let seeds = seeds();
             let input = slean_fuzz::run::input(suite, &seeds, case);
             let saved = slean_fuzz::run::dir().join(format!("{suite}.{case}.bin"));
             let _ = std::fs::create_dir_all(slean_fuzz::run::dir());

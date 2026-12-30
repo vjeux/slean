@@ -42,8 +42,6 @@ const ACCESSORS: &[&str] = &[
 const FUNCTIONS: &[&str] = &[
     "all_constants",
     "constants_up_to",
-    "module_entries_for_names",
-    "module_ir_entries_for_names",
     "imported_module_entries",
     "imported_module_ir_entries",
     "imported_ir_entries",
@@ -77,6 +75,10 @@ const READERS: &[&str] = &[
     "pack_read::find",
     "pack_read::read",
     "find_olean_own",
+    "find_olean_on",
+    "root_on",
+    "find_root_seen",
+    "open_pack",
     "fs_view::begin_import_in",
     "fs_view::begins_once_more",
 ];
@@ -139,7 +141,7 @@ const NO_RUN: &[(&str, &str)] = &[
 
 /// What's asked right behind `constants_unrecorded` about one name: `ConstMapExt` notes itself what it doesn't find
 /// (the proof has it).
-const BY_NAME: &[&str] = &["imported_get", "find", "find_prime", "contains"];
+const BY_NAME: &[&str] = &["imported_get", "imports", "find", "find_prime", "contains"];
 
 /// It has methods of the same names for the same map that note nothing: where a source has it, nobody sees here whose
 /// they are.
@@ -359,6 +361,13 @@ impl<'a> Visit<'a> for Find {
         self.in_tokens(m.tokens.clone());
     }
 
+    /// What Lean's own callers of a port give it stands in its attribute (`given(whose = ..)`).
+    fn visit_attribute(&mut self, a: &'a syn::Attribute) {
+        if let syn::Meta::List(its) = &a.meta {
+            self.in_tokens(its.tokens.clone());
+        }
+    }
+
     fn visit_item_use(&mut self, _: &'a syn::ItemUse) {}
 }
 
@@ -496,8 +505,8 @@ mod tests {
             ),
             ("all_constants(env.clone()).map1().len()", "all_constants"),
             (
-                "module_entries_for_names(inst, ext, env, m, level)",
-                "module_entries_for_names",
+                "crate::env::environment::imported_module_entries(inst, ext, env, m, level)",
+                "imported_module_entries",
             ),
             (
                 "let KernelEnvironmentView { constants_unrecorded, .. } = env.view(); 0",
@@ -547,6 +556,20 @@ mod tests {
             // (a row of another function of the name is none of this one's)
             assert_eq!(red(&text, &["new_one", "C::new_one"]).len(), 1);
         }
+    }
+
+    /// spec 043 FR34: what a port's attribute gives it for its callers in Lean is a word of the port's.
+    #[test]
+    fn what_an_attribute_gives_is_seen() {
+        let port = |whose: &str| {
+            format!(
+                "#[lean_export(\"Lean.f\", io, given(whose = a::Whose::{whose}))] fn f(whose: Whose) {{}}"
+            )
+        };
+        let want = "a.rs:1: `f`, by `Whose::TheFiles`";
+        assert_eq!(red(&port("TheFiles"), &[]), [want]);
+        assert_eq!(red(&port("TheFiles"), &["f"]), [""; 0]);
+        assert_eq!(red(&port("Programs"), &[]), [""; 0]);
     }
 
     /// spec 043 FR34: what the value of a static or a constant has is entered by the name of that.

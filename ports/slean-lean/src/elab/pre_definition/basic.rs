@@ -4,6 +4,7 @@
 //! Adding and compiling declarations (`addAsAxiom`, `addNonRec`, `addAndCompile*`),
 //! `fixLevelParams`, `checkCodomainsLevel` and `shareCommonPreDefs` stay compiled for now.
 
+use crate::core::rt::message::cat as msg_cat;
 use crate::elab::options::name_of;
 use crate::elab_decl::util::text;
 use lean_obj::{LArray, LString, Obj, Value};
@@ -456,7 +457,7 @@ pub fn report_theorem_diag(m: &mut TermM<'_>, d: TheoremVal) -> Result<()> {
     .map_err(|e| io_err(m, e))?;
     let mut children = vec![size_msg];
     for p in occs.iter() {
-        let msg = msg_cat(&[
+        let msg = msg_cat([
             crate::data::vocab::message_format::of_const_name_port(p.fst().clone(), false),
             text(" ↦ "),
             text(&p.snd().to_string()),
@@ -829,12 +830,12 @@ pub fn check_codomains_level(m: &mut MetaM<'_>, pre_defs: LArray<PreDefinition>)
                     with_pp_sanitize_names_off(m, |m| {
                         let t0 = crate::meta::infer_type::infer_type_imp(m, type0.clone())?;
                         let ti = crate::meta::infer_type::infer_type_imp(m, type_i.clone())?;
-                        let msg = msg_cat(&[
+                        let msg = msg_cat([
                             text(
                                 "invalid mutual definition, result types must be in the same universe ",
                             ),
                             text("level, resulting type "),
-                            msg_cat(&[
+                            msg_cat([
                                 text("for `"),
                                 crate::data::vocab::message::message_of_name(
                                     first.decl_name().clone(),
@@ -845,7 +846,7 @@ pub fn check_codomains_level(m: &mut MetaM<'_>, pre_defs: LArray<PreDefinition>)
                                 crate::data::vocab::message_format::of_expr_port(t0),
                                 text("\n"),
                             ]),
-                            msg_cat(&[
+                            msg_cat([
                                 text("and for `"),
                                 crate::data::vocab::message::message_of_name(
                                     pi.decl_name().clone(),
@@ -886,16 +887,6 @@ fn with_save_info_context_t(
         });
     crate::elab::log::term_with_save_info_context(m, k.into_obj())?;
     Ok(())
-}
-
-/// The messages composed (`m!"{a}{b}.."`).
-fn msg_cat(
-    parts: &[lean_types::lean::message::MessageData],
-) -> lean_types::lean::message::MessageData {
-    use lean_types::lean::message::{MessageData, MessageDataApi};
-    let mut it = parts.iter().cloned();
-    let first = it.next().unwrap_or_else(|| text(""));
-    it.fold(first, MessageData::compose)
 }
 
 /// `forallBoundedTelescope type maxFVars? k` in `MetaM`.

@@ -614,7 +614,9 @@ fn addchdir_np() -> Option<AddChdir> {
 /// child has them (Lean's: every signal at its default action, none blocked). `None` when it did not
 /// start: a program that cannot run or that only the child finds ([`program`]), one without a shebang,
 /// which `execvp` runs with the shell, a directory that cannot be entered, a session on macOS (no
-/// `POSIX_SPAWN_SETSID` there); [`fork_child`] then runs it or says why it can't.
+/// `POSIX_SPAWN_SETSID` there); [`fork_child`] then runs it or says why it can't. In a process that has let itself have
+/// more files open than it was started with, as `lake` does, the child gets its limit back by [`slean_os::start`], in the
+/// same way as glibc's; on macOS it's forked.
 #[cfg(unix)]
 #[allow(clippy::too_many_arguments)]
 unsafe fn posix_spawn_child(
@@ -635,6 +637,32 @@ unsafe fn posix_spawn_child(
     let program = program(unsafe { CStr::from_ptr(argv[0]) }, &envp_c)?;
     let mut envp: Vec<*mut c_char> = envp_c.iter().map(|c| c.as_ptr() as *mut c_char).collect();
     envp.push(core::ptr::null_mut());
+    // (spec 031 FR149: `posix_spawn` would give it this process's limit of open files, which `lake` has raised)
+    if slean_os::start::needs_its_limit_back() {
+        use slean_os::start::{Start, Stream, start};
+        let stream = |target: usize| match (&ends[target], modes[target], own[target]) {
+            (Some(end), ..) => Stream::Of(end.0),
+            (None, NUL, _) => Stream::Null,
+            // SAFETY: the session's own stream, open while the session is bound.
+            (None, _, Some(f)) => Stream::Of(unsafe { libc::fileno(f.as_ptr()) }),
+            (None, _, None) => Stream::Same,
+        };
+        let variables: Vec<*const c_char> = envp.iter().map(|v| v.cast_const()).collect();
+        let it = Start {
+            file: match &program {
+                Program::At(file) => file,
+                // SAFETY: the command, as above.
+                Program::OfPath | Program::Path => unsafe { CStr::from_ptr(argv[0]) },
+            },
+            args: argv,
+            variables: &variables,
+            streams: std::array::from_fn(stream),
+            directory: cwd.as_deref(),
+            leads_a_session: do_setsid,
+        };
+        // SAFETY: `argv` and `envp` are null-terminated texts that outlive the call, and end with a null.
+        return unsafe { start(&it) }.ok();
+    }
     // SAFETY: the file actions and attributes are initialized before use and destroyed after;
     // every pointer they and `posix_spawnp` take (argv, envp, the directory, `/dev/null`) is a
     // NUL-terminated string or array that outlives the call; the descriptors are the pipe ends
@@ -781,7 +809,8 @@ unsafe fn fork_child(
             libc::write(start[1], (&raw const e).cast(), 4);
             crate::ending::force_exit(127)
         };
-        let pid = libc::fork();
+        // (spec 010 FR121: on macOS while no other thread makes a pipe)
+        let pid = slean_base::starts::alone(|| libc::fork());
         if pid == 0 {
             for signal in defaulted_signals() {
                 libc::signal(signal, libc::SIG_DFL);
@@ -806,6 +835,8 @@ unsafe fn fork_child(
             if do_setsid && libc::setsid() < 0 {
                 fail(errno());
             }
+            // (spec 031 FR149; last of all, as this process has all of its parent's files)
+            slean_os::start::give_the_limit_back();
             // (libuv's error where there is nowhere to look)
             let (mut last, mut refused) = (-1, false);
             for file in &files {
@@ -940,16 +971,19 @@ fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, Owned> {
         // not say why a child did not start: the forked child does.
         // (spec 010 FR116: where the system refuses one more process, slean's own threads that sleep end for it)
         let started = slean_base::thread::with_room(|| {
-            let spawned = posix_spawn_child(
-                &argv,
-                &env_c,
-                inherit_env,
-                modes,
-                &ends,
-                &own,
-                &cwd_c,
-                do_setsid,
-            );
+            // (spec 010 FR121: as above)
+            let spawned = slean_base::starts::alone(|| {
+                posix_spawn_child(
+                    &argv,
+                    &env_c,
+                    inherit_env,
+                    modes,
+                    &ends,
+                    &own,
+                    &cwd_c,
+                    do_setsid,
+                )
+            });
             match spawned {
                 Some(pid) => Ok(pid),
                 None => fork_child(
@@ -1099,7 +1133,7 @@ fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, Owned> {
         // (`std` finds no program: an error of its own)
         let error =
             |e: std::io::Error| crate::win_errors::uv_errno(e.raw_os_error().unwrap_or(2) as u32);
-        let mut child = c.spawn().map_err(|e| spawn_error(error(e), a))?;
+        let mut child = slean_base::starts::spawn(&mut c).map_err(|e| spawn_error(error(e), a))?;
         let wrap_pipe = |raw: *mut core::ffi::c_void, mode: &core::ffi::CStr| -> lean_obj_res {
             let fd = _open_osfhandle(raw as isize, O_BINARY);
             if fd < 0 {

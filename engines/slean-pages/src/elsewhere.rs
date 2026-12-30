@@ -22,9 +22,21 @@ impl Region {
     pub fn term(&self, _: u32) -> Result<Option<lean_obj::Obj>, Error> {
         match *self {}
     }
+
+    /// (It's asked of the object, which is there.)
+    pub fn constant_at(
+        _: usize,
+    ) -> Option<Option<(&'static slean_pack::terms::TermTables<'static>, u32)>> {
+        None
+    }
 }
 
 /// How many bytes of terms the process has made by now.
 pub fn made() -> usize {
     0
+}
+
+/// Whether two expressions of regions are the same, by their rows.
+pub fn same(_: &lean_obj::Obj, _: &lean_obj::Obj) -> Option<bool> {
+    None
 }

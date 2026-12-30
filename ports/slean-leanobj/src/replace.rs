@@ -5,6 +5,7 @@
 use crate::obj::*;
 use lean_obj::Value;
 use lean_obj::closure::Closure;
+use slean_base::mem::{for_the_process, with_room};
 use std::cell::RefCell;
 
 /// Flat generation-stamped open-addressing cache for [`ReplaceRec`] and [`ReplaceLean`]:
@@ -79,7 +80,7 @@ impl ReplaceCache {
             let s = &mut self.slots[i];
             if s.generation != live {
                 let val_idx = self.vals.len() as u32;
-                self.vals.push(val.clone());
+                with_room(&mut self.vals).push(val.clone());
                 *s = ReplaceSlot {
                     addr,
                     offset,
@@ -99,7 +100,8 @@ impl ReplaceCache {
     #[inline(never)]
     fn grow(&mut self) {
         let n = self.slots.len() * 2;
-        let old = std::mem::replace(&mut self.slots, vec![ReplaceSlot::default(); n]);
+        let new = for_the_process(|| vec![ReplaceSlot::default(); n]);
+        let old = std::mem::replace(&mut self.slots, new);
         let live = self.generation;
         self.shift = 64 - n.trailing_zeros();
         self.generation = 1;
@@ -150,7 +152,7 @@ fn take_cache() -> ReplaceCache {
         .try_with(|p| p.borrow_mut().pop())
         .ok()
         .flatten()
-        .unwrap_or_else(ReplaceCache::new)
+        .unwrap_or_else(|| for_the_process(ReplaceCache::new))
 }
 
 #[cold]
@@ -159,7 +161,7 @@ fn return_cache(mut cache: ReplaceCache) {
     if cache.slots.len() <= POOLED_CACHE_SLOTS {
         cache.clear();
         // During thread teardown the pool may be gone: the cache is then just freed.
-        let _ = REPLACE_CACHES.try_with(|p| p.borrow_mut().push(cache));
+        let _ = REPLACE_CACHES.try_with(|p| with_room(&mut *p.borrow_mut()).push(cache));
     }
 }
 

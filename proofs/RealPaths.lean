@@ -23,13 +23,14 @@ Proved for every file system, every search path and all files that are listed, i
   How many links it follows is the system's own number: any will do.
 * **What has something in it is a directory** (`IsTree`).
 * **What's listed is on the disk, or a pack holds it** (`Listed`: `find_all_with_ext`), and its last name is no `.` or `..` (no directory lists these).
+  (On Windows, what can be opened and has no path there, such as `NUL`, has the name that it was asked by for its real path. No directory lists such a thing.)
 * **The name that a file has under a directory** is found by one function on both sides (`under`: `name_under`), whatever it says.
 
 | here | in the code | as read |
 |---|---|---|
 | `modules`, `asked`, `place` | `ports/slean-lean/src/data/util/path.rs` `modules_in` | `f0e1f37d` |
 | `under` | `ports/slean-lean/src/data/util/path.rs` `name_under` | `ce77979c` |
-| `realPath` | `engines/slean-rt-core/src/io.rs` `lean_io_realpath` | `01a227c2` |
+| `realPath` | `engines/slean-rt-core/src/io.rs` `lean_io_realpath` | `aae85db5` |
 | `realPath`: `up` | `engines/slean-rt-core/src/io.rs` `virtual_realpath` | `4f5e81ee` |
 
 `search` is Lean's `searchModuleNameOfFileName` over its `moduleNameOfFileName` (`Lean/Util/Path.lean`, 4.33.1 to 4.37.1), written out: a directory that

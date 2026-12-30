@@ -163,7 +163,6 @@ mod tests {
         let first = w.builtins().nat_ops;
         assert!(first.count_ones() > 7, "Lean's own prelude: {first:b}");
         w.reset_session();
-        w.verified = None;
         w.passing = true;
         assert_eq!((w.builtins().nat_ops, w.passing), (first, true));
     }

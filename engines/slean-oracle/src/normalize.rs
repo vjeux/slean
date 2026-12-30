@@ -41,6 +41,17 @@ fn is_word(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_'
 }
 
+/// The real path of `path`, as a user would give it to a program: on Windows without the `\\?\` with which the system's own answer begins, which a program
+/// would take over into what it says and into the paths that it gives to others.
+pub fn real_path(path: &std::path::Path) -> std::io::Result<std::path::PathBuf> {
+    let real = path.canonicalize()?;
+    Ok(match real.to_str().and_then(|p| p.strip_prefix(r"\\?\")) {
+        // (a share's is `\\?\UNC\server\share`, which nothing here is on)
+        Some(p) if p.as_bytes().get(1) == Some(&b':') => p.into(),
+        _ => real,
+    })
+}
+
 /// The ways in which a program writes the directory `dir`: as it is; and on Windows with its drive's letter small or large, with either separator, with
 /// each `\` twice, as in JSON, and as the address of a file (`file:///z%3A/x`).
 pub fn spelled(dir: &std::path::Path) -> Vec<String> {
@@ -58,6 +69,31 @@ pub fn spelled(dir: &std::path::Path) -> Vec<String> {
         all.push(format!("{drive}%3A{slashes}"));
     }
     all
+}
+
+/// The address of `path` as an editor gives it: `file:///tmp/my%20package/A.lean`, `file:///c%3A/my%20package/A.lean`.
+pub fn file_uri(path: &std::path::Path) -> String {
+    uri_of(&path.display().to_string(), cfg!(windows))
+}
+
+/// [`file_uri`] of the path `path`, on Windows or elsewhere.
+fn uri_of(path: &str, windows: bool) -> String {
+    let path = match windows {
+        true => format!("/{}", path.strip_prefix(r"\\?\").unwrap_or(path)).replace('\\', "/"),
+        false => path.to_string(),
+    };
+    let mut uri = String::from("file://");
+    for (at, byte) in path.bytes().enumerate() {
+        match byte {
+            // (the drive's)
+            b'A'..=b'Z' if windows && at == 1 => uri.push(byte.to_ascii_lowercase().into()),
+            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'/' | b'-' | b'.' | b'_' | b'~' => {
+                uri.push(byte.into())
+            }
+            _ => uri.push_str(&format!("%{byte:02X}")),
+        }
+    }
+    uri
 }
 
 /// `perl -p -e 's/(\?(\w|_\w+))\.[0-9]+/\1/g'`: strips the numeric suffix of metavariable
@@ -771,6 +807,17 @@ fn messages(lines: &[&str]) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 035 FR5: a file's address as an editor writes it, on each system.
+    #[test]
+    fn a_file_has_the_address_that_an_editor_gives_it() {
+        assert_eq!(uri_of("/tmp/w/A.lean", false), "file:///tmp/w/A.lean");
+        let named = "file:///tmp/my%20package%20%C3%A9/A.lean";
+        assert_eq!(uri_of("/tmp/my package é/A.lean", false), named);
+        let named = "file:///c%3A/my%20package%20%C3%A9/A.lean";
+        assert_eq!(uri_of(r"C:\my package é\A.lean", true), named);
+        assert_eq!(uri_of(r"\\?\C:\my package é\A.lean", true), named);
+    }
 
     /// spec 040 FR137: a directory is found however a program writes it.
     #[test]

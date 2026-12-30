@@ -4,7 +4,9 @@
 
 #![forbid(unsafe_code)]
 
+use crate::core::rt::message::cat;
 use crate::elab::linter::rt_helpers::{get_linter_options, log_lint, to_linter_options};
+use crate::elab::port_util::lift_io;
 use crate::elab_decl::util::text as s;
 use lean_obj::{Nat, Obj, Value};
 use lean_types::init::prelude::{Name, NameView, SourceInfoView, Syntax};
@@ -32,13 +34,6 @@ lean_obj::global! {
     pub static LINTER_CTOR_NAME_AS_VARIABLE: Obj = "l_Lean_Linter_linter_constructorNameAsVariable";
 }
 
-fn cat(parts: Vec<MessageData>) -> MessageData {
-    parts
-        .into_iter()
-        .reduce(MessageData::compose)
-        .unwrap_or_else(|| s(""))
-}
-
 /// `info.range?`: the canonical range of the info's syntax, as byte positions.
 fn info_range(stx: &Syntax) -> Option<(Nat, Nat)> {
     use lean_types::init::prelude::PosRawApi as _;
@@ -51,22 +46,6 @@ fn info_range(stx: &Syntax) -> Option<(Nat, Nat)> {
 fn is_original_head(stx: &Syntax) -> bool {
     let info = slean_init::core_data::init::prelude::syntax_get_head_info(stx);
     matches!(info.view(), SourceInfoView::Original { .. })
-}
-
-/// `liftIO`: an I/O error becomes an error at the command's reference.
-pub(crate) fn lift_io<T>(m: &CommandM<'_>, r: Result<T, IoError>) -> R<T> {
-    use lean_types::lean::elab::command::ContextApi as _;
-    use lean_types::lean::exception::ExceptionApi as _;
-    r.map_err(|e| {
-        // `↑(toString e) : MessageData` is `ofFormat (format _)`
-        let msg = {
-            use lean_types::init::data::format::basic::{Format, FormatApi};
-            crate::data::vocab::message::of_format(Format::text(
-                slean_init::system::init::system::io_error::to_string(e),
-            ))
-        };
-        Exception::error(m.ctx().r#ref().clone(), msg)
-    })
 }
 
 /// `constructorNameAsVariable.run cmdStx`.

@@ -5,9 +5,9 @@
 #![forbid(unsafe_code)]
 
 use crate::elab::macro_arg_util::command_quot;
+use crate::elab::port_util::unsupported;
 use crate::elab::quot::{Quot, arg, args, is_of_kind, matches_null, name};
 use crate::elab::quotation::match_syntax::term_kind as term;
-use crate::elab::quotation::precheck::unsupported;
 use crate::elab::syntax::cmd_k as cmd;
 use crate::elab::syntax::{expand_no_kind_macro_rules_aux, opt_node};
 use lean_obj::{LArray, LString, Obj};

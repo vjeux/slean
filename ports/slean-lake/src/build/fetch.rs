@@ -505,7 +505,7 @@ pub fn rec_fetch_with_index(
     log: Obj,
 ) -> Obj {
     let key = build_info_key(&info);
-    fetch_acyclic(key, stack, log, |recurse, stack, log| {
+    fetch_acyclic(key, stack, store, log, |recurse, stack, log| {
         rec_build_with_index(info, recurse, pkg, stack, store, ctx, log)
     })
 }
@@ -534,7 +534,7 @@ pub(crate) fn fetch_beside(
             Name::str(n, LString::new(s))
         });
     let key = Obj::new_ctor(4, [c.field(0).clone(), facet.into_obj()], 0).finish();
-    fetch_acyclic(key.clone(), stack, log, |recurse, stack, log| {
+    fetch_acyclic(key.clone(), stack, store, log, |recurse, stack, log| {
         let create = |log| create(recurse, stack, log);
         fetch_or_create(key, create, stack, store, ctx, log)
     })
@@ -555,7 +555,7 @@ pub(crate) fn fetch_content(
         .fold(Name::anonymous(), |n, s| Name::str(n, LString::new(s)));
     let of = Name::anonymous().into_obj();
     let key = Obj::new_ctor(3, [of, name.into_obj()], 0).finish();
-    fetch_acyclic(key.clone(), stack, log, |fetch, stack, log| {
+    fetch_acyclic(key.clone(), stack, store, log, |fetch, stack, log| {
         let create = |log| {
             let nil = crate::build::trace::build_trace_nil(LString::new("<nil>"));
             let pkg = LOption::none();
@@ -625,6 +625,7 @@ fn shown(key: Obj) -> Obj {
 fn fetch_acyclic(
     key: Obj,
     stack: &Obj,
+    store: &Store,
     log: Obj,
     build: impl FnOnce(Obj, &Obj, Obj) -> Obj,
 ) -> Obj {
@@ -639,6 +640,7 @@ fn fetch_acyclic(
                 .cloned(),
         );
         cycle.push(key);
+        crate::build::beyond::note_circle(store, cycle.iter());
         let cycle = cycle.into_iter().map(shown).collect();
         let msg = build_cycle_error(lean_types::List::from_vec(cycle).into_obj());
         return error(log, msg.as_str());

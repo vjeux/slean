@@ -16,8 +16,7 @@ use std::process::Command;
 use std::time::Duration;
 
 pub const USAGE: &str = "  new-toolchain-check [--toolchain DIR]
-      spec 017 FR74: `import Lean` in a toolchain that was unpacked a moment ago, its Lean core compact as a release
-      ships it, with 3 threads and with 16, and once more some seconds later. The first may take half as much
+      spec 017 FR74: `import Lean` in a toolchain that was unpacked a moment ago, with 3 threads and with 16, and once more some seconds later. The first may take half as much
       memory again as the second at its peak, and no more. All of it lies in a tmpfs of its own (3 GB), by `unshare`: on
       Linux. DIR is a slean toolchain (default target/slean-toolchain).
 ";
@@ -41,11 +40,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let _ = std::fs::remove_dir_all(&dir);
     let place = dir.join("place");
     std::fs::create_dir_all(&place).map_err(|e| at(&place, e))?;
-    let core = dir.join(CORE);
-    let packed = compact_core(&toolchain.join("lib/lean").join(CORE))?;
-    std::fs::write(&core, packed).map_err(|e| at(&core, e))?;
-    // The runs are another process's: what a process is said to have taken at its peak is never less than what the one took that started
-    // it, and packing the core takes more than an import (3.5 GB).
+    let core = toolchain.join("lib/lean").join(CORE);
     let own = std::env::current_exe().map_err(|e| e.to_string())?;
     let mut inside = Command::new("unshare");
     inside.args(["--user", "--map-root-user", "--mount", "--"]);
@@ -64,8 +59,8 @@ fn at(path: &Path, e: std::io::Error) -> String {
     format!("{}: {e}", path.display())
 }
 
-/// The runs in `dir`, where a tmpfs is mounted, whose files nobody can say of whether they're still written. `packed` is the compact Lean core.
-fn measure(toolchain: &Path, dir: &Path, packed: &Path) -> Result<(), String> {
+/// The runs in `dir`, where a tmpfs is mounted, whose files nobody can say of whether they're still written. `library` is Lean's library in one file.
+fn measure(toolchain: &Path, dir: &Path, library: &Path) -> Result<(), String> {
     crate::release::mount_memory(dir, "4g")?;
     let (tc, work) = (dir.join("toolchain"), dir.join("work"));
     slean_oracle::fetch::link_tree(toolchain, &tc)?;
@@ -77,7 +72,7 @@ fn measure(toolchain: &Path, dir: &Path, packed: &Path) -> Result<(), String> {
     for threads in THREADS {
         // (a new file in its place, as an archive's is: the one before stays another process's)
         std::fs::remove_file(&core).map_err(|e| at(&core, e))?;
-        std::fs::copy(packed, &core).map_err(|e| at(&core, e))?;
+        std::fs::copy(library, &core).map_err(|e| at(&core, e))?;
         let told = slean_olean::file::open(&core).map_err(|e| at(&core, e))?;
         if told.told() != slean_olean::file::Told::None {
             let told = told.told();
@@ -106,15 +101,6 @@ fn measure(toolchain: &Path, dir: &Path, packed: &Path) -> Result<(), String> {
             wrong.join("\n")
         )),
     }
-}
-
-/// The Lean core at `core` in its compact encoding, as a release's archive has it: itself, or made of the raw pack that a first read left.
-fn compact_core(core: &Path) -> Result<Vec<u8>, String> {
-    if slean_pack::install::is_compact_file(core).map_err(|e| e.to_string())? {
-        return std::fs::read(core).map_err(|e| at(core, e));
-    }
-    let raw = slean_pack::install::open(core).map_err(|e| e.to_string())?;
-    slean_pack::compact::encode(&raw, 3).map_err(|e| format!("{}: {e}", core.display()))
 }
 
 /// The most memory (KiB) that `import Lean` by the toolchain `tc` takes at once.

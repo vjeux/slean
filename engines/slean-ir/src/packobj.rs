@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 use slean_pack::adapter::PartInfo;
 use slean_pack::format::{Ref, value_kind};
-use slean_pack::raw::{Pack, Values};
+use slean_pack::raw::{Pack, ValueView, Values};
 use slean_pack::terms::TermTables;
 use slean_term::{NameNumber, NameView};
 
@@ -32,7 +32,7 @@ pub struct PackSrc {
     /// The names decoded from it, by their rows: each once for all the declarations read from it (spec 015 FR64), and
     /// gone with it, as a build may open a pack again and again.
     names: OnceLock<Box<[ManyNames]>>,
-    /// What [`PackSrc::views`] gives, once asked for: slices of the bytes that `pack` holds.
+    /// What [`PackSrc::views`] gives, once asked for: they borrow `pack`.
     views: OnceLock<std::result::Result<Views<'static>, String>>,
 }
 
@@ -57,10 +57,13 @@ impl PackSrc {
         // (what is kept holds its pack: while it lives, no other pack is at that address)
         let at = Arc::as_ptr(&pack) as usize;
         PACKS.get_or_open(path.to_path_buf(), at, || {
+            // (a module's own file is read and closed: a process may have thousands of them, spec 017 FR83)
+            pack.hold()
+                .map_err(|e| format!("failed to read '{}': {e}", path.display()))?;
             let parts = slean_pack::adapter::part_infos(&pack);
             Ok(PackSrc {
                 path: path.to_path_buf(),
-                parts: parts.map_err(|e| format!("{}: {e}", path.display()))?,
+                parts: parts.map_err(|e| format!("failed to read '{}': {e}", path.display()))?,
                 pack,
                 serial: Serial::new(),
                 names: OnceLock::new(),
@@ -74,17 +77,26 @@ impl PackSrc {
         self.serial
     }
 
-    /// Which pack is mapped (`slean_pack::raw::Pack::key`).
+    pub fn pack(&self) -> &Pack {
+        &self.pack
+    }
+
+    /// Which file it is ([`Pack::key`]).
     pub fn pack_key(&self) -> slean_pack::raw::Key {
         self.pack.key()
+    }
+
+    /// spec 017 FR74: what's said of what can't be read of this pack: which file it is, and what's wrong with it.
+    pub fn wrong(&self, what: &dyn std::fmt::Display) -> String {
+        format!("failed to read '{}': {what}", self.path.display())
     }
 
     /// Its term tables and value table, for [`PackObj`]s.
     pub fn views(&self) -> std::result::Result<&Views<'_>, String> {
         let views = self.views.get_or_init(|| {
-            let e = |m: &dyn std::fmt::Display| format!("{}: {m}", self.path.display());
-            // SAFETY: the views are slices of the file's bytes, which `pack` keeps mapped where they are for as long as
-            // `self` lives; they are given out for no longer than a borrow of `self`.
+            let e = |m: &dyn std::fmt::Display| self.wrong(m);
+            // SAFETY: the views borrow the open file, which `pack` keeps where it is for as long as `self` lives; they are given out for no longer than a
+            // borrow of `self`.
             let pack: &'static Pack = unsafe { &*Arc::as_ptr(&self.pack) };
             Ok((
                 TermTables::of(pack).map_err(|x| e(&x))?,
@@ -96,17 +108,22 @@ impl PackSrc {
 
     /// The row of module `m` in this pack: a module pack's one module, or a package pack's
     /// module of that name.
-    pub fn module_row(&self, m: &Name) -> Option<u32> {
+    pub fn module_row(&self, m: &Name) -> std::result::Result<Option<u32>, String> {
         if self.pack.profile == slean_pack::format::Profile::Module as u8 {
-            return (self.module_count() == 1).then_some(0);
+            return Ok((self.module_count() == 1).then_some(0));
         }
-        slean_pack::held::row_of(&self.pack, m)
+        let row = slean_pack::held::row_of(&self.pack, m);
+        row.map_err(|e| self.wrong(&e))
     }
 
     /// The name of its module `row`.
-    pub fn module_name(&self, row: u32) -> Option<Name> {
-        let id = self.pack.modules().ok()?.get(row).ok()?.name;
-        self.views().ok()?.0.kept_name(id).ok().map(Name::from)
+    pub fn module_name(&self, row: u32) -> std::result::Result<Name, String> {
+        let (names, _) = self.views()?;
+        let its = self
+            .pack
+            .modules()
+            .and_then(|all| names.kept_name(all.get(row)?.name));
+        its.map(Name::from).map_err(|e| self.wrong(&e))
     }
 
     /// Whether it's a module's code alone, which `leanir` wrote (spec 017 FR46).
@@ -122,23 +139,36 @@ impl PackSrc {
     /// spec 015 FR74: the value row of the IR declaration `f` of a package pack, with its body,
     /// whichever of the pack's modules declares it and whoever sees it (found through the pack's
     /// IRINDEX by the name's hash).
-    pub fn ir_row(&self, f: &Name) -> Option<u32> {
-        let (tt, values) = self.views().ok()?;
-        let index = slean_pack::index::IrIndex::of(&self.pack).ok()?;
-        index.decls(f.lean_hash()).find(|&row| {
-            matches!(values.get(row).and_then(|d| d.field(0)),
-                Ok(Ref::Name(n)) if tt.is_name(n, f).unwrap_or(false))
-        })
+    pub fn ir_row(&self, f: &Name) -> std::result::Result<Option<u32>, String> {
+        let e = |m: &dyn std::fmt::Display| self.wrong(m);
+        let (tt, values) = self.views()?;
+        let index = match slean_pack::index::IrIndex::of(&self.pack) {
+            Err(slean_pack::raw::Error::Missing(_)) => return Ok(None),
+            index => index.map_err(|x| e(&x))?,
+        };
+        for row in index.decls(f.lean_hash()).map_err(|x| e(&x))? {
+            let name = values
+                .get(row)
+                .and_then(|d| d.field(0))
+                .map_err(|x| e(&x))?;
+            // (a function can be without a name, too)
+            if let Some(n) = name.name()
+                && tt.is_name(n, f).map_err(|x| e(&x))?
+            {
+                return Ok(Some(row));
+            }
+        }
+        Ok(None)
     }
 
     /// The row of a module of a package pack that has the constant `f` (found through its INDEX by the
     /// name's hash).
     pub fn module_of(&self, f: &Name) -> std::result::Result<Option<u32>, String> {
-        let e = |m: &dyn std::fmt::Display| format!("{}: {m}", self.path.display());
+        let e = |m: &dyn std::fmt::Display| self.wrong(m);
         let (tt, _) = self.views()?;
         let consts = self.pack.consts().map_err(|x| e(&x))?;
         let index = slean_pack::index::Index::of(&self.pack).map_err(|x| e(&x))?;
-        for row in index.consts(f.lean_hash()) {
+        for row in index.consts(f.lean_hash()).map_err(|x| e(&x))? {
             let c = consts.get(row).map_err(|x| e(&x))?;
             if tt.is_name(c.name, f).map_err(|x| e(&x))? {
                 return Ok(Some(c.module));
@@ -184,7 +214,7 @@ impl PackSrc {
 
     /// The names of the constants of the data part `part`.
     pub fn constants(&self, part: &PartInfo) -> std::result::Result<Vec<Name>, String> {
-        let e = |m: &dyn std::fmt::Display| format!("{}: {m}", self.path.display());
+        let e = |m: &dyn std::fmt::Display| self.wrong(m);
         let consts = self.pack.consts().map_err(|x| e(&x))?;
         let (tt, _) = self.views()?;
         let name = |i| Ok(tt.kept_name(consts.get(i)?.name)?.into());
@@ -202,11 +232,11 @@ impl PackSrc {
         let Ok(index) = slean_pack::index::Index::of(&self.pack) else {
             return Ok(None);
         };
-        let e = |m: &dyn std::fmt::Display| format!("{}: {m}", self.path.display());
+        let e = |m: &dyn std::fmt::Display| self.wrong(m);
         let consts = self.pack.consts().map_err(|x| e(&x))?;
         let (tt, values) = self.views()?;
         let mut found = Vec::new();
-        for row in index.consts(c.lean_hash()) {
+        for row in index.consts(c.lean_hash()).map_err(|x| e(&x))? {
             let k = consts.get(row).map_err(|x| e(&x))?;
             if k.kind != slean_pack::format::const_kind::CTOR
                 || !tt.is_name(k.name, c).map_err(|x| e(&x))?
@@ -222,7 +252,7 @@ impl PackSrc {
                 Ok(r) => return Err(e(&format!("a constructor's type {r:?}"))),
                 Err(x) => return Err(e(&x)),
             };
-            for row in index.consts(ty.lean_hash()) {
+            for row in index.consts(ty.lean_hash()).map_err(|x| e(&x))? {
                 let t = consts.get(row).map_err(|x| e(&x))?;
                 if t.module == k.module && tt.is_name(t.name, &ty).map_err(|x| e(&x))? {
                     let all = self.constructors_rows(&t)?;
@@ -248,11 +278,11 @@ impl PackSrc {
         part: &PartInfo,
     ) -> std::result::Result<Vec<(Name, Constructor)>, String> {
         let consts = self.pack.consts();
-        let consts = consts.map_err(|e| format!("{}: {e}", self.path.display()))?;
+        let consts = consts.map_err(|e| self.wrong(&e))?;
         let mut all = Vec::new();
         for i in part.consts.0..part.consts.1 {
             let c = consts.get(i);
-            let c = c.map_err(|e| format!("{}: {e}", self.path.display()))?;
+            let c = c.map_err(|e| self.wrong(&e))?;
             all.extend(self.constructors_of(&c)?);
         }
         Ok(all)
@@ -266,7 +296,7 @@ impl PackSrc {
         let (tt, _) = self.views()?;
         let name = |i: u32| {
             let name = tt.kept_name(i).map(Name::from);
-            name.map_err(|e| format!("{}: {e}", self.path.display()))
+            name.map_err(|e| self.wrong(&e))
         };
         let names = self.constructors_rows(c)?.into_iter().map(name);
         Ok(Constructor::number(
@@ -284,7 +314,7 @@ impl PackSrc {
         if c.kind != slean_pack::format::const_kind::INDUCT {
             return Ok(Vec::new());
         }
-        let wrong = |what: &dyn std::fmt::Display| format!("{}: {what}", self.path.display());
+        let wrong = |what: &dyn std::fmt::Display| self.wrong(what);
         let (_, values) = self.views()?;
         // (its `extra` row: the types declared with it, its constructors, …)
         let ctors = match values.get(c.extra).and_then(|x| x.field(1)) {
@@ -309,7 +339,7 @@ impl PackSrc {
         let Some(part) = self.olean_part(row) else {
             return Ok(None);
         };
-        let e = |m: &dyn std::fmt::Display| format!("{}: {m}", self.path.display());
+        let e = |m: &dyn std::fmt::Display| self.wrong(m);
         let consts = self.pack.consts().map_err(|x| e(&x))?;
         let (tt, _) = self.views()?;
         let main = Name::from(name!("main"));
@@ -363,39 +393,31 @@ pub fn pack_decl_code(
     is_extern: bool,
 ) -> std::result::Result<Option<crate::code::Code>, String> {
     let (tt, values) = src.views()?;
-    let named = matches!(values.get(d).and_then(|v| v.field(0)),
-        Ok(Ref::Name(n)) if tt.is_name(n, &name).map_err(|e| e.to_string())?);
-    if !named {
+    let its = values.get(d).and_then(|v| v.field(0));
+    let its = its.map_err(|e| src.wrong(&e))?.name();
+    let is_named = its.map(|n| tt.is_name(n, &name)).transpose();
+    if is_named.map_err(|e| src.wrong(&e))? != Some(true) {
         return Ok(None);
     }
-    let o = PackObj {
-        src,
-        tt,
-        values,
-        r: Ref::Value(d),
-    };
+    let o = PackObj::new(src, tt, values, Ref::Value(d));
     let sig = crate::decode::Decoder::new()
         .decl_signature(o, Some(name))
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| src.wrong(&e))?;
     let sig = match is_extern {
         true => sig,
         false => sig.as_no_extern(),
     };
-    let held = src.clone();
+    let (held, whose) = (src.clone(), src.clone());
     let decl_name = sig.name.clone();
     let decl = move || {
         let (tt, values) = held.views()?;
-        let o = PackObj {
-            src: &held,
-            tt,
-            values,
-            r: Ref::Value(d),
-        };
+        let o = PackObj::new(&held, tt, values, Ref::Value(d));
         crate::decode::Decoder::new()
             .decl(o, Some(decl_name.clone()))
             .map_err(|e| e.to_string())
     };
-    crate::code::Code::read(sig, crate::code::PACK_ORIGIN, names, decl).map(Some)
+    let wrong = move |e: String| whose.wrong(&e);
+    crate::code::Code::read(sig, crate::code::PACK_ORIGIN, names, decl, wrong).map(Some)
 }
 
 /// An object of a pack: a reference read from its rows ([`Ref`]), viewed as the Lean object it
@@ -406,6 +428,8 @@ pub struct PackObj<'a> {
     pub tt: &'a TermTables<'a>,
     pub values: &'a Values<'a>,
     pub r: Ref,
+    /// The row of a value, read once for all that's asked of it: none where it can't be.
+    row: Option<ValueView<'a>>,
 }
 
 fn bad<T>(m: impl Into<String>) -> Result<T> {
@@ -413,30 +437,52 @@ fn bad<T>(m: impl Into<String>) -> Result<T> {
 }
 
 impl<'a> PackObj<'a> {
-    fn with(self, r: Ref) -> PackObj<'a> {
-        PackObj { r, ..self }
+    #[inline]
+    pub fn new(
+        src: &'a PackSrc,
+        tt: &'a TermTables<'a>,
+        values: &'a Values<'a>,
+        r: Ref,
+    ) -> PackObj<'a> {
+        let row = match r {
+            Ref::Value(id) => values.get(id).ok(),
+            _ => None,
+        };
+        PackObj {
+            src,
+            tt,
+            values,
+            r,
+            row,
+        }
+    }
+
+    /// What `r` is in the same pack.
+    #[inline]
+    pub fn with(self, r: Ref) -> PackObj<'a> {
+        PackObj::new(self.src, self.tt, self.values, r)
     }
 
     fn name(self, id: u32) -> Result<NameView> {
-        Ok(self
-            .tt
-            .name(id)
-            .map_err(|e| DecodeError(e.to_string()))?
-            .view())
+        self.tt.name(id).map_err(|e| DecodeError(e.to_string()))
     }
 
-    fn value(self, id: u32) -> Result<slean_pack::raw::ValueView<'a>> {
-        self.values.get(id).map_err(|e| DecodeError(e.to_string()))
+    /// The row of the value `id`, which this is.
+    #[inline]
+    fn value(self, id: u32) -> Result<ValueView<'a>> {
+        match self.row {
+            Some(row) => Ok(row),
+            None => self.values.get(id).map_err(|e| DecodeError(e.to_string())),
+        }
     }
 
     /// `Name.hash` of the name object this is.
     pub fn name_obj_hash(self) -> Result<u64> {
         match self.r {
-            Ref::Name(id) => Ok(self
+            Ref::Name(id) => self
                 .tt
-                .name(id)
-                .map_err(|e| DecodeError(e.to_string()))?
-                .hash()),
+                .name_hash(id)
+                .map_err(|e| DecodeError(e.to_string())),
             Ref::Scalar(0) => Ok(slean_base::names::ANONYMOUS_HASH),
             _ => bad("expected a name"),
         }

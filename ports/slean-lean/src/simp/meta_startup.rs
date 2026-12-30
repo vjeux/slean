@@ -328,7 +328,7 @@ pub fn init_fn_simproc_decl_ext() -> Result<lean_obj::Obj, lean_types::init::sys
         LArray::from_vec(decls.into_iter().map(|d| d.into_obj()).collect())
     }
     let mk_initial = Closure::from_fn(1, |_| est_out(Ok(simproc_decl_ext_initial())));
-    let add_imported = Closure::from_fn(3, |_| est_out(Ok(simproc_decl_ext_initial())));
+    let add_imported = crate::env::env_extension::imports_as_at_first(&mk_initial);
     let add_entry = Closure::from_fn(2, |mut args| {
         let d = args.pop().expect("two arguments");
         let s = SimprocDeclExtState::from_obj(args.pop().expect("two arguments"));

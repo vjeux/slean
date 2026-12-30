@@ -355,7 +355,7 @@ type Fetched = (
 
 /// spec 035 FR21: from the start of a `lake build` in `dir`, the channel's assets for the revisions
 /// its manifest pins are fetched in the background, verified into the cache, and their install
-/// prepared in the workspace's `.lake` while the workspace is described (the pack made raw, the
+/// prepared in the workspace's `.lake` while the workspace is described (the pack compared piece by piece, the
 /// Lake files unpacked as each arrives: `slean_pack::cdn::install::fetch_stage`), so that the
 /// install is the moves
 /// alone. Only when the build would fetch them: `SLEAN_CDN` on and no `--no-cdn`, a dependency
@@ -642,8 +642,7 @@ pub fn instead_of_cache_get(ws: &lean_obj::Obj, it_works: bool) -> Result<String
 }
 
 /// The one line a terminal gets when the prebuilt object is downloaded (DEC-8), unless it is in
-/// the cache already: its size and its Lake files', but those an object holding them installs
-/// without (spec 035 FR23).
+/// the cache already: its size, and its Lake files' where `.olean` files are installed (spec 035 FR23).
 fn notice_fetch(
     who: For,
     base: &str,
@@ -652,11 +651,9 @@ fn notice_fetch(
     mode: Mode,
 ) {
     if !fetcher.object_path(entry).exists() {
-        let alone = mode == Mode::Pack && entry.lake_files_in_pack;
-        let lake = if alone {
-            0
-        } else {
-            entry.lake_files.as_ref().map_or(0, |a| a.size)
+        let lake = match mode {
+            Mode::Pack => 0,
+            Mode::Hydrate => entry.lake_files.as_ref().map_or(0, |a| a.size),
         };
         let bytes = entry.object().size + lake;
         slean_pack::cdn::notice(&format!(

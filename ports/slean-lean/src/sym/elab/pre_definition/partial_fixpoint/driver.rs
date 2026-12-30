@@ -5,6 +5,7 @@
 //! `mkMonoPProd` are main.rs's ports (called through their exports), `Lean.Meta.Order`'s
 //! constructions and `mkInhabitantFor` are called as their exports.
 
+use crate::core::rt::message::cat as msg_cat;
 use crate::data::panic::elem;
 use crate::data::vocab::expr_consts::inst_inhabited_expr;
 use crate::meta::basic::MetaOps;
@@ -54,12 +55,6 @@ fn nm(s: NameLit) -> Name {
 /// An `m!` literal chunk: `stringToMessageData s`.
 fn text(s: &str) -> MessageData {
     crate::data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(s))
-}
-
-fn msg_cat(parts: Vec<MessageData>) -> MessageData {
-    let mut it = parts.into_iter();
-    let first = it.next().unwrap_or_else(|| text(""));
-    it.fold(first, MessageData::compose)
 }
 
 /// MetaM's `setEnv`/`modifyEnv` (the Meta cache reset with it).

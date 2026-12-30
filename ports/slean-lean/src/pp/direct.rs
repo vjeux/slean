@@ -71,7 +71,7 @@ pub fn formatter(c: &Obj) -> Option<DirectFormatter> {
         .expect("direct formatters")
         .get(&k)
         .copied()?;
-    SEEN.with(|s| s.borrow_mut().insert(k, f));
+    SEEN.with(|s| slean_base::mem::with_room(&mut *s.borrow_mut()).insert(k, f));
     Some(f)
 }
 
@@ -90,7 +90,7 @@ pub fn parenthesizer(c: &Obj) -> Option<DirectParenthesizer> {
         .expect("direct parenthesizers")
         .get(&k)
         .copied()?;
-    SEEN.with(|s| s.borrow_mut().insert(k, f));
+    SEEN.with(|s| slean_base::mem::with_room(&mut *s.borrow_mut()).insert(k, f));
     Some(f)
 }
 

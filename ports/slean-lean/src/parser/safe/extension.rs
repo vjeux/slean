@@ -7,7 +7,7 @@
 #![forbid(unsafe_code)]
 
 use super::basic as b;
-use lean_obj::{LString, Nat, Obj, Value};
+use lean_obj::{LString, Nat, Obj, Persistent, Value};
 use lean_types::init::prelude::{Except, Name};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::data::trie::Trie;
@@ -18,6 +18,7 @@ use lean_types::lean::parser::extension::{Entry, EntryView, State, StateApi};
 use lean_types::lean::parser::types::*;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
+use slean_base::grows::Grows;
 use slean_rt::containers::phash_map::PersistentHashMapExt;
 
 /// `ParserCategories`: `PersistentHashMap Name ParserCategory`.
@@ -362,7 +363,7 @@ fn ext_state_uncached(env: &LeanEnvironment) -> State {
 struct CachedCat {
     name: Name,
     cat: ParserCategory,
-    antiquot: Closure,
+    antiquot: &'static Closure,
 }
 
 struct ScopedParserCache {
@@ -398,7 +399,7 @@ pub(crate) fn with_cached_env<R>(env: &LeanEnvironment, f: impl FnOnce() -> R) -
     }
     let state = ext_state_uncached(env);
     PARSER_ENV_CACHE.with(|c| {
-        c.borrow_mut().push(ScopedParserCache {
+        slean_base::mem::with_room(&mut *c.borrow_mut()).push(ScopedParserCache {
             env_addr,
             state,
             cats: Vec::with_capacity(8),
@@ -503,25 +504,20 @@ static STX_CAT: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| b::name(&[
 
 /// The category antiquotation parsers' functions, by category name: `mkCategoryAntiquotParserFn
 /// catName` depends on the name alone, so it is built once per category instead of on every
-/// `categoryParser` call (multi-threaded objects, shared by every thread). Both names are slean's own: the
+/// `categoryParser` call. Nobody counts who has one. Both names are slean's own: the
 /// caller's can lie in the region of a module that the program frees.
-static CATEGORY_ANTIQUOT_FNS: crate::sync::Mutex<
-    Vec<(slean_base::names::Name, lean_obj::Shared<Closure>)>,
-> = crate::sync::Mutex::new(Vec::new());
+static CATEGORY_ANTIQUOT_FNS: Grows<(slean_base::names::Name, Persistent<Closure>)> = Grows::new();
 
 /// `mkCategoryAntiquotParserFn catName`, memoized.
-fn category_antiquot_fn(cat_name: &Name) -> Closure {
-    let mut fns = CATEGORY_ANTIQUOT_FNS
-        .lock()
-        .unwrap_or_else(|e| e.into_inner());
-    if let Some((_, f)) = (fns.iter()).find(|(n, _)| lean_types::names::is_kept(cat_name, n)) {
-        return f.clone().into_inner();
-    }
-    let own = lean_types::names::kept(cat_name);
-    let parser = mk_category_antiquot_parser(&lean_types::names::object(&own));
-    let f = lean_obj::Shared::new(b::pfn(&parser));
-    fns.push((own, f.clone()));
-    f.into_inner()
+fn category_antiquot_fn(cat_name: &Name) -> &'static Closure {
+    let made = || {
+        let own = lean_types::names::kept(cat_name);
+        let parser = || mk_category_antiquot_parser(&lean_types::names::object(&own));
+        let f = lean_obj::statics::constant(|| b::pfn(&parser()));
+        (own, f)
+    };
+    let is = |its: &(slean_base::names::Name, _)| lean_types::names::is_kept(cat_name, &its.0);
+    CATEGORY_ANTIQUOT_FNS.find_or_add(is, made).1.get()
 }
 
 /// `categoryParserFnImpl catName ctx s`.
@@ -543,8 +539,7 @@ pub fn category_parser_fn_impl(
         .env();
     let env_addr = env.as_obj().addr();
     // Fast path: resolve `(ParserCategory, antiquot Closure)` from the scoped `parse_command` cache
-    // without touching `scoped_env_extension`, `PersistentHashMap`, or `CATEGORY_ANTIQUOT_FNS`'s
-    // global mutex.
+    // without touching `scoped_env_extension` or `PersistentHashMap`.
     let cached = PARSER_ENV_CACHE.with(|c| {
         let mut c = c.borrow_mut();
         let top = c.last_mut()?;
@@ -556,7 +551,7 @@ pub fn category_parser_fn_impl(
             .iter()
             .find(|e| e.name.as_obj().ptr_eq(cat_name_ref.as_obj()) || &e.name == cat_name_ref)
         {
-            return Some(Some((entry.cat.clone(), entry.antiquot.clone())));
+            return Some(Some((entry.cat.clone(), entry.antiquot)));
         }
         match top.state.categories().find(cat_name_ref) {
             Some(cat) => {
@@ -565,7 +560,7 @@ pub fn category_parser_fn_impl(
                 top.cats.push(CachedCat {
                     name: cat_name_ref.clone(),
                     cat: cat.clone(),
-                    antiquot: antiquot.clone(),
+                    antiquot,
                 });
                 Some(Some((cat, antiquot)))
             }
@@ -586,7 +581,7 @@ pub fn category_parser_fn_impl(
             cat_name_ref,
             cat.tables(),
             b::LeadingIdentBehavior::of(cat.behavior() as u8),
-            &antiquot,
+            antiquot,
             ctx,
             s,
         ),
@@ -1380,11 +1375,16 @@ pub fn register_parser_attribute_hook(hook: Obj) -> IoResult<()> {
 /// Port entries of the alias registries.
 pub mod alias_entries {
     use super::*;
+    pub use super::{
+        get_binary_alias, get_const_alias, get_parser_alias_info,
+        get_syntax_kind_of_parser_alias_q, get_unary_alias,
+    };
 
-    /// `Lean.Parser.registerBuiltinNodeKind`.
+    /// `Lean.Parser.registerBuiltinNodeKind`. (By this line `grammar-gen` knows it.)
     pub fn register_builtin_node_kind(k: Name) -> IoResult<()> {
         super::register_builtin_node_kind(k)
     }
+
     /// `registerAliasCore`.
     pub fn register_alias_core(
         map_ref: &Obj,
@@ -1392,18 +1392,6 @@ pub mod alias_entries {
         value: lean_types::lean::parser::extension::AliasValue<Obj>,
     ) -> IoResult<()> {
         super::register_alias_core(map_ref, alias_name, value.into_obj())
-    }
-    /// `getConstAlias`.
-    pub fn get_const_alias(map_ref: &Obj, alias_name: Name) -> IoResult<Obj> {
-        super::get_const_alias(map_ref, alias_name)
-    }
-    /// `getUnaryAlias`.
-    pub fn get_unary_alias(map_ref: &Obj, alias_name: Name) -> IoResult<Obj> {
-        super::get_unary_alias(map_ref, alias_name)
-    }
-    /// `getBinaryAlias`.
-    pub fn get_binary_alias(map_ref: &Obj, alias_name: Name) -> IoResult<Obj> {
-        super::get_binary_alias(map_ref, alias_name)
     }
     /// `AliasTable.getConst`.
     #[lean_obj::lean_export("Lean.Parser.AliasTable.getConst", erased = [0], boxed, red_arg(x1 borrowed, x2), red_arg_boxed)]
@@ -1429,12 +1417,6 @@ pub mod alias_entries {
             &alias_name,
         ))
     }
-    /// `getParserAliasInfo`.
-    pub fn get_parser_alias_info(
-        alias_name: &Name,
-    ) -> IoResult<lean_types::lean::parser::extension::ParserAliasInfo> {
-        super::get_parser_alias_info(alias_name)
-    }
     /// `registerAlias`.
     #[lean_obj::lean_export("Lean.Parser.registerAlias", io, boxed)]
     pub fn register_alias(
@@ -1446,39 +1428,17 @@ pub mod alias_entries {
     ) -> IoResult<()> {
         super::register_alias(alias_name, decl_name, p.into_obj(), kind, info)
     }
-    /// `getSyntaxKindOfParserAlias?`.
-    pub fn get_syntax_kind_of_parser_alias_q(alias_name: &Name) -> IoResult<LOption<Name>> {
-        super::get_syntax_kind_of_parser_alias_q(alias_name)
-    }
-    /// `ensureUnaryParserAlias`.
-    pub fn ensure_unary_parser_alias(alias_name: Name) -> IoResult<()> {
-        super::get_unary_alias(
-            crate::lean_globals::lean::parser::extension::PARSER_ALIASES_REF.get(),
-            alias_name,
-        )
-        .map(|_| ())
-    }
-    /// `ensureBinaryParserAlias`.
-    pub fn ensure_binary_parser_alias(alias_name: Name) -> IoResult<()> {
-        super::get_binary_alias(
-            crate::lean_globals::lean::parser::extension::PARSER_ALIASES_REF.get(),
-            alias_name,
-        )
-        .map(|_| ())
-    }
-    /// `ensureConstantParserAlias`.
-    pub fn ensure_constant_parser_alias(alias_name: Name) -> IoResult<()> {
-        super::get_const_alias(
-            crate::lean_globals::lean::parser::extension::PARSER_ALIASES_REF.get(),
-            alias_name,
-        )
-        .map(|_| ())
-    }
     /// `registerParserAttributeHook`.
     pub fn register_parser_attribute_hook(
         hook: lean_types::lean::parser::extension::ParserAttributeHook,
     ) -> IoResult<()> {
         super::register_parser_attribute_hook(hook.into_obj())
+    }
+
+    /// `ensureUnaryParserAlias`, `ensureBinaryParserAlias` and `ensureConstantParserAlias`, by the getter of such an alias.
+    pub fn ensure(getter: fn(&Obj, Name) -> IoResult<Obj>, alias_name: Name) -> IoResult<()> {
+        let aliases = crate::lean_globals::lean::parser::extension::PARSER_ALIASES_REF.get();
+        getter(aliases, alias_name).map(|_| ())
     }
 }
 

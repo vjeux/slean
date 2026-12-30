@@ -422,6 +422,8 @@ pub struct Ctx {
     pub failed_first: bool,
     /// spec 040 FR87: after an item fails, errs or times out, no other item starts.
     pub fail_fast: bool,
+    /// spec 040 FR137: from then on no other item starts, and what was found so far is reported.
+    pub until: Option<std::time::Instant>,
 }
 
 /// The file name an item's own outputs go by (its kept outputs, its per-item log, its perf
@@ -496,6 +498,7 @@ impl Ctx {
             lake_workers: false,
             failed_first: false,
             fail_fast: false,
+            until: None,
         };
         ctx.load_file_hashes();
         Ok(ctx)

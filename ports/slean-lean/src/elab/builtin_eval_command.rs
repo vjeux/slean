@@ -7,8 +7,8 @@
 
 use crate::core::rt::monad_env::{eval_const, throw_error};
 use crate::elab::macro_arg_util::command_quot;
+use crate::elab::port_util::unsupported;
 use crate::elab::quot::{arg, is_of_kind, name};
-use crate::elab::quotation::precheck::unsupported;
 use crate::elab::term::term_elab_m::uncatchable as is_uncatchable;
 use crate::elab_decl::util::text as msg_text;
 use lean_obj::LString;

@@ -9,7 +9,7 @@
 //! **Why that's right:** `proofs/PagesMadeWhenRead.lean`, for any number of threads in any order. What the proof asks of the
 //! code is done here:
 //! - a page's bytes follow from the pack's rows and from where the region lies, and from nothing else ([`make::Rows::make`]);
-//! - they're made of the bytes that the pack was compared with ([`version::Compared`]);
+//! - they're made of what the file said as it was opened: each piece is compared with the checksum that the front has of it;
 //! - all of a page is written, through another way to the same memory, before anybody can read it ([`memory`]), and only
 //!   then is it said to be open (`words`);
 //! - the texts that a page refers to can be read before the page can: a system call that's given one finds it;
@@ -30,16 +30,18 @@ mod plan;
 #[cfg(target_os = "linux")]
 mod region;
 #[cfg(target_os = "linux")]
-mod version;
+mod same;
 #[cfg(target_os = "linux")]
 mod words;
+#[cfg(all(target_os = "linux", feature = "testing"))]
+pub use memory::with_pages_of;
 #[cfg(target_os = "linux")]
-pub use region::{Region, made};
+pub use region::{Region, made, same};
 
 #[cfg(not(target_os = "linux"))]
 mod elsewhere;
 #[cfg(not(target_os = "linux"))]
-pub use elsewhere::{Region, made};
+pub use elsewhere::{Region, made, same};
 
 /// The objects that a region's terms refer to and that aren't in it, made before it is, never freed: the numbers from 2^64 on
 /// and the maps of metadata, by their rows. They refer to nothing in the region.

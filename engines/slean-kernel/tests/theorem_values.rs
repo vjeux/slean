@@ -72,7 +72,6 @@ fn check(wrong: Option<&str>, source: bool) -> (slean_kernel::CheckReport, usize
         given: AtomicUsize::new(0),
     });
     let opts = CheckOptions {
-        threads: 2,
         theorem_values: source.then(|| TheoremSource(values.clone())),
         ..CheckOptions::default()
     };
