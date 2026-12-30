@@ -1549,6 +1549,7 @@ dependencies = [
 name = "slean-start"
 version = "0.0.0"
 dependencies = [
+ "slean-os",
  "windows-sys 0.61.2",
 ]
 

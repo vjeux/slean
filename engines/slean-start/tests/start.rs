@@ -16,6 +16,7 @@ fn main() {
 
 #[cfg(windows)]
 mod windows {
+    use slean_os::next::Next;
     use std::io::{Read as _, Write as _};
     use std::os::windows::process::CommandExt as _;
     use std::path::{Path, PathBuf};
@@ -65,6 +66,24 @@ mod windows {
             "wait" => {
                 writeln!(out, "ready").unwrap();
                 std::thread::sleep(Duration::from_secs(60));
+            }
+            // Asks for a next one, twice, and says what each has. (Without a starter that would start one it says so.)
+            "next" => {
+                const NTH: &str = "START_TEST_NTH";
+                let nth = std::env::var(NTH).unwrap_or("0".into());
+                let args: Vec<String> = std::env::args().skip(1).collect();
+                writeln!(out, "{nth}: {}", args.join("|")).unwrap();
+                let starter = std::env::var(slean_os::next::VARIABLE);
+                if starter.is_err() {
+                    writeln!(out, "no starter").unwrap();
+                }
+                let more = format!("{NTH}=");
+                let next = Next::new(std::env::vars_os(), &more, starter.ok().as_deref());
+                if let Some(next) = next.filter(|_| nth != "2") {
+                    let nth = nth.parse::<u32>().unwrap() + 1;
+                    next.takes_its_place(nth.to_string().as_bytes(), None);
+                }
+                std::process::exit(5);
             }
             // Writes to a file until it is ended, as does a program it starts, which outlives it.
             "parent" => {
@@ -170,11 +189,25 @@ mod windows {
         let tc = Toolchain::new();
         passes_arguments_and_streams(&tc);
         gives_the_exit_code(&tc);
+        starts_the_next_one_that_lake_asks_for(&tc);
         leaves_ctrl_c_to_lean(&tc);
         takes_lean_along_when_killed(&tc);
         says_when_lean_is_missing(&tc);
         let _ = std::fs::remove_dir_all(&tc.0);
-        println!("test result: ok. 5 passed; 0 failed");
+        println!("test result: ok. 6 passed; 0 failed");
+    }
+
+    /// spec 044 FR51: the `lean.exe` that asks for a next one as it ends gets one, started as it was, under `lake.exe`, and the last one's exit code is the starter's. Another tool's gets none.
+    fn starts_the_next_one_that_lake_asks_for(tc: &Toolchain) {
+        std::fs::copy(tc.0.join("lake.exe"), tc.0.join("leanc.exe")).unwrap();
+        for (tool, says) in [
+            ("lake.exe", "0: a b|\n1: a b|\n2: a b|\n"),
+            ("leanc.exe", "0: a b|\nno starter\n"),
+        ] {
+            let out = tc.run(tool, "next").args(["a b", ""]).output().unwrap();
+            assert_eq!(String::from_utf8_lossy(&out.stdout), says, "{tool}");
+            assert_eq!(out.status.code(), Some(5), "{tool}");
+        }
     }
 
     fn passes_arguments_and_streams(tc: &Toolchain) {
