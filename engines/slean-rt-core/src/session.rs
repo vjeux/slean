@@ -488,7 +488,7 @@ impl Session {
         self.end_input();
         #[cfg(unix)]
         self.open_files
-            .let_go(matches!(self.stop.how(), Some(crate::stop::Stop::Exit(_))));
+            .let_go(self.stop.how().is_some_and(|how| how.writes_streams()));
         self.end_without_its_thread();
     }
 
@@ -815,7 +815,7 @@ impl Session {
     }
 
     /// spec 044 FR10: the last a stopped session prints: `message` to its standard error, then, when
-    /// its process would have exited, what its standard output buffers (an abort loses it). No
+    /// its process would have written that at its end (`flush`), what its standard output buffers. No
     /// lock is waited for and nothing allocated: a buffer another thread holds is left alone.
     pub(crate) fn last_words(&self, mut message: &[u8], flush: bool) {
         let file = |i: usize| self.files[i].load(Ordering::Acquire) as *mut libc::FILE;

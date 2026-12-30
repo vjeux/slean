@@ -136,7 +136,7 @@ fn shell(script: &str) -> *mut lean_object {
 /// input from a pipe of the session's sees its end, a socket it listened at refuses connections
 /// and one it had is closed: whether the run returned, exited, or was stopped by an abort or an
 /// internal panic, with the objects never freed. What it had written to a file is there, except
-/// after an abort. What the process opened itself stays open.
+/// after an abort (but on macOS, whose `abort` writes it). What the process opened itself stays open.
 #[test]
 fn a_session_lets_go_of_what_it_has_open_when_it_ends() {
     let test = "a_session_lets_go_of_what_it_has_open_when_it_ends";
@@ -200,7 +200,8 @@ fn a_session_lets_go_of_what_it_has_open_when_it_ends() {
     assert!(soon(|| file("done").exists()), "the program still waits");
     let locked = file("locked");
     let kept = std::fs::read_to_string(&locked).unwrap();
-    assert_eq!(kept, if how == "aborts" { "" } else { "written" });
+    let is_kept = how != "aborts" || slean_os::ABORT_WRITES_STREAMS;
+    assert_eq!(kept, if is_kept { "written" } else { "" });
     let next = std::thread::spawn(move || {
         run_apart(&Session::new(), move || {
             let h = write_to(&locked);

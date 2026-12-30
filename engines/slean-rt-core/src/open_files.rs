@@ -70,7 +70,7 @@ impl OpenFiles {
     }
 
     /// spec 044 FR46: the session ended: lets go of what it has open. What its C streams buffer is
-    /// written first (`flush`), as `exit` writes it and an abort does not, but for a stream one of
+    /// written first (`flush`), as `exit` writes it ([`crate::stop::Stop::writes_streams`]), but for a stream one of
     /// its threads holds.
     pub(crate) fn let_go(&self, flush: bool) {
         let mut streams = Vec::new();
