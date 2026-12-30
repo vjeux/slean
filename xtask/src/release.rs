@@ -78,7 +78,8 @@ pub const USAGE: &str =
                   --attach-late ARCHIVE,BOOTSTRAPPER [--repair REV] | --notes FILE) [--dry-run]
       Drives TAG's GitHub release through gh, refusing whatever would change a published release
       or replace an asset: --draft creates the draft at REV (default HEAD, on origin/main, or
-      on origin/lean-<version> for another Lean version's tag), with FILE's release notes
+      on origin/lean-<version> for another Lean version's tag, or on the release's own branch,
+      origin/lean-<version>-slean.<major>.<minor>), with FILE's release notes
       (Markdown: what changed since the previous release, written from `git log --oneline
       <previous tag>..REV`) under \"What's new\"; --notes FILE alone puts them in an existing
       release's notes, in place of the ones it has (FR31);
@@ -393,13 +394,17 @@ const SYSTEM_LIBS: [&str; 11] = [
 
 /// spec 035 FR2, spec 036 FR6: the branches a release's commit may be on: origin/main, and for a
 /// release of another Lean version than main's, that version's branch (`origin/lean-<version>`,
-/// main merged into it with its version's changes; a release candidate's is its release's).
+/// main merged into it with its version's changes; a release candidate's is its release's). And the
+/// release's own (`origin/lean-<version>-slean.<major>.<minor>`), where its last commits lie once
+/// main has gone on (1.29.0 of Lean 4.36.0).
 fn release_homes(tag: &Tag) -> Vec<String> {
     let mut homes = vec!["origin/main".to_string()];
+    let release = tag.lean.split("-rc").next().unwrap_or(&tag.lean);
     if tag.lean != LEAN_VERSION {
-        let release = tag.lean.split("-rc").next().unwrap_or(&tag.lean);
         homes.push(format!("origin/lean-{release}"));
     }
+    let [major, minor, _] = tag.version;
+    homes.push(format!("origin/lean-{release}-slean.{major}.{minor}"));
     homes
 }
 
@@ -5269,21 +5274,32 @@ mod tests {
 
     /// spec 035 FR2, spec 036 FR6: a release's commit is on origin/main, or for another Lean
     /// version's release, on that version's branch (`v4.34.1-slean.1.6.0` from `lean-4.34.1`,
-    /// Dec 18); main's own version has no branch of its own.
+    /// Dec 18), or on the release's own; main's own version has no other branch.
     #[test]
     fn a_release_s_commit_is_on_main_or_its_lean_s_branch() {
         let homes = |t: &str| release_homes(&Tag::parse(t).unwrap());
         assert_eq!(
-            homes(&format!("v{LEAN_VERSION}-slean.1.6.0")),
-            ["origin/main"]
+            homes(&format!("v{LEAN_VERSION}-slean.1.29.0")),
+            [
+                "origin/main".to_string(),
+                format!("origin/lean-{LEAN_VERSION}-slean.1.29")
+            ]
         );
         assert_eq!(
             homes("v4.34.1-slean.1.6.0"),
-            ["origin/main", "origin/lean-4.34.1"]
+            [
+                "origin/main",
+                "origin/lean-4.34.1",
+                "origin/lean-4.34.1-slean.1.6"
+            ]
         );
         assert_eq!(
             homes("v4.37.0-rc2-slean.1.6.0"),
-            ["origin/main", "origin/lean-4.37.0"]
+            [
+                "origin/main",
+                "origin/lean-4.37.0",
+                "origin/lean-4.37.0-slean.1.6"
+            ]
         );
     }
 
