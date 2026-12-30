@@ -23,7 +23,7 @@ fn run(args: Vec<CString>) -> i32 {
     std::hint::black_box(slean_leanexport::entry_points());
     // spec 044 DEC-8: run eligible module builds directly as in-process sessions
     // inside this multi-call `lake` binary (zero worker subprocesses, zero JSON pipes).
-    #[cfg(all(unix, feature = "slean-runtime"))]
+    #[cfg(feature = "slean-runtime")]
     {
         slean_lake::lake_main::set_in_process_hooks(
             crate::lake_worker::prepare_in_process_sessions,
