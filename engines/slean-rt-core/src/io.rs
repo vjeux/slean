@@ -2597,7 +2597,10 @@ pub fn lean_io_create_tempdir() -> Owned {
         for _ in 0..128 {
             let path = win_temp_candidate();
             match std::fs::create_dir(&path) {
-                Ok(()) => return Owned::io_ok(Owned::string(path.to_string_lossy().as_bytes())),
+                Ok(()) => {
+                    crate::runs::made_temporary(path.as_os_str().as_encoded_bytes());
+                    return Owned::io_ok(Owned::string(path.to_string_lossy().as_bytes()));
+                }
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
                 Err(e) => return Owned::io_uv_error(-uv_errno_of(&e), None),
             }

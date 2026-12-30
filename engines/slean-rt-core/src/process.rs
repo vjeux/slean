@@ -805,7 +805,8 @@ fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, c_int> {
         if do_setsid {
             c.creation_flags(CREATE_NEW_PROCESS_GROUP);
         }
-        let mut child = match c.spawn() {
+        // (spec 010 FR116, as on Unix)
+        let mut child = match slean_base::thread::with_room(|| c.spawn()) {
             Ok(ch) => ch,
             Err(e) => return Ok(not_started(&e)),
         };

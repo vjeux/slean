@@ -142,13 +142,14 @@ pub fn host_cc(getenv: &dyn Fn(&str) -> Option<String>) -> String {
     .to_string()
 }
 
-/// The program `name` in the first directory of `PATH` that has it.
+/// The program `name`, a file with this system's suffix for one, in the first directory of `PATH` that has it.
 pub(crate) fn on_path(
     name: &str,
     getenv: &dyn Fn(&str) -> Option<String>,
 ) -> Option<std::path::PathBuf> {
     let path = getenv("PATH")?;
-    let mut all = std::env::split_paths(&path).map(|d| d.join(name));
+    let file = format!("{name}{}", std::env::consts::EXE_SUFFIX);
+    let mut all = std::env::split_paths(&path).map(|d| d.join(&file));
     all.find(|p| executable(p))
 }
 
@@ -567,7 +568,9 @@ mod tests {
         let (with, without) = (dir.join("with"), dir.join("without"));
         std::fs::create_dir_all(&with).unwrap();
         std::fs::create_dir_all(&without).unwrap();
-        std::fs::write(with.join("clang"), "#!/bin/sh\n").unwrap();
+        // (what isn't a program is one that nobody may run, and on Windows one without its suffix)
+        let clang = format!("clang{}", std::env::consts::EXE_SUFFIX);
+        std::fs::write(with.join(&clang), "#!/bin/sh\n").unwrap();
         std::fs::write(without.join("clang"), "not a program").unwrap();
         #[cfg(unix)]
         {
@@ -575,7 +578,7 @@ mod tests {
             let mode = |p: &std::path::Path, m| {
                 std::fs::set_permissions(p, std::fs::Permissions::from_mode(m)).unwrap()
             };
-            mode(&with.join("clang"), 0o755);
+            mode(&with.join(&clang), 0o755);
             mode(&without.join("clang"), 0o644);
         }
         let path = |dirs: &[&std::path::Path]| {
@@ -596,7 +599,6 @@ mod tests {
             cc_of(&|v: &str| (v == "PATH").then(|| p_with.clone())),
             "clang"
         );
-        #[cfg(unix)]
         assert_eq!(
             cc_of(&|v: &str| (v == "PATH").then(|| p_without.clone())),
             "cc"
@@ -633,7 +635,8 @@ mod tests {
                 panic!("a run");
             };
             let at = args.iter().position(|a| a == "-c").unwrap();
-            let marches = args[..at].iter().filter(|a| a.starts_with("-m"));
+            // (Lean's own flags for Windows have `-mno-incremental-linker-compatible`)
+            let marches = args[..at].iter().filter(|a| a.starts_with("-march"));
             marches.cloned().collect()
         };
         let every = match std::env::consts::ARCH {

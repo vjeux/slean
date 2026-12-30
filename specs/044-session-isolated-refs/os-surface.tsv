@@ -398,6 +398,7 @@ engines/slean-rt-core/src/stop.rs	exit	*	process	the process's own exit once a s
 engines/slean-rt-core/src/stop.rs	stay	*	process	threads are the process's: the calling thread stays where it is for good (FR10)
 engines/slean-rt-core/src/stop.rs	end_process	*	process	the process ends when what a stopped session holds is waited for (FR42), or a thread that nothing goes on without is refused (spec 010 FR91)
 engines/slean-rt-core/src/open_files.rs	*	*	session	exit: an ended session lets go of what it has open, each descriptor pointed at /dev/null (FR46)
+engines/slean-rt-core/src/runs.rs	imp::read_environment	std::env::args	process	the arguments of a module's own `lean`, a process that runs nothing else (FR41): which files it's there to write
 engines/slean-rt-core/src/runs.rs	writes_outputs_of	std::env::current_dir	session	cwd: the process's directory, read only when the bound session has not set its own (FR8, FR41)
 engines/slean-rt-core/src/runs.rs	note_needs_own_process	std::fs::write	process	a note beside the file that the run writes, by the path that its caller gave (FR48)
 engines/slean-rt-core/src/runs.rs	ended_well_alone	std::fs::read	process	a note beside the file that the run writes, by the path that its caller gave (FR51)
