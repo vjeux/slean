@@ -66,6 +66,23 @@ const TABLES: &[&str] = &[
     "sine_qua_non::SINE_QUA_NON_EXT",
 ];
 
+/// Whose a read of modules' files is, where it isn't a program's (`Whose`): nobody says that of one without being in the table. A program's says itself to those who hold what a
+/// run has seen, and who imports has to give one of the three (`fs_view::begin_import`).
+///
+/// (Until Dec 30, 2026 each of Lean's functions that import said it for itself, or forgot to, and this check knew nothing of it.)
+const READERS: &[&str] = &[
+    "Whose::Sleans",
+    "Whose::TheFiles",
+    // (these read what somebody else has asked for, and say nothing of it)
+    "read_module_data_parts_own",
+    "region::read",
+    "pack_read::find",
+    "pack_read::read",
+    "find_olean_own",
+    "fs_view::begin_import_in",
+    "fs_view::begins_once_more",
+];
+
 /// What notes a question, by the ends of their paths; in the source of `asked` itself ([`ASKED`]) by their names alone.
 const NOTES: &[&str] = &[
     "asked::name",
@@ -89,10 +106,13 @@ const NOTES: &[&str] = &[
     "asked::as_well",
     "asked::so_far",
     "asked::take",
+    "Run::begins",
+    "observe::own",
+    "observe::for_lean",
+    "observe::for_nobody",
     "asked::give",
     "asked::looked_in",
     "asked::through",
-    "asked::programs",
     "observe::counted",
     "observe::goes_through",
     "observe::is_told_of",
@@ -188,7 +208,7 @@ impl Find {
             let own = end.strip_prefix("asked").filter(|_| self.is_asked);
             path.ends_with(&format!("::{end}")) || own.is_some_and(|own| path == own)
         };
-        if let Some(end) = TABLES.iter().chain(NOTES).find(is_it) {
+        if let Some(end) = TABLES.iter().chain(READERS).chain(NOTES).find(is_it) {
             self.note(end, last);
         }
     }
@@ -381,7 +401,7 @@ fn sources(root: &Path) -> Vec<PathBuf> {
 fn unknown(file: &str, text: &str, known: &[Tie]) -> Result<(usize, Vec<String>), String> {
     // (most files name none)
     let names = |d: &&str| text.contains(d.rsplit("::").next().unwrap_or(d));
-    let all = [ACCESSORS, FUNCTIONS, TABLES, NOTES];
+    let all = [ACCESSORS, FUNCTIONS, TABLES, READERS, NOTES];
     if !all.into_iter().flatten().any(|d| names(d)) {
         return Ok((0, Vec::new()));
     }
@@ -499,6 +519,15 @@ mod tests {
                 "module_data",
             ),
             ("asked::everything(\"it\"); 0", "asked::everything"),
+            // (whose an import is, and a read that says nothing)
+            ("begin_import(Whose::Sleans)", "Whose::Sleans"),
+            (
+                "crate::elab::import::process_header(h, slean_lean::env::fs_view::Whose::TheFiles)",
+                "Whose::TheFiles",
+            ),
+            ("crate::env::pack_read::find(&m)?", "pack_read::find"),
+            ("let run = asked::Run::begins(); 0", "Run::begins"),
+            ("slean_rt::observe::own(|| lock(h))", "observe::own"),
             ("m! { slean_rt::containers::asked::name(n) }", "asked::name"),
             ("if a { given_state(ext); }; 0", "given_state"),
             ("(|| header.module_data().len())()", "module_data"),
@@ -545,6 +574,8 @@ mod tests {
             "env.constants_unrecorded().local().len()",
             "env.constants_unrecorded().imported_obj().addr()",
             "env.update(|cs| cs.insert(n, info))",
+            // (a program's import says itself what it is)
+            "begin_import(Whose::Programs)",
             "let KernelEnvironmentView { constants_unrecorded: _, .. } = env.view(); 0",
             "let module_data = 3; module_data",
             // (a module that has the name of one)

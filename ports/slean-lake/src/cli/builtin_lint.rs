@@ -1035,6 +1035,8 @@ pub fn run(args: Obj) -> Result<u32, IoError> {
             true,
             lean_types::lean::environment::OLeanLevel::from_repr(level),
             Obj::boxed(1),
+            // (no plan of Lake's goes by it: nobody lists the files that it reads)
+            slean_lean::env::fs_view::Whose::Programs,
         )?
         .into_obj();
         // The overrides as linter options, with the environment's linter sets.
