@@ -760,7 +760,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut not_run = asked.ask_for(most, lanes, |late| {
         // (what cargo and the checks have started goes with them; what's red by now is said, and for the rest who asks it)
         let red = asked.verdict();
-        let others = left_to_others(late, changed, |f| root.join(f).exists())?;
+        let others = left_to_others(late, changed, |f| root.join(f).exists());
+        // (each of the two that's an error, the red ones first)
+        let others = match (others, &red) {
+            (Ok(others), _) => others,
+            (Err(alone), Err(red)) => return Err(format!("{red}\n{alone}")),
+            (alone, Ok(())) => alone?,
+        };
         println!(
             "pre-push: NOT ASKED TO THE END, since {} s were over: {others}",
             AT_MOST.as_secs()
