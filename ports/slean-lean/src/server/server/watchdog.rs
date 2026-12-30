@@ -2337,22 +2337,6 @@ pub fn forward_request_to_worker(
                 .get()
                 .clone();
         LString::from_obj(Closure::from_obj(fs.into_obj()).into_apply1(ps))
-    } else if crate::server::snapshot_rpc::is_snapshot_method(method.as_str()) {
-        // slean's proof-state snapshot RPC (spec 032 FR6): routed by its `textDocument.uri`.
-        match crate::server::snapshot_rpc::route(method.as_str(), &params) {
-            crate::server::snapshot_rpc::Route::Worker(uri) => uri,
-            crate::server::snapshot_rpc::Route::Answer(j) => {
-                write_message(Message::response(id, j), ctx)?;
-                return Ok(Obj::boxed(0));
-            }
-            crate::server::snapshot_rpc::Route::Invalid(msg) => {
-                write_message(
-                    response_error(id, ErrorCode::InvalidParams, LString::new(&msg)),
-                    ctx,
-                )?;
-                return Ok(Obj::boxed(0));
-            }
-        }
     } else {
         match crate::server::server::requests::route_lsp_request(&method, params.clone())?.view() {
             ExceptView::Error { a0: e } => {
@@ -3563,19 +3547,16 @@ pub fn init_and_run_watchdog(
             LOption::some(LString::new("0.3.0")),
         )),
     );
-    // spec 032 FR1: the proof-state snapshot methods advertised in `capabilities.experimental`.
     crate::data::data::stream_io::write_lsp_response(
         ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
-            crate::lean_globals::lean::data::json::from_to_json::basic::INST_TO_JSON_JSON
+            crate::lean_globals::lean::data::lsp::init_shutdown::INST_TO_JSON_INITIALIZE_RESULT
                 .get()
                 .clone(),
         )),
         o.clone(),
         lean_types::lean::data::json_rpc::Response::mk(
             init_request.id().clone(),
-            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
-                crate::server::snapshot_rpc::initialize_result_json(result),
-            )),
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(result)),
         ),
     )?;
     let params = init_request.param().clone();

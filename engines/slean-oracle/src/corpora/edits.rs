@@ -1,6 +1,5 @@
 //! Edit replay on Lake projects (see `crate::edits`): every sequence of edits is built
-//! incrementally and from scratch after each edit, by Lake on the reference side and by
-//! `slean build` on slean's.
+//! incrementally and from scratch after each edit, by each side's `lake build`.
 
 use super::{Corpus, Options, Prepared};
 use crate::corpus::{Ctx, Item, Task};
@@ -44,7 +43,7 @@ impl Corpus for Edits {
     }
 
     fn description(&self) -> &'static str {
-        "edit replay: incremental builds after random edits against clean builds (slean build)"
+        "edit replay: incremental builds after random edits against clean builds"
     }
 
     fn prepare(&self, ctx: &Ctx, opts: &Options) -> Result<Prepared, String> {

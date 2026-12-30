@@ -37,7 +37,6 @@ pub const ENGINE_CRATES: &[&str] = &[
     "slean-olean-abi",
     "slean-pack",
     "slean-pages",
-    "slean-snapshot",
     "regalloc2",
 ];
 

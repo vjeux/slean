@@ -1,15 +1,11 @@
 //! `cargo xtask verify-batch test|bench`: `slean verify-batch` end to end, and against cold
 //! `lean` runs on Mathlib files (spec 033).
 
-use crate::snapshot::{
-    LeanMsg, decl_ranges, default_slean, lake_lean_path, parse_lean_output, run_lean,
-    uses_sorry_warning,
-};
 use serde_json::{Value, json};
+use slean_oracle::process::{Spec, run};
 use slean_oracle::toolchain::users_command;
-use slean_snapshot::holes::{find_sorries, splice};
 use std::path::{Path, PathBuf};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 pub const USAGE: &str = "\
   verify-batch test [--slean BIN] [--lean BIN] [--keep DIR]
@@ -17,7 +13,7 @@ pub const USAGE: &str = "\
       verdict (error, sorry, ok) against the reference Lean's on the file
   verify-batch bench --mathlib DIR [--copies N (default 1)] [--jobs N (default 8)]
                      [--slean BIN] [--lean BIN] [--json OUT] [--batch-only]
-      the snapshot benchmark's Mathlib holes x candidates, each pair its own file
+      the holes of tests/verify-batch/mathlib_bench.lean x its candidates, each pair its own file
       (`import Mathlib` and one theorem), checked by one `slean verify-batch` and by cold
       `lean` processes (slean's and the reference's, N at a time): wall time, peak RSS and the
       agreement of every verdict
@@ -38,6 +34,94 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
 
 fn reference_lean(a: &crate::util::Args) -> Result<PathBuf, String> {
     crate::util::stock_program(a.value("lean"), "lean")
+}
+
+/// The LEAN_PATH of a built Lake checkout (a Mathlib clone after `lake exe cache get`): its own
+/// library directory, then each package's.
+fn lake_lean_path(root: &Path) -> Result<String, String> {
+    let mut dirs = vec![root.join(".lake/build/lib/lean")];
+    let pkgs = root.join(".lake/packages");
+    let mut entries: Vec<PathBuf> = std::fs::read_dir(&pkgs)
+        .map_err(|e| format!("{}: {e}", pkgs.display()))?
+        .flatten()
+        .map(|e| e.path().join(".lake/build/lib/lean"))
+        .filter(|p| p.is_dir())
+        .collect();
+    entries.sort();
+    dirs.extend(entries);
+    if !dirs[0].is_dir() {
+        return Err(format!(
+            "{}: not built (run `lake exe cache get`)",
+            dirs[0].display()
+        ));
+    }
+    Ok(dirs
+        .iter()
+        .map(|d| d.display().to_string())
+        .collect::<Vec<_>>()
+        .join(":"))
+}
+
+/// One message of `lean FILE`'s output: `FILE:line:col: severity: text` (line 1-based).
+#[derive(Debug, Clone)]
+struct LeanMsg {
+    severity: String,
+    text: String,
+}
+
+fn parse_lean_output(out: &str, file_name: &str) -> Vec<LeanMsg> {
+    let mut msgs: Vec<LeanMsg> = Vec::new();
+    for l in out.lines() {
+        let rest = match l.find(file_name) {
+            Some(i) if l[i + file_name.len()..].starts_with(':') => &l[i + file_name.len() + 1..],
+            _ => {
+                if let Some(m) = msgs.last_mut() {
+                    m.text.push('\n');
+                    m.text.push_str(l);
+                }
+                continue;
+            }
+        };
+        let mut parts = rest.splitn(4, ':');
+        let (Some(line), Some(_col), Some(sev), Some(text)) =
+            (parts.next(), parts.next(), parts.next(), parts.next())
+        else {
+            continue;
+        };
+        if line.trim().parse::<u64>().is_err() {
+            continue;
+        }
+        msgs.push(LeanMsg {
+            // v4.36 names some errors: `error(lean.unknownIdentifier)`.
+            severity: sev.trim().split('(').next().unwrap_or("").to_string(),
+            text: text.trim().to_string(),
+        });
+    }
+    msgs
+}
+
+/// Lean's "declaration uses `sorry`" warning (v4.36 quotes `sorry` in backticks).
+pub(crate) fn uses_sorry_warning(text: &str) -> bool {
+    text.starts_with("declaration uses") && text.contains("sorry")
+}
+
+/// Runs `lean` on `file` (in its directory); its output and the run's usage.
+fn run_lean(
+    lean: &Path,
+    file: &Path,
+    lean_path: Option<&str>,
+    log: &Path,
+) -> Result<(String, slean_oracle::process::Outcome), String> {
+    let dir = file.parent().unwrap_or(Path::new("."));
+    let mut spec = Spec::new(lean, dir)
+        .arg(file.file_name().unwrap())
+        .timeout(Duration::from_secs(1800));
+    if let Some(p) = lean_path {
+        spec = spec.env("LEAN_PATH", p);
+    }
+    let o = run(&spec, log)?;
+    let out = std::fs::read_to_string(log).unwrap_or_default();
+    Ok((out, o))
 }
 
 /// A file's verdict: whether it has an error, whether a declaration uses `sorry`.
@@ -317,7 +401,7 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
     let slean = a
         .value("slean")
         .map(PathBuf::from)
-        .unwrap_or_else(default_slean);
+        .unwrap_or_else(crate::util::default_slean);
     let reference = reference_lean(a)?;
     let dir = match a.value("keep") {
         Some(d) => PathBuf::from(d),
@@ -751,45 +835,31 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
     }
 }
 
-/// The benchmark's files: for each hole of tests/snapshot/mathlib_bench.lean and each candidate,
-/// the file's header and that hole's declaration with the candidate spliced in.
+/// The benchmark's files: each theorem of tests/verify-batch/mathlib_bench.lean below that file's header, with each candidate where its `sorry` is.
 fn bench_files() -> Result<Vec<(String, String)>, String> {
-    let root = crate::util::repo_root();
-    let text = std::fs::read_to_string(root.join("tests/snapshot/mathlib_bench.lean"))
-        .map_err(|e| e.to_string())?;
-    let candidates: Vec<String> =
-        std::fs::read_to_string(root.join("tests/snapshot/mathlib_candidates.txt"))
-            .map_err(|e| e.to_string())?
-            .lines()
-            .filter(|l| !l.trim().is_empty() && !l.trim_start().starts_with("--"))
-            .map(str::to_string)
-            .collect();
-    let ranges = decl_ranges(&text);
-    let lines: Vec<&str> = text.lines().collect();
-    let header_end = ranges.first().map_or(0, |r| r.0 as usize);
-    let header = lines[..header_end].join("\n");
-    let mut out = vec![];
-    for (i, h) in find_sorries(&text).iter().enumerate() {
-        let (s, e) = ranges
-            .iter()
-            .copied()
-            .filter(|r| r.0 <= h.line && h.line < r.1)
-            .next_back()
-            .ok_or("a hole outside every declaration")?;
-        let decl = lines[s as usize..(e as usize).min(lines.len())].join("\n");
-        let decl_holes = find_sorries(&decl);
-        let local = decl_holes
-            .iter()
-            .find(|d| d.line == h.line - s)
-            .ok_or("the hole's position")?;
+    let dir = crate::util::repo_root().join("tests/verify-batch");
+    let read =
+        |name: &str| std::fs::read_to_string(dir.join(name)).map_err(|e| format!("{name}: {e}"));
+    let (text, candidates) = (read("mathlib_bench.lean")?, read("mathlib_candidates.txt")?);
+    files_of(&text, &candidates)
+}
+
+fn files_of(text: &str, candidates: &str) -> Result<Vec<(String, String)>, String> {
+    let mut theorems = text.split("\ntheorem ");
+    let header = theorems.next().unwrap_or_default();
+    let is_one = |l: &&str| !l.trim().is_empty() && !l.starts_with("--");
+    let candidates: Vec<&str> = candidates.lines().filter(is_one).collect();
+    let mut files = vec![];
+    for (i, theorem) in theorems.enumerate() {
+        let (before, behind) = theorem
+            .split_once("sorry")
+            .ok_or(format!("no `sorry` in `theorem {theorem}`"))?;
         for (j, c) in candidates.iter().enumerate() {
-            out.push((
-                format!("h{i}c{j}"),
-                format!("{header}\n{}\n", splice(&decl, local, c)),
-            ));
+            let text = format!("{header}\ntheorem {before}{c}{behind}\n");
+            files.push((format!("h{i}c{j}"), text));
         }
     }
-    Ok(out)
+    Ok(files)
 }
 
 /// Whether every copy of the base files got the first copy's verdicts (a soak's consistency).
@@ -804,7 +874,7 @@ fn bench(a: &crate::util::Args) -> Result<(), String> {
     let slean = a
         .value("slean")
         .map(PathBuf::from)
-        .unwrap_or_else(default_slean);
+        .unwrap_or_else(crate::util::default_slean);
     let reference = reference_lean(a)?;
     let mathlib = a.value("mathlib").ok_or("--mathlib DIR is required")?;
     let lean_path = lake_lean_path(Path::new(mathlib))?;
@@ -980,5 +1050,32 @@ mod tests {
         ] {
             assert!(answers_of(&wrong, &files).is_err(), "{wrong}");
         }
+    }
+
+    /// spec 033 FR5: `lean`'s messages are read with their severities, each with all of its lines.
+    #[test]
+    fn a_lean_s_messages_are_read() {
+        let out = "F.lean:3:2: error: unsolved goals\nx : Nat\n⊢ x = x\nF.lean:5:8: warning: declaration uses `sorry`\nF.lean:7:4: error(lean.unknownIdentifier): Unknown identifier `a`\n";
+        let m = parse_lean_output(out, "F.lean");
+        let severities: Vec<&str> = m.iter().map(|m| m.severity.as_str()).collect();
+        // (the last one is a named error)
+        assert_eq!(severities, ["error", "warning", "error"]);
+        assert_eq!(m[0].text, "unsolved goals\nx : Nat\n⊢ x = x");
+        assert!(uses_sorry_warning(&m[1].text));
+    }
+
+    /// spec 033 FR5: each of the benchmark's files has one theorem below the header, with one candidate in it.
+    #[test]
+    fn the_benchmark_has_a_file_for_each_theorem_and_candidate() {
+        let text = "import A\n-- x\n\ntheorem a : 1 = 1 := by\n  sorry\n\ntheorem b : 2 = 2 := by\n  sorry\n";
+        let files = files_of(text, "-- two\nsimp\nomega\n").unwrap();
+        let names: Vec<&str> = files.iter().map(|(id, _)| id.as_str()).collect();
+        assert_eq!(names, ["h0c0", "h0c1", "h1c0", "h1c1"]);
+        assert_eq!(
+            files[3].1,
+            "import A\n-- x\n\ntheorem b : 2 = 2 := by\n  omega\n\n"
+        );
+        assert!(files_of("import A\n\ntheorem a : 1 = 1 := rfl\n", "simp").is_err());
+        assert_eq!(bench_files().map(|files| files.len()), Ok(28));
     }
 }
