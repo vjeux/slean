@@ -61,6 +61,7 @@ mod given;
 mod inline;
 mod ir_dump;
 mod known_words;
+pub mod leans;
 mod leaves;
 mod moves;
 pub(crate) mod ops;

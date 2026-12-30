@@ -321,6 +321,19 @@ fn run() -> i32 {
                 }
             };
         }
+        // spec 035 FR10 (`cargo xtask slean`): `--slean-library-names SEARCH`, the names that official Lean's shared libraries have of the modules in SEARCH.
+        Some("--slean-library-names") if args.len() == 3 => {
+            return match slean_ir::jit::leans::listed(&[args[2].clone().into()]) {
+                Ok(all) => {
+                    use std::io::Write as _;
+                    i32::from(std::io::stdout().write_all(all.as_bytes()).is_err())
+                }
+                Err(e) => {
+                    eprintln!("slean: {e}");
+                    1
+                }
+            };
+        }
         // spec 007 FR9: every cache under its budget now, and what no version reads removed.
         Some("gc") => {
             let rest: Vec<String> = args[2..]
