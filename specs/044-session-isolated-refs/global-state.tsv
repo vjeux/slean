@@ -351,7 +351,7 @@ slean-ir-capi	crate	LOCAL_CODES	static	session-scoped	a SessionLocal: each sessi
 slean-ir-capi	LeanEnv::start_interpreter	PREFER	once	immutable	the interpreter option's name, interned once
 slean-ir-capi	codes_of	C	lock	immutable	spec 015 FR36: what an imported module has for functions' names, by the objects that a file has of it and its world: the same for every session that has the same, forgotten with the regions
 slean-ir-capi	persistent_codes	C	lock	immutable	code compiled from persistent (imported) Decl objects, by address: the same code for every session reading those objects, forgotten with their regions
-slean-ir-capi	decoded_decl	CACHE	lock	immutable	decoded declarations of persistent objects by address, forgotten when their regions are released: the same whatever ran before
+slean-ir-capi	signature_of	CACHE	lock	immutable	the signatures of persistent declarations by address, without their bodies, forgotten when their regions are released: the same whatever ran before
 slean-ir-capi	decoded_pack	PACKS	once	immutable	the packs opened for the code of what they declare, by path, each compared with what its import read (spec 015 FR64): the same bytes whatever ran before
 slean-ir-capi	dynlib::classes	CLASSES	once	immutable	an external class, registered once: the same descriptor whatever ran before
 slean-ir-capi	init	INIT	once	immutable	the C entry points' setup, once

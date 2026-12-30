@@ -628,6 +628,8 @@ fn compile_extern_boxed_there(env: Arc<dyn JitEnv>, code: &crate::code::Code) ->
     if called.in_lean().is_none() {
         native::c_function(&called, code.names)?;
     }
+    // (none of a loaded library's: it has its own)
+    env.body(&code.name)?;
     let b = boxed_version(&*env, &code.name)?;
     let compiled = slean_base::panic::catching(|| {
         let interp_env: Arc<SharedEnv> = env.clone();
@@ -1107,25 +1109,26 @@ pub fn c_extern_entry(ext: &[ExternEntry]) -> Option<&ExternEntry> {
 /// (One that's a boxed version itself has none, however many arguments it takes, and nobody is asked for it: whoever
 /// compiles code that other runs find compiled asks a question that they would never ask, spec 043 FR34.)
 fn boxed_version(env: &dyn JitEnv, f: &Name) -> Option<Name> {
-    let d = env.body(f)?;
+    let d = env.signature(f)?;
     if !has_boxed_version(d.params(), d.result_type(), d.ext()) {
         return None;
     }
+    // (its body names `f` as this does, whose function that is said with it; a signature may leave that out)
+    let is_of = |b: &Name, f: &Name, d: &Signature| env.body(b).is_some_and(|b| boxes(&b, f, d));
     let of = (f.last_str() == Some("_boxed")).then(|| f.prefix());
-    if of.is_some_and(|of| env.body(&of).is_some_and(|of| boxes(&d, &of))) {
+    if of.is_some_and(|of| env.signature(&of).is_some_and(|d| is_of(f, &of, &d))) {
         return None;
     }
     let b = f.str("_boxed");
-    let version = env.body(&b)?;
-    boxes(&version, &d).then_some(b)
+    is_of(&b, f, &d).then_some(b)
 }
 
-/// Whether the function `b` is what `ExplicitBoxing.mkBoxedVersion` makes of the function `g`: it takes objects that it
+/// Whether the function `b` is what `ExplicitBoxing.mkBoxedVersion` makes of the function `g`, which `b` calls by `name`: it takes objects that it
 /// owns, as the interpreter gives them to it (compiled code hasn't got a `void` parameter), calls `g` with them, each
 /// unboxed where `g` takes a scalar, and returns what that returns, boxed where it is one. (The counts are its
 /// compiler's, and balance.) Its name says nothing: a program may declare a function `g._boxed` too, in the place of the
 /// one that Lean's compiler made.
-pub fn boxes(b: &Decl, g: &Decl) -> bool {
+pub fn boxes(b: &Decl, name: &Name, g: &impl Callable) -> bool {
     let Decl::Fdecl { params, body, .. } = b else {
         return false;
     };
@@ -1143,7 +1146,7 @@ pub fn boxes(b: &Decl, g: &Decl) -> bool {
             Instr::Vdecl(x, t, Expr::Unbox(p)) if called.is_none() => {
                 unboxed.insert(*x, (*p, t));
             }
-            Instr::Vdecl(x, t, Expr::Fap(f, args)) if called.is_none() && f == g.name() => {
+            Instr::Vdecl(x, t, Expr::Fap(f, args)) if called.is_none() && f == name => {
                 let mut each = params.iter().zip(g.params()).zip(args);
                 let passes = each.all(|((p, of), a)| match a {
                     Arg::Var(a) if of.ty.is_scalar() => unboxed.get(a) == Some(&(p.x, &of.ty)),
@@ -1208,9 +1211,13 @@ mod boxes_tests {
         let pairs = boxed.filter_map(|b| Some((b, *by_name.get(&b.name().prefix())?)));
         let pairs: Vec<(&Decl, &Decl)> = pairs.collect();
         for (i, (b, g)) in pairs.iter().enumerate() {
-            assert!(boxes(b, g), "{}", b.name());
+            assert!(boxes(b, g.name(), *g), "{}", b.name());
             let another = pairs[(i + 1) % pairs.len()].1;
-            assert!(pairs.len() < 2 || !boxes(b, another), "{}", b.name());
+            assert!(
+                pairs.len() < 2 || !boxes(b, another.name(), another),
+                "{}",
+                b.name()
+            );
         }
         // Lean makes one of these functions, and of no other.
         for d in decls.iter().filter(|d| !is_boxed(d)) {

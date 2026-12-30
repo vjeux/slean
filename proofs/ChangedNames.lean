@@ -325,9 +325,9 @@ Who gets at what an environment has of its imports, each with its question, and 
 | `noted`, `all`: the count of heartbeats | `engines/slean-rt/src/containers/asked.rs` `counted` | `285e5fdb` |
 | the same: out of a context that has one (proofs/MovedField.lean) | `engines/slean-rt/src/containers/asked.rs` `count_read` | `4852ddb3` |
 | `noted`, `all`: a limit of heartbeats | `engines/slean-rt/src/containers/asked.rs` `met_the_limit` | `a1ecbdf6` |
-| `noted`, `code` | `engines/slean-rt/src/containers/asked.rs` `code_of` | `c315a105` |
-| `code`: a function that's given by its name | `ports/slean-ir-capi/src/lib.rs` `is_given` | `92b797bf` |
-| `code`: whatever the file's own functions name | `ports/slean-ir-capi/src/lib.rs` `gives_what_it_names` | `178f58f7` |
+| `noted`, `code` | `engines/slean-rt/src/containers/asked.rs` `code_of` | `57c1a7b3` |
+| `code`: a function that's given by its name | `ports/slean-ir-capi/src/lib.rs` `is_given` | `2091370f` |
+| `code`: whatever the file's own functions name | `ports/slean-ir-capi/src/lib.rs` `gives_what_it_names` | `29cc074f` |
 | `code`: a lookup of what a function comes to, which isn't noted | `engines/slean-rt/src/containers/asked.rs` `by_code` | `45e92bc5` |
 | the same: `calls_in` has each name that's looked up so: a function that a run was given or that its code names, its boxed version, and the one that it's made for | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::module_with_name` | `4be0f156` |
 | the same | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::find_decl_at` | `52b8139b` |
@@ -335,8 +335,8 @@ Who gets at what an environment has of its imports, each with its question, and 
 | the same | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::two_among` | `d2357c87` |
 | the same | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::name_query` | `f90a37b3` |
 | the same | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::symbol_stem` | `582ac3da` |
-| the same: whether it's an extern, by its module's attributes, which `calls_in` has with the code (`As::Code`) | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::is_extern_in` | `ecec34d5` |
-| `code`: the constants of other modules that the file's own code uses | `ports/slean-ir-capi/src/lib.rs` `slean_late_modules` | `3b3d7119` |
+| the same: whether it's an extern, by its module's attributes, which `calls_in` has with the code (`As::Code`) | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::is_extern_in` | `ec09c072` |
+| `code`: the constants of other modules that the file's own code uses | `ports/slean-ir-capi/src/lib.rs` `slean_late_modules` | `99153855` |
 | `noted`, `all`: what every run of the process is given | `engines/slean-rt/src/containers/asked.rs` `for_all_runs` | `e4f0d111` |
 | `all`: a library that the run loaded | `ports/slean-ir-capi/src/lib.rs` `slean_library_load` | `c16b77cc` |
 | `all`: an import whose file has no name that says which one it was | `ports/slean-lean/src/env/module_data.rs` `write_module_slean` | `5e8743eb` |

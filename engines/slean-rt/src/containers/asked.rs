@@ -131,13 +131,11 @@ pub fn proof_of(hash: u64) {
     }
 }
 
-/// The run is given the function `f` by its name, to run it. What its code names is looked up without a note ([`by_code`]), or not at all, as code
+/// The run is given the function whose name has the hash `hash`, to run it. What its code names is looked up without a note ([`by_code`]), or not at all, as code
 /// compiled just in time is all runs' of the process: `lake build` finds that by the code itself.
-pub fn code_of(f: &Name) {
+pub fn code_of(hash: u64) {
     if on() {
-        told(|r| {
-            r.codes.insert(name_hash(f.as_obj()));
-        });
+        told(|r| _ = r.codes.insert(hash));
     }
 }
 
@@ -607,7 +605,7 @@ mod tests {
         let asks = |n: &str| super::name(&name(n));
         run.run(|| {
             asks("before");
-            code_of(&name("f"));
+            code_of(name_hash(name("f").as_obj()));
             by_code(|| {
                 by_code(|| asks("f.calls"));
                 asks("f.calls.too");

@@ -978,6 +978,7 @@ fn every_part_of_a_module_names_the_pack_it_was_read_from() {
 fn a_pack_held_module_s_ir_declarations_decode_from_the_pack_as_built() {
     use slean_ir::decode::{Decoder, LiveObj, View as _};
     use slean_ir::packobj::{PackObj, PackSrc};
+    use slean_ir::types::{Callable as _, Decl, Terminal};
     use slean_pack::format::Ref;
     let dir = std::env::temp_dir().join(format!("slean-pack-ir-decode-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -1040,6 +1041,20 @@ fn a_pack_held_module_s_ir_declarations_decode_from_the_pack_as_built() {
             from_pack == from_object,
             "{f}: decoded from the pack as built"
         );
+        // (without its body: what a caller goes by, and of an extern all)
+        let alone = Decoder::new().without_body(live, Some(f.clone())).unwrap();
+        let callers = |d: &Decl| {
+            let (params, ty) = (d.params().to_vec(), d.result_type().clone());
+            (d.name().clone(), params, ty, d.ext().map(<[_]>::to_vec))
+        };
+        assert!(callers(&alone) == callers(&from_object), "{f}");
+        let is_right = match &alone {
+            Decl::Fdecl { body, .. } => {
+                body.instrs.is_empty() && matches!(body.term, Terminal::Unreachable)
+            }
+            Decl::Extern { .. } => alone == from_object,
+        };
+        assert!(is_right, "{f}: its body");
     }
     let (first, other) = (&decls[0], &decls[1]);
     let Ref::Value(r) = first.r else { panic!() };

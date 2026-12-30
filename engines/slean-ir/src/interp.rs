@@ -446,9 +446,9 @@ pub trait Env {
     }
 
     /// spec 015 FR78: the function `f` by a name that says whose it is, where an import has it: the same one in every
-    /// environment.
-    fn whose(&self, f: FnId) -> FnId {
-        f
+    /// environment. (No number is given to that: whoever asks looks for few of them, among all that a program has.)
+    fn whose(&self, f: FnId) -> Name {
+        name_of(f).clone()
     }
     /// spec 015 FR60: the body of `f` in its module's IR, when [`Env::code`] found an `extern`
     /// this process has no native code for: a module file's import loads its imports' `.olean`

@@ -20,7 +20,7 @@ use crate::jit::JitEnv;
 use crate::library::{Failed, ModuleAt, Steps, Version, closure_object, closure_of};
 use crate::meant::{self, Had, Meant, Modules, Named, RENAME, with_unboxed};
 use crate::name::{IrPhases, LEANS, Owner};
-use crate::types::{Callable as _, DeclInfo, FnBody, Signature, Terminal};
+use crate::types::{Callable as _, Signature};
 use slean_base::name;
 use slean_pack::held::Held;
 
@@ -1105,16 +1105,7 @@ impl JitEnv for Linked {
             let d = d.unwrap_or_else(|e| crate::interp::unreadable(e));
             let d = match d.is_extern {
                 true => self.decl(f, false)?,
-                false => Decl::Fdecl {
-                    name: d.name,
-                    params: d.params,
-                    ty: d.ty,
-                    body: FnBody {
-                        instrs: Vec::new(),
-                        term: Terminal::Unreachable,
-                    },
-                    info: DeclInfo::default(),
-                },
+                false => d.function(),
             };
             Some(Signature::new(Arc::new(d), |d| self.links(d)))
         };

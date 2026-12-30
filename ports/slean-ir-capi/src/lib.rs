@@ -653,9 +653,7 @@ fn gives_what_it_names(d: &LObj) {
         Ok(slean_ir::types::Decl::Fdecl { body, .. }) => {
             let mut named = Vec::new();
             body.callees(&mut named);
-            named
-                .iter()
-                .for_each(|f| asked::code_of(&name_obj(intern(&f.plain()))));
+            named.iter().for_each(is_given);
         }
         Ok(slean_ir::types::Decl::Extern { .. }) => {}
         Err(_) => asked::everything("a function whose code can't be read"),
@@ -988,8 +986,7 @@ impl<O: Objects> Modules for LeanEnv<O> {
     fn has_boxed(&self, m: u32, f: &Name) -> Result<bool, String> {
         use slean_ir::types::{Callable as _, has_boxed_version};
         let d = self.find_decl_at(intern(f), false, Some(u64::from(m)));
-        let leans = self.imports().leans[m as usize];
-        let d = d.and_then(|d| decoded_decl(d.as_obj(), leans, || self.is_extern_in(m, f)));
+        let d = d.and_then(|d| signature_of(d.as_obj(), || self.is_extern_in(m, f)));
         Ok(d.is_some_and(|d| has_boxed_version(d.params(), d.result_type(), d.ext())))
     }
 
@@ -1433,7 +1430,7 @@ impl<O: Objects> LeanEnv<O> {
     ) -> bool {
         use slean_ir::types::Callable as _;
         let module = self.imported_module(f);
-        let Some((module, d)) = module.and_then(|m| Some((m, self.decoded(f)?))) else {
+        let Some((module, d)) = module.and_then(|m| Some((m, self.signature_alone(f)?))) else {
             return true;
         };
         let gets_another = |c: &str| {
@@ -1480,11 +1477,14 @@ impl<O: Objects> LeanEnv<O> {
         if !asked::by_code(|| extern_attr::is_extern_in(self.env(), &module, &name)) {
             return false;
         }
-        let as_module = |boxed| {
-            let d = self.find_decl_at(f, boxed, Some(m.into()))?;
-            Decoder::new().decl(LiveObj(raw(d.as_obj())), None).ok()
+        let as_module = |boxed| self.find_decl_at(f, boxed, Some(m.into()));
+        let is_boxed = || {
+            let (b, g) = (as_module(true)?, as_module(false)?);
+            let [b, g] = [&b, &g].map(|d| LiveObj(raw(d.as_obj())));
+            let b = Decoder::new().decl(b, None).ok()?;
+            let g = Decoder::new().without_body(g, None).ok()?;
+            Some(slean_ir::jit::boxes(&b, g.name(), &g))
         };
-        let is_boxed = || Some(slean_ir::jit::boxes(&as_module(true)?, &as_module(false)?));
         let is_exported = asked::by_code(|| is_exported_in(self.env(), &module, &name));
         !is_exported || is_boxed().unwrap_or(false)
     }
@@ -1496,6 +1496,13 @@ impl<O: Objects> LeanEnv<O> {
             self.gives(Owner::Library, f),
             || self.is_extern(f),
         )
+    }
+
+    /// That of `f` without its body.
+    fn signature_alone(&self, f: &Name) -> Option<Arc<slean_ir::types::Decl>> {
+        signature_of(self.find_decl(intern(f), false)?.as_obj(), || {
+            self.is_extern(f)
+        })
     }
 
     /// This environment holding its own references, for this thread ([`Owned`]).
@@ -2128,15 +2135,15 @@ impl<O: Objects> Env for LeanEnv<O> {
         !self.is_checked() && matches!(self.found(f, false), Found::Local)
     }
 
-    fn whose(&self, f: FnId) -> FnId {
+    fn whose(&self, f: FnId) -> Name {
         let name = name_of(f);
         let Some(m) = self
-            .module_with(&name, None)
+            .module_with(name, None)
             .filter(|_| name.owner().is_none())
         else {
-            return f;
+            return name.clone();
         };
-        intern(&self.owned_by(m.idx as u32, &name))
+        self.owned_by(m.idx as u32, name)
     }
 
     fn why_missing(&self, f: FnId) -> Option<String> {
@@ -2271,7 +2278,7 @@ impl<O: Objects> Env for LeanEnv<O> {
         // An extern's wrapper, as Lean finds it: a file may declare one of the library's again.
         let wrapped = || {
             use slean_ir::{jit::c_extern_entry, types::Callable as _};
-            let d = self.decoded(f);
+            let d = self.signature_alone(f);
             let names_c = d.is_some_and(|d| d.ext().and_then(c_extern_entry).is_some());
             names_c && self.is_extern(f)
         };
@@ -2568,8 +2575,12 @@ impl<O: Objects> LeanEnv<O> {
 /// spec 003 FR21: only an environment of multi-threaded objects compiles code, which any thread
 /// runs and the JIT's threads keep.
 impl LeanEnv<SharedObjs> {
-    /// The IR declaration the compiler is given for `f`, if any, as its module has it.
-    fn compilers_decl(&self, f: &Name) -> Option<Arc<slean_ir::types::Decl>> {
+    /// What `of` makes of the IR declaration that the compiler is given for `f`, if any, as its module has it: of its object, whether that module is Lean's own, and whether it's an `@[extern]`.
+    fn compilers_decl<R>(
+        &self,
+        f: &Name,
+        of: impl FnOnce(&LObj, bool, &dyn Fn() -> bool) -> Option<R>,
+    ) -> Option<R> {
         // spec 015 FR10: the declarations of the module being elaborated are read from its
         // kernel-checked environment, which the running code may itself be producing (a
         // tactic's code, say): the compiler waits for none of them, leaving such a function to
@@ -2578,16 +2589,14 @@ impl LeanEnv<SharedObjs> {
             return None;
         }
         if let Some(d) = self.find_decl(intern(f), false) {
-            return decoded_decl(d.as_obj(), self.gives(Owner::Library, f), || {
-                self.is_extern(f)
-            });
+            let leans = self.gives(Owner::Library, f);
+            return of(d.as_obj(), leans, &|| self.is_extern(f));
         }
         // (the boxed version of a function, which has no name of its own among the imports)
         let m = self.module_with(f, None)?;
         let d = self.find_decl_at(intern(f), false, Some(m.idx))?;
-        decoded_decl(d.as_obj(), self.is_leans(&m), || {
-            self.is_extern_in(m.idx as u32, &f.plain())
-        })
+        let is_extern = || self.is_extern_in(m.idx as u32, &f.plain());
+        of(d.as_obj(), self.is_leans(&m), &is_extern)
     }
 }
 
@@ -2608,7 +2617,7 @@ impl slean_ir::jit::JitEnv for LeanEnv<SharedObjs> {
             None if self.imported_module(f).is_none() => self.the_files(n),
             None => n.clone(),
         };
-        let d = self.compilers_decl(f)?;
+        let d = self.compilers_decl(f, |d, leans, is_extern| decoded_decl(d, leans, is_extern))?;
         let slean_ir::types::Decl::Fdecl { body, .. } = &*d else {
             return Some(d);
         };
@@ -2622,7 +2631,7 @@ impl slean_ir::jit::JitEnv for LeanEnv<SharedObjs> {
     }
 
     fn signature(&self, f: &Name) -> Option<slean_ir::types::Signature> {
-        let d = self.compilers_decl(f)?;
+        let d = self.compilers_decl(f, |d, _, is_extern| signature_of(d, is_extern))?;
         let linked = |d: &slean_ir::types::Decl| self.stock_links(d.name());
         Some(slean_ir::types::Signature::new(d, linked))
     }
@@ -2651,35 +2660,51 @@ impl slean_ir::jit::JitEnv for LeanEnv<SharedObjs> {
     }
 }
 
-/// The IR declaration of a `Decl` object, decoded (cached for persistent, imported objects, until
-/// their regions are released: [`ByAddr`]), as stock Lean runs it, whose own library's `leans` says that it is.
-/// `is_extern`: whether it's an `@[extern]`, or what is seen of a definition ([`slean_ir::types::Decl::as_no_extern`]). It's asked once of
-/// an object that's kept, so every caller has to ask the attribute.
+/// The IR declaration of a `Decl` object, decoded, as stock Lean runs it, whose own library's `leans` says that it is. It's whoever asks for it that has it, and nobody else: a function's body is asked for once to
+/// see what it names, which is noted, and once or twice to compile it.
+/// `is_extern`: whether it's an `@[extern]`, or what is seen of a definition ([`slean_ir::types::Decl::as_no_extern`]).
 fn decoded_decl(
     d: &LObj,
     leans: bool,
     is_extern: impl FnOnce() -> bool,
 ) -> Option<Arc<slean_ir::types::Decl>> {
+    let decl = Decoder::new().decl(LiveObj(raw(d)), None).ok()?;
+    let decl = as_attributes_say(decl, is_extern);
+    Some(Arc::new(slean_ir::packobj::as_run(decl, leans)))
+}
+
+/// The same without its body, kept for a persistent, imported object until regions are released ([`ByAddr`]): code that's compiled asks for that of each function that it calls, and of most again and again.
+/// `is_extern` is asked once of an object that's kept, so every caller has to ask the attribute.
+fn signature_of(d: &LObj, is_extern: impl FnOnce() -> bool) -> Option<Arc<slean_ir::types::Decl>> {
     static CACHE: OnceLock<RwLock<ByAddr<Arc<slean_ir::types::Decl>>>> = OnceLock::new();
     let cache = CACHE.get_or_init(Default::default);
     let persistent = is_persistent(d);
     if persistent && let Some(x) = cache.read().unwrap().get(d.addr()) {
         return Some(x.clone());
     }
-    if persistent && !slean_base::mem::is_for_the_process() {
-        return slean_base::mem::for_the_process(|| decoded_decl(d, leans, is_extern));
+    let read = || {
+        let decl = Decoder::new().without_body(LiveObj(raw(d)), None).ok()?;
+        Some(Arc::new(as_attributes_say(decl, is_extern)))
+    };
+    if !persistent {
+        return read();
     }
-    let decl = Decoder::new().decl(LiveObj(raw(d)), None).ok()?;
-    let is_seen_alone = matches!(decl, slean_ir::types::Decl::Extern { .. }) && !is_extern();
-    let decl = match is_seen_alone {
+    slean_base::mem::for_the_process(|| {
+        let decl = read()?;
+        cache.write().unwrap().insert(d.addr(), decl.clone());
+        Some(decl)
+    })
+}
+
+/// `decl`, or what is seen of a definition where it has the form of an extern's and isn't one.
+fn as_attributes_say(
+    decl: slean_ir::types::Decl,
+    is_extern: impl FnOnce() -> bool,
+) -> slean_ir::types::Decl {
+    match matches!(decl, slean_ir::types::Decl::Extern { .. }) && !is_extern() {
         true => decl.as_no_extern(),
         false => decl,
-    };
-    let decl = Arc::new(slean_ir::packobj::as_run(decl, leans));
-    if persistent {
-        cache.write().unwrap().insert(d.addr(), decl.clone());
     }
-    Some(decl)
 }
 
 #[allow(clippy::arc_with_non_send_sync)] // (as [`Env::owned`])
@@ -2941,7 +2966,7 @@ unsafe fn asked_for(env: Obj, opts: Obj, f: FnId) -> FnId {
 /// spec 043 FR34: the run is given the function `f` by its name.
 fn is_given(f: &Name) {
     if asked::on() {
-        abi::without_heartbeats(|| asked::code_of(&name_obj(intern(&f.plain()))));
+        asked::code_of(f.lean_hash());
     }
 }
 
@@ -3302,7 +3327,7 @@ pub unsafe extern "C-unwind" fn slean_late_modules(env: Obj, opts: Obj, uses: Ob
     let plain = plain.map(|i| name_id(i.module().as_obj()));
     if asked::on() {
         let named = uses.iter().flat_map(|d| d.snd().iter());
-        named.for_each(asked::code_of);
+        named.for_each(|f| asked::code_of(slean_rt::containers::name::hash_of(f.as_obj())));
     }
     let uses = uses.iter();
     let own = late_modules::Own {
@@ -3586,6 +3611,78 @@ mod codes_of_modules_tests {
         let before = codes_of(of);
         slean_base::regions::count_freed();
         assert!(!Arc::ptr_eq(&before, &codes_of(of)));
+    }
+}
+
+#[cfg(test)]
+mod declarations_tests {
+    use super::*;
+    use slean_ir::types::Decl;
+
+    /// An IR declaration: `f x_1 := let x_2 := g x_1; ret x_2`, or the extern `f` with the C function `f`.
+    fn declaration(f: &str, is_extern: bool) -> LObj {
+        let name = |s: &str| lean_types::names::object(&Name::from_dotted(s)).into_obj();
+        let object = || LObj::boxed(7);
+        let array = |x| LArray::from_vec(vec![x]).into_obj();
+        let of = |tag, fields: Vec<LObj>| LObj::new_ctor_from(tag, fields, &[0; 8]);
+        let param = of(0, vec![LObj::boxed(1), object()]);
+        if is_extern {
+            let entry = of(2, vec![name("c"), LString::new(f).into_obj()]);
+            let entries = of(1, vec![entry, LObj::boxed(0)]);
+            return of(1, vec![name(f), array(param), object(), entries]);
+        }
+        let arg = |x| of(0, vec![LObj::boxed(x)]);
+        let calls = of(6, vec![name("g"), array(arg(1))]);
+        let ret = of(10, vec![arg(2)]);
+        let body = of(0, vec![LObj::boxed(2), object(), calls, ret]);
+        let info = of(0, vec![LObj::boxed(0), LObj::boxed(0), LObj::boxed(2)]);
+        of(0, vec![name(f), array(param), object(), body, info])
+    }
+
+    fn persistent(d: LObj) -> LObj {
+        d.mark_persistent();
+        d
+    }
+
+    /// The process keeps of an imported declaration what whoever calls it has to know, and never its body: that's whoever's who asked for it, and goes with him. (It kept each one that somebody had asked
+    /// anything of, its body, too: 145 MB in a `lake build` after 2,600 of Mathlib's modules. Red before.)
+    #[test]
+    fn the_process_keeps_no_body() {
+        let _regions = regions_test_lock();
+        let d = persistent(declaration("f", false));
+        let whole = decoded_decl(&d, false, || true).expect("a declaration");
+        assert!(matches!(&*whole, Decl::Fdecl { body, .. } if body.instrs.len() == 1));
+        assert_eq!(Arc::strong_count(&whole), 1, "it's kept");
+        let alone = signature_of(&d, || true).expect("a declaration");
+        assert!(matches!(&*alone, Decl::Fdecl { body, .. } if body.instrs.is_empty()));
+        let signature = |d: &Decl| {
+            (
+                d.name().clone(),
+                d.params().to_vec(),
+                d.result_type().clone(),
+            )
+        };
+        assert!(signature(&alone) == signature(&whole));
+        // (the next one gets the same)
+        let again = signature_of(&d, || true).expect("a declaration");
+        assert!(Arc::ptr_eq(&alone, &again));
+        // (one that can go is read each time)
+        let d = declaration("f", false);
+        assert_eq!(Arc::strong_count(&signature_of(&d, || true).unwrap()), 1);
+    }
+
+    /// An extern's C function is said by its entries, and so it is without its body, where its attribute says that it's one; a definition that has that form has none.
+    #[test]
+    fn the_attribute_says_what_is_c() {
+        use slean_ir::types::Callable as _;
+        let _regions = regions_test_lock();
+        for is_extern in [true, false] {
+            let d = persistent(declaration("f", true));
+            let c = is_extern.then_some("f");
+            assert_eq!(signature_of(&d, || is_extern).unwrap().names_in_c(), c);
+            let whole = decoded_decl(&d, false, || is_extern).unwrap();
+            assert_eq!(whole.names_in_c(), c);
+        }
     }
 }
 
