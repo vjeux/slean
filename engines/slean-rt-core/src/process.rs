@@ -554,11 +554,18 @@ unsafe fn posix_spawn_child(
 fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, c_int> {
     let (modes, inherit_env, do_setsid) = (a.modes, a.inherit_env, a.setsid);
     let own = session_streams();
-    let pipes = [
-        setup_stdio(modes[0])?,
-        setup_stdio(modes[1])?,
-        setup_stdio(modes[2])?,
-    ];
+    // spec 010 FR122: those of a program that isn't started are closed, as nobody else knows of them
+    let close = |pipes: &[Option<Pipe>]| {
+        for fd in pipes.iter().flatten().flat_map(|p| [p.read, p.write]) {
+            crate::open_files::forget(fd);
+            // SAFETY: an open descriptor that `setup_stdio` made.
+            unsafe { libc::close(fd) };
+        }
+    };
+    let mut pipes = [const { None }; 3];
+    for (i, mode) in modes.into_iter().enumerate() {
+        pipes[i] = setup_stdio(mode).inspect_err(|_| close(&pipes))?;
+    }
     // Everything the child needs is prepared before `fork`.
     let mut argv_c = vec![cstring(&a.cmd)];
     argv_c.extend(a.args.iter().map(|s| cstring(s)));
@@ -629,7 +636,10 @@ fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, c_int> {
         let started = slean_base::thread::with_room(|| slean_base::starts::alone(start));
         let pid = match started {
             Ok(pid) => pid,
-            Err(e) => return Err(e.raw_os_error().unwrap_or(libc::EAGAIN)),
+            Err(e) => {
+                close(&pipes);
+                return Err(e.raw_os_error().unwrap_or(libc::EAGAIN));
+            }
         };
         if pid == 0 {
             if !inherit_env {
