@@ -544,7 +544,9 @@ pub fn note_import(env: &KernelEnvironment, read: Arc<ImportRead>) {
 
 /// What a snapshot has to say of the environments that lie in it (spec 014 FR98), whose header's are `headers`, one for each scope: of each
 /// one that the kernel took constants into, over the imported ones that a header's has, and that somebody has still, the digest of its
-/// constants. `None` where one of these got in without a check and isn't right, or the kernel can't tell (FR103).
+/// constants; and what the snapshot said that the run went on from itself, if it did. (Many of that one's environments lie in the new one,
+/// too, and this run's kernel met only those that a declaration got into.) `None` where one of these got in without a check and isn't
+/// right, or the kernel can't tell (FR103).
 pub fn taken_over(headers: &[&KernelEnvironment]) -> Option<Vec<u8>> {
     crate::initialize();
     let over = headers.iter().flat_map(|header| {
@@ -558,7 +560,11 @@ pub fn taken_over(headers: &[&KernelEnvironment]) -> Option<Vec<u8>> {
         return None;
     }
     let done = &mut FxHashMap::default();
-    let digests: FxHashSet<Digest> = all.iter().map(|env| env.own.digest(done)).collect();
+    let mut digests: FxHashSet<Digest> = all.iter().map(|env| env.own.digest(done)).collect();
+    for header in headers {
+        let before = records::saved_over(&Imports(header.obj().clone()));
+        digests.extend(before.iter());
+    }
     Some(digests.into_iter().flatten().collect())
 }
 

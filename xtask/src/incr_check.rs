@@ -4,7 +4,8 @@
 //! and `(declined)` when it must not. The first version is elaborated with `--incr-save`; each
 //! next one with `--incr-load` of the last version's snapshot, then without, and every output
 //! (`.olean` parts, `.ilean`, the messages) must be the same; then its own snapshot is saved for
-//! the next, as Lake's background save does (spec 043 DEC-6). Then every scenario's second version
+//! the next, as Lake's background save does (spec 043 DEC-6). Beside that each version goes on from what the one before it saved as
+//! it went on from the one before that (spec 014 FR98), with the same messages. Then every scenario's second version
 //! is elaborated with `--incr-load` again, all of them at once as sessions of one
 //! `lean --lake-worker` (spec 044), as Lake builds modules, each against its run without a
 //! snapshot. A file of `-- reads:` lines (tests/incr-reads) holds what its commands' recordings
@@ -739,6 +740,9 @@ fn scenario(bin: &Path, dir: &Path, text: &str) -> Result<usize, String> {
         Ok(())
     };
     save(&first)?;
+    // spec 014 FR98: the snapshot that each version goes on from and saves again.
+    let passed_on = dir.join("passed_on.incr");
+    copy_snapshot(&snap, &passed_on)?;
     // spec 043 FR2: the first version's header snapshot (`--incr-header-save`), which every later
     // version loads too: its header reused, its commands elaborated again.
     let header = dir.join("header.incr");
@@ -803,6 +807,13 @@ fn scenario(bin: &Path, dir: &Path, text: &str) -> Result<usize, String> {
         if header_msgs != clean_msgs {
             return Err(format!(
                 "version {v}: messages differ\n--- with the header snapshot\n{header_msgs}--- without\n{clean_msgs}"
+            ));
+        }
+        let on = ["load", "save"].map(|what| format!("--incr-{what}={}", passed_on.display()));
+        let (msgs, _) = lean(bin, dir, &[&given[..], &on].concat(), false)?;
+        if msgs != clean_msgs {
+            return Err(format!(
+                "version {v}: messages differ\n--- with the snapshot that was passed on\n{msgs}--- without\n{clean_msgs}"
             ));
         }
         for tag in ["incr", "header"] {

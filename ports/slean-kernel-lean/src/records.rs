@@ -402,6 +402,11 @@ pub(crate) fn over(imports: &Obj) -> Vec<Records> {
     all
 }
 
+/// What the snapshot said from which the imported constants of `env` were read ([`Import::saved`]); nothing where they were read from none.
+pub(crate) fn saved_over(env: &Imports) -> Arc<FxHashSet<Digest>> {
+    import(env).map(|i| i.saved.clone()).unwrap_or_default()
+}
+
 /// The records of `env`'s own constants; or the name of one that is there and that the kernel never took in.
 pub(crate) fn of(env: &Imports) -> Result<Records, Name> {
     let constants = env.object().constants_unrecorded();
@@ -441,7 +446,7 @@ fn stranger(own: &PersistentHashMap<Name, ConstantInfo>) -> Name {
 /// The records of the constants that `own` has, as they are now, when the kernel first meets the environment `env`: where it's one of a
 /// snapshot, and one that the run which saved it says is right.
 fn in_a_snapshot(env: &Imports, own: &PersistentHashMap<Name, ConstantInfo>) -> Option<Records> {
-    let saved = import(env)?.saved.clone();
+    let saved = saved_over(env);
     if saved.is_empty() {
         return None;
     }
