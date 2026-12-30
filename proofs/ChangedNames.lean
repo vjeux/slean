@@ -27,7 +27,8 @@ one that has changed since it was read.
 
 **What isn't here.**
 - That a run goes by its text, its options, its Lean and the answers that `Ask` has, and by nothing else. The clock, a random number, a process, the
-  standard input, the count of heartbeats, a limit that was met, a library that isn't slean's: `everything`. An address isn't noted; nobody but a
+  standard input, the count of heartbeats, a limit that was met, a library that isn't slean's, a module that a program imports or reads by itself, another file that it has
+  elaborated: `everything`. (Who begins an import says whose it is, `Whose`, and only the header's says nothing here: what a run is given for its header `compare` asks of each module.) An address isn't noted; nobody but a
   program can see one, and it's another one at each run. Nor is it a question in which order the threads of a program come to
   something: such a run has several results, and the one that's kept is as right as any other of them (`Record::races` says that there can be several).
 - That a table of `BY_NAME` is read by asking the module that has a name for that name alone, and that importing it does nothing else: Lean's source
@@ -57,6 +58,8 @@ one that has changed since it was read.
   questions: another build may do both in another way, and then its words say nothing here (`Grown::is_at`, `Given::of`).
 - That a file of Lean's own is the one of the hash that the `.hash` beside it says, where the file's identity is the same before that is read and after: official Lake goes by that, too, and whoever
   builds a module takes its `.hash` away before the file is another, and writes it last. So a module in such files (`Of::Files`) is none of `ours`, and is what the build's traces say of it.
+- That a run's record is that run's, from its first question to its last. A run within it, of a file that its code has elaborated, notes its questions in the same one, and only who began the
+  run takes it (`Run`): one that took it away in between left a module's record with the questions behind that, and none before.
 - That two that are given the same record are: a module's file and its record are written by one run, and thrown away together. That files of one hash are one
   file, as Lake takes for granted.
 
@@ -145,12 +148,14 @@ one that has changed since it was read.
 | the same: which names these are | `engines/slean-rt/src/containers/asked.rs` `placed` | `4387ce80` |
 | `noted`, `all` | `engines/slean-rt/src/containers/asked.rs` `everything` | `3e58472f` |
 | `noted`, `outside` | `engines/slean-rt/src/containers/asked.rs` `outside` | `f8054927` |
-| the same: from when on a program may run, until the record is taken | `engines/slean-rt/src/containers/asked.rs` `programs` | `15073a3f` |
 | one run's record: whose it is | `engines/slean-rt/src/containers/asked.rs` `told` | `802944d1` |
 | the same: what another run asked for the import that this one is given, and what its programs were given for it | `engines/slean-rt/src/containers/asked.rs` `as_well` | `658775f9` |
 | the same: all of that, as it stands when the import is made | `engines/slean-rt/src/containers/asked.rs` `so_far` | `c40795be` |
-| the same: written when its files are | `engines/slean-rt/src/containers/asked.rs` `take` | `3de20266` |
-| the same: beside which file, and which runs have none | `ports/slean-lean/src/elab/frontend.rs` `write_what_it_asked` | `d1a01f41` |
+| the same: written when its files are | `engines/slean-rt/src/containers/asked.rs` `take` | `3bc3ace7` |
+| one run's record: who has it, and that a run within another one is a question of that one's which nobody can say | `engines/slean-rt/src/containers/asked.rs` `Run::begins` | `5aa0c554` |
+| the same: written when its files are, and by nobody else; of a run within another one it says that nothing can be said | `engines/slean-rt/src/containers/asked.rs` `Run::takes` | `8258590b` |
+| the same: one that ends without its files leaves nothing to the next | `engines/slean-rt/src/containers/asked.rs` `Run::drop` | `eb8f3632` |
+| the same: beside which file, and which runs have none | `ports/slean-lean/src/elab/frontend.rs` `write_what_it_asked` | `b77e0f1b` |
 
 Who gets at what an environment has of its imports, each with its question, and what else notes one:
 
@@ -335,7 +340,7 @@ Who gets at what an environment has of its imports, each with its question, and 
 | `noted`, `name`: in a map that a program was given | `engines/slean-rt/src/containers/asked.rs` `looked_in` | `3d55f7dd` |
 | `noted`, `all`: through such a map | `engines/slean-rt/src/containers/asked.rs` `through` | `a8befac1` |
 | the codes that files share: a run's record has the functions that it was given, and their code says the rest (`code`) | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::codes_in` | `3726e16d` |
-| the code of a function of Lean's own library | `ports/slean-ir-capi/src/lib.rs` `module_ir_body` | `d1b01f10` |
+| the code of a function of Lean's own library | `ports/slean-ir-capi/src/lib.rs` `module_ir_body` | `d563614a` |
 | `all`: a limit of heartbeats that was met | `ports/slean-kernel-lean/src/nbe_bridge.rs` `heartbeats_spent` | `b68291bc` |
 | `all`: a limit of heartbeats that was met | `ports/slean-kernel-lean/src/nbe_bridge.rs` `limit_exception` | `db6b5e6f` |
 | `all`: a limit of heartbeats that was met | `ports/slean-lean/src/core/rt/imports.rs` `heartbeats_over` | `c2a7ff45` |
@@ -343,7 +348,7 @@ Who gets at what an environment has of its imports, each with its question, and 
 | `all`: the count of heartbeats is given | `ports/slean-lean/src/data/util/heartbeats.rs` `get_init_heartbeats` | `32f43a3a` |
 | `outside`, where a program asks | `ports/slean-lean/src/data/util/path.rs` `find_all` | `e83b1278` |
 | a snapshot, whose run writes that nothing can be said | `ports/slean-lean/src/elab/frontend.rs` `run_frontend_unsafe_12` | `28fd346c` |
-| `noted`, `outside`: while its commands run | `ports/slean-lean/src/elab/frontend.rs` `run_frontend_with_c` | `0f7452f7` |
+| `noted`, `outside`: while its commands run | `ports/slean-lean/src/elab/frontend.rs` `run_frontend_with_c` | `ffb3b90a` |
 | a snapshot, whose run writes that nothing can be said | `ports/slean-lean/src/elab/frontend/snapshot.rs` `packs_of` | `c43d2b44` |
 | a snapshot, whose run writes that nothing can be said | `ports/slean-lean/src/elab/frontend/snapshot.rs` `read` | `ffd3deaa` |
 | a snapshot, whose run writes that nothing can be said | `ports/slean-lean/src/elab/frontend/snapshot.rs` `save` | `d05457d9` |
@@ -377,7 +382,43 @@ Who gets at what an environment has of its imports, each with its question, and 
 | who hears of what the runtime gives, and that code reads | `ports/slean-lean/src/env/raw_fields.rs` `watch_asked` | `7bbcc170` |
 | an import that another run made: what that one had asked | `ports/slean-lean/src/env/session_base.rs` `offer` | `83e17406` |
 | an import that another run made: what that one had asked, before any program of the run that's given it runs | `ports/slean-lean/src/env/session_base.rs` `prefix` | `0dd549d4` |
-| an import that another run made: what that one had asked, before any program of the run that's given it runs | `ports/slean-lean/src/env/session_base.rs` `base_of` | `54936317` |
+| an import that another run made: what that one had asked, before any program of the run that's given it runs | `ports/slean-lean/src/env/session_base.rs` `base_of` | `52e6d427` |
+| `outside`: whoever reads modules' files for a program says so, and an import can't begin without saying whose it is | `ports/slean-lean/src/env/fs_view.rs` `files_for` | `44741908` |
+| the header's import, which is compared by itself: `lean`'s own run of a file, and no other caller of `runFrontend` | `ports/slean-lean/src/meta_match/shell.rs` `shell_main` | `0593bfad` |
+| an import of slean's own, for no module's run: a batch of files | `engines/slean-driver/src/verify_batch.rs` `import_header` | `f8684e4c` |
+| an import of slean's own, for no module's run: a configuration of Lake's. (Called in a module's run it's a question of that one's: `files_for`) | `ports/slean-lean/src/elab/import.rs` `import_modules_persistent` | `0b0ff053` |
+| an import of slean's own, for no module's run: the language server's | `ports/slean-lean/src/server/server/file_worker.rs` `lean_process_closure` | `ba5fa3f8` |
+| a file that Lake writes of a configuration of its own, for no module's run | `ports/slean-lake/src/load/lean/elab.rs` `elab_config` | `2463374e` |
+| `outside`, where a program asks for one file of a module's | `ports/slean-lean/src/data/util/path.rs` `find_olean` | `00512e1e` |
+| `outside`, where a program asks for the files of a text's imports | `ports/slean-lean/src/elab/import.rs` `print_imports` | `7bd069e7` |
+| `outside`, where a program reads a module's files itself | `ports/slean-lean/src/env/module_data.rs` `read_module_data` | `dc465f5b` |
+| `outside`, where a program reads a module's files itself | `ports/slean-lean/src/env/module_data.rs` `read_module_data_parts` | `0cf4f877` |
+| `outside`, where a program reads a module's files itself | `ports/slean-lean/src/env/module_data.rs` `read_module_data_parts_of_mod` | `de970cce` |
+| the same, of a module's code, by whoever asks; for a function of Lean's own library that's the row of `module_ir_body` | `ports/slean-lean/src/env/module_data.rs` `read_ir_parts_of_mod` | `885c08de` |
+| a file that Lake has written of a configuration: of a module's run a question that nobody can say | `ports/slean-lean/src/env/module_data.rs` `read_written` | `fb461087` |
+| what an import reads, once somebody has said whose it is: a module's files | `ports/slean-lean/src/env/module_data.rs` `read_module_data_parts_own` | `85f8b9d2` |
+| the same | `ports/slean-lean/src/env/module_data.rs` `read_parts` | `4479baeb` |
+| the same: its code | `ports/slean-lean/src/env/module_data.rs` `read_ir_files` | `086c59e6` |
+| the same: which files these are, for those who look ahead | `ports/slean-lean/src/env/module_data.rs` `part_chains` | `d9e55d03` |
+| the same: where a module is | `ports/slean-lean/src/env/pack_read.rs` `find` | `57e4c2d9` |
+| the same | `ports/slean-lean/src/env/import_walk.rs` `Walk::found` | `ab7c7b27` |
+| the same: its parts | `ports/slean-lean/src/env/import_walk.rs` `Walk::load_data` | `a075ac68` |
+| the same: whether each file of an import that a process has kept is still the one | `ports/slean-lean/src/elab/import.rs` `stale_file` | `7c5a45d2` |
+| the same: whether each module's name leads to the file that it was read from, as the module is written | `ports/slean-lean/src/elab/import.rs` `check_files` | `38f5922f` |
+| no question: the file that the run itself writes | `engines/slean-olean-abi/src/externs.rs` `is_written` | `933b13b5` |
+| no question: how long the header's import took, for a trace | `ports/slean-lean/src/elab/language/lean/main.rs` `mono_seconds` | `f5a2b316` |
+| no question of a module's: Lake waits. (`lean`'s own process doesn't find Lake's compiled code, unless a run has loaded it as a library: `outside`, for all of that run) | `ports/slean-lake/src/build/run.rs` `sleep_core` | `e5559c75` |
+| the same: when a file was modified, for Lake | `ports/slean-lake/src/build/trace.rs` `modified` | `434f99af` |
+| the same: a lock of Lake's | `ports/slean-lake/src/util/lock.rs` `lock` | `6e22654e` |
+| the same | `ports/slean-lake/src/util/lock.rs` `try_lock` | `51dbb9c4` |
+| the same | `ports/slean-lake/src/util/lock.rs` `unlock` | `1d039a92` |
+| a file that a program reads, asks for its kind or whether it's there: named, with what it was. (When it was last read nobody sees) | `ports/slean-init/src/system/init/system/io.rs` `read_bin_file` | `d9399d65` |
+| the same | `ports/slean-init/src/system/init/system/io.rs` `is_dir` | `8dd6ba42` |
+| the same: of the time zones | `ports/slean-init/src/system/lean_std/time/zone_db.rs` `path_exists` | `f30fc532` |
+| no question: a temporary file that slean's own code makes, reads and takes away: a solver's | `ports/slean-lean/src/sym/bv_decide/lrat/cert.rs` `load_into` | `80f32a1e` |
+| the same | `ports/slean-lean/src/sym/bv_decide/lrat/cert.rs` `run_external` | `37881bd6` |
+| the same | `ports/slean-lean/src/tactic/elab/tactic/bv_decide.rs` `with_temp_file` | `084e41c6` |
+| the same | `ports/slean-lean/src/tactic_meta/grind_elab/bv_decide.rs` `with_temp_file` | `3dc092c0` |
 | `all`: a limit of heartbeats that was met | `ports/slean-lean/src/meta/arena.rs` `MetaCtx::heartbeats_past` | `395ab246` |
 -/
 

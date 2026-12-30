@@ -2384,7 +2384,6 @@ lean_obj::import! {
     /// `Std.Channel.forAsync`
     pub fn channel_for_async<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Inhabited<T0>, f2: lean_obj::Obj, ch3: lean_types::lean_std::sync::channel::Channel<T0>, prio4: lean_obj::Nat) -> lean_types::Task<lean_obj::Obj> = "l_Std_Channel_forAsync"(_, inst1, f2, ch3, prio4);
     fn setup_imports_c(doc: Obj, opts: Obj, chan_out: Obj, stx: Obj, ctx: &Obj) -> Obj = "l_Lean_Server_FileWorker_setupImports";
-    fn lean_process_c(setup_imports: Obj, old_q: Obj, ctx: &Obj) -> Obj = "l_Lean_Language_Lean_process";
 }
 
 /// `setupImports doc opts chanOut`, the header processing `Lean.process` takes: a function of the
@@ -2399,11 +2398,13 @@ fn setup_imports_closure(doc: Obj, opts: Obj, chan_out: Obj) -> lean_obj::closur
 /// the processing context and the world).
 fn lean_process_closure(setup_imports: Obj) -> lean_obj::closure::Closure {
     lean_obj::closure::Closure::from_fn_with(vec![setup_imports], 3, |c, mut a| {
+        let old = LOption::from_obj(a[0].take());
         // spec 014 FR103: whether this version of the text asks for constants without a check
         let ctx = lean_types::lean::language::basic::ProcessingContext::cast_ref(&a[1]);
         let text = ctx.to_input_context().input_string();
         slean_kernel_lean::open::edited(slean_kernel_lean::open::asks(text.as_str()));
-        lean_process_c(c[0].take(), a[0].take(), &a[1])
+        let whose = crate::env::fs_view::Whose::Sleans;
+        crate::elab::language::lean::main::process(c[0].take(), old, ctx, whose).into_obj()
     })
 }
 

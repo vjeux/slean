@@ -12,6 +12,7 @@
 
 use crate::env::digest_of::{Digest, DigestOf};
 use crate::env::environment::header;
+use crate::env::fs_view::Begun;
 use crate::env::made_of::MadeOf;
 use lean_obj::{Obj, Shared, Value};
 use lean_types::init::prelude::Name;
@@ -394,8 +395,8 @@ const MAKER_WAIT: std::time::Duration = std::time::Duration::from_secs(300);
 /// session making an import another session is making now waits for that one, which it then
 /// takes: the import is a repeated one, which the other offers as a base (Lake's modules starting
 /// together, 8 at once, each made the header they share cold).
-pub(crate) fn take(key: Digest, arts: &Obj) -> Result<Arc<Kept>, Making> {
-    if let Some(kept) = base_of(key, arts) {
+pub(crate) fn take(key: Digest, arts: &Obj, begun: Begun) -> Result<Arc<Kept>, Making> {
+    if let Some(kept) = base_of(key, arts, begun) {
         return Ok(kept);
     }
     if !REPEATED_ONLY.load(std::sync::atomic::Ordering::Relaxed) {
@@ -412,7 +413,7 @@ pub(crate) fn take(key: Digest, arts: &Obj) -> Result<Arc<Kept>, Making> {
         .entry(key)
         .or_insert(0) += 1;
     slean_base::desks::rests(|| maker.wait(Some(MAKER_WAIT)));
-    base_of(key, arts).ok_or(Making(None))
+    base_of(key, arts, begun).ok_or(Making(None))
 }
 
 /// The bases whose files an import asks for now, by their keys ([`base_of`]).
@@ -422,7 +423,7 @@ static ASKING: Turns<Digest> = Turns::new();
 ///
 /// spec 044 FR22: all of its files have to be asked since this import began, by whichever import. One at a time asks for them, for all that have begun by then: so each waits for
 /// one that is at it already, and at most for the next one. (`import Mathlib` has 55,625 files. 176 modules with that header each asked for all of them at the same moment.)
-fn base_of(key: Digest, arts: &Obj) -> Option<Arc<Kept>> {
+fn base_of(key: Digest, arts: &Obj, begun: Begun) -> Option<Arc<Kept>> {
     let bases = || BASES.lock().unwrap_or_else(|e| e.into_inner());
     let from = asks_from();
     // The base, if its files were asked for since this import began; or that there's none any more.
@@ -452,7 +453,7 @@ fn base_of(key: Digest, arts: &Obj) -> Option<Arc<Kept>> {
                 (b.kept.clone(), b.files.clone(), b.asked.clone())
             };
             // It has read nothing so far, and begins once more: what's asked from here on counts for all that wait.
-            crate::env::fs_view::begin_import();
+            crate::env::fs_view::begins_once_more(begun);
             let since = crate::env::fs_view::epoch();
             // (nobody counts the heartbeats of this: they'd be those of whichever import comes first)
             let beats = slean_rt::alloc::get_num_heartbeats();

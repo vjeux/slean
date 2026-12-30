@@ -386,5 +386,6 @@ slean-term	store	Data	drop	memory	a store of terms, or a part of one
 slean-pages	memory	Room	drop	apart	around slean's own work: making the objects of a page, which runs nothing of a user's
 slean-pages	region	TOLD	thread-local	apart	set by slean's own signal handler alone: the page that the thread was told of last: a number, right whatever is left
 slean-tables	crate	Table	drop	memory	a cache, or what one keeps
+slean-rt	containers::asked	Run	drop	apart	around a whole run; one within another, whose evaluation can be left in the middle, puts nothing back
 slean-rt	containers::asked::by_code	Back	drop	noted	the thread-local it puts back is
 slean-rt	containers::asked	BY_CODE	thread-local	noted	put back

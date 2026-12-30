@@ -788,7 +788,9 @@ fn module_ir_body(module: FnId, f: FnId) -> Option<Arc<Code>> {
     use slean_lean::env::pack_read::{built, find_deferred};
     static DECL_MAP_EXT: OnceLock<FnId> = OnceLock::new();
     let ext = DECL_MAP_EXT.get_or_init(|| intern(&CodeExt::Functions.name().into()));
-    let parts = slean_lean::env::module_data::read_ir_parts_of_mod(name_obj(module)).ok()?;
+    let whose = slean_lean::env::fs_view::Whose::TheFiles;
+    let parts = slean_lean::env::module_data::read_ir_parts_of_mod(name_obj(module), whose);
+    let parts = parts.ok()?;
     let decl_name = name_obj(f);
     // the `.ir` last (after the `.ir.sig`)
     let parts: Vec<_> = parts.iter().collect();

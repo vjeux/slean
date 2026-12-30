@@ -109,6 +109,7 @@ fn import_modules(
         true,
         lean_types::lean::environment::OLeanLevel::from_repr(2),
         Obj::boxed(1),
+        slean_lean::env::fs_view::Whose::Sleans,
     )
 }
 

@@ -294,7 +294,6 @@ pub fn find_root_with_ext(
     ext: &LString,
     m: &Name,
 ) -> Result<LOption<FilePath>, IoError> {
-    slean_rt::observe::outside();
     Ok(LOption::from_option(find_root(&sp, ext, m)?))
 }
 /// `SearchPath.findWithExt sp ext mod` (the file need not exist).
@@ -304,7 +303,6 @@ pub fn find_with_ext(
     ext: &LString,
     m: Name,
 ) -> Result<LOption<FilePath>, IoError> {
-    slean_rt::observe::outside();
     match find_root(&sp, ext, &m)? {
         None => Ok(LOption::none()),
         Some(root) => Ok(LOption::some(mod_to_file_path(&root, m, ext))),
@@ -317,7 +315,6 @@ pub fn find_module_with_ext(
     ext: &LString,
     m: Name,
 ) -> Result<LOption<FilePath>, IoError> {
-    slean_rt::observe::outside();
     let r = find_with_ext(sp, ext, m)?;
     Ok(match r.get() {
         Some(p) if slean_init::system::init::system::io::path_exists(p) => LOption::some(p.clone()),
@@ -625,7 +622,6 @@ fn search_path_eq(a: &List<FilePath>, b: &List<FilePath>) -> bool {
 /// path is the one it was resolved against.
 #[lean_obj::lean_export("Lean.findOLean", io, boxed)]
 pub fn find_olean(m: Name) -> Result<FilePath, IoError> {
-    slean_rt::observe::outside();
     crate::env::fs_view::now(|| find_olean_own(m))
 }
 
@@ -693,7 +689,6 @@ pub fn find_all_with_ext(
     sp: &List<FilePath>,
     ext: LString,
 ) -> Result<lean_obj::LArray<FilePath>, IoError> {
-    slean_rt::observe::outside();
     crate::env::fs_view::now(|| find_all(sp, &ext))
 }
 
