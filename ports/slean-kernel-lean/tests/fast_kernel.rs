@@ -52,6 +52,7 @@ const OTHER_FILES: &str = "other_files.lean";
 const IMPORTS_REPLACED: &str = "imports_replaced.lean";
 const OTHER_HEADERS: &str = "other_headers.lean";
 const AXIOMS_SAID: &str = "axioms_said.lean";
+const KINDS_SAID: &str = "kinds_said.lean";
 const GOES_ON: &str = "goes_on.lean";
 const SWAPS: &str = "swaps.lean";
 const THEOREMS_AHEAD: &str = "theorems_ahead.lean";
@@ -181,18 +182,146 @@ fn a_module_says_what_its_constants_rest_on() {
     let ax = ("Ax", "module\npublic axiom bad : False");
     let beside = [ax, KEPT, ("Swaps", &*swaps())];
     each_case_ends_as_it_says(AXIOMS_SAID, 5, &beside);
+    let asks = "import Case\n#print axioms boom\n#print axioms fine";
+    an_importer_is_told(AXIOMS_SAID, &beside, asks, &|_, _, _| ());
+}
+
+/// spec 014 FR112: a module says of a constant that it was declared as a theorem, or as a definition, only where it is one: not where the kernel
+/// refused it and an axiom stands in its place, and not where the file's own code made the list; where it can't have the list, it isn't written. A file
+/// that imports the module is told so, by slean and by stock Lean, and slean's `leanchecker` finds the module right, and the one that stock Lean writes for the
+/// same text not. What each case has to say stands in the file, worked out by hand.
+#[test]
+fn a_module_says_what_its_constants_were_declared_as() {
+    let beside = [KEPT, ("Swaps", &*swaps())];
+    each_case_ends_as_it_says(KINDS_SAID, 17, &beside);
+    let asks = "module\nimport Case\n#print wrong\n#print not_five\n#print right\n#print five";
+    an_importer_is_told(KINDS_SAID, &beside, asks, &|dir, stock, case| {
+        let run = |program: std::path::PathBuf, args: &[&str]| {
+            let mut c = users_command(program);
+            c.env("SLEAN_PROOF_CACHE", "0").env("LEAN_PATH", dir);
+            let o = c.current_dir(dir).args(args).output().expect("run it");
+            let out = String::from_utf8_lossy(&[o.stdout, o.stderr].concat()).into_owned();
+            (o.status.success(), out)
+        };
+        let checker = lean().expect("slean's").with_file_name("leanchecker");
+        let says = run(checker.clone(), &["Case"]);
+        assert!(says.0, "{}", says.1);
+        // (whoever isn't a `module` sees all of it, and is told the same of the two)
+        let both = [&checker.with_file_name("lean"), stock];
+        std::fs::write(
+            dir.join("Uses.lean"),
+            "import Case\n#print wrong\n#print not_five",
+        )
+        .expect("a file");
+        for lean in both {
+            let says = run(lean.clone(), &["Uses.lean"]);
+            assert_eq!(says.1, "axiom wrong : False\naxiom not_five : Nat\n");
+        }
+        // What takes only theorems, or definitions, refuses the two (DIFFERENCES.md), and still takes the theorem that got in.
+        std::fs::write(
+            dir.join("Uses.lean"),
+            "module\nimport Lean\nimport Case\nattribute [local grind =] wrong\nattribute [local simp] not_five\nattribute [local simp] right",
+        )
+        .expect("a file");
+        for lean in both {
+            let says = run(lean.clone(), &["Uses.lean"]);
+            let wrong = says.1.lines().filter(|l| l.contains(": error: "));
+            let wrong: Vec<&str> = wrong.collect();
+            assert!(wrong.len() == 2, "{}", says.1);
+            assert!(wrong[0].contains("can only be applied to equational theorems"));
+            assert!(wrong[1].contains("It is not a proposition nor a definition"));
+        }
+        let written = run(stock.clone(), &["Case.lean", "-o", "Case.olean"]);
+        assert!(written.0, "{}", written.1);
+        let says = run(checker, &["Case"]);
+        let mut why = case.lines().filter_map(|l| l.strip_prefix("-- checker: "));
+        let why = why.next().expect("what the checker says");
+        assert!(!says.0 && says.1.contains(why), "{}", says.1);
+    });
+}
+
+/// spec 014 FR112: of a theorem whose statement is wrong, its error dropped, a module says nothing, also where the code that has the same name is only made later, by `leanir`: slean's
+/// `leanchecker` accepts the module, and refuses the one that stock Lean writes for the same text. And whoever imports it beside another module's constant of that name is told what that one is,
+/// while stock Lean says of an axiom that it's a theorem.
+#[test]
+fn a_module_says_nothing_of_a_theorem_that_isnt_there() {
     let (Some(lean), Some(stock)) = (lean(), slean_test_env::stock_lean()) else {
         return;
     };
-    let dir = std::env::temp_dir().join(format!("slean-tells-{}", std::process::id()));
-    write_modules(&lean, &dir, &beside);
+    let dir = std::env::temp_dir().join(format!("slean-code-later-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("a directory");
+    let text = "module\npublic def twice (n : UInt64) : UInt64 := n + n\n#guard_msgs (drop error) in\n\
+                public theorem twice._boxed (n : Nat) (m : Bool) : n = m := sorry";
+    let setup = r#"{"name": "Case", "isModule": true, "plugins": [], "options": {}, "importArts": {}, "dynlibs": []}"#;
+    let uses = "import Case\nimport Other\n#print twice._boxed";
+    let texts = [
+        ("Case.lean", text),
+        ("Other.lean", "module\npublic axiom twice._boxed : False"),
+        ("Uses.lean", uses),
+        ("setup.json", setup),
+    ];
+    for (name, text) in texts {
+        std::fs::write(dir.join(name), text).expect("a file");
+    }
+    let checker = lean.with_file_name("leanchecker");
+    let sides = [
+        (&lean, "axiom twice._boxed : False\n"),
+        (
+            &stock.join("bin/lean"),
+            "theorem twice._boxed : False :=\n<not imported>\n",
+        ),
+    ];
+    for (lean, told) in sides {
+        let run = |program: &std::path::Path, args: &[&str]| {
+            let mut c = users_command(program);
+            c.env("SLEAN_PROOF_CACHE", "0").env("LEAN_PATH", &dir);
+            let o = c.current_dir(&dir).args(args).output().expect("run it");
+            let out = [o.stdout, o.stderr].concat();
+            (
+                o.status.success(),
+                String::from_utf8_lossy(&out).into_owned(),
+            )
+        };
+        let later = "-Dcompiler.postponeCompile=true";
+        let all: [(&str, &[&str]); 3] = [
+            ("lean", &[later, "Case.lean", "-o", "Case.olean"]),
+            ("leanir", &["setup.json", "Case.ir", "Case.c"]),
+            ("lean", &["Other.lean", "-o", "Other.olean"]),
+        ];
+        for (program, args) in all {
+            let made = run(&lean.with_file_name(program), args);
+            assert!(made.0, "{program}: {}", made.1);
+        }
+        assert_eq!(run(lean, &["Uses.lean"]).1, told);
+        let says = run(&checker, &["Case"]);
+        let refused = "it says something of twice._boxed, which it doesn't declare";
+        assert!(says.0 != says.1.contains(refused), "{}", says.1);
+        assert_eq!(says.0, told.starts_with("axiom"), "{}", says.1);
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Asks a file with the text `asks` that imports each case of `file` ([`each_case_ends_as_it_says`]) that has `-- tells: ` lines, by slean and by stock Lean: it has to
+/// say these. `and` is asked behind that, with the directory of the case's module, stock Lean and the case.
+fn an_importer_is_told(
+    file: &str,
+    beside: &[(&str, &str)],
+    asks: &str,
+    and: &dyn Fn(&std::path::Path, &PathBuf, &str),
+) {
+    let (Some(lean), Some(stock)) = (lean(), slean_test_env::stock_lean()) else {
+        return;
+    };
+    let stock = stock.join("bin/lean");
+    let dir = std::env::temp_dir().join(format!("slean-tells-{file}-{}", std::process::id()));
+    write_modules(&lean, &dir, beside);
     let run = |lean: &std::path::Path, args: &[&str]| {
         let mut c = users_command(lean);
         c.env("SLEAN_PROOF_CACHE", "0").env("LEAN_PATH", &dir);
         let o = c.current_dir(&dir).args(args).output().expect("run lean");
         String::from_utf8_lossy(&[o.stdout, o.stderr].concat()).into_owned()
     };
-    for (name, text) in cases(AXIOMS_SAID) {
+    for (name, text) in cases(file) {
         let told: Vec<&str> = text
             .lines()
             .filter_map(|l| l.strip_prefix("-- tells: "))
@@ -200,15 +329,15 @@ fn a_module_says_what_its_constants_rest_on() {
         if told.is_empty() {
             continue;
         }
-        let asks = "import Case\n#print axioms boom\n#print axioms fine";
         std::fs::write(dir.join("Case.lean"), &text).expect("the module");
         std::fs::write(dir.join("Uses.lean"), asks).expect("its importer");
         let written = run(&lean, &["Case.lean", "-o", "Case.olean"]);
-        for lean in [&lean, &stock.join("bin/lean")] {
+        for lean in [&lean, &stock] {
             let says = run(lean, &["Uses.lean"]);
             let says: Vec<&str> = says.lines().collect();
             assert_eq!(says, told, "{name}, {}, after:\n{written}", lean.display());
         }
+        and(&dir, &stock, &text);
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -1045,14 +1174,14 @@ fn cases(name: &str) -> Vec<(String, String)> {
 }
 
 /// spec 014 FR99: what is compared are the bytes of a module, before any of them is written: what the file's own code, which saving a
-/// module runs, writes over a constant or over an import's name gets into no file.
+/// module runs, writes over a constant, over an import's name or over what a constant was declared as (FR112) gets into no file.
 #[test]
 fn what_saving_a_module_runs_is_in_vain() {
     let Some(lean) = lean() else { return };
     let dir = std::env::temp_dir().join(format!("slean-saving-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("a directory");
     let cases = cases(WHAT_SAVING_RUNS);
-    assert_eq!(cases.len(), 2);
+    assert_eq!(cases.len(), 4);
     for (name, text) in cases {
         std::fs::write(dir.join("Case.lean"), &text).expect("the case");
         let mut c = users_command(&lean);

@@ -354,7 +354,7 @@ Who gets at what an environment has of its imports, each with its question, and 
 | `table`: a program is given the state of one, or its function is | `ports/slean-lean/src/env/environment.rs` `persistent_get_state` | `ca21db01` |
 | `table`: a program is given the state of one, or its function is | `ports/slean-lean/src/env/environment.rs` `persistent_modify_state` | `e11deb1c` |
 | a module's file, by its path and which one it is; not how large | `ports/slean-lean/src/env/free_regions.rs` `free_regions` | `fa04bca5` |
-| `all`: a table of Lean's with a function of a program's | `ports/slean-lean/src/env/module_data.rs` `compute_ext_entries_with` | `14666e9e` |
+| `all`: a table of Lean's with a function of a program's | `ports/slean-lean/src/env/module_data.rs` `compute_ext_entries_with` | `a9db8011` |
 | `all`, where a program's code reads one of these fields itself | `ports/slean-lean/src/env/raw_fields.rs` `all_modules_of_names` | `6382c860` |
 | `all`, where a program's code reads one of these fields itself | `ports/slean-lean/src/env/raw_fields.rs` `all_of_a_module` | `a4f398ae` |
 | `proof`, where a program's code reads that field itself | `ports/slean-lean/src/env/raw_fields.rs` `proof_of_a_theorem` | `e35e31f0` |

@@ -10,17 +10,20 @@ use crate::in_memory::{As, Somebodys};
 use crate::unfit::made_of;
 use lean_obj::{LArray, LString, Nat, Obj, Value as _};
 use lean_types::lean::declaration::ConstantInfo;
+use lean_types::names::object;
 use slean_base::hash::Digest;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
+use slean_base::names::{Name, NameLit};
 use slean_base::number::{Integer, Natural};
 use slean_kernel::said::{ExprIn, Heap, NameIn, Number, Said};
-use slean_olean::agree::Nodes;
+use slean_olean::agree::{Nodes, names_have_their_hashes};
 use slean_olean::decode::constant_at;
-use slean_olean::equiv::EXPORTED_AXIOMS;
+use slean_olean::equiv::{DECLARED_KINDS, EXPORTED_AXIOMS};
 use slean_olean::image::{Image, Ptr, check_child};
 use slean_olean::image::{TAG_ARRAY, TAG_MAX_CTOR, TAG_MPZ, TAG_STRING};
 use slean_olean::module::ModuleData;
 use slean_olean::{Error, Result};
+use slean_rt::containers::name::quick_cmp;
 use slean_term::decl::Parts;
 use slean_term::form::{LevelView, NameView, View};
 use smallvec::SmallVec;
@@ -121,19 +124,75 @@ impl<'a> Heap<'a> for InBytes<'a> {
     }
 }
 
-/// Whether the list of axioms of each part of the module in `img` is there once and says what `axioms` does, or isn't there where that says
-/// nothing.
-pub(crate) fn says_axioms(img: &Image, axioms: &AxiomsSaid) -> Result<bool> {
-    let mut objects = Objects::new(img);
-    for part in img.parts() {
-        let mut said = Vec::new();
-        for (name, entries) in ModuleData::read(img, part.root())?.entries {
-            if img.name_is(name, EXPORTED_AXIOMS)? {
-                said.push(made_of(&objects.at(entries)?));
-            }
+/// The lists of the extension `ext` in the part `data` of a module.
+fn lists(img: &Image, data: &ModuleData, ext: NameLit) -> Result<Vec<Ptr>> {
+    let mut lists = Vec::new();
+    for &(name, list) in &data.entries {
+        if img.name_is(name, ext)? {
+            lists.push(list);
         }
-        if said != Vec::from_iter(axioms.0) {
+    }
+    Ok(lists)
+}
+
+/// Whether the list of axioms of each of the `parts` of the module in `img` is there once and says what `axioms` does, or isn't there where that says
+/// nothing.
+pub(crate) fn says_axioms(img: &Image, parts: &[ModuleData], axioms: &AxiomsSaid) -> Result<bool> {
+    let mut objects = Objects::new(img);
+    for data in parts {
+        let lists = lists(img, data, EXPORTED_AXIOMS)?.into_iter();
+        let said = lists.map(|list| Ok(made_of(&objects.at(list)?)));
+        if said.collect::<Result<Vec<_>>>()? != Vec::from_iter(axioms.0) {
             return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// Whether what each of the `parts` of the module in `img` says that constants were declared as is so, of the module's own, `whole`, and of no other, and said once of each, where a search
+/// finds it: by the hash that the name has with it (spec 014 FR112).
+pub(crate) fn says_kinds(img: &Image, parts: &[ModuleData], whole: &[Ptr]) -> Result<bool> {
+    let mut all = Vec::new();
+    for data in parts {
+        let lists = lists(img, data, DECLARED_KINDS)?;
+        if lists.len() > 1 {
+            return Ok(false);
+        }
+        all.extend(lists);
+    }
+    // (two parts nearly always have the same one)
+    all.dedup();
+    if all.is_empty() {
+        return Ok(true);
+    }
+    let mut kinds: FxHashMap<Name, u64> = FxHashMap::default();
+    for &c in whole {
+        let c = constant_at(img, c)?;
+        kinds.insert(img.name(c.name())?, c.kind_number());
+    }
+    for list in all {
+        let entries = img.array(list)?.map(|entry| {
+            let entry = img.ctor(entry, "what a constant was declared as")?;
+            // (a pair, and nothing else that has a name and a number: a term is another thing to whoever reads a pack)
+            if (entry.tag(), entry.num_objs()) != (0, 2) {
+                return Err(Error::Corrupt(
+                    "what a constant was declared as is no pair".into(),
+                ));
+            }
+            Ok((entry.field(0)?, entry.field(1)?.unbox()))
+        });
+        let entries = entries.collect::<Result<Vec<_>>>()?;
+        names_have_their_hashes(img, entries.iter().map(|(name, _)| *name))?;
+        let mut last: Option<lean_types::init::prelude::Name> = None;
+        for (name, kind) in entries {
+            let name = img.name(name)?;
+            let is_so = kind.is_some() && kinds.get(&name).copied() == kind;
+            let name = object(&name);
+            let is_behind = last.is_none_or(|last| quick_cmp(&last, &name).is_lt());
+            if !is_so || !is_behind {
+                return Ok(false);
+            }
+            last = Some(name);
         }
     }
     Ok(true)

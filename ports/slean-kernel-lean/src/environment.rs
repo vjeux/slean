@@ -426,7 +426,8 @@ impl TakenIn {
 
     /// The same of the module in `img`, whose files are about to be written: unless they hold the environment's own constants, all of
     /// them as they got in, each as it is or as a module shows it to its importers, and say of themselves what they are, in the numbers
-    /// that Lean keeps beside its names, levels and terms and believes; and unless each says what `header` and `axioms` do.
+    /// that Lean keeps beside its names, levels and terms and believes; and unless each says what `header` and `axioms` do, and of no constant that it was declared as another
+    /// kind than it is.
     pub fn check_saved(
         &self,
         img: &slean_olean::image::Image,
@@ -456,9 +457,14 @@ impl TakenIn {
                 return Err(isnt(&"its header, `module` and the imports, was changed"));
             }
         }
-        match crate::saved::says_axioms(img, axioms).map_err(wrong)? {
+        if !crate::saved::says_axioms(img, &parts, axioms).map_err(wrong)? {
+            return Err(isnt(&"its list of what its constants rest on was changed"));
+        }
+        match crate::saved::says_kinds(img, &parts, &whole).map_err(wrong)? {
             true => Ok(()),
-            false => Err(isnt(&"its list of what its constants rest on was changed")),
+            false => Err(isnt(
+                &"its list of what its constants were declared as was changed",
+            )),
         }
     }
 }

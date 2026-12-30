@@ -1187,6 +1187,17 @@ const LISTS: &str = r#"
   say `F0 `FKindOfNobodys [(axiomsExt, right), (kindsExt, #[was `nobody .thm])]
   let d := with_ (← readModuleData "F0.olean").1 [(axiomsExt, right), (kindsExt, #[was `nobody .thm])]
   saveModuleData "FKindOfCode.olean" `FKindOfCode { d with extraConstNames := #[`nobody] }
+  -- a list of pairs, and of what else begins with a name and a number: in a pack a term or a name is no value, and in files it's the same list
+  let five : Declaration := .defnDecl { name := `five, levelParams := [], type := mkSort 0, value := c ``True, hints := .abbrev, safety := .safe }
+  make `D0 [] [] [five]
+  let said (e : EnvExtensionEntry) : List (Name × Array EnvExtensionEntry) := [(axiomsExt, #[rests `five #[]]), (kindsExt, #[e])]
+  say `D0 `D (said (was `five .defn))
+  let term : Expr := c `five
+  let name : Name := .num `five 0
+  let three : ConstantVal := { name := `five, levelParams := [], type := mkSort 0 }
+  say `D0 `DTerm (said (unsafe unsafeCast term))
+  say `D0 `DName (said (unsafe unsafeCast name))
+  say `D0 `DThree (said (unsafe unsafeCast three))
   -- some say nothing of a constant
   say `F0 `FMissing [(axiomsExt, right.filter (of · != `wrong))]
   say `F0 `FNoList []
@@ -1290,6 +1301,7 @@ fn what_a_module_says_of_its_constants_follows_from_them() {
         "FNoList",
         "FKindOfNobodys",
         "PKindOfNobodys",
+        "D",
         "Unsaid",
         "NoSuch",
         "G",
@@ -1319,6 +1331,9 @@ fn what_a_module_says_of_its_constants_follows_from_them() {
         "FKind",
         "FKindOfCode",
         "PKindOfCode",
+        "DTerm",
+        "DName",
+        "DThree",
         "GLess",
         "Lies",
         "Odd",

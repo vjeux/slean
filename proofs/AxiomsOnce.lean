@@ -43,14 +43,14 @@ What was found right follows from what it names (`Follows`): that's the kernel's
 | one number for one set (`one_list`) | `ports/slean-kernel-lean/src/rests_on.rs` `Sets::of` | `dbb332ac` |
 | `World.own`, `World.to`, by the kernel's text | `ports/slean-kernel-lean/src/environment.rs` `TakenIn::leads_to` | `e2d73afa` |
 | the same, by Lean's objects where there's no text | `ports/slean-lean/src/env/collect_axioms.rs` `Report::leads_to` | `818608be` |
-| what's written is written only where each constant says what its text does: the list goes by the texts alone for whoever asks that behind it | `ports/slean-lean/src/env/module_data.rs` `Saved::of` | `1b0b2d39` |
-| the same: each constant of the bytes, and the list | `ports/slean-kernel-lean/src/environment.rs` `TakenIn::check_saved` | `057ee57b` |
+| what's written is written only where each constant says what its text does: the list goes by the texts alone for whoever asks that behind it | `ports/slean-lean/src/env/module_data.rs` `Saved::of` | `0e46ebf6` |
+| the same: each constant of the bytes, and the list | `ports/slean-kernel-lean/src/environment.rs` `TakenIn::check_saved` | `05b277c8` |
 | the `match` in `collect` | `ports/slean-lean/src/env/collect_axioms.rs` `goes_to` | `208a29f6` |
 | `World.said`: what an import's module says | `ports/slean-lean/src/env/collect_axioms.rs` `Report::said` | `02cdfdb3` |
 | the same | `ports/slean-lean/src/env/collect_axioms.rs` `Report::axioms` | `229e4722` |
 | who's asked, one after another with one table, as in Lean's `exportEntriesFnEx` | `ports/slean-lean/src/env/collect_axioms.rs` `entries` | `7ea8b5e5` |
 | Lean's order of a set's names | `ports/slean-lean/src/env/collect_axioms.rs` `in_order` | `045c81cb` |
-| the same of a module's files: who's asked, in the file's order; and `accepted`: each theorem that another module has, too, has to be right by its own proof; and `says`, `sees`: of a `module` all constants are asked, whether they name one that isn't there, and it says something of each that it shows | `ports/slean-frontend/src/leanchecker/lists.rs` `Lists::agree` | `8a86a5f5` |
+| the same of a module's files: who's asked, in the file's order; and `accepted`: each theorem that another module has, too, has to be right by its own proof; and `says`, `sees`: of a `module` all constants are asked, whether they name one that isn't there, and it says something of each that it shows | `ports/slean-frontend/src/leanchecker/lists.rs` `Lists::agree` | `0c91c373` |
 | `World.said` there: the list of the module imported first that has it | `ports/slean-frontend/src/leanchecker/lists.rs` `Walk::said_of` | `317a8645` |
 | the same: which modules' constants of a name this module has | `ports/slean-frontend/src/leanchecker/lists.rs` `Walk::imported` | `6f308190` |
 | the first one of them, and the last, in the order of its imports | `ports/slean-frontend/src/leanchecker/lists.rs` `Walk::by_order` | `cfddd28e` |

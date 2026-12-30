@@ -451,6 +451,7 @@ fn equivalent_but_for(e: &Equivalence) -> String {
         few("another proof of", &e.proofs_differ),
         few("another statement of", &e.auxiliaries_differ),
         few("fewer axioms of", &e.fewer_axioms),
+        few("nothing of what it hasn't,", &e.not_declared),
         few("other made-up names in", &e.uniq_renamed),
         few("another order in", &e.reordered),
     ]

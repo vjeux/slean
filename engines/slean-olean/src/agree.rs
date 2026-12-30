@@ -34,7 +34,9 @@ pub fn each_part(img: &Image, look: impl Fn(Ptr) -> Look) -> Result<Vec<ModuleDa
         let names = names.map(|(&n, _)| Ok((fields.name(n)?, n)));
         once(img, names.collect::<Result<_>>()?)?;
         let names = data.extra_const_names.iter();
-        for &n in names.chain(data.imports.iter().map(|i| &i.module)) {
+        let names = names.chain(data.imports.iter().map(|i| &i.module));
+        // (an importer looks for an extension's entries by its name, too)
+        for &n in names.chain(data.entries.iter().map(|(ext, _)| ext)) {
             fields.name(n)?;
         }
         let constants = data.constants.iter().copied();
@@ -49,6 +51,12 @@ pub fn each_part(img: &Image, look: impl Fn(Ptr) -> Look) -> Result<Vec<ModuleDa
         Ok(data)
     };
     img.parts().iter().map(one).collect()
+}
+
+/// An error unless each of `names` has its own hash with it, by which Lean looks for it, and so has all that it begins with.
+pub fn names_have_their_hashes(img: &Image, names: impl IntoIterator<Item = Ptr>) -> Result<()> {
+    let mut fields = Fields::new(img);
+    names.into_iter().try_for_each(|n| fields.name(n).map(drop))
 }
 
 /// How [`each_part`] looks at a constant.
@@ -831,7 +839,7 @@ mod tests {
         let dotted: Vec<&str> = parts
             .iter()
             .flat_map(|h| h.names.iter().chain(&h.imports).copied())
-            .chain(["X"])
+            .chain(["X", "ext"])
             .collect();
         let ids: Vec<NameId> = dotted.iter().map(|n| b.mk_name_from_dotted(n)).collect();
         let id = |n: &str| ids[dotted.iter().position(|m| *m == n).expect("a name")];
@@ -852,12 +860,15 @@ mod tests {
                 .into_iter()
                 .map(|n| enc.ctor(0, vec![n], vec![0, 1, 0]));
             let imports = imports.collect();
+            // (an extension that has nothing to say)
+            let (ext, none) = (enc.name(id("ext")).unwrap(), enc.array(vec![]));
+            let entries = vec![enc.ctor(0, vec![ext, none], vec![])];
             let mut fields = vec![
                 enc.array(imports),
                 enc.array(names),
                 enc.array(consts.clone()),
                 enc.array(vec![]),
-                enc.array(vec![]),
+                enc.array(entries),
             ];
             if let Some(order) = h.tree {
                 // `X`'s node above a leaf for each constant; or several such nodes, where `order` puts a [`NEXT_X`] in between.
@@ -1082,7 +1093,7 @@ mod tests {
         assert!(e.contains("different imports"), "{e}");
     }
 
-    /// spec 014 FR90: the hash of a name, the computed field of a level and of an expression, a string's length and
+    /// spec 014 FR90, FR112: the hash of a name, a constant's or an extension's, the computed field of a level and of an expression, a string's length and
     /// a number's digits, each changed in every object that has one: the file is refused, for that.
     #[test]
     fn a_computed_field_that_is_another_is_refused() {

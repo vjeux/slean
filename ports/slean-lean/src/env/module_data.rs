@@ -27,7 +27,7 @@ use slean_base::part::Part;
 use slean_kernel_lean::environment::{AxiomsSaid, TakenIn};
 use slean_kernel_lean::headers::{ImportRead, Module};
 use slean_kernel_lean::open;
-use slean_olean::equiv::EXPORTED_AXIOMS;
+use slean_olean::equiv::{DECLARED_KINDS, EXPORTED_AXIOMS};
 use slean_olean::image::Image;
 use slean_olean_abi::reader::{Imported, WentBy};
 use slean_pack::held::{Found, Held};
@@ -131,11 +131,11 @@ pub fn compute_ext_entries(env: LeanEnvironment) -> Result<OLeanEntries<Entries>
     compute_ext_entries_with(env, None)
 }
 
-/// [`compute_ext_entries`], with `axioms` for the entries of `exportedAxiomsExt`, if somebody gives them, whatever function the list of
-/// extensions has for them.
+/// [`compute_ext_entries`] for a `written` module with the constants of `kenv`: with `axioms` for the entries of `exportedAxiomsExt`, whatever function the list of
+/// extensions has for them, and with those of `privateConstKindsExt` that are so.
 fn compute_ext_entries_with(
     env: LeanEnvironment,
-    axioms: Option<&LArray<Obj>>,
+    written: Option<(&LArray<Obj>, &KernelEnvironment)>,
 ) -> Result<OLeanEntries<Entries>, IoError> {
     let p_exts = persistent_env_extensions();
     code_exts_are_lean_s(&p_exts)?;
@@ -149,7 +149,7 @@ fn compute_ext_entries_with(
                 "a table of Lean's, whose function is a program's",
             );
         }
-        if let Some(axioms) = axioms
+        if let Some((axioms, _)) = written
             && lean_types::names::is(p_ext.name(), EXPORTED_AXIOMS)
         {
             let axioms = axioms.clone().into_obj();
@@ -179,7 +179,13 @@ fn compute_ext_entries_with(
             continue;
         }
         let oe = Closure::cast_ref(p_ext.export_entries_fn()).apply2(env.clone().into_obj(), state);
-        all.push((p_ext.name().clone(), OLeanEntries::from_obj(oe)));
+        let mut oe = OLeanEntries::from_obj(oe);
+        if let Some((_, kenv)) = written
+            && lean_types::names::is(p_ext.name(), DECLARED_KINDS)
+        {
+            oe = crate::core::original_const_kind::those_that_are_so(&oe, kenv);
+        }
+        all.push((p_ext.name().clone(), oe));
     }
     let filter = |level: OLeanLevel| -> Entries {
         let mut out = LArray::new();
@@ -549,7 +555,7 @@ impl Saved {
         let axioms = crate::env::collect_axioms::entries(&env, compared);
         let rests_on = AxiomsSaid::of(&axioms);
         let entries_of = |env| -> Result<_, IoError> {
-            let entries = compute_ext_entries_with(env, Some(&axioms))?;
+            let entries = compute_ext_entries_with(env, Some((&axioms, &kenv)))?;
             Ok(LOption::some(entries))
         };
         let mut code = None;
