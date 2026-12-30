@@ -401,6 +401,16 @@ Who gets at what an environment has of its imports, each with its question, and 
 | the same: its code | `ports/slean-lean/src/env/module_data.rs` `read_ir_files` | `086c59e6` |
 | the same: which files these are, for those who look ahead | `ports/slean-lean/src/env/module_data.rs` `part_chains` | `d9e55d03` |
 | the same: where a module is | `ports/slean-lean/src/env/pack_read.rs` `find` | `57e4c2d9` |
+| the same: by the search path that the import has, and what it has found there before | `ports/slean-lean/src/data/util/path.rs` `find_olean_own` | `af4ddba1` |
+| the same: by the search path that `leanchecker` is given, which makes no module | `ports/slean-lean/src/data/util/path.rs` `find_olean_on` | `96e04ffa` |
+| the same | `ports/slean-lean/src/env/pack_read.rs` `find_module` | `6c7de2a8` |
+| the same: the directory that has the module's package | `ports/slean-lean/src/data/util/path.rs` `root_on` | `ce3da7f5` |
+| `outside`, where a program asks for that: `fs_view::now` says so | `ports/slean-lean/src/data/util/path.rs` `find_root` | `318e47c4` |
+| the same: a pack, opened where the walk comes to it | `ports/slean-lean/src/env/import_walk.rs` `Walk::in_pack` | `f80984aa` |
+| the same: ahead of the walk | `ports/slean-lean/src/env/import_walk.rs` `read_ahead` | `f8339cbe` |
+| the same: for its parts, or for an entry of the import's that has waited until somebody reads it | `ports/slean-lean/src/env/pack_read.rs` `PackMat::open` | `b429103a` |
+| the same: of a module's own pack | `ports/slean-lean/src/env/pack_read.rs` `read_parts_of` | `a6192b8d` |
+| no question of a module's: `lean --slean-version` | `ports/slean-lean/src/env/pack_read.rs` `when_terms_are_made` | `a7779b57` |
 | the same | `ports/slean-lean/src/env/import_walk.rs` `Walk::found` | `ab7c7b27` |
 | the same: its parts | `ports/slean-lean/src/env/import_walk.rs` `Walk::load_data` | `a075ac68` |
 | the same: whether each file of an import that a process has kept is still the one | `ports/slean-lean/src/elab/import.rs` `stale_file` | `7c5a45d2` |
