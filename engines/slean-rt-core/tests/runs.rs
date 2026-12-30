@@ -144,6 +144,7 @@ fn a_run_that_breaks_the_process_ends_the_build_by_name() {
             ("two-aborts", ABORT, "error: a: "),
             ("before-breaks", SEGFAULT, "error: a: "),
             ("before-breaks-behind-an-abort", ABORT, "error: a: "),
+            ("assertion", ABORT, "error: a: "),
         ] {
             let start = Instant::now();
             let out = child(test, how);
@@ -231,6 +232,11 @@ fn breaks(how: &str) {
         "trap" => trap(),
         // SAFETY: the process's end.
         "c-abort" | "two-aborts" | "before-breaks-behind-an-abort" => unsafe { libc::abort() },
+        // (what a module's own C code ends with that's compiled with assertions)
+        // SAFETY: two texts that end with a zero.
+        "assertion" => unsafe {
+            slean_rt_core::object::lean_notify_assert(c"a.c".as_ptr(), 1, c"0".as_ptr())
+        },
         "deep-in-c" => {
             std::hint::black_box(deep_in_c(0));
         }

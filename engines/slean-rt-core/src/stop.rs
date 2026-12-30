@@ -389,7 +389,7 @@ fn end_process(why: &str) -> ! {
     slean_os::says(why.as_bytes());
     // (as `abort` raises it)
     crate::runs::fatal(slean_os::fault::ABORT, false);
-    std::process::abort()
+    slean_os::abort()
 }
 
 /// The code of the libraries the process started with, the C library's first of all: where each part

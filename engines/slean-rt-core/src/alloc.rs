@@ -2656,7 +2656,7 @@ fn end_out_of_memory(alone: bool, why: impl FnOnce()) -> ! {
     #[cfg(feature = "runtime")]
     {
         if crate::object::should_abort_on_panic() {
-            std::process::abort();
+            slean_os::abort();
         }
         crate::io::flush_stdout_without_waiting();
     }

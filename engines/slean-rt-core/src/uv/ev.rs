@@ -247,7 +247,7 @@ fn now_ms() -> u64 {
         };
         // SAFETY: `t` is writable.
         if unsafe { libc::clock_gettime(id, &mut t) } != 0 {
-            std::process::abort();
+            slean_os::abort();
         }
         (t.tv_sec as u64 * 1_000_000_000 + t.tv_nsec as u64) / 1_000_000
     }

@@ -66,7 +66,7 @@ pub fn backtrace() -> String {
     std::backtrace::Backtrace::force_capture().to_string()
 }
 
-/// `std::process::abort()`, for a check of slean's own that failed: in a process that runs sessions
+/// `slean_os::abort()`, for a check of slean's own that failed: in a process that runs sessions
 /// it ends only the session of the calling thread (spec 044 FR10).
 pub fn abort() -> ! {
     crate::crash::note("a check of slean's own failed", b"");
@@ -77,7 +77,7 @@ fn end() -> ! {
     if let Some(s) = SESSION_END.get() {
         (s.aborts)();
     }
-    std::process::abort()
+    slean_os::abort()
 }
 
 /// The run that the calling thread works for was ended by another thread of it, which stays where it is: this one does, too, without a word (spec 044 FR10). (Where

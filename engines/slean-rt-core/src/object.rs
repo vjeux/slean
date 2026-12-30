@@ -184,7 +184,7 @@ pub unsafe extern "C-unwind" fn lean_notify_assert(
         )
         .as_bytes(),
     );
-    std::process::abort();
+    slean_os::abort();
 }
 
 #[abi]

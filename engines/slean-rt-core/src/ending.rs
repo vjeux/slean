@@ -147,7 +147,7 @@ pub fn force_exit(code: i32) -> ! {
             use windows_sys::Win32::System::Threading::{GetCurrentProcess, TerminateProcess};
             // (the same bits: Windows' codes have no sign)
             TerminateProcess(GetCurrentProcess(), code as u32);
-            std::process::abort()
+            slean_os::abort()
         }
         #[cfg(not(windows))]
         libc::_exit(code)
