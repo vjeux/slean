@@ -145,6 +145,12 @@ pub fn is_own_code(p: usize) -> bool {
     CODE.get(read).iter().any(|part| part.contains(&p))
 }
 
+/// Whether the code at `p` is a library's that came with Windows, whenever it was loaded. For an exception's handler: it takes no memory.
+#[cfg(windows)]
+pub fn is_the_system_s(p: usize) -> bool {
+    pe::is_the_system_s(p)
+}
+
 /// What is found out once and stays. Nobody waits for anybody: of two that ask at once both find it out, and one answer is kept.
 pub(crate) struct Kept<T>(AtomicPtr<T>);
 
@@ -1375,6 +1381,28 @@ mod pe {
         Some(held.0.addr())
     }
 
+    pub(super) fn is_the_system_s(p: usize) -> bool {
+        use windows_sys::Win32::Globalization::{CSTR_EQUAL, CompareStringOrdinal};
+        use windows_sys::Win32::System::LibraryLoader::GetModuleFileNameW;
+        use windows_sys::Win32::System::SystemInformation::GetSystemWindowsDirectoryW;
+        const LONG: u32 = 1 << 10;
+        let (mut its, mut dir) = ([0u16; LONG as usize], [0u16; LONG as usize]);
+        // SAFETY: room for as many letters as are said, and texts with their lengths, of which there are as many at the least.
+        unsafe {
+            let Some(module) = module_with(p, false) else {
+                return false;
+            };
+            let its_len = GetModuleFileNameW(module, its.as_mut_ptr(), LONG);
+            let len = GetSystemWindowsDirectoryW(dir.as_mut_ptr(), LONG).min(LONG);
+            // fits: 1,024 at the most
+            let n = len as i32;
+            len != 0
+                && its_len > len
+                && its[len as usize] == u16::from(b'\\')
+                && CompareStringOrdinal(its.as_ptr(), n, dir.as_ptr(), n, 1) == CSTR_EQUAL
+        }
+    }
+
     /// The module that has the address `p`, with one more reference to it if it is to be held.
     fn module_with(p: usize, hold: bool) -> Option<HMODULE> {
         let count = if hold {
@@ -1607,6 +1635,22 @@ mod tests {
 #[cfg(all(test, windows))]
 mod tests {
     use super::*;
+
+    /// spec 044 FR40: code that came with Windows is known as that, whenever its library was loaded: what it does wrong it may take itself. The program's own isn't, nor what's in no library, nor a library from elsewhere.
+    #[test]
+    fn what_came_with_windows_is_known() {
+        let handle = load(c"avrt.dll", true).expect("Windows has it");
+        // SAFETY: a library that's loaded.
+        let its = unsafe { find_in(handle, c"AvSetMmThreadCharacteristicsW") };
+        assert!(is_the_system_s(its.addr()));
+        assert!(!is_the_system_s(
+            what_came_with_windows_is_known as *const () as usize
+        ));
+        let made = Box::new(0u8);
+        assert!(!is_the_system_s((&raw const *made).addr()));
+        // SAFETY: the handle that was opened.
+        unsafe { close(handle) };
+    }
 
     /// spec 015 FR65: Windows' loader tells of each module that comes or goes, and what it has is there for all who ask, whatever others load meanwhile.
     #[test]

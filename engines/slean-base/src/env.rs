@@ -197,6 +197,7 @@ vars! {
     /// spec 007 FR7: what slean passes to its own processes and tests (not knobs).
     INTERNAL_VARS:
     SLEAN_INTERNAL_STARTED_OVER, Process, "`<name>:<times>`: the shared memory with the runs of the process whose `lake build` this one goes on with, and how often that build has started over (spec 044 FR51).";
+    SLEAN_INTERNAL_STARTER, Process, "`<name>:<name>`, set on Windows by the small `lake.exe` for the `lean.exe` that it starts: the memory in which this one asks for a next one to go on with its build, and the one that it leaves to that (spec 044 FR51).";
     SLEAN_INTERNAL_RUNS, Process, "`<name>[:<entry>]`: the shared memory in which Lake keeps what its modules' runs changed outside, for a worker and a module's `lean` to note it there: each gets the memory's file from Lake, or on Windows finds it by that name (spec 044 FR41).";
     SLEAN_INTERNAL_C_IN_SLEAN, Run, "Set by Lake for a module's `lean -o M.slean -c M.c`: the C goes into the `.slean`, and no `.c` file is written until a target asks for one (spec 017 FR69).";
     SLEAN_INTERNAL_MADE_AT, Run, "Set by Lake for a module's `lean -o M.slean`: the name beside it under which the file is written, for Lake to put it in place once it has the module's trace (spec 017 FR88).";

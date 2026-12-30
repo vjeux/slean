@@ -1,18 +1,17 @@
 //! The exit code that stands for how a process ended, said once (spec 010 FR79).
 
 /// The exit code for a process that the signal `signal` ended: bash's convention, and what Lean's
-/// `IO.Process.Child.wait` returns.
+/// `IO.Process.Child.wait` returns. On Windows an exception ends it, whose number that is and the exit code, too.
 pub const fn of_signal(signal: i32) -> i32 {
-    128 + signal
+    match cfg!(windows) {
+        true => signal,
+        false => 128 + signal,
+    }
 }
 
 /// The exit code of a process that ended itself by `std::process::abort`: on Unix by `SIGABRT`; Windows has a number of its own for it
 /// (`STATUS_STACK_BUFFER_OVERRUN`, whatever was wrong).
-pub const ABORTED: i32 = if cfg!(windows) {
-    0xC000_0409_u32 as i32
-} else {
-    of_signal(6)
-};
+pub const ABORTED: i32 = of_signal(slean_os::fault::ABORT);
 
 /// The exit code of a process that ended with `status`.
 pub fn of(status: &std::process::ExitStatus) -> i32 {

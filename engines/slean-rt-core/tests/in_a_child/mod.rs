@@ -13,19 +13,26 @@ pub fn alone(test: &str) -> [&str; 4] {
     ["--exact", test, "--nocapture", "--test-threads=1"]
 }
 
-/// Runs this binary's test `test` as a child on `case`: what it printed, then how it ended.
+/// Runs this binary's test `test` as a child on `case`: what it printed, then how it ended. On Windows this is its starter, as `lake.exe` is `lean.exe`'s: what each next one printed follows.
 pub fn child(test: &str, case: &str) -> String {
-    let out = std::process::Command::new(std::env::current_exe().unwrap())
-        .args(alone(test))
-        .env(CASE, case)
-        .output()
-        .unwrap();
-    format!(
-        "{}{}\n{}",
-        String::from_utf8_lossy(&out.stdout),
-        String::from_utf8_lossy(&out.stderr),
-        out.status
-    )
+    let starter = slean_os::next::Starter::new().unwrap();
+    let mut all = String::new();
+    let mut more = None;
+    loop {
+        let mut it = std::process::Command::new(std::env::current_exe().unwrap());
+        it.args(alone(test)).env(CASE, case).envs(more.take());
+        if cfg!(windows) {
+            it.env(slean_os::next::VARIABLE, starter.name());
+        }
+        let out = it.output().unwrap();
+        for text in [&out.stdout, &out.stderr] {
+            all += &String::from_utf8_lossy(text);
+        }
+        more = starter.wants_a_next_one();
+        if more.is_none() {
+            return format!("{all}\n{}", out.status);
+        }
+    }
 }
 
 pub fn case() -> Option<String> {

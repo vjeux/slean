@@ -5,22 +5,24 @@
 //!
 //! Every function has an arm for Linux, macOS and Windows. On a system without one it does not compile.
 
-#[cfg(unix)]
 pub mod fault;
 pub mod files;
 pub mod fork;
 pub mod late;
 pub mod lend;
+pub mod next;
 pub mod objects;
 #[cfg(target_os = "linux")]
 pub mod older_c;
 pub mod pages;
 #[cfg(windows)]
 pub mod places;
+pub mod programs;
 pub mod room;
 pub mod shared;
 pub mod start;
 pub mod twice;
+pub mod wake;
 
 use core::time::Duration;
 
@@ -47,6 +49,79 @@ pub fn flush_stdout() {
     }
 }
 
+/// The variables that a new program is to have, as Windows wants them: each `NAME=value` with a zero behind it, by the order of their names, and one zero more. (Its own functions look no further than to where a name
+/// would be.)
+#[cfg(windows)]
+pub fn as_one_block(
+    variables: impl IntoIterator<Item = (impl AsRef<std::ffi::OsStr>, impl AsRef<std::ffi::OsStr>)>,
+) -> Vec<u16> {
+    use std::os::windows::ffi::OsStrExt as _;
+    let mut all: Vec<_> = variables.into_iter().collect();
+    // (of two that are one to Windows, the first stays the first)
+    all.sort_by(|(a, _), (b, _)| in_order(a.as_ref(), b.as_ref()));
+    let mut block = Vec::new();
+    for (name, value) in all {
+        block.extend(name.as_ref().encode_wide().chain([u16::from(b'=')]));
+        block.extend(value.as_ref().encode_wide().chain([0]));
+    }
+    let zeros = if block.is_empty() { 2 } else { 1 };
+    block.extend(core::iter::repeat_n(0, zeros));
+    block
+}
+
+/// The number by which a process is known to have ended that somebody else ended, whatever it was at: of a signal, or the exit code that Windows' own programs give it then.
+pub const KILLED: i32 = if cfg!(windows) { 1 } else { 9 };
+
+/// By which such number the process ended that ended with `status`; none for one that ended by itself. (On Windows both have an exit code, and one that's well is 0.)
+pub fn ended_by(status: &std::process::ExitStatus) -> Option<i32> {
+    #[cfg(unix)]
+    return std::os::unix::process::ExitStatusExt::signal(status);
+    #[cfg(windows)]
+    return status.code().filter(|code| *code != 0);
+}
+
+/// The calling thread sleeps from now on, for good, and no signal's handler runs on it any more. It takes no lock and no memory.
+pub fn sleeps_for_good() -> ! {
+    // SAFETY: the calling thread's own signal mask, from a set that's filled here.
+    #[cfg(unix)]
+    unsafe {
+        let mut all: libc::sigset_t = core::mem::zeroed();
+        libc::sigfillset(&mut all);
+        libc::pthread_sigmask(libc::SIG_SETMASK, &all, core::ptr::null_mut());
+    }
+    loop {
+        // SAFETY: waits for a signal, and none comes.
+        #[cfg(unix)]
+        unsafe {
+            libc::pause()
+        };
+        // SAFETY: a number.
+        #[cfg(windows)]
+        unsafe {
+            use windows_sys::Win32::System::Threading::{INFINITE, Sleep};
+            Sleep(INFINITE)
+        };
+    }
+}
+
+/// Writes `text` to the process's standard error, for a thread that may take no lock: another one may have been stopped in the middle of a write by a stream.
+pub fn says(text: &[u8]) {
+    // SAFETY: the bytes of a slice.
+    #[cfg(unix)]
+    unsafe {
+        libc::write(2, text.as_ptr().cast(), text.len())
+    };
+    // SAFETY: as above. (fits: a message of a few lines. It's nowhere where the process has no such stream.)
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::Storage::FileSystem::WriteFile;
+        use windows_sys::Win32::System::Console::{GetStdHandle, STD_ERROR_HANDLE};
+        let (to, mut wrote) = (GetStdHandle(STD_ERROR_HANDLE), 0);
+        let len = text.len() as u32;
+        WriteFile(to, text.as_ptr(), len, &mut wrote, core::ptr::null_mut())
+    };
+}
+
 /// Whether a process that ends by the C library's `abort` writes what its streams still hold: macOS' does, as POSIX has it, and the other two leave it.
 pub const ABORT_WRITES_STREAMS: bool = cfg!(target_vendor = "apple");
 
@@ -62,17 +137,21 @@ pub fn is_one_variable(a: &std::ffi::OsStr, b: &std::ffi::OsStr) -> bool {
     #[cfg(unix)]
     return a == b;
     #[cfg(windows)]
-    {
-        use std::os::windows::ffi::OsStrExt as _;
-        use windows_sys::Win32::Globalization::{CSTR_EQUAL, CompareStringOrdinal};
-        let [a, b] = [a, b].map(|name| Vec::from_iter(name.encode_wide()));
-        let long = |name: &[u16]| i32::try_from(name.len()).ok();
-        let (Some(of_a), Some(of_b)) = (long(&a), long(&b)) else {
-            return a == b;
-        };
-        // SAFETY: two texts with their lengths.
-        unsafe { CompareStringOrdinal(a.as_ptr(), of_a, b.as_ptr(), of_b, 1) == CSTR_EQUAL }
-    }
+    return in_order(a, b).is_eq();
+}
+
+/// How the names `a` and `b` stand to each other for Windows.
+#[cfg(windows)]
+fn in_order(a: &std::ffi::OsStr, b: &std::ffi::OsStr) -> core::cmp::Ordering {
+    use std::os::windows::ffi::OsStrExt as _;
+    use windows_sys::Win32::Globalization::{CSTR_EQUAL, CompareStringOrdinal};
+    let [a, b] = [a, b].map(|name| Vec::from_iter(name.encode_wide()));
+    let long = |name: &[u16]| i32::try_from(name.len()).ok();
+    let (Some(of_a), Some(of_b)) = (long(&a), long(&b)) else {
+        return a.cmp(&b);
+    };
+    // SAFETY: two texts with their lengths.
+    unsafe { CompareStringOrdinal(a.as_ptr(), of_a, b.as_ptr(), of_b, 1).cmp(&CSTR_EQUAL) }
 }
 
 /// How many files [`allow_many_open_files`] lets a process have open at the most.
@@ -1002,6 +1081,23 @@ pub fn page_size() -> usize {
 
 #[cfg(test)]
 mod tests {
+    /// spec 044 FR51: what a program on Windows is given for its variables is in the order in which Windows looks for them, whatever order they came in; of two names that are one to it the first stays first.
+    #[test]
+    #[cfg(windows)]
+    fn a_program_s_variables_are_in_order() {
+        let given = [
+            ("windir", "w"),
+            ("_b", "1"),
+            ("Path", "p"),
+            ("PATH", "q"),
+            ("a", ""),
+            ("SLEAN", "s"),
+        ];
+        let block = String::from_utf16(&super::as_one_block(given)).unwrap();
+        assert_eq!(block, "a=\0Path=p\0PATH=q\0SLEAN=s\0windir=w\0_b=1\0\0");
+        assert_eq!(super::as_one_block([("", ""); 0]), [0, 0]);
+    }
+
     /// spec 010 FR116: a processor that a thread of this process is at isn't one that has nothing to do, on every system.
     #[test]
     fn a_processor_with_a_thread_at_it_has_something_to_do() {
