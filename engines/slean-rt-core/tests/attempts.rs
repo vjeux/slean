@@ -61,8 +61,6 @@ struct All {
     lets_go: Arc<AtomicBool>,
     given_up: Arc<AtomicUsize>,
     after_all: Arc<AtomicUsize>,
-    /// How many may be given up before no more are made.
-    enough: usize,
 }
 
 impl All {
@@ -73,7 +71,6 @@ impl All {
             lets_go: Arc::default(),
             given_up: Arc::default(),
             after_all: Arc::default(),
-            enough: usize::MAX,
         }
     }
 }
@@ -103,8 +100,8 @@ impl Tries for All {
         i
     }
 
-    fn is_given_up(&self, _: usize) -> bool {
-        self.given_up.fetch_add(1, SeqCst) + 1 < self.enough
+    fn is_given_up(&self, _: usize) {
+        self.given_up.fetch_add(1, SeqCst);
     }
 
     fn has_ended_after_all(&self, _: usize) {
@@ -359,23 +356,6 @@ fn they_are_called_off() {
             "{:?}",
             from.elapsed()
         );
-    });
-}
-
-/// Whoever counts those that are given up can say that it's enough: no more are begun.
-#[test]
-fn no_more_are_begun_once_it_is_enough() {
-    with_threads("no_more_are_begun_once_it_is_enough", |_| {
-        use Does::{Ends, Never};
-        let mut all = All::new(&[Never, Ends, Ends]);
-        all.enough = 1;
-        let begun = all.begun.clone();
-        let came = side_by_side(all, vec![Some(ms(20)); 3], Some(1), &|| false);
-        assert_eq!(
-            short(&came),
-            "goes on (Late), never (Enough), never (Enough)"
-        );
-        assert_eq!(*begun.lock().unwrap(), [0]);
     });
 }
 
