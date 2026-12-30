@@ -4,7 +4,7 @@
 //! minutes. CI runs the same build after the push; this catches it before.
 
 use crate::util::{Args, repo_root};
-use slean_base::sync::Mutex;
+use slean_base::sync::{Arc, Mutex};
 use std::io::Write as _;
 use std::path::Path;
 use std::process::Command;
@@ -166,6 +166,8 @@ const AT_MOST: Duration = Duration::from_secs(120);
 struct Asked {
     /// What each check says, by its name, in the order in which they were asked.
     said: Mutex<Vec<(&'static str, Said)>>,
+    /// Whether the time is over, for these and what's asked [within](Asked::within) one of them.
+    is_over: Arc<Mutex<bool>>,
 }
 
 /// spec 004 FR1: who asks a check of a push's once more, by its line in the checks' table: whoever pushes hears of it from there where [`AT_MOST`] was over before it had an end
@@ -253,19 +255,36 @@ impl Asked {
         said.len() - 1
     }
 
-    /// The checks that have said nothing yet, once `most` is over; none if each has before. (Asked beside them, and it's told that they have.)
-    fn late(&self, most: Duration, ended: &std::sync::mpsc::Receiver<()>) -> Vec<&'static str> {
+    /// The checks of one of these ([`tcb_checks`]): when the time is over, it's over for both.
+    fn within(&self) -> Asked {
+        Asked {
+            is_over: self.is_over.clone(),
+            ..Asked::default()
+        }
+    }
+
+    /// Whether the time is over, until this is dropped.
+    fn is_over(&self) -> slean_base::sync::MutexGuard<'_, bool> {
+        self.is_over.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// The checks that have said nothing yet, once `most` is over; none if each has before. (Asked beside them, and it's told that they have.) From then on nobody says anything more, and none
+    /// begins: what they run is ended, and would be red for that.
+    fn late(&self, most: Duration, ended: &mpsc::Receiver<()>) -> Vec<&'static str> {
         if !matches!(
             ended.recv_timeout(most),
-            Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+            Err(mpsc::RecvTimeoutError::Timeout)
         ) {
             return Vec::new();
         }
+        let mut is_over = self.is_over();
         let said = self.said.lock().unwrap_or_else(|e| e.into_inner());
         let late = said
             .iter()
             .filter(|(_, said)| matches!(said, Said::Nothing));
-        late.map(|(name, _)| *name).collect()
+        let late: Vec<_> = late.map(|(name, _)| *name).collect();
+        *is_over = !late.is_empty();
+        late
     }
 
     /// Asks each of `lanes` beside the others, as many at once as the memory has room for: its checks one after the other, whatever each says. What
@@ -335,12 +354,20 @@ impl Asked {
         name: &'static str,
         check: impl FnOnce() -> Result<T, Red>,
     ) -> Option<T> {
+        if *self.is_over() {
+            return None;
+        }
         eprintln!("pre-push: {name}");
         let began = Instant::now();
         // (a check that panics is red, too, and the others go on)
         let said = std::panic::catch_unwind(std::panic::AssertUnwindSafe(check))
             .unwrap_or_else(|_| Err(Red::Wrong("it panicked".to_string())));
         let took = began.elapsed().as_secs_f64();
+        // (held until it's said and noted: a check is late or it isn't)
+        let is_over = self.is_over();
+        if *is_over {
+            return None;
+        }
         let (said, right) = match said {
             Ok(t) => {
                 eprintln!("pre-push: {name}: right, {took:.1} s");
@@ -503,7 +530,7 @@ fn touches_tcb(files: &[&str]) -> bool {
 /// FR82: an index read from the input is checked): against a toolchain of these sources, its tests, its adversarial soundness suites among them, and
 /// the known proofs of `False`. (The exports that a kernel alone reads, and random declarations and exports, are the landing's: `checks::OF_THE_KERNEL`. Stock Lean's `Init` and `Std`
 /// whole, the corpus's packages and the files that need `native_decide` are `main`'s.)
-fn tcb_checks() -> Result<(), Red> {
+fn tcb_checks(asked: &Asked) -> Result<(), Red> {
     let root = &repo_root();
     eprintln!("pre-push: the commits touch the trusted kernel (spec 004 FR66)");
     // The kernel's checks read verdicts, not what a module's build makes: another compiler's library
@@ -521,7 +548,7 @@ fn tcb_checks() -> Result<(), Red> {
         })
     };
     let limit = Duration::from_secs(600);
-    let asked = Asked::default();
+    let asked = asked.within();
     asked.ask_beside(vec![
         vec![(
             "the kernel's tests",
@@ -750,7 +777,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     );
     // (It goes by the clock, and the kernel's checks take every processor: behind them, not beside. Dec 29: a file that takes 9 to 12 s here was over its 15.)
     if touches_tcb(changed) {
-        let kernels: Check = Box::new(|| tcb_checks().map(|()| None));
+        let kernels: Check = Box::new(|| tcb_checks(asked).map(|()| None));
         lanes.push(vec![("the kernel's checks", kernels), smoke]);
     } else {
         own.push(smoke);
@@ -1102,48 +1129,63 @@ mod tests {
         assert_eq!(asked.verdict().unwrap_err(), said);
     }
 
-    /// spec 004 FR1: when the time is over, whoever hasn't said anything is named, one that hasn't begun among them; a red one is no late one. Where all have said something, nobody is.
+    /// spec 004 FR1: when the time is over, whoever hasn't said anything is named, one that hasn't begun among them; a red one is no late one. From then on nobody says anything, whatever becomes of
+    /// it, no check within a late one either, and none begins. (What they run is ended then: "the kernel's checks: RED" stood behind the last line, "OK"; md-block, Dec 30, 2026.)
     #[test]
     fn who_is_late_is_named() {
         use super::{Asked, Check, Red};
+        use std::sync::mpsc::channel;
         let most = std::time::Duration::from_millis(50);
-        let (ended, waits) = std::sync::mpsc::channel();
-        let asked = Asked::default();
-        let (go, goes) = std::sync::mpsc::channel::<()>();
-        let goes = std::sync::Mutex::new(goes);
+        let (ended, waits) = channel();
+        let (asked, inner) = (Asked::default(), super::Mutex::new(None));
+        let ((begins, begun), (go, goes)) = (channel::<()>(), channel::<()>());
+        let has_begun = std::sync::atomic::AtomicBool::new(false);
         slean_base::sync::scope(|s| {
-            let one = s.spawn(|| {
-                let slow: Check = Box::new(|| {
-                    let _ = goes.lock().unwrap().recv();
-                    Ok(None)
-                });
-                let lanes: Vec<Vec<(&'static str, Check)>> = vec![
-                    vec![
-                        ("one", Box::new(|| Err(Red::Wrong("no".into())))),
-                        ("two", Box::new(|| Ok(None))),
-                    ],
-                    vec![("three", slow), ("four", Box::new(|| Ok(None)))],
-                ];
-                asked.ask_lanes(lanes, 2);
-            });
-            // (as long as it takes until the first lane is through)
-            let late = loop {
-                let late = asked.late(most, &waits);
-                if late.len() == 2 {
-                    break late;
-                }
+            let (asked, inner, has_begun) = (&asked, &inner, &has_begun);
+            let begins_nothing = || {
+                has_begun.store(true, std::sync::atomic::Ordering::SeqCst);
+                Ok(None)
             };
-            assert_eq!(late, ["three", "four"]);
-            assert!(asked.verdict().unwrap_err().ends_with("1. one: no"));
+            let has_checks = move || {
+                let within = asked.within();
+                let is_ended = move || {
+                    begins.send(()).unwrap();
+                    let _ = goes.recv();
+                    Err(Red::Wrong("it was ended".into()))
+                };
+                within.ask_lanes(
+                    vec![vec![
+                        ("its first", Box::new(is_ended) as Check),
+                        ("its second", Box::new(begins_nothing)),
+                    ]],
+                    1,
+                );
+                let says = within.verdict().map(|()| None).map_err(Red::Wrong);
+                *inner.lock().unwrap() = Some(within);
+                says
+            };
+            let lanes: Vec<Vec<(&'static str, Check)>> = vec![vec![
+                ("one", Box::new(|| Err(Red::Wrong("no".into())))),
+                ("two", Box::new(|| Ok(None))),
+                ("three", Box::new(has_checks)),
+                ("four", Box::new(begins_nothing)),
+            ]];
+            let lanes = s.spawn(|| asked.ask_lanes(lanes, 1));
+            begun.recv().unwrap();
+            assert_eq!(asked.late(most, &waits), ["three", "four"]);
             go.send(()).unwrap();
-            one.join().unwrap();
+            lanes.join().unwrap();
         });
-        assert!(
-            asked.late(most, &waits).is_empty(),
-            "each has said something"
-        );
+        assert!(asked.verdict().unwrap_err().ends_with("1. one: no"));
+        let inner = inner.into_inner().unwrap().unwrap();
+        assert!(inner.verdict().is_ok(), "what was ended isn't red");
+        assert!(!has_begun.load(std::sync::atomic::Ordering::SeqCst));
+        // (all of them have ended in time)
+        let asked = Asked::default();
+        asked.ask("one", || Ok(()));
         ended.send(()).unwrap();
-        assert!(asked.late(most, &waits).is_empty(), "all have ended");
+        assert!(asked.late(most, &waits).is_empty());
+        assert!(asked.ask("two", || Ok(())).is_some());
     }
 
     /// spec 004 FR1: whoever is late is said with who asks it now: the landing of exactly these files, or `main`. What nobody asks again is an error, and so is a check that isn't in the
