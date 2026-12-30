@@ -598,17 +598,22 @@ impl<'a> Theirs<'a> {
     }
 }
 
+/// The packages' packs among `rows`, each once: thousands of modules are in one, and an install has the same one in the place of several packages.
+fn packages<'a>(rows: &[Row<'a>]) -> Vec<&'a Arc<Named>> {
+    let mut seen = FxHashSet::default();
+    let packs = rows.iter().map(|row| row.pack);
+    let packs = packs.filter(|pack| matches!(pack.of, Of::Package));
+    packs.filter(|pack| seen.insert(pack.id)).collect()
+}
+
 /// The record `record` of a module that's given `rows`, without the names and functions that a package's pack has, Lean's own library among them. If a module of this build
 /// says something else of one of those, two have it, and whoever loads that one runs again whatever its record says (proofs/ChangedNames.lean: `fewer`).
 fn without_the_packages(mut record: Record, rows: &[Row<'_>]) -> Record {
-    for row in rows {
-        let Of::Package = row.pack.of else {
+    for named in packages(rows) {
+        let Some(pack) = named.opened() else {
             continue;
         };
-        let Some(pack) = row.pack.opened() else {
-            continue;
-        };
-        let Some(theirs) = Theirs::of(row.pack, &pack) else {
+        let Some(theirs) = Theirs::of(named, &pack) else {
             continue;
         };
         for names in [&mut record.names, &mut record.codes] {
@@ -1180,6 +1185,29 @@ mod tests {
         assert!(is_held(&second, &[row(&all[2])]));
         assert!(is_held(&second, &[row(&all[1]), row(&all[2])]));
         assert_eq!(second.0.read().unwrap().packs.len(), 2);
+    }
+
+    /// spec 043 FR34: a package's pack is asked once for a module's record, however many modules of it the module is given, and wherever an install has it.
+    #[test]
+    fn a_packages_pack_is_asked_once() {
+        let of = |at: &str, id: u8, of: Of| Named::new(Path::new(at), [id; 32], of);
+        let all = [
+            of("A.slean", 1, Of::Package),
+            of("A.slean", 1, Of::Package),
+            of("B.slean", 1, Of::Package),
+            of("C.slean", 2, Of::Package),
+            of("M.slean", 3, Of::Module([0; 2])),
+        ];
+        let rows: Vec<_> = (0..5000)
+            .map(|i| Row {
+                module: i,
+                view: View::All,
+                pack: &all[i as usize % all.len()],
+            })
+            .collect();
+        let asked: Vec<_> = packages(&rows).iter().map(|named| named.id[0]).collect();
+        assert_eq!(asked, [1, 2]);
+        assert!(packages(&[]).is_empty());
     }
 
     /// spec 043 FR34: what another build of slean has told of a module's versions counts as told by nobody, both for who asks what was there and for who goes on from it; what this one has

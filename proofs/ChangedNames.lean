@@ -109,7 +109,8 @@ one that has changed since it was read.
 | which pack is the last that a build made that ended well | `ports/slean-lake/src/build/native_slean.rs` `last_made` | `80396a6a` |
 | what stands for the files that an importer sees | `ports/slean-lake/src/build/native_slean.rs` `seen` | `bd69e10a` |
 | what a run was given and asked, once its files are there | `ports/slean-lake/src/build/kept.rs` `of_made` | `155b8370` |
-| `Stored`: without what the packages' packs have, Lean's own library's among them | `ports/slean-lake/src/build/kept.rs` `without_the_packages` | `f4716b5c` |
+| `Stored`: without what the packages' packs have, Lean's own library's among them | `ports/slean-lake/src/build/kept.rs` `without_the_packages` | `41a70707` |
+| `Stored`: which packs these are: the packages' alone, no module's of the build, each once | `ports/slean-lake/src/build/kept.rs` `packages` | `6818b42e` |
 | `Stored`: a part of each hash | `engines/slean-base/src/record.rs` `Record::in_short` | `c221bdd7` |
 | `short` | `engines/slean-base/src/record.rs` `Id::of` | `2e0311eb` |
 | `Asks.still`, of a module in files of Lean's own: which files the build's traces name by their hashes, as a run says that it has read them | `ports/slean-lake/src/build/native_slean.rs` `File::is` | `eb4274fc` |
