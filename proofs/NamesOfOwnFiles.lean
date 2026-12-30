@@ -50,6 +50,10 @@ set_option linter.unusedSectionVars false
 
 namespace NamesOfOwnFiles
 
+/-- Lean's library has these two under these names from v4.36 on. -/
+theorem ite_eq_left {α : Sort u} {c : Prop} [Decidable c] {a b : α} (h : c) : (if c then a else b) = a := if_pos h
+theorem ite_eq_right {α : Sort u} {c : Prop} [Decidable c] {a b : α} (h : ¬c) : (if c then a else b) = b := if_neg h
+
 /-! ## One table -/
 
 /-- An entry: half a hash, and the number of a module. -/
@@ -837,7 +841,7 @@ theorem two_are_told (he : i.Entered hash finds) (hs : i.SeveralRight hash sever
       obtain ⟨g, g1, g2, g3⟩ := i.mem_names_own h'
       have hm : f.1 ≠ g.1 := fun e => (show Where.own k ≠ Where.own k' from hne) (by
         have hk := (List.getElem?_eq_some_iff.1 h1).1
-        have := (List.Nodup.getElem?_inj (i := k) (j := k') (by simpa using hk) i.once).1 (by simp [h1, g1, e])
+        have := (List.getElem?_inj (i := k) (j := k') (by simpa using hk) i.once).1 (by simp [h1, g1, e])
         rw [this])
       have hf : f ∈ i.ownWith finds (half (hash n)) := List.mem_filter.2 ⟨h2, by simpa using he f h2 n h3⟩
       have hg : g ∈ i.ownWith finds (half (hash n)) := List.mem_filter.2 ⟨g2, by simpa using he g g2 n g3⟩

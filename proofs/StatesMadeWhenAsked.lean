@@ -79,6 +79,10 @@ is any order of all their steps.
 
 namespace StatesMadeWhenAsked
 
+/-- Lean's library has these two under these names from v4.36 on. -/
+theorem ite_eq_left {α : Sort u} {c : Prop} [Decidable c] {a b : α} (h : c) : (if c then a else b) = a := if_pos h
+theorem ite_eq_right {α : Sort u} {c : Prop} [Decidable c] {a b : α} (h : ¬c) : (if c then a else b) = b := if_neg h
+
 variable {E S N V : Type}
 
 /-- What lies at a place: what was made of the entries, or these alone. -/

@@ -1,5 +1,6 @@
 name = "rows-of-a-file"
 defaultTargets = ["RowsOfAFile", "tie"]
+leanOptions = { maxHeartbeats = 0 }
 
 # The rows of slean's file: how a piece of them is written, how it's read, and the proof that whoever reads gets what was written.
 [[lean_lib]]

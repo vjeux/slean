@@ -355,14 +355,21 @@ mod tests {
                 assert!(!file.is(next, said, As::Itself), "{module}: {i}");
             }
             let of_its_name = |c: u32| own.iter().position(|&o| file.name(o) == file.name(c));
+            let is_for_programs = |c: u32| {
+                let name = file.consts.get(c).expect("its row").name;
+                let NameView::Str(_, last) = file.terms.name(name).expect("its name") else {
+                    return false;
+                };
+                file.terms.str(last.0).expect("its text") == "_unsafe_rec"
+            };
             for c in shown {
                 let said = said[of_its_name(c).expect("one of them")]
                     .as_ref()
                     .expect("a text");
-                assert!(
-                    file.is(c, said, As::Shown) || file.is(c, said, As::Itself),
-                    "{module}"
-                );
+                // (The library of 4.33.1 was compiled by a Lean that calls the axiom which stands for a `partial` definition a safe one, as here for what `decreasing_by` leaves for programs. That
+                // isn't what the kernel read, so the answer is a no, and whoever asks looks into the official files.)
+                let is_no_other = !file.is(c, said, As::Shown) && !file.is(c, said, As::Itself);
+                assert_eq!(is_no_other, is_for_programs(c), "{module}");
             }
         }
     }

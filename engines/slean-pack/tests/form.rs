@@ -76,10 +76,10 @@ fn a_library_s_file_says_what_its_modules_say() {
 fn a_file_is_the_proofs_own() {
     use slean_pack::form::layout::module::SHOWN;
     let modules = [
-        ("Init.LetFun", "Init.LetFun"),
+        ("Init.Data.Option.BasicAux", "Init.Data.Option.BasicAux"),
         ("Init.SizeOfLemmas", "Init.SizeOfLemmas"),
         ("Init.Data.Nat.Sqrt.Basic", "Init.Data.Nat.Sqrt.Basic"),
-        ("Init.LetFun", "A.Second"),
+        ("Init.Data.Option.BasicAux", "A.Second"),
     ];
     let mut files: Vec<_> = modules
         .map(|(m, called)| module_file(m, called, true))

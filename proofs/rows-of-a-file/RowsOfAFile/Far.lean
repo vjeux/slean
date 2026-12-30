@@ -220,17 +220,17 @@ theorem how_short_is (m : Nat) : how SHORT m = if m < 2 ^ 8 then 0 else if m < 2
   have h2 : (m / 65536 = 0) = (m < 65536) := by rw [Nat.div_eq_zero_iff]; simp
   have h3 : (m / 16777216 = 0) = (m < 16777216) := by rw [Nat.div_eq_zero_iff]; simp
   have h4 : (m / 4294967296 = 0) = (m < 4294967296) := by rw [Nat.div_eq_zero_iff]; simp
-  simp only [how, SHORT, List.findIdx_cons, List.findIdx_nil, Nat.shiftRight_eq_div_pow, Nat.reduceMul, Nat.reducePow, h1, h2, h3, h4, Bool.or_eq_true, decide_eq_true_eq, Nat.reduceEqDiff, false_or]
-  repeat (split; simp_all <;> try omega)
-  simp_all
+  simp only [how, SHORT, List.findIdx_cons, List.findIdx_nil, Nat.shiftRight_eq_div_pow, Nat.reduceMul, Nat.reducePow, h1, h2, h3, h4, Nat.reduceEqDiff]
+  simp only [cond_eq_ite, decide_eq_true_eq, decide_false, Bool.false_or]
+  by_cases a1 : m < 256 <;> by_cases a2 : m < 65536 <;> by_cases a3 : m < 16777216 <;> by_cases a4 : m < 4294967296 <;> simp [a1, a2, a3, a4] <;> omega
 
 theorem how_long_is (m : Nat) : how LONG m = if m < 2 ^ 8 then 0 else if m < 2 ^ 16 then 1 else if m < 2 ^ 32 then 2 else 3 := by
   have h1 : (m / 256 = 0) = (m < 256) := by rw [Nat.div_eq_zero_iff]; simp
   have h2 : (m / 65536 = 0) = (m < 65536) := by rw [Nat.div_eq_zero_iff]; simp
   have h4 : (m / 4294967296 = 0) = (m < 4294967296) := by rw [Nat.div_eq_zero_iff]; simp
-  simp only [how, LONG, List.findIdx_cons, Nat.shiftRight_eq_div_pow, Nat.reduceMul, Nat.reducePow, h1, h2, h4, Bool.or_eq_true, decide_eq_true_eq, Nat.reduceEqDiff, false_or, true_or, ↓reduceIte]
-  repeat (split; simp_all <;> try omega)
-  simp_all
+  simp only [how, LONG, List.findIdx_cons, Nat.shiftRight_eq_div_pow, Nat.reduceMul, Nat.reducePow, h1, h2, h4, Nat.reduceEqDiff]
+  simp only [cond_eq_ite, decide_eq_true_eq, decide_false, Bool.false_or]
+  by_cases a1 : m < 256 <;> by_cases a2 : m < 65536 <;> by_cases a4 : m < 4294967296 <;> simp [a1, a2, a4] <;> omega
 
 theorem how_short {m : Nat} (h : m < 2 ^ 32) : how SHORT m < 4 ∧ SHORT.getD (how SHORT m) 0 = how SHORT m + 1 ∧ m < 256 ^ (how SHORT m + 1) := by
   rw [how_short_is]

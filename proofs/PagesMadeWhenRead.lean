@@ -210,6 +210,10 @@ order, so somebody else can read one page of a range while another one is still 
 
 namespace PagesMadeWhenRead
 
+/-- Lean's library has these two under these names from v4.36 on. -/
+theorem ite_eq_left {α : Sort u} {c : Prop} [Decidable c] {a b : α} (h : c) : (if c then a else b) = a := if_pos h
+theorem ite_eq_right {α : Sort u} {c : Prop} [Decidable c] {a b : α} (h : ¬c) : (if c then a else b) = b := if_neg h
+
 /-- `f`, but `b` at `a`. -/
 def set [DecidableEq α] (f : α → β) (a : α) (b : β) : α → β := fun x => if x = a then b else f x
 @[simp] theorem set_same [DecidableEq α] (f : α → β) (a : α) (b : β) : set f a b a = b := by simp [set]

@@ -349,7 +349,7 @@ mod tests {
             )
             .unwrap()
         };
-        let mut all: Vec<_> = ["Init.LetFun", "Init.Data.Nat.Sqrt.Basic"]
+        let mut all: Vec<_> = ["Init.Data.Option.BasicAux", "Init.Data.Nat.Sqrt.Basic"]
             .map(module)
             .into();
         let packs: Vec<Pack> = all
