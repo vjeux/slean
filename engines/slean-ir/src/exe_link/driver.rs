@@ -377,14 +377,23 @@ impl<'a> Command<'a> {
 
     /// Whether the compiler makes more of a source than an object that everybody can read.
     pub fn writes_more(&self) -> bool {
-        self.has(writes_more)
+        self.has(writes_more) || self.has_a_debuggers_file()
+    }
+
+    /// Whether the compiler has the debugger's file made beside what it links, of the objects that it made itself: a Mac's does.
+    fn has_a_debuggers_file(&self) -> bool {
+        let links = self.links_a_program() || self.links_a_library();
+        cfg!(target_vendor = "apple")
+            && links
+            && self.has(|o| o.starts_with("-g"))
+            && !self.sources().is_empty()
     }
 
     /// Whether it makes its file and nothing else, reads no other by that file's name, and tells nobody of it, so that it may have
     /// another name meanwhile. An option that nobody has looked at says that it doesn't.
     pub fn is_of_one_file(&self) -> bool {
         let names_it = |(_, part): &(_, Part)| matches!(part, Part::Output(_));
-        self.has_only_known(&[]) && !self.parts.iter().any(names_it)
+        self.has_only_known(&[]) && !self.has_a_debuggers_file() && !self.parts.iter().any(names_it)
     }
 
     /// Whether the linker throws out what nothing in the program refers to, and nothing else has a say in what stays. An option that nobody
@@ -522,9 +531,7 @@ impl<'a> Command<'a> {
 }
 
 fn writes_more(option: &str) -> bool {
-    // (a Mac's driver has the debugger's file made of the objects that it has made itself)
-    let of_objects = cfg!(target_vendor = "apple") && option.starts_with("-g");
-    of_objects || WRITE_MORE.iter().any(|o| option.starts_with(o))
+    WRITE_MORE.iter().any(|o| option.starts_with(o))
 }
 
 /// How many of the arguments after the option `option` are its value.
@@ -816,6 +823,11 @@ mod tests {
             assert!(!one(&["-O2", "a.c", option]), "{option}");
         }
         assert!(!one(&["-shared", "-Xlinker", "-Map=x", "a.o"]));
+        // (what's for the debugger is in the object. A Mac's driver has a file made of the objects that it compiled itself for a link.)
+        assert!(one(&["-shared", "-g", "a.o"]) && one(&["-g", "a.o"]));
+        let is_alone = !cfg!(target_vendor = "apple");
+        assert_eq!(one(&["-shared", "-g", "a.c"]), is_alone);
+        assert_eq!(one(&["-g", "a.c", "b.o"]), is_alone);
     }
 
     /// spec 035 FR41: a response file's arguments stand in its place, those of one that it names too; one that isn't there
