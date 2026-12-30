@@ -15,7 +15,7 @@
 //! the programs the build waits for, and the build.
 
 use slean_base::imported::Says;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 #[cfg(target_os = "linux")]
 #[path = "runs_linux.rs"]
@@ -145,8 +145,10 @@ pub enum Before {
 /// The files a run may change without an effect: those it is there to write, and its temporary
 /// ones, which it makes again under other names.
 pub(crate) struct OwnFiles {
-    /// How their paths start.
-    starts: slean_base::sync::Mutex<Vec<Vec<u8>>>,
+    /// Their paths, as far as its options say them, without what follows the module's name.
+    outputs: slean_base::sync::Mutex<Vec<Vec<u8>>>,
+    /// The temporary files and directories that it has made.
+    temporary: slean_base::sync::Mutex<Vec<PathBuf>>,
     /// The temporary ones that slean's own code made and tells nobody of (`observe::for_nobody`), as long as they're there.
     nobodys: slean_base::sync::Mutex<std::collections::BTreeSet<Vec<u8>>>,
     /// Where a module's run notes that the module needs a process of its own ([`own_process_note`]).
@@ -156,33 +158,41 @@ pub(crate) struct OwnFiles {
 impl OwnFiles {
     pub(crate) const fn new() -> OwnFiles {
         OwnFiles {
-            starts: slean_base::sync::Mutex::new(Vec::new()),
+            outputs: slean_base::sync::Mutex::new(Vec::new()),
+            temporary: slean_base::sync::Mutex::new(Vec::new()),
             nobodys: slean_base::sync::Mutex::new(std::collections::BTreeSet::new()),
             note: slean_base::sync::OnceLock::new(),
         }
     }
 
-    fn starts(&self) -> slean_base::sync::MutexGuard<'_, Vec<Vec<u8>>> {
-        self.starts.lock().unwrap_or_else(|e| e.into_inner())
+    fn outputs(&self) -> slean_base::sync::MutexGuard<'_, Vec<Vec<u8>>> {
+        self.outputs.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn temporary(&self) -> slean_base::sync::MutexGuard<'_, Vec<PathBuf>> {
+        self.temporary.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     fn nobodys(&self) -> slean_base::sync::MutexGuard<'_, std::collections::BTreeSet<Vec<u8>>> {
         self.nobodys.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    fn add(&self, start: Vec<u8>) {
-        self.starts().push(start);
-    }
-
-    /// Whether `path` is one of them: one of the paths added, or under or beside one, as
-    /// `Foo.olean.private` is beside `Foo`.
-    fn has(&self, path: &[u8]) -> bool {
-        self.starts().iter().any(|p| {
-            path.strip_prefix(p.as_slice()).is_some_and(|rest| {
+    /// Whether `path` is one of them.
+    fn has(&self, path: &Path) -> bool {
+        // (`Foo.olean.private` is the module's, beside `Foo.olean`; what lies in a directory `Foo` is another one's)
+        let is_the_module_s = |its: &Vec<u8>| {
+            let path = path.as_os_str().as_encoded_bytes();
+            path.strip_prefix(its.as_slice()).is_some_and(|rest| {
                 let is_below = |c: &u8| std::path::is_separator(char::from(*c));
-                rest.first().is_none_or(|c| *c == b'.' || is_below(c))
+                rest.first().is_none_or(|c| *c == b'.') && !rest.iter().any(is_below)
             })
-        })
+        };
+        // (one with all that's below it; what `..` leads to is anybody's)
+        let is_temporary = |its: &PathBuf| {
+            path.strip_prefix(its)
+                .is_ok_and(|rest| !rest.components().any(|part| part == Component::ParentDir))
+        };
+        self.outputs().iter().any(is_the_module_s) || self.temporary().iter().any(is_temporary)
     }
 }
 
@@ -213,7 +223,10 @@ pub fn writes_outputs_of(args: &[String]) {
     for (option, value) in args.iter().zip(args.iter().skip(1)) {
         if matches!(option.as_str(), "-o" | "-i" | "-c" | "-b") {
             let path = directory.join(value).with_extension("");
-            own_files(|own| own.add(path.into_os_string().into_encoded_bytes()));
+            own_files(|own| {
+                own.outputs()
+                    .push(path.into_os_string().into_encoded_bytes())
+            });
         }
     }
     if let Some(note) = own_process_note(args) {
@@ -287,13 +300,17 @@ pub fn ended_well_alone(args: &[String]) {
 
 /// The run made the temporary file or directory `path`. It isn't an effect, but it is there: a run that
 /// starts over elsewhere (FR48) would leave it behind.
-pub(crate) fn made_temporary(path: &[u8]) {
+pub(crate) fn made_temporary(path: &Path) {
     if let Some(s) = crate::stop::session_here() {
         s.stays();
     }
-    own_files(|own| own.add(path.to_vec()));
+    own_files(|own| own.temporary().push(path.to_path_buf()));
     if crate::observe::is_for_nobody() {
-        own_files(|own| _ = own.nobodys().insert(path.to_vec()));
+        own_files(|own| {
+            _ = own
+                .nobodys()
+                .insert(path.as_os_str().as_encoded_bytes().to_vec())
+        });
     }
 }
 
@@ -304,9 +321,9 @@ pub(crate) fn is_nobodys(path: &[u8]) -> bool {
 
 /// spec 044 FR41: the calling thread is about to change the file or directory `path`: an [`effect`],
 /// unless it is one of the run's own.
-pub(crate) fn effect_on(path: &std::path::Path) {
+pub(crate) fn effect_on(path: &Path) {
     own_files(|own| _ = own.nobodys().remove(path.as_os_str().as_encoded_bytes()));
-    if !own_files(|own| own.has(path.as_os_str().as_encoded_bytes())) {
+    if !own_files(|own| own.has(path)) {
         effect()
     }
 }

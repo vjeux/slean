@@ -12,16 +12,18 @@ mod in_a_child;
 use in_a_child::{case, child, on, start, write_to};
 use slean_rt_core::frame::Owned;
 use slean_rt_core::io::{
-    lean_io_create_tempdir, lean_io_create_tempfile, lean_io_prim_handle_mk, lean_io_remove_dir,
-    lean_io_remove_file,
+    lean_io_create_tempdir, lean_io_create_tempfile, lean_io_hard_link, lean_io_prim_handle_mk,
+    lean_io_remove_dir, lean_io_remove_file,
 };
 use slean_rt_core::runs;
 use slean_rt_core::uv::system::lean_uv_os_unsetenv;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// spec 044 FR41: writing, making and deleting a file, starting a program and opening a socket are
 /// effects; reading is none, nor what the run is there to write, nor its temporary files. A process
-/// started for a run notes its effects for the build that started it.
+/// started for a run notes its effects for the build that started it. (Red first: another module's file
+/// below a directory with this one's name; what's reached by `..` out of a temporary directory; and
+/// another name in there for a file that was there before.)
 #[test]
 fn a_run_s_effects_are_noted_before_they_happen() {
     let test = "a_run_s_effects_are_noted_before_they_happen";
@@ -42,6 +44,9 @@ fn a_run_s_effects_are_noted_before_they_happen() {
         ("write", true),
         ("remove", true),
         ("beside", true),
+        ("below", true),
+        ("out-of-a-temporary-directory", true),
+        ("another-name", true),
         ("process", true),
         ("socket", true),
         ("write-in-another-environment", true),
@@ -92,6 +97,23 @@ impl Noted {
     }
 }
 
+/// A directory that `IO.FS.createTempDir` makes.
+fn temporary_directory() -> PathBuf {
+    // SAFETY: an owned result of a function without arguments.
+    let made = unsafe { Owned::from_raw(lean_io_create_tempdir()) };
+    let made = made.borrow().field(0).str_bytes().unwrap().to_vec();
+    String::from_utf8(made).unwrap().into()
+}
+
+/// `IO.FS.hardLink`.
+fn another_name(file: &[u8], name: &[u8]) {
+    // SAFETY (both): borrowed strings.
+    on(file, |file| {
+        let its = on(name, |name| unsafe { lean_io_hard_link(file, name) });
+        its.into_raw()
+    });
+}
+
 fn effects_of(how: &str, dir: &Path) {
     let bytes = |p: &Path| p.to_str().unwrap().as_bytes().to_vec();
     // SAFETY (each): a borrowed string.
@@ -120,25 +142,39 @@ fn effects_of(how: &str, dir: &Path) {
             remove(&bytes(&ilean));
         }
         "temporary" => {
-            // SAFETY: owned results of functions without arguments.
-            let (file, inside) = unsafe {
-                (
-                    Owned::from_raw(lean_io_create_tempfile()),
-                    Owned::from_raw(lean_io_create_tempdir()),
-                )
-            };
-            remove(file.borrow().field(0).field(1).str_bytes().unwrap());
-            let made = inside.borrow().field(0).str_bytes().unwrap().to_vec();
-            let inside = [
-                made.as_slice(),
-                std::path::MAIN_SEPARATOR_STR.as_bytes(),
-                b"x",
-            ]
-            .concat();
-            write_to(Path::new(std::str::from_utf8(&inside).unwrap()));
-            remove(&inside);
+            // SAFETY: an owned result of a function without arguments.
+            let file = unsafe { Owned::from_raw(lean_io_create_tempfile()) };
+            let file = file
+                .borrow()
+                .field(0)
+                .field(1)
+                .str_bytes()
+                .unwrap()
+                .to_vec();
+            let made = temporary_directory();
+            let inside = made.join("x");
+            write_to(&inside);
+            remove(&bytes(&inside));
+            another_name(&file, &bytes(&made.join("y")));
+            remove(&bytes(&made.join("y")));
+            remove(&file);
             // SAFETY: a borrowed string.
-            on(&made, |p| unsafe { lean_io_remove_dir(p) });
+            on(&bytes(&made), |p| unsafe { lean_io_remove_dir(p) });
+        }
+        // (it lies beside the directory that the run has made for itself)
+        "out-of-a-temporary-directory" => {
+            let made = temporary_directory();
+            let name = format!("slean-effects-x-{}", std::process::id());
+            write_to(&made.join("..").join(&name));
+            std::fs::remove_file(made.parent().unwrap().join(name)).unwrap();
+            std::fs::remove_dir(made).unwrap();
+        }
+        // (whoever writes there writes into the file that has the other name)
+        "another-name" => {
+            let made = temporary_directory();
+            std::fs::write(dir.join("x"), "x").unwrap();
+            another_name(&bytes(&dir.join("x")), &bytes(&made.join("x")));
+            std::fs::remove_dir_all(made).unwrap();
         }
         "write" => write_to(&dir.join("x")),
         // (what `Std.Internal.UV.System.osUnsetenv` does: a run's own code can take away how the build has told it where it's to say so)
@@ -162,6 +198,11 @@ fn effects_of(how: &str, dir: &Path) {
         }
         // (`Foo` is the module's, `Foob` is not)
         "beside" => write_to(&dir.join("Pk/Foob.olean")),
+        // (nor `Foo.Bar`)
+        "below" => {
+            std::fs::create_dir(dir.join("Pk/Foo")).unwrap();
+            write_to(&dir.join("Pk/Foo/Bar.olean"));
+        }
         "process" => {
             let text = |s: &str| Owned::string(s.as_bytes());
             let empty = || Owned::array(vec![]);

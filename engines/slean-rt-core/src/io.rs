@@ -2429,6 +2429,8 @@ pub fn lean_io_hard_link(orig: Borrowed<'_>, link: Borrowed<'_>) -> Owned {
         (Ok(o), Ok(l)) => (o, l),
         (Err(e), _) | (_, Err(e)) => return e,
     };
+    // (what's written by the new name is in the file that had one before)
+    crate::runs::effect_on(o.as_ref());
     crate::runs::effect_on(l.as_ref());
     #[cfg(not(target_vendor = "apple"))]
     let r = std::fs::hard_link(o.as_ref(), l.as_ref());
@@ -2533,7 +2535,7 @@ pub fn lean_io_create_tempfile() -> Owned {
         };
         match handle_of(file, c"r+", 0) {
             Ok(h) => {
-                crate::runs::made_temporary(&path[..path.len() - 1]);
+                crate::runs::made_temporary((*os_str(&path[..path.len() - 1])).as_ref());
                 let name = Owned::string(&path[..path.len() - 1]);
                 Owned::io_ok(Owned::ctor(0, vec![h, name], &[]))
             }
@@ -2551,7 +2553,7 @@ pub fn lean_io_create_tempfile() -> Owned {
                 .open(&path)
             {
                 Ok(f) => {
-                    crate::runs::made_temporary(path.as_os_str().as_encoded_bytes());
+                    crate::runs::made_temporary(&path);
                     return match handle_of(f, c"r+b", O_BINARY) {
                         Ok(h) => {
                             let name = Owned::string(path.to_string_lossy().as_bytes());
@@ -2586,7 +2588,7 @@ pub fn lean_io_create_tempdir() -> Owned {
         };
         match crate::os::make_temp_dir(&mut path) {
             Ok(()) => {
-                crate::runs::made_temporary(&path[..path.len() - 1]);
+                crate::runs::made_temporary((*os_str(&path[..path.len() - 1])).as_ref());
                 Owned::io_ok(Owned::string(&path[..path.len() - 1]))
             }
             Err(e) => Owned::io_uv_error(-e, None),
@@ -2598,7 +2600,7 @@ pub fn lean_io_create_tempdir() -> Owned {
             let path = win_temp_candidate();
             match std::fs::create_dir(&path) {
                 Ok(()) => {
-                    crate::runs::made_temporary(path.as_os_str().as_encoded_bytes());
+                    crate::runs::made_temporary(&path);
                     return Owned::io_ok(Owned::string(path.to_string_lossy().as_bytes()));
                 }
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
