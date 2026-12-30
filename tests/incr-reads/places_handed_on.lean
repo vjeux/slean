@@ -32,7 +32,8 @@ ask lastLineOf abc
 def editorsLineOf (w : Syntax) : CommandElabM String := do
   let some at_ := w.getPos? | return ""
   return s!"{((← getFileMap).utf8PosToLspPos at_).line}"
--- reads: no byte
+-- (slean has `utf8PosToLspPos` from Lean 4.36 on: before, Lean's own code goes through the file's text here)
+-- reads: a byte
 ask editorsLineOf abc
 
 def editorsRangeOf (w : Syntax) : CommandElabM String := do
@@ -61,7 +62,8 @@ ask rangesLine abc
 def declares (w : Syntax) : CommandElabM String := do
   addDeclarationRangesFromSyntax `ask w
   return ""
--- reads: no place
+-- (before Lean 4.36 `addDeclarationRanges` doesn't ask if the name has a range by now, so it can put this one in the place of another)
+-- reads: a place
 ask declares abc
 
 /-! The same by code that's compiled just in time, since it runs so often. -/
