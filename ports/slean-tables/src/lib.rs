@@ -925,16 +925,20 @@ impl Store {
             let at = entries.as_obj().addr();
             let mut reading = self.facts.reading.lock().unwrap_or_else(|e| e.into_inner());
             let there = known(at, &by_array());
-            *m = Some(there.unwrap_or_else(|| {
-                let read = self.facts.read(&mut reading, kind, entries);
-                let mut by_array = self
-                    .facts
-                    .by_array
-                    .write()
-                    .unwrap_or_else(|e| e.into_inner());
-                by_array.insert(at, read);
-                read
-            }));
+            // (in the process's own memory: the file that reads a module's entries first isn't the last one to ask)
+            let reads = || {
+                slean_base::mem::for_the_process(|| {
+                    let read = self.facts.read(&mut reading, kind, entries);
+                    let mut by_array = self
+                        .facts
+                        .by_array
+                        .write()
+                        .unwrap_or_else(|e| e.into_inner());
+                    by_array.insert(at, read);
+                    read
+                })
+            };
+            *m = Some(there.unwrap_or_else(reads));
         }
         let mods: Vec<u32> = mods.into_iter().flatten().collect::<Option<_>>()?;
         // (two modules of one pack can have one array, where they say the same: here it's one module, that would stand at one place)

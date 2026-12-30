@@ -123,11 +123,11 @@ impl<A: Copy + 'static, T: Value> LeanLazyWith<A, T> {
 }
 
 /// A constant's value: built by `init` under a heartbeat save/restore and marked persistent
-/// (see [`LeanLazy`]).
+/// (see [`LeanLazy`]), in the process's own memory: the first file that asks for it isn't the last.
 pub fn constant<T: Value>(init: impl FnOnce() -> T) -> Persistent<T> {
     // (the heartbeats that `init` takes aren't the caller's)
     let hb = slean_rt::alloc::get_num_heartbeats();
-    let v = init();
+    let v = slean_base::mem::for_the_process(init);
     // Other threads may hold `v`, or part of it: `init` can return a value something else keeps
     // (a name out of `names::name`'s cache, which a term given to a task holds too).
     v.as_obj().mark_persistent();

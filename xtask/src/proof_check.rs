@@ -25,7 +25,6 @@ const ALLOWED_AXIOMS: &[&str] = &["propext", "Classical.choice", "Quot.sound"];
 /// spec 003 FR35: the proofs that have no table of the code they're tied to yet. This list may only get shorter: a new proof has its table.
 const UNTIED: &[&str] = &[
     "AbiFrameProtocol.lean",
-    "AllocPackedProtocol.lean",
     "CompactedRegion.lean",
     "DeclIncrCutoff.lean",
     "IrClosureAbi.lean",

@@ -20,7 +20,7 @@ anybody sees it: nobody counts who has it, and it's never freed.
 | `step` | `engines/slean-base/src/grows.rs` `Grows::find_or_add` | `889644e3` |
 | `asks`, `make` | `ports/slean-lean/src/parser/safe/extension.rs` `category_antiquot_fn` | `74b15e71` |
 | `make` | `ports/slean-lean/src/parser/safe/extension.rs` `mk_category_antiquot_parser` | `b555cefa` |
-| that what's in the list is never written again | `engines/lean-obj/src/statics.rs` `constant` | `041bb1c5` |
+| that what's in the list is never written again | `engines/lean-obj/src/statics.rs` `constant` | `3d6c8831` |
 -/
 
 namespace ListThatGrows

@@ -3166,13 +3166,13 @@ pub(crate) fn extension_index(ext: &PersistentEnvExtension<Obj, Obj, Obj>) -> Op
 pub fn name_number(n: &Name) -> u64 {
     type Numbered = slean_base::hash::table::FxHashMap<slean_base::names::Name, u64>;
     static NUMBERED: crate::sync::RwLock<Option<Numbered>> = crate::sync::RwLock::new(None);
-    let name = lean_types::names::kept(n);
+    let name = slean_base::mem::for_the_process(|| lean_types::names::kept(n));
     let find = |numbered: &Option<Numbered>| numbered.as_ref()?.get(&name).copied();
     if let Some(k) = find(&NUMBERED.read().unwrap_or_else(|e| e.into_inner())) {
         return k;
     }
     let mut numbered = NUMBERED.write().unwrap_or_else(|e| e.into_inner());
-    let numbered = numbered.get_or_insert_default();
+    let numbered = slean_base::mem::with_room(numbered.get_or_insert_default());
     let next = numbered.len() as u64 + 1;
     *numbered.entry(name).or_insert(next)
 }

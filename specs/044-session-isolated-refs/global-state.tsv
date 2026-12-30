@@ -2741,6 +2741,7 @@ slean-base	desks	LEFT_BY_TASKS	once	immutable	whom the desks ask how many thread
 slean-base	stack	LEANS	atomic	process	the stack that Lean gives its threads (spec 010 FR116): the program's own number, as `LEAN_STACK_SIZE_KB` and `--tstack` say it to a process of one `lean`
 slean-os	lend	LENDS_AT	thread-local	thread	where on this thread's stack the innermost function is that lends to others (spec 010 FR116, spec 044 FR10): a number, no Lean object
 slean-base	mem	INTERPRETER_CHECK	once	immutable	the function that asks how much memory the process holds, registered with a limit (`lean -M`), which a process of sessions declines: the same whatever ran before
+slean-base	mem	RUNTIMES	once	immutable	how a thread says that what it makes stays as long as the process (spec 010 FR120), registered once at start-up
 slean-base	replace::beside	OURS	once	process	a number that the system drew for this process's temporary files, which only needs to be its own
 slean-base	replace::beside	WRITES	atomic	process	a counter naming each write's temporary file, which only needs to be unique
 slean-base	symbol	PLAIN	static	immutable	constant data, no interior mutability

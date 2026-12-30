@@ -85,6 +85,8 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 /// become the global ones.
 pub fn enable() {
     crate::stop::prepare();
+    // (spec 010 FR120: one module after another, and some of what each makes stays)
+    slean_base::mem::for_the_process_by(crate::alloc::for_the_process);
     ENABLED.store(true, Ordering::Relaxed);
     CARRY.store(true, Ordering::Relaxed);
     TRACKING.store(true, Ordering::Relaxed);
@@ -141,7 +143,8 @@ pub fn run_pristine_tracking<R>(f: impl FnOnce() -> R) -> R {
     TRACKING_THREADS.fetch_add(1, Ordering::Acquire);
     let prev = THREAD_TRACKING.with(|t| t.replace(true));
     let _guard = Guard(prev);
-    f()
+    // (what's made here is the process's)
+    slean_base::mem::for_the_process(f)
 }
 
 /// Runs `f` with no session bound to the calling thread.
@@ -953,6 +956,8 @@ pub(crate) struct Bound(
     Option<slean_base::stack::Before>,
     // (what the thread was in, for the desks: spec 010 FR116)
     Option<desks::In>,
+    // (whether what it made was for the process: spec 010 FR120)
+    bool,
 );
 
 impl Bound {
@@ -963,13 +968,18 @@ impl Bound {
 
     fn with(s: Option<Arc<Session>>, run: desks::In) -> Bound {
         let its = s.as_ref().map(|s| (s.id, s.stack.load(Ordering::Relaxed)));
+        // (the process's own command lasts as long as the process, and any other session's run doesn't)
+        let stays = s
+            .as_ref()
+            .is_some_and(|s| s.pass_through_exit.load(Ordering::Relaxed));
+        let was_for_all = crate::alloc::for_the_process(Some(stays));
         let (old, was_in) = rebind(s, run);
         let before = match its {
             // (what goes on for the same session has what is left of its own, and what no session's is, of whatever is there)
             Some((id, size)) if old.as_ref().is_none_or(|old| old.id != id) => begin_on(size),
             _ => None,
         };
-        Bound(old, before, Some(was_in))
+        Bound(old, before, Some(was_in), was_for_all)
     }
 }
 
@@ -1016,6 +1026,7 @@ impl Drop for Bound {
         }
         let was_in = self.2.take().expect("there until this");
         drop(rebind(self.0.take(), was_in));
+        crate::alloc::for_the_process(Some(self.3));
     }
 }
 
@@ -1482,6 +1493,8 @@ fn switch_thread_to(s: Option<&Arc<Session>>) {
         // spec 044 FR7, FR9: what Lean code sets of its thread, and the heartbeats it counted there
         crate::io::forget_streams();
         crate::alloc::set_heartbeats(0);
+        // (a value's memory stays as long as somebody can ask whether it's there)
+        LOCALS.with(|l| l.borrow_mut().clear());
         for f in SWITCH_HOOKS.get().into_iter().flatten() {
             f();
         }
@@ -1641,7 +1654,7 @@ impl<T: Default + Send + Sync + 'static> SessionLocal<T> {
             let mut l = l.borrow_mut();
             match l.iter_mut().find(|e| e.0 == key) {
                 Some(e) => *e = (key, sid, Arc::downgrade(&v)),
-                None => l.push((key, sid, Arc::downgrade(&v))),
+                None => slean_base::mem::with_room(&mut *l).push((key, sid, Arc::downgrade(&v))),
             }
         });
         Some(v)

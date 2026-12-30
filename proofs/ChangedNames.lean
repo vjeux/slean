@@ -407,7 +407,7 @@ Who gets at what an environment has of its imports, each with its question, and 
 | the same: the directory that has the module's package | `ports/slean-lean/src/data/util/path.rs` `root_on` | `ce3da7f5` |
 | `outside`, where a program asks for that: `fs_view::now` says so | `ports/slean-lean/src/data/util/path.rs` `find_root` | `318e47c4` |
 | the same: a pack, opened where the walk comes to it | `ports/slean-lean/src/env/import_walk.rs` `Walk::in_pack` | `f80984aa` |
-| the same: ahead of the walk | `ports/slean-lean/src/env/import_walk.rs` `read_ahead` | `f8339cbe` |
+| the same: ahead of the walk | `ports/slean-lean/src/env/import_walk.rs` `read_ahead` | `b980d734` |
 | the same: for its parts, or for an entry of the import's that has waited until somebody reads it | `ports/slean-lean/src/env/pack_read.rs` `PackMat::open` | `b429103a` |
 | the same: of a module's own pack | `ports/slean-lean/src/env/pack_read.rs` `read_parts_of` | `a6192b8d` |
 | no question of a module's: `lean --slean-version` | `ports/slean-lean/src/env/pack_read.rs` `when_terms_are_made` | `a7779b57` |

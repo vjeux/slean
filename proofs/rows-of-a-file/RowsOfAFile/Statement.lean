@@ -271,7 +271,7 @@ modules of Lean's library, as files of their own and as a library. And the model
 | `held_is` | `engines/slean-pack/src/form/read.rs` `Own::has` | `f30d80cb` |
 | `held_is`, or of the file at the path | `engines/slean-pack/src/form/read.rs` `Own::read_of_the_file` | `4877860e` |
 | `held_is`: the same of a module's own file, or of what was read of it before it was closed | `engines/slean-pack/src/form/read.rs` `Own::read_whole_at` | `f0b793cf` |
-| `held_is`: what's read of it then | `engines/slean-pack/src/form/read.rs` `Own::hold` | `da0f00df` |
+| `held_is`: what's read of it then | `engines/slean-pack/src/form/read.rs` `Own::hold` | `2777679b` |
 | the same: from the first piece on, as far as an import and the terms need | `engines/slean-pack/src/form/read.rs` `Form::hold` | `ec547b10` |
 | `openFile`: no piece is read yet | `engines/slean-pack/src/form/read.rs` `Form::of` | `b08bad83` |
 | the same, once more | `engines/slean-pack/src/form/read.rs` `Form::again` | `1858844a` |
@@ -542,7 +542,7 @@ modules of Lean's library, as files of their own and as a library. And the model
 | `ConstIs` | `ports/slean-lean/src/env/pack_read.rs` `Builder::constant` | `cb5a3789` |
 | `PartIs`: the constants, their names and the extra names | `ports/slean-lean/src/env/pack_read.rs` `Builder::arrays` | `20ea4803` |
 | the same, of what an import leaves for later; and an extension's entries | `ports/slean-lean/src/env/pack_read.rs` `Builder::elements` | `7751c40d` |
-| `PartIs`: the entries, each extension's list with its name | `ports/slean-lean/src/env/pack_read.rs` `Builder::entries` | `2846463b` |
+| `PartIs`: the entries, each extension's list with its name | `ports/slean-lean/src/env/pack_read.rs` `Builder::entries` | `85ac8345` |
 | `PartIs`: the `ModuleData` | `ports/slean-lean/src/env/pack_read.rs` `PackMat::parts_of_range` | `96ca58ca` |
 | `infoObj`, `valObj`, `hintsObj`, `ruleObj`, for an import | `ports/slean-leanobj/src/decl.rs` `constant_obj` | `5436353b` |
 | `natObj` | `engines/lean-obj/src/num.rs` `Nat::imported` | `188f8568` |

@@ -1485,7 +1485,7 @@ fn lookup_direct_term_elab(closure_addr: usize) -> Option<DirectElab> {
         let mut guard = cell.borrow_mut();
         if guard.0 != ver {
             let map = DIRECT_TERM_ELABS.read().unwrap_or_else(|e| e.into_inner());
-            guard.1 = map.clone();
+            guard.1 = slean_base::mem::for_the_process(|| map.clone());
             guard.0 = ver;
         }
         guard.1.get(&closure_addr).copied()

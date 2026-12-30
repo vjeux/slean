@@ -1,6 +1,7 @@
 //! A table of the process's that many threads look into and add to at the same moment.
 
 use crate::hash::table::{FxBuildHasher, FxHashMap};
+use crate::mem::with_room;
 use crate::sync::{RwLock, RwLockReadGuard, RwLockWriteGuard};
 use std::borrow::Borrow;
 use std::cell::Cell;
@@ -15,7 +16,7 @@ use std::hash::{BuildHasher, Hash};
 pub struct Shares<K, V>([Share<K, V>; MANY]);
 
 /// (On a cache line of its own, else whoever takes one lock takes the next one's away from who has it. None until something is in it: the program's
-/// file has nothing of it, and a table that's never used takes no memory.)
+/// file has nothing of it, and a table that's never used takes no memory. It grows in the process's own memory: whoever puts the next one in is some file's thread.)
 #[repr(align(128))]
 struct Share<K, V>(RwLock<Option<FxHashMap<K, V>>>);
 
@@ -75,13 +76,13 @@ impl<K: Eq + Hash, V> Shares<K, V> {
     /// `f` at the place of `key`, which nobody else sees or changes meanwhile. (As with [`Shares::look`].)
     pub fn change<R>(&self, key: K, f: impl FnOnce(Entry<'_, K, V>) -> R) -> R {
         let mut its = self.0[Self::at(&key)].write();
-        f(its.get_or_insert_default().entry(key))
+        f(with_room(its.get_or_insert_default()).entry(key))
     }
 
     /// It has `v` for `key` from now on. What it had before.
     pub fn insert(&self, key: K, v: V) -> Option<V> {
         let mut its = self.0[Self::at(&key)].write();
-        its.get_or_insert_default().insert(key, v)
+        with_room(its.get_or_insert_default()).insert(key, v)
     }
 
     /// It has nothing for `key` from now on. What it had before.
@@ -106,9 +107,9 @@ impl<K: Eq + Hash, V> Shares<K, V> {
             let mut gone = vec![];
             let mut its = self.0[at].write();
             let there = its.get_or_insert_default();
-            gone.extend(there.insert(k, v));
+            gone.extend(with_room(there).insert(k, v));
             while let Some((_, k, v)) = these.next_if(|(next, ..)| *next == at) {
-                gone.extend(there.insert(k, v));
+                gone.extend(with_room(there).insert(k, v));
             }
             drop(its);
         }
@@ -132,7 +133,9 @@ pub struct Known<V>(Box<[Cell<Option<(usize, V)>>]>);
 
 impl<V: Copy> Default for Known<V> {
     fn default() -> Known<V> {
-        Known((0..KNOWN).map(|_| Cell::new(None)).collect())
+        Known(crate::mem::for_the_process(|| {
+            (0..KNOWN).map(|_| Cell::new(None)).collect()
+        }))
     }
 }
 

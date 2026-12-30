@@ -35,17 +35,17 @@ What it takes from the code:
 
 | here | in the code | as read |
 |---|---|---|
-| `imported`: which of the two a file does; that nothing else is done | `ports/slean-tables/src/parsers.rs` `once` | `a2120a75` |
+| `imported`: which of the two a file does; that nothing else is done | `ports/slean-tables/src/parsers.rs` `once` | `346771b4` |
 | `take` | `ports/slean-tables/src/parsers.rs` `Place::take` | `85a85ce5` |
 | `keep` | `ports/slean-tables/src/parsers.rs` `Place::keep` | `a23681d8` |
 | `Own` | `ports/slean-tables/src/parsers.rs` `Import::has` | `5617da04` |
 | `names` | `ports/slean-tables/src/parsers.rs` `names_in` | `940d20e7` |
 | `compile` | `ports/slean-lean/src/parser/safe/extension.rs` `compile_parser_descr` | `28b46868` |
 | what a file has, and that `compile` makes both | `ports/slean-lean/src/parser/safe/extension.rs` `parser_of_constant` | `66e87c0f` |
-| `there`: who comes to a constant's place; the numbers of a `Table` | `ports/slean-ir-capi/src/lib.rs` `place_of_its_parser` | `6b27b79a` |
-| the same: that what's found there is what was worked out, or nothing | `ports/slean-ir-capi/src/lib.rs` `ParserOf::known` | `005ee362` |
+| `there`: who comes to a constant's place; the numbers of a `Table` | `ports/slean-ir-capi/src/lib.rs` `place_of_its_parser` | `6aed1148` |
+| the same: that what's found there is what was worked out, or nothing | `ports/slean-ir-capi/src/lib.rs` `ParserOf::known` | `25cbab02` |
 | the same: what a file has of a module | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::codes_in` | `3726e16d` |
-| the same: that this is one for all files which have the same | `ports/slean-ir-capi/src/lib.rs` `codes_of` | `8cf57586` |
+| the same: that this is one for all files which have the same | `ports/slean-ir-capi/src/lib.rs` `codes_of` | `314a48a3` |
 | `ValueByModule.walk` | `engines/slean-ir/src/fixed.rs` `others_named` | `6e73b649` |
 | `own`: what Lean registers itself, as it was before any file ran | `ports/slean-lean/src/env/parallel_import.rs` `keep_pristine` | `29efb1f8` |
 | that nothing else is done | `engines/slean-base/src/step.rs` `spoiled` | `f2c62c45` |

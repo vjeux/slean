@@ -376,7 +376,7 @@ fn met_worlds() -> slean_base::sync::MutexGuard<'static, MetWorlds> {
 /// [spec 044 FR21]: ../../../specs/044-session-isolated-refs/spec.md
 pub fn has_all_of(here: World, then: World) -> bool {
     let mut met = met_worlds();
-    let all = met.has_all_of(here, then);
+    let all = slean_base::mem::for_the_process(|| met.has_all_of(here, then));
     if met.known.len() > KNOWN_MAX {
         met.known = FxMap::default();
     }
@@ -465,7 +465,10 @@ pub fn worlds(modules: &[SeenModule]) -> Vec<World> {
                 path.push(j);
                 continue;
             }
-            let w = if shared { met.of(&key) } else { met.fresh(&[]) };
+            let w = slean_base::mem::for_the_process(|| match shared {
+                true => met.of(&key),
+                false => met.fresh(&[]),
+            });
             given[k] = Some((w, shared));
             on_path[k] = false;
             path.pop();
@@ -1017,8 +1020,13 @@ impl Interner {
         if let Some(id) = known() {
             return id;
         }
+        slean_base::mem::for_the_process(|| self.add(n.for_the_process(), hash, &mut len))
+    }
+
+    /// [`Interner::intern`] of a name that isn't there yet.
+    fn add(&self, n: Name, hash: u64, len: &mut FnId) -> FnId {
         let id = *len;
-        self.names.slot(id).get_or_init(|| n.clone());
+        self.names.slot(id).get_or_init(|| n);
         *len += 1;
         // Another thread finds the name once an entry says so. One that still looks into the table before a new one doesn't, and
         // comes here.
@@ -1508,7 +1516,13 @@ impl Code {
         if self.is_extern {
             return Ok(None);
         }
-        let read = || self.source.as_ref().expect("a body or its source")();
+        let read = || {
+            let read = self.source.as_ref().expect("a body or its source");
+            match self.is_the_files() {
+                true => read(),
+                false => slean_base::mem::for_the_process(read),
+            }
+        };
         match self.body.get_or_init(read) {
             Ok(body) => Ok(Some(body)),
             // (what's wrong with a function of the file that's being elaborated is no file's: it was made here)

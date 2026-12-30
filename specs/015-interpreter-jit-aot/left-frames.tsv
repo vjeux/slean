@@ -12,7 +12,7 @@ lean-types	derive_via	INSTS	thread-local	noted	put back
 regalloc2	shown	Before	drop	apart	around slean's own work: making objects, compiling, checking, starting up
 regalloc2	crate	SEES	thread-local	apart	around slean's own work: making objects, compiling, checking, starting up
 slean-base	concurrency	Permits	drop	apart	slean's threads run what it lends them to, none of it a user's
-slean-base	desks	AtTheEnd	drop	refused	around a piece of work or a wait: a thread at a piece counts as holding something (`work` in desks.rs), so an evaluation that began before it isn't left from there; a wait says itself what is to be done (`scoped::if_left`), the third use is around a whole run (`occupies`), and the fourth where a thread of the desks lets go of something, with no evaluation below that on its stack (`is_away_for`)
+slean-base	desks	AtTheEnd	drop	refused	around a piece of work or a wait: a thread at a piece counts as holding something (`work` in desks.rs), so an evaluation that began before it isn't left from there; a wait says itself what is to be done (`scoped::if_left`), the third use is around a whole run (`occupies`), and the fourth where a thread of the desks lets go of something, with no evaluation below that on its stack (`is_away_for`); and in `mem::for_the_process` it puts back which of its two heaps the thread is at, which is noted (`mem::note`)
 slean-base	desks	IsAhead	drop	refused	around a piece of work, which counts as holding something
 slean-base	desks	IsComing	drop	refused	gone before the piece of work begins, which counts as holding something
 slean-base	desks	Lies	drop	refused	around a piece of work, which counts as holding something

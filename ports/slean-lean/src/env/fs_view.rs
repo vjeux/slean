@@ -265,7 +265,7 @@ static DIRS: Facts<Arc<Dir>> = Facts::new();
 
 /// The directory `d` as import `e` sees it: listed once an import.
 fn dir(d: &Path, e: u64) -> Arc<Dir> {
-    listed(d, e, false)
+    slean_base::mem::for_the_process(|| listed(d, e, false))
 }
 
 /// [`dir`], and `again` where that was before a file was seen that the import has taken ([`is_too_early`]). (One look at it says mostly that it's as it was.)
@@ -342,7 +342,7 @@ fn has(d: &Path, e: u64, ask: impl Fn(&Dir) -> bool) -> bool {
     let mut its = dir(d, e);
     let mut is_there = ask(&its);
     if !is_there && its.is_believed() && is_too_early(its.checked_at, its.number) {
-        its = listed(d, e, true);
+        its = slean_base::mem::for_the_process(|| listed(d, e, true));
         is_there = ask(&its);
     }
     if !is_there {
@@ -426,7 +426,7 @@ fn asked<T: Clone + PartialEq>(
     let same = last.filter(|(.., was)| *was == v);
     let number = same.map_or_else(saw_a_file, |(_, number, _)| number);
     takes(number);
-    facts.put(path, (at, number, v.clone()));
+    slean_base::mem::for_the_process(|| facts.put(path, (at, number, v.clone())));
     Some(v)
 }
 
@@ -458,7 +458,7 @@ pub fn pack(path: &Path) -> Result<Arc<Pack>, Arc<slean_pack::install::Error>> {
     let still = known.as_ref().filter(|(_, pack)| pack.is_still_at(path));
     let pack = match still {
         Some((_, pack)) => pack.clone(),
-        None => slean_pack::install::open(path)?,
+        None => slean_base::mem::for_the_process(|| slean_pack::install::open(path))?,
     };
     let same = known.filter(|(_, had)| Arc::ptr_eq(had, &pack));
     let number = same.map_or_else(saw_a_file, |((_, number), _)| number);

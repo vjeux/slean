@@ -9,6 +9,7 @@ use crate::own_names::{self, MODULES};
 use crate::raw::{Error, Key, Pack};
 use crate::terms::TermTables;
 use slean_base::hash::table::FxHashSet;
+use slean_base::mem::for_the_process;
 use slean_base::names::Name;
 use slean_base::shares::Shares;
 use slean_base::sync::Mutex;
@@ -458,10 +459,13 @@ impl Together {
             return Ok(Vec::new());
         };
         let file = &self.files[package as usize];
-        let its = ALL.change(file.pack.key(), |its| its.or_default().clone());
+        // (what's found stays as long as the process)
+        let its = ALL.change(file.pack.key(), |its| {
+            for_the_process(|| its.or_default().clone())
+        });
         let mut its = its.lock().unwrap_or_else(|e| e.into_inner());
         if its.len() <= last {
-            its.resize(last + 1, None);
+            for_the_process(|| its.resize(last + 1, None));
         }
         let new = self
             .own
@@ -479,7 +483,7 @@ impl Together {
                     .hashes_with(half, &mut all)
                     .map_err(|e| (*i, e))?;
             }
-            its[*number as usize] = Some(all.into());
+            its[*number as usize] = Some(for_the_process(|| all.as_slice().into()));
         }
         let both = self
             .own

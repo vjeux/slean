@@ -66,7 +66,8 @@ impl Own {
     fn hold(&self, from: u64, length: usize) -> std::io::Result<()> {
         let mut file = self.file.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(open) = &*file {
-            let mut bytes = vec![0; length].into_boxed_slice();
+            // (in the process's own memory: the import that comes to the file first isn't the last)
+            let mut bytes = slean_base::mem::for_the_process(|| vec![0; length].into_boxed_slice());
             open.read_whole_at(&mut bytes, from)?;
             let _ = self.held.set((from, bytes));
             *file = None;

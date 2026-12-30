@@ -9,6 +9,7 @@
 //! proofs/interner.) Whoever adds some has the part's lock. proofs/NamesOfOwnFiles.lean
 
 use crate::raw::{Error, Key, Pack};
+use slean_base::mem::{for_the_process, with_room};
 use slean_base::shares::Shares;
 use slean_base::sync::{LazyLock, Mutex, OnceLock};
 use std::hash::{BuildHasher as _, RandomState};
@@ -122,7 +123,7 @@ impl Part {
             }
             // (with one more it's noted already)
             if others == 1 {
-                adds.several.push(half);
+                with_room(&mut adds.several).push(half);
             }
             adds.len += 1;
             // (who looks into the table before a new one meanwhile doesn't find this one: its file isn't entered yet)
@@ -130,7 +131,7 @@ impl Part {
             let grows = 2 * adds.len > slots(at);
             let at = at + usize::from(grows);
             put(
-                self.tables[at].get_or_init(|| self.grown(at)),
+                self.tables[at].get_or_init(|| for_the_process(|| self.grown(at))),
                 u64::from(half) << 32 | u64::from(module) + 1,
             );
             if grows {

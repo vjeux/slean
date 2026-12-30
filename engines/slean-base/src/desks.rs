@@ -2510,7 +2510,7 @@ pub fn as_one_lets_go(f: fn()) {
 }
 
 /// Does that when it's dropped, a panic's way too.
-struct AtTheEnd<F: FnMut()>(F);
+pub(crate) struct AtTheEnd<F: FnMut()>(pub(crate) F);
 
 impl<F: FnMut()> Drop for AtTheEnd<F> {
     fn drop(&mut self) {

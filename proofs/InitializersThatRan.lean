@@ -34,7 +34,7 @@ What's taken for granted, and where it's from:
 | `Import.finds`: by its name, and whose it is | `ports/slean-ir-capi/src/lib.rs` `run_mod_init` | `64dce02e` |
 | the same: the name | `ports/slean-lean/src/compiler_ir/compiler/init_attr.rs` `run_native_init` | `fb40eae2` |
 | `Asks`: a module without the table; `found`: what's worth a note | `ports/slean-lean/src/compiler_ir/compiler/init_attr.rs` `run_init_attr_for_mod_inits` | `6eeb9bb3` |
-| `Step.asks`: the number is taken before | `ports/slean-lean/src/compiler_ir/compiler/init_attr.rs` `run_init_attr_for_mod` | `e360eb77` |
+| `Step.asks`: the number is taken before | `ports/slean-lean/src/compiler_ir/compiler/init_attr.rs` `run_init_attr_for_mod` | `4e5577ad` |
 | `Step.notes` | `engines/slean-base/src/natives.rs` `KnownInits::note` | `5603b334` |
 | `System.says` | `engines/slean-base/src/natives.rs` `KnownInits::with` | `7d5bdd45` |
 | `System.now` | `engines/slean-base/src/natives.rs` `generation` | `4aa3dd75` |

@@ -8,6 +8,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use slean_base::mem::for_the_process;
 use slean_base::sync::OnceLock;
 
 use crate::code::{Body, Code, Ex, FxMap, FxSet, HERE, name_of};
@@ -242,7 +243,8 @@ fn is_kept(code: &Code) -> bool {
 fn what(env: &dyn JitEnv, f: &Name, code: Option<&Code>) -> Arc<Is> {
     let look = || Arc::new(look_at(env, f, code));
     match code.filter(|code| is_kept(code)) {
-        Some(code) => code.noted.is.get_or_init(look).clone(),
+        // (kept with the code, so it's the process's)
+        Some(code) => code.noted.is.get_or_init(|| for_the_process(look)).clone(),
         None => look(),
     }
 }

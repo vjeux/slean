@@ -47,7 +47,7 @@ is any order of all their steps.
 | `f` of `specCacheExt`; `adds`, there | `ports/slean-lean/src/compiler/lcnf/specialize.rs` `init_fn_spec_cache_ext` | `327f412f` |
 | `f`, called later | `ports/slean-lean/src/compiler/lcnf/specialize.rs` `Imported::make` | `d83ca20c` |
 | the same | `ports/slean-lean/src/compiler/lcnf/specialize.rs` `made_of` | `290022d2` |
-| `imports`: `Cell.waits`, for a module's entries | `ports/slean-lean/src/env/pack_read.rs` `defer` | `53bc8d0d` |
+| `imports`: `Cell.waits`, for a module's entries | `ports/slean-lean/src/env/pack_read.rs` `defer` | `9e0fb824` |
 | `imports`: `Cell.waits`, for the table of all, or `makes` at once | `ports/slean-lean/src/compiler/lcnf/specialize.rs` `Imported::state` | `cea9e469` |
 | the same: where it can wait | `ports/slean-lean/src/env/pack_read.rs` `are_of_packs` | `d9992072` |
 | the same: a place that says nothing yet | `engines/lean-obj/src/later.rs` `later` | `a364361a` |

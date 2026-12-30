@@ -2430,7 +2430,9 @@ impl Borrowed<'_> {
                 if ref_maybe_mt(r) {
                     let v = mt_take(mt_ref_val(r));
                     // spec 010 FR61: this thread fills the slot again (`modify`'s put)
-                    TAKEN.with(|t| t.borrow_mut().push(r as usize));
+                    TAKEN.with(|t| {
+                        slean_base::mem::with_room(&mut *t.borrow_mut()).push(r as usize)
+                    });
                     v
                 } else {
                     let v = (*lean_to_ref(r)).m_value;

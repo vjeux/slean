@@ -26,6 +26,7 @@ use lean_types::lean::level::Level;
 use lean_types::{List, ListApi, Prod, ProdApi};
 use slean_base::code_exts::CodeExt;
 use slean_base::hash::table::{FxHashMap as HashMap, FxHashSet as HashSet};
+use slean_base::mem::for_the_process;
 use slean_base::names::NameLit;
 use slean_base::number::{Integer, Natural};
 use slean_base::shares::Shares;
@@ -78,14 +79,14 @@ fn region_of(
     use crate::sync::{Mutex, OnceLock};
     type Region = Arc<OnceLock<Option<&'static slean_pages::Region>>>;
     static ALL: Mutex<Option<HashMap<Key, Region>>> = Mutex::new(None);
-    let its = {
+    let its = for_the_process(|| {
         let mut all = ALL.lock().unwrap_or_else(|e| e.into_inner());
         let its = all.get_or_insert_default().entry(pack.key());
         its.or_default().clone()
-    };
+    });
     // (whoever wants another pack's waits for nobody: an import has thousands of modules)
     *its.get_or_init(|| {
-        let region = open_region(path, pack);
+        let region = for_the_process(|| open_region(path, pack));
         let which = match at_import {
             0 => "types and values",
             _ => "proofs, and what importers don't see,",
@@ -190,7 +191,7 @@ pub(crate) fn part_index(pack: &Pack) -> Result<std::sync::Arc<PartIndex>, Strin
         return Ok(i);
     }
     held.retain(|_, w| w.strong_count() > 0);
-    let index = Arc::new(index()?);
+    let index = for_the_process(|| index().map(Arc::new))?;
     slean_base::logln!("env-loader", "pack: {} parts gone through", index.0.len());
     held.insert(pack.key(), Arc::downgrade(&index));
     Ok(index)
@@ -363,7 +364,7 @@ fn defer(from: &PackMat, rows: &[(What, usize)]) -> Vec<LArray<Obj>> {
     slean_rt::object::set_entries_of(build_at);
     // (`SeqCst`, as `foreign_code`'s: this sees the code, or the code's note sees this)
     WAITING.fetch_add(arrays.len(), std::sync::atomic::Ordering::SeqCst);
-    let deferred = Deferred::record(from, arrays.iter().zip(rows), false);
+    let deferred = for_the_process(|| Deferred::record(from, arrays.iter().zip(rows), false));
     // (asked once the table has them: `build_all`, run once there is such code, finds them there, or this
     // finds the code)
     if defers_nothing() {
@@ -1472,7 +1473,7 @@ impl Constants {
             Arc::new(Shared(lean_obj::PersistentTable::new(len)))
         }
         let sizes = sizes_of(pack)?;
-        let new = Constants {
+        let new = for_the_process(|| Constants {
             strs: table(sizes[0]),
             nats: table(sizes[1]),
             names: table(sizes[2]),
@@ -1485,7 +1486,7 @@ impl Constants {
             given: (0..sizes[6].div_ceil(64))
                 .map(|_| Default::default())
                 .collect(),
-        };
+        });
         // (another thread may have been first)
         Ok(ALL.change(pack.key(), |place| place.or_insert(new).clone()))
     }
@@ -2141,7 +2142,7 @@ impl Builder<'_> {
                         Ok(array)
                     });
                 let built: Vec<_> = built.collect::<Result<_, Error>>()?;
-                Deferred::record(self.of, built.iter().zip(&rows), true);
+                for_the_process(|| Deferred::record(self.of, built.iter().zip(&rows), true));
                 built
             } else {
                 defer(self.of, &rows)
@@ -2658,7 +2659,7 @@ fn extend_kept(pack: &PackMat, row: u32, ir: bool, limit: usize) -> Result<Parts
         parts.as_obj().mark_persistent();
         parts
     });
-    keep_parts(pack, row, ir, &parts, parts.len() >= total);
+    for_the_process(|| keep_parts(pack, row, ir, &parts, parts.len() >= total));
     Ok(parts)
 }
 

@@ -53,14 +53,14 @@ or doesn't come to, the walk reads.
 | `Has.seen` | `ports/slean-lean/src/env/import_walk.rs` `Has::says` | `d5a62f12` |
 | the same: code in files, asked where the walk goes by it | `ports/slean-lean/src/env/import_walk.rs` `Walk::goes_by_code` | `119bfaae` |
 | `Has.isEmpty` | `ports/slean-lean/src/env/import_walk.rs` `Has::len` | `41faf530` |
-| `World.right`: what a pack says of a module | `ports/slean-lean/src/env/import_walk.rs` `Walk::record` | `709e8fcb` |
+| `World.right`: what a pack says of a module | `ports/slean-lean/src/env/import_walk.rs` `Walk::record` | `1489661f` |
 | the same: what it says of each part | `ports/slean-lean/src/env/import_walk.rs` `Record::read` | `aa3acc87` |
 | the same: of the very pack that's asked, at this path | `ports/slean-lean/src/env/import_walk.rs` `Record::there` | `331140d9` |
-| the same: of a module's own pack | `ports/slean-lean/src/env/import_walk.rs` `Record::of_its_own` | `61070b32` |
-| who reads such files before the walk comes to them | `ports/slean-lean/src/env/import_walk.rs` `read_ahead` | `f8339cbe` |
+| the same: of a module's own pack | `ports/slean-lean/src/env/import_walk.rs` `Record::of_its_own` | `34664da6` |
+| who reads such files before the walk comes to them | `ports/slean-lean/src/env/import_walk.rs` `read_ahead` | `b980d734` |
 | the same: a part's imports | `engines/slean-pack/src/adapter.rs` `each_import` | `d0a0b5a1` |
 | the same: a part, built | `ports/slean-lean/src/env/pack_read.rs` `PackMat::parts_of_range` | `96ca58ca` |
-| a number is one name's | `ports/slean-lean/src/env/import_walk.rs` `number` | `ef14c1ca` |
+| a number is one name's | `ports/slean-lean/src/env/import_walk.rs` `number` | `1004fd36` |
 | `ourAll` | `ports/slean-lean/src/env/import_walk.rs` `Walk::of` | `75368ab4` |
 | `walk` | `ports/slean-lean/src/env/import_walk.rs` `walk` | `de3ac3e0` |
 | `Same` of the state that a program begins with | `ports/slean-lean/src/env/import_walk.rs` `Walk::begin` | `9795fb55` |

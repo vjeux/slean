@@ -31,6 +31,7 @@ use lean_types::lean::environment::{
 use lean_types::lean::setup::{IRPhases, Import, ImportApi as _};
 use lean_types::{OptionApi as _, ProdApi as _};
 use slean_base::hash::table::FxHashMap;
+use slean_base::mem::for_the_process;
 use slean_base::names;
 use slean_base::shares::Shares;
 use slean_base::slots::Slots;
@@ -74,19 +75,20 @@ static NAMED: Slots<OnceLock<Named>> = Slots::new();
 fn number(name: &names::Name) -> u32 {
     static NUMBERS: Shares<names::Name, u32> = Shares::new();
     static GIVEN: AtomicU32 = AtomicU32::new(0);
-    let new = || {
+    let new = |kept| {
         let n = GIVEN.fetch_add(1, Ordering::Relaxed);
         // (there before its number is told)
         NAMED.slot(n).get_or_init(|| Named {
-            kept: name.clone(),
+            kept,
             object: OnceLock::new(),
             record: Mutex::new(None),
         });
         n
     };
     // (who has none makes one where nobody else looks for this name meanwhile)
-    let give = || NUMBERS.change(name.clone(), |its| *its.or_insert_with(new));
-    NUMBERS.get(name).unwrap_or_else(give)
+    let give = |k: names::Name| NUMBERS.change(k.clone(), |its| *its.or_insert_with(|| new(k)));
+    let known = NUMBERS.get(name);
+    known.unwrap_or_else(|| for_the_process(|| give(name.for_the_process())))
 }
 
 /// The process's own object of the name `name`, which is never freed.
@@ -201,10 +203,8 @@ impl Record {
         pack.hold().map_err(|e| unread(&e))?;
         let parts = pack_read::part_index(pack).map_err(|e| unread(&e))?;
         let names = TermTables::of(pack).map_err(|e| unread(&e))?;
-        let record = Record::read(path, pack, 0, &parts, |name| {
-            Ok(number(&names.kept_name(name)?))
-        })?;
-        Ok(record.put(n))
+        let number_of = |name| Ok(number(&names.kept_name(name)?));
+        Ok(Record::read(path, pack, 0, &parts, number_of)?.put(n))
     }
 
     /// spec 017 FR27: whether `mainModule?` of the module, of which this is taken, is in the module system, and the imports `goRec` walks for it.
@@ -434,7 +434,7 @@ fn read_ahead(imports: &[(u32, How)], above: Takes, asks: Asks, arts: &Obj) -> V
             }
         };
         let pack = pack_read::open_pack(&path).ok()?;
-        let record = Record::of_its_own(n, &path, &pack).ok()?;
+        let record = for_the_process(|| Record::of_its_own(n, &path, &pack)).ok()?;
         Some((pack, record))
     };
     // What's taken of each that was read here, and what it says.
@@ -806,7 +806,7 @@ impl<'a> Walk<'a> {
     ) -> Result<Arc<Record>, IoError> {
         let is_package = pack.profile == slean_pack::format::Profile::Package as u8;
         if !is_package {
-            let its = Record::of_its_own(n, path, pack)?;
+            let its = for_the_process(|| Record::of_its_own(n, path, pack))?;
             // spec 017 FR48: a module's own pack may have proofs
             if !its.is_taken.load(Ordering::Relaxed) && !its.is_taken.swap(true, Ordering::Relaxed)
             {
@@ -846,7 +846,7 @@ impl<'a> Walk<'a> {
             }
             Ok(n)
         };
-        Ok(Record::read(path, pack, row, &of_pack.parts, number_of)?.put(n))
+        for_the_process(|| Ok(Record::read(path, pack, row, &of_pack.parts, number_of)?.put(n)))
     }
 
     fn load_data(&mut self, at: u32, takes: Takes) -> Result<Has, IoError> {

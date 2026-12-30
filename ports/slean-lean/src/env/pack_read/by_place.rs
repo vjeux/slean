@@ -26,8 +26,8 @@ impl Deferred {
             return Ok(its);
         }
         let entries = NamedEntries::of(self)?;
-        let all = (0..self.len).map(|at| entries.hash(at).map(Place::new));
-        let all = all.collect::<Result<Box<[Place]>, Error>>()?;
+        let all = || (0..self.len).map(|at| entries.hash(at).map(Place::new));
+        let all = slean_base::mem::for_the_process(|| all().collect::<Result<Box<_>, Error>>())?;
         Ok(self.places.get_or_init(|| all))
     }
 

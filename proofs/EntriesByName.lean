@@ -42,7 +42,7 @@ gives of the whole array.
 | `Pack.hashOf` | `ports/slean-lean/src/env/pack_read.rs` `NamedEntries::hash` | `0cc2343c` |
 | the same comparison: by the parts, where the hash is the same | `ports/slean-lean/src/env/pack_read.rs` `NamedEntries::parts` | `50ad1298` |
 | `Pack.cmp` | `ports/slean-lean/src/env/pack_read.rs` `cmp_name` | `3af51dfc` |
-| `Pack.hashes`: worked out once | `ports/slean-lean/src/env/pack_read/by_place.rs` `Deferred::places` | `03e96541` |
+| `Pack.hashes`: worked out once | `ports/slean-lean/src/env/pack_read/by_place.rs` `Deferred::places` | `1891cea6` |
 | `Kept.order`: by the hash first, then by the name that's kept or in the file; `hashes_once`, `asked_again`: the place | `engines/slean-rt/src/containers/sorted.rs` `place_of` | `60f1c202` |
 | the same: the name in the file is `NamedEntries::parts`' | `ports/slean-lean/src/env/pack_read/by_place.rs` `Deferred::place_of` | `9f4206c4` |
 | `Put.entry`, `Put.name`: made of the rows (`Pack.val`), then put there; `entry_is_there`, `once_is_enough` | `ports/slean-lean/src/env/pack_read/by_place.rs` `Deferred::entry` | `85b1641c` |

@@ -390,7 +390,7 @@ pub(crate) fn with_cached_env<R>(env: &LeanEnvironment, f: impl FnOnce() -> R) -
     }
     let state = ext_state_uncached(env);
     PARSER_ENV_CACHE.with(|c| {
-        c.borrow_mut().push(ScopedParserCache {
+        slean_base::mem::with_room(&mut *c.borrow_mut()).push(ScopedParserCache {
             env_addr,
             state,
             cats: Vec::with_capacity(8),

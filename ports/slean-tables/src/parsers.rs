@@ -18,6 +18,7 @@ use lean_types::init::prelude::{Name, ParserDescr, ParserDescrView as V};
 use lean_types::lean::data::options::Options;
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
+use slean_base::mem::for_the_process;
 use slean_base::sync::{Arc, OnceLock, RwLock};
 use slean_base::{natives::initializers_generation, regions, step};
 use slean_rt::alloc::{get_num_heartbeats, set_heartbeats};
@@ -103,12 +104,15 @@ pub fn once<E>(
     // (who says a panic's message as it's evaluated says it in each file, and an evaluation is no part of the step)
     let now = || Some((step::spoiled()?, panics::said()));
     let before = now();
-    let (parser, d) = make()?;
-    let beats = get_num_heartbeats().wrapping_sub(begun);
-    if before.is_some() && now() == before {
-        place.keep(natives, &d, (&parser, beats), import, own);
-    }
-    Ok(parser)
+    // (once it's kept it stays as long as the process)
+    for_the_process(|| {
+        let (parser, d) = make()?;
+        let beats = get_num_heartbeats().wrapping_sub(begun);
+        if before.is_some() && now() == before {
+            place.keep(natives, &d, (&parser, beats), import, own);
+        }
+        Ok(parser)
+    })
 }
 
 struct Kept {

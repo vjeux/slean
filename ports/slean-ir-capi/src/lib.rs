@@ -86,6 +86,9 @@ fn name_obj(f: FnId) -> LName {
     if let Some(n) = known(f) {
         return n;
     }
+    if !slean_base::mem::is_for_the_process() {
+        return slean_base::mem::for_the_process(|| name_obj(f));
+    }
     let name = name_of(f);
     if name.owner().is_some() {
         return name_obj(intern(&name.plain()));
@@ -183,7 +186,7 @@ impl ParserOf {
     fn known<'a, T>(&self, its: &'a OnceLock<T>, find: impl FnOnce() -> T) -> Option<&'a T> {
         its.get().or_else(|| {
             let _mine = self.at_it.try_lock().ok()?;
-            Some(its.get_or_init(find))
+            Some(its.get_or_init(|| slean_base::mem::for_the_process(find)))
         })
     }
 }
@@ -212,9 +215,11 @@ fn codes_of(of: HasOf) -> Arc<ModuleCodes> {
         all.get(of.data).and_then(|codes| codes.get(&its).cloned())
     };
     known.unwrap_or_else(|| {
-        let mut all = all.write().unwrap();
-        let codes = all.current().entry(of.data).or_default();
-        codes.entry(its).or_default().clone()
+        slean_base::mem::for_the_process(|| {
+            let mut all = all.write().unwrap();
+            let codes = all.current().entry(of.data).or_default();
+            codes.entry(its).or_default().clone()
+        })
     })
 }
 
@@ -524,9 +529,12 @@ fn seen_versions(
         .collect();
     if !listed_now.is_empty() {
         let mut listed = listed.write().unwrap();
-        for (at, imports) in listed_now {
-            listed.insert(at, imports);
-        }
+        slean_base::mem::for_the_process(|| {
+            for (at, imports) in listed_now {
+                // (lists of the process's own)
+                listed.insert(at, imports.iter().copied().collect());
+            }
+        });
     }
     seen
 }
@@ -664,6 +672,9 @@ fn decl_code(
     if let Some(code) = found {
         return code;
     }
+    if persistent && !slean_base::mem::is_for_the_process() {
+        return slean_base::mem::for_the_process(|| decl_code(d, known, world, names, is_extern));
+    }
     let code = lazy_code(d, known, names, is_extern).unwrap_or_else(|e| match persistent {
         true => interp::unreadable(e),
         false => interp::throw(format!(
@@ -760,6 +771,11 @@ fn pack_code_at(
     let known = pack_codes().read().unwrap().get(&key).cloned();
     if known.is_some() {
         return known;
+    }
+    if !slean_base::mem::is_for_the_process() {
+        return slean_base::mem::for_the_process(|| {
+            pack_code_at(path, id, d, name, world, names, is_extern)
+        });
     }
     let code = slean_ir::packobj::pack_decl_code(&src, d, name.clone(), names, is_extern())
         .unwrap_or_else(|e| interp::unreadable(e))?;
@@ -1921,9 +1937,11 @@ impl<O: Objects> LeanEnv<O> {
         };
         let known = its.codes.read().unwrap().get(&(f, boxed)).cloned();
         known.unwrap_or_else(|| {
-            let code = find();
-            let mut codes = its.codes.write().unwrap();
-            codes.entry((f, boxed)).or_insert(code).clone()
+            slean_base::mem::for_the_process(|| {
+                let code = find();
+                let mut codes = its.codes.write().unwrap();
+                codes.entry((f, boxed)).or_insert(code).clone()
+            })
         })
     }
 
@@ -2626,6 +2644,9 @@ fn decoded_decl(
     if persistent && let Some(x) = cache.read().unwrap().get(d.addr()) {
         return Some(x.clone());
     }
+    if persistent && !slean_base::mem::is_for_the_process() {
+        return slean_base::mem::for_the_process(|| decoded_decl(d, leans, is_extern));
+    }
     let decl = Decoder::new().decl(LiveObj(raw(d)), None).ok()?;
     let is_seen_alone = matches!(decl, slean_ir::types::Decl::Extern { .. }) && !is_extern();
     let decl = match is_seen_alone {
@@ -2851,7 +2872,8 @@ fn place_of_its_parser(
     let all = &env.codes_in(env.imported_module(&f)?.idx as usize)?.parsers;
     let id = intern(&f);
     let known = all.read().unwrap().get(&id).cloned();
-    let its = known.unwrap_or_else(|| all.write().unwrap().entry(id).or_default().clone());
+    let new = || all.write().unwrap().entry(id).or_default().clone();
+    let its = known.unwrap_or_else(|| slean_base::mem::for_the_process(new));
     abi::without_heartbeats(|| {
         let named = || {
             let code = interp::given(&env, id)?;

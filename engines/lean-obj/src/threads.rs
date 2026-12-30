@@ -200,6 +200,8 @@ pub struct PersistentTable<T: Value> {
     len: usize,
     /// `1 << bits` cells lie together: about as many as there are chunks, but 64 at least and no more than fill 4 KiB, since those beside a cell are seldom stored into.
     bits: u32,
+    /// Whether it stays as long as the process: then so do its chunks, whoever makes one ([`slean_base::mem::for_the_process`]).
+    stays: bool,
 }
 
 impl<T: Value> PersistentTable<T> {
@@ -214,6 +216,7 @@ impl<T: Value> PersistentTable<T> {
                 .collect(),
             len,
             bits,
+            stays: slean_base::mem::is_for_the_process(),
         }
     }
 
@@ -277,10 +280,14 @@ impl<T: Value> PersistentTable<T> {
     #[cold]
     fn make(&self, at: usize) -> &[PersistentCell<T>] {
         use std::sync::atomic::Ordering::{AcqRel, Acquire};
-        let new: Box<[PersistentCell<T>]> = std::iter::repeat_with(PersistentCell::default)
-            .take(1 << self.bits)
-            .collect();
-        let new = Box::into_raw(new);
+        let new = || -> Box<[PersistentCell<T>]> {
+            let empty = std::iter::repeat_with(PersistentCell::default);
+            empty.take(1 << self.bits).collect()
+        };
+        let new = Box::into_raw(match self.stays {
+            true => slean_base::mem::for_the_process(new),
+            false => new(),
+        });
         let made =
             self.chunks[at].compare_exchange(std::ptr::null_mut(), new.cast(), AcqRel, Acquire);
         if made.is_err() {
