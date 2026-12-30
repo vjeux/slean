@@ -41,6 +41,17 @@ fn is_word(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_'
 }
 
+/// The real path of `path`, as a user would give it to a program: on Windows without the `\\?\` with which the system's own answer begins, which a program
+/// would take over into what it says and into the paths that it gives to others.
+pub fn real_path(path: &std::path::Path) -> std::io::Result<std::path::PathBuf> {
+    let real = path.canonicalize()?;
+    Ok(match real.to_str().and_then(|p| p.strip_prefix(r"\\?\")) {
+        // (a share's is `\\?\UNC\server\share`, which nothing here is on)
+        Some(p) if p.as_bytes().get(1) == Some(&b':') => p.into(),
+        _ => real,
+    })
+}
+
 /// The ways in which a program writes the directory `dir`: as it is; and on Windows with its drive's letter small or large, with either separator, with
 /// each `\` twice, as in JSON, and as the address of a file (`file:///z%3A/x`).
 pub fn spelled(dir: &std::path::Path) -> Vec<String> {

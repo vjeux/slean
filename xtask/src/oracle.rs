@@ -638,7 +638,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         return Err("--call: a call of `ports`".into());
     }
     std::fs::create_dir_all(&work).map_err(|e| format!("{}: {e}", work.display()))?;
-    let work = work.canonicalize().map_err(|e| e.to_string())?;
+    let work = slean_oracle::normalize::real_path(&work).map_err(|e| e.to_string())?;
     if let Some(k) = &a.keep_outputs {
         std::fs::create_dir_all(k).map_err(|e| e.to_string())?;
     }
