@@ -3,7 +3,7 @@
 //! Nobody may write into it once anybody else has it. An import closes the pages on which it made its objects ([`crate::alloc::close`]), and nothing more can be made there afterwards. Done for each
 //! question, that left more memory unused at the pages' ends in a `lake build` than the objects took, and all of the process's threads waited for each closing. So who's asked for one thing makes it in
 //! memory of his own, as any other object, and once it's whole it comes here ([`put`]): behind the one before, into memory that the process has twice ([`slean_os::twice`]). Its address is the one
-//! where it's read, and there nobody can write, from the start on. So there's nothing to close, and nobody waits for it.
+//! where it's read, and there nobody can write, from the start on. So there's nothing to close. (Who stores it where other threads find it is on the list of makers until he has: [`crate::making`].)
 //!
 //! What's here stays as it is, unlike what an import makes and somebody fills later ([`crate::given`]). So a process that comes out of this one by a `fork` needs no copy: it has all that anybody knew
 //! of, whole, in the same memory. What it makes itself lies elsewhere.

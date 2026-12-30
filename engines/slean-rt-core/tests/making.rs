@@ -3,7 +3,7 @@
 #![cfg(not(feature = "memcheck"))]
 
 use slean_rt_core::alloc::{close, lean_alloc_object, persistent, persistent_of};
-use slean_rt_core::making::{Of, breathes, closed_of, closed_of_each, making};
+use slean_rt_core::making::{Of, breathes, closed_of, closed_of_each, makes, making, stores};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst};
 use std::time::Duration;
 
@@ -109,6 +109,35 @@ fn who_hands_out_waits_for_the_file_s_makers_alone() {
         });
         closed_of_each([other, one].into_iter());
         assert!(goes_on.load(SeqCst) && !writable(made.load(SeqCst)));
+    });
+}
+
+/// Whoever hands out something waits, too, for a thread that puts what it makes where nobody can write (`for_good`), until it has stored that.
+#[test]
+fn who_hands_out_waits_until_all_is_stored() {
+    let _one = ONE_TEST.lock().unwrap_or_else(|e| e.into_inner());
+    let of = Of::file(3);
+    let (begun, goes_on, stored) = [(); 3].map(|()| AtomicBool::new(false)).into();
+    std::thread::scope(|s| {
+        s.spawn(|| {
+            // (who's on no list, and stores something all the same)
+            let ended = || std::panic::catch_unwind(stores).is_err();
+            assert_eq!(ended(), cfg!(debug_assertions));
+            makes(of, || {
+                stores();
+                begun.store(true, SeqCst);
+                wait_for(&goes_on);
+                stored.store(true, SeqCst);
+            });
+            assert_eq!(ended(), cfg!(debug_assertions));
+        });
+        wait_for(&begun);
+        s.spawn(|| {
+            std::thread::sleep(Duration::from_millis(20));
+            goes_on.store(true, SeqCst);
+        });
+        closed_of(of);
+        assert!(stored.load(SeqCst));
     });
 }
 

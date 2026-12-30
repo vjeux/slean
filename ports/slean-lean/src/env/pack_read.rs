@@ -858,8 +858,7 @@ impl Deferred {
     }
 }
 
-/// What `f` makes of the pack `pack`, at `path`, for who asks after an import: by this thread's own [`PackMat`] of it, outside the heartbeats of who asks. Nobody can write there once he has it (spec 003
-/// FR33). `None` where its tables can't be read.
+/// What `f` makes of the pack `pack`, at `path`, by this thread's own [`PackMat`] of it, for who asks after an import, whose heartbeats it isn't: closed by then (spec 003 FR33). `None` where its tables can't be read.
 fn with_own<T>(path: &Path, pack: &Arc<Pack>, f: impl FnOnce(&PackMat) -> T) -> Option<T> {
     let own = own_pack(path, pack)?;
     let made = outside_heartbeats(|| f(&own));
@@ -1151,6 +1150,7 @@ impl<T: lean_obj::Value> Shared<T> {
 
     /// Row `i`'s object `v` stored: `v` itself, unless another thread stored the row first.
     fn set(&self, i: usize, v: T) -> T {
+        slean_rt::making::stores();
         let v = T::from_obj(v.into_obj().kept());
         match lean_obj::Persistent::of(&v).and_then(|p| self.0.set(i, p)) {
             Some(s) if s.get().as_obj().addr() != v.as_obj().addr() => s.to_owned(),
@@ -1430,7 +1430,7 @@ impl Constants {
         }
     }
 
-    /// The constant of the row `row`, if it was made. (Whoever looks into it has it given, [`Constants::is_given`]: another thread may store it once more until then, [`lean_obj::PersistentCell::stored`].)
+    /// The constant of the row `row`, if it was made. (Whoever looks into it has it given, [`Constants::is_given`]: another thread may store it once more until then, and none after that, [`slean_rt::making`].)
     #[inline]
     fn get(&self, row: u32) -> Option<&ConstantInfo> {
         (self.consts.0.stored(row as usize)).map(lean_obj::Persistent::get)
@@ -1556,8 +1556,7 @@ impl PackMat {
         })
     }
 
-    /// `f` with a builder over this pack (one at a time), in the persistent heap (spec 010 FR64); or, by a thread's own, with each row at its place for good once it's whole, so that there's nothing to
-    /// close ([`slean_rt::for_good`]).
+    /// `f` with a builder over this pack (one at a time), in the persistent heap (spec 010 FR64), or, by a thread's own, with each row at its place for good ([`slean_rt::for_good`]). Who hands out a row waits for `f`.
     fn with<T>(&self, f: impl FnOnce(&mut Builder<'_>) -> Result<T, Error>) -> Result<T, Error> {
         let mut memo = self.memo.borrow_mut();
         let mut b = Builder {
@@ -1569,10 +1568,11 @@ impl PackMat {
             built: Vec::new(),
             vscratch: Default::default(),
         };
+        let of = made_of(&self.pack.key());
         if self.is_own && slean_rt::for_good::is_there() {
-            return f(&mut b);
+            return slean_rt::making::makes(of, || f(&mut b));
         }
-        slean_rt::alloc::persistent_of(made_of(&self.pack.key()), || f(&mut b))
+        slean_rt::alloc::persistent_of(of, || f(&mut b))
     }
 
     /// Where the expression `e` is, a constant's type or its value, if that's made when it's read.
