@@ -1066,19 +1066,19 @@ mod muxed {
     static POOL: Mutex<Option<Pool>> = Mutex::new(None);
 
     /// Whether this build's `lean` has the worker: slean-driver runs `--lake-worker` with slean's
-    /// runtime on Linux only. Elsewhere each module runs in a `lean` of its own from the start,
+    /// runtime on Linux and macOS. On Windows each module runs in a `lean` of its own from the start,
     /// as when a worker declines. GitHub #2: on macOS every `lake build` asked a worker of a `lean`
-    /// that has none, which printed its usage.
-    const WORKERS: bool = cfg!(target_os = "linux");
+    /// that had none yet, which printed its usage.
+    const WORKERS: bool = cfg!(unix);
 
     #[cfg(test)]
     mod tests {
         /// spec 031 FR66: a `lean` that is no worker (one that answers anything but `ready`:
-        /// nothing, its usage, `unsupported`) leaves each module to a `lean` of its own; off Linux
+        /// nothing, its usage, `unsupported`) leaves each module to a `lean` of its own; on Windows
         /// none is asked (GitHub #2).
         #[test]
         fn a_lean_that_is_no_worker_runs_each_module_by_itself() {
-            assert_eq!(super::WORKERS, cfg!(target_os = "linux"));
+            assert_eq!(super::WORKERS, cfg!(unix));
             for not_a_worker in ["true", "echo", "/nonexistent/lean"] {
                 assert!(
                     super::start(not_a_worker, &[], 64, 1).is_none(),

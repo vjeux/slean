@@ -21,10 +21,10 @@ mod cadical_search;
 #[cfg(feature = "slean-runtime")]
 mod deferred_init;
 mod gc;
-#[cfg(all(target_os = "linux", feature = "slean-runtime"))]
+#[cfg(all(unix, feature = "slean-runtime"))]
 mod lake_worker;
 mod repl;
-#[cfg(all(target_os = "linux", feature = "slean-runtime"))]
+#[cfg(all(unix, feature = "slean-runtime"))]
 mod worker_decline;
 /// The REPL's input parsing (spec 034 FR1), for slean-fuzz's adversarial suites (spec 003 FR18).
 pub use repl::{Input, get_lines_parts, parse};
@@ -330,14 +330,14 @@ fn run() -> i32 {
         _ => {}
     }
     // spec 031 FR66: the worker slean's `lake build` runs its modules in.
-    #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
+    #[cfg(all(unix, feature = "slean-runtime"))]
     if args.get(1).is_some_and(|a| a == lake_worker::FLAG) {
         return lake_worker::main();
     }
-    // spec 031 FR66: a `lean` without the worker (not Linux, or without slean's runtime) says so,
+    // spec 031 FR66: a `lean` without the worker (on Windows, or without slean's runtime) says so,
     // and its `lake build` runs each module in a `lean` of its own (GitHub #2: asked anyway, macOS
     // printed lean's usage).
-    #[cfg(not(all(target_os = "linux", feature = "slean-runtime")))]
+    #[cfg(not(all(unix, feature = "slean-runtime")))]
     if args.get(1).is_some_and(|a| a == "--lake-worker") {
         println!("unsupported");
         return 0;
