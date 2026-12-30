@@ -30,7 +30,7 @@ counted before anybody can run it, and until it's over: that's the callers' (`Ta
 | `word_queued`, `Step.queued`, `queuedMine` | `engines/slean-rt-core/src/session.rs` `Session::task_queued` | `821a3792` |
 | `word_ran`, `Step.ran`, `ranMine` | `engines/slean-rt-core/src/session.rs` `Session::task_ran` | `e71770fd` |
 | `word_ended`, `Step.ends`, `endsMine` | `engines/slean-rt-core/src/session.rs` `Session::set_ended` | `a2230816` |
-| `Step.ends`, `endsMine`, `hasLooked` | `engines/slean-rt-core/src/task.rs` `end_session` | `67615b14` |
+| `Step.ends`, `endsMine`, `hasLooked` | `engines/slean-rt-core/src/task.rs` `end_session` | `4a4f3017` |
 | `word_isAllOver`, `Step.hasLooked` | `engines/slean-rt-core/src/session.rs` `Session::all_over` | `b2018a68` |
 | `none_counted`, `Step.looks` | `engines/slean-rt-core/src/session.rs` `Session::active` | `9f416283` |
 | `word_has_ended` | `engines/slean-rt-core/src/session.rs` `Session::has_ended` | `4bee9d7b` |

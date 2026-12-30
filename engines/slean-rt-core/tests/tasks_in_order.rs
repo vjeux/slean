@@ -1,6 +1,6 @@
 //! spec 010 FR107: whoever sees a task's end finds all that it set free queued before anything of his own: Lean's manager stores the value and
 //! queues them with its lock held once, and its worker takes its next task before it gives that lock back. So a task that keeps its worker
-//! while it waits in a loop for another one that was ready before it always gets there. Each round here would never end otherwise.
+//! while it waits in a loop for another one that was ready before it always gets there. Most rounds here would never end otherwise.
 #![cfg(feature = "abi")]
 
 // the `IO.Error` constructors the runtime calls (slean-init's ports of `Init`'s)
@@ -12,7 +12,7 @@ use core::ffi::c_void;
 use slean_rt_core::lean::*;
 use slean_rt_core::task::lean_task_spawn_core;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 type Object = *mut lean_object;
@@ -295,6 +295,109 @@ fn a_sync_task_begins_with_the_end_before_it(asks_s: bool) -> bool {
     is_right
 }
 
+/// Chains of tasks, one more than there are workers, so that what's queued begins soon: each link queues `b` and then `c`, asks for the state of
+/// `c` and then of `b` until `c` has begun, and queues the next link. Tasks begin in the order in which they were queued, the more urgent ones
+/// first: whoever finds `c` begun never finds `b` waiting, which is as urgent or more. (Every other link lets go of the two before they have
+/// begun: they never run, and that goes into the numbers that such an answer is worked out from.)
+fn who_was_queued_first_begins_first(workers: usize) -> bool {
+    static WRONG: AtomicBool = AtomicBool::new(false);
+    static LEFT: AtomicUsize = AtomicUsize::new(0);
+    fn link(n: usize) -> usize {
+        let (b, c) = (
+            spawn(if n % 4 < 2 { 0 } else { HIGHEST }, || 1),
+            spawn(0, || 1),
+        );
+        for _ in 0..if n % 2 == 0 { 200 } else { 2 } {
+            if state(c) == WAITING {
+                continue;
+            }
+            if state(b) == WAITING {
+                WRONG.store(true, Ordering::SeqCst);
+            }
+            break;
+        }
+        for t in [b, c] {
+            // SAFETY: the task's only reference.
+            unsafe { lean_dec(t.0) };
+        }
+        if n > 0 {
+            goes_on(n - 1);
+        } else {
+            LEFT.fetch_sub(1, Ordering::SeqCst);
+        }
+        0
+    }
+    fn goes_on(n: usize) {
+        // SAFETY: a new task that keeps itself: its only reference is given to that.
+        unsafe { lean_dec(lean_task_spawn_core(closure(move || link(n)), 0, true)) };
+    }
+    LEFT.store(workers + 1, Ordering::SeqCst);
+    (0..=workers).for_each(|_| goes_on(400 / (workers + 1)));
+    while LEFT.load(Ordering::SeqCst) > 0 {
+        std::thread::sleep(Duration::from_micros(50));
+    }
+    !WRONG.load(Ordering::SeqCst)
+}
+
+/// Every worker's task waits for a promise, and then in a loop for `last`. The others that run in their places end at one moment, `last` mapped on one of
+/// them, and the promise is resolved right after. Lean's worker goes from that one straight to `last`. A thread that left it to another one would leave it
+/// for good: those that waited have their places again.
+fn one_that_comes_as_others_end(workers: usize) -> bool {
+    let ran = Arc::new(AtomicBool::new(false));
+    let there = Arc::new(AtomicUsize::new(0));
+    // SAFETY: a fresh promise, shared, and lent for its task.
+    let (promise, resolved) = unsafe {
+        let p = lean_io_promise_new();
+        lean_mark_mt(p);
+        (p, Task(lean_io_promise_result_opt(p)))
+    };
+    let wait: Vec<Task> = (0..workers)
+        .map(|_| {
+            // SAFETY: the task has a reference of its own.
+            unsafe { lean_inc(resolved.0) };
+            let ran = ran.clone();
+            spawn(0, move || {
+                let resolved = resolved;
+                // SAFETY: that one.
+                unsafe { lean_dec(lean_task_get_own(resolved.0)) };
+                spins(&ran)
+            })
+        })
+        .collect();
+    let end: Vec<Task> = (0..workers)
+        .map(|_| {
+            let there = there.clone();
+            spawn(0, move || {
+                there.fetch_add(1, Ordering::SeqCst);
+                while there.load(Ordering::SeqCst) <= workers {
+                    std::hint::spin_loop();
+                }
+                1
+            })
+        })
+        .collect();
+    let sets = ran.clone();
+    let last = map(end[0], 0, move || {
+        sets.store(true, Ordering::Release);
+        1
+    });
+    // (now they may end)
+    there.fetch_add(1, Ordering::SeqCst);
+    // SAFETY: `end[0]` is this thread's, and a live promise is resolved once; then its references go.
+    unsafe {
+        lean_task_get(end[0].0);
+        lean_dec(lean_io_promise_resolve(lean_box(0), promise));
+        lean_dec(resolved.0);
+        lean_dec(promise);
+    }
+    let is_right = wait.into_iter().fold(true, |all, t| all & (value(t) == 1));
+    end.into_iter().for_each(|t| {
+        value(t);
+    });
+    value(last);
+    is_right
+}
+
 /// A thread that is no worker queues one task after the other, each at a moment when the workers have just run out of work and are about to
 /// sleep, `pause` after the last one's end: none is left lying.
 fn one_queued_as_the_workers_go_to_sleep(pause: Duration) -> bool {
@@ -325,7 +428,7 @@ fn rounds(workers: usize) {
     let mut wrong = Vec::new();
     let mut asks = |what: String, round: &dyn Fn() -> bool| {
         if let Some(i) = (0..ROUNDS).find(|_| !round()) {
-            wrong.push(format!("{what}: round {i} never ends"));
+            wrong.push(format!("{what}: round {i}"));
         }
     };
     for ends in [
@@ -360,6 +463,12 @@ fn rounds(workers: usize) {
             (0..50).all(|_| a_sync_task_begins_with_the_end_before_it(asks_s))
         });
     }
+    asks("the later one had begun first".into(), &|| {
+        who_was_queued_first_begins_first(workers)
+    });
+    asks("mapped on one of those that end".into(), &|| {
+        (0..20).all(|_| one_that_comes_as_others_end(workers))
+    });
     let mut n = 0;
     let n = std::cell::RefCell::new(&mut n);
     asks("as the workers go to sleep".into(), &|| {
@@ -373,6 +482,7 @@ fn rounds(workers: usize) {
 
 /// spec 010 FR107: a task that waits in a loop for one that was free before it gets there: whatever ended (a task, a `sync` one, one with a
 /// thread of its own, a `bind`, a promise), however its end was seen, and with 1, 2, 3 and 16 workers of which all but one are taken for good.
+/// And tasks are seen to begin in the order in which they were queued.
 #[test]
 fn whoever_sees_an_end_comes_behind_what_it_set_free() {
     if let Some(workers) = std::env::var(WORKERS).ok().and_then(|n| n.parse().ok()) {

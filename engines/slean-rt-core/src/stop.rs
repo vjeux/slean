@@ -380,8 +380,7 @@ pub(crate) fn watch() {
 }
 
 /// spec 010 FR91: the end of the process where the system refuses a thread that nothing goes on without, in stock Lean's
-/// words, which ends so for any that's refused. A panic would end one session, and leave the others waiting for what its thread holds:
-/// the task manager's lock.
+/// words, which ends so for any that's refused. A panic would end one session, and leave the others waiting for what its thread was at.
 pub(crate) fn no_thread(e: &std::io::Error) -> ! {
     // (the system's words, without the number that Rust adds)
     let e = e.to_string();

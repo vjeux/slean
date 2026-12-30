@@ -323,8 +323,8 @@ slean-rt-core	session	Session	drop	memory	the session goes when its last holder 
 slean-rt-core	session	Shared	drop	apart	around a whole run, or a wait
 slean-rt-core	session::run_pristine_tracking	Guard	drop	apart	around slean's own work: making objects, compiling, checking, starting up
 slean-rt-core	sharecommon	State	drop	memory	a reference of an object, or an object's memory
-slean-rt-core	task	Lock	drop	apart	the task manager's own work: no Lean code runs under a lock (spec 010 FR86)
 slean-rt-core	task	TaskLock	drop	apart	the task manager's own work: no Lean code runs under a lock (spec 010 FR86)
+slean-rt-core	task_queue	Queue	drop	memory	the tasks that died while they were queued, which no other one leads to: the queue goes with its session
 slean-rt-core	task::lending	Back	drop	apart	around a whole run, or a wait
 slean-rt-core	task_reads::by_ports	Scope	drop	noted	the thread-local it puts back is
 slean-rt-core	time_task	TimeTask	drop	noted	the thread-local it puts back is
@@ -372,9 +372,13 @@ slean-rt-core	stop	HERE	thread-local	refused	what the thread holds or lends: com
 slean-rt-core	stop	MAIN	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt-core	task	BIND_CONT	thread-local	noted	put back
 slean-rt-core	task	CURRENT_TASK	thread-local	noted	put back
+slean-rt-core	task	LENT	thread-local	apart	around a whole run, or a wait
+slean-rt-core	task	SERVES	thread-local	thread	the queue of the task that the worker runs, set before that begins and taken after its end
 slean-rt-core	task	WORKER	thread-local	thread	the thread's place among the task manager's workers, set once
 slean-rt-core	task::in_order	thread_local!	thread-local	apart	the task manager's own work: no Lean code runs under a lock (spec 010 FR86)
 slean-rt-core	task_reads	BY_PORTS	thread-local	noted	put back
+slean-rt-core	task_workers	ME	thread-local	thread	the worker that the thread is, set once
+slean-rt-core	task_workers	OWES	thread-local	apart	the task manager's own work: no Lean code runs between a claim that's put somewhere and the question who comes for it (spec 010 FR96)
 slean-rt-core	time_task	CURRENT	thread-local	noted	put back
 slean-rt-core	uv::event_loop	HERE	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt-core	uv::stream::at_once	thread_local!	thread-local	thread	an address of the thread's own stack, which only goes up: what holds for the whole thread

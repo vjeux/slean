@@ -114,11 +114,10 @@ impl Reporting {
     pub unsafe fn has_this_yet(&self, t: b_lean_obj_arg) -> bool {
         // SAFETY: a live task (the caller's contract), borrowed for the call.
         let task = unsafe { Borrowed::from_c(t) };
-        let session = self.session.as_deref();
-        let id = session.map_or(0, Session::id);
         loop {
             // (in this order: a task gives its value before it's done)
-            let work = crate::task::at_work(id) > of(session).ending.load(Ordering::Acquire);
+            let ending = of(self.session.as_deref()).ending.load(Ordering::Acquire);
+            let work = crate::task::at_work(self.session.as_ref()) > ending;
             if task.has_its_value() || !work {
                 return task.has_its_value();
             }

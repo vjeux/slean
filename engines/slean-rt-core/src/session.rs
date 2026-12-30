@@ -265,6 +265,8 @@ pub struct Session {
     /// spec 010 FR77: how many workers stock Lean has for its tasks, if it is a module's ([`Session::workers`]);
     /// -1 where it isn't one, and 0 for `-j0`.
     workers: AtomicI64,
+    /// Its tasks.
+    pub(crate) queue: OnceLock<Arc<crate::task_queue::Queue>>,
     /// spec 044 FR57: how much of a stack its `lean` was told to use (`--tstack`), 0 where it wasn't.
     stack: AtomicUsize,
     /// spec 044 FR57: how large a stack its code asked for (`setThreadStackSize`), for the threads of its dedicated tasks; 0 where it didn't.
@@ -353,6 +355,7 @@ impl Session {
             interrupted: AtomicBool::new(false),
             stop: crate::stop::State::new(),
             workers: AtomicI64::new(-1),
+            queue: OnceLock::new(),
             stack: AtomicUsize::new(0),
             asked_stack: AtomicUsize::new(0),
             reports: crate::reporting::Reports::default(),
@@ -419,6 +422,9 @@ impl Session {
     /// spec 010 FR77: the session is a module's, whose `lean` has `n` workers in stock Lean.
     pub(crate) fn set_workers(&self, n: u32) {
         self.workers.store(i64::from(n), Ordering::Relaxed);
+        if let Some(q) = self.queue.get() {
+            q.may_have(n);
+        }
     }
 
     /// How many workers stock Lean has for the session's tasks, if it is a module's.
@@ -632,7 +638,8 @@ impl Session {
         life < A_TASK && life & RUNS_ON == 0 && !self.stop.stuck()
     }
 
-    /// Whether the session ended ([`Session::set_ended`]), asked with the task manager's lock held.
+    /// Whether the session ended ([`Session::set_ended`]). (Where it ends right after this, what's queued then begins at once, beside the others:
+    /// `Queue::leaves`.)
     pub(crate) fn has_ended(&self) -> bool {
         self.life.is() & ENDED != 0
     }
@@ -644,7 +651,7 @@ impl Session {
 
     /// spec 044 FR39: the session ended and nothing of it runs any more: its tasks that wait never run
     /// ([`crate::task::abandon_tasks`]), and it lets go of what it holds, with them the promises they
-    /// wait for. Called without the task manager's lock. That's a module's whole environment, and freed by others
+    /// wait for. Called without a lock of the task manager's. That's a module's whole environment, and freed by others
     /// (FR47): the module's answer waits for this.
     pub(crate) fn release(self: &Arc<Self>) {
         if let Some(of_tasks) = crate::task::abandon_tasks(self) {
@@ -937,7 +944,7 @@ impl Drop for Session {
             workers: std::mem::take(&mut *lock(&self.ran_on)),
             ..self.let_go(Vec::new())
         };
-        // (perhaps with the task manager's lock held, so nobody is told here)
+        // (perhaps with a lock of the task manager's held, so nobody is told here)
         let (own, others) = std::mem::take(&mut *lock(&self.share));
         if let Some(own) = own {
             own.ends();

@@ -2568,11 +2568,12 @@ slean-rt-core	startup	INITIALIZED	atomic	immutable	set once when the runtime is 
 slean-rt-core	startup	INIT_TIME	once	immutable	how long the process's initialization took, set once
 slean-rt-core	startup	SET_UP	atomic	immutable	set once when init_runtime succeeded, before any session
 slean-rt-core	task	BIND_CONT	thread-local	thread	the continuation a Task.bind closure running on this thread left for its unfinished nested task, taken by run_task under the manager's lock when the closure returns (spec 010 FR54)
-slean-rt-core	task	COLLECT_EPOCH	atomic	process	the task manager's collection epoch, below sessions
 slean-rt-core	task	CURRENT_TASK	thread-local	thread	the task running on this thread, set and cleared around its run: the runtime's machinery
 slean-rt-core	task::in_order	thread_local!	thread-local	thread	whether this thread holds one of the task manager's locks, asked in debug builds (spec 010 FR86): the runtime's machinery
 slean-rt-core	task	IDLE_HOOKS	once	immutable	idle hooks, each registered once
 slean-rt-core	task	LOCKS	static	process	the tasks' locks, each for some of all tasks by their addresses, with the threads that wait for one of those (spec 010 FR86): the runtime's machinery
+slean-rt-core	task	LENT	thread-local	thread	whether the task that this worker runs waits in code of slean's own and has one more worker for that (spec 010 FR47), set and cleared around the wait: the runtime's machinery
+slean-rt-core	task	SERVES	thread-local	thread	the queue whose task this worker runs, set when it takes one and taken out when it asks for another: the runtime's machinery (spec 010 FR110)
 slean-rt-core	task	TASK_MANAGER	atomic	process	the task manager, the process's (a session keeps it as it is)
 slean-rt-core	task	WORKER	thread-local	thread	the place of this thread among the task manager's standard workers, set once when it starts: the runtime's machinery (spec 010 FR77)
 slean-rt-core	open_files	COUNT	atomic	process	how many descriptors sessions have open (spec 044 FR46), the process's machinery
@@ -2611,6 +2612,8 @@ slean-rt-core	task_context	HOOKS	once	immutable	registered once at start-up, bef
 slean-rt-core	task_context	LIVE	atomic	process	how many task contexts are held, the machinery's count
 slean-rt-core	task_reads	BY_PORTS	thread-local	thread	how many by_ports scopes this thread is in
 slean-rt-core	task_reads	HOOK	once	immutable	registered once, the same function whatever ran before: it records into the current frame only (spec 043 FR5)
+slean-rt-core	task_workers	ME	thread-local	thread	the worker that this thread is, set once when it starts: whoever queues something finds its pocket by that (spec 010 FR96), the runtime's machinery
+slean-rt-core	task_workers	OWES	thread-local	thread	whether this thread has put claims somewhere and has yet to ask who comes for them (spec 010 FR96), set and cleared around that: the runtime's machinery
 slean-rt-core	time_task	CURRENT	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the profiler's time task running on this thread)
 slean-rt-core	time_task	PROFILING	static	session-scoped	a SessionLocal: each run's profiling times and blocked-wait reporting (`lean --profile`), its own in a process of sessions (FR3)
 slean-rt-core	time_task::report_task_get_blocked_time	TRACE	lazy	immutable	a debug setting read once from the process environment or configuration, before any session

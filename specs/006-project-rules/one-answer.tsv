@@ -172,7 +172,8 @@ timed-wait	engines/slean-rt-core/src/reporting.rs	3
 timed-wait	engines/slean-rt-core/src/runs_linux.rs	1
 timed-wait	engines/slean-rt-core/src/session.rs	1
 timed-wait	engines/slean-rt-core/src/stop.rs	3
-timed-wait	engines/slean-rt-core/src/task.rs	4
+timed-wait	engines/slean-rt-core/src/task.rs	2
+timed-wait	engines/slean-rt-core/src/task_workers.rs	2
 timed-wait	engines/slean-rt-core/src/turns.rs	1
 timed-wait	engines/slean-rt-core/src/uv/ev.rs	1
 timed-wait	engines/slean-rt-core/src/uv/stream.rs	1

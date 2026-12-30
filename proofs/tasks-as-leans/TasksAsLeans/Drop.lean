@@ -269,12 +269,12 @@ theorem drop_locked (g : s.Inv P) (h : s.At i c l fs w) (a : P.act l = .drop t k
       rw [leaving_tr]
       show _ + (s.locked.back + 0) + ((s.locked.line ++ []).filter _).length + (s.locked.leaving + 0) = _
       rw [List.append_nil, List.map_nil, List.sum_nil]; omega
-  refine ⟨(s.locked.then_ (dies t x2) i (some { frames := .runs c k :: fs, worker := w }) 0 0).gives, ?_, g.lockedDone (by rw [show s.threads i = _ from h]; rfl) (drop_moves g2 hl hx2 hv2 hd2 a) (g2.died hl hx2 hv2) ln st fun j n e => by rw [then_other n]; exact e⟩
+  refine ⟨s.locked.then_ (dies t x2) i (some { frames := .runs c k :: fs, worker := w }) 0 0, ?_, g.lockedDone (by rw [show s.threads i = _ from h]; rfl) (drop_moves g2 hl hx2 hv2 hd2 a) (g2.died hl hx2 hv2) ln st fun j n e => by rw [then_other n]; exact e⟩
   unfold Line.step
   have e1 : (x.val.isSome || x.dead) = false := by rw [hv, hd]; rfl
   have e2 : x.code.isNone = false := by cases h : x.code <;> simp_all
   simp only [hi, Option.bind_eq_bind, Option.bind_some, Bool.not_true, Bool.false_and, Bool.false_eq_true, ↓reduceIte, a, hx, e1, e2, hx2]
-  exact congrArg (fun S : LSt M L V => some S.gives) (dies_goes hl hx2)
+  exact congrArg some (dies_goes hl hx2)
 
 end Tasks.LSt
 

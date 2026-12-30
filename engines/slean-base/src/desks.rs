@@ -208,8 +208,8 @@ pub struct Run {
     promised: Mutex<Vec<Weak<Job>>>,
     /// None for the process's own work.
     is: Option<Arc<dyn Fn() -> Option<Arc<dyn Runs>> + Send + Sync>>,
-    /// How many of Lean's tasks in it compute, or wait for a thread to do that ([`Run::has_tasks`]).
-    tasks: AtomicUsize,
+    /// Says how many of Lean's tasks in it compute, or wait for a thread to do that ([`Run::has_tasks`]).
+    tasks: OnceLock<Box<dyn Fn() -> usize + Send + Sync>>,
     /// How many are at work in it, and in its parts, ahead of whoever needs them ([`may_begin_ahead`]).
     ahead: AtomicUsize,
     /// What the machine's processors do; and for how many of these there were some as somebody of the run asked last, and when that was.
@@ -234,7 +234,7 @@ impl Run {
             parts: Mutex::default(),
             promised: Mutex::default(),
             is,
-            tasks: AtomicUsize::new(0),
+            tasks: OnceLock::new(),
             ahead: AtomicUsize::new(0),
             processors: Mutex::new((slean_os::Load::new(), None)),
         })
@@ -2625,14 +2625,14 @@ pub fn knows_what_tasks_leave(left: fn() -> Option<usize>) {
 }
 
 impl Run {
-    /// `n` of Lean's tasks in it compute from now on, or wait for a thread to do that. (It's a word that whoever asks reads: the runtime counts them behind a lock that all tasks need.)
-    pub fn has_tasks(&self, n: usize) {
-        self.tasks.store(n, Ordering::Relaxed);
+    /// It has tasks of Lean's from now on, and `count` says how many of them compute at that moment, or wait for a thread to do that. (Said once. Whoever asks holds no lock for it, and `count` takes none.)
+    pub fn has_tasks(&self, count: impl Fn() -> usize + Send + Sync + 'static) {
+        let _ = self.tasks.set(Box::new(count));
     }
 
     /// ([`Run::has_tasks`])
     pub fn tasks(&self) -> usize {
-        self.tasks.load(Ordering::Relaxed)
+        self.tasks.get().map_or(0, |count| count())
     }
 }
 
@@ -3793,15 +3793,19 @@ mod tests {
             assert_eq!(may(9), 6, "there are no tasks yet");
             knows_what_tasks_leave(|| Some(LEFT.load(Ordering::SeqCst)));
             let own = here();
+            /// How many tasks that run has.
+            static TASKS: AtomicUsize = AtomicUsize::new(0);
+            let has_tasks = |n| TASKS.store(n, Ordering::SeqCst);
+            own.has_tasks(|| TASKS.load(Ordering::SeqCst));
             assert_eq!([0, 1, 4, 9].map(may), [0, 1, 4, 6]);
             assert_eq!([0, 2, 9].map(|n| begin_ahead(9, || n).len()), [0, 2, 6]);
-            own.has_tasks(4);
+            has_tasks(4);
             assert_eq!(may(9), 2, "its tasks have the others");
             LEFT.store(1, Ordering::SeqCst);
             assert_eq!(may(9), 1, "and those of other runs");
-            own.has_tasks(9);
+            has_tasks(9);
             assert_eq!(may(9), 0, "more tasks wait than it has threads");
-            own.has_tasks(0);
+            has_tasks(0);
             LEFT.store(6, Ordering::SeqCst);
 
             // some that nobody has begun: the system doesn't know of them yet
@@ -3848,9 +3852,9 @@ mod tests {
             let before = in_run(Some(run.clone()));
             assert_eq!(may(9), 4, "all have six threads together");
             LEFT.store(usize::MAX, Ordering::SeqCst);
-            own.has_tasks(5);
+            has_tasks(5);
             assert_eq!(may(9), 6, "and each run its own, with its own tasks");
-            own.has_tasks(0);
+            has_tasks(0);
             begin(1);
             assert_eq!(may(9), 5);
             drop(in_run(before));

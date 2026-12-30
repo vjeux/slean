@@ -60,7 +60,7 @@ theorem over_done (g : s.Inv P) (h : s.At i none l fs w) {v : V} (a : P.act l = 
 /-! ## The process ends: everything that's queued may run now -/
 
 theorem shut_done (g : s.Inv P) (h : s.At i c l fs w) {k : L} (a : P.act l = .shut k) :
-    Done P i s ((({ s.locked with shut := true } : LSt M L V).goes i (.runs c k :: fs)).starts).gives := by
+    Done P i s (({ s.locked with shut := true } : LSt M L V).goes i (.runs c k :: fs)).starts := by
   have st := g.locked
   obtain ⟨⟨loc, gg⟩, still⟩ := g
   obtain ⟨loc', g'⟩ := gg.go s.line rfl
@@ -79,26 +79,24 @@ theorem shut_done (g : s.Inv P) (h : s.At i c l fs w) {k : L} (a : P.act l = .sh
     simp only [Official.moves, Official.step, raw_at hl, Option.bind_eq_bind, Option.bind_some, a, l0, Option.isSome_none, Bool.false_eq_true, ↓reduceIte]
     exact congrArg some (raw_goes (P := P) hlS k).symm
   have es : W.starts = starts.go W.queued W := rfl
-  show Done P i s W.starts.gives
+  show Done P i s W.starts
   rw [es]
   obtain ⟨loc2, g2⟩ := gW.starts W.queued
   have l2 : (starts.go W.queued W).line = [] := (starts_go_line _ _).trans lW
   have s2 : (starts.go W.queued W).Settled := starts_leaves _ (Nat.le_refl _) gW.toQueue
-  refine ⟨?_, ⟨⟨loc2, g2.gives⟩, fun _ => by rw [gives_is g2]; exact givesTo_settled s2 _⟩, fun j n => .inr fun e => ?_⟩
+  refine ⟨?_, ⟨⟨loc2, g2⟩, fun _ => s2⟩, fun j n => .inr fun e => ?_⟩
   rotate_left
-  · show (((starts.go W.queued W).threads j).map _).isSome = true
-    rw [Option.isSome_map]
-    refine starts_stay _ W ?_
+  · refine starts_stay _ W ?_
     show (upd s.locked.threads i _ j).isSome = true
     simp only [upd, n, ↓reduceIte]; exact e
-  rw [abs_raw P s, abs_empty (S := (starts.go W.queued W).gives) l2]
+  rw [abs_raw P s, abs_empty (S := starts.go W.queued W) l2]
   refine By.trans (.one mv (.inr (st.quiet g'.toShape line)) (g'.calm i (by rw [show s.locked.threads i = _ from hl]; rfl))) ?_
-  exact ((drain _ _ (Nat.le_refl _) gW.toShape gW.toQueue lW 0).1 (Nat.zero_le _)).trans (gives_followed g2 l2 s2)
+  exact (drain _ _ (Nat.le_refl _) gW.toShape gW.toQueue lW 0).1 (Nat.zero_le _)
 
 /-- And it waits until nothing runs or is queued. -/
 theorem join_done (g : s.Inv P) (h : s.At i c l fs w) {k : L} (a : P.act l = .join k)
     (e : (decide (s.locked.made = 0) && decide (s.locked.back = 0) && (List.range (s.locked.nextTask + 1)).all fun j => j == i || (s.locked.threads j).isNone) = true) :
-    Done P i s (s.locked.goes i (.runs c k :: fs)).gives := by
+    Done P i s (s.locked.goes i (.runs c k :: fs)) := by
   obtain ⟨loc, gg⟩ := g.good
   have hl : s.locked.At i c l fs w := locked_thread gg h
   refine own_goes g h _ ?_
