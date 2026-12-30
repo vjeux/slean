@@ -127,13 +127,13 @@ open Lean
 initialize liked : TagAttribute ← registerTagAttribute `liked "liked"
 --! file A.lean
 import Ext
-theorem a : True := trivial
+def a : Nat := 1
 --! file B.lean
 import A
-@[liked] theorem c : True := trivial
+@[liked] def c : Nat := 3
 --! then
 --! more A.lean
-@[liked] theorem b : True := trivial
+@[liked] def b : Nat := 2
 
 --! case an attribute with a parameter, asked and given
 --! runs

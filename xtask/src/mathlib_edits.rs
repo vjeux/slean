@@ -233,10 +233,9 @@ impl Check {
                 wrong.extend(differ);
             }
         }
-        // (`main`'s slean leaves some of them, and there it's wrong if none was left; here each is built again, as `looks_elsewhere.rs` says)
-        if left != 0 {
+        if left == 0 {
             also.push(format!(
-                "after {edits} edits of a theorem more slean left {left} module(s) as they were that stock Lean built, and on this version it's to leave none"
+                "after {edits} edits of a theorem more slean built each module that stock Lean built: none was left as it was (spec 043 FR34)"
             ));
         }
         also.extend(self.in_the_editor()?);

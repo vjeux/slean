@@ -387,7 +387,7 @@ import A
 def g (l : List Nat) : Nat := l.length
 
 --! case another one is deprecated in favor of one that is
---! runs
+--! needn't
 --! file A.lean
 def g (l : List Nat) : Nat := l.length
 def h (l : List Nat) : Nat := l.length
