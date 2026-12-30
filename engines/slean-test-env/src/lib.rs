@@ -139,6 +139,18 @@ pub fn copy_program(from: &Path, to: &Path) -> std::io::Result<()> {
     Err(std::io::Error::other(said.trim().to_string()))
 }
 
+/// What this process has in the machine's memory, in bytes, without what it has given back. (macOS goes on counting that as resident until somebody needs the pages, but not as the process's own.
+/// Windows calls its own what it has asked for, in memory or not.)
+pub fn in_memory() -> usize {
+    let held = slean_base::mem::held();
+    let now = match cfg!(target_os = "macos") {
+        true => held.own,
+        false => held.resident,
+    };
+    // fits: less than the address space
+    now as usize
+}
+
 /// Writes `bytes`, as many as are there, over the file at `path` in place, and puts its modification time back: only the
 /// time of its last change, which nobody can set, tells that it holds something else (spec 011 FR33).
 pub fn store_over(path: &Path, bytes: &[u8]) {

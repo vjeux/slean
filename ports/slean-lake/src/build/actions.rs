@@ -1176,7 +1176,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("slean-tools-file-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         for writes in [Writes::OneFile, Writes::Others, Writes::ByItsName] {
-            let at = dir.join("made/a.o");
+            let at = dir.join("made").join("a.o");
             let name = at.to_str().unwrap();
             let there = || std::fs::read_to_string(&at).ok();
             let all = || {

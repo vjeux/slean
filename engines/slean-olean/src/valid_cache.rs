@@ -1327,7 +1327,8 @@ mod tests {
                 assert_eq!(cmp_stable(e, &s), stable(&words_at(e)).cmp(&s));
             }
         }
-        // A byte of the first entry's digest changed: neither the MAC nor that entry's seal checks.
+        // A byte of the first entry's digest changed: neither the MAC nor that entry's seal checks. (Nobody writes into a mapped file on Windows.)
+        drop(index);
         let mut bytes = std::fs::read(&idx).unwrap();
         bytes[INDEX_HEAD + 70] ^= 1;
         std::fs::write(&idx, &bytes).unwrap();

@@ -93,11 +93,12 @@ fn a_dying_process_loses_no_output() {
         // a program's standard error is Lean's: no line of slean's own
         assert!(!out.contains("slean:"), "{how}: {out}");
     }
-    // an internal panic that aborts loses `stdout`, as Lean's `abort` does
+    // an internal panic that aborts loses `stdout`, as Lean's `abort` does (macOS's writes it out first)
     for how in ["internal", "oom"] {
         let (out, status) = child(how, &abort);
         assert!(out.contains("INTERNAL PANIC: "), "{how}: {out}");
-        assert!(!out.contains("out before"), "{how}: {out}");
+        let is_kept = cfg!(target_os = "macos");
+        assert_eq!(out.contains("out before"), is_kept, "{how}: {out}");
         assert_eq!(status.code(), ABORTS, "{how}: {status}");
     }
 }

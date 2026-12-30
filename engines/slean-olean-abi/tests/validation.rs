@@ -301,8 +301,12 @@ fn a_file_is_recorded_once_its_identity_lasts() {
     let recorded = |file: &std::path::Path, by_reader: bool| {
         let path = file.to_str().unwrap();
         if by_reader {
-            // SAFETY: the externs on a region file of this test.
-            unsafe { free(region_of(read(file, &[]).expect("the copy reads"))) };
+            // SAFETY: the externs on a region file of this test. (While somebody writes a file it's an error on Windows, as in Lean, and nothing is recorded.)
+            match unsafe { read(file, &[]) } {
+                // SAFETY: as above.
+                Ok(read) => unsafe { free(region_of(read)) },
+                Err(why) => assert!(cfg!(windows), "the copy reads: {why}"),
+            }
         } else {
             slean_olean_abi::reader::parts_validate(&[path]).unwrap();
         }

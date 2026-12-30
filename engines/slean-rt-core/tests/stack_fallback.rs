@@ -1,7 +1,7 @@
 //! Threads that run Lean code fall back to smaller stacks when the system refuses Lean's 1 GiB
 //! (spec 010 FR21).
-// resource limits (`setrlimit`) are Unix's
-#![cfg(unix)]
+// a limit on the address space, which Linux alone keeps: macOS takes one (`setrlimit`) and gives more all the same
+#![cfg(target_os = "linux")]
 
 use std::sync::{Arc, Mutex};
 

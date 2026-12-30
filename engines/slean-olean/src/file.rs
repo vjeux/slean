@@ -501,6 +501,9 @@ mod tests {
         let map = one.mapped().unwrap();
         assert!(Arc::ptr_eq(&map, &again.mapped().unwrap()));
         let written = slean_base::file::written(&std::fs::metadata(&path).unwrap()).unwrap();
+        // (Windows lets nobody write into a file as long as it's mapped)
+        assert_eq!(std::fs::write(&path, "two").is_ok(), !cfg!(windows));
+        drop(map);
         std::fs::write(&path, "two").unwrap();
         let f = std::fs::File::options().write(true).open(&path).unwrap();
         f.set_modified(written).unwrap();

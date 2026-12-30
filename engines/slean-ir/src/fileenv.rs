@@ -2201,10 +2201,13 @@ run_meta do
         let c = FileEnv::open_modules(std::slice::from_ref(&prelude), &search).unwrap();
         assert!(!Arc::ptr_eq(a.mods[0].image(), c.mods[0].image()));
         assert_eq!(a.num_decls(), c.num_decls());
-        // Stored over with as many bytes, its time put back (spec 011 FR33. Red first: the image before was used.)
-        slean_test_env::store_over(&ir, &std::fs::read(&ir).unwrap());
-        let e = FileEnv::open_modules(std::slice::from_ref(&prelude), &search).unwrap();
-        assert!(!Arc::ptr_eq(c.mods[0].image(), e.mods[0].image()));
+        // Stored over with as many bytes, its time put back (spec 011 FR33. Red first: the image before was used.) Windows lets nobody do that while it's mapped.
+        #[cfg(unix)]
+        {
+            slean_test_env::store_over(&ir, &std::fs::read(&ir).unwrap());
+            let e = FileEnv::open_modules(std::slice::from_ref(&prelude), &search).unwrap();
+            assert!(!Arc::ptr_eq(c.mods[0].image(), e.mods[0].image()));
+        }
         // Kept only while an environment holds it.
         let weak = Arc::downgrade(c.mods[0].image());
         drop((a, b, c));

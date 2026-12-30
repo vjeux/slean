@@ -1292,8 +1292,8 @@ mod native_tests {
             );
             assert!(super::lookup_native(name).is_null(), "{name}: refused");
         }
-        // The C library's math functions, loaded here as slean's binary links them.
-        #[cfg(unix)]
+        // The C library's math functions, loaded here as slean's binary links them. (The other two have them where the rest of it is.)
+        #[cfg(target_os = "linux")]
         super::objects::load(c"libm.so.6", true).expect("the C library's libm");
         for name in ["sqrt", "sin", "atan2f", "fma"] {
             assert!(

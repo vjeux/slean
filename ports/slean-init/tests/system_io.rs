@@ -55,6 +55,7 @@ fn files_read_and_write_as_lean_reads_and_writes_them() {
         io::handle_read_to_end(&h).unwrap().as_str(),
         "one\ntwo\r\nthree"
     );
+    drop(h); // (nobody removes the directory of an open file on Windows)
 
     // through the stream's `read`, whose `USize` argument arrives boxed (`lean_box_usize`)
     let h = lean_types::externs::init::system::io::mk(&path(&f), 0).unwrap();
@@ -76,10 +77,12 @@ fn files_read_and_write_as_lean_reads_and_writes_them() {
         )
     );
     let e = io::read_file(&path(&d.join("missing"))).unwrap_err();
+    // (it asks for the file's size first, which libuv does: its own number on Windows, in official Lean's words, too)
+    let number = if cfg!(windows) { 4058 } else { 2 };
     assert_eq!(
         io_error::to_string(e).as_str(),
         format!(
-            "no such file or directory (error code: 2)\n  file: {}",
+            "no such file or directory (error code: {number})\n  file: {}",
             d.join("missing").display()
         )
     );
@@ -202,7 +205,12 @@ fn paths_split_and_join_as_lean_objects() {
         file_path::with_extension(p.clone(), &LString::new("xz"))
             .to_string()
             .as_str(),
-        "/a/b/file.tar.xz"
+        // (it goes together again with the system's own separator)
+        if cfg!(windows) {
+            "/a/b\\file.tar.xz"
+        } else {
+            "/a/b/file.tar.xz"
+        }
     );
     let abs = FilePath::mk(LString::new("/c"));
     assert_eq!(file_path::join(p, abs).to_string().as_str(), "/c");

@@ -1876,7 +1876,8 @@ mod tests {
                 );
             }
         }
-        #[cfg(unix)]
+        // (the other two systems' `ar` makes none such)
+        #[cfg(target_os = "linux")]
         {
             let st = std::process::Command::new("ar")
                 .args(["rcs", "--thin"])

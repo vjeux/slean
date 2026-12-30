@@ -3,15 +3,8 @@
 //! blocks sit after the free ones; slean-rt's own heap holds only Lean's small objects, so
 //! without the trim a long-lived process kept the peak of every thread's Rust allocations.
 
+use slean_test_env::in_memory;
 use std::ffi::c_void;
-
-/// The process's resident memory in bytes.
-fn resident() -> usize {
-    // fits: less than the address space
-    slean_os::held(None)
-        .expect("what this process holds")
-        .resident as usize
-}
 
 const THREADS: usize = 8;
 const BLOCKS: usize = 1000;
@@ -54,11 +47,11 @@ fn collect_all_gives_the_c_librarys_free_memory_back() {
         .map(|h| h.join().unwrap())
         .collect();
     let freed = THREADS * BLOCKS * BIG;
-    let before = resident();
+    let before = in_memory();
     // the positive control: the freed blocks are still resident before the trim
     assert!(before > freed / 2, "{before} resident, {freed} freed");
     slean_rt_core::task::collect_all();
-    let after = resident();
+    let after = in_memory();
     assert!(
         before.saturating_sub(after) > freed / 2,
         "{before} -> {after} resident after collect_all ({freed} freed)"

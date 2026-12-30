@@ -2715,7 +2715,8 @@ mod tests {
     #[test]
     #[cfg(unix)]
     fn a_file_that_may_have_changed_unseen_is_known_by_its_bytes() {
-        let region = |text| region_of(text, 0x2000_0000);
+        // (where nothing is on any system: a program for macOS has nothing below 4 GiB)
+        let region = |text| region_of(text, 0x2000_2000_0000);
         let dir = std::env::temp_dir().join(format!("slean-same-bytes-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("M.ir").to_str().unwrap().to_string();
@@ -2942,7 +2943,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         for (i, damaged) in (0..40).flat_map(|i| [(i, false), (i, true)]) {
             let path = dir.join(format!("M{i}{damaged}.olean"));
-            let base = 0x6000_0000 + 0x2_0000 * i as u64;
+            let base = 0x2000_6000_0000 + 0x2_0000 * i as u64;
             let mut bytes = region_of(b"x", base);
             if damaged {
                 // (in the first object: from Lean v4.37 on the data's length stands before it, and more behind the data)
@@ -3075,7 +3076,7 @@ mod tests {
         // SAFETY: two fresh anonymous pages, the second made unreadable; the data section is the
         // first one's last 16 bytes, which the test writes; both are unmapped at the end.
         unsafe {
-            let page = 4096;
+            let page = slean_os::page_size();
             let m = libc::mmap(
                 std::ptr::null_mut(),
                 2 * page,
