@@ -296,7 +296,8 @@ impl Walk {
     }
 
     /// [`Walk::same`] compares closures by the function that they run and by what it's given: not by the environment that the interpreter looks it up in, nor by whether it was
-    /// compiled just in time in between ([`crate::states::received`], [`crate::states::stands_for`]). For two that were made in different environments.
+    /// compiled just in time in between ([`crate::states::received`], [`crate::states::stands_for`]). For two that were made in different environments. And with [`Walk::thunks`] it waits
+    /// for one that another thread is running: other imports can have one of the two states, too, and their threads look into it meanwhile.
     pub fn runs(mut self) -> Walk {
         self.runs = true;
         self
@@ -350,7 +351,7 @@ impl Walk {
 
     /// Two objects at one place of a diff ([`Walk::thunks`]).
     fn pair<'a>(&self, a: &'a Obj, b: &'a Obj) -> (Node<'a>, Node<'a>) {
-        let ask = |o| node_in(o, thunk_closure_shared(o).is_some());
+        let ask = |o| node_in(o, self.runs || thunk_closure_shared(o).is_some());
         let may_ask = !slean_base::regions::is_read();
         match (node_walked(a), node_walked(b)) {
             (Node::Thunk(x), Node::Thunk(y))
@@ -590,6 +591,10 @@ impl Walk {
                     if let (Some(ca), Some(cb)) = (self.closure_of(a), self.closure_of(b)) {
                         later.push((ca, cb));
                         continue;
+                    }
+                    if self.runs && !slean_base::regions::is_read() {
+                        // (one of them is running)
+                        let _ = (node_in(a, true), node_in(b, true));
                     }
                     if matches!((node(a), node(b)), (Node::Thunk(None), Node::Thunk(None))) {
                         return Some("thunks");
@@ -1410,7 +1415,8 @@ mod tests {
         assert_ne!(walk().fingerprint(&of), walk().fingerprint(&would_run));
     }
 
-    /// spec 043 FR28: nor does a walk wait for a thunk that another thread is running: it has no digest until that ends.
+    /// spec 043 FR28: nor does a walk wait for a thunk that another thread is running: it has no digest until that ends. (But for one that compares two imports' states with
+    /// `SLEAN_DEBUG=recheck`: spec 044 FR18.)
     #[test]
     fn a_thunk_that_runs_is_not_waited_for() {
         use std::sync::{Arc, Barrier};
@@ -1426,6 +1432,8 @@ mod tests {
             |run: Obj| unsafe { Obj::from_raw(slean_rt::lean::lean_mk_thunk(run.into_raw())) };
         let runs = crate::Shared::new(thunk(run.into_obj()));
         let other = thunk(crate::closure::Closure::from_fn(1, |_| s("its value")).into_obj());
+        let third = thunk(crate::closure::Closure::from_fn(1, |_| s("its value")).into_obj());
+        let third = crate::Shared::new(third);
         let walk = || Walk::new(1000).in_memory().closures().thunks();
         let get = |t: &Obj| {
             crate::LThunk::<LString>::cast_ref(t)
@@ -1446,7 +1454,14 @@ mod tests {
                 walk().diff(&other, runs.get()),
             );
             assert!(!same(runs.get(), &other) && !same(&other, runs.get()));
+            let waits = |a: &crate::Shared<Obj>, b: &crate::Shared<Obj>| {
+                Walk::new(1000).runs().thunks().differ(a.get(), b.get())
+            };
+            let [one, two] =
+                [[&runs, &third], [&third, &runs]].map(|[a, b]| scope.spawn(move || waits(a, b)));
+            std::thread::sleep(std::time::Duration::from_millis(20));
             ends.wait();
+            assert_eq!([one, two].map(|it| it.join().unwrap()), [None, None]);
             (closure.is_none(), digest, unasked, asked, from)
         });
         assert_eq!((closure, digest, unasked, asked), (true, None, None, None));
