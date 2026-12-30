@@ -789,6 +789,9 @@ fn render_str(f: &Format, w: usize, indent: usize, column: usize) -> String {
             self.0.push_str(s);
             self.1 = self.1.add(&Nat::small(s.chars().count()));
         }
+        fn push_no_text(&mut self, _: &LString) {
+            unreachable!("each string here is a text");
+        }
         fn push_newline(&mut self, indent: &Nat) {
             let n = indent.to_small().expect("a small indentation");
             self.0 += &format!("\n{}", " ".repeat(n));

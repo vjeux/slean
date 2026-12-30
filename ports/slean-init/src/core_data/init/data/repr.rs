@@ -18,7 +18,7 @@ pub fn char_quote(c: char) -> LString {
 /// `String.quote s`: `s` as a string literal.
 #[lean_obj::lean_export("String.quote")]
 pub fn string_quote(s: LString) -> LString {
-    LString::new(&quote::string(s.as_str()))
+    LString::new(&quote::string(&slean_rt::string::read(&s)))
 }
 
 /// `Nat.reprFast n`: the decimal digits of `n`, those of 0 to 127 from Lean's own table of them.
