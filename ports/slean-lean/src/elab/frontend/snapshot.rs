@@ -189,6 +189,8 @@ pub(super) fn save(path: &FilePath, env: &LeanEnvironment, root: &Obj) -> Result
 /// `text` written as the file `path`, whole: a load that comes meanwhile finds this one or the one before.
 fn write_deps(path: &FilePath, text: &LString) -> Result<(), IoError> {
     let file = path.to_string();
+    let may = slean_rt::runs::asks_to_write(file.as_str().as_ref());
+    may.map_err(|why| crate::env::module_data::user_error(&why))?;
     let written = slean_base::replace::New::at(file.as_str().as_ref()).and_then(|mut new| {
         std::io::Write::write_all(&mut *new, text.as_bytes())?;
         new.put()

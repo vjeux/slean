@@ -36,7 +36,7 @@ The controls: without one of the two rules a file's answer goes by another one's
 | the same: and what else would have to be one | `engines/slean-rt-core/src/session.rs` `made_for_all` | `40d1e018` |
 | `Rules.leaves` | `engines/slean-rt-core/src/session.rs` `leaves_before` | `5d8ac27c` |
 | the same, where something is done all the same | `engines/slean-rt-core/src/session.rs` `Session::stays` | `bfa97110` |
-| `beyond`: something outside | `engines/slean-rt-core/src/io.rs` `refused` | `4060e51f` |
+| `beyond`: something outside | `engines/slean-rt-core/src/io.rs` `refused` | `9433ba8f` |
 | `beyond`: code of the file's own | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::own_code` | `ea739291` |
 | `Act.goes` | `engines/slean-rt-core/src/session.rs` `Session::is_told_to_leave` | `1bf21093` |
 | `together`: what each file begins with, which is the import of all of them | `engines/slean-driver/src/check.rs` `Work::answer` | `7b82c189` |

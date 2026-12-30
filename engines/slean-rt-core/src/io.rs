@@ -860,7 +860,7 @@ fn handle_of(
 /// before the effect, and is over.
 pub(crate) fn refused() -> Option<Owned> {
     crate::session::leaves_before("a change outside");
-    crate::session::over().then(|| Owned::io_user_error("the run of this file is over"))
+    crate::session::over().then(|| Owned::io_user_error(crate::runs::IS_OVER))
 }
 
 /// spec 031 FR106: what opening `name` in Lean's `mode` saw or did, `opened` being what came of it: a

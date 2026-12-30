@@ -353,6 +353,7 @@ pub(crate) fn write_module_as(
     read: Arc<ImportRead>,
 ) -> Result<Obj, IoError> {
     let path = fname.to_string().as_str().to_owned();
+    slean_rt::runs::asks_to_write(path.as_ref()).map_err(|why| user_error(&why))?;
     if let Some((stem, Part::Slean)) = Part::split(&path) {
         if slean_base::olean_only() {
             let olean = FilePath::mk(lean_obj::LString::new(&Part::Olean.name(stem)));

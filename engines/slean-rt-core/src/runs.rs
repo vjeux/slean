@@ -260,6 +260,9 @@ pub fn too_late(does: &str) -> String {
     }
 }
 
+/// What a run is told that would change something outside, or needs a process of its own, once it's over or has left.
+pub(crate) const IS_OVER: &str = "the run of this file is over";
+
 /// spec 044 FR48: for code that `does` what needs `what` of a process of its own: the error where its run shares one. The run leaves then, to
 /// start over in such a process ([`crate::session::leave`]), or it can't any more ([`too_late`]).
 pub fn own_process(what: &'static str, does: &str) -> Result<(), String> {
@@ -267,7 +270,7 @@ pub fn own_process(what: &'static str, does: &str) -> Result<(), String> {
         return Ok(());
     }
     Err(match crate::session::leave(what) {
-        true => "the run of this file is over".into(),
+        true => IS_OVER.into(),
         false => too_late(does),
     })
 }
@@ -320,4 +323,14 @@ pub(crate) fn effect_on(path: &Path) {
     if !own_files(|own| own.has(path)) {
         effect()
     }
+}
+
+/// spec 044 FR39, FR41, FR62: slean's own code is about to write the file `path` because Lean code asked for it, and not by a function of `IO.FS`: it asks first what each of those asks.
+/// An error where the run changes nothing outside any more, or leaves for this.
+pub fn asks_to_write(path: &Path) -> Result<(), String> {
+    if crate::io::refused().is_some() {
+        return Err(IS_OVER.into());
+    }
+    effect_on(crate::session::resolve(path).as_deref().unwrap_or(path));
+    Ok(())
 }
