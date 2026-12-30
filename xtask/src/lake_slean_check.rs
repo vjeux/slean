@@ -60,6 +60,7 @@ mod links;
 mod loaded_later;
 #[cfg(unix)]
 mod long_names;
+mod looks_elsewhere;
 mod many_waits;
 mod names_like_files;
 mod names_of_lake;
@@ -8257,6 +8258,19 @@ fn step_171(check: &Check) -> Result<(), String> {
 }
 
 /// Step 172 of [`run`].
+fn step_179(check: &Check) -> Result<(), String> {
+    // 179. A module whose own code looks into one that its source doesn't import, or elaborates another file (spec 043 FR34): see [`looks_elsewhere`].
+    let dir = check.scratch.join("looks-elsewhere");
+    let wrong = looks_elsewhere::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        179,
+        "no module stays above an edit whose own code looks into another one, or elaborates another file (spec 043 FR34)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 fn step_172(check: &Check) -> Result<(), String> {
     // 172. The jobs of a build's modules are made from below, on all threads (spec 031 FR146): see [`from_below`].
     let dir = check.scratch.join("from-below");
@@ -8871,6 +8885,7 @@ const STEPS: &[Step] = &[
     #[cfg(target_os = "linux")]
     (170, step_170),
     (171, step_171),
+    (179, step_179),
     (172, step_172),
     (174, step_174),
     #[cfg(target_os = "linux")]

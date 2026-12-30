@@ -61,7 +61,7 @@ validate ahead of it (spec 017 FR28): what it reads and answers doesn't go by th
 | `bad` | `ports/slean-lean/src/env/import_walk.rs` `Walk::build` | `e828a228` |
 | `takeIf`, with `now` | `ports/slean-lean/src/env/import_walk.rs` `built` | `883f8428` |
 | `left`, `Met.whole` | `ports/slean-lean/src/env/import_walk.rs` `Walk::left` | `3ed8bfeb` |
-| the state after an error | `ports/slean-lean/src/env/module_data.rs` `import_modules_core` | `af6a7adb` |
+| the state after an error | `ports/slean-lean/src/env/module_data.rs` `import_modules_core` | `e8051caf` |
 | `World.build`: many of them, on threads | `ports/slean-lean/src/env/pack_read.rs` `build_all_of` | `4f1738f6` |
 | `mapOf`, once | `ports/slean-lean/src/env/import_walk.rs` `state` | `7a185a3b` |
 | `insert` | `engines/slean-rt/src/containers/hash_map.rs` `insert_with` | `a03cadc5` |

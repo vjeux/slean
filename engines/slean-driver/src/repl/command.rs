@@ -237,6 +237,7 @@ pub fn import_header(input: &str) -> Result<Header, IoError> {
         LArray::from_vec(vec![]),
         true,
         lean_types::init::prelude::Name::anonymous(),
+        slean_lean::env::fs_view::Whose::Sleans,
     )?;
     let state = slean_lean::elab::command::mk_state(r.fst().clone(), r.snd().clone(), opts);
     Ok(Header {

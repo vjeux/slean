@@ -67,6 +67,7 @@ pub fn main(args: lean_types::List<LString>) -> Result<Obj, IoError> {
         false,
         lean_types::lean::environment::OLeanLevel::from_repr(2),
         lean_obj::Value::into_obj(empty_arts),
+        slean_lean::env::fs_view::Whose::Sleans,
     )?;
     // `constants.tail?.map fun cs => cs.map fun c => decodeNameLit …`.
     let constants_q = match constants.split_first() {
