@@ -18,7 +18,6 @@ pub mod pages;
 #[cfg(windows)]
 pub mod places;
 pub mod room;
-#[cfg(unix)]
 pub mod shared;
 pub mod start;
 pub mod twice;

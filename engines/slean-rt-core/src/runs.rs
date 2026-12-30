@@ -18,96 +18,46 @@ use slean_base::imported::Says;
 use std::path::{Component, Path, PathBuf};
 
 #[cfg(unix)]
-#[path = "runs_unix.rs"]
-pub(crate) mod imp;
+mod end;
+pub(crate) mod noted;
 
-/// On Windows every module's run is a process of its own, and no build goes on in a new one: there is no table. A run says itself whether it had effects, to the build that has
-/// started it ([`Says`]).
+/// No module's run shares a process with others on Windows by now, and no build goes on in a new one.
 #[cfg(windows)]
-pub(crate) mod imp {
-    pub(super) const SAYS_IT_ITSELF: bool = true;
-    pub struct Run;
+mod end {
+    use core::sync::atomic::{AtomicU64, Ordering};
 
-    impl Run {
-        pub fn had_effects(&self) -> bool {
-            false
-        }
-        pub fn variable(&self) -> (&'static str, String) {
-            unreachable!("no run is noted here")
-        }
-        pub fn index(&self) -> usize {
-            0
-        }
-        pub fn is_unknown(&self) {}
-        pub fn notes(&self, _: &crate::session::Session) {}
+    pub fn set_up(_: fn()) {}
+    pub(crate) fn fatal(_: i32, _: bool) {}
+    pub(crate) fn stopped(_: usize) {}
+    pub(super) fn begins_anew() {}
+    pub(super) fn stay_if_ending() {}
+    pub(super) fn unless_ending(count: &AtomicU64) {
+        count.fetch_add(1, Ordering::SeqCst);
     }
-
-    pub(super) fn read_environment() {
-        if super::OWN.says.get().is_some() {
-            super::writes_outputs_of(&std::env::args().collect::<Vec<_>>());
-        }
-    }
-    pub fn run(_: &str, _: Option<&std::path::Path>) -> Option<Run> {
-        None
-    }
-    pub fn before(_: &str) -> Option<super::Before> {
-        None
-    }
-    pub fn targets_run() {}
-    pub struct OfLakes;
-    pub fn repeatable() -> OfLakes {
-        OfLakes
-    }
-    pub fn to_its_end() -> OfLakes {
-        OfLakes
-    }
-    pub(crate) fn of_a_task() -> OfLakes {
-        OfLakes
-    }
-    pub fn goes_to_its_end() -> bool {
-        false
-    }
-    pub(crate) fn note() -> slean_base::scoped::PutBack {
-        slean_base::scoped::PutBack::all([])
-    }
-    pub(crate) fn reads_input() {}
     pub(crate) struct Starting;
     pub(crate) fn starting() -> Starting {
         Starting
     }
-    pub fn until_traced<R, E>(f: impl FnOnce() -> Result<R, E>) -> Result<R, E> {
-        f()
-    }
-    pub fn goes_along_with_a_worker(_: &mut std::process::Command) {}
-    pub fn note_served(_: &crate::session::Session, _: usize) {}
-    /// spec 044 FR41: this process is about to change something outside (a file, another process, the network), with the system call that follows. Whoever is about to
-    /// do so beside it waits until that's said.
-    pub fn effect() {
-        if let Some(says) = super::OWN.says.get() {
-            says.changes();
-        }
-    }
-    pub fn set_up(_: fn()) {}
-    pub(crate) fn fatal(_: i32, _: bool) {}
-    pub(crate) fn stopped(_: usize) {}
 }
 
-pub use imp::{
-    OfLakes, Run, before, effect, goes_along_with_a_worker, goes_to_its_end, note_served,
-    repeatable, run, set_up, targets_run, to_its_end, until_traced,
-};
+pub use end::set_up;
 #[cfg(unix)]
-pub(crate) use imp::{before_reaping, goes_along, needs};
-pub(crate) use imp::{fatal, of_a_task, reads_input, starting, stopped};
+pub(crate) use end::{before_reaping, needs};
+pub(crate) use end::{fatal, starting, stopped};
+pub use noted::{
+    OfLakes, Run, before, effect, goes_along, goes_along_with_a_worker, goes_to_its_end,
+    note_served, repeatable, run, targets_run, to_its_end, until_traced,
+};
+pub(crate) use noted::{of_a_task, reads_input};
 
 /// Reads what the build that started this process wants to know of its run, or says of its runs: first thing in `main`, before another thread starts, for it takes the variables that say
 /// so out of the environment, which the programs this process starts inherit.
 pub fn read_environment() {
     let asked = take(slean_base::env::SLEAN_INTERNAL_IMPORTED);
-    if let Some(says) = asked.and_then(|at| Says::new(at.into(), imp::SAYS_IT_ITSELF)) {
+    if let Some(says) = asked.and_then(|at| Says::new(at.into())) {
         let _ = OWN.says.set(says);
     }
-    imp::read_environment();
+    noted::read_environment();
 }
 
 /// spec 031 FR147: the imports of this process's run are there, so many `modules`: it says what they hold where the build that has started it asks.
@@ -193,7 +143,7 @@ impl OwnFiles {
 /// What the process has, when it is a run itself.
 struct Own {
     files: OwnFiles,
-    /// Where it says to the build that has started it what its imports hold, and whether it has changed something ([`read_environment`]).
+    /// Where it says to the build that has started it what its imports hold ([`read_environment`]).
     says: slean_base::sync::OnceLock<Says>,
 }
 

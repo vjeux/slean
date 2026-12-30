@@ -19,10 +19,10 @@ engines/slean-os/src/files.rs	unnamed	std::fs::File::options	process	a new file 
 engines/slean-os/src/files.rs	unnamed	std::fs::remove_file	process	a new file that no path names, which its one user has: in memory, or a temporary one whose name is gone at once (what a module's run wrote, spec 044 FR7)
 engines/slean-os/src/files.rs	unnamed	std::process::id	process	a name that no other process gives a temporary file, gone again at once
 engines/slean-os/src/files.rs	open_to_ask	std::fs::File::options	process	a file opened for what it is alone (Windows): by the whole path that a session's code has made of its own directory (FR8), or by the process's where slean asks for itself
-engines/slean-os/src/shared.rs	Shared::new	libc::close	process	memory that a process shares with those it starts (a build's runs, spec 044 FR41): the process's own
-engines/slean-os/src/shared.rs	Shared::new	std::process::id	process	a number drawn for that memory
-engines/slean-os/src/shared.rs	is_it	libc::fstat	process	how long a file is that this process was started with: whether it's that memory
-engines/slean-os/src/shared.rs	is_it	libc::munmap	process	what was mapped just now of a file that isn't that memory
+engines/slean-os/src/shared.rs	imp::new	libc::close	process	memory that a process shares with those it starts (a build's runs, spec 044 FR41): the process's own
+engines/slean-os/src/shared.rs	drawn	std::process::id	process	a number drawn for that memory
+engines/slean-os/src/shared.rs	imp::is_it	libc::fstat	process	how long a file is that this process was started with: whether it's that memory
+engines/slean-os/src/shared.rs	imp::is_it	libc::munmap	process	what was mapped just now of a file that isn't that memory
 engines/slean-os/src/start.rs	mark	libc::fcntl	process	whether a program that takes this process's place, or a new one on its way to a program, has one of its files (spec 044 FR41, FR51)
 engines/slean-os/src/start.rs	none_goes_along	libc::SYS_close_range	process	a build that starts over: the program that takes this process's place has none of its files but those that it's to have (spec 044 FR51)
 engines/slean-os/src/start.rs	none_goes_along	libc::syscall	process	a build that starts over: the program that takes this process's place has none of its files but those that it's to have (spec 044 FR51)
@@ -437,12 +437,12 @@ engines/slean-rt-core/src/stop.rs	exit	*	process	the process's own exit once a s
 engines/slean-rt-core/src/stop.rs	stay	*	process	threads are the process's: the calling thread stays where it is for good (FR10)
 engines/slean-rt-core/src/stop.rs	end_process	*	process	the process ends when what a stopped session holds is waited for (FR42), or a thread that nothing goes on without is refused (spec 010 FR91)
 engines/slean-rt-core/src/open_files.rs	*	*	session	exit: an ended session lets go of what it has open, each descriptor pointed at /dev/null (FR46)
-engines/slean-rt-core/src/runs.rs	imp::read_environment	std::env::args	process	the arguments of a module's own `lean`, a process that runs nothing else (FR41): which files it's there to write
+engines/slean-rt-core/src/runs/noted.rs	read_environment	std::env::args	process	the arguments of a module's own `lean`, a process that runs nothing else (FR41): which files it's there to write
 engines/slean-rt-core/src/runs.rs	writes_outputs_of	std::env::current_dir	session	cwd: the process's directory, read only when the bound session has not set its own (FR8, FR41)
 engines/slean-rt-core/src/runs.rs	note_needs_own_process	std::fs::write	process	a note beside the file that the run writes, by the path that its caller gave (FR48)
 engines/slean-rt-core/src/runs.rs	ended_well_alone	std::fs::read	process	a note beside the file that the run writes, by the path that its caller gave (FR51)
 engines/slean-rt-core/src/runs.rs	ended_well_alone	std::fs::remove_file	process	a note beside the file that the run writes, by the path that its caller gave (FR51)
-engines/slean-rt-core/src/runs_unix.rs	*	*	process	the table of the build's runs, and the build's end when one breaks its process (FR40, FR41): the process's, set up before any session
+engines/slean-rt-core/src/runs/end.rs	*	*	process	the build's end when one of its runs breaks its process (FR40): the process's, set up before any session
 engines/slean-rt-core/src/io.rs	flush_without_waiting	*	session	stdout: the session's own stream, or the process's for a process that ends (FR10, spec 010 FR14)
 engines/slean-rt-core/src/alloc.rs	end_out_of_memory	*	session	exit: the process's, for a machine out of memory (spec 010 FR14; spec 044 FR10: one program's own request ends its session)
 engines/slean-rt-core/src/alloc.rs	new_heap	libc::malloc	process	the allocator: one heap for every session's objects and Rust's blocks (spec 010)

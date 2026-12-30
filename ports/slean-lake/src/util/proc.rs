@@ -163,8 +163,7 @@ fn io_output(
             Ok(out) => out,
             Err(e) => return Ok(Err(e)),
         };
-        let noted = noted.as_ref().map(|(_, run)| run);
-        let changed = may_have_changed(noted, asked.as_ref().map(|(_, asked)| asked));
+        let changed = may_have_changed(noted.as_ref().map(|(_, run)| run));
         if kind == Kind::Lean && !changed && was_refused(&out) {
             return Err(Ok(out));
         }
@@ -176,16 +175,9 @@ fn io_output(
     })
 }
 
-/// spec 044 FR41: whether a module's `lean` changed something outside, or may have: by the build's table, or by what it said itself, where that's how it's told.
-fn may_have_changed(
-    noted: Option<&slean_rt::runs::Run>,
-    asked: Option<&slean_base::imported::Asked>,
-) -> bool {
-    match (noted, asked) {
-        (Some(run), _) => run.had_effects(),
-        (None, Some(asked)) => asked.has_changed_something(),
-        (None, None) => true,
-    }
+/// spec 044 FR41: whether a module's `lean` changed something outside, by the build's table, or may have, where that has no place for it.
+fn may_have_changed(noted: Option<&slean_rt::runs::Run>) -> bool {
+    noted.is_none_or(|run| run.had_effects())
 }
 
 /// spec 031 FR144: whether the system refused to start a program for want of processes or memory, which others that end give back. The error has the system's own number
@@ -516,12 +508,11 @@ mod tests {
     /// spec 044 FR41: a run of which nobody says that it changed nothing may have changed something: another program's, and one for which the build's table has no place.
     #[test]
     fn a_run_of_which_nobody_says_so_may_have_changed_something() {
-        let dir = std::env::temp_dir().join(format!("slean-may-have-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let asked = slean_base::imported::Asked::of(&dir.join("M.olean")).unwrap();
-        assert!(super::may_have_changed(None, None));
-        assert!(super::may_have_changed(None, Some(&asked)));
-        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(super::may_have_changed(None));
+        let run = slean_rt::runs::run("M.lean", None).unwrap();
+        assert!(!super::may_have_changed(Some(&run)));
+        run.is_unknown();
+        assert!(super::may_have_changed(Some(&run)));
     }
 
     /// spec 031 FR144: that the system has no room for one more process is told from all else that can be wrong with a program, by the error that

@@ -1,5 +1,4 @@
-//! spec 044 FR41: what the run of a module in a process of its own changes outside is noted before it happens, for the build that has started it: on Linux and macOS in the
-//! build's table, on Windows in the file that `slean_base::imported` has for it.
+//! spec 044 FR41: what the run of a module in a process of its own changes outside is noted before it happens, in the table of the build that has started it.
 #![cfg(feature = "abi")]
 
 // the `IO.Error` constructors the runtime calls (slean-init's ports of `Init`'s)
@@ -64,46 +63,10 @@ fn a_run_s_effects_are_noted_before_they_happen() {
         ("write-in-another-environment", true),
         ("write-and-another-lean", true),
     ] {
-        let had = Noted::of(how);
-        // (in a file a run says itself that it had none, once it has begun)
-        let says_so = matches!(had, Noted::InAFile(_));
-        assert_eq!(had.effects(), says_so, "{how}: before it");
-        assert_eq!(run(how, had.variable()), 0, "{how}");
-        assert_eq!(had.effects(), has, "{how}");
-    }
-}
-
-/// Where the build has a run's effects noted.
-enum Noted {
-    InItsTable(runs::Run),
-    InAFile(slean_base::imported::Asked),
-}
-
-impl Noted {
-    fn of(run: &str) -> Noted {
-        if let Some(run) = runs::run(run, None) {
-            return Noted::InItsTable(run);
-        }
-        let made = format!("slean-effects-of-{run}-{}.olean", std::process::id());
-        let asked = slean_base::imported::Asked::of(&std::env::temp_dir().join(made));
-        Noted::InAFile(asked.unwrap())
-    }
-
-    fn effects(&self) -> bool {
-        match self {
-            Noted::InItsTable(run) => run.had_effects(),
-            Noted::InAFile(asked) => asked.has_changed_something(),
-        }
-    }
-
-    fn variable(&self) -> (&str, String) {
-        match self {
-            Noted::InItsTable(run) => run.variable(),
-            Noted::InAFile(asked) => {
-                let (name, file) = asked.variable().unwrap();
-                (name, file.to_string())
-            }
-        }
+        let noted = runs::run(how, None).unwrap();
+        assert!(!noted.had_effects(), "{how}: before it");
+        assert_eq!(run(how, noted.variable()), 0, "{how}");
+        assert_eq!(noted.had_effects(), has, "{how}");
     }
 }
 
@@ -189,11 +152,9 @@ fn effects_of(how: &str, dir: &Path) {
         "write" => write_to(&dir.join("x")),
         // (what `Std.Internal.UV.System.osUnsetenv` does: a run's own code can take away how the build has told it where it's to say so)
         "write-in-another-environment" => {
-            for name in ["SLEAN_INTERNAL_IMPORTED", "SLEAN_INTERNAL_RUNS"] {
-                let name = Owned::string(name.as_bytes()).into_raw();
-                // SAFETY: an owned string; an owned result.
-                drop(unsafe { Owned::from_raw(lean_uv_os_unsetenv(name)) });
-            }
+            let name = Owned::string(b"SLEAN_INTERNAL_RUNS").into_raw();
+            // SAFETY: an owned string; an owned result.
+            drop(unsafe { Owned::from_raw(lean_uv_os_unsetenv(name)) });
             write_to(&dir.join("x"));
         }
         // (a `lean` that it starts itself, with all that it inherits, has nothing to say there)

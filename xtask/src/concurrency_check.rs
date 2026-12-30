@@ -53,7 +53,7 @@ const THREADS: &[(&str, usize, &str)] = &[
         "STAYS: looks after another process",
     ),
     (
-        "engines/slean-rt-core/src/runs_unix.rs",
+        "engines/slean-rt-core/src/runs/end.rs",
         1,
         "STAYS: ends a run whose process is over",
     ),
