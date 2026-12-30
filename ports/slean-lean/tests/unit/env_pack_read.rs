@@ -771,6 +771,52 @@ fn what_another_import_s_thread_built_is_read_only_when_it_s_read() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 003 FR33, spec 010 FR64: what somebody asks for by itself is read-only when he has it, and the next one lies behind it, whichever thread asks. (Red before: each lay on a page of its own, which
+/// was closed behind it.)
+#[test]
+#[cfg(target_os = "linux")]
+fn what_is_asked_for_by_itself_takes_no_page() {
+    let dir = std::env::temp_dir().join(format!("slean-pack-alone-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let Some(_) = prelude_pack(&dir, ("Init.SizeOf", "Init/SizeOf")) else {
+        return;
+    };
+    let entries = functions_of(&read_in(&dir, "Init.Prelude", true, 2));
+    let names = read_in(&dir, "Init.Prelude", false, 1);
+    let names = names.get(0).expect("its data").fst().const_names().clone();
+    let names = slean_lean::env::pack_read::built(lean_obj::retype(names));
+    let names = lean_obj::Shared::new(names);
+    let entries = lean_obj::Shared::new(entries);
+    let asked = |t: usize| {
+        let (names, entries) = (names.clone(), entries.clone());
+        move || {
+            let of = |n: &lean_obj::Obj| {
+                let n = Name::from_obj(n.clone());
+                let its = slean_lean::env::pack_read::deferred_entry(entries.get(), &n);
+                Some(its.expect("they wait")?.addr())
+            };
+            let mine = names.get().iter().skip(t).step_by(4);
+            mine.filter_map(of).collect::<Vec<usize>>()
+        }
+    };
+    let threads: Vec<_> = (0..4).map(|t| std::thread::spawn(asked(t))).collect();
+    let all: Vec<usize> = threads
+        .into_iter()
+        .flat_map(|t| t.join().unwrap())
+        .collect();
+    let pages: std::collections::BTreeSet<usize> = all.iter().map(|at| at / 4096).collect();
+    assert!(all.len() > 400, "{} functions", all.len());
+    assert!(pages.iter().all(|page| !can_be_written(page * 4096)));
+    assert!(
+        4 * pages.len() < all.len(),
+        "{} on {} pages",
+        all.len(),
+        pages.len()
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// spec 017 FR65: the build ahead (FR58) builds the parts its import reads: the exported part for
 /// a `module`'s import, the server's too in the server, and every part at the private level (a
 /// file that is not a `module` imports everything, its imports' proofs included); and nothing of a module's data where only its code

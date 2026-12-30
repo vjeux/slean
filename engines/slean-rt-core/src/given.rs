@@ -15,14 +15,49 @@ use slean_os::twice::Twice;
 use std::sync::atomic::Ordering::{AcqRel, Acquire, Release, SeqCst};
 use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicU32, AtomicUsize};
 
+/// How much of some memory is given out: the first bytes, each part behind the one before, to whoever asks next and without a lock. (proofs/KnownToANewProcess.lean)
+pub(crate) struct Taken {
+    len: usize,
+    /// So many bytes were asked for. (More than there are, once somebody has found no room.)
+    asked: AtomicUsize,
+}
+
+impl Taken {
+    /// Nothing of `len` bytes.
+    pub(crate) fn none_of(len: usize) -> Taken {
+        Taken {
+            len,
+            asked: AtomicUsize::new(0),
+        }
+    }
+
+    /// Where the next `size` bytes are, nobody else's. `None` where there's no room.
+    pub(crate) fn next(&self, size: usize) -> Option<usize> {
+        // (looked at first, so that what's asked for stays a small number)
+        if self.len - self.bytes() < size {
+            return None;
+        }
+        let at = self.asked.fetch_add(size, AcqRel);
+        (at + size <= self.len).then_some(at)
+    }
+
+    /// Of how many.
+    pub(crate) fn len(&self) -> usize {
+        self.len
+    }
+
+    /// How many are given out.
+    pub(crate) fn bytes(&self) -> usize {
+        self.asked.load(Acquire).min(self.len)
+    }
+}
+
 /// Memory for objects one behind the other.
 struct Stretch {
     /// Where it lies ([`Twice`]). (In a process that came out of another one the second place may be the first one: [`Forks`].)
     reads: usize,
     writes: AtomicUsize,
-    len: usize,
-    /// So many bytes were asked of it, one part behind the other. (More than it has, once somebody has found no room.)
-    asked: AtomicUsize,
+    taken: Taken,
     /// So many of its bytes were let rest ([`Twice::rests`]).
     resting: AtomicUsize,
     /// The process whose it is. (One that comes out of it by a `fork` gets its own: [`Forks`].)
@@ -48,7 +83,7 @@ static FORKING: AtomicBool = AtomicBool::new(false);
 static NEW: AtomicBool = AtomicBool::new(false);
 
 /// How much is asked of the system at once, if no object needs more.
-const STRETCH: usize = 4 << 20;
+pub(crate) const STRETCH: usize = 4 << 20;
 
 fn last() -> Option<&'static Stretch> {
     // SAFETY: null, or a stretch that never goes ([`take`]).
@@ -79,8 +114,7 @@ impl Stretch {
         Stretch {
             reads: its.reads,
             writes: AtomicUsize::new(its.writes),
-            len,
-            asked: AtomicUsize::new(0),
+            taken: Taken::none_of(len),
             resting: AtomicUsize::new(0),
             whose: AtomicU32::new(std::process::id()),
             before: last(),
@@ -94,11 +128,6 @@ impl Stretch {
         }
     }
 
-    /// How many of its bytes are given out: the first ones.
-    fn taken(&self) -> usize {
-        self.asked.load(Acquire).min(self.len)
-    }
-
     /// Whether it's the calling process's. (The system is asked each time: a process can come out of another one by a call of the system's, too, of which the C library says nothing to anybody.)
     fn is_own(&self) -> bool {
         self.whose.load(Acquire) == std::process::id()
@@ -106,13 +135,9 @@ impl Stretch {
 
     /// Its next `size` bytes, nobody else's. `None` where there's no room, or it's another process's.
     fn part(&self, size: usize) -> Option<Twice> {
-        // (looked at first, so that what's asked of it stays a small number)
-        if self.len - self.taken() < size || !self.is_own() {
-            return None;
-        }
-        let at = self.asked.fetch_add(size, AcqRel);
+        let at = self.is_own().then(|| self.taken.next(size))??;
         let its = self.twice();
-        (at + size <= self.len).then(|| Twice {
+        Some(Twice {
             reads: its.reads + at,
             writes: its.writes + at,
         })
@@ -138,7 +163,7 @@ extern "C" fn before_a_fork() {
     // (whoever found that it isn't so has said by then that his objects are there: all that he wrote is there from here on)
     NEW.load(SeqCst);
     for (its, copied) in all().zip(copies.iter_mut()) {
-        *copied = its.twice().copied(its.len, its.taken());
+        *copied = its.twice().copied(its.taken.len(), its.taken.bytes());
     }
     FORKS.set(Some(copies));
 }
@@ -167,8 +192,14 @@ extern "C" fn in_the_new_process() {
     FORKING.store(false, SeqCst);
 }
 
-/// `size` new bytes, a multiple of 8, zeros at a multiple of 8, both where they're read and where they're written.
-fn take(size: usize) -> Twice {
+/// Until this is dropped nobody else makes a new stretch, here or in [`crate::for_good`], and the process doesn't fork.
+pub(crate) fn alone() -> MutexGuard<'static, Copies> {
+    knows_of_forks();
+    one_at_a_time()
+}
+
+/// Has the three called around each `fork` from now on.
+fn knows_of_forks() {
     // (no `Once`: a process that comes out of this one while another thread is in there would wait for that one for ever)
     static ARE_CALLED: AtomicBool = AtomicBool::new(false);
     if !ARE_CALLED.load(SeqCst)
@@ -176,6 +207,11 @@ fn take(size: usize) -> Twice {
     {
         ARE_CALLED.store(true, SeqCst);
     }
+}
+
+/// `size` new bytes, a multiple of 8, zeros at a multiple of 8, both where they're read and where they're written.
+fn take(size: usize) -> Twice {
+    knows_of_forks();
     let of_the_last = || last().and_then(|its| its.part(size));
     if let Some(its) = of_the_last() {
         return its;
@@ -200,7 +236,7 @@ fn writes(o: *mut lean_object) -> *mut lean_object {
         let at = o
             .addr()
             .checked_sub(its.reads)
-            .filter(|&at| at < its.taken())?;
+            .filter(|&at| at < its.taken.bytes())?;
         assert!(
             its.is_own(),
             "an object of the process that this one was forked from"
@@ -345,7 +381,7 @@ pub(crate) fn close() {
         return;
     }
     for its in all() {
-        let to = its.taken() / slean_os::page_size() * slean_os::page_size();
+        let to = its.taken.bytes() / slean_os::page_size() * slean_os::page_size();
         if its.resting.load(Acquire) >= to || !its.is_own() {
             continue;
         }

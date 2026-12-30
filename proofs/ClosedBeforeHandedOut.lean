@@ -11,6 +11,9 @@ What has to hold: **from then on nobody can write into anything that was there a
 others make meanwhile. He waits for none who has come to the list since. (`Controls.without_the_wait`: a thread that has closed all of its own and doesn't wait can hand out something with a part that
 can be written.)
 
+Who's asked for one thing by itself, once an import is done, is on no list: he puts what he makes where nobody can write from the start on (`Step.put`), and there's nothing to close
+(`never_open`). He waits all the same before he hands it out: what it's made of may be another thread's.
+
 A thread may be on the lists of several files, and two files may have one list: then what's said here of one file is said of both together.
 
 | here | in the code | as read |
@@ -23,6 +26,9 @@ A thread may be on the lists of several files, and two files may have one list: 
 | the same: he has closed his own by then | `engines/slean-rt-core/src/making.rs` `closed_of` | `528d3aed` |
 | the same, for several files | `engines/slean-rt-core/src/making.rs` `closed_of_each` | `57365252` |
 | `Step.close`, before `Step.leave` | `engines/slean-rt-core/src/alloc.rs` `close` | `fcc999dd` |
+| `Step.put`: at its address nobody can write, before anybody knows that | `engines/slean-rt-core/src/for_good.rs` `put` | `a8ede1a0` |
+| the same: whoever stores a row's object has put it there, or is on the list | `engines/lean-obj/src/obj.rs` `Obj::kept` | `64d6e8a7` |
+| the same: who asks once an import is done isn't on the list | `ports/slean-lean/src/env/pack_read.rs` `PackMat::with` | `4fd615bc` |
 
 What's taken for granted: each of the steps is one step for all threads (the list's lock, and the order that all of these atomic operations have, `SeqCst`): `first` is written with the list, and `last`
 after both, so whoever sees a number sees that it's on the list. What a file's objects refer to is the same file's. And a thread that waits is on no list, by an assertion in the code, and one that's on
@@ -54,6 +60,9 @@ inductive Step : World Obj → World Obj → Prop where
   /-- It closes something of its own. -/
   | close (w : World Obj) (n : Nat) (these : Obj → Prop) (own : ∀ x, these x → w.maker x = some n) :
       Step w { w with isOpen := fun x => w.isOpen x ∧ ¬these x }
+  /-- It puts `o`, made of what's there, where nobody can write. It's on no list for that, and 0 is nobody's number there. -/
+  | put (w : World Obj) (o : Obj) (of : List Obj) (new : w.maker o = none) (there : ∀ p ∈ of, w.maker p ≠ none) :
+      Step w { w with maker := fun x => if x = o then some 0 else w.maker x, parts := fun x => if x = o then of else w.parts x }
   /-- It goes from the list, with nothing left that can be written. -/
   | leave (w : World Obj) (n : Nat) (done : ∀ x, w.maker x = some n → ¬w.isOpen x) : Step w { w with list := w.list.filter (· ≠ n) }
 
@@ -95,6 +104,18 @@ theorem Right.step {v w : World Obj} (r : Right v) (s : Step v w) : Right w := b
         · simpa [e'] using r.below x h p hp
   | close n these own =>
     exact ⟨fun x h => r.on_the_list x h.1, r.given, r.below⟩
+  | put o of new there =>
+    refine ⟨fun x h => ?_, r.given, fun x h p hp => ?_⟩
+    · obtain ⟨m, hm, l⟩ := r.on_the_list x h
+      have e : x ≠ o := by rintro rfl; rw [new] at hm; cases hm
+      exact ⟨m, by simpa [e] using hm, l⟩
+    · by_cases e' : p = o
+      · simp [e']
+      · by_cases e : x = o
+        · simp only [e, ite_true] at hp
+          simpa [e'] using there p hp
+        · simp only [e, ite_false] at hp h
+          simpa [e'] using r.below x h p hp
   | leave n done =>
     refine ⟨fun x h => ?_, fun m h => r.given m (List.mem_filter.1 h).1, r.below⟩
     obtain ⟨m, hm, l⟩ := r.on_the_list x h
@@ -106,7 +127,7 @@ theorem Right.step {v w : World Obj} (r : Right v) (s : Step v w) : Right w := b
 /-- What's there stays, made by the same one and of the same parts. -/
 theorem stays {v w : World Obj} (s : Step v w) (x : Obj) (n : Nat) (h : v.maker x = some n) : w.maker x = some n ∧ w.parts x = v.parts x := by
   cases s with
-  | make m o of on new there =>
+  | make m o of on new there | put o of new there =>
     have e : x ≠ o := by rintro rfl; rw [new] at h; cases h
     simp [e, h]
   | _ => exact ⟨h, rfl⟩
@@ -154,6 +175,13 @@ theorem closed_after {v w z : World Obj} (r : Right v) (h : Waited v w) (s : Ste
   obtain ⟨rw, all⟩ := after r h.1
   exact closed r h x there (((after rw s).2 x n (all x n hn).1).2.2 o)
 
+/-- **What was put where nobody can write can't be written, now or later, though nobody waits for it.** -/
+theorem never_open {v z : World Obj} (r : Right v) (o : Obj) (of : List Obj) (new : v.maker o = none) (there : ∀ p ∈ of, v.maker p ≠ none)
+    (s : Steps { v with maker := fun x => if x = o then some 0 else v.maker x, parts := fun x => if x = o then of else v.parts x } z) : ¬z.isOpen o := fun h => by
+  have was := ((after (r.step (.put v o of new there)) s).2 o 0 (by simp)).2.2 h
+  obtain ⟨n, hn, _⟩ := r.on_the_list o was
+  rw [new] at hn; cases hn
+
 /-- What `x` is made of, as far down as it goes, and `x` itself. -/
 inductive Below (w : World Obj) : Obj → Obj → Prop where
   | itself (x : Obj) : Below w x x
@@ -194,6 +222,7 @@ end Controls
 #print axioms closed
 #print axioms closed_after
 #print axioms closed_below
+#print axioms never_open
 #print axioms at_the_start
 #print axioms Controls.without_the_wait
 

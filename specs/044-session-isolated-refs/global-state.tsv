@@ -2442,12 +2442,13 @@ slean-rt	containers::asked	ON	atomic	immutable	whether the process writes down w
 slean-rt	containers::asked	PROGRAMS	atomic	session-scoped	a SessionLocal: whether a program may run now for each run, from its imports' initializers until its file is written, so that what is reached outside Lean is its doing (spec 043 FR34)
 slean-rt	containers::asked	RECORD	lock	session-scoped	a SessionLocal: what each run asked its imports (spec 043 FR34)
 slean-rt	containers::asked	TAKEN	atomic	process	how many records were taken (spec 043 FR34): by it a thread knows that what it has told isn't in the one that began since
+slean-rt-core	for_good	LAST	atomic	process	where the next object goes that somebody asks for by itself (spec 003 FR33): memory, below sessions
 slean-rt-core	given	ONE_AT_A_TIME	lock	process	who makes room for the objects that an import made and somebody fills later, or fills one (spec 003 FR33): memory, below sessions
 slean-rt-core	given	LAST	atomic	process	where the next of these objects goes (spec 003 FR33): memory, below sessions
 slean-rt-core	given	FORKING	atomic	process	whether the process forks now (spec 003 FR33): memory, below sessions
 slean-rt-core	given	NEW	atomic	process	whether one was made since all of it was closed: memory, below sessions
 slean-rt-core	given	FORKS	thread-local	thread	the lock on that memory, while this thread forks the process (spec 003 FR33): no Lean object
-slean-rt-core	given::take	ARE_CALLED	atomic	immutable	set once, before anything is made there (spec 003 FR33): the same whatever ran before
+slean-rt-core	given::knows_of_forks	ARE_CALLED	atomic	immutable	set once, before anything is made there (spec 003 FR33): the same whatever ran before
 slean-rt-core	alloc	ABANDONED	static	process	the allocator's machinery, below sessions: no session observes it
 slean-rt-core	alloc	BIG	lock	process	the allocator's machinery, below sessions: no session observes it
 slean-rt-core	alloc	BIGS	atomic	process	the allocator's machinery, below sessions: no session observes it

@@ -1410,6 +1410,13 @@ pub fn persistent_of<R>(of: crate::making::Of, f: impl FnOnce() -> R) -> R {
     crate::making::makes(of, || objects_from(!cfg!(feature = "memcheck"), f))
 }
 
+/// Whether the objects that the calling thread makes now are [`persistent`]'s: closed once that's over. (In a `memcheck` build nobody closes any, and it says so of all.)
+#[inline(always)]
+pub fn is_persistent_here() -> bool {
+    // SAFETY: I3: the thread's heap, its region's or a static one.
+    cfg!(feature = "memcheck") || unsafe { (*For::Objects.heap()).persistent }
+}
+
 /// Runs `f`, in [`persistent`] too, with the calling thread's objects coming from its own heap: for one that's written later.
 pub fn not_persistent<R>(f: impl FnOnce() -> R) -> R {
     objects_from(false, f)
@@ -3026,6 +3033,8 @@ pub struct HeapStats {
     pub pool: HeapUse,
     /// The segments of the objects made in [`persistent`] (spec 010 FR64), which no thread has for good.
     pub persistent: HeapUse,
+    /// The bytes of those that somebody asked for by itself, which lie in no segment (spec 003 FR33, `for_good`).
+    pub for_good: usize,
     /// Every heap's, the pool's and those.
     pub total: HeapUse,
     /// glibc's `mallinfo2`, where the C library has it.
@@ -3182,6 +3191,11 @@ impl core::fmt::Display for HeapStats {
         }
         line(f, "  pool", &self.pool)?;
         line(f, "  persistent", &self.persistent)?;
+        writeln!(
+            f,
+            "  persistent, asked for by itself: {:.1} MiB",
+            mib(self.for_good)
+        )?;
         for s in &self.survivors {
             writeln!(
                 f,
@@ -3312,6 +3326,10 @@ pub fn heap_stats() -> HeapStats {
             stats.heaps.len() - 1
         });
         stats.heaps[i].usage.add(u);
+    }
+    #[cfg(feature = "runtime")]
+    {
+        stats.for_good = crate::for_good::bytes();
     }
     stats.malloc = malloc_use();
     if slean_base::log("heap-survivors").is_some() {

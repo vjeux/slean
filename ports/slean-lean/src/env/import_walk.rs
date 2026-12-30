@@ -59,12 +59,8 @@ impl Named {
     /// The process's own object of it, which is never freed: made when somebody first asks for it.
     fn object(&self) -> Persistent<Name> {
         *self.object.get_or_init(|| {
-            let object = slean_rt::alloc::persistent(|| {
-                let object = lean_types::names::object(&self.kept);
-                object.as_obj().mark_persistent();
-                object
-            });
-            Persistent::of(&object).expect("it was marked")
+            let object = lean_types::names::object(&self.kept).into_obj().kept();
+            Persistent::of(Name::cast_ref(&object)).expect("it's never freed")
         })
     }
 }

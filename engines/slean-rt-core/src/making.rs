@@ -7,6 +7,9 @@
 //! **Why that's enough:** a thread is on the file's list before it makes anything of it. All that an object of a file holds is of the same file and was made before it, and it was found before anybody
 //! looks at the list. So whoever made a part of it has closed that by then, or is on the list with a number that isn't higher than the last one, and is waited for.
 //!
+//! Who's asked for one thing by itself, once an import is done, is on no list for that: nobody can write into what he makes from the moment on when it has its address ([`crate::for_good`]). What
+//! it's made of may be another thread's: he calls [`closed_of`], too, before he hands it out.
+//!
 //! **Why nobody waits for ever:** a thread is on a list in [`crate::alloc::persistent`] and in a [`Making`] alone. There it calls nobody who waits here, and doesn't wait for anybody who does. And
 //! a thread that would stay where it is for good while it's on a list ends the process (`stop`).
 

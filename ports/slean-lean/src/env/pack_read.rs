@@ -69,6 +69,8 @@ pub struct PackMat {
     region: std::cell::OnceCell<Option<&'static slean_pages::Region>>,
     /// So many of its expressions, the first ones, are made with their constants all the same ([`made_at_the_import`]).
     at_import: u32,
+    /// Whether it's a thread's own ([`own_pack`]), and not an import's.
+    is_own: bool,
 }
 
 /// spec 017 FR83: the region of the pack at `path`, the process's one. `None`: its terms are all made at the import, and the log says why.
@@ -148,19 +150,12 @@ fn beside(path: &Path, pack: &Arc<Pack>) -> Option<slean_pages::Beside> {
     let all = PackMat::with_region(path, pack.clone(), false, None.into()).ok()?;
     let [_, _, nats, mdatas, _] = TermTables::of(pack).ok()?.side_counts();
     // (each is kept for good, and nothing it holds is in the region)
-    let kept = |o: Obj| {
-        o.mark_persistent();
-        o.addr()
-    };
     let made = all.with(|b| {
-        Ok(slean_pages::Beside {
-            nats: (0..nats)
-                .map(|i| Ok(kept(b.big_nat(i)?.into_obj())))
-                .collect::<Result<_, Error>>()?,
-            mdatas: (0..mdatas)
-                .map(|i| Ok(kept(b.mdata(i)?.into_obj())))
-                .collect::<Result<_, Error>>()?,
-        })
+        let nats = (0..nats).map(|i| Ok(b.big_nat(i)?.as_obj().addr()));
+        let nats = nats.collect::<Result<_, Error>>()?;
+        let mdatas = (0..mdatas).map(|i| Ok(b.mdata(i)?.as_obj().addr()));
+        let mdatas = mdatas.collect::<Result<_, Error>>()?;
+        Ok(slean_pages::Beside { nats, mdatas })
     });
     made.ok()
 }
@@ -1107,7 +1102,7 @@ impl<T: lean_obj::Value> Table<T> {
     fn set(&mut self, i: usize, v: T) -> T {
         match self {
             Table::Local(l) => {
-                v.as_obj().mark_persistent();
+                let v = T::from_obj(v.into_obj().kept());
                 if let Some(slot) = l.get_mut(i) {
                     *slot = Some(v.clone());
                 }
@@ -1156,7 +1151,7 @@ impl<T: lean_obj::Value> Shared<T> {
 
     /// Row `i`'s object `v` stored: `v` itself, unless another thread stored the row first.
     fn set(&self, i: usize, v: T) -> T {
-        v.as_obj().mark_persistent();
+        let v = T::from_obj(v.into_obj().kept());
         match lean_obj::Persistent::of(&v).and_then(|p| self.0.set(i, p)) {
             Some(s) if s.get().as_obj().addr() != v.as_obj().addr() => s.to_owned(),
             _ => v,
@@ -1557,10 +1552,12 @@ impl PackMat {
             index: std::cell::OnceCell::new(),
             region,
             at_import,
+            is_own: !allow_shared,
         })
     }
 
-    /// `f` with a builder over this pack (one at a time), in the persistent heap (spec 010 FR64).
+    /// `f` with a builder over this pack (one at a time), in the persistent heap (spec 010 FR64); or, by a thread's own, with each row at its place for good once it's whole, so that there's nothing to
+    /// close ([`slean_rt::for_good`]).
     fn with<T>(&self, f: impl FnOnce(&mut Builder<'_>) -> Result<T, Error>) -> Result<T, Error> {
         let mut memo = self.memo.borrow_mut();
         let mut b = Builder {
@@ -1572,17 +1569,15 @@ impl PackMat {
             built: Vec::new(),
             vscratch: Default::default(),
         };
+        if self.is_own && slean_rt::for_good::is_there() {
+            return f(&mut b);
+        }
         slean_rt::alloc::persistent_of(made_of(&self.pack.key()), || f(&mut b))
     }
 
     /// Where the expression `e` is, a constant's type or its value, if that's made when it's read.
     fn region_with(&self, e: ExprId) -> Option<&'static slean_pages::Region> {
         (e.0 >= self.at_import).then(|| self.region())?
-    }
-
-    /// Whether a constant of it may have terms that nobody has read.
-    fn has_late_terms(&self) -> bool {
-        self.region.get().is_some_and(Option::is_some)
     }
 
     /// Where the terms of its constants are that are made when they're read.
@@ -2485,7 +2480,7 @@ impl Builder<'_> {
             .map_err(|e| bad(e.to_string()))?;
         let built = slean_leanobj::decl::constant_obj(ci.map(&mut OfConstant(self))?);
         // (a term that nobody has read is no object yet: what holds it is marked without a look at it)
-        if self.of.has_late_terms() {
+        if slean_rt::alloc::is_persistent_here() {
             built.as_obj().mark_persistent_over_late();
         }
         Ok((name, self.m.consts.set(id as usize, built)))
