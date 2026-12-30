@@ -678,7 +678,7 @@ pub fn lean_manual_get_root(_unit: Owned) -> Owned {
 /// How many file descriptors [`reserve_fd_table`] sizes a process's table for.
 pub const RESERVED_FDS: libc::c_int = 1024;
 
-/// spec 010 FR49: sizes the calling process's file-descriptor table for [`RESERVED_FDS`]
+/// spec 010 FR49: sizes the calling process's file-descriptor table for `most`
 /// descriptors; called while the process has one thread (first in slean's driver, and in the
 /// child of each runtime fork, whose table is only as large as its open descriptors need). Linux
 /// grows a table that threads share only after an RCU grace period (`expand_fdtable`'s
@@ -687,13 +687,13 @@ pub const RESERVED_FDS: libc::c_int = 1024;
 /// and a five-line file took 4 to 22 s instead of 0.3 s at a load of 400 on 192 CPUs. With one
 /// thread the growth is an allocation. Past the soft limit of open files, it does nothing.
 #[cfg(target_os = "linux")]
-pub fn reserve_fd_table() {
+pub fn reserve_fd_table(most: libc::c_int) {
     for fd in [2, 1, 0] {
         // SAFETY: `fcntl(F_DUPFD_CLOEXEC)` duplicates `fd`, if open, into the lowest free
-        // descriptor at or above `RESERVED_FDS - 1`, growing the table to hold it; the duplicate,
+        // descriptor at or above `most - 1`, growing the table to hold it; the duplicate,
         // which nothing else knows, is closed at once.
         let done = unsafe {
-            let dup = libc::fcntl(fd, libc::F_DUPFD_CLOEXEC, RESERVED_FDS - 1);
+            let dup = libc::fcntl(fd, libc::F_DUPFD_CLOEXEC, most - 1);
             dup >= 0 && libc::close(dup) == 0
         };
         if done {
@@ -704,7 +704,7 @@ pub fn reserve_fd_table() {
 
 /// spec 010 FR49: elsewhere a table grows without waiting for other threads.
 #[cfg(not(target_os = "linux"))]
-pub fn reserve_fd_table() {}
+pub fn reserve_fd_table(_most: libc::c_int) {}
 
 #[cfg(test)]
 mod stack_tests {

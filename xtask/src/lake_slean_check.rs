@@ -33,6 +33,8 @@ mod directories;
 mod each_input;
 mod elsewhere;
 #[cfg(target_os = "linux")]
+mod few_files;
+#[cfg(target_os = "linux")]
 mod few_mappings;
 #[cfg(target_os = "linux")]
 mod few_processes;
@@ -8257,6 +8259,21 @@ fn step_175(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 176 of [`run`].
+#[cfg(target_os = "linux")]
+fn step_176(check: &Check) -> Result<(), String> {
+    // 176. A build whose `lake` may have few files open (spec 031 FR149): see [`few_files`].
+    let dir = check.scratch.join("few-files");
+    let wrong = few_files::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        176,
+        "a module that frees what it imported leaves no file open in Lake's process (spec 031 FR149)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 171 of [`run`].
 fn step_171(check: &Check) -> Result<(), String> {
     // 171. A module above an edit whose program asks where something lies, once that lies elsewhere (spec 043 FR34): see [`elsewhere`].
@@ -8888,6 +8905,8 @@ const STEPS: &[Step] = &[
     (172, step_172),
     (174, step_174),
     (175, step_175),
+    #[cfg(target_os = "linux")]
+    (176, step_176),
     #[cfg(target_os = "linux")]
     (173, step_173),
     #[cfg(target_os = "linux")]

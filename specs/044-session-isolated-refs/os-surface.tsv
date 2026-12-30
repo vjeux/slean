@@ -2,6 +2,9 @@
 # file<TAB>function<TAB>path<TAB>class<TAB>note (xtask/src/global_state.rs says what a use is).
 # class: session (the note starts with the session field the use will read: stdin, stdout, stderr, cwd, env, heartbeats, cancel, interrupt, exit, panic, rng), subprocess-only, or process (no state a session has its own of: the process's memory, threads, signals, clocks and event loop, which every session shares by design; an object the run holds, a handle or a socket; or the pristine phase; the note says which).
 # TODO lines are still to class.
+engines/slean-os/src/lib.rs	allow_many_open_files	extern "C" fn _setmaxstdio	process	as `setrlimit`, for the C library's streams on Windows
+engines/slean-os/src/lib.rs	allow_many_open_files	libc::getrlimit	process	the process's own limit, asked by `lake` as it begins (spec 031 FR149)
+engines/slean-os/src/lib.rs	allow_many_open_files	libc::setrlimit	process	the process's own limit, raised by `lake` as it begins, before any session (spec 031 FR149)
 engines/slean-os/src/lib.rs	address_space_left	libc::getrlimit	process	the address space is the process's: its limit, and how much is in use
 engines/slean-os/src/lib.rs	address_space_left	std::fs::read_to_string	process	the address space is the process's: its limit, and how much is in use
 engines/slean-os/src/lib.rs	end_stack_below	libc::madvise	process	the calling thread's own stack ends where one of Lean's does (spec 010 FR116): pages that no frame is on

@@ -2215,6 +2215,23 @@ pub(crate) fn no_cores() {
     }
 }
 
+/// How many files a process has open at most where nobody has said otherwise: what a login gives on Linux.
+#[cfg(unix)]
+const OPEN_FILES: u64 = 1024;
+
+/// spec 004 FR98: what xtask starts has as many open files at most as a user's shell gives. (The machines that the checks run on allow two million. So nobody had seen that a `lake build` of
+/// many modules at once ran out of them for users: Dec 30, 2026.) What needs more can ask for it, as it can there: the hard limit stays. `lake` does (spec 031 FR149), so what it leaves
+/// open is seen by step 176 of `lake-slean-check` alone, where it can't.
+pub(crate) fn few_open_files() {
+    #[cfg(unix)]
+    {
+        use nix::sys::resource::{Resource, getrlimit, setrlimit};
+        if let Ok((now, most)) = getrlimit(Resource::RLIMIT_NOFILE) {
+            let _ = setrlimit(Resource::RLIMIT_NOFILE, now.min(OPEN_FILES), most);
+        }
+    }
+}
+
 /// spec 040 FR118: what the checks hold at most, in GiB, all of a check's processes together, on 176 processors: the first line whose text
 /// is in the check's own holds for it, and a check without one holds [`LITTLE`]. Each check says at its end what it held ([`Found::gib`]).
 const HOLD: [(&str, u64); 52] = [
@@ -3151,6 +3168,16 @@ pub(crate) mod tests {
         // (in blocks of 512 bytes, or 1,024: a limit of one byte is none of either)
         assert_eq!(limits, "0\n0\n");
         assert_eq!(of("sh", &["-c", "kill -ABRT $$"]).status.code(), None);
+    }
+
+    /// spec 004 FR98: a program that xtask starts may have as many open files as one that's started from a login's shell.
+    #[cfg(unix)]
+    #[test]
+    fn what_xtask_starts_has_few_open_files() {
+        few_open_files();
+        let said = Command::new("sh").args(["-c", "ulimit -n"]).output();
+        let said = String::from_utf8(said.unwrap().stdout).unwrap();
+        assert!(said.trim().parse::<u64>().unwrap() <= OPEN_FILES, "{said}");
     }
 
     /// spec 004 FR82: a check's line, and what is said of one that was wrong beside the others alone.

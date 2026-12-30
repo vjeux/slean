@@ -64,6 +64,39 @@ pub fn is_one_variable(a: &std::ffi::OsStr, b: &std::ffi::OsStr) -> bool {
     }
 }
 
+/// How many files [`allow_many_open_files`] lets a process have open at the most. The programs that it starts have the same limit, and some close each number up to theirs, one by one:
+/// 5 ms for so many, and more than a minute for the billion that some containers give.
+#[cfg(all(unix, not(target_vendor = "apple")))]
+const MANY_FILES: libc::rlim_t = 65_536;
+/// macOS says that there's no limit, and takes no larger one than this.
+#[cfg(target_vendor = "apple")]
+const MANY_FILES: libc::rlim_t = 10_240;
+
+/// Lets this process have many files open, as far as the system lets it. What a login gives, 1,024 on Linux and 256 on macOS, is for programs that wait by `select`, which can't
+/// count further; so is what the C library of Windows begins with, 512 streams. The programs that it starts have the same limit from then on. (Where it's higher already, it stays.)
+pub fn allow_many_open_files() {
+    #[cfg(unix)]
+    // SAFETY: a plain C struct that's filled in, and read.
+    unsafe {
+        let mut limit: libc::rlimit = core::mem::zeroed();
+        if libc::getrlimit(libc::RLIMIT_NOFILE, &mut limit) != 0 {
+            return;
+        }
+        let most = limit.rlim_max.min(MANY_FILES);
+        if limit.rlim_cur < most {
+            limit.rlim_cur = most;
+            libc::setrlimit(libc::RLIMIT_NOFILE, &limit);
+        }
+    }
+    #[cfg(windows)]
+    {
+        unsafe extern "C" {
+            safe fn _setmaxstdio(streams: core::ffi::c_int) -> core::ffi::c_int;
+        }
+        _setmaxstdio(8192);
+    }
+}
+
 /// The calling thread's stack: its lowest address, and its size in bytes. `None` where the system fails to say (glibc
 /// reads a file for a process's first thread, and allocates).
 pub fn stack() -> Option<(usize, usize)> {

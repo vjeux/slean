@@ -457,6 +457,7 @@ fn main() {
     // running its program): first, while this process has one thread.
     slean_oracle::process::exec_helper_if_requested();
     checks::no_cores();
+    checks::few_open_files();
     // spec 016: the generators read an attributed crate's port list from its attributes.
     let mut args = std::env::args().skip(1);
     let task = args.next();

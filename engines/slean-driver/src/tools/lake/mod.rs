@@ -47,6 +47,9 @@ fn run(_args: Vec<CString>) -> i32 {
 /// `lake`'s `main`: the multi-call `lean` runs it when started as `lake` (spec 004 FR26).
 pub fn main() -> i32 {
     slean_base::panic::install_hook();
+    // spec 031 FR149: each module that runs has some files open in here, and its program two pipes
+    slean_os::allow_many_open_files();
+    slean_rt::init::reserve_fd_table(4 * slean_rt::init::RESERVED_FDS);
     let os_to_cstring = |a: &std::ffi::OsStr| -> Result<CString, std::ffi::NulError> {
         #[cfg(unix)]
         {
