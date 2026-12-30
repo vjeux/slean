@@ -37,7 +37,7 @@ inductive Want where
 /-- A word that stands for the closed term `e` (`at_once`). -/
 def WordFor (E : World O) (terms : Nat → CTm) (e : Tm) : Word → Prop
   | .idle k => (terms k).1 = e
-  | .con0 k c => (terms k).1 = e ∧ ∃ ls t, e = .const c ls ∧ E.ctor c = some (t, 0, 0)
+  | .con0 k c => (terms k).1 = e ∧ ∃ ls t, e = .const c ls ∧ E.ctor c = some (t, 0, 0) ∧ ¬E.Succ c ls
   | .num n => e = .num n ∨ (n = 0 ∧ ∃ c, E.zero = some c ∧ e = .const c E.noLevels)
   | .hole => True
   | .ref _ => False
@@ -70,7 +70,7 @@ inductive Mk (E : World O) (P : Program Nat O) (terms : Nat → CTm) (fns : Nat 
   | closed {e env k p} (cl : e.Closed) (h : (terms k).1 = e) (at_ins : P.code p.pc = some (.closed p.n k)) (l : p.n < N) :
       Mk E P terms fns named N (.value (.term e env) [] p.n) p p.next
   -- a constant
-  | con {c ls env t np nf ps fs xs p q} (h : E.ctor c = some (t, np, nf)) (lp : ps.length = np) (lf : fs.length = nf) (m : Mk E P terms fns named N (.vars fs xs) p q)
+  | con {c ls env t np nf ps fs xs p q} (h : E.ctor c = some (t, np, nf)) (ns : ¬E.Succ c ls) (lp : ps.length = np) (lf : fs.length = nf) (m : Mk E P terms fns named N (.vars fs xs) p q)
       (at_ins : P.code q.pc = some (.con q.n c xs)) (l : q.n < N) : Mk E P terms fns named N (.value (.term (.const c ls) env) ((ps ++ fs).map .arg) q.n) p q.next
   | few {c ls env k f ss xs p q} (is : fns f = .const c ls k) (lt : ss.length < k) (m : Mk E P terms fns named N (.vars ss xs) p q) (at_ins : P.code q.pc = some (.closure q.n f xs)) (l : q.n < N) :
       Mk E P terms fns named N (.value (.term (.const c ls) env) (ss.map .arg) q.n) p q.next
