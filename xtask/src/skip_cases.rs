@@ -45,9 +45,11 @@ pub const USAGE: &str = "  skip-cases [--toolchain DIR] [--stock DIR] [--filter 
       modules kept wrongly.
 ";
 
-/// How often stock Lean runs a module again that's said to vary by itself, until it says something else ([`Comes::Varies`]). (Once was too few: on Dec 30, 2026, three of five
-/// checks were wrong by that, two beside others and one alone.)
+/// How often stock Lean runs a module again that's said to vary by itself, until it says something else ([`Comes::Varies`]); and how often slean's Lake builds it to see. (Once was too few: on
+/// Dec 30, 2026, three of five checks were wrong by that, two beside others and one alone.)
 const TRIES: usize = 20;
+/// Such a module came out as before, so nothing could be found.
+const SAME: &str = "it says the same each time, so it shows nothing";
 
 /// What comes of the last module.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -993,7 +995,7 @@ fn wrong_where_it_is_seen_to(
         Some(m) if counts && !found && varies(m) => None,
         _ if case.comes == Comes::Varies => match (found, another) {
             (true, _) => Some(format!("LAKE CALLS IT WRONG that it varies: {}", back.said)),
-            (false, None) => Some("it says the same each time, so it shows nothing".to_string()),
+            (false, None) => Some(SAME.to_string()),
             (false, Some(_)) => None,
         },
         Some(m) if !found => Some(format!(
@@ -1185,7 +1187,17 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     });
     let seen_to = par_map(&all, jobs, |(i, case)| {
         let dir = out.join(format!("{i}/seen-to"));
-        let wrong = || wrong_where_it_is_seen_to(case, &slean, &dir).unwrap_or_else(Some);
+        let once = || {
+            let _ = std::fs::remove_dir_all(&dir);
+            wrong_where_it_is_seen_to(case, &slean, &dir).unwrap_or_else(Some)
+        };
+        // (by a project from nothing each time: once a module was seen to vary, its record says so, and it's never compared again)
+        let wrong = || {
+            (0..TRIES)
+                .map(|_| once())
+                .find(|how| how.as_deref() != Some(SAME))
+        };
+        let wrong = || wrong().unwrap_or_else(|| Some(SAME.to_string()));
         (!args.has("blind")).then(wrong).flatten()
     });
     let sharing = par_map(&all, jobs, |(i, case)| {
