@@ -786,8 +786,11 @@ fn emit(v: &Json) {
     let mut line = format!("\n{v}");
     line.push('\n');
     let mut out = std::io::stdout().lock();
-    let _ = out.write_all(line.as_bytes());
-    let _ = out.flush();
+    let said = out.write_all(line.as_bytes()).and_then(|()| out.flush());
+    if said.is_err() {
+        // (nobody reads it: whoever started this process was stopped, and the files that are left are nobody's)
+        slean_rt::ending::force_exit(1);
+    }
 }
 
 /// This worker has said all that it has to say, and how many it has started itself.
@@ -938,8 +941,15 @@ fn threads() -> usize {
     }
 }
 
+/// spec 010 FR77: the tasks of the bound session, or those of none, are a `lean`'s from now on. As many of them may have begun as the machine has processors, however few `threads` work here: one that
+/// waits for the first of several, as `try?`'s does, gives its place to those.
+fn has_a_leans_tasks() {
+    slean_rt::task::keep_or_init_task_manager(threads() as u32, false);
+}
+
 /// The Lean `main` of a worker with one file: its header imported, the file elaborated on the pool.
 fn worker_main(s: &'static Snippet) -> Result<Obj, Obj> {
+    has_a_leans_tasks();
     // (once `lean`'s own settings are made, which `run_lean_main` does)
     slean_os::leaves_nothing_when_it_crashes();
     let work = Read::of(&s.code, None).map(|read| Work::of(&read, options()));
@@ -973,6 +983,7 @@ fn run_together(files: Vec<Snippet>, timeout: Option<std::time::Duration>) -> Re
         // (an import's initializers may wait for tasks, which nobody runs without a manager)
         slean_rt::io::lean_io_mark_end_initialization();
         slean_rt::task::lean_init_task_manager_using(threads() as u32);
+        has_a_leans_tasks();
         made = Some(slean_rt::session::made_for_all(|| {
             // (the quick parser has read all of them alike, and may have passed over what's wrong with one)
             let right = |s: &Snippet| Read::of(&s.code, None).ok().filter(|r| !r.is_wrong());
@@ -1065,6 +1076,7 @@ impl Together {
         let running = Running::begins(session.clone());
         let its = self.clone();
         let ended = crate::sessions::run_session(&session, move || {
+            has_a_leans_tasks();
             let _batch = slean_lean::elab::info_tree::batch::enter_batch();
             slean_lean::session::ElabSession::run(|| its.work.begun(&its.files[at]))
         });
@@ -1148,9 +1160,6 @@ impl Work {
                 None => Ok(Shared::new(r.fst().clone())),
             }
         });
-        // An import clears the flag that a process sets once at its start (`withImporting`): set again for the
-        // file's commands, which may import too (`#eval` of `importModules`).
-        slean_lean::data::util::importing_flag::enable_initializers_execution();
         work(env)
     }
 
@@ -1204,6 +1213,7 @@ impl Work {
         // spec 006 FR13: in an elaboration session, as every file.
         let r = session
             .run(|| {
+                has_a_leans_tasks();
                 // (the batch elaboration's flag is the session's own: spec 017 FR48's hits and stores, as in the worker's own)
                 let _batch = slean_lean::elab::info_tree::batch::enter_batch();
                 slean_lean::session::ElabSession::run(|| {
@@ -1288,6 +1298,7 @@ impl Work {
             }));
         }
         let errors = messages.iter().filter(|m| m["severity"] == "error").count();
+        let errors = errors + unsaid_errors(ended.messages());
         let warned_sorry = messages.iter().any(|m| {
             m["severity"] == "warning"
                 && m["text"].as_str().is_some_and(|t| {
@@ -1372,11 +1383,22 @@ fn message(severity: &str, at: &lean_types::lean::data::position::Position, text
     })
 }
 
-/// A message log as JSON.
+/// How many errors `log` has that `lean` doesn't print (`isSilent`). It ends with 1 for them all the same.
+fn unsaid_errors(log: &MessageLog) -> usize {
+    use lean_types::lean::message::{BaseMessageApi as _, MessageSeverity};
+    let all = slean_lean::data::vocab::message::to_array(log);
+    let unsaid = all.iter().filter(|m| m.is_silent());
+    unsaid
+        .filter(|m| m.severity() == MessageSeverity::Error)
+        .count()
+}
+
+/// What `lean` prints of a message log, as JSON.
 fn messages_of(log: &MessageLog) -> Vec<Json> {
     use lean_types::lean::message::{BaseMessageApi as _, MessageSeverity};
     slean_lean::data::vocab::message::to_array(log)
         .iter()
+        .filter(|msg| !msg.is_silent())
         .map(|msg| {
             let severity = match msg.severity() {
                 MessageSeverity::Error => "error",

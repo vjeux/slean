@@ -48,9 +48,8 @@ pub(crate) fn set_up_with(make: impl FnOnce()) -> Result<usize, String> {
     slean_lean::env::keyed_decls_attribute::flush_all_pending();
     // spec 044 FR3: a worker thread drops its caches when it moves to another session's tasks
     threads_change_sessions();
-    let global = slean_rt::session::freeze();
-    slean_lean::data::util::importing_flag::enable_initializers_execution();
-    Ok(global)
+    // (whether an import runs initializers is as it is in a `lean`: until the first one was made, which may be here)
+    Ok(slean_rt::session::freeze())
 }
 
 /// spec 044: runs `f` as the session `session` on a thread of its own, then ends the session, as

@@ -24,6 +24,8 @@ The controls: without one of the two rules a file's answer goes by another one's
 * That the code of the imports writes to memory by cells and thunks alone, as Lean's compiler makes it, or belongs to slean.
 * That of two threads of one session that ask a thunk at once one runs its function, and the other one waits: that's as without sessions (`lean_thunk_get_core`).
 * That a file in a process of its own always has an answer: `alone` gives one also where that process crashes.
+* That a thread which could go on in a `lean` gets to go on here (spec 010 FR77). What follows says what a file finds, whenever that is, and not that its next step comes: until Dec 30, 2026 a task that
+  waited for the first of several kept its place, and what it waited for never got one.
 * A cell that a file has made itself isn't here: nobody else has its address.
 
 | here | in the code | as read |
@@ -41,7 +43,7 @@ The controls: without one of the two rules a file's answer goes by another one's
 | `Act.goes` | `engines/slean-rt-core/src/session.rs` `Session::is_told_to_leave` | `1bf21093` |
 | `together`: what each file begins with, which is the import of all of them | `engines/slean-driver/src/check.rs` `Work::answer` | `7b82c189` |
 | the same: the table of what's derived from the import is each one's own | `engines/slean-driver/src/check.rs` `as_just_imported` | `dcae5f11` |
-| the answer of one that has left, and of one that hasn't | `engines/slean-driver/src/check.rs` `Together::check` | `87f76dee` |
+| the answer of one that has left, and of one that hasn't | `engines/slean-driver/src/check.rs` `Together::check` | `1d2f8e2d` |
 | `after`, `round` | `engines/slean-driver/src/check.rs` `check_all` | `a240ec2a` |
 | `after`: a file by itself has an answer | `engines/slean-driver/src/check.rs` `check_groups` | `651bcced` |
 -/
