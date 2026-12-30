@@ -2412,8 +2412,11 @@ impl Jit {
         }
         let (new, places) = new?;
         let fields: usize = places.fields.iter().map(|s| s.takes.len()).sum();
-        let slots = places.slots.len();
-        slean_base::logln!("jit", "take: {name}: {fields} fields, {slots} slots");
+        let (slots, lengths) = (places.slots.len(), places.early.len());
+        slean_base::logln!(
+            "jit",
+            "take: {name}: {fields} fields, {slots} slots, {lengths} lengths"
+        );
         if let Some(log) = slean_base::log("ir-take") {
             let (old, new) = (was.decl(), new.decl());
             log.write(&ir_dump::damaged_take(

@@ -28,27 +28,53 @@ termination_by b => sizeOf b
 end
 
 /-- Function `g'` of `Q` is `g` of `P` but for the places `T`, at most `K` in each piece of its code. -/
-structure Taken (Q : Prog) (K : Nat) (g g' : Fn) (cert : List (Nat × St)) (T : Marks) (Z : List Nat) : Prop where
+structure Taken (P Q : Prog) (K : Nat) (g g' : Fn) (cert : List (Nat × St)) (T : Marks) (Z : List Nat) : Prop where
   ok : FnOk Q g' cert
   checked : takesOk T Z cert g' g = true
   /-- What's said of the functions that the places call. -/
   arrays : ArraysDo Q T.arrays
+  arrays0 : ArraysDo P T.arrays
   few : sitesB T g'.body ≤ K ∧ ∀ b, b ∈ blocksB g'.body → sitesB T b.body ≤ K
 
 /-- `Q` is `P` with fields taken out and slots emptied: each function as the check allows, and what's compiled elsewhere the same. -/
 structure Takes (P Q : Prog) (K : Nat) : Prop where
   world : Elsewhere P Q
-  fns : ∀ f, (P.fns f = none ∧ Q.fns f = none) ∨ ∃ g g' cert T Z, P.fns f = some g ∧ Q.fns f = some g' ∧ Taken Q K g g' cert T Z
+  fns : ∀ f, (P.fns f = none ∧ Q.fns f = none) ∨ ∃ g g' cert T Z, P.fns f = some g ∧ Q.fns f = some g' ∧ Taken P Q K g g' cert T Z
+
+/-- Behind the places `ρ`, the new names of the arrays hold what the old ones do in the old code. -/
+def NewNames (T : Marks) (ρ : List Nat) (e e0 : Env) : Prop := ∀ j, j ∈ ρ → ∀ s, lookup j T.slots = some s → e s.e = e0 s.g
+
+/-- `v` is what `f` says of an object like `c`: how long it is. -/
+def LenIs (Q : Prog) (f : String) (c : Cell) (v : V) : Prop := ∀ ⦃c' H us a⦄, c.Alike c' → H a = some c' → Q.extern f H (us ++ [.ptr a]) H v
+
+/-- `v` is what `f` says of `x`: how long it is. -/
+def Says (Q : Prog) (f : String) (H : Heap) (x v : V) : Prop :=
+  (∀ a, x = .ptr a → ∃ c, H a = some c ∧ LenIs Q f c v) ∧ ∀ n, x = .imm n → ∀ H' us, Q.extern f H' (us ++ [.imm n]) H' v
+
+/-- What's so where the two codes are apart: what's been asked for early is what the old code will be told, of an object that nobody counts, as long as that one. -/
+structure Aside.Is (Q : Prog) (T : Marks) (ρ : List Nat) (σ : Aside) (H : Heap) (e e0 : Env) : Prop where
+  early : ∀ l, l ∈ σ.early → Says Q l.f H (e l.x) (e l.n)
+  kept : ∀ x, x ∈ σ.kept → Uncounted H (e0 x) ∧ ∀ l, l ∈ σ.ahead → l.x = x → Says Q l.f H (e0 x) (e l.n)
+  ahead : ∀ l, l ∈ σ.ahead → l.x ∈ σ.kept
+  lens : ∀ l, l ∈ σ.early ++ σ.ahead → l.f ∈ T.arrays.lens.map (·.1) ∧ apartFrom T ρ [l.n] = true ∧ l.n ∉ σ.kept ∧ l.n ≠ l.x ∧
+    (Q.sig l.f).params.length = l.us + 1 ∧ (Q.sig l.f).params.getLast?.any (·.obj) = true ∧ ∀ q, q ∈ (Q.sig l.f).params → q.held = false
 
 /-- The places in the old code at which the new one takes out field `i` of `x`: the check says that nobody reads it again from there on. And those at which it empties the slot of array `x`
-at the index that `k` holds: the check says that nobody reads that before it's written. -/
+at the index that `k` holds: the check says that nobody reads that before it's written. And the calls that are given what `x` holds, which the function holds on to: the check says that it
+only asks for lengths of that from there on (`pair`, `tookB`), and new code, which gives that away, stands at the same call in a state from which the first check says yes to it (`Sat`, `step`,
+`chkI`), with the same in all variables but those that the two codes are said to be apart in (`Near`, `NewNames`, `Aside.Is`). So the call is given nothing twice of which it takes one, and
+nobody looks behind it at what went with `x` (Own/Kept.lean). -/
 def TakenAt (P Q : Prog) (K : Nat) : CodePlaces where
-  fields := fun g x i is t => ∃ f g' cert T Z ρ j s pre y C post rest b, P.fns f = some g ∧ Q.fns f = some g' ∧
-    Taken Q K g g' cert T Z ∧ lookup j T.fields = some s ∧ s.x = x ∧ s.takes = pre ++ (y, i, C) :: post ∧ is = counts post ++ rest ∧
-    (blocksB g'.body).find? (·.j == j) = some b ∧ tookB T ρ b.body (.mk rest t) = true
-  slots := fun g x k is t => ∃ f g' cert T Z ρ j s b, P.fns f = some g ∧ Q.fns f = some g' ∧
-    Taken Q K g g' cert T Z ∧ lookup j T.slots = some s ∧ s.g = x ∧ s.k = k ∧
-    (blocksB g'.body).find? (·.j == j) = some b ∧ tookB T (j :: ρ) b.body (.mk is t) = true
+  fields := fun g x i is t => ∃ f g' cert T Z ρ σ j s pre y C post rest b, P.fns f = some g ∧ Q.fns f = some g' ∧
+    Taken P Q K g g' cert T Z ∧ lookup j T.fields = some s ∧ s.x = x ∧ s.takes = pre ++ (y, i, C) :: post ∧ is = counts post ++ rest ∧
+    (blocksB g'.body).find? (·.j == j) = some b ∧ σ.closed = true ∧ tookB T ρ σ b.body (.mk rest t) = true
+  slots := fun g x k is t => ∃ f g' cert T Z ρ σ j s b, P.fns f = some g ∧ Q.fns f = some g' ∧
+    Taken P Q K g g' cert T Z ∧ lookup j T.slots = some s ∧ s.g = x ∧ s.k = k ∧
+    (blocksB g'.body).find? (·.j == j) = some b ∧ σ.closed = true ∧ tookB T (j :: ρ) σ b.body (.mk is t) = true
+  kept := fun g x i is t H e => ∃ f g' cert T Z ρ, ∃ σ σ1 : Aside, ∃ i' is' t' e' F top W α p q, P.fns f = some g ∧ Q.fns f = some g' ∧ Taken P Q K g g' cert T Z ∧
+    (pair T ρ σ i' (.inc x 1 :: i :: is) = some (σ1, is) ∧ tookB T ρ σ1 (.mk is' t') (.mk is t) = true ∧ cleanI T.flags none (i :: is) t = true) ∧
+    (Near (σ.off ++ T.flags) none H e' e ∧ NewNames T ρ e' e ∧ σ.Is Q T ρ H e' e) ∧
+    Sat Q H F top W [] α e' p ∧ step g'.callees findSig p i' = .ok q ∧ chkI ⟨g'.callees, g'.sig.ret, blocksB g'.body, cert, g'.sig.held⟩ q is' t' = .ok ()
 
 /-! ## More objects, and more of them -/
 
@@ -220,7 +246,7 @@ theorem Halts.no_ok {R : Nat → String → Heap → List V → Out → Prop} (h
 /-! ## The code -/
 
 /-- What's known of a function and its new code, taken apart. -/
-theorem Taken.parts (k : Taken Q K g g' cert T Z) : g'.sig = g.sig ∧ tookB T [] g'.body g.body = true ∧ (∀ b, b ∈ blocksB g'.body → cleanB Z b.body = true) ∧
+theorem Taken.parts (k : Taken P Q K g g' cert T Z) : g'.sig = g.sig ∧ tookB T [] {} g'.body g.body = true ∧ (∀ b, b ∈ blocksB g'.body → cleanB Z b.body = true) ∧
     cleanB T.flags g.body = true ∧ (∀ b, b ∈ blocksB g.body → cleanB T.flags b.body = true) ∧
     ((∀ j s, (j, s) ∈ T.fields → siteOk ⟨g'.callees, g'.sig.ret, blocksB g'.body, cert, g'.sig.held⟩ Z j s = true) ∧
       (∀ j s, (j, s) ∈ T.slots → slotOk ⟨g'.callees, g'.sig.ret, blocksB g'.body, cert, g'.sig.held⟩ T.arrays j s = true) ∧ arraysOk g'.callees T.arrays = true) ∧
@@ -233,18 +259,45 @@ theorem Taken.parts (k : Taken Q K g g' cert T Z) : g'.sig = g.sig ∧ tookB T [
   have := h8 (j, q) hm
   simp only [hb] at this; exact this
 
-/-- Behind the places `ρ`, the new names of the arrays hold what the old ones do in the old code. -/
-def NewNames (T : Marks) (ρ : List Nat) (e e0 : Env) : Prop := ∀ j, j ∈ ρ → ∀ s, lookup j T.slots = some s → e s.e = e0 s.g
+theorem not_off {xs ys : List Nat} {x} (h1 : xs.contains x = false) (h2 : ys.contains x = false) : (xs ++ ys).contains x = false := by
+  simp only [List.contains_eq_any_beq, List.any_append, Bool.or_eq_false_iff] at *; exact ⟨h1, h2⟩
+
+theorem of_off {xs ys : List Nat} {x} (h : (xs ++ ys).contains x = false) : xs.contains x = false ∧ ys.contains x = false := by
+  simpa only [List.contains_eq_any_beq, List.any_append, Bool.or_eq_false_iff] using h
 
 /-- What's shown of a run of `m` steps of a piece of the new code. -/
 def CodeWith (P Q : Prog) (K : Nat) (g g' : Fn) (cert : List (Nat × St)) (T : Marks) (m : Nat) (is' : List Instr) (t' : Term) : Prop :=
-  ∀ {ρ is t H F top W α e e0 p r now}, Run Q m (.code g' H e is' t') r → r ≠ .bad → Sat Q H F top W [] α e p →
-    chkI ⟨g'.callees, g'.sig.ret, blocksB g'.body, cert, g'.sig.held⟩ p is' t' = .ok () → tookI T ρ is' t' is t = true →
-    spotsI ⟨g'.callees, g'.sig.ret, blocksB g'.body, cert, g'.sig.held⟩ T.fields p is' t' = true → cleanI T.flags now is t = true → Near T.flags now H e e0 → NewNames T ρ e e0 →
-    (∀ b, b ∈ blocksI is' ++ blocksT t' → b ∈ blocksB g'.body) → With P (TakenAt P Q K) K (sitesI T is' t') m (.code g H e0 is t) r
+  ∀ {ρ σ is t H F top W α e e0 p r now}, Run Q m (.code g' H e is' t') r → r ≠ .bad → Sat Q H F top W [] α e p →
+    chkI ⟨g'.callees, g'.sig.ret, blocksB g'.body, cert, g'.sig.held⟩ p is' t' = .ok () → tookI T ρ σ is' t' is t = true →
+    spotsI ⟨g'.callees, g'.sig.ret, blocksB g'.body, cert, g'.sig.held⟩ T.fields p is' t' = true → cleanI T.flags now is t = true → Near (σ.off ++ T.flags) now H e e0 → NewNames T ρ e e0 →
+    σ.Is Q T ρ H e e0 → (∀ b, b ∈ blocksI is' ++ blocksT t' → b ∈ blocksB g'.body) → With P (TakenAt P Q K) K (sitesI T is' t') m (.code g H e0 is t) r
 
 theorem spotsB_mk {c : Ctx} {T p b} : spotsB c T p b = spotsI c T p b.is b.tm := by cases b; simp [spotsB, Body.is, Body.tm]
-theorem tookB_mk {T F b' b} : tookB T F b' b = tookI T F b'.is b'.tm b.is b.tm := by cases b; cases b'; simp [tookB, Body.is, Body.tm]
+
+/-! ## Where no call is between the two codes -/
+
+theorem closed_ok {σ : Aside} (h : σ.closed = true) : σ.early = [] ∧ σ.kept = [] ∧ σ.ahead = [] := by
+  simp only [Aside.closed, Bool.and_eq_true, List.isEmpty_iff] at h; exact ⟨h.1.1, h.1.2, h.2⟩
+
+theorem Aside.Is.closed {σ : Aside} (h : σ.closed = true) {T ρ H e e0} : σ.Is Q T ρ H e e0 := by
+  obtain ⟨h1, h2, h3⟩ := closed_ok h
+  exact { early := fun l hl => (by rw [h1] at hl; cases hl), kept := fun l hl => (by rw [h2] at hl; cases hl), ahead := fun l hl => (by rw [h3] at hl; cases hl),
+          lens := fun l hl => (by rw [h1, h3] at hl; cases hl) }
+
+/-- There's nothing that only the old code has. -/
+theorem skips_closed {A} {σ : Aside} (h : σ.closed = true) (is) : skips A σ is = (σ, is) := by
+  obtain ⟨_, h2, h3⟩ := closed_ok h
+  cases is with
+  | nil => rfl
+  | cons i is =>
+    have : σ.skip A i = none := by
+      cases i <;> simp only [Aside.skip, h2, h3, List.not_mem_nil, and_false, ite_false] <;> split <;> rfl
+    simp only [skips, this]
+
+theorem aside_closed (T : Marks) (j) : (T.aside j).closed = true := rfl
+
+theorem tookB_mk {T F σ b' b} (h : σ.closed = true) : tookB T F σ b' b = tookI T F σ b'.is b'.tm b.is b.tm := by
+  cases b; cases b'; simp [tookB, Body.is, Body.tm, skips_closed h]
 theorem sitesB_mk {T b} : sitesB T b = sitesI T b.is b.tm := by cases b; simp [sitesB, Body.is, Body.tm]
 theorem blocksB_mk {b : Body} : blocksB b = blocksI b.is ++ blocksT b.tm := by cases b; simp [blocksB, Body.is, Body.tm]
 
@@ -274,9 +327,9 @@ theorem spotsA_mem {c : Ctx} {T y w names} : ∀ {as : List Alt}, spotsA c T p y
       · exact h2 b q hm hq
 
 /-- The alternatives for one tag are each other's. -/
-theorem took_pick {t} : ∀ {as' as : List Alt}, tookA T ρ as' as = true → (pick t as' = none → pick t as = none) ∧
-    (∀ k r b', pick t as' = some (.ctor k r b') → ∃ b, pick t as = some (.ctor k r b) ∧ tookB T ρ b' b = true) ∧
-    ∀ b', pick t as' = some (.default b') → ∃ b, pick t as = some (.default b) ∧ tookB T ρ b' b = true
+theorem took_pick {σ : Aside} {t} : ∀ {as' as : List Alt}, tookA T ρ σ as' as = true → (pick t as' = none → pick t as = none) ∧
+    (∀ k r b', pick t as' = some (.ctor k r b') → ∃ b, pick t as = some (.ctor k r b) ∧ tookB T ρ σ b' b = true) ∧
+    ∀ b', pick t as' = some (.default b') → ∃ b, pick t as = some (.default b) ∧ tookB T ρ σ b' b = true
   | [], as, h => by
     simp only [tookA, List.isEmpty_iff] at h; subst h
     exact ⟨fun _ => rfl, fun _ _ _ h => (by cases h), fun _ h => (by cases h)⟩
@@ -447,12 +500,12 @@ theorem from_whole {s b : Nat} (h : Sat Q H F top W [] α e p) (hs : s < p.objs.
 
 /-- **The copies.** From the new code's run behind a place, where the fields are empty, to the old code's before the counts, where they hold what they held: each count after another, a copy
 comes into the field that's counted. -/
-theorem fills (hP : ProgOk Q) (hL : Reached Q) (hW : Wide Q.toWorld) {f} (hf : P.fns f = some g) (hf' : Q.fns f = some g') (k : Taken Q K g g' cert T Z) {j s b qj N rest t}
-    (hj : lookup j T.fields = some s) (hbl : (blocksB g'.body).find? (·.j == j) = some b) (hqj : (j, qj) ∈ cert) (hset : wholeThere qj s = true) (htook : tookB T ρ b.body (.mk rest t) = true)
-    (hx0 : T.flags.contains s.x = false) (hTm : (j, s) ∈ T.fields) (ih : CodeWith P Q K g g' cert T N b.body.is b.body.tm) :
+theorem fills (hP : ProgOk Q) (hL : Reached Q) (hW : Wide Q.toWorld) {f} (hf : P.fns f = some g) (hf' : Q.fns f = some g') (k : Taken P Q K g g' cert T Z) {j s b qj N rest t}
+    (hj : lookup j T.fields = some s) (hbl : (blocksB g'.body).find? (·.j == j) = some b) (hqj : (j, qj) ∈ cert) (hset : wholeThere qj s = true) {σ : Aside} (hσ : σ.closed = true) (htook : tookB T ρ σ b.body (.mk rest t) = true)
+    (hx0 : T.flags.contains s.x = false) (hoff : ∀ x, x ∈ s.x :: s.takes.map (·.1) → σ.off.contains x = false) (hTm : (j, s) ∈ T.fields) (ih : CodeWith P Q K g g' cert T N b.body.is b.body.tm) :
     ∀ (ts pre : List (Nat × Nat × List (Nat × Nat))), s.takes = pre ++ ts → (ts.map (·.2.1)).Nodup → ∀ {H F top W α c r now e0}, H a = some c → c.count = 1 → e s.x = .ptr a →
       (∀ t', t' ∈ ts → c.fields[t'.2.1]? = some (e t'.1)) → Run Q N (.code g' (H.set a (some (zeros c ts))) e b.body.is b.body.tm) r → r ≠ .bad →
-      Sat Q (H.set a (some (zeros c ts))) F top W [] α e qj → cleanI T.flags now (counts ts ++ rest) t = true → Near T.flags now H e e0 → NewNames T ρ e e0 →
+      Sat Q (H.set a (some (zeros c ts))) F top W [] α e qj → cleanI T.flags now (counts ts ++ rest) t = true → Near (σ.off ++ T.flags) now H e e0 → NewNames T ρ e e0 →
       With P (TakenAt P Q K) K (sitesB T b.body) N (.code g H e0 (counts ts ++ rest) t) r := by
   obtain ⟨_, _, hz, _, _, ⟨hsites, _⟩, _, hspots⟩ := k.parts
   have hsite := hsites j s hTm
@@ -475,7 +528,7 @@ theorem fills (hP : ProgOk Q) (hL : Reached Q) (hW : Wide Q.toWorld) {f} (hf : P
     rw [Heap.set_self hc] at hr h
     simp only [counts, List.map_nil, List.nil_append] at hcl ⊢
     rw [sitesB_mk]
-    exact ih hr hb h hchk (by rw [tookB_mk] at htook; exact htook) (by rw [← spotsB_mk]; exact hspots j qj b hqj hbl) hcl hn hnm
+    exact ih hr hb h hchk (by rw [tookB_mk hσ] at htook; exact htook) (by rw [← spotsB_mk]; exact hspots j qj b hqj hbl) hcl hn hnm (.closed hσ)
       (fun b' hb' => blocksB_sub hbm (by rw [blocksB_mk]; exact hb'))
   | cons t1 ts iht =>
     obtain ⟨y, i, C⟩ := t1
@@ -486,10 +539,10 @@ theorem fills (hP : ProgOk Q) (hL : Reached Q) (hW : Wide Q.toWorld) {f} (hf : P
       rcases Bool.or_eq_true_iff.1 hcl.1 with h2 | h2
       · simpa [Instr.vars] using h2
       · simp only [frees, Bool.and_eq_true, Option.isSome_iff_exists, beq_iff_eq] at h2; obtain ⟨⟨_, h3⟩, h4⟩ := h2; rw [← h4] at h3; cases h3
-    have hey : e0 y = e y := hn.rest y hyF
-    have hex : e0 s.x = .ptr a := (hn.rest _ hx0).trans hx
-    have hv : c.fields[i]? = some (e y) := hval _ (List.mem_cons_self ..)
     have hin : (y, i, C) ∈ s.takes := by rw [hts]; exact List.mem_append_right _ (List.mem_cons_self ..)
+    have hey : e0 y = e y := hn.rest y (not_off (hoff y (List.mem_cons_of_mem _ (List.mem_map_of_mem (f := (·.1)) hin))) hyF)
+    have hex : e0 s.x = .ptr a := (hn.rest _ (not_off (hoff _ (List.mem_cons_self ..)) hx0)).trans hx
+    have hv : c.fields[i]? = some (e y) := hval _ (List.mem_cons_self ..)
     have hyi := hall _ hin
     simp only [Option.isNone_iff_eq_none] at hyi
     obtain ⟨⟨hslot, hoth⟩, hwhole⟩ := hyi
@@ -583,18 +636,18 @@ theorem fills (hP : ProgOk Q) (hL : Reached Q) (hW : Wide Q.toWorld) {f} (hf : P
         obtain ⟨E2, m', h4, h5, h6, h7, h8⟩ := h3 D
         refine ⟨E1.and E2, m', (hE1.mono (by omega)).and h4, (copy_static there).and h5, (copy_bounded ⟨max D (max tz B), hH⟩).and h6, ?_, h8⟩
         rw [← Out.and_assoc]
-        exact .apart (d := d) ⟨f, g', cert, T, Z, ρ, j, s, pre, y, C, ts, rest, b, hf, hf', k, hj, rfl, hts, rfl, hbl, htook⟩ hex hc h1 (hy ▸ hv) (hey.trans hy) hd' h0
+        exact .apart (d := d) ⟨f, g', cert, T, Z, ρ, σ, j, s, pre, y, C, ts, rest, b, hf, hf', k, hj, rfl, hts, rfl, hbl, hσ, htook⟩ hex hc h1 (hy ▸ hv) (hey.trans hy) hd' h0
           (copy_static there) (copy_bounded ⟨max D (max tz B), hH⟩) hdis (copy_same there hH) (by rw [hcp]; simp) h7
 
 /-- **The copy in a slot.** From the new code's run behind a place, where the slot is empty and what was there is released, to the old code's before it, where the slot holds what it held: a
 copy comes into the slot. -/
-theorem fillsS (hP : ProgOk Q) (hL : Reached Q) (hW : Wide Q.toWorld) {f} (hf : P.fns f = some g) (hf' : Q.fns f = some g') (k : Taken Q K g g' cert T Z) {j b qj N is t} {s : Slot}
-    (hj : lookup j T.slots = some s) (hbl : (blocksB g'.body).find? (·.j == j) = some b) (hqj : (j, qj) ∈ cert) (htook : tookB T (j :: ρ) b.body (.mk is t) = true)
+theorem fillsS (hP : ProgOk Q) (hL : Reached Q) (hW : Wide Q.toWorld) {f} (hf : P.fns f = some g) (hf' : Q.fns f = some g') (k : Taken P Q K g g' cert T Z) {j b qj N is t} {s : Slot}
+    (hj : lookup j T.slots = some s) (hbl : (blocksB g'.body).find? (·.j == j) = some b) (hqj : (j, qj) ∈ cert) {σ : Aside} (hσ : σ.closed = true) (htook : tookB T (j :: ρ) σ b.body (.mk is t) = true)
     (ih : CodeWith P Q K g g' cert T N b.body.is b.body.tm) {H F top W α c r e e0 i old H1} (hc : H a = some c) (h1 : c.count = 1) (hx : e s.e = .ptr a) (hk : e s.k = .imm i)
     (hold : c.fields[i]? = some old) (hd : Drop (H.set a (some (c.put i (.imm 0)))) [old] (some H1)) (hca : H1 a = some (c.put i (.imm 0)))
     (there : ∀ z, From H [old] z → z ≠ a ∧ ∃ d, H z = some d) (hH : Bounded H)
     (hr : Run Q N (.code g' H1 e b.body.is b.body.tm) r) (hb : r ≠ .bad) (h : Sat Q H1 F top W [] α e qj)
-    (hcl : cleanI T.flags none is t = true) (hn : Near T.flags none H e e0) (hnm : NewNames T (j :: ρ) e e0) (hgx : e0 s.g = .ptr a) (hgk : e0 s.k = .imm i) :
+    (hcl : cleanI T.flags none is t = true) (hn : Near (σ.off ++ T.flags) none H e e0) (hnm : NewNames T (j :: ρ) e e0) (hgx : e0 s.g = .ptr a) (hgk : e0 s.k = .imm i) :
     With P (TakenAt P Q K) K (sitesB T b.body) N (.code g H e0 is t) r := by
   obtain ⟨_, _, _, _, _, ⟨_, hslots, _⟩, _, hspots⟩ := k.parts
   have hslot := hslots j s (lookup_mem hj)
@@ -629,7 +682,7 @@ theorem fillsS (hP : ProgOk Q) (hL : Reached Q) (hW : Wide Q.toWorld) {f} (hf : 
     have s2 := s1.fill hol hαo hca1 h1 ho2 hop hnum (by rw [hnone]; rfl) hu
     rw [Cell.put_put] at hr2 s2
     rw [sitesB_mk]
-    exact ih hr2 (Out.and_bad hb) s2 hchk (by rw [tookB_mk] at htook; exact htook) (by rw [← spotsB_mk]; exact hspots j qj b hqj hbl) hcl (hn.none _) hnm
+    exact ih hr2 (Out.and_bad hb) s2 hchk (by rw [tookB_mk hσ] at htook; exact htook) (by rw [← spotsB_mk]; exact hspots j qj b hqj hbl) hcl (hn.none _) hnm (.closed hσ)
       (fun b' hb' => blocksB_sub hbm (by rw [blocksB_mk]; exact hb'))
   -- what's there stays there, where nobody counts it
   have stay : H1 = H.set a (some (c.put i (.imm 0))) → Uncounted H1 old → With P (TakenAt P Q K) K (sitesB T b.body) N (.code g H e0 is t) r := by
@@ -669,7 +722,7 @@ theorem fillsS (hP : ProgOk Q) (hL : Reached Q) (hW : Wide Q.toWorld) {f} (hf : 
       obtain ⟨E2, m', h4, h5, h6, h7, h8⟩ := h3 D
       refine ⟨E1.and E2, m', (hE1.mono (by omega)).and h4, (copy_static there').and h5, (copy_bounded ⟨tH, htH⟩).and h6, ?_, h8⟩
       rw [← Out.and_assoc]
-      exact .slot ⟨f, g', cert, T, Z, ρ, j, s, b, hf, hf', k, hj, rfl, rfl, hbl, htook⟩ hgx hc h1 hgk hold hd
+      exact .slot ⟨f, g', cert, T, Z, ρ, σ, j, s, b, hf, hf', k, hj, rfl, rfl, hbl, hσ, htook⟩ hgx hc h1 hgk hold hd
         (copy_static there') (copy_bounded ⟨tH, htH⟩) (far hHM) (copy_same there' hHM) (by rw [hcp]; simp) h7
 
 end

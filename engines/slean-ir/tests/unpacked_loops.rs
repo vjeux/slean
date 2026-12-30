@@ -107,15 +107,19 @@ impl Built {
             .collect()
     }
 
-    /// How many fields the function `f` takes out of objects, and how many slots it empties; and none may have been refused.
-    fn taken(&self, f: &str) -> [usize; 2] {
+    /// How many fields the function `f` takes out of objects, how many slots it empties, and how many lengths it asks for early; and none may have been refused.
+    fn taken(&self, f: &str) -> [usize; 3] {
         let said = self.said("take: ");
         let refused = said.iter().find(|l| l.contains(" refused: "));
         assert_eq!(refused, None);
         let of = |l: &&str| {
             let (name, places) = l.split_once(": ")?;
-            let (fields, slots) = places.strip_suffix(" slots")?.split_once(" fields, ")?;
-            (name == f).then_some([fields.parse().ok()?, slots.parse().ok()?])
+            let mut n = places.split(", ").zip(["fields", "slots", "lengths"]);
+            let mut next = || {
+                let (n, what) = n.next()?;
+                n.strip_suffix(what)?.trim_end().parse().ok()
+            };
+            (name == f).then_some([next()?, next()?, next()?])
         };
         said.iter().find_map(of).unwrap_or_default()
     }
@@ -480,7 +484,7 @@ fn slots_are_emptied_where_nobody_reads_them_before_they_are_written() {
         .into_iter()
         .chain(twice.map(|f| (f, 2)))
     {
-        assert_eq!(built.taken(f), [0, n], "{f}: {}", built.log);
+        assert_eq!(built.taken(f), [0, n, 0], "{f}: {}", built.log);
     }
     for f in [
         "readAgain._redArg",
@@ -489,7 +493,7 @@ fn slots_are_emptied_where_nobody_reads_them_before_they_are_written() {
         "lent._redArg",
         "never._redArg",
     ] {
-        assert_eq!(built.taken(f), [0, 0], "{f}: {}", built.log);
+        assert_eq!(built.taken(f), [0, 0, 0], "{f}: {}", built.log);
     }
     let said = built.same(&["all"]);
     assert!(said.contains("a task's: "), "{said}");
@@ -497,4 +501,52 @@ fn slots_are_emptied_where_nobody_reads_them_before_they_are_written() {
     // (past its end nothing is written)
     let past = built.same(&["past"]);
     assert!(past.contains("⟨0 #[] ⟩"), "{past}");
+}
+
+/// spec 015 FR127, spec 048 FR22: the program of `tests/lean/adversarial/ir/lengths_early.lean` asks how long an array, a string or the like is before it gives it away, in those of its
+/// functions that are to do that and in no other, and prints what it prints where the question comes behind the call, linked with stock Lean's runtime, too.
+#[test]
+fn lengths_are_asked_for_before_the_array_is_given_away() {
+    let file = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/lean/adversarial/ir/lengths_early.lean");
+    let src = std::fs::read_to_string(file).unwrap();
+    let (src, _) = src.split_once("\n#eval ").expect("its `#eval`");
+    let built = Built::new("lengths", src, ("", ""), &[]);
+    let expected = [
+        ("pushed", 1),
+        ("pushedTwo", 2),
+        ("pushedTwice", 2),
+        ("written", 1),
+        ("writtenThere._redArg", 1),
+        ("popped", 1),
+        ("swapped", 1),
+        ("words", 2),
+        ("letter", 2),
+        ("joined", 1),
+        ("bytes", 2),
+        ("byteAt", 1),
+        ("floats", 1),
+        ("between", 1),
+        ("onSomeWays", 3),
+        ("Names.add", 1),
+        ("step", 1),
+    ];
+    for (f, n) in expected {
+        assert_eq!(built.taken(f), [0, 0, n], "{f}: {}", built.log);
+    }
+    for f in [
+        "readAgain",
+        "given",
+        "bySomebody",
+        "toItself",
+        "asARow",
+        "behindBoth",
+        "sizeIfAny",
+        "sizeIfAny._redArg",
+    ] {
+        assert_eq!(built.taken(f), [0, 0, 0], "{f}: {}", built.log);
+    }
+    let said = built.same(&[]);
+    assert!(said.contains("a task's: "), "{said}");
+    built.same(&["one"]);
 }

@@ -40,10 +40,14 @@ structure Marks where
   /-- The places where fields are taken out, and those where slots are emptied, by the number of their join point. -/
   fields : Sites
   slots : List (Nat × Slot) := []
+  /-- The variables that hold a length which the new code asks for before a call, and the old one behind it. -/
+  early : List Nat := []
   /-- The variables that only the new code has: those that hold the answer of a place, and those that are bound where a slot is emptied. -/
   flags : List Nat
   /-- Of each join point's code behind which places it is where slots are emptied, the last one first. (Of one that isn't told of: behind none.) -/
   force : List (Nat × List Nat) := []
+  /-- And which variables the old code has no more use for there, that hold something else in the new one. -/
+  gone : List (Nat × List Nat) := []
   arrays : Arrays := {}
 
 def Marks.behind (T : Marks) (j : Nat) : List Nat := (lookup j T.force).getD []
@@ -101,6 +105,82 @@ def apartFrom (T : Marks) (ρ : List Nat) (xs : List Nat) : Bool :=
     | some s => decide (x ≠ s.g) && decide (x ≠ s.e)
     | none => false
 
+/-! ## Lengths that are asked for before a call -/
+
+/-- `let n := f ◾ … ◾ x`, with so many erased arguments: how long what `x` holds is. -/
+structure Length where
+  x : Nat
+  n : Nat
+  f : String
+  us : Nat
+deriving DecidableEq
+
+def Length.args (l : Length) : List Arg := List.replicate l.us .erased ++ [.var l.x]
+
+/-- Whether an instruction asks for a length, and which. -/
+def lengthOf (A : Arrays) : Instr → Option Length
+  | .vdecl n _ (.call f ys) => match ys.getLast? with
+    | some (.var x) => if (A.lens.any fun l => decide (l.1 = f)) && decide (ys = List.replicate (ys.length - 1) .erased ++ [.var x]) then some ⟨x, n, f, ys.length - 1⟩ else none
+    | _ => none
+  | _ => none
+
+/-- Where the two codes are apart, from a length on that the new code asks for early. -/
+structure Aside where
+  /-- What it has asked for before the call that comes next. -/
+  early : List Length := []
+  /-- The variables whose object a call was given in the new code, and that the old one holds on to. -/
+  kept : List Nat := []
+  /-- The lengths of these that the old code hasn't asked for yet. -/
+  ahead : List Length := []
+  /-- The variables that the old code has no more use for, or never binds on this way. -/
+  gone : List Nat := []
+
+/-- The variables that may hold something else in the new code than in the old one. -/
+def Aside.off (σ : Aside) : List Nat := σ.early.map (·.n) ++ (σ.kept ++ (σ.ahead.map (·.n) ++ σ.gone))
+
+/-- What's so behind an instruction that only the old code has: it asks for a length that the new code knows, or lets go of what the new code has given away. -/
+def Aside.skip (A : Arrays) (σ : Aside) : Instr → Option Aside
+  | .dec x n => if n = 1 ∧ x ∈ σ.kept then some { σ with
+      kept := σ.kept.filter (· ≠ x), ahead := σ.ahead.filter (·.x ≠ x), gone := x :: ((σ.ahead.filter (·.x = x)).map (·.n) ++ σ.gone) } else none
+  | i => match lengthOf A i with
+    | some l => if l ∈ σ.ahead then some { σ with ahead := σ.ahead.filter (· ≠ l) } else none
+    | none => none
+
+/-- What's left of the old code behind such instructions, and what's so there. -/
+def skips (A : Arrays) (σ : Aside) : List Instr → Aside × List Instr
+  | [] => (σ, [])
+  | i :: is => match σ.skip A i with
+    | some σ' => skips A σ' is
+    | none => (σ, i :: is)
+
+/-- Whether an instruction gives `x` to a function. -/
+def gives (x : Nat) : Instr → Bool
+  | .vdecl _ _ (.call _ ys) => ys.contains (.var x)
+  | _ => false
+
+/-- Whether it gives what a length is asked of to a function that takes such a thing there, by its name. (So it is one, or the old code is wrong right there: only where that's so may the
+new code ask before it.) -/
+def Arrays.wants (A : Arrays) (l : Length) : Instr → Bool
+  | .vdecl _ _ (.call f ys) => decide (ys.find? (fun y => decide (y ≠ .erased)) = some (.var l.x)) && A.lens.any fun k => decide (k.1 = l.f) && k.2.contains f
+  | _ => false
+
+/-- Whether the old code counts `x` next. -/
+def countsNext (x : Nat) : List Instr → Bool
+  | .inc y n :: _ => decide (y = x) && decide (n = 1)
+  | _ => false
+
+/-- What's left of the old code behind the counterpart of the new code's `i'`: the same instruction, or a count for the call that `i'` is and the call. -/
+def pair (T : Marks) (ρ : List Nat) (σ : Aside) (i' : Instr) : List Instr → Option (Aside × List Instr)
+  | [] => none
+  | i :: is =>
+    let same := fun i : Instr => eqN T ρ i' i && apartFrom T ρ i'.binds.toList && (i.vars ++ i'.binds.toList).all fun x => !σ.off.contains x
+    match σ.early, i, is with
+    | [], _, _ => if same i then some (σ, is) else none
+    | l :: _, .inc x n, c :: is => if same c && (decide (n = 1) && decide (x = l.x) && !i'.binds.toList.contains x && !σ.off.contains x && apartFrom T ρ [x] &&
+          σ.early.all fun k => decide (k.x = l.x) && T.arrays.wants k c) then
+        some ({ early := [], kept := x :: σ.kept, ahead := σ.early ++ σ.ahead, gone := σ.gone }, is) else none
+    | _, _, _ => none
+
 /-- What's left of `is` behind the counts. -/
 def behind : List (Nat × Nat × List (Nat × Nat)) → List Instr → Option (List Instr)
   | [], is => some is
@@ -144,40 +224,56 @@ def takesOver (s : Slot) : List Param → Bool
   | [q] => decide (q.x = s.e) && !q.borrow && q.obj
   | _ => false
 
+/-- What's so where join point `j`'s code begins. -/
+def Marks.aside (T : Marks) (j : Nat) : Aside := { gone := (lookup j T.gone).getD [] }
+
+/-- Whether no call is between the two codes. -/
+def Aside.closed (σ : Aside) : Bool := σ.early.isEmpty && σ.kept.isEmpty && σ.ahead.isEmpty
+
 mutual
-/-- Whether the new code `is'; t'` is the old `is; t` but for the places, and for the names that arrays have behind the places `ρ`. -/
-def tookI (T : Marks) (ρ : List Nat) : List Instr → Term → List Instr → Term → Bool
-  | [], t', is, t => is.isEmpty && tookT T ρ t' t
+/-- Whether the new code `is'; t'` is the old `is; t` but for the places, for the names that arrays have behind the places `ρ`, and for what `σ` says. -/
+def tookI (T : Marks) (ρ : List Nat) (σ : Aside) : List Instr → Term → List Instr → Term → Bool
+  | [], t', is, t => is.isEmpty && tookT T ρ σ t' t
   | .jdecl j ps b :: is', t', is, t =>
     match lookup j T.fields with
-    | some s => ps.isEmpty && (asksWho s j T.flags is' t' && is'.all fun i => apartFrom T ρ i.binds.toList) && match behind s.takes is with
-      | some rest => tookB T ρ b (.mk rest t)
-      | none => false
+    | some s => ps.isEmpty && ((asksWho s j T.flags is' t' && is'.all fun i => apartFrom T ρ i.binds.toList) && (σ.closed && (s.x :: s.takes.map (·.1)).all fun x => !σ.off.contains x)) &&
+        match behind s.takes is with
+        | some rest => tookB T ρ σ b (.mk rest t)
+        | none => false
     | none => match lookup j T.slots with
-      | some s => takesOver s ps && asksRoom T ρ s j is' t' && cleanI T.flags none is t && tookB T (j :: ρ) b (.mk is t)
+      | some s => takesOver s ps && asksRoom T ρ s j is' t' && (cleanI T.flags none is t && (σ.closed && [s.g, s.k].all fun x => !σ.off.contains x)) && tookB T (j :: ρ) σ b (.mk is t)
       | none => match is with
-        | .jdecl j0 ps0 b0 :: is0 => decide (j = j0) && decide (ps = ps0) && (decide (T.behind j = ρ) && apartFrom T ρ (ps.map (·.x))) && tookB T ρ b b0 && tookI T ρ is' t' is0 t
+        | .jdecl j0 ps0 b0 :: is0 => decide (j = j0) && decide (ps = ps0) && (decide (T.behind j = ρ) && apartFrom T ρ (ps.map (·.x)) && σ.early.isEmpty) && tookB T ρ (T.aside j) b b0 &&
+            tookI T ρ (skips T.arrays σ is0).1 is' t' (skips T.arrays σ is0).2 t
         | _ => false
   | i' :: is', t', is, t =>
-    match is with
-    | i :: is0 => (eqN T ρ i' i && apartFrom T ρ i'.binds.toList) && tookI T ρ is' t' is0 t
-    | [] => false
+    match lengthOf T.arrays i' with
+    | some l => if T.early.contains l.n then
+        (countsNext l.x is && (σ.early.all fun k => decide (k.x = l.x)) && (l.x :: l.n :: []).all fun x => !σ.off.contains x) && (decide (l.n ≠ l.x) && apartFrom T ρ [l.n]) &&
+          tookI T ρ { σ with early := l :: σ.early } is' t' is t
+      else match pair T ρ σ i' is with
+        | some (σ', is0) => tookI T ρ (skips T.arrays σ' is0).1 is' t' (skips T.arrays σ' is0).2 t
+        | none => false
+    | none => match pair T ρ σ i' is with
+      | some (σ', is0) => tookI T ρ (skips T.arrays σ' is0).1 is' t' (skips T.arrays σ' is0).2 t
+      | none => false
 termination_by is' t' => sizeOf is' + sizeOf t'
-def tookT (T : Marks) (ρ : List Nat) : Term → Term → Bool
-  | .ret y, t => match t with | .ret z => decide (y = z) | _ => false
+def tookT (T : Marks) (ρ : List Nat) (σ : Aside) : Term → Term → Bool
+  | .ret y, t => match t with | .ret z => decide (y = z) && ((argVar z).all fun x => !σ.off.contains x) && σ.kept.isEmpty | _ => false
   | .unreachable, t => match t with | .unreachable => true | _ => false
   | .jmp j ys, t => match t with
-    | .jmp j0 zs => decide (j = j0) && decide (ys = zs) && ((lookup j T.fields).isNone && (lookup j T.slots).isNone) && (T.behind j).all ρ.contains
+    | .jmp j0 zs => decide (j = j0) && decide (ys = zs) && ((lookup j T.fields).isNone && (lookup j T.slots).isNone) && (T.behind j).all ρ.contains &&
+        ((zs.flatMap argVar).all (fun x => !σ.off.contains x) && σ.off.all (T.aside j).off.contains) && σ.kept.isEmpty
     | _ => false
-  | .case x as, t => match t with | .case x0 as0 => decide (x = x0) && tookA T ρ as as0 | _ => false
+  | .case x as, t => match t with | .case x0 as0 => decide (x = x0) && !σ.off.contains x0 && tookA T ρ σ as as0 | _ => false
 termination_by t' => sizeOf t'
-def tookA (T : Marks) (ρ : List Nat) : List Alt → List Alt → Bool
+def tookA (T : Marks) (ρ : List Nat) (σ : Aside) : List Alt → List Alt → Bool
   | [], as => as.isEmpty
-  | .ctor k r b :: as', as => match as with | .ctor k0 r0 b0 :: as0 => decide (k = k0) && decide (r = r0) && tookB T ρ b b0 && tookA T ρ as' as0 | _ => false
-  | .default b :: as', as => match as with | .default b0 :: as0 => tookB T ρ b b0 && tookA T ρ as' as0 | _ => false
+  | .ctor k r b :: as', as => match as with | .ctor k0 r0 b0 :: as0 => decide (k = k0) && decide (r = r0) && tookB T ρ σ b b0 && tookA T ρ σ as' as0 | _ => false
+  | .default b :: as', as => match as with | .default b0 :: as0 => tookB T ρ σ b b0 && tookA T ρ σ as' as0 | _ => false
 termination_by as' => sizeOf as'
-def tookB (T : Marks) (ρ : List Nat) : Body → Body → Bool
-  | .mk is' t', .mk is t => tookI T ρ is' t' is t
+def tookB (T : Marks) (ρ : List Nat) (σ : Aside) : Body → Body → Bool
+  | .mk is' t', .mk is t => tookI T ρ (skips T.arrays σ is).1 is' t' (skips T.arrays σ is).2 t
 termination_by b => sizeOf b
 end
 
@@ -242,12 +338,12 @@ def slotOk (c : Ctx) (A : Arrays) (j : Nat) (s : Slot) : Bool :=
 def arraysOk (sigs : List (String × Sig)) (A : Arrays) : Bool :=
   let all := fun (fs : List String) (is : List Param → Bool) => fs.all fun f => match findSig f sigs with | some σ => is σ.params | none => true
   all A.size (fun | [_, q] => q.obj | _ => false) && all A.less (fun | [q, _] => q.obj | _ => false) &&
-    all A.sets (fun | _ :: q :: k :: _ => (q.obj && !q.borrow) && k.obj | _ => false)
+    all A.sets (fun | _ :: q :: k :: _ => (q.obj && !q.borrow) && k.obj | _ => false) && all (A.lens.map (·.1)) (fun ps => (ps.getLast?.any (·.obj)) && ps.all fun q => !q.held)
 
 /-- **The check.** `cert`: the ownership certificate of the new function; `Z`: variables that hold what was in a field and are released at once. -/
 def takesOk (T : Marks) (Z : List Nat) (cert : List (Nat × St)) (new old : Fn) : Bool :=
   let c : Ctx := ⟨new.callees, new.sig.ret, blocksB new.body, cert, new.sig.held⟩
-  decide (new.sig = old.sig) && tookB T [] new.body old.body &&
+  decide (new.sig = old.sig) && tookB T [] {} new.body old.body &&
     ((blocksB new.body).all fun b => cleanB Z b.body) && cleanB T.flags old.body && ((blocksB old.body).all fun b => cleanB T.flags b.body) &&
     (T.fields.all fun (j, s) => siteOk c Z j s) && ((T.slots.all fun (j, s) => slotOk c T.arrays j s) && arraysOk new.callees T.arrays) &&
     spotsB c T.fields (start {} new.sig.params) new.body && cert.all fun (j, q) => match c.blocks.find? (·.j == j) with
@@ -304,7 +400,7 @@ theorem blocks_clears (x ts) : blocksI (clears x ts) = [] := by
 /-- The new code's join point `j` and the old code's. -/
 def Paired (T : Marks) : Option Block → Option Block → Prop
   | none, none => True
-  | some b', some b => b'.params = b.params ∧ apartFrom T (T.behind b'.j) (b'.params.map (·.x)) = true ∧ tookB T (T.behind b'.j) b'.body b.body = true
+  | some b', some b => b'.params = b.params ∧ apartFrom T (T.behind b'.j) (b'.params.map (·.x)) = true ∧ tookB T (T.behind b'.j) (T.aside b'.j) b'.body b.body = true
   | _, _ => False
 
 theorem asksWho_ok {s : Site} {j F is t} (h : asksWho s j F is t = true) : ∃ f o, is = [.vdecl f o (.isShared s.x)] ∧ (F.contains f = true ∧ F.contains s.x = false) ∧
@@ -350,15 +446,49 @@ theorem find_app {bs cs bs' cs' : List Block} {T j} (h1 : Paired T (bs'.find? (�
   · exact h1.elim
   · exact h1
 
+theorem skip_blocks {A σ i σ'} (h : Aside.skip A σ i = some σ') (is) : blocksI (i :: is) = blocksI is := by
+  cases i with
+  | jdecl => simp [Aside.skip, lengthOf] at h
+  | _ => rfl
+
+theorem skips_blocks {A} : ∀ {σ is}, blocksI (skips A σ is).2 = blocksI is
+  | σ, [] => rfl
+  | σ, i :: is => by
+    unfold skips; split
+    · rename_i σ' h; rw [skip_blocks h]; exact skips_blocks
+    · rfl
+
+theorem eqN_jdecl {T ρ i' i} (h : eqN T ρ i' i = true) (is) : blocksI (i :: is) = blocksI is := by
+  cases i with
+  | jdecl _ _ _ => cases i' <;> simp [eqN, eqI] at h
+  | _ => rfl
+
+/-- What's left of the old code behind the counterpart of an instruction has the same join points. -/
+theorem pair_blocks {T ρ σ i' is σ' is0} (h : pair T ρ σ i' is = some (σ', is0)) : blocksI is = blocksI is0 := by
+  unfold pair at h
+  split at h
+  · cases h
+  · rename_i i is
+    simp only at h
+    split at h
+    · split at h
+      · rename_i h1; cases h; simp only [Bool.and_eq_true] at h1; exact eqN_jdecl h1.1.1 _
+      · cases h
+    · split at h
+      · rename_i h1; cases h; simp only [Bool.and_eq_true] at h1
+        simp only [blocksI]; exact eqN_jdecl h1.1.1.1 _
+      · cases h
+    · cases h
+
 mutual
 /-- A join point that's none of the places' is the old code's of that number. -/
-theorem tookI_find {T : Marks} {j} (hj : lookup j T.fields = none) (hj' : lookup j T.slots = none) : ∀ {is' : List Instr} {t'} {ρ is t}, tookI T ρ is' t' is t = true →
+theorem tookI_find {T : Marks} {j} (hj : lookup j T.fields = none) (hj' : lookup j T.slots = none) : ∀ {is' : List Instr} {t'} {ρ σ is t}, tookI T ρ σ is' t' is t = true →
     Paired T ((blocksI is' ++ blocksT t').find? (·.j == j)) ((blocksI is ++ blocksT t).find? (·.j == j))
-  | [], t', ρ, is, t, h => by
+  | [], t', ρ, σ, is, t, h => by
     simp only [tookI, Bool.and_eq_true, List.isEmpty_iff] at h
     obtain ⟨rfl, h⟩ := h
     simpa [blocksI] using tookT_find hj hj' h
-  | .jdecl k ps b :: is', t', ρ, is, t, h => by
+  | .jdecl k ps b :: is', t', ρ, σ, is, t, h => by
     unfold tookI at h
     split at h
     · rename_i s hs
@@ -366,7 +496,7 @@ theorem tookI_find {T : Marks} {j} (hj : lookup j T.fields = none) (hj' : lookup
       split at h
       · rename_i rest hrest
         simp only [Bool.and_eq_true, List.isEmpty_iff] at h
-        obtain ⟨⟨_, h1, _⟩, h2⟩ := h
+        obtain ⟨⟨_, ⟨h1, _⟩, _⟩, h2⟩ := h
         obtain ⟨f, o, rfl, _, rfl⟩ := asksWho_ok h1
         rw [behind_ok hrest, blocks_counts]
         have h3 := tookB_find hj hj' h2
@@ -385,38 +515,39 @@ theorem tookI_find {T : Marks} {j} (hj : lookup j T.fields = none) (hj' : lookup
       · split at h
         · rename_i j0 ps0 b0 is0
           simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-          obtain ⟨⟨⟨⟨rfl, rfl⟩, h0, h1⟩, h2⟩, h3⟩ := h
+          obtain ⟨⟨⟨⟨rfl, rfl⟩, ⟨h0, h1⟩, _⟩, h2⟩, h3⟩ := h
           by_cases hk : k = j
           · subst hk; subst h0; simpa [blocksI, Paired] using ⟨h1, h2⟩
           · have h4 := find_app (tookB_find hj hj' h2) (tookI_find hj hj' h3)
+            rw [skips_blocks] at h4
             simpa [blocksI, hk] using h4
         · cases h
-  | .vdecl .. :: is', t', ρ, is, t, h | .set .. :: is', t', ρ, is, t, h | .setTag .. :: is', t', ρ, is, t, h | .sset .. :: is', t', ρ, is, t, h
-  | .inc .. :: is', t', ρ, is, t, h | .dec .. :: is', t', ρ, is, t, h | .del .. :: is', t', ρ, is, t, h => by
+  | .vdecl .. :: is', t', ρ, σ, is, t, h | .set .. :: is', t', ρ, σ, is, t, h | .setTag .. :: is', t', ρ, σ, is, t, h | .sset .. :: is', t', ρ, σ, is, t, h
+  | .inc .. :: is', t', ρ, σ, is, t, h | .dec .. :: is', t', ρ, σ, is, t, h | .del .. :: is', t', ρ, σ, is, t, h => by
     unfold tookI at h
+    simp only [blocksI]
     split at h
-    · simp only [Bool.and_eq_true] at h
-      have h2 := tookI_find hj hj' h.2
-      rename_i i is0
-      have h3 : blocksI (i :: is0) = blocksI is0 := by
-        cases i with
-        | jdecl _ _ _ => have := h.1.1; simp [eqN, eqI] at this
-        | _ => rfl
-      rw [h3]; simpa only [blocksI] using h2
-    · cases h
+    · split at h
+      · simp only [Bool.and_eq_true] at h; exact tookI_find hj hj' h.2
+      · split at h
+        · rename_i hp; have h2 := tookI_find hj hj' h; rw [skips_blocks, ← pair_blocks hp] at h2; exact h2
+        · cases h
+    · split at h
+      · rename_i hp; have h2 := tookI_find hj hj' h; rw [skips_blocks, ← pair_blocks hp] at h2; exact h2
+      · cases h
 termination_by is' t' => sizeOf is' + sizeOf t'
-theorem tookT_find {T : Marks} {j} (hj : lookup j T.fields = none) (hj' : lookup j T.slots = none) : ∀ {t' t : Term} {ρ}, tookT T ρ t' t = true → Paired T ((blocksT t').find? (·.j == j)) ((blocksT t).find? (·.j == j))
-  | .ret y, t, ρ, h => by cases t <;> simp_all [tookT, blocksT, Paired]
-  | .unreachable, t, ρ, h => by cases t <;> simp_all [tookT, blocksT, Paired]
-  | .jmp _ _, t, ρ, h => by cases t <;> simp_all [tookT, blocksT, Paired]
-  | .case x as, t, ρ, h => by
+theorem tookT_find {T : Marks} {j} (hj : lookup j T.fields = none) (hj' : lookup j T.slots = none) : ∀ {t' t : Term} {ρ σ}, tookT T ρ σ t' t = true → Paired T ((blocksT t').find? (·.j == j)) ((blocksT t).find? (·.j == j))
+  | .ret y, t, ρ, σ, h => by cases t <;> simp_all [tookT, blocksT, Paired]
+  | .unreachable, t, ρ, σ, h => by cases t <;> simp_all [tookT, blocksT, Paired]
+  | .jmp _ _, t, ρ, σ, h => by cases t <;> simp_all [tookT, blocksT, Paired]
+  | .case x as, t, ρ, σ, h => by
     cases t with
     | case x0 as0 => simp only [tookT, Bool.and_eq_true] at h; simp only [blocksT]; exact tookA_find hj hj' h.2
     | _ => simp [tookT] at h
 termination_by t' => sizeOf t'
-theorem tookA_find {T : Marks} {j} (hj : lookup j T.fields = none) (hj' : lookup j T.slots = none) : ∀ {as' as : List Alt} {ρ}, tookA T ρ as' as = true → Paired T ((blocksA as').find? (·.j == j)) ((blocksA as).find? (·.j == j))
-  | [], as, ρ, h => by cases as <;> simp_all [tookA, blocksA, Paired]
-  | .ctor k r b :: as', as, ρ, h => by
+theorem tookA_find {T : Marks} {j} (hj : lookup j T.fields = none) (hj' : lookup j T.slots = none) : ∀ {as' as : List Alt} {ρ σ}, tookA T ρ σ as' as = true → Paired T ((blocksA as').find? (·.j == j)) ((blocksA as).find? (·.j == j))
+  | [], as, ρ, σ, h => by cases as <;> simp_all [tookA, blocksA, Paired]
+  | .ctor k r b :: as', as, ρ, σ, h => by
     cases as with
     | nil => simp [tookA] at h
     | cons a as0 => cases a with
@@ -424,7 +555,7 @@ theorem tookA_find {T : Marks} {j} (hj : lookup j T.fields = none) (hj' : lookup
       | ctor k0 r0 b0 =>
         simp only [tookA, Bool.and_eq_true] at h
         simp only [blocksA]; exact find_app (tookB_find hj hj' h.1.2) (tookA_find hj hj' h.2)
-  | .default b :: as', as, ρ, h => by
+  | .default b :: as', as, ρ, σ, h => by
     cases as with
     | nil => simp [tookA] at h
     | cons a as0 => cases a with
@@ -433,8 +564,11 @@ theorem tookA_find {T : Marks} {j} (hj : lookup j T.fields = none) (hj' : lookup
         simp only [tookA, Bool.and_eq_true] at h
         simp only [blocksA]; exact find_app (tookB_find hj hj' h.1) (tookA_find hj hj' h.2)
 termination_by as' => sizeOf as'
-theorem tookB_find {T : Marks} {j} (hj : lookup j T.fields = none) (hj' : lookup j T.slots = none) : ∀ {b' b : Body} {ρ}, tookB T ρ b' b = true → Paired T ((blocksB b').find? (·.j == j)) ((blocksB b).find? (·.j == j))
-  | .mk is' t', .mk is t, ρ, h => by simp only [tookB] at h; simp only [blocksB]; exact tookI_find hj hj' h
+theorem tookB_find {T : Marks} {j} (hj : lookup j T.fields = none) (hj' : lookup j T.slots = none) : ∀ {b' b : Body} {ρ σ}, tookB T ρ σ b' b = true → Paired T ((blocksB b').find? (·.j == j)) ((blocksB b).find? (·.j == j))
+  | .mk is' t', .mk is t, ρ, σ, h => by
+    simp only [tookB] at h; simp only [blocksB]
+    have h2 := tookI_find hj hj' h
+    rwa [skips_blocks] at h2
 termination_by b' => sizeOf b'
 end
 

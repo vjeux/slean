@@ -737,8 +737,8 @@ pub(super) fn damaged_inline(
 /// How many damaged copies [`damaged_take`] writes of one function, at most: of the new code, of the old one, and of both.
 const TAKE_DAMAGE: [usize; 3] = [60, 20, 60];
 
-/// `old`, and `new`, which takes fields out and empties slots at these places, with what the check says of the two (spec 048 FR22), and the same of copies damaged on purpose:
-/// of the new code, of the old one, and of both alike, where nothing but a second read of a field may be wrong. With each that's refused before the check has a
+/// `old`, and `new`, which takes fields out, empties slots and asks for lengths early at these places, with what the check says of the two (spec 048 FR22), and the same of copies damaged
+/// on purpose: of the new code, of the old one, and of both alike, where nothing but a second read of a field may be wrong. With each that's refused before the check has a
 /// certificate comes that of the undamaged one. After each old function comes what the first check says of it.
 pub(super) fn damaged_take(
     old: &Decl,
@@ -824,6 +824,11 @@ pub(super) fn damaged_take(
             Some(own::Slot { k: s.g, ..*s }),
         );
     }
+    for k in 0..places.early.len() {
+        let mut places = places.clone();
+        places.early.remove(k);
+        say(&mut out, "a length not told of", old, new, &places);
+    }
     let [of_new, of_old, of_both] = TAKE_DAMAGE;
     let copies = |b: &FnBody| {
         let mut copies = super::damage::changed_copies(b, &reads);
@@ -852,6 +857,10 @@ pub(super) fn damaged_take(
     }
     for s in &places.slots {
         let copies = super::damage::slot_read_again(now, s, &reads);
+        some(copies, of_both).for_each(|(what, b)| both(&what, &b));
+    }
+    for n in &places.early {
+        let copies = super::damage::length_asked_again(now, *n);
         some(copies, of_both).for_each(|(what, b)| both(&what, &b));
     }
     some(copies(now), of_both).for_each(|(what, b)| both(&what, &b));

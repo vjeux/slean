@@ -2602,7 +2602,8 @@ fn gen_compared_numbers_case(rng: &mut Random, idx: usize) -> String {
 /// Family 25: arrays that are changed again and again, read before each change, with somebody else holding the array at some point (a copy
 /// that is kept, one in a pair or in a closure, an argument), so that a change behind that may not be made in place (spec 015 FR116): straight
 /// on, on both sides of a comparison and in loops that one or two ways lead into. Of objects, bytes and floating-point numbers, at indices
-/// in the array and past its end, numbers and words. In arrays of arrays a row is changed and written back (spec 015 FR126), and somebody may hold a row, too.
+/// in the array and past its end, numbers and words. In arrays of arrays a row is changed and written back (spec 015 FR126), and somebody may hold a row, too. Now and then
+/// the array is asked behind a change how long it was before (spec 015 FR127).
 fn gen_changed_arrays_case(rng: &mut Random, idx: usize) -> String {
     struct Kind {
         ty: &'static str,
@@ -2748,7 +2749,19 @@ fn gen_changed_arrays_case(rng: &mut Random, idx: usize) -> String {
                         "  let (a, held) := if k % {m} == 0 then\n  {yes}\n  else\n  {no}\n"
                     ));
                 }
-                _ => s.push_str(&format!("  let a := {}\n", change(rng, kind))),
+                _ => {
+                    let new = change(rng, kind);
+                    s.push_str(&match rng.below(8) {
+                        0 => format!("  let b := {new}\n  let k := k + a.size\n  let a := b\n"),
+                        1 => format!(
+                            "  let b := {new}\n  let k := if look b == 1 then k + a.size else k + 1\n  let a := b\n"
+                        ),
+                        2 => format!(
+                            "  let b := {new}\n  let held := held ++ [(both b).2]\n  let k := k + a.size * 2 + b.size\n  let a := b\n"
+                        ),
+                        _ => format!("  let a := {new}\n"),
+                    });
+                }
             }
         }
         s + "  (a, held)"
@@ -2800,7 +2813,7 @@ fn gen_changed_arrays_case(rng: &mut Random, idx: usize) -> String {
              \x20 let a := {second}\n  turns{f} (k % 4) k a [yours]\n\
              @[noinline] def show{f} (r : A{f} × List A{f}) : List (List Nat) :=\n\
              \x20 (r.1 :: r.2).map fun a => a.toList.map {to}\n\n",
-        ).replace("look a", &format!("look{f} a")));
+        ).replace("look ", &format!("look{f} ")));
         let make = match ty {
             "ByteArray" => {
                 format!("((List.range n).foldl (fun a i => a.push ({of} (i * 3))) ByteArray.empty)")

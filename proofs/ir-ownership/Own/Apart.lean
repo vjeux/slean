@@ -12,11 +12,15 @@ structure CodePlaces where
   fields : Fn → Nat → Nat → List Instr → Term → Prop
   /-- A function, a variable that holds an array, one that holds the index of one of its slots, and the code that's left. -/
   slots : Fn → Nat → Nat → List Instr → Term → Prop
+  /-- A function, a variable that holds an object, a call that's given that, the code that's left behind it, and in which heap the call begins, with what in the variables. -/
+  kept : Fn → Nat → Instr → List Instr → Term → Heap → Env → Prop
 
 /-- **A run in which a field may hold a copy, or a slot:** as `Run`, with two steps more. At the places `M.fields`, right after a function has counted what field `i` of `x` holds,
 where nobody else holds `x`, that field may hold a copy of it from then on: other objects, that nobody counts, which hold the same (`apart`). So what the function has counted for itself is
 held once less often. At the places `M.slots`, where nobody else holds array `x`, the slot at the index that `k` holds may hold a copy of what it holds, and that itself is released (`slot`).
-So whoever else has it holds it once less often, too. There `x` holds an array, or the run has found a value of another type than the code says (`noArray`). -/
+So whoever else has it holds it once less often, too. There `x` holds an array, or the run has found a value of another type than the code says (`noArray`). At the places `M.kept`, a call
+that's given what `x` holds, which the function has counted for itself, too, `x` may hold a copy of that from the call on, and the call finds the object held once less often (`kept`,
+`keptHalts`). Whether a call is such a place goes by the heap in which it begins so, too: it isn't one of every call (Own/Kept.lean). -/
 inductive RunC (P : Prog) (M : CodePlaces) : Nat → Conf → Out → Prop where
   | stop {c} : RunC P M 0 c .more
   | fn {f H vs g r N} : P.fns f = some g → g.sig.params.length = vs.length → argsOk (P.sig f).params vs = true →
@@ -38,6 +42,13 @@ inductive RunC (P : Prog) (M : CodePlaces) : Nat → Conf → Out → Prop where
       Static E → Bounded E → (∀ z z', H z = some z' → E z = none) → SameVal (fun _ _ => True) H (.ptr b) (H.and E) (.ptr b') → E b' ≠ none →
       RunC P M n (.code g ((H1.and E).set a (some (c.put i (.ptr b')))) e is t) r → RunC P M n (.code g H e is t) r
   | noArray {g H e x k is t m} : M.slots g x k is t → e x = .imm m → RunC P M 0 (.code g H e is t) .confused
+  | kept {g H e x i is t a c k H1 e1 E a' r m n} : M.kept g x i is t (H.set a (some { c with count := k + 1 })) e → e x = .ptr a → H a = some c → c.count = k + 2 →
+      Onwards P (fun n f H vs r => RunC P M n (.call f H vs) r) m (H.set a (some { c with count := k + 1 })) e i H1 e1 →
+      Static E → Bounded E → (∀ z z', H z = some z' → E z = none) → (∀ z z', H1 z = some z' → E z = none) →
+      SameVal (fun _ _ => True) H (.ptr a) (H.and E) (.ptr a') → E a' ≠ none →
+      RunC P M n (.code g (H1.and E) (upd e1 x (.ptr a')) is t) r → RunC P M (m + n) (.code g H e (i :: is) t) r
+  | keptHalts {g H e x i is t a c k r n} : M.kept g x i is t (H.set a (some { c with count := k + 1 })) e → e x = .ptr a → H a = some c → c.count = k + 2 →
+      Halts P (fun n f H vs r => RunC P M n (.call f H vs) r) n (H.set a (some { c with count := k + 1 })) e i r → RunC P M n (.code g H e (i :: is) t) r
   | ret {g H e a} : (isPtr (Env.arg e a) = true → g.sig.ret = true) → RunC P M 0 (.code g H e [] (.ret a)) (.ok H (Env.arg e a))
   | retConfused {g H e a} : isPtr (Env.arg e a) = true → g.sig.ret = false → RunC P M 0 (.code g H e [] (.ret a)) .confused
   | unreachable {g H e} : RunC P M 0 (.code g H e [] .unreachable) .confused
@@ -56,8 +67,9 @@ inductive RunC (P : Prog) (M : CodePlaces) : Nat → Conf → Out → Prop where
 def Ends (R : Nat → Conf → Out → Prop) (c : Conf) : Prop := ∃ N, ∀ n, R n c .more → n ≤ N
 
 /-- **What is taken for granted of `P0`, the program that Lean's compiler makes** (spec 048 DEC-5): wherever in its code a compiled function is, it goes on to the same value from the same
-values, whoever else holds them. Said here of no more than what's needed: at the places `M` a field may hold a copy of what the function has just counted, in place of that itself, and a slot
-of an array that only the function holds a copy of what's there (and it's an array that's there). `P` is the
+values, whoever else holds them. Said here of no more than what's needed: at the places `M` a field may hold a copy of what the function has just counted, in place of that itself, a slot
+of an array that only the function holds a copy of what's there (and it's an array that's there), and a variable whose object a call is given and the function has counted for itself a copy
+of that, from the call on. `P` is the
 same code among closures, and code compiled elsewhere that calls it, in which that may be so, too (`Elsewhere`); in `P0` it's so nowhere. `has`: which numbers an object of a kind has; what's
 at any other place is what was in memory. `typed`: which calls are given values of the types that the function's parameters have in Lean. Of others nothing is said: what's no array where
 one belongs may be found at a place, and only handed on in `P0`. -/

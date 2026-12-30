@@ -58,7 +58,7 @@ struct Write<'a> {
 }
 
 /// Whether anything in this piece names `x`, the bodies in it included.
-fn names((instrs, term): At, x: VarId) -> bool {
+pub(super) fn names((instrs, term): At, x: VarId) -> bool {
     let mut found = false;
     let mut is = |y: VarId| found |= y == x;
     instrs.iter().for_each(|i| i.uses(&mut is));
@@ -445,7 +445,7 @@ pub fn emptied(
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use crate::opt::own::{Placed, Sig, sig, taken};
     use crate::types::{DeclInfo, ExternEntry, Signature};
@@ -461,9 +461,9 @@ mod tests {
         of.iter().enumerate().map(param).collect()
     }
 
-    /// `T.f x_1 @&x_2 @&x_3`, an array, an index and what stands for an element that isn't there; of the others `T.looks` borrows what it's given, and `T.keeps` takes it; and
-    /// Lean's own.
-    fn sigs(f: &Name) -> Option<Sig> {
+    /// `T.f x_1 @&x_2 @&x_3`, an array, an index and what stands for an element that isn't there; `T.g x_1 x_2`, an array or a string and a value; of the others `T.looks` borrows
+    /// what it's given, and `T.keeps` and `T.pair` take it; and Lean's own.
+    pub(in crate::opt) fn sigs(f: &Name) -> Option<Sig> {
         let c = |symbol: &str, of: &[(bool, IrType)], ty| {
             let all = Name::from_dotted("all");
             let d = Decl::Extern {
@@ -488,7 +488,15 @@ mod tests {
             }
             "Array.size" => c("lean_array_get_size", &[nothing(), lent(Object)], Tagged),
             "Nat.decLt" => c("lean_nat_dec_lt", &[lent(TObject), lent(TObject)], UInt8),
+            "Array.push" => {
+                let of = [nothing(), given(Object), given(TObject)];
+                c("lean_array_push", &of, Object)
+            }
+            "String.append" => c("lean_string_append", &[given(Object), lent(Object)], Object),
+            "String.length" => c("lean_string_length", &[lent(Object)], Tagged),
             "T.f" => own(&[given(Object), lent(TObject), lent(TObject)]),
+            "T.g" => own(&[given(Object), given(TObject)]),
+            "T.pair" => own(&[given(TObject), given(TObject)]),
             "T.looks" => own(&[lent(TObject)]),
             _ => own(&[given(TObject)]),
         })
@@ -509,7 +517,7 @@ mod tests {
     }
 
     /// `let x := f ys`; 0 is nothing.
-    fn call(x: VarId, f: &str, ys: &[VarId]) -> Instr {
+    pub(in crate::opt) fn call(x: VarId, f: &str, ys: &[VarId]) -> Instr {
         let f = Name::from_dotted(f);
         let ty = sigs(&f).expect("one of these").ret;
         let arg = |y: &VarId| match y {
@@ -519,7 +527,7 @@ mod tests {
         Instr::Vdecl(x, ty, Expr::Fap(f, ys.iter().map(arg).collect()))
     }
 
-    fn count(x: VarId) -> Instr {
+    pub(in crate::opt) fn count(x: VarId) -> Instr {
         let (n, check, persistent) = (1, true, false);
         Instr::Inc {
             x,
@@ -529,7 +537,7 @@ mod tests {
         }
     }
 
-    fn release(x: VarId) -> Instr {
+    pub(in crate::opt) fn release(x: VarId) -> Instr {
         let (n, check, persistent) = (1, true, false);
         Instr::Dec {
             x,
@@ -547,23 +555,25 @@ mod tests {
         call(x, "Array.get!InternalBorrowed", &[0, 3, g, k])
     }
 
-    /// `T.f x_1 @&x_2 @&x_3 := let x_4 := x_1[x_2]!; inc x_4; let x_5 := T.keeps x_4; …`
-    fn function(then: &[Instr], term: Terminal) -> Decl {
-        let row = [read(4, 1, 2), count(4), call(5, "T.keeps", &[4])];
-        let name = Name::from_dotted("T.f");
+    /// One of `sigs`, with this code.
+    pub(in crate::opt) fn defined(name: &str, instrs: Vec<Instr>, term: Terminal) -> Decl {
+        let name = Name::from_dotted(name);
         Decl::Fdecl {
             params: sigs(&name).expect("one of these").params,
             name,
             ty: Object,
-            body: FnBody {
-                instrs: [&row, then].concat(),
-                term,
-            },
+            body: FnBody { instrs, term },
             info: DeclInfo::default(),
         }
     }
 
-    fn ret(x: VarId) -> Terminal {
+    /// `T.f x_1 @&x_2 @&x_3 := let x_4 := x_1[x_2]!; inc x_4; let x_5 := T.keeps x_4; …`
+    fn function(then: &[Instr], term: Terminal) -> Decl {
+        let row = [read(4, 1, 2), count(4), call(5, "T.keeps", &[4])];
+        defined("T.f", [&row, then].concat(), term)
+    }
+
+    pub(in crate::opt) fn ret(x: VarId) -> Terminal {
         Terminal::Ret(Arg::Var(x))
     }
 
@@ -579,9 +589,10 @@ mod tests {
     }
 
     fn says(old: &Decl, new: &Decl, slots: &[Slot]) -> Result<(), String> {
+        let slots = slots.to_vec();
         let placed = Placed {
-            fields: Vec::new(),
-            slots: slots.to_vec(),
+            slots,
+            ..Placed::default()
         };
         taken(old, new, &placed, &sigs).0
     }

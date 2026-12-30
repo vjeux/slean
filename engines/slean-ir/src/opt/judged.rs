@@ -9,6 +9,7 @@
 use std::cell::RefCell;
 use std::sync::Arc;
 
+use super::early;
 use super::held_more;
 use super::loops::{self, Unpacked};
 use super::own::{self, Granted, Meets, Placed, Sig, Sigs};
@@ -108,8 +109,9 @@ impl Judged {
         }
     }
 
-    /// spec 015 FR124, FR126: this function with the fields taken out of its objects that it never reads again, if `fields` says so, and with the slots of its arrays emptied whose elements
-    /// it changes and puts back; and the places; and why others stay. The check (spec 048 FR22) says of which that changes nothing.
+    /// spec 015 FR124, FR126, FR127: this function with the lengths of its arrays asked for before it gives those away; with the fields taken out of its objects that it never reads
+    /// again, if `fields` says so; and with the slots of its arrays emptied whose elements it changes and puts back; and the places; and why others stay. The check (spec 048 FR22) says of
+    /// which that changes nothing.
     pub fn taken_out(&self, sigs: &Sigs, fields: bool) -> Option<Tried> {
         // (whoever looks for the places and whoever checks them ask of the same functions, time and again)
         let known: RefCell<FxMap<Name, Option<Sig>>> = RefCell::default();
@@ -122,28 +124,47 @@ impl Judged {
             let new = self.taken(Arc::new(new), &places, sigs)?;
             Ok((new, places))
         };
-        let took = as_many(&|may| {
-            let (new, places) = fields.then(|| take::take(&self.decl, sigs, may))??;
-            Some((judged(new, places.sites.into()), places.counts))
-        });
-        let (was, placed) = match &took {
-            Some((Some((d, places)), _)) => (d.decl(), places.clone()),
-            _ => (&self.decl, Placed::default()),
+        // (one pass after the other, each on what the last one made; and each time the check compares the whole with this function)
+        let (mut now, mut why, mut tried): (Option<(Judged, Placed)>, _, _) = (None, vec![], false);
+        type Made = Option<(Decl, Placed, Vec<u32>)>;
+        let mut then = |pass: &dyn Fn(&Arc<Decl>, Placed, &dyn Fn(u32) -> bool) -> Made| {
+            let (was, placed) = match &now {
+                Some((d, places)) => (d.decl().clone(), places.clone()),
+                None => (self.decl.clone(), Placed::default()),
+            };
+            let made = as_many(&|may| {
+                let (new, places, at) = pass(&was, placed.clone(), may)?;
+                Some((judged(new, places), at))
+            });
+            if let Some((new, more)) = made {
+                (tried, now) = (true, new.or(now.take()));
+                why.extend(more);
+            }
         };
-        let emptied = as_many(&|may| {
+        then(&|was, _, may| {
+            let (new, places) = early::asked(was, sigs, may)?;
+            let (early, at): (Vec<_>, _) = places.into_iter().unzip();
+            let early = early.concat();
+            let places = Placed {
+                early,
+                ..Placed::default()
+            };
+            Some((new, places, at))
+        });
+        if fields {
+            then(&|was, mut placed, may| {
+                let (new, places) = take::take(was, sigs, may)?;
+                placed.fields = places.sites;
+                Some((new, placed, places.counts))
+            });
+        }
+        then(&|was, mut placed, may| {
             let (new, places) = slot::emptied(was, sigs, may)?;
             let (slots, at) = places.into_iter().unzip();
-            let fields = placed.fields.clone();
-            Some((judged(new, Placed { fields, slots }), at))
+            placed.slots = slots;
+            Some((new, placed, at))
         });
-        match (took, emptied) {
-            (None, None) => None,
-            (Some((now, mut why)), Some((new, more))) => {
-                why.extend(more);
-                Some((new.or(now), why))
-            }
-            (took, emptied) => took.or(emptied),
-        }
+        tried.then_some((now, why))
     }
 
     /// spec 048 FR22: `new`, which takes fields out and empties slots at these places, and does what this function does.

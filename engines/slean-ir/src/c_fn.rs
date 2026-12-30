@@ -593,6 +593,74 @@ impl CFn {
     }
 }
 
+/// What has a length that a C function tells, and what a function takes and gives back changed.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Long {
+    Array,
+    Bytes,
+    Floats,
+    String,
+}
+
+impl CFn {
+    /// Whether it says how long its last argument is, of these.
+    fn length_of(self) -> &'static [Long] {
+        match self {
+            CFn::Array(ArrayOp::GetSize | ArrayOp::Size) => &[Long::Array],
+            CFn::Scalars(ScalarsOp::BytesSize) => &[Long::Bytes],
+            CFn::Scalars(ScalarsOp::FloatsSize) => &[Long::Floats],
+            CFn::Scalars(ScalarsOp::Size) => &[Long::Bytes, Long::Floats],
+            CFn::String(StringOp::Length | StringOp::Utf8ByteSize) => &[Long::String],
+            _ => &[],
+        }
+    }
+
+    /// Which of them it takes, as the first object that it's given, to change it.
+    fn changes(self) -> Option<Long> {
+        match self {
+            CFn::Array(
+                ArrayOp::FSet
+                | ArrayOp::USet
+                | ArrayOp::Set
+                | ArrayOp::FSwap
+                | ArrayOp::USwap
+                | ArrayOp::Swap
+                | ArrayOp::Push
+                | ArrayOp::Pop,
+            ) => Some(Long::Array),
+            CFn::Scalars(
+                ScalarsOp::BytesFSet
+                | ScalarsOp::BytesUSet
+                | ScalarsOp::BytesSet
+                | ScalarsOp::BytesPush,
+            ) => Some(Long::Bytes),
+            CFn::Scalars(
+                ScalarsOp::FloatsFSet
+                | ScalarsOp::FloatsUSet
+                | ScalarsOp::FloatsSet
+                | ScalarsOp::FloatsPush,
+            ) => Some(Long::Floats),
+            CFn::String(StringOp::Push | StringOp::Append | StringOp::Set) => Some(Long::String),
+            _ => None,
+        }
+    }
+
+    /// Whether it says how long an array, a string or the like is.
+    pub fn tells_length(self) -> bool {
+        !self.length_of().is_empty()
+    }
+
+    /// Whether it takes such a thing, as the first object that it's given.
+    pub fn takes_a_length(self) -> bool {
+        self.changes().is_some()
+    }
+
+    /// Whether `f` takes such a thing as this says the length of, as the first object that it's given.
+    pub fn tells_length_for(self, f: CFn) -> bool {
+        f.changes().is_some_and(|k| self.length_of().contains(&k))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

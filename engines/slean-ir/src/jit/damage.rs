@@ -638,11 +638,36 @@ pub(super) fn other_ends(b: &FnBody) -> Vec<(String, FnBody)> {
     out
 }
 
-/// `b` as it was before fields were taken out, and slots emptied, at these places: behind each the join point's code, after the counts of the way on which somebody else holds the
-/// object, or with the name that the array had.
+/// `b` as it was before fields were taken out, slots emptied and lengths asked for early at these places: behind each the join point's code, after the counts of the way on which
+/// somebody else holds the object, or with the name that the array had; and each length asked for right behind the call, for which the array was counted.
 pub(super) fn untaken(b: &FnBody, places: &Placed) -> FnBody {
     let mut instrs = Vec::new();
+    let mut asked: Vec<Instr> = Vec::new();
     for i in &b.instrs {
+        if matches!(i, Instr::Vdecl(n, ..) if places.early.contains(n)) {
+            asked.push(i.clone());
+            continue;
+        }
+        if let Some(x) = asked.first().and_then(asked_of) {
+            let (n, check, persistent) = (1, true, false);
+            let count = Instr::Inc {
+                x,
+                n,
+                check,
+                persistent,
+            };
+            let release = Instr::Dec {
+                x,
+                n,
+                check,
+                persistent,
+            };
+            instrs.extend([count, i.clone()]);
+            instrs.append(&mut asked);
+            instrs.push(release);
+            continue;
+        }
+        instrs.append(&mut asked);
         let Instr::Jdecl(j, ps, jb) = i else {
             instrs.push(i.clone());
             continue;
@@ -666,6 +691,7 @@ pub(super) fn untaken(b: &FnBody, places: &Placed) -> FnBody {
         }
         instrs.push(Instr::Jdecl(*j, ps.clone(), jb));
     }
+    instrs.append(&mut asked);
     let mut term = b.term.clone();
     if let Terminal::Case { alts, .. } = &mut term {
         for Alt::Ctor(_, b) | Alt::Default(b) in alts {
@@ -673,6 +699,48 @@ pub(super) fn untaken(b: &FnBody, places: &Placed) -> FnBody {
         }
     }
     FnBody { instrs, term }
+}
+
+/// Whose length `i` asks for: its last argument.
+fn asked_of(i: &Instr) -> Option<VarId> {
+    match i {
+        Instr::Vdecl(_, _, Expr::Fap(_, ys)) => match ys.last() {
+            Some(Arg::Var(x)) => Some(*x),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// `b` with the length asked for once more that `n` holds, at each place in it, and with the array counted there.
+pub(super) fn length_asked_again(b: &FnBody, n: VarId) -> Vec<(String, FnBody)> {
+    let mut found = None;
+    let mut todo = vec![b];
+    while let Some(b) = todo.pop() {
+        found = found.or(b
+            .instrs
+            .iter()
+            .find(|i| matches!(i, Instr::Vdecl(m, ..) if *m == n)));
+        todo.extend(b.inner());
+    }
+    let Some((Instr::Vdecl(_, ty, e), x)) = found.and_then(|i| Some((i, asked_of(i)?))) else {
+        return Vec::new();
+    };
+    let ask = Instr::Vdecl(unused(b), ty.clone(), e.clone());
+    let count = Instr::Inc {
+        x,
+        n: 1,
+        check: true,
+        persistent: false,
+    };
+    let mut out = Vec::new();
+    for (what, i) in [
+        ("the length asked for again", ask),
+        ("the array counted", count),
+    ] {
+        each(b, &[i], &mut |b| out.push((what.to_string(), b)));
+    }
+    out
 }
 
 /// `b` with the instructions `new` at each place in it.

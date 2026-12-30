@@ -4,22 +4,27 @@ import Own.Unread
 
 namespace Own
 
-/-- The functions that say how long an array is, that compare two numbers, and that write a slot of an array, by their names. -/
+/-- The functions that say how long an array is, that compare two numbers, and that write a slot of an array, by their names; and those that say how long an array, a string or the like is,
+which is their last argument, and all others are erased, each with the functions that take such a thing as their first argument which isn't. -/
 structure Arrays where
   size : List String := []
   less : List String := []
   sets : List String := []
+  lens : List (String × List String) := []
 
 /-- What a call of `f` with `ys` writes into which slot, if it's one of those: the array, the variable that holds the index, and the value. -/
 def Arrays.write (A : Arrays) (f : String) : List Arg → Option (Nat × Nat × Arg)
   | .erased :: .var g :: .var k :: v :: us => if A.sets.contains f && us.all (decide <| · = .erased) then some (g, k, v) else none
   | _ => none
 
+/-- What two cells have in common that hold the same: everything but who holds them, and which objects are in them. -/
+def Cell.Alike (c c' : Cell) : Prop := c'.tag = c.tag ∧ c'.fields.length = c.fields.length ∧ c'.nums = c.nums
+
 /-- **What these functions do**, of an array that nobody else holds and an index that lies in it (`lean_array_get_size`, `lean_nat_dec_lt`, and `lean_array_set` and
 `lean_array_fset`, of Lean's runtime). -/
 structure ArraysDo (P : Prog) (A : Arrays) : Prop where
   /-- They're none of the program's own. -/
-  elsewhere : ∀ {f}, f ∈ A.size ∨ f ∈ A.less ∨ f ∈ A.sets → P.fns f = none
+  elsewhere : ∀ {f}, f ∈ A.size ∨ f ∈ A.less ∨ f ∈ A.sets ∨ f ∈ A.lens.map (·.1) → P.fns f = none
   /-- How many slots there are. Nothing is changed. -/
   size : ∀ {f H u a c H' v}, f ∈ A.size → P.extern f H [u, .ptr a] H' v → H a = some c → H' = H ∧ v = .imm c.fields.length
   /-- Whether a number is less than another one, which is no object. (Then none that is one is.) -/
@@ -27,6 +32,10 @@ structure ArraysDo (P : Prog) (A : Arrays) : Prop where
   /-- The array is changed in place, and what was in the slot is released. -/
   set : ∀ {f H u a c i v us H' r old}, f ∈ A.sets → H a = some c → c.count = 1 → c.fields[i]? = some old →
     (P.extern f H (u :: .ptr a :: .imm i :: v :: us) H' r ↔ r = .ptr a ∧ Drop (H.set a (some (c.put i v))) [old] (some H'))
+  /-- How long something is goes by the object alone, whoever holds it, and nothing is changed. (Whoever asks it of a number is told something, too: each time the same.) -/
+  lens : ∀ {f}, f ∈ A.lens.map (·.1) → ∃ (len : Cell → Nat) (other : Nat → Nat), (∀ c c', c.Alike c' → len c' = len c) ∧
+    (∀ {H us a c H' v}, H a = some c → (P.extern f H (us ++ [.ptr a]) H' v ↔ H' = H ∧ v = .imm (len c))) ∧
+    ∀ {H us m H' v}, P.extern f H (us ++ [.imm m]) H' v ↔ H' = H ∧ v = .imm (other m)
 
 /-! ## The check -/
 
@@ -169,7 +178,7 @@ theorem hidesS_cases {ctx b} (h : hidesS ctx A e k p s ins = some b) : ins.binds
 theorem set_beside (hD : ArraysDo P A) (K : Kept1 P p H F top W α env i e n s a c u) {f w v us H' m} (hf : f ∈ A.sets)
     (h : Run P m (.call f H (w :: .ptr a :: .imm i :: v :: us)) (.ok H' r')) : Run P m (.call f (H.set a (some (c.put i u))) (w :: .ptr a :: .imm i :: v :: us)) (.ok H' r') := by
   cases h with
-  | fn h3 => rw [hD.elsewhere (.inr (.inr hf))] at h3; cases h3
+  | fn h3 => rw [hD.elsewhere (.inr (.inr (.inl hf)))] at h3; cases h3
   | extern h3 h4 h5 h6 h7 =>
     obtain ⟨rfl, h8⟩ := (hD.set hf K.cell K.one K.num).1 h7
     have h9 := (drop_nobodys (fun b hb => by cases hb)).1 h8
@@ -220,7 +229,7 @@ theorem haltsS_beside (hL : Reached P) (hD : ArraysDo P A) (hg : FnOk P g cert) 
   · have hge := K.it hg'
     have he : (Arg.erased :: .var g' :: .var k :: v :: us).map env.arg = .imm 0 :: .ptr a :: .imm i :: env.arg v :: us.map env.arg := by
       simp only [List.map_cons, Env.arg, hge, hk]
-    have hn := hD.elsewhere (.inr (.inr hf))
+    have hn := hD.elsewhere (.inr (.inr (.inl hf)))
     cases hs with
     | stop => exact .stop
     | confused h1 => cases h1

@@ -1,5 +1,6 @@
 //! spec 048 FR22: whether new code that takes a field out of an object which only the function holds does what the old code does, which counts what's in the field
-//! once more; and whether one does that empties a slot of an array which only the function holds, and which it writes before anybody reads it:
+//! once more; whether one does that empties a slot of an array which only the function holds, and which it writes before anybody reads it; and whether one does that asks how
+//! long an array is before it gives that away, where the old code keeps it to ask behind the call:
 //! `proofs/ir-ownership/Own/Taken.lean` and the checks of `Unread.lean`, `Slot.lean` and `Forget.lean`, function by function under their names. What's proved of a
 //! program of such functions (`Own.taken_ok`): each call returns the same value.
 
@@ -50,12 +51,16 @@ pub struct Slot {
 pub struct Placed {
     pub fields: Vec<Site>,
     pub slots: Vec<Slot>,
+    /// The variables that hold a length which the new code asks for before a call, and the old one behind it.
+    pub early: Vec<VarId>,
 }
 
 impl From<Vec<Site>> for Placed {
     fn from(fields: Vec<Site>) -> Placed {
-        let slots = Vec::new();
-        Placed { fields, slots }
+        Placed {
+            fields,
+            ..Placed::default()
+        }
     }
 }
 
@@ -152,6 +157,99 @@ pub fn write(f: &Name, ys: &[Arg], sigs: &Sigs) -> Option<(VarId, VarId, Arg)> {
     }
 }
 
+/// `let n := f ◾ … ◾ x`, with so many erased arguments: how long what `x` holds is (`Own.Length`; the proof's code doesn't say of which type of number that is).
+#[derive(Clone, PartialEq, Eq)]
+struct Length {
+    x: VarId,
+    n: VarId,
+    ty: IrType,
+    f: Name,
+    erased: usize,
+}
+
+/// Where the two codes are apart, from a length on that the new code asks for early (`Own.Aside`).
+#[derive(Clone, Default)]
+struct Aside {
+    /// What it has asked for before the call that comes next.
+    early: Vec<Length>,
+    /// The variables whose object a call was given in the new code, and that the old one holds on to.
+    kept: Vec<VarId>,
+    /// The lengths of these that the old code hasn't asked for yet.
+    ahead: Vec<Length>,
+    /// The variables that the old code has no more use for, or never binds on this way.
+    gone: Vec<VarId>,
+}
+
+impl Aside {
+    /// Whether no call is between the two codes (`Own.Aside.closed`).
+    fn closed(&self) -> bool {
+        self.early.is_empty() && self.kept.is_empty() && self.ahead.is_empty()
+    }
+
+    /// The variables that may hold something else in the new code than in the old one (`Own.Aside.off`).
+    fn off(&self) -> impl Iterator<Item = VarId> {
+        let lengths = self.early.iter().chain(&self.ahead).map(|l| l.n);
+        lengths.chain(self.kept.iter().chain(&self.gone).copied())
+    }
+
+    fn has(&self, x: VarId) -> bool {
+        self.off().any(|y| y == x)
+    }
+}
+
+/// Of each join point, variables.
+type There = Vec<(JoinPointId, Vec<VarId>)>;
+
+/// Which of the variables `xs` nobody names from each join point of `b` on.
+fn gone(b: &FnBody, xs: &[VarId]) -> There {
+    // of each join point, which of them its code names, and where it jumps to
+    let mut points: Vec<(JoinPointId, FxSet<VarId>, Vec<JoinPointId>)> = Vec::new();
+    let mut todo = vec![b];
+    while let Some(b) = todo.pop() {
+        for i in &b.instrs {
+            if let Instr::Jdecl(j, _, jb) = i {
+                let (mut named, mut to, mut inner) = (FxSet::default(), Vec::new(), vec![jb]);
+                while let Some(b) = inner.pop() {
+                    let mut names = |x: VarId| _ = xs.contains(&x) && named.insert(x);
+                    for i in &b.instrs {
+                        i.uses(&mut names);
+                        binds(i).into_iter().for_each(&mut names);
+                    }
+                    b.term.uses(&mut names);
+                    if let Terminal::Jmp(j, _) = &b.term {
+                        to.push(*j);
+                    }
+                    inner.extend(b.inner());
+                }
+                points.push((*j, named, to));
+            }
+        }
+        todo.extend(b.inner());
+    }
+    loop {
+        let mut more = false;
+        for k in 0..points.len() {
+            for j in points[k].2.clone() {
+                let there: Vec<VarId> = match points.iter().find(|p| p.0 == j) {
+                    Some(p) => p.1.iter().copied().collect(),
+                    None => Vec::new(),
+                };
+                for x in there {
+                    more |= points[k].1.insert(x);
+                }
+            }
+        }
+        if !more {
+            break;
+        }
+    }
+    let not = |named: &FxSet<VarId>| xs.iter().copied().filter(|x| !named.contains(x)).collect();
+    points
+        .iter()
+        .map(|(j, named, _)| (*j, not(named)))
+        .collect()
+}
+
 /// Which variable holds the object at each join point where a field of it is hidden.
 struct Who {
     at: FxMap<JoinPointId, VarId>,
@@ -174,8 +272,13 @@ pub struct Found {
     flags: Vec<VarId>,
     /// Of each join point's code behind which places it is where slots were emptied (`Own.Marks.forced`).
     forced: Vec<(JoinPointId, Vec<JoinPointId>)>,
+    /// The variables that hold a length which was asked for early, and those that the old code has no more use for at each join point (`Own.Marks.gone`).
+    early: Vec<VarId>,
+    gone: There,
     /// The functions that say how long an array is, compare numbers, and write a slot.
     arrays: [Vec<Name>; 3],
+    /// Those that say how long an array, a string or the like is, each with those that take such a thing (`Own.Arrays.lens`).
+    lengths: Vec<(Name, Vec<Name>)>,
 }
 
 impl Found {
@@ -224,16 +327,25 @@ impl std::fmt::Display for Found {
             write!(f, " {} {} {} {}", s.j, s.g, s.e, s.k)?;
             numbers(f, at)?;
         }
+        numbers(f, &self.early)?;
         numbers(f, &self.released)?;
         numbers(f, &self.flags)?;
-        write!(f, " {}", self.forced.len())?;
-        for (j, behind) in &self.forced {
-            write!(f, " {j}")?;
-            numbers(f, behind)?;
+        for there in [&self.forced, &self.gone] {
+            write!(f, " {}", there.len())?;
+            for (j, xs) in there {
+                write!(f, " {j}")?;
+                numbers(f, xs)?;
+            }
         }
-        for names in &self.arrays {
+        let names = |f: &mut std::fmt::Formatter<'_>, names: &[Name]| {
             write!(f, " {}", names.len())?;
-            names.iter().try_for_each(|n| write!(f, " {n}"))?;
+            names.iter().try_for_each(|n| write!(f, " {n}"))
+        };
+        self.arrays.iter().try_for_each(|a| names(f, a))?;
+        write!(f, " {}", self.lengths.len())?;
+        for (n, takes) in &self.lengths {
+            write!(f, " {n}")?;
+            names(f, takes)?;
         }
         match &self.cert {
             Some(c) => write!(f, " {c}"),
@@ -257,7 +369,7 @@ struct Taken<'a> {
     sigs: &'a Sigs<'a>,
     sites: FxMap<JoinPointId, &'a Site>,
     slots: FxMap<JoinPointId, &'a Slot>,
-
+    early: &'a [VarId],
     /// The variables that hold what was in a field and are released at once.
     released: FxSet<VarId>,
 }
@@ -701,27 +813,145 @@ impl Taken<'_> {
         i == i0
     }
 
+    /// Which length `i` asks for, if it does (`Own.lengthOf`).
+    fn length_of(&self, m: &Marks, i: &Instr) -> Option<Length> {
+        let Instr::Vdecl(n, ty, Expr::Fap(f, ys)) = i else {
+            return None;
+        };
+        m.lengths.iter().find(|(l, _)| l == f)?;
+        let sig = self.c.sig(f).ok()?;
+        let mut ys = given(&sig, ys).collect::<Vec<_>>();
+        let Some(Arg::Var(x)) = ys.pop() else {
+            return None;
+        };
+        let (n, ty, f, erased) = (*n, ty.clone(), f.clone(), ys.len());
+        let is = ys.iter().all(|y| *y == Arg::Erased);
+        is.then_some(Length {
+            x,
+            n,
+            ty,
+            f,
+            erased,
+        })
+    }
+
+    /// Whether `i` gives what `l` is asked of to a function that takes such a thing there, by its name (`Own.Arrays.wants`).
+    fn wants(&self, m: &Marks, l: &Length, i: &Instr) -> bool {
+        let Instr::Vdecl(_, _, Expr::Fap(f, ys)) = i else {
+            return false;
+        };
+        let Ok(sig) = self.c.sig(f) else {
+            return false;
+        };
+        let takes = m.lengths.iter().any(|(k, of)| *k == l.f && of.contains(f));
+        takes && given(&sig, ys).find(|y| *y != Arg::Erased) == Some(Arg::Var(l.x))
+    }
+
+    /// Whether `i` names one of the variables that may hold something else in the new code (`Own.Instr.vars`).
+    fn names_any(&self, s: &Aside, i: &Instr) -> bool {
+        if let Instr::Vdecl(_, _, Expr::Fap(f, ys)) = i
+            && let Ok(sig) = self.c.sig(f)
+        {
+            return given(&sig, ys).any(|y| arg_var(&y).is_some_and(|y| s.has(y)));
+        }
+        let mut any = false;
+        one(i, &mut |y| any |= s.has(*y));
+        any
+    }
+
+    /// Takes from `is` what only the old code has: it asks for lengths that the new code knows, and lets go of what the new code has given away (`Own.skips`).
+    fn skips(&self, m: &Marks, s: &mut Aside, is: &mut &[Instr]) {
+        while !s.kept.is_empty()
+            && let Some((i, rest)) = is.split_first()
+        {
+            match i {
+                Instr::Dec { x, n: 1, .. } if s.kept.contains(x) => {
+                    s.kept.retain(|y| y != x);
+                    let (its, others) = std::mem::take(&mut s.ahead)
+                        .into_iter()
+                        .partition::<Vec<_>, _>(|l| l.x == *x);
+                    s.ahead = others;
+                    s.gone.push(*x);
+                    s.gone.extend(its.iter().map(|l| l.n));
+                }
+                i => match self.length_of(m, i) {
+                    Some(l) if s.ahead.contains(&l) => s.ahead.retain(|k| *k != l),
+                    _ => return,
+                },
+            }
+            *is = rest;
+        }
+    }
+
+    /// What's left of the old code behind the counterpart of the new code's `i`: the same instruction, or a count for the call that `i` is and the call (`Own.pair`).
+    fn pair<'b>(
+        &self,
+        m: &Marks,
+        s: &mut Aside,
+        i: &Instr,
+        is: &'b [Instr],
+    ) -> Option<&'b [Instr]> {
+        let same = |s: &Aside, i0: &Instr| {
+            let apart = || !self.names_any(s, i0) && !binds(i).is_some_and(|z| s.has(z));
+            self.same(&m.behind, i, i0) && self.apart(&m.behind, binds(i)) && apart()
+        };
+        let Some(x) = s.early.first().map(|l| l.x) else {
+            let (i0, rest) = is.split_first()?;
+            return same(s, i0).then_some(rest);
+        };
+        let [Instr::Inc { x: y, n: 1, .. }, c, rest @ ..] = is else {
+            return None;
+        };
+        let takes = |l: &Length| l.x == x && self.wants(m, l, c);
+        let is = same(s, c)
+            && *y == x
+            && binds(i) != Some(x)
+            && !s.has(x)
+            && self.apart(&m.behind, [x])
+            && s.early.iter().all(takes);
+        is.then(|| {
+            s.kept.push(x);
+            s.ahead.append(&mut s.early);
+            rest
+        })
+    }
+
     /// Whether the new code is the old but for the places (`Own.tookB`); `is`: what's left of the old instructions.
-    fn took(&self, m: &mut Marks, new: &FnBody, mut is: &[Instr], t: &Terminal) -> bool {
+    fn took(
+        &self,
+        m: &mut Marks,
+        mut s: Aside,
+        new: &FnBody,
+        mut is: &[Instr],
+        t: &Terminal,
+    ) -> bool {
+        self.skips(m, &mut s, &mut is);
         for (at, i) in new.instrs.iter().enumerate() {
             match i {
-                Instr::Jdecl(j, ps, b) if let Some(s) = self.sites.get(j) => {
-                    let counts = s.takes.len();
+                Instr::Jdecl(j, ps, b) if let Some(p) = self.sites.get(j) => {
+                    let counts = p.takes.len();
                     let asks = &new.instrs[at + 1..];
+                    let named = |x: VarId| s.has(x);
                     return ps.is_empty()
                         && is.len() >= counts
-                        && Self::counts(s, &is[..counts])
-                        && Self::asks(s, &m.flags, &is[..counts], asks, &new.term)
+                        && Self::counts(p, &is[..counts])
+                        && Self::asks(p, &m.flags, &is[..counts], asks, &new.term)
                         && self.apart(&m.behind, asks.iter().filter_map(binds))
-                        && self.took(m, b, &is[counts..], t);
+                        && s.closed()
+                        && !named(p.x)
+                        && !p.takes.iter().any(|t| named(t.y))
+                        && self.took(m, s, b, &is[counts..], t);
                 }
-                Instr::Jdecl(j, ps, b) if let Some(s) = self.slots.get(j) => {
-                    let array = |p: &Param| (p.x, p.borrow, is_obj(&p.ty)) == (s.e, false, true);
-                    let asks = matches!(&ps[..], [p] if array(p))
-                        && self.asks_room(s, m, &new.instrs[at + 1..], &new.term)
-                        && clean_at(&m.flags, is, t);
+                Instr::Jdecl(j, ps, b) if let Some(p) = self.slots.get(j) => {
+                    let array = |q: &Param| (q.x, q.borrow, is_obj(&q.ty)) == (p.e, false, true);
+                    let asks = matches!(&ps[..], [q] if array(q))
+                        && self.asks_room(p, m, &new.instrs[at + 1..], &new.term)
+                        && clean_at(&m.flags, is, t)
+                        && s.closed()
+                        && !s.has(p.g)
+                        && !s.has(p.k);
                     m.behind.push(*j);
-                    let is = asks && self.took(m, b, is, t);
+                    let is = asks && self.took(m, s, b, is, t);
                     m.behind.pop();
                     return is;
                 }
@@ -732,21 +962,36 @@ impl Taken<'_> {
                     m.unread &= clean(&m.flags, b0);
                     m.enter(*j);
                     if (j, ps) != (j0, ps0)
+                        || !s.early.is_empty()
                         || !self.apart(&m.behind, ps.iter().map(|p| p.x))
-                        || !self.took(m, b, &b0.instrs, &b0.term)
+                        || !self.took(m, m.aside(*j), b, &b0.instrs, &b0.term)
                     {
                         return false;
                     }
                     is = rest;
+                    self.skips(m, &mut s, &mut is);
                 }
-                i => {
-                    let Some((i0, rest)) = is.split_first() else {
-                        return false;
-                    };
-                    if !self.same(&m.behind, i, i0) || !self.apart(&m.behind, binds(i)) {
+                i if let Some(l) = self.length_of(m, i)
+                    && self.early.contains(&l.n) =>
+                {
+                    let counts = |i: &Instr| matches!(i, Instr::Inc { x, n: 1, .. } if *x == l.x);
+                    let asks = is.first().is_some_and(counts)
+                        && s.early.iter().all(|k| k.x == l.x)
+                        && !s.has(l.x)
+                        && !s.has(l.n)
+                        && l.n != l.x
+                        && self.apart(&m.behind, [l.n]);
+                    if !asks {
                         return false;
                     }
+                    s.early.push(l);
+                }
+                i => {
+                    let Some(rest) = self.pair(m, &mut s, i, is) else {
+                        return false;
+                    };
                     is = rest;
+                    self.skips(m, &mut s, &mut is);
                 }
             }
         }
@@ -765,6 +1010,7 @@ impl Taken<'_> {
             ) => {
                 // (of what type it is, and what becomes of a value that no alternative names: the proof's code doesn't say)
                 (tid, x, x_ty) == (tid0, x0, ty0)
+                    && !s.has(*x)
                     && alts.len() == a0.len()
                     && alts.iter().zip(a0).all(|(a, a0)| {
                         let same = match (a, a0) {
@@ -773,15 +1019,22 @@ impl Taken<'_> {
                             _ => false,
                         };
                         let b0 = alt_body(a0);
-                        same && self.took(m, alt_body(a), &b0.instrs, &b0.term)
+                        same && self.took(m, s.clone(), alt_body(a), &b0.instrs, &b0.term)
                     })
             }
-            (Terminal::Jmp(j, ..), t0) => {
+            (Terminal::Jmp(j, ys), t0) => {
                 let there = m.forced.iter().find(|(k, _)| k == j);
+                let gone = m.aside(*j).gone;
                 new.term == *t0
                     && !self.sites.contains_key(j)
                     && !self.slots.contains_key(j)
                     && there.is_none_or(|(_, b)| b.iter().all(|j| m.behind.contains(j)))
+                    && !ys.iter().filter_map(arg_var).any(|y| s.has(y))
+                    && s.off().all(|x| gone.contains(&x))
+                    && s.kept.is_empty()
+            }
+            (Terminal::Ret(y), t0) => {
+                new.term == *t0 && arg_var(y).is_none_or(|y| !s.has(y)) && s.kept.is_empty()
             }
             (t, t0) => t == t0,
         }
@@ -878,7 +1131,11 @@ impl Taken<'_> {
 
 impl Taken<'_> {
     /// Whether these functions are declared to take objects where they're given an array, or an index, and take the array over that they write (`Own.arraysOk`).
-    fn arrays_ok(&self, [size, less, sets]: &[Vec<Name>; 3]) -> bool {
+    fn arrays_ok(
+        &self,
+        [size, less, sets]: &[Vec<Name>; 3],
+        lengths: &[(Name, Vec<Name>)],
+    ) -> bool {
         let all = |fs: &[Name], is: &dyn Fn(&[Param]) -> bool| {
             (fs.iter()).all(|f| self.c.sig(f).is_ok_and(|s| is(&s.params)))
         };
@@ -889,6 +1146,10 @@ impl Taken<'_> {
                 sets,
                 &|ps| matches!(ps, [_, a, k, ..] if obj(a) && !a.borrow && obj(k)),
             )
+            && lengths.iter().all(|(f, _)| {
+                let of = |s: &Sig| s.params.last().is_some_and(obj) && !s.held.contains(&true);
+                self.c.sig(f).is_ok_and(|s| of(&s))
+            })
     }
 }
 
@@ -917,6 +1178,9 @@ struct Marks {
     forced: Vec<(JoinPointId, Vec<JoinPointId>)>,
     /// Whether the old code's join points read none of the `flags`.
     unread: bool,
+    /// [`Found::gone`] and [`Found::lengths`].
+    gone: There,
+    lengths: Vec<(Name, Vec<Name>)>,
 }
 
 impl Marks {
@@ -924,6 +1188,15 @@ impl Marks {
     fn enter(&mut self, j: JoinPointId) {
         let behind = self.behind.iter().rev().copied().collect();
         self.forced.push((j, behind));
+    }
+
+    /// What's so where join point `j`'s code begins (`Own.Marks.aside`).
+    fn aside(&self, j: JoinPointId) -> Aside {
+        let there = self.gone.iter().find(|(k, _)| *k == j);
+        Aside {
+            gone: there.map(|(_, xs)| xs.clone()).unwrap_or_default(),
+            ..Aside::default()
+        }
     }
 }
 
@@ -948,14 +1221,15 @@ fn released(b: &FnBody, out: &mut FxSet<VarId>) {
 /// What the first check's refusals begin with here.
 const FIRST: &str = "by the first check: ";
 
-/// Whether `new` counts its references right, and does what `old` does but for these places, where it takes fields out and empties slots (`Own.takesOk`); or why not. And what
-/// that goes by.
+/// Whether `new` counts its references right, and does what `old` does but for these places, where it takes fields out, empties slots and asks for lengths early (`Own.takesOk`);
+/// or why not. And what that goes by.
 pub fn taken(old: &Decl, new: &Decl, places: &Placed, sigs: &Sigs) -> (Res<()>, Found) {
     let field = |s: &Site| (s.clone(), Vec::new());
     let slot = |s: &Slot| (*s, Vec::new());
     let mut found = Found {
         sites: places.fields.iter().map(field).collect(),
         slots: places.slots.iter().map(slot).collect(),
+        early: places.early.clone(),
         ..Found::default()
     };
     let said = taken_by(old, new, places, sigs, &mut found);
@@ -981,6 +1255,13 @@ fn taken_by(old: &Decl, new: &Decl, places: &Placed, sigs: &Sigs, found: &mut Fo
     if !places.slots.is_empty() {
         found.arrays = arrays(body, sigs);
     }
+    if !places.early.is_empty() {
+        found.lengths = lengths(body, sigs);
+        let mut asked = FxSet::from_iter(places.early.iter().copied());
+        asked_of(body, &places.early, &mut asked);
+        found.gone = gone(old, &sorted(&asked));
+        found.gone.retain(|(_, xs)| !xs.is_empty());
+    }
     // (what this check goes by first: whether the code is right by itself)
     let cert = certified(&c, new, sigs).map_err(|e| format!("{FIRST}{e}"))?;
     let t = Taken {
@@ -989,6 +1270,7 @@ fn taken_by(old: &Decl, new: &Decl, places: &Placed, sigs: &Sigs, found: &mut Fo
         sigs,
         sites: places.fields.iter().map(|s| (s.j, s)).collect(),
         slots: places.slots.iter().map(|s| (s.j, s)).collect(),
+        early: &places.early,
         released: z,
     };
     let is = t.takes_ok(old, new, flags, found);
@@ -996,15 +1278,45 @@ fn taken_by(old: &Decl, new: &Decl, places: &Placed, sigs: &Sigs, found: &mut Fo
     is
 }
 
-/// The functions that `b` calls which say how long an array is, compare numbers, and write a slot of an array (`Own.Arrays`).
-fn arrays(b: &FnBody, sigs: &Sigs) -> [Vec<Name>; 3] {
+/// The variables that `b` asks for a length of which `early` hold.
+fn asked_of(b: &FnBody, early: &[VarId], out: &mut FxSet<VarId>) {
+    for i in &b.instrs {
+        if let Instr::Vdecl(n, _, Expr::Fap(_, ys)) = i
+            && early.contains(n)
+        {
+            out.extend(ys.last().and_then(arg_var));
+        }
+    }
+    b.inner().for_each(|b| asked_of(b, early, out));
+}
+
+/// The C functions that `b` calls.
+fn c_functions(b: &FnBody, sigs: &Sigs) -> Vec<(Name, CFn)> {
     let mut called = Vec::new();
     b.callees(&mut called);
     called.sort_unstable();
     called.dedup();
+    let known = |f: Name| sigs(&f).and_then(|s| s.c_fn).map(|c| (f, c));
+    called.into_iter().filter_map(known).collect()
+}
+
+/// Those that say how long an array, a string or the like is, each with those that take such a thing (`Own.Arrays.lens`).
+fn lengths(b: &FnBody, sigs: &Sigs) -> Vec<(Name, Vec<Name>)> {
+    let called = c_functions(b, sigs);
+    let tell = called.iter().filter(|(_, c)| c.tells_length());
+    let takes = |l: CFn| {
+        let these = called.iter().filter(|(_, c)| l.tells_length_for(*c));
+        these.map(|(f, _)| f.clone()).collect()
+    };
+    tell.map(|(f, c)| (f.clone(), takes(*c))).collect()
+}
+
+/// The functions that `b` calls which say how long an array is, compare numbers, and write a slot of an array (`Own.Arrays`).
+fn arrays(b: &FnBody, sigs: &Sigs) -> [Vec<Name>; 3] {
+    let called = c_functions(b, sigs);
     let of = |is: &dyn Fn(CFn) -> bool| {
-        let is = |f: &&Name| sigs(f).and_then(|s| s.c_fn).is_some_and(is);
-        called.iter().filter(is).cloned().collect()
+        let these = called.iter().filter(|(_, c)| is(*c));
+        these.map(|(f, _)| f.clone()).collect()
     };
     [
         of(&|f| f == CFn::Array(ArrayOp::GetSize)),
@@ -1043,8 +1355,11 @@ impl Taken<'_> {
             flags,
             behind: Vec::new(),
             forced: Vec::new(),
+            gone: found.gone.clone(),
+            lengths: found.lengths.clone(),
         };
-        let same = self.arrays_ok(&found.arrays) && self.took(&mut m, body, &old.instrs, &old.term);
+        let same = self.arrays_ok(&found.arrays, &found.lengths)
+            && self.took(&mut m, Aside::default(), body, &old.instrs, &old.term);
         // (only what isn't empty: that's what a join point has that isn't told of)
         found.forced = m
             .forced

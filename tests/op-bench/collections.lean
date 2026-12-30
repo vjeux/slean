@@ -38,6 +38,8 @@ def op (name : String) (f : Nat → Nat) : IO Unit := do
   IO.println s!"{name}\t{check}\t{best * 100 / n}"
   (← IO.getStdout).flush
 
+@[noinline] def numbered (t : Array Nat × Array Nat) (k : Nat) : Array Nat × Array Nat := (t.1.push k, t.2.push t.1.size)
+@[noinline] def lettered (t : String × Nat) (c : Char) : String × Nat := (t.1.push c, t.2 + t.1.length)
 @[noinline] def mkL (n k : Nat) : List Nat := (List.range n).map fun i => i * 7919 % 1009 + k
 @[noinline] def mkA (n k : Nat) : Array Nat := (Array.range n).map fun i => i * 7919 % 1009 + k
 @[noinline] def len {α : Type} (l : List α) : Nat := l.length
@@ -101,6 +103,7 @@ def main : IO Unit := do
   op "array: set in a loop" fun i => Id.run do let mut b := a; for j in [0:100] do { b := b.set! j (i + j) }; return size b
   op "array: set in a row" fun i => Id.run do let mut g := #[mkA 100 i, mkA 100 7]; for j in [0:100] do { g := g.set! (j % 2) (g[j % 2]!.set! j i) }; return size g
   op "array: set in a short row" fun i => Id.run do let mut g := #[mkA 3 i, mkA 3 7]; for j in [0:100] do { g := g.set! (j % 2) (g[j % 2]!.set! (j % 3) i) }; return size g
+  op "array: a table with sizes" fun i => Id.run do let mut t := (#[], #[]); for j in [0:100] do { t := numbered t (i + j) }; return size t.1 + size t.2
   op "array: ++" fun i => size (a ++ #[i] ++ a)
   op "array: qsort" fun i => size (a.qsort (· < ·)) + i
   op "array: contains" fun i => if a.contains (2000 + i) then 1 else 0
@@ -146,6 +149,7 @@ def main : IO Unit := do
   op "terms: simp" fun i => if e.simp == e then 1 else i
   op "terms: repr" fun i => (reprStr e).length + i
   op "closures: compose 10" fun i => ((List.range 10).foldl (fun f j => fun x => f x + j) id) i
+  op "string: push, length" fun i => Id.run do let mut t := ("", i); for _ in [0:100] do { t := lettered t 'x' }; return t.1.length + t.2
   op "string builder" fun i => (l.foldl (fun s x => s ++ toString x ++ ",") "").length + i
   op "words of a text" fun i => (((text.splitOn " ").map String.length).foldl (· + ·) i)
   op "word counts" fun i => ((text.splitOn " ").foldl (fun (m : HashMap String Nat) w => m.insert w (m.getD w 0 + 1)) {}).size + i
