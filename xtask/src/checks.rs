@@ -463,7 +463,8 @@ pub(crate) const TABLE: Table = &[
         "canary --memcheck --slean {memcheck}",
         Full(Code, 13, Release),
     ),
-    ("session-stress --tsan", Full(Code, 15, Release)),
+    // (Until Dec 30, 2026 before a release alone. `92f2eb079d` and `d321266c25`, both of that day, had it red, and nobody had asked it of them.)
+    ("session-stress --tsan", Full(Code, 15, Cycle)),
     ("stage5-ratchet", PRE_PUSH),
     // What measures. (`elab-smoke` goes by the clock: 13 s with nothing beside it, and red over 15. `pre-push` asks it first of all, where it has the time.)
     ("startup", Full(Alone, 1, Cycle)),

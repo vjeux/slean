@@ -64,7 +64,10 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
             store,
             clone: asked("clone")?,
             tell: given("tell"),
-            has: has(&crate::oracle::work_dir(None)),
+            has: has(
+                &crate::oracle::work_dir(None),
+                crate::session_stress::tsan_rust().as_deref(),
+            ),
             checks: &FullCheck,
             pause: PAUSE,
         }
@@ -86,8 +89,8 @@ fn clock() -> u64 {
     now.map_or(0, |n| n.as_secs())
 }
 
-/// What this machine has of [`plan::NEEDS`], in the oracle's directory `work`: each at the commit that the checks want, and Mathlib built.
-fn has(work: &Path) -> Has {
+/// What this machine has of [`plan::NEEDS`], in the oracle's directory `work`: each at the commit that the checks want, and Mathlib built; and in `rust`, the Rust that ThreadSanitizer's builds take.
+fn has(work: &Path, rust: Option<&Path>) -> Has {
     use slean_oracle::corpora::{lean_bench, mathlib};
     let there = |what: &&str| {
         let dir = work.join(what);
@@ -96,6 +99,7 @@ fn has(work: &Path) -> Has {
             "src/mathlib4" => is_at(mathlib::REV) && dir.join(".lake/build/lib").is_dir(),
             "mathlib-modules" => is_at(mathlib::REV) && slean_oracle::fetch::is_built(&dir),
             "src/lean-bench" => is_at(lean_bench::REV),
+            "rust-src" => rust.is_some_and(crate::session_stress::has_its_sources),
             _ => unreachable!("{what}: nobody says when it's there"),
         }
     };
@@ -772,8 +776,8 @@ mod tests {
     fn a_machine_has_what_is_there_whole() {
         use slean_oracle::corpora::{lean_bench, mathlib};
         let repo = Repo::new("cycle-has");
-        let work = &repo.dir();
-        let all = || Vec::from_iter(has(work));
+        let (work, rust) = (&repo.dir(), &repo.dir().join("rust"));
+        let all = || Vec::from_iter(has(work, Some(rust)));
         let put = |file: &str, text: &str| {
             let file = work.join(file);
             std::fs::create_dir_all(file.parent().unwrap()).unwrap();
@@ -792,10 +796,15 @@ mod tests {
         put("src/mathlib4/.oracle-rev", mathlib::REV);
         assert_eq!(all(), ["src/lean-bench", "src/mathlib4"]);
         put("mathlib-modules/.oracle-rev", mathlib::REV);
+        // (a Rust without its library's sources builds none of that)
+        put("rust/bin/cargo", "");
+        assert_eq!(all().len(), plan::NEEDS.len() - 1);
+        put("rust/lib/rustlib/src/rust/library/Cargo.lock", "");
         assert_eq!(all().len(), plan::NEEDS.len());
+        assert_eq!(has(work, None).len(), plan::NEEDS.len() - 1);
         // (a build that ended halfway)
         std::fs::remove_file(work.join("mathlib-modules/.oracle-built")).unwrap();
-        assert_eq!(all(), ["src/lean-bench", "src/mathlib4"]);
+        assert_eq!(all(), ["rust-src", "src/lean-bench", "src/mathlib4"]);
     }
 
     const DEPTHS: &str = "oracle depths --slean {lean}";
