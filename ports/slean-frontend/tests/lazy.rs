@@ -372,7 +372,10 @@ def make (m : Name) (imports : List Name) (cs : List ConstantInfo) (ds : List De
   let env ← importModules (((if prelude then [`Init.Prelude] else []) ++ imports).map ({ module := · })).toArray {} (loadExts := true) (leakEnv := true)
   let k ← ds.foldlM (fun k d => ofExceptKernelException (k.addDecl {} d)) (env.setMainModule m).toKernelEnv
   let k := cs.foldl Lean.Kernel.Environment.add k
-  writeModule (Lean.Environment.setCheckedSync env k |>.setMainModule m) (m.toString ++ ".olean")
+  let env := Lean.Environment.setCheckedSync env k |>.setMainModule m
+  -- (up to Lean 4.34 a module's list says nothing of a constant that only the kernel's environment has: this is how the elaborator's gets it)
+  let env := k.constants.foldStage2 (fun env _ c => Lean.Environment.lakeAdd env c) env
+  writeModule env (m.toString ++ ".olean")
 
 run_cmd Elab.Command.liftCoreM do
   searchPathRef.modify fun p => (("./" : System.FilePath) :: p : List System.FilePath)
