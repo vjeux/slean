@@ -158,44 +158,45 @@ pub fn insert(t: Trie<Obj>, s: &LString, val: Obj) -> Trie<Obj> {
 /// `find? t s`.
 #[lean_obj::lean_export("Lean.Data.Trie.find?", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed)]
 pub fn find_q(t: &Trie<Obj>, s: &LString) -> LOption<Obj> {
+    LOption::from_obj(find_in(t, s).cloned().unwrap_or(Obj::boxed(0)))
+}
+
+/// Whether `find? t s` is some value. (Nobody counts who holds that: all files with one header look up all of its tokens in the same tables.)
+pub fn has(t: &Trie<Obj>, s: &LString) -> bool {
+    find_in(t, s).is_some_and(is_some)
+}
+
+/// The value at `s`, the `Option` that a node of `t` holds, if there is such a node.
+fn find_in<'a>(t: &'a Trie<Obj>, s: &LString) -> Option<&'a Obj> {
     // Walked by reference: the trie is borrowed for the whole call, so no node is cloned on the
     // way (each clone and drop is a reference-count update on shared, often multi-threaded nodes).
     let s = s.as_bytes();
-    let none = || LOption::from_obj(Obj::boxed(0));
     let mut t: &Obj = t.as_obj();
     let mut i = 0;
     loop {
         match view(t) {
-            View::Leaf(v) => {
-                return if i < s.len() {
-                    none()
-                } else {
-                    LOption::from_obj(v.clone())
-                };
-            }
+            View::Leaf(v) => return (i >= s.len()).then_some(v),
             View::Node1(v, c2, t2) => {
                 if i >= s.len() {
-                    return LOption::from_obj(v.clone());
+                    return Some(v);
                 }
                 if s[i] != c2 {
-                    return none();
+                    return None;
                 }
                 t = t2;
             }
             View::Node(v, cs, ts) => {
                 if i >= s.len() {
-                    return LOption::from_obj(v.clone());
+                    return Some(v);
                 }
-                let Some(idx) = cs.as_slice().iter().position(|&x| x == s[i]) else {
-                    return none();
-                };
+                let idx = cs.as_slice().iter().position(|&x| x == s[i])?;
                 match ts.get(idx) {
                     Some(next) => t = next,
                     None => {
                         // `ts[idx]!` out of bounds: Lean's panic, then `leaf none`, under which
                         // nothing is found.
                         let _ = child(ts, idx);
-                        return none();
+                        return None;
                     }
                 }
             }

@@ -38,7 +38,7 @@ const NESTED: &str = concat!(
 );
 
 fn check(text: &str, threads: usize) -> Result<(), slean_kernel::CheckError> {
-    let ex = slean_olean::ndjson::read_bytes(text.as_bytes(), threads).expect("read the export");
+    let ex = slean_olean::ndjson::read_bytes(text.as_bytes()).expect("read the export");
     let opts = CheckOptions {
         threads,
         ..CheckOptions::default()
@@ -73,7 +73,7 @@ fn a_nested_block_is_accepted_over_the_deferred_index() {
         };
         let ex = slean_olean::ndjson::ExportFile::open(std::path::Path::new(NESTED))
             .expect("the export's file")
-            .read(threads, opts)
+            .read(opts)
             .expect("read the export");
         let check = CheckOptions {
             threads,

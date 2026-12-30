@@ -216,6 +216,7 @@ fn elim_mvar_deps<C: ArenaCtx>(chk: &mut Checker<'_, C>, xs: &[ExprId], e: ExprI
     let mut elim = Elim {
         xs: xs.iter().filter_map(|&x| lctx_code(chk, x)).collect(),
         memo: Memo::default(),
+        undeclared: 0,
         beats: 0,
     };
     let r = elim.elim(chk, e);
@@ -229,6 +230,8 @@ struct Elim {
     xs: smallvec::SmallVec<[u32; 8]>,
     /// The cache, by the terms' keys ([`crate::structural_key_of`]).
     memo: Memo<ExprId>,
+    /// How often it met a metavariable that nobody declares, which Lean's reports as a panic (spec 027 FR55).
+    undeclared: u32,
     /// What Lean's takes (spec 001 FR5), but for `betaRev`.
     beats: crate::beats::Call,
 }
@@ -243,9 +246,11 @@ impl Elim {
             self.beats += crate::beats::MET_AGAIN;
             return Ok(r);
         }
+        let undeclared = self.undeclared;
         let r = self.elim(chk, e)?;
-        match chk.st.expr(e).has_mdata() {
-            // (Another term with this key gets `r`, not what would be made of itself.)
+        // The first parts of a walk are worked out again where they occur again. Not one with metadata: another term with this key gets
+        // `r`, not what would be made of itself. Nor one with a panic, which Lean's reports once, as it keeps each part.
+        match chk.st.expr(e).has_mdata() || self.undeclared != undeclared {
             true => self.memo.record(key, r),
             false => self.memo.insert(key, r),
         }
@@ -326,8 +331,7 @@ impl Elim {
         while matches!(chk.st.expr_view(head), ExprView::MVar(_)) {
             ensure_mvar(chk, head);
             let Some(v) = chk.ctx.mctx().value(head) else {
-                let changed = self.visit_all(chk, &mut args)?;
-                let head2 = self.mvar(chk, head)?;
+                let (head2, changed) = self.mvar(chk, head, &mut args)?;
                 if !changed && head2 == f {
                     return Ok(e);
                 }
@@ -354,17 +358,25 @@ impl Elim {
         })
     }
 
-    /// `elimMVar xs m` for the unassigned `m` (its arguments visited): what stands for it.
-    fn mvar<C: ArenaCtx>(&mut self, chk: &mut Checker<'_, C>, m: ExprId) -> R<ExprId> {
+    /// `elimMVar xs m args` for the unassigned `m`, whose declaration is looked up before the arguments are visited: what stands for it, and
+    /// whether an argument changed.
+    fn mvar<C: ArenaCtx>(
+        &mut self,
+        chk: &mut Checker<'_, C>,
+        m: ExprId,
+        args: &mut [ExprId],
+    ) -> R<(ExprId, bool)> {
         let Some(d) = chk.ctx.mctx().decl(m) else {
             // (The default's local context has no variable.)
             C::undeclared_mvar(chk, m);
-            return Ok(m);
+            self.undeclared += 1;
+            return Ok((m, self.visit_all(chk, args)?));
         };
         if !self.xs.iter().any(|k| d.lctx.contains(k)) {
-            return Ok(m);
+            return Ok((m, self.visit_all(chk, args)?));
         }
         let d = d.clone();
+        let changed = self.visit_all(chk, args)?;
         let opaque = d.kind == MVarKind::SyntheticOpaque;
         let kind = if chk.ctx.mctx().read_only(&d) {
             MVarKind::SyntheticOpaque
@@ -397,10 +409,12 @@ impl Elim {
         let mut under = Elim {
             xs: codes,
             memo: Memo::default(),
+            undeclared: 0,
             beats: 0,
         };
         let ty = under.aux_mvar_type(chk, &xs, &vars, kind, d.ty)?;
         self.beats += under.beats;
+        self.undeclared += under.undeclared;
         // `mkMVarApp`: a `let` variable is an argument of a synthetic opaque one only.
         let applied = xs.iter().zip(&vars);
         let applied =
@@ -427,7 +441,7 @@ impl Elim {
         } else {
             chk.ctx.mctx_mut().assign(m, r);
         }
-        Ok(r)
+        Ok((r, changed))
     }
 
     /// `mkAuxMVarType lctx xs kind e (usedLetOnly := true)`: the type of a metavariable of kind `kind`

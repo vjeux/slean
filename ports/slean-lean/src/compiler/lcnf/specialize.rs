@@ -14,6 +14,8 @@ use crate::compiler::lcnf::copies::{self, Kept};
 use crate::compiler::lcnf::fvar_util::{arg_for_fvar, code_for_fvar, let_value_for_fvar};
 use crate::compiler::lcnf::internalize::Internalize;
 use crate::core::rt::core_m::CoreOps;
+use crate::data::names::name_fresh as cls;
+use crate::elab_decl::util::run_meta_default as run_meta;
 use crate::meta_match::util::ExprKey;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Value};
@@ -43,12 +45,6 @@ use std::rc::Rc;
 type Res<T> = Result<T, Exception>;
 
 const PURE: u8 = Purity::Pure as u8;
-
-fn cls(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |n, p| Name::str(n, LString::new(p)))
-}
 
 fn tracing(m: &CompilerM<'_>, c: &Name) -> bool {
     crate::core::rt::trace::is_tracing_enabled_for(m.inner(), c)
@@ -1369,25 +1365,6 @@ pub fn find_spec_cache_q(
         &Name::anonymous(),
     ));
     st.find(key).cloned()
-}
-
-/// `MetaM.run' x` from `CoreM`, on Meta.Context/State `{}`.
-fn run_meta<T>(
-    core: &mut lean_types::monad::CoreM<'_>,
-    f: impl FnOnce(&mut lean_types::monad::MetaM<'_>) -> Result<T, Exception>,
-) -> Result<T, Exception> {
-    use lean_obj::monad::MonadHandle as _;
-    let ctx = crate::lean_globals::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
-        .get()
-        .clone();
-    let st = crate::lean_globals::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
-        .get()
-        .clone();
-    let (r, _) = lean_obj::monad::Layer::run(&ctx, st, core.reborrow(), |m2| {
-        let mut m3 = m2.reborrow();
-        f(&mut m3)
-    });
-    r
 }
 
 /// `expandCodeDecls decls body`: `body` with `decls`' values substituted for their variables.

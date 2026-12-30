@@ -46,7 +46,7 @@ fn verdict(text: Vec<u8>, threads: usize) -> Result<(), (Failure, String)> {
     std::thread::Builder::new()
         .stack_size(64 << 20)
         .spawn(move || {
-            let ex = slean_olean::ndjson::read_bytes(&text, 2).expect("read the export");
+            let ex = slean_olean::ndjson::read_bytes(&text).expect("read the export");
             let opts = CheckOptions {
                 threads,
                 ..CheckOptions::default()
@@ -122,7 +122,7 @@ fn a_string_of_no_release_is_not_decided() {
 #[test]
 fn an_operation_that_grows_for_ever_is_refused_at_once() {
     let (_, text) = export!("nat-add-without-an-end");
-    let ex = slean_olean::ndjson::read_bytes(text, 1).expect("read the export");
+    let ex = slean_olean::ndjson::read_bytes(text).expect("read the export");
     let before = std::time::Instant::now();
     let r = check_export_nbe(&ex.store, &ex.decls, &CheckOptions::default()).result;
     let said = r.expect_err("no type");

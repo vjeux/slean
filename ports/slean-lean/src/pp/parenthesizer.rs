@@ -10,6 +10,7 @@
 
 use crate::core::rt::names::name as name_of;
 use crate::core::rt::names::name;
+use crate::data::vocab::message_format::name_text as fmt_name;
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax, SyntaxView};
@@ -449,13 +450,6 @@ fn fmt_opt_nat(o: &lean_types::Option<Nat>) -> Format {
         Some(n) => fmt_cat(vec![fmt("some "), fmt(&n.to_string())]),
         None => fmt("none"),
     }
-}
-
-/// `format (n : Name)`.
-fn fmt_name(n: &Name) -> Format {
-    Format::text(
-        slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true),
-    )
 }
 
 /// `format (a, b)`.

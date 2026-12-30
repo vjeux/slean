@@ -91,7 +91,7 @@ pub fn check_codomains(
     }
     let codomain0 = crate::sym::elab::pre_definition::util::get_bang(&codomains, 0);
     for i in 1..codomains.len() {
-        if !crate::meta::basic_misc::exports::is_def_eq_guarded(
+        if !crate::meta::meta_basic::is_expr_def_eq_guarded(
             m,
             codomain0.clone(),
             codomains[i].clone(),

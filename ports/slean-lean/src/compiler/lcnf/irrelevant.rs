@@ -3,6 +3,7 @@
 //! persisted trivial-structure info.
 
 use crate::core::rt::core_m::CoreOps;
+use crate::elab_decl::util::run_meta_default as run_meta;
 use lean_obj::{LString, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::declaration::ConstantInfoView;
@@ -85,25 +86,6 @@ lean_obj::import! {
         "l_Lean_Compiler_LCNF_getOtherDeclBaseType"(n, us, m..2);
     fn map_decl_ext_insert(ext: MapDeclarationExtension<lean_types::Option<TrivialStructureInfo>>, env: lean_types::lean::environment::LeanEnvironment, n: Name, v: lean_types::Option<TrivialStructureInfo>) -> lean_types::lean::environment::LeanEnvironment =
         "l_Lean_MapDeclarationExtension_insert"(_, ext, env, n, v);
-}
-
-/// `MetaM.run' x` from `CoreM`, on Meta.Context/State `{}`.
-fn run_meta<T>(
-    core: &mut CoreM<'_>,
-    f: impl FnOnce(&mut lean_types::monad::MetaM<'_>) -> Result<T, Exception>,
-) -> Result<T, Exception> {
-    use lean_obj::monad::MonadHandle as _;
-    let ctx = crate::lean_globals::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
-        .get()
-        .clone();
-    let st = crate::lean_globals::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
-        .get()
-        .clone();
-    let (r, _) = lean_obj::monad::Layer::run(&ctx, st, core.reborrow(), |m2| {
-        let mut m3 = m2.reborrow();
-        f(&mut m3)
-    });
-    r
 }
 
 /// `getRelevantCtorFields?.go info`: the relevance mask of the constructor's fields.

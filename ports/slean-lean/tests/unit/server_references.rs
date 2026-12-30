@@ -153,7 +153,7 @@ fn check(i: &lean_types::lean::server::references::Ilean) {
 }
 
 /// spec 043 FR12: which identifiers become one, and which of a class, is as in Lean, for random lists of pairs: long chains, classes that join,
-/// pairs that come again, and classes with several constants, where the order of Lean's hash set says which one. (The proof,
+/// pairs that come again, and classes with several constants, where the order of Lean's hash set says which one, thousands of these in one list, too. (The proof,
 /// proofs/CombinedIdents.lean, takes Lean's maps as given; this asks official Lean's.)
 #[test]
 fn identifiers_become_one_as_in_lean() {
@@ -188,6 +188,19 @@ fn identifiers_become_one_as_in_lean() {
         });
         lists.push(list.collect());
     }
+    // (and many small classes beside one another, of a variable and two constants each, their pairs in any order and either way round)
+    for classes in [1, 2, 7, 40, 300, 20_000] {
+        let pairs = (0..classes).flat_map(|k| {
+            let constant = |i| format!("c{}", 2 * k + i);
+            [0, 1].map(|i| [constant(i), format!("v{k}")])
+        });
+        let mut pairs: Vec<[String; 2]> = pairs.collect();
+        random.shuffle(&mut pairs);
+        for pair in pairs.iter_mut().filter(|_| random.chance(1, 4)) {
+            pair.reverse();
+        }
+        lists.push(pairs.concat());
+    }
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/unit");
     let mut lean = std::process::Command::new(stock.join("bin/lean"))
         .args(["--run", "server_references_classes.lean"])
@@ -213,6 +226,7 @@ fn identifiers_become_one_as_in_lean() {
         }
     };
     let (mut other, mut constants) = (0, 0);
+    let began = std::time::Instant::now();
     for (list, said) in lists.iter().zip(said) {
         let mut classes = Classes::default();
         for pair in list.chunks(2) {
@@ -222,12 +236,13 @@ fn identifiers_become_one_as_in_lean() {
             );
             classes.join(a, b);
         }
+        let all = classes.becomes();
         let becomes = |name: &String| {
             let id = classes.number(&ident(name));
-            let Some(best) = classes.best(id) else {
+            if all[id] == id {
                 return "-".to_string();
-            };
-            match best.view() {
+            }
+            match classes.ident(all[id]).view() {
                 RefIdentView::Const { ident_name, .. } => ident_name.as_str().to_string(),
                 RefIdentView::Fvar { id, .. } => id.as_str().to_string(),
                 _ => unreachable!(),
@@ -246,10 +261,13 @@ fn identifiers_become_one_as_in_lean() {
         other > 20_000 && constants > 2_000,
         "{other} become another one, {constants} of them constants"
     );
+    // (4,000 classes took 27 s, each of them a pass over the entries of all)
+    let took = began.elapsed().as_secs();
+    assert!(took < 30, "{took} s");
 }
 
 /// spec 043 FR12, spec 010 FR84: identifiers are told apart by their bytes, as Lean compares strings, also where these are no UTF-8 and two read as
-/// the same text. And what's said of a class holds until another one joins it.
+/// the same text. And what's said of a class says something else once another one joined it.
 #[test]
 fn identifiers_that_read_alike_stay_two() {
     use lean_types::lean::data::lsp::internal::{RefIdent, RefIdentApi};
@@ -268,17 +286,13 @@ fn identifiers_that_read_alike_stay_two() {
     // `c` and `d` mean `v`: Lean's set of the class has them in one order, whatever is asked first.
     classes.join(c, v);
     classes.join(d, v);
-    let of = |best: Option<&RefIdent>| best.map(|i| i.as_obj().addr());
-    let all = [c, d, v].map(|x| of(classes.best(x)));
-    assert_eq!(all, [c, d, v].map(|x| of(classes.best(x))));
-    assert_eq!(all.iter().flatten().count(), 2, "one of `c` and `d` stays");
+    let all = [c, d, v].map(|x| classes.becomes()[x]);
+    assert!(all == [c; 3] || all == [d; 3], "one of `c` and `d` stays");
     // Then `v` means `w`, and `w` the constant `e`, which all of them become.
     let e = classes.number(&constant("e"));
     classes.join(v, w);
     classes.join(w, e);
-    let e_itself = of(classes.best(c));
-    assert_eq!([c, d, v, w].map(|x| of(classes.best(x))), [e_itself; 4]);
-    assert!(e_itself.is_some() && classes.best(e).is_none());
+    assert_eq!([c, d, v, w, e].map(|x| classes.becomes()[x]), [e; 5]);
 }
 
 /// spec 043 FR12: a command below an edit counts its variables on from where the edited commands stop now. Those of the commands above are as

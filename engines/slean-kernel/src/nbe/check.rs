@@ -61,6 +61,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     #[inline(never)]
     fn check_v_miss(&mut self, v: V, k: V) -> R<V> {
         stat!(self.infer_misses);
+        debug_assert!(self.question.is_none(), "a comparison checks nothing");
         self.count_step()?;
         self.guard()?;
         self.refuse_loose(v)?;

@@ -55,12 +55,8 @@ pub struct Unit {
     /// Unwind information of the functions defined.
     #[allow(dead_code)]
     pub(super) unwind: Vec<(FuncId, cranelift_codegen::isa::unwind::systemv::UnwindInfo)>,
-    /// The same of an object for Windows.
-    pub(super) win_unwind: Vec<(
-        FuncId,
-        usize,
-        cranelift_codegen::isa::unwind::winx64::UnwindInfo,
-    )>,
+    /// The same of an object for Windows, as it's in the object: of each function, how long it is, and its frame ([`frame_of`], [`NO_FRAME`]).
+    pub(super) win_unwind: Vec<(FuncId, usize, Vec<u8>)>,
     /// spec 015 FR113: where each function defined begins.
     pub(super) begins: Vec<(FuncId, super::Begins)>,
     /// What the code of the functions defined takes the address of ([`by_address`]).
@@ -367,7 +363,7 @@ impl Jit {
                         if !self.unit().of_packages.has(sym) {
                             return Err(format!("the extern {f} is C code"));
                         }
-                        let how = self.convention(&decl, true).jumped_to(self);
+                        let how = self.convention(&decl, true).jumped_to();
                         self.means(sym, true);
                         let func = self.declare_import(sym, how.sig())?;
                         return Ok(Callee::Direct { func, decl, how });
@@ -984,6 +980,7 @@ fn compile_module(
         tells: Default::default(),
         mv: FxMap::default(),
         mv_returns: None,
+        inner: FxMap::default(),
         stack_ctors: Default::default(),
         judged: None,
         promises: Default::default(),
@@ -1100,6 +1097,15 @@ fn compile_module(
         );
         stats.constants += 1;
     }
+    // (of the code as Lean's compiler gives it: that's what the proof goes by, and what others get in the place of their calls)
+    for f in &mut funcs {
+        if let Some(new) = jit.fields_taken(f) {
+            *f = new;
+        }
+        if let Some(new) = jit.holding_more(f) {
+            *f = new;
+        }
+    }
     // The functions the passes below rewrote or copied.
     let mut rewritten: FxMap<Name, Arc<Decl>> = FxMap::default();
     let mut decls: Vec<Arc<Decl>> = funcs.iter().map(|f| f.decl().clone()).collect();
@@ -1201,6 +1207,9 @@ fn compile_module(
         let plans = crate::conv::mv::plans(&decls, &|d| jit.mv_eligible(d), &constant);
         jit.declare_mv(plans)?;
     }
+    // spec 046 FR10: and those that take fewer words of the stack than another one of the circle in which they call each other.
+    let decls: Vec<&Decl> = prepared.iter().map(|pf| &**pf.now.decl()).collect();
+    jit.declare_inner(&decls)?;
     for pf in &prepared {
         jit.alloc_charges.clone_from(&pf.alloc_charges);
         let r = jit.define_planned(&pf.now);
@@ -1369,15 +1378,21 @@ fn has_room(by_address: usize) -> Result<(), String> {
     }
 }
 
+/// `info` as Windows reads it (`UNWIND_INFO`).
+pub(super) fn frame_of(info: &cranelift_codegen::isa::unwind::winx64::UnwindInfo) -> Vec<u8> {
+    let mut buf = vec![0; info.emit_size()];
+    info.emit(&mut buf);
+    buf
+}
+
+/// [`frame_of`] a function that has nothing on the stack but where it returns to: version 1, and no more said.
+pub(super) const NO_FRAME: [u8; 4] = [1, 0, 0, 0];
+
 /// Emits COFF `.xdata` (`UNWIND_INFO`) and `.pdata` (`RUNTIME_FUNCTION`) sections for Windows x64
 /// AOT objects (spec 035 FR11), using `IMAGE_REL_AMD64_ADDR32NB` image-relative relocations.
 fn write_win_unwind(
     product: &mut cranelift_object::ObjectProduct,
-    funcs: &[(
-        FuncId,
-        usize,
-        cranelift_codegen::isa::unwind::winx64::UnwindInfo,
-    )],
+    funcs: &[(FuncId, usize, Vec<u8>)],
 ) -> Result<(), String> {
     use cranelift_object::object::write::Relocation;
     use cranelift_object::object::{RelocationFlags, SectionKind, pe};
@@ -1396,16 +1411,14 @@ fn write_win_unwind(
     let flags = RelocationFlags::Coff {
         typ: pe::IMAGE_REL_AMD64_ADDR32NB,
     };
-    for (func, code_len, info) in funcs {
+    for (func, code_len, frame) in funcs {
         if *code_len == 0 {
             continue;
         }
         let Some((func_sym, _)) = product.functions[*func] else {
             continue;
         };
-        let mut buf = vec![0u8; info.emit_size()];
-        info.emit(&mut buf);
-        let xdata_off = product.object.append_section_data(xdata, &buf, 4);
+        let xdata_off = product.object.append_section_data(xdata, frame, 4);
         let pdata_off = product.object.append_section_data(pdata, &[0u8; 12], 4);
         for (slot, symbol, addend) in [
             (0u64, func_sym, 0i64),
@@ -1736,6 +1749,9 @@ pub(super) fn define_with(
             asks: Default::default(),
             reads: Default::default(),
             right_to_look: Default::default(),
+            its_own: None,
+            tells_numbers: Default::default(),
+            asked: None,
             facts: Facts::default(),
             hb: 0,
             versioned: 0,
@@ -1743,6 +1759,7 @@ pub(super) fn define_with(
             virt: Default::default(),
             multi: FxMap::default(),
             jumps: Vec::new(),
+            given: None,
             incomplete: None,
             gvs: FxMap::default(),
             frefs: FxMap::default(),
@@ -1997,6 +2014,9 @@ fn init_fn(
             asks: Default::default(),
             reads: Default::default(),
             right_to_look: Default::default(),
+            its_own: None,
+            tells_numbers: Default::default(),
+            asked: None,
             facts: Facts::default(),
             hb: 0,
             versioned: 0,
@@ -2004,6 +2024,7 @@ fn init_fn(
             virt: Default::default(),
             multi: FxMap::default(),
             jumps: Vec::new(),
+            given: None,
             incomplete: None,
             gvs: FxMap::default(),
             frefs: FxMap::default(),
@@ -2138,6 +2159,9 @@ fn legacy_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             asks: Default::default(),
             reads: Default::default(),
             right_to_look: Default::default(),
+            its_own: None,
+            tells_numbers: Default::default(),
+            asked: None,
             facts: Facts::default(),
             hb: 0,
             versioned: 0,
@@ -2145,6 +2169,7 @@ fn legacy_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             virt: Default::default(),
             multi: FxMap::default(),
             jumps: Vec::new(),
+            given: None,
             incomplete: None,
             gvs: FxMap::default(),
             frefs: FxMap::default(),
@@ -2215,6 +2240,9 @@ fn define_literal_init(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             asks: Default::default(),
             reads: Default::default(),
             right_to_look: Default::default(),
+            its_own: None,
+            tells_numbers: Default::default(),
+            asked: None,
             facts: Facts::default(),
             hb: 0,
             versioned: 0,
@@ -2222,6 +2250,7 @@ fn define_literal_init(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             virt: Default::default(),
             multi: FxMap::default(),
             jumps: Vec::new(),
+            given: None,
             incomplete: None,
             gvs: FxMap::default(),
             frefs: FxMap::default(),
@@ -2266,18 +2295,16 @@ fn define_literal_init(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
     Ok(())
 }
 
-/// Compiles the modules `mods` of `env` into a shim's object files under `dir` (`<Module>.o`), on
-/// `jobs` threads. Returns the object files, in the order of `mods`, and the total statistics. (`of_leans`: the last of
+/// Compiles the modules `mods` of `env` into a shim's object files under `dir` (`<Module>.o`).
+/// Returns the object files, in the order of `mods`, and the total statistics. (`of_leans`: the last of
 /// `mods` has what a program lacks of Lean's own library, and nobody runs its initializer.)
 pub fn compile_modules(
     env: Arc<dyn JitEnv>,
     mods: &[Arc<ModuleInfo>],
     dir: &Path,
-    jobs: usize,
     of_leans: bool,
 ) -> Result<(Vec<PathBuf>, Stats), String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let next = std::sync::atomic::AtomicUsize::new(0);
     // spec 015 FR24: one summary for every function the modules compile together, so a constructor
     // passed to another module's function of the batch can stay on the stack too.
     let promises = Arc::new({
@@ -2294,45 +2321,34 @@ pub fn compile_modules(
         }
         Promises::of(&fns, &|f| env.signature(f).map(|d| own::sig(&d)))
     });
-    let results = slean_base::sync::Mutex::new(Vec::new());
-    slean_base::sync::scope(|s| {
-        for _ in 0..jobs.max(1) {
-            s.spawn(|| {
-                loop {
-                    let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    let Some(m) = mods.get(i) else { break };
-                    let out = dir.join(format!("{}.o", m.name));
-                    let r = slean_base::panic::catching(|| {
-                        let only_data = of_leans && i + 1 == mods.len();
-                        let (env, m) = (env.clone(), m.clone());
-                        let of_a_shim = For::AShim(promises.clone(), only_data);
-                        compile_module(env, m, Order::Files, &out, of_a_shim)
-                    })
-                    .unwrap_or_else(|p| {
-                        Err(p
-                            .downcast_ref::<String>()
-                            .cloned()
-                            .or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string()))
-                            .unwrap_or_else(|| "panic".into()))
-                    });
-                    results.lock().unwrap().push((i, out, r));
-                }
-            });
-        }
+    let results = slean_base::desks::each(mods.len(), |i| {
+        let out = dir.join(format!("{}.o", mods[i].name));
+        let r = slean_base::panic::catching(|| {
+            let only_data = of_leans && i + 1 == mods.len();
+            let (env, m) = (env.clone(), mods[i].clone());
+            let of_a_shim = For::AShim(promises.clone(), only_data);
+            compile_module(env, m, Order::Files, &out, of_a_shim)
+        })
+        .unwrap_or_else(|p| {
+            Err(p
+                .downcast_ref::<String>()
+                .cloned()
+                .or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string()))
+                .unwrap_or_else(|| "panic".into()))
+        });
+        (out, r)
     });
-    let mut results = results.into_inner().unwrap();
-    results.sort_by_key(|r| r.0);
     let mut total = Stats::default();
     let mut objs = Vec::new();
     let mut errors = Vec::new();
-    for (i, out, r) in results {
+    for (m, (out, r)) in mods.iter().zip(results) {
         match r {
             Ok(s) => {
                 total.functions += s.functions;
                 total.constants += s.constants;
                 objs.push(out);
             }
-            Err(e) => errors.push(format!("{}: {e}", mods[i].name)),
+            Err(e) => errors.push(format!("{}: {e}", m.name)),
         }
     }
     if !errors.is_empty() {

@@ -17,6 +17,7 @@ use crate::meta::tactic_util::{
     mk_fresh_expr_synthetic_opaque_mvar, set_tag, throw_error, throw_tactic_ex,
 };
 use crate::tactic::expr_util::{app_fn_args, mk_app_n};
+use crate::tactic::names::dotted;
 use crate::tactic::{calls, names};
 use lean_obj::{LeanStatic, Nat};
 use lean_types::List;
@@ -42,12 +43,6 @@ static NAME_SUBSINGLETON_ELIM: LeanStatic<Name> = LeanStatic::new();
 static NAME_SUBSINGLETON_ELIM_TACTIC: LeanStatic<Name> = LeanStatic::new();
 static MSG_FAILED_TO_ASSIGN: LeanStatic<MessageData> = LeanStatic::new();
 static MSG_NOT_INDUCTIVE: LeanStatic<MessageData> = LeanStatic::new();
-
-fn dotted(parts: &[&str]) -> Name {
-    parts.iter().fold(names::anonymous(), |n, s| {
-        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
-    })
-}
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {
@@ -789,21 +784,7 @@ pub mod exports {
         super::apply(m, &mvar_id, e, &cfg, term.get().cloned())
     }
 
-    pub fn apply_n(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        e: Expr,
-        n: Nat,
-        use_approx_def_eq: bool,
-    ) -> MetaResult<List<MVarId>> {
-        super::apply_n(m, &mvar_id, e, &n, use_approx_def_eq)
-    }
-
     pub fn split_and(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<List<MVarId>> {
-        split_and_core(m, mvar_id)
-    }
-
-    pub fn split_and_core(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<List<MVarId>> {
         super::split_and_core(m, &mvar_id)
     }
 

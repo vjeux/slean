@@ -1,0 +1,24 @@
+# Lean 4.33.1, 4.34.1
+a definition called Lean.reduceBool, by its value: not true, not true
+a definition called Lean.reduceBool, by the code: true, true
+a definition called Lean.reduceNat, by its value: not true, not true
+a definition called Lean.reduceNat, by the code: true, true
+a recursor on a value: true, true
+a recursor on a proof: true, true
+a recursor on a proof that is a constructor: true, true
+# Lean 4.35.0, 4.36.0
+a definition called Lean.reduceBool, by its value: true, true
+a definition called Lean.reduceBool, by the code: not true, not true
+a definition called Lean.reduceNat, by its value: true, true
+a definition called Lean.reduceNat, by the code: not true, not true
+a recursor on a value: true, true
+a recursor on a proof: true, true
+a recursor on a proof that is a constructor: true, true
+# Lean 4.37.0
+a definition called Lean.reduceBool, by its value: true, true
+a definition called Lean.reduceBool, by the code: not true, not true
+a definition called Lean.reduceNat, by its value: true, true
+a definition called Lean.reduceNat, by the code: not true, not true
+a recursor on a value: true, true
+a recursor on a proof: not true, not true
+a recursor on a proof that is a constructor: true, true

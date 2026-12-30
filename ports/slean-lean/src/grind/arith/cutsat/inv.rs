@@ -170,7 +170,8 @@ pub fn check_vars(g: &mut GoalM<'_>) -> Res<()> {
     let s = get(g)?;
     let vs = vars(&s);
     let entries: Vec<(lean_types::lean::expr::Expr, Nat)> =
-        var_map(&s).foldl(Vec::new(), |mut v, k, x| {
+        // order: whether each is right
+        var_map(&s).foldl_in_any_order(Vec::new(), |mut v, k, x| {
             v.push((k.expr().clone(), x.clone()));
             v
         });

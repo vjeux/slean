@@ -5,6 +5,7 @@
 //! diagnostics can be compared with a fresh server's.
 
 use crate::edit_replay::{fmt_ms, kinds_arg, session};
+use crate::mutant_fuzz::Names;
 use crate::util::{Args, repo_root};
 use serde_json::{Value, json};
 use slean_oracle::turns::{self, median};
@@ -35,7 +36,7 @@ pub const USAGE: &str =
       (spec 043 FR24): each message in its panel with all that it holds, the parts that are sent when somebody opens
       them too, so also what a click in it would write; the text's colours, folds and outline; on every line the code
       actions; at every identifier the edits of a rename. With --names (three seconds and more for each version) also
-      the goals there, the inlay hints, and where each name in a message or a goal leads. The server's
+      the goals and the widgets there, the inlay hints, and where each name in a message or a goal leads. The server's
       splices (spec 043 FR12) are counted from its log too. Each --arg goes to the server,
       each --env to its environment. The server's fast reports (spec 031 FR99) are counted from
       its log, and a full run that contradicted one fails the run.
@@ -440,7 +441,7 @@ impl Lsp {
 
     /// spec 043 FR24: what an editor shows of `uri` at `version`, whose text is `text`, beside what [`ASKED`] names: the
     /// messages in its panel with all that they hold, what it draws in the text, and what a code action or a rename would
-    /// write. With `names` also the goals and the inlay hints, and where each name in a message or a goal leads.
+    /// write. With `names` also the goals, the widgets and the inlay hints, and where each name in a message or a goal leads.
     fn shown(
         &mut self,
         (uri, version, text): (&str, u64, &str),
@@ -533,7 +534,21 @@ impl Lsp {
             let mut goals = Value::Array(goals);
             self.whole(&mut goals, &call, names, timeout)?;
             for ((l, c), g) in places.iter().zip(goals.as_array().into_iter().flatten()) {
-                out.push((format!("the goals at {}:{c}", l + 1), g.clone()));
+                let g = with_ids_by_first_use(g);
+                out.push((format!("the goals at {}:{c}", l + 1), g));
+            }
+            // (what a tactic of a program shows beside them)
+            let panel = |p: &(u64, u64)| {
+                let (method, mut asked) = call("Lean.Widget.getWidgets", position(p.0, p.1));
+                asked["position"] = position(p.0, p.1);
+                (method, asked)
+            };
+            let widgets = self.answers(places.iter().map(panel).collect(), timeout)?;
+            let mut widgets = Value::Array(widgets);
+            self.whole(&mut widgets, &call, names, timeout)?;
+            for ((l, c), w) in places.iter().zip(widgets.as_array().into_iter().flatten()) {
+                let w = with_ids_by_first_use(w);
+                out.push((format!("the widgets at {}:{c}", l + 1), w));
             }
             // (Lean's server answers the first such request after an edit with the hints from before it, and any other one
             // no sooner than three seconds after the edit)
@@ -931,6 +946,24 @@ fn in_any_toolchain(v: &mut Value, toolchain: &str) {
         }
         _ => {}
     }
+}
+
+/// A goal's answer with the numbers in the ids of the goal and of its variables by their first use there. A client only hands them back; and
+/// what's given back after an edit, by official Lean's server too, has those that it had, not a fresh server's.
+fn with_ids_by_first_use(v: &Value) -> Value {
+    fn walk(v: &Value, ids: bool, names: &mut Names) -> Value {
+        match v {
+            Value::Object(o) => {
+                let is_id = |k: &str| ["mvarId", "fvarIds"].contains(&k);
+                let field = |(k, v): (&String, &Value)| (k.clone(), walk(v, is_id(k), names));
+                Value::Object(o.iter().map(field).collect())
+            }
+            Value::Array(a) => a.iter().map(|v| walk(v, ids, names)).collect(),
+            Value::String(s) if ids => Value::String(names.renumber(s)),
+            _ => v.clone(),
+        }
+    }
+    walk(v, false, &mut Names::default())
 }
 
 /// Leaves out of code actions which version of the text they're for: a fresh server's is its first.
@@ -1798,6 +1831,20 @@ fn rapid_should_overlap(k: usize, total: usize) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 043 FR24: which numbers a goal's ids have is nothing that an editor shows, but which of them are the same is; and a number in its text is.
+    #[test]
+    fn a_goal_s_ids_count_by_their_first_use() {
+        let goal = |[goal, a, b]: [u32; 3], says: &str| {
+            let hyp =
+                |n: u32| json!({"fvarIds": [format!("_uniq.{n}")], "names": ["a"], "type": says});
+            let one = json!({"mvarId": format!("_uniq.{goal}.2"), "hyps": [hyp(a), hyp(b)]});
+            with_ids_by_first_use(&json!({"goals": [one]}))
+        };
+        assert_eq!(goal([7, 3, 4], "?m.5"), goal([90, 11, 12], "?m.5"));
+        assert_ne!(goal([7, 3, 4], "?m.5"), goal([7, 3, 3], "?m.5"));
+        assert_ne!(goal([7, 3, 4], "?m.5"), goal([7, 3, 4], "?m.6"));
+    }
 
     /// spec 031 FR98: `--maps` shows a process's anonymous memory by kind of mapping, the
     /// largest first, each group at least 1 MiB, adding up to no more than the process's

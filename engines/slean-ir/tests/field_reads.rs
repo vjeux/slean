@@ -4,6 +4,7 @@
 
 use slean_base::toolchain::Toolchain;
 use std::collections::HashMap;
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 
 use slean_ir::abi::{self, Boxed, Held, Obj};
@@ -432,6 +433,7 @@ const MAPS_ARRAY: u32 = 21;
 const TWO: u32 = 22;
 const SIX: u32 = 23;
 const NUMBER: u32 = 25;
+const PIECE: u32 = 26;
 
 const fn holds(field: u8, first: u8, last: u8, boxed: Boxed) -> Held {
     Held {
@@ -439,6 +441,7 @@ const fn holds(field: u8, first: u8, last: u8, boxed: Boxed) -> Held {
         first,
         last,
         boxed,
+        a_files: false,
     }
 }
 
@@ -446,6 +449,11 @@ static MAP: [Held; 2] = [
     holds(0, abi::LeanString, abi::LeanString, Boxed::None),
     holds(1, abi::LeanArray, abi::LeanArray, Boxed::None),
 ];
+/// (The text of a file whose commands' reads are noted.)
+static A_FILES: [Held; 1] = [Held {
+    a_files: true,
+    ..holds(0, abi::LeanString, abi::LeanString, Boxed::None)
+}];
 static CONSTRUCTORS: [Held; 2] = [
     holds(0, 0, abi::LeanMaxCtorTag, Boxed::None),
     holds(1, 0, abi::LeanMaxCtorTag, Boxed::Zero),
@@ -453,8 +461,8 @@ static CONSTRUCTORS: [Held; 2] = [
 
 static A_NUMBER: [Held; 1] = [holds(0, abi::LeanMPZ, abi::LeanMPZ, Boxed::Any)];
 
-/// Two structures of one shape, a pair, one of six fields, and one of three that has a number.
-fn pairs() -> [Watched; 5] {
+/// Two structures of one shape, a pair, one of six fields, one of three that has a number, and one of three that has a file's text.
+fn pairs() -> [Watched; 6] {
     let known = |field, objs, known_by, number| Watched {
         field,
         header: header(0, objs, 0),
@@ -469,6 +477,7 @@ fn pairs() -> [Watched; 5] {
         known(0, 2, &CONSTRUCTORS, TWO),
         known(0, 6, &CONSTRUCTORS, SIX),
         known(0, 3, &A_NUMBER, NUMBER),
+        known(1, 3, &A_FILES, PIECE),
     ]
 }
 
@@ -542,6 +551,23 @@ fn told_by_what_it_holds(env: &Arc<Decls>) {
             assert_eq!(told_with(first), expected.as_slice(), "{first:?}, {how}");
         }
     }
+    // A piece of a text: told of only where that text says that it's a file's, or where any may be one.
+    let [own, another] = [(); 2].map(|()| self::text());
+    // SAFETY: a live string, which nothing else holds.
+    unsafe { (*own).m_other |= abi::STRING_IS_A_FILES };
+    for any in [false, true] {
+        for (how, run) in ways(env, 1) {
+            for (whose, tells) in [(own, true), (another, any), (some, false), (none, false)] {
+                let o = of(0, &[whose, numbers[0], numbers[1]], 0);
+                assert_eq!(run(o), numbers[0]);
+                let expected = tells.then_some((o as usize, PIECE));
+                let told = told_with(numbers[0]);
+                assert_eq!(told, expected.as_slice(), "{whose:?}, {how}, {any}");
+            }
+        }
+        abi::ANY_MAY_BE_A_FILES.store(abi::STRING_IS_A_FILES, Ordering::Relaxed);
+    }
+    abi::ANY_MAY_BE_A_FILES.store(0, Ordering::Relaxed);
     // An object whose shape no code asks about in place: who's called asks.
     let rest = [numbers[0]; 4];
     for (how, run) in ways(env, 0) {

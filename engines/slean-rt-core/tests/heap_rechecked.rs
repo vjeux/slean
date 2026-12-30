@@ -1,5 +1,4 @@
-//! spec 044 FR54: `SLEAN_DEBUG=recheck` looks at what lies in the memory that a walk for cells passes over. A process of its own: the
-//! switch is read once.
+//! spec 003 FR33: `SLEAN_DEBUG=recheck` looks at what's about to be made read-only. A process of its own: the switch is read once.
 #![cfg(not(feature = "memcheck"))]
 
 use slean_rt_core::alloc::{close, lean_alloc_object, persistent};
@@ -21,9 +20,9 @@ fn closes(tag: u8) -> bool {
     std::thread::spawn(make).join().is_ok()
 }
 
-/// spec 044 FR54: a cell, a promise and an external object are refused there; what a pack's reader makes isn't.
+/// spec 003 FR33: a cell, a promise and an external object are refused there; what a pack's reader makes isn't.
 #[test]
-fn no_cell_lies_among_what_is_never_looked_at() {
+fn no_cell_is_made_read_only() {
     // SAFETY: before anything asks for the switch, in a process with one test.
     unsafe { std::env::set_var("SLEAN_DEBUG", "recheck") };
     assert!(closes(3));

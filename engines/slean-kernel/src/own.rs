@@ -456,7 +456,7 @@ mod tests {
     }
 
     fn read(text: &str) -> Export {
-        read_bytes(text.as_bytes(), 1).expect("an export")
+        read_bytes(text.as_bytes()).expect("an export")
     }
 
     /// spec 014 FR63: the table is what stock Lean's releases have, asked of the one that slean targets and of each that elan has here and that a
@@ -516,7 +516,7 @@ mod tests {
         let mut seen = 0;
         for (line, to) in changes.iter().step_by(EACH) {
             // (a line of another number, or a name that's there already: no export)
-            let Ok(export) = read_bytes(text.replacen(line, to, 1).as_bytes(), 1) else {
+            let Ok(export) = read_bytes(text.replacen(line, to, 1).as_bytes()) else {
                 continue;
             };
             if crate::build_env(&export.store, &export.decls).is_ok() {

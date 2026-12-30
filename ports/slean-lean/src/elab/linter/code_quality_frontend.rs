@@ -2,6 +2,7 @@
 //! Apache 2.0): the package code quality checks' lookup and driver (the tactic-meta track), as
 //! `env_linter_frontend` does for the environment linters.
 
+use crate::tactic::names::dotted;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::environment::LeanEnvironment;
@@ -22,12 +23,6 @@ lean_obj::global! {
 
 fn core_env(m: &mut CoreM<'_>) -> LeanEnvironment {
     crate::core::rt::core_m::CoreOps::env(m).clone()
-}
-
-fn dotted(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |n, s| Name::str(n, LString::new(s)))
 }
 
 /// `getPackageCheck declName` (v4.34.1): `evalConstCheck PackageCheck ``PackageCheck declName`.

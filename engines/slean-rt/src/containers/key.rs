@@ -101,7 +101,8 @@ impl KeyOps for Instances<'_> {
 
 /// `hash k` by a `Hashable α` instance.
 pub fn hash_by(hash: &Obj, k: &Obj) -> u64 {
-    let r = lean_obj::closure::Closure::cast_ref(hash).apply1(k.clone());
+    let hash = lean_obj::closure::Closure::cast_ref(hash).for_a_lookup();
+    let r = hash.apply1(k.clone());
     use lean_types::containers::BoxedApi;
     lean_types::containers::Boxed::<u64>::cast_ref(&r).get()
 }

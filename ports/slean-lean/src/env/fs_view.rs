@@ -1,34 +1,23 @@
-//! spec 044 FR22: what an import knows of the files it reads: the names in the directories of its
-//! modules (whether a module's loose parts or its own pack exist), the identities and headers of
-//! the module and package packs, the package packs of a search-path directory. An import asks the
-//! file system once and shares the answer with its other threads, and with the imports of other
-//! sessions that began before it was asked. Before this, every session of a lake worker read the
-//! headers, listings and metadata of its whole import closure again, on each thread its import
-//! ran on: about 16,000 `statx` and 7,700 `open`s for a Mathlib module (Dec 19), and with many
-//! sessions in one process the file system's locks turned them into its system time.
+//! spec 044 FR22: what an import knows of the files it reads: the names in the directories of its modules (whether a module's loose parts or its own pack exist), the
+//! identities and headers of the module and package packs, the package packs of a search-path directory. An import asks the file system once, and shares the answer with its other
+//! threads and with the imports of other sessions that began before it was asked (unless they have taken a file since that was seen later: [`is_too_early`]). (Each session of a lake
+//! worker once asked for all of it by itself: 16,000 `statx` and 7,700 `open`s for a module of Mathlib.)
 //!
-//! An import reads files that are complete when it starts (Lake builds a module after the modules
-//! it imports), so what it saw holds while it runs. The next import asks again, everything: each
-//! directory listed, each file's identity taken. (A directory's identity once answered for its
-//! listing and for its files' identities, for every later import of the process. A file rewritten in
-//! place changes no directory, and one renamed in within the tick of the clock the listing was made
-//! in leaves its time as it was: a process went on with the modules there before, Dec 21.) A pack is
-//! kept while its file is the same version ([`pack`]). Under a
-//! search-path directory, a directory its parent lacks is not asked of the file system at all: one
-//! listing of an installed package's `lib/lean`, holding only its package pack, answers for every
-//! module of it. A thread outside any import asks every time.
+//! An import reads files that are complete when it starts (Lake builds a module after the modules it imports), so what it saw holds while it runs. The next import asks again,
+//! everything: each directory listed, each file's identity taken. A pack is kept while its file is the same version ([`pack`]). Under a search-path directory, a directory its parent
+//! lacks is not asked of the file system at all: one listing of an installed package's `lib/lean`, holding only its package pack, answers for every module of it. A thread outside any
+//! import asks every time.
 //!
-//! What a file's import saw stays for the parts of its modules that are read later (code, proofs,
-//! the entries of an extension): they must be those of the files it read. It answers nothing else:
-//! a program running in the file, or in its import (`initialize`), that asks the search path for a
-//! module gets what is there then ([`now`]), as Lean's does, a module it has just built included.
+//! What a file's import saw stays for the parts of its modules that are read later (code, proofs, the entries of an extension): they must be those of the files it read. It answers
+//! nothing else: a program running in the file, or in its import (`initialize`), that asks the search path for a module gets what is there then ([`now`]), as Lean's does, a module it
+//! has just built included.
 
 use slean_base::file::FileId;
 use slean_base::hash::table::FxHashSet;
 use slean_base::names::Part;
 use slean_base::shares::Shares;
 use slean_base::sync::{Arc, Mutex, Weak};
-use slean_olean_abi::reader::IMPORT_CLOCK;
+use slean_olean_abi::reader::{IMPORT_CLOCK, is_too_early, saw_a_file, takes};
 use slean_pack::held::{Is, OnceAnImport, Unread, place};
 use slean_pack::raw::Pack;
 use std::borrow::Cow;
@@ -179,6 +168,11 @@ impl<V: Clone> Facts<V> {
         Facts(Shares::new())
     }
 
+    /// What `f` makes of what the map holds for `path` ([`Shares::look`]).
+    fn look<R>(&self, path: &Path, f: impl FnOnce(Option<&V>) -> R) -> R {
+        self.0.look(&key(path), f)
+    }
+
     /// What the map holds for `path`.
     pub(crate) fn get(&self, path: &Path) -> Option<V> {
         self.0.get(&key(path))
@@ -195,20 +189,30 @@ impl<V: Clone> Facts<V> {
 /// listed (no such directory, or one that may be entered and not read).
 struct Dir {
     checked_at: u64,
+    /// The number that it got when it was first found so, and since when it's been that all the time ([`saw_a_file`]).
+    number: u64,
     there: bool,
-    names: Option<FxHashSet<u128>>,
-    /// Whether it had been left alone for a while when it was listed, and was the same after. A listing can leave out a
+    names: Option<Arc<FxHashSet<u128>>>,
+    /// What it was, if it had been left alone for a while when it was listed, and was the same after: it has these names for as long as it's that. Else a listing can leave out a
     /// file that is always there, while others are written beside it or it is itself: on btrfs a file renamed over the one
     /// before gets another place in the directory, past which the listing may be (1 in 100, while a build went on).
-    quiet: bool,
+    quiet: Option<FileId>,
 }
 
 impl Dir {
     /// Whether the directory holds `path`, named `name` in it.
     fn holds(&self, name: &OsStr, path: &Path) -> bool {
         match &self.names {
-            Some(names) => names.contains(&name_key(name)) || !self.quiet && path.exists(),
+            Some(names) => names.contains(&name_key(name)) || self.quiet.is_none() && path.exists(),
             None => self.there && path.exists(),
+        }
+    }
+
+    /// Whether it says by itself that it lacks a name. (Else the file system was just asked for that.)
+    fn is_believed(&self) -> bool {
+        match self.names {
+            Some(_) => self.quiet.is_some(),
+            None => !self.there,
         }
     }
 }
@@ -217,14 +221,32 @@ static DIRS: Facts<Arc<Dir>> = Facts::new();
 
 /// The directory `d` as import `e` sees it: listed once an import.
 fn dir(d: &Path, e: u64) -> Arc<Dir> {
+    listed(d, e, false)
+}
+
+/// [`dir`], and `again` where that was before a file was seen that the import has taken ([`is_too_early`]). (One look at it says mostly that it's as it was.)
+fn listed(d: &Path, e: u64, again: bool) -> Arc<Dir> {
     let d = resolve_path(d);
     let d = d.as_ref();
-    if let Some(h) = DIRS.get(d)
-        && h.checked_at >= e
-    {
-        return h;
-    }
+    let last = DIRS.get(d);
     let mut checked_at = IMPORT_CLOCK.load(Ordering::Acquire);
+    let mut number = None;
+    if let Some(h) = last.as_ref().filter(|h| h.checked_at >= e) {
+        if !(again && is_too_early(h.checked_at, h.number)) {
+            return h.clone();
+        }
+        if h.quiet.is_some() && h.quiet == FileId::at(d, true) {
+            let names = h.names.clone();
+            let still = Dir {
+                checked_at,
+                names,
+                ..**h
+            };
+            let still = Arc::new(still);
+            DIRS.put(d, still.clone());
+            return still;
+        }
+    }
     let mut absent = false;
     // under a search-path directory, a directory its parent lacks is not there
     if let (Some(parent), Some(name)) = (d.parent(), d.file_name())
@@ -233,9 +255,11 @@ fn dir(d: &Path, e: u64) -> Arc<Dir> {
             .iter()
             .any(|r| !r.as_os_str().is_empty() && parent.starts_with(r))
     {
-        let p = dir(parent, e);
+        let p = listed(parent, e, again);
         if !p.holds(name, d) {
+            // (that's its parent's answer, or the file system was asked just now)
             checked_at = p.checked_at;
+            number = p.is_believed().then_some(p.number);
             absent = true;
         }
     }
@@ -253,15 +277,38 @@ fn dir(d: &Path, e: u64) -> Arc<Dir> {
             names.map(|e| name_key(&e.file_name())).collect()
         })
     };
-    let quiet = before.is_some_and(|id| id.settled(now)) && before == FileId::at(d, true);
+    let quiet = before.filter(|id| id.settled(now) && Some(*id) == FileId::at(d, true));
+    let there = names.is_some() || !absent && d.is_dir();
+    let names = names.map(Arc::new);
+    let same = last.filter(|h| h.quiet.is_some() && h.quiet == quiet);
     let seen = Arc::new(Dir {
         checked_at,
-        there: names.is_some() || !absent && d.is_dir(),
+        number: (number.or(same.map(|h| h.number))).unwrap_or_else(saw_a_file),
+        there,
         names,
         quiet,
     });
     DIRS.put(d, seen.clone());
     seen
+}
+
+/// `ask` of the directory `d`, which says whether something is there, for import `e`. That it isn't is an answer as a file's version is one ([`takes`]): the module may be somewhere else then. So
+/// it's asked again where that was before a file was seen that the import has taken. (What's there is asked itself by whoever reads it.)
+fn has(d: &Path, e: u64, ask: impl Fn(&Dir) -> bool) -> bool {
+    let mut its = dir(d, e);
+    let mut is_there = ask(&its);
+    if !is_there && its.is_believed() && is_too_early(its.checked_at, its.number) {
+        its = listed(d, e, true);
+        is_there = ask(&its);
+    }
+    if !is_there {
+        // (or the file system was asked just now)
+        takes(match its.is_believed() {
+            true => its.number,
+            false => saw_a_file(),
+        });
+    }
+    is_there
 }
 
 /// Whether `path` is a directory (following symbolic links): from [`DIRS`] within an import.
@@ -270,7 +317,7 @@ pub fn is_dir(path: &Path) -> bool {
     let Some(e) = epoch() else {
         return path.is_dir();
     };
-    dir(&path, e).there
+    has(&path, e, |d| d.there)
 }
 
 /// Whether the file system has `path` (following symbolic links): from its directory's names within an import.
@@ -280,7 +327,7 @@ pub fn exists(path: &Path) -> bool {
         return path.exists();
     };
     match (path.parent(), path.file_name()) {
-        (Some(d), Some(name)) => dir(d, e).holds(name, &path),
+        (Some(d), Some(name)) => has(d, e, |d| d.holds(name, &path)),
         _ => path.exists(),
     }
 }
@@ -292,14 +339,14 @@ pub fn file_id(path: &Path) -> Option<FileId> {
 }
 
 /// The files' identities for [`file_id`].
-static FILE_IDS: Facts<(u64, FileId)> = Facts::new();
+static FILE_IDS: Facts<(u64, u64, FileId)> = Facts::new();
 
 /// What `ask` says of the file at `path`, kept in `facts` with the import clock then: asked once an
 /// import. (Its directory's identity does not tell it for later ones: a file rewritten in place,
 /// by a copy over it, leaves its directory as it was, and a process kept its import of the file
 /// there before for as long as it lived.)
-fn known<T: Clone>(
-    facts: &Facts<(u64, T)>,
+fn known<T: Clone + PartialEq>(
+    facts: &Facts<(u64, u64, T)>,
     path: &Path,
     ask: impl Fn(&Path) -> Option<T>,
 ) -> Option<T> {
@@ -308,60 +355,75 @@ fn known<T: Clone>(
     let Some(e) = epoch() else {
         return ask(path);
     };
-    let (Some(d), Some(name)) = (path.parent(), path.file_name()) else {
-        return ask(path);
-    };
-    if !dir(d, e).holds(name, path) {
+    if !exists(path) {
         return None;
     }
     asked(facts, path, e, ask)
 }
 
-/// What `ask` says of `path`, kept in `facts` with the import clock then: asked once an import.
-fn asked<T: Clone>(
-    facts: &Facts<(u64, T)>,
+/// What `ask` says of `path`, kept in `facts` with the import clock then, and with the number that this answer got first ([`saw_a_file`]): asked once an import, and again where that was before a
+/// file was seen that the import has taken ([`is_too_early`]).
+fn asked<T: Clone + PartialEq>(
+    facts: &Facts<(u64, u64, T)>,
     path: &Path,
     e: u64,
     ask: impl Fn(&Path) -> Option<T>,
 ) -> Option<T> {
-    if let Some((at, v)) = facts.get(path)
-        && at >= e
+    let last = facts.get(path);
+    if let Some((at, number, v)) = &last
+        && *at >= e
+        && !is_too_early(*at, *number)
     {
-        return Some(v);
+        takes(*number);
+        return Some(v.clone());
     }
     let at = IMPORT_CLOCK.load(Ordering::Acquire);
     let v = ask(path)?;
-    facts.put(path, (at, v.clone()));
+    let same = last.filter(|(.., was)| *was == v);
+    let number = same.map_or_else(saw_a_file, |(_, number, _)| number);
+    takes(number);
+    facts.put(path, (at, number, v.clone()));
     Some(v)
 }
 
-/// The pack in the file at `path`, as the import that the calling thread works for sees it: asked for once an import, and for the
-/// imports after it the same one while the file is the same version and somebody has the pack: one look at the file says that where its identity
+/// The pack in the file at `path`, as the import that the calling thread works for sees it: asked for once an import, and by one more look at the file where the import has taken another one that was
+/// seen later ([`is_too_early`]). For the
+/// imports after it, it's the same one while the file is the same version and somebody has the pack: one look at the file says that where its identity
 /// tells of every change (`Pack::is_still_at`), else it's opened again (`slean_pack::install::open`). A process that runs sessions keeps a mapped one for good: the next sessions read the same files, and
 /// each unmapping interrupts every processor that runs another of the process's threads.
 pub fn pack(path: &Path) -> Result<Arc<Pack>, Arc<slean_pack::install::Error>> {
-    type Seen = (u64, Weak<Pack>, Option<Arc<Pack>>);
-    static PACKS: Facts<Seen> = Facts::new();
+    /// When it was last asked what the file holds, and the version's number ([`saw_a_file`]).
+    type Seen = (u64, u64);
+    static PACKS: Facts<(Seen, Weak<Pack>, Option<Arc<Pack>>)> = Facts::new();
     let path = resolve_path(path);
     let path = path.as_ref();
     let Some(e) = epoch() else {
         return slean_pack::install::open(path);
     };
-    let known = PACKS.get(path);
-    let known = known.and_then(|(at, pack, _)| Some((at, pack.upgrade()?)));
-    if let Some((at, pack)) = &known
-        && *at >= e
-    {
-        return Ok(pack.clone());
-    }
+    // (Only the pack that's given is counted: each import asks for each of its modules, and in a build many do so at once.)
+    let known = PACKS.look(path, |its| {
+        its.and_then(|(its, pack, _)| Some((*its, pack.upgrade()?)))
+    });
+    let known = match known {
+        Some(((asked, number), pack)) if asked >= e && !is_too_early(asked, number) => {
+            takes(number);
+            return Ok(pack);
+        }
+        known => known,
+    };
     let at = IMPORT_CLOCK.load(Ordering::Acquire);
-    let still = known.filter(|(_, pack)| pack.is_still_at(path));
+    let still = known.as_ref().filter(|(_, pack)| pack.is_still_at(path));
     let pack = match still {
-        Some((_, pack)) => pack,
+        Some((_, pack)) => pack.clone(),
         None => slean_pack::install::open(path)?,
     };
-    let kept = (lean_obj::session::enabled() && !pack.is_read()).then(|| pack.clone());
-    PACKS.put(path, (at, Arc::downgrade(&pack), kept));
+    let same = known.filter(|(_, had)| Arc::ptr_eq(had, &pack));
+    let number = same.map_or_else(saw_a_file, |((_, number), _)| number);
+    let seen = (at, number);
+    takes(number);
+    let kept = lean_obj::session::enabled() && !pack.is_read();
+    let kept = kept.then(|| pack.clone());
+    PACKS.put(path, (seen, Arc::downgrade(&pack), kept));
     Ok(pack)
 }
 
@@ -376,7 +438,7 @@ pub fn real(path: &Path) -> Option<PathBuf> {
 }
 
 /// The directories' real paths for [`real`].
-static REAL_PATHS: Facts<(u64, PathBuf)> = Facts::new();
+static REAL_PATHS: Facts<(u64, u64, PathBuf)> = Facts::new();
 
 /// The files as the import that the calling thread works for sees them, for whoever looks for a module
 /// (`slean_pack::held`).

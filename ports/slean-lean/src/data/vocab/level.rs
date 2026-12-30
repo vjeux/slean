@@ -283,12 +283,12 @@ pub fn ctor_to_nat(u: &Level) -> Nat {
     nat(level_ctor(u).into())
 }
 /// `Level.normLtAux l₁ k₁ l₂ k₂`.
-#[lean_obj::lean_export("Lean.Level.normLtAux", boxed)]
+#[lean_obj::lean_export("Lean.Level.normLtAux", boxed, answers)]
 pub fn norm_lt_aux(l1: &Level, k1: Nat, l2: &Level, k2: Nat) -> bool {
     level_norm_lt_aux(l1, l2, |n1, n2| k1.add(&nat(n1)) < k2.add(&nat(n2)))
 }
 /// `Level.normLt l₁ l₂`: the total order of normalization.
-#[lean_obj::lean_export("Lean.Level.normLt", boxed)]
+#[lean_obj::lean_export("Lean.Level.normLt", boxed, answers)]
 pub fn norm_lt(l1: &Level, l2: &Level) -> bool {
     level_norm_lt_aux(l1, l2, |n1, n2| n1 < n2)
 }

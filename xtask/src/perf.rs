@@ -1,7 +1,8 @@
 //! `cargo xtask perf`: instructions and wall time of slean against the reference Lean on the
 //! oracle's items, written to `perf/results/` and `perf/README.md` (see slean-oracle's `perf`).
 
-use crate::oracle::{build_slean, repo_root, work_dir};
+use crate::oracle::{build_slean, work_dir};
+use crate::util::repo_root;
 use clap::Parser;
 use slean_oracle::corpora::{self, Options};
 use slean_oracle::corpus::{Ctx, Item, Mode};

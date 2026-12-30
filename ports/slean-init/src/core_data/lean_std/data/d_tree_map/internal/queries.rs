@@ -58,6 +58,7 @@ fn step_parts(s: Obj) -> (u8, Obj) {
 /// `forInStep f init t`: the bindings of `t` in key order, `f k v d` on each until one is
 /// `done`, through the monad.
 fn for_in_step(inst: Obj, f: Obj, init: Obj, t: Obj) -> Obj {
+    slean_rt::containers::walked::looked_into(&t);
     let m = Monad::<Obj>::from_obj(inst.clone());
     let Some(c) = t.ctor() else {
         // `leaf`: `pure (.yield init)`.

@@ -224,6 +224,9 @@ impl ASimp {
         let mut infos: Vec<_> = jps.infos.iter().map(|(v, info)| (id(*v), info)).collect();
         // order: a map's keys
         infos.sort_by(|(x, _), (y, _)| fvar_cmp(x, y));
+        if infos.len() > 1 {
+            lean_obj::numbers::show(infos.iter().map(|(x, _)| x.obj()));
+        }
         let mut msg = crate::m!("candidates");
         for (x, info) in infos {
             let mut ctors = info.ctor_names.clone();

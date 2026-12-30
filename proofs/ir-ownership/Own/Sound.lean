@@ -592,7 +592,7 @@ theorem safe_code {P : Prog} (hW : WorldOk P) {N} (hcalls : ∀ k, k ≤ N → �
   | @jmp _ g H e j ys b r hb _ _ ih =>
     intro hle cert F top W α p hg h hq
     simp only [chkI, chkT] at hq
-    obtain ⟨q, L, α', h1, s1⟩ := jump_ok h hq hb
+    obtain ⟨q, F1, L, α', h1, a1, s1⟩ := jump_ok h hq hb
     have hc := hg.certified
     simp only [certified] at hc
     obtain ⟨_, _, hc⟩ := bind_ok hc
@@ -614,8 +614,8 @@ theorem safe_code {P : Prog} (hW : WorldOk P) {N} (hcalls : ∀ k, k ≤ N → �
           · exact ihl (by rw [List.forM_eq_forM]; exact h4) h2
       exact this cert hc h1
     rw [chkB_mk] at hb'
-    obtain ⟨h2, h3⟩ := ih (by omega) cert F top _ α' q hg s1 hb'
-    exact ⟨h2, fun H' v e => ⟨(h3 H' v e).1.step h (.refl ..), (h3 H' v e).2⟩⟩
+    obtain ⟨h2, h3⟩ := ih (by omega) cert F1 top _ α' q hg s1 hb'
+    exact ⟨h2, fun H' v e => ⟨(h3 H' v e).1.step h a1, (h3 H' v e).2⟩⟩
   | caseBad hx hc =>
     intro hle cert F top W α p hg h hq
     simp only [chkI, chkT] at hq

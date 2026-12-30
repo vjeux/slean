@@ -1062,15 +1062,18 @@ pub unsafe fn build_maps(
         }
         // `Raw`: size, buckets.
         let raw = |i: usize| {
-            let made_one = || lean_alloc_ctor(0, 2, 0).addr();
+            let made_one = || {
+                let r = lean_alloc_ctor(0, 2, 0);
+                (*r).m_rc = rc;
+                lean_ctor_set(r, 0, lean_usize_to_nat(made.sizes[i]));
+                lean_ctor_set(r, 1, maps[i].lists as Obj);
+                r.addr()
+            };
             let r = match persistent {
                 true => slean_rt::alloc::persistent(made_one),
                 false => made_one(),
-            } as Obj;
-            (*r).m_rc = rc;
-            lean_ctor_set(r, 0, lean_usize_to_nat(made.sizes[i]));
-            lean_ctor_set(r, 1, maps[i].lists as Obj);
-            r
+            };
+            r as Obj
         };
         let its = ConstMaps {
             private: raw(0),
@@ -1093,7 +1096,6 @@ pub unsafe fn build_maps(
         // spec 003 FR33: which constant a name has is what the kernel goes by.
         if let Some(pages) = memory.pages {
             pages.close();
-            slean_rt::alloc::close();
         }
         Ok(its)
     }

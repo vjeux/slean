@@ -9,11 +9,13 @@
 
 use crate::meta_match::match_::match_::commit_when_some;
 use crate::tactic::calls;
+use crate::tactic::elab::tactic::rcases::fvar_of;
 use crate::tactic::meta::tactic::split_if::{
     SplitKind, find_split, split_if_local_decl, split_if_target,
 };
 use crate::tactic::meta::tactic::util::throw_error;
 use crate::tactic::names;
+use crate::tactic::names::dotted;
 use lean_obj::{LArray, LeanStatic, Nat};
 use lean_types::List;
 
@@ -36,12 +38,6 @@ use lean_types::prelude::*;
 static TRACE_SPLIT_DEBUG: LeanStatic<Name> = LeanStatic::new();
 static TRACE_SPLIT_FAILURE: LeanStatic<Name> = LeanStatic::new();
 
-fn dotted(parts: &[&str]) -> Name {
-    parts.iter().fold(names::anonymous(), |n, s| {
-        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
-    })
-}
-
 /// The module's closed terms, built once at initialization.
 pub fn init() {
     TRACE_SPLIT_DEBUG.set(dotted(&["split", "debug"]));
@@ -50,13 +46,6 @@ pub fn init() {
 
 fn nat(n: &Nat) -> usize {
     calls::nat_to_usize(n)
-}
-
-fn fvar_of(e: &Expr) -> Option<FVarId> {
-    match e.view() {
-        ExprView::Fvar { fvar_id } => Some(fvar_id.clone()),
-        _ => None,
-    }
 }
 
 fn goal_msg(g: &MVarId) -> lean_types::lean::message::MessageData {
@@ -79,7 +68,7 @@ pub fn is_discr_gen_exception(ex: &Exception) -> bool {
 }
 
 /// `mkDiscrGenErrorMsg e`.
-fn mk_discr_gen_error_msg(e: &Expr) -> lean_types::lean::message::MessageData {
+pub(crate) fn mk_discr_gen_error_msg(e: &Expr) -> lean_types::lean::message::MessageData {
     m!(
         "`split` tactic failed to generalize discriminant(s) at",
         indent_expr(e),
@@ -675,11 +664,11 @@ pub fn apply_match_splitter(
             lean_types::init::meta_types::TransparencyMode::from_repr(0),
         )?;
         trace(m, TRACE_SPLIT_DEBUG.get(), || m!("after check splitter"))?;
-        let mvar_ids = crate::tactic::meta::tactic::apply::exports::apply_n(
+        let mvar_ids = crate::tactic::meta::tactic::apply::apply_n(
             m,
-            g.clone(),
+            &g,
             splitter,
-            Nat::from_u64(num_alts as u64),
+            &Nat::from_u64(num_alts as u64),
             true,
         )?;
         let mut out: Vec<MVarId> = Vec::new();
@@ -888,7 +877,7 @@ pub fn split_local_decl(
             let goal_ty = crate::tactic::meta::tactic::util::get_type(m, mvar_id)?;
             let depends = is_let
                 || calls::expr_depends_on(m, &goal_ty, fvar_id)?
-                || crate::meta::basic_misc::exports::fvar_id_has_forward_deps(m, fvar_id.clone())?;
+                || crate::meta::basic_misc::fvar_id_has_forward_deps(m, &fvar_id)?;
             if depends {
                 let decl_ty = decl.type_().clone();
                 let user_name = match decl.view() {
@@ -1113,12 +1102,9 @@ pub fn simp_match_core_pre(
         )));
     }
     let core = s.inner_mut().inner_mut().inner_mut();
-    let rfl =
-        crate::simp::simp_theorems::exports::is_rfl_theorem(core, match_eq_decl_name.clone())?;
-    let backward_rfl = crate::simp::simp_theorems::exports::is_backward_rfl_theorem(
-        core,
-        match_eq_decl_name.clone(),
-    )?;
+    let rfl = crate::simp::simp_theorems::is_rfl_theorem(core, &match_eq_decl_name)?;
+    let backward_rfl =
+        crate::simp::simp_theorems::is_backward_rfl_theorem(core, &match_eq_decl_name)?;
     let thm = SimpTheorem::mk(
         LArray::new(),
         LArray::new(),
@@ -1270,10 +1256,6 @@ pub mod exports {
         crate::tactic::init_ports();
         let es: Vec<FVarId> = discr_eqs.iter().cloned().collect();
         super::subst_discr_eqs(m, &mvar_id, fvar_subst, &es)
-    }
-
-    pub fn mk_discr_gen_error_msg(e: Expr) -> lean_types::lean::message::MessageData {
-        super::mk_discr_gen_error_msg(&e)
     }
 
     pub fn throw_discr_gen_error(m: &mut MetaM<'_>, e: Expr) -> MetaResult<lean_obj::Obj> {

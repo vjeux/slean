@@ -9,6 +9,7 @@
 
 use crate::core::rt::names::name as name_of;
 use crate::core::rt::names::name;
+pub(crate) use crate::elab_decl::util::num_args as args_len;
 use lean_obj::closure::Closure;
 use lean_obj::{Int, LArray, LString, Nat, Obj, Value};
 use lean_types::init::data::format::basic::{FlattenBehavior, Format, FormatView};
@@ -97,13 +98,6 @@ pub fn go_left(m: &mut FormatterM<'_>) {
     move_trav(m, crate::data::vocab::syntax::traverser_left);
 }
 
-pub fn args_len(stx: &Syntax) -> usize {
-    match stx.view() {
-        SyntaxView::Node { args, .. } => args.len(),
-        _ => 0,
-    }
-}
-
 fn kind(stx: &Syntax) -> Name {
     slean_init::core_data::init::prelude::syntax_get_kind(stx.clone())
 }
@@ -113,7 +107,6 @@ fn kind(stx: &Syntax) -> Name {
 static CHOICE_KIND: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| name(&["choice"]));
 static NULL_KIND: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| name(&["null"]));
 static IDENT_KIND: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| name(&["ident"]));
-#[allow(dead_code)]
 static FOO_CAT: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| name(&["foo"]));
 static RAW_STX_CAT: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| name(&["rawStx"]));
 static INTERPOLATED_STR_LIT_KIND: lean_obj::LeanLazy<Name> =

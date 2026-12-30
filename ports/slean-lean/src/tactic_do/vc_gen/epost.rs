@@ -60,7 +60,7 @@ pub fn peel_epost_tail_chain(curr: &Expr, idx: usize) -> (Expr, usize) {
 }
 
 fn dec_level(s: &mut SymM<'_>, u: Level) -> MetaResult<Level> {
-    crate::meta::dec_level::exports::dec_level(s.inner_mut(), u)
+    crate::meta::dec_level::dec_level(s.inner_mut(), &u)
 }
 
 /// `e.appArg!`.

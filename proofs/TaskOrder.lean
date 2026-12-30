@@ -14,8 +14,8 @@ all others that may run (`first_is_the_next`), the same that a look through all 
 |---|---|
 | `Session` with `lines` | `OfSession`: `σ` stands for all of it, `turnOf` for `OfSession::turn`, which reads it and the line |
 | `order` | `State::turns`, all priorities together: an entry has its line's session and which of its lines it is |
-| `change` | `State::change`: every line's entry is taken out, the session is changed, and every line's entry is put in |
-| `behind` | `State::queue` where the line is there: a task goes behind the others, and the session counts what's queued and how many of its workers were idle (FR110), which `turnOf` doesn't read; one more worker made is a `change`. And `session_ends`, which writes the session's next round, since when none computes and that it has no workers any more: it has no line then |
+| `change` | `State::change`: every line's entry is taken out, the session is changed, others are told how many of its tasks are at work (FR116: a word that nothing here reads), and every line's entry is put in |
+| `behind` | `State::queue` where the line is there: a task goes behind the others, and the session counts what's queued and how many of its workers were idle (FR110), which `turnOf` doesn't read, and tells others how many are at work (FR116); one more worker made is a `change`. And `session_ends`, which writes the session's next round, since when none computes and that it has no workers any more: it has no line then |
 | `forget` | `State::count`, `State::session_ends`: a session without lines is taken out of the table; none of its numbers is left. (`session_ends` finds none: the session had nothing queued or running, or `end_lines` ran right before, with the same lock held.) |
 | `Numbered` | the numbers of the tasks in all lines are different, and below `State::queued`, which `queue` counts up |
 
@@ -30,10 +30,10 @@ The functions that this is about, as they were when it was last read against the
 
 | here | in the code | as read |
 |---|---|---|
-| `change` | `engines/slean-rt-core/src/task.rs` `State::change` | `6a8f395e` |
+| `change` | `engines/slean-rt-core/src/task.rs` `State::change` | `c85e3698` |
 | `turnOf` | `engines/slean-rt-core/src/task.rs` `OfSession::turn` | `27c6b85a` |
 | `turnOf` | `engines/slean-rt-core/src/task.rs` `OfSession::has_worker_left` | `6d52ea0f` |
-| `behind`, `change` | `engines/slean-rt-core/src/task.rs` `State::queue` | `9239f532` |
+| `behind`, `change` | `engines/slean-rt-core/src/task.rs` `State::queue` | `6f89ed31` |
 | `change`, `forget` | `engines/slean-rt-core/src/task.rs` `State::count` | `7331b38f` |
 | `change` | `engines/slean-rt-core/src/task.rs` `State::take` | `78425928` |
 | `change` | `engines/slean-rt-core/src/task.rs` `State::end_lines` | `6baec7fe` |

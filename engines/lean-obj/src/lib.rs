@@ -59,7 +59,6 @@ pub mod cst;
 pub mod except;
 pub mod external;
 pub mod ffi;
-pub mod finish;
 pub mod graph;
 pub mod init_watch;
 /// What a port reads for the Lean code that calls it (`#[lean_export(.., reads = ..)]`).
@@ -72,6 +71,7 @@ pub mod lean_main;
 mod link_section;
 pub mod monad;
 pub mod num;
+pub mod numbers;
 pub mod obj;
 pub mod ptrmap;
 pub mod sarray;

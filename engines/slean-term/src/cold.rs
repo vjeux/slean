@@ -4,6 +4,88 @@
 //! by rank.
 
 use crate::node::Cold;
+use std::cell::Cell;
+use std::sync::Arc;
+
+/// The cold fields of some expressions, each with its expression's id, in id order.
+pub(crate) type ColdList = Arc<[(u32, Cold)]>;
+
+/// Where the entry of `id` is in `all`, which is in id order, or where it would be, as [`slice::binary_search`] says it:
+/// from where the last lookup ended, `at`, when it's there or just after (whoever fixes expressions up or builds them
+/// asks for them in id order).
+#[inline]
+pub(crate) fn find(all: &[(u32, Cold)], at: &Cell<usize>, id: u32) -> Result<usize, usize> {
+    let k = at.get();
+    let key = |k: usize| all.get(k).map(|&(i, _)| i);
+    let found = match key(k) {
+        Some(i) if i == id => Ok(k),
+        Some(i) if i < id => match key(k + 1) {
+            Some(j) if j == id => Ok(k + 1),
+            Some(j) if j > id => Err(k + 1),
+            None => Err(k + 1),
+            Some(_) => all.binary_search_by_key(&id, |&(i, _)| i),
+        },
+        _ => all.binary_search_by_key(&id, |&(i, _)| i),
+    };
+    let (Ok(k) | Err(k)) = found;
+    at.set(k);
+    found
+}
+
+/// The cold fields of a bulk load's expressions until the store is frozen: a list for each range of ids that was published
+/// ([`crate::BulkExprs::publish`]) and has any, in id order. Whoever builds a range takes its list along, so that
+/// nobody waits for him who publishes another one.
+#[derive(Default)]
+pub(crate) struct BulkColds(Vec<ColdList>);
+
+impl BulkColds {
+    /// Those of the next range.
+    pub(crate) fn push(&mut self, its: ColdList) {
+        let last = self.0.last().and_then(|l| l.last());
+        assert!(
+            its.first().is_none_or(|f| last.is_none_or(|l| l.0 < f.0)),
+            "ranges in id order"
+        );
+        if !its.is_empty() {
+            self.0.push(its);
+        }
+    }
+
+    /// Those of the ids `lo..hi`, and perhaps of some beside them.
+    pub(crate) fn of(&self, lo: u32, hi: u32) -> ColdList {
+        let from = self.before(lo);
+        let to = (self.0).partition_point(|l| l.first().is_some_and(|e| e.0 < hi));
+        match self.0.get(from..to) {
+            Some([one]) => one.clone(),
+            some => some
+                .unwrap_or_default()
+                .iter()
+                .flat_map(|l| &**l)
+                .copied()
+                .collect(),
+        }
+    }
+
+    pub(crate) fn get(&self, id: u32) -> Option<Cold> {
+        let its = self.0.get(self.before(id))?;
+        let at = its.binary_search_by_key(&id, |e| e.0).ok()?;
+        Some(its[at].1)
+    }
+
+    /// How many lists have only ids below `id`.
+    fn before(&self, id: u32) -> usize {
+        (self.0).partition_point(|l| l.last().is_some_and(|e| e.0 < id))
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// All of them, in id order.
+    pub(crate) fn iter(&self) -> impl Iterator<Item = (u32, Cold)> + '_ {
+        self.0.iter().flat_map(|l| l.iter().copied())
+    }
+}
 
 /// The cold fields of expressions `0..n`: bit `i % 64` of `bits[i / 64]` is set when expression
 /// `i` has an entry, `ranks[w]` counts the entries of the expressions before word `w`'s first,
@@ -92,6 +174,38 @@ impl ColdTable {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 014 DEC-5: the cold fields of a bulk load are found by id, and those of any range of ids are all in the list that whoever builds it gets, however
+    /// the ids were published.
+    #[test]
+    fn a_bulk_loads_cold_fields_are_found_by_range() {
+        let entry = |id: u32| (id, Cold { x: id * 3, y: 1 });
+        let ids: Vec<u32> = (0..300)
+            .filter(|i| i % 7 < 3 && !(100..160).contains(i))
+            .collect();
+        for step in [1, 10, 64, 300] {
+            let mut all = BulkColds::default();
+            for lo in (0..300).step_by(step as usize) {
+                let its = ids.iter().filter(|i| (lo..lo + step).contains(*i));
+                all.push(its.map(|&i| entry(i)).collect());
+            }
+            assert!(all.iter().eq(ids.iter().map(|&i| entry(i))));
+            for lo in (0..300).step_by(13) {
+                for hi in (lo..=300).step_by(17) {
+                    let (its, at) = (all.of(lo, hi), Cell::new(0));
+                    for id in lo..hi {
+                        let found = find(&its, &at, id).ok().map(|k| its[k]);
+                        assert_eq!(
+                            found,
+                            ids.contains(&id).then(|| entry(id)),
+                            "{id} of {lo}..{hi}, {step}"
+                        );
+                        assert_eq!(all.get(id).map(|c| (id, c)), found);
+                    }
+                }
+            }
+        }
+    }
 
     /// spec 014 DEC-20: an expression's cold fields are found by rank whatever the gaps between
     /// the expressions that have them, and an expression without an entry has none.

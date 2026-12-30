@@ -11,6 +11,7 @@
 
 pub use crate::core::rt::monad_env::{throw_error, throw_error_at};
 pub use crate::elab::info_tree::main::{with_info_context, with_macro_expansion_info};
+pub(crate) use crate::elab_decl::util::is_none as stx_is_none;
 use crate::meta::basic::MetaOps;
 use lean_types::init::prelude::Syntax;
 use lean_types::lean::core_m::{Context as CoreContext, ContextApi as CoreContextApi};
@@ -226,7 +227,6 @@ pub fn without_tactic_incrementality<R>(
 names! {
     MISSING_KIND = "missing";
     IDENT_KIND = "ident";
-    NULL_KIND = "null";
 }
 
 /// `stx.getKind`: a node's kind, or the pseudo-kinds `` `missing ``, the atom's text and `ident`
@@ -245,16 +245,6 @@ pub fn stx_kind(stx: &Syntax) -> lean_types::init::prelude::Name {
 /// `stx.isOfKind k`.
 pub fn stx_is_of_kind(stx: &Syntax, k: &lean_types::init::prelude::Name) -> bool {
     &stx_kind(stx) == k
-}
-
-/// `stx.isNone`: an empty null node, or `missing`.
-pub fn stx_is_none(stx: &Syntax) -> bool {
-    use lean_types::init::prelude::SyntaxView;
-    match stx.view() {
-        SyntaxView::Node { kind, args, .. } => kind == NULL_KIND.get() && args.is_empty(),
-        SyntaxView::Missing => true,
-        _ => false,
-    }
 }
 
 /// `withOptions f x` at `GrindTacticM` (`MonadWithOptions CoreM`, lifted; v4.35.0): the options,

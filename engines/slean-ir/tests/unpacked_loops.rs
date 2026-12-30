@@ -1,4 +1,4 @@
-//! spec 048 FR7: programs whose loops keep their state in variables, compiled from their IR, against the
+//! spec 048 FR7, FR22: programs whose loops keep their state in variables, or that take fields out of objects, compiled from their IR, against the
 //! same programs built from Lean's C: what they print, their exit code and the heartbeats they count.
 
 use slean_base::toolchain::Toolchain;
@@ -33,6 +33,8 @@ struct Built {
     dir: PathBuf,
     stock: PathBuf,
     slean: PathBuf,
+    /// What slean's compiler said of its functions.
+    log: String,
 }
 
 impl Drop for Built {
@@ -82,13 +84,27 @@ impl Built {
             .env(DIR, &dir)
             .env("SLEAN_LOG", "jit"));
         let slean = link("Main.o", "slean");
+        let built = Built {
+            dir,
+            stock,
+            slean,
+            log,
+        };
+        let loops = built.said("loop: ");
         for f in unpacked {
-            let start = format!("loop: {f}: ");
-            let found = log.lines().any(|l| l.starts_with(&start));
-            let loops: Vec<&str> = log.lines().filter(|l| l.starts_with("loop: ")).collect();
+            let start = format!("{f}: ");
+            let found = loops.iter().any(|l| l.starts_with(&start));
             assert!(found, "{f} is not unpacked: {loops:#?}");
         }
-        Built { dir, stock, slean }
+        built
+    }
+
+    /// The lines of the compiler's log that begin with `what`, without that.
+    fn said(&self, what: &str) -> Vec<&str> {
+        self.log
+            .lines()
+            .filter_map(|l| l.strip_prefix(what))
+            .collect()
     }
 
     /// Fails unless both programs do the same, given `args`; returns what they print. (A panic's backtrace has
@@ -394,4 +410,35 @@ def main (args : List String) : IO Unit := do
             "{on}: {with} for {without}"
         );
     }
+}
+
+/// spec 015 FR124, spec 048 FR22: the program of `tests/lean/adversarial/ir/fields_taken_out.lean` takes the fields out that its functions change and never read again, in
+/// those that are to do that and in no other, and prints what it prints where nothing is taken out, linked with stock Lean's runtime, too.
+#[test]
+fn fields_are_taken_out_where_nobody_reads_them_again() {
+    let file = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/lean/adversarial/ir/fields_taken_out.lean");
+    let src = std::fs::read_to_string(file).unwrap();
+    let built = Built::new("taken", &src, ("", ""), &[]);
+    let taken: Vec<(&str, usize)> = (built.said("take: ").iter())
+        .filter_map(|l| {
+            let (f, fields) = l.split_once(": ")?;
+            Some((f, fields.strip_suffix(" fields")?.parse().ok()?))
+        })
+        .collect();
+    let of = |f: &str| taken.iter().find(|t| t.0 == f).map_or(0, |t| t.1);
+    for (f, least) in [("once", 6), ("turns", 4), ("two", 6)] {
+        assert!(of(f) >= least, "{f}: {taken:?}");
+    }
+    for f in ["lent", "back", "rows"] {
+        assert_eq!(of(f), 0, "{f}: {taken:?}");
+    }
+    let refused = built
+        .log
+        .lines()
+        .find(|l| l.starts_with("take: ") && l.contains(" refused: "));
+    assert_eq!(refused, None);
+    let said = built.same(&[]);
+    assert!(said.contains("a task's: "), "{said}");
+    built.same(&["one"]);
 }

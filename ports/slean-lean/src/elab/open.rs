@@ -16,6 +16,7 @@ use crate::core::rt::log::LogM;
 use crate::core::rt::trace::TraceM;
 use crate::elab::info_tree::main::InfoTreeM;
 use crate::elab::port_util::text;
+use crate::elab_decl::dm::msg as compose;
 use lean_obj::{LArray, LString, Value};
 use lean_types::init::prelude::{Name, Syntax, SyntaxView};
 use lean_types::lean::data::open_decl::{OpenDecl, OpenDeclApi};
@@ -57,12 +58,6 @@ impl State {
             curr_namespace: m.get_curr_namespace(),
         }
     }
-}
-
-fn compose(parts: Vec<MessageData>) -> MessageData {
-    let mut it = parts.into_iter();
-    let first = it.next().unwrap_or_else(|| text(""));
-    it.fold(first, MessageData::compose)
 }
 
 fn is_nil<T: Value>(l: &List<T>) -> bool {
@@ -563,7 +558,8 @@ fn nested_exception_to_message_data<'a, M: OpenDeclM<'a>>(
             crate::env::raw_fields::wrote_its_line();
             let fm = m.log_file_map();
             let p = crate::data::data::position::to_position(fm, ex_pos);
-            compose(vec![text(&format!("{}:{} ", p.line(), p.column())), msg])
+            let [line, column] = [p.line(), p.column()].map(|n| text(&n.to_string()));
+            compose(vec![line, text(":"), column, text(" "), msg])
         }
     }
 }

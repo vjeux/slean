@@ -426,6 +426,8 @@ pub struct Port {
     /// What the function reads for the Lean code that calls it (`reads = place`, `crate::ExportArgs`), as the variant of
     /// `slean_rt_core::observe::Reads`.
     pub reads: Option<Ident>,
+    /// Whether what it says is for its caller to ask about (`answers`, `crate::ExportArgs`).
+    pub answers: bool,
     /// The function's last arguments, which the declaration doesn't have (`given(..)`).
     pub given: Vec<syn::Expr>,
 }
@@ -529,6 +531,7 @@ impl Parse for Port {
             red_arg,
             has_slot: true,
             reads: None,
+            answers: false,
             given: Vec::new(),
         })
     }
@@ -1029,12 +1032,14 @@ fn entry(port: &Port, symbol: &Ident, cps: &[(Ident, CTy)], body: Tokens) -> syn
 const CLOSURE_MAX_ARGS: usize = 16;
 
 /// A `___boxed` form: every argument an owned object (the world included), scalars unboxed, the
-/// direct form called, borrowed objects released, a scalar result boxed.
+/// direct form called, borrowed objects released, a scalar result boxed. Where that's a word, in which a hash may be, or something of an order (`answers`), it
+/// tells whose it is first (spec 043 FR38): whoever applies a closure doesn't know what comes.
 fn boxed(
     bsym: &Ident,
     sym: &Ident,
     params: &[(Ident, CTy, bool, bool)],
     ret: CTy,
+    answers: bool,
 ) -> syn::Result<Tokens> {
     // params: (name, C type, is the world, borrowed object)
     let decl: Vec<Tokens> = params
@@ -1067,6 +1072,20 @@ fn boxed(
             ))
         }
     };
+    let of: Vec<&Ident> = params
+        .iter()
+        .filter(|(_, c, void, _)| (answers || ret == CTy::U64) && !*void && *c == CTy::O)
+        .map(|(n, ..)| n)
+        .collect();
+    // SAFETY: (of what this makes) each is an argument, which the form owns until it gives it on.
+    let told = (!of.is_empty()).then(|| {
+        quote! {
+            ::lean_obj::numbers::show_to_whom(
+                #bsym as *const () as usize,
+                [#(unsafe { ::lean_obj::ffi::borrow::<::lean_obj::Obj>(&#of) }),*],
+            );
+        }
+    });
     // Past `LEAN_CLOSURE_MAX_ARGS` (16) parameters, the boxed form takes one array of the
     // arguments (EmitC's `lean_object** _args`), as closures over it are applied.
     if params.len() > CLOSURE_MAX_ARGS {
@@ -1089,6 +1108,7 @@ fn boxed(
                 // owned arguments, one per parameter in order; the direct form takes the unboxed
                 // values, and the borrowed objects are released after it.
                 #(#reads)*
+                #told
                 let r = unsafe { #sym(#(#args),*) };
                 #(#release)*
                 #boxed_ret
@@ -1100,6 +1120,7 @@ fn boxed(
         unsafe extern "C" fn #bsym(#(#decl),*) -> ::lean_obj::ffi::O {
             // SAFETY: the boxed calling convention: every argument an owned object; the direct
             // form takes the unboxed values, and the borrowed objects are released after it.
+            #told
             let r = unsafe { #sym(#(#args),*) };
             #(#release)*
             #boxed_ret
@@ -1318,7 +1339,7 @@ pub fn expand_port(port: &Port) -> syn::Result<(Tokens, Vec<Ident>, Option<Token
                 )
             })
             .collect();
-        out.extend(boxed(b, &port.symbol, &ps, port.ret.cty())?);
+        out.extend(boxed(b, &port.symbol, &ps, port.ret.cty(), port.answers)?);
         symbols.push(b.clone());
     }
     // The `_redArg` form: the kept arguments under their full-form names; the dropped ones
@@ -1376,7 +1397,7 @@ pub fn expand_port(port: &Port) -> syn::Result<(Tokens, Vec<Ident>, Option<Token
         out.extend(entry(port, &red.symbol, &cps, body)?);
         symbols.push(red.symbol.clone());
         if let Some(b) = &red.boxed {
-            out.extend(boxed(b, &red.symbol, &bps, port.ret.cty())?);
+            out.extend(boxed(b, &red.symbol, &bps, port.ret.cty(), port.answers)?);
             symbols.push(b.clone());
         }
     }
@@ -1453,7 +1474,7 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                 )
             })
             .collect();
-        boxed_forms.extend(boxed(&eb.bsym, &cname, &ps, eb.ret)?);
+        boxed_forms.extend(boxed(&eb.bsym, &cname, &ps, eb.ret, false)?);
         boxed_symbols.push(eb.bsym.clone());
     }
     // The initializer bodies, `init!`'s steps (spec 002 FR5): each eager constant is the
@@ -1692,7 +1713,7 @@ fn expand_native(n: &Native) -> syn::Result<Tokens> {
                     )
                 })
                 .collect();
-            boxed(b, sym, &ps, n.ret.cty())?
+            boxed(b, sym, &ps, n.ret.cty(), false)?
         }
         None => Tokens::new(),
     };

@@ -21,48 +21,8 @@ use lean_types::monad::{FormatterM, ParenthesizerM};
 use lean_types::prelude::*;
 
 use slean_lean::core::rt::names::name;
-use slean_lean::pp::direct::{fclo, fclo_static, frun, pclo, pclo_static, prun};
-
-/// The module's functions, laid out one line each by the generator.
-macro_rules! pp_fns {
-    ($($i:item)*) => {
-        $($i)*
-    };
-}
-
-/// The hoisted closures: `F`ormatters and `P`arenthesizers, each a function of the handle and the
-/// persistent static `PP_C*` built from it (`fclo_static`/`pclo_static`).
-macro_rules! pp_closures {
-    ($($k:ident $s:ident $f:ident |$m:ident| $body:block;)*) => {
-        $(pp_closures!(@one $k $s $f $m $body);)*
-    };
-    (@one F $s:ident $f:ident $m:ident $body:block) => {
-        fn $f($m: &mut FormatterM<'_>) -> Result<(), Exception> $body
-        static $s: lean_obj::LeanLazyWith<slean_lean::pp::direct::DirectFormatter, Obj> =
-            lean_obj::LeanLazyWith::new(fclo_static, $f);
-    };
-    (@one P $s:ident $f:ident $m:ident $body:block) => {
-        fn $f($m: &mut ParenthesizerM<'_>) -> Result<(), Exception> $body
-        static $s: lean_obj::LeanLazyWith<slean_lean::pp::direct::DirectParenthesizer, Obj> =
-            lean_obj::LeanLazyWith::new(pclo_static, $f);
-    };
-}
-
-/// The name literals, each a persistent static `PP_N*` built once by `name`.
-macro_rules! pp_names {
-    ($($s:ident = $v:expr;)*) => {
-        $(static $s: lean_obj::LeanLazyWith<&'static [&'static str], Name> =
-            lean_obj::LeanLazyWith::new(name, $v);)*
-    };
-}
-
-/// The string literals, each a persistent static `PP_S*` built once.
-macro_rules! pp_strs {
-    ($($s:ident = $v:expr;)*) => {
-        $(static $s: lean_obj::LeanLazyWith<&'static str, LString> =
-            lean_obj::LeanLazyWith::new(LString::new, $v);)*
-    };
-}
+use slean_lean::pp::direct::{fclo, frun, pclo, prun};
+use slean_lean::pp::generated::{pp_closures, pp_fns, pp_names, pp_strs};
 
 pp_fns! {
 /// `Lean.Parser.Term.termUnless.parenthesizer`
@@ -201,9 +161,6 @@ pub fn term_do_if_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 pub fn do_elem_parser_formatter(m: &mut FormatterM<'_>, rbp: Nat) -> Result<(),
         Exception> { crate::pp::entries::category_parser_formatter(m, PP_N4.get().clone()).map(drop) }
 
-/// `Lean.Parser.doElemParser.formatter` with compiled Lean's borrowed parameters (its port entry).
-pub fn do_elem_parser_formatter_entry(m: &mut FormatterM<'_>, rbp: &Nat) -> Result<(),
-        Exception> { do_elem_parser_formatter(m, rbp.clone()) }
 
 /// `Lean.Parser.Term.doMatchExprAlts.formatter`
 pub fn term_do_match_expr_alts_formatter(m: &mut FormatterM<'_>) -> Result<(),

@@ -382,10 +382,12 @@ fn on_wp_app_body(
                 })?;
                 let prf = on_wp_app(v, &mgoal_with_new_prog(goal, res.expr()), name)?;
                 let context = prog_context(meta(v), goal, mo, alpha)?;
-                let res = crate::simp::types::exports::mk_congr_arg(meta(v), context, res)?;
-                Ok(SpecAttempt::Returned(
-                    crate::simp::types::exports::result_mk_eq_mpr_e(meta(v), res, prf)?,
-                ))
+                let res = crate::simp::types::mk_congr_arg(meta(v), context, &res)?;
+                Ok(SpecAttempt::Returned(crate::simp::types::result_mk_eq_mpr(
+                    meta(v),
+                    &res,
+                    prf,
+                )?))
             },
         )?;
         let (prf, spec_holes) = match attempt {
@@ -495,8 +497,8 @@ pub fn on_split(
         basic::burn_one(v);
         let prf = on_wp_app(v, &mgoal_with_new_prog(goal, res.expr()), name)?;
         let context = prog_context(meta(v), goal, &mo, &alpha)?;
-        let res = crate::simp::types::exports::mk_congr_arg(meta(v), context, res)?;
-        return crate::simp::types::exports::result_mk_eq_mpr_e(meta(v), res, prf);
+        let res = crate::simp::types::mk_congr_arg(meta(v), context, &res)?;
+        return crate::simp::types::result_mk_eq_mpr(meta(v), &res, prf);
     }
     let rm = crate::meta::whnf::reduce_matcher_q(meta(v), &e)?;
     if let ReduceMatcherResultView::Reduced { val } = rm.view() {
@@ -614,8 +616,8 @@ fn split_alt(
         do_goal,
     )?;
     let context = prog_context(meta(v), &goal, mo, alpha)?;
-    let res = crate::simp::types::exports::mk_congr_arg(meta(v), context, res)?;
-    crate::simp::types::exports::result_mk_eq_mpr_e(meta(v), res, prf)
+    let res = crate::simp::types::mk_congr_arg(meta(v), context, &res)?;
+    crate::simp::types::result_mk_eq_mpr(meta(v), &res, prf)
 }
 
 /// `forallBoundedTelescope type n k` from `VCGenM`: the telescope's context and variables, `k`
@@ -1064,7 +1066,7 @@ fn jump_site_core(
         let jp_ty = meta(v).infer_type(info.join_prf().clone())?;
         Ok(m!("joinPrf: ", jp_ty))
     })?;
-    let mpr = crate::simp::types::exports::result_mk_eq_mpr_e(meta(v), rw_prf, prf)?;
+    let mpr = crate::simp::types::result_mk_eq_mpr(meta(v), &rw_prf, prf)?;
     let mut ja2 = join_args.clone();
     ja2.push(mpr);
     let jump_prf = mk_app_n(info.join_prf().clone(), &ja2);

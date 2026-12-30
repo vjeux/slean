@@ -7,7 +7,6 @@ use crate::data::util::path::part_beside;
 use crate::data::vocab::declaration::to_constant_val;
 use crate::data::vocab::message_format::{kernel_says, kernel_words};
 use crate::env::import_needs::{Asks, Takes};
-use crate::env::parallel_import::Tables;
 use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, Obj, Value};
@@ -342,6 +341,12 @@ pub(crate) fn import_of(env: &LeanEnvironment) -> Result<Arc<ImportRead>, IoErro
     read.map_err(|why| kernel_error(vec![why]))
 }
 
+/// Whether [`import_of`] goes by the same two objects for `a` and `b`: the map of the imported constants and the header.
+pub(crate) fn has_the_same_import(a: &LeanEnvironment, b: &LeanEnvironment) -> bool {
+    let header = |env| crate::env::environment::header_ref(env).as_obj();
+    check_goes_on(a, b).is_ok() && header(a).ptr_eq(header(b))
+}
+
 /// [`write_module`], of an environment with the constants of the import that `read` this ([`import_of`]).
 pub(crate) fn write_module_as(
     env: LeanEnvironment,
@@ -557,7 +562,9 @@ impl Saved {
         let taken = TakenIn::of_import(&kenv, &read);
         let header = crate::env::environment::header_ref(&env);
         let main = header.main_module().clone();
-        let axioms = crate::env::collect_axioms::entries(&env);
+        // (`check_saved` compares all constants with what the kernel took in, by which this goes)
+        let compared = crate::env::collect_axioms::Compared::Later;
+        let axioms = crate::env::collect_axioms::entries(&env, compared);
         let rests_on = AxiomsSaid::of(&axioms);
         let entries_of = |env| -> Result<_, IoError> {
             let entries = compute_ext_entries_with(env, Some(&axioms))?;
@@ -832,29 +839,67 @@ pub fn set_imported_entries(
     starting_at: Nat,
 ) -> Result<LArray<Obj>, IoError> {
     let start = starting_at.to_u64().map_or(usize::MAX, |s| s as usize);
-    set_imported_entries_in(states, &mods, start, &|_| false)
+    set_imported_entries_in(
+        states,
+        &mods,
+        start,
+        None,
+        &|_| false,
+        &mut Notes::default(),
+    )
 }
 
 /// [`set_imported_entries`] of an import that has none of the extensions that are `outside` it (spec 011 FR30:
-/// [`crate::env::environment::defined_outside`]): its modules' entries are never theirs, whatever their name.
+/// [`crate::env::environment::defined_outside`]): its modules' entries are never theirs, whatever their name. Where the import's first modules are
+/// a kept one's (`from`, spec 011 FR31), an extension has the arrays that the one of its name had there, and only the later modules are gone through. `notes` gets
+/// the names that the extensions had.
 fn set_imported_entries_in(
     states: LArray<Obj>,
     mods: &LArray<ModuleData>,
     start: usize,
+    from: Option<&ExtendBase>,
     outside: &dyn Fn(&Ext) -> bool,
+    notes: &mut Notes,
 ) -> Result<LArray<Obj>, IoError> {
     let mut states = states;
     let ext_descrs = persistent_env_extensions();
+    let ext_name_idx = ExtByName::new(&ext_descrs, start, outside);
+    let (n, nb) = (mods.len(), from.map_or(0, |f| f.modules));
+    // (a program can put one extension into the list twice: it gets the entries of both names then, as the modules have them, and nothing of the kept import)
+    let index = crate::env::environment::extension_index;
+    let mut times: slean_base::hash::table::FxHashMap<Option<usize>, usize> = Default::default();
     for d in ext_descrs.iter().skip(start) {
+        *times.entry(index(d)).or_default() += 1;
+    }
+    // by position among the extensions: whether the kept import had none of that name, so that its modules' entries are still to be looked for
+    let mut lacks = vec![false; ext_descrs.len()];
+    for (i, d) in ext_descrs.iter().enumerate().skip(start) {
         // `{ s with importedEntries := .replicate mods.size #[] }`
+        let is_its = ext_name_idx.get(d.name()) == Some(i);
+        if let Some(index) = index(d) {
+            notes.gets(index, is_its.then(|| d.name()));
+            if is_its {
+                crate::env::environment::has_the_entries_of(index, d.name());
+            }
+        }
+        let goes_on = is_its && times[&index(d)] == 1;
+        let first = from
+            .filter(|_| goes_on)
+            .and_then(|f| f.entries_of(d.name()));
+        lacks[i] = is_its && nb > 0 && first.is_none();
+        let entries = match first {
+            Some(first) if n == nb => first,
+            Some(first) => {
+                let more = std::iter::repeat_n(LArray::<Obj>::new(), n - nb);
+                LArray::from_vec(first.iter().cloned().chain(more).collect())
+            }
+            None => LArray::replicate(n, LArray::new()),
+        };
         states =
             crate::env::environment::modify_state_impl_port(d.to_env_extension(), states, |s| {
-                pees(s)
-                    .with_imported_entries(LArray::replicate(mods.len(), LArray::new()))
-                    .into_obj()
+                pees(s).with_imported_entries(entries).into_obj()
             });
     }
-    let ext_name_idx = ExtByName::new(&ext_descrs, start, outside);
     // `{ s with importedEntries := s.importedEntries.set! modIdx entries }`, in place (spec 016
     // FR49): a clone of the field made every `set!` copy the module-sized array, once per module
     // and extension with entries
@@ -876,17 +921,23 @@ fn set_imported_entries_in(
                 .into_obj()
         })
     };
+    if lacks.contains(&true) {
+        for (mod_idx, m) in mods.iter().take(nb).enumerate() {
+            for e in m.entries().iter() {
+                if let Some(entry_idx) = ext_name_idx.get(e.fst()).filter(|&i| lacks[i]) {
+                    states = place(states, entry_idx, mod_idx, e);
+                }
+            }
+        }
+    }
     let key = unplaced::key(mods);
-    // (an extension that the first pass knew got its entries there, and has lost them above: an initializer can move
-    // it past `start`)
-    let new = |known: usize| ext_descrs.iter().skip(start).all(|d| ext_index(d) >= known);
     if start > 0
-        && let Some(left) = unplaced::take(key, new)
+        && let Some(left) = unplaced::take(key, &ext_name_idx)
     {
         // A later pass over the same import's modules (extensions that `[init]` declarations
-        // registered): only the entries no earlier pass placed can belong to them.
-        // `SLEAN_DEBUG=import-rescan-check`: the full rescan too, compared structurally.
-        let check = slean_base::debug("import-rescan-check").then(|| states.clone());
+        // registered), whose names no earlier pass gave entries to: only those that none placed can belong to them.
+        // `SLEAN_DEBUG=recheck`: the full rescan too, compared structurally.
+        let check = slean_base::rechecking().then(|| states.clone());
         let mut still = Vec::new();
         for (mod_idx, e) in left {
             match ext_name_idx.get(e.fst()) {
@@ -903,16 +954,15 @@ fn set_imported_entries_in(
                     }
                 }
             }
-            if let Some(d) = crate::env::parallel_import::graph_diff(full.as_obj(), states.as_obj())
-            {
-                slean_base::eprintln!("slean: import-rescan-check: the states differ ({d})");
-            }
+            let mut walk = lean_obj::graph::Walk::new(usize::MAX).runs().thunks();
+            let differ = walk.differ(full.as_obj(), states.as_obj());
+            assert_eq!(differ, None, "slean recheck (spec 017 FR25)");
         }
         return Ok(states);
     }
     let record = start == 0 && unplaced::recording(key);
     let mut left = Vec::new();
-    for (mod_idx, m) in mods.iter().enumerate() {
+    for (mod_idx, m) in mods.iter().enumerate().skip(nb) {
         for e in m.entries().iter() {
             match ext_name_idx.get(e.fst()) {
                 Some(entry_idx) => states = place(states, entry_idx, mod_idx, e),
@@ -922,92 +972,7 @@ fn set_imported_entries_in(
         }
     }
     if record {
-        unplaced::put(key, left);
-    }
-    Ok(states)
-}
-
-/// spec 011 FR31: [`set_imported_entries`] of an extended import (`from`): each persistent
-/// extension's imported entries are the base's arrays (its modules', shared), then the later
-/// modules'; an extension registered since the base was imported gets every module's. The entries
-/// of the later modules no extension takes are kept for the passes after `[init]` declarations
-/// register extensions, as the cold import keeps them.
-fn set_imported_entries_from(
-    states: LArray<Obj>,
-    mods: &LArray<ModuleData>,
-    from: &ExtendBase,
-    outside: &dyn Fn(&Ext) -> bool,
-) -> Result<LArray<Obj>, IoError> {
-    use lean_types::lean::environment::EnvExtensionApi as _;
-    let mut states = states;
-    let ext_descrs = persistent_env_extensions();
-    let (n, nb) = (mods.len(), from.modules);
-    // by position among the extensions: whether every module's entries go to it (registered since)
-    let mut every = vec![false; ext_descrs.len()];
-    for (i, d) in ext_descrs.iter().enumerate() {
-        let ext = d.to_env_extension();
-        let base = ext
-            .idx()
-            .to_small()
-            .and_then(|idx| from.exts.get(idx).cloned())
-            .map(|s| pees(s).imported_entries().clone())
-            .filter(|ie| ie.len() == nb);
-        let entries = match base {
-            Some(ie) => {
-                let empty = LArray::<Obj>::new();
-                LArray::from_vec(
-                    ie.iter()
-                        .cloned()
-                        .chain(std::iter::repeat_n(empty, n - nb))
-                        .collect(),
-                )
-            }
-            None => {
-                every[i] = true;
-                LArray::replicate(n, LArray::new())
-            }
-        };
-        states = crate::env::environment::modify_state_impl_port(ext, states, |s| {
-            pees(s).with_imported_entries(entries).into_obj()
-        });
-    }
-    let ext_name_idx = ExtByName::new(&ext_descrs, 0, outside);
-    let place = |states: LArray<Obj>, entry_idx: usize, mod_idx: usize, e: &ImportedEntries| {
-        let d = ext_descrs
-            .get(entry_idx)
-            .expect("an index of the extensions");
-        let entries = e.snd().clone();
-        if crate::env::pack_read::entries_len(&entries) == 0 {
-            return states;
-        }
-        crate::env::environment::modify_state_impl_port(d.to_env_extension(), states, |s| {
-            pees(s)
-                .update_imported_entries(|ie| array_set_bang(ie, mod_idx, entries))
-                .into_obj()
-        })
-    };
-    let key = unplaced::key(mods);
-    let record = unplaced::recording(key);
-    let any_every = every.iter().any(|&b| b);
-    let mut left = Vec::new();
-    for (mod_idx, m) in mods.iter().enumerate() {
-        let later = mod_idx >= nb;
-        if !later && !any_every {
-            continue;
-        }
-        for e in m.entries().iter() {
-            match ext_name_idx.get(e.fst()) {
-                Some(entry_idx) if later || every[entry_idx] => {
-                    states = place(states, entry_idx, mod_idx, e)
-                }
-                Some(_) => {}
-                None if record && later => left.push((mod_idx, e.clone())),
-                None => {}
-            }
-        }
-    }
-    if record {
-        unplaced::put(key, left);
+        unplaced::begins(key, &ext_name_idx, left);
     }
     Ok(states)
 }
@@ -1037,6 +1002,11 @@ impl ExtByName {
         ExtByName(m)
     }
 
+    /// The hashes of these names.
+    fn hashes(&self) -> impl Iterator<Item = u64> {
+        self.0.keys().copied()
+    }
+
     fn get(&self, n: &Name) -> Option<usize> {
         use slean_rt::containers::Key as _;
         self.0
@@ -1048,28 +1018,29 @@ impl ExtByName {
     }
 }
 
-/// The index of the environment extension that `ext` keeps its state in.
-fn ext_index(ext: &Ext) -> usize {
-    use lean_types::lean::environment::EnvExtensionApi as _;
-    ext.to_env_extension()
-        .idx()
-        .to_small()
-        .unwrap_or(usize::MAX)
-}
-
 /// The entries the first [`set_imported_entries`] pass of an import could not place (their
 /// extensions are registered later, by imported `[init]` declarations), kept for the import's
 /// later passes: each of those rescanned every entry of every module (200 K hash lookups on
 /// `import Mathlib`) to find the few that belong to the new extensions. Kept on the importing
 /// thread while [`finalize_import`] runs, for its module array only (by address and length; the
-/// array lives through the call), with how many environment extensions there were when it began.
+/// array lives through the call).
+///
+/// A later pass has to look at every module again where one of its names was in an earlier one, which took the entries of that name away from here: an initializer can move an
+/// extension to the end of the list, or give a new one the name of another.
 mod unplaced {
     use super::*;
+    use slean_base::hash::table::FxHashSet;
     use std::cell::RefCell;
 
     pub(super) type Key = (usize, usize);
     type Left = Vec<(usize, ImportedEntries)>;
-    type Import = (Key, usize, Option<Left>);
+
+    pub(super) struct Import {
+        key: Key,
+        /// The names that the passes gave entries to, by their hashes: what's left has none of these.
+        names: FxHashSet<u64>,
+        left: Option<Left>,
+    }
 
     thread_local! {
         static UNPLACED: RefCell<Option<Import>> = const { RefCell::new(None) };
@@ -1081,33 +1052,49 @@ mod unplaced {
 
     /// Records the first pass over `mods` until the guard is dropped.
     pub(super) fn record(mods: &LArray<ModuleData>) -> Guard {
-        let known = crate::env::environment::env_extension_count();
-        slean_base::scoped::replace(&UNPLACED, Some((key(mods), known, None)))
+        let import = Import {
+            key: key(mods),
+            names: FxHashSet::default(),
+            left: None,
+        };
+        slean_base::scoped::replace(&UNPLACED, Some(import))
     }
 
     pub(super) type Guard = slean_base::scoped::Replaced<Option<Import>>;
 
     pub(super) fn recording(k: Key) -> bool {
-        UNPLACED.with_borrow(|u| u.as_ref().is_some_and(|(key, ..)| *key == k))
+        UNPLACED.with_borrow(|u| u.as_ref().is_some_and(|u| u.key == k))
     }
 
-    /// The entries left, if `new` says of the first pass's extensions, those with an index below the one it's given,
-    /// that none is asked for.
-    pub(super) fn take(k: Key, new: impl Fn(usize) -> bool) -> Option<Left> {
-        UNPLACED.with_borrow_mut(|u| match u {
-            Some((key, known, left)) if *key == k && new(*known) => left.take(),
-            _ => None,
+    /// `f` of the import that's recorded, if it's the one of `k`.
+    fn with<R>(k: Key, f: impl FnOnce(&mut Import) -> Option<R>) -> Option<R> {
+        UNPLACED.with_borrow_mut(|u| f(u.as_mut().filter(|u| u.key == k)?))
+    }
+
+    /// The first pass gave the names of `exts` their entries, and has these `left`.
+    pub(super) fn begins(k: Key, exts: &ExtByName, left: Left) {
+        with(k, |u| {
+            u.names.extend(exts.hashes());
+            u.left = Some(left);
+            Some(())
+        });
+    }
+
+    /// The entries left, for a pass that gives the names of `exts` theirs, unless an earlier one gave some to one of these.
+    pub(super) fn take(k: Key, exts: &ExtByName) -> Option<Left> {
+        with(k, |u| {
+            let is_new = !exts.hashes().any(|name| u.names.contains(&name));
+            u.names.extend(exts.hashes());
+            is_new.then(|| u.left.take()).flatten()
         })
     }
 
+    /// These are left still.
     pub(super) fn put(k: Key, left: Left) {
-        UNPLACED.with_borrow_mut(|u| {
-            if let Some((key, _, slot)) = u
-                && *key == k
-            {
-                *slot = Some(left);
-            }
-        })
+        with(k, |u| {
+            u.left = Some(left);
+            Some(())
+        });
     }
 }
 /// `setImportedEntries states mods` for the modules' IR data: every extension gets one entry array per
@@ -1461,7 +1448,10 @@ pub fn mark_all_exported(s: ImportState) -> ImportState {
 use lean_types::init::system::st::Ref;
 
 use crate::env::import_walk::{self, Left, Whole};
+use crate::env::made_of::MadeOf;
 use crate::env::pack_read::Parts;
+use crate::env::parallel_import::GoesBy;
+use crate::env::session_base::{Kept, Made, Notes};
 
 /// `ImportArtifacts.olean?` and the like: `toArrays[i]?.bind (·[j]?)` (the structure is its one
 /// field at runtime).
@@ -1638,17 +1628,16 @@ impl Walked {
         let _ = lean_types::externs::init::system::io::forget(self.read);
     }
 
-    /// Its environment ([`finalize_import_begun`]).
+    /// Its environment ([`finalize_import_as`]); `notes` as in [`finalize_loop`].
     pub(crate) fn finalize(
         &self,
         opts: lean_types::lean::data::options::Options,
         trust_level: u32,
         leak_env: bool,
         load_exts: bool,
-        began: Option<&LArray<Ext>>,
-        tables: &mut Tables,
+        notes: &mut Notes,
     ) -> Result<LeanEnvironment, IoError> {
-        finalize_import_begun(
+        finalize_import_as(
             &self.read,
             &self.parts,
             self.imports.clone(),
@@ -1658,9 +1647,8 @@ impl Walked {
             load_exts,
             self.level,
             self.level != OLeanLevel::Private,
-            began,
             Some(&self.by_kernel),
-            tables,
+            notes,
         )
     }
 }
@@ -1685,6 +1673,8 @@ pub fn import_modules_core(
     st: &Ref<Obj, ImportState>,
 ) -> Result<Obj, IoError> {
     slean_rt::observe::outside();
+    // (an import of its own: spec 044 FR22)
+    crate::env::fs_view::begin_import();
     let st = LeanRef::<ImportState>::new(st.as_obj().clone()).expect("ImportStateM's state");
     let walk = |from: &ImportState| {
         modules_of(imports, global_level, &arts, is_exported, load_ir_sig, from)
@@ -1852,7 +1842,7 @@ pub fn finalize_import(
     load_ir_sig: bool,
 ) -> Result<LeanEnvironment, IoError> {
     let parts = import_parts(modules_in(s), is_module, load_ir_sig)?;
-    finalize_import_begun(
+    finalize_import_as(
         s,
         &parts,
         imports,
@@ -1863,16 +1853,13 @@ pub fn finalize_import(
         level,
         is_module,
         None,
-        None,
-        &mut Tables::default(),
+        &mut Notes::default(),
     )
 }
 
-/// [`finalize_import`] of an import some of whose modules' initializers may have run in it already, for a base that
-/// was declined then: `began` is the list of persistent extensions as it was before them (else as it is). `tables` gets what
-/// its extensions begin with.
+/// [`finalize_import`]; `by_kernel` is what the kernel keeps of it, and `notes` as in [`finalize_loop`].
 #[allow(clippy::too_many_arguments)]
-fn finalize_import_begun(
+fn finalize_import_as(
     s: &ImportState,
     parts: &ImportParts,
     imports: LArray<Import>,
@@ -1882,9 +1869,8 @@ fn finalize_import_begun(
     load_exts: bool,
     level: OLeanLevel,
     is_module: bool,
-    began: Option<&LArray<Ext>>,
     by_kernel: Option<&Arc<ImportRead>>,
-    tables: &mut Tables,
+    notes: &mut Notes,
 ) -> Result<LeanEnvironment, IoError> {
     // spec 031 FR85: imported modules need every module's extensions and attribute
     // implementations registered (`lake` defers the frontend's until an import; an empty
@@ -1895,7 +1881,6 @@ fn finalize_import_begun(
     // kept every session's imported environment, 26 MiB a session, and its maps, 8.7 MiB)
     let leak_env = leak_env && !lean_obj::session::bound();
 
-    let began = began.cloned().unwrap_or_else(persistent_env_extensions);
     let maps = cold_const_maps(s, parts, leak_env)?;
     assemble_import(
         parts,
@@ -1907,10 +1892,9 @@ fn finalize_import_begun(
         load_exts,
         level,
         is_module,
-        &began,
         None,
         by_kernel,
-        tables,
+        notes,
     )
 }
 
@@ -1955,18 +1939,18 @@ pub(crate) struct ExtendPlan<'a> {
 /// the first of the import's, in its order and imported as it imports them, it holds local constants, the kernel doesn't know it
 /// for an import's (spec 014 FR105), or
 /// another module's constant is in it already (the cold path then decides between the two
-/// definitions, or reports the conflict). `tables` is what its extensions began with. A base declined so has run nothing in the
+/// definitions, or reports the conflict). A base declined so has run nothing in the
 /// process: its
 /// initializers would have registered their persistent extensions before the import's own, in the
 /// base's order, which a module's `.olean` writes its extensions' entries in (the oracle, 23
 /// Mathlib modules, when a base was declined and the import fell back to a cold one).
 pub(crate) fn plan_extend<'a>(
-    base: &LeanEnvironment,
-    tables: Tables,
+    kept: Arc<Kept>,
     walked: &'a Walked,
     leak_env: bool,
 ) -> Result<Option<ExtendPlan<'a>>, IoError> {
     slean_leanobj::port::frontend_needed();
+    let base = kept.env();
     if import_of(base).is_err() {
         return Ok(declined(format_args!("a base that is no import's")));
     }
@@ -1981,15 +1965,7 @@ pub(crate) fn plan_extend<'a>(
         },
         None => return Ok(None),
     };
-    use lean_types::lean::environment::{
-        EnvironmentHeaderApi as _, KernelEnvironmentApi as _, LeanEnvironmentApi as _,
-        VisibilityMapApi as _,
-    };
-    let from = ExtendBase {
-        exts: base.base().private().extensions().clone(),
-        modules: crate::env::environment::header(base).modules().len(),
-        tables,
-    };
+    let from = ExtendBase::of(kept);
     let imports = walked.imports.clone();
     Ok(Some(ExtendPlan {
         parts,
@@ -2001,17 +1977,14 @@ pub(crate) fn plan_extend<'a>(
     }))
 }
 
-/// spec 011 FR31: the extension [`plan_extend`] decided, once the base's modules' initializers have
-/// run (or their state was restored): the other modules' run in the extensions' finalization. `began` is the list of
-/// persistent extensions as it was before the first of them.
+/// spec 011 FR31: the extension that [`plan_extend`] decided. Its extensions' states are made as a new import makes them.
 pub(crate) fn extend_planned(
     plan: ExtendPlan<'_>,
     opts: lean_types::lean::data::options::Options,
     trust_level: u32,
     leak_env: bool,
     load_exts: bool,
-    began: &LArray<Ext>,
-    tables: &mut Tables,
+    notes: &mut Notes,
 ) -> Result<LeanEnvironment, IoError> {
     assemble_import(
         plan.parts,
@@ -2023,10 +1996,9 @@ pub(crate) fn extend_planned(
         load_exts,
         plan.level,
         plan.level != OLeanLevel::Private,
-        began,
         Some(&plan.from),
         Some(&plan.by_kernel),
-        tables,
+        notes,
     )
 }
 
@@ -2040,47 +2012,169 @@ fn declined<T>(why: std::fmt::Arguments<'_>) -> Option<T> {
     None
 }
 
-/// spec 011 FR31: what an extended import's extensions continue from: the base's extension states,
-/// and its number of modules (the first modules of the import).
+/// spec 011 FR31, spec 044 FR18: what an import goes by whose first modules (or all of them) are a kept one's: its extensions, and its number of modules.
+///
+/// Handed on are the modules' entries, and to an import of the same modules the states that it would make alike ([`handed_on`]). Every other function that an import calls runs
+/// again, where Lean's import calls it and with the environment as it is there.
 pub(crate) struct ExtendBase {
     exts: LArray<Obj>,
     modules: usize,
-    /// What the tables held that some of its extensions began with.
-    tables: Tables,
+    kept: Arc<Kept>,
 }
 
-/// spec 011 FR31: the state of the persistent extension `descr` (its index `idx`, its imported
-/// entries `s`) continued from the base's, for an extension whose import is a fold over its
-/// entries (`scoped_env_extension::add_imported_continued`) and would begin with what the base's did; `None` for the
-/// others: a module's initializer may have written into the table, the new modules' too.
-fn continued_state(
+impl ExtendBase {
+    fn of(kept: Arc<Kept>) -> ExtendBase {
+        use lean_types::lean::environment::{
+            EnvironmentHeaderApi as _, KernelEnvironmentApi as _, LeanEnvironmentApi as _,
+            VisibilityMapApi as _,
+        };
+        ExtendBase {
+            exts: kept.env().base().private().extensions().clone(),
+            modules: crate::env::environment::header(kept.env()).modules().len(),
+            kept,
+        }
+    }
+
+    /// How its state of the extension `d` was made, where an import of `modules` modules, whose `notes` are these, can have it ([`handed_on`]).
+    fn has_state_of(&self, d: &Ext, modules: usize, notes: &mut Notes) -> Option<&Arc<Made>> {
+        let index = crate::env::environment::extension_index(d)?;
+        let can = modules == self.modules
+            && crate::env::parallel_import::goes_by(d).is_some()
+            && self.kept.is_alike(notes);
+        can.then(|| self.kept.has_state_of(index))?
+    }
+
+    /// Its modules' entries of the extension with this name; `None` where it had no such one.
+    fn entries_of(&self, name: &Name) -> Option<LArray<LArray<Obj>>> {
+        let entries = self.entries_in(&self.exts, name)?;
+        (entries.len() == self.modules).then_some(entries)
+    }
+
+    /// The entries of the extension with this name in `states`, one of the arrays that it has of them.
+    fn entries_in(&self, states: &LArray<Obj>, name: &Name) -> Option<LArray<LArray<Obj>>> {
+        let state = pees(states.get(self.kept.index_of(name)?)?.clone());
+        Some(state.imported_entries().clone())
+    }
+}
+
+/// spec 044 FR18: the state of the persistent extension `descr` (its index `idx`, its imported entries `s`) and how it was made, if the kept import `from` has it, this import is of
+/// the same modules, and the function would make the same here: one of Lean's own ([`goes_by`](crate::env::parallel_import::goes_by)). It counts the heartbeats that this took.
+fn handed_on(
     from: &ExtendBase,
     descr: &Ext,
     idx: usize,
     s: &PersistentEnvExtensionState<Obj, Obj>,
-    ctx: &lean_types::lean::environment::Context,
-) -> Option<Result<Obj, IoError>> {
+    ctx: &Obj,
+    notes: &mut Notes,
+) -> Option<(Obj, Arc<Made>)> {
     use lean_types::lean::environment::PersistentEnvExtensionStateApi as _;
-    if !from.tables.hold_for(descr) {
+    let now = s.imported_entries();
+    let made = from.has_state_of(descr, now.len(), notes)?.clone();
+    let base = PersistentEnvExtensionState::<Obj, Obj>::cast_ref(from.exts.get(idx)?);
+    // (it was made of these very entries: a program can put the extension into the list under another name, whose entries are others)
+    let its = base.imported_entries();
+    let same = |(a, b): (&LArray<Obj>, &LArray<Obj>)| a.as_obj().ptr_eq(b.as_obj());
+    let is_same = its.as_obj().ptr_eq(now.as_obj());
+    if !is_same && !(its.len() == now.len() && its.iter().zip(now.iter()).all(same)) {
         return None;
     }
-    let base = PersistentEnvExtensionState::<Obj, Obj>::cast_ref(from.exts.get(idx)?);
-    let later = LArray::from_vec(
-        s.imported_entries()
+    crate::env::parallel_import::recheck(descr, now.as_obj(), ctx, base.state(), "spec 044 FR18");
+    // (an object of its own around the state: spec 044 FR52)
+    let slot = PersistentEnvExtensionState::<Obj, Obj>::mk(now.clone(), base.state().clone());
+    let beats = slean_rt::alloc::get_num_heartbeats();
+    slean_rt::alloc::set_heartbeats(beats.wrapping_add(made.heartbeats));
+    Some((slot.into_obj(), made))
+}
+
+/// spec 044 FR17, spec 011 FR32: the import that was `kept`, for another one of the same modules: its constants, header and modules' entries, and the
+/// extensions' states made as a new import makes them, but for those that it hands on. It has all entries that the extensions registered now can have
+/// ([`Kept::has_all_entries`]), and the files are as they were ([`crate::elab::import::stale_file`]).
+pub(crate) fn import_again(
+    kept: Arc<Kept>,
+    opts: lean_types::lean::data::options::Options,
+    leak_env: bool,
+    level: OLeanLevel,
+) -> Result<LeanEnvironment, IoError> {
+    use lean_types::lean::environment::{
+        Diagnostics, DiagnosticsApi as _, EnvironmentHeaderApi as _, KernelEnvironmentApi as _,
+        LeanEnvironmentApi as _, VisibilityMap, VisibilityMapApi as _,
+    };
+    use slean_rt::containers::PersistentHashMapExt as _;
+    slean_leanobj::port::frontend_needed();
+    let env = kept.env().clone();
+    let from = ExtendBase::of(kept);
+    let header = crate::env::environment::header(&env);
+    let (mods, modules) = (header.module_data().clone(), header.modules().clone());
+    let exts = crate::env::environment::env_ext_mk_initial_ext_states()?;
+    let outside = crate::env::environment::defined_outside(&modules);
+    let _unplaced = unplaced::record(&mods);
+    let notes = &mut Notes::default();
+    let extensions = set_imported_entries_in(exts.clone(), &mods, 0, Some(&from), &outside, notes)?;
+    let ext_gens = crate::env::environment::ensure_gens_array_size_port(LArray::new());
+    let begins = |view: &lean_types::lean::environment::KernelEnvironment, exts, ir| {
+        let nothing =
+            lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Name, Nat>::empty();
+        lean_types::compat::kernel_env_mk(
+            view.constants_unrecorded().clone(),
+            view.quot_init(),
+            Diagnostics::mk(nothing.into_obj(), false),
+            view.const2_mod_idx().clone(),
+            exts,
+            ir,
+            ext_gens.clone(),
+            Nat::small(0),
+            view.header().clone(),
+        )
+    };
+    // `irBaseExts`, and `serverBaseExts` for the server: what the extensions begin with, and the entries there
+    let descrs = persistent_env_extensions();
+    let by_name = ExtByName::new(&descrs, 0, &outside);
+    let with_entries_in = |states: &LArray<Obj>, none: LArray<LArray<Obj>>| {
+        descrs
             .iter()
-            .skip(from.modules)
-            .map(|es| {
-                LArray::<lean_types::lean::scoped_env_extension::Entry<Obj>>::from_obj(
-                    es.clone().into_obj(),
-                )
+            .enumerate()
+            .fold(exts.clone(), |made, (i, d)| {
+                let is_its = by_name.get(d.name()) == Some(i);
+                let entries = is_its.then(|| from.entries_in(states, d.name())).flatten();
+                let entries = entries.unwrap_or_else(|| none.clone());
+                let with = |s| pees(s).with_imported_entries(entries).into_obj();
+                crate::env::environment::modify_state_impl_port(d.to_env_extension(), made, with)
             })
-            .collect(),
+    };
+    let ir = with_entries_in(env.base().private().ir_base_exts(), LArray::new());
+    let server = match level {
+        OLeanLevel::Server => {
+            let none = LArray::replicate(mods.len(), LArray::new());
+            with_entries_in(env.server_base_exts(), none)
+        }
+        _ => extensions.clone(),
+    };
+    let private = begins(env.base().private(), extensions, ir);
+    let public = begins(env.base().public(), exts.clone(), exts);
+    let mut again = crate::env::environment::of_kernel_env(private.clone())
+        .with_base(VisibilityMap::mk(private, public))
+        .with_server_base_exts(server);
+    if leak_env {
+        again = lean_types::externs::init::system::io::mark_persistent(again);
+    }
+    let again = finalize_loop(mods, opts.clone(), 0, again, leak_env, Some(&from), notes)?;
+    Ok(with_realizations(again, opts))
+}
+
+/// `env` as `finalizeImport` leaves it: with a context of its own for what's realized in it, and an empty map.
+pub fn with_realizations(
+    env: LeanEnvironment,
+    opts: lean_types::lean::data::options::Options,
+) -> LeanEnvironment {
+    use lean_types::lean::environment::{
+        LeanEnvironmentApi as _, RealizationContext, RealizationContextApi as _,
+    };
+    let ctx = RealizationContext::mk(
+        lean_types::init::core::NonScalar::from_obj(env.clone().into_obj()),
+        opts,
+        crate::env::environment::realize_map_ref(),
     );
-    let r =
-        crate::env::scoped_env_extension::add_imported_continued(descr, base.state(), &later, ctx)?;
-    Some(r.map(|state| {
-        PersistentEnvExtensionState::<Obj, Obj>::mk(s.imported_entries().clone(), state).into_obj()
-    }))
+    env.with_import_realization_ctx_q(LOption::some(ctx))
 }
 
 /// What `finalizeImport` reads of an import's modules, in its order: each module, its main data
@@ -2413,7 +2507,7 @@ enum Extended {
 
 /// The rest of `finalizeImport`, from the import's parts and constant maps: the extensions' initial
 /// states and imported entries, the environment, the extensions' finalization, the realization
-/// context. `tables` gets what its extensions begin with.
+/// context. `notes` as in [`finalize_loop`].
 #[allow(clippy::too_many_arguments)]
 fn assemble_import(
     parts: &ImportParts,
@@ -2425,17 +2519,15 @@ fn assemble_import(
     load_exts: bool,
     level: OLeanLevel,
     is_module: bool,
-    began: &LArray<Ext>,
     from: Option<&ExtendBase>,
     by_kernel: Option<&Arc<ImportRead>>,
-    tables: &mut Tables,
+    notes: &mut Notes,
 ) -> Result<LeanEnvironment, IoError> {
     use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
     use lean_types::lean::data::s_map::{SMap, SMapApi};
     use lean_types::lean::environment::{
         Diagnostics, DiagnosticsApi, EffectiveImport, EffectiveImportApi, ImportedModuleApi,
-        LeanEnvironmentApi, RealizationContext, RealizationContextApi, VisibilityMap,
-        VisibilityMapApi,
+        LeanEnvironmentApi, VisibilityMap, VisibilityMapApi,
     };
     use slean_rt::containers::PersistentHashMapExt;
     let ImportParts {
@@ -2516,10 +2608,7 @@ fn assemble_import(
     // The entries this pass cannot place, kept for the loop's later passes (see `unplaced`).
     let _unplaced = unplaced::record(&md_arr);
     let t_entries0 = t0.elapsed();
-    let extensions = match from {
-        Some(f) => set_imported_entries_from(exts.clone(), &md_arr, f, &outside)?,
-        None => set_imported_entries_in(exts.clone(), &md_arr, 0, &outside)?,
-    };
+    let extensions = set_imported_entries_in(exts.clone(), &md_arr, 0, from, &outside, notes)?;
     let t_entries = t0.elapsed();
     let server_is_main = level != OLeanLevel::Server;
     let ir_base_exts =
@@ -2536,7 +2625,15 @@ fn assemble_import(
                 None => module_data[i].clone(),
             })
             .collect();
-        set_imported_entries_in(exts.clone(), &LArray::from_vec(server_data), 0, &outside)?
+        set_imported_entries_in(
+            exts.clone(),
+            &LArray::from_vec(server_data),
+            0,
+            None,
+            &outside,
+            // (the same extensions, by the same names)
+            notes,
+        )?
     };
     let private_base = base(
         from_hash_map(private_map),
@@ -2558,7 +2655,7 @@ fn assemble_import(
     }
     let t_server = t0.elapsed();
     if load_exts {
-        env = finalize_loop(md_arr, opts.clone(), 0, env, leak_env, began, from, tables)?;
+        env = finalize_loop(md_arr, opts.clone(), 0, env, leak_env, from, notes)?;
     }
     let ms = |d: std::time::Duration| d.as_secs_f64() * 1000.0;
     slean_base::logln!(
@@ -2573,12 +2670,7 @@ fn assemble_import(
         ms(t0.elapsed() - t_server)
     );
     crate::env::import_census::report(&env);
-    let ctx = RealizationContext::mk(
-        lean_types::init::core::NonScalar::from_obj(env.clone().into_obj()),
-        opts,
-        crate::env::environment::realize_map_ref(),
-    );
-    Ok(env.with_import_realization_ctx_q(LOption::some(ctx)))
+    Ok(with_realizations(env, opts))
 }
 
 // ----- `importModules` (Lean source: src/Lean/Environment.lean) -----
@@ -2739,8 +2831,8 @@ fn import_modules_body(
         // spec 017 FR54: every part is read: the packs opened for it are let go of (their memos
         // and mappings), the parts built from them kept for later imports of the process.
         crate::env::pack_read::release_open();
-        let tables = &mut Tables::default();
-        walked.finalize(opts, trust_level, leak_env, load_exts, None, tables)
+        let notes = &mut Notes::default();
+        walked.finalize(opts, trust_level, leak_env, load_exts, notes)
     })();
     importing.set(Obj::boxed(0));
     run_init.set(Obj::boxed(0));
@@ -2782,47 +2874,6 @@ pub fn with_import_modules(
 use lean_types::lean::environment::{EnvExtension, PersistentEnvExtensionState};
 
 /// `extDescr.toEnvExtension.getState (asyncMode := .sync) env`: a persistent extension's state.
-/// spec 044 FR19: the state of the persistent extension at environment-extension index `ext_idx`
-/// made again in the calling session: its imported entries (the state's, in `env`) added again
-/// by the session's own registration of it (`addImportedFn`, its initializers having run in the
-/// session), as `finalizeImport` adds them; `None` when no persistent extension of the session's
-/// is at that index.
-///
-/// As there, before `env` has a realization context: an extension that asks for a value kept with the import gets an
-/// error, and one that keeps the environment it is given (since v4.37 the parsers' does, until an imported parser is
-/// used) holds none of these values. They hold extension states, so with the context the environment held itself,
-/// which no count frees.
-pub(crate) fn imported_state_again(
-    env: &LeanEnvironment,
-    opts: &lean_types::lean::data::options::Options,
-    ext_idx: usize,
-) -> Result<Option<Obj>, IoError> {
-    use lean_types::lean::environment::EnvExtensionApi as _;
-    let descrs = persistent_env_extensions();
-    let Some(descr) = descrs
-        .iter()
-        .find(|d| d.to_env_extension().idx().to_u64() == Some(ext_idx as u64))
-    else {
-        return Ok(None);
-    };
-    let e = EnvExtension::<Obj>::cast_ref(descr.to_env_extension().as_obj());
-    let s = fpe_get_state(e, env);
-    let s = PersistentEnvExtensionState::<Obj, Obj>::cast_ref(&s).clone();
-    use lean_types::lean::environment::LeanEnvironmentApi as _;
-    let importing = env.clone().with_import_realization_ctx_q(LOption::none());
-    let ctx = lean_types::lean::environment::Context::mk(importing, opts.clone());
-    let state =
-        lean_obj::closure::decode_est_out(Closure::cast_ref(descr.add_imported_fn()).apply3(
-            s.imported_entries().clone().into_obj(),
-            ctx.into_obj(),
-            Obj::boxed(0),
-        ))
-        .map_err(IoError::from_obj)?;
-    Ok(Some(
-        PersistentEnvExtensionState::<Obj, Obj>::mk(s.imported_entries().clone(), state).into_obj(),
-    ))
-}
-
 fn fpe_get_state(e: &EnvExtension<Obj>, env: &LeanEnvironment) -> Obj {
     let sync = AsyncMode::sync();
     let anonymous = Name::anonymous();
@@ -2873,35 +2924,35 @@ pub fn finalize_persistent_extensions_loop(
     env: LeanEnvironment,
 ) -> Result<LeanEnvironment, IoError> {
     let i = i.to_u64().map_or(usize::MAX, |i| i as usize);
-    let (began, mut tables) = (persistent_env_extensions(), Tables::default());
-    finalize_loop(mods, opts, i, env, false, &began, None, &mut tables)
+    finalize_loop(mods, opts, i, env, false, None, &mut Notes::default())
 }
 
-/// [`finalize_persistent_extensions_loop`], the extensions of an extended import (spec 011 FR31)
-/// continuing from the base's states where their import is a fold (`continued_state`). `began` is the list of
-/// extensions as it was before the import ran any module's initializers; the base's modules' may have run. `tables` gets what
-/// the extensions begin with. `for_good`: the environment is never freed, and marked so in the end.
-#[allow(clippy::too_many_arguments)]
+/// [`finalize_persistent_extensions_loop`]; where the import's first modules, or all of them, are the kept import's `from`, with what that hands on ([`ExtendBase`]). `notes` gets
+/// what others need of this one. `for_good`: the environment is never freed, and marked so in the end.
 fn finalize_loop(
     mods: LArray<ModuleData>,
     opts: lean_types::lean::data::options::Options,
     mut i: usize,
     mut env: LeanEnvironment,
     for_good: bool,
-    began: &LArray<Ext>,
-    mut from: Option<&ExtendBase>,
-    tables: &mut Tables,
+    from: Option<&ExtendBase>,
+    notes: &mut Notes,
 ) -> Result<LeanEnvironment, IoError> {
     use lean_types::lean::environment::ContextApi;
     let init_attr = Name::str(
         Name::str(Name::anonymous(), lean_obj::LString::new("Lean")),
         lean_obj::LString::new("regularInitAttr"),
     );
+    notes.has(&opts);
     // Parallel import (crate::env::parallel_import): the imported states that slean's own functions make,
     // handed in before the first of them, each taken at its extension's index below.
     let at_first = persistent_env_extensions();
     let mut prefetch = (i == 0).then(|| {
-        crate::env::parallel_import::start(&at_first, for_good, |j| {
+        let mut is_there = |d: &Ext| {
+            let has = |f: &ExtendBase| f.has_state_of(d, mods.len(), notes).is_some();
+            from.is_some_and(has)
+        };
+        crate::env::parallel_import::start(&at_first, for_good, &mut is_there, |j| {
             let d = at_first.get(j).expect("in range");
             let s = fpe_get_state(
                 EnvExtension::<Obj>::cast_ref(d.to_env_extension().as_obj()),
@@ -2916,7 +2967,6 @@ fn finalize_loop(
     // states here
     let outside =
         crate::env::environment::defined_outside(crate::env::environment::header(&env).modules());
-    let mut again: Vec<Ext> = Vec::new();
     loop {
         let descrs = persistent_env_extensions();
         if i >= descrs.len() {
@@ -2936,7 +2986,7 @@ fn finalize_loop(
         let e = EnvExtension::<Obj>::cast_ref(ext.as_obj());
         let s = fpe_get_state(e, &env);
         let s = PersistentEnvExtensionState::<Obj, Obj>::cast_ref(&s).clone();
-        let mut prev_size = persistent_env_extensions().len();
+        let prev_size = persistent_env_extensions().len();
         let prev_attr_size = crate::env::attributes::get_num_builtin_attributes_impl()?;
         let ctx = lean_types::lean::environment::Context::mk(env.clone(), opts.clone());
         let ext_idx = {
@@ -2947,13 +2997,10 @@ fn finalize_loop(
                 .to_u64()
                 .map_or(usize::MAX, |x| x as usize)
         };
-        let sequential = |shares: bool| {
-            let whose = || format!("{}'s addImportedFn", descr.name());
-            crate::env::session_base::extension_function(whose, || {
+        let sequential = || {
+            crate::env::session_base::acting(|| {
                 let entries = s.imported_entries().as_obj();
-                if shares
-                    && let Some(state) = crate::env::parallel_import::table_of(&descr, entries)
-                {
+                if let Some(state) = crate::env::parallel_import::table_of(&descr, entries) {
                     return Ok(state);
                 }
                 lean_obj::closure::decode_est_out(
@@ -2970,20 +3017,29 @@ fn finalize_loop(
                 "a table of Lean's, whose function is a program's",
             );
         }
-        tables.note(&descr);
-        let continued = from.and_then(|f| continued_state(f, &descr, ext_idx, &s, &ctx));
-        let slot = match continued {
-            Some(r) => r?,
+        crate::env::environment::gets_every_entry(&descr);
+        let kept = from.and_then(|f| handed_on(f, &descr, ext_idx, &s, ctx.as_obj(), notes));
+        let slot = match kept {
+            Some((slot, made)) => {
+                notes.is_made(ext_idx, Some(made));
+                slot
+            }
             None => {
-                let r = match prefetch.as_mut() {
-                    Some(p) => {
-                        match p.take(&descr, &descr.name().to_string(), || sequential(false)) {
-                            Some(r) => r,
-                            None => sequential(true),
-                        }
+                let before = slean_rt::alloc::get_num_heartbeats();
+                let entries = s.imported_entries().as_obj();
+                let its = prefetch.as_mut().and_then(|p| p.take(&descr, entries));
+                let ((r, acted), of) = match (its, crate::env::parallel_import::goes_by(&descr)) {
+                    (None, Some(GoesBy::More(references))) => {
+                        crate::env::made_of::making(&references, sequential)
                     }
-                    None => sequential(true),
+                    (its, goes_by) => (
+                        its.unwrap_or_else(sequential),
+                        goes_by.map(|_| MadeOf::default()),
+                    ),
                 };
+                let heartbeats = slean_rt::alloc::get_num_heartbeats().wrapping_sub(before);
+                let made = of.filter(|_| !acted).map(|of| Made { of, heartbeats });
+                notes.is_made(ext_idx, made.map(Arc::new));
                 let new_state = r.map_err(IoError::from_obj)?;
                 PersistentEnvExtensionState::<Obj, Obj>::mk(s.imported_entries().clone(), new_state)
                     .into_obj()
@@ -3001,37 +3057,16 @@ fn finalize_loop(
             // (user-defined) extensions use the declarations they initialize
             crate::compiler_ir::compiler::init_attr::run_init_attrs(env.clone(), opts.clone())?;
             crate::env::environment::refuse_names_used_twice(&env)?;
-            // spec 011 FR30: an extension's place in the list says from here on what it gets of the modules'
-            // entries. Where an initializer did more to the list than add to it, those that the base's modules
-            // registered, which had theirs from the start, begin anew (wherever they were put before this loop)
-            use crate::env::environment::only_grown;
-            let as_it_was = at_first.len() == began.len() && only_grown(began, &at_first);
-            if !as_it_was && !only_grown(began, &persistent_env_extensions()) {
-                let new = |e: &&Ext| !began.iter().any(|b| b.ptr_eq(e));
-                again = at_first.iter().filter(new).cloned().collect();
-                (from, prefetch) = (None, None);
-                prev_size = began.len();
-            }
         }
         env = crate::env::environment::ensure_extensions_array_size(env)?;
         if persistent_env_extensions().len() > prev_size
             || crate::env::attributes::get_num_builtin_attributes_impl()? > prev_attr_size
-            || !again.is_empty()
         {
             // the step imported a user-defined extension (the `init` attribute's): its imported
             // entries, then the attributes' environment
             let kenv = env.base().private().clone();
-            let states = again
-                .drain(..)
-                .fold(kenv.extensions().clone(), |states, d| {
-                    let none = |s| pees(s).with_imported_entries(LArray::new()).into_obj();
-                    crate::env::environment::modify_state_impl_port(
-                        d.to_env_extension(),
-                        states,
-                        none,
-                    )
-                });
-            let exts = set_imported_entries_in(states, &mods, prev_size, &outside)?;
+            let states = kenv.extensions().clone();
+            let exts = set_imported_entries_in(states, &mods, prev_size, from, &outside, notes)?;
             env = crate::env::environment::set_checked_sync(env, kenv.with_extensions(exts));
             env = crate::env::attributes::update_env_attributes_impl(env)?;
         }

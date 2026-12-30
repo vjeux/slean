@@ -5,7 +5,7 @@
 
 use crate::file::FileId;
 use crate::hash::table::{FxBuildHasher, FxHashMap, FxHashSet};
-use crate::sync::{Mutex, Once, OnceLock, RwLock};
+use crate::sync::{Arc, Mutex, MutexGuard, Once, OnceLock, RwLock, Weak};
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
@@ -67,6 +67,7 @@ pub fn before_foreign_code(f: fn()) {
 pub fn note_foreign_code() {
     static ONCE: Once = Once::new();
     FOREIGN.store(true, Ordering::SeqCst);
+    one_comes();
     // (a second library waits for it too)
     ONCE.call_once(|| {
         if let Some(f) = BEFORE_FOREIGN.get() {
@@ -90,15 +91,48 @@ pub fn is_load_list(path: &str) -> bool {
     extension.is_some_and(|e| e == LOAD_LIST)
 }
 
-/// spec 043 FR10: what the file of each library this process loads was just before, by the path it is
-/// loaded from; `None` when it had none, or another library was loaded from that path too.
-static LIBRARIES: Mutex<BTreeMap<String, Option<FileId>>> = Mutex::new(BTreeMap::new());
+/// What has to be done before such code runs, if nobody has done it by then: whoever comes to it first takes it.
+pub(crate) type Before = Mutex<Option<Box<dyn FnOnce() + Send>>>;
+
+/// The libraries of this process.
+struct Libraries {
+    /// spec 043 FR10: what the file of each one that it loads was just before, by the path it is
+    /// loaded from; `None` when it had none, or another library was loaded from that path too.
+    files: BTreeMap<String, Option<FileId>>,
+    /// What has to be done before the next one's code runs, for as long as somebody has it.
+    before: Vec<Weak<Before>>,
+}
+
+static LIBRARIES: Mutex<Libraries> = Mutex::new(Libraries {
+    files: BTreeMap::new(),
+    before: Vec::new(),
+});
+
+fn libraries() -> MutexGuard<'static, Libraries> {
+    LIBRARIES.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// spec 017 FR77: has `f` done before the next library's code runs ([`note_foreign_code`]), whichever thread brings that, unless `f` was dropped or taken by then. (Where there is
+/// such code already, whoever asks [`foreign_code`] after this finds that.)
+pub(crate) fn before_the_next(f: &Arc<Before>) {
+    let mut libraries = libraries();
+    libraries.before.retain(|one| one.strong_count() > 0);
+    libraries.before.push(Arc::downgrade(f));
+}
+
+/// A library's code is about to be part of this process, and any thread may run it: what has to be done before is done.
+pub(crate) fn one_comes() {
+    let before = std::mem::take(&mut libraries().before);
+    for f in before.iter().filter_map(Weak::upgrade) {
+        crate::goes::run(&mut crate::goes::lock(&f));
+    }
+}
 
 /// A library is about to be loaded from `path`: its code is this file's, whatever is at the path later.
 pub fn note_library(path: &str) {
     let now = FileId::at(std::path::Path::new(path), true);
-    let mut libraries = LIBRARIES.lock().unwrap_or_else(|e| e.into_inner());
-    let known = libraries.entry(path.to_owned()).or_insert(now);
+    let mut libraries = libraries();
+    let known = libraries.files.entry(path.to_owned()).or_insert(now);
     if *known != now {
         *known = None;
     }
@@ -107,8 +141,7 @@ pub fn note_library(path: &str) {
 /// The file this process's library `path` was loaded from ([`note_library`]); the file there now when it
 /// was not loaded, or not by slean.
 pub fn library_file(path: &str) -> Option<FileId> {
-    let libraries = LIBRARIES.lock().unwrap_or_else(|e| e.into_inner());
-    let noted = libraries.get(path).copied();
+    let noted = libraries().files.get(path).copied();
     noted.unwrap_or_else(|| FileId::at(std::path::Path::new(path), true))
 }
 

@@ -580,6 +580,29 @@ fn row(b: &[u8], i: u32) -> &[u8; 24] {
         .expect("24 bytes")
 }
 
+/// How many rows of a table one thread looks at in one go. (A package's pack has millions.)
+const SOME: usize = 1 << 14;
+
+/// Whether `is` is so of each of a table's `n` rows, asked on several threads.
+pub(crate) fn all_rows(
+    n: usize,
+    is: impl Fn(usize) -> Result<bool, Error> + Sync,
+) -> Result<bool, Error> {
+    all(n.div_ceil(SOME), |k| {
+        let from = k * SOME;
+        (from..n.min(from + SOME)).try_fold(true, |all, i| Ok(all && is(i)?))
+    })
+}
+
+/// Whether `is` is so of each number below `n`, asked on several threads.
+pub(crate) fn all(
+    n: usize,
+    is: impl Fn(usize) -> Result<bool, Error> + Sync,
+) -> Result<bool, Error> {
+    let all = slean_base::desks::each(n, is);
+    all.into_iter().try_fold(true, |all, its| Ok(all && its?))
+}
+
 impl<'a> TermTables<'a> {
     pub fn of(pack: &'a Pack) -> Result<TermTables<'a>, Error> {
         let (names, n_names) = rows_of(pack, SectionKind::Name)?;
@@ -664,10 +687,32 @@ impl<'a> TermTables<'a> {
         Ok(n)
     }
 
+    /// Whether each name has its own hash (`Name.hash`) beside it, by which it's looked for.
+    pub(crate) fn have_their_hashes(&self) -> Result<bool, Error> {
+        let has = |id: u32| {
+            let its = self.name(id)?;
+            let hash = match its.view() {
+                NameView::Anonymous => names::ANONYMOUS_HASH,
+                NameView::Str(p, s) => {
+                    names::hash(self.name(p.0)?.hash(), names::Part::Str(self.str(s.0)?))
+                }
+                NameView::Num(p, n) => {
+                    let part = match n {
+                        NameNumber::Small(n) => names::Part::Num(n),
+                        NameNumber::Big(digits) => names::Part::Big(self.str(digits.0)?),
+                    };
+                    names::hash(self.name(p.0)?.hash(), part)
+                }
+            };
+            Ok(its.hash() == hash)
+        };
+        all_rows(self.n_names as usize, |id| has(id as u32))
+    }
+
     /// The rows of the names whose hashes are among `hashes`, each with that.
     pub fn rows_of_names(&self, hashes: &BTreeSet<u64>) -> Result<FxHashMap<u32, u64>, Error> {
         // (a package's pack has millions of rows)
-        let starts: Vec<u32> = (0..self.n_names).step_by(1 << 14).collect();
+        let starts: Vec<u32> = (0..self.n_names).step_by(SOME).collect();
         let found = slean_base::desks::each(starts.len(), |i| {
             let end = starts.get(i + 1).copied().unwrap_or(self.n_names);
             let mut found = Vec::new();

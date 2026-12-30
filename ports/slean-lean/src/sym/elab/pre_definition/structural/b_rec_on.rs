@@ -315,7 +315,7 @@ fn with_below_dict(
     let num_type_formers = positions.len();
     let below_type = m.infer_type(below.clone())?;
     trace(m, cls(), || c(of_str("belowType: "), of_expr(&below_type)))?;
-    if !crate::meta::check::exports::is_type_correct(m, below.clone())? {
+    if !crate::meta::check::is_type_correct(m, &below)? {
         trace(m, cls(), || of_str("not type correct!"))?;
     }
     let (f, args) = get_app(&below_type);
@@ -373,7 +373,7 @@ fn with_below_dict(
                 indent_expr(&below_dict),
             )
         })?;
-        if !crate::meta::check::exports::is_type_correct(m, below_dict.clone())? {
+        if !crate::meta::check::is_type_correct(m, &below_dict)? {
             trace(m, cls(), || of_str("not type correct!"))?;
         }
         k(m, cs, below_dict)

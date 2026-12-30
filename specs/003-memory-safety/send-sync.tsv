@@ -26,6 +26,7 @@ engines/slean-ir/src/native.rs	Native	Send	no-lean-object	the addresses of a dec
 engines/slean-ir/src/native.rs	Native	Sync	no-lean-object	the addresses of a declaration's native code and of its variable
 engines/slean-rt-core/src/alloc.rs	SyncCell	Sync	no-lean-object	the allocator's own state, each field's access documented at its use
 engines/slean-rt-core/src/init.rs	SendPtr	Send	runtime	lean_run_main's function, argv and result, handed to the one thread that runs main and joined
+engines/slean-rt-core/src/second_stack/windows.rs	Stack	Send	no-lean-object	a fiber that no thread runs, which any may run or delete, and what it's to do next
 engines/slean-rt-core/src/startup.rs	SendPtr	Send	runtime	lean_main's argv pointers and shell options, handed to the one thread that runs the shell
 engines/slean-rt-core/src/task.rs	Own	Sync	runtime	a standard worker's place: what it runs next is written by whoever has the manager's lock before the worker is told so, and taken by the worker after that
 engines/slean-rt-core/src/task.rs	Ready	Send	runtime	a task object, multi-threaded, that can run: whoever has this has the task

@@ -129,6 +129,16 @@ pub fn read_file(path: &std::path::Path, file: Option<&std::fs::File>) {
     }
 }
 
+/// The file at `path`, which is `stamp` now, isn't opened again: whoever asks knows what it holds since it had that stamp, which tells of every change. An observer hears of it as of one that's read.
+pub fn is_known(path: &std::path::Path, stamp: FileId) {
+    if on() {
+        emit(&Event::Read {
+            path: path.as_os_str().as_encoded_bytes(),
+            stamp: Some(stamp),
+        });
+    }
+}
+
 // ----- slean's own readers of the file system, observed: std's functions of the same names.
 
 fn bytes(p: &Path) -> &[u8] {

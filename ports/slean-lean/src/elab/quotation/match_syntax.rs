@@ -9,6 +9,8 @@
 
 #![forbid(unsafe_code)]
 
+use crate::elab_decl::util::text as s;
+pub(crate) use crate::tactic_meta::quote::tsyntax;
 use std::rc::Rc;
 
 use lean_obj::{LArray, LString, Nat, Value};
@@ -24,14 +26,6 @@ use super::elab::{Alt, quot_of, unhygienic_quot};
 use crate::elab::quot::{Quot, arg, args, name, num_args};
 
 type R<T> = Result<T, Exception>;
-
-fn s(text: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(text))
-}
-
-pub(crate) fn tsyntax(stx: Syntax) -> TSyntax {
-    TSyntax::from_obj(stx.into_obj())
-}
 
 pub(crate) fn raw(t: &TSyntax) -> Syntax {
     Syntax::from_obj(t.as_obj().clone())

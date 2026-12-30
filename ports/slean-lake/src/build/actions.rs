@@ -20,6 +20,7 @@ use lean_types::init::system::io::{
 };
 use lean_types::init::system::io_error::{Error as IoError, ErrorApi};
 use lean_types::{List, Prod};
+use slean_base::goes::{self, Goes};
 use slean_base::replace;
 use slean_ir::exe_link::bundled::{self, Asked};
 use slean_ir::exe_link::{Stopped, is_of_one_file, planned};
@@ -114,8 +115,10 @@ impl Writes {
 /// `file`'s own name, and so does the tool where one of its options may go by that. Where it has written others besides, or put the other
 /// name into its file, and no option said so, it runs again with `file`'s.
 ///
+/// One that Lake is to take away before (`slean_base::goes`) stays there until then, for that other `lake`, and `body` finds none, as in stock Lake.
+///
 /// Where `body` failed, a file of before that it has touched goes, as after stock Lean's own tools: the system's leave a part when they're
-/// killed, and the trace of before, which stands again then, would vouch for it. One that it hasn't touched stays, as in stock Lake.
+/// killed, and the trace of before, which stands again then, would vouch for it. One that it hasn't touched stays, as in stock Lake, unless Lake was to take it away.
 fn makes(
     file: &FilePath,
     log: Obj,
@@ -123,12 +126,15 @@ fn makes(
     body: impl Fn(&mut Log, &FilePath) -> Result<Obj, Failed>,
 ) -> Obj {
     run(log, |log| {
-        create_parent_dirs(log, file)?;
         let at = PathBuf::from(s(file));
-        let own = Own::of(&at, writes);
-        if let Some(made) = own.and_then(|own| own.makes(log, &at, &body)) {
+        // (first: who looks at anything has it go)
+        let mut goes = goes::take(&at);
+        create_parent_dirs(log, file)?;
+        let own = Own::of(&at, writes, goes.is_some());
+        if let Some(made) = own.and_then(|own| own.makes(log, &at, &mut goes, &body)) {
             return made;
         }
+        goes.into_iter().for_each(Goes::now);
         let touched = touches(&at);
         let made = body(log, file);
         if made.is_err() && touched() {
@@ -155,6 +161,8 @@ struct Own {
     dir: Option<PathBuf>,
     /// What to leave out of a text that says `path`, so that it says the file's own name.
     more: String,
+    /// Whether the file of before is there for the tool, too ([`OF_BEFORE`]).
+    is_there: bool,
 }
 
 /// What stands under the other name while the file of before is there: a tool that fails changes or removes it if it would have done so with
@@ -162,13 +170,12 @@ struct Own {
 const OF_BEFORE: &[u8] = b"the file of before";
 
 impl Own {
-    /// One for the file `at`. None on another system than Linux: a Mac's linker puts its file's name into a library, and that of Windows
-    /// writes others beside it. None either where something else than a file stands there (a device), where nothing new can be put beside it,
-    /// and where its name is so long or so odd that a text wouldn't say it as it is.
-    fn of(at: &Path, writes: Writes) -> Option<Own> {
+    /// One for the file `at`, which the tool finds as if it weren't there where it `goes`. None where something else than a file stands there (a device), where nothing new
+    /// can be put beside it, and where its name is so long or so odd that a text wouldn't say it as it is.
+    fn of(at: &Path, writes: Writes, goes: bool) -> Option<Own> {
         let there = std::fs::symlink_metadata(at).ok();
         let is_a_file = |md: &std::fs::Metadata| md.is_file() || md.is_symlink();
-        if !cfg!(target_os = "linux") || !there.as_ref().is_none_or(is_a_file) {
+        if !there.as_ref().is_none_or(is_a_file) {
             return None;
         }
         let name = at.file_name()?.to_str()?;
@@ -177,47 +184,61 @@ impl Own {
         if name.len() + more.len() + ".rsp".len() > 255 || name.contains(['\\', '"']) {
             return None;
         }
+        // (nor may a path be longer than this for every tool on Windows)
+        let longest = beside.as_os_str().len() + name.len() + "/.rsp".len();
+        if cfg!(windows) && longest >= 260 {
+            return None;
+        }
+        let is_there = there.is_some() && !goes;
         let own = match writes {
             Writes::ByItsName => return None,
             Writes::OneFile => Own {
                 more: more.to_string(),
                 path: beside,
                 dir: None,
+                is_there,
             },
             Writes::Others => {
                 std::fs::create_dir(&beside).ok()?;
                 Own {
-                    more: format!("{name}{more}/"),
+                    more: format!("{name}{more}{}", std::path::MAIN_SEPARATOR),
                     path: beside.join(name),
                     dir: Some(beside),
+                    is_there,
                 }
             }
         };
-        if there.is_some() {
+        if is_there {
             std::fs::write(&own.path, OF_BEFORE).ok()?;
         }
         Some(own)
     }
 
-    /// [`makes`] the file `at` under this name. None where the name matters: then the log is as it was.
+    /// [`makes`] the file `at` under this name, in the place of the one that `goes`, if there's one. None where the name matters: then the log is as it was.
     fn makes(
         self,
         log: &mut Log,
         at: &Path,
+        goes: &mut Option<Goes>,
         body: &impl Fn(&mut Log, &FilePath) -> Result<Obj, Failed>,
     ) -> Option<Result<Obj, Failed>> {
         let from = log.pos();
         let made = body(log, &FilePath::mk(LString::new(self.path.to_str()?)));
-        // (stock Lake leaves the response file there)
-        let rsp = |file: &Path| PathBuf::from(add_extension(&file.to_string_lossy(), "rsp"));
-        if let Ok(said) = std::fs::read_to_string(rsp(&self.path)) {
-            let said = said.replace(&self.more, "");
-            let _ = replace::replace_file(&rsp(at), said.as_bytes());
-            let _ = std::fs::remove_file(rsp(&self.path));
+        // (stock Lake leaves these files there)
+        let told = in_a_file(told(at).iter().map(String::as_str));
+        for ext in ["rsp", "filelist"] {
+            let list = |file: &Path| PathBuf::from(add_extension(&file.to_string_lossy(), ext));
+            if let Ok(said) = std::fs::read_to_string(list(&self.path)) {
+                let said = said.strip_prefix(&told).unwrap_or(&said);
+                let said = said.replace(&quoted(&self.more), "");
+                let _ = replace::replace_file(&list(at), said.as_bytes());
+                let _ = std::fs::remove_file(list(&self.path));
+            }
         }
-        let is_of_before = std::fs::read(&self.path).is_ok_and(|text| text == OF_BEFORE);
+        let is_of_before =
+            self.is_there && std::fs::read(&self.path).is_ok_and(|text| text == OF_BEFORE);
         if made.is_err() {
-            if !is_of_before {
+            if self.is_there && !is_of_before {
                 let _ = std::fs::remove_file(at);
             }
         } else if is_of_before || !self.is_alone() || self.is_named_in_its_file() {
@@ -226,7 +247,11 @@ impl Own {
         }
         log.says(from, &self.more, "");
         Some(made.and_then(|r| {
-            let put = replace::place(&self.path, at);
+            let put = || replace::place_or_same(&self.path, at);
+            let put = match goes.take() {
+                Some(goes) => goes.replaced_by(put),
+                None => put(),
+            };
             let why = |e| IoError::user_error(LString::new(&format!("{}: {e}", at.display())));
             log.io(put.map_err(why)).map(|()| r)
         }))
@@ -241,7 +266,8 @@ impl Own {
         self.path.is_file() && there.is_none_or(|files| files.count() == 1)
     }
 
-    /// Whether the file has its directory's name in it: with `--coverage` an object says where to write what it counts.
+    /// Whether the file has its directory's name in it: with `--coverage` an object says where to write what it counts, and a library on a Mac says where it lies itself,
+    /// if no option says that.
     fn is_named_in_its_file(&self) -> bool {
         let dir = self.dir.as_ref().and_then(|dir| dir.file_name());
         let Some((dir, mut file)) = dir.zip(std::fs::File::open(&self.path).ok()) else {
@@ -318,6 +344,93 @@ pub(crate) fn not_compiled(
     why.say(log)
 }
 
+/// `text` as a response file says it between quotes, where `\` and `"` have a `\` before them.
+fn quoted(text: &str) -> String {
+    let mut quoted = String::new();
+    for c in text.chars() {
+        if c == '\\' || c == '"' {
+            quoted.push('\\');
+        }
+        quoted.push(c);
+    }
+    quoted
+}
+
+/// `args` as a response file has them.
+fn in_a_file<'a>(args: impl Iterator<Item = &'a str>) -> String {
+    args.map(|arg| format!("\"{}\"\n", quoted(arg))).collect()
+}
+
+/// What a linker that makes the library `at` under another name is told besides, so that it makes the same file: what a Mac's library is called, which would have the other
+/// name in it otherwise, by which whoever is linked with it finds it; and on Windows to leave out when it was made, as another system's library doesn't say that.
+fn told(at: &Path) -> Vec<String> {
+    let at = at.to_string_lossy();
+    let args: &[&str] = if cfg!(target_vendor = "apple") {
+        &["-install_name", &at]
+    } else if cfg!(windows) {
+        &["--no-insert-timestamp"]
+    } else {
+        &[]
+    };
+    let each = args.iter().flat_map(|arg| ["-Xlinker", arg]);
+    each.map(String::from).collect()
+}
+
+/// The archive `lib` without what says when, by whom and with whose rights its members were made: the same objects make the same archive, whoever makes it and whenever.
+/// The `llvm-ar` that stock Lean has with it writes none of that; the archivers of some systems do, and all that's linked with such an archive was linked
+/// again each time it was made. A file that isn't an archive as all of these write it is left as it is.
+fn without_dates(lib: &Path) -> std::io::Result<()> {
+    use std::io::{Read as _, Seek as _, SeekFrom, Write as _};
+    let mut file = std::fs::File::options().read(true).write(true).open(lib)?;
+    let end = file.metadata()?.len();
+    let mut kind = [0; 8];
+    if end < 8 || file.read_exact(&mut kind).is_err() {
+        return Ok(());
+    }
+    let is_thin = match &kind {
+        b"!<arch>\n" => false,
+        b"!<thin>\n" => true,
+        _ => return Ok(()),
+    };
+    let mut at = 8;
+    while at + 60 <= end {
+        file.seek(SeekFrom::Start(at))?;
+        let mut head = [0; 60];
+        file.read_exact(&mut head)?;
+        // name, time, user, group, mode, size, end
+        let size = std::str::from_utf8(&head[48..58]).ok();
+        let size = size.and_then(|size| size.trim_end().parse::<u64>().ok());
+        let Some(size) = size.filter(|_| head[58..] == *b"`\n") else {
+            return Ok(());
+        };
+        let is_a_table = head[0] == b'/' && !head[1].is_ascii_digit();
+        // (the table of long names says nothing there)
+        if head[16] != b' ' {
+            head[16..40].copy_from_slice(b"0           0     0     ");
+            if !head[40..48].starts_with(b"0 ") {
+                head[40..48].copy_from_slice(b"644     ");
+            }
+        }
+        file.seek(SeekFrom::Start(at))?;
+        file.write_all(&head)?;
+        // (a thin one has only its tables in it)
+        let there = if is_thin && !is_a_table { 0 } else { size };
+        at = at
+            .saturating_add(60)
+            .saturating_add(there.next_multiple_of(2));
+    }
+    Ok(())
+}
+
+/// [`without_dates`] of what an archiver has `made` as `lib`.
+fn archived(log: &mut Log, lib: &FilePath, made: Result<(), Failed>) -> Result<Obj, Failed> {
+    made?;
+    let lib = s(lib);
+    let done = without_dates(Path::new(&lib));
+    let why = |e| IoError::user_error(LString::new(&format!("{lib}: {e}")));
+    log.io(done.map_err(why)).map(|()| Obj::boxed(0))
+}
+
 /// `mkArgs`: the arguments in a response file `basePath.rsp`, each quoted with `\` and `"`
 /// escaped, and `@` it as the only argument.
 fn mk_args_in<'a>(
@@ -328,20 +441,8 @@ fn mk_args_in<'a>(
     let rsp = add_extension(&s(base), "rsp");
     let rsp_path = FilePath::mk(LString::new(&rsp));
     let h = log.io(lean_types::externs::init::system::io::mk(&rsp_path, 1))?;
-    for arg in args {
-        let mut line = String::from("\"");
-        for c in arg.chars() {
-            if c == '\\' || c == '"' {
-                line.push('\\');
-            }
-            line.push(c);
-        }
-        line.push_str("\"\n");
-        log.io(lean_types::externs::init::system::io::put_str(
-            &h,
-            &LString::new(&line),
-        ))?;
-    }
+    let text = LString::new(&in_a_file(args));
+    log.io(lean_types::externs::init::system::io::put_str(&h, &text))?;
     Ok(vec![format!("@{rsp}")])
 }
 
@@ -373,12 +474,8 @@ pub fn compile_static_lib(
         args.push(s(lib));
         let files: Vec<String> = o_files.iter().map(s).collect();
         args.extend(mk_args_in(log, lib, files.iter().map(String::as_str))?);
-        unit(proc_in(
-            log,
-            &spawn(&s(&ar), args, vec![]),
-            false,
-            &LOption::none(),
-        ))
+        let made = proc_in(log, &spawn(&s(&ar), args, vec![]), false, &LOption::none());
+        archived(log, lib, made)
     })
 }
 
@@ -437,7 +534,13 @@ pub fn compile_shared_lib(
     ver: LOption<LString>,
     log: Obj,
 ) -> Obj {
+    let at = PathBuf::from(s(&lib));
+    let is_said = link_args
+        .iter()
+        .any(|arg| arg.as_str().contains("install_name"));
     makes(&lib, log, Writes::given(link_args), |log, lib| {
+        let is_another = Path::new(&s(lib)) != at;
+        let told = (is_another && !is_said).then(|| told(&at));
         let head = vec!["-shared".to_string(), "-o".to_string(), s(lib)];
         link(
             log,
@@ -448,7 +551,8 @@ pub fn compile_shared_lib(
             &ver,
             |log, head, rest| {
                 let mut args = head.to_vec();
-                args.extend(mk_args_in(log, lib, rest.iter().map(String::as_str))?);
+                let rest = told.iter().flatten().chain(rest).map(String::as_str);
+                args.extend(mk_args_in(log, lib, rest)?);
                 let args = spawn(&s(&linker), args, deployment_env(&ver));
                 proc_in(log, &args, false, &LOption::none())
             },
@@ -733,6 +837,12 @@ pub(crate) fn compile_lean_module_at(
             if let Some(at) = making.and_then(|making| making.made.to_str()) {
                 env.push((slean_base::env::SLEAN_INTERNAL_MADE_AT.name, at.into()));
             }
+            // spec 031 FR147
+            let imports = slean_rt::containers::tree_map::raw::size(sc.field(3));
+            let imports = imports.low_u64();
+            if let Some(making) = making {
+                making.is_run_by((&s(&lean), &args, &env), imports);
+            }
             let spawn_args = spawn(&s(&lean), args.clone(), env.clone());
             // spec 031 FR66: in a worker (logged as the command it stands for);
             // as a new process otherwise, or when the worker leaves it.
@@ -753,67 +863,28 @@ pub(crate) fn compile_lean_module_at(
                             );
                             Ok(out)
                         }
-                        None => crate::util::proc::raw_proc_in(
-                            log,
-                            &spawn_args,
-                            false,
-                            &LOption::none(),
-                        ),
+                        None => {
+                            let run = || {
+                                let nothing = LOption::none();
+                                crate::util::proc::raw_proc_in(log, &spawn_args, false, &nothing)
+                            };
+                            crate::build::lake_workers::with_imports(imports, run)
+                        }
                     },
                 )?;
-            use lean_types::init::system::io::OutputApi;
             let out_log_pos = log.pos();
-            let stdout = out.stdout().as_str().to_string();
-            if !stdout.is_empty() {
-                let mut txt = String::new();
-                for ln in stdout.split('\n') {
-                    let msg = serial_message_of_line(ln);
-                    if let Some(msg) = msg {
-                        if !txt.is_empty() {
-                            log.push(crate::util::elog::INFO, &format!("stdout:\n{txt}"));
-                        }
-                        let msg = with_file_name(
-                            msg,
-                            crate::util::file_path::mk_rel_path_string(rel_lean_file.clone()),
-                        );
-                        // `logSerialMessage`: silent messages are not logged.
-                        let silent = msg
-                            .as_obj()
-                            .ctor()
-                            .expect("a SerialMessage")
-                            .field(0)
-                            .ctor()
-                            .expect("a BaseMessage")
-                            .u8(2)
-                            != 0;
-                        if !silent {
-                            log.push_entry(crate::util::log::entry_of_serial_message(msg));
-                        }
-                    } else if !(txt.is_empty() && ln.is_empty()) {
-                        txt.push_str(ln);
-                        txt.push('\n');
-                    }
-                }
-                if !txt.is_empty() {
-                    log.push(crate::util::elog::INFO, &format!("stdout:\n{txt}"));
-                }
-            }
-            let stderr = out.stderr().as_str().to_string();
-            if !stderr.is_empty() {
-                log.push(
-                    crate::util::elog::INFO,
-                    &format!("stderr:\n{}", slean_base::chars::trim_ascii(&stderr)),
-                );
-            }
+            say_what_lean_said(log, &out, &rel_lean_file);
+            let stderr = out.stderr().as_str();
             let has_errors = log.has_error_from(out_log_pos);
             let code = out.exit_code();
             if code == 1 && has_errors {
+                making.iter().for_each(|making| making.refuse());
                 return Err(Failed(log.pos()));
             } else if code != 0 || has_errors {
                 let failed = log.error(&format!("Lean exited with code {code}"));
                 // spec 035 FR48: it loads the package's own libraries, which nobody made sure of
                 let cc = slean_ir::leanc::host_cc(&crate::config::install_path::get_env);
-                if let Some(why) = bundled::of_a_load(&cc, &stderr) {
+                if let Some(why) = bundled::of_a_load(&cc, stderr) {
                     log.error(&why);
                 }
                 return Err(failed);
@@ -844,6 +915,83 @@ pub(crate) fn compile_lean_module_at(
             Ok(Obj::boxed(0))
         })
     })
+}
+
+/// What the `lean` of the module whose source is `rel_lean_file` has written (`out`), as entries of the log.
+fn say_what_lean_said(
+    log: &mut Log,
+    out: &lean_types::init::system::io::Output,
+    rel_lean_file: &FilePath,
+) {
+    let stdout = out.stdout().as_str().to_string();
+    if !stdout.is_empty() {
+        let mut txt = String::new();
+        for ln in stdout.split('\n') {
+            let msg = serial_message_of_line(ln);
+            if let Some(msg) = msg {
+                if !txt.is_empty() {
+                    log.push(crate::util::elog::INFO, &format!("stdout:\n{txt}"));
+                }
+                let msg = with_file_name(
+                    msg,
+                    crate::util::file_path::mk_rel_path_string(rel_lean_file.clone()),
+                );
+                // `logSerialMessage`: silent messages are not logged.
+                let silent = msg
+                    .as_obj()
+                    .ctor()
+                    .expect("a SerialMessage")
+                    .field(0)
+                    .ctor()
+                    .expect("a BaseMessage")
+                    .u8(2)
+                    != 0;
+                if !silent {
+                    log.push_entry(crate::util::log::entry_of_serial_message(msg));
+                }
+            } else if !(txt.is_empty() && ln.is_empty()) {
+                txt.push_str(ln);
+                txt.push('\n');
+            }
+        }
+        if !txt.is_empty() {
+            log.push(crate::util::elog::INFO, &format!("stdout:\n{txt}"));
+        }
+    }
+    let stderr = out.stderr().as_str().to_string();
+    if !stderr.is_empty() {
+        log.push(
+            crate::util::elog::INFO,
+            &format!("stderr:\n{}", slean_base::chars::trim_ascii(&stderr)),
+        );
+    }
+}
+
+/// Runs the module's `lean` as `making` says, in a process of its own (`alone`) or as the build runs any other: what it says, as the entries of an empty log; an error where
+/// it finds errors in the module. None where nobody can say what became of it. The module is where `making` has it made, and nobody else hears of this run.
+pub(crate) fn run_again(
+    making: &crate::build::native_slean::Making,
+    alone: bool,
+    rel_lean_file: &FilePath,
+) -> Option<Result<Obj, ()>> {
+    let ((lean, args, env), imports) = making.by()?;
+    let env: Vec<(&str, String)> = (env.iter())
+        .map(|(name, value)| (name.as_str(), value.clone()))
+        .collect();
+    let mut log = Log::of(LArray::<Obj>::new().into_obj());
+    let in_a_worker = || worker_output(lean, args, &env);
+    let out = (!alone).then(in_a_worker).flatten().or_else(|| {
+        let spawn_args = spawn(lean, args.to_vec(), env.clone());
+        let nothing = LOption::none();
+        let run = || crate::util::proc::raw_proc_in(&mut log, &spawn_args, true, &nothing);
+        crate::build::lake_workers::with_imports(imports, run).ok()
+    })?;
+    say_what_lean_said(&mut log, &out, rel_lean_file);
+    match (out.exit_code(), log.has_error_from(0)) {
+        (0, false) => Some(Ok(log.take())),
+        (1, true) => Some(Err(())),
+        _ => None,
+    }
 }
 
 /// `{msg with fileName}`: a `SerialMessage` holds its `BaseMessage String` (whose field 0 is
@@ -884,9 +1032,8 @@ fn serial_message_of_line(ln: &str) -> Option<lean_types::lean::message::SerialM
 /// The macOS bootstrap branch of `LeanLib.recBuildStatic`'s archive: the object files listed one
 /// per line in `<lib>.filelist`, then `libtool -static -o <lib> -filelist <lib>.filelist`.
 pub(crate) fn libtool_static(lib: FilePath, o_files: &LArray<FilePath>, log: Obj) -> Obj {
-    run(log, |log| {
-        create_parent_dirs(log, &lib)?;
-        let lib_s = lib.to_string().as_str().to_string();
+    makes(&lib, log, Writes::OneFile, |log, lib| {
+        let lib_s = s(lib);
         let filelist = format!("{lib_s}.filelist");
         let mut contents = String::new();
         for f in o_files.iter() {
@@ -909,8 +1056,8 @@ pub(crate) fn libtool_static(lib: FilePath, o_files: &LArray<FilePath>, log: Obj
             ],
             vec![],
         );
-        let r = crate::util::proc::proc(args, false, &lean_types::Option::none(), log.take());
-        log.adopt(r)
+        let made = proc_in(log, &args, false, &LOption::none());
+        archived(log, lib, made)
     })
 }
 
@@ -923,11 +1070,108 @@ pub(crate) fn spawn_args(cmd: &str, args: Vec<String>) -> SpawnArgs {
 mod tests {
     use super::*;
 
+    /// spec 017 FR77: a file that Lake is to take away first is none to the tool, and stands there for everybody else until the new one takes its place; where the tool fails,
+    /// or does nothing, it's gone. (Red first: it was gone all the while that the tool ran.)
+    #[test]
+    fn the_file_of_before_stays_while_a_tool_makes_the_new_one() {
+        let dir = std::env::temp_dir().join(format!("slean-file-stays-{}", std::process::id()));
+        for writes in [Writes::OneFile, Writes::Others, Writes::ByItsName] {
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let at = dir.join("a.o");
+            let there = || std::fs::read_to_string(&at).ok();
+            let make = |tool: &dyn Fn(&Path) -> bool| {
+                std::fs::write(&at, "before").unwrap();
+                let gone = at.clone();
+                let gone = move || std::fs::remove_file(gone).unwrap();
+                let made = || {
+                    let log = LArray::<Obj>::from_vec(vec![]).into_obj();
+                    let file = FilePath::mk(LString::new(at.to_str().unwrap()));
+                    makes(&file, log, writes, |log, out| {
+                        let out = PathBuf::from(s(out));
+                        assert!(!out.exists(), "the tool finds none");
+                        // (with its own name, as one gets it too that has made nothing, there's no other place for it)
+                        assert!(out == at || writes != Writes::ByItsName);
+                        assert_eq!(there().as_deref(), (out != at).then_some("before"));
+                        match tool(&out) {
+                            true => Ok(Obj::boxed(0)),
+                            false => Err(log.error("fails")),
+                        }
+                    })
+                };
+                goes::gone_for(&at, gone, made).ctor().unwrap().tag() == 0
+            };
+            let writes_it = |out: &Path| std::fs::write(out, "new").is_ok();
+            assert!(make(&writes_it));
+            assert_eq!(there().as_deref(), Some("new"));
+            assert!(!make(&|_| false));
+            assert_eq!(there(), None);
+            assert!(!make(&|out| !writes_it(out)));
+            assert_eq!(there(), None);
+            assert!(make(&|_| true));
+            assert_eq!(there(), None);
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// spec 017 FR77: an archive says nothing of when, by whom and with whose rights its members were made, a thin one neither, and holds what it held.
+    #[test]
+    fn an_archive_of_the_same_objects_is_the_same() {
+        let file = std::env::temp_dir().join(format!("slean-dates-{}.a", std::process::id()));
+        let head = |name: &str, of: [u64; 3], mode: &str, size: usize| {
+            let [time, user, group] = of;
+            format!("{name:<16}{time:<12}{user:<6}{group:<6}{mode:<8}{size:<10}`\n")
+        };
+        let archive = |of: [u64; 3], mode: &str, thin: bool| {
+            let mut text = String::from(if thin { "!<thin>\n" } else { "!<arch>\n" });
+            let table = if of[0] == 0 {
+                [0; 3]
+            } else {
+                [of[0] + 1, 0, 0]
+            };
+            text += &(head("/", table, "0", 4) + "abcd");
+            text += &format!("{:<48}{:<10}`\nx/\n\n", "//", 3);
+            for (name, bytes) in [("a.o/", "one"), ("/0", "four"), ("#1/8", "a longer name")] {
+                text += &head(name, of, mode, bytes.len());
+                if !thin {
+                    text += bytes;
+                    text += &"\n"[..bytes.len() % 2];
+                }
+            }
+            text
+        };
+        for thin in [false, true] {
+            for (of, mode) in [
+                ([1798566392, 0, 0], "100644"),
+                ([1798566445, 1000, 100], "100444"),
+                ([0; 3], "644"),
+            ] {
+                std::fs::write(&file, archive(of, mode, thin)).unwrap();
+                without_dates(&file).unwrap();
+                let made = std::fs::read_to_string(&file).unwrap();
+                assert_eq!(made, archive([0; 3], "644", thin));
+            }
+        }
+        // none, or cut off
+        let whole = archive([5; 3], "100644", false);
+        for text in [
+            "",
+            "!<arch>",
+            "no archive at all",
+            &whole[..70],
+            &whole[..30],
+        ] {
+            std::fs::write(&file, text).unwrap();
+            without_dates(&file).unwrap();
+            assert_eq!(std::fs::metadata(&file).unwrap().len(), text.len() as u64);
+        }
+        std::fs::remove_file(&file).unwrap();
+    }
+
     /// spec 017 FR77: a file that a tool makes has its name once it's whole: whoever reads it before that finds the one from before. What the log
     /// and the response file say is that name, and nothing is left beside it. A tool that writes another file by the name, or puts it into
     /// its own, has the right one. And where one fails, the file of before is gone if the tool had touched it.
     #[test]
-    #[cfg(target_os = "linux")]
     fn a_tools_file_has_its_name_once_it_is_whole() {
         let dir = std::env::temp_dir().join(format!("slean-tools-file-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -949,8 +1193,8 @@ mod tests {
                     writes,
                     |log, out| {
                         log.push(TRACE, &format!("makes {}!", s(out)));
-                        std::fs::write(format!("{}.rsp", s(out)), format!("-o {}", s(out)))
-                            .unwrap();
+                        let says = format!("-o {}", quoted(&s(out)));
+                        std::fs::write(format!("{}.rsp", s(out)), says).unwrap();
                         match tool(&s(out)) {
                             true => Ok(Obj::boxed(0)),
                             false => Err(log.error("fails")),
@@ -963,7 +1207,7 @@ mod tests {
                 assert_eq!(first.as_str(), format!("makes {name}!"));
                 assert_eq!(log.len(), if is_right { 1 } else { 2 });
                 let rsp = std::fs::read_to_string(format!("{name}.rsp")).unwrap();
-                assert_eq!(rsp, format!("-o {name}"));
+                assert_eq!(rsp, format!("-o {}", quoted(name)));
                 is_right
             };
             let write = |out: &str, text: &str| std::fs::write(out, text).unwrap();

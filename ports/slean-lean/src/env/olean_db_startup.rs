@@ -528,11 +528,14 @@ pub fn init_fn_namespaces_ext() -> Result<Obj, IoError> {
         core,
         namespaces_ext_export_pap(Obj::boxed(0)).into_obj(),
     );
-    crate::env::environment::register_persistent_env_extension_unsafe(
+    let ext = crate::env::environment::register_persistent_env_extension_unsafe(
         &lean_types::init::prelude::Inhabited::<Obj>::from_obj(Obj::boxed(0)),
         Shared::new(d).into_inner(),
-    )
-    .map(lean_obj::Value::into_obj)
+    )?;
+    // (its function reads which of the modules are imported publicly)
+    use crate::env::parallel_import::{Step, note_step};
+    note_step(&ext, Step::Reads(Vec::new()));
+    Ok(lean_obj::Value::into_obj(ext))
 }
 
 /// `namespacesExt`'s `addEntryFn`: `fun s n => s.insert n .public` (local entries are not from

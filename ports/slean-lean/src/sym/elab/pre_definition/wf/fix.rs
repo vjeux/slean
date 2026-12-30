@@ -160,7 +160,7 @@ impl Rec<'_> {
             trace(m, cls(), || {
                 c(of_str("replaceRecApp: eta-expanding"), indent_expr(e))
             })?;
-            let e2 = crate::meta::basic_misc::exports::eta_expand(m, e.clone())?;
+            let e2 = crate::meta::basic_misc::eta_expand(m, e.clone())?;
             return self.r#loop(m, f, &e2);
         }
         let a = self.r#loop(m, f, &get_bang(&args, self.fixed_prefix_size))?;
@@ -209,7 +209,7 @@ impl Rec<'_> {
             let (e0, e1) = (e.clone(), e2.clone());
             m.with_transparency(lean_types::init::meta_types::TransparencyMode::All, |m| {
                 m.with_new_mctx_depth(false, |m| -> Res<()> {
-                    if !crate::meta::check::exports::is_type_correct(m, e1.clone())? {
+                    if !crate::meta::check::is_type_correct(m, &e1)? {
                         return throw(
                             m,
                             c(

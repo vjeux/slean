@@ -904,8 +904,7 @@ pub fn mk_context(
             }
         }
     }
-    let backward_rules =
-        crate::tactic_do::vc_gen::context::exports::mk_backward_rules(m.inner_mut())?;
+    let backward_rules = crate::tactic_do::vc_gen::context::mk_backward_rules(m.inner_mut())?;
     let all_spec_thms = crate::tactic_do::vc_gen::spec_db::exports::add_simp_specs(
         m.inner_mut(),
         spec_thms,
@@ -1647,9 +1646,9 @@ pub fn elab_vcgen(
             None => core,
         };
         let goal = crate::tactic::elab::tactic::basic::get_main_goal(t)?;
-        let params = crate::grind::main_driver::exports::mk_default_params(
+        let params = crate::grind::main_driver::mk_default_params(
             t.inner_mut().inner_mut(),
-            grind_config_no_clean(),
+            &grind_config_no_clean(),
         )?;
         let k = lean_obj::closure::Closure::monadic_over::<lean_types::monad::GrindTacticFamily, _>(
             step,

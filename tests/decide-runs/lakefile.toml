@@ -1,0 +1,21 @@
+name = "decideruns"
+defaultTargets = ["Vocab", "rules", "questions"]
+
+[[require]]
+name = "kerneldecide"
+path = "../../proofs/kernel-decide"
+
+[[lean_lib]]
+name = "Vocab"
+
+# Whether the steps that the proof allows are official Lean's: asked of its kernel, in environments made at random of what's in `Vocab.lean`.
+[[lean_exe]]
+name = "rules"
+root = "Rules"
+supportInterpreter = true
+
+# What official Lean says of the questions that the kernel asked.
+[[lean_exe]]
+name = "questions"
+root = "Questions"
+supportInterpreter = true

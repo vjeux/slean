@@ -48,25 +48,6 @@ pub fn open_abstract_mvars_result(
     crate::meta::meta_telescope::exports::lambda_meta_telescope(m, &e, &num)
 }
 
-/// The compiled entries.
-pub mod exports {
-
-    use super::*;
-
-    /// `Lean.Meta.openAbstractMVarsResult`.
-    pub fn open_abstract_mvars_result(
-        m: &mut MetaM<'_>,
-        a: AbstractMVarsResult,
-    ) -> MetaResult<
-        lean_types::Prod<
-            LArray<Expr>,
-            lean_types::Prod<LArray<lean_types::Boxed<lean_types::lean::expr::BinderInfo>>, Expr>,
-        >,
-    > {
-        super::open_abstract_mvars_result(m, &a)
-    }
-}
-
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.
 pub mod lean_consts {

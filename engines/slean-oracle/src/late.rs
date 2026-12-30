@@ -8,6 +8,7 @@
 
 use crate::corpus::{self, CmdTask, Ctx, Item, ItemResult, Status};
 use crate::process::{Exit, Spec};
+use crate::repo_root;
 use crate::workers::{Alone, Said};
 use std::path::{Path, PathBuf};
 
@@ -16,14 +17,6 @@ const COPIES: usize = 8;
 
 /// The file that says what it finds of all that those of `tests/sessions` change.
 const OBSERVER: &str = "tests/sessions/found/what_the_others_left.lean";
-
-/// Slean's own checkout, which this oracle was built from.
-fn repo_root() -> &'static Path {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .nth(2)
-        .expect("engines/slean-oracle sits two levels below the repository root")
-}
 
 /// The `.lean` files in the directory `dir` of the checkout, by their names.
 fn files(dir: &str) -> Result<Vec<PathBuf>, String> {

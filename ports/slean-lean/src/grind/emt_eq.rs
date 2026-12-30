@@ -578,7 +578,7 @@ pub fn detect_generalized_patterns_q(m: &mut MetaM<'_>, ty: Expr) -> Res<Expr> {
             if crate::data::vocab::expr2::contains_fvar(rhs, fvar_id) {
                 return None;
             }
-            if crate::meta::meta_tactic::fvar_subst::exports::contains(s, fvar_id) {
+            if crate::meta::meta_tactic::fvar_subst::contains(s, fvar_id) {
                 return None;
             }
             Some((
@@ -605,7 +605,7 @@ pub fn detect_generalized_patterns_q(m: &mut MetaM<'_>, ty: Expr) -> Res<Expr> {
                     lhs,
                     rhs,
                 );
-                s = crate::meta::meta_tactic::fvar_subst::exports::insert(s, fvar_id, p);
+                s = crate::meta::meta_tactic::fvar_subst::insert(s, fvar_id, p);
             } else if let Some(a) = app_of(&f, &args, HEQ.get(), 4) {
                 let (alpha, lhs, beta, rhs) =
                     (a[0].clone(), a[1].clone(), a[2].clone(), a[3].clone());
@@ -620,10 +620,10 @@ pub fn detect_generalized_patterns_q(m: &mut MetaM<'_>, ty: Expr) -> Res<Expr> {
                     lhs,
                     rhs,
                 );
-                s = crate::meta::meta_tactic::fvar_subst::exports::insert(s, fvar_id, p);
+                s = crate::meta::meta_tactic::fvar_subst::insert(s, fvar_id, p);
             }
         }
-        if crate::meta::meta_tactic::fvar_subst::exports::is_empty(&s) {
+        if crate::meta::meta_tactic::fvar_subst::is_empty(&s) {
             return Ok(ty0);
         }
         let result_type2 = crate::meta::meta_tactic::fvar_subst::apply(&s, &result_type);

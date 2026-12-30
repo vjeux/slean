@@ -1,11 +1,13 @@
 import Registers
 import Moves
+import Slots
 /-!
-slean's checks of registers and of moves beside the proved ones. Each line of its log `registers` is a function, or a copy of one with a
+slean's checks of registers, of moves and of slots beside the proved ones. Each line of its log `registers` is a function, or a copy of one with a
 fault planted in the places that its variables were given: the kind of fault, whether a path taken at random read a wrong value (`stray`),
 what slean's check says, and the function and what its blocks rely on as numbers. Of its log `moves` a line has the function as the register
-allocator left it, what became of each move, what is so where each block begins, and the function as it's compiled. Here the proved checks
-answer, on the same numbers: `tie registers LOG…`, `tie moves LOG…`.
+allocator left it, what became of each move, what is so where each block begins, and the function as it's compiled; of its log `frame-slots` the
+function before and as it's compiled, and what is needed where each block begins, with the slot that it's in. Here the proved checks
+answer, on the same numbers: `tie registers LOG…`, `tie moves LOG…`, `tie frame-slots LOG…`.
 -/
 open Registers
 
@@ -91,8 +93,16 @@ def moves : P (Except String Bool) := do
     return .error "what is compiled isn't the function with what became of its moves"
   return .ok (Moves.check f fates.toList g begins.toList)
 
+/-- What the proved check says of a line of the log `frame-slots`. -/
+def slots : P Bool := do
+  let f ← func
+  let _ ← facts
+  let f' ← func
+  let _ ← facts
+  return Slots.check f f' (← many (many (return (← place, ← place))))
+
 def main (args : List String) : IO UInt32 := do
-  let area :: files := args | IO.println "registers or moves, and logs"; return 1
+  let area :: files := args | IO.println "registers, moves or frame-slots, and logs"; return 1
   let mut (read, yes, differ) := (0, 0, 0)
   for f in files do
     let h ← IO.FS.Handle.mk f .read
@@ -103,7 +113,10 @@ def main (args : List String) : IO UInt32 := do
       let kind :: stray :: said :: _ := l.splitOn " " | IO.println s!"unreadable: {l.take 80}"; return 1
       if said == "unread" then continue
       let ns ← IO.ofExcept (numbers (l.drop (kind.length + stray.length + said.length + 3)).toString)
-      let (says, rest) := (if area == "moves" then moves else return .ok (← registers)).run ns
+      let (says, rest) := (match area with
+        | "moves" => moves
+        | "frame-slots" => return .ok (← slots)
+        | _ => return .ok (← registers)).run ns
       unless rest.isEmpty do IO.println s!"unreadable: {rest.length} numbers left"; return 1
       let mine := match says with
         | .ok says => if says then "yes" else "no"

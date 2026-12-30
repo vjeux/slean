@@ -125,7 +125,7 @@ fn closure_calls_use_lean_apply_n_direct() {
         .find(|m| m.name == name)
         .expect("Ap");
     let (objs, _) =
-        aot::compile_modules(Arc::new(env), &[Arc::new(info)], &dir.join("o"), 1, false).unwrap();
+        aot::compile_modules(Arc::new(env), &[Arc::new(info)], &dir.join("o"), false).unwrap();
     let (_, imported) = object_symbols(&objs[0]);
     assert!(imported.contains("lean_apply_1"), "{imported:?}");
     assert!(!imported.contains("lean_apply_n"), "{imported:?}");

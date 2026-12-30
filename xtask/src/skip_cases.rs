@@ -4,8 +4,9 @@
 //! Each file `tests/skip/*.cases` has many: a description, then markers at the start of a line:
 //!
 //! - `--! case TITLE`: a case begins;
-//! - `--! kept`, `--! runs` or `--! needn't`: what comes of its last module after the edit. It's kept; it runs again, and stock Lean makes another
-//!   one then; or it runs again though stock Lean makes the same, which costs time and nothing else;
+//! - `--! kept`, `--! runs`, `--! needn't` or `--! varies`: what comes of its last module after the edit. It's kept; it runs again, and stock Lean makes another
+//!   one then; it runs again though stock Lean makes the same, which costs time and nothing else; or it's kept, and stock Lean makes another one in each run,
+//!   edited or not, so that nobody can tell by its files whether that was right: then the builds go on without an error;
 //! - `--! file M.lean`: the lines up to the next marker are the text of the module `M`. The modules come in the order of their imports, and the last
 //!   one loads them all;
 //! - `--! then`: the edit begins. `--! more M.lean`: the lines stand at the end of `M` besides; `--! more N M.lean`: they stand there `N` times, each
@@ -33,7 +34,7 @@ use slean_base::record::{Id, Record};
 use slean_oracle::process::{self, Exit, Spec};
 use slean_oracle::toolchain::clean_env;
 use slean_pack::calls::Callers;
-use slean_pack::changes;
+use slean_pack::{changes, lake_traces};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
@@ -50,6 +51,7 @@ enum Comes {
     Kept,
     Runs,
     Neednt,
+    Varies,
 }
 
 /// The modules' texts, by their files, in the order of their imports.
@@ -100,6 +102,7 @@ fn parse(text: &str) -> Result<Vec<Case>, String> {
             "kept" => case.comes = Comes::Kept,
             "runs" => case.comes = Comes::Runs,
             "needn't" => case.comes = Comes::Neednt,
+            "varies" => case.comes = Comes::Varies,
             "then" => {
                 (to, then) = (None, true);
                 case.after = case.before.clone();
@@ -337,9 +340,21 @@ fn wrong(
     let [stock, slean] = &came[..] else {
         return Err("two Leans".to_string());
     };
-    if varies {
-        let kept = "KEPT WRONGLY: stock Lean says something else in each run of it";
-        return Ok(why.is_none().then(|| kept.to_string()));
+    match (varies, case.comes, &why) {
+        (true, Comes::Varies, None) => return Ok(None),
+        (_, Comes::Varies, Some(why)) => {
+            return Ok(Some(format!("it runs again, and it needn't: {why}")));
+        }
+        (false, Comes::Varies, None) => {
+            let same = "stock Lean says the same in both runs of it, so it shows nothing";
+            return Ok(Some(same.to_string()));
+        }
+        (true, _, None) => {
+            let kept = "KEPT WRONGLY: stock Lean says something else in each run of it";
+            return Ok(Some(kept.to_string()));
+        }
+        (true, _, Some(_)) => return Ok(None),
+        (false, ..) => {}
     }
     // (one that runs again can say something else in slean each time, its heartbeats: whether it had to run, stock Lean
     // says)
@@ -400,6 +415,10 @@ impl Package<'_> {
     }
 }
 
+/// Each module that would stay is built, or none (which `lake build` does now and then, by chance).
+const AGAIN: &str = "all-again";
+const NEVER: &str = "none-again";
+
 /// What the script of [`lakefile_in_lean`] says before each of its builds.
 const NEXT: &str = "--- the next build";
 
@@ -458,6 +477,18 @@ impl Build {
         Build::with(slean, dir, what, cache, &args)
     }
 
+    /// The same, of the module `of` alone and what it imports.
+    pub(crate) fn run_of(
+        slean: &Path,
+        dir: &Path,
+        what: &str,
+        cache: Option<PathBuf>,
+        of: &str,
+    ) -> Result<Build, String> {
+        let args = ["build", "--no-ansi", of];
+        Build::with(slean, dir, what, cache, &args)
+    }
+
     /// The same by one process that builds once for each of `dirs`, with the files that are there in the project's place ([`lakefile_in_lean`]). What it
     /// says is the last build's.
     pub(crate) fn run_each(
@@ -488,6 +519,14 @@ impl Build {
         let lake = Build::lake(slean, dir, cache, args);
         let lake = lake.env("SLEAN_LOG", format!("asked={}", why.display()));
         Build::ran_as(&lake, dir, &log, &why)
+    }
+
+    /// The same, in which each module that would stay is built all the same, to see if that's right ([`AGAIN`]).
+    fn again(slean: &Path, dir: &Path, what: &str) -> Result<Build, String> {
+        let [log, why] = ["log", "asked"].map(|kind| dir.join(format!("{what}.{kind}")));
+        let lake = Build::lake(slean, dir, None, &["build", "--no-ansi"]);
+        let lake = lake.env("SLEAN_LOG", format!("asked={}", why.display()));
+        Build::ran_as(&lake.env("SLEAN_DEBUG", AGAIN), dir, &log, &why)
     }
 
     /// What `lake` makes of the project in `dir`, which says what it does in `log`, and why in `why`.
@@ -558,7 +597,7 @@ impl Build {
     fn lake(slean: &Path, dir: &Path, cache: Option<PathBuf>, args: &[&str]) -> Spec {
         let lake = clean_env(Spec::new(slean.join("bin/lake"), dir))
             .env("SLEAN_CDN", "0")
-            .env("SLEAN_DEBUG", "asked")
+            .env("SLEAN_DEBUG", NEVER)
             .env("LEAN_NUM_THREADS", "2")
             // (a panic's message has the addresses otherwise)
             .env("LEAN_BACKTRACE", "0");
@@ -746,10 +785,14 @@ fn wrong_in_lake(
         .or_else(|| missing.map(|what| format!("in Lake's artifact cache: {what}")));
     let how = line.unwrap_or_else(|| "(nothing)".to_string());
     Ok(match (wrong, is_kept, case.comes) {
+        // (a build from nothing says something else each time)
+        (_, true, Comes::Varies) => None,
         (Some(what), _, _) => Some(format!(
             "WRONG IN LAKE'S BUILD, which says of it: {how}. {what}"
         )),
-        (None, false, Comes::Kept) => Some(format!("Lake runs it again, and it needn't: {how}")),
+        (None, false, Comes::Kept | Comes::Varies) => {
+            Some(format!("Lake runs it again, and it needn't: {how}"))
+        }
         // (one that runs again by itself can be kept here, and rightly: Lake has the sources in another directory)
         (None, ..) => None,
     })
@@ -860,6 +903,94 @@ fn wrong_over_a_pack(case: &Case, slean: &Path, dir: &Path) -> Result<Option<Str
         .map(|how| format!("WRONG OVER A PACKAGE'S PACK: beside a build from nothing: {how}")))
 }
 
+/// What's wrong with the case, in `dir`, where each module that would stay is built all the same, to see if that's right ([`AGAIN`]), if something
+/// is. After the edit nothing may be found. Then no record says any more that something was asked for, and the edit is taken back: every module above it would
+/// stay, and it has to be found just where one comes out as another; and not where it says something else in each run (or goes by the count of heartbeats, which is another in each), which its record says no more then, either.
+fn wrong_where_it_is_seen_to(
+    case: &Case,
+    slean: &Path,
+    dir: &Path,
+) -> Result<Option<String>, String> {
+    let modules: Vec<String> = (case.before.iter())
+        .map(|(name, _)| name.trim_end_matches(".lean").to_string())
+        .collect();
+    std::fs::create_dir_all(dir).map_err(|e| at(dir, e))?;
+    let package = Package {
+        name: "case",
+        lib: "Case",
+        roots: &modules,
+        requires: &[],
+        cache: None,
+    };
+    std::fs::write(dir.join("lakefile.toml"), package.lakefile()).map_err(|e| at(dir, e))?;
+    let write = |files: &Files| {
+        files.iter().try_for_each(|(name, text)| {
+            let file = dir.join(name);
+            std::fs::write(&file, text).map_err(|e| at(&file, e))
+        })
+    };
+    write(&case.before)?;
+    Build::run(slean, dir, "before", None)?;
+    write(&case.after)?;
+    let after = Build::again(slean, dir, "after")?;
+    const FOUND: &str = "as it was, and wrongly: built again";
+    // (a run that was given the count of heartbeats goes by that: how many a run takes until then isn't the same each time)
+    let counts = after.why.contains("the count of heartbeats");
+    if after.said.contains(FOUND) {
+        return Ok(Some(format!("WRONG, AS LAKE FOUND: {}", after.said)));
+    }
+    for m in &modules {
+        let [own, trace] =
+            ["slean", "trace"].map(|end| dir.join(format!(".lake/build/lib/lean/{m}.{end}")));
+        if let Some((_, mut kept)) = lake_traces::kept_in(&own, &trace) {
+            if let Some(asked) = &mut kept.asked {
+                asked.record = slean_base::record::Record::default();
+            }
+            lake_traces::fill_new(&own, &[], &[], &kept).map_err(|e| at(&own, e))?;
+        }
+    }
+    write(&case.before)?;
+    let back = Build::again(slean, dir, "back")?;
+    // (as it was after the edit, which is what would have stayed: its files, and what its run said)
+    let is_another = |m: &&String| {
+        let runs = format!("{m}.slean: would stay, and runs to see");
+        let its = |of: &Build| {
+            let its = |(f, says): (&String, &Vec<u8>)| {
+                let end = f.split_once(&format!("lib/lean/{m}."))?.1;
+                match end.ends_with(".trace") {
+                    false => Some(says.clone()),
+                    true => {
+                        let trace: serde_json::Value = serde_json::from_slice(says).ok()?;
+                        Some(format!("{} {}", trace["outputs"], trace["log"]).into_bytes())
+                    }
+                }
+            };
+            of.files.iter().filter_map(its).collect::<Vec<_>>()
+        };
+        back.why.contains(&runs) && its(&after) != its(&back)
+    };
+    let another = modules.iter().find(is_another);
+    let found = back.said.contains(FOUND);
+    let varies = |m: &String| back.why.contains(&format!("{m}.slean: varies by itself"));
+    Ok(match another {
+        Some(m) if counts && !found && varies(m) => None,
+        _ if case.comes == Comes::Varies => match (found, another) {
+            (true, _) => Some(format!("LAKE CALLS IT WRONG that it varies: {}", back.said)),
+            (false, None) => Some("it says the same each time, so it shows nothing".to_string()),
+            (false, Some(_)) => None,
+        },
+        Some(m) if !found => Some(format!(
+            "LAKE DOESN'T FIND that {m} is another: {}",
+            back.said
+        )),
+        None if found => Some(format!(
+            "LAKE FINDS ANOTHER ONE where there's none: {}",
+            back.said
+        )),
+        _ => None,
+    })
+}
+
 /// How many modules have the last one's text where they share an import ([`wrong_where_many_share`]).
 const MANY: usize = 4;
 
@@ -902,10 +1033,11 @@ fn wrong_where_many_share(
             Build::lake(slean, dir, None, &args),
             dir.join(format!("{what}.log")),
         );
-        let lake = match shares {
-            true => lake.env("SLEAN_TUNE", "session-base-min-modules=1"),
-            false => lake.env("SLEAN_TUNE", "session-bases=0"),
+        let bases = match shares {
+            true => "session-base-min-modules=1",
+            false => "session-bases=0",
         };
+        let lake = lake.env("SLEAN_TUNE", bases);
         let why = dir.join(format!("{what}.asked"));
         let logs = format!("asked={},env-loader={}", why.display(), imports.display());
         let its = Build::ran_as(&lake.env("SLEAN_LOG", logs), dir, &log, &why)?;
@@ -948,7 +1080,6 @@ fn together(root: &Path, slean: &Path, dir: PathBuf, jobs: usize) -> Result<(), 
     let build = clean_env(Spec::new(slean.join("bin/lake"), &dir))
         .env("SLEAN_CDN", "0")
         .env("CI", "1")
-        .env("SLEAN_DEBUG", "asked")
         .env("SLEAN_LOG", format!("env-loader={}", imports.display()))
         .args(["build", "--no-cache"]);
     let log = dir.join("build.log");
@@ -1002,6 +1133,8 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let out = root.join("target/skip-cases");
     let _ = std::fs::remove_dir_all(&out);
     let all: Vec<(usize, &Case)> = cases.iter().enumerate().collect();
+    // (what's held beside a build from nothing says the same in each run)
+    let is_fixed = |case: &Case| !args.has("blind") && case.comes != Comes::Varies;
     let side = |i: usize, lean: &Path, is_slean: bool| Side {
         lean: lean.join("bin/lean"),
         dir: out.join(format!("{i}/{}", if is_slean { "slean" } else { "stock" })),
@@ -1026,28 +1159,34 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let in_one = par_map(&all, jobs, |(i, case)| {
         let dir = out.join(format!("{i}/one-process"));
         let wrong = || wrong_in_one_process(case, &slean, &dir).unwrap_or_else(Some);
-        (!args.has("blind")).then(wrong).flatten()
+        is_fixed(case).then(wrong).flatten()
     });
     let over = par_map(&all, jobs, |(i, case)| {
         let dir = out.join(format!("{i}/over-a-pack"));
         let wrong = || wrong_over_a_pack(case, &slean, &dir).unwrap_or_else(Some);
+        is_fixed(case).then(wrong).flatten()
+    });
+    let seen_to = par_map(&all, jobs, |(i, case)| {
+        let dir = out.join(format!("{i}/seen-to"));
+        let wrong = || wrong_where_it_is_seen_to(case, &slean, &dir).unwrap_or_else(Some);
         (!args.has("blind")).then(wrong).flatten()
     });
     let sharing = par_map(&all, jobs, |(i, case)| {
         let dir = out.join(format!("{i}/sharing"));
         let its = || wrong_where_many_share(case, &slean, &dir).unwrap_or_else(|e| (Some(e), 0));
-        (!args.has("blind")).then(its).unwrap_or_default()
+        is_fixed(case).then(its).unwrap_or_default()
     });
     let (sharing, taken): (Vec<_>, Vec<usize>) = sharing.into_iter().unzip();
     let mut bad = Vec::new();
-    let each = [found, in_lake, with_cache, in_one, over, sharing];
+    let each = [found, in_lake, with_cache, in_one, over, seen_to, sharing];
     for ((i, case), wrong) in each.into_iter().flat_map(|of| all.iter().zip(of)) {
         bad.extend(wrong.map(|w| format!("{} (target/skip-cases/{i}): {w}", case.title)));
     }
     let of = |comes| cases.iter().filter(|c| c.comes == comes).count();
-    let (kept, runs, neednt) = (of(Comes::Kept), of(Comes::Runs), of(Comes::Neednt));
+    let [kept, runs, neednt, varies] =
+        [Comes::Kept, Comes::Runs, Comes::Neednt, Comes::Varies].map(of);
     println!(
-        "skip-cases: {} cases: {kept} kept, {runs} have to run again, {neednt} do and needn't; {} times a module took another one's import",
+        "skip-cases: {} cases: {kept} kept, {runs} have to run again, {neednt} do and needn't, {varies} vary by themselves and are kept; {} times a module took another one's import",
         cases.len(),
         taken.iter().sum::<usize>()
     );

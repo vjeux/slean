@@ -9,7 +9,7 @@ pub(crate) use crate::core::rt::monad_env::{
 use crate::core::rt::trace::TraceM;
 pub(crate) use crate::data::names::of as name_of;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
-use lean_types::init::prelude::{Name, SourceInfo, SourceInfoView, Syntax, SyntaxView};
+use lean_types::init::prelude::{Name, SourceInfo, Syntax, SyntaxView};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::message::MessageData;
 use lean_types::prelude::*;
@@ -84,24 +84,9 @@ pub(crate) fn is_none(stx: &Syntax) -> bool {
     }
 }
 
-/// `stx.getOptional?`: the one argument of a null node with one argument.
-pub(crate) fn get_optional(stx: &Syntax) -> Option<Syntax> {
-    match stx.view() {
-        SyntaxView::Node { kind, args, .. } if kind == NULL_KIND.get() && args.len() == 1 => {
-            args.get(0).cloned()
-        }
-        _ => None,
-    }
-}
-
 /// `stx.isIdent`.
 pub(crate) fn is_ident(stx: &Syntax) -> bool {
     matches!(stx.view(), SyntaxView::Ident { .. })
-}
-
-/// `stx.isMissing`.
-pub(crate) fn is_missing(stx: &Syntax) -> bool {
-    matches!(stx.view(), SyntaxView::Missing)
 }
 
 /// `stx.getId`: an identifier's name, anonymous otherwise.
@@ -118,16 +103,6 @@ pub(crate) fn is_token(stx: &Syntax, tk: &str) -> bool {
         SyntaxView::Atom { val, .. } => slean_base::chars::trim_ascii(val.as_str()) == tk,
         _ => false,
     }
-}
-
-/// `stx.getSepArgs`: the arguments at even positions (separators dropped).
-pub(crate) fn sep_args(stx: &Syntax) -> LArray<Syntax> {
-    LArray::from_vec(args(stx).iter().step_by(2).cloned().collect())
-}
-
-/// Whether the source info is `.original ..`.
-pub(crate) fn is_original(info: &SourceInfo) -> bool {
-    matches!(info.view(), SourceInfoView::Original { .. })
 }
 
 /// `mkNullNode args`.

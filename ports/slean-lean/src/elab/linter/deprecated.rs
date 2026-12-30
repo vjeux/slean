@@ -9,7 +9,7 @@
 use crate::core::rt::log::log_warning;
 use crate::core::rt::names::name;
 use crate::elab::print::cat;
-use lean_obj::{LString, Nat};
+use crate::elab_decl::util::text as s;
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::message::MessageData;
@@ -55,11 +55,6 @@ pub fn get_deprecated_new_name(
 pub fn is_deprecation_warning(msg: &MessageData) -> bool {
     let tag = name(&["Lean", "Linter", "deprecatedAttr"]);
     crate::elab::linter::unused_variables::message_has_tag(msg, &|n| *n == tag)
-}
-
-/// `toMessageData s` for a string (`stringToMessageData`).
-fn s(text: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(text))
 }
 
 fn of_const_name(n: &Name, full: bool) -> MessageData {
@@ -224,9 +219,4 @@ pub mod entries {
             None => lean_types::Option::none(),
         }
     }
-}
-
-#[allow(dead_code)]
-fn _nat(n: usize) -> Nat {
-    Nat::small(n)
 }

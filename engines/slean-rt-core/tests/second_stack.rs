@@ -1,9 +1,5 @@
 //! spec 015 FR90: an evaluation runs on a stack of its own, which an error can leave for good.
-#![cfg(all(
-    feature = "abi",
-    unix,
-    any(target_arch = "x86_64", target_arch = "aarch64")
-))]
+#![cfg(feature = "abi")]
 
 use slean_base::scoped;
 use slean_base::stack::low;
@@ -198,6 +194,66 @@ fn an_evaluation_has_what_is_left_of_its_threads_stack() {
     here_and_in_another(&left, 3);
 }
 
+/// spec 015 FR90: every second stack is as large as the thread's own, whichever evaluation got it first: so a recursion ends by what's left of it (as Lean's end with an error), and
+/// never runs over it.
+#[test]
+fn a_second_stack_that_is_used_again_is_as_large_as_any() {
+    const SIZE: usize = 24 << 20;
+    /// Goes down until `left` bytes are left, and does `then` there.
+    #[inline(never)]
+    fn until(left: usize, then: &dyn Fn()) -> usize {
+        let frame = std::hint::black_box([left; 512]);
+        let below = match slean_base::stack::left() > left {
+            true => until(left, then),
+            false => {
+                then();
+                0
+            }
+        };
+        below + std::hint::black_box(&frame)[7] / left.max(1)
+    }
+    let run = || {
+        let _signals = slean_base::stack::started_with(SIZE);
+        let to_the_end = || assert!(evaluate(|| until(0, &|| ())).is_some());
+        to_the_end();
+        evaluate(|| {
+            // one that begins where little is left, and is over; then one that has it all
+            until(1 << 20, &|| to_the_end());
+            to_the_end();
+            assert_eq!(evaluate(|| until(0, &|| assert!(leave()))), None);
+            to_the_end();
+        })
+        .unwrap();
+        to_the_end();
+    };
+    let thread = slean_base::thread::Builder::new().stack_size(SIZE);
+    thread.spawn(run).unwrap().join().unwrap();
+}
+
+/// spec 015 FR90: a thread that has evaluated gives back what it had for itself as it ends, as any other does, whether it had that before or since.
+#[test]
+fn a_thread_that_evaluated_ends_as_any_other() {
+    static DROPPED: AtomicU32 = AtomicU32::new(0);
+    thread_local! {
+        static BEFORE: Says = const { Says(&DROPPED) };
+        static INSIDE: Says = const { Says(&DROPPED) };
+    }
+    for (has_some, drops) in [(true, 2), (false, 1)] {
+        let run = move || {
+            if has_some {
+                BEFORE.with(|_| ());
+            }
+            assert_eq!(evaluate(|| INSIDE.with(|_| 7)), Some(7));
+            assert_eq!(evaluate(|| down(10, &|| assert!(leave()))), None);
+            assert_eq!(evaluate(|| evaluate(|| 8)), Some(Some(8)));
+            assert_eq!(DROPPED.load(Ordering::Relaxed), 0);
+        };
+        let thread = slean_base::thread::Builder::new();
+        thread.spawn(run).unwrap().join().unwrap();
+        assert_eq!(DROPPED.swap(0, Ordering::Relaxed), drops);
+    }
+}
+
 /// spec 015 FR90: ten thousand evaluations that are left cost what their frames hold, and no more address
 /// space than that: the rest of each stack goes back at once. In a process of its own, whose memory no other test's
 /// threads change.
@@ -254,7 +310,7 @@ fn under_an_address_space_limit_evaluations_have_no_stack_of_their_own() {
 
 /// Calls `f` with a number of its own in each register that a function must leave as it was: whether each has
 /// its number afterwards.
-#[cfg(target_arch = "x86_64")]
+#[cfg(all(target_arch = "x86_64", unix))]
 #[unsafe(naked)]
 extern "C" fn leaves_the_registers(f: extern "C" fn()) -> bool {
     core::arch::naked_asm!(
@@ -291,6 +347,120 @@ extern "C" fn leaves_the_registers(f: extern "C" fn()) -> bool {
         "pop r14",
         "pop r13",
         "pop r12",
+        "pop rbp",
+        "pop rbx",
+        "ret",
+    )
+}
+
+/// As the one before, by Windows' convention: `rdi`, `rsi` and `xmm6` to `xmm15` are to stay as they were, too.
+#[cfg(all(target_arch = "x86_64", windows))]
+#[unsafe(naked)]
+extern "C" fn leaves_the_registers(f: extern "C" fn()) -> bool {
+    core::arch::naked_asm!(
+        "push rbx",
+        "push rbp",
+        "push rdi",
+        "push rsi",
+        "push r12",
+        "push r13",
+        "push r14",
+        "push r15",
+        "sub rsp, 200",
+        "movaps [rsp + 32], xmm6",
+        "movaps [rsp + 48], xmm7",
+        "movaps [rsp + 64], xmm8",
+        "movaps [rsp + 80], xmm9",
+        "movaps [rsp + 96], xmm10",
+        "movaps [rsp + 112], xmm11",
+        "movaps [rsp + 128], xmm12",
+        "movaps [rsp + 144], xmm13",
+        "movaps [rsp + 160], xmm14",
+        "movaps [rsp + 176], xmm15",
+        "mov ebx, 1",
+        "mov ebp, 2",
+        "mov edi, 3",
+        "mov esi, 4",
+        "mov r12d, 5",
+        "mov r13d, 6",
+        "mov r14d, 7",
+        "mov r15d, 8",
+        "movq xmm6, rbx",
+        "movq xmm7, rbp",
+        "movq xmm8, rdi",
+        "movq xmm9, rsi",
+        "movq xmm10, r12",
+        "movq xmm11, r13",
+        "movq xmm12, r14",
+        "movq xmm13, r15",
+        "movq xmm14, rbx",
+        "movq xmm15, rbp",
+        "call rcx",
+        "xor eax, eax",
+        "movq rdx, xmm6",
+        "xor rdx, 1",
+        "or rax, rdx",
+        "movq rdx, xmm7",
+        "xor rdx, 2",
+        "or rax, rdx",
+        "movq rdx, xmm8",
+        "xor rdx, 3",
+        "or rax, rdx",
+        "movq rdx, xmm9",
+        "xor rdx, 4",
+        "or rax, rdx",
+        "movq rdx, xmm10",
+        "xor rdx, 5",
+        "or rax, rdx",
+        "movq rdx, xmm11",
+        "xor rdx, 6",
+        "or rax, rdx",
+        "movq rdx, xmm12",
+        "xor rdx, 7",
+        "or rax, rdx",
+        "movq rdx, xmm13",
+        "xor rdx, 8",
+        "or rax, rdx",
+        "movq rdx, xmm14",
+        "xor rdx, 1",
+        "or rax, rdx",
+        "movq rdx, xmm15",
+        "xor rdx, 2",
+        "or rax, rdx",
+        "xor rbx, 1",
+        "or rax, rbx",
+        "xor rbp, 2",
+        "or rax, rbp",
+        "xor rdi, 3",
+        "or rax, rdi",
+        "xor rsi, 4",
+        "or rax, rsi",
+        "xor r12, 5",
+        "or rax, r12",
+        "xor r13, 6",
+        "or rax, r13",
+        "xor r14, 7",
+        "or rax, r14",
+        "xor r15, 8",
+        "or rax, r15",
+        "sete al",
+        "movaps xmm6, [rsp + 32]",
+        "movaps xmm7, [rsp + 48]",
+        "movaps xmm8, [rsp + 64]",
+        "movaps xmm9, [rsp + 80]",
+        "movaps xmm10, [rsp + 96]",
+        "movaps xmm11, [rsp + 112]",
+        "movaps xmm12, [rsp + 128]",
+        "movaps xmm13, [rsp + 144]",
+        "movaps xmm14, [rsp + 160]",
+        "movaps xmm15, [rsp + 176]",
+        "add rsp, 200",
+        "pop r15",
+        "pop r14",
+        "pop r13",
+        "pop r12",
+        "pop rsi",
+        "pop rdi",
         "pop rbp",
         "pop rbx",
         "ret",

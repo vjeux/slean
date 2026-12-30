@@ -571,7 +571,7 @@ pub fn unfold_pred_rel_mutual(
     for i in 0..names.len() {
         let ni = Nat::from_u64(i as u64);
         let l = crate::meta::prod_n::exports::proj_m(m, &n, &ni, lhs.clone())?;
-        let l = crate::meta::prod_n::exports::reduce_projs(m, l)?;
+        let l = crate::meta::prod_n::reduce_projs(m, &l)?;
         let r = crate::meta::prod_n::exports::proj_m(m, &n, &ni, rhs.clone())?;
         let pred_type = match pred_types.get(i) {
             Some(t) => t.clone(),
@@ -1179,8 +1179,7 @@ fn derive_induction_body(
             info0_value.clone(),
             xs.clone(),
         )?;
-        let body2 =
-            crate::meta::prod_n::exports::strip_projs(&crate::data::vocab::expr3::eta(&body));
+        let body2 = crate::meta::prod_n::strip_projs(&crate::data::vocab::expr3::eta(&body));
         let f_insts = |m: &mut MetaM<'_>| -> Res<Vec<Expr>> {
             let mut out = Vec::with_capacity(n_infos);
             for (i, info) in infos.iter().enumerate() {
@@ -1305,7 +1304,7 @@ fn derive_induction_body(
                 }
                 let mut new_motives = Vec::with_capacity(instantiated.len());
                 for nm in instantiated {
-                    new_motives.push(crate::meta::prod_n::exports::reduce_projs(m, nm)?);
+                    new_motives.push(crate::meta::prod_n::reduce_projs(m, &nm)?);
                 }
                 let hyps: Vec<(Name, Expr)> = number_names(&nat(n_infos), "hyp")
                     .iter()
@@ -1315,7 +1314,7 @@ fn derive_induction_body(
                 with_local_decls_d(m, &hyps, 0, Vec::new(), &mut |m, motive_vars| {
                     let e = mk_app_n(e.clone(), &[pred_var.clone()]);
                     let e_typ = m.infer_type(e.clone())?;
-                    let e_typ = crate::meta::prod_n::exports::reduce_projs(m, e_typ)?;
+                    let e_typ = crate::meta::prod_n::reduce_projs(m, &e_typ)?;
                     let e = crate::meta::app_builder::exports::mk_expected_type_hint(m, e, e_typ)?;
                     let packed_premise = crate::meta::prod_n::exports::mk(
                         m,
@@ -1524,7 +1523,7 @@ fn derive_induction_body(
                                         ff,
                                     );
                                     let t = mk_app_n(at(motives, i, sort0), &[ffi]);
-                                    let t = crate::meta::prod_n::exports::reduce_projs(m, t)?;
+                                    let t = crate::meta::prod_n::reduce_projs(m, &t)?;
                                     let mask: Vec<lean_types::Boxed<bool>> = approxs
                                         .iter()
                                         .map(|a| {

@@ -25,7 +25,7 @@ use lean_obj::{LArray, LString, Nat, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::meta::tactic::grind::e_match::{
-    Choice, ChoiceApi, Cnstr, CnstrApi, CnstrView, Context, SearchState, SearchStateApi,
+    Choice, ChoiceApi, Cnstr, CnstrApi, CnstrView, Context, SearchStateApi,
 };
 use lean_types::lean::meta::tactic::grind::e_match_theorem::{GenPatternInfo, GenPatternInfoApi};
 use lean_types::lean::meta::tactic::grind::extension::EMatchTheorem;
@@ -848,9 +848,6 @@ pub fn is_theorem_instance_proof_q(proof: &Expr) -> LOption<Name> {
         None => LOption::none(),
     }
 }
-
-#[allow(dead_code)]
-fn _assert_types(_: SearchState) {}
 
 // C entry signatures (owned arguments where the compiled code passes them owned).
 

@@ -227,7 +227,8 @@ pub fn run(args: &Args) -> Result<(), String> {
     let started = utc_now();
     let argv = dispatch(repo, branch, what, &files, release.as_ref(), &platforms);
     gh(&argv.iter().map(String::as_str).collect::<Vec<_>>())?;
-    let (run, url) = started_run(repo, &format!("{} {files}", what.name()), &started)?;
+    let name = format!("{} {files}", what.name());
+    let (run, url) = started_run(repo, WORKFLOW, &name, &started)?;
     println!("release elsewhere: {url}");
     let all = ended(repo, run)?;
     // (what was right is worth its time: the check of one platform's archive says nothing of another's)
@@ -257,10 +258,15 @@ fn assets(repo: &str, tag: &str) -> Result<Option<BTreeMap<String, String>>, Str
 }
 
 /// Puts the files `names` of `dir`, each with its SHA-256, into the draft release `tag`, but for the ones that are there already.
-fn hand_over(repo: &str, tag: &str, dir: &Path, names: &[(String, String)]) -> Result<(), String> {
+pub(crate) fn hand_over(
+    repo: &str,
+    tag: &str,
+    dir: &Path,
+    names: &[(String, String)],
+) -> Result<(), String> {
     let mut there = assets(repo, tag)?;
     if there.is_none() {
-        let notes = "Files for a run of release-check.yml. Not a release.";
+        let notes = "Files for a run on GitHub's machines. Not a release.";
         gh(&[
             "release", "create", tag, "--repo", repo, "--draft", "--title", tag, "--notes", notes,
         ])?;
@@ -298,8 +304,13 @@ fn missing<'a>(there: &BTreeMap<String, String>, names: &'a [(String, String)]) 
     new.filter(|name| all.insert(*name)).collect()
 }
 
-/// The run with the name `name` that was started at `since` or later: its number and its page.
-fn started_run(repo: &str, name: &str, since: &str) -> Result<(u64, String), String> {
+/// The run of `workflow` with the name `name` that was started at `since` or later: its number and its page.
+pub(crate) fn started_run(
+    repo: &str,
+    workflow: &str,
+    name: &str,
+    since: &str,
+) -> Result<(u64, String), String> {
     for _ in 0..30 {
         let runs = gh(&[
             "run",
@@ -307,7 +318,7 @@ fn started_run(repo: &str, name: &str, since: &str) -> Result<(u64, String), Str
             "--repo",
             repo,
             "--workflow",
-            WORKFLOW,
+            workflow,
             "--limit",
             "50",
             "--json",
@@ -337,7 +348,7 @@ fn newest_run(runs: &str, name: &str, since: &str) -> Result<Option<(u64, String
 
 /// Of the jobs `asked` for, each with its artifact, the artifacts of those that were right, and the jobs that weren't; `all`: how each job
 /// of the run ended. A job that is wrong may have left its artifact: `release verify` was right, and what came after it wasn't.
-fn what_was_right(
+pub(crate) fn what_was_right(
     all: &[(String, String)],
     asked: &[(String, String)],
 ) -> (Vec<String>, Vec<String>) {
@@ -359,7 +370,7 @@ fn what_was_right(
 }
 
 /// Says how the jobs of `run` go until all have ended: each one's name and how it ended.
-fn ended(repo: &str, run: u64) -> Result<Vec<(String, String)>, String> {
+pub(crate) fn ended(repo: &str, run: u64) -> Result<Vec<(String, String)>, String> {
     let mut said: BTreeMap<String, String> = BTreeMap::new();
     loop {
         let all = jobs(repo, run)?;

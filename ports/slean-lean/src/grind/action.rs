@@ -93,29 +93,6 @@ pub fn close_with(m: &mut GrindM<'_>, mk: &Obj) -> Res<ActionResult> {
     }
 }
 
-/// `recordIfNeeded s? goal r mkTac` (v4.37): when `r` closed the goal with `seq`, `mkTac` joins
-/// the script only if `seq` cannot close `goal` from the saved state `s?` without it.
-#[allow(dead_code)]
-fn record_if_needed(
-    m: &mut GrindM<'_>,
-    saved: &Option<SavedState>,
-    goal: Goal,
-    r: ActionResult,
-    mk_tac: impl FnOnce(&mut GrindM<'_>) -> Res<TSyntax>,
-) -> Res<ActionResult> {
-    if let ActionResultView::Closed { seq } = r.view() {
-        let seq = seq.clone();
-        if check_seq_at(m, saved, goal, seq.clone())? {
-            Ok(r)
-        } else {
-            let tac = mk_tac(m)?;
-            Ok(ActionResult::closed(List::cons(tac, seq)))
-        }
-    } else {
-        Ok(r)
-    }
-}
-
 /// `terminalAction check mkTac goal kna kp`: `check` run on the goal; `mkTac` is in the script
 /// when it closed the goal, and from v4.37 also when it made progress the rest of the script
 /// needs (`recordIfNeeded`).

@@ -7,6 +7,9 @@
 use super::basic::info_enabled;
 use super::derive_eval_config_item::add_const_info;
 use crate::elab::quot::{arg, args, is_of_kind, name};
+use crate::elab::quotation::match_syntax::{decl, namespace, term_kind};
+use crate::elab::quotation::precheck::unsupported;
+use crate::elab::syntax::cmd_k as command_kind;
 use lean_obj::{LString, Obj, Value};
 use lean_types::init::prelude::{Name, NameView, Syntax};
 use lean_types::lean::exception::Exception;
@@ -20,10 +23,6 @@ lean_obj::import! {
     /// `realizeGlobalConstNoOverloadWithInfo id expectedType?` (CoreM).
     fn realize_global_const_no_overload_with_info(m: &mut lean_types::monad::CoreM<'_>, id: Syntax, expected: Obj) -> Result<Name, Exception> =
         "l_Lean_Elab_realizeGlobalConstNoOverloadWithInfo"(id, expected, m..2);
-}
-
-fn unsupported<T>() -> R<T> {
-    Err(crate::elab::exception::unsupported_syntax_exception())
 }
 
 fn env(m: &TermM<'_>) -> lean_types::lean::environment::LeanEnvironment {
@@ -296,24 +295,6 @@ const OPENS: &[&[&str]] = &[
     &["Lean", "Elab", "Term"],
     &["Lean", "Meta"],
 ];
-
-fn term_kind(k: &str) -> Name {
-    name(&["Lean", "Parser", "Term", k])
-}
-
-fn command_kind(k: &str) -> Name {
-    name(&["Lean", "Parser", "Command", k])
-}
-
-fn decl(parts: &[&str]) -> lean_types::init::prelude::Preresolved {
-    use lean_types::init::prelude::PreresolvedApi as _;
-    lean_types::init::prelude::Preresolved::decl(name(parts), lean_types::List::nil())
-}
-
-fn namespace(parts: &[&str]) -> lean_types::init::prelude::Preresolved {
-    use lean_types::init::prelude::PreresolvedApi as _;
-    lean_types::init::prelude::Preresolved::namespace(name(parts))
-}
 
 /// `$f $args*` (`Lean.Parser.Term.app`).
 fn app(q: &crate::elab::quot::Quot, f: Syntax, xs: Vec<Syntax>) -> Syntax {

@@ -330,3 +330,313 @@ run_cmd do
 --! then
 --! more 40 A.lean
 theorem n# (x : Nat) : x + # = x + # := rfl
+
+--! case an attribute on a name that B doesn't ask for: deprecated
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+def other : Nat := 1
+--! file B.lean
+import A
+#eval g [1]
+--! then
+--! more A.lean
+attribute [deprecated Nat (since := "2026-01-01")] other
+
+--! case a lemma with another name, and the old one deprecated
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+theorem g_nil : g [] = 0 := rfl
+theorem old (n : Nat) : g [n] = 1 := rfl
+--! file B.lean
+import A
+theorem b : g [] = 0 := g_nil
+--! then
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+theorem g_nil : g [] = 0 := rfl
+theorem new (n : Nat) : g [n] = 1 := rfl
+@[deprecated new (since := "2026-01-01")] theorem old (n : Nat) : g [n] = 1 := new n
+
+--! case the same, and B uses the old one
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+theorem g_nil : g [] = 0 := rfl
+theorem old (n : Nat) : g [n] = 1 := rfl
+--! file B.lean
+import A
+theorem b : g [3] = 1 := old 3
+--! then
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+theorem g_nil : g [] = 0 := rfl
+theorem new (n : Nat) : g [n] = 1 := rfl
+@[deprecated new (since := "2026-01-01")] theorem old (n : Nat) : g [n] = 1 := new n
+
+--! case a deprecated one that isn't any more
+--! runs
+--! file A.lean
+@[deprecated Nat (since := "2026-01-01")] def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+#eval g [1]
+--! then
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+
+--! case another one is deprecated in favor of one that is
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+def h (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+@[deprecated g (since := "2026-02-01")] def k (l : List Nat) : Nat := l.length
+--! then
+--! more A.lean
+attribute [deprecated h (since := "2026-01-01")] g
+
+--! case a class of no concern
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+class Mine (α : Type) where
+  one : α
+instance : Mine Nat := ⟨g []⟩
+#eval (Mine.one : Nat)
+--! then
+--! more A.lean
+class Other (α : Type) (β : outParam Type) where
+  to : α → β
+
+--! case a structure that is a class now
+--! runs
+--! file A.lean
+structure S (α : Type) where
+  one : α
+--! file B.lean
+import A
+def f (α : Type) [S α] : α := S.one inferInstance
+--! then
+--! more A.lean
+attribute [class] S
+
+--! case another module makes a class of it
+--! runs
+--! file S.lean
+structure S (α : Type) where
+  one : α
+--! file A.lean
+import S
+def a : Nat := 1
+--! file B.lean
+import A
+def f (α : Type) [S α] : α := S.one inferInstance
+--! then
+--! more A.lean
+attribute [class] S
+
+--! case a class whose second parameter isn't given back any more
+--! runs
+--! file A.lean
+class To (α : Type) (β : outParam Type) where
+  to : α → β
+instance : To Nat Bool := ⟨fun n => n == 0⟩
+--! file B.lean
+import A
+#check fun n : Nat => To.to n
+--! then
+--! file A.lean
+class To (α : Type) (β : Type) where
+  to : α → β
+instance : To Nat Bool := ⟨fun n => n == 0⟩
+
+--! case a program that is given all classes
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Elab Command
+run_cmd do
+  let all := (classExtension.getState (← getEnv)).outParamMap.fold (init := #[]) fun all n _ => if n.getRoot == `Zz then all.push n else all
+  logInfo m!"{all}"
+--! then
+--! more A.lean
+class Zz.Other (α : Type) where
+  to : α
+
+--! case a program that asks for one
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Elab Command
+run_cmd logInfo m!"{isClass (← getEnv) `Inhabited}"
+--! then
+--! more A.lean
+class Zz.Other (α : Type) where
+  to : α
+
+--! case an implementation for one that B doesn't use
+--! kept
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+def fast (n : Nat) : Nat := n
+--! file B.lean
+import A
+def b (n : Nat) : Nat := g [n] + fast n
+#eval b 3
+--! then
+--! more A.lean
+@[implemented_by fast] def slow (n : Nat) : Nat := n
+
+--! case an implementation for one that B's code calls
+--! runs
+--! file A.lean
+def fast (n : Nat) : Nat := n + 1
+def slow (n : Nat) : Nat := n
+--! file B.lean
+import A
+def b (n : Nat) : Nat := slow n
+#eval b 3
+--! then
+--! file A.lean
+def fast (n : Nat) : Nat := n + 1
+@[implemented_by fast] def slow (n : Nat) : Nat := n
+
+--! case a C function for one that B runs
+--! runs
+--! file A.lean
+def slow (a b : Nat) : Nat := b
+--! file B.lean
+import A
+#eval slow 3 4
+--! then
+--! file A.lean
+@[extern "lean_nat_add"] def slow (a b : Nat) : Nat := b
+
+--! case a C function for one that B comes to
+--! runs
+--! file A.lean
+def slow (a b : Nat) : Nat := b
+--! file M.lean
+import A
+def m (a : Nat) : Nat := slow a 4
+--! file B.lean
+import M
+#eval m 3
+--! then
+--! file A.lean
+@[extern "lean_nat_add"] def slow (a b : Nat) : Nat := b
+
+--! case a C function for one of no concern
+--! kept
+--! file A.lean
+def slow (a b : Nat) : Nat := b
+def g (n : Nat) : Nat := n + 1
+--! file B.lean
+import A
+#eval g 3
+--! then
+--! more A.lean
+@[extern "lean_nat_add"] def add (a b : Nat) : Nat := b
+
+--! case a name for C on one of no concern
+--! kept
+--! file A.lean
+def g (n : Nat) : Nat := n + 1
+def h (n : Nat) : Nat := n + 2
+--! file B.lean
+import A
+#eval g 3
+--! then
+--! file A.lean
+def g (n : Nat) : Nat := n + 1
+@[export foo_h] def h (n : Nat) : Nat := n + 2
+
+--! case a name for C on one that B's code calls
+--! runs
+--! file A.lean
+def h (n : Nat) : Nat := n + 2
+--! file B.lean
+import A
+@[noinline] def b (n : Nat) : Nat := h (h n)
+--! then
+--! file A.lean
+@[export foo_h] def h (n : Nat) : Nat := n + 2
+
+--! case an eliminator of no concern
+--! kept
+--! file A.lean
+def g (n : Nat) : Nat := n + 1
+theorem rec' {P : Nat → Prop} (n : Nat) (h : ∀ n, P n) : P n := h n
+--! file B.lean
+import A
+theorem b (n : Nat) : g n = n + 1 := rfl
+--! then
+--! more A.lean
+attribute [elab_as_elim] rec'
+
+--! case an eliminator that B applies
+--! runs
+--! file A.lean
+theorem rec' {P : Nat → Prop} (n : Nat) (h : ∀ n, P n) : P n := h n
+--! file B.lean
+import A
+def b (P : Nat → Prop) (n : Nat) (h : ∀ n, P n) : Nat := by first | (have := rec' n h; exact 1) | exact 2
+#print b
+--! then
+--! more A.lean
+attribute [elab_as_elim] rec'
+
+--! case one to match by, and B does
+--! runs
+--! file A.lean
+abbrev succ' (n : Nat) : Nat := n + 1
+--! file B.lean
+import A
+#check_failure fun n : Nat => match n with
+  | succ' m => m
+  | _ => 0
+--! then
+--! more A.lean
+attribute [match_pattern] succ'
+
+--! case a function to be specialized, and B calls it
+--! runs
+--! file A.lean
+def twice (f : Nat → Nat) (n : Nat) : Nat := match n with
+  | 0 => 0
+  | n + 1 => f (twice f n)
+--! file B.lean
+import A
+def b (n : Nat) : Nat := twice (· + 3) n
+--! then
+--! file A.lean
+@[specialize] def twice (f : Nat → Nat) (n : Nat) : Nat := match n with
+  | 0 => 0
+  | n + 1 => f (twice f n)
+
+--! case a table of attributes asked for a module's part by a program
+--! runs
+--! file A.lean
+def g (n : Nat) : Nat := n + 1
+--! file B.lean
+import Lean
+import A
+open Lean Elab Command
+run_cmd do
+  let env ← getEnv
+  let all := Linter.deprecatedAttr.ext.getModuleEntries env (env.getModuleIdx? `A).get!
+  logInfo m!"{all.map (·.1)}"
+--! then
+--! more A.lean
+@[deprecated g (since := "2026-01-01")] def h (n : Nat) : Nat := n + 1

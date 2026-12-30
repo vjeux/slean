@@ -255,14 +255,6 @@ pub fn mk_labeled_sorry(
 /// The compiled entries.
 pub mod exports {
 
-    pub fn mk_labeled_sorry(
-        m: &mut crate::meta::basic::MetaM<'_>,
-        ty: Expr,
-        synthetic: bool,
-        unique: bool,
-    ) -> crate::meta::imports::MetaResult<Expr> {
-        super::mk_labeled_sorry(m, ty, synthetic, unique)
-    }
     use super::*;
 
     pub fn is_labeled_sorry_q(e: &Expr) -> lean_types::Option<SorryLabelView> {

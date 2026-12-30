@@ -7,6 +7,7 @@
 
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
+use crate::tactic::elab::tactic::rcases::fvar_of as fvar_id;
 use lean_obj::LArray;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use slean_rt::containers::TreeSetExt as _;
@@ -24,13 +25,6 @@ type FVarIdSet = TreeSet<FVarId>;
 
 fn cmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
     quick_cmp(Name::cast_ref(a.as_obj()), Name::cast_ref(b.as_obj()))
-}
-
-fn fvar_id(e: &Expr) -> Option<FVarId> {
-    match e.view() {
-        ExprView::Fvar { fvar_id } => Some(fvar_id.clone()),
-        _ => None,
-    }
 }
 
 fn state_with(set: FVarIdSet) -> State {
@@ -55,7 +49,8 @@ fn visit(
         let v = m.instantiate_mvars(v.clone());
         s2 = collect(s2, v);
     }
-    let ids: Vec<FVarId> = s2.fvar_set().foldl(Vec::new(), |mut acc, k| {
+    // order: a set, the least one that has what its variables depend on
+    let ids: Vec<FVarId> = s2.fvar_set().foldl_in_any_order(Vec::new(), |mut acc, k| {
         acc.push(k.clone());
         acc
     });
@@ -130,7 +125,8 @@ pub fn get_fvar_set_to_generalize(
         {
             continue;
         }
-        let members: Vec<FVarId> = s.foldl(Vec::new(), |mut acc, k| {
+        // order: whether one is in it
+        let members: Vec<FVarId> = s.foldl_in_any_order(Vec::new(), |mut acc, k| {
             acc.push(k.clone());
             acc
         });
@@ -156,7 +152,8 @@ pub fn get_fvars_to_generalize(
 ) -> R<Vec<FVarId>> {
     let forbidden = mk_generalization_forbidden_set(m, targets, forbidden)?;
     let s = get_fvar_set_to_generalize(m, targets, &forbidden, ignore_let_decls)?;
-    let arr: Vec<FVarId> = s.foldl(Vec::new(), |mut acc, k| {
+    // order: sorted below by where each is in the context
+    let arr: Vec<FVarId> = s.foldl_in_any_order(Vec::new(), |mut acc, k| {
         acc.push(k.clone());
         acc
     });

@@ -5,7 +5,8 @@
 #![forbid(unsafe_code)]
 
 use crate::elab::linter::rt_helpers::{get_info_trees, get_linter_options, log_lint};
-use lean_obj::{LString, Obj};
+use crate::elab_decl::util::text as s;
+use lean_obj::Obj;
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::elab::info_tree::types::InfoTree;
 use lean_types::lean::exception::Exception;
@@ -58,10 +59,6 @@ pub fn is_internal_decl(decl_name: &Name) -> bool {
             .iter()
             .any(|p| crate::data::data::name::is_prefix_of(p, decl_name))
         || has_internal_name_component(decl_name)
-}
-
-fn s(text: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(text))
 }
 
 /// `internalModuleLinter.run`: in an internal module, every new declaration of the command that

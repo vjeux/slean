@@ -293,6 +293,8 @@ pub struct SessionHooks {
     /// The code running here does something for which it needs something of a process of its own, by what each is called: the error where
     /// its session shares the process with others (slean-rt-core's `runs::own_process`).
     pub own_process: fn(&'static str, &str) -> Result<(), String>,
+    /// Another thread frees this soon (slean-rt-core's `session::free_elsewhere`).
+    pub free_elsewhere: fn(std::sync::Arc<dyn std::any::Any + Send + Sync>),
 }
 
 static SESSION_HOOKS: OnceLock<SessionHooks> = OnceLock::new();
@@ -777,7 +779,7 @@ fn native_objects() -> Arc<[Object]> {
     static LAST: slean_base::sync::RwLock<Option<Snapshot>> = slean_base::sync::RwLock::new(None);
     let last = LAST.read().unwrap().clone();
     let now = objects::changes();
-    if let (Some(now), Some((then, objects))) = (now, &last)
+    if let Some((then, objects)) = &last
         && now == *then
     {
         return objects.clone();
@@ -794,7 +796,7 @@ fn native_objects() -> Arc<[Object]> {
     };
     // (what is known of one stays, as long as none was unloaded: another one can be where that was. One that is loaded for good
     // is the one it was)
-    let same = |then: &(u64, u64)| now.is_some_and(|now| now.1 == then.1);
+    let same = |then: &(u64, u64)| now.1 == then.1;
     let stays = |o: &&Object| o.0.stays.get() == Some(&true);
     let known: Vec<Object> = match &last {
         Some((then, all)) if same(then) => all.to_vec(),
@@ -823,9 +825,7 @@ fn native_objects() -> Arc<[Object]> {
         }))
     };
     let objects: Arc<[Object]> = all.into_iter().enumerate().filter_map(object).collect();
-    if let Some(now) = now {
-        *LAST.write().unwrap() = Some((now, objects.clone()));
-    }
+    *LAST.write().unwrap() = Some((now, objects.clone()));
     objects
 }
 

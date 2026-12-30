@@ -1481,7 +1481,7 @@ def f (l : List Nat) (k : Nat) : List Nat := l.map (fun x => x + k * 3)
 def List.map._at_.f.spec_0 (k : Nat) (l : List Nat) (r : List Nat) : List Nat := [77]
 
 --! case the C name of a function of B: l_b_x
---! needn't
+--! kept
 --! file A.lean
 def g (l : List Nat) : Nat := l.length
 --! file B.lean

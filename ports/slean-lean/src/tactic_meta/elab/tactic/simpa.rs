@@ -12,7 +12,7 @@ use crate::tactic::syntax;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::List;
-use lean_types::init::prelude::{Name, Syntax, TSyntax};
+use lean_types::init::prelude::{Syntax, TSyntax};
 use lean_types::lean::elab::tactic::simp::{DischargeWrapper, MkSimpContextResultApi};
 use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
 use lean_types::lean::meta::hint::DiffGranularity;
@@ -841,7 +841,4 @@ pub mod exports {
         crate::tactic_meta::init_ports();
         super::eval_simpa_using_bang(t, &stx).map(|()| Obj::boxed(0))
     }
-
-    #[allow(dead_code)]
-    fn _names(_: Name) {}
 }

@@ -20,13 +20,13 @@ fn exports() -> Vec<PathBuf> {
             let p = e.path();
             if p.extension().is_some_and(|x| x == "ndjson") {
                 out.push(p);
-            } else if p
-                .to_string_lossy()
-                .ends_with("led-to-again-refused.ndjson.zst")
+            } else if let Some(name) = p.file_stem()
+                // (a wrong theorem that takes some hundred thousand steps to refuse; and what `decide` computes, which is asked of both ways to
+                // their ends then, spec 014 FR111)
+                && ["led-to-again-refused.ndjson", "closed-bools.ndjson"].contains(&&*name.to_string_lossy())
             {
-                // (a wrong theorem that takes some hundred thousand steps to refuse)
                 let text = zstd::decode_all(std::fs::File::open(&p).expect("the export"));
-                let at = Path::new(env!("CARGO_TARGET_TMPDIR")).join("led-to-again-refused.ndjson");
+                let at = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
                 std::fs::write(&at, text.expect("decompress the export")).expect("write it");
                 out.push(at);
             }
@@ -95,7 +95,7 @@ fn a_rechecked_export_ends_as_the_check_does() {
         };
         compared += 1;
         assert!(
-            !rechecked.2.contains("slean recheck (spec 014 FR81)"),
+            !rechecked.2.contains("slean recheck (spec 014"),
             "{}: {}",
             f.display(),
             rechecked.2

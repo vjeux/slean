@@ -201,7 +201,7 @@ impl Key {
 pub enum As {
     /// Something that's asked of the module that has the name.
     Entry,
-    /// The same: its code.
+    /// The same, and code that names it runs by that: its body, the C function that it is, or what C calls it by.
     Code,
     /// Where it stands in the source: the one thing that may be otherwise for a name that was there.
     Place,
@@ -210,8 +210,9 @@ pub enum As {
 }
 
 /// The tables of Lean's own that answer for a name with the entry that the module declaring it has, and with nothing
-/// else, each under the function that reads it. Importing them does nothing, but for two: `Match.Extension` and
-/// `namespacesExt` make a map of all entries by name.
+/// else, each under the function that reads it. Importing them does nothing, but for three: `Match.Extension`, `classExtension` and
+/// `namespacesExt` make a map of all entries by name. (`attribute [class] C` puts one for another module's `C` into this one's table: then two modules
+/// say something of `C`.)
 #[rustfmt::skip]
 pub const BY_NAME: &[(NameLit, Key, As)] = &[
     // `IR.findEnvDecl`
@@ -230,6 +231,30 @@ pub const BY_NAME: &[(NameLit, Key, As)] = &[
     // `TagAttribute.hasTag`
     (name!("Lean.defeqAttr"), Key::Own, As::Entry),
     (name!("Lean.backwardDefeqAttr"), Key::Own, As::Entry),
+    (name!("Lean.matchPatternAttr"), Key::Own, As::Entry),
+    (name!("Lean.Meta.coeDeclAttr"), Key::Own, As::Entry),
+    (name!("Lean.ppNoDotAttr"), Key::Own, As::Entry),
+    (name!("Lean.ppUsingAnonymousConstructorAttr"), Key::Own, As::Entry),
+    (name!("Lean.Elab.incrementalAttr"), Key::Own, As::Entry),
+    (name!("Lean.Elab.Term.elabAsElim"), Key::Own, As::Entry),
+    (name!("Lean.Elab.Term.elabWithoutExpectedTypeAttr"), Key::Own, As::Entry),
+    (name!("Lean.Elab.ComputedFields.computedFieldAttr"), Key::Own, As::Entry),
+    (name!("Lean.Elab.Tactic.noFallbackAttr"), Key::Own, As::Entry),
+    (name!("Lean.Elab.Tactic.Do.SpecAttr.specInvariantAttr"), Key::Own, As::Entry),
+    (name!("Lean.Compiler.nospecializeAttr"), Key::Own, As::Entry),
+    (name!("Lean.Compiler.weakSpecializeAttr"), Key::Own, As::Entry),
+    (name!("Lean.neverExtractAttr"), Key::Own, As::Entry),
+    (name!("Lean.IR.UnboxResult.unboxAttr"), Key::Own, As::Entry),
+    (name!("_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.taggedReturnAttr"), Key::Own, As::Entry),
+    // `ParametricAttribute.getParam?`
+    (name!("Lean.Linter.deprecatedAttr"), Key::First, As::Entry),
+    (name!("Lean.Compiler.implementedByAttr"), Key::First, As::Entry),
+    (name!("Lean.Compiler.specializeAttr"), Key::First, As::Entry),
+    (name!("Lean.Meta.recursorAttribute"), Key::First, As::Entry),
+    (name!("_private.Lean.Meta.MethodSpecs.0.Lean.methodSpecsAttr"), Key::First, As::Entry),
+    // the same, and for a function's code `LeanEnv::is_extern_in` (whoever takes all that a module exports says so)
+    (name!("Lean.externAttr"), Key::First, As::Code),
+    (name!("Lean.exportAttr"), Key::First, As::Code),
     // `EnumAttributes.getValue`
     (name!("Lean.Compiler.inlineAttrs"), Key::First, As::Entry),
     // `MapDeclarationExtension.find?`
@@ -258,6 +283,8 @@ pub const BY_NAME: &[(NameLit, Key, As)] = &[
     (name!("_private.Lean.Util.CollectAxioms.0.Lean.exportedAxiomsExt"), Key::First, As::Entry),
     // `getStructureInfo?`
     (name!("_private.Lean.Structure.0.Lean.structureExt"), Key::First, As::Entry),
+    // `isClass`, `getOutParamPositions?`, `getOutLevelParamPositions?`
+    (name!("Lean.classExtension"), Key::First, As::Entry),
     // `Match.Extension.getMatcherInfo?`
     (name!("Lean.Meta.Match.Extension.extension"), Key::First, As::Entry),
     // `getBaseDecl?`, `getMonoDecl?`, `getImpureSignature?`, `getSpecParamInfo?`, `getFunctionSummary?`
@@ -283,11 +310,163 @@ pub const ITS_OWN: &[NameLit] = &[
     name!("Lean.Linter.codeQualityLogExt"),
 ];
 
-/// Whether an entry more in a table can be an addition, one of [`BY_NAME`] or [`ITS_OWN`]: `is` says if the table has a
-/// name.
-pub fn may_grow(is: impl Fn(NameLit) -> bool) -> bool {
+/// Lean's other tables: nobody notes who is given something of one, so an entry more there is something else to everybody. (Every table that Lean registers itself is in one of
+/// these three lists, or a run's record says that nothing can be said: `environment.rs`, `before_programs`. One that's in none is a program's: its runs note it wherever its entries go.)
+#[rustfmt::skip]
+pub const UNNOTED: &[NameLit] = &[
+    name!("Lean.CodeAction.cmdCodeActionExt"),
+    name!("Lean.CodeAction.holeCodeActionExt"),
+    name!("Lean.Compiler.CSimp.ext"),
+    name!("Lean.Compiler.LCNF.Simp.ConstantFold.folderExt"),
+    name!("Lean.Compiler.LCNF.passManagerExt"),
+    name!("Lean.Compiler.LCNF.postponedCompileDeclsExt"),
+    name!("Lean.Doc.DeferredCheck.handlerExt"),
+    name!("Lean.Doc.codeBlockSuggestionExt"),
+    name!("Lean.Doc.codeSuggestionExt"),
+    name!("Lean.Doc.deferredCheckExt"),
+    name!("Lean.Doc.docBlockMdExt"),
+    name!("Lean.Doc.docCodeBlockExt"),
+    name!("Lean.Doc.docCommandExt"),
+    name!("Lean.Doc.docDirectiveExt"),
+    name!("Lean.Doc.docInlineMdExt"),
+    name!("Lean.Doc.docRoleExt"),
+    name!("Lean.Elab.Command.assertExistsExt"),
+    name!("Lean.Elab.Command.commandElabAttribute"),
+    name!("Lean.Elab.Command.inductiveElabAttr"),
+    name!("Lean.Elab.Do.controlInfoElemAttribute"),
+    name!("Lean.Elab.Do.doElemElabAttribute"),
+    name!("Lean.Elab.Tactic.Do.SpecAttr.mvcgenSimpExt"),
+    name!("Lean.Elab.Tactic.Grind.grindTacElabAttribute"),
+    name!("Lean.Elab.Tactic.Grind.symDSimprocElabAttribute"),
+    name!("Lean.Elab.Tactic.Grind.symDischargerElabAttribute"),
+    name!("Lean.Elab.Tactic.Grind.symSimprocElabAttribute"),
+    name!("Lean.Elab.Tactic.Omega.bitvec_to_nat"),
+    name!("Lean.Elab.Tactic.Try.trySuggestionExtension"),
+    name!("Lean.Elab.Tactic.Try.tryTacticElabAttribute"),
+    name!("Lean.Elab.Tactic.VCGen.frameProcExt"),
+    name!("Lean.Elab.Tactic.tacticElabAttribute"),
+    name!("Lean.Elab.Term.Quotation.precheckAttribute"),
+    name!("Lean.Elab.Term.termElabAttribute"),
+    name!("Lean.Elab.WF.wfPreprocessSimpExtension"),
+    name!("Lean.Elab.deprecatedArgExt"),
+    name!("Lean.Elab.deprecatedSyntaxExt"),
+    name!("Lean.Elab.macroAttribute"),
+    name!("Lean.LibrarySuggestions.librarySuggestionsAttr"),
+    name!("Lean.LibrarySuggestions.librarySuggestionsExt"),
+    name!("Lean.LibrarySuggestions.moduleDenyListExt"),
+    name!("Lean.LibrarySuggestions.nameDenyListExt"),
+    name!("Lean.LibrarySuggestions.typePrefixDenyListExt"),
+    name!("Lean.Linter.CodeQuality.packageCheckExt"),
+    name!("Lean.Linter.EnvLinter.envLinterExt"),
+    name!("Lean.Linter.MissingDocs.missingDocsExt"),
+    name!("Lean.Linter.linterSetsExt"),
+    name!("Lean.Linter.unusedVariablesIgnoreFnsExt"),
+    name!("Lean.Meta.Ext.extExtension"),
+    name!("Lean.Meta.Grind.grindExt"),
+    name!("Lean.Meta.Grind.homoExt"),
+    name!("Lean.Meta.Grind.homoPredExt"),
+    name!("Lean.Meta.Grind.homoSourceTypesExt"),
+    name!("Lean.Meta.Grind.liaExt"),
+    name!("Lean.Meta.Grind.normExt"),
+    name!("Lean.Meta.Monotonicity.monotoneExt"),
+    name!("Lean.Meta.NormCast.normCastExt.down"),
+    name!("Lean.Meta.NormCast.normCastExt.squash"),
+    name!("Lean.Meta.NormCast.normCastExt.up"),
+    name!("Lean.Meta.NormCast.pushCastExt"),
+    name!("Lean.Meta.Rfl.reflExt"),
+    name!("Lean.Meta.Simp.simprocDeclExt"),
+    name!("Lean.Meta.Simp.simprocExtension"),
+    name!("Lean.Meta.Simp.simprocSEvalExtension"),
+    name!("Lean.Meta.Sym.Simp.symSimpExtension"),
+    name!("Lean.Meta.Symm.symmExt"),
+    name!("Lean.Meta.Tactic.BVDecide.bvNormalizeExt"),
+    name!("Lean.Meta.Tactic.BVDecide.metaIntToBitVecExt"),
+    name!("Lean.Meta.Tactic.BVDecide.symIntToBitVecExt"),
+    name!("Lean.Meta.Tactic.Cbv.cbvSimprocDeclExt"),
+    name!("Lean.Meta.coeExt"),
+    name!("Lean.Meta.congrExtension"),
+    name!("Lean.Meta.customEliminatorExt"),
+    name!("Lean.Meta.defaultInstanceExtension"),
+    name!("Lean.Meta.eqnOptionsExt"),
+    name!("Lean.Meta.instanceExtension"),
+    name!("Lean.Meta.sevalSimpExtension"),
+    name!("Lean.Meta.simpExtension"),
+    name!("Lean.Meta.unificationHintExtension"),
+    name!("Lean.Parser.Tactic.Doc.knownTacticTagExt"),
+    name!("Lean.Parser.Tactic.Doc.tacticAlternativeExt"),
+    name!("Lean.Parser.Tactic.Doc.tacticDocExtExt"),
+    name!("Lean.Parser.Tactic.Doc.tacticNameExt"),
+    name!("Lean.Parser.Tactic.Doc.tacticTagExt"),
+    name!("Lean.Parser.Term.Doc.recommendedSpellingByNameExt"),
+    name!("Lean.Parser.Term.Doc.recommendedSpellingExt"),
+    name!("Lean.Parser.parserExtension"),
+    name!("Lean.PrettyPrinter.Delaborator.appUnexpanderAttribute"),
+    name!("Lean.PrettyPrinter.Delaborator.delabAttribute"),
+    name!("Lean.PrettyPrinter.categoryParenthesizerAttribute"),
+    name!("Lean.PrettyPrinter.formatterAttribute"),
+    name!("Lean.PrettyPrinter.mkCombinatorFormatterAttribute"),
+    name!("Lean.PrettyPrinter.mkCombinatorParenthesizerAttribute"),
+    name!("Lean.PrettyPrinter.parenthesizerAttribute"),
+    name!("Lean.Server.codeActionProviderExt"),
+    name!("Lean.Server.userRpcProcedures"),
+    name!("Lean.aliasExtension"),
+    name!("Lean.attributeExtension"),
+    name!("Lean.bool_to_prop"),
+    name!("Lean.builtinInitAttr"),
+    name!("Lean.deprecatedModuleExt"),
+    name!("Lean.errorExplanationExt"),
+    name!("Lean.identifierSuggestForAttr.existingToIncorrect"),
+    name!("Lean.identifierSuggestForAttr.incorrectToExisting"),
+    name!("Lean.indirectModUseExt"),
+    name!("Lean.regularInitAttr"),
+    name!("Std.Internal.treeTacExt"),
+    name!("_private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.specCacheExt"),
+    name!("_private.Lean.Compiler.ModPkgExt.0.Lean.modPkgExt"),
+    name!("_private.Lean.Elab.Tactic.Grind.Annotated.0.Lean.Elab.Tactic.Grind.grindAnnotatedExt"),
+    name!("_private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.muteExt"),
+    name!("_private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.skipExt"),
+    name!("_private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.skipSuffixExt"),
+    name!("_private.Lean.ExtraModUses.0.Lean.isExtraRevModUseExt"),
+    name!("_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.triggerDenyListExt"),
+    name!("_private.Lean.Meta.MethodSpecs.0.Lean.methodSpecsSimpExtension"),
+    name!("_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.symbolPrioExt"),
+    name!("_private.Lean.Widget.UserWidget.0.Lean.Widget.moduleRegistry"),
+    name!("_private.Lean.Widget.UserWidget.0.Lean.Widget.panelWidgetsExt"),
+    name!("cbvEvalExt"),
+    name!("cbvOpaqueExt"),
+    name!("cbvSimprocExt"),
+    name!("envLinterSnapshotExt"),
+    name!("internalSpecMap"),
+    name!("reducibilityExtra"),
+    name!("specMap"),
+    name!("symDSimpVariantExtension"),
+    name!("symSimpVariantExtension"),
+    // Lake's, which a process of `lake` registers as it starts
+    name!("Lake.defaultScriptAttr"),
+    name!("Lake.defaultTargetAttr"),
+    name!("Lake.externLibAttr"),
+    name!("Lake.inputDirAttr"),
+    name!("Lake.inputFileAttr"),
+    name!("Lake.leanExeAttr"),
+    name!("Lake.leanLibAttr"),
+    name!("Lake.libraryFacetAttr"),
+    name!("Lake.lintDriverAttr"),
+    name!("Lake.moduleFacetAttr"),
+    name!("Lake.packageAttr"),
+    name!("Lake.packageDepAttr"),
+    name!("Lake.packageFacetAttr"),
+    name!("Lake.postUpdateAttr"),
+    name!("Lake.scriptAttr"),
+    name!("Lake.targetAttr"),
+    name!("Lake.testDriverAttr"),
+];
+
+/// Whether an entry more in a table of Lean's own can be an addition, one of [`BY_NAME`] or [`ITS_OWN`]: `is` says if the table has a
+/// name. None where it's in no list.
+pub fn may_grow(is: impl Fn(NameLit) -> bool) -> Option<bool> {
     let by_name = BY_NAME.iter().map(|(name, ..)| *name);
-    by_name.chain(ITS_OWN.iter().copied()).any(is)
+    let grows = by_name.chain(ITS_OWN.iter().copied()).any(&is);
+    (grows || UNNOTED.iter().copied().any(&is)).then_some(grows)
 }
 
 /// One of the two packs, and its rows' ids in the tables that both share: two rows of one id say the same.
@@ -708,11 +887,12 @@ fn step(old: &Side<'_>, new: &Side<'_>) -> Result<std::result::Result<Changed, S
             }
             let (hash, table) = side.named(own)?;
             is.tables.insert(hash, table.clone());
-            if side.which(own, ITS_OWN, |n| *n)?.is_some() {
-                continue;
-            }
-            let Some((_, key, kind)) = side.which(own, BY_NAME, |t| t.0)? else {
+            if side.which(own, UNNOTED, |n| *n)?.is_some() {
                 return otherwise(&table);
+            }
+            // (one of a program's, or that's asked of one module alone: whoever is given something of it says so)
+            let Some((_, key, kind)) = side.which(own, BY_NAME, |t| t.0)? else {
+                continue;
             };
             let entries = |side: &Side<'_>, t: Option<u32>| {
                 t.map_or(Ok(Some(Vec::new())), |t| side.entries(t, *key))

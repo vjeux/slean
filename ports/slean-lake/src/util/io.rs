@@ -163,6 +163,14 @@ pub fn write_bin_file_if_new(
     put_whole(path, |h| prim::write(h, content), |_| Ok(()), if_new)
 }
 
+/// The file at `path` with the text `text`, whole once it's there ([`put_whole`]), where Lake writes it in place: another `lake` may read it meanwhile, and would say of a
+/// part of a trace that it's none. Where nothing can be put beside it, it's written in place.
+pub fn write_text(path: &FilePath, text: &LString) -> Result<(), IoError> {
+    let over = |part: &FilePath, path: &FilePath| prim::rename(part, path).map(|_| ());
+    put_whole(path, |h| prim::put_str(h, text), |_| Ok(()), over)
+        .or_else(|_| slean_init::system::init::system::io::write_file(path, text).map(drop))
+}
+
 /// `IO.FS.writeBinFile path contents`, the file being whole once it's there ([`put_whole`]): `ready` makes it what it's to
 /// be before. One that is there and can't be written is an error as with Lean's.
 pub fn write_whole(

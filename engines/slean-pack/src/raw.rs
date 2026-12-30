@@ -26,6 +26,8 @@ pub enum Error {
     Made,
     /// spec 017 FR74: a pack whose contents are others than its content id names.
     Altered,
+    /// spec 014 FR90: what the file says by names isn't what its tables say.
+    TwoThings(&'static str),
     /// spec 035 FR22: the pack of an install that doesn't say of each of its modules which package it's of.
     NoPackage,
     /// A directory entry out of place (overlapping, misaligned, unknown codec).
@@ -76,6 +78,7 @@ impl fmt::Display for Error {
             Error::Altered => {
                 write!(f, "its contents are not those that its content id names")
             }
+            Error::TwoThings(what) => write!(f, "the file says two things: {what}"),
             Error::NoPackage => write!(f, "pack doesn't say which package its modules are of"),
             Error::Directory(m) => write!(f, "pack directory: {m}"),
             Error::Missing(k) => write!(f, "pack has no {k:?} section"),

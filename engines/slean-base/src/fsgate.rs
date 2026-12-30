@@ -71,6 +71,7 @@ impl Drop for Closed {
 /// the current directory).
 #[inline]
 pub fn wait(path: &Path) {
+    crate::goes::before(path);
     if CLOSED.load(Ordering::Relaxed) {
         wait_closed(path);
     }

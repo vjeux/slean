@@ -31,7 +31,7 @@ fn run_meta_m(ctx: Obj, x: Closure) -> Obj {
         0,
         |m, caps, _| without_context(Closure::from_obj(caps[0].take()).into_call(m, Vec::new())),
     );
-    let r = crate::meta::basic_misc::exports::pp_context_run_meta_m(
+    let r = crate::meta::basic_misc::pp_context_run_meta_m(
         &PPContext::from_obj(ctx),
         action.into_obj(),
     );
@@ -45,7 +45,7 @@ fn run_core_m(ctx: Obj, x: Closure) -> Obj {
         0,
         |m, caps, _| without_context(Closure::from_obj(caps[0].take()).into_call(m, Vec::new())),
     );
-    let r = crate::meta::basic_misc::exports::pp_context_run_core_m(
+    let r = crate::meta::basic_misc::pp_context_run_core_m(
         &PPContext::from_obj(ctx),
         action.into_obj(),
     );

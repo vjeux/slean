@@ -227,6 +227,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         n: Option<NameId>,
         mut check: impl FnMut(&mut Self) -> R<T>,
     ) -> R<T> {
+        let mut check = |k: &mut Self| k.with_the_rules(&mut check);
         let mut check = |k: &mut Self| k.with_lean_s_depth(&mut check);
         let mut r = check(self);
         #[cfg(test)]
@@ -508,8 +509,8 @@ pub struct Worker<
 /// Local terms the block checker keeps before starting a new session, at most.
 const BLOCK_SESSION_EXPRS: usize = 1 << 22;
 
-/// How many times [`Worker::check_decoded`] checks a declaration again after loading the constants
-/// its check looked up unloaded: each time loads at least one more.
+/// How many times [`Worker::check_decoded`] checks a declaration again after asking the loader for the
+/// constants that its check looked up and nobody had asked for: each time for one more at least.
 const MISSED_RETRIES: u32 = 8;
 
 impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
@@ -888,8 +889,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             r = self.check_decoded_one(&decls, k, part, &mut port, &mut decode);
             if r.is_err() {
                 // A decline that followed lookups the loader had not answered (spec 014 FR15):
-                // accumulate the missed names before resetting, then reload ALL pinned names on a
-                // fresh session (no second checker takes it).
+                // accumulate the missed names before resetting, then ask for ALL pinned names on a
+                // fresh session (no second checker takes it). One that the loader doesn't have is
+                // unknown from then on, and what's said after such a lookup is a verdict (FR113).
                 if retries < MISSED_RETRIES && self.load_missed(&mut pinned_vk, &mut pinned_blk)? {
                     retries += 1;
                     continue;
@@ -913,14 +915,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         r
     }
 
-    /// Starts a new session with every constant missed across retries loaded: whether at least one
-    /// new constant was loaded.
+    /// Starts a new session with the loader asked for every constant missed across retries: whether
+    /// for a new one at least.
     fn load_missed(&mut self, pinned_vk: &mut Vec<Name>, pinned_blk: &mut Vec<Name>) -> R<bool> {
-        let mut loaded = load_missed_into(&mut self.vk, pinned_vk)?;
+        let mut asked = load_missed_into(&mut self.vk, pinned_vk)?;
         if let Some(b) = self.blk.as_mut() {
-            loaded |= load_missed_into(b, pinned_blk)?;
+            asked |= load_missed_into(b, pinned_blk)?;
         }
-        Ok(loaded)
+        Ok(asked)
     }
 
     /// [`Worker::check_decoded`] of `part` of declaration `k` of `decls` (the evaluation-based
@@ -1016,6 +1018,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.vk.keeps_all = true;
     }
 
+    /// From now on this worker's checks go their own way to its end at each closed `Bool`, and hold what the rules say against it (spec 014 FR111).
+    pub fn ask_apart(&mut self) {
+        self.vk.asks_apart = true;
+    }
+
     /// The steps that this worker's checks took so far, about: they're counted at each poll.
     pub(super) fn steps_taken(&self) -> u64 {
         self.vk.steps
@@ -1086,13 +1093,11 @@ fn load_missed_into<const O: bool, const F: bool, L: crate::loader::EnvLoader>(
         return Ok(false);
     }
     vk.reset_session();
-    let mut loaded = false;
     for saved in pinned.iter() {
         let id = vk.st.mk_kept_name(saved);
         vk.ensure_const(id)?;
-        loaded |= vk.decl_any(id).is_some();
     }
-    Ok(loaded)
+    Ok(true)
 }
 
 #[cfg(test)]
@@ -1305,7 +1310,7 @@ mod tests {
     fn the_native_operations_are_checked_before_the_first_declaration() {
         let z = include_bytes!("../../tests/data/bad-prelude/nat-native.ndjson.zst");
         let text = zstd::decode_all(z.as_slice()).expect("decompress the export");
-        let ex = slean_olean::ndjson::read_bytes(&text, 1).expect("read the export");
+        let ex = slean_olean::ndjson::read_bytes(&text).expect("read the export");
         let env = crate::build_env(&ex.store, &ex.decls).expect("the environment");
         let loading = crate::loader::Loading::new(crate::loader::NoLoader);
         let mut w: Worker<'_> =
@@ -1430,7 +1435,7 @@ mod tests {
             .stack_size(256 << 20)
             .spawn(|| {
                 let text = include_str!("../../tests/data/closed-values.ndjson");
-                let ex = slean_olean::ndjson::read_bytes(text.as_bytes(), 1).expect("the export");
+                let ex = slean_olean::ndjson::read_bytes(text.as_bytes()).expect("the export");
                 let env = crate::build_env(&ex.store, &ex.decls).expect("the environment");
                 let loading = crate::loader::Loading::new(crate::loader::NoLoader);
                 let mut w: Worker<'_> =

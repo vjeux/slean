@@ -320,6 +320,53 @@ pub(in crate::jit) fn numbers(f: &Func, known: &[Vec<Fact>]) -> String {
 /// How many paths are taken through each copy.
 const PATHS: usize = 20;
 
+/// The function with the places `was` and with those that `is` gives, each as numbers for the checks in Lean. `None`: this one can't read them.
+pub(in crate::jit) fn both(shown: &Shown<'_>, was: &Output, is: &Output) -> Option<[String; 2]> {
+    let of = |made: &Output| Some(numbers(&read(shown, made).ok()?, &[]));
+    Some([of(was)?, of(is)?])
+}
+
+/// A change of what the allocator made, right or with a fault in it.
+pub(in crate::jit) struct Tried {
+    /// What is compiled by it,
+    pub(in crate::jit) made: Output,
+    /// whether slean's check of such changes accepts it,
+    pub(in crate::jit) says: bool,
+    /// and all that the proved check asks, as numbers. `None`: the check of registers can't read it.
+    pub(in crate::jit) numbers: Option<String>,
+}
+
+/// spec 048 FR16, FR24: a line for the change `plan`, and one for each copy with a fault of these `kinds`, where `with` finds a place for one: the
+/// kind (`none` for `plan` itself), whether a path went astray, what the check says, and the numbers.
+pub(in crate::jit) fn lines_of_a_change<P>(
+    shown: &Shown<'_>,
+    plan: &P,
+    kinds: &[&str],
+    any: &mut Random,
+    with: impl Fn(&str, &mut Random) -> Option<P>,
+    tried: impl Fn(&P) -> Tried,
+) -> String {
+    let mut out = String::new();
+    let mut line = |kind: &str, plan: &P, any: &mut Random| {
+        let its = tried(plan);
+        let stray = (0..PATHS).any(|_| strays(shown, &its.made, any).is_some());
+        let judge = if stray { "stray" } else { "right" };
+        let says = if its.says { "yes" } else { "no" };
+        match its.numbers {
+            Some(numbers) => writeln!(out, "{kind} {judge} {says}{numbers}"),
+            None => writeln!(out, "{kind} {judge} unread"),
+        }
+        .unwrap_or_default();
+    };
+    line("none", plan, any);
+    for kind in kinds {
+        if let Some(bad) = (0..20).find_map(|_| with(kind, any)) {
+            line(kind, &bad, any);
+        }
+    }
+    out
+}
+
 /// A line for the function as it was compiled, and one for each copy with a fault planted: its kind (`none` for the function itself), whether
 /// a path went astray, what the check says, and for some of them the numbers.
 pub(in crate::jit) fn lines(shown: &Shown<'_>) -> String {

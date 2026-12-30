@@ -16,25 +16,39 @@ What has to hold, for any keys, any way to spread them, and any threads:
 
 Not here: that a lock keeps others out (std's `RwLock`), that equal keys have equal hashes (each key's `Hash` is derived), and that two things done to different keys at one moment
 aren't seen as one: who asks for two keys may find the one from before a change and the other from after it. Nobody who asks for several needs that: what's put into those tables stays
-there, and each entry is right by itself. (From `Turns` entries go, but nobody asks it for two keys.) And `build_all` doesn't look at all if no entries wait: that's
+there, or goes with the run that had it, and each entry is right by itself. (From `Turns` entries go, but nobody asks it for two keys.) And `build_all` doesn't look at all if no entries wait: that's
 `one_of_them_sees` once more, since `defer` raises their count before it puts them there and asks after both.
 
 | here | in the code | as read |
 |---|---|---|
-| `at_` | `engines/slean-base/src/shares.rs` `Shares::at` | `9cddfcd6` |
-| `Shares.get` | `engines/slean-base/src/shares.rs` `Shares::look` | `015c5916` |
+| `at_` | `engines/slean-base/src/shares.rs` `Shares::at` | `a5340856` |
+| `Shares.get` | `engines/slean-base/src/shares.rs` `Shares::look` | `81d022c8` |
 | `Shares.does` | `engines/slean-base/src/shares.rs` `Shares::change` | `0677cace` |
-| `Shares.does`: takes it out | `engines/slean-base/src/shares.rs` `Shares::remove` | `167c6861` |
+| `Shares.does`: takes it out | `engines/slean-base/src/shares.rs` `Shares::remove` | `ded4c0f7` |
 | `puts` | `engines/slean-base/src/shares.rs` `Shares::insert` | `914eb89b` |
 | `extend_is_one_by_one` | `engines/slean-base/src/shares.rs` `Shares::extend` | `558c55be` |
 | `Pass` | `engines/slean-base/src/shares.rs` `Shares::for_each` | `a64c46a1` |
 | `Shares.does`: who gets the turn | `engines/slean-rt-core/src/turns.rs` `Turns::begin` | `0804e8fa` |
 | `Shares.does`: it's over | `engines/slean-rt-core/src/turns.rs` `Turns::over` | `cd298d86` |
-| `puts`: a module's parts, their packs before that | `ports/slean-lean/src/env/pack_read.rs` `keep_parts` | `a978fd61` |
+| `puts`: a module's parts, their packs before that | `ports/slean-lean/src/env/pack_read.rs` `keep_parts` | `f1b59bc5` |
 | `Shares.get`: each by itself | `ports/slean-lean/src/env/pack_read.rs` `pack_numbers` | `d89ee37e` |
-| the same: each by itself | `ports/slean-lean/src/env/pack_read.rs` `kept_all` | `57fbc32a` |
+| the same: each by itself | `ports/slean-lean/src/env/pack_read.rs` `kept_all` | `e2a76eef` |
 | the same: each by itself | `ports/slean-lean/src/env/pack_read.rs` `Job::is_built` | `214bb9fa` |
-| `one_of_them_sees`: puts, then asks | `ports/slean-lean/src/env/pack_read.rs` `defer` | `65ee916c` |
+| the same: each by itself | `engines/slean-olean-abi/src/reader.rs` `pack_of` | `91d1658c` |
+| `puts`: the pack of a region, before its reader has it | `engines/slean-olean-abi/src/reader.rs` `note_pack` | `79438fee` |
+| `Shares.get`: the number of a name; `puts`: a new one, by who gives the numbers | `ports/slean-lean/src/env/import_walk.rs` `number` | `62a4cbc5` |
+| `Shares.get`: whether a cell is a registry's | `engines/slean-rt-core/src/init_watch.rs` `watch_write` | `1ea28fc7` |
+| `puts`: a run's own tables, made as it first asks | `engines/slean-ir/src/own.rs` `of` | `ebe3f96b` |
+| `Shares.does`: they go | `engines/slean-ir/src/own.rs` `take` | `51f8aa23` |
+| `Shares.get`: an environment by its number | `engines/slean-ir/src/interp.rs` `stub_env` | `f38f1831` |
+| `Shares.get`, `puts`: which modules a name means in a build's workspace | `ports/slean-lake/src/config/config_target.rs` `workspace_find_modules` | `451f7c9c` |
+| `Shares.does`: a key is taken by who finds nobody at it, and given back | `ports/slean-lake/src/build/creating.rs` `Creating::find_or_create` | `baaef992` |
+| the same: one more that a job's making asked for | `ports/slean-lake/src/build/creating.rs` `Creating::asks` | `94096fc8` |
+| `Shares.get`: of one after the other, each at its moment, asked again as long as somebody waits | `ports/slean-lake/src/build/creating.rs` `Creating::needs` | `4127c6c1` |
+| `Shares.get`, `puts`: what a module's own files say of the packs that may hold it | `engines/slean-pack/src/lake_traces.rs` `own_files` | `247ccd4f` |
+| `Shares.get`, `Shares.does`: a pack's records, by its path and by its file; of two that come at once both go by the first one's | `engines/slean-pack/src/lake_traces.rs` `records_of` | `ac2c998f` |
+| `Shares.does`: they're read again, and each by itself | `engines/slean-pack/src/lake_traces.rs` `read_again` | `5e8e7470` |
+| `one_of_them_sees`: puts, then asks | `ports/slean-lean/src/env/pack_read.rs` `defer` | `48021174` |
 | the same: puts | `ports/slean-lean/src/env/pack_read.rs` `Deferred::record` | `775b38c2` |
 | `one_of_them_sees`: goes through it | `ports/slean-lean/src/env/pack_read.rs` `build_all` | `c11e12f0` |
 -/

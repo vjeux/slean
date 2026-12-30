@@ -13,7 +13,7 @@ use crate::tactic::elab::tactic::basic::{get_main_target, with_main_context};
 use crate::tactic::elab::tactic::conv::basic::get_lhs;
 use crate::tactic::elab::tactic::elab_term::{elab_term, get_fvar_id, throw_unsupported_syntax};
 use crate::tactic::meta::tactic::util::throw_error;
-use crate::tactic::names;
+use crate::tactic::names::dotted;
 use crate::tactic::runtime::TacticResult;
 use crate::tactic::syntax;
 use lean_obj::LeanStatic;
@@ -33,12 +33,6 @@ static KIND_GUARD_HYP_CONV: LeanStatic<Name> = LeanStatic::new();
 static KIND_GUARD_CMD: LeanStatic<Name> = LeanStatic::new();
 static KIND_GUARD_EXPR_CMD: LeanStatic<Name> = LeanStatic::new();
 static KINDS_R: LeanStatic<Name> = LeanStatic::new();
-
-fn dotted(parts: &[&str]) -> Name {
-    parts.iter().fold(names::anonymous(), |n, s| {
-        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
-    })
-}
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {

@@ -142,7 +142,8 @@ fn cgroup_dirs(proc_cgroup: &str) -> Vec<(Vec<String>, &'static str, &'static st
 }
 
 /// The room under the memory limits of the process's cgroups in `proc_cgroup` and their
-/// ancestors ([`cgroup_dirs`]), their files read with `read`: the least of those that have one.
+/// ancestors ([`cgroup_dirs`]), their files read with `read`: the least of those that have one. The pages of files that the
+/// system keeps for whoever reads them again are room, as they are in what it calls available of the machine's memory.
 fn cgroup_room(proc_cgroup: &str, read: &dyn Fn(&str) -> Option<String>) -> Option<u64> {
     let num = |p: String| read(&p).and_then(|s| s.trim().parse::<u64>().ok());
     cgroup_dirs(proc_cgroup)
@@ -152,11 +153,30 @@ fn cgroup_room(proc_cgroup: &str, read: &dyn Fn(&str) -> Option<String>) -> Opti
                 .filter_map(|dir| {
                     let max = num(format!("{dir}/{limit}"))?;
                     let current = num(format!("{dir}/{usage}"))?;
-                    Some(max.saturating_sub(current))
+                    let files =
+                        kept_files(&read(&format!("{dir}/memory.stat")).unwrap_or_default());
+                    Some(max.saturating_sub(current.saturating_sub(files)))
                 })
                 .collect::<Vec<_>>()
         })
         .min()
+}
+
+/// How many bytes of files a cgroup keeps, as its `memory.stat` says it. (Version 1 has a number for the cgroup alone, and one with those below it, as its use is
+/// counted.)
+fn kept_files(stat: &str) -> u64 {
+    let of = |name: &str| {
+        let line = stat
+            .lines()
+            .find_map(|l| l.strip_prefix(name)?.strip_prefix(' '));
+        line.and_then(|n| n.trim().parse::<u64>().ok())
+    };
+    let both = |kind: &str| {
+        of(&format!("total_{kind}"))
+            .or_else(|| of(kind))
+            .unwrap_or(0)
+    };
+    both("inactive_file") + both("active_file")
 }
 
 /// The tightest memory limit of the process's cgroups in `proc_cgroup` and their ancestors
@@ -400,6 +420,16 @@ mod tests {
                 "/sys/fs/cgroup/memory/v1/memory.usage_in_bytes" => "500",
                 "/sys/fs/cgroup/memory/memory.limit_in_bytes" => "9223372036854771712",
                 "/sys/fs/cgroup/memory/memory.usage_in_bytes" => "7000",
+                "/sys/fs/cgroup/files/memory.max" => "1000",
+                "/sys/fs/cgroup/files/memory.current" => "900",
+                "/sys/fs/cgroup/files/memory.stat" => {
+                    "anon 200\nfile 650\nactive_anon 200\ninactive_file 500\nactive_file 100\n"
+                }
+                "/sys/fs/cgroup/memory/files/memory.limit_in_bytes" => "1000",
+                "/sys/fs/cgroup/memory/files/memory.usage_in_bytes" => "900",
+                "/sys/fs/cgroup/memory/files/memory.stat" => {
+                    "inactive_file 1\nactive_file 2\ntotal_inactive_file 300\ntotal_active_file 200\n"
+                }
                 _ => return None,
             }
             .to_string(),
@@ -413,6 +443,13 @@ mod tests {
         assert_eq!(cgroup_room("0::/a/b\n", &files), Some(600));
         assert_eq!(cgroup_room("0::/\n", &files), Some(9000));
         assert_eq!(cgroup_room("1:cpuset:/x\n", &files), None);
+    }
+
+    /// spec 031 FR147: a cgroup whose limit is nearly all taken by files that somebody has read has room for what's no file.
+    #[test]
+    fn files_that_were_read_leave_a_cgroup_its_room() {
+        assert_eq!(cgroup_room("0::/files\n", &files), Some(700));
+        assert_eq!(cgroup_room("4:memory:/files\n", &files), Some(600));
     }
 
     /// spec 010 FR58: cgroup v1's memory hierarchy counts too (its root's limit, unset, the

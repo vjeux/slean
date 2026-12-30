@@ -16,13 +16,18 @@
 //! declaration's range. No edit moves them there, so a command that leaves one counts as one whose code read the place. What
 //! slean moves by itself is no matter: declarations' ranges and plain module documentation in their own extensions. **The text
 //! itself** is one, too: a piece of it, as an identifier keeps where it was read, or the file map.
+//!
+//! **A fresh name of its own** has another number below an edit that takes more or fewer names than what was there (FR38): a command that leaves one
+//! counts as one whose number showed.
 
 use crate::data::data::position::to_position;
 use crate::env::raw_fields;
 use lean_obj::graph::{Node, node};
 use lean_obj::{Nat, Obj, Reads, Value as _};
 use lean_types::List;
-use lean_types::init::prelude::{PosRaw, SourceInfo, SourceInfoView, Syntax, SyntaxView, TSyntax};
+use lean_types::init::prelude::{
+    Name, PosRaw, SourceInfo, SourceInfoView, Syntax, SyntaxView, TSyntax,
+};
 use lean_types::lean::data::options::Options;
 use lean_types::lean::data::position::FileMap;
 use lean_types::lean::declaration::Declaration;
@@ -71,8 +76,8 @@ pub fn look_at_range(ext: Fp, entry: &Obj, asked: bool) {
         Some(both @ [_, _]) => both,
         _ => std::slice::from_ref(second),
     };
-    let own = slean_record::own_lines();
-    let is_own = |range: &Obj| match (own, raw_fields::lines_of(range)) {
+    let own = slean_record::own_place().map(|own| own.lines);
+    let is_own = |range: &Obj| match (own, raw_fields::lines_of_range(range)) {
         (Some(own), Some((from, to))) => own.0 <= from && to <= own.1,
         _ => false,
     };
@@ -98,6 +103,7 @@ pub fn look(whom: Option<Fp>, given: &Obj, before: impl FnOnce() -> Option<Obj>)
         slean_record::record(Read::Volatile, 0);
         return;
     }
+    kept.a_number();
     if kept.text {
         super::batch::log("a command keeps the file's text");
         raw_fields::read_of_the_file(Reads::File);
@@ -125,7 +131,30 @@ pub fn look_at_declaration(decl: &Declaration) {
     }
     let terms = crate::data::util::sorry::declaration_exprs(decl);
     let mut kept = Kept::default();
+    // (names, and level parameters that no term need have)
+    let names = crate::data::vocab::declaration::get_names(decl.clone());
+    let levels = level_params(decl);
+    let mut all = names.iter().chain(levels.iter().flat_map(|its| its.iter()));
+    kept.number = all.any(|n| kept.is_numbered(n));
     let mut has_the_text = |e: &Expr| {
+        // (a variable's name, a constant's or a level's, or one in what a program has noted beside a term. None of the variables that a proof in progress has is
+        // in what the kernel takes)
+        let (name, within) = match e.view() {
+            _ if kept.number || kept.own_from.is_none() => (None, None),
+            ExprView::Lam { binder_name, .. } | ExprView::ForallE { binder_name, .. } => {
+                (Some(binder_name), None)
+            }
+            ExprView::LetE { decl_name, .. } => (Some(decl_name), None),
+            ExprView::Const { decl_name, us, .. } => (Some(decl_name), Some(us.as_obj())),
+            ExprView::Sort { u, .. } => (None, Some(u.as_obj())),
+            ExprView::Mdata { data_0, .. } => (None, Some(data_0.as_obj())),
+            _ => (None, None),
+        };
+        kept.number |= name.is_some_and(|n| kept.is_numbered(n))
+            || within.is_some_and(|its| {
+                kept.own_from
+                    .is_some_and(|first| lean_obj::numbers::has_number(its, first))
+            });
         if let ExprView::Mdata { data_0, .. } = e.view()
             && raw_fields::holds_a_place(data_0)
         {
@@ -136,6 +165,25 @@ pub fn look_at_declaration(decl: &Declaration) {
     };
     let _ = (terms.iter()).any(|e| slean_leanobj::for_each::find(e, &mut has_the_text).is_some());
     kept.of_a_syntax("a term's place in a constant");
+    kept.a_number();
+}
+
+/// The level parameters of the constants that `decl` adds: a list for each, or one for all.
+fn level_params(decl: &Declaration) -> Vec<List<Name>> {
+    use lean_types::lean::declaration::DeclarationView;
+    use lean_types::prelude::*;
+    let of = |v: &lean_types::lean::declaration::ConstantVal| v.level_params().clone();
+    match decl.view() {
+        DeclarationView::AxiomDecl { val } => vec![of(val.to_constant_val())],
+        DeclarationView::DefnDecl { val } => vec![of(val.to_constant_val())],
+        DeclarationView::ThmDecl { val } => vec![of(val.to_constant_val())],
+        DeclarationView::OpaqueDecl { val } => vec![of(val.to_constant_val())],
+        DeclarationView::QuotDecl => Vec::new(),
+        DeclarationView::MutualDefnDecl { defns } => {
+            defns.iter().map(|d| of(d.to_constant_val())).collect()
+        }
+        DeclarationView::InductDecl { lparams, .. } => vec![lparams.clone()],
+    }
 }
 
 /// Where the command being elaborated stands in its file, from its first byte to what's behind it.
@@ -163,7 +211,13 @@ impl Own {
             let at = PosRaw::mk(Nat::from_u64(at));
             to_position(map.clone(), &at).line().to_u64()
         };
-        slean_record::stands_on((line(from)?, line(last)?));
+        let place = slean_record::Stands {
+            lines: (line(from)?, line(last)?),
+            bytes: (from, to),
+            map: map.as_obj().addr(),
+        };
+        let map = lean_obj::Shared::new(map.as_obj().clone());
+        slean_record::stands_at(place, std::sync::Arc::new(map));
         Some(Own { from, to })
     }
 
@@ -198,6 +252,7 @@ fn has_part(whole: &Syntax, part: &Syntax) -> bool {
 /// The command being elaborated, which stands at `own`, leaves the scopes `now`, which were `before`: an option can have a syntax
 /// ([`look_at_options`]). Slean moves the `variable`s and the attributes there with an edit, by where they say that they stand. One that
 /// says another place than the command's own was made up, unless it's made of what was there before (`variable {n}` of an `(n : Nat)`).
+/// A fresh name there counts as one whose number shows, as any that a command leaves behind.
 pub fn look_at_scopes(before: &List<Scope>, now: &List<Scope>, own: Option<Own>) {
     if !slean_record::active() || before.as_obj().ptr_eq(now.as_obj()) {
         return;
@@ -205,6 +260,13 @@ pub fn look_at_scopes(before: &List<Scope>, now: &List<Scope>, own: Option<Own>)
     fn placed(scope: &Scope) -> impl Iterator<Item = &TSyntax> {
         scope.var_decls().iter().chain(scope.attrs().iter())
     }
+    // (a program can put one of its fresh names into any part of a scope: an option, an open name, the namespace)
+    let mut kept = Kept::default();
+    let is_new = |scope: &&Scope| !before.iter().any(|old| old.as_obj().ptr_eq(scope.as_obj()));
+    for scope in now.iter().filter(is_new) {
+        kept.look_for_a_number(scope.as_obj());
+    }
+    kept.a_number();
     for scope in now.iter() {
         let was = |of: &Scope| of.opts().as_obj().ptr_eq(scope.opts().as_obj());
         if !before.iter().any(was) {
@@ -232,18 +294,22 @@ pub fn look_at_scopes(before: &List<Scope>, now: &List<Scope>, own: Option<Own>)
 }
 
 /// The command being elaborated leaves `opts` for the commands below it, or for what will be worked out of a constant: a program
-/// can put a syntax there, whose places stay as they are now.
+/// can put a syntax there, whose places stay as they are now, or one of its fresh names.
 pub fn look_at_options(opts: &Options) {
-    if slean_record::active() && crate::data::data::options::holds_a_syntax(opts) {
-        let mut kept = Kept::default();
+    if !slean_record::active() {
+        return;
+    }
+    let mut kept = Kept::default();
+    kept.look_for_a_number(opts.as_obj());
+    kept.a_number();
+    if crate::data::data::options::holds_a_syntax(opts) {
         kept.place = true;
         let _ = kept_in(opts.as_obj(), || None, &mut kept);
         kept.of_a_syntax("a syntax with its place in an option");
     }
 }
 
-/// What says where something stands in the file, of what [`kept_in`] looked through.
-#[derive(Default)]
+/// What says where something stands in the file, of what [`kept_in`] looked through, or has a number that the command's fresh names have there.
 struct Kept {
     /// By its bytes.
     place: bool,
@@ -251,9 +317,45 @@ struct Kept {
     line: bool,
     /// The file's text itself.
     text: bool,
+    /// What the numbers of the command's fresh names begin with, where nobody has noted yet that one shows.
+    own_from: Option<u64>,
+    /// One of them.
+    number: bool,
+}
+
+impl Default for Kept {
+    fn default() -> Kept {
+        Kept {
+            place: false,
+            line: false,
+            text: false,
+            own_from: slean_base::numbers::from(),
+            number: false,
+        }
+    }
 }
 
 impl Kept {
+    /// Whether `n` is one of the command's fresh names, or made of one.
+    fn is_numbered(&self, n: &Name) -> bool {
+        let is = |first| lean_types::names::has_number(n, first);
+        self.own_from.is_some_and(is)
+    }
+
+    /// Looks in all of `o` for one of the command's fresh names.
+    fn look_for_a_number(&mut self, o: &Obj) {
+        let has = |first| lean_obj::numbers::has_number(o, first);
+        self.number |= self.own_from.is_some_and(has);
+    }
+
+    /// The command being elaborated keeps one of its fresh names, if there's one.
+    fn a_number(&self) {
+        if self.number {
+            super::batch::log("a command keeps a fresh name");
+            slean_base::numbers::shows();
+        }
+    }
+
     /// The command being elaborated keeps `what`, if there's a syntax with its place in it. One that the parser made has the file's whole text with it, which
     /// an edit changes also where it moves nothing.
     fn of_a_syntax(&self, what: &str) {
@@ -265,6 +367,23 @@ impl Kept {
         if self.text {
             super::batch::log("a command keeps the file's text");
             raw_fields::read_of_the_file(Reads::File);
+        }
+    }
+}
+
+/// Whether the widget `w` of a command that's given back may say another place than a run on the new text would, where lines moved (`lines`)
+/// or only the bytes behind the edit. What a program put into its own it had from what its code read, and where that was a place that moved the
+/// command isn't given back (FR30), unless the properties are only made when the editor asks for them, of something that holds one. Lean's
+/// suggestions are made by slean's code, which tells nothing, and have the lines of a range.
+pub fn widget_may_move(w: &Obj, lines: bool) -> bool {
+    match raw_fields::place_in_widget(w) {
+        None => false,
+        Some(Reads::Line) => lines,
+        Some(_) => {
+            let mut kept = Kept::default();
+            let props = w.ctor().and_then(|w| w.fields().get(1).cloned());
+            let what = props.map(|props| kept_in(&props, || None, &mut kept));
+            what != Some(None) || kept.place || kept.line || kept.text
         }
     }
 }
@@ -335,6 +454,9 @@ fn kept_in(
             Node::Ctor { .. } if raw_fields::is_part_of_a_text(&new) => kept.text = true,
             Node::Ctor { .. } if raw_fields::is_file_map(&new) => kept.text = true,
             _ => {
+                kept.number |= kept
+                    .own_from
+                    .is_some_and(|first| lean_obj::numbers::is_numbered(&new, first));
                 kept.line |= raw_fields::is_message(&new);
                 kept.place |= raw_fields::is_tagged_format(&new);
                 let own = raw_fields::place_in_widget(&new)

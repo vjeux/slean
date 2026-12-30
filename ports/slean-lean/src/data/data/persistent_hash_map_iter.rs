@@ -49,6 +49,7 @@ pub fn prepend_node(node: PNode, z: Zipper<Obj, Obj>) -> Obj {
 }
 
 fn prepend_node_obj(node: &Obj, z: Obj) -> Obj {
+    slean_rt::containers::walked::looked_into(node);
     let n = node.ctor().expect("a PersistentHashMap.Node");
     if n.tag() == 0 {
         Obj::new_ctor(1, [whole(n.field(0)), z], 0).finish()
@@ -133,6 +134,7 @@ pub fn node_measure(node: &PNode) -> Nat {
 }
 
 fn node_measure_obj(node: &Obj) -> Nat {
+    slean_rt::containers::walked::looked_into(node);
     let n = node.ctor().expect("a PersistentHashMap.Node");
     if n.tag() == 0 {
         measure_entries_obj(n.field(0), &Nat::from_u64(0))

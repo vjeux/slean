@@ -79,8 +79,48 @@ pub fn asked_for(n: &Names) -> Vec<NameId> {
     all
 }
 
-/// The `Nat` operations the kernel computes on literals, in the order of `Vk::nat_op` (and
-/// `reduce_nat`'s table).
+/// The `Nat` operations the kernel computes on literals, in the order of [`nat_ops`] and of `Vk::nat_op` (and `reduce_nat`'s table).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum NatOp {
+    /// `Nat.add`
+    Add,
+    /// `Nat.sub`
+    Sub,
+    /// `Nat.mul`
+    Mul,
+    /// `Nat.pow`
+    Pow,
+    /// `Nat.gcd`
+    Gcd,
+    /// `Nat.mod`
+    Mod,
+    /// `Nat.div`
+    Div,
+    /// `Nat.beq`
+    Beq,
+    /// `Nat.ble`
+    Ble,
+    /// `Nat.land`
+    Land,
+    /// `Nat.lor`
+    Lor,
+    /// `Nat.xor`
+    Xor,
+    /// `Nat.shiftLeft`
+    Shl,
+    /// `Nat.shiftRight`
+    Shr,
+}
+
+/// All of them, each at its place.
+pub const NAT_OPS: [NatOp; 14] = {
+    use NatOp::*;
+    [
+        Add, Sub, Mul, Pow, Gcd, Mod, Div, Beq, Ble, Land, Lor, Xor, Shl, Shr,
+    ]
+};
+
+/// Their names.
 pub fn nat_ops(n: &Names) -> [NameId; 14] {
     [
         n.nat_add,

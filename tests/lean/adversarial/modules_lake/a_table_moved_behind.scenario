@@ -1,0 +1,70 @@
+A module's initializers register two extensions, move Lean's tables of aliases and of simp lemmas behind all others, and give the one behind each of them its
+name. By that name the last one gets the modules' entries, and Lean's own table none: its state is made of nothing. Files that all have this import see the same,
+each time, and so does a program that makes it again and again. (slean makes such a table's state ahead of its turn, on another thread, of the entries that it had
+as the import began: whether it was taken went by how far that thread was, until Dec 29, 2026, spec 011 FR30.)
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Adv"]
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+", "Over.+"]
+--! file Adv/Things.lean
+namespace Adv.Space
+def one := 1
+def two := 2
+@[simp] theorem one_eq : one = 1 := rfl
+end Adv.Space
+export Adv.Space (one two)
+--! file Over/Moves.lean
+import Lean.Elab.Command
+import Adv.Things
+open Lean
+namespace Adv
+/-- An extension that counts the entries that it gets. -/
+unsafe def counts (name : Name) : IO (PersistentEnvExtension NonScalar NonScalar Nat) := registerPersistentEnvExtension {
+  name
+  mkInitial := return 1000000
+  addImportedFn := fun es => return es.foldl (fun n e => n + e.size) 0
+  addEntryFn := fun s _ => s
+  exportEntriesFn := fun _ => #[]
+}
+unsafe def movesImpl : IO (Array (PersistentEnvExtension NonScalar NonScalar Nat)) := do
+  let its ← [`a, `b, `c, `d].toArray.mapM counts
+  persistentEnvExtensionsRef.modify fun all => Id.run do
+    let tables := [`Lean.aliasExtension, `Lean.Meta.simpExtension]
+    let of (n : Name) := all.filter (·.name == n)
+    let others := all.filter fun e => !tables.contains e.name && ![`c, `d].contains e.name
+    let named (e n : Name) := (of e).map ({ · with name := n })
+    return others ++ of tables[0]! ++ of tables[1]! ++ named `c tables[0]! ++ named `d tables[1]!
+  return its
+@[implemented_by movesImpl] opaque moves : IO (Array (PersistentEnvExtension NonScalar NonScalar Nat))
+initialize its : Array (PersistentEnvExtension NonScalar NonScalar Nat) ← moves
+def seen (env : Environment) : String :=
+  let simps := (Meta.simpExtension.getState env).lemmaNames.toList.length
+  s!"counted {its.map (·.getState env)}, aliases {getAliases env `one true} {getAliases env `two true}, simp lemmas {simps}"
+end Adv
+--! files 8 Over/F#.lean
+import Over.Moves
+open Lean Elab Command
+run_cmd logInfo m!"{Adv.seen (← Lean.MonadEnv.getEnv)}"
+--! file Over/Last.lean
+import Over.Moves
+import Over.F00
+import Over.F01
+open Lean Elab Command
+run_cmd logInfo m!"{Adv.seen (← Lean.MonadEnv.getEnv)}"
+--! file program.txt
+import Over.Moves
+open Lean
+unsafe def main (args : List String) : IO Unit := do
+  initSearchPath (← findSysroot)
+  for a in args do
+    enableInitializersExecution
+    let env ← importModules ((a.splitOn "+").map (fun m => ({ module := `Over ++ m.toName } : Import))).toArray {} (leakEnv := Bool.true) (loadExts := Bool.true)
+    IO.println s!"{a}: {Adv.seen env}"
+--! run lake env lean --run program.txt Moves Moves Moves+F00 Moves
+--! alone Over/Moves.lean
+--! step the files above are built again
+--! edit Adv/Things.lean: def two := 2 ==> def two := 3

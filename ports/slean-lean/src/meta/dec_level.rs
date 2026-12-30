@@ -264,9 +264,6 @@ pub mod exports {
     pub fn dec_level_q(m: &mut MetaM<'_>, u: Level) -> R<lean_types::Option<Level>> {
         Ok(opt(super::dec_level_q(m, &u)?))
     }
-    pub fn dec_level(m: &mut MetaM<'_>, u: Level) -> R<Level> {
-        super::dec_level(m, &u)
-    }
     pub fn get_dec_level_q(m: &mut MetaM<'_>, t: Expr) -> R<lean_types::Option<Level>> {
         Ok(opt(super::get_dec_level_q(m, &t)?))
     }
@@ -287,12 +284,6 @@ pub mod exports {
         e: Expr,
     ) -> R<lean_types::Option<ConstructorVal>> {
         Ok(opt(super::is_constructor_app_prime_q(m, &e)?))
-    }
-    pub fn is_constructor_app(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::is_constructor_app(m, &e)
-    }
-    pub fn is_constructor_app_prime(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::is_constructor_app_prime(m, &e)
     }
     pub fn constructor_app_prime_q(
         m: &mut MetaM<'_>,

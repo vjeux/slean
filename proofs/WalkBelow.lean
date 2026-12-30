@@ -25,12 +25,12 @@ Not here: that the walk ends (Lake's is a `partial def`; ours takes as many step
 | `firsts` | `ports/slean-lake/src/build/below.rs` `packs_below` | `58484d7f` |
 | the same: the pack of a module's files | `ports/slean-lake/src/build/below.rs` `Below::rows` | `26861395` |
 | `pushes` | `ports/slean-lake/src/build/below.rs` `Walk::enqueue` | `bd5a3119` |
-| `said`, `kept_is_right` | `ports/slean-lake/src/build/below.rs` `Walk::said` | `bd77996d` |
+| `said`, `kept_is_right` | `ports/slean-lake/src/build/below.rs` `Walk::said` | `d7b5098c` |
 | `World.server`, `World.isPrivate`, `Known.there` | `ports/slean-lake/src/build/below.rs` `parts_of` | `83e92138` |
 | `number`: of modules | `ports/slean-lake/src/build/below.rs` `Table::number` | `45654545` |
 | `number`: of names | `ports/slean-lake/src/build/below.rs` `Numbers::name` | `f36237f0` |
 | `numbered` | `ports/slean-lake/src/build/below.rs` `Table::imports` | `fdcaa560` |
-| the table is one build's | `ports/slean-lake/src/build/fetch.rs` `kept_in` | `795d7f73` |
+| the table is one build's | `ports/slean-lake/src/build/fetch.rs` `kept_in` | `adecd9cd` |
 | which jobs are asked | `ports/slean-lake/src/build/module_imports.rs` `from_here` | `8e86e005` |
 | what the setup's walk begins with | `ports/slean-lake/src/build/module_imports.rs` `module_setup` | `d4e75e60` |
 | the same, without a setup | `ports/slean-lake/src/build/module_imports.rs` `packs_below` | `06252db6` |

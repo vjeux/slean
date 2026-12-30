@@ -12,20 +12,14 @@
 //!   `trace.Meta.isDefEq…`), results only.
 
 use super::{Corpus, Options, Prepared};
-use crate::corpus::{CmdTask, Ctx, Item, OutputMode, Program, Step, Task, Tool};
+use crate::corpus::{
+    CmdTask, Ctx, Item, OutputMode, Program, ScriptKind, ScriptTask, Step, Task, Tool,
+};
 use crate::hash::KeyBuilder;
 use crate::rebuilds::{Form, RebuildTask};
+use crate::{as_named, repo_root};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
-
-/// The slean checkout this oracle was built from.
-fn repo_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .nth(2)
-        .expect("engines/slean-oracle sits two levels below the repository root")
-        .to_path_buf()
-}
 
 fn lean_files(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
     files_named(dir, "lean", out)
@@ -125,16 +119,20 @@ impl Corpus for SleanTests {
         let (files, mut left_out) = of_this_lean(files, &root)?;
         let mut items = vec![];
         for f in files {
-            let id = f
-                .strip_prefix(&root)
-                .unwrap_or(&f)
-                .to_string_lossy()
-                .to_string();
+            let id = as_named(f.strip_prefix(&root).unwrap_or(&f));
             let stem = f.file_stem().unwrap().to_string_lossy().to_string();
             let exe_id = format!("{id} (executable)");
+            let text = std::fs::read_to_string(&f).map_err(|e| format!("{}: {e}", f.display()))?;
+            if let Some(why) = not_on(&text, "on", std::env::consts::OS) {
+                left_out.push(format!("left out on this system: {id} {why}"));
+                continue;
+            }
             if f.starts_with(root.join(EXECUTABLES)) && opts.selects(&exe_id) {
                 let packages = ctx.work.join("src").join("slean-tests-executables");
-                items.push(executable_item(exe_id, &f, &stem, &packages)?);
+                match not_on(&text, "executable-on", std::env::consts::OS) {
+                    Some(why) => left_out.push(format!("left out on this system: {exe_id} {why}")),
+                    None => items.push(executable_item(exe_id, &f, &stem, &packages)?),
+                }
             }
             if !opts.selects(&id) {
                 continue;
@@ -181,7 +179,7 @@ impl Corpus for SleanTests {
             for form in [Form::Pack, Form::Olean, Form::Eager] {
                 let id = format!(
                     "{} ({})",
-                    f.strip_prefix(&root).unwrap_or(&f).display(),
+                    as_named(f.strip_prefix(&root).unwrap_or(&f)),
                     form.name()
                 );
                 if opts.selects(&id) {
@@ -231,13 +229,22 @@ pub fn min_lean(text: &str) -> Option<(Version, &str)> {
     said_first(text, "min-lean").next().and_then(version)
 }
 
+/// spec 040 FR137: why a test isn't asked on `system`, if it says by `what` (`-- on: linux macos (why)`, or `executable-on`) on which it is: one that
+/// asks for what a system hasn't, a signal or a program, and that stock Lean can't run there either.
+fn not_on<'a>(text: &'a str, what: &str, system: &str) -> Option<&'a str> {
+    let said = said_first(text, what).next()?;
+    let (systems, why) = said.split_at(said.find('(').unwrap_or(said.len()));
+    (!systems.split_whitespace().any(|s| s == system)).then_some(why)
+}
+
 /// What a test says of `what` in comments before its first line of code (`-- <what>: …`): from which Lean on it runs
 /// ([`min_lean`]), or what its program's `[[lean_exe]]` has besides its name (`-- lean_exe: supportInterpreter = true`).
-fn said_first<'a>(text: &'a str, what: &'a str) -> impl Iterator<Item = &'a str> {
+fn said_first<'a>(text: &'a str, what: &str) -> impl Iterator<Item = &'a str> {
+    let said = format!("-- {what}:");
     let first = text.lines().map(str::trim);
     first
         .take_while(|l| l.is_empty() || l.starts_with("--"))
-        .filter_map(move |l| l.strip_prefix("-- ")?.strip_prefix(what)?.strip_prefix(':'))
+        .filter_map(move |l| l.strip_prefix(&*said))
         .map(str::trim)
 }
 
@@ -262,6 +269,122 @@ pub fn of_this_lean(
         }
     }
     Ok((kept, left_out))
+}
+
+/// Lean's own tests that are a file each, run without Lean's scripts: `lean` as those call it, both sides' output compared to the byte. It's what
+/// a machine without a shell can run (spec 040 FR137), and it compares what a script leaves out.
+pub struct LeanFiles;
+
+/// What the script of a pile of Lean's tests runs `lean` with, before the test's name (`tests/<pile>/run_test.sh`).
+const COMMANDS: [(&str, &[&str]); 5] = [
+    (
+        "tests/elab",
+        &[
+            "--root=..",
+            "-DprintMessageEndPos=true",
+            "-Dlinter.all=false",
+            "-DElab.inServer=true",
+            "-Dcompiler.postponeCompile=false",
+        ],
+    ),
+    (
+        "tests/elab_fail",
+        &[
+            "--root=..",
+            "-DprintMessageEndPos=true",
+            "-Dlinter.all=false",
+            "-DElab.inServer=true",
+        ],
+    ),
+    (
+        "tests/docparse",
+        &["-Dlinter.all=false", "--run", "run_test.lean"],
+    ),
+    (
+        "tests/server_interactive",
+        &["-Dlinter.all=false", "--run", "run_test.lean"],
+    ),
+    ("tests/server", &["-Dlinter.all=false", "--run"]),
+];
+
+/// Whether the script `text` calls `lean` with `before` and then what it was given, a variable each.
+fn calls_lean_with(text: &str, before: &[&str]) -> bool {
+    text.contains(&format!(" lean {} \"$", before.join(" ")))
+}
+
+impl Corpus for LeanFiles {
+    fn name(&self) -> &'static str {
+        "lean-files"
+    }
+
+    fn description(&self) -> &'static str {
+        "Lean's own tests that are a file each, without their scripts: both sides' output compared"
+    }
+
+    fn prepare(&self, ctx: &Ctx, opts: &Options) -> Result<Prepared, String> {
+        let mut p = super::lean_tests::LeanTests.prepare(ctx, opts)?;
+        let root = ctx.work.join("src").join("lean4");
+        let total = p.items.len();
+        for (pile, before) in COMMANDS {
+            let script = root.join(pile).join("run_test.sh");
+            let text = std::fs::read_to_string(&script)
+                .map_err(|e| format!("{}: {e}", script.display()))?;
+            if !calls_lean_with(&text, before) {
+                return Err(format!(
+                    "{}: it no longer calls `lean {} FILE`",
+                    script.display(),
+                    before.join(" ")
+                ));
+            }
+        }
+        let alone = |item: Item| {
+            let Task::Script(ScriptTask {
+                kind: ScriptKind::Pile { pile, file },
+                inputs,
+                timeout,
+                ..
+            }) = &item.task
+            else {
+                return None;
+            };
+            let (_, before) = COMMANDS.iter().find(|(p, _)| Path::new(p) == pile)?;
+            let dir = root.join(pile);
+            // (a few set variables first, or write a file: their scripts say it)
+            let has = |what: &str| inputs.contains(&pile.join(format!("{file}.{what}")));
+            if has("init.sh") || has("before.sh") {
+                return None;
+            }
+            let args = (before.iter().map(|a| a.to_string())).chain([file.clone()]);
+            let step = Step {
+                program: Program::Tool(Tool::Lean),
+                args: args.collect(),
+            };
+            let task = Task::Cmd(CmdTask {
+                dir,
+                copy: false,
+                lean_path: vec![],
+                setup: vec![],
+                step,
+                expect: vec![],
+                // (a test of which Lean itself says that what it prints is another thing each time)
+                output: match has("out.ignored") {
+                    true => OutputMode::Exit,
+                    false => OutputMode::Exact,
+                },
+                inputs: inputs.iter().map(|i| root.join(i)).collect(),
+                timeout: *timeout,
+            });
+            Some(Item { task, ..item })
+        };
+        p.items = p.items.into_iter().filter_map(alone).collect();
+        p.script_tree = None;
+        p.notes = vec![format!(
+            "{} of lean-tests' {total}: those of {}",
+            p.items.len(),
+            COMMANDS.map(|(pile, _)| pile).join(", ")
+        )];
+        Ok(p)
+    }
 }
 
 /// The trace options that make a test a type class or unifier trace test.
@@ -313,6 +436,32 @@ impl Corpus for TcUnifierTraces {
 mod tests {
     use super::*;
 
+    /// spec 040 FR137: a pile of Lean's tests runs here only while its script calls `lean` as this list says, with nothing more and nothing less.
+    #[test]
+    fn lean_files_run_as_their_scripts_say() {
+        let of = |pile: &str| COMMANDS.iter().find(|(p, _)| *p == pile).unwrap().1;
+        let (elab, fail) = (of("tests/elab"), of("tests/elab_fail"));
+        let args = "--root=.. -DprintMessageEndPos=true -Dlinter.all=false -DElab.inServer=true";
+        let script = |more: &str| {
+            format!(
+                "capture_only \"$1\" \\\n  lean {args}{more} \"${{TEST_LEAN_ARGS[@]}}\" \"$1\"\n"
+            )
+        };
+        assert!(calls_lean_with(
+            &script(" -Dcompiler.postponeCompile=false"),
+            elab
+        ));
+        assert!(!calls_lean_with(&script(""), elab));
+        assert!(calls_lean_with(&script(""), fail));
+        assert!(!calls_lean_with(&script(" -Dmore=1"), fail));
+        let run = "  lean -Dlinter.all=false --run run_test.lean \"$1\"\n";
+        assert!(calls_lean_with(run, of("tests/docparse")));
+        assert!(!calls_lean_with(run, of("tests/server")));
+        for (pile, _) in COMMANDS {
+            assert!(super::super::lean_tests::is_a_pile(pile), "{pile}");
+        }
+    }
+
     /// spec 040 FR106: a test names the first Lean it runs with, and why, before its first line of code; one
     /// that says it later, or no version, runs with every Lean.
     #[test]
@@ -340,6 +489,19 @@ mod tests {
             )]
         );
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// spec 040 FR137: a test, or its executable, is left out on the systems that it doesn't name, and says why.
+    #[test]
+    fn a_test_says_on_which_systems_it_runs() {
+        let test = "-- min-lean: 4.36.0 (x)\n-- executable-on: linux macos (no such signal)\nimport Lean\n-- on: linux\n";
+        assert_eq!(
+            not_on(test, "executable-on", "windows"),
+            Some("(no such signal)")
+        );
+        assert_eq!(not_on(test, "executable-on", "macos"), None);
+        assert_eq!(not_on(test, "on", "windows"), None);
+        assert_eq!(not_on("-- on: linux\n", "on", "macos"), Some(""));
     }
 
     /// spec 040 FR92: an executable item is a Lake package of the file alone, built as the file's first comments say, then

@@ -1186,7 +1186,8 @@ const CHEAT_CASES: &[(&str, &str)] = &[
     ),
     (
         "import Lean\nopen Lean in\nset_option debug.skipKernelTC true in\nrun_meta addDecl (.thmDecl { name := `c5, levelParams := [], type := mkConst ``False, value := mkConst ``True.intro })",
-        r#"{"declarations": ["c5"], "axioms": [], "kernel": "while replaying declaration 'c5':\n(kernel) declaration type mismatch, 'c5' has type\n  True\nbut it is expected to have type\n  False", "hiddenSorry": false}"#,
+        // (one that got in without a check is an axiom of its own in a report: spec 014 FR103)
+        r#"{"declarations": ["c5"], "axioms": ["c5"], "kernel": "while replaying declaration 'c5':\n(kernel) declaration type mismatch, 'c5' has type\n  True\nbut it is expected to have type\n  False", "hiddenSorry": false}"#,
     ),
 ];
 

@@ -1892,8 +1892,8 @@ impl Env for FileEnv {
         }
     }
 
-    fn is_fixed(&self, code: &Code) -> Option<bool> {
-        Some(crate::fixed::is_fixed(self, code))
+    fn is_fixed(&self, code: &Code, most: u64) -> Option<bool> {
+        crate::fixed::is_fixed_within(self, code, most)
     }
 
     fn extern_boxed(&self, code: &Code) -> Option<usize> {
@@ -1903,6 +1903,11 @@ impl Env for FileEnv {
 
     fn stock_links(&self, f: &Name) -> bool {
         self.find(f).is_some_and(|(m, _)| self.is_leans(m))
+    }
+
+    fn is_look(&self, f: &Name) -> bool {
+        let is_declared = |f: &Name| self.module_of(f).is_some_and(|m| m.declares(f));
+        crate::numbers::is_look(f, |g| self.stock_links(g), is_declared)
     }
 
     fn has_init_attr(&self, f: &Name) -> bool {

@@ -9,7 +9,7 @@ use crate::tactic::calls;
 use crate::tactic::elab::tactic::basic::{get_main_goal, lift_meta_tactic, replace_main_goal};
 use crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax;
 use crate::tactic::meta::tactic::util::throw_error;
-use crate::tactic::names;
+use crate::tactic::names::dotted;
 use crate::tactic::runtime::TacticOps;
 use crate::tactic::runtime::TacticResult;
 use crate::tactic::syntax;
@@ -34,12 +34,6 @@ static KIND_APPLY_ASSUMPTION: LeanStatic<Name> = LeanStatic::new();
 static KIND_APPLY_RULES: LeanStatic<Name> = LeanStatic::new();
 
 names! { KIND_OPT_CONFIG = "Lean.Parser.Tactic.optConfig"; }
-
-fn dotted(parts: &[&str]) -> Name {
-    parts.iter().fold(names::anonymous(), |n, s| {
-        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
-    })
-}
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {
@@ -488,10 +482,5 @@ pub mod exports {
     pub fn eval_solve_by_elim(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_solve_by_elim(t, &stx)
-    }
-
-    #[allow(dead_code)]
-    fn _obj(o: Obj) -> Obj {
-        o
     }
 }

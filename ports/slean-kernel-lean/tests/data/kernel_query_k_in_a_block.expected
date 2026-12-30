@@ -1,0 +1,10 @@
+the index itself: appTypeMismatch
+in a function: appTypeMismatch
+in a function's domain: appTypeMismatch
+behind a let: appTypeMismatch
+in an application: appTypeMismatch
+for a variable that nobody reads: appTypeMismatch
+in a function's text around a number: appTypeMismatch
+under metadata: appTypeMismatch
+a number: ok
+a function without one: ok

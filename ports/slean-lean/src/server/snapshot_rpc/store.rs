@@ -1,6 +1,9 @@
 //! The file worker's table of proof-state snapshots: opaque ids, a bounded size with
 //! least-recently-used eviction, and explicit release (spec 032 FR5). Generic over the stored
 //! value, so its bookkeeping is tested without a Lean runtime.
+//!
+//! It drops no value itself, but gives back each that leaves it: what goes with a proof state may run
+//! a program's code (spec 010 FR118), and the table is behind a lock that every request takes.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -46,13 +49,15 @@ impl<T: Clone> SnapshotStore<T> {
     }
 
     /// Stores `value` under a fresh id, evicting the least recently used entries while the table
-    /// is full, and returns the id.
-    pub fn insert(&mut self, value: T) -> String {
+    /// is full. The id, and what was evicted.
+    #[must_use = "what was evicted goes without the table's lock"]
+    pub fn insert(&mut self, value: T) -> (String, Vec<T>) {
+        let mut gone = Vec::new();
         while self.entries.len() >= self.capacity {
             let Some((_, oldest)) = self.by_use.pop_first() else {
                 break;
             };
-            self.entries.remove(&oldest);
+            gone.extend(self.entries.remove(&oldest).map(|e| e.value));
             self.evicted += 1;
         }
         let id = format!("{}{}", self.prefix, self.next_id);
@@ -61,7 +66,7 @@ impl<T: Clone> SnapshotStore<T> {
         self.by_use.insert(t, id.clone());
         self.entries
             .insert(id.clone(), Entry { value, last_use: t });
-        id
+        (id, gone)
     }
 
     /// The value under `id`, marked as just used; `None` for an unknown, released or evicted id.
@@ -74,24 +79,24 @@ impl<T: Clone> SnapshotStore<T> {
         Some(e.value.clone())
     }
 
-    /// Removes the listed ids; returns how many were present.
-    pub fn release<'a>(&mut self, ids: impl IntoIterator<Item = &'a str>) -> usize {
-        let mut n = 0;
+    /// Removes the listed ids, and gives what those had that were present.
+    #[must_use = "it goes without the table's lock"]
+    pub fn release<'a>(&mut self, ids: impl IntoIterator<Item = &'a str>) -> Vec<T> {
+        let mut gone = Vec::new();
         for id in ids {
             if let Some(e) = self.entries.remove(id) {
                 self.by_use.remove(&e.last_use);
-                n += 1;
+                gone.push(e.value);
             }
         }
-        n
+        gone
     }
 
-    /// Removes every entry; returns how many there were.
-    pub fn clear(&mut self) -> usize {
-        let n = self.entries.len();
-        self.entries.clear();
+    /// Removes every entry, and gives what they had.
+    #[must_use = "it goes without the table's lock"]
+    pub fn clear(&mut self) -> Vec<T> {
         self.by_use.clear();
-        n
+        self.entries.drain().map(|(_, e)| e.value).collect()
     }
 
     /// The number of entries.

@@ -2,8 +2,10 @@
 //! field), each key with the value `()` (the scalar 0). `NameSet` is `TreeSet Name Name.quickCmp`.
 
 use crate::containers::tree_map::{
-    empty_obj, erase_obj, foldl_obj, get_entry_obj, insert_obj, is_leaf, min_key_obj, size,
+    empty_obj, erase_obj, foldl_aux, foldl_obj, get_entry_obj, insert_obj, is_leaf, min_key_obj,
+    size,
 };
+use crate::containers::walked::Walk;
 use lean_obj::{Nat, Obj, Value};
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use std::cmp::Ordering;
@@ -26,6 +28,8 @@ pub trait TreeSetExt<K: Value>: Sized {
     fn erase(self, cmp: impl Fn(&K, &K) -> Ordering, k: &K) -> Self;
     /// `s.foldl f init`, in key order.
     fn foldl<A>(&self, init: A, f: impl FnMut(A, &K) -> A) -> A;
+    /// The same, where what comes of it is the same in any order: a `// order: …` comment says why (spec 043 FR38).
+    fn foldl_in_any_order<A>(&self, init: A, f: impl FnMut(A, &K) -> A) -> A;
     /// `t.min?`: the least key.
     fn min(&self) -> Option<&K>;
 }
@@ -62,6 +66,11 @@ impl<K: Value> TreeSetExt<K> for TreeSet<K> {
     #[inline]
     fn foldl<A>(&self, init: A, mut f: impl FnMut(A, &K) -> A) -> A {
         foldl_obj::<K, Obj, A>(self.obj(), init, &mut |acc, k, _| f(acc, k))
+    }
+    #[inline]
+    fn foldl_in_any_order<A>(&self, init: A, mut f: impl FnMut(A, &K) -> A) -> A {
+        let mut f = Walk::begins_in_any_order().of(|acc, k: &K, _: &Obj| f(acc, k));
+        foldl_aux(self.obj(), init, &mut f)
     }
     fn min(&self) -> Option<&K> {
         min_key_obj(self.obj()).map(K::cast_ref)

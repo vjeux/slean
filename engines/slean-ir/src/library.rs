@@ -30,6 +30,7 @@ use crate::fileenv::Linked;
 use crate::init_order::{self, Step};
 use crate::interp;
 use crate::name::{IrPhases, Name};
+use crate::own;
 use slean_base::names;
 
 /// A module of the libraries a run loads.
@@ -470,10 +471,13 @@ struct InSession {
     done: Mutex<FxSet<(usize, IrPhases)>>,
 }
 
-/// Each library in each session.
-fn sessions() -> &'static RwLock<FxMap<(u64, u32), Arc<InSession>>> {
-    static S: OnceLock<RwLock<FxMap<(u64, u32), Arc<InSession>>>> = OnceLock::new();
-    S.get_or_init(Default::default)
+/// What a session has of libraries.
+#[derive(Default)]
+pub(crate) struct Its {
+    /// Each one that it has loaded, by its number.
+    loaded: RwLock<FxMap<u32, Arc<InSession>>>,
+    /// What closures that other processes made are in it ([`closure_of`]).
+    closures: RwLock<FxMap<String, (u32, FnId)>>,
 }
 
 /// A number no other process has.
@@ -509,14 +513,6 @@ pub(crate) fn closure_object(number: u32, id: FnId, of: Option<(&Name, Version)>
     }
 }
 
-type Closures = RwLock<FxMap<(u64, String), (u32, FnId)>>;
-
-/// What closures that other processes made are in each session ([`closure_of`]).
-fn closures() -> &'static Closures {
-    static C: OnceLock<Closures> = OnceLock::new();
-    C.get_or_init(Default::default)
-}
-
 /// The function that [`closure_object`] made `o` for: the library the bound session has it in, and its id.
 ///
 /// # Safety
@@ -536,9 +532,7 @@ pub(crate) unsafe fn closure_of(o: Obj) -> Result<(u32, FnId), String> {
         return Ok(made);
     }
     let hex = std::str::from_utf8(hex).unwrap_or_default();
-    let session = abi::session_id();
-    let key = (session, hex.to_string());
-    let known = closures().read().unwrap().get(&key).copied();
+    let known = own::with(|own| own.library.closures.read().unwrap().get(hex).copied());
     if let Some(known) = known.filter(|(library, _)| interp::has_library(*library)) {
         return Ok(known);
     }
@@ -559,35 +553,34 @@ pub(crate) unsafe fn closure_of(o: Obj) -> Result<(u32, FnId), String> {
     };
     let (of, f) = read().ok_or("(interpreter) a closure of no function")?;
     let of = of.as_ref().map(|(m, version)| (m, *version));
-    let all = sessions().read().unwrap();
-    let its = all.iter().filter(|(k, _)| k.0 == session);
     // (of the first of them that has it, not of the one that a table gives first: spec 010 FR81)
-    let found = its.filter_map(|((_, n), l)| Some((*n, l.library.env.function(of, &f)?)));
-    let found = found.min();
-    drop(all);
+    let found = own::with(|own| {
+        let all = own.library.loaded.read().unwrap();
+        let its = |(n, l): (&u32, &Arc<InSession>)| Some((*n, l.library.env.function(of, &f)?));
+        all.iter().filter_map(its).min()
+    });
     let found = found.ok_or_else(|| {
         let m = of.map_or_else(|| f.to_string(), |(m, _)| m.to_string());
         format!(
             "(interpreter) a closure of a build of the precompiled module `{m}` that is not loaded"
         )
     })?;
-    closures().write().unwrap().insert(key, found);
+    own::with(|own| {
+        let mut closures = own.library.closures.write().unwrap();
+        closures.insert(hex.to_string(), found);
+    });
     Ok(found)
 }
 
-/// Forgets what the session `session`, which has ended, loaded.
-pub(crate) fn forget_session(session: u64) {
-    let ended: Vec<_> = {
-        let mut all = sessions().write().unwrap();
-        let of: Vec<_> = all.keys().filter(|k| k.0 == session).copied().collect();
-        of.iter().filter_map(|k| all.remove(k)).collect()
-    };
-    if ended.is_empty() {
-        return;
+impl Its {
+    /// Whether it has loaded any.
+    pub(crate) fn has_any(&self) -> bool {
+        !self.loaded.read().unwrap().is_empty()
     }
-    // (outside the locks: the last of a library's is its end)
-    drop(ended);
-    closures().write().unwrap().retain(|k, _| k.0 != session);
+}
+
+/// Forgets the libraries that no session has any more: one has ended that had some.
+pub(crate) fn forget_the_ended() {
     let mut opened = opened().lock().unwrap();
     opened.by_number.retain(|_, l| l.strong_count() > 0);
     let gone = |l: &Mutex<Weak<Library>>| l.try_lock().is_ok_and(|l| l.strong_count() == 0);
@@ -740,16 +733,19 @@ impl Library {
 
     /// It in the bound session, which has it from now on.
     fn in_session(self: &Arc<Self>) -> Arc<InSession> {
-        let key = (abi::session_id(), self.number);
-        if let Some(loaded) = sessions().read().unwrap().get(&key) {
-            return loaded.clone();
-        }
         let loaded = || InSession {
             library: self.clone(),
             done: Default::default(),
         };
-        let mut all = sessions().write().unwrap();
-        all.entry(key).or_insert_with(|| Arc::new(loaded())).clone()
+        own::with(|own| {
+            let all = &own.library.loaded;
+            let known = all.read().unwrap().get(&self.number).cloned();
+            known.unwrap_or_else(|| {
+                let mut all = all.write().unwrap();
+                let its = all.entry(self.number);
+                its.or_insert_with(|| Arc::new(loaded())).clone()
+            })
+        })
     }
 
     /// The code of the function `f` (or of `f._boxed`) that its module `m` declares.

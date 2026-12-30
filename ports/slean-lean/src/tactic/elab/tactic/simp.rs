@@ -6,6 +6,7 @@
 //! specializations. The functions from `tacticToDischarge` on are the tactic-meta track's.
 
 use super::basic::{get_main_goal, replace_main_goal, with_main_context};
+use crate::elab::pre_definition::basic::with_ref_meta;
 use crate::meta::imports::MetaResult;
 use crate::tactic::calls;
 use crate::tactic::syntax;
@@ -139,7 +140,7 @@ pub fn with_simp_diagnostics(
     x: impl FnOnce(&mut TacticM<'_>) -> TacticResult<Diagnostics>,
 ) -> TacticResult<()> {
     let stats = x(t)?;
-    crate::simp::diagnostics::exports::report_diag(meta(t), stats)?;
+    crate::simp::diagnostics::report_diag(meta(t), &stats)?;
     Ok(())
 }
 
@@ -270,7 +271,7 @@ pub fn dsimp_location_go(
                 let r = lean_types::lean::core_m::ContextApi::r#ref(meta(t).inner().ctx()).clone();
                 let used = stats.used_theorems().clone();
                 crate::meta::basic::MetaOps::with_mvar_context(meta(t), &mvar_id, |m| {
-                    crate::tactic::elab::tactic::simp::exports::trace_simp_call(m, r, &used)
+                    crate::tactic::elab::tactic::simp::trace_simp_call(m, &r, &used)
                 })?;
             }
             Ok(stats.diag().clone())
@@ -286,7 +287,7 @@ pub fn apply_star_arg(m: &mut MetaM<'_>, ctx: SimpContext) -> MetaResult<SimpCon
     let hs = crate::tactic::meta::tactic::util::exports::get_prop_hyps(m)?;
     for h in hs.iter() {
         let origin = Origin::fvar(h.clone());
-        if !crate::simp::simp_theorems::exports::simp_theorems_array_is_erased(&thms, &origin) {
+        if !crate::simp::simp_theorems::simp_theorems_array_is_erased(&thms, &origin) {
             // `(← h.getDecl).toExpr`.
             let fv = lean_types::lean::expr::Expr::fvar(h.clone());
             // `LocalDecl.toExpr` is the free variable itself.
@@ -505,7 +506,7 @@ pub fn tactic_to_discharge(t: &mut TacticM<'_>, tactic_code: &Syntax) -> TacticR
 
 /// `mkDischargeWrapper optDischargeSyntax`: the default discharger, or `tacticToDischarge` of the
 /// `(discharger := tac)` argument.
-fn mk_discharge_wrapper(
+pub(crate) fn mk_discharge_wrapper(
     t: &mut TacticM<'_>,
     opt_discharge_syntax: &Syntax,
 ) -> TacticResult<DischargeWrapper> {
@@ -902,7 +903,7 @@ fn elab_decl_to_unfold_or_theorem(
 
 /// `elabSimpTheorem config id stx post inv`: a term argument, elaborated (its metavariables
 /// abstracted) into simp theorems; `none` when it has a synthetic `sorry`.
-fn elab_simp_theorem(
+pub(crate) fn elab_simp_theorem(
     m: &mut lean_types::monad::TermM<'_>,
     config: &lean_types::lean::meta::basic::ConfigWithKey,
     id: &lean_types::lean::meta::tactic::simp::simp_theorems::Origin,
@@ -966,7 +967,7 @@ fn elab_simp_theorem(
 
 /// `elabSimpArg indexConfig eraseLocal kind arg`: one `simp` argument (`simpErase`, `simpLemma`
 /// or `simpStar`); with recovery on, a failure is logged and the argument is `none`.
-fn elab_simp_arg(
+pub(crate) fn elab_simp_arg(
     t: &mut TacticM<'_>,
     index_config: &lean_types::lean::meta::basic::ConfigWithKey,
     erase_local: bool,
@@ -1162,7 +1163,7 @@ fn elab_simp_args_body(
         match arg.view() {
             V::AddEntries { entries } => {
                 for entry in entries.iter() {
-                    thms = crate::simp::simp_theorems::exports::unerase_simp_entry(thms, entry);
+                    thms = crate::simp::simp_theorems::unerase_simp_entry(thms, entry);
                     thms = crate::simp::simp_theorems::add_simp_entry(thms, &entry);
                 }
             }
@@ -1190,8 +1191,7 @@ fn elab_simp_args_body(
                 }
             }
             V::EraseSimproc { to_erase } => {
-                simprocs =
-                    crate::simp::simproc::exports::simprocs_array_erase(simprocs, to_erase.clone());
+                simprocs = crate::simp::simproc::simprocs_array_erase(simprocs, &to_erase);
             }
             V::Ext { ext1_q, ext2_q, .. } => {
                 if let Some(simp_ext) = ext1_q.get() {
@@ -1216,11 +1216,8 @@ fn elab_simp_args_body(
         }
     }
     let used = crate::meta::basic_misc::exports::get_zeta_delta_fvar_ids(meta(t))?;
-    let mut ctx = crate::simp::types::exports::context_set_zeta_delta_set(
-        ctx.clone(),
-        zeta_delta_set.clone(),
-        used,
-    );
+    let mut ctx =
+        crate::simp::types::context_set_zeta_delta_set(ctx.clone(), zeta_delta_set.clone(), used);
     if thms_array.is_empty() {
         // `thmsArray.set! 0 thms` on an empty array leaves it unchanged.
     } else {
@@ -1239,7 +1236,7 @@ fn elab_simp_args_body(
 
 /// `elabSimpArgs.toZetaDeltaSet stx ctx`: with `zetaDelta := false`, the let-variables the
 /// arguments name.
-fn elab_simp_args_to_zeta_delta_set(
+pub(crate) fn elab_simp_args_to_zeta_delta_set(
     t: &mut TacticM<'_>,
     stx: &Syntax,
     ctx: &SimpContext,
@@ -1330,7 +1327,7 @@ pub fn elab_simp_locals(
         if let ConstantInfoView::DefnInfo { .. } = ci.view() {
             let r = (|| -> MetaResult<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems> {
                 if kind == SimpKind::Dsimp {
-                    Ok(crate::simp::simp_theorems::exports::add_decl_to_unfold_core(thms.clone(), name.clone()))
+                    Ok(crate::simp::simp_theorems::add_decl_to_unfold_core(thms.clone(), &name))
                 } else {
                     let entries =
                         crate::simp::simp_theorems::exports::mk_simp_entry_of_decl_to_unfold(m, name.clone())?;
@@ -1482,7 +1479,7 @@ pub fn mk_simp_only(
     let lctx = m.lctx().clone();
     let env = m.inner().env().clone();
     let builtins = simp_only_builtins();
-    for thm in crate::simp::types::exports::used_simps_to_array(used_simps).iter() {
+    for thm in crate::simp::types::used_simps_to_array(used_simps).iter() {
         match thm.view() {
             OriginView::Decl {
                 decl_name,
@@ -1649,7 +1646,7 @@ pub fn warn_unused_simp_args(
     if simp_args.is_empty() {
         return Ok(());
     }
-    let contains = |o: &Origin| crate::simp::types::exports::used_simps_contains(used_simps, o);
+    let contains = |o: &Origin| crate::simp::types::used_simps_contains(used_simps, o);
     let mut mask: Vec<lean_types::Boxed<bool>> = Vec::with_capacity(simp_args.len());
     for (_, arg) in simp_args {
         let used = match arg.view() {
@@ -1710,7 +1707,7 @@ fn push_unused_simp_args_info(
 
 /// `warnUnusedSimpArgs.usedThmIdOfSimpTheorem thm`: an equation theorem's use counts for its
 /// declaration.
-fn warn_unused_simp_args_used_thm_id_of_simp_theorem(
+pub(crate) fn warn_unused_simp_args_used_thm_id_of_simp_theorem(
     m: &mut MetaM<'_>,
     thm: &lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem,
 ) -> MetaResult<lean_types::lean::meta::tactic::simp::simp_theorems::Origin> {
@@ -1780,15 +1777,6 @@ fn with_loop_checking_go(
         }
     }
     Ok(())
-}
-
-/// `withRef ref x` at `MetaM`: `x` with the core context's reference replaced (`replaceRef`).
-fn with_ref_meta<R>(m: &mut MetaM<'_>, r: &Syntax, f: impl FnOnce(&mut MetaM<'_>) -> R) -> R {
-    use lean_types::lean::core_m::ContextApi as _;
-    let core_ctx = m.inner().ctx().clone();
-    let new_ref = slean_init::core_data::init::prelude::replace_ref(r, core_ctx.r#ref());
-    let core_ctx = core_ctx.with_ref(new_ref);
-    m.with_inner(|core| core.rebind(&core_ctx), |m| f(m))
 }
 
 /// `evalSimp stx`: the `simp` tactic.
@@ -1958,21 +1946,6 @@ pub mod exports {
         super::tactic_to_discharge(t, &tactic_code).map(|(r, d)| lean_types::Prod::new(r, d))
     }
 
-    pub fn elab_simp_config(
-        t: &mut TacticM<'_>,
-        opt_config: Syntax,
-        kind: SimpKind,
-    ) -> TacticResult<lean_types::lean::elab::tactic::simp::SimpConfigWithOptions> {
-        super::elab_simp_config(t, &opt_config, kind)
-    }
-
-    pub fn mk_discharge_wrapper(
-        t: &mut TacticM<'_>,
-        opt_discharge_syntax: &Syntax,
-    ) -> TacticResult<DischargeWrapper> {
-        super::mk_discharge_wrapper(t, opt_discharge_syntax)
-    }
-
     pub fn resolve_simp_id_theorem_q(
         m: &mut lean_types::monad::TermM<'_>,
         simp_arg_term: lean_types::init::prelude::TSyntax,
@@ -1994,27 +1967,6 @@ pub mod exports {
         kind: SimpKind,
     ) -> MetaResult<ElabSimpArgResult> {
         super::elab_decl_to_unfold_or_theorem(m, &config, &id, &e, post, inv, kind)
-    }
-
-    pub fn elab_simp_theorem(
-        m: &mut lean_types::monad::TermM<'_>,
-        config: lean_types::lean::meta::basic::ConfigWithKey,
-        id: lean_types::lean::meta::tactic::simp::simp_theorems::Origin,
-        stx: Syntax,
-        post: bool,
-        inv: bool,
-    ) -> TacticResult<ElabSimpArgResult> {
-        super::elab_simp_theorem(m, &config, &id, &stx, post, inv)
-    }
-
-    pub fn elab_simp_arg(
-        t: &mut TacticM<'_>,
-        index_config: lean_types::lean::meta::basic::ConfigWithKey,
-        erase_local: bool,
-        kind: SimpKind,
-        arg: Syntax,
-    ) -> TacticResult<ElabSimpArgResult> {
-        super::elab_simp_arg(t, &index_config, erase_local, kind, &arg)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -2045,14 +1997,6 @@ pub mod exports {
         )
     }
 
-    pub fn elab_simp_args_to_zeta_delta_set(
-        t: &mut TacticM<'_>,
-        stx: &Syntax,
-        ctx: &SimpContext,
-    ) -> TacticResult<lean_types::lean_std::data::tree_set::basic::TreeSet<FVarId>> {
-        super::elab_simp_args_to_zeta_delta_set(t, stx, ctx)
-    }
-
     #[lean_obj::lean_export("Lean.Elab.Tactic.mkSimpContext", boxed, repr(x2 = u8))]
     pub fn mk_simp_context(
         t: &mut TacticM<'_>,
@@ -2064,21 +2008,6 @@ pub mod exports {
     ) -> TacticResult<MkSimpContextResult> {
         super::mk_simp_context_full(t, stx, erase_local, kind, ignore_star_arg, &simp_theorems)
             .map(|(r, _)| r)
-    }
-
-    pub fn trace_simp_call(
-        m: &mut MetaM<'_>,
-        stx: Syntax,
-        used_simps: &lean_types::lean::meta::tactic::simp::types::UsedSimps,
-    ) -> MetaResult<()> {
-        super::trace_simp_call(m, &stx, used_simps)
-    }
-
-    pub fn warn_unused_simp_args_used_thm_id_of_simp_theorem(
-        m: &mut MetaM<'_>,
-        thm: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem,
-    ) -> MetaResult<lean_types::lean::meta::tactic::simp::simp_theorems::Origin> {
-        super::warn_unused_simp_args_used_thm_id_of_simp_theorem(m, &thm)
     }
 
     #[lean_obj::builtin_tactic(

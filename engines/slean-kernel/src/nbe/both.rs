@@ -47,10 +47,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             locals: self.lctx.len(),
             ..Knows::default()
         };
-        let pairs = [
-            self.deq_memo.keys().collect::<Vec<_>>(),
-            self.deq_fail.keys().collect(),
-        ];
+        let pairs = self.pairs.all();
         for (to, from) in all.pairs.iter_mut().zip(pairs) {
             for (a, b) in from {
                 let (a, b) = (
@@ -62,8 +59,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         }
         for v in 0..slean_term::number(self.vals.len(), u32::MAX).unwrap_or(0) {
             let v = V::of_field(v);
-            let m = self.memo(v);
-            for (table, answer) in (0..).zip([m.whnf_core, m.whnf, m.ty]) {
+            for (table, answer) in (0..).zip(self.memo(v).found.all()) {
                 if !answer.is_none() {
                     let of = self.term_hash(v)?;
                     all.kept.insert((table, of, self.term_hash(answer)?));
@@ -161,7 +157,7 @@ mod tests {
     fn the_native_operations_are_the_same_while_something_is_passed() {
         let z = include_bytes!("../../tests/data/bad-prelude/nat-native.ndjson.zst");
         let text = zstd::decode_all(z.as_slice()).expect("decompress the export");
-        let ex = slean_olean::ndjson::read_bytes(&text, 1).expect("read the export");
+        let ex = slean_olean::ndjson::read_bytes(&text).expect("read the export");
         let env = crate::build_env(&ex.store, &ex.decls).expect("the environment");
         let mut w: Vk<'_> = Vk::new(&ex.store, &env);
         let first = w.builtins().nat_ops;

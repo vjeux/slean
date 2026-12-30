@@ -257,7 +257,7 @@ pub fn mk_ctor_elim_type(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     add_and_compile(m, Declaration::defn_decl(dv))?;
     let n = decl_name.clone();
     modify_env(m, |env| {
-        crate::meta::completion_name::exports::add_to_completion_black_list(env, n)
+        crate::meta::completion_name::add_to_completion_black_list(env, n)
     });
     add_protected(m, &decl_name);
     set_reducible_attribute(m, &decl_name);
@@ -362,7 +362,7 @@ fn mk_ind_ctor_elim(m: &mut MetaM<'_>, ind_name: &Name, code: Code) -> R<()> {
     mark_aux_recursor(m, &decl_name);
     let n = decl_name.clone();
     modify_env(m, |env| {
-        crate::meta::completion_name::exports::add_to_completion_black_list(env, n)
+        crate::meta::completion_name::add_to_completion_black_list(env, n)
     });
     add_protected(m, &decl_name);
     set_reducible_attribute(m, &decl_name);
@@ -381,10 +381,8 @@ pub fn mk_ctor_elim(m: &mut MetaM<'_>, ind_name: &Name, code: Code) -> R<()> {
     if ind_val.ctors().len() <= 1 {
         return Ok(());
     }
-    if crate::meta::infer_type::exports::is_prop_former_type(
-        m,
-        ind_val.to_constant_val().r#type().clone(),
-    )? {
+    if crate::meta::infer_type::is_prop_former_type(m, &ind_val.to_constant_val().r#type().clone())?
+    {
         return Ok(());
     }
     if !super::cases_on::is_large_eliminating(m, ind_name)? {
@@ -472,7 +470,7 @@ fn mk_constructor_elim(m: &mut MetaM<'_>, ind_name: &Name, code: Code) -> R<()> 
         }
         let n = decl_name.clone();
         modify_env(m, |env| {
-            crate::meta::completion_name::exports::add_to_completion_black_list(env, n)
+            crate::meta::completion_name::add_to_completion_black_list(env, n)
         });
         add_protected(m, &decl_name);
         super::cases_on_same_ctor::set_tag(

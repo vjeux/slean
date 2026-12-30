@@ -5,6 +5,7 @@
 //! `fixLevelParams`, `checkCodomainsLevel` and `shareCommonPreDefs` stay compiled for now.
 
 use crate::elab::options::name_of;
+use crate::elab_decl::util::text;
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::List;
 use lean_types::init::prelude::Name;
@@ -471,12 +472,6 @@ pub fn report_theorem_diag(m: &mut TermM<'_>, d: TheoremVal) -> Result<()> {
     Ok(())
 }
 
-/// `Format.text s` as a message (`m!"{s}"` of a string literal).
-/// An `m!` literal chunk: `stringToMessageData s`.
-fn text(s: &str) -> lean_types::lean::message::MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
-}
-
 fn io_err(m: &TermM<'_>, e: lean_types::init::system::io_error::Error) -> Exception {
     crate::elab::port_util::io_err_t(m, e)
 }
@@ -609,10 +604,7 @@ pub fn add_non_rec_aux(
             compile_decl(m, decl)?;
         }
         if apply_attr_after_compilation {
-            crate::meta::eqns::exports::save_eqn_affecting_options(
-                m.inner_mut(),
-                pre_def.decl_name().clone(),
-            )?;
+            crate::meta::eqns::save_eqn_affecting_options(m.inner_mut(), &pre_def.decl_name())?;
             crate::env::core_m_ops::core_enable_realizations_for_const(
                 m.inner_mut().inner_mut(),
                 pre_def.decl_name().clone(),

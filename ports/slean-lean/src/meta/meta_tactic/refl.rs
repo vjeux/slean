@@ -8,6 +8,7 @@ use crate::meta::imports::MetaResult;
 use crate::meta::meta_tactic::apply::{apply, default_config};
 use crate::meta::tactic_util::{check_not_assigned, get_type_prime, throw_tactic_ex};
 use crate::tactic::expr_util::{app_fn_args, mk_app_n};
+use crate::tactic::names::dotted;
 use crate::tactic::{calls, names};
 use lean_obj::LeanStatic;
 use lean_types::List;
@@ -25,12 +26,6 @@ static NAME_EQ_REFL: LeanStatic<Name> = LeanStatic::new();
 static NAME_HEQ_OF_EQ: LeanStatic<Name> = LeanStatic::new();
 static NAME_EQ_OF_HEQ: LeanStatic<Name> = LeanStatic::new();
 static NAME_HEQ_REFL: LeanStatic<Name> = LeanStatic::new();
-
-fn dotted(parts: &[&str]) -> Name {
-    parts.iter().fold(names::anonymous(), |n, s| {
-        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
-    })
-}
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {

@@ -228,11 +228,7 @@ pub fn init_core(m: &mut GrindM<'_>, mvar_id: lean_types::lean::expr::MVarId) ->
     };
     let mvar_id = crate::grind::util::mvar_id_unfold_reducible(grind_meta(m), mvar_id)?;
     let mvar_id = crate::grind::util::mvar_id_beta_reduce(grind_meta(m), mvar_id)?;
-    crate::meta::tactic_util::exports::append_tag_suffix(
-        grind_meta(m),
-        mvar_id.clone(),
-        GRIND_TAG.get(),
-    )?;
+    crate::meta::tactic_util::append_tag_suffix(grind_meta(m), &mvar_id, GRIND_TAG.get())?;
     let goal = crate::grind::main_run::mk_goal_core(m, mvar_id)?;
     if config.revert() {
         Ok(goal)
@@ -334,6 +330,6 @@ pub fn with_protected_mctx_finalize(
     } else {
         // `mkAuxDeclName `grind` (its compiled `MetaM` specialization).
         let name = crate::meta::imports::mk_aux_decl_name(m, N_GRIND_AUX.get().clone())?;
-        crate::meta::closure::exports::mk_aux_definition(m, name, ty, val, true, true, true)
+        crate::meta::closure::mk_aux_definition(m, &name, &ty, &val, true, true, true)
     }
 }

@@ -332,7 +332,7 @@ fn solve_eq_of_ctor_eq(m: &mut MetaM<'_>, ctor: &Name, mvar_id: MVarId, h: FVarI
         );
         add_trace(m, C_META_INJECTIVE.get(), msg)?;
     }
-    let r = crate::meta::meta_tactic::injection::exports::injection(m, mvar_id, h, List::nil())?;
+    let r = crate::meta::meta_tactic::injection::injection(m, &mvar_id, &h, List::nil())?;
     match r.view() {
         InjectionResultView::Subgoal { mvar_id, .. } => {
             split_and_assumption(m, mvar_id.clone(), ctor)
@@ -398,7 +398,7 @@ fn trace_type(m: &mut MetaM<'_>, ty: &Expr) -> R<()> {
 /// `mkInjectiveTheorem ctorVal`.
 fn mk_injective_theorem(m: &mut MetaM<'_>, ctor: &ConstructorVal) -> R<()> {
     let cname = ctor_name(ctor);
-    let name = crate::meta::injective::exports::mk_injective_theorem_name_for(cname.clone());
+    let name = crate::meta::injective::mk_injective_theorem_name_for(cname.clone());
     let msg = m!("generating `", name_msg(&name), "`");
     trace_node(m, msg, |m| {
         let Some(ty) = mk_injective_theorem_type_core_q(m, ctor, false)? else {
@@ -437,7 +437,7 @@ fn mk_injective_eq_theorem_value(
                 "`"
             ));
         };
-        let inj_name = crate::meta::injective::exports::mk_injective_theorem_name_for(cname.clone());
+        let inj_name = crate::meta::injective::mk_injective_theorem_name_for(cname.clone());
         let inj_prf = app_n(konst(&inj_name, us_of(ctor)), xs);
         crate::meta::imports::mvar_id_assign(m, g1.clone(), inj_prf)?;
         let mut g2 = g2.clone();
@@ -453,7 +453,7 @@ fn mk_injective_eq_theorem_value(
             let Some((conj, body)) = arrow else { break };
             if let Some(a) = crate::meta::expr_match::safe::app_args_m(m, &conj, N_AND.get(), 2) {
                 let helper = app_n(konst(N_INJ_EQ_HELPER.get(), List::nil()), &[a[0].clone(), a[1].clone(), body]);
-                let gs = crate::meta::meta_tactic::apply::exports::apply_n(m, g2.clone(), helper, Nat::small(1), true)?;
+                let gs = crate::meta::meta_tactic::apply::apply_n(m, &g2, helper, &Nat::small(1), true)?;
                 let gs: Vec<MVarId> = gs.iter().cloned().collect();
                 let [g] = gs.as_slice() else {
                     return throw(m, m!("unexpected number of goals after applying `Lean.and_imp`"));
@@ -480,7 +480,7 @@ fn mk_injective_eq_theorem_value(
 /// `mkInjectiveEqTheorem ctorVal`.
 fn mk_injective_eq_theorem(m: &mut MetaM<'_>, ctor: &ConstructorVal) -> R<()> {
     let cname = ctor_name(ctor);
-    let name = crate::meta::injective::exports::mk_injective_eq_theorem_name_for(cname.clone());
+    let name = crate::meta::injective::mk_injective_eq_theorem_name_for(cname.clone());
     let msg = m!("generating `", name_msg(&name), "`");
     trace_node(m, msg, |m| {
         let Some(ty) = mk_injective_theorem_type_core_q(m, ctor, true)? else {
@@ -783,21 +783,8 @@ pub fn mk_injective_eq_theorem_name_for(ctor_name: Name) -> Name {
 /// The compiled entries.
 pub mod exports {
 
-    pub fn mk_h_injective_theorem_name_for(ctor_name: Name) -> Name {
-        super::mk_h_injective_theorem_name_for(ctor_name)
-    }
-
-    pub fn mk_injective_theorem_name_for(ctor_name: Name) -> Name {
-        super::mk_injective_theorem_name_for(ctor_name)
-    }
-    pub fn mk_injective_eq_theorem_name_for(ctor_name: Name) -> Name {
-        super::mk_injective_eq_theorem_name_for(ctor_name)
-    }
     use super::*;
 
-    pub fn mk_injective_theorems(m: &mut MetaM<'_>, decl_name: Name) -> R<()> {
-        super::mk_injective_theorems(m, &decl_name)
-    }
     pub fn get_ctor_app_indices_q(
         m: &mut MetaM<'_>,
         ctor_app: Expr,

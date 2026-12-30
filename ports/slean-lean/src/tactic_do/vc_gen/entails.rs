@@ -241,7 +241,7 @@ pub fn split_forall_le_q(
 
 /// `decLevel u`.
 fn dec_level(s: &mut SymM<'_>, u: Level) -> MetaResult<Level> {
-    crate::meta::dec_level::exports::dec_level(s.inner_mut(), u)
+    crate::meta::dec_level::dec_level(s.inner_mut(), &u)
 }
 
 /// `reduceTopAppliedPre? goal target pre`: a precondition `(⊤ : σ₁ → … → Prop) s₁ … sₙ` reduced

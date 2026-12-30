@@ -7,7 +7,6 @@
 
 use crate::core::rt::core_m::{CoreM, CoreOps as _, CoreResult};
 use crate::core::rt::views::*;
-use crate::meta::basic::MetaOps;
 use lean_obj::Obj;
 use lean_types::lean::environment::{AsyncMode, PersistentEnvExtension};
 
@@ -181,12 +180,6 @@ pub fn is_recursive_definition_in(env: &Environment, idx: &lean_obj::Nat, name: 
 pub mod exports {
     use super::*;
 
-    pub fn add_to_completion_black_list(env: Environment, decl_name: Name) -> Environment {
-        super::add_to_completion_black_list(env, decl_name)
-    }
-    pub fn allow_completion(env: Environment, decl_name: Name) -> bool {
-        super::allow_completion(&env, &decl_name)
-    }
     pub fn mark_as_recursive(m: &mut CoreM<'_>, decl_name: Name) -> CoreResult<()> {
         super::mark_as_recursive(m, &decl_name);
         Ok(())
@@ -194,9 +187,4 @@ pub mod exports {
     pub fn is_recursive_definition(m: &mut CoreM<'_>, decl_name: Name) -> CoreResult<bool> {
         Ok(super::is_recursive_definition(m, &decl_name))
     }
-}
-
-#[allow(dead_code)]
-fn _unused(m: &mut crate::meta::basic::MetaM<'_>) -> Environment {
-    m.env()
 }

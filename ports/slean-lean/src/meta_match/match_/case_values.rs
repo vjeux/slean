@@ -32,7 +32,7 @@ pub fn case_value(
         let tag = get_tag(m, mvar_id)?;
         crate::meta::tactic_util::check_not_assigned(m, &mvar_id, &CASE_VALUE.get())?;
         let target = get_mvar_type(m, mvar_id)?;
-        let v = crate::meta::lit_values::exports::norm_lit_value(m, value.clone())?;
+        let v = crate::meta::lit_values::norm_lit_value(m, &value)?;
         let x_eq_value = mk_eq(m, mk_fvar(fvar_id), v)?;
         let x_neq_value = Expr::app(mk_const0(NOT.get()), x_eq_value.clone());
         let then_target = Expr::forall_e(
@@ -113,11 +113,7 @@ fn case_values_loop(
         };
         let (then_mvar_id, else_mvar_id) =
             case_value(m, &mvar_id, fvar_id, v, &after(h_name_prefix, &i))?;
-        crate::meta::tactic_util::exports::append_tag_suffix(
-            m,
-            then_mvar_id.clone(),
-            &after(CASE.get(), &i),
-        )?;
+        crate::meta::tactic_util::append_tag_suffix(m, &then_mvar_id, &after(CASE.get(), &i))?;
         let then_mvar_id = crate::meta::meta_tactic::clear::exports::try_clear_many(
             m,
             then_mvar_id,
@@ -135,12 +131,12 @@ fn case_values_loop(
             hs.push(r.fst().clone());
             r.snd().clone()
         } else {
-            crate::meta::meta_tactic::intro::exports::intro1_underscore(m, else_mvar_id)?
+            crate::meta::meta_tactic::intro::intro1_underscore(m, &else_mvar_id)?
         };
         if vs.peek().is_none() {
-            crate::meta::tactic_util::exports::append_tag_suffix(
+            crate::meta::tactic_util::append_tag_suffix(
                 m,
-                else_mvar_id.clone(),
+                &else_mvar_id,
                 &after(CASE.get(), &i.add(&Nat::small(1))),
             )?;
             subgoals.push(CaseValuesSubgoal::mk(

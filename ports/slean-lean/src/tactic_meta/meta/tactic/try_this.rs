@@ -83,7 +83,7 @@ pub fn add_suggestion(
 ) -> CoreResult<()> {
     let hint_suggestion =
         HintSuggestion::mk(s, orig_span, lean_types::Option::none(), diff_granularity);
-    let suggs = crate::meta::hint::exports::mk_suggestions_message(
+    let suggs = crate::meta::hint::mk_suggestions_message(
         c,
         &LArray::from_vec(vec![hint_suggestion]),
         r#ref.clone(),
@@ -133,7 +133,7 @@ pub fn add_suggestions(
             )
         })
         .collect();
-    let suggs = crate::meta::hint::exports::mk_suggestions_message(
+    let suggs = crate::meta::hint::mk_suggestions_message(
         c,
         &LArray::from_vec(hint_suggestions),
         r#ref.clone(),

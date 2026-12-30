@@ -174,6 +174,8 @@ pub(crate) struct Run {
     pub(crate) out: Vec<u8>,
     pub(crate) err: Vec<u8>,
     pub(crate) plan: Vec<String>,
+    /// The modules that stayed as they were above an edit that they hadn't asked about (spec 043 FR34): stock Lake builds them again.
+    pub(crate) stayed: BTreeSet<String>,
 }
 
 impl Run {
@@ -193,11 +195,16 @@ pub(crate) fn lake(ctx: &Ctx, slean: bool, env: &[(&str, &str)]) -> Run {
     } else {
         (&ctx.stock_lake, &ctx.t)
     };
+    let asked = ctx.log.with_extension("asked");
     let _ = std::fs::remove_file(&ctx.log);
+    let _ = std::fs::remove_file(&asked);
     let mut c = users_command(bin);
     c.arg("build").current_dir(dir);
     if slean {
-        c.env("SLEAN_LOG", format!("lake-plan={}", ctx.log.display()));
+        let logs = format!("lake-plan={},asked={}", ctx.log.display(), asked.display());
+        c.env("SLEAN_LOG", logs);
+        // (which modules it builds is compared: none by chance)
+        c.env("SLEAN_DEBUG", "none-again");
     }
     // Lake's artifact cache off on both sides: an edit this check made before is built again.
     c.env("LAKE_ARTIFACT_CACHE", "false");
@@ -214,20 +221,42 @@ pub(crate) fn lake(ctx: &Ctx, slean: bool, env: &[(&str, &str)]) -> Run {
         .filter_map(|l| l.strip_prefix("slean: lake plan: "))
         .map(str::to_string)
         .collect();
+    let asked = std::fs::read_to_string(&asked).unwrap_or_default();
+    let stayed = asked.lines().filter_map(|l| {
+        let own = l.strip_suffix(".slean: stays")?;
+        let (_, module) = own.rsplit_once("/lib/lean/")?;
+        Some(module.replace('/', "."))
+    });
+    let stayed = stayed.collect();
     match o {
         Ok(o) => Run {
             code: o.status.code().unwrap_or(-1),
             out: o.stdout,
             err: o.stderr,
             plan,
+            stayed,
         },
         Err(e) => Run {
             code: -1,
             out: Vec::new(),
             err: format!("{}: {e}", bin.display()).into_bytes(),
             plan,
+            stayed,
         },
     }
+}
+
+/// Whether slean's build `s` says what stock Lake's `t` says ([`normalized`]), but for the modules that stayed.
+pub(crate) fn say_the_same(ctx: &Ctx, s: &Run, t: &Run) -> bool {
+    let stocks = |bytes: &[u8]| {
+        let mut lines = normalized(bytes, &ctx.t);
+        lines.retain(|l| {
+            let built = l.split_once("] Built ").map(|(_, module)| module);
+            !built.is_some_and(|module| s.stayed.contains(module))
+        });
+        lines
+    };
+    normalized(&s.out, &ctx.s) == stocks(&t.out) && normalized(&s.err, &ctx.s) == stocks(&t.err)
 }
 
 /// Output as compared with stock's: the copy's directory (`ws`) named `<ws>`, job numbers and
@@ -535,9 +564,7 @@ fn matrix(ctx: &Ctx) -> Vec<String> {
                 step.name, s.code, t.code
             ));
         }
-        if normalized(&s.out, &ctx.s) != normalized(&t.out, &ctx.t)
-            || normalized(&s.err, &ctx.s) != normalized(&t.err, &ctx.t)
-        {
+        if !say_the_same(ctx, &s, &t) {
             fails.push(format!(
                 "{}: output differs from stock's:\n--- slean\n{}{}--- stock\n{}{}",
                 step.name,

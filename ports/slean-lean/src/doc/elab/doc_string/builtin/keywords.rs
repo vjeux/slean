@@ -3,6 +3,7 @@
 //! given atoms, for the `kw` roles and their code suggestions.
 
 use crate::doc::elab::doc_string as ds;
+use crate::tactic::names::dotted;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::ParserDescr;
 use lean_types::init::prelude::{Name, Syntax, SyntaxView, TSyntax};
@@ -1215,13 +1216,6 @@ static PARSER_TY: lean_obj::LeanLazy<Name> =
     lean_obj::LeanLazy::new(|| dotted(&["Lean", "Parser", "Parser"]));
 static PARSER_DESCR_TY: lean_obj::LeanLazy<Name> =
     lean_obj::LeanLazy::new(|| dotted(&["Lean", "ParserDescr"]));
-
-fn dotted(parts: &[&str]) -> Name {
-    use lean_types::init::prelude::NameApi as _;
-    parts
-        .iter()
-        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
-}
 
 /// `namedParserHasAtomPrefixUnsafe atoms parserName`: whether the named parser starts with the
 /// atoms (false when it cannot be evaluated).

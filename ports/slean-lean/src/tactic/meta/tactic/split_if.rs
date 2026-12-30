@@ -15,6 +15,7 @@ use crate::meta_match::match_::match_::commit_when_some;
 use crate::tactic::calls;
 use crate::tactic::meta::tactic::cases::by_cases_dec;
 use crate::tactic::names;
+use crate::tactic::names::dotted;
 use lean_obj::{LArray, LeanStatic};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
@@ -30,12 +31,6 @@ static NAME_H: LeanStatic<Name> = LeanStatic::new();
 static TRACE_SPLIT_DEBUG: LeanStatic<Name> = LeanStatic::new();
 static TRACE_SPLIT_IF: LeanStatic<Name> = LeanStatic::new();
 static TRACE_SPLIT_FAILURE: LeanStatic<Name> = LeanStatic::new();
-
-fn dotted(parts: &[&str]) -> Name {
-    parts.iter().fold(names::anonymous(), |n, s| {
-        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
-    })
-}
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {
@@ -392,7 +387,7 @@ fn get_simp_context_prime(
 }
 
 /// `getNumIndices mvarId`: the size of the goal's local context.
-fn get_num_indices(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<lean_obj::Nat> {
+pub(crate) fn get_num_indices(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<lean_obj::Nat> {
     m.with_mvar_context(mvar_id, |m| {
         Ok(crate::data::vocab::local_context::num_indices(
             m.lctx().clone(),
@@ -820,11 +815,6 @@ pub mod exports {
         super::get_simp_context_prime(m)
     }
 
-    /// `getNumIndices mvarId` (private; tactic-meta).
-    pub fn get_num_indices(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<lean_obj::Nat> {
-        super::get_num_indices(m, &mvar_id)
-    }
-
     /// `backward.split : Option Bool` (`defValue := true`).
     #[lean_obj::lean_export("Lean.Meta.backward.split", module = "Lean.Meta.Tactic.SplitIf")]
     pub fn backward_split() -> lean_types::lean::data::options::Option<lean_types::Boxed<bool>> {
@@ -916,11 +906,6 @@ pub mod exports {
                 None => lean_types::Option::none(),
             },
         )
-    }
-
-    #[allow(dead_code)]
-    fn _value_in_scope(e: &Expr) -> &lean_obj::Obj {
-        e.as_obj()
     }
 }
 

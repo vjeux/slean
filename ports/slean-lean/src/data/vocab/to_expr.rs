@@ -30,6 +30,7 @@ fn is_simple(n: &Name, sz: usize) -> bool {
 /// `Name.toExprAux.go`.
 #[lean_obj::lean_export("_private.Lean.ToExpr.0.Lean.Name.toExprAux.go", lends = [0])]
 pub fn go(n: &Name) -> Expr {
+    lean_types::names::numbers_show(n);
     match n.view() {
         NameView::Str { pre, str } => {
             mk_app2(NAME_STR.get().clone(), go(pre), mk_str_lit(str.clone()))

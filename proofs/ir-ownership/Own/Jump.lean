@@ -268,10 +268,38 @@ theorem bindParams_ok {ps ws vs} (h : Sat P H F top W gv α e p) (hv : VRels H �
     | nil => exact h
     | cons h1 h2 => exact ih (bind_env h h1) h2
 
+theorem wholeAs_ok : ∀ {xs : List (Nat × Val)} {F p p1}, Sat P H F top W gv α e p → wholeAs p q xs = .ok p1 → ∃ F', Sat P H F' top W gv α e p1 ∧ Adv W H F H F'
+  | [], F, p, p1, h, hq => by cases hq; exact ⟨F, h, .refl ..⟩
+  | (x, w) :: xs, F, p, p1, h, hq => by
+    simp only [wholeAs] at hq
+    obtain ⟨p2, h1, h2⟩ := bind_ok hq
+    have key : ∃ F', Sat P H F' top W gv α e p2 ∧ Adv W H F H F' := by
+      unfold wholeOne at h1
+      split at h1
+      · split at h1
+        · cases h1; exact ⟨F, h, .refl ..⟩
+        · obtain ⟨F', s1, a1, _⟩ := (close_ok (fuel p)).1 h h1; exact ⟨F', s1, a1⟩
+      · cases h1; exact ⟨F, h, .refl ..⟩
+    obtain ⟨F1, s1, a1⟩ := key
+    obtain ⟨F2, s2, a2⟩ := wholeAs_ok s1 h2
+    exact ⟨F2, s2, h.trans' a1 a2⟩
+
+/-- A state that the certificate's `q` tells of can be seen as `q`. -/
+theorem tellsOf_ok (h : Sat P H F top W [] α e p) (hq : tellsOf q p = true) :
+    ∃ F', ∃ L : Nat → Nat, ∃ α', Adv W H F H F' ∧ Sat P H F' top ⟨fun a => W.rest a + L a, W.priv⟩ [] α' e q := by
+  simp only [tellsOf, Bool.or_eq_true] at hq
+  rcases hq with hq | hq
+  · obtain ⟨L, h1⟩ := entails_ok h hq; exact ⟨F, L, _, .refl .., h1⟩
+  · split at hq
+    · rename_i p1 h1
+      obtain ⟨F1, s1, a1⟩ := wholeAs_ok h h1
+      obtain ⟨L, h2⟩ := entails_ok s1 hq; exact ⟨F1, L, _, a1, h2⟩
+    · cases hq
+
 /-- A jump the checker says yes to enters its block in a state of the certificate. -/
 theorem jump_ok (h : Sat P H F top W [] α e p) {S blocks j ys b} (hq : jump S blocks p j ys = .ok ())
     (hb : blocks.find? (·.j == j) = some b) :
-    ∃ q, ∃ L : Nat → Nat, ∃ α', (j, q) ∈ S ∧ Sat P H F top ⟨fun a => W.rest a + L a, W.priv⟩ [] α' (bindAll e b.params (ys.map e.arg)) q := by
+    ∃ q, ∃ F', ∃ L : Nat → Nat, ∃ α', (j, q) ∈ S ∧ Adv W H F H F' ∧ Sat P H F' top ⟨fun a => W.rest a + L a, W.priv⟩ [] α' (bindAll e b.params (ys.map e.arg)) q := by
   simp only [jump, hb] at hq
   obtain ⟨ws, h1, hq⟩ := bind_ok hq
   split at hq
@@ -281,8 +309,8 @@ theorem jump_ok (h : Sat P H F top W [] α e p) {S blocks j ys b} (hq : jump S b
       simp only [List.any_eq_true, Bool.and_eq_true, beq_iff_eq] at hS
       obtain ⟨⟨k, q⟩, h2, h3, h4⟩ := hS
       subst h3
-      obtain ⟨L, h5⟩ := entails_ok (bindParams_ok (ps := b.params) h (args_ok h h1)) h4
-      exact ⟨q, L, _, h2, h5⟩
+      obtain ⟨F', L, α', a1, h5⟩ := tellsOf_ok (bindParams_ok (ps := b.params) h (args_ok h h1)) h4
+      exact ⟨q, F', L, α', h2, a1, h5⟩
     · cases hq
 
 end

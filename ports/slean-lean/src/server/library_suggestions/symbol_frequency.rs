@@ -5,6 +5,7 @@
 //! imported records are added up on first use and cached in `symbolFrequencyMapRef`; the current
 //! module's own map is cached in `localSymbolFrequencyMapRef`.
 
+use crate::elab_decl::util::run_meta_default as run_meta;
 use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, Nat, Obj, Shared, Value};
@@ -202,22 +203,6 @@ fn run_state(env: LeanEnvironment) -> lean_types::lean::core_m::State {
     let uniq = Name::str(Name::anonymous(), lean_obj::LString::new("_uniq"));
     let cache = Cache::mk(PersistentHashMap::empty(), PersistentHashMap::empty());
     crate::meta::lazy_discr_tree::core_state(env, cache, NameGenerator::mk(uniq, Nat::small(1)))
-}
-
-/// `Meta.MetaM.run' x` from `CoreM`, on Meta.Context/State `{}`.
-fn run_meta<T>(core: &mut CoreM<'_>, f: impl FnOnce(&mut MetaM<'_>) -> R<T>) -> R<T> {
-    use lean_obj::monad::MonadHandle as _;
-    let ctx = crate::lean_globals::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
-        .get()
-        .clone();
-    let st = crate::lean_globals::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
-        .get()
-        .clone();
-    let (r, _) = lean_obj::monad::Layer::run(&ctx, st, core.reborrow(), |m2| {
-        let mut m3 = m2.reborrow();
-        f(&mut m3)
-    });
-    r
 }
 
 /// `env.unsafeRunMetaM x` (private, its `_redArg` form; `SineQuaNon` calls it too): the `MetaM`

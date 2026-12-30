@@ -2213,7 +2213,8 @@ import A
 open Lean Meta Elab Command
 set_option maxHeartbeats 50 in
 set_option maxRecDepth 100000 in
-theorem big : (List.range 3000).foldl (· + ·) 0 = 4498500 := by decide +kernel
+-- (so long that the program which slean's kernel makes of it, spec 014 FR111, comes to the limit, too)
+theorem big : (List.range 10000000).foldl (· + ·) 0 = 49999995000000 := by decide +kernel
 --! then
 --! more A.lean
 theorem nn (x : Nat) : x + 0 = x := rfl

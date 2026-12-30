@@ -31,8 +31,11 @@ pub const USAGE: &str = "  incr-check [--slean BIN] [--keep] [--lake] [--edits] 
       state, and after `no state of` none; after `-- reads: outside`, it must say that the command
       reached outside Lean, and after `-- reads: nothing outside` that it did not; after `-- reads: a place`
       that its code asked where something stands in the file (spec 043 FR30), and after `no place` that it
-      did not. --keep leaves the scratch directory. BIN defaults to
-      target/slean-toolchain/bin/lean.
+      did not; after `a byte` that it asked for more than a line of its own, and after `no byte` that it did not (FR35);
+      after `a number` that the number of one of its fresh names showed, and after `no number` that none did (FR38).
+      Such a file is elaborated twice: by the interpreter alone, and with each function compiled at its first call.
+      --keep leaves the scratch directory. BIN defaults to target/slean-toolchain/bin/lean.
+      A `-- incr-edits: with <args>` line gives each run of its scenario these besides.
       Then snapshots over a module of the check's own (spec 043 FR25): copied whole they're read, and
       once the module's file is written again with the same bytes; with the region of one and the
       modules' list of another they're the region's; once the module's file holds something else, as
@@ -82,6 +85,16 @@ pub fn versions(text: &str) -> Result<(String, Vec<(String, Expect)>), String> {
         return Err("no `-- incr-edits: next version` line".into());
     }
     Ok((first, rest))
+}
+
+/// What the runs of a scenario are given besides: the words of its `-- incr-edits: with …` lines.
+fn given(text: &str) -> Vec<String> {
+    let first = text.split("-- incr-edits: next version").next();
+    let with = first.unwrap_or("").lines();
+    let with = with.filter_map(|l| l.strip_prefix("-- incr-edits: with "));
+    with.flat_map(str::split_whitespace)
+        .map(str::to_owned)
+        .collect()
 }
 
 pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
@@ -224,6 +237,10 @@ enum Claimed {
     Outside,
     /// Where something stands in the file, or the file's text.
     Place,
+    /// The same but for the lines that the command stands on, which change only where lines above it come or go.
+    Byte,
+    /// The number of one of its fresh names.
+    Number,
 }
 
 impl Claimed {
@@ -237,10 +254,13 @@ impl Claimed {
                     && (read.starts_with("Consts ") || r[2].as_str() == Some(name.as_str()))
             }
             Claimed::State(name) => {
-                read.starts_with("Ext ") && r[2].as_str() == Some(name.as_str())
+                let of_a_state = read.starts_with("Ext ") || read.starts_with("OwnExt ");
+                of_a_state && r[2].as_str() == Some(name.as_str())
             }
             Claimed::Outside => read == "Volatile" || read.starts_with("IoFile "),
             Claimed::Place => ["Byte", "Position", "Label", "Volatile"].contains(&read),
+            Claimed::Byte => ["Byte", "Volatile"].contains(&read),
+            Claimed::Number => read == "FreshIdBase",
         }
     }
 }
@@ -264,11 +284,15 @@ fn read_claims(text: &str) -> Result<Vec<ReadClaim>, String> {
                 ("nothing outside", ..) => (Claimed::Outside, false),
                 ("a place", ..) => (Claimed::Place, true),
                 ("no place", ..) => (Claimed::Place, false),
+                ("a byte", ..) => (Claimed::Byte, true),
+                ("no byte", ..) => (Claimed::Byte, false),
+                ("a number", ..) => (Claimed::Number, true),
+                ("no number", ..) => (Claimed::Number, false),
                 (_, Some(it), _) => (it, true),
                 (_, _, Some(it)) => (it, false),
                 _ => {
                     return Err(format!(
-                        "a claim is `[no ]body of <name>`, `[no ]state of <extension>`, `[nothing ]outside` or `a place`, not `{claim}`"
+                        "a claim is `[no ]body of <name>`, `[no ]state of <extension>`, `[nothing ]outside`, `a place`, `a byte` or `a number`, not `{claim}`"
                     ));
                 }
             };
@@ -290,8 +314,24 @@ fn read_claims(text: &str) -> Result<Vec<ReadClaim>, String> {
 }
 
 /// spec 031 FR88, spec 043 FR5: `text` elaborated with every command's recording logged, each of
-/// which must hold what `claims` says.
+/// which must hold what `claims` says: by the interpreter alone, and with each function of a program's compiled the first
+/// time that it's called.
 fn reads_pass(bin: &Path, dir: &Path, text: &str, claims: &[ReadClaim]) -> Result<(), String> {
+    for by in [("SLEAN_JIT", "0"), ("SLEAN_TUNE", "jit-threshold=1")] {
+        reads_pass_by(by, bin, dir, text, claims)
+            .map_err(|e| format!("with {}={}: {e}", by.0, by.1))?;
+    }
+    Ok(())
+}
+
+/// The same with the variable `by` set.
+fn reads_pass_by(
+    by: (&str, &str),
+    bin: &Path,
+    dir: &Path,
+    text: &str,
+    claims: &[ReadClaim],
+) -> Result<(), String> {
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     std::fs::write(dir.join("Scenario.lean"), text).map_err(|e| e.to_string())?;
     let log = dir.join("record.jsonl");
@@ -301,6 +341,7 @@ fn reads_pass(bin: &Path, dir: &Path, text: &str, claims: &[ReadClaim]) -> Resul
         .env("XDG_CACHE_HOME", dir.join("cache"))
         .env("SLEAN_LOG", format!("record={}", log.display()))
         .env("SLEAN_DEBUG", "record-names")
+        .env(by.0, by.1)
         .output()
         .map_err(|e| format!("{}: {e}", bin.display()))?;
     if !out.status.success() {
@@ -329,6 +370,8 @@ fn reads_pass(bin: &Path, dir: &Path, text: &str, claims: &[ReadClaim]) -> Resul
                 Claimed::State(n) => format!("the state of `{n}`"),
                 Claimed::Outside => "anything outside".to_string(),
                 Claimed::Place => "where something stands".to_string(),
+                Claimed::Byte => "more than a line of its own".to_string(),
+                Claimed::Number => "a fresh name's number".to_string(),
             };
             wrong.push(format!(
                 "line {line}: its recording holds {} read of {what}",
@@ -685,29 +728,22 @@ const SNAPSHOT_SIZE_BOUND: u64 = 128 << 20;
 /// Runs one scenario in `dir`; the number of versions checked.
 fn scenario(bin: &Path, dir: &Path, text: &str) -> Result<usize, String> {
     let (first, rest) = versions(text)?;
+    let given = given(text);
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let src = dir.join("Scenario.lean");
     let snap = dir.join("snap.incr");
     let save = |t: &str| -> Result<(), String> {
         std::fs::write(&src, t).map_err(|e| e.to_string())?;
-        lean(
-            bin,
-            dir,
-            &[format!("--incr-save={}", snap.display())],
-            false,
-        )?;
+        let save = [format!("--incr-save={}", snap.display())];
+        lean(bin, dir, &[&given[..], &save].concat(), false)?;
         Ok(())
     };
     save(&first)?;
     // spec 043 FR2: the first version's header snapshot (`--incr-header-save`), which every later
     // version loads too: its header reused, its commands elaborated again.
     let header = dir.join("header.incr");
-    lean(
-        bin,
-        dir,
-        &[format!("--incr-header-save={}", header.display())],
-        false,
-    )?;
+    let of_header = [format!("--incr-header-save={}", header.display())];
+    lean(bin, dir, &[&given[..], &of_header].concat(), false)?;
     // spec 017 FR54: snapshots over the core library's pack refer to its rows: a
     // scenario's are tens of MB, not the library copied (hundreds of MB to GB).
     for p in [&snap, &header] {
@@ -726,12 +762,13 @@ fn scenario(bin: &Path, dir: &Path, text: &str) -> Result<usize, String> {
         std::fs::write(&src, t).map_err(|e| e.to_string())?;
         let outs = |tag: &str| {
             let o = dir.join(format!("{tag}.olean"));
-            vec![
+            let outs = [
                 "-o".to_string(),
                 o.display().to_string(),
                 "-i".to_string(),
                 dir.join(format!("{tag}.ilean")).display().to_string(),
-            ]
+            ];
+            [&given[..], &outs].concat()
         };
         let mut incr_args = vec![format!("--incr-load={}", snap.display())];
         incr_args.extend(outs("incr"));
@@ -911,25 +948,19 @@ fn sessions_pass(bin: &Path, dir: &Path, scenarios: &[(String, String)]) -> Resu
     let mut expected = Vec::new();
     for (name, text) in scenarios {
         let (first, rest) = versions(text)?;
+        let given = given(text);
         let d = dir.join(name);
         std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
         let src = d.join("Scenario.lean");
         let snap = d.join("snap.incr");
         std::fs::write(&src, &first).map_err(|e| e.to_string())?;
-        plain_run(bin, dir, &[s(&src), format!("--incr-save={}", s(&snap))])?;
+        let save = [s(&src), format!("--incr-save={}", s(&snap))];
+        plain_run(bin, dir, &[&given[..], &save].concat())?;
         std::fs::write(&src, &rest[0].0).map_err(|e| e.to_string())?;
-        let clean = plain_run(
-            bin,
-            dir,
-            &[
-                s(&src),
-                "-o".into(),
-                s(&d.join("clean.olean")),
-                "-i".into(),
-                s(&d.join("clean.ilean")),
-            ],
-        )?;
-        expected.push((name.clone(), d, clean));
+        let [olean, ilean] = ["clean.olean", "clean.ilean"].map(|f| s(&d.join(f)));
+        let run = [s(&src), "-o".into(), olean, "-i".into(), ilean];
+        let clean = plain_run(bin, dir, &[&given[..], &run].concat())?;
+        expected.push((name.clone(), d, clean, given));
     }
     let n = expected.len();
     let mut child = users_command(bin)
@@ -952,16 +983,21 @@ fn sessions_pass(bin: &Path, dir: &Path, scenarios: &[(String, String)]) -> Resu
     }
     let rounds = 2;
     for round in 0..rounds {
-        for (k, (_, d, _)) in expected.iter().enumerate() {
-            let tag = format!("s{round}");
+        for (k, (_, d, _, given)) in expected.iter().enumerate() {
+            let [olean, ilean] = ["olean", "ilean"].map(|e| s(&d.join(format!("s{round}.{e}"))));
+            let load = format!("--incr-load={}", s(&d.join("snap.incr")));
+            let run = [
+                s(&d.join("Scenario.lean")),
+                load,
+                "-o".into(),
+                olean,
+                "-i".into(),
+                ilean,
+            ];
+            let argv = [&given[..], &run].concat();
             let req = serde_json::json!({
                 "id": round * n + k,
-                "argv": [
-                    s(&d.join("Scenario.lean")),
-                    format!("--incr-load={}", s(&d.join("snap.incr"))),
-                    "-o", s(&d.join(format!("{tag}.olean"))),
-                    "-i", s(&d.join(format!("{tag}.ilean"))),
-                ],
+                "argv": argv,
                 "cwd": s(dir),
                 "env": [],
             });
@@ -972,7 +1008,7 @@ fn sessions_pass(bin: &Path, dir: &Path, scenarios: &[(String, String)]) -> Resu
     let answers = read_answers(&mut stdout);
     let _ = child.wait();
     for round in 0..rounds {
-        for (k, (name, d, clean)) in expected.iter().enumerate() {
+        for (k, (name, d, clean, _)) in expected.iter().enumerate() {
             let tag = format!("s{round}");
             let (exit, so, err) = answers
                 .get(&((round * n + k) as u64))

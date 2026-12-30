@@ -390,6 +390,31 @@ pub fn write_outputs_core(
     remote_scope: LOption<Obj>,
     overwrite: bool,
 ) -> Result<(), IoError> {
+    let out = (out, service, remote_scope);
+    write_entry(cache, scope, input_hash, out, overwrite, None)
+}
+
+/// The key in an entry of this build's own that says that its module had stayed as it was when it came there, with the last find that its run knew of (spec 043 FR34,
+/// [`crate::build::finds`]).
+const STAYED: &str = "stayed";
+
+/// What the entry `entry` says of that.
+pub(crate) fn had_stayed(entry: &Json) -> Option<u64> {
+    use slean_lean::data::data::json::{as_text, field};
+    let said = field(entry, STAYED)?;
+    // (what nobody can read is of no find that anybody knew of)
+    Some(as_text(&said).and_then(|n| n.parse().ok()).unwrap_or(0))
+}
+
+/// [`write_outputs_core`], for a module that `stayed` as it was or not.
+pub(crate) fn write_entry(
+    cache: Obj,
+    scope: LString,
+    input_hash: u64,
+    (out, service, remote_scope): (Json, LOption<Obj>, LOption<Obj>),
+    overwrite: bool,
+    stayed: Option<u64>,
+) -> Result<(), IoError> {
     let lakes = outputs_file(cache.clone(), scope.clone(), input_hash);
     if !overwrite && slean_init::system::init::system::io::path_exists(&lakes) {
         return Ok(());
@@ -403,7 +428,11 @@ pub fn write_outputs_core(
         0,
     )
     .finish();
-    let j = cache_output_to_json(output);
+    let mut j = cache_output_to_json(output);
+    if let Some(finds) = stayed {
+        let finds = jstr(&finds.to_string());
+        j = slean_lean::data::data::json::set_obj_val_bang(j, LString::new(STAYED), finds);
+    }
     let contents = slean_lean::data::data::json::pretty(j, &Nat::from_u64(80));
     if overwrite {
         slean_init::system::init::system::io::write_file(&file, &contents).map(|_| ())

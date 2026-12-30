@@ -41,12 +41,44 @@ impl Known {
     /// ([`Told::All`]), [`open`] goes by that alone, too. A no says nothing: [`open`] has to be asked. (An `open` for each module of each import
     /// took 3 us on a quiet machine and 55 with 80 threads doing the same, a `stat` one, Dec 28.)
     pub fn is_at(&self, path: &Path) -> bool {
-        // (who records what a build reads hears of a file that's opened)
-        if self.0.told != Told::All || slean_base::observe::on() {
-            return false;
-        }
-        let now = slean_base::observe::metadata(path);
-        now.is_ok_and(|md| FileId::of(&md) == self.0.id && Place::of(&md) == Some(self.0.place))
+        let is_it = |id, place| (self.0.is_all(id) && self.0.place == place).then_some(());
+        is_now(path, is_it).is_some()
+    }
+}
+
+impl Held {
+    /// Whether this is the version of its file that has the identity `id` now, which tells of every change.
+    fn is_all(&self, id: FileId) -> bool {
+        self.told == Told::All && self.id == id
+    }
+}
+
+/// What `known` says of what's at `path` now, by one look at it. Where it says something, that's in the place of opening the file: who records what a build reads hears of one
+/// that's read.
+fn is_now<T>(path: &Path, known: impl FnOnce(FileId, Place) -> Option<T>) -> Option<T> {
+    let md = slean_base::observe::metadata(path).ok()?;
+    let id = FileId::of(&md);
+    let known = known(id, Place::of(&md)?)?;
+    slean_base::observe::is_known(path, id);
+    Some(known)
+}
+
+/// The version that [`open`] would give at `path` now, and which file that is, where one look at what is there says it ([`Known::is_at`], of the versions that this process
+/// has opened). None says nothing: [`open`] has to be asked. (To open a file takes a place in the process's table of open files, for which all its threads stand in line. A `lake build`
+/// over Mathlib opened one file eight times for each of 9,000 modules: 21 s of the processors' time, Dec 29.)
+pub fn known_at(path: &Path) -> Option<(Place, Version)> {
+    is_now(path, |id, place| {
+        let opened = OPENED.read().unwrap_or_else(|e| e.into_inner());
+        let held = opened.as_ref()?.get(&place)?;
+        held.is_all(id).then_some((place, held.number))
+    })
+}
+
+/// Which version of the file is at `path` ([`Opened::number`]).
+pub fn version(path: &Path) -> io::Result<Version> {
+    match known_at(path) {
+        Some((_, version)) => Ok(version),
+        None => Ok(open(path)?.number()),
     }
 }
 
@@ -587,6 +619,57 @@ mod tests {
         assert!(!known.is_at(&path), "another file with the same bytes");
         std::fs::remove_file(&path).unwrap();
         assert!(!known.is_at(&path));
+    }
+
+    /// spec 011 FR33: one look at a path says the version that opening it would say, or nothing: the one that the process has opened, by each of its names; none of a file that it hasn't, that
+    /// has changed since, that's another one now or none; and none while somebody has it open to write, or where nobody can say what becomes of it.
+    #[test]
+    fn a_look_says_what_opening_a_file_would() {
+        let (path, link) = (file("known"), file("known-link"));
+        let settles = |path: &Path| {
+            #[cfg(target_os = "linux")]
+            until_closed(path);
+            let _ = path;
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        // what a look says and, right behind it, what opening says
+        let both = |path: &Path| {
+            let look = known_at(path);
+            let opened = open(path).ok().map(|f| (f.place(), f.number(), f.told()));
+            if let Some(look) = look {
+                let (place, number, _) = opened.unwrap();
+                assert_eq!(look, (place, number));
+            }
+            // (one that may be changing is another each time)
+            let stays = opened.filter(|(.., told)| *told != Told::Changing);
+            assert!(stays.is_none_or(|(_, number, _)| version(path).unwrap() == number));
+            assert_eq!(version(path).is_ok(), opened.is_some());
+            (look.is_some(), opened.map(|(.., told)| told))
+        };
+        std::fs::write(&path, "one").unwrap();
+        std::fs::hard_link(&path, &link).unwrap();
+        settles(&path);
+        assert!(!both(&path).0, "nobody has opened it");
+        let (known, told) = both(&path);
+        assert_eq!(known, told == Some(Told::All));
+        assert_eq!(both(&link).0, known, "by its other name");
+        let one = version(&path).unwrap();
+        let written = slean_base::file::written(&std::fs::metadata(&path).unwrap()).unwrap();
+        let writes = std::fs::File::options().write(true).open(&path).unwrap();
+        std::io::Write::write_all(&mut &writes, b"two").unwrap();
+        writes.set_modified(written).unwrap();
+        assert!(!both(&path).0, "other bytes, the old length and time");
+        assert!(!both(&path).0, "and somebody may go on writing");
+        drop(writes);
+        settles(&path);
+        assert_ne!(version(&path).unwrap(), one);
+        assert_eq!(both(&link).0, known);
+        std::fs::remove_file(&path).unwrap();
+        std::fs::write(&path, "two").unwrap();
+        assert!(!both(&path).0, "another file with the same bytes");
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(both(&path), (false, None));
+        std::fs::remove_file(&link).unwrap();
     }
 
     /// `bytes` stored where `file` begins.

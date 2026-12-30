@@ -462,7 +462,7 @@ pub mod monad_entries {
 
     use lean_types::List;
     use lean_types::lean::compiler::lcnf::float_let_in::{
-        BaseFloatContext, BaseFloatContextApi, FloatState as LeanFloatState, FloatStateApi,
+        BaseFloatContext, BaseFloatContextApi, FloatStateApi,
     };
     use lean_types::lean_std::data::hash_map::basic::HashMap;
     use lean_types::monad::{BaseFloatM, FloatM};
@@ -635,11 +635,6 @@ pub mod monad_entries {
     pub fn float_let_in_go(b: &mut BaseFloatM<'_>, code: Code) -> Res<Code> {
         let decls = decls_in_order(b.ctx());
         go(b.inner_mut(), decls, &code)
-    }
-
-    #[allow(dead_code)]
-    fn _state_type_check(st: &LeanFloatState) -> &DecisionMap {
-        st.decision()
     }
 }
 

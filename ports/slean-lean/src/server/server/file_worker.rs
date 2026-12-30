@@ -675,9 +675,7 @@ pub fn mk_ilean_info_notification(
     m: DocumentMeta,
     trees: &lean_obj::LArray<InfoTree>,
 ) -> Notification<LeanIleanInfoParams> {
-    let refs =
-        crate::server::server::references::find_module_refs(m.text().clone(), trees, true, false);
-    let r = crate::server::server::references::module_refs_to_lsp_module_refs(refs);
+    let r = crate::server::server::references::module_refs(m.text(), trees, true);
     let (references, decls) = r.view();
     let param = LeanIleanInfoParams::mk(m.version().clone(), references.clone(), decls.clone());
     Notification::mk(method, param)
@@ -1931,7 +1929,7 @@ pub fn handle_post_request_special_cases(
                     return Ok(r.clone());
                 };
                 let mut v: Vec<CodeAction> = code_actions.iter().cloned().collect();
-                v.push(crate::server::server::code_actions::unknown_identifier::exports::import_all_unknown_identifiers_code_action(
+                v.push(crate::server::server::code_actions::unknown_identifier::import_all_unknown_identifiers_code_action(
                     params.clone(),
                     LString::new("source.organizeImports"),
                 ));

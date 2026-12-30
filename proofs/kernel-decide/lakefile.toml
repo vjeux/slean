@@ -1,0 +1,11 @@
+name = "kerneldecide"
+defaultTargets = ["KernelDecide", "tie"]
+
+# What the machine for closed `Bool`s says is so (spec 014 FR111): the kernel's steps, the maker, the run, and a checker that's proved right.
+[[lean_lib]]
+name = "KernelDecide"
+
+# Whether a program that the machine made, and its run, are what the proof is about.
+[[lean_exe]]
+name = "tie"
+root = "Tie"

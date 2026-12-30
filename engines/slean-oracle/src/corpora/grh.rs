@@ -18,8 +18,8 @@ pub struct Grh;
 
 /// The ported project, in this repository.
 fn source() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("corpora")
+    crate::repo_root()
+        .join("engines/slean-oracle/corpora")
         .join("grh-compact")
 }
 

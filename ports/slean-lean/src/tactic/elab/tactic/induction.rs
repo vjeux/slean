@@ -23,6 +23,7 @@ use crate::tactic::expr_util::app_fn_args;
 use crate::tactic::meta::tactic::elim_info::{get_elim_expr_info, get_elim_info};
 use crate::tactic::meta::tactic::util::{throw_error, throw_tactic_ex};
 use crate::tactic::names;
+use crate::tactic::names::dotted;
 use crate::tactic::runtime::{TacticCtxOps, TacticResult};
 use crate::tactic::syntax;
 use lean_obj::{LArray, LeanStatic, Nat};
@@ -53,12 +54,6 @@ static NAME_CASES: LeanStatic<Name> = LeanStatic::new();
 static NAME_X: LeanStatic<Name> = LeanStatic::new();
 static NAME_ELAB_INDUCTION: LeanStatic<Name> = LeanStatic::new();
 static TRACE_INDUCTION: LeanStatic<Name> = LeanStatic::new();
-
-fn dotted(parts: &[&str]) -> Name {
-    parts.iter().fold(names::anonymous(), |n, s| {
-        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
-    })
-}
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {
@@ -1855,7 +1850,9 @@ pub fn generalize_vars(
             std::slice::from_ref(elim_expr),
             FVarIdSet::empty(),
         )?;
-        let union = forbidden2.foldl(forbidden1.clone(), |acc, k| acc.insert(cmp, k.clone()));
+        // order: a set
+        let union =
+            forbidden2.foldl_in_any_order(forbidden1.clone(), |acc, k| acc.insert(cmp, k.clone()));
         let mut s = crate::meta::generalize_vars::get_fvar_set_to_generalize(
             meta(t),
             targets,
@@ -1889,7 +1886,8 @@ pub fn generalize_vars(
             }
             s = s.insert(cmp, user_fvar_id.clone());
         }
-        let all: Vec<FVarId> = s.foldl(Vec::new(), |mut v, k| {
+        // order: sorted below by where each is in the context
+        let all: Vec<FVarId> = s.foldl_in_any_order(Vec::new(), |mut v, k| {
             v.push(k.clone());
             v
         });
