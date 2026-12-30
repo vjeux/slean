@@ -17,33 +17,13 @@
 use slean_base::imported::Says;
 use std::path::{Component, Path, PathBuf};
 
-#[cfg(unix)]
 mod end;
 pub(crate) mod noted;
 
-/// No module's run shares a process with others on Windows by now, and no build goes on in a new one.
 #[cfg(windows)]
-mod end {
-    use core::sync::atomic::{AtomicU64, Ordering};
-
-    pub fn set_up(_: fn()) {}
-    pub(crate) fn fatal(_: i32, _: bool) {}
-    pub(crate) fn stopped(_: usize) {}
-    pub(super) fn begins_anew() {}
-    pub(super) fn stay_if_ending() {}
-    pub(super) fn unless_ending(count: &AtomicU64) {
-        count.fetch_add(1, Ordering::SeqCst);
-    }
-    pub(crate) struct Starting;
-    pub(crate) fn starting() -> Starting {
-        Starting
-    }
-}
-
+pub(crate) use end::is_let_go;
 pub use end::set_up;
-#[cfg(unix)]
-pub(crate) use end::{before_reaping, needs};
-pub(crate) use end::{fatal, starting, stopped};
+pub(crate) use end::{before_reaping, fatal, needs, starting, stopped};
 pub use noted::{
     OfLakes, Run, before, effect, goes_along, goes_along_with_a_worker, goes_to_its_end,
     note_served, repeatable, run, targets_run, to_its_end, until_traced,
@@ -77,7 +57,7 @@ fn take(v: slean_base::env::Var) -> Option<String> {
 /// What became of a run in the process whose build this one goes on with.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Before {
-    /// It raised this fatal signal, after it had changed something outside: it isn't run again.
+    /// It broke the process, after it had changed something outside: it isn't run again. By itself it would have ended with this exit code.
     Crashed(i32),
     /// It had changed something outside, and was going on, or had ended and wasn't written down, when another broke the
     /// process: it isn't run again.

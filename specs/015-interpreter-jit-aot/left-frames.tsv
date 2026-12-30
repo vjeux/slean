@@ -311,6 +311,7 @@ slean-rt-core	object::force_thunk	PutBack	drop	as-stock	a thunk whose function e
 slean-rt-core	observe	Outside	drop	apart	what a function of the runtime's says it saw, before it returns
 slean-rt-core	observe::as_the_call_of	Restore	drop	noted	the thread-local it puts back is
 slean-rt-core	own_pid	Idle	drop	apart	around slean's own work with files
+slean-rt-core	process	ProcessHandle	drop	apart	around slean's own work: a process's handle is closed
 slean-rt-core	rc_census	Local	drop	thread	given back when the thread ends
 slean-rt-core	reporting	Reporting	drop	undone	it says itself what is to be done (`if_left`)
 slean-rt-core	runs::noted	OfLakes	drop	apart	around slean's own work with files

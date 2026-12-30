@@ -119,7 +119,7 @@ impl DeepRecursion {
 /// first. What a program has written goes out, to its files too. Another thread may hold a stream for good, so nobody waits longer than two
 /// seconds.
 fn end_shell(says: &[u8]) -> ! {
-    say(says);
+    slean_os::says(says);
     // SAFETY: a handler and a thread that only end the process; with no stream named, all that are open are written.
     unsafe {
         #[cfg(unix)]
@@ -146,14 +146,29 @@ fn end_shell(says: &[u8]) -> ! {
     crate::ending::force_exit(1)
 }
 
-/// Writes `message` straight to the standard error, for a handler.
-fn say(message: &[u8]) {
-    // SAFETY: the bytes of a live slice. (fits: a message of a few lines)
-    unsafe { libc::write(2, message.as_ptr().cast(), message.len() as _) };
-}
-
 /// What's said of a stack overflow that isn't an interpreted recursion's.
 const OVERFLOW: &str = "\nStack overflow detected. Aborting.\n";
+
+/// The calling thread's stack has run over, in the recursion `deep` if it's one of those: spec 044 FR10: only its session ends, if it's in one that `ends_alone`; else the process, or its build goes on in another.
+/// For a handler.
+fn ran_over(deep: Option<&'static DeepRecursion>, ends_alone: bool) -> ! {
+    if let Some(says) = deep.filter(|_| slean_base::panic::runs_shell()) {
+        let says = says.itself();
+        if ends_alone {
+            crate::stop::stop(crate::stop::Stop::Exit(1), says);
+        }
+        end_shell(says)
+    }
+    slean_base::crash::note("stack overflow", b"");
+    let says = deep.map_or(OVERFLOW, |deep| &deep.uncaught).as_bytes();
+    if ends_alone {
+        crate::stop::stop(crate::stop::ABORTED, says);
+    }
+    slean_os::says(says);
+    crate::runs::fatal(slean_os::fault::ABORT, true);
+    // SAFETY: the process's end.
+    unsafe { libc::abort() }
+}
 
 /// How much of a stopped thread's stack stays beside what others may read: frames whose size is not
 /// known to the byte.
@@ -252,8 +267,8 @@ unsafe fn made_now(signum: i32, info: *mut libc::siginfo_t, context: *mut c_void
                 if !crate::stop::in_system_code(stopped_at(context)) {
                     crate::stop::stop(crate::stop::Stop::Exit(1), &message[..n]);
                 }
-                libc::write(2, message.as_ptr().cast(), n);
-                crate::runs::fatal(libc::SIGABRT, true);
+                slean_os::says(&message[..n]);
+                crate::runs::fatal(slean_os::fault::ABORT, true);
                 crate::ending::force_exit(1)
             }
         }
@@ -280,29 +295,13 @@ fn crashed(signum: i32, info: *mut libc::siginfo_t, context: *mut c_void) {
         if let Some(low) = stack_that_ends_at((*info).si_addr().addr()) {
             // (where nobody noted the stack nobody can say how far up it may be read)
             let deep = DeepRecursion::at(low, known_stack().map_or(low, |on| on.first));
-            // spec 044 FR10: in a session, only the session ends
-            let ends_alone = !crate::stop::in_system_code(stopped_at(context));
-            if let Some(says) = deep.filter(|_| slean_base::panic::runs_shell()) {
-                let says = says.itself();
-                if ends_alone {
-                    crate::stop::stop(crate::stop::Stop::Exit(1), says);
-                }
-                end_shell(says)
-            }
-            slean_base::crash::note("stack overflow", b"");
-            let msg = deep.map_or(OVERFLOW, |deep| &deep.uncaught).as_bytes();
-            if ends_alone {
-                crate::stop::stop(crate::stop::ABORTED, msg);
-            }
-            say(msg);
-            crate::runs::fatal(libc::SIGABRT, true);
-            libc::abort();
+            ran_over(deep, !crate::stop::in_system_code(stopped_at(context)))
         } else {
             // spec 003 FR32
             if may_not(signum, info, context) {
                 let msg = b"\nAn access that this memory doesn't allow. (What is read of a module's file is read-only: unsafe or \
 foreign code may have written into an object that isn't its own.) Aborting.\n";
-                say(msg);
+                slean_os::says(msg);
             }
             slean_base::crash::note_signal(signum);
             crate::runs::fatal(signum, true);
@@ -321,20 +320,26 @@ unsafe extern "system" fn veh_handler(
     use windows_sys::Win32::Foundation::EXCEPTION_STACK_OVERFLOW;
     use windows_sys::Win32::System::Diagnostics::Debug::EXCEPTION_CONTINUE_SEARCH;
     // SAFETY: Windows invokes the vectored handler with valid `info`, `ExceptionRecord` and `ContextRecord`; on stack overflow
-    // the stack is read above the pointer that the thread had, then something is written to fd 2, and the process ends.
+    // the stack is read above the pointer that the thread had.
     unsafe {
-        if !info.is_null()
-            && !(*info).ExceptionRecord.is_null()
-            && (*(*info).ExceptionRecord).ExceptionCode == EXCEPTION_STACK_OVERFLOW
-        {
+        let (number, at) = {
+            let its = &*(*info).ExceptionRecord;
+            (its.ExceptionCode, its.ExceptionAddress as usize)
+        };
+        // (one of them may have been loaded since)
+        let is_the_system_s = || slean_os::objects::is_the_system_s(at);
+        let in_system_code = crate::stop::in_system_code(at);
+        if number == EXCEPTION_STACK_OVERFLOW {
+            let in_system_code = in_system_code || is_the_system_s();
             let low = (*(*info).ContextRecord).Rsp as usize;
             let top = slean_os::stack().map_or(low, |(low, size)| low + size);
-            let deep = DeepRecursion::at(low, top);
-            if let Some(says) = deep.filter(|_| slean_base::panic::runs_shell()) {
-                end_shell(says.itself())
-            }
-            say(deep.map_or(OVERFLOW, |deep| &deep.uncaught).as_bytes());
-            libc::abort();
+            ran_over(DeepRecursion::at(low, top), !in_system_code)
+        }
+        // (Windows' own libraries take some of what they do themselves. What nobody takes comes to `slean_os::fault::before_the_end`.)
+        let takes = slean_os::fault::ends_the_process(number) && !in_system_code;
+        if takes && !is_the_system_s() {
+            slean_base::crash::note_signal(number);
+            crate::runs::fatal(number, true);
         }
     }
     EXCEPTION_CONTINUE_SEARCH

@@ -128,6 +128,64 @@ pub fn unnamed(among: Option<&Path>) -> Result<File> {
     }
 }
 
+/// A file's path as the system's calls want it: for a file that's written by a thread that may take no lock and no memory.
+#[cfg(unix)]
+pub struct Prepared(std::ffi::CString);
+/// As on the other systems.
+#[cfg(windows)]
+pub struct Prepared(Vec<u16>);
+
+impl Prepared {
+    /// `None` for a path that no file can have.
+    pub fn new(path: &Path) -> Option<Prepared> {
+        #[cfg(unix)]
+        let path = std::ffi::CString::new(path.as_os_str().as_encoded_bytes()).ok();
+        #[cfg(windows)]
+        let path = {
+            use std::os::windows::ffi::OsStrExt as _;
+            let its: Vec<u16> = path.as_os_str().encode_wide().collect();
+            (!its.contains(&0)).then(|| [its, vec![0]].concat())
+        };
+        path.map(Prepared)
+    }
+
+    /// The file has `bytes` from now on, and no others; it's made if it isn't there. Only calls of the system's. Whether they did it.
+    pub fn has(&self, bytes: &[u8]) -> bool {
+        // SAFETY: a name that ends with a 0, the bytes of a slice, and an open file of this function's own.
+        #[cfg(unix)]
+        unsafe {
+            let flags = libc::O_WRONLY | libc::O_CREAT | libc::O_TRUNC | libc::O_CLOEXEC;
+            let file = libc::open(self.0.as_ptr(), flags, 0o666);
+            if file < 0 {
+                return false;
+            }
+            let wrote = libc::write(file, bytes.as_ptr().cast(), bytes.len());
+            libc::close(file);
+            wrote == bytes.len() as isize
+        }
+        // SAFETY: as above.
+        #[cfg(windows)]
+        unsafe {
+            use core::ptr::{null, null_mut};
+            use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
+            use windows_sys::Win32::Storage::FileSystem as fs;
+            let all = fs::FILE_SHARE_READ | fs::FILE_SHARE_WRITE | fs::FILE_SHARE_DELETE;
+            let (how, kind) = (fs::FILE_GENERIC_WRITE, fs::FILE_ATTRIBUTE_NORMAL);
+            let new = fs::CREATE_ALWAYS;
+            let file = fs::CreateFileW(self.0.as_ptr(), how, all, null(), new, kind, null_mut());
+            if file == INVALID_HANDLE_VALUE {
+                return false;
+            }
+            let mut wrote = 0;
+            // (fits: a few lines)
+            let len = bytes.len() as u32;
+            let done = fs::WriteFile(file, bytes.as_ptr(), len, &mut wrote, null_mut());
+            CloseHandle(file);
+            done != 0 && wrote == len
+        }
+    }
+}
+
 /// What the system's answer means: `taken` is what it says where somebody else has the lock.
 fn got(done: bool, taken: i32, waits: bool) -> Result<bool> {
     match done {
@@ -267,6 +325,23 @@ mod tests {
         assert!(cfg!(target_os = "linux") || unnamed(Some(&dir)).is_err());
     }
     use std::io::Write as _;
+
+    /// spec 044 FR51: a file that was prepared has what it's told to have, whether it was there or not; one in no directory has nothing.
+    #[test]
+    fn a_prepared_file_has_what_it_is_told() {
+        let dir = std::env::temp_dir().join(format!("slean-os-prepared-é-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (its, none) = (dir.join("a"), dir.join("none/a"));
+        let prepared = Prepared::new(&its).unwrap();
+        for text in ["a longer text", "short"] {
+            assert!(prepared.has(text.as_bytes()));
+            assert_eq!(std::fs::read_to_string(&its).unwrap(), text);
+        }
+        assert!(
+            !Prepared::new(&none).unwrap().has(b"a") && Prepared::new(Path::new("a\0")).is_none()
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     /// spec 035 FR24: a file that nobody may write to is replaced as any other, in one step, and by its other name it stays what it was, and read-only. What can't be put there leaves it.
     #[test]

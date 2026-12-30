@@ -917,9 +917,9 @@ pub fn run(lean: &str, args: &[String], env: &[(&str, String)]) -> Option<Ran> {
     let file = module_file(args);
     match slean_rt::runs::before(file) {
         // as its `lean` ends
-        Some(Before::Crashed(signal)) => {
+        Some(Before::Crashed(code)) => {
             return Some(Ran {
-                exit: 128 + signal.unsigned_abs(),
+                exit: code.cast_unsigned(),
                 stdout: Vec::new(),
                 stderr: Vec::new(),
             });

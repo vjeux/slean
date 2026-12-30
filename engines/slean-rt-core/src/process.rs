@@ -55,6 +55,13 @@ fn exit_code(status: c_int) -> u32 {
 struct ProcessHandle(std::os::windows::io::OwnedHandle);
 
 #[cfg(windows)]
+impl Drop for ProcessHandle {
+    fn drop(&mut self) {
+        crate::runs::is_let_go(std::os::windows::io::AsRawHandle::as_raw_handle(&self.0));
+    }
+}
+
+#[cfg(windows)]
 impl crate::frame::External for ProcessHandle {
     fn class() -> *mut lean_external_class {
         static CLASS: slean_base::sync::OnceLock<usize> = slean_base::sync::OnceLock::new();
@@ -78,6 +85,7 @@ fn end_of(child: Borrowed<'_>, waited: bool) -> Result<Option<u32>, c_int> {
         GetExitCodeProcess, INFINITE, WaitForSingleObject,
     };
     let (handle, at_most) = (handle_of(child), if waited { INFINITE } else { 0 });
+    crate::runs::before_reaping(handle, waited);
     let mut code = 0;
     // SAFETY: a process's open handle, and a place for its exit code.
     unsafe {
@@ -969,16 +977,7 @@ fn create_process(
     let wide = |s: &std::ffi::OsStr| -> Vec<u16> { s.encode_wide().chain([0]).collect() };
     let mut line = wide(&crate::io::os_str(line));
     let (at, dir) = (at.map(|at| wide(at.as_os_str())), dir.map(wide));
-    // (each `NAME=value` with a zero behind it, and one zero more)
-    let mut block = Vec::new();
-    for (name, value) in variables {
-        block.extend(name.encode_wide().chain([u16::from(b'=')]));
-        block.extend(value.encode_wide().chain([0]));
-    }
-    block.extend(core::iter::repeat_n(
-        0,
-        if block.is_empty() { 2 } else { 1 },
-    ));
+    let block = slean_os::as_one_block(variables.iter().map(|(name, value)| (name, value)));
     let handles = streams.map(|s| s.map_or(null_mut(), |s| s.as_raw_handle()));
     let may: Vec<_> = handles.into_iter().filter(|h| !h.is_null()).collect();
     let mut size = 0;
@@ -1090,6 +1089,9 @@ fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, c_int> {
         Ok(started) => started,
         Err(e) => return Ok(not_started(&e)),
     };
+    if a.modes[1] == PIPED || a.modes[2] == PIPED {
+        crate::runs::needs(std::os::windows::io::AsRawHandle::as_raw_handle(&child));
+    }
     let modes = [c"wb", c"rb", c"rb"];
     let mut fields = Vec::new();
     for (end, mode) in ours.into_iter().zip(modes) {

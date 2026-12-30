@@ -2652,7 +2652,7 @@ fn end_out_of_memory(alone: bool, why: impl FnOnce()) -> ! {
     }
     // spec 044 FR40: a build ends by name
     #[cfg(feature = "runtime")]
-    crate::runs::fatal(libc::SIGABRT, false);
+    crate::runs::fatal(slean_os::fault::ABORT, false);
     #[cfg(feature = "runtime")]
     {
         if crate::object::should_abort_on_panic() {

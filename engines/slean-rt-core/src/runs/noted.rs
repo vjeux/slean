@@ -3,9 +3,10 @@
 use super::Before;
 use super::end::{stay_if_ending, unless_ending};
 use core::ffi::c_char;
-use core::sync::atomic::{AtomicBool, AtomicPtr, AtomicU32, AtomicU64, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicI32, AtomicPtr, AtomicU32, AtomicU64, Ordering};
 use slean_base::env::Var;
 use slean_base::sync::OnceLock;
+use slean_os::files::Prepared;
 use slean_os::shared::Shared;
 use std::ffi::CString;
 
@@ -14,8 +15,8 @@ use std::ffi::CString;
 pub(super) struct Entry {
     /// 0 while no run has it, else [`GOES_ON`], [`ENDED`] or [`SUSPECT`].
     pub(super) taken: AtomicU32,
-    /// The fatal signal the run raised, 0 for none.
-    pub(super) signal: AtomicU32,
+    /// The fatal signal the run raised, or Windows' number for what it did; 0 for none.
+    pub(super) signal: AtomicI32,
     /// Whether a thread of the run was stopped, and stays where it is with what it holds ([`super::stopped`]).
     pub(super) stopped: AtomicU32,
     /// How many changes outside the run made, or was about to make ([`effect`]).
@@ -46,6 +47,9 @@ pub(super) struct Table {
     pub(super) shared: Shared,
 }
 
+// (whoever starts the next process has room for it)
+const _: () = assert!(Table::SIZE <= slean_os::next::LEFT);
+
 impl Table {
     const SIZE: usize = size_of::<[Entry; ENTRIES]>();
 
@@ -67,6 +71,8 @@ const RUNS: Var = slean_base::env::SLEAN_INTERNAL_RUNS;
 /// The variable that names it to the process a build goes on in, which starts it over: `<name>:<times>`, with how
 /// often the build has started over.
 pub(super) const STARTED_OVER: Var = slean_base::env::SLEAN_INTERNAL_STARTED_OVER;
+/// What the small program has said of itself that has started this one, on Windows, where that one starts the next one, too ([`slean_os::next`]).
+pub(super) static STARTER: OnceLock<String> = OnceLock::new();
 /// The process's table: the one it made, or the one of the build that started it.
 static TABLE: OnceLock<Option<Table>> = OnceLock::new();
 
@@ -105,6 +111,13 @@ fn table_of_the_build(value: &str) -> Option<(Table, Option<usize>)> {
 /// What the build that started this process says about its runs ([`super::read_environment`]).
 pub(super) fn read_environment() {
     use super::take;
+    if let Some(told) = take(slean_base::env::SLEAN_INTERNAL_STARTER)
+        && let Some(table) = slean_os::next::left(&told).and_then(Table::named)
+    {
+        // (it stays there when this process ends)
+        let _ = TABLE.set(Some(table));
+        let _ = STARTER.set(told);
+    }
     if let Some(value) = take(RUNS)
         && let Some((table, entry)) = table_of_the_build(&value)
     {
@@ -125,8 +138,10 @@ pub(super) static TIMES: AtomicU32 = AtomicU32::new(0);
 /// This process goes on with a build that another one, whose place it took, began: `value` says where the runs are.
 fn go_on(value: &str) -> Option<()> {
     let (name, times) = value.split_once(':')?;
-    let (table, times) = (Table::named(name)?, times.parse().ok()?);
-    super::end::begins_anew();
+    let there = table_there().filter(|table| table.shared.name() == name);
+    let table = there.or_else(|| Table::named(name))?;
+    let times = times.parse().ok()?;
+    slean_os::programs::those_that_ended_before_go();
     // (what had changed nothing runs again)
     for e in table.entries {
         let taken = if e.effects.load(Ordering::Acquire) != 0 {
@@ -139,7 +154,9 @@ fn go_on(value: &str) -> Option<()> {
         e.stopped.store(0, Ordering::Release);
         e.taken.store(taken, Ordering::Release);
     }
-    TABLE.set(Some(table)).ok()?;
+    if there.is_none() {
+        TABLE.set(Some(table)).ok()?;
+    }
     TIMES.store(times, Ordering::Release);
     Some(())
 }
@@ -162,8 +179,7 @@ pub fn before(name: &str) -> Option<Before> {
     };
     Some(match e.signal.load(Ordering::Acquire) {
         0 => Before::Changed,
-        // fits: a signal
-        signal => Before::Crashed(signal as i32),
+        signal => Before::Crashed(slean_base::exit_code::of_signal(signal)),
     })
 }
 
@@ -182,7 +198,8 @@ type Texts = [AtomicPtr<c_char>; ENTRIES];
 /// The name of the run each entry is of.
 pub(super) static NAMES: Texts = [const { AtomicPtr::new(core::ptr::null_mut()) }; ENTRIES];
 /// The file that says of the module of each entry's run, one in this process, that it's to have one of its own.
-pub(super) static NOTES: Texts = [const { AtomicPtr::new(core::ptr::null_mut()) }; ENTRIES];
+pub(super) static NOTES: [AtomicPtr<Prepared>; ENTRIES] =
+    [const { AtomicPtr::new(core::ptr::null_mut()) }; ENTRIES];
 
 /// Notes that a run named `name` starts (`None` without a table: the system refuses it). When it shares this
 /// process, `note` is where to say that it was going on when the process broke. In a build that ends it never returns.
@@ -201,12 +218,11 @@ pub fn run(name: &str, note: Option<&std::path::Path>) -> Option<Run> {
         })?;
     entry.signal.store(0, Ordering::Relaxed);
     entry.key.store(key(name), Ordering::Release);
-    // (never freed: a signal handler's thread may read them)
-    let keep = |s: &[u8]| CString::new(s).map_or(core::ptr::null_mut(), CString::into_raw);
-    NAMES[index].store(keep(name.as_bytes()), Ordering::Release);
-    let note = note.map_or(core::ptr::null_mut(), |n| {
-        keep(n.as_os_str().as_encoded_bytes())
-    });
+    // (neither is ever freed: a signal handler's thread may read them)
+    let its_name = CString::new(name).map_or(core::ptr::null_mut(), CString::into_raw);
+    NAMES[index].store(its_name, Ordering::Release);
+    let note = note.and_then(Prepared::new).map(Box::new);
+    let note = note.map_or(core::ptr::null_mut(), Box::into_raw);
     NOTES[index].store(note, Ordering::Release);
     GOING_ON.fetch_add(1, Ordering::AcqRel);
     Some(Run {

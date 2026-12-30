@@ -64,8 +64,7 @@ pub(crate) fn told() -> Option<u32> {
 fn without_id(s: &Session, e: &std::io::Error) {
     let said = format!("no process could be started whose id this file's would be: {e}\n");
     s.last_words(said.as_bytes(), true);
-    const KILL: u8 = 9;
-    s.stop().killed(KILL);
+    s.stop().killed(slean_os::KILLED);
 }
 
 fn start(s: &Arc<Session>) -> std::io::Result<Idle> {
@@ -87,16 +86,12 @@ fn start(s: &Arc<Session>) -> std::io::Result<Idle> {
     let s = Arc::downgrade(s);
     // The run that kills its process ends as that would.
     let watch = move || {
-        #[cfg(unix)]
         if let Ok(ended) = idle.wait()
-            && let Some(signal) = std::os::unix::process::ExitStatusExt::signal(&ended)
+            && let Some(by) = slean_os::ended_by(&ended)
             && let Some(s) = s.upgrade()
         {
-            // fits: a signal's number
-            s.stop().killed(signal as u8);
+            s.stop().killed(by);
         }
-        #[cfg(not(unix))]
-        drop((idle.wait(), s));
     };
     let _ = slean_base::thread::Builder::new()
         .name("own-pid".into())

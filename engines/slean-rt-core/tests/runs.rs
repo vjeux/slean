@@ -1,6 +1,6 @@
 //! A build whose process a module's run broke goes on in a new one, or ends and says whose run it was; what a run
 //! changes outside is noted (spec 044 FR40, FR41, FR51). Each case is a child process, a small build.
-#![cfg(all(feature = "abi", unix))]
+#![cfg(feature = "abi")]
 
 // the `IO.Error` constructors the runtime calls (slean-init's ports of `Init`'s)
 use slean_init as _;
@@ -10,8 +10,10 @@ use slean_rt as _;
 mod in_a_child;
 #[path = "in_a_child/memory.rs"]
 mod memory;
+#[path = "in_a_child/program.rs"]
+mod program;
 
-use in_a_child::{case, child, on, spawn, start, wait_for, write_to};
+use in_a_child::{case, child, on, start, wait_for, write_to};
 use slean_rt_core::io::lean_io_prim_handle_mk;
 use slean_rt_core::lean::{self, lean_object};
 use slean_rt_core::runs;
@@ -41,24 +43,82 @@ fn module_with(
     })
 }
 
+/// Whether the child that said `out` has ended with the exit code `code`.
+fn ends_with(out: &str, code: u8) -> bool {
+    let what = if cfg!(windows) { "code" } else { "status" };
+    out.ends_with(&format!("exit {what}: {code}"))
+}
+
+/// The standard streams of a program whose output is read, and of one whose output goes nowhere.
+const READ: [u8; 3] = [2, 0, 0];
+const ALONE: [u8; 3] = [2, 2, 2];
+
 /// What a wild write does.
 fn segfault() {
     // SAFETY: none: the fault is what the test is for.
     unsafe { std::ptr::null_mut::<u64>().add(64).write_volatile(1) }
 }
 
+/// What a compiler puts where a program can't go on. (x86-64 would go on behind it all the same, once it's handled; ARM64 comes to it again.)
+fn trap() {
+    // SAFETY: none: the trap is what the test is for.
+    unsafe {
+        #[cfg(target_arch = "x86_64")]
+        std::arch::asm!("int3");
+        #[cfg(target_arch = "aarch64")]
+        std::arch::asm!("brk #1");
+    }
+}
+
+/// How a build says that a run of its did this: the signal's number, or Windows' for the same.
+fn by(signal: i32) -> String {
+    match (cfg!(windows), signal) {
+        (false, _) => format!("signal {signal}"),
+        (_, SEGFAULT) => "exception 0xc0000005".into(),
+        (_, TRAP) => "exception 0x80000003".into(),
+        (_, ABORT) => "exception 0xc0000409".into(),
+        (_, 0) => "exception 0x".into(),
+        _ => unreachable!("{signal}"),
+    }
+}
+
+/// The exit code of a process that ends of it.
+fn code_of(signal: i32) -> i32 {
+    match (cfg!(windows), signal) {
+        (false, _) => 128 + signal,
+        (_, SEGFAULT) => 0xC000_0005_u32 as i32,
+        (_, TRAP) => 0x8000_0003_u32 as i32,
+        _ => 0xC000_0409_u32 as i32,
+    }
+}
+
+const SEGFAULT: i32 = 11;
+const TRAP: i32 = 5;
+const ABORT: i32 = 6;
+
 fn wait() {
     std::thread::sleep(Duration::from_secs(600))
 }
 
-/// The C library's `snprintf` at every level: the stack ends in that library's code.
+/// The C library writes a number at every level: the stack ends in that library's code.
 #[inline(never)]
 fn deep_in_c(n: u64) -> i32 {
     let mut buf = [0u8; 64];
     // SAFETY: writes at most 64 bytes, a NUL among them.
-    let k = unsafe { libc::snprintf(buf.as_mut_ptr().cast(), 64, c"%.17g".as_ptr(), n as f64) };
+    #[cfg(unix)]
+    unsafe {
+        libc::snprintf(buf.as_mut_ptr().cast(), 64, c"%.17g".as_ptr(), n as f64)
+    };
+    // SAFETY: as above: 17 digits.
+    #[cfg(windows)]
+    unsafe {
+        unsafe extern "C" {
+            fn _gcvt(number: f64, digits: i32, to: *mut std::ffi::c_char) -> *mut std::ffi::c_char;
+        }
+        _gcvt(n as f64, 17, buf.as_mut_ptr().cast());
+    }
     if n == u64::MAX {
-        return k;
+        return 0;
     }
     deep_in_c(n + 1) + i32::from(std::hint::black_box(&buf)[0])
 }
@@ -73,33 +133,42 @@ fn a_run_that_breaks_the_process_ends_the_build_by_name() {
     let test = "a_run_that_breaks_the_process_ends_the_build_by_name";
     let Some(how) = case() else {
         for (how, signal, of) in [
-            ("signal", "11", "error: a: "),
-            ("trap", "5", "error: a: "),
-            ("c-abort", "6", "error: a: "),
-            ("deep-in-c", "6", "error: a: "),
-            ("machine", "6", "error: "),
-            ("held", "6", "error: "),
-            ("exit", "6", "error: a: "),
-            ("two-at-once", "", "error: a: "),
-            ("before-breaks", "11", "error: a: "),
+            ("signal", SEGFAULT, "error: a: "),
+            ("trap", TRAP, "error: a: "),
+            ("c-abort", ABORT, "error: a: "),
+            ("deep-in-c", ABORT, "error: a: "),
+            ("machine", ABORT, "error: "),
+            ("held", ABORT, "error: "),
+            ("exit", ABORT, "error: a: "),
+            ("two-at-once", 0, "error: a: "),
+            ("two-aborts", ABORT, "error: a: "),
+            ("before-breaks", SEGFAULT, "error: a: "),
+            ("before-breaks-behind-an-abort", ABORT, "error: a: "),
         ] {
             let start = Instant::now();
             let out = child(test, how);
             assert!(out.contains("d ended") && !out.contains("b ended"), "{out}");
-            let why = format!("{of}a module's run ended this build (signal {signal}");
+            // (of two at once either may be the first)
+            let by = by(signal);
+            let by = by.strip_suffix('0').filter(|_| signal == 0).unwrap_or(&by);
+            let why = format!("{of}a module's run ended this build ({by}");
             assert!(out.contains(&why), "{how}: {out}");
             assert!(out.contains("a target that isn't done had"), "{how}: {out}");
-            assert!(out.ends_with("exit status: 1"), "{how}: {out}");
+            assert!(ends_with(&out, 1), "{how}: {out}");
             assert_eq!(
                 out.contains("processes ended"),
-                how != "before-breaks",
+                !how.starts_with("before-breaks"),
                 "{how}: {out}"
             );
             assert!(start.elapsed() < Duration::from_secs(50), "{how}");
         }
-        for (how, signal) in [("idle", 11), ("idle-trap", 5)] {
+        for (how, signal) in [("idle", SEGFAULT), ("idle-trap", TRAP)] {
             let out = child(test, how);
-            let ended = out.contains(&format!("\nsignal: {signal}"));
+            let ended = match cfg!(windows) {
+                true => format!("\nexit code: {:#x}", code_of(signal)),
+                false => format!("\nsignal: {signal}"),
+            };
+            let ended = out.contains(&ended);
             let says = |what| out.contains(what);
             assert!(
                 ended && !says("ended this build") && !says("went on"),
@@ -110,7 +179,7 @@ fn a_run_that_breaks_the_process_ends_the_build_by_name() {
     };
     start();
     static BEFORE_BREAKS: AtomicBool = AtomicBool::new(false);
-    BEFORE_BREAKS.store(how == "before-breaks", Ordering::Relaxed);
+    BEFORE_BREAKS.store(how.starts_with("before-breaks"), Ordering::Relaxed);
     runs::set_up(|| {
         if BEFORE_BREAKS.load(Ordering::Relaxed) {
             segfault();
@@ -123,13 +192,7 @@ fn a_run_that_breaks_the_process_ends_the_build_by_name() {
         segfault();
     }
     if how == "idle-trap" {
-        // SAFETY: what a compiler puts where a program can't go on. (x86-64 would go on behind it all the same, once it's handled; ARM64 comes to it again.)
-        unsafe {
-            #[cfg(target_arch = "x86_64")]
-            std::arch::asm!("int3");
-            #[cfg(target_arch = "aarch64")]
-            std::arch::asm!("brk #1");
-        }
+        trap();
         println!("went on");
         return;
     }
@@ -138,11 +201,12 @@ fn a_run_that_breaks_the_process_ends_the_build_by_name() {
     write_to(&file);
     std::fs::remove_file(&file).unwrap();
     let _b = module("b", wait);
-    if how == "two-at-once" {
+    if ["two-at-once", "two-aborts"].contains(&&*how) {
         // another fails while the build ends: it stays where it is
         let _ = module("a", || {
             std::thread::sleep(Duration::from_millis(200));
-            std::process::abort()
+            // SAFETY: the process's end.
+            unsafe { libc::abort() }
         });
     }
     std::thread::sleep(Duration::from_millis(100));
@@ -164,9 +228,9 @@ fn breaks(how: &str) {
             segfault()
         }
         // (what ends a Rust program at once on ARM64)
-        // SAFETY: a signal to this thread, which is what the test is for.
-        "trap" => _ = unsafe { libc::raise(libc::SIGTRAP) },
-        "c-abort" => std::process::abort(),
+        "trap" => trap(),
+        // SAFETY: the process's end.
+        "c-abort" | "two-aborts" | "before-breaks-behind-an-abort" => unsafe { libc::abort() },
         "deep-in-c" => {
             std::hint::black_box(deep_in_c(0));
         }
@@ -203,23 +267,29 @@ fn breaks(how: &str) {
 #[test]
 fn a_build_that_a_run_breaks_starts_over() {
     let test = "a_build_that_a_run_breaks_starts_over";
-    // a descriptor that the build is started with
-    const GIVEN: i32 = 200;
     let Some(case) = case() else {
         let dir = std::env::temp_dir().join(format!("slean-over-{}", std::process::id()));
-        for (how, signal, of, crashed) in [
-            ("signal", "11", "slean: a: ", "Some(Crashed(11))"),
-            ("trap", "5", "slean: a: ", "Some(Crashed(5))"),
-            ("c-abort", "6", "slean: a: ", "Some(Crashed(6))"),
-            ("deep-in-c", "6", "slean: a: ", "Some(Crashed(6))"),
-            ("machine", "6", "slean: ", "Some(Changed)"),
-            ("held", "6", "slean: ", "Some(Changed)"),
-            ("exit", "6", "slean: a: ", "Some(Crashed(6))"),
-            ("shell", "6", "slean: a: ", "Some(Crashed(6))"),
+        // (whether it's known which of them it was)
+        for (how, signal, is_known) in [
+            ("signal", SEGFAULT, true),
+            ("trap", TRAP, true),
+            ("c-abort", ABORT, true),
+            ("deep-in-c", ABORT, true),
+            ("machine", ABORT, false),
+            ("held", ABORT, false),
+            ("exit", ABORT, true),
+            ("shell", ABORT, true),
         ] {
+            let (of, crashed) = match is_known {
+                true => ("a: ", format!("Some(Crashed({}))", code_of(signal))),
+                false => ("", "Some(Changed)".into()),
+            };
             std::fs::create_dir(&dir).unwrap();
             let out = child(test, &format!("{how} {}", dir.display()));
-            let why = format!("{of}a module's run ended this build's process (signal {signal}).");
+            let why = format!(
+                "slean: {of}a module's run ended this build's process ({}).",
+                by(signal)
+            );
             assert!(out.contains(&why), "{how}: {out}");
             assert!(out.contains("d ended") && out.contains("e ended"), "{out}");
             assert!(
@@ -245,7 +315,7 @@ fn a_build_that_a_run_breaks_starts_over() {
                 out.contains(&format!("process 3: {third}\n")),
                 "{how}: {out}"
             );
-            assert!(out.ends_with("exit status: 7"), "{how}: {out}");
+            assert!(ends_with(&out, 7), "{how}: {out}");
             std::fs::remove_dir_all(&dir).unwrap();
         }
         return;
@@ -263,34 +333,23 @@ fn a_build_that_a_run_breaks_starts_over() {
         let before = ["a", "b", "c", "d", "e"].map(|m| format!("{m} {:?}", runs::before(m)));
         let noted = ["a", "b", "c", "d", "e", "f"].into_iter();
         let noted: Vec<&str> = noted.filter(|m| note(m).unwrap().exists()).collect();
-        // SAFETY: reads descriptors' flags.
-        let open = |fd| unsafe { libc::fcntl(fd, libc::F_GETFD) } >= 0;
         println!(
             "process {process}: {}; notes {}; open {}",
             before.join(", "),
             noted.join(" "),
-            if open(GIVEN) && !open(GIVEN + 1) {
-                "right"
-            } else {
-                "wrong"
-            }
+            if given::is_right() { "right" } else { "wrong" }
         );
     } else {
-        use std::os::fd::AsRawFd as _;
-        let opened = std::fs::File::open("/dev/null").unwrap();
-        // SAFETY: a descriptor nobody else uses.
-        unsafe { libc::dup2(opened.as_raw_fd(), GIVEN) };
+        given::opens();
     }
     start();
     if process == 3 {
         slean_rt_core::ending::process_exit(7)
     }
-    // SAFETY: a descriptor nobody else uses, closed when a program starts.
-    let closes = || unsafe { libc::fcntl(GIVEN, libc::F_DUPFD_CLOEXEC, GIVEN + 1) };
     if process == 1 {
         // (what the build itself opens after it was set up)
         runs::set_up(|| ());
-        closes();
+        given::opens_one_more();
     } else {
         runs::set_up(|| ());
         let _ = module_with("f", note("f"), segfault).join();
@@ -317,6 +376,40 @@ fn a_build_that_a_run_breaks_starts_over() {
     .join();
     drop(HELD.lock());
     wait();
+}
+
+/// A descriptor that a build is started with, and one that it opens itself.
+#[cfg(unix)]
+mod given {
+    const GIVEN: i32 = 200;
+
+    pub fn opens() {
+        use std::os::fd::AsRawFd as _;
+        let opened = std::fs::File::open("/dev/null").unwrap();
+        // SAFETY: a descriptor nobody else uses.
+        unsafe { libc::dup2(opened.as_raw_fd(), GIVEN) };
+    }
+
+    pub fn opens_one_more() {
+        // SAFETY: a descriptor nobody else uses, closed when a program starts.
+        unsafe { libc::fcntl(GIVEN, libc::F_DUPFD_CLOEXEC, GIVEN + 1) };
+    }
+
+    pub fn is_right() -> bool {
+        // SAFETY: reads descriptors' flags.
+        let open = |fd| unsafe { libc::fcntl(fd, libc::F_GETFD) } >= 0;
+        open(GIVEN) && !open(GIVEN + 1)
+    }
+}
+
+/// (On Windows it's the starter that has all that the first one was started with.)
+#[cfg(windows)]
+mod given {
+    pub fn opens() {}
+    pub fn opens_one_more() {}
+    pub fn is_right() -> bool {
+        true
+    }
 }
 
 /// spec 044 FR51: what a target's own code changed outside is not changed twice: a build that a module's run breaks after such
@@ -347,10 +440,11 @@ fn a_build_does_not_start_over_what_a_target_s_code_changed() {
             );
             if let Some(why) = why_not {
                 let said = format!(
-                    "error: a: a module's run ended this build (signal 11). It isn't started over, as {why}. What was left"
+                    "error: a: a module's run ended this build ({}). It isn't started over, as {why}. What was left",
+                    by(SEGFAULT)
                 );
                 assert!(out.contains(&said), "{how}: {out}");
-                assert!(out.ends_with("exit status: 1"), "{how}: {out}");
+                assert!(ends_with(&out, 1), "{how}: {out}");
             }
         }
         return;
@@ -416,6 +510,7 @@ fn a_build_does_not_start_over_what_a_target_s_code_changed() {
 #[test]
 fn a_build_that_starts_over_waits_for_what_goes_to_its_end() {
     let test = "a_build_that_starts_over_waits_for_what_goes_to_its_end";
+    program::is_one();
     let Some(dir) = case() else {
         let dir = std::env::temp_dir().join(format!("slean-to-its-end-{}", std::process::id()));
         std::fs::create_dir(&dir).unwrap();
@@ -427,7 +522,7 @@ fn a_build_that_starts_over_waits_for_what_goes_to_its_end() {
             "{out}"
         );
         assert!(out.contains("goes on here: fetched unpacked\n"), "{out}");
-        assert!(out.ends_with("exit status: 0"), "{out}");
+        assert!(ends_with(&out, 0), "{out}");
         // (three seconds for the program that is waited for, and not the ten for a thread without one)
         assert!((3000..9000).contains(&took.as_millis()), "{took:?}");
         std::fs::remove_dir_all(&dir).unwrap();
@@ -460,16 +555,18 @@ fn a_build_that_starts_over_waits_for_what_goes_to_its_end() {
     std::thread::spawn(move || {
         let _whole = runs::to_its_end();
         let fetched = fetches.join("fetched");
-        let program = shell(&format!("sleep 3; echo > {}", fetched.display()), true);
-        wait_for(program);
+        let fetched = fetched.display();
+        let steps = ["sleep 3000", &format!("write {fetched}")];
+        wait_for(program::start(test, &steps, READ));
         // (in a build that has been ending for a while)
-        wait_for(shell(&format!("test -e {}", fetched.display()), true));
+        let has = program::start(test, &[&format!("has {fetched}")], READ);
+        assert_eq!(wait_for(has), 0);
         write_to(&fetches.join("unpacked"));
     });
     let does_again = dir.clone();
     std::thread::spawn(move || {
         let _again = runs::repeatable();
-        wait_for(shell("sleep 4", true));
+        wait_for(program::start(test, &["sleep 4000"], READ));
         write_to(&does_again.join("again"));
     });
     std::thread::sleep(Duration::from_millis(300));
@@ -478,16 +575,18 @@ fn a_build_that_starts_over_waits_for_what_goes_to_its_end() {
 }
 
 /// spec 044 FR51: the programs that ended with the process before are none of the new one's any more: each that nobody collects is one of the processes
-/// that the system allows its user (spec 031 FR144). One that goes on, goes on.
+/// that the system allows its user (spec 031 FR144). One that goes on, goes on. (On Windows a program that has ended is nobody's once its handles are closed.)
 #[test]
+#[cfg(unix)]
 fn a_build_that_starts_over_has_no_ended_program_left() {
     let test = "a_build_that_starts_over_has_no_ended_program_left";
+    program::is_one();
     let Some(file) = case() else {
         let file = std::env::temp_dir().join(format!("slean-left-{}", std::process::id()));
         let out = child(test, file.to_str().unwrap());
         std::fs::remove_file(&file).unwrap();
         assert!(out.contains("goes on here: 0 left, one goes on\n"), "{out}");
-        assert!(out.ends_with("exit status: 0"), "{out}");
+        assert!(ends_with(&out, 0), "{out}");
         return;
     };
     let file = PathBuf::from(file);
@@ -517,9 +616,9 @@ fn a_build_that_starts_over_has_no_ended_program_left() {
     write_to(&file);
     // (their output is read, so they end with the build; the last one's isn't)
     for _ in 0..5 {
-        shell("exec sleep 600", true);
+        program::start(test, &["sleep 600000"], READ);
     }
-    shell("exec sleep 5", false);
+    program::start(test, &["sleep 5000"], ALONE);
     let _ = module("a", segfault).join();
     wait();
 }
@@ -558,39 +657,33 @@ fn read_a_line() {
     }
 }
 
-/// Starts `sh -c script` with its output and error piped or `/dev/null`: the `IO.Process.Child`, never freed.
-fn shell(script: &str, piped: bool) -> usize {
-    let output = if piped { 0 } else { 2 };
-    spawn("sh", &["-c", script], &[], [2, output, output])
-}
-
 /// spec 044 FR40: the programs a build needs end with it when a run breaks its process: one a thread waits
 /// for, one whose output is read. One that ended before is told to nobody, and one nobody waits
-/// for goes on. The build's end waits a second for one that doesn't end, and no longer.
+/// for goes on. The build's end waits a second for one that doesn't end, and no longer. (Windows asks none.)
 #[test]
 fn a_build_s_end_ends_the_programs_it_needs() {
     let test = "a_build_s_end_ends_the_programs_it_needs";
+    program::is_one();
     if case().is_none() {
         let start = Instant::now();
         let out = child(test, "programs");
-        assert!(
-            out.contains("over: 7") && out.ends_with("exit status: 1"),
-            "{out}"
-        );
+        assert!(out.contains("over: 7") && ends_with(&out, 1), "{out}");
         // (less than the stubborn one takes by itself)
         let took = start.elapsed();
-        assert!((1000..6000).contains(&took.as_millis()), "{took:?}");
+        let least = if cfg!(windows) { 0 } else { 1000 };
+        assert!((least..6000).contains(&took.as_millis()), "{took:?}");
         let dir = out.lines().find_map(|l| l.split_once("in ")).unwrap().1;
         let dir = PathBuf::from(dir);
         // (what goes on writes its file in the end, and the two that should have ended were started before it)
         let there = |f: &str| dir.join(f).exists();
         let begun = Instant::now();
-        while !(there("left") && there("stubborn")) && begun.elapsed() < Duration::from_secs(60) {
+        let all = || there("left") && (there("stubborn") || cfg!(windows));
+        while !all() && begun.elapsed() < Duration::from_secs(60) {
             std::thread::sleep(Duration::from_millis(50));
         }
         std::thread::sleep(Duration::from_secs(1));
         let there = ["waited", "read", "left", "stubborn"].map(there);
-        assert_eq!(there, [false, false, true, true], "{out}");
+        assert_eq!(there, [false, false, true, !cfg!(windows)], "{out}");
         std::fs::remove_dir_all(&dir).unwrap();
         return;
     }
@@ -600,14 +693,18 @@ fn a_build_s_end_ends_the_programs_it_needs() {
     println!("in {}", dir.display());
     runs::set_up(|| ());
     runs::targets_run();
-    let script = |f: &str| format!("sleep 6; echo > {}", dir.join(f).display());
-    println!("over: {}", wait_for(shell("exit 7", true)));
-    let waited = shell(&script("waited"), false);
-    let stubborn = shell(&format!("trap '' TERM; {}", script("stubborn")), true);
+    let starts = |first: &str, file: &str, streams: [u8; 3]| {
+        let writes = format!("write {}", dir.join(file).display());
+        program::start(test, &[first, "sleep 6000", &writes], streams)
+    };
+    let ends = program::start(test, &["exit 7"], READ);
+    println!("over: {}", wait_for(ends));
+    let waited = starts("sleep 0", "waited", ALONE);
+    let stubborn = starts("stay", "stubborn", READ);
     std::thread::spawn(move || wait_for(waited));
     std::thread::spawn(move || wait_for(stubborn));
-    shell(&script("read"), true);
-    shell(&script("left"), false);
+    starts("sleep 0", "read", READ);
+    starts("sleep 0", "left", ALONE);
     std::thread::sleep(Duration::from_millis(300));
     let _ = module("a", segfault).join();
     wait();

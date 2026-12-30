@@ -289,6 +289,8 @@ slean-os	objects::changes_so_far	ASKED	atomic	immutable	whether the loader was a
 slean-os	objects::is_own_code	CODE	static	immutable	where slean's own code is loaded, read once: the same whatever ran before
 slean-os	objects::pe::own_table	TABLE	static	immutable	the executable's symbol table (Windows), read once
 slean-os	start	FEW_FILES	atomic	process	how many files this process was allowed to have open before `lake` raised that, noted once, before the first module runs in it (spec 031 FR149): what each program that it starts is given back
+slean-os	fault	TOLD	atomic	process	who is told before the process ends of what a wrong program does (spec 044 FR40): a build's end, set once before any module runs
+slean-os	fault::windows	BEFORE	atomic	process	who had what nobody takes on Windows before that, set with it
 slean-os	older_c	slean_single_threaded	static	immutable	that a process may have several threads, for the C++ library in a program (spec 035 FR51): never written
 slean-os	fork::imp::Mark::new	NOTED	static	immutable	whether the C library was asked to count those (macOS), once for the process
 slean-os	fork::imp	FORKS	atomic	process	how many times the process was made anew by a `fork` (macOS): a number that says whether it has a memory of its own for what is made late (spec 017 FR83)

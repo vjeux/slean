@@ -24,29 +24,29 @@
 //!   ([`crate::ending::process_exit`]).
 
 use crate::session::{Ended, Session};
-use core::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicUsize, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, AtomicUsize, Ordering};
 use slean_base::desks::{self, Kind};
 use slean_base::sync::{Mutex, OnceLock};
 use std::cell::Cell;
 use std::sync::Arc;
 use std::time::Duration;
 
-/// How a session was stopped: as a process that exits with a status, or one a signal kills.
+/// How a session was stopped: as a process that exits with a status, or one a signal kills. (On Windows it's one that ends with this number, an exception's.)
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Stop {
     Exit(u8),
-    Signal(u8),
+    Signal(i32),
 }
 
-/// As `abort` ends a process: killed by `SIGABRT`.
-pub(crate) const ABORTED: Stop = Stop::Signal(6);
+/// As `abort` ends a process.
+pub const ABORTED: Stop = Stop::Signal(slean_os::fault::ABORT);
 
 impl Stop {
     /// The exit code a shell shows for it.
     pub fn code(self) -> i32 {
         match self {
             Stop::Exit(code) => i32::from(code),
-            Stop::Signal(signal) => slean_base::exit_code::of_signal(i32::from(signal)),
+            Stop::Signal(signal) => slean_base::exit_code::of_signal(signal),
         }
     }
 
@@ -62,8 +62,8 @@ impl Stop {
 /// How a session ends, as the thread that waits for it sees it.
 pub(crate) struct State {
     /// 0 while the session runs; [`OVER`] once its run was over, [`LEFT`] once it left; or how it was
-    /// stopped before that: 1 + the status, or 257 + the signal. Written once.
-    how: AtomicU32,
+    /// stopped before that: 1 + the status, or 257 + the signal ([`as_a_number`]). Written once.
+    how: AtomicU64,
     /// Whether a thread of the session has said why it ends, or is saying it.
     said: AtomicBool,
     /// Whether a thread of the session stays where it is for good, with what it holds.
@@ -75,9 +75,17 @@ pub(crate) struct State {
 }
 
 /// [`State::how`]: the run ended by itself, or by its exit.
-const OVER: u32 = u32::MAX;
+const OVER: u64 = u64::MAX;
 /// [`State::how`]: the run starts over in another process ([`crate::session::leave`]).
-const LEFT: u32 = u32::MAX - 1;
+const LEFT: u64 = u64::MAX - 1;
+
+/// What [`State::how`] is for a session stopped so.
+fn as_a_number(how: Stop) -> u64 {
+    match how {
+        Stop::Exit(code) => 1 + u64::from(code),
+        Stop::Signal(signal) => 257 + u64::from(signal.cast_unsigned()),
+    }
+}
 /// [`State::main`]: the thread ended.
 const DONE: u8 = 1;
 /// [`State::main`]: the thread is one that stays where it is.
@@ -86,7 +94,7 @@ const LOST: u8 = 2;
 impl State {
     pub(crate) const fn new() -> State {
         State {
-            how: AtomicU32::new(0),
+            how: AtomicU64::new(0),
             said: AtomicBool::new(false),
             stuck: AtomicBool::new(false),
             main: AtomicU8::new(0),
@@ -100,13 +108,13 @@ impl State {
             0 | OVER | LEFT => None,
             // fits: written from a `u8`
             n @ 1..=256 => Some(Stop::Exit((n - 1) as u8)),
-            // fits: written from a `u8`
-            n => Some(Stop::Signal((n - 257) as u8)),
+            // fits: written from an `i32`
+            n => Some(Stop::Signal(((n - 257) as u32).cast_signed())),
         }
     }
 
     /// Writes how the session ended, unless it had ended: how it did.
-    fn end(&self, how: u32) -> u32 {
+    fn end(&self, how: u64) -> u64 {
         let set = self
             .how
             .compare_exchange(0, how, Ordering::AcqRel, Ordering::Acquire);
@@ -128,8 +136,8 @@ impl State {
 
     /// The process that stands for the session's ended of `signal`: so does the session, unless it had
     /// ended.
-    pub(crate) fn killed(&self, signal: u8) {
-        self.end(257 + u32::from(signal));
+    pub(crate) fn killed(&self, signal: i32) {
+        self.end(as_a_number(Stop::Signal(signal)));
         if let Some(runner) = self.runner.get() {
             runner.unpark();
         }
@@ -217,7 +225,7 @@ pub(crate) fn stop(how: Stop, message: &[u8]) {
     };
     if !ends_alone(&s) {
         // (it returns where no build goes on)
-        crate::runs::fatal(6, true);
+        crate::runs::fatal(slean_os::fault::ABORT, true);
         return;
     }
     let state = s.stop();
@@ -247,10 +255,7 @@ pub(crate) fn stop(how: Stop, message: &[u8]) {
     while !is_first && !state.gone() && begun.elapsed() < Duration::from_secs(2) {
         std::thread::sleep(Duration::from_millis(1));
     }
-    state.end(match how {
-        Stop::Exit(code) => 1 + u32::from(code),
-        Stop::Signal(signal) => 257 + u32::from(signal),
-    });
+    state.end(as_a_number(how));
     if MAIN.try_with(Cell::get).unwrap_or(false) {
         state.main.store(LOST, Ordering::Release);
     }
@@ -262,23 +267,7 @@ pub(crate) fn stop(how: Stop, message: &[u8]) {
 
 /// Leaves the calling thread where it is, for good.
 pub(crate) fn stay() -> ! {
-    // SAFETY: the calling thread's own signal mask, from a set filled here: no handler runs on this
-    // thread any more.
-    #[cfg(unix)]
-    unsafe {
-        let mut all: libc::sigset_t = core::mem::zeroed();
-        libc::sigfillset(&mut all);
-        libc::pthread_sigmask(libc::SIG_SETMASK, &all, core::ptr::null_mut());
-    }
-    loop {
-        // SAFETY: waits for a signal, and none comes.
-        #[cfg(unix)]
-        unsafe {
-            libc::pause()
-        };
-        #[cfg(not(unix))]
-        std::thread::park();
-    }
+    slean_os::sleeps_for_good()
 }
 
 /// spec 044 FR10, spec 010 FR116: runs `f` with `s` bound as a piece of work that one of slean's threads does from the bottom of its stack, ends the session there
@@ -396,10 +385,10 @@ pub(crate) fn no_thread(e: &std::io::Error) -> ! {
 fn end_process(why: &str) -> ! {
     fatal();
     let why = format!("{why}\n");
-    // SAFETY: writes the bytes of a live string. (Not through a stream: a stopped thread may hold its lock.)
-    unsafe { libc::write(2, why.as_ptr().cast(), why.len() as _) };
-    // SIGABRT, as `abort` raises it
-    crate::runs::fatal(6, false);
+    // (not through a stream: a stopped thread may hold its lock)
+    slean_os::says(why.as_bytes());
+    // (as `abort` raises it)
+    crate::runs::fatal(slean_os::fault::ABORT, false);
     std::process::abort()
 }
 
