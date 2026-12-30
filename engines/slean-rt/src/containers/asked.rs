@@ -354,8 +354,8 @@ pub fn as_well(of: &SoFar) {
     }
 }
 
-/// What the run has asked so far; it begins anew.
-pub fn take() -> Record {
+/// What the run has asked so far; it begins anew. (For who has the run: [`Run::takes`].)
+fn take() -> Record {
     TAKEN.fetch_add(1, SeqCst);
     PROGRAMS.with(|c| c.store(false, SeqCst));
     if NOBODYS.load(SeqCst) {
@@ -370,16 +370,53 @@ pub fn take() -> Record {
 
 // ----- What a program reaches outside -----
 
-/// Whether a program may run now for this run ([`programs`]).
+/// Whether a program may run now for this run ([`Run`]).
 static PROGRAMS: SessionLocal<AtomicBool> = SessionLocal::new();
 
-/// The run begins with what stands in its file: its imports, whose initializers are programs, and its commands. Until its
+/// The run of a file: it begins with what stands there, its imports, whose initializers are programs, and its commands. Until its
 /// record is taken, what it reaches outside Lean is a program's doing, unless slean's own code says otherwise
 /// (`observe::own`). That goes on behind the last command: a table's function says what the module's file has of it, and a
 /// thunk in the file gets its value as that is written.
-pub fn programs() {
-    if on() {
-        PROGRAMS.with(|c| c.store(true, SeqCst));
+///
+/// A file's own code can elaborate another file (`Lean.Elab.runFrontend`): that one's run is within this one's, and all that it asks this one asks. So nobody
+/// but who has a run can take a record, and one within another has none. (Until Dec 30, 2026 such a run with an output of its own took the outer one's:
+/// that module stayed as it was above an edit of what it had asked for until then, and `lake build` ended well with a proof of `False`.)
+#[must_use = "the run is over as this is dropped"]
+pub struct Run {
+    is_within: bool,
+}
+
+impl Run {
+    /// It begins. If that's within another one, nothing can be said of that one any more.
+    pub fn begins() -> Run {
+        let is_within = PROGRAMS.with(|c| c.swap(true, SeqCst));
+        if is_within {
+            everything("another file, which its code elaborates");
+        }
+        Run { is_within }
+    }
+
+    /// What it has asked, once its files are there. Of one within another its record says that nothing can be said: whatever it asked is that one's.
+    pub fn takes(self) -> Record {
+        let is_within = self.is_within;
+        // (it's over with this: another one may begin from here on)
+        std::mem::forget(self);
+        if !is_within {
+            return take();
+        }
+        let mut its = Record::default();
+        its.whole
+            .insert("another file's code, which elaborated it".into());
+        its
+    }
+}
+
+impl Drop for Run {
+    /// (One that ends without its files has no record, and leaves nothing of it to the next one.)
+    fn drop(&mut self) {
+        if !self.is_within {
+            take();
+        }
     }
 }
 
@@ -631,7 +668,7 @@ mod tests {
         let clock = || outside(None);
         assert_eq!(after(Box::new(clock)), nothing());
         let its = || {
-            programs();
+            std::mem::forget(Run::begins());
             outside(None);
         };
         assert_eq!(after(Box::new(its)).1, ["something outside Lean"]);
@@ -651,10 +688,49 @@ mod tests {
         };
         assert!(!after(Box::new(races)));
         let its = || {
-            programs();
+            std::mem::forget(Run::begins());
             races();
         };
         assert!(after(Box::new(its)));
-        assert!(!after(Box::new(programs)));
+        assert!(!after(Box::new(|| std::mem::forget(Run::begins()))));
+    }
+
+    /// spec 043 FR34: a run within another one takes nothing of its record, whether it has files or not, and the outer one's says that nothing can be said of it. One that ends
+    /// without its files leaves nothing to the next one, which is within none.
+    #[test]
+    fn a_run_within_another_takes_no_record() {
+        begin();
+        let session = Session::new();
+        let asks = |n: &str| super::name(&name(n));
+        let of = |n: &str| name_hash(name(n).as_obj());
+        let its = session.run(|| {
+            let run = Run::begins();
+            asks("before");
+            let within = Run::begins();
+            asks("within");
+            assert_eq!(
+                Vec::from_iter(within.takes().whole),
+                ["another file's code, which elaborated it"]
+            );
+            drop(Run::begins());
+            asks("behind");
+            run.takes()
+        });
+        let its = its.unwrap();
+        assert_eq!(its.names, ["before", "within", "behind"].map(of).into());
+        assert_eq!(
+            Vec::from_iter(its.whole),
+            ["another file, which its code elaborates"]
+        );
+        let next = session.run(|| {
+            let fails = Run::begins();
+            asks("fails");
+            drop(fails);
+            let run = Run::begins();
+            asks("next");
+            run.takes()
+        });
+        let next = next.unwrap();
+        assert_eq!((next.names, next.whole.len()), (["next"].map(of).into(), 0));
     }
 }

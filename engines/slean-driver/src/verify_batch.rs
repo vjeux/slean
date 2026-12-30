@@ -800,6 +800,7 @@ fn import_header(
         Obj::boxed(0),
         LOption::some(split.header.clone()),
         LOption::none(),
+        slean_lean::env::fs_view::Whose::Sleans,
     )
     .map_err(|e| {
         slean_init::system::init::system::io_error::to_string(e)

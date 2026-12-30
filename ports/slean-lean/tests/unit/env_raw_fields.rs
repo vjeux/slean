@@ -324,9 +324,10 @@ fn what_a_run_reads_of_the_imports_is_known_by_its_value() {
     let whole = |(number, value): (u32, &Obj)| {
         let run = lean_obj::session::Session::new();
         let its = run.run(|| {
+            let run = asked::Run::begins();
             asked::count_taken(COUNT);
             before_read(number, None, value);
-            asked::take()
+            run.takes()
         });
         its.unwrap().whole
     };

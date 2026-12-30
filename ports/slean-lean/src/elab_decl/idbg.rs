@@ -957,6 +957,7 @@ pub fn idbg_load_env(
             // `OLeanLevel.private`
             lean_types::lean::environment::OLeanLevel::from_repr(2),
             lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Obj>::empty().into_obj(),
+            crate::env::fs_view::Whose::Programs,
         )
     };
     match load(imports.clone()) {

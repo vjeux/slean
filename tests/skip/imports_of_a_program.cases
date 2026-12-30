@@ -1,0 +1,97 @@
+What a program's own import sees and the module's own doesn't (spec 043 FR34, soundness-redteam, Dec 30, 2026).
+
+--! case control: importModules sees a body that isn't exposed
+--! runs
+--! file A.lean
+module
+public noncomputable def a : Nat := 5
+public def pub : Nat := 1
+--! file B.lean
+module
+meta import Lean
+import A
+open Lean Elab
+meta def go : IO Unit := do
+  unsafe enableInitializersExecution
+  let env ← importModules #[{ module := `A }] {}
+  IO.println (repr ((env.find? `a).bind fun c => c.value?.map toString))
+run_cmd go
+--! then
+--! file A.lean
+module
+public noncomputable def a : Nat := 6
+public def pub : Nat := 1
+public def more : Nat := 1
+
+--! case processHeader sees a body that isn't exposed
+--! runs
+--! file A.lean
+module
+public noncomputable def a : Nat := 5
+public def pub : Nat := 1
+--! file B.lean
+module
+meta import Lean
+import A
+open Lean Elab
+meta def go : IO Unit := do
+  unsafe enableInitializersExecution
+  let ctx := Parser.mkInputContext "import A" "<x>"
+  let (h, _, ms) ← Parser.parseHeader ctx
+  let (env, _) ← processHeader h {} ms ctx
+  IO.println (repr ((env.find? `a).bind fun c => c.value?.map toString))
+run_cmd go
+--! then
+--! file A.lean
+module
+public noncomputable def a : Nat := 6
+public def pub : Nat := 1
+public def more : Nat := 1
+
+--! case the language's process sees a body that isn't exposed
+--! runs
+--! file A.lean
+module
+public noncomputable def a : Nat := 5
+public def pub : Nat := 1
+--! file B.lean
+module
+meta import Lean
+import A
+open Lean Elab
+meta def go : IO Unit := do
+  unsafe enableInitializersExecution
+  let ctx : Language.ProcessingContext := { Parser.mkInputContext "import A\n#print a" "<x>" with }
+  let snap ← Language.Lean.process (fun stx => pure <| .ok { mainModuleName := `X, isModule := false, imports := stx.imports, opts := {} }) none ctx
+  let some s := (Language.Lean.waitForFinalCmdState? snap) | IO.println "none"
+  IO.println (repr ((s.env.find? `a).bind fun c => c.value?.map toString))
+run_cmd go
+--! then
+--! file A.lean
+module
+public noncomputable def a : Nat := 6
+public def pub : Nat := 1
+public def more : Nat := 1
+
+--! case the frontend sees a body that isn't exposed
+--! runs
+--! file A.lean
+module
+public noncomputable def a : Nat := 5
+public def pub : Nat := 1
+--! file B.lean
+module
+meta import Lean
+import A
+open Lean Elab
+meta def go : IO Unit := do
+  unsafe enableInitializersExecution
+  let some env ← Elab.runFrontend "import A" {} "<x>" `X | IO.println "none"
+  IO.println (repr ((env.find? `a).bind fun c => c.value?.map toString))
+run_cmd go
+--! then
+--! file A.lean
+module
+public noncomputable def a : Nat := 6
+public def pub : Nat := 1
+public def more : Nat := 1

@@ -6,6 +6,7 @@
 //! kept for its later ones, spec 011).
 
 use crate::env::digest_of::{Digest, DigestOf};
+use crate::env::fs_view::{Begun, Whose, files_for};
 use crate::env::module_data::import_again;
 use crate::env::session_base::{Kept, Notes};
 use crate::parser::safe::extension::msg_of_string as string_message;
@@ -43,10 +44,12 @@ pub fn import_modules_persistent(
         true,
         2,
         empty_tree::<Obj>(),
+        Whose::Sleans,
     )
 }
 
 /// [`import_modules_kept_core`], then a session's initializers (spec 044 FR5).
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn import_modules_kept(
     imports: LArray<Import>,
     opts: Options,
@@ -55,13 +58,23 @@ pub(crate) fn import_modules_kept(
     leak_env: bool,
     level: u8,
     arts: Obj,
+    whose: Whose,
 ) -> Result<LeanEnvironment, IoError> {
     // spec 044 FR22: what earlier imports saw of the files is checked again
-    crate::env::fs_view::begin_import();
+    let begun = crate::env::fs_view::begin_import(whose);
     let session_opts = lean_obj::session::current().map(|_| opts.clone());
     let tasks_before = lean_obj::session::acts().0;
     let asked = imports.clone();
-    let env = import_modules_kept_core(imports, opts, trust_level, plugins, leak_env, level, arts)?;
+    let env = import_modules_kept_core(
+        imports,
+        opts,
+        trust_level,
+        plugins,
+        leak_env,
+        level,
+        arts,
+        begun,
+    )?;
     check_is_of(&env, &asked)?;
     // spec 044 FR5: a session runs its import's initializers itself, once each (its own record of
     // the modules whose initializers ran, `interpretedModInits`, is a global cell)
@@ -83,6 +96,7 @@ pub(crate) fn import_modules_kept(
 /// already (FR32 Tier 1), else one of the import's first modules extended with the others (FR31),
 /// else a cold import. Only persistent environments (`leakEnv`, with initializer execution on)
 /// are kept. Every such import comes here, `importModules`' included.
+#[allow(clippy::too_many_arguments)]
 fn import_modules_kept_core(
     imports: LArray<Import>,
     opts: Options,
@@ -91,10 +105,11 @@ fn import_modules_kept_core(
     leak_env: bool,
     level: u8,
     arts: Obj,
+    begun: Begun,
 ) -> Result<LeanEnvironment, IoError> {
     let kept = leak_env && crate::data::util::importing_flag::is_initializer_execution_enabled();
     if !kept {
-        return crate::env::module_data::import_modules_own(
+        return crate::env::module_data::import_modules(
             imports,
             opts,
             trust_level,
@@ -103,6 +118,7 @@ fn import_modules_kept_core(
             true,
             lean_types::lean::environment::OLeanLevel::from_repr(level),
             arts,
+            begun.whose(),
         );
     }
     let profiler = crate::data::util::profile::is_on(&opts);
@@ -125,7 +141,8 @@ fn import_modules_kept_core(
     // modules' initializers itself (FR5); else it imports cold
     let in_session = lean_obj::session::bound();
     // (held while the import is made, so that the sessions making it meanwhile wait for it)
-    let (kept, _making) = match in_session.then(|| crate::env::session_base::take(key, &arts)) {
+    let base = || crate::env::session_base::take(key, &arts, begun);
+    let (kept, _making) = match in_session.then(base) {
         Some(Ok(kept)) => (Some(kept), None),
         Some(Err(making)) => (None, Some(making)),
         None => (frozen_get(key, &arts), None),
@@ -169,7 +186,7 @@ fn import_modules_kept_core(
         importing(|| {
             // `importModulesCore (globalLevel := level) imports arts |>.run` from `{}`
             let level_ = lean_types::lean::environment::OLeanLevel::from_repr(level);
-            let walked = crate::env::module_data::walk_imports(&imports, level_, &arts)?;
+            let walked = crate::env::module_data::walk_imports(&imports, level_, &arts, begun)?;
             let s = walked.read();
             let t_read = t0.elapsed();
             let modules = {
@@ -705,7 +722,7 @@ pub fn check_module_name_portability(
 /// mainModule package? arts headerStx? origHeaderStx?`: the imported environment (an empty one,
 /// with an error, when importing fails) and the header's messages.
 #[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("Lean.Elab.processHeaderCore", io, boxed)]
+#[lean_obj::lean_export("Lean.Elab.processHeaderCore", io, boxed, given(whose = slean_lean::env::fs_view::Whose::Programs))]
 pub fn process_header_core(
     start_pos: &PosRaw,
     imports: LArray<Import>,
@@ -721,6 +738,7 @@ pub fn process_header_core(
     arts: Obj,
     header_stx: LOption<TSyntax>,
     orig_header_stx: LOption<TSyntax>,
+    whose: Whose,
 ) -> Result<Prod<LeanEnvironment, MessageLog>, IoError> {
     let start_pos = start_pos.clone();
     // `OLeanLevel`: `.exported`, `.server`, `.private`
@@ -742,6 +760,7 @@ pub fn process_header_core(
         leak_env,
         level,
         arts,
+        whose,
     );
     let (env, messages) = match imported {
         Ok(env) => (env, messages),
@@ -778,7 +797,7 @@ pub fn process_header_core(
 
 /// `processHeader header opts messages inputCtx trustLevel plugins leakEnv mainModule`
 #[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("Lean.Elab.processHeader", io, boxed)]
+#[lean_obj::lean_export("Lean.Elab.processHeader", io, boxed, given(whose = slean_lean::env::fs_view::Whose::Programs))]
 pub fn process_header(
     header: TSyntax,
     opts: Options,
@@ -788,6 +807,7 @@ pub fn process_header(
     plugins: LArray<Plugin>,
     leak_env: bool,
     main_module: Name,
+    whose: Whose,
 ) -> Result<Prod<LeanEnvironment, MessageLog>, IoError> {
     let start_pos = header_start_pos(&header);
     let imports = header_imports(header.clone(), true);
@@ -807,6 +827,7 @@ pub fn process_header(
         empty_tree(),
         LOption::some(header),
         LOption::none(),
+        whose,
     )
 }
 
@@ -853,6 +874,7 @@ pub fn parse_imports(
 /// FR44, [`crate::env::native_slean::deps_file`]).
 #[lean_obj::lean_export("Lean.Elab.printImports", io, boxed, types(ret = "()"))]
 pub fn print_imports(input: LString, file_name: LOption<LString>) -> Result<Obj, IoError> {
+    files_for(Whose::Programs);
     let deps = parse_imports(input, file_name)?;
     for dep in deps.fst().iter() {
         let fname = crate::data::util::path::find_olean_own(dep.module().clone())?;

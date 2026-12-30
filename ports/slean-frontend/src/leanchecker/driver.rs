@@ -208,6 +208,7 @@ pub fn replay_from_fresh(module: Name) -> Result<(), IoError> {
         false,
         lean_types::lean::environment::OLeanLevel::from_repr(OLEAN_PRIVATE),
         empty_name_map(),
+        slean_lean::env::fs_view::Whose::Sleans,
     )?;
     // `try act env finally env.freeRegions`.
     let r = (|| -> Result<(), IoError> {

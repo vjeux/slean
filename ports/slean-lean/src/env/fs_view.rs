@@ -89,8 +89,55 @@ pub fn begin_import_in(roots: Vec<PathBuf>) {
     });
 }
 
-/// [`begin_import_in`] the search path (`Lean.searchPathRef`).
-pub fn begin_import() {
+/// Who reads modules' files, or writes them. Nobody begins an import without saying it ([`begin_import`]), and nobody is given modules by one that hasn't begun ([`Begun`]).
+/// `cargo xtask import-doors` is red for a function that calls such a read its own, or the file's, and isn't in the table of proofs/ChangedNames.lean.
+///
+/// (Until Dec 30, 2026 each of Lean's functions that import said for itself that it reads files which nobody lists. `Lean.Elab.processHeader` and `Lean.Language.Lean.process`
+/// didn't, and so a module whose code looks into another one by these stayed as it was when that one had changed.)
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Whose {
+    /// A program's: Lean code asked for it, and it reads files that nobody lists, which of the search path's directories has a module and what each holds. A run's record says so
+    /// (spec 043 FR34), and so does the plan of a `lake build` (spec 031 FR106).
+    Programs,
+    /// The file's own: its header's import, and the code of Lean's own library that it's given to run. What the run is given for these is compared by itself.
+    TheFiles,
+    /// slean's own, for no file's run: what a configuration of Lake's imports, a batch of files, the REPL, the language server. (Lake's library is there for
+    /// every program: in a file's run it's one of that file's own that has called for it, and its record says so.)
+    Sleans,
+}
+
+/// An import has begun, and somebody has said whose it is.
+#[derive(Clone, Copy)]
+pub struct Begun(Whose);
+
+impl Begun {
+    pub(crate) fn whose(self) -> Whose {
+        self.0
+    }
+}
+
+/// Modules' files are read or written for `whose`: says so to those who hold what a run or a command has done outside, but for what's compared by itself.
+pub fn files_for(whose: Whose) {
+    match whose {
+        Whose::Programs => slean_rt::observe::did_something_outside(),
+        Whose::Sleans => {
+            slean_rt::observe::own(slean_rt::observe::did_something_outside);
+            slean_rt::containers::asked::outside(None);
+        }
+        Whose::TheFiles => {}
+    }
+}
+
+/// An import of the search path's (`Lean.searchPathRef`) begins on the calling thread: `whose` it is.
+pub fn begin_import(whose: Whose) -> Begun {
+    files_for(whose);
+    let begun = Begun(whose);
+    begins_once_more(begun);
+    begun
+}
+
+/// The import that has begun begins once more, having read nothing: what's asked from here on counts.
+pub(crate) fn begins_once_more(_: Begun) {
     let roots = crate::data::util::path::search_path_dirs();
     begin_import_in(roots.into_iter().map(PathBuf::from).collect());
 }
@@ -106,8 +153,9 @@ slean_base::noted! {
 }
 
 /// `ask` answered from the files as they are now, whatever an import saw of them: a program's
-/// question.
+/// question, and so something outside Lean that it was told.
 pub fn now<R>(ask: impl FnOnce() -> R) -> R {
+    files_for(Whose::Programs);
     struct Restore(bool);
     impl Drop for Restore {
         fn drop(&mut self) {
