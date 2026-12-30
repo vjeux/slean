@@ -737,24 +737,12 @@ impl Deferred {
         matches!(self.what, What::Code(_, m) if slean_pack::index::is_in_order(&self.pack, m) == Some(true))
     }
 
-    /// The value row of the entry named `name`: `Some(None)`, there's none; `None`, these aren't a module's entries of an extension. Functions are found by the
-    /// index of the pack's, where that finds the one that Lean's binary search does: in a module that has them in the order of their names' hashes.
+    /// The value row of the entry named `name`: `Some(None)`, there's none; `None`, these aren't a module's entries of an extension.
     fn row_of(&self, name: &Name) -> Result<Option<Option<u32>>, Error> {
-        if let What::Code(row, module) = self.what
-            && self.is_in_order()
-        {
-            let hash = slean_rt::containers::name::hash_of(name.as_obj());
-            let names = TermTables::of(&self.pack)?;
-            let is = |id| Ok(cmp_name(&names, id, name)?.is_eq());
-            let found = slean_pack::index::function_among(&self.pack, (module, row), hash, is)?;
-            if found.is_some() {
-                return Ok(found);
-            }
-        }
         if self.what.entries().is_none() {
             return Ok(None);
         }
-        let row = |at| NamedEntries::of(self)?.row(at);
+        let row = |at| self.named()?.row(at);
         self.place_of(name)?.map(row).transpose().map(Some)
     }
 
@@ -916,69 +904,6 @@ pub fn deferred_source(entries: &LArray<Obj>) -> Option<(Arc<Path>, Key)> {
     Some((d.path.clone(), d.pack.key()))
 }
 
-/// Deferred entries by their names, which no name is built to read. An entry is one itself (a tag's), or its first field is one (an IR declaration's, a signature's, a pair's), or the first field of
-/// the structure that its first field is: an LCNF `Decl` extends its `Signature`, which holds the name.
-struct NamedEntries<'a> {
-    names: TermTables<'a>,
-    values: Values<'a>,
-    entries: ValueView<'a>,
-}
-
-impl<'a> NamedEntries<'a> {
-    fn of(d: &'a Deferred) -> Result<Self, Error> {
-        let row = d.what.entries().ok_or_else(|| bad("no entries".into()))?;
-        let (names, values) = (TermTables::of(&d.pack)?, d.pack.values()?);
-        let entries = values.get(row)?;
-        Ok(NamedEntries {
-            names,
-            values,
-            entries,
-        })
-    }
-
-    /// The value row of the entry at place `at`.
-    fn row(&self, at: usize) -> Result<u32, Error> {
-        match self.entries.field(at)? {
-            Ref::Value(d) => Ok(d),
-            _ => Err(bad("a named entry that is not a value".to_string())),
-        }
-    }
-
-    /// The name that the entry at place `at` goes by: an id, or none for the anonymous one.
-    fn name(&self, at: usize) -> Result<Option<u32>, Error> {
-        let mut its = self.entries.field(at)?;
-        for _ in 0..2 {
-            if let Ref::Value(row) = its {
-                its = self.values.get(row)?.field(0)?;
-            }
-        }
-        match its {
-            Ref::Name(id) => Ok(Some(id)),
-            Ref::Scalar(0) => Ok(None),
-            _ => Err(bad("an entry without a name".to_string())),
-        }
-    }
-
-    /// The hash of that name.
-    fn hash(&self, at: usize) -> Result<u64, Error> {
-        match self.name(at)? {
-            Some(id) => self.names.name_hash(id),
-            None => Ok(slean_base::names::ANONYMOUS_HASH),
-        }
-    }
-
-    /// How that name compares with `name`, whose hash it has, by `Name.quickCmp`.
-    fn parts(&self, at: usize, name: &Name) -> Result<std::cmp::Ordering, Error> {
-        match self.name(at)? {
-            Some(id) => cmp_name(&self.names, id, name),
-            None => Ok(slean_rt::containers::name::quick_cmp(
-                &c::name_anonymous(),
-                name,
-            )),
-        }
-    }
-}
-
 /// spec 015 FR92: how many of a module's `entries` as imported have the name `name`. Deferred ones are read in their pack, and none is built. Those that are there are sorted by `Name.quickCmp`, so those of
 /// one name stand side by side, and the first is found by halves: the compiler asks for each name that it makes, and a module can have hundreds of functions.
 pub fn count_named(entries: LArray<Obj>, name: &Name) -> usize {
@@ -987,12 +912,10 @@ pub fn count_named(entries: LArray<Obj>, name: &Name) -> usize {
         if d.is_in_order() {
             return Ok(d.row_of(name)?.flatten().iter().len());
         }
-        let (its, hash) = (NamedEntries::of(d)?, hash_of(name.as_obj()));
-        let same = (0..d.len)
-            .zip(d.places()?)
-            .filter(|(_, its)| its.hash == hash);
-        let is: Result<Vec<_>, _> = same.map(|(at, _)| its.parts(at, name)).collect();
-        Ok(is?.into_iter().filter(|is| is.is_eq()).count())
+        let hash = hash_of(name.as_obj());
+        let is = |at| Ok(d.hash(at)? == hash && d.parts(at, name)?.is_eq());
+        let all: Result<Vec<bool>, Error> = (0..d.len).map(is).collect();
+        Ok(all?.into_iter().filter(|is| *is).count())
     };
     if let Some(Ok(n)) = unbuilt(&entries).map(deferred) {
         return n;
@@ -1010,7 +933,11 @@ pub fn names_one_twice(entries: LArray<Obj>) -> bool {
     use slean_rt::containers::Key as _;
     let deferred = |d: &Deferred| match d.is_in_order() {
         true => Ok(false),
-        false => (d.places()).map(|its| its.windows(2).any(|two| two[0].hash == two[1].hash)),
+        false => {
+            let hashes = (0..d.len).map(|at| d.hash(at));
+            let hashes = hashes.collect::<Result<Vec<_>, _>>();
+            hashes.map(|its| its.windows(2).any(|two| two[0] == two[1]))
+        }
     };
     if let Some(Ok(is)) = unbuilt(&entries).map(deferred) {
         return is;
@@ -1138,7 +1065,7 @@ pub fn numbers_in_files(
 /// spec 017 FR59: the first of a module's `entries` as imported, its only one where an extension keeps a value for each module. Most often that's a number to Lean's code, such as `none` for a module that isn't
 /// deprecated: the file says it, and nothing is built.
 pub fn first_entry(entries: LArray<Obj>) -> Option<Obj> {
-    let in_file = |d: &Deferred| NamedEntries::of(d)?.entries.field(0);
+    let in_file = |d: &Deferred| d.named()?.entry(0);
     match unbuilt(&entries).map(in_file) {
         Some(Ok(Ref::Scalar(v))) => Some(Obj::boxed(v as usize)),
         _ => built(entries).get(0).cloned(),
@@ -1255,7 +1182,7 @@ impl SharedMemo {
 
 /// spec 017 FR54, FR58: process-wide weak registry of live [`SharedMemo`] tables by package
 /// pack. Concurrent imports across sessions share ONE memo table (with 8-byte
-/// [`PersistentCell`] slots and 512-slot / 4 KiB chunks) instead of each thread allocating its own
+/// [`PersistentCell`] slots, in chunks of 64 to 512) instead of each thread allocating its own
 /// multi-GiB `Lazy` memo; once the last concurrent import calls [`release_open`], the last
 /// `Arc<SharedMemo>` drops and all chunk tables are freed immediately.
 fn shared_memos() -> &'static crate::sync::Mutex<HashMap<Key, std::sync::Weak<SharedMemo>>> {

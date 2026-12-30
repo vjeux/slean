@@ -15,11 +15,14 @@ What has to hold: **whoever asks is told what the search says** (`constant_right
 |---|---|---|
 | `Word.of`, `Word.get` | `engines/slean-base/src/found.rs` `Found::get` | `6e196852` |
 | `Word.put` | `engines/slean-base/src/found.rs` `Found::put` | `3e576a30` |
-| `two`, `two_says` | `ports/slean-lean/src/env/pack_read/by_name.rs` `one_word` | `7d427a2c` |
-| the same | `ports/slean-lean/src/env/pack_read/by_name.rs` `two_numbers` | `37bfd507` |
-| `Guess`, of constants | `ports/slean-lean/src/env/pack_read/by_name.rs` `ByName::constant` | `3be6f0f6` |
+| `Guess.part`: some of a hash's bits | `engines/slean-base/src/found.rs` `Found::part` | `f363445c` |
+| `two`, `two_says`: what a word says | `engines/slean-base/src/found.rs` `Found::two` | `f2275360` |
+| `two`: the word that's noted; `Guess.ask`: whoever goes by it asks first whether it's right, and else searches | `engines/slean-base/src/found.rs` `Found::or_find` | `bfbc30f5` |
+| `Guess`, of constants: where the constant is | `ports/slean-lean/src/env/pack_read/by_name.rs` `ByName::row` | `d078a21c` |
+| `Guess.is` of a constant: its object's name, if somebody has made that, or the file's | `ports/slean-lean/src/env/pack_read/by_name.rs` `ByName::is_constant` | `c8553681` |
+| `Guess`, by the object that somebody was given; else what's at the place that `ByName::row` says | `ports/slean-lean/src/env/pack_read/by_name.rs` `ByName::constant` | `0424ea42` |
 | `Stays` | `ports/slean-lean/src/env/pack_read/by_name.rs` `ByName::module` | `b81700f4` |
-| `Guess`, of modules | `ports/slean-lean/src/env/pack_read/by_name.rs` `ByName::module_by_name` | `189d5b3c` |
+| `Guess`, of modules | `ports/slean-lean/src/env/pack_read/by_name.rs` `ByName::module_by_name` | `86295d4b` |
 | `Guess.is` of a module | `ports/slean-lean/src/env/pack_read/by_name.rs` `ByName::is_named` | `c7ecacaf` |
 
 What's taken for granted: an import's files say the same for as long as the import is there, so a search for a name says the same each time. The word of a place is one that somebody has put there, or 0
@@ -74,10 +77,10 @@ theorem says {n : Nat} {all : List (Nat × Nat)} {key what : Nat} (h : (after n 
       · cases h
     · exact .tail _ (ih h)
 
-/-- `one_word`: two numbers of 32 bits, the first one and one more in front. -/
+/-- The word for two numbers of 32 bits, the first one and one more in front. -/
 def two (at_ row : Nat) : Nat := (at_ + 1) * 2 ^ 32 + row
 
-/-- `two_numbers` says them again, and none of these is 0. -/
+/-- `Found::two` says them again, and none of these is 0. -/
 theorem two_says {at_ row : Nat} (h : row < 2 ^ 32) : two at_ row / 2 ^ 32 - 1 = at_ ∧ two at_ row % 2 ^ 32 = row ∧ two at_ row ≠ 0 := by
   unfold two; omega
 
@@ -103,7 +106,7 @@ structure Guess (i : Import Name At) where
   back : Nat → At
   same : ∀ a, back (spot a) = a
 
-/-- `ByName::constant`, and `ByName::module_by_name`: what the word `w` of the name's place says, if that has the name, else what a search finds. -/
+/-- `Found::or_find`, and `ByName::constant`: what the word `w` of the name's place says, if that has the name, else what a search finds. -/
 def Guess.ask {i : Import Name At} [DecidableEq Name] (g : Guess i) {n : Nat} (w : Word n) (name : Name) : Option At :=
   match w.get (g.part name) with
   | some what => if i.named (g.back what) = name then some (g.back what) else i.search name

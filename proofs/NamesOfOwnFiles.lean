@@ -31,12 +31,12 @@ What has to hold, for any number of threads that enter files and look for names,
 | `Part.several` | `engines/slean-pack/src/own_names.rs` `Modules::several` | `89639fab` |
 | `Import.entered` | `engines/slean-pack/src/own_names.rs` `entered` | `38475e65` |
 | the same: the halves of all names of a file | `engines/slean-pack/src/form/read.rs` `Form::halves` | `2a7ba42e` |
-| `Import`: each own file with its module, each module once | `engines/slean-pack/src/together.rs` `Together::of` | `554d4c76` |
+| `Import`: each own file with its module, each module once; the packages' files in some order, whichever that is | `engines/slean-pack/src/together.rs` `Together::of` | `c38e9756` |
 | `Import.ownWith` | `engines/slean-pack/src/together.rs` `Together::own_with` | `31fd0b34` |
 | `Import.asks` | `engines/slean-pack/src/together.rs` `Together::may_have` | `1c346211` |
 | `asks_all`: one name | `engines/slean-pack/src/together.rs` `Together::any` | `5111b285` |
 | `asks_all`: all with some hashes | `engines/slean-pack/src/together.rs` `Together::with` | `3885cdd4` |
-| `Import.two` | `engines/slean-pack/src/together.rs` `Together::of_two` | `399424b4` |
+| `Import.two` | `engines/slean-pack/src/together.rs` `Together::of_two` | `6017aa6a` |
 | `Import.beside` | `engines/slean-pack/src/together.rs` `Together::beside` | `64fe47d0` |
 | `shared_same`: which way it's found | `engines/slean-pack/src/together.rs` `Together::shared_with` | `82b48422` |
 | `Import.inBoth` | `engines/slean-pack/src/together.rs` `in_both` | `6675ef47` |

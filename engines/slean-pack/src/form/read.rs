@@ -66,10 +66,17 @@ impl Own {
     fn hold(&self, from: u64, length: usize) -> std::io::Result<()> {
         let mut file = self.file.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(open) = &*file {
-            // (in the process's own memory: the import that comes to the file first isn't the last)
-            let mut bytes = slean_base::mem::for_the_process(|| vec![0; length].into_boxed_slice());
-            open.read_whole_at(&mut bytes, from)?;
-            let _ = self.held.set((from, bytes));
+            // (By way of memory that was written before. Where the system has to find the pages while it copies the file, the threads of a process hold each other up: 9,117 files of Mathlib's took one
+            // thread 250 ms, eight of them 140, and 176 of them 320; so it's 270, 50 and 60. Btrfs, Dec 30, 2026. It's in the process's own memory, since the import that comes to a file first isn't
+            // the last.)
+            let mut bytes = slean_base::mem::for_the_process(|| Vec::with_capacity(length));
+            let mut some = [0; 1 << 14];
+            while bytes.len() < length {
+                let some = &mut some[..(length - bytes.len()).min(1 << 14)];
+                open.read_whole_at(some, from + bytes.len() as u64)?;
+                bytes.extend_from_slice(some);
+            }
+            let _ = self.held.set((from, bytes.into()));
             *file = None;
         }
         Ok(())

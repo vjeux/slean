@@ -15,7 +15,6 @@ use slean_os::late::{self, Answer};
 use slean_pack::format::Profile;
 use slean_pack::raw::{Error, Pack};
 use slean_pack::terms::TermTables;
-use slean_term::ExprView;
 use std::ops::Range;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed, Ordering::Release, Ordering::SeqCst};
 
@@ -166,10 +165,8 @@ impl Region {
         let region = region_of(addr)?;
         let terms = &region.rows.plan.terms;
         // (whoever reads a damaged one is told so)
-        match terms.expr(region.expr_at(addr)?).ok()? {
-            ExprView::Const(name, _) => Some(Some((terms, name.0))),
-            _ => Some(None),
-        }
+        let name = terms.constant(region.expr_at(addr)?).ok()?;
+        Some(name.map(|name| (terms, name)))
     }
 
     /// Which expression the object at `addr` is.

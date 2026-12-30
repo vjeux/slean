@@ -42,6 +42,49 @@ impl<const WHAT: u32> Found<WHAT> {
     }
 }
 
+/// How many bits two numbers have in a word.
+const TWO: u32 = 50;
+
+/// Two numbers of 32 bits for each thing that was found, by its hash alone: a guess. (Where the first one is 2^18 - 1 or more there's no room for it, and it isn't noted.)
+impl Found<TWO> {
+    /// As much of a hash as there's room for beside the two: other bits than those that say its place.
+    #[inline]
+    fn part(hash: u64) -> u64 {
+        hash >> 32 & ((1 << (64 - TWO)) - 1)
+    }
+
+    /// The two numbers of the last one that was found whose hash is like `hash`.
+    #[inline]
+    pub fn two(&self, hash: u64) -> Option<(u32, u32)> {
+        let word = self.get(hash, Self::part(hash))?;
+        Some(((word >> 32) as u32 - 1, word as u32))
+    }
+
+    /// The two numbers of what's asked for, whose hash is `hash`: those that are noted, if `is` says that they're its, or else those that `find` finds, which are noted then.
+    #[inline]
+    pub fn or_find<E>(
+        &self,
+        hash: u64,
+        is: impl FnOnce(u32, u32) -> Result<bool, E>,
+        find: impl FnOnce() -> Result<Option<(u32, u32)>, E>,
+    ) -> Result<Option<(u32, u32)>, E> {
+        if let Some((one, other)) = self.two(hash)
+            && is(one, other)?
+        {
+            return Ok(Some((one, other)));
+        }
+        let found = find()?;
+        // (what there's no room for isn't noted)
+        if let Some((one, other)) = found
+            && one < (1 << (TWO - 32)) - 1
+        {
+            let word = (u64::from(one) + 1) << 32 | u64::from(other);
+            self.put(hash, Self::part(hash), word);
+        }
+        Ok(found)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -83,5 +126,44 @@ mod tests {
             "one place for both hashes"
         );
         assert_eq!((found.get(8, most.0), found.get(7, 0)), (None, None));
+    }
+
+    /// spec 012 FR45: what was found by a hash alone is a guess: it's given only to whoever says that it's theirs. Everybody else is given what a search finds, and that's noted: but for nothing,
+    /// for an error, and for numbers that there's no room for.
+    #[test]
+    fn a_guess_is_given_to_whoever_says_that_its_theirs() {
+        let found = Found::<TWO>::new(4);
+        let searches = std::cell::Cell::new(0);
+        // (these two have one place and one part of a hash)
+        let (one, other) = (0x1234_5678_9abc_def0, 0xffff_5678_0000_0000);
+        assert_eq!(Found::<TWO>::part(one), Found::<TWO>::part(other));
+        let ask = |hash: u64, its: Option<(u32, u32)>| {
+            let is = |a, b| Ok::<_, ()>(Some((a, b)) == its);
+            let find = || {
+                searches.set(searches.get() + 1);
+                Ok(its)
+            };
+            assert_eq!(found.or_find(hash, is, find), Ok(its));
+            searches.get()
+        };
+        assert_eq!((found.two(one), ask(one, Some((0, 0)))), (None, 1));
+        assert_eq!((found.two(one), ask(one, Some((0, 0)))), (Some((0, 0)), 1));
+        let most = Some(((1 << 18) - 2, u32::MAX));
+        assert_eq!((ask(other, most), ask(other, most)), (2, 2));
+        assert_eq!((found.two(one), ask(one, Some((0, 0)))), (most, 3));
+        // (nothing is noted for what a search doesn't find)
+        assert_eq!((ask(other, None), ask(other, None)), (4, 5));
+        assert_eq!(found.two(one), Some((0, 0)));
+        for many in [((1 << 18) - 1, 0), (u32::MAX, u32::MAX)] {
+            let first = ask(5, Some(many));
+            assert_eq!(ask(5, Some(many)), first + 1);
+            assert_eq!(found.two(5), None);
+        }
+        let no = |_, _| Err("the file can't be read");
+        let its = found.or_find(one, no, || Ok(None));
+        assert_eq!(its, Err("the file can't be read"));
+        let is = |_, _| Ok(false);
+        assert_eq!(found.or_find(one, is, || Err("nor that")), Err("nor that"));
+        assert_eq!(found.two(one), Some((0, 0)));
     }
 }

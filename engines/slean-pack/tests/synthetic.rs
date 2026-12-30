@@ -690,6 +690,43 @@ fn who_has_a_name_wherever_the_modules_are() {
             other.map(|(name, _)| several.get(name))
         );
         assert_eq!(several.len(), two.len());
+        // What the import comes to first under each of these names, what's to be settled with that, and what isn't found, in its order: as one module after the other says.
+        let in_two = all.in_two().unwrap();
+        let mut first = BTreeMap::new();
+        for its in &in_two.names {
+            let constants = its.constants.map(|its| its.map(|at| at.module));
+            let of = (its.first.module, its.first.is_function);
+            first.insert(its.name.to_string(), (of, constants));
+        }
+        let wants = two.iter().map(|(name, its)| {
+            let first = |its: &[(u32, bool)]| its.iter().find(|its| !its.1).map(|its| its.0);
+            (name.clone(), (its[0][0], [first(&its[0]), first(&its[1])]))
+        });
+        assert!(first.into_iter().eq(wants), "{import}");
+        for (scope, later) in in_two.later.iter().enumerate() {
+            assert!(later.is_sorted());
+            let of = |(at, i): &(At, usize)| (in_two.names[*i].name.to_string(), at.module);
+            let mut later: Vec<_> = later.iter().map(of).collect();
+            later.sort();
+            let wants = two.iter().flat_map(|(name, its)| {
+                let its = its[scope].iter().filter(|its| !its.1).skip(1);
+                its.map(|its| (name.clone(), its.0))
+            });
+            assert!(later.into_iter().eq(wants), "{import}");
+        }
+        assert!(in_two.taken.is_sorted_by_key(|(at, ..)| *at));
+        let of = |(at, by, name): &(At, u32, _)| {
+            let name: &slean_base::names::Name = name;
+            (name.to_string(), (at.module, at.is_function), *by)
+        };
+        let mut taken: Vec<_> = in_two.taken.iter().map(of).collect();
+        taken.sort();
+        let wants = two.iter().flat_map(|(name, its)| {
+            let by = its[0][0];
+            let others = its[0][1..].iter().filter(move |its| its.1 || by.1);
+            others.map(move |its| (name.clone(), *its, by.0))
+        });
+        assert!(taken.into_iter().eq(wants), "{import}");
         several.len()
     };
     let several = slean_base::desks::each(200, ask);

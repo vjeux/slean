@@ -1,10 +1,17 @@
 //! The entries that wait, asked for by their names (spec 017 FR59): what's found of one stays at its place ([`Place`]).
 
-use super::{DEFERRED, Deferred, Error, NamedEntries, with_own};
-use lean_obj::Obj;
+use super::{DEFERRED, Deferred, Error, What, bad, cmp_name, with_own};
+use lean_obj::{Obj, Value as _};
+use lean_types::computed::name_anonymous;
 use lean_types::init::prelude::Name;
+use slean_base::mem::for_the_process;
 use slean_base::shares::Known;
+use slean_pack::entries::Named;
+use slean_pack::index::function_among;
+use slean_pack::terms::TermTables;
+use slean_rt::containers::name::{hash_of, quick_cmp};
 use slean_rt::containers::sorted::{Place, place_of};
+use std::cmp::Ordering;
 
 thread_local! {
     /// Some of [`DEFERRED`]'s, which stay for good.
@@ -20,22 +27,54 @@ pub(super) fn deferred_at(addr: usize) -> Option<&'static Deferred> {
 }
 
 impl Deferred {
-    /// Their places. The hashes are read out of the file once, when somebody first asks for a name: a search takes a dozen of them, each from another piece of the file.
-    pub(super) fn places(&self) -> Result<&[Place], Error> {
-        if let Some(its) = self.places.get() {
-            return Ok(its);
-        }
-        let entries = NamedEntries::of(self)?;
-        let all = || (0..self.len).map(|at| entries.hash(at).map(Place::new));
-        let all = slean_base::mem::for_the_process(|| all().collect::<Result<Box<_>, Error>>())?;
-        Ok(self.places.get_or_init(|| all))
+    /// What their file says of them.
+    pub(super) fn named(&self) -> Result<Named<'_>, Error> {
+        let row = self.what.entries();
+        Named::of(&self.pack, row.ok_or_else(|| bad("no entries".into()))?)
     }
 
-    /// Where the one named `name` is among them, as Lean's binary search finds it. The file is only read where the hash is the one of `name`, and nobody has asked for that one yet.
+    /// How the name of the one at `at` compares with `name`, whose hash it has, by `Name.quickCmp`.
+    pub(super) fn parts(&self, at: usize, name: &Name) -> Result<Ordering, Error> {
+        let its = self.named()?;
+        match its.name(at)? {
+            Some(id) => cmp_name(&its.names, id, name),
+            None => Ok(quick_cmp(&name_anonymous(), name)),
+        }
+    }
+
+    /// Their places.
+    fn places(&self) -> &[Place] {
+        let new = || std::iter::repeat_with(Place::default).take(self.len);
+        self.places
+            .get_or_init(|| for_the_process(|| new().collect()))
+    }
+
+    /// The hash of the name of the one at `at`, which is read in the file once.
+    pub(super) fn hash(&self, at: usize) -> Result<u64, Error> {
+        self.places()[at].hash(|| self.named()?.hash(at))
+    }
+
+    /// Where the one named `name` is among them, as Lean's binary search finds it. Functions are found by the index of the pack's, where that finds the one that the search does: in a module that has them in the
+    /// order of their names' hashes. Of others the file is only read for a hash that no search came to before, and for a name with the hash of `name` that nobody has asked for.
     pub(super) fn place_of(&self, name: &Name) -> Result<Option<usize>, Error> {
-        place_of(self.places()?, name, |at| {
-            NamedEntries::of(self)?.parts(at, name)
-        })
+        if let What::Code(row, module) = self.what
+            && self.is_in_order()
+        {
+            let names = TermTables::of(&self.pack)?;
+            let is = |id| Ok(cmp_name(&names, id, name)?.is_eq());
+            let hash = hash_of(name.as_obj());
+            if let Some(found) = function_among(&self.pack, (module, row), hash, is)? {
+                // (A file that somebody has changed on purpose can say another place, or one behind the last: spec 017 FR74.)
+                return match found {
+                    Some(at) if self.parts(at, name)?.is_ne() => {
+                        Err(bad("a function at another place than its index says".into()))
+                    }
+                    found => Ok(found),
+                };
+            }
+        }
+        let (hash, parts) = (|at| self.named()?.hash(at), |at| self.parts(at, name));
+        place_of(self.places(), name, hash, parts)
     }
 
     /// Whether they have one named `name`. Its name is made, and no more of it.
@@ -43,9 +82,9 @@ impl Deferred {
         let Some(at) = self.place_of(name)? else {
             return Ok(false);
         };
-        let place = &self.places()?[at];
+        let place = &self.places()[at];
         if !place.has_name()
-            && let Some(id) = NamedEntries::of(self)?.name(at)?
+            && let Some(id) = self.named()?.name(at)?
             && let Some(Ok(its)) = with_own(&self.path, &self.pack, |own| own.with(|b| b.name(id)))
         {
             place.name_is(&its);
@@ -58,11 +97,11 @@ impl Deferred {
         let Some(at) = self.place_of(name).ok()? else {
             return Some(None);
         };
-        let place = &self.places().ok()?[at];
+        let place = &self.places()[at];
         if let Some(its) = place.entry() {
             return Some(Some(its));
         }
-        let entries = NamedEntries::of(self).ok()?;
+        let entries = self.named().ok()?;
         let (row, id) = (entries.row(at).ok()?, entries.name(at).ok()?);
         // (both are closed once this is back, and only then does anybody else get them)
         let made = with_own(&self.path, &self.pack, |own| {

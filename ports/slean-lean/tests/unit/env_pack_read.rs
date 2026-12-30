@@ -1298,6 +1298,45 @@ fn a_lookup_in_a_pack_builds_no_name() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 017 FR74: a file that somebody has changed on purpose can say of a function that it's at another one's place, or behind the last one of its module. Whoever asks for one by its name isn't
+/// given another one for it, but what Lean's search finds among the module's entries, and no process ends by it. (Here the second module's functions are said to begin one earlier than they do.)
+#[test]
+fn a_function_that_is_said_to_be_at_another_place_is_not_given() {
+    use slean_lean::env::pack_read::{built, deferred_entry, find_deferred, named_entry};
+    use slean_pack::form::{changed::Apart, layout::module};
+    let dir = std::env::temp_dir().join(format!("slean-pack-ir-behind-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let [one, other] = ["one", "other"].map(|at| dir.join(at));
+    std::fs::create_dir_all(&one).unwrap();
+    std::fs::create_dir_all(&other).unwrap();
+    let with = ("Init.Data.Option.Basic", "Init/Data/Option/Basic");
+    let Some(path) = prelude_pack(&one, with) else {
+        return;
+    };
+    let whole = std::fs::read(&path).unwrap();
+    let pack = slean_pack::raw::Pack::of_bytes(whole.clone()).unwrap();
+    let second = slean_pack::adapter::module_names(&pack).unwrap()[1].to_string();
+    let mut changed = Apart::of(&whole).expect("a file");
+    let from = changed.word_of_module(1, module::FUNCTIONS).unwrap();
+    let number = u32::from_le_bytes(from.try_into().unwrap());
+    from.copy_from_slice(&(number - 1).to_le_bytes());
+    std::fs::write(other.join(slean_pack::install::CORE), changed.file()).unwrap();
+    let [functions, marker] =
+        [&one, &other].map(|dir| functions_of(&read_in(dir, &second, true, 2)));
+    let name_of = |d: &lean_obj::Obj| Name::from_obj(d.ctor().expect("a Decl").field(0).clone());
+    let names: Vec<Name> = built(functions).iter().map(name_of).collect();
+    assert!(names.len() > 100, "{}", names.len());
+    for n in &names {
+        assert!(find_deferred(&marker, n).is_none(), "{n}: its row is told");
+        assert!(deferred_entry(&marker, n).is_none(), "{n}: another one's");
+    }
+    for n in &names {
+        let its = named_entry(marker.clone(), n).expect("the module has it");
+        assert!(name_of(&its) == *n, "{n}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Where `a` and `b` first differ as values (scalars, strings, and the constructors and arrays of
 /// them), `None` when they are the same value. `same` keeps the pairs of objects already found to be
 /// (a value's subterms are shared).

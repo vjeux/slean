@@ -1,6 +1,7 @@
 //! spec 017 DEC-15: files of the one form that somebody damaged or made up, all their checksums right: whoever reads them gets rows or an error. Nothing panics, reads
 //! past an end, or takes much longer or more memory than the file is large.
 use slean_olean::image::Image;
+use slean_pack::entries::Named;
 use slean_pack::form::layout;
 use slean_pack::raw::Pack;
 use slean_pack::terms::TermTables;
@@ -731,6 +732,17 @@ fn by_names(pack: &std::sync::Arc<Pack>, hashes: &[u64], one: &mut impl FnMut(bo
         for module in 0..=modules.min(4) {
             one(slean_pack::index::function_among(pack, (module, i), hash, is).is_ok());
         }
+        // (whatever the row is, an entry has a name there or it's an error; and there's none behind the last)
+        let Ok(its) = Named::of(pack, i) else {
+            one(false);
+            continue;
+        };
+        let last = (0..100).position(|at| its.entry(at).is_err());
+        for at in 0..=last.unwrap_or(99) {
+            one(its.row(at).is_ok());
+            one(its.name(at).is_ok());
+            one(its.hash(at).is_ok());
+        }
     }
     for module in 0..=modules {
         slean_pack::index::is_in_order(pack, module);
@@ -747,6 +759,7 @@ fn by_names(pack: &std::sync::Arc<Pack>, hashes: &[u64], one: &mut impl FnMut(bo
     };
     one(all.of_two().is_ok());
     one(all.of_several().is_ok());
+    one(all.in_two().is_ok());
     for h in hashes.iter().take(1500) {
         for scope in [Scope::Private, Scope::Public] {
             for is_function in [false, true] {

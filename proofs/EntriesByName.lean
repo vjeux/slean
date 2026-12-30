@@ -12,13 +12,15 @@ gives of the whole array.
 * `alone_is_there`: for every pack, every table of entries that have names, and every name: the same entry, and none where Lean finds none. **Sorted or not**: a module can have two entries of one
   name, or be made by a program that doesn't sort them, and then Lean finds whichever its steps come to.
 * `has_name_is_right`: the same of whether there's one (`Array.binSearchContains`), which builds nothing at all.
-* `hashes_once`: a table's hashes are read out of the file once, and a search by them comes to the same place as one that reads the file at each step.
-* `asked_again`: what was found once is kept at its place in the table: the entry's name and the entry, each put there once, by whichever thread was first. Who asks for a name comes to the same place as he would by the file alone, whatever was
+* `hashes_once`: a search by the hashes of a table's names comes to the same place as one that compares the names in the file at each step. Each hash is read there when a search first comes to its place, and is kept from then on
+  (`Kept.hashAt_is`).
+* `asked_again`: what was found once is kept at its place in the table: the hash of the entry's name, the name and the entry, each put there once, by whichever thread was first. Who asks for a name comes to the same place as he would by the file alone, whatever was
   asked for before, by whom, and whatever is put there while he searches; and two names of one hash are told apart. `entry_is_there`: what's kept there is the entry that the file has there. `once_is_enough`: it's there from the first question on, and it's
   one object for good.
 * `whole_is`: what's found alone is one of what somebody gets who asks for the whole array.
 * `beside_is`: what's read in the file beside an entry's name, with nothing built, is what the entry has there. What a constant rests on is read so, since a program could write into what's built.
-* `by_the_index`: a module's functions, which a file has by the hashes of their names, too. Where they stand in that order, each above the one before, whoever asks the file finds what the search finds.
+* `by_the_index`: a module's functions, which a file has by the hashes of their names, too. Where they stand in that order, each above the one before, whoever asks the file is told the place that the search comes to. That the entry there has
+  the name is asked of the entry itself, so a file that says another place is told by it, and then the array is built and searched as Lean does.
 * `Controls`: that it matters which steps are taken, that the order is asked before the index is, and that the hashes are right.
 
 `Lean.Name.quickCmp`, `quickLt`, `Array.binSearch` and `binSearchContains` are Lean's own here, not copies.
@@ -28,7 +30,7 @@ gives of the whole array.
 * **A row refers to earlier ones** (`str_earlier`, `num_earlier`, `value_earlier`): the readers of a pack refuse others (`RowsAsked.lean`).
 * **The hashes are right** (`Hashed`): a file in the newer form has none, they're worked out from the names' parts; in a raw pack they're the words that its writer took from Lean's own names.
 * **Each entry has a name** (`Named`), as its type says: it's a name itself, or begins with one, or with a structure that does (an LCNF `Decl` with its `Signature`). `Pack.nameOf` is all three, as
-  `NamedEntries::name` is. A table with an entry of another kind has no hashes: that's an error, and then the array is built and searched as Lean does.
+  `Named::name` is. An entry of another kind has no hash: a search that comes to one is told of the error, and then the array is built and searched as Lean does.
 * `k`, what Lean's code looks for, is any value with the name (`(declName, default)`, a declaration made up of a name). The order looks at nothing else.
 * An entry that's built alone is another object than the one in the whole array, made of the same rows: the same to a program but for its address (`ptrEq`). Who asks for it is always given the same one (`once_is_enough`), and it's built outside
   the count of heartbeats.
@@ -36,17 +38,21 @@ gives of the whole array.
 | here | in the code | as read |
 |---|---|---|
 | `steps`, `place` | `engines/slean-rt/src/containers/sorted.rs` `bin_search_at` | `fd10abb0` |
-| `Pack.fields`: a table's entries, by its row | `ports/slean-lean/src/env/pack_read.rs` `NamedEntries::of` | `cc7a35a3` |
-| the same: the entry at a place | `ports/slean-lean/src/env/pack_read.rs` `NamedEntries::row` | `233b4669` |
-| `Pack.nameOf`, `Ref.isName` | `ports/slean-lean/src/env/pack_read.rs` `NamedEntries::name` | `0f1b3f13` |
-| `Pack.hashOf` | `ports/slean-lean/src/env/pack_read.rs` `NamedEntries::hash` | `0cc2343c` |
-| the same comparison: by the parts, where the hash is the same | `ports/slean-lean/src/env/pack_read.rs` `NamedEntries::parts` | `50ad1298` |
+| `Pack.fields`: a table's entries, by its row | `engines/slean-pack/src/entries.rs` `Named::of` | `a8567f9e` |
+| the same: the entry at a place | `engines/slean-pack/src/entries.rs` `Named::row` | `45363cc2` |
+| `Pack.nameOf`, `Ref.isName` | `engines/slean-pack/src/entries.rs` `Named::name` | `3eb255f5` |
+| `Pack.hashOf` | `engines/slean-pack/src/entries.rs` `Named::hash` | `eb1aa53d` |
+| the same: an entry itself | `engines/slean-pack/src/entries.rs` `Named::entry` | `af259487` |
+| `Pack.fields`: those of a table that waits | `ports/slean-lean/src/env/pack_read/by_place.rs` `Deferred::named` | `fce09836` |
+| the same comparison: by the parts, where the hash is the same | `ports/slean-lean/src/env/pack_read/by_place.rs` `Deferred::parts` | `2deea5a2` |
 | `Pack.cmp` | `ports/slean-lean/src/env/pack_read.rs` `cmp_name` | `3af51dfc` |
-| `Pack.hashes`: worked out once | `ports/slean-lean/src/env/pack_read/by_place.rs` `Deferred::places` | `1891cea6` |
-| `Kept.order`: by the hash first, then by the name that's kept or in the file; `hashes_once`, `asked_again`: the place | `engines/slean-rt/src/containers/sorted.rs` `place_of` | `60f1c202` |
-| the same: the name in the file is `NamedEntries::parts`' | `ports/slean-lean/src/env/pack_read/by_place.rs` `Deferred::place_of` | `9f4206c4` |
-| `Put.entry`, `Put.name`: made of the rows (`Pack.val`), then put there; `entry_is_there`, `once_is_enough` | `ports/slean-lean/src/env/pack_read/by_place.rs` `Deferred::entry` | `85b1641c` |
-| the same: `Put.name` alone | `ports/slean-lean/src/env/pack_read/by_place.rs` `Deferred::has` | `17867125` |
+| `Kept`: at first with nothing at any place | `ports/slean-lean/src/env/pack_read/by_place.rs` `Deferred::places` | `7923238f` |
+| `Kept.hashAt`: the hash that's kept, or else what the file says, which is put there; 0 says that nobody has read it, and one that is 0 is read each time | `engines/slean-rt/src/containers/sorted.rs` `Place::hash` | `010fd917` |
+| the same: what the file says (`Pack.hashOf`) | `ports/slean-lean/src/env/pack_read/by_place.rs` `Deferred::hash` | `303b0744` |
+| `Kept.order`: by the hash first, then by the name that's kept or in the file; `hashes_once`, `asked_again`: the place | `engines/slean-rt/src/containers/sorted.rs` `place_of` | `3e3662b5` |
+| `by_the_index`, where they're a module's functions and in order: the entry at that place has the name (`same i = .eq`), or it's an error; else `asked_again`: the name in the file is `Deferred::parts`' | `ports/slean-lean/src/env/pack_read/by_place.rs` `Deferred::place_of` | `945f9e52` |
+| `Put.entry`, `Put.name`: made of the rows (`Pack.val`), then put there; `entry_is_there`, `once_is_enough` | `ports/slean-lean/src/env/pack_read/by_place.rs` `Deferred::entry` | `51f2dadd` |
+| the same: `Put.name` alone | `ports/slean-lean/src/env/pack_read/by_place.rs` `Deferred::has` | `0ad14c9a` |
 | `Kept.put` of a name | `engines/slean-rt/src/containers/sorted.rs` `Place::name_is` | `c8bf18ff` |
 | `Kept.put` of an entry | `engines/slean-rt/src/containers/sorted.rs` `Place::entry_is` | `125a1c0b` |
 | which record an array has, which stays | `ports/slean-lean/src/env/pack_read/by_place.rs` `deferred_at` | `b93249f8` |
@@ -57,11 +63,11 @@ gives of the whole array.
 | `beside_is`: what the file says beside a name, or Lean's search where there's no such file | `ports/slean-lean/src/env/pack_read.rs` `names_beside` | `569a10af` |
 | the same: by the rows | `ports/slean-lean/src/env/pack_read.rs` `Deferred::names_beside` | `5816c2f1` |
 | `has_name_is_right`, or the same search where the entries are there | `ports/slean-lean/src/env/pack_read.rs` `has_name` | `b5260765` |
-| `by_the_index`, where the functions are in order; else `alone_is_there`: the row at the place | `ports/slean-lean/src/env/pack_read.rs` `Deferred::row_of` | `682a46c5` |
-| the same: by the hash, then by the name | `engines/slean-pack/src/index.rs` `function_among` | `a1cdf470` |
+| `alone_is_there`: the row at the place | `ports/slean-lean/src/env/pack_read.rs` `Deferred::row_of` | `fc4d2d64` |
+| `by_the_index`: the place of the one that has the hash and then the name | `engines/slean-pack/src/index.rs` `function_among` | `ebf8aa05` |
 | the same: whether they're in order | `engines/slean-pack/src/index.rs` `is_in_order` | `557f9f7d` |
-| `by_the_index`: where they are in order there's one of the name or none; else each hash that's the name's is looked at | `ports/slean-lean/src/env/pack_read.rs` `count_named` | `201a6342` |
-| the first entry, without a search: a number as the row has it (`Pack.val`), or else of the whole array | `ports/slean-lean/src/env/pack_read.rs` `first_entry` | `677b2e59` |
+| `by_the_index`: where they are in order there's one of the name or none; else each hash that's the name's is looked at | `ports/slean-lean/src/env/pack_read.rs` `count_named` | `6fdf81af` |
+| the first entry, without a search: a number as the row has it (`Pack.val`), or else of the whole array | `ports/slean-lean/src/env/pack_read.rs` `first_entry` | `d9e763b6` |
 -/
 
 namespace EntriesByName
@@ -357,7 +363,7 @@ def Ref.isName : Ref O → Option (Ref O)
   | .anonymous => some .anonymous
   | _ => none
 
-/-- `NamedEntries::name`: the name that an entry goes by, found among the rows: the entry itself, its first field, or that one's first field. -/
+/-- `Named::name`: the name that an entry goes by, found among the rows: the entry itself, its first field, or that one's first field. -/
 def Pack.nameOf (p : Pack O) (e : Ref O) : Option (Ref O) := ((p.down e).bind p.down).bind Ref.isName
 
 /-- The same of what Lean's code has. -/
@@ -372,7 +378,7 @@ def Val.isName : Val O → Option Name
 /-- The name that a table's order goes by. -/
 def Val.nameOf (e : Val O) : Option Name := (e.down.bind Val.down).bind Val.isName
 
-/-- `NamedEntries::hash` and `NamedEntries::parts`: how the name of an entry compares with the one that's asked for, by the hashes that the pack has, and by the parts where these are the same. -/
+/-- `Named::hash` and `Deferred::parts`: how the name of an entry compares with the one that's asked for, by the hashes that the pack has, and by the parts where these are the same. -/
 def Pack.against (p : Pack O) (asked : Name) : Ref O → Ordering
   | .name n => match compare (p.hash n) asked.hash with
     | .eq => p.cmp n asked
@@ -491,13 +497,13 @@ theorem steps_same (one two : Nat → Ordering) : ∀ (n lo hi : Nat), hi - lo <
       · simp only [c, ↓reduceIte]
     | eq => rfl
 
-/-- `NamedEntries::hash`: the hash of the name that an entry goes by, as it's read in the file. -/
+/-- `Named::hash`: the hash of the name that an entry goes by, as it's read in the file. -/
 def Pack.hashOf (p : Pack O) (e : Ref O) : UInt64 :=
   match p.nameOf e with
   | some (.name n) => p.hash n
   | _ => Name.anonymous.hash
 
-/-- `Deferred::hashes`: those of all entries of a table, in their order. -/
+/-- Those of all entries of a table, in their order. -/
 def Pack.hashes (p : Pack O) (table : Nat) : Array UInt64 := ((p.fields table).map p.hashOf).toArray
 
 /-- The comparison by such hashes: only where one is the hash of the name that's asked for, the entry's name is read in the file, part by part. -/
@@ -528,7 +534,7 @@ theorem Pack.byHashes_is (p : Pack O) (table : Nat) (named : p.Named table) (ask
   | value v => cases kind
   | other x => cases kind
 
-/-- **Theorem.** The search by hashes that were read out of the file once comes to the same place as the one that reads the file at each step, for every name, whether the table is sorted or not. So
+/-- **Theorem.** The search by the hashes comes to the same place as the one that compares the names in the file at each step, for every name, whether the table is sorted or not. So
 `alone_is_there` and `has_name_is_right` say what it finds. -/
 theorem hashes_once (p : Pack O) (table : Nat) (named : p.Named table) (asked : Name) :
     place (p.byHashes (p.hashes table) table asked) (p.hashes table).size = place (p.order table asked) (p.fields table).length := by
@@ -542,21 +548,25 @@ theorem hashes_once (p : Pack O) (table : Nat) (named : p.Named table) (asked : 
 
 /-! ## What was asked for before -/
 
-/-- What's kept of a table's entries, each at its place there (`Place`, beside the hash), since somebody asked for one: the name that it goes by, and the entry itself, built alone. Of that also which object it is. -/
+/-- What's kept of a table's entries, each at its place there (`Place`): the hash of its name, since a search came by, where 0 says that nobody has read it; and since somebody asked for it, the name that it goes by, and the entry
+itself, built alone. Of that also which object it is. -/
 structure Kept (O : Type) where
+  hash : Nat → UInt64 := fun _ => 0
   name : Nat → Option Name := fun _ => none
   entry : Nat → Option (Val O × Nat) := fun _ => none
 
-/-- What a thread puts there: the name at a place, or the entry as the object `o`, made of what the file has there. -/
+/-- What a thread puts there: the hash at a place, the name, or the entry as the object `o`, made of what the file has there. -/
 inductive Put
+  | hash (i : Nat)
   | name (i : Nat)
   | entry (i o : Nat)
 
 /-- What the file has at a place. -/
 def Pack.there (p : Pack O) (table i : Nat) : Option (Val O) := (p.fields table)[i]?.map p.val
 
-/-- `PersistentCell::set`: it's there from then on, unless there was something before: then that stays. -/
+/-- The hash: a word that's written. The other two (`PersistentCell::set`): it's there from then on, unless there was something before: then that stays. -/
 def Kept.put (k : Kept O) (p : Pack O) (table : Nat) : Put → Kept O
+  | .hash i => { k with hash := fun j => if j = i then (p.hashes table)[j]?.getD 0 else k.hash j }
   | .name i => { k with name := fun j => if j = i then (k.name j).or ((p.there table j).bind Val.nameOf) else k.name j }
   | .entry i o => { k with entry := fun j => if j = i then (k.entry j).or ((p.there table j).map (·, o)) else k.entry j }
 
@@ -567,19 +577,26 @@ def Kept.after (p : Pack O) (table : Nat) : List Put → Kept O
 
 /-- Whatever is there is what the file has. -/
 theorem Kept.after_right (p : Pack O) (table : Nat) : ∀ (puts : List Put),
+    (∀ i, (Kept.after p table puts).hash i = 0 ∨ (Kept.after p table puts).hash i = (p.hashes table)[i]?.getD 0) ∧
     (∀ i n, (Kept.after p table puts).name i = some n → (p.there table i).bind Val.nameOf = some n) ∧
     (∀ i v o, (Kept.after p table puts).entry i = some (v, o) → p.there table i = some v) := by
   intro puts
   induction puts with
   | nil =>
-    constructor
+    refine ⟨fun i => .inl rfl, ?_, ?_⟩
     · intro i n h; cases h
     · intro i v o h; cases h
   | cons one before ih =>
-    obtain ⟨names, entries⟩ := ih
+    obtain ⟨hashes, names, entries⟩ := ih
     cases one with
+    | hash at_ =>
+      refine ⟨fun i => ?_, names, entries⟩
+      simp only [Kept.after, Kept.put]
+      split
+      · exact .inr rfl
+      · exact hashes i
     | name at_ =>
-      refine ⟨fun i n h => ?_, entries⟩
+      refine ⟨hashes, fun i n h => ?_, entries⟩
       simp only [Kept.after, Kept.put] at h
       split at h
       · rcases Option.or_eq_some_iff.1 h with h | ⟨_, h⟩
@@ -587,7 +604,7 @@ theorem Kept.after_right (p : Pack O) (table : Nat) : ∀ (puts : List Put),
         · exact h
       · exact names i n h
     | entry at_ o' =>
-      refine ⟨names, fun i v o h => ?_⟩
+      refine ⟨hashes, names, fun i v o h => ?_⟩
       simp only [Kept.after, Kept.put] at h
       split at h
       · rcases Option.or_eq_some_iff.1 h with h | ⟨_, h⟩
@@ -597,9 +614,21 @@ theorem Kept.after_right (p : Pack O) (table : Nat) : ∀ (puts : List Put),
           rw [there, same]
       · exact entries i v o h
 
-/-- The comparison in `sorted::place_of`: by the hashes, which were read once, and where one is the hash of the name that's asked for, by the name that's kept at that place, or in the file as `Pack.byHashes` does. -/
+/-- `Place::hash`: the hash that's kept at a place, or else what the file says. -/
+def Kept.hashAt (k : Kept O) (p : Pack O) (table i : Nat) : UInt64 :=
+  if k.hash i = 0 then (p.hashes table)[i]?.getD 0 else k.hash i
+
+/-- **Theorem.** It's what the file says, whoever has put what there. -/
+theorem Kept.hashAt_is (p : Pack O) (table : Nat) (puts : List Put) (i : Nat) : (Kept.after p table puts).hashAt p table i = (p.hashes table)[i]?.getD 0 := by
+  unfold Kept.hashAt
+  split
+  · rfl
+  · rename_i there
+    exact ((Kept.after_right p table puts).1 i).resolve_left there
+
+/-- The comparison in `sorted::place_of`: by the hashes, and where one is the hash of the name that's asked for, by the name that's kept at that place, or in the file as `Pack.byHashes` does. -/
 def Kept.order (k : Kept O) (p : Pack O) (table : Nat) (asked : Name) (i : Nat) : Ordering :=
-  match compare ((p.hashes table)[i]?.getD 0) asked.hash with
+  match compare (k.hashAt p table i) asked.hash with
   | .eq => match k.name i with
     | some n => n.quickCmp asked
     | none => p.byHashes (p.hashes table) table asked i
@@ -608,7 +637,7 @@ def Kept.order (k : Kept O) (p : Pack O) (table : Nat) (asked : Name) (i : Nat) 
 theorem Kept.order_is (p : Pack O) (right : p.Hashed) (table : Nat) (named : p.Named table) (puts : List Put) (asked : Name) (i : Nat) (h : i < (p.fields table).length) :
     (Kept.after p table puts).order p table asked i = p.order table asked i := by
   have by_hashes := p.byHashes_is table named asked i h
-  rw [Kept.order]
+  rw [Kept.order, Kept.hashAt_is]
   cases c : compare ((p.hashes table)[i]?.getD 0) asked.hash with
   | lt => rw [← by_hashes, Pack.byHashes, c]
   | gt => rw [← by_hashes, Pack.byHashes, c]
@@ -618,7 +647,7 @@ theorem Kept.order_is (p : Pack O) (right : p.Hashed) (table : Nat) (named : p.N
     | some n =>
       have size : i < (p.whole table).size := by simpa [Pack.whole] using h
       obtain ⟨n', its, order⟩ := p.order_is right table named asked i size
-      have found := (Kept.after_right p table puts).1 i n there
+      have found := (Kept.after_right p table puts).2.1 i n there
       simp only [Pack.there, List.getElem?_eq_getElem h, Option.map_some, Option.bind_some] at found
       have same : (p.whole table)[i] = p.val (p.fields table)[i] := by simp [Pack.whole]
       rw [same, found, Option.some.injEq] at its
@@ -638,7 +667,7 @@ theorem asked_again (p : Pack O) (right : p.Hashed) (table : Nat) (named : p.Nam
 /-- **Theorem.** And what he's given of that place is the entry: the one that's kept there, or the one that he has just put there. -/
 theorem entry_is_there (p : Pack O) (table : Nat) (puts : List Put) (i : Nat) (v : Val O) (o : Nat) (kept : (Kept.after p table puts).entry i = some (v, o)) :
     (p.whole table)[i]? = some v := by
-  have := (Kept.after_right p table puts).2 i v o kept
+  have := (Kept.after_right p table puts).2.2 i v o kept
   simpa only [Pack.whole, Pack.there, List.getElem?_toArray, List.getElem?_map] using this
 
 /-- **Theorem.** An entry is there from the first question on, and it's one object for good: whoever asks for it afterwards, by whatever name object, is given the same one. -/
@@ -655,6 +684,7 @@ theorem once_is_enough (p : Pack O) (table : Nat) (before : List Put) (i o : Nat
   | nil => exact first
   | cons one after ih =>
     cases one with
+    | hash j => exact ih
     | name j => exact ih
     | entry j o' =>
       simp only [List.cons_append, Kept.after, Kept.put, ih]
@@ -801,9 +831,13 @@ def one : Pack Unit where
       · simp only [List.mem_singleton, reduceCtorEq] at h
       · cases h
 
-/-- Who asks by the first one finds the entry and who asks by the other one doesn't: by the file, and also once the first one's name is kept at the place. (`String.hash` can't be worked out here, but it's the same twice.) -/
-example (k : Kept Unit) (h : k.name 0 = none ∨ k.name 0 = some (.num (.str .anonymous "a") 17)) :
+/-- Who asks by the first one finds the entry and who asks by the other one doesn't: by the file, and also once the first one's hash or its name is kept at the place. (`String.hash` can't be worked out here, but it's the same twice.) -/
+example (puts : List Put) :
+    let k := Kept.after one 1 puts
+    (k.name 0 = none ∨ k.name 0 = some (.num (.str .anonymous "a") 17)) →
     k.order one 1 (.num (.str .anonymous "a") 17) 0 = .eq ∧ k.order one 1 (.num (.str .anonymous "a") 18446744073709551616) 0 = .lt := by
+  intro k h
+  have kept : k.hashAt one 1 0 = (one.hashes 1)[0]?.getD 0 := Kept.hashAt_is one 1 puts 0
   have same (a : UInt64) : compare a a = .eq := Std.ReflCmp.compare_self
   have by_name (n : Name) (e : (Name.num (.str .anonymous "a") 17).hash = n.hash) : (Name.num (.str .anonymous "a") 17).quickCmp n = (Name.num (.str .anonymous "a") 17).quickCmpAux n := by
     simp only [Name.quickCmp, e, same]
@@ -811,16 +845,19 @@ example (k : Kept Unit) (h : k.name 0 = none ∨ k.name 0 = some (.num (.str .an
     simp only [Pack.byHashes, e, same]; rfl
   constructor
   · have e : (one.hashes 1)[0]?.getD 0 = (Name.num (.str .anonymous "a") 17).hash := rfl
-    rcases h with h | h <;> simp only [Kept.order, e, same, h]
+    rcases h with h | h <;> simp only [Kept.order, kept, e, same, h]
     · rw [by_file _ e]; decide +kernel
     · rw [by_name _ rfl]; decide +kernel
   · have e : (one.hashes 1)[0]?.getD 0 = (Name.num (.str .anonymous "a") 18446744073709551616).hash := rfl
-    rcases h with h | h <;> simp only [Kept.order, e, same, h]
+    rcases h with h | h <;> simp only [Kept.order, kept, e, same, h]
     · rw [by_file _ e]; decide +kernel
     · rw [by_name (.num (.str .anonymous "a") 18446744073709551616) rfl]; decide +kernel
 
 /-- So the index, which has every function of a name, may be asked only where no two have one hash. -/
 example : place (fun i => match compare (#[(1 : UInt64), 1, 1][i]?.getD 0) 1 with | .eq => .eq | o => o) 3 ≠ some 0 := by decide +kernel
+
+/-- Were something else noted at a place than what the file says, as a hash that was read for another place, the entry that lies there wouldn't be found: so `Put.hash` says what's put there. -/
+example : place (fun i => compare (#[(9 : UInt64)][i]?.getD 0) 5) 1 = none ∧ place (fun i => compare (#[(5 : UInt64)][i]?.getD 0) 5) 1 = some 0 := by decide +kernel
 
 /-- A pack with a wrong hash of a name: the entry isn't found. -/
 def wrong : Pack Unit where
@@ -849,6 +886,7 @@ end Controls
 #print axioms alone_is_there
 #print axioms has_name_is_right
 #print axioms hashes_once
+#print axioms Kept.hashAt_is
 #print axioms asked_again
 #print axioms entry_is_there
 #print axioms once_is_enough

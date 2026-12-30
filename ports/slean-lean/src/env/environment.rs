@@ -123,10 +123,7 @@ fn base_get(env: &LeanEnvironment) -> &KernelEnvironment {
 /// Whether `n` is an imported constant of the current scope (`map₁` of its constant map): an
 /// imported constant cannot change while a file elaborates, so its reads are not recorded.
 pub(crate) fn imported(env: &LeanEnvironment, n: &Name) -> bool {
-    base_get(env)
-        .constants_unrecorded()
-        .imported_get(n)
-        .is_some()
+    base_get(env).constants_unrecorded().imports(n)
 }
 
 /// Records a read of the constant `n`'s `part` when the file may have added it. Whoever finds it on his own branch doesn't depend on what others made on theirs:
@@ -147,7 +144,7 @@ fn record_local(env: &LeanEnvironment, n: &Name, part: ConstPart, skip_realize: 
 /// [`record_local`]).
 fn record_kernel(kenv: &KernelEnvironment, n: &Name, part: ConstPart) {
     slean_base::step::spoils("a constant of the kernel's");
-    if slean_record::active() && kenv.constants_unrecorded().imported_get(n).is_none() {
+    if slean_record::active() && !kenv.constants_unrecorded().imports(n) {
         slean_record::record_local(keyed::name_fp(n), part);
     }
 }
@@ -999,6 +996,23 @@ pub fn find_q(env: LeanEnvironment, n: Name, skip_realize: bool) -> LOption<Cons
 pub fn find(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option<ConstantInfo> {
     record_local(env, n, ConstPart::Body, skip_realize);
     find_info(env, n, skip_realize)
+}
+/// Which of the constants `names` the type of `env`'s constant `n` is, `Some(None)` where it's none of these; `None`, there's no such constant. As [`find_q`] finds it: but of an imported one its file says so, and
+/// nothing is made for that. (An import asks it of each parser, macro and elaborator that a module declares, before it evaluates that.)
+pub(crate) fn type_among(
+    env: &LeanEnvironment,
+    n: &Name,
+    names: &[&Name],
+) -> Option<Option<usize>> {
+    let imported = base_get(env).constants_unrecorded().imported_obj();
+    if let Some(its) = crate::env::pack_read::by_name::type_in_file(imported, n, names) {
+        // (whoever asks the imports for the constant notes the same)
+        asked::name(n);
+        return Some(its);
+    }
+    let info = find(env, n, false)?;
+    let is = |name: &&Name| crate::data::vocab::declaration::type_is(&info, name);
+    Some(names.iter().position(is))
 }
 fn find_info(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option<ConstantInfo> {
     if let Some(c) = map1_find_memo(env, n) {
@@ -3996,14 +4010,13 @@ pub fn eval_const_check(
     const_name: Name,
 ) -> Obj {
     use lean_types::init::prelude::ExceptApi;
-    let found = find_q(env.clone(), const_name.clone(), false);
-    let Some(info) = found.get() else {
-        let msg = format!("Unknown constant `{}`", const_name);
-        return StrExcept::error(lean_obj::LString::new(&msg)).into_obj();
-    };
-    match crate::data::vocab::declaration::type_is(info, &type_name) {
-        true => eval_const(&env, opts, &const_name, true).into_obj(),
-        false => throw_unexpected_type(type_name, const_name),
+    match type_among(&env, &const_name, &[&type_name]) {
+        Some(Some(_)) => eval_const(&env, opts, &const_name, true).into_obj(),
+        Some(None) => throw_unexpected_type(type_name, const_name),
+        None => {
+            let msg = format!("Unknown constant `{}`", const_name);
+            StrExcept::error(lean_obj::LString::new(&msg)).into_obj()
+        }
     }
 }
 

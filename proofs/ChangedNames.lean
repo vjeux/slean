@@ -163,9 +163,10 @@ Who gets at what an environment has of its imports, each with its question, and 
 | here | in the code | as read |
 |---|---|---|
 | `name`: a constant, in the map of all of them | `engines/slean-rt/src/containers/const_map.rs` `KernelConstants::imported_get` | `2fe48308` |
+| the same: whether there's one, and it isn't given | `engines/slean-rt/src/containers/const_map.rs` `KernelConstants::imports` | `a2e9065b` |
 | the same: the file's own first | `engines/slean-rt/src/containers/const_map.rs` `KernelConstants::find` | `80bb6e9e` |
 | the same: the file's own last | `engines/slean-rt/src/containers/const_map.rs` `KernelConstants::find_prime` | `849c63ad` |
-| the same | `engines/slean-rt/src/containers/const_map.rs` `KernelConstants::contains` | `83cf3dda` |
+| the same: whether there's one | `engines/slean-rt/src/containers/const_map.rs` `KernelConstants::contains` | `fc1d3e1e` |
 | `name`, where a program looks in the map that it was given | `ports/slean-lean/src/data/data/s_map.rs` `imported` | `e70eba85` |
 | `all`, where it goes through that | `ports/slean-lean/src/data/data/s_map.rs` `fold` | `d7e7c28d` |
 | the same | `ports/slean-lean/src/data/data/s_map.rs` `pairs` | `ed3dd38b` |
@@ -214,6 +215,7 @@ Who gets at what an environment has of its imports, each with its question, and 
 | `name`: in which module, if in one | `ports/slean-lean/src/env/environment.rs` `module_idx_for` | `b4601682` |
 | the same, by the import's own copy of that | `ports/slean-kernel-lean/src/records.rs` `Import::module_of` | `70747c32` |
 | `name`: a constant, by the thread's memo of `imported_get` | `ports/slean-lean/src/env/environment.rs` `map1_find_memo` | `071893f8` |
+| `name`: which constant its type is, as its file says, and it isn't given | `ports/slean-lean/src/env/environment.rs` `type_among` | `282477f8` |
 | `name`: a constant, by the thread's memo of `imported_get` | `ports/slean-lean/src/env/environment.rs` `stage_read` | `78e266b8` |
 | `name`: an entry of the module that has the name; nobody else has one | `ports/slean-lean/src/env/env_extension.rs` `module_entries` | `d98f2d68` |
 | `name`: an entry of the module that has the name; nobody else has one | `ports/slean-lean/src/env/env_extension.rs` `is_tagged_ref` | `21f1e2d7` |

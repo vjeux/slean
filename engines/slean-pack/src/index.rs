@@ -217,21 +217,22 @@ fn code_of_function(pack: &Pack, form: &Form, n: u32) -> Result<u32, Error> {
     }
 }
 
-/// The function that `is` says of the array `functions` of the module `module`, found by the hash `hash` of its name: the value that is its code. `None` where nobody
+/// Where in the array `functions` of the module `module` the function is whose name `is` says, given that one's row: found by the hash `hash` of it. `None` where nobody
 /// can say it so: the array isn't that of the functions which the index has.
 pub fn function_among(
     pack: &Pack,
     (module, functions): (u32, u32),
     hash: u64,
     is: impl Fn(u32) -> Result<bool, Error>,
-) -> Result<Option<Option<u32>>, Error> {
+) -> Result<Option<Option<usize>>, Error> {
     let form = pack.form();
     if module >= form.modules() || functions_of(pack, form, module)? != functions {
         return Ok(None);
     }
     for its in form.found(SectionKind::IrIndex, hash)? {
-        if form.module_of_function(its.row)? == module && is(its.name)? {
-            return code_of_function(pack, form, its.row).map(|row| Some(Some(row)));
+        let (of, place) = form.function(its.row)?;
+        if of == module && is(its.name)? {
+            return Ok(Some(Some(place)));
         }
     }
     Ok(Some(None))

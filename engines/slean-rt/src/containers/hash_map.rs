@@ -131,6 +131,12 @@ pub(crate) fn find_entry_with<'a>(
     find_in(|a, b| ops.eq(a, b), buckets.get(i).expect("in bounds"), k)
 }
 
+/// Whether `m` has the key `k`.
+pub(crate) fn has_key_obj<K: Key>(m: &Obj, k: &K) -> bool {
+    let says = later::of(m).and_then(|of| of.has(k.as_obj()));
+    says.unwrap_or_else(|| find_entry_obj(m, k).is_some())
+}
+
 /// The first cell of the bucket `l` that has the key `k`, to be written to: it and the cells before
 /// it are the map's own then, as Lean makes them anew where they are others' too.
 fn cell_of<'a>(ops: &impl KeyOps, l: &'a mut Obj, k: &Obj) -> Option<&'a mut Obj> {
@@ -413,7 +419,7 @@ impl<K: Key, V: Value> HashMapExt<K, V> for HashMap<K, V> {
         find_entry_obj(self.obj(), k).map(|(k, _)| K::cast_ref(k))
     }
     fn contains(&self, k: &K) -> bool {
-        find_entry_obj(self.obj(), k).is_some()
+        has_key_obj(self.obj(), k)
     }
     fn insert(self, k: K, v: V) -> Self {
         Self::from_obj(insert_obj(self.into_obj(), k, v.into_obj(), true))

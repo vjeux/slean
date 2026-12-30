@@ -18,6 +18,7 @@ pub mod c_text;
 pub mod calls;
 pub mod cdn;
 pub mod changes;
+pub mod entries;
 pub mod form;
 pub mod format;
 pub mod grown;

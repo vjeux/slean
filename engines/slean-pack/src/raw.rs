@@ -641,6 +641,12 @@ impl Consts<'_> {
         }
         self.form.constant(id)
     }
+
+    /// The row of the name of the constant `id`: no more of it is looked at.
+    #[inline]
+    pub fn name_row(&self, id: u32) -> Result<u32, Error> {
+        self.form.name_of_constant(id)
+    }
 }
 
 /// The module table.

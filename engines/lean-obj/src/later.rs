@@ -34,6 +34,11 @@ pub trait Later: Any + Send + Sync {
         None
     }
 
+    /// Whether it has `key`, where that can be said without making it: what [`Later::find`] says, for which nothing that it finds need be made.
+    fn has(&self, key: &Obj) -> Option<bool> {
+        self.find(key).map(|found| found.is_some())
+    }
+
     /// An object that has all that the map's entries have, for who looks for something in them; `None` where nobody can say without making it.
     fn made_of(&self) -> Option<&Obj> {
         None
@@ -250,6 +255,13 @@ mod tests {
     use super::*;
     use std::sync::atomic::AtomicUsize;
 
+    /// The maps that wait are one list for all of the process, and each of these tests lets go of some there or makes all: one at a time. (Dec 30, 2026: with others beside it
+    /// `a_map_that_nobody_reads_any_more_is_left` was red 6 times of 100: another test's thread had the map in its hands for a moment.)
+    fn alone() -> MutexGuard<'static, ()> {
+        static ALONE: Mutex<()> = Mutex::new(());
+        ALONE.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
     /// A map of one bucket, with `asked` counting who made it. It knows its first key by itself.
     struct One {
         asked: Arc<AtomicUsize>,
@@ -283,6 +295,7 @@ mod tests {
     /// spec 017 FR101: many threads that read a map have it made once, and each finds both fields, also in a copy that it takes meanwhile, which is an ordinary map; one that stays for good, too.
     #[test]
     fn a_map_is_made_once_whoever_reads_it() {
+        let _alone = alone();
         for round in 0..50 {
             let asked = Arc::new(AtomicUsize::new(0));
             let map = later(
@@ -316,6 +329,7 @@ mod tests {
     /// spec 017 FR101: a map that's to be changed is an ordinary one, and the first one stays as it was. One that's never freed gets fields that aren't either.
     #[test]
     fn a_map_that_s_to_be_changed_is_an_ordinary_one() {
+        let _alone = alone();
         let asked = Arc::new(AtomicUsize::new(0));
         let map = later(None, One::new(&asked), false);
         map.mark_persistent();
@@ -329,9 +343,41 @@ mod tests {
         assert_eq!(asked.load(Ordering::SeqCst), 1);
     }
 
+    /// spec 012 FR45: whether a map has a key is what it finds for it, and one that knows it by itself is asked for no more than that. Neither makes the map.
+    #[test]
+    fn whether_a_map_has_a_key_is_asked_without_making_it() {
+        let _alone = alone();
+        struct Has(Arc<One>);
+        impl Later for Has {
+            fn make(&self) -> (usize, LArray<Obj>) {
+                self.0.make()
+            }
+            fn find(&self, _: &Obj) -> Option<Option<(&Obj, &Obj)>> {
+                panic!("what it has for a key is made for it");
+            }
+            fn has(&self, key: &Obj) -> Option<bool> {
+                Some(key.ptr_eq(self.0.entry.0.get()))
+            }
+        }
+        let asked = Arc::new(AtomicUsize::new(0));
+        let one = One::new(&asked);
+        let (key, value) = (one.entry.0.get().clone(), one.entry.1.get().clone());
+        let maps = [
+            (later(None, one.clone(), false), None),
+            (later(None, Arc::new(Has(one)), false), Some(false)),
+        ];
+        for (map, no) in maps {
+            let its = of(&map).expect("it waits");
+            assert_eq!((its.has(&key), its.has(&value)), (Some(true), no));
+            assert!(!is_made(&map));
+        }
+        assert_eq!(asked.load(Ordering::SeqCst), 0);
+    }
+
     /// spec 014 FR108: a map that waits is somebody's until only one who keeps it for its address has it, and the list; with that one it goes. One that was made is no more on the list.
     #[test]
     fn a_map_that_nobody_reads_any_more_is_left() {
+        let _alone = alone();
         struct Gone(Arc<AtomicUsize>);
         impl Drop for Gone {
             fn drop(&mut self) {
@@ -378,6 +424,7 @@ mod tests {
     /// spec 017 FR101, FR72: once all are made, none waits, and those that nobody has any more aren't.
     #[test]
     fn all_that_wait_are_made() {
+        let _alone = alone();
         let [gone, had] = [(); 2].map(|()| Arc::new(AtomicUsize::new(0)));
         drop(later(None, One::new(&gone), false));
         let map = later(None, One::new(&had), false);

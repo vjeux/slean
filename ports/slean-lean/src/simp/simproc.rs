@@ -747,29 +747,28 @@ pub fn get_simproc_from_decl_impl(
     opts: &lean_types::lean::data::options::Options,
     decl_name: &Name,
 ) -> IoRes<Proc> {
-    let Some(info) = crate::env::environment::find_q(env.clone(), decl_name.clone(), false)
-        .get()
-        .cloned()
-    else {
+    use crate::env::environment::{eval_const, find, type_among};
+    let types = [N_SIMPROC_TYPE.get(), N_DSIMPROC_TYPE.get()];
+    match type_among(env, decl_name, &types) {
+        Some(Some(0)) => {
+            return Ok(Proc::inl(of_except(eval_const(
+                env, opts, decl_name, true,
+            ))?));
+        }
+        Some(Some(_)) => {
+            return Ok(Proc::inr(of_except(eval_const(
+                env, opts, decl_name, true,
+            ))?));
+        }
+        _ => {}
+    }
+    let Some(info) = find(env, decl_name, false) else {
         let s = slean_init::core_data::init::meta::defs::name_internal_meta_to_string(
             decl_name.clone(),
             true,
         );
         return user_error(format!("Unknown constant `{}`", s.as_str()));
     };
-    let is = |n: &'static lean_obj::LeanLazy<Name>| {
-        crate::data::vocab::declaration::type_is(&info, n.get())
-    };
-    if is(&N_SIMPROC_TYPE) {
-        return Ok(Proc::inl(of_except(crate::env::environment::eval_const(
-            env, opts, decl_name, true,
-        ))?));
-    }
-    if is(&N_DSIMPROC_TYPE) {
-        return Ok(Proc::inr(of_except(crate::env::environment::eval_const(
-            env, opts, decl_name, true,
-        ))?));
-    }
     let ty = crate::data::vocab::declaration::ci_type(&info);
     user_error(format!(
         "Simproc `{}` has an unexpected type: Expected `Simproc` or `DSimproc`, but found `{}`",

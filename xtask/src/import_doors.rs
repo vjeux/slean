@@ -141,7 +141,7 @@ const NO_RUN: &[(&str, &str)] = &[
 
 /// What's asked right behind `constants_unrecorded` about one name: `ConstMapExt` notes itself what it doesn't find
 /// (the proof has it).
-const BY_NAME: &[&str] = &["imported_get", "find", "find_prime", "contains"];
+const BY_NAME: &[&str] = &["imported_get", "imports", "find", "find_prime", "contains"];
 
 /// It has methods of the same names for the same map that note nothing: where a source has it, nobody sees here whose
 /// they are.

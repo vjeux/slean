@@ -240,6 +240,9 @@ impl Together {
             .zip(&files)
             .filter(|(_, file)| file.own.is_none())
             .map(|(i, _)| i);
+        let mut packages: Vec<u32> = packages.collect();
+        // order: the one with the most names first. (Whoever finds a name asks no other file.)
+        packages.sort_by_key(|i| std::cmp::Reverse(files[*i as usize].names()));
         let mut of_module = vec![
             0;
             own.iter()
@@ -258,7 +261,7 @@ impl Together {
         };
         let numbers = slean_base::desks::each(own.len(), number).into_iter();
         Ok(Together {
-            packages: packages.collect(),
+            packages: packages.into(),
             own: numbers.collect::<Result<_, Damaged>>()?,
             of_module: of_module.into(),
             files: files.into(),
@@ -359,6 +362,40 @@ impl Together {
         Ok(several)
     }
 
+    /// The names that two of the import's modules have, as it comes to them.
+    pub fn in_two(&self) -> Result<InTwo, Damaged> {
+        let mut all = self.of_several()?;
+        // (whoever has a module's exported part has another one, or that one)
+        all.retain(|several| {
+            let its = &several.its[0];
+            its.first().map(|at| at.module) != its.last().map(|at| at.module)
+        });
+        let mut two = InTwo::default();
+        for (i, Several { hash, name, its }) in all.into_iter().enumerate() {
+            let first = its[0][0];
+            let others = its[0].iter().filter(|at| at.module != first.module);
+            let others = others.filter(|at| at.is_function || first.is_function);
+            let others = others.map(|at| (*at, first.module, name.clone()));
+            two.taken.extend(others);
+            let mut constants = [None; 2];
+            for (scope, its) in its.iter().enumerate() {
+                let mut its = its.iter().filter(|at| !at.is_function);
+                constants[scope] = its.next().copied();
+                two.later[scope].extend(its.map(|at| (*at, i)));
+            }
+            two.names.push(Shared {
+                hash,
+                name,
+                constants,
+                first,
+            });
+        }
+        // order: each is somewhere else
+        two.taken.sort_unstable_by_key(|(at, ..)| *at);
+        two.later.iter_mut().for_each(|its| its.sort_unstable());
+        Ok(two)
+    }
+
     /// All that the import has under the names whose hash is one of `hashes`, which have one upper half and are in order: constants of `scope` and functions, each with
     /// its hash, in the import's order.
     fn with(&self, scope: Scope, hashes: &[u64]) -> Result<Vec<(u64, At)>, Damaged> {
@@ -430,19 +467,24 @@ impl Together {
         let hashes = slean_base::desks::each(two.len(), hash).into_iter();
         let mut hashes = hashes.collect::<Result<Vec<_>, _>>()?;
         // (of two own files as far as half of each hash goes)
-        for half in if self.own.is_empty() {
-            Vec::new()
-        } else {
-            MODULES.several()
-        } {
-            let its: Vec<u32> = self.own_with(half).collect();
-            if its.len() > 1 {
-                for i in its {
-                    self.files[i as usize]
-                        .hashes_with(half, &mut hashes)
-                        .map_err(|e| (i, e))?;
+        let halves = match self.own.is_empty() {
+            true => Vec::new(),
+            false => MODULES.several(),
+        };
+        let halves: Vec<&[u32]> = halves.chunks(64).collect();
+        let of_own = |i: usize| {
+            let mut hashes = Vec::new();
+            for &half in halves[i] {
+                let its: Vec<u32> = self.own_with(half).collect();
+                for i in its.iter().filter(|_| its.len() > 1) {
+                    let its = self.files[*i as usize].hashes_with(half, &mut hashes);
+                    its.map_err(|e| (*i, e))?;
                 }
             }
+            Ok(hashes)
+        };
+        for its in slean_base::desks::each(halves.len(), of_own) {
+            hashes.extend(its?);
         }
         for &package in &self.packages {
             hashes.extend(self.beside(package)?);
@@ -548,6 +590,28 @@ pub struct Several {
     pub name: Name,
     /// What each [`Scope`] has, in the import's order.
     pub its: [Vec<At>; 2],
+}
+
+/// What an import finds under a name that two of its modules have: what it comes to first, until that's settled between the constants there.
+pub struct Shared {
+    /// The name's hash.
+    pub hash: u64,
+    pub name: Name,
+    /// The constant of each [`Scope`].
+    pub constants: [Option<At>; 2],
+    /// What `const2ModIdx` goes by: the first module's constant, or its function.
+    pub first: At,
+}
+
+/// The names that two modules of an import have ([`Together::in_two`]).
+#[derive(Default)]
+pub struct InTwo {
+    pub names: Vec<Shared>,
+    /// Of each [`Scope`] the constants behind the first one of a name, in the import's order, each with its name's number among `names`: to be settled with the one that's found by then.
+    pub later: [Vec<(At, usize)>; 2],
+    /// The names by which a module's constant or function isn't found, since an earlier module has them: where it is, which module that is, and the name, in the import's order. But for a constant whose
+    /// name is one of a constant of that module's: these two are settled.
+    pub taken: Vec<(At, u32, Name)>,
 }
 
 /// How many parts the hashes are cut into: enough for the threads of any machine.

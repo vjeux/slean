@@ -435,8 +435,8 @@ pub fn ci_type(c: &ConstantInfo) -> Expr {
 }
 /// Whether the type of `c` is the constant `n`: `c.type.isConstOf n`, or a pattern that says the same.
 ///
-/// (spec 017 FR83: an import asks that of each parser, macro and elaborator that a module declares, and most often nobody reads their types besides. So it's asked of the row that such a type is
-/// made of, and of the object where there's none.)
+/// (spec 017 FR83: whoever asks that of each parser, macro and elaborator of a module most often reads nothing else of their types. So it's asked of the row that such a type is made of, and of the
+/// object where there's none. Of a constant that an import finds in a file it's asked there, and nothing is made: `environment::type_among`.)
 pub fn type_is(c: &ConstantInfo, n: &Name) -> bool {
     use lean_obj::Value as _;
     let ty = constant_val(c).r#type();

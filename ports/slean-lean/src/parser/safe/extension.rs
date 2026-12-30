@@ -2163,11 +2163,15 @@ fn parser_of_constant(
     use lean_types::lean::environment::ContextApi as _;
     let env = ctx.env();
     let opts = ctx.opts();
-    let Some(info) = crate::env::environment::find(env, const_name, false) else {
+    let types = [
+        &TRAILING_PARSER_TYPE,
+        &PARSER_TYPE,
+        &PARSER_DESCR_TYPE,
+        &TRAILING_PARSER_DESCR_TYPE,
+    ];
+    let its = crate::env::environment::type_among(env, const_name, &types.map(|n| n.get()));
+    let Some(its) = its else {
         return Err(user_error(format!("Unknown constant `{const_name}`")));
-    };
-    let is = |n: &'static lean_obj::LeanLazy<Name>| {
-        crate::data::vocab::declaration::type_is(&info, n.get())
     };
     // `IO.ofExcept (env.evalConst α opts constName)`
     let eval = || {
@@ -2196,18 +2200,14 @@ fn parser_of_constant(
         }
         None => made().map(|(p, _)| Parser::from_obj(p)),
     };
-    if is(&TRAILING_PARSER_TYPE) {
-        Ok((false, Parser::from_obj(eval()?)))
-    } else if is(&PARSER_TYPE) {
-        Ok((true, Parser::from_obj(eval()?)))
-    } else if is(&PARSER_DESCR_TYPE) {
-        Ok((true, of_descr()?))
-    } else if is(&TRAILING_PARSER_DESCR_TYPE) {
-        Ok((false, of_descr()?))
-    } else {
-        Err(user_error(format!(
+    match its {
+        Some(0) => Ok((false, Parser::from_obj(eval()?))),
+        Some(1) => Ok((true, Parser::from_obj(eval()?))),
+        Some(2) => Ok((true, of_descr()?)),
+        Some(3) => Ok((false, of_descr()?)),
+        _ => Err(user_error(format!(
             "unexpected parser type at `{const_name}` (`ParserDescr`, `TrailingParserDescr`, `Parser` or `TrailingParser` expected)"
-        )))
+        ))),
     }
 }
 

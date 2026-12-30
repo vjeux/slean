@@ -526,6 +526,14 @@ impl<'a> TermTables<'a> {
         self.name_parts(id, |parts| parts.iter().copied().collect())
     }
 
+    /// The row of the name of the constant that the expression `id` is; none where it's another one.
+    pub fn constant(&self, id: u32) -> Result<Option<u32>, Error> {
+        Ok(match self.expr(id)? {
+            ExprView::Const(name, _) => Some(name.0),
+            _ => None,
+        })
+    }
+
     /// Whether name `id` is `name`: by their parts from the last one on, which tells nearly all others apart.
     pub fn is_name(&self, mut id: u32, name: &Name) -> Result<bool, Error> {
         for want in name.parts().rev() {

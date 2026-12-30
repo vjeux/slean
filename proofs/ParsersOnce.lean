@@ -41,7 +41,7 @@ What it takes from the code:
 | `Own` | `ports/slean-tables/src/parsers.rs` `Import::has` | `5617da04` |
 | `names` | `ports/slean-tables/src/parsers.rs` `names_in` | `940d20e7` |
 | `compile` | `ports/slean-lean/src/parser/safe/extension.rs` `compile_parser_descr` | `28b46868` |
-| what a file has, and that `compile` makes both | `ports/slean-lean/src/parser/safe/extension.rs` `parser_of_constant` | `66e87c0f` |
+| what a file has, and that `compile` makes both | `ports/slean-lean/src/parser/safe/extension.rs` `parser_of_constant` | `7fbb3384` |
 | `there`: who comes to a constant's place; the numbers of a `Table` | `ports/slean-ir-capi/src/lib.rs` `place_of_its_parser` | `6aed1148` |
 | the same: that what's found there is what was worked out, or nothing | `ports/slean-ir-capi/src/lib.rs` `ParserOf::known` | `25cbab02` |
 | the same: what a file has of a module | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::codes_in` | `3726e16d` |

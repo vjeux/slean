@@ -12,7 +12,7 @@ objects, that would have the pages of both made (spec 017 FR83), and nobody else
 It says neither where both have metadata at one place, nor where a row can't be read: then the objects are asked, as before.
 
 An import also asks of each parser, macro and elaborator that a module declares whether its type is a constant of a certain name (`Lean.ParserDescr`, `Lean.Elab.Term.TermElab`), and most often nobody reads these types
-besides. `type_is` asks that of the type's row: `type_is_right`.
+besides. `type_is` asks that of the type's row: `type_is_right`. Of an imported constant that nobody has made yet, `type_among` finds that row by the constant's own, in the file.
 
 The walk looks at each pair of rows once, and doesn't wait for what comes of it: a pair that was looked at counts as the same from then on, though its parts are still to be looked at.
 That's right only in the end, when none is left: `closed_is_right`.
@@ -41,8 +41,11 @@ That's right only in the end, when none is left: `closed_is_right`.
 | the row of an object | `engines/slean-pages/src/region.rs` `Region::expr_at` | `7728a69c` |
 | who asks, and asks the objects where the rows say nothing | `engines/slean-olean-abi/src/import.rs` `subsumes` | `af52b73f` |
 | `Eqv`, of the objects | `engines/slean-olean-abi/src/import.rs` `Eqv::eq` | `be8b74e7` |
-| `constant` | `engines/slean-pages/src/region.rs` `Region::constant_at` | `8352b913` |
+| `constant` | `engines/slean-pack/src/terms.rs` `TermTables::constant` | `0cbcea14` |
+| the same, of the row of an object | `engines/slean-pages/src/region.rs` `Region::constant_at` | `94d976bc` |
 | `type_is_right`: who asks that of a constant's type, and asks the object where the row says nothing | `ports/slean-lean/src/data/vocab/declaration.rs` `type_is` | `2478671f` |
+| the same of a constant that `ByName::row` finds in a file (`proofs/FoundByOneLook.lean`), of several names in their order: the type's row stands in the constant's | `ports/slean-lean/src/env/pack_read/by_name.rs` `ByName::type_among` | `15ca9bc8` |
+| the same: the imports' constant first, where they have one, as `find` does; else the object that this finds, by `type_is` | `ports/slean-lean/src/env/environment.rs` `type_among` | `282477f8` |
 | the same: whether the name's row is the name (`Pack.cmp_is` of `proofs/EntriesByName.lean`) | `ports/slean-lean/src/env/pack_read.rs` `cmp_name` | `3af51dfc` |
 -/
 
@@ -410,7 +413,7 @@ theorem IsExpr.one {f : File I M} {i : Nat} {t u : Expr I M} (h : IsExpr f i t) 
 
 /-! ## Which constant a row is -/
 
-/-- `Region::constant_at`: the row of the name of the constant that the row `i` is, or none if it's another expression. `none`: the row can't be read. -/
+/-- `TermTables::constant`: the row of the name of the constant that the row `i` is, or none if it's another expression. `none`: the row can't be read. -/
 def constant (f : File I M) (i : Nat) : Option (Option Nat) :=
   (f.expr i).map fun
     | .const n _ => some n
