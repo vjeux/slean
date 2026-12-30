@@ -12166,7 +12166,7 @@ fn git(dir: &Path, args: &[&str]) -> Result<(), String> {
 /// `System.Platform.target` of this machine's Lean, as a release archive's name has it.
 fn lean_target() -> &'static str {
     match (std::env::consts::ARCH, std::env::consts::OS) {
-        ("aarch64", "macos") => "arm64-apple-darwin",
+        ("aarch64", "macos") => slean_base::lean_release::MAC_TARGET,
         ("x86_64", "macos") => "x86_64-apple-darwin",
         ("aarch64", "linux") => "aarch64-unknown-linux-gnu",
         ("x86_64", "windows") => "x86_64-w64-windows-gnu",

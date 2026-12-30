@@ -919,7 +919,7 @@ pub const LEAN_PLATFORM_TARGET: &str = "x86_64-unknown-linux-gnu";
 #[cfg(all(target_arch = "aarch64", target_os = "linux"))]
 pub const LEAN_PLATFORM_TARGET: &str = "aarch64-unknown-linux-gnu";
 #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
-pub const LEAN_PLATFORM_TARGET: &str = "arm64-apple-darwin";
+pub use slean_base::lean_release::MAC_TARGET as LEAN_PLATFORM_TARGET;
 #[cfg(all(target_arch = "x86_64", target_os = "macos"))]
 pub const LEAN_PLATFORM_TARGET: &str = "x86_64-apple-darwin";
 #[cfg(all(target_arch = "x86_64", target_os = "windows"))]
