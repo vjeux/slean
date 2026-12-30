@@ -38,8 +38,8 @@ use crate::sessions::{
     threads_change_sessions, write_down_what_runs_ask,
 };
 use serde_json::{Value as Json, json};
+use std::fs::File;
 use std::io::{BufRead, Read, Seek, Write};
-use std::os::fd::AsFd;
 
 /// `lean --lake-worker`.
 pub const FLAG: &str = "--lake-worker";
@@ -56,18 +56,14 @@ pub fn main() -> i32 {
         }
     };
     slean_base::logln!("lake-worker", "sessions: {global} global cells");
-    let (Ok(input), Ok(output)) = (
-        std::io::stdin().as_fd().try_clone_to_owned(),
-        std::io::stdout().as_fd().try_clone_to_owned(),
-    ) else {
+    let Ok([input, mut out]) = slean_os::descriptors::input_and_output() else {
         return 1;
     };
-    let mut out = std::fs::File::from(output);
     if writeln!(out, "ready").is_err() {
         return 1;
     }
     // (this thread reads the requests and does none itself: spec 010 FR116)
-    slean_base::desks::rests(|| serve_sessions(&input, &mut out, at_once()))
+    slean_base::desks::rests(|| serve_sessions(input, out, at_once()))
 }
 
 /// spec 044: the requests, each run as a session of this process (no fork), up to `at_once` of them
@@ -75,23 +71,19 @@ pub fn main() -> i32 {
 /// the answers carry their requests' ids). Past its memory budget the worker says so in an answer
 /// (`"retire": true`), declines the requests it reads after it and ends once its input ends.
 /// Returns the exit code.
-fn serve_sessions(input: &std::os::fd::OwnedFd, out: &mut std::fs::File, at_once: usize) -> i32 {
+fn serve_sessions(input: File, out: File, at_once: usize) -> i32 {
     use slean_base::sync::{Arc, Condvar, Mutex};
     use std::sync::atomic::{AtomicBool, Ordering};
-    let (Ok(input), Ok(out)) = (input.try_clone(), out.try_clone()) else {
-        return 1;
-    };
     let out = Arc::new(Mutex::new(out));
     let running = Arc::new((Mutex::new(0usize), Condvar::new()));
     let retiring = Arc::new(AtomicBool::new(false));
-    let answer = |out: &Mutex<std::fs::File>,
-                  id: &Json,
-                  answer: Result<Ran, String>,
-                  retire: bool| {
+    let answer = |out: &Mutex<File>, id: &Json, answer: Result<Ran, String>, retire: bool| {
         let mut out = out.lock().unwrap_or_else(|e| e.into_inner());
         let written = match answer {
             Ok(ran) => {
-                let a = json!({"id": id, "exit": ran.exit, "stdout": ran.stdout.len(), "stderr": ran.stderr.len(), "retire": retire, "peak": ran.peak_kib, "inits": []});
+                // (a process's exit code: Windows' go beyond an `i32`)
+                let exit = ran.exit.cast_unsigned();
+                let a = json!({"id": id, "exit": exit, "stdout": ran.stdout.len(), "stderr": ran.stderr.len(), "retire": retire, "peak": ran.peak_kib, "inits": []});
                 writeln!(out, "{a}")
                     .and_then(|()| out.write_all(&ran.stdout))
                     .and_then(|()| out.write_all(&ran.stderr))
@@ -100,7 +92,7 @@ fn serve_sessions(input: &std::os::fd::OwnedFd, out: &mut std::fs::File, at_once
         };
         written.is_ok()
     };
-    for line in std::io::BufReader::new(std::fs::File::from(input)).lines() {
+    for line in std::io::BufReader::new(input).lines() {
         let Ok(line) = line else {
             break;
         };
@@ -211,13 +203,7 @@ fn serve_session(req: &Json) -> Result<Ran, String> {
     if !env.is_empty() {
         session.set_env(env);
     }
-    let null = std::fs::File::open("/dev/null").map_err(|e| format!("/dev/null: {e}"))?;
-    let dup = |f: &std::fs::File| f.try_clone().map(std::os::fd::OwnedFd::from);
-    for (i, f) in [(0, &null), (1, &out), (2, &err)] {
-        dup(f)
-            .and_then(|fd| session.capture(i, fd))
-            .map_err(|e| format!("the session's streams: {e}"))?;
-    }
+    has_the_streams(&session, &out, &err).map_err(|e| format!("the session's streams: {e}"))?;
     let run = run_session(&session, move || {
         slean_rt::runs::writes_outputs_of(&argv);
         if let Err(e) = slean_rt::startup::init_session_search_path() {
@@ -238,7 +224,7 @@ fn serve_session(req: &Json) -> Result<Ran, String> {
             1
         }
     };
-    let read = |f: &mut std::fs::File| -> Result<Vec<u8>, String> {
+    let read = |f: &mut File| -> Result<Vec<u8>, String> {
         let mut v = Vec::new();
         f.rewind()
             .and_then(|_| f.read_to_end(&mut v))
@@ -251,6 +237,17 @@ fn serve_session(req: &Json) -> Result<Ran, String> {
         stderr: read(&mut err)?,
         peak_kib: slean_base::mem::held().most >> 10,
     })
+}
+
+/// spec 044 FR7: what the session `session` prints goes to `out` and `err`, and there's nothing for it to read.
+fn has_the_streams(
+    session: &slean_rt::session::Session,
+    out: &File,
+    err: &File,
+) -> std::io::Result<()> {
+    session.capture(0, File::open(slean_os::files::NULL)?)?;
+    session.capture(1, out.try_clone()?)?;
+    session.capture(2, err.try_clone()?)
 }
 
 /// The command line and directory of the request `req`.
@@ -411,11 +408,7 @@ pub fn run_in_process(
     if !env.is_empty() {
         session.set_env(env.iter().cloned());
     }
-    let null = std::fs::File::open("/dev/null").ok()?;
-    let dup = |f: &std::fs::File| f.try_clone().map(std::os::fd::OwnedFd::from);
-    for (i, f) in [(0, &null), (1, &out), (2, &err)] {
-        dup(f).and_then(|fd| session.capture(i, fd)).ok()?;
-    }
+    has_the_streams(&session, &out, &err).ok()?;
     let argv_owned = args.to_vec();
     // spec 044 FR10: on a thread of its own, which this one waits for: a module that overflows its
     // stack, say, stops there, and this thread, Lake's, reports it
@@ -449,7 +442,7 @@ pub fn run_in_process(
         }
     };
     // (files of its own, which can be read: the module ran, and is not run again whatever happens here)
-    let read = |f: &mut std::fs::File| -> Vec<u8> {
+    let read = |f: &mut File| -> Vec<u8> {
         let mut v = Vec::new();
         let _ = f.rewind().and_then(|_| f.read_to_end(&mut v));
         v
