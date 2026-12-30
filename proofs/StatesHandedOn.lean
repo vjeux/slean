@@ -55,7 +55,7 @@ What's proved, for any extensions, functions, entries, lists and worlds:
 * A module's entries can wait in its file until somebody reads them (spec 017 FR59): `entries` are those that the file has. Whoever calls a function that may look at them has them built before
   (`imported_state`), and one that isn't known never to look counts as one that may. Two of Lean's own only keep them, and are known by what they hold (`hands_on`): the axioms that constants
   rest on (`exportedAxiomsExt`), and the copies that `specialize` made, which are put into their map once somebody asks for one, and built before that. Whoever gives a program's code what such
-  a function made has them built then (`build_what_it_made`). Building them is no part of a step: they're built once, for good, of what the file says, so whoever calls the function again finds the very
+  a function made has them built then (`build_in_state`). Building them is no part of a step: they're built once, for good, of what the file says, so whoever calls the function again finds the very
   same objects (`build_many`).
 * Two states that are made of the same by the same function are the same to a program; what it can tell is the address (`ptrEq`).
 * `SLEAN_DEBUG=recheck` makes each state that's taken once more, and compares: closures by the function that they run and by what it's given (`lean_obj::graph::Walk::runs`).
@@ -97,8 +97,8 @@ What's proved, for any extensions, functions, entries, lists and worlds:
 | the same: they're built beside the step | `ports/slean-lean/src/env/pack_read.rs` `build_many` | `20d26f3f` |
 | the same: one that only hands them on | `ports/slean-lean/src/env/env_extension.rs` `hands_on` | `7d0fb37e` |
 | the same: the copies, which are looked at only once they're built | `ports/slean-lean/src/compiler/lcnf/specialize.rs` `Imported::state` | `cea9e469` |
-| the same: a program's code is given what such a one made, with all that waits in it built | `ports/slean-lean/src/env/pack_read.rs` `build_what_it_made` | `e751e00f` |
-| the same: a function is, unless nothing but slean's own code runs in it | `ports/slean-lean/src/env/pack_read.rs` `build_what_it_made_for` | `a9e6ffb1` |
+| the same: a program's code is given what such a one made, with all that waits in it built | `ports/slean-lean/src/env/pack_read.rs` `build_in_state` | `3d3dfee3` |
+| the same: a function is, unless nothing but slean's own code runs in it | `ports/slean-lean/src/env/pack_read.rs` `build_what_it_made_for` | `426cd6c2` |
 | the same: such a one | `engines/lean-obj/src/closure.rs` `Closure::always` | `e431adb1` |
 | the same: how it's known | `engines/lean-obj/src/closure.rs` `Closure::is_always` | `85e705fe` |
 | that it did nothing but give the state | `ports/slean-lean/src/env/session_base.rs` `acting` | `7c2139d1` |

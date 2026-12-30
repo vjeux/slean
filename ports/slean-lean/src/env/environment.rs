@@ -915,7 +915,7 @@ pub fn persistent_get_state(
         &async_decl,
         gen_recorded,
     );
-    crate::env::pack_read::build_what_it_made(whole.as_obj());
+    crate::env::pack_read::build_in_state(whole.as_obj(), false);
     whole.state().clone()
 }
 /// `PersistentEnvExtension.getState` on a borrowed environment, the `Inhabited` default built only
@@ -935,7 +935,7 @@ pub(crate) fn persistent_state_ref(
 }
 
 /// The state that `EnvExtension.getState` gives of the persistent extension `ext`, its imported entries and what it has made of them: what
-/// waits there does so still ([`build_what_it_made`](crate::env::pack_read::build_what_it_made)).
+/// waits there does so still ([`build_in_state`](crate::env::pack_read::build_in_state)).
 pub(crate) fn persistent_whole_state(
     default: impl FnOnce() -> Obj,
     ext: &PersistentEnvExtension<Obj, Obj, Obj>,
@@ -6965,7 +6965,7 @@ pub(crate) fn given_whole(ext: &EnvExtension<Obj>) {
 
 /// The state `s` of an extension, its imported entries built where it has any.
 fn with_entries_built(s: Obj) -> Obj {
-    crate::env::pack_read::build_in_state(&s);
+    crate::env::pack_read::build_in_state(&s, true);
     s
 }
 

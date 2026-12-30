@@ -310,7 +310,7 @@ Who gets at what an environment has of its imports, each with its question, and 
 | hands it on: its callers stand here | `ports/slean-lean/src/env/environment.rs` `constants_up_to` | `cab76db7` |
 | hands it on: its callers stand here | `ports/slean-lean/src/env/environment.rs` `imported_entries` | `c81153a4` |
 | hands it on: its callers stand here | `ports/slean-lean/src/env/environment.rs` `every_imported_entries` | `dbe94944` |
-| hands it on: its callers stand here | `ports/slean-lean/src/env/environment.rs` `with_entries_built` | `5e84928a` |
+| hands it on: its callers stand here | `ports/slean-lean/src/env/environment.rs` `with_entries_built` | `b425be1a` |
 | hands it on: its callers stand here | `ports/slean-lean/src/compiler_ir/compiler/ir/compiler_m.rs` `imported_ir_entries` | `95925399` |
 | hands it on: its callers stand here | `ports/slean-lean/src/compiler_ir/compiler/init_attr.rs` `ImportedCode::of` | `d1a41d45` |
 | the import itself: `several`, and what an extension's function finds is its state's | `ports/slean-lean/src/env/module_data.rs` `assemble_import` | `828c77d2` |
@@ -360,7 +360,7 @@ Who gets at what an environment has of its imports, each with its question, and 
 | a module's file, by its path and which one it is; not how large | `ports/slean-lean/src/elab/import.rs` `in_memory_base` | `59908aeb` |
 | a module's file, by its path and which one it is; not how large | `ports/slean-lean/src/elab/import.rs` `regions_of` | `5ecb047a` |
 | `all`: a proof from the cache | `ports/slean-lean/src/elab/proof_cache.rs` `Probe::hit_or_miss` | `944e00e4` |
-| `table`: a program is given the state of one, or its function is | `ports/slean-lean/src/env/env_extension.rs` `simple_get_state` | `c85644f2` |
+| `table`: a program is given the state of one, or its function is | `ports/slean-lean/src/env/env_extension.rs` `simple_get_state` | `ad8394cc` |
 | `table`: a program is given the state of one, or its function is | `ports/slean-lean/src/env/environment.rs` `add_entry` | `d4d2d0d1` |
 | `table`: which module's part | `ports/slean-lean/src/env/environment.rs` `asked_for_table` | `83ad5bce` |
 | `table`: every module's part of one is looked through for a variable's name | `ports/slean-lean/src/env/asked.rs` `Asked::with_names` | `b39f7609` |
@@ -369,7 +369,7 @@ Who gets at what an environment has of its imports, each with its question, and 
 | `table`: a program is given the state of one, or its function is | `ports/slean-lean/src/env/environment.rs` `get_state_unsafe_export` | `41c8b259` |
 | `table`: a program is given the state of one, or its function is | `ports/slean-lean/src/env/environment.rs` `modify_state_core_export` | `d1953091` |
 | `table`: a program is given the state of one, or its function is | `ports/slean-lean/src/env/environment.rs` `modify_state_impl_export` | `660f6b7f` |
-| `table`: a program is given the state of one, or its function is | `ports/slean-lean/src/env/environment.rs` `persistent_get_state` | `7e514a7e` |
+| `table`: a program is given the state of one, or its function is | `ports/slean-lean/src/env/environment.rs` `persistent_get_state` | `a3329096` |
 | `table`: a program is given the state of one, or its function is | `ports/slean-lean/src/env/environment.rs` `persistent_modify_state` | `e11deb1c` |
 | a module's file, by its path and which one it is; not how large | `ports/slean-lean/src/env/free_regions.rs` `free_regions` | `fa04bca5` |
 | `all`: a table of Lean's with a function of a program's | `ports/slean-lean/src/env/module_data.rs` `compute_ext_entries_with` | `a454ca44` |

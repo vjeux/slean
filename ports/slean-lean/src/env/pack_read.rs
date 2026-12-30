@@ -36,11 +36,13 @@ use slean_pack::format::{Profile, Ref, value_kind};
 use slean_pack::held::{Found, Held, Is, Now, module_in, packages};
 use slean_pack::raw::{Consts, Error, Key, Lists, Pack, ValueView, Values};
 use slean_pack::terms::TermTables;
+use slean_rt::containers::id_memo::{IdMemo, id_memoized};
 use slean_rt::containers::walked::Unsure;
 use slean_rt::making::{Of, closed_of, closed_of_each};
 use slean_rt::turns::{Turn, Turns};
 use slean_term::objects::{self, MakesExprs, MakesLevels, MakesNames, Number};
 use slean_term::{ExprId, LevelId, LevelsId, MDataId, NameId, NameNumber, NatId, StrId, decl};
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -594,37 +596,35 @@ fn waiting(is: impl Fn(&Deferred) -> bool) -> Vec<&'static Deferred> {
     waiting
 }
 
-/// spec 017 FR72: Lean code is given `state`, what an extension keeps in an environment. If it's one with every module's entries, those that
-/// wait are built, and so is a map that's made of them.
-pub fn build_in_state(state: &Obj) {
+thread_local! {
+    /// The arrays of all modules' entries that this thread has looked through ([`build_in_state`]).
+    static LOOKED_THROUGH: RefCell<IdMemo<()>> = const { RefCell::new(IdMemo::new()) };
+}
+
+/// spec 017 FR72: Lean code is given `state`, what an extension keeps in an environment, or, where it's not the `whole`, what the extension has made of its entries, and not these. What waits in that is
+/// built: a map that's made of the entries, and all modules' entries. One look at the array that has these is enough: what's built never waits again, and nobody changes an array that somebody else has,
+/// too (proofs/StatesMadeWhenAsked.lean, `same_with_one_look`).
+pub fn build_in_state(state: &Obj, whole: bool) {
     if let Some(map) = map_in(state) {
         lean_obj::later::made(map);
     }
-    if WAITING.load(std::sync::atomic::Ordering::Acquire) != 0
-        && let Some(entries) = imported_in(state)
-    {
-        build_each(entries.there().iter().map_while(an_array));
+    let entries = [handed_on_in, imported_in][usize::from(whole)](state);
+    let entries = entries.filter(|_| WAITING.load(std::sync::atomic::Ordering::Acquire) != 0);
+    let Some(entries) = entries else { return };
+    let look = || build_each(entries.there().iter().map_while(an_array));
+    // (one that nobody else has can be changed in its place, so it stays alone and is looked through each time)
+    match entries.as_obj().is_exclusive() || entries.may_wait() {
+        true => look(),
+        false => id_memoized(&LOOKED_THROUGH, &Obj::boxed(0), entries.as_obj(), look),
     }
 }
 
-/// spec 017 FR72: Lean code is given what the extension of `state` has made of its entries, and not these: a map that's made of them is made, and they are built where they are that.
-pub fn build_what_it_made(state: &Obj) {
-    if let Some(map) = map_in(state) {
-        lean_obj::later::made(map);
-    }
-    if WAITING.load(std::sync::atomic::Ordering::Acquire) != 0
-        && let Some(entries) = handed_on_in(state)
-    {
-        build_each(entries.there().iter().map_while(an_array));
-    }
-}
-
-/// [`build_what_it_made`], for the function `f`, which is about to be given that. (Not for slean's own, which asks for what waits: a copy of a function is added to the copies that a file has
+/// [`build_in_state`], for the function `f`, which is about to be given what was made. (Not for slean's own, which asks for what waits: a copy of a function is added to the copies that a file has
 /// without a look at those of its imports.)
 pub fn build_what_it_made_for(f: &Obj, state: &Obj) {
     let map_waits = || map_in(state).is_some_and(|map| !lean_obj::later::is_made(map));
     if (map_waits() || handed_on_in(state).is_some()) && !lean_obj::states::is_own_through(f) {
-        build_what_it_made(state);
+        build_in_state(state, false);
     }
 }
 

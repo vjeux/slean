@@ -420,6 +420,15 @@ const KINDS: &[Kind] = &[
     ("questions", 1500, |n| {
         each(n, |i| format!("#check Nat.add {i}\n"))
     }),
+    // (a program writes to an extension's state and reads it again and again, beside a few thousand modules)
+    ("writes to a state", 20_000, |n| {
+        format!(
+            "import Lean\nopen Lean\nrun_cmd\n  let mut env ← getEnv\n  let mut all := 0\n  for i in [0:{n}] do\n    \
+             env := aliasExtension.toEnvExtension.modifyState env fun s => {{ s with state := (s.state.1, s.state.2.insert (.num `n i) [`n]) }}\n    \
+             env := aliasExtension.toEnvExtension.modifyState env id\n    \
+             all := all + (aliasExtension.toEnvExtension.getState env).importedEntries.size\n  IO.println all\n"
+        )
+    }),
     // (each of them stands below all the variables and asks for none)
     ("questions below variables", 80_000, |n| {
         format!(
@@ -1081,8 +1090,14 @@ mod tests {
             );
             // (these say how often in a number)
             let twice = two.len() * 10 >= one.len() * 18 && two.len() * 10 <= one.len() * 26;
+            let says_how_often = [
+                "a loop",
+                "cases for grind",
+                "questions below variables",
+                "writes to a state",
+            ];
             assert!(
-                twice || ["a loop", "cases for grind", "questions below variables"].contains(kind),
+                twice || says_how_often.contains(kind),
                 "{kind}: {} and {}",
                 one.len(),
                 two.len()

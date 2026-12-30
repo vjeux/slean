@@ -173,7 +173,7 @@ pub fn simple_get_state(
 ) -> Obj {
     crate::env::environment::given_state(lean_obj::Value::cast_ref(ext));
     let whole = simple_whole_state(inst, ext, environment, mode, decl);
-    crate::env::pack_read::build_what_it_made(whole.as_obj());
+    crate::env::pack_read::build_in_state(whole.as_obj(), false);
     Prod::<Obj, Obj>::cast_ref(whole.state()).snd().clone()
 }
 /// spec 031 FR99: `SimplePersistentEnvExtension.getState` for a caller that reads the state at the
