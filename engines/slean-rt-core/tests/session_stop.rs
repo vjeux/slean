@@ -1216,33 +1216,44 @@ fn a_stopped_thread_s_stack_gives_its_memory_back() {
     end();
 }
 
-/// `len` bytes of the system's own, each 7, that lie above the stack of `size` bytes at `low` or below it, as near as there's room. (Where the system puts them by itself is its own
-/// matter: on Linux below what was there, on macOS above. And 1 MiB is left for the stack's guard.)
+/// `len` bytes of the system's own, each 7, that lie above the stack of `size` bytes at `low` or below it. (Where the system puts them is its own matter. Linux takes the place that it's asked for if there's room, and
+/// macOS the first that has it, wherever it's asked. So what lies on the other side is kept until something doesn't.)
 fn mapped_beside((low, size): (usize, usize), is_above: bool, len: usize) -> &'static mut [u8] {
     let (new, may) = (
         libc::MAP_PRIVATE | libc::MAP_ANONYMOUS,
         libc::PROT_READ | libc::PROT_WRITE,
     );
-    for n in 0..1000 {
+    let mut others = Vec::new();
+    let found = (0..4096).find_map(|n| {
+        // (beside the stack's guard)
         let far = (1 << 20) + n * (64 << 20);
         let near = if is_above {
             low + size + far
         } else {
-            low - far - len
+            low.saturating_sub(far + len)
         };
-        // SAFETY: a new mapping, which stays if it's where it's to be.
-        unsafe {
-            let at = libc::mmap(near as *mut _, len, may, new, -1, 0);
-            assert_ne!(at, libc::MAP_FAILED);
-            if at.addr() == near {
-                let all = std::slice::from_raw_parts_mut(at.cast::<u8>(), len);
-                all.fill(7);
-                return all;
-            }
-            libc::munmap(at, len);
+        // SAFETY: a new mapping, wherever that is.
+        let at = unsafe { libc::mmap(near as *mut _, len, may, new, -1, 0) };
+        assert_ne!(at, libc::MAP_FAILED);
+        let fits = if is_above {
+            at.addr() >= low + size
+        } else {
+            at.addr() + len <= low
+        };
+        if !fits {
+            others.push(at);
         }
+        fits.then_some(at)
+    });
+    for at in others {
+        // SAFETY: made above, and nobody has it.
+        unsafe { libc::munmap(at, len) };
     }
-    panic!("no room beside the stack")
+    let at = found.expect("room beside the stack");
+    // SAFETY: the mapping, which stays.
+    let all = unsafe { std::slice::from_raw_parts_mut(at.cast::<u8>(), len) };
+    all.fill(7);
+    all
 }
 
 /// The calling thread's signal handlers run in `room`.
